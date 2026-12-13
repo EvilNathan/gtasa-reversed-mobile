@@ -6151,3 +6151,9 @@ extern "C" __attribute__((weak)) void* stub_fnr__9(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_fnr__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fnr__10(void*,void*,void*,void*,void*,void*) asm("_ZNK12CTaskComplex12IsSimpleTaskEv");
 extern "C" __attribute__((weak)) void* stub_fnr__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_pgm_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pgm__0(void*,void*,void*,void*,void*,void*) asm("MI_GANG_DRINK");
+extern "C" __attribute__((weak)) void* stub_pgm__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pgm__1(void*,void*,void*,void*,void*,void*) asm("MI_GANG_SMOKE");
+extern "C" __attribute__((weak)) void* stub_pgm__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
