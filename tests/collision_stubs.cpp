@@ -6887,3 +6887,29 @@ extern "C" __attribute__((weak)) void* stub_aec__5(void*,void*,void*,void*,void*
 // Weak externals for stub_aep_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_aep__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CAESoundManager30CancelSoundsOwnedByAudioEntityEP14CAEAudioEntityh");
 extern "C" __attribute__((weak)) void* stub_aep__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_aest_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aest__0(void*,void*,void*,void*,void*,void*) asm("_Z13OS_ThreadWaitPv");
+extern "C" __attribute__((weak)) void* stub_aest__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__1(void*,void*,void*,void*,void*,void*) asm("_Z14IsRemovedTracki");
+extern "C" __attribute__((weak)) void* stub_aest__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__2(void*,void*,void*,void*,void*,void*) asm("_Z14OS_MutexDeletePv");
+extern "C" __attribute__((weak)) void* stub_aest__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__3(void*,void*,void*,void*,void*,void*) asm("_Z14OS_ThreadClosePv");
+extern "C" __attribute__((weak)) void* stub_aest__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__4(void*,void*,void*,void*,void*,void*) asm("_Z15OS_ThreadLaunchPFjPvES_jPKci16OSThreadPriority");
+extern "C" __attribute__((weak)) void* stub_aest__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__5(void*,void*,void*,void*,void*,void*) asm("_Z16OS_SemaphorePostPv");
+extern "C" __attribute__((weak)) void* stub_aest__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__6(void*,void*,void*,void*,void*,void*) asm("_Z16OS_SemaphoreWaitPv");
+extern "C" __attribute__((weak)) void* stub_aest__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__7(void*,void*,void*,void*,void*,void*) asm("_Z18OS_SemaphoreCreatev");
+extern "C" __attribute__((weak)) void* stub_aest__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__8(void*,void*,void*,void*,void*,void*) asm("_Z18OS_SemaphoreDeletePv");
+extern "C" __attribute__((weak)) void* stub_aest__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__9(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEMP3Decoder10InitialiseEv");
+extern "C" __attribute__((weak)) void* stub_aest__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__10(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEMP3DecoderC1EP13CAEDataStreamb");
+extern "C" __attribute__((weak)) void* stub_aest__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aest__11(void*,void*,void*,void*,void*,void*) asm("_ZN17CAEMP3TrackLoader13GetDataStreamEj");
+extern "C" __attribute__((weak)) void* stub_aest__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
