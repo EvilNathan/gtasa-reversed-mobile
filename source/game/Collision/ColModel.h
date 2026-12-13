@@ -23,10 +23,8 @@ using CollisionFloat = float;
 // classes are reversed (dedupe against AnimBlendSequence.h's copy).
 //   CMemoryMgr::Malloc _ZN10CMemoryMgr6MallocEm @ 0x6F7A68
 //   CMemoryMgr::Free   _ZN10CMemoryMgr4FreeEPv  @ 0x6F7A64
-//   CCollision::RemoveTrianglePlanes(CCollisionData*)
-//     _ZN10CCollision20RemoveTrianglePlanesEP14CCollisionData @ 0x39C5D8
 //   CrossProduct _Z12CrossProductRK7CVectorS1_ @ 0x538EC4
-//     TERAMATI: returns b x a (sign-flipped vs the usual a x b).
+//     TERAMATI: standard a x b (Maths.cpp).
 class CMemoryMgr {
 public:
     static void* Malloc(unsigned long size);
@@ -34,10 +32,8 @@ public:
 };
 
 class CCollisionData;
-class CCollision {
-public:
-    static void RemoveTrianglePlanes(CCollisionData* data);
-};
+// CCollision itself lives in Collision.h (reversed); includers that
+// call it include that header (ColModel.cpp does).
 
 CVector CrossProduct(const CVector& a, const CVector& b);
 
@@ -75,8 +71,9 @@ public:
     CollisionFloat m_compressedNormalOffset;  // 0x0C
     uint8 m_nPrincipalAxis;                   // 0x10
 
-    // normal = CrossProduct(v3-v1, v2-v1) normalised (i.e. the
-    // standard (v2-v1) x (v3-v1) given CrossProduct's flipped sign),
+    // normal = CrossProduct(v3-v1, v2-v1) normalised (TERAMATI
+    // operand order at 0x3A66D8: edge2 first, so the normal points
+    // opposite the CCW winding normal),
     // offset = dot(v1, normal), principal axis 0..5 = dominant axis
     // (+x,-x,+y,-y,+z,-z; ties go to the later axis, TERAMATI).
     void Set(const CVector* vertices, CColTriangle& triangle);

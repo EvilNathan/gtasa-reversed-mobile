@@ -1,8 +1,8 @@
 // Host tests for CColModel/CCollisionData/CColTrianglePlane.
 // No device, no game process. Externals are stubbed here:
 // CMemoryMgr::Malloc/Free wrap malloc/free with counters,
-// CCollision::RemoveTrianglePlanes only counts calls, and
-// CrossProduct reproduces the original's flipped sign (b x a,
+// CCollision::RemoveTrianglePlanes is the real reversed impl, and
+// CrossProduct is the standard a x b (Maths.cpp;
 // TERAMATI 0x538EC4) until Maths/Vector.cpp is reversed.
 #include <cmath>
 #include <cstdio>
@@ -25,7 +25,6 @@ static bool Near(float a, float b) { return std::fabs(a - b) < 1e-5f; }
 
 static int g_mgrMallocs = 0;
 static int g_mgrFrees = 0;
-static int g_removePlanesCalls = 0;
 
 void* CMemoryMgr::Malloc(unsigned long size) {
     ++g_mgrMallocs;
@@ -35,18 +34,13 @@ void CMemoryMgr::Free(void* ptr) {
     ++g_mgrFrees;
     std::free(ptr);
 }
-void CCollision::RemoveTrianglePlanes(CCollisionData*) {
-    ++g_removePlanesCalls;
-}
-CVector CrossProduct(const CVector& a, const CVector& b) {
-    return CVector(b.y * a.z - b.z * a.y, b.z * a.x - b.x * a.z,
-                   b.x * a.y - b.y * a.x);
-}
 CColModelPool* CPools::ms_pColModelPool = nullptr;
 
 int main() {
-    // CColTrianglePlane::Set: CCW triangle in z=2 plane -> +z normal,
-    // offset 2, principal axis 4. Reversed winding -> -z, axis 5.
+    // CColTrianglePlane::Set: CrossProduct(edge2, edge1) operand
+    // order (TERAMATI 0x3A66D8) makes a CCW triangle in the z=2
+    // plane get a -z normal, offset -2, axis 5; reversed winding
+    // gives +z, offset 2, axis 4.
     {
         CVector verts[3] = {CVector(0, 0, 2), CVector(1, 0, 2),
                             CVector(0, 1, 2)};
@@ -55,14 +49,14 @@ int main() {
         plane.Set(verts, tri);
         CHECK(Near(plane.m_compressedNormal.x, 0) &&
               Near(plane.m_compressedNormal.y, 0) &&
-              Near(plane.m_compressedNormal.z, 1));
-        CHECK(Near(plane.m_compressedNormalOffset, 2));
-        CHECK(plane.m_nPrincipalAxis == 4);
-        CColTriangle rev{0, 2, 1, 0, 0};
-        plane.Set(verts, rev);
-        CHECK(Near(plane.m_compressedNormal.z, -1));
+              Near(plane.m_compressedNormal.z, -1));
         CHECK(Near(plane.m_compressedNormalOffset, -2));
         CHECK(plane.m_nPrincipalAxis == 5);
+        CColTriangle rev{0, 2, 1, 0, 0};
+        plane.Set(verts, rev);
+        CHECK(Near(plane.m_compressedNormal.z, 1));
+        CHECK(Near(plane.m_compressedNormalOffset, 2));
+        CHECK(plane.m_nPrincipalAxis == 4);
         // Degenerate triangle: Normalise quirk gives normal (1,0,0).
         CColTriangle deg{0, 0, 0, 0, 0};
         plane.Set(verts, deg);
@@ -129,7 +123,7 @@ int main() {
 
         model.CalculateTrianglePlanes();
         CHECK(d->m_pTrianglePlaneArray != nullptr);
-        CHECK(Near(d->m_pTrianglePlaneArray[0].m_compressedNormal.z, 1));
+        CHECK(Near(d->m_pTrianglePlaneArray[0].m_compressedNormal.z, -1));  // edge2 x edge1 order
         CLink<CCollisionData*>* link =
             reinterpret_cast<CLink<CCollisionData*>*>(0x1234);
         d->SetLinkPtr(link);
@@ -187,15 +181,13 @@ int main() {
         dst.RemoveCollisionVolumes();
     }
 
-    // RemoveCollisionVolumes: CCollision::RemoveTrianglePlanes is
-    // called; shadow counts/flags/modelSec survive (quirk).
+    // RemoveCollisionVolumes: shadow counts/flags/modelSec survive
+    // (quirk); plane removal itself is covered by test_collision.
     {
         CCollisionData d;
         d.m_nNoOfShadTriangles = 7;
         d.m_hasShadowTris = 1;
-        const int callsBefore = g_removePlanesCalls;
         d.RemoveCollisionVolumes();
-        CHECK(g_removePlanesCalls == callsBefore + 1);
         CHECK(d.m_nNoOfShadTriangles == 7 && d.m_hasShadowTris == 1);
         CHECK(d.GetNoVectors() == 1);
     }
@@ -210,9 +202,7 @@ int main() {
         CHECK(model.m_pColData == nullptr);
         model.AllocateData(0x100);
         CHECK(model.m_useSingleAlloc == 1 && model.m_pColData != nullptr);
-        const int callsBefore = g_removePlanesCalls;
         model.RemoveCollisionVolumes();
-        CHECK(g_removePlanesCalls == callsBefore + 1);
         CHECK(model.m_pColData == nullptr);
     }
 

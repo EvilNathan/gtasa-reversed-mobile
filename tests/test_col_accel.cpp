@@ -91,11 +91,6 @@ void CColStore::IncludeModelIndex(int32 level, int32 modelIndex) {
 // ColModel.cpp link stubs.
 void* CMemoryMgr::Malloc(unsigned long size) { return std::malloc(size); }
 void CMemoryMgr::Free(void* ptr) { std::free(ptr); }
-void CCollision::RemoveTrianglePlanes(CCollisionData*) {}
-CVector CrossProduct(const CVector& a, const CVector& b) {
-    return CVector(b.y * a.z - b.z * a.y, b.z * a.x - b.x * a.z,
-                   b.x * a.y - b.y * a.x);
-}
 CColModelPool* CPools::ms_pColModelPool = nullptr;
 
 int main() {

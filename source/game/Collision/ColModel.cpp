@@ -1,4 +1,5 @@
 #include "ColModel.h"
+#include "Collision.h"  // CCollision::RemoveTrianglePlanes
 
 #include <cmath>
 #include <cstdlib>
@@ -124,8 +125,8 @@ void FreeColData(CColModel& model) {
 
 }  // namespace
 
-// 0x3A6674. CrossProduct(edge2, edge1) with CrossProduct's flipped
-// sign gives the standard (v2-v1) x (v3-v1) normal.
+// 0x3A6674. CrossProduct(edge2, edge1), operand order TERAMATI
+// (x0 = &edge2, x1 = &edge1 at 0x3A66D8).
 void CColTrianglePlane::Set(const CVector* vertices,
                             CColTriangle& triangle) {
     const CVector& v1 = vertices[triangle.m_nIndex1];

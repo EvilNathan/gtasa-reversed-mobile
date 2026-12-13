@@ -29,11 +29,6 @@ static bool Near(float a, float b) { return std::fabs(a - b) < 1e-5f; }
 // ---- ColModel.cpp dependencies -------------------------------------
 void* CMemoryMgr::Malloc(unsigned long size) { return std::malloc(size); }
 void CMemoryMgr::Free(void* ptr) { std::free(ptr); }
-void CCollision::RemoveTrianglePlanes(CCollisionData*) {}
-CVector CrossProduct(const CVector& a, const CVector& b) {
-    return CVector(b.y * a.z - b.z * a.y, b.z * a.x - b.x * a.z,
-                   b.x * a.y - b.y * a.x);
-}
 bool CGeneral::SolveQuadratic(float, float, float, float&, float&) {
     return false;
 }
