@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEStreamingChannel.cpp
     source/game/Vehicles/CarAI.cpp
     source/game/Renderer/TxdStore.cpp
     source/game/Task/TaskSimpleUseGun.cpp
@@ -146,6 +147,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_streaming_channel tests/test_ae_streaming_channel.cpp)
+    target_link_libraries(test_ae_streaming_channel PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_streaming_channel COMMAND test_ae_streaming_channel)
     add_executable(test_car_ai tests/test_car_ai.cpp)
     target_link_libraries(test_car_ai PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_car_ai COMMAND test_car_ai)

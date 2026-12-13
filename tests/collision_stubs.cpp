@@ -6069,3 +6069,53 @@ extern "C" __attribute__((weak)) void* stub_carai__6(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_carai__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_carai__7(void*,void*,void*,void*,void*,void*) asm("_ZN4CPed17GiveDelayedWeaponEij");
 extern "C" __attribute__((weak)) void* stub_carai__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_aesc_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aesc__0(void*,void*,void*,void*,void*,void*) asm("AESmoothFadeThread");
+extern "C" __attribute__((weak)) void* stub_aesc__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CAEAudioChannel12SetFrequencyEj");
+extern "C" __attribute__((weak)) void* stub_aesc__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__2(void*,void*,void*,void*,void*,void*) asm("_ZN15CAEAudioChannel12UpdateStatusEv");
+extern "C" __attribute__((weak)) void* stub_aesc__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__3(void*,void*,void*,void*,void*,void*) asm("_ZN15CAEAudioChannel15IsBufferPlayingEv");
+extern "C" __attribute__((weak)) void* stub_aesc__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__4(void*,void*,void*,void*,void*,void*) asm("_ZN15CAEAudioChannel20SetOriginalFrequencyEj");
+extern "C" __attribute__((weak)) void* stub_aesc__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__5(void*,void*,void*,void*,void*,void*) asm("_ZN15CAEAudioChannelC2Etjt");
+extern "C" __attribute__((weak)) void* stub_aesc__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__6(void*,void*,void*,void*,void*,void*) asm("_ZN15CAEAudioChannelD2Ev");
+extern "C" __attribute__((weak)) void* stub_aesc__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__7(void*,void*,void*,void*,void*,void*) asm("_ZN15CAEAudioUtility28GetCurrentTimeInMillisecondsEv");
+extern "C" __attribute__((weak)) void* stub_aesc__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__8(void*,void*,void*,void*,void*,void*) asm("_ZN19CAESmoothFadeThread10CancelFadeEP9OALSource");
+extern "C" __attribute__((weak)) void* stub_aesc__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__9(void*,void*,void*,void*,void*,void*) asm("_ZN19CAESmoothFadeThread11RequestFadeEP9OALSourcefsb");
+extern "C" __attribute__((weak)) void* stub_aesc__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__10(void*,void*,void*,void*,void*,void*) asm("_ZN7OALBase7ReleaseEv");
+extern "C" __attribute__((weak)) void* stub_aesc__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__11(void*,void*,void*,void*,void*,void*) asm("_ZN9OALBufferC1EPvjjj");
+extern "C" __attribute__((weak)) void* stub_aesc__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__12(void*,void*,void*,void*,void*,void*) asm("_ZN9OALSource11QueueBufferEP9OALBuffer");
+extern "C" __attribute__((weak)) void* stub_aesc__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__13(void*,void*,void*,void*,void*,void*) asm("_ZN9OALSource12ObtainSourceEv");
+extern "C" __attribute__((weak)) void* stub_aesc__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__14(void*,void*,void*,void*,void*,void*) asm("_ZN9OALSource14UnqueueBuffersEv");
+extern "C" __attribute__((weak)) void* stub_aesc__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__15(void*,void*,void*,void*,void*,void*) asm("_ZN9OALSource4PlayEv");
+extern "C" __attribute__((weak)) void* stub_aesc__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__16(void*,void*,void*,void*,void*,void*) asm("_ZN9OALSource5PauseEv");
+extern "C" __attribute__((weak)) void* stub_aesc__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__17(void*,void*,void*,void*,void*,void*) asm("_ZN9OALSource9SetStreamEv");
+extern "C" __attribute__((weak)) void* stub_aesc__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__18(void*,void*,void*,void*,void*,void*) asm("_ZN9OALSource9SetVolumeEf");
+extern "C" __attribute__((weak)) void* stub_aesc__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__19(void*,void*,void*,void*,void*,void*) asm("_ZN9OALSourceC1Ev");
+extern "C" __attribute__((weak)) void* stub_aesc__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__20(void*,void*,void*,void*,void*,void*) asm("alGetSourcei");
+extern "C" __attribute__((weak)) void* stub_aesc__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__21(void*,void*,void*,void*,void*,void*) asm("alSourceStop");
+extern "C" __attribute__((weak)) void* stub_aesc__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__22(void*,void*,void*,void*,void*,void*) asm("alSourcei");
+extern "C" __attribute__((weak)) void* stub_aesc__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aesc__23(void*,void*,void*,void*,void*,void*) asm("wasPlaylistPlaying");
+extern "C" __attribute__((weak)) void* stub_aesc__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
