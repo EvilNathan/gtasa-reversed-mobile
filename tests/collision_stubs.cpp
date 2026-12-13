@@ -6729,3 +6729,41 @@ extern "C" __attribute__((weak)) void* stub_wht__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_wht__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wht__2(void*,void*,void*,void*,void*,void*) asm("_ZN7CWidget14m_fElapsedTimeE");
 extern "C" __attribute__((weak)) void* stub_wht__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_pools_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pools__0(void*,void*,void*,void*,void*,void*) asm("DataFence");
+extern "C" __attribute__((weak)) void* stub_pools__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__1(void*,void*,void*,void*,void*,void*) asm("DoingCheckpointLoad");
+extern "C" __attribute__((weak)) void* stub_pools__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CPedGroups4LoadEv");
+extern "C" __attribute__((weak)) void* stub_pools__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__3(void*,void*,void*,void*,void*,void*) asm("_ZN10CPedGroups4SaveEv");
+extern "C" __attribute__((weak)) void* stub_pools__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__4(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskSequences4LoadEv");
+extern "C" __attribute__((weak)) void* stub_pools__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__5(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskSequences4SaveEv");
+extern "C" __attribute__((weak)) void* stub_pools__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__6(void*,void*,void*,void*,void*,void*) asm("_ZN15CProjectileInfo25RemoveIfThisIsAProjectileEP7CObject");
+extern "C" __attribute__((weak)) void* stub_pools__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__7(void*,void*,void*,void*,void*,void*) asm("_ZN19CDecisionMakerTypes11m_bIsActiveE");
+extern "C" __attribute__((weak)) void* stub_pools__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__8(void*,void*,void*,void*,void*,void*) asm("_ZN19CDecisionMakerTypes4LoadEv");
+extern "C" __attribute__((weak)) void* stub_pools__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__9(void*,void*,void*,void*,void*,void*) asm("_ZN19CDecisionMakerTypes7m_typesE");
+extern "C" __attribute__((weak)) void* stub_pools__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__10(void*,void*,void*,void*,void*,void*) asm("_ZN22CPedScriptedTaskRecord4LoadEv");
+extern "C" __attribute__((weak)) void* stub_pools__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__11(void*,void*,void*,void*,void*,void*) asm("_ZN22CPedScriptedTaskRecord4SaveEv");
+extern "C" __attribute__((weak)) void* stub_pools__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__12(void*,void*,void*,void*,void*,void*) asm("_ZN22CScriptResourceManager20AddToResourceManagerEijP14CRunningScript");
+extern "C" __attribute__((weak)) void* stub_pools__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__13(void*,void*,void*,void*,void*,void*) asm("_ZN6CTrain20bDisableRandomTrainsE");
+extern "C" __attribute__((weak)) void* stub_pools__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__14(void*,void*,void*,void*,void*,void*) asm("_ZN8CCarCtrl34bAllowEmergencyServicesToBeCreatedE");
+extern "C" __attribute__((weak)) void* stub_pools__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__15(void*,void*,void*,void*,void*,void*) asm("currentSaveFenceCount");
+extern "C" __attribute__((weak)) void* stub_pools__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__16(void*,void*,void*,void*,void*,void*) asm("loadingPed");
+extern "C" __attribute__((weak)) void* stub_pools__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pools__17(void*,void*,void*,void*,void*,void*) asm("missionScript");
+extern "C" __attribute__((weak)) void* stub_pools__17(void*,void*,void*,void*,void*,void*) { return nullptr; }

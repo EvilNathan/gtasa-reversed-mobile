@@ -9979,17 +9979,17 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4F125C,72,_ZN14CPlayerPedDataD2Ev,CPlayerPedData::~CPlayerPedData(),CPlayerPedData,Core/Math,game,unmapped,,Core/player.cpp,
 0x4F12A4,120,_ZN14CPlayerPedData12AllocateDataEv,CPlayerPedData::AllocateData(),CPlayerPedData,Core/Math,game,unmapped,,Core/player.cpp,
 0x4F131C,72,_ZN14CPlayerPedData14DeAllocateDataEv,CPlayerPedData::DeAllocateData(),CPlayerPedData,Core/Math,game,unmapped,,Core/player.cpp,
-0x4F1364,2528,_ZN6CPools10InitialiseEv,CPools::Initialise(),CPools,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/Pools.cpp,Core/Pools.cpp,
-0x4F1D44,1528,_ZN6CPools8ShutDownEv,CPools::ShutDown(),CPools,Core/Math,game,unmapped,,Core/Pools.cpp,
-0x4F233C,4,_ZN6CPools15CheckPoolsEmptyEv,CPools::CheckPoolsEmpty(),CPools,Core/Math,game,unmapped,,Core/Pools.cpp,
-0x4F2340,56,_ZN6CPools9GetPedRefEP4CPed,CPools::GetPedRef(CPed*),CPools,Core/Math,game,unmapped,,Core/Pools.cpp,
-0x4F2378,68,_ZN6CPools6GetPedEi,CPools::GetPed(int),CPools,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Templates/pool.h,
-0x4F23BC,56,_ZN6CPools13GetVehicleRefEP8CVehicle,CPools::GetVehicleRef(CVehicle*),CPools,Core/Math,game,unmapped,,Core/Pools.cpp,
-0x4F23F4,68,_ZN6CPools10GetVehicleEi,CPools::GetVehicle(int),CPools,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Templates/pool.h,
-0x4F2438,48,_ZN6CPools12GetObjectRefEP7CObject,CPools::GetObjectRef(CObject*),CPools,Core/Math,game,unmapped,,Core/Pools.cpp,
-0x4F2468,68,_ZN6CPools9GetObjectEi,CPools::GetObject(int),CPools,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Templates/pool.h,
-0x4F24AC,224,_ZN6CPools31MakeSureSlotInObjectPoolIsEmptyEi,CPools::MakeSureSlotInObjectPoolIsEmpty(int),CPools,Core/Math,game,unmapped,,Core/Pools.cpp,
-0x4F258C,8,_ZN6CPools20CheckBuildingAtomicsEv,CPools::CheckBuildingAtomics(),CPools,Core/Math,game,unmapped,,Core/Pools.cpp,
+0x4F1364,2528,_ZN6CPools10InitialiseEv,CPools::Initialise(),CPools,Core/Math,game,reversed,app/src/main/cpp/samp/game/Pools.cpp,Core/Pools.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x4F1364; host tests pass per worker; host tests pass; device A/B pending
+0x4F1D44,1528,_ZN6CPools8ShutDownEv,CPools::ShutDown(),CPools,Core/Math,game,reversed,,Core/Pools.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x4F1D44; host tests pass per worker; host tests pass; device A/B pending
+0x4F233C,4,_ZN6CPools15CheckPoolsEmptyEv,CPools::CheckPoolsEmpty(),CPools,Core/Math,game,reversed,,Core/Pools.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x4F233C; host tests pass per worker; host tests pass; device A/B pending
+0x4F2340,56,_ZN6CPools9GetPedRefEP4CPed,CPools::GetPedRef(CPed*),CPools,Core/Math,game,reversed,,Core/Pools.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x4F2340; host tests pass per worker; host tests pass; device A/B pending
+0x4F2378,68,_ZN6CPools6GetPedEi,CPools::GetPed(int),CPools,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Templates/pool.h,source/game/Core/Pools.cpp; arm64 disasm 0x4F2378; host tests pass per worker; host tests pass; device A/B pending
+0x4F23BC,56,_ZN6CPools13GetVehicleRefEP8CVehicle,CPools::GetVehicleRef(CVehicle*),CPools,Core/Math,game,reversed,,Core/Pools.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x4F23BC; host tests pass per worker; host tests pass; device A/B pending
+0x4F23F4,68,_ZN6CPools10GetVehicleEi,CPools::GetVehicle(int),CPools,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Templates/pool.h,source/game/Core/Pools.cpp; arm64 disasm 0x4F23F4; host tests pass per worker; host tests pass; device A/B pending
+0x4F2438,48,_ZN6CPools12GetObjectRefEP7CObject,CPools::GetObjectRef(CObject*),CPools,Core/Math,game,reversed,,Core/Pools.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x4F2438; host tests pass per worker; host tests pass; device A/B pending
+0x4F2468,68,_ZN6CPools9GetObjectEi,CPools::GetObject(int),CPools,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Templates/pool.h,source/game/Core/Pools.cpp; arm64 disasm 0x4F2468; host tests pass per worker; host tests pass; device A/B pending
+0x4F24AC,224,_ZN6CPools31MakeSureSlotInObjectPoolIsEmptyEi,CPools::MakeSureSlotInObjectPoolIsEmpty(int),CPools,Core/Math,game,reversed,,Core/Pools.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x4F24AC; host tests pass per worker; host tests pass; device A/B pending
+0x4F258C,8,_ZN6CPools20CheckBuildingAtomicsEv,CPools::CheckBuildingAtomics(),CPools,Core/Math,game,reversed,,Core/Pools.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x4F258C; host tests pass per worker; host tests pass; device A/B pending
 0x4F2594,204,_ZN8CProfile10InitialiseEv,CProfile::Initialise(),CProfile,Core/Math,game,unmapped,,Core/Profile.cpp,
 0x4F2660,64,_ZN8CProfile14SuspendProfileE8eProfile,CProfile::SuspendProfile(eProfile),CProfile,Core/Math,game,unmapped,,Core/Profile.cpp,
 0x4F26A0,304,_ZN8CProfile11ShowResultsEv,CProfile::ShowResults(),CProfile,Core/Math,game,unmapped,,Core/Profile.cpp,
@@ -11513,24 +11513,24 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x579440,48,_ZN11CAutomobile4LoadEv,CAutomobile::Load(),CAutomobile,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Vehicles/Automobile.cpp; arm64 disasm 0x579440; quirks kept (ctor virtual SetModelIndex, GetJackedCounter=500, pitch radians vs roll degrees); host tests pass; device A/B pending"
 0x579470,104,_ZN10CStreaming4SaveEv,CStreaming::Save(),CStreaming,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Core/Streaming.cpp; arm64 disasm 0x579470; quirks kept (TXD request instantly loaded, AddImageToList full returns 0, ReInit SCM 82/86); host tests pass; device A/B pending"
 0x5794D8,112,_ZN10CStreaming4LoadEv,CStreaming::Load(),CStreaming,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Core/Streaming.cpp; arm64 disasm 0x5794D8; quirks kept (TXD request instantly loaded, AddImageToList full returns 0, ReInit SCM 82/86); host tests pass; device A/B pending"
-0x579548,2132,_ZN6CPools15SaveVehiclePoolEv,CPools::SaveVehiclePool(),CPools,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x579D9C,1472,_ZN6CPools15LoadVehiclePoolEv,CPools::LoadVehiclePool(),CPools,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x57A35C,756,_ZN6CPools14SaveObjectPoolEv,CPools::SaveObjectPool(),CPools,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x57A650,752,_ZN6CPools14LoadObjectPoolEv,CPools::LoadObjectPool(),CPools,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
+0x579548,2132,_ZN6CPools15SaveVehiclePoolEv,CPools::SaveVehiclePool(),CPools,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x579548; host tests pass per worker; host tests pass; device A/B pending
+0x579D9C,1472,_ZN6CPools15LoadVehiclePoolEv,CPools::LoadVehiclePool(),CPools,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x579D9C; host tests pass per worker; host tests pass; device A/B pending
+0x57A35C,756,_ZN6CPools14SaveObjectPoolEv,CPools::SaveObjectPool(),CPools,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x57A35C; host tests pass per worker; host tests pass; device A/B pending
+0x57A650,752,_ZN6CPools14LoadObjectPoolEv,CPools::LoadObjectPool(),CPools,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x57A650; host tests pass per worker; host tests pass; device A/B pending
 0x57A940,124,_Z22SaveSomeStaticSettingsv,SaveSomeStaticSettings(),,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x57A9BC,60,_Z22LoadSomeStaticSettingsv,LoadSomeStaticSettings(),,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x57A9F8,652,_ZN6CPools4SaveEv,CPools::Save(),CPools,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x57AC84,600,_ZN6CPools11SavePedPoolEv,CPools::SavePedPool(),CPools,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x57AEDC,552,_ZN6CPools12SavePedTasksEv,CPools::SavePedTasks(),CPools,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
+0x57A9F8,652,_ZN6CPools4SaveEv,CPools::Save(),CPools,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x57A9F8; host tests pass per worker; host tests pass; device A/B pending
+0x57AC84,600,_ZN6CPools11SavePedPoolEv,CPools::SavePedPool(),CPools,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x57AC84; host tests pass per worker; host tests pass; device A/B pending
+0x57AEDC,552,_ZN6CPools12SavePedTasksEv,CPools::SavePedTasks(),CPools,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x57AEDC; host tests pass per worker; host tests pass; device A/B pending
 0x57B104,856,_ZN10CPedGroups4SaveEv,CPedGroups::Save(),CPedGroups,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x57B45C,160,_ZN19CDecisionMakerTypes4SaveEv,CDecisionMakerTypes::Save(),CDecisionMakerTypes,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x57B4FC,128,_ZN14COnscreenTimer4SaveEv,COnscreenTimer::Save(),COnscreenTimer,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x57B57C,748,_ZN22CPedScriptedTaskRecord4SaveEv,CPedScriptedTaskRecord::Save(),CPedScriptedTaskRecord,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x57B868,628,_ZN12CAudioEngine4SaveEv,CAudioEngine::Save(),CAudioEngine,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Audio/AudioEngine.cpp; arm64 disasm 0x57B868; quirks kept (PlayRadioAnnouncement empty, Save/Load ignore this); host tests pass; device A/B pending"
 0x57BADC,620,_ZN11CTheScripts9SaveAfterEv,CTheScripts::SaveAfter(),CTheScripts,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Scripts/TheScripts.cpp; arm64 disasm 0x57BADC; quirks kept (full-array OOB write, CheckScriptVersion always true); host tests pass; device A/B pending"
-0x57BD48,292,_ZN6CPools4LoadEv,CPools::Load(),CPools,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x57BE6C,464,_ZN6CPools11LoadPedPoolEv,CPools::LoadPedPool(),CPools,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x57C03C,180,_ZN6CPools12LoadPedTasksEv,CPools::LoadPedTasks(),CPools,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
+0x57BD48,292,_ZN6CPools4LoadEv,CPools::Load(),CPools,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x57BD48; host tests pass per worker; host tests pass; device A/B pending
+0x57BE6C,464,_ZN6CPools11LoadPedPoolEv,CPools::LoadPedPool(),CPools,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x57BE6C; host tests pass per worker; host tests pass; device A/B pending
+0x57C03C,180,_ZN6CPools12LoadPedTasksEv,CPools::LoadPedTasks(),CPools,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Pools.cpp; arm64 disasm 0x57C03C; host tests pass per worker; host tests pass; device A/B pending
 0x57C0F0,700,_ZN10CPedGroups4LoadEv,CPedGroups::Load(),CPedGroups,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x57C3AC,268,_ZN19CDecisionMakerTypes4LoadEv,CDecisionMakerTypes::Load(),CDecisionMakerTypes,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x57C4B8,44,_ZN14COnscreenTimer4LoadEv,COnscreenTimer::Load(),COnscreenTimer,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
