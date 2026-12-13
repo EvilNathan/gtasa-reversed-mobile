@@ -3987,3 +3987,18 @@ WEAK alignas(16) char stub_radar_data_28[0x1000] asm("_ZN9CTheZones19NavigationZ
 WEAK alignas(16) char stub_radar_data_29[0x1000] asm("_ZN9CTheZones28TotalNumberOfNavigationZonesE"); // CTheZones::TotalNumberOfNavigationZones
 WEAK void* stub_radar_30(void*, void*, void*, void*, void*, void*) asm("_ZN9CTheZones30GetCurrentZoneLockedOrUnlockedEff"); // CTheZones::GetCurrentZoneLockedOrUnlocked(float, float)
 WEAK void* stub_radar_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CAEPedSpeechAudioEntity batch.
+WEAK void* stub_aeps_0(void*, void*, void*, void*, void*, void*) asm("_ZN10CGameLogic22FindCityClosestToPointE7CVector"); // CGameLogic::FindCityClosestToPoint(CVector)
+WEAK void* stub_aeps_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_aeps_data_1[0x1000] asm("_ZN10CStreaming21ms_numModelsRequestedE"); // CStreaming::ms_numModelsRequested
+WEAK alignas(16) char stub_aeps_data_2[0x1000] asm("_ZN11CTheScripts21LastMissionPassedTimeE"); // CTheScripts::LastMissionPassedTime
+WEAK void* stub_aeps_3(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEAudioUtility39GetBankAndSoundFromScriptSlotAudioEventEPiS0_S0_i"); // CAEAudioUtility::GetBankAndSoundFromScriptSlotAudioEvent(int*, int*, int*, int)
+WEAK void* stub_aeps_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeps_4(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEAudioHardware13IsSoundLoadedEtts"); // CAEAudioHardware::IsSoundLoaded(unsigned short, unsigned short, short)
+WEAK void* stub_aeps_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeps_5(void*, void*, void*, void*, void*, void*) asm("_ZN18CTaskComplexFacial7StopAllEv"); // CTaskComplexFacial::StopAll()
+WEAK void* stub_aeps_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeps_6(void*, void*, void*, void*, void*, void*) asm("_ZN19CPedGroupMembership9GetMemberEi"); // CPedGroupMembership::GetMember(int)
+WEAK void* stub_aeps_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_aeps_data_7[0x1000] asm("_ZN21CAEVehicleAudioEntity25s_pPlayerAttachedForRadioE"); // CAEVehicleAudioEntity::s_pPlayerAttachedForRadio

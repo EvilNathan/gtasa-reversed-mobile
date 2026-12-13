@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEPedSpeechAudioEntity.cpp
     source/game/HUD/Radar.cpp
     source/game/Peds/PedIntelligence.cpp
     source/game/Scripts/RunningScript.cpp
@@ -90,6 +91,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_ped_speech tests/test_ae_ped_speech.cpp)
+    target_link_libraries(test_ae_ped_speech PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_ped_speech COMMAND test_ae_ped_speech)
     add_executable(test_radar tests/test_radar.cpp)
     target_link_libraries(test_radar PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_radar COMMAND test_radar)
