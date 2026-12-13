@@ -6883,3 +6883,7 @@ extern "C" __attribute__((weak)) void* stub_aec__4(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_aec__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_aec__5(void*,void*,void*,void*,void*,void*) asm("gCollisionLookup");
 extern "C" __attribute__((weak)) void* stub_aec__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_aep_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aep__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CAESoundManager30CancelSoundsOwnedByAudioEntityEP14CAEAudioEntityh");
+extern "C" __attribute__((weak)) void* stub_aep__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
