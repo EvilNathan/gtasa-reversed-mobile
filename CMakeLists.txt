@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Scripts/RunningScript.cpp
     source/game/Audio/AEVehicleAudioEntity.cpp
     source/game/Peds/PlayerPed.cpp
     source/game/Scripts/TheScripts.cpp
@@ -87,6 +88,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_running_script tests/test_running_script.cpp)
+    target_link_libraries(test_running_script PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_running_script COMMAND test_running_script)
     add_executable(test_ae_vehicle_audio tests/test_ae_vehicle_audio.cpp)
     target_link_libraries(test_ae_vehicle_audio PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_ae_vehicle_audio COMMAND test_ae_vehicle_audio)

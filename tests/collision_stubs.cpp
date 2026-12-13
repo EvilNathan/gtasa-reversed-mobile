@@ -3779,3 +3779,104 @@ WEAK void* stub_aeveh_20(void*, void*, void*, void*, void*, void*) asm("_ZN8CAES
 WEAK void* stub_aeveh_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_aeveh_21(void*, void*, void*, void*, void*, void*) asm("_ZN8CAESound9StopSoundEv"); // CAESound::StopSound()
 WEAK void* stub_aeveh_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CRunningScript batch (incl. 27 ProcessCommands ranges).
+WEAK void* stub_runscr_0(void*, void*, void*, void*, void*, void*) asm("_ZN11CPlayerInfo22IsRestartingAfterDeathEv"); // CPlayerInfo::IsRestartingAfterDeath()
+WEAK void* stub_runscr_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_1(void*, void*, void*, void*, void*, void*) asm("_ZN11CPlayerInfo23IsRestartingAfterArrestEv"); // CPlayerInfo::IsRestartingAfterArrest()
+WEAK void* stub_runscr_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_runscr_data_2[0x1000] asm("_ZN11CTheScripts11ScriptSpaceE"); // CTheScripts::ScriptSpace
+WEAK alignas(16) char stub_runscr_data_3[0x1000] asm("_ZN11CTheScripts14OnAMissionFlagE"); // CTheScripts::OnAMissionFlag
+WEAK alignas(16) char stub_runscr_data_4[0x1000] asm("_ZN11CTheScripts16CommandsExecutedE"); // CTheScripts::CommandsExecuted
+WEAK alignas(16) char stub_runscr_data_5[0x1000] asm("_ZN11CTheScripts18FailCurrentMissionE"); // CTheScripts::FailCurrentMission
+WEAK alignas(16) char stub_runscr_data_6[0x1000] asm("_ZN11CTheScripts31LocalVariablesForCurrentMissionE"); // CTheScripts::LocalVariablesForCurrentMission
+WEAK alignas(16) char stub_runscr_data_7[0x1000] asm("_ZN11CTheScripts7DbgFlagE"); // CTheScripts::DbgFlag
+WEAK void* stub_runscr_8(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript20ProcessCommands0To99Ei"); // CRunningScript::ProcessCommands0To99(int)
+WEAK void* stub_runscr_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_9(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands100To199Ei"); // CRunningScript::ProcessCommands100To199(int)
+WEAK void* stub_runscr_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_10(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands200To299Ei"); // CRunningScript::ProcessCommands200To299(int)
+WEAK void* stub_runscr_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_11(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands300To399Ei"); // CRunningScript::ProcessCommands300To399(int)
+WEAK void* stub_runscr_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_12(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands400To499Ei"); // CRunningScript::ProcessCommands400To499(int)
+WEAK void* stub_runscr_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_13(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands500To599Ei"); // CRunningScript::ProcessCommands500To599(int)
+WEAK void* stub_runscr_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_14(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands600To699Ei"); // CRunningScript::ProcessCommands600To699(int)
+WEAK void* stub_runscr_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_15(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands700To799Ei"); // CRunningScript::ProcessCommands700To799(int)
+WEAK void* stub_runscr_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_16(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands800To899Ei"); // CRunningScript::ProcessCommands800To899(int)
+WEAK void* stub_runscr_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_17(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands900To999Ei"); // CRunningScript::ProcessCommands900To999(int)
+WEAK void* stub_runscr_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_18(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1000To1099Ei"); // CRunningScript::ProcessCommands1000To1099(int)
+WEAK void* stub_runscr_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_19(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1100To1199Ei"); // CRunningScript::ProcessCommands1100To1199(int)
+WEAK void* stub_runscr_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_20(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1200To1299Ei"); // CRunningScript::ProcessCommands1200To1299(int)
+WEAK void* stub_runscr_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_21(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1300To1399Ei"); // CRunningScript::ProcessCommands1300To1399(int)
+WEAK void* stub_runscr_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_22(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1400To1499Ei"); // CRunningScript::ProcessCommands1400To1499(int)
+WEAK void* stub_runscr_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_23(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1500To1599Ei"); // CRunningScript::ProcessCommands1500To1599(int)
+WEAK void* stub_runscr_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_24(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1600To1699Ei"); // CRunningScript::ProcessCommands1600To1699(int)
+WEAK void* stub_runscr_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_25(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1700To1799Ei"); // CRunningScript::ProcessCommands1700To1799(int)
+WEAK void* stub_runscr_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_26(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1800To1899Ei"); // CRunningScript::ProcessCommands1800To1899(int)
+WEAK void* stub_runscr_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_27(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1900To1999Ei"); // CRunningScript::ProcessCommands1900To1999(int)
+WEAK void* stub_runscr_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_28(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2000To2099Ei"); // CRunningScript::ProcessCommands2000To2099(int)
+WEAK void* stub_runscr_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_29(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2100To2199Ei"); // CRunningScript::ProcessCommands2100To2199(int)
+WEAK void* stub_runscr_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_30(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2200To2299Ei"); // CRunningScript::ProcessCommands2200To2299(int)
+WEAK void* stub_runscr_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_31(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2300To2399Ei"); // CRunningScript::ProcessCommands2300To2399(int)
+WEAK void* stub_runscr_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_32(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2400To2499Ei"); // CRunningScript::ProcessCommands2400To2499(int)
+WEAK void* stub_runscr_32(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_33(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2500To2599Ei"); // CRunningScript::ProcessCommands2500To2599(int)
+WEAK void* stub_runscr_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_34(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2600To2699Ei"); // CRunningScript::ProcessCommands2600To2699(int)
+WEAK void* stub_runscr_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_runscr_data_35[0x1000] asm("_ZN14CTaskSequences15ms_taskSequenceE"); // CTaskSequences::ms_taskSequence
+WEAK alignas(16) char stub_runscr_data_36[0x1000] asm("_ZN14CTaskSequences18ms_iActiveSequenceE"); // CTaskSequences::ms_iActiveSequence
+WEAK void* stub_runscr_37(void*, void*, void*, void*, void*, void*) asm("_ZN21CPedGroupIntelligence20SetScriptCommandTaskEP4CPedRK5CTask"); // CPedGroupIntelligence::SetScriptCommandTask(CPed*, CTask const&)
+WEAK void* stub_runscr_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_38(void*, void*, void*, void*, void*, void*) asm("_ZN21CTaskSimpleHoldEntityC1EP7CEntityPK7CVectorhhPKcS6_i"); // CTaskSimpleHoldEntity::CTaskSimpleHoldEntity(CEntity*, CVector const*, unsigned char, unsigned char, char const*, char const*, int)
+WEAK void* stub_runscr_38(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_39(void*, void*, void*, void*, void*, void*) asm("_ZN22CPedScriptedTaskRecord13GetVacantSlotEv"); // CPedScriptedTaskRecord::GetVacantSlot()
+WEAK void* stub_runscr_39(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_runscr_data_40[0x1000] asm("_ZN22CPedScriptedTaskRecord16ms_scriptedTasksE"); // CPedScriptedTaskRecord::ms_scriptedTasks
+WEAK void* stub_runscr_41(void*, void*, void*, void*, void*, void*) asm("_ZN23CScriptedBrainTaskStore7SetTaskEP4CPedP5CTask"); // CScriptedBrainTaskStore::SetTask(CPed*, CTask*)
+WEAK void* stub_runscr_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_42(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskSimpleRunNamedAnimC1EPKcS1_ifibbbb"); // CTaskSimpleRunNamedAnim::CTaskSimpleRunNamedAnim(char const*, char const*, int, float, int, bool, bool, bool, bool)
+WEAK void* stub_runscr_42(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_43(void*, void*, void*, void*, void*, void*) asm("_ZN26CPedScriptedTaskRecordData14SetAsGroupTaskEP4CPediPK5CTask"); // CPedScriptedTaskRecordData::SetAsGroupTask(CPed*, int, CTask const*)
+WEAK void* stub_runscr_43(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_44(void*, void*, void*, void*, void*, void*) asm("_ZN26CPedScriptedTaskRecordData24SetAsAttractorScriptTaskEP4CPediPK5CTask"); // CPedScriptedTaskRecordData::SetAsAttractorScriptTask(CPed*, int, CTask const*)
+WEAK void* stub_runscr_44(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_45(void*, void*, void*, void*, void*, void*) asm("_ZN26CPedScriptedTaskRecordData3SetEP4CPediPK19CEventScriptCommand"); // CPedScriptedTaskRecordData::Set(CPed*, int, CEventScriptCommand const*)
+WEAK void* stub_runscr_45(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_46(void*, void*, void*, void*, void*, void*) asm("_ZN26CPedScriptedTaskRecordData3SetEP4CPediPK5CTask"); // CPedScriptedTaskRecordData::Set(CPed*, int, CTask const*)
+WEAK void* stub_runscr_46(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_47(void*, void*, void*, void*, void*, void*) asm("_ZN35CTaskSimpleAffectSecondaryBehaviourC1EbiP5CTask"); // CTaskSimpleAffectSecondaryBehaviour::CTaskSimpleAffectSecondaryBehaviour(bool, int, CTask*)
+WEAK void* stub_runscr_47(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_48(void*, void*, void*, void*, void*, void*) asm("_ZN5CTaskD2Ev"); // CTask::~CTask()
+WEAK void* stub_runscr_48(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_49(void*, void*, void*, void*, void*, void*) asm("_ZN8CShadows21RenderIndicatorShadowEyhP9RwTextureP7CVectorffffs"); // CShadows::RenderIndicatorShadow(unsigned long long, unsigned char, RwTexture*, CVector*, float, float, float, float, short)
+WEAK void* stub_runscr_49(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_50(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessages22ClearSmallMessagesOnlyEv"); // CMessages::ClearSmallMessagesOnly()
+WEAK void* stub_runscr_50(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_51(void*, void*, void*, void*, void*, void*) asm("_ZN9CPedGroup8TeleportERK7CVector"); // CPedGroup::Teleport(CVector const&)
+WEAK void* stub_runscr_51(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_52(void*, void*, void*, void*, void*, void*) asm("_ZN9CShotInfo26GetPositionOfPossibleFlameEhR7CVector"); // CShotInfo::GetPositionOfPossibleFlame(unsigned char, CVector&)
+WEAK void* stub_runscr_52(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_runscr_53(void*, void*, void*, void*, void*, void*) asm("_ZNK21CPedGroupIntelligence20GetTaskScriptCommandEP4CPed"); // CPedGroupIntelligence::GetTaskScriptCommand(CPed*) const
+WEAK void* stub_runscr_53(void*, void*, void*, void*, void*, void*) { return nullptr; }
