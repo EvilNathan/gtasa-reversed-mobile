@@ -6811,3 +6811,17 @@ extern "C" __attribute__((weak)) void* stub_ikm__9(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_ikm__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ikm__10(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleIKPointArmC1EPciP7CEntityi5RwV3dfi");
 extern "C" __attribute__((weak)) void* stub_ikm__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wander_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wander__0(void*,void*,void*,void*,void*,void*) asm("_ZN12CTaskComplex13MakeAbortableEP4CPediPK6CEvent");
+extern "C" __attribute__((weak)) void* stub_wander__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wander__1(void*,void*,void*,void*,void*,void*) asm("_ZN16CPedIntelligence27ms_iStaticCounterStuckCountE");
+extern "C" __attribute__((weak)) void* stub_wander__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wander__2(void*,void*,void*,void*,void*,void*) asm("_ZN18CTaskSimpleRunAnimC1E12AssocGroupId11AnimationIdfb");
+extern "C" __attribute__((weak)) void* stub_wander__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wander__3(void*,void*,void*,void*,void*,void*) asm("_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC1Eif");
+extern "C" __attribute__((weak)) void* stub_wander__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wander__4(void*,void*,void*,void*,void*,void*) asm("_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingC1Eif");
+extern "C" __attribute__((weak)) void* stub_wander__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wander__5(void*,void*,void*,void*,void*,void*) asm("_ZNK15CVehicleScanner24GetClosestVehicleInRangeEv");
+extern "C" __attribute__((weak)) void* stub_wander__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
