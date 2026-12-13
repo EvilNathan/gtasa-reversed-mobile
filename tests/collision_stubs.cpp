@@ -5273,3 +5273,11 @@ extern "C" __attribute__((weak)) void* stub_mm_35(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_mm_35(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mm_36(void*,void*,void*,void*,void*,void*) asm("skipFrame");
 extern "C" __attribute__((weak)) void* stub_mm_36(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_want batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_want_0(void*,void*,void*,void*,void*,void*) asm("_ZN10CGameLogic43SetPlayerWantedLevelForForbiddenTerritoriesEb");
+extern "C" __attribute__((weak)) void* stub_want_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_want_1(void*,void*,void*,void*,void*,void*) asm("_ZN27CAEPoliceScannerAudioEntity13AddAudioEventEi10eCrimeTypeRK7CVector");
+extern "C" __attribute__((weak)) void* stub_want_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_want_2(void*,void*,void*,void*,void*,void*) asm("_ZN7CDarkel6StatusE");
+extern "C" __attribute__((weak)) void* stub_want_2(void*,void*,void*,void*,void*,void*) { return nullptr; }

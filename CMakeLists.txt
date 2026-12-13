@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/Wanted.cpp
     source/game/HUD/MobileMenu.cpp
     source/game/Task/TaskCarUtils.cpp
     source/game/Core/Renderer.cpp
@@ -118,6 +119,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_wanted tests/test_wanted.cpp)
+    target_link_libraries(test_wanted PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_wanted COMMAND test_wanted)
     add_executable(test_mobile_menu tests/test_mobile_menu.cpp)
     target_link_libraries(test_mobile_menu PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_mobile_menu COMMAND test_mobile_menu)
