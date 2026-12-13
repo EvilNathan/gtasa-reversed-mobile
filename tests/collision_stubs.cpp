@@ -4299,3 +4299,149 @@ WEAK void* stub_widget_8(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID
 WEAK void* stub_widget_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_widget_9(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID8ReplacesE10HIDMapping"); // CHID::Replaces(HIDMapping)
 WEAK void* stub_widget_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals for CTouchInterface batch (subclass ctors etc., not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ti_0(void*,void*,void*,void*,void*,void*) asm("_Z13OS_SystemFormv");
+extern "C" __attribute__((weak)) void* stub_ti_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_1(void*,void*,void*,void*,void*,void*) asm("_Z19OS_PointerGetNumberv");
+extern "C" __attribute__((weak)) void* stub_ti_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_2(void*,void*,void*,void*,void*,void*) asm("_ZN10CTapEffect7DrawAllEv");
+extern "C" __attribute__((weak)) void* stub_ti_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_3(void*,void*,void*,void*,void*,void*) asm("_ZN10CTapEffect9UpdateAllEv");
+extern "C" __attribute__((weak)) void* stub_ti_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_4(void*,void*,void*,void*,void*,void*) asm("_ZN10CTapEffectC1EPKc9CVector2D");
+extern "C" __attribute__((weak)) void* stub_ti_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_5(void*,void*,void*,void*,void*,void*) asm("_ZN10CWidgetMapC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_6(void*,void*,void*,void*,void*,void*) asm("_ZN11CHoldEffect7DrawAllEv");
+extern "C" __attribute__((weak)) void* stub_ti_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_7(void*,void*,void*,void*,void*,void*) asm("_ZN11CHoldEffect9UpdateAllEv");
+extern "C" __attribute__((weak)) void* stub_ti_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_8(void*,void*,void*,void*,void*,void*) asm("_ZN11CWidgetPoolC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_9(void*,void*,void*,void*,void*,void*) asm("_ZN12CWidgetRadarC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_10(void*,void*,void*,void*,void*,void*) asm("_ZN12CWidgetWagerC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_11(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetButton20DrawHelpIconExplicitE10HIDMappingPKcfffi");
+extern "C" __attribute__((weak)) void* stub_ti_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_12(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetButtonC1EPKcRK14WidgetPositionjj10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_13(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetRacingC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_14(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetRegionC1EPKcRK14WidgetPositioni10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_15(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetReplayC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_16(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetHelpTextC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_17(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetListShop12LoadFromFileEv");
+extern "C" __attribute__((weak)) void* stub_ti_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_18(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetListShopC1EPKcS1_RK14WidgetPositionPS1_ib");
+extern "C" __attribute__((weak)) void* stub_ti_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_19(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetListTextC1EPKcRK14WidgetPositionPS1_ibbb");
+extern "C" __attribute__((weak)) void* stub_ti_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_20(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetTapMeterC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_21(void*,void*,void*,void*,void*,void*) asm("_ZN16CWidgetInfoFrameC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_22(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetButtonDropC1EPKcRK14WidgetPosition10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_23(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetButtonSwimC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_24(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetButtonZoomC1EPKcRK14WidgetPosition10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_24(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_25(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetPlayerInfoC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_25(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_26(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetRegionGangC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_26(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_27(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetRegionLookC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_27(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_28(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetRegionMoveC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_28(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_29(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetVitalStatsC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_29(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_30(void*,void*,void*,void*,void*,void*) asm("_ZN18CWidgetRaceResultsC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_30(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_31(void*,void*,void*,void*,void*,void*) asm("_ZN18CWidgetRegionFlickC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_31(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_32(void*,void*,void*,void*,void*,void*) asm("_ZN18CWidgetRegionSteerC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_32(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_33(void*,void*,void*,void*,void*,void*) asm("_ZN18CWidgetThumbCircleC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_33(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_34(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetButtonAttackC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_34(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_35(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetButtonRocketC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_35(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_36(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetButtonSchoolC1EPKcRK14WidgetPositionS1_i10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_36(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_37(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetButtonSprintC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_37(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_38(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetHorseResultsC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_38(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_39(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetRegionSprintC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_39(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_40(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetRouletteSpinC1Ev");
+extern "C" __attribute__((weak)) void* stub_ti_40(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_41(void*,void*,void*,void*,void*,void*) asm("_ZN20CWidgetButtonVCShootC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_41(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_42(void*,void*,void*,void*,void*,void*) asm("_ZN20CWidgetMissionTimersC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_42(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_43(void*,void*,void*,void*,void*,void*) asm("_ZN21CWidgetButtonAnimatedC1EPKcS1_RK14WidgetPositionjjS1_10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_43(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_44(void*,void*,void*,void*,void*,void*) asm("_ZN21CWidgetButtonEnterCarC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_44(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_45(void*,void*,void*,void*,void*,void*) asm("_ZN21CWidgetRegionResponseC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_45(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_46(void*,void*,void*,void*,void*,void*) asm("_ZN22CWidgetButtonTargetingC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_46(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_47(void*,void*,void*,void*,void*,void*) asm("_ZN22TextureDatabaseRuntime10UnregisterEPS_");
+extern "C" __attribute__((weak)) void* stub_ti_47(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_48(void*,void*,void*,void*,void*,void*) asm("_ZN23CWidgetButtonHydraulicsC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_48(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_49(void*,void*,void*,void*,void*,void*) asm("_ZN23CWidgetRegionSwipeRadioC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_49(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_50(void*,void*,void*,void*,void*,void*) asm("_ZN23CWidgetSaveNotificationC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_50(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_51(void*,void*,void*,void*,void*,void*) asm("_ZN24CWidgetButtonSwapWeaponsC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_51(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_52(void*,void*,void*,void*,void*,void*) asm("_ZN24CWidgetRegionArcadeStickC1EPKcRK14WidgetPositioni10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_52(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_53(void*,void*,void*,void*,void*,void*) asm("_ZN24CWidgetRegionColorPickerC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_53(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_54(void*,void*,void*,void*,void*,void*) asm("_ZN24CWidgetRegionDriveHybridC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_54(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_55(void*,void*,void*,void*,void*,void*) asm("_ZN24CWidgetRegionPoolEnglishC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_55(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_56(void*,void*,void*,void*,void*,void*) asm("_ZN25CWidgetButtonMissionStartC1EPKcRK14WidgetPosition10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_56(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_57(void*,void*,void*,void*,void*,void*) asm("_ZN25CWidgetButtonSkipCutsceneC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_57(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_58(void*,void*,void*,void*,void*,void*) asm("_ZN25CWidgetButtonVehicleShootC1EPKcRK14WidgetPosition10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_58(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_59(void*,void*,void*,void*,void*,void*) asm("_ZN26CWidgetButtonMissionCancelC1EPKcRK14WidgetPosition10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_59(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_60(void*,void*,void*,void*,void*,void*) asm("_ZN27CWidgetButtonAnimatedArcadeC1EPKcS1_RK14WidgetPositionjjS1_10HIDMapping");
+extern "C" __attribute__((weak)) void* stub_ti_60(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_61(void*,void*,void*,void*,void*,void*) asm("_ZN27CWidgetButtonAutoHydraulicsC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_61(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_62(void*,void*,void*,void*,void*,void*) asm("_ZN27CWidgetRegionBasketBallJumpC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_62(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_63(void*,void*,void*,void*,void*,void*) asm("_ZN27CWidgetRegionPoolBallInHandC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_63(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_64(void*,void*,void*,void*,void*,void*) asm("_ZN28CWidgetButtonBasketballShootC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_64(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_65(void*,void*,void*,void*,void*,void*) asm("_ZN30CWidgetRegionSteeringSelectionC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_65(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_66(void*,void*,void*,void*,void*,void*) asm("_ZN33CWidgetRegionTouchLayoutSelectionC1EPKcRK14WidgetPosition");
+extern "C" __attribute__((weak)) void* stub_ti_66(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_67(void*,void*,void*,void*,void*,void*) asm("_ZN5CFont11RenderStateE");
+extern "C" __attribute__((weak)) void* stub_ti_67(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_68(void*,void*,void*,void*,void*,void*) asm("_ZN7CWeapon13ms_bTakePhotoE");
+extern "C" __attribute__((weak)) void* stub_ti_68(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_69(void*,void*,void*,void*,void*,void*) asm("_ZN7CWidget14SWIPE_DISTANCEE");
+extern "C" __attribute__((weak)) void* stub_ti_69(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_70(void*,void*,void*,void*,void*,void*) asm("_ZN7CWidget16m_vecTouchAnchorE");
+extern "C" __attribute__((weak)) void* stub_ti_70(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ti_71(void*,void*,void*,void*,void*,void*) asm("_ZN7CWidget21m_pInitialTouchWidgetE");
+extern "C" __attribute__((weak)) void* stub_ti_71(void*,void*,void*,void*,void*,void*) { return nullptr; }
