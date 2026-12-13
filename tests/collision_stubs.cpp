@@ -4641,3 +4641,67 @@ extern "C" __attribute__((weak)) void* stub_wl_68(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_wl_68(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wl_69(void*,void*,void*,void*,void*,void*) asm("gpWaterWakeTex");
 extern "C" __attribute__((weak)) void* stub_wl_69(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for CPostEffects batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pe_0(void*,void*,void*,void*,void*,void*) asm("FX_SPEED_VARS");
+extern "C" __attribute__((weak)) void* stub_pe_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_1(void*,void*,void*,void*,void*,void*) asm("_Z13RwCameraClearP8RwCameraP6RwRGBAi");
+extern "C" __attribute__((weak)) void* stub_pe_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_2(void*,void*,void*,void*,void*,void*) asm("_Z14RwRasterCreateiiii");
+extern "C" __attribute__((weak)) void* stub_pe_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_3(void*,void*,void*,void*,void*,void*) asm("_Z15RwRasterDestroyP8RwRaster");
+extern "C" __attribute__((weak)) void* stub_pe_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_4(void*,void*,void*,void*,void*,void*) asm("_Z17RwCameraEndUpdateP8RwCamera");
+extern "C" __attribute__((weak)) void* stub_pe_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_5(void*,void*,void*,void*,void*,void*) asm("_Z17emu_SetAltBlurAmtf");
+extern "C" __attribute__((weak)) void* stub_pe_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_6(void*,void*,void*,void*,void*,void*) asm("_Z18RwRasterPopContextv");
+extern "C" __attribute__((weak)) void* stub_pe_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_7(void*,void*,void*,void*,void*,void*) asm("_Z18RwRasterRenderFastP8RwRasterii");
+extern "C" __attribute__((weak)) void* stub_pe_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_8(void*,void*,void*,void*,void*,void*) asm("_Z19RwRasterPushContextP8RwRaster");
+extern "C" __attribute__((weak)) void* stub_pe_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_9(void*,void*,void*,void*,void*,void*) asm("_Z19emu_SetAltRTGradingRK8RQVectorS1_S1_");
+extern "C" __attribute__((weak)) void* stub_pe_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_10(void*,void*,void*,void*,void*,void*) asm("_Z20RwIm2DGetNearScreenZv");
+extern "C" __attribute__((weak)) void* stub_pe_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_11(void*,void*,void*,void*,void*,void*) asm("_Z20emu_SetAltRTContrastffffff");
+extern "C" __attribute__((weak)) void* stub_pe_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_12(void*,void*,void*,void*,void*,void*) asm("_Z23SetLightsForNightVisionv");
+extern "C" __attribute__((weak)) void* stub_pe_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_13(void*,void*,void*,void*,void*,void*) asm("_Z24JPegCompressScreenToFileP8RwCameraPKc");
+extern "C" __attribute__((weak)) void* stub_pe_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_14(void*,void*,void*,void*,void*,void*) asm("_Z28RwIm2DRenderIndexedPrimitive15RwPrimitiveTypeP14RwOpenGLVertexiPti");
+extern "C" __attribute__((weak)) void* stub_pe_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_15(void*,void*,void*,void*,void*,void*) asm("_Z28RwIm2DRenderPrimitive_BUGFIX15RwPrimitiveTypeP14RwOpenGLVertexi");
+extern "C" __attribute__((weak)) void* stub_pe_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_16(void*,void*,void*,void*,void*,void*) asm("_Z35RwIm2DRenderIndexedPrimitive_BUGFIX15RwPrimitiveTypeP14RwOpenGLVertexiPti");
+extern "C" __attribute__((weak)) void* stub_pe_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_17(void*,void*,void*,void*,void*,void*) asm("_Z37SetLightsForInfraredVisionHeatObjectsv");
+extern "C" __attribute__((weak)) void* stub_pe_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_18(void*,void*,void*,void*,void*,void*) asm("_Z40SetLightsForInfraredVisionDefaultObjectsv");
+extern "C" __attribute__((weak)) void* stub_pe_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_19(void*,void*,void*,void*,void*,void*) asm("_Z41RestoreLightsForInfraredVisionHeatObjectsv");
+extern "C" __attribute__((weak)) void* stub_pe_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_20(void*,void*,void*,void*,void*,void*) asm("_Z45StoreAndSetLightsForInfraredVisionHeatObjectsv");
+extern "C" __attribute__((weak)) void* stub_pe_20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_21(void*,void*,void*,void*,void*,void*) asm("_ZN10CSpecialFX14SnapShotFramesE");
+extern "C" __attribute__((weak)) void* stub_pe_21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_22(void*,void*,void*,void*,void*,void*) asm("_ZN10CSpecialFX15bSnapShotActiveE");
+extern "C" __attribute__((weak)) void* stub_pe_22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_23(void*,void*,void*,void*,void*,void*) asm("_ZN11CWaterLevel17m_bWaterFogScriptE");
+extern "C" __attribute__((weak)) void* stub_pe_23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_24(void*,void*,void*,void*,void*,void*) asm("_ZN25CPostEffectsSaveStructure10CopyValuesEb");
+extern "C" __attribute__((weak)) void* stub_pe_24(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_25(void*,void*,void*,void*,void*,void*) asm("_ZN4Fx_c6RenderEP8RwCamerah");
+extern "C" __attribute__((weak)) void* stub_pe_25(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_26(void*,void*,void*,void*,void*,void*) asm("_ZN7CClouds5ms_vcE");
+extern "C" __attribute__((weak)) void* stub_pe_26(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_27(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather17HeatHazeFXControlE");
+extern "C" __attribute__((weak)) void* stub_pe_27(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_28(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather8HeatHazeE");
+extern "C" __attribute__((weak)) void* stub_pe_28(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_29(void*,void*,void*,void*,void*,void*) asm("gfLaRiotsLightMult");
+extern "C" __attribute__((weak)) void* stub_pe_29(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pe_30(void*,void*,void*,void*,void*,void*) asm("ldexpf");
+extern "C" __attribute__((weak)) void* stub_pe_30(void*,void*,void*,void*,void*,void*) { return nullptr; }
