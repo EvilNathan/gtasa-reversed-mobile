@@ -6197,3 +6197,7 @@ extern "C" __attribute__((weak)) void* stub_kcs__4(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_kcs__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_kcs__5(void*,void*,void*,void*,void*,void*) asm("_ZN12CHIDKeyboard22RestoreDefaultMappingsEv");
 extern "C" __attribute__((weak)) void* stub_kcs__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_fire_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fire__0(void*,void*,void*,void*,void*,void*) asm("_ZN5CFire11ProcessFireEv");
+extern "C" __attribute__((weak)) void* stub_fire__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
