@@ -501,6 +501,10 @@ int main() {
     // UpdateParameters: match handling
     ResetCounts();
     CAESound snd;
+    // CAESound ctor leaves m_pPhysicalEntity uninitialised
+    // (original quirk); the crane-timeout branch forwards it to
+    // PlayResidentSoundEvent, which dereferences non-null values.
+    snd.m_pPhysicalEntity = nullptr;
     snd.m_AudioEvent = 0x401;
     e.m_MissionSlotSettings[2].pSound = &snd;
     e.m_MissionSlotSettings[2].pAttachedPhysical = phys.get();
