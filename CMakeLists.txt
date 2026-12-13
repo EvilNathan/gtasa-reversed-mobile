@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskManager.cpp
     source/game/Core/Game.cpp
     source/game/Events/EventKnockOffBike.cpp
     source/game/Task/TaskSimpleCarDrive.cpp
@@ -163,6 +164,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_manager tests/test_task_manager.cpp)
+    target_link_libraries(test_task_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_manager COMMAND test_task_manager)
     add_executable(test_game tests/test_game.cpp)
     target_link_libraries(test_game PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_game COMMAND test_game)

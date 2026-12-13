@@ -5889,3 +5889,25 @@ _ZN5CGame25InitialiseCoreDataAfterRWEv,reversed,source/game/Core/Game.cpp; arm64
 _ZN5CGame5Init1EPKc,reversed,source/game/Core/Game.cpp; arm64 disasm 0x55E394; host tests pass per worker; host tests pass; device A/B pending
 _ZN5CGame5Init2EPKc,reversed,source/game/Core/Game.cpp; arm64 disasm 0x55F544; host tests pass per worker; host tests pass; device A/B pending
 _ZN5CGame5Init3EPKc,reversed,source/game/Core/Game.cpp; arm64 disasm 0x55F7F4; host tests pass per worker; host tests pass; device A/B pending
+_ZN12CTaskManagerC1EP4CPed,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64DF40; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManagerC2EP4CPed,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64DF40; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManagerD1Ev,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64DF60; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManagerD2Ev,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64DF60; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager7SetTaskEP5CTaskib,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E084; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager11AddSubTasksEP5CTask,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E198; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager15GetSimplestTaskEP5CTask,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E238; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZNK12CTaskManager13GetActiveTaskEv,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E274; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZNK12CTaskManager21GetSimplestActiveTaskEv,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E2A4; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZNK12CTaskManager15GetSimplestTaskEi,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E308; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZNK12CTaskManager20FindActiveTaskByTypeEi,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E348; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZNK12CTaskManager14FindTaskByTypeEii,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E55C; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager16SetTaskSecondaryEP5CTaski,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E5C8; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZNK12CTaskManager16GetTaskSecondaryEi,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E6D4; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZNK12CTaskManager16HasTaskSecondaryEPK5CTask,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E6E0; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager22ClearTaskEventResponseEv,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E734; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager14SetNextSubTaskEP5CTask,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E788; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager11ManageTasksEv,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64E870; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager22ParentsControlChildrenEP5CTask,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64EAF0; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager5FlushEv,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64EC28; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager16FlushImmediatelyEv,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64ED4C; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending
+_ZN12CTaskManager10StopTimersEPK6CEvent,reversed,source/game/Task/TaskManager.cpp; arm64 disasm 0x64EFFC; ManageTasks leaf non-simple skips secondaries; SetTask bool unread; host tests pass; device A/B pending

@@ -6691,3 +6691,5 @@ extern "C" __attribute__((weak)) void* stub_game__150(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_game__150(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_game_ batch (not yet reversed).
+
+// Weak externals for stub_tm_ batch (not yet reversed).
