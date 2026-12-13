@@ -4953,3 +4953,19 @@ extern "C" __attribute__((weak)) void* stub_fx_9(void*,void*,void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_fx_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fx_10(void*,void*,void*,void*,void*,void*) asm("gpBloodPoolTex");
 extern "C" __attribute__((weak)) void* stub_fx_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_fxs batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fxs_0(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c14GetFrustumInfoEv");
+extern "C" __attribute__((weak)) void* stub_fxs_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxs_1(void*,void*,void*,void*,void*,void*) asm("_ZN14CAEAudioEntityD2Ev");
+extern "C" __attribute__((weak)) void* stub_fxs_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxs_2(void*,void*,void*,void*,void*,void*) asm("_ZN15FxFrustumInfo_c11IsCollisionEP10FxSphere_c");
+extern "C" __attribute__((weak)) void* stub_fxs_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxs_3(void*,void*,void*,void*,void*,void*) asm("_ZN18CAEFireAudioEntity10InitialiseEP10FxSystem_c");
+extern "C" __attribute__((weak)) void* stub_fxs_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxs_4(void*,void*,void*,void*,void*,void*) asm("_ZN18CAEFireAudioEntity13AddAudioEventEiR7CVector");
+extern "C" __attribute__((weak)) void* stub_fxs_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxs_5(void*,void*,void*,void*,void*,void*) asm("_ZN18CAEFireAudioEntity9TerminateEv");
+extern "C" __attribute__((weak)) void* stub_fxs_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxs_6(void*,void*,void*,void*,void*,void*) asm("_ZN8FxPrim_c6EnableEh");
+extern "C" __attribute__((weak)) void* stub_fxs_6(void*,void*,void*,void*,void*,void*) { return nullptr; }

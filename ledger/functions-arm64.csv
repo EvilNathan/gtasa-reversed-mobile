@@ -7093,44 +7093,44 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x43EEF4,116,_ZN12FxSystemBP_c17FreePrtFromSystemEP10FxSystem_c,FxSystemBP_c::FreePrtFromSystem(FxSystem_c*),FxSystemBP_c,FX,game,unmapped,,Effects/fxSystem.cpp,
 0x43EF68,8,_ZN12FxSystemBP_c17GetBoundingSphereEv,FxSystemBP_c::GetBoundingSphere(),FxSystemBP_c,FX,game,unmapped,,Effects/fxSystem.cpp,
 0x43EF70,116,_ZN12FxSystemBP_c17SetBoundingSphereEP5RwV3df,"FxSystemBP_c::SetBoundingSphere(RwV3d*, float)",FxSystemBP_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43EFE4,80,_ZN10FxSystem_cC1Ev,FxSystem_c::FxSystem_c(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43EFE4,80,_ZN10FxSystem_cC2Ev,FxSystem_c::FxSystem_c(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F034,88,_ZN10FxSystem_cD1Ev,FxSystem_c::~FxSystem_c(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F034,88,_ZN10FxSystem_cD2Ev,FxSystem_c::~FxSystem_c(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F08C,232,_ZN10FxSystem_c4PlayEv,FxSystem_c::Play(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F174,32,_ZN10FxSystem_c5PauseEv,FxSystem_c::Pause(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F194,100,_ZN10FxSystem_c4StopEv,FxSystem_c::Stop(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F1F8,248,_ZN10FxSystem_c11PlayAndKillEv,FxSystem_c::PlayAndKill(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F2F0,108,_ZN10FxSystem_c4KillEv,FxSystem_c::Kill(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F35C,100,_ZN10FxSystem_c12AttachToBoneEP7CEntityi,"FxSystem_c::AttachToBone(CEntity*, int)",FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F3C0,300,_ZN10FxSystem_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cfffh,"FxSystem_c::AddParticle(RwV3d*, RwV3d*, float, FxPrtMult_c*, float, float, float, unsigned char)",FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F4EC,292,_ZN10FxSystem_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cfffh,"FxSystem_c::AddParticle(RwMatrixTag*, RwV3d*, float, FxPrtMult_c*, float, float, float, unsigned char)",FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F610,16,_ZN10FxSystem_c10EnablePrimEih,"FxSystem_c::EnablePrim(int, unsigned char)",FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F620,92,_ZN10FxSystem_c9SetMatrixEP11RwMatrixTag,FxSystem_c::SetMatrix(RwMatrixTag*),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F67C,36,_ZN10FxSystem_c12SetOffsetPosEP5RwV3d,FxSystem_c::SetOffsetPos(RwV3d*),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F6A0,56,_ZN10FxSystem_c12AddOffsetPosEP5RwV3d,FxSystem_c::AddOffsetPos(RwV3d*),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F6D8,16,_ZN10FxSystem_c12SetConstTimeEhf,"FxSystem_c::SetConstTime(unsigned char, float)",FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F6E8,24,_ZN10FxSystem_c11SetRateMultEf,FxSystem_c::SetRateMult(float),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F700,24,_ZN10FxSystem_c11SetTimeMultEf,FxSystem_c::SetTimeMult(float),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F718,20,_ZN10FxSystem_c9SetVelAddEP5RwV3d,FxSystem_c::SetVelAdd(RwV3d*),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F72C,360,_ZN10FxSystem_c4InitEP12FxSystemBP_cP11RwMatrixTagS3_,"FxSystem_c::Init(FxSystemBP_c*, RwMatrixTag*, RwMatrixTag*)",FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F894,112,_ZN10FxSystem_c4ExitEv,FxSystem_c::Exit(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F904,72,_ZN10FxSystem_c9IsVisibleEv,FxSystem_c::IsVisible(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43F94C,212,_ZN10FxSystem_c20GetBoundingSphereWldEP10FxSphere_c,FxSystem_c::GetBoundingSphereWld(FxSphere_c*),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43FA20,1220,_ZN10FxSystem_c6UpdateEP8RwCameraf,"FxSystem_c::Update(RwCamera*, float)",FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43FEE4,120,_ZN10FxSystem_c18GetCompositeMatrixEP11RwMatrixTag,FxSystem_c::GetCompositeMatrix(RwMatrixTag*),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x43FF5C,780,_ZN10FxSystem_c9DoFxAudioE7CVector,FxSystem_c::DoFxAudio(CVector),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x440268,84,_ZN10FxSystem_c16CopyParentMatrixEv,FxSystem_c::CopyParentMatrix(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x4402BC,8,_ZN10FxSystem_c13GetPlayStatusEv,FxSystem_c::GetPlayStatus(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x4402C4,16,_ZN10FxSystem_c17SetLocalParticlesEh,FxSystem_c::SetLocalParticles(unsigned char),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x4402D4,180,_ZN10FxSystem_c15ForAllParticlesEPFvP10Particle_ciPPvES2_,"FxSystem_c::ForAllParticles(void (*)(Particle_c*, int, void**), void*)",FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x440388,152,_ZN10FxSystem_c19UpdateBoundingBoxCBEP10Particle_ciPPv,"FxSystem_c::UpdateBoundingBoxCB(Particle_c*, int, void**)",FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x440420,508,_ZN10FxSystem_c14GetBoundingBoxEP7FxBox_c,FxSystem_c::GetBoundingBox(FxBox_c*),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x44061C,40,_ZN10FxSystem_c20GetBoundingSphereLclEP10FxSphere_c,FxSystem_c::GetBoundingSphereLcl(FxSphere_c*),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x440644,92,_ZN10FxSystem_c17SetBoundingSphereEP10FxSphere_c,FxSystem_c::SetBoundingSphere(FxSphere_c*),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x4406A0,104,_ZN10FxSystem_c19ResetBoundingSphereEv,FxSystem_c::ResetBoundingSphere(),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x440708,16,_ZN10FxSystem_c14SetZTestEnableEh,FxSystem_c::SetZTestEnable(unsigned char),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
-0x440718,16,_ZN10FxSystem_c17SetMustCreatePrtsEh,FxSystem_c::SetMustCreatePrts(unsigned char),FxSystem_c,FX,game,unmapped,,Effects/fxSystem.cpp,
+0x43EFE4,80,_ZN10FxSystem_cC1Ev,FxSystem_c::FxSystem_c(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43EFE4; quirks kept per worker report; host tests pass; device A/B pending
+0x43EFE4,80,_ZN10FxSystem_cC2Ev,FxSystem_c::FxSystem_c(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43EFE4; quirks kept per worker report; host tests pass; device A/B pending
+0x43F034,88,_ZN10FxSystem_cD1Ev,FxSystem_c::~FxSystem_c(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F034; quirks kept per worker report; host tests pass; device A/B pending
+0x43F034,88,_ZN10FxSystem_cD2Ev,FxSystem_c::~FxSystem_c(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F034; quirks kept per worker report; host tests pass; device A/B pending
+0x43F08C,232,_ZN10FxSystem_c4PlayEv,FxSystem_c::Play(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F08C; quirks kept per worker report; host tests pass; device A/B pending
+0x43F174,32,_ZN10FxSystem_c5PauseEv,FxSystem_c::Pause(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F174; quirks kept per worker report; host tests pass; device A/B pending
+0x43F194,100,_ZN10FxSystem_c4StopEv,FxSystem_c::Stop(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F194; quirks kept per worker report; host tests pass; device A/B pending
+0x43F1F8,248,_ZN10FxSystem_c11PlayAndKillEv,FxSystem_c::PlayAndKill(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F1F8; quirks kept per worker report; host tests pass; device A/B pending
+0x43F2F0,108,_ZN10FxSystem_c4KillEv,FxSystem_c::Kill(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F2F0; quirks kept per worker report; host tests pass; device A/B pending
+0x43F35C,100,_ZN10FxSystem_c12AttachToBoneEP7CEntityi,"FxSystem_c::AttachToBone(CEntity*, int)",FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F35C; quirks kept per worker report; host tests pass; device A/B pending
+0x43F3C0,300,_ZN10FxSystem_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cfffh,"FxSystem_c::AddParticle(RwV3d*, RwV3d*, float, FxPrtMult_c*, float, float, float, unsigned char)",FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F3C0; quirks kept per worker report; host tests pass; device A/B pending
+0x43F4EC,292,_ZN10FxSystem_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cfffh,"FxSystem_c::AddParticle(RwMatrixTag*, RwV3d*, float, FxPrtMult_c*, float, float, float, unsigned char)",FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F4EC; quirks kept per worker report; host tests pass; device A/B pending
+0x43F610,16,_ZN10FxSystem_c10EnablePrimEih,"FxSystem_c::EnablePrim(int, unsigned char)",FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F610; quirks kept per worker report; host tests pass; device A/B pending
+0x43F620,92,_ZN10FxSystem_c9SetMatrixEP11RwMatrixTag,FxSystem_c::SetMatrix(RwMatrixTag*),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F620; quirks kept per worker report; host tests pass; device A/B pending
+0x43F67C,36,_ZN10FxSystem_c12SetOffsetPosEP5RwV3d,FxSystem_c::SetOffsetPos(RwV3d*),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F67C; quirks kept per worker report; host tests pass; device A/B pending
+0x43F6A0,56,_ZN10FxSystem_c12AddOffsetPosEP5RwV3d,FxSystem_c::AddOffsetPos(RwV3d*),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F6A0; quirks kept per worker report; host tests pass; device A/B pending
+0x43F6D8,16,_ZN10FxSystem_c12SetConstTimeEhf,"FxSystem_c::SetConstTime(unsigned char, float)",FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F6D8; quirks kept per worker report; host tests pass; device A/B pending
+0x43F6E8,24,_ZN10FxSystem_c11SetRateMultEf,FxSystem_c::SetRateMult(float),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F6E8; quirks kept per worker report; host tests pass; device A/B pending
+0x43F700,24,_ZN10FxSystem_c11SetTimeMultEf,FxSystem_c::SetTimeMult(float),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F700; quirks kept per worker report; host tests pass; device A/B pending
+0x43F718,20,_ZN10FxSystem_c9SetVelAddEP5RwV3d,FxSystem_c::SetVelAdd(RwV3d*),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F718; quirks kept per worker report; host tests pass; device A/B pending
+0x43F72C,360,_ZN10FxSystem_c4InitEP12FxSystemBP_cP11RwMatrixTagS3_,"FxSystem_c::Init(FxSystemBP_c*, RwMatrixTag*, RwMatrixTag*)",FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F72C; quirks kept per worker report; host tests pass; device A/B pending
+0x43F894,112,_ZN10FxSystem_c4ExitEv,FxSystem_c::Exit(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F894; quirks kept per worker report; host tests pass; device A/B pending
+0x43F904,72,_ZN10FxSystem_c9IsVisibleEv,FxSystem_c::IsVisible(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F904; quirks kept per worker report; host tests pass; device A/B pending
+0x43F94C,212,_ZN10FxSystem_c20GetBoundingSphereWldEP10FxSphere_c,FxSystem_c::GetBoundingSphereWld(FxSphere_c*),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43F94C; quirks kept per worker report; host tests pass; device A/B pending
+0x43FA20,1220,_ZN10FxSystem_c6UpdateEP8RwCameraf,"FxSystem_c::Update(RwCamera*, float)",FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43FA20; quirks kept per worker report; host tests pass; device A/B pending
+0x43FEE4,120,_ZN10FxSystem_c18GetCompositeMatrixEP11RwMatrixTag,FxSystem_c::GetCompositeMatrix(RwMatrixTag*),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43FEE4; quirks kept per worker report; host tests pass; device A/B pending
+0x43FF5C,780,_ZN10FxSystem_c9DoFxAudioE7CVector,FxSystem_c::DoFxAudio(CVector),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x43FF5C; quirks kept per worker report; host tests pass; device A/B pending
+0x440268,84,_ZN10FxSystem_c16CopyParentMatrixEv,FxSystem_c::CopyParentMatrix(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x440268; quirks kept per worker report; host tests pass; device A/B pending
+0x4402BC,8,_ZN10FxSystem_c13GetPlayStatusEv,FxSystem_c::GetPlayStatus(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x4402BC; quirks kept per worker report; host tests pass; device A/B pending
+0x4402C4,16,_ZN10FxSystem_c17SetLocalParticlesEh,FxSystem_c::SetLocalParticles(unsigned char),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x4402C4; quirks kept per worker report; host tests pass; device A/B pending
+0x4402D4,180,_ZN10FxSystem_c15ForAllParticlesEPFvP10Particle_ciPPvES2_,"FxSystem_c::ForAllParticles(void (*)(Particle_c*, int, void**), void*)",FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x4402D4; quirks kept per worker report; host tests pass; device A/B pending
+0x440388,152,_ZN10FxSystem_c19UpdateBoundingBoxCBEP10Particle_ciPPv,"FxSystem_c::UpdateBoundingBoxCB(Particle_c*, int, void**)",FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x440388; quirks kept per worker report; host tests pass; device A/B pending
+0x440420,508,_ZN10FxSystem_c14GetBoundingBoxEP7FxBox_c,FxSystem_c::GetBoundingBox(FxBox_c*),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x440420; quirks kept per worker report; host tests pass; device A/B pending
+0x44061C,40,_ZN10FxSystem_c20GetBoundingSphereLclEP10FxSphere_c,FxSystem_c::GetBoundingSphereLcl(FxSphere_c*),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x44061C; quirks kept per worker report; host tests pass; device A/B pending
+0x440644,92,_ZN10FxSystem_c17SetBoundingSphereEP10FxSphere_c,FxSystem_c::SetBoundingSphere(FxSphere_c*),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x440644; quirks kept per worker report; host tests pass; device A/B pending
+0x4406A0,104,_ZN10FxSystem_c19ResetBoundingSphereEv,FxSystem_c::ResetBoundingSphere(),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x4406A0; quirks kept per worker report; host tests pass; device A/B pending
+0x440708,16,_ZN10FxSystem_c14SetZTestEnableEh,FxSystem_c::SetZTestEnable(unsigned char),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x440708; quirks kept per worker report; host tests pass; device A/B pending
+0x440718,16,_ZN10FxSystem_c17SetMustCreatePrtsEh,FxSystem_c::SetMustCreatePrts(unsigned char),FxSystem_c,FX,game,reversed,,Effects/fxSystem.cpp,source/game/Fx/FxSystem.cpp; arm64 disasm 0x440718; quirks kept per worker report; host tests pass; device A/B pending
 0x440728,4,_Z8OpenFilePKcS0_,"OpenFile(char const*, char const*)",,FX,game,unmapped,,Effects/fxUtils.cpp,
 0x44072C,24,_Z8ReadLineyPci,"ReadLine(unsigned long long, char*, int)",,FX,game,unmapped,,Effects/fxUtils.cpp,
 0x440744,4,_Z9CloseFiley,CloseFile(unsigned long long),,FX,game,unmapped,,Effects/fxUtils.cpp,
