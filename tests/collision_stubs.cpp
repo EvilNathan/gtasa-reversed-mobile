@@ -1126,3 +1126,38 @@ WEAK void* stub_phy_27(void*, void*, void*, void*, void*, void*) asm("_ZNK16CPed
 WEAK void* stub_phy_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_phy_28(void*, void*, void*, void*, void*, void*) asm("_ZmlRK7CMatrixS1_"); // operator*(CMatrix const&, CMatrix const&)
 WEAK void* stub_phy_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with ProcObjects batch.
+WEAK void* stub_proc_0(void*, void*, void*, void*, void*, void*) asm("_Z11RenderBeginP8RwRasterP11RwMatrixTagj"); // RenderBegin(RwRaster*, RwMatrixTag*, unsigned int)
+WEAK void* stub_proc_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_1(void*, void*, void*, void*, void*, void*) asm("_Z12RenderAddTrifffffffffffffffiiiiiiiiiiii"); // RenderAddTri(float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, int, int, int, int, int, int, int, int, int, int, int, int)
+WEAK void* stub_proc_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_2(void*, void*, void*, void*, void*, void*) asm("_Z14RwV3dNormalizeP5RwV3dPKS_"); // RwV3dNormalize(RwV3d*, RwV3d const*)
+WEAK void* stub_proc_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_3(void*, void*, void*, void*, void*, void*) asm("_Z20RwV3dTransformVectorP5RwV3dPKS_PK11RwMatrixTag"); // RwV3dTransformVector(RwV3d*, RwV3d const*, RwMatrixTag const*)
+WEAK void* stub_proc_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_4(void*, void*, void*, void*, void*, void*) asm("_Z9RenderEndv"); // RenderEnd()
+WEAK void* stub_proc_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_5(void*, void*, void*, void*, void*, void*) asm("_ZN10ListItem_cC2Ev"); // ListItem_c::ListItem_c()
+WEAK void* stub_proc_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_6(void*, void*, void*, void*, void*, void*) asm("_ZN10ListItem_cD2Ev"); // ListItem_c::~ListItem_c()
+WEAK void* stub_proc_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_7(void*, void*, void*, void*, void*, void*) asm("_ZN11FxPrtMult_cC1Efffffff"); // FxPrtMult_c::FxPrtMult_c(float, float, float, float, float, float, float)
+WEAK void* stub_proc_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_8(void*, void*, void*, void*, void*, void*) asm("_ZN12CPostEffects16IsVisionFXActiveEv"); // CPostEffects::IsVisionFXActive()
+WEAK void* stub_proc_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_9(void*, void*, void*, void*, void*, void*) asm("_ZN6CDebug8DebugLogEPKcz"); // CDebug::DebugLog(char const*, ...)
+WEAK void* stub_proc_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_10(void*, void*, void*, void*, void*, void*) asm("_ZN6List_c10RemoveHeadEv"); // List_c::RemoveHead()
+WEAK void* stub_proc_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_11(void*, void*, void*, void*, void*, void*) asm("_ZN6List_c10RemoveItemEP10ListItem_c"); // List_c::RemoveItem(ListItem_c*)
+WEAK void* stub_proc_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_12(void*, void*, void*, void*, void*, void*) asm("_ZN6List_c7AddItemEP10ListItem_c"); // List_c::AddItem(ListItem_c*)
+WEAK void* stub_proc_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_13(void*, void*, void*, void*, void*, void*) asm("_ZN6List_c9RemoveAllEv"); // List_c::RemoveAll()
+WEAK void* stub_proc_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_14(void*, void*, void*, void*, void*, void*) asm("_ZN6List_cC1Ev"); // List_c::List_c()
+WEAK void* stub_proc_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_proc_15(void*, void*, void*, void*, void*, void*) asm("_ZN6List_cD1Ev"); // List_c::~List_c()
+WEAK void* stub_proc_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_proc_data_16[0x1000] asm("_ZN7CObject14nNoTempObjectsE"); // CObject::nNoTempObjects
