@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/IKChainManager.cpp
     source/game/Task/TaskSimpleDuck.cpp
     source/game/Renderer/3dMarkers.cpp
     source/game/Core/Pools.cpp
@@ -170,6 +171,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ik_chain_manager tests/test_ik_chain_manager.cpp)
+    target_link_libraries(test_ik_chain_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ik_chain_manager COMMAND test_ik_chain_manager)
     add_executable(test_task_simple_duck tests/test_task_simple_duck.cpp)
     target_link_libraries(test_task_simple_duck PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_duck COMMAND test_task_simple_duck)
