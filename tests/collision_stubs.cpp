@@ -5657,3 +5657,17 @@ extern "C" __attribute__((weak)) void* stub_fight__6(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_fight__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fight__7(void*,void*,void*,void*,void*,void*) asm("_ZNK11CTaskSimple12IsSimpleTaskEv");
 extern "C" __attribute__((weak)) void* stub_fight__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_evd_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_evd__0(void*,void*,void*,void*,void*,void*) asm("_ZN23CPedAcquaintanceScanner23ms_fThresholdDotProductE");
+extern "C" __attribute__((weak)) void* stub_evd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_evd__1(void*,void*,void*,void*,void*,void*) asm("_ZN6CEventdlEPv");
+extern "C" __attribute__((weak)) void* stub_evd__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_evd__2(void*,void*,void*,void*,void*,void*) asm("_ZN8CPedType39PoliceDontCareAboutCrimesAgainstPedTypeEi");
+extern "C" __attribute__((weak)) void* stub_evd__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_evd__3(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse19HasEditableResponseEv");
+extern "C" __attribute__((weak)) void* stub_evd__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_evd__4(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse5CloneEv");
+extern "C" __attribute__((weak)) void* stub_evd__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_evd__5(void*,void*,void*,void*,void*,void*) asm("_ZNK6CEvent7IsValidEP4CPed");
+extern "C" __attribute__((weak)) void* stub_evd__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
