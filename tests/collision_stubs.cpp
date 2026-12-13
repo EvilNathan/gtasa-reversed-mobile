@@ -5593,3 +5593,33 @@ extern "C" __attribute__((weak)) void* stub_cbdn_39(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_cbdn_39(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_msys batch (not yet reversed).
+
+// Weak externals for stub_pinfo batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pinfo_0(void*,void*,void*,void*,void*,void*) asm("_ZN10CCullZones17PoliceAbandonCarsEv");
+extern "C" __attribute__((weak)) void* stub_pinfo_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_1(void*,void*,void*,void*,void*,void*) asm("_ZN10CCullZones8NoPoliceEv");
+extern "C" __attribute__((weak)) void* stub_pinfo_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_2(void*,void*,void*,void*,void*,void*) asm("_ZN10CGameLogic15TimeOfLastEventE");
+extern "C" __attribute__((weak)) void* stub_pinfo_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_3(void*,void*,void*,void*,void*,void*) asm("_ZN10CGameLogic27bPlayersCanBeInSeparateCarsE");
+extern "C" __attribute__((weak)) void* stub_pinfo_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_4(void*,void*,void*,void*,void*,void*) asm("_ZN11CMenuSystem16num_menus_in_useE");
+extern "C" __attribute__((weak)) void* stub_pinfo_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_5(void*,void*,void*,void*,void*,void*) asm("_ZN11CPlayerSkin14GetSkinTextureEPKc");
+extern "C" __attribute__((weak)) void* stub_pinfo_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_6(void*,void*,void*,void*,void*,void*) asm("_ZN16CPlayerCrossHair6UpdateEiP4CPad");
+extern "C" __attribute__((weak)) void* stub_pinfo_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_7(void*,void*,void*,void*,void*,void*) asm("_ZN18CTaskSimpleJetPack11DropJetPackEP4CPed");
+extern "C" __attribute__((weak)) void* stub_pinfo_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_8(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleHoldEntity15m_nPutDownTimerE");
+extern "C" __attribute__((weak)) void* stub_pinfo_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_9(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexGoPickUpEntityC1EP7CEntity12AssocGroupId");
+extern "C" __attribute__((weak)) void* stub_pinfo_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_10(void*,void*,void*,void*,void*,void*) asm("_ZN7CBridge27ThisIsABridgeObjectMovingUpEj");
+extern "C" __attribute__((weak)) void* stub_pinfo_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_11(void*,void*,void*,void*,void*,void*) asm("_ZN7CCranes31IsThisCarBeingCarriedByAnyCraneEP8CVehicle");
+extern "C" __attribute__((weak)) void* stub_pinfo_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_12(void*,void*,void*,void*,void*,void*) asm("_ZN7CDarkel18ResetOnPlayerDeathEv");
+extern "C" __attribute__((weak)) void* stub_pinfo_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pinfo_13(void*,void*,void*,void*,void*,void*) asm("_ZN7CRemote33TakeRemoteControlledCarFromPlayerEb");
+extern "C" __attribute__((weak)) void* stub_pinfo_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
