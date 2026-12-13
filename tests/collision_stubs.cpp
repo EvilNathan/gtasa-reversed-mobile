@@ -5989,3 +5989,7 @@ extern "C" __attribute__((weak)) void* stub_plane__3(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_plane__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_plane__4(void*,void*,void*,void*,void*,void*) asm("_ZNK14CDamageManager22GetAeroplaneCompStatusEi");
 extern "C" __attribute__((weak)) void* stub_plane__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ms_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ms__0(void*,void*,void*,void*,void*,void*) asm("IsDownloadBack");
+extern "C" __attribute__((weak)) void* stub_ms__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
