@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/Physical.cpp
     source/game/Core/Entity.cpp
     source/game/Objects/Object.cpp
     source/game/Buildings/Building.cpp
@@ -63,6 +64,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_physical tests/test_physical.cpp)
+    target_link_libraries(test_physical PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_physical COMMAND test_physical)
     add_executable(test_entity tests/test_entity.cpp)
     target_link_libraries(test_entity PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_entity COMMAND test_entity)

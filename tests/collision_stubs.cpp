@@ -1073,3 +1073,56 @@ WEAK void* stub_ent_75(void*, void*, void*, void*, void*, void*) asm("_ZN9C2dEff
 WEAK void* stub_ent_75(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_ent_76(void*, void*, void*, void*, void*, void*) asm("_ZNK20CPedAttractorManager12HasEmptySlotEPK9C2dEffectPK7CEntity"); // CPedAttractorManager::HasEmptySlot(C2dEffect const*, CEntity const*) const
 WEAK void* stub_ent_76(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CPhysical batch.
+WEAK void* stub_phy_0(void*, void*, void*, void*, void*, void*) asm("_Z23RtQuatConvertFromMatrixP6RtQuatPK11RwMatrixTag"); // RtQuatConvertFromMatrix(RtQuat*, RwMatrixTag const*)
+WEAK void* stub_phy_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_1(void*, void*, void*, void*, void*, void*) asm("_ZN10CCullZones29DoExtraAirResistanceForPlayerEv"); // CCullZones::DoExtraAirResistanceForPlayer()
+WEAK void* stub_phy_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_2(void*, void*, void*, void*, void*, void*) asm("_ZN10CTimeCycle30GetAmbientRed_BeforeBrightnessEv"); // CTimeCycle::GetAmbientRed_BeforeBrightness()
+WEAK void* stub_phy_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_3(void*, void*, void*, void*, void*, void*) asm("_ZN10CTimeCycle31GetAmbientBlue_BeforeBrightnessEv"); // CTimeCycle::GetAmbientBlue_BeforeBrightness()
+WEAK void* stub_phy_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_4(void*, void*, void*, void*, void*, void*) asm("_ZN10CTimeCycle32GetAmbientGreen_BeforeBrightnessEv"); // CTimeCycle::GetAmbientGreen_BeforeBrightness()
+WEAK void* stub_phy_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_5(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine15ReportCollisionEP7CEntityS1_hhR7CVectorPS2_ffhh"); // CAudioEngine::ReportCollision(CEntity*, CEntity*, unsigned char, unsigned char, CVector&, CVector*, float, float, unsigned char, unsigned char)
+WEAK void* stub_phy_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_6(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine23ReportMissionAudioEventEtP7CObject"); // CAudioEngine::ReportMissionAudioEvent(unsigned short, CObject*)
+WEAK void* stub_phy_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_7(void*, void*, void*, void*, void*, void*) asm("_ZN14CEntryInfoList5FlushEv"); // CEntryInfoList::Flush()
+WEAK void* stub_phy_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_8(void*, void*, void*, void*, void*, void*) asm("_ZN14CEntryInfoNodedlEPv"); // CEntryInfoNode::operator delete(void*)
+WEAK void* stub_phy_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_9(void*, void*, void*, void*, void*, void*) asm("_ZN14CEntryInfoNodenwEm"); // CEntryInfoNode::operator new(unsigned long)
+WEAK void* stub_phy_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_10(void*, void*, void*, void*, void*, void*) asm("_ZN22CRealTimeShadowManager20ReturnRealTimeShadowEP15CRealTimeShadow"); // CRealTimeShadowManager::ReturnRealTimeShadow(CRealTimeShadow*)
+WEAK void* stub_phy_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_11(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed14KillPedWithCarEP8CVehiclefb"); // CPed::KillPedWithCar(CVehicle*, float, bool)
+WEAK void* stub_phy_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_12(void*, void*, void*, void*, void*, void*) asm("_ZN4Fx_c19TriggerWaterHydrantER7CVector"); // Fx_c::TriggerWaterHydrant(CVector&)
+WEAK void* stub_phy_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_13(void*, void*, void*, void*, void*, void*) asm("_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff"); // Fx_c::AddSparks(CVector&, CVector&, float, int, CVector, unsigned char, float, float)
+WEAK void* stub_phy_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_14(void*, void*, void*, void*, void*, void*) asm("_ZN5CBike19CalculateLeanMatrixEv"); // CBike::CalculateLeanMatrix()
+WEAK void* stub_phy_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_phy_data_15[0x1000] asm("_ZN6CCheat15m_aCheatsActiveE"); // CCheat::m_aCheatsActive
+WEAK void* stub_phy_16(void*, void*, void*, void*, void*, void*) asm("_ZN6CGlass25WindowRespondsToCollisionEP7CEntityf7CVectorS2_b"); // CGlass::WindowRespondsToCollision(CEntity*, float, CVector, CVector, bool)
+WEAK void* stub_phy_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_17(void*, void*, void*, void*, void*, void*) asm("_ZN6CGlass29WindowRespondsToSoftCollisionEP7CEntityf"); // CGlass::WindowRespondsToSoftCollision(CEntity*, float)
+WEAK void* stub_phy_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_phy_data_18[0x1000] asm("_ZN6CWorld12bSecondShiftE"); // CWorld::bSecondShift
+WEAK alignas(16) char stub_phy_data_19[0x1000] asm("_ZN6CWorld13m_aTempColPtsE"); // CWorld::m_aTempColPts
+WEAK alignas(16) char stub_phy_data_20[0x1000] asm("_ZN6CWorld15SnookerTableMaxE"); // CWorld::SnookerTableMax
+WEAK alignas(16) char stub_phy_data_21[0x1000] asm("_ZN6CWorld15SnookerTableMinE"); // CWorld::SnookerTableMin
+WEAK alignas(16) char stub_phy_data_22[0x1000] asm("_ZN6CWorld22bNoMoreCollisionTorqueE"); // CWorld::bNoMoreCollisionTorque
+WEAK void* stub_phy_23(void*, void*, void*, void*, void*, void*) asm("_ZN8CCarCtrl19FindGhostRoadHeightEP8CVehicle"); // CCarCtrl::FindGhostRoadHeight(CVehicle*)
+WEAK void* stub_phy_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_24(void*, void*, void*, void*, void*, void*) asm("_ZN8CCarCtrl26SwitchVehicleToRealPhysicsEP8CVehicle"); // CCarCtrl::SwitchVehicleToRealPhysics(CVehicle*)
+WEAK void* stub_phy_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_25(void*, void*, void*, void*, void*, void*) asm("_ZN8CPickups15CreateSomeMoneyE7CVectori"); // CPickups::CreateSomeMoney(CVector, int)
+WEAK void* stub_phy_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_phy_data_26[0x1000] asm("_ZN8CVehicle20m_fAirResistanceMultE"); // CVehicle::m_fAirResistanceMult
+WEAK void* stub_phy_27(void*, void*, void*, void*, void*, void*) asm("_ZNK16CPedIntelligence12GetTaskClimbEv"); // CPedIntelligence::GetTaskClimb() const
+WEAK void* stub_phy_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_phy_28(void*, void*, void*, void*, void*, void*) asm("_ZmlRK7CMatrixS1_"); // operator*(CMatrix const&, CMatrix const&)
+WEAK void* stub_phy_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
