@@ -5861,3 +5861,7 @@ extern "C" __attribute__((weak)) void* stub_cloth__73(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_cloth__73(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cloth__74(void*,void*,void*,void*,void*,void*) asm("torsoTxdName");
 extern "C" __attribute__((weak)) void* stub_cloth__74(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_mmgr_ batch (not yet reversed).
+
+// Weak externals for stub_mmgr_ batch (not yet reversed).
