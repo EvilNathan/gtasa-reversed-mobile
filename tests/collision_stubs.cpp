@@ -1930,3 +1930,310 @@ WEAK void* stub_int_33(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathF
 WEAK void* stub_int_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_int_34(void*, void*, void*, void*, void*, void*) asm("_ZN9CPopCycle25PickGangToCreateMembersOfEv"); // CPopCycle::PickGangToCreateMembersOf()
 WEAK void* stub_int_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CFileLoader/CFileMgr batch.
+WEAK void* stub_fl_0(void*, void*, void*, void*, void*, void*) asm("_Z11OS_FileOpen14OSFileDataAreaPPvPKc16OSFileAccessType"); // OS_FileOpen(OSFileDataArea, void**, char const*, OSFileAccessType)
+WEAK void* stub_fl_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_1(void*, void*, void*, void*, void*, void*) asm("_Z11OS_FileSizePv"); // OS_FileSize(void*)
+WEAK void* stub_fl_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_2(void*, void*, void*, void*, void*, void*) asm("_Z12OS_FileClosePv"); // OS_FileClose(void*)
+WEAK void* stub_fl_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_3(void*, void*, void*, void*, void*, void*) asm("_Z12OS_FileWritePvPKvi"); // OS_FileWrite(void*, void const*, int)
+WEAK void* stub_fl_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_4(void*, void*, void*, void*, void*, void*) asm("_Z13LoadingScreenPKcS0_S0_"); // LoadingScreen(char const*, char const*, char const*)
+WEAK void* stub_fl_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_5(void*, void*, void*, void*, void*, void*) asm("_Z13RpClumpCreatev"); // RpClumpCreate()
+WEAK void* stub_fl_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_6(void*, void*, void*, void*, void*, void*) asm("_Z14AddAmazonFilesb"); // AddAmazonFiles(bool)
+WEAK void* stub_fl_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_7(void*, void*, void*, void*, void*, void*) asm("_Z14ZIP_AddStorageP7ZIPFile"); // ZIP_AddStorage(ZIPFile*)
+WEAK void* stub_fl_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_8(void*, void*, void*, void*, void*, void*) asm("_Z14ZIP_FileCreatePKc"); // ZIP_FileCreate(char const*)
+WEAK void* stub_fl_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_9(void*, void*, void*, void*, void*, void*) asm("_Z16GetNameAndDamagePKcPcRb"); // GetNameAndDamage(char const*, char*, bool&)
+WEAK void* stub_fl_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_10(void*, void*, void*, void*, void*, void*) asm("_Z17RpClumpStreamReadP8RwStream"); // RpClumpStreamRead(RwStream*)
+WEAK void* stub_fl_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_11(void*, void*, void*, void*, void*, void*) asm("_Z17RwStreamFindChunkP8RwStreamjPjS1_"); // RwStreamFindChunk(RwStream*, unsigned int, unsigned int*, unsigned int*)
+WEAK void* stub_fl_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_12(void*, void*, void*, void*, void*, void*) asm("_Z18OS_FileGetPositionPv"); // OS_FileGetPosition(void*)
+WEAK void* stub_fl_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_13(void*, void*, void*, void*, void*, void*) asm("_Z18OS_FileSetPositionPvi"); // OS_FileSetPosition(void*, int)
+WEAK void* stub_fl_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_14(void*, void*, void*, void*, void*, void*) asm("_Z20MatchAllModelStringsv"); // MatchAllModelStrings()
+WEAK void* stub_fl_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_15(void*, void*, void*, void*, void*, void*) asm("_Z20OS_ServiceAppCommandPKcS0_"); // OS_ServiceAppCommand(char const*, char const*)
+WEAK void* stub_fl_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_16(void*, void*, void*, void*, void*, void*) asm("_Z21OS_FileGetArchiveName13OSFileArchive"); // OS_FileGetArchiveName(OSFileArchive)
+WEAK void* stub_fl_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_17(void*, void*, void*, void*, void*, void*) asm("_Z21RpClumpGtaStreamRead1P8RwStream"); // RpClumpGtaStreamRead1(RwStream*)
+WEAK void* stub_fl_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_18(void*, void*, void*, void*, void*, void*) asm("_Z21RpClumpGtaStreamRead2P8RwStream"); // RpClumpGtaStreamRead2(RwStream*)
+WEAK void* stub_fl_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_19(void*, void*, void*, void*, void*, void*) asm("_Z21RwTexDictionaryCreatev"); // RwTexDictionaryCreate()
+WEAK void* stub_fl_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_20(void*, void*, void*, void*, void*, void*) asm("_Z22RwTexDictionaryDestroyP15RwTexDictionary"); // RwTexDictionaryDestroy(RwTexDictionary*)
+WEAK void* stub_fl_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_21(void*, void*, void*, void*, void*, void*) asm("_Z23SetAtomicModelInfoFlagsP16CAtomicModelInfoj"); // SetAtomicModelInfoFlags(CAtomicModelInfo*, unsigned int)
+WEAK void* stub_fl_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_22(void*, void*, void*, void*, void*, void*) asm("_Z25RwTexDictionaryAddTextureP15RwTexDictionaryP9RwTexture"); // RwTexDictionaryAddTexture(RwTexDictionary*, RwTexture*)
+WEAK void* stub_fl_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_23(void*, void*, void*, void*, void*, void*) asm("_Z25RwTexDictionaryGetCurrentv"); // RwTexDictionaryGetCurrent()
+WEAK void* stub_fl_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_24(void*, void*, void*, void*, void*, void*) asm("_Z25RwTexDictionarySetCurrentP15RwTexDictionary"); // RwTexDictionarySetCurrent(RwTexDictionary*)
+WEAK void* stub_fl_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_25(void*, void*, void*, void*, void*, void*) asm("_Z26RwTexDictionaryStreamWriteP15RwTexDictionaryP8RwStream"); // RwTexDictionaryStreamWrite(RwTexDictionary*, RwStream*)
+WEAK void* stub_fl_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_26(void*, void*, void*, void*, void*, void*) asm("_Z26_rwFrameCloneAndLinkClonesP7RwFrame"); // _rwFrameCloneAndLinkClones(RwFrame*)
+WEAK void* stub_fl_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_27(void*, void*, void*, void*, void*, void*) asm("_Z28RwTexDictionaryGtaStreamReadP8RwStream"); // RwTexDictionaryGtaStreamRead(RwStream*)
+WEAK void* stub_fl_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_28(void*, void*, void*, void*, void*, void*) asm("_Z29RwTexDictionaryForAllTexturesP15RwTexDictionaryPFP9RwTextureS2_PvES3_"); // RwTexDictionaryForAllTextures(RwTexDictionary*, RwTexture* (*)(RwTexture*, void*), void*)
+WEAK void* stub_fl_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_29(void*, void*, void*, void*, void*, void*) asm("_ZN10CCullZones11AddCullZoneERK7CVectorffffffts"); // CCullZones::AddCullZone(CVector const&, float, float, float, float, float, float, unsigned short, short)
+WEAK void* stub_fl_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_30(void*, void*, void*, void*, void*, void*) asm("_ZN10CCullZones22AddMirrorAttributeZoneERK7CVectorfffffftffff"); // CCullZones::AddMirrorAttributeZone(CVector const&, float, float, float, float, float, float, unsigned short, float, float, float, float)
+WEAK void* stub_fl_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_31(void*, void*, void*, void*, void*, void*) asm("_ZN10COcclusion6AddOneEfffffffffjb"); // COcclusion::AddOne(float, float, float, float, float, float, float, float, float, unsigned int, bool)
+WEAK void* stub_fl_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_32(void*, void*, void*, void*, void*, void*) asm("_ZN10CTimeCycle6AddOneER4CBoxsifff"); // CTimeCycle::AddOne(CBox&, short, int, float, float, float)
+WEAK void* stub_fl_32(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_33(void*, void*, void*, void*, void*, void*) asm("_ZN11CAudioZones16RegisterAudioBoxEPcibffffff"); // CAudioZones::RegisterAudioBox(char*, int, bool, float, float, float, float, float, float)
+WEAK void* stub_fl_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_34(void*, void*, void*, void*, void*, void*) asm("_ZN11CAudioZones19RegisterAudioSphereEPcibffff"); // CAudioZones::RegisterAudioSphere(char*, int, bool, float, float, float, float)
+WEAK void* stub_fl_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_35(void*, void*, void*, void*, void*, void*) asm("_ZN11CObjectData10InitialiseEPcb"); // CObjectData::Initialise(char*, bool)
+WEAK void* stub_fl_35(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_fl_data_36[0x1000] asm("_ZN12CAnimManager27ms_numAnimAssocDefinitionsE"); // _ZN12CAnimManager27ms_numAnimAssocDefinitionsE
+WEAK void* stub_fl_37(void*, void*, void*, void*, void*, void*) asm("_ZN13CCarGenerator8SwitchOnEv"); // CCarGenerator::SwitchOn()
+WEAK void* stub_fl_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_fl_data_38[0x1000] asm("_ZN14CTempColModels15ms_colModelBBoxE"); // CTempColModels::ms_colModelBBox
+WEAK alignas(16) char stub_fl_data_39[0x1000] asm("_ZN14CTempColModels15ms_colModelPed1E"); // CTempColModels::ms_colModelPed1
+WEAK alignas(16) char stub_fl_data_40[0x1000] asm("_ZN14CTempColModels17ms_colModelWeaponE"); // CTempColModels::ms_colModelWeapon
+WEAK void* stub_fl_41(void*, void*, void*, void*, void*, void*) asm("_ZN16cHandlingDataMgr13GetHandlingIdEPKc"); // cHandlingDataMgr::GetHandlingId(char const*)
+WEAK void* stub_fl_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_42(void*, void*, void*, void*, void*, void*) asm("_ZN17CStuntJumpManager6AddOneERK9CBoundBoxS2_RK7CVectori"); // CStuntJumpManager::AddOne(CBoundBox const&, CBoundBox const&, CVector const&, int)
+WEAK void* stub_fl_42(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_fl_data_43[0x1000] asm("_ZN17CTheCarGenerators17CarGeneratorArrayE"); // CTheCarGenerators::CarGeneratorArray
+WEAK void* stub_fl_44(void*, void*, void*, void*, void*, void*) asm("_ZN17CTheCarGenerators18CreateCarGeneratorEffffisshhhtthh"); // CTheCarGenerators::CreateCarGenerator(float, float, float, float, int, short, short, unsigned char, unsigned char, unsigned char, unsigned short, unsigned short, unsigned char, unsigned char)
+WEAK void* stub_fl_44(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_45(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins17SetModelInfoIndexEP8RpAtomici"); // CVisibilityPlugins::SetModelInfoIndex(RpAtomic*, int)
+WEAK void* stub_fl_45(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_fl_data_46[0x1000] asm("_ZN24CAEPedSpeechAudioEntity15GetAudioPedTypeEPc"); // _ZN24CAEPedSpeechAudioEntity15GetAudioPedTypeEPc
+WEAK alignas(16) char stub_fl_data_47[0x1000] asm("_ZN24CAEPedSpeechAudioEntity8GetVoiceEPcs"); // _ZN24CAEPedSpeechAudioEntity8GetVoiceEPcs
+WEAK void* stub_fl_48(void*, void*, void*, void*, void*, void*) asm("_ZN6CDummynwEm"); // CDummy::operator new(unsigned long)
+WEAK void* stub_fl_48(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_49(void*, void*, void*, void*, void*, void*) asm("_ZN6CTrain10InitTrainsEv"); // CTrain::InitTrains()
+WEAK void* stub_fl_49(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_50(void*, void*, void*, void*, void*, void*) asm("_ZN8CFileMgr8Read_oldEyPci"); // CFileMgr::Read_old(unsigned long long, char*, int)
+WEAK void* stub_fl_50(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_51(void*, void*, void*, void*, void*, void*) asm("_ZN8CGarages6AddOneEffffffffhjPcj"); // CGarages::AddOne(float, float, float, float, float, float, float, float, unsigned char, unsigned int, char*, unsigned int)
+WEAK void* stub_fl_51(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_52(void*, void*, void*, void*, void*, void*) asm("_ZN8CPedType11FindPedTypeEPc"); // CPedType::FindPedType(char*)
+WEAK void* stub_fl_52(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_fl_data_53[0x1000] asm("_ZN9CColStore11ms_pColPoolE"); // CColStore::ms_pColPool
+WEAK void* stub_fl_54(void*, void*, void*, void*, void*, void*) asm("_ZN9CIplStore16SetupRelatedIplsEPKciPP7CEntity"); // CIplStore::SetupRelatedIpls(char const*, int, CEntity**)
+WEAK void* stub_fl_54(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_55(void*, void*, void*, void*, void*, void*) asm("_ZN9CIplStore17RemoveRelatedIplsEi"); // CIplStore::RemoveRelatedIpls(int)
+WEAK void* stub_fl_55(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_56(void*, void*, void*, void*, void*, void*) asm("_ZN9CIplStore20LoadAllRemainingIplsEv"); // CIplStore::LoadAllRemainingIpls()
+WEAK void* stub_fl_56(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_fl_data_57[0x1000] asm("_ZN9CIplStore21GetIplEntityIndexArrayEi"); // _ZN9CIplStore21GetIplEntityIndexArrayEi
+WEAK alignas(16) char stub_fl_data_58[0x1000] asm("_ZN9CIplStore24GetNewIplEntityIndexArrayEi"); // _ZN9CIplStore24GetNewIplEntityIndexArrayEi
+WEAK void* stub_fl_59(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind16StoreNodeInfoCarEssaasssfaabbhbbhh"); // CPathFind::StoreNodeInfoCar(short, short, signed char, signed char, short, short, short, float, signed char, signed char, bool, bool, unsigned char, bool, bool, unsigned char, unsigned char)
+WEAK void* stub_fl_59(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_60(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind16StoreNodeInfoPedEssaasssfbhbh"); // CPathFind::StoreNodeInfoPed(short, short, signed char, signed char, short, short, short, float, bool, unsigned char, bool, unsigned char)
+WEAK void* stub_fl_60(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_61(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind23AllocatePathFindInfoMemEv"); // CPathFind::AllocatePathFindInfoMem()
+WEAK void* stub_fl_61(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_62(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind24StoreDetachedNodeInfoCarEiaiffffaabbhbbhbh"); // CPathFind::StoreDetachedNodeInfoCar(int, signed char, int, float, float, float, float, signed char, signed char, bool, bool, unsigned char, bool, bool, unsigned char, bool, unsigned char)
+WEAK void* stub_fl_62(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_63(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind24StoreDetachedNodeInfoPedEiaiffffbbbhbhb"); // CPathFind::StoreDetachedNodeInfoPed(int, signed char, int, float, float, float, float, bool, bool, bool, unsigned char, bool, unsigned char, bool)
+WEAK void* stub_fl_63(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_fl_64(void*, void*, void*, void*, void*, void*) asm("_ZN9CPedStats14GetPedStatTypeEPc"); // CPedStats::GetPedStatType(char*)
+WEAK void* stub_fl_64(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_fl_data_65[0x1000] asm("_ZN9CPlantMgr31SetPlantFriendlyFlagInAtomicMIEP16CAtomicModelInfo"); // _ZN9CPlantMgr31SetPlantFriendlyFlagInAtomicMIEP16CAtomicModelInfo
+WEAK void* stub_fl_66(void*, void*, void*, void*, void*, void*) asm("_ZN9CTheZones10CreateZoneEPc9eZoneTypeffffff10eLevelNameS0_"); // CTheZones::CreateZone(char*, eZoneType, float, float, float, float, float, float, eLevelName, char*)
+WEAK void* stub_fl_66(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak unmangled data globals (MI_*, menus, etc.).
+WEAK alignas(16) char stub_gdata_0[0x1000] asm("AEAudioHardware");
+WEAK alignas(16) char stub_gdata_1[0x1000] asm("AllValidWinJoys");
+WEAK alignas(16) char stub_gdata_2[0x1000] asm("AllowMissionReplay");
+WEAK alignas(16) char stub_gdata_3[0x1000] asm("AmbientLightColourForFrame");
+WEAK alignas(16) char stub_gdata_4[0x1000] asm("AvoidTheWallsFraction");
+WEAK alignas(16) char stub_gdata_5[0x1000] asm("AvoidTheWallsFractionSpeed");
+WEAK alignas(16) char stub_gdata_6[0x1000] asm("BannerWindTabel");
+WEAK alignas(16) char stub_gdata_7[0x1000] asm("CINCAM");
+WEAK alignas(16) char stub_gdata_8[0x1000] asm("DAMPING_LIMIT_IN_FRAME");
+WEAK alignas(16) char stub_gdata_9[0x1000] asm("DAMPING_LIMIT_OF_SPRING_FORCE");
+WEAK alignas(16) char stub_gdata_10[0x1000] asm("DoMissionCleanup");
+WEAK alignas(16) char stub_gdata_11[0x1000] asm("DrunkRotation");
+WEAK alignas(16) char stub_gdata_12[0x1000] asm("FadeDistMult");
+WEAK alignas(16) char stub_gdata_13[0x1000] asm("FilledColPointIndex");
+WEAK alignas(16) char stub_gdata_14[0x1000] asm("HIGHSPEED_ELASTICITY_MULT_COPCAR");
+WEAK alignas(16) char stub_gdata_15[0x1000] asm("MI_ATM");
+WEAK alignas(16) char stub_gdata_16[0x1000] asm("MI_BARRIER1");
+WEAK alignas(16) char stub_gdata_17[0x1000] asm("MI_BEACHBALL");
+WEAK alignas(16) char stub_gdata_18[0x1000] asm("MI_BIN");
+WEAK alignas(16) char stub_gdata_19[0x1000] asm("MI_BOLLARDLIGHT");
+WEAK alignas(16) char stub_gdata_20[0x1000] asm("MI_BRIEFCASE");
+WEAK alignas(16) char stub_gdata_21[0x1000] asm("MI_BUOY");
+WEAK alignas(16) char stub_gdata_22[0x1000] asm("MI_BUSSIGN1");
+WEAK alignas(16) char stub_gdata_23[0x1000] asm("MI_CARMINE");
+WEAK alignas(16) char stub_gdata_24[0x1000] asm("MI_COLLECTABLE1");
+WEAK alignas(16) char stub_gdata_25[0x1000] asm("MI_CRANETROLLEY");
+WEAK alignas(16) char stub_gdata_26[0x1000] asm("MI_CRANE_HARNESS");
+WEAK alignas(16) char stub_gdata_27[0x1000] asm("MI_CRANE_MAGNET");
+WEAK alignas(16) char stub_gdata_28[0x1000] asm("MI_DOUBLESTREETLIGHTS");
+WEAK alignas(16) char stub_gdata_29[0x1000] asm("MI_DUMP1");
+WEAK alignas(16) char stub_gdata_30[0x1000] asm("MI_FENCE");
+WEAK alignas(16) char stub_gdata_31[0x1000] asm("MI_FENCE2");
+WEAK alignas(16) char stub_gdata_32[0x1000] asm("MI_FIRE_HYDRANT");
+WEAK alignas(16) char stub_gdata_33[0x1000] asm("MI_FLARE");
+WEAK alignas(16) char stub_gdata_34[0x1000] asm("MI_GRASSHOUSE");
+WEAK alignas(16) char stub_gdata_35[0x1000] asm("MI_GRASSPLANT");
+WEAK alignas(16) char stub_gdata_36[0x1000] asm("MI_HARVESTERBODYPART1");
+WEAK alignas(16) char stub_gdata_37[0x1000] asm("MI_HARVESTERBODYPART2");
+WEAK alignas(16) char stub_gdata_38[0x1000] asm("MI_HARVESTERBODYPART3");
+WEAK alignas(16) char stub_gdata_39[0x1000] asm("MI_HARVESTERBODYPART4");
+WEAK alignas(16) char stub_gdata_40[0x1000] asm("MI_IMY_SHASH_WALL");
+WEAK alignas(16) char stub_gdata_41[0x1000] asm("MI_JELLYFISH");
+WEAK alignas(16) char stub_gdata_42[0x1000] asm("MI_JELLYFISH01");
+WEAK alignas(16) char stub_gdata_43[0x1000] asm("MI_MAGNOCRANE");
+WEAK alignas(16) char stub_gdata_44[0x1000] asm("MI_MAGNOCRANE_HOOK");
+WEAK alignas(16) char stub_gdata_45[0x1000] asm("MI_MINI_MAGNET");
+WEAK alignas(16) char stub_gdata_46[0x1000] asm("MI_MLAMPPOST");
+WEAK alignas(16) char stub_gdata_47[0x1000] asm("MI_MONEY");
+WEAK alignas(16) char stub_gdata_48[0x1000] asm("MI_NAUTICALMINE");
+WEAK alignas(16) char stub_gdata_49[0x1000] asm("MI_NEWSSTAND");
+WEAK alignas(16) char stub_gdata_50[0x1000] asm("MI_NOPARKINGSIGN1");
+WEAK alignas(16) char stub_gdata_51[0x1000] asm("MI_PARKBENCH");
+WEAK alignas(16) char stub_gdata_52[0x1000] asm("MI_PARKINGMETER");
+WEAK alignas(16) char stub_gdata_53[0x1000] asm("MI_PARKINGMETER2");
+WEAK alignas(16) char stub_gdata_54[0x1000] asm("MI_PARKTABLE");
+WEAK alignas(16) char stub_gdata_55[0x1000] asm("MI_PHONEBOOTH1");
+WEAK alignas(16) char stub_gdata_56[0x1000] asm("MI_PHONESIGN");
+WEAK alignas(16) char stub_gdata_57[0x1000] asm("MI_PICKUP_ADRENALINE");
+WEAK alignas(16) char stub_gdata_58[0x1000] asm("MI_POOL_CUE_BALL");
+WEAK alignas(16) char stub_gdata_59[0x1000] asm("MI_POSTBOX1");
+WEAK alignas(16) char stub_gdata_60[0x1000] asm("MI_QUARRYCRANE_ARM");
+WEAK alignas(16) char stub_gdata_61[0x1000] asm("MI_RCBOMB");
+WEAK alignas(16) char stub_gdata_62[0x1000] asm("MI_ROADBLOCKFUCKEDCAR1");
+WEAK alignas(16) char stub_gdata_63[0x1000] asm("MI_ROADBLOCKFUCKEDCAR2");
+WEAK alignas(16) char stub_gdata_64[0x1000] asm("MI_ROADWORKBARRIER1");
+WEAK alignas(16) char stub_gdata_65[0x1000] asm("MI_SAMSITE");
+WEAK alignas(16) char stub_gdata_66[0x1000] asm("MI_SAMSITE2");
+WEAK alignas(16) char stub_gdata_67[0x1000] asm("MI_SINGLESTREETLIGHTS1");
+WEAK alignas(16) char stub_gdata_68[0x1000] asm("MI_SINGLESTREETLIGHTS2");
+WEAK alignas(16) char stub_gdata_69[0x1000] asm("MI_SINGLESTREETLIGHTS3");
+WEAK alignas(16) char stub_gdata_70[0x1000] asm("MI_STREETLAMP1");
+WEAK alignas(16) char stub_gdata_71[0x1000] asm("MI_STREETLAMP2");
+WEAK alignas(16) char stub_gdata_72[0x1000] asm("MI_TELPOLE02");
+WEAK alignas(16) char stub_gdata_73[0x1000] asm("MI_TRAFFICCONE");
+WEAK alignas(16) char stub_gdata_74[0x1000] asm("MI_TRAFFICLIGHTS");
+WEAK alignas(16) char stub_gdata_75[0x1000] asm("MI_TRAFFICLIGHTS_3");
+WEAK alignas(16) char stub_gdata_76[0x1000] asm("MI_TRAFFICLIGHTS_4");
+WEAK alignas(16) char stub_gdata_77[0x1000] asm("MI_TRAFFICLIGHTS_5");
+WEAK alignas(16) char stub_gdata_78[0x1000] asm("MI_TRAFFICLIGHTS_GAY");
+WEAK alignas(16) char stub_gdata_79[0x1000] asm("MI_TRAFFICLIGHTS_MIAMI");
+WEAK alignas(16) char stub_gdata_80[0x1000] asm("MI_TRAFFICLIGHTS_TWOVERTICAL");
+WEAK alignas(16) char stub_gdata_81[0x1000] asm("MI_TRAFFICLIGHTS_VEGAS");
+WEAK alignas(16) char stub_gdata_82[0x1000] asm("MI_TRAFFICLIGHTS_VERTICAL");
+WEAK alignas(16) char stub_gdata_83[0x1000] asm("MI_TRAINCROSSING");
+WEAK alignas(16) char stub_gdata_84[0x1000] asm("MI_TRAINCROSSING1");
+WEAK alignas(16) char stub_gdata_85[0x1000] asm("MI_WASTEBIN");
+WEAK alignas(16) char stub_gdata_86[0x1000] asm("MI_WINDSOCK");
+WEAK alignas(16) char stub_gdata_87[0x1000] asm("MI_WRECKING_BALL");
+WEAK alignas(16) char stub_gdata_88[0x1000] asm("MIs");
+WEAK alignas(16) char stub_gdata_89[0x1000] asm("MousePointerStateHelper");
+WEAK alignas(16) char stub_gdata_90[0x1000] asm("PHYSICAL_CARCAR_FRICTION_MULT");
+WEAK alignas(16) char stub_gdata_91[0x1000] asm("PHYSICAL_CAR_FRICTION_MULT");
+WEAK alignas(16) char stub_gdata_92[0x1000] asm("PHYSICAL_CAR_FRICTION_SPEED_LIMSQR");
+WEAK alignas(16) char stub_gdata_93[0x1000] asm("PHYSICAL_CAR_FRICTION_TURN_LIMSQR");
+WEAK alignas(16) char stub_gdata_94[0x1000] asm("PHYSICAL_SHIFT_SPEED_DAMP");
+WEAK alignas(16) char stub_gdata_95[0x1000] asm("RsGlobal");
+WEAK alignas(16) char stub_gdata_96[0x1000] asm("SOFTCOL_CARLINE_SPEED_MULT");
+WEAK alignas(16) char stub_gdata_97[0x1000] asm("SOFTCOL_DEPTH_MIN");
+WEAK alignas(16) char stub_gdata_98[0x1000] asm("SOFTCOL_DEPTH_MULT");
+WEAK alignas(16) char stub_gdata_99[0x1000] asm("SOFTCOL_SPEED_MULT");
+WEAK alignas(16) char stub_gdata_100[0x1000] asm("SOFTCOL_SPEED_MULT2");
+WEAK alignas(16) char stub_gdata_101[0x1000] asm("SequenceOfBoatCams");
+WEAK alignas(16) char stub_gdata_102[0x1000] asm("SequenceOfCarCams");
+WEAK alignas(16) char stub_gdata_103[0x1000] asm("SequenceOfHeliCams");
+WEAK alignas(16) char stub_gdata_104[0x1000] asm("SequenceOfPlaneCams");
+WEAK alignas(16) char stub_gdata_105[0x1000] asm("SequenceOfTrainCams");
+WEAK alignas(16) char stub_gdata_106[0x1000] asm("SkipToMissionNumber");
+WEAK alignas(16) char stub_gdata_107[0x1000] asm("SkipToMissionPage");
+WEAK alignas(16) char stub_gdata_108[0x1000] asm("StoreMatrixForMirror");
+WEAK alignas(16) char stub_gdata_109[0x1000] asm("TEST_ADD_AMBIENT_LIGHT_FRAC");
+WEAK alignas(16) char stub_gdata_110[0x1000] asm("ThePaths");
+WEAK alignas(16) char stub_gdata_111[0x1000] asm("TopLineEmptyFile");
+WEAK alignas(16) char stub_gdata_112[0x1000] asm("WORLD_PLAYER_SHIFT_DAMPING");
+WEAK alignas(16) char stub_gdata_113[0x1000] asm("WindTabel");
+WEAK alignas(16) char stub_gdata_114[0x1000] asm("ZOOM_ONE_DISTANCE");
+WEAK alignas(16) char stub_gdata_115[0x1000] asm("ZOOM_THREE_DISTANCE");
+WEAK alignas(16) char stub_gdata_116[0x1000] asm("ZOOM_TWO_DISTANCE");
+WEAK alignas(16) char stub_gdata_117[0x1000] asm("bAvoidTest1");
+WEAK alignas(16) char stub_gdata_118[0x1000] asm("bDidWeProcessAnyCinemaCam");
+WEAK alignas(16) char stub_gdata_119[0x1000] asm("bLoadingScene");
+WEAK alignas(16) char stub_gdata_120[0x1000] asm("currentMissionPage");
+WEAK alignas(16) char stub_gdata_121[0x1000] asm("currentPad");
+WEAK alignas(16) char stub_gdata_122[0x1000] asm("currentSkipToMissionNumber");
+WEAK alignas(16) char stub_gdata_123[0x1000] asm("deletingEscalator");
+WEAK alignas(16) char stub_gdata_124[0x1000] asm("fAvoidProbTimerDamp");
+WEAK alignas(16) char stub_gdata_125[0x1000] asm("fAvoidTweakFOV");
+WEAK alignas(16) char stub_gdata_126[0x1000] asm("fCloseNearClipLimit");
+WEAK alignas(16) char stub_gdata_127[0x1000] asm("fHeliMinHeightAboveWater");
+WEAK alignas(16) char stub_gdata_128[0x1000] asm("fRangePlayerRadius");
+WEAK alignas(16) char stub_gdata_129[0x1000] asm("fSeaplaneMinHeightAboveWater");
+WEAK alignas(16) char stub_gdata_130[0x1000] asm("gBuildings");
+WEAK alignas(16) char stub_gdata_131[0x1000] asm("gCamColVars");
+WEAK alignas(16) char stub_gdata_132[0x1000] asm("gCdImageNames");
+WEAK alignas(16) char stub_gdata_133[0x1000] asm("gCinematicModeSwitchDir");
+WEAK alignas(16) char stub_gdata_134[0x1000] asm("gCurCamColVars");
+WEAK alignas(16) char stub_gdata_135[0x1000] asm("gCurDistForCam");
+WEAK alignas(16) char stub_gdata_136[0x1000] asm("gFireManager");
+WEAK alignas(16) char stub_gdata_137[0x1000] asm("gGxtString");
+WEAK alignas(16) char stub_gdata_138[0x1000] asm("gGxtString2");
+WEAK alignas(16) char stub_gdata_139[0x1000] asm("gHandShaker");
+WEAK alignas(16) char stub_gdata_140[0x1000] asm("gMobileMenu");
+WEAK alignas(16) char stub_gdata_141[0x1000] asm("gPedClipDist");
+WEAK alignas(16) char stub_gdata_142[0x1000] asm("gPlayerPedVisible");
+WEAK alignas(16) char stub_gdata_143[0x1000] asm("gRadiusScalarForLengthToVehicle");
+WEAK alignas(16) char stub_gdata_144[0x1000] asm("gString2");
+WEAK alignas(16) char stub_gdata_145[0x1000] asm("g_BreakablePlugin");
+WEAK alignas(16) char stub_gdata_146[0x1000] asm("g_LoadMonitor");
+WEAK alignas(16) char stub_gdata_147[0x1000] asm("g_breakMan");
+WEAK alignas(16) char stub_gdata_148[0x1000] asm("g_furnitureMan");
+WEAK alignas(16) char stub_gdata_149[0x1000] asm("g_ikChainMan");
+WEAK alignas(16) char stub_gdata_150[0x1000] asm("g_interiorMan");
+WEAK alignas(16) char stub_gdata_151[0x1000] asm("g_procObjMan");
+WEAK alignas(16) char stub_gdata_152[0x1000] asm("g_realTimeShadowMan");
+WEAK alignas(16) char stub_gdata_153[0x1000] asm("g_waterCreatureMan");
+WEAK alignas(16) char stub_gdata_154[0x1000] asm("gaTempSphereColPoints");
+WEAK alignas(16) char stub_gdata_155[0x1000] asm("gbCineyCamMessageDisplayed");
+WEAK alignas(16) char stub_gdata_156[0x1000] asm("gpCamColVars");
+WEAK alignas(16) char stub_gdata_157[0x1000] asm("gpCoronaTexture");
+WEAK alignas(16) char stub_gdata_158[0x1000] asm("gpShadowExplosionTex");
+WEAK alignas(16) char stub_gdata_159[0x1000] asm("gpShadowHeliTex");
+WEAK alignas(16) char stub_gdata_160[0x1000] asm("gpShadowPedTex");
+WEAK alignas(16) char stub_gdata_162[0x1000] asm("missionLabel");
+WEAK alignas(16) char stub_gdata_163[0x1000] asm("missionList");
+WEAK alignas(16) char stub_gdata_164[0x1000] asm("missionReplaySetting");
+WEAK alignas(16) char stub_gdata_165[0x1000] asm("mod_Buoyancy");
+WEAK alignas(16) char stub_gdata_166[0x1000] asm("modelForceColorAlpha");
+WEAK alignas(16) char stub_gdata_167[0x1000] asm("modelNightBoost");
+WEAK alignas(16) char stub_gdata_168[0x1000] asm("numBBfailed");
+WEAK alignas(16) char stub_gdata_169[0x1000] asm("numMissions");
+WEAK alignas(16) char stub_gdata_171[0x1000] asm("renderQueue");
+WEAK alignas(16) char stub_rpUVAnimDictSchema[0x1000] asm("_rpUVAnimDictSchema");
+WEAK alignas(16) char stub_ti_CDummy[0x100] asm("_ZTI6CDummy");
+// Weak shadows preventing archive pull of ModelInfo/Streaming/etc.
+// into tests that stub those classes strongly (stubs link first there).
+
+
+
+
+
+// Weak shadows for whole ModelInfo/BaseModelInfo/AnimManager/Streaming TUs.

@@ -13,6 +13,8 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/FileMgr.cpp
+    source/game/Core/FileLoader.cpp
     source/game/Core/Interior.cpp
     source/game/Core/Cheat.cpp
     source/game/Core/ControllerConfig.cpp
@@ -73,6 +75,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_file_loader tests/test_file_loader.cpp tests/file_loader_shadows.cpp)
+    target_link_libraries(test_file_loader PRIVATE gtarev_test_stubs gtarev)
+    add_test(NAME test_file_loader COMMAND test_file_loader)
     add_executable(test_interior tests/test_interior.cpp)
     target_link_libraries(test_interior PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_interior COMMAND test_interior)
