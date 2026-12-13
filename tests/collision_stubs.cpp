@@ -3735,3 +3735,47 @@ WEAK void* stub_pped_71(void*, void*, void*, void*, void*, void*) asm("_ZNK19CPe
 WEAK void* stub_pped_71(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pped_72(void*, void*, void*, void*, void*, void*) asm("_ZNK22CEventEditableResponse11WillRespondEv"); // CEventEditableResponse::WillRespond() const
 WEAK void* stub_pped_72(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CAEVehicleAudioEntity batch.
+WEAK void* stub_aeveh_0(void*, void*, void*, void*, void*, void*) asm("_ZN14CAEAudioEntity16UpdateParametersEP8CAESounds"); // CAEAudioEntity::UpdateParameters(CAESound*, short)
+WEAK void* stub_aeveh_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_aeveh_data_1[0x1000] asm("_ZN14CAEAudioEntity20m_pAudioEventVolumesE"); // CAEAudioEntity::m_pAudioEventVolumes
+WEAK void* stub_aeveh_2(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEAudioUtility10AudioLog10Ef"); // CAEAudioUtility::AudioLog10(float)
+WEAK void* stub_aeveh_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_3(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEAudioUtility18GetPiecewiseLinearEfsPA2_f"); // CAEAudioUtility::GetPiecewiseLinear(float, short, float (*) [2])
+WEAK void* stub_aeveh_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_4(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEAudioUtility18ResolveProbabilityEf"); // CAEAudioUtility::ResolveProbability(float)
+WEAK void* stub_aeveh_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_5(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEAudioUtility19FindVehicleOfPlayerEv"); // CAEAudioUtility::FindVehicleOfPlayer()
+WEAK void* stub_aeveh_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_6(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEAudioUtility22GetRandomNumberInRangeEff"); // CAEAudioUtility::GetRandomNumberInRange(float, float)
+WEAK void* stub_aeveh_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_7(void*, void*, void*, void*, void*, void*) asm("_ZN15CAESoundManager15RequestNewSoundEP8CAESound"); // CAESoundManager::RequestNewSound(CAESound*)
+WEAK void* stub_aeveh_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_8(void*, void*, void*, void*, void*, void*) asm("_ZN15CAESoundManager22CancelSoundsInBankSlotEsh"); // CAESoundManager::CancelSoundsInBankSlot(short, unsigned char)
+WEAK void* stub_aeveh_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_9(void*, void*, void*, void*, void*, void*) asm("_ZN15CAESoundManager26AreSoundsPlayingInBankSlotEs"); // CAESoundManager::AreSoundsPlayingInBankSlot(short)
+WEAK void* stub_aeveh_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_10(void*, void*, void*, void*, void*, void*) asm("_ZN15CAESoundManager40AreSoundsOfThisEventPlayingForThisEntityEsP14CAEAudioEntity"); // CAESoundManager::AreSoundsOfThisEventPlayingForThisEntity(short, CAEAudioEntity*)
+WEAK void* stub_aeveh_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_aeveh_data_11[0x1000] asm("_ZN21CAEWeatherAudioEntity14m_sfRainVolumeE"); // CAEWeatherAudioEntity::m_sfRainVolume
+WEAK void* stub_aeveh_12(void*, void*, void*, void*, void*, void*) asm("_ZN22CAETwinLoopSoundEntity10InitialiseEsssP14CAEAudioEntityttss"); // CAETwinLoopSoundEntity::Initialise(short, short, short, CAEAudioEntity*, unsigned short, unsigned short, short, short)
+WEAK void* stub_aeveh_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_13(void*, void*, void*, void*, void*, void*) asm("_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorfffft"); // CAETwinLoopSoundEntity::PlayTwinLoopSound(CVector, float, float, float, float, unsigned short)
+WEAK void* stub_aeveh_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_14(void*, void*, void*, void*, void*, void*) asm("_ZN22CAETwinLoopSoundEntity18StopSoundAndForgetEv"); // CAETwinLoopSoundEntity::StopSoundAndForget()
+WEAK void* stub_aeveh_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_15(void*, void*, void*, void*, void*, void*) asm("_ZN22CAETwinLoopSoundEntity19UpdateTwinLoopSoundE7CVectorff"); // CAETwinLoopSoundEntity::UpdateTwinLoopSound(CVector, float, float)
+WEAK void* stub_aeveh_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_16(void*, void*, void*, void*, void*, void*) asm("_ZN8CAESound10InitialiseEssP14CAEAudioEntity7CVectorffffhtfs"); // CAESound::Initialise(short, short, CAEAudioEntity*, CVector, float, float, float, float, unsigned char, unsigned short, float, short)
+WEAK void* stub_aeveh_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_17(void*, void*, void*, void*, void*, void*) asm("_ZN8CAESound11SetPositionE7CVector"); // CAESound::SetPosition(CVector)
+WEAK void* stub_aeveh_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_18(void*, void*, void*, void*, void*, void*) asm("_ZN8CAESound18StopSoundAndForgetEv"); // CAESound::StopSoundAndForget()
+WEAK void* stub_aeveh_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_19(void*, void*, void*, void*, void*, void*) asm("_ZN8CAESound24SetIndividualEnvironmentEtt"); // CAESound::SetIndividualEnvironment(unsigned short, unsigned short)
+WEAK void* stub_aeveh_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_20(void*, void*, void*, void*, void*, void*) asm("_ZN8CAESound26RegisterWithPhysicalEntityEP7CEntity"); // CAESound::RegisterWithPhysicalEntity(CEntity*)
+WEAK void* stub_aeveh_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aeveh_21(void*, void*, void*, void*, void*, void*) asm("_ZN8CAESound9StopSoundEv"); // CAESound::StopSound()
+WEAK void* stub_aeveh_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
