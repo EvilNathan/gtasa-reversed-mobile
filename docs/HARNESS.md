@@ -55,7 +55,14 @@ pada run berikutnya.
 
 ## Mekanisme
 
-Cron `gtasa-reversed-harness` tiap 1 jam menjalankan satu batch.
-Run yang tumpang tindih tidak boleh menulis repo bersamaan: cek
-`git status` bersih dan tidak ada run lain sebelum mulai; kalau
-kotor karena run lain, lewati run ini.
+Tanpa jeda (perintah Farhan 2026-12-13 17:59 WIB: "gausah per satu
+jam lanjut aja langsung terus gausah nunggu apapun"): koordinator
+menjalankan batch back-to-back, batch berikutnya mulai begitu batch
+sebelumnya ter-push. Worker paralel per class boleh, tapi integrasi
++ commit + push diserialkan koordinator supaya repo tidak bertabrakan.
+
+Cron `gtasa-reversed-harness` turun peran jadi keeper tiap 30 menit:
+kalau commit terakhir < 25 menit lalu atau working tree kotor oleh
+pekerja aktif, keeper lewati; kalau harness utama mati (commit
+terakhir >= 25 menit dan tree bersih), keeper menjalankan satu batch
+untuk menghidupkannya lagi.
