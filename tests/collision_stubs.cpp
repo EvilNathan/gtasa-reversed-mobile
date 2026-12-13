@@ -6939,3 +6939,11 @@ extern "C" __attribute__((weak)) void* stub_fpr__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_fpr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fpr__1(void*,void*,void*,void*,void*,void*) asm("_ZNK24CTaskComplexWalkRoundCar12GoingForDoorEv");
 extern "C" __attribute__((weak)) void* stub_fpr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_aop_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aop__0(void*,void*,void*,void*,void*,void*) asm("_ZL14g_PedIkDiffDot");
+extern "C" __attribute__((weak)) void* stub_aop__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aop__1(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskComplexGangFollower23CalculateOffsetPositionER7CVector");
+extern "C" __attribute__((weak)) void* stub_aop__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aop__2(void*,void*,void*,void*,void*,void*) asm("_ZN29CPedPotentialCollisionScanner20ms_fPedAvoidDistanceE");
+extern "C" __attribute__((weak)) void* stub_aop__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
