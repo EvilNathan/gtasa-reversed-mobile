@@ -4296,3 +4296,40 @@ _ZN8CPickups19RemovePickUpsInAreaEffffff,reversed,"source/game/Objects/Pickups.c
 _ZN8CPickups20RemoveMissionPickUpsEv,reversed,"source/game/Objects/Pickups.cpp; arm64 disasm 0x3E97F8; quirks kept (ReferenceIndex wraps to 2, FindPickUpForThisObject returns &aPickUps[0], CreateSomeMoney 7 rounds to 8, Save pObject truncated 32-bit); host tests pass; device A/B pending"
 _ZN8CPickups4SaveEv,reversed,"source/game/Objects/Pickups.cpp; arm64 disasm 0x57F314; quirks kept (ReferenceIndex wraps to 2, FindPickUpForThisObject returns &aPickUps[0], CreateSomeMoney 7 rounds to 8, Save pObject truncated 32-bit); host tests pass; device A/B pending"
 _ZN8CPickups4LoadEv,reversed,"source/game/Objects/Pickups.cpp; arm64 disasm 0x57F408; quirks kept (ReferenceIndex wraps to 2, FindPickUpForThisObject returns &aPickUps[0], CreateSomeMoney 7 rounds to 8, Save pObject truncated 32-bit); host tests pass; device A/B pending"
+_ZN8CAESoundC1EssP14CAEAudioEntity7CVectorffffhtf,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x4831FC; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESoundC2EssP14CAEAudioEntity7CVectorffffhtf,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x4831FC; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound11SetPositionE7CVector,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x4832B0; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESoundC1ERS_,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483418; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESoundC2ERS_,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483418; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESoundD1Ev,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483524; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESoundD2Ev,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483524; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound28UnregisterWithPhysicalEntityEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483554; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESoundaSERS_,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483584; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound10InitialiseEssP14CAEAudioEntity7CVectorffffhtfs,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x4836D4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound12NewVPSLentryEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x4837D8; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound18CalculateFrequencyEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483848; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound16UpdateParametersEs,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483890; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound31GetLifespanTiedToPhysicalEntityEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x48392C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound9StopSoundEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483938; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound17GetRequestUpdatesEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483970; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound15UpdateFrequencyEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x48397C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound26RegisterWithPhysicalEntityEP7CEntity,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483994; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound18StopSoundAndForgetEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x4839E4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound24SetIndividualEnvironmentEtt,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483A30; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound16GetUncancellableEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483A4C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound11GetFrontEndEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483A58; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound13GetUnpausableEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483A64; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound17GetPlayPhysicallyEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483A70; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound18GetStartPercentageEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483A7C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound16GetMusicMasteredEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483A88; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound13GetUnduckableEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483A94; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound17GetUncompressableEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483AA0; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound12GetRolledOffEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483AAC; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound16GetSmoothDuckingEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483AB8; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound14GetForcedFrontEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483AC4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound16SoundHasFinishedEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483AD0; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound14UpdatePlayTimeEsss,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483B88; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound15CalculateVolumeEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483C08; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound19GetRelativePositionEP7CVector,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483C90; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound39GetRelativePlaybackFrequencyWithDopplerEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483CBC; quirks kept per worker report; host tests pass; device A/B pending
+_ZN8CAESound31GetSlowMoFrequencyScalingFactorEv,reversed,source/game/Audio/AESound.cpp; arm64 disasm 0x483CFC; quirks kept per worker report; host tests pass; device A/B pending

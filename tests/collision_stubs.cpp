@@ -5013,3 +5013,11 @@ extern "C" __attribute__((weak)) void* stub_pick_19(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_pick_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pick_20(void*,void*,void*,void*,void*,void*) asm("_ZN8CShadows17StoreStaticShadowEyhP9RwTextureP7CVectorffffshhhfffbf");
 extern "C" __attribute__((weak)) void* stub_pick_20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_aes batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aes_0(void*,void*,void*,void*,void*,void*) asm("_ZN19CAEAudioEnvironment22GetDistanceAttenuationEf");
+extern "C" __attribute__((weak)) void* stub_aes_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aes_1(void*,void*,void*,void*,void*,void*) asm("_ZN19CAEAudioEnvironment27GetDopplerRelativeFrequencyEffjjf");
+extern "C" __attribute__((weak)) void* stub_aes_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aes_2(void*,void*,void*,void*,void*,void*) asm("_ZN19CAEAudioEnvironment29GetDirectionalMikeAttenuationERK7CVector");
+extern "C" __attribute__((weak)) void* stub_aes_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
