@@ -17294,27 +17294,27 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x6C1D6C,1568,_ZN6CBirds6RenderEv,CBirds::Render(),CBirds,World/Streaming,game,wrapper-known,app/src/main/cpp/samp/game/hooks.cpp,Renderer/birds.cpp,
 0x6C238C,96,_ZN6CBirds8ShutdownEv,CBirds::Shutdown(),CBirds,World/Streaming,game,unmapped,,Renderer/birds.cpp,
 0x6C23EC,804,_ZN6CBirds13HandleGunShotEPK7CVectorS2_,"CBirds::HandleGunShot(CVector const*, CVector const*)",CBirds,World/Streaming,game,unmapped,,Renderer/birds.cpp,
-0x6C2710,248,_ZN7CClouds4InitEv,CClouds::Init(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C2808,448,_ZN7CClouds20VolumetricCloudsInitEv,CClouds::VolumetricCloudsInit(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C29C8,72,_ZN7CClouds13MovingFogInitEv,CClouds::MovingFogInit(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C2A10,76,_ZN7CClouds8ShutdownEv,CClouds::Shutdown(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C2A5C,156,_ZN7CClouds6UpdateEv,CClouds::Update(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C2AF8,3080,_ZN7CClouds6RenderEv,CClouds::Render(),CClouds,World/Streaming,game,hooked-in-samptest,app/src/main/cpp/samp/game/RealSkybox.cpp,Renderer/clouds.cpp,
-0x6C3700,252,_ZN7CClouds15SetUpOneSkyPolyE7CVectorS0_S0_S0_hhhhhh,"CClouds::SetUpOneSkyPoly(CVector, CVector, CVector, CVector, unsigned char, unsigned char, unsigned char, unsigned char, unsigned char, unsigned char)",CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C37FC,1668,_ZN7CClouds14RenderSkyPolysEv,CClouds::RenderSkyPolys(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C3E80,1736,_ZN7CClouds22RenderBottomFromHeightEv,CClouds::RenderBottomFromHeight(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C4548,60,_ZN7CClouds33VolumetricClouds_GetFirstFreeSlotEv,CClouds::VolumetricClouds_GetFirstFreeSlot(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C4584,40,_ZN7CClouds23VolumetricClouds_DeleteEi,CClouds::VolumetricClouds_Delete(int),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C45AC,936,_ZN7CClouds23VolumetricClouds_CreateEP7CVector,CClouds::VolumetricClouds_Create(CVector*),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C4954,32,_ZN7CClouds30VolumetricCloudsGetMaxDistanceEv,CClouds::VolumetricCloudsGetMaxDistance(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C4974,2124,_ZN7CClouds22VolumetricCloudsRenderEv,CClouds::VolumetricCloudsRender(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C51C0,16,_ZN7CClouds24MovingFog_GetFXIntensityEv,CClouds::MovingFog_GetFXIntensity(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C51D0,24,_ZN7CClouds17MovingFog_GetWindEv,CClouds::MovingFog_GetWind(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C51E8,40,_ZN7CClouds26MovingFog_GetFirstFreeSlotEv,CClouds::MovingFog_GetFirstFreeSlot(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C5210,32,_ZN7CClouds16MovingFog_DeleteEi,CClouds::MovingFog_Delete(int),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C5230,340,_ZN7CClouds16MovingFog_CreateEP7CVector,CClouds::MovingFog_Create(CVector*),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C5384,424,_ZN7CClouds16MovingFog_UpdateEv,CClouds::MovingFog_Update(),CClouds,World/Streaming,game,unmapped,,Renderer/clouds.cpp,
-0x6C552C,1132,_ZN7CClouds15MovingFogRenderEv,CClouds::MovingFogRender(),CClouds,World/Streaming,game,wrapper-known,app/src/main/cpp/samp/game/hooks.cpp,Renderer/clouds.cpp,
+0x6C2710,248,_ZN7CClouds4InitEv,CClouds::Init(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C2710; host tests pass per worker; host tests pass; device A/B pending
+0x6C2808,448,_ZN7CClouds20VolumetricCloudsInitEv,CClouds::VolumetricCloudsInit(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C2808; host tests pass per worker; host tests pass; device A/B pending
+0x6C29C8,72,_ZN7CClouds13MovingFogInitEv,CClouds::MovingFogInit(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C29C8; host tests pass per worker; host tests pass; device A/B pending
+0x6C2A10,76,_ZN7CClouds8ShutdownEv,CClouds::Shutdown(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C2A10; host tests pass per worker; host tests pass; device A/B pending
+0x6C2A5C,156,_ZN7CClouds6UpdateEv,CClouds::Update(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C2A5C; host tests pass per worker; host tests pass; device A/B pending
+0x6C2AF8,3080,_ZN7CClouds6RenderEv,CClouds::Render(),CClouds,World/Streaming,game,reversed,app/src/main/cpp/samp/game/RealSkybox.cpp,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C2AF8; host tests pass per worker; host tests pass; device A/B pending
+0x6C3700,252,_ZN7CClouds15SetUpOneSkyPolyE7CVectorS0_S0_S0_hhhhhh,"CClouds::SetUpOneSkyPoly(CVector, CVector, CVector, CVector, unsigned char, unsigned char, unsigned char, unsigned char, unsigned char, unsigned char)",CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C3700; host tests pass per worker; host tests pass; device A/B pending
+0x6C37FC,1668,_ZN7CClouds14RenderSkyPolysEv,CClouds::RenderSkyPolys(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C37FC; host tests pass per worker; host tests pass; device A/B pending
+0x6C3E80,1736,_ZN7CClouds22RenderBottomFromHeightEv,CClouds::RenderBottomFromHeight(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C3E80; host tests pass per worker; host tests pass; device A/B pending
+0x6C4548,60,_ZN7CClouds33VolumetricClouds_GetFirstFreeSlotEv,CClouds::VolumetricClouds_GetFirstFreeSlot(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C4548; host tests pass per worker; host tests pass; device A/B pending
+0x6C4584,40,_ZN7CClouds23VolumetricClouds_DeleteEi,CClouds::VolumetricClouds_Delete(int),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C4584; host tests pass per worker; host tests pass; device A/B pending
+0x6C45AC,936,_ZN7CClouds23VolumetricClouds_CreateEP7CVector,CClouds::VolumetricClouds_Create(CVector*),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C45AC; host tests pass per worker; host tests pass; device A/B pending
+0x6C4954,32,_ZN7CClouds30VolumetricCloudsGetMaxDistanceEv,CClouds::VolumetricCloudsGetMaxDistance(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C4954; host tests pass per worker; host tests pass; device A/B pending
+0x6C4974,2124,_ZN7CClouds22VolumetricCloudsRenderEv,CClouds::VolumetricCloudsRender(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C4974; host tests pass per worker; host tests pass; device A/B pending
+0x6C51C0,16,_ZN7CClouds24MovingFog_GetFXIntensityEv,CClouds::MovingFog_GetFXIntensity(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C51C0; host tests pass per worker; host tests pass; device A/B pending
+0x6C51D0,24,_ZN7CClouds17MovingFog_GetWindEv,CClouds::MovingFog_GetWind(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C51D0; host tests pass per worker; host tests pass; device A/B pending
+0x6C51E8,40,_ZN7CClouds26MovingFog_GetFirstFreeSlotEv,CClouds::MovingFog_GetFirstFreeSlot(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C51E8; host tests pass per worker; host tests pass; device A/B pending
+0x6C5210,32,_ZN7CClouds16MovingFog_DeleteEi,CClouds::MovingFog_Delete(int),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C5210; host tests pass per worker; host tests pass; device A/B pending
+0x6C5230,340,_ZN7CClouds16MovingFog_CreateEP7CVector,CClouds::MovingFog_Create(CVector*),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C5230; host tests pass per worker; host tests pass; device A/B pending
+0x6C5384,424,_ZN7CClouds16MovingFog_UpdateEv,CClouds::MovingFog_Update(),CClouds,World/Streaming,game,reversed,,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C5384; host tests pass per worker; host tests pass; device A/B pending
+0x6C552C,1132,_ZN7CClouds15MovingFogRenderEv,CClouds::MovingFogRender(),CClouds,World/Streaming,game,reversed,app/src/main/cpp/samp/game/hooks.cpp,Renderer/clouds.cpp,source/game/Renderer/Clouds.cpp; arm64 disasm 0x6C552C; host tests pass per worker; host tests pass; device A/B pending
 0x6C5998,20,_ZN5CRGBAC1Ehhhh,"CRGBA::CRGBA(unsigned char, unsigned char, unsigned char, unsigned char)",CRGBA,World/Streaming,game,unmapped,,Renderer/color.cpp,
 0x6C5998,20,_ZN5CRGBAC2Ehhhh,"CRGBA::CRGBA(unsigned char, unsigned char, unsigned char, unsigned char)",CRGBA,World/Streaming,game,unmapped,,Renderer/color.cpp,
 0x6C59AC,564,_ZN17CRegisteredCorona6UpdateEv,CRegisteredCorona::Update(),CRegisteredCorona,World/Streaming,game,unmapped,,Renderer/Coronas.cpp,

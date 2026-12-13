@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/Clouds.cpp
     source/game/Task/TaskSimpleHoldEntity.cpp
     source/game/Task/TaskComplexWander.cpp
     source/game/Peds/IKChainManager.cpp
@@ -173,6 +174,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_clouds tests/test_clouds.cpp)
+    target_link_libraries(test_clouds PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_clouds COMMAND test_clouds)
     add_executable(test_task_simple_hold_entity tests/test_task_simple_hold_entity.cpp)
     target_link_libraries(test_task_simple_hold_entity PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_hold_entity COMMAND test_task_simple_hold_entity)

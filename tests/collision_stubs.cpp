@@ -6827,3 +6827,27 @@ extern "C" __attribute__((weak)) void* stub_wander__5(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_wander__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_he_ batch (not yet reversed).
+
+// Weak externals for stub_clouds_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_clouds__0(void*,void*,void*,void*,void*,void*) asm("_Z21RwIm3DRenderPrimitive15RwPrimitiveType");
+extern "C" __attribute__((weak)) void* stub_clouds__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clouds__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle18m_BelowHorizonGreyE");
+extern "C" __attribute__((weak)) void* stub_clouds__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clouds__2(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects29m_fWaterFXStartUnderWaternessE");
+extern "C" __attribute__((weak)) void* stub_clouds__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clouds__3(void*,void*,void*,void*,void*,void*) asm("_ZN13CBrightLights23RenderOutGeometryBufferEv");
+extern "C" __attribute__((weak)) void* stub_clouds__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clouds__4(void*,void*,void*,void*,void*,void*) asm("_ZN8CCoronas18SunBlockedByCloudsE");
+extern "C" __attribute__((weak)) void* stub_clouds__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clouds__5(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather12Foggyness_SFE");
+extern "C" __attribute__((weak)) void* stub_clouds__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clouds__6(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather13CloudCoverageE");
+extern "C" __attribute__((weak)) void* stub_clouds__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clouds__7(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather14ExtraSunnynessE");
+extern "C" __attribute__((weak)) void* stub_clouds__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clouds__8(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather7RainbowE");
+extern "C" __attribute__((weak)) void* stub_clouds__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clouds__9(void*,void*,void*,void*,void*,void*) asm("gpCloudTex");
+extern "C" __attribute__((weak)) void* stub_clouds__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clouds__10(void*,void*,void*,void*,void*,void*) asm("gpMoonMask");
+extern "C" __attribute__((weak)) void* stub_clouds__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
