@@ -7017,3 +7017,9 @@ extern "C" __attribute__((weak)) void* stub_gl__3(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_gl__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gl__4(void*,void*,void*,void*,void*,void*) asm("_ZN9CPedGroup18GetClosestGroupPedEP4CPedPf");
 extern "C" __attribute__((weak)) void* stub_gl__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_aew_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aew__0(void*,void*,void*,void*,void*,void*) asm("_ZN19CAEAudioEnvironment27GetPositionRelativeToCameraEP7CVectorP10CPlaceable");
+extern "C" __attribute__((weak)) void* stub_aew__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aew__1(void*,void*,void*,void*,void*,void*) asm("gfWeaponPlaneFrequencyVariations");
+extern "C" __attribute__((weak)) void* stub_aew__1(void*,void*,void*,void*,void*,void*) { return nullptr; }

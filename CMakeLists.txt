@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEWeaponAudioEntity.cpp
     source/game/Task/TaskComplexGangLeader.cpp
     source/game/Peds/BoneNode.cpp
     source/game/Task/TaskSimpleSwim.cpp
@@ -195,6 +196,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_weapon_audio_entity tests/test_ae_weapon_audio_entity.cpp)
+    target_link_libraries(test_ae_weapon_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_weapon_audio_entity COMMAND test_ae_weapon_audio_entity)
     add_executable(test_task_complex_gang_leader tests/test_task_complex_gang_leader.cpp)
     target_link_libraries(test_task_complex_gang_leader PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_gang_leader COMMAND test_task_complex_gang_leader)
