@@ -1,0 +1,12 @@
+# Never commit the game library or assets
+*.so
+*.apk
+*.obb
+libGTASA*
+dumps/
+
+# Build output
+build-host/
+build/
+*.o
+*.a

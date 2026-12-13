@@ -1,0 +1,31 @@
+#pragma once
+
+#include "../../core/Types.h"
+
+// CVector — first reversed class (Core/Math).
+//
+// Layout from DWARF in the target build: three floats, 12 bytes.
+// Only four CVector symbols exist in libGTASA.so (the rest is inlined
+// in the original too); Normalise/NormaliseAndMag are reimplemented in
+// Vector.cpp from the arm64 disassembly at 0x5390C8 / 0x539114.
+// Status: reversed, NOT yet verified on device (see ledger).
+class CVector {
+public:
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+
+    CVector() = default;
+    CVector(float x_, float y_, float z_) : x(x_), y(y_), z(z_) {}
+
+    // Original semantics, including the zero-length quirk: when the
+    // squared magnitude is <= 0, x is set to 1.0f and y/z are left
+    // untouched (disassembly 0x539108 / 0x539158).
+    void Normalise();
+    float NormaliseAndMag();
+};
+
+VALIDATE_SIZE(CVector, 0xC);
+VALIDATE_OFFSET(CVector, x, 0x0);
+VALIDATE_OFFSET(CVector, y, 0x4);
+VALIDATE_OFFSET(CVector, z, 0x8);
