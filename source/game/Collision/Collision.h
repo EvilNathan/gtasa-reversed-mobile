@@ -374,14 +374,7 @@ float ClosestSquaredDistanceBetweenFiniteLines(CVector* startA,
 // Declared only so Collision.cpp links; move to their own headers
 // when those classes are reversed (dedupe then). Addresses are the
 // locked target's (TERAMATI from nm).
-class CSimpleTransform {
-public:
-    void UpdateMatrix(CMatrix* matrix) const;  // 0x4EBCA8
-};
-class CPlaceable {
-public:
-    void AllocateMatrix();  // 0x4EBFD8
-};
+#include "../Core/Placeable.h" // CPlaceable, CSimpleTransform (reversed)
 class CEntity {
 public:
     CColModel& GetColModel();                    // 0x4CDCDC

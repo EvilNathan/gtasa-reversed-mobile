@@ -45,8 +45,6 @@ void CWorld::ClearScanCodes() {}
 bool CWorld::CameraToIgnoreThisObject(CEntity*) { return false; }
 void** CModelInfo::ms_modelInfoPtrs = nullptr;
 
-void CPlaceable::AllocateMatrix() {}
-void CSimpleTransform::UpdateMatrix(CMatrix*) const {}
 CColModel& CEntity::GetColModel() {
     static CColModel model;
     return model;

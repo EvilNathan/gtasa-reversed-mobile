@@ -9890,18 +9890,18 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4EB144,168,_ZNK9CPhysical18GetLightingFromColEb,CPhysical::GetLightingFromCol(bool) const,CPhysical,Core/Math,game,unmapped,,Core/Physical.cpp,
 0x4EB1EC,244,_ZNK9CPhysical16GetLightingTotalEv,CPhysical::GetLightingTotal() const,CPhysical,Core/Math,game,unmapped,,Core/Physical.cpp,
 0x4EB2E0,144,_ZN9CPhysical20CanPhysicalBeDamagedE11eWeaponTypePh,"CPhysical::CanPhysicalBeDamaged(eWeaponType, unsigned char*)",CPhysical,Core/Math,game,unmapped,,Core/Physical.cpp,
-0x4EB370,28,_ZN11CMatrixLink6InsertEPS_,CMatrixLink::Insert(CMatrixLink*),CMatrixLink,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB38C,20,_ZN11CMatrixLink6RemoveEv,CMatrixLink::Remove(),CMatrixLink,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB3A0,292,_ZN15CMatrixLinkList4InitEi,CMatrixLinkList::Init(int),CMatrixLinkList,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB4C4,96,_ZN15CMatrixLinkList8ShutdownEv,CMatrixLinkList::Shutdown(),CMatrixLinkList,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB524,72,_ZN15CMatrixLinkList10AddToList1Ev,CMatrixLinkList::AddToList1(),CMatrixLinkList,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB56C,76,_ZN15CMatrixLinkList10AddToList2Ev,CMatrixLinkList::AddToList2(),CMatrixLinkList,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB5B8,44,_ZN15CMatrixLinkList11MoveToList1EP11CMatrixLink,CMatrixLinkList::MoveToList1(CMatrixLink*),CMatrixLinkList,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB5E4,48,_ZN15CMatrixLinkList11MoveToList2EP11CMatrixLink,CMatrixLinkList::MoveToList2(CMatrixLink*),CMatrixLinkList,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB614,48,_ZN15CMatrixLinkList14MoveToFreeListEP11CMatrixLink,CMatrixLinkList::MoveToFreeList(CMatrixLink*),CMatrixLinkList,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB644,48,_ZN15CMatrixLinkList10GetNumFreeEv,CMatrixLinkList::GetNumFree(),CMatrixLinkList,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB674,48,_ZN15CMatrixLinkList11GetNumUsed1Ev,CMatrixLinkList::GetNumUsed1(),CMatrixLinkList,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EB6A4,48,_ZN15CMatrixLinkList11GetNumUsed2Ev,CMatrixLinkList::GetNumUsed2(),CMatrixLinkList,Core/Math,game,unmapped,,Core/Placeable.cpp,
+0x4EB370,28,_ZN11CMatrixLink6InsertEPS_,CMatrixLink::Insert(CMatrixLink*),CMatrixLink,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB370; quirks kept; host tests pass; device A/B pending
+0x4EB38C,20,_ZN11CMatrixLink6RemoveEv,CMatrixLink::Remove(),CMatrixLink,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB38C; quirks kept; host tests pass; device A/B pending
+0x4EB3A0,292,_ZN15CMatrixLinkList4InitEi,CMatrixLinkList::Init(int),CMatrixLinkList,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB3A0; quirks kept; host tests pass; device A/B pending
+0x4EB4C4,96,_ZN15CMatrixLinkList8ShutdownEv,CMatrixLinkList::Shutdown(),CMatrixLinkList,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB4C4; quirks kept; host tests pass; device A/B pending
+0x4EB524,72,_ZN15CMatrixLinkList10AddToList1Ev,CMatrixLinkList::AddToList1(),CMatrixLinkList,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB524; quirks kept; host tests pass; device A/B pending
+0x4EB56C,76,_ZN15CMatrixLinkList10AddToList2Ev,CMatrixLinkList::AddToList2(),CMatrixLinkList,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB56C; quirks kept; host tests pass; device A/B pending
+0x4EB5B8,44,_ZN15CMatrixLinkList11MoveToList1EP11CMatrixLink,CMatrixLinkList::MoveToList1(CMatrixLink*),CMatrixLinkList,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB5B8; quirks kept; host tests pass; device A/B pending
+0x4EB5E4,48,_ZN15CMatrixLinkList11MoveToList2EP11CMatrixLink,CMatrixLinkList::MoveToList2(CMatrixLink*),CMatrixLinkList,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB5E4; quirks kept; host tests pass; device A/B pending
+0x4EB614,48,_ZN15CMatrixLinkList14MoveToFreeListEP11CMatrixLink,CMatrixLinkList::MoveToFreeList(CMatrixLink*),CMatrixLinkList,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB614; quirks kept; host tests pass; device A/B pending
+0x4EB644,48,_ZN15CMatrixLinkList10GetNumFreeEv,CMatrixLinkList::GetNumFree(),CMatrixLinkList,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB644; quirks kept; host tests pass; device A/B pending
+0x4EB674,48,_ZN15CMatrixLinkList11GetNumUsed1Ev,CMatrixLinkList::GetNumUsed1(),CMatrixLinkList,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB674; quirks kept; host tests pass; device A/B pending
+0x4EB6A4,48,_ZN15CMatrixLinkList11GetNumUsed2Ev,CMatrixLinkList::GetNumUsed2(),CMatrixLinkList,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EB6A4; quirks kept; host tests pass; device A/B pending
 0x4EB6D4,160,_Z16PrintNumMatricesPc,PrintNumMatrices(char*),,Core/Math,game,unmapped,,Core/Placeable.cpp,
 0x4EB774,108,_Z14TransformPointRK16CSimpleTransformRK5RwV3d,"TransformPoint(CSimpleTransform const&, RwV3d const&)",,Core/Math,game,unmapped,,Core/Placeable.cpp,
 0x4EB7E0,140,_Z14TransformPointR5RwV3dRK16CSimpleTransformRKS_,"TransformPoint(RwV3d&, CSimpleTransform const&, RwV3d const&)",,Core/Math,game,unmapped,,Core/Placeable.cpp,
@@ -9911,25 +9911,25 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4EBACC,136,_Z16TransformVectorsP5RwV3diRK16CSimpleTransformPKS_,"TransformVectors(RwV3d*, int, CSimpleTransform const&, RwV3d const*)",,Core/Math,game,unmapped,,Core/Placeable.cpp,
 0x4EBB54,108,_Z16TransformVectorsP5RwV3diRK7CMatrixPKS_,"TransformVectors(RwV3d*, int, CMatrix const&, RwV3d const*)",,Core/Math,game,unmapped,,Core/Placeable.cpp,
 0x4EBBC0,108,_Z15TransformPointsP5RwV3diRK7CMatrixPKS_,"TransformPoints(RwV3d*, int, CMatrix const&, RwV3d const*)",,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBC2C,124,_ZNK16CSimpleTransform14UpdateRwMatrixEP11RwMatrixTag,CSimpleTransform::UpdateRwMatrix(RwMatrixTag*) const,CSimpleTransform,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBCA8,56,_ZNK16CSimpleTransform12UpdateMatrixEP7CMatrix,CSimpleTransform::UpdateMatrix(CMatrix*) const,CSimpleTransform,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBCE0,120,_ZN16CSimpleTransform6InvertERKS_,CSimpleTransform::Invert(CSimpleTransform const&),CSimpleTransform,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBD58,24,_ZN10CPlaceableC1Ev,CPlaceable::CPlaceable(),CPlaceable,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBD58,24,_ZN10CPlaceableC2Ev,CPlaceable::CPlaceable(),CPlaceable,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBD70,184,_ZN10CPlaceableD1Ev,CPlaceable::~CPlaceable(),CPlaceable,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBD70,184,_ZN10CPlaceableD2Ev,CPlaceable::~CPlaceable(),CPlaceable,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBE28,132,_ZN10CPlaceable12RemoveMatrixEv,CPlaceable::RemoveMatrix(),CPlaceable,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBEAC,176,_ZN10CPlaceableD0Ev,CPlaceable::~CPlaceable(),CPlaceable,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBF5C,124,_ZN10CPlaceable9SetMatrixERK7CMatrix,CPlaceable::SetMatrix(CMatrix const&),CPlaceable,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EBFD8,292,_ZN10CPlaceable14AllocateMatrixEv,CPlaceable::AllocateMatrix(),CPlaceable,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EC0FC,92,_ZNK10CPlaceable12IsWithinAreaEffff,"CPlaceable::IsWithinArea(float, float, float, float) const",CPlaceable,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,
-0x4EC158,124,_ZNK10CPlaceable12IsWithinAreaEffffff,"CPlaceable::IsWithinArea(float, float, float, float, float, float) const",CPlaceable,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,
-0x4EC1D4,284,_ZN10CPlaceable15InitMatrixArrayEv,CPlaceable::InitMatrixArray(),CPlaceable,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/Entity/Placeable.cpp,Core/Placeable.cpp,
-0x4EC2F0,100,_ZN10CPlaceable19ShutdownMatrixArrayEv,CPlaceable::ShutdownMatrixArray(),CPlaceable,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/Entity/Placeable.cpp,Core/Placeable.cpp,
-0x4EC354,376,_ZN10CPlaceable20AllocateStaticMatrixEv,CPlaceable::AllocateStaticMatrix(),CPlaceable,Core/Math,game,unmapped,,Core/Placeable.cpp,
-0x4EC4CC,56,_ZN10CPlaceable16FreeStaticMatrixEv,CPlaceable::FreeStaticMatrix(),CPlaceable,Core/Math,game,unmapped,,Core/Placeable.cpp,
+0x4EBC2C,124,_ZNK16CSimpleTransform14UpdateRwMatrixEP11RwMatrixTag,CSimpleTransform::UpdateRwMatrix(RwMatrixTag*) const,CSimpleTransform,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBC2C; quirks kept; host tests pass; device A/B pending
+0x4EBCA8,56,_ZNK16CSimpleTransform12UpdateMatrixEP7CMatrix,CSimpleTransform::UpdateMatrix(CMatrix*) const,CSimpleTransform,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBCA8; quirks kept; host tests pass; device A/B pending
+0x4EBCE0,120,_ZN16CSimpleTransform6InvertERKS_,CSimpleTransform::Invert(CSimpleTransform const&),CSimpleTransform,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBCE0; quirks kept; host tests pass; device A/B pending
+0x4EBD58,24,_ZN10CPlaceableC1Ev,CPlaceable::CPlaceable(),CPlaceable,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBD58; quirks kept; host tests pass; device A/B pending
+0x4EBD58,24,_ZN10CPlaceableC2Ev,CPlaceable::CPlaceable(),CPlaceable,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBD58; quirks kept; host tests pass; device A/B pending
+0x4EBD70,184,_ZN10CPlaceableD1Ev,CPlaceable::~CPlaceable(),CPlaceable,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBD70; quirks kept; host tests pass; device A/B pending
+0x4EBD70,184,_ZN10CPlaceableD2Ev,CPlaceable::~CPlaceable(),CPlaceable,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBD70; quirks kept; host tests pass; device A/B pending
+0x4EBE28,132,_ZN10CPlaceable12RemoveMatrixEv,CPlaceable::RemoveMatrix(),CPlaceable,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBE28; quirks kept; host tests pass; device A/B pending
+0x4EBEAC,176,_ZN10CPlaceableD0Ev,CPlaceable::~CPlaceable(),CPlaceable,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBEAC; quirks kept; host tests pass; device A/B pending
+0x4EBF5C,124,_ZN10CPlaceable9SetMatrixERK7CMatrix,CPlaceable::SetMatrix(CMatrix const&),CPlaceable,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBF5C; quirks kept; host tests pass; device A/B pending
+0x4EBFD8,292,_ZN10CPlaceable14AllocateMatrixEv,CPlaceable::AllocateMatrix(),CPlaceable,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EBFD8; quirks kept; host tests pass; device A/B pending
+0x4EC0FC,92,_ZNK10CPlaceable12IsWithinAreaEffff,"CPlaceable::IsWithinArea(float, float, float, float) const",CPlaceable,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,source/game/Core/Placeable.cpp; arm64 disasm 0x4EC0FC; quirks kept; host tests pass; device A/B pending
+0x4EC158,124,_ZNK10CPlaceable12IsWithinAreaEffffff,"CPlaceable::IsWithinArea(float, float, float, float, float, float) const",CPlaceable,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,source/game/Core/Placeable.cpp; arm64 disasm 0x4EC158; quirks kept; host tests pass; device A/B pending
+0x4EC1D4,284,_ZN10CPlaceable15InitMatrixArrayEv,CPlaceable::InitMatrixArray(),CPlaceable,Core/Math,game,reversed,app/src/main/cpp/samp/game/Entity/Placeable.cpp,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EC1D4; quirks kept; host tests pass; device A/B pending
+0x4EC2F0,100,_ZN10CPlaceable19ShutdownMatrixArrayEv,CPlaceable::ShutdownMatrixArray(),CPlaceable,Core/Math,game,reversed,app/src/main/cpp/samp/game/Entity/Placeable.cpp,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EC2F0; quirks kept; host tests pass; device A/B pending
+0x4EC354,376,_ZN10CPlaceable20AllocateStaticMatrixEv,CPlaceable::AllocateStaticMatrix(),CPlaceable,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EC354; quirks kept; host tests pass; device A/B pending
+0x4EC4CC,56,_ZN10CPlaceable16FreeStaticMatrixEv,CPlaceable::FreeStaticMatrix(),CPlaceable,Core/Math,game,reversed,,Core/Placeable.cpp,source/game/Core/Placeable.cpp; arm64 disasm 0x4EC4CC; quirks kept; host tests pass; device A/B pending
 0x4EC508,8,e843419@01c1_00002e57_c94,e843419@01c1_00002e57_c94,,Game/Other,game,unmapped,,,
-0x4ED504,72,_ZN15CMatrixLinkListD2Ev,CMatrixLinkList::~CMatrixLinkList(),CMatrixLinkList,Core/Math,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,
+0x4ED504,72,_ZN15CMatrixLinkListD2Ev,CMatrixLinkList::~CMatrixLinkList(),CMatrixLinkList,Core/Math,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,source/game/Core/Placeable.cpp; arm64 disasm 0x4ED504; quirks kept; host tests pass; device A/B pending
 0x4ED54C,232,_ZN11CPlayerInfoC1Ev,CPlayerInfo::CPlayerInfo(),CPlayerInfo,Core/Math,game,unmapped,,Core/player.cpp,
 0x4ED54C,232,_ZN11CPlayerInfoC2Ev,CPlayerInfo::CPlayerInfo(),CPlayerInfo,Core/Math,game,unmapped,,Core/player.cpp,
 0x4ED634,260,_ZN11CPlayerInfo5ClearEv,CPlayerInfo::Clear(),CPlayerInfo,Core/Math,game,unmapped,,Core/player.cpp,

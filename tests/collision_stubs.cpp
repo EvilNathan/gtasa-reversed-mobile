@@ -48,8 +48,6 @@ WEAK Vec3 stub_CrossProduct(const Vec3& a, const Vec3& b) {
                 a.x * b.y - a.y * b.x};
 }
 
-WEAK void stub_AllocateMatrix(void*) asm("_ZN10CPlaceable14AllocateMatrixEv");
-WEAK void stub_AllocateMatrix(void*) {}
 WEAK void stub_LoadAllRequestedModels(bool)
     asm("_ZN10CStreaming22LoadAllRequestedModelsEb");
 WEAK void stub_LoadAllRequestedModels(bool) {}
@@ -89,9 +87,6 @@ WEAK Vec3 stub_GetBoundCentre(const void*)
 WEAK Vec3 stub_GetBoundCentre(const void*) { return Vec3{}; }
 WEAK bool stub_IsPlayer(const void*) asm("_ZNK4CPed8IsPlayerEv");
 WEAK bool stub_IsPlayer(const void*) { return false; }
-WEAK void stub_UpdateMatrix(const void*, void*)
-    asm("_ZNK16CSimpleTransform12UpdateMatrixEP7CMatrix");
-WEAK void stub_UpdateMatrix(const void*, void*) {}
 WEAK void* stub_FindActiveTaskByType(const void*, int)
     asm("_ZNK12CTaskManager20FindActiveTaskByTypeEi");
 WEAK void* stub_FindActiveTaskByType(const void*, int) { return nullptr; }
