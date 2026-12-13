@@ -6997,3 +6997,7 @@ extern "C" __attribute__((weak)) void* stub_ls__2(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ls__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_ls_ batch (not yet reversed).
+
+// Weak externals for stub_swim_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_swim__0(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb");
+extern "C" __attribute__((weak)) void* stub_swim__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
