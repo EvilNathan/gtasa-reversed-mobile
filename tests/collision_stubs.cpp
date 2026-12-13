@@ -4769,3 +4769,43 @@ extern "C" __attribute__((weak)) void* stub_spr_7(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_spr_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_spr_8(void*,void*,void*,void*,void*,void*) asm("_Z23RwImageFindRasterFormatP7RwImageiPiS1_S1_S1_");
 extern "C" __attribute__((weak)) void* stub_spr_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_radio batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_radio_0(void*,void*,void*,void*,void*,void*) asm("_ZN19CAEAudioEnvironment27GetPositionRelativeToCameraEP7CVectorS1_");
+extern "C" __attribute__((weak)) void* stub_radio_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_1(void*,void*,void*,void*,void*,void*) asm("_ZN23CAEPedSpeechAudioEntity15s_bForceAudibleE");
+extern "C" __attribute__((weak)) void* stub_radio_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_2(void*,void*,void*,void*,void*,void*) asm("_ZN6CClock11daysInMonthE");
+extern "C" __attribute__((weak)) void* stub_radio_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_3(void*,void*,void*,void*,void*,void*) asm("_ZN6CClock19ms_nGameClockMonthsE");
+extern "C" __attribute__((weak)) void* stub_radio_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_4(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather15ForecastWeatherEii");
+extern "C" __attribute__((weak)) void* stub_radio_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_5(void*,void*,void*,void*,void*,void*) asm("gRadioAdverts");
+extern "C" __attribute__((weak)) void* stub_radio_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_6(void*,void*,void*,void*,void*,void*) asm("gRadioDJBanterBC");
+extern "C" __attribute__((weak)) void* stub_radio_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_7(void*,void*,void*,void*,void*,void*) asm("gRadioDJBanterBO");
+extern "C" __attribute__((weak)) void* stub_radio_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_8(void*,void*,void*,void*,void*,void*) asm("gRadioDJBanterGN");
+extern "C" __attribute__((weak)) void* stub_radio_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_9(void*,void*,void*,void*,void*,void*) asm("gRadioDJBanterTE");
+extern "C" __attribute__((weak)) void* stub_radio_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_10(void*,void*,void*,void*,void*,void*) asm("gRadioDJBanterTM");
+extern "C" __attribute__((weak)) void* stub_radio_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_11(void*,void*,void*,void*,void*,void*) asm("gRadioDJBanterTN");
+extern "C" __attribute__((weak)) void* stub_radio_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_12(void*,void*,void*,void*,void*,void*) asm("gRadioDJBanterWF");
+extern "C" __attribute__((weak)) void* stub_radio_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_13(void*,void*,void*,void*,void*,void*) asm("gRadioDJBanterWR");
+extern "C" __attribute__((weak)) void* stub_radio_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_14(void*,void*,void*,void*,void*,void*) asm("gRadioIdents");
+extern "C" __attribute__((weak)) void* stub_radio_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_15(void*,void*,void*,void*,void*,void*) asm("gRadioMusicIntros");
+extern "C" __attribute__((weak)) void* stub_radio_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_16(void*,void*,void*,void*,void*,void*) asm("gRadioMusicOutros");
+extern "C" __attribute__((weak)) void* stub_radio_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_17(void*,void*,void*,void*,void*,void*) asm("gRadioMusicTracks");
+extern "C" __attribute__((weak)) void* stub_radio_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_radio_18(void*,void*,void*,void*,void*,void*) asm("gRadioNumMusicTracksPerStation");
+extern "C" __attribute__((weak)) void* stub_radio_18(void*,void*,void*,void*,void*,void*) { return nullptr; }

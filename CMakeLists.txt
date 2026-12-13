@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AERadioTrackManager.cpp
     source/game/Renderer/Sprite2d.cpp
     source/game/HUD/Font.cpp
     source/game/Renderer/PostEffects.cpp
@@ -102,6 +103,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_radio_track_manager tests/test_ae_radio_track_manager.cpp)
+    target_link_libraries(test_ae_radio_track_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_radio_track_manager COMMAND test_ae_radio_track_manager)
     add_executable(test_sprite2d tests/test_sprite2d.cpp)
     target_link_libraries(test_sprite2d PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_sprite2d COMMAND test_sprite2d)
