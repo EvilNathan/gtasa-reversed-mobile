@@ -9,13 +9,18 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # on host it exists so the logic is testable without a device.
 add_library(gtarev STATIC
     source/hook/HookRegistry.cpp
+    source/hook/InlineHookArm64.cpp
+    source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
 )
 target_include_directories(gtarev PUBLIC source)
 
 if(ANDROID)
-    # Phase 1: TargetAndroid.cpp + inline-hook backend land here.
-    # target_sources(gtarev PRIVATE source/hook/TargetAndroid.cpp)
+    target_sources(gtarev PRIVATE source/hook/TargetAndroid.cpp)
+    # On-device A/B selftest: dlopens the locked libGTASA.so, compares
+    # original vs reversed, installs/removes the hook, prints PASS/FAIL.
+    add_executable(gtarev_selftest tools/selftest/selftest.cpp)
+    target_link_libraries(gtarev_selftest PRIVATE gtarev dl log)
 else()
     target_sources(gtarev PRIVATE source/hook/TargetHost.cpp)
     enable_testing()

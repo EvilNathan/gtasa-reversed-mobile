@@ -1,0 +1,61 @@
+# Harness — never-stop coding
+
+Mandat Farhan 2026-12-13: "lanjutkan fase dan lakukan harness never
+stop coding", dengan skill **ponytail** (solusi terkecil yang lengkap)
+dan **scrapling** untuk research web. Cloudphone tidak tersedia;
+**tes real di perangkat dilakukan Farhan sendiri** — harness tidak
+memakai cloudphone dan tidak menaikkan status apa pun ke `verified`.
+
+## Ikatan scope (yang boleh dan tidak boleh)
+
+Boleh, tanpa tanya lagi:
+
+- Reverse class demi class mengikuti urutan roadmap (daun dulu),
+  dari disassembly/DWARF build terkunci di `docs/TARGET.md`.
+- Tulis kode di repo ini, tes host, cek kompilasi arm64 (NDK),
+  regenerasi ledger, commit + push ke `EvilNathan/gtasa-reversed-mobile`.
+- Research web dengan scrapling (`~/tools/scrapling-venv/bin/scrapling
+  extract get <url> out.md --ai-targeted`) untuk referensi logika
+  (gta-reversed PC, plugin-sdk, ShadowHook) — bukan sumber offset/layout.
+- Spawn subagent paralel per class bila batch besar.
+
+Tidak boleh:
+
+- Cloudphone / ADB / install ke perangkat apa pun.
+- Status `verified` — itu hanya sesudah tes real Farhan.
+- Mengubah samptest atau repo lain; integrasi host uji menunggu
+  perintah terpisah.
+- Commit `libGTASA.so`/aset, kredensial, atau dump binary.
+- Rilis/publish APK — tidak ada di proyek ini.
+
+Berhenti hanya bila Farhan bilang stop. Saat stop: hentikan cron
+harness, commit checkpoint apa adanya dengan bagian merah dilabeli
+jujur, jangan jadwalkan check-in lanjutan.
+
+## Satu batch = satu class (atau satu file sumber asli)
+
+1. `git pull` dulu. Baca ledger: pilih class berikutnya di subsistem
+   aktif roadmap yang statusnya belum `reversed`.
+2. Baca disassembly + DWARF fungsi-fungsinya dari
+   `~/workspace/samptest/app/src/main/jniLibs/arm64-v8a/libGTASA.so`
+   (llvm-objdump NDK; hash harus cocok `docs/TARGET.md`).
+3. Tulis ulang ponytail-style: kode minimum yang setara, quirk asli
+   dipertahankan, `VALIDATE_SIZE`/`VALIDATE_OFFSET` untuk struct.
+4. Tes host untuk logika murni; `cmake --build build-host` hijau;
+   kompilasi arm64 bersih.
+5. Naikkan status ke `reversed` di `ledger/status-overrides.csv`
+   dengan catatan bukti (alamat disassembly), regenerasi ledger.
+6. Commit + push (akun gh EvilNathan, kembalikan aktif ke
+   NathanKanaeru sesudahnya). Laporan singkat: class, jumlah fungsi,
+   total reversed/16.157, commit.
+
+Kalau batch gagal di tengah: jangan push setengah jadi ke main;
+catat kegagalan apa adanya di laporan dan lanjut class berikutnya
+pada run berikutnya.
+
+## Mekanisme
+
+Cron `gtasa-reversed-harness` tiap 1 jam menjalankan satu batch.
+Run yang tumpang tindih tidak boleh menulis repo bersamaan: cek
+`git status` bersih dan tidak ada run lain sebelum mulai; kalau
+kotor karena run lain, lewati run ini.

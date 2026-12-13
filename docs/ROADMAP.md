@@ -9,16 +9,21 @@
 - [x] Class reversed pertama: `CVector::Normalise` +
       `NormaliseAndMag` (host-tested, A/B perangkat menyusul)
 
-## Fase 1 — Backend hook Android + A/B pertama
+## Fase 1 — Backend hook Android + selftest A/B
 
-- [ ] `TargetAndroid.cpp`: cari base `libGTASA.so`, verifikasi hash
-      sebelum hook apa pun dipasang
-- [ ] Backend inline-hook arm64 (pilih: ShadowHook vs trampoline
-      sendiri; catat lisensi + alasan)
-- [ ] Library pendamping dimuat lewat samptest/DjavaLauncher sebagai
-      host uji, tanpa mengubah perilaku SAMP
-- [ ] A/B `CVector::Normalise` di cloud phone → status `verified`
-      pertama
+- [x] `TargetAndroid.cpp`: cari base `libGTASA.so` (dl_iterate_phdr),
+      verifikasi SHA-256 file termuat = build terkunci sebelum hook
+- [x] Backend inline-hook arm64 trampoline sendiri (ponytail: tanpa
+      dependensi baru; menolak kepala fungsi PC-relative — upgrade ke
+      ShadowHook, MIT, bila fungsi yang dibutuhkan tertolak)
+- [x] `tools/selftest`: executable Android yang dlopen lib terkunci,
+      membandingkan asli vs reversed bitwise (edge + 100k acak),
+      install/remove hook, PASS/FAIL. Build NDK arm64 bersih,
+      tes host hijau
+- [ ] Jalankan selftest di perangkat → status `verified` pertama.
+      Cloudphone tidak tersedia (2026-12-13); tes real dilakukan
+      Farhan sendiri, harness jalan terus tanpa cloudphone
+      (lihat `docs/HARNESS.md`)
 
 ## Fase 2 — Subsistem daun
 

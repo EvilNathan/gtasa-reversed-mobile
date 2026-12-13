@@ -40,9 +40,12 @@ beda penting:
   host tidak pernah menyentuh proses game.
 - `IHookBackend` — backend yang benar-benar menambal kode, dipisah
   dari registry supaya logika registry bisa dites di host dengan fake
-  backend. Backend Android (inline hook arm64) adalah pekerjaan fase 1;
-  kandidatnya ShadowHook (dipakai samptest) atau trampoline sendiri —
-  keputusan + lisensinya dicatat saat dipilih, tidak diasumsikan di sini.
+  backend. Implementasi fase 1: trampoline arm64 sendiri
+  (`InlineHookArm64`, 16 byte absolute jump, menolak kepala fungsi
+  PC-relative). ShadowHook (bytedance/android-inline-hook, MIT,
+  mendukung arm32/arm64 — terverifikasi via scrapling 2026-12-13)
+  adalah jalur upgrade bila penolakan itu mengenai fungsi yang
+  dibutuhkan; samptest sudah memakainya.
 - `source/game/<Subsystem>/<Class>.{h,cpp}` — implementasi reversed,
   mengikuti pengelompokan direktori sumber asli dari DWARF
   (`Core`, `Animation`, `Collision`, ...).

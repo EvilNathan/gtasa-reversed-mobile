@@ -7,6 +7,7 @@ dumps/
 
 # Build output
 build-host/
+build-android/
 build/
 *.o
 *.a

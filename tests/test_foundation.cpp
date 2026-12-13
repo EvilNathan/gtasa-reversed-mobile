@@ -5,6 +5,8 @@
 
 #include "../source/game/Core/Vector.h"
 #include "../source/hook/HookRegistry.h"
+#include "../source/hook/InlineHookArm64.h"
+#include "../source/hook/Sha256.h"
 #include "../source/hook/Target.h"
 
 static int failures = 0;
@@ -83,6 +85,32 @@ int main() {
         backend.failNext = true;
         CHECK(!registry.Enable(entry.mangled)); // backend failure surfaces
         CHECK(!registry.Find(entry.mangled)->enabled);
+    }
+
+    // Inline-hook guard: PC-relative heads are refused, plain ones pass.
+    CHECK(gtarev::IsPcRelativeArm64(0x90000000u)); // ADRP
+    CHECK(gtarev::IsPcRelativeArm64(0x14000001u)); // B
+    CHECK(gtarev::IsPcRelativeArm64(0x54000060u)); // B.cond
+    CHECK(gtarev::IsPcRelativeArm64(0x34000060u)); // CBZ
+    CHECK(gtarev::IsPcRelativeArm64(0x18000060u)); // LDR literal
+    CHECK(!gtarev::IsPcRelativeArm64(0x2D400002u)); // LDP (Normalise head)
+    CHECK(!gtarev::IsPcRelativeArm64(0xD65F03C0u)); // RET
+    {
+        std::uint32_t jump[4];
+        gtarev::EncodeAbsoluteJumpArm64(jump, 0x123456789ABCDEF0ull);
+        CHECK(jump[0] == 0x58000050u && jump[1] == 0xD61F0200u);
+        CHECK(jump[2] == 0x9ABCDEF0u && jump[3] == 0x12345678u);
+    }
+
+    // SHA-256 known vector: "abc".
+    {
+        const char* tmp = "/tmp/gtarev-sha256-test.txt";
+        if (FILE* f = std::fopen(tmp, "wb")) {
+            std::fputs("abc", f);
+            std::fclose(f);
+            CHECK(gtarev::Sha256FileHex(tmp) ==
+                  "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        }
     }
 
     // Host target resolution is inert.

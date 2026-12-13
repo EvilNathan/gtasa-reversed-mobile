@@ -15,6 +15,10 @@ inline constexpr const char* kTargetSha256Arm64 =
 // build returns 0 so tests never touch a real game process.
 std::uintptr_t TargetBase();
 
+// True only when the loaded target file hashes to the locked build.
+// Android implementation in TargetAndroid.cpp; host stub returns false.
+bool TargetMatchesLockedBuild();
+
 // Resolves a ledger offset to a runtime address, or nullptr when the
 // target is not loaded.
 inline void* ResolveOffset(std::uintptr_t offsetArm64) {
