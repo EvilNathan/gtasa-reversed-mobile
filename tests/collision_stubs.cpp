@@ -4088,3 +4088,128 @@ WEAK void* stub_aehw_40(void*, void*, void*, void*, void*, void*) asm("_ZN19CAES
 WEAK void* stub_aehw_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_aehw_41(void*, void*, void*, void*, void*, void*) asm("_ZN19CAEStreamingChannelC1Et"); // CAEStreamingChannel::CAEStreamingChannel(unsigned short)
 WEAK void* stub_aehw_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CMenuManager batch.
+WEAK void* stub_menumgr_0(void*, void*, void*, void*, void*, void*) asm("_Z13GxtCharStrcatPtS_"); // GxtCharStrcat(unsigned short*, unsigned short*)
+WEAK void* stub_menumgr_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_1(void*, void*, void*, void*, void*, void*) asm("_Z13GxtCharStrcpyPtPKt"); // GxtCharStrcpy(unsigned short*, unsigned short const*)
+WEAK void* stub_menumgr_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_2(void*, void*, void*, void*, void*, void*) asm("_Z13GxtCharStrlenPKt"); // GxtCharStrlen(unsigned short const*)
+WEAK void* stub_menumgr_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_3(void*, void*, void*, void*, void*, void*) asm("_Z13IsPlayingGamev"); // IsPlayingGame()
+WEAK void* stub_menumgr_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_4(void*, void*, void*, void*, void*, void*) asm("_Z14DefinedState2dv"); // DefinedState2d()
+WEAK void* stub_menumgr_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_5(void*, void*, void*, void*, void*, void*) asm("_Z14GxtCharToAsciiPth"); // GxtCharToAscii(unsigned short*, unsigned char)
+WEAK void* stub_menumgr_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_6(void*, void*, void*, void*, void*, void*) asm("_Z14RsEventHandler7RsEventPv"); // RsEventHandler(RsEvent, void*)
+WEAK void* stub_menumgr_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_7(void*, void*, void*, void*, void*, void*) asm("_Z17Menu_LoadSettingsv"); // Menu_LoadSettings()
+WEAK void* stub_menumgr_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_8(void*, void*, void*, void*, void*, void*) asm("_Z17OS_ScreenGetWidthv"); // OS_ScreenGetWidth()
+WEAK void* stub_menumgr_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_9(void*, void*, void*, void*, void*, void*) asm("_Z17OS_ServiceRateAppPKc"); // OS_ServiceRateApp(char const*)
+WEAK void* stub_menumgr_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_10(void*, void*, void*, void*, void*, void*) asm("_Z18IsSCCloudAvailablev"); // IsSCCloudAvailable()
+WEAK void* stub_menumgr_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_11(void*, void*, void*, void*, void*, void*) asm("_Z18OS_ScreenGetHeightv"); // OS_ScreenGetHeight()
+WEAK void* stub_menumgr_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_12(void*, void*, void*, void*, void*, void*) asm("_Z18OS_ServiceOpenLinkPKc"); // OS_ServiceOpenLink(char const*)
+WEAK void* stub_menumgr_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_13(void*, void*, void*, void*, void*, void*) asm("_Z19DoRWStuffEndOfFrameb"); // DoRWStuffEndOfFrame(bool)
+WEAK void* stub_menumgr_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_14(void*, void*, void*, void*, void*, void*) asm("_Z19RsCameraBeginUpdateP8RwCamera"); // RsCameraBeginUpdate(RwCamera*)
+WEAK void* stub_menumgr_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_15(void*, void*, void*, void*, void*, void*) asm("_Z21DoRWStuffStartOfFramesssssss"); // DoRWStuffStartOfFrame(short, short, short, short, short, short, short)
+WEAK void* stub_menumgr_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_16(void*, void*, void*, void*, void*, void*) asm("_Z21emu_IsAltRenderTargetv"); // emu_IsAltRenderTarget()
+WEAK void* stub_menumgr_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_17(void*, void*, void*, void*, void*, void*) asm("_Z22RwTextureSetMipmappingi"); // RwTextureSetMipmapping(int)
+WEAK void* stub_menumgr_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_18(void*, void*, void*, void*, void*, void*) asm("_Z22SCCloudSaveStateUpdatev"); // SCCloudSaveStateUpdate()
+WEAK void* stub_menumgr_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_19(void*, void*, void*, void*, void*, void*) asm("_Z22emu_SetAltRenderTargetii"); // emu_SetAltRenderTarget(int, int)
+WEAK void* stub_menumgr_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_20(void*, void*, void*, void*, void*, void*) asm("_Z23GetSavedGameDateAndTimei"); // GetSavedGameDateAndTime(int)
+WEAK void* stub_menumgr_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_21(void*, void*, void*, void*, void*, void*) asm("_Z23NewSCCloudSaveAvailablei"); // NewSCCloudSaveAvailable(int)
+WEAK void* stub_menumgr_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_22(void*, void*, void*, void*, void*, void*) asm("_Z24emu_FlushAltRenderTargetv"); // emu_FlushAltRenderTarget()
+WEAK void* stub_menumgr_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_23(void*, void*, void*, void*, void*, void*) asm("_ZN10CMemoryMgr6CallocEmm"); // CMemoryMgr::Calloc(unsigned long, unsigned long)
+WEAK void* stub_menumgr_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_24(void*, void*, void*, void*, void*, void*) asm("_ZN11CHudColours7GetRGBAEh"); // CHudColours::GetRGBA(unsigned char)
+WEAK void* stub_menumgr_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_25(void*, void*, void*, void*, void*, void*) asm("_ZN13CLocalisation13SetFrenchGameEv"); // CLocalisation::SetFrenchGame()
+WEAK void* stub_menumgr_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_26(void*, void*, void*, void*, void*, void*) asm("_ZN13CLocalisation13SetNormalGameEv"); // CLocalisation::SetNormalGame()
+WEAK void* stub_menumgr_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_27(void*, void*, void*, void*, void*, void*) asm("_ZN14CAdjustableHUD6ToggleEv"); // CAdjustableHUD::Toggle()
+WEAK void* stub_menumgr_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_28(void*, void*, void*, void*, void*, void*) asm("_ZN19CGenericGameStorage18CheckSlotDataValidEib"); // CGenericGameStorage::CheckSlotDataValid(int, bool)
+WEAK void* stub_menumgr_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_29(void*, void*, void*, void*, void*, void*) asm("_ZN19CGenericGameStorage18GetNameOfSavedGameEi"); // CGenericGameStorage::GetNameOfSavedGame(int)
+WEAK void* stub_menumgr_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_menumgr_data_30[0x1000] asm("_ZN19CGenericGameStorage8ms_SlotsE"); // CGenericGameStorage::ms_Slots
+WEAK void* stub_menumgr_31(void*, void*, void*, void*, void*, void*) asm("_ZN4Fx_c12SetFxQualityE11FxQuality_e"); // Fx_c::SetFxQuality(FxQuality_e)
+WEAK void* stub_menumgr_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_32(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont11GetTextRectEP5CRectffPt"); // CFont::GetTextRect(CRect*, float, float, unsigned short*)
+WEAK void* stub_menumgr_32(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_33(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont12AddEFIGSFontEv"); // CFont::AddEFIGSFont()
+WEAK void* stub_menumgr_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_34(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont12InitPerFrameEv"); // CFont::InitPerFrame()
+WEAK void* stub_menumgr_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_35(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont12SetAlphaFadeEf"); // CFont::SetAlphaFade(float)
+WEAK void* stub_menumgr_35(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_36(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont14GetNumberLinesEffPt"); // CFont::GetNumberLines(float, float, unsigned short*)
+WEAK void* stub_menumgr_36(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_37(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont14GetStringWidthEPthh"); // CFont::GetStringWidth(unsigned short*, unsigned char, unsigned char)
+WEAK void* stub_menumgr_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_38(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont16RenderFontBufferEv"); // CFont::RenderFontBuffer()
+WEAK void* stub_menumgr_38(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_39(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont17AddRussianTextureEv"); // CFont::AddRussianTexture()
+WEAK void* stub_menumgr_39(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_40(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont18AddJapaneseTextureEv"); // CFont::AddJapaneseTexture()
+WEAK void* stub_menumgr_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_41(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont19SetRightJustifyWrapEf"); // CFont::SetRightJustifyWrap(float)
+WEAK void* stub_menumgr_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_42(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont21PrintStringFromBottomEffPt"); // CFont::PrintStringFromBottom(float, float, unsigned short*)
+WEAK void* stub_menumgr_42(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_43(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont21SetDropShadowPositionEa"); // CFont::SetDropShadowPosition(signed char)
+WEAK void* stub_menumgr_43(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_44(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont8SetWrapxEf"); // CFont::SetWrapx(float)
+WEAK void* stub_menumgr_44(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_45(void*, void*, void*, void*, void*, void*) asm("_ZN5CGame12TidyUpMemoryEbb"); // CGame::TidyUpMemory(bool, bool)
+WEAK void* stub_menumgr_45(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_46(void*, void*, void*, void*, void*, void*) asm("_ZN5CRGBAD1Ev"); // CRGBA::~CRGBA()
+WEAK void* stub_menumgr_46(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_47(void*, void*, void*, void*, void*, void*) asm("_ZN5CText15LoadMissionTextEPc"); // CText::LoadMissionText(char*)
+WEAK void* stub_menumgr_47(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_48(void*, void*, void*, void*, void*, void*) asm("_ZN5CText4LoadEh"); // CText::Load(unsigned char)
+WEAK void* stub_menumgr_48(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_menumgr_data_49[0x1000] asm("_ZN6CStats21LastMissionPassedNameE"); // CStats::LastMissionPassedName
+WEAK alignas(16) char stub_menumgr_data_50[0x1000] asm("_ZN6CStats21m_ThisStatIsABarChartE"); // CStats::m_ThisStatIsABarChart
+WEAK alignas(16) char stub_menumgr_data_51[0x1000] asm("_ZN7CCamera20m_fMouseAccelHorzntlE"); // CCamera::m_fMouseAccelHorzntl
+WEAK alignas(16) char stub_menumgr_data_52[0x1000] asm("_ZN8CVehicle20m_bEnableMouseFlyingE"); // CVehicle::m_bEnableMouseFlying
+WEAK alignas(16) char stub_menumgr_data_53[0x1000] asm("_ZN8CVehicle22m_bEnableMouseSteeringE"); // CVehicle::m_bEnableMouseSteering
+WEAK void* stub_menumgr_54(void*, void*, void*, void*, void*, void*) asm("_ZN8C_PcSave10DeleteSlotEa"); // C_PcSave::DeleteSlot(signed char)
+WEAK void* stub_menumgr_54(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_55(void*, void*, void*, void*, void*, void*) asm("_ZN8C_PcSave16PopulateSlotInfoEv"); // C_PcSave::PopulateSlotInfo()
+WEAK void* stub_menumgr_55(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_56(void*, void*, void*, void*, void*, void*) asm("_ZN8C_PcSave8SaveSlotEab"); // C_PcSave::SaveSlot(signed char, bool)
+WEAK void* stub_menumgr_56(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_menumgr_data_57[0x1000] asm("_ZN9CMessages14PreviousBriefsE"); // CMessages::PreviousBriefs
+WEAK void* stub_menumgr_58(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d10SetTextureEPcS0_"); // CSprite2d::SetTexture(char*, char*)
+WEAK void* stub_menumgr_58(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_59(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d12InitPerFrameEv"); // CSprite2d::InitPerFrame()
+WEAK void* stub_menumgr_59(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_60(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d13SetAddressingE20RwTextureAddressMode"); // CSprite2d::SetAddressing(RwTextureAddressMode)
+WEAK void* stub_menumgr_60(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_61(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d16SetRecipNearClipEv"); // CSprite2d::SetRecipNearClip()
+WEAK void* stub_menumgr_61(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_62(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d4DrawEffffRK5CRGBA"); // CSprite2d::Draw(float, float, float, float, CRGBA const&)
+WEAK void* stub_menumgr_62(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_63(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2dC1Ev"); // CSprite2d::CSprite2d()
+WEAK void* stub_menumgr_63(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_menumgr_64(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2dD1Ev"); // CSprite2d::~CSprite2d()
+WEAK void* stub_menumgr_64(void*, void*, void*, void*, void*, void*) { return nullptr; }
