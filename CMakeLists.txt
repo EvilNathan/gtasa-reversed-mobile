@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Weapons/Weapon.cpp
     source/game/Peds/PedGeometryAnalyser.cpp
     source/game/Audio/AERadioTrackManager.cpp
     source/game/Renderer/Sprite2d.cpp
@@ -104,6 +105,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_weapon tests/test_weapon.cpp)
+    target_link_libraries(test_weapon PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_weapon COMMAND test_weapon)
     add_executable(test_ped_geometry_analyser tests/test_ped_geometry_analyser.cpp)
     target_link_libraries(test_ped_geometry_analyser PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_ped_geometry_analyser COMMAND test_ped_geometry_analyser)
