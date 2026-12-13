@@ -6865,3 +6865,5 @@ extern "C" __attribute__((weak)) void* stub_wl2__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_wl2__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wl2__1(void*,void*,void*,void*,void*,void*) asm("_ZN7CWidget7m_fTimeE");
 extern "C" __attribute__((weak)) void* stub_wl2__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_cbp_ batch (not yet reversed).
