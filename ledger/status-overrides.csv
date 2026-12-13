@@ -4016,3 +4016,46 @@ _ZN5CFont13SetBackgroundEhh,reversed,"source/game/HUD/Font.cpp; arm64 disasm 0x6
 _ZN5CFont18SetBackgroundColorE5CRGBA,reversed,"source/game/HUD/Font.cpp; arm64 disasm 0x6CF1A0; quirks kept (AddRussianTexture always sets flag, Sprite[0]=font2/Sprite[1]=font1, Korean takes EFIGS path, SetDropColor alpha-fade uses Details.Color.a, ParseToken l colour L not, GetStringWidth 3-bool ignores 2 bools, PrintString leading * not printed); host tests pass; device A/B pending"
 _ZN5CFont10SetJustifyEh,reversed,"source/game/HUD/Font.cpp; arm64 disasm 0x6CF1CC; quirks kept (AddRussianTexture always sets flag, Sprite[0]=font2/Sprite[1]=font1, Korean takes EFIGS path, SetDropColor alpha-fade uses Details.Color.a, ParseToken l colour L not, GetStringWidth 3-bool ignores 2 bools, PrintString leading * not printed); host tests pass; device A/B pending"
 _ZN5CFont14SetOrientationEh,reversed,"source/game/HUD/Font.cpp; arm64 disasm 0x6CF1DC; quirks kept (AddRussianTexture always sets flag, Sprite[0]=font2/Sprite[1]=font1, Korean takes EFIGS path, SetDropColor alpha-fade uses Details.Color.a, ParseToken l colour L not, GetStringWidth 3-bool ignores 2 bools, PrintString leading * not printed); host tests pass; device A/B pending"
+_ZN9CSprite2dC1Ev,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECC84; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2dC2Ev,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECC84; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2dD1Ev,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECC8C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2dD2Ev,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECC8C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d6DeleteEv,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECCB8; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d16SetRecipNearClipEv,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECCE4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d10SetTextureEPc,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECCE8; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d10SetTextureEPcS0_,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECE54; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d15SetAddressingUVE20RwTextureAddressModeS0_,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECEA8; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d13SetAddressingE20RwTextureAddressMode,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECED8; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d12InitPerFrameEv,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECF00; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11AddToBufferERK5CRectRK5CRGBAffffffff,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ECF5C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11SetVerticesEP14RwOpenGLVertexRK5CRectRK5CRGBAS7_S7_S7_ffffffff,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ED28C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d18IsVertexBufferFullEv,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ED38C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d18RenderVertexBufferEv,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ED3BC; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d19IsVertexBufferEmptyEv,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ED428; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d4DrawEffffRK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ED440; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11SetVerticesERK5CRectRK5CRGBAS5_S5_S5_,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ED590; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d14SetRenderStateEv,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ED6C0; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d4DrawERK5CRectRK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ED6E0; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d12DrawTriangleEPfS0_RK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ED858; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11SetVerticesEiPfS0_RK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6ED9A4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d22DrawWithBilinearOffsetERK5CRectRK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EDA38; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d34OffsetTexCoordForBilinearFilteringEff,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EDBFC; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d4DrawERK5CRectRK5CRGBAffffffff,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EDC5C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11SetVerticesERK5CRectRK5CRGBAS5_S5_S5_ffffffff,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EDDA8; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d4DrawERK5CRectRK5CRGBAS5_S5_S5_,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EDEAC; quirks kept per worker report; host tests pass; device A/B pending
+_Z11RotatePointfff,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EE024; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11DrawRotatedER5CRectfRK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EE074; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11DrawRotatedERK9CVector2DfffffffffRK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EE198; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d4DrawEffffffffRK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EE29C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11SetVerticesEffffffffRK5CRGBAS2_S2_S2_,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EE3C4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d13Draw2DPolygonEffffffffRK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EE4A4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d12DrawBarChartEffthfahh5CRGBAS0_,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EE5E4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EE91C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11SetVerticesEiPfP5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EEAB0; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d15SetMaskVerticesEiPff,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EEB34; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d10DrawTxRectERK5CRectRK5CRGBA,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EEB84; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBAS5_S5_S5_,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EECC0; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11DrawRectXLUERK5CRectRK5CRGBAS5_S5_S5_,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EEE8C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d11DrawAnyRectEffffffffRK5CRGBAS2_S2_S2_,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EF00C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d20DrawCircleAtNearClipERK9CVector2DfRK5CRGBAi,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EF150; quirks kept per worker report; host tests pass; device A/B pending
+_ZN9CSprite2d20SetVerticesForSniperERK5CRectRK5CRGBAS5_S5_S5_,reversed,source/game/Renderer/Sprite2d.cpp; arm64 disasm 0x6EF3A8; quirks kept per worker report; host tests pass; device A/B pending

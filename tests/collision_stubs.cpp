@@ -4749,3 +4749,23 @@ extern "C" __attribute__((weak)) void* stub_font_19(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_font_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_font_20(void*,void*,void*,void*,void*,void*) asm("numOfPunctIndexes");
 extern "C" __attribute__((weak)) void* stub_font_20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_spr batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_spr_0(void*,void*,void*,void*,void*,void*) asm("_Z14RtPNGImageReadPKc");
+extern "C" __attribute__((weak)) void* stub_spr_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_spr_1(void*,void*,void*,void*,void*,void*) asm("_Z14RwImageDestroyP7RwImage");
+extern "C" __attribute__((weak)) void* stub_spr_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_spr_2(void*,void*,void*,void*,void*,void*) asm("_Z15RwTextureCreateP8RwRaster");
+extern "C" __attribute__((weak)) void* stub_spr_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_spr_3(void*,void*,void*,void*,void*,void*) asm("_Z16RsPathnameCreatePKc");
+extern "C" __attribute__((weak)) void* stub_spr_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_spr_4(void*,void*,void*,void*,void*,void*) asm("_Z16RwTextureSetNameP9RwTexturePKc");
+extern "C" __attribute__((weak)) void* stub_spr_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_spr_5(void*,void*,void*,void*,void*,void*) asm("_Z17RsPathnameDestroyPc");
+extern "C" __attribute__((weak)) void* stub_spr_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_spr_6(void*,void*,void*,void*,void*,void*) asm("_Z20RwIm2DRenderTriangleP14RwOpenGLVertexiiii");
+extern "C" __attribute__((weak)) void* stub_spr_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_spr_7(void*,void*,void*,void*,void*,void*) asm("_Z20RwRasterSetFromImageP8RwRasterP7RwImage");
+extern "C" __attribute__((weak)) void* stub_spr_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_spr_8(void*,void*,void*,void*,void*,void*) asm("_Z23RwImageFindRasterFormatP7RwImageiPiS1_S1_S1_");
+extern "C" __attribute__((weak)) void* stub_spr_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
