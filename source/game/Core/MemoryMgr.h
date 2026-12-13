@@ -12,6 +12,7 @@
 //   MoveMemory        _ZN10CMemoryMgr10MoveMemoryEPv    @ 0x6F7C90
 //   LockScratchPad    _ZN10CMemoryMgr14LockScratchPadEv @ 0x6F7C48
 //   ReleaseScratchPad _ZN10CMemoryMgr17ReleaseScratchPadEv @ 0x6F7C4C
+//   InitScratchPad    _ZN10CMemoryMgr14InitScratchPadEv    @ 0x6F7A74
 class CMemoryMgr {
 public:
     static void* Malloc(unsigned long size);
@@ -21,4 +22,5 @@ public:
     static void* MoveMemory(void* ptr);
     static void LockScratchPad();
     static void ReleaseScratchPad();
+    static void InitScratchPad();
 };

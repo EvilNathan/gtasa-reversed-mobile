@@ -172,12 +172,6 @@ WEAK void* stub_MoveMemory(void* ptr) { return ptr; }
 // are still running (CWeaponModelInfo/CPedModelInfo/
 // CVehicleModelInfo); ModelInfo.cpp's static stores reference them.
 // Remove when those classes land; strong definitions win meanwhile.
-WEAK void stub_VehicleModelInfoCtor(void*)
-    asm("_ZN17CVehicleModelInfoC1Ev");
-WEAK void stub_VehicleModelInfoCtor(void*) {}
-WEAK void stub_VehicleModelInfoCtor2(void*)
-    asm("_ZN17CVehicleModelInfoC2Ev");
-WEAK void stub_VehicleModelInfoCtor2(void*) {}
 WEAK void stub_AtomicSetup(void*)
     asm("_ZN23CCustomBuildingRenderer11AtomicSetupEP8RpAtomic");
 WEAK void stub_AtomicSetup(void*) {}
@@ -595,3 +589,105 @@ WEAK alignas(16) char stub_pwt_data_7[0x1000] asm("_ZN5CGame17m_pWorkingMatrix1E
 WEAK alignas(16) char stub_pwt_data_8[0x1000] asm("_ZN5CGame17m_pWorkingMatrix2E"); // CGame::m_pWorkingMatrix2
 WEAK void* stub_pwt_9(void*, void*, void*, void*, void*, void*) asm("_ZN8CVehicle23SetComponentAtomicAlphaEP8RpAtomici"); // CVehicle::SetComponentAtomicAlpha(RpAtomic*, int)
 WEAK void* stub_pwt_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with VehicleModelInfo batch.
+WEAK void* stub_vmi_0(void*, void*, void*, void*, void*, void*) asm("_Z13GetFirstChildP7RwFrame"); // GetFirstChild(RwFrame*)
+WEAK void* stub_vmi_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_1(void*, void*, void*, void*, void*, void*) asm("_Z13RwTextureReadPKcS0_"); // RwTextureRead(char const*, char const*)
+WEAK void* stub_vmi_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_2(void*, void*, void*, void*, void*, void*) asm("_Z14RwMatrixCreatev"); // RwMatrixCreate()
+WEAK void* stub_vmi_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_3(void*, void*, void*, void*, void*, void*) asm("_Z14RwMatrixRotateP11RwMatrixTagPK5RwV3df15RwOpCombineType"); // RwMatrixRotate(RwMatrixTag*, RwV3d const*, float, RwOpCombineType)
+WEAK void* stub_vmi_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_4(void*, void*, void*, void*, void*, void*) asm("_Z15GetSecondObjectP7RwFrame"); // GetSecondObject(RwFrame*)
+WEAK void* stub_vmi_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_5(void*, void*, void*, void*, void*, void*) asm("_Z15RwFrameAddChildP7RwFrameS0_"); // RwFrameAddChild(RwFrame*, RwFrame*)
+WEAK void* stub_vmi_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_6(void*, void*, void*, void*, void*, void*) asm("_Z16RwFrameTransformP7RwFramePK11RwMatrixTag15RwOpCombineType"); // RwFrameTransform(RwFrame*, RwMatrixTag const*, RwOpCombineType)
+WEAK void* stub_vmi_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_7(void*, void*, void*, void*, void*, void*) asm("_Z18RwFrameRemoveChildP7RwFrame"); // RwFrameRemoveChild(RwFrame*)
+WEAK void* stub_vmi_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_8(void*, void*, void*, void*, void*, void*) asm("_Z20RpMaterialSetTextureP10RpMaterialP9RwTexture"); // RpMaterialSetTexture(RpMaterial*, RwTexture*)
+WEAK void* stub_vmi_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_9(void*, void*, void*, void*, void*, void*) asm("_Z20RwFrameForAllObjectsP7RwFramePFP8RwObjectS2_PvES3_"); // RwFrameForAllObjects(RwFrame*, RwObject* (*)(RwObject*, void*), void*)
+WEAK void* stub_vmi_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_10(void*, void*, void*, void*, void*, void*) asm("_Z24RwTextureGetFindCallBackv"); // RwTextureGetFindCallBack()
+WEAK void* stub_vmi_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_11(void*, void*, void*, void*, void*, void*) asm("_Z24RwTextureSetFindCallBackPFP9RwTexturePKcE"); // RwTextureSetFindCallBack(RwTexture* (*)(char const*))
+WEAK void* stub_vmi_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_12(void*, void*, void*, void*, void*, void*) asm("_Z25RpGeometryForAllMaterialsP10RpGeometryPFP10RpMaterialS2_PvES3_"); // RpGeometryForAllMaterials(RpGeometry*, RpMaterial* (*)(RpMaterial*, void*), void*)
+WEAK void* stub_vmi_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_13(void*, void*, void*, void*, void*, void*) asm("_Z27AtomicDefaultRenderCallBackP8RpAtomic"); // AtomicDefaultRenderCallBack(RpAtomic*)
+WEAK void* stub_vmi_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_14(void*, void*, void*, void*, void*, void*) asm("_Z27_rpMaterialListDeinitializeP14RpMaterialList"); // _rpMaterialListDeinitialize(RpMaterialList*)
+WEAK void* stub_vmi_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_15(void*, void*, void*, void*, void*, void*) asm("_Z29_rpMaterialListAppendMaterialP14RpMaterialListP10RpMaterial"); // _rpMaterialListAppendMaterial(RpMaterialList*, RpMaterial*)
+WEAK void* stub_vmi_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_16(void*, void*, void*, void*, void*, void*) asm("_ZN10CMemoryMgr14InitScratchPadEv"); // CMemoryMgr::InitScratchPad()
+WEAK void* stub_vmi_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_25(void*, void*, void*, void*, void*, void*) asm("_ZN14CCarFXRenderer21InitialiseDirtTextureEv"); // CCarFXRenderer::InitialiseDirtTexture()
+WEAK void* stub_vmi_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_26(void*, void*, void*, void*, void*, void*) asm("_ZN14CCarFXRenderer23CustomCarPipeClumpSetupEP7RpClump"); // CCarFXRenderer::CustomCarPipeClumpSetup(RpClump*)
+WEAK void* stub_vmi_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_27(void*, void*, void*, void*, void*, void*) asm("_ZN14CLoadingScreen14NewChunkLoadedEv"); // CLoadingScreen::NewChunkLoaded()
+WEAK void* stub_vmi_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_39(void*, void*, void*, void*, void*, void*) asm("_ZN18CCustomCarPlateMgr10SetupClumpEP7RpClumpPch"); // CCustomCarPlateMgr::SetupClump(RpClump*, char*, unsigned char)
+WEAK void* stub_vmi_39(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_40(void*, void*, void*, void*, void*, void*) asm("_ZN18CCustomCarPlateMgr17GeneratePlateTextEPci"); // CCustomCarPlateMgr::GeneratePlateText(char*, int)
+WEAK void* stub_vmi_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_41(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins11GetAtomicIdEP8RpAtomic"); // CVisibilityPlugins::GetAtomicId(RpAtomic*)
+WEAK void* stub_vmi_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_42(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins13SetAtomicFlagEP8RpAtomict"); // CVisibilityPlugins::SetAtomicFlag(RpAtomic*, unsigned short)
+WEAK void* stub_vmi_42(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_43(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins15ClearAtomicFlagEP8RpAtomict"); // CVisibilityPlugins::ClearAtomicFlag(RpAtomic*, unsigned short)
+WEAK void* stub_vmi_43(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_44(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins19RenderWheelAtomicCBEP8RpAtomic"); // CVisibilityPlugins::RenderWheelAtomicCB(RpAtomic*)
+WEAK void* stub_vmi_44(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_45(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins22RenderHeliRotorAlphaCBEP8RpAtomic"); // CVisibilityPlugins::RenderHeliRotorAlphaCB(RpAtomic*)
+WEAK void* stub_vmi_45(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_vmi_data_46[0x1000] asm("_ZN18CVisibilityPlugins24RenderTrainHiDetailCBEP8RpAtomic"); // _ZN18CVisibilityPlugins24RenderTrainHiDetailCBEP8RpAtomic
+WEAK alignas(16) char stub_vmi_data_47[0x1000] asm("_ZN18CVisibilityPlugins25RenderVehicleHiDetailCBEP8RpAtomic"); // _ZN18CVisibilityPlugins25RenderVehicleHiDetailCBEP8RpAtomic
+WEAK void* stub_vmi_48(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins26RenderHeliTailRotorAlphaCBEP8RpAtomic"); // CVisibilityPlugins::RenderHeliTailRotorAlphaCB(RpAtomic*)
+WEAK void* stub_vmi_48(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_49(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins27ClearClumpForAllAtomicsFlagEP7RpClumpj"); // CVisibilityPlugins::ClearClumpForAllAtomicsFlag(RpClump*, unsigned int)
+WEAK void* stub_vmi_49(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_vmi_data_50[0x1000] asm("_ZN18CVisibilityPlugins29RenderTrainHiDetailAlphaCBEP8RpAtomic"); // _ZN18CVisibilityPlugins29RenderTrainHiDetailAlphaCBEP8RpAtomic
+WEAK alignas(16) char stub_vmi_data_51[0x1000] asm("_ZN18CVisibilityPlugins30RenderVehicleHiDetailAlphaCBEP8RpAtomic"); // _ZN18CVisibilityPlugins30RenderVehicleHiDetailAlphaCBEP8RpAtomic
+WEAK alignas(16) char stub_vmi_data_52[0x1000] asm("_ZN18CVisibilityPlugins31RenderVehicleHiDetailCB_BoatEP8RpAtomic"); // _ZN18CVisibilityPlugins31RenderVehicleHiDetailCB_BoatEP8RpAtomic
+WEAK alignas(16) char stub_vmi_data_53[0x1000] asm("_ZN18CVisibilityPlugins31RenderVehicleLoDetailCB_BoatEP8RpAtomic"); // _ZN18CVisibilityPlugins31RenderVehicleLoDetailCB_BoatEP8RpAtomic
+WEAK alignas(16) char stub_vmi_data_54[0x1000] asm("_ZN18CVisibilityPlugins31RenderVehicleReallyLowDetailCBEP8RpAtomic"); // _ZN18CVisibilityPlugins31RenderVehicleReallyLowDetailCBEP8RpAtomic
+WEAK alignas(16) char stub_vmi_data_55[0x1000] asm("_ZN18CVisibilityPlugins36RenderVehicleHiDetailAlphaCB_BoatEP8RpAtomic"); // _ZN18CVisibilityPlugins36RenderVehicleHiDetailAlphaCB_BoatEP8RpAtomic
+WEAK alignas(16) char stub_vmi_data_56[0x1000] asm("_ZN18CVisibilityPlugins36RenderVehicleHiDetailCB_BigVehicleEP8RpAtomic"); // _ZN18CVisibilityPlugins36RenderVehicleHiDetailCB_BigVehicleEP8RpAtomic
+WEAK alignas(16) char stub_vmi_data_57[0x1000] asm("_ZN18CVisibilityPlugins41RenderVehicleHiDetailAlphaCB_BigVehicleEP8RpAtomic"); // _ZN18CVisibilityPlugins41RenderVehicleHiDetailAlphaCB_BigVehicleEP8RpAtomic
+WEAK alignas(16) char stub_vmi_data_58[0x1000] asm("_ZN18CVisibilityPlugins42RenderVehicleReallyLowDetailCB_BigVehicleEP8RpAtomic"); // _ZN18CVisibilityPlugins42RenderVehicleReallyLowDetailCB_BigVehicleEP8RpAtomic
+WEAK void* stub_vmi_59(void*, void*, void*, void*, void*, void*) asm("_ZN22TextureDatabaseRuntime10GetTextureEPKc"); // TextureDatabaseRuntime::GetTexture(char const*)
+WEAK void* stub_vmi_59(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_60(void*, void*, void*, void*, void*, void*) asm("_ZN22TextureDatabaseRuntime11GetDatabaseEPKc"); // TextureDatabaseRuntime::GetDatabase(char const*)
+WEAK void* stub_vmi_60(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_61(void*, void*, void*, void*, void*, void*) asm("_ZN22TextureDatabaseRuntime8RegisterEPS_"); // TextureDatabaseRuntime::Register(TextureDatabaseRuntime*)
+WEAK void* stub_vmi_61(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_vmi_data_62[0x1000] asm("_ZN6CCheat14m_aCheatsActiveE"); // _ZN6CCheat14m_aCheatsActiveE
+WEAK void* stub_vmi_65(void*, void*, void*, void*, void*, void*) asm("_ZN8CFileMgr8ReadLineEyPci"); // CFileMgr::ReadLine(unsigned long long, char*, int)
+WEAK void* stub_vmi_65(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_vmi_data_66[0x1000] asm("_ZN8CWeather14NewWeatherTypeE"); // CWeather::NewWeatherType
+WEAK alignas(16) char stub_vmi_data_67[0x1000] asm("_ZN8CWeather14OldWeatherTypeE"); // CWeather::OldWeatherType
+WEAK void* stub_vmi_68(void*, void*, void*, void*, void*, void*) asm("_ZN9CTxdStore13PopCurrentTxdEv"); // CTxdStore::PopCurrentTxd()
+WEAK void* stub_vmi_68(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_69(void*, void*, void*, void*, void*, void*) asm("_ZN9CTxdStore13SetCurrentTxdEiPv"); // CTxdStore::SetCurrentTxd(int, void*)
+WEAK void* stub_vmi_69(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_70(void*, void*, void*, void*, void*, void*) asm("_ZN9CTxdStore14PushCurrentTxdEv"); // CTxdStore::PushCurrentTxd()
+WEAK void* stub_vmi_70(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vmi_71(void*, void*, void*, void*, void*, void*) asm("_ZN9CTxdStore7LoadTxdEiPKc"); // CTxdStore::LoadTxd(int, char const*)
+WEAK void* stub_vmi_71(void*, void*, void*, void*, void*, void*) { return nullptr; }
+// Unmangled externals referenced by VehicleModelInfo.cpp.
+WEAK void* stub_RpMatFXMaterialGetEffects(void*, void*, void*, void*, void*, void*) asm("RpMatFXMaterialGetEffects");
+WEAK void* stub_RpMatFXMaterialGetEffects(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_RpMatFXMaterialSetEffects(void*, void*, void*, void*, void*, void*) asm("RpMatFXMaterialSetEffects");
+WEAK void* stub_RpMatFXMaterialSetEffects(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_RpMatFXMaterialSetEnvMapFrame(void*, void*, void*, void*, void*, void*) asm("RpMatFXMaterialSetEnvMapFrame");
+WEAK void* stub_RpMatFXMaterialSetEnvMapFrame(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_RpMatFXMaterialSetEnvMapCoefficient(void*, void*, void*, void*, void*, void*) asm("RpMatFXMaterialSetEnvMapCoefficient");
+WEAK void* stub_RpMatFXMaterialSetEnvMapCoefficient(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_gpWhiteTexture[0x1000] asm("gpWhiteTexture");
+WEAK alignas(16) char stub_gLightSurfProps[0x1000] asm("gLightSurfProps");
+WEAK alignas(16) char stub_mod_HandlingManager[0x1000] asm("mod_HandlingManager");

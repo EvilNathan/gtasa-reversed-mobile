@@ -186,17 +186,6 @@ int32 OS_FileRead(void* file, void* data, int32 size) {
     return n;
 }
 
-// CVehicleModelInfo not yet reversed: minimal bodies matching
-// the observed Init/GetModelType behaviour (see ModelInfo.h).
-CVehicleModelInfo::CVehicleModelInfo() {}
-CVehicleModelInfo::~CVehicleModelInfo() {}
-void CVehicleModelInfo::Init() {
-    CClumpModelInfo::Init();
-    m_vehicleType = -1;
-}
-uint8 CVehicleModelInfo::GetModelType() { return 6; }
-void CVehicleModelInfo::SetClump(RpClump*) {}
-void CVehicleModelInfo::DeleteRwObject() {}
 
 
 // --- tests -----------------------------------------------------------
@@ -327,7 +316,7 @@ static void TestIsVehicle() {
         {11, &CModelInfo::IsTrailerModel},
     };
     for (const Case& c : cases) {
-        g_vehicle->m_vehicleType = c.type;
+        g_vehicle->m_vehicleType = static_cast<VehicleType>(c.type);
         CHECK(c.fn(411) == 1);
         CHECK(CModelInfo::IsVehicleModelType(411) == c.type);
         for (const Case& other : cases)

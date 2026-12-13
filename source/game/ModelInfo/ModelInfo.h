@@ -7,6 +7,7 @@
                             // CLodAtomicModelInfo, CTimeInfo
 #include "ClumpModelInfo.h" // CClumpModelInfo
 #include "PedWeaponTimeModelInfo.h" // CPed/CWeapon/CTime/CLodTime
+#include "VehicleModelInfo.h"       // CVehicleModelInfo
 
 // CModelInfo + CModelInfoAccelerator — originals in
 // ModelInfo/ModelInfo.cpp and ModelInfo/ModelInfoAccel.cpp
@@ -92,33 +93,8 @@ VALIDATE_OFFSET(C2dEffect, m_type, 0xC);
 VALIDATE_OFFSET(C2dEffect, attr, 0x10);
 
 
-// CVehicleModelInfo not yet reversed: minimal declaration so
-// the store has a complete element type (DWARF size); replace
-// with the real header when reversed.
 
 
-// CVehicleModelInfo (VehicleModelInfo.h, size 0x6B0, DWARF).
-// Only m_vehicleType (+0x6C, read by every Is*Model) is named;
-// the rest is padding until the class is reversed.
-class CVehicleModelInfo : public CClumpModelInfo {
-public:
-    char m_pad50[0x6C - 0x50];
-    int32 m_vehicleType; // 0x6C (VehicleType enum in DWARF)
-    char m_pad70[0x6B0 - 0x70];
-
-    CVehicleModelInfo();          // C1/C2 0x45DF50
-    ~CVehicleModelInfo() override; // D0 0x460B2C (weak)
-    void Init() override;         // 0x460B38, clump Init + m_vehicleType = -1
-    uint8 GetModelType() override; // 0x460B30, returns 6
-    void SetClump(RpClump* clump) override; // 0x45E07C
-    void DeleteRwObject() override;         // 0x45F218
-};
-
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Winvalid-offsetof"
-VALIDATE_SIZE(CVehicleModelInfo, 0x6B0);
-VALIDATE_OFFSET(CVehicleModelInfo, m_vehicleType, 0x6C);
-#pragma GCC diagnostic pop
 
 
 class CModelInfoAccelerator;
