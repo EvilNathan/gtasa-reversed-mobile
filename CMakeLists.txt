@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/ModelInfo/BaseModelInfo.cpp
     source/game/Animation/CutsceneMgr.cpp
     source/game/Collision/Collision.cpp
     source/game/Animation/AnimBlendUpdate.cpp
@@ -53,6 +54,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_base_model_info tests/test_base_model_info.cpp)
+    target_link_libraries(test_base_model_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_base_model_info COMMAND test_base_model_info)
     add_executable(test_cutscene_mgr tests/test_cutscene_mgr.cpp)
     target_link_libraries(test_cutscene_mgr PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_cutscene_mgr COMMAND test_cutscene_mgr)
