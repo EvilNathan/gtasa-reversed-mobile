@@ -1743,3 +1743,19 @@ WEAK void* stub_cam_50(void*, void*, void*, void*, void*, void*) asm("_ZNK12CTas
 WEAK void* stub_cam_50(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_cam_51(void*, void*, void*, void*, void*, void*) asm("_ZNK16CPedIntelligence11GetTaskDuckEb"); // CPedIntelligence::GetTaskDuck(bool) const
 WEAK void* stub_cam_51(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CControllerConfigManager batch.
+WEAK void* stub_ctrl_0(void*, void*, void*, void*, void*, void*) asm("_Z18LIB_KeyboardIsDown13OSKeyboardKey"); // LIB_KeyboardIsDown(OSKeyboardKey)
+WEAK void* stub_ctrl_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ctrl_1(void*, void*, void*, void*, void*, void*) asm("_ZN24CMousePointerStateHelper13GetMouseSetUpEv"); // CMousePointerStateHelper::GetMouseSetUp()
+WEAK void* stub_ctrl_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ctrl_data_2[0x1000] asm("_ZN4CPad20m_bMapPadOneToPadTwoE"); // CPad::m_bMapPadOneToPadTwo
+WEAK alignas(16) char stub_ctrl_data_3[0x1000] asm("_ZN4CPad26PCTempMouseControllerStateE"); // CPad::PCTempMouseControllerState
+WEAK void* stub_ctrl_4(void*, void*, void*, void*, void*, void*) asm("_ZN5CFont14character_codeEh"); // CFont::character_code(unsigned char)
+WEAK void* stub_ctrl_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ctrl_5(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessages13GxtStringCopyEPtS0_t"); // CMessages::GxtStringCopy(unsigned short*, unsigned short*, unsigned short)
+WEAK void* stub_ctrl_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ctrl_6(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessages18GetGxtStringLengthEPt"); // CMessages::GetGxtStringLength(unsigned short*)
+WEAK void* stub_ctrl_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ctrl_7(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessages20InsertNumberInStringEPtiiiiiiS0_"); // CMessages::InsertNumberInString(unsigned short*, int, int, int, int, int, int, unsigned short*)
+WEAK void* stub_ctrl_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
