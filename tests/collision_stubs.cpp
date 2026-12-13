@@ -6119,3 +6119,11 @@ extern "C" __attribute__((weak)) void* stub_aesc__22(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_aesc__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_aesc__23(void*,void*,void*,void*,void*,void*) asm("wasPlaylistPlaying");
 extern "C" __attribute__((weak)) void* stub_aesc__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_im_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_im__0(void*,void*,void*,void*,void*,void*) asm("_ZN10ListItem_cD1Ev");
+extern "C" __attribute__((weak)) void* stub_im__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_im__1(void*,void*,void*,void*,void*,void*) asm("_ZN18FurnitureManager_c4ExitEv");
+extern "C" __attribute__((weak)) void* stub_im__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_im__2(void*,void*,void*,void*,void*,void*) asm("_ZN18FurnitureManager_c4InitEv");
+extern "C" __attribute__((weak)) void* stub_im__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
