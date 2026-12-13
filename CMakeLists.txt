@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/QuadTree.cpp
     source/game/Core/Localisation.cpp
     source/game/Audio/AEWeaponAudioEntity.cpp
     source/game/Task/TaskComplexGangLeader.cpp
@@ -197,6 +198,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_quad_tree_node tests/test_quad_tree_node.cpp)
+    target_link_libraries(test_quad_tree_node PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_quad_tree_node COMMAND test_quad_tree_node)
     add_executable(test_localisation tests/test_localisation.cpp)
     target_link_libraries(test_localisation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_localisation COMMAND test_localisation)
