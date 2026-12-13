@@ -5443,13 +5443,13 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x39BFF0,332,_ZN10CStreaming30RemoveDodgyPedsFromRandomSlotsEv,CStreaming::RemoveDodgyPedsFromRandomSlots(),CStreaming,World/Streaming,game,unmapped,,Renderer/streaming.cpp,
 0x39C13C,92,_ZN10CStreaming22CarIsCandateForRemovalEi,CStreaming::CarIsCandateForRemoval(int),CStreaming,World/Streaming,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/ModelInfo/ModelInfo.h,
 0x39C198,12,_ZN10CStreaming17GetGta3ImageIndexEv,CStreaming::GetGta3ImageIndex(),CStreaming,World/Streaming,game,unmapped,,Renderer/streaming.cpp,
-0x39C1A4,36,_ZN4CBox3SetERK7CVectorS2_,"CBox::Set(CVector const&, CVector const&)",CBox,Collision,game,unmapped,,Collision/ColBox.cpp,
-0x39C1C8,76,_ZN4CBox6RecalcEv,CBox::Recalc(),CBox,Collision,game,unmapped,,Collision/ColBox.cpp,
-0x39C214,48,_ZN7CColBox3SetERK7CVectorS2_hhh,"CColBox::Set(CVector const&, CVector const&, unsigned char, unsigned char, unsigned char)",CColBox,Collision,game,unmapped,,Collision/ColBox.cpp,
-0x39C244,52,_ZN7CColBoxaSERKS_,CColBox::operator=(CColBox const&),CColBox,Collision,game,unmapped,,Collision/ColBox.cpp,
-0x39C278,36,_ZN8CColLineC1ERK7CVectorS2_,"CColLine::CColLine(CVector const&, CVector const&)",CColLine,Collision,game,unmapped,,Collision/ColLine.cpp,
-0x39C278,36,_ZN8CColLineC2ERK7CVectorS2_,"CColLine::CColLine(CVector const&, CVector const&)",CColLine,Collision,game,unmapped,,Collision/ColLine.cpp,
-0x39C29C,36,_ZN8CColLine3SetERK7CVectorS2_,"CColLine::Set(CVector const&, CVector const&)",CColLine,Collision,game,unmapped,,Collision/ColLine.cpp,
+0x39C1A4,36,_ZN4CBox3SetERK7CVectorS2_,"CBox::Set(CVector const&, CVector const&)",CBox,Collision,game,reversed,,Collision/ColBox.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x39C1A4; quirks kept; host tests pass; device A/B pending
+0x39C1C8,76,_ZN4CBox6RecalcEv,CBox::Recalc(),CBox,Collision,game,reversed,,Collision/ColBox.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x39C1C8; quirks kept; host tests pass; device A/B pending
+0x39C214,48,_ZN7CColBox3SetERK7CVectorS2_hhh,"CColBox::Set(CVector const&, CVector const&, unsigned char, unsigned char, unsigned char)",CColBox,Collision,game,reversed,,Collision/ColBox.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x39C214; quirks kept; host tests pass; device A/B pending
+0x39C244,52,_ZN7CColBoxaSERKS_,CColBox::operator=(CColBox const&),CColBox,Collision,game,reversed,,Collision/ColBox.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x39C244; quirks kept; host tests pass; device A/B pending
+0x39C278,36,_ZN8CColLineC1ERK7CVectorS2_,"CColLine::CColLine(CVector const&, CVector const&)",CColLine,Collision,game,reversed,,Collision/ColLine.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x39C278; quirks kept; host tests pass; device A/B pending
+0x39C278,36,_ZN8CColLineC2ERK7CVectorS2_,"CColLine::CColLine(CVector const&, CVector const&)",CColLine,Collision,game,reversed,,Collision/ColLine.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x39C278; quirks kept; host tests pass; device A/B pending
+0x39C29C,36,_ZN8CColLine3SetERK7CVectorS2_,"CColLine::Set(CVector const&, CVector const&)",CColLine,Collision,game,reversed,,Collision/ColLine.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x39C29C; quirks kept; host tests pass; device A/B pending
 0x39C2C0,180,_ZN10CCollision4InitEv,CCollision::Init(),CCollision,Collision,game,hooked-in-samptest,app/src/main/cpp/samp/game/Collision/Collision.cpp,Collision/Collision.cpp,
 0x39C374,100,_ZN10CCollision8ShutdownEv,CCollision::Shutdown(),CCollision,Collision,game,unmapped,,Collision/Collision.cpp,
 0x39C3D8,4,_ZN10CCollision6UpdateEv,CCollision::Update(),CCollision,Collision,game,unmapped,,Collision/Collision.cpp,
@@ -5519,8 +5519,8 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x3A3DA8,4,_ZL25ClumpCollisionStreamWriteP8RwStreamiPKvii,"ClumpCollisionStreamWrite(RwStream*, int, void const*, int, int)",,Collision,game,unmapped,,Collision/CollisionPlugin.cpp,
 0x3A3DAC,8,_ZL27ClumpCollisionStreamGetSizePKvii,"ClumpCollisionStreamGetSize(void const*, int, int)",,Collision,game,unmapped,,Collision/CollisionPlugin.cpp,
 0x3A3DB4,12,_ZN16CCollisionPlugin12SetModelInfoEP15CClumpModelInfo,CCollisionPlugin::SetModelInfo(CClumpModelInfo*),CCollisionPlugin,Collision,game,unmapped,,Collision/CollisionPlugin.cpp,
-0x3A3DC0,28,_ZN12CBoundingBoxC1Ev,CBoundingBox::CBoundingBox(),CBoundingBox,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A3DC0,28,_ZN12CBoundingBoxC2Ev,CBoundingBox::CBoundingBox(),CBoundingBox,Collision,game,unmapped,,Collision/ColModel.cpp,
+0x3A3DC0,28,_ZN12CBoundingBoxC1Ev,CBoundingBox::CBoundingBox(),CBoundingBox,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A3DC0; quirks kept; host tests pass; device A/B pending
+0x3A3DC0,28,_ZN12CBoundingBoxC2Ev,CBoundingBox::CBoundingBox(),CBoundingBox,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A3DC0; quirks kept; host tests pass; device A/B pending
 0x3A3DDC,56,_ZN14CCollisionDataC1Ev,CCollisionData::CCollisionData(),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
 0x3A3DDC,56,_ZN14CCollisionDataC2Ev,CCollisionData::CCollisionData(),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
 0x3A3E14,164,_ZN14CCollisionData22RemoveCollisionVolumesEv,CCollisionData::RemoveCollisionVolumes(),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
@@ -5547,14 +5547,14 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x3A4BC8,48,_ZN9CColModel20RemoveTrianglePlanesEv,CColModel::RemoveTrianglePlanes(),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
 0x3A4BF8,88,_ZNK14CCollisionData12GetNoVectorsEv,CCollisionData::GetNoVectors() const,CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
 0x3A4C50,88,_ZNK14CCollisionData16GetNoShadVectorsEv,CCollisionData::GetNoShadVectors() const,CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4CA8,76,_ZN9CColPointaSERKS_,CColPoint::operator=(CColPoint const&),CColPoint,Collision,game,unmapped,,Collision/ColPoint.cpp,
-0x3A4CF4,24,_ZN7CSphere3SetEfRK7CVector,"CSphere::Set(float, CVector const&)",CSphere,Collision,game,unmapped,,Collision/ColSphere.cpp,
-0x3A4D0C,36,_ZN10CColSphere3SetEfRK7CVectorhhh,"CColSphere::Set(float, CVector const&, unsigned char, unsigned char, unsigned char)",CColSphere,Collision,game,unmapped,,Collision/ColSphere.cpp,
-0x3A4D30,236,_ZNK10CColSphere12IntersectRayERK7CVectorS2_RS0_S3_,"CColSphere::IntersectRay(CVector const&, CVector const&, CVector&, CVector&) const",CColSphere,Collision,game,unmapped,,Collision/ColSphere.cpp,
-0x3A4E1C,500,_ZNK10CColSphere13IntersectEdgeERK7CVectorS2_RS0_S3_,"CColSphere::IntersectEdge(CVector const&, CVector const&, CVector&, CVector&) const",CColSphere,Collision,game,unmapped,,Collision/ColSphere.cpp,
-0x3A5010,60,_ZNK10CColSphere14IntersectPointERK7CVector,CColSphere::IntersectPoint(CVector const&) const,CColSphere,Collision,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Maths/Vector.h,
-0x3A504C,68,_ZNK10CColSphere15IntersectSphereERKS_,CColSphere::IntersectSphere(CColSphere const&) const,CColSphere,Collision,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Maths/Vector.h,
-0x3A5090,56,_ZN8CColDisk3SetEfRK7CVectorS2_fhhh,"CColDisk::Set(float, CVector const&, CVector const&, float, unsigned char, unsigned char, unsigned char)",CColDisk,Collision,game,unmapped,,Collision/ColSphere.cpp,
+0x3A4CA8,76,_ZN9CColPointaSERKS_,CColPoint::operator=(CColPoint const&),CColPoint,Collision,game,reversed,,Collision/ColPoint.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A4CA8; quirks kept; host tests pass; device A/B pending
+0x3A4CF4,24,_ZN7CSphere3SetEfRK7CVector,"CSphere::Set(float, CVector const&)",CSphere,Collision,game,reversed,,Collision/ColSphere.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A4CF4; quirks kept; host tests pass; device A/B pending
+0x3A4D0C,36,_ZN10CColSphere3SetEfRK7CVectorhhh,"CColSphere::Set(float, CVector const&, unsigned char, unsigned char, unsigned char)",CColSphere,Collision,game,reversed,,Collision/ColSphere.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A4D0C; quirks kept; host tests pass; device A/B pending
+0x3A4D30,236,_ZNK10CColSphere12IntersectRayERK7CVectorS2_RS0_S3_,"CColSphere::IntersectRay(CVector const&, CVector const&, CVector&, CVector&) const",CColSphere,Collision,game,reversed,,Collision/ColSphere.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A4D30; quirks kept; host tests pass; device A/B pending
+0x3A4E1C,500,_ZNK10CColSphere13IntersectEdgeERK7CVectorS2_RS0_S3_,"CColSphere::IntersectEdge(CVector const&, CVector const&, CVector&, CVector&) const",CColSphere,Collision,game,reversed,,Collision/ColSphere.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A4E1C; quirks kept; host tests pass; device A/B pending
+0x3A5010,60,_ZNK10CColSphere14IntersectPointERK7CVector,CColSphere::IntersectPoint(CVector const&) const,CColSphere,Collision,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Maths/Vector.h,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A5010; quirks kept; host tests pass; device A/B pending
+0x3A504C,68,_ZNK10CColSphere15IntersectSphereERKS_,CColSphere::IntersectSphere(CColSphere const&) const,CColSphere,Collision,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Maths/Vector.h,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A504C; quirks kept; host tests pass; device A/B pending
+0x3A5090,56,_ZN8CColDisk3SetEfRK7CVectorS2_fhhh,"CColDisk::Set(float, CVector const&, CVector const&, float, unsigned char, unsigned char, unsigned char)",CColDisk,Collision,game,reversed,,Collision/ColSphere.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A5090; quirks kept; host tests pass; device A/B pending
 0x3A50C8,252,_ZN9CColStore10InitialiseEv,CColStore::Initialise(),CColStore,Collision,game,wrapper-known,app/src/main/cpp/samp/game/Collision/ColStore.cpp,Collision/ColStore.cpp,
 0x3A51C4,648,_ZN9CColStore10AddColSlotEPKc,CColStore::AddColSlot(char const*),CColStore,Collision,game,unmapped,,Collision/ColStore.cpp,
 0x3A544C,224,_ZN9CColStore8ShutdownEv,CColStore::Shutdown(),CColStore,Collision,game,unmapped,,Collision/ColStore.cpp,
