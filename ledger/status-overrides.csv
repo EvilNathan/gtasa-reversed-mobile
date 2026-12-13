@@ -22,3 +22,14 @@ _ZN8CRange3DC2E7CVectorS0_,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4
 _ZN8CRange3D9IsInRangeE7CVector,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F39F8; strict edges quirk kept; host tests pass; device A/B pending
 _ZN8CRange3D21GetRandomPointInRangeEv,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F3A50; libc rand trunc span quirk kept; host tests pass; device A/B pending
 _ZN8CRange3D14DebugShowRangeEi,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F3B00 proven ret stub; host tests pass; device A/B pending
+_ZN8CGeneral21GetAngleBetweenPointsEffff,reversed,source/game/Core/General.cpp; arm64 disasm 0x4D6CE4; dy0 quirk kept; host tests pass; device A/B pending
+_ZN8CGeneral27GetRadianAngleBetweenPointsEffff,reversed,source/game/Core/General.cpp; arm64 disasm 0x4D6D7C; host tests pass; device A/B pending
+_ZN8CGeneral10LimitAngleEf,reversed,source/game/Core/General.cpp; arm64 disasm 0x4D6E08; host tests pass; device A/B pending
+_ZN8CGeneral16LimitRadianAngleEf,reversed,source/game/Core/General.cpp; arm64 disasm 0x4D6E54; clamp25 NaN quirk kept; host tests pass; device A/B pending
+_ZN8CGeneral11GetATanOfXYEff,reversed,source/game/Core/General.cpp; arm64 disasm 0x4D6EB0; quadrant atanf no table; host tests pass; device A/B pending
+_ZN8CGeneral24GetNodeHeadingFromVectorEff,reversed,source/game/Core/General.cpp; arm64 disasm 0x4D6FD0; host tests pass; device A/B pending
+_ZN8CGeneral14SolveQuadraticEfffRfS0_,reversed,source/game/Core/General.cpp; arm64 disasm 0x4D70A8; NaN disc false quirk kept; host tests pass; device A/B pending
+_ZN7CKeyGen6GetKeyEPKci,reversed,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D71FC; CRC32 no final xor; host tests pass; device A/B pending
+_ZN7CKeyGen6GetKeyEPKc,reversed,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D7244; host tests pass; device A/B pending
+_ZN7CKeyGen15GetUppercaseKeyEPKc,reversed,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D7280; host tests pass; device A/B pending
+_ZN7CKeyGen17AppendStringToKeyEjPKc,reversed,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D72E4; keyTable 0x885dac proven standard CRC32; host tests pass; device A/B pending

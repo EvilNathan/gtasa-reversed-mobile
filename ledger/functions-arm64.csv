@@ -9631,18 +9631,18 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4D6B40,360,_ZN5CGame19ProcessTidyUpMemoryEv,CGame::ProcessTidyUpMemory(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
 0x4D6CA8,24,_ZN5CGame25CanSeeOutSideFromCurrAreaEv,CGame::CanSeeOutSideFromCurrArea(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
 0x4D6CC0,36,_ZN5CGame23CanSeeWaterFromCurrAreaEv,CGame::CanSeeWaterFromCurrArea(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D6CE4,152,_ZN8CGeneral21GetAngleBetweenPointsEffff,"CGeneral::GetAngleBetweenPoints(float, float, float, float)",CGeneral,Core/Math,game,unmapped,,Core/General.cpp,
-0x4D6D7C,140,_ZN8CGeneral27GetRadianAngleBetweenPointsEffff,"CGeneral::GetRadianAngleBetweenPoints(float, float, float, float)",CGeneral,Core/Math,game,unmapped,,Core/General.cpp,
-0x4D6E08,76,_ZN8CGeneral10LimitAngleEf,CGeneral::LimitAngle(float),CGeneral,Core/Math,game,unmapped,,Core/General.cpp,
-0x4D6E54,92,_ZN8CGeneral16LimitRadianAngleEf,CGeneral::LimitRadianAngle(float),CGeneral,Core/Math,game,unmapped,,Core/General.cpp,
-0x4D6EB0,288,_ZN8CGeneral11GetATanOfXYEff,"CGeneral::GetATanOfXY(float, float)",CGeneral,Core/Math,game,unmapped,,Core/General.cpp,
-0x4D6FD0,216,_ZN8CGeneral24GetNodeHeadingFromVectorEff,"CGeneral::GetNodeHeadingFromVector(float, float)",CGeneral,Core/Math,game,unmapped,,Core/General.cpp,
-0x4D70A8,84,_ZN8CGeneral14SolveQuadraticEfffRfS0_,"CGeneral::SolveQuadratic(float, float, float, float&, float&)",CGeneral,Core/Math,game,unmapped,,Core/General.cpp,
+0x4D6CE4,152,_ZN8CGeneral21GetAngleBetweenPointsEffff,"CGeneral::GetAngleBetweenPoints(float, float, float, float)",CGeneral,Core/Math,game,reversed,,Core/General.cpp,source/game/Core/General.cpp; arm64 disasm 0x4D6CE4; dy0 quirk kept; host tests pass; device A/B pending
+0x4D6D7C,140,_ZN8CGeneral27GetRadianAngleBetweenPointsEffff,"CGeneral::GetRadianAngleBetweenPoints(float, float, float, float)",CGeneral,Core/Math,game,reversed,,Core/General.cpp,source/game/Core/General.cpp; arm64 disasm 0x4D6D7C; host tests pass; device A/B pending
+0x4D6E08,76,_ZN8CGeneral10LimitAngleEf,CGeneral::LimitAngle(float),CGeneral,Core/Math,game,reversed,,Core/General.cpp,source/game/Core/General.cpp; arm64 disasm 0x4D6E08; host tests pass; device A/B pending
+0x4D6E54,92,_ZN8CGeneral16LimitRadianAngleEf,CGeneral::LimitRadianAngle(float),CGeneral,Core/Math,game,reversed,,Core/General.cpp,source/game/Core/General.cpp; arm64 disasm 0x4D6E54; clamp25 NaN quirk kept; host tests pass; device A/B pending
+0x4D6EB0,288,_ZN8CGeneral11GetATanOfXYEff,"CGeneral::GetATanOfXY(float, float)",CGeneral,Core/Math,game,reversed,,Core/General.cpp,source/game/Core/General.cpp; arm64 disasm 0x4D6EB0; quadrant atanf no table; host tests pass; device A/B pending
+0x4D6FD0,216,_ZN8CGeneral24GetNodeHeadingFromVectorEff,"CGeneral::GetNodeHeadingFromVector(float, float)",CGeneral,Core/Math,game,reversed,,Core/General.cpp,source/game/Core/General.cpp; arm64 disasm 0x4D6FD0; host tests pass; device A/B pending
+0x4D70A8,84,_ZN8CGeneral14SolveQuadraticEfffRfS0_,"CGeneral::SolveQuadratic(float, float, float, float&, float&)",CGeneral,Core/Math,game,reversed,,Core/General.cpp,source/game/Core/General.cpp; arm64 disasm 0x4D70A8; NaN disc false quirk kept; host tests pass; device A/B pending
 0x4D70FC,256,_ZN8CIniFile11LoadIniFileEv,CIniFile::LoadIniFile(),CIniFile,Core/Math,game,unmapped,,Core/inifile.cpp,
-0x4D71FC,72,_ZN7CKeyGen6GetKeyEPKci,"CKeyGen::GetKey(char const*, int)",CKeyGen,Core/Math,game,unmapped,,Core/KeyGen.cpp,
-0x4D7244,60,_ZN7CKeyGen6GetKeyEPKc,CKeyGen::GetKey(char const*),CKeyGen,Core/Math,game,unmapped,,Core/KeyGen.cpp,
-0x4D7280,100,_ZN7CKeyGen15GetUppercaseKeyEPKc,CKeyGen::GetUppercaseKey(char const*),CKeyGen,Core/Math,game,unmapped,,Core/KeyGen.cpp,
-0x4D72E4,48,_ZN7CKeyGen17AppendStringToKeyEjPKc,"CKeyGen::AppendStringToKey(unsigned int, char const*)",CKeyGen,Core/Math,game,unmapped,,Core/KeyGen.cpp,
+0x4D71FC,72,_ZN7CKeyGen6GetKeyEPKci,"CKeyGen::GetKey(char const*, int)",CKeyGen,Core/Math,game,reversed,,Core/KeyGen.cpp,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D71FC; CRC32 no final xor; host tests pass; device A/B pending
+0x4D7244,60,_ZN7CKeyGen6GetKeyEPKc,CKeyGen::GetKey(char const*),CKeyGen,Core/Math,game,reversed,,Core/KeyGen.cpp,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D7244; host tests pass; device A/B pending
+0x4D7280,100,_ZN7CKeyGen15GetUppercaseKeyEPKc,CKeyGen::GetUppercaseKey(char const*),CKeyGen,Core/Math,game,reversed,,Core/KeyGen.cpp,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D7280; host tests pass; device A/B pending
+0x4D72E4,48,_ZN7CKeyGen17AppendStringToKeyEjPKc,"CKeyGen::AppendStringToKey(unsigned int, char const*)",CKeyGen,Core/Math,game,reversed,,Core/KeyGen.cpp,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D72E4; keyTable 0x885dac proven standard CRC32; host tests pass; device A/B pending
 0x4D7314,108,_ZN12CLoadMonitorC1Ev,CLoadMonitor::CLoadMonitor(),CLoadMonitor,Core/Math,game,unmapped,,Core/LoadMonitor.cpp,
 0x4D7314,108,_ZN12CLoadMonitorC2Ev,CLoadMonitor::CLoadMonitor(),CLoadMonitor,Core/Math,game,unmapped,,Core/LoadMonitor.cpp,
 0x4D7380,4,_ZN12CLoadMonitorD1Ev,CLoadMonitor::~CLoadMonitor(),CLoadMonitor,Core/Math,game,unmapped,,Core/LoadMonitor.cpp,
