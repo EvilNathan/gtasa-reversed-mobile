@@ -5355,3 +5355,39 @@ extern "C" __attribute__((weak)) void* stub_geh_32(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_geh_32(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_33(void*,void*,void*,void*,void*,void*) asm("_ZN6CEventD2Ev");
 extern "C" __attribute__((weak)) void* stub_geh_33(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_sel batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_sel_0(void*,void*,void*,void*,void*,void*) asm("SigningOutfromApp");
+extern "C" __attribute__((weak)) void* stub_sel_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_1(void*,void*,void*,void*,void*,void*) asm("_Z11AddMenuStat8MenuStati");
+extern "C" __attribute__((weak)) void* stub_sel_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_2(void*,void*,void*,void*,void*,void*) asm("_Z15EnterSocialCLubv");
+extern "C" __attribute__((weak)) void* stub_sel_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_3(void*,void*,void*,void*,void*,void*) asm("_Z16SetAndroidPausedi");
+extern "C" __attribute__((weak)) void* stub_sel_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_4(void*,void*,void*,void*,void*,void*) asm("_Z23Menu_ApplyAudioSettingsv");
+extern "C" __attribute__((weak)) void* stub_sel_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_5(void*,void*,void*,void*,void*,void*) asm("_ZL18bInputDialogActive");
+extern "C" __attribute__((weak)) void* stub_sel_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_6(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreen10DrawSliderE9CVector2DS0_fbhb");
+extern "C" __attribute__((weak)) void* stub_sel_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_7(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreen11GainedFocusEv");
+extern "C" __attribute__((weak)) void* stub_sel_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_8(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreen12IsFlowScreenEv");
+extern "C" __attribute__((weak)) void* stub_sel_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_9(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreen13IsPauseScreenEv");
+extern "C" __attribute__((weak)) void* stub_sel_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_10(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreen14DrawTextDirectEPt9TextAligni5CRGBAb9CVector2DS3_bPi");
+extern "C" __attribute__((weak)) void* stub_sel_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_11(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreen17SetPreviousScreenEPS_");
+extern "C" __attribute__((weak)) void* stub_sel_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_12(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreen22IsSaveLoadDeleteScreenEv");
+extern "C" __attribute__((weak)) void* stub_sel_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_13(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreen6IsFlowEv");
+extern "C" __attribute__((weak)) void* stub_sel_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_14(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreen6OnBackEv");
+extern "C" __attribute__((weak)) void* stub_sel_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_15(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreen8DrawBackEb");
+extern "C" __attribute__((weak)) void* stub_sel_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sel_16(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreenD2Ev");
+extern "C" __attribute__((weak)) void* stub_sel_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
