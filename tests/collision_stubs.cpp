@@ -4809,3 +4809,9 @@ extern "C" __attribute__((weak)) void* stub_radio_17(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_radio_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_radio_18(void*,void*,void*,void*,void*,void*) asm("gRadioNumMusicTracksPerStation");
 extern "C" __attribute__((weak)) void* stub_radio_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_pga batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pga_0(void*,void*,void*,void*,void*,void*) asm("_ZN17InteriorManager_c14GetBoundingBoxEP7CEntityP7CVector");
+extern "C" __attribute__((weak)) void* stub_pga_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pga_1(void*,void*,void*,void*,void*,void*) asm("_ZN6CWorld27ms_iProcessLineNumCrossingsE");
+extern "C" __attribute__((weak)) void* stub_pga_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
