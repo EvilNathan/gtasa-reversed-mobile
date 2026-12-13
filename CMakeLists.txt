@@ -13,6 +13,8 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/Timer.cpp
+    source/game/Core/Clock.cpp
     source/game/Core/KeyGen.cpp
     source/game/Core/General.cpp
     source/game/Core/Range.cpp
@@ -31,6 +33,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_clock_timer tests/test_clock_timer.cpp)
+    target_link_libraries(test_clock_timer PRIVATE gtarev)
+    add_test(NAME test_clock_timer COMMAND test_clock_timer)
     add_executable(test_general_keygen tests/test_general_keygen.cpp)
     target_link_libraries(test_general_keygen PRIVATE gtarev)
     add_test(NAME test_general_keygen COMMAND test_general_keygen)

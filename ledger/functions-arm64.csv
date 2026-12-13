@@ -9371,15 +9371,15 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4C0D08,8,_ZN7CCamera27ShouldPedControlsBeRelativeEv,CCamera::ShouldPedControlsBeRelative(),CCamera,Core/Math,game,unmapped,,Core/Camera.cpp,
 0x4C0D10,8,_ZN4CCam19ProcessArrestCamTwoEv,CCam::ProcessArrestCamTwo(),CCam,Core/Math,game,unmapped,,Core/Camera.cpp,
 0x4C0D1C,8,e843419@01a7_00002c7d_8168,e843419@01a7_00002c7d_8168,,Game/Other,game,unmapped,,,
-0x4C1D18,136,_ZN6CClock10InitialiseEj,CClock::Initialise(unsigned int),CClock,Core/Math,game,unmapped,,Core/Clock.cpp,
-0x4C1DA0,320,_ZN6CClock12SetGameClockEhhh,"CClock::SetGameClock(unsigned char, unsigned char, unsigned char)",CClock,World/Streaming,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Timer.h,
-0x4C1EE0,308,_ZN6CClock18NormaliseGameClockEv,CClock::NormaliseGameClock(),CClock,Core/Math,game,unmapped,,Core/Clock.cpp,
-0x4C2014,64,_ZN6CClock24GetGameClockMinutesUntilEhh,"CClock::GetGameClockMinutesUntil(unsigned char, unsigned char)",CClock,Core/Math,game,unmapped,,Core/Clock.cpp,
-0x4C2054,80,_ZN6CClock16GetIsTimeInRangeEhh,"CClock::GetIsTimeInRange(unsigned char, unsigned char)",CClock,Core/Math,game,unmapped,,Core/Clock.cpp,
-0x4C20A4,376,_ZN6CClock6UpdateEv,CClock::Update(),CClock,Core/Math,game,unmapped,,Core/Clock.cpp,
-0x4C221C,140,_ZN6CClock10StoreClockEv,CClock::StoreClock(),CClock,Core/Math,game,unmapped,,Core/Clock.cpp,
-0x4C22A8,124,_ZN6CClock12RestoreClockEv,CClock::RestoreClock(),CClock,Core/Math,game,unmapped,,Core/Clock.cpp,
-0x4C2324,248,_ZN6CClock17OffsetClockByADayEj,CClock::OffsetClockByADay(unsigned int),CClock,Core/Math,game,unmapped,,Core/Clock.cpp,
+0x4C1D18,136,_ZN6CClock10InitialiseEj,CClock::Initialise(unsigned int),CClock,Core/Math,game,reversed,,Core/Clock.cpp,source/game/Core/Clock.cpp; arm64 disasm 0x4C1D18; globals mapped with offsets; host tests pass; device A/B pending
+0x4C1DA0,320,_ZN6CClock12SetGameClockEhhh,"CClock::SetGameClock(unsigned char, unsigned char, unsigned char)",CClock,World/Streaming,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Timer.h,source/game/Core/Clock.cpp; arm64 disasm 0x4C1DA0; globals mapped with offsets; host tests pass; device A/B pending
+0x4C1EE0,308,_ZN6CClock18NormaliseGameClockEv,CClock::NormaliseGameClock(),CClock,Core/Math,game,reversed,,Core/Clock.cpp,source/game/Core/Clock.cpp; arm64 disasm 0x4C1EE0; globals mapped with offsets; host tests pass; device A/B pending
+0x4C2014,64,_ZN6CClock24GetGameClockMinutesUntilEhh,"CClock::GetGameClockMinutesUntil(unsigned char, unsigned char)",CClock,Core/Math,game,reversed,,Core/Clock.cpp,source/game/Core/Clock.cpp; arm64 disasm 0x4C2014; globals mapped with offsets; host tests pass; device A/B pending
+0x4C2054,80,_ZN6CClock16GetIsTimeInRangeEhh,"CClock::GetIsTimeInRange(unsigned char, unsigned char)",CClock,Core/Math,game,reversed,,Core/Clock.cpp,source/game/Core/Clock.cpp; arm64 disasm 0x4C2054; globals mapped with offsets; host tests pass; device A/B pending
+0x4C20A4,376,_ZN6CClock6UpdateEv,CClock::Update(),CClock,Core/Math,game,reversed,,Core/Clock.cpp,source/game/Core/Clock.cpp; arm64 disasm 0x4C20A4; globals mapped with offsets; host tests pass; device A/B pending
+0x4C221C,140,_ZN6CClock10StoreClockEv,CClock::StoreClock(),CClock,Core/Math,game,reversed,,Core/Clock.cpp,source/game/Core/Clock.cpp; arm64 disasm 0x4C221C; globals mapped with offsets; host tests pass; device A/B pending
+0x4C22A8,124,_ZN6CClock12RestoreClockEv,CClock::RestoreClock(),CClock,Core/Math,game,reversed,,Core/Clock.cpp,source/game/Core/Clock.cpp; arm64 disasm 0x4C22A8; globals mapped with offsets; host tests pass; device A/B pending
+0x4C2324,248,_ZN6CClock17OffsetClockByADayEj,CClock::OffsetClockByADay(unsigned int),CClock,Core/Math,game,reversed,,Core/Clock.cpp,source/game/Core/Clock.cpp; arm64 disasm 0x4C2324; globals mapped with offsets; host tests pass; device A/B pending
 0x4C241C,220,_ZN24CControllerConfigManager26MakeControllerActionsBlankEv,CControllerConfigManager::MakeControllerActionsBlank(),CControllerConfigManager,Core/Math,game,unmapped,,Core/ControllerConfig.cpp,
 0x4C24F8,44,_ZN24CControllerConfigManager33ClearSettingsAssociatedWithActionE18e_ControllerAction15eControllerType,"CControllerConfigManager::ClearSettingsAssociatedWithAction(e_ControllerAction, eControllerType)",CControllerConfigManager,Core/Math,game,unmapped,,Core/ControllerConfig.cpp,
 0x4C2524,332,_ZN24CControllerConfigManager18GetJoyButtonJustUpEv,CControllerConfigManager::GetJoyButtonJustUp(),CControllerConfigManager,Core/Math,game,unmapped,,Core/ControllerConfig.cpp,
@@ -10242,19 +10242,19 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x50432C,36,_Z21GetOSWPerformanceTimev,GetOSWPerformanceTime(),,Core/Math,game,unmapped,,Core/Timer.cpp,
 0x504350,24,_Z18GetMillisecondTimev,GetMillisecondTime(),,Core/Math,game,unmapped,,Core/Timer.cpp,
 0x504368,4,_Z24SetupPerformanceCountersv,SetupPerformanceCounters(),,Core/Math,game,unmapped,,Core/Timer.cpp,
-0x50436C,316,_ZN6CTimer10InitialiseEv,CTimer::Initialise(),CTimer,Core/Math,game,unmapped,,Core/Timer.cpp,
-0x5044A8,12,_ZN6CTimer8ShutdownEv,CTimer::Shutdown(),CTimer,Core/Math,game,unmapped,,Core/Timer.cpp,
-0x5044B4,512,_ZN6CTimer6UpdateEv,CTimer::Update(),CTimer,Core/Math,game,unmapped,,Core/Timer.cpp,
-0x5046B4,240,_ZN6CTimer15UpdateVariablesEf,CTimer::UpdateVariables(float),CTimer,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,
-0x5047A4,80,_ZN6CTimer7SuspendEv,CTimer::Suspend(),CTimer,Core/Math,game,unmapped,,Core/Timer.cpp,
-0x5047F4,100,_ZN6CTimer6ResumeEv,CTimer::Resume(),CTimer,Core/Math,game,unmapped,,Core/Timer.cpp,
-0x504858,16,_ZN6CTimer23GetCyclesPerMillisecondEv,CTimer::GetCyclesPerMillisecond(),CTimer,Core/Math,game,wrapper-known,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,
-0x504868,32,_ZN6CTimer17GetCyclesPerFrameEv,CTimer::GetCyclesPerFrame(),CTimer,Core/Math,game,unmapped,,Core/Timer.cpp,
-0x504888,48,_ZN6CTimer22GetCurrentTimeInCyclesEv,CTimer::GetCurrentTimeInCycles(),CTimer,Core/Math,game,wrapper-known,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,
-0x5048B8,96,_ZN6CTimer4StopEv,CTimer::Stop(),CTimer,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,
-0x504918,28,_ZN6CTimer21GetIsSlowMotionActiveEv,CTimer::GetIsSlowMotionActive(),CTimer,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,
-0x504934,20,_ZN6CTimer14StartUserPauseEv,CTimer::StartUserPause(),CTimer,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,
-0x504948,16,_ZN6CTimer12EndUserPauseEv,CTimer::EndUserPause(),CTimer,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,
+0x50436C,316,_ZN6CTimer10InitialiseEv,CTimer::Initialise(),CTimer,Core/Math,game,reversed,,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x50436C; globals mapped with offsets; host tests pass; device A/B pending
+0x5044A8,12,_ZN6CTimer8ShutdownEv,CTimer::Shutdown(),CTimer,Core/Math,game,reversed,,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x5044A8; globals mapped with offsets; host tests pass; device A/B pending
+0x5044B4,512,_ZN6CTimer6UpdateEv,CTimer::Update(),CTimer,Core/Math,game,reversed,,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x5044B4; globals mapped with offsets; host tests pass; device A/B pending
+0x5046B4,240,_ZN6CTimer15UpdateVariablesEf,CTimer::UpdateVariables(float),CTimer,Core/Math,game,reversed,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x5046B4; globals mapped with offsets; host tests pass; device A/B pending
+0x5047A4,80,_ZN6CTimer7SuspendEv,CTimer::Suspend(),CTimer,Core/Math,game,reversed,,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x5047A4; globals mapped with offsets; host tests pass; device A/B pending
+0x5047F4,100,_ZN6CTimer6ResumeEv,CTimer::Resume(),CTimer,Core/Math,game,reversed,,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x5047F4; globals mapped with offsets; host tests pass; device A/B pending
+0x504858,16,_ZN6CTimer23GetCyclesPerMillisecondEv,CTimer::GetCyclesPerMillisecond(),CTimer,Core/Math,game,reversed,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x504858; globals mapped with offsets; host tests pass; device A/B pending
+0x504868,32,_ZN6CTimer17GetCyclesPerFrameEv,CTimer::GetCyclesPerFrame(),CTimer,Core/Math,game,reversed,,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x504868; globals mapped with offsets; host tests pass; device A/B pending
+0x504888,48,_ZN6CTimer22GetCurrentTimeInCyclesEv,CTimer::GetCurrentTimeInCycles(),CTimer,Core/Math,game,reversed,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x504888; globals mapped with offsets; host tests pass; device A/B pending
+0x5048B8,96,_ZN6CTimer4StopEv,CTimer::Stop(),CTimer,Core/Math,game,reversed,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x5048B8; globals mapped with offsets; host tests pass; device A/B pending
+0x504918,28,_ZN6CTimer21GetIsSlowMotionActiveEv,CTimer::GetIsSlowMotionActive(),CTimer,Core/Math,game,reversed,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x504918; globals mapped with offsets; host tests pass; device A/B pending
+0x504934,20,_ZN6CTimer14StartUserPauseEv,CTimer::StartUserPause(),CTimer,Core/Math,game,reversed,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x504934; globals mapped with offsets; host tests pass; device A/B pending
+0x504948,16,_ZN6CTimer12EndUserPauseEv,CTimer::EndUserPause(),CTimer,Core/Math,game,reversed,app/src/main/cpp/samp/game/Timer.cpp,Core/Timer.cpp,source/game/Core/Timer.cpp; arm64 disasm 0x504948; globals mapped with offsets; host tests pass; device A/B pending
 0x504958,12,_ZN10CPlaceNameC1Ev,CPlaceName::CPlaceName(),CPlaceName,Core/Math,game,unmapped,,Core/user.cpp,
 0x504958,12,_ZN10CPlaceNameC2Ev,CPlaceName::CPlaceName(),CPlaceName,Core/Math,game,unmapped,,Core/user.cpp,
 0x504964,12,_ZN10CPlaceName4InitEv,CPlaceName::Init(),CPlaceName,Core/Math,game,unmapped,,Core/user.cpp,

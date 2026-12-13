@@ -33,3 +33,25 @@ _ZN7CKeyGen6GetKeyEPKci,reversed,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D7
 _ZN7CKeyGen6GetKeyEPKc,reversed,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D7244; host tests pass; device A/B pending
 _ZN7CKeyGen15GetUppercaseKeyEPKc,reversed,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D7280; host tests pass; device A/B pending
 _ZN7CKeyGen17AppendStringToKeyEjPKc,reversed,source/game/Core/KeyGen.cpp; arm64 disasm 0x4D72E4; keyTable 0x885dac proven standard CRC32; host tests pass; device A/B pending
+_ZN6CClock10InitialiseEj,reversed,source/game/Core/Clock.cpp; arm64 disasm 0x4C1D18; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CClock12SetGameClockEhhh,reversed,source/game/Core/Clock.cpp; arm64 disasm 0x4C1DA0; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CClock18NormaliseGameClockEv,reversed,source/game/Core/Clock.cpp; arm64 disasm 0x4C1EE0; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CClock24GetGameClockMinutesUntilEhh,reversed,source/game/Core/Clock.cpp; arm64 disasm 0x4C2014; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CClock16GetIsTimeInRangeEhh,reversed,source/game/Core/Clock.cpp; arm64 disasm 0x4C2054; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CClock6UpdateEv,reversed,source/game/Core/Clock.cpp; arm64 disasm 0x4C20A4; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CClock10StoreClockEv,reversed,source/game/Core/Clock.cpp; arm64 disasm 0x4C221C; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CClock12RestoreClockEv,reversed,source/game/Core/Clock.cpp; arm64 disasm 0x4C22A8; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CClock17OffsetClockByADayEj,reversed,source/game/Core/Clock.cpp; arm64 disasm 0x4C2324; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer10InitialiseEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x50436C; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer8ShutdownEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x5044A8; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer6UpdateEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x5044B4; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer15UpdateVariablesEf,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x5046B4; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer7SuspendEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x5047A4; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer6ResumeEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x5047F4; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer23GetCyclesPerMillisecondEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x504858; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer17GetCyclesPerFrameEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x504868; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer22GetCurrentTimeInCyclesEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x504888; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer4StopEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x5048B8; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer21GetIsSlowMotionActiveEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x504918; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer14StartUserPauseEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x504934; globals mapped with offsets; host tests pass; device A/B pending
+_ZN6CTimer12EndUserPauseEv,reversed,source/game/Core/Timer.cpp; arm64 disasm 0x504948; globals mapped with offsets; host tests pass; device A/B pending
