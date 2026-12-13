@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEScriptAudioEntity.cpp
     source/game/Control/Darkel.cpp
     source/game/Events/Event.cpp
     source/game/HUD/WidgetPlayerInfo.cpp
@@ -190,6 +191,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_script_audio_entity tests/test_ae_script_audio_entity.cpp)
+    target_link_libraries(test_ae_script_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_script_audio_entity COMMAND test_ae_script_audio_entity)
     add_executable(test_darkel tests/test_darkel.cpp)
     target_link_libraries(test_darkel PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_darkel COMMAND test_darkel)
