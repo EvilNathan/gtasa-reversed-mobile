@@ -6767,3 +6767,19 @@ extern "C" __attribute__((weak)) void* stub_pools__16(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_pools__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pools__17(void*,void*,void*,void*,void*,void*) asm("missionScript");
 extern "C" __attribute__((weak)) void* stub_pools__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_3dm_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_3dm__0(void*,void*,void*,void*,void*,void*) asm("_Z12RemoveRefsCBP8RpAtomicPv");
+extern "C" __attribute__((weak)) void* stub_3dm__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_3dm__1(void*,void*,void*,void*,void*,void*) asm("_Z17SetAmbientColoursP10RwRGBAReal");
+extern "C" __attribute__((weak)) void* stub_3dm__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_3dm__2(void*,void*,void*,void*,void*,void*) asm("_Z21SetDirectionalColoursP10RwRGBAReal");
+extern "C" __attribute__((weak)) void* stub_3dm__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_3dm__3(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects6ms_imfE");
+extern "C" __attribute__((weak)) void* stub_3dm__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_3dm__4(void*,void*,void*,void*,void*,void*) asm("_ZN9C3dMarker17UpdateZCoordinateE7CVectorf");
+extern "C" __attribute__((weak)) void* stub_3dm__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_3dm__5(void*,void*,void*,void*,void*,void*) asm("_ZN9C3dMarker6RenderEv");
+extern "C" __attribute__((weak)) void* stub_3dm__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_3dm__6(void*,void*,void*,void*,void*,void*) asm("_ZN9C3dMarker9AddMarkerEytfhhhhtfs");
+extern "C" __attribute__((weak)) void* stub_3dm__6(void*,void*,void*,void*,void*,void*) { return nullptr; }

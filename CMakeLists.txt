@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/3dMarkers.cpp
     source/game/Core/Pools.cpp
     source/game/HUD/WidgetHelpText.cpp
     source/game/Renderer/Sprite.cpp
@@ -168,6 +169,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_3d_markers tests/test_3d_markers.cpp)
+    target_link_libraries(test_3d_markers PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_3d_markers COMMAND test_3d_markers)
     add_executable(test_pools tests/test_pools.cpp)
     target_link_libraries(test_pools PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_pools COMMAND test_pools)

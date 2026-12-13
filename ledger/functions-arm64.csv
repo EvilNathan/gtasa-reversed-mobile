@@ -11588,8 +11588,8 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5817A4,352,_ZN17CEntryExitManager4LoadEv,CEntryExitManager::Load(),CEntryExitManager,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Control/EntryExitManager.cpp; arm64 disasm 0x5817A4; pool 455; GotoNext wraps to 1 never 0; Save truncates stack ptr 32-bit; host tests pass; device A/B pending
 0x581904,1200,_ZN20CAERadioTrackManager4SaveEv,CAERadioTrackManager::Save(),CAERadioTrackManager,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Audio/AERadioTrackManager.cpp; arm64 disasm 0x581904; quirks kept per worker report; host tests pass; device A/B pending
 0x581DB4,1116,_ZN20CAERadioTrackManager4LoadEv,CAERadioTrackManager::Load(),CAERadioTrackManager,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Audio/AERadioTrackManager.cpp; arm64 disasm 0x581DB4; quirks kept per worker report; host tests pass; device A/B pending
-0x582210,96,_ZN10C3dMarkers17LoadUser3dMarkersEv,C3dMarkers::LoadUser3dMarkers(),C3dMarkers,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x582270,256,_ZN10C3dMarkers17SaveUser3dMarkersEv,C3dMarkers::SaveUser3dMarkers(),C3dMarkers,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
+0x582210,96,_ZN10C3dMarkers17LoadUser3dMarkersEv,C3dMarkers::LoadUser3dMarkers(),C3dMarkers,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x582210; host tests pass per worker; host tests pass; device A/B pending
+0x582270,256,_ZN10C3dMarkers17SaveUser3dMarkersEv,C3dMarkers::SaveUser3dMarkers(),C3dMarkers,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x582270; host tests pass per worker; host tests pass; device A/B pending
 0x582370,1040,_Z10SaveBriefsv,SaveBriefs(),,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x582780,472,_Z10LoadBriefsv,LoadBriefs(),,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x582958,4,_ZN18CScripted2dEffects4SaveEv,CScripted2dEffects::Save(),CScripted2dEffects,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
@@ -17647,26 +17647,26 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x6E2FB4,880,_ZN10CSkidmarks6RenderEv,CSkidmarks::Render(),CSkidmarks,World/Streaming,game,wrapper-known,app/src/main/cpp/samp/game/hooks.cpp,Renderer/skidmarks.cpp,
 0x6E3324,24,_ZN10CSkidmarks11RegisterOneEjRK7CVectorffPbS3_f,"CSkidmarks::RegisterOne(unsigned int, CVector const&, float, float, bool*, bool*, float)",CSkidmarks,World/Streaming,game,unmapped,,Renderer/skidmarks.cpp,
 0x6E333C,992,_ZN10CSkidmarks11RegisterOneEjRK7CVectorff13eSkidmarkTypePbf,"CSkidmarks::RegisterOne(unsigned int, CVector const&, float, float, eSkidmarkType, bool*, float)",CSkidmarks,World/Streaming,game,unmapped,,Renderer/skidmarks.cpp,
-0x6E371C,92,_ZN10C3dMarkers29User3dMarkerFindFirstFreeSlotEv,C3dMarkers::User3dMarkerFindFirstFreeSlot(),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E3778,244,_ZN10C3dMarkers15User3dMarkerSetEfffi,"C3dMarkers::User3dMarkerSet(float, float, float, int)",C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E386C,32,_ZN10C3dMarkers18User3dMarkerDeleteEi,C3dMarkers::User3dMarkerDelete(int),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E388C,32,_ZN10C3dMarkers21User3dMarkerDeleteAllEv,C3dMarkers::User3dMarkerDeleteAll(),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E38AC,428,_ZN10C3dMarkers17User3dMarkersDrawEv,C3dMarkers::User3dMarkersDraw(),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E3A58,36,_ZN10C3dMarkers20User3dMarkerAtomicCBEP8RpAtomicPv,"C3dMarkers::User3dMarkerAtomicCB(RpAtomic*, void*)",C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E3A7C,32,_ZN10C3dMarkers19DirectionArrowsInitEv,C3dMarkers::DirectionArrowsInit(),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E3A9C,92,_ZN10C3dMarkers31DirectionArrowFindFirstFreeSlotEv,C3dMarkers::DirectionArrowFindFirstFreeSlot(),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E3AF8,140,_ZN10C3dMarkers17DirectionArrowSetE7CVectorfiiiifff,"C3dMarkers::DirectionArrowSet(CVector, float, int, int, int, int, float, float, float)",C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E3B84,992,_ZN10C3dMarkers19DirectionArrowsDrawEv,C3dMarkers::DirectionArrowsDraw(),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
+0x6E371C,92,_ZN10C3dMarkers29User3dMarkerFindFirstFreeSlotEv,C3dMarkers::User3dMarkerFindFirstFreeSlot(),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E371C; host tests pass per worker; host tests pass; device A/B pending
+0x6E3778,244,_ZN10C3dMarkers15User3dMarkerSetEfffi,"C3dMarkers::User3dMarkerSet(float, float, float, int)",C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E3778; host tests pass per worker; host tests pass; device A/B pending
+0x6E386C,32,_ZN10C3dMarkers18User3dMarkerDeleteEi,C3dMarkers::User3dMarkerDelete(int),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E386C; host tests pass per worker; host tests pass; device A/B pending
+0x6E388C,32,_ZN10C3dMarkers21User3dMarkerDeleteAllEv,C3dMarkers::User3dMarkerDeleteAll(),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E388C; host tests pass per worker; host tests pass; device A/B pending
+0x6E38AC,428,_ZN10C3dMarkers17User3dMarkersDrawEv,C3dMarkers::User3dMarkersDraw(),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E38AC; host tests pass per worker; host tests pass; device A/B pending
+0x6E3A58,36,_ZN10C3dMarkers20User3dMarkerAtomicCBEP8RpAtomicPv,"C3dMarkers::User3dMarkerAtomicCB(RpAtomic*, void*)",C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E3A58; host tests pass per worker; host tests pass; device A/B pending
+0x6E3A7C,32,_ZN10C3dMarkers19DirectionArrowsInitEv,C3dMarkers::DirectionArrowsInit(),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E3A7C; host tests pass per worker; host tests pass; device A/B pending
+0x6E3A9C,92,_ZN10C3dMarkers31DirectionArrowFindFirstFreeSlotEv,C3dMarkers::DirectionArrowFindFirstFreeSlot(),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E3A9C; host tests pass per worker; host tests pass; device A/B pending
+0x6E3AF8,140,_ZN10C3dMarkers17DirectionArrowSetE7CVectorfiiiifff,"C3dMarkers::DirectionArrowSet(CVector, float, int, int, int, int, float, float, float)",C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E3AF8; host tests pass per worker; host tests pass; device A/B pending
+0x6E3B84,992,_ZN10C3dMarkers19DirectionArrowsDrawEv,C3dMarkers::DirectionArrowsDraw(),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E3B84; host tests pass per worker; host tests pass; device A/B pending
 0x6E3F64,496,_ZN10CSpecialFX4InitEv,CSpecialFX::Init(),CSpecialFX,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E4154,76,_ZN13CBulletTraces4InitEv,CBulletTraces::Init(),CBulletTraces,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E41A0,28,_ZN18CMotionBlurStreaks4InitEv,CMotionBlurStreaks::Init(),CMotionBlurStreaks,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E41BC,16,_ZN13CBrightLights4InitEv,CBrightLights::Init(),CBrightLights,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E41CC,16,_ZN11CShinyTexts4InitEv,CShinyTexts::Init(),CShinyTexts,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E41DC,584,_ZN10C3dMarkers4InitEv,C3dMarkers::Init(),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
+0x6E41DC,584,_ZN10C3dMarkers4InitEv,C3dMarkers::Init(),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E41DC; host tests pass per worker; host tests pass; device A/B pending
 0x6E4424,96,_ZN12CCheckpoints4InitEv,CCheckpoints::Init(),CCheckpoints,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E4484,28,_ZN8CMirrors4InitEv,CMirrors::Init(),CMirrors,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E44A0,100,_ZN10CSpecialFX8ShutdownEv,CSpecialFX::Shutdown(),CSpecialFX,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E4504,428,_ZN10C3dMarkers8ShutdownEv,C3dMarkers::Shutdown(),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
+0x6E4504,428,_ZN10C3dMarkers8ShutdownEv,C3dMarkers::Shutdown(),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E4504; host tests pass per worker; host tests pass; device A/B pending
 0x6E46B0,72,_ZN8CMirrors8ShutDownEv,CMirrors::ShutDown(),CMirrors,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E46F8,640,_ZN10CSpecialFX15AddWeaponStreakEi,CSpecialFX::AddWeaponStreak(int),CSpecialFX,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E4978,260,_ZN18CMotionBlurStreaks14RegisterStreakEyhhhh7CVectorS0_,"CMotionBlurStreaks::RegisterStreak(unsigned long long, unsigned char, unsigned char, unsigned char, unsigned char, CVector, CVector)",CMotionBlurStreaks,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
@@ -17674,12 +17674,12 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x6E4B48,488,_ZN18CMotionBlurStreaks6UpdateEv,CMotionBlurStreaks::Update(),CMotionBlurStreaks,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E4D30,72,_ZN13CBulletTraces6UpdateEv,CBulletTraces::Update(),CBulletTraces,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E4D78,724,_ZN12CCheckpoints6UpdateEv,CCheckpoints::Update(),CCheckpoints,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E504C,128,_ZN10C3dMarkers6UpdateEv,C3dMarkers::Update(),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
+0x6E504C,128,_ZN10C3dMarkers6UpdateEv,C3dMarkers::Update(),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E504C; host tests pass per worker; host tests pass; device A/B pending
 0x6E50CC,180,_ZN10CSpecialFX6RenderEv,CSpecialFX::Render(),CSpecialFX,World/Streaming,game,wrapper-known,app/src/main/cpp/samp/game/hooks.cpp,Renderer/specialfx.cpp,
 0x6E5180,244,_ZN18CMotionBlurStreaks6RenderEv,CMotionBlurStreaks::Render(),CMotionBlurStreaks,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E5274,628,_ZN13CBulletTraces6RenderEv,CBulletTraces::Render(),CBulletTraces,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E54E8,860,_ZN11CShinyTexts6RenderEv,CShinyTexts::Render(),CShinyTexts,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E5844,492,_ZN10C3dMarkers6RenderEv,C3dMarkers::Render(),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
+0x6E5844,492,_ZN10C3dMarkers6RenderEv,C3dMarkers::Render(),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E5844; host tests pass per worker; host tests pass; device A/B pending
 0x6E5A30,72,_ZN12CCheckpoints6RenderEv,CCheckpoints::Render(),CCheckpoints,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E5A78,1716,_ZN10CSpecialFX11Render2DFXsEv,CSpecialFX::Render2DFXs(),CSpecialFX,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E612C,528,_ZN13CBulletTraces8AddTraceEP7CVectorS1_iP7CEntity,"CBulletTraces::AddTrace(CVector*, CVector*, int, CEntity*)",CBulletTraces,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
@@ -17699,13 +17699,13 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x6E776C,212,_ZN9C3dMarker17UpdateZCoordinateE7CVectorf,"C3dMarker::UpdateZCoordinate(CVector, float)",C3dMarker,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E7840,56,_ZN9C3dMarker21IsZCoordinateUpToDateEv,C3dMarker::IsZCoordinateUpToDate(),C3dMarker,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E7878,48,_ZN9C3dMarker27SetZCoordinateIfNotUpToDateEf,C3dMarker::SetZCoordinateIfNotUpToDate(float),C3dMarker,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E78A8,136,_ZN10C3dMarkers10LoadMarkerEPKc,C3dMarkers::LoadMarker(char const*),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
+0x6E78A8,136,_ZN10C3dMarkers10LoadMarkerEPKc,C3dMarkers::LoadMarker(char const*),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E78A8; host tests pass per worker; host tests pass; device A/B pending
 0x6E7930,40,_Z12RemoveRefsCBP8RpAtomicPv,"RemoveRefsCB(RpAtomic*, void*)",,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E7958,16,_Z19RemoveRefsForAtomicP7RpClump,RemoveRefsForAtomic(RpClump*),,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E7968,16,_ZN10C3dMarkers11ForceRenderEh,C3dMarkers::ForceRender(unsigned char),C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E7978,216,_ZN10C3dMarkers15PlaceMarkerConeEyR7CVectorfhhhhtfsh,"C3dMarkers::PlaceMarkerCone(unsigned long long, CVector&, float, unsigned char, unsigned char, unsigned char, unsigned char, unsigned short, float, short, unsigned char)",C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E7A50,2172,_ZN10C3dMarkers11PlaceMarkerEytR7CVectorfhhhhtfsfffb,"C3dMarkers::PlaceMarker(unsigned long long, unsigned short, CVector&, float, unsigned char, unsigned char, unsigned char, unsigned char, unsigned short, float, short, float, float, float, bool)",C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
-0x6E82CC,72,_ZN10C3dMarkers14PlaceMarkerSetEytR7CVectorfhhhhtfs,"C3dMarkers::PlaceMarkerSet(unsigned long long, unsigned short, CVector&, float, unsigned char, unsigned char, unsigned char, unsigned char, unsigned short, float, short)",C3dMarkers,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
+0x6E7968,16,_ZN10C3dMarkers11ForceRenderEh,C3dMarkers::ForceRender(unsigned char),C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E7968; host tests pass per worker; host tests pass; device A/B pending
+0x6E7978,216,_ZN10C3dMarkers15PlaceMarkerConeEyR7CVectorfhhhhtfsh,"C3dMarkers::PlaceMarkerCone(unsigned long long, CVector&, float, unsigned char, unsigned char, unsigned char, unsigned char, unsigned short, float, short, unsigned char)",C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E7978; host tests pass per worker; host tests pass; device A/B pending
+0x6E7A50,2172,_ZN10C3dMarkers11PlaceMarkerEytR7CVectorfhhhhtfsfffb,"C3dMarkers::PlaceMarker(unsigned long long, unsigned short, CVector&, float, unsigned char, unsigned char, unsigned char, unsigned char, unsigned short, float, short, float, float, float, bool)",C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E7A50; host tests pass per worker; host tests pass; device A/B pending
+0x6E82CC,72,_ZN10C3dMarkers14PlaceMarkerSetEytR7CVectorfhhhhtfs,"C3dMarkers::PlaceMarkerSet(unsigned long long, unsigned short, CVector&, float, unsigned char, unsigned char, unsigned char, unsigned char, unsigned short, float, short)",C3dMarkers,World/Streaming,game,reversed,,Renderer/specialfx.cpp,source/game/Renderer/3dMarkers.cpp; arm64 disasm 0x6E82CC; host tests pass per worker; host tests pass; device A/B pending
 0x6E8314,1204,_ZN11CCheckpoint6RenderEv,CCheckpoint::Render(),CCheckpoint,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E87C8,4,_ZN12CCheckpoints8ShutdownEv,CCheckpoints::Shutdown(),CCheckpoints,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
 0x6E87CC,108,_ZN12CCheckpoints9UpdatePosEjR7CVector,"CCheckpoints::UpdatePos(unsigned int, CVector&)",CCheckpoints,World/Streaming,game,unmapped,,Renderer/specialfx.cpp,
