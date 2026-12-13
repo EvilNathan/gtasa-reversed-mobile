@@ -4481,3 +4481,21 @@ extern "C" __attribute__((weak)) void* stub_bike_18(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_bike_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_bike_19(void*,void*,void*,void*,void*,void*) asm("vecTweakHandleBarPos2");
 extern "C" __attribute__((weak)) void* stub_bike_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for CTrain batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_train_0(void*,void*,void*,void*,void*,void*) asm("MI_OBJECTFORMAGNOCRANE1");
+extern "C" __attribute__((weak)) void* stub_train_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_train_1(void*,void*,void*,void*,void*,void*) asm("MI_OBJECTFORMAGNOCRANE2");
+extern "C" __attribute__((weak)) void* stub_train_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_train_2(void*,void*,void*,void*,void*,void*) asm("MI_OBJECTFORMAGNOCRANE3");
+extern "C" __attribute__((weak)) void* stub_train_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_train_3(void*,void*,void*,void*,void*,void*) asm("_ZN10CCullZones28FindTunnelAttributesForCoorsE7CVector");
+extern "C" __attribute__((weak)) void* stub_train_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_train_4(void*,void*,void*,void*,void*,void*) asm("_ZN10CGameLogic36CalcDistanceToForbiddenTrainCrossingE7CVectorS0_bPS0_");
+extern "C" __attribute__((weak)) void* stub_train_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_train_5(void*,void*,void*,void*,void*,void*) asm("_ZN10CGameLogic8PassTimeEj");
+extern "C" __attribute__((weak)) void* stub_train_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_train_6(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit17GetNearestCarDoorERK4CPedRK8CVehicleR7CVectorRi");
+extern "C" __attribute__((weak)) void* stub_train_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_train_7(void*,void*,void*,void*,void*,void*) asm("gbModelViewer");
+extern "C" __attribute__((weak)) void* stub_train_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
