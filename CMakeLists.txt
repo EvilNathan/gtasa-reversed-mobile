@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/GameLogic.cpp
     source/game/Renderer/Shadows.cpp
     source/game/HUD/SelectScreen.cpp
     source/game/Peds/GroupEventHandler.cpp
@@ -123,6 +124,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_game_logic tests/test_game_logic.cpp)
+    target_link_libraries(test_game_logic PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_game_logic COMMAND test_game_logic)
     add_executable(test_shadows tests/test_shadows.cpp)
     target_link_libraries(test_shadows PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_shadows COMMAND test_shadows)

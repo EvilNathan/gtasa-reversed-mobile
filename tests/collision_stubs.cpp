@@ -5429,3 +5429,49 @@ extern "C" __attribute__((weak)) void* stub_shad_16(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_shad_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_shad_17(void*,void*,void*,void*,void*,void*) asm("gpShadowHeadLightsTex2");
 extern "C" __attribute__((weak)) void* stub_shad_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gl batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_gl_0(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle19FindFarClipForCoorsE7CVector");
+extern "C" __attribute__((weak)) void* stub_gl_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_1(void*,void*,void*,void*,void*,void*) asm("_ZN11CAudioZones6UpdateEb7CVector");
+extern "C" __attribute__((weak)) void* stub_gl_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_2(void*,void*,void*,void*,void*,void*) asm("_ZN11CPlayerInfo10KillPlayerEv");
+extern "C" __attribute__((weak)) void* stub_gl_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_3(void*,void*,void*,void*,void*,void*) asm("_ZN11CPlayerInfo12ArrestPlayerEv");
+extern "C" __attribute__((weak)) void* stub_gl_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_4(void*,void*,void*,void*,void*,void*) asm("_ZN11CPlayerInfo6GetPosEv");
+extern "C" __attribute__((weak)) void* stub_gl_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_5(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation12m_bIsHospitalE");
+extern "C" __attribute__((weak)) void* stub_gl_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_6(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation16bInPoliceStationE");
+extern "C" __attribute__((weak)) void* stub_gl_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_7(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation23m_CountDownToPedsAtStartE");
+extern "C" __attribute__((weak)) void* stub_gl_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_8(void*,void*,void*,void*,void*,void*) asm("_ZN11CReferences24RemoveReferencesToPlayerEv");
+extern "C" __attribute__((weak)) void* stub_gl_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_9(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects13m_waterEnableE");
+extern "C" __attribute__((weak)) void* stub_gl_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_10(void*,void*,void*,void*,void*,void*) asm("_ZN14CWeaponEffects15ClearCrossHairsEv");
+extern "C" __attribute__((weak)) void* stub_gl_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_11(void*,void*,void*,void*,void*,void*) asm("_ZN17CAEPedAudioEntity14TurnOffJetPackEv");
+extern "C" __attribute__((weak)) void* stub_gl_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_12(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager20ms_entryExitStackPosnE");
+extern "C" __attribute__((weak)) void* stub_gl_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_13(void*,void*,void*,void*,void*,void*) asm("_ZN4CHud10SetMessageEPt");
+extern "C" __attribute__((weak)) void* stub_gl_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_14(void*,void*,void*,void*,void*,void*) asm("_ZN4CHud15ResetWastedTextEv");
+extern "C" __attribute__((weak)) void* stub_gl_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_15(void*,void*,void*,void*,void*,void*) asm("_ZN6CClock10CurrentDayE");
+extern "C" __attribute__((weak)) void* stub_gl_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_16(void*,void*,void*,void*,void*,void*) asm("_ZN8CCarCtrl22CountDownToCarsAtStartE");
+extern "C" __attribute__((weak)) void* stub_gl_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_17(void*,void*,void*,void*,void*,void*) asm("_ZN8CRestart21bFadeInAfterNextDeathE");
+extern "C" __attribute__((weak)) void* stub_gl_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_18(void*,void*,void*,void*,void*,void*) asm("_ZN8CRestart22bFadeInAfterNextArrestE");
+extern "C" __attribute__((weak)) void* stub_gl_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_19(void*,void*,void*,void*,void*,void*) asm("_ZN8CRestart29FindClosestPoliceRestartPointE7CVectorPS0_Pf");
+extern "C" __attribute__((weak)) void* stub_gl_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_20(void*,void*,void*,void*,void*,void*) asm("_ZN8CRestart31FindClosestHospitalRestartPointE7CVectorPS0_Pf");
+extern "C" __attribute__((weak)) void* stub_gl_20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl_21(void*,void*,void*,void*,void*,void*) asm("gbLARiots");
+extern "C" __attribute__((weak)) void* stub_gl_21(void*,void*,void*,void*,void*,void*) { return nullptr; }
