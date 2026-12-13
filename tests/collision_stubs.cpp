@@ -6717,3 +6717,7 @@ extern "C" __attribute__((weak)) void* stub_shc__9(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_shc__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_shc__10(void*,void*,void*,void*,void*,void*) asm("_Z25_rwObjectHasFrameSetFramePvP7RwFrame");
 extern "C" __attribute__((weak)) void* stub_shc__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_sprite_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_sprite__0(void*,void*,void*,void*,void*,void*) asm("_Z19RwIm2DGetFarScreenZv");
+extern "C" __attribute__((weak)) void* stub_sprite__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
