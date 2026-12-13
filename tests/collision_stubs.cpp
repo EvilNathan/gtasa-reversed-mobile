@@ -6969,3 +6969,9 @@ extern "C" __attribute__((weak)) void* stub_wpi__2(void*,void*,void*,void*,void*
 // Weak externals for stub_ev_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_ev__0(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools13ms_pEventPoolE");
 extern "C" __attribute__((weak)) void* stub_ev__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_dk_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_dk__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation23m_AllRandomPedsThisTypeE");
+extern "C" __attribute__((weak)) void* stub_dk__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_dk__1(void*,void*,void*,void*,void*,void*) asm("_ZN6CStats20PedsKilledOfThisTypeE");
+extern "C" __attribute__((weak)) void* stub_dk__1(void*,void*,void*,void*,void*,void*) { return nullptr; }

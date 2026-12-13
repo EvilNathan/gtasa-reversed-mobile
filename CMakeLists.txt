@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Control/Darkel.cpp
     source/game/Events/Event.cpp
     source/game/HUD/WidgetPlayerInfo.cpp
     source/game/Task/TaskSimpleJetPack.cpp
@@ -189,6 +190,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_darkel tests/test_darkel.cpp)
+    target_link_libraries(test_darkel PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_darkel COMMAND test_darkel)
     add_executable(test_event tests/test_event.cpp)
     target_link_libraries(test_event PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event COMMAND test_event)
