@@ -6213,3 +6213,39 @@ extern "C" __attribute__((weak)) void* stub_pa__2(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pa__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pa__3(void*,void*,void*,void*,void*,void*) asm("_ZN30CTaskComplexUsePairedAttractorC1EP13CPedAttractor");
 extern "C" __attribute__((weak)) void* stub_pa__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ik_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ik__0(void*,void*,void*,void*,void*,void*) asm("_Z22RtQuatTransformVectorsP5RwV3dPKS_iPK6RtQuat");
+extern "C" __attribute__((weak)) void* stub_ik__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__1(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c10CalcWldMatEP11RwMatrixTag");
+extern "C" __attribute__((weak)) void* stub_ik__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__2(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c13BlendKeyframeEf");
+extern "C" __attribute__((weak)) void* stub_ik__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__3(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c16GetIdFromBoneTagEi");
+extern "C" __attribute__((weak)) void* stub_ik__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__4(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c18ClampLimitsCurrentEhhh");
+extern "C" __attribute__((weak)) void* stub_ik__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__5(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c18ClampLimitsDefaultEhhh");
+extern "C" __attribute__((weak)) void* stub_ik__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__6(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c4InitEiP23RpHAnimBlendInterpFrame");
+extern "C" __attribute__((weak)) void* stub_ik__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__7(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c5LimitEf");
+extern "C" __attribute__((weak)) void* stub_ik__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__8(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c8AddChildEPS_");
+extern "C" __attribute__((weak)) void* stub_ik__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__9(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c8GetSpeedEv");
+extern "C" __attribute__((weak)) void* stub_ik__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__10(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c8SetSpeedEf");
+extern "C" __attribute__((weak)) void* stub_ik__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__11(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c9GetLimitsEiPfS0_");
+extern "C" __attribute__((weak)) void* stub_ik__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__12(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c9SetLimitsEiff");
+extern "C" __attribute__((weak)) void* stub_ik__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__13(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c11GetBoneNodeEv");
+extern "C" __attribute__((weak)) void* stub_ik__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__14(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c12ms_boneInfosE");
+extern "C" __attribute__((weak)) void* stub_ik__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__15(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c14ReturnBoneNodeEP10BoneNode_c");
+extern "C" __attribute__((weak)) void* stub_ik__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ik__16(void*,void*,void*,void*,void*,void*) asm("g_boneNodeMan");
+extern "C" __attribute__((weak)) void* stub_ik__16(void*,void*,void*,void*,void*,void*) { return nullptr; }

@@ -12770,30 +12770,30 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5D2464,8,_ZN17BoneNodeManager_c11GetBoneNodeEv,BoneNodeManager_c::GetBoneNode(),BoneNodeManager_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
 0x5D246C,8,_ZN17BoneNodeManager_c14ReturnBoneNodeEP10BoneNode_c,BoneNodeManager_c::ReturnBoneNode(BoneNode_c*),BoneNodeManager_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
 0x5D2474,8,_ZN17BoneNodeManager_c19GetNumBoneNodesLeftEv,BoneNodeManager_c::GetNumBoneNodesLeft(),BoneNodeManager_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D247C,4,_ZN9IKChain_cC1Ev,IKChain_c::IKChain_c(),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D247C,4,_ZN9IKChain_cC2Ev,IKChain_c::IKChain_c(),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2480,4,_ZN9IKChain_cD1Ev,IKChain_c::~IKChain_c(),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2480,4,_ZN9IKChain_cD2Ev,IKChain_c::~IKChain_c(),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2484,372,_ZN9IKChain_c4InitEPciP4CPedi5RwV3diP7CEntityiS3_fi,"IKChain_c::Init(char*, int, CPed*, int, RwV3d, int, CEntity*, int, RwV3d, float, int)",IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D25F8,488,_ZN9IKChain_c10SetupBonesEi5RwV3diP18AnimBlendFrameData,"IKChain_c::SetupBones(int, RwV3d, int, AnimBlendFrameData*)",IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D27E0,108,_ZN9IKChain_c4ExitEv,IKChain_c::Exit(),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D284C,160,_ZN9IKChain_c6UpdateEf,IKChain_c::Update(float),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D28EC,828,_ZN9IKChain_c17MoveBonesToTargetEv,IKChain_c::MoveBonesToTarget(),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2C28,8,_ZN9IKChain_c8SetBlendEf,IKChain_c::SetBlend(float),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2C30,8,_ZN9IKChain_c16SetOffsetBoneTagEi,IKChain_c::SetOffsetBoneTag(int),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2C38,12,_ZN9IKChain_c12SetOffsetPosE5RwV3d,IKChain_c::SetOffsetPos(RwV3d),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2C44,76,_ZN9IKChain_c11ClampLimitsEihhhi,"IKChain_c::ClampLimits(int, unsigned char, unsigned char, unsigned char, int)",IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2C90,68,_ZN9IKChain_c18GetBoneNodeFromTagEi,IKChain_c::GetBoneNodeFromTag(int),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2CD4,68,_ZN9IKChain_c9GetLimitsEiiPfS0_,"IKChain_c::GetLimits(int, int, float*, float*)",IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2D18,80,_ZN9IKChain_c9SetLimitsEiiff,"IKChain_c::SetLimits(int, int, float, float)",IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2D68,68,_ZN9IKChain_c12GetBoneSpeedEi,IKChain_c::GetBoneSpeed(int),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2DAC,68,_ZN9IKChain_c12SetBoneSpeedEif,"IKChain_c::SetBoneSpeed(int, float)",IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2DF0,8,_ZN9IKChain_c11GetPriorityEv,IKChain_c::GetPriority(),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2DF8,28,_ZN9IKChain_c12UpdateEntityEP7CEntity,IKChain_c::UpdateEntity(CEntity*),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2E14,16,_ZN9IKChain_c12UpdateOffsetEi5RwV3d,"IKChain_c::UpdateOffset(int, RwV3d)",IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2E24,8,_ZN9IKChain_c12UpdateTargetEh,IKChain_c::UpdateTarget(unsigned char),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2E2C,224,_ZN9IKChain_c14IsFacingTargetEv,IKChain_c::IsFacingTarget(),IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
-0x5D2F0C,160,_ZN9IKChain_c10IsAtTargetEfPf,"IKChain_c::IsAtTarget(float, float*)",IKChain_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
+0x5D247C,4,_ZN9IKChain_cC1Ev,IKChain_c::IKChain_c(),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D247C; host tests pass per worker; host tests pass; device A/B pending
+0x5D247C,4,_ZN9IKChain_cC2Ev,IKChain_c::IKChain_c(),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D247C; host tests pass per worker; host tests pass; device A/B pending
+0x5D2480,4,_ZN9IKChain_cD1Ev,IKChain_c::~IKChain_c(),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2480; host tests pass per worker; host tests pass; device A/B pending
+0x5D2480,4,_ZN9IKChain_cD2Ev,IKChain_c::~IKChain_c(),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2480; host tests pass per worker; host tests pass; device A/B pending
+0x5D2484,372,_ZN9IKChain_c4InitEPciP4CPedi5RwV3diP7CEntityiS3_fi,"IKChain_c::Init(char*, int, CPed*, int, RwV3d, int, CEntity*, int, RwV3d, float, int)",IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2484; host tests pass per worker; host tests pass; device A/B pending
+0x5D25F8,488,_ZN9IKChain_c10SetupBonesEi5RwV3diP18AnimBlendFrameData,"IKChain_c::SetupBones(int, RwV3d, int, AnimBlendFrameData*)",IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D25F8; host tests pass per worker; host tests pass; device A/B pending
+0x5D27E0,108,_ZN9IKChain_c4ExitEv,IKChain_c::Exit(),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D27E0; host tests pass per worker; host tests pass; device A/B pending
+0x5D284C,160,_ZN9IKChain_c6UpdateEf,IKChain_c::Update(float),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D284C; host tests pass per worker; host tests pass; device A/B pending
+0x5D28EC,828,_ZN9IKChain_c17MoveBonesToTargetEv,IKChain_c::MoveBonesToTarget(),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D28EC; host tests pass per worker; host tests pass; device A/B pending
+0x5D2C28,8,_ZN9IKChain_c8SetBlendEf,IKChain_c::SetBlend(float),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2C28; host tests pass per worker; host tests pass; device A/B pending
+0x5D2C30,8,_ZN9IKChain_c16SetOffsetBoneTagEi,IKChain_c::SetOffsetBoneTag(int),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2C30; host tests pass per worker; host tests pass; device A/B pending
+0x5D2C38,12,_ZN9IKChain_c12SetOffsetPosE5RwV3d,IKChain_c::SetOffsetPos(RwV3d),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2C38; host tests pass per worker; host tests pass; device A/B pending
+0x5D2C44,76,_ZN9IKChain_c11ClampLimitsEihhhi,"IKChain_c::ClampLimits(int, unsigned char, unsigned char, unsigned char, int)",IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2C44; host tests pass per worker; host tests pass; device A/B pending
+0x5D2C90,68,_ZN9IKChain_c18GetBoneNodeFromTagEi,IKChain_c::GetBoneNodeFromTag(int),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2C90; host tests pass per worker; host tests pass; device A/B pending
+0x5D2CD4,68,_ZN9IKChain_c9GetLimitsEiiPfS0_,"IKChain_c::GetLimits(int, int, float*, float*)",IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2CD4; host tests pass per worker; host tests pass; device A/B pending
+0x5D2D18,80,_ZN9IKChain_c9SetLimitsEiiff,"IKChain_c::SetLimits(int, int, float, float)",IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2D18; host tests pass per worker; host tests pass; device A/B pending
+0x5D2D68,68,_ZN9IKChain_c12GetBoneSpeedEi,IKChain_c::GetBoneSpeed(int),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2D68; host tests pass per worker; host tests pass; device A/B pending
+0x5D2DAC,68,_ZN9IKChain_c12SetBoneSpeedEif,"IKChain_c::SetBoneSpeed(int, float)",IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2DAC; host tests pass per worker; host tests pass; device A/B pending
+0x5D2DF0,8,_ZN9IKChain_c11GetPriorityEv,IKChain_c::GetPriority(),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2DF0; host tests pass per worker; host tests pass; device A/B pending
+0x5D2DF8,28,_ZN9IKChain_c12UpdateEntityEP7CEntity,IKChain_c::UpdateEntity(CEntity*),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2DF8; host tests pass per worker; host tests pass; device A/B pending
+0x5D2E14,16,_ZN9IKChain_c12UpdateOffsetEi5RwV3d,"IKChain_c::UpdateOffset(int, RwV3d)",IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2E14; host tests pass per worker; host tests pass; device A/B pending
+0x5D2E24,8,_ZN9IKChain_c12UpdateTargetEh,IKChain_c::UpdateTarget(unsigned char),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2E24; host tests pass per worker; host tests pass; device A/B pending
+0x5D2E2C,224,_ZN9IKChain_c14IsFacingTargetEv,IKChain_c::IsFacingTarget(),IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2E2C; host tests pass per worker; host tests pass; device A/B pending
+0x5D2F0C,160,_ZN9IKChain_c10IsAtTargetEfPf,"IKChain_c::IsAtTarget(float, float*)",IKChain_c,Game/Other,game,reversed,,Ragdoll/IKChain.cpp,source/game/Peds/IKChain.cpp; arm64 disasm 0x5D2F0C; host tests pass per worker; host tests pass; device A/B pending
 0x5D2FAC,292,_ZN16IKChainManager_cC1Ev,IKChainManager_c::IKChainManager_c(),IKChainManager_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
 0x5D2FAC,292,_ZN16IKChainManager_cC2Ev,IKChainManager_c::IKChainManager_c(),IKChainManager_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
 0x5D30D0,296,_ZN16IKChainManager_cD1Ev,IKChainManager_c::~IKChainManager_c(),IKChainManager_c,Game/Other,game,unmapped,,Ragdoll/IKChain.cpp,
