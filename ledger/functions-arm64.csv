@@ -16824,34 +16824,34 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x69368C,128,_ZN16cHandlingDataMgr26ConvertBikeDataToGameUnitsEP17tBikeHandlingData,cHandlingDataMgr::ConvertBikeDataToGameUnits(tBikeHandlingData*),cHandlingDataMgr,Vehicle,game,unmapped,,Vehicles/handlingMgr.cpp,
 0x69370C,44,_ZN16cHandlingDataMgr16GetFlyingPointerEh,cHandlingDataMgr::GetFlyingPointer(unsigned char),cHandlingDataMgr,Vehicle,game,unmapped,,Vehicles/handlingMgr.cpp,
 0x693738,44,_ZN16cHandlingDataMgr14GetBoatPointerEh,cHandlingDataMgr::GetBoatPointer(unsigned char),cHandlingDataMgr,Vehicle,game,unmapped,,Vehicles/handlingMgr.cpp,
-0x693764,324,_ZN5CHeliC1Eih,"CHeli::CHeli(int, unsigned char)",CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x693764,324,_ZN5CHeliC2Eih,"CHeli::CHeli(int, unsigned char)",CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x6938A8,172,_ZN5CHeliD1Ev,CHeli::~CHeli(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x6938A8,172,_ZN5CHeliD2Ev,CHeli::~CHeli(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x693954,36,_ZN5CHeliD0Ev,CHeli::~CHeli(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x693978,2316,_ZN5CHeli14ProcessControlEv,CHeli::ProcessControl(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x694284,872,_ZN5CHeli12SendDownSwatEv,CHeli::SendDownSwat(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x6945EC,56,_ZN5CHeli30FindSwatPositionRelativeToHeliEi,CHeli::FindSwatPositionRelativeToHeli(int),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x694624,1120,_ZN5CHeli20ProcessControlInputsEh,CHeli::ProcessControlInputs(unsigned char),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x694A84,1248,_ZN5CHeli21ProcessFlyingCarStuffEv,CHeli::ProcessFlyingCarStuff(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x694F64,1180,_ZN5CHeli9PreRenderEv,CHeli::PreRender(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x695400,92,_ZN5CHeli18AddHeliSearchLightERK7CVectorS2_ffjhh,"CHeli::AddHeliSearchLight(CVector const&, CVector const&, float, float, unsigned int, unsigned char, unsigned char)",CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x69545C,296,_ZN5CHeli6RenderEv,CHeli::Render(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x695584,48,_ZN5CHeli3FixEv,CHeli::Fix(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x6955B4,16,_ZN5CHeli20SetupDamageAfterLoadEv,CHeli::SetupDamageAfterLoad(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x6955C4,68,_ZN5CHeli9InitHelisEv,CHeli::InitHelis(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x695608,964,_ZN5CHeli11UpdateHelisEv,CHeli::UpdateHelis(),CHeli,Vehicle,game,wrapper-known,app/src/main/cpp/samp/game/game.cpp,Vehicles/Heli.cpp,
-0x6959CC,920,_ZN5CHeli12GenerateHeliEP4CPedb,"CHeli::GenerateHeli(CPed*, bool)",CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x695D64,160,_ZN5CHeli25RenderAllHeliSearchLightsEv,CHeli::RenderAllHeliSearchLights(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x695E04,2196,_ZN5CHeli15SearchLightConeEi7CVectorS0_ffhhPS0_S1_S1_bffff,"CHeli::SearchLightCone(int, CVector, CVector, float, float, unsigned char, unsigned char, CVector*, CVector*, CVector*, bool, float, float, float, float)",CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x696698,528,_ZN5CHeli19TestSniperCollisionEP7CVectorS1_,"CHeli::TestSniperCollision(CVector*, CVector*)",CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x6968A8,132,_ZN5CHeli19Pre_SearchLightConeEv,CHeli::Pre_SearchLightCone(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x69692C,108,_ZN5CHeli20Post_SearchLightConeEv,CHeli::Post_SearchLightCone(),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x696998,940,_ZN5CHeli9BlowUpCarEP7CEntityh,"CHeli::BlowUpCar(CEntity*, unsigned char)",CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
-0x696D44,20,_ZN5CHeli17SwitchPoliceHelisEb,CHeli::SwitchPoliceHelis(bool),CHeli,Vehicle,game,unmapped,,Vehicles/Heli.cpp,
+0x693764,324,_ZN5CHeliC1Eih,"CHeli::CHeli(int, unsigned char)",CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x693764; host tests pass per worker; host tests pass; device A/B pending
+0x693764,324,_ZN5CHeliC2Eih,"CHeli::CHeli(int, unsigned char)",CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x693764; host tests pass per worker; host tests pass; device A/B pending
+0x6938A8,172,_ZN5CHeliD1Ev,CHeli::~CHeli(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x6938A8; host tests pass per worker; host tests pass; device A/B pending
+0x6938A8,172,_ZN5CHeliD2Ev,CHeli::~CHeli(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x6938A8; host tests pass per worker; host tests pass; device A/B pending
+0x693954,36,_ZN5CHeliD0Ev,CHeli::~CHeli(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x693954; host tests pass per worker; host tests pass; device A/B pending
+0x693978,2316,_ZN5CHeli14ProcessControlEv,CHeli::ProcessControl(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x693978; host tests pass per worker; host tests pass; device A/B pending
+0x694284,872,_ZN5CHeli12SendDownSwatEv,CHeli::SendDownSwat(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x694284; host tests pass per worker; host tests pass; device A/B pending
+0x6945EC,56,_ZN5CHeli30FindSwatPositionRelativeToHeliEi,CHeli::FindSwatPositionRelativeToHeli(int),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x6945EC; host tests pass per worker; host tests pass; device A/B pending
+0x694624,1120,_ZN5CHeli20ProcessControlInputsEh,CHeli::ProcessControlInputs(unsigned char),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x694624; host tests pass per worker; host tests pass; device A/B pending
+0x694A84,1248,_ZN5CHeli21ProcessFlyingCarStuffEv,CHeli::ProcessFlyingCarStuff(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x694A84; host tests pass per worker; host tests pass; device A/B pending
+0x694F64,1180,_ZN5CHeli9PreRenderEv,CHeli::PreRender(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x694F64; host tests pass per worker; host tests pass; device A/B pending
+0x695400,92,_ZN5CHeli18AddHeliSearchLightERK7CVectorS2_ffjhh,"CHeli::AddHeliSearchLight(CVector const&, CVector const&, float, float, unsigned int, unsigned char, unsigned char)",CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x695400; host tests pass per worker; host tests pass; device A/B pending
+0x69545C,296,_ZN5CHeli6RenderEv,CHeli::Render(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x69545C; host tests pass per worker; host tests pass; device A/B pending
+0x695584,48,_ZN5CHeli3FixEv,CHeli::Fix(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x695584; host tests pass per worker; host tests pass; device A/B pending
+0x6955B4,16,_ZN5CHeli20SetupDamageAfterLoadEv,CHeli::SetupDamageAfterLoad(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x6955B4; host tests pass per worker; host tests pass; device A/B pending
+0x6955C4,68,_ZN5CHeli9InitHelisEv,CHeli::InitHelis(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x6955C4; host tests pass per worker; host tests pass; device A/B pending
+0x695608,964,_ZN5CHeli11UpdateHelisEv,CHeli::UpdateHelis(),CHeli,Vehicle,game,reversed,app/src/main/cpp/samp/game/game.cpp,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x695608; host tests pass per worker; host tests pass; device A/B pending
+0x6959CC,920,_ZN5CHeli12GenerateHeliEP4CPedb,"CHeli::GenerateHeli(CPed*, bool)",CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x6959CC; host tests pass per worker; host tests pass; device A/B pending
+0x695D64,160,_ZN5CHeli25RenderAllHeliSearchLightsEv,CHeli::RenderAllHeliSearchLights(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x695D64; host tests pass per worker; host tests pass; device A/B pending
+0x695E04,2196,_ZN5CHeli15SearchLightConeEi7CVectorS0_ffhhPS0_S1_S1_bffff,"CHeli::SearchLightCone(int, CVector, CVector, float, float, unsigned char, unsigned char, CVector*, CVector*, CVector*, bool, float, float, float, float)",CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x695E04; host tests pass per worker; host tests pass; device A/B pending
+0x696698,528,_ZN5CHeli19TestSniperCollisionEP7CVectorS1_,"CHeli::TestSniperCollision(CVector*, CVector*)",CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x696698; host tests pass per worker; host tests pass; device A/B pending
+0x6968A8,132,_ZN5CHeli19Pre_SearchLightConeEv,CHeli::Pre_SearchLightCone(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x6968A8; host tests pass per worker; host tests pass; device A/B pending
+0x69692C,108,_ZN5CHeli20Post_SearchLightConeEv,CHeli::Post_SearchLightCone(),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x69692C; host tests pass per worker; host tests pass; device A/B pending
+0x696998,940,_ZN5CHeli9BlowUpCarEP7CEntityh,"CHeli::BlowUpCar(CEntity*, unsigned char)",CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x696998; host tests pass per worker; host tests pass; device A/B pending
+0x696D44,20,_ZN5CHeli17SwitchPoliceHelisEb,CHeli::SwitchPoliceHelis(bool),CHeli,Vehicle,game,reversed,,Vehicles/Heli.cpp,source/game/Vehicles/Heli.cpp; arm64 disasm 0x696D44; host tests pass per worker; host tests pass; device A/B pending
 0x696D5C,8,e843419@0286_00004d3f_18a0,e843419@0286_00004d3f_18a0,,Game/Other,game,unmapped,,,
-0x697D58,8,_ZN5CHeli18SetUpWheelColModelEP9CColModel,CHeli::SetUpWheelColModel(CColModel*),CHeli,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Heli.h,
-0x697D60,8,_ZN5CHeli9BurstTyreEhb,"CHeli::BurstTyre(unsigned char, bool)",CHeli,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Heli.h,
+0x697D58,8,_ZN5CHeli18SetUpWheelColModelEP9CColModel,CHeli::SetUpWheelColModel(CColModel*),CHeli,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Heli.h,source/game/Vehicles/Heli.cpp; arm64 disasm 0x697D58; host tests pass per worker; host tests pass; device A/B pending
+0x697D60,8,_ZN5CHeli9BurstTyreEhb,"CHeli::BurstTyre(unsigned char, bool)",CHeli,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Heli.h,source/game/Vehicles/Heli.cpp; arm64 disasm 0x697D60; host tests pass per worker; host tests pass; device A/B pending
 0x697D68,92,_ZN13CMonsterTruckC1Eih,"CMonsterTruck::CMonsterTruck(int, unsigned char)",CMonsterTruck,Vehicle,game,unmapped,,Vehicles/MonsterTruck.cpp,
 0x697D68,92,_ZN13CMonsterTruckC2Eih,"CMonsterTruck::CMonsterTruck(int, unsigned char)",CMonsterTruck,Vehicle,game,unmapped,,Vehicles/MonsterTruck.cpp,
 0x697DC4,4,_ZN13CMonsterTruckD1Ev,CMonsterTruck::~CMonsterTruck(),CMonsterTruck,Vehicle,game,unmapped,,Vehicles/MonsterTruck.cpp,

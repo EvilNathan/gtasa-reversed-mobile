@@ -5961,3 +5961,19 @@ extern "C" __attribute__((weak)) void* stub_pam__5(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_pam__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pam__6(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools20ms_pPedAttractorPoolE");
 extern "C" __attribute__((weak)) void* stub_pam__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_heli_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_heli__0(void*,void*,void*,void*,void*,void*) asm("_Z22FireOneInstantHitRoundP7CVectorS0_i");
+extern "C" __attribute__((weak)) void* stub_heli__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_heli__1(void*,void*,void*,void*,void*,void*) asm("_ZN14CWindModifiers11RegisterOneE7CVectorif");
+extern "C" __attribute__((weak)) void* stub_heli__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_heli__2(void*,void*,void*,void*,void*,void*) asm("_ZN18CTaskComplexWanderC1Eihbf");
+extern "C" __attribute__((weak)) void* stub_heli__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_heli__3(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskComplexUseSwatRopeC1EiP5CHeli");
+extern "C" __attribute__((weak)) void* stub_heli__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_heli__4(void*,void*,void*,void*,void*,void*) asm("_ZN6CRopes12RegisterRopeEmj7CVectorbhbP9CPhysicali");
+extern "C" __attribute__((weak)) void* stub_heli__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_heli__5(void*,void*,void*,void*,void*,void*) asm("_ZN6CRopes17SetSpeedOfTopNodeEj7CVector");
+extern "C" __attribute__((weak)) void* stub_heli__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_heli__6(void*,void*,void*,void*,void*,void*) asm("gVehicleDistanceFromCamera");
+extern "C" __attribute__((weak)) void* stub_heli__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
