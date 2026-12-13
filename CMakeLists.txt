@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Maths/Maths.cpp
     source/game/Animation/AnimBlendHierarchy.cpp
     source/game/Animation/AnimBlendSequence.cpp
     source/game/Collision/ColPrimitives.cpp
@@ -37,6 +38,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_maths tests/test_maths.cpp)
+    target_link_libraries(test_maths PRIVATE gtarev)
+    add_test(NAME test_maths COMMAND test_maths)
     add_executable(test_anim_hierarchy tests/test_anim_hierarchy.cpp)
     target_link_libraries(test_anim_hierarchy PRIVATE gtarev)
     add_test(NAME test_anim_hierarchy COMMAND test_anim_hierarchy)

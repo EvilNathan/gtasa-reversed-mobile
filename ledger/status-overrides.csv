@@ -157,3 +157,13 @@ _ZN19CAnimBlendHierarchy17CompressKeyframesEv,reversed,source/game/Animation/Ani
 _ZN19CAnimBlendHierarchy22RemoveUncompressedDataEv,reversed,source/game/Animation/AnimBlendHierarchy.cpp; arm64 disasm 0x462B0C; quirks kept; host tests pass; device A/B pending
 _ZN19CAnimBlendHierarchy10MoveMemoryEv,reversed,source/game/Animation/AnimBlendHierarchy.cpp; arm64 disasm 0x462C28; quirks kept; host tests pass; device A/B pending
 _ZN19CAnimBlendHierarchy5PrintEv,reversed,source/game/Animation/AnimBlendHierarchy.cpp; arm64 disasm 0x462D10; quirks kept; host tests pass; device A/B pending
+_ZN6CMaths15InitMathsTablesEv,reversed,source/game/Maths/Maths.cpp; arm64 disasm 0x537104; quirks kept; host tests pass; device A/B pending
+_ZN16CMatrixSerializeaSERK7CMatrix,reversed,source/game/Maths/Maths.cpp; arm64 disasm 0x537304; quirks kept; host tests pass; device A/B pending
+_Z6InvertRK7CMatrix,reversed,source/game/Maths/Maths.cpp; arm64 disasm 0x5380B8; quirks kept; host tests pass; device A/B pending
+_Z6InvertRK7CMatrixRS_,reversed,source/game/Maths/Maths.cpp; arm64 disasm 0x538150; quirks kept; host tests pass; device A/B pending
+_ZN27CCompressedMatrixNotAligned24DecompressIntoFullMatrixER7CMatrix,reversed,source/game/Maths/Maths.cpp; arm64 disasm 0x538494; quirks kept; host tests pass; device A/B pending
+_ZN27CCompressedMatrixNotAligned22CompressFromFullMatrixER7CMatrix,reversed,source/game/Maths/Maths.cpp; arm64 disasm 0x5385FC; quirks kept; host tests pass; device A/B pending
+_Z12CrossProductRK7CVectorS1_,reversed,source/game/Maths/Maths.cpp; arm64 disasm 0x538EC4; quirks kept; host tests pass; device A/B pending
+_Z11Multiply3x3RK7CMatrixRK7CVector,reversed,source/game/Maths/Maths.cpp; arm64 disasm 0x538EF0; quirks kept; host tests pass; device A/B pending
+_Z11Multiply3x3RK7CVectorRK7CMatrix,reversed,source/game/Maths/Maths.cpp; arm64 disasm 0x538F38; quirks kept; host tests pass; device A/B pending
+_ZmlRK7CMatrixRK7CVector,reversed,source/game/Maths/Maths.cpp; arm64 disasm 0x53906C; quirks kept; host tests pass; device A/B pending

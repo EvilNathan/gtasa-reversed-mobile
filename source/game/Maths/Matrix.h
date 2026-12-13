@@ -4,6 +4,8 @@
 #include "../Core/Vector.h"
 #include "Quaternion.h"
 
+class CMatrix;
+
 // RenderWare matrix functions used by CMatrix (defined in the game
 // binary at 0x27E218 / 0x27F220, DWARF bamatrix.cpp; declared here,
 // not reimplemented — that is RenderWare scope, not CMatrix).
@@ -12,9 +14,8 @@ int32 RwMatrixDestroy(RwMatrixTag* matrix);  // RwBool
 
 // CMatrixSerialize — Maths/matrix.h:25 in the original, size 0x48
 // (DWARF): same 16 floats as CMatrix, then a 32-bit fake pointer and
-// a bool. Only the layout is needed here (CMatrix ctor/operator=
-// from it); its own operator=(CMatrix) at 0x537304 is a separate
-// ledger class and is NOT implemented in this batch.
+// a bool. Its own operator=(CMatrix) at 0x537304 is implemented in
+// Maths.cpp (Maths batch); see the quirk note there.
 struct CMatrixSerialize {
     float xx = 0.0f, yx = 0.0f, zx = 0.0f, wx = 0.0f;  // 0x00
     float xy = 0.0f, yy = 0.0f, zy = 0.0f, wy = 0.0f;  // 0x10
@@ -22,6 +23,8 @@ struct CMatrixSerialize {
     float tx = 0.0f, ty = 0.0f, tz = 0.0f, tw = 0.0f;  // 0x30
     uint32 m_pRwMat = 0;  // 0x40, DWARF type fakePtr (uint32)
     bool m_owner = false; // 0x44
+
+    CMatrixSerialize& operator=(const CMatrix& other);  // 0x537304
 };
 
 VALIDATE_SIZE(CMatrixSerialize, 0x48);
@@ -112,3 +115,36 @@ VALIDATE_OFFSET(CMatrix, xz, 0x20);
 VALIDATE_OFFSET(CMatrix, tx, 0x30);
 VALIDATE_OFFSET(CMatrix, m_pRwMat, 0x40);
 VALIDATE_OFFSET(CMatrix, m_owner, 0x48);
+
+// Free functions from Maths/Matrix.cpp in the original, implemented
+// in Maths.cpp (Maths batch). Status: reversed, NOT yet verified.
+CMatrix Invert(const CMatrix& matrix);                 // 0x5380B8
+CMatrix& Invert(const CMatrix& matrix, CMatrix& out);  // 0x538150
+
+// CCompressedMatrixNotAligned — Maths/Matrix.h:274 in the original,
+// size 0x14 (DWARF): position as floats, then the right/up basis
+// columns as int8 scaled by 127 (constant at 0x70C0D0 in the
+// original .rodata). The at column is rebuilt by cross product on
+// decompress. Implemented in Maths.cpp.
+class CCompressedMatrixNotAligned {
+public:
+    float CoorX = 0.0f;  // 0x00
+    float CoorY = 0.0f;  // 0x04
+    float CoorZ = 0.0f;  // 0x08
+    int8 Matrix_xx = 0;  // 0x0C
+    int8 Matrix_yx = 0;  // 0x0D
+    int8 Matrix_zx = 0;  // 0x0E
+    int8 Matrix_xy = 0;  // 0x0F
+    int8 Matrix_yy = 0;  // 0x10
+    int8 Matrix_zy = 0;  // 0x11
+    // 0x12..0x13 tail padding (sizeof 0x14, align 4)
+
+    void DecompressIntoFullMatrix(CMatrix& out);    // 0x538494
+    void CompressFromFullMatrix(CMatrix& matrix);   // 0x5385FC, non-const in original
+};
+
+VALIDATE_SIZE(CCompressedMatrixNotAligned, 0x14);
+VALIDATE_OFFSET(CCompressedMatrixNotAligned, CoorX, 0x0);
+VALIDATE_OFFSET(CCompressedMatrixNotAligned, CoorZ, 0x8);
+VALIDATE_OFFSET(CCompressedMatrixNotAligned, Matrix_xx, 0xC);
+VALIDATE_OFFSET(CCompressedMatrixNotAligned, Matrix_zy, 0x11);
