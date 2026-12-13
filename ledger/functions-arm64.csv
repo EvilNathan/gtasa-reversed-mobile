@@ -5521,32 +5521,32 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x3A3DB4,12,_ZN16CCollisionPlugin12SetModelInfoEP15CClumpModelInfo,CCollisionPlugin::SetModelInfo(CClumpModelInfo*),CCollisionPlugin,Collision,game,unmapped,,Collision/CollisionPlugin.cpp,
 0x3A3DC0,28,_ZN12CBoundingBoxC1Ev,CBoundingBox::CBoundingBox(),CBoundingBox,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A3DC0; quirks kept; host tests pass; device A/B pending
 0x3A3DC0,28,_ZN12CBoundingBoxC2Ev,CBoundingBox::CBoundingBox(),CBoundingBox,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A3DC0; quirks kept; host tests pass; device A/B pending
-0x3A3DDC,56,_ZN14CCollisionDataC1Ev,CCollisionData::CCollisionData(),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A3DDC,56,_ZN14CCollisionDataC2Ev,CCollisionData::CCollisionData(),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A3E14,164,_ZN14CCollisionData22RemoveCollisionVolumesEv,CCollisionData::RemoveCollisionVolumes(),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A3EB8,1388,_ZN14CCollisionData4CopyERKS_,CCollisionData::Copy(CCollisionData const&),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4424,148,_ZN14CCollisionData23CalculateTrianglePlanesEv,CCollisionData::CalculateTrianglePlanes(),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A44B8,64,_ZNK14CCollisionData16GetTrianglePointER7CVectori,"CCollisionData::GetTrianglePoint(CVector&, int) const",CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A44F8,64,_ZNK14CCollisionData20GetShadTrianglePointER7CVectori,"CCollisionData::GetShadTrianglePoint(CVector&, int) const",CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4538,44,_ZN14CCollisionData20RemoveTrianglePlanesEv,CCollisionData::RemoveTrianglePlanes(),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4564,32,_ZN14CCollisionData10SetLinkPtrEP5CLinkIPS_E,CCollisionData::SetLinkPtr(CLink<CCollisionData*>*),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4584,32,_ZN14CCollisionData10GetLinkPtrEv,CCollisionData::GetLinkPtr(),CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A45A4,48,_ZN9CColModelC1Ev,CColModel::CColModel(),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A45A4,48,_ZN9CColModelC2Ev,CColModel::CColModel(),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A45D4,184,_ZN9CColModelD1Ev,CColModel::~CColModel(),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A45D4,184,_ZN9CColModelD2Ev,CColModel::~CColModel(),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A468C,188,_ZN9CColModel17MakeMultipleAllocEv,CColModel::MakeMultipleAlloc(),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4748,132,_ZN9CColModelnwEm,CColModel::operator new(unsigned long),CColModel,Collision,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,
-0x3A47CC,80,_ZN9CColModeldlEPv,CColModel::operator delete(void*),CColModel,Collision,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,
-0x3A481C,72,_ZN9CColModelaSERKS_,CColModel::operator=(CColModel const&),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4864,72,_ZN9CColModel12AllocateDataEv,CColModel::AllocateData(),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A48AC,408,_ZN9CColModel12AllocateDataEiiiiib,"CColModel::AllocateData(int, int, int, int, int, bool)",CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4A44,60,_ZN9CColModel12AllocateDataEi,CColModel::AllocateData(int),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4A80,176,_ZN9CColModel22RemoveCollisionVolumesEv,CColModel::RemoveCollisionVolumes(),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4B30,152,_ZN9CColModel23CalculateTrianglePlanesEv,CColModel::CalculateTrianglePlanes(),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4BC8,48,_ZN9CColModel20RemoveTrianglePlanesEv,CColModel::RemoveTrianglePlanes(),CColModel,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4BF8,88,_ZNK14CCollisionData12GetNoVectorsEv,CCollisionData::GetNoVectors() const,CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
-0x3A4C50,88,_ZNK14CCollisionData16GetNoShadVectorsEv,CCollisionData::GetNoShadVectors() const,CCollisionData,Collision,game,unmapped,,Collision/ColModel.cpp,
+0x3A3DDC,56,_ZN14CCollisionDataC1Ev,CCollisionData::CCollisionData(),CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A3DDC; quirks kept; host tests pass; device A/B pending
+0x3A3DDC,56,_ZN14CCollisionDataC2Ev,CCollisionData::CCollisionData(),CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A3DDC; quirks kept; host tests pass; device A/B pending
+0x3A3E14,164,_ZN14CCollisionData22RemoveCollisionVolumesEv,CCollisionData::RemoveCollisionVolumes(),CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A3E14; quirks kept; host tests pass; device A/B pending
+0x3A3EB8,1388,_ZN14CCollisionData4CopyERKS_,CCollisionData::Copy(CCollisionData const&),CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A3EB8; quirks kept; host tests pass; device A/B pending
+0x3A4424,148,_ZN14CCollisionData23CalculateTrianglePlanesEv,CCollisionData::CalculateTrianglePlanes(),CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4424; quirks kept; host tests pass; device A/B pending
+0x3A44B8,64,_ZNK14CCollisionData16GetTrianglePointER7CVectori,"CCollisionData::GetTrianglePoint(CVector&, int) const",CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A44B8; quirks kept; host tests pass; device A/B pending
+0x3A44F8,64,_ZNK14CCollisionData20GetShadTrianglePointER7CVectori,"CCollisionData::GetShadTrianglePoint(CVector&, int) const",CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A44F8; quirks kept; host tests pass; device A/B pending
+0x3A4538,44,_ZN14CCollisionData20RemoveTrianglePlanesEv,CCollisionData::RemoveTrianglePlanes(),CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4538; quirks kept; host tests pass; device A/B pending
+0x3A4564,32,_ZN14CCollisionData10SetLinkPtrEP5CLinkIPS_E,CCollisionData::SetLinkPtr(CLink<CCollisionData*>*),CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4564; quirks kept; host tests pass; device A/B pending
+0x3A4584,32,_ZN14CCollisionData10GetLinkPtrEv,CCollisionData::GetLinkPtr(),CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4584; quirks kept; host tests pass; device A/B pending
+0x3A45A4,48,_ZN9CColModelC1Ev,CColModel::CColModel(),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A45A4; quirks kept; host tests pass; device A/B pending
+0x3A45A4,48,_ZN9CColModelC2Ev,CColModel::CColModel(),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A45A4; quirks kept; host tests pass; device A/B pending
+0x3A45D4,184,_ZN9CColModelD1Ev,CColModel::~CColModel(),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A45D4; quirks kept; host tests pass; device A/B pending
+0x3A45D4,184,_ZN9CColModelD2Ev,CColModel::~CColModel(),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A45D4; quirks kept; host tests pass; device A/B pending
+0x3A468C,188,_ZN9CColModel17MakeMultipleAllocEv,CColModel::MakeMultipleAlloc(),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A468C; quirks kept; host tests pass; device A/B pending
+0x3A4748,132,_ZN9CColModelnwEm,CColModel::operator new(unsigned long),CColModel,Collision,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4748; quirks kept; host tests pass; device A/B pending
+0x3A47CC,80,_ZN9CColModeldlEPv,CColModel::operator delete(void*),CColModel,Collision,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A47CC; quirks kept; host tests pass; device A/B pending
+0x3A481C,72,_ZN9CColModelaSERKS_,CColModel::operator=(CColModel const&),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A481C; quirks kept; host tests pass; device A/B pending
+0x3A4864,72,_ZN9CColModel12AllocateDataEv,CColModel::AllocateData(),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4864; quirks kept; host tests pass; device A/B pending
+0x3A48AC,408,_ZN9CColModel12AllocateDataEiiiiib,"CColModel::AllocateData(int, int, int, int, int, bool)",CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A48AC; quirks kept; host tests pass; device A/B pending
+0x3A4A44,60,_ZN9CColModel12AllocateDataEi,CColModel::AllocateData(int),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4A44; quirks kept; host tests pass; device A/B pending
+0x3A4A80,176,_ZN9CColModel22RemoveCollisionVolumesEv,CColModel::RemoveCollisionVolumes(),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4A80; quirks kept; host tests pass; device A/B pending
+0x3A4B30,152,_ZN9CColModel23CalculateTrianglePlanesEv,CColModel::CalculateTrianglePlanes(),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4B30; quirks kept; host tests pass; device A/B pending
+0x3A4BC8,48,_ZN9CColModel20RemoveTrianglePlanesEv,CColModel::RemoveTrianglePlanes(),CColModel,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4BC8; quirks kept; host tests pass; device A/B pending
+0x3A4BF8,88,_ZNK14CCollisionData12GetNoVectorsEv,CCollisionData::GetNoVectors() const,CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4BF8; quirks kept; host tests pass; device A/B pending
+0x3A4C50,88,_ZNK14CCollisionData16GetNoShadVectorsEv,CCollisionData::GetNoShadVectors() const,CCollisionData,Collision,game,reversed,,Collision/ColModel.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A4C50; quirks kept; host tests pass; device A/B pending
 0x3A4CA8,76,_ZN9CColPointaSERKS_,CColPoint::operator=(CColPoint const&),CColPoint,Collision,game,reversed,,Collision/ColPoint.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A4CA8; quirks kept; host tests pass; device A/B pending
 0x3A4CF4,24,_ZN7CSphere3SetEfRK7CVector,"CSphere::Set(float, CVector const&)",CSphere,Collision,game,reversed,,Collision/ColSphere.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A4CF4; quirks kept; host tests pass; device A/B pending
 0x3A4D0C,36,_ZN10CColSphere3SetEfRK7CVectorhhh,"CColSphere::Set(float, CVector const&, unsigned char, unsigned char, unsigned char)",CColSphere,Collision,game,reversed,,Collision/ColSphere.cpp,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A4D0C; quirks kept; host tests pass; device A/B pending
@@ -5580,7 +5580,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x3A6480,132,_ZN9CColStore20LoadAllBoundingBoxesEv,CColStore::LoadAllBoundingBoxes(),CColStore,Collision,game,unmapped,,Collision/ColStore.cpp,
 0x3A6504,108,_ZN9CColStore16LoadAllCollisionEv,CColStore::LoadAllCollision(),CColStore,Collision,game,unmapped,,Collision/ColStore.cpp,
 0x3A6570,260,_ZN9CColStore24BoundingBoxesPostProcessEv,CColStore::BoundingBoxesPostProcess(),CColStore,Collision,game,unmapped,,Collision/ColStore.cpp,
-0x3A6674,304,_ZN17CColTrianglePlane3SetEPK7CVectorR12CColTriangle,"CColTrianglePlane::Set(CVector const*, CColTriangle&)",CColTrianglePlane,Collision,game,unmapped,,Collision/ColTriangle.cpp,
+0x3A6674,304,_ZN17CColTrianglePlane3SetEPK7CVectorR12CColTriangle,"CColTrianglePlane::Set(CVector const*, CColTriangle&)",CColTrianglePlane,Collision,game,reversed,,Collision/ColTriangle.cpp,source/game/Collision/ColModel.cpp; arm64 disasm 0x3A6674; quirks kept; host tests pass; device A/B pending
 0x3A67A4,332,_ZN14CTempColModels8ShutdownEv,CTempColModels::Shutdown(),CTempColModels,Collision,game,unmapped,,Collision/TempColModels.cpp,
 0x3A68F0,632,_ZN10CAutoPilot11ModifySpeedEf,CAutoPilot::ModifySpeed(float),CAutoPilot,Platform/Input,game,unmapped,,Control/autopilot.cpp,
 0x3A6B68,64,_ZN10CAutoPilot17RemoveOnePathNodeEv,CAutoPilot::RemoveOnePathNode(),CAutoPilot,Platform/Input,game,unmapped,,Control/autopilot.cpp,
