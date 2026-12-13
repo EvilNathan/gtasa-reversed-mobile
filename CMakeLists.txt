@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexFollowNodeRoute.cpp
     source/game/Buildings/InteriorManager.cpp
     source/game/Audio/AEStreamingChannel.cpp
     source/game/Vehicles/CarAI.cpp
@@ -148,6 +149,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_follow_node_route tests/test_task_complex_follow_node_route.cpp)
+    target_link_libraries(test_task_complex_follow_node_route PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_follow_node_route COMMAND test_task_complex_follow_node_route)
     add_executable(test_interior_manager tests/test_interior_manager.cpp)
     target_link_libraries(test_interior_manager PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_interior_manager COMMAND test_interior_manager)

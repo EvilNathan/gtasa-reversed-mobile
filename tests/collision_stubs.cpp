@@ -6127,3 +6127,27 @@ extern "C" __attribute__((weak)) void* stub_im__1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_im__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_im__2(void*,void*,void*,void*,void*,void*) asm("_ZN18FurnitureManager_c4InitEv");
 extern "C" __attribute__((weak)) void* stub_im__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_fnr_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fnr__0(void*,void*,void*,void*,void*,void*) asm("EmptyNodeAddress");
+extern "C" __attribute__((weak)) void* stub_fnr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fnr__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CNodeRoutedlEPv");
+extern "C" __attribute__((weak)) void* stub_fnr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fnr__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CNodeRoutenwEm");
+extern "C" __attribute__((weak)) void* stub_fnr__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fnr__3(void*,void*,void*,void*,void*,void*) asm("_ZN11CPointRoutedlEPv");
+extern "C" __attribute__((weak)) void* stub_fnr__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fnr__4(void*,void*,void*,void*,void*,void*) asm("_ZN11CPointRoutenwEm");
+extern "C" __attribute__((weak)) void* stub_fnr__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fnr__5(void*,void*,void*,void*,void*,void*) asm("_ZN12CTaskComplex10SetSubTaskEP5CTask");
+extern "C" __attribute__((weak)) void* stub_fnr__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fnr__6(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskSimpleGoToPointFine12SetMoveRatioEf");
+extern "C" __attribute__((weak)) void* stub_fnr__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fnr__7(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskSimpleGoToPointFine9BaseRatioE10eMoveState");
+extern "C" __attribute__((weak)) void* stub_fnr__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fnr__8(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskSimpleGoToPointFineC1Ef7CVectorfP7CEntity");
+extern "C" __attribute__((weak)) void* stub_fnr__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fnr__9(void*,void*,void*,void*,void*,void*) asm("_ZNK12CTaskComplex10GetSubTaskEv");
+extern "C" __attribute__((weak)) void* stub_fnr__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fnr__10(void*,void*,void*,void*,void*,void*) asm("_ZNK12CTaskComplex12IsSimpleTaskEv");
+extern "C" __attribute__((weak)) void* stub_fnr__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
