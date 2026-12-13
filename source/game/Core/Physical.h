@@ -207,10 +207,7 @@ public:
     static void CreateSomeMoney(CVector position, int32 amount); // 0x3E8AA8
 };
 
-class CStats {
-public:
-    static void IncrementStat(uint16 stat, float value); // 0x4FAED0
-};
+#include "Stats.h" // CStats
 
 class CRealTimeShadowManager {
 public:

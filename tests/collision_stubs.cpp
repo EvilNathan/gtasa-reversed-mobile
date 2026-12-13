@@ -1436,3 +1436,37 @@ WEAK void* stub_world_79(void*, void*, void*, void*, void*, void*) asm("_ZNK4CPe
 WEAK void* stub_world_79(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_world_80(void*, void*, void*, void*, void*, void*) asm("_ZNK8CVehicle12CanBeDeletedEv"); // CVehicle::CanBeDeleted() const
 WEAK void* stub_world_80(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CStats batch.
+WEAK void* stub_stats_0(void*, void*, void*, void*, void*, void*) asm("_Z12GxtCharStrcpyPtPKt"); // GxtCharStrcp(unsigned long long, unsigned short*, unsigned short const*)
+WEAK void* stub_stats_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_stats_1(void*, void*, void*, void*, void*, void*) asm("_Z14AsciiToGxtCharPKcPt"); // AsciiToGxtChar(char const*, unsigned short*)
+WEAK void* stub_stats_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_stats_2(void*, void*, void*, void*, void*, void*) asm("_Z14GxtCharToAsciiPtt"); // GxtCharToAscii(unsigned short*, unsigned short)
+WEAK void* stub_stats_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_stats_data_3[0x1000] asm("_ZN10CGameLogic16IsCoopGameGoingOnEv"); // _ZN10CGameLogic16IsCoopGameGoingOnEv
+WEAK alignas(16) char stub_stats_data_4[0x1000] asm("_ZN11CTagManager11ms_numTagsE"); // _ZN11CTagManager11ms_numTagsE
+WEAK alignas(16) char stub_stats_data_5[0x1000] asm("_ZN11CTagManager13ms_numTaggedE"); // _ZN11CTagManager13ms_numTaggedE
+WEAK void* stub_stats_6(void*, void*, void*, void*, void*, void*) asm("_ZN11CTagManager19GetPercentageTaggedEv"); // CTagManager::GetPercentageTagged()
+WEAK void* stub_stats_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_stats_7(void*, void*, void*, void*, void*, void*) asm("_ZN11CWeaponInfo17GetSkillStatIndexE11eWeaponType"); // CWeaponInfo::GetSkillStatIndex(eWeaponType)
+WEAK void* stub_stats_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_stats_8(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine22GetRadioStationNameKeyEaPc"); // CAudioEngine::GetRadioStationNameKey(signed char, char*)
+WEAK void* stub_stats_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_stats_9(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine26GetRadioStationListenTimesEv"); // CAudioEngine::GetRadioStationListenTimes()
+WEAK void* stub_stats_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_stats_10(void*, void*, void*, void*, void*, void*) asm("_ZN13CLocalisation10GermanGameEv"); // CLocalisation::GermanGame()
+WEAK void* stub_stats_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_stats_11(void*, void*, void*, void*, void*, void*) asm("_ZN13CLocalisation6MetricEv"); // CLocalisation::Metric()
+WEAK void* stub_stats_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_stats_data_12[0x1000] asm("_ZN14CLoadingScreen9m_bActiveE"); // CLoadingScreen::m_bActive
+WEAK alignas(16) char stub_stats_data_13[0x1000] asm("_ZN17CStuntJumpManager11m_iNumJumpsE"); // CStuntJumpManager::m_iNumJumps
+WEAK void* stub_stats_14(void*, void*, void*, void*, void*, void*) asm("_ZN4CHud24SetHelpMessageStatUpdateEhtff"); // CHud::SetHelpMessageStatUpdate(unsigned char, unsigned short, float, float)
+WEAK void* stub_stats_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_stats_15(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed14GetWeaponSkillE11eWeaponType"); // CPed::GetWeaponSkill(eWeaponType)
+WEAK void* stub_stats_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_stats_data_16[0x1000] asm("_ZN5CFont26FilterOutTokensFromStringEPt"); // _ZN5CFont26FilterOutTokensFromStringEPt
+WEAK alignas(16) char stub_stats_data_17[0x1000] asm("_ZN6CCheat19m_bHasPlayerCheatedE"); // CCheat::m_bHasPlayerCheated
+WEAK alignas(16) char stub_stats_data_18[0x1000] asm("_ZN9CGangWars11GangRatingsE"); // CGangWars::GangRatings
+WEAK alignas(16) char stub_stats_data_19[0x1000] asm("_ZN9CGangWars18GangRatingStrengthE"); // CGangWars::GangRatingStrength
+WEAK alignas(16) char stub_stats_data_20[0x1000] asm("_ZN9CGangWars30TerritoryUnderControlPercentageE"); // _ZN9CGangWars30TerritoryUnderControlPercentageE

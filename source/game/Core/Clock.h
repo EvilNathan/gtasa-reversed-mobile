@@ -22,13 +22,7 @@ public:
     static uint8 m_aCheatsActive[111];  // libGTASA+0x9768E0, size 111
 };
 
-class CStats {
-public:
-    // libGTASA+0x4FAED0, called via PLT 0x224570 as
-    // IncrementStat(134, 1.0f) on day rollover in CClock::Update.
-    // NOT defined in this repo — host test provides a stub.
-    static void IncrementStat(uint16 stat, float value);
-};
+#include "Stats.h" // CStats::IncrementStat (day rollover)
 
 class CClock {
 public:
