@@ -691,3 +691,144 @@ WEAK void* stub_RpMatFXMaterialSetEnvMapCoefficient(void*, void*, void*, void*, 
 WEAK alignas(16) char stub_gpWhiteTexture[0x1000] asm("gpWhiteTexture");
 WEAK alignas(16) char stub_gLightSurfProps[0x1000] asm("gLightSurfProps");
 WEAK alignas(16) char stub_mod_HandlingManager[0x1000] asm("mod_HandlingManager");
+
+// Weak externals added with Building batch.
+WEAK void* stub_bld_0(void*, void*, void*, void*, void*, void*) asm("_Z17SetAmbientColoursv"); // SetAmbientColours()
+WEAK void* stub_bld_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_1(void*, void*, void*, void*, void*, void*) asm("_Z19ActivateDirectionalv"); // ActivateDirectional()
+WEAK void* stub_bld_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_2(void*, void*, void*, void*, void*, void*) asm("_Z21DeActivateDirectionalv"); // DeActivateDirectional()
+WEAK void* stub_bld_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_3(void*, void*, void*, void*, void*, void*) asm("_Z36SetLightColoursForPedsCarsAndObjectsf"); // SetLightColoursForPedsCarsAndObjects(float)
+WEAK void* stub_bld_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_4(void*, void*, void*, void*, void*, void*) asm("_Z36WorldReplaceNormalLightsWithScorchedP7RpWorldf"); // WorldReplaceNormalLightsWithScorched(RpWorld*, float)
+WEAK void* stub_bld_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_5(void*, void*, void*, void*, void*, void*) asm("_ZL26ForceVehiclePipeOnAtomicCBP8RpAtomicPv"); // ForceVehiclePipeOnAtomicCB(RpAtomic*, void*)
+WEAK void* stub_bld_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_bld_data_6[0x1000] asm("_ZN10CTimeCycle14m_fShadowSideXE"); // CTimeCycle::m_fShadowSideX
+WEAK alignas(16) char stub_bld_data_7[0x1000] asm("_ZN10CTimeCycle14m_fShadowSideYE"); // CTimeCycle::m_fShadowSideY
+WEAK alignas(16) char stub_bld_data_8[0x1000] asm("_ZN10CTimeCycle15m_fShadowFrontXE"); // CTimeCycle::m_fShadowFrontX
+WEAK alignas(16) char stub_bld_data_9[0x1000] asm("_ZN10CTimeCycle15m_fShadowFrontYE"); // CTimeCycle::m_fShadowFrontY
+WEAK alignas(16) char stub_bld_data_10[0x1000] asm("_ZN10CTimeCycle20m_CurrentStoredValueE"); // CTimeCycle::m_CurrentStoredValue
+WEAK alignas(16) char stub_bld_data_11[0x1000] asm("_ZN10CTimeCycle22m_fShadowDisplacementXE"); // CTimeCycle::m_fShadowDisplacementX
+WEAK alignas(16) char stub_bld_data_12[0x1000] asm("_ZN10CTimeCycle22m_fShadowDisplacementYE"); // CTimeCycle::m_fShadowDisplacementY
+WEAK alignas(16) char stub_bld_data_13[0x1000] asm("_ZN11CTheScripts16ScriptsForBrainsE"); // CTheScripts::ScriptsForBrains
+WEAK void* stub_bld_14(void*, void*, void*, void*, void*, void*) asm("_ZN12CPointLights27RemoveLightsAffectingObjectEv"); // CPointLights::RemoveLightsAffectingObject()
+WEAK void* stub_bld_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_15(void*, void*, void*, void*, void*, void*) asm("_ZN12CPointLights29GenerateLightsAffectingObjectEPK7CVectorPfP7CEntity"); // CPointLights::GenerateLightsAffectingObject(CVector const*, float*, CEntity*)
+WEAK void* stub_bld_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_16(void*, void*, void*, void*, void*, void*) asm("_ZN14CCarFXRenderer20SetFxEnvMapLightMultEf"); // CCarFXRenderer::SetFxEnvMapLightMult(float)
+WEAK void* stub_bld_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_17(void*, void*, void*, void*, void*, void*) asm("_ZN17CScriptsForBrains27CheckIfNewEntityNeedsScriptEP7CEntityaP13CPedGenerator"); // CScriptsForBrains::CheckIfNewEntityNeedsScript(CEntity*, signed char, CPedGenerator*)
+WEAK void* stub_bld_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_18(void*, void*, void*, void*, void*, void*) asm("_ZN22CRealTimeShadowManager17DoShadowThisFrameEP9CPhysical"); // CRealTimeShadowManager::DoShadowThisFrame(CPhysical*)
+WEAK void* stub_bld_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_bld_data_19[0x1000] asm("_ZN25CCustomBuildingDNPipeline17m_fDNBalanceParamE"); // CCustomBuildingDNPipeline::m_fDNBalanceParam
+WEAK void* stub_bld_20(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed20ShoulderBoneRotationEP7RpClump"); // CPed::ShoulderBoneRotation(RpClump*)
+WEAK void* stub_bld_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_21(void*, void*, void*, void*, void*, void*) asm("_ZN6CDummyC2Ev"); // CDummy::CDummy()
+WEAK void* stub_bld_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_22(void*, void*, void*, void*, void*, void*) asm("_ZN6CDummyD2Ev"); // CDummy::~CDummy()
+WEAK void* stub_bld_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_23(void*, void*, void*, void*, void*, void*) asm("_ZN6CDummydlEPv"); // CDummy::operator delete(void*)
+WEAK void* stub_bld_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_bld_data_24[0x1000] asm("_ZN6CPools16ms_pBuildingPoolE"); // CPools::ms_pBuildingPool
+WEAK alignas(16) char stub_bld_data_25[0x1000] asm("_ZN6CTimer12ms_fTimeStepE"); // CTimer::ms_fTimeStep
+WEAK void* stub_bld_26(void*, void*, void*, void*, void*, void*) asm("_ZN6CWorld19ProcessVerticalLineERK7CVectorfR9CColPointRP7CEntitybbbbbbP15CStoredCollPoly"); // CWorld::ProcessVerticalLine(CVector const&, float, CColPoint&, CEntity*&, bool, bool, bool, bool, bool, bool, CStoredCollPoly*)
+WEAK void* stub_bld_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_27(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity11SetIsStaticEb"); // CEntity::SetIsStatic(bool)
+WEAK void* stub_bld_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_28(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity12ProcessShiftEv"); // CEntity::ProcessShift()
+WEAK void* stub_bld_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_29(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity13SetModelIndexEj"); // CEntity::SetModelIndex(unsigned int)
+WEAK void* stub_bld_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_30(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity13SetupLightingEv"); // CEntity::SetupLighting()
+WEAK void* stub_bld_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_31(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity13TestCollisionEb"); // CEntity::TestCollision(bool)
+WEAK void* stub_bld_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_32(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity13UpdateRwFrameEv"); // CEntity::UpdateRwFrame()
+WEAK void* stub_bld_32(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_33(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity14CreateRwObjectEv"); // CEntity::CreateRwObject()
+WEAK void* stub_bld_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_34(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity14DeleteRwObjectEv"); // CEntity::DeleteRwObject()
+WEAK void* stub_bld_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_35(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity14ProcessControlEv"); // CEntity::ProcessControl()
+WEAK void* stub_bld_35(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_36(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity14RemoveLightingEb"); // CEntity::RemoveLighting(bool)
+WEAK void* stub_bld_36(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_37(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity16AttachToRwObjectEP8RwObjectb"); // CEntity::AttachToRwObject(RwObject*, bool)
+WEAK void* stub_bld_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_38(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity16ProcessCollisionEv"); // CEntity::ProcessCollision()
+WEAK void* stub_bld_38(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_39(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity18DetachFromRwObjectEv"); // CEntity::DetachFromRwObject()
+WEAK void* stub_bld_39(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_40(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity21SetModelIndexNoCreateEj"); // CEntity::SetModelIndexNoCreate(unsigned int)
+WEAK void* stub_bld_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_41(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity30FlagToDestroyWhenNextProcessedEv"); // CEntity::FlagToDestroyWhenNextProcessed()
+WEAK void* stub_bld_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_42(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity30SpecialEntityPreCollisionStuffEP9CPhysicalbRbS2_S2_S2_"); // CEntity::SpecialEntityPreCollisionStuff(CPhysical*, bool, bool&, bool&, bool&, bool&)
+WEAK void* stub_bld_42(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_43(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity31SpecialEntityCalcCollisionStepsERbS0_"); // CEntity::SpecialEntityCalcCollisionSteps(bool&, bool&)
+WEAK void* stub_bld_43(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_44(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity3AddERK5CRect"); // CEntity::Add(CRect const&)
+WEAK void* stub_bld_44(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_45(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity3AddEv"); // CEntity::Add()
+WEAK void* stub_bld_45(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_46(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity6RemoveEv"); // CEntity::Remove()
+WEAK void* stub_bld_46(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_47(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity6RenderEv"); // CEntity::Render()
+WEAK void* stub_bld_47(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_48(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity8TeleportE7CVectorh"); // CEntity::Teleport(CVector, unsigned char)
+WEAK void* stub_bld_48(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_49(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity9PreRenderEv"); // CEntity::PreRender()
+WEAK void* stub_bld_49(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_50(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntityC2Ev"); // CEntity::CEntity()
+WEAK void* stub_bld_50(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_51(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntityD2Ev"); // CEntity::~CEntity()
+WEAK void* stub_bld_51(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_52(void*, void*, void*, void*, void*, void*) asm("_ZN7CObject11SetIsStaticEb"); // CObject::SetIsStatic(bool)
+WEAK void* stub_bld_52(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_53(void*, void*, void*, void*, void*, void*) asm("_ZN7CObject14CreateRwObjectEv"); // CObject::CreateRwObject()
+WEAK void* stub_bld_53(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_54(void*, void*, void*, void*, void*, void*) asm("_ZN7CObject30SpecialEntityPreCollisionStuffEP9CPhysicalbRbS2_S2_S2_"); // CObject::SpecialEntityPreCollisionStuff(CPhysical*, bool, bool&, bool&, bool&, bool&)
+WEAK void* stub_bld_54(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_55(void*, void*, void*, void*, void*, void*) asm("_ZN7CObject31SpecialEntityCalcCollisionStepsERbS0_"); // CObject::SpecialEntityCalcCollisionSteps(bool&, bool&)
+WEAK void* stub_bld_55(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_56(void*, void*, void*, void*, void*, void*) asm("_ZN7CObject6CreateEP12CDummyObject"); // CObject::Create(CDummyObject*)
+WEAK void* stub_bld_56(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_57(void*, void*, void*, void*, void*, void*) asm("_ZN7CObject6RenderEv"); // CObject::Render()
+WEAK void* stub_bld_57(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_58(void*, void*, void*, void*, void*, void*) asm("_ZN7CObject8TeleportE7CVectorh"); // CObject::Teleport(CVector, unsigned char)
+WEAK void* stub_bld_58(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_59(void*, void*, void*, void*, void*, void*) asm("_ZN7CObjectC2Ev"); // CObject::CObject()
+WEAK void* stub_bld_59(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_60(void*, void*, void*, void*, void*, void*) asm("_ZN7CObjectD2Ev"); // CObject::~CObject()
+WEAK void* stub_bld_60(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_61(void*, void*, void*, void*, void*, void*) asm("_ZN7CObjectdlEPv"); // CObject::operator delete(void*)
+WEAK void* stub_bld_61(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_62(void*, void*, void*, void*, void*, void*) asm("_ZN8CShadows23StoreShadowForPedObjectEP7CEntityffffff"); // CShadows::StoreShadowForPedObject(CEntity*, float, float, float, float, float, float)
+WEAK void* stub_bld_62(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_63(void*, void*, void*, void*, void*, void*) asm("_ZN9CIplStore13IncludeEntityEiP7CEntity"); // CIplStore::IncludeEntity(int, CEntity*)
+WEAK void* stub_bld_63(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_bld_data_64[0x1000] asm("_ZN9CIplStore8ms_pPoolE"); // CIplStore::ms_pPool
+WEAK void* stub_bld_65(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical12ProcessShiftEv"); // CPhysical::ProcessShift()
+WEAK void* stub_bld_65(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_66(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical13TestCollisionEb"); // CPhysical::TestCollision(bool)
+WEAK void* stub_bld_66(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_67(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical14ProcessControlEv"); // CPhysical::ProcessControl()
+WEAK void* stub_bld_67(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_68(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical16ProcessCollisionEv"); // CPhysical::ProcessCollision()
+WEAK void* stub_bld_68(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_69(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical22ProcessEntityCollisionEP7CEntityP9CColPoint"); // CPhysical::ProcessEntityCollision(CEntity*, CColPoint*)
+WEAK void* stub_bld_69(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_70(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical3AddEv"); // CPhysical::Add()
+WEAK void* stub_bld_70(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_71(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical6RemoveEv"); // CPhysical::Remove()
+WEAK void* stub_bld_71(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_72(void*, void*, void*, void*, void*, void*) asm("_ZNK7CEntity12GetBoundRectEv"); // CEntity::GetBoundRect() const
+WEAK void* stub_bld_72(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_73(void*, void*, void*, void*, void*, void*) asm("_ZNK9CPhysical12GetBoundRectEv"); // CPhysical::GetBoundRect() const
+WEAK void* stub_bld_73(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_bld_74(void*, void*, void*, void*, void*, void*) asm("_ZNK9CPhysical18GetLightingFromColEb"); // CPhysical::GetLightingFromCol(bool) const
+WEAK void* stub_bld_74(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_Scene[0x1000] asm("Scene");

@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Buildings/Building.cpp
     source/game/Core/SurfaceInfos.cpp
     source/game/ModelInfo/VehicleModelInfo.cpp
     source/game/ModelInfo/PedWeaponTimeModelInfo.cpp
@@ -60,6 +61,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_building tests/test_building.cpp)
+    target_link_libraries(test_building PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_building COMMAND test_building)
     add_executable(test_surface_infos tests/test_surface_infos.cpp)
     target_link_libraries(test_surface_infos PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_surface_infos COMMAND test_surface_infos)
