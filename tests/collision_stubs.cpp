@@ -6783,3 +6783,7 @@ extern "C" __attribute__((weak)) void* stub_3dm__5(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_3dm__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_3dm__6(void*,void*,void*,void*,void*,void*) asm("_ZN9C3dMarker9AddMarkerEytfhhhhtfs");
 extern "C" __attribute__((weak)) void* stub_3dm__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_duck_ batch (not yet reversed).
+
+// Weak externals for stub_duck_ batch (not yet reversed).
