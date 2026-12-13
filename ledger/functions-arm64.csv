@@ -9652,24 +9652,24 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4D73C4,60,_ZN12CLoadMonitor8EndTimerE9ELoadType,CLoadMonitor::EndTimer(ELoadType),CLoadMonitor,Core/Math,game,unmapped,,Core/LoadMonitor.cpp,
 0x4D7400,896,_ZN12CLoadMonitor8EndFrameEv,CLoadMonitor::EndFrame(),CLoadMonitor,Core/Math,game,unmapped,,Core/LoadMonitor.cpp,
 0x4D7780,4,_ZN12CLoadMonitor6RenderEv,CLoadMonitor::Render(),CLoadMonitor,Core/Math,game,unmapped,,Core/LoadMonitor.cpp,
-0x4D7784,44,_ZN13CLocalisation10InitialiseEv,CLocalisation::Initialise(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D77B0,44,_ZN13CLocalisation13SetNormalGameEv,CLocalisation::SetNormalGame(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D77DC,44,_ZN13CLocalisation13SetFrenchGameEv,CLocalisation::SetFrenchGame(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D7808,44,_ZN13CLocalisation13SetGermanGameEv,CLocalisation::SetGermanGame(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D7834,24,_ZN13CLocalisation10GermanGameEv,CLocalisation::GermanGame(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D784C,24,_ZN13CLocalisation10FrenchGameEv,CLocalisation::FrenchGame(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D7864,24,_ZN13CLocalisation6MetricEv,CLocalisation::Metric(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D787C,8,_ZN13CLocalisation5BloodEv,CLocalisation::Blood(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D7884,8,_ZN13CLocalisation4PornEv,CLocalisation::Porn(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D788C,24,_ZN13CLocalisation16ScreamsFromKillsEv,CLocalisation::ScreamsFromKills(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D78A4,8,_ZN13CLocalisation11ProstitutesEv,CLocalisation::Prostitutes(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D78AC,24,_ZN13CLocalisation15KickingWhenDownEv,CLocalisation::KickingWhenDown(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D78C4,24,_ZN13CLocalisation10ShootLimbsEv,CLocalisation::ShootLimbs(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D78DC,24,_ZN13CLocalisation13KnockDownPedsEv,CLocalisation::KnockDownPeds(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D78F4,24,_ZN13CLocalisation10KillFrenzyEv,CLocalisation::KillFrenzy(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D790C,24,_ZN13CLocalisation16StealFromDeadPedEv,CLocalisation::StealFromDeadPed(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D7924,24,_ZN13CLocalisation8KillPedsEv,CLocalisation::KillPeds(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
-0x4D793C,24,_ZN13CLocalisation10PedsOnFireEv,CLocalisation::PedsOnFire(),CLocalisation,Core/Math,game,unmapped,,Core/localisation.cpp,
+0x4D7784,44,_ZN13CLocalisation10InitialiseEv,CLocalisation::Initialise(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D7784; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D77B0,44,_ZN13CLocalisation13SetNormalGameEv,CLocalisation::SetNormalGame(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D77B0; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D77DC,44,_ZN13CLocalisation13SetFrenchGameEv,CLocalisation::SetFrenchGame(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D77DC; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D7808,44,_ZN13CLocalisation13SetGermanGameEv,CLocalisation::SetGermanGame(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D7808; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D7834,24,_ZN13CLocalisation10GermanGameEv,CLocalisation::GermanGame(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D7834; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D784C,24,_ZN13CLocalisation10FrenchGameEv,CLocalisation::FrenchGame(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D784C; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D7864,24,_ZN13CLocalisation6MetricEv,CLocalisation::Metric(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D7864; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D787C,8,_ZN13CLocalisation5BloodEv,CLocalisation::Blood(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D787C; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D7884,8,_ZN13CLocalisation4PornEv,CLocalisation::Porn(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D7884; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D788C,24,_ZN13CLocalisation16ScreamsFromKillsEv,CLocalisation::ScreamsFromKills(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D788C; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D78A4,8,_ZN13CLocalisation11ProstitutesEv,CLocalisation::Prostitutes(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D78A4; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D78AC,24,_ZN13CLocalisation15KickingWhenDownEv,CLocalisation::KickingWhenDown(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D78AC; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D78C4,24,_ZN13CLocalisation10ShootLimbsEv,CLocalisation::ShootLimbs(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D78C4; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D78DC,24,_ZN13CLocalisation13KnockDownPedsEv,CLocalisation::KnockDownPeds(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D78DC; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D78F4,24,_ZN13CLocalisation10KillFrenzyEv,CLocalisation::KillFrenzy(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D78F4; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D790C,24,_ZN13CLocalisation16StealFromDeadPedEv,CLocalisation::StealFromDeadPed(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D790C; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D7924,24,_ZN13CLocalisation8KillPedsEv,CLocalisation::KillPeds(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D7924; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4D793C,24,_ZN13CLocalisation10PedsOnFireEv,CLocalisation::PedsOnFire(),CLocalisation,Core/Math,game,reversed,,Core/localisation.cpp,source/game/Core/Localisation.cpp; arm64 disasm 0x4D793C; CLocalisation 18/18 worker; quirk detail di kode; host tests pass; device A/B pending
 0x4D7954,20,_Z14ToggleDebugFPSv,ToggleDebugFPS(),,Core/Math,game,unmapped,,Core/Main.cpp,
 0x4D7968,92,_Z11Diag_GetFPSv,Diag_GetFPS(),,Core/Math,game,unmapped,,Core/Main.cpp,
 0x4D79C4,448,_Z10DisplayFPSv,DisplayFPS(),,Core/Math,game,unmapped,,Core/Main.cpp,
