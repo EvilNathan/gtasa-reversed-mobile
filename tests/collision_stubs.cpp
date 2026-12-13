@@ -1759,3 +1759,103 @@ WEAK void* stub_ctrl_6(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessa
 WEAK void* stub_ctrl_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_ctrl_7(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessages20InsertNumberInStringEPtiiiiiiS0_"); // CMessages::InsertNumberInString(unsigned short*, int, int, int, int, int, int, unsigned short*)
 WEAK void* stub_ctrl_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CCheat batch.
+WEAK void* stub_cheat_0(void*, void*, void*, void*, void*, void*) asm("_Z14ToggleDebugFPSv"); // ToggleDebugFPS()
+WEAK void* stub_cheat_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_1(void*, void*, void*, void*, void*, void*) asm("_Z15HandleSlotMeleev"); // HandleSlotMelee()
+WEAK void* stub_cheat_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_2(void*, void*, void*, void*, void*, void*) asm("_Z15HandleSlotOtherv"); // HandleSlotOther()
+WEAK void* stub_cheat_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_3(void*, void*, void*, void*, void*, void*) asm("_Z15HandleSlotThrowv"); // HandleSlotThrow()
+WEAK void* stub_cheat_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_4(void*, void*, void*, void*, void*, void*) asm("_Z18HandleSlotHandgunsv"); // HandleSlotHandguns()
+WEAK void* stub_cheat_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_5(void*, void*, void*, void*, void*, void*) asm("_Z18HandleSlotShotgunsv"); // HandleSlotShotguns()
+WEAK void* stub_cheat_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_6(void*, void*, void*, void*, void*, void*) asm("_Z19HandleSlotArtilleryv"); // HandleSlotArtillery()
+WEAK void* stub_cheat_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_7(void*, void*, void*, void*, void*, void*) asm("_Z19HandleSlotEquipmentv"); // HandleSlotEquipment()
+WEAK void* stub_cheat_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_8(void*, void*, void*, void*, void*, void*) asm("_Z20HandleSlotLongRiflesv"); // HandleSlotLongRifles()
+WEAK void* stub_cheat_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_9(void*, void*, void*, void*, void*, void*) asm("_Z23HandleSlotAssaultRiflesv"); // HandleSlotAssaultRifles()
+WEAK void* stub_cheat_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_10(void*, void*, void*, void*, void*, void*) asm("_Z24HandleSlotSubmachineGunsv"); // HandleSlotSubmachineGuns()
+WEAK void* stub_cheat_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_11(void*, void*, void*, void*, void*, void*) asm("_ZN10CPlayerPed16CheatWantedLevelEi"); // CPlayerPed::CheatWantedLevel(int)
+WEAK void* stub_cheat_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cheat_data_12[0x1000] asm("_ZN10CPlayerPed16bDebugTargettingE"); // CPlayerPed::bDebugTargetting
+WEAK alignas(16) char stub_cheat_data_13[0x1000] asm("_ZN10CPlayerPed17bDebugTapToTargetE"); // CPlayerPed::bDebugTapToTarget
+WEAK alignas(16) char stub_cheat_data_14[0x1000] asm("_ZN10CPlayerPed22bDebugPlayerInvincibleE"); // CPlayerPed::bDebugPlayerInvincible
+WEAK void* stub_cheat_15(void*, void*, void*, void*, void*, void*) asm("_ZN11CAutomobile19PlaceOnRoadProperlyEv"); // CAutomobile::PlaceOnRoadProperly()
+WEAK void* stub_cheat_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_16(void*, void*, void*, void*, void*, void*) asm("_ZN11CAutomobileC1Eihh"); // CAutomobile::CAutomobile(int, unsigned char, unsigned char)
+WEAK void* stub_cheat_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cheat_data_17[0x1000] asm("_ZN11CPopulation30m_bOnlyCreateRandomGangMembersE"); // CPopulation::m_bOnlyCreateRandomGangMembers
+WEAK void* stub_cheat_18(void*, void*, void*, void*, void*, void*) asm("_ZN11CTheScripts18IsPlayerOnAMissionEv"); // CTheScripts::IsPlayerOnAMission()
+WEAK void* stub_cheat_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_19(void*, void*, void*, void*, void*, void*) asm("_ZN11CTheScripts26ClearSpaceForMissionEntityERK7CVectorP7CEntity"); // CTheScripts::ClearSpaceForMissionEntity(CVector const&, CEntity*)
+WEAK void* stub_cheat_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_20(void*, void*, void*, void*, void*, void*) asm("_ZN11CWidgetList16GetSelectedEntryEPc"); // CWidgetList::GetSelectedEntry(char*)
+WEAK void* stub_cheat_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cheat_data_21[0x1000] asm("_ZN12CPostEffects13m_bHeatHazeFXE"); // CPostEffects::m_bHeatHazeFX
+WEAK void* stub_cheat_22(void*, void*, void*, void*, void*, void*) asm("_ZN13CAcquaintance17SetAsAcquaintanceEij"); // CAcquaintance::SetAsAcquaintance(int, unsigned int)
+WEAK void* stub_cheat_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_23(void*, void*, void*, void*, void*, void*) asm("_ZN13CMonsterTruckC1Eih"); // CMonsterTruck::CMonsterTruck(int, unsigned char)
+WEAK void* stub_cheat_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_24(void*, void*, void*, void*, void*, void*) asm("_ZN15CPedClothesDesc18SetTextureAndModelEPKcS1_i"); // CPedClothesDesc::SetTextureAndModel(char const*, char const*, int)
+WEAK void* stub_cheat_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_25(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface12DeleteWidgetENS_9WidgetIDsE"); // CTouchInterface::DeleteWidget(CTouchInterface::WidgetIDs)
+WEAK void* stub_cheat_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_26(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface20CreateListTextWidgetEPPKciNS_9WidgetIDsER14WidgetPositionbbb"); // CTouchInterface::CreateListTextWidget(char const**, int, CTouchInterface::WidgetIDs, WidgetPosition&, bool, bool, bool)
+WEAK void* stub_cheat_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_27(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface20CreateListTextWidgetEPPKciNS_9WidgetIDsEbbb"); // CTouchInterface::CreateListTextWidget(char const**, int, CTouchInterface::WidgetIDs, bool, bool, bool)
+WEAK void* stub_cheat_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cheat_data_28[0x1000] asm("_ZN15CWidgetListText13m_fLastScrollE"); // CWidgetListText::m_fLastScroll
+WEAK void* stub_cheat_29(void*, void*, void*, void*, void*, void*) asm("_ZN18CTaskSimpleJetPackC1EPK7CVectorfiP7CEntity"); // CTaskSimpleJetPack::CTaskSimpleJetPack(CVector const*, float, int, CEntity*)
+WEAK void* stub_cheat_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_30(void*, void*, void*, void*, void*, void*) asm("_ZN21CEventAcquaintancePedC1EP4CPed"); // CEventAcquaintancePed::CEventAcquaintancePed(CPed*)
+WEAK void* stub_cheat_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_31(void*, void*, void*, void*, void*, void*) asm("_ZN21CEventAcquaintancePedD1Ev"); // CEventAcquaintancePed::~CEventAcquaintancePed()
+WEAK void* stub_cheat_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_32(void*, void*, void*, void*, void*, void*) asm("_ZN4CBmxC1Eih"); // CBmx::CBmx(int, unsigned char)
+WEAK void* stub_cheat_32(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cheat_data_33[0x1000] asm("_ZN4CPad18m_fLastCheatScrollE"); // CPad::m_fLastCheatScroll
+WEAK alignas(16) char stub_cheat_data_34[0x1000] asm("_ZN4CPad21m_fLastCarCheatScrollE"); // CPad::m_fLastCarCheatScroll
+WEAK alignas(16) char stub_cheat_data_35[0x1000] asm("_ZN4CPad24m_fLastMissionSkipScrollE"); // CPad::m_fLastMissionSkipScroll
+WEAK void* stub_cheat_36(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed16SetCurrentWeaponE11eWeaponType"); // CPed::SetCurrentWeapon(eWeaponType)
+WEAK void* stub_cheat_36(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_37(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed17GiveDelayedWeaponE11eWeaponTypej"); // CPed::GiveDelayedWeapon(eWeaponType, unsigned int)
+WEAK void* stub_cheat_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_38(void*, void*, void*, void*, void*, void*) asm("_ZN5CBike19PlaceOnRoadProperlyEv"); // CBike::PlaceOnRoadProperly()
+WEAK void* stub_cheat_38(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_39(void*, void*, void*, void*, void*, void*) asm("_ZN5CBikeC1Eih"); // CBike::CBike(int, unsigned char)
+WEAK void* stub_cheat_39(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_40(void*, void*, void*, void*, void*, void*) asm("_ZN5CBoatC1Eih"); // CBoat::CBoat(int, unsigned char)
+WEAK void* stub_cheat_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_41(void*, void*, void*, void*, void*, void*) asm("_ZN5CHeliC1Eih"); // CHeli::CHeli(int, unsigned char)
+WEAK void* stub_cheat_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_42(void*, void*, void*, void*, void*, void*) asm("_ZN6CPlaneC1Eih"); // CPlane::CPlane(int, unsigned char)
+WEAK void* stub_cheat_42(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cheat_data_43[0x1000] asm("_ZN6CTimer13ms_fTimeScaleE"); // CTimer::ms_fTimeScale
+WEAK void* stub_cheat_44(void*, void*, void*, void*, void*, void*) asm("_ZN8CClothes13RebuildPlayerEP10CPlayerPedb"); // CClothes::RebuildPlayer(CPlayerPed*, bool)
+WEAK void* stub_cheat_44(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_45(void*, void*, void*, void*, void*, void*) asm("_ZN8CPedType10GetPedFlagEi"); // CPedType::GetPedFlag(int)
+WEAK void* stub_cheat_45(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_46(void*, void*, void*, void*, void*, void*) asm("_ZN8CPedType24SetPedTypeAsAcquaintanceEiij"); // CPedType::SetPedTypeAsAcquaintance(int, int, unsigned int)
+WEAK void* stub_cheat_46(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_47(void*, void*, void*, void*, void*, void*) asm("_ZN8CPickups29GivePlayerGoodiesWithPickUpMIEti"); // CPickups::GivePlayerGoodiesWithPickUpMI(unsigned short, int)
+WEAK void* stub_cheat_47(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_48(void*, void*, void*, void*, void*, void*) asm("_ZN8CTrailerC1Eih"); // CTrailer::CTrailer(int, unsigned char)
+WEAK void* stub_cheat_48(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_49(void*, void*, void*, void*, void*, void*) asm("_ZN8CVehiclenwEm"); // CVehicle::operator new(unsigned long)
+WEAK void* stub_cheat_49(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_50(void*, void*, void*, void*, void*, void*) asm("_ZN8CWeather14ReleaseWeatherEv"); // CWeather::ReleaseWeather()
+WEAK void* stub_cheat_50(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_51(void*, void*, void*, void*, void*, void*) asm("_ZN8CWeather15ForceWeatherNowEs"); // CWeather::ForceWeatherNow(short)
+WEAK void* stub_cheat_51(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_52(void*, void*, void*, void*, void*, void*) asm("_ZN9CQuadBikeC1Eih"); // CQuadBike::CQuadBike(int, unsigned char)
+WEAK void* stub_cheat_52(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cheat_53(void*, void*, void*, void*, void*, void*) asm("_ZNK11CPedScanner20GetClosestPedInRangeEv"); // CPedScanner::GetClosestPedInRange() const
+WEAK void* stub_cheat_53(void*, void*, void*, void*, void*, void*) { return nullptr; }

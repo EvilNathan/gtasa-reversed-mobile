@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/Cheat.cpp
     source/game/Core/ControllerConfig.cpp
     source/game/Core/Camera.cpp
     source/game/Core/Streaming.cpp
@@ -71,6 +72,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_cheat tests/test_cheat.cpp)
+    target_link_libraries(test_cheat PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_cheat COMMAND test_cheat)
     add_executable(test_controller_config tests/test_controller_config.cpp)
     target_link_libraries(test_controller_config PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_controller_config COMMAND test_controller_config)

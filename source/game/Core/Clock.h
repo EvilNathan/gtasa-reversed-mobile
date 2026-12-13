@@ -17,10 +17,7 @@
 // External game globals/functions touched by CClock::Update.
 // Declared here until CCheat/CStats are reversed; m_aCheatsActive is
 // also defined in Clock.cpp so host tests can drive the cheat gates.
-class CCheat {
-public:
-    static uint8 m_aCheatsActive[111];  // libGTASA+0x9768E0, size 111
-};
+#include "Cheat.h" // CCheat::m_aCheatsActive
 
 #include "Stats.h" // CStats::IncrementStat (day rollover)
 

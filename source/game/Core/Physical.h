@@ -228,10 +228,7 @@ public:
     static int32 currArea; // 0xBC2418
 };
 
-class CCheat {
-public:
-    static uint8 m_aCheatsActive[]; // 0x9768E0
-};
+#include "Cheat.h" // CCheat
 
 CPed* FindPlayerPed(int32 player);       // 0x4EFAE0
 CVehicle* FindPlayerVehicle(int32 player, bool a); // 0x4EFDEC

@@ -25,7 +25,6 @@ uint8 CClock::ms_Stored_nGameClockMinutes = 0;
 uint16 CClock::ms_Stored_nGameClockSeconds = 0;
 uint8 CClock::bClockHasBeenStored = 0;
 
-uint8 CCheat::m_aCheatsActive[111] = {};
 
 namespace {
 

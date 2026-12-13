@@ -168,7 +168,7 @@ float CTimeCycle::GetAmbientGreen_BeforeBrightness() {
 float CTimeCycle::GetAmbientBlue_BeforeBrightness() { return 0.3f; }
 uint8 CTimeCycle::m_CurrentColours[0xA0];
 int32 CGame::currArea = 0;
-uint8 CCheat::m_aCheatsActive[0x60];
+// CCheat::m_aCheatsActive defined in Cheat.cpp (weak stub wins if not pulled)
 bool CPed::IsPlayer() const { return false; }
 void CPed::KillPedWithCar(CVehicle*, float, bool) {}
 void CObject::ObjectDamage(float, CVector*, CVector*, CEntity*,
