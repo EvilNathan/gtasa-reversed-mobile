@@ -6933,3 +6933,9 @@ extern "C" __attribute__((weak)) void* stub_wr__0(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_wr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wr_ batch (not yet reversed).
+
+// Weak externals for stub_fpr_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fpr__0(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleStandStill18ms_iStandStillTimeE");
+extern "C" __attribute__((weak)) void* stub_fpr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fpr__1(void*,void*,void*,void*,void*,void*) asm("_ZNK24CTaskComplexWalkRoundCar12GoingForDoorEv");
+extern "C" __attribute__((weak)) void* stub_fpr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
