@@ -5671,3 +5671,37 @@ extern "C" __attribute__((weak)) void* stub_evd__4(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_evd__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_evd__5(void*,void*,void*,void*,void*,void*) asm("_ZNK6CEvent7IsValidEP4CPed");
 extern "C" __attribute__((weak)) void* stub_evd__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_hud_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_hud__0(void*,void*,void*,void*,void*,void*) asm("_Z12emu_GammaSeth");
+extern "C" __attribute__((weak)) void* stub_hud__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CHoldEffect4DrawEv");
+extern "C" __attribute__((weak)) void* stub_hud__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__2(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts11bDisplayHudE");
+extern "C" __attribute__((weak)) void* stub_hud__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__3(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts12MessageWidthE");
+extern "C" __attribute__((weak)) void* stub_hud__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__4(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts13MessageCentreE");
+extern "C" __attribute__((weak)) void* stub_hud__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__5(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts14bDrawCrossHairE");
+extern "C" __attribute__((weak)) void* stub_hud__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__6(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts21bUseMessageFormattingE");
+extern "C" __attribute__((weak)) void* stub_hud__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__7(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts24bDrawSubtitlesBeforeFadeE");
+extern "C" __attribute__((weak)) void* stub_hud__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__8(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts26bDrawOddJobTitleBeforeFadeE");
+extern "C" __attribute__((weak)) void* stub_hud__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__9(void*,void*,void*,void*,void*,void*) asm("_ZN12CUserDisplay10OnscnTimerE");
+extern "C" __attribute__((weak)) void* stub_hud__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__10(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetButton4DrawEv");
+extern "C" __attribute__((weak)) void* stub_hud__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__11(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetHelpText10ClearQueueEb");
+extern "C" __attribute__((weak)) void* stub_hud__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__12(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetHelpText17AddMessageToQueueEPtbtffj");
+extern "C" __attribute__((weak)) void* stub_hud__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__13(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetHelpText7ProcessEv");
+extern "C" __attribute__((weak)) void* stub_hud__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__14(void*,void*,void*,void*,void*,void*) asm("_ZN7CSprite18RenderOneXLUSpriteEfffffhhhsfhhhff");
+extern "C" __attribute__((weak)) void* stub_hud__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hud__15(void*,void*,void*,void*,void*,void*) asm("gbCineyCamProcessedOnFrame");
+extern "C" __attribute__((weak)) void* stub_hud__15(void*,void*,void*,void*,void*,void*) { return nullptr; }

@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/Hud.cpp
     source/game/Events/EventDamage.cpp
     source/game/Task/TaskAttack.cpp
     source/game/Renderer/CustomCarEnvMapPipeline.cpp
@@ -132,6 +133,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_hud tests/test_hud.cpp)
+    target_link_libraries(test_hud PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hud COMMAND test_hud)
     add_executable(test_event_damage tests/test_event_damage.cpp)
     target_link_libraries(test_event_damage PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_damage COMMAND test_event_damage)
