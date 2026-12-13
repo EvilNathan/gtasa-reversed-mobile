@@ -2428,3 +2428,5 @@ WEAK void* stub_carctrl_64(void*, void*, void*, void*, void*, void*) asm("_ZNK16
 WEAK void* stub_carctrl_64(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_carctrl_65(void*, void*, void*, void*, void*, void*) asm("_ZNK8CVehicle23IsLawEnforcementVehicleEv"); // CVehicle::IsLawEnforcementVehicle() const
 WEAK void* stub_carctrl_65(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CPathFind batch.

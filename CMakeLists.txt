@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/PathFind.cpp
     source/game/Vehicles/CarCtrl.cpp
     source/game/Renderer/VisibilityPlugins.cpp
     source/game/Core/Cam.cpp
@@ -78,6 +79,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_path_find tests/test_path_find.cpp)
+    target_link_libraries(test_path_find PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_path_find COMMAND test_path_find)
     add_executable(test_car_ctrl tests/test_car_ctrl.cpp)
     target_link_libraries(test_car_ctrl PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_car_ctrl COMMAND test_car_ctrl)
