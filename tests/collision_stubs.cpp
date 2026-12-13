@@ -4002,3 +4002,89 @@ WEAK void* stub_aeps_5(void*, void*, void*, void*, void*, void*) { return nullpt
 WEAK void* stub_aeps_6(void*, void*, void*, void*, void*, void*) asm("_ZN19CPedGroupMembership9GetMemberEi"); // CPedGroupMembership::GetMember(int)
 WEAK void* stub_aeps_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_aeps_data_7[0x1000] asm("_ZN21CAEVehicleAudioEntity25s_pPlayerAttachedForRadioE"); // CAEVehicleAudioEntity::s_pPlayerAttachedForRadio
+
+// Weak externals added with CAEAudioHardware batch.
+WEAK void* stub_aehw_0(void*, void*, void*, void*, void*, void*) asm("_Z10OALServicev"); // OALService()
+WEAK void* stub_aehw_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_1(void*, void*, void*, void*, void*, void*) asm("_Z14OS_MutexCreatePKc"); // OS_MutexCreate(char const*)
+WEAK void* stub_aehw_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_2(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEAudioChannel11SetPositionEP7CVector"); // CAEAudioChannel::SetPosition(CVector*)
+WEAK void* stub_aehw_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_3(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEAudioChannel9SetVolumeEf"); // CAEAudioChannel::SetVolume(float)
+WEAK void* stub_aehw_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_4(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread10InitialiseEP19CAEStreamingChannel"); // CAEStreamThread::Initialise(CAEStreamingChannel*)
+WEAK void* stub_aehw_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_5(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread11WaitForExitEv"); // CAEStreamThread::WaitForExit()
+WEAK void* stub_aehw_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_6(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread16GetActiveTrackIDEv"); // CAEStreamThread::GetActiveTrackID()
+WEAK void* stub_aehw_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_7(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread16GetTrackLengthMsEv"); // CAEStreamThread::GetTrackLengthMs()
+WEAK void* stub_aehw_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_8(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread16GetTrackPlayTimeEv"); // CAEStreamThread::GetTrackPlayTime()
+WEAK void* stub_aehw_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_9(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread17GetPlayingTrackIDEv"); // CAEStreamThread::GetPlayingTrackID()
+WEAK void* stub_aehw_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_10(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread4StopEv"); // CAEStreamThread::Stop()
+WEAK void* stub_aehw_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_11(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread5CheckEv"); // CAEStreamThread::Check()
+WEAK void* stub_aehw_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_12(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread5StartEv"); // CAEStreamThread::Start()
+WEAK void* stub_aehw_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_13(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread9PlayTrackEjijcbb"); // CAEStreamThread::PlayTrack(unsigned int, int, unsigned int, char, bool, bool)
+WEAK void* stub_aehw_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_14(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThread9StopTrackEv"); // CAEStreamThread::StopTrack()
+WEAK void* stub_aehw_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_15(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThreadC1Ev"); // CAEStreamThread::CAEStreamThread()
+WEAK void* stub_aehw_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_16(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEStreamThreadD1Ev"); // CAEStreamThread::~CAEStreamThread()
+WEAK void* stub_aehw_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_17(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader10InitialiseEv"); // CAEMP3BankLoader::Initialise()
+WEAK void* stub_aehw_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_18(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader13GetLoopOffsetEts"); // CAEMP3BankLoader::GetLoopOffset(unsigned short, short)
+WEAK void* stub_aehw_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_19(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader13IsSoundLoadedEtts"); // CAEMP3BankLoader::IsSoundLoaded(unsigned short, unsigned short, short)
+WEAK void* stub_aehw_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_20(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader13LoadSoundBankEts"); // CAEMP3BankLoader::LoadSoundBank(unsigned short, short)
+WEAK void* stub_aehw_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_21(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader14GetSoundBufferEtsPt"); // CAEMP3BankLoader::GetSoundBuffer(unsigned short, short, unsigned short*)
+WEAK void* stub_aehw_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_22(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader16GetSoundHeadroomEts"); // CAEMP3BankLoader::GetSoundHeadroom(unsigned short, short)
+WEAK void* stub_aehw_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_23(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader17IsSoundBankLoadedEts"); // CAEMP3BankLoader::IsSoundBankLoaded(unsigned short, short)
+WEAK void* stub_aehw_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_24(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader21GetSoundLoadingStatusEtts"); // CAEMP3BankLoader::GetSoundLoadingStatus(unsigned short, unsigned short, short)
+WEAK void* stub_aehw_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_25(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader21UpdateVirtualChannelsEP23tVirtualChannelSettingsPsS2_"); // CAEMP3BankLoader::UpdateVirtualChannels(tVirtualChannelSettings*, short*, short*)
+WEAK void* stub_aehw_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_26(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader25GetSoundBankLoadingStatusEts"); // CAEMP3BankLoader::GetSoundBankLoadingStatus(unsigned short, short)
+WEAK void* stub_aehw_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_27(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader7ServiceEv"); // CAEMP3BankLoader::Service()
+WEAK void* stub_aehw_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_28(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoader9LoadSoundEtts"); // CAEMP3BankLoader::LoadSound(unsigned short, unsigned short, short)
+WEAK void* stub_aehw_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_29(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEMP3BankLoaderC1Ev"); // CAEMP3BankLoader::CAEMP3BankLoader()
+WEAK void* stub_aehw_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_30(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEStaticChannel14SetAudioBufferEP9OALBuffertsst"); // CAEStaticChannel::SetAudioBuffer(OALBuffer*, unsigned short, short, short, unsigned short)
+WEAK void* stub_aehw_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_31(void*, void*, void*, void*, void*, void*) asm("_ZN16CAEStaticChannelC1Etjt"); // CAEStaticChannel::CAEStaticChannel(unsigned short, unsigned int, unsigned short)
+WEAK void* stub_aehw_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_32(void*, void*, void*, void*, void*, void*) asm("_ZN17CAEMP3TrackLoader10InitialiseEv"); // CAEMP3TrackLoader::Initialise()
+WEAK void* stub_aehw_32(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_33(void*, void*, void*, void*, void*, void*) asm("_ZN17CAEMP3TrackLoaderC1Ev"); // CAEMP3TrackLoader::CAEMP3TrackLoader()
+WEAK void* stub_aehw_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_34(void*, void*, void*, void*, void*, void*) asm("_ZN17CAEMP3TrackLoaderD1Ev"); // CAEMP3TrackLoader::~CAEMP3TrackLoader()
+WEAK void* stub_aehw_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_35(void*, void*, void*, void*, void*, void*) asm("_ZN19CAESmoothFadeThread10InitialiseEv"); // CAESmoothFadeThread::Initialise()
+WEAK void* stub_aehw_35(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_36(void*, void*, void*, void*, void*, void*) asm("_ZN19CAESmoothFadeThread11WaitForExitEv"); // CAESmoothFadeThread::WaitForExit()
+WEAK void* stub_aehw_36(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_37(void*, void*, void*, void*, void*, void*) asm("_ZN19CAESmoothFadeThread4StopEv"); // CAESmoothFadeThread::Stop()
+WEAK void* stub_aehw_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_38(void*, void*, void*, void*, void*, void*) asm("_ZN19CAESmoothFadeThread5StartEv"); // CAESmoothFadeThread::Start()
+WEAK void* stub_aehw_38(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_39(void*, void*, void*, void*, void*, void*) asm("_ZN19CAEStreamingChannel10InitialiseEv"); // CAEStreamingChannel::Initialise()
+WEAK void* stub_aehw_39(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_40(void*, void*, void*, void*, void*, void*) asm("_ZN19CAEStreamingChannel9SetBassEQEaf"); // CAEStreamingChannel::SetBassEQ(signed char, float)
+WEAK void* stub_aehw_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_aehw_41(void*, void*, void*, void*, void*, void*) asm("_ZN19CAEStreamingChannelC1Et"); // CAEStreamingChannel::CAEStreamingChannel(unsigned short)
+WEAK void* stub_aehw_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
