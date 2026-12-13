@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/Population.cpp
     source/game/HUD/MenuManager.cpp
     source/game/Audio/AEAudioHardware.cpp
     source/game/Audio/AEPedSpeechAudioEntity.cpp
@@ -93,6 +94,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_population tests/test_population.cpp)
+    target_link_libraries(test_population PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_population COMMAND test_population)
     add_executable(test_menu_manager tests/test_menu_manager.cpp)
     target_link_libraries(test_menu_manager PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_menu_manager COMMAND test_menu_manager)

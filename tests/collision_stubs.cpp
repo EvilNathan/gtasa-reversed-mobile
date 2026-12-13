@@ -4213,3 +4213,67 @@ WEAK void* stub_menumgr_63(void*, void*, void*, void*, void*, void*) asm("_ZN9CS
 WEAK void* stub_menumgr_63(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_menumgr_64(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2dD1Ev"); // CSprite2d::~CSprite2d()
 WEAK void* stub_menumgr_64(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CPopulation batch.
+WEAK void* stub_pop_0(void*, void*, void*, void*, void*, void*) asm("_ZN10CCullZones9FewerPedsEv"); // CCullZones::FewerPeds()
+WEAK void* stub_pop_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pop_data_1[0x1000] asm("_ZN10CStreaming13ms_pedsLoadedE"); // CStreaming::ms_pedsLoaded
+WEAK void* stub_pop_2(void*, void*, void*, void*, void*, void*) asm("_ZN11CWaterLevel14CreateBeachToyERK7CVector9eBeachToy"); // CWaterLevel::CreateBeachToy(CVector const&, eBeachToy)
+WEAK void* stub_pop_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pop_data_3[0x1000] asm("_ZN12CAnimManager26ms_numAnimAssocDefinitionsE"); // CAnimManager::ms_numAnimAssocDefinitions
+WEAK void* stub_pop_4(void*, void*, void*, void*, void*, void*) asm("_ZN12CCivilianPedC1E8ePedTypej"); // CCivilianPed::CCivilianPed(ePedType, unsigned int)
+WEAK void* stub_pop_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_5(void*, void*, void*, void*, void*, void*) asm("_ZN13CEmergencyPedC1Ejj"); // CEmergencyPed::CEmergencyPed(unsigned int, unsigned int)
+WEAK void* stub_pop_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_6(void*, void*, void*, void*, void*, void*) asm("_ZN13CEventSexyPedC1EP4CPed"); // CEventSexyPed::CEventSexyPed(CPed*)
+WEAK void* stub_pop_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_7(void*, void*, void*, void*, void*, void*) asm("_ZN13CEventSexyPedD1Ev"); // CEventSexyPed::~CEventSexyPed()
+WEAK void* stub_pop_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_8(void*, void*, void*, void*, void*, void*) asm("_ZN13CPedPlacement21IsPositionClearForPedERK7CVectorfiPP7CEntityhhh"); // CPedPlacement::IsPositionClearForPed(CVector const&, float, int, CEntity**, unsigned char, unsigned char, unsigned char)
+WEAK void* stub_pop_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_9(void*, void*, void*, void*, void*, void*) asm("_ZN15CEventAttractorC1EP9C2dEffectP7CEntityh"); // CEventAttractor::CEventAttractor(C2dEffect*, CEntity*, unsigned char)
+WEAK void* stub_pop_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_10(void*, void*, void*, void*, void*, void*) asm("_ZN15CEventAttractorD1Ev"); // CEventAttractor::~CEventAttractor()
+WEAK void* stub_pop_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pop_data_11[0x1000] asm("_ZN15CPedGroupPlacer14ms_maxGangSizeE"); // CPedGroupPlacer::ms_maxGangSize
+WEAK alignas(16) char stub_pop_data_12[0x1000] asm("_ZN15CPedGroupPlacer14ms_minGangSizeE"); // CPedGroupPlacer::ms_minGangSize
+WEAK alignas(16) char stub_pop_data_13[0x1000] asm("_ZN18CTaskComplexWander16ms_fTargetRadiusE"); // CTaskComplexWander::ms_fTargetRadius
+WEAK void* stub_pop_14(void*, void*, void*, void*, void*, void*) asm("_ZN18CTaskComplexWanderC2Eihbf"); // CTaskComplexWander::CTaskComplexWander(int, unsigned char, bool, float)
+WEAK void* stub_pop_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_15(void*, void*, void*, void*, void*, void*) asm("_ZN20CPedAttractorManager25HasQueueTailArrivedAtSlotEPK9C2dEffectPK7CEntity"); // CPedAttractorManager::HasQueueTailArrivedAtSlot(C2dEffect const*, CEntity const*)
+WEAK void* stub_pop_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_16(void*, void*, void*, void*, void*, void*) asm("_ZN20CTaskComplexSunbathe11CanSunbatheEv"); // CTaskComplexSunbathe::CanSunbathe()
+WEAK void* stub_pop_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_17(void*, void*, void*, void*, void*, void*) asm("_ZN20CTaskComplexSunbatheC1EP7CObjectb"); // CTaskComplexSunbathe::CTaskComplexSunbathe(CObject*, bool)
+WEAK void* stub_pop_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_18(void*, void*, void*, void*, void*, void*) asm("_ZN22CPedAttractorPedPlacer16PlacePedAtEffectERK9C2dEffectP7CEntityP4CPedf"); // CPedAttractorPedPlacer::PlacePedAtEffect(C2dEffect const&, CEntity*, CPed*, float)
+WEAK void* stub_pop_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_19(void*, void*, void*, void*, void*, void*) asm("_ZN22CTaskComplexBeInCoupleC1EP4CPedhhhf"); // CTaskComplexBeInCouple::CTaskComplexBeInCouple(CPed*, unsigned char, unsigned char, unsigned char, float)
+WEAK void* stub_pop_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pop_data_20[0x1000] asm("_ZN35CTaskComplexFollowLeaderInFormation10ms_offsetsE"); // CTaskComplexFollowLeaderInFormation::ms_offsets
+WEAK void* stub_pop_21(void*, void*, void*, void*, void*, void*) asm("_ZN4CPeddlEPvm"); // CPed::operator delete(void*, unsigned long)
+WEAK void* stub_pop_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_22(void*, void*, void*, void*, void*, void*) asm("_ZN5CTaskdlEPvm"); // CTask::operator delete(void*, unsigned long)
+WEAK void* stub_pop_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_23(void*, void*, void*, void*, void*, void*) asm("_ZN6CGangs18ChooseGangPedModelEs"); // CGangs::ChooseGangPedModel(short)
+WEAK void* stub_pop_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pop_data_24[0x1000] asm("_ZN6CGangs4GangE"); // CGangs::Gang
+WEAK void* stub_pop_25(void*, void*, void*, void*, void*, void*) asm("_ZN7CCopPedC1E8eCopType"); // CCopPed::CCopPed(eCopType)
+WEAK void* stub_pop_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_26(void*, void*, void*, void*, void*, void*) asm("_ZN7CObjectdlEPvm"); // CObject::operator delete(void*, unsigned long)
+WEAK void* stub_pop_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pop_data_27[0x1000] asm("_ZN8CCarCtrl13NumParkedCarsE"); // CCarCtrl::NumParkedCars
+WEAK alignas(16) char stub_pop_data_28[0x1000] asm("_ZN8CCarCtrl13NumRandomCarsE"); // CCarCtrl::NumRandomCars
+WEAK alignas(16) char stub_pop_data_29[0x1000] asm("_ZN8CCarCtrl14NumMissionCarsE"); // CCarCtrl::NumMissionCars
+WEAK alignas(16) char stub_pop_data_30[0x1000] asm("_ZN8CCarCtrl20MaxNumberOfCarsInUseE"); // CCarCtrl::MaxNumberOfCarsInUse
+WEAK void* stub_pop_31(void*, void*, void*, void*, void*, void*) asm("_ZN8CVehicledlEPvm"); // CVehicle::operator delete(void*, unsigned long)
+WEAK void* stub_pop_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_32(void*, void*, void*, void*, void*, void*) asm("_ZN9CPopCycle14FindNewPedTypeEP8ePedTypePibb"); // CPopCycle::FindNewPedType(ePedType*, int*, bool, bool)
+WEAK void* stub_pop_32(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pop_data_33[0x1000] asm("_ZN9CPopCycle14m_NumCops_PedsE"); // CPopCycle::m_NumCops_Peds
+WEAK alignas(16) char stub_pop_data_34[0x1000] asm("_ZN9CPopCycle15m_NumGangs_PedsE"); // CPopCycle::m_NumGangs_Peds
+WEAK alignas(16) char stub_pop_data_35[0x1000] asm("_ZN9CPopCycle15m_NumOther_PedsE"); // CPopCycle::m_NumOther_Peds
+WEAK void* stub_pop_36(void*, void*, void*, void*, void*, void*) asm("_ZN9CPopCycle28PedIsAcceptableInCurrentZoneEi"); // CPopCycle::PedIsAcceptableInCurrentZone(int)
+WEAK void* stub_pop_36(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pop_37(void*, void*, void*, void*, void*, void*) asm("_ZNK15CPedGroupPlacer10PlaceGroupE8ePedTypeiRK7CVectori"); // CPedGroupPlacer::PlaceGroup(ePedType, int, CVector const&, int) const
+WEAK void* stub_pop_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
