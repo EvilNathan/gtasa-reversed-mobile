@@ -117,3 +117,17 @@ _ZNK10CColSphere13IntersectEdgeERK7CVectorS2_RS0_S3_,reversed,source/game/Collis
 _ZNK10CColSphere14IntersectPointERK7CVector,reversed,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A5010; quirks kept; host tests pass; device A/B pending
 _ZNK10CColSphere15IntersectSphereERKS_,reversed,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A504C; quirks kept; host tests pass; device A/B pending
 _ZN8CColDisk3SetEfRK7CVectorS2_fhhh,reversed,source/game/Collision/ColPrimitives.cpp; arm64 disasm 0x3A5090; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequenceC1Ev,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x463E30; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequenceC2Ev,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x463E30; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequenceD1Ev,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x463E44; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequenceD2Ev,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x463E44; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequence7SetNameEPKc,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x463E5C; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequence10SetBoneTagEi,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x463E84; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequence11GetDataSizeEb,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x463EA0; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequence12SetNumFramesEibbPh,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x463EDC; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequence21RemoveQuaternionFlipsEv,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x463F74; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequence10UncompressEPh,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x464014; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequence22RemoveUncompressedDataEPh,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x464250; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequence17CompressKeyframesEPh,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x464260; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequence10MoveMemoryEv,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x464428; quirks kept; host tests pass; device A/B pending
+_ZN18CAnimBlendSequence5PrintEv,reversed,source/game/Animation/AnimBlendSequence.cpp; arm64 disasm 0x464474; quirks kept; host tests pass; device A/B pending
