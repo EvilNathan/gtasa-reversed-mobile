@@ -2,6 +2,8 @@
 
 #include "../../core/Types.h"
 
+class CMatrix;
+
 // CVector — first reversed class (Core/Math).
 //
 // Layout from DWARF in the target build: three floats, 12 bytes.
@@ -23,6 +25,13 @@ public:
     // untouched (disassembly 0x539108 / 0x539158).
     void Normalise();
     float NormaliseAndMag();
+
+    // Maths/Vector.cpp: *this = matrix * vec (with translation),
+    // resp. 3x3 only. Disassembly 0x538F80 / 0x538FFC; vec is read
+    // per component, so aliasing *this with vec is NOT safe in the
+    // original (x is stored before y/z are computed from vec).
+    void FromMultiply(const CMatrix& matrix, const CVector& vec);
+    void FromMultiply3X3(const CMatrix& matrix, const CVector& vec);
 };
 
 VALIDATE_SIZE(CVector, 0xC);
