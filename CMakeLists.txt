@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/CustomBuildingDNPipeline.cpp
     source/game/Renderer/TextureDatabaseRuntime.cpp
     source/game/Core/GameLogic.cpp
     source/game/Renderer/Shadows.cpp
@@ -125,6 +126,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_custom_building_dn_pipeline tests/test_custom_building_dn_pipeline.cpp)
+    target_link_libraries(test_custom_building_dn_pipeline PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_custom_building_dn_pipeline COMMAND test_custom_building_dn_pipeline)
     add_executable(test_texture_database_runtime tests/test_texture_database_runtime.cpp)
     target_link_libraries(test_texture_database_runtime PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_texture_database_runtime COMMAND test_texture_database_runtime)

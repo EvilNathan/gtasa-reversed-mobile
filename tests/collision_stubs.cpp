@@ -5509,3 +5509,85 @@ extern "C" __attribute__((weak)) void* stub_tdb_14(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_tdb_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tdb_15(void*,void*,void*,void*,void*,void*) asm("pumpHack");
 extern "C" __attribute__((weak)) void* stub_tdb_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_cbdn batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_cbdn_0(void*,void*,void*,void*,void*,void*) asm("MatFXMaterialDataOffset");
+extern "C" __attribute__((weak)) void* stub_cbdn_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_1(void*,void*,void*,void*,void*,void*) asm("RwHackNoCompressedTexCoords");
+extern "C" __attribute__((weak)) void* stub_cbdn_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_2(void*,void*,void*,void*,void*,void*) asm("_Z13RwStreamWriteP8RwStreamPKvj");
+extern "C" __attribute__((weak)) void* stub_cbdn_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_3(void*,void*,void*,void*,void*,void*) asm("_Z13SetPipelineIDP8RpAtomicj");
+extern "C" __attribute__((weak)) void* stub_cbdn_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_4(void*,void*,void*,void*,void*,void*) asm("_Z13emu_SetEnvMapPvfi");
+extern "C" __attribute__((weak)) void* stub_cbdn_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_5(void*,void*,void*,void*,void*,void*) asm("_Z13emu_glDisablej");
+extern "C" __attribute__((weak)) void* stub_cbdn_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_6(void*,void*,void*,void*,void*,void*) asm("_Z14RxPipelineLockP10RxPipeline");
+extern "C" __attribute__((weak)) void* stub_cbdn_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_7(void*,void*,void*,void*,void*,void*) asm("_Z14emu_glColor4fvPKf");
+extern "C" __attribute__((weak)) void* stub_cbdn_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_8(void*,void*,void*,void*,void*,void*) asm("_Z15emu_ArraysResetv");
+extern "C" __attribute__((weak)) void* stub_cbdn_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_9(void*,void*,void*,void*,void*,void*) asm("_Z15emu_ArraysStorehh");
+extern "C" __attribute__((weak)) void* stub_cbdn_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_10(void*,void*,void*,void*,void*,void*) asm("_Z15emu_ResetEnvMapv");
+extern "C" __attribute__((weak)) void* stub_cbdn_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_11(void*,void*,void*,void*,void*,void*) asm("_Z15emu_glPopMatrixv");
+extern "C" __attribute__((weak)) void* stub_cbdn_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_12(void*,void*,void*,void*,void*,void*) asm("_Z16RxPipelineCreatev");
+extern "C" __attribute__((weak)) void* stub_cbdn_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_13(void*,void*,void*,void*,void*,void*) asm("_Z16emu_ArraysDeletey");
+extern "C" __attribute__((weak)) void* stub_cbdn_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_14(void*,void*,void*,void*,void*,void*) asm("_Z16emu_ArraysVertexPvjjj");
+extern "C" __attribute__((weak)) void* stub_cbdn_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_15(void*,void*,void*,void*,void*,void*) asm("_Z16emu_glMatrixModej");
+extern "C" __attribute__((weak)) void* stub_cbdn_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_16(void*,void*,void*,void*,void*,void*) asm("_Z16emu_glPushMatrixv");
+extern "C" __attribute__((weak)) void* stub_cbdn_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_17(void*,void*,void*,void*,void*,void*) asm("_Z17emu_ArraysIndicesPvjj");
+extern "C" __attribute__((weak)) void* stub_cbdn_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_18(void*,void*,void*,void*,void*,void*) asm("_Z18RxLockedPipeUnlockP10RxPipeline");
+extern "C" __attribute__((weak)) void* stub_cbdn_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_19(void*,void*,void*,void*,void*,void*) asm("_Z18_rxPipelineDestroyP10RxPipeline");
+extern "C" __attribute__((weak)) void* stub_cbdn_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_20(void*,void*,void*,void*,void*,void*) asm("_Z18emu_glLoadIdentityv");
+extern "C" __attribute__((weak)) void* stub_cbdn_20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_21(void*,void*,void*,void*,void*,void*) asm("_Z22_rwOpenGLApplyRwMatrixP11RwMatrixTag");
+extern "C" __attribute__((weak)) void* stub_cbdn_21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_22(void*,void*,void*,void*,void*,void*) asm("_Z22emu_ArraysVertexAttribjijhi");
+extern "C" __attribute__((weak)) void* stub_cbdn_22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_23(void*,void*,void*,void*,void*,void*) asm("_Z23RxLockedPipeAddFragmentP10RxPipelinePjP16RxNodeDefinitionz");
+extern "C" __attribute__((weak)) void* stub_cbdn_23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_24(void*,void*,void*,void*,void*,void*) asm("_Z23_rwOpenGLSetRenderState13RwRenderStatePv");
+extern "C" __attribute__((weak)) void* stub_cbdn_24(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_25(void*,void*,void*,void*,void*,void*) asm("_Z24RpGeometryRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE");
+extern "C" __attribute__((weak)) void* stub_cbdn_25(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_26(void*,void*,void*,void*,void*,void*) asm("_Z24RxPipelineFindNodeByNameP10RxPipelinePKcP14RxPipelineNodePi");
+extern "C" __attribute__((weak)) void* stub_cbdn_26(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_27(void*,void*,void*,void*,void*,void*) asm("_Z24emu_SetSecondVertexColorhf");
+extern "C" __attribute__((weak)) void* stub_cbdn_27(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_28(void*,void*,void*,void*,void*,void*) asm("_Z25RpMatFXMaterialGetEffectsPK10RpMaterial");
+extern "C" __attribute__((weak)) void* stub_cbdn_28(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_29(void*,void*,void*,void*,void*,void*) asm("_Z30RpGeometryRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE");
+extern "C" __attribute__((weak)) void* stub_cbdn_29(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_30(void*,void*,void*,void*,void*,void*) asm("_Z31_rwOpenGLSetRenderStateNoExtras13RwRenderStatePv");
+extern "C" __attribute__((weak)) void* stub_cbdn_30(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_31(void*,void*,void*,void*,void*,void*) asm("_Z33RxOpenGLAllInOneSetRenderCallBackP14RxPipelineNodePFvP10RwResEntryPvhjE");
+extern "C" __attribute__((weak)) void* stub_cbdn_31(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_32(void*,void*,void*,void*,void*,void*) asm("_Z35RxOpenGLAllInOneSetInstanceCallBackP14RxPipelineNodePFiPvP24RxOpenGLMeshInstanceDataiiE");
+extern "C" __attribute__((weak)) void* stub_cbdn_32(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_33(void*,void*,void*,void*,void*,void*) asm("_Z36_rwOpenGLLightsSetMaterialPropertiesPK10RpMaterialj");
+extern "C" __attribute__((weak)) void* stub_cbdn_33(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_34(void*,void*,void*,void*,void*,void*) asm("_Z39RxNodeDefinitionGetOpenGLAtomicAllInOnev");
+extern "C" __attribute__((weak)) void* stub_cbdn_34(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_35(void*,void*,void*,void*,void*,void*) asm("_Z42_rxOpenGLAllInOneAtomicInstanceVertexArrayP24RxOpenGLMeshInstanceDataPK8RpAtomicPK10RpGeometry14RpGeometryFlagiiPhP6RwRGBASA_");
+extern "C" __attribute__((weak)) void* stub_cbdn_35(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_36(void*,void*,void*,void*,void*,void*) asm("_ZN24CCustomCarEnvMapPipeline21ms_envMapPluginOffsetE");
+extern "C" __attribute__((weak)) void* stub_cbdn_36(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_37(void*,void*,void*,void*,void*,void*) asm("_ZN24CCustomCarEnvMapPipeline37DuplicateCustomEnvMapPipeMaterialDataEPP28CustomEnvMapPipeMaterialData");
+extern "C" __attribute__((weak)) void* stub_cbdn_37(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_38(void*,void*,void*,void*,void*,void*) asm("_ZN24RxOpenGLMeshInstanceData10DrawStoredEv");
+extern "C" __attribute__((weak)) void* stub_cbdn_38(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cbdn_39(void*,void*,void*,void*,void*,void*) asm("_ZN8CMirrors10reflBufferE");
+extern "C" __attribute__((weak)) void* stub_cbdn_39(void*,void*,void*,void*,void*,void*) { return nullptr; }
