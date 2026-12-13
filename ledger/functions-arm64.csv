@@ -4136,7 +4136,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x352A10,8,_Z17UseHiDetailPlayerv,UseHiDetailPlayer(),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x352A18,564,_Z14AddAmazonFilesb,AddAmazonFiles(bool),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x352C4C,440,_Z14DownloadThreadPv,DownloadThread(void*),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x352E04,380,_ZN10MobileMenu14UpdateDownloadEib,"MobileMenu::UpdateDownload(int, bool)",MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x352E04,380,_ZN10MobileMenu14UpdateDownloadEib,"MobileMenu::UpdateDownload(int, bool)",MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x352E04; quirks kept per worker report; host tests pass; device A/B pending
 0x352F80,212,_Z13StartDownloadi,StartDownload(int),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x353054,228,_Z19ProcessDataDownloadv,ProcessDataDownload(),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x353138,72,_Z12MenuToScreenRK9CVector2D,MenuToScreen(CVector2D const&),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
@@ -4176,56 +4176,56 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x354390,316,_ZN10MenuScreen10DrawSpriteEP9RwTextureP9CVector2DS3_P5CRGBAb,"MenuScreen::DrawSprite(RwTexture*, CVector2D*, CVector2D*, CRGBA*, bool)",MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x3544CC,28,_ZN10MenuScreen6RenderEi,MenuScreen::Render(int),MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x3544E8,272,_ZN10MenuScreen10PushScreenEPS_b,"MenuScreen::PushScreen(MenuScreen*, bool)",MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x3545F8,228,_ZN10MobileMenu9AddScreenEP10MenuScreenb,"MobileMenu::AddScreen(MenuScreen*, bool)",MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x3545F8,228,_ZN10MobileMenu9AddScreenEP10MenuScreenb,"MobileMenu::AddScreen(MenuScreen*, bool)",MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x3545F8; quirks kept per worker report; host tests pass; device A/B pending
 0x3546DC,92,_ZN10MenuScreen9PopScreenEb,MenuScreen::PopScreen(bool),MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x354738,288,_ZN10MobileMenu15RemoveTopScreenEbb,"MobileMenu::RemoveTopScreen(bool, bool)",MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x354738,288,_ZN10MobileMenu15RemoveTopScreenEbb,"MobileMenu::RemoveTopScreen(bool, bool)",MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x354738; quirks kept per worker report; host tests pass; device A/B pending
 0x354858,196,_ZN10MenuScreen8DrawQuadE9CVector2DS0_P5CRGBA,"MenuScreen::DrawQuad(CVector2D, CVector2D, CRGBA*)",MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x35491C,276,_ZN10MobileMenu8DrawQuadE9CVector2DS0_P5CRGBA,"MobileMenu::DrawQuad(CVector2D, CVector2D, CRGBA*)",MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x35491C,276,_ZN10MobileMenu8DrawQuadE9CVector2DS0_P5CRGBA,"MobileMenu::DrawQuad(CVector2D, CVector2D, CRGBA*)",MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x35491C; quirks kept per worker report; host tests pass; device A/B pending
 0x354A30,324,_ZN10MenuScreen8DrawQuadE9CVector2DS0_5CRGBA,"MenuScreen::DrawQuad(CVector2D, CVector2D, CRGBA)",MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x354B74,304,_ZN10MenuScreen8DrawQuadEP9CVector2DP5CRGBA,"MenuScreen::DrawQuad(CVector2D*, CRGBA*)",MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x354CA4,256,_ZN10MobileMenu8DrawQuadEP9CVector2DP5CRGBA,"MobileMenu::DrawQuad(CVector2D*, CRGBA*)",MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x354DA4,288,_ZN10MobileMenu10DrawSpriteEP9RwTextureP9CVector2DS3_P5CRGBA,"MobileMenu::DrawSprite(RwTexture*, CVector2D*, CVector2D*, CRGBA*)",MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x354EC4,304,_ZN10MobileMenu10DrawSpriteEP9RwTexture5CRGBA9CVector2DS3_S3_S3_,"MobileMenu::DrawSprite(RwTexture*, CRGBA, CVector2D, CVector2D, CVector2D, CVector2D)",MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x354CA4,256,_ZN10MobileMenu8DrawQuadEP9CVector2DP5CRGBA,"MobileMenu::DrawQuad(CVector2D*, CRGBA*)",MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x354CA4; quirks kept per worker report; host tests pass; device A/B pending
+0x354DA4,288,_ZN10MobileMenu10DrawSpriteEP9RwTextureP9CVector2DS3_P5CRGBA,"MobileMenu::DrawSprite(RwTexture*, CVector2D*, CVector2D*, CRGBA*)",MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x354DA4; quirks kept per worker report; host tests pass; device A/B pending
+0x354EC4,304,_ZN10MobileMenu10DrawSpriteEP9RwTexture5CRGBA9CVector2DS3_S3_S3_,"MobileMenu::DrawSprite(RwTexture*, CRGBA, CVector2D, CVector2D, CVector2D, CVector2D)",MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x354EC4; quirks kept per worker report; host tests pass; device A/B pending
 0x354FF4,336,_ZN10MenuScreen10DrawSpriteEP9RwTexture5CRGBA9CVector2DS3_b,"MenuScreen::DrawSprite(RwTexture*, CRGBA, CVector2D, CVector2D, bool)",MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x355144,280,_ZN10MobileMenu10DrawSpriteEP9RwTexture5CRGBA9CVector2DS3_,"MobileMenu::DrawSprite(RwTexture*, CRGBA, CVector2D, CVector2D)",MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x355144,280,_ZN10MobileMenu10DrawSpriteEP9RwTexture5CRGBA9CVector2DS3_,"MobileMenu::DrawSprite(RwTexture*, CRGBA, CVector2D, CVector2D)",MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x355144; quirks kept per worker report; host tests pass; device A/B pending
 0x35525C,156,_ZN10MenuScreen12DoesTextWrapEPti9CVector2D,"MenuScreen::DoesTextWrap(unsigned short*, int, CVector2D)",MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x3552F8,688,_ZN10MenuScreen14DrawTextDirectEPt9TextAligni5CRGBAb9CVector2DS3_bPi,"MenuScreen::DrawTextDirect(unsigned short*, TextAlign, int, CRGBA, bool, CVector2D, CVector2D, bool, int*)",MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x3555A8,52,_ZN10MenuScreen8DrawTextEPt9TextAligni5CRGBAb9CVector2DS3_b,"MenuScreen::DrawText(unsigned short*, TextAlign, int, CRGBA, bool, CVector2D, CVector2D, bool)",MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x3555DC,1312,_ZN10MenuScreen10DrawSliderE9CVector2DS0_fbhb,"MenuScreen::DrawSlider(CVector2D, CVector2D, float, bool, unsigned char, bool)",MenuScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x355AFC,80,_ZN10MenuScreen6OnBackEv,MenuScreen::OnBack(),MenuScreen,Library/CRT,library,unmapped,,AndNSight/C:/Projects/OSWrapper/OS_BASE/LIB/LIBArray.h,
 0x355B4C,40,_Z11IsCloudSloti,IsCloudSlot(int),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x355B74,412,_ZN10MobileMenu10InitializeEv,MobileMenu::Initialize(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x355D10,40,_ZN10MobileMenu12CalcBGUVSizeEv,MobileMenu::CalcBGUVSize(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x355D38,112,_ZN10MobileMenu17GetRandomBGCoordsEv,MobileMenu::GetRandomBGCoords(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x355DA8,84,_ZN10MobileMenuC1Ev,MobileMenu::MobileMenu(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x355DA8,84,_ZN10MobileMenuC2Ev,MobileMenu::MobileMenu(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x355DFC,2588,_ZN10MobileMenu6RenderEv,MobileMenu::Render(),MobileMenu,HUD/UI,game,hooked-in-samptest,app/src/main/cpp/samp/game/hooks.cpp,FrontEnd/MobileMenu.cpp,
-0x356818,200,_ZN10MobileMenu15PrepareToRenderEv,MobileMenu::PrepareToRender(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x3568E0,64,_ZN10MobileMenu13ClampBGCoordsER9CVector2D,MobileMenu::ClampBGCoords(CVector2D&),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x356920,288,_ZN10MobileMenu14ProcessPendingEv,MobileMenu::ProcessPending(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x356A40,60,_ZN10MobileMenu13PopAllScreensEv,MobileMenu::PopAllScreens(),MobileMenu,HUD/UI,game,wrapper-known,app/src/main/cpp/samp/game/gamesettings.cpp,FrontEnd/MobileMenu.cpp,
-0x356A7C,1716,_ZN10MobileMenu6UpdateEv,MobileMenu::Update(),MobileMenu,HUD/UI,game,wrapper-known,app/src/main/cpp/samp/game/game.cpp,FrontEnd/MobileMenu.cpp,
-0x357130,228,_ZN10MobileMenu12InitForPauseEv,MobileMenu::InitForPause(),MobileMenu,HUD/UI,game,hooked-in-samptest,app/src/main/cpp/samp/game/hooks.cpp,FrontEnd/MobileMenu.cpp,
-0x357214,16,_ZN10MobileMenu16IsMainMenuScreenEv,MobileMenu::IsMainMenuScreen(),MobileMenu,Library/CRT,library,unmapped,,AndNSight/C:/Projects/OSWrapper/OS_BASE/LIB/LIBArray.h,
-0x357224,120,_ZN10MobileMenu4ExitEv,MobileMenu::Exit(),MobileMenu,HUD/UI,game,wrapper-known,app/src/main/cpp/samp/game/gamesettings.cpp,FrontEnd/MobileMenu.cpp,
-0x35729C,592,_ZN10MobileMenu4LoadEv,MobileMenu::Load(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x3574EC,156,_ZN10MobileMenu6UnloadEv,MobileMenu::Unload(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x357588,104,_ZN10MobileMenu12InitForTitleEv,MobileMenu::InitForTitle(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x3575F0,72,_ZN10MobileMenu15InitForDownloadEv,MobileMenu::InitForDownload(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x357638,200,_ZN10MobileMenu16InitForSignedOutEv,MobileMenu::InitForSignedOut(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x357700,260,_ZN10MobileMenu11InitForSaveEv,MobileMenu::InitForSave(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x355B74,412,_ZN10MobileMenu10InitializeEv,MobileMenu::Initialize(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x355B74; quirks kept per worker report; host tests pass; device A/B pending
+0x355D10,40,_ZN10MobileMenu12CalcBGUVSizeEv,MobileMenu::CalcBGUVSize(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x355D10; quirks kept per worker report; host tests pass; device A/B pending
+0x355D38,112,_ZN10MobileMenu17GetRandomBGCoordsEv,MobileMenu::GetRandomBGCoords(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x355D38; quirks kept per worker report; host tests pass; device A/B pending
+0x355DA8,84,_ZN10MobileMenuC1Ev,MobileMenu::MobileMenu(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x355DA8; quirks kept per worker report; host tests pass; device A/B pending
+0x355DA8,84,_ZN10MobileMenuC2Ev,MobileMenu::MobileMenu(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x355DA8; quirks kept per worker report; host tests pass; device A/B pending
+0x355DFC,2588,_ZN10MobileMenu6RenderEv,MobileMenu::Render(),MobileMenu,HUD/UI,game,reversed,app/src/main/cpp/samp/game/hooks.cpp,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x355DFC; quirks kept per worker report; host tests pass; device A/B pending
+0x356818,200,_ZN10MobileMenu15PrepareToRenderEv,MobileMenu::PrepareToRender(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x356818; quirks kept per worker report; host tests pass; device A/B pending
+0x3568E0,64,_ZN10MobileMenu13ClampBGCoordsER9CVector2D,MobileMenu::ClampBGCoords(CVector2D&),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x3568E0; quirks kept per worker report; host tests pass; device A/B pending
+0x356920,288,_ZN10MobileMenu14ProcessPendingEv,MobileMenu::ProcessPending(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x356920; quirks kept per worker report; host tests pass; device A/B pending
+0x356A40,60,_ZN10MobileMenu13PopAllScreensEv,MobileMenu::PopAllScreens(),MobileMenu,HUD/UI,game,reversed,app/src/main/cpp/samp/game/gamesettings.cpp,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x356A40; quirks kept per worker report; host tests pass; device A/B pending
+0x356A7C,1716,_ZN10MobileMenu6UpdateEv,MobileMenu::Update(),MobileMenu,HUD/UI,game,reversed,app/src/main/cpp/samp/game/game.cpp,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x356A7C; quirks kept per worker report; host tests pass; device A/B pending
+0x357130,228,_ZN10MobileMenu12InitForPauseEv,MobileMenu::InitForPause(),MobileMenu,HUD/UI,game,reversed,app/src/main/cpp/samp/game/hooks.cpp,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357130; quirks kept per worker report; host tests pass; device A/B pending
+0x357214,16,_ZN10MobileMenu16IsMainMenuScreenEv,MobileMenu::IsMainMenuScreen(),MobileMenu,Library/CRT,library,reversed,,AndNSight/C:/Projects/OSWrapper/OS_BASE/LIB/LIBArray.h,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357214; quirks kept per worker report; host tests pass; device A/B pending
+0x357224,120,_ZN10MobileMenu4ExitEv,MobileMenu::Exit(),MobileMenu,HUD/UI,game,reversed,app/src/main/cpp/samp/game/gamesettings.cpp,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357224; quirks kept per worker report; host tests pass; device A/B pending
+0x35729C,592,_ZN10MobileMenu4LoadEv,MobileMenu::Load(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x35729C; quirks kept per worker report; host tests pass; device A/B pending
+0x3574EC,156,_ZN10MobileMenu6UnloadEv,MobileMenu::Unload(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x3574EC; quirks kept per worker report; host tests pass; device A/B pending
+0x357588,104,_ZN10MobileMenu12InitForTitleEv,MobileMenu::InitForTitle(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357588; quirks kept per worker report; host tests pass; device A/B pending
+0x3575F0,72,_ZN10MobileMenu15InitForDownloadEv,MobileMenu::InitForDownload(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x3575F0; quirks kept per worker report; host tests pass; device A/B pending
+0x357638,200,_ZN10MobileMenu16InitForSignedOutEv,MobileMenu::InitForSignedOut(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357638; quirks kept per worker report; host tests pass; device A/B pending
+0x357700,260,_ZN10MobileMenu11InitForSaveEv,MobileMenu::InitForSave(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357700; quirks kept per worker report; host tests pass; device A/B pending
 0x357804,28,_Z24Menu_RetryMissionWrappedPv,Menu_RetryMissionWrapped(void*),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x357820,16,_Z21Menu_DontRetryMissionPv,Menu_DontRetryMission(void*),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x357830,260,_ZN10MobileMenu12InitForRetryEv,MobileMenu::InitForRetry(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x357830,260,_ZN10MobileMenu12InitForRetryEv,MobileMenu::InitForRetry(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357830; quirks kept per worker report; host tests pass; device A/B pending
 0x357934,12,_Z17Menu_LoadFailedOKPv,Menu_LoadFailedOK(void*),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x357940,192,_ZN10MobileMenu10LoadFailedEv,MobileMenu::LoadFailed(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x357940,192,_ZN10MobileMenu10LoadFailedEv,MobileMenu::LoadFailed(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357940; quirks kept per worker report; host tests pass; device A/B pending
 0x357A00,4,_Z17Menu_SaveFailedOKPv,Menu_SaveFailedOK(void*),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x357A04,188,_ZN10MobileMenu10SaveFailedEv,MobileMenu::SaveFailed(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x357A04,188,_ZN10MobileMenu10SaveFailedEv,MobileMenu::SaveFailed(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357A04; quirks kept per worker report; host tests pass; device A/B pending
 0x357AC0,52,_Z13Menu_RateGamePv,Menu_RateGame(void*),,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x357AF4,280,_ZN10MobileMenu10InitForNagEv,MobileMenu::InitForNag(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x357AF4,280,_ZN10MobileMenu10InitForNagEv,MobileMenu::InitForNag(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357AF4; quirks kept per worker report; host tests pass; device A/B pending
 0x357C0C,68,_Z7SetVertiffffRK5CRGBA,"SetVert(int, float, float, float, float, CRGBA const&)",,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x357C50,16,_ZL11OnSelectKeyP12SelectScreeni,"OnSelectKey(SelectScreen*, int)",,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x357C60,52,_ZN10MobileMenuD2Ev,MobileMenu::~MobileMenu(),MobileMenu,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/FrontEnd/MobileMenu.h,
+0x357C60,52,_ZN10MobileMenuD2Ev,MobileMenu::~MobileMenu(),MobileMenu,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/FrontEnd/MobileMenu.h,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x357C60; quirks kept per worker report; host tests pass; device A/B pending
 0x357C94,376,_ZN14DownloadScreenC2Ev,DownloadScreen::DownloadScreen(),DownloadScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x357E0C,4,_ZN10MenuScreen11GainedFocusEv,MenuScreen::GainedFocus(),MenuScreen,Mobile UI,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/FrontEnd/MobileMenu.h,
 0x357E10,4,_ZN10MenuScreen17SetPreviousScreenEPS_,MenuScreen::SetPreviousScreen(MenuScreen*),MenuScreen,Mobile UI,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/FrontEnd/MobileMenu.h,
@@ -4409,7 +4409,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x367770,560,_ZN11YesNoScreen6RenderEi,YesNoScreen::Render(int),YesNoScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x3679A0,112,_ZN8OkScreen6OkFuncEP12SelectScreeni,"OkScreen::OkFunc(SelectScreen*, int)",OkScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x367A10,36,_ZN8OkScreenD0Ev,OkScreen::~OkScreen(),OkScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x367A34,12,_ZN10MobileMenu12InitGameVarsEv,MobileMenu::InitGameVars(),MobileMenu,HUD/UI,game,unmapped,,FrontEnd/MobileMenuImpl.cpp,
+0x367A34,12,_ZN10MobileMenu12InitGameVarsEv,MobileMenu::InitGameVars(),MobileMenu,HUD/UI,game,reversed,,FrontEnd/MobileMenuImpl.cpp,source/game/HUD/MobileMenu.cpp; arm64 disasm 0x367A34; quirks kept per worker report; host tests pass; device A/B pending
 0x367A40,224,_Z26SettingsBeforeStartingGamev,SettingsBeforeStartingGame(),,HUD/UI,game,unmapped,,FrontEnd/MobileMenuImpl.cpp,
 0x367B20,128,_Z16SendLanguageToSCv,SendLanguageToSC(),,HUD/UI,game,unmapped,,FrontEnd/MobileMenuImpl.cpp,
 0x367BA0,208,_Z18Menu_ApplyLanguagev,Menu_ApplyLanguage(),,HUD/UI,game,wrapper-known,app/src/main/cpp/samp/game/gamesettings.cpp,FrontEnd/MobileMenuImpl.cpp,

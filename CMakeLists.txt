@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/MobileMenu.cpp
     source/game/Task/TaskCarUtils.cpp
     source/game/Core/Renderer.cpp
     source/game/Core/Shopping.cpp
@@ -117,6 +118,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_mobile_menu tests/test_mobile_menu.cpp)
+    target_link_libraries(test_mobile_menu PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mobile_menu COMMAND test_mobile_menu)
     add_executable(test_car_enter_exit tests/test_car_enter_exit.cpp)
     target_link_libraries(test_car_enter_exit PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_car_enter_exit COMMAND test_car_enter_exit)
