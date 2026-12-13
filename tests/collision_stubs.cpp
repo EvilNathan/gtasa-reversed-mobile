@@ -3937,3 +3937,53 @@ WEAK void* stub_pedintel_27(void*, void*, void*, void*, void*, void*) asm("_ZNK1
 WEAK void* stub_pedintel_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_28(void*, void*, void*, void*, void*, void*) asm("_ZNK13CAcquaintance16GetAcquaintancesEi"); // CAcquaintance::GetAcquaintances(int) const
 WEAK void* stub_pedintel_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CRadar batch.
+WEAK void* stub_radar_0(void*, void*, void*, void*, void*, void*) asm("_Z17FindPlayerHeadingi"); // FindPlayerHeading(int)
+WEAK void* stub_radar_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_1(void*, void*, void*, void*, void*, void*) asm("_Z29FindPlayerCentreOfWorldForMapi"); // FindPlayerCentreOfWorldForMap(int)
+WEAK void* stub_radar_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_2(void*, void*, void*, void*, void*, void*) asm("_ZN10C3dMarkers14PlaceMarkerSetEmtR7CVectorfhhhhtfs"); // C3dMarkers::PlaceMarkerSet(unsigned long, unsigned short, CVector&, float, unsigned char, unsigned char, unsigned char, unsigned char, unsigned short, float, short)
+WEAK void* stub_radar_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_3(void*, void*, void*, void*, void*, void*) asm("_ZN10C3dMarkers15PlaceMarkerConeEmR7CVectorfhhhhtfsh"); // C3dMarkers::PlaceMarkerCone(unsigned long, CVector&, float, unsigned char, unsigned char, unsigned char, unsigned char, unsigned short, float, short, unsigned char)
+WEAK void* stub_radar_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_radar_data_4[0x1000] asm("_ZN10C3dMarkers16COLMISSIONMARKERE"); // C3dMarkers::COLMISSIONMARKER
+WEAK void* stub_radar_5(void*, void*, void*, void*, void*, void*) asm("_ZN10CEntryExit33GetPositionRelativeToOutsideWorldER7CVector"); // CEntryExit::GetPositionRelativeToOutsideWorld(CVector&)
+WEAK void* stub_radar_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_6(void*, void*, void*, void*, void*, void*) asm("_ZN10CPlayerPed8IsHiddenEv"); // CPlayerPed::IsHidden()
+WEAK void* stub_radar_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_7(void*, void*, void*, void*, void*, void*) asm("_ZN11CHudColours12GetIntColourEh"); // CHudColours::GetIntColour(unsigned char)
+WEAK void* stub_radar_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_8(void*, void*, void*, void*, void*, void*) asm("_ZN11CPlayerInfo20IsPlayerInRemoteModeEv"); // CPlayerInfo::IsPlayerInRemoteMode()
+WEAK void* stub_radar_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_radar_data_9[0x1000] asm("_ZN11CTheScripts14RadarZoomValueE"); // CTheScripts::RadarZoomValue
+WEAK alignas(16) char stub_radar_data_10[0x1000] asm("_ZN11CTheScripts18bPlayerIsOffTheMapE"); // CTheScripts::bPlayerIsOffTheMap
+WEAK alignas(16) char stub_radar_data_11[0x1000] asm("_ZN11CTheScripts22ScriptSearchLightArrayE"); // CTheScripts::ScriptSearchLightArray
+WEAK alignas(16) char stub_radar_data_12[0x1000] asm("_ZN11CTheScripts23HideAllFrontEndMapBlipsE"); // CTheScripts::HideAllFrontEndMapBlips
+WEAK alignas(16) char stub_radar_data_13[0x1000] asm("_ZN11CTheScripts24RadarShowBlipOnAllLevelsE"); // CTheScripts::RadarShowBlipOnAllLevels
+WEAK alignas(16) char stub_radar_data_14[0x1000] asm("_ZN19CGenericGameStorage26m_currentSlotVersionNumberE"); // CGenericGameStorage::m_currentSlotVersionNumber
+WEAK alignas(16) char stub_radar_data_15[0x1000] asm("_ZN6CTimer31m_snTimeInMillisecondsPauseModeE"); // CTimer::m_snTimeInMillisecondsPauseMode
+WEAK void* stub_radar_16(void*, void*, void*, void*, void*, void*) asm("_ZN8CPickups20GetActualPickupIndexEi"); // CPickups::GetActualPickupIndex(int)
+WEAK void* stub_radar_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_radar_data_17[0x1000] asm("_ZN9CGangWars15bGangWarsActiveE"); // CGangWars::bGangWarsActive
+WEAK void* stub_radar_18(void*, void*, void*, void*, void*, void*) asm("_ZN9CGangWars26CanPlayerStartAGangWarHereEPv"); // CGangWars::CanPlayerStartAGangWarHere(void*)
+WEAK void* stub_radar_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_19(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d10SetTextureEPc"); // CSprite2d::SetTexture(char*)
+WEAK void* stub_radar_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_radar_data_20[0x1000] asm("_ZN9CSprite2d11NearScreenZE"); // CSprite2d::NearScreenZ
+WEAK void* stub_radar_21(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d11SetVerticesERK5CRectRK5CRGBAS5_S5_S5_"); // CSprite2d::SetVertices(CRect const&, CRGBA const&, CRGBA const&, CRGBA const&, CRGBA const&)
+WEAK void* stub_radar_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_22(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d11SetVerticesEiPfS0_RK5CRGBA"); // CSprite2d::SetVertices(int, float*, float*, CRGBA const&)
+WEAK void* stub_radar_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_23(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d13Draw2DPolygonEffffffffRK5CRGBA"); // CSprite2d::Draw2DPolygon(float, float, float, float, float, float, float, float, CRGBA const&)
+WEAK void* stub_radar_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_24(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d15SetMaskVerticesEiPff"); // CSprite2d::SetMaskVertices(int, float*, float)
+WEAK void* stub_radar_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_radar_25(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d20DrawCircleAtNearClipERK9CVector2DfRK5CRGBAi"); // CSprite2d::DrawCircleAtNearClip(CVector2D const&, float, CRGBA const&, int)
+WEAK void* stub_radar_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_radar_data_26[0x1000] asm("_ZN9CTheZones13ZoneInfoArrayE"); // CTheZones::ZoneInfoArray
+WEAK alignas(16) char stub_radar_data_27[0x1000] asm("_ZN9CTheZones13ZonesRevealedE"); // CTheZones::ZonesRevealed
+WEAK alignas(16) char stub_radar_data_28[0x1000] asm("_ZN9CTheZones19NavigationZoneArrayE"); // CTheZones::NavigationZoneArray
+WEAK alignas(16) char stub_radar_data_29[0x1000] asm("_ZN9CTheZones28TotalNumberOfNavigationZonesE"); // CTheZones::TotalNumberOfNavigationZones
+WEAK void* stub_radar_30(void*, void*, void*, void*, void*, void*) asm("_ZN9CTheZones30GetCurrentZoneLockedOrUnlockedEff"); // CTheZones::GetCurrentZoneLockedOrUnlocked(float, float)
+WEAK void* stub_radar_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
