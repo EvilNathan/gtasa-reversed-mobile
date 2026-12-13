@@ -5993,3 +5993,45 @@ extern "C" __attribute__((weak)) void* stub_plane__4(void*,void*,void*,void*,voi
 // Weak externals for stub_ms_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_ms__0(void*,void*,void*,void*,void*,void*) asm("IsDownloadBack");
 extern "C" __attribute__((weak)) void* stub_ms__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ug_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ug__0(void*,void*,void*,void*,void*,void*) asm("ARM_IK_AIM_BLEND_TIME");
+extern "C" __attribute__((weak)) void* stub_ug__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__1(void*,void*,void*,void*,void*,void*) asm("ARM_IK_AIM_RATE");
+extern "C" __attribute__((weak)) void* stub_ug__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__2(void*,void*,void*,void*,void*,void*) asm("USE_GUN_REQ_PISTOL_WHIP_ANGLE_TAN");
+extern "C" __attribute__((weak)) void* stub_ug__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__3(void*,void*,void*,void*,void*,void*) asm("USE_GUN_REQ_PISTOL_WHIP_RANGE");
+extern "C" __attribute__((weak)) void* stub_ug__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__4(void*,void*,void*,void*,void*,void*) asm("UseDataFence");
+extern "C" __attribute__((weak)) void* stub_ug__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__5(void*,void*,void*,void*,void*,void*) asm("_Z12AddDataFencev");
+extern "C" __attribute__((weak)) void* stub_ug__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__6(void*,void*,void*,void*,void*,void*) asm("_Z14GettPoolObjRefP7CObject");
+extern "C" __attribute__((weak)) void* stub_ug__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__7(void*,void*,void*,void*,void*,void*) asm("_Z14GettPoolPedRefP4CPed");
+extern "C" __attribute__((weak)) void* stub_ug__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__8(void*,void*,void*,void*,void*,void*) asm("_Z18GettPoolVehicleRefP8CVehicle");
+extern "C" __attribute__((weak)) void* stub_ug__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__9(void*,void*,void*,void*,void*,void*) asm("_Z19ClassSerializeErrorii");
+extern "C" __attribute__((weak)) void* stub_ug__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__10(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleDuck13ForceStopMoveEv");
+extern "C" __attribute__((weak)) void* stub_ug__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__11(void*,void*,void*,void*,void*,void*) asm("_ZN16CTaskSimpleFight12m_aHitOffsetE");
+extern "C" __attribute__((weak)) void* stub_ug__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__12(void*,void*,void*,void*,void*,void*) asm("_ZN16IKChainManager_c11AbortLookAtEP4CPedi");
+extern "C" __attribute__((weak)) void* stub_ug__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__13(void*,void*,void*,void*,void*,void*) asm("_ZN16IKChainManager_c13AbortPointArmEiP4CPedi");
+extern "C" __attribute__((weak)) void* stub_ug__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__14(void*,void*,void*,void*,void*,void*) asm("_ZN16IKChainManager_c13IsArmPointingEiP4CPed");
+extern "C" __attribute__((weak)) void* stub_ug__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__15(void*,void*,void*,void*,void*,void*) asm("_ZN16IKChainManager_c14IsFacingTargetEP4CPedi");
+extern "C" __attribute__((weak)) void* stub_ug__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__16(void*,void*,void*,void*,void*,void*) asm("_ZN16IKChainManager_c8PointArmEPciP4CPedP7CEntityiP5RwV3dfif");
+extern "C" __attribute__((weak)) void* stub_ug__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__17(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK17RotateTorsoForArmERK7CVector");
+extern "C" __attribute__((weak)) void* stub_ug__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__18(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK18PointGunAtPositionERK7CVectorf");
+extern "C" __attribute__((weak)) void* stub_ug__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ug__19(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK19PointGunInDirectionEffbf");
+extern "C" __attribute__((weak)) void* stub_ug__19(void*,void*,void*,void*,void*,void*) { return nullptr; }

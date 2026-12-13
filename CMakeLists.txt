@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleUseGun.cpp
     source/game/HUD/MenuScreen.cpp
     source/game/Vehicles/Plane.cpp
     source/game/Vehicles/Heli.cpp
@@ -143,6 +144,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_use_gun tests/test_task_simple_use_gun.cpp)
+    target_link_libraries(test_task_simple_use_gun PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_use_gun COMMAND test_task_simple_use_gun)
     add_executable(test_menu_screen tests/test_menu_screen.cpp)
     target_link_libraries(test_menu_screen PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_menu_screen COMMAND test_menu_screen)
