@@ -7005,3 +7005,15 @@ extern "C" __attribute__((weak)) void* stub_swim__0(void*,void*,void*,void*,void
 // Weak externals for stub_bn_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_bn__0(void*,void*,void*,void*,void*,void*) asm("_Z21RtQuatSetupSlerpCacheP6RtQuatS0_P16RtQuatSlerpCache");
 extern "C" __attribute__((weak)) void* stub_bn__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gl_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_gl__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CPedGroups10GetGroupIdEP9CPedGroup");
+extern "C" __attribute__((weak)) void* stub_gl__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl__1(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexWanderGang11CanJoinGangEv");
+extern "C" __attribute__((weak)) void* stub_gl__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl__2(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexWanderGang19GetDistanceSqToNodeEP4CPed");
+extern "C" __attribute__((weak)) void* stub_gl__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl__3(void*,void*,void*,void*,void*,void*) asm("_ZN30CTaskComplexPlayHandSignalAnimC1E11AnimationIdf");
+extern "C" __attribute__((weak)) void* stub_gl__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gl__4(void*,void*,void*,void*,void*,void*) asm("_ZN9CPedGroup18GetClosestGroupPedEP4CPedPf");
+extern "C" __attribute__((weak)) void* stub_gl__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
