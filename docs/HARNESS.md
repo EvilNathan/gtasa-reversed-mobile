@@ -45,8 +45,9 @@ jujur, jangan jadwalkan check-in lanjutan.
    kompilasi arm64 bersih.
 5. Naikkan status ke `reversed` di `ledger/status-overrides.csv`
    dengan catatan bukti (alamat disassembly), regenerasi ledger.
-6. Commit + push (akun gh EvilNathan, kembalikan aktif ke
-   NathanKanaeru sesudahnya). Laporan singkat: class, jumlah fungsi,
+6. Commit + push dengan identitas EvilNathan <egaaziaa@gmail.com>
+   (perintah Farhan 2026-12-13 18:06 WIB; akun gh switch EvilNathan
+   untuk push, kembalikan aktif ke NathanKanaeru sesudahnya). Laporan singkat: class, jumlah fungsi,
    total reversed/16.157, commit.
 
 Kalau batch gagal di tengah: jangan push setengah jadi ke main;
