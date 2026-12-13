@@ -7029,3 +7029,9 @@ extern "C" __attribute__((weak)) void* stub_aew__1(void*,void*,void*,void*,void*
 // Weak externals for stub_qt_ batch (not yet reversed).
 
 // Weak externals for stub_fagu_ batch (not yet reversed).
+
+// Weak externals for stub_wrc_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wrc__0(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleStandStill10ProcessPedEP4CPed");
+extern "C" __attribute__((weak)) void* stub_wrc__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wrc__1(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleStandStillD1Ev");
+extern "C" __attribute__((weak)) void* stub_wrc__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
