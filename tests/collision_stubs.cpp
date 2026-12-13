@@ -6947,3 +6947,13 @@ extern "C" __attribute__((weak)) void* stub_aop__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_aop__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_aop__2(void*,void*,void*,void*,void*,void*) asm("_ZN29CPedPotentialCollisionScanner20ms_fPedAvoidDistanceE");
 extern "C" __attribute__((weak)) void* stub_aop__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_jp_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_jp__0(void*,void*,void*,void*,void*,void*) asm("JETPACK_POS_OFFSET");
+extern "C" __attribute__((weak)) void* stub_jp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_jp__1(void*,void*,void*,void*,void*,void*) asm("JETPACK_ROT_AXIS");
+extern "C" __attribute__((weak)) void* stub_jp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_jp__2(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskSimplePlayerOnFoot19ProcessPlayerWeaponEP10CPlayerPed");
+extern "C" __attribute__((weak)) void* stub_jp__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_jp__3(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK7ZaxisIKE");
+extern "C" __attribute__((weak)) void* stub_jp__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
