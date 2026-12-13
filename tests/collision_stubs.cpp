@@ -4705,3 +4705,47 @@ extern "C" __attribute__((weak)) void* stub_pe_29(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pe_29(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pe_30(void*,void*,void*,void*,void*,void*) asm("ldexpf");
 extern "C" __attribute__((weak)) void* stub_pe_30(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for CFont batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_font_0(void*,void*,void*,void*,void*,void*) asm("GLOBAL_FONT_SCALE");
+extern "C" __attribute__((weak)) void* stub_font_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_1(void*,void*,void*,void*,void*,void*) asm("HudColour");
+extern "C" __attribute__((weak)) void* stub_font_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_2(void*,void*,void*,void*,void*,void*) asm("IsInitialized");
+extern "C" __attribute__((weak)) void* stub_font_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_3(void*,void*,void*,void*,void*,void*) asm("IsJapanese");
+extern "C" __attribute__((weak)) void* stub_font_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_4(void*,void*,void*,void*,void*,void*) asm("JMet");
+extern "C" __attribute__((weak)) void* stub_font_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_5(void*,void*,void*,void*,void*,void*) asm("JPNIndexPunct");
+extern "C" __attribute__((weak)) void* stub_font_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_6(void*,void*,void*,void*,void*,void*) asm("_Z11ReadMetFilePci");
+extern "C" __attribute__((weak)) void* stub_font_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_7(void*,void*,void*,void*,void*,void*) asm("_Z16GetJapaneseWidthtb");
+extern "C" __attribute__((weak)) void* stub_font_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_8(void*,void*,void*,void*,void*,void*) asm("_ZN11CHudColours6GetRGBEhh");
+extern "C" __attribute__((weak)) void* stub_font_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_9(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts14IntroTextLinesE");
+extern "C" __attribute__((weak)) void* stub_font_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_10(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts31NumberOfIntroTextLinesThisFrameE");
+extern "C" __attribute__((weak)) void* stub_font_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_11(void*,void*,void*,void*,void*,void*) asm("_ZN5CRGBAC1Ev");
+extern "C" __attribute__((weak)) void* stub_font_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_12(void*,void*,void*,void*,void*,void*) asm("_ZN7CSprite16InitSpriteBufferEv");
+extern "C" __attribute__((weak)) void* stub_font_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_13(void*,void*,void*,void*,void*,void*) asm("_ZN7CSprite17FlushSpriteBufferEv");
+extern "C" __attribute__((weak)) void* stub_font_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_14(void*,void*,void*,void*,void*,void*) asm("_ZN9CSprite2d11AddToBufferERK5CRectRK5CRGBAffffffff");
+extern "C" __attribute__((weak)) void* stub_font_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_15(void*,void*,void*,void*,void*,void*) asm("_ZN9CSprite2d14SetRenderStateEv");
+extern "C" __attribute__((weak)) void* stub_font_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_16(void*,void*,void*,void*,void*,void*) asm("_ZN9CSprite2d18RenderVertexBufferEv");
+extern "C" __attribute__((weak)) void* stub_font_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_17(void*,void*,void*,void*,void*,void*) asm("_ZN9CTxdStore13RemoveTxdSlotEi");
+extern "C" __attribute__((weak)) void* stub_font_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_18(void*,void*,void*,void*,void*,void*) asm("foreign_table");
+extern "C" __attribute__((weak)) void* stub_font_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_19(void*,void*,void*,void*,void*,void*) asm("jCount");
+extern "C" __attribute__((weak)) void* stub_font_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_font_20(void*,void*,void*,void*,void*,void*) asm("numOfPunctIndexes");
+extern "C" __attribute__((weak)) void* stub_font_20(void*,void*,void*,void*,void*,void*) { return nullptr; }

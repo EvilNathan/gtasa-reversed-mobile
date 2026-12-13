@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/Font.cpp
     source/game/Renderer/PostEffects.cpp
     source/game/Core/WaterLevel.cpp
     source/game/Vehicles/Train.cpp
@@ -100,6 +101,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_font tests/test_font.cpp)
+    target_link_libraries(test_font PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_font COMMAND test_font)
     add_executable(test_post_effects tests/test_post_effects.cpp)
     target_link_libraries(test_post_effects PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_post_effects COMMAND test_post_effects)
