@@ -56,18 +56,7 @@ struct CCompressedAnimBlendKeyFrameNoTrans {
 VALIDATE_SIZE(CCompressedAnimBlendKeyFrameNoTrans, 0xA);
 VALIDATE_OFFSET(CCompressedAnimBlendKeyFrameNoTrans, m_fDeltaTime, 0x8);
 
-// External dependency, not yet reversed in this repo: CMemoryMgr
-// (RwStuff/MemoryMgr.cpp). Declared here only so this class links;
-// move to its own header when that class is reversed.
-//   Malloc     _ZN10CMemoryMgr6MallocEm    @ 0x6F7A68
-//   Free       _ZN10CMemoryMgr4FreeEPv      @ 0x6F7A64
-//   MoveMemory _ZN10CMemoryMgr10MoveMemoryEPv @ 0x6F7C90
-class CMemoryMgr {
-public:
-    static void* Malloc(unsigned long size);
-    static void Free(void* ptr);
-    static void* MoveMemory(void* ptr);
-};
+#include "../Core/MemoryMgr.h" // CMemoryMgr (not yet reversed)
 
 // CAnimBlendSequence — Animation/AnimBlendSequence.cpp in the
 // original (DWARF decl AnimBlendSequence.h:30, size 0x10). All 14

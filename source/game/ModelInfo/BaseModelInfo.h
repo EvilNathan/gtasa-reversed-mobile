@@ -18,9 +18,6 @@
 // (46 ledger symbols). Status: reversed, NOT yet verified on
 // device (see ledger).
 //
-// RpAnimBlend.h is deliberately not included: it (via
-// AnimBlendSequence.h) and ColModel.h both define CMemoryMgr, so
-// the two headers cannot coexist in one TU yet (dedupe pending).
 // RpAtomic/RwFrame stay incomplete here; the .cpp touches them at
 // their DWARF offsets (frame +0x08, geometry +0x30).
 //

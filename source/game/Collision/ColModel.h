@@ -21,15 +21,9 @@ using CollisionFloat = float;
 // External dependencies, not yet reversed in this repo; declared here
 // only so these classes link. Move to their own headers when those
 // classes are reversed (dedupe against AnimBlendSequence.h's copy).
-//   CMemoryMgr::Malloc _ZN10CMemoryMgr6MallocEm @ 0x6F7A68
-//   CMemoryMgr::Free   _ZN10CMemoryMgr4FreeEPv  @ 0x6F7A64
 //   CrossProduct _Z12CrossProductRK7CVectorS1_ @ 0x538EC4
 //     TERAMATI: standard a x b (Maths.cpp).
-class CMemoryMgr {
-public:
-    static void* Malloc(unsigned long size);
-    static void Free(void* ptr);
-};
+#include "../Core/MemoryMgr.h" // CMemoryMgr (not yet reversed)
 
 class CCollisionData;
 // CCollision itself lives in Collision.h (reversed); includers that
