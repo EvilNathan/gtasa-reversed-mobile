@@ -6853,3 +6853,9 @@ extern "C" __attribute__((weak)) void* stub_clouds__10(void*,void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_clouds__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_cz_ batch (not yet reversed).
+
+// Weak externals for stub_hidk_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_hidk__0(void*,void*,void*,void*,void*,void*) asm("_ZN4CHID14m_MappingPairsE");
+extern "C" __attribute__((weak)) void* stub_hidk__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hidk__1(void*,void*,void*,void*,void*,void*) asm("_ZN6CCheat15m_bShowMappingsE");
+extern "C" __attribute__((weak)) void* stub_hidk__1(void*,void*,void*,void*,void*,void*) { return nullptr; }

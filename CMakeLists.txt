@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/HIDKeyboard.cpp
     source/game/Renderer/CullZones.cpp
     source/game/Renderer/Clouds.cpp
     source/game/Task/TaskSimpleHoldEntity.cpp
@@ -175,6 +176,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_hid_keyboard tests/test_hid_keyboard.cpp)
+    target_link_libraries(test_hid_keyboard PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_keyboard COMMAND test_hid_keyboard)
     add_executable(test_cull_zones tests/test_cull_zones.cpp)
     target_link_libraries(test_cull_zones PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_cull_zones COMMAND test_cull_zones)
