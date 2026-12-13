@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Fx/FxManager.cpp
     source/game/Control/EntryExitManager.cpp
     source/game/Renderer/PlantMgr.cpp
     source/game/Core/MemoryMgr.cpp
@@ -138,6 +139,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_fx_manager tests/test_fx_manager.cpp)
+    target_link_libraries(test_fx_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_manager COMMAND test_fx_manager)
     add_executable(test_entry_exit_manager tests/test_entry_exit_manager.cpp)
     target_link_libraries(test_entry_exit_manager PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_entry_exit_manager COMMAND test_entry_exit_manager)

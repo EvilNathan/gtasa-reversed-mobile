@@ -5905,3 +5905,43 @@ extern "C" __attribute__((weak)) void* stub_ee__7(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ee__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ee__8(void*,void*,void*,void*,void*,void*) asm("_ZN13CQuadTreeNode14GetAllMatchingERK9CVector2DR18CPtrListSingleLink");
 extern "C" __attribute__((weak)) void* stub_ee__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_fxm_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fxm__0(void*,void*,void*,void*,void*,void*) asm("_Z8OpenFilePKcS0_");
+extern "C" __attribute__((weak)) void* stub_fxm__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__1(void*,void*,void*,void*,void*,void*) asm("_Z8ReadLineyPci");
+extern "C" __attribute__((weak)) void* stub_fxm__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__2(void*,void*,void*,void*,void*,void*) asm("_Z9CloseFiley");
+extern "C" __attribute__((weak)) void* stub_fxm__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__3(void*,void*,void*,void*,void*,void*) asm("_ZN10ListItem_cC1Ev");
+extern "C" __attribute__((weak)) void* stub_fxm__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__4(void*,void*,void*,void*,void*,void*) asm("_ZN12FxSystemBP_c17FreePrtFromSystemEP10FxSystem_c");
+extern "C" __attribute__((weak)) void* stub_fxm__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__5(void*,void*,void*,void*,void*,void*) asm("_ZN12FxSystemBP_c4LoadEPcyi");
+extern "C" __attribute__((weak)) void* stub_fxm__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__6(void*,void*,void*,void*,void*,void*) asm("_ZN12FxSystemBP_c6RenderEP8RwCamerafh");
+extern "C" __attribute__((weak)) void* stub_fxm__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__7(void*,void*,void*,void*,void*,void*) asm("_ZN12FxSystemBP_c6UpdateEf");
+extern "C" __attribute__((weak)) void* stub_fxm__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__8(void*,void*,void*,void*,void*,void*) asm("_ZN12FxSystemBP_cC1Ev");
+extern "C" __attribute__((weak)) void* stub_fxm__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__9(void*,void*,void*,void*,void*,void*) asm("_ZN12FxSystemBP_cnwEm");
+extern "C" __attribute__((weak)) void* stub_fxm__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__10(void*,void*,void*,void*,void*,void*) asm("_ZN14FxEmitterPrt_cnaEm");
+extern "C" __attribute__((weak)) void* stub_fxm__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__11(void*,void*,void*,void*,void*,void*) asm("_ZN14FxMemoryPool_c4ExitEv");
+extern "C" __attribute__((weak)) void* stub_fxm__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__12(void*,void*,void*,void*,void*,void*) asm("_ZN14FxMemoryPool_c4InitEv");
+extern "C" __attribute__((weak)) void* stub_fxm__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__13(void*,void*,void*,void*,void*,void*) asm("_ZN14FxMemoryPool_c5ResetEv");
+extern "C" __attribute__((weak)) void* stub_fxm__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__14(void*,void*,void*,void*,void*,void*) asm("_ZN14FxMemoryPool_c8OptimiseEv");
+extern "C" __attribute__((weak)) void* stub_fxm__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__15(void*,void*,void*,void*,void*,void*) asm("_ZN14FxMemoryPool_cC1Ev");
+extern "C" __attribute__((weak)) void* stub_fxm__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__16(void*,void*,void*,void*,void*,void*) asm("_ZN14FxMemoryPool_cD1Ev");
+extern "C" __attribute__((weak)) void* stub_fxm__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__17(void*,void*,void*,void*,void*,void*) asm("_ZN15FxFrustumInfo_cC1Ev");
+extern "C" __attribute__((weak)) void* stub_fxm__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxm__18(void*,void*,void*,void*,void*,void*) asm("_ZN6List_c13GetItemOffsetEhi");
+extern "C" __attribute__((weak)) void* stub_fxm__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
