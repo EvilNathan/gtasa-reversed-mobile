@@ -5049,3 +5049,43 @@ extern "C" __attribute__((weak)) void* stub_hid_11(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_hid_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_hid_12(void*,void*,void*,void*,void*,void*) asm("_ZN23CHIDJoystickIOSExtendedC1EPKc");
 extern "C" __attribute__((weak)) void* stub_hid_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gar batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_gar_0(void*,void*,void*,void*,void*,void*) asm("_Z36DestroyVehicleAndDriverAndPassengersP8CVehicle");
+extern "C" __attribute__((weak)) void* stub_gar_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_1(void*,void*,void*,void*,void*,void*) asm("_ZN10CStoredCar10RestoreCarEv");
+extern "C" __attribute__((weak)) void* stub_gar_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_2(void*,void*,void*,void*,void*,void*) asm("_ZN10CStoredCar8StoreCarEP8CVehicle");
+extern "C" __attribute__((weak)) void* stub_gar_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_3(void*,void*,void*,void*,void*,void*) asm("_ZN11CPlayerInfo24CancelPlayerEnteringCarsEP8CVehicle");
+extern "C" __attribute__((weak)) void* stub_gar_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_4(void*,void*,void*,void*,void*,void*) asm("_ZN18CAEDoorAudioEntity13AddAudioEventEiR7CVectorff");
+extern "C" __attribute__((weak)) void* stub_gar_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_5(void*,void*,void*,void*,void*,void*) asm("_ZN7CWanted29ClearWantedLevelAndGoOnParoleEv");
+extern "C" __attribute__((weak)) void* stub_gar_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_6(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages10NoRespraysE");
+extern "C" __attribute__((weak)) void* stub_gar_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_7(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages12BombsAreFreeE");
+extern "C" __attribute__((weak)) void* stub_gar_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_8(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages14MessageEndTimeE");
+extern "C" __attribute__((weak)) void* stub_gar_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_9(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages15MessageIDStringE");
+extern "C" __attribute__((weak)) void* stub_gar_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_10(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages15RespraysAreFreeE");
+extern "C" __attribute__((weak)) void* stub_gar_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_11(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages16MessageStartTimeE");
+extern "C" __attribute__((weak)) void* stub_gar_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_12(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages16aCarsInSafeHouseE");
+extern "C" __attribute__((weak)) void* stub_gar_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_13(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages19LastTimeHelpMessageE");
+extern "C" __attribute__((weak)) void* stub_gar_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_14(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages19bCamShouldBeOutsideE");
+extern "C" __attribute__((weak)) void* stub_gar_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_15(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages21LastGaragePlayerWasInE");
+extern "C" __attribute__((weak)) void* stub_gar_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_16(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages21MessageNumberInStringE");
+extern "C" __attribute__((weak)) void* stub_gar_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_17(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages22MessageNumberInString2E");
+extern "C" __attribute__((weak)) void* stub_gar_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gar_18(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages24CountCarsInHideoutGarageEh");
+extern "C" __attribute__((weak)) void* stub_gar_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
