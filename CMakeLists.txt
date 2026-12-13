@@ -12,6 +12,7 @@ add_library(gtarev STATIC
     source/hook/InlineHookArm64.cpp
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
+    source/game/Maths/Quaternion.cpp
 )
 target_include_directories(gtarev PUBLIC source)
 
