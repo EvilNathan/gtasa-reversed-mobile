@@ -5475,3 +5475,37 @@ extern "C" __attribute__((weak)) void* stub_gl_20(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_gl_20(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gl_21(void*,void*,void*,void*,void*,void*) asm("gbLARiots");
 extern "C" __attribute__((weak)) void* stub_gl_21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_tdb batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_tdb_0(void*,void*,void*,void*,void*,void*) asm("RasterExtOffset");
+extern "C" __attribute__((weak)) void* stub_tdb_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_1(void*,void*,void*,void*,void*,void*) asm("_Z10HashStringPKc");
+extern "C" __attribute__((weak)) void* stub_tdb_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_2(void*,void*,void*,void*,void*,void*) asm("_Z13RLEDecompressPhjPKhjj");
+extern "C" __attribute__((weak)) void* stub_tdb_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_3(void*,void*,void*,void*,void*,void*) asm("_Z17TextureAnnihilateP9RwTexture");
+extern "C" __attribute__((weak)) void* stub_tdb_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_4(void*,void*,void*,void*,void*,void*) asm("_Z17UseHiDetailPlayerv");
+extern "C" __attribute__((weak)) void* stub_tdb_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_5(void*,void*,void*,void*,void*,void*) asm("_ZN10EntryIndex4sortEPKvS1_");
+extern "C" __attribute__((weak)) void* stub_tdb_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_6(void*,void*,void*,void*,void*,void*) asm("_ZN15TextureDatabase10LoadThumbsE21TextureDatabaseFormatb");
+extern "C" __attribute__((weak)) void* stub_tdb_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_7(void*,void*,void*,void*,void*,void*) asm("_ZN15TextureDatabase11LoadEntriesEbb");
+extern "C" __attribute__((weak)) void* stub_tdb_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_8(void*,void*,void*,void*,void*,void*) asm("_ZN15TextureDatabase14GetPNGFilenameEPcPKc");
+extern "C" __attribute__((weak)) void* stub_tdb_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_9(void*,void*,void*,void*,void*,void*) asm("_ZN15TextureDatabase15LoadDataOffsetsE21TextureDatabaseFormatR8TDBArrayIjERPvb");
+extern "C" __attribute__((weak)) void* stub_tdb_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_10(void*,void*,void*,void*,void*,void*) asm("_ZN20TextureDatabaseEntry12LoadInstanceERK23TextureListingContainer");
+extern "C" __attribute__((weak)) void* stub_tdb_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_11(void*,void*,void*,void*,void*,void*) asm("_ZN20TextureDatabaseEntry7LoadPNGEPKc");
+extern "C" __attribute__((weak)) void* stub_tdb_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_12(void*,void*,void*,void*,void*,void*) asm("_ZN23TextureListingContainerD1Ev");
+extern "C" __attribute__((weak)) void* stub_tdb_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_13(void*,void*,void*,void*,void*,void*) asm("_ZNK14TextureListing12GetTotalSizeEv");
+extern "C" __attribute__((weak)) void* stub_tdb_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_14(void*,void*,void*,void*,void*,void*) asm("_ZNK14TextureListing13GetRLESegSizeEv");
+extern "C" __attribute__((weak)) void* stub_tdb_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tdb_15(void*,void*,void*,void*,void*,void*) asm("pumpHack");
+extern "C" __attribute__((weak)) void* stub_tdb_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
