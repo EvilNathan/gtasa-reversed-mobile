@@ -6179,3 +6179,7 @@ extern "C" __attribute__((weak)) void* stub_boat__8(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_boat__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_boat__9(void*,void*,void*,void*,void*,void*) asm("fTimeMult");
 extern "C" __attribute__((weak)) void* stub_boat__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_dm_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_dm__0(void*,void*,void*,void*,void*,void*) asm("G_aComponentDamage");
+extern "C" __attribute__((weak)) void* stub_dm__0(void*,void*,void*,void*,void*,void*) { return nullptr; }

@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Vehicles/DamageMgr.cpp
     source/game/Vehicles/Boat.cpp
     source/game/Peds/PedGroupMembership.cpp
     source/game/Task/TaskComplexFollowNodeRoute.cpp
@@ -151,6 +152,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_damage_manager tests/test_damage_manager.cpp)
+    target_link_libraries(test_damage_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_damage_manager COMMAND test_damage_manager)
     add_executable(test_boat tests/test_boat.cpp)
     target_link_libraries(test_boat PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_boat COMMAND test_boat)
