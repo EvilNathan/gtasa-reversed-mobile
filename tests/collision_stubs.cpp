@@ -6051,3 +6051,21 @@ extern "C" __attribute__((weak)) void* stub_txd__5(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_txd__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_txd__6(void*,void*,void*,void*,void*,void*) asm("_ZN22TextureDatabaseRuntime13curParentNameE");
 extern "C" __attribute__((weak)) void* stub_txd__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_carai_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_carai__0(void*,void*,void*,void*,void*,void*) asm("_ZN19CTaskSimpleCarDriveC1EP8CVehiclePvb");
+extern "C" __attribute__((weak)) void* stub_carai__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_carai__1(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskComplexCopInCarC1EP8CVehicleP4CPedS3_b");
+extern "C" __attribute__((weak)) void* stub_carai__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_carai__2(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskComplexSequence8ContainsEi");
+extern "C" __attribute__((weak)) void* stub_carai__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_carai__3(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexDriveFireTruckC1EP8CVehicleP4CPedb");
+extern "C" __attribute__((weak)) void* stub_carai__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_carai__4(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexKillPedFromBoatC1EP4CPed");
+extern "C" __attribute__((weak)) void* stub_carai__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_carai__5(void*,void*,void*,void*,void*,void*) asm("_ZN32CTaskComplexMedicTreatInjuredPedC1EP8CVehicleP4CPedb");
+extern "C" __attribute__((weak)) void* stub_carai__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_carai__6(void*,void*,void*,void*,void*,void*) asm("_ZN4CPed17AttachPedToEntityEP7CEntity7CVectortfi");
+extern "C" __attribute__((weak)) void* stub_carai__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_carai__7(void*,void*,void*,void*,void*,void*) asm("_ZN4CPed17GiveDelayedWeaponEij");
+extern "C" __attribute__((weak)) void* stub_carai__7(void*,void*,void*,void*,void*,void*) { return nullptr; }

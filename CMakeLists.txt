@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Vehicles/CarAI.cpp
     source/game/Renderer/TxdStore.cpp
     source/game/Task/TaskSimpleUseGun.cpp
     source/game/HUD/MenuScreen.cpp
@@ -145,6 +146,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_car_ai tests/test_car_ai.cpp)
+    target_link_libraries(test_car_ai PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_car_ai COMMAND test_car_ai)
     add_executable(test_txd_store tests/test_txd_store.cpp)
     target_link_libraries(test_txd_store PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_txd_store COMMAND test_txd_store)
