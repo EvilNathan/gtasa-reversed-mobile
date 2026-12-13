@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Vehicles/CarCtrl.cpp
     source/game/Renderer/VisibilityPlugins.cpp
     source/game/Core/Cam.cpp
     source/game/Core/FileMgr.cpp
@@ -77,6 +78,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_car_ctrl tests/test_car_ctrl.cpp)
+    target_link_libraries(test_car_ctrl PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_car_ctrl COMMAND test_car_ctrl)
     add_executable(test_visibility_plugins tests/test_visibility_plugins.cpp)
     target_link_libraries(test_visibility_plugins PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_visibility_plugins COMMAND test_visibility_plugins)
