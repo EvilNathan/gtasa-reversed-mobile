@@ -5591,3 +5591,5 @@ extern "C" __attribute__((weak)) void* stub_cbdn_38(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_cbdn_38(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cbdn_39(void*,void*,void*,void*,void*,void*) asm("_ZN8CMirrors10reflBufferE");
 extern "C" __attribute__((weak)) void* stub_cbdn_39(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_msys batch (not yet reversed).
