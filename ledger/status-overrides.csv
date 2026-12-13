@@ -276,3 +276,14 @@ _ZN11CMemoryHeap21WhereShouldMemoryMoveEPv,reversed,source/game/Animation/Memory
 _ZN11CMemoryHeap10MoveMemoryEPv,reversed,source/game/Animation/MemoryHeap.cpp; arm64 disasm 0x6F7498; quirks kept; host tests pass; device A/B pending
 _ZN11CMemoryHeap10MoveMemoryEPvPS0_i,reversed,source/game/Animation/MemoryHeap.cpp; arm64 disasm 0x6F75E0; quirks kept; host tests pass; device A/B pending
 _ZN11CMemoryHeap15FillInBlockDataEP13HeapBlockDescS1_m,reversed,source/game/Animation/MemoryHeap.cpp; arm64 disasm 0x6F7780; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel10startCacheEv,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x5511E0; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel14isCacheLoadingEv,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x55151C; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel8endCacheEv,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551534; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel11addCacheColEiRK9CColModel,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x5516F0; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel12cacheLoadColEv,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551760; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel9addColDefE6ColDef,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551860; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel9getColDefER6ColDef,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x5518B8; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel9setIplDefEi6IplDef,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551910; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel9getIplDefEi,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x55194C; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel15cacheIPLSectionEPP7CEntityi,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551988; quirks kept; host tests pass; device A/B pending
+_ZN9CColAccel12addIPLEntityEPP7CEntityii,reversed,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551B30; quirks kept; host tests pass; device A/B pending

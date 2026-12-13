@@ -11090,17 +11090,17 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x550DB0,404,_ZN15CCutsceneObject14ProcessControlEv,CCutsceneObject::ProcessControl(),CCutsceneObject,Entity/Physics,game,unmapped,,Objects/CutsceneObject.cpp,
 0x550F44,632,_ZN15CCutsceneObject9PreRenderEv,CCutsceneObject::PreRender(),CCutsceneObject,Entity/Physics,game,unmapped,,Objects/CutsceneObject.cpp,
 0x5511BC,36,_ZL26ForceVehiclePipeOnAtomicCBP8RpAtomicPv,"ForceVehiclePipeOnAtomicCB(RpAtomic*, void*)",,Entity/Physics,game,unmapped,,Objects/CutsceneObject.cpp,
-0x5511E0,828,_ZN9CColAccel10startCacheEv,CColAccel::startCache(),CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
-0x55151C,24,_ZN9CColAccel14isCacheLoadingEv,CColAccel::isCacheLoading(),CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
-0x551534,444,_ZN9CColAccel8endCacheEv,CColAccel::endCache(),CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
-0x5516F0,112,_ZN9CColAccel11addCacheColEiRK9CColModel,"CColAccel::addCacheCol(int, CColModel const&)",CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
-0x551760,256,_ZN9CColAccel12cacheLoadColEv,CColAccel::cacheLoadCol(),CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
-0x551860,88,_ZN9CColAccel9addColDefE6ColDef,CColAccel::addColDef(ColDef),CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
-0x5518B8,88,_ZN9CColAccel9getColDefER6ColDef,CColAccel::getColDef(ColDef&),CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
-0x551910,60,_ZN9CColAccel9setIplDefEi6IplDef,"CColAccel::setIplDef(int, IplDef)",CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
-0x55194C,60,_ZN9CColAccel9getIplDefEi,CColAccel::getIplDef(int),CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
-0x551988,424,_ZN9CColAccel15cacheIPLSectionEPP7CEntityi,"CColAccel::cacheIPLSection(CEntity**, int)",CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
-0x551B30,312,_ZN9CColAccel12addIPLEntityEPP7CEntityii,"CColAccel::addIPLEntity(CEntity**, int, int)",CColAccel,Collision,game,unmapped,,Collision/ColAccel.cpp,
+0x5511E0,828,_ZN9CColAccel10startCacheEv,CColAccel::startCache(),CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x5511E0; quirks kept; host tests pass; device A/B pending
+0x55151C,24,_ZN9CColAccel14isCacheLoadingEv,CColAccel::isCacheLoading(),CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x55151C; quirks kept; host tests pass; device A/B pending
+0x551534,444,_ZN9CColAccel8endCacheEv,CColAccel::endCache(),CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551534; quirks kept; host tests pass; device A/B pending
+0x5516F0,112,_ZN9CColAccel11addCacheColEiRK9CColModel,"CColAccel::addCacheCol(int, CColModel const&)",CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x5516F0; quirks kept; host tests pass; device A/B pending
+0x551760,256,_ZN9CColAccel12cacheLoadColEv,CColAccel::cacheLoadCol(),CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551760; quirks kept; host tests pass; device A/B pending
+0x551860,88,_ZN9CColAccel9addColDefE6ColDef,CColAccel::addColDef(ColDef),CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551860; quirks kept; host tests pass; device A/B pending
+0x5518B8,88,_ZN9CColAccel9getColDefER6ColDef,CColAccel::getColDef(ColDef&),CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x5518B8; quirks kept; host tests pass; device A/B pending
+0x551910,60,_ZN9CColAccel9setIplDefEi6IplDef,"CColAccel::setIplDef(int, IplDef)",CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551910; quirks kept; host tests pass; device A/B pending
+0x55194C,60,_ZN9CColAccel9getIplDefEi,CColAccel::getIplDef(int),CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x55194C; quirks kept; host tests pass; device A/B pending
+0x551988,424,_ZN9CColAccel15cacheIPLSectionEPP7CEntityi,"CColAccel::cacheIPLSection(CEntity**, int)",CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551988; quirks kept; host tests pass; device A/B pending
+0x551B30,312,_ZN9CColAccel12addIPLEntityEPP7CEntityii,"CColAccel::addIPLEntity(CEntity**, int, int)",CColAccel,Collision,game,reversed,,Collision/ColAccel.cpp,source/game/Collision/ColAccel.cpp; arm64 disasm 0x551B30; quirks kept; host tests pass; device A/B pending
 0x551C68,44,_Z11GetFilenamePKc,GetFilename(char const*),,Core/Math,game,unmapped,,Core/FileLoader_overlay.cpp,
 0x551C94,84,_Z24LoadingScreenLoadingFilePKc,LoadingScreenLoadingFile(char const*),,Core/Math,game,unmapped,,Core/FileLoader_overlay.cpp,
 0x551CE8,4,_Z25PrintGapsInModelInfoArrayv,PrintGapsInModelInfoArray(),,Core/Math,game,unmapped,,Core/FileLoader_overlay.cpp,
