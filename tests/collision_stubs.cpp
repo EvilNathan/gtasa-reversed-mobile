@@ -5281,3 +5281,7 @@ extern "C" __attribute__((weak)) void* stub_want_1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_want_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_want_2(void*,void*,void*,void*,void*,void*) asm("_ZN7CDarkel6StatusE");
 extern "C" __attribute__((weak)) void* stub_want_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ipl batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ipl_0(void*,void*,void*,void*,void*,void*) asm("_ZN17CTheCarGenerators19RemoveCarGeneratorsEh");
+extern "C" __attribute__((weak)) void* stub_ipl_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
