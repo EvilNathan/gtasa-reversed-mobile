@@ -6345,3 +6345,5 @@ extern "C" __attribute__((weak)) void* stub_ggs__38(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_ggs__38(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ggs__39(void*,void*,void*,void*,void*,void*) asm("anytimeMissionScript");
 extern "C" __attribute__((weak)) void* stub_ggs__39(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_climb_ batch (not yet reversed).
