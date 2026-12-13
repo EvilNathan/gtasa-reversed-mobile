@@ -5885,3 +5885,23 @@ extern "C" __attribute__((weak)) void* stub_plant__7(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_plant__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_plant__8(void*,void*,void*,void*,void*,void*) asm("_ZN17CPlantSurfPropMgr10InitialiseEv");
 extern "C" __attribute__((weak)) void* stub_plant__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ee_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ee__0(void*,void*,void*,void*,void*,void*) asm("_ZN10C3dMarkers15PlaceMarkerConeEyR7CVectorfhhhhtfsh");
+extern "C" __attribute__((weak)) void* stub_ee__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ee__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit11ms_bWarpingE");
+extern "C" __attribute__((weak)) void* stub_ee__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ee__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit13ms_spawnPointE");
+extern "C" __attribute__((weak)) void* stub_ee__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ee__3(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit17TransitionStartedEP4CPed");
+extern "C" __attribute__((weak)) void* stub_ee__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ee__4(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit18TransitionFinishedEP4CPed");
+extern "C" __attribute__((weak)) void* stub_ee__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ee__5(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit8IsInAreaERK7CVector");
+extern "C" __attribute__((weak)) void* stub_ee__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ee__6(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit8ms_pDoorE");
+extern "C" __attribute__((weak)) void* stub_ee__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ee__7(void*,void*,void*,void*,void*,void*) asm("_ZN13CQuadTreeNode14GetAllMatchingERK5CRectR18CPtrListSingleLink");
+extern "C" __attribute__((weak)) void* stub_ee__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ee__8(void*,void*,void*,void*,void*,void*) asm("_ZN13CQuadTreeNode14GetAllMatchingERK9CVector2DR18CPtrListSingleLink");
+extern "C" __attribute__((weak)) void* stub_ee__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
