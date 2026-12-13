@@ -6851,3 +6851,5 @@ extern "C" __attribute__((weak)) void* stub_clouds__9(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_clouds__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_clouds__10(void*,void*,void*,void*,void*,void*) asm("gpMoonMask");
 extern "C" __attribute__((weak)) void* stub_clouds__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_cz_ batch (not yet reversed).
