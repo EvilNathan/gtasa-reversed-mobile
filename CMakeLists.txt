@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/WidgetPlayerInfo.cpp
     source/game/Task/TaskSimpleJetPack.cpp
     source/game/Task/TaskComplexAvoidOtherPedWhileWandering.cpp
     source/game/Task/TaskComplexFollowPointRoute.cpp
@@ -187,6 +188,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_widget_player_info tests/test_widget_player_info.cpp)
+    target_link_libraries(test_widget_player_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_player_info COMMAND test_widget_player_info)
     add_executable(test_task_simple_jet_pack tests/test_task_simple_jet_pack.cpp)
     target_link_libraries(test_task_simple_jet_pack PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_jet_pack COMMAND test_task_simple_jet_pack)

@@ -6957,3 +6957,11 @@ extern "C" __attribute__((weak)) void* stub_jp__2(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_jp__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_jp__3(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK7ZaxisIKE");
 extern "C" __attribute__((weak)) void* stub_jp__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wpi_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wpi__0(void*,void*,void*,void*,void*,void*) asm("_ZN4CHud13m_ItemToFlashE");
+extern "C" __attribute__((weak)) void* stub_wpi__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wpi__1(void*,void*,void*,void*,void*,void*) asm("_ZN4CHud7SpritesE");
+extern "C" __attribute__((weak)) void* stub_wpi__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wpi__2(void*,void*,void*,void*,void*,void*) asm("_ZN5CFont18UsingEFIGSLanguageE");
+extern "C" __attribute__((weak)) void* stub_wpi__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
