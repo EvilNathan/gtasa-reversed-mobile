@@ -6371,3 +6371,17 @@ extern "C" __attribute__((weak)) void* stub_cd__9(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_cd__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cd__10(void*,void*,void*,void*,void*,void*) asm("aTestAnimList");
 extern "C" __attribute__((weak)) void* stub_cd__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_kob_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_kob__0(void*,void*,void*,void*,void*,void*) asm("_ZNK6CEvent15AffectsPedGroupEP9CPedGroup");
+extern "C" __attribute__((weak)) void* stub_kob__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kob__1(void*,void*,void*,void*,void*,void*) asm("_ZNK6CEvent15GetSourceEntityEv");
+extern "C" __attribute__((weak)) void* stub_kob__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kob__2(void*,void*,void*,void*,void*,void*) asm("_ZNK6CEvent17TakesPriorityOverERKS_");
+extern "C" __attribute__((weak)) void* stub_kob__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kob__3(void*,void*,void*,void*,void*,void*) asm("_ZNK6CEvent19HasEditableResponseEv");
+extern "C" __attribute__((weak)) void* stub_kob__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kob__4(void*,void*,void*,void*,void*,void*) asm("_ZNK6CEvent24DoInformVehicleOccupantsEP4CPed");
+extern "C" __attribute__((weak)) void* stub_kob__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kob__5(void*,void*,void*,void*,void*,void*) asm("_ZNK6CEvent27CanBeInterruptedBySameEventEv");
+extern "C" __attribute__((weak)) void* stub_kob__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
