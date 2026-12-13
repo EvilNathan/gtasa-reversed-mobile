@@ -6869,3 +6869,17 @@ extern "C" __attribute__((weak)) void* stub_wl2__1(void*,void*,void*,void*,void*
 // Weak externals for stub_cbp_ batch (not yet reversed).
 
 // Weak externals for stub_tag_ batch (not yet reversed).
+
+// Weak externals for stub_aec_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aec__0(void*,void*,void*,void*,void*,void*) asm("AESoundManager");
+extern "C" __attribute__((weak)) void* stub_aec__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aec__1(void*,void*,void*,void*,void*,void*) asm("MI_BASKETBALL");
+extern "C" __attribute__((weak)) void* stub_aec__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aec__2(void*,void*,void*,void*,void*,void*) asm("MI_IMY_GRAY_CRATE");
+extern "C" __attribute__((weak)) void* stub_aec__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aec__3(void*,void*,void*,void*,void*,void*) asm("MI_PUNCHBAG");
+extern "C" __attribute__((weak)) void* stub_aec__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aec__4(void*,void*,void*,void*,void*,void*) asm("_ZN15CAESoundManager51AreSoundsOfThisEventPlayingForThisEntityAndPhysicalEsP14CAEAudioEntityP9CPhysical");
+extern "C" __attribute__((weak)) void* stub_aec__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aec__5(void*,void*,void*,void*,void*,void*) asm("gCollisionLookup");
+extern "C" __attribute__((weak)) void* stub_aec__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
