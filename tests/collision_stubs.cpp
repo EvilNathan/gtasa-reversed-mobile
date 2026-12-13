@@ -5709,3 +5709,155 @@ extern "C" __attribute__((weak)) void* stub_hud__15(void*,void*,void*,void*,void
 // Weak externals for stub_msg_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_msg__0(void*,void*,void*,void*,void*,void*) asm("BigMessageInUse");
 extern "C" __attribute__((weak)) void* stub_msg__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_cloth_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_cloth__0(void*,void*,void*,void*,void*,void*) asm("RpAtomicCreate");
+extern "C" __attribute__((weak)) void* stub_cloth__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__1(void*,void*,void*,void*,void*,void*) asm("RpAtomicSetFrame");
+extern "C" __attribute__((weak)) void* stub_cloth__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__2(void*,void*,void*,void*,void*,void*) asm("RpAtomicSetGeometry");
+extern "C" __attribute__((weak)) void* stub_cloth__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__3(void*,void*,void*,void*,void*,void*) asm("RpClumpAddAtomic");
+extern "C" __attribute__((weak)) void* stub_cloth__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__4(void*,void*,void*,void*,void*,void*) asm("RpClumpCreate");
+extern "C" __attribute__((weak)) void* stub_cloth__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__5(void*,void*,void*,void*,void*,void*) asm("RpClumpForAllAtomics");
+extern "C" __attribute__((weak)) void* stub_cloth__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__6(void*,void*,void*,void*,void*,void*) asm("RpGeometryCreate");
+extern "C" __attribute__((weak)) void* stub_cloth__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__7(void*,void*,void*,void*,void*,void*) asm("RpGeometryDestroy");
+extern "C" __attribute__((weak)) void* stub_cloth__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__8(void*,void*,void*,void*,void*,void*) asm("RpGeometryLock");
+extern "C" __attribute__((weak)) void* stub_cloth__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__9(void*,void*,void*,void*,void*,void*) asm("RpGeometryTriangleSetMaterial");
+extern "C" __attribute__((weak)) void* stub_cloth__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__10(void*,void*,void*,void*,void*,void*) asm("RpGeometryTriangleSetVertexIndices");
+extern "C" __attribute__((weak)) void* stub_cloth__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__11(void*,void*,void*,void*,void*,void*) asm("RpGeometryUnlock");
+extern "C" __attribute__((weak)) void* stub_cloth__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__12(void*,void*,void*,void*,void*,void*) asm("RpHAnimFrameSetHierarchy");
+extern "C" __attribute__((weak)) void* stub_cloth__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__13(void*,void*,void*,void*,void*,void*) asm("RpHAnimHierarchyCreateFromHierarchy");
+extern "C" __attribute__((weak)) void* stub_cloth__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__14(void*,void*,void*,void*,void*,void*) asm("RpHAnimIDGetIndex");
+extern "C" __attribute__((weak)) void* stub_cloth__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__15(void*,void*,void*,void*,void*,void*) asm("RpMaterialCreate");
+extern "C" __attribute__((weak)) void* stub_cloth__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__16(void*,void*,void*,void*,void*,void*) asm("RpMaterialDestroy");
+extern "C" __attribute__((weak)) void* stub_cloth__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__17(void*,void*,void*,void*,void*,void*) asm("RpMaterialSetTexture");
+extern "C" __attribute__((weak)) void* stub_cloth__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__18(void*,void*,void*,void*,void*,void*) asm("RpMorphTargetCalcBoundingSphere");
+extern "C" __attribute__((weak)) void* stub_cloth__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__19(void*,void*,void*,void*,void*,void*) asm("RpSkinAtomicGetHAnimHierarchy");
+extern "C" __attribute__((weak)) void* stub_cloth__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__20(void*,void*,void*,void*,void*,void*) asm("RpSkinAtomicSetType");
+extern "C" __attribute__((weak)) void* stub_cloth__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__21(void*,void*,void*,void*,void*,void*) asm("RpSkinCreate");
+extern "C" __attribute__((weak)) void* stub_cloth__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__22(void*,void*,void*,void*,void*,void*) asm("RpSkinGeometrySetSkin");
+extern "C" __attribute__((weak)) void* stub_cloth__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__23(void*,void*,void*,void*,void*,void*) asm("RpSkinGetSkinToBoneMatrices");
+extern "C" __attribute__((weak)) void* stub_cloth__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__24(void*,void*,void*,void*,void*,void*) asm("RpSkinGetVertexBoneIndices");
+extern "C" __attribute__((weak)) void* stub_cloth__24(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__25(void*,void*,void*,void*,void*,void*) asm("RwFrameAddChild");
+extern "C" __attribute__((weak)) void* stub_cloth__25(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__26(void*,void*,void*,void*,void*,void*) asm("RwFrameCreate");
+extern "C" __attribute__((weak)) void* stub_cloth__26(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__27(void*,void*,void*,void*,void*,void*) asm("RwRasterCreate");
+extern "C" __attribute__((weak)) void* stub_cloth__27(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__28(void*,void*,void*,void*,void*,void*) asm("RwRasterLock");
+extern "C" __attribute__((weak)) void* stub_cloth__28(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__29(void*,void*,void*,void*,void*,void*) asm("RwRasterLockPalette");
+extern "C" __attribute__((weak)) void* stub_cloth__29(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__30(void*,void*,void*,void*,void*,void*) asm("RwRasterSetKeepCPU");
+extern "C" __attribute__((weak)) void* stub_cloth__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__31(void*,void*,void*,void*,void*,void*) asm("RwRasterUnlock");
+extern "C" __attribute__((weak)) void* stub_cloth__31(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__32(void*,void*,void*,void*,void*,void*) asm("RwRasterUnlockPalette");
+extern "C" __attribute__((weak)) void* stub_cloth__32(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__33(void*,void*,void*,void*,void*,void*) asm("RwTexDictionaryAddTexture");
+extern "C" __attribute__((weak)) void* stub_cloth__33(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__34(void*,void*,void*,void*,void*,void*) asm("RwTexDictionaryFindNamedTexture");
+extern "C" __attribute__((weak)) void* stub_cloth__34(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__35(void*,void*,void*,void*,void*,void*) asm("RwTexDictionaryForAllTextures");
+extern "C" __attribute__((weak)) void* stub_cloth__35(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__36(void*,void*,void*,void*,void*,void*) asm("RwTexDictionaryRemoveTexture");
+extern "C" __attribute__((weak)) void* stub_cloth__36(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__37(void*,void*,void*,void*,void*,void*) asm("RwTexDictionarySetCurrent");
+extern "C" __attribute__((weak)) void* stub_cloth__37(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__38(void*,void*,void*,void*,void*,void*) asm("RwTextureCreate");
+extern "C" __attribute__((weak)) void* stub_cloth__38(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__39(void*,void*,void*,void*,void*,void*) asm("RwTextureSetName");
+extern "C" __attribute__((weak)) void* stub_cloth__39(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__40(void*,void*,void*,void*,void*,void*) asm("RwV3dNormalize");
+extern "C" __attribute__((weak)) void* stub_cloth__40(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__41(void*,void*,void*,void*,void*,void*) asm("_ZN10CDirectory4InitEiPv");
+extern "C" __attribute__((weak)) void* stub_cloth__41(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__42(void*,void*,void*,void*,void*,void*) asm("_ZN10CDirectory8FindItemEjRjS0_");
+extern "C" __attribute__((weak)) void* stub_cloth__42(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__43(void*,void*,void*,void*,void*,void*) asm("_ZN12COctTreeBase11FillPaletteEPh");
+extern "C" __attribute__((weak)) void* stub_cloth__43(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__44(void*,void*,void*,void*,void*,void*) asm("_ZN12COctTreeBase14ReduceBranchesEi");
+extern "C" __attribute__((weak)) void* stub_cloth__44(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__45(void*,void*,void*,void*,void*,void*) asm("_ZN12COctTreeBase4InitEi");
+extern "C" __attribute__((weak)) void* stub_cloth__45(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__46(void*,void*,void*,void*,void*,void*) asm("_ZN12COctTreeBase6InsertEhhh");
+extern "C" __attribute__((weak)) void* stub_cloth__46(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__47(void*,void*,void*,void*,void*,void*) asm("_ZN15CPedClothesDesc8SetModelEPKci");
+extern "C" __attribute__((weak)) void* stub_cloth__47(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__48(void*,void*,void*,void*,void*,void*) asm("_ZN15CPedClothesDesc8SetModelEji");
+extern "C" __attribute__((weak)) void* stub_cloth__48(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__49(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes14ms_numRuleTagsE");
+extern "C" __attribute__((weak)) void* stub_cloth__49(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__50(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes15ms_clothesRulesE");
+extern "C" __attribute__((weak)) void* stub_cloth__50(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__51(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes17ms_clothesImageIdE");
+extern "C" __attribute__((weak)) void* stub_cloth__51(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__52(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes19GetDependentTextureEi");
+extern "C" __attribute__((weak)) void* stub_cloth__52(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__53(void*,void*,void*,void*,void*,void*) asm("_ZN8COctTree12ShutdownPoolEv");
+extern "C" __attribute__((weak)) void* stub_cloth__53(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__54(void*,void*,void*,void*,void*,void*) asm("_ZN8COctTree17FindNearestColourEhhh");
+extern "C" __attribute__((weak)) void* stub_cloth__54(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__55(void*,void*,void*,void*,void*,void*) asm("_ZN8COctTree8InitPoolEPvi");
+extern "C" __attribute__((weak)) void* stub_cloth__55(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__56(void*,void*,void*,void*,void*,void*) asm("clothesIDs");
+extern "C" __attribute__((weak)) void* stub_cloth__56(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__57(void*,void*,void*,void*,void*,void*) asm("clothesTextureNames");
+extern "C" __attribute__((weak)) void* stub_cloth__57(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__58(void*,void*,void*,void*,void*,void*) asm("faceTex");
+extern "C" __attribute__((weak)) void* stub_cloth__58(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__59(void*,void*,void*,void*,void*,void*) asm("faceTxdName");
+extern "C" __attribute__((weak)) void* stub_cloth__59(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__60(void*,void*,void*,void*,void*,void*) asm("fatFaceTex");
+extern "C" __attribute__((weak)) void* stub_cloth__60(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__61(void*,void*,void*,void*,void*,void*) asm("fatLegsTex");
+extern "C" __attribute__((weak)) void* stub_cloth__61(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__62(void*,void*,void*,void*,void*,void*) asm("fatTorsoTex");
+extern "C" __attribute__((weak)) void* stub_cloth__62(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__63(void*,void*,void*,void*,void*,void*) asm("feetDffName");
+extern "C" __attribute__((weak)) void* stub_cloth__63(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__64(void*,void*,void*,void*,void*,void*) asm("feetTxdName");
+extern "C" __attribute__((weak)) void* stub_cloth__64(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__65(void*,void*,void*,void*,void*,void*) asm("handsDffName");
+extern "C" __attribute__((weak)) void* stub_cloth__65(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__66(void*,void*,void*,void*,void*,void*) asm("headDffName");
+extern "C" __attribute__((weak)) void* stub_cloth__66(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__67(void*,void*,void*,void*,void*,void*) asm("legsDffName");
+extern "C" __attribute__((weak)) void* stub_cloth__67(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__68(void*,void*,void*,void*,void*,void*) asm("legsTex");
+extern "C" __attribute__((weak)) void* stub_cloth__68(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__69(void*,void*,void*,void*,void*,void*) asm("legsTxdName");
+extern "C" __attribute__((weak)) void* stub_cloth__69(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__70(void*,void*,void*,void*,void*,void*) asm("rippedLegsTex");
+extern "C" __attribute__((weak)) void* stub_cloth__70(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__71(void*,void*,void*,void*,void*,void*) asm("rippedTorsoTex");
+extern "C" __attribute__((weak)) void* stub_cloth__71(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__72(void*,void*,void*,void*,void*,void*) asm("torsoDffName");
+extern "C" __attribute__((weak)) void* stub_cloth__72(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__73(void*,void*,void*,void*,void*,void*) asm("torsoTex");
+extern "C" __attribute__((weak)) void* stub_cloth__73(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cloth__74(void*,void*,void*,void*,void*,void*) asm("torsoTxdName");
+extern "C" __attribute__((weak)) void* stub_cloth__74(void*,void*,void*,void*,void*,void*) { return nullptr; }
