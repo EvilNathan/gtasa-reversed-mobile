@@ -5135,3 +5135,13 @@ extern "C" __attribute__((weak)) void* stub_gw_7(void*,void*,void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_gw_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gw_8(void*,void*,void*,void*,void*,void*) asm("pDriveByCar");
 extern "C" __attribute__((weak)) void* stub_gw_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_shop batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_shop_0(void*,void*,void*,void*,void*,void*) asm("_ZN11CWeaponInfo14FindWeaponTypeEPKc");
+extern "C" __attribute__((weak)) void* stub_shop_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shop_1(void*,void*,void*,void*,void*,void*) asm("_ZN15CPedClothesDesc18SetTextureAndModelEjji");
+extern "C" __attribute__((weak)) void* stub_shop_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shop_2(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes20GetTextureDependencyEi");
+extern "C" __attribute__((weak)) void* stub_shop_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_shop batch (not yet reversed).

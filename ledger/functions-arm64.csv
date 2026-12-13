@@ -6638,41 +6638,41 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x42DEC8,8,_ZNK17CTaskComplexBeCop11GetTaskTypeEv,CTaskComplexBeCop::GetTaskType() const,CTaskComplexBeCop,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/taskpolice.h,
 0x42DED0,16,_ZN12CTaskComplex13MakeAbortableEP4CPediPK6CEvent,"CTaskComplex::MakeAbortable(CPed*, int, CEvent const*)",CTaskComplex,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/Task.h,
 0x42DEE0,8,_ZNK21CTaskComplexWanderCop13GetWanderTypeEv,CTaskComplexWanderCop::GetWanderType() const,CTaskComplexWanderCop,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/TaskGoTo.h,
-0x42DEE8,288,_ZN9CShopping23GetPriceSectionFromNameEPKc,CShopping::GetPriceSectionFromName(char const*),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E008,100,_ZN9CShopping4InitEv,CShopping::Init(),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E06C,584,_ZN9CShopping9LoadStatsEv,CShopping::LoadStats(),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E2B4,120,_ZN9CShopping18ShutdownForRestartEv,CShopping::ShutdownForRestart(),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E32C,88,_ZN9CShopping16RemoveLoadedShopEv,CShopping::RemoveLoadedShop(),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E384,48,_ZN9CShopping12GetItemIndexEj,CShopping::GetItemIndex(unsigned int),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E3B4,100,_ZN9CShopping6GetKeyEPKci,"CShopping::GetKey(char const*, int)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E418,16,_Z28GetStatFromChangingStatIndexi,GetStatFromChangingStatIndex(int),,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E428,216,_Z20GetChangingStatIndexPKc,GetChangingStatIndex(char const*),,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E500,260,_ZN9CShopping11FindSectionEyPKc,"CShopping::FindSection(unsigned long long, char const*)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E604,188,_ZN9CShopping14GetNextSectionEy,CShopping::GetNextSection(unsigned long long),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42E6C0,948,_ZN9CShopping10LoadPricesEPKc,CShopping::LoadPrices(char const*),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42EA74,76,_ZN9CShopping18RemoveLoadedPricesEv,CShopping::RemoveLoadedPrices(),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42EAC0,68,_ZN9CShopping20FindSectionInSectionEyPKcS1_,"CShopping::FindSectionInSection(unsigned long long, char const*, char const*)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42EB04,712,_ZN9CShopping8LoadShopEPKc,CShopping::LoadShop(char const*),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42EDCC,416,_Z20IsValidModForVehiclejP8CVehicle,"IsValidModForVehicle(unsigned int, CVehicle*)",,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42EF6C,344,_ZN9CShopping16AddPriceModifierEPKcS1_i,"CShopping::AddPriceModifier(char const*, char const*, int)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F0C4,212,_ZN9CShopping16AddPriceModifierEji,"CShopping::AddPriceModifier(unsigned int, int)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F198,72,_ZN9CShopping8FindItemEj,CShopping::FindItem(unsigned int),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F1E0,240,_ZN9CShopping19RemovePriceModifierEPKcS1_,"CShopping::RemovePriceModifier(char const*, char const*)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F2D0,120,_ZN9CShopping19RemovePriceModifierEj,CShopping::RemovePriceModifier(unsigned int),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F348,128,_ZN9CShopping8GetPriceEj,CShopping::GetPrice(unsigned int),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F3C8,88,_ZN9CShopping10GetNameTagEj,CShopping::GetNameTag(unsigned int),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F420,132,_ZN9CShopping12GetExtraInfoEji,"CShopping::GetExtraInfo(unsigned int, int)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F4A4,64,_ZN9CShopping13IncrementStatEii,"CShopping::IncrementStat(int, int)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F4E4,44,_ZN9CShopping14IncrementStat2Eii,"CShopping::IncrementStat2(int, int)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F510,332,_ZN9CShopping11UpdateStatsEib,"CShopping::UpdateStats(int, bool)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42F65C,1888,_ZN9CShopping3BuyEji,"CShopping::Buy(unsigned int, int)",CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42FDBC,12,_ZN9CShopping18SetCurrentPropertyEP14CMultiBuilding,CShopping::SetCurrentProperty(CMultiBuilding*),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42FDC8,84,_ZN9CShopping17StoreClothesStateEv,CShopping::StoreClothesState(),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42FE1C,80,_ZN9CShopping19RestoreClothesStateEv,CShopping::RestoreClothesState(),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42FE6C,248,_ZN9CShopping16StoreVehicleModsEv,CShopping::StoreVehicleMods(),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x42FF64,708,_ZN9CShopping18RestoreVehicleModsEv,CShopping::RestoreVehicleMods(),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x430228,56,_ZN9CShopping15HasPlayerBoughtEj,CShopping::HasPlayerBought(unsigned int),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
-0x430260,60,_ZN9CShopping18SetPlayerHasBoughtEj,CShopping::SetPlayerHasBought(unsigned int),CShopping,Platform/Input,game,unmapped,,Control/shopping.cpp,
+0x42DEE8,288,_ZN9CShopping23GetPriceSectionFromNameEPKc,CShopping::GetPriceSectionFromName(char const*),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42DEE8; quirks kept per worker report; host tests pass; device A/B pending
+0x42E008,100,_ZN9CShopping4InitEv,CShopping::Init(),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E008; quirks kept per worker report; host tests pass; device A/B pending
+0x42E06C,584,_ZN9CShopping9LoadStatsEv,CShopping::LoadStats(),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E06C; quirks kept per worker report; host tests pass; device A/B pending
+0x42E2B4,120,_ZN9CShopping18ShutdownForRestartEv,CShopping::ShutdownForRestart(),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E2B4; quirks kept per worker report; host tests pass; device A/B pending
+0x42E32C,88,_ZN9CShopping16RemoveLoadedShopEv,CShopping::RemoveLoadedShop(),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E32C; quirks kept per worker report; host tests pass; device A/B pending
+0x42E384,48,_ZN9CShopping12GetItemIndexEj,CShopping::GetItemIndex(unsigned int),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E384; quirks kept per worker report; host tests pass; device A/B pending
+0x42E3B4,100,_ZN9CShopping6GetKeyEPKci,"CShopping::GetKey(char const*, int)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E3B4; quirks kept per worker report; host tests pass; device A/B pending
+0x42E418,16,_Z28GetStatFromChangingStatIndexi,GetStatFromChangingStatIndex(int),,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E418; quirks kept per worker report; host tests pass; device A/B pending
+0x42E428,216,_Z20GetChangingStatIndexPKc,GetChangingStatIndex(char const*),,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E428; quirks kept per worker report; host tests pass; device A/B pending
+0x42E500,260,_ZN9CShopping11FindSectionEyPKc,"CShopping::FindSection(unsigned long long, char const*)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E500; quirks kept per worker report; host tests pass; device A/B pending
+0x42E604,188,_ZN9CShopping14GetNextSectionEy,CShopping::GetNextSection(unsigned long long),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E604; quirks kept per worker report; host tests pass; device A/B pending
+0x42E6C0,948,_ZN9CShopping10LoadPricesEPKc,CShopping::LoadPrices(char const*),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42E6C0; quirks kept per worker report; host tests pass; device A/B pending
+0x42EA74,76,_ZN9CShopping18RemoveLoadedPricesEv,CShopping::RemoveLoadedPrices(),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42EA74; quirks kept per worker report; host tests pass; device A/B pending
+0x42EAC0,68,_ZN9CShopping20FindSectionInSectionEyPKcS1_,"CShopping::FindSectionInSection(unsigned long long, char const*, char const*)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42EAC0; quirks kept per worker report; host tests pass; device A/B pending
+0x42EB04,712,_ZN9CShopping8LoadShopEPKc,CShopping::LoadShop(char const*),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42EB04; quirks kept per worker report; host tests pass; device A/B pending
+0x42EDCC,416,_Z20IsValidModForVehiclejP8CVehicle,"IsValidModForVehicle(unsigned int, CVehicle*)",,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42EDCC; quirks kept per worker report; host tests pass; device A/B pending
+0x42EF6C,344,_ZN9CShopping16AddPriceModifierEPKcS1_i,"CShopping::AddPriceModifier(char const*, char const*, int)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42EF6C; quirks kept per worker report; host tests pass; device A/B pending
+0x42F0C4,212,_ZN9CShopping16AddPriceModifierEji,"CShopping::AddPriceModifier(unsigned int, int)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F0C4; quirks kept per worker report; host tests pass; device A/B pending
+0x42F198,72,_ZN9CShopping8FindItemEj,CShopping::FindItem(unsigned int),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F198; quirks kept per worker report; host tests pass; device A/B pending
+0x42F1E0,240,_ZN9CShopping19RemovePriceModifierEPKcS1_,"CShopping::RemovePriceModifier(char const*, char const*)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F1E0; quirks kept per worker report; host tests pass; device A/B pending
+0x42F2D0,120,_ZN9CShopping19RemovePriceModifierEj,CShopping::RemovePriceModifier(unsigned int),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F2D0; quirks kept per worker report; host tests pass; device A/B pending
+0x42F348,128,_ZN9CShopping8GetPriceEj,CShopping::GetPrice(unsigned int),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F348; quirks kept per worker report; host tests pass; device A/B pending
+0x42F3C8,88,_ZN9CShopping10GetNameTagEj,CShopping::GetNameTag(unsigned int),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F3C8; quirks kept per worker report; host tests pass; device A/B pending
+0x42F420,132,_ZN9CShopping12GetExtraInfoEji,"CShopping::GetExtraInfo(unsigned int, int)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F420; quirks kept per worker report; host tests pass; device A/B pending
+0x42F4A4,64,_ZN9CShopping13IncrementStatEii,"CShopping::IncrementStat(int, int)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F4A4; quirks kept per worker report; host tests pass; device A/B pending
+0x42F4E4,44,_ZN9CShopping14IncrementStat2Eii,"CShopping::IncrementStat2(int, int)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F4E4; quirks kept per worker report; host tests pass; device A/B pending
+0x42F510,332,_ZN9CShopping11UpdateStatsEib,"CShopping::UpdateStats(int, bool)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F510; quirks kept per worker report; host tests pass; device A/B pending
+0x42F65C,1888,_ZN9CShopping3BuyEji,"CShopping::Buy(unsigned int, int)",CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42F65C; quirks kept per worker report; host tests pass; device A/B pending
+0x42FDBC,12,_ZN9CShopping18SetCurrentPropertyEP14CMultiBuilding,CShopping::SetCurrentProperty(CMultiBuilding*),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42FDBC; quirks kept per worker report; host tests pass; device A/B pending
+0x42FDC8,84,_ZN9CShopping17StoreClothesStateEv,CShopping::StoreClothesState(),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42FDC8; quirks kept per worker report; host tests pass; device A/B pending
+0x42FE1C,80,_ZN9CShopping19RestoreClothesStateEv,CShopping::RestoreClothesState(),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42FE1C; quirks kept per worker report; host tests pass; device A/B pending
+0x42FE6C,248,_ZN9CShopping16StoreVehicleModsEv,CShopping::StoreVehicleMods(),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42FE6C; quirks kept per worker report; host tests pass; device A/B pending
+0x42FF64,708,_ZN9CShopping18RestoreVehicleModsEv,CShopping::RestoreVehicleMods(),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x42FF64; quirks kept per worker report; host tests pass; device A/B pending
+0x430228,56,_ZN9CShopping15HasPlayerBoughtEj,CShopping::HasPlayerBought(unsigned int),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x430228; quirks kept per worker report; host tests pass; device A/B pending
+0x430260,60,_ZN9CShopping18SetPlayerHasBoughtEj,CShopping::SetPlayerHasBought(unsigned int),CShopping,Platform/Input,game,reversed,,Control/shopping.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x430260; quirks kept per worker report; host tests pass; device A/B pending
 0x43029C,100,_ZN9CBoundBox13IsPointWithinERK7CVector,CBoundBox::IsPointWithin(CVector const&),CBoundBox,Platform/Input,game,unmapped,,Control/stuntjump.cpp,
 0x430300,188,_ZN17CStuntJumpManager4InitEv,CStuntJumpManager::Init(),CStuntJumpManager,Platform/Input,game,unmapped,,Control/stuntjump.cpp,
 0x4303BC,124,_ZN17CStuntJumpManager8ShutdownEv,CStuntJumpManager::Shutdown(),CStuntJumpManager,Platform/Input,game,unmapped,,Control/stuntjump.cpp,
@@ -11578,8 +11578,8 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x580C80,108,_ZN11CTagManager4LoadEv,CTagManager::Load(),CTagManager,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x580CEC,172,_ZN9CIplStore4SaveEv,CIplStore::Save(),CIplStore,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x580D98,188,_ZN9CIplStore4LoadEv,CIplStore::Load(),CIplStore,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x580E54,212,_ZN9CShopping4SaveEv,CShopping::Save(),CShopping,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x580F28,140,_ZN9CShopping4LoadEv,CShopping::Load(),CShopping,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
+0x580E54,212,_ZN9CShopping4SaveEv,CShopping::Save(),CShopping,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x580E54; quirks kept per worker report; host tests pass; device A/B pending
+0x580F28,140,_ZN9CShopping4LoadEv,CShopping::Load(),CShopping,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x580F28; quirks kept per worker report; host tests pass; device A/B pending
 0x580FB4,740,_ZN9CGangWars4SaveEv,CGangWars::Save(),CGangWars,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/GangWars.cpp; arm64 disasm 0x580FB4; quirks kept per worker report; host tests pass; device A/B pending
 0x581298,424,_ZN9CGangWars4LoadEv,CGangWars::Load(),CGangWars,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/GangWars.cpp; arm64 disasm 0x581298; quirks kept per worker report; host tests pass; device A/B pending
 0x581440,184,_ZN17CStuntJumpManager4SaveEv,CStuntJumpManager::Save(),CStuntJumpManager,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
