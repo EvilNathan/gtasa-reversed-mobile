@@ -5977,3 +5977,15 @@ extern "C" __attribute__((weak)) void* stub_heli__5(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_heli__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_heli__6(void*,void*,void*,void*,void*,void*) asm("gVehicleDistanceFromCamera");
 extern "C" __attribute__((weak)) void* stub_heli__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_plane_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_plane__0(void*,void*,void*,void*,void*,void*) asm("_ZN14CDamageManager13SetDoorStatusEij");
+extern "C" __attribute__((weak)) void* stub_plane__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plane__1(void*,void*,void*,void*,void*,void*) asm("_ZN14CDamageManager22SetAeroplaneCompStatusEij");
+extern "C" __attribute__((weak)) void* stub_plane__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plane__2(void*,void*,void*,void*,void*,void*) asm("_ZN14CDamageManager23ProgressAeroplaneDamageEh");
+extern "C" __attribute__((weak)) void* stub_plane__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plane__3(void*,void*,void*,void*,void*,void*) asm("_ZN18CMotionBlurStreaks14RegisterStreakEyhhhh7CVectorS0_");
+extern "C" __attribute__((weak)) void* stub_plane__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plane__4(void*,void*,void*,void*,void*,void*) asm("_ZNK14CDamageManager22GetAeroplaneCompStatusEi");
+extern "C" __attribute__((weak)) void* stub_plane__4(void*,void*,void*,void*,void*,void*) { return nullptr; }

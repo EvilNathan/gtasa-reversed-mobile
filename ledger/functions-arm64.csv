@@ -16867,33 +16867,33 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x698C6C,732,_ZN13CMonsterTruck22ProcessEntityCollisionEP7CEntityP9CColPoint,"CMonsterTruck::ProcessEntityCollision(CEntity*, CColPoint*)",CMonsterTruck,Vehicle,game,unmapped,,Vehicles/MonsterTruck.cpp,
 0x698F48,8,_ZN13CMonsterTruck18SetUpWheelColModelEP9CColModel,CMonsterTruck::SetUpWheelColModel(CColModel*),CMonsterTruck,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/MonsterTruck.h,
 0x698F50,8,_ZN13CMonsterTruck9BurstTyreEhb,"CMonsterTruck::BurstTyre(unsigned char, bool)",CMonsterTruck,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/MonsterTruck.h,
-0x698F58,832,_ZN6CPlaneC1Eih,"CPlane::CPlane(int, unsigned char)",CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x698F58,832,_ZN6CPlaneC2Eih,"CPlane::CPlane(int, unsigned char)",CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x699298,252,_ZN6CPlaneD1Ev,CPlane::~CPlane(),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x699298,252,_ZN6CPlaneD2Ev,CPlane::~CPlane(),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x699394,36,_ZN6CPlaneD0Ev,CPlane::~CPlane(),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x6993B8,624,_ZN6CPlane14ProcessControlEv,CPlane::ProcessControl(),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x699628,2212,_ZN6CPlane20ProcessControlInputsEh,CPlane::ProcessControlInputs(unsigned char),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x699ECC,48,_ZN6CPlane11SetGearDownEv,CPlane::SetGearDown(),CPlane,Vehicle,game,wrapper-known,app/src/main/cpp/samp/game/vehicle.cpp,Vehicles/Planes.cpp,
-0x699EFC,68,_ZN6CPlane9SetGearUpEv,CPlane::SetGearUp(),CPlane,Vehicle,game,wrapper-known,app/src/main/cpp/samp/game/vehicle.cpp,Vehicles/Planes.cpp,
-0x699F40,2772,_ZN6CPlane21ProcessFlyingCarStuffEv,CPlane::ProcessFlyingCarStuff(),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69AA14,5068,_ZN6CPlane9PreRenderEv,CPlane::PreRender(),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69BDE0,24,_ZN6CPlane6RenderEv,CPlane::Render(),CPlane,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Timer.h,
-0x69BDF8,28,_ZN6CPlane15IsAlreadyFlyingEv,CPlane::IsAlreadyFlying(),CPlane,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Timer.h,
-0x69BE14,128,_ZN6CPlane3FixEv,CPlane::Fix(),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69BE94,16,_ZN6CPlane20SetupDamageAfterLoadEv,CPlane::SetupDamageAfterLoad(),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69BEA4,1392,_ZN6CPlane13VehicleDamageEftP7CEntityP7CVectorS3_11eWeaponType,"CPlane::VehicleDamage(float, unsigned short, CEntity*, CVector*, CVector*, eWeaponType)",CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69C414,8,_ZN6CPlane8OpenDoorEP4CPedi6eDoorsfb,"CPlane::OpenDoor(CPed*, int, eDoors, float, bool)",CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69C41C,692,_ZN6CPlane22FindPlaneCreationCoorsEP7CVectorS1_PfS2_b,"CPlane::FindPlaneCreationCoors(CVector*, CVector*, float*, float*, bool)",CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69C6D0,152,_ZN6CPlane19CountPlanesAndHelisEv,CPlane::CountPlanesAndHelis(),CPlane,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,
-0x69C768,256,_ZN6CPlane18AreWeInNoPlaneZoneEv,CPlane::AreWeInNoPlaneZone(),CPlane,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,
-0x69C868,140,_ZN6CPlane21AreWeInNoBigPlaneZoneEv,CPlane::AreWeInNoBigPlaneZone(),CPlane,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,
-0x69C8F4,3004,_ZN6CPlane27DoPlaneGenerationAndRemovalEv,CPlane::DoPlaneGenerationAndRemoval(),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69D4B0,44,_ZN6CPlane29InitPlaneGenerationAndRemovalEv,CPlane::InitPlaneGenerationAndRemoval(),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69D4DC,212,_ZN6CPlane19SwitchAmbientPlanesEb,CPlane::SwitchAmbientPlanes(bool),CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69D5B0,1112,_ZN6CPlane9BlowUpCarEP7CEntityh,"CPlane::BlowUpCar(CEntity*, unsigned char)",CPlane,Vehicle,game,unmapped,,Vehicles/Planes.cpp,
-0x69DA08,8,_ZN6CPlane18SetUpWheelColModelEP9CColModel,CPlane::SetUpWheelColModel(CColModel*),CPlane,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Planes.h,
-0x69DA10,8,_ZN6CPlane9BurstTyreEhb,"CPlane::BurstTyre(unsigned char, bool)",CPlane,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Planes.h,
+0x698F58,832,_ZN6CPlaneC1Eih,"CPlane::CPlane(int, unsigned char)",CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x698F58; host tests pass per worker; host tests pass; device A/B pending
+0x698F58,832,_ZN6CPlaneC2Eih,"CPlane::CPlane(int, unsigned char)",CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x698F58; host tests pass per worker; host tests pass; device A/B pending
+0x699298,252,_ZN6CPlaneD1Ev,CPlane::~CPlane(),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x699298; host tests pass per worker; host tests pass; device A/B pending
+0x699298,252,_ZN6CPlaneD2Ev,CPlane::~CPlane(),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x699298; host tests pass per worker; host tests pass; device A/B pending
+0x699394,36,_ZN6CPlaneD0Ev,CPlane::~CPlane(),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x699394; host tests pass per worker; host tests pass; device A/B pending
+0x6993B8,624,_ZN6CPlane14ProcessControlEv,CPlane::ProcessControl(),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x6993B8; host tests pass per worker; host tests pass; device A/B pending
+0x699628,2212,_ZN6CPlane20ProcessControlInputsEh,CPlane::ProcessControlInputs(unsigned char),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x699628; host tests pass per worker; host tests pass; device A/B pending
+0x699ECC,48,_ZN6CPlane11SetGearDownEv,CPlane::SetGearDown(),CPlane,Vehicle,game,reversed,app/src/main/cpp/samp/game/vehicle.cpp,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x699ECC; host tests pass per worker; host tests pass; device A/B pending
+0x699EFC,68,_ZN6CPlane9SetGearUpEv,CPlane::SetGearUp(),CPlane,Vehicle,game,reversed,app/src/main/cpp/samp/game/vehicle.cpp,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x699EFC; host tests pass per worker; host tests pass; device A/B pending
+0x699F40,2772,_ZN6CPlane21ProcessFlyingCarStuffEv,CPlane::ProcessFlyingCarStuff(),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x699F40; host tests pass per worker; host tests pass; device A/B pending
+0x69AA14,5068,_ZN6CPlane9PreRenderEv,CPlane::PreRender(),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69AA14; host tests pass per worker; host tests pass; device A/B pending
+0x69BDE0,24,_ZN6CPlane6RenderEv,CPlane::Render(),CPlane,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Timer.h,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69BDE0; host tests pass per worker; host tests pass; device A/B pending
+0x69BDF8,28,_ZN6CPlane15IsAlreadyFlyingEv,CPlane::IsAlreadyFlying(),CPlane,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Timer.h,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69BDF8; host tests pass per worker; host tests pass; device A/B pending
+0x69BE14,128,_ZN6CPlane3FixEv,CPlane::Fix(),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69BE14; host tests pass per worker; host tests pass; device A/B pending
+0x69BE94,16,_ZN6CPlane20SetupDamageAfterLoadEv,CPlane::SetupDamageAfterLoad(),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69BE94; host tests pass per worker; host tests pass; device A/B pending
+0x69BEA4,1392,_ZN6CPlane13VehicleDamageEftP7CEntityP7CVectorS3_11eWeaponType,"CPlane::VehicleDamage(float, unsigned short, CEntity*, CVector*, CVector*, eWeaponType)",CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69BEA4; host tests pass per worker; host tests pass; device A/B pending
+0x69C414,8,_ZN6CPlane8OpenDoorEP4CPedi6eDoorsfb,"CPlane::OpenDoor(CPed*, int, eDoors, float, bool)",CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69C414; host tests pass per worker; host tests pass; device A/B pending
+0x69C41C,692,_ZN6CPlane22FindPlaneCreationCoorsEP7CVectorS1_PfS2_b,"CPlane::FindPlaneCreationCoors(CVector*, CVector*, float*, float*, bool)",CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69C41C; host tests pass per worker; host tests pass; device A/B pending
+0x69C6D0,152,_ZN6CPlane19CountPlanesAndHelisEv,CPlane::CountPlanesAndHelis(),CPlane,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69C6D0; host tests pass per worker; host tests pass; device A/B pending
+0x69C768,256,_ZN6CPlane18AreWeInNoPlaneZoneEv,CPlane::AreWeInNoPlaneZone(),CPlane,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69C768; host tests pass per worker; host tests pass; device A/B pending
+0x69C868,140,_ZN6CPlane21AreWeInNoBigPlaneZoneEv,CPlane::AreWeInNoBigPlaneZone(),CPlane,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69C868; host tests pass per worker; host tests pass; device A/B pending
+0x69C8F4,3004,_ZN6CPlane27DoPlaneGenerationAndRemovalEv,CPlane::DoPlaneGenerationAndRemoval(),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69C8F4; host tests pass per worker; host tests pass; device A/B pending
+0x69D4B0,44,_ZN6CPlane29InitPlaneGenerationAndRemovalEv,CPlane::InitPlaneGenerationAndRemoval(),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69D4B0; host tests pass per worker; host tests pass; device A/B pending
+0x69D4DC,212,_ZN6CPlane19SwitchAmbientPlanesEb,CPlane::SwitchAmbientPlanes(bool),CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69D4DC; host tests pass per worker; host tests pass; device A/B pending
+0x69D5B0,1112,_ZN6CPlane9BlowUpCarEP7CEntityh,"CPlane::BlowUpCar(CEntity*, unsigned char)",CPlane,Vehicle,game,reversed,,Vehicles/Planes.cpp,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69D5B0; host tests pass per worker; host tests pass; device A/B pending
+0x69DA08,8,_ZN6CPlane18SetUpWheelColModelEP9CColModel,CPlane::SetUpWheelColModel(CColModel*),CPlane,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Planes.h,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69DA08; host tests pass per worker; host tests pass; device A/B pending
+0x69DA10,8,_ZN6CPlane9BurstTyreEhb,"CPlane::BurstTyre(unsigned char, bool)",CPlane,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Planes.h,source/game/Vehicles/Plane.cpp; arm64 disasm 0x69DA10; host tests pass per worker; host tests pass; device A/B pending
 0x69DA18,164,_ZN9CQuadBikeC1Eih,"CQuadBike::CQuadBike(int, unsigned char)",CQuadBike,Vehicle,game,unmapped,,Vehicles/QuadBike.cpp,
 0x69DA18,164,_ZN9CQuadBikeC2Eih,"CQuadBike::CQuadBike(int, unsigned char)",CQuadBike,Vehicle,game,unmapped,,Vehicles/QuadBike.cpp,
 0x69DABC,56,_ZN9CQuadBikeD1Ev,CQuadBike::~CQuadBike(),CQuadBike,Vehicle,game,unmapped,,Vehicles/QuadBike.cpp,
