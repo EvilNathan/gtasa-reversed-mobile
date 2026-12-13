@@ -431,3 +431,12 @@ _Z23ConvertBoneTag2BoneNamei,reversed,source/game/Animation/AnimManager.cpp; arm
 _Z22ConvertPedNode2BoneTagi,reversed,source/game/Animation/AnimManager.cpp; arm64 disasm 0x469AD0; quirks kept; host tests pass; device A/B pending
 _ZN12CAnimManager10InitialiseEv,reversed,source/game/Animation/AnimManager.cpp; arm64 disasm 0x55E5F4; quirks kept; host tests pass; device A/B pending
 _ZN12CAnimManager30ReadAnimAssociationDefinitionsEv,reversed,source/game/Animation/AnimManager.cpp; arm64 disasm 0x560CC4; quirks kept; host tests pass; device A/B pending
+_Z32RpAnimBlendClumpUpdateAnimationsP7RpClumpfb,reversed,source/game/Animation/AnimBlendUpdate.cpp; arm64 disasm 0x464624; quirks kept; host tests pass; device A/B pending
+_ZL36FrameUpdateCallBackCompressedSkinnedP18AnimBlendFrameDataPv,reversed,source/game/Animation/AnimBlendUpdate.cpp; arm64 disasm 0x4649B0; quirks kept; host tests pass; device A/B pending
+_ZL39FrameUpdateCallBackCompressedNonSkinnedP18AnimBlendFrameDataPv,reversed,source/game/Animation/AnimBlendUpdate.cpp; arm64 disasm 0x464F10; quirks kept; host tests pass; device A/B pending
+_ZL26FrameUpdateCallBackSkinnedP18AnimBlendFrameDataPv,reversed,source/game/Animation/AnimBlendUpdate.cpp; arm64 disasm 0x465448; quirks kept; host tests pass; device A/B pending
+_ZL29FrameUpdateCallBackNonSkinnedP18AnimBlendFrameDataPv,reversed,source/game/Animation/AnimBlendUpdate.cpp; arm64 disasm 0x4659E8; quirks kept; host tests pass; device A/B pending
+_ZL28FrameUpdateCallBackOffscreenP18AnimBlendFrameDataPv,reversed,source/game/Animation/AnimBlendUpdate.cpp; arm64 disasm 0x46621C; quirks kept; host tests pass; device A/B pending
+_Z35RpAnimBlendClumpGetFirstAssociationP7RpClump,reversed,source/game/Animation/AnimBlendUpdate.cpp; arm64 disasm 0x46623C; quirks kept; host tests pass; device A/B pending
+_ZL48FrameUpdateCallBackWithVelocityExtractionSkinnedP18AnimBlendFrameDataPv,reversed,source/game/Animation/AnimBlendUpdate.cpp; arm64 disasm 0x466280; quirks kept; host tests pass; device A/B pending
+_Z16ScratchPadMemcpyPvS_m,reversed,source/game/Animation/AnimBlendUpdate.cpp; arm64 disasm 0x6F7350; quirks kept; host tests pass; device A/B pending
