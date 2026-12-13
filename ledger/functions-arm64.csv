@@ -5742,12 +5742,12 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x3C0DD4,896,_ZN8CCarCtrl14WeaveForObjectEP7CEntityP8CVehiclePfS4_,"CCarCtrl::WeaveForObject(CEntity*, CVehicle*, float*, float*)",CCarCtrl,Platform/Input,game,reversed,,Control/carctrl.cpp,"source/game/Vehicles/CarCtrl.cpp; arm64 disasm 0x3C0DD4; quirks kept (pool-full removes nearest, IsThisVehicleOnRadar always 1); host tests pass; device A/B pending"
 0x3C1154,8,_ZNK21CEventAcquaintancePed11GetLifeTimeEv,CEventAcquaintancePed::GetLifeTime() const,CEventAcquaintancePed,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
 0x3C115C,64,_ZNK22CEventEditableResponse5CloneEv,CEventEditableResponse::Clone() const,CEventEditableResponse,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
-0x3C119C,8,_ZNK6CEvent15IsCriminalEventEv,CEvent::IsCriminalEvent() const,CEvent,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
-0x3C11A4,4,_ZNK6CEvent19ReportCriminalEventEP4CPed,CEvent::ReportCriminalEvent(CPed*) const,CEvent,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
+0x3C119C,8,_ZNK6CEvent15IsCriminalEventEv,CEvent::IsCriminalEvent() const,CEvent,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,source/game/Events/Event.cpp; arm64 disasm 0x3C119C; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x3C11A4,4,_ZNK6CEvent19ReportCriminalEventEP4CPed,CEvent::ReportCriminalEvent(CPed*) const,CEvent,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,source/game/Events/Event.cpp; arm64 disasm 0x3C11A4; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
 0x3C11A8,8,_ZNK22CEventEditableResponse19HasEditableResponseEv,CEventEditableResponse::HasEditableResponse() const,CEventEditableResponse,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
 0x3C11B0,8,_ZNK21CEventAcquaintancePed15GetSourceEntityEv,CEventAcquaintancePed::GetSourceEntity() const,CEventAcquaintancePed,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
-0x3C11B8,8,_ZNK6CEvent18GetLocalSoundLevelEv,CEvent::GetLocalSoundLevel() const,CEvent,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
-0x3C11C0,8,_ZNK6CEvent24DoInformVehicleOccupantsEP4CPed,CEvent::DoInformVehicleOccupants(CPed*) const,CEvent,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
+0x3C11B8,8,_ZNK6CEvent18GetLocalSoundLevelEv,CEvent::GetLocalSoundLevel() const,CEvent,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,source/game/Events/Event.cpp; arm64 disasm 0x3C11B8; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x3C11C0,8,_ZNK6CEvent24DoInformVehicleOccupantsEP4CPed,CEvent::DoInformVehicleOccupants(CPed*) const,CEvent,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,source/game/Events/Event.cpp; arm64 disasm 0x3C11C0; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
 0x3C11C8,8,_ZNK21CEventAcquaintancePed27CanBeInterruptedBySameEventEv,CEventAcquaintancePed::CanBeInterruptedBySameEvent() const,CEventAcquaintancePed,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
 0x3C11D0,36,_ZN25CEventAcquaintancePedHateD0Ev,CEventAcquaintancePedHate::~CEventAcquaintancePedHate(),CEventAcquaintancePedHate,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
 0x3C11F4,8,_ZNK25CEventAcquaintancePedHate12GetEventTypeEv,CEventAcquaintancePedHate::GetEventType() const,CEventAcquaintancePedHate,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
@@ -6557,7 +6557,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x423750,8,e843419@014d_000021e8_2a6c,e843419@014d_000021e8_2a6c,,Game/Other,game,unmapped,,,
 0x42474C,8,_ZNK30CEventLeaderEnteredCarAsDriver16GetEventPriorityEv,CEventLeaderEnteredCarAsDriver::GetEventPriority() const,CEventLeaderEnteredCarAsDriver,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x424754,64,_ZN30CEventLeaderEnteredCarAsDriverD2Ev,CEventLeaderEnteredCarAsDriver::~CEventLeaderEnteredCarAsDriver(),CEventLeaderEnteredCarAsDriver,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x424794,8,_ZNK6CEvent15GetSourceEntityEv,CEvent::GetSourceEntity() const,CEvent,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
+0x424794,8,_ZNK6CEvent15GetSourceEntityEv,CEvent::GetSourceEntity() const,CEvent,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/Event.cpp; arm64 disasm 0x424794; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
 0x42479C,72,_ZN30CEventLeaderEnteredCarAsDriverD0Ev,CEventLeaderEnteredCarAsDriver::~CEventLeaderEnteredCarAsDriver(),CEventLeaderEnteredCarAsDriver,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x4247E4,8,_ZNK30CEventLeaderEnteredCarAsDriver12GetEventTypeEv,CEventLeaderEnteredCarAsDriver::GetEventType() const,CEventLeaderEnteredCarAsDriver,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x4247EC,8,_ZNK30CEventLeaderEnteredCarAsDriver11GetLifeTimeEv,CEventLeaderEnteredCarAsDriver::GetLifeTime() const,CEventLeaderEnteredCarAsDriver,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
@@ -7164,13 +7164,13 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x441140,140,_ZN17CEventGlobalGroup14AddEventsToPedEP4CPed,CEventGlobalGroup::AddEventsToPed(CPed*),CEventGlobalGroup,Events,game,unmapped,,Event/EventGroup.cpp,
 0x4411CC,132,_ZN17CEventGlobalGroup16AddEventsToGroupEP9CPedGroup,CEventGlobalGroup::AddEventsToGroup(CPedGroup*),CEventGlobalGroup,Events,game,unmapped,,Event/EventGroup.cpp,
 0x441250,180,_ZN17CEventGlobalGroup13GetSoundLevelEP7CEntityR7CVector,"CEventGlobalGroup::GetSoundLevel(CEntity*, CVector&)",CEventGlobalGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x441304,28,_ZN6CEventC2Ev,CEvent::CEvent(),CEvent,Events,game,unmapped,,Event/Events.cpp,
-0x441320,4,_ZN6CEventD0Ev,CEvent::~CEvent(),CEvent,Events,game,unmapped,,Event/Events.cpp,
-0x441324,132,_ZN6CEventnwEm,CEvent::operator new(unsigned long),CEvent,Events,game,wrapper-known,app/src/main/cpp/samp/game/Events/Event.h,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,
-0x4413A8,80,_ZN6CEventdlEPv,CEvent::operator delete(void*),CEvent,Events,game,wrapper-known,app/src/main/cpp/samp/game/Events/Event.h,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,
-0x4413F8,64,_ZNK6CEvent7IsValidEP4CPed,CEvent::IsValid(CPed*) const,CEvent,Events,game,unmapped,,Event/Events.cpp,
-0x441438,340,_ZNK6CEvent13GetSoundLevelEPK7CEntityRK7CVector,"CEvent::GetSoundLevel(CEntity const*, CVector const&) const",CEvent,Events,game,wrapper-known,app/src/main/cpp/samp/game/Events/Event.cpp,Event/Events.cpp,
-0x44158C,124,_ZN6CEvent23CalcSoundLevelIncrementEff,"CEvent::CalcSoundLevelIncrement(float, float)",CEvent,Events,game,unmapped,,Event/Events.cpp,
+0x441304,28,_ZN6CEventC2Ev,CEvent::CEvent(),CEvent,Events,game,reversed,,Event/Events.cpp,source/game/Events/Event.cpp; arm64 disasm 0x441304; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x441320,4,_ZN6CEventD0Ev,CEvent::~CEvent(),CEvent,Events,game,reversed,,Event/Events.cpp,source/game/Events/Event.cpp; arm64 disasm 0x441320; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x441324,132,_ZN6CEventnwEm,CEvent::operator new(unsigned long),CEvent,Events,game,reversed,app/src/main/cpp/samp/game/Events/Event.h,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,source/game/Events/Event.cpp; arm64 disasm 0x441324; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x4413A8,80,_ZN6CEventdlEPv,CEvent::operator delete(void*),CEvent,Events,game,reversed,app/src/main/cpp/samp/game/Events/Event.h,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,source/game/Events/Event.cpp; arm64 disasm 0x4413A8; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x4413F8,64,_ZNK6CEvent7IsValidEP4CPed,CEvent::IsValid(CPed*) const,CEvent,Events,game,reversed,,Event/Events.cpp,source/game/Events/Event.cpp; arm64 disasm 0x4413F8; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x441438,340,_ZNK6CEvent13GetSoundLevelEPK7CEntityRK7CVector,"CEvent::GetSoundLevel(CEntity const*, CVector const&) const",CEvent,Events,game,reversed,app/src/main/cpp/samp/game/Events/Event.cpp,Event/Events.cpp,source/game/Events/Event.cpp; arm64 disasm 0x441438; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x44158C,124,_ZN6CEvent23CalcSoundLevelIncrementEff,"CEvent::CalcSoundLevelIncrement(float, float)",CEvent,Events,game,reversed,,Event/Events.cpp,source/game/Events/Event.cpp; arm64 disasm 0x44158C; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
 0x441608,16,_ZN19CInformFriendsEventC1Ev,CInformFriendsEvent::CInformFriendsEvent(),CInformFriendsEvent,Events,game,unmapped,,Event/Events.cpp,
 0x441608,16,_ZN19CInformFriendsEventC2Ev,CInformFriendsEvent::CInformFriendsEvent(),CInformFriendsEvent,Events,game,unmapped,,Event/Events.cpp,
 0x441618,80,_ZN19CInformFriendsEventD1Ev,CInformFriendsEvent::~CInformFriendsEvent(),CInformFriendsEvent,Events,game,unmapped,,Event/Events.cpp,
@@ -7596,16 +7596,16 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x44C380,4,_ZN22CEventHitByWaterCannonD2Ev,CEventHitByWaterCannon::~CEventHitByWaterCannon(),CEventHitByWaterCannon,Events,game,unmapped,,Event/Events.cpp,
 0x44C380,4,_ZN27CEventPotentialWalkIntoFireD1Ev,CEventPotentialWalkIntoFire::~CEventPotentialWalkIntoFire(),CEventPotentialWalkIntoFire,Events,game,unmapped,,Event/Events.cpp,
 0x44C380,4,_ZN27CEventPotentialWalkIntoFireD2Ev,CEventPotentialWalkIntoFire::~CEventPotentialWalkIntoFire(),CEventPotentialWalkIntoFire,Events,game,unmapped,,Event/Events.cpp,
-0x44C380,4,_ZN6CEventD1Ev,CEvent::~CEvent(),CEvent,Events,game,unmapped,,Event/Events.cpp,
-0x44C380,4,_ZN6CEventD2Ev,CEvent::~CEvent(),CEvent,Events,game,unmapped,,Event/Events.cpp,
-0x44C384,68,_ZNK6CEvent17TakesPriorityOverERKS_,CEvent::TakesPriorityOver(CEvent const&) const,CEvent,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
+0x44C380,4,_ZN6CEventD1Ev,CEvent::~CEvent(),CEvent,Events,game,reversed,,Event/Events.cpp,source/game/Events/Event.cpp; arm64 disasm 0x44C380; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x44C380,4,_ZN6CEventD2Ev,CEvent::~CEvent(),CEvent,Events,game,reversed,,Event/Events.cpp,source/game/Events/Event.cpp; arm64 disasm 0x44C380; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x44C384,68,_ZNK6CEvent17TakesPriorityOverERKS_,CEvent::TakesPriorityOver(CEvent const&) const,CEvent,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/Event.cpp; arm64 disasm 0x44C384; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
 0x44C3C8,136,_ZN13CEventSeenCopD0Ev,CEventSeenCop::~CEventSeenCop(),CEventSeenCop,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44C450,8,_ZNK13CEventSeenCop12GetEventTypeEv,CEventSeenCop::GetEventType() const,CEventSeenCop,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44C458,8,_ZNK13CEventSeenCop16GetEventPriorityEv,CEventSeenCop::GetEventPriority() const,CEventSeenCop,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44C460,224,_ZNK13CEventSeenCop13CloneEditableEv,CEventSeenCop::CloneEditable() const,CEventSeenCop,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44C540,8,_ZNK6CEvent15AffectsPedGroupEP9CPedGroup,CEvent::AffectsPedGroup(CPedGroup*) const,CEvent,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44C548,8,_ZNK6CEvent27CanBeInterruptedBySameEventEv,CEvent::CanBeInterruptedBySameEvent() const,CEvent,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44C550,8,_ZNK6CEvent19HasEditableResponseEv,CEvent::HasEditableResponse() const,CEvent,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
+0x44C540,8,_ZNK6CEvent15AffectsPedGroupEP9CPedGroup,CEvent::AffectsPedGroup(CPedGroup*) const,CEvent,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/Event.cpp; arm64 disasm 0x44C540; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x44C548,8,_ZNK6CEvent27CanBeInterruptedBySameEventEv,CEvent::CanBeInterruptedBySameEvent() const,CEvent,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/Event.cpp; arm64 disasm 0x44C548; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
+0x44C550,8,_ZNK6CEvent19HasEditableResponseEv,CEvent::HasEditableResponse() const,CEvent,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/Event.cpp; arm64 disasm 0x44C550; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
 0x44C558,8,_ZNK23CEventBuildingCollision11GetLifeTimeEv,CEventBuildingCollision::GetLifeTime() const,CEventBuildingCollision,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44C560,8,_ZNK23CEventBuildingCollision27CanBeInterruptedBySameEventEv,CEventBuildingCollision::CanBeInterruptedBySameEvent() const,CEventBuildingCollision,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44C568,136,_ZN21CEventLeaderEntryExitD0Ev,CEventLeaderEntryExit::~CEventLeaderEntryExit(),CEventLeaderEntryExit,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
@@ -7617,7 +7617,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x44C6E8,8,_ZNK26CEventPlayerCommandToGroup11GetLifeTimeEv,CEventPlayerCommandToGroup::GetLifeTime() const,CEventPlayerCommandToGroup,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44C6F0,8,_ZNK26CEventPlayerCommandToGroup10AffectsPedEP4CPed,CEventPlayerCommandToGroup::AffectsPed(CPed*) const,CEventPlayerCommandToGroup,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44C6F8,8,_ZNK26CEventPlayerCommandToGroup15GetSourceEntityEv,CEventPlayerCommandToGroup::GetSourceEntity() const,CEventPlayerCommandToGroup,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44C700,8,_ZNK6CEvent10AffectsPedEP4CPed,CEvent::AffectsPed(CPed*) const,CEvent,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
+0x44C700,8,_ZNK6CEvent10AffectsPedEP4CPed,CEvent::AffectsPed(CPed*) const,CEvent,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/Event.cpp; arm64 disasm 0x44C700; CEvent base kanonis; quirk detail di kode; host tests pass; device A/B pending
 0x44C708,8,_ZNK13CEventGunShot12GetEventTypeEv,CEventGunShot::GetEventType() const,CEventGunShot,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44C710,8,_ZNK13CEventGunShot16GetEventPriorityEv,CEventGunShot::GetEventPriority() const,CEventGunShot,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44C718,8,_ZNK13CEventGunShot11GetLifeTimeEv,CEventGunShot::GetLifeTime() const,CEventGunShot,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,

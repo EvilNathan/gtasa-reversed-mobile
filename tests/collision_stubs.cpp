@@ -6965,3 +6965,7 @@ extern "C" __attribute__((weak)) void* stub_wpi__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_wpi__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpi__2(void*,void*,void*,void*,void*,void*) asm("_ZN5CFont18UsingEFIGSLanguageE");
 extern "C" __attribute__((weak)) void* stub_wpi__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ev_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ev__0(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools13ms_pEventPoolE");
+extern "C" __attribute__((weak)) void* stub_ev__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
