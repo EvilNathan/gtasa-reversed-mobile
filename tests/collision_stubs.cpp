@@ -2237,3 +2237,47 @@ WEAK alignas(16) char stub_ti_CDummy[0x100] asm("_ZTI6CDummy");
 
 
 // Weak shadows for whole ModelInfo/BaseModelInfo/AnimManager/Streaming TUs.
+
+// Weak externals added with CCam batch.
+WEAK void* stub_ccam_0(void*, void*, void*, void*, void*, void*) asm("_Z11bIsLampPosti"); // bIsLampPost(int)
+WEAK void* stub_ccam_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_1(void*, void*, void*, void*, void*, void*) asm("_Z27FindSplinePathPositionFloatPfS_fRj"); // FindSplinePathPositionFloat(float*, float*, float, unsigned int&)
+WEAK void* stub_ccam_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_2(void*, void*, void*, void*, void*, void*) asm("_Z28FindSplinePathPositionVectorP7CVectorPffRj"); // FindSplinePathPositionVector(CVector*, float*, float, unsigned int&)
+WEAK void* stub_ccam_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_3(void*, void*, void*, void*, void*, void*) asm("_ZN10CCullZones21Cam1stPersonForPlayerEv"); // CCullZones::Cam1stPersonForPlayer()
+WEAK void* stub_ccam_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ccam_data_4[0x1000] asm("_ZN11CTheScripts34fCameraHeadingWhenPlayerIsAttachedE"); // CTheScripts::fCameraHeadingWhenPlayerIsAttached
+WEAK alignas(16) char stub_ccam_data_5[0x1000] asm("_ZN11CTheScripts38fCameraHeadingStepWhenPlayerIsAttachedE"); // CTheScripts::fCameraHeadingStepWhenPlayerIsAttached
+WEAK alignas(16) char stub_ccam_data_6[0x1000] asm("_ZN12CPostEffects30m_bSpeedFXUserFlagCurrentFrameE"); // CPostEffects::m_bSpeedFXUserFlagCurrentFrame
+WEAK void* stub_ccam_7(void*, void*, void*, void*, void*, void*) asm("_ZN14CWeaponEffects10MarkTargetEi7CVectorhhhhfh"); // CWeaponEffects::MarkTarget(int, CVector, unsigned char, unsigned char, unsigned char, unsigned char, float, unsigned char)
+WEAK void* stub_ccam_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_8(void*, void*, void*, void*, void*, void*) asm("_ZN14CWeaponEffects25ClearCrossHairImmediatelyEi"); // CWeaponEffects::ClearCrossHairImmediately(int)
+WEAK void* stub_ccam_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_9(void*, void*, void*, void*, void*, void*) asm("_ZN16CTaskSimpleClimb18GetCameraTargetPosEP4CPedR7CVector"); // CTaskSimpleClimb::GetCameraTargetPos(CPed*, CVector&)
+WEAK void* stub_ccam_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_10(void*, void*, void*, void*, void*, void*) asm("_ZN16cHandlingDataMgr14GetBoatPointerEh"); // cHandlingDataMgr::GetBoatPointer(unsigned char)
+WEAK void* stub_ccam_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ccam_data_11[0x1000] asm("_ZN4CHud19m_Wants_To_Draw_HudE"); // CHud::m_Wants_To_Draw_Hud
+WEAK void* stub_ccam_12(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed15GetBonePositionER5RwV3djb"); // CPed::GetBonePosition(RwV3d&, unsigned int, bool)
+WEAK void* stub_ccam_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_13(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed19SetPedPositionInCarEv"); // CPed::SetPedPositionInCar()
+WEAK void* stub_ccam_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ccam_data_14[0x1000] asm("_ZN7CCamera22m_f3rdPersonCHairMultXE"); // CCamera::m_f3rdPersonCHairMultX
+WEAK alignas(16) char stub_ccam_data_15[0x1000] asm("_ZN7CCamera22m_f3rdPersonCHairMultYE"); // CCamera::m_f3rdPersonCHairMultY
+WEAK void* stub_ccam_16(void*, void*, void*, void*, void*, void*) asm("_ZN7CWeapon31PickTargetForHeatSeekingMissileE7CVectorS0_fP7CEntitybS2_"); // CWeapon::PickTargetForHeatSeekingMissile(CVector, CVector, float, CEntity*, bool, CEntity*)
+WEAK void* stub_ccam_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_17(void*, void*, void*, void*, void*, void*) asm("_ZN7CWeapon38FindNearestTargetEntityWithScreenCoorsEfff7CVectorPfS1_"); // CWeapon::FindNearestTargetEntityWithScreenCoors(float, float, float, CVector, float*, float*)
+WEAK void* stub_ccam_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_18(void*, void*, void*, void*, void*, void*) asm("_ZN8CVehicle25CanUseCameraHeightSettingEv"); // CVehicle::CanUseCameraHeightSetting()
+WEAK void* stub_ccam_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_19(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessages13AddBigMessageEPtjt"); // CMessages::AddBigMessage(unsigned short*, unsigned int, unsigned short)
+WEAK void* stub_ccam_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_20(void*, void*, void*, void*, void*, void*) asm("_ZNK16CPedIntelligence13GetTaskUseGunEv"); // CPedIntelligence::GetTaskUseGun() const
+WEAK void* stub_ccam_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_21(void*, void*, void*, void*, void*, void*) asm("_ZNK16CPedIntelligence15GetTaskFightingEv"); // CPedIntelligence::GetTaskFighting() const
+WEAK void* stub_ccam_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_22(void*, void*, void*, void*, void*, void*) asm("_ZNK7CWeapon11IsTypeMeleeEv"); // CWeapon::IsTypeMelee() const
+WEAK void* stub_ccam_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ccam_23(void*, void*, void*, void*, void*, void*) asm("_ZNK8CVehicle12IsUpsideDownEv"); // CVehicle::IsUpsideDown() const
+WEAK void* stub_ccam_23(void*, void*, void*, void*, void*, void*) { return nullptr; }

@@ -261,16 +261,103 @@ public:
     CPed* m_pLastPedLookedAt; // 0x0218
     bool m_bFirstPersonRunAboutActive; // 0x0220
 
-    // Externals (original mangled names; addresses TERAMATI).
-    void Init();                    // _ZN4CCam4InitEv
+    // All 56 ledger CCam methods, defined in Cam.cpp (CCam
+    // batch). Return types TERAMATI from DWARF decls
+    // (Camera.h:295-412); addresses are the original entries.
+    // NOTE (CCam batch): the placeholder LookRight() gained its
+    // bool parameter (ledger _ZN4CCam9LookRightEb) and the
+    // placeholder RemoveEntRefs() was dropped — no such symbol
+    // exists in the locked binary.
+    void Init();                    // 0x4B06A4
     void Process();                 // 0x49EEBC
     bool Using3rdPersonMouseCam();  // 0x49FC78
     bool GetWeaponFirstPersonOn();  // 0x4B0664
+    bool GetBoatLook_L_R_HeightOffset(float& offset); // 0x4B0608
     void GetVectorsReadyForRW();    // 0x4B02B4
     bool LookBehind();              // 0x4AF3EC
-    bool LookLeft();                // (CCam batch)
-    bool LookRight();               // (CCam batch)
-    void RemoveEntRefs();           // (CCam batch)
+    bool LookLeft();                // 0x4B13C0, tail-calls LookRight(false)
+    bool LookRight(bool right);     // 0x4AFBF0
+    void DoCamBump(float horz, float vert); // 0x4BF800
+    void KeepTrackOfTheSpeed(const CVector& source,
+                             const CVector& target, const CVector& up,
+                             const float& alpha, const float& beta,
+                             const float& fov); // 0x4AF034
+
+    void Process_FollowCar_SA(const CVector& target, float alpha,
+                              float beta, float dist, bool arg); // 0x49FD38
+    void Process_FollowPed_SA(const CVector& target, float alpha,
+                              float beta, float dist, bool arg); // 0x4A22B8
+    void Process_FollowPedWithMouse(const CVector& target, float alpha,
+                                    float beta, float dist); // 0x4A1894
+    void Process_M16_1stPerson(const CVector& target, float alpha,
+                               float beta, float dist); // 0x4A3EA8
+    void Process_Rocket(const CVector& target, float alpha, float beta,
+                        float dist, bool arg); // 0x4A5484
+    void Process_AimWeapon(const CVector& target, float alpha,
+                           float beta, float dist); // 0x4A5B04
+    bool Process_WheelCam(const CVector& target, float alpha, float beta,
+                          float dist); // 0x4A73E0
+    void Process_Fixed(const CVector& target, float alpha, float beta,
+                       float dist); // 0x4A7C58
+    void Process_SpecialFixedForSyphon(const CVector& target, float alpha,
+                                       float beta, float dist); // 0x4A7EDC
+    void Process_1stPerson(const CVector& target, float alpha, float beta,
+                           float dist); // 0x4A8118
+    void Process_1rstPersonPedOnPC(const CVector& target, float alpha,
+                                   float beta, float dist); // 0x4AA960
+    void Process_Editor(const CVector& target, float alpha, float beta,
+                        float dist); // 0x4AA410
+    void Process_FlyBy(const CVector& target, float alpha, float beta,
+                       float dist); // 0x54E18C
+    void Process_BehindCar(const CVector& target, float alpha, float beta,
+                           float dist); // 0x4C0D04, empty
+    void ProcessPedsDeadBaby();    // 0x4A86E0
+    void Process_AttachedCam();    // 0x4ABD34
+    bool ProcessArrestCamOne();    // 0x4AB160
+    bool ProcessArrestCamTwo();    // 0x4C0D10, returns true
+    bool IsTargetInWater(const CVector& target); // 0x4C0CEC, returns false
+    CVector DoAverageOnVector(const CVector& vec); // 0x4C0CF4, returns zero
+
+    void Process_Cam_TwoPlayer();                    // 0x4A8B18
+    void Process_Cam_TwoPlayer_InCarAndShooting();   // 0x4A9330
+    void Process_Cam_TwoPlayer_Separate_Cars();      // 0x4A9DE0
+    void Process_Cam_TwoPlayer_Separate_Cars_TopDown(); // 0x4AA27C
+    void Process_Cam_TwoPlayer_CalcSource(float arg, CVector* source,
+                                          CVector* target,
+                                          CVector* up); // 0x4B4040
+    bool Process_Cam_TwoPlayer_TestLOSs(CVector pos); // 0x4B4210
+    CEntity* Get_TwoPlayer_AimVector(CVector& out);   // 0x4B4864
+    bool RotCamIfInFrontCar(const CVector& target, float arg); // 0x4B42F8
+
+    bool GetLookOverShoulderPos(CEntity* entity, CPed* ped, CVector& source,
+                                CVector& target); // 0x4B33BC
+    bool GetLookAlongGroundPos(CEntity* entity, CPed* ped, CVector& source,
+                               CVector& target); // 0x4B3594
+    bool GetLookFromLampPostPos(CEntity* entity, CPed* ped, CVector& source,
+                                CVector& target); // 0x4B36B4
+
+    // DW ciney cams (bool = still running / not finished).
+    bool Process_DW_HeliChaseCam(bool arg);   // 0x4AC06C
+    bool Process_DW_CamManCam(bool arg);      // 0x4ACC74
+    bool Process_DW_BirdyCam(bool arg);       // 0x4AD3CC
+    bool Process_DW_PlaneSpotterCam(bool arg); // 0x4ADD24
+    bool Process_DW_DogFightCam(bool arg);    // 0x4AE2A8, stub
+    bool Process_DW_FishCam(bool arg);        // 0x4AE2BC, stub
+    bool Process_DW_PlaneCam1(bool arg);      // 0x4AE2D0
+    bool Process_DW_PlaneCam2(bool arg);      // 0x4AE7CC
+    bool Process_DW_PlaneCam3(bool arg);      // 0x4AECB4
+    bool ProcessDWBustedCam1(CPed* ped, bool arg); // 0x4B3074
+    void GetCoreDataForDWCineyCamMode(CEntity** entity, CVehicle** vehicle,
+                                      CVector* a, CVector* b, CVector* c,
+                                      CVector* d, CVector* e, CVector* f,
+                                      float* g, CVector* h, float* i,
+                                      class CColSphere* sphere); // 0x4C02E4
+    void CacheLastSettingsDWCineyCam(); // 0x4C04CC
+    void Finalise_DW_CineyCams(CVector* source, CVector* target, float a,
+                               float b, float c, float d); // 0x4C06EC
+    bool IsTimeToExitThisDWCineyCamMode(int32 mode, CVector* source,
+                                        CVector* target, float arg,
+                                        bool arg2); // 0x4C0B74
 };
 VALIDATE_SIZE(CCam, 0x228);
 #pragma GCC diagnostic push

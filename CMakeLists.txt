@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/Cam.cpp
     source/game/Core/FileMgr.cpp
     source/game/Core/FileLoader.cpp
     source/game/Core/Interior.cpp
