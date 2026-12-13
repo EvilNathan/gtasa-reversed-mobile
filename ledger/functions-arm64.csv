@@ -6681,24 +6681,24 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x430AE8,4,_ZN17CStuntJumpManager6RenderEv,CStuntJumpManager::Render(),CStuntJumpManager,Platform/Input,game,unmapped,,Control/stuntjump.cpp,
 0x430AEC,268,_ZN17CStuntJumpManager6AddOneERK9CBoundBoxS2_RK7CVectori,"CStuntJumpManager::AddOne(CBoundBox const&, CBoundBox const&, CVector const&, int)",CStuntJumpManager,Platform/Input,game,unmapped,,Control/stuntjump.cpp,
 0x430BF8,20,_ZN17CStuntJumpManager9SetActiveEb,CStuntJumpManager::SetActive(bool),CStuntJumpManager,Platform/Input,game,unmapped,,Control/stuntjump.cpp,
-0x430C0C,28,_ZN11CTagManager4InitEv,CTagManager::Init(),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x430C28,144,_ZN11CTagManager18ShutdownForRestartEv,CTagManager::ShutdownForRestart(),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x430CB8,40,_ZN11CTagManager9GetTagPosEi,CTagManager::GetTagPos(int),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x430CE0,44,_ZN11CTagManager6AddTagEP7CEntity,CTagManager::AddTag(CEntity*),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x430D0C,76,_ZN11CTagManager11FindTagDescEP7CEntity,CTagManager::FindTagDesc(CEntity*),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x430D58,116,_ZN11CTagManager5IsTagEPK7CEntity,CTagManager::IsTag(CEntity const*),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x430DCC,348,_ZN11CTagManager8SetAlphaEP7CEntityh,"CTagManager::SetAlpha(CEntity*, unsigned char)",CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x430F28,8,_ZN11CTagManager8SetAlphaEP8RpAtomich,"CTagManager::SetAlpha(RpAtomic*, unsigned char)",CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x430F30,88,_ZN11CTagManager15UpdateNumTaggedEv,CTagManager::UpdateNumTagged(),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x430F88,84,_ZN11CTagManager8GetAlphaEP7CEntity,CTagManager::GetAlpha(CEntity*),CTagManager,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Entity.h,
-0x430FDC,20,_ZN11CTagManager8GetAlphaEP8RpAtomic,CTagManager::GetAlpha(RpAtomic*),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x430FF0,68,_ZN11CTagManager10ResetAlphaEP7CEntity,CTagManager::ResetAlpha(CEntity*),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x431034,292,_ZN11CTagManager14SetAlphaInAreaER5CRecth,"CTagManager::SetAlphaInArea(CRect&, unsigned char)",CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x431158,184,_ZN11CTagManager25GetPercentageTaggedInAreaER5CRect,CTagManager::GetPercentageTaggedInArea(CRect&),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x431210,56,_ZN11CTagManager19GetPercentageTaggedEv,CTagManager::GetPercentageTagged(),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x431248,148,_ZN11CTagManager13GetNearestTagERK7CVector,CTagManager::GetNearestTag(CVector const&),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x4312DC,36,_ZN11CTagManager11SetupAtomicEP8RpAtomic,CTagManager::SetupAtomic(RpAtomic*),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
-0x431300,112,_ZN11CTagManager14RenderTagForPCEP8RpAtomic,CTagManager::RenderTagForPC(RpAtomic*),CTagManager,Platform/Input,game,unmapped,,Control/tag.cpp,
+0x430C0C,28,_ZN11CTagManager4InitEv,CTagManager::Init(),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430C0C; host tests pass per worker; host tests pass; device A/B pending
+0x430C28,144,_ZN11CTagManager18ShutdownForRestartEv,CTagManager::ShutdownForRestart(),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430C28; host tests pass per worker; host tests pass; device A/B pending
+0x430CB8,40,_ZN11CTagManager9GetTagPosEi,CTagManager::GetTagPos(int),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430CB8; host tests pass per worker; host tests pass; device A/B pending
+0x430CE0,44,_ZN11CTagManager6AddTagEP7CEntity,CTagManager::AddTag(CEntity*),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430CE0; host tests pass per worker; host tests pass; device A/B pending
+0x430D0C,76,_ZN11CTagManager11FindTagDescEP7CEntity,CTagManager::FindTagDesc(CEntity*),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430D0C; host tests pass per worker; host tests pass; device A/B pending
+0x430D58,116,_ZN11CTagManager5IsTagEPK7CEntity,CTagManager::IsTag(CEntity const*),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430D58; host tests pass per worker; host tests pass; device A/B pending
+0x430DCC,348,_ZN11CTagManager8SetAlphaEP7CEntityh,"CTagManager::SetAlpha(CEntity*, unsigned char)",CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430DCC; host tests pass per worker; host tests pass; device A/B pending
+0x430F28,8,_ZN11CTagManager8SetAlphaEP8RpAtomich,"CTagManager::SetAlpha(RpAtomic*, unsigned char)",CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430F28; host tests pass per worker; host tests pass; device A/B pending
+0x430F30,88,_ZN11CTagManager15UpdateNumTaggedEv,CTagManager::UpdateNumTagged(),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430F30; host tests pass per worker; host tests pass; device A/B pending
+0x430F88,84,_ZN11CTagManager8GetAlphaEP7CEntity,CTagManager::GetAlpha(CEntity*),CTagManager,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Entity.h,source/game/Core/TagManager.cpp; arm64 disasm 0x430F88; host tests pass per worker; host tests pass; device A/B pending
+0x430FDC,20,_ZN11CTagManager8GetAlphaEP8RpAtomic,CTagManager::GetAlpha(RpAtomic*),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430FDC; host tests pass per worker; host tests pass; device A/B pending
+0x430FF0,68,_ZN11CTagManager10ResetAlphaEP7CEntity,CTagManager::ResetAlpha(CEntity*),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x430FF0; host tests pass per worker; host tests pass; device A/B pending
+0x431034,292,_ZN11CTagManager14SetAlphaInAreaER5CRecth,"CTagManager::SetAlphaInArea(CRect&, unsigned char)",CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x431034; host tests pass per worker; host tests pass; device A/B pending
+0x431158,184,_ZN11CTagManager25GetPercentageTaggedInAreaER5CRect,CTagManager::GetPercentageTaggedInArea(CRect&),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x431158; host tests pass per worker; host tests pass; device A/B pending
+0x431210,56,_ZN11CTagManager19GetPercentageTaggedEv,CTagManager::GetPercentageTagged(),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x431210; host tests pass per worker; host tests pass; device A/B pending
+0x431248,148,_ZN11CTagManager13GetNearestTagERK7CVector,CTagManager::GetNearestTag(CVector const&),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x431248; host tests pass per worker; host tests pass; device A/B pending
+0x4312DC,36,_ZN11CTagManager11SetupAtomicEP8RpAtomic,CTagManager::SetupAtomic(RpAtomic*),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x4312DC; host tests pass per worker; host tests pass; device A/B pending
+0x431300,112,_ZN11CTagManager14RenderTagForPCEP8RpAtomic,CTagManager::RenderTagForPC(RpAtomic*),CTagManager,Platform/Input,game,reversed,,Control/tag.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x431300; host tests pass per worker; host tests pass; device A/B pending
 0x431374,8,e843419@0154_00002367_3fc,e843419@0154_00002367_3fc,,Game/Other,game,unmapped,,,
 0x432370,116,_Z24DoesLineSegmentIntersectffffffff,"DoesLineSegmentIntersect(float, float, float, float, float, float, float, float)",,Platform/Input,game,unmapped,,Control/trafficlights.cpp,
 0x4323E4,1512,_ZN14CTrafficLights21ShouldCarStopForLightEP8CVehicleb,"CTrafficLights::ShouldCarStopForLight(CVehicle*, bool)",CTrafficLights,Platform/Input,game,unmapped,,Control/trafficlights.cpp,
@@ -11574,8 +11574,8 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5809AC,52,_ZN10CSetPieces4LoadEv,CSetPieces::Load(),CSetPieces,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x5809E0,320,_ZN8CPedType4SaveEv,CPedType::Save(),CPedType,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x580B20,220,_ZN8CPedType4LoadEv,CPedType::Load(),CPedType,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x580BFC,132,_ZN11CTagManager4SaveEv,CTagManager::Save(),CTagManager,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x580C80,108,_ZN11CTagManager4LoadEv,CTagManager::Load(),CTagManager,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
+0x580BFC,132,_ZN11CTagManager4SaveEv,CTagManager::Save(),CTagManager,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x580BFC; host tests pass per worker; host tests pass; device A/B pending
+0x580C80,108,_ZN11CTagManager4LoadEv,CTagManager::Load(),CTagManager,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x580C80; host tests pass per worker; host tests pass; device A/B pending
 0x580CEC,172,_ZN9CIplStore4SaveEv,CIplStore::Save(),CIplStore,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Buildings/IplStore.cpp; arm64 disasm 0x580CEC; quirks kept (slot baru ignore=true, GetIplName slot bebas alamat 0x10, binary IPL offset ditulis ulang in-place); host tests pass; device A/B pending"
 0x580D98,188,_ZN9CIplStore4LoadEv,CIplStore::Load(),CIplStore,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Buildings/IplStore.cpp; arm64 disasm 0x580D98; quirks kept (slot baru ignore=true, GetIplName slot bebas alamat 0x10, binary IPL offset ditulis ulang in-place); host tests pass; device A/B pending"
 0x580E54,212,_ZN9CShopping4SaveEv,CShopping::Save(),CShopping,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/Shopping.cpp; arm64 disasm 0x580E54; quirks kept per worker report; host tests pass; device A/B pending
