@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/WaterLevel.cpp
     source/game/Vehicles/Train.cpp
     source/game/Vehicles/Bike.cpp
     source/game/HUD/TouchInterface.cpp
@@ -98,6 +99,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_water_level tests/test_water_level.cpp)
+    target_link_libraries(test_water_level PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_water_level COMMAND test_water_level)
     add_executable(test_train tests/test_train.cpp)
     target_link_libraries(test_train PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_train COMMAND test_train)

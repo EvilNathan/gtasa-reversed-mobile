@@ -4499,3 +4499,145 @@ extern "C" __attribute__((weak)) void* stub_train_6(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_train_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_train_7(void*,void*,void*,void*,void*,void*) asm("gbModelViewer");
 extern "C" __attribute__((weak)) void* stub_train_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for CWaterLevel batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wl_0(void*,void*,void*,void*,void*,void*) asm("AlphaMain");
+extern "C" __attribute__((weak)) void* stub_wl_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_1(void*,void*,void*,void*,void*,void*) asm("CameraRangeMaxX");
+extern "C" __attribute__((weak)) void* stub_wl_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_2(void*,void*,void*,void*,void*,void*) asm("CameraRangeMaxY");
+extern "C" __attribute__((weak)) void* stub_wl_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_3(void*,void*,void*,void*,void*,void*) asm("CameraRangeMinX");
+extern "C" __attribute__((weak)) void* stub_wl_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_4(void*,void*,void*,void*,void*,void*) asm("CameraRangeMinY");
+extern "C" __attribute__((weak)) void* stub_wl_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_5(void*,void*,void*,void*,void*,void*) asm("CurrentTextureShiftSecondU");
+extern "C" __attribute__((weak)) void* stub_wl_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_6(void*,void*,void*,void*,void*,void*) asm("CurrentTextureShiftSecondV");
+extern "C" __attribute__((weak)) void* stub_wl_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_7(void*,void*,void*,void*,void*,void*) asm("CurrentTextureShiftU");
+extern "C" __attribute__((weak)) void* stub_wl_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_8(void*,void*,void*,void*,void*,void*) asm("CurrentTextureShiftV");
+extern "C" __attribute__((weak)) void* stub_wl_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_9(void*,void*,void*,void*,void*,void*) asm("DETAILEDWATERDIST");
+extern "C" __attribute__((weak)) void* stub_wl_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_10(void*,void*,void*,void*,void*,void*) asm("MI_BEACHTOWEL01");
+extern "C" __attribute__((weak)) void* stub_wl_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_11(void*,void*,void*,void*,void*,void*) asm("MI_BEACHTOWEL02");
+extern "C" __attribute__((weak)) void* stub_wl_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_12(void*,void*,void*,void*,void*,void*) asm("MI_BEACHTOWEL03");
+extern "C" __attribute__((weak)) void* stub_wl_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_13(void*,void*,void*,void*,void*,void*) asm("MI_BEACHTOWEL04");
+extern "C" __attribute__((weak)) void* stub_wl_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_14(void*,void*,void*,void*,void*,void*) asm("MI_LOTION");
+extern "C" __attribute__((weak)) void* stub_wl_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_15(void*,void*,void*,void*,void*,void*) asm("MI_LOUNGE_TOWEL_UP");
+extern "C" __attribute__((weak)) void* stub_wl_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_16(void*,void*,void*,void*,void*,void*) asm("MI_LOUNGE_WOOD_DN");
+extern "C" __attribute__((weak)) void* stub_wl_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_17(void*,void*,void*,void*,void*,void*) asm("MI_LOUNGE_WOOD_UP");
+extern "C" __attribute__((weak)) void* stub_wl_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_18(void*,void*,void*,void*,void*,void*) asm("RwIm3DEnd");
+extern "C" __attribute__((weak)) void* stub_wl_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_19(void*,void*,void*,void*,void*,void*) asm("RwIm3DRenderIndexedPrimitive");
+extern "C" __attribute__((weak)) void* stub_wl_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_20(void*,void*,void*,void*,void*,void*) asm("RwIm3DRenderPrimitive");
+extern "C" __attribute__((weak)) void* stub_wl_20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_21(void*,void*,void*,void*,void*,void*) asm("RwIm3DTransform");
+extern "C" __attribute__((weak)) void* stub_wl_21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_22(void*,void*,void*,void*,void*,void*) asm("RwRenderStateSet");
+extern "C" __attribute__((weak)) void* stub_wl_22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_23(void*,void*,void*,void*,void*,void*) asm("RwTextureDestroy");
+extern "C" __attribute__((weak)) void* stub_wl_23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_24(void*,void*,void*,void*,void*,void*) asm("RwTextureRead");
+extern "C" __attribute__((weak)) void* stub_wl_24(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_25(void*,void*,void*,void*,void*,void*) asm("RwV3dTransformPoints");
+extern "C" __attribute__((weak)) void* stub_wl_25(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_26(void*,void*,void*,void*,void*,void*) asm("TempBufferIndicesStored");
+extern "C" __attribute__((weak)) void* stub_wl_26(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_27(void*,void*,void*,void*,void*,void*) asm("TempBufferRenderIndexList");
+extern "C" __attribute__((weak)) void* stub_wl_27(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_28(void*,void*,void*,void*,void*,void*) asm("TempBufferVerticesStored");
+extern "C" __attribute__((weak)) void* stub_wl_28(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_29(void*,void*,void*,void*,void*,void*) asm("TempColourBufferB");
+extern "C" __attribute__((weak)) void* stub_wl_29(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_30(void*,void*,void*,void*,void*,void*) asm("TempColourBufferG");
+extern "C" __attribute__((weak)) void* stub_wl_30(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_31(void*,void*,void*,void*,void*,void*) asm("TempColourBufferIndex");
+extern "C" __attribute__((weak)) void* stub_wl_31(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_32(void*,void*,void*,void*,void*,void*) asm("TempColourBufferR");
+extern "C" __attribute__((weak)) void* stub_wl_32(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_33(void*,void*,void*,void*,void*,void*) asm("TempVertexBuffer");
+extern "C" __attribute__((weak)) void* stub_wl_33(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_34(void*,void*,void*,void*,void*,void*) asm("TextureShiftHighLightU");
+extern "C" __attribute__((weak)) void* stub_wl_34(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_35(void*,void*,void*,void*,void*,void*) asm("TextureShiftHighLightV");
+extern "C" __attribute__((weak)) void* stub_wl_35(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_36(void*,void*,void*,void*,void*,void*) asm("TextureShiftSecondU");
+extern "C" __attribute__((weak)) void* stub_wl_36(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_37(void*,void*,void*,void*,void*,void*) asm("TextureShiftSecondV");
+extern "C" __attribute__((weak)) void* stub_wl_37(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_38(void*,void*,void*,void*,void*,void*) asm("TextureShiftU");
+extern "C" __attribute__((weak)) void* stub_wl_38(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_39(void*,void*,void*,void*,void*,void*) asm("TextureShiftV");
+extern "C" __attribute__((weak)) void* stub_wl_39(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_40(void*,void*,void*,void*,void*,void*) asm("VecForWaterNormalCalculation");
+extern "C" __attribute__((weak)) void* stub_wl_40(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_41(void*,void*,void*,void*,void*,void*) asm("WaterColor");
+extern "C" __attribute__((weak)) void* stub_wl_41(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_42(void*,void*,void*,void*,void*,void*) asm("WaterColorDebug");
+extern "C" __attribute__((weak)) void* stub_wl_42(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_43(void*,void*,void*,void*,void*,void*) asm("_Z10LittleTestv");
+extern "C" __attribute__((weak)) void* stub_wl_43(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_44(void*,void*,void*,void*,void*,void*) asm("_Z12DefinedStatev");
+extern "C" __attribute__((weak)) void* stub_wl_44(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_45(void*,void*,void*,void*,void*,void*) asm("_Z12emu_SetWaterh");
+extern "C" __attribute__((weak)) void* stub_wl_45(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_46(void*,void*,void*,void*,void*,void*) asm("_Z16emu_SetWaterTimef");
+extern "C" __attribute__((weak)) void* stub_wl_46(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_47(void*,void*,void*,void*,void*,void*) asm("_ZN10CWorldScan9ScanWorldEPK9CVector2DiPFviiE");
+extern "C" __attribute__((weak)) void* stub_wl_47(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_48(void*,void*,void*,void*,void*,void*) asm("_ZN11CFileLoader8LoadLineEPv");
+extern "C" __attribute__((weak)) void* stub_wl_48(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_49(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects28ImmediateModeRenderStatesSetEv");
+extern "C" __attribute__((weak)) void* stub_wl_49(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_50(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects28m_fWaterFXStartUnderWaternessE");
+extern "C" __attribute__((weak)) void* stub_wl_50(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_51(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects30ImmediateModeRenderStatesStoreEv");
+extern "C" __attribute__((weak)) void* stub_wl_51(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_52(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects32ImmediateModeRenderStatesReStoreEv");
+extern "C" __attribute__((weak)) void* stub_wl_52(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_53(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects8DrawQuadEffffhhhhP8RwRaster");
+extern "C" __attribute__((weak)) void* stub_wl_53(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_54(void*,void*,void*,void*,void*,void*) asm("_ZN5CBoat12FillBoatListEv");
+extern "C" __attribute__((weak)) void* stub_wl_54(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_55(void*,void*,void*,void*,void*,void*) asm("_ZN5CBoat13WAKE_LIFETIMEE");
+extern "C" __attribute__((weak)) void* stub_wl_55(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_56(void*,void*,void*,void*,void*,void*) asm("_ZN5CBoat27apFrameWakeGeneratingBoatsE");
+extern "C" __attribute__((weak)) void* stub_wl_56(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_57(void*,void*,void*,void*,void*,void*) asm("_ZN5CGame23CanSeeWaterFromCurrAreaEv");
+extern "C" __attribute__((weak)) void* stub_wl_57(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_58(void*,void*,void*,void*,void*,void*) asm("_ZN6CMaths11ms_SinTableE");
+extern "C" __attribute__((weak)) void* stub_wl_58(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_59(void*,void*,void*,void*,void*,void*) asm("_ZN7CCamera9TheCameraE");
+extern "C" __attribute__((weak)) void* stub_wl_59(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_60(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather11WindClippedE");
+extern "C" __attribute__((weak)) void* stub_wl_60(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_61(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather13UnderWaternessE");
+extern "C" __attribute__((weak)) void* stub_wl_61(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_62(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather17WaterFogFXControlE");
+extern "C" __attribute__((weak)) void* stub_wl_62(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_63(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather8WavynessE");
+extern "C" __attribute__((weak)) void* stub_wl_63(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_64(void*,void*,void*,void*,void*,void*) asm("_ZN9CTxdStore13SetCurrentTxdEiP14RwTexDictionary");
+extern "C" __attribute__((weak)) void* stub_wl_64(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_65(void*,void*,void*,void*,void*,void*) asm("aAlphaFade");
+extern "C" __attribute__((weak)) void* stub_wl_65(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_66(void*,void*,void*,void*,void*,void*) asm("bSplitBigPolys");
+extern "C" __attribute__((weak)) void* stub_wl_66(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_67(void*,void*,void*,void*,void*,void*) asm("gpSeaBedTex");
+extern "C" __attribute__((weak)) void* stub_wl_67(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_68(void*,void*,void*,void*,void*,void*) asm("gpWaterTex");
+extern "C" __attribute__((weak)) void* stub_wl_68(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wl_69(void*,void*,void*,void*,void*,void*) asm("gpWaterWakeTex");
+extern "C" __attribute__((weak)) void* stub_wl_69(void*,void*,void*,void*,void*,void*) { return nullptr; }
