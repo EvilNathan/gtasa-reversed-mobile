@@ -3880,3 +3880,60 @@ WEAK void* stub_runscr_52(void*, void*, void*, void*, void*, void*) asm("_ZN9CSh
 WEAK void* stub_runscr_52(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_runscr_53(void*, void*, void*, void*, void*, void*) asm("_ZNK21CPedGroupIntelligence20GetTaskScriptCommandEP4CPed"); // CPedGroupIntelligence::GetTaskScriptCommand(CPed*) const
 WEAK void* stub_runscr_53(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CPedIntelligence batch.
+WEAK void* stub_pedintel_0(void*, void*, void*, void*, void*, void*) asm("_Z19RwV3dTransformPointP5RwV3dPKS_PK11RwMatrixTag"); // RwV3dTransformPoint(RwV3d*, RwV3d const*, RwMatrixTag const*)
+WEAK void* stub_pedintel_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_1(void*, void*, void*, void*, void*, void*) asm("_Z29GetPlayerRelationshipRecorderv"); // GetPlayerRelationshipRecorder()
+WEAK void* stub_pedintel_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_2(void*, void*, void*, void*, void*, void*) asm("_ZN10FxSystem_c9SetMatrixEP11RwMatrixTag"); // FxSystem_c::SetMatrix(RwMatrixTag*)
+WEAK void* stub_pedintel_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_3(void*, void*, void*, void*, void*, void*) asm("_ZN11CEventGroupC1EP4CPed"); // CEventGroup::CEventGroup(CPed*)
+WEAK void* stub_pedintel_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_4(void*, void*, void*, void*, void*, void*) asm("_ZN11CEventGroupD1Ev"); // CEventGroup::~CEventGroup()
+WEAK void* stub_pedintel_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_5(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskManager11ManageTasksEv"); // CTaskManager::ManageTasks()
+WEAK void* stub_pedintel_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_6(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskManager16FlushImmediatelyEv"); // CTaskManager::FlushImmediately()
+WEAK void* stub_pedintel_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_7(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskManager5FlushEv"); // CTaskManager::Flush()
+WEAK void* stub_pedintel_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_8(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskManagerC1EP4CPed"); // CTaskManager::CTaskManager(CPed*)
+WEAK void* stub_pedintel_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_9(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskManagerD1Ev"); // CTaskManager::~CTaskManager()
+WEAK void* stub_pedintel_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_10(void*, void*, void*, void*, void*, void*) asm("_ZN13CEventScanner13ScanForEventsER4CPed"); // CEventScanner::ScanForEvents(CPed&)
+WEAK void* stub_pedintel_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_11(void*, void*, void*, void*, void*, void*) asm("_ZN14CEntityScanner22ScanForEntitiesInRangeEiRK4CPed"); // CEntityScanner::ScanForEntitiesInRange(int, CPed const&)
+WEAK void* stub_pedintel_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_12(void*, void*, void*, void*, void*, void*) asm("_ZN15CVehicleScanner22ScanForVehiclesInRangeERK4CPed"); // CVehicleScanner::ScanForVehiclesInRange(CPed const&)
+WEAK void* stub_pedintel_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_13(void*, void*, void*, void*, void*, void*) asm("_ZN16CPedStuckChecker12TestPedStuckEP4CPedP11CEventGroup"); // CPedStuckChecker::TestPedStuck(CPed*, CEventGroup*)
+WEAK void* stub_pedintel_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_14(void*, void*, void*, void*, void*, void*) asm("_ZN17CTaskSimpleUseGun9ClearAnimEP4CPed"); // CTaskSimpleUseGun::ClearAnim(CPed*)
+WEAK void* stub_pedintel_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_15(void*, void*, void*, void*, void*, void*) asm("_ZN19CTaskSimpleCarDriveC1EP8CVehicleP28CTaskUtilityLineUpPedWithCarb"); // CTaskSimpleCarDrive::CTaskSimpleCarDrive(CVehicle*, CTaskUtilityLineUpPedWithCar*, bool)
+WEAK void* stub_pedintel_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pedintel_data_16[0x1000] asm("_ZN20CPedAttractorManager18ms_fSearchDistanceE"); // CPedAttractorManager::ms_fSearchDistance
+WEAK void* stub_pedintel_17(void*, void*, void*, void*, void*, void*) asm("_ZN21CPedGroupIntelligence19ComputeDefaultTasksEP4CPed"); // CPedGroupIntelligence::ComputeDefaultTasks(CPed*)
+WEAK void* stub_pedintel_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_18(void*, void*, void*, void*, void*, void*) asm("_ZN22CCollisionEventScanner22ScanForCollisionEventsER4CPedP11CEventGroup"); // CCollisionEventScanner::ScanForCollisionEvents(CPed&, CEventGroup*)
+WEAK void* stub_pedintel_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pedintel_data_19[0x1000] asm("_ZN23CPedAcquaintanceScanner26ms_iAcquaintanceScanPeriodE"); // CPedAcquaintanceScanner::ms_iAcquaintanceScanPeriod
+WEAK void* stub_pedintel_20(void*, void*, void*, void*, void*, void*) asm("_ZN27CPlayerRelationshipRecorder27ClearRelationshipWithPlayerEPK4CPed"); // CPlayerRelationshipRecorder::ClearRelationshipWithPlayer(CPed const*)
+WEAK void* stub_pedintel_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_21(void*, void*, void*, void*, void*, void*) asm("_ZN27CPlayerRelationshipRecorder28RecordRelationshipWithPlayerEPK4CPed"); // CPlayerRelationshipRecorder::RecordRelationshipWithPlayer(CPed const*)
+WEAK void* stub_pedintel_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_22(void*, void*, void*, void*, void*, void*) asm("_ZN5CBike14FixHandsToBarsEP4CPed"); // CBike::FixHandsToBars(CPed*)
+WEAK void* stub_pedintel_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_23(void*, void*, void*, void*, void*, void*) asm("_ZN5CTask10CreateTaskEv"); // CTask::CreateTask()
+WEAK void* stub_pedintel_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pedintel_data_24[0x1000] asm("_ZN6CPools23ms_pPedIntelligencePoolE"); // CPools::ms_pPedIntelligencePool
+WEAK void* stub_pedintel_25(void*, void*, void*, void*, void*, void*) asm("_ZNK11CEventGroup26HasScriptCommandOfTaskTypeEi"); // CEventGroup::HasScriptCommandOfTaskType(int) const
+WEAK void* stub_pedintel_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_26(void*, void*, void*, void*, void*, void*) asm("_ZNK12CTaskManager14FindTaskByTypeEii"); // CTaskManager::FindTaskByType(int, int) const
+WEAK void* stub_pedintel_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_27(void*, void*, void*, void*, void*, void*) asm("_ZNK12CTaskManager15GetSimplestTaskEi"); // CTaskManager::GetSimplestTask(int) const
+WEAK void* stub_pedintel_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pedintel_28(void*, void*, void*, void*, void*, void*) asm("_ZNK13CAcquaintance16GetAcquaintancesEi"); // CAcquaintance::GetAcquaintances(int) const
+WEAK void* stub_pedintel_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
