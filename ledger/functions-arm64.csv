@@ -9611,26 +9611,26 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4D583C,124,_ZN12CFireManager17GetNumFiresInAreaEffffff,"CFireManager::GetNumFiresInArea(float, float, float, float, float, float)",CFireManager,Core/Math,game,reversed,,Core/Fire.cpp,source/game/Core/FireManager.cpp; arm64 disasm 0x4D583C; host tests pass per worker; host tests pass; device A/B pending
 0x4D58B8,36,_ZN13CCreepingFire14SetReadyToBurnEv,CCreepingFire::SetReadyToBurn(),CCreepingFire,Core/Math,game,unmapped,,Core/Fire.cpp,
 0x4D58DC,80,_ZN13CCreepingFire6UpdateEv,CCreepingFire::Update(),CCreepingFire,Core/Math,game,unmapped,,Core/Fire.cpp,
-0x4D592C,48,_ZN5CGame22InitialiseOnceBeforeRWEv,CGame::InitialiseOnceBeforeRW(),CGame,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/game.cpp,Core/Game.cpp,
-0x4D595C,220,_ZN5CGame18ShutdownRenderWareEv,CGame::ShutdownRenderWare(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D5A38,56,_ZN5CGame13FinalShutdownEv,CGame::FinalShutdown(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D5A70,144,_ZN5CGame10InitialiseEPKc,CGame::Initialise(char const*),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D5B00,496,_ZN5CGame8ShutdownEv,CGame::Shutdown(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D5CF0,512,_ZN5CGame25ReInitGameObjectVariablesEv,CGame::ReInitGameObjectVariables(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D5EF0,4,_ZN5CGame10ReloadIPLsEv,CGame::ReloadIPLs(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D5EF4,296,_ZN5CGame18ShutDownForRestartEv,CGame::ShutDownForRestart(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D601C,236,_ZN5CGame12TidyUpMemoryEbb,"CGame::TidyUpMemory(bool, bool)",CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D6108,460,_ZN5CGame24InitialiseWhenRestartingEv,CGame::InitialiseWhenRestarting(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D62D4,1124,_ZN5CGame7ProcessEv,CGame::Process(),CGame,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/game.cpp,Core/Game.cpp,
-0x4D6738,4,_ZN5CGame35GenerateTempPedAtStartOfNetworkGameEv,CGame::GenerateTempPedAtStartOfNetworkGame(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
+0x4D592C,48,_ZN5CGame22InitialiseOnceBeforeRWEv,CGame::InitialiseOnceBeforeRW(),CGame,Core/Math,game,reversed,app/src/main/cpp/samp/game/game.cpp,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D592C; host tests pass per worker; host tests pass; device A/B pending
+0x4D595C,220,_ZN5CGame18ShutdownRenderWareEv,CGame::ShutdownRenderWare(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D595C; host tests pass per worker; host tests pass; device A/B pending
+0x4D5A38,56,_ZN5CGame13FinalShutdownEv,CGame::FinalShutdown(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D5A38; host tests pass per worker; host tests pass; device A/B pending
+0x4D5A70,144,_ZN5CGame10InitialiseEPKc,CGame::Initialise(char const*),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D5A70; host tests pass per worker; host tests pass; device A/B pending
+0x4D5B00,496,_ZN5CGame8ShutdownEv,CGame::Shutdown(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D5B00; host tests pass per worker; host tests pass; device A/B pending
+0x4D5CF0,512,_ZN5CGame25ReInitGameObjectVariablesEv,CGame::ReInitGameObjectVariables(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D5CF0; host tests pass per worker; host tests pass; device A/B pending
+0x4D5EF0,4,_ZN5CGame10ReloadIPLsEv,CGame::ReloadIPLs(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D5EF0; host tests pass per worker; host tests pass; device A/B pending
+0x4D5EF4,296,_ZN5CGame18ShutDownForRestartEv,CGame::ShutDownForRestart(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D5EF4; host tests pass per worker; host tests pass; device A/B pending
+0x4D601C,236,_ZN5CGame12TidyUpMemoryEbb,"CGame::TidyUpMemory(bool, bool)",CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D601C; host tests pass per worker; host tests pass; device A/B pending
+0x4D6108,460,_ZN5CGame24InitialiseWhenRestartingEv,CGame::InitialiseWhenRestarting(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D6108; host tests pass per worker; host tests pass; device A/B pending
+0x4D62D4,1124,_ZN5CGame7ProcessEv,CGame::Process(),CGame,Core/Math,game,reversed,app/src/main/cpp/samp/game/game.cpp,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D62D4; host tests pass per worker; host tests pass; device A/B pending
+0x4D6738,4,_ZN5CGame35GenerateTempPedAtStartOfNetworkGameEv,CGame::GenerateTempPedAtStartOfNetworkGame(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D6738; host tests pass per worker; host tests pass; device A/B pending
 0x4D673C,84,_Z7MoveMemPPv,MoveMem(void**),,Core/Math,game,unmapped,,Core/Game.cpp,
 0x4D6790,512,_Z18MoveColModelMemoryR9CColModelb,"MoveColModelMemory(CColModel&, bool)",,Core/Math,game,unmapped,,Core/Game.cpp,
 0x4D6990,120,_Z18MoveGeometryMemoryP10RpGeometry,MoveGeometryMemory(RpGeometry*),,Core/Math,game,unmapped,,Core/Game.cpp,
 0x4D6A08,236,_Z16TidyUpModelInfo2P7CEntityb,"TidyUpModelInfo2(CEntity*, bool)",,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D6AF4,76,_ZN5CGame19DrasticTidyUpMemoryEb,CGame::DrasticTidyUpMemory(bool),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D6B40,360,_ZN5CGame19ProcessTidyUpMemoryEv,CGame::ProcessTidyUpMemory(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D6CA8,24,_ZN5CGame25CanSeeOutSideFromCurrAreaEv,CGame::CanSeeOutSideFromCurrArea(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
-0x4D6CC0,36,_ZN5CGame23CanSeeWaterFromCurrAreaEv,CGame::CanSeeWaterFromCurrArea(),CGame,Core/Math,game,unmapped,,Core/Game.cpp,
+0x4D6AF4,76,_ZN5CGame19DrasticTidyUpMemoryEb,CGame::DrasticTidyUpMemory(bool),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D6AF4; host tests pass per worker; host tests pass; device A/B pending
+0x4D6B40,360,_ZN5CGame19ProcessTidyUpMemoryEv,CGame::ProcessTidyUpMemory(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D6B40; host tests pass per worker; host tests pass; device A/B pending
+0x4D6CA8,24,_ZN5CGame25CanSeeOutSideFromCurrAreaEv,CGame::CanSeeOutSideFromCurrArea(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D6CA8; host tests pass per worker; host tests pass; device A/B pending
+0x4D6CC0,36,_ZN5CGame23CanSeeWaterFromCurrAreaEv,CGame::CanSeeWaterFromCurrArea(),CGame,Core/Math,game,reversed,,Core/Game.cpp,source/game/Core/Game.cpp; arm64 disasm 0x4D6CC0; host tests pass per worker; host tests pass; device A/B pending
 0x4D6CE4,152,_ZN8CGeneral21GetAngleBetweenPointsEffff,"CGeneral::GetAngleBetweenPoints(float, float, float, float)",CGeneral,Core/Math,game,reversed,,Core/General.cpp,source/game/Core/General.cpp; arm64 disasm 0x4D6CE4; dy0 quirk kept; host tests pass; device A/B pending
 0x4D6D7C,140,_ZN8CGeneral27GetRadianAngleBetweenPointsEffff,"CGeneral::GetRadianAngleBetweenPoints(float, float, float, float)",CGeneral,Core/Math,game,reversed,,Core/General.cpp,source/game/Core/General.cpp; arm64 disasm 0x4D6D7C; host tests pass; device A/B pending
 0x4D6E08,76,_ZN8CGeneral10LimitAngleEf,CGeneral::LimitAngle(float),CGeneral,Core/Math,game,reversed,,Core/General.cpp,source/game/Core/General.cpp; arm64 disasm 0x4D6E08; host tests pass; device A/B pending
@@ -11187,7 +11187,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x55B1D4,580,_ZN16FxInterpInfo32_c4LoadEy,FxInterpInfo32_c::Load(unsigned long long),FxInterpInfo32_c,FX,game,unmapped,,Effects/fxLoad.cpp,
 0x55B418,560,_ZN17FxInterpInfo255_c4LoadEy,FxInterpInfo255_c::Load(unsigned long long),FxInterpInfo255_c,FX,game,unmapped,,Effects/fxLoad.cpp,
 0x55B648,32,_Z12Initialise3DPv,Initialise3D(void*),,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
-0x55B668,464,_ZN5CGame20InitialiseRenderWareEv,CGame::InitialiseRenderWare(),CGame,Core/Math,game,hooked-in-samptest,app/src/main/cpp/samp/game/hooks.cpp,Core/Init_overlay.cpp,
+0x55B668,464,_ZN5CGame20InitialiseRenderWareEv,CGame::InitialiseRenderWare(),CGame,Core/Math,game,reversed,app/src/main/cpp/samp/game/hooks.cpp,Core/Init_overlay.cpp,source/game/Core/Game.cpp; arm64 disasm 0x55B668; host tests pass per worker; host tests pass; device A/B pending
 0x55B838,36,_Z8GameInitv,GameInit(),,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x55B85C,284,_Z15ValidateVersionv,ValidateVersion(),,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x55B978,184,_Z12CameraCreateiii,"CameraCreate(int, int, int)",,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
@@ -11196,21 +11196,21 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x55BFEC,476,_ZN5CFont10InitialiseEv,CFont::Initialise(),CFont,Core/Math,game,reversed,app/src/main/cpp/samp/game/font.cpp,Core/Init_overlay.cpp,"source/game/HUD/Font.cpp; arm64 disasm 0x55BFEC; quirks kept (AddRussianTexture always sets flag, Sprite[0]=font2/Sprite[1]=font1, Korean takes EFIGS path, SetDropColor alpha-fade uses Details.Color.a, ParseToken l colour L not, GetStringWidth 3-bool ignores 2 bools, PrintString leading * not printed); host tests pass; device A/B pending"
 0x55C1C8,244,_ZN4CHud10InitialiseEv,CHud::Initialise(),CHud,Core/Math,game,reversed,app/src/main/cpp/samp/game/game.cpp,Core/Init_overlay.cpp,source/game/HUD/Hud.cpp; arm64 disasm 0x55C1C8; SetMessage terminator overwrites BigMessage[0][0]; fade 1000 stays FADEIN; GetRidOfAllHudMessages timer-gated; host tests pass; device A/B pending
 0x55C2BC,8,_Z12DoHaspChecksv,DoHaspChecks(),,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
-0x55C2C4,84,_ZN5CGame27InitialiseEssentialsAfterRWEv,CGame::InitialiseEssentialsAfterRW(),CGame,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
-0x55C318,332,_ZN5CGame25InitialiseCoreDataAfterRWEv,CGame::InitialiseCoreDataAfterRW(),CGame,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
+0x55C2C4,84,_ZN5CGame27InitialiseEssentialsAfterRWEv,CGame::InitialiseEssentialsAfterRW(),CGame,Core/Math,game,reversed,,Core/Init_overlay.cpp,source/game/Core/Game.cpp; arm64 disasm 0x55C2C4; host tests pass per worker; host tests pass; device A/B pending
+0x55C318,332,_ZN5CGame25InitialiseCoreDataAfterRWEv,CGame::InitialiseCoreDataAfterRW(),CGame,Core/Math,game,reversed,,Core/Init_overlay.cpp,source/game/Core/Game.cpp; arm64 disasm 0x55C318; host tests pass per worker; host tests pass; device A/B pending
 0x55C464,3956,_ZN14CTempColModels10InitialiseEv,CTempColModels::Initialise(),CTempColModels,Core/Math,game,reversed,,Core/Init_overlay.cpp,source/game/Collision/ColStore.cpp; arm64 disasm 0x55C464; quirks kept; host tests pass; device A/B pending
 0x55D3D8,56,_ZN16cHandlingDataMgr10InitialiseEv,cHandlingDataMgr::Initialise(),cHandlingDataMgr,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x55D410,144,_ZN9CPedStats10InitialiseEv,CPedStats::Initialise(),CPedStats,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x55D4A0,2236,_ZN10CTimeCycle10InitialiseEb,CTimeCycle::Initialise(bool),CTimeCycle,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x55DD5C,1592,_ZN9CPopCycle10InitialiseEv,CPopCycle::Initialise(),CPopCycle,Core/Math,game,reversed,,Core/Init_overlay.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x55DD5C; host tests pass per worker; host tests pass; device A/B pending
-0x55E394,608,_ZN5CGame5Init1EPKc,CGame::Init1(char const*),CGame,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
+0x55E394,608,_ZN5CGame5Init1EPKc,CGame::Init1(char const*),CGame,Core/Math,game,reversed,,Core/Init_overlay.cpp,source/game/Core/Game.cpp; arm64 disasm 0x55E394; host tests pass per worker; host tests pass; device A/B pending
 0x55E5F4,220,_ZN12CAnimManager10InitialiseEv,CAnimManager::Initialise(),CAnimManager,Core/Math,game,reversed,app/src/main/cpp/samp/game/Animation/AnimManager.cpp,Core/Init_overlay.cpp,source/game/Animation/AnimManager.cpp; arm64 disasm 0x55E5F4; quirks kept; host tests pass; device A/B pending
 0x55E6D0,1400,_Z16InitModelIndicesv,InitModelIndices(),,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x55EC48,708,_ZN10CStreaming11ReadIniFileEv,CStreaming::ReadIniFile(),CStreaming,Core/Math,game,reversed,,Core/Init_overlay.cpp,"source/game/Core/Streaming.cpp; arm64 disasm 0x55EC48; quirks kept (TXD request instantly loaded, AddImageToList full returns 0, ReInit SCM 82/86); host tests pass; device A/B pending"
 0x55EF0C,1408,_ZN16CTaskSimpleFight13LoadMeleeDataEv,CTaskSimpleFight::LoadMeleeData(),CTaskSimpleFight,Core/Math,game,reversed,,Core/Init_overlay.cpp,source/game/Task/TaskAttack.cpp; arm64 disasm 0x55EF0C; clone uses lastCommand; combo index unclamped; FightStrike loop bound count+31; LoadMeleeData sound id+60; host tests pass; device A/B pending
 0x55F48C,184,_Z20ReadPlayerCoordsFilev,ReadPlayerCoordsFile(),,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
-0x55F544,688,_ZN5CGame5Init2EPKc,CGame::Init2(char const*),CGame,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
-0x55F7F4,164,_ZN5CGame5Init3EPKc,CGame::Init3(char const*),CGame,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
+0x55F544,688,_ZN5CGame5Init2EPKc,CGame::Init2(char const*),CGame,Core/Math,game,reversed,,Core/Init_overlay.cpp,source/game/Core/Game.cpp; arm64 disasm 0x55F544; host tests pass per worker; host tests pass; device A/B pending
+0x55F7F4,164,_ZN5CGame5Init3EPKc,CGame::Init3(char const*),CGame,Core/Math,game,reversed,,Core/Init_overlay.cpp,source/game/Core/Game.cpp; arm64 disasm 0x55F7F4; host tests pass per worker; host tests pass; device A/B pending
 0x55F898,3424,_ZN16cHandlingDataMgr16LoadHandlingDataEv,cHandlingDataMgr::LoadHandlingData(),cHandlingDataMgr,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x5605F8,392,_ZN9CPedStats12LoadPedStatsEv,CPedStats::LoadPedStats(),CPedStats,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x560780,1060,_ZN29CDecisionMakerTypesFileLoader24LoadDefaultDecisionMakerEv,CDecisionMakerTypesFileLoader::LoadDefaultDecisionMaker(),CDecisionMakerTypesFileLoader,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
