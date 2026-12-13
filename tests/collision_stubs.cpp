@@ -5089,3 +5089,9 @@ extern "C" __attribute__((weak)) void* stub_gar_17(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_gar_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gar_18(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages24CountCarsInHideoutGarageEh");
 extern "C" __attribute__((weak)) void* stub_gar_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gars batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_gars_0(void*,void*,void*,void*,void*,void*) asm("_ZN18CAEDoorAudioEntity5ResetEv");
+extern "C" __attribute__((weak)) void* stub_gars_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gars_1(void*,void*,void*,void*,void*,void*) asm("pOldToGarageWeAreIn");
+extern "C" __attribute__((weak)) void* stub_gars_1(void*,void*,void*,void*,void*,void*) { return nullptr; }

@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Objects/Garages.cpp
     source/game/Objects/Garage.cpp
     source/game/HUD/HID.cpp
     source/game/Audio/AESound.cpp
@@ -111,6 +112,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_garages tests/test_garages.cpp)
+    target_link_libraries(test_garages PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_garages COMMAND test_garages)
     add_executable(test_garage tests/test_garage.cpp)
     target_link_libraries(test_garage PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_garage COMMAND test_garage)
