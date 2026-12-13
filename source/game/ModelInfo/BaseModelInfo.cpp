@@ -80,7 +80,7 @@ public:
 
 class CModelInfo {
 public:
-    static CBaseModelInfo** ms_modelInfoPtrs;
+    static CBaseModelInfo* ms_modelInfoPtrs[20000];
     static void* Get2dEffectStore();
 };
 

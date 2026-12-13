@@ -24,7 +24,6 @@ WEAK alignas(16) char stub_ms_aRepeatSectors[16 * 16 * 0x18]
 WEAK void* stub_pIgnoreEntity asm("_ZN6CWorld13pIgnoreEntityE");
 WEAK uint16_t stub_ms_nCurrentScanCode
     asm("_ZN6CWorld19ms_nCurrentScanCodeE");
-WEAK void* stub_ms_modelInfoPtrs asm("_ZN10CModelInfo16ms_modelInfoPtrsE");
 
 WEAK void* stub_FindPlayerPed(int) asm("_Z13FindPlayerPedi");
 WEAK void* stub_FindPlayerPed(int) { return nullptr; }
@@ -107,3 +106,474 @@ WEAK int stub_RwMatrixDestroy(void*) asm("_Z15RwMatrixDestroyP11RwMatrixTag");
 WEAK int stub_RwMatrixDestroy(void*) { return 1; }
 WEAK double stub_OS_TimeAccurate() asm("_Z15OS_TimeAccuratev");
 WEAK double stub_OS_TimeAccurate() { return 0.0; }
+
+// Externals CModelInfo (ModelInfo.cpp) references; weak for the
+// same reason as above (tests with real behaviour define strong).
+WEAK int stub_OS_FileRead(void*, void*, int) asm("_Z11OS_FileReadPvS_i");
+WEAK int stub_OS_FileRead(void*, void*, int) { return 0; }
+WEAK int stub_RwTextureDestroy(void*) asm("_Z16RwTextureDestroyP9RwTexture");
+WEAK int stub_RwTextureDestroy(void*) { return 1; }
+WEAK void stub_RpAtomicDestroy(void*) asm("_Z15RpAtomicDestroyP8RpAtomic");
+WEAK void stub_RpAtomicDestroy(void*) {}
+WEAK void* stub_RpAtomicSetFrame(void*, void*)
+    asm("_Z16RpAtomicSetFrameP8RpAtomicP7RwFrame");
+WEAK void* stub_RpAtomicSetFrame(void* a, void*) { return a; }
+WEAK void stub_RwFrameDestroy(void*) asm("_Z14RwFrameDestroyP7RwFrame");
+WEAK void stub_RwFrameDestroy(void*) {}
+WEAK unsigned long long stub_OpenFile(const char*, const char*)
+    asm("_ZN8CFileMgr8OpenFileEPKcS1_");
+WEAK unsigned long long stub_OpenFile(const char*, const char*) { return 0; }
+WEAK unsigned long long stub_OpenFileForWriting(const char*)
+    asm("_ZN8CFileMgr18OpenFileForWritingEPKc");
+WEAK unsigned long long stub_OpenFileForWriting(const char*) { return 0; }
+WEAK void stub_FileWrite(unsigned long long, char*, int)
+    asm("_ZN8CFileMgr5WriteEyPci");
+WEAK void stub_FileWrite(unsigned long long, char*, int) {}
+WEAK void stub_CloseFile(unsigned long long)
+    asm("_ZN8CFileMgr9CloseFileEy");
+WEAK void stub_CloseFile(unsigned long long) {}
+WEAK void* stub_MemoryMgrMalloc(unsigned long)
+    asm("_ZN10CMemoryMgr6MallocEm");
+WEAK void* stub_MemoryMgrMalloc(unsigned long size) {
+    return __builtin_malloc(size);
+}
+WEAK void stub_MemoryMgrFree(void*) asm("_ZN10CMemoryMgr4FreeEPv");
+WEAK void stub_MemoryMgrFree(void* ptr) { __builtin_free(ptr); }
+// CTempColModels statics are CColModel objects (0x38) in ColStore.cpp;
+// weak storage keeps ModelInfo.o from dragging ColStore.o into tests
+// that do not exercise it.
+WEAK alignas(16) char stub_ms_colModelBoot1[0x38]
+    asm("_ZN14CTempColModels16ms_colModelBoot1E");
+WEAK alignas(16) char stub_ms_colModelDoor1[0x38]
+    asm("_ZN14CTempColModels16ms_colModelDoor1E");
+WEAK alignas(16) char stub_ms_colModelPanel1[0x38]
+    asm("_ZN14CTempColModels17ms_colModelPanel1E");
+WEAK alignas(16) char stub_ms_colModelWheel1[0x38]
+    asm("_ZN14CTempColModels17ms_colModelWheel1E");
+WEAK alignas(16) char stub_ms_colModelBonnet1[0x38]
+    asm("_ZN14CTempColModels18ms_colModelBonnet1E");
+WEAK alignas(16) char stub_ms_colModelBumper1[0x38]
+    asm("_ZN14CTempColModels18ms_colModelBumper1E");
+WEAK alignas(16) char stub_ms_colModelBodyPart1[0x38]
+    asm("_ZN14CTempColModels20ms_colModelBodyPart1E");
+WEAK alignas(16) char stub_ms_colModelBodyPart2[0x38]
+    asm("_ZN14CTempColModels20ms_colModelBodyPart2E");
+WEAK void* stub_ms_pColModelPool asm("_ZN6CPools16ms_pColModelPoolE");
+WEAK void* stub_MallocAlign(unsigned long, unsigned long)
+    asm("_ZN10CMemoryMgr11MallocAlignEmm");
+WEAK void* stub_MallocAlign(unsigned long size, unsigned long) {
+    return __builtin_malloc(size);
+}
+WEAK void stub_FreeAlign(void*) asm("_ZN10CMemoryMgr9FreeAlignEPv");
+WEAK void stub_FreeAlign(void* ptr) { __builtin_free(ptr); }
+WEAK void* stub_MoveMemory(void*) asm("_ZN10CMemoryMgr10MoveMemoryEPv");
+WEAK void* stub_MoveMemory(void* ptr) { return ptr; }
+// Interim weak vtables/ctor for model-info classes whose workers
+// are still running (CWeaponModelInfo/CPedModelInfo/
+// CVehicleModelInfo); ModelInfo.cpp's static stores reference them.
+// Remove when those classes land; strong definitions win meanwhile.
+WEAK alignas(16) char stub_vtable_weapon[0xB0] asm("_ZTV16CWeaponModelInfo");
+WEAK alignas(16) char stub_vtable_ped[0xB0] asm("_ZTV13CPedModelInfo");
+WEAK void stub_VehicleModelInfoCtor(void*)
+    asm("_ZN17CVehicleModelInfoC1Ev");
+WEAK void stub_VehicleModelInfoCtor(void*) {}
+WEAK void stub_VehicleModelInfoCtor2(void*)
+    asm("_ZN17CVehicleModelInfoC2Ev");
+WEAK void stub_VehicleModelInfoCtor2(void*) {}
+WEAK void stub_AtomicSetup(void*)
+    asm("_ZN23CCustomBuildingRenderer11AtomicSetupEP8RpAtomic");
+WEAK void stub_AtomicSetup(void*) {}
+WEAK bool stub_IsCBPC(void*)
+    asm("_ZN23CCustomBuildingRenderer22IsCBPCPipelineAttachedEP8RpAtomic");
+WEAK bool stub_IsCBPC(void*) { return false; }
+WEAK bool stub_IsCCPC(void*)
+    asm("_ZN14CCarFXRenderer22IsCCPCPipelineAttachedEP8RpAtomic");
+WEAK bool stub_IsCCPC(void*) { return false; }
+WEAK void stub_SetCustomFX(void*, void*)
+    asm("_ZN14CCarFXRenderer37SetCustomFXAtomicRenderPipelinesVMICBEP8RpAtomicPv");
+WEAK void stub_SetCustomFX(void*, void*) {}
+WEAK int stub_ClumpOffset asm("ClumpOffset");
+WEAK void* stub_DefaultAnimCB(void*, void*)
+    asm("_ZN20CDefaultAnimCallback13DefaultAnimCBEP21CAnimBlendAssociationPv");
+WEAK void* stub_DefaultAnimCB(void*, void*) { return nullptr; }
+WEAK void stub_TxdAddRef(int) asm("_ZN9CTxdStore6AddRefEi");
+WEAK void stub_TxdAddRef(int) {}
+WEAK void stub_TxdRemoveRef(int) asm("_ZN9CTxdStore9RemoveRefEi");
+WEAK void stub_TxdRemoveRef(int) {}
+WEAK int stub_FindTxdSlot(const char*) asm("_ZN9CTxdStore11FindTxdSlotEPKc");
+WEAK int stub_FindTxdSlot(const char*) { return -1; }
+WEAK int stub_AddTxdSlot(const char*, const char*, bool)
+    asm("_ZN9CTxdStore10AddTxdSlotEPKcS1_b");
+WEAK int stub_AddTxdSlot(const char*, const char*, bool) { return 0; }
+WEAK void stub_TagSetupAtomic(void*) asm("_ZN11CTagManager11SetupAtomicEP8RpAtomic");
+WEAK void stub_TagSetupAtomic(void*) {}
+WEAK void stub_AddAnimBlockRef(int) asm("_ZN12CAnimManager15AddAnimBlockRefEi");
+WEAK void stub_AddAnimBlockRef(int) {}
+WEAK void stub_RemoveAnimBlockRef(int)
+    asm("_ZN12CAnimManager18RemoveAnimBlockRefEi");
+WEAK void stub_RemoveAnimBlockRef(int) {}
+WEAK int stub_g2dEffectPluginOffset asm("g2dEffectPluginOffset");
+WEAK void* stub_Get2DEffectAtomic(void*) asm("_Z17Get2DEffectAtomicP7RpClump");
+WEAK void* stub_Get2DEffectAtomic(void*) { return nullptr; }
+WEAK void* stub_RwFrameCreate() asm("_Z13RwFrameCreatev");
+WEAK void* stub_RwFrameCreate() { return nullptr; }
+WEAK void* stub_RpAtomicClone(void*) asm("_Z13RpAtomicCloneP8RpAtomic");
+WEAK void* stub_RpAtomicClone(void* a) { return a; }
+
+// ---- generated weak externals -------------------------------------
+// Every remaining undefined symbol of libgtarev.a (not-yet-reversed
+// classes/RenderWare/platform) gets a weak inert stub so any test
+// can link the whole dependency chain; a test that exercises one
+// defines the strong version and wins. Regenerate by diffing
+// `nm build-host/libgtarev.a` undefined vs defined when a batch
+// adds new externals. Data stubs are 4 KiB zero storage.
+WEAK alignas(16) char stub_ext_data_0[0x1000] asm("AudioEngine"); // AudioEngine
+WEAK alignas(16) char stub_ext_data_1[0x1000] asm("FrontEndMenuManager"); // FrontEndMenuManager
+WEAK alignas(16) char stub_ext_data_2[0x1000] asm("PC_Scratch"); // PC_Scratch
+WEAK alignas(16) char stub_ext_data_3[0x1000] asm("RpSkinAtomicSetHAnimHierarchy"); // RpSkinAtomicSetHAnimHierarchy
+WEAK alignas(16) char stub_ext_data_4[0x1000] asm("RpSkinGeometryGetSkin"); // RpSkinGeometryGetSkin
+WEAK alignas(16) char stub_ext_data_5[0x1000] asm("RpSkinGetNumBones"); // RpSkinGetNumBones
+WEAK alignas(16) char stub_ext_data_6[0x1000] asm("RpSkinGetVertexBoneWeights"); // RpSkinGetVertexBoneWeights
+WEAK alignas(16) char stub_ext_data_7[0x1000] asm("RwEngineInstance"); // RwEngineInstance
+WEAK alignas(16) char stub_ext_data_8[0x1000] asm("TheText"); // TheText
+WEAK void* stub_ext_9(void*, void*, void*, void*, void*, void*) asm("_Z10TestMatrixP11RwMatrixTag"); // TestMatrix(RwMatrixTag*)
+WEAK void* stub_ext_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_10(void*, void*, void*, void*, void*, void*) asm("_Z11RwV3dLengthPK5RwV3d"); // RwV3dLength(RwV3d const*)
+WEAK void* stub_ext_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_11(void*, void*, void*, void*, void*, void*) asm("_Z12CheckForPumpv"); // CheckForPump()
+WEAK void* stub_ext_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_12(void*, void*, void*, void*, void*, void*) asm("_Z12RpClumpCloneP7RpClump"); // RpClumpClone(RpClump*)
+WEAK void* stub_ext_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_13(void*, void*, void*, void*, void*, void*) asm("_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv"); // RwStreamOpen(RwStreamType, RwStreamAccessType, void const*)
+WEAK void* stub_ext_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_14(void*, void*, void*, void*, void*, void*) asm("_Z12RwStreamReadP8RwStreamPvj"); // RwStreamRead(RwStream*, void*, unsigned int)
+WEAK void* stub_ext_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_15(void*, void*, void*, void*, void*, void*) asm("_Z12RwStreamSkipP8RwStreamj"); // RwStreamSkip(RwStream*, unsigned int)
+WEAK void* stub_ext_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_16(void*, void*, void*, void*, void*, void*) asm("_Z13RsKeyToOSWKey10RsKeyCodes"); // RsKeyToOSWKey(RsKeyCodes)
+WEAK void* stub_ext_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_17(void*, void*, void*, void*, void*, void*) asm("_Z13RwFrameGetLTMP7RwFrame"); // RwFrameGetLTM(RwFrame*)
+WEAK void* stub_ext_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_18(void*, void*, void*, void*, void*, void*) asm("_Z13RwStreamCloseP8RwStreamPv"); // RwStreamClose(RwStream*, void*)
+WEAK void* stub_ext_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_19(void*, void*, void*, void*, void*, void*) asm("_Z14GetFirstAtomicP7RpClump"); // GetFirstAtomic(RpClump*)
+WEAK void* stub_ext_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_20(void*, void*, void*, void*, void*, void*) asm("_Z14RpClumpDestroyP7RpClump"); // RpClumpDestroy(RpClump*)
+WEAK void* stub_ext_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_21(void*, void*, void*, void*, void*, void*) asm("_Z15FindPlayerCoorsi"); // FindPlayerCoors(int)
+WEAK void* stub_ext_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_22(void*, void*, void*, void*, void*, void*) asm("_Z16GetFrameNodeNameP7RwFrame"); // GetFrameNodeName(RwFrame*)
+WEAK void* stub_ext_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_23(void*, void*, void*, void*, void*, void*) asm("_Z16SetFrameNodeNameP7RwFramePKc"); // SetFrameNodeName(RwFrame*, char const*)
+WEAK void* stub_ext_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_24(void*, void*, void*, void*, void*, void*) asm("_Z17RpHAnimIDGetIndexP16RpHAnimHierarchyi"); // RpHAnimIDGetIndex(RpHAnimHierarchy*, int)
+WEAK void* stub_ext_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_25(void*, void*, void*, void*, void*, void*) asm("_Z17RwStreamReadInt32P8RwStreamPij"); // RwStreamReadInt32(RwStream*, int*, unsigned int)
+WEAK void* stub_ext_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_26(void*, void*, void*, void*, void*, void*) asm("_Z18RpHAnimKeyFrameAddPvS_S_"); // RpHAnimKeyFrameAdd(void*, void*, void*)
+WEAK void* stub_ext_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_27(void*, void*, void*, void*, void*, void*) asm("_Z19LIB_KeyboardPressed13OSKeyboardKey"); // LIB_KeyboardPressed(OSKeyboardKey)
+WEAK void* stub_ext_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_28(void*, void*, void*, void*, void*, void*) asm("_Z20RpClumpForAllAtomicsP7RpClumpPFP8RpAtomicS2_PvES3_"); // RpClumpForAllAtomics(RpClump*, RpAtomic* (*)(RpAtomic*, void*), void*)
+WEAK void* stub_ext_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_29(void*, void*, void*, void*, void*, void*) asm("_Z20RpHAnimKeyFrameBlendPvS_S_f"); // RpHAnimKeyFrameBlend(void*, void*, void*, float)
+WEAK void* stub_ext_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_30(void*, void*, void*, void*, void*, void*) asm("_Z20RwFrameUpdateObjectsP7RwFrame"); // RwFrameUpdateObjects(RwFrame*)
+WEAK void* stub_ext_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_31(void*, void*, void*, void*, void*, void*) asm("_Z20RwV3dTransformPointsP5RwV3dPKS_iPK11RwMatrixTag"); // RwV3dTransformPoints(RwV3d*, RwV3d const*, int, RwMatrixTag const*)
+WEAK void* stub_ext_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_32(void*, void*, void*, void*, void*, void*) asm("_Z21RpClumpRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE"); // RpClumpRegisterPlugin(int, unsigned int, void* (*)(void*, int, int), void* (*)(void*, int, int), void* (*)(void*, void const*, int, int))
+WEAK void* stub_ext_32(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_33(void*, void*, void*, void*, void*, void*) asm("_Z21RtAnimAnimationCreateiiif"); // RtAnimAnimationCreate(int, int, int, float)
+WEAK void* stub_ext_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_34(void*, void*, void*, void*, void*, void*) asm("_Z21RwFrameForAllChildrenP7RwFramePFS0_S0_PvES1_"); // RwFrameForAllChildren(RwFrame*, RwFrame* (*)(RwFrame*, void*), void*)
+WEAK void* stub_ext_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_35(void*, void*, void*, void*, void*, void*) asm("_Z23RpHAnimKeyFrameMulRecipPvS_"); // RpHAnimKeyFrameMulRecip(void*, void*)
+WEAK void* stub_ext_35(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_36(void*, void*, void*, void*, void*, void*) asm("_Z25GetAnimHierarchyFromClumpP7RpClump"); // GetAnimHierarchyFromClump(RpClump*)
+WEAK void* stub_ext_36(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_37(void*, void*, void*, void*, void*, void*) asm("_Z25GetAnimHierarchyFromFrameP7RwFrame"); // GetAnimHierarchyFromFrame(RwFrame*)
+WEAK void* stub_ext_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_38(void*, void*, void*, void*, void*, void*) asm("_Z25RpHAnimKeyFrameStreamReadP8RwStreamP15RtAnimAnimation"); // RpHAnimKeyFrameStreamRead(RwStream*, RtAnimAnimation*)
+WEAK void* stub_ext_38(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_39(void*, void*, void*, void*, void*, void*) asm("_Z26AtomicRemoveAnimFromSkinCBP8RpAtomicPv"); // AtomicRemoveAnimFromSkinCB(RpAtomic*, void*)
+WEAK void* stub_ext_39(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_40(void*, void*, void*, void*, void*, void*) asm("_Z26RpHAnimKeyFrameStreamWritePK15RtAnimAnimationP8RwStream"); // RpHAnimKeyFrameStreamWrite(RtAnimAnimation const*, RwStream*)
+WEAK void* stub_ext_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_41(void*, void*, void*, void*, void*, void*) asm("_Z27RpClumpRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE"); // RpClumpRegisterPluginStream(unsigned int, RwStream* (*)(RwStream*, int, void*, int, int), RwStream* (*)(RwStream*, int, void const*, int, int), int (*)(void const*, int, int))
+WEAK void* stub_ext_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_42(void*, void*, void*, void*, void*, void*) asm("_Z27SkinGetBonePositionsToTableP7RpClumpP5RwV3d"); // SkinGetBonePositionsToTable(RpClump*, RwV3d*)
+WEAK void* stub_ext_42(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_43(void*, void*, void*, void*, void*, void*) asm("_Z28RpHAnimKeyFrameStreamGetSizePK15RtAnimAnimation"); // RpHAnimKeyFrameStreamGetSize(RtAnimAnimation const*)
+WEAK void* stub_ext_43(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_44(void*, void*, void*, void*, void*, void*) asm("_Z29GetAnimHierarchyFromSkinClumpP7RpClump"); // GetAnimHierarchyFromSkinClump(RpClump*)
+WEAK void* stub_ext_44(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_45(void*, void*, void*, void*, void*, void*) asm("_Z30RpHAnimHierarchyGetMatrixArrayP16RpHAnimHierarchy"); // RpHAnimHierarchyGetMatrixArray(RpHAnimHierarchy*)
+WEAK void* stub_ext_45(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_46(void*, void*, void*, void*, void*, void*) asm("_Z32RtAnimInterpolatorSetCurrentAnimP18RtAnimInterpolatorP15RtAnimAnimation"); // RtAnimInterpolatorSetCurrentAnim(RtAnimInterpolator*, RtAnimAnimation*)
+WEAK void* stub_ext_46(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_47(void*, void*, void*, void*, void*, void*) asm("_Z33RtAnimRegisterInterpolationSchemeP22RtAnimInterpolatorInfo"); // RtAnimRegisterInterpolationScheme(RtAnimInterpolatorInfo*)
+WEAK void* stub_ext_47(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_48(void*, void*, void*, void*, void*, void*) asm("_Z33_rpAtomicResyncInterpolatedSphereP8RpAtomic"); // _rpAtomicResyncInterpolatedSphere(RpAtomic*)
+WEAK void* stub_ext_48(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_49(void*, void*, void*, void*, void*, void*) asm("_Z9OS_TimeMSv"); // OS_TimeMS()
+WEAK void* stub_ext_49(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_50(void*, void*, void*, void*, void*, void*) asm("_ZN10CDirectory11ReadDirFileEPKc"); // CDirectory::ReadDirFile(char const*)
+WEAK void* stub_ext_50(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_51(void*, void*, void*, void*, void*, void*) asm("_ZN10CDirectory8FindItemEPKcRjS2_"); // CDirectory::FindItem(char const*, unsigned int&, unsigned int&)
+WEAK void* stub_ext_51(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_52(void*, void*, void*, void*, void*, void*) asm("_ZN10CDirectoryC1Ei"); // CDirectory::CDirectory(int)
+WEAK void* stub_ext_52(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_53(void*, void*, void*, void*, void*, void*) asm("_ZN10CDirectoryD1Ev"); // CDirectory::~CDirectory()
+WEAK void* stub_ext_53(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_54(void*, void*, void*, void*, void*, void*) asm("_ZN10CMemoryMgr14LockScratchPadEv"); // CMemoryMgr::LockScratchPad()
+WEAK void* stub_ext_54(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_55(void*, void*, void*, void*, void*, void*) asm("_ZN10CMemoryMgr17ReleaseScratchPadEv"); // CMemoryMgr::ReleaseScratchPad()
+WEAK void* stub_ext_55(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_56(void*, void*, void*, void*, void*, void*) asm("_ZN10CPlayerPed17ResetSprintEnergyEv"); // CPlayerPed::ResetSprintEnergy()
+WEAK void* stub_ext_56(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_57(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming11RemoveModelEi"); // CStreaming::RemoveModel(int)
+WEAK void* stub_ext_57(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_58(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming12MakeSpaceForEi"); // CStreaming::MakeSpaceFor(int)
+WEAK void* stub_ext_58(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_59(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming12RequestModelEii"); // CStreaming::RequestModel(int, int)
+WEAK void* stub_ext_59(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_60(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming15LoadInitialPedsEv"); // CStreaming::LoadInitialPeds()
+WEAK void* stub_ext_60(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_61(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming16ForceLayerToReadEi"); // CStreaming::ForceLayerToRead(int)
+WEAK void* stub_ext_61(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_62(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming16StreamZoneModelsERK7CVector"); // CStreaming::StreamZoneModels(CVector const&)
+WEAK void* stub_ext_62(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_63[0x1000] asm("_ZN10CStreaming16ms_aInfoForModelE"); // CStreaming::ms_aInfoForModel
+WEAK void* stub_ext_64(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming18LoadInitialWeaponsEv"); // CStreaming::LoadInitialWeapons()
+WEAK void* stub_ext_64(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_65(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming19RemoveLoadedVehicleEv"); // CStreaming::RemoveLoadedVehicle()
+WEAK void* stub_ext_65(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_66(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming19RequestSpecialModelEiPKci"); // CStreaming::RequestSpecialModel(int, char const*, int)
+WEAK void* stub_ext_66(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_67(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming19SetModelIsDeletableEi"); // CStreaming::SetModelIsDeletable(int)
+WEAK void* stub_ext_67(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_68[0x1000] asm("_ZN10CStreaming19ms_disableStreamingE"); // CStreaming::ms_disableStreaming
+WEAK void* stub_ext_69(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming22SetModelTxdIsDeletableEi"); // CStreaming::SetModelTxdIsDeletable(int)
+WEAK void* stub_ext_69(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_70(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming24IHaveUsedStreamingMemoryEv"); // CStreaming::IHaveUsedStreamingMemory()
+WEAK void* stub_ext_70(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_71(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming24RemoveCurrentZonesModelsEv"); // CStreaming::RemoveCurrentZonesModels()
+WEAK void* stub_ext_71(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_72(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming25ImGonnaUseStreamingMemoryEv"); // CStreaming::ImGonnaUseStreamingMemory()
+WEAK void* stub_ext_72(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_73(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming26SetLoadVehiclesInLoadSceneEb"); // CStreaming::SetLoadVehiclesInLoadScene(bool)
+WEAK void* stub_ext_73(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_74(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming28SetMissionDoesntRequireModelEi"); // CStreaming::SetMissionDoesntRequireModel(int)
+WEAK void* stub_ext_74(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_75(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming30RemoveUnusedModelsInLoadedListEv"); // CStreaming::RemoveUnusedModelsInLoadedList()
+WEAK void* stub_ext_75(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_76(void*, void*, void*, void*, void*, void*) asm("_ZN10CStreaming9LoadSceneERK7CVector"); // CStreaming::LoadScene(CVector const&)
+WEAK void* stub_ext_76(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_77[0x1000] asm("_ZN10CTimeCycle13m_ExtraColourE"); // CTimeCycle::m_ExtraColour
+WEAK void* stub_ext_78(void*, void*, void*, void*, void*, void*) asm("_ZN10CTimeCycle15StopExtraColourEb"); // CTimeCycle::StopExtraColour(bool)
+WEAK void* stub_ext_78(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_79(void*, void*, void*, void*, void*, void*) asm("_ZN10CTimeCycle16StartExtraColourEib"); // CTimeCycle::StartExtraColour(int, bool)
+WEAK void* stub_ext_79(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_80[0x1000] asm("_ZN10CTimeCycle16m_bExtraColourOnE"); // CTimeCycle::m_bExtraColourOn
+WEAK void* stub_ext_81(void*, void*, void*, void*, void*, void*) asm("_ZN10FxSystem_c4PlayEv"); // FxSystem_c::Play()
+WEAK void* stub_ext_81(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_82(void*, void*, void*, void*, void*, void*) asm("_ZN10FxSystem_c4StopEv"); // FxSystem_c::Stop()
+WEAK void* stub_ext_82(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_83(void*, void*, void*, void*, void*, void*) asm("_ZN11CFileLoader17LoadCollisionFileEPKch"); // CFileLoader::LoadCollisionFile(char const*, unsigned char)
+WEAK void* stub_ext_83(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_84(void*, void*, void*, void*, void*, void*) asm("_ZN11CFileLoader17LoadCollisionFileEPhjh"); // CFileLoader::LoadCollisionFile(unsigned char*, unsigned int, unsigned char)
+WEAK void* stub_ext_84(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_85(void*, void*, void*, void*, void*, void*) asm("_ZN11CFileLoader18LoadCollisionModelEPhR9CColModelPKc"); // CFileLoader::LoadCollisionModel(unsigned char*, CColModel&, char const*)
+WEAK void* stub_ext_85(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_86(void*, void*, void*, void*, void*, void*) asm("_ZN11CFileLoader22LoadCollisionModelVer2EPhjR9CColModelPKc"); // CFileLoader::LoadCollisionModelVer2(unsigned char*, unsigned int, CColModel&, char const*)
+WEAK void* stub_ext_86(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_87(void*, void*, void*, void*, void*, void*) asm("_ZN11CFileLoader22LoadCollisionModelVer3EPhjR9CColModelPKc"); // CFileLoader::LoadCollisionModelVer3(unsigned char*, unsigned int, CColModel&, char const*)
+WEAK void* stub_ext_87(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_88(void*, void*, void*, void*, void*, void*) asm("_ZN11CFileLoader26LoadCollisionFileFirstTimeEPhjh"); // CFileLoader::LoadCollisionFileFirstTime(unsigned char*, unsigned int, unsigned char)
+WEAK void* stub_ext_88(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_89(void*, void*, void*, void*, void*, void*) asm("_ZN11CFileLoader8LoadLineEy"); // CFileLoader::LoadLine(unsigned long long)
+WEAK void* stub_ext_89(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_90(void*, void*, void*, void*, void*, void*) asm("_ZN11CPlayerInfo14MakePlayerSafeEbf"); // CPlayerInfo::MakePlayerSafe(bool, float)
+WEAK void* stub_ext_90(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_91[0x1000] asm("_ZN11CPopulation20PedDensityMultiplierE"); // CPopulation::PedDensityMultiplier
+WEAK alignas(16) char stub_ext_data_92[0x1000] asm("_ZN11CTheScripts14MissionCleanUpE"); // CTheScripts::MissionCleanUp
+WEAK alignas(16) char stub_ext_data_93[0x1000] asm("_ZN11CTheScripts14pActiveScriptsE"); // CTheScripts::pActiveScripts
+WEAK alignas(16) char stub_ext_data_94[0x1000] asm("_ZN11CTheScripts21ScriptResourceManagerE"); // CTheScripts::ScriptResourceManager
+WEAK void* stub_ext_95(void*, void*, void*, void*, void*, void*) asm("_ZN11CWeaponInfo13GetWeaponInfoE11eWeaponTypea"); // CWeaponInfo::GetWeaponInfo(eWeaponType, signed char)
+WEAK void* stub_ext_95(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_96(void*, void*, void*, void*, void*, void*) asm("_ZN11FxManager_c14CreateFxSystemEPcP11RwMatrixTagS2_h"); // FxManager_c::CreateFxSystem(char*, RwMatrixTag*, RwMatrixTag*, unsigned char)
+WEAK void* stub_ext_96(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_97(void*, void*, void*, void*, void*, void*) asm("_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c"); // FxManager_c::DestroyFxSystem(FxSystem_c*)
+WEAK void* stub_ext_97(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_98(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine17StopCutsceneTrackEh"); // CAudioEngine::StopCutsceneTrack(unsigned char)
+WEAK void* stub_ext_98(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_99(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine20EnableEffectsLoadingEv"); // CAudioEngine::EnableEffectsLoading()
+WEAK void* stub_ext_99(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_100(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine20PreloadCutsceneTrackEsh"); // CAudioEngine::PreloadCutsceneTrack(short, unsigned char)
+WEAK void* stub_ext_100(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_101(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine21DisableEffectsLoadingEv"); // CAudioEngine::DisableEffectsLoading()
+WEAK void* stub_ext_101(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_102(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine26PlayPreloadedCutsceneTrackEv"); // CAudioEngine::PlayPreloadedCutsceneTrack()
+WEAK void* stub_ext_102(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_103(void*, void*, void*, void*, void*, void*) asm("_ZN12CMenuManager13MessageScreenEPcbb"); // CMenuManager::MessageScreen(char*, bool, bool)
+WEAK void* stub_ext_103(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_104(void*, void*, void*, void*, void*, void*) asm("_ZN13CQuadTreeNode10DeleteItemEPv"); // CQuadTreeNode::DeleteItem(void*)
+WEAK void* stub_ext_104(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_105(void*, void*, void*, void*, void*, void*) asm("_ZN13CQuadTreeNode14ForAllMatchingERK9CVector2DPFvS2_PvE"); // CQuadTreeNode::ForAllMatching(CVector2D const&, void (*)(CVector2D const&, void*))
+WEAK void* stub_ext_105(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_106(void*, void*, void*, void*, void*, void*) asm("_ZN13CQuadTreeNode7AddItemEPvRK5CRect"); // CQuadTreeNode::AddItem(void*, CRect const&)
+WEAK void* stub_ext_106(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_107(void*, void*, void*, void*, void*, void*) asm("_ZN13CQuadTreeNodeC1ERK5CRecti"); // CQuadTreeNode::CQuadTreeNode(CRect const&, int)
+WEAK void* stub_ext_107(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_108(void*, void*, void*, void*, void*, void*) asm("_ZN13CQuadTreeNodeD1Ev"); // CQuadTreeNode::~CQuadTreeNode()
+WEAK void* stub_ext_108(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_109(void*, void*, void*, void*, void*, void*) asm("_ZN13CQuadTreeNodedlEPv"); // CQuadTreeNode::operator delete(void*)
+WEAK void* stub_ext_109(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_110(void*, void*, void*, void*, void*, void*) asm("_ZN13CQuadTreeNodenwEm"); // CQuadTreeNode::operator new(unsigned long)
+WEAK void* stub_ext_110(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_111(void*, void*, void*, void*, void*, void*) asm("_ZN14CCarFXRenderer24CustomCarPipeAtomicSetupEP8RpAtomic"); // CCarFXRenderer::CustomCarPipeAtomicSetup(RpAtomic*)
+WEAK void* stub_ext_111(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_112(void*, void*, void*, void*, void*, void*) asm("_ZN15CCutsceneObjectC1Ev"); // CCutsceneObject::CCutsceneObject()
+WEAK void* stub_ext_112(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_113(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface10IsReleasedENS_9WidgetIDsEP9CVector2Di"); // CTouchInterface::IsReleased(CTouchInterface::WidgetIDs, CVector2D*, int)
+WEAK void* stub_ext_113(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_114[0x1000] asm("_ZN15CTouchInterface10m_pWidgetsE"); // CTouchInterface::m_pWidgets
+WEAK void* stub_ext_115(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins17SetClumpModelInfoEP7RpClumpP15CClumpModelInfo"); // CVisibilityPlugins::SetClumpModelInfo(RpClump*, CClumpModelInfo*)
+WEAK void* stub_ext_115(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_116(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins19GetFrameHierarchyIdEP7RwFrame"); // CVisibilityPlugins::GetFrameHierarchyId(RwFrame*)
+WEAK void* stub_ext_116(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_117(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins19SetFrameHierarchyIdEP7RwFramey"); // CVisibilityPlugins::SetFrameHierarchyId(RwFrame*, unsigned long long)
+WEAK void* stub_ext_117(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_118(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins23SetAtomicRenderCallbackEP8RpAtomicPFS1_S1_E"); // CVisibilityPlugins::SetAtomicRenderCallback(RpAtomic*, RpAtomic* (*)(RpAtomic*))
+WEAK void* stub_ext_118(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_119(void*, void*, void*, void*, void*, void*) asm("_ZN22CScriptResourceManager24HasResourceBeenRequestedEij"); // CScriptResourceManager::HasResourceBeenRequested(int, unsigned int)
+WEAK void* stub_ext_119(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_120(void*, void*, void*, void*, void*, void*) asm("_ZN23CAEPedSpeechAudioEntity18EnableAllPedSpeechEv"); // CAEPedSpeechAudioEntity::EnableAllPedSpeech()
+WEAK void* stub_ext_120(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_121(void*, void*, void*, void*, void*, void*) asm("_ZN23CAEPedSpeechAudioEntity19DisableAllPedSpeechEv"); // CAEPedSpeechAudioEntity::DisableAllPedSpeech()
+WEAK void* stub_ext_121(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_122(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskSimpleCarSetPedOut10ProcessPedEP4CPed"); // CTaskSimpleCarSetPedOut::ProcessPed(CPed*)
+WEAK void* stub_ext_122(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_123(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskSimpleCarSetPedOutC1EP8CVehicleib"); // CTaskSimpleCarSetPedOut::CTaskSimpleCarSetPedOut(CVehicle*, int, bool)
+WEAK void* stub_ext_123(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_124(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskSimpleCarSetPedOutD1Ev"); // CTaskSimpleCarSetPedOut::~CTaskSimpleCarSetPedOut()
+WEAK void* stub_ext_124(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_125[0x1000] asm("_ZN4CHud12m_BigMessageE"); // CHud::m_BigMessage
+WEAK void* stub_ext_126(void*, void*, void*, void*, void*, void*) asm("_ZN4CHud14SetHelpMessageEPKcPtbbbj"); // CHud::SetHelpMessage(char const*, unsigned short*, bool, bool, bool, unsigned int)
+WEAK void* stub_ext_126(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_127[0x1000] asm("_ZN4CPad23NewMouseControllerStateE"); // CPad::NewMouseControllerState
+WEAK alignas(16) char stub_ext_data_128[0x1000] asm("_ZN4CPad23OldMouseControllerStateE"); // CPad::OldMouseControllerState
+WEAK void* stub_ext_129(void*, void*, void*, void*, void*, void*) asm("_ZN4CPad5ClearEbb"); // CPad::Clear(bool, bool)
+WEAK void* stub_ext_129(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_130(void*, void*, void*, void*, void*, void*) asm("_ZN4CPad6GetPadEi"); // CPad::GetPad(int)
+WEAK void* stub_ext_130(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_131(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed10GiveWeaponE11eWeaponTypejb"); // CPed::GiveWeapon(eWeaponType, unsigned int, bool)
+WEAK void* stub_ext_131(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_132(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed12ClearWeaponsEv"); // CPed::ClearWeapons()
+WEAK void* stub_ext_132(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_133(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed17RemoveWeaponAnimsEif"); // CPed::RemoveWeaponAnims(int, float)
+WEAK void* stub_ext_133(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_134(void*, void*, void*, void*, void*, void*) asm("_ZN4Fx_c16CreateMatFromVecEP11RwMatrixTagP7CVectorS3_"); // Fx_c::CreateMatFromVec(RwMatrixTag*, CVector*, CVector*)
+WEAK void* stub_ext_134(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_135(void*, void*, void*, void*, void*, void*) asm("_ZN5CGame19DrasticTidyUpMemoryEb"); // CGame::DrasticTidyUpMemory(bool)
+WEAK void* stub_ext_135(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_136[0x1000] asm("_ZN5CGame8currAreaE"); // CGame::currArea
+WEAK void* stub_ext_137(void*, void*, void*, void*, void*, void*) asm("_ZN5CText3GetEPKc"); // CText::Get(char const*)
+WEAK void* stub_ext_137(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_138[0x1000] asm("_ZN6CPools11ms_pPedPoolE"); // CPools::ms_pPedPool
+WEAK alignas(16) char stub_ext_data_139[0x1000] asm("_ZN6CPools15ms_pVehiclePoolE"); // CPools::ms_pVehiclePool
+WEAK void* stub_ext_140(void*, void*, void*, void*, void*, void*) asm("_ZN6CRadar19RemoveRadarSectionsEv"); // CRadar::RemoveRadarSections()
+WEAK void* stub_ext_140(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_141(void*, void*, void*, void*, void*, void*) asm("_ZN6CStats13IncrementStatEtf"); // CStats::IncrementStat(unsigned short, float)
+WEAK void* stub_ext_141(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_142[0x1000] asm("_ZN6CWorld13PlayerInFocusE"); // CWorld::PlayerInFocus
+WEAK alignas(16) char stub_ext_data_143[0x1000] asm("_ZN6CWorld20bProcessCutsceneOnlyE"); // CWorld::bProcessCutsceneOnly
+WEAK void* stub_ext_144(void*, void*, void*, void*, void*, void*) asm("_ZN6CWorld24FindObjectsOfTypeInRangeEjRK7CVectorfbPssPP7CEntitybbbbb"); // CWorld::FindObjectsOfTypeInRange(unsigned int, CVector const&, float, bool, short*, short, CEntity**, bool, bool, bool, bool, bool)
+WEAK void* stub_ext_144(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_145(void*, void*, void*, void*, void*, void*) asm("_ZN6CWorld26ClearExcitingStuffFromAreaERK7CVectorfh"); // CWorld::ClearExcitingStuffFromArea(CVector const&, float, unsigned char)
+WEAK void* stub_ext_145(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_146(void*, void*, void*, void*, void*, void*) asm("_ZN6CWorld3AddEP7CEntity"); // CWorld::Add(CEntity*)
+WEAK void* stub_ext_146(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_147(void*, void*, void*, void*, void*, void*) asm("_ZN6CWorld6RemoveEP7CEntity"); // CWorld::Remove(CEntity*)
+WEAK void* stub_ext_147(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_148[0x1000] asm("_ZN6CWorld7PlayersE"); // CWorld::Players
+WEAK void* stub_ext_149(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera14FinishCutsceneEv"); // CCamera::FinishCutscene()
+WEAK void* stub_ext_149(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_150(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera15LoadPathSplinesEy"); // CCamera::LoadPathSplines(unsigned long long)
+WEAK void* stub_ext_150(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_151(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera15SetWideScreenOnEv"); // CCamera::SetWideScreenOn()
+WEAK void* stub_ext_151(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_152(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera16SetWideScreenOffEv"); // CCamera::SetWideScreenOff()
+WEAK void* stub_ext_152(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_153(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera17SetNearClipScriptEf"); // CCamera::SetNearClipScript(float)
+WEAK void* stub_ext_153(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_154(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera18RestoreWithJumpCutEv"); // CCamera::RestoreWithJumpCut()
+WEAK void* stub_ext_154(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_155(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera19GetScreenFadeStatusEv"); // CCamera::GetScreenFadeStatus()
+WEAK void* stub_ext_155(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_156(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera20SetCamCutSceneOffSetERK7CVector"); // CCamera::SetCamCutSceneOffSet(CVector const&)
+WEAK void* stub_ext_156(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_157(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera21GetCutSceneFinishTimeEv"); // CCamera::GetCutSceneFinishTime()
+WEAK void* stub_ext_157(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_158(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera21TakeControlWithSplineEs"); // CCamera::TakeControlWithSpline(short)
+WEAK void* stub_ext_158(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_159(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera22GetPositionAlongSplineEv"); // CCamera::GetPositionAlongSpline()
+WEAK void* stub_ext_159(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_160(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera27DeleteCutSceneCamDataMemoryEv"); // CCamera::DeleteCutSceneCamDataMemory()
+WEAK void* stub_ext_160(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_161(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera4FadeEfs"); // CCamera::Fade(float, short)
+WEAK void* stub_ext_161(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_162(void*, void*, void*, void*, void*, void*) asm("_ZN7CEntity13UpdateRpHAnimEv"); // CEntity::UpdateRpHAnim()
+WEAK void* stub_ext_162(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_163(void*, void*, void*, void*, void*, void*) asm("_ZN7CObjectnwEm"); // CObject::operator new(unsigned long)
+WEAK void* stub_ext_163(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_164(void*, void*, void*, void*, void*, void*) asm("_ZN7CWanted13ClearQdCrimesEv"); // CWanted::ClearQdCrimes()
+WEAK void* stub_ext_164(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_165[0x1000] asm("_ZN8CCarCtrl20CarDensityMultiplierE"); // CCarCtrl::CarDensityMultiplier
+WEAK void* stub_ext_166(void*, void*, void*, void*, void*, void*) asm("_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi"); // CClothes::RebuildCutscenePlayer(CPlayerPed*, int)
+WEAK void* stub_ext_166(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_167(void*, void*, void*, void*, void*, void*) asm("_ZN8CClothes21RebuildPlayerIfNeededEP10CPlayerPed"); // CClothes::RebuildPlayerIfNeeded(CPlayerPed*)
+WEAK void* stub_ext_167(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_168(void*, void*, void*, void*, void*, void*) asm("_ZN8CFileMgr4SeekEyii"); // CFileMgr::Seek(unsigned long long, int, int)
+WEAK void* stub_ext_168(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_169(void*, void*, void*, void*, void*, void*) asm("_ZN8CFileMgr6SetDirEPKc"); // CFileMgr::SetDir(char const*)
+WEAK void* stub_ext_169(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_170(void*, void*, void*, void*, void*, void*) asm("_ZN8CRubbish13SetVisibilityEb"); // CRubbish::SetVisibility(bool)
+WEAK void* stub_ext_170(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_171(void*, void*, void*, void*, void*, void*) asm("_ZN9CIplStore19AddIplsNeededAtPosnERK7CVector"); // CIplStore::AddIplsNeededAtPosn(CVector const&)
+WEAK void* stub_ext_171(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_172(void*, void*, void*, void*, void*, void*) asm("_ZN9CIplStore21ClearIplsNeededAtPosnEv"); // CIplStore::ClearIplsNeededAtPosn()
+WEAK void* stub_ext_172(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_173(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessages13ClearMessagesEh"); // CMessages::ClearMessages(unsigned char)
+WEAK void* stub_ext_173(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_174(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessages15AddMessageJumpQEPKcPtjtb"); // CMessages::AddMessageJumpQ(char const*, unsigned short*, unsigned int, unsigned short, bool)
+WEAK void* stub_ext_174(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_175(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessages20ClearThisBigPrintNowEj"); // CMessages::ClearThisBigPrintNow(unsigned int)
+WEAK void* stub_ext_175(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_ext_176(void*, void*, void*, void*, void*, void*) asm("_ZN9CPlantMgr28PreUpdateOnceForNewCameraPosERK7CVector"); // CPlantMgr::PreUpdateOnceForNewCameraPos(CVector const&)
+WEAK void* stub_ext_176(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_ext_data_179[0x1000] asm("aStdAnimDescs"); // aStdAnimDescs
+WEAK alignas(16) char stub_ext_data_180[0x1000] asm("bDontBuildPaths"); // bDontBuildPaths
+WEAK alignas(16) char stub_ext_data_181[0x1000] asm("gString"); // gString
+WEAK alignas(16) char stub_ext_data_182[0x1000] asm("g_fx"); // g_fx
+WEAK alignas(16) char stub_ext_data_183[0x1000] asm("g_fxMan"); // g_fxMan
+WEAK alignas(16) char stub_ext_data_184[0x1000] asm("memMoved"); // memMoved
+// CModelInfo entry points referenced by older batches: weak so
+// ModelInfo.o (and its whole dependency chain) is only pulled into
+// tests that exercise CModelInfo itself.
+WEAK alignas(16) char stub_ms_modelInfoPtrs[20000 * 8]
+    asm("_ZN10CModelInfo16ms_modelInfoPtrsE");
+WEAK void* stub_GetModelInfo(const char*, int*)
+    asm("_ZN10CModelInfo12GetModelInfoEPKcPi");
+WEAK void* stub_GetModelInfo(const char*, int*) { return nullptr; }
+WEAK void* stub_GetModelInfoFromHashKey(unsigned int, int*)
+    asm("_ZN10CModelInfo23GetModelInfoFromHashKeyEjPi");
+WEAK void* stub_GetModelInfoFromHashKey(unsigned int, int*) { return nullptr; }
+WEAK int stub_ms_lastPositionSearched
+    asm("_ZN10CModelInfo23ms_lastPositionSearchedE");
+WEAK void* stub_Get2dEffectStore() asm("_ZN10CModelInfo16Get2dEffectStoreEv");
+WEAK void* stub_Get2dEffectStore() {
+    alignas(16) static char store[8 + 100 * 0x40];
+    return store;
+}

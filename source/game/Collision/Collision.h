@@ -423,7 +423,7 @@ public:
 };
 class CModelInfo {
 public:
-    static void** ms_modelInfoPtrs;  // 0xB666E0; entry+0x30 = col model
+    static void* ms_modelInfoPtrs[20000];  // 0xB666E0; entry+0x30 = col model
 };
 class SurfaceInfos_c {
 public:

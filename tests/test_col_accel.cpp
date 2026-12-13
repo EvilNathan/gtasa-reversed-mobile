@@ -63,7 +63,6 @@ int32 OS_FileRead(void*, void* data, int32 size) {
 
 bool bDontBuildPaths = false;
 CCamera TheCamera;
-CBaseModelInfo** CModelInfo::ms_modelInfoPtrs = nullptr;
 
 static int g_setColCalls = 0;
 static CColModel* g_lastSetCol = nullptr;
@@ -105,7 +104,8 @@ int main() {
     static CBaseModelInfo* infoPtrs[16];
     for (int i = 0; i < 16; ++i)
         infoPtrs[i] = &infos[i];
-    CModelInfo::ms_modelInfoPtrs = infoPtrs;
+    for (int i = 0; i < 16; ++i)
+        CModelInfo::ms_modelInfoPtrs[i] = infoPtrs[i];
     TheCamera.LODDistMultiplier = 1.0f;
 
     // State guards before startCache.

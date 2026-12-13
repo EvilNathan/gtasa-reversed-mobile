@@ -50,7 +50,7 @@ uint8 CStreaming_ms_aInfoForModel[400 * 0x14]
     asm("_ZN10CStreaming16ms_aInfoForModelE");
 bool CStreaming_ms_disableStreaming
     asm("_ZN10CStreaming19ms_disableStreamingE");
-void* CModelInfo_ms_modelInfoPtrs[400]
+extern void* CModelInfo_ms_modelInfoPtrs[]
     asm("_ZN10CModelInfo16ms_modelInfoPtrsE");
 int32 CTimeCycle_m_ExtraColour asm("_ZN10CTimeCycle13m_ExtraColourE");
 int32 CTimeCycle_m_bExtraColourOn

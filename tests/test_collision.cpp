@@ -43,7 +43,6 @@ CEntity* CWorld::pIgnoreEntity = nullptr;
 uint16 CWorld::ms_nCurrentScanCode = 0;
 void CWorld::ClearScanCodes() {}
 bool CWorld::CameraToIgnoreThisObject(CEntity*) { return false; }
-void** CModelInfo::ms_modelInfoPtrs = nullptr;
 
 CColModel& CEntity::GetColModel() {
     static CColModel model;

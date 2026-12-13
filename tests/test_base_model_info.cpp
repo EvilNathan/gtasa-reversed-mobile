@@ -82,15 +82,9 @@ public:
 };
 void CTagManager::SetupAtomic(RpAtomic*) { tagSetups++; }
 
-static CBaseModelInfo* modelInfoPtrs[20000] = {};
-static char effectStore[8 + 4 * 0x40] = {};
-class CModelInfo {
-public:
-    static CBaseModelInfo** ms_modelInfoPtrs;
-    static void* Get2dEffectStore();
-};
-CBaseModelInfo** CModelInfo::ms_modelInfoPtrs = modelInfoPtrs;
-void* CModelInfo::Get2dEffectStore() { return effectStore; }
+extern CBaseModelInfo* modelInfoPtrs[]
+    asm("_ZN10CModelInfo16ms_modelInfoPtrsE");
+void* Get2dEffectStore() asm("_ZN10CModelInfo16Get2dEffectStoreEv");
 
 // Fake RpAtomic storage: frame at +0x08, geometry at +0x30.
 struct FakeAtomic {
@@ -292,7 +286,7 @@ int main() {
     atomicC.pluginCount = 2;
     mi.m_num2dEffects = 3; // 1 store + 2 geometry
     C2dEffect* storeEffect = reinterpret_cast<C2dEffect*>(
-        effectStore + 8 + 2 * 0x40);
+        static_cast<char*>(Get2dEffectStore()) + 8 + 2 * 0x40);
     mi.Add2dEffect(storeEffect); // first: sets m_n2dEffects
     CHECK(mi.m_n2dEffects == 2 && mi.m_num2dEffects == 1);
     mi.m_num2dEffects = 3;

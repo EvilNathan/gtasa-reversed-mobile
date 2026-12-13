@@ -46,11 +46,6 @@ public:
     static void SetupAtomic(RpAtomic*);
 };
 void CTagManager::SetupAtomic(RpAtomic*) {}
-class CModelInfo {
-public:
-    static void* Get2dEffectStore();
-};
-void* CModelInfo::Get2dEffectStore() { return nullptr; }
 RpAtomic* RpAtomicClone(RpAtomic* a) { return a; }
 void RpAtomicDestroy(RpAtomic*) {}
 void RpAtomicSetFrame(RpAtomic*, RwFrame*) {}

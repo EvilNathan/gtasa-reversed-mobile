@@ -101,16 +101,6 @@ char* StubLoadLine(unsigned long long) {
     return fileLines[fileLineIndex++].data();
 }
 extern void* StubModelInfoPtrs[] asm("_ZN10CModelInfo16ms_modelInfoPtrsE");
-void* StubModelInfoPtrs[16] = {};
-void* StubGetModelInfo(const char*, int32*)
-    asm("_ZN10CModelInfo12GetModelInfoEPKcPi");
-void* StubGetModelInfo(const char*, int32*) { return nullptr; }
-void* StubGetModelInfoFromHashKey(uint32, int32*)
-    asm("_ZN10CModelInfo23GetModelInfoFromHashKeyEjPi");
-void* StubGetModelInfoFromHashKey(uint32, int32*) { return nullptr; }
-extern int32 StubLastPositionSearched
-    asm("_ZN10CModelInfo23ms_lastPositionSearchedE");
-int32 StubLastPositionSearched = 0;
 void StubRpAnimBlendClumpInit(RpClump*)
     asm("_Z20RpAnimBlendClumpInitP7RpClump");
 void StubRpAnimBlendClumpInit(RpClump*) { ++clumpInitCalls; }

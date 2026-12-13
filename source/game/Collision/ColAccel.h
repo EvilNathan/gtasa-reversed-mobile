@@ -211,7 +211,7 @@ VALIDATE_OFFSET(CBaseModelInfo, m_lodDistance, 0x38);
 
 class CModelInfo {
 public:
-    static CBaseModelInfo** ms_modelInfoPtrs;
+    static CBaseModelInfo* ms_modelInfoPtrs[20000];
 };
 
 class CColStore {

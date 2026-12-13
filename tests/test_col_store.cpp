@@ -49,7 +49,6 @@ CColModelPool* CPools::ms_pColModelPool = &g_colModelPool;
 static CBaseModelInfo* g_modelInfos[10000];
 extern CBaseModelInfo* g_modelInfoPtrs[]
     asm("_ZN10CModelInfo16ms_modelInfoPtrsE");
-CBaseModelInfo* g_modelInfoPtrs[10000];
 
 bool g_disableStreaming asm("_ZN10CStreaming19ms_disableStreamingE");
 uint8 g_aInfoForModel[(255 + 25000) * 0x14]
