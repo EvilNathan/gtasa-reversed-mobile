@@ -5623,3 +5623,9 @@ extern "C" __attribute__((weak)) void* stub_pinfo_12(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_pinfo_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pinfo_13(void*,void*,void*,void*,void*,void*) asm("_ZN7CRemote33TakeRemoteControlledCarFromPlayerEb");
 extern "C" __attribute__((weak)) void* stub_pinfo_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_rec batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_rec_0(void*,void*,void*,void*,void*,void*) asm("_ZN6CTimer33m_snPPPPreviousTimeInMillisecondsE");
+extern "C" __attribute__((weak)) void* stub_rec_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rec_1(void*,void*,void*,void*,void*,void*) asm("_ZplRK7CMatrixS1_");
+extern "C" __attribute__((weak)) void* stub_rec_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
