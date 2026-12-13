@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/VisibilityPlugins.cpp
     source/game/Core/Cam.cpp
     source/game/Core/FileMgr.cpp
     source/game/Core/FileLoader.cpp
@@ -76,6 +77,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_visibility_plugins tests/test_visibility_plugins.cpp)
+    target_link_libraries(test_visibility_plugins PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_visibility_plugins COMMAND test_visibility_plugins)
     add_executable(test_file_loader tests/test_file_loader.cpp tests/file_loader_shadows.cpp)
     target_link_libraries(test_file_loader PRIVATE gtarev_test_stubs gtarev)
     add_test(NAME test_file_loader COMMAND test_file_loader)

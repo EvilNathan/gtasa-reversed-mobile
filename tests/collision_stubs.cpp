@@ -2281,3 +2281,26 @@ WEAK void* stub_ccam_22(void*, void*, void*, void*, void*, void*) asm("_ZNK7CWea
 WEAK void* stub_ccam_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_ccam_23(void*, void*, void*, void*, void*, void*) asm("_ZNK8CVehicle12IsUpsideDownEv"); // CVehicle::IsUpsideDown() const
 WEAK void* stub_ccam_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CVisibilityPlugins batch.
+WEAK void* stub_vis_0(void*, void*, void*, void*, void*, void*) asm("_Z18_rpSkipBlendRenderb"); // _rpSkipBlendRender(bool)
+WEAK void* stub_vis_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vis_1(void*, void*, void*, void*, void*, void*) asm("_Z21RwFrameRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE"); // RwFrameRegisterPlugin(int, unsigned int, void* (*)(void*, int, int), void* (*)(void*, int, int), void* (*)(void*, void const*, int, int))
+WEAK void* stub_vis_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vis_2(void*, void*, void*, void*, void*, void*) asm("_Z21_rpSkipNonblendRenderb"); // _rpSkipNonblendRender(bool)
+WEAK void* stub_vis_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vis_3(void*, void*, void*, void*, void*, void*) asm("_Z22RpAtomicRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE"); // RpAtomicRegisterPlugin(int, unsigned int, void* (*)(void*, int, int), void* (*)(void*, int, int), void* (*)(void*, void const*, int, int))
+WEAK void* stub_vis_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vis_4(void*, void*, void*, void*, void*, void*) asm("_Z23emu_EnableAlphaModulatef"); // emu_EnableAlphaModulate(float)
+WEAK void* stub_vis_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vis_5(void*, void*, void*, void*, void*, void*) asm("_Z24emu_DisableAlphaModulatev"); // emu_DisableAlphaModulate()
+WEAK void* stub_vis_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vis_6(void*, void*, void*, void*, void*, void*) asm("_Z25RwCameraFrustumTestSpherePK8RwCameraPK8RwSphere"); // RwCameraFrustumTestSphere(RwCamera const*, RwSphere const*)
+WEAK void* stub_vis_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vis_7(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed16SetGunFlashAlphaEb"); // CPed::SetGunFlashAlpha(bool)
+WEAK void* stub_vis_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_vis_8(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed18ResetGunFlashAlphaEv"); // CPed::ResetGunFlashAlpha()
+WEAK void* stub_vis_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_vis_data_9[0x1000] asm("_ZN6CPedIK7YaxisIKE"); // CPedIK::YaxisIK
+WEAK void* stub_vis_10(void*, void*, void*, void*, void*, void*) asm("_ZN9CRenderer16RenderOneNonRoadEP7CEntity"); // CRenderer::RenderOneNonRoad(CEntity*)
+WEAK void* stub_vis_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
