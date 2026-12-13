@@ -10,3 +10,15 @@ _ZNK11CQuaternion3GetEP5RwV3dPf,reversed,source/game/Maths/Quaternion.cpp; from 
 _ZN11CQuaternion8MultiplyERKS_S1_,reversed,source/game/Maths/Quaternion.cpp; from arm64 disasm 0x538B80; w sign convention of original kept; host tests pass; device A/B pending
 _ZN11CQuaternion5SlerpERKS_S1_fff,reversed,source/game/Maths/Quaternion.cpp; from arm64 disasm 0x538C44; angle==0 copies b; host tests pass; device A/B pending
 _ZN11CQuaternion5SlerpERKS_S1_f,reversed,source/game/Maths/Quaternion.cpp; from arm64 disasm 0x538D5C; dot clamped above at 1 only; host tests pass; device A/B pending
+_ZN8CRange2DC1E9CVector2DS0_,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F3918; host tests pass; device A/B pending
+_ZN8CRange2DC2E9CVector2DS0_,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F3918 alias C1; host tests pass; device A/B pending
+_ZN8CRange2DD1Ev,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F3924 ret stub; host tests pass; device A/B pending
+_ZN8CRange2DD2Ev,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F3924 alias D1; host tests pass; device A/B pending
+_ZN8CRange2D9IsInRangeE9CVector2D,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F3928; strict edges NaN false quirk kept; host tests pass; device A/B pending
+_ZN8CRange2D21GetRandomPointInRangeEv,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F3968; libc rand trunc span span0 quirk kept; host tests pass; device A/B pending
+_ZN8CRange2D14DebugShowRangeEfi,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F39E4 proven ret stub; host tests pass; device A/B pending
+_ZN8CRange3DC1E7CVectorS0_,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F39E8; host tests pass; device A/B pending
+_ZN8CRange3DC2E7CVectorS0_,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F39E8 alias C1; host tests pass; device A/B pending
+_ZN8CRange3D9IsInRangeE7CVector,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F39F8; strict edges quirk kept; host tests pass; device A/B pending
+_ZN8CRange3D21GetRandomPointInRangeEv,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F3A50; libc rand trunc span quirk kept; host tests pass; device A/B pending
+_ZN8CRange3D14DebugShowRangeEi,reversed,source/game/Core/Range.cpp; arm64 disasm 0x4F3B00 proven ret stub; host tests pass; device A/B pending

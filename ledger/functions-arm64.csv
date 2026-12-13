@@ -10023,18 +10023,18 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4F3430,640,_ZN13CQuadTreeNode7AddItemEPvRK5CRect,"CQuadTreeNode::AddItem(void*, CRect const&)",CQuadTreeNode,Core/Math,game,unmapped,,Core/QuadTree.cpp,
 0x4F36B0,224,_ZN13CQuadTreeNode10DeleteItemEPv,CQuadTreeNode::DeleteItem(void*),CQuadTreeNode,Core/Math,game,unmapped,,Core/QuadTree.cpp,
 0x4F3790,392,_ZN13CQuadTreeNode10DeleteItemEPvRK5CRect,"CQuadTreeNode::DeleteItem(void*, CRect const&)",CQuadTreeNode,Core/Math,game,unmapped,,Core/QuadTree.cpp,
-0x4F3918,12,_ZN8CRange2DC1E9CVector2DS0_,"CRange2D::CRange2D(CVector2D, CVector2D)",CRange2D,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Maths/Vector2D.h,
-0x4F3918,12,_ZN8CRange2DC2E9CVector2DS0_,"CRange2D::CRange2D(CVector2D, CVector2D)",CRange2D,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Maths/Vector2D.h,
-0x4F3924,4,_ZN8CRange2DD1Ev,CRange2D::~CRange2D(),CRange2D,Core/Math,game,unmapped,,Core/Range2D.cpp,
-0x4F3924,4,_ZN8CRange2DD2Ev,CRange2D::~CRange2D(),CRange2D,Core/Math,game,unmapped,,Core/Range2D.cpp,
-0x4F3928,64,_ZN8CRange2D9IsInRangeE9CVector2D,CRange2D::IsInRange(CVector2D),CRange2D,Core/Math,game,unmapped,,Core/Range2D.cpp,
-0x4F3968,124,_ZN8CRange2D21GetRandomPointInRangeEv,CRange2D::GetRandomPointInRange(),CRange2D,Core/Math,game,unmapped,,Core/Range2D.cpp,
-0x4F39E4,4,_ZN8CRange2D14DebugShowRangeEfi,"CRange2D::DebugShowRange(float, int)",CRange2D,Core/Math,game,unmapped,,Core/Range2D.cpp,
-0x4F39E8,16,_ZN8CRange3DC1E7CVectorS0_,"CRange3D::CRange3D(CVector, CVector)",CRange3D,Core/Math,game,unmapped,,Core/Range3D.cpp,
-0x4F39E8,16,_ZN8CRange3DC2E7CVectorS0_,"CRange3D::CRange3D(CVector, CVector)",CRange3D,Core/Math,game,unmapped,,Core/Range3D.cpp,
-0x4F39F8,88,_ZN8CRange3D9IsInRangeE7CVector,CRange3D::IsInRange(CVector),CRange3D,Core/Math,game,unmapped,,Core/Range3D.cpp,
-0x4F3A50,176,_ZN8CRange3D21GetRandomPointInRangeEv,CRange3D::GetRandomPointInRange(),CRange3D,Core/Math,game,unmapped,,Core/Range3D.cpp,
-0x4F3B00,4,_ZN8CRange3D14DebugShowRangeEi,CRange3D::DebugShowRange(int),CRange3D,Core/Math,game,unmapped,,Core/Range3D.cpp,
+0x4F3918,12,_ZN8CRange2DC1E9CVector2DS0_,"CRange2D::CRange2D(CVector2D, CVector2D)",CRange2D,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Maths/Vector2D.h,source/game/Core/Range.cpp; arm64 disasm 0x4F3918; host tests pass; device A/B pending
+0x4F3918,12,_ZN8CRange2DC2E9CVector2DS0_,"CRange2D::CRange2D(CVector2D, CVector2D)",CRange2D,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Maths/Vector2D.h,source/game/Core/Range.cpp; arm64 disasm 0x4F3918 alias C1; host tests pass; device A/B pending
+0x4F3924,4,_ZN8CRange2DD1Ev,CRange2D::~CRange2D(),CRange2D,Core/Math,game,reversed,,Core/Range2D.cpp,source/game/Core/Range.cpp; arm64 disasm 0x4F3924 ret stub; host tests pass; device A/B pending
+0x4F3924,4,_ZN8CRange2DD2Ev,CRange2D::~CRange2D(),CRange2D,Core/Math,game,reversed,,Core/Range2D.cpp,source/game/Core/Range.cpp; arm64 disasm 0x4F3924 alias D1; host tests pass; device A/B pending
+0x4F3928,64,_ZN8CRange2D9IsInRangeE9CVector2D,CRange2D::IsInRange(CVector2D),CRange2D,Core/Math,game,reversed,,Core/Range2D.cpp,source/game/Core/Range.cpp; arm64 disasm 0x4F3928; strict edges NaN false quirk kept; host tests pass; device A/B pending
+0x4F3968,124,_ZN8CRange2D21GetRandomPointInRangeEv,CRange2D::GetRandomPointInRange(),CRange2D,Core/Math,game,reversed,,Core/Range2D.cpp,source/game/Core/Range.cpp; arm64 disasm 0x4F3968; libc rand trunc span span0 quirk kept; host tests pass; device A/B pending
+0x4F39E4,4,_ZN8CRange2D14DebugShowRangeEfi,"CRange2D::DebugShowRange(float, int)",CRange2D,Core/Math,game,reversed,,Core/Range2D.cpp,source/game/Core/Range.cpp; arm64 disasm 0x4F39E4 proven ret stub; host tests pass; device A/B pending
+0x4F39E8,16,_ZN8CRange3DC1E7CVectorS0_,"CRange3D::CRange3D(CVector, CVector)",CRange3D,Core/Math,game,reversed,,Core/Range3D.cpp,source/game/Core/Range.cpp; arm64 disasm 0x4F39E8; host tests pass; device A/B pending
+0x4F39E8,16,_ZN8CRange3DC2E7CVectorS0_,"CRange3D::CRange3D(CVector, CVector)",CRange3D,Core/Math,game,reversed,,Core/Range3D.cpp,source/game/Core/Range.cpp; arm64 disasm 0x4F39E8 alias C1; host tests pass; device A/B pending
+0x4F39F8,88,_ZN8CRange3D9IsInRangeE7CVector,CRange3D::IsInRange(CVector),CRange3D,Core/Math,game,reversed,,Core/Range3D.cpp,source/game/Core/Range.cpp; arm64 disasm 0x4F39F8; strict edges quirk kept; host tests pass; device A/B pending
+0x4F3A50,176,_ZN8CRange3D21GetRandomPointInRangeEv,CRange3D::GetRandomPointInRange(),CRange3D,Core/Math,game,reversed,,Core/Range3D.cpp,source/game/Core/Range.cpp; arm64 disasm 0x4F3A50; libc rand trunc span quirk kept; host tests pass; device A/B pending
+0x4F3B00,4,_ZN8CRange3D14DebugShowRangeEi,CRange3D::DebugShowRange(int),CRange3D,Core/Math,game,reversed,,Core/Range3D.cpp,source/game/Core/Range.cpp; arm64 disasm 0x4F3B00 proven ret stub; host tests pass; device A/B pending
 0x4F3B04,56,_ZN11CReferences4InitEv,CReferences::Init(),CReferences,Core/Math,game,unmapped,,Core/references.cpp,
 0x4F3B3C,28,_ZN11CReferences8ListSizeEP10CReference,CReferences::ListSize(CReference*),CReferences,Core/Math,game,unmapped,,Core/references.cpp,
 0x4F3B58,604,_ZN7CEntity17RegisterReferenceEPPS_,CEntity::RegisterReference(CEntity**),CEntity,Entity/Physics,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Entity.h,
