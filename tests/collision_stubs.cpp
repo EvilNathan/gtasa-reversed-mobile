@@ -1161,3 +1161,121 @@ WEAK void* stub_proc_14(void*, void*, void*, void*, void*, void*) { return nullp
 WEAK void* stub_proc_15(void*, void*, void*, void*, void*, void*) asm("_ZN6List_cD1Ev"); // List_c::~List_c()
 WEAK void* stub_proc_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_proc_data_16[0x1000] asm("_ZN7CObject14nNoTempObjectsE"); // CObject::nNoTempObjects
+
+// Weak externals added with CPad batch.
+WEAK void* stub_pad_0(void*, void*, void*, void*, void*, void*) asm("_Z10CapturePadj"); // CapturePad(unsigned int)
+WEAK void* stub_pad_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_1(void*, void*, void*, void*, void*, void*) asm("_Z14OS_PointerLockb"); // OS_PointerLock(bool)
+WEAK void* stub_pad_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_2(void*, void*, void*, void*, void*, void*) asm("_Z16SaveGameForPause10eSaveTypesPc"); // SaveGameForPause(eSaveTypes, char*)
+WEAK void* stub_pad_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_3(void*, void*, void*, void*, void*, void*) asm("_Z17LIB_KeyboardState13OSKeyboardKey"); // LIB_KeyboardState(OSKeyboardKey)
+WEAK void* stub_pad_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_4(void*, void*, void*, void*, void*, void*) asm("_Z17Menu_SaveSettingsv"); // Menu_SaveSettings()
+WEAK void* stub_pad_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_5(void*, void*, void*, void*, void*, void*) asm("_Z20LIB_PointerGetButtonii"); // LIB_PointerGetButton(int, int)
+WEAK void* stub_pad_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_6(void*, void*, void*, void*, void*, void*) asm("_Z23OS_GamepadAccelerometerPfS_S_"); // OS_GamepadAccelerometer(float*, float*, float*)
+WEAK void* stub_pad_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_7(void*, void*, void*, void*, void*, void*) asm("_Z25LIB_PointerGetCoordinatesiPiS_Pf"); // LIB_PointerGetCoordinates(int, int*, int*, float*)
+WEAK void* stub_pad_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_8(void*, void*, void*, void*, void*, void*) asm("_ZN10CPlayerPed14SetWantedLevelEi"); // CPlayerPed::SetWantedLevel(int)
+WEAK void* stub_pad_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_9(void*, void*, void*, void*, void*, void*) asm("_ZN10CPlayerPed17ClearWeaponTargetEv"); // CPlayerPed::ClearWeaponTarget()
+WEAK void* stub_pad_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pad_data_10[0x1000] asm("_ZN12CCutsceneMgr10ms_runningE"); // CCutsceneMgr::ms_running
+WEAK void* stub_pad_11(void*, void*, void*, void*, void*, void*) asm("_ZN12CHIDJoystick11GetButtonIDE10HIDMapping"); // CHIDJoystick::GetButtonID(HIDMapping)
+WEAK void* stub_pad_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_12(void*, void*, void*, void*, void*, void*) asm("_ZN14MobileSettings12IsLockOnModeEv"); // MobileSettings::IsLockOnMode()
+WEAK void* stub_pad_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_13(void*, void*, void*, void*, void*, void*) asm("_ZN14MobileSettings13IsFreeAimModeEv"); // MobileSettings::IsFreeAimMode()
+WEAK void* stub_pad_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pad_data_14[0x1000] asm("_ZN14MobileSettings8settingsE"); // MobileSettings::settings
+WEAK void* stub_pad_15(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface10IsHeldDownENS_9WidgetIDsEi"); // CTouchInterface::IsHeldDown(CTouchInterface::WidgetIDs, int)
+WEAK void* stub_pad_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_16(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface12IsSwipedLeftENS_9WidgetIDsEi"); // CTouchInterface::IsSwipedLeft(CTouchInterface::WidgetIDs, int)
+WEAK void* stub_pad_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_17(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface13GetNumTouchesEv"); // CTouchInterface::GetNumTouches()
+WEAK void* stub_pad_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_18(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface13IsSwipedRightENS_9WidgetIDsEi"); // CTouchInterface::IsSwipedRight(CTouchInterface::WidgetIDs, int)
+WEAK void* stub_pad_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_19(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface14IsDoubleTappedENS_9WidgetIDsEbi"); // CTouchInterface::IsDoubleTapped(CTouchInterface::WidgetIDs, bool, int)
+WEAK void* stub_pad_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_20(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface15ClearTapHistoryENS_9WidgetIDsE"); // CTouchInterface::ClearTapHistory(CTouchInterface::WidgetIDs)
+WEAK void* stub_pad_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_21(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface22AnyWidgetsUsingAltBackEv"); // CTouchInterface::AnyWidgetsUsingAltBack()
+WEAK void* stub_pad_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_22(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface9IsTouchedENS_9WidgetIDsEP9CVector2Di"); // CTouchInterface::IsTouched(CTouchInterface::WidgetIDs, CVector2D*, int)
+WEAK void* stub_pad_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_23(void*, void*, void*, void*, void*, void*) asm("_ZN15CWidgetHelpText18ConditionSatisfiedEj"); // CWidgetHelpText::ConditionSatisfied(unsigned int)
+WEAK void* stub_pad_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_24(void*, void*, void*, void*, void*, void*) asm("_ZN17CWidgetPlayerInfo23PassesDisplayConditionsEv"); // CWidgetPlayerInfo::PassesDisplayConditions()
+WEAK void* stub_pad_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_25(void*, void*, void*, void*, void*, void*) asm("_ZN21CWidgetButtonEnterCar22SetEnterCarVehicleTypeEiibRK7CVectori"); // CWidgetButtonEnterCar::SetEnterCarVehicleType(int, int, bool, CVector const&, int)
+WEAK void* stub_pad_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_26(void*, void*, void*, void*, void*, void*) asm("_ZN24CControllerConfigManager18AffectPadFromMouseEv"); // CControllerConfigManager::AffectPadFromMouse()
+WEAK void* stub_pad_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_27(void*, void*, void*, void*, void*, void*) asm("_ZN24CControllerConfigManager21AffectPadFromKeyBoardEv"); // CControllerConfigManager::AffectPadFromKeyBoard()
+WEAK void* stub_pad_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_28(void*, void*, void*, void*, void*, void*) asm("_ZN24CControllerConfigManager27ClearSimButtonPressCheckersEv"); // CControllerConfigManager::ClearSimButtonPressCheckers()
+WEAK void* stub_pad_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_29(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam22Using3rdPersonMouseCamEv"); // CCam::Using3rdPersonMouseCam()
+WEAK void* stub_pad_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_30(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID10ImplementsE10HIDMapping"); // CHID::Implements(HIDMapping)
+WEAK void* stub_pad_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_31(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID10IsReleasedE10HIDMapping"); // CHID::IsReleased(HIDMapping)
+WEAK void* stub_pad_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pad_data_32[0x1000] asm("_ZN4CHID11m_pInstanceE"); // CHID::m_pInstance
+WEAK void* stub_pad_33(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID12GetInputTypeEv"); // CHID::GetInputType()
+WEAK void* stub_pad_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_34(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID15MappingIsAnalogE10HIDMapping"); // CHID::MappingIsAnalog(HIDMapping)
+WEAK void* stub_pad_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_35(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID17IsPressedNegativeE10HIDMapping"); // CHID::IsPressedNegative(HIDMapping)
+WEAK void* stub_pad_35(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_36(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID17IsPressedPositiveE10HIDMapping"); // CHID::IsPressedPositive(HIDMapping)
+WEAK void* stub_pad_36(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pad_data_37[0x1000] asm("_ZN4CHID20currentInstanceIndexE"); // CHID::currentInstanceIndex
+WEAK void* stub_pad_38(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID27Use360ClassicVitalStatsHackEv"); // CHID::Use360ClassicVitalStatsHack()
+WEAK void* stub_pad_38(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_39(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID9IsPressedE10HIDMappingPf"); // CHID::IsPressed(HIDMapping, float*)
+WEAK void* stub_pad_39(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pad_data_40[0x1000] asm("_ZN4CHud18bDrawingVitalStatsE"); // CHud::bDrawingVitalStats
+WEAK void* stub_pad_41(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed14GetWeaponSkillEv"); // CPed::GetWeaponSkill()
+WEAK void* stub_pad_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_42(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed21SetWeaponLockOnTargetEP7CEntity"); // CPed::SetWeaponLockOnTarget(CEntity*)
+WEAK void* stub_pad_42(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_43(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed23GetHeadAndFootPositionsER7CVectorS1_b"); // CPed::GetHeadAndFootPositions(CVector&, CVector&, bool)
+WEAK void* stub_pad_43(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_44(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed26GetTransformedBonePositionER5RwV3djb"); // CPed::GetTransformedBonePosition(RwV3d&, unsigned int, bool)
+WEAK void* stub_pad_44(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pad_data_45[0x1000] asm("_ZN6CRopes19PlayerControlsCraneE"); // CRopes::PlayerControlsCrane
+WEAK void* stub_pad_46(void*, void*, void*, void*, void*, void*) asm("_ZN6CWorld18ProcessLineOfSightERK7CVectorS2_R9CColPointRP7CEntitybbbbbbbb"); // CWorld::ProcessLineOfSight(CVector const&, CVector const&, CColPoint&, CEntity*&, bool, bool, bool, bool, bool, bool, bool, bool)
+WEAK void* stub_pad_46(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_47(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera17IsTargetingActiveEv"); // CCamera::IsTargetingActive()
+WEAK void* stub_pad_47(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_48(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera22SetNewPlayerWeaponModeEsss"); // CCamera::SetNewPlayerWeaponMode(short, short, short)
+WEAK void* stub_pad_48(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_49(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera24Using1stPersonWeaponModeEv"); // CCamera::Using1stPersonWeaponMode()
+WEAK void* stub_pad_49(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_50(void*, void*, void*, void*, void*, void*) asm("_ZN7CCamera28Find3rdPersonCamTargetVectorEf7CVectorRS0_S1_"); // CCamera::Find3rdPersonCamTargetVector(float, CVector, CVector&, CVector&)
+WEAK void* stub_pad_50(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_51(void*, void*, void*, void*, void*, void*) asm("_ZN7CSprite15CalcScreenCoorsERK5RwV3dPS0_PfS4_bb"); // CSprite::CalcScreenCoors(RwV3d const&, RwV3d*, float*, float*, bool, bool)
+WEAK void* stub_pad_51(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_52(void*, void*, void*, void*, void*, void*) asm("_ZN7CWanted21SetMaximumWantedLevelEi"); // CWanted::SetMaximumWantedLevel(int)
+WEAK void* stub_pad_52(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_53(void*, void*, void*, void*, void*, void*) asm("_ZN7CWidget10GetEnabledEv"); // CWidget::GetEnabled()
+WEAK void* stub_pad_53(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_54(void*, void*, void*, void*, void*, void*) asm("_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh"); // CCarCtrl::CreateCarForScript(int, CVector, unsigned char)
+WEAK void* stub_pad_54(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_55(void*, void*, void*, void*, void*, void*) asm("_ZN9CGangWars14GangWarGoingOnEv"); // CGangWars::GangWarGoingOn()
+WEAK void* stub_pad_55(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_56(void*, void*, void*, void*, void*, void*) asm("_ZN9CMessages23AddToPreviousBriefArrayEPKcPtiiiiiiS2_"); // CMessages::AddToPreviousBriefArray(char const*, unsigned short*, int, int, int, int, int, int, unsigned short*)
+WEAK void* stub_pad_56(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_57(void*, void*, void*, void*, void*, void*) asm("_ZNK16CPedIntelligence11GetTaskSwimEv"); // CPedIntelligence::GetTaskSwim() const
+WEAK void* stub_pad_57(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_58(void*, void*, void*, void*, void*, void*) asm("_ZNK16CPedIntelligence17GetUsingParachuteEv"); // CPedIntelligence::GetUsingParachute() const
+WEAK void* stub_pad_58(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_59(void*, void*, void*, void*, void*, void*) asm("_ZNK8CVehicle11IsPassengerEPK4CPed"); // CVehicle::IsPassenger(CPed const*) const
+WEAK void* stub_pad_59(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pad_60(void*, void*, void*, void*, void*, void*) asm("_ZNK8CVehicle8IsDriverEPK4CPed"); // CVehicle::IsDriver(CPed const*) const
+WEAK void* stub_pad_60(void*, void*, void*, void*, void*, void*) { return nullptr; }
