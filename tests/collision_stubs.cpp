@@ -5705,3 +5705,7 @@ extern "C" __attribute__((weak)) void* stub_hud__14(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_hud__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_hud__15(void*,void*,void*,void*,void*,void*) asm("gbCineyCamProcessedOnFrame");
 extern "C" __attribute__((weak)) void* stub_hud__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_msg_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_msg__0(void*,void*,void*,void*,void*,void*) asm("BigMessageInUse");
+extern "C" __attribute__((weak)) void* stub_msg__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
