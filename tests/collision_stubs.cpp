@@ -4277,3 +4277,25 @@ WEAK void* stub_pop_36(void*, void*, void*, void*, void*, void*) asm("_ZN9CPopCy
 WEAK void* stub_pop_36(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pop_37(void*, void*, void*, void*, void*, void*) asm("_ZNK15CPedGroupPlacer10PlaceGroupE8ePedTypeiRK7CVectori"); // CPedGroupPlacer::PlaceGroup(ePedType, int, CVector const&, int) const
 WEAK void* stub_pop_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CWidget batch.
+WEAK void* stub_widget_0(void*, void*, void*, void*, void*, void*) asm("_Z13CorrectAspectRfS_S_S_"); // CorrectAspect(float&, float&, float&, float&)
+WEAK void* stub_widget_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_widget_1(void*, void*, void*, void*, void*, void*) asm("_ZN11CHoldEffectC1EPKcb5CRGBAb"); // CHoldEffect::CHoldEffect(char const*, bool, CRGBA, bool)
+WEAK void* stub_widget_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_widget_2(void*, void*, void*, void*, void*, void*) asm("_ZN11CHoldEffectD1Ev"); // CHoldEffect::~CHoldEffect()
+WEAK void* stub_widget_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_widget_3(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface11IsTouchDownEi"); // CTouchInterface::IsTouchDown(int)
+WEAK void* stub_widget_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_widget_4(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface13LoadTextureDBEv"); // CTouchInterface::LoadTextureDB()
+WEAK void* stub_widget_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_widget_5(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface15UnloadTextureDBEP22TextureDatabaseRuntime"); // CTouchInterface::UnloadTextureDB(TextureDatabaseRuntime*)
+WEAK void* stub_widget_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_widget_6(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface16GetTouchPositionEi"); // CTouchInterface::GetTouchPosition(int)
+WEAK void* stub_widget_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_widget_7(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID12DrawHelpIconEPKc10HIDMappingfffib"); // CHID::DrawHelpIcon(char const*, HIDMapping, float, float, float, int, bool)
+WEAK void* stub_widget_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_widget_8(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID14IsDoubleTappedE10HIDMapping"); // CHID::IsDoubleTapped(HIDMapping)
+WEAK void* stub_widget_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_widget_9(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID8ReplacesE10HIDMapping"); // CHID::Replaces(HIDMapping)
+WEAK void* stub_widget_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
