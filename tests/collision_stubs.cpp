@@ -6927,3 +6927,9 @@ extern "C" __attribute__((weak)) void* stub_tc__4(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_tc__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tc__5(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather18InterpolationValueE");
 extern "C" __attribute__((weak)) void* stub_tc__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wr_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wr__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleGoTo16ms_fTargetRadiusE");
+extern "C" __attribute__((weak)) void* stub_wr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wr_ batch (not yet reversed).
