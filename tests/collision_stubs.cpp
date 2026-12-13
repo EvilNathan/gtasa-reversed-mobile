@@ -6035,3 +6035,19 @@ extern "C" __attribute__((weak)) void* stub_ug__18(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_ug__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ug__19(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK19PointGunInDirectionEffbf");
 extern "C" __attribute__((weak)) void* stub_ug__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_txd_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_txd__0(void*,void*,void*,void*,void*,void*) asm("_Z24RwTextureSetReadCallBackPFP9RwTexturePKcS2_E");
+extern "C" __attribute__((weak)) void* stub_txd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_txd__1(void*,void*,void*,void*,void*,void*) asm("_Z28RwTexDictionaryRemoveTextureP9RwTexture");
+extern "C" __attribute__((weak)) void* stub_txd__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_txd__2(void*,void*,void*,void*,void*,void*) asm("_Z29RwTexDictionaryForAllTexturesPK15RwTexDictionaryPFP9RwTextureS3_PvES4_");
+extern "C" __attribute__((weak)) void* stub_txd__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_txd__3(void*,void*,void*,void*,void*,void*) asm("_Z29RwTexDictionaryRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE");
+extern "C" __attribute__((weak)) void* stub_txd__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_txd__4(void*,void*,void*,void*,void*,void*) asm("_Z31RwTexDictionaryFindNamedTextureP15RwTexDictionaryPKc");
+extern "C" __attribute__((weak)) void* stub_txd__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_txd__5(void*,void*,void*,void*,void*,void*) asm("_ZN22TextureDatabaseRuntime10registeredE");
+extern "C" __attribute__((weak)) void* stub_txd__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_txd__6(void*,void*,void*,void*,void*,void*) asm("_ZN22TextureDatabaseRuntime13curParentNameE");
+extern "C" __attribute__((weak)) void* stub_txd__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
