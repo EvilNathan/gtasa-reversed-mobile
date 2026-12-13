@@ -6249,3 +6249,17 @@ extern "C" __attribute__((weak)) void* stub_ik__15(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_ik__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ik__16(void*,void*,void*,void*,void*,void*) asm("g_boneNodeMan");
 extern "C" __attribute__((weak)) void* stub_ik__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_pop_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pop__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CStreaming25ms_NextPedToLoadFromGroupE");
+extern "C" __attribute__((weak)) void* stub_pop__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pop__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation10ms_nNumCopE");
+extern "C" __attribute__((weak)) void* stub_pop__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pop__2(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation11ms_nNumGangE");
+extern "C" __attribute__((weak)) void* stub_pop__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pop__3(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation14ms_nNumCivMaleE");
+extern "C" __attribute__((weak)) void* stub_pop__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pop__4(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation14ms_nNumDealersE");
+extern "C" __attribute__((weak)) void* stub_pop__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pop__5(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation16ms_nNumCivFemaleE");
+extern "C" __attribute__((weak)) void* stub_pop__5(void*,void*,void*,void*,void*,void*) { return nullptr; }

@@ -11202,7 +11202,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x55D3D8,56,_ZN16cHandlingDataMgr10InitialiseEv,cHandlingDataMgr::Initialise(),cHandlingDataMgr,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x55D410,144,_ZN9CPedStats10InitialiseEv,CPedStats::Initialise(),CPedStats,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x55D4A0,2236,_ZN10CTimeCycle10InitialiseEb,CTimeCycle::Initialise(bool),CTimeCycle,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
-0x55DD5C,1592,_ZN9CPopCycle10InitialiseEv,CPopCycle::Initialise(),CPopCycle,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
+0x55DD5C,1592,_ZN9CPopCycle10InitialiseEv,CPopCycle::Initialise(),CPopCycle,Core/Math,game,reversed,,Core/Init_overlay.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x55DD5C; host tests pass per worker; host tests pass; device A/B pending
 0x55E394,608,_ZN5CGame5Init1EPKc,CGame::Init1(char const*),CGame,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
 0x55E5F4,220,_ZN12CAnimManager10InitialiseEv,CAnimManager::Initialise(),CAnimManager,Core/Math,game,reversed,app/src/main/cpp/samp/game/Animation/AnimManager.cpp,Core/Init_overlay.cpp,source/game/Animation/AnimManager.cpp; arm64 disasm 0x55E5F4; quirks kept; host tests pass; device A/B pending
 0x55E6D0,1400,_Z16InitModelIndicesv,InitModelIndices(),,Core/Math,game,unmapped,,Core/Init_overlay.cpp,
@@ -12649,28 +12649,28 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5C9BC8,8,_ZNK32CEventPlayerCommandToGroupGather12GetEventTypeEv,CEventPlayerCommandToGroupGather::GetEventType() const,CEventPlayerCommandToGroupGather,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
 0x5C9BD0,72,_ZNK32CEventPlayerCommandToGroupGather13CloneEditableEv,CEventPlayerCommandToGroupGather::CloneEditable() const,CEventPlayerCommandToGroupGather,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/events.h,
 0x5C9C18,4,_ZN10CPlayerPed11SetMoveAnimEv,CPlayerPed::SetMoveAnim(),CPlayerPed,Ped,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Peds/PlayerPed.h,"source/game/Peds/PlayerPed.cpp; arm64 disasm 0x5C9C18; quirks kept (ClearAdrenaline keeps flag, tap same target clears lock-on); host tests pass; device A/B pending"
-0x5C9C1C,580,_ZN9CPopCycle6UpdateEv,CPopCycle::Update(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5C9E60,1172,_ZN9CPopCycle17UpdatePercentagesEv,CPopCycle::UpdatePercentages(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CA2F4,280,_ZN9CPopCycle21UpdateDealerStrengthsEv,CPopCycle::UpdateDealerStrengths(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CA40C,204,_ZN9CPopCycle19UpdateAreaDodgynessEv,CPopCycle::UpdateAreaDodgyness(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CA4D8,76,_ZN9CPopCycle16UpdateIsGangAreaEv,CPopCycle::UpdateIsGangArea(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CA524,4,_ZN9CPopCycle7DisplayEv,CPopCycle::Display(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CA528,564,_ZN9CPopCycle25PickGangToCreateMembersOfEv,CPopCycle::PickGangToCreateMembersOf(),CPopCycle,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Control/cheat.h,
-0x5CA75C,1192,_ZN9CPopCycle14FindNewPedTypeEP8ePedTypePibb,"CPopCycle::FindNewPedType(ePedType*, int*, bool, bool)",CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CAC04,68,_ZN9CPopCycle21GetCurrentPercDealersEv,CPopCycle::GetCurrentPercDealers(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CAC48,68,_ZN9CPopCycle19GetCurrentPercGangsEv,CPopCycle::GetCurrentPercGangs(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CAC8C,68,_ZN9CPopCycle18GetCurrentPercCopsEv,CPopCycle::GetCurrentPercCops(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CACD0,68,_ZN9CPopCycle24GetCurrentPercOther_CarsEv,CPopCycle::GetCurrentPercOther_Cars(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CAD14,220,_ZN9CPopCycle24GetCurrentPercOther_PedsEv,CPopCycle::GetCurrentPercOther_Peds(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CADF0,68,_ZN9CPopCycle20GetCurrentMaxNumPedsEv,CPopCycle::GetCurrentMaxNumPeds(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CAE34,68,_ZN9CPopCycle20GetCurrentMaxNumCarsEv,CPopCycle::GetCurrentMaxNumCars(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CAE78,572,_ZN9CPopCycle33PickPedMIToStreamInForCurrentZoneEv,CPopCycle::PickPedMIToStreamInForCurrentZone(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CB0B4,276,_ZN9CPopCycle30IsPedAppropriateForCurrentZoneEi,CPopCycle::IsPedAppropriateForCurrentZone(int),CPopCycle,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/ModelInfo/ModelInfo.h,
-0x5CB1C8,248,_ZN9CPopCycle12IsPedInGroupEii,"CPopCycle::IsPedInGroup(int, int)",CPopCycle,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Peds/population.h,
-0x5CB2C0,76,_ZN9CPopCycle23GetCurrentPercTypeGroupEi,CPopCycle::GetCurrentPercTypeGroup(int),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CB30C,208,_ZN9CPopCycle27PickARandomGroupOfOtherPedsEv,CPopCycle::PickARandomGroupOfOtherPeds(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CB3DC,36,_ZN9CPopCycle19PlayerKilledADealerEv,CPopCycle::PlayerKilledADealer(),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
-0x5CB400,164,_ZN9CPopCycle28PedIsAcceptableInCurrentZoneEi,CPopCycle::PedIsAcceptableInCurrentZone(int),CPopCycle,Ped,game,unmapped,,Peds/PopCycle.cpp,
+0x5C9C1C,580,_ZN9CPopCycle6UpdateEv,CPopCycle::Update(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5C9C1C; host tests pass per worker; host tests pass; device A/B pending
+0x5C9E60,1172,_ZN9CPopCycle17UpdatePercentagesEv,CPopCycle::UpdatePercentages(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5C9E60; host tests pass per worker; host tests pass; device A/B pending
+0x5CA2F4,280,_ZN9CPopCycle21UpdateDealerStrengthsEv,CPopCycle::UpdateDealerStrengths(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CA2F4; host tests pass per worker; host tests pass; device A/B pending
+0x5CA40C,204,_ZN9CPopCycle19UpdateAreaDodgynessEv,CPopCycle::UpdateAreaDodgyness(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CA40C; host tests pass per worker; host tests pass; device A/B pending
+0x5CA4D8,76,_ZN9CPopCycle16UpdateIsGangAreaEv,CPopCycle::UpdateIsGangArea(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CA4D8; host tests pass per worker; host tests pass; device A/B pending
+0x5CA524,4,_ZN9CPopCycle7DisplayEv,CPopCycle::Display(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CA524; host tests pass per worker; host tests pass; device A/B pending
+0x5CA528,564,_ZN9CPopCycle25PickGangToCreateMembersOfEv,CPopCycle::PickGangToCreateMembersOf(),CPopCycle,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Control/cheat.h,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CA528; host tests pass per worker; host tests pass; device A/B pending
+0x5CA75C,1192,_ZN9CPopCycle14FindNewPedTypeEP8ePedTypePibb,"CPopCycle::FindNewPedType(ePedType*, int*, bool, bool)",CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CA75C; host tests pass per worker; host tests pass; device A/B pending
+0x5CAC04,68,_ZN9CPopCycle21GetCurrentPercDealersEv,CPopCycle::GetCurrentPercDealers(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CAC04; host tests pass per worker; host tests pass; device A/B pending
+0x5CAC48,68,_ZN9CPopCycle19GetCurrentPercGangsEv,CPopCycle::GetCurrentPercGangs(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CAC48; host tests pass per worker; host tests pass; device A/B pending
+0x5CAC8C,68,_ZN9CPopCycle18GetCurrentPercCopsEv,CPopCycle::GetCurrentPercCops(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CAC8C; host tests pass per worker; host tests pass; device A/B pending
+0x5CACD0,68,_ZN9CPopCycle24GetCurrentPercOther_CarsEv,CPopCycle::GetCurrentPercOther_Cars(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CACD0; host tests pass per worker; host tests pass; device A/B pending
+0x5CAD14,220,_ZN9CPopCycle24GetCurrentPercOther_PedsEv,CPopCycle::GetCurrentPercOther_Peds(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CAD14; host tests pass per worker; host tests pass; device A/B pending
+0x5CADF0,68,_ZN9CPopCycle20GetCurrentMaxNumPedsEv,CPopCycle::GetCurrentMaxNumPeds(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CADF0; host tests pass per worker; host tests pass; device A/B pending
+0x5CAE34,68,_ZN9CPopCycle20GetCurrentMaxNumCarsEv,CPopCycle::GetCurrentMaxNumCars(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CAE34; host tests pass per worker; host tests pass; device A/B pending
+0x5CAE78,572,_ZN9CPopCycle33PickPedMIToStreamInForCurrentZoneEv,CPopCycle::PickPedMIToStreamInForCurrentZone(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CAE78; host tests pass per worker; host tests pass; device A/B pending
+0x5CB0B4,276,_ZN9CPopCycle30IsPedAppropriateForCurrentZoneEi,CPopCycle::IsPedAppropriateForCurrentZone(int),CPopCycle,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/ModelInfo/ModelInfo.h,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CB0B4; host tests pass per worker; host tests pass; device A/B pending
+0x5CB1C8,248,_ZN9CPopCycle12IsPedInGroupEii,"CPopCycle::IsPedInGroup(int, int)",CPopCycle,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Peds/population.h,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CB1C8; host tests pass per worker; host tests pass; device A/B pending
+0x5CB2C0,76,_ZN9CPopCycle23GetCurrentPercTypeGroupEi,CPopCycle::GetCurrentPercTypeGroup(int),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CB2C0; host tests pass per worker; host tests pass; device A/B pending
+0x5CB30C,208,_ZN9CPopCycle27PickARandomGroupOfOtherPedsEv,CPopCycle::PickARandomGroupOfOtherPeds(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CB30C; host tests pass per worker; host tests pass; device A/B pending
+0x5CB3DC,36,_ZN9CPopCycle19PlayerKilledADealerEv,CPopCycle::PlayerKilledADealer(),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CB3DC; host tests pass per worker; host tests pass; device A/B pending
+0x5CB400,164,_ZN9CPopCycle28PedIsAcceptableInCurrentZoneEi,CPopCycle::PedIsAcceptableInCurrentZone(int),CPopCycle,Ped,game,reversed,,Peds/PopCycle.cpp,source/game/Peds/PopCycle.cpp; arm64 disasm 0x5CB400; host tests pass per worker; host tests pass; device A/B pending
 0x5CB4A4,312,_ZN11CPopulation10InitialiseEv,CPopulation::Initialise(),CPopulation,Ped,game,reversed,,Peds/Population.cpp,"source/game/Peds/Population.cpp; arm64 disasm 0x5CB4A4; quirks kept (Shutdown empty, Initialise partial reset); host tests pass; device A/B pending"
 0x5CB5DC,4,_ZN11CPopulation8ShutdownEv,CPopulation::Shutdown(),CPopulation,Ped,game,reversed,,Peds/Population.cpp,"source/game/Peds/Population.cpp; arm64 disasm 0x5CB5DC; quirks kept (Shutdown empty, Initialise partial reset); host tests pass; device A/B pending"
 0x5CB5E0,608,_ZN11CPopulation6UpdateEb,CPopulation::Update(bool),CPopulation,Ped,game,reversed,app/src/main/cpp/samp/game/game.cpp,Peds/Population.cpp,"source/game/Peds/Population.cpp; arm64 disasm 0x5CB5E0; quirks kept (Shutdown empty, Initialise partial reset); host tests pass; device A/B pending"
