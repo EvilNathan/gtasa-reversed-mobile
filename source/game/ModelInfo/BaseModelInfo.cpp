@@ -86,7 +86,7 @@ public:
 
 RpAtomic* RpAtomicClone(RpAtomic* atomic);
 void RpAtomicDestroy(RpAtomic* atomic);
-void RpAtomicSetFrame(RpAtomic* atomic, RwFrame* frame);
+RpAtomic* RpAtomicSetFrame(RpAtomic* atomic, RwFrame* frame);
 RwFrame* RwFrameCreate();
 void RwFrameDestroy(RwFrame* frame);
 RpAtomic* Get2DEffectAtomic(RpClump* clump);

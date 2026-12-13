@@ -95,9 +95,9 @@ static void* lastSetFrameArg = reinterpret_cast<void*>(1);
 void RwTextureDestroy(RwTexture*) { rwTextureDestroyCalls++; }
 void RpAtomicDestroy(RpAtomic*) { rpAtomicDestroyCalls++; }
 void RwFrameDestroy(RwFrame*) { rwFrameDestroyCalls++; }
-void RpAtomicSetFrame(RpAtomic*, RwFrame* frame) {
+RpAtomic* RpAtomicSetFrame(RpAtomic* atomic, RwFrame* frame) {
     rpAtomicSetFrameCalls++;
-    lastSetFrameArg = frame;
+    lastSetFrameArg = frame;    return atomic;
 }
 RpAtomic* RpAtomicClone(RpAtomic*) { return nullptr; }
 RwFrame* RwFrameCreate() { return nullptr; }
@@ -132,8 +132,6 @@ void CMemoryMgr::Free(void*) { memoryFreeCalls++; }
 
 // CColModel dtor/operator delete (counting only; never called on
 // the dummy models because Initialise passes owns=false).
-CColModel::~CColModel() {}
-void CColModel::operator delete(void*) {}
 
 // CTempColModels dummy col models: plain buffers, only their
 // addresses are handed to SetColModel.
@@ -188,16 +186,8 @@ int32 OS_FileRead(void* file, void* data, int32 size) {
     return n;
 }
 
-// Not-yet-reversed derived classes: minimal bodies matching the
-// observed Init/GetModelType behaviour (see ModelInfo.h).
-CWeaponModelInfo::~CWeaponModelInfo() {}
-void CWeaponModelInfo::Init() {
-    CClumpModelInfo::Init();
-    m_weaponInfo = 0;
-}
-uint8 CWeaponModelInfo::GetModelType() { return 4; }
-void CWeaponModelInfo::SetClump(RpClump*) {}
-
+// CVehicleModelInfo not yet reversed: minimal bodies matching
+// the observed Init/GetModelType behaviour (see ModelInfo.h).
 CVehicleModelInfo::CVehicleModelInfo() {}
 CVehicleModelInfo::~CVehicleModelInfo() {}
 void CVehicleModelInfo::Init() {
@@ -208,10 +198,6 @@ uint8 CVehicleModelInfo::GetModelType() { return 6; }
 void CVehicleModelInfo::SetClump(RpClump*) {}
 void CVehicleModelInfo::DeleteRwObject() {}
 
-CPedModelInfo::~CPedModelInfo() {}
-uint8 CPedModelInfo::GetModelType() { return 7; }
-void CPedModelInfo::SetClump(RpClump*) {}
-void CPedModelInfo::DeleteRwObject() {}
 
 // --- tests -----------------------------------------------------------
 

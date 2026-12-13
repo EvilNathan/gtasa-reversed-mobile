@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/ModelInfo/PedWeaponTimeModelInfo.cpp
     source/game/ModelInfo/ModelInfo.cpp
     source/game/Core/Placeable.cpp
     source/game/ModelInfo/ClumpModelInfo.cpp
@@ -57,6 +58,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ped_weapon_time_model_info tests/test_ped_weapon_time_model_info.cpp)
+    target_link_libraries(test_ped_weapon_time_model_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_weapon_time_model_info COMMAND test_ped_weapon_time_model_info)
     add_executable(test_model_info tests/test_model_info.cpp)
     target_link_libraries(test_model_info PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_model_info COMMAND test_model_info)

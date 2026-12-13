@@ -48,7 +48,7 @@ public:
 void CTagManager::SetupAtomic(RpAtomic*) {}
 RpAtomic* RpAtomicClone(RpAtomic* a) { return a; }
 void RpAtomicDestroy(RpAtomic*) {}
-void RpAtomicSetFrame(RpAtomic*, RwFrame*) {}
+RpAtomic* RpAtomicSetFrame(RpAtomic* a, RwFrame*) { return a; }
 RwFrame* RwFrameCreate() { return nullptr; }
 void RwFrameDestroy(RwFrame*) {}
 

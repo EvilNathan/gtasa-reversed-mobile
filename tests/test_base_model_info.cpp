@@ -108,8 +108,8 @@ RpAtomic* RpAtomicClone(RpAtomic*) {
     return clonePool[cloneCount++].get();
 }
 void RpAtomicDestroy(RpAtomic*) { atomicDestroys++; }
-void RpAtomicSetFrame(RpAtomic* atomic, RwFrame* frame) {
-    At<void*>(atomic, 0x08) = frame;
+RpAtomic* RpAtomicSetFrame(RpAtomic* atomic, RwFrame* frame) {
+    At<void*>(atomic, 0x08) = frame;    return atomic;
 }
 RwFrame* RwFrameCreate() {
     frameCreates++;

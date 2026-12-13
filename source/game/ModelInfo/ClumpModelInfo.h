@@ -113,6 +113,10 @@ public:
     // _ZN18CVisibilityPlugins19SetFrameHierarchyIdEP7RwFramey @ 0x6FB75C
     static void SetFrameHierarchyId(RwFrame* frame,
                                     unsigned long long id);
+    // _ZN18CVisibilityPlugins11RenderPedCBEP8RpAtomic @ 0x6FB3CC
+    static RpAtomic* RenderPedCB(RpAtomic* atomic);
+    // _ZN18CVisibilityPlugins14RenderWeaponCBEP8RpAtomic @ 0x6FB4F4
+    static RpAtomic* RenderWeaponCB(RpAtomic* atomic);
 };
 
 class CCustomBuildingRenderer {

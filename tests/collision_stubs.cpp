@@ -172,8 +172,6 @@ WEAK void* stub_MoveMemory(void* ptr) { return ptr; }
 // are still running (CWeaponModelInfo/CPedModelInfo/
 // CVehicleModelInfo); ModelInfo.cpp's static stores reference them.
 // Remove when those classes land; strong definitions win meanwhile.
-WEAK alignas(16) char stub_vtable_weapon[0xB0] asm("_ZTV16CWeaponModelInfo");
-WEAK alignas(16) char stub_vtable_ped[0xB0] asm("_ZTV13CPedModelInfo");
 WEAK void stub_VehicleModelInfoCtor(void*)
     asm("_ZN17CVehicleModelInfoC1Ev");
 WEAK void stub_VehicleModelInfoCtor(void*) {}
@@ -577,3 +575,23 @@ WEAK void* stub_Get2dEffectStore() {
     alignas(16) static char store[8 + 100 * 0x40];
     return store;
 }
+
+// Weak externals added with PedWeaponTimeModelInfo batch.
+WEAK void* stub_pwt_0(void*, void*, void*, void*, void*, void*) asm("_Z14GetFirstObjectP7RwFrame"); // GetFirstObject(RwFrame*)
+WEAK void* stub_pwt_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pwt_1(void*, void*, void*, void*, void*, void*) asm("_Z14RwMatrixInvertP11RwMatrixTagPKS_"); // RwMatrixInvert(RwMatrixTag*, RwMatrixTag const*)
+WEAK void* stub_pwt_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pwt_2(void*, void*, void*, void*, void*, void*) asm("_Z16RpClumpAddAtomicP7RpClumpP8RpAtomic"); // RpClumpAddAtomic(RpClump*, RpAtomic*)
+WEAK void* stub_pwt_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pwt_3(void*, void*, void*, void*, void*, void*) asm("_Z17RwMatrixTransformP11RwMatrixTagPKS_15RwOpCombineType"); // RwMatrixTransform(RwMatrixTag*, RwMatrixTag const*, RwOpCombineType)
+WEAK void* stub_pwt_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pwt_4(void*, void*, void*, void*, void*, void*) asm("_Z19RpClumpRemoveAtomicP7RpClumpP8RpAtomic"); // RpClumpRemoveAtomic(RpClump*, RpAtomic*)
+WEAK void* stub_pwt_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pwt_5(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins11RenderPedCBEP8RpAtomic"); // CVisibilityPlugins::RenderPedCB(RpAtomic*)
+WEAK void* stub_pwt_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_pwt_6(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins14RenderWeaponCBEP8RpAtomic"); // CVisibilityPlugins::RenderWeaponCB(RpAtomic*)
+WEAK void* stub_pwt_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_pwt_data_7[0x1000] asm("_ZN5CGame17m_pWorkingMatrix1E"); // CGame::m_pWorkingMatrix1
+WEAK alignas(16) char stub_pwt_data_8[0x1000] asm("_ZN5CGame17m_pWorkingMatrix2E"); // CGame::m_pWorkingMatrix2
+WEAK void* stub_pwt_9(void*, void*, void*, void*, void*, void*) asm("_ZN8CVehicle23SetComponentAtomicAlphaEP8RpAtomici"); // CVehicle::SetComponentAtomicAlpha(RpAtomic*, int)
+WEAK void* stub_pwt_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
