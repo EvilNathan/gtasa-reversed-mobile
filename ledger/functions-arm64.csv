@@ -16695,32 +16695,32 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x68CBF4,8,_ZN4CBmx9BurstTyreEhb,"CBmx::BurstTyre(unsigned char, bool)",CBmx,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Bmx.h,
 0x68CBFC,12,_ZN4CBmx14FindWheelWidthEb,CBmx::FindWheelWidth(bool),CBmx,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Bmx.h,
 0x68CC08,16,_Z21GetBoatAtomicObjectCBP8RwObjectPv,"GetBoatAtomicObjectCB(RwObject*, void*)",,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68CC18,584,_ZN5CBoatC1Eih,"CBoat::CBoat(int, unsigned char)",CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68CC18,584,_ZN5CBoatC2Eih,"CBoat::CBoat(int, unsigned char)",CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68CE60,104,_ZN5CBoatD1Ev,CBoat::~CBoat(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68CE60,104,_ZN5CBoatD2Ev,CBoat::~CBoat(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68CEC8,112,_ZN5CBoatD0Ev,CBoat::~CBoat(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68CF38,60,_ZN5CBoat13SetModelIndexEj,CBoat::SetModelIndex(unsigned int),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68CF74,56,_ZN5CBoat15SetupModelNodesEv,CBoat::SetupModelNodes(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68CFAC,56,_ZN5CBoat25GetComponentWorldPositionEiR7CVector,"CBoat::GetComponentWorldPosition(int, CVector&)",CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68CFE4,8,_ZNK5CBoat18IsComponentPresentEi,CBoat::IsComponentPresent(int) const,CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68CFEC,1376,_ZN5CBoat9PreRenderEv,CBoat::PreRender(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68D54C,1396,_ZN5CBoat6RenderEv,CBoat::Render(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68DAC0,376,_ZN5CBoat20ProcessControlInputsEh,CBoat::ProcessControlInputs(unsigned char),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68DC38,176,_ZN5CBoat9DebugCodeEv,CBoat::DebugCode(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68DCE8,2080,_ZN5CBoat14ProcessControlEv,CBoat::ProcessControl(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68E508,80,_ZN5CBoat14PruneWakeTrailEv,CBoat::PruneWakeTrail(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68E558,204,_ZN5CBoat8TeleportE7CVectorh,"CBoat::Teleport(CVector, unsigned char)",CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68E624,132,_ZN5CBoat19DisplayHandlingDataEv,CBoat::DisplayHandlingData(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68E6A8,52,_ZN5CBoat19ModifyHandlingValueERKb,CBoat::ModifyHandlingValue(bool const&),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68E6DC,932,_ZN5CBoat9BlowUpCarEP7CEntityh,"CBoat::BlowUpCar(CEntity*, unsigned char)",CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68EA80,372,_ZN5CBoat12AddWakePointE7CVector,CBoat::AddWakePoint(CVector),CBoat,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Maths/Vector.h,
-0x68EBF4,592,_ZN5CBoat12FillBoatListEv,CBoat::FillBoatList(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68EE44,232,_ZN5CBoat22IsSectorAffectedByWakeE9CVector2DfPPS_,"CBoat::IsSectorAffectedByWake(CVector2D, float, CBoat**)",CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68EF2C,348,_ZN5CBoat22IsVertexAffectedByWakeE7CVectorPS_sb,"CBoat::IsVertexAffectedByWake(CVector, CBoat*, short, bool)",CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
-0x68F088,316,_ZN5CBoat28CheckForSkippingCalculationsEv,CBoat::CheckForSkippingCalculations(),CBoat,Vehicle,game,unmapped,,Vehicles/boat.cpp,
+0x68CC18,584,_ZN5CBoatC1Eih,"CBoat::CBoat(int, unsigned char)",CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68CC18; host tests pass per worker; host tests pass; device A/B pending
+0x68CC18,584,_ZN5CBoatC2Eih,"CBoat::CBoat(int, unsigned char)",CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68CC18; host tests pass per worker; host tests pass; device A/B pending
+0x68CE60,104,_ZN5CBoatD1Ev,CBoat::~CBoat(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68CE60; host tests pass per worker; host tests pass; device A/B pending
+0x68CE60,104,_ZN5CBoatD2Ev,CBoat::~CBoat(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68CE60; host tests pass per worker; host tests pass; device A/B pending
+0x68CEC8,112,_ZN5CBoatD0Ev,CBoat::~CBoat(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68CEC8; host tests pass per worker; host tests pass; device A/B pending
+0x68CF38,60,_ZN5CBoat13SetModelIndexEj,CBoat::SetModelIndex(unsigned int),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68CF38; host tests pass per worker; host tests pass; device A/B pending
+0x68CF74,56,_ZN5CBoat15SetupModelNodesEv,CBoat::SetupModelNodes(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68CF74; host tests pass per worker; host tests pass; device A/B pending
+0x68CFAC,56,_ZN5CBoat25GetComponentWorldPositionEiR7CVector,"CBoat::GetComponentWorldPosition(int, CVector&)",CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68CFAC; host tests pass per worker; host tests pass; device A/B pending
+0x68CFE4,8,_ZNK5CBoat18IsComponentPresentEi,CBoat::IsComponentPresent(int) const,CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68CFE4; host tests pass per worker; host tests pass; device A/B pending
+0x68CFEC,1376,_ZN5CBoat9PreRenderEv,CBoat::PreRender(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68CFEC; host tests pass per worker; host tests pass; device A/B pending
+0x68D54C,1396,_ZN5CBoat6RenderEv,CBoat::Render(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68D54C; host tests pass per worker; host tests pass; device A/B pending
+0x68DAC0,376,_ZN5CBoat20ProcessControlInputsEh,CBoat::ProcessControlInputs(unsigned char),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68DAC0; host tests pass per worker; host tests pass; device A/B pending
+0x68DC38,176,_ZN5CBoat9DebugCodeEv,CBoat::DebugCode(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68DC38; host tests pass per worker; host tests pass; device A/B pending
+0x68DCE8,2080,_ZN5CBoat14ProcessControlEv,CBoat::ProcessControl(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68DCE8; host tests pass per worker; host tests pass; device A/B pending
+0x68E508,80,_ZN5CBoat14PruneWakeTrailEv,CBoat::PruneWakeTrail(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68E508; host tests pass per worker; host tests pass; device A/B pending
+0x68E558,204,_ZN5CBoat8TeleportE7CVectorh,"CBoat::Teleport(CVector, unsigned char)",CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68E558; host tests pass per worker; host tests pass; device A/B pending
+0x68E624,132,_ZN5CBoat19DisplayHandlingDataEv,CBoat::DisplayHandlingData(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68E624; host tests pass per worker; host tests pass; device A/B pending
+0x68E6A8,52,_ZN5CBoat19ModifyHandlingValueERKb,CBoat::ModifyHandlingValue(bool const&),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68E6A8; host tests pass per worker; host tests pass; device A/B pending
+0x68E6DC,932,_ZN5CBoat9BlowUpCarEP7CEntityh,"CBoat::BlowUpCar(CEntity*, unsigned char)",CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68E6DC; host tests pass per worker; host tests pass; device A/B pending
+0x68EA80,372,_ZN5CBoat12AddWakePointE7CVector,CBoat::AddWakePoint(CVector),CBoat,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Maths/Vector.h,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68EA80; host tests pass per worker; host tests pass; device A/B pending
+0x68EBF4,592,_ZN5CBoat12FillBoatListEv,CBoat::FillBoatList(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68EBF4; host tests pass per worker; host tests pass; device A/B pending
+0x68EE44,232,_ZN5CBoat22IsSectorAffectedByWakeE9CVector2DfPPS_,"CBoat::IsSectorAffectedByWake(CVector2D, float, CBoat**)",CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68EE44; host tests pass per worker; host tests pass; device A/B pending
+0x68EF2C,348,_ZN5CBoat22IsVertexAffectedByWakeE7CVectorPS_sb,"CBoat::IsVertexAffectedByWake(CVector, CBoat*, short, bool)",CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68EF2C; host tests pass per worker; host tests pass; device A/B pending
+0x68F088,316,_ZN5CBoat28CheckForSkippingCalculationsEv,CBoat::CheckForSkippingCalculations(),CBoat,Vehicle,game,reversed,,Vehicles/boat.cpp,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68F088; host tests pass per worker; host tests pass; device A/B pending
 0x68F1C4,4,_ZN8CVehicle28ProcessControlCollisionCheckEb,CVehicle::ProcessControlCollisionCheck(bool),CVehicle,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Vehicle.h,"source/game/Vehicles/Vehicle.cpp; arm64 disasm 0x68F1C4; quirks kept (pool stride 0xC68, remap pointer compare, wheel rotation z subtracted); host tests pass; device A/B pending"
-0x68F1C8,4,_ZN5CBoat15ProcessOpenDoorEP4CPedjjjf,"CBoat::ProcessOpenDoor(CPed*, unsigned int, unsigned int, unsigned int, float)",CBoat,Vehicle,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Boat.h,
+0x68F1C8,4,_ZN5CBoat15ProcessOpenDoorEP4CPedjjjf,"CBoat::ProcessOpenDoor(CPed*, unsigned int, unsigned int, unsigned int, float)",CBoat,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Boat.h,source/game/Vehicles/Boat.cpp; arm64 disasm 0x68F1C8; host tests pass per worker; host tests pass; device A/B pending
 0x68F1CC,8,_ZNK8CVehicle11IsDoorReadyE6eDoors,CVehicle::IsDoorReady(eDoors) const,CVehicle,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Vehicle.h,"source/game/Vehicles/Vehicle.cpp; arm64 disasm 0x68F1CC; quirks kept (pool stride 0xC68, remap pointer compare, wheel rotation z subtracted); host tests pass; device A/B pending"
 0x68F1D4,8,_ZNK8CVehicle15IsDoorFullyOpenE6eDoors,CVehicle::IsDoorFullyOpen(eDoors) const,CVehicle,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Vehicle.h,"source/game/Vehicles/Vehicle.cpp; arm64 disasm 0x68F1D4; quirks kept (pool stride 0xC68, remap pointer compare, wheel rotation z subtracted); host tests pass; device A/B pending"
 0x68F1DC,8,_ZNK8CVehicle12IsDoorClosedE6eDoors,CVehicle::IsDoorClosed(eDoors) const,CVehicle,Vehicle,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Vehicles/Vehicle.h,"source/game/Vehicles/Vehicle.cpp; arm64 disasm 0x68F1DC; quirks kept (pool stride 0xC68, remap pointer compare, wheel rotation z subtracted); host tests pass; device A/B pending"

@@ -6157,3 +6157,25 @@ extern "C" __attribute__((weak)) void* stub_pgm__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_pgm__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pgm__1(void*,void*,void*,void*,void*,void*) asm("MI_GANG_SMOKE");
 extern "C" __attribute__((weak)) void* stub_pgm__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_boat_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_boat__0(void*,void*,void*,void*,void*,void*) asm("_Z21GetBoatAtomicObjectCBP8RwObjectPv");
+extern "C" __attribute__((weak)) void* stub_boat__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_boat__1(void*,void*,void*,void*,void*,void*) asm("_Z37FindPlayerCentreOfWorld_NoSniperShifti");
+extern "C" __attribute__((weak)) void* stub_boat__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_boat__2(void*,void*,void*,void*,void*,void*) asm("_ZN6CPlane20PLANE_MAX_PROP_SPEEDE");
+extern "C" __attribute__((weak)) void* stub_boat__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_boat__3(void*,void*,void*,void*,void*,void*) asm("_ZN6CPlane20PLANE_MIN_PROP_SPEEDE");
+extern "C" __attribute__((weak)) void* stub_boat__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_boat__4(void*,void*,void*,void*,void*,void*) asm("_ZN6CPlane20PLANE_ROC_PROP_SPEEDE");
+extern "C" __attribute__((weak)) void* stub_boat__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_boat__5(void*,void*,void*,void*,void*,void*) asm("_ZN6CPlane20PLANE_STD_PROP_SPEEDE");
+extern "C" __attribute__((weak)) void* stub_boat__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_boat__6(void*,void*,void*,void*,void*,void*) asm("fRangeMult");
+extern "C" __attribute__((weak)) void* stub_boat__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_boat__7(void*,void*,void*,void*,void*,void*) asm("fShapeLength");
+extern "C" __attribute__((weak)) void* stub_boat__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_boat__8(void*,void*,void*,void*,void*,void*) asm("fShapeTime");
+extern "C" __attribute__((weak)) void* stub_boat__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_boat__9(void*,void*,void*,void*,void*,void*) asm("fTimeMult");
+extern "C" __attribute__((weak)) void* stub_boat__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
