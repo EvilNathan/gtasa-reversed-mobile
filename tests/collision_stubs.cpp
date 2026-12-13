@@ -5639,3 +5639,21 @@ extern "C" __attribute__((weak)) void* stub_ccep_2(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_ccep_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ccep_3(void*,void*,void*,void*,void*,void*) asm("pDirect");
 extern "C" __attribute__((weak)) void* stub_ccep_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_fight_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fight__0(void*,void*,void*,void*,void*,void*) asm("CHAIN_COUNT_LIMIT");
+extern "C" __attribute__((weak)) void* stub_fight__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fight__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CTaskSimple14SetPedPositionEP4CPed");
+extern "C" __attribute__((weak)) void* stub_fight__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fight__2(void*,void*,void*,void*,void*,void*) asm("_ZN22CEventEditableResponseD1Ev");
+extern "C" __attribute__((weak)) void* stub_fight__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fight__3(void*,void*,void*,void*,void*,void*) asm("_ZN5CTask9SerializeEv");
+extern "C" __attribute__((weak)) void* stub_fight__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fight__4(void*,void*,void*,void*,void*,void*) asm("_ZN5CTask9StopTimerEPK6CEvent");
+extern "C" __attribute__((weak)) void* stub_fight__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fight__5(void*,void*,void*,void*,void*,void*) asm("_ZN6CGlass20BreakGlassPhysicallyE7CVectorf");
+extern "C" __attribute__((weak)) void* stub_fight__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fight__6(void*,void*,void*,void*,void*,void*) asm("_ZNK11CTaskSimple10GetSubTaskEv");
+extern "C" __attribute__((weak)) void* stub_fight__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fight__7(void*,void*,void*,void*,void*,void*) asm("_ZNK11CTaskSimple12IsSimpleTaskEv");
+extern "C" __attribute__((weak)) void* stub_fight__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
