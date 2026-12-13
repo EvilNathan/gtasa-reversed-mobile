@@ -6913,3 +6913,17 @@ extern "C" __attribute__((weak)) void* stub_aest__10(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_aest__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_aest__11(void*,void*,void*,void*,void*,void*) asm("_ZN17CAEMP3TrackLoader13GetDataStreamEj");
 extern "C" __attribute__((weak)) void* stub_aest__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_tc_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_tc__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CColourSet11InterpolateEPS_S0_ffb");
+extern "C" __attribute__((weak)) void* stub_tc__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tc__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CColourSetC1Eii");
+extern "C" __attribute__((weak)) void* stub_tc__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tc__2(void*,void*,void*,void*,void*,void*) asm("_ZN8CCoronas10LightsMultE");
+extern "C" __attribute__((weak)) void* stub_tc__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tc__3(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather12InTunnelnessE");
+extern "C" __attribute__((weak)) void* stub_tc__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tc__4(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather17bScriptsForceRainE");
+extern "C" __attribute__((weak)) void* stub_tc__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tc__5(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather18InterpolationValueE");
+extern "C" __attribute__((weak)) void* stub_tc__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
