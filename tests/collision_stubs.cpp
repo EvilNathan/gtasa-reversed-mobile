@@ -1655,3 +1655,91 @@ WEAK void* stub_stream_108(void*, void*, void*, void*, void*, void*) asm("_ZN9CT
 WEAK void* stub_stream_108(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_stream_109(void*, void*, void*, void*, void*, void*) asm("_ZN9CTxdStore9RemoveTxdEi"); // CTxdStore::RemoveTxd(int)
 WEAK void* stub_stream_109(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with CCamera batch.
+WEAK void* stub_cam_0(void*, void*, void*, void*, void*, void*) asm("_Z16FindPlayerEntityi"); // FindPlayerEntity(int)
+WEAK void* stub_cam_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_1(void*, void*, void*, void*, void*, void*) asm("_Z21RwFrameOrthoNormalizeP7RwFrame"); // RwFrameOrthoNormalize(RwFrame*)
+WEAK void* stub_cam_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_2(void*, void*, void*, void*, void*, void*) asm("_Z23RwCameraSetFarClipPlaneP8RwCameraf"); // RwCameraSetFarClipPlane(RwCamera*, float)
+WEAK void* stub_cam_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_3(void*, void*, void*, void*, void*, void*) asm("_Z24RwCameraSetNearClipPlaneP8RwCameraf"); // RwCameraSetNearClipPlane(RwCamera*, float)
+WEAK void* stub_cam_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cam_data_4[0x1000] asm("_ZN10CCollision19bCamCollideWithPedsE"); // CCollision::bCamCollideWithPeds
+WEAK alignas(16) char stub_cam_data_5[0x1000] asm("_ZN10CCollision22bCamCollideWithObjectsE"); // CCollision::bCamCollideWithObjects
+WEAK alignas(16) char stub_cam_data_6[0x1000] asm("_ZN10CCollision23bCamCollideWithVehiclesE"); // CCollision::bCamCollideWithVehicles
+WEAK alignas(16) char stub_cam_data_7[0x1000] asm("_ZN10CCollision29relVelCamCollisionVehiclesSqrE"); // CCollision::relVelCamCollisionVehiclesSqr
+WEAK void* stub_cam_8(void*, void*, void*, void*, void*, void*) asm("_ZN10CCullZones18CamStairsForPlayerEv"); // CCullZones::CamStairsForPlayer()
+WEAK void* stub_cam_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_9(void*, void*, void*, void*, void*, void*) asm("_ZN10CCullZones19CamCloseInForPlayerEv"); // CCullZones::CamCloseInForPlayer()
+WEAK void* stub_cam_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_10(void*, void*, void*, void*, void*, void*) asm("_ZN10CGameLogic17IsCoopGameGoingOnEv"); // CGameLogic::IsCoopGameGoingOn()
+WEAK void* stub_cam_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cam_data_11[0x1000] asm("_ZN10CGameLogic18n2PlayerPedInFocusE"); // CGameLogic::n2PlayerPedInFocus
+WEAK void* stub_cam_12(void*, void*, void*, void*, void*, void*) asm("_ZN11CHandShaker7ProcessEf"); // CHandShaker::Process(float)
+WEAK void* stub_cam_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_13(void*, void*, void*, void*, void*, void*) asm("_ZN11CWaterLevel13GetWaterLevelEfffPfbP7CVector"); // CWaterLevel::GetWaterLevel(float, float, float, float*, bool, CVector*)
+WEAK void* stub_cam_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_14(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine19IsLoadingTuneActiveEv"); // CAudioEngine::IsLoadingTuneActive()
+WEAK void* stub_cam_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_15(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudioEngine26SetMusicFaderScalingFactorEf"); // CAudioEngine::SetMusicFaderScalingFactor(float)
+WEAK void* stub_cam_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cam_data_16[0x1000] asm("_ZN12CCutsceneMgr19ms_useLodMultiplierE"); // CCutsceneMgr::ms_useLodMultiplier
+WEAK alignas(16) char stub_cam_data_17[0x1000] asm("_ZN13CPedModelInfo31AnimatePedColModelSkinnedWorldEP8RpClump"); // _ZN13CPedModelInfo31AnimatePedColModelSkinnedWorldEP8RpClump
+WEAK void* stub_cam_18(void*, void*, void*, void*, void*, void*) asm("_ZN15CTouchInterface14IsPinchZoomingENS_9WidgetIDsEP9CVector2Di"); // CTouchInterface::IsPinchZooming(CTouchInterface::WidgetIDs, CVector2D*, int)
+WEAK void* stub_cam_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_19(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam19KeepTrackOfTheSpeedERK7CVectorS2_S2_RKfS4_S4_"); // CCam::KeepTrackOfTheSpeed(CVector const&, CVector const&, CVector const&, float const&, float const&, float const&)
+WEAK void* stub_cam_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_20(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam19Process_DW_BirdyCamEb"); // CCam::Process_DW_BirdyCam(bool)
+WEAK void* stub_cam_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_21(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam20Process_DW_CamManCamEb"); // CCam::Process_DW_CamManCam(bool)
+WEAK void* stub_cam_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_22(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam20Process_DW_PlaneCam1Eb"); // CCam::Process_DW_PlaneCam1(bool)
+WEAK void* stub_cam_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_23(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam20Process_DW_PlaneCam2Eb"); // CCam::Process_DW_PlaneCam2(bool)
+WEAK void* stub_cam_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_24(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam20Process_DW_PlaneCam3Eb"); // CCam::Process_DW_PlaneCam3(bool)
+WEAK void* stub_cam_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_25(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam23Get_TwoPlayer_AimVectorER7CVector"); // CCam::Get_TwoPlayer_AimVector(CVector&)
+WEAK void* stub_cam_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_26(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam23Process_DW_HeliChaseCamEb"); // CCam::Process_DW_HeliChaseCam(bool)
+WEAK void* stub_cam_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_27(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam26Process_DW_PlaneSpotterCamEb"); // CCam::Process_DW_PlaneSpotterCam(bool)
+WEAK void* stub_cam_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_28(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam4InitEv"); // CCam::Init()
+WEAK void* stub_cam_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_29(void*, void*, void*, void*, void*, void*) asm("_ZN4CCam7ProcessEv"); // CCam::Process()
+WEAK void* stub_cam_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_30(void*, void*, void*, void*, void*, void*) asm("_ZN4CHID16GetMappingWeightE10HIDMapping"); // CHID::GetMappingWeight(HIDMapping)
+WEAK void* stub_cam_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_31(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed11SetPedStateE9ePedState"); // CPed::SetPedState(ePedState)
+WEAK void* stub_cam_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cam_data_32[0x1000] asm("_ZN5CDraw12ms_fFarClipZE"); // CDraw::ms_fFarClipZ
+WEAK alignas(16) char stub_cam_data_33[0x1000] asm("_ZN5CDraw13ms_fNearClipZE"); // CDraw::ms_fNearClipZ
+WEAK alignas(16) char stub_cam_data_34[0x1000] asm("_ZN5CDraw15ms_fAspectRatioE"); // CDraw::ms_fAspectRatio
+WEAK void* stub_cam_35(void*, void*, void*, void*, void*, void*) asm("_ZN5CDraw6SetFOVEfb"); // CDraw::SetFOV(float, bool)
+WEAK void* stub_cam_35(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cam_data_36[0x1000] asm("_ZN5CDraw7FadeRedE"); // CDraw::FadeRed
+WEAK alignas(16) char stub_cam_data_37[0x1000] asm("_ZN5CDraw8FadeBlueE"); // CDraw::FadeBlue
+WEAK alignas(16) char stub_cam_data_38[0x1000] asm("_ZN5CDraw9FadeGreenE"); // CDraw::FadeGreen
+WEAK alignas(16) char stub_cam_data_39[0x1000] asm("_ZN5CDraw9FadeValueE"); // CDraw::FadeValue
+WEAK void* stub_cam_40(void*, void*, void*, void*, void*, void*) asm("_ZN5CRGBAC1Ehhhh"); // CRGBA::CRGBA(unsigned char, unsigned char, unsigned char, unsigned char)
+WEAK void* stub_cam_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_41(void*, void*, void*, void*, void*, void*) asm("_ZN6CMBlur14MotionBlurOpenEP8RwCamera"); // CMBlur::MotionBlurOpen(RwCamera*)
+WEAK void* stub_cam_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_42(void*, void*, void*, void*, void*, void*) asm("_ZN6CMBlur16MotionBlurRenderEP8RwCamerajjjjij"); // CMBlur::MotionBlurRender(RwCamera*, unsigned int, unsigned int, unsigned int, unsigned int, int, unsigned int)
+WEAK void* stub_cam_42(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cam_data_43[0x1000] asm("_ZN6CMBlur9DrunknessE"); // CMBlur::Drunkness
+WEAK void* stub_cam_44(void*, void*, void*, void*, void*, void*) asm("_ZN8CGarages21CameraShouldBeOutsideEv"); // CGarages::CameraShouldBeOutside()
+WEAK void* stub_cam_44(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_45(void*, void*, void*, void*, void*, void*) asm("_ZN8CGarages26IsPointInAGarageCameraZoneE7CVector"); // CGarages::IsPointInAGarageCameraZone(CVector)
+WEAK void* stub_cam_45(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_cam_data_46[0x1000] asm("_ZN8CWeather10WaterDepthE"); // CWeather::WaterDepth
+WEAK alignas(16) char stub_cam_data_47[0x1000] asm("_ZN8CWeather14UnderWaternessE"); // CWeather::UnderWaterness
+WEAK alignas(16) char stub_cam_data_48[0x1000] asm("_ZN9CRenderer15ms_lodDistScaleE"); // CRenderer::ms_lodDistScale
+WEAK void* stub_cam_49(void*, void*, void*, void*, void*, void*) asm("_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBA"); // CSprite2d::DrawRect(CRect const&, CRGBA const&)
+WEAK void* stub_cam_49(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_50(void*, void*, void*, void*, void*, void*) asm("_ZNK12CTaskManager21GetSimplestActiveTaskEv"); // CTaskManager::GetSimplestActiveTask() const
+WEAK void* stub_cam_50(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_cam_51(void*, void*, void*, void*, void*, void*) asm("_ZNK16CPedIntelligence11GetTaskDuckEb"); // CPedIntelligence::GetTaskDuck(bool) const
+WEAK void* stub_cam_51(void*, void*, void*, void*, void*, void*) { return nullptr; }
