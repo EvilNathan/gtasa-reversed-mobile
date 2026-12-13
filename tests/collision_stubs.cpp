@@ -4929,3 +4929,27 @@ extern "C" __attribute__((weak)) void* stub_wpn_54(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_wpn_54(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpn_55(void*,void*,void*,void*,void*,void*) asm("g_InterestingEvents");
 extern "C" __attribute__((weak)) void* stub_wpn_55(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_fx batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fx_0(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c11SetWindDataEP5RwV3dPf");
+extern "C" __attribute__((weak)) void* stub_fx_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fx_1(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c13LoadFxProjectEPc");
+extern "C" __attribute__((weak)) void* stub_fx_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fx_2(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c16FxRwMatrixCreateEv");
+extern "C" __attribute__((weak)) void* stub_fx_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fx_3(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c17FxRwMatrixDestroyEP11RwMatrixTag");
+extern "C" __attribute__((weak)) void* stub_fx_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fx_4(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c19DestroyAllFxSystemsEv");
+extern "C" __attribute__((weak)) void* stub_fx_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fx_5(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c4ExitEv");
+extern "C" __attribute__((weak)) void* stub_fx_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fx_6(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c4InitEv");
+extern "C" __attribute__((weak)) void* stub_fx_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fx_7(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c6RenderEP8RwCamerah");
+extern "C" __attribute__((weak)) void* stub_fx_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fx_8(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c6UpdateEP8RwCameraf");
+extern "C" __attribute__((weak)) void* stub_fx_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fx_9(void*,void*,void*,void*,void*,void*) asm("_ZN11FxPrtMult_cC1Ev");
+extern "C" __attribute__((weak)) void* stub_fx_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fx_10(void*,void*,void*,void*,void*,void*) asm("gpBloodPoolTex");
+extern "C" __attribute__((weak)) void* stub_fx_10(void*,void*,void*,void*,void*,void*) { return nullptr; }

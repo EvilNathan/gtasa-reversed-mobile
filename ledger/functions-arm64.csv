@@ -6713,44 +6713,44 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x433910,76,_ZN14CTrafficLights35FindTrafficLightTypeFromOrientationEf,CTrafficLights::FindTrafficLightTypeFromOrientation(float),CTrafficLights,Platform/Input,game,unmapped,,Control/trafficlights.cpp,
 0x43395C,136,_ZN14CTrafficLights34FindOrientationForTrafficLightTypeEP7CEntity,CTrafficLights::FindOrientationForTrafficLightType(CEntity*),CTrafficLights,Platform/Input,game,unmapped,,Control/trafficlights.cpp,
 0x4339E4,192,_ZN14CTrafficLights16IsMITrafficLightEi,CTrafficLights::IsMITrafficLight(int),CTrafficLights,Platform/Input,game,unmapped,,Control/trafficlights.cpp,
-0x433AA4,8,_ZN4Fx_cC1Ev,Fx_c::Fx_c(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433AA4,8,_ZN4Fx_cC2Ev,Fx_c::Fx_c(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433AAC,8,_ZN4Fx_cD1Ev,Fx_c::~Fx_c(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433AAC,8,_ZN4Fx_cD2Ev,Fx_c::~Fx_c(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433AB4,100,_ZN4Fx_c4InitEv,Fx_c::Init(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433B18,596,_ZN4Fx_c17InitStaticSystemsEv,Fx_c::InitStaticSystems(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433D6C,4,_ZN4Fx_c17InitEntitySystemsEv,Fx_c::InitEntitySystems(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433D70,132,_ZN4Fx_c4ExitEv,Fx_c::Exit(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433DF4,104,_ZN4Fx_c17ExitEntitySystemsEv,Fx_c::ExitEntitySystems(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433E5C,236,_ZN4Fx_c17ExitStaticSystemsEv,Fx_c::ExitStaticSystems(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433F48,12,_ZN4Fx_c6UpdateEP8RwCameraf,"Fx_c::Update(RwCamera*, float)",Fx_c,FX,game,wrapper-known,app/src/main/cpp/samp/game/game.cpp,Effects/fx.cpp,
-0x433F54,12,_ZN4Fx_c6RenderEP8RwCamerah,"Fx_c::Render(RwCamera*, unsigned char)",Fx_c,FX,game,wrapper-known,app/src/main/cpp/samp/game/hooks.cpp,Effects/fx.cpp,
-0x433F60,44,_ZN4Fx_c5ResetEv,Fx_c::Reset(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x433F8C,936,_ZN4Fx_c8AddBloodER7CVectorS1_if,"Fx_c::AddBlood(CVector&, CVector&, int, float)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x434334,736,_ZN4Fx_c7AddWoodER7CVectorS1_if,"Fx_c::AddWood(CVector&, CVector&, int, float)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x434614,600,_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff,"Fx_c::AddSparks(CVector&, CVector&, float, int, CVector, unsigned char, float, float)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x43486C,396,_ZN4Fx_c12AddTyreBurstER7CVectorS1_,"Fx_c::AddTyreBurst(CVector&, CVector&)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x4349F8,776,_ZN4Fx_c15AddBulletImpactER7CVectorS1_iif,"Fx_c::AddBulletImpact(CVector&, CVector&, int, int, float)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x434D00,304,_ZN4Fx_c14AddPunchImpactER7CVectorS1_i,"Fx_c::AddPunchImpact(CVector&, CVector&, int)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x434E30,612,_ZN4Fx_c9AddDebrisER7CVectorR6RwRGBAfi,"Fx_c::AddDebris(CVector&, RwRGBA&, float, int)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x435094,512,_ZN4Fx_c8AddGlassER7CVectorR6RwRGBAfi,"Fx_c::AddGlass(CVector&, RwRGBA&, float, int)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x435294,836,_ZN4Fx_c13AddWheelSprayEP8CVehicle7CVectorhhf,"Fx_c::AddWheelSpray(CVehicle*, CVector, unsigned char, unsigned char, float)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x4355D8,676,_ZN4Fx_c13AddWheelGrassEP8CVehicle7CVectorhf,"Fx_c::AddWheelGrass(CVehicle*, CVector, unsigned char, float)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x43587C,676,_ZN4Fx_c14AddWheelGravelEP8CVehicle7CVectorhf,"Fx_c::AddWheelGravel(CVehicle*, CVector, unsigned char, float)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x435B20,684,_ZN4Fx_c11AddWheelMudEP8CVehicle7CVectorhf,"Fx_c::AddWheelMud(CVehicle*, CVector, unsigned char, float)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x435DCC,916,_ZN4Fx_c12AddWheelSandEP8CVehicle7CVectorhf,"Fx_c::AddWheelSand(CVehicle*, CVector, unsigned char, float)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x436160,8,_ZN4Fx_c12GetFxQualityEv,Fx_c::GetFxQuality(),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x436168,924,_ZN4Fx_c12AddWheelDustEP8CVehicle7CVectorhf,"Fx_c::AddWheelDust(CVehicle*, CVector, unsigned char, float)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x436504,144,_ZN4Fx_c19TriggerWaterHydrantER7CVector,Fx_c::TriggerWaterHydrant(CVector&),Fx_c,FX,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,
-0x436594,480,_ZN4Fx_c14TriggerGunshotEP7CEntityR7CVectorS3_b,"Fx_c::TriggerGunshot(CEntity*, CVector&, CVector&, bool)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x436774,300,_ZN4Fx_c16CreateMatFromVecEP11RwMatrixTagP7CVectorS3_,"Fx_c::CreateMatFromVec(RwMatrixTag*, CVector*, CVector*)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x4368A0,244,_ZN4Fx_c15TriggerTankFireER7CVectorS1_,"Fx_c::TriggerTankFire(CVector&, CVector&)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x436994,144,_ZN4Fx_c18TriggerWaterSplashER7CVector,Fx_c::TriggerWaterSplash(CVector&),Fx_c,FX,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,
-0x436A24,144,_ZN4Fx_c19TriggerBulletSplashER7CVector,Fx_c::TriggerBulletSplash(CVector&),Fx_c,FX,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,
-0x436AB4,144,_ZN4Fx_c17TriggerFootSplashER7CVector,Fx_c::TriggerFootSplash(CVector&),Fx_c,FX,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,
-0x436B44,8,_ZN4Fx_c12SetFxQualityE11FxQuality_e,Fx_c::SetFxQuality(FxQuality_e),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x436B4C,132,_ZN4Fx_c14CreateEntityFxEP7CEntityPcP5RwV3dP11RwMatrixTag,"Fx_c::CreateEntityFx(CEntity*, char*, RwV3d*, RwMatrixTag*)",Fx_c,FX,game,unmapped,,Effects/fx.cpp,
-0x436BD0,120,_ZN4Fx_c15DestroyEntityFxEP7CEntity,Fx_c::DestroyEntityFx(CEntity*),Fx_c,FX,game,unmapped,,Effects/fx.cpp,
+0x433AA4,8,_ZN4Fx_cC1Ev,Fx_c::Fx_c(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433AA4; quirks kept per worker report; host tests pass; device A/B pending
+0x433AA4,8,_ZN4Fx_cC2Ev,Fx_c::Fx_c(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433AA4; quirks kept per worker report; host tests pass; device A/B pending
+0x433AAC,8,_ZN4Fx_cD1Ev,Fx_c::~Fx_c(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433AAC; quirks kept per worker report; host tests pass; device A/B pending
+0x433AAC,8,_ZN4Fx_cD2Ev,Fx_c::~Fx_c(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433AAC; quirks kept per worker report; host tests pass; device A/B pending
+0x433AB4,100,_ZN4Fx_c4InitEv,Fx_c::Init(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433AB4; quirks kept per worker report; host tests pass; device A/B pending
+0x433B18,596,_ZN4Fx_c17InitStaticSystemsEv,Fx_c::InitStaticSystems(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433B18; quirks kept per worker report; host tests pass; device A/B pending
+0x433D6C,4,_ZN4Fx_c17InitEntitySystemsEv,Fx_c::InitEntitySystems(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433D6C; quirks kept per worker report; host tests pass; device A/B pending
+0x433D70,132,_ZN4Fx_c4ExitEv,Fx_c::Exit(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433D70; quirks kept per worker report; host tests pass; device A/B pending
+0x433DF4,104,_ZN4Fx_c17ExitEntitySystemsEv,Fx_c::ExitEntitySystems(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433DF4; quirks kept per worker report; host tests pass; device A/B pending
+0x433E5C,236,_ZN4Fx_c17ExitStaticSystemsEv,Fx_c::ExitStaticSystems(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433E5C; quirks kept per worker report; host tests pass; device A/B pending
+0x433F48,12,_ZN4Fx_c6UpdateEP8RwCameraf,"Fx_c::Update(RwCamera*, float)",Fx_c,FX,game,reversed,app/src/main/cpp/samp/game/game.cpp,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433F48; quirks kept per worker report; host tests pass; device A/B pending
+0x433F54,12,_ZN4Fx_c6RenderEP8RwCamerah,"Fx_c::Render(RwCamera*, unsigned char)",Fx_c,FX,game,reversed,app/src/main/cpp/samp/game/hooks.cpp,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433F54; quirks kept per worker report; host tests pass; device A/B pending
+0x433F60,44,_ZN4Fx_c5ResetEv,Fx_c::Reset(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433F60; quirks kept per worker report; host tests pass; device A/B pending
+0x433F8C,936,_ZN4Fx_c8AddBloodER7CVectorS1_if,"Fx_c::AddBlood(CVector&, CVector&, int, float)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x433F8C; quirks kept per worker report; host tests pass; device A/B pending
+0x434334,736,_ZN4Fx_c7AddWoodER7CVectorS1_if,"Fx_c::AddWood(CVector&, CVector&, int, float)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x434334; quirks kept per worker report; host tests pass; device A/B pending
+0x434614,600,_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff,"Fx_c::AddSparks(CVector&, CVector&, float, int, CVector, unsigned char, float, float)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x434614; quirks kept per worker report; host tests pass; device A/B pending
+0x43486C,396,_ZN4Fx_c12AddTyreBurstER7CVectorS1_,"Fx_c::AddTyreBurst(CVector&, CVector&)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x43486C; quirks kept per worker report; host tests pass; device A/B pending
+0x4349F8,776,_ZN4Fx_c15AddBulletImpactER7CVectorS1_iif,"Fx_c::AddBulletImpact(CVector&, CVector&, int, int, float)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x4349F8; quirks kept per worker report; host tests pass; device A/B pending
+0x434D00,304,_ZN4Fx_c14AddPunchImpactER7CVectorS1_i,"Fx_c::AddPunchImpact(CVector&, CVector&, int)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x434D00; quirks kept per worker report; host tests pass; device A/B pending
+0x434E30,612,_ZN4Fx_c9AddDebrisER7CVectorR6RwRGBAfi,"Fx_c::AddDebris(CVector&, RwRGBA&, float, int)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x434E30; quirks kept per worker report; host tests pass; device A/B pending
+0x435094,512,_ZN4Fx_c8AddGlassER7CVectorR6RwRGBAfi,"Fx_c::AddGlass(CVector&, RwRGBA&, float, int)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x435094; quirks kept per worker report; host tests pass; device A/B pending
+0x435294,836,_ZN4Fx_c13AddWheelSprayEP8CVehicle7CVectorhhf,"Fx_c::AddWheelSpray(CVehicle*, CVector, unsigned char, unsigned char, float)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x435294; quirks kept per worker report; host tests pass; device A/B pending
+0x4355D8,676,_ZN4Fx_c13AddWheelGrassEP8CVehicle7CVectorhf,"Fx_c::AddWheelGrass(CVehicle*, CVector, unsigned char, float)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x4355D8; quirks kept per worker report; host tests pass; device A/B pending
+0x43587C,676,_ZN4Fx_c14AddWheelGravelEP8CVehicle7CVectorhf,"Fx_c::AddWheelGravel(CVehicle*, CVector, unsigned char, float)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x43587C; quirks kept per worker report; host tests pass; device A/B pending
+0x435B20,684,_ZN4Fx_c11AddWheelMudEP8CVehicle7CVectorhf,"Fx_c::AddWheelMud(CVehicle*, CVector, unsigned char, float)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x435B20; quirks kept per worker report; host tests pass; device A/B pending
+0x435DCC,916,_ZN4Fx_c12AddWheelSandEP8CVehicle7CVectorhf,"Fx_c::AddWheelSand(CVehicle*, CVector, unsigned char, float)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x435DCC; quirks kept per worker report; host tests pass; device A/B pending
+0x436160,8,_ZN4Fx_c12GetFxQualityEv,Fx_c::GetFxQuality(),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x436160; quirks kept per worker report; host tests pass; device A/B pending
+0x436168,924,_ZN4Fx_c12AddWheelDustEP8CVehicle7CVectorhf,"Fx_c::AddWheelDust(CVehicle*, CVector, unsigned char, float)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x436168; quirks kept per worker report; host tests pass; device A/B pending
+0x436504,144,_ZN4Fx_c19TriggerWaterHydrantER7CVector,Fx_c::TriggerWaterHydrant(CVector&),Fx_c,FX,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,source/game/Fx/Fx.cpp; arm64 disasm 0x436504; quirks kept per worker report; host tests pass; device A/B pending
+0x436594,480,_ZN4Fx_c14TriggerGunshotEP7CEntityR7CVectorS3_b,"Fx_c::TriggerGunshot(CEntity*, CVector&, CVector&, bool)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x436594; quirks kept per worker report; host tests pass; device A/B pending
+0x436774,300,_ZN4Fx_c16CreateMatFromVecEP11RwMatrixTagP7CVectorS3_,"Fx_c::CreateMatFromVec(RwMatrixTag*, CVector*, CVector*)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x436774; quirks kept per worker report; host tests pass; device A/B pending
+0x4368A0,244,_ZN4Fx_c15TriggerTankFireER7CVectorS1_,"Fx_c::TriggerTankFire(CVector&, CVector&)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x4368A0; quirks kept per worker report; host tests pass; device A/B pending
+0x436994,144,_ZN4Fx_c18TriggerWaterSplashER7CVector,Fx_c::TriggerWaterSplash(CVector&),Fx_c,FX,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,source/game/Fx/Fx.cpp; arm64 disasm 0x436994; quirks kept per worker report; host tests pass; device A/B pending
+0x436A24,144,_ZN4Fx_c19TriggerBulletSplashER7CVector,Fx_c::TriggerBulletSplash(CVector&),Fx_c,FX,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,source/game/Fx/Fx.cpp; arm64 disasm 0x436A24; quirks kept per worker report; host tests pass; device A/B pending
+0x436AB4,144,_ZN4Fx_c17TriggerFootSplashER7CVector,Fx_c::TriggerFootSplash(CVector&),Fx_c,FX,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Placeable.h,source/game/Fx/Fx.cpp; arm64 disasm 0x436AB4; quirks kept per worker report; host tests pass; device A/B pending
+0x436B44,8,_ZN4Fx_c12SetFxQualityE11FxQuality_e,Fx_c::SetFxQuality(FxQuality_e),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x436B44; quirks kept per worker report; host tests pass; device A/B pending
+0x436B4C,132,_ZN4Fx_c14CreateEntityFxEP7CEntityPcP5RwV3dP11RwMatrixTag,"Fx_c::CreateEntityFx(CEntity*, char*, RwV3d*, RwMatrixTag*)",Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x436B4C; quirks kept per worker report; host tests pass; device A/B pending
+0x436BD0,120,_ZN4Fx_c15DestroyEntityFxEP7CEntity,Fx_c::DestroyEntityFx(CEntity*),Fx_c,FX,game,reversed,,Effects/fx.cpp,source/game/Fx/Fx.cpp; arm64 disasm 0x436BD0; quirks kept per worker report; host tests pass; device A/B pending
 0x436C48,144,_Z11RenderBeginP8RwRasterP11RwMatrixTagj,"RenderBegin(RwRaster*, RwMatrixTag*, unsigned int)",,FX,game,unmapped,,Effects/fxEmitter.cpp,
 0x436CD8,328,_Z12RenderAddTrifffffffffffffffiiiiiiiiiiii,"RenderAddTri(float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, int, int, int, int, int, int, int, int, int, int, int, int)",,FX,game,unmapped,,Effects/fxEmitter.cpp,
 0x436E20,128,_Z9RenderEndv,RenderEnd(),,FX,game,unmapped,,Effects/fxEmitter.cpp,

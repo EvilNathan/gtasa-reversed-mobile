@@ -4183,3 +4183,41 @@ _ZN7CWeapon19CanBeUsedFor2PlayerE11eWeaponType,reversed,"source/game/Weapons/Wea
 _ZN7CWeapon21HasWeaponAmmoToBeUsedEv,reversed,"source/game/Weapons/Weapon.cpp; arm64 disasm 0x70869C; quirks kept (ammo clamp upper only, rocket 35/36 not projectile, teargas fx never killed, ProcessLineOfSight ignores weaponType/ignoreEntity); host tests pass; device A/B pending"
 _ZN7CWeapon38FindNearestTargetEntityWithScreenCoorsEfff7CVectorPfS1_,reversed,"source/game/Weapons/Weapon.cpp; arm64 disasm 0x7086D0; quirks kept (ammo clamp upper only, rocket 35/36 not projectile, teargas fx never killed, ProcessLineOfSight ignores weaponType/ignoreEntity); host tests pass; device A/B pending"
 _ZN7CWeapon35EvaluateTargetForHeatSeekingMissileEP7CEntityR7CVectorS3_fbS1_,reversed,"source/game/Weapons/Weapon.cpp; arm64 disasm 0x708AA8; quirks kept (ammo clamp upper only, rocket 35/36 not projectile, teargas fx never killed, ProcessLineOfSight ignores weaponType/ignoreEntity); host tests pass; device A/B pending"
+_ZN4Fx_cC1Ev,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433AA4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_cC2Ev,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433AA4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_cD1Ev,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433AAC; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_cD2Ev,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433AAC; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c4InitEv,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433AB4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c17InitStaticSystemsEv,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433B18; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c17InitEntitySystemsEv,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433D6C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c4ExitEv,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433D70; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c17ExitEntitySystemsEv,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433DF4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c17ExitStaticSystemsEv,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433E5C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c6UpdateEP8RwCameraf,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433F48; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c6RenderEP8RwCamerah,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433F54; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c5ResetEv,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433F60; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c8AddBloodER7CVectorS1_if,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x433F8C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c7AddWoodER7CVectorS1_if,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x434334; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x434614; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c12AddTyreBurstER7CVectorS1_,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x43486C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c15AddBulletImpactER7CVectorS1_iif,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x4349F8; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c14AddPunchImpactER7CVectorS1_i,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x434D00; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c9AddDebrisER7CVectorR6RwRGBAfi,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x434E30; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c8AddGlassER7CVectorR6RwRGBAfi,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x435094; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c13AddWheelSprayEP8CVehicle7CVectorhhf,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x435294; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c13AddWheelGrassEP8CVehicle7CVectorhf,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x4355D8; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c14AddWheelGravelEP8CVehicle7CVectorhf,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x43587C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c11AddWheelMudEP8CVehicle7CVectorhf,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x435B20; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c12AddWheelSandEP8CVehicle7CVectorhf,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x435DCC; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c12GetFxQualityEv,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436160; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c12AddWheelDustEP8CVehicle7CVectorhf,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436168; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c19TriggerWaterHydrantER7CVector,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436504; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c14TriggerGunshotEP7CEntityR7CVectorS3_b,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436594; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c16CreateMatFromVecEP11RwMatrixTagP7CVectorS3_,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436774; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c15TriggerTankFireER7CVectorS1_,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x4368A0; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c18TriggerWaterSplashER7CVector,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436994; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c19TriggerBulletSplashER7CVector,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436A24; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c17TriggerFootSplashER7CVector,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436AB4; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c12SetFxQualityE11FxQuality_e,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436B44; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c14CreateEntityFxEP7CEntityPcP5RwV3dP11RwMatrixTag,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436B4C; quirks kept per worker report; host tests pass; device A/B pending
+_ZN4Fx_c15DestroyEntityFxEP7CEntity,reversed,source/game/Fx/Fx.cpp; arm64 disasm 0x436BD0; quirks kept per worker report; host tests pass; device A/B pending
