@@ -5095,3 +5095,23 @@ extern "C" __attribute__((weak)) void* stub_gars_0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_gars_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gars_1(void*,void*,void*,void*,void*,void*) asm("pOldToGarageWeAreIn");
 extern "C" __attribute__((weak)) void* stub_gars_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_pgi batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pgi_0(void*,void*,void*,void*,void*,void*) asm("_ZN12CPedTaskPair5FlushEv");
+extern "C" __attribute__((weak)) void* stub_pgi_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pgi_1(void*,void*,void*,void*,void*,void*) asm("_ZN18CGroupEventHandler25ComputeEventResponseTasksERK16CEventGroupEventP9CPedGroup");
+extern "C" __attribute__((weak)) void* stub_pgi_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pgi_2(void*,void*,void*,void*,void*,void*) asm("_ZN30CPedGroupDefaultTaskAllocators16ms_chatAllocatorE");
+extern "C" __attribute__((weak)) void* stub_pgi_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pgi_3(void*,void*,void*,void*,void*,void*) asm("_ZN30CPedGroupDefaultTaskAllocators18ms_randomAllocatorE");
+extern "C" __attribute__((weak)) void* stub_pgi_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pgi_4(void*,void*,void*,void*,void*,void*) asm("_ZN30CPedGroupDefaultTaskAllocators22ms_standStillAllocatorE");
+extern "C" __attribute__((weak)) void* stub_pgi_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pgi_5(void*,void*,void*,void*,void*,void*) asm("_ZN30CPedGroupDefaultTaskAllocators25ms_followLimitedAllocatorE");
+extern "C" __attribute__((weak)) void* stub_pgi_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pgi_6(void*,void*,void*,void*,void*,void*) asm("_ZN30CPedGroupDefaultTaskAllocators26ms_followAnyMeansAllocatorE");
+extern "C" __attribute__((weak)) void* stub_pgi_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pgi_7(void*,void*,void*,void*,void*,void*) asm("_ZN30CPedGroupDefaultTaskAllocators26ms_sitInLeaderCarAllocatorE");
+extern "C" __attribute__((weak)) void* stub_pgi_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pgi_8(void*,void*,void*,void*,void*,void*) asm("_ZNK16CEventGroupEvent35BaseEventTakesPriorityOverBaseEventERKS_");
+extern "C" __attribute__((weak)) void* stub_pgi_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
