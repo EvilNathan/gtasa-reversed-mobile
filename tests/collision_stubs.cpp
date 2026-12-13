@@ -6183,3 +6183,17 @@ extern "C" __attribute__((weak)) void* stub_boat__9(void*,void*,void*,void*,void
 // Weak externals for stub_dm_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_dm__0(void*,void*,void*,void*,void*,void*) asm("G_aComponentDamage");
 extern "C" __attribute__((weak)) void* stub_dm__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_kcs_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_kcs__0(void*,void*,void*,void*,void*,void*) asm("_Z19LIB_PointerGetWheeli");
+extern "C" __attribute__((weak)) void* stub_kcs__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kcs__1(void*,void*,void*,void*,void*,void*) asm("_ZN12CHIDKeyboard14ReplaceMappingE10HIDMapping13OSKeyboardKeyb12MouseButtons");
+extern "C" __attribute__((weak)) void* stub_kcs__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kcs__2(void*,void*,void*,void*,void*,void*) asm("_ZN12CHIDKeyboard16GetMappingStringE10HIDMappingb");
+extern "C" __attribute__((weak)) void* stub_kcs__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kcs__3(void*,void*,void*,void*,void*,void*) asm("_ZN12CHIDKeyboard16GetMappingStringE13OSKeyboardKey");
+extern "C" __attribute__((weak)) void* stub_kcs__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kcs__4(void*,void*,void*,void*,void*,void*) asm("_ZN12CHIDKeyboard18SaveMappingsToDiskEv");
+extern "C" __attribute__((weak)) void* stub_kcs__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kcs__5(void*,void*,void*,void*,void*,void*) asm("_ZN12CHIDKeyboard22RestoreDefaultMappingsEv");
+extern "C" __attribute__((weak)) void* stub_kcs__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
