@@ -5391,3 +5391,41 @@ extern "C" __attribute__((weak)) void* stub_sel_15(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_sel_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_sel_16(void*,void*,void*,void*,void*,void*) asm("_ZN10MenuScreenD2Ev");
 extern "C" __attribute__((weak)) void* stub_sel_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_shad batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_shad_0(void*,void*,void*,void*,void*,void*) asm("_ZN10C3dMarkers14PlaceMarkerSetEytR7CVectorfhhhhtfs");
+extern "C" __attribute__((weak)) void* stub_shad_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_1(void*,void*,void*,void*,void*,void*) asm("_ZN12CPointLights7aLightsE");
+extern "C" __attribute__((weak)) void* stub_shad_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_2(void*,void*,void*,void*,void*,void*) asm("_ZN12CPointLights9NumLightsE");
+extern "C" __attribute__((weak)) void* stub_shad_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_3(void*,void*,void*,void*,void*,void*) asm("_ZN12RenderBuffer17IndicesToBeStoredE");
+extern "C" __attribute__((weak)) void* stub_shad_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_4(void*,void*,void*,void*,void*,void*) asm("_ZN12RenderBuffer18VerticesToBeStoredE");
+extern "C" __attribute__((weak)) void* stub_shad_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_5(void*,void*,void*,void*,void*,void*) asm("_ZN12RenderBuffer19RenderStuffInBufferEv");
+extern "C" __attribute__((weak)) void* stub_shad_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_6(void*,void*,void*,void*,void*,void*) asm("_ZN15CRealTimeShadow15GetShadowCameraEv");
+extern "C" __attribute__((weak)) void* stub_shad_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_7(void*,void*,void*,void*,void*,void*) asm("_ZN15CRealTimeShadow18GetShadowRwTextureEv");
+extern "C" __attribute__((weak)) void* stub_shad_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_8(void*,void*,void*,void*,void*,void*) asm("_ZN15CRealTimeShadow18SetLightPropertiesEffb");
+extern "C" __attribute__((weak)) void* stub_shad_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_9(void*,void*,void*,void*,void*,void*) asm("_ZN7CMatrix12CopyToRwMatrixEP11RwMatrixTag");
+extern "C" __attribute__((weak)) void* stub_shad_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_10(void*,void*,void*,void*,void*,void*) asm("gpCrackedGlassTex");
+extern "C" __attribute__((weak)) void* stub_shad_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_11(void*,void*,void*,void*,void*,void*) asm("gpHandManTex");
+extern "C" __attribute__((weak)) void* stub_shad_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_12(void*,void*,void*,void*,void*,void*) asm("gpPostShadowTex");
+extern "C" __attribute__((weak)) void* stub_shad_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_13(void*,void*,void*,void*,void*,void*) asm("gpShadowBaronTex");
+extern "C" __attribute__((weak)) void* stub_shad_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_14(void*,void*,void*,void*,void*,void*) asm("gpShadowBikeTex");
+extern "C" __attribute__((weak)) void* stub_shad_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_15(void*,void*,void*,void*,void*,void*) asm("gpShadowCarTex");
+extern "C" __attribute__((weak)) void* stub_shad_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_16(void*,void*,void*,void*,void*,void*) asm("gpShadowHeadLightsTex");
+extern "C" __attribute__((weak)) void* stub_shad_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_shad_17(void*,void*,void*,void*,void*,void*) asm("gpShadowHeadLightsTex2");
+extern "C" __attribute__((weak)) void* stub_shad_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
