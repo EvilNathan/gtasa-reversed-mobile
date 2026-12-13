@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/PlantMgr.cpp
     source/game/Core/MemoryMgr.cpp
     source/game/Peds/ClothesBuilder.cpp
     source/game/HUD/Messages.cpp
@@ -136,6 +137,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_plant_mgr tests/test_plant_mgr.cpp)
+    target_link_libraries(test_plant_mgr PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_plant_mgr COMMAND test_plant_mgr)
     add_executable(test_memory_mgr tests/test_memory_mgr.cpp)
     target_link_libraries(test_memory_mgr PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_memory_mgr COMMAND test_memory_mgr)

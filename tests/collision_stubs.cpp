@@ -5865,3 +5865,23 @@ extern "C" __attribute__((weak)) void* stub_cloth__74(void*,void*,void*,void*,vo
 // Weak externals for stub_mmgr_ batch (not yet reversed).
 
 // Weak externals for stub_mmgr_ batch (not yet reversed).
+
+// Weak externals for stub_plant_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_plant__0(void*,void*,void*,void*,void*,void*) asm("_Z15TransformPointsP5RwV3diRK7CMatrixPKS_");
+extern "C" __attribute__((weak)) void* stub_plant__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plant__1(void*,void*,void*,void*,void*,void*) asm("_ZN12CPlantLocTri3AddERK5RwV3dS2_S2_hhhh");
+extern "C" __attribute__((weak)) void* stub_plant__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plant__2(void*,void*,void*,void*,void*,void*) asm("_ZN12CPlantLocTri7ReleaseEv");
+extern "C" __attribute__((weak)) void* stub_plant__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plant__3(void*,void*,void*,void*,void*,void*) asm("_ZN14CGrassRenderer18SetCurrentScanCodeEt");
+extern "C" __attribute__((weak)) void* stub_plant__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plant__4(void*,void*,void*,void*,void*,void*) asm("_ZN14CGrassRenderer18SetGlobalCameraPosERK7CVector");
+extern "C" __attribute__((weak)) void* stub_plant__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plant__5(void*,void*,void*,void*,void*,void*) asm("_ZN14CGrassRenderer20SetGlobalWindBendingEf");
+extern "C" __attribute__((weak)) void* stub_plant__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plant__6(void*,void*,void*,void*,void*,void*) asm("_ZN17CPlantColEntEntry12ReleaseEntryEv");
+extern "C" __attribute__((weak)) void* stub_plant__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plant__7(void*,void*,void*,void*,void*,void*) asm("_ZN17CPlantColEntEntry8AddEntryEP7CEntity");
+extern "C" __attribute__((weak)) void* stub_plant__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_plant__8(void*,void*,void*,void*,void*,void*) asm("_ZN17CPlantSurfPropMgr10InitialiseEv");
+extern "C" __attribute__((weak)) void* stub_plant__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
