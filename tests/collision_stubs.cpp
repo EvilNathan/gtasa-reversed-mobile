@@ -1859,3 +1859,74 @@ WEAK void* stub_cheat_52(void*, void*, void*, void*, void*, void*) asm("_ZN9CQua
 WEAK void* stub_cheat_52(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_cheat_53(void*, void*, void*, void*, void*, void*) asm("_ZNK11CPedScanner20GetClosestPedInRangeEv"); // CPedScanner::GetClosestPedInRange() const
 WEAK void* stub_cheat_53(void*, void*, void*, void*, void*, void*) { return nullptr; }
+
+// Weak externals added with Interior batch.
+WEAK void* stub_int_0(void*, void*, void*, void*, void*, void*) asm("_Z16RwMatrixMultiplyP11RwMatrixTagPKS_S2_"); // RwMatrixMultiply(RwMatrixTag*, RwMatrixTag const*, RwMatrixTag const*)
+WEAK void* stub_int_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_1(void*, void*, void*, void*, void*, void*) asm("_Z17RwMatrixTranslateP11RwMatrixTagPK5RwV3d15RwOpCombineType"); // RwMatrixTranslate(RwMatrixTag*, RwV3d const*, RwOpCombineType)
+WEAK void* stub_int_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_2(void*, void*, void*, void*, void*, void*) asm("_Z21RwV3dTransformVectorsP5RwV3dPKS_iPK11RwMatrixTag"); // RwV3dTransformVectors(RwV3d*, RwV3d const*, int, RwMatrixTag const*)
+WEAK void* stub_int_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_3(void*, void*, void*, void*, void*, void*) asm("_ZN11CPopulation20ChooseGangOccupationEi"); // CPopulation::ChooseGangOccupation(int)
+WEAK void* stub_int_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_4(void*, void*, void*, void*, void*, void*) asm("_ZN11CPopulation6AddPedE8ePedTypejRK7CVectorb"); // CPopulation::AddPed(ePedType, unsigned int, CVector const&, bool)
+WEAK void* stub_int_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_5(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskManager7SetTaskEP5CTaskib"); // CTaskManager::SetTask(CTask*, int, bool)
+WEAK void* stub_int_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_6(void*, void*, void*, void*, void*, void*) asm("_ZN16CPedIntelligence23SetPedDecisionMakerTypeEi"); // CPedIntelligence::SetPedDecisionMakerType(int)
+WEAK void* stub_int_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_7(void*, void*, void*, void*, void*, void*) asm("_ZN17CScriptsForBrains48StartOrRequestNewStreamedScriptBrainWithThisNameEPKcP7CEntitya"); // CScriptsForBrains::StartOrRequestNewStreamedScriptBrainWithThisName(char const*, CEntity*, signed char)
+WEAK void* stub_int_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_8(void*, void*, void*, void*, void*, void*) asm("_ZN17InteriorManager_c20ReturnInteriorToPoolEP10Interior_c"); // InteriorManager_c::ReturnInteriorToPool(Interior_c*)
+WEAK void* stub_int_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_9(void*, void*, void*, void*, void*, void*) asm("_ZN17InteriorManager_c21FindStealableObjectIdEii7CVector"); // InteriorManager_c::FindStealableObjectId(int, int, CVector)
+WEAK void* stub_int_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_10(void*, void*, void*, void*, void*, void*) asm("_ZN17InteriorManager_c28HasInteriorHadStealDataSetupEP10Interior_c"); // InteriorManager_c::HasInteriorHadStealDataSetup(Interior_c*)
+WEAK void* stub_int_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_11(void*, void*, void*, void*, void*, void*) asm("_ZN18FurnitureManager_c11GetRandomIdEiih"); // FurnitureManager_c::GetRandomId(int, int, unsigned char)
+WEAK void* stub_int_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_12(void*, void*, void*, void*, void*, void*) asm("_ZN18FurnitureManager_c12GetFurnitureEiish"); // FurnitureManager_c::GetFurniture(int, int, short, unsigned char)
+WEAK void* stub_int_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK alignas(16) char stub_int_data_13[0x1000] asm("_ZN20CPedGeometryAnalyser20ms_fPedNominalRadiusE"); // CPedGeometryAnalyser::ms_fPedNominalRadius
+WEAK void* stub_int_14(void*, void*, void*, void*, void*, void*) asm("_ZN21CTaskInteriorBeInShopC1EP15InteriorGroup_c"); // CTaskInteriorBeInShop::CTaskInteriorBeInShop(InteriorGroup_c*)
+WEAK void* stub_int_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_15(void*, void*, void*, void*, void*, void*) asm("_ZN22CTaskInteriorBeInHouseC1EP15InteriorGroup_c"); // CTaskInteriorBeInHouse::CTaskInteriorBeInHouse(InteriorGroup_c*)
+WEAK void* stub_int_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_16(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskInteriorBeInOfficeC1EP15InteriorGroup_c"); // CTaskInteriorBeInOffice::CTaskInteriorBeInOffice(InteriorGroup_c*)
+WEAK void* stub_int_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_17(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskInteriorShopKeeperC1EP15InteriorGroup_ch"); // CTaskInteriorShopKeeper::CTaskInteriorShopKeeper(InteriorGroup_c*, unsigned char)
+WEAK void* stub_int_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_18(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed14IsPointerValidEv"); // CPed::IsPointerValid()
+WEAK void* stub_int_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_19(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed16SetCharCreatedByEh"); // CPed::SetCharCreatedBy(unsigned char)
+WEAK void* stub_int_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_20(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed29GetEntityThatThisPedIsHoldingEv"); // CPed::GetEntityThatThisPedIsHolding()
+WEAK void* stub_int_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_21(void*, void*, void*, void*, void*, void*) asm("_ZN6List_c11GetNumItemsEv"); // List_c::GetNumItems()
+WEAK void* stub_int_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_22(void*, void*, void*, void*, void*, void*) asm("_ZN8CPickups14GenerateNewOneE7CVectorjhjjbPc"); // CPickups::GenerateNewOne(CVector, unsigned int, unsigned char, unsigned int, unsigned int, bool, char*)
+WEAK void* stub_int_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_23(void*, void*, void*, void*, void*, void*) asm("_ZN8CPickups19RemovePickUpsInAreaEffffff"); // CPickups::RemovePickUpsInArea(float, float, float, float, float, float)
+WEAK void* stub_int_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_24(void*, void*, void*, void*, void*, void*) asm("_ZN8CPickups25GenerateNewOne_WeaponTypeE7CVector11eWeaponTypehjbPc"); // CPickups::GenerateNewOne_WeaponType(CVector, eWeaponType, unsigned char, unsigned int, bool, char*)
+WEAK void* stub_int_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_25(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind14RemoveInteriorEj"); // CPathFind::RemoveInterior(unsigned int)
+WEAK void* stub_int_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_26(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind15AddInteriorLinkEii"); // CPathFind::AddInteriorLink(int, int)
+WEAK void* stub_int_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_27(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind16StartNewInteriorEj"); // CPathFind::StartNewInterior(unsigned int)
+WEAK void* stub_int_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_28(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind19CompleteNewInteriorEP12CNodeAddress"); // CPathFind::CompleteNewInterior(CNodeAddress*)
+WEAK void* stub_int_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_29(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind19RemoveInteriorLinksEi"); // CPathFind::RemoveInteriorLinks(int)
+WEAK void* stub_int_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_30(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind20AddNodeToNewInteriorEfffbaaaaaa"); // CPathFind::AddNodeToNewInterior(float, float, float, bool, signed char, signed char, signed char, signed char, signed char, signed char)
+WEAK void* stub_int_30(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_31(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind21AreNodesLoadedForAreaEffff"); // CPathFind::AreNodesLoadedForArea(float, float, float, float)
+WEAK void* stub_int_31(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_32(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind29AddInteriorLinkToExternalNodeEi12CNodeAddress"); // CPathFind::AddInteriorLinkToExternalNode(int, CNodeAddress)
+WEAK void* stub_int_32(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_33(void*, void*, void*, void*, void*, void*) asm("_ZN9CPathFind37FindNearestExteriorNodeToInteriorNodeEi"); // CPathFind::FindNearestExteriorNodeToInteriorNode(int)
+WEAK void* stub_int_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
+WEAK void* stub_int_34(void*, void*, void*, void*, void*, void*) asm("_ZN9CPopCycle25PickGangToCreateMembersOfEv"); // CPopCycle::PickGangToCreateMembersOf()
+WEAK void* stub_int_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
