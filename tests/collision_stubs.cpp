@@ -5021,3 +5021,31 @@ extern "C" __attribute__((weak)) void* stub_aes_1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_aes_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_aes_2(void*,void*,void*,void*,void*,void*) asm("_ZN19CAEAudioEnvironment29GetDirectionalMikeAttenuationERK7CVector");
 extern "C" __attribute__((weak)) void* stub_aes_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_hid batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_hid_0(void*,void*,void*,void*,void*,void*) asm("_Z14OS_GamepadAxisjj");
+extern "C" __attribute__((weak)) void* stub_hid_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_1(void*,void*,void*,void*,void*,void*) asm("_Z16LIB_GamepadStateii");
+extern "C" __attribute__((weak)) void* stub_hid_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_2(void*,void*,void*,void*,void*,void*) asm("_Z17OS_PointerGetTypei");
+extern "C" __attribute__((weak)) void* stub_hid_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_3(void*,void*,void*,void*,void*,void*) asm("_Z21OS_GamepadIsConnectedjP13OSGamepadType");
+extern "C" __attribute__((weak)) void* stub_hid_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_4(void*,void*,void*,void*,void*,void*) asm("_ZN14CHIDKeyboardPCC1EPKc");
+extern "C" __attribute__((weak)) void* stub_hid_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_5(void*,void*,void*,void*,void*,void*) asm("_ZN15CHIDJoystickPS3C1EPKc");
+extern "C" __attribute__((weak)) void* stub_hid_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_6(void*,void*,void*,void*,void*,void*) asm("_ZN18CHIDJoystickAmazonC1EPKc");
+extern "C" __attribute__((weak)) void* stub_hid_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_7(void*,void*,void*,void*,void*,void*) asm("_ZN19CHIDJoystickMogaProC1EPKc");
+extern "C" __attribute__((weak)) void* stub_hid_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_8(void*,void*,void*,void*,void*,void*) asm("_ZN19CHIDJoystickXbox360C1EPKc");
+extern "C" __attribute__((weak)) void* stub_hid_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_9(void*,void*,void*,void*,void*,void*) asm("_ZN21CHIDJoystickAndroidTVC1EPKc");
+extern "C" __attribute__((weak)) void* stub_hid_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_10(void*,void*,void*,void*,void*,void*) asm("_ZN21CHIDJoystickIOSSimpleC1EPKc");
+extern "C" __attribute__((weak)) void* stub_hid_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_11(void*,void*,void*,void*,void*,void*) asm("_ZN22CHIDJoystickMogaPocketC1EPKc");
+extern "C" __attribute__((weak)) void* stub_hid_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hid_12(void*,void*,void*,void*,void*,void*) asm("_ZN23CHIDJoystickIOSExtendedC1EPKc");
+extern "C" __attribute__((weak)) void* stub_hid_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
