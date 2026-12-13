@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/PedAttractor.cpp
     source/game/Core/Zones.cpp
     source/game/Core/FireManager.cpp
     source/game/HUD/KeyboardControlsScreen.cpp
@@ -155,6 +156,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ped_attractor tests/test_ped_attractor.cpp)
+    target_link_libraries(test_ped_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_attractor COMMAND test_ped_attractor)
     add_executable(test_zones tests/test_zones.cpp)
     target_link_libraries(test_zones PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_zones COMMAND test_zones)
