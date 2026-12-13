@@ -6721,3 +6721,11 @@ extern "C" __attribute__((weak)) void* stub_shc__10(void*,void*,void*,void*,void
 // Weak externals for stub_sprite_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_sprite__0(void*,void*,void*,void*,void*,void*) asm("_Z19RwIm2DGetFarScreenZv");
 extern "C" __attribute__((weak)) void* stub_sprite__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wht_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wht__0(void*,void*,void*,void*,void*,void*) asm("_ZN16CWidgetInfoFrame16AnyObjectEnabledEv");
+extern "C" __attribute__((weak)) void* stub_wht__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wht__1(void*,void*,void*,void*,void*,void*) asm("_ZN21CWidgetButtonAnimated16AnyObjectEnabledEv");
+extern "C" __attribute__((weak)) void* stub_wht__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wht__2(void*,void*,void*,void*,void*,void*) asm("_ZN7CWidget14m_fElapsedTimeE");
+extern "C" __attribute__((weak)) void* stub_wht__2(void*,void*,void*,void*,void*,void*) { return nullptr; }

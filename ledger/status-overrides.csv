@@ -5955,3 +5955,24 @@ _ZN7CSprite20RenderOneXLUSprite2DEffffRK6RwRGBAsh,reversed,source/game/Renderer/
 _ZN7CSprite45RenderBufferedOneXLUSprite2D_Rotate_DimensionEffffRK6RwRGBAsfh,reversed,source/game/Renderer/Sprite.cpp; arm64 disasm 0x6EC658; Initialise/Draw3DSprite empty; buffer flush at count>=511; host tests pass; device A/B pending
 _ZN7CSprite14Set4Vertices2DEP14RwOpenGLVertexffffffffRK5CRGBAS4_S4_S4_,reversed,source/game/Renderer/Sprite.cpp; arm64 disasm 0x6EC9EC; Initialise/Draw3DSprite empty; buffer flush at count>=511; host tests pass; device A/B pending
 _ZN7CSprite37RenderOneXLUSprite2D_Rotate_DimensionEffffRK6RwRGBAsfh,reversed,source/game/Renderer/Sprite.cpp; arm64 disasm 0x6ECAC4; Initialise/Draw3DSprite empty; buffer flush at count>=511; host tests pass; device A/B pending
+_ZN15CWidgetHelpTextC1EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x3766C4; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpTextC2EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x3766C4; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpTextD1Ev,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x3768A4; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpTextD2Ev,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x3768A4; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpTextD0Ev,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x3768C4; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText17AddMessageToQueueEPtbtffj,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x376904; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText14IsStringQueuedEPt,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x376AC4; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText7ProcessEv,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x376BF0; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText11UseTopStyleEv,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x376C28; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText15ProcessTopStyleEv,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x376CE4; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText21ProcessMidScreenStyleEv,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x377174; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText10RenderStatEffbf,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x377780; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText12SetFontPropsEPt,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x377AF4; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText14RenderTopStyleEv,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x377C24; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText9VisualizeEv,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x377CFC; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText20GetNumQueuedMessagesEv,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x377D70; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText18ConditionSatisfiedEj,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x377E4C; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText26ConditionSatisfiedInstanceEj,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x377F28; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText10ClearQueueEb,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x377FF4; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText6UpdateEv,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x3781A8; host tests pass per worker; host tests pass; device A/B pending
+_ZN15CWidgetHelpText7GetNameEv,reversed,source/game/HUD/WidgetHelpText.cpp; arm64 disasm 0x3781F0; host tests pass per worker; host tests pass; device A/B pending
