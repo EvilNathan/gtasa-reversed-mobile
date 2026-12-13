@@ -67,7 +67,7 @@ RwFrame* RwFrameTransform(RwFrame* frame, const RwMatrixTag* matrix,
                           RwOpCombineType combineOp);
 RwMatrixTag* RwFrameGetLTM(RwFrame* frame);
 RwMatrixTag* RwMatrixCreate();
-void RwMatrixDestroy(RwMatrixTag* matrix);
+int32 RwMatrixDestroy(RwMatrixTag* matrix); // RwBool
 RwMatrixTag* RwMatrixTransform(RwMatrixTag* matrix,
                                const RwMatrixTag* transform,
                                RwOpCombineType combineOp);

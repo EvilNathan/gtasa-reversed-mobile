@@ -173,7 +173,7 @@ RwFrame* RwFrameTransform(RwFrame* frame, const RwMatrixTag* matrix,
     return frame;
 }
 RwMatrixTag* RwMatrixCreate() { return new RwMatrixTag(); }
-void RwMatrixDestroy(RwMatrixTag* matrix) { delete matrix; }
+int32 RwMatrixDestroy(RwMatrixTag* matrix) { delete matrix; return 1; }
 RwMatrixTag* RwMatrixTransform(RwMatrixTag* matrix,
                                const RwMatrixTag* transform, RwOpCombineType) {
     matrix->pos.x += transform->pos.x;
