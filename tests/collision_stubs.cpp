@@ -6987,3 +6987,13 @@ extern "C" __attribute__((weak)) void* stub_aescr__3(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_aescr__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_aescr__4(void*,void*,void*,void*,void*,void*) asm("_ZN23CAEExplosionAudioEntity13AddAudioEventEiR7CVectorf");
 extern "C" __attribute__((weak)) void* stub_aescr__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ls_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ls__0(void*,void*,void*,void*,void*,void*) asm("_Z18RsCameraShowRasterP8RwCamera");
+extern "C" __attribute__((weak)) void* stub_ls__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ls__1(void*,void*,void*,void*,void*,void*) asm("_Z23emu_DropAltRenderTargetv");
+extern "C" __attribute__((weak)) void* stub_ls__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ls__2(void*,void*,void*,void*,void*,void*) asm("_Z7RsTimerv");
+extern "C" __attribute__((weak)) void* stub_ls__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ls_ batch (not yet reversed).
