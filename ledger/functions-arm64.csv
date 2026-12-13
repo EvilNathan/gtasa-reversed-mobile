@@ -12741,25 +12741,25 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5D16DC,372,_ZN15CLoadedCarGroup12CountMembersEv,CLoadedCarGroup::CountMembers(),CLoadedCarGroup,Ped,game,unmapped,,Peds/Population.cpp,
 0x5D1850,160,_ZN15CLoadedCarGroup16SortBasedOnUsageEv,CLoadedCarGroup::SortBasedOnUsage(),CLoadedCarGroup,Ped,game,unmapped,,Peds/Population.cpp,
 0x5D18F0,160,_ZN15CLoadedCarGroup18PickLeastUsedModelEi,CLoadedCarGroup::PickLeastUsedModel(int),CLoadedCarGroup,Ped,game,unmapped,,Peds/Population.cpp,
-0x5D1990,36,_ZN10BoneNode_cC1Ev,BoneNode_c::BoneNode_c(),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1990,36,_ZN10BoneNode_cC2Ev,BoneNode_c::BoneNode_c(),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D19B4,40,_ZN10BoneNode_cD1Ev,BoneNode_c::~BoneNode_c(),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D19B4,40,_ZN10BoneNode_cD2Ev,BoneNode_c::~BoneNode_c(),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D19DC,200,_ZN10BoneNode_c4InitEiP23RpHAnimBlendInterpFrame,"BoneNode_c::Init(int, RpHAnimBlendInterpFrame*)",BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1AA4,120,_ZN10BoneNode_c10InitLimitsEv,BoneNode_c::InitLimits(),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1B1C,16,_ZN10BoneNode_c8AddChildEPS_,BoneNode_c::AddChild(BoneNode_c*),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1B2C,56,_ZN10BoneNode_c16GetIdFromBoneTagEi,BoneNode_c::GetIdFromBoneTag(int),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1B64,4,_ZN10BoneNode_c18ClampLimitsDefaultEhhh,"BoneNode_c::ClampLimitsDefault(unsigned char, unsigned char, unsigned char)",BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1B68,4,_ZN10BoneNode_c18ClampLimitsCurrentEhhh,"BoneNode_c::ClampLimitsCurrent(unsigned char, unsigned char, unsigned char)",BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1B6C,352,_ZN10BoneNode_c11QuatToEulerEP6RtQuatP5RwV3d,"BoneNode_c::QuatToEuler(RtQuat*, RwV3d*)",BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1CCC,76,_ZN10BoneNode_c9GetLimitsEiPfS0_,"BoneNode_c::GetLimits(int, float*, float*)",BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1D18,60,_ZN10BoneNode_c9SetLimitsEiff,"BoneNode_c::SetLimits(int, float, float)",BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1D54,540,_ZN10BoneNode_c5LimitEf,BoneNode_c::Limit(float),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D1F70,272,_ZN10BoneNode_c11EulerToQuatEP5RwV3dP6RtQuat,"BoneNode_c::EulerToQuat(RwV3d*, RtQuat*)",BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D2080,8,_ZN10BoneNode_c8GetSpeedEv,BoneNode_c::GetSpeed(),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D2088,8,_ZN10BoneNode_c8SetSpeedEf,BoneNode_c::SetSpeed(float),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D2090,268,_ZN10BoneNode_c10CalcWldMatEP11RwMatrixTag,BoneNode_c::CalcWldMat(RwMatrixTag*),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
-0x5D219C,404,_ZN10BoneNode_c13BlendKeyframeEf,BoneNode_c::BlendKeyframe(float),BoneNode_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
+0x5D1990,36,_ZN10BoneNode_cC1Ev,BoneNode_c::BoneNode_c(),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1990; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1990,36,_ZN10BoneNode_cC2Ev,BoneNode_c::BoneNode_c(),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1990; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D19B4,40,_ZN10BoneNode_cD1Ev,BoneNode_c::~BoneNode_c(),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D19B4; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D19B4,40,_ZN10BoneNode_cD2Ev,BoneNode_c::~BoneNode_c(),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D19B4; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D19DC,200,_ZN10BoneNode_c4InitEiP23RpHAnimBlendInterpFrame,"BoneNode_c::Init(int, RpHAnimBlendInterpFrame*)",BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D19DC; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1AA4,120,_ZN10BoneNode_c10InitLimitsEv,BoneNode_c::InitLimits(),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1AA4; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1B1C,16,_ZN10BoneNode_c8AddChildEPS_,BoneNode_c::AddChild(BoneNode_c*),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1B1C; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1B2C,56,_ZN10BoneNode_c16GetIdFromBoneTagEi,BoneNode_c::GetIdFromBoneTag(int),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1B2C; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1B64,4,_ZN10BoneNode_c18ClampLimitsDefaultEhhh,"BoneNode_c::ClampLimitsDefault(unsigned char, unsigned char, unsigned char)",BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1B64; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1B68,4,_ZN10BoneNode_c18ClampLimitsCurrentEhhh,"BoneNode_c::ClampLimitsCurrent(unsigned char, unsigned char, unsigned char)",BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1B68; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1B6C,352,_ZN10BoneNode_c11QuatToEulerEP6RtQuatP5RwV3d,"BoneNode_c::QuatToEuler(RtQuat*, RwV3d*)",BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1B6C; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1CCC,76,_ZN10BoneNode_c9GetLimitsEiPfS0_,"BoneNode_c::GetLimits(int, float*, float*)",BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1CCC; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1D18,60,_ZN10BoneNode_c9SetLimitsEiff,"BoneNode_c::SetLimits(int, float, float)",BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1D18; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1D54,540,_ZN10BoneNode_c5LimitEf,BoneNode_c::Limit(float),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1D54; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D1F70,272,_ZN10BoneNode_c11EulerToQuatEP5RwV3dP6RtQuat,"BoneNode_c::EulerToQuat(RwV3d*, RtQuat*)",BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D1F70; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D2080,8,_ZN10BoneNode_c8GetSpeedEv,BoneNode_c::GetSpeed(),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D2080; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D2088,8,_ZN10BoneNode_c8SetSpeedEf,BoneNode_c::SetSpeed(float),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D2088; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D2090,268,_ZN10BoneNode_c10CalcWldMatEP11RwMatrixTag,BoneNode_c::CalcWldMat(RwMatrixTag*),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D2090; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5D219C,404,_ZN10BoneNode_c13BlendKeyframeEf,BoneNode_c::BlendKeyframe(float),BoneNode_c,Game/Other,game,reversed,,Ragdoll/BoneNode.cpp,source/game/Peds/BoneNode.cpp; arm64 disasm 0x5D219C; BoneNode_c 19/19 worker; quirk detail di kode; host tests pass; device A/B pending
 0x5D2330,76,_ZN17BoneNodeManager_cC1Ev,BoneNodeManager_c::BoneNodeManager_c(),BoneNodeManager_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
 0x5D2330,76,_ZN17BoneNodeManager_cC2Ev,BoneNodeManager_c::BoneNodeManager_c(),BoneNodeManager_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,
 0x5D237C,76,_ZN17BoneNodeManager_cD1Ev,BoneNodeManager_c::~BoneNodeManager_c(),BoneNodeManager_c,Game/Other,game,unmapped,,Ragdoll/BoneNode.cpp,

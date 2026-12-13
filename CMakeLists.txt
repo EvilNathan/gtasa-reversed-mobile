@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/BoneNode.cpp
     source/game/Task/TaskSimpleSwim.cpp
     source/game/HUD/LoadingScreen.cpp
     source/game/Audio/AEScriptAudioEntity.cpp
@@ -193,6 +194,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_bone_node tests/test_bone_node.cpp)
+    target_link_libraries(test_bone_node PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bone_node COMMAND test_bone_node)
     add_executable(test_task_simple_swim tests/test_task_simple_swim.cpp)
     target_link_libraries(test_task_simple_swim PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_swim COMMAND test_task_simple_swim)
