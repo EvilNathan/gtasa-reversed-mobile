@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/Renderer.cpp
     source/game/Core/Shopping.cpp
     source/game/Core/GangWars.cpp
     source/game/Peds/PedGroupIntelligence.cpp
@@ -115,6 +116,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_renderer tests/test_renderer.cpp)
+    target_link_libraries(test_renderer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_renderer COMMAND test_renderer)
     add_executable(test_shopping tests/test_shopping.cpp)
     target_link_libraries(test_shopping PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_shopping COMMAND test_shopping)

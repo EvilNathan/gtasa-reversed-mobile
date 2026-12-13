@@ -5145,3 +5145,27 @@ extern "C" __attribute__((weak)) void* stub_shop_2(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_shop_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_shop batch (not yet reversed).
+
+// Weak externals for stub_rend batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_rend_0(void*,void*,void*,void*,void*,void*) asm("RQCaps");
+extern "C" __attribute__((weak)) void* stub_rend_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rend_1(void*,void*,void*,void*,void*,void*) asm("_Z19IsPlayerRemotePlanev");
+extern "C" __attribute__((weak)) void* stub_rend_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rend_2(void*,void*,void*,void*,void*,void*) asm("_Z19RwCameraBeginUpdateP8RwCamera");
+extern "C" __attribute__((weak)) void* stub_rend_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rend_3(void*,void*,void*,void*,void*,void*) asm("_Z8sortLODsPKvS0_");
+extern "C" __attribute__((weak)) void* stub_rend_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rend_4(void*,void*,void*,void*,void*,void*) asm("_ZN10COcclusion22ProcessBeforeRenderingEv");
+extern "C" __attribute__((weak)) void* stub_rend_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rend_5(void*,void*,void*,void*,void*,void*) asm("_ZN10CWorldScan9ScanWorldEP5RwV2diPFviiE");
+extern "C" __attribute__((weak)) void* stub_rend_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rend_6(void*,void*,void*,void*,void*,void*) asm("_ZN18CVisibilityPlugins17m_alphaEntityListE");
+extern "C" __attribute__((weak)) void* stub_rend_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rend_7(void*,void*,void*,void*,void*,void*) asm("_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE");
+extern "C" __attribute__((weak)) void* stub_rend_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rend_8(void*,void*,void*,void*,void*,void*) asm("_ZN8CMirrors25BeforeConstructRenderListEv");
+extern "C" __attribute__((weak)) void* stub_rend_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rend_9(void*,void*,void*,void*,void*,void*) asm("_ZN8CShadows24RenderExtraPlayerShadowsEv");
+extern "C" __attribute__((weak)) void* stub_rend_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rend_10(void*,void*,void*,void*,void*,void*) asm("gbFirstPersonRunThisFrame");
+extern "C" __attribute__((weak)) void* stub_rend_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
