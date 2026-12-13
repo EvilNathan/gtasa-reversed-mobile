@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/CustomCarEnvMapPipeline.cpp
     source/game/Control/Record.cpp
     source/game/Core/PlayerInfo.cpp
     source/game/HUD/MenuSystem.cpp
@@ -129,6 +130,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_custom_car_env_map_pipeline tests/test_custom_car_env_map_pipeline.cpp)
+    target_link_libraries(test_custom_car_env_map_pipeline PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_custom_car_env_map_pipeline COMMAND test_custom_car_env_map_pipeline)
     add_executable(test_vehicle_recording tests/test_vehicle_recording.cpp)
     target_link_libraries(test_vehicle_recording PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_vehicle_recording COMMAND test_vehicle_recording)

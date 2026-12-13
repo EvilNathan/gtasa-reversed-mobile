@@ -5629,3 +5629,13 @@ extern "C" __attribute__((weak)) void* stub_rec_0(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_rec_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_rec_1(void*,void*,void*,void*,void*,void*) asm("_ZplRK7CMatrixS1_");
 extern "C" __attribute__((weak)) void* stub_rec_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ccep batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ccep_0(void*,void*,void*,void*,void*,void*) asm("_Z24RpMaterialRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE");
+extern "C" __attribute__((weak)) void* stub_ccep_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ccep_1(void*,void*,void*,void*,void*,void*) asm("_Z30RpMaterialRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE");
+extern "C" __attribute__((weak)) void* stub_ccep_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ccep_2(void*,void*,void*,void*,void*,void*) asm("carLodLerp");
+extern "C" __attribute__((weak)) void* stub_ccep_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ccep_3(void*,void*,void*,void*,void*,void*) asm("pDirect");
+extern "C" __attribute__((weak)) void* stub_ccep_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
