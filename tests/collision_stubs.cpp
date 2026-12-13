@@ -5115,3 +5115,23 @@ extern "C" __attribute__((weak)) void* stub_pgi_7(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pgi_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pgi_8(void*,void*,void*,void*,void*,void*) asm("_ZNK16CEventGroupEvent35BaseEventTakesPriorityOverBaseEventERKS_");
 extern "C" __attribute__((weak)) void* stub_pgi_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gw batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_gw_0(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexWanderGangC1Eihibf");
+extern "C" __attribute__((weak)) void* stub_gw_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gw_1(void*,void*,void*,void*,void*,void*) asm("_ZN9CMessages10AddMessageEPKcPtjtb");
+extern "C" __attribute__((weak)) void* stub_gw_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gw_2(void*,void*,void*,void*,void*,void*) asm("_ZN9CTheZones22TotalNumberOfZoneInfosE");
+extern "C" __attribute__((weak)) void* stub_gw_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gw_3(void*,void*,void*,void*,void*,void*) asm("_ZN9CTheZones24FillZonesWithGangColoursEb");
+extern "C" __attribute__((weak)) void* stub_gw_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gw_4(void*,void*,void*,void*,void*,void*) asm("_ZN9CTheZones27Calc2DDistanceBetween2ZonesEP5CZoneS1_");
+extern "C" __attribute__((weak)) void* stub_gw_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gw_5(void*,void*,void*,void*,void*,void*) asm("gaGangColoursB");
+extern "C" __attribute__((weak)) void* stub_gw_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gw_6(void*,void*,void*,void*,void*,void*) asm("gaGangColoursG");
+extern "C" __attribute__((weak)) void* stub_gw_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gw_7(void*,void*,void*,void*,void*,void*) asm("gaGangColoursR");
+extern "C" __attribute__((weak)) void* stub_gw_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gw_8(void*,void*,void*,void*,void*,void*) asm("pDriveByCar");
+extern "C" __attribute__((weak)) void* stub_gw_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
