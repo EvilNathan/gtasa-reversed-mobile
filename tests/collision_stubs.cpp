@@ -4445,3 +4445,39 @@ extern "C" __attribute__((weak)) void* stub_ti_70(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ti_70(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_71(void*,void*,void*,void*,void*,void*) asm("_ZN7CWidget21m_pInitialTouchWidgetE");
 extern "C" __attribute__((weak)) void* stub_ti_71(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for CBike batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_bike_0(void*,void*,void*,void*,void*,void*) asm("_Z12RtQuatRotateP6RtQuatPK5RwV3df15RwOpCombineType");
+extern "C" __attribute__((weak)) void* stub_bike_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_1(void*,void*,void*,void*,void*,void*) asm("_ZN10CCullZones36FindZoneWithStairsAttributeForPlayerEv");
+extern "C" __attribute__((weak)) void* stub_bike_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_2(void*,void*,void*,void*,void*,void*) asm("_ZN13CRideAnimDataC1Ev");
+extern "C" __attribute__((weak)) void* stub_bike_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_3(void*,void*,void*,void*,void*,void*) asm("_ZN13CRideAnimDataD1Ev");
+extern "C" __attribute__((weak)) void* stub_bike_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_4(void*,void*,void*,void*,void*,void*) asm("_ZN13cTransmission29CalculateDriveAccelerationERKfRhRfS2_PfS3_hhb");
+extern "C" __attribute__((weak)) void* stub_bike_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_5(void*,void*,void*,void*,void*,void*) asm("_ZN17CVehicleRecording9bUseCarAIE");
+extern "C" __attribute__((weak)) void* stub_bike_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_6(void*,void*,void*,void*,void*,void*) asm("_ZN8CCoronas14RegisterCoronaEmP7CEntityhhhhRK7CVectorffhhhhhfbfbfbb");
+extern "C" __attribute__((weak)) void* stub_bike_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_7(void*,void*,void*,void*,void*,void*) asm("_ZN8CShadows21StoreShadowForVehicleEP8CVehicle11eVehShdType");
+extern "C" __attribute__((weak)) void* stub_bike_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_8(void*,void*,void*,void*,void*,void*) asm("_ZNK5CTask11GetTaskTypeEv");
+extern "C" __attribute__((weak)) void* stub_bike_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_11(void*,void*,void*,void*,void*,void*) asm("fBikeBurstFallSpeed");
+extern "C" __attribute__((weak)) void* stub_bike_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_12(void*,void*,void*,void*,void*,void*) asm("fBikeBurstFallSpeedPlayer");
+extern "C" __attribute__((weak)) void* stub_bike_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_13(void*,void*,void*,void*,void*,void*) asm("fBikeBurstForceMult");
+extern "C" __attribute__((weak)) void* stub_bike_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_15(void*,void*,void*,void*,void*,void*) asm("vecBmxHandleBarPos");
+extern "C" __attribute__((weak)) void* stub_bike_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_16(void*,void*,void*,void*,void*,void*) asm("vecChopperHandleBarPos");
+extern "C" __attribute__((weak)) void* stub_bike_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_17(void*,void*,void*,void*,void*,void*) asm("vecMtbHandleBarPos");
+extern "C" __attribute__((weak)) void* stub_bike_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_18(void*,void*,void*,void*,void*,void*) asm("vecTestResistance");
+extern "C" __attribute__((weak)) void* stub_bike_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_bike_19(void*,void*,void*,void*,void*,void*) asm("vecTweakHandleBarPos2");
+extern "C" __attribute__((weak)) void* stub_bike_19(void*,void*,void*,void*,void*,void*) { return nullptr; }

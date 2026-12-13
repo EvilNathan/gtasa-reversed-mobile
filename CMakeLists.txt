@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Vehicles/Bike.cpp
     source/game/HUD/TouchInterface.cpp
     source/game/HUD/Widget.cpp
     source/game/Peds/Population.cpp
@@ -96,6 +97,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_bike tests/test_bike.cpp)
+    target_link_libraries(test_bike PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bike COMMAND test_bike)
     add_executable(test_touch_interface tests/test_touch_interface.cpp)
     target_link_libraries(test_touch_interface PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_touch_interface COMMAND test_touch_interface)
