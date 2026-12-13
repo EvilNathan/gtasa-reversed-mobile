@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/GenericGameStorage.cpp
     source/game/Peds/PopCycle.cpp
     source/game/Peds/IKChain.cpp
     source/game/Peds/PedAttractor.cpp
@@ -158,6 +159,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_generic_game_storage tests/test_generic_game_storage.cpp)
+    target_link_libraries(test_generic_game_storage PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_generic_game_storage COMMAND test_generic_game_storage)
     add_executable(test_pop_cycle tests/test_pop_cycle.cpp)
     target_link_libraries(test_pop_cycle PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_pop_cycle COMMAND test_pop_cycle)
