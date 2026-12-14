@@ -7361,3 +7361,7 @@ extern "C" __attribute__((weak)) void* stub_aac__3(void*,void*,void*,void*,void*
 // Weak externals for stub_tl_ batch (not yet reversed).
 
 // Weak externals for stub_ot_ batch (not yet reversed).
+
+// Weak externals for stub_big_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_big__0(void*,void*,void*,void*,void*,void*) asm("_ZN5CTask9IsTaskPtrEPv");
+extern "C" __attribute__((weak)) void* stub_big__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
