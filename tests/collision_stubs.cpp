@@ -7229,3 +7229,11 @@ extern "C" __attribute__((weak)) void* stub_eg__4(void*,void*,void*,void*,void*,
 // Weak externals for stub_hpc_ batch (not yet reversed).
 
 // Weak externals for stub_egs_ batch (not yet reversed).
+
+// Weak externals for stub_ic_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ic__0(void*,void*,void*,void*,void*,void*) asm("_ZN18CInterestingEvents15InvalidateEventEPK17TInterestingEvent");
+extern "C" __attribute__((weak)) void* stub_ic__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ic__1(void*,void*,void*,void*,void*,void*) asm("_ZN18CInterestingEvents19GetInterestingEventEv");
+extern "C" __attribute__((weak)) void* stub_ic__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ic__2(void*,void*,void*,void*,void*,void*) asm("_ZN18CInterestingEvents26InvalidateNonVisibleEventsEv");
+extern "C" __attribute__((weak)) void* stub_ic__2(void*,void*,void*,void*,void*,void*) { return nullptr; }

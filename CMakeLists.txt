@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/IdleCam.cpp
     source/game/Events/EventGunShot.cpp
     source/game/Task/TaskComplexHitPedWithCar.cpp
     source/game/Task/TaskComplexFallAndStayDown.cpp
@@ -219,6 +220,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_idle_cam tests/test_idle_cam.cpp)
+    target_link_libraries(test_idle_cam PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_idle_cam COMMAND test_idle_cam)
     add_executable(test_event_gun_shot tests/test_event_gun_shot.cpp)
     target_link_libraries(test_event_gun_shot PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_gun_shot COMMAND test_event_gun_shot)
