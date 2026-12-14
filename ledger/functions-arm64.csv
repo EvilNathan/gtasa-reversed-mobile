@@ -9114,23 +9114,23 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x49BEAC,220,_ZN11CAudioZones16RegisterAudioBoxEPcibffffff,"CAudioZones::RegisterAudioBox(char*, int, bool, float, float, float, float, float, float)",CAudioZones,Audio,game,unmapped,,Audio/audiozones.cpp,
 0x49BF88,216,_ZN11CAudioZones15SwitchAudioZoneEPcb,"CAudioZones::SwitchAudioZone(char*, bool)",CAudioZones,Audio,game,unmapped,,Audio/audiozones.cpp,
 0x49C064,8,e843419@01a1_00002c28_424,e843419@01a1_00002c28_424,,Game/Other,game,unmapped,,,
-0x49D060,148,_ZN4CBug10AppendDataEPvj,"CBug::AppendData(void*, unsigned int)",CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D0F4,204,_ZN4CBug8SetFieldEiPvj,"CBug::SetField(int, void*, unsigned int)",CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D1C0,48,_ZN4CBug14ClearBugBufferEv,CBug::ClearBugBuffer(),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D1F0,8,_ZN4CBug10GetMessageEv,CBug::GetMessage(),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D1F8,8,_ZN4CBug14GetMessageSizeEv,CBug::GetMessageSize(),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D200,200,_ZN4CBug8SetOwnerEPKc,CBug::SetOwner(char const*),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D2C8,204,_ZN4CBug11SetSeverityEPKc,CBug::SetSeverity(char const*),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D394,348,_ZN4CBug10SetSummaryEPKcz,"CBug::SetSummary(char const*, ...)",CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D4F0,204,_ZN4CBug10SetProductEPKc,CBug::SetProduct(char const*),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D5BC,276,_ZN4CBug11SetPlatformEj,CBug::SetPlatform(unsigned int),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D6D0,276,_ZN4CBug10SetVersionEj,CBug::SetVersion(unsigned int),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D7E4,276,_ZN4CBug12SetComponentEj,CBug::SetComponent(unsigned int),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49D8F8,320,_ZN4CBug10BeginFieldEPKcS1_,"CBug::BeginField(char const*, char const*)",CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49DA38,4,_ZN4CBug8EndFieldEv,CBug::EndField(),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49DA3C,4,_ZN4CBug20BeginCustomFieldDataEv,CBug::BeginCustomFieldData(),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49DA40,120,_ZN4CBug18EndCustomFieldDataEv,CBug::EndCustomFieldData(),CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
-0x49DAB8,196,_ZN4CBug18AddCustomFieldDataEPvj,"CBug::AddCustomFieldData(void*, unsigned int)",CBug,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
+0x49D060,148,_ZN4CBug10AppendDataEPvj,"CBug::AppendData(void*, unsigned int)",CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D060; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D0F4,204,_ZN4CBug8SetFieldEiPvj,"CBug::SetField(int, void*, unsigned int)",CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D0F4; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D1C0,48,_ZN4CBug14ClearBugBufferEv,CBug::ClearBugBuffer(),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D1C0; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D1F0,8,_ZN4CBug10GetMessageEv,CBug::GetMessage(),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D1F0; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D1F8,8,_ZN4CBug14GetMessageSizeEv,CBug::GetMessageSize(),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D1F8; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D200,200,_ZN4CBug8SetOwnerEPKc,CBug::SetOwner(char const*),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D200; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D2C8,204,_ZN4CBug11SetSeverityEPKc,CBug::SetSeverity(char const*),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D2C8; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D394,348,_ZN4CBug10SetSummaryEPKcz,"CBug::SetSummary(char const*, ...)",CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D394; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D4F0,204,_ZN4CBug10SetProductEPKc,CBug::SetProduct(char const*),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D4F0; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D5BC,276,_ZN4CBug11SetPlatformEj,CBug::SetPlatform(unsigned int),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D5BC; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D6D0,276,_ZN4CBug10SetVersionEj,CBug::SetVersion(unsigned int),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D6D0; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D7E4,276,_ZN4CBug12SetComponentEj,CBug::SetComponent(unsigned int),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D7E4; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49D8F8,320,_ZN4CBug10BeginFieldEPKcS1_,"CBug::BeginField(char const*, char const*)",CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49D8F8; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49DA38,4,_ZN4CBug8EndFieldEv,CBug::EndField(),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49DA38; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49DA3C,4,_ZN4CBug20BeginCustomFieldDataEv,CBug::BeginCustomFieldData(),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49DA3C; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49DA40,120,_ZN4CBug18EndCustomFieldDataEv,CBug::EndCustomFieldData(),CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49DA40; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x49DAB8,196,_ZN4CBug18AddCustomFieldDataEPvj,"CBug::AddCustomFieldData(void*, unsigned int)",CBug,Game/Other,game,reversed,,Bugstar/BugstarInterface.cpp,source/game/Bugstar/Bug.cpp; arm64 disasm 0x49DAB8; CBug 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
 0x49DB7C,20,_ZN17CBugstarInterfaceC2EP15CBugstarNetwork,CBugstarInterface::CBugstarInterface(CBugstarNetwork*),CBugstarInterface,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
 0x49DB90,4,_ZN17CBugstarInterfaceD1Ev,CBugstarInterface::~CBugstarInterface(),CBugstarInterface,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
 0x49DB90,4,_ZN17CBugstarInterfaceD2Ev,CBugstarInterface::~CBugstarInterface(),CBugstarInterface,Game/Other,game,unmapped,,Bugstar/BugstarInterface.cpp,
