@@ -8586,3 +8586,16 @@ _ZN34CTaskSimpleCarCloseDoorFromOutside14SetPedPositionEP4CPed,reversed,source/g
 _ZN34CTaskSimpleCarCloseDoorFromOutside35FinishAnimCarCloseDoorFromOutsideCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleCarCloseDoorFromOutside.cpp; arm64 disasm 0x60F9F0; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK34CTaskSimpleCarCloseDoorFromOutside5CloneEv,reversed,source/game/Task/TaskSimpleCarCloseDoorFromOutside.cpp; arm64 disasm 0x616820; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK34CTaskSimpleCarCloseDoorFromOutside11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarCloseDoorFromOutside.cpp; arm64 disasm 0x616898; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetInC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCar,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FA00; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetInC2EP8CVehicleiP28CTaskUtilityLineUpPedWithCar,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FA00; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetInD1Ev,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FA74; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetInD2Ev,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FA74; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetInD0Ev,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FACC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetIn13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FB2C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetIn10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FB54; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetIn9StartAnimEPK4CPed,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FC98; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetIn14SetPedPositionEP4CPed,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FDA4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetIn20FinishAnimCarGetInCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FDCC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN19CTaskSimpleCarGetIn17GetPositionInAnimEv,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x60FDEC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK19CTaskSimpleCarGetIn5CloneEv,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x6168A0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK19CTaskSimpleCarGetIn11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarGetIn.cpp; arm64 disasm 0x616918; host tests pass; device A/B pending; host tests pass; device A/B pending
