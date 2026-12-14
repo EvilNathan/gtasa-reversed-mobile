@@ -7357,3 +7357,5 @@ extern "C" __attribute__((weak)) void* stub_aac__3(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_aac__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_asm_ batch (not yet reversed).
+
+// Weak externals for stub_tl_ batch (not yet reversed).
