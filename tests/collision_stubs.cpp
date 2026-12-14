@@ -7377,3 +7377,9 @@ extern "C" __attribute__((weak)) void* stub_ed__0(void*,void*,void*,void*,void*,
 // Weak externals for stub_gpa_ batch (not yet reversed).
 
 // Weak externals for stub_ttf_ batch (not yet reversed).
+
+// Weak externals for stub_kp_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_kp__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventAreaCodesC1EP4CPed");
+extern "C" __attribute__((weak)) void* stub_kp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kp__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventAreaCodesD1Ev");
+extern "C" __attribute__((weak)) void* stub_kp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
