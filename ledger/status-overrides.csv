@@ -7683,3 +7683,17 @@ _ZN18CTaskSimpleGiveCPR13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Tas
 _ZNK18CTaskSimpleGiveCPR5CloneEv,reversed,source/game/Task/TaskSimpleGiveCPR.cpp; arm64 disasm 0x6247E8; CTaskSimpleGiveCPR 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZNK18CTaskSimpleGiveCPR11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleGiveCPR.cpp; arm64 disasm 0x624840; CTaskSimpleGiveCPR 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN18CTaskSimpleGiveCPR9SerializeEv,reversed,source/game/Task/TaskSimpleGiveCPR.cpp; arm64 disasm 0x624848; CTaskSimpleGiveCPR 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDie10CreateTaskEv,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x584C10; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDieC1E11eWeaponType12AssocGroupId11AnimationIdffbbib,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5F0A24; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDieC2E11eWeaponType12AssocGroupId11AnimationIdffbbib,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5F0A24; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDieD1Ev,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5F0ACC; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDieD2Ev,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5F0ACC; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDieD0Ev,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5F0AD0; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDie13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5F0AF4; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK15CTaskComplexDie14SayDeathSampleEP4CPed,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5F0B18; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDie17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5F0BF0; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDie18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5F0CA0; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDie14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5F0EE8; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK15CTaskComplexDie5CloneEv,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5FAD3C; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK15CTaskComplexDie11GetTaskTypeEv,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5FADBC; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskComplexDie9SerializeEv,reversed,source/game/Task/TaskComplexDie.cpp; arm64 disasm 0x5FADC4; CTaskComplexDie 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
