@@ -7343,3 +7343,5 @@ extern "C" __attribute__((weak)) void* stub_fxe__6(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_fxe__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fxe__7(void*,void*,void*,void*,void*,void*) asm("g_blendFunctions");
 extern "C" __attribute__((weak)) void* stub_fxe__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gaa_ batch (not yet reversed).
