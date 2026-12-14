@@ -8703,3 +8703,16 @@ _ZN27CTaskComplexGotoDoorAndOpen18CreateFirstSubTaskEP4CPed,reversed,source/game
 _ZN27CTaskComplexGotoDoorAndOpen17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63D10C; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN27CTaskComplexGotoDoorAndOpen14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63D248; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK27CTaskComplexGotoDoorAndOpen11GetTaskTypeEv,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x6403F8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLandC1E11AnimationId,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x645D9C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLandC2E11AnimationId,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x645D9C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLandD1Ev,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x645DF4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLandD2Ev,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x645DF4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLandD0Ev,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x645E3C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLand13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x645E8C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLand10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x645F24; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLand16FinishAnimLandCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x646104; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLand15RightFootLandedEv,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x64613C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLand14LeftFootLandedEv,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x64617C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK15CTaskSimpleLand5CloneEv,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x64D2F8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK15CTaskSimpleLand11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x64D360; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN15CTaskSimpleLand9SerializeEv,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x64D368; host tests pass; device A/B pending; host tests pass; device A/B pending
