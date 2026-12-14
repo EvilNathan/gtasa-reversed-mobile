@@ -7407,3 +7407,9 @@ extern "C" __attribute__((weak)) void* stub_te__1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_te__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_prs_ batch (not yet reversed).
+
+// Weak externals for stub_par_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_par__0(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexWanderStandard15SetNextScanTimeEi");
+extern "C" __attribute__((weak)) void* stub_par__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_par__1(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexWanderStandard16ms_iScanFreeTimeE");
+extern "C" __attribute__((weak)) void* stub_par__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
