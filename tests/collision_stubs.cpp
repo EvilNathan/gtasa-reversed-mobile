@@ -5235,8 +5235,6 @@ extern "C" __attribute__((weak)) void* stub_mm_18(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_mm_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mm_19(void*,void*,void*,void*,void*,void*) asm("_Z9UpPressedv");
 extern "C" __attribute__((weak)) void* stub_mm_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_mm_20(void*,void*,void*,void*,void*,void*) asm("_ZN10FlowScreenC2Ebb");
-extern "C" __attribute__((weak)) void* stub_mm_20(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mm_21(void*,void*,void*,void*,void*,void*) asm("_ZN11YesNoScreen6NoFuncEP12SelectScreeni");
 extern "C" __attribute__((weak)) void* stub_mm_21(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mm_22(void*,void*,void*,void*,void*,void*) asm("_ZN11YesNoScreen7YesFuncEP12SelectScreeni");
@@ -7619,3 +7617,9 @@ extern "C" __attribute__((weak)) void* stub_es2__20(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_es2__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_es2b_ batch (not yet reversed).
+
+// Weak externals for stub_fls_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fls__0(void*,void*,void*,void*,void*,void*) asm("_ZN11BriefScreenC2Ev");
+extern "C" __attribute__((weak)) void* stub_fls__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fls__1(void*,void*,void*,void*,void*,void*) asm("_ZN11StatsScreenC2Ev");
+extern "C" __attribute__((weak)) void* stub_fls__1(void*,void*,void*,void*,void*,void*) { return nullptr; }

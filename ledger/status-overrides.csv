@@ -8074,3 +8074,17 @@ _ZN9ES2Shader17SetMatrixConstantE24RQShaderMatrixConstantIDPKf,reversed,source/g
 _ZN9ES2Shader16SetBonesConstantEiPKf,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x2623F0; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN9ES2Shader6SelectEv,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x262590; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN9ES2ShaderC2Ev,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x263350; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreenC2Ebb,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x357E34; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen6RenderEi,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x358794; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen11GainedFocusEv,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x3598B4; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen17SetPreviousScreenEP10MenuScreen,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x3598C4; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen12IsFlowScreenEv,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x35995C; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen13IsPauseScreenEv,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x359964; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen6IsFlowEv,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x359A08; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreenD2Ev,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x359A10; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreenD0Ev,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x359AE8; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen6UpdateEf,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x359B0C; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen6OnBackEv,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x35A0A8; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen7OnStatsEv,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x35A244; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen8OnBriefsEv,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x35A2B0; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10FlowScreen17DrawFeatheredQuadEP9CVector2DP5CRGBA,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x3669E8; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
