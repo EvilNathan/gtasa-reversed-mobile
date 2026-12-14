@@ -7803,3 +7803,7 @@ extern "C" __attribute__((weak)) void* stub_tl__5(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_tl__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_fsbp_ batch (not yet reversed).
+
+// Weak externals for stub_eoc_ batch (not yet reversed).
+
+// Weak externals for stub_eoc2_ batch (not yet reversed).

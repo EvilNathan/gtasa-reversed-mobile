@@ -8890,3 +8890,15 @@ _ZN12FxSystemBP_c17FreePrtFromSystemEP10FxSystem_c,reversed,source/game/Fx/FxSys
 _ZN12FxSystemBP_c17GetBoundingSphereEv,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EF68; fx system bp quirks per worker; host tests pass; device A/B pending
 _ZN12FxSystemBP_c17SetBoundingSphereEP5RwV3df,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EF70; fx system bp quirks per worker; host tests pass; device A/B pending
 _ZN12FxSystemBP_c4LoadEPcyi,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x559940; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN21CEventObjectCollisionC1EtfPK7CObjectRK7CVectorS5_i,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x443424; event object collision quirks per worker; host tests pass; device A/B pending
+_ZN21CEventObjectCollisionC2EtfPK7CObjectRK7CVectorS5_i,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x443424; event object collision quirks per worker; host tests pass; device A/B pending
+_ZN21CEventObjectCollisionD1Ev,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x443480; event object collision quirks per worker; host tests pass; device A/B pending
+_ZN21CEventObjectCollisionD2Ev,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x443480; event object collision quirks per worker; host tests pass; device A/B pending
+_ZN21CEventObjectCollisionD0Ev,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x4434A8; event object collision quirks per worker; host tests pass; device A/B pending
+_ZNK21CEventObjectCollision10AffectsPedEP4CPed,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x443530; event object collision quirks per worker; host tests pass; device A/B pending
+_ZNK21CEventObjectCollision17IsHeadOnCollisionERK4CPed,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x443584; event object collision quirks per worker; host tests pass; device A/B pending
+_ZNK21CEventObjectCollision17TakesPriorityOverERK6CEvent,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x4435EC; event object collision quirks per worker; host tests pass; device A/B pending
+_ZNK21CEventObjectCollision12GetEventTypeEv,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x44CA78; event object collision quirks per worker; host tests pass; device A/B pending
+_ZNK21CEventObjectCollision16GetEventPriorityEv,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x44CA80; event object collision quirks per worker; host tests pass; device A/B pending
+_ZNK21CEventObjectCollision11GetLifeTimeEv,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x44CA88; event object collision quirks per worker; host tests pass; device A/B pending
+_ZNK21CEventObjectCollision5CloneEv,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x44CA90; event object collision quirks per worker; host tests pass; device A/B pending
