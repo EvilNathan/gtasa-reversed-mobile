@@ -8914,3 +8914,15 @@ _ZNK11CEventDeath12GetEventTypeEv,reversed,source/game/Events/EventDeath.cpp; ar
 _ZNK11CEventDeath16GetEventPriorityEv,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44CDF0; event death quirks per worker; host tests pass; device A/B pending
 _ZNK11CEventDeath11GetLifeTimeEv,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44CDF8; event death quirks per worker; host tests pass; device A/B pending
 _ZNK11CEventDeath5CloneEv,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44CE00; event death quirks per worker; host tests pass; device A/B pending
+_ZN13CEventDeadPedC1EP4CPedbi,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x4463E0; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZN13CEventDeadPedC2EP4CPedbi,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x4463E0; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZN13CEventDeadPedD1Ev,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x446428; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZN13CEventDeadPedD2Ev,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x446428; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZN13CEventDeadPedD0Ev,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x446450; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZNK13CEventDeadPed10AffectsPedEP4CPed,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x4464D8; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZNK13CEventDeadPed12GetEventTypeEv,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x44CEB0; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZNK13CEventDeadPed16GetEventPriorityEv,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x44CEB8; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZNK13CEventDeadPed11GetLifeTimeEv,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x44CEC0; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZNK13CEventDeadPed15GetSourceEntityEv,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x44CEC8; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZNK13CEventDeadPed18GetLocalSoundLevelEv,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x44CED0; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZNK13CEventDeadPed13CloneEditableEv,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x44CEDC; event dead ped quirks per worker; host tests pass; device A/B pending
