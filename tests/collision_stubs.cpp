@@ -5161,10 +5161,6 @@ extern "C" __attribute__((weak)) void* stub_cee_2(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_cee_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cee_3(void*,void*,void*,void*,void*,void*) asm("_ZN21CVehicleAnimGroupData19m_vehicleAnimGroupsE");
 extern "C" __attribute__((weak)) void* stub_cee_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cee_4(void*,void*,void*,void*,void*,void*) asm("_ZN25CEventPedEnteredMyVehicleC1EPK4CPedPK8CVehiclei");
-extern "C" __attribute__((weak)) void* stub_cee_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cee_5(void*,void*,void*,void*,void*,void*) asm("_ZN25CEventPedEnteredMyVehicleD1Ev");
-extern "C" __attribute__((weak)) void* stub_cee_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cee_6(void*,void*,void*,void*,void*,void*) asm("_ZN30CTaskSimpleCarSetPedInAsDriver10ProcessPedEP4CPed");
 extern "C" __attribute__((weak)) void* stub_cee_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cee_7(void*,void*,void*,void*,void*,void*) asm("_ZN30CTaskSimpleCarSetPedInAsDriverC1EP8CVehicleP28CTaskUtilityLineUpPedWithCar");
@@ -7811,3 +7807,5 @@ extern "C" __attribute__((weak)) void* stub_tl__5(void*,void*,void*,void*,void*,
 // Weak externals for stub_epgro_ batch (not yet reversed).
 
 // Weak externals for stub_epwip_ batch (not yet reversed).
+
+// Weak externals for stub_epemv_ batch (not yet reversed).
