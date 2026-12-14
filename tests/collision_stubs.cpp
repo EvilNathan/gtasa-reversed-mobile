@@ -6119,12 +6119,6 @@ extern "C" __attribute__((weak)) void* stub_fnr__4(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_fnr__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fnr__5(void*,void*,void*,void*,void*,void*) asm("_ZN12CTaskComplex10SetSubTaskEP5CTask");
 extern "C" __attribute__((weak)) void* stub_fnr__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fnr__6(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskSimpleGoToPointFine12SetMoveRatioEf");
-extern "C" __attribute__((weak)) void* stub_fnr__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fnr__7(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskSimpleGoToPointFine9BaseRatioE10eMoveState");
-extern "C" __attribute__((weak)) void* stub_fnr__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fnr__8(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskSimpleGoToPointFineC1Ef7CVectorfP7CEntity");
-extern "C" __attribute__((weak)) void* stub_fnr__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fnr__9(void*,void*,void*,void*,void*,void*) asm("_ZNK12CTaskComplex10GetSubTaskEv");
 extern "C" __attribute__((weak)) void* stub_fnr__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fnr__10(void*,void*,void*,void*,void*,void*) asm("_ZNK12CTaskComplex12IsSimpleTaskEv");
@@ -7557,3 +7551,13 @@ extern "C" __attribute__((weak)) void* stub_upa__2(void*,void*,void*,void*,void*
 // Weak externals for stub_ss_ batch (not yet reversed).
 
 // Weak externals for stub_fp_ batch (not yet reversed).
+
+// Weak externals for stub_gpf_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_gpf__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleGoTo16HasCircledTargetEP4CPed");
+extern "C" __attribute__((weak)) void* stub_gpf__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gpf__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleGoTo6QuitIKEP4CPed");
+extern "C" __attribute__((weak)) void* stub_gpf__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gpf__2(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleGoTo7SetUpIKEP4CPed");
+extern "C" __attribute__((weak)) void* stub_gpf__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gpf__3(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleGoToD2Ev");
+extern "C" __attribute__((weak)) void* stub_gpf__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
