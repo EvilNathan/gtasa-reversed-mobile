@@ -7243,3 +7243,11 @@ extern "C" __attribute__((weak)) void* stub_gcd__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_gcd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gcd__1(void*,void*,void*,void*,void*,void*) asm("_ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUseC1EP8CVehicleiRK7CVectori");
 extern "C" __attribute__((weak)) void* stub_gcd__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_fpr2_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fpr2__0(void*,void*,void*,void*,void*,void*) asm("_ZN12CPatrolRoute7ReverseEv");
+extern "C" __attribute__((weak)) void* stub_fpr2__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fpr2__1(void*,void*,void*,void*,void*,void*) asm("_ZN12CPatrolRoutedlEPv");
+extern "C" __attribute__((weak)) void* stub_fpr2__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fpr2__2(void*,void*,void*,void*,void*,void*) asm("_ZN12CPatrolRoutenwEm");
+extern "C" __attribute__((weak)) void* stub_fpr2__2(void*,void*,void*,void*,void*,void*) { return nullptr; }

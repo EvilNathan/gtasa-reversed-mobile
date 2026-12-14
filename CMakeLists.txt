@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexFollowPatrolRoute.cpp
     source/game/Task/TaskComplexGoToCarDoorAndStandStill.cpp
     source/game/Core/IdleCam.cpp
     source/game/Events/EventGunShot.cpp
@@ -221,6 +222,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_follow_patrol_route tests/test_task_complex_follow_patrol_route.cpp)
+    target_link_libraries(test_task_complex_follow_patrol_route PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_follow_patrol_route COMMAND test_task_complex_follow_patrol_route)
     add_executable(test_task_complex_go_to_car_door_and_stand_still tests/test_task_complex_go_to_car_door_and_stand_still.cpp)
     target_link_libraries(test_task_complex_go_to_car_door_and_stand_still PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_go_to_car_door_and_stand_still COMMAND test_task_complex_go_to_car_door_and_stand_still)
