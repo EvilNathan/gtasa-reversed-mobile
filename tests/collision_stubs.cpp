@@ -7571,3 +7571,5 @@ extern "C" __attribute__((weak)) void* stub_kcr__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_kcr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_kcr__2(void*,void*,void*,void*,void*,void*) asm("_ZN7CCopPed17AddCriminalToKillEP4CPed");
 extern "C" __attribute__((weak)) void* stub_kcr__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_fac_ batch (not yet reversed).

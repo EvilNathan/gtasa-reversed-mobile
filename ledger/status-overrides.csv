@@ -8047,3 +8047,17 @@ _ZN24CTaskComplexKillCriminal22FindNextCriminalToKillEP4CPedb,reversed,source/ga
 _ZN24CTaskComplexKillCriminal14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillCriminal.cpp; arm64 disasm 0x65BD10; CTaskComplexKillCriminal 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZNK24CTaskComplexKillCriminal5CloneEv,reversed,source/game/Task/TaskComplexKillCriminal.cpp; arm64 disasm 0x65DACC; CTaskComplexKillCriminal 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZNK24CTaskComplexKillCriminal11GetTaskTypeEv,reversed,source/game/Task/TaskComplexKillCriminal.cpp; arm64 disasm 0x65DB94; CTaskComplexKillCriminal 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacialC1Ev,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E12C; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacialC2Ev,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E12C; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacialD1Ev,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E1A0; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacialD2Ev,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E1A0; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacialD0Ev,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E1A4; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacial13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E1C8; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacial17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E1E8; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacial18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E308; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacial14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E368; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacial10SetRequestEiiii,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E554; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacial7StopAllEv,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x65E560; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK18CTaskComplexFacial5CloneEv,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x661A54; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK18CTaskComplexFacial11GetTaskTypeEv,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x661AD4; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN18CTaskComplexFacial9SerializeEv,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x661ADC; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
