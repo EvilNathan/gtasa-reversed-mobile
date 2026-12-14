@@ -7529,3 +7529,15 @@ extern "C" __attribute__((weak)) void* stub_pgrp__5(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_pgrp__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pgrp__6(void*,void*,void*,void*,void*,void*) asm("_ZN8CPedList5EmptyEv");
 extern "C" __attribute__((weak)) void* stub_pgrp__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_kpa_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_kpa__0(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleGoToPointC1EiRK7CVectorfbb");
+extern "C" __attribute__((weak)) void* stub_kpa__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kpa__1(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskComplexGoToPointAndStandStill16ms_fTargetRadiusE");
+extern "C" __attribute__((weak)) void* stub_kpa__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kpa__2(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskComplexGoToPointAndStandStill20ms_fSlowDownDistanceE");
+extern "C" __attribute__((weak)) void* stub_kpa__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kpa__3(void*,void*,void*,void*,void*,void*) asm("_ZN6CCover23FindAndReserveCoverPointEP4CPedR7CVectorb");
+extern "C" __attribute__((weak)) void* stub_kpa__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kpa__4(void*,void*,void*,void*,void*,void*) asm("_ZNK16CPedIntelligence12GetTaskUseGunEv");
+extern "C" __attribute__((weak)) void* stub_kpa__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
