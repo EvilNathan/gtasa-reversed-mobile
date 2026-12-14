@@ -5341,10 +5341,6 @@ extern "C" __attribute__((weak)) void* stub_geh_28(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_geh_28(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_29(void*,void*,void*,void*,void*,void*) asm("_ZN35CTaskComplexEnterCarAsPassengerWaitD1Ev");
 extern "C" __attribute__((weak)) void* stub_geh_29(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_30(void*,void*,void*,void*,void*,void*) asm("_ZN35CTaskComplexLeaveCarAsPassengerWaitC1EP8CVehicle");
-extern "C" __attribute__((weak)) void* stub_geh_30(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_31(void*,void*,void*,void*,void*,void*) asm("_ZN35CTaskComplexLeaveCarAsPassengerWaitD1Ev");
-extern "C" __attribute__((weak)) void* stub_geh_31(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_32(void*,void*,void*,void*,void*,void*) asm("_ZN40CTaskSimpleWaitUntilLeaderAreaCodesMatch10ProcessPedEP4CPed");
 extern "C" __attribute__((weak)) void* stub_geh_32(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_33(void*,void*,void*,void*,void*,void*) asm("_ZN6CEventD2Ev");
@@ -7555,3 +7551,5 @@ extern "C" __attribute__((weak)) void* stub_upa__2(void*,void*,void*,void*,void*
 // Weak externals for stub_ikm_ batch (not yet reversed).
 
 // Weak externals for stub_ump_ batch (not yet reversed).
+
+// Weak externals for stub_lcpw_ batch (not yet reversed).
