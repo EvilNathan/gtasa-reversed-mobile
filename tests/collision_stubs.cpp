@@ -7149,3 +7149,25 @@ extern "C" __attribute__((weak)) void* stub_mp3__8(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_mp3__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mp3__9(void*,void*,void*,void*,void*,void*) asm("trashMutex");
 extern "C" __attribute__((weak)) void* stub_mp3__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_oal_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_oal__0(void*,void*,void*,void*,void*,void*) asm("_ZN7OALBase11livingCountE");
+extern "C" __attribute__((weak)) void* stub_oal__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_oal__1(void*,void*,void*,void*,void*,void*) asm("_ZN7OALBaseD2Ev");
+extern "C" __attribute__((weak)) void* stub_oal__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_oal__2(void*,void*,void*,void*,void*,void*) asm("alDeleteSources");
+extern "C" __attribute__((weak)) void* stub_oal__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_oal__3(void*,void*,void*,void*,void*,void*) asm("alGenSources");
+extern "C" __attribute__((weak)) void* stub_oal__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_oal__4(void*,void*,void*,void*,void*,void*) asm("alSourcePause");
+extern "C" __attribute__((weak)) void* stub_oal__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_oal__5(void*,void*,void*,void*,void*,void*) asm("alSourcePlay");
+extern "C" __attribute__((weak)) void* stub_oal__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_oal__6(void*,void*,void*,void*,void*,void*) asm("alSourceQueueBuffers");
+extern "C" __attribute__((weak)) void* stub_oal__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_oal__7(void*,void*,void*,void*,void*,void*) asm("alSourceUnqueueBuffers");
+extern "C" __attribute__((weak)) void* stub_oal__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_oal__8(void*,void*,void*,void*,void*,void*) asm("alSourcef");
+extern "C" __attribute__((weak)) void* stub_oal__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_oal_ batch (not yet reversed).

@@ -6760,3 +6760,21 @@ _ZN16CAEMP3BankLoader21GetSoundLoadingStatusEtts,reversed,source/game/Audio/AEMP
 _ZN16CAEMP3BankLoader21UpdateVirtualChannelsEP23tVirtualChannelSettingsPsS2_,reversed,source/game/Audio/AEMP3BankLoader.cpp; arm64 disasm 0x338740; CAEMP3BankLoader 18/18 worker; ctor launch thread sebelum Initialise; host tests pass; device A/B pending
 _ZN7OSArrayI8BankDataED2Ev,reversed,source/game/Audio/AEMP3BankLoader.cpp; arm64 disasm 0x338878; CAEMP3BankLoader 18/18 worker; ctor launch thread sebelum Initialise; host tests pass; device A/B pending
 _ZN7OSArrayIP8LoadTaskED2Ev,reversed,source/game/Audio/AEMP3BankLoader.cpp; arm64 disasm 0x3388AC; CAEMP3BankLoader 18/18 worker; ctor launch thread sebelum Initialise; host tests pass; device A/B pending
+_ZN9OALSource6UpdateEv,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x339D6C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSourceC1Ev,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A0F0; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSourceC2Ev,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A0F0; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSourceD1Ev,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A13C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSourceD2Ev,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A13C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource14UnqueueBuffersEv,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A274; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSourceD0Ev,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A354; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource12ObtainSourceEv,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A378; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource7SetDataEPvjjj,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A47C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource9SetBufferEP9OALBuffer,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A57C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource7SetZeroEjj,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A5E4; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource9SetStreamEv,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A650; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource11QueueBufferEP9OALBuffer,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A65C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource5PauseEv,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A72C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource4PlayEv,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A750; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource9GetVolumeEv,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A874; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9OALSource9SetVolumeEf,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A8A0; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN7OSArrayIP9OALSourceED2Ev,reversed,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A940; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending

@@ -3885,7 +3885,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x339874,152,_ZN17CAEMP3TrackLoader20LoadTrackLookupTableEv,CAEMP3TrackLoader::LoadTrackLookupTable(),CAEMP3TrackLoader,Audio,game,unmapped,,Audio/AEMP3TrackLoader.cpp,
 0x33990C,848,_ZN17CAEMP3TrackLoader13GetDataStreamEj,CAEMP3TrackLoader::GetDataStream(unsigned int),CAEMP3TrackLoader,Audio,game,unmapped,,Audio/AEMP3TrackLoader.cpp,
 0x339C5C,272,_Z10OALServicev,OALService(),,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x339D6C,124,_ZN9OALSource6UpdateEv,OALSource::Update(),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
+0x339D6C,124,_ZN9OALSource6UpdateEv,OALSource::Update(),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x339D6C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
 0x339DE8,160,_ZN9OALBufferC1EPvjjj,"OALBuffer::OALBuffer(void*, unsigned int, unsigned int, unsigned int)",OALBuffer,Audio,game,unmapped,,Audio/OALManagement.cpp,
 0x339DE8,160,_ZN9OALBufferC2EPvjjj,"OALBuffer::OALBuffer(void*, unsigned int, unsigned int, unsigned int)",OALBuffer,Audio,game,unmapped,,Audio/OALManagement.cpp,
 0x339E88,356,_ZN9OALBufferC1EPvjS0_jjj,"OALBuffer::OALBuffer(void*, unsigned int, void*, unsigned int, unsigned int, unsigned int)",OALBuffer,Audio,game,unmapped,,Audio/OALManagement.cpp,
@@ -3893,24 +3893,24 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x339FEC,128,_ZN9OALBufferD1Ev,OALBuffer::~OALBuffer(),OALBuffer,Audio,game,unmapped,,Audio/OALManagement.cpp,
 0x339FEC,128,_ZN9OALBufferD2Ev,OALBuffer::~OALBuffer(),OALBuffer,Audio,game,unmapped,,Audio/OALManagement.cpp,
 0x33A06C,132,_ZN9OALBufferD0Ev,OALBuffer::~OALBuffer(),OALBuffer,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A0F0,76,_ZN9OALSourceC1Ev,OALSource::OALSource(),OALSource,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Audio/OALManagement.h,
-0x33A0F0,76,_ZN9OALSourceC2Ev,OALSource::OALSource(),OALSource,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Audio/OALManagement.h,
-0x33A13C,312,_ZN9OALSourceD1Ev,OALSource::~OALSource(),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A13C,312,_ZN9OALSourceD2Ev,OALSource::~OALSource(),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A274,224,_ZN9OALSource14UnqueueBuffersEv,OALSource::UnqueueBuffers(),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A354,36,_ZN9OALSourceD0Ev,OALSource::~OALSource(),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A378,260,_ZN9OALSource12ObtainSourceEv,OALSource::ObtainSource(),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A47C,256,_ZN9OALSource7SetDataEPvjjj,"OALSource::SetData(void*, unsigned int, unsigned int, unsigned int)",OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A57C,104,_ZN9OALSource9SetBufferEP9OALBuffer,OALSource::SetBuffer(OALBuffer*),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A5E4,108,_ZN9OALSource7SetZeroEjj,"OALSource::SetZero(unsigned int, unsigned int)",OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A650,12,_ZN9OALSource9SetStreamEv,OALSource::SetStream(),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A65C,208,_ZN9OALSource11QueueBufferEP9OALBuffer,OALSource::QueueBuffer(OALBuffer*),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A72C,36,_ZN9OALSource5PauseEv,OALSource::Pause(),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A750,292,_ZN9OALSource4PlayEv,OALSource::Play(),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A874,44,_ZN9OALSource9GetVolumeEv,OALSource::GetVolume(),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
-0x33A8A0,108,_ZN9OALSource9SetVolumeEf,OALSource::SetVolume(float),OALSource,Audio,game,unmapped,,Audio/OALManagement.cpp,
+0x33A0F0,76,_ZN9OALSourceC1Ev,OALSource::OALSource(),OALSource,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Audio/OALManagement.h,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A0F0; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A0F0,76,_ZN9OALSourceC2Ev,OALSource::OALSource(),OALSource,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Audio/OALManagement.h,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A0F0; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A13C,312,_ZN9OALSourceD1Ev,OALSource::~OALSource(),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A13C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A13C,312,_ZN9OALSourceD2Ev,OALSource::~OALSource(),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A13C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A274,224,_ZN9OALSource14UnqueueBuffersEv,OALSource::UnqueueBuffers(),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A274; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A354,36,_ZN9OALSourceD0Ev,OALSource::~OALSource(),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A354; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A378,260,_ZN9OALSource12ObtainSourceEv,OALSource::ObtainSource(),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A378; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A47C,256,_ZN9OALSource7SetDataEPvjjj,"OALSource::SetData(void*, unsigned int, unsigned int, unsigned int)",OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A47C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A57C,104,_ZN9OALSource9SetBufferEP9OALBuffer,OALSource::SetBuffer(OALBuffer*),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A57C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A5E4,108,_ZN9OALSource7SetZeroEjj,"OALSource::SetZero(unsigned int, unsigned int)",OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A5E4; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A650,12,_ZN9OALSource9SetStreamEv,OALSource::SetStream(),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A650; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A65C,208,_ZN9OALSource11QueueBufferEP9OALBuffer,OALSource::QueueBuffer(OALBuffer*),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A65C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A72C,36,_ZN9OALSource5PauseEv,OALSource::Pause(),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A72C; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A750,292,_ZN9OALSource4PlayEv,OALSource::Play(),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A750; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A874,44,_ZN9OALSource9GetVolumeEv,OALSource::GetVolume(),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A874; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
+0x33A8A0,108,_ZN9OALSource9SetVolumeEf,OALSource::SetVolume(float),OALSource,Audio,game,reversed,,Audio/OALManagement.cpp,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A8A0; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
 0x33A90C,52,_ZN7OSArrayIP7OALBaseED2Ev,OSArray<OALBase*>::~OSArray(),,Library/CRT,library,unmapped,,AndNSight/C:/Projects/OSWrapper/OS_BASE/LIB/LIBArray.h,
-0x33A940,52,_ZN7OSArrayIP9OALSourceED2Ev,OSArray<OALSource*>::~OSArray(),,Library/CRT,library,unmapped,,AndNSight/C:/Projects/OSWrapper/OS_BASE/LIB/LIBArray.h,
+0x33A940,52,_ZN7OSArrayIP9OALSourceED2Ev,OSArray<OALSource*>::~OSArray(),,Library/CRT,library,reversed,,AndNSight/C:/Projects/OSWrapper/OS_BASE/LIB/LIBArray.h,source/game/Audio/OALSource.cpp; arm64 disasm 0x33A940; OALSource 17/17 worker; quirk detail di kode; host tests pass; device A/B pending
 0x33A974,240,_ZN7OALBase7ReleaseEv,OALBase::Release(),OALBase,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Audio/OALManagement.h,
 0x33AA64,40,_ZN7OALBaseD2Ev,OALBase::~OALBase(),OALBase,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Audio/OALManagement.h,
 0x33AA8C,40,_ZN7OALBaseD0Ev,OALBase::~OALBase(),OALBase,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Audio/OALManagement.h,
