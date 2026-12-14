@@ -8716,3 +8716,16 @@ _ZN15CTaskSimpleLand14LeftFootLandedEv,reversed,source/game/Task/TaskSimpleLand.
 _ZNK15CTaskSimpleLand5CloneEv,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x64D2F8; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK15CTaskSimpleLand11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x64D360; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN15CTaskSimpleLand9SerializeEv,reversed,source/game/Task/TaskSimpleLand.cpp; arm64 disasm 0x64D368; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJumpC1Ei,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x647668; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJumpC2Ei,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x647668; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJumpD1Ev,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x6476A4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJumpD2Ev,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x6476A4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJumpD0Ev,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x6476A8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJump13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x6476CC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJump17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x647794; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJump13CreateSubTaskEiP4CPed,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x64789C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJump18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x647B28; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJump14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x647BB0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK16CTaskComplexJump5CloneEv,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x64D73C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK16CTaskComplexJump11GetTaskTypeEv,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x64D798; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN16CTaskComplexJump9SerializeEv,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x64D7A0; host tests pass; device A/B pending; host tests pass; device A/B pending

@@ -7135,8 +7135,6 @@ extern "C" __attribute__((weak)) void* stub_swr__0(void*,void*,void*,void*,void*
 // Weak externals for stub_pof_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_pof__0(void*,void*,void*,void*,void*,void*) asm("_Z26CheckForTargetToPutHandsUpP10CPlayerPedP4CPed");
 extern "C" __attribute__((weak)) void* stub_pof__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pof__1(void*,void*,void*,void*,void*,void*) asm("_ZN16CTaskComplexJumpC2Ei");
-extern "C" __attribute__((weak)) void* stub_pof__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pof__2(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexUseGogglesC2Ev");
 extern "C" __attribute__((weak)) void* stub_pof__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pof__3(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskSimpleStealthKillC2EbP4CPed12AssocGroupId");
@@ -7701,3 +7699,5 @@ extern "C" __attribute__((weak)) void* stub_cgi__1(void*,void*,void*,void*,void*
 // Weak externals for stub_gdo_ batch (not yet reversed).
 
 // Weak externals for stub_land_ batch (not yet reversed).
+
+// Weak externals for stub_cjmp_ batch (not yet reversed).
