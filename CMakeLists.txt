@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventBuildingCollision.cpp
     source/game/Control/PhoneInfo.cpp
     source/game/Events/EventEditableResponse.cpp
     source/game/Renderer/CarFXRenderer.cpp
@@ -260,6 +261,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_building_collision tests/test_event_building_collision.cpp)
+    target_link_libraries(test_event_building_collision PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_building_collision COMMAND test_event_building_collision)
     add_executable(test_phone_info tests/test_phone_info.cpp)
     target_link_libraries(test_phone_info PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_phone_info COMMAND test_phone_info)
