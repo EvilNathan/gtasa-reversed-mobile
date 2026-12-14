@@ -7115,3 +7115,7 @@ extern "C" __attribute__((weak)) void* stub_ec__22(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_ec__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ec__23(void*,void*,void*,void*,void*,void*) asm("_ZNK5CTask5CloneEv");
 extern "C" __attribute__((weak)) void* stub_ec__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ae2_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ae2__0(void*,void*,void*,void*,void*,void*) asm("_ZN32CObjectPotentialCollisionScanner23ms_fObjectAvoidDistanceE");
+extern "C" __attribute__((weak)) void* stub_ae2__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
