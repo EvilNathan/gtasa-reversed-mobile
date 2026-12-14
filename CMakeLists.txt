@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventDraggedOutCar.cpp
     source/game/Peds/DecisionMakerTypes.cpp
     source/game/HUD/OnscreenTimer.cpp
     source/game/Renderer/MBlur.cpp
@@ -301,6 +302,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_dragged_out_car tests/test_event_dragged_out_car.cpp)
+    target_link_libraries(test_event_dragged_out_car PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_dragged_out_car COMMAND test_event_dragged_out_car)
     add_executable(test_decision_maker_types tests/test_decision_maker_types.cpp)
     target_link_libraries(test_decision_maker_types PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_decision_maker_types COMMAND test_decision_maker_types)

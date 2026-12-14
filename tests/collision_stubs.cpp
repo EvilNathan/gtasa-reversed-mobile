@@ -7629,3 +7629,5 @@ extern "C" __attribute__((weak)) void* stub_dmt__4(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_dmt__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_dmt__5(void*,void*,void*,void*,void*,void*) asm("_ZNK9CDecision12MakeDecisionEibiiiiRsS0_");
 extern "C" __attribute__((weak)) void* stub_dmt__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_edoc_ batch (not yet reversed).
