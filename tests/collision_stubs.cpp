@@ -7127,3 +7127,25 @@ extern "C" __attribute__((weak)) void* stub_gls__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_gls__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_gls_ batch (not yet reversed).
+
+// Weak externals for stub_mp3_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_mp3__0(void*,void*,void*,void*,void*,void*) asm("_Z13AddLoaderTaskP8LoadTask");
+extern "C" __attribute__((weak)) void* stub_mp3__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3__1(void*,void*,void*,void*,void*,void*) asm("_Z17BankLoadingThreadPv");
+extern "C" __attribute__((weak)) void* stub_mp3__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3__2(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEBankLoader10InitialiseEv");
+extern "C" __attribute__((weak)) void* stub_mp3__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3__3(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEBankLoader13GetBankLookupEt");
+extern "C" __attribute__((weak)) void* stub_mp3__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3__4(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEBankLoaderC2Ev");
+extern "C" __attribute__((weak)) void* stub_mp3__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3__5(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEBankLoaderD2Ev");
+extern "C" __attribute__((weak)) void* stub_mp3__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3__6(void*,void*,void*,void*,void*,void*) asm("_ZN15CAEAudioUtility20ConvertFromBytesToMSEjjt");
+extern "C" __attribute__((weak)) void* stub_mp3__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3__7(void*,void*,void*,void*,void*,void*) asm("_ZN7OALBase8trashCanE");
+extern "C" __attribute__((weak)) void* stub_mp3__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3__8(void*,void*,void*,void*,void*,void*) asm("_ZN7ZIPFileD1Ev");
+extern "C" __attribute__((weak)) void* stub_mp3__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3__9(void*,void*,void*,void*,void*,void*) asm("trashMutex");
+extern "C" __attribute__((weak)) void* stub_mp3__9(void*,void*,void*,void*,void*,void*) { return nullptr; }

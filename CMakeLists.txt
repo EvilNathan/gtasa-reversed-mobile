@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEMP3BankLoader.cpp
     source/game/Renderer/Glass.cpp
     source/game/Task/TaskComplexAvoidEntity.cpp
     source/game/Task/TaskComplexEnterCar.cpp
@@ -206,6 +207,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_mp3_bank_loader tests/test_ae_mp3_bank_loader.cpp)
+    target_link_libraries(test_ae_mp3_bank_loader PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_mp3_bank_loader COMMAND test_ae_mp3_bank_loader)
     add_executable(test_glass tests/test_glass.cpp)
     target_link_libraries(test_glass PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_glass COMMAND test_glass)
