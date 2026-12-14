@@ -7395,3 +7395,7 @@ extern "C" __attribute__((weak)) void* stub_die__1(void*,void*,void*,void*,void*
 // Weak externals for stub_csd_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_csd__0(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskSimpleCarSetPedSlowDraggedOut10ProcessPedEP4CPed");
 extern "C" __attribute__((weak)) void* stub_csd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_sf_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_sf__0(void*,void*,void*,void*,void*,void*) asm("_ZN16CTaskSimpleTiredC1Ei");
+extern "C" __attribute__((weak)) void* stub_sf__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
