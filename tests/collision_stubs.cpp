@@ -5299,8 +5299,6 @@ extern "C" __attribute__((weak)) void* stub_geh_5(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_geh_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_6(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskSimpleGoToPointC1EiRK7CVectorfbb");
 extern "C" __attribute__((weak)) void* stub_geh_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_7(void*,void*,void*,void*,void*,void*) asm("_ZN22CEventEditableResponse23ComputeResponseTaskTypeEP4CPedb");
-extern "C" __attribute__((weak)) void* stub_geh_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_8(void*,void*,void*,void*,void*,void*) asm("_ZN22CPedGroupIntelligence7SetTaskEP4CPedRK5CTaskP12CPedTaskPairib");
 extern "C" __attribute__((weak)) void* stub_geh_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_9(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexStareAtPedC1EP9CPedGroupP4CPedi");
@@ -5643,8 +5641,6 @@ extern "C" __attribute__((weak)) void* stub_fight__0(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_fight__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fight__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CTaskSimple14SetPedPositionEP4CPed");
 extern "C" __attribute__((weak)) void* stub_fight__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fight__2(void*,void*,void*,void*,void*,void*) asm("_ZN22CEventEditableResponseD1Ev");
-extern "C" __attribute__((weak)) void* stub_fight__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fight__3(void*,void*,void*,void*,void*,void*) asm("_ZN5CTask9SerializeEv");
 extern "C" __attribute__((weak)) void* stub_fight__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fight__4(void*,void*,void*,void*,void*,void*) asm("_ZN5CTask9StopTimerEPK6CEvent");
@@ -5663,10 +5659,6 @@ extern "C" __attribute__((weak)) void* stub_evd__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_evd__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_evd__2(void*,void*,void*,void*,void*,void*) asm("_ZN8CPedType39PoliceDontCareAboutCrimesAgainstPedTypeEi");
 extern "C" __attribute__((weak)) void* stub_evd__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_evd__3(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse19HasEditableResponseEv");
-extern "C" __attribute__((weak)) void* stub_evd__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_evd__4(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse5CloneEv");
-extern "C" __attribute__((weak)) void* stub_evd__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_evd__5(void*,void*,void*,void*,void*,void*) asm("_ZNK6CEvent7IsValidEP4CPed");
 extern "C" __attribute__((weak)) void* stub_evd__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -7207,16 +7199,6 @@ extern "C" __attribute__((weak)) void* stub_sfb__2(void*,void*,void*,void*,void*
 // Weak externals for stub_fxl_ batch (not yet reversed).
 
 // Weak externals for stub_eg_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_eg__0(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse11InformGroupEP4CPed");
-extern "C" __attribute__((weak)) void* stub_eg__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_eg__1(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse13TriggerLookAtEP4CPed");
-extern "C" __attribute__((weak)) void* stub_eg__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_eg__2(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse22InformRespectedFriendsEP4CPed");
-extern "C" __attribute__((weak)) void* stub_eg__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_eg__3(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse22InformVehicleOccupantsEP4CPed");
-extern "C" __attribute__((weak)) void* stub_eg__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_eg__4(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse25ComputeResponseTaskOfTypeEP4CPedi");
-extern "C" __attribute__((weak)) void* stub_eg__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_fasd_ batch (not yet reversed).
 
@@ -7495,3 +7477,17 @@ extern "C" __attribute__((weak)) void* stub_cfx__2(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_cfx__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cfx__3(void*,void*,void*,void*,void*,void*) asm("_ZN24CCustomCarEnvMapPipeline20m_EnvMapLightingMultE");
 extern "C" __attribute__((weak)) void* stub_cfx__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_eer_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_eer__0(void*,void*,void*,void*,void*,void*) asm("_ZN12CEventSource22ComputeEventSourceTypeERK6CEventRK4CPed");
+extern "C" __attribute__((weak)) void* stub_eer__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eer__1(void*,void*,void*,void*,void*,void*) asm("_ZN19CDecisionMakerTypesC2Ev");
+extern "C" __attribute__((weak)) void* stub_eer__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eer__2(void*,void*,void*,void*,void*,void*) asm("_ZN22CInformGroupEventQueue3AddEP4CPedP9CPedGroupP6CEvent");
+extern "C" __attribute__((weak)) void* stub_eer__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eer__3(void*,void*,void*,void*,void*,void*) asm("_ZN24CInformFriendsEventQueue3AddEP4CPedP6CEvent");
+extern "C" __attribute__((weak)) void* stub_eer__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eer__4(void*,void*,void*,void*,void*,void*) asm("_ZNK19CDecisionMakerTypes12MakeDecisionERK4CPediibiiiibRsS3_");
+extern "C" __attribute__((weak)) void* stub_eer__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eer__5(void*,void*,void*,void*,void*,void*) asm("_ZNK19CDecisionMakerTypes12MakeDecisionERK9CPedGroupiibiiii");
+extern "C" __attribute__((weak)) void* stub_eer__5(void*,void*,void*,void*,void*,void*) { return nullptr; }

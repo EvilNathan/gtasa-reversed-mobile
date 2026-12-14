@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventEditableResponse.cpp
     source/game/Renderer/CarFXRenderer.cpp
     source/game/HUD/WidgetRegionLook.cpp
     source/game/Audio/AEMP3Decoder.cpp
@@ -258,6 +259,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_editable_response tests/test_event_editable_response.cpp)
+    target_link_libraries(test_event_editable_response PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_editable_response COMMAND test_event_editable_response)
     add_executable(test_car_fx_renderer tests/test_car_fx_renderer.cpp)
     target_link_libraries(test_car_fx_renderer PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_car_fx_renderer COMMAND test_car_fx_renderer)
