@@ -7641,3 +7641,5 @@ extern "C" __attribute__((weak)) void* stub_aepl__2(void*,void*,void*,void*,void
 // Weak externals for stub_ptyp_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_ptyp__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CAcquaintance16SetAcquaintancesEij");
 extern "C" __attribute__((weak)) void* stub_ptyp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_usq_ batch (not yet reversed).

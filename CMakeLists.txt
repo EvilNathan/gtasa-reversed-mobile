@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexUseSequence.cpp
     source/game/Peds/PedType.cpp
     source/game/Core/Directory.cpp
     source/game/Audio/AEPedlessSpeechAudioEntity.cpp
@@ -308,6 +309,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_use_sequence tests/test_task_complex_use_sequence.cpp)
+    target_link_libraries(test_task_complex_use_sequence PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_use_sequence COMMAND test_task_complex_use_sequence)
     add_executable(test_ped_type tests/test_ped_type.cpp)
     target_link_libraries(test_ped_type PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_ped_type COMMAND test_ped_type)
