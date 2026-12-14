@@ -7311,3 +7311,17 @@ extern "C" __attribute__((weak)) void* stub_conv__3(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_conv__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_gr_ batch (not yet reversed).
+
+// Weak externals for stub_ah_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ah__0(void*,void*,void*,void*,void*,void*) asm("_Z12PlayNavSoundv");
+extern "C" __attribute__((weak)) void* stub_ah__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ah__1(void*,void*,void*,void*,void*,void*) asm("_Z13PlayBackSoundv");
+extern "C" __attribute__((weak)) void* stub_ah__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ah__2(void*,void*,void*,void*,void*,void*) asm("_Z14PlayErrorSoundv");
+extern "C" __attribute__((weak)) void* stub_ah__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ah__3(void*,void*,void*,void*,void*,void*) asm("_Z15PlaySelectSoundv");
+extern "C" __attribute__((weak)) void* stub_ah__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ah__4(void*,void*,void*,void*,void*,void*) asm("_ZN15CTouchInterface19m_pszWidgetTexturesE");
+extern "C" __attribute__((weak)) void* stub_ah__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ah__5(void*,void*,void*,void*,void*,void*) asm("_ZN15CTouchInterface24m_pszWidgetPositionNamesE");
+extern "C" __attribute__((weak)) void* stub_ah__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
