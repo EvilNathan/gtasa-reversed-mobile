@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Control/Conversations.cpp
     source/game/HUD/HIDJoystick.cpp
     source/game/Vehicles/QuadBike.cpp
     source/game/Vehicles/Bmx.cpp
@@ -229,6 +230,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_conversations tests/test_conversations.cpp)
+    target_link_libraries(test_conversations PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_conversations COMMAND test_conversations)
     add_executable(test_hid_joystick tests/test_hid_joystick.cpp)
     target_link_libraries(test_hid_joystick PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_hid_joystick COMMAND test_hid_joystick)

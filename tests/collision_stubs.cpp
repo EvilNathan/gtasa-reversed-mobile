@@ -7299,3 +7299,13 @@ extern "C" __attribute__((weak)) void* stub_pp__1(void*,void*,void*,void*,void*,
 // Weak externals for stub_hj_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_hj__0(void*,void*,void*,void*,void*,void*) asm("_Z16OS_GetDeviceInfoi");
 extern "C" __attribute__((weak)) void* stub_hj__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_conv_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_conv__0(void*,void*,void*,void*,void*,void*) asm("_Z13MakeUpperCasePc");
+extern "C" __attribute__((weak)) void* stub_conv__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_conv__1(void*,void*,void*,void*,void*,void*) asm("_ZN17CConversationNode16ClearRecursivelyEv");
+extern "C" __attribute__((weak)) void* stub_conv__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_conv__2(void*,void*,void*,void*,void*,void*) asm("_ZN19CConversationForPed33IsPlayerInPositionForConversationEb");
+extern "C" __attribute__((weak)) void* stub_conv__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_conv__3(void*,void*,void*,void*,void*,void*) asm("_ZN19CConversationForPed6UpdateEv");
+extern "C" __attribute__((weak)) void* stub_conv__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
