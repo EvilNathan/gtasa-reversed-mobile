@@ -8842,3 +8842,15 @@ _ZN33CWidgetRegionTouchLayoutSelection10IsReleasedEP9CVector2D,reversed,source/g
 _ZN33CWidgetRegionTouchLayoutSelectionD2Ev,reversed,source/game/HUD/WidgetRegionTouchLayoutSelection.cpp; arm64 disasm 0x3870FC; widget region touch layout selection quirks per worker; host tests pass; device A/B pending
 _ZN33CWidgetRegionTouchLayoutSelectionD0Ev,reversed,source/game/HUD/WidgetRegionTouchLayoutSelection.cpp; arm64 disasm 0x387168; widget region touch layout selection quirks per worker; host tests pass; device A/B pending
 _ZN33CWidgetRegionTouchLayoutSelection7GetNameEv,reversed,source/game/HUD/WidgetRegionTouchLayoutSelection.cpp; arm64 disasm 0x3871DC; widget region touch layout selection quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts10InitialiseEv,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FF6F0; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts12ReInitialiseEv,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FF728; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts14RegisterScriptEPKc,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FF740; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts23FindStreamedScriptQuietEPKc,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FF784; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts18FindStreamedScriptEPKc,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FF7E0; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts22ReadStreamedScriptDataEv,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FF83C; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts35GetProperIndexFromIndexUsedByScriptEs,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FF95C; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts18LoadStreamedScriptEP8RwStreami,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FF998; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts22StartNewStreamedScriptEi,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FFA10; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts30RemoveStreamedScriptFromMemoryEi,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FFACC; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts25GetStreamedScriptFilenameEt,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FFAFC; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN16CStreamedScripts37GetStreamedScriptWithThisStartAddressEPh,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FFB10; streamed scripts quirks per worker; host tests pass; device A/B pending

@@ -7057,8 +7057,6 @@ extern "C" __attribute__((weak)) void* stub_sfb__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_sfb__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_sfb__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts29EntitiesWaitingForScriptBrainE");
 extern "C" __attribute__((weak)) void* stub_sfb__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_sfb__2(void*,void*,void*,void*,void*,void*) asm("_ZN16CStreamedScripts22StartNewStreamedScriptEi");
-extern "C" __attribute__((weak)) void* stub_sfb__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_fxl_ batch (not yet reversed).
 
@@ -7789,3 +7787,5 @@ extern "C" __attribute__((weak)) void* stub_wbtn__0(void*,void*,void*,void*,void
 // Weak externals for stub_wba_ batch (not yet reversed).
 
 // Weak externals for stub_wrt_ batch (not yet reversed).
+
+// Weak externals for stub_strs_ batch (not yet reversed).
