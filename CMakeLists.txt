@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Weapons/WeaponEffects.cpp
     source/game/Renderer/RealTimeShadow.cpp
     source/game/Task/TaskComplexInvestigateDeadPed.cpp
     source/game/Task/TaskComplexFollowLeaderInFormation.cpp
@@ -349,6 +350,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_weapon_effects tests/test_weapon_effects.cpp)
+    target_link_libraries(test_weapon_effects PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_weapon_effects COMMAND test_weapon_effects)
     add_executable(test_real_time_shadow tests/test_real_time_shadow.cpp)
     target_link_libraries(test_real_time_shadow PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_real_time_shadow COMMAND test_real_time_shadow)
