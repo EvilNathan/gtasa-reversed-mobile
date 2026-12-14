@@ -7065,3 +7065,53 @@ extern "C" __attribute__((weak)) void* stub_cd2__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_cd2__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_gdb_ batch (not yet reversed).
+
+// Weak externals for stub_ec_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ec__0(void*,void*,void*,void*,void*,void*) asm("Pads");
+extern "C" __attribute__((weak)) void* stub_ec__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__1(void*,void*,void*,void*,void*,void*) asm("_ZL14MOVEMENT_RATES");
+extern "C" __attribute__((weak)) void* stub_ec__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CPedGroups13IsGroupLeaderEP4CPed");
+extern "C" __attribute__((weak)) void* stub_ec__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__3(void*,void*,void*,void*,void*,void*) asm("_ZN10CPlayerPed39bHasDisplayedPlayerQuitEnterCarHelpTextE");
+extern "C" __attribute__((weak)) void* stub_ec__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__4(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit26ms_fMaxSpeed_CanDragPedOutE");
+extern "C" __attribute__((weak)) void* stub_ec__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__5(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit32ms_fMaxSpeed_PlayerCanDragPedOutE");
+extern "C" __attribute__((weak)) void* stub_ec__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__6(void*,void*,void*,void*,void*,void*) asm("_ZN19CTaskSimpleCarAlignC1EP8CVehicleRK7CVectoriP28CTaskUtilityLineUpPedWithCar");
+extern "C" __attribute__((weak)) void* stub_ec__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__7(void*,void*,void*,void*,void*,void*) asm("_ZN19CTaskSimpleCarGetInC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCar");
+extern "C" __attribute__((weak)) void* stub_ec__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__8(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleBikeJackedC1EP8CVehicleiiP4CPedb");
+extern "C" __attribute__((weak)) void* stub_ec__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__9(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleCarShuffleC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCar");
+extern "C" __attribute__((weak)) void* stub_ec__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__10(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimplePickUpBikeC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCar");
+extern "C" __attribute__((weak)) void* stub_ec__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__11(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskSimpleCarSetPedOut25PositionPedOutOfCollisionEP4CPedP8CVehiclei");
+extern "C" __attribute__((weak)) void* stub_ec__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__12(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskSimpleCarSlowDragPedOutC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCarb");
+extern "C" __attribute__((weak)) void* stub_ec__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__13(void*,void*,void*,void*,void*,void*) asm("_ZN31CTaskSimpleWaitUntilPedIsOutCarC1EP4CPedRK7CVector");
+extern "C" __attribute__((weak)) void* stub_ec__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__14(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskSimpleCarCloseDoorFromInsideC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCar");
+extern "C" __attribute__((weak)) void* stub_ec__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__15(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskSimpleCarOpenDoorFromOutsideC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCarb");
+extern "C" __attribute__((weak)) void* stub_ec__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__16(void*,void*,void*,void*,void*,void*) asm("_ZN36CTaskComplexGoToCarDoorAndStandStill15ms_iMaxSeekTimeE");
+extern "C" __attribute__((weak)) void* stub_ec__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__17(void*,void*,void*,void*,void*,void*) asm("_ZN36CTaskComplexGoToCarDoorAndStandStill16ms_fTargetRadiusE");
+extern "C" __attribute__((weak)) void* stub_ec__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__18(void*,void*,void*,void*,void*,void*) asm("_ZN36CTaskComplexGoToCarDoorAndStandStill19ms_fMaxSeekDistanceE");
+extern "C" __attribute__((weak)) void* stub_ec__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__19(void*,void*,void*,void*,void*,void*) asm("_ZN36CTaskComplexGoToCarDoorAndStandStill20ms_fSlowDownDistanceE");
+extern "C" __attribute__((weak)) void* stub_ec__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__20(void*,void*,void*,void*,void*,void*) asm("_ZN36CTaskComplexGoToCarDoorAndStandStillC1EP8CVehicleibifffi");
+extern "C" __attribute__((weak)) void* stub_ec__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__21(void*,void*,void*,void*,void*,void*) asm("_ZN39CTaskSimpleCarOpenLockedDoorFromOutsideC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCar");
+extern "C" __attribute__((weak)) void* stub_ec__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__22(void*,void*,void*,void*,void*,void*) asm("_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUpC1EP8CVehiclei");
+extern "C" __attribute__((weak)) void* stub_ec__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ec__23(void*,void*,void*,void*,void*,void*) asm("_ZNK5CTask5CloneEv");
+extern "C" __attribute__((weak)) void* stub_ec__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
