@@ -7189,3 +7189,15 @@ extern "C" __attribute__((weak)) void* stub_med__3(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_med__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_med__4(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskComplexGoToPointAndStandStillC1EiRK7CVectorffbb");
 extern "C" __attribute__((weak)) void* stub_med__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_tr_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_tr__0(void*,void*,void*,void*,void*,void*) asm("RELINK_TRAILER_DIFF_LIMIT_XY");
+extern "C" __attribute__((weak)) void* stub_tr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tr__1(void*,void*,void*,void*,void*,void*) asm("RELINK_TRAILER_DIFF_LIMIT_Z");
+extern "C" __attribute__((weak)) void* stub_tr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tr__2(void*,void*,void*,void*,void*,void*) asm("TRAILER_TOWED_MINRATIO");
+extern "C" __attribute__((weak)) void* stub_tr__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_tr_ batch (not yet reversed).
+
+// Weak externals for stub_tr_ batch (not yet reversed).
