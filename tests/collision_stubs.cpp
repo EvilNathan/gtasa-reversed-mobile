@@ -6193,8 +6193,6 @@ extern "C" __attribute__((weak)) void* stub_pa__1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pa__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pa__2(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexWaitAtAttractorC1EP13CPedAttractori");
 extern "C" __attribute__((weak)) void* stub_pa__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pa__3(void*,void*,void*,void*,void*,void*) asm("_ZN30CTaskComplexUsePairedAttractorC1EP13CPedAttractor");
-extern "C" __attribute__((weak)) void* stub_pa__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_ik_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_ik__0(void*,void*,void*,void*,void*,void*) asm("_Z22RtQuatTransformVectorsP5RwV3dPKS_iPK6RtQuat");
@@ -7551,3 +7549,11 @@ extern "C" __attribute__((weak)) void* stub_sun__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_sun__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_sun__1(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskSimpleRunTimedAnimC1E12AssocGroupId11AnimationIdffiiPKcb");
 extern "C" __attribute__((weak)) void* stub_sun__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_upa_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_upa__0(void*,void*,void*,void*,void*,void*) asm("_ZN18CScripted2dEffects10ms_effectsE");
+extern "C" __attribute__((weak)) void* stub_upa__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_upa__1(void*,void*,void*,void*,void*,void*) asm("_ZN18CScripted2dEffects14GetEffectPairsEPK9C2dEffect");
+extern "C" __attribute__((weak)) void* stub_upa__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_upa__2(void*,void*,void*,void*,void*,void*) asm("_ZN18CScripted2dEffects16ms_useAgainFlagsE");
+extern "C" __attribute__((weak)) void* stub_upa__2(void*,void*,void*,void*,void*,void*) { return nullptr; }

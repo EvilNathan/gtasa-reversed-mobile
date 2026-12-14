@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexUsePairedAttractor.cpp
     source/game/Task/TaskComplexSunbathe.cpp
     source/game/Task/TaskComplexDieInCar.cpp
     source/game/Task/TaskComplexSeekCoverUntilTargetDead.cpp
@@ -284,6 +285,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_use_paired_attractor tests/test_task_complex_use_paired_attractor.cpp)
+    target_link_libraries(test_task_complex_use_paired_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_use_paired_attractor COMMAND test_task_complex_use_paired_attractor)
     add_executable(test_task_complex_sunbathe tests/test_task_complex_sunbathe.cpp)
     target_link_libraries(test_task_complex_sunbathe PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_sunbathe COMMAND test_task_complex_sunbathe)
