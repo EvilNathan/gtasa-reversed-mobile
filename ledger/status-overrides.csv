@@ -8114,3 +8114,16 @@ _ZN13CWidgetSliderD2Ev,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0
 _ZN13CWidgetSliderD0Ev,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x388688; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN13CWidgetSlider7GetNameEv,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x3886D0; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN13CWidgetSlider14GetWidgetValueEv,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x3886DC; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlurC1Ev,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x39109C; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlurC2Ev,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x39109C; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlurD1Ev,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910AC; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlurD2Ev,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910AC; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlur15MotionBlurCloseEv,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910B0; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlur23CreateImmediateModeDataEP8RwCameraP6RwRect,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910B8; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlur23CreateImmediateModeDataEP8RwCameraP6RwRectP14RwOpenGLVertex6RwRGBAfffffi,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910BC; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlur13OverlayRenderEP8RwCameraP8RwRaster6RwRGBAii,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910C0; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlur15OverlayRenderFxEP8RwCameraP8RwRaster,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910C4; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlur16MotionBlurRenderEP8RwCamerajjjjij,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910C8; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlur14MotionBlurOpenEP8RwCamera,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910CC; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlur12SetDrunkBlurEf,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910D4; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6CMBlur14ClearDrunkBlurEv,reversed,source/game/Renderer/MBlur.cpp; arm64 disasm 0x3910F4; CMBlur 13/13 worker; quirk detail di kode; host tests pass; device A/B pending

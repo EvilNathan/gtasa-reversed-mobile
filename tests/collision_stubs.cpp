@@ -6581,8 +6581,6 @@ extern "C" __attribute__((weak)) void* stub_game__115(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_game__115(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__116(void*,void*,void*,void*,void*,void*) asm("_ZN6CGlass6UpdateEv");
 extern "C" __attribute__((weak)) void* stub_game__116(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__117(void*,void*,void*,void*,void*,void*) asm("_ZN6CMBlur15MotionBlurCloseEv");
-extern "C" __attribute__((weak)) void* stub_game__117(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__118(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools10InitialiseEv");
 extern "C" __attribute__((weak)) void* stub_game__118(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__119(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools8ShutDownEv");
@@ -7625,3 +7623,5 @@ extern "C" __attribute__((weak)) void* stub_fls__1(void*,void*,void*,void*,void*
 // Weak externals for stub_wrm_ batch (not yet reversed).
 
 // Weak externals for stub_ws_ batch (not yet reversed).
+
+// Weak externals for stub_mb_ batch (not yet reversed).
