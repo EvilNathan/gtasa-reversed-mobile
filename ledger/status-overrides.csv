@@ -8612,3 +8612,16 @@ _ZN20CTaskSimpleCarGetOut14SetPedPositionEP4CPed,reversed,source/game/Task/TaskS
 _ZN20CTaskSimpleCarGetOut21FinishAnimCarGetOutCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleCarGetOut.cpp; arm64 disasm 0x611C28; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK20CTaskSimpleCarGetOut5CloneEv,reversed,source/game/Task/TaskSimpleCarGetOut.cpp; arm64 disasm 0x616BE4; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK20CTaskSimpleCarGetOut11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarGetOut.cpp; arm64 disasm 0x616C60; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOutC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCar,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x611C38; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOutC2EP8CVehicleiP28CTaskUtilityLineUpPedWithCar,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x611C38; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOutD1Ev,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x611CC4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOutD2Ev,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x611CC4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOutD0Ev,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x611D1C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOut13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x611D7C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOut10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x611E38; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOut9StartAnimEPK4CPed,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x6121EC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOut13ComputeAnimIDERiS0_,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x612274; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOut14SetPedPositionEP4CPed,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x6122E0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarJumpOut22FinishAnimCarJumpOutCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x6123FC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK21CTaskSimpleCarJumpOut5CloneEv,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x616C68; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK21CTaskSimpleCarJumpOut11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarJumpOut.cpp; arm64 disasm 0x616D04; host tests pass; device A/B pending; host tests pass; device A/B pending
