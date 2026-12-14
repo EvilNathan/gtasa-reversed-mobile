@@ -7613,3 +7613,17 @@ _ZN19CAESmoothFadeThread10CancelFadeEP9OALSource,reversed,source/game/Audio/AESm
 _ZN19CAESmoothFadeThread15SetBufferVolumeEP9OALSourcef,reversed,source/game/Audio/AESmoothFadeThread.cpp; arm64 disasm 0x482F6C; CAESmoothFadeThread 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN19CAESmoothFadeThread14SmoothFadeProcEPv,reversed,source/game/Audio/AESmoothFadeThread.cpp; arm64 disasm 0x482FEC; CAESmoothFadeThread 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN19CAESmoothFadeThread7ServiceEv,reversed,source/game/Audio/AESmoothFadeThread.cpp; arm64 disasm 0x48302C; CAESmoothFadeThread 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannelC1Etjt,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x484F34; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannelC2Etjt,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x484F34; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannelD1Ev,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x484F6C; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannelD2Ev,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x484F6C; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannelD0Ev,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x484FC0; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannel4PlayEsaf,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x48501C; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannel12SetAudioDataEPvjtsst,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x4850C0; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannel14SetAudioBufferEP9OALBuffertsst,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x485360; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannel13SynchPlaybackEv,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x485494; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannel7ServiceEv,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x485558; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannel14IsSoundPlayingEv,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x4855EC; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannel11GetPlayTimeEv,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x485664; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannel9GetLengthEv,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x4856B4; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CAEStaticChannel4StopEv,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x4856D0; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
