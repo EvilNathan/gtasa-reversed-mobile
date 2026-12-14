@@ -8339,3 +8339,16 @@ _ZN25CTaskComplexWalkRoundFire14ControlSubTaskEP4CPed,reversed,source/game/Task/
 _ZNK25CTaskComplexWalkRoundFire5CloneEv,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x621CA4; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK25CTaskComplexWalkRoundFire11GetTaskTypeEv,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x621D1C; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN25CTaskComplexWalkRoundFire9SerializeEv,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x621D24; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackup10CreateTaskEv,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x586D50; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackupC1EP4CPedS1_f,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x665F64; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackupC2EP4CPedS1_f,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x665F64; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackupD1Ev,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x665FFC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackupD2Ev,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x665FFC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackupD0Ev,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x66604C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackup17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x6660A4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackup13CreateSubTaskEiP4CPed,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x6662FC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackup18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x6664A4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackup14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x66654C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK25CTaskComplexWaitForBackup5CloneEv,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x666E64; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK25CTaskComplexWaitForBackup11GetTaskTypeEv,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x666EF0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWaitForBackup9SerializeEv,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x666EF8; host tests pass; device A/B pending; host tests pass; device A/B pending
