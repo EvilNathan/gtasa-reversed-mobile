@@ -7415,3 +7415,21 @@ extern "C" __attribute__((weak)) void* stub_par__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_par__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_mt_ batch (not yet reversed).
+
+// Weak externals for stub_wea_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wea__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CCullZones19CurrentFlags_CameraE");
+extern "C" __attribute__((weak)) void* stub_wea__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wea__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle14m_FogReductionE");
+extern "C" __attribute__((weak)) void* stub_wea__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wea__2(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects22m_fHeatHazeFXFadeSpeedE");
+extern "C" __attribute__((weak)) void* stub_wea__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wea__3(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects24m_HeatHazeFXHourOfDayEndE");
+extern "C" __attribute__((weak)) void* stub_wea__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wea__4(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects26m_HeatHazeFXHourOfDayStartE");
+extern "C" __attribute__((weak)) void* stub_wea__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wea__5(void*,void*,void*,void*,void*,void*) asm("_ZN12CPostEffects36m_fHeatHazeFXInsideBuildingFadeSpeedE");
+extern "C" __attribute__((weak)) void* stub_wea__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wea__6(void*,void*,void*,void*,void*,void*) asm("_ZN21CAEWeatherAudioEntity13AddAudioEventEi");
+extern "C" __attribute__((weak)) void* stub_wea__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wea__7(void*,void*,void*,void*,void*,void*) asm("_ZN21CAEWeatherAudioEntity7ServiceEv");
+extern "C" __attribute__((weak)) void* stub_wea__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
