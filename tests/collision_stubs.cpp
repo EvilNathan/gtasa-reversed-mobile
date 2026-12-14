@@ -5305,10 +5305,6 @@ extern "C" __attribute__((weak)) void* stub_geh_13(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_geh_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_14(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskComplexSignalAtPedD1Ev");
 extern "C" __attribute__((weak)) void* stub_geh_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_15(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskGoToVehicleAndLeanC1EP8CVehiclei");
-extern "C" __attribute__((weak)) void* stub_geh_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_16(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskGoToVehicleAndLeanD1Ev");
-extern "C" __attribute__((weak)) void* stub_geh_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_17(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskComplexPartnerGreetD1Ev");
 extern "C" __attribute__((weak)) void* stub_geh_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_18(void*,void*,void*,void*,void*,void*) asm("_ZN25CTaskComplexKillPedOnFootD1Ev");
@@ -7699,3 +7695,5 @@ extern "C" __attribute__((weak)) void* stub_cgi__1(void*,void*,void*,void*,void*
 // Weak externals for stub_cfo_ batch (not yet reversed).
 
 // Weak externals for stub_gf_ batch (not yet reversed).
+
+// Weak externals for stub_gvl_ batch (not yet reversed).

@@ -8677,3 +8677,16 @@ _ZN24CTaskComplexGangFollower23CalculateOffsetPositionER7CVector,reversed,source
 _ZN24CTaskComplexGangFollower14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x62A4C8; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN24CTaskComplexGangFollower15SetFollowLeaderEh,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x62B0D0; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK24CTaskComplexGangFollower11GetTaskTypeEv,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x631138; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLeanC1EP8CVehiclei,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62E584; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLeanC2EP8CVehiclei,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62E584; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLeanD1Ev,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62E5EC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLeanD2Ev,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62E5EC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLeanD0Ev,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62E648; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLean13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62E6AC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLean8DoTidyUpEP4CPed,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62E734; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLean17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62E768; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLean18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62E920; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLean13CalcTargetPosEP4CPed,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62EA10; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN23CTaskGoToVehicleAndLean14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62EB28; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK23CTaskGoToVehicleAndLean5CloneEv,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x6312D4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK23CTaskGoToVehicleAndLean11GetTaskTypeEv,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x631340; host tests pass; device A/B pending; host tests pass; device A/B pending
