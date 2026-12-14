@@ -8902,3 +8902,15 @@ _ZNK21CEventObjectCollision12GetEventTypeEv,reversed,source/game/Events/EventObj
 _ZNK21CEventObjectCollision16GetEventPriorityEv,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x44CA80; event object collision quirks per worker; host tests pass; device A/B pending
 _ZNK21CEventObjectCollision11GetLifeTimeEv,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x44CA88; event object collision quirks per worker; host tests pass; device A/B pending
 _ZNK21CEventObjectCollision5CloneEv,reversed,source/game/Events/EventObjectCollision.cpp; arm64 disasm 0x44CA90; event object collision quirks per worker; host tests pass; device A/B pending
+_ZN11CEventDeathC1Eb,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44632C; event death quirks per worker; host tests pass; device A/B pending
+_ZN11CEventDeathC2Eb,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44632C; event death quirks per worker; host tests pass; device A/B pending
+_ZN11CEventDeathC1Ebi,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x446360; event death quirks per worker; host tests pass; device A/B pending
+_ZN11CEventDeathC2Ebi,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x446360; event death quirks per worker; host tests pass; device A/B pending
+_ZNK11CEventDeath10AffectsPedEP4CPed,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x446388; event death quirks per worker; host tests pass; device A/B pending
+_ZN11CEventDeathD0Ev,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x446390; event death quirks per worker; host tests pass; device A/B pending
+_ZN11CEventDeathD1Ev,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44C380; event death quirks per worker; host tests pass; device A/B pending
+_ZN11CEventDeathD2Ev,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44C380; event death quirks per worker; host tests pass; device A/B pending
+_ZNK11CEventDeath12GetEventTypeEv,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44CDE8; event death quirks per worker; host tests pass; device A/B pending
+_ZNK11CEventDeath16GetEventPriorityEv,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44CDF0; event death quirks per worker; host tests pass; device A/B pending
+_ZNK11CEventDeath11GetLifeTimeEv,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44CDF8; event death quirks per worker; host tests pass; device A/B pending
+_ZNK11CEventDeath5CloneEv,reversed,source/game/Events/EventDeath.cpp; arm64 disasm 0x44CE00; event death quirks per worker; host tests pass; device A/B pending

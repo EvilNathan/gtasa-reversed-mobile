@@ -7209,10 +7209,6 @@ extern "C" __attribute__((weak)) void* stub_kp__1(void*,void*,void*,void*,void*,
 // Weak externals for stub_pdv_ batch (not yet reversed).
 
 // Weak externals for stub_die_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_die__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CEventDeathC1Eb");
-extern "C" __attribute__((weak)) void* stub_die__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_die__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CEventDeathD1Ev");
-extern "C" __attribute__((weak)) void* stub_die__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_csd_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_csd__0(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskSimpleCarSetPedSlowDraggedOut10ProcessPedEP4CPed");
@@ -7807,3 +7803,5 @@ extern "C" __attribute__((weak)) void* stub_tl__5(void*,void*,void*,void*,void*,
 // Weak externals for stub_eoc_ batch (not yet reversed).
 
 // Weak externals for stub_eoc2_ batch (not yet reversed).
+
+// Weak externals for stub_edth_ batch (not yet reversed).
