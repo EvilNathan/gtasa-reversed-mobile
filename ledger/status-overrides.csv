@@ -8326,3 +8326,16 @@ _ZNK25CTaskSimpleKillPedWithCar5CloneEv,reversed,source/game/Task/TaskSimpleKill
 _ZNK25CTaskSimpleKillPedWithCar11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x620EE4; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN25CTaskSimpleKillPedWithCar13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x620EEC; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN25CTaskSimpleKillPedWithCar9SerializeEv,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x620EF4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFire10CreateTaskEv,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x586C64; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFireC1EiRK7CVectorfS2_,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x61FFC8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFireC2EiRK7CVectorfS2_,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x61FFC8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFireD1Ev,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x620040; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFireD2Ev,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x620040; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFireD0Ev,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x620044; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFire17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x620068; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFire18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x620070; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFire19ComputeDetourTargetERK4CPedR7CVector,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x620124; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFire14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x620190; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK25CTaskComplexWalkRoundFire5CloneEv,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x621CA4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK25CTaskComplexWalkRoundFire11GetTaskTypeEv,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x621D1C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskComplexWalkRoundFire9SerializeEv,reversed,source/game/Task/TaskComplexWalkRoundFire.cpp; arm64 disasm 0x621D24; host tests pass; device A/B pending; host tests pass; device A/B pending
