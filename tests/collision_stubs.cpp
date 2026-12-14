@@ -7295,3 +7295,7 @@ extern "C" __attribute__((weak)) void* stub_pp__1(void*,void*,void*,void*,void*,
 // Weak externals for stub_bmx_ batch (not yet reversed).
 
 // Weak externals for stub_qb_ batch (not yet reversed).
+
+// Weak externals for stub_hj_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_hj__0(void*,void*,void*,void*,void*,void*) asm("_Z16OS_GetDeviceInfoi");
+extern "C" __attribute__((weak)) void* stub_hj__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
