@@ -7647,3 +7647,5 @@ extern "C" __attribute__((weak)) void* stub_ptyp__0(void*,void*,void*,void*,void
 // Weak externals for stub_sit_ batch (not yet reversed).
 
 // Weak externals for stub_ina_ batch (not yet reversed).
+
+// Weak externals for stub_chk_ batch (not yet reversed).
