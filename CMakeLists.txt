@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/OctTree.cpp
     source/game/Audio/AETwinLoopSoundEntity.cpp
     source/game/Audio/AESoundManager.cpp
     source/game/Audio/AEAudioChannel.cpp
@@ -237,6 +238,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_oct_tree tests/test_oct_tree.cpp)
+    target_link_libraries(test_oct_tree PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_oct_tree COMMAND test_oct_tree)
     add_executable(test_ae_twin_loop_sound_entity tests/test_ae_twin_loop_sound_entity.cpp)
     target_link_libraries(test_ae_twin_loop_sound_entity PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_ae_twin_loop_sound_entity COMMAND test_ae_twin_loop_sound_entity)
