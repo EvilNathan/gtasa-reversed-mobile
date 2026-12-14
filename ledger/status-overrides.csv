@@ -8088,3 +8088,16 @@ _ZN10FlowScreen6OnBackEv,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0
 _ZN10FlowScreen7OnStatsEv,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x35A244; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN10FlowScreen8OnBriefsEv,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x35A2B0; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN10FlowScreen17DrawFeatheredQuadEP9CVector2DP5CRGBA,reversed,source/game/HUD/FlowScreen.cpp; arm64 disasm 0x3669E8; FlowScreen 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMoveC1EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x381EA0; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMoveC2EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x381EA0; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMove6UpdateEv,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x381F08; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMove24ClampInternalTouchAnchorEv,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x3820FC; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMove4DrawEv,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x382158; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMove9IsTouchedEP9CVector2D,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x38223C; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMove14IsDoubleTappedEv,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x38234C; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMove12DrawHelpIconEPKcfffi,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x3823BC; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMove14OnInitialTouchEv,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x3824E4; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMove15GetWidgetValue2EPfS0_,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x382560; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMoveD2Ev,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x3825D4; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMoveD0Ev,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x382608; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionMove7GetNameEv,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x382644; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending

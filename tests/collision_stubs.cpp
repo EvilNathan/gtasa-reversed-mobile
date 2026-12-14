@@ -4355,8 +4355,6 @@ extern "C" __attribute__((weak)) void* stub_ti_25(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ti_25(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_26(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetRegionGangC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_26(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_28(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetRegionMoveC1EPKcRK14WidgetPosition");
-extern "C" __attribute__((weak)) void* stub_ti_28(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_29(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetVitalStatsC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_29(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_30(void*,void*,void*,void*,void*,void*) asm("_ZN18CWidgetRaceResultsC1EPKcRK14WidgetPosition");
@@ -7623,3 +7621,5 @@ extern "C" __attribute__((weak)) void* stub_fls__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_fls__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fls__1(void*,void*,void*,void*,void*,void*) asm("_ZN11StatsScreenC2Ev");
 extern "C" __attribute__((weak)) void* stub_fls__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wrm_ batch (not yet reversed).
