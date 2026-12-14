@@ -7685,3 +7685,5 @@ extern "C" __attribute__((weak)) void* stub_fam__1(void*,void*,void*,void*,void*
 // Weak externals for stub_kpfm_ batch (not yet reversed).
 
 // Weak externals for stub_dcm_ batch (not yet reversed).
+
+// Weak externals for stub_dca_ batch (not yet reversed).
