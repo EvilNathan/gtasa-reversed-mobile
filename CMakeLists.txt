@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexGoToPointAndStandStillAndAchieveHeading.cpp
     source/game/Task/TaskSimpleAchieveHeading.cpp
     source/game/Task/TaskComplexEnterCarAsPassengerWait.cpp
     source/game/Task/TaskComplexLeaveBoat.cpp
@@ -321,6 +322,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_go_to_point_and_stand_still_and_achieve_heading tests/test_task_complex_go_to_point_and_stand_still_and_achieve_heading.cpp)
+    target_link_libraries(test_task_complex_go_to_point_and_stand_still_and_achieve_heading PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_go_to_point_and_stand_still_and_achieve_heading COMMAND test_task_complex_go_to_point_and_stand_still_and_achieve_heading)
     add_executable(test_task_simple_achieve_heading tests/test_task_simple_achieve_heading.cpp)
     target_link_libraries(test_task_simple_achieve_heading PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_achieve_heading COMMAND test_task_simple_achieve_heading)

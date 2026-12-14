@@ -7667,3 +7667,5 @@ extern "C" __attribute__((weak)) void* stub_ecpw__0(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_ecpw__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_ah_ batch (not yet reversed).
+
+// Weak externals for stub_gssah_ batch (not yet reversed).
