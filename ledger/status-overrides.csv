@@ -8170,3 +8170,16 @@ _ZNK19CEventDraggedOutCar11GetLifeTimeEv,reversed,source/game/Events/EventDragge
 _ZNK19CEventDraggedOutCar15GetSourceEntityEv,reversed,source/game/Events/EventDraggedOutCar.cpp; arm64 disasm 0x44CCB0; CEventDraggedOutCar 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZNK19CEventDraggedOutCar18GetLocalSoundLevelEv,reversed,source/game/Events/EventDraggedOutCar.cpp; arm64 disasm 0x44CCB8; CEventDraggedOutCar 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZNK19CEventDraggedOutCar13CloneEditableEv,reversed,source/game/Events/EventDraggedOutCar.cpp; arm64 disasm 0x44CCC4; CEventDraggedOutCar 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CEventGroupEventC1EP4CPedP6CEvent,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x446604; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CEventGroupEventC2EP4CPedP6CEvent,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x446604; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CEventGroupEventD1Ev,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x44663C; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CEventGroupEventD2Ev,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x44663C; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN16CEventGroupEventD0Ev,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x446694; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK16CEventGroupEvent10AffectsPedEP4CPed,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x446730; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK16CEventGroupEvent15AffectsPedGroupEP9CPedGroup,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x446738; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK16CEventGroupEvent35BaseEventTakesPriorityOverBaseEventERKS_,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x446748; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK16CEventGroupEvent12GetEventTypeEv,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x44CFC0; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK16CEventGroupEvent16GetEventPriorityEv,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x44CFC8; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK16CEventGroupEvent11GetLifeTimeEv,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x44CFD0; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK16CEventGroupEvent5CloneEv,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x44CFD8; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK16CEventGroupEvent18GetLocalSoundLevelEv,reversed,source/game/Events/EventGroupEvent.cpp; arm64 disasm 0x44D0B8; CEventGroupEvent 13/13 worker; quirk detail di kode; host tests pass; device A/B pending

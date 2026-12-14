@@ -5109,8 +5109,6 @@ extern "C" __attribute__((weak)) void* stub_pgi_6(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pgi_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pgi_7(void*,void*,void*,void*,void*,void*) asm("_ZN30CPedGroupDefaultTaskAllocators26ms_sitInLeaderCarAllocatorE");
 extern "C" __attribute__((weak)) void* stub_pgi_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pgi_8(void*,void*,void*,void*,void*,void*) asm("_ZNK16CEventGroupEvent35BaseEventTakesPriorityOverBaseEventERKS_");
-extern "C" __attribute__((weak)) void* stub_pgi_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_gw batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_gw_0(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexWanderGangC1Eihibf");
@@ -7631,3 +7629,5 @@ extern "C" __attribute__((weak)) void* stub_dmt__5(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_dmt__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_edoc_ batch (not yet reversed).
+
+// Weak externals for stub_ege_ batch (not yet reversed).
