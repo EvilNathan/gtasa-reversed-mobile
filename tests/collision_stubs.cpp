@@ -7263,3 +7263,25 @@ extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*
 // Weak externals for stub_swr_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_swr__0(void*,void*,void*,void*,void*,void*) asm("_ZN6CRopes18FindCoorsAlongRopeEjfP7CVectorS1_");
 extern "C" __attribute__((weak)) void* stub_swr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_pof_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pof__0(void*,void*,void*,void*,void*,void*) asm("_Z26CheckForTargetToPutHandsUpP10CPlayerPedP4CPed");
+extern "C" __attribute__((weak)) void* stub_pof__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pof__1(void*,void*,void*,void*,void*,void*) asm("_ZN16CTaskComplexJumpC2Ei");
+extern "C" __attribute__((weak)) void* stub_pof__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pof__2(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexUseGogglesC2Ev");
+extern "C" __attribute__((weak)) void* stub_pof__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pof__3(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskSimpleStealthKillC2EbP4CPed12AssocGroupId");
+extern "C" __attribute__((weak)) void* stub_pof__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pof__4(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskSimpleThrowProjectile12ControlThrowEbP7CEntityP7CVector");
+extern "C" __attribute__((weak)) void* stub_pof__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pof__5(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskSimpleThrowProjectileC2EP7CEntity7CVector");
+extern "C" __attribute__((weak)) void* stub_pof__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pof__6(void*,void*,void*,void*,void*,void*) asm("_ZN28CPedDamageResponseCalculatorC2EPK7CEntityf11eWeaponType14ePedPieceTypesb");
+extern "C" __attribute__((weak)) void* stub_pof__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pof__7(void*,void*,void*,void*,void*,void*) asm("_ZN28CPedDamageResponseCalculatorD2Ev");
+extern "C" __attribute__((weak)) void* stub_pof__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pof__8(void*,void*,void*,void*,void*,void*) asm("_ZN7CWeapon24ms_fExtinguisherAimAngleE");
+extern "C" __attribute__((weak)) void* stub_pof__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_pof_ batch (not yet reversed).
