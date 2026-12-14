@@ -8378,3 +8378,16 @@ _ZN29CTaskComplexLeaveCarAndWander14ControlSubTaskEP4CPed,reversed,source/game/T
 _ZNK29CTaskComplexLeaveCarAndWander5CloneEv,reversed,source/game/Task/TaskComplexLeaveCarAndWander.cpp; arm64 disasm 0x60B3EC; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK29CTaskComplexLeaveCarAndWander11GetTaskTypeEv,reversed,source/game/Task/TaskComplexLeaveCarAndWander.cpp; arm64 disasm 0x60B464; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN29CTaskComplexLeaveCarAndWander9SerializeEv,reversed,source/game/Task/TaskComplexLeaveCarAndWander.cpp; arm64 disasm 0x60B46C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskComplexLeaveBoat10CreateTaskEv,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x587964; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskComplexLeaveBoatC1EP8CVehiclei,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x603BD4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskComplexLeaveBoatC2EP8CVehiclei,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x603BD4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskComplexLeaveBoatD1Ev,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x603C38; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskComplexLeaveBoatD2Ev,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x603C38; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskComplexLeaveBoatD0Ev,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x603C78; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskComplexLeaveBoat17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x603CC0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskComplexLeaveBoat18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x603CC8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK21CTaskComplexLeaveBoat13CreateSubTaskEi,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x603D04; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskComplexLeaveBoat14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x603D50; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK21CTaskComplexLeaveBoat5CloneEv,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x60B23C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK21CTaskComplexLeaveBoat11GetTaskTypeEv,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x60B2A4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN21CTaskComplexLeaveBoat9SerializeEv,reversed,source/game/Task/TaskComplexLeaveBoat.cpp; arm64 disasm 0x60B2AC; host tests pass; device A/B pending; host tests pass; device A/B pending
