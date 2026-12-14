@@ -8962,3 +8962,15 @@ _ZNK25CEventPedEnteredMyVehicle11GetLifeTimeEv,reversed,source/game/Events/Event
 _ZNK25CEventPedEnteredMyVehicle15GetSourceEntityEv,reversed,source/game/Events/EventPedEnteredMyVehicle.cpp; arm64 disasm 0x44D688; event ped entered my vehicle quirks per worker; host tests pass; device A/B pending
 _ZNK25CEventPedEnteredMyVehicle18GetLocalSoundLevelEv,reversed,source/game/Events/EventPedEnteredMyVehicle.cpp; arm64 disasm 0x44D690; event ped entered my vehicle quirks per worker; host tests pass; device A/B pending
 _ZNK25CEventPedEnteredMyVehicle13CloneEditableEv,reversed,source/game/Events/EventPedEnteredMyVehicle.cpp; arm64 disasm 0x44D69C; event ped entered my vehicle quirks per worker; host tests pass; device A/B pending
+_ZN16CEventStuckInAirC1EP4CPed,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44A860; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZN16CEventStuckInAirC2EP4CPed,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44A860; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZN16CEventStuckInAirD1Ev,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44A894; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZN16CEventStuckInAirD2Ev,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44A894; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZN16CEventStuckInAirD0Ev,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44A8BC; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZNK16CEventStuckInAir10AffectsPedEP4CPed,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44A944; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZNK16CEventStuckInAir17TakesPriorityOverERK6CEvent,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44A968; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZNK16CEventStuckInAir16GetEventPriorityEv,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44A9EC; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZNK16CEventStuckInAir12GetEventTypeEv,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44E604; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZNK16CEventStuckInAir11GetLifeTimeEv,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44E60C; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZNK16CEventStuckInAir5CloneEv,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44E614; event stuck in air quirks per worker; host tests pass; device A/B pending
+_ZNK16CEventStuckInAir27CanBeInterruptedBySameEventEv,reversed,source/game/Events/EventStuckInAir.cpp; arm64 disasm 0x44E6DC; event stuck in air quirks per worker; host tests pass; device A/B pending

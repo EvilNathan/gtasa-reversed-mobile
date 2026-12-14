@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventStuckInAir.cpp
     source/game/Events/EventPedEnteredMyVehicle.cpp
     source/game/Events/EventPotentialWalkIntoPed.cpp
     source/game/Events/EventPotentialGetRunOver.cpp
@@ -364,6 +365,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_stuck_in_air tests/test_event_stuck_in_air.cpp)
+    target_link_libraries(test_event_stuck_in_air PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_stuck_in_air COMMAND test_event_stuck_in_air)
     add_executable(test_event_ped_entered_my_vehicle tests/test_event_ped_entered_my_vehicle.cpp)
     target_link_libraries(test_event_ped_entered_my_vehicle PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_ped_entered_my_vehicle COMMAND test_event_ped_entered_my_vehicle)
