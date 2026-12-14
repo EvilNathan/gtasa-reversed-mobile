@@ -7383,3 +7383,5 @@ extern "C" __attribute__((weak)) void* stub_kp__0(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_kp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_kp__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventAreaCodesD1Ev");
 extern "C" __attribute__((weak)) void* stub_kp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_pdv_ batch (not yet reversed).
