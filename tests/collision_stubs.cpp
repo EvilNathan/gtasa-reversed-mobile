@@ -7695,3 +7695,5 @@ extern "C" __attribute__((weak)) void* stub_cgi__1(void*,void*,void*,void*,void*
 // Weak externals for stub_cjo_ batch (not yet reversed).
 
 // Weak externals for stub_csdpo_ batch (not yet reversed).
+
+// Weak externals for stub_csbdo_ batch (not yet reversed).
