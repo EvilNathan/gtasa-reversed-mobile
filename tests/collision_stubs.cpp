@@ -7171,3 +7171,5 @@ extern "C" __attribute__((weak)) void* stub_oal__8(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_oal__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_oal_ batch (not yet reversed).
+
+// Weak externals for stub_seq_ batch (not yet reversed).
