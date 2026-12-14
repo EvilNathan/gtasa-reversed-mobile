@@ -7491,3 +7491,11 @@ extern "C" __attribute__((weak)) void* stub_eer__4(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_eer__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_eer__5(void*,void*,void*,void*,void*,void*) asm("_ZNK19CDecisionMakerTypes12MakeDecisionERK9CPedGroupiibiiii");
 extern "C" __attribute__((weak)) void* stub_eer__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ph_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ph__0(void*,void*,void*,void*,void*,void*) asm("_Z13PhonePickUpCBP21CAnimBlendAssociationPv");
+extern "C" __attribute__((weak)) void* stub_ph__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ph__1(void*,void*,void*,void*,void*,void*) asm("_Z14PhonePutDownCBP21CAnimBlendAssociationPv");
+extern "C" __attribute__((weak)) void* stub_ph__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ph__2(void*,void*,void*,void*,void*,void*) asm("gPhoneInfo");
+extern "C" __attribute__((weak)) void* stub_ph__2(void*,void*,void*,void*,void*,void*) { return nullptr; }

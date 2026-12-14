@@ -7571,3 +7571,17 @@ _ZNK22CEventEditableResponse22InformVehicleOccupantsEP4CPed,reversed,source/game
 _ZNK22CEventEditableResponse13TriggerLookAtEP4CPed,reversed,source/game/Events/EventEditableResponse.cpp; arm64 disasm 0x44279C; CEventEditableResponse 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN22CEventEditableResponseD1Ev,reversed,source/game/Events/EventEditableResponse.cpp; arm64 disasm 0x44C380; CEventEditableResponse 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN22CEventEditableResponseD2Ev,reversed,source/game/Events/EventEditableResponse.cpp; arm64 disasm 0x44C380; CEventEditableResponse 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfoC1Ev,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E372C; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfoC2Ev,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E372C; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfoD1Ev,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E3730; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfoD2Ev,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E3730; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfo10InitialiseEv,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E373C; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfo8ShutdownEv,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E382C; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfo20FindNearestFreePhoneEP7CVector,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E3834; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfo6UpdateEv,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E38B8; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfo19PhoneAtThisPositionE7CVector,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E3EE8; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfo9GrabPhoneEff,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E3F34; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfo26SetPhoneMessage_RepeatedlyEiPtS0_S0_S0_S0_S0_,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E403C; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfo24SetPhoneMessage_JustOnceEiPtS0_S0_S0_S0_S0_,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E4080; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfo23HasMessageBeenDisplayedEi,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E40C4; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPhoneInfo23IsMessageBeingDisplayedEi,reversed,source/game/Control/PhoneInfo.cpp; arm64 disasm 0x3E40F4; CPhoneInfo 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
