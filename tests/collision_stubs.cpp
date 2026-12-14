@@ -7251,3 +7251,11 @@ extern "C" __attribute__((weak)) void* stub_fpr2__1(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_fpr2__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fpr2__2(void*,void*,void*,void*,void*,void*) asm("_ZN12CPatrolRoutenwEm");
 extern "C" __attribute__((weak)) void* stub_fpr2__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_cov_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_cov__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CFormation24FindCoverPointsBehindBoxEP10CPointList7CVectorP7CMatrixPKS2_S6_S6_f");
+extern "C" __attribute__((weak)) void* stub_cov__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cov__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CPointList5EmptyEv");
+extern "C" __attribute__((weak)) void* stub_cov__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*,void*) asm("_ZN8CPtrList14IsMemberOfListEPv");
+extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
