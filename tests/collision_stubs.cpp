@@ -7635,3 +7635,5 @@ extern "C" __attribute__((weak)) void* stub_dmt__5(void*,void*,void*,void*,void*
 // Weak externals for stub_evh_ batch (not yet reversed).
 
 // Weak externals for stub_evhb_ batch (not yet reversed).
+
+// Weak externals for stub_esc_ batch (not yet reversed).
