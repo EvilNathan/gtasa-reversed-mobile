@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/WidgetRegionTouchLayoutSelection.cpp
     source/game/HUD/WidgetButtonAnimated.cpp
     source/game/HUD/WidgetButton.cpp
     source/game/Renderer/EmuShader.cpp
@@ -353,6 +354,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_widget_region_touch_layout_selection tests/test_widget_region_touch_layout_selection.cpp)
+    target_link_libraries(test_widget_region_touch_layout_selection PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_touch_layout_selection COMMAND test_widget_region_touch_layout_selection)
     add_executable(test_widget_button_animated tests/test_widget_button_animated.cpp)
     target_link_libraries(test_widget_button_animated PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_widget_button_animated COMMAND test_widget_button_animated)

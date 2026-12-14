@@ -4423,8 +4423,6 @@ extern "C" __attribute__((weak)) void* stub_ti_64(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ti_64(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_65(void*,void*,void*,void*,void*,void*) asm("_ZN30CWidgetRegionSteeringSelectionC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_65(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_66(void*,void*,void*,void*,void*,void*) asm("_ZN33CWidgetRegionTouchLayoutSelectionC1EPKcRK14WidgetPosition");
-extern "C" __attribute__((weak)) void* stub_ti_66(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_67(void*,void*,void*,void*,void*,void*) asm("_ZN5CFont11RenderStateE");
 extern "C" __attribute__((weak)) void* stub_ti_67(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_68(void*,void*,void*,void*,void*,void*) asm("_ZN7CWeapon13ms_bTakePhotoE");
@@ -7789,3 +7787,5 @@ extern "C" __attribute__((weak)) void* stub_wbtn__0(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_wbtn__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wba_ batch (not yet reversed).
+
+// Weak externals for stub_wrt_ batch (not yet reversed).
