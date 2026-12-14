@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Vehicles/QuadBike.cpp
     source/game/Vehicles/Bmx.cpp
     source/game/Task/TaskComplexPolicePursuit.cpp
     source/game/Task/TaskSimplePlayerOnFoot.cpp
@@ -227,6 +228,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_quad_bike tests/test_quad_bike.cpp)
+    target_link_libraries(test_quad_bike PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_quad_bike COMMAND test_quad_bike)
     add_executable(test_bmx tests/test_bmx.cpp)
     target_link_libraries(test_bmx PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_bmx COMMAND test_bmx)

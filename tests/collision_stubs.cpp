@@ -7293,3 +7293,5 @@ extern "C" __attribute__((weak)) void* stub_pp__1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_bmx_ batch (not yet reversed).
+
+// Weak externals for stub_qb_ batch (not yet reversed).
