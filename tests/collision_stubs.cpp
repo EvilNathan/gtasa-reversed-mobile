@@ -7827,3 +7827,7 @@ extern "C" __attribute__((weak)) void* stub_aeatm__5(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_aeatm__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_aeatm__6(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather9SandstormE");
 extern "C" __attribute__((weak)) void* stub_aeatm__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_aewd_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aewd__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEDataStream18GetCurrentPositionEv");
+extern "C" __attribute__((weak)) void* stub_aewd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }

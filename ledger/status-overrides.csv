@@ -9010,3 +9010,15 @@ _ZN23CAEAmbienceTrackManager21IsAmbienceRadioActiveEv,reversed,source/game/Audio
 _ZN23CAEAmbienceTrackManager31PlaySpecialMissionAmbienceTrackEi,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BC84; ambience track manager quirks per worker; host tests pass; device A/B pending
 _ZN23CAEAmbienceTrackManager31StopSpecialMissionAmbienceTrackEv,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BC8C; ambience track manager quirks per worker; host tests pass; device A/B pending
 _ZN23CAEAmbienceTrackManager10InitialiseEi,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x558F44; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoderC1EP13CAEDataStream,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497338; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoderC2EP13CAEDataStream,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497338; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoderD1Ev,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497374; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoderD2Ev,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497374; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoderD0Ev,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497378; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoder10FillBufferEPvmPi,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x49739C; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoder10InitialiseEv,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x4973A4; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoder13GetSampleRateEv,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497420; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoder17GetStreamLengthMsEv,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497438; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoder19GetStreamPlayTimeMsEv,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497474; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoder9SetCursorEm,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x4974D0; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN14CAEWaveDecoder11GetStreamIDEv,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497528; wave decoder quirks per worker; host tests pass; device A/B pending
