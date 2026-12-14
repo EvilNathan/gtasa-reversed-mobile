@@ -7211,3 +7211,15 @@ extern "C" __attribute__((weak)) void* stub_sfb__2(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_sfb__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_fxl_ batch (not yet reversed).
+
+// Weak externals for stub_eg_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_eg__0(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse11InformGroupEP4CPed");
+extern "C" __attribute__((weak)) void* stub_eg__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eg__1(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse13TriggerLookAtEP4CPed");
+extern "C" __attribute__((weak)) void* stub_eg__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eg__2(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse22InformRespectedFriendsEP4CPed");
+extern "C" __attribute__((weak)) void* stub_eg__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eg__3(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse22InformVehicleOccupantsEP4CPed");
+extern "C" __attribute__((weak)) void* stub_eg__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eg__4(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse25ComputeResponseTaskOfTypeEP4CPedi");
+extern "C" __attribute__((weak)) void* stub_eg__4(void*,void*,void*,void*,void*,void*) { return nullptr; }

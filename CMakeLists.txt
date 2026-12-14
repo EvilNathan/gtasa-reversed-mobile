@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventGroup.cpp
     source/game/Fx/FxList.cpp
     source/game/Control/ScriptsForBrains.cpp
     source/game/Vehicles/Trailer.cpp
@@ -215,6 +216,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_group tests/test_event_group.cpp)
+    target_link_libraries(test_event_group PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_group COMMAND test_event_group)
     add_executable(test_fx_list tests/test_fx_list.cpp)
     target_link_libraries(test_fx_list PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_fx_list COMMAND test_fx_list)

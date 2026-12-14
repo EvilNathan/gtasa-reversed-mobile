@@ -7139,24 +7139,24 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x440764,20,_ZN11FxPrtMult_cC1Efffffff,"FxPrtMult_c::FxPrtMult_c(float, float, float, float, float, float, float)",FxPrtMult_c,FX,game,unmapped,,Effects/fxUtils.cpp,
 0x440764,20,_ZN11FxPrtMult_cC2Efffffff,"FxPrtMult_c::FxPrtMult_c(float, float, float, float, float, float, float)",FxPrtMult_c,FX,game,unmapped,,Effects/fxUtils.cpp,
 0x440778,20,_ZN11FxPrtMult_c5SetUpEfffffff,"FxPrtMult_c::SetUp(float, float, float, float, float, float, float)",FxPrtMult_c,FX,game,unmapped,,Effects/fxUtils.cpp,
-0x44078C,48,_ZN11CEventGroupC1EP4CPed,CEventGroup::CEventGroup(CPed*),CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x44078C,48,_ZN11CEventGroupC2EP4CPed,CEventGroup::CEventGroup(CPed*),CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x4407BC,116,_ZN11CEventGroupD1Ev,CEventGroup::~CEventGroup(),CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x4407BC,116,_ZN11CEventGroupD2Ev,CEventGroup::~CEventGroup(),CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
+0x44078C,48,_ZN11CEventGroupC1EP4CPed,CEventGroup::CEventGroup(CPed*),CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x44078C; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x44078C,48,_ZN11CEventGroupC2EP4CPed,CEventGroup::CEventGroup(CPed*),CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x44078C; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4407BC,116,_ZN11CEventGroupD1Ev,CEventGroup::~CEventGroup(),CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x4407BC; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4407BC,116,_ZN11CEventGroupD2Ev,CEventGroup::~CEventGroup(),CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x4407BC; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
 0x4407BC,116,_ZN17CEventGlobalGroupD1Ev,CEventGlobalGroup::~CEventGlobalGroup(),CEventGlobalGroup,Events,game,unmapped,,Event/EventGroup.cpp,
 0x4407BC,116,_ZN17CEventGlobalGroupD2Ev,CEventGlobalGroup::~CEventGlobalGroup(),CEventGlobalGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440830,256,_ZN11CEventGroup5FlushEb,CEventGroup::Flush(bool),CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440930,116,_ZN11CEventGroupD0Ev,CEventGroup::~CEventGroup(),CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x4409A4,544,_ZN11CEventGroup3AddER6CEventb,"CEventGroup::Add(CEvent&, bool)",CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440BC4,76,_ZN11CEventGroup6RemoveEP6CEvent,CEventGroup::Remove(CEvent*),CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440C10,148,_ZNK11CEventGroup14HasEventOfTypeEPK6CEvent,CEventGroup::HasEventOfType(CEvent const*) const,CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440CA4,116,_ZNK11CEventGroup14GetEventOfTypeEi,CEventGroup::GetEventOfType(int) const,CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440D18,68,_ZNK11CEventGroup8HasEventEPK6CEvent,CEventGroup::HasEvent(CEvent const*) const,CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440D5C,56,_ZN11CEventGroup10TickEventsEv,CEventGroup::TickEvents(),CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440D94,140,_ZN11CEventGroup10ReorganiseEv,CEventGroup::Reorganise(),CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440E20,164,_ZN11CEventGroup19RemoveInvalidEventsEb,CEventGroup::RemoveInvalidEvents(bool),CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440EC4,208,_ZNK11CEventGroup23GetHighestPriorityEventEv,CEventGroup::GetHighestPriorityEvent() const,CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
-0x440F94,148,_ZNK11CEventGroup26HasScriptCommandOfTaskTypeEi,CEventGroup::HasScriptCommandOfTaskType(int) const,CEventGroup,Events,game,unmapped,,Event/EventGroup.cpp,
+0x440830,256,_ZN11CEventGroup5FlushEb,CEventGroup::Flush(bool),CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440830; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x440930,116,_ZN11CEventGroupD0Ev,CEventGroup::~CEventGroup(),CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440930; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4409A4,544,_ZN11CEventGroup3AddER6CEventb,"CEventGroup::Add(CEvent&, bool)",CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x4409A4; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x440BC4,76,_ZN11CEventGroup6RemoveEP6CEvent,CEventGroup::Remove(CEvent*),CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440BC4; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x440C10,148,_ZNK11CEventGroup14HasEventOfTypeEPK6CEvent,CEventGroup::HasEventOfType(CEvent const*) const,CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440C10; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x440CA4,116,_ZNK11CEventGroup14GetEventOfTypeEi,CEventGroup::GetEventOfType(int) const,CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440CA4; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x440D18,68,_ZNK11CEventGroup8HasEventEPK6CEvent,CEventGroup::HasEvent(CEvent const*) const,CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440D18; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x440D5C,56,_ZN11CEventGroup10TickEventsEv,CEventGroup::TickEvents(),CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440D5C; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x440D94,140,_ZN11CEventGroup10ReorganiseEv,CEventGroup::Reorganise(),CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440D94; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x440E20,164,_ZN11CEventGroup19RemoveInvalidEventsEb,CEventGroup::RemoveInvalidEvents(bool),CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440E20; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x440EC4,208,_ZNK11CEventGroup23GetHighestPriorityEventEv,CEventGroup::GetHighestPriorityEvent() const,CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440EC4; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+0x440F94,148,_ZNK11CEventGroup26HasScriptCommandOfTaskTypeEi,CEventGroup::HasScriptCommandOfTaskType(int) const,CEventGroup,Events,game,reversed,,Event/EventGroup.cpp,source/game/Events/EventGroup.cpp; arm64 disasm 0x440F94; CEventGroup 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
 0x441028,96,_Z19GetEventGlobalGroupv,GetEventGlobalGroup(),,Events,game,unmapped,,Event/EventGroup.cpp,
 0x441088,68,_ZN17CEventGlobalGroupC1Ev,CEventGlobalGroup::CEventGlobalGroup(),CEventGlobalGroup,Events,game,unmapped,,Event/EventGroup.cpp,
 0x441088,68,_ZN17CEventGlobalGroupC2Ev,CEventGlobalGroup::CEventGlobalGroup(),CEventGlobalGroup,Events,game,unmapped,,Event/EventGroup.cpp,
