@@ -6795,8 +6795,6 @@ extern "C" __attribute__((weak)) void* stub_wander__2(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_wander__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wander__3(void*,void*,void*,void*,void*,void*) asm("_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC1Eif");
 extern "C" __attribute__((weak)) void* stub_wander__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wander__4(void*,void*,void*,void*,void*,void*) asm("_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingC1Eif");
-extern "C" __attribute__((weak)) void* stub_wander__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wander__5(void*,void*,void*,void*,void*,void*) asm("_ZNK15CVehicleScanner24GetClosestVehicleInRangeEv");
 extern "C" __attribute__((weak)) void* stub_wander__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -7511,3 +7509,5 @@ extern "C" __attribute__((weak)) void* stub_cdie__0(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_cdie__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_sd_ batch (not yet reversed).
+
+// Weak externals for stub_otl_ batch (not yet reversed).
