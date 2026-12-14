@@ -6771,12 +6771,6 @@ extern "C" __attribute__((weak)) void* stub_ikm__4(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_ikm__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ikm__5(void*,void*,void*,void*,void*,void*) asm("_ZN19CTaskSimpleIKLookAtC1EPcP7CEntityii5RwV3dhfii");
 extern "C" __attribute__((weak)) void* stub_ikm__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ikm__6(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskSimpleIKManager13GetTaskAtSlotEi");
-extern "C" __attribute__((weak)) void* stub_ikm__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ikm__7(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskSimpleIKManager14AddIKChainTaskEP18CTaskSimpleIKChaini");
-extern "C" __attribute__((weak)) void* stub_ikm__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ikm__8(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskSimpleIKManagerC1Ev");
-extern "C" __attribute__((weak)) void* stub_ikm__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ikm__9(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleIKPointArm18UpdatePointArmInfoEPcP7CEntityi5RwV3dfi");
 extern "C" __attribute__((weak)) void* stub_ikm__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ikm__10(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleIKPointArmC1EPciP7CEntityi5RwV3dfi");
@@ -7557,3 +7551,5 @@ extern "C" __attribute__((weak)) void* stub_upa__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_upa__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_upa__2(void*,void*,void*,void*,void*,void*) asm("_ZN18CScripted2dEffects16ms_useAgainFlagsE");
 extern "C" __attribute__((weak)) void* stub_upa__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ikm_ batch (not yet reversed).
