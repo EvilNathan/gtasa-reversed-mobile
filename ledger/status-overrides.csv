@@ -8404,3 +8404,16 @@ _ZN35CTaskComplexEnterCarAsPassengerWait14ControlSubTaskEP4CPed,reversed,source/
 _ZNK35CTaskComplexEnterCarAsPassengerWait5CloneEv,reversed,source/game/Task/TaskComplexEnterCarAsPassengerWait.cpp; arm64 disasm 0x60A968; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK35CTaskComplexEnterCarAsPassengerWait11GetTaskTypeEv,reversed,source/game/Task/TaskComplexEnterCarAsPassengerWait.cpp; arm64 disasm 0x60AA04; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN35CTaskComplexEnterCarAsPassengerWait9SerializeEv,reversed,source/game/Task/TaskComplexEnterCarAsPassengerWait.cpp; arm64 disasm 0x60AA0C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeading10CreateTaskEv,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x5888A8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeadingC1Efff,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x63202C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeadingC2Efff,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x63202C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeadingD1Ev,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x63208C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeadingD2Ev,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x63208C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeadingD0Ev,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x632090; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeading6QuitIKEP4CPed,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x6320B4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeading13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x63210C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeading7SetUpIKEP4CPed,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x6321A4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeading10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x63231C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK25CTaskSimpleAchieveHeading5CloneEv,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x63EDF0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK25CTaskSimpleAchieveHeading11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x63EE54; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleAchieveHeading9SerializeEv,reversed,source/game/Task/TaskSimpleAchieveHeading.cpp; arm64 disasm 0x63EE5C; host tests pass; device A/B pending; host tests pass; device A/B pending

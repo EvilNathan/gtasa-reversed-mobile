@@ -7665,3 +7665,5 @@ extern "C" __attribute__((weak)) void* stub_ptyp__0(void*,void*,void*,void*,void
 // Weak externals for stub_ecpw_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_ecpw__0(void*,void*,void*,void*,void*,void*) asm("_ZN30CTaskSimpleWaitUntilPedIsInCarC1EP4CPed");
 extern "C" __attribute__((weak)) void* stub_ecpw__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ah_ batch (not yet reversed).
