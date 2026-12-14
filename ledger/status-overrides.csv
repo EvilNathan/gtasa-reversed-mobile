@@ -7641,3 +7641,17 @@ _ZN10CNetworkPC7ConnectEjPc,reversed,source/game/Network/NetworkPC.cpp; arm64 di
 _ZN10CNetworkPC10DisconnectEi,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539358; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN10CNetworkPC9SendBytesEiPvm,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539360; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN10CNetworkPC9RecvBytesEiPvm,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539368; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups4SaveEv,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x57B104; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups4LoadEv,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x57C0F0; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups12GetPedsGroupEPK4CPed,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5AE408; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups10GetGroupIdEP9CPedGroup,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B17D8; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups8AddGroupEv,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B232C; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups11RemoveGroupEi,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B2454; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups27RemoveAllFollowersFromGroupEi,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B24A8; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups4InitEv,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B24DC; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups7ProcessEv,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B26B0; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups20RegisterKillByPlayerEv,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B2940; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups18CleanUpForShutDownEv,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B2968; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups13IsGroupLeaderEP4CPed,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B2A5C; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups16IsInPlayersGroupEPK4CPed,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B2B48; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CPedGroups14AreInSameGroupEPK4CPedS2_,reversed,source/game/Peds/PedGroups.cpp; arm64 disasm 0x5B2BD4; CPedGroups 14/14 worker; quirk detail di kode; host tests pass; device A/B pending

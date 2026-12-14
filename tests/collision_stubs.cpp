@@ -6413,8 +6413,6 @@ extern "C" __attribute__((weak)) void* stub_game__19(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_game__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__20(void*,void*,void*,void*,void*,void*) asm("_ZN10COcclusion4InitEv");
 extern "C" __attribute__((weak)) void* stub_game__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__21(void*,void*,void*,void*,void*,void*) asm("_ZN10CPedGroups18CleanUpForShutDownEv");
-extern "C" __attribute__((weak)) void* stub_game__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__22(void*,void*,void*,void*,void*,void*) asm("_ZN10CSetPieces4InitEv");
 extern "C" __attribute__((weak)) void* stub_game__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__23(void*,void*,void*,void*,void*,void*) asm("_ZN10CSetPieces6UpdateEv");
@@ -6715,10 +6713,6 @@ extern "C" __attribute__((weak)) void* stub_pools__0(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_pools__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pools__1(void*,void*,void*,void*,void*,void*) asm("DoingCheckpointLoad");
 extern "C" __attribute__((weak)) void* stub_pools__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pools__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CPedGroups4LoadEv");
-extern "C" __attribute__((weak)) void* stub_pools__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pools__3(void*,void*,void*,void*,void*,void*) asm("_ZN10CPedGroups4SaveEv");
-extern "C" __attribute__((weak)) void* stub_pools__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pools__4(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskSequences4LoadEv");
 extern "C" __attribute__((weak)) void* stub_pools__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pools__5(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskSequences4SaveEv");
@@ -6987,8 +6981,6 @@ extern "C" __attribute__((weak)) void* stub_bn__0(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_bn__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_gl_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_gl__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CPedGroups10GetGroupIdEP9CPedGroup");
-extern "C" __attribute__((weak)) void* stub_gl__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gl__1(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexWanderGang11CanJoinGangEv");
 extern "C" __attribute__((weak)) void* stub_gl__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gl__2(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexWanderGang19GetDistanceSqToNodeEP4CPed");
@@ -7051,8 +7043,6 @@ extern "C" __attribute__((weak)) void* stub_ec__0(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ec__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ec__1(void*,void*,void*,void*,void*,void*) asm("_ZL14MOVEMENT_RATES");
 extern "C" __attribute__((weak)) void* stub_ec__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ec__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CPedGroups13IsGroupLeaderEP4CPed");
-extern "C" __attribute__((weak)) void* stub_ec__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ec__3(void*,void*,void*,void*,void*,void*) asm("_ZN10CPlayerPed39bHasDisplayedPlayerQuitEnterCarHelpTextE");
 extern "C" __attribute__((weak)) void* stub_ec__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ec__4(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit26ms_fMaxSpeed_CanDragPedOutE");
@@ -7501,3 +7491,9 @@ extern "C" __attribute__((weak)) void* stub_stc__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_stc__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_npc_ batch (not yet reversed).
+
+// Weak externals for stub_pg_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pg__0(void*,void*,void*,void*,void*,void*) asm("_ZN9CPedGroupC1Ev");
+extern "C" __attribute__((weak)) void* stub_pg__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pg__1(void*,void*,void*,void*,void*,void*) asm("_ZN9CPedGroupD1Ev");
+extern "C" __attribute__((weak)) void* stub_pg__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
