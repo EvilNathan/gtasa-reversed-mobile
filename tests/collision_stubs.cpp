@@ -7637,3 +7637,13 @@ extern "C" __attribute__((weak)) void* stub_dmt__5(void*,void*,void*,void*,void*
 // Weak externals for stub_evhb_ batch (not yet reversed).
 
 // Weak externals for stub_esc_ batch (not yet reversed).
+
+// Weak externals for stub_aepl_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aepl__0(void*,void*,void*,void*,void*,void*) asm("_ZN23CAEPedSpeechAudioEntity16s_PedSpeechSlotsE");
+extern "C" __attribute__((weak)) void* stub_aepl__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aepl__1(void*,void*,void*,void*,void*,void*) asm("_ZN23CAEPedSpeechAudioEntity18s_bAPlayerSpeakingE");
+extern "C" __attribute__((weak)) void* stub_aepl__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aepl__2(void*,void*,void*,void*,void*,void*) asm("_ZN23CAEPedSpeechAudioEntity20s_bAllSpeechDisabledE");
+extern "C" __attribute__((weak)) void* stub_aepl__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_aepl2_ batch (not yet reversed).

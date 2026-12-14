@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEPedlessSpeechAudioEntity.cpp
     source/game/Events/EventScriptCommand.cpp
     source/game/Events/EventVehicleHitAndRun.cpp
     source/game/Events/EventGroupEvent.cpp
@@ -305,6 +306,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_pedless_speech_audio_entity tests/test_ae_pedless_speech_audio_entity.cpp)
+    target_link_libraries(test_ae_pedless_speech_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_pedless_speech_audio_entity COMMAND test_ae_pedless_speech_audio_entity)
     add_executable(test_event_script_command tests/test_event_script_command.cpp)
     target_link_libraries(test_event_script_command PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_script_command COMMAND test_event_script_command)
