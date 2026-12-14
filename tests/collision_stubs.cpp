@@ -6845,14 +6845,10 @@ extern "C" __attribute__((weak)) void* stub_dk__1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_dk__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_aescr_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_aescr__0(void*,void*,void*,void*,void*,void*) asm("AEAmbienceTrackManager");
-extern "C" __attribute__((weak)) void* stub_aescr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_aescr__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CAESoundManager43CancelSoundsOfThisEventPlayingForThisEntityEsP14CAEAudioEntity");
 extern "C" __attribute__((weak)) void* stub_aescr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_aescr__2(void*,void*,void*,void*,void*,void*) asm("_ZN15CAESoundManager54CancelSoundsOfThisEventPlayingForThisEntityAndPhysicalEsP14CAEAudioEntityP9CPhysical");
 extern "C" __attribute__((weak)) void* stub_aescr__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_aescr__3(void*,void*,void*,void*,void*,void*) asm("_ZN23CAEAmbienceTrackManager31PlaySpecialMissionAmbienceTrackEi");
-extern "C" __attribute__((weak)) void* stub_aescr__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_aescr__4(void*,void*,void*,void*,void*,void*) asm("_ZN23CAEExplosionAudioEntity13AddAudioEventEiR7CVectorf");
 extern "C" __attribute__((weak)) void* stub_aescr__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -7815,3 +7811,19 @@ extern "C" __attribute__((weak)) void* stub_tl__5(void*,void*,void*,void*,void*,
 // Weak externals for stub_egkobc_ batch (not yet reversed).
 
 // Weak externals for stub_edng_ batch (not yet reversed).
+
+// Weak externals for stub_aeatm_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aeatm__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CAudioZones10m_aSpheresE");
+extern "C" __attribute__((weak)) void* stub_aeatm__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aeatm__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CAudioZones14m_aActiveBoxesE");
+extern "C" __attribute__((weak)) void* stub_aeatm__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aeatm__2(void*,void*,void*,void*,void*,void*) asm("_ZN11CAudioZones16m_NumActiveBoxesE");
+extern "C" __attribute__((weak)) void* stub_aeatm__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aeatm__3(void*,void*,void*,void*,void*,void*) asm("_ZN11CAudioZones16m_aActiveSpheresE");
+extern "C" __attribute__((weak)) void* stub_aeatm__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aeatm__4(void*,void*,void*,void*,void*,void*) asm("_ZN11CAudioZones18m_NumActiveSpheresE");
+extern "C" __attribute__((weak)) void* stub_aeatm__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aeatm__5(void*,void*,void*,void*,void*,void*) asm("_ZN11CAudioZones8m_aBoxesE");
+extern "C" __attribute__((weak)) void* stub_aeatm__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aeatm__6(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather9SandstormE");
+extern "C" __attribute__((weak)) void* stub_aeatm__6(void*,void*,void*,void*,void*,void*) { return nullptr; }

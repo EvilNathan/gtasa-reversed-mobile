@@ -8998,3 +8998,15 @@ _ZNK12CEventDanger12GetEventTypeEv,reversed,source/game/Events/EventDanger.cpp; 
 _ZNK12CEventDanger16GetEventPriorityEv,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF5C; event danger quirks per worker; host tests pass; device A/B pending
 _ZNK12CEventDanger11GetLifeTimeEv,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF64; event danger quirks per worker; host tests pass; device A/B pending
 _ZNK12CEventDanger13CloneEditableEv,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF6C; event danger quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager7ServiceEi,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46B02C; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager28UpdateAmbienceTrackAndVolumeEv,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46B2FC; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager18StartTrackPlaybackEv,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BB18; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager13CheckForPauseEv,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BB74; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager5ResetEv,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BC00; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager17StopAmbienceTrackEv,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BC18; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager21IsAmbienceTrackActiveEv,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BC38; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager22GetAmbienceTrackStatusEv,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BC48; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager21IsAmbienceRadioActiveEv,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BC74; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager31PlaySpecialMissionAmbienceTrackEi,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BC84; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager31StopSpecialMissionAmbienceTrackEv,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x46BC8C; ambience track manager quirks per worker; host tests pass; device A/B pending
+_ZN23CAEAmbienceTrackManager10InitialiseEi,reversed,source/game/Audio/AEAmbienceTrackManager.cpp; arm64 disasm 0x558F44; ambience track manager quirks per worker; host tests pass; device A/B pending

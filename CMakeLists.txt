@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEAmbienceTrackManager.cpp
     source/game/Events/EventDanger.cpp
     source/game/Events/EventGotKnockedOverByCar.cpp
     source/game/Events/EventStuckInAir.cpp
@@ -367,6 +368,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_ambience_track_manager tests/test_ae_ambience_track_manager.cpp)
+    target_link_libraries(test_ae_ambience_track_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_ambience_track_manager COMMAND test_ae_ambience_track_manager)
     add_executable(test_event_danger tests/test_event_danger.cpp)
     target_link_libraries(test_event_danger PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_danger COMMAND test_event_danger)
