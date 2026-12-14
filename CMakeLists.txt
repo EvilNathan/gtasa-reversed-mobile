@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/ES2Shader.cpp
     source/game/Task/TaskComplexFacial.cpp
     source/game/Task/TaskComplexKillCriminal.cpp
     source/game/Task/TaskSimpleJump.cpp
@@ -294,6 +295,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_es2_shader tests/test_es2_shader.cpp)
+    target_link_libraries(test_es2_shader PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_es2_shader COMMAND test_es2_shader)
     add_executable(test_task_complex_facial tests/test_task_complex_facial.cpp)
     target_link_libraries(test_task_complex_facial PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_facial COMMAND test_task_complex_facial)

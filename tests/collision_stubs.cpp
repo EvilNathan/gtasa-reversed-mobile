@@ -7573,3 +7573,49 @@ extern "C" __attribute__((weak)) void* stub_kcr__2(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_kcr__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_fac_ batch (not yet reversed).
+
+// Weak externals for stub_es2_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_es2__0(void*,void*,void*,void*,void*,void*) asm("_Z11OS_DebugOutPKc");
+extern "C" __attribute__((weak)) void* stub_es2__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__1(void*,void*,void*,void*,void*,void*) asm("_Z14RQ_CheckThreadv");
+extern "C" __attribute__((weak)) void* stub_es2__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__2(void*,void*,void*,void*,void*,void*) asm("_ZN16ES2VectorBinding5ApplyEj");
+extern "C" __attribute__((weak)) void* stub_es2__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__3(void*,void*,void*,void*,void*,void*) asm("_ZneRK8RQMatrixS1_");
+extern "C" __attribute__((weak)) void* stub_es2__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__4(void*,void*,void*,void*,void*,void*) asm("glAttachShader");
+extern "C" __attribute__((weak)) void* stub_es2__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__5(void*,void*,void*,void*,void*,void*) asm("glBindAttribLocation");
+extern "C" __attribute__((weak)) void* stub_es2__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__6(void*,void*,void*,void*,void*,void*) asm("glCompileShader");
+extern "C" __attribute__((weak)) void* stub_es2__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__7(void*,void*,void*,void*,void*,void*) asm("glCreateProgram");
+extern "C" __attribute__((weak)) void* stub_es2__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__8(void*,void*,void*,void*,void*,void*) asm("glCreateShader");
+extern "C" __attribute__((weak)) void* stub_es2__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__9(void*,void*,void*,void*,void*,void*) asm("glDeleteProgram");
+extern "C" __attribute__((weak)) void* stub_es2__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__10(void*,void*,void*,void*,void*,void*) asm("glDeleteShader");
+extern "C" __attribute__((weak)) void* stub_es2__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__11(void*,void*,void*,void*,void*,void*) asm("glGetProgramiv");
+extern "C" __attribute__((weak)) void* stub_es2__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__12(void*,void*,void*,void*,void*,void*) asm("glGetShaderInfoLog");
+extern "C" __attribute__((weak)) void* stub_es2__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__13(void*,void*,void*,void*,void*,void*) asm("glGetShaderiv");
+extern "C" __attribute__((weak)) void* stub_es2__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__14(void*,void*,void*,void*,void*,void*) asm("glGetUniformLocation");
+extern "C" __attribute__((weak)) void* stub_es2__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__15(void*,void*,void*,void*,void*,void*) asm("glLinkProgram");
+extern "C" __attribute__((weak)) void* stub_es2__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__16(void*,void*,void*,void*,void*,void*) asm("glShaderSource");
+extern "C" __attribute__((weak)) void* stub_es2__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__17(void*,void*,void*,void*,void*,void*) asm("glUniform1i");
+extern "C" __attribute__((weak)) void* stub_es2__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__18(void*,void*,void*,void*,void*,void*) asm("glUseProgram");
+extern "C" __attribute__((weak)) void* stub_es2__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__19(void*,void*,void*,void*,void*,void*) asm("pixelShaders");
+extern "C" __attribute__((weak)) void* stub_es2__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_es2__20(void*,void*,void*,void*,void*,void*) asm("vertexShaders");
+extern "C" __attribute__((weak)) void* stub_es2__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_es2b_ batch (not yet reversed).

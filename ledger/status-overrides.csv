@@ -8061,3 +8061,16 @@ _ZN18CTaskComplexFacial7StopAllEv,reversed,source/game/Task/TaskComplexFacial.cp
 _ZNK18CTaskComplexFacial5CloneEv,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x661A54; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZNK18CTaskComplexFacial11GetTaskTypeEv,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x661AD4; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN18CTaskComplexFacial9SerializeEv,reversed,source/game/Task/TaskComplexFacial.cpp; arm64 disasm 0x661ADC; CTaskComplexFacial 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2Shader12CheckCompileEjjPKc,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x2616A0; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2Shader22InitializeAfterCompileEv,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x2617E4; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2Shader9SetActiveEv,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x261B24; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2ShaderD1Ev,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x261B6C; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2ShaderD2Ev,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x261B6C; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2ShaderD0Ev,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x261BE8; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2Shader5BuildEPKcS1_,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x261C60; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2Shader17SetVectorConstantE24RQShaderVectorConstantIDPKfi,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x262178; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2Shader17SetColorAttributeEPKf,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x262350; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2Shader17SetMatrixConstantE24RQShaderMatrixConstantIDPKf,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x26236C; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2Shader16SetBonesConstantEiPKf,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x2623F0; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2Shader6SelectEv,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x262590; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9ES2ShaderC2Ev,reversed,source/game/Renderer/ES2Shader.cpp; arm64 disasm 0x263350; ES2Shader 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
