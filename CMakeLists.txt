@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexEvasiveDiveAndGetUp.cpp
     source/game/Task/TaskComplexPlayHandSignalAnim.cpp
     source/game/Task/TaskComplexBeInGroup.cpp
     source/game/Peds/OctTree.cpp
@@ -240,6 +241,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_evasive_dive_and_get_up tests/test_task_complex_evasive_dive_and_get_up.cpp)
+    target_link_libraries(test_task_complex_evasive_dive_and_get_up PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_evasive_dive_and_get_up COMMAND test_task_complex_evasive_dive_and_get_up)
     add_executable(test_task_complex_play_hand_signal_anim tests/test_task_complex_play_hand_signal_anim.cpp)
     target_link_libraries(test_task_complex_play_hand_signal_anim PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_play_hand_signal_anim COMMAND test_task_complex_play_hand_signal_anim)

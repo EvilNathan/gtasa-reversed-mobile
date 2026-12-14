@@ -7367,3 +7367,7 @@ extern "C" __attribute__((weak)) void* stub_big__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_big__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_phs_ batch (not yet reversed).
+
+// Weak externals for stub_ed_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ed__0(void*,void*,void*,void*,void*,void*) asm("_ZN16CTaskSimpleGetUpC1Ev");
+extern "C" __attribute__((weak)) void* stub_ed__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
