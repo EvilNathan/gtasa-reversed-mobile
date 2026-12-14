@@ -8235,3 +8235,16 @@ _ZN10CDirectory12WriteDirFileEPKc,reversed,source/game/Core/Directory.cpp; arm64
 _ZN10CDirectory8FindItemEPKc,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA2D4; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN10CDirectory8FindItemEPKcRjS2_,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA334; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN10CDirectory8FindItemEjRjS0_,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA3C8; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType4SaveEv,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5809E0; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType4LoadEv,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x580B20; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType10InitialiseEv,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0294; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType11LoadPedDataEv,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C02CC; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType8ShutdownEv,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C076C; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType11FindPedTypeEPc,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0790; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType10GetPedFlagEi,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C081C; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType23GetPedTypeAcquaintancesEi,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0A14; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType23GetPedTypeAcquaintancesEii,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0A30; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType24SetPedTypeAsAcquaintanceEiij,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0A50; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType26ClearPedTypeAsAcquaintanceEiij,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0B3C; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType25ClearPedTypeAcquaintancesEii,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0B70; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN8CPedType39PoliceDontCareAboutCrimesAgainstPedTypeEi,reversed,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0B90; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending

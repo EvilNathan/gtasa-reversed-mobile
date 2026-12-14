@@ -11572,8 +11572,8 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x580890,164,_ZN6CStats4LoadEv,CStats::Load(),CStats,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Core/Stats.cpp; arm64 disasm 0x580890; quirks kept (GetFavoriteRadioStationList always 0, ConvertToMins magic-division, Save folds 176 into 177); host tests pass; device A/B pending"
 0x580934,120,_ZN10CSetPieces4SaveEv,CSetPieces::Save(),CSetPieces,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x5809AC,52,_ZN10CSetPieces4LoadEv,CSetPieces::Load(),CSetPieces,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x5809E0,320,_ZN8CPedType4SaveEv,CPedType::Save(),CPedType,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x580B20,220,_ZN8CPedType4LoadEv,CPedType::Load(),CPedType,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
+0x5809E0,320,_ZN8CPedType4SaveEv,CPedType::Save(),CPedType,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5809E0; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x580B20,220,_ZN8CPedType4LoadEv,CPedType::Load(),CPedType,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x580B20; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 0x580BFC,132,_ZN11CTagManager4SaveEv,CTagManager::Save(),CTagManager,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x580BFC; host tests pass per worker; host tests pass; device A/B pending
 0x580C80,108,_ZN11CTagManager4LoadEv,CTagManager::Load(),CTagManager,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Core/TagManager.cpp; arm64 disasm 0x580C80; host tests pass per worker; host tests pass; device A/B pending
 0x580CEC,172,_ZN9CIplStore4SaveEv,CIplStore::Save(),CIplStore,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Buildings/IplStore.cpp; arm64 disasm 0x580CEC; quirks kept (slot baru ignore=true, GetIplName slot bebas alamat 0x10, binary IPL offset ditulis ulang in-place); host tests pass; device A/B pending"
@@ -12536,12 +12536,12 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5C0080,388,_ZN22CPedScriptedTaskRecord7ProcessEv,CPedScriptedTaskRecord::Process(),CPedScriptedTaskRecord,Ped,game,unmapped,,Peds/PedTaskRecord.cpp,
 0x5C0204,80,_ZN22CPedScriptedTaskRecord9GetStatusEPK4CPedi,"CPedScriptedTaskRecord::GetStatus(CPed const*, int)",CPedScriptedTaskRecord,Ped,game,unmapped,,Peds/PedTaskRecord.cpp,
 0x5C0254,64,_ZN22CPedScriptedTaskRecord9GetStatusEPK4CPed,CPedScriptedTaskRecord::GetStatus(CPed const*),CPedScriptedTaskRecord,Ped,game,unmapped,,Peds/PedTaskRecord.cpp,
-0x5C0294,56,_ZN8CPedType10InitialiseEv,CPedType::Initialise(),CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
-0x5C02CC,1184,_ZN8CPedType11LoadPedDataEv,CPedType::LoadPedData(),CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
-0x5C076C,28,_ZN8CPedType8ShutdownEv,CPedType::Shutdown(),CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
+0x5C0294,56,_ZN8CPedType10InitialiseEv,CPedType::Initialise(),CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0294; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5C02CC,1184,_ZN8CPedType11LoadPedDataEv,CPedType::LoadPedData(),CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C02CC; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5C076C,28,_ZN8CPedType8ShutdownEv,CPedType::Shutdown(),CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C076C; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 0x5C0788,8,_ZN13CAcquaintance16SetAcquaintancesEij,"CAcquaintance::SetAcquaintances(int, unsigned int)",CAcquaintance,Ped,game,unmapped,,Peds/PedType.cpp,
-0x5C0790,140,_ZN8CPedType11FindPedTypeEPc,CPedType::FindPedType(char*),CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
-0x5C081C,20,_ZN8CPedType10GetPedFlagEi,CPedType::GetPedFlag(int),CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
+0x5C0790,140,_ZN8CPedType11FindPedTypeEPc,CPedType::FindPedType(char*),CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0790; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5C081C,20,_ZN8CPedType10GetPedFlagEi,CPedType::GetPedFlag(int),CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C081C; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 0x5C0830,24,_ZN9CPedStats8ShutdownEv,CPedStats::Shutdown(),CPedStats,Ped,game,unmapped,,Peds/PedType.cpp,
 0x5C0848,92,_ZN9CPedStats14GetPedStatInfoEPc,CPedStats::GetPedStatInfo(char*),CPedStats,Ped,game,unmapped,,Peds/PedType.cpp,
 0x5C08A4,96,_ZN9CPedStats14GetPedStatTypeEPc,CPedStats::GetPedStatType(char*),CPedStats,Ped,game,unmapped,,Peds/PedType.cpp,
@@ -12550,12 +12550,12 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5C0948,168,_ZN13CAcquaintance17SetAsAcquaintanceEij,"CAcquaintance::SetAsAcquaintance(int, unsigned int)",CAcquaintance,Ped,game,unmapped,,Peds/PedType.cpp,
 0x5C09F0,28,_ZN13CAcquaintance19ClearAsAcquaintanceEij,"CAcquaintance::ClearAsAcquaintance(int, unsigned int)",CAcquaintance,Ped,game,unmapped,,Peds/PedType.cpp,
 0x5C0A0C,8,_ZN13CAcquaintance18ClearAcquaintancesEi,CAcquaintance::ClearAcquaintances(int),CAcquaintance,Ped,game,unmapped,,Peds/PedType.cpp,
-0x5C0A14,28,_ZN8CPedType23GetPedTypeAcquaintancesEi,CPedType::GetPedTypeAcquaintances(int),CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
-0x5C0A30,32,_ZN8CPedType23GetPedTypeAcquaintancesEii,"CPedType::GetPedTypeAcquaintances(int, int)",CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
-0x5C0A50,236,_ZN8CPedType24SetPedTypeAsAcquaintanceEiij,"CPedType::SetPedTypeAsAcquaintance(int, int, unsigned int)",CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
-0x5C0B3C,52,_ZN8CPedType26ClearPedTypeAsAcquaintanceEiij,"CPedType::ClearPedTypeAsAcquaintance(int, int, unsigned int)",CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
-0x5C0B70,32,_ZN8CPedType25ClearPedTypeAcquaintancesEii,"CPedType::ClearPedTypeAcquaintances(int, int)",CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
-0x5C0B90,28,_ZN8CPedType39PoliceDontCareAboutCrimesAgainstPedTypeEi,CPedType::PoliceDontCareAboutCrimesAgainstPedType(int),CPedType,Ped,game,unmapped,,Peds/PedType.cpp,
+0x5C0A14,28,_ZN8CPedType23GetPedTypeAcquaintancesEi,CPedType::GetPedTypeAcquaintances(int),CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0A14; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5C0A30,32,_ZN8CPedType23GetPedTypeAcquaintancesEii,"CPedType::GetPedTypeAcquaintances(int, int)",CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0A30; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5C0A50,236,_ZN8CPedType24SetPedTypeAsAcquaintanceEiij,"CPedType::SetPedTypeAsAcquaintance(int, int, unsigned int)",CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0A50; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5C0B3C,52,_ZN8CPedType26ClearPedTypeAsAcquaintanceEiij,"CPedType::ClearPedTypeAsAcquaintance(int, int, unsigned int)",CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0B3C; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5C0B70,32,_ZN8CPedType25ClearPedTypeAcquaintancesEii,"CPedType::ClearPedTypeAcquaintances(int, int)",CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0B70; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5C0B90,28,_ZN8CPedType39PoliceDontCareAboutCrimesAgainstPedTypeEi,CPedType::PoliceDontCareAboutCrimesAgainstPedType(int),CPedType,Ped,game,reversed,,Peds/PedType.cpp,source/game/Peds/PedType.cpp; arm64 disasm 0x5C0B90; CPedType 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 0x5C0BAC,420,_ZN10CPlayerPedC1Eib,"CPlayerPed::CPlayerPed(int, bool)",CPlayerPed,Ped,game,reversed,,Peds/PlayerPed.cpp,"source/game/Peds/PlayerPed.cpp; arm64 disasm 0x5C0BAC; quirks kept (ClearAdrenaline keeps flag, tap same target clears lock-on); host tests pass; device A/B pending"
 0x5C0BAC,420,_ZN10CPlayerPedC2Eib,"CPlayerPed::CPlayerPed(int, bool)",CPlayerPed,Ped,game,reversed,,Peds/PlayerPed.cpp,"source/game/Peds/PlayerPed.cpp; arm64 disasm 0x5C0BAC; quirks kept (ClearAdrenaline keeps flag, tap same target clears lock-on); host tests pass; device A/B pending"
 0x5C0D50,428,_ZN10CPlayerPed15SetInitialStateEb,CPlayerPed::SetInitialState(bool),CPlayerPed,Ped,game,reversed,app/src/main/cpp/samp/game/playerped.cpp,Peds/PlayerPed.cpp,"source/game/Peds/PlayerPed.cpp; arm64 disasm 0x5C0D50; quirks kept (ClearAdrenaline keeps flag, tap same target clears lock-on); host tests pass; device A/B pending"
