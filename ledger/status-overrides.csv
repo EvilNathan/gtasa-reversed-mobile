@@ -8854,3 +8854,15 @@ _ZN16CStreamedScripts22StartNewStreamedScriptEi,reversed,source/game/Scripts/Str
 _ZN16CStreamedScripts30RemoveStreamedScriptFromMemoryEi,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FFACC; streamed scripts quirks per worker; host tests pass; device A/B pending
 _ZN16CStreamedScripts25GetStreamedScriptFilenameEt,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FFAFC; streamed scripts quirks per worker; host tests pass; device A/B pending
 _ZN16CStreamedScripts37GetStreamedScriptWithThisStartAddressEPh,reversed,source/game/Scripts/StreamedScripts.cpp; arm64 disasm 0x3FFB10; streamed scripts quirks per worker; host tests pass; device A/B pending
+_ZN21CTaskComplexWanderCopD2Ev,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x42DDAC; wander cop quirks per worker; host tests pass; device A/B pending
+_ZNK21CTaskComplexWanderCop13GetWanderTypeEv,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x42DEE0; wander cop quirks per worker; host tests pass; device A/B pending
+_ZNK21CTaskComplexWanderCop18ShouldPursuePlayerEP4CPed,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63A1D4; wander cop quirks per worker; host tests pass; device A/B pending
+_ZN21CTaskComplexWanderCop18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63A240; wander cop quirks per worker; host tests pass; device A/B pending
+_ZN21CTaskComplexWanderCop17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63A384; wander cop quirks per worker; host tests pass; device A/B pending
+_ZN21CTaskComplexWanderCop14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63A4D8; wander cop quirks per worker; host tests pass; device A/B pending
+_ZN21CTaskComplexWanderCop12ScanForStuffEP4CPed,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63A614; wander cop quirks per worker; host tests pass; device A/B pending
+_ZN21CTaskComplexWanderCop16LookForCarAlarmsEP4CPed,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63A75C; wander cop quirks per worker; host tests pass; device A/B pending
+_ZN21CTaskComplexWanderCop20LookForStolenCopCarsEP4CPed,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63A850; wander cop quirks per worker; host tests pass; device A/B pending
+_ZN21CTaskComplexWanderCop16LookForCriminalsEP4CPed,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63A8B0; wander cop quirks per worker; host tests pass; device A/B pending
+_ZN21CTaskComplexWanderCopD0Ev,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63E5FC; wander cop quirks per worker; host tests pass; device A/B pending
+_ZNK21CTaskComplexWanderCop5CloneEv,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63E648; wander cop quirks per worker; host tests pass; device A/B pending

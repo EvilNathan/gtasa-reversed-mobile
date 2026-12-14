@@ -7789,3 +7789,13 @@ extern "C" __attribute__((weak)) void* stub_wbtn__0(void*,void*,void*,void*,void
 // Weak externals for stub_wrt_ batch (not yet reversed).
 
 // Weak externals for stub_strs_ batch (not yet reversed).
+
+// Weak externals for stub_wcop_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wcop__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventPedToFleeC1EP4CPed");
+extern "C" __attribute__((weak)) void* stub_wcop__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wcop__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventPedToFleeD1Ev");
+extern "C" __attribute__((weak)) void* stub_wcop__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wcop__2(void*,void*,void*,void*,void*,void*) asm("_ZN16CEventPedToChaseC1EP4CPed");
+extern "C" __attribute__((weak)) void* stub_wcop__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wcop__3(void*,void*,void*,void*,void*,void*) asm("_ZN16CEventPedToChaseD1Ev");
+extern "C" __attribute__((weak)) void* stub_wcop__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
