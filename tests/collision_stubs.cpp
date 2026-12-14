@@ -5771,10 +5771,6 @@ extern "C" __attribute__((weak)) void* stub_cloth__39(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_cloth__39(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cloth__40(void*,void*,void*,void*,void*,void*) asm("RwV3dNormalize");
 extern "C" __attribute__((weak)) void* stub_cloth__40(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cloth__41(void*,void*,void*,void*,void*,void*) asm("_ZN10CDirectory4InitEiPv");
-extern "C" __attribute__((weak)) void* stub_cloth__41(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cloth__42(void*,void*,void*,void*,void*,void*) asm("_ZN10CDirectory8FindItemEjRjS0_");
-extern "C" __attribute__((weak)) void* stub_cloth__42(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cloth__43(void*,void*,void*,void*,void*,void*) asm("_ZN12COctTreeBase11FillPaletteEPh");
 extern "C" __attribute__((weak)) void* stub_cloth__43(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cloth__44(void*,void*,void*,void*,void*,void*) asm("_ZN12COctTreeBase14ReduceBranchesEi");
@@ -7647,3 +7643,5 @@ extern "C" __attribute__((weak)) void* stub_aepl__2(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_aepl__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_aepl2_ batch (not yet reversed).
+
+// Weak externals for stub_dir_ batch (not yet reversed).

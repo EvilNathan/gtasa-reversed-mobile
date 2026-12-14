@@ -9445,19 +9445,19 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4CA0A4,4,_ZN6CDebug22DebugDisplayTextBufferEv,CDebug::DebugDisplayTextBuffer(),CDebug,Core/Math,game,unmapped,,Core/Debug.cpp,
 0x4CA0A8,8,_Z16GetReturnAddressv,GetReturnAddress(),,Core/Math,game,unmapped,,Core/Debug.cpp,
 0x4CA0B0,8,_Z15GetStackPointerv,GetStackPointer(),,Core/Math,game,unmapped,,Core/Debug.cpp,
-0x4CA0B8,8,_ZN10CDirectoryC1Ev,CDirectory::CDirectory(),CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA0B8,8,_ZN10CDirectoryC2Ev,CDirectory::CDirectory(),CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA0C0,72,_ZN10CDirectoryC1Ei,CDirectory::CDirectory(int),CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA0C0,72,_ZN10CDirectoryC2Ei,CDirectory::CDirectory(int),CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA108,28,_ZN10CDirectoryD1Ev,CDirectory::~CDirectory(),CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA108,28,_ZN10CDirectoryD2Ev,CDirectory::~CDirectory(),CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA124,16,_ZN10CDirectory4InitEiPv,"CDirectory::Init(int, void*)",CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA134,64,_ZN10CDirectory7AddItemERKNS_13DirectoryInfoE,CDirectory::AddItem(CDirectory::DirectoryInfo const&),CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA174,260,_ZN10CDirectory11ReadDirFileEPKc,CDirectory::ReadDirFile(char const*),CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA278,92,_ZN10CDirectory12WriteDirFileEPKc,CDirectory::WriteDirFile(char const*),CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA2D4,96,_ZN10CDirectory8FindItemEPKc,CDirectory::FindItem(char const*),CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA334,148,_ZN10CDirectory8FindItemEPKcRjS2_,"CDirectory::FindItem(char const*, unsigned int&, unsigned int&)",CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
-0x4CA3C8,160,_ZN10CDirectory8FindItemEjRjS0_,"CDirectory::FindItem(unsigned int, unsigned int&, unsigned int&)",CDirectory,Core/Math,game,unmapped,,Core/Directory.cpp,
+0x4CA0B8,8,_ZN10CDirectoryC1Ev,CDirectory::CDirectory(),CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA0B8; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA0B8,8,_ZN10CDirectoryC2Ev,CDirectory::CDirectory(),CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA0B8; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA0C0,72,_ZN10CDirectoryC1Ei,CDirectory::CDirectory(int),CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA0C0; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA0C0,72,_ZN10CDirectoryC2Ei,CDirectory::CDirectory(int),CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA0C0; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA108,28,_ZN10CDirectoryD1Ev,CDirectory::~CDirectory(),CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA108; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA108,28,_ZN10CDirectoryD2Ev,CDirectory::~CDirectory(),CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA108; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA124,16,_ZN10CDirectory4InitEiPv,"CDirectory::Init(int, void*)",CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA124; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA134,64,_ZN10CDirectory7AddItemERKNS_13DirectoryInfoE,CDirectory::AddItem(CDirectory::DirectoryInfo const&),CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA134; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA174,260,_ZN10CDirectory11ReadDirFileEPKc,CDirectory::ReadDirFile(char const*),CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA174; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA278,92,_ZN10CDirectory12WriteDirFileEPKc,CDirectory::WriteDirFile(char const*),CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA278; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA2D4,96,_ZN10CDirectory8FindItemEPKc,CDirectory::FindItem(char const*),CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA2D4; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA334,148,_ZN10CDirectory8FindItemEPKcRjS2_,"CDirectory::FindItem(char const*, unsigned int&, unsigned int&)",CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA334; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+0x4CA3C8,160,_ZN10CDirectory8FindItemEjRjS0_,"CDirectory::FindItem(unsigned int, unsigned int&, unsigned int&)",CDirectory,Core/Math,game,reversed,,Core/Directory.cpp,source/game/Core/Directory.cpp; arm64 disasm 0x4CA3C8; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 0x4CA468,68,_ZN6CDummyC1Ev,CDummy::CDummy(),CDummy,Core/Math,game,unmapped,,Core/Dummy.cpp,
 0x4CA468,68,_ZN6CDummyC2Ev,CDummy::CDummy(),CDummy,Core/Math,game,unmapped,,Core/Dummy.cpp,
 0x4CA4AC,4,_ZN6CDummyD1Ev,CDummy::~CDummy(),CDummy,Core/Math,game,unmapped,,Core/Dummy.cpp,

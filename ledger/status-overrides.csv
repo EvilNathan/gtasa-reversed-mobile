@@ -8222,3 +8222,16 @@ _ZN27CAEPedlessSpeechAudioEntity17GetAllocatedVoiceEv,reversed,source/game/Audio
 _ZN27CAEPedlessSpeechAudioEntity21WillPedChatAboutTopicEs,reversed,source/game/Audio/AEPedlessSpeechAudioEntity.cpp; arm64 disasm 0x4798A0; CAEPedlessSpeechAudioEntity 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN27CAEPedlessSpeechAudioEntity10GetPedTypeEv,reversed,source/game/Audio/AEPedlessSpeechAudioEntity.cpp; arm64 disasm 0x4798A8; CAEPedlessSpeechAudioEntity 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN27CAEPedlessSpeechAudioEntity19IsPedFemaleForAudioEv,reversed,source/game/Audio/AEPedlessSpeechAudioEntity.cpp; arm64 disasm 0x4798B0; CAEPedlessSpeechAudioEntity 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectoryC1Ev,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA0B8; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectoryC2Ev,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA0B8; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectoryC1Ei,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA0C0; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectoryC2Ei,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA0C0; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectoryD1Ev,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA108; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectoryD2Ev,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA108; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectory4InitEiPv,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA124; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectory7AddItemERKNS_13DirectoryInfoE,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA134; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectory11ReadDirFileEPKc,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA174; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectory12WriteDirFileEPKc,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA278; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectory8FindItemEPKc,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA2D4; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectory8FindItemEPKcRjS2_,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA334; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CDirectory8FindItemEjRjS0_,reversed,source/game/Core/Directory.cpp; arm64 disasm 0x4CA3C8; CDirectory 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
