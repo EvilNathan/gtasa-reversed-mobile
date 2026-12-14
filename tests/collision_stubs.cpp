@@ -7799,3 +7799,17 @@ extern "C" __attribute__((weak)) void* stub_wcop__2(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_wcop__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wcop__3(void*,void*,void*,void*,void*,void*) asm("_ZN16CEventPedToChaseD1Ev");
 extern "C" __attribute__((weak)) void* stub_wcop__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_tl_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_tl__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CShinyTexts11RegisterOneE7CVectorS0_S0_S0_ffffffffhhhhf");
+extern "C" __attribute__((weak)) void* stub_tl__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tl__1(void*,void*,void*,void*,void*,void*) asm("_ZN13CBrightLights11RegisterOneE7CVectorS0_S0_S0_hhhh");
+extern "C" __attribute__((weak)) void* stub_tl__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tl__2(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather23TrafficLightsBrightnessE");
+extern "C" __attribute__((weak)) void* stub_tl__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tl__3(void*,void*,void*,void*,void*,void*) asm("aTrafficLightColoursB");
+extern "C" __attribute__((weak)) void* stub_tl__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tl__4(void*,void*,void*,void*,void*,void*) asm("aTrafficLightColoursG");
+extern "C" __attribute__((weak)) void* stub_tl__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_tl__5(void*,void*,void*,void*,void*,void*) asm("aTrafficLightColoursR");
+extern "C" __attribute__((weak)) void* stub_tl__5(void*,void*,void*,void*,void*,void*) { return nullptr; }

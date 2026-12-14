@@ -8866,3 +8866,15 @@ _ZN21CTaskComplexWanderCop20LookForStolenCopCarsEP4CPed,reversed,source/game/Tas
 _ZN21CTaskComplexWanderCop16LookForCriminalsEP4CPed,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63A8B0; wander cop quirks per worker; host tests pass; device A/B pending
 _ZN21CTaskComplexWanderCopD0Ev,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63E5FC; wander cop quirks per worker; host tests pass; device A/B pending
 _ZNK21CTaskComplexWanderCop5CloneEv,reversed,source/game/Task/TaskComplexWanderCop.cpp; arm64 disasm 0x63E648; wander cop quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights21ShouldCarStopForLightEP8CVehicleb,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x4323E4; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights13LightForCars1Ev,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x4329CC; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights13LightForCars2Ev,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x432A38; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights20LightForCars1_VisualEv,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x432ABC; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights20LightForCars2_VisualEv,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x432B50; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights12LightForPedsEv,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x432BFC; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights18DisplayActualLightEP7CEntity,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x432C2C; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights20FindTrafficLightTypeEP7CEntity,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x433784; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights22ShouldCarStopForBridgeEP8CVehicle,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x43384C; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights35FindTrafficLightTypeFromOrientationEf,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x433910; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights34FindOrientationForTrafficLightTypeEP7CEntity,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x43395C; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN14CTrafficLights16IsMITrafficLightEi,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x4339E4; traffic lights quirks per worker; host tests pass; device A/B pending
