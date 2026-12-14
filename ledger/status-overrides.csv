@@ -8019,3 +8019,17 @@ _ZN24CTaskSimpleGoToPointFine12SetTargetPosE7CVector,reversed,source/game/Task/T
 _ZN24CTaskSimpleGoToPointFine12SetMoveRatioEf,reversed,source/game/Task/TaskSimpleGoToPointFine.cpp; arm64 disasm 0x62B798; CTaskSimpleGoToPointFine 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZNK24CTaskSimpleGoToPointFine5CloneEv,reversed,source/game/Task/TaskSimpleGoToPointFine.cpp; arm64 disasm 0x631140; CTaskSimpleGoToPointFine 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZNK24CTaskSimpleGoToPointFine11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleGoToPointFine.cpp; arm64 disasm 0x6311B4; CTaskSimpleGoToPointFine 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJumpC1Eb,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x646B90; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJumpC2Eb,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x646B90; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJumpD1Ev,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x646BD8; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJumpD2Ev,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x646BD8; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJumpD0Ev,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x646C30; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJump13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x646C90; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJump10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x646CBC; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJump13HasPedHitHeadEP4CPed,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x646E74; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJump6LaunchEP4CPed,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x647078; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJump15StartLaunchAnimEP4CPed,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x64746C; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJump18FinishAnimLaunchCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x647658; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK15CTaskSimpleJump5CloneEv,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x64D610; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK15CTaskSimpleJump11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x64D678; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN15CTaskSimpleJump9SerializeEv,reversed,source/game/Task/TaskSimpleJump.cpp; arm64 disasm 0x64D680; CTaskSimpleJump 14/14 worker; quirk detail di kode; host tests pass; device A/B pending

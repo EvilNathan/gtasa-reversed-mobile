@@ -7561,3 +7561,5 @@ extern "C" __attribute__((weak)) void* stub_gpf__2(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_gpf__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gpf__3(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleGoToD2Ev");
 extern "C" __attribute__((weak)) void* stub_gpf__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_jmp_ batch (not yet reversed).

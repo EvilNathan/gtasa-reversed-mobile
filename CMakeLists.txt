@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleJump.cpp
     source/game/Task/TaskSimpleGoToPointFine.cpp
     source/game/Task/TaskComplexFleePoint.cpp
     source/game/Task/TaskComplexShuffleSeats.cpp
@@ -291,6 +292,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_jump tests/test_task_simple_jump.cpp)
+    target_link_libraries(test_task_simple_jump PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_jump COMMAND test_task_simple_jump)
     add_executable(test_task_simple_go_to_point_fine tests/test_task_simple_go_to_point_fine.cpp)
     target_link_libraries(test_task_simple_go_to_point_fine PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_go_to_point_fine COMMAND test_task_simple_go_to_point_fine)
