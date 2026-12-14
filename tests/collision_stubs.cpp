@@ -6431,8 +6431,6 @@ extern "C" __attribute__((weak)) void* stub_game__72(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_game__72(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__73(void*,void*,void*,void*,void*,void*) asm("_ZN16IKChainManager_c5ResetEv");
 extern "C" __attribute__((weak)) void* stub_game__73(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__74(void*,void*,void*,void*,void*,void*) asm("_ZN16cHandlingDataMgr16LoadHandlingDataEv");
-extern "C" __attribute__((weak)) void* stub_game__74(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__75(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c4ExitEv");
 extern "C" __attribute__((weak)) void* stub_game__75(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__76(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c4InitEv");
@@ -7831,3 +7829,13 @@ extern "C" __attribute__((weak)) void* stub_aeatm__6(void*,void*,void*,void*,voi
 // Weak externals for stub_aewd_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_aewd__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEDataStream18GetCurrentPositionEv");
 extern "C" __attribute__((weak)) void* stub_aewd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_hdm_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_hdm__0(void*,void*,void*,void*,void*,void*) asm("VehicleNames");
+extern "C" __attribute__((weak)) void* stub_hdm__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hdm__1(void*,void*,void*,void*,void*,void*) asm("_ZN13cTransmission14InitGearRatiosEv");
+extern "C" __attribute__((weak)) void* stub_hdm__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_hdm__2(void*,void*,void*,void*,void*,void*) asm("_ZN13cTransmissionC1Ev");
+extern "C" __attribute__((weak)) void* stub_hdm__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_hdm2_ batch (not yet reversed).

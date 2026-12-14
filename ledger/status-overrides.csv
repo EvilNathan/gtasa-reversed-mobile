@@ -9022,3 +9022,15 @@ _ZN14CAEWaveDecoder17GetStreamLengthMsEv,reversed,source/game/Audio/AEWaveDecode
 _ZN14CAEWaveDecoder19GetStreamPlayTimeMsEv,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497474; wave decoder quirks per worker; host tests pass; device A/B pending
 _ZN14CAEWaveDecoder9SetCursorEm,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x4974D0; wave decoder quirks per worker; host tests pass; device A/B pending
 _ZN14CAEWaveDecoder11GetStreamIDEv,reversed,source/game/Audio/AEWaveDecoder.cpp; arm64 disasm 0x497528; wave decoder quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgr10InitialiseEv,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x55D3D8; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgr16LoadHandlingDataEv,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x55F898; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgr13FindExactWordEPcS0_ii,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x693260; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgrC1Ev,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x69332C; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgrC2Ev,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x69332C; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgr13GetHandlingIdEPKc,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x693378; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgr23ConvertDataToWorldUnitsEP13tHandlingData,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x6933D0; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgr22ConvertDataToGameUnitsEP13tHandlingData,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x69343C; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgr27ConvertBikeDataToWorldUnitsEP17tBikeHandlingData,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x693608; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgr26ConvertBikeDataToGameUnitsEP17tBikeHandlingData,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x69368C; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgr16GetFlyingPointerEh,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x69370C; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN16cHandlingDataMgr14GetBoatPointerEh,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x693738; handling data mgr quirks per worker; host tests pass; device A/B pending
