@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexGotoDoorAndOpen.cpp
     source/game/Task/TaskGoToVehicleAndLean.cpp
     source/game/Task/TaskComplexGangFollower.cpp
     source/game/Task/TaskSimpleCarFallOut.cpp
@@ -342,6 +343,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_goto_door_and_open tests/test_task_complex_goto_door_and_open.cpp)
+    target_link_libraries(test_task_complex_goto_door_and_open PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_goto_door_and_open COMMAND test_task_complex_goto_door_and_open)
     add_executable(test_task_go_to_vehicle_and_lean tests/test_task_go_to_vehicle_and_lean.cpp)
     target_link_libraries(test_task_go_to_vehicle_and_lean PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_go_to_vehicle_and_lean COMMAND test_task_go_to_vehicle_and_lean)

@@ -8690,3 +8690,16 @@ _ZN23CTaskGoToVehicleAndLean13CalcTargetPosEP4CPed,reversed,source/game/Task/Tas
 _ZN23CTaskGoToVehicleAndLean14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x62EB28; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK23CTaskGoToVehicleAndLean5CloneEv,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x6312D4; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK23CTaskGoToVehicleAndLean11GetTaskTypeEv,reversed,source/game/Task/TaskGoToVehicleAndLean.cpp; arm64 disasm 0x631340; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpenC1EP7CObject,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63CC1C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpenC2EP7CObject,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63CC1C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpenC1ERK7CVectorS2_,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63CC84; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpenC2ERK7CVectorS2_,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63CC84; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpenD1Ev,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63CD00; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpenD2Ev,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63CD00; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpenD0Ev,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63CD40; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpen13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63CD88; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK27CTaskComplexGotoDoorAndOpen5CloneEv,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63CDA8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpen18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63CE84; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpen17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63D10C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexGotoDoorAndOpen14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x63D248; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK27CTaskComplexGotoDoorAndOpen11GetTaskTypeEv,reversed,source/game/Task/TaskComplexGotoDoorAndOpen.cpp; arm64 disasm 0x6403F8; host tests pass; device A/B pending; host tests pass; device A/B pending
