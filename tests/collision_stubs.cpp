@@ -7259,3 +7259,7 @@ extern "C" __attribute__((weak)) void* stub_cov__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_cov__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*,void*) asm("_ZN8CPtrList14IsMemberOfListEPv");
 extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_swr_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_swr__0(void*,void*,void*,void*,void*,void*) asm("_ZN6CRopes18FindCoorsAlongRopeEjfP7CVectorS1_");
+extern "C" __attribute__((weak)) void* stub_swr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
