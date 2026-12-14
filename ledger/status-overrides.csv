@@ -8729,3 +8729,16 @@ _ZN16CTaskComplexJump14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskCompl
 _ZNK16CTaskComplexJump5CloneEv,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x64D73C; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK16CTaskComplexJump11GetTaskTypeEv,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x64D798; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN16CTaskComplexJump9SerializeEv,reversed,source/game/Task/TaskComplexJump.cpp; arm64 disasm 0x64D7A0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCoupleC1EP4CPedhhhf,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x651CA8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCoupleC2EP4CPedhhhf,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x651CA8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCoupleD1Ev,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x651D40; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCoupleD2Ev,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x651D40; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCoupleD0Ev,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x651D80; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCouple13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x651DC8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCouple10AbortArmIKEP4CPed,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x651EEC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCouple17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x651F78; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCouple18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x652138; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCouple14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x652144; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskComplexBeInCouple14GetPartnerSideEP4CPed,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x652768; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK22CTaskComplexBeInCouple5CloneEv,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x652E04; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK22CTaskComplexBeInCouple11GetTaskTypeEv,reversed,source/game/Task/TaskComplexBeInCouple.cpp; arm64 disasm 0x652E88; host tests pass; device A/B pending; host tests pass; device A/B pending
