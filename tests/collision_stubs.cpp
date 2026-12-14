@@ -7553,3 +7553,5 @@ extern "C" __attribute__((weak)) void* stub_upa__2(void*,void*,void*,void*,void*
 // Weak externals for stub_ump_ batch (not yet reversed).
 
 // Weak externals for stub_lcpw_ batch (not yet reversed).
+
+// Weak externals for stub_ss_ batch (not yet reversed).
