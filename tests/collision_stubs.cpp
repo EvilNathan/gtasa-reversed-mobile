@@ -7237,3 +7237,9 @@ extern "C" __attribute__((weak)) void* stub_ic__1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ic__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ic__2(void*,void*,void*,void*,void*,void*) asm("_ZN18CInterestingEvents26InvalidateNonVisibleEventsEv");
 extern "C" __attribute__((weak)) void* stub_ic__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gcd_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_gcd__0(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskComplexFollowPointRouteC1EiRK11CPointRouteiiffbbb");
+extern "C" __attribute__((weak)) void* stub_gcd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gcd__1(void*,void*,void*,void*,void*,void*) asm("_ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUseC1EP8CVehicleiRK7CVectori");
+extern "C" __attribute__((weak)) void* stub_gcd__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
