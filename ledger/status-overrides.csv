@@ -7529,3 +7529,17 @@ _ZN13CAEMP3Decoder17GetStreamLengthMsEv,reversed,source/game/Audio/AEMP3Decoder.
 _ZN13CAEMP3Decoder19GetStreamPlayTimeMsEv,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x33953C; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN13CAEMP3Decoder9SetCursorEm,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x339554; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN13CAEMP3Decoder11GetStreamIDEv,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x3395C4; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLookC1EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x3815DC; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLookC2EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x3815DC; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook6UpdateEv,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x381654; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook9IsTouchedEP9CVector2D,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x3818A4; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook14OnInitialTouchEv,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x3819EC; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook15OnReleasedTouchEv,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x381AC8; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook15GetWidgetValue2EPfS0_,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x381BC4; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook14IsPinchZoomingEP9CVector2D,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x381C08; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook10IsHeldDownEv,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x381C7C; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook12IsSwipedLeftEv,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x381D34; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook13IsSwipedRightEv,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x381D98; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook12DrawHelpIconEPKcfffi,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x381DFC; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLookD0Ev,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x381E70; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN17CWidgetRegionLook7GetNameEv,reversed,source/game/HUD/WidgetRegionLook.cpp; arm64 disasm 0x381E94; CWidgetRegionLook 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
