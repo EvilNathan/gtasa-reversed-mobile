@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexInvestigateDeadPed.cpp
     source/game/Task/TaskComplexFollowLeaderInFormation.cpp
     source/game/Task/TaskComplexBeInCouple.cpp
     source/game/Task/TaskComplexJump.cpp
@@ -347,6 +348,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_investigate_dead_ped tests/test_task_complex_investigate_dead_ped.cpp)
+    target_link_libraries(test_task_complex_investigate_dead_ped PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_investigate_dead_ped COMMAND test_task_complex_investigate_dead_ped)
     add_executable(test_task_complex_follow_leader_in_formation tests/test_task_complex_follow_leader_in_formation.cpp)
     target_link_libraries(test_task_complex_follow_leader_in_formation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_follow_leader_in_formation COMMAND test_task_complex_follow_leader_in_formation)
