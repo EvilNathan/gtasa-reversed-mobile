@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Fx/FxList.cpp
     source/game/Control/ScriptsForBrains.cpp
     source/game/Vehicles/Trailer.cpp
     source/game/Task/TaskComplexMedicTreatInjuredPed.cpp
@@ -214,6 +215,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_fx_list tests/test_fx_list.cpp)
+    target_link_libraries(test_fx_list PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_list COMMAND test_fx_list)
     add_executable(test_scripts_for_brains tests/test_scripts_for_brains.cpp)
     target_link_libraries(test_scripts_for_brains PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_scripts_for_brains COMMAND test_scripts_for_brains)

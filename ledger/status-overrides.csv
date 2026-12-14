@@ -6879,3 +6879,19 @@ _ZN17CScriptsForBrains52MarkAttractorScriptBrainWithThisNameAsNoLongerNeededEPKc
 _ZN17CScriptsForBrains41HasAttractorScriptBrainWithThisNameLoadedEPKc,reversed,source/game/Control/ScriptsForBrains.cpp; arm64 disasm 0x3F9B7C; CScriptsForBrains 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN17CScriptsForBrains37StartAttractorScriptBrainWithThisNameEPKcP7CEntityh,reversed,source/game/Control/ScriptsForBrains.cpp; arm64 disasm 0x3F9C08; CScriptsForBrains 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN17CScriptsForBrains34IsObjectWithinBrainActivationRangeEP7CObjectRK7CVector,reversed,source/game/Control/ScriptsForBrains.cpp; arm64 disasm 0x3F9CA4; CScriptsForBrains 16/16 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN6List_cC1Ev,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D7C4; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_cC2Ev,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D7C4; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_cD1Ev,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D7D0; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_cD2Ev,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D7D0; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c7AddItemEP10ListItem_c,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D7D4; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c10RemoveItemEP10ListItem_c,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D804; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c10RemoveHeadEv,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D840; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c9RemoveAllEv,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D884; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c11GetNumItemsEv,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D894; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c10AppendItemEP10ListItem_c,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D89C; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c15InsertAfterItemEP10ListItem_cS1_,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D8CC; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c16InsertBeforeItemEP10ListItem_cS1_,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D918; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c10RemoveTailEv,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D964; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c7GetTailEv,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D98C; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c7GetPrevEP10ListItem_c,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D994; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+_ZN6List_c13GetItemOffsetEhi,reversed,source/game/Fx/FxList.cpp; arm64 disasm 0x43D99C; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending

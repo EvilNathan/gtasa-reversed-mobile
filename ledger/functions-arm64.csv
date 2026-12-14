@@ -7013,22 +7013,22 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x43D7B8,8,_ZN10ListItem_cC2Ev,ListItem_c::ListItem_c(),ListItem_c,FX,game,unmapped,,Effects/fxList.cpp,
 0x43D7C0,4,_ZN10ListItem_cD1Ev,ListItem_c::~ListItem_c(),ListItem_c,FX,game,unmapped,,Effects/fxList.cpp,
 0x43D7C0,4,_ZN10ListItem_cD2Ev,ListItem_c::~ListItem_c(),ListItem_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D7C4,12,_ZN6List_cC1Ev,List_c::List_c(),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D7C4,12,_ZN6List_cC2Ev,List_c::List_c(),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D7D0,4,_ZN6List_cD1Ev,List_c::~List_c(),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D7D0,4,_ZN6List_cD2Ev,List_c::~List_c(),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D7D4,48,_ZN6List_c7AddItemEP10ListItem_c,List_c::AddItem(ListItem_c*),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D804,60,_ZN6List_c10RemoveItemEP10ListItem_c,List_c::RemoveItem(ListItem_c*),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D840,68,_ZN6List_c10RemoveHeadEv,List_c::RemoveHead(),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D884,16,_ZN6List_c9RemoveAllEv,List_c::RemoveAll(),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D894,8,_ZN6List_c11GetNumItemsEv,List_c::GetNumItems(),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D89C,48,_ZN6List_c10AppendItemEP10ListItem_c,List_c::AppendItem(ListItem_c*),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D8CC,76,_ZN6List_c15InsertAfterItemEP10ListItem_cS1_,"List_c::InsertAfterItem(ListItem_c*, ListItem_c*)",List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D918,76,_ZN6List_c16InsertBeforeItemEP10ListItem_cS1_,"List_c::InsertBeforeItem(ListItem_c*, ListItem_c*)",List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D964,40,_ZN6List_c10RemoveTailEv,List_c::RemoveTail(),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D98C,8,_ZN6List_c7GetTailEv,List_c::GetTail(),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D994,8,_ZN6List_c7GetPrevEP10ListItem_c,List_c::GetPrev(ListItem_c*),List_c,FX,game,unmapped,,Effects/fxList.cpp,
-0x43D99C,88,_ZN6List_c13GetItemOffsetEhi,"List_c::GetItemOffset(unsigned char, int)",List_c,FX,game,unmapped,,Effects/fxList.cpp,
+0x43D7C4,12,_ZN6List_cC1Ev,List_c::List_c(),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D7C4; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D7C4,12,_ZN6List_cC2Ev,List_c::List_c(),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D7C4; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D7D0,4,_ZN6List_cD1Ev,List_c::~List_c(),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D7D0; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D7D0,4,_ZN6List_cD2Ev,List_c::~List_c(),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D7D0; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D7D4,48,_ZN6List_c7AddItemEP10ListItem_c,List_c::AddItem(ListItem_c*),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D7D4; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D804,60,_ZN6List_c10RemoveItemEP10ListItem_c,List_c::RemoveItem(ListItem_c*),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D804; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D840,68,_ZN6List_c10RemoveHeadEv,List_c::RemoveHead(),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D840; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D884,16,_ZN6List_c9RemoveAllEv,List_c::RemoveAll(),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D884; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D894,8,_ZN6List_c11GetNumItemsEv,List_c::GetNumItems(),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D894; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D89C,48,_ZN6List_c10AppendItemEP10ListItem_c,List_c::AppendItem(ListItem_c*),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D89C; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D8CC,76,_ZN6List_c15InsertAfterItemEP10ListItem_cS1_,"List_c::InsertAfterItem(ListItem_c*, ListItem_c*)",List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D8CC; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D918,76,_ZN6List_c16InsertBeforeItemEP10ListItem_cS1_,"List_c::InsertBeforeItem(ListItem_c*, ListItem_c*)",List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D918; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D964,40,_ZN6List_c10RemoveTailEv,List_c::RemoveTail(),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D964; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D98C,8,_ZN6List_c7GetTailEv,List_c::GetTail(),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D98C; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D994,8,_ZN6List_c7GetPrevEP10ListItem_c,List_c::GetPrev(ListItem_c*),List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D994; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
+0x43D99C,88,_ZN6List_c13GetItemOffsetEhi,"List_c::GetItemOffset(unsigned char, int)",List_c,FX,game,reversed,,Effects/fxList.cpp,source/game/Fx/FxList.cpp; arm64 disasm 0x43D99C; List_c 16/16 worker; RemoveTail tunggal deref nullptr asli; host tests pass; device A/B pending
 0x43D9F4,4,_Z13LogTestMatrixPKcS0_i,"LogTestMatrix(char const*, char const*, int)",,FX,game,unmapped,,Effects/fxManager.cpp,
 0x43D9F8,428,_Z10TestMatrixP11RwMatrixTag,TestMatrix(RwMatrixTag*),,FX,game,unmapped,,Effects/fxManager.cpp,
 0x43DBA4,68,_ZN11FxManager_cC1Ev,FxManager_c::FxManager_c(),FxManager_c,FX,game,reversed,,Effects/fxManager.cpp,source/game/Fx/FxManager.cpp; arm64 disasm 0x43DBA4; DestroyFxSystem returns particles to global g_fxMan pool; LoadFxProject OpenFile fail no TXD pop; host tests pass; device A/B pending
