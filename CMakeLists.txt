@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventPotentialGetRunOver.cpp
     source/game/Events/EventDeadPed.cpp
     source/game/Events/EventDeath.cpp
     source/game/Events/EventObjectCollision.cpp
@@ -361,6 +362,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_potential_get_run_over tests/test_event_potential_get_run_over.cpp)
+    target_link_libraries(test_event_potential_get_run_over PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_potential_get_run_over COMMAND test_event_potential_get_run_over)
     add_executable(test_event_dead_ped tests/test_event_dead_ped.cpp)
     target_link_libraries(test_event_dead_ped PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_dead_ped COMMAND test_event_dead_ped)

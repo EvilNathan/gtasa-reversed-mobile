@@ -8926,3 +8926,15 @@ _ZNK13CEventDeadPed11GetLifeTimeEv,reversed,source/game/Events/EventDeadPed.cpp;
 _ZNK13CEventDeadPed15GetSourceEntityEv,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x44CEC8; event dead ped quirks per worker; host tests pass; device A/B pending
 _ZNK13CEventDeadPed18GetLocalSoundLevelEv,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x44CED0; event dead ped quirks per worker; host tests pass; device A/B pending
 _ZNK13CEventDeadPed13CloneEditableEv,reversed,source/game/Events/EventDeadPed.cpp; arm64 disasm 0x44CEDC; event dead ped quirks per worker; host tests pass; device A/B pending
+_ZN25CEventPotentialGetRunOverC1EP8CVehicle,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x446820; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZN25CEventPotentialGetRunOverC2EP8CVehicle,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x446820; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZN25CEventPotentialGetRunOverD1Ev,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x44685C; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZN25CEventPotentialGetRunOverD2Ev,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x44685C; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZN25CEventPotentialGetRunOverD0Ev,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x446884; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZNK25CEventPotentialGetRunOver10AffectsPedEP4CPed,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x44690C; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZNK25CEventPotentialGetRunOver12GetEventTypeEv,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x44D0C4; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZNK25CEventPotentialGetRunOver16GetEventPriorityEv,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x44D0CC; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZNK25CEventPotentialGetRunOver11GetLifeTimeEv,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x44D0D4; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZNK25CEventPotentialGetRunOver15GetSourceEntityEv,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x44D0DC; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZNK25CEventPotentialGetRunOver18GetLocalSoundLevelEv,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x44D0F4; event potential get run over quirks per worker; host tests pass; device A/B pending
+_ZNK25CEventPotentialGetRunOver13CloneEditableEv,reversed,source/game/Events/EventPotentialGetRunOver.cpp; arm64 disasm 0x44D100; event potential get run over quirks per worker; host tests pass; device A/B pending
