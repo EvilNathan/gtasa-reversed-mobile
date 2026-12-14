@@ -7501,3 +7501,17 @@ _ZN8CWeather18AddStreamAfterRainEv,reversed,source/game/Renderer/Weather.cpp; ar
 _ZN8CWeather21AddSandStormParticlesEv,reversed,source/game/Renderer/Weather.cpp; arm64 disasm 0x6F2668; CWeather 15/15 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN8CWeather17RenderRainStreaksEv,reversed,source/game/Renderer/Weather.cpp; arm64 disasm 0x6F2808; CWeather 15/15 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN8CWeather15ForecastWeatherEii,reversed,source/game/Renderer/Weather.cpp; arm64 disasm 0x6F2F14; CWeather 15/15 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTexture6CreateE15RQTextureFormatjjb,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x265438; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTexture6DeleteEPS_,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x265564; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTexture8SetAnisoE11RQAnisoMode,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x268FDC; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTexture7SetWrapE10RQWrapModeS0_,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x2690E4; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTexture10SetMipModeE9RQMipMode,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x269208; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK9RQTexture16GetMipDimensionsEjRiS0_,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x269310; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTexture14GetTextureSizeEjj15RQTextureFormat,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x2693CC; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTexture12GetMipOffsetEjj15RQTextureFormatj,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x2694A4; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK9RQTexture10GetMipSizeEj,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x2695D4; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZNK9RQTexture16GetNumComponentsEv,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x269704; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTexture14ConvertToRaw32EPhS0_jj15RQTextureFormat,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x26996C; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTexture14ConvertToRaw16EPhS0_jj15RQTextureFormat,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x26A000; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTextureD2Ev,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x26B2C0; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN9RQTextureD0Ev,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x26B2C4; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending

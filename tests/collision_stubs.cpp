@@ -7433,3 +7433,9 @@ extern "C" __attribute__((weak)) void* stub_wea__6(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_wea__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wea__7(void*,void*,void*,void*,void*,void*) asm("_ZN21CAEWeatherAudioEntity7ServiceEv");
 extern "C" __attribute__((weak)) void* stub_wea__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_rq_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_rq__0(void*,void*,void*,void*,void*,void*) asm("_Z17ConvertDXTToRaw16PKv15RQTextureFormatjj");
+extern "C" __attribute__((weak)) void* stub_rq__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rq__1(void*,void*,void*,void*,void*,void*) asm("_Z19ConvertDXTToRaw8888PKv15RQTextureFormatjj");
+extern "C" __attribute__((weak)) void* stub_rq__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
