@@ -7563,3 +7563,11 @@ extern "C" __attribute__((weak)) void* stub_gpf__3(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_gpf__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_jmp_ batch (not yet reversed).
+
+// Weak externals for stub_kcr_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_kcr__0(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexCarDriveMissionC1EP8CVehicleP7CEntityiif");
+extern "C" __attribute__((weak)) void* stub_kcr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kcr__1(void*,void*,void*,void*,void*,void*) asm("_ZN7CCopPed10SetPartnerEPS_");
+extern "C" __attribute__((weak)) void* stub_kcr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_kcr__2(void*,void*,void*,void*,void*,void*) asm("_ZN7CCopPed17AddCriminalToKillEP4CPed");
+extern "C" __attribute__((weak)) void* stub_kcr__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
