@@ -7521,3 +7521,5 @@ extern "C" __attribute__((weak)) void* stub_cpr__1(void*,void*,void*,void*,void*
 // Weak externals for stub_dtp_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_dtp__0(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexGoToPointAnyMeans16ms_fTargetRadiusE");
 extern "C" __attribute__((weak)) void* stub_dtp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ecpt_ batch (not yet reversed).
