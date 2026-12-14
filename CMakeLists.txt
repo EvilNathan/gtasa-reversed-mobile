@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexProstituteSolicit.cpp
     source/game/Task/TaskComplexTrackEntity.cpp
     source/game/Task/TaskComplexSmartFleePoint.cpp
     source/game/Task/TaskComplexCarSlowBeDraggedOut.cpp
@@ -250,6 +251,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_prostitute_solicit tests/test_task_complex_prostitute_solicit.cpp)
+    target_link_libraries(test_task_complex_prostitute_solicit PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_prostitute_solicit COMMAND test_task_complex_prostitute_solicit)
     add_executable(test_task_complex_track_entity tests/test_task_complex_track_entity.cpp)
     target_link_libraries(test_task_complex_track_entity PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_track_entity COMMAND test_task_complex_track_entity)
