@@ -7705,3 +7705,91 @@ extern "C" __attribute__((weak)) void* stub_rts__3(void*,void*,void*,void*,void*
 // Weak externals for stub_we_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_we__0(void*,void*,void*,void*,void*,void*) asm("_ZN16CPlayerCrossHair6RenderEi");
 extern "C" __attribute__((weak)) void* stub_we__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_emu_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_emu__0(void*,void*,void*,void*,void*,void*) asm("DirectionalLightColourFromDay");
+extern "C" __attribute__((weak)) void* stub_emu__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__1(void*,void*,void*,void*,void*,void*) asm("ShaderClosetInitialized");
+extern "C" __attribute__((weak)) void* stub_emu__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__2(void*,void*,void*,void*,void*,void*) asm("_Z14GetGlobalColorv");
+extern "C" __attribute__((weak)) void* stub_emu__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__3(void*,void*,void*,void*,void*,void*) asm("_Z14GetLightByType12EmuLightTypej");
+extern "C" __attribute__((weak)) void* stub_emu__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__4(void*,void*,void*,void*,void*,void*) asm("_Z14RQCreateShaderPKcS0_j");
+extern "C" __attribute__((weak)) void* stub_emu__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__5(void*,void*,void*,void*,void*,void*) asm("_Z14RQDeleteShaderP8RQShader");
+extern "C" __attribute__((weak)) void* stub_emu__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__6(void*,void*,void*,void*,void*,void*) asm("_Z14RegisterShaderj");
+extern "C" __attribute__((weak)) void* stub_emu__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__7(void*,void*,void*,void*,void*,void*) asm("_Z15InitShaderCachev");
+extern "C" __attribute__((weak)) void* stub_emu__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__8(void*,void*,void*,void*,void*,void*) asm("_Z16GetAlphaModulatev");
+extern "C" __attribute__((weak)) void* stub_emu__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__9(void*,void*,void*,void*,void*,void*) asm("_Z16GetMaterialDirtyv");
+extern "C" __attribute__((weak)) void* stub_emu__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__10(void*,void*,void*,void*,void*,void*) asm("_Z16SetMaterialDirtyb");
+extern "C" __attribute__((weak)) void* stub_emu__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__11(void*,void*,void*,void*,void*,void*) asm("_Z16emu_IsAltDrawingv");
+extern "C" __attribute__((weak)) void* stub_emu__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__12(void*,void*,void*,void*,void*,void*) asm("_Z16rwIsDepthWriteOnv");
+extern "C" __attribute__((weak)) void* stub_emu__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__13(void*,void*,void*,void*,void*,void*) asm("_Z19GetGlobalColorDirtyv");
+extern "C" __attribute__((weak)) void* stub_emu__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__14(void*,void*,void*,void*,void*,void*) asm("_Z19SetLightToTypeIndexP8EmuLightj");
+extern "C" __attribute__((weak)) void* stub_emu__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__15(void*,void*,void*,void*,void*,void*) asm("_Z20GetAmbientLightColorv");
+extern "C" __attribute__((weak)) void* stub_emu__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__16(void*,void*,void*,void*,void*,void*) asm("_Z20GetAmbientLightDirtyv");
+extern "C" __attribute__((weak)) void* stub_emu__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__17(void*,void*,void*,void*,void*,void*) asm("_Z20GetCurrentViewMatrixv");
+extern "C" __attribute__((weak)) void* stub_emu__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__18(void*,void*,void*,void*,void*,void*) asm("_Z20GetMaterialParameterj");
+extern "C" __attribute__((weak)) void* stub_emu__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__19(void*,void*,void*,void*,void*,void*) asm("_Z21emu_GetCameraPositionv");
+extern "C" __attribute__((weak)) void* stub_emu__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__20(void*,void*,void*,void*,void*,void*) asm("_Z22GetCurrentObjectMatrixv");
+extern "C" __attribute__((weak)) void* stub_emu__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__21(void*,void*,void*,void*,void*,void*) asm("_Z22GetMobileEffectSettingv");
+extern "C" __attribute__((weak)) void* stub_emu__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__22(void*,void*,void*,void*,void*,void*) asm("_Z22emu_DistanceFogIsDirtyv");
+extern "C" __attribute__((weak)) void* stub_emu__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__23(void*,void*,void*,void*,void*,void*) asm("_Z23GetCurrentTextureMatrixv");
+extern "C" __attribute__((weak)) void* stub_emu__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__24(void*,void*,void*,void*,void*,void*) asm("_Z23emu_DistanceFogGetColorv");
+extern "C" __attribute__((weak)) void* stub_emu__24(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__25(void*,void*,void*,void*,void*,void*) asm("_Z23emu_DistanceFogSetDirtyh");
+extern "C" __attribute__((weak)) void* stub_emu__25(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__26(void*,void*,void*,void*,void*,void*) asm("_Z24emu_GetEnvMapCoefficientv");
+extern "C" __attribute__((weak)) void* stub_emu__26(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__27(void*,void*,void*,void*,void*,void*) asm("_Z25emu_CameraPositionIsDirtyv");
+extern "C" __attribute__((weak)) void* stub_emu__27(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__28(void*,void*,void*,void*,void*,void*) asm("_Z26GetCurrentProjectionMatrixv");
+extern "C" __attribute__((weak)) void* stub_emu__28(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__29(void*,void*,void*,void*,void*,void*) asm("_Z26emu_CameraPositionSetDirtyh");
+extern "C" __attribute__((weak)) void* stub_emu__29(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__30(void*,void*,void*,void*,void*,void*) asm("_Z27emu_InternalSkinGetMatricesv");
+extern "C" __attribute__((weak)) void* stub_emu__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__31(void*,void*,void*,void*,void*,void*) asm("_Z28emu_DistanceFogGetParametersv");
+extern "C" __attribute__((weak)) void* stub_emu__31(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__32(void*,void*,void*,void*,void*,void*) asm("_Z29emu_InternalSkinMatricesDirtyv");
+extern "C" __attribute__((weak)) void* stub_emu__32(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__33(void*,void*,void*,void*,void*,void*) asm("_Z30emu_InternalSkinGetVectorCountv");
+extern "C" __attribute__((weak)) void* stub_emu__33(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__34(void*,void*,void*,void*,void*,void*) asm("_Z8GetLightj");
+extern "C" __attribute__((weak)) void* stub_emu__34(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__35(void*,void*,void*,void*,void*,void*) asm("_ZN8RQShader11BuildSourceEjPPKcS2_");
+extern "C" __attribute__((weak)) void* stub_emu__35(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__36(void*,void*,void*,void*,void*,void*) asm("colorInterp");
+extern "C" __attribute__((weak)) void* stub_emu__36(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__37(void*,void*,void*,void*,void*,void*) asm("curAssignedShader");
+extern "C" __attribute__((weak)) void* stub_emu__37(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__38(void*,void*,void*,void*,void*,void*) asm("curEmulatorStateFlags");
+extern "C" __attribute__((weak)) void* stub_emu__38(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__39(void*,void*,void*,void*,void*,void*) asm("curShaderStateFlags");
+extern "C" __attribute__((weak)) void* stub_emu__39(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__40(void*,void*,void*,void*,void*,void*) asm("detailTilingFactor");
+extern "C" __attribute__((weak)) void* stub_emu__40(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__41(void*,void*,void*,void*,void*,void*) asm("emu_InternalBlendEnabled");
+extern "C" __attribute__((weak)) void* stub_emu__41(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_emu__42(void*,void*,void*,void*,void*,void*) asm("waterVars");
+extern "C" __attribute__((weak)) void* stub_emu__42(void*,void*,void*,void*,void*,void*) { return nullptr; }
