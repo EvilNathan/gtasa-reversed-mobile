@@ -7673,3 +7673,5 @@ extern "C" __attribute__((weak)) void* stub_sfe__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_sfe__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_sfe__1(void*,void*,void*,void*,void*,void*) asm("_ZN21CEventSeenPanickedPedD1Ev");
 extern "C" __attribute__((weak)) void* stub_sfe__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gpa_ batch (not yet reversed).
