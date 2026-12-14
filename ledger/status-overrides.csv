@@ -8101,3 +8101,16 @@ _ZN17CWidgetRegionMove15GetWidgetValue2EPfS0_,reversed,source/game/HUD/WidgetReg
 _ZN17CWidgetRegionMoveD2Ev,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x3825D4; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN17CWidgetRegionMoveD0Ev,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x382608; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN17CWidgetRegionMove7GetNameEv,reversed,source/game/HUD/WidgetRegionMove.cpp; arm64 disasm 0x382644; CWidgetRegionMove 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSliderC1EPKcRK14WidgetPositionjjjN15CTouchInterface9WidgetIDsES6_,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x387B20; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSliderC2EPKcRK14WidgetPositionjjjN15CTouchInterface9WidgetIDsES6_,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x387B20; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSlider12SetupNotchesEiff,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x387CB4; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSlider6UpdateEv,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x387CF4; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSlider4DrawEv,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x387F04; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSlider15GetTweenedValueEv,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x3884B0; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSlider15GetNotchedValueEv,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x38852C; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSlider14SetWidgetValueEf,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x388558; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSlider14SetSliderRangeEff,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x3885C4; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSliderD2Ev,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x388648; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSliderD0Ev,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x388688; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSlider7GetNameEv,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x3886D0; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CWidgetSlider14GetWidgetValueEv,reversed,source/game/HUD/WidgetSlider.cpp; arm64 disasm 0x3886DC; CWidgetSlider 13/13 worker; quirk detail di kode; host tests pass; device A/B pending

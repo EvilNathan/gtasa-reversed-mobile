@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/WidgetSlider.cpp
     source/game/HUD/WidgetRegionMove.cpp
     source/game/HUD/FlowScreen.cpp
     source/game/Renderer/ES2Shader.cpp
@@ -297,6 +298,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_widget_slider tests/test_widget_slider.cpp)
+    target_link_libraries(test_widget_slider PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_slider COMMAND test_widget_slider)
     add_executable(test_widget_region_move tests/test_widget_region_move.cpp)
     target_link_libraries(test_widget_region_move PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_widget_region_move COMMAND test_widget_region_move)
