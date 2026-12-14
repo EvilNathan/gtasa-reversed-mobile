@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/OnscreenTimer.cpp
     source/game/Renderer/MBlur.cpp
     source/game/HUD/WidgetSlider.cpp
     source/game/HUD/WidgetRegionMove.cpp
@@ -299,6 +300,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_onscreen_timer tests/test_onscreen_timer.cpp)
+    target_link_libraries(test_onscreen_timer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_onscreen_timer COMMAND test_onscreen_timer)
     add_executable(test_m_blur tests/test_m_blur.cpp)
     target_link_libraries(test_m_blur PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_m_blur COMMAND test_m_blur)
