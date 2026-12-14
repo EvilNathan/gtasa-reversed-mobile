@@ -7675,3 +7675,9 @@ extern "C" __attribute__((weak)) void* stub_sfe__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_sfe__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_gpa_ batch (not yet reversed).
+
+// Weak externals for stub_fam_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fam__0(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexGoToPointAiming20ms_fSlowDownDistanceE");
+extern "C" __attribute__((weak)) void* stub_fam__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fam__1(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexGoToPointShootingC1EiRK7CVectorP7CEntityS0_ff");
+extern "C" __attribute__((weak)) void* stub_fam__1(void*,void*,void*,void*,void*,void*) { return nullptr; }

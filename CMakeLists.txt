@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexFleeAnyMeans.cpp
     source/game/Task/TaskComplexGoToPointAiming.cpp
     source/game/Task/TaskComplexSmartFleeEntity.cpp
     source/game/Task/TaskComplexGoToPointAndStandStillAndAchieveHeading.cpp
@@ -324,6 +325,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_flee_any_means tests/test_task_complex_flee_any_means.cpp)
+    target_link_libraries(test_task_complex_flee_any_means PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_flee_any_means COMMAND test_task_complex_flee_any_means)
     add_executable(test_task_complex_go_to_point_aiming tests/test_task_complex_go_to_point_aiming.cpp)
     target_link_libraries(test_task_complex_go_to_point_aiming PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_go_to_point_aiming COMMAND test_task_complex_go_to_point_aiming)

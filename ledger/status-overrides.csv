@@ -8456,3 +8456,16 @@ _ZN27CTaskComplexGoToPointAimingD2Ev,reversed,source/game/Task/TaskComplexGoToPo
 _ZNK27CTaskComplexGoToPointAiming5CloneEv,reversed,source/game/Task/TaskComplexGoToPointAiming.cpp; arm64 disasm 0x63F1B0; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK27CTaskComplexGoToPointAiming11GetTaskTypeEv,reversed,source/game/Task/TaskComplexGoToPointAiming.cpp; arm64 disasm 0x63F2B4; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN27CTaskComplexGoToPointAiming9SerializeEv,reversed,source/game/Task/TaskComplexGoToPointAiming.cpp; arm64 disasm 0x63F2BC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexFleeAnyMeans10CreateTaskEv,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x58A338; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexFleeAnyMeansC1EP7CEntitybfiiifif,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x6273C4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexFleeAnyMeansC2EP7CEntitybfiiifif,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x6273C4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexFleeAnyMeansD1Ev,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x6274D0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexFleeAnyMeansD2Ev,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x6274D0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexFleeAnyMeansD0Ev,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x627548; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK24CTaskComplexFleeAnyMeans13CreateSubTaskEiP4CPed,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x6275C8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexFleeAnyMeans17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x6277E4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexFleeAnyMeans18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x627914; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexFleeAnyMeans14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x627950; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK24CTaskComplexFleeAnyMeans5CloneEv,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x6281DC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK24CTaskComplexFleeAnyMeans11GetTaskTypeEv,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x6282D0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexFleeAnyMeans9SerializeEv,reversed,source/game/Task/TaskComplexFleeAnyMeans.cpp; arm64 disasm 0x6282D8; host tests pass; device A/B pending; host tests pass; device A/B pending
