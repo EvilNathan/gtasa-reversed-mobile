@@ -7385,3 +7385,9 @@ extern "C" __attribute__((weak)) void* stub_kp__1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_kp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_pdv_ batch (not yet reversed).
+
+// Weak externals for stub_die_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_die__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CEventDeathC1Eb");
+extern "C" __attribute__((weak)) void* stub_die__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_die__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CEventDeathD1Ev");
+extern "C" __attribute__((weak)) void* stub_die__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
