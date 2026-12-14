@@ -7681,3 +7681,5 @@ extern "C" __attribute__((weak)) void* stub_fam__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_fam__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fam__1(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexGoToPointShootingC1EiRK7CVectorP7CEntityS0_ff");
 extern "C" __attribute__((weak)) void* stub_fam__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_kpfm_ batch (not yet reversed).
