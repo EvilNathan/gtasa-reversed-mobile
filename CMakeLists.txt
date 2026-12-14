@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEAudioChannel.cpp
     source/game/Events/EventGunAimedAt.cpp
     source/game/Fx/FxEmitter.cpp
     source/game/HUD/AdjustableHUD.cpp
@@ -234,6 +235,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_audio_channel tests/test_ae_audio_channel.cpp)
+    target_link_libraries(test_ae_audio_channel PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_audio_channel COMMAND test_ae_audio_channel)
     add_executable(test_event_gun_aimed_at tests/test_event_gun_aimed_at.cpp)
     target_link_libraries(test_event_gun_aimed_at PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_gun_aimed_at COMMAND test_event_gun_aimed_at)

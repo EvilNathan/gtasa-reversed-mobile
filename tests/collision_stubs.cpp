@@ -7345,3 +7345,13 @@ extern "C" __attribute__((weak)) void* stub_fxe__7(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_fxe__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_gaa_ batch (not yet reversed).
+
+// Weak externals for stub_aac_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aac__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CAEAudioUtility20ConvertFromMSToBytesEjjt");
+extern "C" __attribute__((weak)) void* stub_aac__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aac__1(void*,void*,void*,void*,void*,void*) asm("_ZN19CAESmoothFadeThread15SetBufferVolumeEP9OALSourcef");
+extern "C" __attribute__((weak)) void* stub_aac__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aac__2(void*,void*,void*,void*,void*,void*) asm("alSource3f");
+extern "C" __attribute__((weak)) void* stub_aac__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_aac__3(void*,void*,void*,void*,void*,void*) asm("g_numSoundChannelsUsed");
+extern "C" __attribute__((weak)) void* stub_aac__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
