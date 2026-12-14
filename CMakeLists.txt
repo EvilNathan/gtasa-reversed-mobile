@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexSitDownThenIdleThenStandUp.cpp
     source/game/Task/TaskComplexDie.cpp
     source/game/Task/TaskSimpleGiveCPR.cpp
     source/game/Task/TaskComplexTreatAccident.cpp
@@ -268,6 +269,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_sit_down_then_idle_then_stand_up tests/test_task_complex_sit_down_then_idle_then_stand_up.cpp)
+    target_link_libraries(test_task_complex_sit_down_then_idle_then_stand_up PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_sit_down_then_idle_then_stand_up COMMAND test_task_complex_sit_down_then_idle_then_stand_up)
     add_executable(test_task_complex_die tests/test_task_complex_die.cpp)
     target_link_libraries(test_task_complex_die PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_die COMMAND test_task_complex_die)
