@@ -7227,3 +7227,5 @@ extern "C" __attribute__((weak)) void* stub_eg__4(void*,void*,void*,void*,void*,
 // Weak externals for stub_fasd_ batch (not yet reversed).
 
 // Weak externals for stub_hpc_ batch (not yet reversed).
+
+// Weak externals for stub_egs_ batch (not yet reversed).
