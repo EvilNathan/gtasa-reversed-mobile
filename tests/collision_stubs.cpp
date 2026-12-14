@@ -7223,3 +7223,5 @@ extern "C" __attribute__((weak)) void* stub_eg__3(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_eg__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_eg__4(void*,void*,void*,void*,void*,void*) asm("_ZNK22CEventEditableResponse25ComputeResponseTaskOfTypeEP4CPedi");
 extern "C" __attribute__((weak)) void* stub_eg__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_fasd_ batch (not yet reversed).
