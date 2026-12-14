@@ -7063,3 +7063,5 @@ extern "C" __attribute__((weak)) void* stub_lc__10(void*,void*,void*,void*,void*
 // Weak externals for stub_cd2_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_cd2__0(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskSimpleCreateCarAndGetInC1ERK7CVectori");
 extern "C" __attribute__((weak)) void* stub_cd2__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gdb_ batch (not yet reversed).
