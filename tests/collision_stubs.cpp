@@ -7517,3 +7517,5 @@ extern "C" __attribute__((weak)) void* stub_cpr__1(void*,void*,void*,void*,void*
 // Weak externals for stub_es_ batch (not yet reversed).
 
 // Weak externals for stub_ecw_ batch (not yet reversed).
+
+// Weak externals for stub_scr_ batch (not yet reversed).
