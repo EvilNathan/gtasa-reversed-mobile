@@ -8313,3 +8313,16 @@ _ZN22CTaskSimpleEvasiveStep23FinishAnimEvasiveStepCBEP21CAnimBlendAssociationPv,
 _ZNK22CTaskSimpleEvasiveStep5CloneEv,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x62051C; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK22CTaskSimpleEvasiveStep11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x62057C; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN22CTaskSimpleEvasiveStep9SerializeEv,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x620584; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleKillPedWithCar10CreateTaskEv,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x5864E0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleKillPedWithCarC1EP8CVehiclef,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x61C554; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleKillPedWithCarC2EP8CVehiclef,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x61C554; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleKillPedWithCarD1Ev,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x61C5B8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleKillPedWithCarD2Ev,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x61C5B8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleKillPedWithCarD0Ev,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x61C5F8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK25CTaskSimpleKillPedWithCar16SetPlayerPadJoltEv,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x61C640; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleKillPedWithCar10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x61C724; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK25CTaskSimpleKillPedWithCar15DamageCarBonnetEPK4CPed,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x61CC20; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK25CTaskSimpleKillPedWithCar5CloneEv,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x620E7C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK25CTaskSimpleKillPedWithCar11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x620EE4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleKillPedWithCar13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x620EEC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN25CTaskSimpleKillPedWithCar9SerializeEv,reversed,source/game/Task/TaskSimpleKillPedWithCar.cpp; arm64 disasm 0x620EF4; host tests pass; device A/B pending; host tests pass; device A/B pending
