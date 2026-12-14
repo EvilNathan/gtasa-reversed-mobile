@@ -8878,3 +8878,15 @@ _ZN14CTrafficLights22ShouldCarStopForBridgeEP8CVehicle,reversed,source/game/Cont
 _ZN14CTrafficLights35FindTrafficLightTypeFromOrientationEf,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x433910; traffic lights quirks per worker; host tests pass; device A/B pending
 _ZN14CTrafficLights34FindOrientationForTrafficLightTypeEP7CEntity,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x43395C; traffic lights quirks per worker; host tests pass; device A/B pending
 _ZN14CTrafficLights16IsMITrafficLightEi,reversed,source/game/Control/TrafficLights.cpp; arm64 disasm 0x4339E4; traffic lights quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_cC1Ev,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EDC8; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_cC2Ev,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EDC8; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_cD1Ev,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EDEC; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_cD2Ev,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EDEC; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_cnwEm,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EDF0; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_c6UnloadEv,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EE10; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_c6UpdateEf,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EE14; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_c6RenderEP8RwCamerafh,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EE78; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_c17FreePrtFromSystemEP10FxSystem_c,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EEF4; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_c17GetBoundingSphereEv,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EF68; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_c17SetBoundingSphereEP5RwV3df,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x43EF70; fx system bp quirks per worker; host tests pass; device A/B pending
+_ZN12FxSystemBP_c4LoadEPcyi,reversed,source/game/Fx/FxSystemBP.cpp; arm64 disasm 0x559940; fx system bp quirks per worker; host tests pass; device A/B pending

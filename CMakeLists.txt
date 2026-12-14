@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Fx/FxSystemBP.cpp
     source/game/Control/TrafficLights.cpp
     source/game/Task/TaskComplexWanderCop.cpp
     source/game/Scripts/StreamedScripts.cpp
@@ -357,6 +358,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_fx_system_bp tests/test_fx_system_bp.cpp)
+    target_link_libraries(test_fx_system_bp PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_system_bp COMMAND test_fx_system_bp)
     add_executable(test_traffic_lights tests/test_traffic_lights.cpp)
     target_link_libraries(test_traffic_lights PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_traffic_lights COMMAND test_traffic_lights)
