@@ -8806,3 +8806,15 @@ _ZN9EmuShaderC1EPKcS1_,reversed,source/game/Renderer/EmuShader.cpp; arm64 disasm
 _ZN9EmuShaderC2EPKcS1_,reversed,source/game/Renderer/EmuShader.cpp; arm64 disasm 0x253EEC; AssignShader restores flags; push no reserve check; dtor ignores ownsShader; host tests pass; device A/B pending
 _ZN9EmuShaderD1Ev,reversed,source/game/Renderer/EmuShader.cpp; arm64 disasm 0x253F4C; AssignShader restores flags; push no reserve check; dtor ignores ownsShader; host tests pass; device A/B pending
 _ZN9EmuShaderD2Ev,reversed,source/game/Renderer/EmuShader.cpp; arm64 disasm 0x253F4C; AssignShader restores flags; push no reserve check; dtor ignores ownsShader; host tests pass; device A/B pending
+_ZN13CWidgetButtonC1EPKcRK14WidgetPositionjj10HIDMapping,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x3735D8; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButtonC2EPKcRK14WidgetPositionjj10HIDMapping,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x3735D8; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButton6UpdateEv,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x37362C; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButton4DrawEv,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x373698; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButton7PulsateEv,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x373848; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButton13SetFillSpriteEPKcff,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x373954; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButton12DrawHelpIconEPKcfffi,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x37396C; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButton20DrawHelpIconExplicitE10HIDMappingPKcfffi,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x373A84; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButtonD2Ev,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x373B60; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButtonD0Ev,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x373B94; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButton7GetNameEv,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x373BD0; widget button quirks per worker handoff; host tests pass; device A/B pending
+_ZN13CWidgetButton8IsButtonEv,reversed,source/game/HUD/WidgetButton.cpp; arm64 disasm 0x373BDC; widget button quirks per worker handoff; host tests pass; device A/B pending

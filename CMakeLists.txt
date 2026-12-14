@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/WidgetButton.cpp
     source/game/Renderer/EmuShader.cpp
     source/game/Weapons/WeaponEffects.cpp
     source/game/Renderer/RealTimeShadow.cpp
@@ -351,6 +352,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_widget_button tests/test_widget_button.cpp)
+    target_link_libraries(test_widget_button PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button COMMAND test_widget_button)
     add_executable(test_emu_shader tests/test_emu_shader.cpp)
     target_link_libraries(test_emu_shader PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_emu_shader COMMAND test_emu_shader)

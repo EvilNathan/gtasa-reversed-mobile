@@ -4323,10 +4323,6 @@ extern "C" __attribute__((weak)) void* stub_ti_9(void*,void*,void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_ti_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_10(void*,void*,void*,void*,void*,void*) asm("_ZN12CWidgetWagerC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_11(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetButton20DrawHelpIconExplicitE10HIDMappingPKcfffi");
-extern "C" __attribute__((weak)) void* stub_ti_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_12(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetButtonC1EPKcRK14WidgetPositionjj10HIDMapping");
-extern "C" __attribute__((weak)) void* stub_ti_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_13(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetRacingC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_14(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetRegionC1EPKcRK14WidgetPositioni10HIDMapping");
@@ -5647,8 +5643,6 @@ extern "C" __attribute__((weak)) void* stub_hud__8(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_hud__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_hud__9(void*,void*,void*,void*,void*,void*) asm("_ZN12CUserDisplay10OnscnTimerE");
 extern "C" __attribute__((weak)) void* stub_hud__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_hud__10(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetButton4DrawEv");
-extern "C" __attribute__((weak)) void* stub_hud__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_hud__11(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetHelpText10ClearQueueEb");
 extern "C" __attribute__((weak)) void* stub_hud__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_hud__12(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetHelpText17AddMessageToQueueEPtbtffj");
@@ -7793,3 +7787,7 @@ extern "C" __attribute__((weak)) void* stub_emu__41(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_emu__41(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_emu__42(void*,void*,void*,void*,void*,void*) asm("waterVars");
 extern "C" __attribute__((weak)) void* stub_emu__42(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbtn_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wbtn__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetButton14m_StaticSpriteE");
+extern "C" __attribute__((weak)) void* stub_wbtn__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
