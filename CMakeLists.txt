@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexEvasiveCower.cpp
     source/game/Task/TaskComplexEvasiveStep.cpp
     source/game/Task/TaskComplexFallToDeath.cpp
     source/game/Task/TaskComplexCrossRoadLookAndAchieveHeading.cpp
@@ -273,6 +274,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_evasive_cower tests/test_task_complex_evasive_cower.cpp)
+    target_link_libraries(test_task_complex_evasive_cower PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_evasive_cower COMMAND test_task_complex_evasive_cower)
     add_executable(test_task_complex_evasive_step tests/test_task_complex_evasive_step.cpp)
     target_link_libraries(test_task_complex_evasive_step PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_evasive_step COMMAND test_task_complex_evasive_step)
