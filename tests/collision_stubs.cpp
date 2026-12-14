@@ -7119,3 +7119,11 @@ extern "C" __attribute__((weak)) void* stub_ec__23(void*,void*,void*,void*,void*
 // Weak externals for stub_ae2_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_ae2__0(void*,void*,void*,void*,void*,void*) asm("_ZN32CObjectPotentialCollisionScanner23ms_fObjectAvoidDistanceE");
 extern "C" __attribute__((weak)) void* stub_ae2__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gls_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_gls__0(void*,void*,void*,void*,void*,void*) asm("_ZN17CFallingGlassPane6RenderEv");
+extern "C" __attribute__((weak)) void* stub_gls__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_gls__1(void*,void*,void*,void*,void*,void*) asm("_ZN17CFallingGlassPane6UpdateEv");
+extern "C" __attribute__((weak)) void* stub_gls__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_gls_ batch (not yet reversed).
