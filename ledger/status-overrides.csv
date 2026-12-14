@@ -8352,3 +8352,16 @@ _ZN25CTaskComplexWaitForBackup14ControlSubTaskEP4CPed,reversed,source/game/Task/
 _ZNK25CTaskComplexWaitForBackup5CloneEv,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x666E64; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK25CTaskComplexWaitForBackup11GetTaskTypeEv,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x666EF0; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN25CTaskComplexWaitForBackup9SerializeEv,reversed,source/game/Task/TaskComplexWaitForBackup.cpp; arm64 disasm 0x666EF8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexLeaveCarAndFlee10CreateTaskEv,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x587260; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexLeaveCarAndFleeC1EP8CVehicleRK7CVectoriib,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x6040E8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexLeaveCarAndFleeC2EP8CVehicleRK7CVectoriib,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x6040E8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexLeaveCarAndFleeD1Ev,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x60417C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexLeaveCarAndFleeD2Ev,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x60417C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexLeaveCarAndFleeD0Ev,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x6041BC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexLeaveCarAndFlee17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x604204; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK27CTaskComplexLeaveCarAndFlee13CreateSubTaskEi,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x604394; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexLeaveCarAndFlee18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x6044FC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexLeaveCarAndFlee14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x604518; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK27CTaskComplexLeaveCarAndFlee5CloneEv,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x60B5F4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK27CTaskComplexLeaveCarAndFlee11GetTaskTypeEv,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x60B680; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN27CTaskComplexLeaveCarAndFlee9SerializeEv,reversed,source/game/Task/TaskComplexLeaveCarAndFlee.cpp; arm64 disasm 0x60B688; host tests pass; device A/B pending; host tests pass; device A/B pending
