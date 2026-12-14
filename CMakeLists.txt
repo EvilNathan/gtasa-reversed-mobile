@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Fx/FxEmitter.cpp
     source/game/HUD/AdjustableHUD.cpp
     source/game/Renderer/GrassRenderer.cpp
     source/game/Control/Conversations.cpp
@@ -232,6 +233,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_fx_emitter tests/test_fx_emitter.cpp)
+    target_link_libraries(test_fx_emitter PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_emitter COMMAND test_fx_emitter)
     add_executable(test_adjustable_hud tests/test_adjustable_hud.cpp)
     target_link_libraries(test_adjustable_hud PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_adjustable_hud COMMAND test_adjustable_hud)

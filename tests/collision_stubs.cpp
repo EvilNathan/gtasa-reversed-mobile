@@ -7325,3 +7325,21 @@ extern "C" __attribute__((weak)) void* stub_ah__4(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ah__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ah__5(void*,void*,void*,void*,void*,void*) asm("_ZN15CTouchInterface24m_pszWidgetPositionNamesE");
 extern "C" __attribute__((weak)) void* stub_ah__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_fxe_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fxe__0(void*,void*,void*,void*,void*,void*) asm("_ZN10FxPrimBP_c4LoadEyiP10FxName32_t");
+extern "C" __attribute__((weak)) void* stub_fxe__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxe__1(void*,void*,void*,void*,void*,void*) asm("_ZN10FxPrimBP_cC2Ev");
+extern "C" __attribute__((weak)) void* stub_fxe__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxe__2(void*,void*,void*,void*,void*,void*) asm("_ZN10FxPrimBP_cD2Ev");
+extern "C" __attribute__((weak)) void* stub_fxe__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxe__3(void*,void*,void*,void*,void*,void*) asm("_ZN14FxMemoryPool_c6GetMemEii");
+extern "C" __attribute__((weak)) void* stub_fxe__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxe__4(void*,void*,void*,void*,void*,void*) asm("_ZN15FxInfoManager_c17ProcessRenderInfoEffffhP12RenderInfo_t");
+extern "C" __attribute__((weak)) void* stub_fxe__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxe__5(void*,void*,void*,void*,void*,void*) asm("_ZN15FxInfoManager_c19ProcessMovementInfoEffffhP14MovementInfo_t");
+extern "C" __attribute__((weak)) void* stub_fxe__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxe__6(void*,void*,void*,void*,void*,void*) asm("_ZN8FxPrim_cC1Ev");
+extern "C" __attribute__((weak)) void* stub_fxe__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fxe__7(void*,void*,void*,void*,void*,void*) asm("g_blendFunctions");
+extern "C" __attribute__((weak)) void* stub_fxe__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
