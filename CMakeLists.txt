@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEMP3Decoder.cpp
     source/game/Renderer/RQTexture.cpp
     source/game/Renderer/Weather.cpp
     source/game/Vehicles/MonsterTruck.cpp
@@ -255,6 +256,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_mp3_decoder tests/test_ae_mp3_decoder.cpp)
+    target_link_libraries(test_ae_mp3_decoder PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_mp3_decoder COMMAND test_ae_mp3_decoder)
     add_executable(test_rq_texture tests/test_rq_texture.cpp)
     target_link_libraries(test_rq_texture PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rq_texture COMMAND test_rq_texture)

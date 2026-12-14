@@ -7439,3 +7439,39 @@ extern "C" __attribute__((weak)) void* stub_rq__0(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_rq__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_rq__1(void*,void*,void*,void*,void*,void*) asm("_Z19ConvertDXTToRaw8888PKv15RQTextureFormatjj");
 extern "C" __attribute__((weak)) void* stub_rq__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_mp3d_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_mp3d__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEDataStream10FillBufferEPvm");
+extern "C" __attribute__((weak)) void* stub_mp3d__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__1(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEDataStream4SeekEli");
+extern "C" __attribute__((weak)) void* stub_mp3d__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__2(void*,void*,void*,void*,void*,void*) asm("_ZN19CAEStreamingDecoder9GetHeaderEv");
+extern "C" __attribute__((weak)) void* stub_mp3d__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__3(void*,void*,void*,void*,void*,void*) asm("_ZN19CAEStreamingDecoderD2Ev");
+extern "C" __attribute__((weak)) void* stub_mp3d__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__4(void*,void*,void*,void*,void*,void*) asm("mpg123_delete");
+extern "C" __attribute__((weak)) void* stub_mp3d__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__5(void*,void*,void*,void*,void*,void*) asm("mpg123_feed");
+extern "C" __attribute__((weak)) void* stub_mp3d__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__6(void*,void*,void*,void*,void*,void*) asm("mpg123_feedseek");
+extern "C" __attribute__((weak)) void* stub_mp3d__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__7(void*,void*,void*,void*,void*,void*) asm("mpg123_format_all");
+extern "C" __attribute__((weak)) void* stub_mp3d__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__8(void*,void*,void*,void*,void*,void*) asm("mpg123_getformat");
+extern "C" __attribute__((weak)) void* stub_mp3d__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__9(void*,void*,void*,void*,void*,void*) asm("mpg123_info");
+extern "C" __attribute__((weak)) void* stub_mp3d__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__10(void*,void*,void*,void*,void*,void*) asm("mpg123_length");
+extern "C" __attribute__((weak)) void* stub_mp3d__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__11(void*,void*,void*,void*,void*,void*) asm("mpg123_new");
+extern "C" __attribute__((weak)) void* stub_mp3d__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__12(void*,void*,void*,void*,void*,void*) asm("mpg123_open_feed");
+extern "C" __attribute__((weak)) void* stub_mp3d__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__13(void*,void*,void*,void*,void*,void*) asm("mpg123_outblock");
+extern "C" __attribute__((weak)) void* stub_mp3d__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__14(void*,void*,void*,void*,void*,void*) asm("mpg123_param");
+extern "C" __attribute__((weak)) void* stub_mp3d__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__15(void*,void*,void*,void*,void*,void*) asm("mpg123_read");
+extern "C" __attribute__((weak)) void* stub_mp3d__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mp3d__16(void*,void*,void*,void*,void*,void*) asm("mpg123_set_filesize");
+extern "C" __attribute__((weak)) void* stub_mp3d__16(void*,void*,void*,void*,void*,void*) { return nullptr; }

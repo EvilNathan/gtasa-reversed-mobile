@@ -7515,3 +7515,17 @@ _ZN9RQTexture14ConvertToRaw32EPhS0_jj15RQTextureFormat,reversed,source/game/Rend
 _ZN9RQTexture14ConvertToRaw16EPhS0_jj15RQTextureFormat,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x26A000; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN9RQTextureD2Ev,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x26B2C0; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN9RQTextureD0Ev,reversed,source/game/Renderer/RQTexture.cpp; arm64 disasm 0x26B2C4; RQTexture 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3DecoderC1EP13CAEDataStreamb,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x338F98; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3DecoderC2EP13CAEDataStreamb,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x338F98; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3DecoderD1Ev,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x338FFC; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3DecoderD2Ev,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x338FFC; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3DecoderD0Ev,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x339068; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3Decoder16DecodeEntireFileEPhjPjS1_S1_S1_,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x3390DC; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3Decoder10FillBufferEPvmPi,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x33928C; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3Decoder4FeedEj,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x339390; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3Decoder10InitialiseEv,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x3393DC; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3Decoder13GetSampleRateEv,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x33950C; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3Decoder17GetStreamLengthMsEv,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x339524; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3Decoder19GetStreamPlayTimeMsEv,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x33953C; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3Decoder9SetCursorEm,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x339554; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN13CAEMP3Decoder11GetStreamIDEv,reversed,source/game/Audio/AEMP3Decoder.cpp; arm64 disasm 0x3395C4; CAEMP3Decoder 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
