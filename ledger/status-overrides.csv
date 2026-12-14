@@ -8664,3 +8664,16 @@ _ZN21CTaskSimpleCarFallOut14SetPedPositionEP4CPed,reversed,source/game/Task/Task
 _ZN21CTaskSimpleCarFallOut19FinishAnimFallOutCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleCarFallOut.cpp; arm64 disasm 0x6151C8; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK21CTaskSimpleCarFallOut5CloneEv,reversed,source/game/Task/TaskSimpleCarFallOut.cpp; arm64 disasm 0x617170; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK21CTaskSimpleCarFallOut11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarFallOut.cpp; arm64 disasm 0x6171E8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollowerC1EP9CPedGroupP4CPedh7CVectorf,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x629AB4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollowerC2EP9CPedGroupP4CPedh7CVectorf,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x629AB4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollowerD1Ev,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x629BB4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollowerD2Ev,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x629BB4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollowerD0Ev,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x629C18; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollower13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x629C84; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK24CTaskComplexGangFollower5CloneEv,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x629CE0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollower17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x629E04; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollower18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x62A1E8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollower23CalculateOffsetPositionER7CVector,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x62A3A4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollower14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x62A4C8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN24CTaskComplexGangFollower15SetFollowLeaderEh,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x62B0D0; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK24CTaskComplexGangFollower11GetTaskTypeEv,reversed,source/game/Task/TaskComplexGangFollower.cpp; arm64 disasm 0x631138; host tests pass; device A/B pending; host tests pass; device A/B pending

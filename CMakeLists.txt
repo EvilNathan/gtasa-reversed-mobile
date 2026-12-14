@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexGangFollower.cpp
     source/game/Task/TaskSimpleCarFallOut.cpp
     source/game/Task/TaskSimpleCarSlowBeDraggedOut.cpp
     source/game/Task/TaskSimpleCarSlowDragPedOut.cpp
@@ -340,6 +341,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_gang_follower tests/test_task_complex_gang_follower.cpp)
+    target_link_libraries(test_task_complex_gang_follower PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_gang_follower COMMAND test_task_complex_gang_follower)
     add_executable(test_task_simple_car_fall_out tests/test_task_simple_car_fall_out.cpp)
     target_link_libraries(test_task_simple_car_fall_out PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_car_fall_out COMMAND test_task_simple_car_fall_out)
