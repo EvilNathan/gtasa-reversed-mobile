@@ -7499,3 +7499,9 @@ extern "C" __attribute__((weak)) void* stub_pg__1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pg__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_ta_ batch (not yet reversed).
+
+// Weak externals for stub_cpr_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_cpr__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CEventRevivedC1Ev");
+extern "C" __attribute__((weak)) void* stub_cpr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_cpr__1(void*,void*,void*,void*,void*,void*) asm("_ZN13CEventRevivedD1Ev");
+extern "C" __attribute__((weak)) void* stub_cpr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }

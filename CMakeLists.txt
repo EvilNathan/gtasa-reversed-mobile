@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleGiveCPR.cpp
     source/game/Task/TaskComplexTreatAccident.cpp
     source/game/Peds/PedGroups.cpp
     source/game/Network/NetworkPC.cpp
@@ -266,6 +267,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_give_cpr tests/test_task_simple_give_cpr.cpp)
+    target_link_libraries(test_task_simple_give_cpr PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_give_cpr COMMAND test_task_simple_give_cpr)
     add_executable(test_task_complex_treat_accident tests/test_task_complex_treat_accident.cpp)
     target_link_libraries(test_task_complex_treat_accident PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_treat_accident COMMAND test_task_complex_treat_accident)
