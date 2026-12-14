@@ -7147,8 +7147,6 @@ extern "C" __attribute__((weak)) void* stub_oal__8(void*,void*,void*,void*,void*
 // Weak externals for stub_med_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_med__0(void*,void*,void*,void*,void*,void*) asm("_ZN16CAccidentManager35GetNearestFreeAccidentExceptThisOneERK7CVectorP9CAccidentb");
 extern "C" __attribute__((weak)) void* stub_med__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_med__1(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskComplexDriveToPointC1EP8CVehicleRK7CVectorfiifi");
-extern "C" __attribute__((weak)) void* stub_med__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_med__2(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskComplexGoToPointAndStandStill16ms_fTargetRadiusE");
 extern "C" __attribute__((weak)) void* stub_med__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_med__3(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskComplexGoToPointAndStandStill20ms_fSlowDownDistanceE");
@@ -7519,3 +7517,7 @@ extern "C" __attribute__((weak)) void* stub_cpr__1(void*,void*,void*,void*,void*
 // Weak externals for stub_ecw_ batch (not yet reversed).
 
 // Weak externals for stub_scr_ batch (not yet reversed).
+
+// Weak externals for stub_dtp_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_dtp__0(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexGoToPointAnyMeans16ms_fTargetRadiusE");
+extern "C" __attribute__((weak)) void* stub_dtp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
