@@ -10819,20 +10819,20 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x539198,20,_Z14FindCBFunctionh,FindCBFunction(unsigned char),,Game/Other,game,unmapped,,Network/NetMessages.cpp,
 0x5391AC,328,_Z21ApplyPanelDamageToCarjP11CAutomobileb,"ApplyPanelDamageToCar(unsigned int, CAutomobile*, bool)",,Game/Other,game,unmapped,,Network/NetMessages.cpp,
 0x5392F4,4,_ZN4CPed12FinishJumpCBEP21CAnimBlendAssociationPv,"CPed::FinishJumpCB(CAnimBlendAssociation*, void*)",CPed,Ped,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Peds/ped.h,"source/game/Peds/Ped.cpp; arm64 disasm 0x5392F4; quirks kept (pool stride 0x9C8, GiveWeapon slot 10 early return, look heading sentinel); host tests pass; device A/B pending"
-0x5392F8,20,_ZN10CNetworkPCC1Ev,CNetworkPC::CNetworkPC(),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x5392F8,20,_ZN10CNetworkPCC2Ev,CNetworkPC::CNetworkPC(),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x53930C,4,_ZN10CNetworkPCD1Ev,CNetworkPC::~CNetworkPC(),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x53930C,4,_ZN10CNetworkPCD2Ev,CNetworkPC::~CNetworkPC(),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x539310,4,_ZN10CNetworkPCD0Ev,CNetworkPC::~CNetworkPC(),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x539314,20,_ZN10CNetworkPC12SetNetworkUpEb,CNetworkPC::SetNetworkUp(bool),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x539328,16,_ZN10CNetworkPC11IsNetworkUpEv,CNetworkPC::IsNetworkUp(),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x539338,8,_ZN10CNetworkPC11InitNetworkEv,CNetworkPC::InitNetwork(),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x539340,8,_ZN10CNetworkPC11_CheckErrorEv,CNetworkPC::_CheckError(),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x539348,8,_ZN10CNetworkPC15ShutdownNetworkEv,CNetworkPC::ShutdownNetwork(),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x539350,8,_ZN10CNetworkPC7ConnectEjPc,"CNetworkPC::Connect(unsigned int, char*)",CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x539358,8,_ZN10CNetworkPC10DisconnectEi,CNetworkPC::Disconnect(int),CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x539360,8,_ZN10CNetworkPC9SendBytesEiPvm,"CNetworkPC::SendBytes(int, void*, unsigned long)",CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
-0x539368,8,_ZN10CNetworkPC9RecvBytesEiPvm,"CNetworkPC::RecvBytes(int, void*, unsigned long)",CNetworkPC,Game/Other,game,unmapped,,Network/NetworkPC.cpp,
+0x5392F8,20,_ZN10CNetworkPCC1Ev,CNetworkPC::CNetworkPC(),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x5392F8; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x5392F8,20,_ZN10CNetworkPCC2Ev,CNetworkPC::CNetworkPC(),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x5392F8; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x53930C,4,_ZN10CNetworkPCD1Ev,CNetworkPC::~CNetworkPC(),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x53930C; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x53930C,4,_ZN10CNetworkPCD2Ev,CNetworkPC::~CNetworkPC(),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x53930C; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x539310,4,_ZN10CNetworkPCD0Ev,CNetworkPC::~CNetworkPC(),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539310; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x539314,20,_ZN10CNetworkPC12SetNetworkUpEb,CNetworkPC::SetNetworkUp(bool),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539314; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x539328,16,_ZN10CNetworkPC11IsNetworkUpEv,CNetworkPC::IsNetworkUp(),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539328; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x539338,8,_ZN10CNetworkPC11InitNetworkEv,CNetworkPC::InitNetwork(),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539338; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x539340,8,_ZN10CNetworkPC11_CheckErrorEv,CNetworkPC::_CheckError(),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539340; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x539348,8,_ZN10CNetworkPC15ShutdownNetworkEv,CNetworkPC::ShutdownNetwork(),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539348; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x539350,8,_ZN10CNetworkPC7ConnectEjPc,"CNetworkPC::Connect(unsigned int, char*)",CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539350; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x539358,8,_ZN10CNetworkPC10DisconnectEi,CNetworkPC::Disconnect(int),CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539358; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x539360,8,_ZN10CNetworkPC9SendBytesEiPvm,"CNetworkPC::SendBytes(int, void*, unsigned long)",CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539360; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+0x539368,8,_ZN10CNetworkPC9RecvBytesEiPvm,"CNetworkPC::RecvBytes(int, void*, unsigned long)",CNetworkPC,Game/Other,game,reversed,,Network/NetworkPC.cpp,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539368; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 0x539370,28,_Z20BreakableConstructorPvii,"BreakableConstructor(void*, int, int)",,Entity/Physics,game,unmapped,,Objects/BreakObject.cpp,
 0x53938C,124,_Z19BreakableDestructorPvii,"BreakableDestructor(void*, int, int)",,Entity/Physics,game,unmapped,,Objects/BreakObject.cpp,
 0x539408,256,_Z20BreakableStreamWriteP8RwStreamiPKvii,"BreakableStreamWrite(RwStream*, int, void const*, int, int)",,Entity/Physics,game,unmapped,,Objects/BreakObject.cpp,

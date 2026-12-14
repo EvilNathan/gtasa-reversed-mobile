@@ -7627,3 +7627,17 @@ _ZN16CAEStaticChannel14IsSoundPlayingEv,reversed,source/game/Audio/AEStaticChann
 _ZN16CAEStaticChannel11GetPlayTimeEv,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x485664; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN16CAEStaticChannel9GetLengthEv,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x4856B4; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
 _ZN16CAEStaticChannel4StopEv,reversed,source/game/Audio/AEStaticChannel.cpp; arm64 disasm 0x4856D0; CAEStaticChannel 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPCC1Ev,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x5392F8; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPCC2Ev,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x5392F8; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPCD1Ev,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x53930C; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPCD2Ev,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x53930C; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPCD0Ev,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539310; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPC12SetNetworkUpEb,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539314; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPC11IsNetworkUpEv,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539328; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPC11InitNetworkEv,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539338; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPC11_CheckErrorEv,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539340; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPC15ShutdownNetworkEv,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539348; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPC7ConnectEjPc,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539350; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPC10DisconnectEi,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539358; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPC9SendBytesEiPvm,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539360; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
+_ZN10CNetworkPC9RecvBytesEiPvm,reversed,source/game/Network/NetworkPC.cpp; arm64 disasm 0x539368; CNetworkPC 14/14 worker; quirk detail di kode; host tests pass; device A/B pending

@@ -7499,3 +7499,5 @@ extern "C" __attribute__((weak)) void* stub_ph__2(void*,void*,void*,void*,void*,
 // Weak externals for stub_stc_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_stc__0(void*,void*,void*,void*,void*,void*) asm("AESmoothFadeThread");
 extern "C" __attribute__((weak)) void* stub_stc__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_npc_ batch (not yet reversed).
