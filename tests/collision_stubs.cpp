@@ -5313,8 +5313,6 @@ extern "C" __attribute__((weak)) void* stub_geh_17(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_geh_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_18(void*,void*,void*,void*,void*,void*) asm("_ZN25CTaskComplexKillPedOnFootD1Ev");
 extern "C" __attribute__((weak)) void* stub_geh_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_19(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexSmartFleeEntityD1Ev");
-extern "C" __attribute__((weak)) void* stub_geh_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_20(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskComplexWalkAlongsidePedC1EP4CPedf");
 extern "C" __attribute__((weak)) void* stub_geh_20(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_21(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskComplexWalkAlongsidePedD1Ev");
@@ -7669,3 +7667,9 @@ extern "C" __attribute__((weak)) void* stub_ecpw__0(void*,void*,void*,void*,void
 // Weak externals for stub_ah_ batch (not yet reversed).
 
 // Weak externals for stub_gssah_ batch (not yet reversed).
+
+// Weak externals for stub_sfe_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_sfe__0(void*,void*,void*,void*,void*,void*) asm("_ZN21CEventSeenPanickedPedC1EP4CPed");
+extern "C" __attribute__((weak)) void* stub_sfe__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sfe__1(void*,void*,void*,void*,void*,void*) asm("_ZN21CEventSeenPanickedPedD1Ev");
+extern "C" __attribute__((weak)) void* stub_sfe__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
