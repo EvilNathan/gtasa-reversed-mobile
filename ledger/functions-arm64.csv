@@ -7562,14 +7562,14 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x44BED4,220,_ZNK32CEventPlayerCommandToGroupAttack15AffectsPedGroupEP9CPedGroup,CEventPlayerCommandToGroupAttack::AffectsPedGroup(CPedGroup*) const,CEventPlayerCommandToGroupAttack,Events,game,unmapped,,Event/Events.cpp,
 0x44BFB0,120,_ZNK15CEventEscalator10AffectsPedEP4CPed,CEventEscalator::AffectsPed(CPed*) const,CEventEscalator,Events,game,unmapped,,Event/Events.cpp,
 0x44C028,72,_ZNK15CEventEscalator17TakesPriorityOverERK6CEvent,CEventEscalator::TakesPriorityOver(CEvent const&) const,CEventEscalator,Events,game,unmapped,,Event/Events.cpp,
-0x44C070,100,_ZN12CEventDangerC1EP7CEntityf,"CEventDanger::CEventDanger(CEntity*, float)",CEventDanger,Events,game,unmapped,,Event/Events.cpp,
-0x44C070,100,_ZN12CEventDangerC2EP7CEntityf,"CEventDanger::CEventDanger(CEntity*, float)",CEventDanger,Events,game,unmapped,,Event/Events.cpp,
-0x44C0D4,40,_ZN12CEventDangerD1Ev,CEventDanger::~CEventDanger(),CEventDanger,Events,game,unmapped,,Event/Events.cpp,
-0x44C0D4,40,_ZN12CEventDangerD2Ev,CEventDanger::~CEventDanger(),CEventDanger,Events,game,unmapped,,Event/Events.cpp,
-0x44C0FC,136,_ZN12CEventDangerD0Ev,CEventDanger::~CEventDanger(),CEventDanger,Events,game,unmapped,,Event/Events.cpp,
-0x44C184,120,_ZNK12CEventDanger10AffectsPedEP4CPed,CEventDanger::AffectsPed(CPed*) const,CEventDanger,Events,game,unmapped,,Event/Events.cpp,
-0x44C1FC,188,_ZNK12CEventDanger15AffectsPedGroupEP9CPedGroup,CEventDanger::AffectsPedGroup(CPedGroup*) const,CEventDanger,Events,game,unmapped,,Event/Events.cpp,
-0x44C2B8,40,_ZNK12CEventDanger15GetSourceEntityEv,CEventDanger::GetSourceEntity() const,CEventDanger,Events,game,unmapped,,Event/Events.cpp,
+0x44C070,100,_ZN12CEventDangerC1EP7CEntityf,"CEventDanger::CEventDanger(CEntity*, float)",CEventDanger,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C070; event danger quirks per worker; host tests pass; device A/B pending
+0x44C070,100,_ZN12CEventDangerC2EP7CEntityf,"CEventDanger::CEventDanger(CEntity*, float)",CEventDanger,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C070; event danger quirks per worker; host tests pass; device A/B pending
+0x44C0D4,40,_ZN12CEventDangerD1Ev,CEventDanger::~CEventDanger(),CEventDanger,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C0D4; event danger quirks per worker; host tests pass; device A/B pending
+0x44C0D4,40,_ZN12CEventDangerD2Ev,CEventDanger::~CEventDanger(),CEventDanger,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C0D4; event danger quirks per worker; host tests pass; device A/B pending
+0x44C0FC,136,_ZN12CEventDangerD0Ev,CEventDanger::~CEventDanger(),CEventDanger,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C0FC; event danger quirks per worker; host tests pass; device A/B pending
+0x44C184,120,_ZNK12CEventDanger10AffectsPedEP4CPed,CEventDanger::AffectsPed(CPed*) const,CEventDanger,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C184; event danger quirks per worker; host tests pass; device A/B pending
+0x44C1FC,188,_ZNK12CEventDanger15AffectsPedGroupEP9CPedGroup,CEventDanger::AffectsPedGroup(CPedGroup*) const,CEventDanger,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C1FC; event danger quirks per worker; host tests pass; device A/B pending
+0x44C2B8,40,_ZNK12CEventDanger15GetSourceEntityEv,CEventDanger::GetSourceEntity() const,CEventDanger,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C2B8; event danger quirks per worker; host tests pass; device A/B pending
 0x44C2E0,40,_ZN21CEventAcquaintancePedD1Ev,CEventAcquaintancePed::~CEventAcquaintancePed(),CEventAcquaintancePed,Events,game,unmapped,,Event/Events.cpp,
 0x44C2E0,40,_ZN21CEventAcquaintancePedD2Ev,CEventAcquaintancePed::~CEventAcquaintancePed(),CEventAcquaintancePed,Events,game,unmapped,,Event/Events.cpp,
 0x44C308,40,_ZN23CEventBuildingCollisionD1Ev,CEventBuildingCollision::~CEventBuildingCollision(),CEventBuildingCollision,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventBuildingCollision.cpp; arm64 disasm 0x44C308; CEventBuildingCollision 14/14 worker; quirk detail di kode; host tests pass; device A/B pending
@@ -7816,10 +7816,10 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x44EE7C,8,_ZNK15CEventAreaCodes12GetEventTypeEv,CEventAreaCodes::GetEventType() const,CEventAreaCodes,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44EE84,8,_ZNK15CEventAreaCodes11GetLifeTimeEv,CEventAreaCodes::GetLifeTime() const,CEventAreaCodes,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44EE8C,200,_ZNK15CEventAreaCodes5CloneEv,CEventAreaCodes::Clone() const,CEventAreaCodes,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44EF54,8,_ZNK12CEventDanger12GetEventTypeEv,CEventDanger::GetEventType() const,CEventDanger,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44EF5C,8,_ZNK12CEventDanger16GetEventPriorityEv,CEventDanger::GetEventPriority() const,CEventDanger,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44EF64,8,_ZNK12CEventDanger11GetLifeTimeEv,CEventDanger::GetLifeTime() const,CEventDanger,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44EF6C,220,_ZNK12CEventDanger13CloneEditableEv,CEventDanger::CloneEditable() const,CEventDanger,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
+0x44EF54,8,_ZNK12CEventDanger12GetEventTypeEv,CEventDanger::GetEventType() const,CEventDanger,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF54; event danger quirks per worker; host tests pass; device A/B pending
+0x44EF5C,8,_ZNK12CEventDanger16GetEventPriorityEv,CEventDanger::GetEventPriority() const,CEventDanger,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF5C; event danger quirks per worker; host tests pass; device A/B pending
+0x44EF64,8,_ZNK12CEventDanger11GetLifeTimeEv,CEventDanger::GetLifeTime() const,CEventDanger,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF64; event danger quirks per worker; host tests pass; device A/B pending
+0x44EF6C,220,_ZNK12CEventDanger13CloneEditableEv,CEventDanger::CloneEditable() const,CEventDanger,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF6C; event danger quirks per worker; host tests pass; device A/B pending
 0x44F04C,8,e843419@0163_000026ab_98,e843419@0163_000026ab_98,,Game/Other,game,unmapped,,,
 0x450048,136,_ZN12CEventSource22ComputeEventSourceTypeERK6CEventRK4CPed,"CEventSource::ComputeEventSourceType(CEvent const&, CPed const&)",CEventSource,Events,game,unmapped,,Event/EventSources.cpp,
 0x4500D0,100,_ZN20CEventHandlerHistoryD1Ev,CEventHandlerHistory::~CEventHandlerHistory(),CEventHandlerHistory,Events,game,reversed,,EventHandler/EventHandler.cpp,"source/game/Events/EventHandler.cpp; arm64 disasm 0x4500D0; quirks kept (ResetResponse no delete, type 29 no response); host tests pass; device A/B pending"

@@ -8986,3 +8986,15 @@ _ZNK25CEventGotKnockedOverByCar16GetEventPriorityEv,reversed,source/game/Events/
 _ZNK25CEventGotKnockedOverByCar11GetLifeTimeEv,reversed,source/game/Events/EventGotKnockedOverByCar.cpp; arm64 disasm 0x44E8D0; event got knocked over by car quirks per worker; host tests pass; device A/B pending
 _ZNK25CEventGotKnockedOverByCar18GetLocalSoundLevelEv,reversed,source/game/Events/EventGotKnockedOverByCar.cpp; arm64 disasm 0x44E8D8; event got knocked over by car quirks per worker; host tests pass; device A/B pending
 _ZNK25CEventGotKnockedOverByCar13CloneEditableEv,reversed,source/game/Events/EventGotKnockedOverByCar.cpp; arm64 disasm 0x44E8E4; event got knocked over by car quirks per worker; host tests pass; device A/B pending
+_ZN12CEventDangerC1EP7CEntityf,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C070; event danger quirks per worker; host tests pass; device A/B pending
+_ZN12CEventDangerC2EP7CEntityf,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C070; event danger quirks per worker; host tests pass; device A/B pending
+_ZN12CEventDangerD1Ev,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C0D4; event danger quirks per worker; host tests pass; device A/B pending
+_ZN12CEventDangerD2Ev,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C0D4; event danger quirks per worker; host tests pass; device A/B pending
+_ZN12CEventDangerD0Ev,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C0FC; event danger quirks per worker; host tests pass; device A/B pending
+_ZNK12CEventDanger10AffectsPedEP4CPed,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C184; event danger quirks per worker; host tests pass; device A/B pending
+_ZNK12CEventDanger15AffectsPedGroupEP9CPedGroup,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C1FC; event danger quirks per worker; host tests pass; device A/B pending
+_ZNK12CEventDanger15GetSourceEntityEv,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44C2B8; event danger quirks per worker; host tests pass; device A/B pending
+_ZNK12CEventDanger12GetEventTypeEv,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF54; event danger quirks per worker; host tests pass; device A/B pending
+_ZNK12CEventDanger16GetEventPriorityEv,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF5C; event danger quirks per worker; host tests pass; device A/B pending
+_ZNK12CEventDanger11GetLifeTimeEv,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF64; event danger quirks per worker; host tests pass; device A/B pending
+_ZNK12CEventDanger13CloneEditableEv,reversed,source/game/Events/EventDanger.cpp; arm64 disasm 0x44EF6C; event danger quirks per worker; host tests pass; device A/B pending
