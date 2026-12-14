@@ -8300,3 +8300,16 @@ _ZN18CTaskSimpleChoking11UpdateChokeEP4CPedS1_h,reversed,source/game/Task/TaskSi
 _ZNK18CTaskSimpleChoking5CloneEv,reversed,source/game/Task/TaskSimpleChoking.cpp; arm64 disasm 0x5EE5F0; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZNK18CTaskSimpleChoking11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleChoking.cpp; arm64 disasm 0x5EE6A0; host tests pass; device A/B pending; host tests pass; device A/B pending
 _ZN18CTaskSimpleChoking9SerializeEv,reversed,source/game/Task/TaskSimpleChoking.cpp; arm64 disasm 0x5EE6A8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStep10CreateTaskEv,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x58604C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStepC1EP7CEntity,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x61B480; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStepC2EP7CEntity,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x61B480; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStepD1Ev,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x61B4D8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStepD2Ev,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x61B4D8; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStepD0Ev,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x61B530; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStep13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x61B590; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStep10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x61B5EC; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStep9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x61B69C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStep23FinishAnimEvasiveStepCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x61B6F4; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK22CTaskSimpleEvasiveStep5CloneEv,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x62051C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZNK22CTaskSimpleEvasiveStep11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x62057C; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveStep9SerializeEv,reversed,source/game/Task/TaskSimpleEvasiveStep.cpp; arm64 disasm 0x620584; host tests pass; device A/B pending; host tests pass; device A/B pending
