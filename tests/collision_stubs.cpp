@@ -7201,3 +7201,11 @@ extern "C" __attribute__((weak)) void* stub_tr__2(void*,void*,void*,void*,void*,
 // Weak externals for stub_tr_ batch (not yet reversed).
 
 // Weak externals for stub_tr_ batch (not yet reversed).
+
+// Weak externals for stub_sfb_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_sfb__0(void*,void*,void*,void*,void*,void*) asm("IsMissionLoad");
+extern "C" __attribute__((weak)) void* stub_sfb__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sfb__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts29EntitiesWaitingForScriptBrainE");
+extern "C" __attribute__((weak)) void* stub_sfb__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_sfb__2(void*,void*,void*,void*,void*,void*) asm("_ZN16CStreamedScripts22StartNewStreamedScriptEi");
+extern "C" __attribute__((weak)) void* stub_sfb__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
