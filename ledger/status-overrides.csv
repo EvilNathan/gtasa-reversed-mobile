@@ -10098,3 +10098,14 @@ _ZN27CTaskSimpleBeHitWhileMoving9StartAnimEP4CPed,reversed,source/game/Task/Task
 _ZN27CTaskSimpleBeHitWhileMoving10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleBeHitWhileMoving.cpp; arm64 disasm 0x5E1FD4; BeHitWhileMoving quirks per worker report; host tests pass; device A/B pending
 _ZNK27CTaskSimpleBeHitWhileMoving5CloneEv,reversed,source/game/Task/TaskSimpleBeHitWhileMoving.cpp; arm64 disasm 0x5EE590; BeHitWhileMoving quirks per worker report; host tests pass; device A/B pending
 _ZNK27CTaskSimpleBeHitWhileMoving11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleBeHitWhileMoving.cpp; arm64 disasm 0x5EE5E8; BeHitWhileMoving quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleBeHitC1EP4CPed14ePedPieceTypesii,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5E25D8; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleBeHitC2EP4CPed14ePedPieceTypesii,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5E25D8; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleBeHitD1Ev,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5E2664; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleBeHitD2Ev,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5E2664; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleBeHitD0Ev,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5E26C8; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleBeHit13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5E2734; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleBeHit17FinishAnimBeHitCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5E27D0; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleBeHit9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5E27E0; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleBeHit10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5E2930; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZNK16CTaskSimpleBeHit5CloneEv,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5EE7D0; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZNK16CTaskSimpleBeHit11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5EE868; BeHit quirks per worker report; host tests pass; device A/B pending
