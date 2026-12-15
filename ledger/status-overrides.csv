@@ -10032,3 +10032,14 @@ _ZNK26CTaskComplexCarDriveWander27CreateSubTaskCannotGetInCarEP4CPed,reversed,so
 _ZNK26CTaskComplexCarDriveWander5CloneEv,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x60BDC8; CarDriveWander quirks per worker report; host tests pass; device A/B pending
 _ZNK26CTaskComplexCarDriveWander11GetTaskTypeEv,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x60BE58; CarDriveWander quirks per worker report; host tests pass; device A/B pending
 _ZN26CTaskComplexCarDriveWander9SerializeEv,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x60BE60; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskSimpleCarSetTempAction10CreateTaskEv,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x587DE0; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskSimpleCarSetTempActionC1EP8CVehicleii,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x6084F0; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskSimpleCarSetTempActionC2EP8CVehicleii,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x6084F0; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskSimpleCarSetTempActionD0Ev,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x60859C; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskSimpleCarSetTempAction13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x6085C0; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskSimpleCarSetTempAction10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x608608; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskSimpleCarSetTempActionD1Ev,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x608750; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskSimpleCarSetTempActionD2Ev,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x608750; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZNK27CTaskSimpleCarSetTempAction5CloneEv,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x60CA64; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZNK27CTaskSimpleCarSetTempAction11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x60CB1C; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskSimpleCarSetTempAction9SerializeEv,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x60CB24; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
