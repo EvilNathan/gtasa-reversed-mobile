@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/PedDamageResponseCalculator.cpp
     source/game/Events/EventPedCollisionWithPed.cpp
     source/game/Events/EventVehicleCollision.cpp
     source/game/Events/EventGunShotWhizzedBy.cpp
@@ -433,6 +434,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ped_damage_response_calculator tests/test_ped_damage_response_calculator.cpp)
+    target_link_libraries(test_ped_damage_response_calculator PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_damage_response_calculator COMMAND test_ped_damage_response_calculator)
     add_executable(test_event_ped_collision_with_ped tests/test_event_ped_collision_with_ped.cpp)
     target_link_libraries(test_event_ped_collision_with_ped PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_ped_collision_with_ped COMMAND test_event_ped_collision_with_ped)
