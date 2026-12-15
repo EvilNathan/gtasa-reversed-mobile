@@ -10197,3 +10197,14 @@ _ZN19CTaskSimpleIKLookAt16UpdateLookAtInfoEPcP4CPedP7CEntityii5RwV3dhfii,reverse
 _ZN19CTaskSimpleIKLookAt15GetLookAtEntityEv,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F7974; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
 _ZN19CTaskSimpleIKLookAt15GetLookAtOffsetEv,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F797C; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
 _ZNK19CTaskSimpleIKLookAt11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5FC9F4; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZN19CTaskComplexInWaterC1Ev,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5F8C7C; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
+_ZN19CTaskComplexInWaterC2Ev,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5F8C7C; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
+_ZN19CTaskComplexInWaterD1Ev,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5F8CAC; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
+_ZN19CTaskComplexInWaterD2Ev,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5F8CAC; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
+_ZN19CTaskComplexInWaterD0Ev,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5F8CB0; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
+_ZN19CTaskComplexInWater17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5F8CD4; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
+_ZN19CTaskComplexInWater18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5F8DA0; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
+_ZN19CTaskComplexInWater14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5F8F08; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
+_ZNK19CTaskComplexInWater5CloneEv,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5FD048; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
+_ZNK19CTaskComplexInWater11GetTaskTypeEv,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5FD084; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
+_ZN19CTaskComplexInWater9SerializeEv,reversed,source/game/Task/TaskComplexInWater.cpp; arm64 disasm 0x5FD08C; in-water task; swim subtask sequencing per disasm; host tests pass; device A/B pending
