@@ -8506,3 +8506,5 @@ extern "C" __attribute__((weak)) void* stub_gta__0(void*,void*,void*,void*,void*
 // Weak externals for stub_tiui_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_tiui__0(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskSimpleRunTimedAnimC1E12AssocGroupId11AnimationIdffib");
 extern "C" __attribute__((weak)) void* stub_tiui__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wfp_ batch (not yet reversed).
