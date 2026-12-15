@@ -9322,3 +9322,15 @@ _ZN21CTaskSimplePickUpBike14SetPedPositionEP4CPed,reversed,source/game/Task/Task
 _ZN21CTaskSimplePickUpBike22FinishAnimPickUpBikeCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimplePickUpBike.cpp; arm64 disasm 0x60EE98; PickUpBike quirks per worker report; host tests pass; device A/B pending
 _ZNK21CTaskSimplePickUpBike5CloneEv,reversed,source/game/Task/TaskSimplePickUpBike.cpp; arm64 disasm 0x616720; PickUpBike quirks per worker report; host tests pass; device A/B pending
 _ZNK21CTaskSimplePickUpBike11GetTaskTypeEv,reversed,source/game/Task/TaskSimplePickUpBike.cpp; arm64 disasm 0x616798; PickUpBike quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarShuffleC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCar,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x60FE20; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarShuffleC2EP8CVehicleiP28CTaskUtilityLineUpPedWithCar,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x60FE20; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarShuffleD1Ev,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x60FE94; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarShuffleD2Ev,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x60FE94; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarShuffleD0Ev,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x60FEEC; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarShuffle13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x60FF4C; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarShuffle10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x60FF74; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarShuffle9StartAnimEPK4CPed,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x61000C; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarShuffle14SetPedPositionEP4CPed,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x610080; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleCarShuffle22FinishAnimCarShuffleCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x6100E0; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZNK21CTaskSimpleCarShuffle5CloneEv,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x616920; CarShuffle quirks per worker report; host tests pass; device A/B pending
+_ZNK21CTaskSimpleCarShuffle11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarShuffle.cpp; arm64 disasm 0x616998; CarShuffle quirks per worker report; host tests pass; device A/B pending
