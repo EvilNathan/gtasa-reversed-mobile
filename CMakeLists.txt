@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Bugstar/BugstarInterface.cpp
     source/game/Audio/AECutsceneTrackManager.cpp
     source/game/Audio/AEAudioUtility.cpp
     source/game/Events/EventAreaCodes.cpp
@@ -447,6 +448,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_bugstar_interface tests/test_bugstar_interface.cpp)
+    target_link_libraries(test_bugstar_interface PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bugstar_interface COMMAND test_bugstar_interface)
     add_executable(test_ae_cutscene_track_manager tests/test_ae_cutscene_track_manager.cpp)
     target_link_libraries(test_ae_cutscene_track_manager PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_ae_cutscene_track_manager COMMAND test_ae_cutscene_track_manager)

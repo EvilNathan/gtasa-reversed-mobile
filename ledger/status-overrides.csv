@@ -9933,3 +9933,14 @@ _ZN23CAECutsceneTrackManager22GetCutsceneTrackStatusEv,reversed,source/game/Audi
 _ZN23CAECutsceneTrackManager16PreloadBeatTrackEsh,reversed,source/game/Audio/AECutsceneTrackManager.cpp; arm64 disasm 0x4700A4; AECutsceneTrackManager quirks per worker report; host tests pass; device A/B pending
 _ZN23CAECutsceneTrackManager10PauseTrackEh,reversed,source/game/Audio/AECutsceneTrackManager.cpp; arm64 disasm 0x4700B8; AECutsceneTrackManager quirks per worker report; host tests pass; device A/B pending
 _ZN23CAECutsceneTrackManager10InitialiseEi,reversed,source/game/Audio/AECutsceneTrackManager.cpp; arm64 disasm 0x558F1C; AECutsceneTrackManager quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterfaceC2EP15CBugstarNetwork,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49DB7C; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterfaceD1Ev,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49DB90; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterfaceD2Ev,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49DB90; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterfaceD0Ev,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49DB94; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterface7SendMsgEjPvj,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49DB98; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterface8SendDataEPvj,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49DCCC; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterface9CreateBugEfffPcS0_Pvj,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49DD54; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterface4InitEv,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49E424; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterface4TermEv,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49E428; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterface8RecvDataEPPvPj,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49E42C; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN17CBugstarInterface18ParseParameterLineEPc,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49E4F0; BugstarInterface quirks per worker report; host tests pass; device A/B pending
