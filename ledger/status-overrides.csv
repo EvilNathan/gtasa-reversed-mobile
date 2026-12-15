@@ -9746,3 +9746,14 @@ _ZN8CRestart35SetRespawnPointForDurationOfMissionE7CVector,reversed,source/game/
 _ZN8CRestart37ClearRespawnPointForDurationOfMissionEv,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x3ED344; Restart quirks per worker report; host tests pass; device A/B pending
 _ZN8CRestart4SaveEv,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x57F5A8; Restart quirks per worker report; host tests pass; device A/B pending
 _ZN8CRestart4LoadEv,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x57F930; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN22CEventGunShotWhizzedByD1Ev,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x4428A4; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending
+_ZN22CEventGunShotWhizzedByD2Ev,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x4428A4; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending
+_ZN22CEventGunShotWhizzedByC1EP7CEntityRK7CVectorS4_b,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x44B534; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending
+_ZN22CEventGunShotWhizzedByC2EP7CEntityRK7CVectorS4_b,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x44B534; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending
+_ZN22CEventGunShotWhizzedByD0Ev,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x44B5C0; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventGunShotWhizzedBy10AffectsPedEP4CPed,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x44B648; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventGunShotWhizzedBy12GetEventTypeEv,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x44EC70; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventGunShotWhizzedBy16GetEventPriorityEv,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x44EC78; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventGunShotWhizzedBy11GetLifeTimeEv,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x44EC80; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventGunShotWhizzedBy27CanBeInterruptedBySameEventEv,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x44EC88; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventGunShotWhizzedBy13CloneEditableEv,reversed,source/game/Events/EventGunShotWhizzedBy.cpp; arm64 disasm 0x44EC90; GunShotWhizzedBy quirks per worker report; host tests pass; device A/B pending

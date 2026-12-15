@@ -4845,10 +4845,6 @@ extern "C" __attribute__((weak)) void* stub_wpn_28(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_wpn_28(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpn_29(void*,void*,void*,void*,void*,void*) asm("_ZN19CEventVehicleDamageD2Ev");
 extern "C" __attribute__((weak)) void* stub_wpn_29(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wpn_30(void*,void*,void*,void*,void*,void*) asm("_ZN22CEventGunShotWhizzedByC1EP7CEntityRK7CVectorS4_b");
-extern "C" __attribute__((weak)) void* stub_wpn_30(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wpn_31(void*,void*,void*,void*,void*,void*) asm("_ZN22CEventGunShotWhizzedByD1Ev");
-extern "C" __attribute__((weak)) void* stub_wpn_31(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpn_32(void*,void*,void*,void*,void*,void*) asm("_ZN4Fx_c12AddTyreBurstER7CVectorS1_");
 extern "C" __attribute__((weak)) void* stub_wpn_32(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpn_33(void*,void*,void*,void*,void*,void*) asm("_ZN4Fx_c14TriggerGunshotEP7CEntityR7CVectorS3_b");
@@ -8123,3 +8119,5 @@ extern "C" __attribute__((weak)) void* stub_tsk__43(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_tsk__43(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_rst_ batch (not yet reversed).
+
+// Weak externals for stub_gswb_ batch (not yet reversed).
