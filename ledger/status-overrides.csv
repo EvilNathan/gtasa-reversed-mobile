@@ -9106,3 +9106,15 @@ _ZN28CTaskComplexSeekEntityAiming14ControlSubTaskEP4CPed,reversed,source/game/Ta
 _ZNK28CTaskComplexSeekEntityAiming5CloneEv,reversed,source/game/Task/TaskComplexSeekEntityAiming.cpp; arm64 disasm 0x664A9C; SeekEntityAiming quirks per worker report; host tests pass; device A/B pending
 _ZNK28CTaskComplexSeekEntityAiming11GetTaskTypeEv,reversed,source/game/Task/TaskComplexSeekEntityAiming.cpp; arm64 disasm 0x664B04; SeekEntityAiming quirks per worker report; host tests pass; device A/B pending
 _ZN28CTaskComplexSeekEntityAiming9SerializeEv,reversed,source/game/Task/TaskComplexSeekEntityAiming.cpp; arm64 disasm 0x664B0C; SeekEntityAiming quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleGunControl10CreateTaskEv,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x58ACB8; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleGunControlC1EP7CEntityPK7CVectorS4_asi,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5E0228; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleGunControlC2EP7CEntityPK7CVectorS4_asi,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5E0228; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleGunControlD1Ev,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5E02F4; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleGunControlD2Ev,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5E02F4; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleGunControlD0Ev,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5E0334; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleGunControl13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5E037C; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleGunControl10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5E0474; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleGunControl16ChangeFiringTaskEaP7CEntityP7CVectorS3_,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5E0DA4; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZNK21CTaskSimpleGunControl5CloneEv,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5EE168; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZNK21CTaskSimpleGunControl11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5EE24C; GunControl quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskSimpleGunControl9SerializeEv,reversed,source/game/Task/TaskSimpleGunControl.cpp; arm64 disasm 0x5EE254; GunControl quirks per worker report; host tests pass; device A/B pending
