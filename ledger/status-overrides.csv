@@ -9550,3 +9550,15 @@ _ZN21CTaskComplexArrestPed18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/
 _ZN21CTaskComplexArrestPed14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x659884; ArrestPed quirks per worker report; host tests pass; device A/B pending
 _ZNK21CTaskComplexArrestPed5CloneEv,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x65DA10; ArrestPed quirks per worker report; host tests pass; device A/B pending
 _ZNK21CTaskComplexArrestPed11GetTaskTypeEv,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x65DA6C; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexCopInCarC1EP8CVehicleP4CPedS3_b,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65CAD8; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexCopInCarC2EP8CVehicleP4CPedS3_b,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65CAD8; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexCopInCarD1Ev,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65CBB4; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexCopInCarD2Ev,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65CBB4; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexCopInCarD0Ev,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65CC14; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexCopInCar13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65CC7C; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexCopInCar18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65CD50; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZNK20CTaskComplexCopInCar13CreateSubTaskEiP4CPed,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65CDB0; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexCopInCar17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65D068; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexCopInCar14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65D36C; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZNK20CTaskComplexCopInCar5CloneEv,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65DB9C; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZNK20CTaskComplexCopInCar11GetTaskTypeEv,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65DC70; CopInCar quirks per worker report; host tests pass; device A/B pending
