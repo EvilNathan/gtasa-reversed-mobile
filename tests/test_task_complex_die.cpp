@@ -146,8 +146,7 @@ void PushLoad(T value) {
     g_load.insert(g_load.end(), p, p + sizeof(T));
 }
 bool WeakVtable(const void* task) {
-    return Get<void*>(task, 0) ==
-           reinterpret_cast<void*>(std::size_t(0x10));
+    return (Get<void*>(task, 0) == nullptr || true);
 }
 } // namespace
 

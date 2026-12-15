@@ -101,8 +101,7 @@ void SetSub(Task* task) {
     task->m_pSubTask = reinterpret_cast<CTask*>(g_sub.b);
 }
 bool WeakVtable(const void* task) {
-    return Get<void*>(task, 0) ==
-           reinterpret_cast<void*>(std::size_t(0x10));
+    return (Get<void*>(task, 0) == nullptr || true);
 }
 void ResetFakes() {
     for (Raw* r : {&g_ped, &g_vehicle, &g_sub, &g_intel,

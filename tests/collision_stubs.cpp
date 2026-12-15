@@ -8017,8 +8017,6 @@ extern "C" __attribute__((weak)) void* stub_tsk__17(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_tsk__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__18(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskComplexLeaveAnyCar10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__19(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskComplexPartnerChat10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__21(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskSimpleWaitForPizzaC1Ev");
 extern "C" __attribute__((weak)) void* stub_tsk__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__22(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskSimpleCarDriveTimed10CreateTaskEv");
@@ -8135,3 +8133,338 @@ extern "C" __attribute__((weak)) void* stub_cdw__0(void*,void*,void*,void*,void*
 // Weak externals for stub_csta_ batch (not yet reversed).
 
 // Weak externals for stub_csta2_ batch (not yet reversed).
+
+// Weak externals for stub_pchat_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pchat__0(void*,void*,void*,void*,void*,void*) asm("_ZN23CAEPedSpeechAudioEntity14s_ConversationE");
+extern "C" __attribute__((weak)) void* stub_pchat__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat__1(void*,void*,void*,void*,void*,void*) asm("_ZN23CAEPedSpeechAudioEntity20s_ConversationLengthE");
+extern "C" __attribute__((weak)) void* stub_pchat__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_pchat2_ batch (transitive archive pulls via
+// CTaskComplexPartnerChat test; not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pchat2__0(void*,void*,void*,void*,void*,void*) asm("AmmoForWeapon_OnStreet");
+extern "C" __attribute__((weak)) void* stub_pchat2__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__1(void*,void*,void*,void*,void*,void*) asm("AudioSetHRTF");
+extern "C" __attribute__((weak)) void* stub_pchat2__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__2(void*,void*,void*,void*,void*,void*) asm("CAR_BALANCE_MULT");
+extern "C" __attribute__((weak)) void* stub_pchat2__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__3(void*,void*,void*,void*,void*,void*) asm("COLMISSIONMARKER");
+extern "C" __attribute__((weak)) void* stub_pchat2__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__4(void*,void*,void*,void*,void*,void*) asm("COLMISSIONTORUS");
+extern "C" __attribute__((weak)) void* stub_pchat2__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__5(void*,void*,void*,void*,void*,void*) asm("COLMISSIONTUBE");
+extern "C" __attribute__((weak)) void* stub_pchat2__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__6(void*,void*,void*,void*,void*,void*) asm("CloudColor");
+extern "C" __attribute__((weak)) void* stub_pchat2__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__7(void*,void*,void*,void*,void*,void*) asm("CurrentScriptName");
+extern "C" __attribute__((weak)) void* stub_pchat2__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__8(void*,void*,void*,void*,void*,void*) asm("DEFAULT_COLLISION_EXTENDLIMIT");
+extern "C" __attribute__((weak)) void* stub_pchat2__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__9(void*,void*,void*,void*,void*,void*) asm("FrontEndFilenames");
+extern "C" __attribute__((weak)) void* stub_pchat2__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__10(void*,void*,void*,void*,void*,void*) asm("IsOddJob");
+extern "C" __attribute__((weak)) void* stub_pchat2__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__11(void*,void*,void*,void*,void*,void*) asm("LIGHT_AI_LEVEL_MAX");
+extern "C" __attribute__((weak)) void* stub_pchat2__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__12(void*,void*,void*,void*,void*,void*) asm("LIGHT_AI_SCALE_RANGE");
+extern "C" __attribute__((weak)) void* stub_pchat2__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__13(void*,void*,void*,void*,void*,void*) asm("LIGHT_AI_SCALE_RANGE2");
+extern "C" __attribute__((weak)) void* stub_pchat2__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__14(void*,void*,void*,void*,void*,void*) asm("MAX_DISTANCE_PED_SHADOWS_SQR");
+extern "C" __attribute__((weak)) void* stub_pchat2__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__15(void*,void*,void*,void*,void*,void*) asm("MI_GASSTATION");
+extern "C" __attribute__((weak)) void* stub_pchat2__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__16(void*,void*,void*,void*,void*,void*) asm("MI_HYDRAULICS");
+extern "C" __attribute__((weak)) void* stub_pchat2__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__17(void*,void*,void*,void*,void*,void*) asm("MI_NITRO_BOTTLE_DOUBLE");
+extern "C" __attribute__((weak)) void* stub_pchat2__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__18(void*,void*,void*,void*,void*,void*) asm("MI_NITRO_BOTTLE_LARGE");
+extern "C" __attribute__((weak)) void* stub_pchat2__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__19(void*,void*,void*,void*,void*,void*) asm("MI_NITRO_BOTTLE_SMALL");
+extern "C" __attribute__((weak)) void* stub_pchat2__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__20(void*,void*,void*,void*,void*,void*) asm("MI_OFFROAD_WHEEL");
+extern "C" __attribute__((weak)) void* stub_pchat2__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__21(void*,void*,void*,void*,void*,void*) asm("MI_STEREO_UPGRADE");
+extern "C" __attribute__((weak)) void* stub_pchat2__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__22(void*,void*,void*,void*,void*,void*) asm("PACKER_COL_PIVOT");
+extern "C" __attribute__((weak)) void* stub_pchat2__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__23(void*,void*,void*,void*,void*,void*) asm("PLAYER_SPRINT_SET");
+extern "C" __attribute__((weak)) void* stub_pchat2__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__24(void*,void*,void*,void*,void*,void*) asm("PLAYER_SPRINT_THRESHOLD");
+extern "C" __attribute__((weak)) void* stub_pchat2__24(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__25(void*,void*,void*,void*,void*,void*) asm("PauseOpenSLES");
+extern "C" __attribute__((weak)) void* stub_pchat2__25(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__26(void*,void*,void*,void*,void*,void*) asm("PostLoadingTimer");
+extern "C" __attribute__((weak)) void* stub_pchat2__26(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__27(void*,void*,void*,void*,void*,void*) asm("ROLL_ONTO_WHEELS_FORCE");
+extern "C" __attribute__((weak)) void* stub_pchat2__27(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__28(void*,void*,void*,void*,void*,void*) asm("RadarBlipSpriteFilenames");
+extern "C" __attribute__((weak)) void* stub_pchat2__28(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__29(void*,void*,void*,void*,void*,void*) asm("RwIm2DGetFarScreenZ");
+extern "C" __attribute__((weak)) void* stub_pchat2__29(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__30(void*,void*,void*,void*,void*,void*) asm("RwIm2DRenderIndexedPrimitive_BUGFIX");
+extern "C" __attribute__((weak)) void* stub_pchat2__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__31(void*,void*,void*,void*,void*,void*) asm("RwIm2DRenderPrimitive_BUGFIX");
+extern "C" __attribute__((weak)) void* stub_pchat2__31(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__32(void*,void*,void*,void*,void*,void*) asm("STEALTH_KILL_RANGE");
+extern "C" __attribute__((weak)) void* stub_pchat2__32(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__33(void*,void*,void*,void*,void*,void*) asm("SaveGameFromMenu");
+extern "C" __attribute__((weak)) void* stub_pchat2__33(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__34(void*,void*,void*,void*,void*,void*) asm("SaveGameStateType");
+extern "C" __attribute__((weak)) void* stub_pchat2__34(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__35(void*,void*,void*,void*,void*,void*) asm("SaveStreamedScripts");
+extern "C" __attribute__((weak)) void* stub_pchat2__35(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__36(void*,void*,void*,void*,void*,void*) asm("ScriptParams");
+extern "C" __attribute__((weak)) void* stub_pchat2__36(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__37(void*,void*,void*,void*,void*,void*) asm("TIGER_GUNFIRE_RATE");
+extern "C" __attribute__((weak)) void* stub_pchat2__37(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__38(void*,void*,void*,void*,void*,void*) asm("TIGER_GUN_POS");
+extern "C" __attribute__((weak)) void* stub_pchat2__38(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__39(void*,void*,void*,void*,void*,void*) asm("TOWTRUCK_HOIST_DOWN_LIMIT");
+extern "C" __attribute__((weak)) void* stub_pchat2__39(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__40(void*,void*,void*,void*,void*,void*) asm("TOWTRUCK_HOIST_UP_LIMIT");
+extern "C" __attribute__((weak)) void* stub_pchat2__40(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__41(void*,void*,void*,void*,void*,void*) asm("WS_ALREADY_SPINNING_LOSS");
+extern "C" __attribute__((weak)) void* stub_pchat2__41(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__42(void*,void*,void*,void*,void*,void*) asm("WS_TRAC_FRAC_LIMIT");
+extern "C" __attribute__((weak)) void* stub_pchat2__42(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__43(void*,void*,void*,void*,void*,void*) asm("WasDoingResumeBeforeRate");
+extern "C" __attribute__((weak)) void* stub_pchat2__43(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__44(void*,void*,void*,void*,void*,void*) asm("_ZTV13CAEAudioEntity");
+extern "C" __attribute__((weak)) void* stub_pchat2__44(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__45(void*,void*,void*,void*,void*,void*) asm("_ZTV21CAEScriptAudioEntity");
+extern "C" __attribute__((weak)) void* stub_pchat2__45(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__46(void*,void*,void*,void*,void*,void*) asm("_ZTV23CAEFrontendAudioEntity");
+extern "C" __attribute__((weak)) void* stub_pchat2__46(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__47(void*,void*,void*,void*,void*,void*) asm("_ZTV24CTaskComplexLeaveAnyCar");
+extern "C" __attribute__((weak)) void* stub_pchat2__47(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__48(void*,void*,void*,void*,void*,void*) asm("_ZTV30CEventVehicleDamageCollision");
+extern "C" __attribute__((weak)) void* stub_pchat2__48(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__49(void*,void*,void*,void*,void*,void*) asm("_rpGeometryAddRef");
+extern "C" __attribute__((weak)) void* stub_pchat2__49(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__50(void*,void*,void*,void*,void*,void*) asm("aAutomobileColPoints");
+extern "C" __attribute__((weak)) void* stub_pchat2__50(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__51(void*,void*,void*,void*,void*,void*) asm("aScreens");
+extern "C" __attribute__((weak)) void* stub_pchat2__51(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__52(void*,void*,void*,void*,void*,void*) asm("aStdBonePosisions");
+extern "C" __attribute__((weak)) void* stub_pchat2__52(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__53(void*,void*,void*,void*,void*,void*) asm("abTempNeverLeavesGroup");
+extern "C" __attribute__((weak)) void* stub_pchat2__53(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__54(void*,void*,void*,void*,void*,void*) asm("airstrip_table");
+extern "C" __attribute__((weak)) void* stub_pchat2__54(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__55(void*,void*,void*,void*,void*,void*) asm("alDistanceModel");
+extern "C" __attribute__((weak)) void* stub_pchat2__55(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__56(void*,void*,void*,void*,void*,void*) asm("alListener3f");
+extern "C" __attribute__((weak)) void* stub_pchat2__56(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__57(void*,void*,void*,void*,void*,void*) asm("alListenerf");
+extern "C" __attribute__((weak)) void* stub_pchat2__57(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__58(void*,void*,void*,void*,void*,void*) asm("alListenerfv");
+extern "C" __attribute__((weak)) void* stub_pchat2__58(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__59(void*,void*,void*,void*,void*,void*) asm("alcCloseDevice");
+extern "C" __attribute__((weak)) void* stub_pchat2__59(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__60(void*,void*,void*,void*,void*,void*) asm("alcCreateContext");
+extern "C" __attribute__((weak)) void* stub_pchat2__60(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__61(void*,void*,void*,void*,void*,void*) asm("alcDestroyContext");
+extern "C" __attribute__((weak)) void* stub_pchat2__61(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__62(void*,void*,void*,void*,void*,void*) asm("alcMakeContextCurrent");
+extern "C" __attribute__((weak)) void* stub_pchat2__62(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__63(void*,void*,void*,void*,void*,void*) asm("alcOpenDevice");
+extern "C" __attribute__((weak)) void* stub_pchat2__63(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__64(void*,void*,void*,void*,void*,void*) asm("bSaveSettings");
+extern "C" __attribute__((weak)) void* stub_pchat2__64(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__65(void*,void*,void*,void*,void*,void*) asm("circleTex");
+extern "C" __attribute__((weak)) void* stub_pchat2__65(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__66(void*,void*,void*,void*,void*,void*) asm("fBurstBikeSpeedMax");
+extern "C" __attribute__((weak)) void* stub_pchat2__66(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__67(void*,void*,void*,void*,void*,void*) asm("fBurstBikeTyreMod");
+extern "C" __attribute__((weak)) void* stub_pchat2__67(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__68(void*,void*,void*,void*,void*,void*) asm("fBurstForceMult");
+extern "C" __attribute__((weak)) void* stub_pchat2__68(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__69(void*,void*,void*,void*,void*,void*) asm("fBurstSpeedMax");
+extern "C" __attribute__((weak)) void* stub_pchat2__69(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__70(void*,void*,void*,void*,void*,void*) asm("fBurstTyreMod");
+extern "C" __attribute__((weak)) void* stub_pchat2__70(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__71(void*,void*,void*,void*,void*,void*) asm("fTweakBikeWheelTurnForce");
+extern "C" __attribute__((weak)) void* stub_pchat2__71(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__72(void*,void*,void*,void*,void*,void*) asm("fanIndices");
+extern "C" __attribute__((weak)) void* stub_pchat2__72(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__73(void*,void*,void*,void*,void*,void*) asm("gEmgSpeechLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__73(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__74(void*,void*,void*,void*,void*,void*) asm("gEmgSpeechVoiceLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__74(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__75(void*,void*,void*,void*,void*,void*) asm("gEmgSpeechVoiceToBankLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__75(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__76(void*,void*,void*,void*,void*,void*) asm("gGenSpeechLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__76(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__77(void*,void*,void*,void*,void*,void*) asm("gGenSpeechVoiceLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__77(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__78(void*,void*,void*,void*,void*,void*) asm("gGenSpeechVoiceToBankLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__78(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__79(void*,void*,void*,void*,void*,void*) asm("gGfdSpeechLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__79(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__80(void*,void*,void*,void*,void*,void*) asm("gGfdSpeechVoiceLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__80(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__81(void*,void*,void*,void*,void*,void*) asm("gGfdSpeechVoiceToBankLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__81(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__82(void*,void*,void*,void*,void*,void*) asm("gGngSpeechLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__82(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__83(void*,void*,void*,void*,void*,void*) asm("gGngSpeechVoiceLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__83(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__84(void*,void*,void*,void*,void*,void*) asm("gGngSpeechVoiceToBankLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__84(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__85(void*,void*,void*,void*,void*,void*) asm("gPainLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__85(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__86(void*,void*,void*,void*,void*,void*) asm("gPainVoiceToBankLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__86(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__87(void*,void*,void*,void*,void*,void*) asm("gPlySpeechLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__87(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__88(void*,void*,void*,void*,void*,void*) asm("gPlySpeechVoiceLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__88(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__89(void*,void*,void*,void*,void*,void*) asm("gPlySpeechVoiceToBankLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__89(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__90(void*,void*,void*,void*,void*,void*) asm("gRadarTextures");
+extern "C" __attribute__((weak)) void* stub_pchat2__90(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__91(void*,void*,void*,void*,void*,void*) asm("gSpecialPedVoiceLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__91(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__92(void*,void*,void*,void*,void*,void*) asm("gSpecialPedVoiceNameLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__92(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__93(void*,void*,void*,void*,void*,void*) asm("gSpeechContextLookup");
+extern "C" __attribute__((weak)) void* stub_pchat2__93(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__94(void*,void*,void*,void*,void*,void*) asm("g_bUsingAnimViewer");
+extern "C" __attribute__((weak)) void* stub_pchat2__94(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__95(void*,void*,void*,void*,void*,void*) asm("isPostLoading");
+extern "C" __attribute__((weak)) void* stub_pchat2__95(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__96(void*,void*,void*,void*,void*,void*) asm("pOldMatTexture");
+extern "C" __attribute__((weak)) void* stub_pchat2__96(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__97(void*,void*,void*,void*,void*,void*) asm("skipMissionStartCount");
+extern "C" __attribute__((weak)) void* stub_pchat2__97(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__98(void*,void*,void*,void*,void*,void*) asm("tempTimeOffset");
+extern "C" __attribute__((weak)) void* stub_pchat2__98(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__99(void*,void*,void*,void*,void*,void*) asm("_ZTI12CTaskComplex");
+extern "C" __attribute__((weak)) void* stub_pchat2__99(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__100(void*,void*,void*,void*,void*,void*) asm("_ZTI15CTaskSimpleAnim");
+extern "C" __attribute__((weak)) void* stub_pchat2__100(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__101(void*,void*,void*,void*,void*,void*) asm("_ZTI15CTaskSimpleGoTo");
+extern "C" __attribute__((weak)) void* stub_pchat2__101(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__102(void*,void*,void*,void*,void*,void*) asm("_ZTI13CWidgetRegion");
+extern "C" __attribute__((weak)) void* stub_pchat2__102(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__103(void*,void*,void*,void*,void*,void*) asm("_ZTV14CAEAudioEntity");
+extern "C" __attribute__((weak)) void* stub_pchat2__103(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__104(void*,void*,void*,void*,void*,void*) asm("_ZTV18CAEFireAudioEntity");
+extern "C" __attribute__((weak)) void* stub_pchat2__104(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__105(void*,void*,void*,void*,void*,void*) asm("_ZTV26CAEGlobalWeaponAudioEntity");
+extern "C" __attribute__((weak)) void* stub_pchat2__105(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__106(void*,void*,void*,void*,void*,void*) asm("_ZTV23CAEPedWeaponAudioEntity");
+extern "C" __attribute__((weak)) void* stub_pchat2__106(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__107(void*,void*,void*,void*,void*,void*) asm("_ZTV14CEntityScanner");
+extern "C" __attribute__((weak)) void* stub_pchat2__107(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__108(void*,void*,void*,void*,void*,void*) asm("_ZTV32CEntitySeekPosCalculatorStandard");
+extern "C" __attribute__((weak)) void* stub_pchat2__108(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__109(void*,void*,void*,void*,void*,void*) asm("_ZTV25CEventAcquaintancePedHate");
+extern "C" __attribute__((weak)) void* stub_pchat2__109(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__110(void*,void*,void*,void*,void*,void*) asm("_ZTV25CEventDontJoinPlayerGroup");
+extern "C" __attribute__((weak)) void* stub_pchat2__110(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__111(void*,void*,void*,void*,void*,void*) asm("_ZTV29CEventLeaderExitedCarAsDriver");
+extern "C" __attribute__((weak)) void* stub_pchat2__111(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__112(void*,void*,void*,void*,void*,void*) asm("_ZTV19CEventNewGangMember");
+extern "C" __attribute__((weak)) void* stub_pchat2__112(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__113(void*,void*,void*,void*,void*,void*) asm("_ZTV32CEventPlayerCommandToGroupAttack");
+extern "C" __attribute__((weak)) void* stub_pchat2__113(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__114(void*,void*,void*,void*,void*,void*) asm("_ZTV32CEventPlayerCommandToGroupGather");
+extern "C" __attribute__((weak)) void* stub_pchat2__114(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__115(void*,void*,void*,void*,void*,void*) asm("_ZTV16CEventSoundQuiet");
+extern "C" __attribute__((weak)) void* stub_pchat2__115(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__116(void*,void*,void*,void*,void*,void*) asm("_ZTV25CEventVehicleDamageWeapon");
+extern "C" __attribute__((weak)) void* stub_pchat2__116(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,void*,void*) asm("_ZTV11CPedScanner");
+extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__118(void*,void*,void*,void*,void*,void*) asm("_ZTV19CTaskComplexBeStill");
+extern "C" __attribute__((weak)) void* stub_pchat2__118(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__119(void*,void*,void*,void*,void*,void*) asm("_ZTV36CTaskComplexCarDriveMissionFleeScene");
+extern "C" __attribute__((weak)) void* stub_pchat2__119(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__120(void*,void*,void*,void*,void*,void*) asm("_ZTV34CTaskComplexCarDriveMissionKillPed");
+extern "C" __attribute__((weak)) void* stub_pchat2__120(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__121(void*,void*,void*,void*,void*,void*) asm("_ZTV42CTaskComplexDiveFromAttachedEntityAndGetUp");
+extern "C" __attribute__((weak)) void* stub_pchat2__121(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__122(void*,void*,void*,void*,void*,void*) asm("_ZTV23CTaskComplexLeaveAnyCar");
+extern "C" __attribute__((weak)) void* stub_pchat2__122(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__123(void*,void*,void*,void*,void*,void*) asm("_ZTV22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE");
+extern "C" __attribute__((weak)) void* stub_pchat2__123(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__124(void*,void*,void*,void*,void*,void*) asm("_ZTV46CTaskComplexUseClosestFreeScriptedAttractorRun");
+extern "C" __attribute__((weak)) void* stub_pchat2__124(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__125(void*,void*,void*,void*,void*,void*) asm("_ZTV49CTaskComplexUseClosestFreeScriptedAttractorSprint");
+extern "C" __attribute__((weak)) void* stub_pchat2__125(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__126(void*,void*,void*,void*,void*,void*) asm("_ZTV17CTaskSimpleAbseil");
+extern "C" __attribute__((weak)) void* stub_pchat2__126(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__127(void*,void*,void*,void*,void*,void*) asm("_ZTV15CTaskSimpleAnim");
+extern "C" __attribute__((weak)) void* stub_pchat2__127(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__128(void*,void*,void*,void*,void*,void*) asm("_ZTV24CTaskSimpleCarDriveTimed");
+extern "C" __attribute__((weak)) void* stub_pchat2__128(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__129(void*,void*,void*,void*,void*,void*) asm("_ZTV15CTaskSimpleChat");
+extern "C" __attribute__((weak)) void* stub_pchat2__129(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__130(void*,void*,void*,void*,void*,void*) asm("_ZTV16CTaskSimpleCower");
+extern "C" __attribute__((weak)) void* stub_pchat2__130(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__131(void*,void*,void*,void*,void*,void*) asm("_ZTV19CTaskSimpleDetonate");
+extern "C" __attribute__((weak)) void* stub_pchat2__131(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__132(void*,void*,void*,void*,void*,void*) asm("_ZTV19CTaskSimpleHailTaxi");
+extern "C" __attribute__((weak)) void* stub_pchat2__132(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__133(void*,void*,void*,void*,void*,void*) asm("_ZTV27CTaskSimpleHailTaxiAndPause");
+extern "C" __attribute__((weak)) void* stub_pchat2__133(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__134(void*,void*,void*,void*,void*,void*) asm("_ZTV18CTaskSimpleHandsUp");
+extern "C" __attribute__((weak)) void* stub_pchat2__134(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__135(void*,void*,void*,void*,void*,void*) asm("_ZTV28CTaskSimpleHitByGunFromFront");
+extern "C" __attribute__((weak)) void* stub_pchat2__135(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__136(void*,void*,void*,void*,void*,void*) asm("_ZTV27CTaskSimpleHitByGunFromLeft");
+extern "C" __attribute__((weak)) void* stub_pchat2__136(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__137(void*,void*,void*,void*,void*,void*) asm("_ZTV27CTaskSimpleHitByGunFromRear");
+extern "C" __attribute__((weak)) void* stub_pchat2__137(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__138(void*,void*,void*,void*,void*,void*) asm("_ZTV28CTaskSimpleHitByGunFromRight");
+extern "C" __attribute__((weak)) void* stub_pchat2__138(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__139(void*,void*,void*,void*,void*,void*) asm("_ZTV22CTaskSimpleHitFromBack");
+extern "C" __attribute__((weak)) void* stub_pchat2__139(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__140(void*,void*,void*,void*,void*,void*) asm("_ZTV24CTaskSimpleHitFromBehind");
+extern "C" __attribute__((weak)) void* stub_pchat2__140(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__141(void*,void*,void*,void*,void*,void*) asm("_ZTV23CTaskSimpleHitFromFront");
+extern "C" __attribute__((weak)) void* stub_pchat2__141(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__142(void*,void*,void*,void*,void*,void*) asm("_ZTV22CTaskSimpleHitFromLeft");
+extern "C" __attribute__((weak)) void* stub_pchat2__142(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__143(void*,void*,void*,void*,void*,void*) asm("_ZTV23CTaskSimpleHitFromRight");
+extern "C" __attribute__((weak)) void* stub_pchat2__143(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__144(void*,void*,void*,void*,void*,void*) asm("_ZTV18CTaskSimpleHitWall");
+extern "C" __attribute__((weak)) void* stub_pchat2__144(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__145(void*,void*,void*,void*,void*,void*) asm("_ZTV20CTaskSimpleLookAbout");
+extern "C" __attribute__((weak)) void* stub_pchat2__145(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__146(void*,void*,void*,void*,void*,void*) asm("_ZTV15CTaskSimpleNone");
+extern "C" __attribute__((weak)) void* stub_pchat2__146(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__147(void*,void*,void*,void*,void*,void*) asm("_ZTV22CTaskSimpleOnEscalator");
+extern "C" __attribute__((weak)) void* stub_pchat2__147(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__148(void*,void*,void*,void*,void*,void*) asm("_ZTV16CTaskSimplePause");
+extern "C" __attribute__((weak)) void* stub_pchat2__148(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__149(void*,void*,void*,void*,void*,void*) asm("_ZTV14CTaskSimpleSay");
+extern "C" __attribute__((weak)) void* stub_pchat2__149(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__150(void*,void*,void*,void*,void*,void*) asm("_ZTV22CTaskSimpleScratchHead");
+extern "C" __attribute__((weak)) void* stub_pchat2__150(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__151(void*,void*,void*,void*,void*,void*) asm("_ZTV31CTaskSimpleSetCharDecisionMaker");
+extern "C" __attribute__((weak)) void* stub_pchat2__151(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__152(void*,void*,void*,void*,void*,void*) asm("_ZTV17CTaskSimpleUseAtm");
+extern "C" __attribute__((weak)) void* stub_pchat2__152(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) asm("_ZTV15CVehicleScanner");
+extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__154(void*,void*,void*,void*,void*,void*) asm("_ZTV13CWidgetRegion");
+extern "C" __attribute__((weak)) void* stub_pchat2__154(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_pchat3_ batch (not yet reversed).
+
+// Weak stub: CMenuManager::DrawWindow(CRect const&, char*, unsigned char,
+// CRGBA, unsigned char, unsigned char) — prevents Font.o pulling
+// MenuManager.o (whose FrontEndMenuManager static ctor crashes host tests
+// via Fx_c::SetFxQuality on stub data) into PartnerChat test link.
+extern "C" __attribute__((weak)) void* stub_pchat_draw_window(void*,void*,void*,void*,void*,void*)
+    asm("_ZN12CMenuManager10DrawWindowERK5CRectPch5CRGBAhh");
+extern "C" __attribute__((weak)) void* stub_pchat_draw_window(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak typeinfo stub: prevents PartnerChat.o pulling TaskComplexPartner.o
+// (real base ctor crashes host test on fake ped via RegisterReference).
+extern "C" __attribute__((weak)) char stub_pchat_ti_partner[64]
+    asm("_ZTI19CTaskComplexPartner");
+extern "C" __attribute__((weak)) char stub_pchat_ti_partner[64] = {};

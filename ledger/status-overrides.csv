@@ -10043,3 +10043,14 @@ _ZN27CTaskSimpleCarSetTempActionD2Ev,reversed,source/game/Task/TaskSimpleCarSetT
 _ZNK27CTaskSimpleCarSetTempAction5CloneEv,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x60CA64; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
 _ZNK27CTaskSimpleCarSetTempAction11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x60CB1C; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
 _ZN27CTaskSimpleCarSetTempAction9SerializeEv,reversed,source/game/Task/TaskSimpleCarSetTempAction.cpp; arm64 disasm 0x60CB24; CarSetTempAction quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerChat10CreateTaskEv,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x58B010; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerChatC1EPcP4CPedhfihh7CVector,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x650590; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerChatC2EPcP4CPedhfihh7CVector,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x650590; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerChatD1Ev,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x650684; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerChatD2Ev,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x650684; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerChatD0Ev,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x6506F8; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerChat13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x650774; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerChat18GetPartnerSequenceEv,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x6507C8; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZNK23CTaskComplexPartnerChat5CloneEv,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x652988; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZNK23CTaskComplexPartnerChat11GetTaskTypeEv,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x652A7C; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerChat9SerializeEv,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x652A84; PartnerChat quirks per worker report; host tests pass; device A/B pending
