@@ -7843,3 +7843,11 @@ extern "C" __attribute__((weak)) void* stub_hdm__2(void*,void*,void*,void*,void*
 // Weak externals for stub_tsf_ batch (not yet reversed).
 
 // Weak externals for stub_gpe_ batch (not yet reversed).
+
+// Weak externals for stub_phsa_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_phsa__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CHandObjectC1EiP4CPedb");
+extern "C" __attribute__((weak)) void* stub_phsa__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_phsa__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleAnim13MakeAbortableEP4CPediPK6CEvent");
+extern "C" __attribute__((weak)) void* stub_phsa__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_phsa__2(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleAnim15FinishRunAnimCBEP21CAnimBlendAssociationPv");
+extern "C" __attribute__((weak)) void* stub_phsa__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
