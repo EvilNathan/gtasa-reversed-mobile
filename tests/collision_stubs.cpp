@@ -7855,3 +7855,5 @@ extern "C" __attribute__((weak)) void* stub_phsa__2(void*,void*,void*,void*,void
 // Weak externals for stub_sgc_ batch (not yet reversed).
 
 // Weak externals for stub_stp_ batch (not yet reversed).
+
+// Weak externals for stub_rta_ batch (not yet reversed).
