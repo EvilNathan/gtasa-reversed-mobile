@@ -9867,3 +9867,14 @@ _ZNK22CEventHitByWaterCannon16GetEventPriorityEv,reversed,source/game/Events/Eve
 _ZNK22CEventHitByWaterCannon11GetLifeTimeEv,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44E470; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
 _ZNK22CEventHitByWaterCannon5CloneEv,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44E478; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
 _ZNK22CEventHitByWaterCannon18GetLocalSoundLevelEv,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44E538; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZN13CEventInWaterC1Ef,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44A6DC; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZN13CEventInWaterC2Ef,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44A6DC; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZN13CEventInWaterD0Ev,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44A6FC; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventInWater10AffectsPedEP4CPed,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44A74C; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventInWater17TakesPriorityOverERK6CEvent,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44A7B4; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZN13CEventInWaterD1Ev,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44C380; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZN13CEventInWaterD2Ev,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44C380; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventInWater12GetEventTypeEv,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44E544; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventInWater16GetEventPriorityEv,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44E54C; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventInWater11GetLifeTimeEv,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44E554; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventInWater5CloneEv,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44E55C; EventInWater quirks per worker report; host tests pass; device A/B pending
