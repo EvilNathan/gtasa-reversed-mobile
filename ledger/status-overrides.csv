@@ -9394,3 +9394,15 @@ _ZN22CTaskSimpleEvasiveDive23FinishAnimEvasiveDiveCBEP21CAnimBlendAssociationPv,
 _ZNK22CTaskSimpleEvasiveDive5CloneEv,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x62092C; EvasiveDive quirks per worker report; host tests pass; device A/B pending
 _ZNK22CTaskSimpleEvasiveDive11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x62098C; EvasiveDive quirks per worker report; host tests pass; device A/B pending
 _ZN22CTaskSimpleEvasiveDive9SerializeEv,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x620994; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexMoveBackAndJumpC1Ev,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x61F938; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexMoveBackAndJumpC2Ev,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x61F938; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexMoveBackAndJumpD1Ev,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x61F968; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexMoveBackAndJumpD2Ev,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x61F968; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexMoveBackAndJumpD0Ev,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x61F96C; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexMoveBackAndJump17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x61F990; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZNK27CTaskComplexMoveBackAndJump13CreateSubTaskEi,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x61F9E0; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexMoveBackAndJump18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x61FA68; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexMoveBackAndJump14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x61FAC0; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZNK27CTaskComplexMoveBackAndJump5CloneEv,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x621994; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZNK27CTaskComplexMoveBackAndJump11GetTaskTypeEv,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x6219D0; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexMoveBackAndJump9SerializeEv,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x6219D8; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
