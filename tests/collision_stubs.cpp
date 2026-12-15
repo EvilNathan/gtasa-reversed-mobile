@@ -7043,10 +7043,6 @@ extern "C" __attribute__((weak)) void* stub_te__1(void*,void*,void*,void*,void*,
 // Weak externals for stub_prs_ batch (not yet reversed).
 
 // Weak externals for stub_par_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_par__0(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexWanderStandard15SetNextScanTimeEi");
-extern "C" __attribute__((weak)) void* stub_par__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_par__1(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexWanderStandard16ms_iScanFreeTimeE");
-extern "C" __attribute__((weak)) void* stub_par__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_mt_ batch (not yet reversed).
 
@@ -8484,3 +8480,15 @@ extern "C" __attribute__((weak)) void* stub_stk__0(void*,void*,void*,void*,void*
 // Weak externals for stub_fls_ batch (not yet reversed).
 
 // Weak externals for stub_eacad_ batch (not yet reversed).
+
+// Weak externals for stub_wstd_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wstd__0(void*,void*,void*,void*,void*,void*) asm("_ZN17CEventChatPartnerC1EbP4CPed");
+extern "C" __attribute__((weak)) void* stub_wstd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wstd__1(void*,void*,void*,void*,void*,void*) asm("_ZN17CEventChatPartnerD1Ev");
+extern "C" __attribute__((weak)) void* stub_wstd__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wstd__2(void*,void*,void*,void*,void*,void*) asm("_ZN17CEventSexyVehicleC1EP8CVehicle");
+extern "C" __attribute__((weak)) void* stub_wstd__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wstd__3(void*,void*,void*,void*,void*,void*) asm("_ZN17CEventSexyVehicleD1Ev");
+extern "C" __attribute__((weak)) void* stub_wstd__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wstd2_ batch (not yet reversed).
