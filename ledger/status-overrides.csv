@@ -9856,3 +9856,14 @@ _ZNK21CEventSeenPanickedPed16GetEventPriorityEv,reversed,source/game/Events/Even
 _ZNK21CEventSeenPanickedPed11GetLifeTimeEv,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44ED9C; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
 _ZNK21CEventSeenPanickedPed15GetSourceEntityEv,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44EDA4; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
 _ZNK21CEventSeenPanickedPed13CloneEditableEv,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44EDAC; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZN22CEventHitByWaterCannonC1ERK7CVectorS2_,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44A5F8; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZN22CEventHitByWaterCannonC2ERK7CVectorS2_,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44A5F8; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZN22CEventHitByWaterCannonD0Ev,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44A634; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventHitByWaterCannon10AffectsPedEP4CPed,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44A684; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZN22CEventHitByWaterCannonD1Ev,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44C380; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZN22CEventHitByWaterCannonD2Ev,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44C380; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventHitByWaterCannon12GetEventTypeEv,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44E460; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventHitByWaterCannon16GetEventPriorityEv,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44E468; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventHitByWaterCannon11GetLifeTimeEv,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44E470; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventHitByWaterCannon5CloneEv,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44E478; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending
+_ZNK22CEventHitByWaterCannon18GetLocalSoundLevelEv,reversed,source/game/Events/EventHitByWaterCannon.cpp; arm64 disasm 0x44E538; HitByWaterCannon quirks per worker report; host tests pass; device A/B pending

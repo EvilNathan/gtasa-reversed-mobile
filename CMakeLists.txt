@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventHitByWaterCannon.cpp
     source/game/Events/EventSeenPanickedPed.cpp
     source/game/Events/EventVehicleOnFire.cpp
     source/game/Events/EventAttractor.cpp
@@ -440,6 +441,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_hit_by_water_cannon tests/test_event_hit_by_water_cannon.cpp)
+    target_link_libraries(test_event_hit_by_water_cannon PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_hit_by_water_cannon COMMAND test_event_hit_by_water_cannon)
     add_executable(test_event_seen_panicked_ped tests/test_event_seen_panicked_ped.cpp)
     target_link_libraries(test_event_seen_panicked_ped PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_seen_panicked_ped COMMAND test_event_seen_panicked_ped)
