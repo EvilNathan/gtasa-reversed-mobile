@@ -5901,8 +5901,6 @@ extern "C" __attribute__((weak)) void* stub_carai__0(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_carai__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_carai__2(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskComplexSequence8ContainsEi");
 extern "C" __attribute__((weak)) void* stub_carai__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_carai__3(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexDriveFireTruckC1EP8CVehicleP4CPedb");
-extern "C" __attribute__((weak)) void* stub_carai__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_carai__4(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexKillPedFromBoatC1EP4CPed");
 extern "C" __attribute__((weak)) void* stub_carai__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_carai__5(void*,void*,void*,void*,void*,void*) asm("_ZN32CTaskComplexMedicTreatInjuredPedC1EP8CVehicleP4CPedb");
@@ -8478,3 +8476,5 @@ extern "C" __attribute__((weak)) void* stub_stk__0(void*,void*,void*,void*,void*
 // Weak externals for stub_gobs_ batch (not yet reversed).
 
 // Weak externals for stub_bjk_ batch (not yet reversed).
+
+// Weak externals for stub_dft_ batch (not yet reversed).
