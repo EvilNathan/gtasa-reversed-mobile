@@ -10417,3 +10417,14 @@ _ZN22WaterCreatureManager_c6UpdateEf,reversed,source/game/Vehicles/WaterCreature
 _ZN22WaterCreatureManager_c24GetRandomWaterCreatureIdEv,reversed,source/game/Vehicles/WaterCreatureManager.cpp; arm64 disasm 0x6B8480; water creature manager; creature update/spawn per disasm; host tests pass; device A/B pending
 _ZN22WaterCreatureManager_c24CanAddWaterCreatureAtPosEi7CVector,reversed,source/game/Vehicles/WaterCreatureManager.cpp; arm64 disasm 0x6B851C; water creature manager; creature update/spawn per disasm; host tests pass; device A/B pending
 _ZN22WaterCreatureManager_c25TryToFreeUpWaterCreaturesEi,reversed,source/game/Vehicles/WaterCreatureManager.cpp; arm64 disasm 0x6B85B0; water creature manager; creature update/spawn per disasm; host tests pass; device A/B pending
+_ZN8CCoronas6UpdateEv,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C5BE0; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN8CCoronas6RenderEv,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C5CD4; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN8CCoronas17RenderReflectionsEv,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C647C; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN8CCoronas37RenderOutGeometryBufferForReflectionsEv,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C6880; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN8CCoronas19RenderSunReflectionEv,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C6958; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN8CCoronas4InitEv,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C7004; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN8CCoronas8ShutdownEv,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C70B4; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffhhhhhfbfbfbb,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C7174; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffP9RwTexturehhhhfbfbfbb,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C71D0; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN8CCoronas17UpdateCoronaCoorsEjRK7CVectorff,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C7548; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN8CCoronas12DoSunAndMoonEv,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C75E4; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
