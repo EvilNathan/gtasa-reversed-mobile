@@ -9900,3 +9900,14 @@ _ZNK16CEventFireNearby12GetEventTypeEv,reversed,source/game/Events/EventFireNear
 _ZNK16CEventFireNearby16GetEventPriorityEv,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44EBA8; EventFireNearby quirks per worker report; host tests pass; device A/B pending
 _ZNK16CEventFireNearby11GetLifeTimeEv,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44EBB0; EventFireNearby quirks per worker report; host tests pass; device A/B pending
 _ZNK16CEventFireNearby13CloneEditableEv,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44EBB8; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAreaCodesC1EP4CPed,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44BAFC; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAreaCodesC2EP4CPed,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44BAFC; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAreaCodesD0Ev,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44BB30; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAreaCodes10AffectsPedEP4CPed,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44BBB8; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAreaCodes17TakesPriorityOverERK6CEvent,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44BCBC; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAreaCodesD1Ev,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44C330; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAreaCodesD2Ev,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44C330; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAreaCodes16GetEventPriorityEv,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44C5F8; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAreaCodes12GetEventTypeEv,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44EE7C; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAreaCodes11GetLifeTimeEv,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44EE84; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAreaCodes5CloneEv,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44EE8C; EventAreaCodes quirks per worker report; host tests pass; device A/B pending

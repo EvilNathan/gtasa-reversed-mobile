@@ -7075,10 +7075,6 @@ extern "C" __attribute__((weak)) void* stub_aac__3(void*,void*,void*,void*,void*
 // Weak externals for stub_ttf_ batch (not yet reversed).
 
 // Weak externals for stub_kp_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_kp__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventAreaCodesC1EP4CPed");
-extern "C" __attribute__((weak)) void* stub_kp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_kp__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventAreaCodesD1Ev");
-extern "C" __attribute__((weak)) void* stub_kp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_pdv_ batch (not yet reversed).
 
@@ -7999,8 +7995,6 @@ extern "C" __attribute__((weak)) void* stub_ausc__3(void*,void*,void*,void*,void
 // Weak externals for stub_eex_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_eex__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation25NumberOfPedsInUseInteriorE");
 extern "C" __attribute__((weak)) void* stub_eex__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_eex__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventAreaCodesC2EP4CPed");
-extern "C" __attribute__((weak)) void* stub_eex__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_eex__2(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager11mp_QuadTreeE");
 extern "C" __attribute__((weak)) void* stub_eex__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_eex__3(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager14ms_oldAreaCodeE");
@@ -8137,3 +8131,5 @@ extern "C" __attribute__((weak)) void* stub_tsk__43(void*,void*,void*,void*,void
 // Weak externals for stub_evdmg2_ batch (not yet reversed).
 
 // Weak externals for stub_efn_ batch (not yet reversed).
+
+// Weak externals for stub_eac_ batch (not yet reversed).
