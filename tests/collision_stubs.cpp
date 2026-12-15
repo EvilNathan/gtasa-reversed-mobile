@@ -8023,8 +8023,6 @@ extern "C" __attribute__((weak)) void* stub_tsk__21(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_tsk__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__22(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskSimpleCarDriveTimed10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__24(void*,void*,void*,void*,void*,void*) asm("_ZN25CTaskSimpleHurtPedWithCar10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__24(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__25(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexCarDriveWander10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__25(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__26(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexDragPedFromCar10CreateTaskEv");
@@ -8131,3 +8129,5 @@ extern "C" __attribute__((weak)) void* stub_tsd__0(void*,void*,void*,void*,void*
 // Weak externals for stub_tla_ batch (not yet reversed).
 
 // Weak externals for stub_rna_ batch (not yet reversed).
+
+// Weak externals for stub_hpwc_ batch (not yet reversed).

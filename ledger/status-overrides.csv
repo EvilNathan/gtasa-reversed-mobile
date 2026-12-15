@@ -9999,3 +9999,14 @@ _ZN23CTaskSimpleRunNamedAnimD0Ev,reversed,source/game/Task/TaskSimpleRunNamedAni
 _ZNK23CTaskSimpleRunNamedAnim5CloneEv,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D8F84; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
 _ZNK23CTaskSimpleRunNamedAnim11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D8FE8; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
 _ZN23CTaskSimpleRunNamedAnim9SerializeEv,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D8FF0; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZN25CTaskSimpleHurtPedWithCar10CreateTaskEv,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x5865A0; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZN25CTaskSimpleHurtPedWithCarC1EP8CVehiclef,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x61CD28; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZN25CTaskSimpleHurtPedWithCarC2EP8CVehiclef,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x61CD28; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZN25CTaskSimpleHurtPedWithCarD1Ev,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x61CD90; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZN25CTaskSimpleHurtPedWithCarD2Ev,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x61CD90; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZN25CTaskSimpleHurtPedWithCarD0Ev,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x61CDD0; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZN25CTaskSimpleHurtPedWithCar10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x61CE18; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZNK25CTaskSimpleHurtPedWithCar5CloneEv,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x621034; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZNK25CTaskSimpleHurtPedWithCar11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x6210A0; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZN25CTaskSimpleHurtPedWithCar13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x6210A8; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZN25CTaskSimpleHurtPedWithCar9SerializeEv,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x6210B0; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
