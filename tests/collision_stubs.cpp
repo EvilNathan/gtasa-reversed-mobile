@@ -8460,3 +8460,7 @@ extern "C" __attribute__((weak)) char stub_pchat_ti_partner[64]
 extern "C" __attribute__((weak)) char stub_pchat_ti_partner[64] = {};
 
 // Weak externals for stub_pik_ batch (not yet reversed).
+
+// Weak externals for stub_ats_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ats__0(void*,void*,void*,void*,void*,void*) asm("_ZN18CScripted2dEffects8ms_radiiE");
+extern "C" __attribute__((weak)) void* stub_ats__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
