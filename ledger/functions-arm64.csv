@@ -10093,25 +10093,25 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4F7894,16,_ZN9CRenderer24GetLodDontRenderListBaseEv,CRenderer::GetLodDontRenderListBase(),CRenderer,Core/Math,game,reversed,,Core/Renderer.cpp,source/game/Core/Renderer.cpp; arm64 disasm 0x4F7894; quirks kept per worker report; host tests pass; device A/B pending
 0x4F78A4,36,_ZN9CRenderer22AddToLodDontRenderListEP7CEntityf,"CRenderer::AddToLodDontRenderList(CEntity*, float)",CRenderer,Core/Math,game,reversed,,Core/Renderer.cpp,source/game/Core/Renderer.cpp; arm64 disasm 0x4F78A4; quirks kept per worker report; host tests pass; device A/B pending
 0x4F78C8,836,_ZN9CRenderer24SetupMapEntityVisibilityEP7CEntityP14CBaseModelInfofb,"CRenderer::SetupMapEntityVisibility(CEntity*, CBaseModelInfo*, float, bool)",CRenderer,Core/Math,game,reversed,,Core/Renderer.cpp,source/game/Core/Renderer.cpp; arm64 disasm 0x4F78C8; quirks kept per worker report; host tests pass; device A/B pending
-0x4F7C0C,72,_ZN6CRopes4InitEv,CRopes::Init(),CRopes,Core/Math,game,unmapped,,Core/Ropes.cpp,
-0x4F7C54,200,_ZN6CRopes6UpdateEv,CRopes::Update(),CRopes,Core/Math,game,unmapped,,Core/Ropes.cpp,
+0x4F7C0C,72,_ZN6CRopes4InitEv,CRopes::Init(),CRopes,Core/Math,game,reversed,,Core/Ropes.cpp,source/game/Core/Ropes.cpp; arm64 disasm 0x4F7C0C; Ropes quirks per worker report; host tests pass; device A/B pending
+0x4F7C54,200,_ZN6CRopes6UpdateEv,CRopes::Update(),CRopes,Core/Math,game,reversed,,Core/Ropes.cpp,source/game/Core/Ropes.cpp; arm64 disasm 0x4F7C54; Ropes quirks per worker report; host tests pass; device A/B pending
 0x4F7D1C,5588,_ZN5CRope6UpdateEv,CRope::Update(),CRope,Core/Math,game,unmapped,,Core/Ropes.cpp,
-0x4F92F0,200,_ZN6CRopes6RenderEv,CRopes::Render(),CRopes,Core/Math,game,unmapped,,Core/Ropes.cpp,
+0x4F92F0,200,_ZN6CRopes6RenderEv,CRopes::Render(),CRopes,Core/Math,game,reversed,,Core/Ropes.cpp,source/game/Core/Ropes.cpp; arm64 disasm 0x4F92F0; Ropes quirks per worker report; host tests pass; device A/B pending
 0x4F93B8,428,_ZN5CRope6RenderEv,CRope::Render(),CRope,Core/Math,game,unmapped,,Core/Ropes.cpp,
-0x4F9564,224,_ZN6CRopes8ShutdownEv,CRopes::Shutdown(),CRopes,Core/Math,game,unmapped,,Core/Ropes.cpp,
+0x4F9564,224,_ZN6CRopes8ShutdownEv,CRopes::Shutdown(),CRopes,Core/Math,game,reversed,,Core/Ropes.cpp,source/game/Core/Ropes.cpp; arm64 disasm 0x4F9564; Ropes quirks per worker report; host tests pass; device A/B pending
 0x4F9644,148,_ZN5CRope6RemoveEv,CRope::Remove(),CRope,Core/Math,game,unmapped,,Core/Ropes.cpp,
-0x4F96D8,1232,_ZN6CRopes12RegisterRopeEyj7CVectorbhbP9CPhysicali,"CRopes::RegisterRope(unsigned long long, unsigned int, CVector, bool, unsigned char, bool, CPhysical*, int)",CRopes,Core/Math,game,unmapped,,Core/Ropes.cpp,
+0x4F96D8,1232,_ZN6CRopes12RegisterRopeEyj7CVectorbhbP9CPhysicali,"CRopes::RegisterRope(unsigned long long, unsigned int, CVector, bool, unsigned char, bool, CPhysical*, int)",CRopes,Core/Math,game,reversed,,Core/Ropes.cpp,source/game/Core/Ropes.cpp; arm64 disasm 0x4F96D8; Ropes quirks per worker report; host tests pass; device A/B pending
 0x4F9BA8,244,_ZN5CRope23CreateHookObjectForRopeEv,CRope::CreateHookObjectForRope(),CRope,Core/Math,game,unmapped,,Core/Ropes.cpp,
 0x4F9C9C,808,_ZN5CRope18UpdateWeightInRopeE7CVectorfPS0_,"CRope::UpdateWeightInRope(CVector, float, CVector*)",CRope,Core/Math,game,unmapped,,Core/Ropes.cpp,
-0x4F9FC4,272,_ZN6CRopes17SetSpeedOfTopNodeEj7CVector,"CRopes::SetSpeedOfTopNode(unsigned int, CVector)",CRopes,Core/Math,game,unmapped,,Core/Ropes.cpp,
-0x4FA0D4,412,_ZN6CRopes18FindCoorsAlongRopeEjfP7CVectorS1_,"CRopes::FindCoorsAlongRope(unsigned int, float, CVector*, CVector*)",CRopes,Core/Math,game,unmapped,,Core/Ropes.cpp,
-0x4FA270,208,_ZN6CRopes15IsCarriedByRopeEP9CPhysical,CRopes::IsCarriedByRope(CPhysical*),CRopes,Core/Math,game,unmapped,,Core/Ropes.cpp,
-0x4FA340,28,_ZN6CRopes16FindPickUpHeightEP7CEntity,CRopes::FindPickUpHeight(CEntity*),CRopes,Game/Other,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/ModelInfo/ModelInfo.h,
+0x4F9FC4,272,_ZN6CRopes17SetSpeedOfTopNodeEj7CVector,"CRopes::SetSpeedOfTopNode(unsigned int, CVector)",CRopes,Core/Math,game,reversed,,Core/Ropes.cpp,source/game/Core/Ropes.cpp; arm64 disasm 0x4F9FC4; Ropes quirks per worker report; host tests pass; device A/B pending
+0x4FA0D4,412,_ZN6CRopes18FindCoorsAlongRopeEjfP7CVectorS1_,"CRopes::FindCoorsAlongRope(unsigned int, float, CVector*, CVector*)",CRopes,Core/Math,game,reversed,,Core/Ropes.cpp,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA0D4; Ropes quirks per worker report; host tests pass; device A/B pending
+0x4FA270,208,_ZN6CRopes15IsCarriedByRopeEP9CPhysical,CRopes::IsCarriedByRope(CPhysical*),CRopes,Core/Math,game,reversed,,Core/Ropes.cpp,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA270; Ropes quirks per worker report; host tests pass; device A/B pending
+0x4FA340,28,_ZN6CRopes16FindPickUpHeightEP7CEntity,CRopes::FindPickUpHeight(CEntity*),CRopes,Game/Other,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/ModelInfo/ModelInfo.h,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA340; Ropes quirks per worker report; host tests pass; device A/B pending
 0x4FA35C,112,_ZN5CRope15DoControlsApplyEv,CRope::DoControlsApply(),CRope,Core/Math,game,unmapped,,Core/Ropes.cpp,
 0x4FA3CC,68,_ZN5CRope21ReleasePickedUpObjectEv,CRope::ReleasePickedUpObject(),CRope,Core/Math,game,unmapped,,Core/Ropes.cpp,
-0x4FA410,248,_ZN6CRopes8FindRopeEy,CRopes::FindRope(unsigned long long),CRopes,Core/Math,game,unmapped,,Core/Ropes.cpp,
+0x4FA410,248,_ZN6CRopes8FindRopeEy,CRopes::FindRope(unsigned long long),CRopes,Core/Math,game,reversed,,Core/Ropes.cpp,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA410; Ropes quirks per worker report; host tests pass; device A/B pending
 0x4FA508,368,_ZN5CRope12PickUpObjectEP7CEntity,CRope::PickUpObject(CEntity*),CRope,Core/Math,game,unmapped,,Core/Ropes.cpp,
-0x4FA678,108,_ZN6CRopes20CreateRopeForSwatPedERK7CVector,CRopes::CreateRopeForSwatPed(CVector const&),CRopes,Core/Math,game,unmapped,,Core/Ropes.cpp,
+0x4FA678,108,_ZN6CRopes20CreateRopeForSwatPedERK7CVector,CRopes::CreateRopeForSwatPed(CVector const&),CRopes,Core/Math,game,reversed,,Core/Ropes.cpp,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA678; Ropes quirks per worker report; host tests pass; device A/B pending
 0x4FA6E4,376,_ZN6CStats4InitEv,CStats::Init(),CStats,Core/Math,game,reversed,,Core/Stats.cpp,"source/game/Core/Stats.cpp; arm64 disasm 0x4FA6E4; quirks kept (GetFavoriteRadioStationList always 0, ConvertToMins magic-division, Save folds 176 into 177); host tests pass; device A/B pending"
 0x4FA85C,484,_ZN6CStats20CheckForStatsMessageEb,CStats::CheckForStatsMessage(bool),CStats,Core/Math,game,reversed,,Core/Stats.cpp,"source/game/Core/Stats.cpp; arm64 disasm 0x4FA85C; quirks kept (GetFavoriteRadioStationList always 0, ConvertToMins magic-division, Save folds 176 into 177); host tests pass; device A/B pending"
 0x4FAA40,64,_ZN6CStats12SetStatValueEtf,"CStats::SetStatValue(unsigned short, float)",CStats,Core/Math,game,reversed,,Core/Stats.cpp,"source/game/Core/Stats.cpp; arm64 disasm 0x4FAA40; quirks kept (GetFavoriteRadioStationList always 0, ConvertToMins magic-division, Save folds 176 into 177); host tests pass; device A/B pending"

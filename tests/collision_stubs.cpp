@@ -5835,8 +5835,6 @@ extern "C" __attribute__((weak)) void* stub_heli__3(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_heli__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_heli__4(void*,void*,void*,void*,void*,void*) asm("_ZN6CRopes12RegisterRopeEmj7CVectorbhbP9CPhysicali");
 extern "C" __attribute__((weak)) void* stub_heli__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_heli__5(void*,void*,void*,void*,void*,void*) asm("_ZN6CRopes17SetSpeedOfTopNodeEj7CVector");
-extern "C" __attribute__((weak)) void* stub_heli__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_heli__6(void*,void*,void*,void*,void*,void*) asm("gVehicleDistanceFromCamera");
 extern "C" __attribute__((weak)) void* stub_heli__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -6173,8 +6171,6 @@ extern "C" __attribute__((weak)) void* stub_ggs__30(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_ggs__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ggs__31(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools4SaveEv");
 extern "C" __attribute__((weak)) void* stub_ggs__31(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ggs__32(void*,void*,void*,void*,void*,void*) asm("_ZN6CRopes8ShutdownEv");
-extern "C" __attribute__((weak)) void* stub_ggs__32(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ggs__37(void*,void*,void*,void*,void*,void*) asm("_ZN8C_PcSave20GenerateGameFilenameEiPc");
 extern "C" __attribute__((weak)) void* stub_ggs__37(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ggs__38(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars16bTrainingMissionE");
@@ -6437,10 +6433,6 @@ extern "C" __attribute__((weak)) void* stub_game__118(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_game__118(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__119(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools8ShutDownEv");
 extern "C" __attribute__((weak)) void* stub_game__119(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__120(void*,void*,void*,void*,void*,void*) asm("_ZN6CRopes4InitEv");
-extern "C" __attribute__((weak)) void* stub_game__120(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__121(void*,void*,void*,void*,void*,void*) asm("_ZN6CRopes6UpdateEv");
-extern "C" __attribute__((weak)) void* stub_game__121(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__122(void*,void*,void*,void*,void*,void*) asm("_ZN6CWorld19bDoingCarCollisionsE");
 extern "C" __attribute__((weak)) void* stub_game__122(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__123(void*,void*,void*,void*,void*,void*) asm("_ZN7CBridge4InitEv");
@@ -6971,8 +6963,6 @@ extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_swr_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_swr__0(void*,void*,void*,void*,void*,void*) asm("_ZN6CRopes18FindCoorsAlongRopeEjfP7CVectorS1_");
-extern "C" __attribute__((weak)) void* stub_swr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_pof_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_pof__0(void*,void*,void*,void*,void*,void*) asm("_Z26CheckForTargetToPutHandsUpP10CPlayerPedP4CPed");
@@ -8137,3 +8127,11 @@ extern "C" __attribute__((weak)) void* stub_aectm__0(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_aectm__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_bugi_ batch (not yet reversed).
+
+// Weak externals for stub_rop_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_rop__0(void*,void*,void*,void*,void*,void*) asm("_ZN5CRope23CreateHookObjectForRopeEv");
+extern "C" __attribute__((weak)) void* stub_rop__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rop__1(void*,void*,void*,void*,void*,void*) asm("_ZN5CRope6RenderEv");
+extern "C" __attribute__((weak)) void* stub_rop__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rop__2(void*,void*,void*,void*,void*,void*) asm("_ZN5CRope6UpdateEv");
+extern "C" __attribute__((weak)) void* stub_rop__2(void*,void*,void*,void*,void*,void*) { return nullptr; }

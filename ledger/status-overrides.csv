@@ -9944,3 +9944,14 @@ _ZN17CBugstarInterface4InitEv,reversed,source/game/Bugstar/BugstarInterface.cpp;
 _ZN17CBugstarInterface4TermEv,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49E428; BugstarInterface quirks per worker report; host tests pass; device A/B pending
 _ZN17CBugstarInterface8RecvDataEPPvPj,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49E42C; BugstarInterface quirks per worker report; host tests pass; device A/B pending
 _ZN17CBugstarInterface18ParseParameterLineEPc,reversed,source/game/Bugstar/BugstarInterface.cpp; arm64 disasm 0x49E4F0; BugstarInterface quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes4InitEv,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4F7C0C; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes6UpdateEv,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4F7C54; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes6RenderEv,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4F92F0; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes8ShutdownEv,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4F9564; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes12RegisterRopeEyj7CVectorbhbP9CPhysicali,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4F96D8; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes17SetSpeedOfTopNodeEj7CVector,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4F9FC4; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes18FindCoorsAlongRopeEjfP7CVectorS1_,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA0D4; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes15IsCarriedByRopeEP9CPhysical,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA270; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes16FindPickUpHeightEP7CEntity,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA340; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes8FindRopeEy,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA410; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN6CRopes20CreateRopeForSwatPedERK7CVector,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA678; Ropes quirks per worker report; host tests pass; device A/B pending
