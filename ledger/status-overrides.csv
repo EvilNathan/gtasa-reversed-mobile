@@ -9178,3 +9178,15 @@ _ZN18CTaskSimpleSitDown19FinishAnimSitDownCBEP21CAnimBlendAssociationPv,reversed
 _ZNK18CTaskSimpleSitDown5CloneEv,reversed,source/game/Task/TaskSimpleSitDown.cpp; arm64 disasm 0x5FB23C; SitDown type 220 quirks per worker report; host tests pass; device A/B pending
 _ZNK18CTaskSimpleSitDown11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleSitDown.cpp; arm64 disasm 0x5FB28C; SitDown type 220 quirks per worker report; host tests pass; device A/B pending
 _ZN18CTaskSimpleSitDown9SerializeEv,reversed,source/game/Task/TaskSimpleSitDown.cpp; arm64 disasm 0x5FB294; SitDown type 220 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleStandUpC1Eh,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5F1FD8; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleStandUpC2Eh,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5F1FD8; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleStandUpD1Ev,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5F2018; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleStandUpD2Ev,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5F2018; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleStandUpD0Ev,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5F2060; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleStandUp13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5F20B0; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleStandUp10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5F2154; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleStandUp9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5F21C8; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleStandUp19FinishAnimStandUpCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5F221C; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZNK18CTaskSimpleStandUp5CloneEv,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5FB4A4; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZNK18CTaskSimpleStandUp11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5FB4F4; StandUp quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleStandUp9SerializeEv,reversed,source/game/Task/TaskSimpleStandUp.cpp; arm64 disasm 0x5FB4FC; StandUp quirks per worker report; host tests pass; device A/B pending
