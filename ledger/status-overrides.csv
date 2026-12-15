@@ -9370,3 +9370,15 @@ _ZN33CTaskComplexGoToBoatSteeringWheel14ControlSubTaskEP4CPed,reversed,source/ga
 _ZN33CTaskComplexGoToBoatSteeringWheel16ComputeTargetPosEv,reversed,source/game/Task/TaskComplexGoToBoatSteeringWheel.cpp; arm64 disasm 0x6158E8; GoToBoatSteeringWheel quirks per worker report; host tests pass; device A/B pending
 _ZNK33CTaskComplexGoToBoatSteeringWheel5CloneEv,reversed,source/game/Task/TaskComplexGoToBoatSteeringWheel.cpp; arm64 disasm 0x617258; GoToBoatSteeringWheel quirks per worker report; host tests pass; device A/B pending
 _ZNK33CTaskComplexGoToBoatSteeringWheel11GetTaskTypeEv,reversed,source/game/Task/TaskComplexGoToBoatSteeringWheel.cpp; arm64 disasm 0x6172B8; GoToBoatSteeringWheel quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleHitHeadC1Ev,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x61B278; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleHitHeadC2Ev,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x61B278; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleHitHeadD1Ev,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x61B2B0; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleHitHeadD2Ev,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x61B2B0; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleHitHeadD0Ev,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x61B2F8; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleHitHead13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x61B348; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleHitHead10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x61B3BC; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleHitHead9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x61B42C; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleHitHead19FinishAnimHitHeadCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x61B470; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZNK18CTaskSimpleHitHead5CloneEv,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x620428; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZNK18CTaskSimpleHitHead11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x62046C; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleHitHead9SerializeEv,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x620474; HitHead quirks per worker report; host tests pass; device A/B pending
