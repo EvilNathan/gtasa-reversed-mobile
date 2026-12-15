@@ -6945,8 +6945,6 @@ extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*
 // Weak externals for stub_pof_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_pof__0(void*,void*,void*,void*,void*,void*) asm("_Z26CheckForTargetToPutHandsUpP10CPlayerPedP4CPed");
 extern "C" __attribute__((weak)) void* stub_pof__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pof__3(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskSimpleStealthKillC2EbP4CPed12AssocGroupId");
-extern "C" __attribute__((weak)) void* stub_pof__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pof__8(void*,void*,void*,void*,void*,void*) asm("_ZN7CWeapon24ms_fExtinguisherAimAngleE");
 extern "C" __attribute__((weak)) void* stub_pof__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -8474,3 +8472,7 @@ extern "C" __attribute__((weak)) void* stub_ats__0(void*,void*,void*,void*,void*
 // Weak externals for stub_kat_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_kat__0(void*,void*,void*,void*,void*,void*) asm("_ZN23CPedAcquaintanceScanner23FindClosestAcquaintanceER4CPediPP7CEntityiRPS0_Ri");
 extern "C" __attribute__((weak)) void* stub_kat__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_stk_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_stk__0(void*,void*,void*,void*,void*,void*) asm("_ZN28CPedDamageResponseCalculator21ms_fStealthKillDamageE");
+extern "C" __attribute__((weak)) void* stub_stk__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
