@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleBeKickedOnGround.cpp
     source/game/Peds/AttractorScanner.cpp
     source/game/Peds/PedIK.cpp
     source/game/Task/TaskComplexPartnerChat.cpp
@@ -460,6 +461,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_be_kicked_on_ground tests/test_task_simple_be_kicked_on_ground.cpp)
+    target_link_libraries(test_task_simple_be_kicked_on_ground PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_be_kicked_on_ground COMMAND test_task_simple_be_kicked_on_ground)
     add_executable(test_attractor_scanner tests/test_attractor_scanner.cpp)
     target_link_libraries(test_attractor_scanner PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_attractor_scanner COMMAND test_attractor_scanner)
