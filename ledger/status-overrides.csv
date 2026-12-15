@@ -9538,3 +9538,15 @@ _ZN28CTaskComplexWalkAlongsidePed17CreateNextSubTaskEP4CPed,reversed,source/game
 _ZN28CTaskComplexWalkAlongsidePed14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWalkAlongsidePed.cpp; arm64 disasm 0x65146C; WalkAlongsidePed quirks per worker report; host tests pass; device A/B pending
 _ZNK28CTaskComplexWalkAlongsidePed5CloneEv,reversed,source/game/Task/TaskComplexWalkAlongsidePed.cpp; arm64 disasm 0x652D08; WalkAlongsidePed quirks per worker report; host tests pass; device A/B pending
 _ZNK28CTaskComplexWalkAlongsidePed11GetTaskTypeEv,reversed,source/game/Task/TaskComplexWalkAlongsidePed.cpp; arm64 disasm 0x652D78; WalkAlongsidePed quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexArrestPedC1EP4CPed,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x659014; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexArrestPedC2EP4CPed,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x659014; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexArrestPedD1Ev,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x659068; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexArrestPedD2Ev,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x659068; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexArrestPedD0Ev,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x6590A8; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexArrestPed13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x6590F0; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexArrestPed17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x659100; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexArrestPed13CreateSubTaskEiP4CPed,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x65949C; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexArrestPed18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x659768; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexArrestPed14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x659884; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZNK21CTaskComplexArrestPed5CloneEv,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x65DA10; ArrestPed quirks per worker report; host tests pass; device A/B pending
+_ZNK21CTaskComplexArrestPed11GetTaskTypeEv,reversed,source/game/Task/TaskComplexArrestPed.cpp; arm64 disasm 0x65DA6C; ArrestPed quirks per worker report; host tests pass; device A/B pending

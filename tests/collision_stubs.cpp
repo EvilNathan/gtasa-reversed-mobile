@@ -7911,3 +7911,9 @@ extern "C" __attribute__((weak)) void* stub_sgu__0(void*,void*,void*,void*,void*
 // Weak externals for stub_csia_ batch (not yet reversed).
 
 // Weak externals for stub_wap_ batch (not yet reversed).
+
+// Weak externals for stub_arp_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_arp__0(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexOpenDriverDoorC1EP8CVehicle");
+extern "C" __attribute__((weak)) void* stub_arp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_arp__1(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexOpenPassengerDoorC1EP8CVehiclei");
+extern "C" __attribute__((weak)) void* stub_arp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
