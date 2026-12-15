@@ -4317,10 +4317,6 @@ extern "C" __attribute__((weak)) void* stub_ti_15(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ti_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_16(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetHelpTextC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_17(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetListShop12LoadFromFileEv");
-extern "C" __attribute__((weak)) void* stub_ti_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_18(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetListShopC1EPKcS1_RK14WidgetPositionPS1_ib");
-extern "C" __attribute__((weak)) void* stub_ti_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_19(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetListTextC1EPKcRK14WidgetPositionPS1_ibbb");
 extern "C" __attribute__((weak)) void* stub_ti_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_20(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetTapMeterC1EPKcRK14WidgetPosition");
@@ -8502,3 +8498,5 @@ extern "C" __attribute__((weak)) void* stub_cor__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_cor__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cor__1(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather18HeadLightsSpectrumE");
 extern "C" __attribute__((weak)) void* stub_cor__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wls_ batch (not yet reversed).

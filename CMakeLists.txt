@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/WidgetListShop.cpp
     source/game/Renderer/Coronas.cpp
     source/game/Vehicles/WaterCreatureManager.cpp
     source/game/Task/TaskComplexFollowLeaderAnyMeans.cpp
@@ -492,6 +493,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_widget_list_shop tests/test_widget_list_shop.cpp)
+    target_link_libraries(test_widget_list_shop PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_list_shop COMMAND test_widget_list_shop)
     add_executable(test_coronas tests/test_coronas.cpp)
     target_link_libraries(test_coronas PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_coronas COMMAND test_coronas)

@@ -10428,3 +10428,13 @@ _ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffhhhhhfbfbfbb,reversed,sou
 _ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffP9RwTexturehhhhfbfbfbb,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C71D0; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
 _ZN8CCoronas17UpdateCoronaCoorsEjRK7CVectorff,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C7548; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
 _ZN8CCoronas12DoSunAndMoonEv,reversed,source/game/Renderer/Coronas.cpp; arm64 disasm 0x6C75E4; coronas renderer; register/render/reflection per disasm; host tests pass; device A/B pending
+_ZN15CWidgetListShopC1EPKcS1_RK14WidgetPositionPS1_ib,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37AC04; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
+_ZN15CWidgetListShopC2EPKcS1_RK14WidgetPositionPS1_ib,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37AC04; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
+_ZN15CWidgetListShop12AssignImagesEv,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37AEE0; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
+_ZN15CWidgetListShop6UpdateEv,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37AF3C; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
+_ZN15CWidgetListShop4DrawEv,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37AFCC; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
+_ZN15CWidgetListShop12LoadFromFileEv,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37B854; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
+_ZN15CWidgetListShop11AssignImageEi,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37BB9C; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
+_ZN15CWidgetListShop7AddItemEPKcS1_,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37BC58; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
+_ZN15CWidgetListShopD0Ev,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37BCCC; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
+_ZN15CWidgetListShop7GetNameEv,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37BD20; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
