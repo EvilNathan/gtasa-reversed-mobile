@@ -9845,3 +9845,14 @@ _ZNK19CEventVehicleOnFire16GetEventPriorityEv,reversed,source/game/Events/EventV
 _ZNK19CEventVehicleOnFire11GetLifeTimeEv,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44E37C; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
 _ZNK19CEventVehicleOnFire18GetLocalSoundLevelEv,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44E384; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
 _ZNK19CEventVehicleOnFire13CloneEditableEv,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44E390; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZN21CEventSeenPanickedPedC1EP4CPed,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44B944; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CEventSeenPanickedPedC2EP4CPed,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44B944; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CEventSeenPanickedPedD1Ev,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44B980; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CEventSeenPanickedPedD2Ev,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44B980; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZN21CEventSeenPanickedPedD0Ev,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44B9A8; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZNK21CEventSeenPanickedPed10AffectsPedEP4CPed,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44BA30; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZNK21CEventSeenPanickedPed12GetEventTypeEv,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44ED8C; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZNK21CEventSeenPanickedPed16GetEventPriorityEv,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44ED94; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZNK21CEventSeenPanickedPed11GetLifeTimeEv,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44ED9C; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZNK21CEventSeenPanickedPed15GetSourceEntityEv,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44EDA4; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending
+_ZNK21CEventSeenPanickedPed13CloneEditableEv,reversed,source/game/Events/EventSeenPanickedPed.cpp; arm64 disasm 0x44EDAC; SeenPanickedPed quirks per worker report; host tests pass; device A/B pending

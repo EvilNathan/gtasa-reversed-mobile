@@ -7473,10 +7473,6 @@ extern "C" __attribute__((weak)) void* stub_ecpw__0(void*,void*,void*,void*,void
 // Weak externals for stub_gssah_ batch (not yet reversed).
 
 // Weak externals for stub_sfe_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_sfe__0(void*,void*,void*,void*,void*,void*) asm("_ZN21CEventSeenPanickedPedC1EP4CPed");
-extern "C" __attribute__((weak)) void* stub_sfe__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_sfe__1(void*,void*,void*,void*,void*,void*) asm("_ZN21CEventSeenPanickedPedD1Ev");
-extern "C" __attribute__((weak)) void* stub_sfe__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_gpa_ batch (not yet reversed).
 
@@ -8133,3 +8129,5 @@ extern "C" __attribute__((weak)) void* stub_tsk__43(void*,void*,void*,void*,void
 // Weak externals for stub_eat_ batch (not yet reversed).
 
 // Weak externals for stub_evof_ batch (not yet reversed).
+
+// Weak externals for stub_espp_ batch (not yet reversed).
