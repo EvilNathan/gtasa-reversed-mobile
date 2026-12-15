@@ -4927,14 +4927,6 @@ extern "C" __attribute__((weak)) void* stub_pick_13(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_pick_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pick_14(void*,void*,void*,void*,void*,void*) asm("MI_PICKUP_SAVEGAME");
 extern "C" __attribute__((weak)) void* stub_pick_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pick_15(void*,void*,void*,void*,void*,void*) asm("_ZN7CPickup14ProcessGunShotEP7CVectorS1_");
-extern "C" __attribute__((weak)) void* stub_pick_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pick_16(void*,void*,void*,void*,void*,void*) asm("_ZN7CPickup19GiveUsAPickUpObjectEPP7CObjecti");
-extern "C" __attribute__((weak)) void* stub_pick_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pick_17(void*,void*,void*,void*,void*,void*) asm("_ZN7CPickup23PickUpShouldBeInvisibleEv");
-extern "C" __attribute__((weak)) void* stub_pick_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pick_18(void*,void*,void*,void*,void*,void*) asm("_ZN7CPickup6UpdateEP10CPlayerPedP8CVehiclei");
-extern "C" __attribute__((weak)) void* stub_pick_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pick_19(void*,void*,void*,void*,void*,void*) asm("_ZN8CGarages14TriggerMessageEPcsts");
 extern "C" __attribute__((weak)) void* stub_pick_19(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pick_20(void*,void*,void*,void*,void*,void*) asm("_ZN8CShadows17StoreStaticShadowEyhP9RwTextureP7CVectorffffshhhfffbf");
@@ -8492,3 +8484,25 @@ extern "C" __attribute__((weak)) void* stub_cor__1(void*,void*,void*,void*,void*
 // Weak externals for stub_pptpb_ batch (not yet reversed).
 
 // Weak externals for stub_eap_ batch (not yet reversed).
+
+// Weak externals for stub_pick_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pick__0(void*,void*,void*,void*,void*,void*) asm("MI_PICKUP_2P_COOP");
+extern "C" __attribute__((weak)) void* stub_pick__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pick__1(void*,void*,void*,void*,void*,void*) asm("MI_PICKUP_2P_KILLFRENZY");
+extern "C" __attribute__((weak)) void* stub_pick__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pick__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CGameLogic20f2PlayerStartHeadingE");
+extern "C" __attribute__((weak)) void* stub_pick__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pick__3(void*,void*,void*,void*,void*,void*) asm("_ZN10CGameLogic23vec2PlayerStartLocationE");
+extern "C" __attribute__((weak)) void* stub_pick__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pick__4(void*,void*,void*,void*,void*,void*) asm("_ZN8CPickups14StaticCamCoorsE");
+extern "C" __attribute__((weak)) void* stub_pick__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pick__5(void*,void*,void*,void*,void*,void*) asm("_ZN8CPickups14pPlayerVehicleE");
+extern "C" __attribute__((weak)) void* stub_pick__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pick__6(void*,void*,void*,void*,void*,void*) asm("_ZN8CPickups18DisplayHelpMessageE");
+extern "C" __attribute__((weak)) void* stub_pick__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pick__7(void*,void*,void*,void*,void*,void*) asm("_ZN8CPickups18StaticCamStartTimeE");
+extern "C" __attribute__((weak)) void* stub_pick__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pick__8(void*,void*,void*,void*,void*,void*) asm("_ZN8CPickups19bPickUpcamActivatedE");
+extern "C" __attribute__((weak)) void* stub_pick__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void*,void*) asm("_ZN8CPickups20PlayerOnWeaponPickupE");
+extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void*,void*) { return nullptr; }

@@ -10508,3 +10508,13 @@ _ZNK21CEventAcquaintancePed15AffectsPedGroupEP9CPedGroup,reversed,source/game/Ev
 _ZNK21CEventAcquaintancePed10AffectsPedEP4CPed,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x448334; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
 _ZN21CEventAcquaintancePedD1Ev,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x44C2E0; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
 _ZN21CEventAcquaintancePedD2Ev,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x44C2E0; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
+_ZN7CPickup6RemoveEv,reversed,source/game/Objects/Pickup.cpp; arm64 disasm 0x3E427C; pickup object; pickup state/update per disasm; host tests pass; device A/B pending
+_ZN7CPickup29IsPickUpCloseEnoughForObjectsEv,reversed,source/game/Objects/Pickup.cpp; arm64 disasm 0x3E4678; pickup object; pickup state/update per disasm; host tests pass; device A/B pending
+_ZN7CPickup19GiveUsAPickUpObjectEPP7CObjecti,reversed,source/game/Objects/Pickup.cpp; arm64 disasm 0x3E46D4; pickup object; pickup state/update per disasm; host tests pass; device A/B pending
+_ZN7CPickup15GetRidOfObjectsEv,reversed,source/game/Objects/Pickup.cpp; arm64 disasm 0x3E4A20; pickup object; pickup state/update per disasm; host tests pass; device A/B pending
+_ZN7CPickup6UpdateEP10CPlayerPedP8CVehiclei,reversed,source/game/Objects/Pickup.cpp; arm64 disasm 0x3E4AB4; pickup object; pickup state/update per disasm; host tests pass; device A/B pending
+_ZN7CPickup22FindTextIndexForStringEPc,reversed,source/game/Objects/Pickup.cpp; arm64 disasm 0x3E67F4; pickup object; pickup state/update per disasm; host tests pass; device A/B pending
+_ZN7CPickup14ProcessGunShotEP7CVectorS1_,reversed,source/game/Objects/Pickup.cpp; arm64 disasm 0x3E6D74; pickup object; pickup state/update per disasm; host tests pass; device A/B pending
+_ZN7CPickup21ExtractAmmoFromPickupEP10CPlayerPed,reversed,source/game/Objects/Pickup.cpp; arm64 disasm 0x3E6F30; pickup object; pickup state/update per disasm; host tests pass; device A/B pending
+_ZN7CPickup22FindStringForTextIndexEi,reversed,source/game/Objects/Pickup.cpp; arm64 disasm 0x3E7374; pickup object; pickup state/update per disasm; host tests pass; device A/B pending
+_ZN7CPickup23PickUpShouldBeInvisibleEv,reversed,source/game/Objects/Pickup.cpp; arm64 disasm 0x3E73E4; pickup object; pickup state/update per disasm; host tests pass; device A/B pending
