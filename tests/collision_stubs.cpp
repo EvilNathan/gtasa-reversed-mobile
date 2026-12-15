@@ -7923,3 +7923,7 @@ extern "C" __attribute__((weak)) void* stub_arp__1(void*,void*,void*,void*,void*
 // Weak externals for stub_fpf_ batch (not yet reversed).
 
 // Weak externals for stub_rtga_ batch (not yet reversed).
+
+// Weak externals for stub_exf_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_exf__0(void*,void*,void*,void*,void*,void*) asm("_ZN18CNearbyFireScanner19ms_fNearbyFireRangeE");
+extern "C" __attribute__((weak)) void* stub_exf__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
