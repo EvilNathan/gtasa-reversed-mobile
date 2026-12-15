@@ -5823,8 +5823,6 @@ extern "C" __attribute__((weak)) void* stub_pam__2(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_pam__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pam__3(void*,void*,void*,void*,void*,void*) asm("_ZN13CPedAttractornwEm");
 extern "C" __attribute__((weak)) void* stub_pam__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pam__4(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventAttractor14IsEffectActiveEPK7CEntityPK9C2dEffect");
-extern "C" __attribute__((weak)) void* stub_pam__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pam__5(void*,void*,void*,void*,void*,void*) asm("_ZN18CScripted2dEffects8GetIndexEPK9C2dEffect");
 extern "C" __attribute__((weak)) void* stub_pam__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pam__6(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools20ms_pPedAttractorPoolE");
@@ -8131,3 +8129,5 @@ extern "C" __attribute__((weak)) void* stub_tsk__43(void*,void*,void*,void*,void
 // Weak externals for stub_pwio_ batch (not yet reversed).
 
 // Weak externals for stub_esp_ batch (not yet reversed).
+
+// Weak externals for stub_eat_ batch (not yet reversed).

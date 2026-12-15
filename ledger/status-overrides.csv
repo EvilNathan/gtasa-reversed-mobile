@@ -9823,3 +9823,14 @@ _ZNK13CEventSexyPed16GetEventPriorityEv,reversed,source/game/Events/EventSexyPed
 _ZNK13CEventSexyPed11GetLifeTimeEv,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D934; EventSexyPed quirks per worker report; host tests pass; device A/B pending
 _ZNK13CEventSexyPed15GetSourceEntityEv,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D93C; EventSexyPed quirks per worker report; host tests pass; device A/B pending
 _ZNK13CEventSexyPed13CloneEditableEv,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D944; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAttractorC1EP9C2dEffectP7CEntityh,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x447B10; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAttractorC2EP9C2dEffectP7CEntityh,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x447B10; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAttractorD1Ev,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x447B50; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAttractorD2Ev,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x447B50; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAttractorD0Ev,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x447B78; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZN15CEventAttractor14IsEffectActiveEPK7CEntityPK9C2dEffect,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x447C00; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAttractor10AffectsPedEP4CPed,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x447C88; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAttractor12GetEventTypeEv,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x44DCB4; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAttractor16GetEventPriorityEv,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x44DCBC; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAttractor11GetLifeTimeEv,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x44DCC4; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZNK15CEventAttractor13CloneEditableEv,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x44DCCC; EventAttractor quirks per worker report; host tests pass; device A/B pending
