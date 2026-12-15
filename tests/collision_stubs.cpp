@@ -6791,8 +6791,6 @@ extern "C" __attribute__((weak)) void* stub_ec__4(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ec__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ec__5(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit32ms_fMaxSpeed_PlayerCanDragPedOutE");
 extern "C" __attribute__((weak)) void* stub_ec__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ec__8(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleBikeJackedC1EP8CVehicleiiP4CPedb");
-extern "C" __attribute__((weak)) void* stub_ec__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ec__11(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskSimpleCarSetPedOut25PositionPedOutOfCollisionEP4CPedP8CVehiclei");
 extern "C" __attribute__((weak)) void* stub_ec__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ec__13(void*,void*,void*,void*,void*,void*) asm("_ZN31CTaskSimpleWaitUntilPedIsOutCarC1EP4CPedRK7CVector");
@@ -8478,3 +8476,5 @@ extern "C" __attribute__((weak)) void* stub_stk__0(void*,void*,void*,void*,void*
 // Weak externals for stub_ciw_ batch (not yet reversed).
 
 // Weak externals for stub_gobs_ batch (not yet reversed).
+
+// Weak externals for stub_bjk_ batch (not yet reversed).
