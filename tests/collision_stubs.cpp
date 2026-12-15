@@ -6931,8 +6931,6 @@ extern "C" __attribute__((weak)) void* stub_ec__19(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_ec__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ec__20(void*,void*,void*,void*,void*,void*) asm("_ZN36CTaskComplexGoToCarDoorAndStandStillC1EP8CVehicleibifffi");
 extern "C" __attribute__((weak)) void* stub_ec__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ec__22(void*,void*,void*,void*,void*,void*) asm("_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUpC1EP8CVehiclei");
-extern "C" __attribute__((weak)) void* stub_ec__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ec__23(void*,void*,void*,void*,void*,void*) asm("_ZNK5CTask5CloneEv");
 extern "C" __attribute__((weak)) void* stub_ec__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -7887,3 +7885,5 @@ extern "C" __attribute__((weak)) void* stub_stl__0(void*,void*,void*,void*,void*
 // Weak externals for stub_csh_ batch (not yet reversed).
 
 // Weak externals for stub_wfd_ batch (not yet reversed).
+
+// Weak externals for stub_csbdosu_ batch (not yet reversed).
