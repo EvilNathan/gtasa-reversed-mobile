@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexReactToGunAimedAt.cpp
     source/game/Task/TaskComplexFollowPedFootsteps.cpp
     source/game/Task/TaskSimpleShakeFist.cpp
     source/game/Task/TaskComplexCopInCar.cpp
@@ -416,6 +417,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_react_to_gun_aimed_at tests/test_task_complex_react_to_gun_aimed_at.cpp)
+    target_link_libraries(test_task_complex_react_to_gun_aimed_at PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_react_to_gun_aimed_at COMMAND test_task_complex_react_to_gun_aimed_at)
     add_executable(test_task_complex_follow_ped_footsteps tests/test_task_complex_follow_ped_footsteps.cpp)
     target_link_libraries(test_task_complex_follow_ped_footsteps PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_follow_ped_footsteps COMMAND test_task_complex_follow_ped_footsteps)

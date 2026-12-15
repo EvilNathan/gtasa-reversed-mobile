@@ -7921,3 +7921,5 @@ extern "C" __attribute__((weak)) void* stub_arp__1(void*,void*,void*,void*,void*
 // Weak externals for stub_shf_ batch (not yet reversed).
 
 // Weak externals for stub_fpf_ batch (not yet reversed).
+
+// Weak externals for stub_rtga_ batch (not yet reversed).
