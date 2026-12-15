@@ -9202,3 +9202,15 @@ _ZN32CTaskComplexObserveTrafficLights14ControlSubTaskEP4CPed,reversed,source/gam
 _ZNK32CTaskComplexObserveTrafficLights5CloneEv,reversed,source/game/Task/TaskComplexObserveTrafficLights.cpp; arm64 disasm 0x5FB720; ObserveTrafficLights type 224 quirks per worker report; host tests pass; device A/B pending
 _ZNK32CTaskComplexObserveTrafficLights11GetTaskTypeEv,reversed,source/game/Task/TaskComplexObserveTrafficLights.cpp; arm64 disasm 0x5FB764; ObserveTrafficLights type 224 quirks per worker report; host tests pass; device A/B pending
 _ZN32CTaskComplexObserveTrafficLights9SerializeEv,reversed,source/game/Task/TaskComplexObserveTrafficLights.cpp; arm64 disasm 0x5FB76C; ObserveTrafficLights type 224 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleTurn180C1Ev,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5F2B70; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleTurn180C2Ev,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5F2B70; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleTurn180D1Ev,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5F2BA8; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleTurn180D2Ev,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5F2BA8; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleTurn180D0Ev,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5F2BF0; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleTurn18010ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5F2C40; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleTurn1809StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5F2CAC; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleTurn18019FinishAnimTurn180CBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5F2CF0; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZNK18CTaskSimpleTurn1805CloneEv,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5FBB14; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZNK18CTaskSimpleTurn18011GetTaskTypeEv,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5FBB58; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleTurn18013MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5FBB60; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleTurn1809SerializeEv,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5FBB68; Turn180 quirks per worker report; host tests pass; device A/B pending
