@@ -7983,8 +7983,6 @@ extern "C" __attribute__((weak)) void* stub_eex__7(void*,void*,void*,void*,void*
 // Weak externals for stub_tsk_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_tsk__0(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskSimpleSay10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleDead10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__2(void*,void*,void*,void*,void*,void*) asm("_ZN16CPedIntelligence20ms_iDesiredMoveStateE");
 extern "C" __attribute__((weak)) void* stub_tsk__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__3(void*,void*,void*,void*,void*,void*) asm("_ZN16CTaskSimpleDrownC1Ev");
@@ -8129,3 +8127,7 @@ extern "C" __attribute__((weak)) void* stub_clo__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_clo__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_clo__1(void*,void*,void*,void*,void*,void*) asm("_Z23GetClothesModelFromNamePKc");
 extern "C" __attribute__((weak)) void* stub_clo__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_tsd_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_tsd__0(void*,void*,void*,void*,void*,void*) asm("_ZN16CAccidentManager14ReportAccidentEP4CPed");
+extern "C" __attribute__((weak)) void* stub_tsd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
