@@ -7877,3 +7877,9 @@ extern "C" __attribute__((weak)) void* stub_ucfsa__0(void*,void*,void*,void*,voi
 // Weak externals for stub_usb_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_usb__0(void*,void*,void*,void*,void*,void*) asm("_ZN23CScriptedBrainTaskStore10ms_entriesE");
 extern "C" __attribute__((weak)) void* stub_usb__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ebd_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ebd__0(void*,void*,void*,void*,void*,void*) asm("_ZN25CTaskComplexGetOnBoatSeatC1EP8CVehicle");
+extern "C" __attribute__((weak)) void* stub_ebd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ebd__1(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskComplexGoToBoatSteeringWheelC1EP8CVehicle");
+extern "C" __attribute__((weak)) void* stub_ebd__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
