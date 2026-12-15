@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventAcquaintancePed.cpp
     source/game/Renderer/PPTriPlantBuffer.cpp
     source/game/HUD/WidgetWager.cpp
     source/game/HUD/WidgetThumbCircle.cpp
@@ -499,6 +500,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_acquaintance_ped tests/test_event_acquaintance_ped.cpp)
+    target_link_libraries(test_event_acquaintance_ped PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_acquaintance_ped COMMAND test_event_acquaintance_ped)
     add_executable(test_pp_tri_plant_buffer tests/test_pp_tri_plant_buffer.cpp)
     target_link_libraries(test_pp_tri_plant_buffer PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_pp_tri_plant_buffer COMMAND test_pp_tri_plant_buffer)

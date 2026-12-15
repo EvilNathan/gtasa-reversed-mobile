@@ -10498,3 +10498,13 @@ _ZN17CPPTriPlantBufferC1Ev,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; a
 _ZN17CPPTriPlantBufferC2Ev,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38F308; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
 _ZN17CPPTriPlantBufferD1Ev,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38F320; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
 _ZN17CPPTriPlantBufferD2Ev,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38F320; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
+_ZNK21CEventAcquaintancePed11GetLifeTimeEv,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x3C1154; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
+_ZNK21CEventAcquaintancePed15GetSourceEntityEv,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x3C11B0; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
+_ZNK21CEventAcquaintancePed27CanBeInterruptedBySameEventEv,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x3C11C8; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
+_ZN21CEventAcquaintancePedC2EP4CPed,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x448124; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
+_ZN21CEventAcquaintancePedD0Ev,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x448160; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
+_ZNK21CEventAcquaintancePed17TakesPriorityOverERK6CEvent,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x448164; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
+_ZNK21CEventAcquaintancePed15AffectsPedGroupEP9CPedGroup,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x448224; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
+_ZNK21CEventAcquaintancePed10AffectsPedEP4CPed,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x448334; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
+_ZN21CEventAcquaintancePedD1Ev,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x44C2E0; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
+_ZN21CEventAcquaintancePedD2Ev,reversed,source/game/Events/EventAcquaintancePed.cpp; arm64 disasm 0x44C2E0; acquaintance-ped event; response/task per disasm; host tests pass; device A/B pending
