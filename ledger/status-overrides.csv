@@ -9680,3 +9680,14 @@ _ZN11AudioScreen14RadioSelectionD2Ev,reversed,source/game/HUD/AudioScreen.cpp; a
 _ZN11AudioScreen14RadioSelectionD0Ev,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363CC4; AudioScreen quirks per worker report; host tests pass; device A/B pending
 _ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363CE8; AudioScreen quirks per worker report; host tests pass; device A/B pending
 _ZN11AudioScreen14RadioSelection11HandleInputEP12SelectScreenf,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x364664; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrameC1EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x378C34; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrameC2EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x378C34; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrameD1Ev,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x378CA4; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrameD2Ev,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x378CA4; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrameD0Ev,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x378CF0; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrame6UpdateEv,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x378D5C; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrame4DrawEv,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x378DA0; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrame13RenderRowTextE5CRectPKcf,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x379060; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrame13SetWidgetInfoEPcfbbbbi,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x3792A4; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrame16AnyObjectEnabledEv,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x37933C; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
+_ZN16CWidgetInfoFrame7GetNameEv,reversed,source/game/HUD/WidgetInfoFrame.cpp; arm64 disasm 0x379384; WidgetInfoFrame quirks per worker report; host tests pass; device A/B pending
