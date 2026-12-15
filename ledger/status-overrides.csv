@@ -9622,3 +9622,15 @@ _ZN5CTextC1Ev,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66E434; CText q
 _ZN5CTextC2Ev,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66E434; CText quirks per worker report; host tests pass; device A/B pending
 _ZN5CTextD1Ev,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66E484; CText quirks per worker report; host tests pass; device A/B pending
 _ZN5CTextD2Ev,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66E484; CText quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManagerC1Ev,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DC990; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManagerC2Ev,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DC990; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManagerD1Ev,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DC9C8; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManagerD2Ev,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DC9C8; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManager4InitEv,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DC9F0; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManager4ExitEv,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DCAB8; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManager11CamDistCompEPKvS1_,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DCB70; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManager6UpdateEv,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DCC30; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManager20ReturnRealTimeShadowEP15CRealTimeShadow,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DCEB8; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManager6ReInitEv,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DCED0; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManager17DoShadowThisFrameEP9CPhysical,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DCFD8; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN22CRealTimeShadowManager17GetRealTimeShadowEP9CPhysical,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DD0C4; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending

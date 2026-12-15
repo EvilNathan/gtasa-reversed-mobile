@@ -6451,10 +6451,6 @@ extern "C" __attribute__((weak)) void* stub_game__89(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_game__89(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__90(void*,void*,void*,void*,void*,void*) asm("_ZN22CInformGroupEventQueue5FlushEv");
 extern "C" __attribute__((weak)) void* stub_game__90(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__91(void*,void*,void*,void*,void*,void*) asm("_ZN22CRealTimeShadowManager4ExitEv");
-extern "C" __attribute__((weak)) void* stub_game__91(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__92(void*,void*,void*,void*,void*,void*) asm("_ZN22CRealTimeShadowManager4InitEv");
-extern "C" __attribute__((weak)) void* stub_game__92(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__93(void*,void*,void*,void*,void*,void*) asm("_ZN22TextureDatabaseRuntime6loadedE");
 extern "C" __attribute__((weak)) void* stub_game__93(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__94(void*,void*,void*,void*,void*,void*) asm("_ZN22WaterCreatureManager_c4ExitEv");
@@ -7929,3 +7925,7 @@ extern "C" __attribute__((weak)) void* stub_exf__0(void*,void*,void*,void*,void*
 // Weak externals for stub_txt_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_txt__0(void*,void*,void*,void*,void*,void*) asm("_ZZ14GxtCharToAsciiPthE4aStr");
 extern "C" __attribute__((weak)) void* stub_txt__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_rtsm_ batch (not yet reversed).
+
+// Weak externals for stub_rtsm2_ batch (not yet reversed).
