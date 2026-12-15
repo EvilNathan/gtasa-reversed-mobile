@@ -7997,8 +7997,6 @@ extern "C" __attribute__((weak)) void* stub_tsk__14(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_tsk__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__15(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__16(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexWaitForBusC1Ev");
-extern "C" __attribute__((weak)) void* stub_tsk__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__17(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskSimpleClearLookAtC1Ev");
 extern "C" __attribute__((weak)) void* stub_tsk__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__18(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskComplexLeaveAnyCar10CreateTaskEv");
@@ -8482,3 +8480,5 @@ extern "C" __attribute__((weak)) void* stub_stk__0(void*,void*,void*,void*,void*
 // Weak externals for stub_cue2_ batch (not yet reversed).
 
 // Weak externals for stub_wfdw_ batch (not yet reversed).
+
+// Weak externals for stub_wfbus_ batch (not yet reversed).

@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexWaitForBus.cpp
     source/game/Task/TaskComplexWaitForDryWeather.cpp
     source/game/Task/TaskComplexUseEffect.cpp
     source/game/Task/TaskComplexHitResponse.cpp
@@ -469,6 +470,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_wait_for_bus tests/test_task_complex_wait_for_bus.cpp)
+    target_link_libraries(test_task_complex_wait_for_bus PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_wait_for_bus COMMAND test_task_complex_wait_for_bus)
     add_executable(test_task_complex_wait_for_dry_weather tests/test_task_complex_wait_for_dry_weather.cpp)
     target_link_libraries(test_task_complex_wait_for_dry_weather PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_wait_for_dry_weather COMMAND test_task_complex_wait_for_dry_weather)
