@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventPedCollisionWithPed.cpp
     source/game/Events/EventVehicleCollision.cpp
     source/game/Events/EventGunShotWhizzedBy.cpp
     source/game/Control/Restart.cpp
@@ -432,6 +433,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_ped_collision_with_ped tests/test_event_ped_collision_with_ped.cpp)
+    target_link_libraries(test_event_ped_collision_with_ped PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_ped_collision_with_ped COMMAND test_event_ped_collision_with_ped)
     add_executable(test_event_vehicle_collision tests/test_event_vehicle_collision.cpp)
     target_link_libraries(test_event_vehicle_collision PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_vehicle_collision COMMAND test_event_vehicle_collision)
