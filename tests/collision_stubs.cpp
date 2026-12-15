@@ -4815,12 +4815,6 @@ extern "C" __attribute__((weak)) void* stub_wpn_3(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_wpn_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpn_4(void*,void*,void*,void*,void*,void*) asm("_Z13CamShakeNoPosP7CCameraf");
 extern "C" __attribute__((weak)) void* stub_wpn_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wpn_5(void*,void*,void*,void*,void*,void*) asm("_ZN10CExplosion10InitialiseEv");
-extern "C" __attribute__((weak)) void* stub_wpn_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wpn_6(void*,void*,void*,void*,void*,void*) asm("_ZN10CExplosion6UpdateEv");
-extern "C" __attribute__((weak)) void* stub_wpn_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wpn_7(void*,void*,void*,void*,void*,void*) asm("_ZN10CExplosion8ShutdownEv");
-extern "C" __attribute__((weak)) void* stub_wpn_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpn_8(void*,void*,void*,void*,void*,void*) asm("_ZN10FxSystem_c17SetMustCreatePrtsEh");
 extern "C" __attribute__((weak)) void* stub_wpn_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpn_9(void*,void*,void*,void*,void*,void*) asm("_ZN11CBulletInfo10InitialiseEv");
@@ -7929,3 +7923,13 @@ extern "C" __attribute__((weak)) void* stub_txt__0(void*,void*,void*,void*,void*
 // Weak externals for stub_rtsm_ batch (not yet reversed).
 
 // Weak externals for stub_rtsm2_ batch (not yet reversed).
+
+// Weak externals for stub_expl_ batch (not yet reversed).
+
+// Weak typeinfo stub for CAEAudioEntity (base of CAEExplosionAudioEntity in
+// Explosion.cpp; real typeinfo arrives with its owning TU dedupe).
+extern "C" __attribute__((weak)) char stub_expl_ti_ae_audio_entity[64]
+    asm("_ZTI14CAEAudioEntity");
+extern "C" __attribute__((weak)) char stub_expl_ti_ae_audio_entity[64] = {};
+
+// Weak externals for stub_expl2_ batch (not yet reversed).

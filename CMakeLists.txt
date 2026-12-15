@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Weapons/Explosion.cpp
     source/game/Renderer/RealTimeShadowManager.cpp
     source/game/Core/Text.cpp
     source/game/Task/TaskComplexExtinguishFires.cpp
@@ -420,6 +421,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_explosion tests/test_explosion.cpp)
+    target_link_libraries(test_explosion PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_explosion COMMAND test_explosion)
     add_executable(test_real_time_shadow_manager tests/test_real_time_shadow_manager.cpp)
     target_link_libraries(test_real_time_shadow_manager PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_real_time_shadow_manager COMMAND test_real_time_shadow_manager)

@@ -9634,3 +9634,15 @@ _ZN22CRealTimeShadowManager20ReturnRealTimeShadowEP15CRealTimeShadow,reversed,so
 _ZN22CRealTimeShadowManager6ReInitEv,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DCED0; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
 _ZN22CRealTimeShadowManager17DoShadowThisFrameEP9CPhysical,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DCFD8; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
 _ZN22CRealTimeShadowManager17GetRealTimeShadowEP9CPhysical,reversed,source/game/Renderer/RealTimeShadowManager.cpp; arm64 disasm 0x6DD0C4; RealTimeShadowManager quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion10InitialiseEv,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FCE14; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion18ClearAllExplosionsEv,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FCE98; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion8ShutdownEv,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FCF1C; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion25GetExplosionActiveCounterEh,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FCF20; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion27ResetExplosionActiveCounterEh,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FCF3C; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion22DoesExplosionMakeSoundEh,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FCF58; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion16GetExplosionTypeEh,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FCF74; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion20GetExplosionPositionEh,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FCF90; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion12AddExplosionEP7CEntityS1_14eExplosionType7CVectorjhfh,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FCFAC; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion6UpdateEv,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FDC88; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion22TestForExplosionInAreaEiffffff,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FE334; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN10CExplosion25RemoveAllExplosionsInAreaE7CVectorf,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FE3B8; Explosion quirks per worker report; host tests pass; device A/B pending
