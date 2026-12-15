@@ -9046,3 +9046,15 @@ _ZN24CTaskComplexInAirAndLand14ControlSubTaskEP4CPed,reversed,source/game/Task/T
 _ZNK24CTaskComplexInAirAndLand5CloneEv,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x64D008; InAirAndLand quirks per worker report; host tests pass; device A/B pending
 _ZNK24CTaskComplexInAirAndLand11GetTaskTypeEv,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x64D074; InAirAndLand quirks per worker report; host tests pass; device A/B pending
 _ZN24CTaskComplexInAirAndLand9SerializeEv,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x64D07C; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZN17CTaskSimpleFacial10CreateTaskEv,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x585A94; Facial quirks per worker report; host tests pass; device A/B pending
+_ZN17CTaskSimpleFacialC1Eii,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x65DEB4; Facial quirks per worker report; host tests pass; device A/B pending
+_ZN17CTaskSimpleFacialC2Eii,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x65DEB4; Facial quirks per worker report; host tests pass; device A/B pending
+_ZN17CTaskSimpleFacialD1Ev,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x65DF00; Facial quirks per worker report; host tests pass; device A/B pending
+_ZN17CTaskSimpleFacialD2Ev,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x65DF00; Facial quirks per worker report; host tests pass; device A/B pending
+_ZN17CTaskSimpleFacialD0Ev,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x65DF04; Facial quirks per worker report; host tests pass; device A/B pending
+_ZN17CTaskSimpleFacial13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x65DF28; Facial quirks per worker report; host tests pass; device A/B pending
+_ZN17CTaskSimpleFacial9GetAnimIdEi,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x65DF74; Facial quirks per worker report; host tests pass; device A/B pending
+_ZN17CTaskSimpleFacial10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x65DF94; Facial quirks per worker report; host tests pass; device A/B pending
+_ZNK17CTaskSimpleFacial5CloneEv,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x6618F0; Facial quirks per worker report; host tests pass; device A/B pending
+_ZNK17CTaskSimpleFacial11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x661948; Facial quirks per worker report; host tests pass; device A/B pending
+_ZN17CTaskSimpleFacial9SerializeEv,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x661950; Facial quirks per worker report; host tests pass; device A/B pending
