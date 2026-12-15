@@ -5281,10 +5281,6 @@ extern "C" __attribute__((weak)) void* stub_geh_9(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_geh_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_10(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexStareAtPedD1Ev");
 extern "C" __attribute__((weak)) void* stub_geh_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_11(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskGangHassleVehicleC1EP8CVehicleihff");
-extern "C" __attribute__((weak)) void* stub_geh_11(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_12(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskGangHassleVehicleD1Ev");
-extern "C" __attribute__((weak)) void* stub_geh_12(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_13(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskComplexPartnerDealD1Ev");
 extern "C" __attribute__((weak)) void* stub_geh_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_14(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskComplexSignalAtPedD1Ev");
@@ -7897,3 +7893,5 @@ extern "C" __attribute__((weak)) void* stub_stl__0(void*,void*,void*,void*,void*
 // Weak externals for stub_pidc_ batch (not yet reversed).
 
 // Weak externals for stub_efof_ batch (not yet reversed).
+
+// Weak externals for stub_ghv_ batch (not yet reversed).

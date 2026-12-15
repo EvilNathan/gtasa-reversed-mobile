@@ -9430,3 +9430,15 @@ _ZN32CTaskComplexExtinguishFireOnFoot14ControlSubTaskEP4CPed,reversed,source/gam
 _ZNK32CTaskComplexExtinguishFireOnFoot5CloneEv,reversed,source/game/Task/TaskComplexExtinguishFireOnFoot.cpp; arm64 disasm 0x624EFC; ExtinguishFireOnFoot quirks per worker report; host tests pass; device A/B pending
 _ZNK32CTaskComplexExtinguishFireOnFoot11GetTaskTypeEv,reversed,source/game/Task/TaskComplexExtinguishFireOnFoot.cpp; arm64 disasm 0x624F4C; ExtinguishFireOnFoot quirks per worker report; host tests pass; device A/B pending
 _ZN32CTaskComplexExtinguishFireOnFoot9SerializeEv,reversed,source/game/Task/TaskComplexExtinguishFireOnFoot.cpp; arm64 disasm 0x624F54; ExtinguishFireOnFoot quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskGangHassleVehicleC1EP8CVehicleihff,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62C03C; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskGangHassleVehicleC2EP8CVehicleihff,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62C03C; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskGangHassleVehicleD1Ev,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62C0CC; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskGangHassleVehicleD2Ev,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62C0CC; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskGangHassleVehicleD0Ev,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62C154; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZNK22CTaskGangHassleVehicle5CloneEv,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62C178; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskGangHassleVehicle17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62C204; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62C360; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskGangHassleVehicle16CalcTargetOffsetEv,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62C5A0; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskGangHassleVehicle14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62C67C; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskGangHassleVehicle16GetTargetHeadingEP4CPed,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x62D170; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
+_ZNK22CTaskGangHassleVehicle11GetTaskTypeEv,reversed,source/game/Task/TaskGangHassleVehicle.cpp; arm64 disasm 0x6311C4; GangHassleVehicle quirks per worker report; host tests pass; device A/B pending
