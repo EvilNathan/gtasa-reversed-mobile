@@ -10252,3 +10252,14 @@ _ZN26CTaskComplexUseWaterCannon14ControlSubTaskEP4CPed,reversed,source/game/Task
 _ZN26CTaskComplexUseWaterCannon14ExtinguishFireEP4CPed,reversed,source/game/Task/TaskComplexUseWaterCannon.cpp; arm64 disasm 0x62451C; use-water-cannon task; aiming/spray sequencing per disasm; host tests pass; device A/B pending
 _ZNK26CTaskComplexUseWaterCannon5CloneEv,reversed,source/game/Task/TaskComplexUseWaterCannon.cpp; arm64 disasm 0x624EAC; use-water-cannon task; aiming/spray sequencing per disasm; host tests pass; device A/B pending
 _ZNK26CTaskComplexUseWaterCannon11GetTaskTypeEv,reversed,source/game/Task/TaskComplexUseWaterCannon.cpp; arm64 disasm 0x624EF4; use-water-cannon task; aiming/spray sequencing per disasm; host tests pass; device A/B pending
+_ZN22CTaskComplexFleeEntityC1EP7CEntitybfiif,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x625B90; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
+_ZN22CTaskComplexFleeEntityC2EP7CEntitybfiif,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x625B90; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
+_ZN22CTaskComplexFleeEntityD1Ev,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x625C34; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
+_ZN22CTaskComplexFleeEntityD2Ev,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x625C34; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
+_ZN22CTaskComplexFleeEntityD0Ev,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x625C74; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
+_ZN22CTaskComplexFleeEntity13CreateSubTaskEi,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x625CBC; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
+_ZN22CTaskComplexFleeEntity17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x625D70; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
+_ZN22CTaskComplexFleeEntity18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x625D9C; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
+_ZN22CTaskComplexFleeEntity14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x625F34; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
+_ZNK22CTaskComplexFleeEntity5CloneEv,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x627D80; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
+_ZNK22CTaskComplexFleeEntity11GetTaskTypeEv,reversed,source/game/Task/TaskComplexFleeEntity.cpp; arm64 disasm 0x627E18; flee-entity task; flee sequencing per disasm; host tests pass; device A/B pending
