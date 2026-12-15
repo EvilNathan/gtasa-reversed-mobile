@@ -9724,3 +9724,14 @@ _ZN10CEntryExit19GenerateAmbientPedsERK7CVector,reversed,source/game/Control/Ent
 _ZN10CEntryExit22FindValidTeleportPointER7CVector,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CC6E8; EntryExit quirks per worker report; host tests pass; device A/B pending
 _ZN10CEntryExit18WarpGangWithPlayerEP4CPed,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CC900; EntryExit quirks per worker report; host tests pass; device A/B pending
 _ZN10CEntryExit23ProcessStealableObjectsEP4CPed,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CCC68; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN5CTask9StopTimerEPK6CEvent,reversed,source/game/Task/Task.cpp; arm64 disasm 0x3CCF34; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN5CTask10CreateTaskEv,reversed,source/game/Task/Task.cpp; arm64 disasm 0x577A3C; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN5CTask9SerializeEv,reversed,source/game/Task/Task.cpp; arm64 disasm 0x582960; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN5CTaskC2Ev,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D7334; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN5CTaskD1Ev,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D7348; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN5CTaskD2Ev,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D7348; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN5CTaskD0Ev,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D734C; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN5CTask9IsTaskPtrEPv,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D7350; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN5CTask10IsGoToTaskEPKS_,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D73C4; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN5CTasknwEm,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D7414; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN5CTaskdlEPv,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D7498; CTask base quirks per worker report; host tests pass; device A/B pending

@@ -5953,7 +5953,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x3CCF1C,8,_ZNK11CTaskSimple10GetSubTaskEv,CTaskSimple::GetSubTask() const,CTaskSimple,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/Task.h,
 0x3CCF24,8,_ZNK11CTaskSimple12IsSimpleTaskEv,CTaskSimple::IsSimpleTask() const,CTaskSimple,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/Task.h,
 0x3CCF2C,8,_ZNK26CTaskSimpleUninterruptable11GetTaskTypeEv,CTaskSimpleUninterruptable::GetTaskType() const,CTaskSimpleUninterruptable,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/TaskBasic.h,
-0x3CCF34,4,_ZN5CTask9StopTimerEPK6CEvent,CTask::StopTimer(CEvent const*),CTask,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/Task.h,
+0x3CCF34,4,_ZN5CTask9StopTimerEPK6CEvent,CTask::StopTimer(CEvent const*),CTask,Tasks,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Task/Task.h,source/game/Task/Task.cpp; arm64 disasm 0x3CCF34; CTask base quirks per worker report; host tests pass; device A/B pending
 0x3CCF38,12,_ZN26CTaskSimpleUninterruptable13MakeAbortableEP4CPediPK6CEvent,"CTaskSimpleUninterruptable::MakeAbortable(CPed*, int, CEvent const*)",CTaskSimpleUninterruptable,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/TaskBasic.h,
 0x3CCF44,8,_ZN26CTaskSimpleUninterruptable10ProcessPedEP4CPed,CTaskSimpleUninterruptable::ProcessPed(CPed*),CTaskSimpleUninterruptable,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/TaskBasic.h,
 0x3CCF4C,8,_ZN11CTaskSimple14SetPedPositionEP4CPed,CTaskSimple::SetPedPosition(CPed*),CTaskSimple,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/Task.h,
@@ -11506,7 +11506,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5774B8,188,_ZN10CPlayerPed4LoadEv,CPlayerPed::Load(),CPlayerPed,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Peds/PlayerPed.cpp; arm64 disasm 0x5774B8; quirks kept (ClearAdrenaline keeps flag, tap same target clears lock-on); host tests pass; device A/B pending"
 0x577574,828,_ZN16CPedIntelligence4SaveEv,CPedIntelligence::Save(),CPedIntelligence,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Peds/PedIntelligence.cpp; arm64 disasm 0x577574; quirks kept (Load installs only slots 3/4, ClearTasks skips secondary 3); host tests pass; device A/B pending"
 0x5778B0,396,_ZN16CPedIntelligence4LoadEv,CPedIntelligence::Load(),CPedIntelligence,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Peds/PedIntelligence.cpp; arm64 disasm 0x5778B0; quirks kept (Load installs only slots 3/4, ClearTasks skips secondary 3); host tests pass; device A/B pending"
-0x577A3C,6068,_ZN5CTask10CreateTaskEv,CTask::CreateTask(),CTask,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
+0x577A3C,6068,_ZN5CTask10CreateTaskEv,CTask::CreateTask(),CTask,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Task/Task.cpp; arm64 disasm 0x577A3C; CTask base quirks per worker report; host tests pass; device A/B pending
 0x5791F0,268,_ZN8CVehicle4SaveEv,CVehicle::Save(),CVehicle,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Vehicles/Vehicle.cpp; arm64 disasm 0x5791F0; quirks kept (pool stride 0xC68, remap pointer compare, wheel rotation z subtracted); host tests pass; device A/B pending"
 0x5792FC,240,_ZN8CVehicle4LoadEv,CVehicle::Load(),CVehicle,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Vehicles/Vehicle.cpp; arm64 disasm 0x5792FC; quirks kept (pool stride 0xC68, remap pointer compare, wheel rotation z subtracted); host tests pass; device A/B pending"
 0x5793EC,84,_ZN11CAutomobile4SaveEv,CAutomobile::Save(),CAutomobile,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Vehicles/Automobile.cpp; arm64 disasm 0x5793EC; quirks kept (ctor virtual SetModelIndex, GetJackedCounter=500, pitch radians vs roll degrees); host tests pass; device A/B pending"
@@ -11594,7 +11594,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x582780,472,_Z10LoadBriefsv,LoadBriefs(),,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x582958,4,_ZN18CScripted2dEffects4SaveEv,CScripted2dEffects::Save(),CScripted2dEffects,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x58295C,4,_ZN18CScripted2dEffects4LoadEv,CScripted2dEffects::Load(),CScripted2dEffects,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
-0x582960,176,_ZN5CTask9SerializeEv,CTask::Serialize(),CTask,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
+0x582960,176,_ZN5CTask9SerializeEv,CTask::Serialize(),CTask,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,source/game/Task/Task.cpp; arm64 disasm 0x582960; CTask base quirks per worker report; host tests pass; device A/B pending
 0x582A10,124,_ZN12CPostEffects4SaveEv,CPostEffects::Save(),CPostEffects,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Renderer/PostEffects.cpp; arm64 disasm 0x582A10; quirks kept (Save malloc+memcpy stack buffer, IMF nextPow2 strict 1024->2048 NaN triangle s, DrawQuadSetUVs quad2/quad3 swapped, CCTV states set before Store, Radiosity first verts overwritten, SpeedFX UV state machine literal, Render GetLightingFromCol twice); host tests pass; device A/B pending"
 0x582A8C,3356,_ZN25CPostEffectsSaveStructure10CopyValuesEb,CPostEffectsSaveStructure::CopyValues(bool),CPostEffectsSaveStructure,SaveLoad,game,unmapped,,SaveLoad/savegame_overlay.cpp,
 0x5837A8,68,_ZN12CPostEffects4LoadEv,CPostEffects::Load(),CPostEffects,SaveLoad,game,reversed,,SaveLoad/savegame_overlay.cpp,"source/game/Renderer/PostEffects.cpp; arm64 disasm 0x5837A8; quirks kept (Save malloc+memcpy stack buffer, IMF nextPow2 strict 1024->2048 NaN triangle s, DrawQuadSetUVs quad2/quad3 swapped, CCTV states set before Store, Radiosity first verts overwritten, SpeedFX UV state machine literal, Render GetLightingFromCol twice); host tests pass; device A/B pending"
@@ -12897,16 +12897,16 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5D6F7C,20,_ZN27CPlayerRelationshipRecorder15AddRelationshipEPK4CPedi,"CPlayerRelationshipRecorder::AddRelationship(CPed const*, int)",CPlayerRelationshipRecorder,Tasks,game,unmapped,,Task/PlayerRelationships.cpp,
 0x5D6F90,336,_ZNK27CPlayerRelationshipRecorder25GetRelationshipWithPlayerEPK4CPed,CPlayerRelationshipRecorder::GetRelationshipWithPlayer(CPed const*) const,CPlayerRelationshipRecorder,Tasks,game,unmapped,,Task/PlayerRelationships.cpp,
 0x5D70E0,596,_ZN27CPlayerRelationshipRecorder28RecordRelationshipWithPlayerEPK4CPed,CPlayerRelationshipRecorder::RecordRelationshipWithPlayer(CPed const*),CPlayerRelationshipRecorder,Tasks,game,unmapped,,Task/PlayerRelationships.cpp,
-0x5D7334,20,_ZN5CTaskC2Ev,CTask::CTask(),CTask,Tasks,game,unmapped,,Task/Task.cpp,
+0x5D7334,20,_ZN5CTaskC2Ev,CTask::CTask(),CTask,Tasks,game,reversed,,Task/Task.cpp,source/game/Task/Task.cpp; arm64 disasm 0x5D7334; CTask base quirks per worker report; host tests pass; device A/B pending
 0x5D7348,4,_ZN11CTaskSimpleD1Ev,CTaskSimple::~CTaskSimple(),CTaskSimple,Tasks,game,unmapped,,Task/Task.cpp,
 0x5D7348,4,_ZN11CTaskSimpleD2Ev,CTaskSimple::~CTaskSimple(),CTaskSimple,Tasks,game,unmapped,,Task/Task.cpp,
-0x5D7348,4,_ZN5CTaskD1Ev,CTask::~CTask(),CTask,Tasks,game,unmapped,,Task/Task.cpp,
-0x5D7348,4,_ZN5CTaskD2Ev,CTask::~CTask(),CTask,Tasks,game,unmapped,,Task/Task.cpp,
-0x5D734C,4,_ZN5CTaskD0Ev,CTask::~CTask(),CTask,Tasks,game,unmapped,,Task/Task.cpp,
-0x5D7350,116,_ZN5CTask9IsTaskPtrEPv,CTask::IsTaskPtr(void*),CTask,Tasks,game,wrapper-known,app/src/main/cpp/samp/game/Tasks/Task.cpp,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,
-0x5D73C4,80,_ZN5CTask10IsGoToTaskEPKS_,CTask::IsGoToTask(CTask const*),CTask,Tasks,game,unmapped,,Task/Task.cpp,
-0x5D7414,132,_ZN5CTasknwEm,CTask::operator new(unsigned long),CTask,Tasks,game,wrapper-known,app/src/main/cpp/samp/game/hooks.cpp,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,
-0x5D7498,80,_ZN5CTaskdlEPv,CTask::operator delete(void*),CTask,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,
+0x5D7348,4,_ZN5CTaskD1Ev,CTask::~CTask(),CTask,Tasks,game,reversed,,Task/Task.cpp,source/game/Task/Task.cpp; arm64 disasm 0x5D7348; CTask base quirks per worker report; host tests pass; device A/B pending
+0x5D7348,4,_ZN5CTaskD2Ev,CTask::~CTask(),CTask,Tasks,game,reversed,,Task/Task.cpp,source/game/Task/Task.cpp; arm64 disasm 0x5D7348; CTask base quirks per worker report; host tests pass; device A/B pending
+0x5D734C,4,_ZN5CTaskD0Ev,CTask::~CTask(),CTask,Tasks,game,reversed,,Task/Task.cpp,source/game/Task/Task.cpp; arm64 disasm 0x5D734C; CTask base quirks per worker report; host tests pass; device A/B pending
+0x5D7350,116,_ZN5CTask9IsTaskPtrEPv,CTask::IsTaskPtr(void*),CTask,Tasks,game,reversed,app/src/main/cpp/samp/game/Tasks/Task.cpp,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,source/game/Task/Task.cpp; arm64 disasm 0x5D7350; CTask base quirks per worker report; host tests pass; device A/B pending
+0x5D73C4,80,_ZN5CTask10IsGoToTaskEPKS_,CTask::IsGoToTask(CTask const*),CTask,Tasks,game,reversed,,Task/Task.cpp,source/game/Task/Task.cpp; arm64 disasm 0x5D73C4; CTask base quirks per worker report; host tests pass; device A/B pending
+0x5D7414,132,_ZN5CTasknwEm,CTask::operator new(unsigned long),CTask,Tasks,game,reversed,app/src/main/cpp/samp/game/hooks.cpp,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,source/game/Task/Task.cpp; arm64 disasm 0x5D7414; CTask base quirks per worker report; host tests pass; device A/B pending
+0x5D7498,80,_ZN5CTaskdlEPv,CTask::operator delete(void*),CTask,Tasks,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Core/Pools.h,source/game/Task/Task.cpp; arm64 disasm 0x5D7498; CTask base quirks per worker report; host tests pass; device A/B pending
 0x5D74E8,20,_ZN11CTaskSimpleC2Ev,CTaskSimple::CTaskSimple(),CTaskSimple,Tasks,game,unmapped,,Task/Task.cpp,
 0x5D74FC,4,_ZN11CTaskSimpleD0Ev,CTaskSimple::~CTaskSimple(),CTaskSimple,Tasks,game,unmapped,,Task/Task.cpp,
 0x5D7500,24,_ZN12CTaskComplexC2Ev,CTaskComplex::CTaskComplex(),CTaskComplex,Tasks,game,unmapped,,Task/Task.cpp,
