@@ -8496,3 +8496,5 @@ extern "C" __attribute__((weak)) void* stub_gta__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_gta__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_stc_ batch (not yet reversed).
+
+// Weak externals for stub_invdis_ batch (not yet reversed).
