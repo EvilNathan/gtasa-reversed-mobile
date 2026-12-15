@@ -9514,3 +9514,15 @@ _ZN15CTaskSimpleFall11ProcessFallEP4CPed,reversed,source/game/Task/TaskSimpleFal
 _ZN15CTaskSimpleFall16FinishAnimFallCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x6446D8; SimpleFall quirks per worker report; host tests pass; device A/B pending
 _ZNK15CTaskSimpleFall5CloneEv,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x64CCB0; SimpleFall quirks per worker report; host tests pass; device A/B pending
 _ZNK15CTaskSimpleFall11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x64CD10; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskComplexStuckInAirC1Ev,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64C3D4; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskComplexStuckInAirC2Ev,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64C3D4; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskComplexStuckInAirD1Ev,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64C404; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskComplexStuckInAirD2Ev,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64C404; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskComplexStuckInAirD0Ev,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64C408; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskComplexStuckInAir13CreateSubTaskEiP4CPed,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64C42C; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskComplexStuckInAir17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64C5FC; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskComplexStuckInAir18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64C6CC; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskComplexStuckInAir14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64C6F0; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZNK22CTaskComplexStuckInAir5CloneEv,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64DE54; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZNK22CTaskComplexStuckInAir11GetTaskTypeEv,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64DE90; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskComplexStuckInAir9SerializeEv,reversed,source/game/Task/TaskComplexStuckInAir.cpp; arm64 disasm 0x64DE98; StuckInAir type 515 quirks per worker report; host tests pass; device A/B pending
