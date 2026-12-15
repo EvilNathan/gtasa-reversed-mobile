@@ -9669,3 +9669,14 @@ _ZN11RenderQueue5FlushEv,reversed,source/game/Renderer/RenderQueue.cpp; arm64 di
 _ZN11RenderQueue6FinishEv,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267944; RenderQueue quirks per worker report; host tests pass; device A/B pending
 _ZN11RenderQueue10InitializeEv,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267C44; RenderQueue quirks per worker report; host tests pass; device A/B pending
 _ZN11RenderQueue4KillEv,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267CD4; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreenC2Ev,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363768; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreen14RadioSelectionC2Ev,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x36396C; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreen17OnRestoreDefaultsEP12SelectScreeni,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363AF8; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreenD0Ev,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363B24; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreen6UpdateEf,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363B48; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreen6RenderEi,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363B4C; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreen6OnBackEv,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363B50; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreen14RadioSelectionD2Ev,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363BD8; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreen14RadioSelectionD0Ev,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363CC4; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363CE8; AudioScreen quirks per worker report; host tests pass; device A/B pending
+_ZN11AudioScreen14RadioSelection11HandleInputEP12SelectScreenf,reversed,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x364664; AudioScreen quirks per worker report; host tests pass; device A/B pending

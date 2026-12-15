@@ -8041,3 +8041,13 @@ extern "C" __attribute__((weak)) void* stub_rqu__54(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_rqu__54(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_rqu__55(void*,void*,void*,void*,void*,void*) asm("_Z33RQ_Command_rqSetVertexDescriptionRPc");
 extern "C" __attribute__((weak)) void* stub_rqu__55(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ausc_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ausc__0(void*,void*,void*,void*,void*,void*) asm("_ZN16CharSelectScreen11GetMenuLeftEv");
+extern "C" __attribute__((weak)) void* stub_ausc__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ausc__1(void*,void*,void*,void*,void*,void*) asm("_ZN16CharSelectScreen6RenderEi");
+extern "C" __attribute__((weak)) void* stub_ausc__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ausc__2(void*,void*,void*,void*,void*,void*) asm("_ZN16CharSelectScreen6UpdateEf");
+extern "C" __attribute__((weak)) void* stub_ausc__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_ausc__3(void*,void*,void*,void*,void*,void*) asm("_ZN16CharSelectScreenD2Ev");
+extern "C" __attribute__((weak)) void* stub_ausc__3(void*,void*,void*,void*,void*,void*) { return nullptr; }

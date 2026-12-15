@@ -4331,17 +4331,17 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x36353C,36,_ZN10GameScreenD0Ev,GameScreen::~GameScreen(),GameScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x363560,484,_ZN13DisplayScreenC2Ev,DisplayScreen::DisplayScreen(),DisplayScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x363744,36,_ZN13DisplayScreenD0Ev,DisplayScreen::~DisplayScreen(),DisplayScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x363768,516,_ZN11AudioScreenC2Ev,AudioScreen::AudioScreen(),AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x36396C,396,_ZN11AudioScreen14RadioSelectionC2Ev,AudioScreen::RadioSelection::RadioSelection(),AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x363AF8,44,_ZN11AudioScreen17OnRestoreDefaultsEP12SelectScreeni,"AudioScreen::OnRestoreDefaults(SelectScreen*, int)",AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x363B24,36,_ZN11AudioScreenD0Ev,AudioScreen::~AudioScreen(),AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x363B48,4,_ZN11AudioScreen6UpdateEf,AudioScreen::Update(float),AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x363B4C,4,_ZN11AudioScreen6RenderEi,AudioScreen::Render(int),AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x363B50,136,_ZN11AudioScreen6OnBackEv,AudioScreen::OnBack(),AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x363BD8,236,_ZN11AudioScreen14RadioSelectionD2Ev,AudioScreen::RadioSelection::~RadioSelection(),AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x363CC4,36,_ZN11AudioScreen14RadioSelectionD0Ev,AudioScreen::RadioSelection::~RadioSelection(),AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x363CE8,2428,_ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f,"AudioScreen::RadioSelection::Render(SelectScreen*, CVector2D, CVector2D, float)",AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
-0x364664,172,_ZN11AudioScreen14RadioSelection11HandleInputEP12SelectScreenf,"AudioScreen::RadioSelection::HandleInput(SelectScreen*, float)",AudioScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
+0x363768,516,_ZN11AudioScreenC2Ev,AudioScreen::AudioScreen(),AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363768; AudioScreen quirks per worker report; host tests pass; device A/B pending
+0x36396C,396,_ZN11AudioScreen14RadioSelectionC2Ev,AudioScreen::RadioSelection::RadioSelection(),AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x36396C; AudioScreen quirks per worker report; host tests pass; device A/B pending
+0x363AF8,44,_ZN11AudioScreen17OnRestoreDefaultsEP12SelectScreeni,"AudioScreen::OnRestoreDefaults(SelectScreen*, int)",AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363AF8; AudioScreen quirks per worker report; host tests pass; device A/B pending
+0x363B24,36,_ZN11AudioScreenD0Ev,AudioScreen::~AudioScreen(),AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363B24; AudioScreen quirks per worker report; host tests pass; device A/B pending
+0x363B48,4,_ZN11AudioScreen6UpdateEf,AudioScreen::Update(float),AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363B48; AudioScreen quirks per worker report; host tests pass; device A/B pending
+0x363B4C,4,_ZN11AudioScreen6RenderEi,AudioScreen::Render(int),AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363B4C; AudioScreen quirks per worker report; host tests pass; device A/B pending
+0x363B50,136,_ZN11AudioScreen6OnBackEv,AudioScreen::OnBack(),AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363B50; AudioScreen quirks per worker report; host tests pass; device A/B pending
+0x363BD8,236,_ZN11AudioScreen14RadioSelectionD2Ev,AudioScreen::RadioSelection::~RadioSelection(),AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363BD8; AudioScreen quirks per worker report; host tests pass; device A/B pending
+0x363CC4,36,_ZN11AudioScreen14RadioSelectionD0Ev,AudioScreen::RadioSelection::~RadioSelection(),AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363CC4; AudioScreen quirks per worker report; host tests pass; device A/B pending
+0x363CE8,2428,_ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f,"AudioScreen::RadioSelection::Render(SelectScreen*, CVector2D, CVector2D, float)",AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x363CE8; AudioScreen quirks per worker report; host tests pass; device A/B pending
+0x364664,172,_ZN11AudioScreen14RadioSelection11HandleInputEP12SelectScreenf,"AudioScreen::RadioSelection::HandleInput(SelectScreen*, float)",AudioScreen,HUD/UI,game,reversed,,FrontEnd/MobileMenu.cpp,source/game/HUD/AudioScreen.cpp; arm64 disasm 0x364664; AudioScreen quirks per worker report; host tests pass; device A/B pending
 0x364710,484,_ZN14LanguageScreenC2Ev,LanguageScreen::LanguageScreen(),LanguageScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x3648F4,48,_ZN14LanguageScreen7EnglishEP12SelectScreeni,"LanguageScreen::English(SelectScreen*, int)",LanguageScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
 0x364924,52,_ZN14LanguageScreen8JapeneseEP12SelectScreeni,"LanguageScreen::Japenese(SelectScreen*, int)",LanguageScreen,HUD/UI,game,unmapped,,FrontEnd/MobileMenu.cpp,
