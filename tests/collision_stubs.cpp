@@ -7873,3 +7873,7 @@ extern "C" __attribute__((weak)) void* stub_ucfsa__0(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_ucfsa__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_ugog_ batch (not yet reversed).
+
+// Weak externals for stub_usb_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_usb__0(void*,void*,void*,void*,void*,void*) asm("_ZN23CScriptedBrainTaskStore10ms_entriesE");
+extern "C" __attribute__((weak)) void* stub_usb__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
