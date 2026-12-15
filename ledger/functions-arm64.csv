@@ -10966,7 +10966,7 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5409FC,12,_ZN15CPedClothesDescC2Ev,CPedClothesDesc::CPedClothesDesc(),CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
 0x540A08,28,_ZN15CPedClothesDesc10InitialiseEv,CPedClothesDesc::Initialise(),CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
 0x540A24,68,_ZN15CPedClothesDesc18SetTextureAndModelEjji,"CPedClothesDesc::SetTextureAndModel(unsigned int, unsigned int, int)",CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x540A68,32,_ZN8CClothes20GetTextureDependencyEi,CClothes::GetTextureDependency(int),CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
+0x540A68,32,_ZN8CClothes20GetTextureDependencyEi,CClothes::GetTextureDependency(int),CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x540A68; Clothes quirks per worker report; host tests pass; device A/B pending
 0x540A88,160,_ZN15CPedClothesDesc18SetTextureAndModelEPKcS1_i,"CPedClothesDesc::SetTextureAndModel(char const*, char const*, int)",CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
 0x540B28,8,_ZN15CPedClothesDesc8SetModelEji,"CPedClothesDesc::SetModel(unsigned int, int)",CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
 0x540B30,56,_ZN15CPedClothesDesc8SetModelEPKci,"CPedClothesDesc::SetModel(char const*, int)",CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
@@ -10974,20 +10974,20 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x540B98,140,_ZN15CPedClothesDesc20HasVisibleNewHairCutEi,CPedClothesDesc::HasVisibleNewHairCut(int),CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
 0x540C24,144,_ZN15CPedClothesDesc16HasVisibleTattooEv,CPedClothesDesc::HasVisibleTattoo(),CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
 0x540CB4,40,_Z10SetFatStatf,SetFatStat(float),,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x540CDC,232,_ZN8CClothes13RebuildPlayerEP10CPlayerPedb,"CClothes::RebuildPlayer(CPlayerPed*, bool)",CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
+0x540CDC,232,_ZN8CClothes13RebuildPlayerEP10CPlayerPedb,"CClothes::RebuildPlayer(CPlayerPed*, bool)",CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x540CDC; Clothes quirks per worker report; host tests pass; device A/B pending
 0x540DC4,40,_Z13SetMuscleStatf,SetMuscleStat(float),,Ped,game,unmapped,,Clothes/clothes.cpp,
 0x540DEC,812,_Z10TryClothesPKcS0_S0_,"TryClothes(char const*, char const*, char const*)",,Ped,game,unmapped,,Clothes/clothes.cpp,
 0x541118,164,_Z9TryTattooPKcS0_,"TryTattoo(char const*, char const*)",,Ped,game,unmapped,,Clothes/clothes.cpp,
 0x5411BC,296,_Z23GetClothesModelFromNamePKc,GetClothesModelFromName(char const*),,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x5412E4,196,_ZN8CClothes4InitEv,CClothes::Init(),CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x5413A8,856,_ZN8CClothes15LoadClothesFileEv,CClothes::LoadClothesFile(),CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x541700,100,_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi,"CClothes::RebuildCutscenePlayer(CPlayerPed*, int)",CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x541764,228,_ZN8CClothes17ConstructPedModelEjR15CPedClothesDescPKS0_b,"CClothes::ConstructPedModel(unsigned int, CPedClothesDesc&, CPedClothesDesc const*, bool)",CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x541848,116,_ZN8CClothes21RebuildPlayerIfNeededEP10CPlayerPed,CClothes::RebuildPlayerIfNeeded(CPlayerPed*),CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x5418BC,224,_ZN8CClothes23RequestMotionGroupAnimsEv,CClothes::RequestMotionGroupAnims(),CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x54199C,108,_ZN8CClothes26GetPlayerMotionGroupToLoadEv,CClothes::GetPlayerMotionGroupToLoad(),CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x541A08,32,_ZN8CClothes19GetDependentTextureEi,CClothes::GetDependentTexture(int),CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x541A28,140,_ZN8CClothes27GetDefaultPlayerMotionGroupEv,CClothes::GetDefaultPlayerMotionGroup(),CClothes,Ped,game,unmapped,,Clothes/clothes.cpp,
+0x5412E4,196,_ZN8CClothes4InitEv,CClothes::Init(),CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x5412E4; Clothes quirks per worker report; host tests pass; device A/B pending
+0x5413A8,856,_ZN8CClothes15LoadClothesFileEv,CClothes::LoadClothesFile(),CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x5413A8; Clothes quirks per worker report; host tests pass; device A/B pending
+0x541700,100,_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi,"CClothes::RebuildCutscenePlayer(CPlayerPed*, int)",CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x541700; Clothes quirks per worker report; host tests pass; device A/B pending
+0x541764,228,_ZN8CClothes17ConstructPedModelEjR15CPedClothesDescPKS0_b,"CClothes::ConstructPedModel(unsigned int, CPedClothesDesc&, CPedClothesDesc const*, bool)",CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x541764; Clothes quirks per worker report; host tests pass; device A/B pending
+0x541848,116,_ZN8CClothes21RebuildPlayerIfNeededEP10CPlayerPed,CClothes::RebuildPlayerIfNeeded(CPlayerPed*),CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x541848; Clothes quirks per worker report; host tests pass; device A/B pending
+0x5418BC,224,_ZN8CClothes23RequestMotionGroupAnimsEv,CClothes::RequestMotionGroupAnims(),CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x5418BC; Clothes quirks per worker report; host tests pass; device A/B pending
+0x54199C,108,_ZN8CClothes26GetPlayerMotionGroupToLoadEv,CClothes::GetPlayerMotionGroupToLoad(),CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x54199C; Clothes quirks per worker report; host tests pass; device A/B pending
+0x541A08,32,_ZN8CClothes19GetDependentTextureEi,CClothes::GetDependentTexture(int),CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x541A08; Clothes quirks per worker report; host tests pass; device A/B pending
+0x541A28,140,_ZN8CClothes27GetDefaultPlayerMotionGroupEv,CClothes::GetDefaultPlayerMotionGroup(),CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x541A28; Clothes quirks per worker report; host tests pass; device A/B pending
 0x541AB4,92,_Z11WriteRasterP8RwRasterPKc,"WriteRaster(RwRaster*, char const*)",,Ped,game,unmapped,,Clothes/ClothesBuilder.cpp,
 0x541B10,64,_ZN15CClothesBuilder15LoadCdDirectoryEv,CClothesBuilder::LoadCdDirectory(),CClothesBuilder,Ped,game,reversed,,Clothes/ClothesBuilder.cpp,source/game/Peds/ClothesBuilder.cpp; arm64 disasm 0x541B10; host tests pass per worker; host tests pass; device A/B pending
 0x541B50,128,_ZN15CClothesBuilder15RequestGeometryEij,"CClothesBuilder::RequestGeometry(int, unsigned int)",CClothesBuilder,Ped,game,reversed,,Clothes/ClothesBuilder.cpp,source/game/Peds/ClothesBuilder.cpp; arm64 disasm 0x541B50; host tests pass per worker; host tests pass; device A/B pending

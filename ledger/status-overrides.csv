@@ -9955,3 +9955,14 @@ _ZN6CRopes15IsCarriedByRopeEP9CPhysical,reversed,source/game/Core/Ropes.cpp; arm
 _ZN6CRopes16FindPickUpHeightEP7CEntity,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA340; Ropes quirks per worker report; host tests pass; device A/B pending
 _ZN6CRopes8FindRopeEy,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA410; Ropes quirks per worker report; host tests pass; device A/B pending
 _ZN6CRopes20CreateRopeForSwatPedERK7CVector,reversed,source/game/Core/Ropes.cpp; arm64 disasm 0x4FA678; Ropes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes20GetTextureDependencyEi,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x540A68; Clothes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes13RebuildPlayerEP10CPlayerPedb,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x540CDC; Clothes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes4InitEv,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x5412E4; Clothes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes15LoadClothesFileEv,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x5413A8; Clothes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x541700; Clothes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes17ConstructPedModelEjR15CPedClothesDescPKS0_b,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x541764; Clothes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes21RebuildPlayerIfNeededEP10CPlayerPed,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x541848; Clothes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes23RequestMotionGroupAnimsEv,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x5418BC; Clothes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes26GetPlayerMotionGroupToLoadEv,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x54199C; Clothes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes19GetDependentTextureEi,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x541A08; Clothes quirks per worker report; host tests pass; device A/B pending
+_ZN8CClothes27GetDefaultPlayerMotionGroupEv,reversed,source/game/Peds/Clothes.cpp; arm64 disasm 0x541A28; Clothes quirks per worker report; host tests pass; device A/B pending

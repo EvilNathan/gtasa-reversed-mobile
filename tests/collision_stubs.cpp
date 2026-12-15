@@ -5097,8 +5097,6 @@ extern "C" __attribute__((weak)) void* stub_shop_0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_shop_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_shop_1(void*,void*,void*,void*,void*,void*) asm("_ZN15CPedClothesDesc18SetTextureAndModelEjji");
 extern "C" __attribute__((weak)) void* stub_shop_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_shop_2(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes20GetTextureDependencyEi");
-extern "C" __attribute__((weak)) void* stub_shop_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_shop batch (not yet reversed).
 
@@ -5697,14 +5695,6 @@ extern "C" __attribute__((weak)) void* stub_cloth__47(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_cloth__47(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cloth__48(void*,void*,void*,void*,void*,void*) asm("_ZN15CPedClothesDesc8SetModelEji");
 extern "C" __attribute__((weak)) void* stub_cloth__48(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cloth__49(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes14ms_numRuleTagsE");
-extern "C" __attribute__((weak)) void* stub_cloth__49(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cloth__50(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes15ms_clothesRulesE");
-extern "C" __attribute__((weak)) void* stub_cloth__50(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cloth__51(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes17ms_clothesImageIdE");
-extern "C" __attribute__((weak)) void* stub_cloth__51(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cloth__52(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes19GetDependentTextureEi");
-extern "C" __attribute__((weak)) void* stub_cloth__52(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cloth__53(void*,void*,void*,void*,void*,void*) asm("_ZN8COctTree12ShutdownPoolEv");
 extern "C" __attribute__((weak)) void* stub_cloth__53(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cloth__54(void*,void*,void*,void*,void*,void*) asm("_ZN8COctTree17FindNearestColourEhhh");
@@ -6453,8 +6443,6 @@ extern "C" __attribute__((weak)) void* stub_game__130(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_game__130(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__131(void*,void*,void*,void*,void*,void*) asm("_ZN7CDarkel6UpdateEv");
 extern "C" __attribute__((weak)) void* stub_game__131(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__132(void*,void*,void*,void*,void*,void*) asm("_ZN8CClothes4InitEv");
-extern "C" __attribute__((weak)) void* stub_game__132(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__133(void*,void*,void*,void*,void*,void*) asm("_ZN8CCoronas12DoSunAndMoonEv");
 extern "C" __attribute__((weak)) void* stub_game__133(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__134(void*,void*,void*,void*,void*,void*) asm("_ZN8CCoronas4InitEv");
@@ -8135,3 +8123,9 @@ extern "C" __attribute__((weak)) void* stub_rop__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_rop__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_rop__2(void*,void*,void*,void*,void*,void*) asm("_ZN5CRope6UpdateEv");
 extern "C" __attribute__((weak)) void* stub_rop__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_clo_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_clo__0(void*,void*,void*,void*,void*,void*) asm("RwTexDictionaryCreate");
+extern "C" __attribute__((weak)) void* stub_clo__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_clo__1(void*,void*,void*,void*,void*,void*) asm("_Z23GetClothesModelFromNamePKc");
+extern "C" __attribute__((weak)) void* stub_clo__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
