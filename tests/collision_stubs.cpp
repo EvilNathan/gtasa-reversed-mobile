@@ -7153,8 +7153,6 @@ extern "C" __attribute__((weak)) void* stub_big__0(void*,void*,void*,void*,void*
 // Weak externals for stub_phs_ batch (not yet reversed).
 
 // Weak externals for stub_ed_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_ed__0(void*,void*,void*,void*,void*,void*) asm("_ZN16CTaskSimpleGetUpC1Ev");
-extern "C" __attribute__((weak)) void* stub_ed__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wro_ batch (not yet reversed).
 
@@ -7905,3 +7903,7 @@ extern "C" __attribute__((weak)) void* stub_stl__0(void*,void*,void*,void*,void*
 // Weak externals for stub_isd_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_isd__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit23ms_vecPedDeskAnimOffsetE");
 extern "C" __attribute__((weak)) void* stub_isd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_sgu_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_sgu__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CPedPlacement21IsPositionClearOfCarsEPK4CPed");
+extern "C" __attribute__((weak)) void* stub_sgu__0(void*,void*,void*,void*,void*,void*) { return nullptr; }

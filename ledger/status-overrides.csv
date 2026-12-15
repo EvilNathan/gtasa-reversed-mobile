@@ -9478,3 +9478,15 @@ _ZN22CTaskInteriorSitAtDesk12FinishAnimCBEP21CAnimBlendAssociationPv,reversed,so
 _ZN22CTaskInteriorSitAtDesk19StartRandomLoopAnimEP4CPedf,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x6435E4; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
 _ZN22CTaskInteriorSitAtDesk21StartRandomOneOffAnimEP4CPed,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x643700; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
 _ZNK22CTaskInteriorSitAtDesk11GetTaskTypeEv,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x6438A4; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleGetUpC1Ev,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x6438AC; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleGetUpC2Ev,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x6438AC; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleGetUpD1Ev,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x6438E4; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleGetUpD2Ev,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x6438E4; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleGetUpD0Ev,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x64392C; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleGetUp13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x64397C; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleGetUp10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x643AF8; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleGetUp9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x643BB0; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleGetUp17FinishAnimGetUpCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x643E50; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZNK16CTaskSimpleGetUp5CloneEv,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x64CAD0; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZNK16CTaskSimpleGetUp11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x64CB14; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleGetUp9SerializeEv,reversed,source/game/Task/TaskSimpleGetUp.cpp; arm64 disasm 0x64CB1C; SimpleGetUp quirks per worker report; host tests pass; device A/B pending
