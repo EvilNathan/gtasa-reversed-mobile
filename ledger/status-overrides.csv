@@ -10131,3 +10131,14 @@ _ZN22CTaskSimpleStealthKill10ManageAnimEP4CPed,reversed,source/game/Task/TaskSim
 _ZN22CTaskSimpleStealthKill23FinishAnimStealthKillCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleStealthKill.cpp; arm64 disasm 0x5ED09C; StealthKill quirks per worker report; host tests pass; device A/B pending
 _ZNK22CTaskSimpleStealthKill5CloneEv,reversed,source/game/Task/TaskSimpleStealthKill.cpp; arm64 disasm 0x5EF460; StealthKill quirks per worker report; host tests pass; device A/B pending
 _ZNK22CTaskSimpleStealthKill11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleStealthKill.cpp; arm64 disasm 0x5EF4DC; StealthKill quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleTiredC1Ei,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5F1504; Tired quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleTiredC2Ei,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5F1504; Tired quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleTiredD1Ev,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5F1548; Tired quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleTiredD2Ev,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5F1548; Tired quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleTiredD0Ev,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5F154C; Tired quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleTired10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5F1570; Tired quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleTired9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5F1694; Tired quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleTired13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5F1730; Tired quirks per worker report; host tests pass; device A/B pending
+_ZNK16CTaskSimpleTired5CloneEv,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5FB10C; Tired quirks per worker report; host tests pass; device A/B pending
+_ZNK16CTaskSimpleTired11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5FB160; Tired quirks per worker report; host tests pass; device A/B pending
+_ZN16CTaskSimpleTired9SerializeEv,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5FB168; Tired quirks per worker report; host tests pass; device A/B pending
