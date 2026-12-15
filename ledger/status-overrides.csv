@@ -9988,3 +9988,14 @@ _ZN24CTaskSimpleTriggerLookAt13MakeAbortableEP4CPediPK6CEvent,reversed,source/ga
 _ZN24CTaskSimpleTriggerLookAt10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleTriggerLookAt.cpp; arm64 disasm 0x5F7FAC; TriggerLookAt quirks per worker report; host tests pass; device A/B pending
 _ZNK24CTaskSimpleTriggerLookAt11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleTriggerLookAt.cpp; arm64 disasm 0x5FCA04; TriggerLookAt quirks per worker report; host tests pass; device A/B pending
 _ZN24CTaskSimpleTriggerLookAt9SerializeEv,reversed,source/game/Task/TaskSimpleTriggerLookAt.cpp; arm64 disasm 0x5FCA0C; TriggerLookAt quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskSimpleRunNamedAnim10CreateTaskEv,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x585C98; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskSimpleRunNamedAnimC1EPKcS1_ifibbbb,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D790C; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskSimpleRunNamedAnimC2EPKcS1_ifibbbb,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D790C; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskSimpleRunNamedAnim10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D7A10; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskSimpleRunNamedAnim17OffsetPedPositionEP4CPed,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D7C80; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskSimpleRunNamedAnim9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D7D00; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskSimpleRunNamedAnim22FinishRunAnimMovePedCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D7DB0; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskSimpleRunNamedAnimD0Ev,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D8EF4; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZNK23CTaskSimpleRunNamedAnim5CloneEv,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D8F84; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZNK23CTaskSimpleRunNamedAnim11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D8FE8; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskSimpleRunNamedAnim9SerializeEv,reversed,source/game/Task/TaskSimpleRunNamedAnim.cpp; arm64 disasm 0x5D8FF0; RunNamedAnim quirks per worker report; host tests pass; device A/B pending
