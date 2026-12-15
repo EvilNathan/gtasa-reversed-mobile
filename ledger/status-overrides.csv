@@ -9058,3 +9058,15 @@ _ZN17CTaskSimpleFacial10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleFa
 _ZNK17CTaskSimpleFacial5CloneEv,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x6618F0; Facial quirks per worker report; host tests pass; device A/B pending
 _ZNK17CTaskSimpleFacial11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x661948; Facial quirks per worker report; host tests pass; device A/B pending
 _ZN17CTaskSimpleFacial9SerializeEv,reversed,source/game/Task/TaskSimpleFacial.cpp; arm64 disasm 0x661950; Facial quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexGoPickUpEntity10CreateTaskEv,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x585B24; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexGoPickUpEntityC1EP7CEntity12AssocGroupId,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x65FEC0; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexGoPickUpEntityC2EP7CEntity12AssocGroupId,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x65FEC0; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexGoPickUpEntityD1Ev,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x65FF30; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexGoPickUpEntityD2Ev,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x65FF30; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexGoPickUpEntityD0Ev,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x65FFA8; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexGoPickUpEntity18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x660028; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexGoPickUpEntity17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x66039C; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexGoPickUpEntity14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x660670; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexGoPickUpEntity5CloneEv,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x661D84; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexGoPickUpEntity11GetTaskTypeEv,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x661E04; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexGoPickUpEntity9SerializeEv,reversed,source/game/Task/TaskComplexGoPickUpEntity.cpp; arm64 disasm 0x661E0C; GoPickUpEntity quirks per worker report; host tests pass; device A/B pending

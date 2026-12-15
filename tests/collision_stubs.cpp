@@ -5563,8 +5563,6 @@ extern "C" __attribute__((weak)) void* stub_pinfo_7(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_pinfo_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pinfo_8(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleHoldEntity15m_nPutDownTimerE");
 extern "C" __attribute__((weak)) void* stub_pinfo_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pinfo_9(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexGoPickUpEntityC1EP7CEntity12AssocGroupId");
-extern "C" __attribute__((weak)) void* stub_pinfo_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pinfo_10(void*,void*,void*,void*,void*,void*) asm("_ZN7CBridge27ThisIsABridgeObjectMovingUpEj");
 extern "C" __attribute__((weak)) void* stub_pinfo_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pinfo_11(void*,void*,void*,void*,void*,void*) asm("_ZN7CCranes31IsThisCarBeingCarriedByAnyCraneEP8CVehicle");
@@ -7843,3 +7841,5 @@ extern "C" __attribute__((weak)) void* stub_hdm__2(void*,void*,void*,void*,void*
 // Weak externals for stub_ial_ batch (not yet reversed).
 
 // Weak externals for stub_tsf_ batch (not yet reversed).
+
+// Weak externals for stub_gpe_ batch (not yet reversed).
