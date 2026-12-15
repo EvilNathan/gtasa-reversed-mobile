@@ -9454,3 +9454,15 @@ _ZN22CTaskComplexPassObject18CreateFirstSubTaskEP4CPed,reversed,source/game/Task
 _ZN22CTaskComplexPassObject14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexPassObject.cpp; arm64 disasm 0x62F5E4; PassObject quirks per worker report; host tests pass; device A/B pending
 _ZNK22CTaskComplexPassObject5CloneEv,reversed,source/game/Task/TaskComplexPassObject.cpp; arm64 disasm 0x631350; PassObject quirks per worker report; host tests pass; device A/B pending
 _ZNK22CTaskComplexPassObject11GetTaskTypeEv,reversed,source/game/Task/TaskComplexPassObject.cpp; arm64 disasm 0x6313C0; PassObject quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexGangJoinRespondC1Eh,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x62F724; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexGangJoinRespondC2Eh,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x62F724; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexGangJoinRespondD1Ev,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x62F760; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexGangJoinRespondD2Ev,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x62F760; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexGangJoinRespondD0Ev,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x62F7AC; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexGangJoinRespond13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x62F800; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexGangJoinRespond17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x62F808; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexGangJoinRespond18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x62F8C0; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexGangJoinRespond14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x62F918; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZNK27CTaskComplexGangJoinRespond5CloneEv,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x6313C8; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZNK27CTaskComplexGangJoinRespond11GetTaskTypeEv,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x631414; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZN27CTaskComplexGangJoinRespond9SerializeEv,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x63141C; GangJoinRespond quirks per worker report; host tests pass; device A/B pending

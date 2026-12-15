@@ -7897,3 +7897,7 @@ extern "C" __attribute__((weak)) void* stub_stl__0(void*,void*,void*,void*,void*
 // Weak externals for stub_ghv_ batch (not yet reversed).
 
 // Weak externals for stub_pso_ batch (not yet reversed).
+
+// Weak externals for stub_gjr_ batch (not yet reversed).
+
+// Weak externals for stub_gjr2_ batch (not yet reversed).
