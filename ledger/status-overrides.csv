@@ -9658,3 +9658,14 @@ _ZN15CProjectileInfo6UpdateEv,reversed,source/game/Weapons/ProjectileInfo.cpp; a
 _ZN15CProjectileInfo19IsProjectileInRangeEffffffb,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FFEF0; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
 _ZN15CProjectileInfo20RemoveAllProjectilesEv,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x700068; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
 _ZN15CProjectileInfo25RemoveIfThisIsAProjectileEP7CObject,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x70013C; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueueC1Ev,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x266F94; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueueC2Ev,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x266F94; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueueD1Ev,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x2676D0; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueueD2Ev,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x2676D0; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueue14ProcessCommandEPc,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267700; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueue5ResetEv,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267730; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueue7ProcessEv,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x2677D4; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueue5FlushEv,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267878; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueue6FinishEv,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267944; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueue10InitializeEv,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267C44; RenderQueue quirks per worker report; host tests pass; device A/B pending
+_ZN11RenderQueue4KillEv,reversed,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267CD4; RenderQueue quirks per worker report; host tests pass; device A/B pending

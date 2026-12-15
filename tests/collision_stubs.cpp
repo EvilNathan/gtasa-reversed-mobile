@@ -7927,3 +7927,117 @@ extern "C" __attribute__((weak)) char stub_expl_ti_ae_audio_entity[64] = {};
 // Weak externals for stub_pinf_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_pinf__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CProjectileC1Ei");
 extern "C" __attribute__((weak)) void* stub_pinf__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_rqu_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_rqu__0(void*,void*,void*,void*,void*,void*) asm("GraphicsFinishSemaphore");
+extern "C" __attribute__((weak)) void* stub_rqu__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__1(void*,void*,void*,void*,void*,void*) asm("GraphicsFlushSemaphore");
+extern "C" __attribute__((weak)) void* stub_rqu__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__2(void*,void*,void*,void*,void*,void*) asm("GraphicsThreadHandle");
+extern "C" __attribute__((weak)) void* stub_rqu__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__3(void*,void*,void*,void*,void*,void*) asm("KillGraphicsThread");
+extern "C" __attribute__((weak)) void* stub_rqu__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__4(void*,void*,void*,void*,void*,void*) asm("_Z14GraphicsThreadPv");
+extern "C" __attribute__((weak)) void* stub_rqu__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__5(void*,void*,void*,void*,void*,void*) asm("_Z17RQ_Command_rqCopyRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__6(void*,void*,void*,void*,void*,void*) asm("_Z17RQ_Command_rqFreeRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__7(void*,void*,void*,void*,void*,void*) asm("_Z17RQ_Command_rqInitRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__8(void*,void*,void*,void*,void*,void*) asm("_Z20RQ_Command_rqCleanupRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__9(void*,void*,void*,void*,void*,void*) asm("_Z20RQ_Command_rqSetCullRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__10(void*,void*,void*,void*,void*,void*) asm("_Z21RQ_Command_rqSetZBiasRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__11(void*,void*,void*,void*,void*,void*) asm("_Z21RQ_Command_rqShutdownRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__12(void*,void*,void*,void*,void*,void*) asm("_Z22OS_ThreadUnmakeCurrentv");
+extern "C" __attribute__((weak)) void* stub_rqu__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__13(void*,void*,void*,void*,void*,void*) asm("_Z22RQ_Command_rqBlendFuncRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__14(void*,void*,void*,void*,void*,void*) asm("_Z22RQ_Command_rqDepthFuncRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__15(void*,void*,void*,void*,void*,void*) asm("_Z23RQ_Command_rqReadPixelsRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__16(void*,void*,void*,void*,void*,void*) asm("_Z23RQ_Command_rqTextureMipRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__17(void*,void*,void*,void*,void*,void*) asm("_Z24RQ_Command_rqBuildShaderRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__18(void*,void*,void*,void*,void*,void*) asm("_Z24RQ_Command_rqDebugMarkerRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__19(void*,void*,void*,void*,void*,void*) asm("_Z24RQ_Command_rqDisableCullRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__20(void*,void*,void*,void*,void*,void*) asm("_Z24RQ_Command_rqDrawIndexedRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__21(void*,void*,void*,void*,void*,void*) asm("_Z24RQ_Command_rqEnableBlendRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__22(void*,void*,void*,void*,void*,void*) asm("_Z24RQ_Command_rqInitTextureRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__23(void*,void*,void*,void*,void*,void*) asm("_Z24RQ_Command_rqSwapBuffersRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__24(void*,void*,void*,void*,void*,void*) asm("_Z24RQ_Command_rqTargetClearRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__24(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__25(void*,void*,void*,void*,void*,void*) asm("_Z24RQ_Command_rqTextureWrapRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__25(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__26(void*,void*,void*,void*,void*,void*) asm("_Z25RQ_Command_rqDeleteShaderRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__26(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__27(void*,void*,void*,void*,void*,void*) asm("_Z25RQ_Command_rqSelectShaderRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__27(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__28(void*,void*,void*,void*,void*,void*) asm("_Z25RQ_Command_rqSetAlphaTestRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__28(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__29(void*,void*,void*,void*,void*,void*) asm("_Z25RQ_Command_rqTargetCreateRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__29(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__30(void*,void*,void*,void*,void*,void*) asm("_Z25RQ_Command_rqTargetDeleteRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__31(void*,void*,void*,void*,void*,void*) asm("_Z25RQ_Command_rqTargetSelectRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__31(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__32(void*,void*,void*,void*,void*,void*) asm("_Z25RQ_Command_rqTextureAnisoRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__32(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__33(void*,void*,void*,void*,void*,void*) asm("_Z26RQ_Command_rqDeleteTextureRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__33(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__34(void*,void*,void*,void*,void*,void*) asm("_Z26RQ_Command_rqSelectTextureRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__34(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__35(void*,void*,void*,void*,void*,void*) asm("_Z26RQ_Command_rqTargetScissorRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__35(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__36(void*,void*,void*,void*,void*,void*) asm("_Z27RQ_Command_rqDrawNonIndexedRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__36(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__37(void*,void*,void*,void*,void*,void*) asm("_Z27RQ_Command_rqIndexBufferCPURPc");
+extern "C" __attribute__((weak)) void* stub_rqu__37(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__38(void*,void*,void*,void*,void*,void*) asm("_Z27RQ_Command_rqTargetViewportRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__38(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__39(void*,void*,void*,void*,void*,void*) asm("_Z27RQ_Command_rqTextureMipModeRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__39(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__40(void*,void*,void*,void*,void*,void*) asm("_Z28RQ_Command_rqEnableDepthReadRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__40(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__41(void*,void*,void*,void*,void*,void*) asm("_Z28RQ_Command_rqSetWindingOrderRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__41(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__42(void*,void*,void*,void*,void*,void*) asm("_Z28RQ_Command_rqVertexBufferCPURPc");
+extern "C" __attribute__((weak)) void* stub_rqu__42(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__43(void*,void*,void*,void*,void*,void*) asm("_Z29RQ_Command_rqEnableDepthWriteRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__43(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__44(void*,void*,void*,void*,void*,void*) asm("_Z29RQ_Command_rqVertexStateApplyRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__44(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__45(void*,void*,void*,void*,void*,void*) asm("_Z30RQ_Command_rqIndexBufferCreateRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__45(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__46(void*,void*,void*,void*,void*,void*) asm("_Z30RQ_Command_rqIndexBufferDeleteRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__46(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__47(void*,void*,void*,void*,void*,void*) asm("_Z30RQ_Command_rqIndexBufferSelectRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__47(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__48(void*,void*,void*,void*,void*,void*) asm("_Z30RQ_Command_rqIndexBufferUpdateRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__48(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__49(void*,void*,void*,void*,void*,void*) asm("_Z30RQ_Command_rqVertexStateCreateRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__49(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__50(void*,void*,void*,void*,void*,void*) asm("_Z30RQ_Command_rqVertexStateDeleteRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__50(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__51(void*,void*,void*,void*,void*,void*) asm("_Z31RQ_Command_rqVertexBufferCreateRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__51(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__52(void*,void*,void*,void*,void*,void*) asm("_Z31RQ_Command_rqVertexBufferDeleteRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__52(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__53(void*,void*,void*,void*,void*,void*) asm("_Z31RQ_Command_rqVertexBufferSelectRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__53(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__54(void*,void*,void*,void*,void*,void*) asm("_Z31RQ_Command_rqVertexBufferUpdateRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__54(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_rqu__55(void*,void*,void*,void*,void*,void*) asm("_Z33RQ_Command_rqSetVertexDescriptionRPc");
+extern "C" __attribute__((weak)) void* stub_rqu__55(void*,void*,void*,void*,void*,void*) { return nullptr; }

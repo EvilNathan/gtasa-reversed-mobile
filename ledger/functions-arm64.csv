@@ -986,20 +986,20 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x266C24,36,_ZN10ES2TextureD0Ev,ES2Texture::~ES2Texture(),ES2Texture,RenderWare,game,unmapped,,RWMBR/SDK/rq/es2/RQES2Texture.cpp,
 0x266C48,600,_ZN10ES2Texture9UploadMipEjPKv,"ES2Texture::UploadMip(unsigned int, void const*)",ES2Texture,RenderWare,game,unmapped,,RWMBR/SDK/rq/es2/RQES2Texture.cpp,
 0x266EA0,244,_ZN10ES2Texture6SelectEj,ES2Texture::Select(unsigned int),ES2Texture,RenderWare,game,unmapped,,RWMBR/SDK/rq/es2/RQES2Texture.cpp,
-0x266F94,1784,_ZN11RenderQueueC1Ev,RenderQueue::RenderQueue(),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
-0x266F94,1784,_ZN11RenderQueueC2Ev,RenderQueue::RenderQueue(),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
+0x266F94,1784,_ZN11RenderQueueC1Ev,RenderQueue::RenderQueue(),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x266F94; RenderQueue quirks per worker report; host tests pass; device A/B pending
+0x266F94,1784,_ZN11RenderQueueC2Ev,RenderQueue::RenderQueue(),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x266F94; RenderQueue quirks per worker report; host tests pass; device A/B pending
 0x26768C,20,_Z17RQ_Command_rqFreeRPc,RQ_Command_rqFree(char*&),,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.h,
 0x2676A0,48,_Z17RQ_Command_rqCopyRPc,RQ_Command_rqCopy(char*&),,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.h,
-0x2676D0,48,_ZN11RenderQueueD1Ev,RenderQueue::~RenderQueue(),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
-0x2676D0,48,_ZN11RenderQueueD2Ev,RenderQueue::~RenderQueue(),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
-0x267700,48,_ZN11RenderQueue14ProcessCommandEPc,RenderQueue::ProcessCommand(char*),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
-0x267730,164,_ZN11RenderQueue5ResetEv,RenderQueue::Reset(),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
-0x2677D4,164,_ZN11RenderQueue7ProcessEv,RenderQueue::Process(),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
-0x267878,204,_ZN11RenderQueue5FlushEv,RenderQueue::Flush(),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
-0x267944,36,_ZN11RenderQueue6FinishEv,RenderQueue::Finish(),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
+0x2676D0,48,_ZN11RenderQueueD1Ev,RenderQueue::~RenderQueue(),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x2676D0; RenderQueue quirks per worker report; host tests pass; device A/B pending
+0x2676D0,48,_ZN11RenderQueueD2Ev,RenderQueue::~RenderQueue(),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x2676D0; RenderQueue quirks per worker report; host tests pass; device A/B pending
+0x267700,48,_ZN11RenderQueue14ProcessCommandEPc,RenderQueue::ProcessCommand(char*),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267700; RenderQueue quirks per worker report; host tests pass; device A/B pending
+0x267730,164,_ZN11RenderQueue5ResetEv,RenderQueue::Reset(),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267730; RenderQueue quirks per worker report; host tests pass; device A/B pending
+0x2677D4,164,_ZN11RenderQueue7ProcessEv,RenderQueue::Process(),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x2677D4; RenderQueue quirks per worker report; host tests pass; device A/B pending
+0x267878,204,_ZN11RenderQueue5FlushEv,RenderQueue::Flush(),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267878; RenderQueue quirks per worker report; host tests pass; device A/B pending
+0x267944,36,_ZN11RenderQueue6FinishEv,RenderQueue::Finish(),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267944; RenderQueue quirks per worker report; host tests pass; device A/B pending
 0x267968,732,_Z14GraphicsThreadPv,GraphicsThread(void*),,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
-0x267C44,144,_ZN11RenderQueue10InitializeEv,RenderQueue::Initialize(),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
-0x267CD4,132,_ZN11RenderQueue4KillEv,RenderQueue::Kill(),RenderQueue,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
+0x267C44,144,_ZN11RenderQueue10InitializeEv,RenderQueue::Initialize(),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267C44; RenderQueue quirks per worker report; host tests pass; device A/B pending
+0x267CD4,132,_ZN11RenderQueue4KillEv,RenderQueue::Kill(),RenderQueue,RenderWare,game,reversed,,RWMBR/SDK/rq/RenderQueue.cpp,source/game/Renderer/RenderQueue.cpp; arm64 disasm 0x267CD4; RenderQueue quirks per worker report; host tests pass; device A/B pending
 0x267D58,4,_Z14RQ_CheckThreadv,RQ_CheckThread(),,RenderWare,game,unmapped,,RWMBR/SDK/rq/RenderQueue.cpp,
 0x267D5C,364,_ZN14RQVertexBuffer6UpdateEPKvj,"RQVertexBuffer::Update(void const*, unsigned int)",RQVertexBuffer,RenderWare,game,unmapped,,RWMBR/SDK/rq/RQBuffer.cpp,
 0x267EC8,272,_ZN14RQVertexBuffer3SetEPS_,RQVertexBuffer::Set(RQVertexBuffer*),RQVertexBuffer,RenderWare,game,unmapped,,RWMBR/SDK/rq/RQBuffer.cpp,
