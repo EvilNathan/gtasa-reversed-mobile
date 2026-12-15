@@ -8482,3 +8482,5 @@ extern "C" __attribute__((weak)) void* stub_stk__0(void*,void*,void*,void*,void*
 // Weak externals for stub_uwc_ batch (not yet reversed).
 
 // Weak externals for stub_fle_ batch (not yet reversed).
+
+// Weak externals for stub_fls_ batch (not yet reversed).

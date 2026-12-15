@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexFleeShooting.cpp
     source/game/Task/TaskComplexFleeEntity.cpp
     source/game/Task/TaskComplexUseWaterCannon.cpp
     source/game/Task/TaskComplexDriveFireTruck.cpp
@@ -477,6 +478,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_flee_shooting tests/test_task_complex_flee_shooting.cpp)
+    target_link_libraries(test_task_complex_flee_shooting PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_flee_shooting COMMAND test_task_complex_flee_shooting)
     add_executable(test_task_complex_flee_entity tests/test_task_complex_flee_entity.cpp)
     target_link_libraries(test_task_complex_flee_entity PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_flee_entity COMMAND test_task_complex_flee_entity)
