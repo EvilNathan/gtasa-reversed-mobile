@@ -9878,3 +9878,14 @@ _ZNK13CEventInWater12GetEventTypeEv,reversed,source/game/Events/EventInWater.cpp
 _ZNK13CEventInWater16GetEventPriorityEv,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44E54C; EventInWater quirks per worker report; host tests pass; device A/B pending
 _ZNK13CEventInWater11GetLifeTimeEv,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44E554; EventInWater quirks per worker report; host tests pass; device A/B pending
 _ZNK13CEventInWater5CloneEv,reversed,source/game/Events/EventInWater.cpp; arm64 disasm 0x44E55C; EventInWater quirks per worker report; host tests pass; device A/B pending
+_ZN19CEventVehicleDamageC2EP8CVehicleP7CEntity11eWeaponType,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44AD3C; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZN19CEventVehicleDamageD1Ev,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44ADB4; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZN19CEventVehicleDamageD2Ev,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44ADB4; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZN19CEventVehicleDamageD0Ev,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44AE08; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleDamage10AffectsPedEP4CPed,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44AE0C; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleDamage15GetSourceEntityEv,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44AE84; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleDamage15IsCriminalEventEv,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44AEAC; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleDamage19ReportCriminalEventEP4CPed,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44AF1C; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleDamage16GetEventPriorityEv,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44E7E0; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleDamage11GetLifeTimeEv,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44E7E8; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleDamage18GetLocalSoundLevelEv,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44E7F0; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
