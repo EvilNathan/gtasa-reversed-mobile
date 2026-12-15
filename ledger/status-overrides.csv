@@ -9834,3 +9834,14 @@ _ZNK15CEventAttractor12GetEventTypeEv,reversed,source/game/Events/EventAttractor
 _ZNK15CEventAttractor16GetEventPriorityEv,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x44DCBC; EventAttractor quirks per worker report; host tests pass; device A/B pending
 _ZNK15CEventAttractor11GetLifeTimeEv,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x44DCC4; EventAttractor quirks per worker report; host tests pass; device A/B pending
 _ZNK15CEventAttractor13CloneEditableEv,reversed,source/game/Events/EventAttractor.cpp; arm64 disasm 0x44DCCC; EventAttractor quirks per worker report; host tests pass; device A/B pending
+_ZN19CEventVehicleOnFireC1EP8CVehicle,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44A338; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZN19CEventVehicleOnFireC2EP8CVehicle,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44A338; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZN19CEventVehicleOnFireD1Ev,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44A374; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZN19CEventVehicleOnFireD2Ev,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44A374; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZN19CEventVehicleOnFireD0Ev,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44A39C; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleOnFire10AffectsPedEP4CPed,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44A424; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleOnFire12GetEventTypeEv,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44E36C; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleOnFire16GetEventPriorityEv,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44E374; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleOnFire11GetLifeTimeEv,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44E37C; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleOnFire18GetLocalSoundLevelEv,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44E384; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending
+_ZNK19CEventVehicleOnFire13CloneEditableEv,reversed,source/game/Events/EventVehicleOnFire.cpp; arm64 disasm 0x44E390; EventVehicleOnFire quirks per worker report; host tests pass; device A/B pending

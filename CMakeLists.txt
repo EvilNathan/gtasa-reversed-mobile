@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventVehicleOnFire.cpp
     source/game/Events/EventAttractor.cpp
     source/game/Events/EventSexyPed.cpp
     source/game/Events/EventPotentialWalkIntoObject.cpp
@@ -438,6 +439,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_vehicle_on_fire tests/test_event_vehicle_on_fire.cpp)
+    target_link_libraries(test_event_vehicle_on_fire PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_vehicle_on_fire COMMAND test_event_vehicle_on_fire)
     add_executable(test_event_attractor tests/test_event_attractor.cpp)
     target_link_libraries(test_event_attractor PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_attractor COMMAND test_event_attractor)
