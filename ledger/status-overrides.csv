@@ -10153,3 +10153,14 @@ _ZN23CTaskComplexHitResponse14ControlSubTaskEP4CPed,reversed,source/game/Task/Ta
 _ZNK23CTaskComplexHitResponse5CloneEv,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5FBC10; HitResponse quirks per worker report; host tests pass; device A/B pending
 _ZNK23CTaskComplexHitResponse11GetTaskTypeEv,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5FBC58; HitResponse quirks per worker report; host tests pass; device A/B pending
 _ZN23CTaskComplexHitResponse9SerializeEv,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5FBC60; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexUseEffectC1EP9C2dEffectP7CEntity,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5F3E64; UseEffect quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexUseEffectC2EP9C2dEffectP7CEntity,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5F3E64; UseEffect quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexUseEffectD0Ev,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5F3ED8; UseEffect quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexUseEffect13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5F3F3C; UseEffect quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexUseEffect17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5F4070; UseEffect quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexUseEffect18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5F40C8; UseEffect quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexUseEffect14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5F41A8; UseEffect quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexUseEffectD1Ev,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5F9ABC; UseEffect quirks per worker report; host tests pass; device A/B pending
+_ZN21CTaskComplexUseEffectD2Ev,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5F9ABC; UseEffect quirks per worker report; host tests pass; device A/B pending
+_ZNK21CTaskComplexUseEffect5CloneEv,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5FBEBC; UseEffect quirks per worker report; host tests pass; device A/B pending
+_ZNK21CTaskComplexUseEffect11GetTaskTypeEv,reversed,source/game/Task/TaskComplexUseEffect.cpp; arm64 disasm 0x5FBF30; UseEffect quirks per worker report; host tests pass; device A/B pending
