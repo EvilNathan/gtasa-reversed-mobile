@@ -8470,3 +8470,7 @@ extern "C" __attribute__((weak)) void* stub_ats__0(void*,void*,void*,void*,void*
 // Weak externals for stub_bhwm_ batch (not yet reversed).
 
 // Weak externals for stub_bhit_ batch (not yet reversed).
+
+// Weak externals for stub_kat_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_kat__0(void*,void*,void*,void*,void*,void*) asm("_ZN23CPedAcquaintanceScanner23FindClosestAcquaintanceER4CPediPP7CEntityiRPS0_Ri");
+extern "C" __attribute__((weak)) void* stub_kat__0(void*,void*,void*,void*,void*,void*) { return nullptr; }

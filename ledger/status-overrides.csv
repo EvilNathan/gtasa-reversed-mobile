@@ -10109,3 +10109,14 @@ _ZN16CTaskSimpleBeHit9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleBeHit
 _ZN16CTaskSimpleBeHit10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5E2930; BeHit quirks per worker report; host tests pass; device A/B pending
 _ZNK16CTaskSimpleBeHit5CloneEv,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5EE7D0; BeHit quirks per worker report; host tests pass; device A/B pending
 _ZNK16CTaskSimpleBeHit11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleBeHit.cpp; arm64 disasm 0x5EE868; BeHit quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexKillAllThreatsC1Ejjj,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EC2E4; KillAllThreats quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexKillAllThreatsC2Ejjj,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EC2E4; KillAllThreats quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexKillAllThreatsD1Ev,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EC330; KillAllThreats quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexKillAllThreatsD2Ev,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EC330; KillAllThreats quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexKillAllThreatsD0Ev,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EC334; KillAllThreats quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexKillAllThreats17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EC358; KillAllThreats quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexKillAllThreats16GetNextThreatPedER4CPed,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EC480; KillAllThreats quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexKillAllThreats18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EC4D4; KillAllThreats quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexKillAllThreats14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EC5F4; KillAllThreats quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexKillAllThreats5CloneEv,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EF390; KillAllThreats quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexKillAllThreats11GetTaskTypeEv,reversed,source/game/Task/TaskComplexKillAllThreats.cpp; arm64 disasm 0x5EF3E8; KillAllThreats quirks per worker report; host tests pass; device A/B pending
