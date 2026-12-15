@@ -9214,3 +9214,15 @@ _ZNK18CTaskSimpleTurn1805CloneEv,reversed,source/game/Task/TaskSimpleTurn180.cpp
 _ZNK18CTaskSimpleTurn18011GetTaskTypeEv,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5FBB58; Turn180 quirks per worker report; host tests pass; device A/B pending
 _ZN18CTaskSimpleTurn18013MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5FBB60; Turn180 quirks per worker report; host tests pass; device A/B pending
 _ZN18CTaskSimpleTurn1809SerializeEv,reversed,source/game/Task/TaskSimpleTurn180.cpp; arm64 disasm 0x5FBB68; Turn180 quirks per worker report; host tests pass; device A/B pending
+_ZN28CTaskComplexHitByGunResponseC1Ei,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5F2E98; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZN28CTaskComplexHitByGunResponseC2Ei,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5F2E98; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZN28CTaskComplexHitByGunResponseD1Ev,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5F2ED0; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZN28CTaskComplexHitByGunResponseD2Ev,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5F2ED0; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZN28CTaskComplexHitByGunResponseD0Ev,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5F2ED4; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZN28CTaskComplexHitByGunResponse17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5F2EF8; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZN28CTaskComplexHitByGunResponse18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5F2F00; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZN28CTaskComplexHitByGunResponse14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5F3028; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZNK28CTaskComplexHitByGunResponse5CloneEv,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5FBD34; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZNK28CTaskComplexHitByGunResponse11GetTaskTypeEv,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5FBD7C; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZN28CTaskComplexHitByGunResponse13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5FBD84; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZN28CTaskComplexHitByGunResponse9SerializeEv,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5FBDA8; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
