@@ -9646,3 +9646,15 @@ _ZN10CExplosion12AddExplosionEP7CEntityS1_14eExplosionType7CVectorjhfh,reversed,
 _ZN10CExplosion6UpdateEv,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FDC88; Explosion quirks per worker report; host tests pass; device A/B pending
 _ZN10CExplosion22TestForExplosionInAreaEiffffff,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FE334; Explosion quirks per worker report; host tests pass; device A/B pending
 _ZN10CExplosion25RemoveAllExplosionsInAreaE7CVectorf,reversed,source/game/Weapons/Explosion.cpp; arm64 disasm 0x6FE3B8; Explosion quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo10InitialiseEv,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FE410; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo14RemoveFXSystemEh,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FE468; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo8ShutdownEv,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FE4B4; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo17GetProjectileInfoEi,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FE508; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo13AddProjectileEP7CEntity11eWeaponType7CVectorfPS3_S1_,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FE51C; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo26RemoveDetonatorProjectilesEv,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FEEF4; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo16RemoveProjectileEPS_P11CProjectile,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FEFC8; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo12RemoveNotAddEP7CEntity11eWeaponType7CVector,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FF1A8; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo6UpdateEv,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FF218; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo19IsProjectileInRangeEffffffb,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x6FFEF0; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo20RemoveAllProjectilesEv,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x700068; ProjectileInfo quirks per worker report; host tests pass; device A/B pending
+_ZN15CProjectileInfo25RemoveIfThisIsAProjectileEP7CObject,reversed,source/game/Weapons/ProjectileInfo.cpp; arm64 disasm 0x70013C; ProjectileInfo quirks per worker report; host tests pass; device A/B pending

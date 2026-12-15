@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Weapons/ProjectileInfo.cpp
     source/game/Weapons/Explosion.cpp
     source/game/Renderer/RealTimeShadowManager.cpp
     source/game/Core/Text.cpp
@@ -421,6 +422,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_projectile_info tests/test_projectile_info.cpp)
+    target_link_libraries(test_projectile_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_projectile_info COMMAND test_projectile_info)
     add_executable(test_explosion tests/test_explosion.cpp)
     target_link_libraries(test_explosion PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_explosion COMMAND test_explosion)

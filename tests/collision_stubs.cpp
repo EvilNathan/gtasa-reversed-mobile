@@ -4845,14 +4845,6 @@ extern "C" __attribute__((weak)) void* stub_wpn_21(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_wpn_21(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpn_22(void*,void*,void*,void*,void*,void*) asm("_ZN14CDamageManager19ProgressPanelDamageEh");
 extern "C" __attribute__((weak)) void* stub_wpn_22(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wpn_24(void*,void*,void*,void*,void*,void*) asm("_ZN15CProjectileInfo10InitialiseEv");
-extern "C" __attribute__((weak)) void* stub_wpn_24(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wpn_25(void*,void*,void*,void*,void*,void*) asm("_ZN15CProjectileInfo12RemoveNotAddEP7CEntity11eWeaponType7CVector");
-extern "C" __attribute__((weak)) void* stub_wpn_25(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wpn_26(void*,void*,void*,void*,void*,void*) asm("_ZN15CProjectileInfo6UpdateEv");
-extern "C" __attribute__((weak)) void* stub_wpn_26(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wpn_27(void*,void*,void*,void*,void*,void*) asm("_ZN15CProjectileInfo8ShutdownEv");
-extern "C" __attribute__((weak)) void* stub_wpn_27(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpn_28(void*,void*,void*,void*,void*,void*) asm("_ZN19CEventVehicleDamageC2EP8CVehicleP7CEntity11eWeaponType");
 extern "C" __attribute__((weak)) void* stub_wpn_28(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wpn_29(void*,void*,void*,void*,void*,void*) asm("_ZN19CEventVehicleDamageD2Ev");
@@ -6603,8 +6595,6 @@ extern "C" __attribute__((weak)) void* stub_pools__4(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_pools__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pools__5(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskSequences4SaveEv");
 extern "C" __attribute__((weak)) void* stub_pools__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pools__6(void*,void*,void*,void*,void*,void*) asm("_ZN15CProjectileInfo25RemoveIfThisIsAProjectileEP7CObject");
-extern "C" __attribute__((weak)) void* stub_pools__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pools__10(void*,void*,void*,void*,void*,void*) asm("_ZN22CPedScriptedTaskRecord4LoadEv");
 extern "C" __attribute__((weak)) void* stub_pools__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pools__11(void*,void*,void*,void*,void*,void*) asm("_ZN22CPedScriptedTaskRecord4SaveEv");
@@ -7933,3 +7923,7 @@ extern "C" __attribute__((weak)) char stub_expl_ti_ae_audio_entity[64]
 extern "C" __attribute__((weak)) char stub_expl_ti_ae_audio_entity[64] = {};
 
 // Weak externals for stub_expl2_ batch (not yet reversed).
+
+// Weak externals for stub_pinf_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_pinf__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CProjectileC1Ei");
+extern "C" __attribute__((weak)) void* stub_pinf__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
