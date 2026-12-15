@@ -9889,3 +9889,14 @@ _ZNK19CEventVehicleDamage19ReportCriminalEventEP4CPed,reversed,source/game/Event
 _ZNK19CEventVehicleDamage16GetEventPriorityEv,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44E7E0; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
 _ZNK19CEventVehicleDamage11GetLifeTimeEv,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44E7E8; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
 _ZNK19CEventVehicleDamage18GetLocalSoundLevelEv,reversed,source/game/Events/EventVehicleDamage.cpp; arm64 disasm 0x44E7F0; EventVehicleDamage quirks per worker report; host tests pass; device A/B pending
+_ZN16CEventFireNearbyC1ERK7CVector,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44B464; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZN16CEventFireNearbyC2ERK7CVector,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44B464; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZN16CEventFireNearbyD0Ev,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44B498; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZNK16CEventFireNearby10AffectsPedEP4CPed,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44B4E8; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZNK16CEventFireNearby17TakesPriorityOverERK6CEvent,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44B52C; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZN16CEventFireNearbyD1Ev,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44C380; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZN16CEventFireNearbyD2Ev,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44C380; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZNK16CEventFireNearby12GetEventTypeEv,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44EBA0; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZNK16CEventFireNearby16GetEventPriorityEv,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44EBA8; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZNK16CEventFireNearby11GetLifeTimeEv,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44EBB0; EventFireNearby quirks per worker report; host tests pass; device A/B pending
+_ZNK16CEventFireNearby13CloneEditableEv,reversed,source/game/Events/EventFireNearby.cpp; arm64 disasm 0x44EBB8; EventFireNearby quirks per worker report; host tests pass; device A/B pending

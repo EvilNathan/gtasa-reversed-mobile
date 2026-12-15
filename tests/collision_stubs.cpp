@@ -8135,3 +8135,5 @@ extern "C" __attribute__((weak)) void* stub_tsk__43(void*,void*,void*,void*,void
 // Weak externals for stub_evdmg_ batch (not yet reversed).
 
 // Weak externals for stub_evdmg2_ batch (not yet reversed).
+
+// Weak externals for stub_efn_ batch (not yet reversed).
