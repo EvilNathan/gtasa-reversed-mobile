@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexUseClosestFreeScriptedAttractor.cpp
     source/game/Task/TaskSimpleIKChain.cpp
     source/game/Task/TaskComplexHitByGunResponse.cpp
     source/game/Task/TaskSimpleTurn180.cpp
@@ -387,6 +388,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_use_closest_free_scripted_attractor tests/test_task_complex_use_closest_free_scripted_attractor.cpp)
+    target_link_libraries(test_task_complex_use_closest_free_scripted_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_use_closest_free_scripted_attractor COMMAND test_task_complex_use_closest_free_scripted_attractor)
     add_executable(test_task_simple_ik_chain tests/test_task_simple_ik_chain.cpp)
     target_link_libraries(test_task_simple_ik_chain PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_ik_chain COMMAND test_task_simple_ik_chain)

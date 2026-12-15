@@ -7869,3 +7869,7 @@ extern "C" __attribute__((weak)) void* stub_phsa__2(void*,void*,void*,void*,void
 // Weak externals for stub_hbgr_ batch (not yet reversed).
 
 // Weak externals for stub_ikc_ batch (not yet reversed).
+
+// Weak externals for stub_ucfsa_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_ucfsa__0(void*,void*,void*,void*,void*,void*) asm("_ZN18CScripted2dEffects12ms_userListsE");
+extern "C" __attribute__((weak)) void* stub_ucfsa__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
