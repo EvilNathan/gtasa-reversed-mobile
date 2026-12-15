@@ -8131,3 +8131,7 @@ extern "C" __attribute__((weak)) void* stub_tsk__43(void*,void*,void*,void*,void
 // Weak externals for stub_aeau_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_aeau__0(void*,void*,void*,void*,void*,void*) asm("gScriptBanksLookup");
 extern "C" __attribute__((weak)) void* stub_aeau__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_aectm_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_aectm__0(void*,void*,void*,void*,void*,void*) asm("gBeatTrackLookup");
+extern "C" __attribute__((weak)) void* stub_aectm__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
