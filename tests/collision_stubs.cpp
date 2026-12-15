@@ -7907,3 +7907,5 @@ extern "C" __attribute__((weak)) void* stub_isd__0(void*,void*,void*,void*,void*
 // Weak externals for stub_sgu_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_sgu__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CPedPlacement21IsPositionClearOfCarsEPK4CPed");
 extern "C" __attribute__((weak)) void* stub_sgu__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_guass_ batch (not yet reversed).
