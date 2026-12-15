@@ -10478,3 +10478,13 @@ _ZN18CWidgetThumbCircleD2Ev,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm6
 _ZN18CWidgetThumbCircleD0Ev,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x389334; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
 _ZN18CWidgetThumbCircle7GetNameEv,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x389370; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
 _ZN18CWidgetThumbCircle14OnInitialTouchEv,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x38937C; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
+_ZN12CWidgetWagerC1EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x389BFC; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
+_ZN12CWidgetWagerC2EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x389BFC; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
+_ZN12CWidgetWager6UpdateEv,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x389D1C; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
+_ZN12CWidgetWager4DrawEv,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x389D40; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
+_ZN12CWidgetWager13RenderRowTextEPtS0_5CRectif,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x38A52C; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
+_ZN12CWidgetWager15RenderTitleTextE5CRectf,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x38A6C0; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
+_ZN12CWidgetWager14SetWidgetInfo2EiiiiPcS0_,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x38A7EC; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
+_ZN12CWidgetWagerD0Ev,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x38A8BC; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
+_ZN12CWidgetWager7GetNameEv,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x38A8E0; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
+_ZN12CWidgetWager14SetWidgetValueEf,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x38A8EC; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
