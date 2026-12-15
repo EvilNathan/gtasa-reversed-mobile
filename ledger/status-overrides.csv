@@ -9562,3 +9562,15 @@ _ZN20CTaskComplexCopInCar17CreateNextSubTaskEP4CPed,reversed,source/game/Task/Ta
 _ZN20CTaskComplexCopInCar14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65D36C; CopInCar quirks per worker report; host tests pass; device A/B pending
 _ZNK20CTaskComplexCopInCar5CloneEv,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65DB9C; CopInCar quirks per worker report; host tests pass; device A/B pending
 _ZNK20CTaskComplexCopInCar11GetTaskTypeEv,reversed,source/game/Task/TaskComplexCopInCar.cpp; arm64 disasm 0x65DC70; CopInCar quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskSimpleShakeFistC1Ev,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x65DC78; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskSimpleShakeFistC2Ev,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x65DC78; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskSimpleShakeFistD1Ev,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x65DCB0; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskSimpleShakeFistD2Ev,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x65DCB0; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskSimpleShakeFistD0Ev,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x65DCF8; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskSimpleShakeFist13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x65DD48; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskSimpleShakeFist10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x65DDC0; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskSimpleShakeFist9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x65DE40; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskSimpleShakeFist21FinishAnimShakeFistCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x65DEA4; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZNK20CTaskSimpleShakeFist5CloneEv,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x6617FC; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZNK20CTaskSimpleShakeFist11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x661840; ShakeFist quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskSimpleShakeFist9SerializeEv,reversed,source/game/Task/TaskSimpleShakeFist.cpp; arm64 disasm 0x661848; ShakeFist quirks per worker report; host tests pass; device A/B pending
