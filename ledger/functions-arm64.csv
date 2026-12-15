@@ -12299,17 +12299,17 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5B42BC,36,_ZN15CTaskSimpleNoneD0Ev,CTaskSimpleNone::~CTaskSimpleNone(),CTaskSimpleNone,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/TaskBasic.h,
 0x5B42E0,60,_ZNK15CTaskSimpleNone5CloneEv,CTaskSimpleNone::Clone() const,CTaskSimpleNone,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/TaskBasic.h,
 0x5B431C,8,_ZNK15CTaskSimpleNone11GetTaskTypeEv,CTaskSimpleNone::GetTaskType() const,CTaskSimpleNone,Tasks,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Task/TaskBasic.h,
-0x5B4324,16,_ZN6CPedIKC1EP4CPed,CPedIK::CPedIK(CPed*),CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
-0x5B4324,16,_ZN6CPedIKC2EP4CPed,CPedIK::CPedIK(CPed*),CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
-0x5B4334,96,_ZN6CPedIK14GetWorldMatrixEP7RwFrameP11RwMatrixTag,"CPedIK::GetWorldMatrix(RwFrame*, RwMatrixTag*)",CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
-0x5B4394,208,_ZN6CPedIK23ExtractYawAndPitchWorldEP11RwMatrixTagRfS2_,"CPedIK::ExtractYawAndPitchWorld(RwMatrixTag*, float&, float&)",CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
-0x5B4464,204,_ZN6CPedIK8MoveLimbER15LimbOrientationffR16LimbMovementInfo,"CPedIK::MoveLimb(LimbOrientation&, float, float, LimbMovementInfo&)",CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
-0x5B4530,112,_ZN6CPedIK8MoveLimbER15LimbOrientationffR16LimbMovementInfof,"CPedIK::MoveLimb(LimbOrientation&, float, float, LimbMovementInfo&, float)",CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
-0x5B45A0,308,_ZN6CPedIK18PointGunAtPositionERK7CVectorf,"CPedIK::PointGunAtPosition(CVector const&, float)",CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
-0x5B46D4,824,_ZN6CPedIK19PointGunInDirectionEffbf,"CPedIK::PointGunInDirection(float, float, bool, float)",CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
-0x5B4A0C,180,_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb,"CPedIK::RotateTorso(AnimBlendFrameData*, LimbOrientation&, bool)",CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
-0x5B4AC0,348,_ZN6CPedIK17RotateTorsoForArmERK7CVector,CPedIK::RotateTorsoForArm(CVector const&),CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
-0x5B4C1C,1992,_ZN6CPedIK13PitchForSlopeEv,CPedIK::PitchForSlope(),CPedIK,Ped,game,unmapped,,Peds/PedIK.cpp,
+0x5B4324,16,_ZN6CPedIKC1EP4CPed,CPedIK::CPedIK(CPed*),CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4324; PedIK quirks per worker report; host tests pass; device A/B pending
+0x5B4324,16,_ZN6CPedIKC2EP4CPed,CPedIK::CPedIK(CPed*),CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4324; PedIK quirks per worker report; host tests pass; device A/B pending
+0x5B4334,96,_ZN6CPedIK14GetWorldMatrixEP7RwFrameP11RwMatrixTag,"CPedIK::GetWorldMatrix(RwFrame*, RwMatrixTag*)",CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4334; PedIK quirks per worker report; host tests pass; device A/B pending
+0x5B4394,208,_ZN6CPedIK23ExtractYawAndPitchWorldEP11RwMatrixTagRfS2_,"CPedIK::ExtractYawAndPitchWorld(RwMatrixTag*, float&, float&)",CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4394; PedIK quirks per worker report; host tests pass; device A/B pending
+0x5B4464,204,_ZN6CPedIK8MoveLimbER15LimbOrientationffR16LimbMovementInfo,"CPedIK::MoveLimb(LimbOrientation&, float, float, LimbMovementInfo&)",CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4464; PedIK quirks per worker report; host tests pass; device A/B pending
+0x5B4530,112,_ZN6CPedIK8MoveLimbER15LimbOrientationffR16LimbMovementInfof,"CPedIK::MoveLimb(LimbOrientation&, float, float, LimbMovementInfo&, float)",CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4530; PedIK quirks per worker report; host tests pass; device A/B pending
+0x5B45A0,308,_ZN6CPedIK18PointGunAtPositionERK7CVectorf,"CPedIK::PointGunAtPosition(CVector const&, float)",CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B45A0; PedIK quirks per worker report; host tests pass; device A/B pending
+0x5B46D4,824,_ZN6CPedIK19PointGunInDirectionEffbf,"CPedIK::PointGunInDirection(float, float, bool, float)",CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B46D4; PedIK quirks per worker report; host tests pass; device A/B pending
+0x5B4A0C,180,_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb,"CPedIK::RotateTorso(AnimBlendFrameData*, LimbOrientation&, bool)",CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4A0C; PedIK quirks per worker report; host tests pass; device A/B pending
+0x5B4AC0,348,_ZN6CPedIK17RotateTorsoForArmERK7CVector,CPedIK::RotateTorsoForArm(CVector const&),CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4AC0; PedIK quirks per worker report; host tests pass; device A/B pending
+0x5B4C1C,1992,_ZN6CPedIK13PitchForSlopeEv,CPedIK::PitchForSlope(),CPedIK,Ped,game,reversed,,Peds/PedIK.cpp,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4C1C; PedIK quirks per worker report; host tests pass; device A/B pending
 0x5B53E4,8,_ZN16CPedStuckCheckerC1Ev,CPedStuckChecker::CPedStuckChecker(),CPedStuckChecker,Ped,game,unmapped,,Peds/PedIntelligence.cpp,
 0x5B53E4,8,_ZN16CPedStuckCheckerC2Ev,CPedStuckChecker::CPedStuckChecker(),CPedStuckChecker,Ped,game,unmapped,,Peds/PedIntelligence.cpp,
 0x5B53EC,2144,_ZN16CPedStuckChecker12TestPedStuckEP4CPedP11CEventGroup,"CPedStuckChecker::TestPedStuck(CPed*, CEventGroup*)",CPedStuckChecker,Ped,game,unmapped,,Peds/PedIntelligence.cpp,

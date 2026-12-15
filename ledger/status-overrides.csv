@@ -10054,3 +10054,14 @@ _ZN23CTaskComplexPartnerChat18GetPartnerSequenceEv,reversed,source/game/Task/Tas
 _ZNK23CTaskComplexPartnerChat5CloneEv,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x652988; PartnerChat quirks per worker report; host tests pass; device A/B pending
 _ZNK23CTaskComplexPartnerChat11GetTaskTypeEv,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x652A7C; PartnerChat quirks per worker report; host tests pass; device A/B pending
 _ZN23CTaskComplexPartnerChat9SerializeEv,reversed,source/game/Task/TaskComplexPartnerChat.cpp; arm64 disasm 0x652A84; PartnerChat quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIKC1EP4CPed,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4324; PedIK quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIKC2EP4CPed,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4324; PedIK quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIK14GetWorldMatrixEP7RwFrameP11RwMatrixTag,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4334; PedIK quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIK23ExtractYawAndPitchWorldEP11RwMatrixTagRfS2_,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4394; PedIK quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIK8MoveLimbER15LimbOrientationffR16LimbMovementInfo,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4464; PedIK quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIK8MoveLimbER15LimbOrientationffR16LimbMovementInfof,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4530; PedIK quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIK18PointGunAtPositionERK7CVectorf,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B45A0; PedIK quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIK19PointGunInDirectionEffbf,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B46D4; PedIK quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4A0C; PedIK quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIK17RotateTorsoForArmERK7CVector,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4AC0; PedIK quirks per worker report; host tests pass; device A/B pending
+_ZN6CPedIK13PitchForSlopeEv,reversed,source/game/Peds/PedIK.cpp; arm64 disasm 0x5B4C1C; PedIK quirks per worker report; host tests pass; device A/B pending

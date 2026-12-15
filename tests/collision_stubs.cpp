@@ -5879,12 +5879,6 @@ extern "C" __attribute__((weak)) void* stub_ug__15(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_ug__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ug__16(void*,void*,void*,void*,void*,void*) asm("_ZN16IKChainManager_c8PointArmEPciP4CPedP7CEntityiP5RwV3dfif");
 extern "C" __attribute__((weak)) void* stub_ug__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ug__17(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK17RotateTorsoForArmERK7CVector");
-extern "C" __attribute__((weak)) void* stub_ug__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ug__18(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK18PointGunAtPositionERK7CVectorf");
-extern "C" __attribute__((weak)) void* stub_ug__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ug__19(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK19PointGunInDirectionEffbf");
-extern "C" __attribute__((weak)) void* stub_ug__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_txd_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_txd__0(void*,void*,void*,void*,void*,void*) asm("_Z24RwTextureSetReadCallBackPFP9RwTexturePKcS2_E");
@@ -6709,8 +6703,6 @@ extern "C" __attribute__((weak)) void* stub_jp__1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_jp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_jp__2(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskSimplePlayerOnFoot19ProcessPlayerWeaponEP10CPlayerPed");
 extern "C" __attribute__((weak)) void* stub_jp__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_jp__3(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK7ZaxisIKE");
-extern "C" __attribute__((weak)) void* stub_jp__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wpi_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_wpi__0(void*,void*,void*,void*,void*,void*) asm("_ZN4CHud13m_ItemToFlashE");
@@ -6749,8 +6741,6 @@ extern "C" __attribute__((weak)) void* stub_ls__2(void*,void*,void*,void*,void*,
 // Weak externals for stub_ls_ batch (not yet reversed).
 
 // Weak externals for stub_swim_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_swim__0(void*,void*,void*,void*,void*,void*) asm("_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb");
-extern "C" __attribute__((weak)) void* stub_swim__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_bn_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_bn__0(void*,void*,void*,void*,void*,void*) asm("_Z21RtQuatSetupSlerpCacheP6RtQuatS0_P16RtQuatSlerpCache");
@@ -8468,3 +8458,5 @@ extern "C" __attribute__((weak)) void* stub_pchat_draw_window(void*,void*,void*,
 extern "C" __attribute__((weak)) char stub_pchat_ti_partner[64]
     asm("_ZTI19CTaskComplexPartner");
 extern "C" __attribute__((weak)) char stub_pchat_ti_partner[64] = {};
+
+// Weak externals for stub_pik_ batch (not yet reversed).
