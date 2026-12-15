@@ -6033,8 +6033,6 @@ extern "C" __attribute__((weak)) void* stub_fire__0(void*,void*,void*,void*,void
 // Weak externals for stub_pa_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_pa__0(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskComplexUseAttractorC1EP13CPedAttractor");
 extern "C" __attribute__((weak)) void* stub_pa__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pa__1(void*,void*,void*,void*,void*,void*) asm("_ZN25CTaskComplexGoToAttractorC1EP13CPedAttractorRK7CVectorffii");
-extern "C" __attribute__((weak)) void* stub_pa__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pa__2(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexWaitAtAttractorC1EP13CPedAttractori");
 extern "C" __attribute__((weak)) void* stub_pa__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -8492,3 +8490,7 @@ extern "C" __attribute__((weak)) void* stub_wstd__3(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_wstd__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wstd2_ batch (not yet reversed).
+
+// Weak externals for stub_gta_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_gta__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleAnimC2Eb");
+extern "C" __attribute__((weak)) void* stub_gta__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
