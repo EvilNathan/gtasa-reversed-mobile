@@ -9911,3 +9911,14 @@ _ZNK15CEventAreaCodes16GetEventPriorityEv,reversed,source/game/Events/EventAreaC
 _ZNK15CEventAreaCodes12GetEventTypeEv,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44EE7C; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
 _ZNK15CEventAreaCodes11GetLifeTimeEv,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44EE84; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
 _ZNK15CEventAreaCodes5CloneEv,reversed,source/game/Events/EventAreaCodes.cpp; arm64 disasm 0x44EE8C; EventAreaCodes quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility22GetRandomNumberInRangeEii,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x46DBD0; AEAudioUtility quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility22GetRandomNumberInRangeEff,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x46DC24; AEAudioUtility quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility18ResolveProbabilityEf,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x46DC60; AEAudioUtility quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility39GetBankAndSoundFromScriptSlotAudioEventEPiS0_S0_i,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x46DCB0; AEAudioUtility quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility18GetPiecewiseLinearEfsPA2_f,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x46DD64; AEAudioUtility quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility19FindVehicleOfPlayerEv,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x46DE00; AEAudioUtility quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility10AudioLog10Ef,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x46DE64; AEAudioUtility quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility28GetCurrentTimeInMillisecondsEv,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x46DE80; AEAudioUtility quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility20ConvertFromBytesToMSEjjt,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x46DE98; AEAudioUtility quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility20ConvertFromMSToBytesEjjt,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x46DEC0; AEAudioUtility quirks per worker report; host tests pass; device A/B pending
+_ZN15CAEAudioUtility16StaticInitialiseEv,reversed,source/game/Audio/AEAudioUtility.cpp; arm64 disasm 0x5591B4; AEAudioUtility quirks per worker report; host tests pass; device A/B pending

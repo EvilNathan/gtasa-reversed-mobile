@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEAudioUtility.cpp
     source/game/Events/EventAreaCodes.cpp
     source/game/Events/EventFireNearby.cpp
     source/game/Events/EventVehicleDamage.cpp
@@ -445,6 +446,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_audio_utility tests/test_ae_audio_utility.cpp)
+    target_link_libraries(test_ae_audio_utility PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_audio_utility COMMAND test_ae_audio_utility)
     add_executable(test_event_area_codes tests/test_event_area_codes.cpp)
     target_link_libraries(test_event_area_codes PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_area_codes COMMAND test_event_area_codes)
