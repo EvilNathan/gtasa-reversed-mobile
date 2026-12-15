@@ -10010,3 +10010,14 @@ _ZNK25CTaskSimpleHurtPedWithCar5CloneEv,reversed,source/game/Task/TaskSimpleHurt
 _ZNK25CTaskSimpleHurtPedWithCar11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x6210A0; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
 _ZN25CTaskSimpleHurtPedWithCar13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x6210A8; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
 _ZN25CTaskSimpleHurtPedWithCar9SerializeEv,reversed,source/game/Task/TaskSimpleHurtPedWithCar.cpp; arm64 disasm 0x6210B0; HurtPedWithCar quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexDragPedFromCar10CreateTaskEv,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x586F54; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexDragPedFromCarC1EP4CPedi,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x600AEC; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexDragPedFromCarC2EP4CPedi,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x600AEC; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexDragPedFromCarD1Ev,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x600B84; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexDragPedFromCarD2Ev,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x600B84; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexDragPedFromCarD0Ev,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x600BC4; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexDragPedFromCar18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x600C0C; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexDragPedFromCar14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x600D38; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexDragPedFromCar5CloneEv,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x60A4A4; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexDragPedFromCar11GetTaskTypeEv,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x60A54C; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexDragPedFromCar9SerializeEv,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x60A554; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
