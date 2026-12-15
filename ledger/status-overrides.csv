@@ -10373,3 +10373,14 @@ _ZN22CTaskComplexWaitForPed18CreateFirstSubTaskEP4CPed,reversed,source/game/Task
 _ZN22CTaskComplexWaitForPed14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWaitForPed.cpp; arm64 disasm 0x651AB4; wait-for-ped task; partner wait/timer per disasm; host tests pass; device A/B pending
 _ZNK22CTaskComplexWaitForPed5CloneEv,reversed,source/game/Task/TaskComplexWaitForPed.cpp; arm64 disasm 0x652D80; wait-for-ped task; partner wait/timer per disasm; host tests pass; device A/B pending
 _ZNK22CTaskComplexWaitForPed11GetTaskTypeEv,reversed,source/game/Task/TaskComplexWaitForPed.cpp; arm64 disasm 0x652DFC; wait-for-ped task; partner wait/timer per disasm; host tests pass; device A/B pending
+_ZN20CTaskSimpleArrestPedC1EP4CPed,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x658C0C; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending
+_ZN20CTaskSimpleArrestPedC2EP4CPed,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x658C0C; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending
+_ZN20CTaskSimpleArrestPedD1Ev,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x658C64; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending
+_ZN20CTaskSimpleArrestPedD2Ev,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x658C64; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending
+_ZN20CTaskSimpleArrestPedD0Ev,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x658CF8; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending
+_ZN20CTaskSimpleArrestPed13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x658D1C; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending
+_ZN20CTaskSimpleArrestPed21FinishAnimArrestPedCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x658DD8; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending
+_ZN20CTaskSimpleArrestPed9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x658DE8; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending
+_ZN20CTaskSimpleArrestPed10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x658EE4; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending
+_ZNK20CTaskSimpleArrestPed5CloneEv,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x65D9A8; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending
+_ZNK20CTaskSimpleArrestPed11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleArrestPed.cpp; arm64 disasm 0x65DA08; arrest-ped task; arrest anim/state per disasm; host tests pass; device A/B pending

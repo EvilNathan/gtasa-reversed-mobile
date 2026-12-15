@@ -8508,3 +8508,5 @@ extern "C" __attribute__((weak)) void* stub_tiui__0(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_tiui__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wfp_ batch (not yet reversed).
+
+// Weak externals for stub_arped_ batch (not yet reversed).
