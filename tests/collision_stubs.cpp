@@ -8494,3 +8494,5 @@ extern "C" __attribute__((weak)) void* stub_wstd__3(void*,void*,void*,void*,void
 // Weak externals for stub_gta_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_gta__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleAnimC2Eb");
 extern "C" __attribute__((weak)) void* stub_gta__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_stc_ batch (not yet reversed).
