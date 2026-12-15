@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Control/EntryExit.cpp
     source/game/Renderer/CustomBuildingRenderer.cpp
     source/game/HUD/WidgetRegionSteeringSelection.cpp
     source/game/HUD/WidgetInfoFrame.cpp
@@ -427,6 +428,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_entry_exit tests/test_entry_exit.cpp)
+    target_link_libraries(test_entry_exit PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entry_exit COMMAND test_entry_exit)
     add_executable(test_custom_building_renderer tests/test_custom_building_renderer.cpp)
     target_link_libraries(test_custom_building_renderer PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_custom_building_renderer COMMAND test_custom_building_renderer)

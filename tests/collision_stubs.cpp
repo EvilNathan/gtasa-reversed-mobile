@@ -5797,18 +5797,6 @@ extern "C" __attribute__((weak)) void* stub_plant__8(void*,void*,void*,void*,voi
 // Weak externals for stub_ee_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_ee__0(void*,void*,void*,void*,void*,void*) asm("_ZN10C3dMarkers15PlaceMarkerConeEyR7CVectorfhhhhtfsh");
 extern "C" __attribute__((weak)) void* stub_ee__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ee__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit11ms_bWarpingE");
-extern "C" __attribute__((weak)) void* stub_ee__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ee__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit13ms_spawnPointE");
-extern "C" __attribute__((weak)) void* stub_ee__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ee__3(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit17TransitionStartedEP4CPed");
-extern "C" __attribute__((weak)) void* stub_ee__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ee__4(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit18TransitionFinishedEP4CPed");
-extern "C" __attribute__((weak)) void* stub_ee__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ee__5(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit8IsInAreaERK7CVector");
-extern "C" __attribute__((weak)) void* stub_ee__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ee__6(void*,void*,void*,void*,void*,void*) asm("_ZN10CEntryExit8ms_pDoorE");
-extern "C" __attribute__((weak)) void* stub_ee__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ee__7(void*,void*,void*,void*,void*,void*) asm("_ZN13CQuadTreeNode14GetAllMatchingERK5CRectR18CPtrListSingleLink");
 extern "C" __attribute__((weak)) void* stub_ee__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ee__8(void*,void*,void*,void*,void*,void*) asm("_ZN13CQuadTreeNode14GetAllMatchingERK9CVector2DR18CPtrListSingleLink");
@@ -8045,3 +8033,21 @@ extern "C" __attribute__((weak)) void* stub_ausc__3(void*,void*,void*,void*,void
 // Weak externals for stub_wrss_ batch (not yet reversed).
 
 // Weak externals for stub_cbr_ batch (not yet reversed).
+
+// Weak externals for stub_eex_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_eex__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CPopulation25NumberOfPedsInUseInteriorE");
+extern "C" __attribute__((weak)) void* stub_eex__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eex__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventAreaCodesC2EP4CPed");
+extern "C" __attribute__((weak)) void* stub_eex__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eex__2(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager11mp_QuadTreeE");
+extern "C" __attribute__((weak)) void* stub_eex__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eex__3(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager14ms_oldAreaCodeE");
+extern "C" __attribute__((weak)) void* stub_eex__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eex__4(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager17ms_entryExitStackE");
+extern "C" __attribute__((weak)) void* stub_eex__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eex__5(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager20ms_visibleEntityListE");
+extern "C" __attribute__((weak)) void* stub_eex__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eex__6(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager21ms_entryExitStackPosnE");
+extern "C" __attribute__((weak)) void* stub_eex__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_eex__7(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager21ms_numVisibleEntitiesE");
+extern "C" __attribute__((weak)) void* stub_eex__7(void*,void*,void*,void*,void*,void*) { return nullptr; }

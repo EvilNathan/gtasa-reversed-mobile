@@ -9713,3 +9713,14 @@ _ZN23CCustomBuildingRenderer11AtomicSetupEP8RpAtomic,reversed,source/game/Render
 _ZN23CCustomBuildingRenderer22IsCBPCPipelineAttachedEP8RpAtomic,reversed,source/game/Renderer/CustomBuildingRenderer.cpp; arm64 disasm 0x38B5A8; CustomBuildingRenderer quirks per worker report; host tests pass; device A/B pending
 _ZN23CCustomBuildingRenderer26UpdateDayNightBalanceParamEv,reversed,source/game/Renderer/CustomBuildingRenderer.cpp; arm64 disasm 0x38B610; CustomBuildingRenderer quirks per worker report; host tests pass; device A/B pending
 _ZN23CCustomBuildingRenderer6UpdateEv,reversed,source/game/Renderer/CustomBuildingRenderer.cpp; arm64 disasm 0x38B6DC; CustomBuildingRenderer quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit18TransitionFinishedEP4CPed,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CA600; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit8IsInAreaERK7CVector,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CAED8; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit17TransitionStartedEP4CPed,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CB040; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit33GetPositionRelativeToOutsideWorldER7CVector,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CC180; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit27GetEntryExitToDisplayNameOfEv,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CC2FC; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit23RequestObjectsInFrustumEv,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CC368; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit18RequestAmbientPedsEv,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CC46C; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit19GenerateAmbientPedsERK7CVector,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CC58C; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit22FindValidTeleportPointER7CVector,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CC6E8; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit18WarpGangWithPlayerEP4CPed,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CC900; EntryExit quirks per worker report; host tests pass; device A/B pending
+_ZN10CEntryExit23ProcessStealableObjectsEP4CPed,reversed,source/game/Control/EntryExit.cpp; arm64 disasm 0x3CCC68; EntryExit quirks per worker report; host tests pass; device A/B pending
