@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/WidgetThumbCircle.cpp
     source/game/HUD/WidgetRegionSteer.cpp
     source/game/HUD/WidgetRegionSprint.cpp
     source/game/HUD/WidgetRegion.cpp
@@ -496,6 +497,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_widget_thumb_circle tests/test_widget_thumb_circle.cpp)
+    target_link_libraries(test_widget_thumb_circle PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_thumb_circle COMMAND test_widget_thumb_circle)
     add_executable(test_widget_region_steer tests/test_widget_region_steer.cpp)
     target_link_libraries(test_widget_region_steer PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_widget_region_steer COMMAND test_widget_region_steer)

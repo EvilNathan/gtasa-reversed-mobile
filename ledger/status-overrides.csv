@@ -10468,3 +10468,13 @@ _ZN18CWidgetRegionSteer14OnInitialTouchEv,reversed,source/game/HUD/WidgetRegionS
 _ZN18CWidgetRegionSteerD2Ev,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383FA8; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
 _ZN18CWidgetRegionSteerD0Ev,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383FDC; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
 _ZN18CWidgetRegionSteer7GetNameEv,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x384018; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetThumbCircleC1EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x388C9C; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
+_ZN18CWidgetThumbCircleC2EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x388C9C; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
+_ZN18CWidgetThumbCircle6UpdateEv,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x388D24; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
+_ZN18CWidgetThumbCircle4DrawEv,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x388F34; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
+_ZN18CWidgetThumbCircle14GetWidgetValueEv,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x3892E4; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
+_ZN18CWidgetThumbCircle14SetWidgetValueEf,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x3892EC; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
+_ZN18CWidgetThumbCircleD2Ev,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x389300; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
+_ZN18CWidgetThumbCircleD0Ev,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x389334; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
+_ZN18CWidgetThumbCircle7GetNameEv,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x389370; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
+_ZN18CWidgetThumbCircle14OnInitialTouchEv,reversed,source/game/HUD/WidgetThumbCircle.cpp; arm64 disasm 0x38937C; widget thumb circle; thumbstick circle update/draw per disasm; host tests pass; device A/B pending
