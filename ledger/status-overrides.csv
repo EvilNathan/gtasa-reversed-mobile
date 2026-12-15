@@ -9382,3 +9382,15 @@ _ZN18CTaskSimpleHitHead19FinishAnimHitHeadCBEP21CAnimBlendAssociationPv,reversed
 _ZNK18CTaskSimpleHitHead5CloneEv,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x620428; HitHead quirks per worker report; host tests pass; device A/B pending
 _ZNK18CTaskSimpleHitHead11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x62046C; HitHead quirks per worker report; host tests pass; device A/B pending
 _ZN18CTaskSimpleHitHead9SerializeEv,reversed,source/game/Task/TaskSimpleHitHead.cpp; arm64 disasm 0x620474; HitHead quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveDiveC1EP8CVehicle,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x61B9B4; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveDiveC2EP8CVehicle,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x61B9B4; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveDiveD1Ev,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x61BA0C; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveDiveD2Ev,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x61BA0C; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveDiveD0Ev,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x61BA64; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveDive13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x61BAC4; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveDive10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x61BB48; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveDive9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x61BB80; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveDive23FinishAnimEvasiveDiveCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x61BC68; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZNK22CTaskSimpleEvasiveDive5CloneEv,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x62092C; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZNK22CTaskSimpleEvasiveDive11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x62098C; EvasiveDive quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskSimpleEvasiveDive9SerializeEv,reversed,source/game/Task/TaskSimpleEvasiveDive.cpp; arm64 disasm 0x620994; EvasiveDive quirks per worker report; host tests pass; device A/B pending
