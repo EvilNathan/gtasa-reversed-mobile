@@ -6897,10 +6897,6 @@ extern "C" __attribute__((weak)) void* stub_lc__4(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_lc__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_lc__5(void*,void*,void*,void*,void*,void*) asm("_ZN31CTaskComplexCarSlowBeDraggedOutC1EP8CVehicleib");
 extern "C" __attribute__((weak)) void* stub_lc__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_lc__9(void*,void*,void*,void*,void*,void*) asm("_ZN37CTaskSimpleCarWaitForDoorNotToBeInUse20CheckDoorsFreeOfPedsERK8CVehicleiRbS3_");
-extern "C" __attribute__((weak)) void* stub_lc__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_lc__10(void*,void*,void*,void*,void*,void*) asm("_ZN37CTaskSimpleCarWaitForDoorNotToBeInUseC1EP8CVehicleii");
-extern "C" __attribute__((weak)) void* stub_lc__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_cd2_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_cd2__0(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskSimpleCreateCarAndGetInC1ERK7CVectori");
@@ -7889,3 +7885,5 @@ extern "C" __attribute__((weak)) void* stub_stl__0(void*,void*,void*,void*,void*
 // Weak externals for stub_pub2_ batch (not yet reversed).
 
 // Weak externals for stub_csh_ batch (not yet reversed).
+
+// Weak externals for stub_wfd_ batch (not yet reversed).

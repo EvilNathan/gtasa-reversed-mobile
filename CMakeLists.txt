@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleCarWaitForDoorNotToBeInUse.cpp
     source/game/Task/TaskSimpleCarShuffle.cpp
     source/game/Task/TaskSimplePickUpBike.cpp
     source/game/Task/TaskSimpleCarOpenLockedDoorFromOutside.cpp
@@ -395,6 +396,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_car_wait_for_door_not_to_be_in_use tests/test_task_simple_car_wait_for_door_not_to_be_in_use.cpp)
+    target_link_libraries(test_task_simple_car_wait_for_door_not_to_be_in_use PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_car_wait_for_door_not_to_be_in_use COMMAND test_task_simple_car_wait_for_door_not_to_be_in_use)
     add_executable(test_task_simple_car_shuffle tests/test_task_simple_car_shuffle.cpp)
     target_link_libraries(test_task_simple_car_shuffle PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_car_shuffle COMMAND test_task_simple_car_shuffle)
