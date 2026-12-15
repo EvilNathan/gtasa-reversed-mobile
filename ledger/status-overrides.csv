@@ -9406,3 +9406,15 @@ _ZN27CTaskComplexMoveBackAndJump14ControlSubTaskEP4CPed,reversed,source/game/Tas
 _ZNK27CTaskComplexMoveBackAndJump5CloneEv,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x621994; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
 _ZNK27CTaskComplexMoveBackAndJump11GetTaskTypeEv,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x6219D0; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
 _ZN27CTaskComplexMoveBackAndJump9SerializeEv,reversed,source/game/Task/TaskComplexMoveBackAndJump.cpp; arm64 disasm 0x6219D8; MoveBackAndJump quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexPresentIDToCopC1EP4CPed,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x6235C8; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexPresentIDToCopC2EP4CPed,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x6235C8; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexPresentIDToCopD1Ev,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x623608; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexPresentIDToCopD2Ev,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x623608; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexPresentIDToCopD0Ev,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x623648; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexPresentIDToCop17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x623690; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexPresentIDToCop13CreateSubTaskEiPK4CPed,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x623714; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexPresentIDToCop18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x623800; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexPresentIDToCop14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x62388C; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexPresentIDToCop20ComputeTargetHeadingERK4CPed,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x6238A4; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexPresentIDToCop5CloneEv,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x624CF0; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexPresentIDToCop11GetTaskTypeEv,reversed,source/game/Task/TaskComplexPresentIDToCop.cpp; arm64 disasm 0x624D44; PresentIDToCop quirks per worker report; host tests pass; device A/B pending
