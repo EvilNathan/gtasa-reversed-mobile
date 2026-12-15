@@ -7839,3 +7839,5 @@ extern "C" __attribute__((weak)) void* stub_hdm__2(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_hdm__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_hdm2_ batch (not yet reversed).
+
+// Weak externals for stub_ial_ batch (not yet reversed).

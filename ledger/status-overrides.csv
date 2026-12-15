@@ -9034,3 +9034,15 @@ _ZN16cHandlingDataMgr27ConvertBikeDataToWorldUnitsEP17tBikeHandlingData,reversed
 _ZN16cHandlingDataMgr26ConvertBikeDataToGameUnitsEP17tBikeHandlingData,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x69368C; handling data mgr quirks per worker; host tests pass; device A/B pending
 _ZN16cHandlingDataMgr16GetFlyingPointerEh,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x69370C; handling data mgr quirks per worker; host tests pass; device A/B pending
 _ZN16cHandlingDataMgr14GetBoatPointerEh,reversed,source/game/Vehicles/HandlingDataMgr.cpp; arm64 disasm 0x693738; handling data mgr quirks per worker; host tests pass; device A/B pending
+_ZN24CTaskComplexInAirAndLand10CreateTaskEv,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x585070; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZN24CTaskComplexInAirAndLandC1Ebb,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x644CD0; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZN24CTaskComplexInAirAndLandC2Ebb,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x644CD0; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZN24CTaskComplexInAirAndLandD1Ev,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x644D1C; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZN24CTaskComplexInAirAndLandD2Ev,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x644D1C; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZN24CTaskComplexInAirAndLandD0Ev,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x644D20; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZN24CTaskComplexInAirAndLand18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x644D44; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZN24CTaskComplexInAirAndLand17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x644DE8; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZN24CTaskComplexInAirAndLand14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x6451D8; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZNK24CTaskComplexInAirAndLand5CloneEv,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x64D008; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZNK24CTaskComplexInAirAndLand11GetTaskTypeEv,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x64D074; InAirAndLand quirks per worker report; host tests pass; device A/B pending
+_ZN24CTaskComplexInAirAndLand9SerializeEv,reversed,source/game/Task/TaskComplexInAirAndLand.cpp; arm64 disasm 0x64D07C; InAirAndLand quirks per worker report; host tests pass; device A/B pending

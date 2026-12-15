@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexInAirAndLand.cpp
     source/game/Vehicles/HandlingDataMgr.cpp
     source/game/Audio/AEWaveDecoder.cpp
     source/game/Audio/AEAmbienceTrackManager.cpp
@@ -370,6 +371,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_in_air_and_land tests/test_task_complex_in_air_and_land.cpp)
+    target_link_libraries(test_task_complex_in_air_and_land PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_in_air_and_land COMMAND test_task_complex_in_air_and_land)
     add_executable(test_handling_data_mgr tests/test_handling_data_mgr.cpp)
     target_link_libraries(test_handling_data_mgr PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_handling_data_mgr COMMAND test_handling_data_mgr)
