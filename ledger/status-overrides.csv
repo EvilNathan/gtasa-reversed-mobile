@@ -10458,3 +10458,13 @@ _ZN19CWidgetRegionSprint4DrawEv,reversed,source/game/HUD/WidgetRegionSprint.cpp;
 _ZN19CWidgetRegionSprintD2Ev,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x3839FC; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
 _ZN19CWidgetRegionSprintD0Ev,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x383A40; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
 _ZN19CWidgetRegionSprint7GetNameEv,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x383A8C; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetRegionSteerC1EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383A98; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetRegionSteerC2EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383A98; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetRegionSteer6UpdateEv,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383B00; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetRegionSteer24ClampInternalTouchAnchorEv,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383C30; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetRegionSteer4DrawEv,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383C8C; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetRegionSteer9IsTouchedEP9CVector2D,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383D84; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetRegionSteer14OnInitialTouchEv,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383F2C; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetRegionSteerD2Ev,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383FA8; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetRegionSteerD0Ev,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x383FDC; widget region steer; steer touch region per disasm; host tests pass; device A/B pending
+_ZN18CWidgetRegionSteer7GetNameEv,reversed,source/game/HUD/WidgetRegionSteer.cpp; arm64 disasm 0x384018; widget region steer; steer touch region per disasm; host tests pass; device A/B pending

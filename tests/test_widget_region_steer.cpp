@@ -1,0 +1,466 @@
+// Host tests for CWidgetRegionSteer (reversed, not
+// device-verified). Stubs for symbols already reversed in
+// the repo are weak and come first; no libc/libm/std::/
+// new/delete/vtable/typeinfo stubs for the class under test.
+
+#undef NDEBUG
+#include <cassert>
+#include "../source/game/HUD/WidgetRegionSteer.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+static int failures;
+#define CHECK(cond)                                                \
+    do {                                                           \
+        if (!(cond)) {                                             \
+            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__,     \
+                        #cond);                                    \
+            failures++;                                            \
+        }                                                          \
+    } while (0)
+#define CHECK_F(a, b) CHECK(std::fabs((a) - (b)) < 0.001f)
+#define WEAK __attribute__((weak))
+
+// ---- stub control state -------------------------------------------
+static bool g_implements[128], g_pressed[128];
+static float g_pressedValue[128];
+static int g_pressedCalls;
+static int g_regionUpdateCount, g_baseInitialCount;
+static bool g_touchDown, g_baseTouched;
+static int g_baseTouchedCalls;
+static int32 g_regionFlags;
+static HIDMapping g_regionMapping;
+static char g_texName[64];
+static void* g_texSprite;
+static bool g_texForce;
+static void* g_drawSprite[4];
+static CRect g_drawRect[4];
+static int g_drawCalls;
+
+struct Seq {
+    CVector2D v[8];
+    int n, idx, calls;
+    void Reset() { n = idx = calls = 0; }
+    void Push(float x, float y) { v[n++] = CVector2D(x, y); }
+    CVector2D Next() {
+        calls++;
+        if (!n)
+            return CVector2D(0.0f, 0.0f);
+        return v[idx < n ? idx++ : n - 1];
+    }
+};
+static Seq g_touchPos;
+
+struct BoolSeq {
+    bool v[8];
+    int n, idx, calls;
+    void Reset() { n = idx = calls = 0; }
+    void Push(bool b) { v[n++] = b; }
+    bool Next() {
+        calls++;
+        if (!n)
+            return false;
+        return v[idx < n ? idx++ : n - 1];
+    }
+};
+static BoolSeq g_inside;
+
+// ---- weak stubs: already reversed ---------------------------------
+WEAK CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
+WEAK CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
+    : r(r_), g(g_), b(b_), a(a_) {}
+WEAK CSprite2d::CSprite2d() : m_pTexture(nullptr) {}
+WEAK CSprite2d::~CSprite2d() {}
+
+WEAK CWidget::CWidget(char const*, WidgetPosition const& pos,
+                      uint32 flags, HIDMapping mapping)
+    : m_HIDMapping(mapping),
+      m_fOriginX(pos.m_fOriginX),
+      m_fOriginY(pos.m_fOriginY),
+      m_fScaleX(pos.m_fScaleX),
+      m_fScaleY(pos.m_fScaleY),
+      m_fFadeRate(768.0f),
+      m_RectScreen(0.0f, 100.0f, 200.0f, 0.0f),
+      m_fExtraPaddingScale(1.0f),
+      m_fTapHoldTime(0.0f),
+      m_bTaphold(true),
+      m_Color(255, 255, 255, 0),
+      m_bEnabled(false),
+      m_bCachedEnabled(false),
+      m_fTapHistory{},
+      m_nTouchIndex(0),
+      m_nFrameCount(0),
+      m_nFlags(flags),
+      m_fUserData(0.0f),
+      m_pHoldEffect(nullptr),
+      m_fHoldEffectPeriod(1.2f) {}
+WEAK CWidget::~CWidget() {}
+WEAK void CWidget::SetTexture(CSprite2d& sprite, char* name,
+                              bool force) {
+    g_texSprite = &sprite;
+    std::strncpy(g_texName, name, sizeof(g_texName) - 1);
+    g_texForce = force;
+}
+WEAK bool CWidget::CoordsAreInsideWidget(CVector2D const&,
+                                         bool) {
+    return g_inside.Next();
+}
+WEAK void CWidget::DrawHelpIcon(char const*, float, float,
+                                float, int32) {}
+WEAK void CWidget::Draw() {}
+WEAK float CWidget::GetPinchDistance() { return 0.0f; }
+WEAK float CWidget::GetWidgetValue() { return 0.0f; }
+WEAK void CWidget::GetWidgetValue2(float*, float*) {}
+WEAK bool CWidget::IsButton() { return false; }
+WEAK bool CWidget::IsDoubleTapped() { return false; }
+WEAK bool CWidget::IsHeldDown() { return false; }
+WEAK bool CWidget::IsPinchZooming(CVector2D*) { return false; }
+WEAK bool CWidget::IsReleased(CVector2D*) { return false; }
+WEAK bool CWidget::IsRegion() { return false; }
+WEAK bool CWidget::IsSwiped() { return false; }
+WEAK bool CWidget::IsSwipedDown() { return false; }
+WEAK bool CWidget::IsSwipedLeft() { return false; }
+WEAK bool CWidget::IsSwipedRight() { return false; }
+WEAK bool CWidget::IsSwipedUp() { return false; }
+WEAK bool CWidget::IsTouched(CVector2D*) {
+    g_baseTouchedCalls++;
+    return g_baseTouched;
+}
+WEAK void CWidget::OnInitialTouch() { g_baseInitialCount++; }
+WEAK void CWidget::OnPinchZoomStart() {}
+WEAK void CWidget::OnReleasedTouch() {}
+WEAK void CWidget::OnSwipeTouch() {}
+WEAK void CWidget::Pulsate() {}
+WEAK void CWidget::SetEquippedItem(int32) {}
+WEAK void CWidget::SetSliderRange(float, float) {}
+WEAK void CWidget::SetWidgetValue(float) {}
+WEAK void CWidget::SetWidgetValue2(float, float) {}
+WEAK void CWidget::SetWidgetValue3(float, float, float) {}
+WEAK void CWidget::SetWidgetInfo(char*, float, bool, bool,
+                                 bool, bool, int32) {}
+WEAK void CWidget::SetWidgetInfo2(int32, int32, int32, int32,
+                                  char*, char*) {}
+WEAK void CWidget::Update() {}
+WEAK void CWidget::Visualize() {}
+WEAK CVector2D CWidget::m_vecTouchAnchor[4];
+WEAK double CWidget::m_fElapsedTime;
+
+WEAK CVector2D CTouchInterface::GetTouchPosition(int32) {
+    return g_touchPos.Next();
+}
+WEAK bool CTouchInterface::IsTouchDown(int32) {
+    return g_touchDown;
+}
+
+WEAK bool CHID::Implements(HIDMapping m) {
+    return g_implements[m];
+}
+WEAK bool CHID::IsPressed(HIDMapping m, float* value) {
+    g_pressedCalls++;
+    if (value)
+        *value = g_pressedValue[m];
+    return g_pressed[m];
+}
+
+// CWidgetRegion: not reversed yet, minimal stubs. Strong
+// (not weak): collision_stubs.cpp has weak inert stubs for
+// these symbols and the linker may pick those over weak
+// test doubles, leaving fields uninitialised.
+CWidgetRegion::CWidgetRegion(char const* name,
+                             WidgetPosition const& pos,
+                             int32 flags, HIDMapping mapping)
+    : CWidget(name, pos, (uint32)flags, mapping) {
+    g_regionFlags = flags;
+    g_regionMapping = mapping;
+}
+void CWidgetRegion::Draw() {}
+char const* CWidgetRegion::GetName() { return "Region"; }
+bool CWidgetRegion::IsRegion() { return true; }
+void CWidgetRegion::Update() { g_regionUpdateCount++; }
+
+// ---- weak stubs: external asm-labelled symbols ---------------------
+WEAK void SpriteDrawStub(void* sprite, CRect const& rect,
+                         CRGBA const&)
+    asm("_ZN9CSprite2d4DrawERK5CRectRK5CRGBA");
+WEAK void SpriteDrawStub(void* sprite, CRect const& rect,
+                         CRGBA const&) {
+    if (g_drawCalls < 4) {
+        g_drawSprite[g_drawCalls] = sprite;
+        g_drawRect[g_drawCalls] = rect;
+    }
+    g_drawCalls++;
+}
+struct RsGlobalStubType {
+    uint8 pad00[8];
+    int32 maximumWidth;
+    int32 maximumHeight;
+};
+WEAK RsGlobalStubType RsGlobalStub asm("RsGlobal");
+WEAK int32 MobileSettingsStub[0x400]
+    asm("_ZN14MobileSettings8settingsE");
+
+// ---- fixture --------------------------------------------------------
+// scaleX 200 at width 640: radius = limit * 200
+// (ctor limit 0.275 -> 55; limit 0.45 -> 90).
+static CWidgetRegionSteer* Make() {
+    CWidgetRegionSteer* w = new CWidgetRegionSteer(
+        "tex", WidgetPosition(0.0f, 0.0f, 200.0f, 200.0f));
+    w->m_bEnabled = true;
+    return w;
+}
+
+static void Reset() {
+    std::memset(g_implements, 0, sizeof(g_implements));
+    std::memset(g_pressed, 0, sizeof(g_pressed));
+    std::memset(g_pressedValue, 0, sizeof(g_pressedValue));
+    g_pressedCalls = 0;
+    g_regionUpdateCount = 0;
+    g_baseInitialCount = 0;
+    g_touchDown = false;
+    g_baseTouched = false;
+    g_baseTouchedCalls = 0;
+    g_drawCalls = 0;
+    g_touchPos.Reset();
+    g_inside.Reset();
+    CWidget::m_vecTouchAnchor[0] = CVector2D(100.0f, 100.0f);
+    CWidget::m_fElapsedTime = 0.0;
+    RsGlobalStub.maximumWidth = 640;
+    RsGlobalStub.maximumHeight = 448;
+    MobileSettingsStub[0x3A8 / 4] = 20; // limit 0.45
+}
+
+int main() {
+    // ---- ctor / name ----
+    Reset();
+    CWidgetRegionSteer* w = Make();
+    CHECK(g_regionFlags == 32);
+    CHECK(g_regionMapping == HID_MAPPING_UNKNOWN);
+    CHECK(std::strcmp(g_texName, "hud_analognub") == 0);
+    CHECK(g_texSprite == &w->m_SpriteIndicator);
+    CHECK(g_texForce);
+    CHECK_F(w->m_fTouchLimit, 0.275f);
+    CHECK_F(w->m_vecIndicatorOrigin.x, 0.0f);
+    CHECK_F(w->m_vecIndicatorOrigin.y, 0.0f);
+    CHECK_F(w->m_vecTouchAnchorInternal.x, 0.0f);
+    CHECK_F(w->m_vecTouchAnchorInternal.y, 0.0f);
+    CHECK(std::strcmp(w->GetName(), "Steer") == 0);
+    CHECK(w->IsRegion());
+
+    // ---- ClampInternalTouchAnchor (radius 55) ----
+    Reset();
+    CWidget::m_vecTouchAnchor[0] = CVector2D(10.0f, 1000.0f);
+    w->ClampInternalTouchAnchor();
+    CHECK_F(w->m_vecTouchAnchorInternal.x, 55.0f);
+    CHECK_F(w->m_vecTouchAnchorInternal.y, 393.0f);
+    // quirk: right/top sides are not clamped
+    CWidget::m_vecTouchAnchor[0] = CVector2D(500.0f, -50.0f);
+    w->ClampInternalTouchAnchor();
+    CHECK_F(w->m_vecTouchAnchorInternal.x, 500.0f);
+    CHECK_F(w->m_vecTouchAnchorInternal.y, -50.0f);
+
+    // ---- Update: limit from settings, full alpha ----
+    Reset();
+    g_touchDown = true;
+    g_inside.Push(true);
+    w->m_vecIndicatorOrigin = CVector2D(7.0f, 8.0f);
+    w->Update();
+    CHECK(g_regionUpdateCount == 1);
+    CHECK_F(w->m_fTouchLimit, 0.45f); // 20 / -100 + 0.65
+    CHECK_F(w->m_vecTouchAnchorInternal.x, 100.0f);
+    CHECK_F(w->m_vecTouchAnchorInternal.y, 100.0f);
+    CHECK(w->m_Color.a == 255);
+    CHECK(g_inside.calls == 1);
+    // indicator is not moved by Update (only IsTouched)
+    CHECK_F(w->m_vecIndicatorOrigin.x, 7.0f);
+    CHECK_F(w->m_vecIndicatorOrigin.y, 8.0f);
+
+    // settings extremes: 0 -> 0.65 (radius 130), 40 -> 0.25
+    Reset();
+    MobileSettingsStub[0x3A8 / 4] = 0;
+    CWidget::m_vecTouchAnchor[0] = CVector2D(10.0f, 100.0f);
+    g_inside.Push(false);
+    w->Update();
+    CHECK_F(w->m_fTouchLimit, 0.65f);
+    CHECK_F(w->m_vecTouchAnchorInternal.x, 130.0f);
+    CHECK(w->m_Color.a == 0); // outside: alpha 0
+    Reset();
+    MobileSettingsStub[0x3A8 / 4] = 40;
+    g_inside.Push(false);
+    w->Update();
+    CHECK_F(w->m_fTouchLimit, 0.25f);
+
+    // fade path: inside but not touched down
+    Reset();
+    w->m_Color.a = 200;
+    w->m_fFadeRate = 100.0f;
+    CWidget::m_fElapsedTime = 0.1;
+    g_inside.Push(true);
+    w->Update();
+    CHECK(w->m_Color.a == 190);
+    CHECK(g_inside.calls == 1);
+
+    // fade clamps at 0
+    Reset();
+    w->m_Color.a = 10;
+    w->m_fFadeRate = 1000.0f;
+    CWidget::m_fElapsedTime = 1.0;
+    g_inside.Push(true);
+    w->Update();
+    CHECK(w->m_Color.a == 0);
+
+    // quirk: CoordsAreInsideWidget called twice when the
+    // first full-alpha check fails on it
+    Reset();
+    g_touchDown = true;
+    w->m_Color.a = 200;
+    w->m_fFadeRate = 100.0f;
+    CWidget::m_fElapsedTime = 0.1;
+    g_inside.Push(false);
+    g_inside.Push(true);
+    w->Update();
+    CHECK(g_inside.calls == 2);
+    CHECK(w->m_Color.a == 190);
+
+    // ---- IsTouched: HID path (either mapping suffices) ----
+    Reset();
+    g_implements[HID_MAPPING_VEHICLE_STEER_X] = true;
+    // Y deliberately not implemented (quirk: OR, not AND)
+    g_pressed[HID_MAPPING_VEHICLE_STEER_X] = true;
+    g_pressedValue[HID_MAPPING_VEHICLE_STEER_X] = 0.5f;
+    g_pressedValue[HID_MAPPING_VEHICLE_STEER_Y] = -0.25f;
+    CVector2D coords(0.0f, 0.0f);
+    CHECK(w->IsTouched(&coords));
+    CHECK_F(coords.x, 64.0f);
+    CHECK_F(coords.y, -32.0f);
+    CHECK(g_pressedCalls == 3); // X, Y, then X again (quirk)
+    CHECK(g_baseTouchedCalls == 0);
+    CHECK(w->IsTouched(nullptr));
+
+    // only Y implemented, only Y pressed: 4 IsPressed calls
+    Reset();
+    g_implements[HID_MAPPING_VEHICLE_STEER_Y] = true;
+    g_pressed[HID_MAPPING_VEHICLE_STEER_Y] = true;
+    g_pressedValue[HID_MAPPING_VEHICLE_STEER_X] = 0.25f;
+    g_pressedValue[HID_MAPPING_VEHICLE_STEER_Y] = 0.5f;
+    coords = CVector2D(0.0f, 0.0f);
+    CHECK(w->IsTouched(&coords));
+    CHECK_F(coords.x, 32.0f);
+    CHECK_F(coords.y, 64.0f);
+    CHECK(g_pressedCalls == 4);
+
+    // HID implemented but neither pressed: touch path.
+    // Radius 90, touch dx 180 clamped to 90 -> coords 128.
+    Reset();
+    g_implements[HID_MAPPING_VEHICLE_STEER_X] = true;
+    g_implements[HID_MAPPING_VEHICLE_STEER_Y] = true;
+    g_baseTouched = true;
+    g_touchDown = true;
+    w->m_fTouchLimit = 0.45f;
+    w->m_vecTouchAnchorInternal = CVector2D(100.0f, 100.0f);
+    g_touchPos.Push(280.0f, 100.0f);
+    coords = CVector2D(0.0f, 0.0f);
+    CHECK(w->IsTouched(&coords));
+    CHECK_F(w->m_vecIndicatorOrigin.x, 190.0f);
+    CHECK_F(w->m_vecIndicatorOrigin.y, 100.0f);
+    CHECK_F(coords.x, 128.0f);
+    CHECK_F(coords.y, 0.0f);
+    CHECK(g_baseTouchedCalls == 1);
+
+    // no HID, not touched down: indicator stays, coords
+    // from the stale indicator (quirk)
+    Reset();
+    g_baseTouched = true;
+    w->m_fTouchLimit = 0.45f;
+    w->m_vecTouchAnchorInternal = CVector2D(100.0f, 100.0f);
+    w->m_vecIndicatorOrigin = CVector2D(190.0f, 55.0f);
+    g_touchPos.Push(100.0f, 100.0f);
+    coords = CVector2D(0.0f, 0.0f);
+    CHECK(w->IsTouched(&coords));
+    CHECK_F(w->m_vecIndicatorOrigin.x, 190.0f);
+    CHECK_F(coords.x, 128.0f);
+    CHECK_F(coords.y, -64.0f);
+
+    // within radius, touched down: indicator follows touch
+    Reset();
+    g_touchDown = true;
+    w->m_fTouchLimit = 0.45f;
+    w->m_vecTouchAnchorInternal = CVector2D(100.0f, 100.0f);
+    g_touchPos.Push(145.0f, 100.0f); // dx 45 = radius / 2
+    coords = CVector2D(0.0f, 0.0f);
+    CHECK(!w->IsTouched(&coords)); // base says false
+    CHECK_F(w->m_vecIndicatorOrigin.x, 145.0f);
+    CHECK_F(coords.x, 64.0f);
+
+    // null coords, no HID: straight to base, but the
+    // indicator side effect still happens
+    Reset();
+    g_touchDown = true;
+    w->m_fTouchLimit = 0.45f;
+    w->m_vecTouchAnchorInternal = CVector2D(100.0f, 100.0f);
+    g_touchPos.Push(100.0f, 190.0f);
+    CHECK(!w->IsTouched(nullptr));
+    CHECK(g_baseTouchedCalls == 1);
+    CHECK_F(w->m_vecIndicatorOrigin.y, 190.0f);
+
+    // ---- Draw: gated on virtual IsTouched(nullptr) ----
+    Reset();
+    w->m_Color.a = 128;
+    w->m_fTouchLimit = 0.45f;
+    w->m_vecTouchAnchorInternal = CVector2D(100.0f, 100.0f);
+    w->m_vecIndicatorOrigin = CVector2D(150.0f, 60.0f);
+    g_touchPos.Push(100.0f, 100.0f);
+    w->Draw(); // base IsTouched false: nothing drawn
+    CHECK(g_drawCalls == 0);
+    CHECK(g_baseTouchedCalls == 1);
+
+    Reset();
+    g_baseTouched = true;
+    w->m_Color.a = 0; // alpha check is second (quirk)
+    w->m_fTouchLimit = 0.45f;
+    w->m_vecTouchAnchorInternal = CVector2D(100.0f, 100.0f);
+    g_touchPos.Push(100.0f, 100.0f);
+    w->Draw();
+    CHECK(g_drawCalls == 0);
+    CHECK(g_baseTouchedCalls == 1); // IsTouched still ran
+
+    Reset();
+    g_baseTouched = true;
+    w->m_Color.a = 128;
+    w->m_fTouchLimit = 0.45f;
+    w->m_vecTouchAnchorInternal = CVector2D(100.0f, 100.0f);
+    w->m_vecIndicatorOrigin = CVector2D(150.0f, 60.0f);
+    g_touchPos.Push(100.0f, 100.0f);
+    w->Draw();
+    CHECK(g_drawCalls == 2);
+    CHECK(g_drawSprite[0] == &w->m_Sprite);
+    CHECK_F(g_drawRect[0].left, 10.0f);   // radius 90
+    CHECK_F(g_drawRect[0].top, 190.0f);
+    CHECK_F(g_drawRect[0].right, 190.0f);
+    CHECK_F(g_drawRect[0].bottom, 10.0f);
+    CHECK(g_drawSprite[1] == &w->m_SpriteIndicator);
+    CHECK_F(g_drawRect[1].left, 120.0f);  // nub radius 30
+    CHECK_F(g_drawRect[1].top, 90.0f);
+    CHECK_F(g_drawRect[1].right, 180.0f);
+    CHECK_F(g_drawRect[1].bottom, 30.0f);
+
+    // ---- OnInitialTouch (radius 55 at ctor limit) ----
+    Reset();
+    w->m_fTouchLimit = 0.275f;
+    CWidget::m_vecTouchAnchor[0] = CVector2D(10.0f, 1000.0f);
+    w->OnInitialTouch();
+    CHECK(g_baseInitialCount == 1);
+    CHECK_F(w->m_vecTouchAnchorInternal.x, 55.0f);
+    CHECK_F(w->m_vecTouchAnchorInternal.y, 393.0f);
+    CHECK_F(w->m_vecIndicatorOrigin.x, 55.0f);
+    CHECK_F(w->m_vecIndicatorOrigin.y, 393.0f);
+
+    delete w;
+    if (failures) {
+        std::printf("%d failures\n", failures);
+        return 1;
+    }
+    std::printf("all tests passed\n");
+    return 0;
+}
