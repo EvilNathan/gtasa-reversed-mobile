@@ -7717,8 +7717,6 @@ extern "C" __attribute__((weak)) void* stub_usb__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_usb__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_ebd_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_ebd__0(void*,void*,void*,void*,void*,void*) asm("_ZN25CTaskComplexGetOnBoatSeatC1EP8CVehicle");
-extern "C" __attribute__((weak)) void* stub_ebd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_stl_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_stl__0(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskSimpleSetPedAsAutoDriverC1EP8CVehicle");
@@ -8478,3 +8476,5 @@ extern "C" __attribute__((weak)) void* stub_stk__0(void*,void*,void*,void*,void*
 // Weak externals for stub_ikla_ batch (not yet reversed).
 
 // Weak externals for stub_ciw_ batch (not yet reversed).
+
+// Weak externals for stub_gobs_ batch (not yet reversed).

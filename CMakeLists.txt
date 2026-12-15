@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexGetOnBoatSeat.cpp
     source/game/Task/TaskComplexInWater.cpp
     source/game/Task/TaskSimpleIKLookAt.cpp
     source/game/Task/TaskComplexWaitForBus.cpp
@@ -472,6 +473,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_get_on_boat_seat tests/test_task_complex_get_on_boat_seat.cpp)
+    target_link_libraries(test_task_complex_get_on_boat_seat PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_get_on_boat_seat COMMAND test_task_complex_get_on_boat_seat)
     add_executable(test_task_complex_in_water tests/test_task_complex_in_water.cpp)
     target_link_libraries(test_task_complex_in_water PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_in_water COMMAND test_task_complex_in_water)
