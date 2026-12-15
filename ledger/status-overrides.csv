@@ -10448,3 +10448,13 @@ _ZN13CWidgetRegion9DrawFrameEf5CRectf,reversed,source/game/HUD/WidgetRegion.cpp;
 _ZN13CWidgetRegionD0Ev,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x380260; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
 _ZN13CWidgetRegion7GetNameEv,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x380284; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
 _ZN13CWidgetRegion8IsRegionEv,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x380290; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
+_ZN19CWidgetRegionSprintC1EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x383514; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
+_ZN19CWidgetRegionSprintC2EPKcRK14WidgetPosition,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x383514; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
+_ZN19CWidgetRegionSprint6UpdateEv,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x3835B0; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
+_ZN19CWidgetRegionSprint14OnInitialTouchEv,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x383774; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
+_ZN19CWidgetRegionSprint9IsTouchedEP9CVector2D,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x38379C; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
+_ZN19CWidgetRegionSprint14IsDoubleTappedEv,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x3837E0; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
+_ZN19CWidgetRegionSprint4DrawEv,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x38381C; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
+_ZN19CWidgetRegionSprintD2Ev,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x3839FC; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
+_ZN19CWidgetRegionSprintD0Ev,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x383A40; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending
+_ZN19CWidgetRegionSprint7GetNameEv,reversed,source/game/HUD/WidgetRegionSprint.cpp; arm64 disasm 0x383A8C; widget region sprint; sprint touch region per disasm; host tests pass; device A/B pending

@@ -4349,8 +4349,6 @@ extern "C" __attribute__((weak)) void* stub_ti_37(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ti_37(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_38(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetHorseResultsC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_38(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_39(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetRegionSprintC1EPKcRK14WidgetPosition");
-extern "C" __attribute__((weak)) void* stub_ti_39(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_40(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetRouletteSpinC1Ev");
 extern "C" __attribute__((weak)) void* stub_ti_40(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_41(void*,void*,void*,void*,void*,void*) asm("_ZN20CWidgetButtonVCShootC1EPKcRK14WidgetPosition");
@@ -8488,3 +8486,5 @@ extern "C" __attribute__((weak)) void* stub_cor__1(void*,void*,void*,void*,void*
 // Weak externals for stub_wls_ batch (not yet reversed).
 
 // Weak externals for stub_wreg_ batch (not yet reversed).
+
+// Weak externals for stub_wrspr_ batch (not yet reversed).
