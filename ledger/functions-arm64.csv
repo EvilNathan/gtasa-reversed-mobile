@@ -7360,12 +7360,12 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x4474F4,40,_ZN17CEventChatPartnerD2Ev,CEventChatPartner::~CEventChatPartner(),CEventChatPartner,Events,game,unmapped,,Event/Events.cpp,
 0x44751C,136,_ZN17CEventChatPartnerD0Ev,CEventChatPartner::~CEventChatPartner(),CEventChatPartner,Events,game,unmapped,,Event/Events.cpp,
 0x4475A4,60,_ZNK17CEventChatPartner10AffectsPedEP4CPed,CEventChatPartner::AffectsPed(CPed*) const,CEventChatPartner,Events,game,unmapped,,Event/Events.cpp,
-0x4475E0,60,_ZN13CEventSexyPedC1EP4CPed,CEventSexyPed::CEventSexyPed(CPed*),CEventSexyPed,Events,game,unmapped,,Event/Events.cpp,
-0x4475E0,60,_ZN13CEventSexyPedC2EP4CPed,CEventSexyPed::CEventSexyPed(CPed*),CEventSexyPed,Events,game,unmapped,,Event/Events.cpp,
-0x44761C,40,_ZN13CEventSexyPedD1Ev,CEventSexyPed::~CEventSexyPed(),CEventSexyPed,Events,game,unmapped,,Event/Events.cpp,
-0x44761C,40,_ZN13CEventSexyPedD2Ev,CEventSexyPed::~CEventSexyPed(),CEventSexyPed,Events,game,unmapped,,Event/Events.cpp,
-0x447644,136,_ZN13CEventSexyPedD0Ev,CEventSexyPed::~CEventSexyPed(),CEventSexyPed,Events,game,unmapped,,Event/Events.cpp,
-0x4476CC,332,_ZNK13CEventSexyPed10AffectsPedEP4CPed,CEventSexyPed::AffectsPed(CPed*) const,CEventSexyPed,Events,game,unmapped,,Event/Events.cpp,
+0x4475E0,60,_ZN13CEventSexyPedC1EP4CPed,CEventSexyPed::CEventSexyPed(CPed*),CEventSexyPed,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x4475E0; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+0x4475E0,60,_ZN13CEventSexyPedC2EP4CPed,CEventSexyPed::CEventSexyPed(CPed*),CEventSexyPed,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x4475E0; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+0x44761C,40,_ZN13CEventSexyPedD1Ev,CEventSexyPed::~CEventSexyPed(),CEventSexyPed,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44761C; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+0x44761C,40,_ZN13CEventSexyPedD2Ev,CEventSexyPed::~CEventSexyPed(),CEventSexyPed,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44761C; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+0x447644,136,_ZN13CEventSexyPedD0Ev,CEventSexyPed::~CEventSexyPed(),CEventSexyPed,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x447644; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+0x4476CC,332,_ZNK13CEventSexyPed10AffectsPedEP4CPed,CEventSexyPed::AffectsPed(CPed*) const,CEventSexyPed,Events,game,reversed,,Event/Events.cpp,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x4476CC; EventSexyPed quirks per worker report; host tests pass; device A/B pending
 0x447818,52,_ZN17CEventSexyVehicleC1EP8CVehicle,CEventSexyVehicle::CEventSexyVehicle(CVehicle*),CEventSexyVehicle,Events,game,unmapped,,Event/Events.cpp,
 0x447818,52,_ZN17CEventSexyVehicleC2EP8CVehicle,CEventSexyVehicle::CEventSexyVehicle(CVehicle*),CEventSexyVehicle,Events,game,unmapped,,Event/Events.cpp,
 0x44784C,40,_ZN17CEventSexyVehicleD1Ev,CEventSexyVehicle::~CEventSexyVehicle(),CEventSexyVehicle,Events,game,unmapped,,Event/Events.cpp,
@@ -7707,11 +7707,11 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x44D844,8,_ZNK17CEventChatPartner16GetEventPriorityEv,CEventChatPartner::GetEventPriority() const,CEventChatPartner,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44D84C,8,_ZNK17CEventChatPartner11GetLifeTimeEv,CEventChatPartner::GetLifeTime() const,CEventChatPartner,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44D854,208,_ZNK17CEventChatPartner5CloneEv,CEventChatPartner::Clone() const,CEventChatPartner,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44D924,8,_ZNK13CEventSexyPed12GetEventTypeEv,CEventSexyPed::GetEventType() const,CEventSexyPed,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44D92C,8,_ZNK13CEventSexyPed16GetEventPriorityEv,CEventSexyPed::GetEventPriority() const,CEventSexyPed,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44D934,8,_ZNK13CEventSexyPed11GetLifeTimeEv,CEventSexyPed::GetLifeTime() const,CEventSexyPed,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44D93C,8,_ZNK13CEventSexyPed15GetSourceEntityEv,CEventSexyPed::GetSourceEntity() const,CEventSexyPed,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
-0x44D944,208,_ZNK13CEventSexyPed13CloneEditableEv,CEventSexyPed::CloneEditable() const,CEventSexyPed,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
+0x44D924,8,_ZNK13CEventSexyPed12GetEventTypeEv,CEventSexyPed::GetEventType() const,CEventSexyPed,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D924; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+0x44D92C,8,_ZNK13CEventSexyPed16GetEventPriorityEv,CEventSexyPed::GetEventPriority() const,CEventSexyPed,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D92C; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+0x44D934,8,_ZNK13CEventSexyPed11GetLifeTimeEv,CEventSexyPed::GetLifeTime() const,CEventSexyPed,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D934; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+0x44D93C,8,_ZNK13CEventSexyPed15GetSourceEntityEv,CEventSexyPed::GetSourceEntity() const,CEventSexyPed,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D93C; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+0x44D944,208,_ZNK13CEventSexyPed13CloneEditableEv,CEventSexyPed::CloneEditable() const,CEventSexyPed,Events,game,reversed,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D944; EventSexyPed quirks per worker report; host tests pass; device A/B pending
 0x44DA14,8,_ZNK17CEventSexyVehicle12GetEventTypeEv,CEventSexyVehicle::GetEventType() const,CEventSexyVehicle,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44DA1C,8,_ZNK17CEventSexyVehicle16GetEventPriorityEv,CEventSexyVehicle::GetEventPriority() const,CEventSexyVehicle,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,
 0x44DA24,8,_ZNK17CEventSexyVehicle11GetLifeTimeEv,CEventSexyVehicle::GetLifeTime() const,CEventSexyVehicle,Events,game,unmapped,,AndNSight/C:/Projects/GTASANew/Code/Event/Events.h,

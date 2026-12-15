@@ -9812,3 +9812,14 @@ _ZNK29CEventPotentialWalkIntoObject12GetEventTypeEv,reversed,source/game/Events/
 _ZNK29CEventPotentialWalkIntoObject16GetEventPriorityEv,reversed,source/game/Events/EventPotentialWalkIntoObject.cpp; arm64 disasm 0x44D2CC; PotentialWalkIntoObject quirks per worker report; host tests pass; device A/B pending
 _ZNK29CEventPotentialWalkIntoObject11GetLifeTimeEv,reversed,source/game/Events/EventPotentialWalkIntoObject.cpp; arm64 disasm 0x44D2D4; PotentialWalkIntoObject quirks per worker report; host tests pass; device A/B pending
 _ZNK29CEventPotentialWalkIntoObject13CloneEditableEv,reversed,source/game/Events/EventPotentialWalkIntoObject.cpp; arm64 disasm 0x44D2DC; PotentialWalkIntoObject quirks per worker report; host tests pass; device A/B pending
+_ZN13CEventSexyPedC1EP4CPed,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x4475E0; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZN13CEventSexyPedC2EP4CPed,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x4475E0; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZN13CEventSexyPedD1Ev,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44761C; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZN13CEventSexyPedD2Ev,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44761C; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZN13CEventSexyPedD0Ev,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x447644; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventSexyPed10AffectsPedEP4CPed,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x4476CC; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventSexyPed12GetEventTypeEv,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D924; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventSexyPed16GetEventPriorityEv,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D92C; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventSexyPed11GetLifeTimeEv,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D934; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventSexyPed15GetSourceEntityEv,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D93C; EventSexyPed quirks per worker report; host tests pass; device A/B pending
+_ZNK13CEventSexyPed13CloneEditableEv,reversed,source/game/Events/EventSexyPed.cpp; arm64 disasm 0x44D944; EventSexyPed quirks per worker report; host tests pass; device A/B pending
