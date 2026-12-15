@@ -9142,3 +9142,15 @@ _ZN25CTaskComplexReactToAttack18CreateFirstSubTaskEP4CPed,reversed,source/game/T
 _ZN25CTaskComplexReactToAttack14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexReactToAttack.cpp; arm64 disasm 0x5E2F70; ReactToAttack quirks per worker report; host tests pass; device A/B pending
 _ZNK25CTaskComplexReactToAttack5CloneEv,reversed,source/game/Task/TaskComplexReactToAttack.cpp; arm64 disasm 0x5EE870; ReactToAttack quirks per worker report; host tests pass; device A/B pending
 _ZNK25CTaskComplexReactToAttack11GetTaskTypeEv,reversed,source/game/Task/TaskComplexReactToAttack.cpp; arm64 disasm 0x5EE8F4; ReactToAttack quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexRoadRageC1EP4CPed,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EBAE4; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexRoadRageC2EP4CPed,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EBAE4; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexRoadRageD1Ev,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EBB34; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexRoadRageD2Ev,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EBB34; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexRoadRageD0Ev,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EBB74; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexRoadRage13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EBBBC; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexRoadRage18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EBBCC; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZNK20CTaskComplexRoadRage13CreateSubTaskEiP4CPed,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EBD1C; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexRoadRage17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EBFC4; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexRoadRage14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EC0D8; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZNK20CTaskComplexRoadRage5CloneEv,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EF330; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
+_ZNK20CTaskComplexRoadRage11GetTaskTypeEv,reversed,source/game/Task/TaskComplexRoadRage.cpp; arm64 disasm 0x5EF388; RoadRage type 1031 quirks per worker report; host tests pass; device A/B pending
