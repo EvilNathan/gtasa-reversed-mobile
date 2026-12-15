@@ -10142,3 +10142,14 @@ _ZN16CTaskSimpleTired13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/
 _ZNK16CTaskSimpleTired5CloneEv,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5FB10C; Tired quirks per worker report; host tests pass; device A/B pending
 _ZNK16CTaskSimpleTired11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5FB160; Tired quirks per worker report; host tests pass; device A/B pending
 _ZN16CTaskSimpleTired9SerializeEv,reversed,source/game/Task/TaskSimpleTired.cpp; arm64 disasm 0x5FB168; Tired quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexHitResponseC1Ei,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5F2D00; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexHitResponseC2Ei,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5F2D00; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexHitResponseD1Ev,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5F2D38; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexHitResponseD2Ev,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5F2D38; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexHitResponseD0Ev,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5F2D3C; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexHitResponse17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5F2D60; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexHitResponse18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5F2D68; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexHitResponse14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5F2E90; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZNK23CTaskComplexHitResponse5CloneEv,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5FBC10; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZNK23CTaskComplexHitResponse11GetTaskTypeEv,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5FBC58; HitResponse quirks per worker report; host tests pass; device A/B pending
+_ZN23CTaskComplexHitResponse9SerializeEv,reversed,source/game/Task/TaskComplexHitResponse.cpp; arm64 disasm 0x5FBC60; HitResponse quirks per worker report; host tests pass; device A/B pending
