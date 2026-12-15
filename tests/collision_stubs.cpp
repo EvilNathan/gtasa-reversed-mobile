@@ -6441,12 +6441,6 @@ extern "C" __attribute__((weak)) void* stub_game__95(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_game__95(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__96(void*,void*,void*,void*,void*,void*) asm("_ZN22WaterCreatureManager_c6UpdateEf");
 extern "C" __attribute__((weak)) void* stub_game__96(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__97(void*,void*,void*,void*,void*,void*) asm("_ZN23CCustomBuildingRenderer10InitialiseEv");
-extern "C" __attribute__((weak)) void* stub_game__97(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__98(void*,void*,void*,void*,void*,void*) asm("_ZN23CCustomBuildingRenderer6UpdateEv");
-extern "C" __attribute__((weak)) void* stub_game__98(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__99(void*,void*,void*,void*,void*,void*) asm("_ZN23CCustomBuildingRenderer8ShutdownEv");
-extern "C" __attribute__((weak)) void* stub_game__99(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__100(void*,void*,void*,void*,void*,void*) asm("_ZN24CInformFriendsEventQueue5FlushEv");
 extern "C" __attribute__((weak)) void* stub_game__100(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__101(void*,void*,void*,void*,void*,void*) asm("_ZN25CPedToPlayerConversations5ClearEv");
@@ -8049,3 +8043,5 @@ extern "C" __attribute__((weak)) void* stub_ausc__3(void*,void*,void*,void*,void
 // Weak externals for stub_wif_ batch (not yet reversed).
 
 // Weak externals for stub_wrss_ batch (not yet reversed).
+
+// Weak externals for stub_cbr_ batch (not yet reversed).
