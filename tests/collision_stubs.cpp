@@ -4311,8 +4311,6 @@ extern "C" __attribute__((weak)) void* stub_ti_10(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ti_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_13(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetRacingC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_13(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_14(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetRegionC1EPKcRK14WidgetPositioni10HIDMapping");
-extern "C" __attribute__((weak)) void* stub_ti_14(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_15(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetReplayC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_15(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_16(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetHelpTextC1EPKcRK14WidgetPosition");
@@ -7063,14 +7061,6 @@ extern "C" __attribute__((weak)) void* stub_mp3d__16(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_mp3d__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wrl_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wrl__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetRegion4DrawEv");
-extern "C" __attribute__((weak)) void* stub_wrl__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wrl__1(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetRegion6UpdateEv");
-extern "C" __attribute__((weak)) void* stub_wrl__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wrl__2(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetRegion8IsRegionEv");
-extern "C" __attribute__((weak)) void* stub_wrl__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wrl__3(void*,void*,void*,void*,void*,void*) asm("_ZN13CWidgetRegionC2EPKcRK14WidgetPositioni10HIDMapping");
-extern "C" __attribute__((weak)) void* stub_wrl__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wrl__4(void*,void*,void*,void*,void*,void*) asm("_ZN7CWidget18m_pPinchZoomWidgetE");
 extern "C" __attribute__((weak)) void* stub_wrl__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -8264,8 +8254,6 @@ extern "C" __attribute__((weak)) void* stub_pchat2__100(void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pchat2__100(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__101(void*,void*,void*,void*,void*,void*) asm("_ZTI15CTaskSimpleGoTo");
 extern "C" __attribute__((weak)) void* stub_pchat2__101(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__102(void*,void*,void*,void*,void*,void*) asm("_ZTI13CWidgetRegion");
-extern "C" __attribute__((weak)) void* stub_pchat2__102(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__103(void*,void*,void*,void*,void*,void*) asm("_ZTV14CAEAudioEntity");
 extern "C" __attribute__((weak)) void* stub_pchat2__103(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__104(void*,void*,void*,void*,void*,void*) asm("_ZTV18CAEFireAudioEntity");
@@ -8368,8 +8356,6 @@ extern "C" __attribute__((weak)) void* stub_pchat2__152(void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pchat2__152(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) asm("_ZTV15CVehicleScanner");
 extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__154(void*,void*,void*,void*,void*,void*) asm("_ZTV13CWidgetRegion");
-extern "C" __attribute__((weak)) void* stub_pchat2__154(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_pchat3_ batch (not yet reversed).
 
@@ -8500,3 +8486,5 @@ extern "C" __attribute__((weak)) void* stub_cor__1(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_cor__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wls_ batch (not yet reversed).
+
+// Weak externals for stub_wreg_ batch (not yet reversed).

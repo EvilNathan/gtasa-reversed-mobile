@@ -10438,3 +10438,13 @@ _ZN15CWidgetListShop11AssignImageEi,reversed,source/game/HUD/WidgetListShop.cpp;
 _ZN15CWidgetListShop7AddItemEPKcS1_,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37BC58; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
 _ZN15CWidgetListShopD0Ev,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37BCCC; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
 _ZN15CWidgetListShop7GetNameEv,reversed,source/game/HUD/WidgetListShop.cpp; arm64 disasm 0x37BD20; widget list shop; shop list draw/update per disasm; host tests pass; device A/B pending
+_ZN13CWidgetRegionC1EPKcRK14WidgetPositioni10HIDMapping,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x37FED4; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
+_ZN13CWidgetRegionC2EPKcRK14WidgetPositioni10HIDMapping,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x37FED4; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
+_ZN13CWidgetRegion6UpdateEv,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x37FF04; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
+_ZN13CWidgetRegion4DrawEv,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x37FF08; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
+_ZN13CWidgetRegion8StretchXEf,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x37FF30; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
+_ZN13CWidgetRegion8StretchYEf,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x37FF5C; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
+_ZN13CWidgetRegion9DrawFrameEf5CRectf,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x37FF88; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
+_ZN13CWidgetRegionD0Ev,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x380260; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
+_ZN13CWidgetRegion7GetNameEv,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x380284; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
+_ZN13CWidgetRegion8IsRegionEv,reversed,source/game/HUD/WidgetRegion.cpp; arm64 disasm 0x380290; widget region; touch region update/draw per disasm; host tests pass; device A/B pending
