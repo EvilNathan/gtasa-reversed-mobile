@@ -9735,3 +9735,14 @@ _ZN5CTask9IsTaskPtrEPv,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D7350
 _ZN5CTask10IsGoToTaskEPKS_,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D73C4; CTask base quirks per worker report; host tests pass; device A/B pending
 _ZN5CTasknwEm,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D7414; CTask base quirks per worker report; host tests pass; device A/B pending
 _ZN5CTaskdlEPv,reversed,source/game/Task/Task.cpp; arm64 disasm 0x5D7498; CTask base quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart10InitialiseEv,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x3ECD00; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart23AddHospitalRestartPointERK7CVectorfi,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x3ECDE0; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart21AddPoliceRestartPointERK7CVectorfi,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x3ECE38; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart31FindClosestHospitalRestartPointE7CVectorPS0_Pf,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x3ECE90; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart29FindClosestPoliceRestartPointE7CVectorPS0_Pf,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x3ED0B4; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart19OverrideNextRestartERK7CVectorf,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x3ED2D8; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart21CancelOverrideRestartEv,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x3ED310; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart35SetRespawnPointForDurationOfMissionE7CVector,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x3ED320; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart37ClearRespawnPointForDurationOfMissionEv,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x3ED344; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart4SaveEv,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x57F5A8; Restart quirks per worker report; host tests pass; device A/B pending
+_ZN8CRestart4LoadEv,reversed,source/game/Control/Restart.cpp; arm64 disasm 0x57F930; Restart quirks per worker report; host tests pass; device A/B pending
