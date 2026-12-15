@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/PPTriPlantBuffer.cpp
     source/game/HUD/WidgetWager.cpp
     source/game/HUD/WidgetThumbCircle.cpp
     source/game/HUD/WidgetRegionSteer.cpp
@@ -498,6 +499,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_pp_tri_plant_buffer tests/test_pp_tri_plant_buffer.cpp)
+    target_link_libraries(test_pp_tri_plant_buffer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_pp_tri_plant_buffer COMMAND test_pp_tri_plant_buffer)
     add_executable(test_widget_wager tests/test_widget_wager.cpp)
     target_link_libraries(test_widget_wager PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_widget_wager COMMAND test_widget_wager)

@@ -10488,3 +10488,13 @@ _ZN12CWidgetWager14SetWidgetInfo2EiiiiPcS0_,reversed,source/game/HUD/WidgetWager
 _ZN12CWidgetWagerD0Ev,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x38A8BC; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
 _ZN12CWidgetWager7GetNameEv,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x38A8E0; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
 _ZN12CWidgetWager14SetWidgetValueEf,reversed,source/game/HUD/WidgetWager.cpp; arm64 disasm 0x38A8EC; widget wager; wager widget update/draw per disasm; host tests pass; device A/B pending
+_ZN17CPPTriPlantBuffer27ChangeCurrentPlantModelsSetEi,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38EBA8; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
+_ZN17CPPTriPlantBuffer16GetPPTriPlantPtrEi,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38EC2C; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
+_ZN17CPPTriPlantBuffer19IncreaseBufferIndexEii,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38ECBC; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
+_ZN17CPPTriPlantBuffer5FlushEv,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38EDD0; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
+_ZN17CPPTriPlantBuffer17SetPlantModelsTabEjPP8RpAtomic,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38EE78; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
+_ZN17CPPTriPlantBuffer17GetPlantModelsTabEj,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38EEBC; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
+_ZN17CPPTriPlantBufferC1Ev,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38F308; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
+_ZN17CPPTriPlantBufferC2Ev,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38F308; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
+_ZN17CPPTriPlantBufferD1Ev,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38F320; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
+_ZN17CPPTriPlantBufferD2Ev,reversed,source/game/Renderer/PPTriPlantBuffer.cpp; arm64 disasm 0x38F320; tri-plant buffer; plant triangle buffer per disasm; host tests pass; device A/B pending
