@@ -9226,3 +9226,15 @@ _ZNK28CTaskComplexHitByGunResponse5CloneEv,reversed,source/game/Task/TaskComplex
 _ZNK28CTaskComplexHitByGunResponse11GetTaskTypeEv,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5FBD7C; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
 _ZN28CTaskComplexHitByGunResponse13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5FBD84; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
 _ZN28CTaskComplexHitByGunResponse9SerializeEv,reversed,source/game/Task/TaskComplexHitByGunResponse.cpp; arm64 disasm 0x5FBDA8; HitByGunResponse quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleIKChain8BlendOutEi,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F6FA0; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleIKChainC1EPci5RwV3diP7CEntityiS1_fii,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F6FFC; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleIKChainC2EPci5RwV3diP7CEntityiS1_fii,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F6FFC; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleIKChainD1Ev,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F70E4; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleIKChainD2Ev,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F70E4; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleIKChainD0Ev,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F7138; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZNK18CTaskSimpleIKChain5CloneEv,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F7194; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleIKChain13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F72B4; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleIKChain13CreateIKChainEP4CPed,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F7314; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleIKChain10GetIKChainEv,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F7390; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZN18CTaskSimpleIKChain10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F7398; IKChain quirks per worker report; host tests pass; device A/B pending
+_ZNK18CTaskSimpleIKChain11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleIKChain.cpp; arm64 disasm 0x5F9FF8; IKChain quirks per worker report; host tests pass; device A/B pending
