@@ -7869,8 +7869,6 @@ extern "C" __attribute__((weak)) void* stub_usb__0(void*,void*,void*,void*,void*
 // Weak externals for stub_ebd_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_ebd__0(void*,void*,void*,void*,void*,void*) asm("_ZN25CTaskComplexGetOnBoatSeatC1EP8CVehicle");
 extern "C" __attribute__((weak)) void* stub_ebd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ebd__1(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskComplexGoToBoatSteeringWheelC1EP8CVehicle");
-extern "C" __attribute__((weak)) void* stub_ebd__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_stl_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_stl__0(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskSimpleSetPedAsAutoDriverC1EP8CVehicle");
@@ -7887,3 +7885,5 @@ extern "C" __attribute__((weak)) void* stub_stl__0(void*,void*,void*,void*,void*
 // Weak externals for stub_wfd_ batch (not yet reversed).
 
 // Weak externals for stub_csbdosu_ batch (not yet reversed).
+
+// Weak externals for stub_gtbsw_ batch (not yet reversed).
