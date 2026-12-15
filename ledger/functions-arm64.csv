@@ -16474,21 +16474,21 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x66D210,104,_ZN5CData4LoadEjyPjh,"CData::Load(unsigned int, unsigned long long, unsigned int*, unsigned char)",CData,Game/Other,game,unmapped,,Text/text.cpp,
 0x66D278,48,_ZN5CData6UnloadEv,CData::Unload(),CData,Game/Other,game,unmapped,,Text/text.cpp,
 0x66D2A8,188,_ZN19CMissionTextOffsets4LoadEjyPji,"CMissionTextOffsets::Load(unsigned int, unsigned long long, unsigned int*, int)",CMissionTextOffsets,Game/Other,game,unmapped,,Text/text.cpp,
-0x66D364,188,_ZN5CText12GetUpperCaseEt,CText::GetUpperCase(unsigned short),CText,HUD/UI,game,unmapped,,Text/text.cpp,
+0x66D364,188,_ZN5CText12GetUpperCaseEt,CText::GetUpperCase(unsigned short),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66D364; CText quirks per worker report; host tests pass; device A/B pending
 0x66D420,264,_Z14GxtCharToAsciiPth,"GxtCharToAscii(unsigned short*, unsigned char)",,Game/Other,game,unmapped,,Text/text.cpp,
 0x66D528,112,_Z25GxtCharToAsciiForSaveLoadPt,GxtCharToAsciiForSaveLoad(unsigned short*),,Game/Other,game,unmapped,,Text/text.cpp,
 0x66D598,32,_Z8TextCopyPtPKt,"TextCopy(unsigned short*, unsigned short const*)",,Game/Other,game,unmapped,,Text/text.cpp,
-0x66D5B8,60,_ZN5CText15ReadChunkHeaderEP11ChunkHeaderyPjh,"CText::ReadChunkHeader(ChunkHeader*, unsigned long long, unsigned int*, unsigned char)",CText,HUD/UI,game,unmapped,,Text/text.cpp,
-0x66D5F4,1308,_ZN5CText4LoadEh,CText::Load(unsigned char),CText,HUD/UI,game,unmapped,,Text/text.cpp,
-0x66DB10,140,_ZN5CText6UnloadEh,CText::Unload(unsigned char),CText,HUD/UI,game,unmapped,,Text/text.cpp,
-0x66DB9C,384,_ZN5CText3GetEPKc,CText::Get(char const*),CText,HUD/UI,game,unmapped,,Text/text.cpp,
-0x66DD1C,696,_ZN5CText19LoadMissionPackTextEv,CText::LoadMissionPackText(),CText,HUD/UI,game,unmapped,,Text/text.cpp,
-0x66DFD4,16,_ZN5CText26GetNameOfLoadedMissionTextEPc,CText::GetNameOfLoadedMissionText(char*),CText,HUD/UI,game,unmapped,,Text/text.cpp,
-0x66DFE4,1104,_ZN5CText15LoadMissionTextEPc,CText::LoadMissionText(char*),CText,HUD/UI,game,unmapped,,Text/text.cpp,
-0x66E434,80,_ZN5CTextC1Ev,CText::CText(),CText,HUD/UI,game,unmapped,,Text/text.cpp,
-0x66E434,80,_ZN5CTextC2Ev,CText::CText(),CText,HUD/UI,game,unmapped,,Text/text.cpp,
-0x66E484,108,_ZN5CTextD1Ev,CText::~CText(),CText,HUD/UI,game,unmapped,,Text/text.cpp,
-0x66E484,108,_ZN5CTextD2Ev,CText::~CText(),CText,HUD/UI,game,unmapped,,Text/text.cpp,
+0x66D5B8,60,_ZN5CText15ReadChunkHeaderEP11ChunkHeaderyPjh,"CText::ReadChunkHeader(ChunkHeader*, unsigned long long, unsigned int*, unsigned char)",CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66D5B8; CText quirks per worker report; host tests pass; device A/B pending
+0x66D5F4,1308,_ZN5CText4LoadEh,CText::Load(unsigned char),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66D5F4; CText quirks per worker report; host tests pass; device A/B pending
+0x66DB10,140,_ZN5CText6UnloadEh,CText::Unload(unsigned char),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66DB10; CText quirks per worker report; host tests pass; device A/B pending
+0x66DB9C,384,_ZN5CText3GetEPKc,CText::Get(char const*),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66DB9C; CText quirks per worker report; host tests pass; device A/B pending
+0x66DD1C,696,_ZN5CText19LoadMissionPackTextEv,CText::LoadMissionPackText(),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66DD1C; CText quirks per worker report; host tests pass; device A/B pending
+0x66DFD4,16,_ZN5CText26GetNameOfLoadedMissionTextEPc,CText::GetNameOfLoadedMissionText(char*),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66DFD4; CText quirks per worker report; host tests pass; device A/B pending
+0x66DFE4,1104,_ZN5CText15LoadMissionTextEPc,CText::LoadMissionText(char*),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66DFE4; CText quirks per worker report; host tests pass; device A/B pending
+0x66E434,80,_ZN5CTextC1Ev,CText::CText(),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66E434; CText quirks per worker report; host tests pass; device A/B pending
+0x66E434,80,_ZN5CTextC2Ev,CText::CText(),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66E434; CText quirks per worker report; host tests pass; device A/B pending
+0x66E484,108,_ZN5CTextD1Ev,CText::~CText(),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66E484; CText quirks per worker report; host tests pass; device A/B pending
+0x66E484,108,_ZN5CTextD2Ev,CText::~CText(),CText,HUD/UI,game,reversed,,Text/text.cpp,source/game/Core/Text.cpp; arm64 disasm 0x66E484; CText quirks per worker report; host tests pass; device A/B pending
 0x66E4F0,16,_Z24GetCurrentAtomicObjectCBP8RwObjectPv,"GetCurrentAtomicObjectCB(RwObject*, void*)",,Vehicle,game,unmapped,,Vehicles/Automobile.cpp,
 0x66E500,2004,_ZN11CAutomobileC1Eihh,"CAutomobile::CAutomobile(int, unsigned char, unsigned char)",CAutomobile,Vehicle,game,reversed,,Vehicles/Automobile.cpp,"source/game/Vehicles/Automobile.cpp; arm64 disasm 0x66E500; quirks kept (ctor virtual SetModelIndex, GetJackedCounter=500, pitch radians vs roll degrees); host tests pass; device A/B pending"
 0x66E500,2004,_ZN11CAutomobileC2Eihh,"CAutomobile::CAutomobile(int, unsigned char, unsigned char)",CAutomobile,Vehicle,game,reversed,,Vehicles/Automobile.cpp,"source/game/Vehicles/Automobile.cpp; arm64 disasm 0x66E500; quirks kept (ctor virtual SetModelIndex, GetJackedCounter=500, pitch radians vs roll degrees); host tests pass; device A/B pending"

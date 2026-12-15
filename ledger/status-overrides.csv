@@ -9610,3 +9610,15 @@ _ZN27CTaskComplexExtinguishFires14ControlSubTaskEP4CPed,reversed,source/game/Tas
 _ZNK27CTaskComplexExtinguishFires5CloneEv,reversed,source/game/Task/TaskComplexExtinguishFires.cpp; arm64 disasm 0x6670A4; ExtinguishFires quirks per worker report; host tests pass; device A/B pending
 _ZNK27CTaskComplexExtinguishFires11GetTaskTypeEv,reversed,source/game/Task/TaskComplexExtinguishFires.cpp; arm64 disasm 0x6670E4; ExtinguishFires quirks per worker report; host tests pass; device A/B pending
 _ZN27CTaskComplexExtinguishFires9SerializeEv,reversed,source/game/Task/TaskComplexExtinguishFires.cpp; arm64 disasm 0x6670EC; ExtinguishFires quirks per worker report; host tests pass; device A/B pending
+_ZN5CText12GetUpperCaseEt,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66D364; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CText15ReadChunkHeaderEP11ChunkHeaderyPjh,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66D5B8; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CText4LoadEh,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66D5F4; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CText6UnloadEh,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66DB10; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CText3GetEPKc,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66DB9C; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CText19LoadMissionPackTextEv,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66DD1C; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CText26GetNameOfLoadedMissionTextEPc,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66DFD4; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CText15LoadMissionTextEPc,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66DFE4; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CTextC1Ev,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66E434; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CTextC2Ev,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66E434; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CTextD1Ev,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66E484; CText quirks per worker report; host tests pass; device A/B pending
+_ZN5CTextD2Ev,reversed,source/game/Core/Text.cpp; arm64 disasm 0x66E484; CText quirks per worker report; host tests pass; device A/B pending

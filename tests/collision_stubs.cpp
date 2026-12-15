@@ -6481,8 +6481,6 @@ extern "C" __attribute__((weak)) void* stub_game__104(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_game__104(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__105(void*,void*,void*,void*,void*,void*) asm("_ZN5CDraw15ms_fLODDistanceE");
 extern "C" __attribute__((weak)) void* stub_game__105(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__106(void*,void*,void*,void*,void*,void*) asm("_ZN5CText6UnloadEh");
-extern "C" __attribute__((weak)) void* stub_game__106(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__107(void*,void*,void*,void*,void*,void*) asm("_ZN6CBirds4InitEv");
 extern "C" __attribute__((weak)) void* stub_game__107(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__108(void*,void*,void*,void*,void*,void*) asm("_ZN6CBirds6UpdateEv");
@@ -7927,3 +7925,7 @@ extern "C" __attribute__((weak)) void* stub_arp__1(void*,void*,void*,void*,void*
 // Weak externals for stub_exf_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_exf__0(void*,void*,void*,void*,void*,void*) asm("_ZN18CNearbyFireScanner19ms_fNearbyFireRangeE");
 extern "C" __attribute__((weak)) void* stub_exf__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_txt_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_txt__0(void*,void*,void*,void*,void*,void*) asm("_ZZ14GxtCharToAsciiPthE4aStr");
+extern "C" __attribute__((weak)) void* stub_txt__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
