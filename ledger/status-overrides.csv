@@ -10186,3 +10186,14 @@ _ZN22CTaskComplexWaitForBus14ControlSubTaskEP4CPed,reversed,source/game/Task/Tas
 _ZNK22CTaskComplexWaitForBus5CloneEv,reversed,source/game/Task/TaskComplexWaitForBus.cpp; arm64 disasm 0x5FC0D4; wait-for-bus task; subtask sequencing per disasm; host tests pass; device A/B pending
 _ZNK22CTaskComplexWaitForBus11GetTaskTypeEv,reversed,source/game/Task/TaskComplexWaitForBus.cpp; arm64 disasm 0x5FC114; wait-for-bus task; subtask sequencing per disasm; host tests pass; device A/B pending
 _ZN22CTaskComplexWaitForBus9SerializeEv,reversed,source/game/Task/TaskComplexWaitForBus.cpp; arm64 disasm 0x5FC11C; wait-for-bus task; subtask sequencing per disasm; host tests pass; device A/B pending
+_ZN19CTaskSimpleIKLookAtD1Ev,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F70E4; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZN19CTaskSimpleIKLookAtD2Ev,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F70E4; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZN19CTaskSimpleIKLookAtC1EPcP7CEntityii5RwV3dhfii,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F7560; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZN19CTaskSimpleIKLookAtC2EPcP7CEntityii5RwV3dhfii,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F7560; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZN19CTaskSimpleIKLookAtD0Ev,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F7648; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZNK19CTaskSimpleIKLookAt5CloneEv,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F76A4; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZN19CTaskSimpleIKLookAt13CreateIKChainEP4CPed,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F77B0; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZN19CTaskSimpleIKLookAt16UpdateLookAtInfoEPcP4CPedP7CEntityii5RwV3dhfii,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F7854; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZN19CTaskSimpleIKLookAt15GetLookAtEntityEv,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F7974; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZN19CTaskSimpleIKLookAt15GetLookAtOffsetEv,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5F797C; IK look-at task; head tracking per disasm; host tests pass; device A/B pending
+_ZNK19CTaskSimpleIKLookAt11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleIKLookAt.cpp; arm64 disasm 0x5FC9F4; IK look-at task; head tracking per disasm; host tests pass; device A/B pending

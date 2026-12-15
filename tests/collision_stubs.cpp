@@ -6553,14 +6553,6 @@ extern "C" __attribute__((weak)) void* stub_3dm__6(void*,void*,void*,void*,void*
 // Weak externals for stub_duck_ batch (not yet reversed).
 
 // Weak externals for stub_ikm_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_ikm__2(void*,void*,void*,void*,void*,void*) asm("_ZN19CTaskSimpleIKLookAt15GetLookAtEntityEv");
-extern "C" __attribute__((weak)) void* stub_ikm__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ikm__3(void*,void*,void*,void*,void*,void*) asm("_ZN19CTaskSimpleIKLookAt15GetLookAtOffsetEv");
-extern "C" __attribute__((weak)) void* stub_ikm__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ikm__4(void*,void*,void*,void*,void*,void*) asm("_ZN19CTaskSimpleIKLookAt16UpdateLookAtInfoEPcP4CPedP7CEntityii5RwV3dhfii");
-extern "C" __attribute__((weak)) void* stub_ikm__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ikm__5(void*,void*,void*,void*,void*,void*) asm("_ZN19CTaskSimpleIKLookAtC1EPcP7CEntityii5RwV3dhfii");
-extern "C" __attribute__((weak)) void* stub_ikm__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ikm__9(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleIKPointArm18UpdatePointArmInfoEPcP7CEntityi5RwV3dfi");
 extern "C" __attribute__((weak)) void* stub_ikm__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ikm__10(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleIKPointArmC1EPciP7CEntityi5RwV3dfi");
@@ -8482,3 +8474,5 @@ extern "C" __attribute__((weak)) void* stub_stk__0(void*,void*,void*,void*,void*
 // Weak externals for stub_wfdw_ batch (not yet reversed).
 
 // Weak externals for stub_wfbus_ batch (not yet reversed).
+
+// Weak externals for stub_ikla_ batch (not yet reversed).
