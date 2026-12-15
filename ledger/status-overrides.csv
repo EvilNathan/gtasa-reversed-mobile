@@ -10021,3 +10021,14 @@ _ZN26CTaskComplexDragPedFromCar14ControlSubTaskEP4CPed,reversed,source/game/Task
 _ZNK26CTaskComplexDragPedFromCar5CloneEv,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x60A4A4; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
 _ZNK26CTaskComplexDragPedFromCar11GetTaskTypeEv,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x60A54C; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
 _ZN26CTaskComplexDragPedFromCar9SerializeEv,reversed,source/game/Task/TaskComplexDragPedFromCar.cpp; arm64 disasm 0x60A554; DragPedFromCar quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexCarDriveWander10CreateTaskEv,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x5876FC; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexCarDriveWanderD1Ev,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x6066BC; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexCarDriveWanderD2Ev,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x6066BC; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexCarDriveWanderC1EP8CVehicleif,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x6070E8; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexCarDriveWanderC2EP8CVehicleif,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x6070E8; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexCarDriveWanderD0Ev,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x607170; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexCarDriveWander8SetUpCarEv,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x6071E8; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexCarDriveWander27CreateSubTaskCannotGetInCarEP4CPed,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x6072B4; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexCarDriveWander5CloneEv,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x60BDC8; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZNK26CTaskComplexCarDriveWander11GetTaskTypeEv,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x60BE58; CarDriveWander quirks per worker report; host tests pass; device A/B pending
+_ZN26CTaskComplexCarDriveWander9SerializeEv,reversed,source/game/Task/TaskComplexCarDriveWander.cpp; arm64 disasm 0x60BE60; CarDriveWander quirks per worker report; host tests pass; device A/B pending
