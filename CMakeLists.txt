@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskInteriorBeInOffice.cpp
     source/game/Task/TaskInteriorBeInHouse.cpp
     source/game/Task/TaskComplexInvestigateDisturbance.cpp
     source/game/Task/TaskSimpleSlideToCoord.cpp
@@ -484,6 +485,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_interior_be_in_office tests/test_task_interior_be_in_office.cpp)
+    target_link_libraries(test_task_interior_be_in_office PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_interior_be_in_office COMMAND test_task_interior_be_in_office)
     add_executable(test_task_interior_be_in_house tests/test_task_interior_be_in_house.cpp)
     target_link_libraries(test_task_interior_be_in_house PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_interior_be_in_house COMMAND test_task_interior_be_in_house)
