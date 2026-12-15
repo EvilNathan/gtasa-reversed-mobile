@@ -7901,3 +7901,7 @@ extern "C" __attribute__((weak)) void* stub_stl__0(void*,void*,void*,void*,void*
 // Weak externals for stub_gjr_ batch (not yet reversed).
 
 // Weak externals for stub_gjr2_ batch (not yet reversed).
+
+// Weak externals for stub_isd_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_isd__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit23ms_vecPedDeskAnimOffsetE");
+extern "C" __attribute__((weak)) void* stub_isd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }

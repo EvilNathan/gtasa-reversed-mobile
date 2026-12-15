@@ -9466,3 +9466,15 @@ _ZN27CTaskComplexGangJoinRespond14ControlSubTaskEP4CPed,reversed,source/game/Tas
 _ZNK27CTaskComplexGangJoinRespond5CloneEv,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x6313C8; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
 _ZNK27CTaskComplexGangJoinRespond11GetTaskTypeEv,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x631414; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
 _ZN27CTaskComplexGangJoinRespond9SerializeEv,reversed,source/game/Task/TaskComplexGangJoinRespond.cpp; arm64 disasm 0x63141C; GangJoinRespond quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskInteriorSitAtDeskC1EiP14InteriorInfo_th,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x642E68; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskInteriorSitAtDeskC2EiP14InteriorInfo_th,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x642E68; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskInteriorSitAtDeskD1Ev,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x642EDC; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskInteriorSitAtDeskD2Ev,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x642EDC; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskInteriorSitAtDeskD0Ev,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x642F24; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZNK22CTaskInteriorSitAtDesk5CloneEv,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x642F74; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskInteriorSitAtDesk13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x642FF8; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskInteriorSitAtDesk10ProcessPedEP4CPed,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x643058; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskInteriorSitAtDesk12FinishAnimCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x643598; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskInteriorSitAtDesk19StartRandomLoopAnimEP4CPedf,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x6435E4; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZN22CTaskInteriorSitAtDesk21StartRandomOneOffAnimEP4CPed,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x643700; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending
+_ZNK22CTaskInteriorSitAtDesk11GetTaskTypeEv,reversed,source/game/Task/TaskInteriorSitAtDesk.cpp; arm64 disasm 0x6438A4; InteriorSitAtDesk quirks per worker report; host tests pass; device A/B pending

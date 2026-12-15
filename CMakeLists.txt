@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskInteriorSitAtDesk.cpp
     source/game/Task/TaskComplexGangJoinRespond.cpp
     source/game/Task/TaskComplexPassObject.cpp
     source/game/Task/TaskGangHassleVehicle.cpp
@@ -406,6 +407,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_interior_sit_at_desk tests/test_task_interior_sit_at_desk.cpp)
+    target_link_libraries(test_task_interior_sit_at_desk PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_interior_sit_at_desk COMMAND test_task_interior_sit_at_desk)
     add_executable(test_task_complex_gang_join_respond tests/test_task_complex_gang_join_respond.cpp)
     target_link_libraries(test_task_complex_gang_join_respond PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_gang_join_respond COMMAND test_task_complex_gang_join_respond)
