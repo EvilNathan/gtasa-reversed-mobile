@@ -9286,3 +9286,15 @@ _ZN29CTaskComplexEnterBoatAsDriver14ControlSubTaskEP4CPed,reversed,source/game/T
 _ZNK29CTaskComplexEnterBoatAsDriver5CloneEv,reversed,source/game/Task/TaskComplexEnterBoatAsDriver.cpp; arm64 disasm 0x60AD40; EnterBoatAsDriver quirks per worker report; host tests pass; device A/B pending
 _ZNK29CTaskComplexEnterBoatAsDriver11GetTaskTypeEv,reversed,source/game/Task/TaskComplexEnterBoatAsDriver.cpp; arm64 disasm 0x60AD98; EnterBoatAsDriver quirks per worker report; host tests pass; device A/B pending
 _ZN29CTaskComplexEnterBoatAsDriver9SerializeEv,reversed,source/game/Task/TaskComplexEnterBoatAsDriver.cpp; arm64 disasm 0x60ADA0; EnterBoatAsDriver quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexStealCarC1EP8CVehicle,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x60252C; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexStealCarC2EP8CVehicle,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x60252C; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexStealCarD1Ev,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x602588; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexStealCarD2Ev,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x602588; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexStealCarD0Ev,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x6025D8; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexStealCar17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x602630; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexStealCar13CreateSubTaskEiP4CPed,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x6027DC; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexStealCar18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x6029C0; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexStealCar14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x6029FC; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZNK20CTaskComplexStealCar5CloneEv,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x60AEB0; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZNK20CTaskComplexStealCar11GetTaskTypeEv,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x60AF14; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
+_ZN20CTaskComplexStealCar9SerializeEv,reversed,source/game/Task/TaskComplexStealCar.cpp; arm64 disasm 0x60AF1C; StealCar type 702 quirks per worker report; host tests pass; device A/B pending
