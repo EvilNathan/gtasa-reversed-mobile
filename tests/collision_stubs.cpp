@@ -7909,3 +7909,5 @@ extern "C" __attribute__((weak)) void* stub_sgu__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_sgu__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_guass_ batch (not yet reversed).
+
+// Weak externals for stub_sfal_ batch (not yet reversed).

@@ -9502,3 +9502,15 @@ _ZN30CTaskComplexGetUpAndStandStill14ControlSubTaskEP4CPed,reversed,source/game/
 _ZNK30CTaskComplexGetUpAndStandStill5CloneEv,reversed,source/game/Task/TaskComplexGetUpAndStandStill.cpp; arm64 disasm 0x64CBC4; GetUpAndStandStill quirks per worker report; host tests pass; device A/B pending
 _ZNK30CTaskComplexGetUpAndStandStill11GetTaskTypeEv,reversed,source/game/Task/TaskComplexGetUpAndStandStill.cpp; arm64 disasm 0x64CC00; GetUpAndStandStill quirks per worker report; host tests pass; device A/B pending
 _ZN30CTaskComplexGetUpAndStandStill9SerializeEv,reversed,source/game/Task/TaskComplexGetUpAndStandStill.cpp; arm64 disasm 0x64CC08; GetUpAndStandStill quirks per worker report; host tests pass; device A/B pending
+_ZN15CTaskSimpleFallC1E11AnimationId12AssocGroupIdj,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x644000; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZN15CTaskSimpleFallC2E11AnimationId12AssocGroupIdj,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x644000; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZN15CTaskSimpleFallD1Ev,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x644054; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZN15CTaskSimpleFallD2Ev,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x644054; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZN15CTaskSimpleFallD0Ev,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x64409C; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZN15CTaskSimpleFall13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x6440EC; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZN15CTaskSimpleFall10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x644284; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZN15CTaskSimpleFall9StartAnimEP4CPed,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x6443C0; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZN15CTaskSimpleFall11ProcessFallEP4CPed,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x6444F8; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZN15CTaskSimpleFall16FinishAnimFallCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x6446D8; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZNK15CTaskSimpleFall5CloneEv,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x64CCB0; SimpleFall quirks per worker report; host tests pass; device A/B pending
+_ZNK15CTaskSimpleFall11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleFall.cpp; arm64 disasm 0x64CD10; SimpleFall quirks per worker report; host tests pass; device A/B pending
