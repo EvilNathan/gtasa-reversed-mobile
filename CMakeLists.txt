@@ -13,6 +13,15 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RpGeometryStreamBuilder.cpp
+    source/game/Renderer/RxOpenGLMeshInstanceData.cpp
+    source/game/Renderer/RQShader.cpp
+    source/game/Renderer/PreallocatedBuffers.cpp
+    source/game/Renderer/ES2VectorBinding.cpp
+    source/game/Renderer/ES2TextureContainer.cpp
+    source/game/Renderer/ES2RQShaderBinding.cpp
+    source/game/Renderer/RQMatrixOp.cpp
+    source/game/Renderer/EntryIndex.cpp
     source/game/HUD/Telemetry.cpp
     source/game/Fx/FxFrustumInfo.cpp
     source/game/Fx/FxEmitterPrt.cpp
@@ -1053,6 +1062,33 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rp_geometry_stream_builder tests/test_rp_geometry_stream_builder.cpp)
+    target_link_libraries(test_rp_geometry_stream_builder PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rp_geometry_stream_builder COMMAND test_rp_geometry_stream_builder)
+    add_executable(test_rx_opengl_mesh_instance_data tests/test_rx_opengl_mesh_instance_data.cpp)
+    target_link_libraries(test_rx_opengl_mesh_instance_data PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rx_opengl_mesh_instance_data COMMAND test_rx_opengl_mesh_instance_data)
+    add_executable(test_rq_shader tests/test_rq_shader.cpp)
+    target_link_libraries(test_rq_shader PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_shader COMMAND test_rq_shader)
+    add_executable(test_preallocated_buffers tests/test_preallocated_buffers.cpp)
+    target_link_libraries(test_preallocated_buffers PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_preallocated_buffers COMMAND test_preallocated_buffers)
+    add_executable(test_es2_vector_binding tests/test_es2_vector_binding.cpp)
+    target_link_libraries(test_es2_vector_binding PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_es2_vector_binding COMMAND test_es2_vector_binding)
+    add_executable(test_es2_texture_container tests/test_es2_texture_container.cpp)
+    target_link_libraries(test_es2_texture_container PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_es2_texture_container COMMAND test_es2_texture_container)
+    add_executable(test_es2_rq_shader_binding tests/test_es2_rq_shader_binding.cpp)
+    target_link_libraries(test_es2_rq_shader_binding PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_es2_rq_shader_binding COMMAND test_es2_rq_shader_binding)
+    add_executable(test_rq_matrix_op tests/test_rq_matrix_op.cpp)
+    target_link_libraries(test_rq_matrix_op PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_matrix_op COMMAND test_rq_matrix_op)
+    add_executable(test_entry_index tests/test_entry_index.cpp)
+    target_link_libraries(test_entry_index PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entry_index COMMAND test_entry_index)
     add_executable(test_telemetry tests/test_telemetry.cpp)
     target_link_libraries(test_telemetry PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_telemetry COMMAND test_telemetry)
