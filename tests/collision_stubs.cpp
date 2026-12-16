@@ -3398,8 +3398,6 @@ WEAK void* stub_evh_139(void*, void*, void*, void*, void*, void*) { return nullp
 WEAK alignas(16) char stub_evh_data_140[0x1000] asm("_ZN34CBuildingPotentialCollisionScanner20ms_fNormalZThresholdE"); // CBuildingPotentialCollisionScanner::ms_fNormalZThreshold
 WEAK void* stub_evh_141(void*, void*, void*, void*, void*, void*) asm("_ZN34CTaskComplexInvestigateDisturbanceC1ERK7CVectorP7CEntity"); // CTaskComplexInvestigateDisturbance::CTaskComplexInvestigateDisturbance(CVector const&, CEntity*)
 WEAK void* stub_evh_141(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_evh_142(void*, void*, void*, void*, void*, void*) asm("_ZN34CTaskSimpleWaitUntilAreaCodesMatchC1EP4CPed"); // CTaskSimpleWaitUntilAreaCodesMatch::CTaskSimpleWaitUntilAreaCodesMatch(CPed*)
-WEAK void* stub_evh_142(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_143(void*, void*, void*, void*, void*, void*) asm("_ZN35CTaskComplexTurnToFaceEntityOrCoordC1EP7CEntityff"); // CTaskComplexTurnToFaceEntityOrCoord::CTaskComplexTurnToFaceEntityOrCoord(CEntity*, float, float)
 WEAK void* stub_evh_143(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_144(void*, void*, void*, void*, void*, void*) asm("_ZN36CTaskComplexWalkRoundBuildingAttemptC1EiP7CEntityRK7CVectorS4_S4_b"); // CTaskComplexWalkRoundBuildingAttempt::CTaskComplexWalkRoundBuildingAttempt(int, CEntity*, CVector const&, CVector const&, CVector const&, bool)
@@ -5219,10 +5217,6 @@ extern "C" __attribute__((weak)) void* stub_geh_24(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_geh_24(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_25(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskAllocatorPlayerCommandAttackC1EP4CPedii");
 extern "C" __attribute__((weak)) void* stub_geh_25(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_26(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskSimpleWaitUntilAreaCodesMatchC2EP4CPed");
-extern "C" __attribute__((weak)) void* stub_geh_26(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_27(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskSimpleWaitUntilAreaCodesMatchD2Ev");
-extern "C" __attribute__((weak)) void* stub_geh_27(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_32(void*,void*,void*,void*,void*,void*) asm("_ZN40CTaskSimpleWaitUntilLeaderAreaCodesMatch10ProcessPedEP4CPed");
 extern "C" __attribute__((weak)) void* stub_geh_32(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_33(void*,void*,void*,void*,void*,void*) asm("_ZN6CEventD2Ev");
@@ -8502,3 +8496,5 @@ extern "C" __attribute__((weak)) void* stub_usescrattr__0(void*,void*,void*,void
 // Weak externals for stub_ikpoint_ batch (not yet reversed).
 
 // Weak externals for stub_clearlook_ batch (not yet reversed).
+
+// Weak externals for stub_waitarea_ batch (not yet reversed).

@@ -10908,3 +10908,13 @@ _ZN22CTaskSimpleClearLookAt10ProcessPedEP4CPed,reversed,source/game/Task/TaskSim
 _ZNK22CTaskSimpleClearLookAt5CloneEv,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5FCC4C; clear look at; host tests pass; device A/B pending
 _ZNK22CTaskSimpleClearLookAt11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5FCC88; clear look at; host tests pass; device A/B pending
 _ZN22CTaskSimpleClearLookAt9SerializeEv,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5FCC90; clear look at; host tests pass; device A/B pending
+_ZN34CTaskSimpleWaitUntilAreaCodesMatchC1EP4CPed,reversed,source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp; arm64 disasm 0x5F92A8; wait until area codes match; host tests pass; device A/B pending
+_ZN34CTaskSimpleWaitUntilAreaCodesMatchC2EP4CPed,reversed,source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp; arm64 disasm 0x5F92A8; wait until area codes match; host tests pass; device A/B pending
+_ZN34CTaskSimpleWaitUntilAreaCodesMatchD0Ev,reversed,source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp; arm64 disasm 0x5F9318; wait until area codes match; host tests pass; device A/B pending
+_ZN34CTaskSimpleWaitUntilAreaCodesMatch10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp; arm64 disasm 0x5F9360; wait until area codes match; host tests pass; device A/B pending
+_ZN34CTaskSimpleWaitUntilAreaCodesMatchD1Ev,reversed,source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp; arm64 disasm 0x5F9A7C; wait until area codes match; host tests pass; device A/B pending
+_ZN34CTaskSimpleWaitUntilAreaCodesMatchD2Ev,reversed,source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp; arm64 disasm 0x5F9A7C; wait until area codes match; host tests pass; device A/B pending
+_ZNK34CTaskSimpleWaitUntilAreaCodesMatch5CloneEv,reversed,source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp; arm64 disasm 0x5FD2F8; wait until area codes match; host tests pass; device A/B pending
+_ZNK34CTaskSimpleWaitUntilAreaCodesMatch11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp; arm64 disasm 0x5FD370; wait until area codes match; host tests pass; device A/B pending
+_ZN34CTaskSimpleWaitUntilAreaCodesMatch13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp; arm64 disasm 0x5FD378; wait until area codes match; host tests pass; device A/B pending
+_ZN34CTaskSimpleWaitUntilAreaCodesMatch9SerializeEv,reversed,source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp; arm64 disasm 0x5FD384; wait until area codes match; host tests pass; device A/B pending
