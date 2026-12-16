@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/MobileMenuMapFree.cpp
+    source/game/Animation/RtQuat.cpp
+    source/game/Renderer/RwTkBin.cpp
+    source/game/Renderer/RwImmediate.cpp
+    source/game/Renderer/RQES2ShaderFree.cpp
+    source/game/Renderer/RpSkinSplit.cpp
+    source/game/Animation/StdKeyHAnim.cpp
+    source/game/Renderer/BaWinEs2.cpp
+    source/game/Renderer/BaSpriteGl.cpp
+    source/game/Renderer/NodeNamePluginFree.cpp
+    source/game/Core/PlaceableFree.cpp
+    source/game/Core/StoreTemplate.cpp
     source/game/Renderer/RpPipeWorld.cpp
     source/game/Renderer/RwStreamFree.cpp
     source/game/Renderer/RwResource.cpp
@@ -1143,6 +1155,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_mobile_menu_map_free tests/test_mobile_menu_map_free.cpp)
+    target_link_libraries(test_mobile_menu_map_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mobile_menu_map_free COMMAND test_mobile_menu_map_free)
+    add_executable(test_rt_quat tests/test_rt_quat.cpp)
+    target_link_libraries(test_rt_quat PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rt_quat COMMAND test_rt_quat)
+    add_executable(test_rw_tk_bin tests/test_rw_tk_bin.cpp)
+    target_link_libraries(test_rw_tk_bin PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_tk_bin COMMAND test_rw_tk_bin)
+    add_executable(test_rw_immediate tests/test_rw_immediate.cpp)
+    target_link_libraries(test_rw_immediate PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_immediate COMMAND test_rw_immediate)
+    add_executable(test_rq_es2_shader_free tests/test_rq_es2_shader_free.cpp)
+    target_link_libraries(test_rq_es2_shader_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_es2_shader_free COMMAND test_rq_es2_shader_free)
+    add_executable(test_rp_skin_split tests/test_rp_skin_split.cpp)
+    target_link_libraries(test_rp_skin_split PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rp_skin_split COMMAND test_rp_skin_split)
+    add_executable(test_std_key_hanim tests/test_std_key_hanim.cpp)
+    target_link_libraries(test_std_key_hanim PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_std_key_hanim COMMAND test_std_key_hanim)
+    add_executable(test_ba_win_es2 tests/test_ba_win_es2.cpp)
+    target_link_libraries(test_ba_win_es2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ba_win_es2 COMMAND test_ba_win_es2)
+    add_executable(test_ba_sprite_gl tests/test_ba_sprite_gl.cpp)
+    target_link_libraries(test_ba_sprite_gl PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ba_sprite_gl COMMAND test_ba_sprite_gl)
+    add_executable(test_node_name_plugin_free tests/test_node_name_plugin_free.cpp)
+    target_link_libraries(test_node_name_plugin_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_node_name_plugin_free COMMAND test_node_name_plugin_free)
+    add_executable(test_placeable_free tests/test_placeable_free.cpp)
+    target_link_libraries(test_placeable_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_placeable_free COMMAND test_placeable_free)
+    add_executable(test_store_template tests/test_store_template.cpp)
+    target_link_libraries(test_store_template PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_store_template COMMAND test_store_template)
     add_executable(test_rp_pipe_world tests/test_rp_pipe_world.cpp)
     target_link_libraries(test_rp_pipe_world PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rp_pipe_world COMMAND test_rp_pipe_world)
