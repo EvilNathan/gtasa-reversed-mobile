@@ -6455,10 +6455,6 @@ extern "C" __attribute__((weak)) void* stub_3dm__6(void*,void*,void*,void*,void*
 // Weak externals for stub_duck_ batch (not yet reversed).
 
 // Weak externals for stub_ikm_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_ikm__9(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleIKPointArm18UpdatePointArmInfoEPcP7CEntityi5RwV3dfi");
-extern "C" __attribute__((weak)) void* stub_ikm__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ikm__10(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleIKPointArmC1EPciP7CEntityi5RwV3dfi");
-extern "C" __attribute__((weak)) void* stub_ikm__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wander_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_wander__0(void*,void*,void*,void*,void*,void*) asm("_ZN12CTaskComplex13MakeAbortableEP4CPediPK6CEvent");
@@ -8504,3 +8500,5 @@ extern "C" __attribute__((weak)) void* stub_usescrattr__0(void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_usescrattr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_ponfire_ batch (not yet reversed).
+
+// Weak externals for stub_ikpoint_ batch (not yet reversed).
