@@ -8498,3 +8498,5 @@ extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,
 // Weak externals for stub_waitpizza_ batch (not yet reversed).
 
 // Weak externals for stub_attrpwait_ batch (not yet reversed).
+
+// Weak externals for stub_useattrp_ batch (not yet reversed).

@@ -10858,3 +10858,13 @@ _ZN32CTaskComplexAttractorPartnerWait18CreateFirstSubTaskEP4CPed,reversed,source
 _ZN32CTaskComplexAttractorPartnerWait14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexAttractorPartnerWait.cpp; arm64 disasm 0x5F6198; attractor partner wait; host tests pass; device A/B pending
 _ZNK32CTaskComplexAttractorPartnerWait5CloneEv,reversed,source/game/Task/TaskComplexAttractorPartnerWait.cpp; arm64 disasm 0x5FC6F0; attractor partner wait; host tests pass; device A/B pending
 _ZNK32CTaskComplexAttractorPartnerWait11GetTaskTypeEv,reversed,source/game/Task/TaskComplexAttractorPartnerWait.cpp; arm64 disasm 0x5FC748; attractor partner wait; host tests pass; device A/B pending
+_ZN31CTaskComplexUseAttractorPartnerC1EbPK19CScriptedEffectPair,reversed,source/game/Task/TaskComplexUseAttractorPartner.cpp; arm64 disasm 0x5F61A0; use attractor partner; host tests pass; device A/B pending
+_ZN31CTaskComplexUseAttractorPartnerC2EbPK19CScriptedEffectPair,reversed,source/game/Task/TaskComplexUseAttractorPartner.cpp; arm64 disasm 0x5F61A0; use attractor partner; host tests pass; device A/B pending
+_ZN31CTaskComplexUseAttractorPartnerD1Ev,reversed,source/game/Task/TaskComplexUseAttractorPartner.cpp; arm64 disasm 0x5F61E8; use attractor partner; host tests pass; device A/B pending
+_ZN31CTaskComplexUseAttractorPartnerD2Ev,reversed,source/game/Task/TaskComplexUseAttractorPartner.cpp; arm64 disasm 0x5F61E8; use attractor partner; host tests pass; device A/B pending
+_ZN31CTaskComplexUseAttractorPartnerD0Ev,reversed,source/game/Task/TaskComplexUseAttractorPartner.cpp; arm64 disasm 0x5F61EC; use attractor partner; host tests pass; device A/B pending
+_ZN31CTaskComplexUseAttractorPartner17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexUseAttractorPartner.cpp; arm64 disasm 0x5F6210; use attractor partner; host tests pass; device A/B pending
+_ZN31CTaskComplexUseAttractorPartner18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexUseAttractorPartner.cpp; arm64 disasm 0x5F6218; use attractor partner; host tests pass; device A/B pending
+_ZN31CTaskComplexUseAttractorPartner14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexUseAttractorPartner.cpp; arm64 disasm 0x5F62A0; use attractor partner; host tests pass; device A/B pending
+_ZNK31CTaskComplexUseAttractorPartner5CloneEv,reversed,source/game/Task/TaskComplexUseAttractorPartner.cpp; arm64 disasm 0x5FC750; use attractor partner; host tests pass; device A/B pending
+_ZNK31CTaskComplexUseAttractorPartner11GetTaskTypeEv,reversed,source/game/Task/TaskComplexUseAttractorPartner.cpp; arm64 disasm 0x5FC7A8; use attractor partner; host tests pass; device A/B pending
