@@ -8402,10 +8402,6 @@ extern "C" __attribute__((weak)) void* stub_stk__0(void*,void*,void*,void*,void*
 // Weak externals for stub_eacad_ batch (not yet reversed).
 
 // Weak externals for stub_wstd_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wstd__2(void*,void*,void*,void*,void*,void*) asm("_ZN17CEventSexyVehicleC1EP8CVehicle");
-extern "C" __attribute__((weak)) void* stub_wstd__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wstd__3(void*,void*,void*,void*,void*,void*) asm("_ZN17CEventSexyVehicleD1Ev");
-extern "C" __attribute__((weak)) void* stub_wstd__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wstd2_ batch (not yet reversed).
 
@@ -8504,3 +8500,5 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_erev2_ batch (not yet reversed).
 
 // Weak externals for stub_echat_ batch (not yet reversed).
+
+// Weak externals for stub_esveh_ batch (not yet reversed).
