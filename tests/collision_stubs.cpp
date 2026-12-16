@@ -4099,8 +4099,6 @@ extern "C" __attribute__((weak)) void* stub_ti_25(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_ti_25(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_29(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetVitalStatsC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_29(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_34(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetButtonAttackC1EPKcRK14WidgetPosition");
-extern "C" __attribute__((weak)) void* stub_ti_34(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_35(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetButtonRocketC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_35(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_36(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetButtonSchoolC1EPKcRK14WidgetPositionS1_i10HIDMapping");
@@ -4863,8 +4861,6 @@ extern "C" __attribute__((weak)) void* stub_mm_26(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_mm_26(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mm_27(void*,void*,void*,void*,void*,void*) asm("_ZN14CAdjustableHUD6UpdateEv");
 extern "C" __attribute__((weak)) void* stub_mm_27(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_mm_28(void*,void*,void*,void*,void*,void*) asm("_ZN14DownloadScreenC2Ev");
-extern "C" __attribute__((weak)) void* stub_mm_28(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mm_30(void*,void*,void*,void*,void*,void*) asm("_ZN16CharSelectScreenC2EPKcb");
 extern "C" __attribute__((weak)) void* stub_mm_30(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mm_31(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager17ms_exitEnterStateE");
@@ -6657,10 +6653,6 @@ extern "C" __attribute__((weak)) void* stub_es2__20(void*,void*,void*,void*,void
 // Weak externals for stub_es2b_ batch (not yet reversed).
 
 // Weak externals for stub_fls_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_fls__0(void*,void*,void*,void*,void*,void*) asm("_ZN11BriefScreenC2Ev");
-extern "C" __attribute__((weak)) void* stub_fls__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fls__1(void*,void*,void*,void*,void*,void*) asm("_ZN11StatsScreenC2Ev");
-extern "C" __attribute__((weak)) void* stub_fls__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wrm_ batch (not yet reversed).
 
@@ -8812,8 +8804,6 @@ extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__2(void*,void*,void
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__3(void*,void*,void*,void*,void*,void*) asm("_ZN12FxInfoWind_cC1Ev");
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__4(void*,void*,void*,void*,void*,void*) asm("_ZN13FxInfoEmDir_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__5(void*,void*,void*,void*,void*,void*) asm("_ZN13FxInfoEmPos_cC1Ev");
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__6(void*,void*,void*,void*,void*,void*) asm("_ZN13FxInfoFloat_cC1Ev");
@@ -8828,18 +8818,8 @@ extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__10(void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__11(void*,void*,void*,void*,void*,void*) asm("_ZN14FxInfoColour_cC1Ev");
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__12(void*,void*,void*,void*,void*,void*) asm("_ZN14FxInfoEmLife_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__13(void*,void*,void*,void*,void*,void*) asm("_ZN14FxInfoEmRate_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__14(void*,void*,void*,void*,void*,void*) asm("_ZN14FxInfoEmSize_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__15(void*,void*,void*,void*,void*,void*) asm("_ZN14FxInfoJitter_cC1Ev");
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__16(void*,void*,void*,void*,void*,void*) asm("_ZN15FxInfoEmAngle_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__17(void*,void*,void*,void*,void*,void*) asm("_ZN15FxInfoEmSpeed_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__18(void*,void*,void*,void*,void*,void*) asm("_ZN15FxInfoSelfLit_cC1Ev");
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__19(void*,void*,void*,void*,void*,void*) asm("_ZN16FxInfoFriction_cC1Ev");
@@ -9096,3 +9076,47 @@ extern "C" __attribute__((weak)) void* stub_restore_l_curves_0(void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_restore_l_curves_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_l_curves_1(void*,void*,void*,void*,void*,void*) asm("_ZN7CCurves20CalcSpeedScaleFactorERK7CVectorS2_ffff");
 extern "C" __attribute__((weak)) void* stub_restore_l_curves_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wm_fxinfoemangle_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wm_fxinfoemangle__0(void*,void*,void*,void*,void*,void*) asm("_ZN8FxInfo_cD2Ev");
+extern "C" __attribute__((weak)) void* stub_wm_fxinfoemangle__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wm_fxinfoemdir_ batch (not yet reversed).
+
+// Weak externals for stub_wm_fxinfoemlife_ batch (not yet reversed).
+
+// Weak externals for stub_wm_fxinfoemrate_ batch (not yet reversed).
+
+// Weak externals for stub_wm_fxinfoemsize_ batch (not yet reversed).
+
+// Weak externals for stub_wm_fxinfoemspeed_ batch (not yet reversed).
+
+// Weak externals for stub_wm_briefscreen_ batch (not yet reversed).
+
+// Weak externals for stub_wm_downloadscreen_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__0(void*,void*,void*,void*,void*,void*) asm("AmazonDownloadFilenames");
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__1(void*,void*,void*,void*,void*,void*) asm("CurrentDownloadingError");
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__2(void*,void*,void*,void*,void*,void*) asm("DownloadFileCount");
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__3(void*,void*,void*,void*,void*,void*) asm("TotalDownloadPayloadMB");
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__4(void*,void*,void*,void*,void*,void*) asm("TotalDownloadSizeMB");
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__5(void*,void*,void*,void*,void*,void*) asm("TotalSizeDownloadedMB");
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__6(void*,void*,void*,void*,void*,void*) asm("needsAmazonDownload");
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__7(void*,void*,void*,void*,void*,void*) asm("startDownloadTime");
+extern "C" __attribute__((weak)) void* stub_wm_downloadscreen__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wm_savescreen_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wm_savescreen__0(void*,void*,void*,void*,void*,void*) asm("UseCloudSaves");
+extern "C" __attribute__((weak)) void* stub_wm_savescreen__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wm_statsscreen_ batch (not yet reversed).
+
+// Weak externals for stub_wm_widgetbuttonattack_ batch (not yet reversed).
+
+// Weak externals for stub_wm_widgetbuttonhorn_ batch (not yet reversed).

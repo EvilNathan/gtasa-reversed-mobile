@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/WidgetButtonHorn.cpp
+    source/game/HUD/WidgetButtonAttack.cpp
+    source/game/HUD/StatsScreen.cpp
+    source/game/HUD/SaveScreen.cpp
+    source/game/HUD/DownloadScreen.cpp
+    source/game/HUD/BriefScreen.cpp
+    source/game/Fx/FxInfoEmSpeed.cpp
+    source/game/Fx/FxInfoEmSize.cpp
+    source/game/Fx/FxInfoEmRate.cpp
+    source/game/Fx/FxInfoEmLife.cpp
+    source/game/Fx/FxInfoEmDir.cpp
+    source/game/Fx/FxInfoEmAngle.cpp
     source/game/Control/Curves.cpp
     source/game/Vehicles/WaterCreature.cpp
     source/game/Task/TaskUtilityLineUpPedWithCar.cpp
@@ -705,6 +717,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_widget_button_horn tests/test_widget_button_horn.cpp)
+    target_link_libraries(test_widget_button_horn PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_horn COMMAND test_widget_button_horn)
+    add_executable(test_widget_button_attack tests/test_widget_button_attack.cpp)
+    target_link_libraries(test_widget_button_attack PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_attack COMMAND test_widget_button_attack)
+    add_executable(test_stats_screen tests/test_stats_screen.cpp)
+    target_link_libraries(test_stats_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_stats_screen COMMAND test_stats_screen)
+    add_executable(test_save_screen tests/test_save_screen.cpp)
+    target_link_libraries(test_save_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_save_screen COMMAND test_save_screen)
+    add_executable(test_download_screen tests/test_download_screen.cpp)
+    target_link_libraries(test_download_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_download_screen COMMAND test_download_screen)
+    add_executable(test_brief_screen tests/test_brief_screen.cpp)
+    target_link_libraries(test_brief_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_brief_screen COMMAND test_brief_screen)
+    add_executable(test_fx_info_em_speed tests/test_fx_info_em_speed.cpp)
+    target_link_libraries(test_fx_info_em_speed PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_em_speed COMMAND test_fx_info_em_speed)
+    add_executable(test_fx_info_em_size tests/test_fx_info_em_size.cpp)
+    target_link_libraries(test_fx_info_em_size PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_em_size COMMAND test_fx_info_em_size)
+    add_executable(test_fx_info_em_rate tests/test_fx_info_em_rate.cpp)
+    target_link_libraries(test_fx_info_em_rate PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_em_rate COMMAND test_fx_info_em_rate)
+    add_executable(test_fx_info_em_life tests/test_fx_info_em_life.cpp)
+    target_link_libraries(test_fx_info_em_life PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_em_life COMMAND test_fx_info_em_life)
+    add_executable(test_fx_info_em_dir tests/test_fx_info_em_dir.cpp)
+    target_link_libraries(test_fx_info_em_dir PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_em_dir COMMAND test_fx_info_em_dir)
+    add_executable(test_fx_info_em_angle tests/test_fx_info_em_angle.cpp)
+    target_link_libraries(test_fx_info_em_angle PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_em_angle COMMAND test_fx_info_em_angle)
     add_executable(test_curves tests/test_curves.cpp)
     target_link_libraries(test_curves PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_curves COMMAND test_curves)
