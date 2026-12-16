@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexPartnerShove.cpp
+    source/game/Task/TaskComplexOpenPassengerDoor.cpp
+    source/game/Task/TaskComplexOpenDriverDoor.cpp
+    source/game/Task/TaskComplexLeaveAnyCar.cpp
+    source/game/Task/TaskComplexEnterCarAsPassenger.cpp
+    source/game/Task/TaskComplexEnterCarAsDriver.cpp
+    source/game/Task/TaskComplex.cpp
+    source/game/Task/TaskAllocatorKillThreatsDriveby.cpp
+    source/game/Task/TaskAllocatorKillThreatsBasic.cpp
+    source/game/Task/TaskAllocatorAttack.cpp
+    source/game/Task/PlayerRelationshipRecorder.cpp
+    source/game/Task/PedList.cpp
     source/game/HUD/WidgetButtonSprint.cpp
     source/game/HUD/WidgetButtonHydraulics.cpp
     source/game/HUD/WidgetButtonEnterCar.cpp
@@ -621,6 +633,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_partner_shove tests/test_task_complex_partner_shove.cpp)
+    target_link_libraries(test_task_complex_partner_shove PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_partner_shove COMMAND test_task_complex_partner_shove)
+    add_executable(test_task_complex_open_passenger_door tests/test_task_complex_open_passenger_door.cpp)
+    target_link_libraries(test_task_complex_open_passenger_door PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_open_passenger_door COMMAND test_task_complex_open_passenger_door)
+    add_executable(test_task_complex_open_driver_door tests/test_task_complex_open_driver_door.cpp)
+    target_link_libraries(test_task_complex_open_driver_door PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_open_driver_door COMMAND test_task_complex_open_driver_door)
+    add_executable(test_task_complex_leave_any_car tests/test_task_complex_leave_any_car.cpp)
+    target_link_libraries(test_task_complex_leave_any_car PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_leave_any_car COMMAND test_task_complex_leave_any_car)
+    add_executable(test_task_complex_enter_car_as_passenger tests/test_task_complex_enter_car_as_passenger.cpp)
+    target_link_libraries(test_task_complex_enter_car_as_passenger PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_enter_car_as_passenger COMMAND test_task_complex_enter_car_as_passenger)
+    add_executable(test_task_complex_enter_car_as_driver tests/test_task_complex_enter_car_as_driver.cpp)
+    target_link_libraries(test_task_complex_enter_car_as_driver PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_enter_car_as_driver COMMAND test_task_complex_enter_car_as_driver)
+    add_executable(test_task_complex tests/test_task_complex.cpp)
+    target_link_libraries(test_task_complex PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex COMMAND test_task_complex)
+    add_executable(test_task_allocator_kill_threats_driveby tests/test_task_allocator_kill_threats_driveby.cpp)
+    target_link_libraries(test_task_allocator_kill_threats_driveby PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_allocator_kill_threats_driveby COMMAND test_task_allocator_kill_threats_driveby)
+    add_executable(test_task_allocator_kill_threats_basic tests/test_task_allocator_kill_threats_basic.cpp)
+    target_link_libraries(test_task_allocator_kill_threats_basic PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_allocator_kill_threats_basic COMMAND test_task_allocator_kill_threats_basic)
+    add_executable(test_task_allocator_attack tests/test_task_allocator_attack.cpp)
+    target_link_libraries(test_task_allocator_attack PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_allocator_attack COMMAND test_task_allocator_attack)
+    add_executable(test_player_relationship_recorder tests/test_player_relationship_recorder.cpp)
+    target_link_libraries(test_player_relationship_recorder PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_player_relationship_recorder COMMAND test_player_relationship_recorder)
+    add_executable(test_ped_list tests/test_ped_list.cpp)
+    target_link_libraries(test_ped_list PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_list COMMAND test_ped_list)
     add_executable(test_widget_button_sprint tests/test_widget_button_sprint.cpp)
     target_link_libraries(test_widget_button_sprint PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_widget_button_sprint COMMAND test_widget_button_sprint)

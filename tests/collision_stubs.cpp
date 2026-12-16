@@ -3077,8 +3077,6 @@ WEAK void* stub_evh_7(void*, void*, void*, void*, void*, void*) asm("_ZN12CEvent
 WEAK void* stub_evh_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_8(void*, void*, void*, void*, void*, void*) asm("_ZN12CEventDamage17ComputeDamageAnimEP4CPedb"); // CEventDamage::ComputeDamageAnim(CPed*, bool)
 WEAK void* stub_evh_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_evh_9(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskComplexC2Ev"); // CTaskComplex::CTaskComplex()
-WEAK void* stub_evh_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_10(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskManager10StopTimersEPK6CEvent"); // CTaskManager::StopTimers(CEvent const*)
 WEAK void* stub_evh_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_11(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskManager22ClearTaskEventResponseEv"); // CTaskManager::ClearTaskEventResponse()
@@ -3227,8 +3225,6 @@ WEAK void* stub_evh_95(void*, void*, void*, void*, void*, void*) asm("_ZN24CTask
 WEAK void* stub_evh_95(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_96(void*, void*, void*, void*, void*, void*) asm("_ZN24CTaskComplexKillCriminalC1EP4CPedb"); // CTaskComplexKillCriminal::CTaskComplexKillCriminal(CPed*, bool)
 WEAK void* stub_evh_96(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_evh_98(void*, void*, void*, void*, void*, void*) asm("_ZN24CTaskComplexPartnerShoveC1EPcP4CPedhfi7CVector"); // CTaskComplexPartnerShove::CTaskComplexPartnerShove(char*, CPed*, unsigned char, float, int, CVector)
-WEAK void* stub_evh_98(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_99(void*, void*, void*, void*, void*, void*) asm("_ZN24CTaskComplexWalkRoundCarC1EiRK7CVectorPK8CVehiclebi"); // CTaskComplexWalkRoundCar::CTaskComplexWalkRoundCar(int, CVector const&, CVehicle const*, bool, int)
 WEAK void* stub_evh_99(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_100(void*, void*, void*, void*, void*, void*) asm("_ZN25CEventGotKnockedOverByCarC1EP8CVehicle"); // CEventGotKnockedOverByCar::CEventGotKnockedOverByCar(CVehicle*)
@@ -3273,8 +3269,6 @@ WEAK void* stub_evh_123(void*, void*, void*, void*, void*, void*) asm("_ZN27CTas
 WEAK void* stub_evh_123(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_124(void*, void*, void*, void*, void*, void*) asm("_ZN27CTaskComplexWalkRoundObjectC1EiRK7CVectorP7CEntity"); // CTaskComplexWalkRoundObject::CTaskComplexWalkRoundObject(int, CVector const&, CEntity*)
 WEAK void* stub_evh_124(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_evh_125(void*, void*, void*, void*, void*, void*) asm("_ZN28CTaskComplexEnterCarAsDriverC1EP8CVehicle"); // CTaskComplexEnterCarAsDriver::CTaskComplexEnterCarAsDriver(CVehicle*)
-WEAK void* stub_evh_125(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_evh_data_126[0x1000] asm("_ZN28CTaskComplexFollowPointRoute16ms_fTargetRadiusE"); // CTaskComplexFollowPointRoute::ms_fTargetRadius
 WEAK alignas(16) char stub_evh_data_127[0x1000] asm("_ZN28CTaskComplexFollowPointRoute20ms_fSlowDownDistanceE"); // CTaskComplexFollowPointRoute::ms_fSlowDownDistance
 WEAK void* stub_evh_128(void*, void*, void*, void*, void*, void*) asm("_ZN28CTaskComplexFollowPointRouteC1EiRK11CPointRouteiffbbb"); // CTaskComplexFollowPointRoute::CTaskComplexFollowPointRoute(int, CPointRoute const&, int, float, float, bool, bool, bool)
@@ -3291,8 +3285,6 @@ WEAK void* stub_evh_133(void*, void*, void*, void*, void*, void*) asm("_ZN30CTas
 WEAK void* stub_evh_133(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_134(void*, void*, void*, void*, void*, void*) asm("_ZN30CTaskComplexInvestigateDeadPedC1EP4CPed"); // CTaskComplexInvestigateDeadPed::CTaskComplexInvestigateDeadPed(CPed*)
 WEAK void* stub_evh_134(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_evh_135(void*, void*, void*, void*, void*, void*) asm("_ZN31CTaskComplexEnterCarAsPassengerC1EP8CVehicleib"); // CTaskComplexEnterCarAsPassenger::CTaskComplexEnterCarAsPassenger(CVehicle*, int, bool)
-WEAK void* stub_evh_135(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_136(void*, void*, void*, void*, void*, void*) asm("_ZN31CTaskComplexEvasiveDiveAndGetUpC1EP8CVehicleiRK7CVectorb"); // CTaskComplexEvasiveDiveAndGetUp::CTaskComplexEvasiveDiveAndGetUp(CVehicle*, int, CVector const&, bool)
 WEAK void* stub_evh_136(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_137(void*, void*, void*, void*, void*, void*) asm("_ZN31CTaskComplexEvasiveDiveAndGetUpC2EP8CVehicleiRK7CVectorb"); // CTaskComplexEvasiveDiveAndGetUp::CTaskComplexEvasiveDiveAndGetUp(CVehicle*, int, CVector const&, bool)
@@ -3370,8 +3362,6 @@ WEAK void* stub_thescr_15(void*, void*, void*, void*, void*, void*) asm("_ZN12CM
 WEAK void* stub_thescr_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_thescr_16(void*, void*, void*, void*, void*, void*) asm("_ZN12CMenuManager25CheckMissionPackValidMenuEv"); // CMenuManager::CheckMissionPackValidMenu()
 WEAK void* stub_thescr_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_thescr_17(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskComplexC1Ev"); // CTaskComplex::CTaskComplex()
-WEAK void* stub_thescr_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_thescr_data_18[0x1000] asm("_ZN13CPedIntelligence21RecordEventForScriptEii"); // _ZN13CPedIntelligence21RecordEventForScriptEii
 WEAK void* stub_thescr_19(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript7ProcessEv"); // CRunningScript::Process()
 WEAK void* stub_thescr_19(void*, void*, void*, void*, void*, void*) { return nullptr; }
@@ -3736,8 +3726,6 @@ WEAK void* stub_runscr_53(void*, void*, void*, void*, void*, void*) { return nul
 // Weak externals added with CPedIntelligence batch.
 WEAK void* stub_pedintel_0(void*, void*, void*, void*, void*, void*) asm("_Z19RwV3dTransformPointP5RwV3dPKS_PK11RwMatrixTag"); // RwV3dTransformPoint(RwV3d*, RwV3d const*, RwMatrixTag const*)
 WEAK void* stub_pedintel_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_pedintel_1(void*, void*, void*, void*, void*, void*) asm("_Z29GetPlayerRelationshipRecorderv"); // GetPlayerRelationshipRecorder()
-WEAK void* stub_pedintel_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_2(void*, void*, void*, void*, void*, void*) asm("_ZN10FxSystem_c9SetMatrixEP11RwMatrixTag"); // FxSystem_c::SetMatrix(RwMatrixTag*)
 WEAK void* stub_pedintel_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_3(void*, void*, void*, void*, void*, void*) asm("_ZN11CEventGroupC1EP4CPed"); // CEventGroup::CEventGroup(CPed*)
@@ -3772,10 +3760,6 @@ WEAK void* stub_pedintel_17(void*, void*, void*, void*, void*, void*) { return n
 WEAK void* stub_pedintel_18(void*, void*, void*, void*, void*, void*) asm("_ZN22CCollisionEventScanner22ScanForCollisionEventsER4CPedP11CEventGroup"); // CCollisionEventScanner::ScanForCollisionEvents(CPed&, CEventGroup*)
 WEAK void* stub_pedintel_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_pedintel_data_19[0x1000] asm("_ZN23CPedAcquaintanceScanner26ms_iAcquaintanceScanPeriodE"); // CPedAcquaintanceScanner::ms_iAcquaintanceScanPeriod
-WEAK void* stub_pedintel_20(void*, void*, void*, void*, void*, void*) asm("_ZN27CPlayerRelationshipRecorder27ClearRelationshipWithPlayerEPK4CPed"); // CPlayerRelationshipRecorder::ClearRelationshipWithPlayer(CPed const*)
-WEAK void* stub_pedintel_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_pedintel_21(void*, void*, void*, void*, void*, void*) asm("_ZN27CPlayerRelationshipRecorder28RecordRelationshipWithPlayerEPK4CPed"); // CPlayerRelationshipRecorder::RecordRelationshipWithPlayer(CPed const*)
-WEAK void* stub_pedintel_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_22(void*, void*, void*, void*, void*, void*) asm("_ZN5CBike14FixHandsToBarsEP4CPed"); // CBike::FixHandsToBars(CPed*)
 WEAK void* stub_pedintel_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_23(void*, void*, void*, void*, void*, void*) asm("_ZN5CTask10CreateTaskEv"); // CTask::CreateTask()
@@ -4997,8 +4981,6 @@ extern "C" __attribute__((weak)) void* stub_ipl_0(void*,void*,void*,void*,void*,
 // Weak externals for stub_geh batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_geh_0(void*,void*,void*,void*,void*,void*) asm("_ZN11CTaskSimpleD2Ev");
 extern "C" __attribute__((weak)) void* stub_geh_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_1(void*,void*,void*,void*,void*,void*) asm("_ZN12CTaskComplexD2Ev");
-extern "C" __attribute__((weak)) void* stub_geh_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_2(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskAllocatornwEm");
 extern "C" __attribute__((weak)) void* stub_geh_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_4(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskComplexLeaveCarD1Ev");
@@ -5011,12 +4993,6 @@ extern "C" __attribute__((weak)) void* stub_geh_8(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_geh_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_18(void*,void*,void*,void*,void*,void*) asm("_ZN25CTaskComplexKillPedOnFootD1Ev");
 extern "C" __attribute__((weak)) void* stub_geh_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_22(void*,void*,void*,void*,void*,void*) asm("_ZN30CTaskAllocatorKillThreatsBasicC1EP4CPed");
-extern "C" __attribute__((weak)) void* stub_geh_22(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_23(void*,void*,void*,void*,void*,void*) asm("_ZN30CTaskAllocatorKillThreatsBasicC2EP4CPed");
-extern "C" __attribute__((weak)) void* stub_geh_23(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_24(void*,void*,void*,void*,void*,void*) asm("_ZN32CTaskAllocatorKillThreatsDrivebyC1EP4CPed");
-extern "C" __attribute__((weak)) void* stub_geh_24(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_25(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskAllocatorPlayerCommandAttackC1EP4CPedii");
 extern "C" __attribute__((weak)) void* stub_geh_25(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_32(void*,void*,void*,void*,void*,void*) asm("_ZN40CTaskSimpleWaitUntilLeaderAreaCodesMatch10ProcessPedEP4CPed");
@@ -5685,12 +5661,6 @@ extern "C" __attribute__((weak)) void* stub_fnr__3(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_fnr__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fnr__4(void*,void*,void*,void*,void*,void*) asm("_ZN11CPointRoutenwEm");
 extern "C" __attribute__((weak)) void* stub_fnr__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fnr__5(void*,void*,void*,void*,void*,void*) asm("_ZN12CTaskComplex10SetSubTaskEP5CTask");
-extern "C" __attribute__((weak)) void* stub_fnr__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fnr__9(void*,void*,void*,void*,void*,void*) asm("_ZNK12CTaskComplex10GetSubTaskEv");
-extern "C" __attribute__((weak)) void* stub_fnr__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fnr__10(void*,void*,void*,void*,void*,void*) asm("_ZNK12CTaskComplex12IsSimpleTaskEv");
-extern "C" __attribute__((weak)) void* stub_fnr__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_pgm_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_pgm__0(void*,void*,void*,void*,void*,void*) asm("MI_GANG_DRINK");
@@ -6191,8 +6161,6 @@ extern "C" __attribute__((weak)) void* stub_3dm__6(void*,void*,void*,void*,void*
 // Weak externals for stub_ikm_ batch (not yet reversed).
 
 // Weak externals for stub_wander_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wander__0(void*,void*,void*,void*,void*,void*) asm("_ZN12CTaskComplex13MakeAbortableEP4CPediPK6CEvent");
-extern "C" __attribute__((weak)) void* stub_wander__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wander__1(void*,void*,void*,void*,void*,void*) asm("_ZN16CPedIntelligence27ms_iStaticCounterStuckCountE");
 extern "C" __attribute__((weak)) void* stub_wander__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wander__5(void*,void*,void*,void*,void*,void*) asm("_ZNK15CVehicleScanner24GetClosestVehicleInRangeEv");
@@ -6769,10 +6737,6 @@ extern "C" __attribute__((weak)) void* stub_dtp__0(void*,void*,void*,void*,void*
 // Weak externals for stub_pgrp_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_pgrp__4(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskSimpleGoToPointD1Ev");
 extern "C" __attribute__((weak)) void* stub_pgrp__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pgrp__5(void*,void*,void*,void*,void*,void*) asm("_ZN8CPedList36BuildListFromGroup_NotInCar_NoLeaderEP19CPedGroupMembership");
-extern "C" __attribute__((weak)) void* stub_pgrp__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pgrp__6(void*,void*,void*,void*,void*,void*) asm("_ZN8CPedList5EmptyEv");
-extern "C" __attribute__((weak)) void* stub_pgrp__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_kpa_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_kpa__0(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleGoToPointC1EiRK7CVectorfbb");
@@ -7299,10 +7263,6 @@ extern "C" __attribute__((weak)) void* stub_sgu__0(void*,void*,void*,void*,void*
 // Weak externals for stub_wap_ batch (not yet reversed).
 
 // Weak externals for stub_arp_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_arp__0(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexOpenDriverDoorC1EP8CVehicle");
-extern "C" __attribute__((weak)) void* stub_arp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_arp__1(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexOpenPassengerDoorC1EP8CVehiclei");
-extern "C" __attribute__((weak)) void* stub_arp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_cic_ batch (not yet reversed).
 
@@ -7507,18 +7467,12 @@ extern "C" __attribute__((weak)) void* stub_tsk__14(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_tsk__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__15(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__18(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskComplexLeaveAnyCar10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__22(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskSimpleCarDriveTimed10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__27(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexLeaveCarAndDie10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__27(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__30(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexGoToPointShooting10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__31(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexOpenPassengerDoor10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__31(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__35(void*,void*,void*,void*,void*,void*) asm("_ZN31CTaskComplexEnterCarAsPassenger10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__35(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__36(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskComplexEnterCarAsDriverTimed8ms_iTimeE");
 extern "C" __attribute__((weak)) void* stub_tsk__36(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__38(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskSimpleTogglePedThreatScanner10CreateTaskEv");
@@ -7810,8 +7764,6 @@ extern "C" __attribute__((weak)) void* stub_pchat2__97(void*,void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_pchat2__97(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__98(void*,void*,void*,void*,void*,void*) asm("tempTimeOffset");
 extern "C" __attribute__((weak)) void* stub_pchat2__98(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__99(void*,void*,void*,void*,void*,void*) asm("_ZTI12CTaskComplex");
-extern "C" __attribute__((weak)) void* stub_pchat2__99(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__100(void*,void*,void*,void*,void*,void*) asm("_ZTI15CTaskSimpleAnim");
 extern "C" __attribute__((weak)) void* stub_pchat2__100(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__101(void*,void*,void*,void*,void*,void*) asm("_ZTI15CTaskSimpleGoTo");
@@ -7850,8 +7802,6 @@ extern "C" __attribute__((weak)) void* stub_pchat2__120(void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pchat2__120(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__121(void*,void*,void*,void*,void*,void*) asm("_ZTV42CTaskComplexDiveFromAttachedEntityAndGetUp");
 extern "C" __attribute__((weak)) void* stub_pchat2__121(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__122(void*,void*,void*,void*,void*,void*) asm("_ZTV23CTaskComplexLeaveAnyCar");
-extern "C" __attribute__((weak)) void* stub_pchat2__122(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__123(void*,void*,void*,void*,void*,void*) asm("_ZTV22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE");
 extern "C" __attribute__((weak)) void* stub_pchat2__123(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__124(void*,void*,void*,void*,void*,void*) asm("_ZTV46CTaskComplexUseClosestFreeScriptedAttractorRun");
@@ -8865,3 +8815,85 @@ extern "C" __attribute__((weak)) void* stub_restore_e_widgetbuttonhydraulics_0(v
 // Weak externals for stub_we_widgetbuttonsprint_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_restore_e_widgetbuttonsprint_0(void*,void*,void*,void*,void*,void*) asm("_ZN19CWidgetButtonSprintC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_restore_e_widgetbuttonsprint_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wf_pedlist_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_f_pedlist_0(void*,void*,void*,void*,void*,void*) asm("_ZN8CPedList36BuildListFromGroup_NotInCar_NoLeaderEP19CPedGroupMembership");
+extern "C" __attribute__((weak)) void* stub_restore_f_pedlist_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_f_pedlist_1(void*,void*,void*,void*,void*,void*) asm("_ZN8CPedList5EmptyEv");
+extern "C" __attribute__((weak)) void* stub_restore_f_pedlist_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wf_playerrelationshiprecorder_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wf_playerrelationshiprecorder__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskCategories13IsKillPedTaskEPK5CTaskRbS3_");
+extern "C" __attribute__((weak)) void* stub_wf_playerrelationshiprecorder__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wf_playerrelationshiprecorder__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskCategories15IsFollowPedTaskEPK5CTaskRbS3_");
+extern "C" __attribute__((weak)) void* stub_wf_playerrelationshiprecorder__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_f_playerrelationshiprecorder_0(void*,void*,void*,void*,void*,void*) asm("_Z29GetPlayerRelationshipRecorderv");
+extern "C" __attribute__((weak)) void* stub_restore_f_playerrelationshiprecorder_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_f_playerrelationshiprecorder_1(void*,void*,void*,void*,void*,void*) asm("_ZN27CPlayerRelationshipRecorder27ClearRelationshipWithPlayerEPK4CPed");
+extern "C" __attribute__((weak)) void* stub_restore_f_playerrelationshiprecorder_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_f_playerrelationshiprecorder_2(void*,void*,void*,void*,void*,void*) asm("_ZN27CPlayerRelationshipRecorder28RecordRelationshipWithPlayerEPK4CPed");
+extern "C" __attribute__((weak)) void* stub_restore_f_playerrelationshiprecorder_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wf_taskallocatorattack_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorattack__0(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskAllocator10IsFinishedEP21CPedGroupIntelligence");
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorattack__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorattack__1(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskAllocator5AbortEv");
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorattack__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorattack__2(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskAllocatorD2Ev");
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorattack__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorattack__3(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskAllocatordlEPv");
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorattack__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorattack__4(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskAllocatorKillOnFoot13AllocateTasksEP21CPedGroupIntelligence");
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorattack__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wf_taskallocatorkillthreatsbasic_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorkillthreatsbasic__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CTaskSimpleC1Ev");
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorkillthreatsbasic__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorkillthreatsbasic__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CTaskSimpleD1Ev");
+extern "C" __attribute__((weak)) void* stub_wf_taskallocatorkillthreatsbasic__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_f_taskallocatorkillthreatsbasic_0(void*,void*,void*,void*,void*,void*) asm("_ZN30CTaskAllocatorKillThreatsBasicC1EP4CPed");
+extern "C" __attribute__((weak)) void* stub_restore_f_taskallocatorkillthreatsbasic_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_f_taskallocatorkillthreatsbasic_1(void*,void*,void*,void*,void*,void*) asm("_ZN30CTaskAllocatorKillThreatsBasicC2EP4CPed");
+extern "C" __attribute__((weak)) void* stub_restore_f_taskallocatorkillthreatsbasic_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wf_taskallocatorkillthreatsdriveby_ batch (not yet reversed).
+
+// Weak externals for stub_wf_taskcomplex_ batch (not yet reversed).
+
+// Weak externals for stub_wf_taskcomplexentercarasdriver_ batch (not yet reversed).
+
+// Weak externals for stub_wf_taskcomplexentercaraspassenger_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_f_taskcomplexentercaraspassenger_0(void*,void*,void*,void*,void*,void*) asm("_ZN31CTaskComplexEnterCarAsPassenger10CreateTaskEv");
+extern "C" __attribute__((weak)) void* stub_restore_f_taskcomplexentercaraspassenger_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_f_taskcomplexentercaraspassenger_1(void*,void*,void*,void*,void*,void*) asm("_ZN31CTaskComplexEnterCarAsPassengerC1EP8CVehicleib");
+extern "C" __attribute__((weak)) void* stub_restore_f_taskcomplexentercaraspassenger_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wf_taskcomplexleaveanycar_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_f_taskcomplexleaveanycar_0(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskComplexLeaveAnyCar10CreateTaskEv");
+extern "C" __attribute__((weak)) void* stub_restore_f_taskcomplexleaveanycar_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wf_taskcomplexopendriverdoor_ batch (not yet reversed).
+
+// Weak externals for stub_wf_taskcomplexopenpassengerdoor_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_f_taskcomplexopenpassengerdoor_0(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexOpenPassengerDoor10CreateTaskEv");
+extern "C" __attribute__((weak)) void* stub_restore_f_taskcomplexopenpassengerdoor_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wf_taskcomplexpartnershove_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_f_taskcomplexpartnershove_0(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskComplexPartnerShoveC1EPcP4CPedhfi7CVector");
+extern "C" __attribute__((weak)) void* stub_restore_f_taskcomplexpartnershove_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Wave F: weak typeinfo storage for bases whose key-function TU is not
+// pulled into every test link (CTaskAllocator not yet reversed as its
+// own class; CTaskComplexEnterCar TU pulled only via ctor symbols).
+extern "C" __attribute__((weak)) char stub_wf_ti_task_allocator[64] asm("_ZTI14CTaskAllocator");
+extern "C" __attribute__((weak)) char stub_wf_ti_task_allocator[64] = {};
+extern "C" __attribute__((weak)) char stub_wf_ti_enter_car[64] asm("_ZTI20CTaskComplexEnterCar");
+extern "C" __attribute__((weak)) char stub_wf_ti_enter_car[64] = {};
+
+// Wave F: weak vtable/typeinfo storage for CTaskComplex so older tests
+// with strong recording stubs for its ctor/dtor/SetSubTask do not pull
+// the real TU (multiple definition + transitive vtable chain).
+extern "C" __attribute__((weak)) char stub_wf_vt_task_complex[256] asm("_ZTV12CTaskComplex");
+extern "C" __attribute__((weak)) char stub_wf_vt_task_complex[256] = {};
+extern "C" __attribute__((weak)) char stub_wf_ti_task_complex[64] asm("_ZTI12CTaskComplex");
+extern "C" __attribute__((weak)) char stub_wf_ti_task_complex[64] = {};
