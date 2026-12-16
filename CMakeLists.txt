@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/WidgetButtonSprint.cpp
+    source/game/HUD/WidgetButtonHydraulics.cpp
+    source/game/HUD/WidgetButtonEnterCar.cpp
+    source/game/HUD/MobileSettings.cpp
+    source/game/HUD/LoadScreen.cpp
+    source/game/Audio/OALBuffer.cpp
+    source/game/Weapons/WeaponInfo.cpp
+    source/game/Renderer/RQVertexBuffer.cpp
+    source/game/Renderer/RQIndexBuffer.cpp
+    source/game/Renderer/ArrayState.cpp
+    source/game/Peds/PedScriptedTaskRecordData.cpp
+    source/game/Peds/PedScriptedTaskRecord.cpp
     source/game/Peds/LoadedCarGroup.cpp
     source/game/Peds/InterestingEvents.cpp
     source/game/Peds/Decision.cpp
@@ -609,6 +621,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_widget_button_sprint tests/test_widget_button_sprint.cpp)
+    target_link_libraries(test_widget_button_sprint PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_sprint COMMAND test_widget_button_sprint)
+    add_executable(test_widget_button_hydraulics tests/test_widget_button_hydraulics.cpp)
+    target_link_libraries(test_widget_button_hydraulics PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_hydraulics COMMAND test_widget_button_hydraulics)
+    add_executable(test_widget_button_enter_car tests/test_widget_button_enter_car.cpp)
+    target_link_libraries(test_widget_button_enter_car PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_enter_car COMMAND test_widget_button_enter_car)
+    add_executable(test_mobile_settings tests/test_mobile_settings.cpp)
+    target_link_libraries(test_mobile_settings PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mobile_settings COMMAND test_mobile_settings)
+    add_executable(test_load_screen tests/test_load_screen.cpp)
+    target_link_libraries(test_load_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_load_screen COMMAND test_load_screen)
+    add_executable(test_oal_buffer tests/test_oal_buffer.cpp)
+    target_link_libraries(test_oal_buffer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_oal_buffer COMMAND test_oal_buffer)
+    add_executable(test_weapon_info tests/test_weapon_info.cpp)
+    target_link_libraries(test_weapon_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_weapon_info COMMAND test_weapon_info)
+    add_executable(test_rq_vertex_buffer tests/test_rq_vertex_buffer.cpp)
+    target_link_libraries(test_rq_vertex_buffer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_vertex_buffer COMMAND test_rq_vertex_buffer)
+    add_executable(test_rq_index_buffer tests/test_rq_index_buffer.cpp)
+    target_link_libraries(test_rq_index_buffer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_index_buffer COMMAND test_rq_index_buffer)
+    add_executable(test_array_state tests/test_array_state.cpp)
+    target_link_libraries(test_array_state PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_array_state COMMAND test_array_state)
+    add_executable(test_ped_scripted_task_record_data tests/test_ped_scripted_task_record_data.cpp)
+    target_link_libraries(test_ped_scripted_task_record_data PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_scripted_task_record_data COMMAND test_ped_scripted_task_record_data)
+    add_executable(test_ped_scripted_task_record tests/test_ped_scripted_task_record.cpp)
+    target_link_libraries(test_ped_scripted_task_record PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_scripted_task_record COMMAND test_ped_scripted_task_record)
     add_executable(test_loaded_car_group tests/test_loaded_car_group.cpp)
     target_link_libraries(test_loaded_car_group PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_loaded_car_group COMMAND test_loaded_car_group)
