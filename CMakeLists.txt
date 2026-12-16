@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/EntityScanner.cpp
+    source/game/Task/TaskSimpleSetCharDecisionMaker.cpp
+    source/game/Peds/CivilianPed.cpp
+    source/game/Vehicles/TheCarGenerators.cpp
+    source/game/Task/TaskSimpleTriggerEvent.cpp
+    source/game/Task/TaskComplexLeaveCarAndDie.cpp
+    source/game/Task/TaskAllocatorPlayerCommandAttack.cpp
+    source/game/HUD/HIDKeyboardPC.cpp
+    source/game/Vehicles/Cranes.cpp
+    source/game/Task/TaskSimpleAnim.cpp
+    source/game/Peds/PedStats.cpp
+    source/game/Peds/DummyPed.cpp
     source/game/Core/Date.cpp
     source/game/Task/TaskSimpleUninterruptable.cpp
     source/game/Task/TaskSimpleSetCharIgnoreWeaponRangeFlag.cpp
@@ -825,6 +837,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_entity_scanner tests/test_entity_scanner.cpp)
+    target_link_libraries(test_entity_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entity_scanner COMMAND test_entity_scanner)
+    add_executable(test_task_simple_set_char_decision_maker tests/test_task_simple_set_char_decision_maker.cpp)
+    target_link_libraries(test_task_simple_set_char_decision_maker PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_set_char_decision_maker COMMAND test_task_simple_set_char_decision_maker)
+    add_executable(test_civilian_ped tests/test_civilian_ped.cpp)
+    target_link_libraries(test_civilian_ped PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_civilian_ped COMMAND test_civilian_ped)
+    add_executable(test_the_car_generators tests/test_the_car_generators.cpp)
+    target_link_libraries(test_the_car_generators PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_the_car_generators COMMAND test_the_car_generators)
+    add_executable(test_task_simple_trigger_event tests/test_task_simple_trigger_event.cpp)
+    target_link_libraries(test_task_simple_trigger_event PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_trigger_event COMMAND test_task_simple_trigger_event)
+    add_executable(test_task_complex_leave_car_and_die tests/test_task_complex_leave_car_and_die.cpp)
+    target_link_libraries(test_task_complex_leave_car_and_die PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_leave_car_and_die COMMAND test_task_complex_leave_car_and_die)
+    add_executable(test_task_allocator_player_command_attack tests/test_task_allocator_player_command_attack.cpp)
+    target_link_libraries(test_task_allocator_player_command_attack PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_allocator_player_command_attack COMMAND test_task_allocator_player_command_attack)
+    add_executable(test_hid_keyboard_pc tests/test_hid_keyboard_pc.cpp)
+    target_link_libraries(test_hid_keyboard_pc PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_keyboard_pc COMMAND test_hid_keyboard_pc)
+    add_executable(test_cranes tests/test_cranes.cpp)
+    target_link_libraries(test_cranes PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_cranes COMMAND test_cranes)
+    add_executable(test_task_simple_anim tests/test_task_simple_anim.cpp)
+    target_link_libraries(test_task_simple_anim PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_anim COMMAND test_task_simple_anim)
+    add_executable(test_ped_stats tests/test_ped_stats.cpp)
+    target_link_libraries(test_ped_stats PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_stats COMMAND test_ped_stats)
+    add_executable(test_dummy_ped tests/test_dummy_ped.cpp)
+    target_link_libraries(test_dummy_ped PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_dummy_ped COMMAND test_dummy_ped)
     add_executable(test_date tests/test_date.cpp)
     target_link_libraries(test_date PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_date COMMAND test_date)
