@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/TextureListingContainer.cpp
+    source/game/Renderer/ShinyTexts.cpp
+    source/game/Renderer/SharedGPUResource.cpp
+    source/game/Renderer/MotionBlurStreaks.cpp
+    source/game/Renderer/RenderBuffer.cpp
+    source/game/Renderer/PlaneBanners.cpp
+    source/game/Renderer/PlaneBanner.cpp
+    source/game/Audio/OALBase.cpp
+    source/game/Renderer/WaterCannons.cpp
+    source/game/HUD/HIDJoystickIOSExtended.cpp
+    source/game/Task/TaskCategories.cpp
+    source/game/Task/TaskComplexWanderMedic.cpp
     source/game/Task/ScriptedBrainTaskStore.cpp
     source/game/Renderer/PlaneTrails.cpp
     source/game/Peds/PedPlacement.cpp
@@ -897,6 +909,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_texture_listing_container tests/test_texture_listing_container.cpp)
+    target_link_libraries(test_texture_listing_container PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_texture_listing_container COMMAND test_texture_listing_container)
+    add_executable(test_shiny_texts tests/test_shiny_texts.cpp)
+    target_link_libraries(test_shiny_texts PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_shiny_texts COMMAND test_shiny_texts)
+    add_executable(test_shared_gpu_resource tests/test_shared_gpu_resource.cpp)
+    target_link_libraries(test_shared_gpu_resource PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_shared_gpu_resource COMMAND test_shared_gpu_resource)
+    add_executable(test_motion_blur_streaks tests/test_motion_blur_streaks.cpp)
+    target_link_libraries(test_motion_blur_streaks PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_motion_blur_streaks COMMAND test_motion_blur_streaks)
+    add_executable(test_render_buffer tests/test_render_buffer.cpp)
+    target_link_libraries(test_render_buffer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_render_buffer COMMAND test_render_buffer)
+    add_executable(test_plane_banners tests/test_plane_banners.cpp)
+    target_link_libraries(test_plane_banners PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_plane_banners COMMAND test_plane_banners)
+    add_executable(test_plane_banner tests/test_plane_banner.cpp)
+    target_link_libraries(test_plane_banner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_plane_banner COMMAND test_plane_banner)
+    add_executable(test_oal_base tests/test_oal_base.cpp)
+    target_link_libraries(test_oal_base PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_oal_base COMMAND test_oal_base)
+    add_executable(test_water_cannons tests/test_water_cannons.cpp)
+    target_link_libraries(test_water_cannons PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_water_cannons COMMAND test_water_cannons)
+    add_executable(test_hid_joystick_ios_extended tests/test_hid_joystick_ios_extended.cpp)
+    target_link_libraries(test_hid_joystick_ios_extended PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_joystick_ios_extended COMMAND test_hid_joystick_ios_extended)
+    add_executable(test_task_categories tests/test_task_categories.cpp)
+    target_link_libraries(test_task_categories PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_categories COMMAND test_task_categories)
+    add_executable(test_task_complex_wander_medic tests/test_task_complex_wander_medic.cpp)
+    target_link_libraries(test_task_complex_wander_medic PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_wander_medic COMMAND test_task_complex_wander_medic)
     add_executable(test_scripted_brain_task_store tests/test_scripted_brain_task_store.cpp)
     target_link_libraries(test_scripted_brain_task_store PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_scripted_brain_task_store COMMAND test_scripted_brain_task_store)
