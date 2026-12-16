@@ -13,6 +13,10 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/Lights.cpp
+    source/game/Renderer/P2Core.cpp
+    source/game/Renderer/RwDevice.cpp
+    source/game/Renderer/RwMatrix.cpp
     source/game/Animation/RpUvAnim.cpp
     source/game/Animation/RpHAnim.cpp
     source/game/Renderer/RwMeshOp.cpp
@@ -1083,6 +1087,18 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_lights tests/test_lights.cpp)
+    target_link_libraries(test_lights PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_lights COMMAND test_lights)
+    add_executable(test_p2_core tests/test_p2_core.cpp)
+    target_link_libraries(test_p2_core PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_p2_core COMMAND test_p2_core)
+    add_executable(test_rw_device tests/test_rw_device.cpp)
+    target_link_libraries(test_rw_device PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_device COMMAND test_rw_device)
+    add_executable(test_rw_matrix tests/test_rw_matrix.cpp)
+    target_link_libraries(test_rw_matrix PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_matrix COMMAND test_rw_matrix)
     add_executable(test_rp_uv_anim tests/test_rp_uv_anim.cpp)
     target_link_libraries(test_rp_uv_anim PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rp_uv_anim COMMAND test_rp_uv_anim)
