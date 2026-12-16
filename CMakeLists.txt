@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventPotentialWalkIntoBuilding.cpp
+    source/game/Core/EntryInfoList.cpp
+    source/game/Task/EntitySeekPosCalculator.cpp
+    source/game/Task/DefaultAnimCallback.cpp
+    source/game/Peds/DecisionMaker.cpp
+    source/game/Peds/CollisionEventScanner.cpp
+    source/game/Renderer/Checkpoint.cpp
+    source/game/Core/BulletTrace.cpp
+    source/game/Peds/BuildingPotentialCollisionScanner.cpp
+    source/game/Renderer/WorldScan.cpp
+    source/game/Renderer/WindModifiers.cpp
+    source/game/Renderer/Draw.cpp
     source/game/Renderer/RGBA.cpp
     source/game/Core/Data.cpp
     source/game/Task/FollowLeaderOffSets.cpp
@@ -1005,6 +1017,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_potential_walk_into_building tests/test_event_potential_walk_into_building.cpp)
+    target_link_libraries(test_event_potential_walk_into_building PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_potential_walk_into_building COMMAND test_event_potential_walk_into_building)
+    add_executable(test_entry_info_list tests/test_entry_info_list.cpp)
+    target_link_libraries(test_entry_info_list PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entry_info_list COMMAND test_entry_info_list)
+    add_executable(test_entity_seek_pos_calculator tests/test_entity_seek_pos_calculator.cpp)
+    target_link_libraries(test_entity_seek_pos_calculator PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entity_seek_pos_calculator COMMAND test_entity_seek_pos_calculator)
+    add_executable(test_default_anim_callback tests/test_default_anim_callback.cpp)
+    target_link_libraries(test_default_anim_callback PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_default_anim_callback COMMAND test_default_anim_callback)
+    add_executable(test_decision_maker tests/test_decision_maker.cpp)
+    target_link_libraries(test_decision_maker PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_decision_maker COMMAND test_decision_maker)
+    add_executable(test_collision_event_scanner tests/test_collision_event_scanner.cpp)
+    target_link_libraries(test_collision_event_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_collision_event_scanner COMMAND test_collision_event_scanner)
+    add_executable(test_checkpoint tests/test_checkpoint.cpp)
+    target_link_libraries(test_checkpoint PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_checkpoint COMMAND test_checkpoint)
+    add_executable(test_bullet_trace tests/test_bullet_trace.cpp)
+    target_link_libraries(test_bullet_trace PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bullet_trace COMMAND test_bullet_trace)
+    add_executable(test_building_potential_collision_scanner tests/test_building_potential_collision_scanner.cpp)
+    target_link_libraries(test_building_potential_collision_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_building_potential_collision_scanner COMMAND test_building_potential_collision_scanner)
+    add_executable(test_world_scan tests/test_world_scan.cpp)
+    target_link_libraries(test_world_scan PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_world_scan COMMAND test_world_scan)
+    add_executable(test_wind_modifiers tests/test_wind_modifiers.cpp)
+    target_link_libraries(test_wind_modifiers PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_wind_modifiers COMMAND test_wind_modifiers)
+    add_executable(test_draw tests/test_draw.cpp)
+    target_link_libraries(test_draw PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_draw COMMAND test_draw)
     add_executable(test_rgba tests/test_rgba.cpp)
     target_link_libraries(test_rgba PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rgba COMMAND test_rgba)
