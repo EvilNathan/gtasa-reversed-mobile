@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/ScriptedBrainTaskStore.cpp
+    source/game/Renderer/PlaneTrails.cpp
+    source/game/Peds/PedPlacement.cpp
+    source/game/Renderer/2dEffect.cpp
+    source/game/Buildings/Escalators.cpp
+    source/game/Animation/RideAnimData.cpp
+    source/game/Vehicles/SpecialPlateHandler.cpp
+    source/game/Events/EventPlayerCommandToGroupGather.cpp
+    source/game/Events/EventAcquaintancePedLike.cpp
+    source/game/Events/EventAcquaintancePedDislike.cpp
+    source/game/Peds/PedGroupPlacer.cpp
+    source/game/Task/TaskSimpleChat.cpp
     source/game/Task/TaskSimpleHitByGunFromRight.cpp
     source/game/Task/TaskSimpleAbseil.cpp
     source/game/Task/TaskSimpleHitFromBehind.cpp
@@ -885,6 +897,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_scripted_brain_task_store tests/test_scripted_brain_task_store.cpp)
+    target_link_libraries(test_scripted_brain_task_store PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_scripted_brain_task_store COMMAND test_scripted_brain_task_store)
+    add_executable(test_plane_trails tests/test_plane_trails.cpp)
+    target_link_libraries(test_plane_trails PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_plane_trails COMMAND test_plane_trails)
+    add_executable(test_ped_placement tests/test_ped_placement.cpp)
+    target_link_libraries(test_ped_placement PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_placement COMMAND test_ped_placement)
+    add_executable(test_2d_effect tests/test_2d_effect.cpp)
+    target_link_libraries(test_2d_effect PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_2d_effect COMMAND test_2d_effect)
+    add_executable(test_escalators tests/test_escalators.cpp)
+    target_link_libraries(test_escalators PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_escalators COMMAND test_escalators)
+    add_executable(test_ride_anim_data tests/test_ride_anim_data.cpp)
+    target_link_libraries(test_ride_anim_data PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ride_anim_data COMMAND test_ride_anim_data)
+    add_executable(test_special_plate_handler tests/test_special_plate_handler.cpp)
+    target_link_libraries(test_special_plate_handler PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_special_plate_handler COMMAND test_special_plate_handler)
+    add_executable(test_event_player_command_to_group_gather tests/test_event_player_command_to_group_gather.cpp)
+    target_link_libraries(test_event_player_command_to_group_gather PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_player_command_to_group_gather COMMAND test_event_player_command_to_group_gather)
+    add_executable(test_event_acquaintance_ped_like tests/test_event_acquaintance_ped_like.cpp)
+    target_link_libraries(test_event_acquaintance_ped_like PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_acquaintance_ped_like COMMAND test_event_acquaintance_ped_like)
+    add_executable(test_event_acquaintance_ped_dislike tests/test_event_acquaintance_ped_dislike.cpp)
+    target_link_libraries(test_event_acquaintance_ped_dislike PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_acquaintance_ped_dislike COMMAND test_event_acquaintance_ped_dislike)
+    add_executable(test_ped_group_placer tests/test_ped_group_placer.cpp)
+    target_link_libraries(test_ped_group_placer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_group_placer COMMAND test_ped_group_placer)
+    add_executable(test_task_simple_chat tests/test_task_simple_chat.cpp)
+    target_link_libraries(test_task_simple_chat PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_chat COMMAND test_task_simple_chat)
     add_executable(test_task_simple_hit_by_gun_from_right tests/test_task_simple_hit_by_gun_from_right.cpp)
     target_link_libraries(test_task_simple_hit_by_gun_from_right PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_hit_by_gun_from_right COMMAND test_task_simple_hit_by_gun_from_right)

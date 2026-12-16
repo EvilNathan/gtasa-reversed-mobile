@@ -13,9 +13,9 @@
 // ---- statics (addresses in MovingThings.h) ------------------------
 // Owned by the sibling classes; defined here until their own
 // batches land (see header conflict note).
-CPlaneTrail CPlaneTrails::aArray[3];
-CEscalator CEscalators::aArray[32];
-bool deletingEscalator;
+// CPlaneTrails::aArray defined in PlaneTrails.cpp (Wave AB).
+// CEscalators::aArray defined in Escalators.cpp (Wave AB).
+// deletingEscalator defined in Escalators.cpp (Wave AB).
 
 // ---- externals (asm-label = original mangled name) ----------------
 // PointLights.h cannot be included with Matrix.h/World.h
