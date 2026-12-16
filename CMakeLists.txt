@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleHitByGunFromRight.cpp
+    source/game/Task/TaskSimpleAbseil.cpp
+    source/game/Task/TaskSimpleHitFromBehind.cpp
+    source/game/Task/TaskSimpleDetonate.cpp
+    source/game/Task/TaskSimpleHitWall.cpp
+    source/game/Task/TaskSimpleHitByGunFromRear.cpp
+    source/game/Task/TaskSimpleHitByGunFromLeft.cpp
+    source/game/Task/TaskSimpleHitByGunFromFront.cpp
+    source/game/Events/EventAcquaintancePedRespect.cpp
+    source/game/Task/TaskSimpleHitFromRight.cpp
+    source/game/Task/TaskSimpleHailTaxiAndPause.cpp
+    source/game/Task/TaskSimpleHitFromBack.cpp
     source/game/Task/TaskSimpleHailTaxi.cpp
     source/game/Task/TaskComplexUseClosestFreeScriptedAttractorSprint.cpp
     source/game/HUD/PCKeyboard.cpp
@@ -873,6 +885,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_hit_by_gun_from_right tests/test_task_simple_hit_by_gun_from_right.cpp)
+    target_link_libraries(test_task_simple_hit_by_gun_from_right PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hit_by_gun_from_right COMMAND test_task_simple_hit_by_gun_from_right)
+    add_executable(test_task_simple_abseil tests/test_task_simple_abseil.cpp)
+    target_link_libraries(test_task_simple_abseil PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_abseil COMMAND test_task_simple_abseil)
+    add_executable(test_task_simple_hit_from_behind tests/test_task_simple_hit_from_behind.cpp)
+    target_link_libraries(test_task_simple_hit_from_behind PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hit_from_behind COMMAND test_task_simple_hit_from_behind)
+    add_executable(test_task_simple_detonate tests/test_task_simple_detonate.cpp)
+    target_link_libraries(test_task_simple_detonate PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_detonate COMMAND test_task_simple_detonate)
+    add_executable(test_task_simple_hit_wall tests/test_task_simple_hit_wall.cpp)
+    target_link_libraries(test_task_simple_hit_wall PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hit_wall COMMAND test_task_simple_hit_wall)
+    add_executable(test_task_simple_hit_by_gun_from_rear tests/test_task_simple_hit_by_gun_from_rear.cpp)
+    target_link_libraries(test_task_simple_hit_by_gun_from_rear PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hit_by_gun_from_rear COMMAND test_task_simple_hit_by_gun_from_rear)
+    add_executable(test_task_simple_hit_by_gun_from_left tests/test_task_simple_hit_by_gun_from_left.cpp)
+    target_link_libraries(test_task_simple_hit_by_gun_from_left PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hit_by_gun_from_left COMMAND test_task_simple_hit_by_gun_from_left)
+    add_executable(test_task_simple_hit_by_gun_from_front tests/test_task_simple_hit_by_gun_from_front.cpp)
+    target_link_libraries(test_task_simple_hit_by_gun_from_front PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hit_by_gun_from_front COMMAND test_task_simple_hit_by_gun_from_front)
+    add_executable(test_event_acquaintance_ped_respect tests/test_event_acquaintance_ped_respect.cpp)
+    target_link_libraries(test_event_acquaintance_ped_respect PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_acquaintance_ped_respect COMMAND test_event_acquaintance_ped_respect)
+    add_executable(test_task_simple_hit_from_right tests/test_task_simple_hit_from_right.cpp)
+    target_link_libraries(test_task_simple_hit_from_right PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hit_from_right COMMAND test_task_simple_hit_from_right)
+    add_executable(test_task_simple_hail_taxi_and_pause tests/test_task_simple_hail_taxi_and_pause.cpp)
+    target_link_libraries(test_task_simple_hail_taxi_and_pause PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hail_taxi_and_pause COMMAND test_task_simple_hail_taxi_and_pause)
+    add_executable(test_task_simple_hit_from_back tests/test_task_simple_hit_from_back.cpp)
+    target_link_libraries(test_task_simple_hit_from_back PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hit_from_back COMMAND test_task_simple_hit_from_back)
     add_executable(test_task_simple_hail_taxi tests/test_task_simple_hail_taxi.cpp)
     target_link_libraries(test_task_simple_hail_taxi PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_hail_taxi COMMAND test_task_simple_hail_taxi)

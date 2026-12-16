@@ -7206,30 +7206,8 @@ extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__123(void*,void*,void*,void*,void*,void*) asm("_ZTV22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE");
 extern "C" __attribute__((weak)) void* stub_pchat2__123(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__126(void*,void*,void*,void*,void*,void*) asm("_ZTV17CTaskSimpleAbseil");
-extern "C" __attribute__((weak)) void* stub_pchat2__126(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__129(void*,void*,void*,void*,void*,void*) asm("_ZTV15CTaskSimpleChat");
 extern "C" __attribute__((weak)) void* stub_pchat2__129(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__131(void*,void*,void*,void*,void*,void*) asm("_ZTV19CTaskSimpleDetonate");
-extern "C" __attribute__((weak)) void* stub_pchat2__131(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__133(void*,void*,void*,void*,void*,void*) asm("_ZTV27CTaskSimpleHailTaxiAndPause");
-extern "C" __attribute__((weak)) void* stub_pchat2__133(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__135(void*,void*,void*,void*,void*,void*) asm("_ZTV28CTaskSimpleHitByGunFromFront");
-extern "C" __attribute__((weak)) void* stub_pchat2__135(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__136(void*,void*,void*,void*,void*,void*) asm("_ZTV27CTaskSimpleHitByGunFromLeft");
-extern "C" __attribute__((weak)) void* stub_pchat2__136(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__137(void*,void*,void*,void*,void*,void*) asm("_ZTV27CTaskSimpleHitByGunFromRear");
-extern "C" __attribute__((weak)) void* stub_pchat2__137(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__138(void*,void*,void*,void*,void*,void*) asm("_ZTV28CTaskSimpleHitByGunFromRight");
-extern "C" __attribute__((weak)) void* stub_pchat2__138(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__139(void*,void*,void*,void*,void*,void*) asm("_ZTV22CTaskSimpleHitFromBack");
-extern "C" __attribute__((weak)) void* stub_pchat2__139(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__140(void*,void*,void*,void*,void*,void*) asm("_ZTV24CTaskSimpleHitFromBehind");
-extern "C" __attribute__((weak)) void* stub_pchat2__140(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__143(void*,void*,void*,void*,void*,void*) asm("_ZTV23CTaskSimpleHitFromRight");
-extern "C" __attribute__((weak)) void* stub_pchat2__143(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__144(void*,void*,void*,void*,void*,void*) asm("_ZTV18CTaskSimpleHitWall");
-extern "C" __attribute__((weak)) void* stub_pchat2__144(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) asm("_ZTV15CVehicleScanner");
 extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -9420,3 +9398,27 @@ extern "C" __attribute__((weak)) void* stub_restore_z_references_2(void*,void*,v
 // Weak externals for stub_wz_tasksimplehailtaxi_ batch (not yet reversed).
 extern "C" __attribute__((weak)) char stub_wz_ti_ae_weapon[64] asm("_ZTI20CAEWeaponAudioEntity");
 extern "C" __attribute__((weak)) char stub_wz_ti_ae_weapon[64] = {};
+
+// Weak externals for stub_waa_tasksimplehitfromback_ batch (not yet reversed).
+
+// Weak externals for stub_waa_tasksimplehailtaxiandpause_ batch (not yet reversed).
+
+// Weak externals for stub_waa_tasksimplehitfromright_ batch (not yet reversed).
+
+// Weak externals for stub_waa_eventacquaintancepedrespect_ batch (not yet reversed).
+
+// Weak externals for stub_waa_tasksimplehitbygunfromfront_ batch (not yet reversed).
+
+// Weak externals for stub_waa_tasksimplehitbygunfromleft_ batch (not yet reversed).
+
+// Weak externals for stub_waa_tasksimplehitbygunfromrear_ batch (not yet reversed).
+
+// Weak externals for stub_waa_tasksimplehitwall_ batch (not yet reversed).
+
+// Weak externals for stub_waa_tasksimpledetonate_ batch (not yet reversed).
+
+// Weak externals for stub_waa_tasksimplehitfrombehind_ batch (not yet reversed).
+
+// Weak externals for stub_waa_tasksimpleabseil_ batch (not yet reversed).
+
+// Weak externals for stub_waa_tasksimplehitbygunfromright_ batch (not yet reversed).
