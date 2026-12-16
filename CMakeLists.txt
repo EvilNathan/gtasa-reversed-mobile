@@ -13,6 +13,12 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/CdStreamOsw.cpp
+    source/game/Renderer/ImplArrays.cpp
+    source/game/Renderer/RwRenderState.cpp
+    source/game/Renderer/RpMaterial.cpp
+    source/game/Renderer/RtDict.cpp
+    source/game/Renderer/RwVector.cpp
     source/game/Renderer/OpenGLPipe.cpp
     source/game/Renderer/RwBinWorld.cpp
     source/game/Renderer/RwBinTex.cpp
@@ -1101,6 +1107,24 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_cd_stream_osw tests/test_cd_stream_osw.cpp)
+    target_link_libraries(test_cd_stream_osw PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_cd_stream_osw COMMAND test_cd_stream_osw)
+    add_executable(test_impl_arrays tests/test_impl_arrays.cpp)
+    target_link_libraries(test_impl_arrays PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_impl_arrays COMMAND test_impl_arrays)
+    add_executable(test_rw_render_state tests/test_rw_render_state.cpp)
+    target_link_libraries(test_rw_render_state PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_render_state COMMAND test_rw_render_state)
+    add_executable(test_rp_material tests/test_rp_material.cpp)
+    target_link_libraries(test_rp_material PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rp_material COMMAND test_rp_material)
+    add_executable(test_rt_dict tests/test_rt_dict.cpp)
+    target_link_libraries(test_rt_dict PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rt_dict COMMAND test_rt_dict)
+    add_executable(test_rw_vector tests/test_rw_vector.cpp)
+    target_link_libraries(test_rw_vector PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_vector COMMAND test_rw_vector)
     add_executable(test_opengl_pipe tests/test_opengl_pipe.cpp)
     target_link_libraries(test_opengl_pipe PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_opengl_pipe COMMAND test_opengl_pipe)
