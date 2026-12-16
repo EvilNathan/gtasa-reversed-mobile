@@ -1348,8 +1348,6 @@ WEAK void* stub_world_40(void*, void*, void*, void*, void*, void*) asm("_ZN19CEv
 WEAK void* stub_world_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_world_41(void*, void*, void*, void*, void*, void*) asm("_ZN19CEventScriptCommandD1Ev"); // CEventScriptCommand::~CEventScriptCommand()
 WEAK void* stub_world_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_world_42(void*, void*, void*, void*, void*, void*) asm("_ZN21CTaskSimpleStandStillC1Eibbf"); // CTaskSimpleStandStill::CTaskSimpleStandStill(int, bool, bool, float)
-WEAK void* stub_world_42(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_world_43(void*, void*, void*, void*, void*, void*) asm("_ZN22CInformGroupEventQueue7ProcessEv"); // CInformGroupEventQueue::Process()
 WEAK void* stub_world_43(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_world_44(void*, void*, void*, void*, void*, void*) asm("_ZN22CPedScriptedTaskRecord7ProcessEv"); // CPedScriptedTaskRecord::Process()
@@ -3276,8 +3274,6 @@ WEAK void* stub_evh_65(void*, void*, void*, void*, void*, void*) asm("_ZN21CTask
 WEAK void* stub_evh_65(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_66(void*, void*, void*, void*, void*, void*) asm("_ZN21CTaskSimpleGunControlC1EP7CEntityPK7CVectorS4_asi"); // CTaskSimpleGunControl::CTaskSimpleGunControl(CEntity*, CVector const*, CVector const*, signed char, short, int)
 WEAK void* stub_evh_66(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_evh_67(void*, void*, void*, void*, void*, void*) asm("_ZN21CTaskSimpleStandStillC2Eibbf"); // CTaskSimpleStandStill::CTaskSimpleStandStill(int, bool, bool, float)
-WEAK void* stub_evh_67(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_evh_data_68[0x1000] asm("_ZN22CEventVehicleCollision20ms_fMaxPlayerImpulseE"); // CEventVehicleCollision::ms_fMaxPlayerImpulse
 WEAK void* stub_evh_69(void*, void*, void*, void*, void*, void*) asm("_ZN22CPedScriptedTaskRecord28GetRecordAssociatedWithEventEP19CEventScriptCommand"); // CPedScriptedTaskRecord::GetRecordAssociatedWithEvent(CEventScriptCommand*)
 WEAK void* stub_evh_69(void*, void*, void*, void*, void*, void*) { return nullptr; }
@@ -6585,8 +6581,6 @@ extern "C" __attribute__((weak)) void* stub_wr__0(void*,void*,void*,void*,void*,
 // Weak externals for stub_wr_ batch (not yet reversed).
 
 // Weak externals for stub_fpr_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_fpr__0(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleStandStill18ms_iStandStillTimeE");
-extern "C" __attribute__((weak)) void* stub_fpr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fpr__1(void*,void*,void*,void*,void*,void*) asm("_ZNK24CTaskComplexWalkRoundCar12GoingForDoorEv");
 extern "C" __attribute__((weak)) void* stub_fpr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -6667,10 +6661,6 @@ extern "C" __attribute__((weak)) void* stub_aew__1(void*,void*,void*,void*,void*
 // Weak externals for stub_fagu_ batch (not yet reversed).
 
 // Weak externals for stub_wrc_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wrc__0(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleStandStill10ProcessPedEP4CPed");
-extern "C" __attribute__((weak)) void* stub_wrc__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wrc__1(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleStandStillD1Ev");
-extern "C" __attribute__((weak)) void* stub_wrc__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_lc_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_lc__0(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskSimpleDieC1E12AssocGroupId11AnimationIdff");
@@ -8502,3 +8492,5 @@ extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,
 // Weak externals for stub_stealth2_ batch (not yet reversed).
 
 // Weak externals for stub_kboat_ batch (not yet reversed).
+
+// Weak externals for stub_standstill_ batch (not yet reversed).
