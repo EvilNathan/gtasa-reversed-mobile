@@ -10828,3 +10828,13 @@ _ZN24CTaskComplexUseAttractor18CreateFirstSubTaskEP4CPed,reversed,source/game/Ta
 _ZN24CTaskComplexUseAttractor14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexUseAttractor.cpp; arm64 disasm 0x5F48E4; use attractor; host tests pass; device A/B pending
 _ZNK24CTaskComplexUseAttractor5CloneEv,reversed,source/game/Task/TaskComplexUseAttractor.cpp; arm64 disasm 0x5FBF98; use attractor; host tests pass; device A/B pending
 _ZNK24CTaskComplexUseAttractor11GetTaskTypeEv,reversed,source/game/Task/TaskComplexUseAttractor.cpp; arm64 disasm 0x5FBFE0; use attractor; host tests pass; device A/B pending
+_ZN21CTaskSimpleWaitForBusC1Ev,reversed,source/game/Task/TaskSimpleWaitForBus.cpp; arm64 disasm 0x5F4BA8; wait for bus; host tests pass; device A/B pending
+_ZN21CTaskSimpleWaitForBusC2Ev,reversed,source/game/Task/TaskSimpleWaitForBus.cpp; arm64 disasm 0x5F4BA8; wait for bus; host tests pass; device A/B pending
+_ZN21CTaskSimpleWaitForBusD1Ev,reversed,source/game/Task/TaskSimpleWaitForBus.cpp; arm64 disasm 0x5F4BDC; wait for bus; host tests pass; device A/B pending
+_ZN21CTaskSimpleWaitForBusD2Ev,reversed,source/game/Task/TaskSimpleWaitForBus.cpp; arm64 disasm 0x5F4BDC; wait for bus; host tests pass; device A/B pending
+_ZN21CTaskSimpleWaitForBusD0Ev,reversed,source/game/Task/TaskSimpleWaitForBus.cpp; arm64 disasm 0x5F4BE0; wait for bus; host tests pass; device A/B pending
+_ZN21CTaskSimpleWaitForBus10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleWaitForBus.cpp; arm64 disasm 0x5F4C04; wait for bus; host tests pass; device A/B pending
+_ZNK21CTaskSimpleWaitForBus5CloneEv,reversed,source/game/Task/TaskSimpleWaitForBus.cpp; arm64 disasm 0x5FC1C4; wait for bus; host tests pass; device A/B pending
+_ZNK21CTaskSimpleWaitForBus11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleWaitForBus.cpp; arm64 disasm 0x5FC204; wait for bus; host tests pass; device A/B pending
+_ZN21CTaskSimpleWaitForBus13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleWaitForBus.cpp; arm64 disasm 0x5FC20C; wait for bus; host tests pass; device A/B pending
+_ZN21CTaskSimpleWaitForBus9SerializeEv,reversed,source/game/Task/TaskSimpleWaitForBus.cpp; arm64 disasm 0x5FC214; wait for bus; host tests pass; device A/B pending
