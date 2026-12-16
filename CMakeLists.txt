@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Audio/AEBankLoader.cpp
     source/game/Task/Formation.cpp
     source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp
     source/game/Task/TaskComplexChat.cpp
@@ -558,6 +559,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ae_bank_loader tests/test_ae_bank_loader.cpp)
+    target_link_libraries(test_ae_bank_loader PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_bank_loader COMMAND test_ae_bank_loader)
     add_executable(test_formation tests/test_formation.cpp)
     target_link_libraries(test_formation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_formation COMMAND test_formation)

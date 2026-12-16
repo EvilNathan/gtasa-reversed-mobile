@@ -6675,14 +6675,6 @@ extern "C" __attribute__((weak)) void* stub_mp3__0(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_mp3__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mp3__1(void*,void*,void*,void*,void*,void*) asm("_Z17BankLoadingThreadPv");
 extern "C" __attribute__((weak)) void* stub_mp3__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_mp3__2(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEBankLoader10InitialiseEv");
-extern "C" __attribute__((weak)) void* stub_mp3__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_mp3__3(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEBankLoader13GetBankLookupEt");
-extern "C" __attribute__((weak)) void* stub_mp3__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_mp3__4(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEBankLoaderC2Ev");
-extern "C" __attribute__((weak)) void* stub_mp3__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_mp3__5(void*,void*,void*,void*,void*,void*) asm("_ZN13CAEBankLoaderD2Ev");
-extern "C" __attribute__((weak)) void* stub_mp3__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mp3__7(void*,void*,void*,void*,void*,void*) asm("_ZN7OALBase8trashCanE");
 extern "C" __attribute__((weak)) void* stub_mp3__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mp3__8(void*,void*,void*,void*,void*,void*) asm("_ZN7ZIPFileD1Ev");
@@ -8504,3 +8496,5 @@ extern "C" __attribute__((weak)) void* stub_pgreet__0(void*,void*,void*,void*,vo
 // Weak externals for stub_duckshots_ batch (not yet reversed).
 
 // Weak externals for stub_formation_ batch (not yet reversed).
+
+// Weak externals for stub_aebank_ batch (not yet reversed).

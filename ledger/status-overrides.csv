@@ -11088,3 +11088,12 @@ _ZN10CFormation21ReturnTargetPedForPedEP4CPedPS1_,reversed,source/game/Task/Form
 _ZN10CFormation23ReturnDestinationForPedEP4CPedR7CVector,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x668630; formation; host tests pass; device A/B pending
 _ZN10CFormation15FindCoverPointsE7CVectorf,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x668698; formation; host tests pass; device A/B pending
 _ZN10CFormation24FindCoverPointsBehindBoxEP10CPointList7CVectorP7CMatrixPKS2_S6_S6_f,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x668978; formation; host tests pass; device A/B pending
+_ZN13CAEBankLoaderC1Ev,reversed,source/game/Audio/AEBankLoader.cpp; arm64 disasm 0x337290; bank loader; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN13CAEBankLoaderC2Ev,reversed,source/game/Audio/AEBankLoader.cpp; arm64 disasm 0x337290; bank loader; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN13CAEBankLoaderD1Ev,reversed,source/game/Audio/AEBankLoader.cpp; arm64 disasm 0x337298; bank loader; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN13CAEBankLoaderD2Ev,reversed,source/game/Audio/AEBankLoader.cpp; arm64 disasm 0x337298; bank loader; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN13CAEBankLoader10InitialiseEv,reversed,source/game/Audio/AEBankLoader.cpp; arm64 disasm 0x3372DC; bank loader; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN13CAEBankLoader16LoadBankSlotFileEv,reversed,source/game/Audio/AEBankLoader.cpp; arm64 disasm 0x337334; bank loader; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN13CAEBankLoader18LoadBankLookupFileEv,reversed,source/game/Audio/AEBankLoader.cpp; arm64 disasm 0x337440; bank loader; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN13CAEBankLoader20LoadSFXPakLookupFileEv,reversed,source/game/Audio/AEBankLoader.cpp; arm64 disasm 0x337528; bank loader; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN13CAEBankLoader13GetBankLookupEt,reversed,source/game/Audio/AEBankLoader.cpp; arm64 disasm 0x337610; bank loader; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
