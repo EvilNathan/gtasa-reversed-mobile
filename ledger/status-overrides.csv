@@ -10608,3 +10608,13 @@ _ZNK19CEventVehicleThreat12GetEventTypeEv,reversed,source/game/Events/EventVehic
 _ZNK19CEventVehicleThreat16GetEventPriorityEv,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x44DE94; event vehicle threat; host tests pass; device A/B pending
 _ZNK19CEventVehicleThreat11GetLifeTimeEv,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x44DE9C; event vehicle threat; host tests pass; device A/B pending
 _ZNK19CEventVehicleThreat13CloneEditableEv,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x44DEA4; event vehicle threat; host tests pass; device A/B pending
+_ZNK11CEventInAir10AffectsPedEP4CPed,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x449D28; event in air; host tests pass; device A/B pending
+_ZN11CEventInAirC1Ev,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x449DFC; event in air; host tests pass; device A/B pending
+_ZN11CEventInAirC2Ev,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x449DFC; event in air; host tests pass; device A/B pending
+_ZN11CEventInAirD0Ev,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x449E18; event in air; host tests pass; device A/B pending
+_ZN11CEventInAirD1Ev,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x44C380; event in air; host tests pass; device A/B pending
+_ZN11CEventInAirD2Ev,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x44C380; event in air; host tests pass; device A/B pending
+_ZNK11CEventInAir12GetEventTypeEv,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x44E1D8; event in air; host tests pass; device A/B pending
+_ZNK11CEventInAir16GetEventPriorityEv,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x44E1E0; event in air; host tests pass; device A/B pending
+_ZNK11CEventInAir11GetLifeTimeEv,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x44E1E8; event in air; host tests pass; device A/B pending
+_ZNK11CEventInAir5CloneEv,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x44E1F0; event in air; host tests pass; device A/B pending
