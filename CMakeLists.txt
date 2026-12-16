@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/GridRef.cpp
+    source/game/Renderer/ES2ResourceContainer.cpp
+    source/game/Peds/Acquaintance.cpp
+    source/game/Objects/Projectile.cpp
+    source/game/HUD/WidgetRegionColorPicker.cpp
+    source/game/HUD/WidgetMap.cpp
+    source/game/HUD/WidgetButtonZoom.cpp
+    source/game/HUD/WidgetButtonVCShoot.cpp
+    source/game/HUD/WidgetButtonTargeting.cpp
+    source/game/HUD/WidgetButtonSwim.cpp
+    source/game/HUD/WidgetButtonSwapWeapons.cpp
+    source/game/HUD/WidgetButtonSchool.cpp
     source/game/HUD/WidgetButtonRocket.cpp
     source/game/HUD/WidgetButtonMissionStart.cpp
     source/game/HUD/WidgetButtonMissionCancel.cpp
@@ -789,6 +801,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_grid_ref tests/test_grid_ref.cpp)
+    target_link_libraries(test_grid_ref PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_grid_ref COMMAND test_grid_ref)
+    add_executable(test_es2_resource_container tests/test_es2_resource_container.cpp)
+    target_link_libraries(test_es2_resource_container PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_es2_resource_container COMMAND test_es2_resource_container)
+    add_executable(test_acquaintance tests/test_acquaintance.cpp)
+    target_link_libraries(test_acquaintance PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_acquaintance COMMAND test_acquaintance)
+    add_executable(test_projectile tests/test_projectile.cpp)
+    target_link_libraries(test_projectile PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_projectile COMMAND test_projectile)
+    add_executable(test_widget_region_color_picker tests/test_widget_region_color_picker.cpp)
+    target_link_libraries(test_widget_region_color_picker PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_color_picker COMMAND test_widget_region_color_picker)
+    add_executable(test_widget_map tests/test_widget_map.cpp)
+    target_link_libraries(test_widget_map PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_map COMMAND test_widget_map)
+    add_executable(test_widget_button_zoom tests/test_widget_button_zoom.cpp)
+    target_link_libraries(test_widget_button_zoom PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_zoom COMMAND test_widget_button_zoom)
+    add_executable(test_widget_button_vc_shoot tests/test_widget_button_vc_shoot.cpp)
+    target_link_libraries(test_widget_button_vc_shoot PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_vc_shoot COMMAND test_widget_button_vc_shoot)
+    add_executable(test_widget_button_targeting tests/test_widget_button_targeting.cpp)
+    target_link_libraries(test_widget_button_targeting PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_targeting COMMAND test_widget_button_targeting)
+    add_executable(test_widget_button_swim tests/test_widget_button_swim.cpp)
+    target_link_libraries(test_widget_button_swim PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_swim COMMAND test_widget_button_swim)
+    add_executable(test_widget_button_swap_weapons tests/test_widget_button_swap_weapons.cpp)
+    target_link_libraries(test_widget_button_swap_weapons PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_swap_weapons COMMAND test_widget_button_swap_weapons)
+    add_executable(test_widget_button_school tests/test_widget_button_school.cpp)
+    target_link_libraries(test_widget_button_school PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_school COMMAND test_widget_button_school)
     add_executable(test_widget_button_rocket tests/test_widget_button_rocket.cpp)
     target_link_libraries(test_widget_button_rocket PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_widget_button_rocket COMMAND test_widget_button_rocket)
