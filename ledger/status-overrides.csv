@@ -11048,3 +11048,13 @@ _ZN23CTaskComplexPartnerDeal19StreamRequiredAnimsEv,reversed,source/game/Task/Ta
 _ZN23CTaskComplexPartnerDeal18GetPartnerSequenceEv,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x64FE18; partner deal; host tests pass; device A/B pending
 _ZNK23CTaskComplexPartnerDeal5CloneEv,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x6527E0; partner deal; host tests pass; device A/B pending
 _ZNK23CTaskComplexPartnerDeal11GetTaskTypeEv,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x6528A8; partner deal; host tests pass; device A/B pending
+_ZN24CTaskComplexPartnerGreetD1Ev,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x64F160; partner greet; host tests pass; device A/B pending
+_ZN24CTaskComplexPartnerGreetD2Ev,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x64F160; partner greet; host tests pass; device A/B pending
+_ZN24CTaskComplexPartnerGreetC1EPcP4CPedhfi7CVector,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x64FEC4; partner greet; host tests pass; device A/B pending
+_ZN24CTaskComplexPartnerGreetC2EPcP4CPedhfi7CVector,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x64FEC4; partner greet; host tests pass; device A/B pending
+_ZN24CTaskComplexPartnerGreetD0Ev,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x64FF9C; partner greet; host tests pass; device A/B pending
+_ZN24CTaskComplexPartnerGreet18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x64FFF4; partner greet; host tests pass; device A/B pending
+_ZN24CTaskComplexPartnerGreet19StreamRequiredAnimsEv,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x650090; partner greet; host tests pass; device A/B pending
+_ZN24CTaskComplexPartnerGreet18GetPartnerSequenceEv,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x650120; partner greet; host tests pass; device A/B pending
+_ZNK24CTaskComplexPartnerGreet5CloneEv,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x6528B0; partner greet; host tests pass; device A/B pending
+_ZNK24CTaskComplexPartnerGreet11GetTaskTypeEv,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x652980; partner greet; host tests pass; device A/B pending
