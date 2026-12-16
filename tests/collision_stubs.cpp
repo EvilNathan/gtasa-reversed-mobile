@@ -6129,10 +6129,6 @@ extern "C" __attribute__((weak)) void* stub_cd__3(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_cd__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cd__4(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleHoldEntity8PlayAnimE11AnimationId12AssocGroupId");
 extern "C" __attribute__((weak)) void* stub_cd__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cd__5(void*,void*,void*,void*,void*,void*) asm("_ZN23CEventCopCarBeingStolenC1EP4CPedP8CVehicle");
-extern "C" __attribute__((weak)) void* stub_cd__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cd__6(void*,void*,void*,void*,void*,void*) asm("_ZN23CEventCopCarBeingStolenD1Ev");
-extern "C" __attribute__((weak)) void* stub_cd__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cd__7(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskUtilityLineUpPedWithCar10ProcessPedEP4CPedP8CVehicleP21CAnimBlendAssociation");
 extern "C" __attribute__((weak)) void* stub_cd__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cd__8(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskUtilityLineUpPedWithCarC1ERK7CVectoriii");
@@ -8502,3 +8498,5 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_einair_ batch (not yet reversed).
 
 // Weak externals for stub_evdied_ batch (not yet reversed).
+
+// Weak externals for stub_ecopcar_ batch (not yet reversed).

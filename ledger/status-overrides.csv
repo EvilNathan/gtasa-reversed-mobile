@@ -10628,3 +10628,13 @@ _ZNK17CEventVehicleDied12GetEventTypeEv,reversed,source/game/Events/EventVehicle
 _ZNK17CEventVehicleDied16GetEventPriorityEv,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x44E294; event vehicle died; host tests pass; device A/B pending
 _ZNK17CEventVehicleDied11GetLifeTimeEv,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x44E29C; event vehicle died; host tests pass; device A/B pending
 _ZNK17CEventVehicleDied5CloneEv,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x44E2A4; event vehicle died; host tests pass; device A/B pending
+_ZN23CEventCopCarBeingStolenC1EP4CPedP8CVehicle,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44AB74; event cop car being stolen; host tests pass; device A/B pending
+_ZN23CEventCopCarBeingStolenC2EP4CPedP8CVehicle,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44AB74; event cop car being stolen; host tests pass; device A/B pending
+_ZN23CEventCopCarBeingStolenD1Ev,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44ABE0; event cop car being stolen; host tests pass; device A/B pending
+_ZN23CEventCopCarBeingStolenD2Ev,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44ABE0; event cop car being stolen; host tests pass; device A/B pending
+_ZN23CEventCopCarBeingStolenD0Ev,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44AC34; event cop car being stolen; host tests pass; device A/B pending
+_ZNK23CEventCopCarBeingStolen10AffectsPedEP4CPed,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44ACCC; event cop car being stolen; host tests pass; device A/B pending
+_ZNK23CEventCopCarBeingStolen12GetEventTypeEv,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44E6E4; event cop car being stolen; host tests pass; device A/B pending
+_ZNK23CEventCopCarBeingStolen16GetEventPriorityEv,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44E6EC; event cop car being stolen; host tests pass; device A/B pending
+_ZNK23CEventCopCarBeingStolen11GetLifeTimeEv,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44E6F4; event cop car being stolen; host tests pass; device A/B pending
+_ZNK23CEventCopCarBeingStolen5CloneEv,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44E6FC; event cop car being stolen; host tests pass; device A/B pending
