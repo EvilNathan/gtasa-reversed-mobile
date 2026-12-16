@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/Date.cpp
+    source/game/Task/TaskSimpleUninterruptable.cpp
+    source/game/Task/TaskSimpleSetCharIgnoreWeaponRangeFlag.cpp
+    source/game/Task/TaskSimpleOnEscalator.cpp
+    source/game/Task/TaskSimpleNone.cpp
+    source/game/Task/TaskSequences.cpp
+    source/game/Task/TaskComplexWanderCriminal.cpp
+    source/game/Task/TaskComplexCarDriveMissionKillPed.cpp
+    source/game/Task/TaskComplexCarDriveMissionFleeScene.cpp
+    source/game/Weapons/ShotInfo.cpp
+    source/game/Renderer/WaterCannon.cpp
+    source/game/Renderer/TextureDatabaseEntry.cpp
     source/game/Renderer/ScriptedEffectPair.cpp
     source/game/Renderer/RQVertexState.cpp
     source/game/Renderer/Occlusion.cpp
@@ -813,6 +825,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_date tests/test_date.cpp)
+    target_link_libraries(test_date PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_date COMMAND test_date)
+    add_executable(test_task_simple_uninterruptable tests/test_task_simple_uninterruptable.cpp)
+    target_link_libraries(test_task_simple_uninterruptable PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_uninterruptable COMMAND test_task_simple_uninterruptable)
+    add_executable(test_task_simple_set_char_ignore_weapon_range_flag tests/test_task_simple_set_char_ignore_weapon_range_flag.cpp)
+    target_link_libraries(test_task_simple_set_char_ignore_weapon_range_flag PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_set_char_ignore_weapon_range_flag COMMAND test_task_simple_set_char_ignore_weapon_range_flag)
+    add_executable(test_task_simple_on_escalator tests/test_task_simple_on_escalator.cpp)
+    target_link_libraries(test_task_simple_on_escalator PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_on_escalator COMMAND test_task_simple_on_escalator)
+    add_executable(test_task_simple_none tests/test_task_simple_none.cpp)
+    target_link_libraries(test_task_simple_none PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_none COMMAND test_task_simple_none)
+    add_executable(test_task_sequences tests/test_task_sequences.cpp)
+    target_link_libraries(test_task_sequences PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_sequences COMMAND test_task_sequences)
+    add_executable(test_task_complex_wander_criminal tests/test_task_complex_wander_criminal.cpp)
+    target_link_libraries(test_task_complex_wander_criminal PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_wander_criminal COMMAND test_task_complex_wander_criminal)
+    add_executable(test_task_complex_car_drive_mission_kill_ped tests/test_task_complex_car_drive_mission_kill_ped.cpp)
+    target_link_libraries(test_task_complex_car_drive_mission_kill_ped PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_car_drive_mission_kill_ped COMMAND test_task_complex_car_drive_mission_kill_ped)
+    add_executable(test_task_complex_car_drive_mission_flee_scene tests/test_task_complex_car_drive_mission_flee_scene.cpp)
+    target_link_libraries(test_task_complex_car_drive_mission_flee_scene PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_car_drive_mission_flee_scene COMMAND test_task_complex_car_drive_mission_flee_scene)
+    add_executable(test_shot_info tests/test_shot_info.cpp)
+    target_link_libraries(test_shot_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_shot_info COMMAND test_shot_info)
+    add_executable(test_water_cannon tests/test_water_cannon.cpp)
+    target_link_libraries(test_water_cannon PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_water_cannon COMMAND test_water_cannon)
+    add_executable(test_texture_database_entry tests/test_texture_database_entry.cpp)
+    target_link_libraries(test_texture_database_entry PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_texture_database_entry COMMAND test_texture_database_entry)
     add_executable(test_scripted_effect_pair tests/test_scripted_effect_pair.cpp)
     target_link_libraries(test_scripted_effect_pair PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_scripted_effect_pair COMMAND test_scripted_effect_pair)
