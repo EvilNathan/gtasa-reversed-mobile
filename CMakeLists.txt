@@ -13,6 +13,10 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RwWorld.cpp
+    source/game/Renderer/RpSkin.cpp
+    source/game/Core/Skeleton.cpp
+    source/game/Renderer/RwFrame.cpp
     source/game/Core/Osw.cpp
     source/game/Renderer/RwImage.cpp
     source/game/Renderer/Handy.cpp
@@ -1071,6 +1075,18 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rw_world tests/test_rw_world.cpp)
+    target_link_libraries(test_rw_world PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_world COMMAND test_rw_world)
+    add_executable(test_rp_skin tests/test_rp_skin.cpp)
+    target_link_libraries(test_rp_skin PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rp_skin COMMAND test_rp_skin)
+    add_executable(test_skeleton tests/test_skeleton.cpp)
+    target_link_libraries(test_skeleton PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_skeleton COMMAND test_skeleton)
+    add_executable(test_rw_frame tests/test_rw_frame.cpp)
+    target_link_libraries(test_rw_frame PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_frame COMMAND test_rw_frame)
     add_executable(test_osw tests/test_osw.cpp)
     target_link_libraries(test_osw PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_osw COMMAND test_osw)
