@@ -11058,3 +11058,13 @@ _ZN24CTaskComplexPartnerGreet19StreamRequiredAnimsEv,reversed,source/game/Task/T
 _ZN24CTaskComplexPartnerGreet18GetPartnerSequenceEv,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x650120; partner greet; host tests pass; device A/B pending
 _ZNK24CTaskComplexPartnerGreet5CloneEv,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x6528B0; partner greet; host tests pass; device A/B pending
 _ZNK24CTaskComplexPartnerGreet11GetTaskTypeEv,reversed,source/game/Task/TaskComplexPartnerGreet.cpp; arm64 disasm 0x652980; partner greet; host tests pass; device A/B pending
+_ZN16CTaskComplexChatC1EhP4CPedis,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650B44; complex chat; host tests pass; device A/B pending
+_ZN16CTaskComplexChatC2EhP4CPedis,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650B44; complex chat; host tests pass; device A/B pending
+_ZN16CTaskComplexChatD1Ev,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650BBC; complex chat; host tests pass; device A/B pending
+_ZN16CTaskComplexChatD2Ev,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650BBC; complex chat; host tests pass; device A/B pending
+_ZN16CTaskComplexChatD0Ev,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650BFC; complex chat; host tests pass; device A/B pending
+_ZNK16CTaskComplexChat5CloneEv,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650C44; complex chat; host tests pass; device A/B pending
+_ZN16CTaskComplexChat17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650CD4; complex chat; host tests pass; device A/B pending
+_ZN16CTaskComplexChat18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650CDC; complex chat; host tests pass; device A/B pending
+_ZN16CTaskComplexChat14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650EA8; complex chat; host tests pass; device A/B pending
+_ZNK16CTaskComplexChat11GetTaskTypeEv,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x652C40; complex chat; host tests pass; device A/B pending

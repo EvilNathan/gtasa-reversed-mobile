@@ -8510,3 +8510,5 @@ extern "C" __attribute__((weak)) void* stub_liebed__1(void*,void*,void*,void*,vo
 // Weak externals for stub_pgreet_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_pgreet__0(void*,void*,void*,void*,void*,void*) asm("_ZN23CTaskSimpleDoHandSignalC1Ev");
 extern "C" __attribute__((weak)) void* stub_pgreet__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_cchat_ batch (not yet reversed).
