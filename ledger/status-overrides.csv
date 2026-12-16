@@ -10808,3 +10808,13 @@ _ZNK21CTaskSimpleDrownInCar5CloneEv,reversed,source/game/Task/TaskSimpleDrownInC
 _ZNK21CTaskSimpleDrownInCar11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5FAC84; drown in car; host tests pass; device A/B pending
 _ZN21CTaskSimpleDrownInCar13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5FAC8C; drown in car; host tests pass; device A/B pending
 _ZN21CTaskSimpleDrownInCar9SerializeEv,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5FAC94; drown in car; host tests pass; device A/B pending
+_ZN27CTaskComplexWaitAtAttractorC1EP13CPedAttractori,reversed,source/game/Task/TaskComplexWaitAtAttractor.cpp; arm64 disasm 0x5F4260; wait at attractor; host tests pass; device A/B pending
+_ZN27CTaskComplexWaitAtAttractorC2EP13CPedAttractori,reversed,source/game/Task/TaskComplexWaitAtAttractor.cpp; arm64 disasm 0x5F4260; wait at attractor; host tests pass; device A/B pending
+_ZN27CTaskComplexWaitAtAttractorD1Ev,reversed,source/game/Task/TaskComplexWaitAtAttractor.cpp; arm64 disasm 0x5F42A8; wait at attractor; host tests pass; device A/B pending
+_ZN27CTaskComplexWaitAtAttractorD2Ev,reversed,source/game/Task/TaskComplexWaitAtAttractor.cpp; arm64 disasm 0x5F42A8; wait at attractor; host tests pass; device A/B pending
+_ZN27CTaskComplexWaitAtAttractorD0Ev,reversed,source/game/Task/TaskComplexWaitAtAttractor.cpp; arm64 disasm 0x5F42AC; wait at attractor; host tests pass; device A/B pending
+_ZN27CTaskComplexWaitAtAttractor17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWaitAtAttractor.cpp; arm64 disasm 0x5F42D0; wait at attractor; host tests pass; device A/B pending
+_ZN27CTaskComplexWaitAtAttractor18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWaitAtAttractor.cpp; arm64 disasm 0x5F42D8; wait at attractor; host tests pass; device A/B pending
+_ZN27CTaskComplexWaitAtAttractor14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexWaitAtAttractor.cpp; arm64 disasm 0x5F4330; wait at attractor; host tests pass; device A/B pending
+_ZNK27CTaskComplexWaitAtAttractor5CloneEv,reversed,source/game/Task/TaskComplexWaitAtAttractor.cpp; arm64 disasm 0x5FBF38; wait at attractor; host tests pass; device A/B pending
+_ZNK27CTaskComplexWaitAtAttractor11GetTaskTypeEv,reversed,source/game/Task/TaskComplexWaitAtAttractor.cpp; arm64 disasm 0x5FBF90; wait at attractor; host tests pass; device A/B pending
