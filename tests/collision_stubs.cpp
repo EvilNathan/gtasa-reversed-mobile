@@ -8500,3 +8500,7 @@ extern "C" __attribute__((weak)) void* stub_stareped__0(void*,void*,void*,void*,
 // Weak externals for stub_intgoto_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_intgoto__0(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexFollowNodeRoute20ms_fSlowDownDistanceE");
 extern "C" __attribute__((weak)) void* stub_intgoto__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_sitchair_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_sitchair__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit24ms_vecPedChairAnimOffsetE");
+extern "C" __attribute__((weak)) void* stub_sitchair__0(void*,void*,void*,void*,void*,void*) { return nullptr; }

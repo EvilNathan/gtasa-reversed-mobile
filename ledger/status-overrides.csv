@@ -11018,3 +11018,13 @@ _ZN21CTaskInteriorGoToInfo17CreateNextSubTaskEP4CPed,reversed,source/game/Task/T
 _ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x64181C; interior goto info; host tests pass; device A/B pending
 _ZN21CTaskInteriorGoToInfo14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x6419DC; interior goto info; host tests pass; device A/B pending
 _ZNK21CTaskInteriorGoToInfo11GetTaskTypeEv,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x643884; interior goto info; host tests pass; device A/B pending
+_ZN23CTaskInteriorSitInChairC1EiP14InteriorInfo_th,reversed,source/game/Task/TaskInteriorSitInChair.cpp; arm64 disasm 0x641FB0; interior sit in chair; host tests pass; device A/B pending
+_ZN23CTaskInteriorSitInChairC2EiP14InteriorInfo_th,reversed,source/game/Task/TaskInteriorSitInChair.cpp; arm64 disasm 0x641FB0; interior sit in chair; host tests pass; device A/B pending
+_ZN23CTaskInteriorSitInChairD1Ev,reversed,source/game/Task/TaskInteriorSitInChair.cpp; arm64 disasm 0x64201C; interior sit in chair; host tests pass; device A/B pending
+_ZN23CTaskInteriorSitInChairD2Ev,reversed,source/game/Task/TaskInteriorSitInChair.cpp; arm64 disasm 0x64201C; interior sit in chair; host tests pass; device A/B pending
+_ZN23CTaskInteriorSitInChairD0Ev,reversed,source/game/Task/TaskInteriorSitInChair.cpp; arm64 disasm 0x642064; interior sit in chair; host tests pass; device A/B pending
+_ZNK23CTaskInteriorSitInChair5CloneEv,reversed,source/game/Task/TaskInteriorSitInChair.cpp; arm64 disasm 0x6420B4; interior sit in chair; host tests pass; device A/B pending
+_ZN23CTaskInteriorSitInChair13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskInteriorSitInChair.cpp; arm64 disasm 0x642130; interior sit in chair; host tests pass; device A/B pending
+_ZN23CTaskInteriorSitInChair10ProcessPedEP4CPed,reversed,source/game/Task/TaskInteriorSitInChair.cpp; arm64 disasm 0x6421C0; interior sit in chair; host tests pass; device A/B pending
+_ZN23CTaskInteriorSitInChair12FinishAnimCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskInteriorSitInChair.cpp; arm64 disasm 0x642738; interior sit in chair; host tests pass; device A/B pending
+_ZNK23CTaskInteriorSitInChair11GetTaskTypeEv,reversed,source/game/Task/TaskInteriorSitInChair.cpp; arm64 disasm 0x643894; interior sit in chair; host tests pass; device A/B pending
