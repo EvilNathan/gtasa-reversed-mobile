@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/VehicleThreatScanner.cpp
+    source/game/Peds/VehiclePotentialCollisionScanner.cpp
+    source/game/Renderer/StaticShadow.cpp
+    source/game/Core/SerializedColTrianglePlane.cpp
+    source/game/Core/SerializedColTriangle.cpp
+    source/game/Renderer/Rubbish.cpp
+    source/game/Renderer/RegisteredCorona.cpp
+    source/game/Core/PtrListSingleLink.cpp
+    source/game/Renderer/PostEffectsSaveStructure.cpp
+    source/game/Peds/PedTaskPair.cpp
+    source/game/Peds/PedPotentialCollisionScanner.cpp
+    source/game/Peds/PedGroupDefaultTaskAllocators.cpp
     source/game/Peds/PedAttractorPedPlacer.cpp
     source/game/Peds/ObjectPotentialCollisionScanner.cpp
     source/game/Peds/NearbyFireScanner.cpp
@@ -1029,6 +1041,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_vehicle_threat_scanner tests/test_vehicle_threat_scanner.cpp)
+    target_link_libraries(test_vehicle_threat_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_vehicle_threat_scanner COMMAND test_vehicle_threat_scanner)
+    add_executable(test_vehicle_potential_collision_scanner tests/test_vehicle_potential_collision_scanner.cpp)
+    target_link_libraries(test_vehicle_potential_collision_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_vehicle_potential_collision_scanner COMMAND test_vehicle_potential_collision_scanner)
+    add_executable(test_static_shadow tests/test_static_shadow.cpp)
+    target_link_libraries(test_static_shadow PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_static_shadow COMMAND test_static_shadow)
+    add_executable(test_serialized_col_triangle_plane tests/test_serialized_col_triangle_plane.cpp)
+    target_link_libraries(test_serialized_col_triangle_plane PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_serialized_col_triangle_plane COMMAND test_serialized_col_triangle_plane)
+    add_executable(test_serialized_col_triangle tests/test_serialized_col_triangle.cpp)
+    target_link_libraries(test_serialized_col_triangle PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_serialized_col_triangle COMMAND test_serialized_col_triangle)
+    add_executable(test_rubbish tests/test_rubbish.cpp)
+    target_link_libraries(test_rubbish PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rubbish COMMAND test_rubbish)
+    add_executable(test_registered_corona tests/test_registered_corona.cpp)
+    target_link_libraries(test_registered_corona PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_registered_corona COMMAND test_registered_corona)
+    add_executable(test_ptr_list_single_link tests/test_ptr_list_single_link.cpp)
+    target_link_libraries(test_ptr_list_single_link PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ptr_list_single_link COMMAND test_ptr_list_single_link)
+    add_executable(test_post_effects_save_structure tests/test_post_effects_save_structure.cpp)
+    target_link_libraries(test_post_effects_save_structure PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_post_effects_save_structure COMMAND test_post_effects_save_structure)
+    add_executable(test_ped_task_pair tests/test_ped_task_pair.cpp)
+    target_link_libraries(test_ped_task_pair PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_task_pair COMMAND test_ped_task_pair)
+    add_executable(test_ped_potential_collision_scanner tests/test_ped_potential_collision_scanner.cpp)
+    target_link_libraries(test_ped_potential_collision_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_potential_collision_scanner COMMAND test_ped_potential_collision_scanner)
+    add_executable(test_ped_group_default_task_allocators tests/test_ped_group_default_task_allocators.cpp)
+    target_link_libraries(test_ped_group_default_task_allocators PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_group_default_task_allocators COMMAND test_ped_group_default_task_allocators)
     add_executable(test_ped_attractor_ped_placer tests/test_ped_attractor_ped_placer.cpp)
     target_link_libraries(test_ped_attractor_ped_placer PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_ped_attractor_ped_placer COMMAND test_ped_attractor_ped_placer)
