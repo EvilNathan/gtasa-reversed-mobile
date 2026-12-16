@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexUseAttractor.cpp
     source/game/Task/TaskComplexWaitAtAttractor.cpp
     source/game/Task/TaskSimpleDrownInCar.cpp
     source/game/Task/TaskSimpleDuckToggle.cpp
@@ -531,6 +532,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_use_attractor tests/test_task_complex_use_attractor.cpp)
+    target_link_libraries(test_task_complex_use_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_use_attractor COMMAND test_task_complex_use_attractor)
     add_executable(test_task_complex_wait_at_attractor tests/test_task_complex_wait_at_attractor.cpp)
     target_link_libraries(test_task_complex_wait_at_attractor PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_wait_at_attractor COMMAND test_task_complex_wait_at_attractor)

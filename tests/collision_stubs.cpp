@@ -5975,8 +5975,6 @@ extern "C" __attribute__((weak)) void* stub_fire__0(void*,void*,void*,void*,void
 // Weak externals for stub_zones_ batch (not yet reversed).
 
 // Weak externals for stub_pa_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_pa__0(void*,void*,void*,void*,void*,void*) asm("_ZN24CTaskComplexUseAttractorC1EP13CPedAttractor");
-extern "C" __attribute__((weak)) void* stub_pa__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_ik_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_ik__0(void*,void*,void*,void*,void*,void*) asm("_Z22RtQuatTransformVectorsP5RwV3dPKS_iPK6RtQuat");
@@ -8496,3 +8494,5 @@ extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,
 // Weak externals for stub_drowncar2_ batch (not yet reversed).
 
 // Weak externals for stub_waitattr_ batch (not yet reversed).
+
+// Weak externals for stub_useattr_ batch (not yet reversed).
