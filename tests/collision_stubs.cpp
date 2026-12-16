@@ -1593,8 +1593,6 @@ WEAK alignas(16) char stub_cam_data_36[0x1000] asm("_ZN5CDraw7FadeRedE"); // CDr
 WEAK alignas(16) char stub_cam_data_37[0x1000] asm("_ZN5CDraw8FadeBlueE"); // CDraw::FadeBlue
 WEAK alignas(16) char stub_cam_data_38[0x1000] asm("_ZN5CDraw9FadeGreenE"); // CDraw::FadeGreen
 WEAK alignas(16) char stub_cam_data_39[0x1000] asm("_ZN5CDraw9FadeValueE"); // CDraw::FadeValue
-WEAK void* stub_cam_40(void*, void*, void*, void*, void*, void*) asm("_ZN5CRGBAC1Ehhhh"); // CRGBA::CRGBA(unsigned char, unsigned char, unsigned char, unsigned char)
-WEAK void* stub_cam_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_cam_41(void*, void*, void*, void*, void*, void*) asm("_ZN6CMBlur14MotionBlurOpenEP8RwCamera"); // CMBlur::MotionBlurOpen(RwCamera*)
 WEAK void* stub_cam_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_cam_42(void*, void*, void*, void*, void*, void*) asm("_ZN6CMBlur16MotionBlurRenderEP8RwCamerajjjjij"); // CMBlur::MotionBlurRender(RwCamera*, unsigned int, unsigned int, unsigned int, unsigned int, int, unsigned int)
@@ -1725,8 +1723,6 @@ WEAK void* stub_cheat_51(void*, void*, void*, void*, void*, void*) asm("_ZN8CWea
 WEAK void* stub_cheat_51(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_cheat_52(void*, void*, void*, void*, void*, void*) asm("_ZN9CQuadBikeC1Eih"); // CQuadBike::CQuadBike(int, unsigned char)
 WEAK void* stub_cheat_52(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_cheat_53(void*, void*, void*, void*, void*, void*) asm("_ZNK11CPedScanner20GetClosestPedInRangeEv"); // CPedScanner::GetClosestPedInRange() const
-WEAK void* stub_cheat_53(void*, void*, void*, void*, void*, void*) { return nullptr; }
 
 // Weak externals added with Interior batch.
 WEAK void* stub_int_0(void*, void*, void*, void*, void*, void*) asm("_Z16RwMatrixMultiplyP11RwMatrixTagPKS_S2_"); // RwMatrixMultiply(RwMatrixTag*, RwMatrixTag const*, RwMatrixTag const*)
@@ -3570,8 +3566,6 @@ WEAK void* stub_pedintel_8(void*, void*, void*, void*, void*, void*) asm("_ZN12C
 WEAK void* stub_pedintel_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_9(void*, void*, void*, void*, void*, void*) asm("_ZN12CTaskManagerD1Ev"); // CTaskManager::~CTaskManager()
 WEAK void* stub_pedintel_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_pedintel_12(void*, void*, void*, void*, void*, void*) asm("_ZN15CVehicleScanner22ScanForVehiclesInRangeERK4CPed"); // CVehicleScanner::ScanForVehiclesInRange(CPed const&)
-WEAK void* stub_pedintel_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_14(void*, void*, void*, void*, void*, void*) asm("_ZN17CTaskSimpleUseGun9ClearAnimEP4CPed"); // CTaskSimpleUseGun::ClearAnim(CPed*)
 WEAK void* stub_pedintel_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_15(void*, void*, void*, void*, void*, void*) asm("_ZN19CTaskSimpleCarDriveC1EP8CVehicleP28CTaskUtilityLineUpPedWithCarb"); // CTaskSimpleCarDrive::CTaskSimpleCarDrive(CVehicle*, CTaskUtilityLineUpPedWithCar*, bool)
@@ -5565,8 +5559,6 @@ extern "C" __attribute__((weak)) void* stub_3dm__3(void*,void*,void*,void*,void*
 // Weak externals for stub_wander_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_wander__1(void*,void*,void*,void*,void*,void*) asm("_ZN16CPedIntelligence27ms_iStaticCounterStuckCountE");
 extern "C" __attribute__((weak)) void* stub_wander__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wander__5(void*,void*,void*,void*,void*,void*) asm("_ZNK15CVehicleScanner24GetClosestVehicleInRangeEv");
-extern "C" __attribute__((weak)) void* stub_wander__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_he_ batch (not yet reversed).
 
@@ -8174,8 +8166,6 @@ extern "C" __attribute__((weak)) void* stub_restore_k_decisionmakertypesfileload
 // Weak externals for stub_wk_eventscanner_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_wk_eventscanner__0(void*,void*,void*,void*,void*,void*) asm("_ZN12CMentalState7ProcessERK4CPed");
 extern "C" __attribute__((weak)) void* stub_wk_eventscanner__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wk_eventscanner__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CSexyPedScanner20ScanForSexyPedEventsERK4CPedPP7CEntityi");
-extern "C" __attribute__((weak)) void* stub_wk_eventscanner__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wk_eventscanner__2(void*,void*,void*,void*,void*,void*) asm("_ZN18CNearbyFireScanner18ScanForNearbyFiresERK4CPed");
 extern "C" __attribute__((weak)) void* stub_wk_eventscanner__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wk_eventscanner__3(void*,void*,void*,void*,void*,void*) asm("_ZN32CObjectPotentialCollisionScanner37ScanForObjectPotentialCollisionEventsERK4CPed");
@@ -9808,3 +9798,31 @@ extern "C" __attribute__((weak)) void* stub_waj_stuntjumpmanagersaveload__0(void
 // that stub the base weak; strong typeinfo wins when the TU is really pulled.
 extern "C" __attribute__((weak)) char stub_waj_ti_ped_attractor[64] = {};
 extern "C" __attribute__((weak)) char stub_waj_ti_ped_attractor[64] asm("_ZTI13CPedAttractor");
+
+// Weak externals for stub_wak_pedgroupdefaulttaskallocatorfollowlimited_ batch (not yet reversed).
+
+// Weak externals for stub_wak_pedgroupdefaulttaskallocatorstandstill_ batch (not yet reversed).
+
+// Weak externals for stub_wak_pedgroupdefaulttaskallocatorchat_ batch (not yet reversed).
+
+// Weak externals for stub_wak_pedgroupdefaulttaskallocatorrandom_ batch (not yet reversed).
+
+// Weak externals for stub_wak_pedgroupdefaulttaskallocatorsitinleadercar_ batch (not yet reversed).
+
+// Weak externals for stub_wak_vehiclescanner_ batch (not yet reversed).
+
+// Weak externals for stub_wak_pedscanner_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_ak_pedscanner_0(void*,void*,void*,void*,void*,void*) asm("_ZNK11CPedScanner20GetClosestPedInRangeEv");
+extern "C" __attribute__((weak)) void* stub_restore_ak_pedscanner_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wak_objectscanner_ batch (not yet reversed).
+
+// Weak externals for stub_wak_sexypedscanner_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_ak_sexypedscanner_0(void*,void*,void*,void*,void*,void*) asm("_ZN15CSexyPedScanner20ScanForSexyPedEventsERK4CPedPP7CEntityi");
+extern "C" __attribute__((weak)) void* stub_restore_ak_sexypedscanner_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wak_followleaderoffsets_ batch (not yet reversed).
+
+// Weak externals for stub_wak_data_ batch (not yet reversed).
+
+// Weak externals for stub_wak_rgba_ batch (not yet reversed).

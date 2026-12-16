@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RGBA.cpp
+    source/game/Core/Data.cpp
+    source/game/Task/FollowLeaderOffSets.cpp
+    source/game/Peds/SexyPedScanner.cpp
+    source/game/Peds/ObjectScanner.cpp
+    source/game/Peds/PedScanner.cpp
+    source/game/Peds/VehicleScanner.cpp
+    source/game/Peds/PedGroupDefaultTaskAllocatorSitInLeaderCar.cpp
+    source/game/Peds/PedGroupDefaultTaskAllocatorRandom.cpp
+    source/game/Peds/PedGroupDefaultTaskAllocatorChat.cpp
+    source/game/Peds/PedGroupDefaultTaskAllocatorStandStill.cpp
+    source/game/Peds/PedGroupDefaultTaskAllocatorFollowLimited.cpp
     source/game/Peds/PedGroupDefaultTaskAllocatorFollowAnyMeans.cpp
     source/game/Peds/PedParkAttractor.cpp
     source/game/Peds/PedScriptedAttractor.cpp
@@ -993,6 +1005,48 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rgba tests/test_rgba.cpp)
+    target_link_libraries(test_rgba PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rgba COMMAND test_rgba)
+    add_executable(test_data tests/test_data.cpp)
+    target_link_libraries(test_data PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_data COMMAND test_data)
+    add_executable(test_follow_leader_off_sets tests/test_follow_leader_off_sets.cpp)
+    target_link_libraries(test_follow_leader_off_sets PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_follow_leader_off_sets COMMAND test_follow_leader_off_sets)
+    add_executable(test_sexy_ped_scanner tests/test_sexy_ped_scanner.cpp)
+    target_link_libraries(test_sexy_ped_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_sexy_ped_scanner COMMAND test_sexy_ped_scanner)
+    add_executable(test_object_scanner tests/test_object_scanner.cpp)
+    target_link_libraries(test_object_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_object_scanner COMMAND test_object_scanner)
+    add_executable(test_ped_scanner tests/test_ped_scanner.cpp)
+    target_link_libraries(test_ped_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_scanner COMMAND test_ped_scanner)
+    add_executable(test_vehicle_scanner tests/test_vehicle_scanner.cpp)
+    target_link_libraries(test_vehicle_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_vehicle_scanner COMMAND test_vehicle_scanner)
+    add_executable(test_ped_group_default_task_allocator_sit_in_leader_car tests/test_ped_group_default_task_allocator_sit_in_leader_car.cpp)
+    target_link_libraries(test_ped_group_default_task_allocator_sit_in_leader_car PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_group_default_task_allocator_sit_in_leader_car COMMAND test_ped_group_default_task_allocator_sit_in_leader_car)
+    add_executable(test_ped_group_default_task_allocator_random tests/test_ped_group_default_task_allocator_random.cpp)
+    target_link_libraries(test_ped_group_default_task_allocator_random PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_group_default_task_allocator_random COMMAND test_ped_group_default_task_allocator_random)
+    add_executable(test_ped_group_default_task_allocator_chat tests/test_ped_group_default_task_allocator_chat.cpp)
+    target_link_libraries(test_ped_group_default_task_allocator_chat PRIVATE gtarev gtarev_test_stubs)
+    # Wave AK: allocator body vtable refs pull task TUs transitively;
+    # test-local recording stubs (first in link order) must win.
+    target_link_options(test_ped_group_default_task_allocator_chat PRIVATE -Wl,--allow-multiple-definition)
+    add_test(NAME test_ped_group_default_task_allocator_chat COMMAND test_ped_group_default_task_allocator_chat)
+    add_executable(test_ped_group_default_task_allocator_stand_still tests/test_ped_group_default_task_allocator_stand_still.cpp)
+    target_link_libraries(test_ped_group_default_task_allocator_stand_still PRIVATE gtarev gtarev_test_stubs)
+    # Wave AK: allocator body vtable refs pull task TUs transitively;
+    # test-local recording stubs (first in link order) must win.
+    target_link_options(test_ped_group_default_task_allocator_stand_still PRIVATE -Wl,--allow-multiple-definition)
+    add_test(NAME test_ped_group_default_task_allocator_stand_still COMMAND test_ped_group_default_task_allocator_stand_still)
+    add_executable(test_ped_group_default_task_allocator_follow_limited tests/test_ped_group_default_task_allocator_follow_limited.cpp)
+    target_link_libraries(test_ped_group_default_task_allocator_follow_limited PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_group_default_task_allocator_follow_limited COMMAND test_ped_group_default_task_allocator_follow_limited)
     add_executable(test_ped_group_default_task_allocator_follow_any_means tests/test_ped_group_default_task_allocator_follow_any_means.cpp)
     target_link_libraries(test_ped_group_default_task_allocator_follow_any_means PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_ped_group_default_task_allocator_follow_any_means COMMAND test_ped_group_default_task_allocator_follow_any_means)
