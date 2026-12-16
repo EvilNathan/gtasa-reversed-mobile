@@ -8236,8 +8236,6 @@ extern "C" __attribute__((weak)) void* stub_pchat2__113(void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pchat2__113(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__114(void*,void*,void*,void*,void*,void*) asm("_ZTV32CEventPlayerCommandToGroupGather");
 extern "C" __attribute__((weak)) void* stub_pchat2__114(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__115(void*,void*,void*,void*,void*,void*) asm("_ZTV16CEventSoundQuiet");
-extern "C" __attribute__((weak)) void* stub_pchat2__115(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__116(void*,void*,void*,void*,void*,void*) asm("_ZTV25CEventVehicleDamageWeapon");
 extern "C" __attribute__((weak)) void* stub_pchat2__116(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,void*,void*) asm("_ZTV11CPedScanner");
@@ -8504,3 +8502,5 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_eupside2_ batch (not yet reversed).
 
 // Weak externals for stub_epwfire_ batch (not yet reversed).
+
+// Weak externals for stub_esquiet_ batch (not yet reversed).

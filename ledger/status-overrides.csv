@@ -10668,3 +10668,13 @@ _ZNK27CEventPotentialWalkIntoFire12GetEventTypeEv,reversed,source/game/Events/Ev
 _ZNK27CEventPotentialWalkIntoFire16GetEventPriorityEv,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44EA9C; event potential walk into fire radius bucket; host tests pass; device A/B pending
 _ZNK27CEventPotentialWalkIntoFire11GetLifeTimeEv,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44EAA4; event potential walk into fire radius bucket; host tests pass; device A/B pending
 _ZNK27CEventPotentialWalkIntoFire13CloneEditableEv,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44EAAC; event potential walk into fire radius bucket; host tests pass; device A/B pending
+_ZNK16CEventSoundQuiet10AffectsPedEP4CPed,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x44B754; event sound quiet type62; host tests pass; device A/B pending
+_ZNK16CEventSoundQuiet16GetEventPriorityEv,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F6B8; event sound quiet type62; host tests pass; device A/B pending
+_ZN16CEventSoundQuietD2Ev,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F6C0; event sound quiet type62; host tests pass; device A/B pending
+_ZN16CEventSoundQuietD0Ev,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F700; event sound quiet type62; host tests pass; device A/B pending
+_ZNK16CEventSoundQuiet12GetEventTypeEv,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F748; event sound quiet type62; host tests pass; device A/B pending
+_ZNK16CEventSoundQuiet11GetLifeTimeEv,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F750; event sound quiet type62; host tests pass; device A/B pending
+_ZNK16CEventSoundQuiet15GetSourceEntityEv,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F758; event sound quiet type62; host tests pass; device A/B pending
+_ZNK16CEventSoundQuiet18GetLocalSoundLevelEv,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F760; event sound quiet type62; host tests pass; device A/B pending
+_ZNK16CEventSoundQuiet27CanBeInterruptedBySameEventEv,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F768; event sound quiet type62; host tests pass; device A/B pending
+_ZNK16CEventSoundQuiet13CloneEditableEv,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F770; event sound quiet type62; host tests pass; device A/B pending
