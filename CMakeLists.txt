@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Vehicles/TrainDoor.cpp
+    source/game/Buildings/FurnitureGroup.cpp
+    source/game/Audio/AEDoorAudioEntity.cpp
+    source/game/Audio/AEAudioEnvironment.cpp
+    source/game/Events/EventHighAngerAtPlayer.cpp
+    source/game/Events/EventLowAngerAtPlayer.cpp
+    source/game/Events/EventHealthReallyLow.cpp
+    source/game/Events/EventHealthLow.cpp
+    source/game/Events/EventAcquaintancePedHateBadlyLit.cpp
+    source/game/Fx/FxSphere.cpp
+    source/game/Fx/FxPrimBP.cpp
+    source/game/Fx/FxInfoSmoke.cpp
     source/game/Fx/FxInfoColourBright.cpp
     source/game/Fx/FxInfoAnimTexture.cpp
     source/game/Fx/FxInfoWind.cpp
@@ -753,6 +765,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_train_door tests/test_train_door.cpp)
+    target_link_libraries(test_train_door PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_train_door COMMAND test_train_door)
+    add_executable(test_furniture_group tests/test_furniture_group.cpp)
+    target_link_libraries(test_furniture_group PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_furniture_group COMMAND test_furniture_group)
+    add_executable(test_ae_door_audio_entity tests/test_ae_door_audio_entity.cpp)
+    target_link_libraries(test_ae_door_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_door_audio_entity COMMAND test_ae_door_audio_entity)
+    add_executable(test_ae_audio_environment tests/test_ae_audio_environment.cpp)
+    target_link_libraries(test_ae_audio_environment PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_audio_environment COMMAND test_ae_audio_environment)
+    add_executable(test_event_high_anger_at_player tests/test_event_high_anger_at_player.cpp)
+    target_link_libraries(test_event_high_anger_at_player PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_high_anger_at_player COMMAND test_event_high_anger_at_player)
+    add_executable(test_event_low_anger_at_player tests/test_event_low_anger_at_player.cpp)
+    target_link_libraries(test_event_low_anger_at_player PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_low_anger_at_player COMMAND test_event_low_anger_at_player)
+    add_executable(test_event_health_really_low tests/test_event_health_really_low.cpp)
+    target_link_libraries(test_event_health_really_low PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_health_really_low COMMAND test_event_health_really_low)
+    add_executable(test_event_health_low tests/test_event_health_low.cpp)
+    target_link_libraries(test_event_health_low PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_health_low COMMAND test_event_health_low)
+    add_executable(test_event_acquaintance_ped_hate_badly_lit tests/test_event_acquaintance_ped_hate_badly_lit.cpp)
+    target_link_libraries(test_event_acquaintance_ped_hate_badly_lit PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_acquaintance_ped_hate_badly_lit COMMAND test_event_acquaintance_ped_hate_badly_lit)
+    add_executable(test_fx_sphere tests/test_fx_sphere.cpp)
+    target_link_libraries(test_fx_sphere PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_sphere COMMAND test_fx_sphere)
+    add_executable(test_fx_prim_bp tests/test_fx_prim_bp.cpp)
+    target_link_libraries(test_fx_prim_bp PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_prim_bp COMMAND test_fx_prim_bp)
+    add_executable(test_fx_info_smoke tests/test_fx_info_smoke.cpp)
+    target_link_libraries(test_fx_info_smoke PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_smoke COMMAND test_fx_info_smoke)
     add_executable(test_fx_info_colour_bright tests/test_fx_info_colour_bright.cpp)
     target_link_libraries(test_fx_info_colour_bright PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_fx_info_colour_bright COMMAND test_fx_info_colour_bright)
