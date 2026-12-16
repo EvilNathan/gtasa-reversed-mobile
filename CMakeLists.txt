@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleHandsUp.cpp
+    source/game/Task/TaskSimpleFinishBrain.cpp
+    source/game/Task/TaskSimpleLookAbout.cpp
+    source/game/Task/TaskSimpleCower.cpp
+    source/game/Task/TaskComplexClimb.cpp
+    source/game/Fx/FxInterpInfo.cpp
+    source/game/Control/PatrolRoute.cpp
+    source/game/Core/Debug.cpp
+    source/game/Events/EventAcquaintancePedHate.cpp
+    source/game/Core/Phone.cpp
+    source/game/HUD/StartGameScreen.cpp
+    source/game/HUD/YesNoScreen.cpp
     source/game/HUD/HIDJoystickXbox360Standard.cpp
     source/game/HUD/HIDJoystickXbox360.cpp
     source/game/HUD/HIDJoystickPS3.cpp
@@ -849,6 +861,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_hands_up tests/test_task_simple_hands_up.cpp)
+    target_link_libraries(test_task_simple_hands_up PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hands_up COMMAND test_task_simple_hands_up)
+    add_executable(test_task_simple_finish_brain tests/test_task_simple_finish_brain.cpp)
+    target_link_libraries(test_task_simple_finish_brain PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_finish_brain COMMAND test_task_simple_finish_brain)
+    add_executable(test_task_simple_look_about tests/test_task_simple_look_about.cpp)
+    target_link_libraries(test_task_simple_look_about PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_look_about COMMAND test_task_simple_look_about)
+    add_executable(test_task_simple_cower tests/test_task_simple_cower.cpp)
+    target_link_libraries(test_task_simple_cower PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_cower COMMAND test_task_simple_cower)
+    add_executable(test_task_complex_climb tests/test_task_complex_climb.cpp)
+    target_link_libraries(test_task_complex_climb PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_climb COMMAND test_task_complex_climb)
+    add_executable(test_fx_interp_info tests/test_fx_interp_info.cpp)
+    target_link_libraries(test_fx_interp_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_interp_info COMMAND test_fx_interp_info)
+    add_executable(test_patrol_route tests/test_patrol_route.cpp)
+    target_link_libraries(test_patrol_route PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_patrol_route COMMAND test_patrol_route)
+    add_executable(test_debug tests/test_debug.cpp)
+    target_link_libraries(test_debug PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_debug COMMAND test_debug)
+    add_executable(test_event_acquaintance_ped_hate tests/test_event_acquaintance_ped_hate.cpp)
+    target_link_libraries(test_event_acquaintance_ped_hate PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_acquaintance_ped_hate COMMAND test_event_acquaintance_ped_hate)
+    add_executable(test_phone tests/test_phone.cpp)
+    target_link_libraries(test_phone PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_phone COMMAND test_phone)
+    add_executable(test_start_game_screen tests/test_start_game_screen.cpp)
+    target_link_libraries(test_start_game_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_start_game_screen COMMAND test_start_game_screen)
+    add_executable(test_yes_no_screen tests/test_yes_no_screen.cpp)
+    target_link_libraries(test_yes_no_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_yes_no_screen COMMAND test_yes_no_screen)
     add_executable(test_hid_joystick_xbox360_standard tests/test_hid_joystick_xbox360_standard.cpp)
     target_link_libraries(test_hid_joystick_xbox360_standard PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_hid_joystick_xbox360_standard COMMAND test_hid_joystick_xbox360_standard)
