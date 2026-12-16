@@ -7507,10 +7507,6 @@ extern "C" __attribute__((weak)) void* stub_wbtn__0(void*,void*,void*,void*,void
 // Weak externals for stub_strs_ batch (not yet reversed).
 
 // Weak externals for stub_wcop_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wcop__0(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventPedToFleeC1EP4CPed");
-extern "C" __attribute__((weak)) void* stub_wcop__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wcop__1(void*,void*,void*,void*,void*,void*) asm("_ZN15CEventPedToFleeD1Ev");
-extern "C" __attribute__((weak)) void* stub_wcop__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_tl_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_tl__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CShinyTexts11RegisterOneE7CVectorS0_S0_S0_ffffffffhhhhf");
@@ -8500,3 +8496,5 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_esveh_ batch (not yet reversed).
 
 // Weak externals for stub_echase_ batch (not yet reversed).
+
+// Weak externals for stub_eflee_ batch (not yet reversed).
