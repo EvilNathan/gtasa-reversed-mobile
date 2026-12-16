@@ -10958,3 +10958,13 @@ _ZN18CTaskGangHasslePed18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/Tas
 _ZN18CTaskGangHasslePed14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x62D560; gang hassle ped; host tests pass; device A/B pending
 _ZNK18CTaskGangHasslePed5CloneEv,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x6311CC; gang hassle ped; host tests pass; device A/B pending
 _ZNK18CTaskGangHasslePed11GetTaskTypeEv,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x631244; gang hassle ped; host tests pass; device A/B pending
+_ZN22CTaskComplexStareAtPedC1EP9CPedGroupP4CPedi,reversed,source/game/Task/TaskComplexStareAtPed.cpp; arm64 disasm 0x62D83C; stare at ped; host tests pass; device A/B pending
+_ZN22CTaskComplexStareAtPedC2EP9CPedGroupP4CPedi,reversed,source/game/Task/TaskComplexStareAtPed.cpp; arm64 disasm 0x62D83C; stare at ped; host tests pass; device A/B pending
+_ZN22CTaskComplexStareAtPedD1Ev,reversed,source/game/Task/TaskComplexStareAtPed.cpp; arm64 disasm 0x62D8B8; stare at ped; host tests pass; device A/B pending
+_ZN22CTaskComplexStareAtPedD2Ev,reversed,source/game/Task/TaskComplexStareAtPed.cpp; arm64 disasm 0x62D8B8; stare at ped; host tests pass; device A/B pending
+_ZN22CTaskComplexStareAtPedD0Ev,reversed,source/game/Task/TaskComplexStareAtPed.cpp; arm64 disasm 0x62D914; stare at ped; host tests pass; device A/B pending
+_ZNK22CTaskComplexStareAtPed5CloneEv,reversed,source/game/Task/TaskComplexStareAtPed.cpp; arm64 disasm 0x62D978; stare at ped; host tests pass; device A/B pending
+_ZN22CTaskComplexStareAtPed17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexStareAtPed.cpp; arm64 disasm 0x62DA24; stare at ped; host tests pass; device A/B pending
+_ZN22CTaskComplexStareAtPed18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexStareAtPed.cpp; arm64 disasm 0x62DAD8; stare at ped; host tests pass; device A/B pending
+_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexStareAtPed.cpp; arm64 disasm 0x62DB5C; stare at ped; host tests pass; device A/B pending
+_ZNK22CTaskComplexStareAtPed11GetTaskTypeEv,reversed,source/game/Task/TaskComplexStareAtPed.cpp; arm64 disasm 0x63124C; stare at ped; host tests pass; device A/B pending
