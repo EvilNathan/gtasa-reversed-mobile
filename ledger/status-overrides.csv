@@ -10788,3 +10788,13 @@ _ZNK34CTaskSimpleSetKindaStayInSamePlace5CloneEv,reversed,source/game/Task/TaskS
 _ZNK34CTaskSimpleSetKindaStayInSamePlace11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleSetKindaStayInSamePlace.cpp; arm64 disasm 0x5FA5B4; set kinda stay in same place; host tests pass; device A/B pending
 _ZN34CTaskSimpleSetKindaStayInSamePlace13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleSetKindaStayInSamePlace.cpp; arm64 disasm 0x5FA5BC; set kinda stay in same place; host tests pass; device A/B pending
 _ZN34CTaskSimpleSetKindaStayInSamePlace9SerializeEv,reversed,source/game/Task/TaskSimpleSetKindaStayInSamePlace.cpp; arm64 disasm 0x5FA5C4; set kinda stay in same place; host tests pass; device A/B pending
+_ZN21CTaskSimpleDuckToggleC1Ei,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5EFA24; duck toggle; host tests pass; device A/B pending
+_ZN21CTaskSimpleDuckToggleC2Ei,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5EFA24; duck toggle; host tests pass; device A/B pending
+_ZN21CTaskSimpleDuckToggleD1Ev,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5EFA5C; duck toggle; host tests pass; device A/B pending
+_ZN21CTaskSimpleDuckToggleD2Ev,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5EFA5C; duck toggle; host tests pass; device A/B pending
+_ZN21CTaskSimpleDuckToggleD0Ev,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5EFA60; duck toggle; host tests pass; device A/B pending
+_ZN21CTaskSimpleDuckToggle10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5EFA84; duck toggle; host tests pass; device A/B pending
+_ZNK21CTaskSimpleDuckToggle5CloneEv,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5FA680; duck toggle; host tests pass; device A/B pending
+_ZNK21CTaskSimpleDuckToggle11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5FA6C8; duck toggle; host tests pass; device A/B pending
+_ZN21CTaskSimpleDuckToggle13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5FA6D0; duck toggle; host tests pass; device A/B pending
+_ZN21CTaskSimpleDuckToggle9SerializeEv,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5FA6D8; duck toggle; host tests pass; device A/B pending
