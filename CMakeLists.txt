@@ -13,6 +13,10 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Animation/RpUvAnim.cpp
+    source/game/Animation/RpHAnim.cpp
+    source/game/Renderer/RwMeshOp.cpp
+    source/game/Renderer/P2Define.cpp
     source/game/Renderer/RwGeometry.cpp
     source/game/Renderer/MultiTexEffect.cpp
     source/game/Core/MainFree.cpp
@@ -1079,6 +1083,18 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rp_uv_anim tests/test_rp_uv_anim.cpp)
+    target_link_libraries(test_rp_uv_anim PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rp_uv_anim COMMAND test_rp_uv_anim)
+    add_executable(test_rp_hanim tests/test_rp_hanim.cpp)
+    target_link_libraries(test_rp_hanim PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rp_hanim COMMAND test_rp_hanim)
+    add_executable(test_rw_mesh_op tests/test_rw_mesh_op.cpp)
+    target_link_libraries(test_rw_mesh_op PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_mesh_op COMMAND test_rw_mesh_op)
+    add_executable(test_p2_define tests/test_p2_define.cpp)
+    target_link_libraries(test_p2_define PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_p2_define COMMAND test_p2_define)
     add_executable(test_rw_geometry tests/test_rw_geometry.cpp)
     target_link_libraries(test_rw_geometry PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rw_geometry COMMAND test_rw_geometry)
