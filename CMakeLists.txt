@@ -13,6 +13,11 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/OpenGLPipe.cpp
+    source/game/Renderer/RwBinWorld.cpp
+    source/game/Renderer/RwBinTex.cpp
+    source/game/Renderer/EmuMatrices.cpp
+    source/game/Renderer/RenderQueueFree.cpp
     source/game/Renderer/BaIntoGl.cpp
     source/game/Renderer/ImRasCnv.cpp
     source/game/HUD/MobileMenuImplFree.cpp
@@ -1096,6 +1101,21 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_opengl_pipe tests/test_opengl_pipe.cpp)
+    target_link_libraries(test_opengl_pipe PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_opengl_pipe COMMAND test_opengl_pipe)
+    add_executable(test_rw_bin_world tests/test_rw_bin_world.cpp)
+    target_link_libraries(test_rw_bin_world PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_bin_world COMMAND test_rw_bin_world)
+    add_executable(test_rw_bin_tex tests/test_rw_bin_tex.cpp)
+    target_link_libraries(test_rw_bin_tex PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_bin_tex COMMAND test_rw_bin_tex)
+    add_executable(test_emu_matrices tests/test_emu_matrices.cpp)
+    target_link_libraries(test_emu_matrices PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_emu_matrices COMMAND test_emu_matrices)
+    add_executable(test_render_queue_free tests/test_render_queue_free.cpp)
+    target_link_libraries(test_render_queue_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_render_queue_free COMMAND test_render_queue_free)
     add_executable(test_ba_into_gl tests/test_ba_into_gl.cpp)
     target_link_libraries(test_ba_into_gl PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_ba_into_gl COMMAND test_ba_into_gl)
