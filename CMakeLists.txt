@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RpMatFx.cpp
     source/game/Renderer/RwWorldObj.cpp
     source/game/Renderer/RwClump.cpp
     source/game/Renderer/EmuImmRendering.cpp
@@ -1065,6 +1066,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rp_mat_fx tests/test_rp_mat_fx.cpp)
+    target_link_libraries(test_rp_mat_fx PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rp_mat_fx COMMAND test_rp_mat_fx)
     add_executable(test_rw_world_obj tests/test_rw_world_obj.cpp)
     target_link_libraries(test_rw_world_obj PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rw_world_obj COMMAND test_rw_world_obj)
