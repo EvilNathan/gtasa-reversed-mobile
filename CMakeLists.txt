@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventChatPartner.cpp
     source/game/Events/EventRevived.cpp
     source/game/Task/TaskSimpleRunTimedAnim.cpp
     source/game/Events/EventLeaderEnteredCarAsDriver.cpp
@@ -504,6 +505,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_chat_partner tests/test_event_chat_partner.cpp)
+    target_link_libraries(test_event_chat_partner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_chat_partner COMMAND test_event_chat_partner)
     add_executable(test_event_revived tests/test_event_revived.cpp)
     target_link_libraries(test_event_revived PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_revived COMMAND test_event_revived)
