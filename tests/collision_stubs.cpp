@@ -3208,8 +3208,6 @@ WEAK void* stub_evh_34(void*, void*, void*, void*, void*, void*) asm("_ZN18CTask
 WEAK void* stub_evh_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_35(void*, void*, void*, void*, void*, void*) asm("_ZN18CTaskComplexWander22GetWanderTaskByPedTypeERK4CPed"); // CTaskComplexWander::GetWanderTaskByPedType(CPed const&)
 WEAK void* stub_evh_35(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_evh_36(void*, void*, void*, void*, void*, void*) asm("_ZN18CTaskGangHasslePedC1EP4CPediii"); // CTaskGangHasslePed::CTaskGangHasslePed(CPed*, int, int, int)
-WEAK void* stub_evh_36(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_37(void*, void*, void*, void*, void*, void*) asm("_ZN18CTaskSimpleChoking11UpdateChokeEP4CPedS1_h"); // CTaskSimpleChoking::UpdateChoke(CPed*, CPed*, unsigned char)
 WEAK void* stub_evh_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_38(void*, void*, void*, void*, void*, void*) asm("_ZN18CTaskSimpleChokingC1EP4CPedh"); // CTaskSimpleChoking::CTaskSimpleChoking(CPed*, unsigned char)
@@ -5181,8 +5179,6 @@ extern "C" __attribute__((weak)) void* stub_geh_1(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_geh_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_2(void*,void*,void*,void*,void*,void*) asm("_ZN14CTaskAllocatornwEm");
 extern "C" __attribute__((weak)) void* stub_geh_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_geh_3(void*,void*,void*,void*,void*,void*) asm("_ZN18CTaskGangHasslePedD1Ev");
-extern "C" __attribute__((weak)) void* stub_geh_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_4(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskComplexLeaveCarD1Ev");
 extern "C" __attribute__((weak)) void* stub_geh_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_geh_5(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskComplexSequenceD1Ev");
@@ -8492,3 +8488,7 @@ extern "C" __attribute__((weak)) void* stub_usescrattr__0(void*,void*,void*,void
 // Weak externals for stub_cargodoor_ batch (not yet reversed).
 
 // Weak externals for stub_carsetout_ batch (not yet reversed).
+
+// Weak externals for stub_ganghassle_ batch (not yet reversed).
+
+// Weak externals for stub_ganghassle2_ batch (not yet reversed).

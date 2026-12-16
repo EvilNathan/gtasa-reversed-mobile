@@ -10948,3 +10948,13 @@ _ZN23CTaskSimpleCarSetPedOut25PositionPedOutOfCollisionEP4CPedP8CVehiclei,revers
 _ZNK23CTaskSimpleCarSetPedOut5CloneEv,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x616D84; car set ped out; host tests pass; device A/B pending
 _ZNK23CTaskSimpleCarSetPedOut11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x616E2C; car set ped out; host tests pass; device A/B pending
 _ZN23CTaskSimpleCarSetPedOut13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x616E34; car set ped out; host tests pass; device A/B pending
+_ZN18CTaskGangHasslePedC1EP4CPediii,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x62D1E0; gang hassle ped; host tests pass; device A/B pending
+_ZN18CTaskGangHasslePedC2EP4CPediii,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x62D1E0; gang hassle ped; host tests pass; device A/B pending
+_ZN18CTaskGangHasslePedD1Ev,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x62D268; gang hassle ped; host tests pass; device A/B pending
+_ZN18CTaskGangHasslePedD2Ev,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x62D268; gang hassle ped; host tests pass; device A/B pending
+_ZN18CTaskGangHasslePedD0Ev,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x62D2C4; gang hassle ped; host tests pass; device A/B pending
+_ZN18CTaskGangHasslePed17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x62D328; gang hassle ped; host tests pass; device A/B pending
+_ZN18CTaskGangHasslePed18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x62D428; gang hassle ped; host tests pass; device A/B pending
+_ZN18CTaskGangHasslePed14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x62D560; gang hassle ped; host tests pass; device A/B pending
+_ZNK18CTaskGangHasslePed5CloneEv,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x6311CC; gang hassle ped; host tests pass; device A/B pending
+_ZNK18CTaskGangHasslePed11GetTaskTypeEv,reversed,source/game/Task/TaskGangHasslePed.cpp; arm64 disasm 0x631244; gang hassle ped; host tests pass; device A/B pending
