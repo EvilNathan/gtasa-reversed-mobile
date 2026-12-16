@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleDrown.cpp
+    source/game/Task/TaskSimpleDoHandSignal.cpp
+    source/game/Task/TaskSimpleCreateCarAndGetIn.cpp
+    source/game/Task/TaskSimpleCarSetPedSlowDraggedOut.cpp
+    source/game/Task/TaskSimpleCarSetPedInAsPassenger.cpp
+    source/game/Task/TaskSimpleCarSetPedInAsDriver.cpp
+    source/game/Task/TaskSimpleCarForcePedOut.cpp
+    source/game/Task/TaskSimpleAffectSecondaryBehaviour.cpp
+    source/game/Task/TaskInteriorBeInShop.cpp
+    source/game/Task/TaskComplexWanderGang.cpp
+    source/game/Task/TaskComplexWanderFlee.cpp
+    source/game/Task/TaskComplexUseEntryExit.cpp
     source/game/Task/TaskComplexPartnerShove.cpp
     source/game/Task/TaskComplexOpenPassengerDoor.cpp
     source/game/Task/TaskComplexOpenDriverDoor.cpp
@@ -633,6 +645,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_drown tests/test_task_simple_drown.cpp)
+    target_link_libraries(test_task_simple_drown PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_drown COMMAND test_task_simple_drown)
+    add_executable(test_task_simple_do_hand_signal tests/test_task_simple_do_hand_signal.cpp)
+    target_link_libraries(test_task_simple_do_hand_signal PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_do_hand_signal COMMAND test_task_simple_do_hand_signal)
+    add_executable(test_task_simple_create_car_and_get_in tests/test_task_simple_create_car_and_get_in.cpp)
+    target_link_libraries(test_task_simple_create_car_and_get_in PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_create_car_and_get_in COMMAND test_task_simple_create_car_and_get_in)
+    add_executable(test_task_simple_car_set_ped_slow_dragged_out tests/test_task_simple_car_set_ped_slow_dragged_out.cpp)
+    target_link_libraries(test_task_simple_car_set_ped_slow_dragged_out PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_car_set_ped_slow_dragged_out COMMAND test_task_simple_car_set_ped_slow_dragged_out)
+    add_executable(test_task_simple_car_set_ped_in_as_passenger tests/test_task_simple_car_set_ped_in_as_passenger.cpp)
+    target_link_libraries(test_task_simple_car_set_ped_in_as_passenger PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_car_set_ped_in_as_passenger COMMAND test_task_simple_car_set_ped_in_as_passenger)
+    add_executable(test_task_simple_car_set_ped_in_as_driver tests/test_task_simple_car_set_ped_in_as_driver.cpp)
+    target_link_libraries(test_task_simple_car_set_ped_in_as_driver PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_car_set_ped_in_as_driver COMMAND test_task_simple_car_set_ped_in_as_driver)
+    add_executable(test_task_simple_car_force_ped_out tests/test_task_simple_car_force_ped_out.cpp)
+    target_link_libraries(test_task_simple_car_force_ped_out PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_car_force_ped_out COMMAND test_task_simple_car_force_ped_out)
+    add_executable(test_task_simple_affect_secondary_behaviour tests/test_task_simple_affect_secondary_behaviour.cpp)
+    target_link_libraries(test_task_simple_affect_secondary_behaviour PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_affect_secondary_behaviour COMMAND test_task_simple_affect_secondary_behaviour)
+    add_executable(test_task_interior_be_in_shop tests/test_task_interior_be_in_shop.cpp)
+    target_link_libraries(test_task_interior_be_in_shop PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_interior_be_in_shop COMMAND test_task_interior_be_in_shop)
+    add_executable(test_task_complex_wander_gang tests/test_task_complex_wander_gang.cpp)
+    target_link_libraries(test_task_complex_wander_gang PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_wander_gang COMMAND test_task_complex_wander_gang)
+    add_executable(test_task_complex_wander_flee tests/test_task_complex_wander_flee.cpp)
+    target_link_libraries(test_task_complex_wander_flee PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_wander_flee COMMAND test_task_complex_wander_flee)
+    add_executable(test_task_complex_use_entry_exit tests/test_task_complex_use_entry_exit.cpp)
+    target_link_libraries(test_task_complex_use_entry_exit PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_use_entry_exit COMMAND test_task_complex_use_entry_exit)
     add_executable(test_task_complex_partner_shove tests/test_task_complex_partner_shove.cpp)
     target_link_libraries(test_task_complex_partner_shove PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_partner_shove COMMAND test_task_complex_partner_shove)
