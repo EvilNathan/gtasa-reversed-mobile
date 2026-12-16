@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/ConversationForPed.cpp
+    source/game/Core/Remote.cpp
+    source/game/Core/HeliCamSettings.cpp
+    source/game/Task/TaskComplexBeCop.cpp
+    source/game/HUD/HIDJoystickIOSSimple.cpp
+    source/game/Core/HandShaker.cpp
+    source/game/Fx/FxInfo.cpp
+    source/game/Bugstar/BugstarPC.cpp
+    source/game/Audio/AEExplosionAudioEntity.cpp
+    source/game/HUD/HIDJoystickMogaPocket.cpp
+    source/game/Renderer/BrightLights.cpp
+    source/game/Weapons/BulletInfo.cpp
     source/game/Renderer/TextureListingContainer.cpp
     source/game/Renderer/ShinyTexts.cpp
     source/game/Renderer/SharedGPUResource.cpp
@@ -909,6 +921,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_conversation_for_ped tests/test_conversation_for_ped.cpp)
+    target_link_libraries(test_conversation_for_ped PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_conversation_for_ped COMMAND test_conversation_for_ped)
+    add_executable(test_remote tests/test_remote.cpp)
+    target_link_libraries(test_remote PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_remote COMMAND test_remote)
+    add_executable(test_heli_cam_settings tests/test_heli_cam_settings.cpp)
+    target_link_libraries(test_heli_cam_settings PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_heli_cam_settings COMMAND test_heli_cam_settings)
+    add_executable(test_task_complex_be_cop tests/test_task_complex_be_cop.cpp)
+    target_link_libraries(test_task_complex_be_cop PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_be_cop COMMAND test_task_complex_be_cop)
+    add_executable(test_hid_joystick_ios_simple tests/test_hid_joystick_ios_simple.cpp)
+    target_link_libraries(test_hid_joystick_ios_simple PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_joystick_ios_simple COMMAND test_hid_joystick_ios_simple)
+    add_executable(test_hand_shaker tests/test_hand_shaker.cpp)
+    target_link_libraries(test_hand_shaker PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hand_shaker COMMAND test_hand_shaker)
+    add_executable(test_fx_info tests/test_fx_info.cpp)
+    target_link_libraries(test_fx_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info COMMAND test_fx_info)
+    add_executable(test_bugstar_pc tests/test_bugstar_pc.cpp)
+    target_link_libraries(test_bugstar_pc PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bugstar_pc COMMAND test_bugstar_pc)
+    add_executable(test_ae_explosion_audio_entity tests/test_ae_explosion_audio_entity.cpp)
+    target_link_libraries(test_ae_explosion_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_explosion_audio_entity COMMAND test_ae_explosion_audio_entity)
+    add_executable(test_hid_joystick_moga_pocket tests/test_hid_joystick_moga_pocket.cpp)
+    target_link_libraries(test_hid_joystick_moga_pocket PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_joystick_moga_pocket COMMAND test_hid_joystick_moga_pocket)
+    add_executable(test_bright_lights tests/test_bright_lights.cpp)
+    target_link_libraries(test_bright_lights PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bright_lights COMMAND test_bright_lights)
+    add_executable(test_bullet_info tests/test_bullet_info.cpp)
+    target_link_libraries(test_bullet_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bullet_info COMMAND test_bullet_info)
     add_executable(test_texture_listing_container tests/test_texture_listing_container.cpp)
     target_link_libraries(test_texture_listing_container PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_texture_listing_container COMMAND test_texture_listing_container)
