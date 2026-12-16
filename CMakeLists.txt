@@ -13,6 +13,10 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RwCamera.cpp
+    source/game/Renderer/EmuRenderTarget.cpp
+    source/game/Renderer/EmuLighting.cpp
+    source/game/Renderer/RwRaster.cpp
     source/game/Renderer/Lights.cpp
     source/game/Renderer/P2Core.cpp
     source/game/Renderer/RwDevice.cpp
@@ -1087,6 +1091,18 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rw_camera tests/test_rw_camera.cpp)
+    target_link_libraries(test_rw_camera PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_camera COMMAND test_rw_camera)
+    add_executable(test_emu_render_target tests/test_emu_render_target.cpp)
+    target_link_libraries(test_emu_render_target PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_emu_render_target COMMAND test_emu_render_target)
+    add_executable(test_emu_lighting tests/test_emu_lighting.cpp)
+    target_link_libraries(test_emu_lighting PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_emu_lighting COMMAND test_emu_lighting)
+    add_executable(test_rw_raster tests/test_rw_raster.cpp)
+    target_link_libraries(test_rw_raster PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_raster COMMAND test_rw_raster)
     add_executable(test_lights tests/test_lights.cpp)
     target_link_libraries(test_lights PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_lights COMMAND test_lights)
