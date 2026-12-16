@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/Rope.cpp
+    source/game/Core/LoadMonitor.cpp
+    source/game/Core/Fire.cpp
+    source/game/Core/AccidentManager.cpp
+    source/game/Control/UpsideDownCarCheck.cpp
+    source/game/Control/RoadBlocks.cpp
+    source/game/Control/Checkpoints.cpp
+    source/game/Control/CarGenerator.cpp
+    source/game/Buildings/FurnitureManager.cpp
+    source/game/Audio/AEWaterCannonAudioEntity.cpp
+    source/game/Audio/AEMP3TrackLoader.cpp
+    source/game/Audio/AEDataStream.cpp
     source/game/Control/StuntJumpManager.cpp
     source/game/Task/TaskSimpleRunAnim.cpp
     source/game/Control/StuckCarCheck.cpp
@@ -573,6 +585,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rope tests/test_rope.cpp)
+    target_link_libraries(test_rope PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rope COMMAND test_rope)
+    add_executable(test_load_monitor tests/test_load_monitor.cpp)
+    target_link_libraries(test_load_monitor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_load_monitor COMMAND test_load_monitor)
+    add_executable(test_fire tests/test_fire.cpp)
+    target_link_libraries(test_fire PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fire COMMAND test_fire)
+    add_executable(test_accident_manager tests/test_accident_manager.cpp)
+    target_link_libraries(test_accident_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_accident_manager COMMAND test_accident_manager)
+    add_executable(test_upside_down_car_check tests/test_upside_down_car_check.cpp)
+    target_link_libraries(test_upside_down_car_check PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_upside_down_car_check COMMAND test_upside_down_car_check)
+    add_executable(test_road_blocks tests/test_road_blocks.cpp)
+    target_link_libraries(test_road_blocks PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_road_blocks COMMAND test_road_blocks)
+    add_executable(test_checkpoints tests/test_checkpoints.cpp)
+    target_link_libraries(test_checkpoints PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_checkpoints COMMAND test_checkpoints)
+    add_executable(test_car_generator tests/test_car_generator.cpp)
+    target_link_libraries(test_car_generator PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_car_generator COMMAND test_car_generator)
+    add_executable(test_furniture_manager tests/test_furniture_manager.cpp)
+    target_link_libraries(test_furniture_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_furniture_manager COMMAND test_furniture_manager)
+    add_executable(test_ae_water_cannon_audio_entity tests/test_ae_water_cannon_audio_entity.cpp)
+    target_link_libraries(test_ae_water_cannon_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_water_cannon_audio_entity COMMAND test_ae_water_cannon_audio_entity)
+    add_executable(test_ae_mp3_track_loader tests/test_ae_mp3_track_loader.cpp)
+    target_link_libraries(test_ae_mp3_track_loader PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_mp3_track_loader COMMAND test_ae_mp3_track_loader)
+    add_executable(test_ae_data_stream tests/test_ae_data_stream.cpp)
+    target_link_libraries(test_ae_data_stream PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_data_stream COMMAND test_ae_data_stream)
     add_executable(test_stunt_jump_manager tests/test_stunt_jump_manager.cpp)
     target_link_libraries(test_stunt_jump_manager PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_stunt_jump_manager COMMAND test_stunt_jump_manager)
