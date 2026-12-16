@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskAllocatorKillThreatsBasicRandomGroup.cpp
+    source/game/Vehicles/BouncingPanel.cpp
+    source/game/Vehicles/VehicleAnimGroup.cpp
+    source/game/Task/TaskComplexUseEffectRunning.cpp
+    source/game/Task/TaskAllocatorRetreat.cpp
+    source/game/Events/EventVehicleDamageCollision.cpp
+    source/game/Task/TaskComplexUseEffectSprinting.cpp
+    source/game/Task/TaskComplexGoToPointUntilCollisionAndStandStill.cpp
+    source/game/Renderer/PlaneTrail.cpp
+    source/game/Task/PointList.cpp
+    source/game/Peds/PedStuckChecker.cpp
+    source/game/Renderer/ColourSet.cpp
     source/game/Peds/PedPizzaAttractor.cpp
     source/game/Peds/DecisionSimple.cpp
     source/game/Events/EventVehicleDamageWeapon.cpp
@@ -933,6 +945,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_allocator_kill_threats_basic_random_group tests/test_task_allocator_kill_threats_basic_random_group.cpp)
+    target_link_libraries(test_task_allocator_kill_threats_basic_random_group PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_allocator_kill_threats_basic_random_group COMMAND test_task_allocator_kill_threats_basic_random_group)
+    add_executable(test_bouncing_panel tests/test_bouncing_panel.cpp)
+    target_link_libraries(test_bouncing_panel PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bouncing_panel COMMAND test_bouncing_panel)
+    add_executable(test_vehicle_anim_group tests/test_vehicle_anim_group.cpp)
+    target_link_libraries(test_vehicle_anim_group PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_vehicle_anim_group COMMAND test_vehicle_anim_group)
+    add_executable(test_task_complex_use_effect_running tests/test_task_complex_use_effect_running.cpp)
+    target_link_libraries(test_task_complex_use_effect_running PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_use_effect_running COMMAND test_task_complex_use_effect_running)
+    add_executable(test_task_allocator_retreat tests/test_task_allocator_retreat.cpp)
+    target_link_libraries(test_task_allocator_retreat PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_allocator_retreat COMMAND test_task_allocator_retreat)
+    add_executable(test_event_vehicle_damage_collision tests/test_event_vehicle_damage_collision.cpp)
+    target_link_libraries(test_event_vehicle_damage_collision PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_vehicle_damage_collision COMMAND test_event_vehicle_damage_collision)
+    add_executable(test_task_complex_use_effect_sprinting tests/test_task_complex_use_effect_sprinting.cpp)
+    target_link_libraries(test_task_complex_use_effect_sprinting PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_use_effect_sprinting COMMAND test_task_complex_use_effect_sprinting)
+    add_executable(test_task_complex_go_to_point_until_collision_and_stand_still tests/test_task_complex_go_to_point_until_collision_and_stand_still.cpp)
+    target_link_libraries(test_task_complex_go_to_point_until_collision_and_stand_still PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_go_to_point_until_collision_and_stand_still COMMAND test_task_complex_go_to_point_until_collision_and_stand_still)
+    add_executable(test_plane_trail tests/test_plane_trail.cpp)
+    target_link_libraries(test_plane_trail PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_plane_trail COMMAND test_plane_trail)
+    add_executable(test_point_list tests/test_point_list.cpp)
+    target_link_libraries(test_point_list PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_point_list COMMAND test_point_list)
+    add_executable(test_ped_stuck_checker tests/test_ped_stuck_checker.cpp)
+    target_link_libraries(test_ped_stuck_checker PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_stuck_checker COMMAND test_ped_stuck_checker)
+    add_executable(test_colour_set tests/test_colour_set.cpp)
+    target_link_libraries(test_colour_set PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_colour_set COMMAND test_colour_set)
     add_executable(test_ped_pizza_attractor tests/test_ped_pizza_attractor.cpp)
     target_link_libraries(test_ped_pizza_attractor PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_ped_pizza_attractor COMMAND test_ped_pizza_attractor)

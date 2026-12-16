@@ -2467,12 +2467,6 @@ WEAK void* stub_auto_26(void*, void*, void*, void*, void*, void*) { return nullp
 WEAK void* stub_auto_27(void*, void*, void*, void*, void*, void*) asm("_ZN13CLocalisation5BloodEv"); // CLocalisation::Blood()
 WEAK void* stub_auto_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_auto_data_28[0x1000] asm("_ZN13CMonsterTruck19DUMPER_COL_ANGLEMULTE"); // _ZN13CMonsterTruck19DUMPER_COL_ANGLEMULTE
-WEAK void* stub_auto_32(void*, void*, void*, void*, void*, void*) asm("_ZN14CBouncingPanel10ResetPanelEv"); // CBouncingPanel::ResetPanel()
-WEAK void* stub_auto_32(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_33(void*, void*, void*, void*, void*, void*) asm("_ZN14CBouncingPanel12ProcessPanelEP8CVehicleP7RwFrame7CVectorS4_ff"); // CBouncingPanel::ProcessPanel(CVehicle*, RwFrame*, CVector, CVector, float, float)
-WEAK void* stub_auto_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_34(void*, void*, void*, void*, void*, void*) asm("_ZN14CBouncingPanel8SetPanelEssf"); // CBouncingPanel::SetPanel(short, short, float)
-WEAK void* stub_auto_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_35(void*, void*, void*, void*, void*, void*) asm("_ZN14CDamageManager11ApplyDamageEP11CAutomobile10tComponentff"); // CDamageManager::ApplyDamage(CAutomobile*, tComponent, float, float)
 WEAK void* stub_auto_35(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_36(void*, void*, void*, void*, void*, void*) asm("_ZN14CDamageManager13SetDoorStatusE6eDoorsj"); // CDamageManager::SetDoorStatus(eDoors, unsigned int)
@@ -3612,8 +3606,6 @@ WEAK void* stub_pedintel_9(void*, void*, void*, void*, void*, void*) asm("_ZN12C
 WEAK void* stub_pedintel_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_12(void*, void*, void*, void*, void*, void*) asm("_ZN15CVehicleScanner22ScanForVehiclesInRangeERK4CPed"); // CVehicleScanner::ScanForVehiclesInRange(CPed const&)
 WEAK void* stub_pedintel_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_pedintel_13(void*, void*, void*, void*, void*, void*) asm("_ZN16CPedStuckChecker12TestPedStuckEP4CPedP11CEventGroup"); // CPedStuckChecker::TestPedStuck(CPed*, CEventGroup*)
-WEAK void* stub_pedintel_13(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_14(void*, void*, void*, void*, void*, void*) asm("_ZN17CTaskSimpleUseGun9ClearAnimEP4CPed"); // CTaskSimpleUseGun::ClearAnim(CPed*)
 WEAK void* stub_pedintel_14(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pedintel_15(void*, void*, void*, void*, void*, void*) asm("_ZN19CTaskSimpleCarDriveC1EP8CVehicleP28CTaskUtilityLineUpPedWithCarb"); // CTaskSimpleCarDrive::CTaskSimpleCarDrive(CVehicle*, CTaskUtilityLineUpPedWithCar*, bool)
@@ -4581,8 +4573,6 @@ extern "C" __attribute__((weak)) void* stub_rend_10(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_rend_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_cee batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_cee_0(void*,void*,void*,void*,void*,void*) asm("_ZN17CVehicleAnimGroup22ComputeAnimDoorOffsetsEi");
-extern "C" __attribute__((weak)) void* stub_cee_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cee_2(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskComplexCarDriveC1EP8CVehicle");
 extern "C" __attribute__((weak)) void* stub_cee_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cee_3(void*,void*,void*,void*,void*,void*) asm("_ZN21CVehicleAnimGroupData19m_vehicleAnimGroupsE");
@@ -5425,8 +5415,6 @@ extern "C" __attribute__((weak)) void* stub_ggs__39(void*,void*,void*,void*,void
 // Weak externals for stub_cd_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_cd__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts14UpsideDownCarsE");
 extern "C" __attribute__((weak)) void* stub_cd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cd__1(void*,void*,void*,void*,void*,void*) asm("_ZN17CVehicleAnimGroup8GetGroupEi");
-extern "C" __attribute__((weak)) void* stub_cd__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cd__4(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleHoldEntity8PlayAnimE11AnimationId12AssocGroupId");
 extern "C" __attribute__((weak)) void* stub_cd__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cd__10(void*,void*,void*,void*,void*,void*) asm("aTestAnimList");
@@ -5737,10 +5725,6 @@ extern "C" __attribute__((weak)) void* stub_aest__10(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_aest__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_tc_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_tc__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CColourSet11InterpolateEPS_S0_ffb");
-extern "C" __attribute__((weak)) void* stub_tc__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tc__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CColourSetC1Eii");
-extern "C" __attribute__((weak)) void* stub_tc__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tc__3(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather12InTunnelnessE");
 extern "C" __attribute__((weak)) void* stub_tc__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tc__4(void*,void*,void*,void*,void*,void*) asm("_ZN8CWeather17bScriptsForceRainE");
@@ -5945,8 +5929,6 @@ extern "C" __attribute__((weak)) void* stub_gcd__0(void*,void*,void*,void*,void*
 // Weak externals for stub_fpr2_ batch (not yet reversed).
 
 // Weak externals for stub_cov_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_cov__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CPointList5EmptyEv");
-extern "C" __attribute__((weak)) void* stub_cov__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*,void*) asm("_ZN8CPtrList14IsMemberOfListEPv");
 extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -8410,8 +8392,6 @@ extern "C" __attribute__((weak)) void* stub_restore_l_tasksimplewaituntilleadera
 extern "C" __attribute__((weak)) void* stub_restore_l_tasksimplewaituntilleaderareacodesmatch_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wl_taskutilitylineuppedwithcar_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wl_taskutilitylineuppedwithcar__0(void*,void*,void*,void*,void*,void*) asm("_ZN17CVehicleAnimGroup24ComputeCriticalBlendTimeEi");
-extern "C" __attribute__((weak)) void* stub_wl_taskutilitylineuppedwithcar__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_l_taskutilitylineuppedwithcar_0(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskUtilityLineUpPedWithCar10ProcessPedEP4CPedP8CVehicleP21CAnimBlendAssociation");
 extern "C" __attribute__((weak)) void* stub_restore_l_taskutilitylineuppedwithcar_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_l_taskutilitylineuppedwithcar_1(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskUtilityLineUpPedWithCarD1Ev");
@@ -9344,10 +9324,6 @@ extern "C" __attribute__((weak)) void* stub_restore_ab_pedplacement_2(void*,void
 extern "C" __attribute__((weak)) void* stub_restore_ab_pedplacement_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wab_planetrails_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wab_planetrails__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CPlaneTrail13RegisterPointE7CVector");
-extern "C" __attribute__((weak)) void* stub_wab_planetrails__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wab_planetrails__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CPlaneTrail6RenderEf");
-extern "C" __attribute__((weak)) void* stub_wab_planetrails__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_ab_planetrails_0(void*,void*,void*,void*,void*,void*) asm("_ZN12CPlaneTrails6RenderEv");
 extern "C" __attribute__((weak)) void* stub_restore_ab_planetrails_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_ab_planetrails_1(void*,void*,void*,void*,void*,void*) asm("_ZN12CPlaneTrails6UpdateEv");
@@ -9535,3 +9511,153 @@ extern "C" __attribute__((weak)) void* stub_restore_ae_creepingfire_1(void*,void
 // Weak externals for stub_wae_decisionsimple_ batch (not yet reversed).
 
 // Weak externals for stub_wae_pedpizzaattractor_ batch (not yet reversed).
+
+// Weak externals for stub_waf_colourset_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_waf_colourset__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle10m_fFarClipE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle10m_fSunSizeE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle11m_fFogStartE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__3(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle11m_fWaterRedE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__4(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle11m_vRedGradeE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__5(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle12m_fWaterBlueE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__6(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle12m_nSkyTopRedE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__7(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle12m_vBlueGradeE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__8(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle13m_fCloudAlphaE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__9(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle13m_fPostFx1RedE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__10(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle13m_fPostFx2RedE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__11(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle13m_fSpriteSizeE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__12(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle13m_fWaterAlphaE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__13(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle13m_fWaterGreenE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__14(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle13m_nAmbientRedE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__15(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle13m_nSkyTopBlueE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__16(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle13m_nSunCoreRedE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__17(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle13m_vGreenGradeE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__18(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle14m_fPostFx1BlueE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__19(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle14m_fPostFx2BlueE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__20(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle14m_nAmbientBlueE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__21(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle14m_nSkyTopGreenE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__22(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle14m_nSunCoreBlueE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__23(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle15m_fPostFx1AlphaE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__24(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle15m_fPostFx1GreenE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__24(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__25(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle15m_fPostFx2AlphaE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__25(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__26(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle15m_fPostFx2GreenE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__26(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__27(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle15m_nAmbientGreenE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__27(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__28(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle15m_nLowCloudsRedE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__28(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__29(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle15m_nSkyBottomRedE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__29(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__30(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle15m_nSunCoreGreenE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__31(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle15m_nSunCoronaRedE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__31(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__32(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle16m_nLowCloudsBlueE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__32(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__33(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle16m_nSkyBottomBlueE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__33(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__34(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle16m_nSunCoronaBlueE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__34(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__35(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle16m_nWaterFogAlphaE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__35(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__36(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle17m_nAmbientRed_ObjE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__36(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__37(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle17m_nLowCloudsGreenE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__37(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__38(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle17m_nShadowStrengthE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__38(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__39(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle17m_nSkyBottomGreenE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__39(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__40(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle17m_nSunCoronaGreenE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__40(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__41(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle18m_nAmbientBlue_ObjE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__41(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__42(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle18m_nDirectionalMultE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__42(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__43(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle19m_fSpriteBrightnessE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__43(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__44(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle19m_nAmbientGreen_ObjE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__44(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__45(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle21m_nPoleShadowStrengthE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__45(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__46(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle22m_nLightShadowStrengthE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__46(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__47(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle24m_nFluffyCloudsBottomRedE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__47(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__48(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle24m_nHighLightMinIntensityE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__48(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__49(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle25m_nFluffyCloudsBottomBlueE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__49(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__50(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle26m_nFluffyCloudsBottomGreenE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__50(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waf_colourset__51(void*,void*,void*,void*,void*,void*) asm("_ZN10CTimeCycle27m_fLightsOnGroundBrightnessE");
+extern "C" __attribute__((weak)) void* stub_waf_colourset__51(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_af_colourset_0(void*,void*,void*,void*,void*,void*) asm("_ZN10CColourSet11InterpolateEPS_S0_ffb");
+extern "C" __attribute__((weak)) void* stub_restore_af_colourset_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_waf_pedstuckchecker_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_af_pedstuckchecker_0(void*,void*,void*,void*,void*,void*) asm("_ZN16CPedStuckChecker12TestPedStuckEP4CPedP11CEventGroup");
+extern "C" __attribute__((weak)) void* stub_restore_af_pedstuckchecker_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_waf_pointlist_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_af_pointlist_0(void*,void*,void*,void*,void*,void*) asm("_ZN10CPointList5EmptyEv");
+extern "C" __attribute__((weak)) void* stub_restore_af_pointlist_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_waf_planetrail_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_waf_planetrail__0(void*,void*,void*,void*,void*,void*) asm("TrailIndices");
+extern "C" __attribute__((weak)) void* stub_waf_planetrail__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_af_planetrail_0(void*,void*,void*,void*,void*,void*) asm("_ZN11CPlaneTrail13RegisterPointE7CVector");
+extern "C" __attribute__((weak)) void* stub_restore_af_planetrail_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_af_planetrail_1(void*,void*,void*,void*,void*,void*) asm("_ZN11CPlaneTrail6RenderEf");
+extern "C" __attribute__((weak)) void* stub_restore_af_planetrail_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_waf_taskcomplexgotopointuntilcollisionandstandstill_ batch (not yet reversed).
+
+// Weak externals for stub_waf_taskcomplexuseeffectsprinting_ batch (not yet reversed).
+
+// Weak externals for stub_waf_eventvehicledamagecollision_ batch (not yet reversed).
+
+// Weak externals for stub_waf_taskallocatorretreat_ batch (not yet reversed).
+
+// Weak externals for stub_waf_taskcomplexuseeffectrunning_ batch (not yet reversed).
+
+// Weak externals for stub_waf_vehicleanimgroup_ batch (not yet reversed).
+
+// Weak externals for stub_waf_bouncingpanel_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_af_bouncingpanel_0(void*,void*,void*,void*,void*,void*) asm("_ZN14CBouncingPanel10ResetPanelEv");
+extern "C" __attribute__((weak)) void* stub_restore_af_bouncingpanel_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_af_bouncingpanel_1(void*,void*,void*,void*,void*,void*) asm("_ZN14CBouncingPanel12ProcessPanelEP8CVehicleP7RwFrame7CVectorS4_ff");
+extern "C" __attribute__((weak)) void* stub_restore_af_bouncingpanel_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_af_bouncingpanel_2(void*,void*,void*,void*,void*,void*) asm("_ZN14CBouncingPanel8SetPanelEssf");
+extern "C" __attribute__((weak)) void* stub_restore_af_bouncingpanel_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_waf_taskallocatorkillthreatsbasicrandomgroup_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_waf_taskallocatorkillthreatsbasicrandomgroup__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CTaskSimpleC1Ev");
+extern "C" __attribute__((weak)) void* stub_waf_taskallocatorkillthreatsbasicrandomgroup__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) char stub_waf_ti_kill_threats_basic[64] asm("_ZTI30CTaskAllocatorKillThreatsBasic");
+extern "C" __attribute__((weak)) char stub_waf_ti_kill_threats_basic[64] = {};
