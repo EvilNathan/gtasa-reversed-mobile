@@ -930,8 +930,6 @@ WEAK void* stub_obj_54(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysi
 WEAK void* stub_obj_54(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_obj_55(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysicalD2Ev"); // CPhysical::~CPhysical()
 WEAK void* stub_obj_55(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_obj_56(void*, void*, void*, void*, void*, void*) asm("_ZN9cBuoyancy15ProcessBuoyancyEP9CPhysicalfP7CVectorS3_"); // cBuoyancy::ProcessBuoyancy(CPhysical*, float, CVector*, CVector*)
-WEAK void* stub_obj_56(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_obj_57(void*, void*, void*, void*, void*, void*) asm("_ZNK16CPedIntelligence14GetTaskJetPackEv"); // CPedIntelligence::GetTaskJetPack() const
 WEAK void* stub_obj_57(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_obj_58(void*, void*, void*, void*, void*, void*) asm("_ZNK8CVehicle20GetVehicleAppearanceEv"); // CVehicle::GetVehicleAppearance() const
@@ -8498,3 +8496,5 @@ extern "C" __attribute__((weak)) void* stub_pgreet__0(void*,void*,void*,void*,vo
 // Weak externals for stub_formation_ batch (not yet reversed).
 
 // Weak externals for stub_aebank_ batch (not yet reversed).
+
+// Weak externals for stub_buoy_ batch (not yet reversed).
