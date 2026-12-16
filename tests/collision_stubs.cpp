@@ -8502,3 +8502,5 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_eupside_ batch (not yet reversed).
 
 // Weak externals for stub_eupside2_ batch (not yet reversed).
+
+// Weak externals for stub_epwfire_ batch (not yet reversed).

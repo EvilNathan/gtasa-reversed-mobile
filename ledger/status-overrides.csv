@@ -10658,3 +10658,13 @@ _ZNK19CEventCarUpsideDown12GetEventTypeEv,reversed,source/game/Events/EventCarUp
 _ZNK19CEventCarUpsideDown16GetEventPriorityEv,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44E9BC; event car upside down; host tests pass; device A/B pending
 _ZNK19CEventCarUpsideDown11GetLifeTimeEv,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44E9C4; event car upside down; host tests pass; device A/B pending
 _ZNK19CEventCarUpsideDown5CloneEv,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44E9CC; event car upside down; host tests pass; device A/B pending
+_ZN27CEventPotentialWalkIntoFireC1ERK7CVectorfi,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44B2EC; event potential walk into fire radius bucket; host tests pass; device A/B pending
+_ZN27CEventPotentialWalkIntoFireC2ERK7CVectorfi,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44B2EC; event potential walk into fire radius bucket; host tests pass; device A/B pending
+_ZN27CEventPotentialWalkIntoFireD0Ev,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44B354; event potential walk into fire radius bucket; host tests pass; device A/B pending
+_ZNK27CEventPotentialWalkIntoFire10AffectsPedEP4CPed,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44B3A4; event potential walk into fire radius bucket; host tests pass; device A/B pending
+_ZN27CEventPotentialWalkIntoFireD1Ev,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44C380; event potential walk into fire radius bucket; host tests pass; device A/B pending
+_ZN27CEventPotentialWalkIntoFireD2Ev,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44C380; event potential walk into fire radius bucket; host tests pass; device A/B pending
+_ZNK27CEventPotentialWalkIntoFire12GetEventTypeEv,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44EA94; event potential walk into fire radius bucket; host tests pass; device A/B pending
+_ZNK27CEventPotentialWalkIntoFire16GetEventPriorityEv,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44EA9C; event potential walk into fire radius bucket; host tests pass; device A/B pending
+_ZNK27CEventPotentialWalkIntoFire11GetLifeTimeEv,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44EAA4; event potential walk into fire radius bucket; host tests pass; device A/B pending
+_ZNK27CEventPotentialWalkIntoFire13CloneEditableEv,reversed,source/game/Events/EventPotentialWalkIntoFire.cpp; arm64 disasm 0x44EAAC; event potential walk into fire radius bucket; host tests pass; device A/B pending
