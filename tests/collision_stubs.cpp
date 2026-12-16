@@ -7803,8 +7803,6 @@ extern "C" __attribute__((weak)) void* stub_tsk__35(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_tsk__35(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__36(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskComplexEnterCarAsDriverTimed8ms_iTimeE");
 extern "C" __attribute__((weak)) void* stub_tsk__36(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__37(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskSimpleDuckWhileShotsWhizzingC1Et");
-extern "C" __attribute__((weak)) void* stub_tsk__37(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__38(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskSimpleTogglePedThreatScanner10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__38(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__39(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskComplexCarDriveMissionKillPed10CreateTaskEv");
@@ -8512,3 +8510,5 @@ extern "C" __attribute__((weak)) void* stub_pgreet__0(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_pgreet__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_cchat_ batch (not yet reversed).
+
+// Weak externals for stub_duckshots_ batch (not yet reversed).

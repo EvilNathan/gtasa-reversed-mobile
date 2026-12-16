@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp
     source/game/Task/TaskComplexChat.cpp
     source/game/Task/TaskComplexPartnerGreet.cpp
     source/game/Task/TaskComplexPartnerDeal.cpp
@@ -556,6 +557,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_duck_while_shots_whizzing tests/test_task_simple_duck_while_shots_whizzing.cpp)
+    target_link_libraries(test_task_simple_duck_while_shots_whizzing PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_duck_while_shots_whizzing COMMAND test_task_simple_duck_while_shots_whizzing)
     add_executable(test_task_complex_chat tests/test_task_complex_chat.cpp)
     target_link_libraries(test_task_complex_chat PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_complex_chat COMMAND test_task_complex_chat)

@@ -11068,3 +11068,13 @@ _ZN16CTaskComplexChat17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskCo
 _ZN16CTaskComplexChat18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650CDC; complex chat; host tests pass; device A/B pending
 _ZN16CTaskComplexChat14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x650EA8; complex chat; host tests pass; device A/B pending
 _ZNK16CTaskComplexChat11GetTaskTypeEv,reversed,source/game/Task/TaskComplexChat.cpp; arm64 disasm 0x652C40; complex chat; host tests pass; device A/B pending
+_ZN33CTaskSimpleDuckWhileShotsWhizzingD1Ev,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x660978; duck while shots whizzing; host tests pass; device A/B pending
+_ZN33CTaskSimpleDuckWhileShotsWhizzingD2Ev,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x660978; duck while shots whizzing; host tests pass; device A/B pending
+_ZN33CTaskSimpleDuckWhileShotsWhizzingC1Et,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x661598; duck while shots whizzing; host tests pass; device A/B pending
+_ZN33CTaskSimpleDuckWhileShotsWhizzingC2Et,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x661598; duck while shots whizzing; host tests pass; device A/B pending
+_ZN33CTaskSimpleDuckWhileShotsWhizzingD0Ev,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x661610; duck while shots whizzing; host tests pass; device A/B pending
+_ZN33CTaskSimpleDuckWhileShotsWhizzing13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x661634; duck while shots whizzing; host tests pass; device A/B pending
+_ZN33CTaskSimpleDuckWhileShotsWhizzing10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x661700; duck while shots whizzing; host tests pass; device A/B pending
+_ZNK33CTaskSimpleDuckWhileShotsWhizzing5CloneEv,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x662150; duck while shots whizzing; host tests pass; device A/B pending
+_ZNK33CTaskSimpleDuckWhileShotsWhizzing11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x6621D8; duck while shots whizzing; host tests pass; device A/B pending
+_ZN33CTaskSimpleDuckWhileShotsWhizzing9SerializeEv,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x6621E0; duck while shots whizzing; host tests pass; device A/B pending
