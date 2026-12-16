@@ -7869,8 +7869,6 @@ extern "C" __attribute__((weak)) void* stub_tsk__38(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_tsk__38(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__39(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskComplexCarDriveMissionKillPed10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__39(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__40(void*,void*,void*,void*,void*,void*) asm("_ZN34CTaskSimpleSetKindaStayInSamePlaceC1Eb");
-extern "C" __attribute__((weak)) void* stub_tsk__40(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__41(void*,void*,void*,void*,void*,void*) asm("_ZN36CTaskComplexCarDriveMissionFleeScene10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__41(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__42(void*,void*,void*,void*,void*,void*) asm("_ZN40CTaskSimpleWaitUntilLeaderAreaCodesMatch10CreateTaskEv");
@@ -8494,3 +8492,5 @@ extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,
 // Weak externals for stub_standstill_ batch (not yet reversed).
 
 // Weak externals for stub_stayplace_ batch (not yet reversed).
+
+// Weak externals for stub_kinda_ batch (not yet reversed).
