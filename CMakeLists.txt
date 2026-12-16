@@ -13,6 +13,10 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RwGeometry.cpp
+    source/game/Renderer/MultiTexEffect.cpp
+    source/game/Core/MainFree.cpp
+    source/game/Animation/RtAnim.cpp
     source/game/Renderer/RwWorld.cpp
     source/game/Renderer/RpSkin.cpp
     source/game/Core/Skeleton.cpp
@@ -1075,6 +1079,18 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rw_geometry tests/test_rw_geometry.cpp)
+    target_link_libraries(test_rw_geometry PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_geometry COMMAND test_rw_geometry)
+    add_executable(test_multi_tex_effect tests/test_multi_tex_effect.cpp)
+    target_link_libraries(test_multi_tex_effect PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_multi_tex_effect COMMAND test_multi_tex_effect)
+    add_executable(test_main_free tests/test_main_free.cpp)
+    target_link_libraries(test_main_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_main_free COMMAND test_main_free)
+    add_executable(test_rt_anim tests/test_rt_anim.cpp)
+    target_link_libraries(test_rt_anim PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rt_anim COMMAND test_rt_anim)
     add_executable(test_rw_world tests/test_rw_world.cpp)
     target_link_libraries(test_rw_world PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rw_world COMMAND test_rw_world)
