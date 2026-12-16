@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/PedPizzaAttractor.cpp
+    source/game/Peds/DecisionSimple.cpp
+    source/game/Events/EventVehicleDamageWeapon.cpp
+    source/game/Events/EventPlayerCollisionWithPed.cpp
+    source/game/Events/EventPedCollisionWithPlayer.cpp
+    source/game/Core/Profile.cpp
+    source/game/Core/CreepingFire.cpp
+    source/game/Core/CoverPoint.cpp
+    source/game/Buildings/FurnitureSubGroup.cpp
+    source/game/Events/EventScriptedAttractor.cpp
+    source/game/Peds/PedToPlayerConversations.cpp
+    source/game/Control/SetPiece.cpp
     source/game/Peds/ConversationForPed.cpp
     source/game/Core/Remote.cpp
     source/game/Core/HeliCamSettings.cpp
@@ -921,6 +933,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ped_pizza_attractor tests/test_ped_pizza_attractor.cpp)
+    target_link_libraries(test_ped_pizza_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_pizza_attractor COMMAND test_ped_pizza_attractor)
+    add_executable(test_decision_simple tests/test_decision_simple.cpp)
+    target_link_libraries(test_decision_simple PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_decision_simple COMMAND test_decision_simple)
+    add_executable(test_event_vehicle_damage_weapon tests/test_event_vehicle_damage_weapon.cpp)
+    target_link_libraries(test_event_vehicle_damage_weapon PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_vehicle_damage_weapon COMMAND test_event_vehicle_damage_weapon)
+    add_executable(test_event_player_collision_with_ped tests/test_event_player_collision_with_ped.cpp)
+    target_link_libraries(test_event_player_collision_with_ped PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_player_collision_with_ped COMMAND test_event_player_collision_with_ped)
+    add_executable(test_event_ped_collision_with_player tests/test_event_ped_collision_with_player.cpp)
+    target_link_libraries(test_event_ped_collision_with_player PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_ped_collision_with_player COMMAND test_event_ped_collision_with_player)
+    add_executable(test_profile tests/test_profile.cpp)
+    target_link_libraries(test_profile PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_profile COMMAND test_profile)
+    add_executable(test_creeping_fire tests/test_creeping_fire.cpp)
+    target_link_libraries(test_creeping_fire PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_creeping_fire COMMAND test_creeping_fire)
+    add_executable(test_cover_point tests/test_cover_point.cpp)
+    target_link_libraries(test_cover_point PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_cover_point COMMAND test_cover_point)
+    add_executable(test_furniture_sub_group tests/test_furniture_sub_group.cpp)
+    target_link_libraries(test_furniture_sub_group PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_furniture_sub_group COMMAND test_furniture_sub_group)
+    add_executable(test_event_scripted_attractor tests/test_event_scripted_attractor.cpp)
+    target_link_libraries(test_event_scripted_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_scripted_attractor COMMAND test_event_scripted_attractor)
+    add_executable(test_ped_to_player_conversations tests/test_ped_to_player_conversations.cpp)
+    target_link_libraries(test_ped_to_player_conversations PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_to_player_conversations COMMAND test_ped_to_player_conversations)
+    add_executable(test_set_piece tests/test_set_piece.cpp)
+    target_link_libraries(test_set_piece PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_set_piece COMMAND test_set_piece)
     add_executable(test_conversation_for_ped tests/test_conversation_for_ped.cpp)
     target_link_libraries(test_conversation_for_ped PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_conversation_for_ped COMMAND test_conversation_for_ped)
