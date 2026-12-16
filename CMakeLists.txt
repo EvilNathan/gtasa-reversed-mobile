@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskAllocator.cpp
+    source/game/Renderer/Skidmarks.cpp
+    source/game/Renderer/Scripted2dEffects.cpp
+    source/game/Renderer/PointLights.cpp
+    source/game/Peds/PedShelterAttractor.cpp
+    source/game/Peds/PedAcquaintanceScanner.cpp
+    source/game/Peds/EventScanner.cpp
+    source/game/Events/EventNewGangMember.cpp
+    source/game/Events/EventDontJoinPlayerGroup.cpp
+    source/game/Events/EventCreatePartnerTask.cpp
+    source/game/Peds/DecisionMakerTypesFileLoader.cpp
+    source/game/Renderer/Credits.cpp
     source/game/Peds/OctTreeBase.cpp
     source/game/Task/TaskSimpleSay.cpp
     source/game/HUD/WidgetSaveNotification.cpp
@@ -681,6 +693,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_allocator tests/test_task_allocator.cpp)
+    target_link_libraries(test_task_allocator PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_allocator COMMAND test_task_allocator)
+    add_executable(test_skidmarks tests/test_skidmarks.cpp)
+    target_link_libraries(test_skidmarks PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_skidmarks COMMAND test_skidmarks)
+    add_executable(test_scripted_2d_effects tests/test_scripted_2d_effects.cpp)
+    target_link_libraries(test_scripted_2d_effects PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_scripted_2d_effects COMMAND test_scripted_2d_effects)
+    add_executable(test_point_lights tests/test_point_lights.cpp)
+    target_link_libraries(test_point_lights PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_point_lights COMMAND test_point_lights)
+    add_executable(test_ped_shelter_attractor tests/test_ped_shelter_attractor.cpp)
+    target_link_libraries(test_ped_shelter_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_shelter_attractor COMMAND test_ped_shelter_attractor)
+    add_executable(test_ped_acquaintance_scanner tests/test_ped_acquaintance_scanner.cpp)
+    target_link_libraries(test_ped_acquaintance_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_acquaintance_scanner COMMAND test_ped_acquaintance_scanner)
+    add_executable(test_event_scanner tests/test_event_scanner.cpp)
+    target_link_libraries(test_event_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_scanner COMMAND test_event_scanner)
+    add_executable(test_event_new_gang_member tests/test_event_new_gang_member.cpp)
+    target_link_libraries(test_event_new_gang_member PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_new_gang_member COMMAND test_event_new_gang_member)
+    add_executable(test_event_dont_join_player_group tests/test_event_dont_join_player_group.cpp)
+    target_link_libraries(test_event_dont_join_player_group PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_dont_join_player_group COMMAND test_event_dont_join_player_group)
+    add_executable(test_event_create_partner_task tests/test_event_create_partner_task.cpp)
+    target_link_libraries(test_event_create_partner_task PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_create_partner_task COMMAND test_event_create_partner_task)
+    add_executable(test_decision_maker_types_file_loader tests/test_decision_maker_types_file_loader.cpp)
+    target_link_libraries(test_decision_maker_types_file_loader PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_decision_maker_types_file_loader COMMAND test_decision_maker_types_file_loader)
+    add_executable(test_credits tests/test_credits.cpp)
+    target_link_libraries(test_credits PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_credits COMMAND test_credits)
     add_executable(test_oct_tree_base tests/test_oct_tree_base.cpp)
     target_link_libraries(test_oct_tree_base PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_oct_tree_base COMMAND test_oct_tree_base)
