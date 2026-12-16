@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Fx/FxInfoEmPos.cpp
+    source/game/Task/TaskSimplePause.cpp
+    source/game/Task/TaskSimpleCarDriveTimed.cpp
+    source/game/Scripts/ScriptResourceManager.cpp
+    source/game/Renderer/TextureDatabase.cpp
+    source/game/Renderer/RQRenderTarget.cpp
+    source/game/HUD/WidgetVitalStats.cpp
+    source/game/HUD/WidgetRegionResponse.cpp
+    source/game/HUD/WidgetRegionPoolEnglish.cpp
+    source/game/HUD/WidgetMissionTimers.cpp
+    source/game/HUD/WidgetListText.cpp
+    source/game/HUD/WidgetButtonSkipCutscene.cpp
     source/game/HUD/WidgetButtonHorn.cpp
     source/game/HUD/WidgetButtonAttack.cpp
     source/game/HUD/StatsScreen.cpp
@@ -717,6 +729,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_fx_info_em_pos tests/test_fx_info_em_pos.cpp)
+    target_link_libraries(test_fx_info_em_pos PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_em_pos COMMAND test_fx_info_em_pos)
+    add_executable(test_task_simple_pause tests/test_task_simple_pause.cpp)
+    target_link_libraries(test_task_simple_pause PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_pause COMMAND test_task_simple_pause)
+    add_executable(test_task_simple_car_drive_timed tests/test_task_simple_car_drive_timed.cpp)
+    target_link_libraries(test_task_simple_car_drive_timed PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_car_drive_timed COMMAND test_task_simple_car_drive_timed)
+    add_executable(test_script_resource_manager tests/test_script_resource_manager.cpp)
+    target_link_libraries(test_script_resource_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script_resource_manager COMMAND test_script_resource_manager)
+    add_executable(test_texture_database tests/test_texture_database.cpp)
+    target_link_libraries(test_texture_database PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_texture_database COMMAND test_texture_database)
+    add_executable(test_rq_render_target tests/test_rq_render_target.cpp)
+    target_link_libraries(test_rq_render_target PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_render_target COMMAND test_rq_render_target)
+    add_executable(test_widget_vital_stats tests/test_widget_vital_stats.cpp)
+    target_link_libraries(test_widget_vital_stats PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_vital_stats COMMAND test_widget_vital_stats)
+    add_executable(test_widget_region_response tests/test_widget_region_response.cpp)
+    target_link_libraries(test_widget_region_response PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_response COMMAND test_widget_region_response)
+    add_executable(test_widget_region_pool_english tests/test_widget_region_pool_english.cpp)
+    target_link_libraries(test_widget_region_pool_english PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_pool_english COMMAND test_widget_region_pool_english)
+    add_executable(test_widget_mission_timers tests/test_widget_mission_timers.cpp)
+    target_link_libraries(test_widget_mission_timers PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_mission_timers COMMAND test_widget_mission_timers)
+    add_executable(test_widget_list_text tests/test_widget_list_text.cpp)
+    target_link_libraries(test_widget_list_text PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_list_text COMMAND test_widget_list_text)
+    add_executable(test_widget_button_skip_cutscene tests/test_widget_button_skip_cutscene.cpp)
+    target_link_libraries(test_widget_button_skip_cutscene PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_skip_cutscene COMMAND test_widget_button_skip_cutscene)
     add_executable(test_widget_button_horn tests/test_widget_button_horn.cpp)
     target_link_libraries(test_widget_button_horn PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_widget_button_horn COMMAND test_widget_button_horn)
