@@ -6771,8 +6771,6 @@ extern "C" __attribute__((weak)) void* stub_fpr2__2(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_fpr2__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_cov_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_cov__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CFormation24FindCoverPointsBehindBoxEP10CPointList7CVectorP7CMatrixPKS2_S6_S6_f");
-extern "C" __attribute__((weak)) void* stub_cov__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cov__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CPointList5EmptyEv");
 extern "C" __attribute__((weak)) void* stub_cov__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cov__2(void*,void*,void*,void*,void*,void*) asm("_ZN8CPtrList14IsMemberOfListEPv");
@@ -7031,14 +7029,6 @@ extern "C" __attribute__((weak)) void* stub_dtp__0(void*,void*,void*,void*,void*
 // Weak externals for stub_dc_ batch (not yet reversed).
 
 // Weak externals for stub_pgrp_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_pgrp__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CFormation22DistributeDestinationsEP8CPedList");
-extern "C" __attribute__((weak)) void* stub_pgrp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pgrp__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CFormation23ReturnDestinationForPedEP4CPedR7CVector");
-extern "C" __attribute__((weak)) void* stub_pgrp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pgrp__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CFormation26GenerateGatherDestinationsEP8CPedListP4CPed");
-extern "C" __attribute__((weak)) void* stub_pgrp__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pgrp__3(void*,void*,void*,void*,void*,void*) asm("_ZN10CFormation36GenerateGatherDestinations_AroundCarEP8CPedListP8CVehicle");
-extern "C" __attribute__((weak)) void* stub_pgrp__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pgrp__4(void*,void*,void*,void*,void*,void*) asm("_ZN20CTaskSimpleGoToPointD1Ev");
 extern "C" __attribute__((weak)) void* stub_pgrp__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pgrp__5(void*,void*,void*,void*,void*,void*) asm("_ZN8CPedList36BuildListFromGroup_NotInCar_NoLeaderEP19CPedGroupMembership");
@@ -8512,3 +8502,5 @@ extern "C" __attribute__((weak)) void* stub_pgreet__0(void*,void*,void*,void*,vo
 // Weak externals for stub_cchat_ batch (not yet reversed).
 
 // Weak externals for stub_duckshots_ batch (not yet reversed).
+
+// Weak externals for stub_formation_ batch (not yet reversed).

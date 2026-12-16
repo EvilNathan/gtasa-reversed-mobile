@@ -11078,3 +11078,13 @@ _ZN33CTaskSimpleDuckWhileShotsWhizzing10ProcessPedEP4CPed,reversed,source/game/T
 _ZNK33CTaskSimpleDuckWhileShotsWhizzing5CloneEv,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x662150; duck while shots whizzing; host tests pass; device A/B pending
 _ZNK33CTaskSimpleDuckWhileShotsWhizzing11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x6621D8; duck while shots whizzing; host tests pass; device A/B pending
 _ZN33CTaskSimpleDuckWhileShotsWhizzing9SerializeEv,reversed,source/game/Task/TaskSimpleDuckWhileShotsWhizzing.cpp; arm64 disasm 0x6621E0; duck while shots whizzing; host tests pass; device A/B pending
+_ZN10CFormation26GenerateGatherDestinationsEP8CPedListP4CPed,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x667A00; formation; host tests pass; device A/B pending
+_ZN10CFormation36GenerateGatherDestinations_AroundCarEP8CPedListP8CVehicle,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x667B64; formation; host tests pass; device A/B pending
+_ZN10CFormation31FindNearestAvailableDestinationE7CVectorRf,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x667D90; formation; host tests pass; device A/B pending
+_ZN10CFormation22DistributeDestinationsEP8CPedList,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x667E2C; formation; host tests pass; device A/B pending
+_ZN10CFormation34DistributeDestinations_CoverPointsEP8CPedList7CVector,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x6682A4; formation; host tests pass; device A/B pending
+_ZN10CFormation35DistributeDestinations_PedsToAttackEP8CPedList,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x6683F4; formation; host tests pass; device A/B pending
+_ZN10CFormation21ReturnTargetPedForPedEP4CPedPS1_,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x6685D0; formation; host tests pass; device A/B pending
+_ZN10CFormation23ReturnDestinationForPedEP4CPedR7CVector,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x668630; formation; host tests pass; device A/B pending
+_ZN10CFormation15FindCoverPointsE7CVectorf,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x668698; formation; host tests pass; device A/B pending
+_ZN10CFormation24FindCoverPointsBehindBoxEP10CPointList7CVectorP7CMatrixPKS2_S6_S6_f,reversed,source/game/Task/Formation.cpp; arm64 disasm 0x668978; formation; host tests pass; device A/B pending
