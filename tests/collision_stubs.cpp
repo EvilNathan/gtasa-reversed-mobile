@@ -1004,8 +1004,6 @@ WEAK void* stub_ent_37(void*, void*, void*, void*, void*, void*) asm("_ZN17CScri
 WEAK void* stub_ent_37(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_ent_38(void*, void*, void*, void*, void*, void*) asm("_ZN18CCustomRoadsignMgr20CreateRoadsignAtomicEffiPcS0_S0_S0_it"); // CCustomRoadsignMgr::CreateRoadsignAtomic(float, float, int, char*, char*, char*, char*, int, unsigned short)
 WEAK void* stub_ent_38(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_ent_39(void*, void*, void*, void*, void*, void*) asm("_ZN18CCustomRoadsignMgr20RenderRoadsignAtomicEP8RpAtomicRK7CVector"); // CCustomRoadsignMgr::RenderRoadsignAtomic(RpAtomic*, CVector const&)
-WEAK void* stub_ent_39(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_ent_40(void*, void*, void*, void*, void*, void*) asm("_ZN18CMotionBlurStreaks14RegisterStreakEmhhhh7CVectorS0_"); // CMotionBlurStreaks::RegisterStreak(unsigned long, unsigned char, unsigned char, unsigned char, unsigned char, CVector, CVector)
 WEAK void* stub_ent_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_ent_41(void*, void*, void*, void*, void*, void*) asm("_ZN18CPtrNodeSingleLinkdlEPv"); // CPtrNodeSingleLink::operator delete(void*)
@@ -6235,10 +6233,6 @@ extern "C" __attribute__((weak)) void* stub_game__82(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_game__82(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__83(void*,void*,void*,void*,void*,void*) asm("_ZN17CTheCarGenerators7ProcessEv");
 extern "C" __attribute__((weak)) void* stub_game__83(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__86(void*,void*,void*,void*,void*,void*) asm("_ZN18CCustomRoadsignMgr10InitialiseEv");
-extern "C" __attribute__((weak)) void* stub_game__86(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__87(void*,void*,void*,void*,void*,void*) asm("_ZN18CCustomRoadsignMgr8ShutdownEv");
-extern "C" __attribute__((weak)) void* stub_game__87(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__88(void*,void*,void*,void*,void*,void*) asm("_ZN18CInterestingEvents21ScanForNearbyEntitiesEv");
 extern "C" __attribute__((weak)) void* stub_game__88(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__89(void*,void*,void*,void*,void*,void*) asm("_ZN19CGenericGameStorage10ms_bFailedE");
@@ -8494,3 +8488,25 @@ extern "C" __attribute__((weak)) void* stub_pgreet__0(void*,void*,void*,void*,vo
 // Weak externals for stub_carplate_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_carplate__0(void*,void*,void*,void*,void*,void*) asm("_Z43RpGeometryReplaceOldMaterialWithNewMaterialP10RpGeometryP10RpMaterialS2_");
 extern "C" __attribute__((weak)) void* stub_carplate__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_roadsign_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_roadsign__0(void*,void*,void*,void*,void*,void*) asm("_Z14RpAtomicCreatev");
+extern "C" __attribute__((weak)) void* stub_roadsign__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_roadsign__1(void*,void*,void*,void*,void*,void*) asm("_Z16RpGeometryCreateiij");
+extern "C" __attribute__((weak)) void* stub_roadsign__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_roadsign__2(void*,void*,void*,void*,void*,void*) asm("_Z16RpGeometryUnlockP10RpGeometry");
+extern "C" __attribute__((weak)) void* stub_roadsign__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_roadsign__3(void*,void*,void*,void*,void*,void*) asm("_Z16RpMaterialCreatev");
+extern "C" __attribute__((weak)) void* stub_roadsign__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_roadsign__4(void*,void*,void*,void*,void*,void*) asm("_Z17RpGeometryDestroyP10RpGeometry");
+extern "C" __attribute__((weak)) void* stub_roadsign__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_roadsign__5(void*,void*,void*,void*,void*,void*) asm("_Z17RpMaterialDestroyP10RpMaterial");
+extern "C" __attribute__((weak)) void* stub_roadsign__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_roadsign__6(void*,void*,void*,void*,void*,void*) asm("_Z19RpAtomicSetGeometryP8RpAtomicP10RpGeometryj");
+extern "C" __attribute__((weak)) void* stub_roadsign__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_roadsign__7(void*,void*,void*,void*,void*,void*) asm("_Z29RpGeometryTriangleSetMaterialP10RpGeometryP10RpTriangleP10RpMaterial");
+extern "C" __attribute__((weak)) void* stub_roadsign__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_roadsign__8(void*,void*,void*,void*,void*,void*) asm("_Z31RpMorphTargetCalcBoundingSpherePK13RpMorphTargetP8RwSphere");
+extern "C" __attribute__((weak)) void* stub_roadsign__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_roadsign__9(void*,void*,void*,void*,void*,void*) asm("_Z34RpGeometryTriangleSetVertexIndicesPK10RpGeometryP10RpTrianglettt");
+extern "C" __attribute__((weak)) void* stub_roadsign__9(void*,void*,void*,void*,void*,void*) { return nullptr; }

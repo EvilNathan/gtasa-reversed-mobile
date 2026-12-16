@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/CustomRoadsignMgr.cpp
     source/game/Renderer/CustomCarPlateMgr.cpp
     source/game/Vehicles/Buoyancy.cpp
     source/game/Audio/AEBankLoader.cpp
@@ -561,6 +562,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_custom_roadsign_mgr tests/test_custom_roadsign_mgr.cpp)
+    target_link_libraries(test_custom_roadsign_mgr PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_custom_roadsign_mgr COMMAND test_custom_roadsign_mgr)
     add_executable(test_custom_car_plate_mgr tests/test_custom_car_plate_mgr.cpp)
     target_link_libraries(test_custom_car_plate_mgr PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_custom_car_plate_mgr COMMAND test_custom_car_plate_mgr)
