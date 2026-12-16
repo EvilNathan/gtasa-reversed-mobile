@@ -10978,3 +10978,11 @@ _ZN23CTaskComplexSignalAtPed18CreateFirstSubTaskEP4CPed,reversed,source/game/Tas
 _ZN23CTaskComplexSignalAtPed14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexSignalAtPed.cpp; arm64 disasm 0x62E41C; signal at ped; host tests pass; device A/B pending
 _ZNK23CTaskComplexSignalAtPed5CloneEv,reversed,source/game/Task/TaskComplexSignalAtPed.cpp; arm64 disasm 0x63125C; signal at ped; host tests pass; device A/B pending
 _ZNK23CTaskComplexSignalAtPed11GetTaskTypeEv,reversed,source/game/Task/TaskComplexSignalAtPed.cpp; arm64 disasm 0x6312CC; signal at ped; host tests pass; device A/B pending
+_ZN18CTaskLeanOnVehicleD1Ev,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62EE14; lean on vehicle; host tests pass; device A/B pending
+_ZN18CTaskLeanOnVehicleD2Ev,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62EE14; lean on vehicle; host tests pass; device A/B pending
+_ZN18CTaskLeanOnVehicleD0Ev,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62EE6C; lean on vehicle; host tests pass; device A/B pending
+_ZNK18CTaskLeanOnVehicle5CloneEv,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62EECC; lean on vehicle; host tests pass; device A/B pending
+_ZN18CTaskLeanOnVehicle13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62EF58; lean on vehicle; host tests pass; device A/B pending
+_ZN18CTaskLeanOnVehicle10ProcessPedEP4CPed,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62EFC4; lean on vehicle; host tests pass; device A/B pending
+_ZN18CTaskLeanOnVehicle12FinishAnimCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62F1A4; lean on vehicle; host tests pass; device A/B pending
+_ZNK18CTaskLeanOnVehicle11GetTaskTypeEv,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x631348; lean on vehicle; host tests pass; device A/B pending
