@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RtCharse.cpp
+    source/game/Renderer/RwTexDb.cpp
+    source/game/Renderer/RwStringFree.cpp
+    source/game/Renderer/RwResMem.cpp
+    source/game/Renderer/P2Heap.cpp
+    source/game/Renderer/ImplShaderCache.cpp
+    source/game/Renderer/ImplDebugging.cpp
+    source/game/Renderer/EmuCustomShader.cpp
+    source/game/Renderer/PipelinePluginFree.cpp
+    source/game/Core/InitOverlay.cpp
+    source/game/Peds/ClothesBuilderFree.cpp
+    source/game/Objects/BreakObjectFree.cpp
     source/game/HUD/MobileMenuMapFree.cpp
     source/game/Animation/RtQuat.cpp
     source/game/Renderer/RwTkBin.cpp
@@ -1155,6 +1167,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rt_charse tests/test_rt_charse.cpp)
+    target_link_libraries(test_rt_charse PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rt_charse COMMAND test_rt_charse)
+    add_executable(test_rw_tex_db tests/test_rw_tex_db.cpp)
+    target_link_libraries(test_rw_tex_db PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_tex_db COMMAND test_rw_tex_db)
+    add_executable(test_rw_string_free tests/test_rw_string_free.cpp)
+    target_link_libraries(test_rw_string_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_string_free COMMAND test_rw_string_free)
+    add_executable(test_rw_res_mem tests/test_rw_res_mem.cpp)
+    target_link_libraries(test_rw_res_mem PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_res_mem COMMAND test_rw_res_mem)
+    add_executable(test_p2_heap tests/test_p2_heap.cpp)
+    target_link_libraries(test_p2_heap PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_p2_heap COMMAND test_p2_heap)
+    add_executable(test_impl_shader_cache tests/test_impl_shader_cache.cpp)
+    target_link_libraries(test_impl_shader_cache PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_impl_shader_cache COMMAND test_impl_shader_cache)
+    add_executable(test_impl_debugging tests/test_impl_debugging.cpp)
+    target_link_libraries(test_impl_debugging PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_impl_debugging COMMAND test_impl_debugging)
+    add_executable(test_emu_custom_shader tests/test_emu_custom_shader.cpp)
+    target_link_libraries(test_emu_custom_shader PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_emu_custom_shader COMMAND test_emu_custom_shader)
+    add_executable(test_pipeline_plugin_free tests/test_pipeline_plugin_free.cpp)
+    target_link_libraries(test_pipeline_plugin_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_pipeline_plugin_free COMMAND test_pipeline_plugin_free)
+    add_executable(test_init_overlay tests/test_init_overlay.cpp)
+    target_link_libraries(test_init_overlay PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_init_overlay COMMAND test_init_overlay)
+    add_executable(test_clothes_builder_free tests/test_clothes_builder_free.cpp)
+    target_link_libraries(test_clothes_builder_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_clothes_builder_free COMMAND test_clothes_builder_free)
+    add_executable(test_break_object_free tests/test_break_object_free.cpp)
+    target_link_libraries(test_break_object_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_break_object_free COMMAND test_break_object_free)
     add_executable(test_mobile_menu_map_free tests/test_mobile_menu_map_free.cpp)
     target_link_libraries(test_mobile_menu_map_free PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_mobile_menu_map_free COMMAND test_mobile_menu_map_free)
