@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/HIDJoystickXbox360Standard.cpp
+    source/game/HUD/HIDJoystickXbox360.cpp
+    source/game/HUD/HIDJoystickPS3.cpp
+    source/game/HUD/DeleteScreen.cpp
+    source/game/HUD/ControlsScreen.cpp
+    source/game/HUD/WidgetButtonAnimatedArcade.cpp
+    source/game/HUD/HIDJoystickMogaPro.cpp
+    source/game/HUD/HIDJoystickAndroidTV.cpp
+    source/game/HUD/HIDJoystickAmazon.cpp
+    source/game/HUD/WidgetButtonDrop.cpp
+    source/game/Objects/HandObject.cpp
+    source/game/Vehicles/Door.cpp
     source/game/Peds/EntityScanner.cpp
     source/game/Task/TaskSimpleSetCharDecisionMaker.cpp
     source/game/Peds/CivilianPed.cpp
@@ -837,6 +849,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_hid_joystick_xbox360_standard tests/test_hid_joystick_xbox360_standard.cpp)
+    target_link_libraries(test_hid_joystick_xbox360_standard PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_joystick_xbox360_standard COMMAND test_hid_joystick_xbox360_standard)
+    add_executable(test_hid_joystick_xbox360 tests/test_hid_joystick_xbox360.cpp)
+    target_link_libraries(test_hid_joystick_xbox360 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_joystick_xbox360 COMMAND test_hid_joystick_xbox360)
+    add_executable(test_hid_joystick_ps3 tests/test_hid_joystick_ps3.cpp)
+    target_link_libraries(test_hid_joystick_ps3 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_joystick_ps3 COMMAND test_hid_joystick_ps3)
+    add_executable(test_delete_screen tests/test_delete_screen.cpp)
+    target_link_libraries(test_delete_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_delete_screen COMMAND test_delete_screen)
+    add_executable(test_controls_screen tests/test_controls_screen.cpp)
+    target_link_libraries(test_controls_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_controls_screen COMMAND test_controls_screen)
+    add_executable(test_widget_button_animated_arcade tests/test_widget_button_animated_arcade.cpp)
+    target_link_libraries(test_widget_button_animated_arcade PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_animated_arcade COMMAND test_widget_button_animated_arcade)
+    add_executable(test_hid_joystick_moga_pro tests/test_hid_joystick_moga_pro.cpp)
+    target_link_libraries(test_hid_joystick_moga_pro PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_joystick_moga_pro COMMAND test_hid_joystick_moga_pro)
+    add_executable(test_hid_joystick_android_tv tests/test_hid_joystick_android_tv.cpp)
+    target_link_libraries(test_hid_joystick_android_tv PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_joystick_android_tv COMMAND test_hid_joystick_android_tv)
+    add_executable(test_hid_joystick_amazon tests/test_hid_joystick_amazon.cpp)
+    target_link_libraries(test_hid_joystick_amazon PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_joystick_amazon COMMAND test_hid_joystick_amazon)
+    add_executable(test_widget_button_drop tests/test_widget_button_drop.cpp)
+    target_link_libraries(test_widget_button_drop PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_drop COMMAND test_widget_button_drop)
+    add_executable(test_hand_object tests/test_hand_object.cpp)
+    target_link_libraries(test_hand_object PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hand_object COMMAND test_hand_object)
+    add_executable(test_door tests/test_door.cpp)
+    target_link_libraries(test_door PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_door COMMAND test_door)
     add_executable(test_entity_scanner tests/test_entity_scanner.cpp)
     target_link_libraries(test_entity_scanner PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_entity_scanner COMMAND test_entity_scanner)

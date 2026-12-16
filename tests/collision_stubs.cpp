@@ -2543,12 +2543,6 @@ WEAK void* stub_auto_60(void*, void*, void*, void*, void*, void*) { return nullp
 WEAK void* stub_auto_61(void*, void*, void*, void*, void*, void*) asm("_ZN4Fx_c9AddDebrisER7CVectorR6RwRGBAfi"); // Fx_c::AddDebris(CVector&, RwRGBA&, float, int)
 WEAK void* stub_auto_61(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_auto_data_62[0x1000] asm("_ZN5CBike20DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS6_"); // _ZN5CBike20DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS6_
-WEAK void* stub_auto_63(void*, void*, void*, void*, void*, void*) asm("_ZN5CDoor13ProcessImpactEP8CVehicleR7CVectorS3_S3_"); // CDoor::ProcessImpact(CVehicle*, CVector&, CVector&, CVector&)
-WEAK void* stub_auto_63(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_64(void*, void*, void*, void*, void*, void*) asm("_ZN5CDoor4OpenEf"); // CDoor::Open(float)
-WEAK void* stub_auto_64(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_65(void*, void*, void*, void*, void*, void*) asm("_ZN5CDoor7ProcessEP8CVehicleR7CVectorS3_S3_"); // CDoor::Process(CVehicle*, CVector&, CVector&, CVector&)
-WEAK void* stub_auto_65(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_66(void*, void*, void*, void*, void*, void*) asm("_ZN6CCarAI11UpdateCarAIEP8CVehicle"); // CCarAI::UpdateCarAI(CVehicle*)
 WEAK void* stub_auto_66(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_67(void*, void*, void*, void*, void*, void*) asm("_ZN6CCarAI19GetCarToParkAtCoorsEP8CVehicleP7CVector"); // CCarAI::GetCarToParkAtCoors(CVehicle*, CVector*)
@@ -2591,12 +2585,6 @@ WEAK void* stub_auto_92(void*, void*, void*, void*, void*, void*) asm("_ZNK14CDa
 WEAK void* stub_auto_92(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_93(void*, void*, void*, void*, void*, void*) asm("_ZNK14CDamageManager14GetWheelStatusEi"); // CDamageManager::GetWheelStatus(int) const
 WEAK void* stub_auto_93(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_94(void*, void*, void*, void*, void*, void*) asm("_ZNK5CDoor11IsFullyOpenEv"); // CDoor::IsFullyOpen() const
-WEAK void* stub_auto_94(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_95(void*, void*, void*, void*, void*, void*) asm("_ZNK5CDoor17GetAngleOpenRatioEv"); // CDoor::GetAngleOpenRatio() const
-WEAK void* stub_auto_95(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_96(void*, void*, void*, void*, void*, void*) asm("_ZNK5CDoor8IsClosedEv"); // CDoor::IsClosed() const
-WEAK void* stub_auto_96(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_97(void*, void*, void*, void*, void*, void*) asm("_ZNK5CPoolI4CPedE5GetAtEi"); // CPool<CPed>::GetAt(int) const
 WEAK void* stub_auto_97(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_98(void*, void*, void*, void*, void*, void*) asm("_ZNK5CPoolI7CObjectE5GetAtEi"); // CPool<CObject>::GetAt(int) const
@@ -4025,14 +4013,10 @@ extern "C" __attribute__((weak)) void* stub_ti_1(void*,void*,void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_ti_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_16(void*,void*,void*,void*,void*,void*) asm("_ZN15CWidgetHelpTextC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_22(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetButtonDropC1EPKcRK14WidgetPosition10HIDMapping");
-extern "C" __attribute__((weak)) void* stub_ti_22(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_25(void*,void*,void*,void*,void*,void*) asm("_ZN17CWidgetPlayerInfoC1EPKcRK14WidgetPosition");
 extern "C" __attribute__((weak)) void* stub_ti_25(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_47(void*,void*,void*,void*,void*,void*) asm("_ZN22TextureDatabaseRuntime10UnregisterEPS_");
 extern "C" __attribute__((weak)) void* stub_ti_47(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ti_60(void*,void*,void*,void*,void*,void*) asm("_ZN27CWidgetButtonAnimatedArcadeC1EPKcS1_RK14WidgetPositionjjS1_10HIDMapping");
-extern "C" __attribute__((weak)) void* stub_ti_60(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_67(void*,void*,void*,void*,void*,void*) asm("_ZN5CFont11RenderStateE");
 extern "C" __attribute__((weak)) void* stub_ti_67(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ti_68(void*,void*,void*,void*,void*,void*) asm("_ZN7CWeapon13ms_bTakePhotoE");
@@ -4545,16 +4529,6 @@ extern "C" __attribute__((weak)) void* stub_hid_2(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_hid_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_hid_3(void*,void*,void*,void*,void*,void*) asm("_Z21OS_GamepadIsConnectedjP13OSGamepadType");
 extern "C" __attribute__((weak)) void* stub_hid_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_hid_5(void*,void*,void*,void*,void*,void*) asm("_ZN15CHIDJoystickPS3C1EPKc");
-extern "C" __attribute__((weak)) void* stub_hid_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_hid_6(void*,void*,void*,void*,void*,void*) asm("_ZN18CHIDJoystickAmazonC1EPKc");
-extern "C" __attribute__((weak)) void* stub_hid_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_hid_7(void*,void*,void*,void*,void*,void*) asm("_ZN19CHIDJoystickMogaProC1EPKc");
-extern "C" __attribute__((weak)) void* stub_hid_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_hid_8(void*,void*,void*,void*,void*,void*) asm("_ZN19CHIDJoystickXbox360C1EPKc");
-extern "C" __attribute__((weak)) void* stub_hid_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_hid_9(void*,void*,void*,void*,void*,void*) asm("_ZN21CHIDJoystickAndroidTVC1EPKc");
-extern "C" __attribute__((weak)) void* stub_hid_9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_hid_10(void*,void*,void*,void*,void*,void*) asm("_ZN21CHIDJoystickIOSSimpleC1EPKc");
 extern "C" __attribute__((weak)) void* stub_hid_10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_hid_11(void*,void*,void*,void*,void*,void*) asm("_ZN22CHIDJoystickMogaPocketC1EPKc");
@@ -6691,8 +6665,6 @@ extern "C" __attribute__((weak)) void* stub_hdm__0(void*,void*,void*,void*,void*
 // Weak externals for stub_gpe_ batch (not yet reversed).
 
 // Weak externals for stub_phsa_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_phsa__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CHandObjectC1EiP4CPedb");
-extern "C" __attribute__((weak)) void* stub_phsa__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_dpr_ batch (not yet reversed).
 
@@ -8003,8 +7975,6 @@ extern "C" __attribute__((weak)) void* stub_wd_settingsscreen__0(void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_wd_settingsscreen__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wd_settingsscreen__1(void*,void*,void*,void*,void*,void*) asm("_ZN13DisplayScreenC2Ev");
 extern "C" __attribute__((weak)) void* stub_wd_settingsscreen__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wd_settingsscreen__2(void*,void*,void*,void*,void*,void*) asm("_ZN14ControlsScreenC2Ev");
-extern "C" __attribute__((weak)) void* stub_wd_settingsscreen__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_d_settingsscreen_0(void*,void*,void*,void*,void*,void*) asm("_ZN14SettingsScreenC2Ev");
 extern "C" __attribute__((weak)) void* stub_restore_d_settingsscreen_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -9381,3 +9351,41 @@ extern "C" __attribute__((weak)) void* stub_restore_w_entityscanner_0(void*,void
 // pull of its TU into subclass test (Wave W).
 extern "C" __attribute__((weak)) char stub_ww_ti_task_allocator_attack[64] asm("_ZTI20CTaskAllocatorAttack");
 extern "C" __attribute__((weak)) char stub_ww_ti_task_allocator_attack[64] = {};
+
+// Weak externals for stub_wx_door_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_x_door_0(void*,void*,void*,void*,void*,void*) asm("_ZN5CDoor13ProcessImpactEP8CVehicleR7CVectorS3_S3_");
+extern "C" __attribute__((weak)) void* stub_restore_x_door_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_x_door_1(void*,void*,void*,void*,void*,void*) asm("_ZN5CDoor4OpenEf");
+extern "C" __attribute__((weak)) void* stub_restore_x_door_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_x_door_2(void*,void*,void*,void*,void*,void*) asm("_ZN5CDoor7ProcessEP8CVehicleR7CVectorS3_S3_");
+extern "C" __attribute__((weak)) void* stub_restore_x_door_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_x_door_3(void*,void*,void*,void*,void*,void*) asm("_ZNK5CDoor11IsFullyOpenEv");
+extern "C" __attribute__((weak)) void* stub_restore_x_door_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_x_door_4(void*,void*,void*,void*,void*,void*) asm("_ZNK5CDoor17GetAngleOpenRatioEv");
+extern "C" __attribute__((weak)) void* stub_restore_x_door_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_x_door_5(void*,void*,void*,void*,void*,void*) asm("_ZNK5CDoor8IsClosedEv");
+extern "C" __attribute__((weak)) void* stub_restore_x_door_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wx_handobject_ batch (not yet reversed).
+
+// Weak externals for stub_wx_widgetbuttondrop_ batch (not yet reversed).
+
+// Weak externals for stub_wx_hidjoystickamazon_ batch (not yet reversed).
+
+// Weak externals for stub_wx_hidjoystickandroidtv_ batch (not yet reversed).
+
+// Weak externals for stub_wx_hidjoystickmogapro_ batch (not yet reversed).
+
+// Weak externals for stub_wx_widgetbuttonanimatedarcade_ batch (not yet reversed).
+
+// Weak externals for stub_wx_controlsscreen_ batch (not yet reversed).
+
+// Weak externals for stub_wx_deletescreen_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wx_deletescreen__0(void*,void*,void*,void*,void*,void*) asm("_Z15Menu_DeleteSloti");
+extern "C" __attribute__((weak)) void* stub_wx_deletescreen__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wx_hidjoystickps3_ batch (not yet reversed).
+
+// Weak externals for stub_wx_hidjoystickxbox360_ batch (not yet reversed).
+
+// Weak externals for stub_wx_hidjoystickxbox360standard_ batch (not yet reversed).
