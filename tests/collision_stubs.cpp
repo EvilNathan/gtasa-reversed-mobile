@@ -8500,3 +8500,7 @@ extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,
 // Weak externals for stub_attrpwait_ batch (not yet reversed).
 
 // Weak externals for stub_useattrp_ batch (not yet reversed).
+
+// Weak externals for stub_usescrattr_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_usescrattr__0(void*,void*,void*,void*,void*,void*) asm("_ZN18CScripted2dEffects24ms_effectSequenceTaskIDsE");
+extern "C" __attribute__((weak)) void* stub_usescrattr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
