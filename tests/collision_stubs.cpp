@@ -1043,10 +1043,6 @@ WEAK void* stub_phy_6(void*, void*, void*, void*, void*, void*) asm("_ZN12CAudio
 WEAK void* stub_phy_6(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_phy_7(void*, void*, void*, void*, void*, void*) asm("_ZN14CEntryInfoList5FlushEv"); // CEntryInfoList::Flush()
 WEAK void* stub_phy_7(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_phy_8(void*, void*, void*, void*, void*, void*) asm("_ZN14CEntryInfoNodedlEPv"); // CEntryInfoNode::operator delete(void*)
-WEAK void* stub_phy_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_phy_9(void*, void*, void*, void*, void*, void*) asm("_ZN14CEntryInfoNodenwEm"); // CEntryInfoNode::operator new(unsigned long)
-WEAK void* stub_phy_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_phy_10(void*, void*, void*, void*, void*, void*) asm("_ZN22CRealTimeShadowManager20ReturnRealTimeShadowEP15CRealTimeShadow"); // CRealTimeShadowManager::ReturnRealTimeShadow(CRealTimeShadow*)
 WEAK void* stub_phy_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_phy_11(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed14KillPedWithCarEP8CVehiclefb"); // CPed::KillPedWithCar(CVehicle*, float, bool)
@@ -1292,8 +1288,6 @@ WEAK void* stub_world_52(void*, void*, void*, void*, void*, void*) asm("_ZN5CTas
 WEAK void* stub_world_52(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_world_53(void*, void*, void*, void*, void*, void*) asm("_ZN5CTasknwEm"); // CTask::operator new(unsigned long)
 WEAK void* stub_world_53(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_world_54(void*, void*, void*, void*, void*, void*) asm("_ZN6CCrime11ReportCrimeE10eCrimeTypeP7CEntityP4CPed"); // CCrime::ReportCrime(eCrimeType, CEntity*, CPed*)
-WEAK void* stub_world_54(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_world_55(void*, void*, void*, void*, void*, void*) asm("_ZN6CGlass25WindowRespondsToExplosionEP7CEntityRK7CVector"); // CGlass::WindowRespondsToExplosion(CEntity*, CVector const&)
 WEAK void* stub_world_55(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_world_data_56[0x1000] asm("_ZN6CPools13ms_pDummyPoolE"); // CPools::ms_pDummyPool
@@ -2174,10 +2168,6 @@ WEAK void* stub_carctrl_0(void*, void*, void*, void*, void*, void*) asm("_Z16Fin
 WEAK void* stub_carctrl_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_carctrl_2(void*, void*, void*, void*, void*, void*) asm("_Z23FindPlayerCentreOfWorldi"); // FindPlayerCentreOfWorld(int)
 WEAK void* stub_carctrl_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_carctrl_3(void*, void*, void*, void*, void*, void*) asm("_ZN10CAutoPilot11ModifySpeedEf"); // CAutoPilot::ModifySpeed(float)
-WEAK void* stub_carctrl_3(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_carctrl_4(void*, void*, void*, void*, void*, void*) asm("_ZN10CAutoPilot17RemoveOnePathNodeEv"); // CAutoPilot::RemoveOnePathNode()
-WEAK void* stub_carctrl_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_carctrl_5(void*, void*, void*, void*, void*, void*) asm("_ZN10CCollision17ProcessLineSphereEPKvS1_PvRf"); // CCollision::ProcessLineSphere(void const*, void const*, void*, float&)
 WEAK void* stub_carctrl_5(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_carctrl_6(void*, void*, void*, void*, void*, void*) asm("_ZN10CCollision34IsStoredPolyStillValidVerticalLineERK7CVectorfPvS3_"); // CCollision::IsStoredPolyStillValidVerticalLine(CVector const&, float, void*, void*)
@@ -3457,8 +3447,6 @@ WEAK void* stub_pped_72(void*, void*, void*, void*, void*, void*) asm("_ZNK22CEv
 WEAK void* stub_pped_72(void*, void*, void*, void*, void*, void*) { return nullptr; }
 
 // Weak externals added with CAEVehicleAudioEntity batch.
-WEAK void* stub_aeveh_0(void*, void*, void*, void*, void*, void*) asm("_ZN14CAEAudioEntity16UpdateParametersEP8CAESounds"); // CAEAudioEntity::UpdateParameters(CAESound*, short)
-WEAK void* stub_aeveh_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_aeveh_data_1[0x1000] asm("_ZN14CAEAudioEntity20m_pAudioEventVolumesE"); // CAEAudioEntity::m_pAudioEventVolumes
 WEAK void* stub_aeveh_2(void*, void*, void*, void*, void*, void*) asm("_ZN15CAEAudioUtility10AudioLog10Ef"); // CAEAudioUtility::AudioLog10(float)
 WEAK void* stub_aeveh_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
@@ -4417,8 +4405,6 @@ extern "C" __attribute__((weak)) void* stub_fx_10(void*,void*,void*,void*,void*,
 // Weak externals for stub_fxs batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_fxs_0(void*,void*,void*,void*,void*,void*) asm("_ZN11FxManager_c14GetFrustumInfoEv");
 extern "C" __attribute__((weak)) void* stub_fxs_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fxs_1(void*,void*,void*,void*,void*,void*) asm("_ZN14CAEAudioEntityD2Ev");
-extern "C" __attribute__((weak)) void* stub_fxs_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fxs_2(void*,void*,void*,void*,void*,void*) asm("_ZN15FxFrustumInfo_c11IsCollisionEP10FxSphere_c");
 extern "C" __attribute__((weak)) void* stub_fxs_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -4473,10 +4459,6 @@ extern "C" __attribute__((weak)) void* stub_hid_3(void*,void*,void*,void*,void*,
 // Weak externals for stub_gar batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_gar_0(void*,void*,void*,void*,void*,void*) asm("_Z36DestroyVehicleAndDriverAndPassengersP8CVehicle");
 extern "C" __attribute__((weak)) void* stub_gar_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_gar_1(void*,void*,void*,void*,void*,void*) asm("_ZN10CStoredCar10RestoreCarEv");
-extern "C" __attribute__((weak)) void* stub_gar_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_gar_2(void*,void*,void*,void*,void*,void*) asm("_ZN10CStoredCar8StoreCarEP8CVehicle");
-extern "C" __attribute__((weak)) void* stub_gar_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gar_3(void*,void*,void*,void*,void*,void*) asm("_ZN11CPlayerInfo24CancelPlayerEnteringCarsEP8CVehicle");
 extern "C" __attribute__((weak)) void* stub_gar_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_gar_5(void*,void*,void*,void*,void*,void*) asm("_ZN7CWanted29ClearWantedLevelAndGoOnParoleEv");
@@ -4861,8 +4843,6 @@ extern "C" __attribute__((weak)) void* stub_pinfo_3(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_pinfo_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pinfo_4(void*,void*,void*,void*,void*,void*) asm("_ZN11CMenuSystem16num_menus_in_useE");
 extern "C" __attribute__((weak)) void* stub_pinfo_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pinfo_6(void*,void*,void*,void*,void*,void*) asm("_ZN16CPlayerCrossHair6UpdateEiP4CPad");
-extern "C" __attribute__((weak)) void* stub_pinfo_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pinfo_7(void*,void*,void*,void*,void*,void*) asm("_ZN18CTaskSimpleJetPack11DropJetPackEP4CPed");
 extern "C" __attribute__((weak)) void* stub_pinfo_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pinfo_8(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleHoldEntity15m_nPutDownTimerE");
@@ -5241,14 +5221,6 @@ extern "C" __attribute__((weak)) void* stub_aesc__23(void*,void*,void*,void*,voi
 // Weak externals for stub_fnr_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_fnr__0(void*,void*,void*,void*,void*,void*) asm("EmptyNodeAddress");
 extern "C" __attribute__((weak)) void* stub_fnr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fnr__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CNodeRoutedlEPv");
-extern "C" __attribute__((weak)) void* stub_fnr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fnr__2(void*,void*,void*,void*,void*,void*) asm("_ZN10CNodeRoutenwEm");
-extern "C" __attribute__((weak)) void* stub_fnr__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fnr__3(void*,void*,void*,void*,void*,void*) asm("_ZN11CPointRoutedlEPv");
-extern "C" __attribute__((weak)) void* stub_fnr__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_fnr__4(void*,void*,void*,void*,void*,void*) asm("_ZN11CPointRoutenwEm");
-extern "C" __attribute__((weak)) void* stub_fnr__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_pgm_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_pgm__0(void*,void*,void*,void*,void*,void*) asm("MI_GANG_DRINK");
@@ -5945,8 +5917,6 @@ extern "C" __attribute__((weak)) void* stub_hj__0(void*,void*,void*,void*,void*,
 // Weak externals for stub_conv_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_conv__0(void*,void*,void*,void*,void*,void*) asm("_Z13MakeUpperCasePc");
 extern "C" __attribute__((weak)) void* stub_conv__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_conv__1(void*,void*,void*,void*,void*,void*) asm("_ZN17CConversationNode16ClearRecursivelyEv");
-extern "C" __attribute__((weak)) void* stub_conv__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_gr_ batch (not yet reversed).
 
@@ -6363,8 +6333,6 @@ extern "C" __attribute__((weak)) void* stub_rts__3(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_rts__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_we_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_we__0(void*,void*,void*,void*,void*,void*) asm("_ZN16CPlayerCrossHair6RenderEi");
-extern "C" __attribute__((weak)) void* stub_we__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_emu_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_emu__0(void*,void*,void*,void*,void*,void*) asm("DirectionalLightColourFromDay");
@@ -7074,8 +7042,6 @@ extern "C" __attribute__((weak)) void* stub_pchat2__97(void*,void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_pchat2__97(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__98(void*,void*,void*,void*,void*,void*) asm("tempTimeOffset");
 extern "C" __attribute__((weak)) void* stub_pchat2__98(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__103(void*,void*,void*,void*,void*,void*) asm("_ZTV14CAEAudioEntity");
-extern "C" __attribute__((weak)) void* stub_pchat2__103(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__106(void*,void*,void*,void*,void*,void*) asm("_ZTV23CAEPedWeaponAudioEntity");
 extern "C" __attribute__((weak)) void* stub_pchat2__106(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__108(void*,void*,void*,void*,void*,void*) asm("_ZTV32CEntitySeekPosCalculatorStandard");
@@ -7542,10 +7508,6 @@ extern "C" __attribute__((weak)) void* stub_wa_stunt_addone(void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_wa_stunt_addone(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wb_aedatastream_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wb_aedatastream__0(void*,void*,void*,void*,void*,void*) asm("AEStreamTransformer");
-extern "C" __attribute__((weak)) void* stub_wb_aedatastream__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wb_aedatastream__1(void*,void*,void*,void*,void*,void*) asm("_ZN20CAEStreamTransformer15TransformBufferEPvmm");
-extern "C" __attribute__((weak)) void* stub_wb_aedatastream__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wb_aemp3trackloader_ batch (not yet reversed).
 
@@ -8898,8 +8860,6 @@ extern "C" __attribute__((weak)) void* stub_restore_u_movingthings_2(void*,void*
 extern "C" __attribute__((weak)) void* stub_restore_u_movingthings_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wu_occlusion_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wu_occlusion__0(void*,void*,void*,void*,void*,void*) asm("_ZN9COccluder18ProcessOneOccluderEP15CActiveOccluder");
-extern "C" __attribute__((weak)) void* stub_wu_occlusion__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_u_occlusion_0(void*,void*,void*,void*,void*,void*) asm("_ZN10COcclusion18IsPositionOccludedE7CVectorf");
 extern "C" __attribute__((weak)) void* stub_restore_u_occlusion_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_u_occlusion_1(void*,void*,void*,void*,void*,void*) asm("_ZN10COcclusion22ProcessBeforeRenderingEv");
@@ -9677,3 +9637,63 @@ extern "C" __attribute__((weak)) void* stub_wag_plantloctri__0(void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_wag_plantloctri__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wag_plantloctri__1(void*,void*,void*,void*,void*,void*) asm("_ZN9CPlantMgr22m_UnusedLocTriListHeadE");
 extern "C" __attribute__((weak)) void* stub_wag_plantloctri__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_loadtask_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__0(void*,void*,void*,void*,void*,void*) asm("_ZN7ZIPFile12ReadExistingEPviS0_j");
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__1(void*,void*,void*,void*,void*,void*) asm("_ZN8LoadTask10lastHandleE");
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__2(void*,void*,void*,void*,void*,void*) asm("_ZN8LoadTask7lastZIPE");
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__3(void*,void*,void*,void*,void*,void*) asm("bankInfo");
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__4(void*,void*,void*,void*,void*,void*) asm("killLoaderThread");
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__5(void*,void*,void*,void*,void*,void*) asm("soundInfoFile");
+extern "C" __attribute__((weak)) void* stub_wah_loadtask__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_occluder_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_ah_occluder_0(void*,void*,void*,void*,void*,void*) asm("_ZN9COccluder18ProcessOneOccluderEP15CActiveOccluder");
+extern "C" __attribute__((weak)) void* stub_restore_ah_occluder_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_autopilot_ batch (not yet reversed).
+
+// Weak externals for stub_wah_conversationnode_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_ah_conversationnode_0(void*,void*,void*,void*,void*,void*) asm("_ZN17CConversationNode16ClearRecursivelyEv");
+extern "C" __attribute__((weak)) void* stub_restore_ah_conversationnode_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_storedcar_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wah_storedcar__0(void*,void*,void*,void*,void*,void*) asm("_ZN17CVehicleModelInfo13ms_compsToUseE");
+extern "C" __attribute__((weak)) void* stub_wah_storedcar__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_pointroute_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wah_pointroute__0(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools18ms_pPointRoutePoolE");
+extern "C" __attribute__((weak)) void* stub_wah_pointroute__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_noderoute_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wah_noderoute__0(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools17ms_pNodeRoutePoolE");
+extern "C" __attribute__((weak)) void* stub_wah_noderoute__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_aeaudioentity_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_ah_aeaudioentity_0(void*,void*,void*,void*,void*,void*) asm("_ZN14CAEAudioEntity16UpdateParametersEP8CAESounds");
+extern "C" __attribute__((weak)) void* stub_restore_ah_aeaudioentity_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_ah_aeaudioentity_1(void*,void*,void*,void*,void*,void*) asm("_ZN14CAEAudioEntityD2Ev");
+extern "C" __attribute__((weak)) void* stub_restore_ah_aeaudioentity_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_aestreamtransformer_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_ah_aestreamtransformer_0(void*,void*,void*,void*,void*,void*) asm("AEStreamTransformer");
+extern "C" __attribute__((weak)) void* stub_restore_ah_aestreamtransformer_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_ah_aestreamtransformer_1(void*,void*,void*,void*,void*,void*) asm("_ZN20CAEStreamTransformer15TransformBufferEPvmm");
+extern "C" __attribute__((weak)) void* stub_restore_ah_aestreamtransformer_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_crime_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wah_crime__0(void*,void*,void*,void*,void*,void*) asm("_Z17IsPedPointerValidP4CPed");
+extern "C" __attribute__((weak)) void* stub_wah_crime__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_ah_crime_0(void*,void*,void*,void*,void*,void*) asm("_ZN6CCrime11ReportCrimeE10eCrimeTypeP7CEntityP4CPed");
+extern "C" __attribute__((weak)) void* stub_restore_ah_crime_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_entryinfonode_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wah_entryinfonode__0(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools21ms_pEntryInfoNodePoolE");
+extern "C" __attribute__((weak)) void* stub_wah_entryinfonode__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wah_playercrosshair_ batch (not yet reversed).

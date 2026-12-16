@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/PlayerCrossHair.cpp
+    source/game/Buildings/EntryInfoNode.cpp
+    source/game/Core/Crime.cpp
+    source/game/Audio/AEStreamTransformer.cpp
+    source/game/Audio/AEAudioEntity.cpp
+    source/game/Task/NodeRoute.cpp
+    source/game/Task/PointRoute.cpp
+    source/game/Vehicles/StoredCar.cpp
+    source/game/Peds/ConversationNode.cpp
+    source/game/Vehicles/AutoPilot.cpp
+    source/game/Renderer/Occluder.cpp
+    source/game/HUD/LoadTask.cpp
     source/game/Renderer/PlantLocTri.cpp
     source/game/Renderer/Lines.cpp
     source/game/HUD/OkScreen.cpp
@@ -957,6 +969,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_player_cross_hair tests/test_player_cross_hair.cpp)
+    target_link_libraries(test_player_cross_hair PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_player_cross_hair COMMAND test_player_cross_hair)
+    add_executable(test_entry_info_node tests/test_entry_info_node.cpp)
+    target_link_libraries(test_entry_info_node PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entry_info_node COMMAND test_entry_info_node)
+    add_executable(test_crime tests/test_crime.cpp)
+    target_link_libraries(test_crime PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_crime COMMAND test_crime)
+    add_executable(test_ae_stream_transformer tests/test_ae_stream_transformer.cpp)
+    target_link_libraries(test_ae_stream_transformer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_stream_transformer COMMAND test_ae_stream_transformer)
+    add_executable(test_ae_audio_entity tests/test_ae_audio_entity.cpp)
+    target_link_libraries(test_ae_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_audio_entity COMMAND test_ae_audio_entity)
+    add_executable(test_node_route tests/test_node_route.cpp)
+    target_link_libraries(test_node_route PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_node_route COMMAND test_node_route)
+    add_executable(test_point_route tests/test_point_route.cpp)
+    target_link_libraries(test_point_route PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_point_route COMMAND test_point_route)
+    add_executable(test_stored_car tests/test_stored_car.cpp)
+    target_link_libraries(test_stored_car PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_stored_car COMMAND test_stored_car)
+    add_executable(test_conversation_node tests/test_conversation_node.cpp)
+    target_link_libraries(test_conversation_node PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_conversation_node COMMAND test_conversation_node)
+    add_executable(test_auto_pilot tests/test_auto_pilot.cpp)
+    target_link_libraries(test_auto_pilot PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_auto_pilot COMMAND test_auto_pilot)
+    add_executable(test_occluder tests/test_occluder.cpp)
+    target_link_libraries(test_occluder PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_occluder COMMAND test_occluder)
+    add_executable(test_load_task tests/test_load_task.cpp)
+    target_link_libraries(test_load_task PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_load_task COMMAND test_load_task)
     add_executable(test_plant_loc_tri tests/test_plant_loc_tri.cpp)
     target_link_libraries(test_plant_loc_tri PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_plant_loc_tri COMMAND test_plant_loc_tri)
