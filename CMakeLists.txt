@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleDrownInCar.cpp
     source/game/Task/TaskSimpleDuckToggle.cpp
     source/game/Task/TaskSimpleSetKindaStayInSamePlace.cpp
     source/game/Task/TaskSimpleSetStayInSamePlace.cpp
@@ -529,6 +530,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_drown_in_car tests/test_task_simple_drown_in_car.cpp)
+    target_link_libraries(test_task_simple_drown_in_car PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_drown_in_car COMMAND test_task_simple_drown_in_car)
     add_executable(test_task_simple_duck_toggle tests/test_task_simple_duck_toggle.cpp)
     target_link_libraries(test_task_simple_duck_toggle PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_duck_toggle COMMAND test_task_simple_duck_toggle)

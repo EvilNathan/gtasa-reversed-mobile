@@ -10798,3 +10798,13 @@ _ZNK21CTaskSimpleDuckToggle5CloneEv,reversed,source/game/Task/TaskSimpleDuckTogg
 _ZNK21CTaskSimpleDuckToggle11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5FA6C8; duck toggle; host tests pass; device A/B pending
 _ZN21CTaskSimpleDuckToggle13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5FA6D0; duck toggle; host tests pass; device A/B pending
 _ZN21CTaskSimpleDuckToggle9SerializeEv,reversed,source/game/Task/TaskSimpleDuckToggle.cpp; arm64 disasm 0x5FA6D8; duck toggle; host tests pass; device A/B pending
+_ZN21CTaskSimpleDrownInCarC1Ev,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5F0920; drown in car; host tests pass; device A/B pending
+_ZN21CTaskSimpleDrownInCarC2Ev,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5F0920; drown in car; host tests pass; device A/B pending
+_ZN21CTaskSimpleDrownInCarD1Ev,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5F0950; drown in car; host tests pass; device A/B pending
+_ZN21CTaskSimpleDrownInCarD2Ev,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5F0950; drown in car; host tests pass; device A/B pending
+_ZN21CTaskSimpleDrownInCarD0Ev,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5F0954; drown in car; host tests pass; device A/B pending
+_ZN21CTaskSimpleDrownInCar10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5F0978; drown in car; host tests pass; device A/B pending
+_ZNK21CTaskSimpleDrownInCar5CloneEv,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5FAC48; drown in car; host tests pass; device A/B pending
+_ZNK21CTaskSimpleDrownInCar11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5FAC84; drown in car; host tests pass; device A/B pending
+_ZN21CTaskSimpleDrownInCar13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5FAC8C; drown in car; host tests pass; device A/B pending
+_ZN21CTaskSimpleDrownInCar9SerializeEv,reversed,source/game/Task/TaskSimpleDrownInCar.cpp; arm64 disasm 0x5FAC94; drown in car; host tests pass; device A/B pending
