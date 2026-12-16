@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/MainMenuScreen.cpp
     source/game/Renderer/Mirrors.cpp
     source/game/Renderer/CustomRoadsignMgr.cpp
     source/game/Renderer/CustomCarPlateMgr.cpp
@@ -563,6 +564,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_main_menu_screen tests/test_main_menu_screen.cpp)
+    target_link_libraries(test_main_menu_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_main_menu_screen COMMAND test_main_menu_screen)
     add_executable(test_mirrors tests/test_mirrors.cpp)
     target_link_libraries(test_mirrors PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_mirrors COMMAND test_mirrors)

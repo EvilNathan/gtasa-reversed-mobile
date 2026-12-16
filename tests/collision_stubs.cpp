@@ -5125,8 +5125,6 @@ extern "C" __attribute__((weak)) void* stub_mm_27(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_mm_27(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mm_28(void*,void*,void*,void*,void*,void*) asm("_ZN14DownloadScreenC2Ev");
 extern "C" __attribute__((weak)) void* stub_mm_28(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_mm_29(void*,void*,void*,void*,void*,void*) asm("_ZN14MainMenuScreen11AddAllItemsEv");
-extern "C" __attribute__((weak)) void* stub_mm_29(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mm_30(void*,void*,void*,void*,void*,void*) asm("_ZN16CharSelectScreenC2EPKcb");
 extern "C" __attribute__((weak)) void* stub_mm_30(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_mm_31(void*,void*,void*,void*,void*,void*) asm("_ZN17CEntryExitManager17ms_exitEnterStateE");
@@ -8520,3 +8518,21 @@ extern "C" __attribute__((weak)) void* stub_mirrors__4(void*,void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_mirrors__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_mirrors2_ batch (not yet reversed).
+
+// Weak externals for stub_mainmenu_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_mainmenu__0(void*,void*,void*,void*,void*,void*) asm("_Z12Menu_NewGamev");
+extern "C" __attribute__((weak)) void* stub_mainmenu__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mainmenu__1(void*,void*,void*,void*,void*,void*) asm("_Z13Menu_LoadSloti");
+extern "C" __attribute__((weak)) void* stub_mainmenu__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mainmenu__2(void*,void*,void*,void*,void*,void*) asm("_Z14OS_FileGetDate14OSFileDataAreaPKc");
+extern "C" __attribute__((weak)) void* stub_mainmenu__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mainmenu__3(void*,void*,void*,void*,void*,void*) asm("_ZN14SettingsScreenC2Ev");
+extern "C" __attribute__((weak)) void* stub_mainmenu__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mainmenu__4(void*,void*,void*,void*,void*,void*) asm("_ZN15StartGameScreen10OnLoadGameEv");
+extern "C" __attribute__((weak)) void* stub_mainmenu__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mainmenu__5(void*,void*,void*,void*,void*,void*) asm("_ZN15StartGameScreen12OnDeleteGameEv");
+extern "C" __attribute__((weak)) void* stub_mainmenu__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mainmenu__6(void*,void*,void*,void*,void*,void*) asm("_ZN15StartGameScreen14OnNewGameCheckEv");
+extern "C" __attribute__((weak)) void* stub_mainmenu__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_mainmenu__7(void*,void*,void*,void*,void*,void*) asm("lastSaveForResume");
+extern "C" __attribute__((weak)) void* stub_mainmenu__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
