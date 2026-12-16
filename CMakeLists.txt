@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/HoldEffect.cpp
+    source/game/Fx/FxMemoryPool.cpp
+    source/game/Fx/FxInterpInfoFloat.cpp
+    source/game/Fx/FxEmitter_c.cpp
+    source/game/Events/InformGroupEventQueue.cpp
+    source/game/Events/InformFriendsEventQueue.cpp
+    source/game/Events/EventPlayerCommandToGroup.cpp
+    source/game/Events/EventPassObject.cpp
+    source/game/Events/EventLeanOnVehicle.cpp
+    source/game/Events/EventLeaderQuitEnteringCarAsDriver.cpp
+    source/game/Events/EventLeaderExitedCarAsDriver.cpp
+    source/game/Events/EventGlobalGroup.cpp
     source/game/Core/Rope.cpp
     source/game/Core/LoadMonitor.cpp
     source/game/Core/Fire.cpp
@@ -585,6 +597,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_hold_effect tests/test_hold_effect.cpp)
+    target_link_libraries(test_hold_effect PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hold_effect COMMAND test_hold_effect)
+    add_executable(test_fx_memory_pool tests/test_fx_memory_pool.cpp)
+    target_link_libraries(test_fx_memory_pool PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_memory_pool COMMAND test_fx_memory_pool)
+    add_executable(test_fx_interp_info_float tests/test_fx_interp_info_float.cpp)
+    target_link_libraries(test_fx_interp_info_float PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_interp_info_float COMMAND test_fx_interp_info_float)
+    add_executable(test_fx_emitter_c tests/test_fx_emitter_c.cpp)
+    target_link_libraries(test_fx_emitter_c PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_emitter_c COMMAND test_fx_emitter_c)
+    add_executable(test_inform_group_event_queue tests/test_inform_group_event_queue.cpp)
+    target_link_libraries(test_inform_group_event_queue PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_inform_group_event_queue COMMAND test_inform_group_event_queue)
+    add_executable(test_inform_friends_event_queue tests/test_inform_friends_event_queue.cpp)
+    target_link_libraries(test_inform_friends_event_queue PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_inform_friends_event_queue COMMAND test_inform_friends_event_queue)
+    add_executable(test_event_player_command_to_group tests/test_event_player_command_to_group.cpp)
+    target_link_libraries(test_event_player_command_to_group PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_player_command_to_group COMMAND test_event_player_command_to_group)
+    add_executable(test_event_pass_object tests/test_event_pass_object.cpp)
+    target_link_libraries(test_event_pass_object PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_pass_object COMMAND test_event_pass_object)
+    add_executable(test_event_lean_on_vehicle tests/test_event_lean_on_vehicle.cpp)
+    target_link_libraries(test_event_lean_on_vehicle PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_lean_on_vehicle COMMAND test_event_lean_on_vehicle)
+    add_executable(test_event_leader_quit_entering_car_as_driver tests/test_event_leader_quit_entering_car_as_driver.cpp)
+    target_link_libraries(test_event_leader_quit_entering_car_as_driver PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_leader_quit_entering_car_as_driver COMMAND test_event_leader_quit_entering_car_as_driver)
+    add_executable(test_event_leader_exited_car_as_driver tests/test_event_leader_exited_car_as_driver.cpp)
+    target_link_libraries(test_event_leader_exited_car_as_driver PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_leader_exited_car_as_driver COMMAND test_event_leader_exited_car_as_driver)
+    add_executable(test_event_global_group tests/test_event_global_group.cpp)
+    target_link_libraries(test_event_global_group PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_global_group COMMAND test_event_global_group)
     add_executable(test_rope tests/test_rope.cpp)
     target_link_libraries(test_rope PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rope COMMAND test_rope)
