@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Fx/FxInfoColourBright.cpp
+    source/game/Fx/FxInfoAnimTexture.cpp
+    source/game/Fx/FxInfoWind.cpp
+    source/game/Fx/FxInfoUnderwater.cpp
+    source/game/Fx/FxInfoTrail.cpp
+    source/game/Fx/FxInfoSpriteRect.cpp
+    source/game/Fx/FxInfoSize.cpp
+    source/game/Fx/FxInfoSelfLit.cpp
+    source/game/Fx/FxInfoRotSpeed.cpp
+    source/game/Fx/FxInfoNoise.cpp
+    source/game/Fx/FxInfoJitter.cpp
+    source/game/Fx/FxInfoHeatHaze.cpp
     source/game/Fx/FxInfoGroundCollide.cpp
     source/game/Fx/FxInfoFriction.cpp
     source/game/Fx/FxInfoForce.cpp
@@ -741,6 +753,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_fx_info_colour_bright tests/test_fx_info_colour_bright.cpp)
+    target_link_libraries(test_fx_info_colour_bright PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_colour_bright COMMAND test_fx_info_colour_bright)
+    add_executable(test_fx_info_anim_texture tests/test_fx_info_anim_texture.cpp)
+    target_link_libraries(test_fx_info_anim_texture PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_anim_texture COMMAND test_fx_info_anim_texture)
+    add_executable(test_fx_info_wind tests/test_fx_info_wind.cpp)
+    target_link_libraries(test_fx_info_wind PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_wind COMMAND test_fx_info_wind)
+    add_executable(test_fx_info_underwater tests/test_fx_info_underwater.cpp)
+    target_link_libraries(test_fx_info_underwater PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_underwater COMMAND test_fx_info_underwater)
+    add_executable(test_fx_info_trail tests/test_fx_info_trail.cpp)
+    target_link_libraries(test_fx_info_trail PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_trail COMMAND test_fx_info_trail)
+    add_executable(test_fx_info_sprite_rect tests/test_fx_info_sprite_rect.cpp)
+    target_link_libraries(test_fx_info_sprite_rect PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_sprite_rect COMMAND test_fx_info_sprite_rect)
+    add_executable(test_fx_info_size tests/test_fx_info_size.cpp)
+    target_link_libraries(test_fx_info_size PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_size COMMAND test_fx_info_size)
+    add_executable(test_fx_info_self_lit tests/test_fx_info_self_lit.cpp)
+    target_link_libraries(test_fx_info_self_lit PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_self_lit COMMAND test_fx_info_self_lit)
+    add_executable(test_fx_info_rot_speed tests/test_fx_info_rot_speed.cpp)
+    target_link_libraries(test_fx_info_rot_speed PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_rot_speed COMMAND test_fx_info_rot_speed)
+    add_executable(test_fx_info_noise tests/test_fx_info_noise.cpp)
+    target_link_libraries(test_fx_info_noise PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_noise COMMAND test_fx_info_noise)
+    add_executable(test_fx_info_jitter tests/test_fx_info_jitter.cpp)
+    target_link_libraries(test_fx_info_jitter PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_jitter COMMAND test_fx_info_jitter)
+    add_executable(test_fx_info_heat_haze tests/test_fx_info_heat_haze.cpp)
+    target_link_libraries(test_fx_info_heat_haze PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_heat_haze COMMAND test_fx_info_heat_haze)
     add_executable(test_fx_info_ground_collide tests/test_fx_info_ground_collide.cpp)
     target_link_libraries(test_fx_info_ground_collide PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_fx_info_ground_collide COMMAND test_fx_info_ground_collide)

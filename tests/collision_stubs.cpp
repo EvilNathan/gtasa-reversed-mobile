@@ -8760,32 +8760,8 @@ extern "C" __attribute__((weak)) void* stub_restore_i_informgroupevent_1(void*,v
 extern "C" __attribute__((weak)) void* stub_restore_i_informgroupevent_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wi_fxinfomanager_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__2(void*,void*,void*,void*,void*,void*) asm("_ZN12FxInfoSize_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__3(void*,void*,void*,void*,void*,void*) asm("_ZN12FxInfoWind_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__8(void*,void*,void*,void*,void*,void*) asm("_ZN13FxInfoNoise_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__9(void*,void*,void*,void*,void*,void*) asm("_ZN13FxInfoSmoke_cC1Ev");
 extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__10(void*,void*,void*,void*,void*,void*) asm("_ZN13FxInfoTrail_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__15(void*,void*,void*,void*,void*,void*) asm("_ZN14FxInfoJitter_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__18(void*,void*,void*,void*,void*,void*) asm("_ZN15FxInfoSelfLit_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__20(void*,void*,void*,void*,void*,void*) asm("_ZN16FxInfoHeatHaze_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__21(void*,void*,void*,void*,void*,void*) asm("_ZN16FxInfoRotSpeed_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__25(void*,void*,void*,void*,void*,void*) asm("_ZN18FxInfoSpriteRect_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__25(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__26(void*,void*,void*,void*,void*,void*) asm("_ZN18FxInfoUnderwater_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__26(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__27(void*,void*,void*,void*,void*,void*) asm("_ZN19FxInfoAnimTexture_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__27(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__30(void*,void*,void*,void*,void*,void*) asm("_ZN20FxInfoColourBright_cC1Ev");
-extern "C" __attribute__((weak)) void* stub_wi_fxinfomanager__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_i_fxinfomanager_0(void*,void*,void*,void*,void*,void*) asm("_ZN15FxInfoManager_c17ProcessRenderInfoEffffhP12RenderInfo_t");
 extern "C" __attribute__((weak)) void* stub_restore_i_fxinfomanager_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_i_fxinfomanager_1(void*,void*,void*,void*,void*,void*) asm("_ZN15FxInfoManager_c19ProcessEmissionInfoEfffhP14EmissionInfo_t");
@@ -9128,3 +9104,27 @@ extern "C" __attribute__((weak)) void* stub_restore_n_scriptresourcemanager_4(vo
 // Weak externals for stub_wo_fxinfofriction_ batch (not yet reversed).
 
 // Weak externals for stub_wo_fxinfogroundcollide_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfoheathaze_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfojitter_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfonoise_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinforotspeed_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfoselflit_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfosize_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfospriterect_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfotrail_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfounderwater_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfowind_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfoanimtexture_ batch (not yet reversed).
+
+// Weak externals for stub_wp_fxinfocolourbright_ batch (not yet reversed).
