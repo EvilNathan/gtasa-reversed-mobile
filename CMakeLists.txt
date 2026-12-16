@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/ScriptedEffectPair.cpp
+    source/game/Renderer/RQVertexState.cpp
+    source/game/Renderer/Occlusion.cpp
+    source/game/Renderer/MovingThings.cpp
+    source/game/Renderer/BulletTraces.cpp
+    source/game/Peds/EmergencyPed.cpp
+    source/game/Core/PcSave.cpp
+    source/game/Core/KeyArray.cpp
+    source/game/Core/CurrentVehicle.cpp
+    source/game/Audio/AudioZones.cpp
+    source/game/Audio/AEWeatherAudioEntity.cpp
+    source/game/Audio/AEGlobalWeaponAudioEntity.cpp
     source/game/Renderer/GridRef.cpp
     source/game/Renderer/ES2ResourceContainer.cpp
     source/game/Peds/Acquaintance.cpp
@@ -801,6 +813,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_scripted_effect_pair tests/test_scripted_effect_pair.cpp)
+    target_link_libraries(test_scripted_effect_pair PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_scripted_effect_pair COMMAND test_scripted_effect_pair)
+    add_executable(test_rq_vertex_state tests/test_rq_vertex_state.cpp)
+    target_link_libraries(test_rq_vertex_state PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_vertex_state COMMAND test_rq_vertex_state)
+    add_executable(test_occlusion tests/test_occlusion.cpp)
+    target_link_libraries(test_occlusion PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_occlusion COMMAND test_occlusion)
+    add_executable(test_moving_things tests/test_moving_things.cpp)
+    target_link_libraries(test_moving_things PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_moving_things COMMAND test_moving_things)
+    add_executable(test_bullet_traces tests/test_bullet_traces.cpp)
+    target_link_libraries(test_bullet_traces PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bullet_traces COMMAND test_bullet_traces)
+    add_executable(test_emergency_ped tests/test_emergency_ped.cpp)
+    target_link_libraries(test_emergency_ped PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_emergency_ped COMMAND test_emergency_ped)
+    add_executable(test_pc_save tests/test_pc_save.cpp)
+    target_link_libraries(test_pc_save PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_pc_save COMMAND test_pc_save)
+    add_executable(test_key_array tests/test_key_array.cpp)
+    target_link_libraries(test_key_array PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_key_array COMMAND test_key_array)
+    add_executable(test_current_vehicle tests/test_current_vehicle.cpp)
+    target_link_libraries(test_current_vehicle PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_current_vehicle COMMAND test_current_vehicle)
+    add_executable(test_audio_zones tests/test_audio_zones.cpp)
+    target_link_libraries(test_audio_zones PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_audio_zones COMMAND test_audio_zones)
+    add_executable(test_ae_weather_audio_entity tests/test_ae_weather_audio_entity.cpp)
+    target_link_libraries(test_ae_weather_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_weather_audio_entity COMMAND test_ae_weather_audio_entity)
+    add_executable(test_ae_global_weapon_audio_entity tests/test_ae_global_weapon_audio_entity.cpp)
+    target_link_libraries(test_ae_global_weapon_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_global_weapon_audio_entity COMMAND test_ae_global_weapon_audio_entity)
     add_executable(test_grid_ref tests/test_grid_ref.cpp)
     target_link_libraries(test_grid_ref PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_grid_ref COMMAND test_grid_ref)
