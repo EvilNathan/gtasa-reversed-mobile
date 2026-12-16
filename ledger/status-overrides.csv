@@ -10738,3 +10738,13 @@ _ZN26CTaskSimpleFightingControl10ProcessPedEP4CPed,reversed,source/game/Task/Tas
 _ZN26CTaskSimpleFightingControl15CalcMoveCommandEP4CPed,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5DD5B4; fighting control; host tests pass; device A/B pending
 _ZNK26CTaskSimpleFightingControl5CloneEv,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5EDDE0; fighting control; host tests pass; device A/B pending
 _ZNK26CTaskSimpleFightingControl11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5EDE5C; fighting control; host tests pass; device A/B pending
+_ZN32CTaskComplexKillPedOnFootStealthD1Ev,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5E3080; kill ped on foot stealth; host tests pass; device A/B pending
+_ZN32CTaskComplexKillPedOnFootStealthD2Ev,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5E3080; kill ped on foot stealth; host tests pass; device A/B pending
+_ZN32CTaskComplexKillPedOnFootStealthC1EP4CPed,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5E4570; kill ped on foot stealth; host tests pass; device A/B pending
+_ZN32CTaskComplexKillPedOnFootStealthC2EP4CPed,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5E4570; kill ped on foot stealth; host tests pass; device A/B pending
+_ZN32CTaskComplexKillPedOnFootStealthD0Ev,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5E4664; kill ped on foot stealth; host tests pass; device A/B pending
+_ZN32CTaskComplexKillPedOnFootStealth17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5E46AC; kill ped on foot stealth; host tests pass; device A/B pending
+_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5E4748; kill ped on foot stealth; host tests pass; device A/B pending
+_ZN32CTaskComplexKillPedOnFootStealth14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5E4790; kill ped on foot stealth; host tests pass; device A/B pending
+_ZNK32CTaskComplexKillPedOnFootStealth5CloneEv,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5EEAD4; kill ped on foot stealth; host tests pass; device A/B pending
+_ZNK32CTaskComplexKillPedOnFootStealth11GetTaskTypeEv,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5EEBCC; kill ped on foot stealth; host tests pass; device A/B pending

@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexKillPedOnFootStealth.cpp
     source/game/Task/TaskSimpleFightingControl.cpp
     source/game/Peds/BoneNodeManager.cpp
     source/game/Peds/CopPed.cpp
@@ -523,6 +524,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_kill_ped_on_foot_stealth tests/test_task_complex_kill_ped_on_foot_stealth.cpp)
+    target_link_libraries(test_task_complex_kill_ped_on_foot_stealth PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_kill_ped_on_foot_stealth COMMAND test_task_complex_kill_ped_on_foot_stealth)
     add_executable(test_task_simple_fighting_control tests/test_task_simple_fighting_control.cpp)
     target_link_libraries(test_task_simple_fighting_control PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_fighting_control COMMAND test_task_simple_fighting_control)

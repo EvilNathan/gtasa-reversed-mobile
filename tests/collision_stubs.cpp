@@ -3399,8 +3399,6 @@ WEAK void* stub_evh_136(void*, void*, void*, void*, void*, void*) asm("_ZN31CTas
 WEAK void* stub_evh_136(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_137(void*, void*, void*, void*, void*, void*) asm("_ZN31CTaskComplexEvasiveDiveAndGetUpC2EP8CVehicleiRK7CVectorb"); // CTaskComplexEvasiveDiveAndGetUp::CTaskComplexEvasiveDiveAndGetUp(CVehicle*, int, CVector const&, bool)
 WEAK void* stub_evh_137(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_evh_138(void*, void*, void*, void*, void*, void*) asm("_ZN32CTaskComplexKillPedOnFootStealthC1EP4CPed"); // CTaskComplexKillPedOnFootStealth::CTaskComplexKillPedOnFootStealth(CPed*)
-WEAK void* stub_evh_138(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_139(void*, void*, void*, void*, void*, void*) asm("_ZN32CTaskComplexScreamInCarThenLeaveC1EP8CVehiclei"); // CTaskComplexScreamInCarThenLeave::CTaskComplexScreamInCarThenLeave(CVehicle*, int)
 WEAK void* stub_evh_139(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_evh_data_140[0x1000] asm("_ZN34CBuildingPotentialCollisionScanner20ms_fNormalZThresholdE"); // CBuildingPotentialCollisionScanner::ms_fNormalZThreshold
@@ -8500,3 +8498,7 @@ extern "C" __attribute__((weak)) void* stub_fightctl__3(void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_fightctl__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,void*,void*) asm("FIGHT_CONTROL_TIME_TO_IDLE");
 extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_stealth_ batch (not yet reversed).
+
+// Weak externals for stub_stealth2_ batch (not yet reversed).
