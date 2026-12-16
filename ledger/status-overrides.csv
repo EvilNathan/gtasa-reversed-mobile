@@ -10598,3 +10598,13 @@ _ZNK20CEventVehicleToSteal12GetEventTypeEv,reversed,"source/game/Events/EventVeh
 _ZNK20CEventVehicleToSteal16GetEventPriorityEv,reversed,"source/game/Events/EventVehicleToSteal.cpp; arm64 disasm 0x44DDB4; event vehicle to steal, quirk per worker report; host tests pass; device A/B pending"
 _ZNK20CEventVehicleToSteal11GetLifeTimeEv,reversed,"source/game/Events/EventVehicleToSteal.cpp; arm64 disasm 0x44DDBC; event vehicle to steal, quirk per worker report; host tests pass; device A/B pending"
 _ZNK20CEventVehicleToSteal5CloneEv,reversed,"source/game/Events/EventVehicleToSteal.cpp; arm64 disasm 0x44DDC4; event vehicle to steal, quirk per worker report; host tests pass; device A/B pending"
+_ZN19CEventVehicleThreatC1EP8CVehicle,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x44850C; event vehicle threat; host tests pass; device A/B pending
+_ZN19CEventVehicleThreatC2EP8CVehicle,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x44850C; event vehicle threat; host tests pass; device A/B pending
+_ZN19CEventVehicleThreatD1Ev,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x448548; event vehicle threat; host tests pass; device A/B pending
+_ZN19CEventVehicleThreatD2Ev,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x448548; event vehicle threat; host tests pass; device A/B pending
+_ZN19CEventVehicleThreatD0Ev,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x448570; event vehicle threat; host tests pass; device A/B pending
+_ZNK19CEventVehicleThreat10AffectsPedEP4CPed,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x4485F8; event vehicle threat; host tests pass; device A/B pending
+_ZNK19CEventVehicleThreat12GetEventTypeEv,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x44DE8C; event vehicle threat; host tests pass; device A/B pending
+_ZNK19CEventVehicleThreat16GetEventPriorityEv,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x44DE94; event vehicle threat; host tests pass; device A/B pending
+_ZNK19CEventVehicleThreat11GetLifeTimeEv,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x44DE9C; event vehicle threat; host tests pass; device A/B pending
+_ZNK19CEventVehicleThreat13CloneEditableEv,reversed,source/game/Events/EventVehicleThreat.cpp; arm64 disasm 0x44DEA4; event vehicle threat; host tests pass; device A/B pending
