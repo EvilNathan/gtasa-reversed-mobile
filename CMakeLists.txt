@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Fx/FxInfoManager.cpp
+    source/game/Events/InformGroupEvent.cpp
+    source/game/Events/InformFriendsEvent.cpp
+    source/game/Events/EventOnFire.cpp
+    source/game/Events/EventLeaderEntryExit.cpp
+    source/game/Events/EventInteriorUseInfo.cpp
+    source/game/Events/EventEscalator.cpp
+    source/game/Core/PlayerPedData.cpp
+    source/game/Core/PlaceName.cpp
+    source/game/Core/Dummy.cpp
+    source/game/Audio/AEFrontendAudioEntity.cpp
+    source/game/Audio/AEFireAudioEntity.cpp
     source/game/Task/TaskSimple.cpp
     source/game/HUD/WidgetRegionGang.cpp
     source/game/Peds/Gangs.cpp
@@ -657,6 +669,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_fx_info_manager tests/test_fx_info_manager.cpp)
+    target_link_libraries(test_fx_info_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_manager COMMAND test_fx_info_manager)
+    add_executable(test_inform_group_event tests/test_inform_group_event.cpp)
+    target_link_libraries(test_inform_group_event PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_inform_group_event COMMAND test_inform_group_event)
+    add_executable(test_inform_friends_event tests/test_inform_friends_event.cpp)
+    target_link_libraries(test_inform_friends_event PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_inform_friends_event COMMAND test_inform_friends_event)
+    add_executable(test_event_on_fire tests/test_event_on_fire.cpp)
+    target_link_libraries(test_event_on_fire PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_on_fire COMMAND test_event_on_fire)
+    add_executable(test_event_leader_entry_exit tests/test_event_leader_entry_exit.cpp)
+    target_link_libraries(test_event_leader_entry_exit PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_leader_entry_exit COMMAND test_event_leader_entry_exit)
+    add_executable(test_event_interior_use_info tests/test_event_interior_use_info.cpp)
+    target_link_libraries(test_event_interior_use_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_interior_use_info COMMAND test_event_interior_use_info)
+    add_executable(test_event_escalator tests/test_event_escalator.cpp)
+    target_link_libraries(test_event_escalator PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_escalator COMMAND test_event_escalator)
+    add_executable(test_player_ped_data tests/test_player_ped_data.cpp)
+    target_link_libraries(test_player_ped_data PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_player_ped_data COMMAND test_player_ped_data)
+    add_executable(test_place_name tests/test_place_name.cpp)
+    target_link_libraries(test_place_name PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_place_name COMMAND test_place_name)
+    add_executable(test_dummy tests/test_dummy.cpp)
+    target_link_libraries(test_dummy PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_dummy COMMAND test_dummy)
+    add_executable(test_ae_frontend_audio_entity tests/test_ae_frontend_audio_entity.cpp)
+    target_link_libraries(test_ae_frontend_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_frontend_audio_entity COMMAND test_ae_frontend_audio_entity)
+    add_executable(test_ae_fire_audio_entity tests/test_ae_fire_audio_entity.cpp)
+    target_link_libraries(test_ae_fire_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_fire_audio_entity COMMAND test_ae_fire_audio_entity)
     add_executable(test_task_simple tests/test_task_simple.cpp)
     target_link_libraries(test_task_simple PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple COMMAND test_task_simple)
