@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/WidgetButtonBasketballShoot.cpp
+    source/game/HUD/SaveSelectScreen.cpp
+    source/game/HUD/CharSelectScreen.cpp
+    source/game/Audio/AEStreamingDecoder.cpp
+    source/game/Renderer/TextureListing.cpp
+    source/game/Renderer/ES2Texture.cpp
+    source/game/Renderer/Marker3d.cpp
+    source/game/Renderer/SpecialFX.cpp
+    source/game/Renderer/PlayerSkin.cpp
+    source/game/Renderer/Birds.cpp
+    source/game/Renderer/ScriptedEffectPairs.cpp
+    source/game/Vehicles/Transmission.cpp
     source/game/Vehicles/TrainDoor.cpp
     source/game/Buildings/FurnitureGroup.cpp
     source/game/Audio/AEDoorAudioEntity.cpp
@@ -765,6 +777,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_widget_button_basketball_shoot tests/test_widget_button_basketball_shoot.cpp)
+    target_link_libraries(test_widget_button_basketball_shoot PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_basketball_shoot COMMAND test_widget_button_basketball_shoot)
+    add_executable(test_save_select_screen tests/test_save_select_screen.cpp)
+    target_link_libraries(test_save_select_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_save_select_screen COMMAND test_save_select_screen)
+    add_executable(test_char_select_screen tests/test_char_select_screen.cpp)
+    target_link_libraries(test_char_select_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_char_select_screen COMMAND test_char_select_screen)
+    add_executable(test_ae_streaming_decoder tests/test_ae_streaming_decoder.cpp)
+    target_link_libraries(test_ae_streaming_decoder PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_streaming_decoder COMMAND test_ae_streaming_decoder)
+    add_executable(test_texture_listing tests/test_texture_listing.cpp)
+    target_link_libraries(test_texture_listing PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_texture_listing COMMAND test_texture_listing)
+    add_executable(test_es2_texture tests/test_es2_texture.cpp)
+    target_link_libraries(test_es2_texture PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_es2_texture COMMAND test_es2_texture)
+    add_executable(test_marker_3d tests/test_marker_3d.cpp)
+    target_link_libraries(test_marker_3d PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_marker_3d COMMAND test_marker_3d)
+    add_executable(test_special_fx tests/test_special_fx.cpp)
+    target_link_libraries(test_special_fx PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_special_fx COMMAND test_special_fx)
+    add_executable(test_player_skin tests/test_player_skin.cpp)
+    target_link_libraries(test_player_skin PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_player_skin COMMAND test_player_skin)
+    add_executable(test_birds tests/test_birds.cpp)
+    target_link_libraries(test_birds PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_birds COMMAND test_birds)
+    add_executable(test_scripted_effect_pairs tests/test_scripted_effect_pairs.cpp)
+    target_link_libraries(test_scripted_effect_pairs PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_scripted_effect_pairs COMMAND test_scripted_effect_pairs)
+    add_executable(test_transmission tests/test_transmission.cpp)
+    target_link_libraries(test_transmission PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_transmission COMMAND test_transmission)
     add_executable(test_train_door tests/test_train_door.cpp)
     target_link_libraries(test_train_door PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_train_door COMMAND test_train_door)
