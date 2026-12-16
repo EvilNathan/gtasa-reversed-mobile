@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RpPipeWorld.cpp
+    source/game/Renderer/RwStreamFree.cpp
+    source/game/Renderer/RwResource.cpp
+    source/game/Renderer/RwBinFrame.cpp
+    source/game/Renderer/BaIm2dGl.cpp
+    source/game/Core/FileLoaderOverlay.cpp
+    source/game/HUD/CloudSavesFree.cpp
+    source/game/Renderer/Es2BaFsys.cpp
+    source/game/Renderer/TexCreate.cpp
+    source/game/Vehicles/VehicleFree.cpp
+    source/game/Core/PlayerFree.cpp
+    source/game/Renderer/RwMatList.cpp
     source/game/Renderer/PalQuant.cpp
     source/game/Core/CameraFree.cpp
     source/game/Renderer/TxdLoadFree.cpp
@@ -1131,6 +1143,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rp_pipe_world tests/test_rp_pipe_world.cpp)
+    target_link_libraries(test_rp_pipe_world PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rp_pipe_world COMMAND test_rp_pipe_world)
+    add_executable(test_rw_stream_free tests/test_rw_stream_free.cpp)
+    target_link_libraries(test_rw_stream_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_stream_free COMMAND test_rw_stream_free)
+    add_executable(test_rw_resource tests/test_rw_resource.cpp)
+    target_link_libraries(test_rw_resource PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_resource COMMAND test_rw_resource)
+    add_executable(test_rw_bin_frame tests/test_rw_bin_frame.cpp)
+    target_link_libraries(test_rw_bin_frame PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_bin_frame COMMAND test_rw_bin_frame)
+    add_executable(test_ba_im2d_gl tests/test_ba_im2d_gl.cpp)
+    target_link_libraries(test_ba_im2d_gl PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ba_im2d_gl COMMAND test_ba_im2d_gl)
+    add_executable(test_file_loader_overlay tests/test_file_loader_overlay.cpp)
+    target_link_libraries(test_file_loader_overlay PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_file_loader_overlay COMMAND test_file_loader_overlay)
+    add_executable(test_cloud_saves_free tests/test_cloud_saves_free.cpp)
+    target_link_libraries(test_cloud_saves_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_cloud_saves_free COMMAND test_cloud_saves_free)
+    add_executable(test_es2_ba_fsys tests/test_es2_ba_fsys.cpp)
+    target_link_libraries(test_es2_ba_fsys PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_es2_ba_fsys COMMAND test_es2_ba_fsys)
+    add_executable(test_tex_create tests/test_tex_create.cpp)
+    target_link_libraries(test_tex_create PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_tex_create COMMAND test_tex_create)
+    add_executable(test_vehicle_free tests/test_vehicle_free.cpp)
+    target_link_libraries(test_vehicle_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_vehicle_free COMMAND test_vehicle_free)
+    add_executable(test_player_free tests/test_player_free.cpp)
+    target_link_libraries(test_player_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_player_free COMMAND test_player_free)
+    add_executable(test_rw_mat_list tests/test_rw_mat_list.cpp)
+    target_link_libraries(test_rw_mat_list PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_mat_list COMMAND test_rw_mat_list)
     add_executable(test_pal_quant tests/test_pal_quant.cpp)
     target_link_libraries(test_pal_quant PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_pal_quant COMMAND test_pal_quant)
