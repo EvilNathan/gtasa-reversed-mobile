@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleClearLookAt.cpp
     source/game/Task/TaskSimpleIKPointArm.cpp
     source/game/Task/TaskSimplePlayerOnFire.cpp
     source/game/Task/TaskComplexUseScriptedAttractor.cpp
@@ -539,6 +540,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_clear_look_at tests/test_task_simple_clear_look_at.cpp)
+    target_link_libraries(test_task_simple_clear_look_at PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_clear_look_at COMMAND test_task_simple_clear_look_at)
     add_executable(test_task_simple_ik_point_arm tests/test_task_simple_ik_point_arm.cpp)
     target_link_libraries(test_task_simple_ik_point_arm PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_ik_point_arm COMMAND test_task_simple_ik_point_arm)

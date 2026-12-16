@@ -10898,3 +10898,13 @@ _ZN21CTaskSimpleIKPointArm13CreateIKChainEP4CPed,reversed,source/game/Task/TaskS
 _ZN21CTaskSimpleIKPointArm18UpdatePointArmInfoEPcP7CEntityi5RwV3dfi,reversed,source/game/Task/TaskSimpleIKPointArm.cpp; arm64 disasm 0x5F7C74; ik point arm; host tests pass; device A/B pending
 _ZN21CTaskSimpleIKPointArm16GetPointAtEntityEv,reversed,source/game/Task/TaskSimpleIKPointArm.cpp; arm64 disasm 0x5F7D84; ik point arm; host tests pass; device A/B pending
 _ZNK21CTaskSimpleIKPointArm11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleIKPointArm.cpp; arm64 disasm 0x5FC9FC; ik point arm; host tests pass; device A/B pending
+_ZN22CTaskSimpleClearLookAtC1Ev,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5F8020; clear look at; host tests pass; device A/B pending
+_ZN22CTaskSimpleClearLookAtC2Ev,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5F8020; clear look at; host tests pass; device A/B pending
+_ZN22CTaskSimpleClearLookAtD1Ev,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5F8050; clear look at; host tests pass; device A/B pending
+_ZN22CTaskSimpleClearLookAtD2Ev,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5F8050; clear look at; host tests pass; device A/B pending
+_ZN22CTaskSimpleClearLookAtD0Ev,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5F8054; clear look at; host tests pass; device A/B pending
+_ZN22CTaskSimpleClearLookAt13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5F8078; clear look at; host tests pass; device A/B pending
+_ZN22CTaskSimpleClearLookAt10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5F8080; clear look at; host tests pass; device A/B pending
+_ZNK22CTaskSimpleClearLookAt5CloneEv,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5FCC4C; clear look at; host tests pass; device A/B pending
+_ZNK22CTaskSimpleClearLookAt11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5FCC88; clear look at; host tests pass; device A/B pending
+_ZN22CTaskSimpleClearLookAt9SerializeEv,reversed,source/game/Task/TaskSimpleClearLookAt.cpp; arm64 disasm 0x5FCC90; clear look at; host tests pass; device A/B pending
