@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/BoneNodeManager.cpp
     source/game/Peds/CopPed.cpp
     source/game/Task/TaskComplexCarDriveMission.cpp
     source/game/Task/TaskSimpleDieInCar.cpp
@@ -521,6 +522,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_bone_node_manager tests/test_bone_node_manager.cpp)
+    target_link_libraries(test_bone_node_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bone_node_manager COMMAND test_bone_node_manager)
     add_executable(test_cop_ped tests/test_cop_ped.cpp)
     target_link_libraries(test_cop_ped PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_cop_ped COMMAND test_cop_ped)

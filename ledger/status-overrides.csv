@@ -10718,3 +10718,13 @@ _ZN7CCopPed14ProcessControlEv,reversed,source/game/Peds/CopPed.cpp; arm64 disasm
 _ZN7CCopPed10SetPartnerEPS_,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x5945F8; cop ped; host tests pass; device A/B pending
 _ZN7CCopPed17AddCriminalToKillEP4CPed,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x594648; cop ped; host tests pass; device A/B pending
 _ZN7CCopPed20RemoveCriminalToKillEP4CPedi,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x5948E8; cop ped; host tests pass; device A/B pending
+_ZN17BoneNodeManager_cC1Ev,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D2330; bone node manager; host tests pass; device A/B pending
+_ZN17BoneNodeManager_cC2Ev,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D2330; bone node manager; host tests pass; device A/B pending
+_ZN17BoneNodeManager_cD1Ev,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D237C; bone node manager; host tests pass; device A/B pending
+_ZN17BoneNodeManager_cD2Ev,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D237C; bone node manager; host tests pass; device A/B pending
+_ZN17BoneNodeManager_c4InitEv,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D23C8; bone node manager; host tests pass; device A/B pending
+_ZN17BoneNodeManager_c4ExitEv,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D2410; bone node manager; host tests pass; device A/B pending
+_ZN17BoneNodeManager_c5ResetEv,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D2418; bone node manager; host tests pass; device A/B pending
+_ZN17BoneNodeManager_c11GetBoneNodeEv,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D2464; bone node manager; host tests pass; device A/B pending
+_ZN17BoneNodeManager_c14ReturnBoneNodeEP10BoneNode_c,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D246C; bone node manager; host tests pass; device A/B pending
+_ZN17BoneNodeManager_c19GetNumBoneNodesLeftEv,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D2474; bone node manager; host tests pass; device A/B pending

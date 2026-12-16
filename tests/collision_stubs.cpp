@@ -6015,12 +6015,8 @@ extern "C" __attribute__((weak)) void* stub_ik__11(void*,void*,void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_ik__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ik__12(void*,void*,void*,void*,void*,void*) asm("_ZN10BoneNode_c9SetLimitsEiff");
 extern "C" __attribute__((weak)) void* stub_ik__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ik__13(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c11GetBoneNodeEv");
-extern "C" __attribute__((weak)) void* stub_ik__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ik__14(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c12ms_boneInfosE");
 extern "C" __attribute__((weak)) void* stub_ik__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ik__15(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c14ReturnBoneNodeEP10BoneNode_c");
-extern "C" __attribute__((weak)) void* stub_ik__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ik__16(void*,void*,void*,void*,void*,void*) asm("g_boneNodeMan");
 extern "C" __attribute__((weak)) void* stub_ik__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -6281,12 +6277,6 @@ extern "C" __attribute__((weak)) void* stub_game__72(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_game__72(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__73(void*,void*,void*,void*,void*,void*) asm("_ZN16IKChainManager_c5ResetEv");
 extern "C" __attribute__((weak)) void* stub_game__73(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__75(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c4ExitEv");
-extern "C" __attribute__((weak)) void* stub_game__75(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__76(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c4InitEv");
-extern "C" __attribute__((weak)) void* stub_game__76(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__77(void*,void*,void*,void*,void*,void*) asm("_ZN17BoneNodeManager_c5ResetEv");
-extern "C" __attribute__((weak)) void* stub_game__77(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__78(void*,void*,void*,void*,void*,void*) asm("_ZN17CStuntJumpManager18ShutdownForRestartEv");
 extern "C" __attribute__((weak)) void* stub_game__78(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__79(void*,void*,void*,void*,void*,void*) asm("_ZN17CStuntJumpManager4InitEv");
@@ -8496,3 +8486,5 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_cdmission_ batch (not yet reversed).
 
 // Weak externals for stub_copped_ batch (not yet reversed).
+
+// Weak externals for stub_bonemgr_ batch (not yet reversed).
