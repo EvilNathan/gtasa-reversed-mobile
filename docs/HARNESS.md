@@ -67,3 +67,15 @@ kalau commit terakhir < 25 menit lalu atau working tree kotor oleh
 pekerja aktif, keeper lewati; kalau harness utama mati (commit
 terakhir >= 25 menit dan tree bersih), keeper menjalankan satu batch
 untuk menghidupkannya lagi.
+
+Spawn subagent tanpa batas diotorisasi Farhan 2026-12-16 18:47 WIB
+("boleh spawn subagent sebanyak-banyaknya ... mau 100, 1000, atau
+berapapun boleh"): fan-out seagresif yang runtime sanggup, puluhan
+worker paralel per gelombang, satu class/file sumber asli per worker,
+gelombang berikutnya spawn begitu ada slot kosong. Anti-tabrakan:
+worker tidak commit/push dan tidak mengedit file bersama
+(CMakeLists.txt, ledger/*, docs/PROGRESS.md, tests/collision_stubs.cpp);
+koordinator satu-satunya integrator (tes host + arm64, regenerasi
+ledger, commit+push EvilNathan <egaaziaa@gmail.com>) serial per
+batch/gelombang. Gerbang kualitas tidak berubah: status maksimal
+reversed, verified hanya Farhan sesudah tes real.

@@ -13,6 +13,15 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Control/StuntJumpManager.cpp
+    source/game/Task/TaskSimpleRunAnim.cpp
+    source/game/Control/StuckCarCheck.cpp
+    source/game/Control/MissionCleanup.cpp
+    source/game/Renderer/PlantSurfPropMgr.cpp
+    source/game/HUD/WidgetTapMeter.cpp
+    source/game/HUD/WidgetReplay.cpp
+    source/game/HUD/WidgetRacing.cpp
+    source/game/HUD/LanguageScreen.cpp
     source/game/HUD/MainMenuScreen.cpp
     source/game/Renderer/Mirrors.cpp
     source/game/Renderer/CustomRoadsignMgr.cpp
@@ -564,6 +573,33 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_stunt_jump_manager tests/test_stunt_jump_manager.cpp)
+    target_link_libraries(test_stunt_jump_manager PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_stunt_jump_manager COMMAND test_stunt_jump_manager)
+    add_executable(test_task_simple_run_anim tests/test_task_simple_run_anim.cpp)
+    target_link_libraries(test_task_simple_run_anim PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_run_anim COMMAND test_task_simple_run_anim)
+    add_executable(test_stuck_car_check tests/test_stuck_car_check.cpp)
+    target_link_libraries(test_stuck_car_check PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_stuck_car_check COMMAND test_stuck_car_check)
+    add_executable(test_mission_cleanup tests/test_mission_cleanup.cpp)
+    target_link_libraries(test_mission_cleanup PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mission_cleanup COMMAND test_mission_cleanup)
+    add_executable(test_plant_surf_prop_mgr tests/test_plant_surf_prop_mgr.cpp)
+    target_link_libraries(test_plant_surf_prop_mgr PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_plant_surf_prop_mgr COMMAND test_plant_surf_prop_mgr)
+    add_executable(test_widget_tap_meter tests/test_widget_tap_meter.cpp)
+    target_link_libraries(test_widget_tap_meter PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_tap_meter COMMAND test_widget_tap_meter)
+    add_executable(test_widget_replay tests/test_widget_replay.cpp)
+    target_link_libraries(test_widget_replay PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_replay COMMAND test_widget_replay)
+    add_executable(test_widget_racing tests/test_widget_racing.cpp)
+    target_link_libraries(test_widget_racing PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_racing COMMAND test_widget_racing)
+    add_executable(test_language_screen tests/test_language_screen.cpp)
+    target_link_libraries(test_language_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_language_screen COMMAND test_language_screen)
     add_executable(test_main_menu_screen tests/test_main_menu_screen.cpp)
     target_link_libraries(test_main_menu_screen PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_main_menu_screen COMMAND test_main_menu_screen)
