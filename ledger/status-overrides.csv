@@ -10648,3 +10648,13 @@ _ZNK13CEventSpecial16GetEventPriorityEv,reversed,source/game/Events/EventSpecial
 _ZNK13CEventSpecial11GetLifeTimeEv,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44E80C; event special; host tests pass; device A/B pending
 _ZNK13CEventSpecial10AffectsPedEP4CPed,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44E814; event special; host tests pass; device A/B pending
 _ZNK13CEventSpecial13CloneEditableEv,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44E81C; event special; host tests pass; device A/B pending
+_ZN19CEventCarUpsideDownC1EP8CVehicle,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44B16C; event car upside down; host tests pass; device A/B pending
+_ZN19CEventCarUpsideDownC2EP8CVehicle,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44B16C; event car upside down; host tests pass; device A/B pending
+_ZN19CEventCarUpsideDownD1Ev,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44B1A0; event car upside down; host tests pass; device A/B pending
+_ZN19CEventCarUpsideDownD2Ev,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44B1A0; event car upside down; host tests pass; device A/B pending
+_ZN19CEventCarUpsideDownD0Ev,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44B1C8; event car upside down; host tests pass; device A/B pending
+_ZNK19CEventCarUpsideDown10AffectsPedEP4CPed,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44B250; event car upside down; host tests pass; device A/B pending
+_ZNK19CEventCarUpsideDown12GetEventTypeEv,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44E9B4; event car upside down; host tests pass; device A/B pending
+_ZNK19CEventCarUpsideDown16GetEventPriorityEv,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44E9BC; event car upside down; host tests pass; device A/B pending
+_ZNK19CEventCarUpsideDown11GetLifeTimeEv,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44E9C4; event car upside down; host tests pass; device A/B pending
+_ZNK19CEventCarUpsideDown5CloneEv,reversed,source/game/Events/EventCarUpsideDown.cpp; arm64 disasm 0x44E9CC; event car upside down; host tests pass; device A/B pending

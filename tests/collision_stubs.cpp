@@ -6123,10 +6123,6 @@ extern "C" __attribute__((weak)) void* stub_cd__0(void*,void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_cd__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cd__1(void*,void*,void*,void*,void*,void*) asm("_ZN17CVehicleAnimGroup8GetGroupEi");
 extern "C" __attribute__((weak)) void* stub_cd__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cd__2(void*,void*,void*,void*,void*,void*) asm("_ZN19CEventCarUpsideDownC1EP8CVehicle");
-extern "C" __attribute__((weak)) void* stub_cd__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cd__3(void*,void*,void*,void*,void*,void*) asm("_ZN19CEventCarUpsideDownD1Ev");
-extern "C" __attribute__((weak)) void* stub_cd__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cd__4(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleHoldEntity8PlayAnimE11AnimationId12AssocGroupId");
 extern "C" __attribute__((weak)) void* stub_cd__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cd__7(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskUtilityLineUpPedWithCar10ProcessPedEP4CPedP8CVehicleP21CAnimBlendAssociation");
@@ -8502,3 +8498,7 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_ecopcar_ batch (not yet reversed).
 
 // Weak externals for stub_especial_ batch (not yet reversed).
+
+// Weak externals for stub_eupside_ batch (not yet reversed).
+
+// Weak externals for stub_eupside2_ batch (not yet reversed).
