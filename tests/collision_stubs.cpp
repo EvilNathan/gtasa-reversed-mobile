@@ -8494,3 +8494,5 @@ extern "C" __attribute__((weak)) void* stub_stareped__0(void*,void*,void*,void*,
 // Weak externals for stub_leanveh_ batch (not yet reversed).
 
 // Weak externals for stub_leanveh2_ batch (not yet reversed).
+
+// Weak externals for stub_gototimed_ batch (not yet reversed).
