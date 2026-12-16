@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Control/Curves.cpp
+    source/game/Vehicles/WaterCreature.cpp
+    source/game/Task/TaskUtilityLineUpPedWithCar.cpp
+    source/game/Task/TaskSimpleWaitUntilLeaderAreaCodesMatch.cpp
+    source/game/Task/TaskSimpleTogglePedThreatScanner.cpp
+    source/game/Task/TaskSimpleGoTo.cpp
+    source/game/Task/TaskComplexWanderProstitute.cpp
+    source/game/Task/TaskComplexGoToPointShooting.cpp
+    source/game/Task/TaskComplexFollowNodeRouteShooting.cpp
+    source/game/Task/TaskComplexDiveFromAttachedEntityAndGetUp.cpp
+    source/game/Task/TaskComplexBeStill.cpp
+    source/game/Task/TaskAllocatorKillOnFoot.cpp
     source/game/Task/TaskAllocator.cpp
     source/game/Renderer/Skidmarks.cpp
     source/game/Renderer/Scripted2dEffects.cpp
@@ -693,6 +705,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_curves tests/test_curves.cpp)
+    target_link_libraries(test_curves PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_curves COMMAND test_curves)
+    add_executable(test_water_creature tests/test_water_creature.cpp)
+    target_link_libraries(test_water_creature PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_water_creature COMMAND test_water_creature)
+    add_executable(test_task_utility_line_up_ped_with_car tests/test_task_utility_line_up_ped_with_car.cpp)
+    target_link_libraries(test_task_utility_line_up_ped_with_car PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_utility_line_up_ped_with_car COMMAND test_task_utility_line_up_ped_with_car)
+    add_executable(test_task_simple_wait_until_leader_area_codes_match tests/test_task_simple_wait_until_leader_area_codes_match.cpp)
+    target_link_libraries(test_task_simple_wait_until_leader_area_codes_match PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_wait_until_leader_area_codes_match COMMAND test_task_simple_wait_until_leader_area_codes_match)
+    add_executable(test_task_simple_toggle_ped_threat_scanner tests/test_task_simple_toggle_ped_threat_scanner.cpp)
+    target_link_libraries(test_task_simple_toggle_ped_threat_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_toggle_ped_threat_scanner COMMAND test_task_simple_toggle_ped_threat_scanner)
+    add_executable(test_task_simple_go_to tests/test_task_simple_go_to.cpp)
+    target_link_libraries(test_task_simple_go_to PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_go_to COMMAND test_task_simple_go_to)
+    add_executable(test_task_complex_wander_prostitute tests/test_task_complex_wander_prostitute.cpp)
+    target_link_libraries(test_task_complex_wander_prostitute PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_wander_prostitute COMMAND test_task_complex_wander_prostitute)
+    add_executable(test_task_complex_go_to_point_shooting tests/test_task_complex_go_to_point_shooting.cpp)
+    target_link_libraries(test_task_complex_go_to_point_shooting PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_go_to_point_shooting COMMAND test_task_complex_go_to_point_shooting)
+    add_executable(test_task_complex_follow_node_route_shooting tests/test_task_complex_follow_node_route_shooting.cpp)
+    target_link_libraries(test_task_complex_follow_node_route_shooting PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_follow_node_route_shooting COMMAND test_task_complex_follow_node_route_shooting)
+    add_executable(test_task_complex_dive_from_attached_entity_and_get_up tests/test_task_complex_dive_from_attached_entity_and_get_up.cpp)
+    target_link_libraries(test_task_complex_dive_from_attached_entity_and_get_up PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_dive_from_attached_entity_and_get_up COMMAND test_task_complex_dive_from_attached_entity_and_get_up)
+    add_executable(test_task_complex_be_still tests/test_task_complex_be_still.cpp)
+    target_link_libraries(test_task_complex_be_still PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_be_still COMMAND test_task_complex_be_still)
+    add_executable(test_task_allocator_kill_on_foot tests/test_task_allocator_kill_on_foot.cpp)
+    target_link_libraries(test_task_allocator_kill_on_foot PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_allocator_kill_on_foot COMMAND test_task_allocator_kill_on_foot)
     add_executable(test_task_allocator tests/test_task_allocator.cpp)
     target_link_libraries(test_task_allocator PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_allocator COMMAND test_task_allocator)
