@@ -3305,8 +3305,6 @@ WEAK void* stub_evh_84(void*, void*, void*, void*, void*, void*) asm("_ZN23CTask
 WEAK void* stub_evh_84(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_85(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskComplexUseSequenceC1Ei"); // CTaskComplexUseSequence::CTaskComplexUseSequence(int)
 WEAK void* stub_evh_85(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_evh_86(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskSimplePlayerOnFireC1Ev"); // CTaskSimplePlayerOnFire::CTaskSimplePlayerOnFire()
-WEAK void* stub_evh_86(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_87(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskSimpleRunTimedAnimC2E12AssocGroupId11AnimationIdffiiPKcb"); // CTaskSimpleRunTimedAnim::CTaskSimpleRunTimedAnim(AssocGroupId, AnimationId, float, float, int, int, char const*, bool)
 WEAK void* stub_evh_87(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_evh_88(void*, void*, void*, void*, void*, void*) asm("_ZN24CTaskComplexFallAndGetUpC1E11AnimationId12AssocGroupIdi"); // CTaskComplexFallAndGetUp::CTaskComplexFallAndGetUp(AnimationId, AssocGroupId, int)
@@ -8504,3 +8502,5 @@ extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,
 // Weak externals for stub_usescrattr_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_usescrattr__0(void*,void*,void*,void*,void*,void*) asm("_ZN18CScripted2dEffects24ms_effectSequenceTaskIDsE");
 extern "C" __attribute__((weak)) void* stub_usescrattr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_ponfire_ batch (not yet reversed).

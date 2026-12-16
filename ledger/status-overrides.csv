@@ -10878,3 +10878,13 @@ _ZN32CTaskComplexUseScriptedAttractor18CreateFirstSubTaskEP4CPed,reversed,source
 _ZN32CTaskComplexUseScriptedAttractor14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexUseScriptedAttractor.cpp; arm64 disasm 0x5F63C0; use scripted attractor; host tests pass; device A/B pending
 _ZNK32CTaskComplexUseScriptedAttractor5CloneEv,reversed,source/game/Task/TaskComplexUseScriptedAttractor.cpp; arm64 disasm 0x5FC7B0; use scripted attractor; host tests pass; device A/B pending
 _ZNK32CTaskComplexUseScriptedAttractor11GetTaskTypeEv,reversed,source/game/Task/TaskComplexUseScriptedAttractor.cpp; arm64 disasm 0x5FC7F8; use scripted attractor; host tests pass; device A/B pending
+_ZN23CTaskSimplePlayerOnFireC1Ev,reversed,source/game/Task/TaskSimplePlayerOnFire.cpp; arm64 disasm 0x5F67E0; player on fire; host tests pass; device A/B pending
+_ZN23CTaskSimplePlayerOnFireC2Ev,reversed,source/game/Task/TaskSimplePlayerOnFire.cpp; arm64 disasm 0x5F67E0; player on fire; host tests pass; device A/B pending
+_ZN23CTaskSimplePlayerOnFireD1Ev,reversed,source/game/Task/TaskSimplePlayerOnFire.cpp; arm64 disasm 0x5F681C; player on fire; host tests pass; device A/B pending
+_ZN23CTaskSimplePlayerOnFireD2Ev,reversed,source/game/Task/TaskSimplePlayerOnFire.cpp; arm64 disasm 0x5F681C; player on fire; host tests pass; device A/B pending
+_ZN23CTaskSimplePlayerOnFireD0Ev,reversed,source/game/Task/TaskSimplePlayerOnFire.cpp; arm64 disasm 0x5F6820; player on fire; host tests pass; device A/B pending
+_ZN23CTaskSimplePlayerOnFire10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimplePlayerOnFire.cpp; arm64 disasm 0x5F6844; player on fire; host tests pass; device A/B pending
+_ZNK23CTaskSimplePlayerOnFire5CloneEv,reversed,source/game/Task/TaskSimplePlayerOnFire.cpp; arm64 disasm 0x5FC8EC; player on fire; host tests pass; device A/B pending
+_ZNK23CTaskSimplePlayerOnFire11GetTaskTypeEv,reversed,source/game/Task/TaskSimplePlayerOnFire.cpp; arm64 disasm 0x5FC934; player on fire; host tests pass; device A/B pending
+_ZN23CTaskSimplePlayerOnFire13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimplePlayerOnFire.cpp; arm64 disasm 0x5FC93C; player on fire; host tests pass; device A/B pending
+_ZN23CTaskSimplePlayerOnFire9SerializeEv,reversed,source/game/Task/TaskSimplePlayerOnFire.cpp; arm64 disasm 0x5FC944; player on fire; host tests pass; device A/B pending
