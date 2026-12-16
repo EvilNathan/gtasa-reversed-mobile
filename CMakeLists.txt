@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskInteriorGoToInfo.cpp
     source/game/Task/TaskInteriorShopKeeper.cpp
     source/game/Task/TaskComplexGoToPointAndStandStillTimed.cpp
     source/game/Task/TaskLeanOnVehicle.cpp
@@ -550,6 +551,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_interior_go_to_info tests/test_task_interior_go_to_info.cpp)
+    target_link_libraries(test_task_interior_go_to_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_interior_go_to_info COMMAND test_task_interior_go_to_info)
     add_executable(test_task_interior_shop_keeper tests/test_task_interior_shop_keeper.cpp)
     target_link_libraries(test_task_interior_shop_keeper PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_interior_shop_keeper COMMAND test_task_interior_shop_keeper)

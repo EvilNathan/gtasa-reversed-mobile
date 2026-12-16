@@ -8496,3 +8496,7 @@ extern "C" __attribute__((weak)) void* stub_stareped__0(void*,void*,void*,void*,
 // Weak externals for stub_gototimed_ batch (not yet reversed).
 
 // Weak externals for stub_shopkeeper_ batch (not yet reversed).
+
+// Weak externals for stub_intgoto_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_intgoto__0(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexFollowNodeRoute20ms_fSlowDownDistanceE");
+extern "C" __attribute__((weak)) void* stub_intgoto__0(void*,void*,void*,void*,void*,void*) { return nullptr; }

@@ -11008,3 +11008,13 @@ _ZN23CTaskInteriorShopKeeper17CreateNextSubTaskEP4CPed,reversed,source/game/Task
 _ZN23CTaskInteriorShopKeeper18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskInteriorShopKeeper.cpp; arm64 disasm 0x641500; interior shop keeper; host tests pass; device A/B pending
 _ZN23CTaskInteriorShopKeeper14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskInteriorShopKeeper.cpp; arm64 disasm 0x6415A8; interior shop keeper; host tests pass; device A/B pending
 _ZNK23CTaskInteriorShopKeeper11GetTaskTypeEv,reversed,source/game/Task/TaskInteriorShopKeeper.cpp; arm64 disasm 0x64387C; interior shop keeper; host tests pass; device A/B pending
+_ZN21CTaskInteriorGoToInfoC1EP14InteriorInfo_tP10Interior_ch,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x6415F8; interior goto info; host tests pass; device A/B pending
+_ZN21CTaskInteriorGoToInfoC2EP14InteriorInfo_tP10Interior_ch,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x6415F8; interior goto info; host tests pass; device A/B pending
+_ZN21CTaskInteriorGoToInfoD1Ev,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x641644; interior goto info; host tests pass; device A/B pending
+_ZN21CTaskInteriorGoToInfoD2Ev,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x641644; interior goto info; host tests pass; device A/B pending
+_ZN21CTaskInteriorGoToInfoD0Ev,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x641648; interior goto info; host tests pass; device A/B pending
+_ZNK21CTaskInteriorGoToInfo5CloneEv,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x64166C; interior goto info; host tests pass; device A/B pending
+_ZN21CTaskInteriorGoToInfo17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x6416C4; interior goto info; host tests pass; device A/B pending
+_ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x64181C; interior goto info; host tests pass; device A/B pending
+_ZN21CTaskInteriorGoToInfo14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x6419DC; interior goto info; host tests pass; device A/B pending
+_ZNK21CTaskInteriorGoToInfo11GetTaskTypeEv,reversed,source/game/Task/TaskInteriorGoToInfo.cpp; arm64 disasm 0x643884; interior goto info; host tests pass; device A/B pending
