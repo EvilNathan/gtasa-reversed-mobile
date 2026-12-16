@@ -13,6 +13,11 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/BaIntoGl.cpp
+    source/game/Renderer/ImRasCnv.cpp
+    source/game/HUD/MobileMenuImplFree.cpp
+    source/game/Renderer/RpLight.cpp
+    source/game/Renderer/MultiTex.cpp
     source/game/Renderer/RwCamera.cpp
     source/game/Renderer/EmuRenderTarget.cpp
     source/game/Renderer/EmuLighting.cpp
@@ -1091,6 +1096,21 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ba_into_gl tests/test_ba_into_gl.cpp)
+    target_link_libraries(test_ba_into_gl PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ba_into_gl COMMAND test_ba_into_gl)
+    add_executable(test_im_ras_cnv tests/test_im_ras_cnv.cpp)
+    target_link_libraries(test_im_ras_cnv PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_im_ras_cnv COMMAND test_im_ras_cnv)
+    add_executable(test_mobile_menu_impl_free tests/test_mobile_menu_impl_free.cpp)
+    target_link_libraries(test_mobile_menu_impl_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mobile_menu_impl_free COMMAND test_mobile_menu_impl_free)
+    add_executable(test_rp_light tests/test_rp_light.cpp)
+    target_link_libraries(test_rp_light PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rp_light COMMAND test_rp_light)
+    add_executable(test_multi_tex tests/test_multi_tex.cpp)
+    target_link_libraries(test_multi_tex PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_multi_tex COMMAND test_multi_tex)
     add_executable(test_rw_camera tests/test_rw_camera.cpp)
     target_link_libraries(test_rw_camera PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rw_camera COMMAND test_rw_camera)
