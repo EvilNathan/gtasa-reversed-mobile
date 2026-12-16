@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleCarWaitToSlowDown.cpp
     source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp
     source/game/Task/TaskSimpleClearLookAt.cpp
     source/game/Task/TaskSimpleIKPointArm.cpp
@@ -541,6 +542,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_car_wait_to_slow_down tests/test_task_simple_car_wait_to_slow_down.cpp)
+    target_link_libraries(test_task_simple_car_wait_to_slow_down PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_car_wait_to_slow_down COMMAND test_task_simple_car_wait_to_slow_down)
     add_executable(test_task_simple_wait_until_area_codes_match tests/test_task_simple_wait_until_area_codes_match.cpp)
     target_link_libraries(test_task_simple_wait_until_area_codes_match PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_wait_until_area_codes_match COMMAND test_task_simple_wait_until_area_codes_match)
