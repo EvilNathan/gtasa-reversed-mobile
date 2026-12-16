@@ -10986,3 +10986,5 @@ _ZN18CTaskLeanOnVehicle13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Tas
 _ZN18CTaskLeanOnVehicle10ProcessPedEP4CPed,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62EFC4; lean on vehicle; host tests pass; device A/B pending
 _ZN18CTaskLeanOnVehicle12FinishAnimCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62F1A4; lean on vehicle; host tests pass; device A/B pending
 _ZNK18CTaskLeanOnVehicle11GetTaskTypeEv,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x631348; lean on vehicle; host tests pass; device A/B pending
+_ZN18CTaskLeanOnVehicleC1EP7CEntityih,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62ED8C; lean ctor uint8 signature; host tests pass; device A/B pending
+_ZN18CTaskLeanOnVehicleC2EP7CEntityih,reversed,source/game/Task/TaskLeanOnVehicle.cpp; arm64 disasm 0x62ED8C; lean ctor uint8 signature; host tests pass; device A/B pending

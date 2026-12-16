@@ -53,7 +53,7 @@ constexpr int32 kAnimCarLeanOut = 305;
 
 CTaskLeanOnVehicle::CTaskLeanOnVehicle(CEntity* entity,
                                        int32 duration,
-                                       bool doInstantly)
+                                       uint8 doInstantly)
     : m_pEntity(entity), m_duration(duration),
       m_doInstantly(doInstantly), m_pAnim(nullptr),
       m_prevAnimId(-1), m_taskFinished(false),

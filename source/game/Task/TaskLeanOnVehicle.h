@@ -60,7 +60,7 @@ public:
     // m_pAnim=nullptr, m_prevAnimId=-1, timer zeroed,
     // finished/aborting/aborted false (TERAMATI).
     CTaskLeanOnVehicle(CEntity* entity, int32 duration,
-                       bool doInstantly); // 0x62ED8C (C1/C2)
+                       uint8 doInstantly); // 0x62ED8C (C1/C2)
     // Cleans up the entity reference, then puts the anim on
     // the default delete callback (both only when set,
     // TERAMATI; m_pAnim is not nulled).
