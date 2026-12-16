@@ -13,6 +13,15 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/PalQuant.cpp
+    source/game/Core/CameraFree.cpp
+    source/game/Renderer/TxdLoadFree.cpp
+    source/game/Core/FileLoaderFree.cpp
+    source/game/Core/CheatFree.cpp
+    source/game/Renderer/NativePipe.cpp
+    source/game/Renderer/RpSector.cpp
+    source/game/Renderer/RQES2Buffer.cpp
+    source/game/Renderer/RwTkReg.cpp
     source/game/Renderer/RwIm3D.cpp
     source/game/Renderer/SkinMBR.cpp
     source/game/Renderer/Effect2dFree.cpp
@@ -1122,6 +1131,33 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_pal_quant tests/test_pal_quant.cpp)
+    target_link_libraries(test_pal_quant PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_pal_quant COMMAND test_pal_quant)
+    add_executable(test_camera_free tests/test_camera_free.cpp)
+    target_link_libraries(test_camera_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_camera_free COMMAND test_camera_free)
+    add_executable(test_txd_load_free tests/test_txd_load_free.cpp)
+    target_link_libraries(test_txd_load_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_txd_load_free COMMAND test_txd_load_free)
+    add_executable(test_file_loader_free tests/test_file_loader_free.cpp)
+    target_link_libraries(test_file_loader_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_file_loader_free COMMAND test_file_loader_free)
+    add_executable(test_cheat_free tests/test_cheat_free.cpp)
+    target_link_libraries(test_cheat_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_cheat_free COMMAND test_cheat_free)
+    add_executable(test_native_pipe tests/test_native_pipe.cpp)
+    target_link_libraries(test_native_pipe PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_native_pipe COMMAND test_native_pipe)
+    add_executable(test_rp_sector tests/test_rp_sector.cpp)
+    target_link_libraries(test_rp_sector PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rp_sector COMMAND test_rp_sector)
+    add_executable(test_rq_es2_buffer tests/test_rq_es2_buffer.cpp)
+    target_link_libraries(test_rq_es2_buffer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_es2_buffer COMMAND test_rq_es2_buffer)
+    add_executable(test_rw_tk_reg tests/test_rw_tk_reg.cpp)
+    target_link_libraries(test_rw_tk_reg PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_tk_reg COMMAND test_rw_tk_reg)
     add_executable(test_rw_im3d tests/test_rw_im3d.cpp)
     target_link_libraries(test_rw_im3d PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rw_im3d COMMAND test_rw_im3d)
