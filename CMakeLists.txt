@@ -13,6 +13,13 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RwList.cpp
+    source/game/Renderer/DXTTextureSwizzler.cpp
+    source/game/Core/SaveGameOverlay.cpp
+    source/game/Renderer/OpenGLLights.cpp
+    source/game/Renderer/RwMemory.cpp
+    source/game/Renderer/RwBinary.cpp
+    source/game/Renderer/ImplEnvMap.cpp
     source/game/Core/CdStreamOsw.cpp
     source/game/Renderer/ImplArrays.cpp
     source/game/Renderer/RwRenderState.cpp
@@ -1107,6 +1114,27 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rw_list tests/test_rw_list.cpp)
+    target_link_libraries(test_rw_list PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_list COMMAND test_rw_list)
+    add_executable(test_dxt_texture_swizzler tests/test_dxt_texture_swizzler.cpp)
+    target_link_libraries(test_dxt_texture_swizzler PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_dxt_texture_swizzler COMMAND test_dxt_texture_swizzler)
+    add_executable(test_save_game_overlay tests/test_save_game_overlay.cpp)
+    target_link_libraries(test_save_game_overlay PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_save_game_overlay COMMAND test_save_game_overlay)
+    add_executable(test_opengl_lights tests/test_opengl_lights.cpp)
+    target_link_libraries(test_opengl_lights PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_opengl_lights COMMAND test_opengl_lights)
+    add_executable(test_rw_memory tests/test_rw_memory.cpp)
+    target_link_libraries(test_rw_memory PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_memory COMMAND test_rw_memory)
+    add_executable(test_rw_binary tests/test_rw_binary.cpp)
+    target_link_libraries(test_rw_binary PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_binary COMMAND test_rw_binary)
+    add_executable(test_impl_env_map tests/test_impl_env_map.cpp)
+    target_link_libraries(test_impl_env_map PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_impl_env_map COMMAND test_impl_env_map)
     add_executable(test_cd_stream_osw tests/test_cd_stream_osw.cpp)
     target_link_libraries(test_cd_stream_osw PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_cd_stream_osw COMMAND test_cd_stream_osw)
