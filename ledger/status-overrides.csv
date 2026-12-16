@@ -10678,3 +10678,13 @@ _ZNK16CEventSoundQuiet15GetSourceEntityEv,reversed,source/game/Events/EventSound
 _ZNK16CEventSoundQuiet18GetLocalSoundLevelEv,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F760; event sound quiet type62; host tests pass; device A/B pending
 _ZNK16CEventSoundQuiet27CanBeInterruptedBySameEventEv,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F768; event sound quiet type62; host tests pass; device A/B pending
 _ZNK16CEventSoundQuiet13CloneEditableEv,reversed,source/game/Events/EventSoundQuiet.cpp; arm64 disasm 0x59F770; event sound quiet type62; host tests pass; device A/B pending
+_ZN15CPedClothesDescC1Ev,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x5409FC; ped clothes desc no bounds check; host tests pass; device A/B pending
+_ZN15CPedClothesDescC2Ev,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x5409FC; ped clothes desc no bounds check; host tests pass; device A/B pending
+_ZN15CPedClothesDesc10InitialiseEv,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540A08; ped clothes desc no bounds check; host tests pass; device A/B pending
+_ZN15CPedClothesDesc18SetTextureAndModelEjji,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540A24; ped clothes desc no bounds check; host tests pass; device A/B pending
+_ZN15CPedClothesDesc18SetTextureAndModelEPKcS1_i,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540A88; ped clothes desc no bounds check; host tests pass; device A/B pending
+_ZN15CPedClothesDesc8SetModelEji,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540B28; ped clothes desc no bounds check; host tests pass; device A/B pending
+_ZN15CPedClothesDesc8SetModelEPKci,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540B30; ped clothes desc no bounds check; host tests pass; device A/B pending
+_ZN15CPedClothesDesc21GetIsWearingBalaclavaEv,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540B68; ped clothes desc no bounds check; host tests pass; device A/B pending
+_ZN15CPedClothesDesc20HasVisibleNewHairCutEi,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540B98; ped clothes desc no bounds check; host tests pass; device A/B pending
+_ZN15CPedClothesDesc16HasVisibleTattooEv,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540C24; ped clothes desc no bounds check; host tests pass; device A/B pending

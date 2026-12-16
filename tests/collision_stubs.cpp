@@ -5055,8 +5055,6 @@ extern "C" __attribute__((weak)) void* stub_gw_8(void*,void*,void*,void*,void*,v
 // Weak externals for stub_shop batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_shop_0(void*,void*,void*,void*,void*,void*) asm("_ZN11CWeaponInfo14FindWeaponTypeEPKc");
 extern "C" __attribute__((weak)) void* stub_shop_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_shop_1(void*,void*,void*,void*,void*,void*) asm("_ZN15CPedClothesDesc18SetTextureAndModelEjji");
-extern "C" __attribute__((weak)) void* stub_shop_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_shop batch (not yet reversed).
 
@@ -5651,10 +5649,6 @@ extern "C" __attribute__((weak)) void* stub_cloth__45(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_cloth__45(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cloth__46(void*,void*,void*,void*,void*,void*) asm("_ZN12COctTreeBase6InsertEhhh");
 extern "C" __attribute__((weak)) void* stub_cloth__46(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cloth__47(void*,void*,void*,void*,void*,void*) asm("_ZN15CPedClothesDesc8SetModelEPKci");
-extern "C" __attribute__((weak)) void* stub_cloth__47(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_cloth__48(void*,void*,void*,void*,void*,void*) asm("_ZN15CPedClothesDesc8SetModelEji");
-extern "C" __attribute__((weak)) void* stub_cloth__48(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cloth__53(void*,void*,void*,void*,void*,void*) asm("_ZN8COctTree12ShutdownPoolEv");
 extern "C" __attribute__((weak)) void* stub_cloth__53(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_cloth__54(void*,void*,void*,void*,void*,void*) asm("_ZN8COctTree17FindNearestColourEhhh");
@@ -8504,3 +8498,5 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_epwfire_ batch (not yet reversed).
 
 // Weak externals for stub_esquiet_ batch (not yet reversed).
+
+// Weak externals for stub_pclothes_ batch (not yet reversed).

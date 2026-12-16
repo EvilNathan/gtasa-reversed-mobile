@@ -10962,17 +10962,17 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x5409D4,4,_ZN11CProjectileD1Ev,CProjectile::~CProjectile(),CProjectile,Entity/Physics,game,unmapped,,Objects/Projectile.cpp,
 0x5409D4,4,_ZN11CProjectileD2Ev,CProjectile::~CProjectile(),CProjectile,Entity/Physics,game,unmapped,,Objects/Projectile.cpp,
 0x5409D8,36,_ZN11CProjectileD0Ev,CProjectile::~CProjectile(),CProjectile,Entity/Physics,game,unmapped,,Objects/Projectile.cpp,
-0x5409FC,12,_ZN15CPedClothesDescC1Ev,CPedClothesDesc::CPedClothesDesc(),CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x5409FC,12,_ZN15CPedClothesDescC2Ev,CPedClothesDesc::CPedClothesDesc(),CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x540A08,28,_ZN15CPedClothesDesc10InitialiseEv,CPedClothesDesc::Initialise(),CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x540A24,68,_ZN15CPedClothesDesc18SetTextureAndModelEjji,"CPedClothesDesc::SetTextureAndModel(unsigned int, unsigned int, int)",CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
+0x5409FC,12,_ZN15CPedClothesDescC1Ev,CPedClothesDesc::CPedClothesDesc(),CPedClothesDesc,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x5409FC; ped clothes desc no bounds check; host tests pass; device A/B pending
+0x5409FC,12,_ZN15CPedClothesDescC2Ev,CPedClothesDesc::CPedClothesDesc(),CPedClothesDesc,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x5409FC; ped clothes desc no bounds check; host tests pass; device A/B pending
+0x540A08,28,_ZN15CPedClothesDesc10InitialiseEv,CPedClothesDesc::Initialise(),CPedClothesDesc,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540A08; ped clothes desc no bounds check; host tests pass; device A/B pending
+0x540A24,68,_ZN15CPedClothesDesc18SetTextureAndModelEjji,"CPedClothesDesc::SetTextureAndModel(unsigned int, unsigned int, int)",CPedClothesDesc,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540A24; ped clothes desc no bounds check; host tests pass; device A/B pending
 0x540A68,32,_ZN8CClothes20GetTextureDependencyEi,CClothes::GetTextureDependency(int),CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x540A68; Clothes quirks per worker report; host tests pass; device A/B pending
-0x540A88,160,_ZN15CPedClothesDesc18SetTextureAndModelEPKcS1_i,"CPedClothesDesc::SetTextureAndModel(char const*, char const*, int)",CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x540B28,8,_ZN15CPedClothesDesc8SetModelEji,"CPedClothesDesc::SetModel(unsigned int, int)",CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x540B30,56,_ZN15CPedClothesDesc8SetModelEPKci,"CPedClothesDesc::SetModel(char const*, int)",CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x540B68,48,_ZN15CPedClothesDesc21GetIsWearingBalaclavaEv,CPedClothesDesc::GetIsWearingBalaclava(),CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x540B98,140,_ZN15CPedClothesDesc20HasVisibleNewHairCutEi,CPedClothesDesc::HasVisibleNewHairCut(int),CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
-0x540C24,144,_ZN15CPedClothesDesc16HasVisibleTattooEv,CPedClothesDesc::HasVisibleTattoo(),CPedClothesDesc,Ped,game,unmapped,,Clothes/clothes.cpp,
+0x540A88,160,_ZN15CPedClothesDesc18SetTextureAndModelEPKcS1_i,"CPedClothesDesc::SetTextureAndModel(char const*, char const*, int)",CPedClothesDesc,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540A88; ped clothes desc no bounds check; host tests pass; device A/B pending
+0x540B28,8,_ZN15CPedClothesDesc8SetModelEji,"CPedClothesDesc::SetModel(unsigned int, int)",CPedClothesDesc,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540B28; ped clothes desc no bounds check; host tests pass; device A/B pending
+0x540B30,56,_ZN15CPedClothesDesc8SetModelEPKci,"CPedClothesDesc::SetModel(char const*, int)",CPedClothesDesc,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540B30; ped clothes desc no bounds check; host tests pass; device A/B pending
+0x540B68,48,_ZN15CPedClothesDesc21GetIsWearingBalaclavaEv,CPedClothesDesc::GetIsWearingBalaclava(),CPedClothesDesc,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540B68; ped clothes desc no bounds check; host tests pass; device A/B pending
+0x540B98,140,_ZN15CPedClothesDesc20HasVisibleNewHairCutEi,CPedClothesDesc::HasVisibleNewHairCut(int),CPedClothesDesc,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540B98; ped clothes desc no bounds check; host tests pass; device A/B pending
+0x540C24,144,_ZN15CPedClothesDesc16HasVisibleTattooEv,CPedClothesDesc::HasVisibleTattoo(),CPedClothesDesc,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540C24; ped clothes desc no bounds check; host tests pass; device A/B pending
 0x540CB4,40,_Z10SetFatStatf,SetFatStat(float),,Ped,game,unmapped,,Clothes/clothes.cpp,
 0x540CDC,232,_ZN8CClothes13RebuildPlayerEP10CPlayerPedb,"CClothes::RebuildPlayer(CPlayerPed*, bool)",CClothes,Ped,game,reversed,,Clothes/clothes.cpp,source/game/Peds/Clothes.cpp; arm64 disasm 0x540CDC; Clothes quirks per worker report; host tests pass; device A/B pending
 0x540DC4,40,_Z13SetMuscleStatf,SetMuscleStat(float),,Ped,game,unmapped,,Clothes/clothes.cpp,
