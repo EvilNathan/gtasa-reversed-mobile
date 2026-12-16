@@ -11820,16 +11820,16 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x593F9C,4,_ZN12CCivilianPedD2Ev,CCivilianPed::~CCivilianPed(),CCivilianPed,Ped,game,unmapped,,Peds/CivilianPed.cpp,
 0x593FA0,36,_ZN12CCivilianPedD0Ev,CCivilianPed::~CCivilianPed(),CCivilianPed,Ped,game,unmapped,,Peds/CivilianPed.cpp,
 0x593FC4,96,_ZN12CCivilianPed14ProcessControlEv,CCivilianPed::ProcessControl(),CCivilianPed,Ped,game,unmapped,,Peds/CivilianPed.cpp,
-0x594024,452,_ZN7CCopPedC1E8eCopType,CCopPed::CCopPed(eCopType),CCopPed,Ped,game,unmapped,,Peds/CopPed.cpp,
-0x594024,452,_ZN7CCopPedC2E8eCopType,CCopPed::CCopPed(eCopType),CCopPed,Ped,game,unmapped,,Peds/CopPed.cpp,
-0x5941E8,100,_ZN7CCopPedD1Ev,CCopPed::~CCopPed(),CCopPed,Ped,game,unmapped,,Peds/CopPed.cpp,
-0x5941E8,100,_ZN7CCopPedD2Ev,CCopPed::~CCopPed(),CCopPed,Ped,game,unmapped,,Peds/CopPed.cpp,
-0x59424C,428,_ZN7CCopPed20ClearCriminalsToKillEv,CCopPed::ClearCriminalsToKill(),CCopPed,Ped,game,unmapped,,Peds/CopPed.cpp,
-0x5943F8,108,_ZN7CCopPedD0Ev,CCopPed::~CCopPed(),CCopPed,Ped,game,unmapped,,Peds/CopPed.cpp,
-0x594464,404,_ZN7CCopPed14ProcessControlEv,CCopPed::ProcessControl(),CCopPed,Ped,game,unmapped,,Peds/CopPed.cpp,
-0x5945F8,80,_ZN7CCopPed10SetPartnerEPS_,CCopPed::SetPartner(CCopPed*),CCopPed,Ped,game,unmapped,,Peds/CopPed.cpp,
-0x594648,672,_ZN7CCopPed17AddCriminalToKillEP4CPed,CCopPed::AddCriminalToKill(CPed*),CCopPed,Ped,game,unmapped,,Peds/CopPed.cpp,
-0x5948E8,52,_ZN7CCopPed20RemoveCriminalToKillEP4CPedi,"CCopPed::RemoveCriminalToKill(CPed*, int)",CCopPed,Ped,game,unmapped,,Peds/CopPed.cpp,
+0x594024,452,_ZN7CCopPedC1E8eCopType,CCopPed::CCopPed(eCopType),CCopPed,Ped,game,reversed,,Peds/CopPed.cpp,source/game/Peds/CopPed.cpp; arm64 disasm 0x594024; cop ped; host tests pass; device A/B pending
+0x594024,452,_ZN7CCopPedC2E8eCopType,CCopPed::CCopPed(eCopType),CCopPed,Ped,game,reversed,,Peds/CopPed.cpp,source/game/Peds/CopPed.cpp; arm64 disasm 0x594024; cop ped; host tests pass; device A/B pending
+0x5941E8,100,_ZN7CCopPedD1Ev,CCopPed::~CCopPed(),CCopPed,Ped,game,reversed,,Peds/CopPed.cpp,source/game/Peds/CopPed.cpp; arm64 disasm 0x5941E8; cop ped; host tests pass; device A/B pending
+0x5941E8,100,_ZN7CCopPedD2Ev,CCopPed::~CCopPed(),CCopPed,Ped,game,reversed,,Peds/CopPed.cpp,source/game/Peds/CopPed.cpp; arm64 disasm 0x5941E8; cop ped; host tests pass; device A/B pending
+0x59424C,428,_ZN7CCopPed20ClearCriminalsToKillEv,CCopPed::ClearCriminalsToKill(),CCopPed,Ped,game,reversed,,Peds/CopPed.cpp,source/game/Peds/CopPed.cpp; arm64 disasm 0x59424C; cop ped; host tests pass; device A/B pending
+0x5943F8,108,_ZN7CCopPedD0Ev,CCopPed::~CCopPed(),CCopPed,Ped,game,reversed,,Peds/CopPed.cpp,source/game/Peds/CopPed.cpp; arm64 disasm 0x5943F8; cop ped; host tests pass; device A/B pending
+0x594464,404,_ZN7CCopPed14ProcessControlEv,CCopPed::ProcessControl(),CCopPed,Ped,game,reversed,,Peds/CopPed.cpp,source/game/Peds/CopPed.cpp; arm64 disasm 0x594464; cop ped; host tests pass; device A/B pending
+0x5945F8,80,_ZN7CCopPed10SetPartnerEPS_,CCopPed::SetPartner(CCopPed*),CCopPed,Ped,game,reversed,,Peds/CopPed.cpp,source/game/Peds/CopPed.cpp; arm64 disasm 0x5945F8; cop ped; host tests pass; device A/B pending
+0x594648,672,_ZN7CCopPed17AddCriminalToKillEP4CPed,CCopPed::AddCriminalToKill(CPed*),CCopPed,Ped,game,reversed,,Peds/CopPed.cpp,source/game/Peds/CopPed.cpp; arm64 disasm 0x594648; cop ped; host tests pass; device A/B pending
+0x5948E8,52,_ZN7CCopPed20RemoveCriminalToKillEP4CPedi,"CCopPed::RemoveCriminalToKill(CPed*, int)",CCopPed,Ped,game,reversed,,Peds/CopPed.cpp,source/game/Peds/CopPed.cpp; arm64 disasm 0x5948E8; cop ped; host tests pass; device A/B pending
 0x59491C,48,_ZN9CDummyPedC1Ev,CDummyPed::CDummyPed(),CDummyPed,Ped,game,unmapped,,Peds/DummyPed.cpp,
 0x59491C,48,_ZN9CDummyPedC2Ev,CDummyPed::CDummyPed(),CDummyPed,Ped,game,unmapped,,Peds/DummyPed.cpp,
 0x59494C,4,_ZN9CDummyPedD1Ev,CDummyPed::~CDummyPed(),CDummyPed,Ped,game,unmapped,,Peds/DummyPed.cpp,

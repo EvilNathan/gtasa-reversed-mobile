@@ -10708,3 +10708,13 @@ _ZN27CTaskComplexCarDriveMissionD2Ev,reversed,source/game/Task/TaskComplexCarDri
 _ZNK27CTaskComplexCarDriveMission5CloneEv,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x60BF9C; car drive mission type724; host tests pass; device A/B pending
 _ZNK27CTaskComplexCarDriveMission11GetTaskTypeEv,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x60C054; car drive mission type724; host tests pass; device A/B pending
 _ZN27CTaskComplexCarDriveMission9SerializeEv,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x60C05C; car drive mission type724; host tests pass; device A/B pending
+_ZN7CCopPedC1E8eCopType,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x594024; cop ped; host tests pass; device A/B pending
+_ZN7CCopPedC2E8eCopType,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x594024; cop ped; host tests pass; device A/B pending
+_ZN7CCopPedD1Ev,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x5941E8; cop ped; host tests pass; device A/B pending
+_ZN7CCopPedD2Ev,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x5941E8; cop ped; host tests pass; device A/B pending
+_ZN7CCopPed20ClearCriminalsToKillEv,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x59424C; cop ped; host tests pass; device A/B pending
+_ZN7CCopPedD0Ev,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x5943F8; cop ped; host tests pass; device A/B pending
+_ZN7CCopPed14ProcessControlEv,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x594464; cop ped; host tests pass; device A/B pending
+_ZN7CCopPed10SetPartnerEPS_,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x5945F8; cop ped; host tests pass; device A/B pending
+_ZN7CCopPed17AddCriminalToKillEP4CPed,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x594648; cop ped; host tests pass; device A/B pending
+_ZN7CCopPed20RemoveCriminalToKillEP4CPedi,reversed,source/game/Peds/CopPed.cpp; arm64 disasm 0x5948E8; cop ped; host tests pass; device A/B pending
