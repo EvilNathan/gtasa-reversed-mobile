@@ -7859,8 +7859,6 @@ extern "C" __attribute__((weak)) void* stub_tsk__30(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_tsk__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__31(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexOpenPassengerDoor10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__31(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__33(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskSimpleSetStayInSamePlaceC1Eb");
-extern "C" __attribute__((weak)) void* stub_tsk__33(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__35(void*,void*,void*,void*,void*,void*) asm("_ZN31CTaskComplexEnterCarAsPassenger10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__35(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__36(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskComplexEnterCarAsDriverTimed8ms_iTimeE");
@@ -8494,3 +8492,5 @@ extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,
 // Weak externals for stub_kboat_ batch (not yet reversed).
 
 // Weak externals for stub_standstill_ batch (not yet reversed).
+
+// Weak externals for stub_stayplace_ batch (not yet reversed).

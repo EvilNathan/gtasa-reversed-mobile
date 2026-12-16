@@ -10768,3 +10768,13 @@ _ZN21CTaskSimpleStandStill13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/
 _ZNK21CTaskSimpleStandStill5CloneEv,reversed,source/game/Task/TaskSimpleStandStill.cpp; arm64 disasm 0x5FA340; stand still; host tests pass; device A/B pending
 _ZNK21CTaskSimpleStandStill11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleStandStill.cpp; arm64 disasm 0x5FA3A8; stand still; host tests pass; device A/B pending
 _ZN21CTaskSimpleStandStill9SerializeEv,reversed,source/game/Task/TaskSimpleStandStill.cpp; arm64 disasm 0x5FA3B0; stand still; host tests pass; device A/B pending
+_ZN29CTaskSimpleSetStayInSamePlaceC1Eb,reversed,source/game/Task/TaskSimpleSetStayInSamePlace.cpp; arm64 disasm 0x5EF90C; set stay in same place; host tests pass; device A/B pending
+_ZN29CTaskSimpleSetStayInSamePlaceC2Eb,reversed,source/game/Task/TaskSimpleSetStayInSamePlace.cpp; arm64 disasm 0x5EF90C; set stay in same place; host tests pass; device A/B pending
+_ZN29CTaskSimpleSetStayInSamePlaceD1Ev,reversed,source/game/Task/TaskSimpleSetStayInSamePlace.cpp; arm64 disasm 0x5EF944; set stay in same place; host tests pass; device A/B pending
+_ZN29CTaskSimpleSetStayInSamePlaceD2Ev,reversed,source/game/Task/TaskSimpleSetStayInSamePlace.cpp; arm64 disasm 0x5EF944; set stay in same place; host tests pass; device A/B pending
+_ZN29CTaskSimpleSetStayInSamePlaceD0Ev,reversed,source/game/Task/TaskSimpleSetStayInSamePlace.cpp; arm64 disasm 0x5EF948; set stay in same place; host tests pass; device A/B pending
+_ZN29CTaskSimpleSetStayInSamePlace10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleSetStayInSamePlace.cpp; arm64 disasm 0x5EF96C; set stay in same place; host tests pass; device A/B pending
+_ZNK29CTaskSimpleSetStayInSamePlace5CloneEv,reversed,source/game/Task/TaskSimpleSetStayInSamePlace.cpp; arm64 disasm 0x5FA458; set stay in same place; host tests pass; device A/B pending
+_ZNK29CTaskSimpleSetStayInSamePlace11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleSetStayInSamePlace.cpp; arm64 disasm 0x5FA4A0; set stay in same place; host tests pass; device A/B pending
+_ZN29CTaskSimpleSetStayInSamePlace13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleSetStayInSamePlace.cpp; arm64 disasm 0x5FA4A8; set stay in same place; host tests pass; device A/B pending
+_ZN29CTaskSimpleSetStayInSamePlace9SerializeEv,reversed,source/game/Task/TaskSimpleSetStayInSamePlace.cpp; arm64 disasm 0x5FA4B0; set stay in same place; host tests pass; device A/B pending
