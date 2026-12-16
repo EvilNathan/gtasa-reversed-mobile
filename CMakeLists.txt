@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Fx/FxInfoGroundCollide.cpp
+    source/game/Fx/FxInfoFriction.cpp
+    source/game/Fx/FxInfoForce.cpp
+    source/game/Fx/FxInfoFloat.cpp
+    source/game/Fx/FxInfoFlat.cpp
+    source/game/Fx/FxInfoDir.cpp
+    source/game/Fx/FxInfoColourRange.cpp
+    source/game/Fx/FxInfoColour.cpp
+    source/game/Fx/FxInfoAttractPt.cpp
+    source/game/Fx/FxInfoAttractLine.cpp
+    source/game/Fx/FxInfoEmWeather.cpp
+    source/game/Fx/FxInfoEmRotation.cpp
     source/game/Fx/FxInfoEmPos.cpp
     source/game/Task/TaskSimplePause.cpp
     source/game/Task/TaskSimpleCarDriveTimed.cpp
@@ -729,6 +741,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_fx_info_ground_collide tests/test_fx_info_ground_collide.cpp)
+    target_link_libraries(test_fx_info_ground_collide PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_ground_collide COMMAND test_fx_info_ground_collide)
+    add_executable(test_fx_info_friction tests/test_fx_info_friction.cpp)
+    target_link_libraries(test_fx_info_friction PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_friction COMMAND test_fx_info_friction)
+    add_executable(test_fx_info_force tests/test_fx_info_force.cpp)
+    target_link_libraries(test_fx_info_force PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_force COMMAND test_fx_info_force)
+    add_executable(test_fx_info_float tests/test_fx_info_float.cpp)
+    target_link_libraries(test_fx_info_float PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_float COMMAND test_fx_info_float)
+    add_executable(test_fx_info_flat tests/test_fx_info_flat.cpp)
+    target_link_libraries(test_fx_info_flat PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_flat COMMAND test_fx_info_flat)
+    add_executable(test_fx_info_dir tests/test_fx_info_dir.cpp)
+    target_link_libraries(test_fx_info_dir PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_dir COMMAND test_fx_info_dir)
+    add_executable(test_fx_info_colour_range tests/test_fx_info_colour_range.cpp)
+    target_link_libraries(test_fx_info_colour_range PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_colour_range COMMAND test_fx_info_colour_range)
+    add_executable(test_fx_info_colour tests/test_fx_info_colour.cpp)
+    target_link_libraries(test_fx_info_colour PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_colour COMMAND test_fx_info_colour)
+    add_executable(test_fx_info_attract_pt tests/test_fx_info_attract_pt.cpp)
+    target_link_libraries(test_fx_info_attract_pt PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_attract_pt COMMAND test_fx_info_attract_pt)
+    add_executable(test_fx_info_attract_line tests/test_fx_info_attract_line.cpp)
+    target_link_libraries(test_fx_info_attract_line PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_attract_line COMMAND test_fx_info_attract_line)
+    add_executable(test_fx_info_em_weather tests/test_fx_info_em_weather.cpp)
+    target_link_libraries(test_fx_info_em_weather PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_em_weather COMMAND test_fx_info_em_weather)
+    add_executable(test_fx_info_em_rotation tests/test_fx_info_em_rotation.cpp)
+    target_link_libraries(test_fx_info_em_rotation PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_info_em_rotation COMMAND test_fx_info_em_rotation)
     add_executable(test_fx_info_em_pos tests/test_fx_info_em_pos.cpp)
     target_link_libraries(test_fx_info_em_pos PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_fx_info_em_pos COMMAND test_fx_info_em_pos)
