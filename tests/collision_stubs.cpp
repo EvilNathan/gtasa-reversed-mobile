@@ -625,10 +625,6 @@ WEAK void* stub_vmi_26(void*, void*, void*, void*, void*, void*) asm("_ZN14CCarF
 WEAK void* stub_vmi_26(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_vmi_27(void*, void*, void*, void*, void*, void*) asm("_ZN14CLoadingScreen14NewChunkLoadedEv"); // CLoadingScreen::NewChunkLoaded()
 WEAK void* stub_vmi_27(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_vmi_39(void*, void*, void*, void*, void*, void*) asm("_ZN18CCustomCarPlateMgr10SetupClumpEP7RpClumpPch"); // CCustomCarPlateMgr::SetupClump(RpClump*, char*, unsigned char)
-WEAK void* stub_vmi_39(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_vmi_40(void*, void*, void*, void*, void*, void*) asm("_ZN18CCustomCarPlateMgr17GeneratePlateTextEPci"); // CCustomCarPlateMgr::GeneratePlateText(char*, int)
-WEAK void* stub_vmi_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_vmi_41(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins11GetAtomicIdEP8RpAtomic"); // CVisibilityPlugins::GetAtomicId(RpAtomic*)
 WEAK void* stub_vmi_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_vmi_42(void*, void*, void*, void*, void*, void*) asm("_ZN18CVisibilityPlugins13SetAtomicFlagEP8RpAtomict"); // CVisibilityPlugins::SetAtomicFlag(RpAtomic*, unsigned short)
@@ -6239,10 +6235,6 @@ extern "C" __attribute__((weak)) void* stub_game__82(void*,void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_game__82(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__83(void*,void*,void*,void*,void*,void*) asm("_ZN17CTheCarGenerators7ProcessEv");
 extern "C" __attribute__((weak)) void* stub_game__83(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__84(void*,void*,void*,void*,void*,void*) asm("_ZN18CCustomCarPlateMgr10InitialiseEv");
-extern "C" __attribute__((weak)) void* stub_game__84(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_game__85(void*,void*,void*,void*,void*,void*) asm("_ZN18CCustomCarPlateMgr8ShutdownEv");
-extern "C" __attribute__((weak)) void* stub_game__85(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__86(void*,void*,void*,void*,void*,void*) asm("_ZN18CCustomRoadsignMgr10InitialiseEv");
 extern "C" __attribute__((weak)) void* stub_game__86(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_game__87(void*,void*,void*,void*,void*,void*) asm("_ZN18CCustomRoadsignMgr8ShutdownEv");
@@ -8498,3 +8490,7 @@ extern "C" __attribute__((weak)) void* stub_pgreet__0(void*,void*,void*,void*,vo
 // Weak externals for stub_aebank_ batch (not yet reversed).
 
 // Weak externals for stub_buoy_ batch (not yet reversed).
+
+// Weak externals for stub_carplate_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_carplate__0(void*,void*,void*,void*,void*,void*) asm("_Z43RpGeometryReplaceOldMaterialWithNewMaterialP10RpGeometryP10RpMaterialS2_");
+extern "C" __attribute__((weak)) void* stub_carplate__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
