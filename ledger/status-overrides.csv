@@ -10688,3 +10688,13 @@ _ZN15CPedClothesDesc8SetModelEPKci,reversed,source/game/Peds/PedClothesDesc.cpp;
 _ZN15CPedClothesDesc21GetIsWearingBalaclavaEv,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540B68; ped clothes desc no bounds check; host tests pass; device A/B pending
 _ZN15CPedClothesDesc20HasVisibleNewHairCutEi,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540B98; ped clothes desc no bounds check; host tests pass; device A/B pending
 _ZN15CPedClothesDesc16HasVisibleTattooEv,reversed,source/game/Peds/PedClothesDesc.cpp; arm64 disasm 0x540C24; ped clothes desc no bounds check; host tests pass; device A/B pending
+_ZN19CTaskSimpleDieInCar10CreateTaskEv,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x584B80; task simple die in car type214; host tests pass; device A/B pending
+_ZN19CTaskSimpleDieInCarD1Ev,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5EFEAC; task simple die in car type214; host tests pass; device A/B pending
+_ZN19CTaskSimpleDieInCarD2Ev,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5EFEAC; task simple die in car type214; host tests pass; device A/B pending
+_ZN19CTaskSimpleDieInCarC1E12AssocGroupId11AnimationId,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5F01C0; task simple die in car type214; host tests pass; device A/B pending
+_ZN19CTaskSimpleDieInCarC2E12AssocGroupId11AnimationId,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5F01C0; task simple die in car type214; host tests pass; device A/B pending
+_ZN19CTaskSimpleDieInCarD0Ev,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5F0220; task simple die in car type214; host tests pass; device A/B pending
+_ZN19CTaskSimpleDieInCar10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5F0270; task simple die in car type214; host tests pass; device A/B pending
+_ZNK19CTaskSimpleDieInCar5CloneEv,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5FA868; task simple die in car type214; host tests pass; device A/B pending
+_ZNK19CTaskSimpleDieInCar11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5FA8D4; task simple die in car type214; host tests pass; device A/B pending
+_ZN19CTaskSimpleDieInCar9SerializeEv,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5FA8DC; task simple die in car type214; host tests pass; device A/B pending
