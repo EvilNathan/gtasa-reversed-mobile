@@ -10698,3 +10698,13 @@ _ZN19CTaskSimpleDieInCar10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimple
 _ZNK19CTaskSimpleDieInCar5CloneEv,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5FA868; task simple die in car type214; host tests pass; device A/B pending
 _ZNK19CTaskSimpleDieInCar11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5FA8D4; task simple die in car type214; host tests pass; device A/B pending
 _ZN19CTaskSimpleDieInCar9SerializeEv,reversed,source/game/Task/TaskSimpleDieInCar.cpp; arm64 disasm 0x5FA8DC; task simple die in car type214; host tests pass; device A/B pending
+_ZN27CTaskComplexCarDriveMission10CreateTaskEv,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x587ECC; car drive mission type724; host tests pass; device A/B pending
+_ZN27CTaskComplexCarDriveMissionC1EP8CVehicleP7CEntityiif,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x6072BC; car drive mission type724; host tests pass; device A/B pending
+_ZN27CTaskComplexCarDriveMissionC2EP8CVehicleP7CEntityiif,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x6072BC; car drive mission type724; host tests pass; device A/B pending
+_ZN27CTaskComplexCarDriveMissionD0Ev,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x607380; car drive mission type724; host tests pass; device A/B pending
+_ZNK27CTaskComplexCarDriveMission8SetUpCarEv,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x607418; car drive mission type724; host tests pass; device A/B pending
+_ZN27CTaskComplexCarDriveMissionD1Ev,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x6087D8; car drive mission type724; host tests pass; device A/B pending
+_ZN27CTaskComplexCarDriveMissionD2Ev,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x6087D8; car drive mission type724; host tests pass; device A/B pending
+_ZNK27CTaskComplexCarDriveMission5CloneEv,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x60BF9C; car drive mission type724; host tests pass; device A/B pending
+_ZNK27CTaskComplexCarDriveMission11GetTaskTypeEv,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x60C054; car drive mission type724; host tests pass; device A/B pending
+_ZN27CTaskComplexCarDriveMission9SerializeEv,reversed,source/game/Task/TaskComplexCarDriveMission.cpp; arm64 disasm 0x60C05C; car drive mission type724; host tests pass; device A/B pending

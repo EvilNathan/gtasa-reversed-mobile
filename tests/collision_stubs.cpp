@@ -7171,8 +7171,6 @@ extern "C" __attribute__((weak)) void* stub_gpf__3(void*,void*,void*,void*,void*
 // Weak externals for stub_jmp_ batch (not yet reversed).
 
 // Weak externals for stub_kcr_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_kcr__0(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexCarDriveMissionC1EP8CVehicleP7CEntityiif");
-extern "C" __attribute__((weak)) void* stub_kcr__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_kcr__1(void*,void*,void*,void*,void*,void*) asm("_ZN7CCopPed10SetPartnerEPS_");
 extern "C" __attribute__((weak)) void* stub_kcr__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_kcr__2(void*,void*,void*,void*,void*,void*) asm("_ZN7CCopPed17AddCriminalToKillEP4CPed");
@@ -7885,8 +7883,6 @@ extern "C" __attribute__((weak)) void* stub_tsk__22(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_tsk__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__27(void*,void*,void*,void*,void*,void*) asm("_ZN26CTaskComplexLeaveCarAndDie10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__27(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__28(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexCarDriveMission10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__28(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__30(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexGoToPointShooting10CreateTaskEv");
 extern "C" __attribute__((weak)) void* stub_tsk__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__31(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexOpenPassengerDoor10CreateTaskEv");
@@ -8500,3 +8496,5 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_pclothes_ batch (not yet reversed).
 
 // Weak externals for stub_diecar_ batch (not yet reversed).
+
+// Weak externals for stub_cdmission_ batch (not yet reversed).
