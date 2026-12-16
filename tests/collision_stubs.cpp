@@ -1874,8 +1874,6 @@ WEAK void* stub_int_15(void*, void*, void*, void*, void*, void*) asm("_ZN22CTask
 WEAK void* stub_int_15(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_int_16(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskInteriorBeInOfficeC1EP15InteriorGroup_c"); // CTaskInteriorBeInOffice::CTaskInteriorBeInOffice(InteriorGroup_c*)
 WEAK void* stub_int_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_int_17(void*, void*, void*, void*, void*, void*) asm("_ZN23CTaskInteriorShopKeeperC1EP15InteriorGroup_ch"); // CTaskInteriorShopKeeper::CTaskInteriorShopKeeper(InteriorGroup_c*, unsigned char)
-WEAK void* stub_int_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_int_18(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed14IsPointerValidEv"); // CPed::IsPointerValid()
 WEAK void* stub_int_18(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_int_19(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed16SetCharCreatedByEh"); // CPed::SetCharCreatedBy(unsigned char)
@@ -8496,3 +8494,5 @@ extern "C" __attribute__((weak)) void* stub_stareped__0(void*,void*,void*,void*,
 // Weak externals for stub_leanveh2_ batch (not yet reversed).
 
 // Weak externals for stub_gototimed_ batch (not yet reversed).
+
+// Weak externals for stub_shopkeeper_ batch (not yet reversed).
