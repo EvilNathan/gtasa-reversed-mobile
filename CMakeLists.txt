@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/PlantLocTri.cpp
+    source/game/Renderer/Lines.cpp
+    source/game/HUD/OkScreen.cpp
+    source/game/HUD/JoySticks.cpp
+    source/game/HUD/CloudWaitScreen.cpp
+    source/game/Renderer/PlantColEntEntry.cpp
+    source/game/HUD/GameScreen.cpp
+    source/game/HUD/DisplayScreen.cpp
+    source/game/HUD/ConfirmationScreen.cpp
+    source/game/Core/ZoneDef.cpp
+    source/game/Task/TaskAllocatorPlayerCommandRetreat.cpp
+    source/game/Buildings/Escalator.cpp
     source/game/Task/TaskAllocatorKillThreatsBasicRandomGroup.cpp
     source/game/Vehicles/BouncingPanel.cpp
     source/game/Vehicles/VehicleAnimGroup.cpp
@@ -945,6 +957,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_plant_loc_tri tests/test_plant_loc_tri.cpp)
+    target_link_libraries(test_plant_loc_tri PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_plant_loc_tri COMMAND test_plant_loc_tri)
+    add_executable(test_lines tests/test_lines.cpp)
+    target_link_libraries(test_lines PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_lines COMMAND test_lines)
+    add_executable(test_ok_screen tests/test_ok_screen.cpp)
+    target_link_libraries(test_ok_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ok_screen COMMAND test_ok_screen)
+    add_executable(test_joy_sticks tests/test_joy_sticks.cpp)
+    target_link_libraries(test_joy_sticks PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_joy_sticks COMMAND test_joy_sticks)
+    add_executable(test_cloud_wait_screen tests/test_cloud_wait_screen.cpp)
+    target_link_libraries(test_cloud_wait_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_cloud_wait_screen COMMAND test_cloud_wait_screen)
+    add_executable(test_plant_col_ent_entry tests/test_plant_col_ent_entry.cpp)
+    target_link_libraries(test_plant_col_ent_entry PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_plant_col_ent_entry COMMAND test_plant_col_ent_entry)
+    add_executable(test_game_screen tests/test_game_screen.cpp)
+    target_link_libraries(test_game_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_game_screen COMMAND test_game_screen)
+    add_executable(test_display_screen tests/test_display_screen.cpp)
+    target_link_libraries(test_display_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_display_screen COMMAND test_display_screen)
+    add_executable(test_confirmation_screen tests/test_confirmation_screen.cpp)
+    target_link_libraries(test_confirmation_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_confirmation_screen COMMAND test_confirmation_screen)
+    add_executable(test_zone_def tests/test_zone_def.cpp)
+    target_link_libraries(test_zone_def PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_zone_def COMMAND test_zone_def)
+    add_executable(test_task_allocator_player_command_retreat tests/test_task_allocator_player_command_retreat.cpp)
+    target_link_libraries(test_task_allocator_player_command_retreat PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_allocator_player_command_retreat COMMAND test_task_allocator_player_command_retreat)
+    add_executable(test_escalator tests/test_escalator.cpp)
+    target_link_libraries(test_escalator PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_escalator COMMAND test_escalator)
     add_executable(test_task_allocator_kill_threats_basic_random_group tests/test_task_allocator_kill_threats_basic_random_group.cpp)
     target_link_libraries(test_task_allocator_kill_threats_basic_random_group PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_allocator_kill_threats_basic_random_group COMMAND test_task_allocator_kill_threats_basic_random_group)
