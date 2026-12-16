@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/PlayerInfoSaveStructure.cpp
+    source/game/Peds/PlayerPedDataSaveStructure.cpp
+    source/game/Vehicles/VehicleSaveStructure.cpp
+    source/game/Peds/PedSaveStructure.cpp
+    source/game/Objects/ObjectSaveStructure.cpp
+    source/game/Core/SimpleVariablesSaveStructure.cpp
+    source/game/Objects/ObjectData.cpp
+    source/game/HUD/UserDisplay.cpp
+    source/game/Core/PtrList.cpp
+    source/game/Core/PtrListDoubleLink.cpp
+    source/game/Core/PtrNodeDoubleLink.cpp
+    source/game/Core/PtrNodeSingleLink.cpp
     source/game/HUD/PlayerCrossHair.cpp
     source/game/Buildings/EntryInfoNode.cpp
     source/game/Core/Crime.cpp
@@ -969,6 +981,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_player_info_save_structure tests/test_player_info_save_structure.cpp)
+    target_link_libraries(test_player_info_save_structure PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_player_info_save_structure COMMAND test_player_info_save_structure)
+    add_executable(test_player_ped_data_save_structure tests/test_player_ped_data_save_structure.cpp)
+    target_link_libraries(test_player_ped_data_save_structure PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_player_ped_data_save_structure COMMAND test_player_ped_data_save_structure)
+    add_executable(test_vehicle_save_structure tests/test_vehicle_save_structure.cpp)
+    target_link_libraries(test_vehicle_save_structure PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_vehicle_save_structure COMMAND test_vehicle_save_structure)
+    add_executable(test_ped_save_structure tests/test_ped_save_structure.cpp)
+    target_link_libraries(test_ped_save_structure PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_save_structure COMMAND test_ped_save_structure)
+    add_executable(test_object_save_structure tests/test_object_save_structure.cpp)
+    target_link_libraries(test_object_save_structure PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_object_save_structure COMMAND test_object_save_structure)
+    add_executable(test_simple_variables_save_structure tests/test_simple_variables_save_structure.cpp)
+    target_link_libraries(test_simple_variables_save_structure PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_simple_variables_save_structure COMMAND test_simple_variables_save_structure)
+    add_executable(test_object_data tests/test_object_data.cpp)
+    target_link_libraries(test_object_data PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_object_data COMMAND test_object_data)
+    add_executable(test_user_display tests/test_user_display.cpp)
+    target_link_libraries(test_user_display PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_user_display COMMAND test_user_display)
+    add_executable(test_ptr_list tests/test_ptr_list.cpp)
+    target_link_libraries(test_ptr_list PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ptr_list COMMAND test_ptr_list)
+    add_executable(test_ptr_list_double_link tests/test_ptr_list_double_link.cpp)
+    target_link_libraries(test_ptr_list_double_link PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ptr_list_double_link COMMAND test_ptr_list_double_link)
+    add_executable(test_ptr_node_double_link tests/test_ptr_node_double_link.cpp)
+    target_link_libraries(test_ptr_node_double_link PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ptr_node_double_link COMMAND test_ptr_node_double_link)
+    add_executable(test_ptr_node_single_link tests/test_ptr_node_single_link.cpp)
+    target_link_libraries(test_ptr_node_single_link PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ptr_node_single_link COMMAND test_ptr_node_single_link)
     add_executable(test_player_cross_hair tests/test_player_cross_hair.cpp)
     target_link_libraries(test_player_cross_hair PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_player_cross_hair COMMAND test_player_cross_hair)
