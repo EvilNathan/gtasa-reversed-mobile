@@ -6877,10 +6877,6 @@ extern "C" __attribute__((weak)) void* stub_pof__8(void*,void*,void*,void*,void*
 // Weak externals for stub_pof_ batch (not yet reversed).
 
 // Weak externals for stub_pp_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_pp__0(void*,void*,void*,void*,void*,void*) asm("_ZN20CEventVehicleToStealC1EP8CVehicle");
-extern "C" __attribute__((weak)) void* stub_pp__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pp__1(void*,void*,void*,void*,void*,void*) asm("_ZN20CEventVehicleToStealD1Ev");
-extern "C" __attribute__((weak)) void* stub_pp__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_bmx_ batch (not yet reversed).
 
@@ -8498,3 +8494,5 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_echase_ batch (not yet reversed).
 
 // Weak externals for stub_eflee_ batch (not yet reversed).
+
+// Weak externals for stub_evsteal_ batch (not yet reversed).

@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventVehicleToSteal.cpp
     source/game/Events/EventPedToFlee.cpp
     source/game/Events/EventPedToChase.cpp
     source/game/Events/EventSexyVehicle.cpp
@@ -508,6 +509,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_vehicle_to_steal tests/test_event_vehicle_to_steal.cpp)
+    target_link_libraries(test_event_vehicle_to_steal PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_vehicle_to_steal COMMAND test_event_vehicle_to_steal)
     add_executable(test_event_ped_to_flee tests/test_event_ped_to_flee.cpp)
     target_link_libraries(test_event_ped_to_flee PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_ped_to_flee COMMAND test_event_ped_to_flee)
