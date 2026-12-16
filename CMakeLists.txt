@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/LoadedCarGroup.cpp
+    source/game/Peds/InterestingEvents.cpp
+    source/game/Peds/Decision.cpp
+    source/game/HUD/WidgetRouletteSpin.cpp
+    source/game/HUD/WidgetRegionHydraulics.cpp
+    source/game/HUD/WidgetRegionFlick.cpp
+    source/game/HUD/WidgetRegionDriveHybrid.cpp
+    source/game/HUD/WidgetRegionArcadeStick.cpp
+    source/game/HUD/WidgetRaceResults.cpp
+    source/game/HUD/WidgetButtonVehicleShoot.cpp
+    source/game/HUD/TapEffect.cpp
+    source/game/HUD/SettingsScreen.cpp
     source/game/HUD/HoldEffect.cpp
     source/game/Fx/FxMemoryPool.cpp
     source/game/Fx/FxInterpInfoFloat.cpp
@@ -597,6 +609,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_loaded_car_group tests/test_loaded_car_group.cpp)
+    target_link_libraries(test_loaded_car_group PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_loaded_car_group COMMAND test_loaded_car_group)
+    add_executable(test_interesting_events tests/test_interesting_events.cpp)
+    target_link_libraries(test_interesting_events PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_interesting_events COMMAND test_interesting_events)
+    add_executable(test_decision tests/test_decision.cpp)
+    target_link_libraries(test_decision PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_decision COMMAND test_decision)
+    add_executable(test_widget_roulette_spin tests/test_widget_roulette_spin.cpp)
+    target_link_libraries(test_widget_roulette_spin PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_roulette_spin COMMAND test_widget_roulette_spin)
+    add_executable(test_widget_region_hydraulics tests/test_widget_region_hydraulics.cpp)
+    target_link_libraries(test_widget_region_hydraulics PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_hydraulics COMMAND test_widget_region_hydraulics)
+    add_executable(test_widget_region_flick tests/test_widget_region_flick.cpp)
+    target_link_libraries(test_widget_region_flick PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_flick COMMAND test_widget_region_flick)
+    add_executable(test_widget_region_drive_hybrid tests/test_widget_region_drive_hybrid.cpp)
+    target_link_libraries(test_widget_region_drive_hybrid PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_drive_hybrid COMMAND test_widget_region_drive_hybrid)
+    add_executable(test_widget_region_arcade_stick tests/test_widget_region_arcade_stick.cpp)
+    target_link_libraries(test_widget_region_arcade_stick PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_arcade_stick COMMAND test_widget_region_arcade_stick)
+    add_executable(test_widget_race_results tests/test_widget_race_results.cpp)
+    target_link_libraries(test_widget_race_results PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_race_results COMMAND test_widget_race_results)
+    add_executable(test_widget_button_vehicle_shoot tests/test_widget_button_vehicle_shoot.cpp)
+    target_link_libraries(test_widget_button_vehicle_shoot PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_vehicle_shoot COMMAND test_widget_button_vehicle_shoot)
+    add_executable(test_tap_effect tests/test_tap_effect.cpp)
+    target_link_libraries(test_tap_effect PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_tap_effect COMMAND test_tap_effect)
+    add_executable(test_settings_screen tests/test_settings_screen.cpp)
+    target_link_libraries(test_settings_screen PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_settings_screen COMMAND test_settings_screen)
     add_executable(test_hold_effect tests/test_hold_effect.cpp)
     target_link_libraries(test_hold_effect PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_hold_effect COMMAND test_hold_effect)
