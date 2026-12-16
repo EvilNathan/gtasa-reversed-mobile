@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/Telemetry.cpp
+    source/game/Fx/FxFrustumInfo.cpp
+    source/game/Fx/FxEmitterPrt.cpp
+    source/game/Task/EntitySeekPosCalculatorFixedPos.cpp
+    source/game/Task/EntitySeekPosCalculatorEntitySurface.cpp
+    source/game/Task/EntitySeekPosCalculatorVehicleId.cpp
+    source/game/Task/EntitySeekPosCalculatorDriving.cpp
+    source/game/Task/EntitySeekPosCalculatorRadiusAngleOffset.cpp
+    source/game/Task/EntitySeekPosCalculatorXYOffset.cpp
+    source/game/Task/EntitySeekPosCalculatorStandard.cpp
+    source/game/HUD/SaveScreenDtor.cpp
+    source/game/Core/Zone.cpp
     source/game/Peds/VehicleThreatScanner.cpp
     source/game/Peds/VehiclePotentialCollisionScanner.cpp
     source/game/Renderer/StaticShadow.cpp
@@ -1041,6 +1053,44 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_telemetry tests/test_telemetry.cpp)
+    target_link_libraries(test_telemetry PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_telemetry COMMAND test_telemetry)
+    add_executable(test_fx_frustum_info tests/test_fx_frustum_info.cpp)
+    target_link_libraries(test_fx_frustum_info PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_frustum_info COMMAND test_fx_frustum_info)
+    add_executable(test_fx_emitter_prt tests/test_fx_emitter_prt.cpp)
+    target_link_libraries(test_fx_emitter_prt PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_emitter_prt COMMAND test_fx_emitter_prt)
+    add_executable(test_entity_seek_pos_calculator_fixed_pos tests/test_entity_seek_pos_calculator_fixed_pos.cpp)
+    target_link_libraries(test_entity_seek_pos_calculator_fixed_pos PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entity_seek_pos_calculator_fixed_pos COMMAND test_entity_seek_pos_calculator_fixed_pos)
+    add_executable(test_entity_seek_pos_calculator_entity_surface tests/test_entity_seek_pos_calculator_entity_surface.cpp)
+    target_link_libraries(test_entity_seek_pos_calculator_entity_surface PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entity_seek_pos_calculator_entity_surface COMMAND test_entity_seek_pos_calculator_entity_surface)
+    add_executable(test_entity_seek_pos_calculator_vehicle_id tests/test_entity_seek_pos_calculator_vehicle_id.cpp)
+    target_link_libraries(test_entity_seek_pos_calculator_vehicle_id PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entity_seek_pos_calculator_vehicle_id COMMAND test_entity_seek_pos_calculator_vehicle_id)
+    add_executable(test_entity_seek_pos_calculator_driving tests/test_entity_seek_pos_calculator_driving.cpp)
+    target_link_libraries(test_entity_seek_pos_calculator_driving PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entity_seek_pos_calculator_driving COMMAND test_entity_seek_pos_calculator_driving)
+    add_executable(test_entity_seek_pos_calculator_radius_angle_offset tests/test_entity_seek_pos_calculator_radius_angle_offset.cpp)
+    target_link_libraries(test_entity_seek_pos_calculator_radius_angle_offset PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entity_seek_pos_calculator_radius_angle_offset COMMAND test_entity_seek_pos_calculator_radius_angle_offset)
+    add_executable(test_entity_seek_pos_calculator_xy_offset tests/test_entity_seek_pos_calculator_xy_offset.cpp)
+    target_link_libraries(test_entity_seek_pos_calculator_xy_offset PRIVATE gtarev gtarev_test_stubs)
+    # Wave AO: transitive TU pull; test-local strong stubs first win.
+    target_link_options(test_entity_seek_pos_calculator_xy_offset PRIVATE -Wl,--allow-multiple-definition)
+    add_test(NAME test_entity_seek_pos_calculator_xy_offset COMMAND test_entity_seek_pos_calculator_xy_offset)
+    add_executable(test_entity_seek_pos_calculator_standard tests/test_entity_seek_pos_calculator_standard.cpp)
+    target_link_libraries(test_entity_seek_pos_calculator_standard PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entity_seek_pos_calculator_standard COMMAND test_entity_seek_pos_calculator_standard)
+    add_executable(test_save_screen_dtor tests/test_save_screen_dtor.cpp)
+    target_link_libraries(test_save_screen_dtor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_save_screen_dtor COMMAND test_save_screen_dtor)
+    add_executable(test_zone tests/test_zone.cpp)
+    target_link_libraries(test_zone PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_zone COMMAND test_zone)
     add_executable(test_vehicle_threat_scanner tests/test_vehicle_threat_scanner.cpp)
     target_link_libraries(test_vehicle_threat_scanner PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_vehicle_threat_scanner COMMAND test_vehicle_threat_scanner)
