@@ -5331,10 +5331,6 @@ extern "C" __attribute__((weak)) void* stub_ggs__20(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_ggs__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ggs__21(void*,void*,void*,void*,void*,void*) asm("_ZN14CLoadingScreen8ShutdownEb");
 extern "C" __attribute__((weak)) void* stub_ggs__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ggs__22(void*,void*,void*,void*,void*,void*) asm("_ZN17CStuntJumpManager4LoadEv");
-extern "C" __attribute__((weak)) void* stub_ggs__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ggs__23(void*,void*,void*,void*,void*,void*) asm("_ZN17CStuntJumpManager4SaveEv");
-extern "C" __attribute__((weak)) void* stub_ggs__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ggs__30(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools4LoadEv");
 extern "C" __attribute__((weak)) void* stub_ggs__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ggs__31(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools4SaveEv");
@@ -9745,3 +9741,70 @@ extern "C" __attribute__((weak)) void* stub_wai_simplevariablessavestructure__21
 // Weak externals for stub_wai_playerpeddatasavestructure_ batch (not yet reversed).
 
 // Weak externals for stub_wai_playerinfosavestructure_ batch (not yet reversed).
+
+// Weak externals for stub_waj_gangwarssavestructure_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__0(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars10DifficultyE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__1(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars10FightTimerE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__2(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars11TimeStartedE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__3(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars11WarFerocityE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__4(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars13PointOfAttackE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__5(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars14LastTimeInAreaE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__6(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars16bPlayerIsClosebyE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__7(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars16pZoneToFightOverE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__8(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars18TimeTillNextAttackE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__9(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars19ZoneInfoForTrainingE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__10(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars20pZoneInfoToFightOverE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__11(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars25CoorsOfPlayerAtStartOfWarE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__12(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars31TerritoryUnderControlPercentageE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__13(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars5Gang1E");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__14(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars5Gang2E");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__15(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars5StateE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__16(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars6State2E");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__17(void*,void*,void*,void*,void*,void*) asm("_ZN9CGangWars9RadarBlipE");
+extern "C" __attribute__((weak)) void* stub_waj_gangwarssavestructure__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_waj_savegarage_ batch (not yet reversed).
+
+// Weak externals for stub_waj_stuntjumpmanagersaveload_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_waj_stuntjumpmanagersaveload__0(void*,void*,void*,void*,void*,void*) asm("_ZN17CStuntJumpManager17mp_poolStuntJumpsE");
+extern "C" __attribute__((weak)) void* stub_waj_stuntjumpmanagersaveload__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_waj_pedatmattractor_ batch (not yet reversed).
+
+// Weak externals for stub_waj_pedseatattractor_ batch (not yet reversed).
+
+// Weak externals for stub_waj_pedstepattractor_ batch (not yet reversed).
+
+// Weak externals for stub_waj_pedstopattractor_ batch (not yet reversed).
+
+// Weak externals for stub_waj_pedtriggerscriptattractor_ batch (not yet reversed).
+
+// Weak externals for stub_waj_pedlookatattractor_ batch (not yet reversed).
+
+// Weak externals for stub_waj_pedscriptedattractor_ batch (not yet reversed).
+
+// Weak externals for stub_waj_pedparkattractor_ batch (not yet reversed).
+
+// Weak externals for stub_waj_pedgroupdefaulttaskallocatorfollowanymeans_ batch (not yet reversed).
+// Wave AJ: weak typeinfo storage CPedAttractor — blocks archive pull of
+// PedAttractor.cpp (strong operator delete) into attractor subclass tests
+// that stub the base weak; strong typeinfo wins when the TU is really pulled.
+extern "C" __attribute__((weak)) char stub_waj_ti_ped_attractor[64] = {};
+extern "C" __attribute__((weak)) char stub_waj_ti_ped_attractor[64] asm("_ZTI13CPedAttractor");

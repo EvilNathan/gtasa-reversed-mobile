@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/PedGroupDefaultTaskAllocatorFollowAnyMeans.cpp
+    source/game/Peds/PedParkAttractor.cpp
+    source/game/Peds/PedScriptedAttractor.cpp
+    source/game/Peds/PedLookAtAttractor.cpp
+    source/game/Peds/PedTriggerScriptAttractor.cpp
+    source/game/Peds/PedStopAttractor.cpp
+    source/game/Peds/PedStepAttractor.cpp
+    source/game/Peds/PedSeatAttractor.cpp
+    source/game/Peds/PedAtmAttractor.cpp
+    source/game/Core/StuntJumpManagerSaveLoad.cpp
+    source/game/Buildings/SaveGarage.cpp
+    source/game/Core/GangWarsSaveStructure.cpp
     source/game/Peds/PlayerInfoSaveStructure.cpp
     source/game/Peds/PlayerPedDataSaveStructure.cpp
     source/game/Vehicles/VehicleSaveStructure.cpp
@@ -981,6 +993,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ped_group_default_task_allocator_follow_any_means tests/test_ped_group_default_task_allocator_follow_any_means.cpp)
+    target_link_libraries(test_ped_group_default_task_allocator_follow_any_means PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_group_default_task_allocator_follow_any_means COMMAND test_ped_group_default_task_allocator_follow_any_means)
+    add_executable(test_ped_park_attractor tests/test_ped_park_attractor.cpp)
+    target_link_libraries(test_ped_park_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_park_attractor COMMAND test_ped_park_attractor)
+    add_executable(test_ped_scripted_attractor tests/test_ped_scripted_attractor.cpp)
+    target_link_libraries(test_ped_scripted_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_scripted_attractor COMMAND test_ped_scripted_attractor)
+    add_executable(test_ped_look_at_attractor tests/test_ped_look_at_attractor.cpp)
+    target_link_libraries(test_ped_look_at_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_look_at_attractor COMMAND test_ped_look_at_attractor)
+    add_executable(test_ped_trigger_script_attractor tests/test_ped_trigger_script_attractor.cpp)
+    target_link_libraries(test_ped_trigger_script_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_trigger_script_attractor COMMAND test_ped_trigger_script_attractor)
+    add_executable(test_ped_stop_attractor tests/test_ped_stop_attractor.cpp)
+    target_link_libraries(test_ped_stop_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_stop_attractor COMMAND test_ped_stop_attractor)
+    add_executable(test_ped_step_attractor tests/test_ped_step_attractor.cpp)
+    target_link_libraries(test_ped_step_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_step_attractor COMMAND test_ped_step_attractor)
+    add_executable(test_ped_seat_attractor tests/test_ped_seat_attractor.cpp)
+    target_link_libraries(test_ped_seat_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_seat_attractor COMMAND test_ped_seat_attractor)
+    add_executable(test_ped_atm_attractor tests/test_ped_atm_attractor.cpp)
+    target_link_libraries(test_ped_atm_attractor PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_atm_attractor COMMAND test_ped_atm_attractor)
+    add_executable(test_stunt_jump_manager_save_load tests/test_stunt_jump_manager_save_load.cpp)
+    target_link_libraries(test_stunt_jump_manager_save_load PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_stunt_jump_manager_save_load COMMAND test_stunt_jump_manager_save_load)
+    add_executable(test_save_garage tests/test_save_garage.cpp)
+    target_link_libraries(test_save_garage PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_save_garage COMMAND test_save_garage)
+    add_executable(test_gang_wars_save_structure tests/test_gang_wars_save_structure.cpp)
+    target_link_libraries(test_gang_wars_save_structure PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_gang_wars_save_structure COMMAND test_gang_wars_save_structure)
     add_executable(test_player_info_save_structure tests/test_player_info_save_structure.cpp)
     target_link_libraries(test_player_info_save_structure PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_player_info_save_structure COMMAND test_player_info_save_structure)
