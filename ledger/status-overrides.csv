@@ -10748,3 +10748,13 @@ _ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed,reversed,source
 _ZN32CTaskComplexKillPedOnFootStealth14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5E4790; kill ped on foot stealth; host tests pass; device A/B pending
 _ZNK32CTaskComplexKillPedOnFootStealth5CloneEv,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5EEAD4; kill ped on foot stealth; host tests pass; device A/B pending
 _ZNK32CTaskComplexKillPedOnFootStealth11GetTaskTypeEv,reversed,source/game/Task/TaskComplexKillPedOnFootStealth.cpp; arm64 disasm 0x5EEBCC; kill ped on foot stealth; host tests pass; device A/B pending
+_ZN27CTaskComplexKillPedFromBoatC1EP4CPed,reversed,source/game/Task/TaskComplexKillPedFromBoat.cpp; arm64 disasm 0x5ED0BC; kill ped from boat; host tests pass; device A/B pending
+_ZN27CTaskComplexKillPedFromBoatC2EP4CPed,reversed,source/game/Task/TaskComplexKillPedFromBoat.cpp; arm64 disasm 0x5ED0BC; kill ped from boat; host tests pass; device A/B pending
+_ZN27CTaskComplexKillPedFromBoatD1Ev,reversed,source/game/Task/TaskComplexKillPedFromBoat.cpp; arm64 disasm 0x5ED10C; kill ped from boat; host tests pass; device A/B pending
+_ZN27CTaskComplexKillPedFromBoatD2Ev,reversed,source/game/Task/TaskComplexKillPedFromBoat.cpp; arm64 disasm 0x5ED10C; kill ped from boat; host tests pass; device A/B pending
+_ZN27CTaskComplexKillPedFromBoatD0Ev,reversed,source/game/Task/TaskComplexKillPedFromBoat.cpp; arm64 disasm 0x5ED14C; kill ped from boat; host tests pass; device A/B pending
+_ZN27CTaskComplexKillPedFromBoat17CreateNextSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillPedFromBoat.cpp; arm64 disasm 0x5ED194; kill ped from boat; host tests pass; device A/B pending
+_ZN27CTaskComplexKillPedFromBoat18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillPedFromBoat.cpp; arm64 disasm 0x5ED1D0; kill ped from boat; host tests pass; device A/B pending
+_ZN27CTaskComplexKillPedFromBoat14ControlSubTaskEP4CPed,reversed,source/game/Task/TaskComplexKillPedFromBoat.cpp; arm64 disasm 0x5ED21C; kill ped from boat; host tests pass; device A/B pending
+_ZNK27CTaskComplexKillPedFromBoat5CloneEv,reversed,source/game/Task/TaskComplexKillPedFromBoat.cpp; arm64 disasm 0x5EF4E4; kill ped from boat; host tests pass; device A/B pending
+_ZNK27CTaskComplexKillPedFromBoat11GetTaskTypeEv,reversed,source/game/Task/TaskComplexKillPedFromBoat.cpp; arm64 disasm 0x5EF53C; kill ped from boat; host tests pass; device A/B pending
