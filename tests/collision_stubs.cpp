@@ -8488,3 +8488,15 @@ extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void
 // Weak externals for stub_copped_ batch (not yet reversed).
 
 // Weak externals for stub_bonemgr_ batch (not yet reversed).
+
+// Weak externals for stub_fightctl_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_fightctl__0(void*,void*,void*,void*,void*,void*) asm("FIGHTING_MAX_HEADING_DIFF");
+extern "C" __attribute__((weak)) void* stub_fightctl__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fightctl__1(void*,void*,void*,void*,void*,void*) asm("FIGHT_CONTROL_BLOCK_CHANCE");
+extern "C" __attribute__((weak)) void* stub_fightctl__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fightctl__2(void*,void*,void*,void*,void*,void*) asm("FIGHT_CONTROL_BLOCK_MAXTIME");
+extern "C" __attribute__((weak)) void* stub_fightctl__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fightctl__3(void*,void*,void*,void*,void*,void*) asm("FIGHT_CONTROL_BLOCK_MINTIME");
+extern "C" __attribute__((weak)) void* stub_fightctl__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,void*,void*) asm("FIGHT_CONTROL_TIME_TO_IDLE");
+extern "C" __attribute__((weak)) void* stub_fightctl__4(void*,void*,void*,void*,void*,void*) { return nullptr; }

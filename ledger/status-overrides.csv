@@ -10728,3 +10728,13 @@ _ZN17BoneNodeManager_c5ResetEv,reversed,source/game/Peds/BoneNodeManager.cpp; ar
 _ZN17BoneNodeManager_c11GetBoneNodeEv,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D2464; bone node manager; host tests pass; device A/B pending
 _ZN17BoneNodeManager_c14ReturnBoneNodeEP10BoneNode_c,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D246C; bone node manager; host tests pass; device A/B pending
 _ZN17BoneNodeManager_c19GetNumBoneNodesLeftEv,reversed,source/game/Peds/BoneNodeManager.cpp; arm64 disasm 0x5D2474; bone node manager; host tests pass; device A/B pending
+_ZN26CTaskSimpleFightingControlC1EP7CEntityff,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5DCED0; fighting control; host tests pass; device A/B pending
+_ZN26CTaskSimpleFightingControlC2EP7CEntityff,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5DCED0; fighting control; host tests pass; device A/B pending
+_ZN26CTaskSimpleFightingControlD1Ev,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5DCF40; fighting control; host tests pass; device A/B pending
+_ZN26CTaskSimpleFightingControlD2Ev,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5DCF40; fighting control; host tests pass; device A/B pending
+_ZN26CTaskSimpleFightingControlD0Ev,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5DCF80; fighting control; host tests pass; device A/B pending
+_ZN26CTaskSimpleFightingControl13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5DCFC8; fighting control; host tests pass; device A/B pending
+_ZN26CTaskSimpleFightingControl10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5DD1A0; fighting control; host tests pass; device A/B pending
+_ZN26CTaskSimpleFightingControl15CalcMoveCommandEP4CPed,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5DD5B4; fighting control; host tests pass; device A/B pending
+_ZNK26CTaskSimpleFightingControl5CloneEv,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5EDDE0; fighting control; host tests pass; device A/B pending
+_ZNK26CTaskSimpleFightingControl11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleFightingControl.cpp; arm64 disasm 0x5EDE5C; fighting control; host tests pass; device A/B pending
