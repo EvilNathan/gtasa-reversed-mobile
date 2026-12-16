@@ -13,6 +13,8 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/Handy.cpp
+    source/game/HUD/MobileMenuFree.cpp
     source/game/Renderer/RwTexture.cpp
     source/game/Renderer/RpMatFx.cpp
     source/game/Renderer/RwWorldObj.cpp
@@ -1067,6 +1069,12 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_handy tests/test_handy.cpp)
+    target_link_libraries(test_handy PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_handy COMMAND test_handy)
+    add_executable(test_mobile_menu_free tests/test_mobile_menu_free.cpp)
+    target_link_libraries(test_mobile_menu_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mobile_menu_free COMMAND test_mobile_menu_free)
     add_executable(test_rw_texture tests/test_rw_texture.cpp)
     target_link_libraries(test_rw_texture PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rw_texture COMMAND test_rw_texture)
