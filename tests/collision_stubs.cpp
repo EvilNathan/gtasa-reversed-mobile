@@ -8504,3 +8504,9 @@ extern "C" __attribute__((weak)) void* stub_intgoto__0(void*,void*,void*,void*,v
 // Weak externals for stub_sitchair_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_sitchair__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit24ms_vecPedChairAnimOffsetE");
 extern "C" __attribute__((weak)) void* stub_sitchair__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_liebed_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_liebed__0(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit23ms_vecPedBedLAnimOffsetE");
+extern "C" __attribute__((weak)) void* stub_liebed__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_liebed__1(void*,void*,void*,void*,void*,void*) asm("_ZN13CCarEnterExit23ms_vecPedBedRAnimOffsetE");
+extern "C" __attribute__((weak)) void* stub_liebed__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
