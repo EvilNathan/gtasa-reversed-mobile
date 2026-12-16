@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/OctTreeBase.cpp
+    source/game/Task/TaskSimpleSay.cpp
+    source/game/HUD/WidgetSaveNotification.cpp
+    source/game/HUD/WidgetRegionSwipeRadio.cpp
+    source/game/HUD/WidgetRegionRhythmSelect.cpp
+    source/game/HUD/WidgetRegionPoolBallInHand.cpp
+    source/game/HUD/WidgetRegionBasketBallJump.cpp
+    source/game/HUD/WidgetRadar.cpp
+    source/game/HUD/HudColours.cpp
+    source/game/Fx/FxInterpInfoU255.cpp
+    source/game/Fx/FxInterpInfo32.cpp
+    source/game/Fx/FxInterpInfo255.cpp
     source/game/Fx/FxInfoManager.cpp
     source/game/Events/InformGroupEvent.cpp
     source/game/Events/InformFriendsEvent.cpp
@@ -669,6 +681,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_oct_tree_base tests/test_oct_tree_base.cpp)
+    target_link_libraries(test_oct_tree_base PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_oct_tree_base COMMAND test_oct_tree_base)
+    add_executable(test_task_simple_say tests/test_task_simple_say.cpp)
+    target_link_libraries(test_task_simple_say PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_say COMMAND test_task_simple_say)
+    add_executable(test_widget_save_notification tests/test_widget_save_notification.cpp)
+    target_link_libraries(test_widget_save_notification PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_save_notification COMMAND test_widget_save_notification)
+    add_executable(test_widget_region_swipe_radio tests/test_widget_region_swipe_radio.cpp)
+    target_link_libraries(test_widget_region_swipe_radio PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_swipe_radio COMMAND test_widget_region_swipe_radio)
+    add_executable(test_widget_region_rhythm_select tests/test_widget_region_rhythm_select.cpp)
+    target_link_libraries(test_widget_region_rhythm_select PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_rhythm_select COMMAND test_widget_region_rhythm_select)
+    add_executable(test_widget_region_pool_ball_in_hand tests/test_widget_region_pool_ball_in_hand.cpp)
+    target_link_libraries(test_widget_region_pool_ball_in_hand PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_pool_ball_in_hand COMMAND test_widget_region_pool_ball_in_hand)
+    add_executable(test_widget_region_basket_ball_jump tests/test_widget_region_basket_ball_jump.cpp)
+    target_link_libraries(test_widget_region_basket_ball_jump PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_region_basket_ball_jump COMMAND test_widget_region_basket_ball_jump)
+    add_executable(test_widget_radar tests/test_widget_radar.cpp)
+    target_link_libraries(test_widget_radar PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_radar COMMAND test_widget_radar)
+    add_executable(test_hud_colours tests/test_hud_colours.cpp)
+    target_link_libraries(test_hud_colours PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hud_colours COMMAND test_hud_colours)
+    add_executable(test_fx_interp_info_u255 tests/test_fx_interp_info_u255.cpp)
+    target_link_libraries(test_fx_interp_info_u255 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_interp_info_u255 COMMAND test_fx_interp_info_u255)
+    add_executable(test_fx_interp_info32 tests/test_fx_interp_info32.cpp)
+    target_link_libraries(test_fx_interp_info32 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_interp_info32 COMMAND test_fx_interp_info32)
+    add_executable(test_fx_interp_info255 tests/test_fx_interp_info255.cpp)
+    target_link_libraries(test_fx_interp_info255 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_interp_info255 COMMAND test_fx_interp_info255)
     add_executable(test_fx_info_manager tests/test_fx_info_manager.cpp)
     target_link_libraries(test_fx_info_manager PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_fx_info_manager COMMAND test_fx_info_manager)
