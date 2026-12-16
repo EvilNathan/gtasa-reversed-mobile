@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/HUD/WidgetButtonRocket.cpp
+    source/game/HUD/WidgetButtonMissionStart.cpp
+    source/game/HUD/WidgetButtonMissionCancel.cpp
+    source/game/HUD/WidgetButtonHelpText.cpp
+    source/game/HUD/WidgetButtonAutoHydraulics.cpp
+    source/game/Fx/FxPrtMult.cpp
+    source/game/Fx/FxPrim.cpp
+    source/game/Events/EventSeenCop.cpp
+    source/game/Events/EventPlayerCommandToGroupAttack.cpp
+    source/game/Control/SetPieces.cpp
+    source/game/Control/PedPath.cpp
+    source/game/Control/Bridge.cpp
     source/game/HUD/WidgetButtonBasketballShoot.cpp
     source/game/HUD/SaveSelectScreen.cpp
     source/game/HUD/CharSelectScreen.cpp
@@ -777,6 +789,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_widget_button_rocket tests/test_widget_button_rocket.cpp)
+    target_link_libraries(test_widget_button_rocket PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_rocket COMMAND test_widget_button_rocket)
+    add_executable(test_widget_button_mission_start tests/test_widget_button_mission_start.cpp)
+    target_link_libraries(test_widget_button_mission_start PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_mission_start COMMAND test_widget_button_mission_start)
+    add_executable(test_widget_button_mission_cancel tests/test_widget_button_mission_cancel.cpp)
+    target_link_libraries(test_widget_button_mission_cancel PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_mission_cancel COMMAND test_widget_button_mission_cancel)
+    add_executable(test_widget_button_help_text tests/test_widget_button_help_text.cpp)
+    target_link_libraries(test_widget_button_help_text PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_help_text COMMAND test_widget_button_help_text)
+    add_executable(test_widget_button_auto_hydraulics tests/test_widget_button_auto_hydraulics.cpp)
+    target_link_libraries(test_widget_button_auto_hydraulics PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_widget_button_auto_hydraulics COMMAND test_widget_button_auto_hydraulics)
+    add_executable(test_fx_prt_mult tests/test_fx_prt_mult.cpp)
+    target_link_libraries(test_fx_prt_mult PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_prt_mult COMMAND test_fx_prt_mult)
+    add_executable(test_fx_prim tests/test_fx_prim.cpp)
+    target_link_libraries(test_fx_prim PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_prim COMMAND test_fx_prim)
+    add_executable(test_event_seen_cop tests/test_event_seen_cop.cpp)
+    target_link_libraries(test_event_seen_cop PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_seen_cop COMMAND test_event_seen_cop)
+    add_executable(test_event_player_command_to_group_attack tests/test_event_player_command_to_group_attack.cpp)
+    target_link_libraries(test_event_player_command_to_group_attack PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_player_command_to_group_attack COMMAND test_event_player_command_to_group_attack)
+    add_executable(test_set_pieces tests/test_set_pieces.cpp)
+    target_link_libraries(test_set_pieces PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_set_pieces COMMAND test_set_pieces)
+    add_executable(test_ped_path tests/test_ped_path.cpp)
+    target_link_libraries(test_ped_path PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_path COMMAND test_ped_path)
+    add_executable(test_bridge tests/test_bridge.cpp)
+    target_link_libraries(test_bridge PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_bridge COMMAND test_bridge)
     add_executable(test_widget_button_basketball_shoot tests/test_widget_button_basketball_shoot.cpp)
     target_link_libraries(test_widget_button_basketball_shoot PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_widget_button_basketball_shoot COMMAND test_widget_button_basketball_shoot)
