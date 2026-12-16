@@ -11038,3 +11038,13 @@ _ZN21CTaskInteriorLieInBed13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/
 _ZN21CTaskInteriorLieInBed10ProcessPedEP4CPed,reversed,source/game/Task/TaskInteriorLieInBed.cpp; arm64 disasm 0x6429B4; interior lie in bed; host tests pass; device A/B pending
 _ZN21CTaskInteriorLieInBed12FinishAnimCBEP21CAnimBlendAssociationPv,reversed,source/game/Task/TaskInteriorLieInBed.cpp; arm64 disasm 0x642E10; interior lie in bed; host tests pass; device A/B pending
 _ZNK21CTaskInteriorLieInBed11GetTaskTypeEv,reversed,source/game/Task/TaskInteriorLieInBed.cpp; arm64 disasm 0x64389C; interior lie in bed; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerDealD1Ev,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x64F160; partner deal; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerDealD2Ev,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x64F160; partner deal; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerDealC1EPcP4CPedhf7CVector,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x64FBC4; partner deal; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerDealC2EPcP4CPedhf7CVector,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x64FBC4; partner deal; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerDealD0Ev,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x64FC94; partner deal; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerDeal18CreateFirstSubTaskEP4CPed,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x64FCEC; partner deal; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerDeal19StreamRequiredAnimsEv,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x64FD88; partner deal; host tests pass; device A/B pending
+_ZN23CTaskComplexPartnerDeal18GetPartnerSequenceEv,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x64FE18; partner deal; host tests pass; device A/B pending
+_ZNK23CTaskComplexPartnerDeal5CloneEv,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x6527E0; partner deal; host tests pass; device A/B pending
+_ZNK23CTaskComplexPartnerDeal11GetTaskTypeEv,reversed,source/game/Task/TaskComplexPartnerDeal.cpp; arm64 disasm 0x6528A8; partner deal; host tests pass; device A/B pending

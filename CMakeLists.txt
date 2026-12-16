@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskComplexPartnerDeal.cpp
     source/game/Task/TaskInteriorLieInBed.cpp
     source/game/Task/TaskInteriorSitInChair.cpp
     source/game/Task/TaskInteriorGoToInfo.cpp
@@ -553,6 +554,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_complex_partner_deal tests/test_task_complex_partner_deal.cpp)
+    target_link_libraries(test_task_complex_partner_deal PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_partner_deal COMMAND test_task_complex_partner_deal)
     add_executable(test_task_interior_lie_in_bed tests/test_task_interior_lie_in_bed.cpp)
     target_link_libraries(test_task_interior_lie_in_bed PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_interior_lie_in_bed COMMAND test_task_interior_lie_in_bed)
