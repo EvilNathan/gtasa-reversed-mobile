@@ -13,6 +13,14 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RwIm3D.cpp
+    source/game/Renderer/SkinMBR.cpp
+    source/game/Renderer/Effect2dFree.cpp
+    source/game/Renderer/FontFree.cpp
+    source/game/Renderer/RQES2Texture.cpp
+    source/game/Renderer/EffectPipesMBR.cpp
+    source/game/HUD/TelemetryFree.cpp
+    source/game/Renderer/RwMesh.cpp
     source/game/Renderer/RwList.cpp
     source/game/Renderer/DXTTextureSwizzler.cpp
     source/game/Core/SaveGameOverlay.cpp
@@ -1114,6 +1122,30 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rw_im3d tests/test_rw_im3d.cpp)
+    target_link_libraries(test_rw_im3d PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_im3d COMMAND test_rw_im3d)
+    add_executable(test_skin_mbr tests/test_skin_mbr.cpp)
+    target_link_libraries(test_skin_mbr PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_skin_mbr COMMAND test_skin_mbr)
+    add_executable(test_effect_2d_free tests/test_effect_2d_free.cpp)
+    target_link_libraries(test_effect_2d_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_effect_2d_free COMMAND test_effect_2d_free)
+    add_executable(test_font_free tests/test_font_free.cpp)
+    target_link_libraries(test_font_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_font_free COMMAND test_font_free)
+    add_executable(test_rq_es2_texture tests/test_rq_es2_texture.cpp)
+    target_link_libraries(test_rq_es2_texture PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_es2_texture COMMAND test_rq_es2_texture)
+    add_executable(test_effect_pipes_mbr tests/test_effect_pipes_mbr.cpp)
+    target_link_libraries(test_effect_pipes_mbr PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_effect_pipes_mbr COMMAND test_effect_pipes_mbr)
+    add_executable(test_telemetry_free tests/test_telemetry_free.cpp)
+    target_link_libraries(test_telemetry_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_telemetry_free COMMAND test_telemetry_free)
+    add_executable(test_rw_mesh tests/test_rw_mesh.cpp)
+    target_link_libraries(test_rw_mesh PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_mesh COMMAND test_rw_mesh)
     add_executable(test_rw_list tests/test_rw_list.cpp)
     target_link_libraries(test_rw_list PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rw_list COMMAND test_rw_list)
