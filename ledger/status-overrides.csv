@@ -10638,3 +10638,13 @@ _ZNK23CEventCopCarBeingStolen12GetEventTypeEv,reversed,source/game/Events/EventC
 _ZNK23CEventCopCarBeingStolen16GetEventPriorityEv,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44E6EC; event cop car being stolen; host tests pass; device A/B pending
 _ZNK23CEventCopCarBeingStolen11GetLifeTimeEv,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44E6F4; event cop car being stolen; host tests pass; device A/B pending
 _ZNK23CEventCopCarBeingStolen5CloneEv,reversed,source/game/Events/EventCopCarBeingStolen.cpp; arm64 disasm 0x44E6FC; event cop car being stolen; host tests pass; device A/B pending
+_ZN13CEventSpecialC1Ev,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44AFB0; event special; host tests pass; device A/B pending
+_ZN13CEventSpecialC2Ev,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44AFB0; event special; host tests pass; device A/B pending
+_ZN13CEventSpecialD0Ev,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44AFD4; event special; host tests pass; device A/B pending
+_ZN13CEventSpecialD1Ev,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44C380; event special; host tests pass; device A/B pending
+_ZN13CEventSpecialD2Ev,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44C380; event special; host tests pass; device A/B pending
+_ZNK13CEventSpecial12GetEventTypeEv,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44E7FC; event special; host tests pass; device A/B pending
+_ZNK13CEventSpecial16GetEventPriorityEv,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44E804; event special; host tests pass; device A/B pending
+_ZNK13CEventSpecial11GetLifeTimeEv,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44E80C; event special; host tests pass; device A/B pending
+_ZNK13CEventSpecial10AffectsPedEP4CPed,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44E814; event special; host tests pass; device A/B pending
+_ZNK13CEventSpecial13CloneEditableEv,reversed,source/game/Events/EventSpecial.cpp; arm64 disasm 0x44E81C; event special; host tests pass; device A/B pending
