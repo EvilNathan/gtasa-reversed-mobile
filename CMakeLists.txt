@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/PedAttractorPedPlacer.cpp
+    source/game/Peds/ObjectPotentialCollisionScanner.cpp
+    source/game/Peds/NearbyFireScanner.cpp
+    source/game/Peds/MoveStateStrings.cpp
+    source/game/Core/MousePointerStateHelper.cpp
+    source/game/Core/MissionTextOffsets.cpp
+    source/game/Peds/MentalState.cpp
+    source/game/Core/KeyboardState.cpp
+    source/game/Core/IniFile.cpp
+    source/game/Events/EventSource.cpp
+    source/game/Events/EventSoundLoud.cpp
+    source/game/Events/EventSignalAtPed.cpp
     source/game/Events/EventPotentialWalkIntoBuilding.cpp
     source/game/Core/EntryInfoList.cpp
     source/game/Task/EntitySeekPosCalculator.cpp
@@ -1017,6 +1029,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ped_attractor_ped_placer tests/test_ped_attractor_ped_placer.cpp)
+    target_link_libraries(test_ped_attractor_ped_placer PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_attractor_ped_placer COMMAND test_ped_attractor_ped_placer)
+    add_executable(test_object_potential_collision_scanner tests/test_object_potential_collision_scanner.cpp)
+    target_link_libraries(test_object_potential_collision_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_object_potential_collision_scanner COMMAND test_object_potential_collision_scanner)
+    add_executable(test_nearby_fire_scanner tests/test_nearby_fire_scanner.cpp)
+    target_link_libraries(test_nearby_fire_scanner PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_nearby_fire_scanner COMMAND test_nearby_fire_scanner)
+    add_executable(test_move_state_strings tests/test_move_state_strings.cpp)
+    target_link_libraries(test_move_state_strings PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_move_state_strings COMMAND test_move_state_strings)
+    add_executable(test_mouse_pointer_state_helper tests/test_mouse_pointer_state_helper.cpp)
+    target_link_libraries(test_mouse_pointer_state_helper PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mouse_pointer_state_helper COMMAND test_mouse_pointer_state_helper)
+    add_executable(test_mission_text_offsets tests/test_mission_text_offsets.cpp)
+    target_link_libraries(test_mission_text_offsets PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mission_text_offsets COMMAND test_mission_text_offsets)
+    add_executable(test_mental_state tests/test_mental_state.cpp)
+    target_link_libraries(test_mental_state PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mental_state COMMAND test_mental_state)
+    add_executable(test_keyboard_state tests/test_keyboard_state.cpp)
+    target_link_libraries(test_keyboard_state PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_keyboard_state COMMAND test_keyboard_state)
+    add_executable(test_ini_file tests/test_ini_file.cpp)
+    target_link_libraries(test_ini_file PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ini_file COMMAND test_ini_file)
+    add_executable(test_event_source tests/test_event_source.cpp)
+    target_link_libraries(test_event_source PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_source COMMAND test_event_source)
+    add_executable(test_event_sound_loud tests/test_event_sound_loud.cpp)
+    target_link_libraries(test_event_sound_loud PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_sound_loud COMMAND test_event_sound_loud)
+    add_executable(test_event_signal_at_ped tests/test_event_signal_at_ped.cpp)
+    target_link_libraries(test_event_signal_at_ped PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_signal_at_ped COMMAND test_event_signal_at_ped)
     add_executable(test_event_potential_walk_into_building tests/test_event_potential_walk_into_building.cpp)
     target_link_libraries(test_event_potential_walk_into_building PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_event_potential_walk_into_building COMMAND test_event_potential_walk_into_building)
