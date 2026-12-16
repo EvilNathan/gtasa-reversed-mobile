@@ -1154,43 +1154,43 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x270430,56,_Z21RwFrameRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE,"RwFrameRegisterPlugin(int, unsigned int, void* (*)(void*, int, int), void* (*)(void*, int, int), void* (*)(void*, void const*, int, int))",,RenderWare,game,unmapped,,RWMBR/SDK/src/baframe.cpp,
 0x270468,24,_Z22RwFrameGetPluginOffsetj,RwFrameGetPluginOffset(unsigned int),,RenderWare,game,unmapped,,RWMBR/SDK/src/baframe.cpp,
 0x270480,8,_Z22RwFrameValidatePluginsPK7RwFrame,RwFrameValidatePlugins(RwFrame const*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baframe.cpp,
-0x270488,20,_Z30RwImageSetFreeListCreateParamsii,"RwImageSetFreeListCreateParams(int, int)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x27049C,12,_Z36RwImageFormatSetFreeListCreateParamsii,"RwImageFormatSetFreeListCreateParams(int, int)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2704A8,592,_Z12_rwImageOpenPvii,"_rwImageOpen(void*, int, int)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2706F8,236,_Z15RwImageSetGammaf,RwImageSetGamma(float),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2707E4,308,_Z13_rwImageClosePvii,"_rwImageClose(void*, int, int)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x270918,96,_Z33_rwImageGammaUnCorrectArrayOfRGBAP6RwRGBAS0_i,"_rwImageGammaUnCorrectArrayOfRGBA(RwRGBA*, RwRGBA*, int)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x270978,96,_Z31_rwImageGammaCorrectArrayOfRGBAP6RwRGBAS0_i,"_rwImageGammaCorrectArrayOfRGBA(RwRGBA*, RwRGBA*, int)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2709D8,120,_Z13RwImageCreateiii,"RwImageCreate(int, int, int)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x270A50,132,_Z14RwImageDestroyP7RwImage,RwImageDestroy(RwImage*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x270AD4,72,_Z17RwImageFreePixelsP7RwImage,RwImageFreePixels(RwImage*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x270B1C,228,_Z21RwImageAllocatePixelsP7RwImage,RwImageAllocatePixels(RwImage*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x270C00,448,_Z13RwImageResizeP7RwImageii,"RwImageResize(RwImage*, int, int)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x270DC0,408,_Z15RwImageMakeMaskP7RwImage,RwImageMakeMask(RwImage*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x270F58,928,_Z16RwImageApplyMaskP7RwImagePKS_,"RwImageApplyMask(RwImage*, RwImage const*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2712F8,488,_Z11RwImageCopyP7RwImagePKS_,"RwImageCopy(RwImage*, RwImage const*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2714E0,224,_Z14RwImageSetPathPKc,RwImageSetPath(char const*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2715C0,32,_Z14RwImageGetPathv,RwImageGetPath(),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2715E0,84,_Z16_rwImageSwapPathPPcPi,"_rwImageSwapPath(char**, int*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x271634,292,_Z11RwImageReadPKc,RwImageRead(char const*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x271758,656,_ZL24ImagePathForAllFullNamesPKciPFPcS1_PvES2_,"ImagePathForAllFullNames(char const*, int, char* (*)(char*, void*), void*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2719E8,84,_ZL15ImageAttempReadPcPv,"ImageAttempRead(char*, void*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x271A3C,52,_Z19RwImageFindFileTypePKc,RwImageFindFileType(char const*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x271A70,216,_ZL22ImageDetermineExtenderPcPv,"ImageDetermineExtender(char*, void*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x271B48,404,_Z26RwImageRegisterImageFormatPKcPFP7RwImageS0_EPFS2_S2_S0_E,"RwImageRegisterImageFormat(char const*, RwImage* (*)(char const*), RwImage* (*)(RwImage*, char const*))",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x271CDC,208,_Z12RwImageWriteP7RwImagePKc,"RwImageWrite(RwImage*, char const*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x271DAC,488,_Z22RwImageReadMaskedImagePKcS0_,"RwImageReadMaskedImage(char const*, char const*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x271F94,68,_Z13RwRGBAToPixelP6RwRGBAi,"RwRGBAToPixel(RwRGBA*, int)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x271FD8,60,_Z18RwRGBASetFromPixelP6RwRGBAji,"RwRGBASetFromPixel(RwRGBA*, unsigned int, int)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x272014,56,_Z21RwImageRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE,"RwImageRegisterPlugin(int, unsigned int, void* (*)(void*, int, int), void* (*)(void*, int, int), void* (*)(void*, void const*, int, int))",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x27204C,24,_Z22RwImageGetPluginOffsetj,RwImageGetPluginOffset(unsigned int),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x272064,8,_Z22RwImageValidatePluginsPK7RwImage,RwImageValidatePlugins(RwImage const*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x27206C,36,_Z20RwImageStreamGetSizePK7RwImage,RwImageStreamGetSize(RwImage const*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x272090,528,_Z17RwImageStreamReadP8RwStream,RwImageStreamRead(RwStream*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2722A0,236,_Z18RwImageStreamWritePK7RwImageP8RwStream,"RwImageStreamWrite(RwImage const*, RwStream*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x27238C,92,_Z18RwRGBAGammaCorrectP6RwRGBA,RwRGBAGammaCorrect(RwRGBA*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x2723E8,352,_Z19RwImageGammaCorrectP7RwImage,RwImageGammaCorrect(RwImage*),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
-0x272548,32,_Z15RwImageGetGammav,RwImageGetGamma(),,RenderWare,game,unmapped,,RWMBR/SDK/src/baimage.cpp,
+0x270488,20,_Z30RwImageSetFreeListCreateParamsii,"RwImageSetFreeListCreateParams(int, int)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x270488; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x27049C,12,_Z36RwImageFormatSetFreeListCreateParamsii,"RwImageFormatSetFreeListCreateParams(int, int)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x27049C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2704A8,592,_Z12_rwImageOpenPvii,"_rwImageOpen(void*, int, int)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2704A8; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2706F8,236,_Z15RwImageSetGammaf,RwImageSetGamma(float),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2706F8; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2707E4,308,_Z13_rwImageClosePvii,"_rwImageClose(void*, int, int)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2707E4; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x270918,96,_Z33_rwImageGammaUnCorrectArrayOfRGBAP6RwRGBAS0_i,"_rwImageGammaUnCorrectArrayOfRGBA(RwRGBA*, RwRGBA*, int)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x270918; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x270978,96,_Z31_rwImageGammaCorrectArrayOfRGBAP6RwRGBAS0_i,"_rwImageGammaCorrectArrayOfRGBA(RwRGBA*, RwRGBA*, int)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x270978; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2709D8,120,_Z13RwImageCreateiii,"RwImageCreate(int, int, int)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2709D8; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x270A50,132,_Z14RwImageDestroyP7RwImage,RwImageDestroy(RwImage*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x270A50; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x270AD4,72,_Z17RwImageFreePixelsP7RwImage,RwImageFreePixels(RwImage*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x270AD4; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x270B1C,228,_Z21RwImageAllocatePixelsP7RwImage,RwImageAllocatePixels(RwImage*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x270B1C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x270C00,448,_Z13RwImageResizeP7RwImageii,"RwImageResize(RwImage*, int, int)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x270C00; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x270DC0,408,_Z15RwImageMakeMaskP7RwImage,RwImageMakeMask(RwImage*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x270DC0; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x270F58,928,_Z16RwImageApplyMaskP7RwImagePKS_,"RwImageApplyMask(RwImage*, RwImage const*)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x270F58; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2712F8,488,_Z11RwImageCopyP7RwImagePKS_,"RwImageCopy(RwImage*, RwImage const*)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2712F8; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2714E0,224,_Z14RwImageSetPathPKc,RwImageSetPath(char const*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2714E0; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2715C0,32,_Z14RwImageGetPathv,RwImageGetPath(),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2715C0; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2715E0,84,_Z16_rwImageSwapPathPPcPi,"_rwImageSwapPath(char**, int*)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2715E0; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x271634,292,_Z11RwImageReadPKc,RwImageRead(char const*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x271634; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x271758,656,_ZL24ImagePathForAllFullNamesPKciPFPcS1_PvES2_,"ImagePathForAllFullNames(char const*, int, char* (*)(char*, void*), void*)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x271758; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2719E8,84,_ZL15ImageAttempReadPcPv,"ImageAttempRead(char*, void*)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2719E8; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x271A3C,52,_Z19RwImageFindFileTypePKc,RwImageFindFileType(char const*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x271A3C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x271A70,216,_ZL22ImageDetermineExtenderPcPv,"ImageDetermineExtender(char*, void*)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x271A70; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x271B48,404,_Z26RwImageRegisterImageFormatPKcPFP7RwImageS0_EPFS2_S2_S0_E,"RwImageRegisterImageFormat(char const*, RwImage* (*)(char const*), RwImage* (*)(RwImage*, char const*))",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x271B48; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x271CDC,208,_Z12RwImageWriteP7RwImagePKc,"RwImageWrite(RwImage*, char const*)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x271CDC; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x271DAC,488,_Z22RwImageReadMaskedImagePKcS0_,"RwImageReadMaskedImage(char const*, char const*)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x271DAC; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x271F94,68,_Z13RwRGBAToPixelP6RwRGBAi,"RwRGBAToPixel(RwRGBA*, int)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x271F94; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x271FD8,60,_Z18RwRGBASetFromPixelP6RwRGBAji,"RwRGBASetFromPixel(RwRGBA*, unsigned int, int)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x271FD8; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x272014,56,_Z21RwImageRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE,"RwImageRegisterPlugin(int, unsigned int, void* (*)(void*, int, int), void* (*)(void*, int, int), void* (*)(void*, void const*, int, int))",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x272014; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x27204C,24,_Z22RwImageGetPluginOffsetj,RwImageGetPluginOffset(unsigned int),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x27204C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x272064,8,_Z22RwImageValidatePluginsPK7RwImage,RwImageValidatePlugins(RwImage const*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x272064; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x27206C,36,_Z20RwImageStreamGetSizePK7RwImage,RwImageStreamGetSize(RwImage const*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x27206C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x272090,528,_Z17RwImageStreamReadP8RwStream,RwImageStreamRead(RwStream*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x272090; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2722A0,236,_Z18RwImageStreamWritePK7RwImageP8RwStream,"RwImageStreamWrite(RwImage const*, RwStream*)",,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2722A0; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x27238C,92,_Z18RwRGBAGammaCorrectP6RwRGBA,RwRGBAGammaCorrect(RwRGBA*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x27238C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x2723E8,352,_Z19RwImageGammaCorrectP7RwImage,RwImageGammaCorrect(RwImage*),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x2723E8; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x272548,32,_Z15RwImageGetGammav,RwImageGetGamma(),,RenderWare,game,reversed,,RWMBR/SDK/src/baimage.cpp,source/game/Renderer/RwImage.cpp; arm64 disasm 0x272548; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
 0x272568,60,_Z20RwImageSetFromRasterP7RwImageP8RwRaster,"RwImageSetFromRaster(RwImage*, RwRaster*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimras.cpp,
 0x2725A4,60,_Z20RwRasterSetFromImageP8RwRasterP7RwImage,"RwRasterSetFromImage(RwRaster*, RwImage*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimras.cpp,
 0x2725E0,160,_Z23RwImageFindRasterFormatP7RwImageiPiS1_S1_S1_,"RwImageFindRasterFormat(RwImage*, int, int*, int*, int*, int*)",,RenderWare,game,unmapped,,RWMBR/SDK/src/baimras.cpp,
@@ -18219,45 +18219,45 @@ address_arm64,size,mangled,demangled,class,subsystem,scope,status,samptest_ref,s
 0x70A618,4,_Z14SaveCheckpointPKci,"SaveCheckpoint(char const*, int)",,Game/Other,game,unmapped,,win/GameState.cpp,
 0x70A61C,412,_Z16SaveGameForPause10eSaveTypesPc,"SaveGameForPause(eSaveTypes, char*)",,Game/Other,game,unmapped,,win/GameState.cpp,
 0x70A7B8,12,_Z18IsSaveGameForPausev,IsSaveGameForPause(),,Game/Other,game,unmapped,,win/GameState.cpp,
-0x70A7C4,8,_Z16PlayerDrivingCarv,PlayerDrivingCar(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A7CC,8,_Z11IsCarTurretv,IsCarTurret(),,Game/Other,game,unmapped,,win/osw.cpp,
+0x70A7C4,8,_Z16PlayerDrivingCarv,PlayerDrivingCar(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A7C4; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A7CC,8,_Z11IsCarTurretv,IsCarTurret(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A7CC; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
 0x70A7D4,28,_ZN10CJoySticksC1Ev,CJoySticks::CJoySticks(),CJoySticks,Platform/Input,game,reversed,,win/osw.cpp,source/game/HUD/JoySticks.cpp; arm64 disasm 0x70A7D4; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
 0x70A7D4,28,_ZN10CJoySticksC2Ev,CJoySticks::CJoySticks(),CJoySticks,Platform/Input,game,reversed,,win/osw.cpp,source/game/HUD/JoySticks.cpp; arm64 disasm 0x70A7D4; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
 0x70A7F0,20,_ZN10CJoySticks12ClearJoyInfoEi,CJoySticks::ClearJoyInfo(int),CJoySticks,Platform/Input,game,reversed,,win/osw.cpp,source/game/HUD/JoySticks.cpp; arm64 disasm 0x70A7F0; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
-0x70A804,4,_Z14psErrorMessagePKc,psErrorMessage(char const*),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A808,4,_Z16psWarningMessagePKc,psWarningMessage(char const*),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A80C,64,_Z19psCameraBeginUpdateP8RwCamera,psCameraBeginUpdate(RwCamera*),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A84C,12,_Z18psCameraShowRasterP8RwCamera,psCameraShowRaster(RwCamera*),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A858,4,_Z7psTimerv,psTimer(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A85C,8,_Z12psGrabScreenP8RwCamera,psGrabScreen(RwCamera*),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A864,4,_Z20psMouseSetVisibilityi,psMouseSetVisibility(int),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A868,152,_Z16psPathnameCreatePKc,psPathnameCreate(char const*),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A900,28,_Z17psPathnameDestroyPc,psPathnameDestroy(char*),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A91C,8,_Z18psPathGetSeparatorv,psPathGetSeparator(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A924,12,_Z20psGetMemoryFunctionsv,psGetMemoryFunctions(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A930,8,_Z19psInstallFileSystemv,psInstallFileSystem(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A938,8,_Z22psNativeTextureSupportv,psNativeTextureSupport(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A940,4,_Z21psDebugMessageHandler11RwDebugTypePKc,"psDebugMessageHandler(RwDebugType, char const*)",,Game/Other,game,unmapped,,win/osw.cpp,
-0x70A944,284,_Z12psInitializev,psInitialize(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AA60,192,_Z18InitialiseLanguagev,InitialiseLanguage(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AB20,4,_Z11psTerminatev,psTerminate(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AB24,8,_Z13psAlwaysOnTopi,psAlwaysOnTop(int),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AB2C,8,_Z15IsForegroundAppv,IsForegroundApp(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AB34,24,_Z25WasForegroundAppLastFramev,WasForegroundAppLastFrame(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AB4C,24,_Z28HasAppJustRegainedForegroundv,HasAppJustRegainedForeground(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AB64,8,_Z18GetBestRefreshRatejjj,"GetBestRefreshRate(unsigned int, unsigned int, unsigned int)",,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AB6C,36,_Z16GetVideoCardNamev,GetVideoCardName(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AB90,8,_Z14psSelectDevicev,psSelectDevice(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AB98,16,_Z10CheckAnisov,CheckAniso(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70ABA8,8,_Z11UpdateInputv,UpdateInput(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70ABB0,464,_Z12MainGameFuncPv,MainGameFunc(void*),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AD80,16,_Z22GetMobileEffectSettingv,GetMobileEffectSetting(),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70AD90,76,_Z24OS_ApplicationInitializeiPPKc,"OS_ApplicationInitialize(int, char const**)",,Platform/Input,game,unmapped,,win/osw.cpp,
-0x70ADDC,364,_Z21OS_ApplicationStartupiiiPPKc,"OS_ApplicationStartup(int, int, int, char const**)",,Platform/Input,game,unmapped,,win/osw.cpp,
-0x70AF48,164,_Z18OS_ApplicationTickf,OS_ApplicationTick(float),,Platform/Input,game,unmapped,,win/osw.cpp,
-0x70AFEC,308,_Z19OS_ApplicationEvent11OSEventTypePv,"OS_ApplicationEvent(OSEventType, void*)",,Platform/Input,game,unmapped,,win/osw.cpp,
-0x70B120,428,_Z16DoesPadHaveInputi,DoesPadHaveInput(int),,Game/Other,game,unmapped,,win/osw.cpp,
-0x70B2CC,1252,_Z10CapturePadj,CapturePad(unsigned int),,Game/Other,game,unmapped,,win/osw.cpp,
+0x70A804,4,_Z14psErrorMessagePKc,psErrorMessage(char const*),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A804; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A808,4,_Z16psWarningMessagePKc,psWarningMessage(char const*),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A808; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A80C,64,_Z19psCameraBeginUpdateP8RwCamera,psCameraBeginUpdate(RwCamera*),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A80C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A84C,12,_Z18psCameraShowRasterP8RwCamera,psCameraShowRaster(RwCamera*),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A84C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A858,4,_Z7psTimerv,psTimer(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A858; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A85C,8,_Z12psGrabScreenP8RwCamera,psGrabScreen(RwCamera*),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A85C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A864,4,_Z20psMouseSetVisibilityi,psMouseSetVisibility(int),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A864; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A868,152,_Z16psPathnameCreatePKc,psPathnameCreate(char const*),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A868; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A900,28,_Z17psPathnameDestroyPc,psPathnameDestroy(char*),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A900; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A91C,8,_Z18psPathGetSeparatorv,psPathGetSeparator(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A91C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A924,12,_Z20psGetMemoryFunctionsv,psGetMemoryFunctions(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A924; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A930,8,_Z19psInstallFileSystemv,psInstallFileSystem(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A930; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A938,8,_Z22psNativeTextureSupportv,psNativeTextureSupport(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A938; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A940,4,_Z21psDebugMessageHandler11RwDebugTypePKc,"psDebugMessageHandler(RwDebugType, char const*)",,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A940; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70A944,284,_Z12psInitializev,psInitialize(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70A944; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AA60,192,_Z18InitialiseLanguagev,InitialiseLanguage(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AA60; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AB20,4,_Z11psTerminatev,psTerminate(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AB20; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AB24,8,_Z13psAlwaysOnTopi,psAlwaysOnTop(int),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AB24; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AB2C,8,_Z15IsForegroundAppv,IsForegroundApp(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AB2C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AB34,24,_Z25WasForegroundAppLastFramev,WasForegroundAppLastFrame(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AB34; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AB4C,24,_Z28HasAppJustRegainedForegroundv,HasAppJustRegainedForeground(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AB4C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AB64,8,_Z18GetBestRefreshRatejjj,"GetBestRefreshRate(unsigned int, unsigned int, unsigned int)",,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AB64; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AB6C,36,_Z16GetVideoCardNamev,GetVideoCardName(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AB6C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AB90,8,_Z14psSelectDevicev,psSelectDevice(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AB90; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AB98,16,_Z10CheckAnisov,CheckAniso(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AB98; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70ABA8,8,_Z11UpdateInputv,UpdateInput(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70ABA8; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70ABB0,464,_Z12MainGameFuncPv,MainGameFunc(void*),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70ABB0; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AD80,16,_Z22GetMobileEffectSettingv,GetMobileEffectSetting(),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AD80; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AD90,76,_Z24OS_ApplicationInitializeiPPKc,"OS_ApplicationInitialize(int, char const**)",,Platform/Input,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AD90; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70ADDC,364,_Z21OS_ApplicationStartupiiiPPKc,"OS_ApplicationStartup(int, int, int, char const**)",,Platform/Input,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70ADDC; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AF48,164,_Z18OS_ApplicationTickf,OS_ApplicationTick(float),,Platform/Input,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AF48; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70AFEC,308,_Z19OS_ApplicationEvent11OSEventTypePv,"OS_ApplicationEvent(OSEventType, void*)",,Platform/Input,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70AFEC; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70B120,428,_Z16DoesPadHaveInputi,DoesPadHaveInput(int),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70B120; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+0x70B2CC,1252,_Z10CapturePadj,CapturePad(unsigned int),,Game/Other,game,reversed,,win/osw.cpp,source/game/Core/Osw.cpp; arm64 disasm 0x70B2CC; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
 0x70B7B0,708,_Z13RsKeyToOSWKey10RsKeyCodes,RsKeyToOSWKey(RsKeyCodes),,Game/Other,game,unmapped,,win/osw_input.cpp,
 0x70BA74,112,_Z4testv,test(),,Game/Other,game,unmapped,,win/protCheck.cpp,
 0x70BAE4,4,_Z14NotifyTrapFirej,NotifyTrapFire(unsigned int),,Game/Other,game,unmapped,,win/protCheck.cpp,

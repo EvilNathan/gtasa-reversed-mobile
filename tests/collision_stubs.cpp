@@ -1025,8 +1025,6 @@ WEAK void* stub_proc_9(void*, void*, void*, void*, void*, void*) { return nullpt
 WEAK alignas(16) char stub_proc_data_16[0x1000] asm("_ZN7CObject14nNoTempObjectsE"); // CObject::nNoTempObjects
 
 // Weak externals added with CPad batch.
-WEAK void* stub_pad_0(void*, void*, void*, void*, void*, void*) asm("_Z10CapturePadj"); // CapturePad(unsigned int)
-WEAK void* stub_pad_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pad_1(void*, void*, void*, void*, void*, void*) asm("_Z14OS_PointerLockb"); // OS_PointerLock(bool)
 WEAK void* stub_pad_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_pad_2(void*, void*, void*, void*, void*, void*) asm("_Z16SaveGameForPause10eSaveTypesPc"); // SaveGameForPause(eSaveTypes, char*)
@@ -4145,8 +4143,6 @@ extern "C" __attribute__((weak)) void* stub_font_20(void*,void*,void*,void*,void
 // Weak externals for stub_spr batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_spr_0(void*,void*,void*,void*,void*,void*) asm("_Z14RtPNGImageReadPKc");
 extern "C" __attribute__((weak)) void* stub_spr_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_spr_1(void*,void*,void*,void*,void*,void*) asm("_Z14RwImageDestroyP7RwImage");
-extern "C" __attribute__((weak)) void* stub_spr_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_spr_3(void*,void*,void*,void*,void*,void*) asm("_Z16RsPathnameCreatePKc");
 extern "C" __attribute__((weak)) void* stub_spr_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_spr_5(void*,void*,void*,void*,void*,void*) asm("_Z17RsPathnameDestroyPc");
@@ -5313,22 +5309,16 @@ extern "C" __attribute__((weak)) void* stub_game__150(void*,void*,void*,void*,vo
 // Weak externals for stub_tm_ batch (not yet reversed).
 
 // Weak externals for stub_shc_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_shc__0(void*,void*,void*,void*,void*,void*) asm("_Z13RwImageCreateiii");
-extern "C" __attribute__((weak)) void* stub_shc__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_shc__1(void*,void*,void*,void*,void*,void*) asm("_Z14RwCameraCreatev");
 extern "C" __attribute__((weak)) void* stub_shc__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_shc__2(void*,void*,void*,void*,void*,void*) asm("_Z15RwCameraDestroyP8RwCamera");
 extern "C" __attribute__((weak)) void* stub_shc__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_shc__3(void*,void*,void*,void*,void*,void*) asm("_Z15RwImageMakeMaskP7RwImage");
-extern "C" __attribute__((weak)) void* stub_shc__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_shc__5(void*,void*,void*,void*,void*,void*) asm("_Z20RwImageSetFromRasterP7RwImageP8RwRaster");
 extern "C" __attribute__((weak)) void* stub_shc__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_shc__6(void*,void*,void*,void*,void*,void*) asm("_Z21RwCameraSetProjectionP8RwCamera18RwCameraProjection");
 extern "C" __attribute__((weak)) void* stub_shc__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_shc__7(void*,void*,void*,void*,void*,void*) asm("_Z21RwCameraSetViewWindowP8RwCameraPK5RwV2d");
 extern "C" __attribute__((weak)) void* stub_shc__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_shc__8(void*,void*,void*,void*,void*,void*) asm("_Z21RwImageAllocatePixelsP7RwImage");
-extern "C" __attribute__((weak)) void* stub_shc__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_shc__10(void*,void*,void*,void*,void*,void*) asm("_Z25_rwObjectHasFrameSetFramePvP7RwFrame");
 extern "C" __attribute__((weak)) void* stub_shc__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -6123,8 +6113,6 @@ extern "C" __attribute__((weak)) void* stub_emu__19(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_emu__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_emu__20(void*,void*,void*,void*,void*,void*) asm("_Z22GetCurrentObjectMatrixv");
 extern "C" __attribute__((weak)) void* stub_emu__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_emu__21(void*,void*,void*,void*,void*,void*) asm("_Z22GetMobileEffectSettingv");
-extern "C" __attribute__((weak)) void* stub_emu__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_emu__22(void*,void*,void*,void*,void*,void*) asm("_Z22emu_DistanceFogIsDirtyv");
 extern "C" __attribute__((weak)) void* stub_emu__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_emu__23(void*,void*,void*,void*,void*,void*) asm("_Z23GetCurrentTextureMatrixv");
@@ -10132,8 +10120,6 @@ extern "C" __attribute__((weak)) void* stub_wat_rpmatfx__0(void*,void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_wat_rpmatfx__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wat_rpmatfx__1(void*,void*,void*,void*,void*,void*) asm("_Z15RwImageResampleP7RwImagePKS_");
 extern "C" __attribute__((weak)) void* stub_wat_rpmatfx__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wat_rpmatfx__2(void*,void*,void*,void*,void*,void*) asm("_Z16RwImageApplyMaskP7RwImagePKS_");
-extern "C" __attribute__((weak)) void* stub_wat_rpmatfx__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wat_rpmatfx__3(void*,void*,void*,void*,void*,void*) asm("_Z16RwStreamReadRealP8RwStreamPfj");
 extern "C" __attribute__((weak)) void* stub_wat_rpmatfx__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wat_rpmatfx__4(void*,void*,void*,void*,void*,void*) asm("_Z17RwStreamWriteRealP8RwStreamPKfj");
@@ -10164,16 +10150,10 @@ extern "C" __attribute__((weak)) void* stub_restore_at_rpmatfx_2(void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_restore_at_rpmatfx_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wau_rwtexture_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wau_rwtexture__0(void*,void*,void*,void*,void*,void*) asm("_Z11RwImageCopyP7RwImagePKS_");
-extern "C" __attribute__((weak)) void* stub_wau_rwtexture__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__1(void*,void*,void*,void*,void*,void*) asm("_Z15_rwPalQuantInitP10rwPalQuant");
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__2(void*,void*,void*,void*,void*,void*) asm("_Z15_rwPalQuantTermP10rwPalQuant");
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wau_rwtexture__3(void*,void*,void*,void*,void*,void*) asm("_Z19RwImageFindFileTypePKc");
-extern "C" __attribute__((weak)) void* stub_wau_rwtexture__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wau_rwtexture__4(void*,void*,void*,void*,void*,void*) asm("_Z19RwImageGammaCorrectP7RwImage");
-extern "C" __attribute__((weak)) void* stub_wau_rwtexture__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__5(void*,void*,void*,void*,void*,void*) asm("_Z19_rwPalQuantAddImageP10rwPalQuantP7RwImagef");
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__6(void*,void*,void*,void*,void*,void*) asm("_Z20RwRasterGetNumLevelsP8RwRaster");
@@ -10182,8 +10162,6 @@ extern "C" __attribute__((weak)) void* stub_wau_rwtexture__7(void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__8(void*,void*,void*,void*,void*,void*) asm("_Z21_rwPalQuantMatchImagePhiiiP10rwPalQuantP7RwImage");
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wau_rwtexture__9(void*,void*,void*,void*,void*,void*) asm("_Z22RwImageReadMaskedImagePKcS0_");
-extern "C" __attribute__((weak)) void* stub_wau_rwtexture__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__10(void*,void*,void*,void*,void*,void*) asm("_Z25_rwPalQuantResolvePaletteP6RwRGBAiP10rwPalQuant");
 extern "C" __attribute__((weak)) void* stub_wau_rwtexture__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_au_rwtexture_0(void*,void*,void*,void*,void*,void*) asm("_Z13RwTextureReadPKcS0_");
@@ -10334,3 +10312,103 @@ extern "C" __attribute__((weak)) void* stub_restore_av_handy_17(void*,void*,void
 extern "C" __attribute__((weak)) void* stub_restore_av_handy_17(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_av_handy_18(void*,void*,void*,void*,void*,void*) asm("_Z43RpGeometryReplaceOldMaterialWithNewMaterialP10RpGeometryP10RpMaterialS2_");
 extern "C" __attribute__((weak)) void* stub_restore_av_handy_18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_waw_rwimage_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_waw_rwimage__0(void*,void*,void*,void*,void*,void*) asm("_Z17_rwpathisabsolutePKc");
+extern "C" __attribute__((weak)) void* stub_waw_rwimage__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_0(void*,void*,void*,void*,void*,void*) asm("_Z11RwImageCopyP7RwImagePKS_");
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_1(void*,void*,void*,void*,void*,void*) asm("_Z13RwImageCreateiii");
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_2(void*,void*,void*,void*,void*,void*) asm("_Z14RwImageDestroyP7RwImage");
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_3(void*,void*,void*,void*,void*,void*) asm("_Z15RwImageMakeMaskP7RwImage");
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_4(void*,void*,void*,void*,void*,void*) asm("_Z16RwImageApplyMaskP7RwImagePKS_");
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_5(void*,void*,void*,void*,void*,void*) asm("_Z19RwImageFindFileTypePKc");
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_6(void*,void*,void*,void*,void*,void*) asm("_Z19RwImageGammaCorrectP7RwImage");
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_7(void*,void*,void*,void*,void*,void*) asm("_Z21RwImageAllocatePixelsP7RwImage");
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_8(void*,void*,void*,void*,void*,void*) asm("_Z22RwImageReadMaskedImagePKcS0_");
+extern "C" __attribute__((weak)) void* stub_restore_aw_rwimage_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_waw_osw_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_waw_osw__0(void*,void*,void*,void*,void*,void*) asm("AnisoAvailable");
+extern "C" __attribute__((weak)) void* stub_waw_osw__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__1(void*,void*,void*,void*,void*,void*) asm("ControlsManager");
+extern "C" __attribute__((weak)) void* stub_waw_osw__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__2(void*,void*,void*,void*,void*,void*) asm("DoLowMemoryCleanup");
+extern "C" __attribute__((weak)) void* stub_waw_osw__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__3(void*,void*,void*,void*,void*,void*) asm("EnterGameFromSCFunc");
+extern "C" __attribute__((weak)) void* stub_waw_osw__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__4(void*,void*,void*,void*,void*,void*) asm("GamepadType");
+extern "C" __attribute__((weak)) void* stub_waw_osw__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__5(void*,void*,void*,void*,void*,void*) asm("GcurSel");
+extern "C" __attribute__((weak)) void* stub_waw_osw__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__6(void*,void*,void*,void*,void*,void*) asm("MarketingControllerEnabled");
+extern "C" __attribute__((weak)) void* stub_waw_osw__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__7(void*,void*,void*,void*,void*,void*) asm("PsGlobal");
+extern "C" __attribute__((weak)) void* stub_waw_osw__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__8(void*,void*,void*,void*,void*,void*) asm("RwInitialized");
+extern "C" __attribute__((weak)) void* stub_waw_osw__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__9(void*,void*,void*,void*,void*,void*) asm("WaitForApplicationInit");
+extern "C" __attribute__((weak)) void* stub_waw_osw__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__10(void*,void*,void*,void*,void*,void*) asm("WasForegroundApp");
+extern "C" __attribute__((weak)) void* stub_waw_osw__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__11(void*,void*,void*,void*,void*,void*) asm("_Z11DoGameStatev");
+extern "C" __attribute__((weak)) void* stub_waw_osw__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__12(void*,void*,void*,void*,void*,void*) asm("_Z11updateUsageb");
+extern "C" __attribute__((weak)) void* stub_waw_osw__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__13(void*,void*,void*,void*,void*,void*) asm("_Z13DoGameRestartv");
+extern "C" __attribute__((weak)) void* stub_waw_osw__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__14(void*,void*,void*,void*,void*,void*) asm("_Z13LoadTelemetryv");
+extern "C" __attribute__((weak)) void* stub_waw_osw__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__15(void*,void*,void*,void*,void*,void*) asm("_Z13RsMouseSetPosP5RwV2d");
+extern "C" __attribute__((weak)) void* stub_waw_osw__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__16(void*,void*,void*,void*,void*,void*) asm("_Z15EnterGameFromSCv");
+extern "C" __attribute__((weak)) void* stub_waw_osw__16(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__17(void*,void*,void*,void*,void*,void*) asm("_Z15InitProfileDatav");
+extern "C" __attribute__((weak)) void* stub_waw_osw__17(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__18(void*,void*,void*,void*,void*,void*) asm("_Z15LIB_InputUpdatei");
+extern "C" __attribute__((weak)) void* stub_waw_osw__18(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__19(void*,void*,void*,void*,void*,void*) asm("_Z16OS_GamepadButtonjj");
+extern "C" __attribute__((weak)) void* stub_waw_osw__19(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__20(void*,void*,void*,void*,void*,void*) asm("_Z17RsPadEventHandler7RsEventPv");
+extern "C" __attribute__((weak)) void* stub_waw_osw__20(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__21(void*,void*,void*,void*,void*,void*) asm("_Z18OS_ThreadIsRunningPv");
+extern "C" __attribute__((weak)) void* stub_waw_osw__21(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__22(void*,void*,void*,void*,void*,void*) asm("_Z18RwCameraShowRasterP8RwCameraPvj");
+extern "C" __attribute__((weak)) void* stub_waw_osw__22(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__23(void*,void*,void*,void*,void*,void*) asm("_Z19OS_SystemCheckPausei");
+extern "C" __attribute__((weak)) void* stub_waw_osw__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__24(void*,void*,void*,void*,void*,void*) asm("_Z20OS_ThreadMakeCurrentv");
+extern "C" __attribute__((weak)) void* stub_waw_osw__24(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__25(void*,void*,void*,void*,void*,void*) asm("_Z22OS_ScreenSetResolutionjj");
+extern "C" __attribute__((weak)) void* stub_waw_osw__25(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__26(void*,void*,void*,void*,void*,void*) asm("_Z23OS_LanguageUserSelectedv");
+extern "C" __attribute__((weak)) void* stub_waw_osw__26(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__27(void*,void*,void*,void*,void*,void*) asm("_ZN12CCutsceneMgr21IntroTextIsActiveHackE");
+extern "C" __attribute__((weak)) void* stub_waw_osw__27(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__28(void*,void*,void*,void*,void*,void*) asm("bPendingPause");
+extern "C" __attribute__((weak)) void* stub_waw_osw__28(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__29(void*,void*,void*,void*,void*,void*) asm("gGameState");
+extern "C" __attribute__((weak)) void* stub_waw_osw__29(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__30(void*,void*,void*,void*,void*,void*) asm("hackNextTick");
+extern "C" __attribute__((weak)) void* stub_waw_osw__30(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__31(void*,void*,void*,void*,void*,void*) asm("leftStickPos");
+extern "C" __attribute__((weak)) void* stub_waw_osw__31(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__32(void*,void*,void*,void*,void*,void*) asm("mainThread");
+extern "C" __attribute__((weak)) void* stub_waw_osw__32(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__33(void*,void*,void*,void*,void*,void*) asm("mpg123_exit");
+extern "C" __attribute__((weak)) void* stub_waw_osw__33(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__34(void*,void*,void*,void*,void*,void*) asm("mpg123_init");
+extern "C" __attribute__((weak)) void* stub_waw_osw__34(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_waw_osw__35(void*,void*,void*,void*,void*,void*) asm("rightStickPos");
+extern "C" __attribute__((weak)) void* stub_waw_osw__35(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_osw_0(void*,void*,void*,void*,void*,void*) asm("_Z10CapturePadj");
+extern "C" __attribute__((weak)) void* stub_restore_aw_osw_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_restore_aw_osw_1(void*,void*,void*,void*,void*,void*) asm("_Z22GetMobileEffectSettingv");
+extern "C" __attribute__((weak)) void* stub_restore_aw_osw_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
