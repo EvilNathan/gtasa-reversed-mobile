@@ -10618,3 +10618,13 @@ _ZNK11CEventInAir12GetEventTypeEv,reversed,source/game/Events/EventInAir.cpp; ar
 _ZNK11CEventInAir16GetEventPriorityEv,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x44E1E0; event in air; host tests pass; device A/B pending
 _ZNK11CEventInAir11GetLifeTimeEv,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x44E1E8; event in air; host tests pass; device A/B pending
 _ZNK11CEventInAir5CloneEv,reversed,source/game/Events/EventInAir.cpp; arm64 disasm 0x44E1F0; event in air; host tests pass; device A/B pending
+_ZN17CEventVehicleDiedC1EP8CVehicle,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x449E68; event vehicle died; host tests pass; device A/B pending
+_ZN17CEventVehicleDiedC2EP8CVehicle,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x449E68; event vehicle died; host tests pass; device A/B pending
+_ZN17CEventVehicleDiedD1Ev,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x449E98; event vehicle died; host tests pass; device A/B pending
+_ZN17CEventVehicleDiedD2Ev,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x449E98; event vehicle died; host tests pass; device A/B pending
+_ZN17CEventVehicleDiedD0Ev,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x449EC0; event vehicle died; host tests pass; device A/B pending
+_ZNK17CEventVehicleDied10AffectsPedEP4CPed,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x449F48; event vehicle died; host tests pass; device A/B pending
+_ZNK17CEventVehicleDied12GetEventTypeEv,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x44E28C; event vehicle died; host tests pass; device A/B pending
+_ZNK17CEventVehicleDied16GetEventPriorityEv,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x44E294; event vehicle died; host tests pass; device A/B pending
+_ZNK17CEventVehicleDied11GetLifeTimeEv,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x44E29C; event vehicle died; host tests pass; device A/B pending
+_ZNK17CEventVehicleDied5CloneEv,reversed,source/game/Events/EventVehicleDied.cpp; arm64 disasm 0x44E2A4; event vehicle died; host tests pass; device A/B pending
