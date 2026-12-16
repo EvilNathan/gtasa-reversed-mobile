@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/EmuImmRendering.cpp
     source/game/Renderer/RpGeometryStreamBuilder.cpp
     source/game/Renderer/RxOpenGLMeshInstanceData.cpp
     source/game/Renderer/RQShader.cpp
@@ -1062,6 +1063,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_emu_imm_rendering tests/test_emu_imm_rendering.cpp)
+    target_link_libraries(test_emu_imm_rendering PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_emu_imm_rendering COMMAND test_emu_imm_rendering)
     add_executable(test_rp_geometry_stream_builder tests/test_rp_geometry_stream_builder.cpp)
     target_link_libraries(test_rp_geometry_stream_builder PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rp_geometry_stream_builder COMMAND test_rp_geometry_stream_builder)
