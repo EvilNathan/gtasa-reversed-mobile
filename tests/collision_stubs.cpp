@@ -8506,3 +8506,5 @@ extern "C" __attribute__((weak)) void* stub_pick__8(void*,void*,void*,void*,void
 extern "C" __attribute__((weak)) void* stub_pick__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void*,void*) asm("_ZN8CPickups20PlayerOnWeaponPickupE");
 extern "C" __attribute__((weak)) void* stub_pick__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_elecad_ batch (not yet reversed).

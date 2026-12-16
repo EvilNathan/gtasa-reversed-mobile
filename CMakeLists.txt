@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Events/EventLeaderEnteredCarAsDriver.cpp
     source/game/Objects/Pickup.cpp
     source/game/Events/EventAcquaintancePed.cpp
     source/game/Renderer/PPTriPlantBuffer.cpp
@@ -501,6 +502,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_event_leader_entered_car_as_driver tests/test_event_leader_entered_car_as_driver.cpp)
+    target_link_libraries(test_event_leader_entered_car_as_driver PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_leader_entered_car_as_driver COMMAND test_event_leader_entered_car_as_driver)
     add_executable(test_pickup tests/test_pickup.cpp)
     target_link_libraries(test_pickup PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_pickup COMMAND test_pickup)
