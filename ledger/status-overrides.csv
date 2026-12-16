@@ -10538,3 +10538,13 @@ _ZN23CTaskSimpleRunTimedAnim9StartAnimEP4CPed,reversed,source/game/Task/TaskSimp
 _ZN23CTaskSimpleRunTimedAnimD0Ev,reversed,source/game/Task/TaskSimpleRunTimedAnim.cpp; arm64 disasm 0x5D9260; run-timed-anim task; timed anim playback per disasm; host tests pass; device A/B pending
 _ZNK23CTaskSimpleRunTimedAnim5CloneEv,reversed,source/game/Task/TaskSimpleRunTimedAnim.cpp; arm64 disasm 0x5D92F0; run-timed-anim task; timed anim playback per disasm; host tests pass; device A/B pending
 _ZN23CTaskSimpleRunTimedAnim9SerializeEv,reversed,source/game/Task/TaskSimpleRunTimedAnim.cpp; arm64 disasm 0x5D9384; run-timed-anim task; timed anim playback per disasm; host tests pass; device A/B pending
+_ZN13CEventRevivedC1Ev,reversed,source/game/Events/EventRevived.cpp; arm64 disasm 0x447414; revived event; response/task per disasm; host tests pass; device A/B pending
+_ZN13CEventRevivedC2Ev,reversed,source/game/Events/EventRevived.cpp; arm64 disasm 0x447414; revived event; response/task per disasm; host tests pass; device A/B pending
+_ZN13CEventRevivedD0Ev,reversed,source/game/Events/EventRevived.cpp; arm64 disasm 0x447430; revived event; response/task per disasm; host tests pass; device A/B pending
+_ZNK13CEventRevived10AffectsPedEP4CPed,reversed,source/game/Events/EventRevived.cpp; arm64 disasm 0x447480; revived event; response/task per disasm; host tests pass; device A/B pending
+_ZN13CEventRevivedD1Ev,reversed,source/game/Events/EventRevived.cpp; arm64 disasm 0x44C380; revived event; response/task per disasm; host tests pass; device A/B pending
+_ZN13CEventRevivedD2Ev,reversed,source/game/Events/EventRevived.cpp; arm64 disasm 0x44C380; revived event; response/task per disasm; host tests pass; device A/B pending
+_ZNK13CEventRevived12GetEventTypeEv,reversed,source/game/Events/EventRevived.cpp; arm64 disasm 0x44D788; revived event; response/task per disasm; host tests pass; device A/B pending
+_ZNK13CEventRevived16GetEventPriorityEv,reversed,source/game/Events/EventRevived.cpp; arm64 disasm 0x44D790; revived event; response/task per disasm; host tests pass; device A/B pending
+_ZNK13CEventRevived11GetLifeTimeEv,reversed,source/game/Events/EventRevived.cpp; arm64 disasm 0x44D798; revived event; response/task per disasm; host tests pass; device A/B pending
+_ZNK13CEventRevived5CloneEv,reversed,source/game/Events/EventRevived.cpp; arm64 disasm 0x44D7A0; revived event; response/task per disasm; host tests pass; device A/B pending
