@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleHailTaxi.cpp
+    source/game/Task/TaskComplexUseClosestFreeScriptedAttractorSprint.cpp
+    source/game/HUD/PCKeyboard.cpp
+    source/game/Core/References.cpp
+    source/game/Audio/AEPedWeaponAudioEntity.cpp
+    source/game/Task/TaskSimpleHitFromLeft.cpp
+    source/game/Task/TaskSimpleHitFromFront.cpp
+    source/game/Task/TaskComplexUseClosestFreeScriptedAttractorRun.cpp
+    source/game/Core/MouseControllerState.cpp
+    source/game/Fx/ListItem.cpp
+    source/game/Task/TaskSimpleUseAtm.cpp
+    source/game/Task/TaskSimpleScratchHead.cpp
     source/game/Task/TaskSimpleHandsUp.cpp
     source/game/Task/TaskSimpleFinishBrain.cpp
     source/game/Task/TaskSimpleLookAbout.cpp
@@ -861,6 +873,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_hail_taxi tests/test_task_simple_hail_taxi.cpp)
+    target_link_libraries(test_task_simple_hail_taxi PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hail_taxi COMMAND test_task_simple_hail_taxi)
+    add_executable(test_task_complex_use_closest_free_scripted_attractor_sprint tests/test_task_complex_use_closest_free_scripted_attractor_sprint.cpp)
+    target_link_libraries(test_task_complex_use_closest_free_scripted_attractor_sprint PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_use_closest_free_scripted_attractor_sprint COMMAND test_task_complex_use_closest_free_scripted_attractor_sprint)
+    add_executable(test_pc_keyboard tests/test_pc_keyboard.cpp)
+    target_link_libraries(test_pc_keyboard PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_pc_keyboard COMMAND test_pc_keyboard)
+    add_executable(test_references tests/test_references.cpp)
+    target_link_libraries(test_references PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_references COMMAND test_references)
+    add_executable(test_ae_ped_weapon_audio_entity tests/test_ae_ped_weapon_audio_entity.cpp)
+    target_link_libraries(test_ae_ped_weapon_audio_entity PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_ped_weapon_audio_entity COMMAND test_ae_ped_weapon_audio_entity)
+    add_executable(test_task_simple_hit_from_left tests/test_task_simple_hit_from_left.cpp)
+    target_link_libraries(test_task_simple_hit_from_left PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hit_from_left COMMAND test_task_simple_hit_from_left)
+    add_executable(test_task_simple_hit_from_front tests/test_task_simple_hit_from_front.cpp)
+    target_link_libraries(test_task_simple_hit_from_front PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_hit_from_front COMMAND test_task_simple_hit_from_front)
+    add_executable(test_task_complex_use_closest_free_scripted_attractor_run tests/test_task_complex_use_closest_free_scripted_attractor_run.cpp)
+    target_link_libraries(test_task_complex_use_closest_free_scripted_attractor_run PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_complex_use_closest_free_scripted_attractor_run COMMAND test_task_complex_use_closest_free_scripted_attractor_run)
+    add_executable(test_mouse_controller_state tests/test_mouse_controller_state.cpp)
+    target_link_libraries(test_mouse_controller_state PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mouse_controller_state COMMAND test_mouse_controller_state)
+    add_executable(test_list_item tests/test_list_item.cpp)
+    target_link_libraries(test_list_item PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_list_item COMMAND test_list_item)
+    add_executable(test_task_simple_use_atm tests/test_task_simple_use_atm.cpp)
+    target_link_libraries(test_task_simple_use_atm PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_use_atm COMMAND test_task_simple_use_atm)
+    add_executable(test_task_simple_scratch_head tests/test_task_simple_scratch_head.cpp)
+    target_link_libraries(test_task_simple_scratch_head PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_scratch_head COMMAND test_task_simple_scratch_head)
     add_executable(test_task_simple_hands_up tests/test_task_simple_hands_up.cpp)
     target_link_libraries(test_task_simple_hands_up PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_hands_up COMMAND test_task_simple_hands_up)
