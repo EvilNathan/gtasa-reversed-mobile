@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Task/TaskSimpleCarSetPedOut.cpp
     source/game/Task/TaskSimpleCarGoToPointNearDoorUntilDoorNotInUse.cpp
     source/game/Task/TaskSimpleCarWaitToSlowDown.cpp
     source/game/Task/TaskSimpleWaitUntilAreaCodesMatch.cpp
@@ -543,6 +544,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_task_simple_car_set_ped_out tests/test_task_simple_car_set_ped_out.cpp)
+    target_link_libraries(test_task_simple_car_set_ped_out PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_simple_car_set_ped_out COMMAND test_task_simple_car_set_ped_out)
     add_executable(test_task_simple_car_go_to_point_near_door_until_door_not_in_use tests/test_task_simple_car_go_to_point_near_door_until_door_not_in_use.cpp)
     target_link_libraries(test_task_simple_car_go_to_point_near_door_until_door_not_in_use PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_task_simple_car_go_to_point_near_door_until_door_not_in_use COMMAND test_task_simple_car_go_to_point_near_door_until_door_not_in_use)

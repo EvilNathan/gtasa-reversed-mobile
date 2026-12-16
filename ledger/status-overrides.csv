@@ -10938,3 +10938,13 @@ _ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse10ProcessPedEP4CPed,reverse
 _ZNK48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse13ComputeTargetER7CVector,reversed,source/game/Task/TaskSimpleCarGoToPointNearDoorUntilDoorNotInUse.cpp; arm64 disasm 0x610860; car go to point near door; host tests pass; device A/B pending
 _ZNK48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarGoToPointNearDoorUntilDoorNotInUse.cpp; arm64 disasm 0x616A88; car go to point near door; host tests pass; device A/B pending
 _ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleCarGoToPointNearDoorUntilDoorNotInUse.cpp; arm64 disasm 0x616A90; car go to point near door; host tests pass; device A/B pending
+_ZN23CTaskSimpleCarSetPedOut10ProcessPedEP4CPed,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x610DC4; car set ped out; host tests pass; device A/B pending
+_ZN23CTaskSimpleCarSetPedOutC1EP8CVehicleib,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x6125C0; car set ped out; host tests pass; device A/B pending
+_ZN23CTaskSimpleCarSetPedOutC2EP8CVehicleib,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x6125C0; car set ped out; host tests pass; device A/B pending
+_ZN23CTaskSimpleCarSetPedOutD1Ev,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x612634; car set ped out; host tests pass; device A/B pending
+_ZN23CTaskSimpleCarSetPedOutD2Ev,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x612634; car set ped out; host tests pass; device A/B pending
+_ZN23CTaskSimpleCarSetPedOutD0Ev,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x612674; car set ped out; host tests pass; device A/B pending
+_ZN23CTaskSimpleCarSetPedOut25PositionPedOutOfCollisionEP4CPedP8CVehiclei,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x6126BC; car set ped out; host tests pass; device A/B pending
+_ZNK23CTaskSimpleCarSetPedOut5CloneEv,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x616D84; car set ped out; host tests pass; device A/B pending
+_ZNK23CTaskSimpleCarSetPedOut11GetTaskTypeEv,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x616E2C; car set ped out; host tests pass; device A/B pending
+_ZN23CTaskSimpleCarSetPedOut13MakeAbortableEP4CPediPK6CEvent,reversed,source/game/Task/TaskSimpleCarSetPedOut.cpp; arm64 disasm 0x616E34; car set ped out; host tests pass; device A/B pending
