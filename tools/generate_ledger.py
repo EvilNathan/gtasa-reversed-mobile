@@ -261,12 +261,33 @@ def main():
         writer.writerows(rows)
 
     game = [r for r in rows if r["scope"] == "game"]
+    library = [r for r in rows if r["scope"] != "game"]
     by_status = Counter(r["status"] for r in game)
+    lib_status = Counter(r["status"] for r in library)
     by_sub = defaultdict(Counter)
     for r in game:
         by_sub[r["subsystem"]][r["status"]] += 1
     total_bytes = sum(r["size"] for r in game)
     done = by_status.get("reversed", 0) + by_status.get("verified", 0)
+    lib_done = lib_status.get("reversed", 0) + lib_status.get("verified", 0)
+
+    def bucket(src):
+        if "zlib" in src: return "zlib"
+        if "lpng" in src or "libpng" in src: return "libpng"
+        if "jpeg" in src.lower(): return "jpeg"
+        if "mpg123" in src.lower(): return "mpg123"
+        if "/OAL/" in src: return "OpenAL Soft"
+        if "war_media" in src: return "war_media"
+        if "war_game_service" in src or "ANDGameService" in src: return "game service"
+        if "nv_" in src: return "nv libs"
+        if "OS_AND" in src: return "OSWrapper Android"
+        if "OS_BASE" in src: return "OSWrapper base"
+        if "OSWrapper" in src: return "OSWrapper other"
+        return "global ctors / other"
+
+    by_bucket = defaultdict(Counter)
+    for r in library:
+        by_bucket[bucket(r["source_file_dwarf"])][r["status"]] += 1
 
     lines = [
         "# Progress",
@@ -277,8 +298,12 @@ def main():
         f"- Function symbols in ledger: **{len(rows)}** "
         f"(game scope: **{len(game)}**, library/CRT: {len(rows) - len(game)})",
         f"- Game code size covered by symbols: **{total_bytes} bytes**",
-        f"- Reversed + verified: **{done} / {len(game)}** "
+        f"- Game reversed + verified: **{done} / {len(game)}** "
         f"({(100.0 * done / len(game)) if game else 0:.2f}%)",
+        f"- Library/CRT reversed + verified: **{lib_done} / {len(library)}** "
+        f"({(100.0 * lib_done / len(library)) if library else 0:.2f}%)",
+        f"- Total reversed + verified: **{done + lib_done} / {len(rows)}** "
+        f"({(100.0 * (done + lib_done) / len(rows)) if rows else 0:.2f}%)",
         "",
         "## By status (game scope)",
         "",
@@ -296,6 +321,19 @@ def main():
             f"| {sub} | {sum(c.values())} | {c.get('verified',0)} | {c.get('reversed',0)} "
             f"| {c.get('hooked-in-samptest',0)} | {c.get('wrapper-known',0)} | {c.get('unmapped',0)} |"
         )
+    lines += ["", "## By status (library/CRT scope)", "",
+              "| Status | Functions |", "|---|---:|"]
+    for status in ("verified", "reversed", "hooked-in-samptest", "wrapper-known", "unmapped"):
+        lines.append(f"| {status} | {lib_status.get(status, 0)} |")
+    lines += ["", "## By library (library/CRT scope)", "",
+              "| Library | Total | Verified | Reversed | Hooked in samptest | Wrapper-known | Unmapped |",
+              "|---|---:|---:|---:|---:|---:|---:|"]
+    for name in sorted(by_bucket, key=lambda b: -sum(by_bucket[b].values())):
+        c = by_bucket[name]
+        lines.append(
+            f"| {name} | {sum(c.values())} | {c.get('verified',0)} | {c.get('reversed',0)} "
+            f"| {c.get('hooked-in-samptest',0)} | {c.get('wrapper-known',0)} | {c.get('unmapped',0)} |"
+        )
     lines.append("")
     with open(os.path.join(args.repo, "docs/PROGRESS.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
@@ -303,6 +341,7 @@ def main():
     print(f"ledger: {ledger_path}")
     print(f"symbols={len(rows)} game={len(game)} sha256={digest}")
     print("status(game):", dict(by_status))
+    print("status(library):", dict(lib_status))
 
 
 if __name__ == "__main__":

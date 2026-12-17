@@ -79,3 +79,28 @@ koordinator satu-satunya integrator (tes host + arm64, regenerasi
 ledger, commit+push EvilNathan <egaaziaa@gmail.com>) serial per
 batch/gelombang. Gerbang kualitas tidak berubah: status maksimal
 reversed, verified hanya Farhan sesudah tes real.
+
+## Fase library/CRT (mandat Farhan 2026-12-17 09:32 WIB)
+
+Game scope tuntas 16.157/16.157 reversed (Wave BV, 0f6ee34).
+Farhan memerintahkan lanjut: reverse sisa library/CRT 2.108 fungsi
+(libpng, zlib, jpeg, mpg123, OpenAL Soft, OSWrapper Android/base,
+nv libs, war_media, game service, global ctors) sampai total ledger
+18.265/18.265 reversed. Denominator dilaporkan terpisah di
+docs/PROGRESS.md: game 16.157, library/CRT 2.108, total 18.265.
+
+Aturan fase ini: fan-out tanpa batas per kelompok koheren (per file
+sumber DWARF/library), worker tidak menyentuh file bersama,
+koordinator integrator tunggal. Fungsi library standar yang
+semantiknya identik dengan platform/stdlib ditulis sebagai
+wrapper/alias tipis yang jujur + catatan; quirk/penyimpangan dari
+standar wajib dipertahankan dan dilabeli
+TERAMATI/INFERENSI/BELUM TERBUKTI dari disassembly. Kode library
+baru di `source/library/<bucket>/`.
+
+Hash lib yang dikerjakan saat ini
+`ab39a4ce9f3e83ef8a54e7772b42fd86772ab720e30eb4f50ce38fb79a073355`
+(ledger sudah memakainya sejak Wave AY); target terkunci di
+docs/TARGET.md masih `12527bfd...` dan pembaruannya belum
+diputuskan Farhan — docs/TARGET.md tidak diubah fase ini.
+Status maksimal reversed; verified hanya Farhan sesudah tes real.
