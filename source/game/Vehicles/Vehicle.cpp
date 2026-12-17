@@ -2228,7 +2228,9 @@ void CVehicle::ActivateBombWhenEntered() {
 
 // 0x6A9604
 bool CVehicle::CarHasRoof() const {
-    return !At<uint8>(pHandling, 0xC7) || !m_comp1 || !m_comp2;
+    // TERAMATI 0x6A9604: handling byte +0xCD bit 3 (not +0xC7).
+    return !(At<uint8>(pHandling, 0xCD) & 0x08) || !m_comp1 ||
+           !m_comp2;
 }
 
 // 0x6A9630
@@ -2502,13 +2504,18 @@ void CVehicle::RemoveReplacementUpgrade(int32 frameId) {
 int32 CVehicle::GetSpareHasslePosId() {
     // TERAMATI 0x6B12A0: types 9..11 AND 2 get 2 positions,
     // type 0 gets 6, anything else returns -1 immediately.
-    int32 positions = (m_vehicleType >= 9 && m_vehicleType <= 11) ||
-                              m_vehicleType == 2
+    // Raw offsets TERAMATI 0x6B12A0 (type +0x738, hassle byte
+    // +0x6AB); r5 vehicle2_b_5_5 returned 0 where orig gave -1
+    // for the type-0/all-bits-set seed.
+    const int32 vehicleType = At<int32>(this, 0x738);
+    const uint8 hassleStatus = At<uint8>(this, 0x6AB);
+    int32 positions = (vehicleType >= 9 && vehicleType <= 11) ||
+                              vehicleType == 2
                           ? 2
-                      : m_vehicleType == 0 ? 6
-                                           : 0;
+                      : vehicleType == 0 ? 6
+                                         : 0;
     for (int32 i = 0; i < positions; ++i)
-        if (!(m_hassleStatus & (1 << i)))
+        if (!(hassleStatus & (1 << i)))
             return i;
     return -1;
 }
@@ -3335,7 +3342,7 @@ int32 CVehicle::GetPlaneNumGuns() {
         return 1;
     case 476:
         return 6;
-    case 520: case 417:
+    case 520: case 576: // TERAMATI 0x6B33CC (417 returns 0)
         return 2;
     default:
         return 0;
@@ -3347,7 +3354,7 @@ float CVehicle::GetPlaneGunsAutoAimAngle() {
     switch (m_nModelIndex) {
     case 447: return 10.0f;
     case 476: case 487: case 497: case 520: case 548:
-    case 417:
+    case 576: // TERAMATI 0x6B3440 (417 returns 0)
         return 15.0f;
     case 564: return 20.0f;
     case 425: return 25.0f;
@@ -3447,32 +3454,40 @@ CVector CVehicle::GetPlaneOrdnancePosition(eOrdnanceType type) {
 // 0x6B2488
 void CVehicle::SelectPlaneWeapon(bool isFiring,
                                  eOrdnanceType type) {
-    int32 current = At<int32>(this, 0x9A4);
-    int32 weapon = current;
+    // TERAMATI 0x6B2488: selected weapon is the byte at +0x6A3
+    // (m_SelectedWeapon), not an int32 at +0x9A4; model set is
+    // 425/447/464/476/520/576 (417 untouched). Ordnance type
+    // compares are against 1 (PRIMARY) / 2 (SECONDARY) raw.
+    uint8 weapon = m_SelectedWeapon;
     switch (m_nModelIndex) {
-    case 417: case 425:
-        weapon = type == ORDNANCE_TYPE_PRIMARY ? 2
-                 : isFiring               ? 1
-                                          : current;
+    case 425: case 576:
+        weapon = type == ORDNANCE_TYPE_PRIMARY
+                     ? 4
+                     : isFiring ? 1 : weapon;
         break;
     case 447: case 464:
-        weapon = isFiring ? 1 : current;
+        weapon = isFiring ? 1 : weapon;
         break;
     case 476:
-        weapon = type == ORDNANCE_TYPE_PRIMARY ? 3
-                 : isFiring               ? 1
-                                          : current;
+        weapon = type == ORDNANCE_TYPE_PRIMARY
+                     ? 2
+                     : isFiring ? 1 : weapon;
         break;
     case 520:
-        weapon = type == ORDNANCE_TYPE_PRIMARY     ? 2
-                 : type == ORDNANCE_TYPE_SECONDARY ? 4
-                 : isFiring                   ? 1
-                                              : current;
+        // The firing/current value is stored first, then the
+        // ordnance selection overwrites it (TERAMATI order).
+        m_SelectedWeapon = isFiring ? 1 : weapon;
+        if (type == ORDNANCE_TYPE_SECONDARY)
+            weapon = 3;
+        else if (type == ORDNANCE_TYPE_PRIMARY)
+            weapon = 4;
+        else
+            return;
         break;
     default:
-        break;
+        return;
     }
-    At<int32>(this, 0x9A4) = weapon;
+    m_SelectedWeapon = weapon;
 }
 
 // 0x6B3B10

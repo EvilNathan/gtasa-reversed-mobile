@@ -107,10 +107,9 @@ FxSystem_c::FxSystem_c() {
     // Inlined CAEFireAudioEntity ctor writes (TERAMATI): only
     // ScratchSound.m_pPhysicalEntity and m_pParentEffectSystem
     // are zeroed; m_pFireSound/m_pFireSound2 stay uninitialised.
-    // m_offsetMat/m_velAdd are zeroed by RwV3d's default member
-    // initialisers here, where the original left them untouched
-    // until Init (deviation, INFERENSI harmless: Init overwrites
-    // both before any read).
+    // m_offsetMat/m_velAdd are left untouched here, as in the
+    // original (anonymous-union members in FxSystem.h; r5
+    // ctor_23 proved rev zeroing them was a deviation).
     m_FireAudioEntity.ScratchSound.m_pPhysicalEntity = nullptr;
     m_FireAudioEntity.m_pParentEffectSystem = nullptr;
     m_bpPtr = nullptr;

@@ -17,7 +17,10 @@
 //    particle emission -- documented, not hidden. rand() is
 //    reseeded identically before each side.
 //  - Cases are split to <=8 symbols so one crash blocks <=8
-//    symbols (wave-4 lesson).
+//    symbols (wave-4 lesson).  R5 triage: the 14 crashing
+//    meth cases are split per-symbol (fx_w5_meth_N_K), the
+//    abstract-class D0 traps (FxInfo/FxInterpInfo/FxPrim/
+//    FxPrimBP, brk #1 in both sides) are not called/listed.
 //
 // NOT covered here (52 symbols, stay `reversed`): the file-Load
 // family (FxInfo*/FxInterp*/FxSystemBP/FxEmitterBP/FxPrimBP/
@@ -146,6 +149,10 @@ int64_t normRet(const void* p, const unsigned char* obj,
 // ---- ctor/dtor driver ----
 struct CtorSym { const char* sym; int size; int kind; }; // 0 ctor,1 d1/d2,2 d0
 void runCtor(dt::Ctx& c, const CtorSym& s) {
+    if (s.kind == 3) return; // abstract-class D0: brk #1 trap
+                             // in both orig and rev (r5 sig5);
+                             // unreachable via vtable, stays
+                             // reversed, not listed in DT_TEST.
     using Fn = void (*)(void*);
     Fn o, r;
     if (!c.pair(s.sym, o, r)) return;
@@ -200,7 +207,11 @@ void presetObj(unsigned char* obj, int size, int preset, int attribs,
         bpBuf[0x23] = 0;                 // m_numFxPrimBPs
         put<void*>(obj, 0x10, bpBuf);     // m_bpPtr
         put<void*>(obj, 0x18, g_scratch2); // m_parentMat
-        put<void*>(obj, 0x90, g_scratch2 + 0x100); // m_boundingSphere
+        put<void*>(obj, 0x90, nullptr); // m_boundingSphere: Exit/
+        // ResetBoundingSphere free it; scratch ptr = invalid
+        // free abort (r5 meth_14/15 sig11/6 kandidat)
+        put<void*>(bpBuf, 0x30, g_scratch2 + 0x100); // bp sphere
+        put<float>(g_scratch2 + 0x100, 0x0C, 1.0f); // radius
         put<void*>(obj, 0x98, g_scratch2 + 0x200); // m_fxPrimPtrs
         put<float>(obj, 0x7C, 0.5f);     // m_loopInterval
     } else if (preset == 4) { // FxInfo*_c hand-built interp curve
@@ -269,6 +280,27 @@ void runMeth(dt::Ctx& c, const MethSym& s) {
             if (!std::strcmp(s.sym, "_Z8OpenFilePKcS0_")) {
                 p0 = g_scratch + 0x200; p1 = g_scratch + 0x280; // mode "a": rejected
             }
+            if (!std::strcmp(s.sym, "_ZN10FxSphere_cdlEPv"))
+                p0 = nullptr; // CMemoryMgr::Free(scratch) abort
+            if (!std::strcmp(s.sym,
+                             "_ZN13FxEmitterBP_c15FreePrtFromPrimEP10FxSystem_c") ||
+                !std::strcmp(s.sym,
+                             "_ZN12FxSystemBP_c17FreePrtFromSystemEP10FxSystem_c")) {
+                // Zeroed FxSystem_c + BP 0 prim, bukan matrix.
+                put<void*>(g_scratch2, 0x10, g_scratch2 + 0x100);
+                p0 = g_scratch2;
+            }
+            if (!std::strcmp(s.sym,
+                             "_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c")) {
+                // DestroyFxSystem delete system: harus heap
+                // per sisi, BP 0 prim di scratch2.
+                unsigned char* sys =
+                    static_cast<unsigned char*>(std::calloc(1, 0x148));
+                put<void*>(sys, 0x10, g_scratch2 + 0x100);
+                p0 = sys;
+            }
+            if (!std::strcmp(s.sym, "_ZN14FxMemoryPool_c4ExitEv"))
+                put<void*>(obj, 0, nullptr); // jangan Free(arena)
             Vec3 v{1000.0f + iter, 1000.0f, 1000.0f};
             int64_t ret = 0;
             std::srand(4321 + iter);
@@ -429,7 +461,7 @@ const CtorSym kCtor[] = {
     {"_ZN11FxEmitter_cD0Ev", 32, 2},
     {"_ZN8FxInfo_cD1Ev", 16, 1},
     {"_ZN8FxInfo_cD2Ev", 16, 1},
-    {"_ZN8FxInfo_cD0Ev", 16, 2},
+    {"_ZN8FxInfo_cD0Ev", 16, 3}, // abstract D0 = brk trap
     {"_ZN15FxInfoManager_cD1Ev", 24, 1},
     {"_ZN15FxInfoManager_cD2Ev", 24, 1},
     {"_ZN14FxInfoEmRate_cC1Ev", 48, 0},
@@ -571,7 +603,7 @@ const CtorSym kCtor[] = {
     {"_ZN18FxInterpInfoU255_cD2Ev", 32, 1},
     {"_ZN19FxInterpInfoFloat_cD1Ev", 32, 1},
     {"_ZN19FxInterpInfoFloat_cD2Ev", 32, 1},
-    {"_ZN14FxInterpInfo_cD0Ev", 24, 2},
+    {"_ZN14FxInterpInfo_cD0Ev", 24, 3}, // abstract D0 = brk trap
     {"_ZN19FxInterpInfoFloat_cC1Ev", 32, 0},
     {"_ZN19FxInterpInfoFloat_cC2Ev", 32, 0},
     {"_ZN19FxInterpInfoFloat_cD0Ev", 32, 2},
@@ -595,11 +627,11 @@ const CtorSym kCtor[] = {
     {"_ZN10FxPrimBP_cC2Ev", 112, 0},
     {"_ZN10FxPrimBP_cD1Ev", 112, 1},
     {"_ZN10FxPrimBP_cD2Ev", 112, 1},
-    {"_ZN10FxPrimBP_cD0Ev", 112, 2},
+    {"_ZN10FxPrimBP_cD0Ev", 112, 3}, // abstract D0 = brk trap
     {"_ZN8FxPrim_cC2Ev", 32, 0},
     {"_ZN8FxPrim_cD1Ev", 32, 1},
     {"_ZN8FxPrim_cD2Ev", 32, 1},
-    {"_ZN8FxPrim_cD0Ev", 32, 2},
+    {"_ZN8FxPrim_cD0Ev", 32, 3}, // abstract D0 = brk trap
     {"_ZN12FxSystemBP_cC1Ev", 56, 0},
     {"_ZN12FxSystemBP_cC2Ev", 56, 0},
     {"_ZN12FxSystemBP_cD1Ev", 56, 1},
@@ -772,7 +804,6 @@ DT_TEST(fx_wave5, fx_w5_ctor_1,
         "_ZN11FxEmitter_cD0Ev",
         "_ZN8FxInfo_cD1Ev",
         "_ZN8FxInfo_cD2Ev",
-        "_ZN8FxInfo_cD0Ev",
         "_ZN15FxInfoManager_cD1Ev",
         "_ZN15FxInfoManager_cD2Ev",
         "_ZN14FxInfoEmRate_cC1Ev") {
@@ -1022,7 +1053,6 @@ DT_TEST(fx_wave5, fx_w5_ctor_18,
 DT_TEST(fx_wave5, fx_w5_ctor_19,
         "_ZN19FxInterpInfoFloat_cD1Ev",
         "_ZN19FxInterpInfoFloat_cD2Ev",
-        "_ZN14FxInterpInfo_cD0Ev",
         "_ZN19FxInterpInfoFloat_cC1Ev",
         "_ZN19FxInterpInfoFloat_cC2Ev",
         "_ZN19FxInterpInfoFloat_cD0Ev",
@@ -1064,11 +1094,9 @@ DT_TEST(fx_wave5, fx_w5_ctor_21,
 DT_TEST(fx_wave5, fx_w5_ctor_22,
         "_ZN10FxPrimBP_cD1Ev",
         "_ZN10FxPrimBP_cD2Ev",
-        "_ZN10FxPrimBP_cD0Ev",
         "_ZN8FxPrim_cC2Ev",
         "_ZN8FxPrim_cD1Ev",
         "_ZN8FxPrim_cD2Ev",
-        "_ZN8FxPrim_cD0Ev",
         "_ZN12FxSystemBP_cC1Ev") {
     if (!g_glob.init(c)) return;
     for (int k = 176; k < 184; ++k) runCtor(c, kCtor[k]);
@@ -1096,17 +1124,59 @@ DT_TEST(fx_wave5, fx_w5_ctor_24,
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_0,
-        "_ZN4Fx_c17InitStaticSystemsEv",
-        "_ZN4Fx_c17InitEntitySystemsEv",
-        "_ZN4Fx_c4ExitEv",
-        "_ZN4Fx_c17ExitEntitySystemsEv",
-        "_ZN4Fx_c17ExitStaticSystemsEv",
-        "_ZN4Fx_c6UpdateEP8RwCameraf",
-        "_ZN4Fx_c6RenderEP8RwCamerah",
+DT_TEST(fx_wave5, fx_w5_meth_0_0,
+        "_ZN4Fx_c17InitStaticSystemsEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[0]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_0_1,
+        "_ZN4Fx_c17InitEntitySystemsEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[1]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_0_2,
+        "_ZN4Fx_c4ExitEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[2]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_0_3,
+        "_ZN4Fx_c17ExitEntitySystemsEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[3]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_0_4,
+        "_ZN4Fx_c17ExitStaticSystemsEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[4]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_0_5,
+        "_ZN4Fx_c6UpdateEP8RwCameraf") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[5]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_0_6,
+        "_ZN4Fx_c6RenderEP8RwCamerah") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[6]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_0_7,
         "_ZN4Fx_c5ResetEv") {
     if (!g_glob.init(c)) return;
-    for (int k = 0; k < 8; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[7]);
     g_glob.restore();
 }
 
@@ -1138,129 +1208,507 @@ DT_TEST(fx_wave5, fx_w5_meth_2,
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_3,
-        "_ZN4Fx_c14TriggerGunshotEP7CEntityR7CVectorS3_b",
-        "_ZN4Fx_c16CreateMatFromVecEP11RwMatrixTagP7CVectorS3_",
-        "_ZN4Fx_c15TriggerTankFireER7CVectorS1_",
-        "_ZN4Fx_c18TriggerWaterSplashER7CVector",
-        "_ZN4Fx_c19TriggerBulletSplashER7CVector",
-        "_ZN4Fx_c17TriggerFootSplashER7CVector",
-        "_ZN4Fx_c12SetFxQualityE11FxQuality_e",
+DT_TEST(fx_wave5, fx_w5_meth_3_0,
+        "_ZN4Fx_c14TriggerGunshotEP7CEntityR7CVectorS3_b") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[24]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_3_1,
+        "_ZN4Fx_c16CreateMatFromVecEP11RwMatrixTagP7CVectorS3_") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[25]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_3_2,
+        "_ZN4Fx_c15TriggerTankFireER7CVectorS1_") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[26]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_3_3,
+        "_ZN4Fx_c18TriggerWaterSplashER7CVector") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[27]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_3_4,
+        "_ZN4Fx_c19TriggerBulletSplashER7CVector") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[28]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_3_5,
+        "_ZN4Fx_c17TriggerFootSplashER7CVector") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[29]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_3_6,
+        "_ZN4Fx_c12SetFxQualityE11FxQuality_e") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[30]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_3_7,
         "_ZN4Fx_c14CreateEntityFxEP7CEntityPcP5RwV3dP11RwMatrixTag") {
     if (!g_glob.init(c)) return;
-    for (int k = 24; k < 32; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[31]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_4,
-        "_ZN4Fx_c15DestroyEntityFxEP7CEntity",
-        "_Z16RotateVecIntoVecP5RwV3dS0_S0_",
-        "_Z17RotateVecAboutVecP5RwV3dS0_S0_f",
-        "_ZN14FxEmitterPrt_cnaEm",
-        "_ZN13FxEmitterBP_cnwEm",
-        "_ZN13FxEmitterBP_c14CreateInstanceEv",
-        "_ZN13FxEmitterBP_c6UpdateEf",
+DT_TEST(fx_wave5, fx_w5_meth_4_0,
+        "_ZN4Fx_c15DestroyEntityFxEP7CEntity") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[32]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_4_1,
+        "_Z16RotateVecIntoVecP5RwV3dS0_S0_") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[33]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_4_2,
+        "_Z17RotateVecAboutVecP5RwV3dS0_S0_f") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[34]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_4_3,
+        "_ZN14FxEmitterPrt_cnaEm") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[35]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_4_4,
+        "_ZN13FxEmitterBP_cnwEm") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[36]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_4_5,
+        "_ZN13FxEmitterBP_c14CreateInstanceEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[37]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_4_6,
+        "_ZN13FxEmitterBP_c6UpdateEf") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[38]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_4_7,
         "_ZN13FxEmitterBP_c14UpdateParticleEfP14FxEmitterPrt_c") {
     if (!g_glob.init(c)) return;
-    for (int k = 32; k < 40; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[39]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_5,
-        "_ZN13FxEmitterBP_c15IsFxInfoPresentEi",
-        "_ZN13FxEmitterBP_c15FreePrtFromPrimEP10FxSystem_c",
-        "_ZN11FxEmitter_c4InitEP10FxPrimBP_cP10FxSystem_c",
-        "_ZN11FxEmitter_c6UpdateEff",
-        "_ZN11FxEmitter_c15CreateParticlesEff",
-        "_ZN11FxEmitter_c5ResetEv",
-        "_ZN11FxEmitter_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cffh",
+DT_TEST(fx_wave5, fx_w5_meth_5_0,
+        "_ZN13FxEmitterBP_c15IsFxInfoPresentEi") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[40]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_5_1,
+        "_ZN13FxEmitterBP_c15FreePrtFromPrimEP10FxSystem_c") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[41]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_5_2,
+        "_ZN11FxEmitter_c4InitEP10FxPrimBP_cP10FxSystem_c") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[42]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_5_3,
+        "_ZN11FxEmitter_c6UpdateEff") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[43]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_5_4,
+        "_ZN11FxEmitter_c15CreateParticlesEff") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[44]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_5_5,
+        "_ZN11FxEmitter_c5ResetEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[45]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_5_6,
+        "_ZN11FxEmitter_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cffh") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[46]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_5_7,
         "_ZN11FxEmitter_c14CreateParticleEP14EmissionInfo_tP11RwMatrixTagP5RwV3dfP11FxPrtMult_cfh") {
     if (!g_glob.init(c)) return;
-    for (int k = 40; k < 48; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[47]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_6,
-        "_ZN11FxEmitter_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cffh",
-        "_Z19FindClosestPtOnLineP5RwV3dS0_S0_S0_",
-        "_ZN15FxInfoManager_c9AddFxInfoEi",
-        "_ZN15FxInfoManager_c19ProcessEmissionInfoEfffhP14EmissionInfo_t",
-        "_ZN15FxInfoManager_c19ProcessMovementInfoEffffhP14MovementInfo_t",
-        "_ZN15FxInfoManager_c17ProcessRenderInfoEffffhP12RenderInfo_t",
-        "_ZN13FxInfoNoise_c8GetValueEffffhPv",
+DT_TEST(fx_wave5, fx_w5_meth_6_0,
+        "_ZN11FxEmitter_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cffh") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[48]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_6_1,
+        "_Z19FindClosestPtOnLineP5RwV3dS0_S0_S0_") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[49]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_6_2,
+        "_ZN15FxInfoManager_c9AddFxInfoEi") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[50]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_6_3,
+        "_ZN15FxInfoManager_c19ProcessEmissionInfoEfffhP14EmissionInfo_t") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[51]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_6_4,
+        "_ZN15FxInfoManager_c19ProcessMovementInfoEffffhP14MovementInfo_t") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[52]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_6_5,
+        "_ZN15FxInfoManager_c17ProcessRenderInfoEffffhP12RenderInfo_t") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[53]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_6_6,
+        "_ZN13FxInfoNoise_c8GetValueEffffhPv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[54]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_6_7,
         "_ZN17FxInfoAttractPt_c8GetValueEffffhPv") {
     if (!g_glob.init(c)) return;
-    for (int k = 48; k < 56; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[55]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_7,
-        "_ZN19FxInfoAttractLine_c8GetValueEffffhPv",
-        "_ZN21FxInfoGroundCollide_c8GetValueEffffhPv",
-        "_ZN12FxInfoWind_c8GetValueEffffhPv",
-        "_ZN14FxInfoJitter_c8GetValueEffffhPv",
-        "_ZN12FxInfoFlat_c8GetValueEffffhPv",
-        "_Z13LogTestMatrixPKcS0_i",
-        "_Z10TestMatrixP11RwMatrixTag",
+DT_TEST(fx_wave5, fx_w5_meth_7_0,
+        "_ZN19FxInfoAttractLine_c8GetValueEffffhPv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[56]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_7_1,
+        "_ZN21FxInfoGroundCollide_c8GetValueEffffhPv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[57]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_7_2,
+        "_ZN12FxInfoWind_c8GetValueEffffhPv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[58]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_7_3,
+        "_ZN14FxInfoJitter_c8GetValueEffffhPv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[59]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_7_4,
+        "_ZN12FxInfoFlat_c8GetValueEffffhPv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[60]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_7_5,
+        "_Z13LogTestMatrixPKcS0_i") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[61]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_7_6,
+        "_Z10TestMatrixP11RwMatrixTag") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[62]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_7_7,
         "_ZN11FxManager_c4InitEv") {
     if (!g_glob.init(c)) return;
-    for (int k = 56; k < 64; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[63]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_8,
-        "_ZN11FxManager_c4ExitEv",
-        "_ZN11FxManager_c19DestroyAllFxSystemsEv",
-        "_ZN11FxManager_c14GetFrustumInfoEv",
-        "_ZN11FxManager_c15CalcFrustumInfoEP8RwCamera",
-        "_ZN11FxManager_c6UpdateEP8RwCameraf",
-        "_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c",
-        "_ZN11FxManager_c6RenderEP8RwCamerah",
+DT_TEST(fx_wave5, fx_w5_meth_8_0,
+        "_ZN11FxManager_c4ExitEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[64]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_8_1,
+        "_ZN11FxManager_c19DestroyAllFxSystemsEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[65]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_8_2,
+        "_ZN11FxManager_c14GetFrustumInfoEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[66]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_8_3,
+        "_ZN11FxManager_c15CalcFrustumInfoEP8RwCamera") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[67]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_8_4,
+        "_ZN11FxManager_c6UpdateEP8RwCameraf") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[68]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_8_5,
+        "_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[69]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_8_6,
+        "_ZN11FxManager_c6RenderEP8RwCamerah") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[70]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_8_7,
         "_ZN11FxManager_c15UnloadFxProjectEv") {
     if (!g_glob.init(c)) return;
-    for (int k = 64; k < 72; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[71]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_9,
-        "_ZN11FxManager_c14CreateFxSystemEPcP11RwMatrixTagS2_h",
-        "_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP11RwMatrixTagS3_h",
-        "_ZN11FxManager_c14FindFxSystemBPEPc",
-        "_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh",
-        "_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP5RwV3dP11RwMatrixTagh",
-        "_ZN11FxManager_c12ShouldCreateEP12FxSystemBP_cP11RwMatrixTagS3_h",
-        "_ZN11FxManager_c16FxRwMatrixCreateEv",
+DT_TEST(fx_wave5, fx_w5_meth_9_0,
+        "_ZN11FxManager_c14CreateFxSystemEPcP11RwMatrixTagS2_h") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[72]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_9_1,
+        "_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP11RwMatrixTagS3_h") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[73]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_9_2,
+        "_ZN11FxManager_c14FindFxSystemBPEPc") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[74]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_9_3,
+        "_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[75]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_9_4,
+        "_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP5RwV3dP11RwMatrixTagh") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[76]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_9_5,
+        "_ZN11FxManager_c12ShouldCreateEP12FxSystemBP_cP11RwMatrixTagS3_h") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[77]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_9_6,
+        "_ZN11FxManager_c16FxRwMatrixCreateEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[78]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_9_7,
         "_ZN11FxManager_c17FxRwMatrixDestroyEP11RwMatrixTag") {
     if (!g_glob.init(c)) return;
-    for (int k = 72; k < 80; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[79]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_10,
-        "_ZN11FxManager_c14ReturnParticleEP14FxEmitterPrt_c",
-        "_ZN11FxManager_c11GetParticleEa",
-        "_ZN11FxManager_c11SetWindDataEP5RwV3dPf",
-        "_ZN14FxMemoryPool_c4InitEv",
-        "_ZN14FxMemoryPool_c4ExitEv",
-        "_ZN14FxMemoryPool_c5ResetEv",
-        "_ZN14FxMemoryPool_c6GetMemEii",
+DT_TEST(fx_wave5, fx_w5_meth_10_0,
+        "_ZN11FxManager_c14ReturnParticleEP14FxEmitterPrt_c") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[80]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_10_1,
+        "_ZN11FxManager_c11GetParticleEa") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[81]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_10_2,
+        "_ZN11FxManager_c11SetWindDataEP5RwV3dPf") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[82]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_10_3,
+        "_ZN14FxMemoryPool_c4InitEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[83]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_10_4,
+        "_ZN14FxMemoryPool_c4ExitEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[84]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_10_5,
+        "_ZN14FxMemoryPool_c5ResetEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[85]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_10_6,
+        "_ZN14FxMemoryPool_c6GetMemEii") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[86]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_10_7,
         "_ZN14FxMemoryPool_c8OptimiseEv") {
     if (!g_glob.init(c)) return;
-    for (int k = 80; k < 88; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[87]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_11,
-        "_ZN10FxPrimBP_c11GetRWMatrixEP11RwMatrixTag",
-        "_ZN8FxPrim_c6EnableEh",
-        "_ZN10FxSphere_cnwEmi",
-        "_ZN10FxSphere_cdlEPv",
-        "_ZN15FxFrustumInfo_c11IsCollisionEP10FxSphere_c",
-        "_ZN12FxSystemBP_cnwEm",
-        "_ZN12FxSystemBP_c6UnloadEv",
+DT_TEST(fx_wave5, fx_w5_meth_11_0,
+        "_ZN10FxPrimBP_c11GetRWMatrixEP11RwMatrixTag") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[88]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_11_1,
+        "_ZN8FxPrim_c6EnableEh") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[89]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_11_2,
+        "_ZN10FxSphere_cnwEmi") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[90]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_11_3,
+        "_ZN10FxSphere_cdlEPv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[91]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_11_4,
+        "_ZN15FxFrustumInfo_c11IsCollisionEP10FxSphere_c") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[92]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_11_5,
+        "_ZN12FxSystemBP_cnwEm") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[93]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_11_6,
+        "_ZN12FxSystemBP_c6UnloadEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[94]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_11_7,
         "_ZN12FxSystemBP_c6UpdateEf") {
     if (!g_glob.init(c)) return;
-    for (int k = 88; k < 96; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[95]);
     g_glob.restore();
 }
 
@@ -1278,59 +1726,227 @@ DT_TEST(fx_wave5, fx_w5_meth_12,
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_13,
-        "_ZN10FxSystem_c4KillEv",
-        "_ZN10FxSystem_c12AttachToBoneEP7CEntityi",
-        "_ZN10FxSystem_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cfffh",
-        "_ZN10FxSystem_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cfffh",
-        "_ZN10FxSystem_c10EnablePrimEih",
-        "_ZN10FxSystem_c9SetMatrixEP11RwMatrixTag",
-        "_ZN10FxSystem_c12SetOffsetPosEP5RwV3d",
+DT_TEST(fx_wave5, fx_w5_meth_13_0,
+        "_ZN10FxSystem_c4KillEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[104]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_13_1,
+        "_ZN10FxSystem_c12AttachToBoneEP7CEntityi") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[105]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_13_2,
+        "_ZN10FxSystem_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cfffh") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[106]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_13_3,
+        "_ZN10FxSystem_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cfffh") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[107]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_13_4,
+        "_ZN10FxSystem_c10EnablePrimEih") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[108]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_13_5,
+        "_ZN10FxSystem_c9SetMatrixEP11RwMatrixTag") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[109]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_13_6,
+        "_ZN10FxSystem_c12SetOffsetPosEP5RwV3d") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[110]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_13_7,
         "_ZN10FxSystem_c12AddOffsetPosEP5RwV3d") {
     if (!g_glob.init(c)) return;
-    for (int k = 104; k < 112; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[111]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_14,
-        "_ZN10FxSystem_c12SetConstTimeEhf",
-        "_ZN10FxSystem_c11SetRateMultEf",
-        "_ZN10FxSystem_c11SetTimeMultEf",
-        "_ZN10FxSystem_c9SetVelAddEP5RwV3d",
-        "_ZN10FxSystem_c4InitEP12FxSystemBP_cP11RwMatrixTagS3_",
-        "_ZN10FxSystem_c4ExitEv",
-        "_ZN10FxSystem_c9IsVisibleEv",
+DT_TEST(fx_wave5, fx_w5_meth_14_0,
+        "_ZN10FxSystem_c12SetConstTimeEhf") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[112]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_14_1,
+        "_ZN10FxSystem_c11SetRateMultEf") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[113]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_14_2,
+        "_ZN10FxSystem_c11SetTimeMultEf") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[114]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_14_3,
+        "_ZN10FxSystem_c9SetVelAddEP5RwV3d") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[115]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_14_4,
+        "_ZN10FxSystem_c4InitEP12FxSystemBP_cP11RwMatrixTagS3_") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[116]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_14_5,
+        "_ZN10FxSystem_c4ExitEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[117]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_14_6,
+        "_ZN10FxSystem_c9IsVisibleEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[118]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_14_7,
         "_ZN10FxSystem_c20GetBoundingSphereWldEP10FxSphere_c") {
     if (!g_glob.init(c)) return;
-    for (int k = 112; k < 120; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[119]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_15,
-        "_ZN10FxSystem_c6UpdateEP8RwCameraf",
-        "_ZN10FxSystem_c18GetCompositeMatrixEP11RwMatrixTag",
-        "_ZN10FxSystem_c9DoFxAudioE7CVector",
-        "_ZN10FxSystem_c16CopyParentMatrixEv",
-        "_ZN10FxSystem_c13GetPlayStatusEv",
-        "_ZN10FxSystem_c17SetLocalParticlesEh",
-        "_ZN10FxSystem_c15ForAllParticlesEPFvP10Particle_ciPPvES2_",
+DT_TEST(fx_wave5, fx_w5_meth_15_0,
+        "_ZN10FxSystem_c6UpdateEP8RwCameraf") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[120]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_15_1,
+        "_ZN10FxSystem_c18GetCompositeMatrixEP11RwMatrixTag") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[121]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_15_2,
+        "_ZN10FxSystem_c9DoFxAudioE7CVector") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[122]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_15_3,
+        "_ZN10FxSystem_c16CopyParentMatrixEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[123]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_15_4,
+        "_ZN10FxSystem_c13GetPlayStatusEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[124]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_15_5,
+        "_ZN10FxSystem_c17SetLocalParticlesEh") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[125]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_15_6,
+        "_ZN10FxSystem_c15ForAllParticlesEPFvP10Particle_ciPPvES2_") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[126]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_15_7,
         "_ZN10FxSystem_c19UpdateBoundingBoxCBEP10Particle_ciPPv") {
     if (!g_glob.init(c)) return;
-    for (int k = 120; k < 128; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[127]);
     g_glob.restore();
 }
 
-DT_TEST(fx_wave5, fx_w5_meth_16,
-        "_ZN10FxSystem_c14GetBoundingBoxEP7FxBox_c",
-        "_ZN10FxSystem_c20GetBoundingSphereLclEP10FxSphere_c",
-        "_ZN10FxSystem_c17SetBoundingSphereEP10FxSphere_c",
-        "_ZN10FxSystem_c19ResetBoundingSphereEv",
-        "_ZN10FxSystem_c14SetZTestEnableEh",
-        "_ZN10FxSystem_c17SetMustCreatePrtsEh",
-        "_Z8OpenFilePKcS0_",
+DT_TEST(fx_wave5, fx_w5_meth_16_0,
+        "_ZN10FxSystem_c14GetBoundingBoxEP7FxBox_c") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[128]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_16_1,
+        "_ZN10FxSystem_c20GetBoundingSphereLclEP10FxSphere_c") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[129]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_16_2,
+        "_ZN10FxSystem_c17SetBoundingSphereEP10FxSphere_c") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[130]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_16_3,
+        "_ZN10FxSystem_c19ResetBoundingSphereEv") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[131]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_16_4,
+        "_ZN10FxSystem_c14SetZTestEnableEh") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[132]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_16_5,
+        "_ZN10FxSystem_c17SetMustCreatePrtsEh") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[133]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_16_6,
+        "_Z8OpenFilePKcS0_") {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[134]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_16_7,
         "_ZN11FxPrtMult_cC1Efffffff") {
     if (!g_glob.init(c)) return;
-    for (int k = 128; k < 136; ++k) runMeth(c, kMeth[k]);
+    runMeth(c, kMeth[135]);
     g_glob.restore();
 }
 

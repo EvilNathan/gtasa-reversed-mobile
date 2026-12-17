@@ -235,7 +235,7 @@ Self::CTaskComplexKillPedOnFootMelee(CPed* target)
       m_fAttackRange(0.0f),
       m_fAttackAngle(0.0f),
       m_nAttackPointIndex(-1),
-      m_nLastAttackTime(0xFFFFFFFFu),
+      m_nLastAttackTime(0), // r5 Clone A/B: orig starts at 0
       m_bShotFiredByPlayerFlag(false),
       m_bNewTarget(false),
       m_pauseTimer(-1) {

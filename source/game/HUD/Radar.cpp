@@ -1077,13 +1077,16 @@ void CRadar::SetBlipSprite(int32 id, int32 sprite) {
 }
 
 void CRadar::SetBlipAlwaysDisplayInZoom(int32 id, uint8 state) {
+    // TERAMATI 0x527EA4 bfi w9,w1,#4,#1: only state bit0 lands
+    // (even nonzero state clears it; r5 hud2 radar op8).
     if (sRadarTrace* t = SetterTrace(id))
-        SetFlagBit(*t, 0x0010, state != 0);
+        SetFlagBit(*t, 0x0010, (state & 1) != 0);
 }
 
 void CRadar::SetBlipFade(int32 id, uint8 state) {
+    // TERAMATI 0x527EEC bfi w9,w1,#5,#1: only state bit0 lands.
     if (sRadarTrace* t = SetterTrace(id))
-        SetFlagBit(*t, 0x0020, state != 0);
+        SetFlagBit(*t, 0x0020, (state & 1) != 0);
 }
 
 void CRadar::SetCoordBlipAppearance(int32 id, uint8 appearance) {

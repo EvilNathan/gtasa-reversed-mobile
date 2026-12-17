@@ -139,7 +139,11 @@ public:
     FxSphere_c m_boundingSphere; // 0x00
     uint8 m_planes[0x40];        // 0x14, FxPlane_c[4]
 
-    FxFrustumInfo_c(); // external
+    // Defaulted: no out-of-line ctor symbol in the original
+    // (see FxFrustumInfo.h).  Declaring it external left the
+    // rev FxManager_c ctor calling an undefined stub (r5
+    // ctor_20/21 SIGSEGV).
+    FxFrustumInfo_c() = default;
     int32 IsCollision(FxSphere_c* sphere); // 0x43ECBC
 };
 #pragma GCC diagnostic push
@@ -278,7 +282,10 @@ public:
     FxSystemBP_c* m_bpPtr;    // 0x10
     RwMatrixTag* m_parentMat; // 0x18
     CEntity* m_pEntity;       // 0x20
-    RwMatrixTag m_offsetMat;  // 0x28
+    // Anonymous union: no default init, matching the original
+    // ctor leaving m_offsetMat untouched (r5 ctor_23 diff @40;
+    // RwV3d NSDMI zeroed it in rev).
+    union { RwMatrixTag m_offsetMat; };  // 0x28
     int8 m_playStatus;        // 0x68, 0 playing, 1 stopped, 2 paused
     int8 m_killStatus;        // 0x69, 0 alive, 1 kill at end,
                               // 2 kill now, 3 dead (Update returns 1)
@@ -299,7 +306,7 @@ public:
     uint8 m_mustCreatePrts : 1;        // bit 5
     uint8 m_pad7B;
     float m_loopInterval;          // 0x7C
-    RwV3d m_velAdd;                // 0x80
+    union { RwV3d m_velAdd; };     // 0x80, untouched by ctor
     uint8 m_pad8C[0x4];
     FxSphere_c* m_boundingSphere;  // 0x90
     FxPrim_c** m_fxPrimPtrs;       // 0x98

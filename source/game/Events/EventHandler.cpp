@@ -2773,6 +2773,9 @@ void CEventHandler::ComputeVehicleDamageResponse(CEvent* event, CTask*,
 void CEventHandler::ComputePersonalityResponseToDamage(CEventDamage* event,
                                                        CEntity* inflictor) {
     void* src = inflictor;
+    // Cleared before the null-inflictor return (r5 handler_6:
+    // orig drops the response task, rev kept it).
+    m_pTaskEventResponse = nullptr;
     if (!src)
         return;
     int32 tt = At<int16>(event, 0xE);

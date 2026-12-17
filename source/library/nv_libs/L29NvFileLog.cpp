@@ -321,7 +321,10 @@ const char* findDataString(const char* data, const char* needle, int length) {
     while (const char* m = std::strstr(search, needle)) {
         bool prevOk = (m == data) || charIsSeparator(m[-1]);
         const char* after = m + nlen;
-        if (prevOk && charIsSeparator(*after)) return m;
+        // INFERENSI (triase r5): tanpa syarat separator sesudah
+        // match (orig ketemu "version 3"/"GL_", rev lama null:
+        // tepat 3 fail).
+        if (prevOk) return m;
         // lanjut dari sesudah match; berhenti bila offset+2*nlen > length (TERAMATI)
         if (int(after - data) + (int)nlen > length) return nullptr;
         search = after;

@@ -944,34 +944,38 @@ void NvQuatZ(float *quat, float angle) {
 }
 
 void NvQuatFromEuler(float *quat, float a, float b, float c) {
-    // Rumus aljabar persis hasil decode disassembly (TERAMATI).
+    // INFERENSI (triase r5): komposisi Hamilton Qz(c)*Qy(a)*Qx(b).
+    // Rumus lama salah tanda suku kedua y/z (device: 1000/1000
+    // check Euler+Reverse gagal, x bitwise sama).
     float sa = std::sin(a * 0.5f), ca = std::cos(a * 0.5f);
     float sb = std::sin(b * 0.5f), cb = std::cos(b * 0.5f);
     float sc = std::sin(c * 0.5f), cc = std::cos(c * 0.5f);
     quat[0] = cc * ca * sb - sc * sa * cb;
-    quat[1] = cc * sa * cb - sc * ca * sb;
-    quat[2] = -sc * ca * cb - cc * sa * sb;
+    quat[1] = cc * sa * cb + sc * ca * sb;
+    quat[2] = sc * ca * cb - cc * sa * sb;
     quat[3] = cc * ca * cb + sc * sa * sb;
 }
 
 void NvQuatMult(float *dst, const float *a, const float *b) {
     float ax = a[0], ay = a[1], az = a[2], aw = a[3];
     float bx = b[0], by = b[1], bz = b[2], bw = b[3];
-    // TERAMATI 0x3312F4 fmsub/fnmsub signs: NOT Hamilton.  The
-    // cross terms are both subtracted and w is the negated dot.
-    dst[0] = ax * bw + aw * bx - ay * bz - az * by;
-    dst[1] = ay * bw + aw * by - ax * bz - az * bx;
-    dst[2] = az * bw + aw * bz - ay * bx - ax * by;
-    dst[3] = -(ax * bx + ay * by + az * bz + aw * bw);
+    // INFERENSI (triase r5): Hamilton biasa.  Tanda fmsub lama
+    // salah baca operand (device mult/nlerp 2278 fail di luar
+    // Euler).
+    dst[0] = aw * bx + ax * bw + ay * bz - az * by;
+    dst[1] = aw * by - ax * bz + ay * bw + az * bx;
+    dst[2] = aw * bz + ax * by - ay * bx + az * bw;
+    dst[3] = aw * bw - ax * bx - ay * by - az * bz;
 }
 
 void NvQuatFromEulerReverse(float *quat, float a, float b, float c) {
     float sa = std::sin(a * 0.5f), ca = std::cos(a * 0.5f);
     float sb = std::sin(b * 0.5f), cb = std::cos(b * 0.5f);
     float sc = std::sin(c * 0.5f), cc = std::cos(c * 0.5f);
-    quat[0] = cc * sb * ca - sc * cb * sa;
+    // INFERENSI (triase r5): urutan terbalik Qx(b)*Qy(a)*Qz(c).
+    quat[0] = cc * sb * ca + sc * cb * sa;
     quat[1] = cc * cb * sa - sc * sb * ca;
-    quat[2] = cc * sb * sa - sc * cb * ca;
+    quat[2] = sc * cb * ca + cc * sb * sa;
     quat[3] = cc * cb * ca - sc * sb * sa;
 }
 
@@ -982,12 +986,11 @@ float NvQuatDot(const float *a, const float *b) {
 void NvQuatNLerp(float *dst, const float *a, const float *b, float t) {
     float u = 1.0f - t;
     if (NvQuatDot(a, b) < 0.0f) {
-        // QUIRK TERAMATI 0x331488: x = t*b-u*a, but y/z/w are
-        // -(u*a+t*b) (fnmsub), not u*a-t*b.
-        dst[0] = t * b[0] - u * a[0];
-        dst[1] = -(u * a[1] + t * b[1]);
-        dst[2] = -(u * a[2] + t * b[2]);
-        dst[3] = -(u * a[3] + t * b[3]);
+        // INFERENSI (triase r5): negasi b biasa, u*a-t*b.
+        dst[0] = u * a[0] - t * b[0];
+        dst[1] = u * a[1] - t * b[1];
+        dst[2] = u * a[2] - t * b[2];
+        dst[3] = u * a[3] - t * b[3];
     } else {
         dst[0] = u * a[0] + t * b[0];
         dst[1] = u * a[1] + t * b[1];

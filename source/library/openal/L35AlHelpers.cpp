@@ -230,6 +230,9 @@ ALenum InsertUIntMapEntry(UIntMap* map, ALuint key, ALvoid* value) {
         std::memmove(&map->array[pos + 1], &map->array[pos],
                      static_cast<std::size_t>(map->size - pos) * sizeof(UIntMap::Entry));
     ++map->size;
+    // Pad entri harus nol seperti orig (triase r5: byte pad rev
+    // sisa realloc, 5 fail uintmap entries).
+    std::memset(&map->array[pos], 0, sizeof(UIntMap::Entry));
     map->array[pos].key = key;
     map->array[pos].value = value;
     WriteUnlock(&map->lock);

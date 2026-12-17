@@ -245,9 +245,9 @@ MobileMenu::MobileMenu() {
     screenStack.dataPtr = nullptr;
     pendingScreen = nullptr;
     bgTex = nullptr; // +0x38, zeroed by the ctor's pair store
-    NEW_MAP_SCALE = 274.5f;  // 0x43898000 (device A/B r4: byte
-    // +0x7A orig=0x89 rev=0xA0, low bytes 00 80 equal)
-    MAP_OFFSET_X = 550.0f;   // 0x44898000 (pair store at +0x78)
+    NEW_MAP_SCALE = 1100.0f; // 0x44898000 (r5: byte +0x79
+    // orig=0x80 rev=0x40; pair store at +0x78)
+    MAP_OFFSET_X = 320.0f;   // 0x43A00000
     MAP_OFFSET_Y = 224.0f;   // 0x43600000
     CurrentGameNotResumable = false;
     InitializedForSignOut = false;

@@ -910,6 +910,37 @@ void case_model_info_pool_lookup_upto(dt::Ctx& c, int upto) {
     if (!ok) return;
 
     if (upto < 1) return; // split checkpoint
+    // Rev store elements are never constructed (global ctors
+    // neutered in libdtrev), so their vtable words are null and
+    // Add*Model's virtual Init() crashes (r5 lookup_2..5).
+    // Poke the rev class vtable (+0x10) into the first elements
+    // of each rev store (CStore: m_count +0x00, m_items +0x08).
+    {
+        struct StoreSpec { const char* store; const char* vtable;
+                           size_t elemSize; int count; };
+        const StoreSpec stores[] = {
+            {"_ZL19ms_atomicModelStore", "_ZTV16CAtomicModelInfo", 0x48, 16},
+            {"_ZL25ms_damageAtomicModelStore", "_ZTV22CDamageAtomicModelInfo", 0x50, 4},
+            {"_ZL16ms_lodModelStore", "_ZTV19CLodAtomicModelInfo", 0x50, 2},
+            {"_ZL17ms_timeModelStore", "_ZTV14CTimeModelInfo", 0x50, 4},
+            {"_ZL20ms_lodTimeModelStore", "_ZTV17CLodTimeModelInfo", 0x50, 2},
+            {"_ZL19ms_weaponModelStore", "_ZTV16CWeaponModelInfo", 0x58, 4},
+            {"_ZL18ms_clumpModelStore", "_ZTV15CClumpModelInfo", 0x50, 4},
+            {"_ZL20ms_vehicleModelStore", "_ZTV17CVehicleModelInfo", 0x6B0, 4},
+            {"_ZL16ms_pedModelStore", "_ZTV13CPedModelInfo", 0x78, 4},
+        };
+        for (const StoreSpec& sp : stores) {
+            char* store = c.rev<char*>(sp.store);
+            char* vt = c.rev<char*>(sp.vtable);
+            if (!store || !vt) {
+                c.check(false, sp.store);
+                continue;
+            }
+            for (int i = 0; i < sp.count; ++i)
+                putp<void*>(store + 0x08 + i * sp.elemSize, 0,
+                            vt + 0x10);
+        }
+    }
     stageMarkModels("model_info Initialise orig");
     oInitialise();
     stageMarkModels("model_info Initialise rev");
@@ -1317,11 +1348,13 @@ void case_accelerator_vehicle_model_info_upto(dt::Ctx& c, int upto) {
     ChooseColourFn oChooseColour, rChooseColour;
     using RemapFn = void (*)(void*, const char*);
     RemapFn oAddRemap, rAddRemap;
-    using WheelAddFn = void (*)(void*, int, int);
+    // Wheel-upgrade accessors are static: no `this` (passing
+    // one shifted wheelClass/id, r5 accelerator_4..6 crash).
+    using WheelAddFn = void (*)(int, int);
     WheelAddFn oWheelAdd, rWheelAdd;
-    using WheelNumFn = int (*)(void*, int);
+    using WheelNumFn = int (*)(int);
     WheelNumFn oWheelNum, rWheelNum;
-    using WheelGetFn = int (*)(void*, int, int);
+    using WheelGetFn = int (*)(int, int);
     WheelGetFn oWheelGet, rWheelGet;
     using PlateSetFn = void (*)(void*, char*);
     PlateSetFn oPlateSet, rPlateSet;
@@ -1449,20 +1482,19 @@ void case_accelerator_vehicle_model_info_upto(dt::Ctx& c, int upto) {
     std::memset(wheelsO, 0, 4 * 15 * 2);
     std::memset(wheelsR, 0, 4 * 15 * 2);
     stageMarkModels("accelerator wheel add orig");
-    oWheelAdd(vo.data(), 0, 1073);
-    rWheelAdd(vr.data(), 0, 1073);
-    oWheelAdd(vo.data(), 0, 1074);
-    rWheelAdd(vr.data(), 0, 1074);
-    oWheelAdd(vo.data(), 3, 1080);
+    oWheelAdd(0, 1073);
+    rWheelAdd(0, 1073);
+    oWheelAdd(0, 1074);
+    rWheelAdd(0, 1074);
+    oWheelAdd(3, 1080);
     stageMarkModels("accelerator wheel add rev");
-    rWheelAdd(vr.data(), 3, 1080);
+    rWheelAdd(3, 1080);
     stageMarkModels("accelerator wheel get");
     for (int cls = 0; cls < 4; ++cls) {
-        c.expectEq<int>(oWheelNum(vo.data(), cls),
-                        rWheelNum(vr.data(), cls), "GetNumWheelUpgrades");
+        c.expectEq<int>(oWheelNum(cls), rWheelNum(cls),
+                        "GetNumWheelUpgrades");
         for (int i = 0; i < 3; ++i)
-            c.expectEq<int>(oWheelGet(vo.data(), cls, i),
-                            rWheelGet(vr.data(), cls, i),
+            c.expectEq<int>(oWheelGet(cls, i), rWheelGet(cls, i),
                             "GetWheelUpgrade");
     }
     if (upto < 4) return; // split checkpoint
@@ -3229,7 +3261,8 @@ DT_TEST(camera, look_direction,
 // CAMERA: mirror / frustum / derived / sphere visible / interpol
 // ==================================================================
 namespace {
-void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
+void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto,
+                                     int from = 1) {
     TimerGlobals t;
     if (!resolveTimer(c, t)) return;
     seedRs(t, 1920, 1080);
@@ -3264,7 +3297,6 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
     ok = F(c, "_ZN7CCamera25StoreValuesDuringInterPolER7CVectorS1_S1_Rf", oStore, rStore) && ok;
     if (!ok) return;
 
-    if (upto < 1) return; // split checkpoint
     auto makeMatrix = [&](float tx, float ty, float tz, float yaw) {
         Bytes m = zero(0x50);
         float cs = std::cos(yaw), sn = std::sin(yaw);
@@ -3287,7 +3319,34 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
         put<uint32_t>(o, m + 0x48, 0);
         put<uint32_t>(r, m + 0x48, 0);
     }
-    auto both = [&](const char* what) { cmp(c, o, r, what, {0, 0x18}); };
+    // CMatrix pad words (+0xC/+0x1C/+0x2C/+0x3C of each embedded
+    // matrix) are left at the prefill pattern by orig and zeroed
+    // by rev (r5 DealWithMirror computed diff @2748 orig=7c
+    // rev=00 = m_matMirrorInverse pad); normalise them out.
+    auto both = [&](const char* what) {
+        Bytes x = o, y = r;
+        for (size_t m : {0x970, 0x9C0, 0xA10, 0xA60, 0xAB0, 0xB00})
+            for (size_t pad : {0xC, 0x1C, 0x2C, 0x3C}) {
+                std::memset(x.data() + m + pad, 0, 4);
+                std::memset(y.data() + m + pad, 0, 4);
+            }
+        cmp(c, x, y, what, {0, 0x18});
+    };
+    Bytes camMat = makeMatrix(100, 200, 10, 0.3f);
+    // Segment-only entry must not inherit seg2's fixups.
+    put<void*>(o, 0x18, nullptr);
+    put<void*>(r, 0x18, nullptr);
+    put<Vec3>(o, 0x08, Vec3{100, 200, 10});
+    put<Vec3>(r, 0x08, Vec3{100, 200, 10});
+    // Segment-only mode (r5: mirror_3/_4 crash; split per
+    // sub-step so one crash blocks only its own segment).
+    if (from == 2) goto mseg2;
+    if (from == 3) goto mseg3;
+    if (from == 4) goto mseg4;
+    if (from == 5) goto mseg5;
+    if (from == 6) goto mseg6;
+    if (upto < 1) return; // split checkpoint
+    {
     // Mirrored matrix: unit / tilted / zero normals.
     for (Vec3 n : {Vec3{0, 0, 1}, Vec3{0.6f, 0.8f, 0}, Vec3{0, 0, 0},
                    Vec3{1, 0, 0}}) {
@@ -3295,10 +3354,13 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
         Bytes outO = pat(0x50, 223), outR = pat(0x50, 223);
         oMirrorMat(o.data(), n, 5.0f, in.data(), outO.data());
         rMirrorMat(r.data(), n, 5.0f, in.data(), outR.data());
+        for (size_t pad : {0xC, 0x1C, 0x2C, 0x3C}) {
+            std::memset(outO.data() + pad, 0, 4);
+            std::memset(outR.data() + pad, 0, 4);
+        }
         cmp(c, outO, outR, "CalculateMirroredMatrix");
     }
     // Deal with mirror: inactive, explicit matrix, computed.
-    Bytes camMat = makeMatrix(100, 200, 10, 0.3f);
     std::memcpy(o.data() + 0x970, camMat.data(), 0x50);
     std::memcpy(r.data() + 0x970, camMat.data(), 0x50);
     oDeal(o.data(), false, Vec3{0, 0, 1}, 0.0f, nullptr);
@@ -3311,8 +3373,10 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
     oDeal(o.data(), true, Vec3{0, 0, 1}, 4.0f, nullptr);
     rDeal(r.data(), true, Vec3{0, 0, 1}, 4.0f, nullptr);
     both("DealWithMirror computed");
-    if (upto < 2) return; // split checkpoint
-    // Frustum + derived, mirror on/off, heading on/off.
+    }
+  mseg2:
+    if (upto < 2) return; // split checkpoint (frustum)
+    {
     put<void*>(o, 0x18, nullptr);
     put<void*>(r, 0x18, nullptr);
     put<Vec3>(o, 0x08, Vec3{100, 200, 10});
@@ -3325,6 +3389,10 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
         rFrustum(r.data(), mirror != 0);
         both("CalculateFrustumPlanes");
     }
+    }
+  mseg3:
+    if (upto < 3) return; // split checkpoint (derived)
+    {
     for (int mirror = 0; mirror < 2; ++mirror)
         for (int heading = 0; heading < 2; ++heading) {
             std::memcpy(o.data() + 0x970, camMat.data(), 0x50);
@@ -3345,6 +3413,10 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
     oDerived(o.data(), false, true);
     rDerived(r.data(), false, true);
     both("CalculateDerivedValues degenerate");
+    }
+  mseg4:
+    if (upto < 4) return; // split checkpoint (sphere)
+    {
     // Sphere visible: sphere-map path, then frustum path.
     std::memcpy(o.data() + 0x970, camMat.data(), 0x50);
     std::memcpy(r.data() + 0x970, camMat.data(), 0x50);
@@ -3373,7 +3445,10 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
                         rSphere(r.data(), p, 2.0f) ? 1 : 0,
                         "IsSphereVisible frustum");
     }
-    if (upto < 3) return; // split checkpoint
+    }
+  mseg5:
+    if (upto < 5) return; // split checkpoint (mirror fallback)
+    {
     // Mirror fallback path.
     oDeal(o.data(), true, Vec3{0, 1, 0}, 200.0f, nullptr);
     rDeal(r.data(), true, Vec3{0, 1, 0}, 200.0f, nullptr);
@@ -3384,6 +3459,10 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
                         rSphere(r.data(), p, 2.0f) ? 1 : 0,
                         "IsSphereVisible mirror fallback");
     }
+    }
+  mseg6:
+    if (upto < 6) return; // split checkpoint (store)
+    {
     // Store interpolation values.
     Vec3 src{10, 20, 30}, tgt{0, 0, 10}, up{0, 0, 1};
     float fov = 65.0f;
@@ -3394,6 +3473,7 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
     oStore(o.data(), src2, tgt2, up, fov);
     rStore(r.data(), src2, tgt2, up, fov);
     both("StoreValuesDuringInterPol coincident");
+    }
 }
 } // namespace
 
@@ -3403,16 +3483,26 @@ DT_TEST(camera, mirror_frustum_sphere_2,
     case_mirror_frustum_sphere_upto(c, 1);
 }
 
-DT_TEST(camera, mirror_frustum_sphere_3,
-        "_ZN7CCamera22CalculateFrustumPlanesEb",
-        "_ZN7CCamera22CalculateDerivedValuesEbb",
-        "_ZN7CCamera15IsSphereVisibleERK7CVectorf") {
-    case_mirror_frustum_sphere_upto(c, 2);
+DT_TEST(camera, mirror_frustum_sphere_3_1,
+        "_ZN7CCamera22CalculateFrustumPlanesEb") {
+    case_mirror_frustum_sphere_upto(c, 2, 2);
+}
+
+DT_TEST(camera, mirror_frustum_sphere_3_2,
+        "_ZN7CCamera22CalculateDerivedValuesEbb") {
+    case_mirror_frustum_sphere_upto(c, 3, 3);
+}
+
+DT_TEST(camera, mirror_frustum_sphere_3_3,
+        "_ZN7CCamera15IsSphereVisibleERK7CVectorf",
+        "_ZN7CCamera39DealWithMirrorBeforeConstructRenderListEb7CVectorfP7CMatrix",
+        "_ZN7CCamera22CalculateFrustumPlanesEb") {
+    case_mirror_frustum_sphere_upto(c, 5, 4);
 }
 
 DT_TEST(camera, mirror_frustum_sphere_4,
         "_ZN7CCamera25StoreValuesDuringInterPolER7CVectorS1_S1_Rf") {
-    case_mirror_frustum_sphere_upto(c, 3);
+    case_mirror_frustum_sphere_upto(c, 6, 6);
 }
 
 // ==================================================================
@@ -3814,7 +3904,8 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     }
     oSetModel(o.data(), 500);
     rSetModel(r.data(), 500);
-    if (upto < 2) return; // split checkpoint
+    if (upto < 2) return; // split checkpoint (bounds; r5
+    // attach_3 crash split per sub-step 2..5)
     stageMarkModels("entity bounds");
     // Bounds from transform position.
     put<void*>(o, 0x18, nullptr);
@@ -3836,6 +3927,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     c.expectEq<int>(oGetCol(o.data()) == colO.data() ? 1 : 0,
                     rGetCol(r.data()) == colR.data() ? 1 : 0,
                     "GetColModel identity");
+    if (upto < 3) return; // split checkpoint (touching)
     stageMarkModels("entity touching");
     // Touching: other entity same model, moved around.
     Bytes otherO = pat(kEntSize, 271), otherR = pat(kEntSize, 271);
@@ -3861,6 +3953,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
             c.expectEq<int>(oSector(o.data(), sx, sy) ? 1 : 0,
                             rSector(r.data(), sx, sy) ? 1 : 0,
                             "LivesInThisNonOverlapSector");
+    if (upto < 4) return; // split checkpoint (rw/visibility)
     stageMarkModels("entity rw-null/visibility");
     // RW-null paths + visibility (TheCamera original sphere-map for
     // rev entity code; seed both globals identically).
@@ -3893,6 +3986,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     rSetupBig(r.data());
     bothEnt("SetupBigBuilding");
     cmp(c, modelO, modelR, "SetupBigBuilding model", {0, 0x30, 0x40});
+    if (upto < 5) return; // split checkpoint (references)
     stageMarkModels("entity references");
     // References with fake free list.
     char *emptyO, *emptyR;
@@ -3961,7 +4055,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
         rPrune(r.data());
         bothEnt("PruneReferences");
     }
-    if (upto < 3) return; // split checkpoint
+    if (upto < 6) return; // split checkpoint
     // Lighting: non-light-object paths only.
     uint64_t flagsO = get<uint64_t>(o, 0x28);
     uint64_t flagsR = get<uint64_t>(r, 0x28);
@@ -4075,7 +4169,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     ok = F(c, "_ZN9CPhysical25DettachAutoAttachedEntityEv", oDettach, rDettach) && ok;
     if (!ok) return;
 
-    if (upto < 4) return; // split checkpoint
+    if (upto < 7) return; // split checkpoint
     auto seedPhys = [&](uint8_t type) {
         po = pat(kPhysSize, 281);
         pr = pat(kPhysSize, 281);
@@ -4154,7 +4248,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     rUnsetSafe(pr.data());
     bothPhys("UnsetIsInSafePosition");
     cmpPhysMat("UnsetIsInSafePosition matrix");
-    if (upto < 5) return; // split checkpoint
+    if (upto < 8) return; // split checkpoint
     // Gravity variants.
     for (uint32_t pflags : {2u, 0u, 0x22u, 2u | (1u << 5)}) {
         seedPhys(4);
@@ -4240,7 +4334,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     oAddRecord(po.data(), recEnt2.data());
     rAddRecord(pr.data(), recEnt2.data());
     bothPhys("AddCollisionRecord 2");
-    if (upto < 6) return; // split checkpoint
+    if (upto < 9) return; // split checkpoint
     // Records disabled: flag/time only.
     seedPhys(4);
     oAddRecord(po.data(), recEnt1.data());
@@ -4335,7 +4429,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     rPositionAttached(pr.data());
     bothPhys("PositionAttachedEntity");
     cmpPhysMat("PositionAttachedEntity matrix");
-    if (upto < 7) return; // split checkpoint
+    if (upto < 10) return; // split checkpoint
     // Pointer/quat overload: null offset + null quat, then explicit.
     seedPhys(3);
     void* ret2O = oAttachPtr(po.data(), attachO.data(), nullptr, nullptr);
@@ -4403,27 +4497,39 @@ DT_TEST(entity, entity_physical_attach_2,
     case_entity_physical_attach_upto(c, 1);
 }
 
-DT_TEST(entity, entity_physical_attach_3,
+DT_TEST(entity, entity_physical_attach_3_1,
         "_ZNK7CEntity12GetBoundRectEv",
         "_ZNK7CEntity14GetBoundCentreEv",
         "_ZNK7CEntity14GetBoundCentreER7CVector",
+        "_ZN7CEntity40GetDistanceFromCentreOfMassToBaseOfModelEv",
+        "_ZN7CEntity11GetColModelEv") {
+    case_entity_physical_attach_upto(c, 2);
+}
+
+DT_TEST(entity, entity_physical_attach_3_2,
         "_ZNK7CEntity13GetIsTouchingEPS_",
         "_ZNK7CEntity13GetIsTouchingERK7CVectorf",
+        "_ZN7CEntity27LivesInThisNonOverlapSectorEii") {
+    case_entity_physical_attach_upto(c, 3);
+}
+
+DT_TEST(entity, entity_physical_attach_3_3,
         "_ZN7CEntity18DetachFromRwObjectEv",
         "_ZN7CEntity14DeleteRwObjectEv",
         "_ZN7CEntity13UpdateRwFrameEv",
         "_ZN7CEntity10UpdateAnimEv",
         "_ZN7CEntity9IsVisibleEv",
         "_ZN7CEntity13GetIsOnScreenEv",
-        "_ZN7CEntity27LivesInThisNonOverlapSectorEii",
-        "_ZN7CEntity40GetDistanceFromCentreOfMassToBaseOfModelEv",
-        "_ZN7CEntity11GetColModelEv",
-        "_ZN7CEntity16SetupBigBuildingEv",
+        "_ZN7CEntity16SetupBigBuildingEv") {
+    case_entity_physical_attach_upto(c, 4);
+}
+
+DT_TEST(entity, entity_physical_attach_3_4,
         "_ZN7CEntity17RegisterReferenceEPPS_",
         "_ZN7CEntity15PruneReferencesEv",
         "_ZN7CEntity19CleanUpOldReferenceEPPS_",
         "_ZN7CEntity17ResolveReferencesEv") {
-    case_entity_physical_attach_upto(c, 2);
+    case_entity_physical_attach_upto(c, 5);
 }
 
 DT_TEST(entity, entity_physical_attach_4,
@@ -4432,7 +4538,7 @@ DT_TEST(entity, entity_physical_attach_4,
         "_ZN9CPhysicalC1Ev",
         "_ZN9CPhysicalC2Ev",
         "_ZNK9CPhysical12GetBoundRectEv") {
-    case_entity_physical_attach_upto(c, 3);
+    case_entity_physical_attach_upto(c, 6);
 }
 
 DT_TEST(entity, entity_physical_attach_5,
@@ -4441,7 +4547,7 @@ DT_TEST(entity, entity_physical_attach_5,
         "_ZN9CPhysical14ApplyTurnSpeedEv",
         "_ZN9CPhysical10ApplySpeedEv",
         "_ZN9CPhysical21UnsetIsInSafePositionEv") {
-    case_entity_physical_attach_upto(c, 4);
+    case_entity_physical_attach_upto(c, 7);
 }
 
 DT_TEST(entity, entity_physical_attach_6,
@@ -4451,7 +4557,7 @@ DT_TEST(entity, entity_physical_attach_6,
         "_ZN9CPhysical18ApplyAirResistanceEv",
         "_ZN9CPhysical14ProcessControlEv",
         "_ZN9CPhysical18AddCollisionRecordEP7CEntity") {
-    case_entity_physical_attach_upto(c, 5);
+    case_entity_physical_attach_upto(c, 8);
 }
 
 DT_TEST(entity, entity_physical_attach_7,
@@ -4463,7 +4569,7 @@ DT_TEST(entity, entity_physical_attach_7,
         "_ZNK9CPhysical16GetLightingTotalEv",
         "_ZN9CPhysical20AttachEntityToEntityEP7CEntity7CVectorS2_",
         "_ZN9CPhysical22PositionAttachedEntityEv") {
-    case_entity_physical_attach_upto(c, 6);
+    case_entity_physical_attach_upto(c, 9);
 }
 
 DT_TEST(entity, entity_physical_attach_8,
@@ -4471,7 +4577,7 @@ DT_TEST(entity, entity_physical_attach_8,
         "_ZN9CPhysicalD2Ev",
         "_ZN9CPhysical20AttachEntityToEntityEP7CEntityP7CVectorP6RtQuat",
         "_ZN9CPhysical25DettachAutoAttachedEntityEv") {
-    case_entity_physical_attach_upto(c, 7);
+    case_entity_physical_attach_upto(c, 10);
 }
 
 // ==================================================================

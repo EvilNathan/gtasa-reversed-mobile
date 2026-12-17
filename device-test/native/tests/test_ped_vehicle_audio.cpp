@@ -47,6 +47,14 @@
 // Disabled, m_sAllTaxiLights, GenPlane_*, CAudioZones::Init),
 // yang butuh pool/model/anim/audio-device/file/timer/rand/game
 // state hidup, dan badan besar Process*/Update*/Control*.
+// Triase r5: entri referensi/out-param (CMatrix&, CVector&,
+// cVehicleParams&, callback material/object) crash karena
+// siklus argumen P memuat nullptr -> flag kPtrArena (256)
+// memaksa P=arena; ctor WaterCreatureManager/CAEVehicle-
+// AudioEntity membandingkan CVector tak-diinisialisasi orig
+// -> mask kMaskWaterCells/kMaskScratchPos; dtor MonsterTruck/
+// Trailer tanpa kFixVeh (pointer arena m_pMat/pDriver masuk
+// rantai dtor).
 // Triase r4: case crash/fail residual dipecah per 1 entri
 // (suffix _N_M) agar satu fungsi crash/gagal hanya memblokir
 // dirinya; chunk lain tetap per 6 entri.
@@ -74,12 +82,14 @@ constexpr uint8_t kFixVeh = 16;
 constexpr uint8_t kNullPtr = 32;
 constexpr uint8_t kFixSoundMgr = 64; // m_PhysicallyPlayingSoundList -> arena
 constexpr uint8_t kMaskScratchPos = 128; // TwinLoop ctor: ScratchSound posisi tak diinisialisasi orig (rev CVector menolkan)
+constexpr uint16_t kPtrArena = 256; // argumen P selalu arena (referensi/out-param: siklus pointer memuat nullptr -> crash r5)
+constexpr uint16_t kMaskWaterCells = 512; // WaterCreatureManager ctor: m_offsetPos tiap item tak diinisialisasi orig (rev CVector menolkan)
 
 struct Entry {
     const char* mangled;
     char ret;        // V,1,2,4,8,F,P,S
     const char* spec; // I/P/F/V per argumen
-    uint8_t flags;
+    uint16_t flags;
     uint32_t win;     // jendela objek yang di-seed + dibandingkan
 };
 
@@ -157,7 +167,7 @@ void seedArena(dt::Ctx& c, int variant) {
     std::strcpy(reinterpret_cast<char*>(a + 0x2680), "remap_txd_b");
 }
 
-void fixup(unsigned char* obj, uint8_t flags, int variant) {
+void fixup(unsigned char* obj, uint16_t flags, int variant) {
     unsigned char* a = g_arena;
     if (flags & kFixPed) {
         put<void*>(obj, 0x18, a + 0x2100);                    // m_pMat
@@ -246,7 +256,9 @@ Args buildArgs(const Entry& e, unsigned char* obj, int seedVar, int tuple) {
         if (*s == 'P') {
             void* p = (e.flags & kNullPtr)
                           ? nullptr
-                          : ptrs[(tuple + pos + seedVar) % 8];
+                          : (e.flags & kPtrArena)
+                                ? static_cast<void*>(ar)
+                                : ptrs[(tuple + pos + seedVar) % 8];
             v = static_cast<i64>(reinterpret_cast<intptr_t>(p));
         } else if (e.flags & kSmall) {
             v = kSmallInts[(tuple + pos) % 8];
@@ -338,8 +350,24 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                 // 0x40..0x58 = ScratchSound.m_Position(+LastFrame):
                 // orig ctor tidak menyentuhnya (TERAMATI disasm
                 // 0x487130), rev menolkannya lewat CVector.
+                // 0x268 = m_SkidSound.ScratchSound.m_Position
+                // (CAEVehicleAudioEntity ctor, r5 audio2 diff @64).
                 std::memset(g_normA + 0x40, 0, 0x18);
                 std::memset(g_normB + 0x40, 0, 0x18);
+                if (win > 0x280) {
+                    std::memset(g_normA + 0x268, 0, 0x18);
+                    std::memset(g_normB + 0x268, 0, 0x18);
+                }
+            }
+            if (e.flags & kMaskWaterCells) {
+                // 128 item x 0x48: m_offsetPos @+0x30 tak
+                // diinisialisasi orig (TERAMATI ctor 0x6B7EE8:
+                // ListItem + m_pObject=null saja), rev menolkan
+                // lewat CVector NSDMI (r5 vehicle2 diff @48).
+                for (int i = 0; i < 128; ++i) {
+                    std::memset(g_normA + i * 0x48 + 0x30, 0, 0xC);
+                    std::memset(g_normB + i * 0x48 + 0x30, 0, 0xC);
+                }
             }
             maskDifferingPtrs(win);
             c.expectMem(g_normA, g_normB, win, e.mangled);
@@ -985,7 +1013,7 @@ DT_TEST(vehicle2, vehicle2_cvehicle_a_5_3,
 DT_TEST(vehicle2, vehicle2_cvehicle_a_5_4,
         "_ZN8CVehicle25DoHeadLightReflectionTwinER7CMatrix") {
     static const Entry kTable[] = {
-        {"_ZN8CVehicle25DoHeadLightReflectionTwinER7CMatrix", 'V', "P", 16, 0x758}, // CVehicle::DoHeadLightReflectionTwin(CMatrix&),
+        {"_ZN8CVehicle25DoHeadLightReflectionTwinER7CMatrix", 'V', "P", 272, 0x758}, // CVehicle::DoHeadLightReflectionTwin(CMatrix&),
     };
     runTable(c, kTable);
 }
@@ -993,7 +1021,7 @@ DT_TEST(vehicle2, vehicle2_cvehicle_a_5_4,
 DT_TEST(vehicle2, vehicle2_cvehicle_a_5_5,
         "_ZN8CVehicle20ProcessWheelRotationE11tWheelStateRK7CVectorS3_f") {
     static const Entry kTable[] = {
-        {"_ZN8CVehicle20ProcessWheelRotationE11tWheelStateRK7CVectorS3_f", 'F', "IPPF", 16, 0x758}, // CVehicle::ProcessWheelRotation(tWheelState, CVector const&, CVector const&, float),
+        {"_ZN8CVehicle20ProcessWheelRotationE11tWheelStateRK7CVectorS3_f", 'F', "IPPF", 272, 0x758}, // CVehicle::ProcessWheelRotation(tWheelState, CVector const&, CVector const&, float),
     };
     runTable(c, kTable);
 }
@@ -1331,7 +1359,7 @@ DT_TEST(vehicle2, vehicle2_subclasses_b_3_2,
 DT_TEST(vehicle2, vehicle2_subclasses_b_3_3,
         "_ZN13CMonsterTruckD1Ev") {
     static const Entry kTable[] = {
-        {"_ZN13CMonsterTruckD1Ev", 'V', "", 20, 0xBE0}, // CMonsterTruck::~CMonsterTruck(),
+        {"_ZN13CMonsterTruckD1Ev", 'V', "", 4, 0xBE0}, // CMonsterTruck::~CMonsterTruck(),
     };
     runTable(c, kTable);
 }
@@ -1339,7 +1367,7 @@ DT_TEST(vehicle2, vehicle2_subclasses_b_3_3,
 DT_TEST(vehicle2, vehicle2_subclasses_b_3_4,
         "_ZN13CMonsterTruckD2Ev") {
     static const Entry kTable[] = {
-        {"_ZN13CMonsterTruckD2Ev", 'V', "", 20, 0xBE0}, // CMonsterTruck::~CMonsterTruck(),
+        {"_ZN13CMonsterTruckD2Ev", 'V', "", 4, 0xBE0}, // CMonsterTruck::~CMonsterTruck(),
     };
     runTable(c, kTable);
 }
@@ -1347,7 +1375,7 @@ DT_TEST(vehicle2, vehicle2_subclasses_b_3_4,
 DT_TEST(vehicle2, vehicle2_subclasses_b_3_5,
         "_ZN8CTrailerD1Ev") {
     static const Entry kTable[] = {
-        {"_ZN8CTrailerD1Ev", 'V', "", 20, 0xC38}, // CTrailer::~CTrailer(),
+        {"_ZN8CTrailerD1Ev", 'V', "", 4, 0xC38}, // CTrailer::~CTrailer(),
     };
     runTable(c, kTable);
 }
@@ -1355,7 +1383,7 @@ DT_TEST(vehicle2, vehicle2_subclasses_b_3_5,
 DT_TEST(vehicle2, vehicle2_subclasses_b_3_6,
         "_ZN8CTrailerD2Ev") {
     static const Entry kTable[] = {
-        {"_ZN8CTrailerD2Ev", 'V', "", 20, 0xC38}, // CTrailer::~CTrailer(),
+        {"_ZN8CTrailerD2Ev", 'V', "", 4, 0xC38}, // CTrailer::~CTrailer(),
     };
     runTable(c, kTable);
 }
@@ -1387,7 +1415,7 @@ DT_TEST(vehicle2, vehicle2_misc_1_3,
 DT_TEST(vehicle2, vehicle2_misc_1_4,
         "_Z14SetCompAlphaCBP10RpMaterialPv") {
     static const Entry kTable[] = {
-        {"_Z14SetCompAlphaCBP10RpMaterialPv", 'P', "PP", 1, 0x400}, // SetCompAlphaCB(RpMaterial*, void*),
+        {"_Z14SetCompAlphaCBP10RpMaterialPv", 'P', "PP", 257, 0x400}, // SetCompAlphaCB(RpMaterial*, void*),
     };
     runTable(c, kTable);
 }
@@ -1455,7 +1483,7 @@ DT_TEST(vehicle2, vehicle2_misc_4_1,
 DT_TEST(vehicle2, vehicle2_misc_4_2,
         "_ZN22WaterCreatureManager_cC1Ev") {
     static const Entry kTable[] = {
-        {"_ZN22WaterCreatureManager_cC1Ev", 'V', "", 0, 0x2438}, // WaterCreatureManager_c::WaterCreatureManager_c(),
+        {"_ZN22WaterCreatureManager_cC1Ev", 'V', "", 512, 0x2438}, // WaterCreatureManager_c::WaterCreatureManager_c(),
     };
     runTable(c, kTable);
 }
@@ -1463,7 +1491,7 @@ DT_TEST(vehicle2, vehicle2_misc_4_2,
 DT_TEST(vehicle2, vehicle2_misc_4_3,
         "_ZN22WaterCreatureManager_cC2Ev") {
     static const Entry kTable[] = {
-        {"_ZN22WaterCreatureManager_cC2Ev", 'V', "", 0, 0x2438}, // WaterCreatureManager_c::WaterCreatureManager_c(),
+        {"_ZN22WaterCreatureManager_cC2Ev", 'V', "", 512, 0x2438}, // WaterCreatureManager_c::WaterCreatureManager_c(),
     };
     runTable(c, kTable);
 }
@@ -1479,7 +1507,7 @@ DT_TEST(vehicle2, vehicle2_misc_4_4,
 DT_TEST(vehicle2, vehicle2_misc_4_5,
         "_Z24GetCurrentAtomicObjectCBP8RwObjectPv") {
     static const Entry kTable[] = {
-        {"_Z24GetCurrentAtomicObjectCBP8RwObjectPv", 'P', "PP", 1, 0x400}, // GetCurrentAtomicObjectCB(RwObject*, void*),
+        {"_Z24GetCurrentAtomicObjectCBP8RwObjectPv", 'P', "PP", 257, 0x400}, // GetCurrentAtomicObjectCB(RwObject*, void*),
     };
     runTable(c, kTable);
 }
@@ -1841,7 +1869,7 @@ DT_TEST(audio2, audio2_ped_vehicle_entities_5_5,
 DT_TEST(audio2, audio2_ped_vehicle_entities_5_6,
         "_ZN21CAEVehicleAudioEntity23IsAccInhibitedBackwardsER14cVehicleParams") {
     static const Entry kTable[] = {
-        {"_ZN21CAEVehicleAudioEntity23IsAccInhibitedBackwardsER14cVehicleParams", '1', "P", 0, 0x310}, // CAEVehicleAudioEntity::IsAccInhibitedBackwards(cVehicleParams&),
+        {"_ZN21CAEVehicleAudioEntity23IsAccInhibitedBackwardsER14cVehicleParams", '1', "P", 256, 0x310}, // CAEVehicleAudioEntity::IsAccInhibitedBackwards(cVehicleParams&),
     };
     runTable(c, kTable);
 }
@@ -1849,7 +1877,7 @@ DT_TEST(audio2, audio2_ped_vehicle_entities_5_6,
 DT_TEST(audio2, audio2_ped_vehicle_entities_6_1,
         "_ZN21CAEVehicleAudioEntity25IsAccInhibitedForLowSpeedER14cVehicleParams") {
     static const Entry kTable[] = {
-        {"_ZN21CAEVehicleAudioEntity25IsAccInhibitedForLowSpeedER14cVehicleParams", '1', "P", 0, 0x310}, // CAEVehicleAudioEntity::IsAccInhibitedForLowSpeed(cVehicleParams&),
+        {"_ZN21CAEVehicleAudioEntity25IsAccInhibitedForLowSpeedER14cVehicleParams", '1', "P", 256, 0x310}, // CAEVehicleAudioEntity::IsAccInhibitedForLowSpeed(cVehicleParams&),
     };
     runTable(c, kTable);
 }
@@ -1873,7 +1901,7 @@ DT_TEST(audio2, audio2_ped_vehicle_entities_6_3,
 DT_TEST(audio2, audio2_ped_vehicle_entities_6_4,
         "_ZN23CAECollisionAudioEntity23GetCollisionSoundStatusEP7CEntityS1_hhPi") {
     static const Entry kTable[] = {
-        {"_ZN23CAECollisionAudioEntity23GetCollisionSoundStatusEP7CEntityS1_hhPi", '1', "PPIIP", 0, 0x27A0}, // CAECollisionAudioEntity::GetCollisionSoundStatus(CEntity*, CEntity*, unsigned char, unsigned char, int*),
+        {"_ZN23CAECollisionAudioEntity23GetCollisionSoundStatusEP7CEntityS1_hhPi", '1', "PPIIP", 256, 0x27A0}, // CAECollisionAudioEntity::GetCollisionSoundStatus(CEntity*, CEntity*, unsigned char, unsigned char, int*),
     };
     runTable(c, kTable);
 }
@@ -1897,7 +1925,7 @@ DT_TEST(audio2, audio2_ped_vehicle_entities_6_6,
 DT_TEST(audio2, audio2_ped_vehicle_entities_7_1,
         "_ZN20CAEScriptAudioEntity23SetMissionAudioPositionEhR7CVector") {
     static const Entry kTable[] = {
-        {"_ZN20CAEScriptAudioEntity23SetMissionAudioPositionEhR7CVector", 'V', "IP", 2, 0x2A8}, // CAEScriptAudioEntity::SetMissionAudioPosition(unsigned char, CVector&),
+        {"_ZN20CAEScriptAudioEntity23SetMissionAudioPositionEhR7CVector", 'V', "IP", 258, 0x2A8}, // CAEScriptAudioEntity::SetMissionAudioPosition(unsigned char, CVector&),
     };
     runTable(c, kTable);
 }
@@ -1905,7 +1933,7 @@ DT_TEST(audio2, audio2_ped_vehicle_entities_7_1,
 DT_TEST(audio2, audio2_ped_vehicle_entities_7_2,
         "_ZN21CAEVehicleAudioEntity13GetSirenStateEPhS0_R14cVehicleParams") {
     static const Entry kTable[] = {
-        {"_ZN21CAEVehicleAudioEntity13GetSirenStateEPhS0_R14cVehicleParams", 'V', "PPP", 0, 0x310}, // CAEVehicleAudioEntity::GetSirenState(unsigned char*, unsigned char*, cVehicleParams&),
+        {"_ZN21CAEVehicleAudioEntity13GetSirenStateEPhS0_R14cVehicleParams", 'V', "PPP", 256, 0x310}, // CAEVehicleAudioEntity::GetSirenState(unsigned char*, unsigned char*, cVehicleParams&),
     };
     runTable(c, kTable);
 }
@@ -1913,7 +1941,7 @@ DT_TEST(audio2, audio2_ped_vehicle_entities_7_2,
 DT_TEST(audio2, audio2_ped_vehicle_entities_7_3,
         "_ZN21CAEVehicleAudioEntityC1Ev") {
     static const Entry kTable[] = {
-        {"_ZN21CAEVehicleAudioEntityC1Ev", 'V', "", 0, 0x310}, // CAEVehicleAudioEntity::CAEVehicleAudioEntity(),
+        {"_ZN21CAEVehicleAudioEntityC1Ev", 'V', "", 128, 0x310}, // CAEVehicleAudioEntity::CAEVehicleAudioEntity(),
     };
     runTable(c, kTable);
 }
@@ -1921,7 +1949,7 @@ DT_TEST(audio2, audio2_ped_vehicle_entities_7_3,
 DT_TEST(audio2, audio2_ped_vehicle_entities_7_4,
         "_ZN21CAEVehicleAudioEntityC2Ev") {
     static const Entry kTable[] = {
-        {"_ZN21CAEVehicleAudioEntityC2Ev", 'V', "", 0, 0x310}, // CAEVehicleAudioEntity::CAEVehicleAudioEntity(),
+        {"_ZN21CAEVehicleAudioEntityC2Ev", 'V', "", 128, 0x310}, // CAEVehicleAudioEntity::CAEVehicleAudioEntity(),
     };
     runTable(c, kTable);
 }

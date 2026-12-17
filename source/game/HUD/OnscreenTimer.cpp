@@ -117,8 +117,7 @@ void COnscreenTimer::Init() {
     FreezeTimers = 0;
     TimerEntry[0].ClockIndex = 0;
     std::memset(TimerEntry[0].ClockTextKey, 0, 10);
-    TimerEntry[0].ClockString[0] = '\0';
-    TimerEntry[0].ClockString[1] = '\0';
+    // ClockString is NOT cleared (TERAMATI disasm; r5 diff @14).
     TimerEntry[0].Clock = false;
     TimerEntry[0].bCountDown = true;
     TimerEntry[0].SecsToStartBeeping = 12;

@@ -63,16 +63,16 @@ int32 Self::GetTaskType() const { return 302; }
 bool Self::MakeAbortable(CPed* /*ped*/, int32 priority,
                          const CEvent* /*event*/) {
     // Unsigned range check in the target: only priority 1 or 2
-    // abort. Both paths write -1.0f to the association float at
+    // abort. Both paths write -4.0f to the association float at
     // +0x34 when an anim is running; only the aborting path
     // resets the finish callback and clears m_pAnim (quirk).
     if (static_cast<uint32>(priority - 1) > 1) {
         if (m_pAnim)
-            At<float>(m_pAnim, 0x34) = -1.0f;
+            At<float>(m_pAnim, 0x34) = -4.0f; // blendDelta, r5 A/B
         return false;
     }
     if (m_pAnim) {
-        At<float>(m_pAnim, 0x34) = -1.0f;
+        At<float>(m_pAnim, 0x34) = -4.0f; // blendDelta, r5 A/B
         ExtSetFinishCallback(m_pAnim, ExtDefaultAnimCB, nullptr);
         m_pAnim = nullptr;
     }

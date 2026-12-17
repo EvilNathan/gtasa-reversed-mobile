@@ -420,6 +420,7 @@ void CCam::Init() {
     Beta_Targeting = 0.0f;
     X_Targetting = 0.0f;
     Y_Targetting = 0.0f;
+    CarWeAreFocussingOn = 0; // r5 CCamera C1 diff @608 orig=00
     CarWeAreFocussingOnI = 0.0f;
     m_fCamBumpedHorz = 1.0f; // quirk: not zero (TERAMATI)
     m_fCamBumpedVert = 0.0f;

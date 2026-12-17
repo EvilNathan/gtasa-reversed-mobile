@@ -608,15 +608,15 @@ static RwTexture* TextureDefaultFind(const char* name) {
 
 static RwBool TextureDefaultMipmapName(char* name, char* maskName,
                                        uint8 mipLevel, int32 /*format*/) {
+    // TERAMATI 0x2756B0: (uint8)(mipLevel - 1) >= 15 branches
+    // past both strcat calls, so level 0 and levels >= 16 leave
+    // name/maskName untouched (r5 texture: orig 'brick/mask').
+    if ((uint8)(mipLevel - 1) >= 15)
+        return 1;
     char suffix[3];
     suffix[0] = 'm';
-    if ((uint8)(mipLevel - 1) >= 15) {
-        suffix[1] = '\0';
-        suffix[2] = '\0';
-    } else {
-        suffix[1] = "0123456789abcdef"[mipLevel];
-        suffix[2] = '\0';
-    }
+    suffix[1] = "0123456789abcdef"[mipLevel];
+    suffix[2] = '\0';
     EngineFn<StrcatFn>(0x1F0)(name, suffix);
     if (maskName && maskName[0])
         EngineFn<StrcatFn>(0x1F0)(maskName, suffix);

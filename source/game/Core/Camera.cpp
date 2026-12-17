@@ -1051,13 +1051,15 @@ bool CCamera::IsTargetingActive(CPlayerPed* player) {
     return Using1stPersonWeaponMode();
 }
 
-// 0x4B9DC0: DirectionWasLooking only in MODE_1STPERSON,
-// 3 (forward) otherwise. Device A/B r4 look_direction: the old
-// {4,10,11,13} mask differed from the original on exactly the
-// 5 modes {4,10,11,13,16} x dirs {0,1,2} = 15 checks.
+// 0x4B9DC0: DirectionWasLooking only in MODE_FOLLOWPED (4) /
+// MODE_SNIPER (7), 3 (forward) otherwise. Device A/B r5
+// look_direction: 9 fails = modes {4,7,16} x dirs {0,1,2}
+// under the old MODE_1STPERSON-only reading.
 int32 CCamera::GetLookDirection() {
     const CCam& cam = Cams[ActiveCam];
-    return cam.Mode == MODE_1STPERSON ? cam.DirectionWasLooking : 3;
+    return (cam.Mode == MODE_FOLLOWPED || cam.Mode == MODE_SNIPER)
+               ? cam.DirectionWasLooking
+               : 3;
 }
 
 // 0x4B9D84

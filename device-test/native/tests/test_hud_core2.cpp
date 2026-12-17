@@ -81,7 +81,9 @@ bool pairData(dt::Ctx& c, const char* mangled, T*& o, T*& r) {
 void expectObj(dt::Ctx& c, const void* a, const void* b, size_t n,
                const char* what, size_t mask1 = 0, size_t mask2 = 0,
                size_t mask3 = 0) {
-    unsigned char x[0x2200], y[0x2200];
+    // Static: CWidgetListText is 0x12108 (the old 0x2200 stack
+    // buffer made every ListText compare fail 'too big').
+    static unsigned char x[0x13000], y[0x13000];
     if (n > sizeof x) { c.check(false, "expectObj too big"); return; }
     std::memcpy(x, a, n);
     std::memcpy(y, b, n);
@@ -725,10 +727,13 @@ void case_widget_button(dt::Ctx& c, int seg) {
         put<uint32_t>(w, 0xA4, (uint32_t)(trial * 7 % 32)); // button flags
         put<float>(w, 0xA8, 0.37f * trial);    // pulsate time
     };
-    // r4 crash split: seg 0..3 = spec ranges, seg 4 = helpers only.
+    // r5 split: seg 0 = specs 0..5 (family_1, passing),
+    // seg 6..22 = single spec, seg 100..106 = helper blocks.
+    // r5 family_2/3/4 + helpers all crashed; per-spec cases
+    // isolate the crashing class(es).
     for (int si = 0; si < 23; ++si) {
-        if (seg < 4 && si / 6 != seg) continue;
-        if (seg >= 4) break;
+        if (seg >= 100) break;
+        if (seg == 0 ? si >= 6 : si != seg) continue;
         const Spec& s = kSpecs[si];
         for (int trial = 0; trial < 6; ++trial) {
             seedWG(go); seedWG(gr);
@@ -822,9 +827,9 @@ void case_widget_button(dt::Ctx& c, int seg) {
     }
     *oScript = *rScript = nullptr;
 
-    if (seg < 4) return; // split: helpers in own case
+    if (seg < 100) return; // split: helpers in own cases
     // Button-specific helpers on a plain CWidgetButton.
-    {
+    if (seg == 100) {
         seedWG(go); seedWG(gr);
         const Spec& s = kSpecs[0];
         fillPattern(wa, s.size, 0x1111); fillPattern(wb, s.size, 0x1111);
@@ -856,7 +861,7 @@ void case_widget_button(dt::Ctx& c, int seg) {
         if (c.pair("_ZN13CWidgetButtonD2Ev", oD2, rD2)) { oD2(wa); rD2(wb); }
     }
     // Animated value helpers + AnyObjectEnabled + Arcade values.
-    {
+    if (seg == 101) {
         seedWG(go); seedWG(gr);
         const Spec& s = kSpecs[1];
         fillPattern(wa, s.size, 0x2222); fillPattern(wb, s.size, 0x2222);
@@ -896,7 +901,7 @@ void case_widget_button(dt::Ctx& c, int seg) {
     }
     // Attack texture name (no player), VehicleShoot helpers,
     // Horn setup, Sprint helpers, Hydraulics/EnterCar D2.
-    {
+    if (seg == 102) {
         seedWG(go); seedWG(gr);
         fillPattern(wa, 0xC8, 0x3333); fillPattern(wb, 0xC8, 0x3333);
         construct(kSpecs[3], kSpecs[3].c1, true, wa);
@@ -909,7 +914,7 @@ void case_widget_button(dt::Ctx& c, int seg) {
         ThisFn oD2, rD2;
         if (c.pair("_ZN13CWidgetButtonD2Ev", oD2, rD2)) { oD2(wa); rD2(wb); }
     }
-    {
+    if (seg == 103) {
         // VehicleShoot with each mapping (position fetch / zeroing)
         ThisFn oUpdPos, rUpdPos;
         BoolThisFn oHeld, rHeld;
@@ -939,7 +944,7 @@ void case_widget_button(dt::Ctx& c, int seg) {
             }
         }
     }
-    {
+    if (seg == 104) {
         seedWG(go); seedWG(gr);
         fillPattern(wa, 0xC8, 0x5555); fillPattern(wb, 0xC8, 0x5555);
         construct(kSpecs[16], kSpecs[16].c1, true, wa);  // Horn
@@ -952,7 +957,7 @@ void case_widget_button(dt::Ctx& c, int seg) {
         ThisFn oD2, rD2;
         if (c.pair("_ZN13CWidgetButtonD2Ev", oD2, rD2)) { oD2(wa); rD2(wb); }
     }
-    {
+    if (seg == 105) {
         seedWG(go); seedWG(gr);
         fillPattern(wa, 0xC8, 0x6666); fillPattern(wb, 0xC8, 0x6666);
         construct(kSpecs[19], nullptr, true, wa);  // Sprint seeded
@@ -968,7 +973,7 @@ void case_widget_button(dt::Ctx& c, int seg) {
         ThisFn oD2, rD2;
         if (c.pair("_ZN13CWidgetButtonD2Ev", oD2, rD2)) { oD2(wa); rD2(wb); }
     }
-    {
+    if (seg == 106) {
         // Hydraulics + EnterCar D2 on seeded objects
         seedWG(go); seedWG(gr);
         fillPattern(wa, 0xF0, 0x7777); fillPattern(wb, 0xF0, 0x7777);
@@ -1019,112 +1024,156 @@ DT_TEST(hud3, widget_button_family_1,
         "_ZN21CWidgetButtonHelpText7GetNameEv",
         "_ZN21CWidgetButtonHelpText4DrawEv") { case_widget_button(c, 0); }
 
-DT_TEST(hud3, widget_button_family_2,
+DT_TEST(hud3, widget_button_hydraulics,
         "_ZN23CWidgetButtonHydraulicsD0Ev",
         "_ZN23CWidgetButtonHydraulics7GetNameEv",
         "_ZN23CWidgetButtonHydraulics6UpdateEv",
-        "_ZN23CWidgetButtonHydraulics4DrawEv",
+        "_ZN23CWidgetButtonHydraulics4DrawEv") { case_widget_button(c, 6); }
+
+DT_TEST(hud3, widget_button_mission_start,
         "_ZN25CWidgetButtonMissionStartC1EPKcRK14WidgetPosition10HIDMapping",
         "_ZN25CWidgetButtonMissionStartC2EPKcRK14WidgetPosition10HIDMapping",
         "_ZN25CWidgetButtonMissionStartD0Ev",
         "_ZN25CWidgetButtonMissionStart7GetNameEv",
-        "_ZN25CWidgetButtonMissionStart6UpdateEv",
+        "_ZN25CWidgetButtonMissionStart6UpdateEv") { case_widget_button(c, 7); }
+
+DT_TEST(hud3, widget_button_rocket,
         "_ZN19CWidgetButtonRocketC1EPKcRK14WidgetPosition",
         "_ZN19CWidgetButtonRocketC2EPKcRK14WidgetPosition",
         "_ZN19CWidgetButtonRocketD0Ev",
         "_ZN19CWidgetButtonRocket7GetNameEv",
-        "_ZN19CWidgetButtonRocket6UpdateEv",
+        "_ZN19CWidgetButtonRocket6UpdateEv") { case_widget_button(c, 8); }
+
+DT_TEST(hud3, widget_button_school,
         "_ZN19CWidgetButtonSchoolC1EPKcRK14WidgetPositionS1_i10HIDMapping",
         "_ZN19CWidgetButtonSchoolC2EPKcRK14WidgetPositionS1_i10HIDMapping",
         "_ZN19CWidgetButtonSchoolD0Ev",
         "_ZN19CWidgetButtonSchool7GetNameEv",
-        "_ZN19CWidgetButtonSchool4DrawEv",
+        "_ZN19CWidgetButtonSchool4DrawEv") { case_widget_button(c, 9); }
+
+DT_TEST(hud3, widget_button_skip_cutscene,
         "_ZN25CWidgetButtonSkipCutsceneC1EPKcRK14WidgetPosition",
         "_ZN25CWidgetButtonSkipCutsceneC2EPKcRK14WidgetPosition",
         "_ZN25CWidgetButtonSkipCutsceneD0Ev",
         "_ZN25CWidgetButtonSkipCutscene7GetNameEv",
         "_ZN25CWidgetButtonSkipCutscene6UpdateEv",
-        "_ZN25CWidgetButtonSkipCutscene4DrawEv",
+        "_ZN25CWidgetButtonSkipCutscene4DrawEv") { case_widget_button(c, 10); }
+
+DT_TEST(hud3, widget_button_swap_weapons,
         "_ZN24CWidgetButtonSwapWeaponsC1EPKcRK14WidgetPosition",
         "_ZN24CWidgetButtonSwapWeaponsC2EPKcRK14WidgetPosition",
         "_ZN24CWidgetButtonSwapWeaponsD0Ev",
         "_ZN24CWidgetButtonSwapWeapons7GetNameEv",
-        "_ZN24CWidgetButtonSwapWeapons6UpdateEv") { case_widget_button(c, 1); }
+        "_ZN24CWidgetButtonSwapWeapons6UpdateEv") { case_widget_button(c, 11); }
 
-DT_TEST(hud3, widget_button_family_3,
+DT_TEST(hud3, widget_button_targeting,
         "_ZN22CWidgetButtonTargetingC1EPKcRK14WidgetPosition",
         "_ZN22CWidgetButtonTargetingC2EPKcRK14WidgetPosition",
         "_ZN22CWidgetButtonTargetingD0Ev",
         "_ZN22CWidgetButtonTargeting7GetNameEv",
-        "_ZN22CWidgetButtonTargeting6UpdateEv",
+        "_ZN22CWidgetButtonTargeting6UpdateEv") { case_widget_button(c, 12); }
+
+DT_TEST(hud3, widget_button_vehicle_shoot,
         "_ZN25CWidgetButtonVehicleShootC1EPKcRK14WidgetPosition10HIDMapping",
         "_ZN25CWidgetButtonVehicleShootC2EPKcRK14WidgetPosition10HIDMapping",
         "_ZN25CWidgetButtonVehicleShootD0Ev",
         "_ZN25CWidgetButtonVehicleShoot7GetNameEv",
-        "_ZN25CWidgetButtonVehicleShoot6UpdateEv",
+        "_ZN25CWidgetButtonVehicleShoot6UpdateEv") { case_widget_button(c, 13); }
+
+DT_TEST(hud3, widget_button_drop,
         "_ZN17CWidgetButtonDropC1EPKcRK14WidgetPosition10HIDMapping",
         "_ZN17CWidgetButtonDropC2EPKcRK14WidgetPosition10HIDMapping",
         "_ZN17CWidgetButtonDropD0Ev",
-        "_ZN17CWidgetButtonDrop7GetNameEv",
+        "_ZN17CWidgetButtonDrop7GetNameEv") { case_widget_button(c, 14); }
+
+DT_TEST(hud3, widget_button_enter_car,
         "_ZN21CWidgetButtonEnterCarD0Ev",
         "_ZN21CWidgetButtonEnterCar7GetNameEv",
-        "_ZN21CWidgetButtonEnterCar4DrawEv",
+        "_ZN21CWidgetButtonEnterCar4DrawEv") { case_widget_button(c, 15); }
+
+DT_TEST(hud3, widget_button_horn,
         "_ZN17CWidgetButtonHornC1EPKcRK14WidgetPosition",
         "_ZN17CWidgetButtonHornC2EPKcRK14WidgetPosition",
         "_ZN17CWidgetButtonHornD0Ev",
         "_ZN17CWidgetButtonHorn7GetNameEv",
-        "_ZN17CWidgetButtonHorn6UpdateEv",
+        "_ZN17CWidgetButtonHorn6UpdateEv") { case_widget_button(c, 16); }
+
+DT_TEST(hud3, widget_button_auto_hydraulics,
         "_ZN27CWidgetButtonAutoHydraulicsC1EPKcRK14WidgetPosition",
         "_ZN27CWidgetButtonAutoHydraulicsC2EPKcRK14WidgetPosition",
         "_ZN27CWidgetButtonAutoHydraulicsD0Ev",
         "_ZN27CWidgetButtonAutoHydraulics7GetNameEv",
-        "_ZN27CWidgetButtonAutoHydraulics6UpdateEv") { case_widget_button(c, 2); }
+        "_ZN27CWidgetButtonAutoHydraulics6UpdateEv") { case_widget_button(c, 17); }
 
-DT_TEST(hud3, widget_button_family_4,
+DT_TEST(hud3, widget_button_mission_cancel,
         "_ZN26CWidgetButtonMissionCancelC1EPKcRK14WidgetPosition10HIDMapping",
         "_ZN26CWidgetButtonMissionCancelC2EPKcRK14WidgetPosition10HIDMapping",
         "_ZN26CWidgetButtonMissionCancelD0Ev",
         "_ZN26CWidgetButtonMissionCancel7GetNameEv",
-        "_ZN26CWidgetButtonMissionCancel6UpdateEv",
+        "_ZN26CWidgetButtonMissionCancel6UpdateEv") { case_widget_button(c, 18); }
+
+DT_TEST(hud3, widget_button_sprint,
         "_ZN19CWidgetButtonSprintD0Ev",
         "_ZN19CWidgetButtonSprint7GetNameEv",
-        "_ZN19CWidgetButtonSprint6UpdateEv",
+        "_ZN19CWidgetButtonSprint6UpdateEv") { case_widget_button(c, 19); }
+
+DT_TEST(hud3, widget_button_swim,
         "_ZN17CWidgetButtonSwimD0Ev",
         "_ZN17CWidgetButtonSwim7GetNameEv",
-        "_ZN17CWidgetButtonSwim6UpdateEv",
+        "_ZN17CWidgetButtonSwim6UpdateEv") { case_widget_button(c, 20); }
+
+DT_TEST(hud3, widget_button_vc_shoot,
         "_ZN20CWidgetButtonVCShootC1EPKcRK14WidgetPosition",
         "_ZN20CWidgetButtonVCShootC2EPKcRK14WidgetPosition",
         "_ZN20CWidgetButtonVCShootD0Ev",
         "_ZN20CWidgetButtonVCShoot7GetNameEv",
-        "_ZN20CWidgetButtonVCShoot6UpdateEv",
+        "_ZN20CWidgetButtonVCShoot6UpdateEv") { case_widget_button(c, 21); }
+
+DT_TEST(hud3, widget_button_zoom,
         "_ZN17CWidgetButtonZoomC1EPKcRK14WidgetPosition10HIDMapping",
         "_ZN17CWidgetButtonZoomC2EPKcRK14WidgetPosition10HIDMapping",
         "_ZN17CWidgetButtonZoomD0Ev",
         "_ZN17CWidgetButtonZoom7GetNameEv",
-        "_ZN17CWidgetButtonZoom6UpdateEv") { case_widget_button(c, 3); }
+        "_ZN17CWidgetButtonZoom6UpdateEv") { case_widget_button(c, 22); }
 
-DT_TEST(hud3, widget_button_helpers,
+DT_TEST(hud3, widget_button_helpers_plain,
         "_ZN13CWidgetButton7PulsateEv",
         "_ZN13CWidgetButton13SetFillSpriteEPKcff",
         "_ZN13CWidgetButton12DrawHelpIconEPKcfffi",
         "_ZN13CWidgetButton8IsButtonEv",
+        "_ZN13CWidgetButtonD2Ev") { case_widget_button(c, 100); }
+
+DT_TEST(hud3, widget_button_helpers_animated,
         "_ZN21CWidgetButtonAnimated16AnyObjectEnabledEv",
         "_ZN21CWidgetButtonAnimated14SetWidgetValueEf",
         "_ZN21CWidgetButtonAnimated14GetWidgetValueEv",
         "_ZN21CWidgetButtonAnimated15SetWidgetValue2Eff",
         "_ZN27CWidgetButtonAnimatedArcade14SetWidgetValueEf",
+        "_ZN21CWidgetButtonAnimatedD1Ev") { case_widget_button(c, 101); }
+
+DT_TEST(hud3, widget_button_helpers_attack,
         "_ZN19CWidgetButtonAttack14GetTextureNameEv",
+        "_ZN13CWidgetButtonD2Ev") { case_widget_button(c, 102); }
+
+DT_TEST(hud3, widget_button_helpers_vehicle_shoot,
         "_ZN25CWidgetButtonVehicleShoot14UpdatePositionEv",
         "_ZN25CWidgetButtonVehicleShoot9IsTouchedEP9CVector2D",
         "_ZN25CWidgetButtonVehicleShoot10IsHeldDownEv",
+        "_ZN13CWidgetButtonD2Ev") { case_widget_button(c, 103); }
+
+DT_TEST(hud3, widget_button_helpers_horn,
+        "_ZN17CWidgetButtonHornC1EPKcRK14WidgetPosition",
         "_ZN17CWidgetButtonHorn21SetupPositionAndScaleEv",
+        "_ZN13CWidgetButtonD2Ev") { case_widget_button(c, 104); }
+
+DT_TEST(hud3, widget_button_helpers_sprint,
         "_ZN19CWidgetButtonSprint14IsDoubleTappedEv",
         "_ZN19CWidgetButtonSprint12DrawHelpIconEPKcfffi",
-        "_ZN13CWidgetButtonD2Ev",
-        "_ZN21CWidgetButtonAnimatedD1Ev",
-        "_ZN21CWidgetButtonAnimatedD2Ev",
+        "_ZN13CWidgetButtonD2Ev") { case_widget_button(c, 105); }
+
+DT_TEST(hud3, widget_button_helpers_d2,
         "_ZN23CWidgetButtonHydraulicsD2Ev",
-        "_ZN21CWidgetButtonEnterCarD2Ev") { case_widget_button(c, 4); }
+        "_ZN21CWidgetButtonEnterCarD2Ev") { case_widget_button(c, 106); }
 
 // ---- CWidgetRegion family ---------------------------------------
 // Kind R (name,pos,flags,mapping), A (name,pos), S seeded via
@@ -2011,16 +2060,27 @@ void case_hud_radar(dt::Ctx& c, int seg) {
             expectExact(c, kScalars[i].o, kScalars[i].r, 4, what);
     };
     static uint16_t text1[512], text2[512];
-    toGxt("HELLO ~1~ WORLD", text1, 512);
-    toGxt("SHORT", text2, 512);
+    // CHud::SetBigMessage writes text[0]=0 for slots != 5
+    // (TERAMATI Hud.cpp), and message queues store the text
+    // pointer, so both sides must share the buffers AND see
+    // pristine contents: restore before every call (r5
+    // hud_radar_messages 'CHud setters' orig='S' rev=0).
+    auto restoreText = [&]() {
+        toGxt("HELLO ~1~ WORLD", text1, 512);
+        toGxt("SHORT", text2, 512);
+    };
+    restoreText();
 
     using VoidFn = void (*)();
     auto callBoth = [&](const char* sym) {
         VoidFn oF, rF;
         if (c.pair(sym, oF, rF)) { oF(); rF(); }
     };
+    // r5 split non-cumulative: seg 0 CHud, seg 1 radar,
+    // seg 2 messages+CText (crash in one no longer blocks
+    // the others' symbols).
     // CHud setters / resets
-    for (int trial = 0; trial < 8; ++trial) {
+    for (int trial = 0; seg == 0 && trial < 8; ++trial) {
         seedAll(0x1000 + trial);
         using PtrFn = void (*)(uint16_t*);
         using ZoneFn = void (*)(uint16_t*, uint8_t);
@@ -2033,15 +2093,15 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         if (!c.pair("_ZN4CHud11SetZoneNameEPth", oZone, rZone)) return;
         if (!c.pair("_ZN4CHud13SetBigMessageEPtt", oBig, rBig)) return;
         if (!c.pair("_ZN4CHud22GetRidOfAllHudMessagesEh", oRid, rRid)) return;
-        oSetMsg(trial % 2 ? text1 : nullptr);
-        rSetMsg(trial % 2 ? text1 : nullptr);
-        oSetVeh(text2); rSetVeh(text2);
+        restoreText(); oSetMsg(trial % 2 ? text1 : nullptr);
+        restoreText(); rSetMsg(trial % 2 ? text1 : nullptr);
+        restoreText(); oSetVeh(text2); rSetVeh(text2);
         put<int32_t>(oArea, 0, trial % 3); put<int32_t>(rArea, 0, trial % 3);
-        oZone(text1, (uint8_t)(trial % 2));
-        rZone(text1, (uint8_t)(trial % 2));
+        restoreText(); oZone(text1, (uint8_t)(trial % 2));
+        restoreText(); rZone(text1, (uint8_t)(trial % 2));
         for (int slot = 0; slot < 8; ++slot) {
-            oBig(slot % 2 ? text1 : text2, (uint16_t)slot);
-            rBig(slot % 2 ? text1 : text2, (uint16_t)slot);
+            restoreText(); oBig(slot % 2 ? text1 : text2, (uint16_t)slot);
+            restoreText(); rBig(slot % 2 ? text1 : text2, (uint16_t)slot);
         }
         compareAll("CHud setters");
         callBoth("_ZN4CHud15ResetWastedTextEv");
@@ -2055,10 +2115,10 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         HelpFn oHelp, rHelp; StatFn oStat, rStat;
         if (!c.pair("_ZN4CHud14SetHelpMessageEPKcPtbbbj", oHelp, rHelp)) return;
         if (!c.pair("_ZN4CHud24SetHelpMessageStatUpdateEhtff", oStat, rStat)) return;
-        oHelp("KEY1", text1, false, true, trial % 2 == 0, 5000);
-        rHelp("KEY1", text1, false, true, trial % 2 == 0, 5000);
-        oHelp("KEY2", nullptr, false, false, false, 0);
-        rHelp("KEY2", nullptr, false, false, false, 0);
+        restoreText(); oHelp("KEY1", text1, false, true, trial % 2 == 0, 5000);
+        restoreText(); rHelp("KEY1", text1, false, true, trial % 2 == 0, 5000);
+        restoreText(); oHelp("KEY2", nullptr, false, false, false, 0);
+        restoreText(); rHelp("KEY2", nullptr, false, false, false, 0);
         oStat(1, 42, 1.5f, 2.5f); rStat(1, 42, 1.5f, 2.5f);
         compareAll("CHud help");
         // health y + fade states
@@ -2081,9 +2141,8 @@ void case_hud_radar(dt::Ctx& c, int seg) {
                 compareAll("DrawFadeState state");
             }
     }
-    if (seg < 1) return; // split checkpoint
     // CRadar transforms + blips
-    {
+    if (seg == 1) {
         seedAll(0x3000);
         callBoth("_ZN6CRadar21CalculateCachedSinCosEv"); // menu: 0/1
         using XformFn = void (*)(Vec2&, const Vec2&);
@@ -2169,9 +2228,8 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         callBoth("_ZN6CRadar8ShutdownEv");
         compareAll("radar shutdown");
     }
-    if (seg < 2) return; // split checkpoint
     // CMessages queue flow
-    {
+    if (seg == 2) {
         seedAll(0x4000);
         callBoth("_ZN9CMessages4InitEv");
         compareAll("Messages Init");
@@ -2184,17 +2242,17 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         if (!c.pair("_ZN9CMessages13AddBigMessageEPtjt", oBig, rBig)) return;
         if (!c.pair("_ZN9CMessages14AddBigMessageQEPtjt", oBigQ, rBigQ)) return;
         for (int i = 0; i < 12; ++i) {
-            oAdd("LBL", i % 2 ? text1 : text2, 1000 + i, (uint16_t)i, i % 3 == 0);
-            rAdd("LBL", i % 2 ? text1 : text2, 1000 + i, (uint16_t)i, i % 3 == 0);
+            restoreText(); oAdd("LBL", i % 2 ? text1 : text2, 1000 + i, (uint16_t)i, i % 3 == 0);
+            restoreText(); rAdd("LBL", i % 2 ? text1 : text2, 1000 + i, (uint16_t)i, i % 3 == 0);
             compareAll("AddMessage");
         }
-        oJump("JMP", text2, 500, 3, true);
-        rJump("JMP", text2, 500, 3, true);
+        restoreText(); oJump("JMP", text2, 500, 3, true);
+        restoreText(); rJump("JMP", text2, 500, 3, true);
         for (int style = 0; style < 8; ++style) {
-            oBig(text1, 2000, (uint16_t)style);
-            rBig(text1, 2000, (uint16_t)style);
-            oBigQ(text2, 2000, (uint16_t)style);
-            rBigQ(text2, 2000, (uint16_t)style);
+            restoreText(); oBig(text1, 2000, (uint16_t)style);
+            restoreText(); rBig(text1, 2000, (uint16_t)style);
+            restoreText(); oBigQ(text2, 2000, (uint16_t)style);
+            restoreText(); rBigQ(text2, 2000, (uint16_t)style);
         }
         compareAll("big messages");
         using NumFn = void (*)(const char*, uint16_t*, uint32_t, uint16_t,
@@ -2212,28 +2270,28 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         if (!c.pair("_ZN9CMessages24AddBigMessageWithNumberQEPtjtiiiiii", oBNumQ, rBNumQ)) return;
         if (!c.pair("_ZN9CMessages20AddMessageWithStringEPtjtS0_b", oStr, rStr)) return;
         if (!c.pair("_ZN9CMessages25AddMessageJumpQWithStringEPtjtS0_b", oJStr, rJStr)) return;
-        oNum("NUM", text1, 100, 1, 1, 2, 3, 4, 5, 6, true);
-        rNum("NUM", text1, 100, 1, 1, 2, 3, 4, 5, 6, true);
-        oJNum(text1, 100, 1, -1, 0, 999, 4, 5, 6, true);
-        rJNum(text1, 100, 1, -1, 0, 999, 4, 5, 6, true);
-        oBNum(text1, 100, 2, 1, 2, 3, 4, 5, 6);
-        rBNum(text1, 100, 2, 1, 2, 3, 4, 5, 6);
-        oBNumQ(text2, 100, 2, 6, 5, 4, 3, 2, 1);
-        rBNumQ(text2, 100, 2, 6, 5, 4, 3, 2, 1);
-        oStr(text1, 100, 1, text2, true);
-        rStr(text1, 100, 1, text2, true);
-        oJStr(text1, 100, 1, text2, true);
-        rJStr(text1, 100, 1, text2, true);
+        restoreText(); oNum("NUM", text1, 100, 1, 1, 2, 3, 4, 5, 6, true);
+        restoreText(); rNum("NUM", text1, 100, 1, 1, 2, 3, 4, 5, 6, true);
+        restoreText(); oJNum(text1, 100, 1, -1, 0, 999, 4, 5, 6, true);
+        restoreText(); rJNum(text1, 100, 1, -1, 0, 999, 4, 5, 6, true);
+        restoreText(); oBNum(text1, 100, 2, 1, 2, 3, 4, 5, 6);
+        restoreText(); rBNum(text1, 100, 2, 1, 2, 3, 4, 5, 6);
+        restoreText(); oBNumQ(text2, 100, 2, 6, 5, 4, 3, 2, 1);
+        restoreText(); rBNumQ(text2, 100, 2, 6, 5, 4, 3, 2, 1);
+        restoreText(); oStr(text1, 100, 1, text2, true);
+        restoreText(); rStr(text1, 100, 1, text2, true);
+        restoreText(); oJStr(text1, 100, 1, text2, true);
+        restoreText(); rJStr(text1, 100, 1, text2, true);
         compareAll("number/string messages");
         using PrevFn = void (*)(const char*, uint16_t*, int, int, int, int, int, int, uint16_t*);
         PrevFn oPrev, rPrev;
         if (!c.pair("_ZN9CMessages23AddToPreviousBriefArrayEPKcPtiiiiiiS2_", oPrev, rPrev)) return;
         for (int i = 0; i < 25; ++i) {
-            oPrev("PRV", text1, i, i + 1, 0, 0, 0, 0, text2);
-            rPrev("PRV", text1, i, i + 1, 0, 0, 0, 0, text2);
+            restoreText(); oPrev("PRV", text1, i, i + 1, 0, 0, 0, 0, text2);
+            restoreText(); rPrev("PRV", text1, i, i + 1, 0, 0, 0, 0, text2);
         }
-        oPrev("PRV", text1, 24, 25, 0, 0, 0, 0, text2); // duplicate
-        rPrev("PRV", text1, 24, 25, 0, 0, 0, 0, text2);
+        restoreText(); oPrev("PRV", text1, 24, 25, 0, 0, 0, 0, text2); // duplicate
+        restoreText(); rPrev("PRV", text1, 24, 25, 0, 0, 0, 0, text2);
         compareAll("previous briefs");
         // Reload only with empty labels (else CText::Get on the
         // real text DB, whose error-string pointer differs).
@@ -2261,8 +2319,8 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         ClearFn oClearP, rClearP, oClearB, rClearB;
         if (!c.pair("_ZN9CMessages14ClearThisPrintEPt", oClearP, rClearP)) return;
         if (!c.pair("_ZN9CMessages17ClearThisBigPrintEPt", oClearB, rClearB)) return;
-        oClearP(text1); rClearP(text1);
-        oClearB(text1); rClearB(text1);
+        restoreText(); oClearP(text1); restoreText(); rClearP(text1);
+        restoreText(); oClearB(text1); restoreText(); rClearB(text1);
         compareAll("ClearThisPrint/BigPrint");
         using NowFn = void (*)(uint32_t);
         NowFn oNow, rNow;
@@ -2280,7 +2338,7 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         compareAll("Messages clears");
     }
     // CText on a seeded object
-    {
+    if (seg == 2) {
         alignas(8) static unsigned char ta[0xAB0], tb[0xAB0];
         std::memset(ta, 0, sizeof ta); std::memset(tb, 0, sizeof tb);
         using UpperFn = uint16_t (*)(void*, uint16_t);
@@ -2312,6 +2370,7 @@ void case_hud_radar(dt::Ctx& c, int seg) {
             uint32_t h1 = keyFn("HELLO"), h2 = keyFn("WORLD");
             int lo = h1 < h2 ? 0 : 1;
             std::memset(entries, 0, sizeof entries);
+            restoreText();
             put<void*>(entries, lo * 0x10, text1);
             put<uint32_t>(entries, lo * 0x10 + 8, h1 < h2 ? h1 : h2);
             put<void*>(entries, (1 - lo) * 0x10, text2);
@@ -2345,17 +2404,6 @@ DT_TEST(hud3, hud_radar_messages,
         "_ZN4CHud13DrawFadeStateE15DRAW_FADE_STATEi") { case_hud_radar(c, 0); }
 
 DT_TEST(hud3, hud_radar_messages_2,
-        "_ZN4CHud12ReInitialiseEv",
-        "_ZN4CHud22GetRidOfAllHudMessagesEh",
-        "_ZN4CHud20GetYPosBasedOnHealthEhfa",
-        "_ZN4CHud11SetZoneNameEPth",
-        "_ZN4CHud14SetHelpMessageEPKcPtbbbj",
-        "_ZN4CHud24SetHelpMessageStatUpdateEhtff",
-        "_ZN4CHud14SetVehicleNameEPt",
-        "_ZN4CHud10SetMessageEPt",
-        "_ZN4CHud13SetBigMessageEPtt",
-        "_ZN4CHud15ResetWastedTextEv",
-        "_ZN4CHud13DrawFadeStateE15DRAW_FADE_STATEi",
         "_ZN6CRadar8ShutdownEv",
         "_ZN6CRadar19RemoveRadarSectionsEv",
         "_ZN6CRadar21CalculateCachedSinCosEv",
@@ -2375,34 +2423,6 @@ DT_TEST(hud3, hud_radar_messages_2,
         "_ZN6CRadar19StreamRadarSectionsERK7CVector") { case_hud_radar(c, 1); }
 
 DT_TEST(hud3, hud_radar_messages_3,
-        "_ZN4CHud12ReInitialiseEv",
-        "_ZN4CHud22GetRidOfAllHudMessagesEh",
-        "_ZN4CHud20GetYPosBasedOnHealthEhfa",
-        "_ZN4CHud11SetZoneNameEPth",
-        "_ZN4CHud14SetHelpMessageEPKcPtbbbj",
-        "_ZN4CHud24SetHelpMessageStatUpdateEhtff",
-        "_ZN4CHud14SetVehicleNameEPt",
-        "_ZN4CHud10SetMessageEPt",
-        "_ZN4CHud13SetBigMessageEPtt",
-        "_ZN4CHud15ResetWastedTextEv",
-        "_ZN4CHud13DrawFadeStateE15DRAW_FADE_STATEi",
-        "_ZN6CRadar8ShutdownEv",
-        "_ZN6CRadar19RemoveRadarSectionsEv",
-        "_ZN6CRadar21CalculateCachedSinCosEv",
-        "_ZN6CRadar32TransformRadarPointToScreenSpaceER9CVector2DRKS0_",
-        "_ZN6CRadar35TransformRealWorldPointToRadarSpaceER9CVector2DRKS0_",
-        "_ZN6CRadar15DisplayThisBlipEia",
-        "_ZN6CRadar19AddBlipToLegendListEhi",
-        "_ZN6CRadar10LimitToMapEPfS0_",
-        "_ZN6CRadar32TransformScreenSpaceToRadarPointER9CVector2DS1_",
-        "_ZN6CRadar35TransformRadarPointToRealWorldSpaceER9CVector2DRKS0_",
-        "_ZN6CRadar12SetCoordBlipE9eBlipType7CVectorj12eBlipDisplayPc",
-        "_ZN6CRadar22SetShortRangeCoordBlipE9eBlipType7CVectorj12eBlipDisplayPc",
-        "_ZN6CRadar13SetEntityBlipE9eBlipTypeij12eBlipDisplayPc",
-        "_ZN6CRadar19SetRadarMarkerStateEih",
-        "_ZN6CRadar17RequestMapSectionEii",
-        "_ZN6CRadar16RemoveMapSectionEii",
-        "_ZN6CRadar19StreamRadarSectionsERK7CVector",
         "_ZN9CMessages4InitEv",
         "_ZN9CMessages23ClearPreviousBriefArrayEv",
         "_ZN9CMessages7ProcessEv",
@@ -2435,8 +2455,19 @@ DT_TEST(hud3, hud_radar_messages_3,
 void case_menu_select(dt::Ctx& c, int seg) {
     seedScreen(c, 1920, 1080);
     alignas(8) static unsigned char sa[0x78], sb[0x78];
-    auto seedSelect = [&](unsigned char* s, const char* title, uint32_t nItems) {
+    // Seeded objects need their side's vtable: GetYSize calls
+    // virtual GetEndY/GetStartY (r5 menu_select_flow crash on
+    // the null vtable the old seed left at +0).
+    auto seedVtable = [&](unsigned char* s, const char* sym,
+                          bool origSide) {
+        void* vt = origSide ? c.origFn(sym) : c.revFn(sym);
+        c.check(vt != nullptr, sym);
+        if (vt) put<void*>(s, 0, (char*)vt + 0x10);
+    };
+    auto seedSelect = [&](unsigned char* s, const char* title,
+                          uint32_t nItems, bool origSide) {
         std::memset(s, 0, 0x48);
+        seedVtable(s, "_ZTV12SelectScreen", origSide);
         put<float>(s, 0x10, 0.5f);          // opacity
         s[0x14] = 0;                          // hasBack
         put<const char*>(s, 0x18, title);
@@ -2462,10 +2493,10 @@ void case_menu_select(dt::Ctx& c, int seg) {
     ScissorFn oScissor, rScissor;
     if (!c.pair("_ZN12SelectScreen8GetYSizeEi", oYSize, rYSize)) return;
     if (!c.pair("_ZN12SelectScreen14GetScissorRectEv", oScissor, rScissor)) return;
-    for (int i = 0; i < 100; ++i) {
+    for (int i = 0; seg == 0 && i < 100; ++i) {
         seedScreen(c, 320 + i * 37, 240 + i * 23);
-        seedSelect(sa, "FEH_DIS", (uint32_t)(i % 15));
-        seedSelect(sb, "FEH_DIS", (uint32_t)(i % 15));
+        seedSelect(sa, "FEH_DIS", (uint32_t)(i % 15), true);
+        seedSelect(sb, "FEH_DIS", (uint32_t)(i % 15), false);
         c.expectF32(oRight(sa), rRight(sb), "GetMenuRight");
         c.expectF32(oLeft(sa), rLeft(sb), "GetMenuLeft");
         c.expectF32(oScroll(sa), rScroll(sb), "GetScrollY");
@@ -2479,14 +2510,14 @@ void case_menu_select(dt::Ctx& c, int seg) {
         c.expectMem(&ra, &rb, sizeof ra, "GetScissorRect");
     }
     seedScreen(c, 1920, 1080);
-    if (seg < 1) return; // split checkpoint
+    // r5 split non-cumulative per block.
     // AddItem growth + OnRestoreDefaults (empty items) + D2/D0
-    {
+    if (seg == 1) {
         using AddFn = void (*)(void*, void*);
         AddFn oAdd, rAdd;
         if (!c.pair("_ZN12SelectScreen7AddItemEPNS_13MenuSelectionE", oAdd, rAdd)) return;
-        seedSelect(sa, "FEH_LOA", 0);
-        seedSelect(sb, "FEH_LOA", 0);
+        seedSelect(sa, "FEH_LOA", 0, true);
+        seedSelect(sb, "FEH_LOA", 0, false);
         static unsigned char itemBuf[0x10];
         for (int i = 0; i < 20; ++i) {
             oAdd(sa, itemBuf);
@@ -2509,29 +2540,32 @@ void case_menu_select(dt::Ctx& c, int seg) {
         RestoreFn oRestore, rRestore;
         if (!c.pair("_ZN12SelectScreen17OnRestoreDefaultsEPS_i", oRestore, rRestore)) return;
         for (const char* title : {"FEH_LOA", "FEC_RED", "FEH_DIS", "FEH_AUD", "OTHER"}) {
-            seedSelect(sa, title, 0);
-            seedSelect(sb, title, 0);
+            seedSelect(sa, title, 0, true);
+            seedSelect(sb, title, 0, false);
             oRestore(sa, 0); rRestore(sb, 0);
         }
         c.check(true, "OnRestoreDefaults empty");
         ThisFn oD2, rD2, oD0, rD0;
         if (!c.pair("_ZN12SelectScreenD2Ev", oD2, rD2)) return;
         if (!c.pair("_ZN12SelectScreenD0Ev", oD0, rD0)) return;
-        seedSelect(sa, "X", 0); seedSelect(sb, "X", 0);
+        seedSelect(sa, "X", 0, true); seedSelect(sb, "X", 0, false);
         oD2(sa); rD2(sb);
         void* ma = std::malloc(0x48);
         void* mb = std::malloc(0x48);
-        seedSelect((unsigned char*)ma, "X", 0);
-        seedSelect((unsigned char*)mb, "X", 0);
+        seedSelect((unsigned char*)ma, "X", 0, true);
+        seedSelect((unsigned char*)mb, "X", 0, false);
         oD0(ma); rD0(mb);
         c.check(true, "SelectScreen D2/D0 empty");
     }
-    if (seg < 2) return; // split checkpoint
     // MenuSelection / Action / Setting selections
-    {
+    if (seg == 2) {
         alignas(8) static unsigned char ia[0x28], ib[0x28];
-        auto seedItem = [&](unsigned char* s, const char* tag) {
+        auto seedItem = [&](unsigned char* s, const char* tag,
+                            bool origSide,
+                            const char* vt =
+                                "_ZTVN12SelectScreen13MenuSelectionE") {
             std::memset(s, 0, 0x28);
+            seedVtable(s, vt, origSide);
             put<const char*>(s, 0x08, tag);
         };
         using PctFn = float (*)(void*);
@@ -2544,7 +2578,7 @@ void case_menu_select(dt::Ctx& c, int seg) {
         if (!c.pair("_ZN12SelectScreen15ActionSelection14GetTextPercentEv", oAPct, rAPct)) return;
         if (!c.pair("_ZN12SelectScreen13MenuSelection8GetColorEv", oColor, rColor)) return;
         if (!c.pair("_ZN12SelectScreen13MenuSelection8GetTitleEv", oTitle, rTitle)) return;
-        seedItem(ia, "NOSUCHTAG"); seedItem(ib, "NOSUCHTAG");
+        seedItem(ia, "NOSUCHTAG", true); seedItem(ib, "NOSUCHTAG", false);
         c.expectF32(oPct(ia), rPct(ib), "MenuSelection GetTextPercent");
         c.expectF32(oAPct(ia), rAPct(ib), "ActionSelection GetTextPercent");
         RGBA ca = oColor(ia), cb = rColor(ib);
@@ -2565,7 +2599,10 @@ void case_menu_select(dt::Ctx& c, int seg) {
         if (!c.pair("_ZN12SelectScreen16SettingSelection10SetDefaultEv", oSDef, rSDef)) return;
         if (!c.pair("_ZN12SelectScreen16SettingSelection10DeselectedEv", oSDesel, rSDesel)) return;
         for (int setting : {0, 1, 3, 17, 36}) {
-            seedItem(ia, "X"); seedItem(ib, "X");
+            seedItem(ia, "X", true,
+                     "_ZTVN12SelectScreen16SettingSelectionE");
+            seedItem(ib, "X", false,
+                     "_ZTVN12SelectScreen16SettingSelectionE");
             put<int32_t>(ia, 0x10, setting);
             put<int32_t>(ib, 0x10, setting);
             put<int32_t>(oSettings, setting * 0x28 + 0x10, 7);
@@ -2588,17 +2625,26 @@ void case_menu_select(dt::Ctx& c, int seg) {
         void* ma = std::malloc(0x20);
         void* mb = std::malloc(0x20);
         std::memset(ma, 0, 0x20); std::memset(mb, 0, 0x20);
+        seedVtable((unsigned char*)ma,
+                   "_ZTVN12SelectScreen15ActionSelectionE", true);
+        seedVtable((unsigned char*)mb,
+                   "_ZTVN12SelectScreen15ActionSelectionE", false);
         oAD0(ma); rAD0(mb);
         ma = std::malloc(0x28); mb = std::malloc(0x28);
         std::memset(ma, 0, 0x28); std::memset(mb, 0, 0x28);
+        seedVtable((unsigned char*)ma,
+                   "_ZTVN12SelectScreen16SettingSelectionE", true);
+        seedVtable((unsigned char*)mb,
+                   "_ZTVN12SelectScreen16SettingSelectionE", false);
         oSD0(ma); rSD0(mb);
         c.check(true, "selection D0s");
     }
-    if (seg < 3) return; // split checkpoint
     // FlowScreen seeded + MenuScreen Render/DoesTextWrap/PushScreen
-    {
-        auto seedFlow = [&](unsigned char* s, bool pause) {
+    if (seg == 3) {
+        auto seedFlow = [&](unsigned char* s, bool pause,
+                            bool origSide) {
             std::memset(s, 0, 0x78);
+            seedVtable(s, "_ZTV10FlowScreen", origSide);
             put<float>(s, 0x10, 0.5f);
             s[0x15] = pause;
             put<int32_t>(s, 0x48, 3); // selectedItem
@@ -2610,7 +2656,7 @@ void case_menu_select(dt::Ctx& c, int seg) {
         if (!c.pair("_ZN10FlowScreen13IsPauseScreenEv", oIsPause, rIsPause)) return;
         if (!c.pair("_ZN10FlowScreen6IsFlowEv", oFlow, rFlow)) return;
         for (int pause = 0; pause < 2; ++pause) {
-            seedFlow(sa, pause); seedFlow(sb, pause);
+            seedFlow(sa, pause, true); seedFlow(sb, pause, false);
             oFocus(sa); rFocus(sb);
             expectExact(c, sa, sb, 0x78, "FlowScreen GainedFocus");
             c.check(oIsFlow(sa) == rIsFlow(sb), "IsFlowScreen");
@@ -2620,19 +2666,19 @@ void case_menu_select(dt::Ctx& c, int seg) {
         ThisFn oD2, rD2, oD0, rD0;
         if (!c.pair("_ZN10FlowScreenD2Ev", oD2, rD2)) return;
         if (!c.pair("_ZN10FlowScreenD0Ev", oD0, rD0)) return;
-        seedFlow(sa, false); seedFlow(sb, false);
+        seedFlow(sa, false, true); seedFlow(sb, false, false);
         oD2(sa); rD2(sb);
         void* ma = std::malloc(0x78);
         void* mb = std::malloc(0x78);
-        seedFlow((unsigned char*)ma, false);
-        seedFlow((unsigned char*)mb, false);
+        seedFlow((unsigned char*)ma, false, true);
+        seedFlow((unsigned char*)mb, false, false);
         oD0(ma); rD0(mb);
         c.check(true, "FlowScreen D2/D0 empty");
         // MenuScreen Render with hasBack=false is a no-op
         using RenderFn = void (*)(void*, int);
         RenderFn oRender, rRender;
         if (!c.pair("_ZN10MenuScreen6RenderEi", oRender, rRender)) return;
-        seedSelect(sa, "X", 0); seedSelect(sb, "X", 0);
+        seedSelect(sa, "X", 0, true); seedSelect(sb, "X", 0, false);
         oRender(sa, 0); rRender(sb, 0);
         expectExact(c, sa, sb, 0x18, "MenuScreen Render no back");
         using WrapFn = bool (*)(void*, uint16_t*, int, Vec2);
@@ -2681,35 +2727,12 @@ DT_TEST(hud3, menu_select_flow,
         "_ZN12SelectScreen11GetMenuLeftEv") { case_menu_select(c, 0); }
 
 DT_TEST(hud3, menu_select_flow_2,
-        "_ZN12SelectScreen12GetMenuRightEv",
-        "_ZN12SelectScreen14LoopSelectionsEv",
-        "_ZN12SelectScreen10GetScrollYEv",
-        "_ZN12SelectScreen9GetStartYEv",
-        "_ZN12SelectScreen8GetYSizeEi",
-        "_ZN12SelectScreen7GetEndYEv",
-        "_ZN12SelectScreen14GetScissorRectEv",
-        "_ZN12SelectScreen11IsScrollingEv",
-        "_ZN12SelectScreen11GetMenuLeftEv",
         "_ZN12SelectScreen7AddItemEPNS_13MenuSelectionE",
         "_ZN12SelectScreen17OnRestoreDefaultsEPS_i",
         "_ZN12SelectScreenD0Ev",
         "_ZN12SelectScreenD2Ev") { case_menu_select(c, 1); }
 
 DT_TEST(hud3, menu_select_flow_3,
-        "_ZN12SelectScreen12GetMenuRightEv",
-        "_ZN12SelectScreen14LoopSelectionsEv",
-        "_ZN12SelectScreen10GetScrollYEv",
-        "_ZN12SelectScreen9GetStartYEv",
-        "_ZN12SelectScreen8GetYSizeEi",
-        "_ZN12SelectScreen7GetEndYEv",
-        "_ZN12SelectScreen14GetScissorRectEv",
-        "_ZN12SelectScreen11IsScrollingEv",
-        "_ZN12SelectScreen11GetMenuLeftEv",
-        "_ZN12SelectScreen7AddItemEPNS_13MenuSelectionE",
-        "_ZN12SelectScreen17OnRestoreDefaultsEPS_i",
-        "_ZN12SelectScreenD0Ev",
-        "_ZN12SelectScreenD2Ev",
-        "_ZN12SelectScreen7AddItemEPNS_13MenuSelectionE",
         "_ZN12SelectScreen13MenuSelection14GetTextPercentEv",
         "_ZN12SelectScreen13MenuSelection8GetColorEv",
         "_ZN12SelectScreen13MenuSelection8GetTitleEv",
@@ -2731,31 +2754,7 @@ DT_TEST(hud3, menu_select_flow_4,
         "_ZN10FlowScreen13IsPauseScreenEv",
         "_ZN10FlowScreen6IsFlowEv",
         "_ZN10FlowScreenD2Ev",
-        "_ZN10FlowScreenD0Ev",
-        "_ZN12SelectScreen7AddItemEPNS_13MenuSelectionE",
-        "_ZN12SelectScreen17OnRestoreDefaultsEPS_i",
-        "_ZN12SelectScreen12GetMenuRightEv",
-        "_ZN12SelectScreen14LoopSelectionsEv",
-        "_ZN12SelectScreen10GetScrollYEv",
-        "_ZN12SelectScreen9GetStartYEv",
-        "_ZN12SelectScreen8GetYSizeEi",
-        "_ZN12SelectScreen7GetEndYEv",
-        "_ZN12SelectScreen14GetScissorRectEv",
-        "_ZN12SelectScreen11IsScrollingEv",
-        "_ZN12SelectScreenD0Ev",
-        "_ZN12SelectScreen11GetMenuLeftEv",
-        "_ZN12SelectScreen13MenuSelection14GetTextPercentEv",
-        "_ZN12SelectScreen13MenuSelection8GetColorEv",
-        "_ZN12SelectScreen13MenuSelection8GetTitleEv",
-        "_ZN12SelectScreen13MenuSelection10SetDefaultEv",
-        "_ZN12SelectScreen13MenuSelection10DeselectedEv",
-        "_ZN12SelectScreen15ActionSelectionD0Ev",
-        "_ZN12SelectScreen15ActionSelection14GetTextPercentEv",
-        "_ZN12SelectScreen16SettingSelectionD0Ev",
-        "_ZN12SelectScreen16SettingSelection10SetDefaultEv",
-        "_ZN12SelectScreen16SettingSelection10DeselectedEv",
-        "_ZN12SelectScreen13MenuSelectionD2Ev",
-        "_ZN12SelectScreenD2Ev") { case_menu_select(c, 3); }
+        "_ZN10FlowScreenD0Ev") { case_menu_select(c, 3); }
 
 // ---- CStats state -----------------------------------------------
 // All-static arrays seeded identically; bShowUpdateStats off for
@@ -3093,33 +3092,45 @@ void case_stats_state(dt::Ctx& c, int seg) {
         if (!c.pair("_ZN6CStats21UpdateStatsWhenFlyingEP8CVehicle", oFly, rFly)) return;
         if (!c.pair("_ZN6CStats26UpdateStatsWhenOnMotorBikeEP5CBike", oBike, rBike)) return;
         if (!c.pair("_ZN6CStats24UpdateStatsWhenWeaponHitEi", oWeaponHit, rWeaponHit)) return;
-        oRespect(1); rRespect(1);
-        oRespect(0); rRespect(0);
-        oSex(); rSex();
-        oFat(1000); rFat(1000);
-        oSprint(); rSprint();
-        oRun(); rRun();
-        oCycle(true, vehicle); rCycle(true, vehicle);
-        oCycle(false, vehicle); rCycle(false, vehicle);
-        oSwim(true, false); rSwim(true, false);
-        oSwim(false, true); rSwim(false, true);
-        oDrive(vehicle); rDrive(vehicle);
-        oFly(vehicle); rFly(vehicle);
-        oBike(vehicle); rBike(vehicle);
-        for (int wt : {0, 5, 22, 30, 38})
-            { oWeaponHit(wt); rWeaponHit(wt); }
-        oFight(); rFight();
-        oRespawn(); rRespawn();
+        // r5: seg 40..44 isolate update-family groups
+        // (stats_state_5 crashed somewhere in here); seg 4 = all.
+        if (seg == 4 || seg == 40) {
+            oRespect(1); rRespect(1);
+            oRespect(0); rRespect(0);
+            oSex(); rSex();
+            oFat(1000); rFat(1000);
+        }
+        if (seg == 4 || seg == 41) {
+            oSprint(); rSprint();
+            oRun(); rRun();
+            oCycle(true, vehicle); rCycle(true, vehicle);
+            oCycle(false, vehicle); rCycle(false, vehicle);
+            oSwim(true, false); rSwim(true, false);
+            oSwim(false, true); rSwim(false, true);
+        }
+        if (seg == 4 || seg == 42) {
+            oDrive(vehicle); rDrive(vehicle);
+            oFly(vehicle); rFly(vehicle);
+            oBike(vehicle); rBike(vehicle);
+        }
+        if (seg == 4 || seg == 43) {
+            for (int wt : {0, 5, 22, 30, 38})
+                { oWeaponHit(wt); rWeaponHit(wt); }
+            oFight(); rFight();
+            oRespawn(); rRespawn();
+        }
         compareAll("stats update family");
-        using DisplayFn = void (*)(uint8_t, uint32_t, float);
-        DisplayFn oDisplay, rDisplay;
-        if (!c.pair("_ZN6CStats30DisplayScriptStatUpdateMessageEhjf", oDisplay, rDisplay)) return;
-        oDisplay(1, 24, 5.0f); rDisplay(1, 24, 5.0f);
-        *glob("_ZN6CStats16bShowUpdateStatsE").o = 1;
-        *glob("_ZN6CStats16bShowUpdateStatsE").r = 1;
-        oDisplay(1, 24, 5.0f); rDisplay(1, 24, 5.0f);
-        oDisplay(0, 69, 0.5f); rDisplay(0, 69, 0.5f);
-        compareAll("DisplayScriptStatUpdateMessage");
+        if (seg == 4 || seg == 44) {
+            using DisplayFn = void (*)(uint8_t, uint32_t, float);
+            DisplayFn oDisplay, rDisplay;
+            if (!c.pair("_ZN6CStats30DisplayScriptStatUpdateMessageEhjf", oDisplay, rDisplay)) return;
+            oDisplay(1, 24, 5.0f); rDisplay(1, 24, 5.0f);
+            *glob("_ZN6CStats16bShowUpdateStatsE").o = 1;
+            *glob("_ZN6CStats16bShowUpdateStatsE").r = 1;
+            oDisplay(1, 24, 5.0f); rDisplay(1, 24, 5.0f);
+            oDisplay(0, 69, 0.5f); rDisplay(0, 69, 0.5f);
+            compareAll("DisplayScriptStatUpdateMessage");
+        }
     }
 }
 
@@ -3148,9 +3159,7 @@ DT_TEST(core2, stats_state_2,
         "_ZN6CStats16SetNewRecordStatEtf",
         "_ZN6CStats22UpdateStatsAddToHealthEj",
         "_ZN6CStats31ProcessReactionStatsOnIncrementEh",
-        "_ZN6CStats31ProcessReactionStatsOnDecrementEh",
-        "_ZN6CStats17CheckForThresholdEPff",
-        "_ZN6CStats30DisplayScriptStatUpdateMessageEhjf") { case_stats_state(c, 1); }
+        "_ZN6CStats31ProcessReactionStatsOnDecrementEh") { case_stats_state(c, 1); }
 
 DT_TEST(core2, stats_state_3,
         "_ZN6CStats20CheckForStatsMessageEb",
@@ -3166,8 +3175,6 @@ DT_TEST(core2, stats_state_3,
         "_ZN6CStats22UpdateStatsAddToHealthEj",
         "_ZN6CStats31ProcessReactionStatsOnIncrementEh",
         "_ZN6CStats31ProcessReactionStatsOnDecrementEh",
-        "_ZN6CStats17CheckForThresholdEPff",
-        "_ZN6CStats30DisplayScriptStatUpdateMessageEhjf",
         "_ZN6CStats24GetTimesMissionAttemptedEh",
         "_ZN6CStats24RegisterMissionAttemptedEh",
         "_ZN6CStats21RegisterMissionPassedEh",
@@ -3189,7 +3196,6 @@ DT_TEST(core2, stats_state_4,
         "_ZN6CStats31ProcessReactionStatsOnIncrementEh",
         "_ZN6CStats31ProcessReactionStatsOnDecrementEh",
         "_ZN6CStats17CheckForThresholdEPff",
-        "_ZN6CStats30DisplayScriptStatUpdateMessageEhjf",
         "_ZN6CStats24GetTimesMissionAttemptedEh",
         "_ZN6CStats24RegisterMissionAttemptedEh",
         "_ZN6CStats21RegisterMissionPassedEh",
@@ -3209,53 +3215,29 @@ DT_TEST(core2, stats_state_4,
         "_ZN6CStats27FindMaxNumberOfGroupMembersEv",
         "_ZN6CStats23GetFatAndMuscleModifierE17eStatModAbilities") { case_stats_state(c, 3); }
 
-DT_TEST(core2, stats_state_5,
-        "_ZN6CStats20CheckForStatsMessageEb",
-        "_ZN6CStats12SetStatValueEtf",
-        "_ZN6CStats32PopulateFavoriteRadioStationListEv",
-        "_ZN6CStats9GetStatIDEt",
-        "_ZN6CStats11GetStatTypeEt",
-        "_ZN6CStats12GetStatValueEt",
-        "_ZN6CStats10ModifyStatEtf",
-        "_ZN6CStats13IncrementStatEtf",
-        "_ZN6CStats13DecrementStatEtf",
-        "_ZN6CStats12IsStatCappedEt",
-        "_ZN6CStats22UpdateStatsAddToHealthEj",
-        "_ZN6CStats31ProcessReactionStatsOnIncrementEh",
-        "_ZN6CStats31ProcessReactionStatsOnDecrementEh",
-        "_ZN6CStats16SetNewRecordStatEtf",
-        "_ZN6CStats24GetTimesMissionAttemptedEh",
-        "_ZN6CStats24RegisterMissionAttemptedEh",
-        "_ZN6CStats21RegisterMissionPassedEh",
-        "_ZN6CStats19RegisterFastestTimeEii",
-        "_ZN6CStats20RegisterBestPositionEii",
-        "_ZN6CStats27GetFavoriteRadioStationListEi",
-        "_ZN6CStats31GetFullFavoriteRadioStationListEv",
-        "_ZN6CStats28FindMostFavoriteRadioStationEv",
-        "_ZN6CStats29FindLeastFavoriteRadioStationEv",
-        "_ZN6CStats24FindCriminalRatingStringEv",
-        "_ZN6CStats24FindCriminalRatingNumberEv",
-        "_ZN6CStats21GetPercentageProgressEv",
-        "_ZN6CStats18SafeToShowThisStatEh",
-        "_ZN6CStats13ConvertToMinsEi",
-        "_ZN6CStats13ConvertToSecsEi",
-        "_ZN6CStats17CheckForThresholdEPff",
-        "_ZN6CStats30DisplayScriptStatUpdateMessageEhjf",
-        "_ZN6CStats27FindMaxNumberOfGroupMembersEv",
+DT_TEST(core2, stats_update_respect_sex_fat,
         "_ZN6CStats17UpdateRespectStatEh",
         "_ZN6CStats19UpdateSexAppealStatEv",
-        "_ZN6CStats23UpdateFatAndMuscleStatsEj",
+        "_ZN6CStats23UpdateFatAndMuscleStatsEj") { case_stats_state(c, 40); }
+
+DT_TEST(core2, stats_update_sprint_run_cycle_swim,
         "_ZN6CStats24UpdateStatsWhenSprintingEv",
         "_ZN6CStats22UpdateStatsWhenRunningEv",
         "_ZN6CStats22UpdateStatsWhenCyclingEbP4CBmx",
-        "_ZN6CStats23UpdateStatsWhenSwimmingEbb",
+        "_ZN6CStats23UpdateStatsWhenSwimmingEbb") { case_stats_state(c, 41); }
+
+DT_TEST(core2, stats_update_drive_fly_bike,
         "_ZN6CStats22UpdateStatsWhenDrivingEP8CVehicle",
         "_ZN6CStats21UpdateStatsWhenFlyingEP8CVehicle",
-        "_ZN6CStats26UpdateStatsWhenOnMotorBikeEP5CBike",
+        "_ZN6CStats26UpdateStatsWhenOnMotorBikeEP5CBike") { case_stats_state(c, 42); }
+
+DT_TEST(core2, stats_update_weapon_fight_respawn,
         "_ZN6CStats24UpdateStatsWhenWeaponHitEi",
         "_ZN6CStats23UpdateStatsWhenFightingEv",
-        "_ZN6CStats20UpdateStatsOnRespawnEv",
-        "_ZN6CStats23GetFatAndMuscleModifierE17eStatModAbilities") { case_stats_state(c, 4); }
+        "_ZN6CStats20UpdateStatsOnRespawnEv") { case_stats_state(c, 43); }
+
+DT_TEST(core2, stats_update_display,
+        "_ZN6CStats30DisplayScriptStatUpdateMessageEhjf") { case_stats_state(c, 44); }
 
 // ---- SurfaceInfos_c getters -------------------------------------
 // Seeded table object (adhesive limits + 209 surface entries);
@@ -3869,10 +3851,29 @@ void case_widget_misc(dt::Ctx& c, int seg) {
         else
             reinterpret_cast<CtorA>(fn)(buf, nullptr, pos);
     };
-    // r4 crash split: seg 0..3 = spec ranges of 4, seg 4 = helpers.
+    // SDataCell string tails are uninitialised in the
+    // original ctor (stack temp memcpy, TERAMATI Wager ctor
+    // 0x389BFC) vs pattern bytes here: zero them before
+    // comparing (r5 misc ctor diff @293, SetWidgetInfo2 @436).
+    auto zeroCellTails = [](unsigned char* w, int si) {
+        size_t base; int count;
+        switch (si) {
+        case 11: base = 0xA4; count = 2; break;  // Pool
+        case 12: base = 0x124; count = 4; break; // Wager
+        case 14: base = 0xA4; count = 5; break;  // RaceResults
+        case 15: base = 0xA4; count = 7; break;  // HorseResults
+        default: return;
+        }
+        for (int i = 0; i < count; ++i) {
+            std::memset(w + base + i * 0x10C + 1, 0, 127);
+            std::memset(w + base + i * 0x10C + 0x81, 0, 127);
+        }
+    };
+    // r5 split: seg 0..15 = single spec, seg 100..103 =
+    // helper blocks (family_1..4 + helpers all bad in r5).
     for (int si = 0; si < 16; ++si) {
-        if (seg < 4 && si / 4 != seg) continue;
-        if (seg >= 4) break;
+        if (seg >= 100) break;
+        if (si != seg) continue;
         const Spec& s = kSpecs[si];
         for (int trial = 0; trial < 4; ++trial) {
             seedWG(go); seedWG(gr);
@@ -3881,6 +3882,7 @@ void case_widget_misc(dt::Ctx& c, int seg) {
             const char* ctorSym = (trial % 2 && s.c2) ? s.c2 : s.c1;
             construct(s, ctorSym, true, wa);
             construct(s, ctorSym, false, wb);
+            zeroCellTails(wa, si); zeroCellTails(wb, si);
             if (s.kind != 1)
                 expectObj(c, wa, wb, s.size, "misc ctor", 0xA8, 0xB0);
             else if (s.size > 0xA8) {
@@ -3936,7 +3938,8 @@ void case_widget_misc(dt::Ctx& c, int seg) {
     seedWG(go); seedWG(gr);
     fillPattern(wa, 0x278, 0x9999);
     fillPattern(wb, 0x278, 0x9999);
-    if (seg < 4) return; // split: helpers in own case
+    if (seg < 100) return; // split: helpers in own cases
+    if (seg == 100) {
     construct(kSpecs[0], nullptr, true, wa);  // Slider seeded
     construct(kSpecs[0], nullptr, false, wb);
     std::memset(wa + 0xA8, 0, 0x278 - 0xA8);
@@ -3969,7 +3972,8 @@ void case_widget_misc(dt::Ctx& c, int seg) {
             expectObj(c, wa, wb, 0x278, "Slider helpers", 0xA8, 0xB0);
         }
     }
-    {
+    }
+    if (seg == 101) {
         // ThumbCircle / TapMeter / Radar / Map helpers
         seedWG(go); seedWG(gr);
         fillPattern(wa, 0x108, 0xAAAA);
@@ -4033,7 +4037,7 @@ void case_widget_misc(dt::Ctx& c, int seg) {
         c.check(oMapTouch(wa, &co) == rMapTouch(wb, &cr), "Map IsTouched");
         c.expectMem(&co, &cr, sizeof co, "Map IsTouched coords");
     }
-    {
+    if (seg == 102) {
         // Replay / InfoFrame / info setters / SaveNotification
         seedWG(go); seedWG(gr);
         fillPattern(wa, 0xC0, 0xEEEE);
@@ -4078,24 +4082,29 @@ void case_widget_misc(dt::Ctx& c, int seg) {
         c.check(oAny() == rAny(), "InfoFrame AnyObjectEnabled empty");
         // SetWidgetInfo2 family + Racing/Wager value setters
         using Info2Fn = void (*)(void*, int, int, int, int, char*, char*);
-        static const char* kInfo2[] = {
-            "_ZN11CWidgetPool14SetWidgetInfo2EiiiiPcS0_",
-            "_ZN12CWidgetWager14SetWidgetInfo2EiiiiPcS0_",
-            "_ZN18CWidgetRaceResults14SetWidgetInfo2EiiiiPcS0_",
-            "_ZN19CWidgetHorseResults14SetWidgetInfo2EiiiiPcS0_",
+        // Each SetWidgetInfo2 on its own class layout (the old
+        // adapter ran all four on a Pool object and compared
+        // 0x2C0 bytes; r5 helpers diff @436).
+        static const struct { const char* sym; int spec; } kInfo2[] = {
+            {"_ZN11CWidgetPool14SetWidgetInfo2EiiiiPcS0_", 11},
+            {"_ZN12CWidgetWager14SetWidgetInfo2EiiiiPcS0_", 12},
+            {"_ZN18CWidgetRaceResults14SetWidgetInfo2EiiiiPcS0_", 14},
+            {"_ZN19CWidgetHorseResults14SetWidgetInfo2EiiiiPcS0_", 15},
         };
-        for (const char* sym : kInfo2) {
+        for (const auto& e2 : kInfo2) {
             seedWG(go); seedWG(gr);
             fillPattern(wa, 0x7F8, 0x2222);
             fillPattern(wb, 0x7F8, 0x2222);
-            construct(kSpecs[11], kSpecs[11].c1, true, wa);
-            construct(kSpecs[11], kSpecs[11].c1, false, wb);
+            construct(kSpecs[e2.spec], kSpecs[e2.spec].c1, true, wa);
+            construct(kSpecs[e2.spec], kSpecs[e2.spec].c1, false, wb);
             Info2Fn oF, rF;
-            if (!c.pair(sym, oF, rF)) return;
+            if (!c.pair(e2.sym, oF, rF)) return;
             char a[] = "AAA", b[] = "BBB";
             oF(wa, 1, 2, 3, 4, a, b);
             rF(wb, 1, 2, 3, 4, a, b);
-            expectObj(c, wa, wb, 0x2C0, sym, 0xA8, 0xB0);
+            zeroCellTails(wa, e2.spec); zeroCellTails(wb, e2.spec);
+            expectObj(c, wa, wb, kSpecs[e2.spec].size, e2.sym,
+                      0xA8, 0xB0);
         }
         using Set2Fn = void (*)(void*, float, float);
         using Set3Fn = void (*)(void*, float, float, float);
@@ -4119,6 +4128,7 @@ void case_widget_misc(dt::Ctx& c, int seg) {
         construct(kSpecs[12], kSpecs[12].c1, true, wa); // Wager
         construct(kSpecs[12], kSpecs[12].c1, false, wb);
         oWagerSet(wa, 99.0f); rWagerSet(wb, 99.0f);
+        zeroCellTails(wa, 12); zeroCellTails(wb, 12);
         expectObj(c, wa, wb, 0x558, "Wager SetWidgetValue", 0xA8, 0xB0);
         seedWG(go); seedWG(gr);
         fillPattern(wa, 0xB0, 0x5555);
@@ -4131,6 +4141,7 @@ void case_widget_misc(dt::Ctx& c, int seg) {
         expectObj(c, wa, wb, 0xB0, "SaveNotification EndSave");
     }
     // D1/D2 set
+    if (seg == 103) {
     static const char* kDtors[] = {
         "_ZN16CWidgetInfoFrameD1Ev", "_ZN12CWidgetRadarD2Ev",
         "_ZN13CWidgetReplayD2Ev", "_ZN13CWidgetSliderD2Ev",
@@ -4149,129 +4160,168 @@ void case_widget_misc(dt::Ctx& c, int seg) {
         oF(wa); rF(wb);
         c.check(true, sym);
     }
+    }
 }
-DT_TEST(hud3, widget_misc_family_1,
+DT_TEST(hud3, widget_misc_slider,
         "_ZN13CWidgetSliderD0Ev",
         "_ZN13CWidgetSlider7GetNameEv",
         "_ZN13CWidgetSlider6UpdateEv",
-        "_ZN13CWidgetSlider4DrawEv",
+        "_ZN13CWidgetSlider4DrawEv") { case_widget_misc(c, 0); }
+
+DT_TEST(hud3, widget_misc_thumb_circle,
         "_ZN18CWidgetThumbCircleD0Ev",
         "_ZN18CWidgetThumbCircle7GetNameEv",
         "_ZN18CWidgetThumbCircle6UpdateEv",
-        "_ZN18CWidgetThumbCircle4DrawEv",
+        "_ZN18CWidgetThumbCircle4DrawEv") { case_widget_misc(c, 1); }
+
+DT_TEST(hud3, widget_misc_tap_meter,
         "_ZN15CWidgetTapMeterC1EPKcRK14WidgetPosition",
         "_ZN15CWidgetTapMeterC2EPKcRK14WidgetPosition",
         "_ZN15CWidgetTapMeterD0Ev",
         "_ZN15CWidgetTapMeter7GetNameEv",
         "_ZN15CWidgetTapMeter6UpdateEv",
-        "_ZN15CWidgetTapMeter4DrawEv",
+        "_ZN15CWidgetTapMeter4DrawEv") { case_widget_misc(c, 2); }
+
+DT_TEST(hud3, widget_misc_radar,
         "_ZN12CWidgetRadarD0Ev",
         "_ZN12CWidgetRadar7GetNameEv",
-        "_ZN12CWidgetRadar6UpdateEv") { case_widget_misc(c, 0); }
+        "_ZN12CWidgetRadar6UpdateEv") { case_widget_misc(c, 3); }
 
-DT_TEST(hud3, widget_misc_family_2,
+DT_TEST(hud3, widget_misc_map,
         "_ZN10CWidgetMapC1EPKcRK14WidgetPosition",
         "_ZN10CWidgetMapC2EPKcRK14WidgetPosition",
         "_ZN10CWidgetMapD0Ev",
-        "_ZN10CWidgetMap7GetNameEv",
+        "_ZN10CWidgetMap7GetNameEv") { case_widget_misc(c, 4); }
+
+DT_TEST(hud3, widget_misc_replay,
         "_ZN13CWidgetReplayD0Ev",
         "_ZN13CWidgetReplay7GetNameEv",
-        "_ZN13CWidgetReplay4DrawEv",
+        "_ZN13CWidgetReplay4DrawEv") { case_widget_misc(c, 5); }
+
+DT_TEST(hud3, widget_misc_info_frame,
         "_ZN16CWidgetInfoFrameC1EPKcRK14WidgetPosition",
         "_ZN16CWidgetInfoFrameC2EPKcRK14WidgetPosition",
         "_ZN16CWidgetInfoFrameD0Ev",
         "_ZN16CWidgetInfoFrame7GetNameEv",
         "_ZN16CWidgetInfoFrame6UpdateEv",
-        "_ZN16CWidgetInfoFrame4DrawEv",
+        "_ZN16CWidgetInfoFrame4DrawEv") { case_widget_misc(c, 6); }
+
+DT_TEST(hud3, widget_misc_mission_timers,
         "_ZN20CWidgetMissionTimersC1EPKcRK14WidgetPosition",
         "_ZN20CWidgetMissionTimersC2EPKcRK14WidgetPosition",
         "_ZN20CWidgetMissionTimersD0Ev",
         "_ZN20CWidgetMissionTimers7GetNameEv",
         "_ZN20CWidgetMissionTimers6UpdateEv",
-        "_ZN20CWidgetMissionTimers4DrawEv") { case_widget_misc(c, 1); }
+        "_ZN20CWidgetMissionTimers4DrawEv") { case_widget_misc(c, 7); }
 
-DT_TEST(hud3, widget_misc_family_3,
+DT_TEST(hud3, widget_misc_vital_stats,
         "_ZN17CWidgetVitalStatsC1EPKcRK14WidgetPosition",
         "_ZN17CWidgetVitalStatsC2EPKcRK14WidgetPosition",
         "_ZN17CWidgetVitalStatsD0Ev",
         "_ZN17CWidgetVitalStats7GetNameEv",
         "_ZN17CWidgetVitalStats6UpdateEv",
-        "_ZN17CWidgetVitalStats4DrawEv",
+        "_ZN17CWidgetVitalStats4DrawEv") { case_widget_misc(c, 8); }
+
+DT_TEST(hud3, widget_misc_list_text,
         "_ZN15CWidgetListTextC1EPKcRK14WidgetPositionPS1_ibbb",
         "_ZN15CWidgetListTextC2EPKcRK14WidgetPositionPS1_ibbb",
         "_ZN15CWidgetListTextD0Ev",
         "_ZN15CWidgetListText7GetNameEv",
         "_ZN15CWidgetListText6UpdateEv",
-        "_ZN15CWidgetListText4DrawEv",
+        "_ZN15CWidgetListText4DrawEv") { case_widget_misc(c, 9); }
+
+DT_TEST(hud3, widget_misc_racing,
         "_ZN13CWidgetRacingC1EPKcRK14WidgetPosition",
         "_ZN13CWidgetRacingC2EPKcRK14WidgetPosition",
         "_ZN13CWidgetRacingD0Ev",
         "_ZN13CWidgetRacing7GetNameEv",
         "_ZN13CWidgetRacing6UpdateEv",
-        "_ZN13CWidgetRacing4DrawEv",
+        "_ZN13CWidgetRacing4DrawEv") { case_widget_misc(c, 10); }
+
+DT_TEST(hud3, widget_misc_pool,
         "_ZN11CWidgetPoolC1EPKcRK14WidgetPosition",
         "_ZN11CWidgetPoolC2EPKcRK14WidgetPosition",
         "_ZN11CWidgetPoolD0Ev",
         "_ZN11CWidgetPool7GetNameEv",
         "_ZN11CWidgetPool6UpdateEv",
-        "_ZN11CWidgetPool4DrawEv") { case_widget_misc(c, 2); }
+        "_ZN11CWidgetPool4DrawEv") { case_widget_misc(c, 11); }
 
-DT_TEST(hud3, widget_misc_family_4,
+DT_TEST(hud3, widget_misc_wager,
         "_ZN12CWidgetWagerC1EPKcRK14WidgetPosition",
         "_ZN12CWidgetWagerC2EPKcRK14WidgetPosition",
         "_ZN12CWidgetWagerD0Ev",
         "_ZN12CWidgetWager7GetNameEv",
         "_ZN12CWidgetWager6UpdateEv",
-        "_ZN12CWidgetWager4DrawEv",
+        "_ZN12CWidgetWager4DrawEv") { case_widget_misc(c, 12); }
+
+DT_TEST(hud3, widget_misc_save_notification,
         "_ZN23CWidgetSaveNotificationC1EPKcRK14WidgetPosition",
         "_ZN23CWidgetSaveNotificationC2EPKcRK14WidgetPosition",
         "_ZN23CWidgetSaveNotificationD0Ev",
         "_ZN23CWidgetSaveNotification7GetNameEv",
         "_ZN23CWidgetSaveNotification6UpdateEv",
-        "_ZN23CWidgetSaveNotification4DrawEv",
+        "_ZN23CWidgetSaveNotification4DrawEv") { case_widget_misc(c, 13); }
+
+DT_TEST(hud3, widget_misc_race_results,
         "_ZN18CWidgetRaceResultsC1EPKcRK14WidgetPosition",
         "_ZN18CWidgetRaceResultsC2EPKcRK14WidgetPosition",
         "_ZN18CWidgetRaceResultsD0Ev",
         "_ZN18CWidgetRaceResults7GetNameEv",
         "_ZN18CWidgetRaceResults6UpdateEv",
-        "_ZN18CWidgetRaceResults4DrawEv",
+        "_ZN18CWidgetRaceResults4DrawEv") { case_widget_misc(c, 14); }
+
+DT_TEST(hud3, widget_misc_horse_results,
         "_ZN19CWidgetHorseResultsC1EPKcRK14WidgetPosition",
         "_ZN19CWidgetHorseResultsC2EPKcRK14WidgetPosition",
         "_ZN19CWidgetHorseResultsD0Ev",
         "_ZN19CWidgetHorseResults7GetNameEv",
         "_ZN19CWidgetHorseResults6UpdateEv",
-        "_ZN19CWidgetHorseResults4DrawEv") { case_widget_misc(c, 3); }
+        "_ZN19CWidgetHorseResults4DrawEv") { case_widget_misc(c, 15); }
 
-DT_TEST(hud3, widget_misc_helpers,
+DT_TEST(hud3, widget_misc_helpers_slider,
         "_ZN13CWidgetSlider12SetupNotchesEiff",
         "_ZN13CWidgetSlider15GetTweenedValueEv",
         "_ZN13CWidgetSlider15GetNotchedValueEv",
         "_ZN13CWidgetSlider14SetWidgetValueEf",
         "_ZN13CWidgetSlider14SetSliderRangeEff",
-        "_ZN13CWidgetSlider14GetWidgetValueEv",
+        "_ZN13CWidgetSlider14GetWidgetValueEv") { case_widget_misc(c, 100); }
+
+DT_TEST(hud3, widget_misc_helpers_thumb_tap_radar_map,
         "_ZN18CWidgetThumbCircle14GetWidgetValueEv",
         "_ZN18CWidgetThumbCircle14SetWidgetValueEf",
         "_ZN18CWidgetThumbCircle14OnInitialTouchEv",
+        "_ZN15CWidgetTapMeterC1EPKcRK14WidgetPosition",
         "_ZN15CWidgetTapMeter12RespondToTapEv",
         "_ZN15CWidgetTapMeter10IsReleasedEP9CVector2D",
         "_ZN15CWidgetTapMeter14SetWidgetValueEf",
         "_ZN12CWidgetRadar10IsHeldDownEv",
-        "_ZN10CWidgetMap9IsTouchedEP9CVector2D",
+        "_ZN10CWidgetMapC1EPKcRK14WidgetPosition",
+        "_ZN10CWidgetMap9IsTouchedEP9CVector2D") { case_widget_misc(c, 101); }
+
+DT_TEST(hud3, widget_misc_helpers_info_cells,
         "_ZN13CWidgetReplay15OnReleasedTouchEv",
+        "_ZN16CWidgetInfoFrameC1EPKcRK14WidgetPosition",
         "_ZN16CWidgetInfoFrame13SetWidgetInfoEPcfbbbbi",
         "_ZN16CWidgetInfoFrame16AnyObjectEnabledEv",
+        "_ZN16CWidgetInfoFrameD2Ev",
+        "_ZN11CWidgetPoolC1EPKcRK14WidgetPosition",
+        "_ZN11CWidgetPool14SetWidgetInfo2EiiiiPcS0_",
+        "_ZN12CWidgetWagerC1EPKcRK14WidgetPosition",
+        "_ZN12CWidgetWager14SetWidgetInfo2EiiiiPcS0_",
+        "_ZN18CWidgetRaceResultsC1EPKcRK14WidgetPosition",
+        "_ZN18CWidgetRaceResults14SetWidgetInfo2EiiiiPcS0_",
+        "_ZN19CWidgetHorseResultsC1EPKcRK14WidgetPosition",
+        "_ZN19CWidgetHorseResults14SetWidgetInfo2EiiiiPcS0_",
+        "_ZN13CWidgetRacingC1EPKcRK14WidgetPosition",
         "_ZN13CWidgetRacing15SetWidgetValue2Eff",
         "_ZN13CWidgetRacing15SetWidgetValue3Efff",
-        "_ZN11CWidgetPool14SetWidgetInfo2EiiiiPcS0_",
-        "_ZN12CWidgetWager14SetWidgetInfo2EiiiiPcS0_",
         "_ZN12CWidgetWager14SetWidgetValueEf",
-        "_ZN18CWidgetRaceResults14SetWidgetInfo2EiiiiPcS0_",
-        "_ZN19CWidgetHorseResults14SetWidgetInfo2EiiiiPcS0_",
-        "_ZN23CWidgetSaveNotification7EndSaveEv",
-        "_ZN16CWidgetInfoFrameD2Ev",
+        "_ZN23CWidgetSaveNotificationC1EPKcRK14WidgetPosition",
+        "_ZN23CWidgetSaveNotification7EndSaveEv") { case_widget_misc(c, 102); }
+
+DT_TEST(hud3, widget_misc_helpers_dtors,
         "_ZN16CWidgetInfoFrameD1Ev",
         "_ZN12CWidgetRadarD2Ev",
         "_ZN13CWidgetReplayD2Ev",
         "_ZN13CWidgetSliderD2Ev",
-        "_ZN18CWidgetThumbCircleD2Ev") { case_widget_misc(c, 4); }
-
+        "_ZN18CWidgetThumbCircleD2Ev") { case_widget_misc(c, 103); }

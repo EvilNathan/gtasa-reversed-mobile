@@ -29,10 +29,10 @@
 //    installed in both libraries' CPools::ms_pEventPool (stride
 //    0x58); pool flags/freeIndex are compared after each operation
 //    and the real globals are restored afterwards.
-//  * CTimer::m_snTimeInMilliseconds (orig, shared by rev through its
-//    asm extern) is set explicitly where timing matters; rand() is
+//  * CTimer::m_snTimeInMilliseconds is seeded on BOTH sides
+//    (rev reads its rev_ global; r5) where timing matters; rand() is
 //    re-seeded before each side where a path consumes it.
-//  * ms_modelInfoPtrs[1234] (orig array, shared) is pointed at a
+//  * ms_modelInfoPtrs[1234] (both arrays) is pointed at a
 //    dummy model info for the attractor / walk-into-object /
 //    building-as-object paths and restored afterwards. The dummy
 //    carries a fake vtable (GetRwModelType slot returns 0) because
@@ -434,28 +434,38 @@ struct PoolGuard {
     }
 };
 
-// orig timer (shared with rev) + orig model-info array entry
+// Timer + model-info array entry seeded on BOTH sides: rev
+// code reads its own rev_ globals for these, not the original's
+// (r5 global_inform_queues Friends Set time orig=501000
+// rev=1000 = rev timer never seeded).
 struct TimerGuard {
-    u32* t = nullptr; u32 old = 0;
+    u32* t = nullptr; u32* tr = nullptr; u32 old = 0; u32 oldR = 0;
     bool install(dt::Ctx& c) {
         t = c.orig<u32*>("_ZN6CTimer22m_snTimeInMillisecondsE");
-        if (!t) { c.check(false, "timer"); return false; }
-        old = *t;
+        tr = c.rev<u32*>("_ZN6CTimer22m_snTimeInMillisecondsE");
+        if (!t || !tr) { c.check(false, "timer"); return false; }
+        old = *t; oldR = *tr;
         return true;
     }
-    void set(u32 v) { if (t) *t = v; }
-    ~TimerGuard() { if (t) *t = old; }
+    void set(u32 v) { if (t) *t = v; if (tr) *tr = v; }
+    ~TimerGuard() { if (t) *t = old; if (tr) *tr = oldR; }
 };
 struct ModelInfoGuard {
-    void** arr = nullptr; void* old = nullptr;
+    void** arr = nullptr; void** arrR = nullptr;
+    void* old = nullptr; void* oldR = nullptr;
     bool install(dt::Ctx& c) {
         arr = c.orig<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE");
-        if (!arr) { c.check(false, "modelInfoPtrs"); return false; }
-        old = arr[1234];
+        arrR = c.rev<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE");
+        if (!arr || !arrR) { c.check(false, "modelInfoPtrs"); return false; }
+        old = arr[1234]; oldR = arrR[1234];
         arr[1234] = g_modelInfo;
+        arrR[1234] = g_modelInfo;
         return true;
     }
-    ~ModelInfoGuard() { if (arr) arr[1234] = old; }
+    ~ModelInfoGuard() {
+        if (arr) arr[1234] = old;
+        if (arrR) arrR[1234] = oldR;
+    }
 };
 
 // Fake CReferences::pEmptyList in both libraries. Without it,
@@ -630,19 +640,19 @@ void case_base(dt::Ctx& c) {
     // maker paths need game state, see header note)
     {
         alignas(16) unsigned char ea[0xC0], eb[0xC0];
-        using PedFn = int (*)(void*, void*, bool);
+        // Void in both libraries: comparing the return register
+        // compared garbage (r5 orig=-1232772992 rev=-1232787008).
+        using PedFn = void (*)(void*, void*, bool);
         PedFn o, r;
         if (!c.pair("_ZN22CEventEditableResponse23ComputeResponseTaskTypeEP4CPedb", o, r)) return;
         for (int tt : {0, 1, 0x403, -5}) {
             craftEvent(ea, 0, d); craftEvent(eb, 0, d);
             at<i16>(ea, 0x0E) = at<i16>(eb, 0x0E) = (i16)tt;
-            c.expectEq<int>(o(ea, d.ped, false), r(eb, d.ped, false),
-                            "ComputeResponseTaskType ped");
-            c.expectEq<int>(o(ea, d.ped, true), r(eb, d.ped, true),
-                            "ComputeResponseTaskType ped b");
+            o(ea, d.ped, false); r(eb, d.ped, false);
+            o(ea, d.ped, true); r(eb, d.ped, true);
             expectObj(c, ea, eb, 0x18, "ComputeResponseTaskType state");
         }
-        using GrpFn = int (*)(void*, void*);
+        using GrpFn = void (*)(void*, void*);
         GrpFn og, rg;
         if (!c.pair("_ZN22CEventEditableResponse23ComputeResponseTaskTypeEP9CPedGroup", og, rg)) return;
         alignas(16) unsigned char grp[0x4A0];
@@ -650,8 +660,7 @@ void case_base(dt::Ctx& c) {
         for (int tt : {0, 200, 0x403}) {
             craftEvent(ea, 0, d); craftEvent(eb, 0, d);
             at<i16>(ea, 0x0E) = at<i16>(eb, 0x0E) = (i16)tt;
-            c.expectEq<int>(og(ea, grp), rg(eb, grp),
-                            "ComputeResponseTaskType group");
+            og(ea, grp); rg(eb, grp);
             expectObj(c, ea, eb, 0x18, "ComputeResponseTaskType group state");
         }
     }
@@ -1008,6 +1017,7 @@ void case_handler_upto(dt::Ctx& c, int upto, int from = 0) {
     if (from == 3) goto hseg3;
     if (from == 4) goto hseg4;
     if (from == 5) goto hseg5;
+    if (from == 6) goto hseg6;
     // D1/D2/Flush/ClearAllEvents with fake events in slots
     for (const char* m : {"_ZN20CEventHandlerHistoryD1Ev",
                           "_ZN20CEventHandlerHistoryD2Ev",
@@ -1386,6 +1396,11 @@ void case_handler_upto(dt::Ctx& c, int upto, int from = 0) {
                             "IsKillTaskAppropriate");
         }
         at<u8>(d.ped, 0x548) = 0;
+    }
+  hseg6:
+    if (upto < 6) return; // split checkpoint (RegisterKill alone:
+    // r5 handler_5 crashed with both in one case)
+    {
         // RegisterKill is static: no handler `this`. Passing one
         // shifted every argument (ped became the handler buffer).
         using RegFn = void (*)(const void*, const void*, int, bool);
@@ -1400,7 +1415,8 @@ void case_handler_upto(dt::Ctx& c, int upto, int from = 0) {
         c.check(true, "RegisterKill early paths");
     }
   hseg5:
-    if (upto < 5) return; // split checkpoint
+    if (upto != 5) return; // split checkpoint (only handler_6;
+    // hseg6/RegisterKill falls through with upto == 6)
     // ComputePersonalityResponseToDamage (early paths)
     {
         using CtorFn = void (*)(void*, void*);
@@ -2293,6 +2309,11 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             using Fn = void* (*)(void*, const void*);
             Fn o, r;
             if (!c.pair(row.mangled, o, r)) return;
+            // CEventDamage::From is void (r5 misc_2_5 return
+            // orig=1 rev=0 = garbage register); only compare
+            // the resulting object for it.
+            const bool voidFrom =
+                contains(row.mangled, "CEventDamage4From");
             alignas(16) unsigned char src[0xC0];
             for (int variant : {0, 1}) {
                 craftEvent(src, variant, d, row.mangled);
@@ -2303,7 +2324,9 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
                 sent(a, 0xC0); sent(b, 0xC0);
                 void* ra = o(a, src);
                 void* rb = r(b, src);
-                c.expectEq<int>(ra == (void*)a, rb == (void*)b, row.mangled);
+                if (!voidFrom)
+                    c.expectEq<int>(ra == (void*)a, rb == (void*)b,
+                                    row.mangled);
                 expectObj(c, a, b, row.size, row.mangled);
             }
             break;
@@ -2860,8 +2883,10 @@ DT_TEST(events, events_handler_history_4,
         "_ZN13CEventHandler12HandleEventsEv") { case_handler_upto(c, 3, 3); }
 
 DT_TEST(events, events_handler_history_5,
-        "_ZN13CEventHandler21IsKillTaskAppropriateEP4CPedS1_RK6CEvent",
-        "_ZN13CEventHandler12RegisterKillEPK4CPedPK7CEntity11eWeaponTypeb") { case_handler_upto(c, 4, 4); }
+        "_ZN13CEventHandler21IsKillTaskAppropriateEP4CPedS1_RK6CEvent") { case_handler_upto(c, 4, 4); }
+
+DT_TEST(events, events_handler_history_5b,
+        "_ZN13CEventHandler12RegisterKillEPK4CPedPK7CEntity11eWeaponTypeb") { case_handler_upto(c, 6, 6); }
 
 DT_TEST(events, events_handler_history_6,
         "_ZN13CEventHandler34ComputePersonalityResponseToDamageEP12CEventDamageP7CEntity") { case_handler_upto(c, 5, 5); }

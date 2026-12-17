@@ -338,7 +338,10 @@ void CStats::IncrementStat(uint16 stat, float value) {
         const float health = At<float>(ped, 0x6AC);
         const float maxHealth = static_cast<float>(At<uint8>(info, 0x18B));
         const int32 missing = static_cast<int32>(maxHealth - health);
-        if (static_cast<float>(missing) > value) {
+        // TERAMATI 0x4FB00C: fcmp missing, value; b.gt skips the
+        // cap, so the cap applies when !(missing > value)
+        // (NaN included). r5 stats_state_2..4 failed here.
+        if (!(static_cast<float>(missing) > value)) {
             At<int16>(info, 0x180) = 0;
             value = static_cast<float>(missing);
         }
@@ -351,7 +354,8 @@ void CStats::IncrementStat(uint16 stat, float value) {
         const int32 missing =
             static_cast<int32>(maxHealth - At<float>(ped, 0x6AC));
         IncrementStat(335, value);
-        if (static_cast<float>(missing) < value) {
+        // TERAMATI: b.ge skips when missing >= value.
+        if (!(static_cast<float>(missing) >= value)) {
             const float add = (value - static_cast<float>(missing)) * 0.5f;
             if (add > 0.0f) {
                 StatTypesFloat[21] =

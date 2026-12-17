@@ -1950,8 +1950,8 @@ float CCarCtrl::FindSpeedMultiplierWithSpeedFromNodes(
 }
 
 // 0x3B5D88
-float CCarCtrl::FindSpeedMultiplier(float Angle, float MaxAngle,
-                                    float MinAngle,
+float CCarCtrl::FindSpeedMultiplier(float Angle, float MinAngle,
+                                    float MaxAngle,
                                     float MinSpeed) {
     while (Angle > 3.1415927f)
         Angle -= 6.2831855f;
@@ -2001,11 +2001,13 @@ void CCarCtrl::PruneVehiclesOfInterest() {
 }
 
 // 0x3BF8A0
-void CCarCtrl::UpdateCarCount(CVehicle* pVehicle, uint8 bAdd) {
+// AddOrSub: 0 = add, nonzero = subtract (TERAMATI jump tables;
+// callers already pass ctor 0 / dtor 1).
+void CCarCtrl::UpdateCarCount(CVehicle* pVehicle, uint8 AddOrSub) {
     auto decClamp = [](int32& v) { v = v > 0 ? v - 1 : 0; };
     switch (At<uint8>(pVehicle, 0x610)) {
     case 1:
-        if (bAdd) {
+        if (!AddOrSub) {
             if (VehicleFlags(pVehicle) & 1)
                 NumLawEnforcerCars++;
             NumRandomCars++;
@@ -2016,7 +2018,7 @@ void CCarCtrl::UpdateCarCount(CVehicle* pVehicle, uint8 bAdd) {
         }
         break;
     case 2:
-        if (bAdd) {
+        if (!AddOrSub) {
             if (VehicleFlags(pVehicle) & 1) {
                 VehicleFlags(pVehicle) &= ~1ULL;
                 NumLawEnforcerCars--;
@@ -2027,10 +2029,10 @@ void CCarCtrl::UpdateCarCount(CVehicle* pVehicle, uint8 bAdd) {
         }
         break;
     case 3:
-        if (bAdd) NumParkedCars++; else decClamp(NumParkedCars);
+        if (!AddOrSub) NumParkedCars++; else decClamp(NumParkedCars);
         break;
     case 4:
-        if (bAdd) NumPermanentVehicles++;
+        if (!AddOrSub) NumPermanentVehicles++;
         else decClamp(NumPermanentVehicles);
         break;
     default:

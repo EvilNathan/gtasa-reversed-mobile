@@ -19,9 +19,8 @@
 // 0x38/0x3A duck-move fwd/back, 0x39/0x3B duck-move side,
 // 0x8D alternate duck (names INFERENSI).
 //
-// Quirks kept (TERAMATI): the ctor never writes
-// m_vecMoveCommand.x (only .y = 0), so x is indeterminate
-// until ControlDuckMove/DeleteDuckAnimCB writes it; the
+// Quirks kept (TERAMATI): the ctor zeroes both
+// m_vecMoveCommand.x and .y (r5 device A/B ctor diff); the
 // shot-whizzing countdown in ProcessPed subtracts from
 // m_nLengthOfDuck, not from the counter itself; SetMoveAnim's
 // sideways branch registers DeleteDuckAnimCB as the *finish*
@@ -49,8 +48,8 @@ public:
     bool m_bIsAborting;          // 0x29
     bool m_bNeedToSetDuckFlag;   // 0x2A
     bool m_bIsInControl;         // 0x2B
-    // Union so the ctor does not default-initialise .x,
-    // matching the original (see quirk above).
+    // Union so the ctor does not default-initialise the
+    // vector before assigning .x/.y (see quirk above).
     union {
         CVector2D m_vecMoveCommand; // 0x2C
     };

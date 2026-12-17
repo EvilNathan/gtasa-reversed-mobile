@@ -871,7 +871,9 @@ static float steeringCurve(float v) {
     if (a < s2)
         return a * (s3 / s2);
     float ratio = (1.0f - s3) / (1.0f - s2);
-    return (ratio - 1.0f) - a * ratio; // fnmsub in the original
+    // fnmsub s1,s1,s2,s3 = a*ratio - (ratio-1) (TERAMATI disasm;
+    // r5 pad_getters -128 vs +128 was this sign).
+    return a * ratio - (ratio - 1.0f);
 }
 static int16 clampSteering(int v) {
     v = static_cast<int16>(v);

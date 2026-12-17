@@ -148,7 +148,8 @@ CTaskSimpleDuck::CTaskSimpleDuck(uint8 controlType,
       m_bIsFinished(false), m_bIsAborting(false),
       m_bNeedToSetDuckFlag(true), m_bIsInControl(true),
       m_nDuckControlType(controlType), m_nCountDownFrames(0xFF) {
-    m_vecMoveCommand.y = 0.0f; // .x left indeterminate (quirk)
+    m_vecMoveCommand.x = 0.0f; // r5 ctor A/B: orig zeroes .x too
+    m_vecMoveCommand.y = 0.0f;
 }
 
 CTaskSimpleDuck::~CTaskSimpleDuck() {

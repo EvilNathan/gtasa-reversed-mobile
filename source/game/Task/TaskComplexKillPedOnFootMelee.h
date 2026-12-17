@@ -57,7 +57,7 @@ class CTaskComplexKillPedOnFootMelee : public CTaskComplex {
 public:
     // Registers a reference on target when non-null.
     // m_nAttackPointIndex/m_pauseTimer start at -1,
-    // m_nLastAttackTime at 0xFFFFFFFF (TERAMATI).
+    // m_nLastAttackTime at 0 (r5 Clone device A/B).
     CTaskComplexKillPedOnFootMelee(CPed* target);
     // 0x5E4B8C (C1/C2)
     ~CTaskComplexKillPedOnFootMelee() override;

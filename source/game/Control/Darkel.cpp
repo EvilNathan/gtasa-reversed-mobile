@@ -778,8 +778,8 @@ uint8 CDarkel::CalcFade(uint32 time, uint32 start,
     if (time < start || time > end)
         return 0;
     if (start + 500 > time)
-        return static_cast<uint8>((time - start) * 255 / 1000);
+        return static_cast<uint8>((time - start) * 255 / 500);
     if (end - 500 >= time)
         return 255;
-    return static_cast<uint8>((end - time) * 255 / 1000);
+    return static_cast<uint8>((end - time) * 255 / 500);
 }

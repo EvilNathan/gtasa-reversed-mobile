@@ -162,7 +162,7 @@ public:
     static void SwitchBetweenPhysicsAndGhost(CVehicle* pVehicle); // 0x3B5B44
     static float FindGhostRoadHeight(CVehicle* pVehicle); // 0x3B5C80
     static bool ThisRoadObjectCouldMove(uint32 ModelIndex); // 0x3B5D80
-    static float FindSpeedMultiplier(float Angle, float MaxAngle, float MinAngle, float MinSpeed); // 0x3B5D88
+    static float FindSpeedMultiplier(float Angle, float MinAngle, float MaxAngle, float MinSpeed); // 0x3B5D88
     static uint8 JoinCarWithRoadSystemGotoCoors(CVehicle* pVehicle, const CVector& TargetCoors, bool bUseClosestLane, bool bBoat); // 0x3B5E00
     static void SteerAICarWithPhysics(CVehicle* pVehicle); // 0x3B5F68
     static void SteerAICarWithPhysics_OnlyMission(CVehicle* pVehicle, float* pSteerAngle, float* pGasPedal, float* pBrakePedal, bool* pHandBrake); // 0x3B67D8

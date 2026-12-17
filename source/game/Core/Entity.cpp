@@ -523,9 +523,10 @@ CEntity::CEntity() {
     // 0x20: type 0, status 4 (name BELUM TERBUKTI).
     m_info.nType = 0;
     m_info.nStatus = 4;
-    std::memset(&m_nFlags, 0, sizeof(m_nFlags));
-    m_nFlags.bIsVisible = 1;
-    m_nFlags.bBackfaceCulled = 1;
+    // Only the flag word is stored (0x08000080: bIsVisible +
+    // bBackfaceCulled); bdummy at +0x2C is left untouched
+    // (r5 CDummyPed ctor diff @44 orig=ff rev=00).
+    *reinterpret_cast<uint32*>(&m_nFlags) = 0x08000080u;
     m_nModelIndex = -1;
     RandomSeed = static_cast<uint16>(std::rand());
     numLodChildren = 0;

@@ -2367,16 +2367,18 @@ void CPed::CalculateNewOrientation() {
 
 // 0x597F90
 void CPed::ClearAll() {
-    if (m_nPedFlags.bInVehicle || m_nPedFlags.bIsInTheAir) {
+    // Raw flag words (r5 A/B: guard is word0 & 0x600, not the
+    // bInVehicle/bIsInTheAir bitfields at bits 8/9; the clear
+    // is bit13 + set bit14 in word0 and bits 4/31 in word1).
+    uint32* flagWords = reinterpret_cast<uint32*>(&m_nPedFlags);
+    if (flagWords[0] & 0x600u) {
         if (m_nPedState != 55)
             return;
     } else if (m_nPedState == 54 || m_nPedState == 63) {
         return;
     }
-    m_nPedFlags.bRenderPedInCar = 0;
-    m_nPedFlags.bKnockedUpIntoAir = 0;
-    m_nPedFlags.bKnockedOffBike = 0;
-    m_nPedFlags.bUpdateAnimHeading = 1;
+    flagWords[0] = (flagWords[0] & ~(1u << 13)) | (1u << 14);
+    flagWords[1] &= ~((1u << 4) | (1u << 31));
     m_nPedState = PED_NONE;
     // TERAMATI 0x597FE0: str xzr,[this+0x54C] zeroes pedState
     // AND moveState (r4 ClearAll diff @1360 orig=00 rev=ff).

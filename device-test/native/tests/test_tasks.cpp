@@ -4013,7 +4013,7 @@ const CloneCase kClone0[] = {
     {"CTaskSimpleEvasiveStep", "_ZNK22CTaskSimpleEvasiveStep5CloneEv", 0x16u},
     {"CTaskComplexUseMobilePhone", "_ZNK26CTaskComplexUseMobilePhone5CloneEv", 0x6u},
     {"CTaskComplexRoadRage", "_ZNK20CTaskComplexRoadRage5CloneEv", 0xeu},
-    {"CTaskComplexProstituteSolicit", "_ZNK29CTaskComplexProstituteSolicit5CloneEv", 0xeu},
+    {"CTaskComplexProstituteSolicit", "_ZNK29CTaskComplexProstituteSolicit5CloneEv", 0xeu, 0x18}, // target entity at +0x18 registered unguarded (r5 clone crash)
     {"CTaskComplexLeaveCarAsPassengerWait", "_ZNK35CTaskComplexLeaveCarAsPassengerWait5CloneEv", 0xeu},
     {"CTaskComplexEnterBoatAsDriver", "_ZNK29CTaskComplexEnterBoatAsDriver5CloneEv", 0xeu},
     {"CTaskComplexStealCar", "_ZNK20CTaskComplexStealCar5CloneEv", 0x4eu},

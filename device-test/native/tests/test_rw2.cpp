@@ -1184,9 +1184,12 @@ namespace { void rw2_lists(dt::Ctx& c, int upto) {
             entries[i] = flAlloc(fl);
             o.rets.push_back(entries[i] != nullptr);
             if (entries[i]) *(int32_t*)entries[i] = i * 3 + 1;
-            if (i > 0 && entries[i] && entries[0])
+            // entriesPerBlock=4: spacing is only deterministic
+            // inside a block; block-to-block distance depends on
+            // malloc addresses (r5 lists diff @132 = entries[4]).
+            if (i % 4 != 0 && entries[i] && entries[i - i % 4])
                 o.rets.push_back((int32_t)((char*)entries[i] -
-                                           (char*)entries[0]));
+                                           (char*)entries[i - i % 4]));
         }
         // ForAllUsed visits used entries (contents logged).
         static std::vector<int32_t> usedLog;
@@ -1203,9 +1206,13 @@ namespace { void rw2_lists(dt::Ctx& c, int upto) {
         o.rets.push_back(flFree(fl, entries[3]) == fl);
         void* again = flAlloc(fl);
         o.rets.push_back(again != nullptr);
-        if (again && entries[0])
+        // Alloc scans blocks head-first: the newest block
+        // (entries[8..9], slots 2..3 free) serves first, so
+        // again is entries[8] + 2*entrySize on both sides;
+        // distance to entries[0] is malloc-dependent.
+        if (again && entries[8])
             o.rets.push_back((int32_t)((char*)again -
-                                       (char*)entries[0]));
+                                       (char*)entries[8]));
         int32_t foreign = 0;
         o.rets.push_back(flFree(fl, &foreign) == nullptr);
         for (int i = 0; i < 10; ++i)
@@ -2755,22 +2762,37 @@ namespace { void rw2_image(dt::Ctx& c, int upto) {
             "_Z14RwImageDestroyP7RwImage");
         auto allocPx = s.fn<void* (*)(void*)>(
             "_Z21RwImageAllocatePixelsP7RwImage");
+        // AllocatePixels does not clear; snapshot compares
+        // stride*height + palette, so zero both buffers or
+        // heap garbage leaks into the compare (r5 image_s1..3:
+        // depth-4 memcpy fills only half the pixel buffer).
+        auto zeroImg = [](void* img) {
+            uint8_t* px = at<uint8_t*>(img, 0x18);
+            int32_t stride = at<int32_t>(img, 0x10);
+            int32_t height = at<int32_t>(img, 0x08);
+            if (px && stride > 0 && height > 0)
+                std::memset(px, 0, (size_t)stride * height);
+            uint8_t* pal = at<uint8_t*>(img, 0x20);
+            int32_t depth = at<int32_t>(img, 0x0C);
+            if (pal && depth == 8) std::memset(pal, 0, 1024);
+            else if (pal && depth == 4) std::memset(pal, 0, 64);
+        };
         void* img32 = create(8, 4, 32);
         o.rets.push_back(img32 != nullptr);
         o.rets.push_back(s.fn<int32_t (*)(const void*)>(
             "_Z22RwImageValidatePluginsPK7RwImage")(img32));
-        o.rets.push_back(allocPx(img32) == img32);
+        o.rets.push_back(allocPx(img32) == img32); zeroImg(img32);
         std::memcpy(at<uint8_t*>(img32, 0x18), pixels.data(),
                     pixels.size());
         imgSnapshot(img32, o);
         void* img8 = create(8, 4, 8);
-        allocPx(img8);
+        allocPx(img8); zeroImg(img8);
         std::memcpy(at<uint8_t*>(img8, 0x18), indices.data(),
                     indices.size());
         std::memcpy(at<uint8_t*>(img8, 0x20), palette.data(), 1024);
         imgSnapshot(img8, o);
         void* img4 = create(8, 4, 4);
-        allocPx(img4);
+        allocPx(img4); zeroImg(img4);
         std::memcpy(at<uint8_t*>(img4, 0x18), indices.data(), 16);
         std::memcpy(at<uint8_t*>(img4, 0x20), palette.data(), 64);
         imgSnapshot(img4, o);
@@ -2817,7 +2839,7 @@ namespace { void rw2_image(dt::Ctx& c, int upto) {
                 int32_t srcDepth = at<int32_t>(src, 0x0C);
                 if (dstDepth < srcDepth) continue; // invalid combo
                 void* dst = create(8, 4, dstDepth);
-                allocPx(dst);
+                allocPx(dst); zeroImg(dst);
                 o.rets.push_back(copyImg(dst, src) == dst);
                 imgSnapshot(dst, o);
                 destroy(dst);
@@ -2825,14 +2847,14 @@ namespace { void rw2_image(dt::Ctx& c, int upto) {
         }
         // MakeMask / ApplyMask.
         void* mask32 = create(8, 4, 32);
-        allocPx(mask32);
+        allocPx(mask32); zeroImg(mask32);
         std::memcpy(at<uint8_t*>(mask32, 0x18), pixels.data(),
                     pixels.size());
         o.rets.push_back(s.fn<void* (*)(void*)>(
             "_Z15RwImageMakeMaskP7RwImage")(mask32) == mask32);
         imgSnapshot(mask32, o);
         void* mask8 = create(8, 4, 8);
-        allocPx(mask8);
+        allocPx(mask8); zeroImg(mask8);
         std::memcpy(at<uint8_t*>(mask8, 0x18), indices.data(),
                     indices.size());
         std::memcpy(at<uint8_t*>(mask8, 0x20), palette.data(), 1024);
@@ -2842,14 +2864,14 @@ namespace { void rw2_image(dt::Ctx& c, int upto) {
         auto applyMask = s.fn<void* (*)(void*, const void*)>(
             "_Z16RwImageApplyMaskP7RwImagePKS_");
         void* dstA = create(8, 4, 32);
-        allocPx(dstA);
+        allocPx(dstA); zeroImg(dstA);
         std::memcpy(at<uint8_t*>(dstA, 0x18), pixels.data(),
                     pixels.size());
         o.rets.push_back(applyMask(dstA, mask32) == dstA);
         imgSnapshot(dstA, o);
         destroy(dstA);
         void* dstB = create(8, 4, 8);
-        allocPx(dstB);
+        allocPx(dstB); zeroImg(dstB);
         std::memcpy(at<uint8_t*>(dstB, 0x18), indices.data(),
                     indices.size());
         std::memcpy(at<uint8_t*>(dstB, 0x20), palette.data(), 1024);
@@ -2857,7 +2879,7 @@ namespace { void rw2_image(dt::Ctx& c, int upto) {
         imgSnapshot(dstB, o);
         destroy(dstB);
         void* dstC = create(4, 4, 32);
-        allocPx(dstC);
+        allocPx(dstC); zeroImg(dstC);
         clearError(s);
         o.rets.push_back(applyMask(dstC, mask32) == nullptr);
         o.rets.push_back(storedError(s).errorCode !=
@@ -2867,7 +2889,7 @@ namespace { void rw2_image(dt::Ctx& c, int upto) {
         destroy(mask8);
         // Resize / FreePixels.
         void* imgR = create(8, 4, 32);
-        allocPx(imgR);
+        allocPx(imgR); zeroImg(imgR);
         std::memcpy(at<uint8_t*>(imgR, 0x18), pixels.data(),
                     pixels.size());
         o.rets.push_back(s.fn<void* (*)(void*, int32_t, int32_t)>(
@@ -3819,7 +3841,9 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
             "_Z19_rpSizeAtomicRightsPKvii")(atomic, 0, 8));
         stageMark(s, "clump", 2);
         if (upto == 2) return o;
-        // Clone atomic + clump.
+        // Clone atomic + clump. upto 31/32/33 isolate the three
+        // segment-3 steps (r5 clump_s3 crash, step unknown).
+        if (upto != 32 && upto != 33) {
         void* atomicClone = s.fn<void* (*)(void*)>(
             "_Z13RpAtomicCloneP8RpAtomic")(atomic);
         o.rets.push_back(atomicClone != nullptr);
@@ -3830,6 +3854,8 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
             s.fn<int32_t (*)(void*)>("_Z15RpAtomicDestroyP8RpAtomic")(
                 atomicClone);
         }
+        }
+        if (upto != 31 && upto != 33) {
         void* clumpClone = s.fn<void* (*)(void*)>(
             "_Z12RpClumpCloneP7RpClump")(clump);
         o.rets.push_back(clumpClone != nullptr);
@@ -3843,6 +3869,8 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
             s.fn<int32_t (*)(void*)>("_Z14RpClumpDestroyP7RpClump")(
                 clumpClone);
         }
+        }
+        if (upto != 31 && upto != 32) {
         // CreateSpace.
         const V3 spaceCenter{1, 2, 3};
         void* space = s.fn<void* (*)(const V3*, float)>(
@@ -3851,8 +3879,9 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
         if (space)
             s.fn<int32_t (*)(void*)>("_Z14RpClumpDestroyP7RpClump")(
                 space);
+        }
         stageMark(s, "clump", 3);
-        if (upto == 3) return o;
+        if (upto == 3 || upto >= 31) return o;
         // Atomic stream roundtrip.
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
             "_Z21RpAtomicStreamGetSizeP8RpAtomic")(atomic));
@@ -3966,6 +3995,18 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
 DT_TEST(rw2, clump_s1) { rw2_clump(c, 1); }
 DT_TEST(rw2, clump_s2) { rw2_clump(c, 2); }
 DT_TEST(rw2, clump_s3) { rw2_clump(c, 3); }
+DT_TEST(rw2, clump_s3a_atomic_clone,
+        "_Z13RpAtomicCloneP8RpAtomic",
+        "_Z15RpAtomicDestroyP8RpAtomic") { rw2_clump(c, 31); }
+DT_TEST(rw2, clump_s3b_clump_clone,
+        "_Z12RpClumpCloneP7RpClump",
+        "_Z20RpClumpGetNumAtomicsP7RpClump",
+        "_Z19RpClumpGetNumLightsP7RpClump",
+        "_Z20RpClumpGetNumCamerasP7RpClump",
+        "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 32); }
+DT_TEST(rw2, clump_s3c_create_space,
+        "_Z18RpClumpCreateSpacePK5RwV3df",
+        "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 33); }
 DT_TEST(rw2, clump_s4) { rw2_clump(c, 4); }
 DT_TEST(rw2, clump,
         "_Z19_rpReadAtomicRightsP8RwStreamiPvii",
@@ -4064,19 +4105,29 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         void* mesh = at<void*>(g, 0x90);
         o.rets.push_back(mesh != nullptr);
         if (mesh) {
+            // RpMeshHeader arm64: flags u32 0x00, numMeshes u16
+            // 0x04, serialNum u16 0x06, totalIndicesInMesh u32
+            // 0x08, firstMeshOffset u32 0x0C, indexBuffer 0x10.
+            // RpMesh: indices ptr 0x00, numIndices u32 0x08,
+            // material ptr 0x10, indexOffset u32 0x18 (0x20).
+            // The old snapshot read numIndices at +0x10 (the
+            // material pointer) and walked off the buffer
+            // (r5 geometry crash in segment 1).
             o.rets.insert(o.rets.end(),
                           {at<int32_t>(mesh, 0x00),
-                           at<int32_t>(mesh, 0x04),
-                           at<int32_t>(mesh, 0x08)});
-            int32_t numMeshes = at<int32_t>(mesh, 0x04);
+                           at<uint16_t>(mesh, 0x04),
+                           at<int32_t>(mesh, 0x08),
+                           at<int32_t>(mesh, 0x0C)});
+            int32_t numMeshes = at<uint16_t>(mesh, 0x04);
             int32_t firstOff = at<int32_t>(mesh, 0x0C);
             for (int32_t i = 0; i < numMeshes; ++i) {
                 void* m = (char*)mesh + firstOff + i * 0x20;
                 o.rets.insert(o.rets.end(),
-                              {at<int32_t>(m, 0x10),
-                               at<int32_t>(m, 0x14)});
-                uint32_t* idx = at<uint32_t*>(m, 0x00);
-                int32_t numIdx = at<int32_t>(m, 0x10);
+                              {at<int32_t>(m, 0x08),
+                               at<int32_t>(m, 0x18),
+                               at<void*>(m, 0x10) != nullptr});
+                uint16_t* idx = at<uint16_t*>(m, 0x00);
+                int32_t numIdx = at<int32_t>(m, 0x08);
                 if (idx)
                     for (int32_t j = 0; j < numIdx; ++j)
                         o.rets.push_back((int32_t)idx[j]);
@@ -4379,8 +4430,8 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
             fakeMesh2[0x20];
         std::memset(fakeMesh, 0, sizeof fakeMesh);
         std::memset(fakeMesh2, 0, sizeof fakeMesh2);
-        poke<void*>(fakeMesh, 0x18, matC);
-        poke<void*>(fakeMesh2, 0x18, matD);
+        poke<void*>(fakeMesh, 0x10, matC); // RpMesh.material
+        poke<void*>(fakeMesh2, 0x10, matD);
         poke<uint8_t>(matC, 0x0B, 0x80); // color alpha
         poke<uint8_t>(matD, 0x0B, 0xFF);
         auto priority = s.fn<int32_t (*)(const void*)>(

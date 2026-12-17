@@ -338,7 +338,7 @@ bool CTaskSimpleClimb::MakeAbortable(CPed* ped, int32 /*priority*/,
         At<float>(ped, 0x6AC) > 0.0f)
         return false;
     if (m_pAnim) {
-        At<float>(m_pAnim, 0x34) = -1.0f;
+        At<float>(m_pAnim, 0x34) = -4.0f; // blendDelta, r5 A/B
         ExtSetDeleteCallback(m_pAnim, ExtDefaultAnimCB, nullptr);
         m_pAnim = nullptr;
     }

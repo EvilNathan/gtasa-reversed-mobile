@@ -33,9 +33,11 @@ uint32 GetMipSize(const RwRaster* raster, int32 /*format*/,
 // :82, 0x247A20, weak. Colour table entries are
 // R (5 bits << 3) | G (6 bits, at bit 10) | B (5 bits, at
 // bit 19); no low-bit replication. The 4-colour entries
-// interpolate red exactly ((2a+b)/3, (a+2b)/3) but green
-// and blue one shift low (half strength, TERAMATI
-// arithmetic below). The averaged entry (1-bit-alpha path)
+// interpolate red exactly ((2a+b)/3, (a+2b)/3); green and
+// blue use the same 0xAAAAAAAB magic multiply but shift the
+// 64-bit product right 32 instead of 33, i.e. floor(2N/3)
+// of the pre-shifted numerator, not floor(N/3) (TERAMATI
+// 0x247A20; r5 texdb diff @9). The averaged entry (1-bit-alpha path)
 // is exact. Pixels are ORed, never assigned, in the final
 // pass; the 1-bit path first assigns alpha (0 for index 3,
 // 0xFF000000 otherwise), so index-3 pixels end up with the
@@ -71,16 +73,19 @@ DecodeDXTColorBlock(const uint8* dxtBlock, uint32* pixels,
                     index == 3 ? 0 : 0xFF000000;
             }
     } else {
-        // :99-106. Green/blue parts keep the original's
-        // one-shift-low arithmetic (mask included).
+        // :99-106. Green/blue: literal magic division of the
+        // original (umull 0xAAAAAAAB, lsr #32), mask included.
+        auto magic32 = [](uint32 n) {
+            return (uint32)(((uint64)n * 0xAAAAAAABull) >> 32);
+        };
         colorTable[2] =
             ((2 * r0 + r1) / 3) |
-            ((((g1 << 2) + (g0 << 3)) / 3 << 7) & 0xFFFFFF00) |
-            ((((b0 << 4) + (b1 << 3)) / 3 << 15) & 0xFFFF0000);
+            ((magic32((g1 << 2) + (g0 << 3)) << 7) & 0xFFFFFF00) |
+            ((magic32((b0 << 4) + (b1 << 3)) << 15) & 0xFFFF0000);
         colorTable[3] =
             ((r0 + 2 * r1) / 3) |
-            ((((g1 << 3) + (g0 << 2)) / 3 << 7) & 0xFFFFFF00) |
-            ((((b0 << 3) + (b1 << 4)) / 3 << 15) & 0xFFFF0000);
+            ((magic32((g1 << 3) + (g0 << 2)) << 7) & 0xFFFFFF00) |
+            ((magic32((b0 << 3) + (b1 << 4)) << 15) & 0xFFFF0000);
     }
     // :142-160 OR the selected colour into every pixel.
     for (uint32 row = 0; row < 4; ++row)

@@ -5,6 +5,20 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 6 (2026-12-17 night)
+
+| Metric | Wave 5 | Wave 6 |
+|---|---:|---:|
+| Cases | 886 | 1,122 |
+| Pass / fail / crash / timeout | 648 / 82 / 156 / 0 | **916 / 89 / 117 / 0** |
+| Checks | 3,427,815 | 3,590,280 |
+| Functions A/B-verified (ledger) | 4,940 (27.05%) | **6,341 / 18,265 (34.72%)** |
+| Structural failures | 73 | 73 |
+
+Wave 6 = Tasks destructor family adapters (+684 symbols, 83/86 cases
+pass), platform/world stub-slice seeding, lib/FX triage, residual
+source fixes (quaternion, radar bit0, MobileMenu constants...).
+
 ## Wave 5 (2026-12-17 night)
 
 | Metric | Wave 4 | Wave 5 |
