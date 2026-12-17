@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RQES2StateFree.cpp
+    source/game/Renderer/RQES2MiscFree.cpp
+    source/game/Animation/UvAnimParam.cpp
+    source/game/Animation/UvAnimLinear.cpp
+    source/game/Renderer/EmuTextureUsage.cpp
+    source/game/Renderer/BaUtilGl.cpp
+    source/game/Renderer/OcclusionFree.cpp
+    source/game/Core/ObrStr.cpp
+    source/game/Renderer/WorldPipe.cpp
+    source/game/Renderer/NodeOpenGLAtomicAllInOne.cpp
+    source/game/Animation/RtSlerp.cpp
+    source/game/Renderer/RtPng.cpp
     source/game/Renderer/RtCharse.cpp
     source/game/Renderer/RwTexDb.cpp
     source/game/Renderer/RwStringFree.cpp
@@ -1167,6 +1179,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rq_es2_state_free tests/test_rq_es2_state_free.cpp)
+    target_link_libraries(test_rq_es2_state_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_es2_state_free COMMAND test_rq_es2_state_free)
+    add_executable(test_rq_es2_misc_free tests/test_rq_es2_misc_free.cpp)
+    target_link_libraries(test_rq_es2_misc_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_es2_misc_free COMMAND test_rq_es2_misc_free)
+    add_executable(test_uv_anim_param tests/test_uv_anim_param.cpp)
+    target_link_libraries(test_uv_anim_param PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_uv_anim_param COMMAND test_uv_anim_param)
+    add_executable(test_uv_anim_linear tests/test_uv_anim_linear.cpp)
+    target_link_libraries(test_uv_anim_linear PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_uv_anim_linear COMMAND test_uv_anim_linear)
+    add_executable(test_emu_texture_usage tests/test_emu_texture_usage.cpp)
+    target_link_libraries(test_emu_texture_usage PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_emu_texture_usage COMMAND test_emu_texture_usage)
+    add_executable(test_ba_util_gl tests/test_ba_util_gl.cpp)
+    target_link_libraries(test_ba_util_gl PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ba_util_gl COMMAND test_ba_util_gl)
+    add_executable(test_occlusion_free tests/test_occlusion_free.cpp)
+    target_link_libraries(test_occlusion_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_occlusion_free COMMAND test_occlusion_free)
+    add_executable(test_obr_str tests/test_obr_str.cpp)
+    target_link_libraries(test_obr_str PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_obr_str COMMAND test_obr_str)
+    add_executable(test_world_pipe tests/test_world_pipe.cpp)
+    target_link_libraries(test_world_pipe PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_world_pipe COMMAND test_world_pipe)
+    add_executable(test_node_opengl_atomic_all_in_one tests/test_node_opengl_atomic_all_in_one.cpp)
+    target_link_libraries(test_node_opengl_atomic_all_in_one PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_node_opengl_atomic_all_in_one COMMAND test_node_opengl_atomic_all_in_one)
+    add_executable(test_rt_slerp tests/test_rt_slerp.cpp)
+    target_link_libraries(test_rt_slerp PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rt_slerp COMMAND test_rt_slerp)
+    add_executable(test_rt_png tests/test_rt_png.cpp)
+    target_link_libraries(test_rt_png PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rt_png COMMAND test_rt_png)
     add_executable(test_rt_charse tests/test_rt_charse.cpp)
     target_link_libraries(test_rt_charse PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rt_charse COMMAND test_rt_charse)
