@@ -4700,16 +4700,20 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto, int sideOnly = 0) {
         void* build = s.fn<void* (*)(uint32_t)>(
             "_Z18_rpBuildMeshCreatej")(2);
         o.rets.push_back(build != nullptr);
-        auto addTri = s.fn<int32_t (*)(void*, void*, int32_t,
-                                       int32_t, int32_t)>(
+        // _rpBuildMeshAddTriangle returns RpBuildMesh* (the
+        // build mesh itself); recording it as int32 compared
+        // truncated heap pointers (r12 geometry_s4* rets
+        // diff @242 orig/rev = low32 of the allocation).
+        auto addTri = s.fn<void* (*)(void*, void*, int32_t,
+                                     int32_t, int32_t)>(
             "_Z23_rpBuildMeshAddTriangleP11RpBuildMeshP10RpMaterialiii");
         void* matC = s.fn<void* (*)()>("_Z16RpMaterialCreatev")();
         // matA was destroyed with geom above; a fresh material
         // for build-mesh/sorter (was use-after-free).
         void* matD = s.fn<void* (*)()>("_Z16RpMaterialCreatev")();
-        o.rets.push_back(addTri(build, matC, 0, 1, 2));
-        o.rets.push_back(addTri(build, matC, 2, 1, 3));
-        o.rets.push_back(addTri(build, matD, 0, 2, 3));
+        o.rets.push_back(addTri(build, matC, 0, 1, 2) == build);
+        o.rets.push_back(addTri(build, matC, 2, 1, 3) == build);
+        o.rets.push_back(addTri(build, matD, 0, 2, 3) == build);
         o.rets.push_back(at<int32_t>(build, 0x00)); // buffer size
         o.rets.push_back(at<int32_t>(build, 0x04)); // numTriangles
         o.rets.push_back(s.fn<int32_t (*)(void*)>(

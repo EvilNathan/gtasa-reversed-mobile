@@ -41,7 +41,16 @@ RwMatrixTag* RwMatrixInvert(RwMatrixTag* out, const RwMatrixTag* in);
 RwV3d* RwV3dTransformPoints(RwV3d* pointsOut, const RwV3d* pointsIn,
                             int32 numPoints, const RwMatrixTag* matrix);
 RpHAnimHierarchy* RpHAnimFrameGetHierarchy(RwFrame* frame);
-RpHAnimHierarchy* RpSkinAtomicGetHAnimHierarchy(RpAtomic* atomic);
+// RpSkin public entry points are unmangled C symbols in the
+// binary (RpSkin.h extern "C" block, TERAMATI dynsym
+// RpSkinAtomicGetHAnimHierarchy @0x25DE8C). A C++-linkage
+// declaration here referenced the mangled name, which
+// nothing provides: libdtrev got a bare-ret stub and
+// GetAnimHierarchyFromSkinClump returned the atomic itself
+// as the hierarchy (r12 fx AttachToBone rev crash in
+// RpHAnimIDGetIndex walking a garbage numNodes).
+extern "C" RpHAnimHierarchy* RpSkinAtomicGetHAnimHierarchy(
+    RpAtomic* atomic);
 RwMatrixTag* RpHAnimHierarchyGetMatrixArray(RpHAnimHierarchy* hierarchy);
 RpGeometry* RpGeometryLock(RpGeometry* geometry, int32 lockMode);
 RpGeometry* RpGeometryUnlock(RpGeometry* geometry);

@@ -667,6 +667,7 @@ void TextureDatabaseRuntime::ListOverrun() {
 // emitted the weak D2 symbol, so D1 was missing structurally.
 // Explicit D1 entry forwarding to D2 (identical body/address in
 // the original, TERAMATI ledger rows share 0x283808).
+#if defined(__aarch64__)
 extern "C" void TextureDatabaseBaseD2(void* self)
     asm("_ZN15TextureDatabaseD2Ev");
 extern "C" void TextureDatabaseCompleteD1(void* self)
@@ -674,3 +675,12 @@ extern "C" void TextureDatabaseCompleteD1(void* self)
 extern "C" void TextureDatabaseCompleteD1(void* self) {
     TextureDatabaseBaseD2(self);
 }
+#else
+// Host (x86) build: the header's inline virtual dtor already emits
+// weak D1/D2 here, so the asm-label forwarding above collides
+// ("redefined symbol cannot be used on reloc"). Host tests only
+// need the class dtor itself.
+extern "C" void TextureDatabaseCompleteD1Host(void* self) {
+    reinterpret_cast<TextureDatabase*>(self)->~TextureDatabase();
+}
+#endif

@@ -643,7 +643,14 @@ RwBool RpGeometryValidatePlugins(const RpGeometry*) { // 0x2BCFC4
     return 1;
 }
 
-int32 RpGeometryStreamGetSize(const RpGeometry* geometry) { // 0x2BCFCC
+// Struct chunk length as written by StreamWrite (TERAMATI
+// disasm 0x2BD174..0x2BD28C + r12 rw2 geometry/clump stream
+// diff @16/@64): GeometryStructSize PLUS the morph-target
+// payload (0x18 header + verts/normals per target), except
+// native geometries which report 0x28 flat. The morph
+// buffers are written after the struct payload but counted
+// in its chunk length; StreamGetSize uses the same total.
+static int32 GeometryStructChunkSize(const RpGeometry* geometry) {
     int32 size = GeometryStructSize(geometry);
     if (!(geometry->flags & 0x1000000u)) {
         for (int32 i = 0; i < geometry->numMorphTargets; i++) {
@@ -656,6 +663,11 @@ int32 RpGeometryStreamGetSize(const RpGeometry* geometry) { // 0x2BCFCC
                 size += geometry->numVertices * 12;
         }
     }
+    return size;
+}
+
+int32 RpGeometryStreamGetSize(const RpGeometry* geometry) { // 0x2BCFCC
+    int32 size = GeometryStructChunkSize(geometry);
     size += _rpMaterialListStreamGetSize(MatList(geometry));
     size += _rwPluginRegistryGetSize(GeometryRegistry(), geometry);
     return size + 0x24;
@@ -671,8 +683,8 @@ const RpGeometry* RpGeometryStreamWrite( // 0x2BD130
             0x36003, 0xFFFF))
         return nullptr;
     if (!_rwStreamWriteVersionedChunkHeader(
-            stream, 0x1, GeometryStructSize(geometry), 0x36003,
-            0xFFFF))
+            stream, 0x1, GeometryStructChunkSize(geometry),
+            0x36003, 0xFFFF))
         return nullptr;
     RpGeometryChunkInfo chunkInfo;
     chunkInfo.format = static_cast<int32>(

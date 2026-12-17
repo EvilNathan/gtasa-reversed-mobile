@@ -438,7 +438,12 @@ CTask* CTaskComplexKillPedOnFoot::CreateSubTask(int32 type,
         At<void*>(task, 0x20) = nullptr;
         At<void*>(task, 0x28) = nullptr;
         At<void*>(task, 0x30) = nullptr;
-        At<int64>(task, 0x38) = -1;
+        // m_nAttackPointIndex (0x38) = -1, m_nLastAttackTime
+        // (0x3C) = 0, as in the melee ctor; a qword -1 here
+        // was caught by device A/B (r12 taskpool diff @+0x3C:
+        // orig=00 rev=ff).
+        At<int32>(task, 0x38) = -1;
+        At<uint32>(task, 0x3C) = 0;
         At<uint16>(task, 0x40) = 0;
         At<int32>(task, 0x44) = -1;
         if (m_pTargetPed)

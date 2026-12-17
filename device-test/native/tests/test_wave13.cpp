@@ -1,0 +1,2764 @@
+// Differential A/B wave 13: Ped remainder -- every uncovered
+// Ped-subsystem symbol left after wave 12 (geometry analyser
+// 39, clothes builder 28, attractor manager 27, free
+// functions 24, pop cycle 18, group membership 13, ped
+// groups 12, oct tree 11+5, attractor 11, ped group 10,
+// clothes 9, cop ped 9, decision-maker types 9, interesting
+// events 9, scanners/decision/IK/allocators/misc):
+// 351 symbols in 44 cases of <=8.
+//
+// Why this group: at HEAD 0c5342e (verified 9,075/18,265)
+// 9,034 ledger symbols have no DT_TEST coverage. Ped (369)
+// is the remainder wave 12 explicitly left for a later wave
+// and shares the ped/entity/group/pool fixture proven in
+// waves 6-12; RenderWare (1,713) / Library-CRT (1,957) /
+// Core-Math (729) / HUD-UI (686) / Audio (631) still have no
+// coherent isolated slice with one fixture family, and
+// Vehicle (538) needs its own vehicle-pool fixture first.
+//
+// NOT covered here (18 symbols, stay `reversed`): the 16 D0
+// deleting dtors (CPed, CPlayerPed, CCivilianPed, CCopPed,
+// CDummyPed and CPedAttractor + its 10 subclasses -- self is
+// a fixture buffer, not a ped/attractor pool slot, so
+// operator delete(this) would compute a wild pool index;
+// same exclusion as waves 11-12) and the 2 duplicate
+// __cxx_global_array_dtor TU statics (same mangled name,
+// not addressable by name). D1/D2 dtors and all C1/C2 ctors
+// ARE called.
+//
+// Strategy: wave 12 fixture generalised. Self is seeded
+// per class kind (Entry.selfKind): ped-like (cop/civilian/
+// emergency, real vtable), group, attractor/manager (SArray
+// grid + effect/entity/task-pair lanes), scanner (entity/
+// effect arrays, timers), membership, decision-maker types
+// (0xF1C0 object, seeded decisions/event indices),
+// interesting events, oct tree (leaf, nextIndex -1), loaded
+// car group, decision, IK (m_pPed), scripted-task record
+// data, generic small object, or none for the 168 statics/
+// free functions (static-ness and float/void returns from
+// the source/game/Peds headers, matched by parameter
+// count). Argument kinds from the ledger demangled
+// signatures; new kinds: T attractor fixture, S SArray,
+// M membership, U C2dEffect*&, Y palette/big buffer,
+// K RW double-pointer lane, h clothes desc, D decision/
+// array, Q decision maker, f anim frame, v void* data,
+// O oct-tree pool slot. The clump buffer is seeded as a
+// multi-view RW object (clump/atomic/texture/raster/
+// geometry with self-linked empty lists, 4x4 raster).
+// Globals these bodies read are reset per side before every
+// call and snapshot-compared after it: wave 12 list plus
+// ped-groups/gangs/decision-types/scripted-tasks/ped-type/
+// ped-stats pointers, oct-tree pool + palette tree (real
+// COctTreeBase vtable per side), clothes rules/builder
+// state, pop-cycle tables (percent pattern) + zone pointers,
+// attractor ms_tasks/ms_displacements, interesting-events
+// global, IK limb limits/axes, debug-visualiser flags;
+// resolution is optional per global (missing = zero
+// snapshot both sides). Generic ABI driver widened to
+// 12 x-args / 12 s-lanes (widest here: MakeDecision 11
+// x-args, GetTouchDistance 9 s-lanes; AAPCS64 assigns the
+// classes independently, stack x-args keep order).
+// Scalars small (0..2 / bool alternating), floats
+// position-like, rand() reseeded per side. The 107
+// render/clothes/world-scan/process/population entries are
+// ordered last so a GL/world-state crash there blocks only
+// their own cases. Return, recording-subtask calls, self
+// (class-size window), ped, entity, intelligence, group,
+// event, aux, matrix, clump, assoc groups, pool storage/
+// flags/freeIndex, reference nodes and the global snapshots
+// are compared with pointer lanes normalised; ctor/void
+// returns are not compared (wave 11 triage).
+//
+// Honest scope: null-pointer branches are not exercised;
+// state beyond the seeded offsets is zero, so streaming/
+// world/render helpers run their empty-state gates, not
+// live game state; the attractor-fixture and generic
+// vtables are recording fakes (virtuals return 0 both
+// sides); globals defined only in the original and not in
+// the reset list are shared between sides, so a body
+// mutating one can make the second side see mutated state
+// -- recorded as a failure for triage, not hidden.
+#include "../framework.h"
+
+#include <cstdlib>
+#include <sys/mman.h>
+#include <unistd.h>
+#include <initializer_list>
+
+namespace {
+
+void fillPat(unsigned char* p, size_t n, unsigned seed) {
+    for (size_t i = 0; i < n; ++i)
+        p[i] = static_cast<unsigned char>(seed + i * 37 + (i >> 3));
+}
+template <typename T> void put(unsigned char* p, size_t off, T v) {
+    std::memcpy(p + off, &v, sizeof(T));
+}
+template <typename T> T get(const unsigned char* p, size_t off) {
+    T v;
+    std::memcpy(&v, p + off, sizeof(T));
+    return v;
+}
+// Android heap pointers may carry an MTE tag in the top
+// byte (triage r12: GiveCPR/TreatAccident CreateTask
+// m_pAccident lane differed only in the low byte and was
+// never normalised -- ptrLike rejected the tagged lane,
+// INFERENSI). Classify lanes by their untagged address.
+uint64_t untag(uint64_t v) {
+    return v & 0x00FFFFFFFFFFFFFFULL;
+}
+bool ptrLike(uint64_t v) {
+    v = untag(v);
+    return (v & 7) == 0 && v > 0x100000 && v < 0x800000000000ULL;
+}
+
+// Recording fake subtask (vtable slots: see header).
+struct Rec {
+    int d0 = 0, clone = 0, type = 0, sub = 0, simple = 0;
+    int stop = 0, abort = 0, ser = 0, setsub = 0;
+    int createNext = 0, createFirst = 0, control = 0;
+    void* d0Seq[8] = {};
+    void* stopSeq[8] = {};
+    int abortPrio = 0;
+    bool abortPedNull = true, abortEventNull = true;
+    void reset() { *this = Rec{}; }
+};
+Rec g_rec;
+
+void fakeD1(void*) {}
+void fakeD0(void* self) {
+    if (g_rec.d0 < 8) g_rec.d0Seq[g_rec.d0] = self;
+    ++g_rec.d0;
+}
+void* fakeClone(void* self) {
+    ++g_rec.clone;
+    return get<void*>(static_cast<unsigned char*>(self), 0x20);
+}
+void* fakeGetSubTask(void* self) {
+    ++g_rec.sub;
+    return get<void*>(static_cast<unsigned char*>(self), 0x10);
+}
+int fakeIsSimple(void* self) {
+    ++g_rec.simple;
+    return get<int>(static_cast<unsigned char*>(self), 0x1C);
+}
+int fakeGetTaskType(void* self) {
+    ++g_rec.type;
+    return get<int>(static_cast<unsigned char*>(self), 0x18);
+}
+void fakeStopTimer(void* self, const void*) {
+    if (g_rec.stop < 8) g_rec.stopSeq[g_rec.stop] = self;
+    ++g_rec.stop;
+}
+int fakeMakeAbortable(void* self, void* ped, int prio,
+                      const void* event) {
+    ++g_rec.abort;
+    g_rec.abortPrio = prio;
+    g_rec.abortPedNull = ped == nullptr;
+    g_rec.abortEventNull = event == nullptr;
+    return get<int>(static_cast<unsigned char*>(self), 0x28);
+}
+void fakeSerialize(void*) { ++g_rec.ser; }
+int fakeSetSubTask(void* self, void* sub) {
+    ++g_rec.setsub;
+    put<void*>(static_cast<unsigned char*>(self), 0x10, sub);
+    return 1; // also ProcessPed's bool on slot 9
+}
+void* fakeCreateNext(void* self, void*) {
+    ++g_rec.createNext;
+    return get<void*>(static_cast<unsigned char*>(self), 0x20);
+}
+void* fakeCreateFirst(void* self, void*) {
+    ++g_rec.createFirst;
+    return get<void*>(static_cast<unsigned char*>(self), 0x20);
+}
+void* fakeControl(void* self, void*) {
+    ++g_rec.control;
+    return get<void*>(static_cast<unsigned char*>(self), 0x20);
+}
+void* g_fakeVtable[16] = {
+    reinterpret_cast<void*>(&fakeD1),           // 0 D1
+    reinterpret_cast<void*>(&fakeD0),           // 1 D0
+    reinterpret_cast<void*>(&fakeClone),        // 2 Clone
+    reinterpret_cast<void*>(&fakeGetSubTask),   // 3 GetSubTask
+    reinterpret_cast<void*>(&fakeIsSimple),     // 4 IsSimpleTask
+    reinterpret_cast<void*>(&fakeGetTaskType),  // 5 GetTaskType
+    reinterpret_cast<void*>(&fakeStopTimer),    // 6 StopTimer
+    reinterpret_cast<void*>(&fakeMakeAbortable),// 7 MakeAbortable
+    reinterpret_cast<void*>(&fakeSerialize),    // 8 Serialize
+    reinterpret_cast<void*>(&fakeSetSubTask),   // 9 SetSubTask
+    reinterpret_cast<void*>(&fakeCreateNext),   // 10 CreateNext
+    reinterpret_cast<void*>(&fakeCreateFirst),  // 11 CreateFirst
+    reinterpret_cast<void*>(&fakeControl),      // 12 Control
+    reinterpret_cast<void*>(&fakeD1),
+    reinterpret_cast<void*>(&fakeD1),
+    reinterpret_cast<void*>(&fakeD1),
+};
+// Generic ped/entity vtable: every virtual returns 0.
+long fakeGeneric(void*) { return 0; }
+void* g_genericVtable[128] = {
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+    reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
+};
+
+// Fake CPool (storage +0x00, flags +0x08, size +0x10,
+// freeIndex +0x14), same layout as test_wave6/7/8.cpp.
+struct Pool {
+    void* storage;
+    unsigned char* flags;
+    int size;
+    int freeIndex;
+    unsigned char owns;
+    unsigned char deal;
+    unsigned char pad[6];
+};
+static_assert(sizeof(Pool) == 0x20, "pool layout");
+template <int kStride>
+struct FakePool {
+    static constexpr int kSlots = 16;
+    alignas(16) unsigned char storage[kSlots * kStride];
+    unsigned char flags[64];
+    Pool pool{};
+    void** globalSlot = nullptr;
+    void* saved = nullptr;
+    void reset(unsigned seed) {
+        fillPat(storage, sizeof storage, seed);
+        for (int i = 0; i < 64; ++i)
+            flags[i] = static_cast<unsigned char>(0x80 | (i * 11 & 0x7F));
+        pool.storage = storage;
+        pool.flags = flags;
+        pool.size = kSlots;
+        pool.freeIndex = 1;
+        pool.owns = 0x5A;
+        pool.deal = 0xA5;
+        std::memset(pool.pad, 0x3C, sizeof pool.pad);
+    }
+    bool install(dt::Ctx& c, const char* globalMangled, bool origSide) {
+        globalSlot = origSide ? c.orig<void**>(globalMangled)
+                              : c.rev<void**>(globalMangled);
+        if (!globalSlot) {
+            c.check(false, globalMangled);
+            return false;
+        }
+        saved = *globalSlot;
+        *globalSlot = &pool;
+        return true;
+    }
+    void restore() {
+        if (globalSlot) *globalSlot = saved;
+        globalSlot = nullptr;
+    }
+    long offsetOf(uint64_t p) const {
+        const uint64_t base = reinterpret_cast<uint64_t>(storage);
+        if (p >= base && p < base + sizeof storage)
+            return static_cast<long>(p - base);
+        return -1;
+    }
+};
+
+// Shared-storage pools (see header): slot 0 is the fake entity.
+const char* const kSharedPools[12] = {
+    "_ZN6CPools25ms_pPtrNodeSingleLinkPoolE",
+    "_ZN6CPools25ms_pPtrNodeDoubleLinkPoolE",
+    "_ZN6CPools21ms_pEntryInfoNodePoolE",
+    "_ZN6CPools11ms_pPedPoolE",
+    "_ZN6CPools15ms_pVehiclePoolE",
+    "_ZN6CPools16ms_pBuildingPoolE",
+    "_ZN6CPools14ms_pObjectPoolE",
+    "_ZN6CPools13ms_pDummyPoolE",
+    "_ZN6CPools16ms_pColModelPoolE",
+    "_ZN6CPools13ms_pEventPoolE",
+    "_ZN6CPools23ms_pPedIntelligencePoolE",
+    "_ZN6CPools20ms_pPedAttractorPoolE",
+};
+
+struct Side {
+    FakePool<0xA8> task;
+    FakePool<0x30> alloc;
+    FakePool<0x64> point;
+    FakePool<0x24> node;
+    FakePool<0x1A4> patrol;
+    alignas(1024) unsigned char entBuf[0x4000];
+    alignas(1024) unsigned char pedBuf[0x1000];
+    alignas(1024) unsigned char objBuf[0x12000]; // self, seeded per class kind
+    alignas(1024) unsigned char eventBuf[0x400];
+    alignas(1024) unsigned char subBuf[0xA8];
+    alignas(1024) unsigned char intelBuf[0x500];
+    alignas(1024) unsigned char auxBuf[0x4000];
+    alignas(1024) unsigned char groupBuf[0x600];
+    unsigned char globSnap[0x14000];
+    alignas(1024) unsigned char matBuf[0x80];
+    alignas(1024) unsigned char clumpBuf[0x400];
+    alignas(16) unsigned char assocGroups[256 * 0x20];
+    Pool shared[12]{};
+    unsigned char sharedFlags[12][64];
+    struct RefNode { void* next; void* ref; };
+    RefNode nodes[64];
+    unsigned char workBuf[0x1000];
+};
+
+struct GlobDef { const char* sym; int size; int seed; };
+const GlobDef kGlobs[] = {
+    {"TheCamera", 0xDB0, 10},
+    {"AudioEngine", 0x2F50, 0},
+    {"Pads", 0x2B0, 0},
+    {"_ZN10CPedGroups9ms_groupsE", 0x2500, 11},
+    {"_ZN11CPopulation20PedDensityMultiplierE", 0x4, 1},
+    {"_ZN11CPopulation23m_AllRandomPedsThisTypeE", 0x4, 2},
+    {"_ZN11CPopulation20MaxNumberOfPedsInUseE", 0x4, 3},
+    {"_ZN11CPopulation25NumberOfPedsInUseInteriorE", 0x4, 4},
+    {"_ZN11CPopulation18m_TranslationArrayE", 0x18C, 0},
+    {"_ZN11CPopulation14ms_nNumCivMaleE", 0x4, 0},
+    {"_ZN11CPopulation16ms_nNumCivFemaleE", 0x4, 0},
+    {"_ZN11CPopulation10ms_nNumCopE", 0x4, 0},
+    {"_ZN11CPopulation16ms_nNumEmergencyE", 0x4, 0},
+    {"_ZN11CPopulation11ms_nNumGangE", 0x28, 0},
+    {"_ZN11CPopulation14ms_nNumDealersE", 0x4, 0},
+    {"_ZN11CPopulation25ms_nTotalCarPassengerPedsE", 0x4, 0},
+    {"_ZN11CPopulation16ms_nTotalCivPedsE", 0x4, 0},
+    {"_ZN11CPopulation17ms_nTotalGangPedsE", 0x4, 0},
+    {"_ZN11CPopulation13ms_nTotalPedsE", 0x4, 0},
+    {"_ZN11CPopulation20ms_nTotalMissionPedsE", 0x4, 0},
+    {"_ZN11CPopulation24m_CountDownToPedsAtStartE", 0x1, 0},
+    {"_ZN11CPopulation13m_bIsHospitalE", 0x1, 0},
+    {"_ZN11CPopulation30m_bDontCreateRandomGangMembersE", 0x1, 0},
+    {"_ZN11CPopulation30m_bOnlyCreateRandomGangMembersE", 0x1, 0},
+    {"_ZN11CPopulation23m_bDontCreateRandomCopsE", 0x1, 0},
+    {"_ZN11CPopulation23m_bMoreCarsAndFewerPedsE", 0x1, 0},
+    {"_ZN11CPopulation19RegenerationPoint_aE", 0xC, 12},
+    {"_ZN11CPopulation19RegenerationPoint_bE", 0xC, 12},
+    {"_ZN11CPopulation17RegenerationFrontE", 0xC, 12},
+    {"_ZN11CPopulation22bZoneChangeHasHappenedE", 0x1, 0},
+    {"_ZN11CPopulation16bInPoliceStationE", 0x1, 0},
+    {"_ZN11CPopulation16NumMiamiViceCopsE", 0x4, 0},
+    {"_ZN11CPopulation16CurrentWorldZoneE", 0x4, 0},
+    {"_ZN11CPopulation11m_PedGroupsE", 0x95A, 0},
+    {"_ZN11CPopulation11m_CarGroupsE", 0x61C, 0},
+    {"_ZN11CPopulation17m_nNumPedsInGroupE", 0x72, 0},
+    {"_ZN11CPopulation17m_nNumCarsInGroupE", 0x44, 0},
+    {"_ZN11CPopulation16m_LoadedGangCarsE", 0x1FA, 14},
+    {"_ZN11CPopulation23m_AppropriateLoadedCarsE", 0x2E, 14},
+    {"_ZN11CPopulation25m_InAppropriateLoadedCarsE", 0x2E, 14},
+    {"_ZN11CPopulation13m_LoadedBoatsE", 0x2E, 14},
+    {"_ZN4CPed21m_sGunFlashBlendStartE", 0x2, 6},
+    {"_ZN4CPed23m_sGunFlashBlendOutRateE", 0x2, 7},
+    {"_ZN4CPed24nCloseBlockedLosWaitTimeE", 0x4, 8},
+    {"_ZN4CPed22nFarBlockedLosWaitTimeE", 0x4, 9},
+    {"_ZN16CPedIntelligence20ms_iDesiredMoveStateE", 0x4, 5},
+    {"_ZN10CPedGroups15ms_activeGroupsE", 0x8, 31},
+    {"_ZN10CPedGroups20ScriptReferenceIndexE", 0x10, 0},
+    {"_ZN10CPedGroups19ms_iNoOfPlayerKillsE", 0x4, 0},
+    {"_ZN10CPedGroups22ms_bIsPlayerOnAMissionE", 0x1, 0},
+    {"_ZN6CGangs4GangE", 0xA0, 32},
+    {"_ZN6CGangs18GangAttackWithCopsE", 0xA, 0},
+    {"_ZN19CDecisionMakerTypes11m_bIsActiveE", 0x14, 31},
+    {"_ZN19CDecisionMakerTypes20ScriptReferenceIndexE", 0x28, 0},
+    {"_ZN19CDecisionMakerTypes7m_typesE", 0x14, 20},
+    {"_ZN19CDecisionMakerTypes19m_pPedDecisionTypesE", 0x8, 23},
+    {"_ZN22CPedScriptedTaskRecord16ms_scriptedTasksE", 0x1400, 33},
+    {"_ZN8CPedType13ms_apPedTypesE", 0x8, 34},
+    {"_ZN9CPedStats13ms_apPedStatsE", 0x8, 34},
+    {"_ZN8COctTree8ms_levelE", 0x4, 0},
+    {"_ZN8COctTree10ms_bFailedE", 0x1, 0},
+    {"_ZL13gOctTreePool", 0x20, 26},
+    {"_ZL9octNumber", 0x4, 0},
+    {"_ZL12octReducible", 0x8, 35},
+    {"_ZL8gOctTree", 0x38, 27},
+    {"_ZL15gPlayerImageDir", 0x18, 0},
+    {"_ZL15directoryBuffer", 0x4520, 0},
+    {"_ZN8CClothes15ms_clothesRulesE", 0x960, 0},
+    {"_ZN8CClothes14ms_numRuleTagsE", 0x4, 0},
+    {"_ZN8CClothes17ms_clothesImageIdE", 0x4, 0},
+    {"_ZN15CClothesBuilder19ms_pOldClothesStateE", 0x8, 37},
+    {"_ZN15CClothesBuilder20ms_ratiosHaveChangedE", 0x1, 31},
+    {"_ZN15CClothesBuilder21ms_geometryHasChangedE", 0x1, 31},
+    {"_ZN15CClothesBuilder20ms_textureHasChangedE", 0x1, 31},
+    {"_ZN9CPopCycle13m_nMaxNumPedsE", 0x1E0, 20},
+    {"_ZN9CPopCycle13m_nMaxNumCarsE", 0x1E0, 20},
+    {"_ZN9CPopCycle14m_nPercDealersE", 0x1E0, 20},
+    {"_ZN9CPopCycle11m_nPercGangE", 0x1E0, 20},
+    {"_ZN9CPopCycle11m_nPercCopsE", 0x1E0, 20},
+    {"_ZN9CPopCycle12m_nPercOtherE", 0x1E0, 20},
+    {"_ZN9CPopCycle16m_nPercTypeGroupE", 0x21C0, 20},
+    {"_ZN9CPopCycle19m_nCurrentTimeIndexE", 0x4, 38},
+    {"_ZN9CPopCycle20m_nCurrentTimeOfWeekE", 0x4, 39},
+    {"_ZN9CPopCycle18m_nCurrentZoneTypeE", 0x4, 0},
+    {"_ZN9CPopCycle15m_pCurrZoneInfoE", 0x8, 40},
+    {"_ZN9CPopCycle11m_pCurrZoneE", 0x8, 40},
+    {"_ZN9CPopCycle23m_fCurrentZoneDodgynessE", 0x4, 41},
+    {"_ZN9CPopCycle24m_bCurrentZoneIsGangAreaE", 0x1, 0},
+    {"_ZN9CPopCycle14m_fPercDealersE", 0x4, 21},
+    {"_ZN9CPopCycle12m_fPercGangsE", 0x4, 21},
+    {"_ZN9CPopCycle11m_fPercCopsE", 0x4, 21},
+    {"_ZN9CPopCycle12m_fPercOtherE", 0x4, 21},
+    {"_ZN9CPopCycle17m_NumDealers_PedsE", 0x4, 42},
+    {"_ZN9CPopCycle15m_NumGangs_PedsE", 0x4, 42},
+    {"_ZN9CPopCycle14m_NumCops_PedsE", 0x4, 42},
+    {"_ZN9CPopCycle15m_NumOther_PedsE", 0x4, 42},
+    {"_ZN9CPopCycle17m_NumDealers_CarsE", 0x4, 42},
+    {"_ZN9CPopCycle15m_NumGangs_CarsE", 0x4, 42},
+    {"_ZN9CPopCycle14m_NumCops_CarsE", 0x4, 42},
+    {"_ZN9CPopCycle15m_NumOther_CarsE", 0x4, 42},
+    {"_ZN13CPedAttractor8ms_tasksE", 0x10, 43},
+    {"_ZN20CPedShelterAttractor16ms_displacementsE", 0x10, 44},
+    {"_ZN13CEventScanner22m_sDeadPedWalkingTimerE", 0x4, 0},
+    {"_ZN19CPedDebugVisualiser18m_textDisplayFlagsE", 0x4, 45},
+    {"_ZN19CPedDebugVisualiser17nDisplayDebugInfoE", 0x1, 31},
+    {"_Z19g_InterestingEvents", 0x178, 46},
+    {"_ZN6CPedIK11ms_headInfoE", 0x18, 47},
+    {"_ZN6CPedIK18ms_headRestoreInfoE", 0x18, 47},
+    {"_ZN6CPedIK12ms_torsoInfoE", 0x18, 47},
+    {"_ZN6CPedIK15ms_upperArmInfoE", 0x18, 47},
+    {"_ZN6CPedIK15ms_lowerArmInfoE", 0x18, 47},
+    {"_ZN6CPedIK7XaxisIKE", 0xC, 48},
+    {"_ZN6CPedIK7YaxisIKE", 0xC, 49},
+    {"_ZN6CPedIK7ZaxisIKE", 0xC, 50},
+    {"_ZN6CPedIK20ms_fPedNominalRadiusE", 0x4, 51},
+};
+
+struct Guards {
+    Side o, r;
+    struct Slot { void** slot = nullptr; void* saved = nullptr; };
+    Slot slots[40];
+    int nslots = 0;
+    void** refSlotO = nullptr;
+    void** refSlotR = nullptr;
+    unsigned char* playersO = nullptr;
+    unsigned char* playersR = nullptr;
+    unsigned char savedPlayersO[0x400];
+    unsigned char savedPlayersR[0x400];
+    unsigned char* focusO = nullptr; // uint8 in original
+    unsigned char* focusR = nullptr;
+    unsigned char savedFocusO = 0, savedFocusR = 0;
+    uint32_t* timeO = nullptr; uint32_t* timeR = nullptr;
+    uint32_t* frameO = nullptr; uint32_t* frameR = nullptr;
+    float* stepO = nullptr; float* stepR = nullptr;
+    unsigned char** workPtrO = nullptr; unsigned char** workPtrR = nullptr;
+    uint32_t* workPosO = nullptr; uint32_t* workPosR = nullptr;
+    uint32_t* workSizeO = nullptr; uint32_t* workSizeR = nullptr;
+    unsigned char* fenceO = nullptr; unsigned char* fenceR = nullptr;
+    uint32_t sTimeO = 0, sTimeR = 0, sFrameO = 0, sFrameR = 0;
+    float sStepO = 0, sStepR = 0;
+    unsigned char* sWorkPtrO = nullptr; unsigned char* sWorkPtrR = nullptr;
+    uint32_t sWorkPosO = 0, sWorkPosR = 0, sWorkSizeO = 0, sWorkSizeR = 0;
+    unsigned char sFenceO = 0, sFenceR = 0;
+    void** assocO = nullptr; void** assocR = nullptr;
+    void* assocSavedO = nullptr; void* assocSavedR = nullptr;
+    static constexpr int kModelInfos = 4096;
+    void** modelO = nullptr; void** modelR = nullptr;
+    void* modelSavedO[kModelInfos];
+    void* modelSavedR[kModelInfos];
+    // Reset-and-snapshot globals (see header). A global the
+    // reversed side does not define falls back to the
+    // original's storage (shared); reset before each side
+    // keeps the snapshot comparison valid either way.
+    struct GlobSlot { unsigned char* po = nullptr;
+                      unsigned char* pr = nullptr; int off = 0; };
+    GlobSlot globs[128];
+    int globBytes = 0;
+    unsigned char globSavedO[0x14000];
+    unsigned char globSavedR[0x14000];
+    void* octVtO = nullptr;
+    void* octVtR = nullptr;
+    void installGlobals(dt::Ctx& c) {
+        octVtO = c.origFn("_ZTV11COctTreeBase");
+        octVtR = c.revFn("_ZTV11COctTreeBase");
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+            GlobSlot& g = globs[i];
+            g.po = c.orig<unsigned char*>(kGlobs[i].sym);
+            g.pr = c.rev<unsigned char*>(kGlobs[i].sym);
+            if (!g.po) g.po = g.pr;
+            if (!g.pr) g.pr = g.po;
+            g.off = globBytes;
+            globBytes += (kGlobs[i].size + 7) & ~7;
+            if (g.po) std::memcpy(globSavedO + g.off, g.po, kGlobs[i].size);
+            if (g.pr) std::memcpy(globSavedR + g.off, g.pr, kGlobs[i].size);
+        }
+    }
+    void seedGlobals(bool origSide, int iter, Side& s) {
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+            unsigned char* p = origSide ? globs[i].po : globs[i].pr;
+            if (!p) continue;
+            std::memset(p, 0, kGlobs[i].size);
+            switch (kGlobs[i].seed) {
+            case 1: put<float>(p, 0, 1.0f); break;
+            case 2: put<int>(p, 0, -1); break;
+            case 3: put<int>(p, 0, 25); break;
+            case 4: put<int>(p, 0, 40); break;
+            case 5: put<int>(p, 0, 6); break;
+            case 6: put<uint16_t>(p, 0, 10000); break;
+            case 7: put<uint16_t>(p, 0, 10); break;
+            case 8: put<int>(p, 0, 1500); break;
+            case 9: put<int>(p, 0, 3000); break;
+            case 10: // TheCamera: identity matrix + pos at +0x970
+                put<float>(p, 0x970, 1.0f);
+                put<float>(p, 0x984, 1.0f);
+                put<float>(p, 0x998, 1.0f);
+                put<float>(p, 0x9A0, 10.0f + iter);
+                put<float>(p, 0x9A4, 21.0f);
+                put<float>(p, 0x9A8, 3.0f);
+                break;
+            case 11: { // CPedGroups::ms_groups[0]: leader = fixture ped
+                put<void*>(p, 0, s.pedBuf);
+                p[8] = static_cast<unsigned char>(iter & 1);
+                put<void*>(p, 0x10, p);        // membership m_pPedGroup
+                if (iter & 1) put<void*>(p, 0x18, s.pedBuf); // follower
+                put<void*>(p, 0x18 + 7 * 8, s.pedBuf);       // leader
+                put<float>(p, 0x58, 60.0f);    // m_fMaxSeparation
+                put<void*>(p, 0x60, p);        // intelligence m_pPedGroup
+                break;
+            }
+            case 12:
+                put<float>(p, 0, 10.0f + iter);
+                put<float>(p, 4, 20.0f);
+                put<float>(p, 8, 3.0f);
+                break;
+            case 14: std::memset(p, 0xFF, kGlobs[i].size); break;
+            case 20: // byte table, percent-like pattern
+                for (int i = 0; i < kGlobs[i].size; ++i)
+                    p[i] = static_cast<unsigned char>((i * 7 + iter) % 50);
+                break;
+            case 21: put<float>(p, 0, 25.0f); break;
+            case 23: put<void*>(p, 0, s.objBuf); break;
+            case 26: // oct-tree pool over aux storage
+                put<void*>(p, 0, s.auxBuf + 0x3800);
+                put<void*>(p, 8, s.auxBuf + 0x3B00);
+                put<int>(p, 0x10, 16);
+                put<int>(p, 0x14, 1);
+                break;
+            case 27: { // palette oct tree (real vtable per side)
+                void* vt = origSide ? octVtO : octVtR;
+                put<void*>(p, 0, vt ? static_cast<unsigned char*>(vt) + 0x10
+                                    : static_cast<void*>(g_genericVtable));
+                put<int>(p, 8, 1);      // cc
+                p[0xC] = 1;             // leaf
+                for (int j = 0; j < 8; ++j)
+                    put<int16_t>(p, 0xE + j * 2, -1);
+                put<int>(p, 0x20, 128); // red sum
+                put<int>(p, 0x24, 64);
+                put<int>(p, 0x28, 32);
+                put<int>(p, 0x2C, 256); // noOfColsLeft
+                break;
+            }
+            case 31: p[0] = 1; break;
+            case 32: // gang info: model override -1, weapons small
+                for (int j = 0; j < 10; ++j) {
+                    p[j * 0x10] = 0xFF;
+                    put<int>(p, j * 0x10 + 4, 1 + j);
+                    put<int>(p, j * 0x10 + 8, 2 + j);
+                }
+                break;
+            case 33: // scripted task records: vacant, first has ped
+                for (int j = 0; j < 128; ++j)
+                    put<int>(p, j * 0x28, -1);
+                put<int>(p, 0, iter);
+                put<void*>(p, 0x18, s.pedBuf);
+                break;
+            case 34: put<void*>(p, 0, s.auxBuf + 0x3600); break;
+            case 35: put<void*>(p, 0, s.auxBuf + 0x3800); break;
+            case 37: put<void*>(p, 0, s.auxBuf + 0xC80); break;
+            case 38: put<int>(p, 0, iter % 12); break;
+            case 39: put<int>(p, 0, iter & 1); break;
+            case 40: put<void*>(p, 0, s.auxBuf + 0x3C00); break;
+            case 41: put<float>(p, 0, 0.5f); break;
+            case 42: put<float>(p, 0, 10.0f); break;
+            case 43: // SArray<CTask*> over aux task lanes
+                put<int>(p, 0, 8);
+                put<int>(p, 4, 1);
+                put<void*>(p, 8, s.auxBuf + 0x3080);
+                break;
+            case 44: // SArray<CVector> displacements
+                put<int>(p, 0, 8);
+                put<int>(p, 4, 4);
+                put<void*>(p, 8, s.auxBuf + 0x3080);
+                break;
+            case 45: put<uint32_t>(p, 0, 0xFF); break;
+            case 46: // interesting events global
+                for (int j = 0; j < 8; ++j) {
+                    put<int>(p, j * 0x10, j + 1);
+                    put<void*>(p, j * 0x10 + 8, s.entBuf);
+                }
+                for (int j = 0; j < 29; ++j) {
+                    p[0x80 + j] = static_cast<unsigned char>(j);
+                    put<uint16_t>(p, 0x9E + j * 2, 1000);
+                }
+                p[0x14C] = 1;
+                put<float>(p, 0x158, 50.0f);
+                put<float>(p, 0x15C, 10.0f + iter);
+                put<float>(p, 0x160, 20.0f);
+                put<float>(p, 0x164, 3.0f);
+                p[0x174] = 0xFF;
+                break;
+            case 47: // limb movement info limits
+                for (int j = 0; j < 6; ++j)
+                    put<float>(p, j * 4, 0.25f * (j + 1));
+                break;
+            case 48: put<float>(p, 0, 1.0f); break;
+            case 49: put<float>(p, 4, 1.0f); break;
+            case 50: put<float>(p, 8, 1.0f); break;
+            case 51: put<float>(p, 0, 0.35f); break;
+            default: break;
+            }
+        }
+    }
+    void snapshotGlobals(bool origSide) {
+        unsigned char* snap = origSide ? o.globSnap : r.globSnap;
+        std::memset(snap, 0, sizeof o.globSnap);
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+            unsigned char* p = origSide ? globs[i].po : globs[i].pr;
+            if (p) std::memcpy(snap + globs[i].off, p, kGlobs[i].size);
+        }
+    }
+    void restoreGlobals() {
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+            if (globs[i].po)
+                std::memcpy(globs[i].po, globSavedO + globs[i].off,
+                            kGlobs[i].size);
+            if (globs[i].pr && globs[i].pr != globs[i].po)
+                std::memcpy(globs[i].pr, globSavedR + globs[i].off,
+                            kGlobs[i].size);
+        }
+    }
+
+    bool installPool(dt::Ctx& c, const char* sym, Pool* po, Pool* pr) {
+        void** so = c.orig<void**>(sym);
+        void** sr = c.rev<void**>(sym);
+        if (!so || !sr) { c.check(false, sym); return false; }
+        slots[nslots++] = {so, *so}; *so = po;
+        slots[nslots++] = {sr, *sr}; *sr = pr;
+        return true;
+    }
+    template <typename T>
+    bool resolve(dt::Ctx& c, const char* sym, T*& po, T*& pr,
+                 bool required) {
+        po = c.orig<T*>(sym);
+        pr = c.rev<T*>(sym);
+        if (required && (!po || !pr)) { c.check(false, sym); return false; }
+        return true;
+    }
+    bool install(dt::Ctx& c) {
+        bool ok = true;
+        ok = o.task.install(c, "_ZN6CPools12ms_pTaskPoolE", true) && ok;
+        ok = r.task.install(c, "_ZN6CPools12ms_pTaskPoolE", false) && ok;
+        ok = o.alloc.install(c, "_ZN6CPools21ms_pTaskAllocatorPoolE", true) && ok;
+        ok = r.alloc.install(c, "_ZN6CPools21ms_pTaskAllocatorPoolE", false) && ok;
+        ok = o.point.install(c, "_ZN6CPools18ms_pPointRoutePoolE", true) && ok;
+        ok = r.point.install(c, "_ZN6CPools18ms_pPointRoutePoolE", false) && ok;
+        ok = o.node.install(c, "_ZN6CPools17ms_pNodeRoutePoolE", true) && ok;
+        ok = r.node.install(c, "_ZN6CPools17ms_pNodeRoutePoolE", false) && ok;
+        ok = o.patrol.install(c, "_ZN6CPools19ms_pPatrolRoutePoolE", true) && ok;
+        ok = r.patrol.install(c, "_ZN6CPools19ms_pPatrolRoutePoolE", false) && ok;
+        for (int i = 0; i < 12; ++i)
+            ok = installPool(c, kSharedPools[i], &o.shared[i],
+                             &r.shared[i]) && ok;
+        {
+            void** so = c.orig<void**>("_ZN11CReferences10pEmptyListE");
+            void** sr = c.rev<void**>("_ZN11CReferences10pEmptyListE");
+            if (!so || !sr) { c.check(false, "pEmptyList"); ok = false; }
+            else {
+                slots[nslots++] = {so, *so};
+                slots[nslots++] = {sr, *sr};
+                refSlotO = so; refSlotR = sr;
+            }
+        }
+        ok = resolve(c, "_ZN6CWorld7PlayersE", playersO, playersR, true) && ok;
+        ok = resolve(c, "_ZN6CWorld13PlayerInFocusE", focusO, focusR, true) && ok;
+        ok = resolve(c, "_ZN6CTimer22m_snTimeInMillisecondsE", timeO, timeR, true) && ok;
+        ok = resolve(c, "_ZN6CTimer14m_FrameCounterE", frameO, frameR, true) && ok;
+        ok = resolve(c, "_ZN6CTimer12ms_fTimeStepE", stepO, stepR, true) && ok;
+        ok = resolve(c, "_ZN19CGenericGameStorage14_ms_WorkBufferE", workPtrO, workPtrR, false) && ok;
+        ok = resolve(c, "_ZN19CGenericGameStorage16ms_WorkBufferPosE", workPosO, workPosR, false) && ok;
+        ok = resolve(c, "_ZN19CGenericGameStorage17ms_WorkBufferSizeE", workSizeO, workSizeR, false) && ok;
+        ok = resolve(c, "UseDataFence", fenceO, fenceR, false) && ok;
+        ok = resolve(c, "_ZN12CAnimManager19ms_aAnimAssocGroupsE",
+                     assocO, assocR, false) && ok;
+        ok = resolve(c, "_ZN10CModelInfo16ms_modelInfoPtrsE",
+                     modelO, modelR, false) && ok;
+        if (playersO) std::memcpy(savedPlayersO, playersO, sizeof savedPlayersO);
+        if (playersR) std::memcpy(savedPlayersR, playersR, sizeof savedPlayersR);
+        if (focusO) savedFocusO = *focusO;
+        if (focusR) savedFocusR = *focusR;
+        if (timeO) { sTimeO = *timeO; sTimeR = *timeR; }
+        if (frameO) { sFrameO = *frameO; sFrameR = *frameR; }
+        if (stepO) { sStepO = *stepO; sStepR = *stepR; }
+        if (workPtrO) sWorkPtrO = *workPtrO;
+        if (workPtrR) sWorkPtrR = *workPtrR;
+        if (workPosO) sWorkPosO = *workPosO;
+        if (workPosR) sWorkPosR = *workPosR;
+        if (workSizeO) sWorkSizeO = *workSizeO;
+        if (workSizeR) sWorkSizeR = *workSizeR;
+        if (fenceO) sFenceO = *fenceO;
+        if (fenceR) sFenceR = *fenceR;
+        if (assocO) assocSavedO = *assocO;
+        if (assocR) assocSavedR = *assocR;
+        if (modelO) std::memcpy(modelSavedO, modelO, sizeof modelSavedO);
+        if (modelR) std::memcpy(modelSavedR, modelR, sizeof modelSavedR);
+        installGlobals(c);
+        return ok;
+    }
+
+    static void seedSide(Side& s, int iter, int selfKind) {
+        static const int kSubType[4] = {203, 704, 903, 1302};
+        static const int kEntType[4] = {3, 2, 3, 4};
+        s.task.reset(0x33 + iter);
+        s.alloc.reset(0x41 + iter);
+        s.point.reset(0x31);
+        s.node.reset(0x47);
+        s.patrol.reset(0x59);
+        // Entity / vehicle / target (shared-pool slot 0).
+        std::memset(s.entBuf, 0, sizeof s.entBuf);
+        put<void*>(s.entBuf, 0, g_genericVtable);
+        const float p = 10.0f + iter;
+        put<float>(s.entBuf, 0x08, p);       // m_transform translate
+        put<float>(s.entBuf, 0x0C, p + 10.0f);
+        put<float>(s.entBuf, 0x10, 3.0f);
+        put<float>(s.entBuf, 0x14, 0.5f);    // heading
+        put<void*>(s.entBuf, 0x18, s.matBuf); // m_pMat
+        std::memset(s.clumpBuf, 0, sizeof s.clumpBuf);
+        std::memset(s.assocGroups, 0, sizeof s.assocGroups);
+        put<void*>(s.entBuf, 0x20, s.clumpBuf); // m_pRwObject
+        put<int16_t>(s.entBuf, 0x32, 1);     // m_nModelIndex
+        s.entBuf[0x5A] = static_cast<unsigned char>(kEntType[iter]);
+        put<float>(s.entBuf, 0x68, 3.0f + iter); // m_vecMoveSpeed
+        put<float>(s.entBuf, 0x6C, 4.0f);
+        put<float>(s.entBuf, 0xB0, 1000.0f); // m_fMass
+        // Identity matrix + position.
+        std::memset(s.matBuf, 0, sizeof s.matBuf);
+        put<float>(s.matBuf, 0x00, 1.0f);
+        put<float>(s.matBuf, 0x14, 1.0f);
+        put<float>(s.matBuf, 0x28, 1.0f);
+        put<float>(s.matBuf, 0x30, p);
+        put<float>(s.matBuf, 0x34, p + 10.0f);
+        put<float>(s.matBuf, 0x38, 3.0f);
+        // Intelligence: zeroed task manager / event handler /
+        // event group, m_pPed back-pointer, sense ranges.
+        std::memset(s.intelBuf, 0, sizeof s.intelBuf);
+        put<void*>(s.intelBuf, 0, s.pedBuf);
+        put<float>(s.intelBuf, 0x168, 15.0f);
+        put<float>(s.intelBuf, 0x16C, 30.0f);
+        put<float>(s.intelBuf, 0x174, 30.0f);
+        put<void*>(s.intelBuf, 0x20, s.subBuf); // task mgr primary
+        put<void*>(s.intelBuf, 0x60, s.pedBuf); // task mgr m_pPed
+        put<int>(s.intelBuf, 0x160, iter);      // decision maker type
+        put<int>(s.intelBuf, 0x170, 3);         // max friends to inform
+        put<float>(s.intelBuf, 0x178, 30.0f);   // follow threshold
+        put<void*>(s.intelBuf, 0x428, s.entBuf); // interesting entity
+        // Aux (player data / ped stats).
+        std::memset(s.auxBuf, 0, sizeof s.auxBuf);
+        put<void*>(s.auxBuf, 0, g_genericVtable);
+        put<void*>(s.auxBuf, 0x400, g_genericVtable);
+        // Wave 11 aux seeds: out-arg slots, col sphere, node
+        // address, string, ped/entity pointer lanes, empty
+        // lists/group (zeroed above).
+        for (int j = 0; j < 8; ++j) {
+            unsigned char* slot = s.auxBuf + 0x200 + j * 0x40;
+            put<float>(slot, 0, 10.0f + iter + j);
+            put<float>(slot, 4, 20.0f + j);
+            put<float>(slot, 8, 3.0f);
+            put<int>(slot, 0x10, 1 + j);
+            put<float>(slot, 0x18, 0.5f + 0.25f * j);
+        }
+        put<float>(s.auxBuf, 0x100, 10.0f + iter); // col sphere centre
+        put<float>(s.auxBuf, 0x104, 20.0f);
+        put<float>(s.auxBuf, 0x108, 3.0f);
+        put<float>(s.auxBuf, 0x10C, 2.0f);         // radius
+        for (int j = 0; j < 8; ++j) {
+            put<void*>(s.auxBuf, 0x600 + j * 8, s.pedBuf);
+            put<void*>(s.auxBuf, 0x640 + j * 8, s.entBuf);
+            put<short>(s.auxBuf, 0x180 + j * 2, static_cast<short>(j));
+        }
+        std::memcpy(s.auxBuf + 0x700, "test", 5);
+        // Wave 12 aux seeds: frame data (identity), cover/
+        // wanted/clothes/pad/weapon object, task pairs,
+        // player data (sprint/breath/group/wanted/clothes).
+        put<void*>(s.auxBuf, 0x800, g_genericVtable);
+        put<float>(s.auxBuf, 0x800, 1.0f);
+        put<float>(s.auxBuf, 0x814, 1.0f);
+        put<float>(s.auxBuf, 0x828, 1.0f);
+        put<float>(s.auxBuf, 0x830, 10.0f + iter);
+        put<float>(s.auxBuf, 0x834, 20.0f);
+        put<float>(s.auxBuf, 0x838, 3.0f);
+        put<void*>(s.auxBuf, 0xC00, g_genericVtable);
+        put<void*>(s.auxBuf, 0xC80, g_genericVtable);
+        for (int j = 0; j < 8; ++j) {
+            unsigned char* pair = s.auxBuf + 0xD00 + j * 0x20;
+            put<void*>(pair, 0, s.pedBuf);
+            put<void*>(pair, 8, s.subBuf);
+            put<int>(pair, 0x10, j);
+            put<int>(pair, 0x14, j);
+            pair[0x18] = static_cast<unsigned char>(iter & 1);
+        }
+        put<void*>(s.auxBuf, 0x1000, s.auxBuf + 0xC00); // m_Wanted
+        put<void*>(s.auxBuf, 0x1008, s.auxBuf + 0xC80); // m_pClothes
+        put<void*>(s.auxBuf, 0x1010, s.pedBuf);         // arresting officer
+        put<float>(s.auxBuf, 0x1024, 50.0f);            // sprint energy
+        put<void*>(s.auxBuf, 0x1040, s.entBuf);         // danger car
+        put<float>(s.auxBuf, 0x1058, 100.0f);           // breath
+        put<void*>(s.auxBuf, 0x1078, s.clumpBuf);       // special atomic
+        // Wave 13 aux seeds: effect, clothes desc, palette,
+        // SArray + attractor fixture, membership, decision,
+        // RW lanes, ped-type/stats array, oct-tree pool
+        // storage, void* data, route, multi-view RW clump.
+        {
+            unsigned char* fx = s.auxBuf + 0xC00; // C2dEffect
+            std::memset(fx, 0, 0x40);
+            put<float>(fx, 0, p); put<float>(fx, 4, p + 10.0f);
+            put<float>(fx, 8, 3.0f);
+            fx[0xC] = 3; // ped attractor type
+            put<float>(fx, 0x10, 1.0f);  // queue dir
+            put<float>(fx, 0x1C, 1.0f);  // use dir (y)
+            put<float>(fx, 0x28, 1.0f);  // forward dir (z lane)
+            fx[0x34] = static_cast<unsigned char>(iter % 10);
+            std::memcpy(fx + 0x38, "test", 5);
+            unsigned char* desc = s.auxBuf + 0xC80; // clothes desc
+            std::memset(desc, 0, 0x78);
+            put<float>(desc, 0x70, 10.0f);
+            put<float>(desc, 0x74, 20.0f);
+            for (int i = 0; i < 0x1000; ++i)
+                s.auxBuf[0x2000 + i] =
+                    static_cast<unsigned char>(i * 37 + iter);
+            unsigned char* vd = s.auxBuf + 0x3400; // void* data
+            std::memset(vd, 0, 0x80);
+            put<void*>(vd, 0, s.auxBuf + 0x700);
+            put<void*>(vd, 8, s.clumpBuf);
+            put<void*>(vd, 0x10, s.pedBuf);
+            put<void*>(vd, 0x18, s.entBuf);
+            put<void*>(vd, 0x20, s.auxBuf + 0x800);
+            put<void*>(s.auxBuf, 0x600, fx); // C2dEffect*& lane
+            put<int>(vd, 0x28, 1);
+            put<float>(vd, 0x2C, 0.5f);
+            unsigned char* at = s.auxBuf + 0x3100; // attractor
+            std::memset(at, 0, 0xD0);
+            put<void*>(at, 0, g_genericVtable);
+            put<void*>(at, 8, fx);
+            put<void*>(at, 0x10, s.entBuf);
+            for (int j = 0; j < 3; ++j) {
+                unsigned char* sa = at + 0x18 + j * 0x10;
+                put<int>(sa, 0, 8);
+                put<int>(sa, 4, j == 0 ? 1 : 0);
+                put<void*>(sa, 8, s.auxBuf + 0x3080);
+            }
+            put<int>(at, 0x48, 4);
+            put<float>(at, 0x4C, 1.0f);
+            put<float>(at, 0x50, 30000.0f);
+            put<float>(at, 0x58, 0.5f);
+            put<float>(at, 0x68, p);
+            put<float>(at, 0x6C, p + 10.0f);
+            put<float>(at, 0x70, 3.0f);
+            put<float>(at, 0x74, 1.0f);
+            std::memcpy(at + 0x90, "test", 5);
+            unsigned char* sarr = s.auxBuf + 0x3000; // SArray arg
+            put<int>(sarr, 0, 8);
+            put<int>(sarr, 4, 1);
+            put<void*>(sarr, 8, s.auxBuf + 0x3080);
+            for (int j = 0; j < 8; ++j) {
+                put<void*>(s.auxBuf, 0x3080 + j * 8,
+                           j == 0 ? static_cast<void*>(at)
+                                  : static_cast<void*>(s.pedBuf));
+                put<float>(s.auxBuf, 0x3080 + 0x40 + j * 4, 1.0f + j);
+            }
+            unsigned char* mem = s.auxBuf + 0x3200; // membership
+            std::memset(mem, 0, 0x50);
+            put<void*>(mem, 0, s.groupBuf);
+            if (iter & 1) put<void*>(mem, 8, s.pedBuf);
+            put<void*>(mem, 8 + 7 * 8, s.pedBuf);
+            put<float>(mem, 0x48, 60.0f);
+            unsigned char* dec = s.auxBuf + 0x3300; // decision
+            std::memset(dec, 0, 0x80);
+            static const int kTasks[6] = {203, 704, 903, 1302, 0, -1};
+            for (int j = 0; j < 6; ++j) {
+                put<int>(dec, j * 4, kTasks[j]);
+                for (int q = 0; q < 4; ++q)
+                    dec[0x18 + j * 4 + q] =
+                        static_cast<unsigned char>(25 * (q + 1));
+                dec[0x30 + j * 2] = 1;
+                put<float>(dec, 0x40 + j * 4, 0.25f * (j + 1));
+            }
+            put<int>(dec, 0x58, 6);
+            for (int j = 0; j < 8; ++j) // RW double-ptr lanes
+                put<void*>(s.auxBuf, 0x3500 + j * 8, s.clumpBuf);
+            put<void*>(s.auxBuf, 0x3508, s.clumpBuf + 0x100);
+            put<void*>(s.auxBuf, 0x3510, s.auxBuf + 0x2000);
+            for (int j = 0; j < 64; ++j) { // ped types / stats
+                put<int>(s.auxBuf, 0x3600 + j * 4, j % 5);
+                put<float>(s.auxBuf, 0x3700 + j * 4, 1.0f + j);
+            }
+            for (int j = 0; j < 16; ++j) { // oct-tree pool slots
+                unsigned char* oc = s.auxBuf + 0x3800 + j * 0x30;
+                std::memset(oc, 0, 0x30);
+                put<void*>(oc, 0, g_genericVtable);
+                put<int>(oc, 8, 1);
+                oc[0xC] = 1;
+                for (int q = 0; q < 8; ++q)
+                    put<int16_t>(oc, 0xE + q * 2, -1);
+                put<int>(oc, 0x20, 128);
+                put<int>(oc, 0x24, 64);
+                put<int>(oc, 0x28, 32);
+                s.auxBuf[0x3B00 + j] = 0x80;
+            }
+            unsigned char* rt = s.auxBuf + 0x480; // point route
+            put<int>(rt, 0, 2);
+            for (int j = 0; j < 8; ++j) {
+                put<float>(rt, 4 + j * 0xC, p + j);
+                put<float>(rt, 8 + j * 0xC, p + 10.0f + j);
+                put<float>(rt, 0xC + j * 0xC, 3.0f);
+            }
+            // Multi-view RW object in clumpBuf.
+            unsigned char* cl = s.clumpBuf;
+            cl[0] = 2; // clump type
+            put<void*>(cl, 8, s.auxBuf + 0x800); // frame parent
+            for (int j = 0; j < 3; ++j) { // empty link lists
+                put<void*>(cl, 0x10 + j * 0x10, cl + 0x10 + j * 0x10);
+                put<void*>(cl, 0x18 + j * 0x10, cl + 0x10 + j * 0x10);
+            }
+            std::memcpy(cl + 0x20, "test", 5); // texture name view
+            put<void*>(cl, 0x30, cl + 0x180);  // atomic geometry
+            put<int>(cl, 0x64, 1);             // texture refCount
+            unsigned char* ra = cl + 0x100;    // raster
+            put<void*>(ra, 8, s.auxBuf + 0x2000);
+            put<void*>(ra, 0x10, s.auxBuf + 0x2000);
+            put<int>(ra, 0x18, 4); put<int>(ra, 0x1C, 4);
+            put<int>(ra, 0x20, 32); put<int>(ra, 0x24, 16);
+            ra[0x2C] = 4;
+            unsigned char* ge = cl + 0x180;    // geometry
+            put<int>(ge, 0x18, 1); put<int>(ge, 0x1C, 3);
+            put<int>(ge, 0x20, 1); put<int>(ge, 0x24, 1);
+            put<void*>(ge, 0x28, s.auxBuf + 0x3500);
+            put<int>(ge, 0x30, 1); put<int>(ge, 0x34, 1);
+            put<void*>(ge, 0x38, s.auxBuf + 0x2000);
+            put<void*>(ge, 0x48, s.auxBuf + 0x2000);
+            put<void*>(ge, 0xA0, cl + 0x280);  // morph target
+            unsigned char* mo = cl + 0x280;
+            put<void*>(mo, 0, ge);
+            put<float>(mo, 0x14, 2.0f);        // bounding radius
+            put<void*>(mo, 0x18, s.auxBuf + 0x2000);
+            put<void*>(mo, 0x20, s.auxBuf + 0x2000);
+            // Model-info view of entBuf (loaded-car / clothes).
+            put<int16_t>(s.entBuf, 0x22, 1);   // m_numRefs
+            s.entBuf[0x7D] = 1;                // m_inList
+            put<int16_t>(s.entBuf, 0x80, 1);   // m_NumTimesUsed
+            put<int16_t>(s.entBuf, 0x82, 10);  // m_freq
+        }
+        // Ped state seeder (arg ped and ped-like self).
+        auto seedPed = [&](unsigned char* buf, float dx) {
+            std::memset(buf, 0, 0x1000);
+            put<void*>(buf, 0, g_genericVtable);
+            put<float>(buf, 0x08, p + dx);
+            put<float>(buf, 0x0C, p + 10.0f + dx);
+            put<float>(buf, 0x10, 3.0f);
+            put<float>(buf, 0x14, 0.5f);
+            put<void*>(buf, 0x18, s.matBuf);
+            put<void*>(buf, 0x20, s.clumpBuf); // m_pRwObject
+            put<int16_t>(buf, 0x32, 1);        // model index
+            buf[0x5A] = 3;                     // entity type: ped
+            put<float>(buf, 0xB0, 70.0f);      // mass
+            // Embedded audio entities + IK: generic vtable lanes.
+            put<void*>(buf, 0x198, g_genericVtable);
+            put<void*>(buf, 0x340, g_genericVtable);
+            put<void*>(buf, 0x470, g_genericVtable);
+            put<void*>(buf, 0x678, g_genericVtable);
+            put<void*>(buf, 0x538, s.intelBuf);       // intelligence
+            put<void*>(buf, 0x540, s.auxBuf + 0x1000); // player data
+            buf[0x548] = static_cast<unsigned char>(iter == 1 ? 2 : 1);
+            if (iter == 1 || iter == 3)
+                buf[0x585] = 1; // in-vehicle flag byte
+            for (int j = 0; j < 19; ++j)
+                put<void*>(buf, 0x598 + j * 8, s.auxBuf + 0x800);
+            put<void*>(buf, 0x650, s.clumpBuf);       // weapon clump
+            put<void*>(buf, 0x658, s.auxBuf + 0x800); // flash frame
+            put<void*>(buf, 0x660, s.clumpBuf);       // goggles clump
+            put<void*>(buf, 0x668, s.auxBuf + 0xC40); // goggles effect
+            put<float>(buf, 0x6AC, 100.0f); // health
+            put<float>(buf, 0x6B0, 100.0f); // max health
+            put<float>(buf, 0x6C4, 0.5f);   // current heading
+            put<float>(buf, 0x6C8, 0.5f);   // desired heading
+            put<void*>(buf, 0x6D8, s.entBuf); // ground physical
+            put<void*>(buf, 0x6F8, s.entBuf); // standing on
+            put<void*>(buf, 0x708, s.entBuf); // my vehicle
+            put<int>(buf, 0x720, iter == 2 ? 5 : 0); // ped type
+            put<void*>(buf, 0x728, s.auxBuf + 0x400); // ped stats
+            for (int j = 0; j < 13; ++j) { // weapon slots: fist + ammo
+                put<int>(buf, 0x730 + j * 0x20 + 8, 100);
+                put<int>(buf, 0x730 + j * 0x20 + 12, 100);
+            }
+            put<void*>(buf, 0x8E0, s.entBuf); // lock-on target
+            put<void*>(buf, 0x8E8, s.entBuf); // magnetize target
+            put<void*>(buf, 0x910, s.entBuf); // look entity
+            put<float>(buf, 0x918, 0.5f);     // look heading
+            put<void*>(buf, 0x940, s.entBuf); // last damage entity
+            put<void*>(buf, 0x968, s.auxBuf + 0xC00); // cover point
+            put<float>(buf, 0x978, 1.0f);     // remove range mult
+        };
+        seedPed(s.pedBuf, 1.0f);
+        // Group fixture: leader membership[7], follower on
+        // odd iters, embedded intelligence with seeded pairs.
+        auto seedPairs = [&](unsigned char* base, size_t off) {
+            for (int j = 0; j < 8; ++j) {
+                unsigned char* pair = base + off + j * 0x20;
+                if (j == 0) {
+                    put<void*>(pair, 0, s.pedBuf);
+                    put<void*>(pair, 8, s.subBuf);
+                    pair[0x18] = 1;
+                }
+                put<int>(pair, 0x10, j);
+                put<int>(pair, 0x14, j);
+            }
+        };
+        std::memset(s.groupBuf, 0, sizeof s.groupBuf);
+        put<void*>(s.groupBuf, 0, s.pedBuf); // last responded to
+        s.groupBuf[8] = static_cast<unsigned char>(iter & 1);
+        put<void*>(s.groupBuf, 0x10, s.groupBuf); // membership group
+        if (iter & 1) put<void*>(s.groupBuf, 0x18, s.pedBuf);
+        put<void*>(s.groupBuf, 0x18 + 7 * 8, s.pedBuf); // leader
+        put<float>(s.groupBuf, 0x58, 60.0f);
+        put<void*>(s.groupBuf, 0x60, s.groupBuf); // intelligence group
+        seedPairs(s.groupBuf, 0x60 + 0x18);
+        seedPairs(s.groupBuf, 0x60 + 0x118);
+        seedPairs(s.groupBuf, 0x60 + 0x218);
+        seedPairs(s.groupBuf, 0x60 + 0x318);
+        // Self object per class kind (see header).
+        std::memset(s.objBuf, 0, sizeof s.objBuf);
+        if (selfKind == 0) {
+            seedPed(s.objBuf, 3.0f);
+            // Cop-ped tail: partner + criminals.
+            put<void*>(s.objBuf, 0x990, s.pedBuf);
+            put<void*>(s.objBuf, 0x998, s.pedBuf);
+        } else if (selfKind == 2) { // CPedGroup
+            std::memcpy(s.objBuf, s.groupBuf, sizeof s.groupBuf);
+            seedPairs(s.objBuf, 0x60 + 0x18);
+            seedPairs(s.objBuf, 0x60 + 0x118);
+            seedPairs(s.objBuf, 0x60 + 0x218);
+            seedPairs(s.objBuf, 0x60 + 0x318);
+        } else if (selfKind == 4) { // attractor / manager
+            for (int j = 0; j < 10; ++j) { // SArray grid
+                unsigned char* sa = s.objBuf + j * 0x10;
+                put<int>(sa, 0, 8);
+                put<int>(sa, 4, j == 0 ? 1 : 0);
+                put<void*>(sa, 8, s.auxBuf + 0x3080);
+            }
+            put<void*>(s.objBuf, 8, s.auxBuf + 0xC00); // effect
+            put<void*>(s.objBuf, 0x10, s.entBuf);      // entity
+            put<int>(s.objBuf, 0x48, 4);               // max peds
+            put<float>(s.objBuf, 0x4C, 1.0f);
+            put<float>(s.objBuf, 0x50, 30000.0f);
+            put<float>(s.objBuf, 0x58, 0.5f);
+            put<float>(s.objBuf, 0x68, p);
+            put<float>(s.objBuf, 0x6C, p + 10.0f);
+            put<float>(s.objBuf, 0x70, 3.0f);
+            put<float>(s.objBuf, 0x74, 1.0f);
+            std::memcpy(s.objBuf + 0x90, "test", 5);
+        } else if (selfKind == 5) { // scanner family
+            s.objBuf[0] = 1; // activated / timer lane
+            put<void*>(s.objBuf, 0x10, s.auxBuf + 0xC00);
+            put<void*>(s.objBuf, 0x18, s.entBuf);
+            for (int j = 0; j < 16; ++j) {
+                put<void*>(s.objBuf, 0x20 + j * 8,
+                           j == 0 ? static_cast<void*>(s.entBuf)
+                                  : nullptr);
+                put<void*>(s.objBuf, 0x70 + j * 8,
+                           j == 0 ? static_cast<void*>(s.auxBuf + 0xC00)
+                                  : nullptr);
+                put<float>(s.objBuf, 0xC0 + j * 4, 25.0f + j);
+            }
+            // Event-scanner sub-scanner view at +0x20.
+            put<void*>(s.objBuf, 0x30, s.auxBuf + 0xC00);
+            put<void*>(s.objBuf, 0x38, s.entBuf);
+        } else if (selfKind == 6) { // group membership
+            std::memcpy(s.objBuf, s.auxBuf + 0x3200, 0x50);
+        } else if (selfKind == 7) { // decision-maker types
+            put<int>(s.objBuf, 0, 2); // m_iNoOfDecisionMakers
+            for (int j = 0; j < 96; ++j)
+                put<int>(s.objBuf, 0xC034 + j * 4, j % 41);
+            for (size_t off = 4; off < 0xF1C0; off += 0x3C) {
+                static const int kTasks[6] = {203, 704, 903,
+                                              1302, 0, -1};
+                for (int j = 0; j < 6; ++j) {
+                    put<int>(s.objBuf, off + j * 4, kTasks[j]);
+                    for (int q = 0; q < 4; ++q)
+                        s.objBuf[off + 0x18 + j * 4 + q] =
+                            static_cast<unsigned char>(25 * (q + 1));
+                    s.objBuf[off + 0x30 + j * 2] = 1;
+                }
+            }
+        } else if (selfKind == 8) { // interesting events
+            for (int j = 0; j < 8; ++j) {
+                put<int>(s.objBuf, j * 0x10, j + 1);
+                put<void*>(s.objBuf, j * 0x10 + 8, s.entBuf);
+            }
+            for (int j = 0; j < 29; ++j) {
+                s.objBuf[0x80 + j] = static_cast<unsigned char>(j);
+                put<uint16_t>(s.objBuf, 0x9E + j * 2, 1000);
+            }
+            s.objBuf[0x14C] = 1;
+            put<float>(s.objBuf, 0x158, 50.0f);
+            put<float>(s.objBuf, 0x15C, p);
+            put<float>(s.objBuf, 0x160, p + 10.0f);
+            put<float>(s.objBuf, 0x164, 3.0f);
+            s.objBuf[0x174] = 0xFF;
+        } else if (selfKind == 10) { // oct tree
+            put<int>(s.objBuf, 8, 1);
+            s.objBuf[0xC] = 1;
+            for (int j = 0; j < 8; ++j)
+                put<int16_t>(s.objBuf, 0xE + j * 2, -1);
+            put<int>(s.objBuf, 0x20, 128);
+            put<int>(s.objBuf, 0x24, 64);
+            put<int>(s.objBuf, 0x28, 32);
+            put<int>(s.objBuf, 0x2C, 256);
+        } else if (selfKind == 11) { // loaded car group
+            put<int16_t>(s.objBuf, 0, 400);
+            put<int16_t>(s.objBuf, 2, 401);
+            put<int16_t>(s.objBuf, 4, 402);
+            for (int j = 3; j < 23; ++j)
+                put<int16_t>(s.objBuf, j * 2, -1);
+        } else if (selfKind == 12) { // decision / simple
+            std::memcpy(s.objBuf, s.auxBuf + 0x3300, 0x40);
+            for (int j = 0; j < 6; ++j)
+                put<float>(s.objBuf, 0x18 + j * 4, 0.25f * (j + 1));
+            put<int>(s.objBuf, 0x30, 6);
+        } else if (selfKind == 14) { // ped IK
+            put<void*>(s.objBuf, 0, s.pedBuf);
+            put<float>(s.objBuf, 0x10, 0.1f);
+            put<float>(s.objBuf, 0x14, 1.0f);
+        } else if (selfKind == 15) { // scripted task record data
+            put<int>(s.objBuf, 0, iter);
+            put<void*>(s.objBuf, 8, s.eventBuf);
+            put<void*>(s.objBuf, 0x10, s.subBuf);
+            put<void*>(s.objBuf, 0x18, s.pedBuf);
+        } else if (selfKind == 1) { // generic small object
+            for (int j = 0; j < 16; ++j) {
+                put<int>(s.objBuf, j * 4, j % 3);
+                put<float>(s.objBuf, 0x40 + j * 4, 0.5f + 0.25f * j);
+            }
+            put<void*>(s.objBuf, 0x80, s.pedBuf);
+            put<void*>(s.objBuf, 0x88, s.entBuf);
+        }
+        // Recording subtask: small-int pattern, entity lanes.
+        {
+            if (iter == 1 || iter == 2) {
+                const unsigned char v = iter == 1 ? 1 : 2;
+                for (size_t i = 0; i < 0xA8; ++i)
+                    s.subBuf[i] = (i % 4 == 0) ? v : 0;
+            } else {
+                std::memset(s.subBuf, 0, 0xA8);
+            }
+            for (size_t off = 0; off < 0xA8; off += 8)
+                put<void*>(s.subBuf, off, s.entBuf);
+        }
+        put<void*>(s.subBuf, 0, g_fakeVtable);
+        put<void*>(s.subBuf, 0x10, s.subBuf); // GetSubTask chain
+        put<int>(s.subBuf, 0x18, kSubType[iter]);
+        put<int>(s.subBuf, 0x1C, iter & 1);   // IsSimpleTask
+        put<void*>(s.subBuf, 0x20, s.subBuf); // Clone/Create* return
+        put<int>(s.subBuf, 0x28, iter == 1 ? 0 : 1); // MakeAbortable
+        // Fake CEvent for MakeAbortable: generic vtable, small-int
+        // pattern, entity lanes (event type/id fields stay small).
+        {
+            const unsigned char v = static_cast<unsigned char>(iter);
+            for (size_t i = 0; i < sizeof s.eventBuf; ++i)
+                s.eventBuf[i] = (i % 4 == 0) ? v : 0;
+            for (size_t off = 8; off < sizeof s.eventBuf; off += 8)
+                put<void*>(s.eventBuf, off, s.entBuf);
+            put<void*>(s.eventBuf, 0, g_genericVtable);
+            put<int>(s.eventBuf, 0x08, 1 + iter); // accumulated time
+            put<void*>(s.eventBuf, 0x18, s.eventBuf); // group inner event
+            put<void*>(s.eventBuf, 0x20, s.pedBuf);
+            put<void*>(s.eventBuf, 0x28, s.entBuf);
+        }
+        // Shared pools over entBuf storage.
+        for (int i = 0; i < 12; ++i) {
+            for (int j = 0; j < 64; ++j)
+                s.sharedFlags[i][j] =
+                    static_cast<unsigned char>(0x80 | (j * 11 & 0x7F));
+            s.sharedFlags[i][0] = 1; // slot 0 occupied, ref == 1
+            s.shared[i].storage = s.entBuf;
+            s.shared[i].flags = s.sharedFlags[i];
+            s.shared[i].size = 16;
+            s.shared[i].freeIndex = 1;
+            s.shared[i].owns = 0x5A;
+            s.shared[i].deal = 0xA5;
+            std::memset(s.shared[i].pad, 0x3C, sizeof s.shared[i].pad);
+        }
+        for (int i = 0; i < 64; ++i) {
+            s.nodes[i].next = i + 1 < 64
+                                  ? static_cast<void*>(&s.nodes[i + 1])
+                                  : nullptr;
+            s.nodes[i].ref = nullptr;
+        }
+        fillPat(s.workBuf, sizeof s.workBuf, 0x91);
+    }
+    void resetSide(bool origSide, int iter, int selfKind) {
+        Side& s = origSide ? o : r;
+        seedSide(s, iter, selfKind);
+        if (origSide) {
+            if (refSlotO) *refSlotO = &o.nodes[0];
+            if (playersO) {
+                std::memset(playersO, 0, 0x400);
+                put<void*>(playersO, 0, o.pedBuf);
+            }
+            if (focusO) *focusO = 0;
+            if (workPtrO) *workPtrO = o.workBuf;
+        } else {
+            if (refSlotR) *refSlotR = &r.nodes[0];
+            if (playersR) {
+                std::memset(playersR, 0, 0x400);
+                put<void*>(playersR, 0, r.pedBuf);
+            }
+            if (focusR) *focusR = 0;
+            if (workPtrR) *workPtrR = r.workBuf;
+        }
+        if (timeO) *timeO = 100000u + iter * 1111u;
+        if (timeR) *timeR = 100000u + iter * 1111u;
+        if (frameO) *frameO = 777u + iter;
+        if (frameR) *frameR = 777u + iter;
+        if (stepO) *stepO = 0.5f;
+        if (stepR) *stepR = 0.5f;
+        if (workPosO) *workPosO = 0;
+        if (workPosR) *workPosR = 0;
+        if (workSizeO) *workSizeO = 0x800;
+        if (workSizeR) *workSizeR = 0x800;
+        if (fenceO) *fenceO = 0;
+        if (fenceR) *fenceR = 0;
+        if (assocO) *assocO = o.assocGroups;
+        if (assocR) *assocR = r.assocGroups;
+        if (modelO)
+            for (int i = 0; i < kModelInfos; ++i) modelO[i] = o.entBuf;
+        if (modelR)
+            for (int i = 0; i < kModelInfos; ++i) modelR[i] = r.entBuf;
+        seedGlobals(origSide, iter, s);
+        std::srand(4242 + iter);
+    }
+    ~Guards() {
+        restoreGlobals();
+        o.task.restore(); r.task.restore();
+        o.alloc.restore(); r.alloc.restore();
+        o.point.restore(); r.point.restore();
+        o.node.restore(); r.node.restore();
+        o.patrol.restore(); r.patrol.restore();
+        for (int i = nslots - 1; i >= 0; --i)
+            *slots[i].slot = slots[i].saved;
+        if (playersO) std::memcpy(playersO, savedPlayersO, sizeof savedPlayersO);
+        if (playersR) std::memcpy(playersR, savedPlayersR, sizeof savedPlayersR);
+        if (focusO) *focusO = savedFocusO;
+        if (focusR) *focusR = savedFocusR;
+        if (timeO) *timeO = sTimeO;
+        if (timeR) *timeR = sTimeR;
+        if (frameO) *frameO = sFrameO;
+        if (frameR) *frameR = sFrameR;
+        if (stepO) *stepO = sStepO;
+        if (stepR) *stepR = sStepR;
+        if (workPtrO) *workPtrO = sWorkPtrO;
+        if (workPtrR) *workPtrR = sWorkPtrR;
+        if (workPosO) *workPosO = sWorkPosO;
+        if (workPosR) *workPosR = sWorkPosR;
+        if (workSizeO) *workSizeO = sWorkSizeO;
+        if (workSizeR) *workSizeR = sWorkSizeR;
+        if (fenceO) *fenceO = sFenceO;
+        if (fenceR) *fenceR = sFenceR;
+        if (assocO) *assocO = assocSavedO;
+        if (assocR) *assocR = assocSavedR;
+        if (modelO) std::memcpy(modelO, modelSavedO, sizeof modelSavedO);
+        if (modelR) std::memcpy(modelR, modelSavedR, sizeof modelSavedR);
+    }
+};
+
+
+// Triage r12 enriched fixture (variant _v for crash-case
+// entries): vehicle handling/driver/passengers/model
+// structure and anim-association hierarchy/nodes were null
+// in the base fixture (same clusters as wave 11). Aux
+// enrich region is aux+0x1400.. (base seeds end at 0x1100).
+void enrichSide(Side& s, int iter) {
+    unsigned char* aux = s.auxBuf;
+    unsigned char* handling = aux + 0x1400;
+    std::memset(handling, 0, 0x100);
+    put<float>(handling, 0xD4, 0.5f);
+    put<void*>(s.entBuf, 0x4A8, handling);
+    put<void*>(s.entBuf, 0x5A0, s.pedBuf);
+    for (int j = 0; j < 4; ++j)
+        put<void*>(s.entBuf, 0x5A8 + j * 8, s.pedBuf);
+    s.entBuf[0x5EC] = 3;
+    put<float>(s.entBuf, 0x634, 1000.0f);
+    unsigned char* structure = aux + 0x1500;
+    std::memset(structure, 0, 0x100);
+    for (int j = 0; j < 8; ++j) {
+        put<float>(structure, j * 0xC, 1.0f + j);
+        put<float>(structure, j * 0xC + 4, 2.0f);
+        put<float>(structure, j * 0xC + 8, 0.5f);
+    }
+    put<void*>(s.entBuf, 0x90, structure);
+    // Anim association arg (auxBuf): nodes + hierarchy.
+    unsigned char* nodes = aux + 0x1600;
+    unsigned char* hierarchy = aux + 0x1680;
+    std::memset(nodes, 0, 0x80);
+    std::memset(hierarchy, 0, 0x80);
+    put<void*>(nodes, 0, aux + 0x800);
+    put<void*>(nodes, 8, aux + 0x800);
+    put<float>(hierarchy, 0x10, 1.0f);
+    put<int>(hierarchy, 0x18, 1);
+    put<void*>(aux, 0x08, aux);
+    put<void*>(aux, 0x10, aux);
+    put<int16_t>(aux, 0x18, 1);
+    put<void*>(aux, 0x20, nodes);
+    put<void*>(aux, 0x28, hierarchy);
+    put<float>(aux, 0x30, 1.0f);
+    put<float>(aux, 0x38, 0.5f);
+    put<float>(aux, 0x3C, 1.0f);
+    put<float>(aux, 0x40, 0.5f);
+    put<void*>(aux, 0x58, s.pedBuf);
+    (void)iter;
+}
+
+// Classify a pointer against one side's fixtures.
+long ptrClass(Side& s, const void* p) {
+    if (!p) return -1;
+    const int64_t sv = static_cast<int64_t>(
+        reinterpret_cast<uint64_t>(p));
+    if (sv > -0x100000 && sv < 0x100000) return static_cast<long>(sv);
+    const uint64_t v = reinterpret_cast<uint64_t>(p);
+    long t = s.task.offsetOf(v);
+    if (t >= 0) return t / 0xA8;
+    long a = s.alloc.offsetOf(v);
+    if (a >= 0) return 0x100 + a / 0x30;
+    auto rel = [](uint64_t v, const void* base, size_t n) -> long {
+        const uint64_t b = reinterpret_cast<uint64_t>(base);
+        return v >= b && v < b + n ? static_cast<long>(v - b) : -1;
+    };
+    long e = rel(v, s.entBuf, sizeof s.entBuf);
+    if (e >= 0) return 0x1000 + e;
+    if (rel(v, s.subBuf, sizeof s.subBuf) >= 0) return 0x2000;
+    if (rel(v, s.objBuf, sizeof s.objBuf) >= 0) return 0x2001;
+    if (rel(v, s.pedBuf, sizeof s.pedBuf) >= 0) return 0x2002;
+    long i = rel(v, s.intelBuf, sizeof s.intelBuf);
+    if (i >= 0) return 0x3000 + i;
+    long x = rel(v, s.auxBuf, sizeof s.auxBuf);
+    if (x >= 0) return 0x4000 + x;
+    if (rel(v, s.matBuf, sizeof s.matBuf) >= 0) return 0x5000;
+    long ev = rel(v, s.eventBuf, sizeof s.eventBuf);
+    if (ev >= 0) return 0x6000 + ev;
+    long cl = rel(v, s.clumpBuf, sizeof s.clumpBuf);
+    if (cl >= 0) return 0x7000 + cl;
+    long as = rel(v, s.assocGroups, sizeof s.assocGroups);
+    if (as >= 0) return 0x8000 + as;
+    long gr = rel(v, s.groupBuf, sizeof s.groupBuf);
+    if (gr >= 0) return 0x9000 + gr;
+    return 0x7FFF; // heap/other, both sides must agree on class
+}
+
+
+// True when [p, p+n) is mapped (wave 8); guards the heap-lane
+// compare against wild addresses formed by scalar field
+// pairs. Wave 11/12 lacked this guard: expectNorm memcpy'd
+// any ptr-like lane pair, so a wild lane crashed the compare
+// itself and was recorded as a body crash (triage r12).
+bool mapped(const void* p, size_t n) {
+    static const long page = sysconf(_SC_PAGESIZE);
+    const uintptr_t a =
+        static_cast<uintptr_t>(untag(reinterpret_cast<uint64_t>(p)));
+    const uintptr_t start = a & ~static_cast<uintptr_t>(page - 1);
+    const uintptr_t end = (a + n + page - 1) &
+                          ~static_cast<uintptr_t>(page - 1);
+    unsigned char vec[8] = {};
+    if ((end - start) / page > sizeof vec) return false;
+    return mincore(reinterpret_cast<void*>(start),
+                   end - start, vec) == 0;
+}
+
+// Compare buffers with pointer-lane normalisation (wave 8).
+void expectNorm(dt::Ctx& c, const unsigned char* obuf,
+                const unsigned char* rbuf, size_t n, Guards& g,
+                const void* fnO, const void* fnR, int patSeed,
+                const char* what) {
+    static unsigned char ob[0x14000], rb[0x14000];
+    std::memcpy(ob, obuf, n);
+    std::memcpy(rb, rbuf, n);
+    if (patSeed >= 0) {
+        for (size_t i = 0; i < n; ++i) {
+            unsigned char pat = static_cast<unsigned char>(
+                patSeed + i * 37 + (i >> 3));
+            if (ob[i] == pat) rb[i] = pat;
+        }
+    }
+    const uint64_t fo = reinterpret_cast<uint64_t>(fnO);
+    const uint64_t fr = reinterpret_cast<uint64_t>(fnR);
+    auto relOff = [](uint64_t p, const void* base, size_t size) -> long {
+        const uint64_t b = reinterpret_cast<uint64_t>(base);
+        return p >= b && p < b + size ? static_cast<long>(p - b) : -1;
+    };
+    for (size_t off = 0; off + 8 <= n; off += 8) {
+        const uint64_t a = untag(get<uint64_t>(ob, off));
+        const uint64_t b = untag(get<uint64_t>(rb, off));
+        if (a == b) continue;
+        if (off == 0) { // vtable lane
+            put<uint64_t>(ob, off, 0xB000);
+            put<uint64_t>(rb, off, 0xB000);
+            continue;
+        }
+        if (!ptrLike(a) || !ptrLike(b)) continue;
+        long pa = -1, pb = -1;
+        auto tryPool = [&](auto& poolO, auto& poolR) {
+            if (pa >= 0) return;
+            pa = poolO.offsetOf(a);
+            pb = poolR.offsetOf(b);
+            if (pa < 0) pb = -1;
+        };
+        tryPool(g.o.task, g.r.task);
+        tryPool(g.o.alloc, g.r.alloc);
+        tryPool(g.o.point, g.r.point);
+        tryPool(g.o.node, g.r.node);
+        tryPool(g.o.patrol, g.r.patrol);
+        auto tryBuf = [&](const void* baseO, const void* baseR,
+                          size_t size, long tag) {
+            if (pa >= 0) return;
+            long oa = relOff(a, baseO, size);
+            long ob2 = relOff(b, baseR, size);
+            if (oa >= 0 && ob2 >= 0) { pa = tag + oa; pb = tag + ob2; }
+        };
+        tryBuf(g.o.entBuf, g.r.entBuf, sizeof g.o.entBuf, 0x10000);
+        tryBuf(g.o.pedBuf, g.r.pedBuf, sizeof g.o.pedBuf, 0x20000);
+        tryBuf(g.o.objBuf, g.r.objBuf, sizeof g.o.objBuf, 0x30000);
+        tryBuf(g.o.subBuf, g.r.subBuf, sizeof g.o.subBuf, 0x40000);
+        tryBuf(g.o.intelBuf, g.r.intelBuf, sizeof g.o.intelBuf, 0x50000);
+        tryBuf(g.o.auxBuf, g.r.auxBuf, sizeof g.o.auxBuf, 0x60000);
+        tryBuf(g.o.matBuf, g.r.matBuf, sizeof g.o.matBuf, 0x70000);
+        tryBuf(g.o.nodes, g.r.nodes, sizeof g.o.nodes, 0x80000);
+        tryBuf(g.o.eventBuf, g.r.eventBuf, sizeof g.o.eventBuf, 0x90000);
+        tryBuf(g.o.clumpBuf, g.r.clumpBuf, sizeof g.o.clumpBuf, 0xA0000);
+        tryBuf(g.o.assocGroups, g.r.assocGroups,
+               sizeof g.o.assocGroups, 0xB0000);
+        tryBuf(g.o.groupBuf, g.r.groupBuf, sizeof g.o.groupBuf, 0xC0000);
+        if (pa >= 0 && pa == pb) {
+            put<uint64_t>(ob, off, 0xB001);
+            put<uint64_t>(rb, off, 0xB001);
+            continue;
+        }
+        const bool nearO = a > fo - 0x8000000 && a < fo + 0x8000000;
+        const bool nearR = b > fr - 0x8000000 && b < fr + 0x8000000;
+        if (nearO && nearR) { // vtable / function lane
+            put<uint64_t>(ob, off, 0xB002);
+            put<uint64_t>(rb, off, 0xB002);
+        } else if (!(nearO && nearR) && pa < 0 && pb < 0 &&
+                   mapped(reinterpret_cast<const void*>(a), 0x1C) &&
+                   mapped(reinterpret_cast<const void*>(b), 0x1C)) {
+            // Heap pointee (clone/string): compare head with
+            // its vtable lane masked (wave 8).
+            unsigned char ha[0x1C], hb[0x1C];
+            std::memcpy(ha, reinterpret_cast<const void*>(a), sizeof ha);
+            std::memcpy(hb, reinterpret_cast<const void*>(b), sizeof hb);
+            std::memset(ha, 0, 8);
+            std::memset(hb, 0, 8);
+            c.expectMem(ha, hb, sizeof ha, what);
+            put<uint64_t>(ob, off, 0xB003);
+            put<uint64_t>(rb, off, 0xB003);
+        } else if (!(nearO && nearR) && pa < 0 && pb < 0 &&
+                   (a > b ? a - b < 0x100000 : b - a < 0x100000)) {
+            // Same-arena heap lane whose pointee head could
+            // not be read (wave 8 triage r11): mask without
+            // dereferencing. Wild scalar-pair lanes differ by
+            // far more and still fail raw -- as a recorded
+            // failure, not a compare crash.
+            put<uint64_t>(ob, off, 0xB004);
+            put<uint64_t>(rb, off, 0xB004);
+        }
+    }
+    c.expectMem(ob, rb, n, what);
+}
+
+void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
+                     const void* fnR, int iter, const char* what,
+                     int win) {
+    char tag[560];
+    auto tagged = [&](const char* buf) {
+        std::snprintf(tag, sizeof tag, "%s [%s]", what, buf);
+        return tag;
+    };
+    expectNorm(c, g.o.objBuf, g.r.objBuf, win, g, fnO, fnR, -1, tagged("self"));
+    expectNorm(c, g.o.groupBuf, g.r.groupBuf, sizeof g.o.groupBuf,
+               g, fnO, fnR, -1, tagged("group"));
+    expectNorm(c, g.o.globSnap, g.r.globSnap, g.globBytes, g, fnO,
+               fnR, -1, tagged("glob"));
+    expectNorm(c, g.o.subBuf, g.r.subBuf, 0xA8, g, fnO, fnR, -1, tagged("sub"));
+    expectNorm(c, g.o.pedBuf, g.r.pedBuf, sizeof g.o.pedBuf, g, fnO,
+               fnR, -1, tagged("ped"));
+    expectNorm(c, g.o.entBuf, g.r.entBuf, 0x1000, g, fnO, fnR, -1, tagged("ent"));
+    expectNorm(c, g.o.intelBuf, g.r.intelBuf, sizeof g.o.intelBuf, g,
+               fnO, fnR, -1, tagged("intel"));
+    expectNorm(c, g.o.auxBuf, g.r.auxBuf, sizeof g.o.auxBuf, g, fnO,
+               fnR, -1, tagged("aux"));
+    expectNorm(c, g.o.matBuf, g.r.matBuf, sizeof g.o.matBuf, g, fnO,
+               fnR, -1, tagged("mat"));
+    expectNorm(c, g.o.eventBuf, g.r.eventBuf, sizeof g.o.eventBuf, g,
+               fnO, fnR, -1, tagged("event"));
+    expectNorm(c, g.o.clumpBuf, g.r.clumpBuf, sizeof g.o.clumpBuf, g,
+               fnO, fnR, -1, tagged("clump"));
+    expectNorm(c, g.o.assocGroups, g.r.assocGroups,
+               sizeof g.o.assocGroups, g, fnO, fnR, -1, tagged("assoc"));
+    expectNorm(c, g.o.task.storage, g.r.task.storage,
+               sizeof g.o.task.storage, g, fnO, fnR, 0x33 + iter, what);
+    expectNorm(c, g.o.alloc.storage, g.r.alloc.storage,
+               sizeof g.o.alloc.storage, g, fnO, fnR, 0x41 + iter, what);
+    expectNorm(c, g.o.point.storage, g.r.point.storage,
+               sizeof g.o.point.storage, g, fnO, fnR, 0x31, what);
+    expectNorm(c, g.o.node.storage, g.r.node.storage,
+               sizeof g.o.node.storage, g, fnO, fnR, 0x47, what);
+    expectNorm(c, g.o.patrol.storage, g.r.patrol.storage,
+               sizeof g.o.patrol.storage, g, fnO, fnR, 0x59, what);
+    c.expectMem(g.o.task.flags, g.r.task.flags, sizeof g.o.task.flags, what);
+    c.expectMem(g.o.alloc.flags, g.r.alloc.flags, sizeof g.o.alloc.flags, what);
+    c.expectMem(g.o.point.flags, g.r.point.flags, sizeof g.o.point.flags, what);
+    c.expectMem(g.o.node.flags, g.r.node.flags, sizeof g.o.node.flags, what);
+    c.expectMem(g.o.patrol.flags, g.r.patrol.flags, sizeof g.o.patrol.flags, what);
+    c.expectEq<int>(g.o.task.pool.freeIndex, g.r.task.pool.freeIndex, what);
+    c.expectEq<int>(g.o.alloc.pool.freeIndex, g.r.alloc.pool.freeIndex, what);
+    c.expectEq<int>(g.o.point.pool.freeIndex, g.r.point.pool.freeIndex, what);
+    c.expectEq<int>(g.o.node.pool.freeIndex, g.r.node.pool.freeIndex, what);
+    c.expectEq<int>(g.o.patrol.pool.freeIndex, g.r.patrol.pool.freeIndex, what);
+    for (int i = 0; i < 12; ++i) {
+        c.expectMem(g.o.sharedFlags[i], g.r.sharedFlags[i], 64, what);
+        c.expectEq<int>(g.o.shared[i].freeIndex, g.r.shared[i].freeIndex,
+                        what);
+    }
+    long nextO[64], nextR[64], refO[64], refR[64];
+    for (int i = 0; i < 64; ++i) {
+        nextO[i] = ptrClass(g.o, g.o.nodes[i].next);
+        nextR[i] = ptrClass(g.r, g.r.nodes[i].next);
+        refO[i] = ptrClass(g.o, g.o.nodes[i].ref);
+        refR[i] = ptrClass(g.r, g.r.nodes[i].ref);
+    }
+    c.expectMem(nextO, nextR, sizeof nextO, what);
+    c.expectMem(refO, refR, sizeof refO, what);
+}
+
+void expectRecEq(dt::Ctx& c, Guards& g, const Rec& o, const Rec& r,
+                 const char* what) {
+    bool ok = o.d0 == r.d0 && o.clone == r.clone && o.type == r.type &&
+              o.sub == r.sub && o.simple == r.simple &&
+              o.stop == r.stop && o.abort == r.abort && o.ser == r.ser &&
+              o.setsub == r.setsub && o.createNext == r.createNext &&
+              o.createFirst == r.createFirst && o.control == r.control &&
+              o.abortPrio == r.abortPrio &&
+              o.abortPedNull == r.abortPedNull &&
+              o.abortEventNull == r.abortEventNull;
+    for (int i = 0; i < 8 && ok; ++i)
+        ok = ptrClass(g.o, o.d0Seq[i]) == ptrClass(g.r, r.d0Seq[i]) &&
+             ptrClass(g.o, o.stopSeq[i]) == ptrClass(g.r, r.stopSeq[i]);
+    c.check(ok, what);
+}
+
+// flags: 1 = static (no self), 2 = ctor, 16 = void
+// return (ctor/void: return register not compared),
+// bits 2-3 = return kind (0 int/ptr, 1 float,
+// 2 CVector). selfKind: 0 ped-like, 1 intelligence,
+// 2 group intelligence, 3 none (static); win = self
+// compare window (class size). kinds: one char per
+// explicit argument -- p ped, e entity/vehicle/object,
+// t task/allocator (recording subtask), n event,
+// i intelligence, g ped group, A anim association (aux),
+// a aux object, l empty list (aux), x vector ref (aux
+// slot), y int/bool ref (aux slot), z float ref (aux
+// slot), c col point (aux), d node address (aux),
+// r route (aux), s string, P ped** lane, E entity**
+// lane, m matrix, q task pair (aux), k clump,
+// o pool slot 0 (operator delete), I small int, B bool,
+// F float, V CVector by value, W CVector2D by value,
+// T attractor, S SArray, M membership, U effect*& lane,
+// Y palette buffer, K RW double-ptr lane, h clothes desc,
+// D decision/array, Q decision maker, f anim frame,
+// v void* data, O oct-tree pool slot.
+struct Entry { const char* sym; const char* vtable;
+               const char* kinds; int flags; int selfKind;
+               int win; };
+struct Vec { float x, y, z; };
+using FnI = void* (*)(void*, void*, void*, void*, void*, void*,
+                      void*, void*, void*, void*, void*, void*,
+                      float, float, float, float, float, float,
+                      float, float, float, float, float, float);
+using FnF = float (*)(void*, void*, void*, void*, void*, void*,
+                      void*, void*, void*, void*, void*, void*,
+                      float, float, float, float, float, float,
+                      float, float, float, float, float, float);
+using FnV = Vec (*)(void*, void*, void*, void*, void*, void*,
+                    void*, void*, void*, void*, void*, void*,
+                    float, float, float, float, float, float,
+                    float, float, float, float, float, float);
+
+// mode (triage r12): 0 base fixture, 1 enriched fixture
+// (enrichSide) -- variant _v for crash-case entries.
+void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
+              int mode = 0) {
+    void* fnO = c.origFn(e.sym);
+    void* fnR = c.revFn(e.sym);
+    if (!fnO || !fnR) { c.check(false, e.sym); return; }
+    void* ovt = e.vtable[0] ? c.origFn(e.vtable) : nullptr;
+    void* rvt = e.vtable[0] ? c.revFn(e.vtable) : nullptr;
+    static const int kSmall[4] = {0, 1, 2, 1};
+    for (int iter = 0; iter < 4; ++iter) {
+        void* retO = nullptr;
+        void* retR = nullptr;
+        float fretO = 0, fretR = 0;
+        Vec vretO{}, vretR{};
+        Rec recO, recR;
+        for (int side = 0; side < 2; ++side) {
+            const bool origSide = side == 0;
+            Side& s = origSide ? g.o : g.r;
+            g.resetSide(origSide, iter, e.selfKind);
+            if (mode == 1) enrichSide(s, iter);
+            void* vt = origSide ? ovt : rvt;
+            if (e.vtable[0]) // polymorphic self: real vtable
+                put<void*>(s.objBuf, 0,
+                           vt ? static_cast<unsigned char*>(vt) + 0x10
+                              : static_cast<void*>(g_genericVtable));
+            put<void*>(s.subBuf, 0x08, s.subBuf); // parent chain
+            void* xa[12] = {};
+            float sa[12] = {};
+            int xi = 0, si = 0;
+            if (!(e.flags & 1)) xa[xi++] = s.objBuf;
+            for (int j = 0; e.kinds[j]; ++j) {
+                const char k = e.kinds[j];
+                void* slot = s.auxBuf + 0x200 + (j & 7) * 0x40;
+                switch (k) {
+                case 'p': xa[xi++] = s.pedBuf; break;
+                case 'e': xa[xi++] = s.entBuf; break;
+                case 't': xa[xi++] = s.subBuf; break;
+                case 'n': xa[xi++] = s.eventBuf; break;
+                case 'i': xa[xi++] = s.intelBuf; break;
+                case 'g': xa[xi++] = s.groupBuf; break;
+                case 'A': xa[xi++] = s.auxBuf; break;
+                case 'a': xa[xi++] = s.auxBuf + 0xC00; break;
+                case 'q': xa[xi++] = s.auxBuf + 0xD00; break;
+                case 'k': xa[xi++] = s.clumpBuf; break;
+                case 'o': xa[xi++] = s.entBuf; break;
+                case 'O': xa[xi++] = s.auxBuf + 0x3800; break;
+                case 'T': xa[xi++] = s.auxBuf + 0x3100; break;
+                case 'S': xa[xi++] = s.auxBuf + 0x3000; break;
+                case 'M': xa[xi++] = s.auxBuf + 0x3200; break;
+                case 'U': xa[xi++] = s.auxBuf + 0x600; break;
+                case 'Y': xa[xi++] = s.auxBuf + 0x2000; break;
+                case 'K': xa[xi++] = s.auxBuf + 0x3500; break;
+                case 'h': xa[xi++] = s.auxBuf + 0xC80; break;
+                case 'D': xa[xi++] = s.auxBuf + 0x3300; break;
+                case 'Q': xa[xi++] = s.objBuf + 0x8000; break;
+                case 'f': xa[xi++] = s.auxBuf + 0x800; break;
+                case 'v': xa[xi++] = s.auxBuf + 0x3400; break;
+                case 'l': xa[xi++] = s.auxBuf + 0x500; break;
+                case 'x': xa[xi++] = slot; break;
+                case 'y': xa[xi++] = static_cast<unsigned char*>(slot) + 0x10; break;
+                case 'z': xa[xi++] = static_cast<unsigned char*>(slot) + 0x18; break;
+                case 'c': xa[xi++] = s.auxBuf + 0x100; break;
+                case 'd': xa[xi++] = s.auxBuf + 0x180; break;
+                case 'r': xa[xi++] = s.auxBuf + 0x480; break;
+                case 's': xa[xi++] = s.auxBuf + 0x700; break;
+                case 'P': xa[xi++] = s.auxBuf + 0x600 + (j & 7) * 8; break;
+                case 'E': xa[xi++] = s.auxBuf + 0x640 + (j & 7) * 8; break;
+                case 'm': xa[xi++] = s.matBuf; break;
+                case 'I': xa[xi++] = reinterpret_cast<void*>(
+                              static_cast<uintptr_t>(kSmall[(iter + j) & 3]));
+                          break;
+                case 'B': xa[xi++] = reinterpret_cast<void*>(
+                              static_cast<uintptr_t>((iter + j) & 1));
+                          break;
+                case 'F': sa[si++] = 0.5f + 0.25f * (iter + j); break;
+                case 'V':
+                    sa[si++] = 10.0f + iter + j;
+                    sa[si++] = 20.0f + j;
+                    sa[si++] = 3.0f;
+                    break;
+                case 'W':
+                    sa[si++] = 10.0f + iter + j;
+                    sa[si++] = 20.0f + j;
+                    break;
+                default: xa[xi++] = s.auxBuf; break;
+                }
+            }
+            g_rec.reset();
+            void* fn = origSide ? fnO : fnR;
+            const int retKind = (e.flags >> 2) & 3;
+            if (retKind == 1) {
+                const float v = reinterpret_cast<FnF>(fn)(
+                    xa[0], xa[1], xa[2], xa[3], xa[4], xa[5], xa[6],
+                    xa[7], xa[8], xa[9], xa[10], xa[11], sa[0], sa[1],
+                    sa[2], sa[3], sa[4], sa[5], sa[6], sa[7], sa[8],
+                    sa[9], sa[10], sa[11]);
+                if (origSide) fretO = v; else fretR = v;
+            } else if (retKind == 2) {
+                const Vec v = reinterpret_cast<FnV>(fn)(
+                    xa[0], xa[1], xa[2], xa[3], xa[4], xa[5], xa[6],
+                    xa[7], xa[8], xa[9], xa[10], xa[11], sa[0], sa[1],
+                    sa[2], sa[3], sa[4], sa[5], sa[6], sa[7], sa[8],
+                    sa[9], sa[10], sa[11]);
+                if (origSide) vretO = v; else vretR = v;
+            } else {
+                void* v = reinterpret_cast<FnI>(fn)(
+                    xa[0], xa[1], xa[2], xa[3], xa[4], xa[5], xa[6],
+                    xa[7], xa[8], xa[9], xa[10], xa[11], sa[0], sa[1],
+                    sa[2], sa[3], sa[4], sa[5], sa[6], sa[7], sa[8],
+                    sa[9], sa[10], sa[11]);
+                if (origSide) retO = v; else retR = v;
+            }
+            g.snapshotGlobals(origSide);
+            if (origSide) recO = g_rec; else recR = g_rec;
+        }
+        if (!(e.flags & 18)) { // ctor / void: no return compare
+            const int retKind = (e.flags >> 2) & 3;
+            if (retKind == 1) {
+                c.expectF32(fretO, fretR, e.sym);
+            } else if (retKind == 2) {
+                c.expectF32(vretO.x, vretR.x, e.sym);
+                c.expectF32(vretO.y, vretR.y, e.sym);
+                c.expectF32(vretO.z, vretR.z, e.sym);
+            } else {
+                c.expectEq<long>(ptrClass(g.o, retO),
+                                 ptrClass(g.r, retR), e.sym);
+            }
+        }
+        expectRecEq(c, g, recO, recR, e.sym);
+        expectSideState(c, g, fnO, fnR, iter, e.sym, e.win);
+    }
+}
+
+const Entry kEntries[] = {
+    {"_Z23GetClothesModelFromNamePKc", "", "s", 1, 3, 0xa8}, // GetClothesModelFromName(char const*)
+    {"_Z22GetPedAttractorManagerv", "", "", 1, 3, 0xa8}, // GetPedAttractorManager()
+    {"_Z16GetTouchDistancebfff7CVectorS_Pf", "", "BFFFVVz", 1, 3, 0xa8}, // GetTouchDistance(bool, float, float, float, CVector, CVector, float*)
+    {"_Z17IsPedPointerValidP4CPed", "", "p", 1, 3, 0xa8}, // IsPedPointerValid(CPed*)
+    {"_Z21LOSBlockedBetweenPedsP7CEntityS0_", "", "ee", 1, 3, 0xa8}, // LOSBlockedBetweenPeds(CEntity*, CEntity*)
+    {"_Z33PlayRandomAnimationsFromAnimBlockP4CPed12AssocGroupIdji", "", "pIII", 17, 3, 0xa8}, // PlayRandomAnimationsFromAnimBlock(CPed*, AssocGroupId, unsigned int, int)
+    {"_Z29RecurseFrameChildrenToCloneCBP7RwFramePv", "", "kv", 1, 3, 0xa8}, // RecurseFrameChildrenToCloneCB(RwFrame*, void*)
+    {"_Z32RecurseFrameChildrenVisibilityCBP7RwFramePv", "", "kv", 1, 3, 0xa8}, // RecurseFrameChildrenVisibilityCB(RwFrame*, void*)
+    {"_Z17ResolveClothesIDsv", "", "", 17, 3, 0xa8}, // ResolveClothesIDs()
+    {"_Z10SetFatStatf", "", "F", 17, 3, 0xa8}, // SetFatStat(float)
+    {"_Z13SetMuscleStatf", "", "F", 17, 3, 0xa8}, // SetMuscleStat(float)
+    {"_ZN17CAttractorScanner9AddEffectEP9C2dEffectP7CEntityRK4CPed", "", "aep", 16, 5, 0xe8}, // CAttractorScanner::AddEffect(C2dEffect*, CEntity*, CPed const&)
+    {"_ZN17CAttractorScanner5ClearEv", "", "", 16, 5, 0xe8}, // CAttractorScanner::Clear()
+    {"_ZN17CAttractorScanner25GetClosestAttractorOfTypeERK7CVectorfiiPKcbPK9C2dEffectRPS5_RP7CEntity", "", "xFIIsBaUE", 1, 3, 0xa8}, // CAttractorScanner::GetClosestAttractorOfType(CVector const&, float, int, int, char const*, bool, C2dEffect const*, C2dEffect*&, CEntity*&)
+    {"_ZNK17CAttractorScanner26GetNearestAttractorInRangeERP9C2dEffectRP7CEntity", "", "UE", 16, 5, 0xe8}, // CAttractorScanner::GetNearestAttractorInRange(C2dEffect*&, CEntity*&) const
+    {"_ZN17CAttractorScanner30GetNearestPedNotUsingAttractorERK9C2dEffect", "", "a", 1, 3, 0xa8}, // CAttractorScanner::GetNearestPedNotUsingAttractor(C2dEffect const&)
+    {"_ZN12CCivilianPedC1E8ePedTypej", "_ZTV12CCivilianPed", "II", 18, 0, 0x988}, // CCivilianPed::CCivilianPed(ePedType, unsigned int)
+    {"_ZN12CCivilianPedC2E8ePedTypej", "_ZTV12CCivilianPed", "II", 18, 0, 0x988}, // CCivilianPed::CCivilianPed(ePedType, unsigned int)
+    {"_ZN12CCivilianPedD1Ev", "_ZTV12CCivilianPed", "", 16, 0, 0x988}, // CCivilianPed::~CCivilianPed()
+    {"_ZN12CCivilianPedD2Ev", "_ZTV12CCivilianPed", "", 16, 0, 0x988}, // CCivilianPed::~CCivilianPed()
+    {"_ZN7CCopPed17AddCriminalToKillEP4CPed", "_ZTV7CCopPed", "p", 0, 0, 0x9c8}, // CCopPed::AddCriminalToKill(CPed*)
+    {"_ZN7CCopPedC1E8eCopType", "_ZTV7CCopPed", "I", 18, 0, 0x9c8}, // CCopPed::CCopPed(eCopType)
+    {"_ZN7CCopPedC2E8eCopType", "_ZTV7CCopPed", "I", 18, 0, 0x9c8}, // CCopPed::CCopPed(eCopType)
+    {"_ZN7CCopPed20ClearCriminalsToKillEv", "_ZTV7CCopPed", "", 16, 0, 0x9c8}, // CCopPed::ClearCriminalsToKill()
+    {"_ZN7CCopPed20RemoveCriminalToKillEP4CPedi", "_ZTV7CCopPed", "pI", 16, 0, 0x9c8}, // CCopPed::RemoveCriminalToKill(CPed*, int)
+    {"_ZN7CCopPed10SetPartnerEPS_", "_ZTV7CCopPed", "p", 16, 0, 0x9c8}, // CCopPed::SetPartner(CCopPed*)
+    {"_ZN7CCopPedD1Ev", "_ZTV7CCopPed", "", 16, 0, 0x9c8}, // CCopPed::~CCopPed()
+    {"_ZN7CCopPedD2Ev", "_ZTV7CCopPed", "", 16, 0, 0x9c8}, // CCopPed::~CCopPed()
+    {"_ZN9CDecision3AddEiPfPi", "", "Izy", 16, 12, 0x40}, // CDecision::Add(int, float*, int*)
+    {"_ZN9CDecision4FromERKS_", "", "D", 16, 12, 0x40}, // CDecision::From(CDecision const&)
+    {"_ZNK9CDecision12MakeDecisionEibiiiiRsS0_", "", "IBIIIIyy", 16, 12, 0x40}, // CDecision::MakeDecision(int, bool, int, int, int, int, short&, short&) const
+    {"_ZN9CDecision3SetEPiPA4_fPA2_iPA6_f", "", "yDDD", 16, 12, 0x40}, // CDecision::Set(int*, float (*) [4], int (*) [2], float (*) [6])
+    {"_ZN9CDecision10SetDefaultEv", "", "", 16, 12, 0x40}, // CDecision::SetDefault()
+    {"_ZN9CDecisionaSERKS_", "", "D", 0, 12, 0x40}, // CDecision::operator=(CDecision const&)
+    {"_ZN19CDecisionMakerTypes16AddDecisionMakerERK14CDecisionMakerhhi", "", "QIII", 0, 7, 0xf1c0}, // CDecisionMakerTypes::AddDecisionMaker(CDecisionMaker const&, unsigned char, unsigned char, int)
+    {"_ZN19CDecisionMakerTypes16AddEventResponseEiiiPfPi", "", "IIIzy", 16, 7, 0xf1c0}, // CDecisionMakerTypes::AddEventResponse(int, int, int, float*, int*)
+    {"_ZN19CDecisionMakerTypes17CopyDecisionMakerEiih", "", "III", 0, 7, 0xf1c0}, // CDecisionMakerTypes::CopyDecisionMaker(int, int, unsigned char)
+    {"_ZN19CDecisionMakerTypes31FlushDecisionMakerEventResponseEii", "", "II", 16, 7, 0xf1c0}, // CDecisionMakerTypes::FlushDecisionMakerEventResponse(int, int)
+    {"_ZNK19CDecisionMakerTypes11HasResponseERK4CPedPKii", "", "pyI", 0, 7, 0xf1c0}, // CDecisionMakerTypes::HasResponse(CPed const&, int const*, int) const
+    {"_ZN19CDecisionMakerTypes16LoadEventIndicesEv", "", "", 16, 7, 0xf1c0}, // CDecisionMakerTypes::LoadEventIndices()
+    {"_ZNK19CDecisionMakerTypes12MakeDecisionERK4CPediibiiiibRsS3_", "", "pIIBIIIIByy", 16, 7, 0xf1c0}, // CDecisionMakerTypes::MakeDecision(CPed const&, int, int, bool, int, int, int, int, bool, short&, short&) const
+    {"_ZNK19CDecisionMakerTypes12MakeDecisionERK9CPedGroupiibiiii", "", "gIIBIIII", 0, 7, 0xf1c0}, // CDecisionMakerTypes::MakeDecision(CPedGroup const&, int, int, bool, int, int, int, int) const
+    {"_ZN19CDecisionMakerTypes19RemoveDecisionMakerEi", "", "I", 16, 7, 0xf1c0}, // CDecisionMakerTypes::RemoveDecisionMaker(int)
+    {"_ZN29CDecisionMakerTypesFileLoader12GetGrpDMNameEiPc", "", "Iy", 17, 3, 0xa8}, // CDecisionMakerTypesFileLoader::GetGrpDMName(int, char*)
+    {"_ZN29CDecisionMakerTypesFileLoader12GetPedDMNameEiPc", "", "Iy", 17, 3, 0xa8}, // CDecisionMakerTypesFileLoader::GetPedDMName(int, char*)
+    {"_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKcR14CDecisionMaker", "", "sQ", 1, 3, 0xa8}, // CDecisionMakerTypesFileLoader::LoadDecisionMaker(char const*, CDecisionMaker&)
+    {"_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKchhi", "", "sIII", 1, 3, 0xa8}, // CDecisionMakerTypesFileLoader::LoadDecisionMaker(char const*, unsigned char, unsigned char, int)
+    {"_ZN29CDecisionMakerTypesFileLoader7ReStartEv", "", "", 17, 3, 0xa8}, // CDecisionMakerTypesFileLoader::ReStart()
+    {"_ZN29CDecisionMakerTypesFileLoader19UnloadDecisionMakerEi", "", "I", 17, 3, 0xa8}, // CDecisionMakerTypesFileLoader::UnloadDecisionMaker(int)
+    {"_ZNK15CDecisionSimple12MakeDecisionEiRsRi", "", "Iyy", 16, 12, 0x38}, // CDecisionSimple::MakeDecision(int, short&, int&) const
+    {"_ZN15CDecisionSimple3SetEPiPhi", "", "yYI", 16, 12, 0x38}, // CDecisionSimple::Set(int*, unsigned char*, int)
+    {"_ZN15CDecisionSimple10SetDefaultEv", "", "", 16, 12, 0x38}, // CDecisionSimple::SetDefault()
+    {"_ZN13CEmergencyPedC1Ejj", "_ZTV13CEmergencyPed", "II", 18, 0, 0x988}, // CEmergencyPed::CEmergencyPed(unsigned int, unsigned int)
+    {"_ZN13CEmergencyPedC2Ejj", "_ZTV13CEmergencyPed", "II", 18, 0, 0x988}, // CEmergencyPed::CEmergencyPed(unsigned int, unsigned int)
+    {"_ZN13CEmergencyPed7InRangeEP4CPed", "_ZTV13CEmergencyPed", "p", 0, 0, 0x988}, // CEmergencyPed::InRange(CPed*)
+    {"_ZN14CEntityScanner5ClearEv", "", "", 16, 5, 0x98}, // CEntityScanner::Clear()
+    {"_ZN13CEventScannerC1Ev", "", "", 18, 5, 0x130}, // CEventScanner::CEventScanner()
+    {"_ZN13CEventScannerC2Ev", "", "", 18, 5, 0x130}, // CEventScanner::CEventScanner()
+    {"_ZN13CEventScanner5ClearEv", "", "", 16, 5, 0x130}, // CEventScanner::Clear()
+    {"_ZN13CEventScannerD2Ev", "", "", 16, 5, 0x130}, // CEventScanner::~CEventScanner()
+    {"_ZN6CGangs18ChooseGangPedModelEs", "", "I", 1, 3, 0xa8}, // CGangs::ChooseGangPedModel(short)
+    {"_ZN18CInterestingEvents3AddENS_5ETypeEP7CEntity", "", "Ie", 16, 8, 0x178}, // CInterestingEvents::Add(CInterestingEvents::EType, CEntity*)
+    {"_ZN18CInterestingEventsC1Ev", "", "", 18, 8, 0x178}, // CInterestingEvents::CInterestingEvents()
+    {"_ZN18CInterestingEventsC2Ev", "", "", 18, 8, 0x178}, // CInterestingEvents::CInterestingEvents()
+    {"_ZN18CInterestingEvents19GetInterestingEventEv", "", "", 0, 8, 0x178}, // CInterestingEvents::GetInterestingEvent()
+    {"_ZN18CInterestingEvents15InvalidateEventEPK17TInterestingEvent", "", "a", 16, 8, 0x178}, // CInterestingEvents::InvalidateEvent(TInterestingEvent const*)
+    {"_ZN18CInterestingEvents26InvalidateNonVisibleEventsEv", "", "", 16, 8, 0x178}, // CInterestingEvents::InvalidateNonVisibleEvents()
+    {"_ZN18CInterestingEventsD1Ev", "", "", 16, 8, 0x178}, // CInterestingEvents::~CInterestingEvents()
+    {"_ZN18CInterestingEventsD2Ev", "", "", 16, 8, 0x178}, // CInterestingEvents::~CInterestingEvents()
+    {"_ZN15CLoadedCarGroup18PickLeastUsedModelEi", "", "I", 0, 11, 0x30}, // CLoadedCarGroup::PickLeastUsedModel(int)
+    {"_ZN15CLoadedCarGroup13PickRandomCarEbb", "", "BB", 0, 11, 0x30}, // CLoadedCarGroup::PickRandomCar(bool, bool)
+    {"_ZN15CLoadedCarGroup16SortBasedOnUsageEv", "", "", 16, 11, 0x30}, // CLoadedCarGroup::SortBasedOnUsage()
+    {"_ZN8COctTree11FillPaletteEPh", "_ZTV8COctTree", "Y", 16, 10, 0x30}, // COctTree::FillPalette(unsigned char*)
+    {"_ZN8COctTree17FindNearestColourEhhh", "_ZTV8COctTree", "III", 0, 10, 0x30}, // COctTree::FindNearestColour(unsigned char, unsigned char, unsigned char)
+    {"_ZN8COctTree8InitPoolEPvi", "", "OI", 17, 3, 0xa8}, // COctTree::InitPool(void*, int)
+    {"_ZN8COctTree10InsertTreeEhhh", "_ZTV8COctTree", "III", 0, 10, 0x30}, // COctTree::InsertTree(unsigned char, unsigned char, unsigned char)
+    {"_ZN8COctTree10ReduceTreeEv", "_ZTV8COctTree", "", 16, 10, 0x30}, // COctTree::ReduceTree()
+    {"_ZN8COctTree14RemoveChildrenEv", "_ZTV8COctTree", "", 16, 10, 0x30}, // COctTree::RemoveChildren()
+    {"_ZN8COctTree12ShutdownPoolEv", "", "", 17, 3, 0xa8}, // COctTree::ShutdownPool()
+    {"_ZN8COctTree5emptyEv", "_ZTV8COctTree", "", 16, 10, 0x30}, // COctTree::empty()
+    {"_ZN8COctTreenwEm", "", "I", 1, 3, 0xa8}, // COctTree::operator new(unsigned long)
+    {"_ZN8COctTreeD1Ev", "_ZTV8COctTree", "", 16, 10, 0x30}, // COctTree::~COctTree()
+    {"_ZN8COctTreeD2Ev", "_ZTV8COctTree", "", 16, 10, 0x30}, // COctTree::~COctTree()
+    {"_ZN12COctTreeBase11FillPaletteEPh", "_ZTV12COctTreeBase", "Y", 16, 10, 0x38}, // COctTreeBase::FillPalette(unsigned char*)
+    {"_ZN12COctTreeBase4InitEi", "_ZTV12COctTreeBase", "I", 16, 10, 0x38}, // COctTreeBase::Init(int)
+    {"_ZN12COctTreeBase6InsertEhhh", "_ZTV12COctTreeBase", "III", 0, 10, 0x38}, // COctTreeBase::Insert(unsigned char, unsigned char, unsigned char)
+    {"_ZN12COctTreeBase10InsertTreeEhhh", "_ZTV12COctTreeBase", "III", 0, 10, 0x38}, // COctTreeBase::InsertTree(unsigned char, unsigned char, unsigned char)
+    {"_ZN12COctTreeBase14ReduceBranchesEi", "_ZTV12COctTreeBase", "I", 16, 10, 0x38}, // COctTreeBase::ReduceBranches(int)
+    {"_ZN23CPedAcquaintanceScanner20AddAcquaintanceEventERK4CPediPS0_", "", "pIp", 0, 5, 0x10}, // CPedAcquaintanceScanner::AddAcquaintanceEvent(CPed const&, int, CPed*)
+    {"_ZN23CPedAcquaintanceScanner13CanJoinLARiotERK4CPedS2_", "", "pp", 1, 3, 0xa8}, // CPedAcquaintanceScanner::CanJoinLARiot(CPed const&, CPed const&)
+    {"_ZN23CPedAcquaintanceScanner23FindClosestAcquaintanceER4CPediPP7CEntityiRPS0_Ri", "", "pIEIPy", 16, 5, 0x10}, // CPedAcquaintanceScanner::FindClosestAcquaintance(CPed&, int, CEntity**, int, CPed*&, int&)
+    {"_ZNK23CPedAcquaintanceScanner15IsScanPermittedERK4CPed", "", "p", 0, 5, 0x10}, // CPedAcquaintanceScanner::IsScanPermitted(CPed const&) const
+    {"_ZN23CPedAcquaintanceScanner21ScanAcquaintanceTypesERK4CPediiPS0_RS3_Ri", "", "pIIpPy", 0, 5, 0x10}, // CPedAcquaintanceScanner::ScanAcquaintanceTypes(CPed const&, int, int, CPed*, CPed*&, int&)
+    {"_ZN13CPedAttractor13AbortPedTasksEv", "_ZTV13CPedAttractor", "", 16, 4, 0xd0}, // CPedAttractor::AbortPedTasks()
+    {"_ZN13CPedAttractorC2EP9C2dEffectP7CEntityiifffffff", "_ZTV13CPedAttractor", "aeIIFFFFFFF", 18, 4, 0xd0}, // CPedAttractor::CPedAttractor(C2dEffect*, CEntity*, int, int, float, float, float, float, float, float, float)
+    {"_ZNK13CPedAttractor13GetTaskForPedEP4CPed", "_ZTV13CPedAttractor", "p", 0, 4, 0xd0}, // CPedAttractor::GetTaskForPed(CPed*) const
+    {"_ZN13CPedAttractor13SetTaskForPedEP4CPedP5CTask", "_ZTV13CPedAttractor", "pt", 16, 4, 0xd0}, // CPedAttractor::SetTaskForPed(CPed*, CTask*)
+    {"_ZN13CPedAttractordlEPv", "", "o", 17, 3, 0xa8}, // CPedAttractor::operator delete(void*)
+    {"_ZN13CPedAttractornwEm", "", "I", 1, 3, 0xa8}, // CPedAttractor::operator new(unsigned long)
+    {"_ZN13CPedAttractorD2Ev", "_ZTV13CPedAttractor", "", 16, 4, 0xd0}, // CPedAttractor::~CPedAttractor()
+    {"_ZN20CPedAttractorManager23ComputeEffectForwardDirEPK9C2dEffectRK7CMatrixR7CVector", "", "amx", 17, 3, 0xa8}, // CPedAttractorManager::ComputeEffectForwardDir(C2dEffect const*, CMatrix const&, CVector&)
+    {"_ZN20CPedAttractorManager16ComputeEffectPosEPK9C2dEffectRK7CMatrixR7CVector", "", "amx", 17, 3, 0xa8}, // CPedAttractorManager::ComputeEffectPos(C2dEffect const*, CMatrix const&, CVector&)
+    {"_ZN20CPedAttractorManager21ComputeEffectQueueDirEPK9C2dEffectRK7CMatrixR7CVector", "", "amx", 17, 3, 0xa8}, // CPedAttractorManager::ComputeEffectQueueDir(C2dEffect const*, CMatrix const&, CVector&)
+    {"_ZN20CPedAttractorManager19ComputeEffectUseDirEPK9C2dEffectRK7CMatrixR7CVector", "", "amx", 17, 3, 0xa8}, // CPedAttractorManager::ComputeEffectUseDir(C2dEffect const*, CMatrix const&, CVector&)
+    {"_ZNK20CPedAttractorManager23FindAssociatedAttractorEPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE", "", "aeS", 0, 4, 0xa0}, // CPedAttractorManager::FindAssociatedAttractor(C2dEffect const*, CEntity const*, SArray<CPedAttractor*> const&) const
+    {"_ZN20CPedAttractorManager17GetPedUsingEffectEPK9C2dEffectPK7CEntity", "", "ae", 0, 4, 0xa0}, // CPedAttractorManager::GetPedUsingEffect(C2dEffect const*, CEntity const*)
+    {"_ZN20CPedAttractorManager17GetPedUsingEffectEPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE", "", "aeS", 0, 4, 0xa0}, // CPedAttractorManager::GetPedUsingEffect(C2dEffect const*, CEntity const*, SArray<CPedAttractor*> const&)
+    {"_ZNK20CPedAttractorManager20GetRelevantAttractorEPK4CPedPK9C2dEffectPK7CEntity", "", "pae", 0, 4, 0xa0}, // CPedAttractorManager::GetRelevantAttractor(CPed const*, C2dEffect const*, CEntity const*) const
+    {"_ZNK20CPedAttractorManager20GetRelevantAttractorEPK4CPedPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE", "", "paeS", 0, 4, 0xa0}, // CPedAttractorManager::GetRelevantAttractor(CPed const*, C2dEffect const*, CEntity const*, SArray<CPedAttractor*> const&) const
+    {"_ZNK20CPedAttractorManager12HasEmptySlotEPK9C2dEffectPK7CEntity", "", "ae", 0, 4, 0xa0}, // CPedAttractorManager::HasEmptySlot(C2dEffect const*, CEntity const*) const
+    {"_ZN20CPedAttractorManager25HasQueueTailArrivedAtSlotEPK9C2dEffectPK7CEntity", "", "ae", 0, 4, 0xa0}, // CPedAttractorManager::HasQueueTailArrivedAtSlot(C2dEffect const*, CEntity const*)
+    {"_ZN20CPedAttractorManager14IsApproachableEP9C2dEffectRK7CMatrixiP4CPed", "", "amIp", 1, 3, 0xa8}, // CPedAttractorManager::IsApproachable(C2dEffect*, CMatrix const&, int, CPed*)
+    {"_ZNK20CPedAttractorManager15IsPedRegisteredEP4CPedRK6SArrayIP13CPedAttractorE", "", "pS", 0, 4, 0xa0}, // CPedAttractorManager::IsPedRegistered(CPed*, SArray<CPedAttractor*> const&) const
+    {"_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPed", "", "p", 0, 4, 0xa0}, // CPedAttractorManager::IsPedRegisteredWithEffect(CPed*) const
+    {"_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPedPK9C2dEffectPK7CEntity", "", "pae", 0, 4, 0xa0}, // CPedAttractorManager::IsPedRegisteredWithEffect(CPed*, C2dEffect const*, CEntity const*) const
+    {"_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPedPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE", "", "paeS", 0, 4, 0xa0}, // CPedAttractorManager::IsPedRegisteredWithEffect(CPed*, C2dEffect const*, CEntity const*, SArray<CPedAttractor*> const&) const
+    {"_ZNK20CPedAttractorManager12RemoveEffectEPK9C2dEffect", "", "a", 0, 4, 0xa0}, // CPedAttractorManager::RemoveEffect(C2dEffect const*) const
+    {"_ZNK20CPedAttractorManager12RemoveEffectEPK9C2dEffectRK6SArrayIP13CPedAttractorE", "", "aS", 0, 4, 0xa0}, // CPedAttractorManager::RemoveEffect(C2dEffect const*, SArray<CPedAttractor*> const&) const
+    {"_ZN20CPedAttractorManager19RestoreStuffFromMemEv", "", "", 16, 4, 0xa0}, // CPedAttractorManager::RestoreStuffFromMem()
+    {"_ZN20CPedGeometryAnalyser18CanPedJumpObstacleERK4CPedRK7CEntity", "", "pe", 1, 3, 0xa8}, // CPedGeometryAnalyser::CanPedJumpObstacle(CPed const&, CEntity const&)
+    {"_ZN20CPedGeometryAnalyser18CanPedJumpObstacleERK4CPedRK7CEntityRK7CVectorS8_", "", "pexx", 1, 3, 0xa8}, // CPedGeometryAnalyser::CanPedJumpObstacle(CPed const&, CEntity const&, CVector const&, CVector const&)
+    {"_ZN20CPedGeometryAnalyser15CanPedTargetPedER4CPedS1_b", "", "ppB", 1, 3, 0xa8}, // CPedGeometryAnalyser::CanPedTargetPed(CPed&, CPed&, bool)
+    {"_ZN20CPedGeometryAnalyser17CanPedTargetPointERK4CPedRK7CVectorb", "", "pxB", 1, 3, 0xa8}, // CPedGeometryAnalyser::CanPedTargetPoint(CPed const&, CVector const&, bool)
+    {"_ZN20CPedGeometryAnalyser24ComputeBuildingHitPointsERK7CVectorS2_", "", "xx", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeBuildingHitPoints(CVector const&, CVector const&)
+    {"_ZN20CPedGeometryAnalyser18ComputeClearTargetERK4CPedRK7CVectorRS3_", "", "pxx", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeClearTarget(CPed const&, CVector const&, CVector&)
+    {"_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK4CPedR7CEntityR7CVector", "", "pex", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeClosestSurfacePoint(CPed const&, CEntity&, CVector&)
+    {"_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK7CVectorR7CEntityRS0_", "", "xex", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeClosestSurfacePoint(CVector const&, CEntity&, CVector&)
+    {"_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK7CVectorPS1_RS0_", "", "xxx", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeClosestSurfacePoint(CVector const&, CVector const*, CVector&)
+    {"_ZN20CPedGeometryAnalyser30ComputeEntityBoundingBoxCentreEfR7CEntityR7CVector", "", "Fex", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxCentre(float, CEntity&, CVector&)
+    {"_ZN20CPedGeometryAnalyser38ComputeEntityBoundingBoxCentreUncachedEfPK7CVectorRS0_", "", "Fxx", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxCentreUncached(float, CVector const*, CVector&)
+    {"_ZN20CPedGeometryAnalyser41ComputeEntityBoundingBoxCentreUncachedAllEfR7CEntityR7CVector", "", "Fex", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxCentreUncachedAll(float, CEntity&, CVector&)
+    {"_ZN20CPedGeometryAnalyser31ComputeEntityBoundingBoxCornersEfR7CEntityP7CVector", "", "Fex", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxCorners(float, CEntity&, CVector*)
+    {"_ZN20CPedGeometryAnalyser39ComputeEntityBoundingBoxCornersUncachedEfR7CEntityP7CVector", "", "Fex", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(float, CEntity&, CVector*)
+    {"_ZN20CPedGeometryAnalyser30ComputeEntityBoundingBoxPlanesEfR7CEntityP7CVectorPf", "", "Fexz", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanes(float, CEntity&, CVector*, float*)
+    {"_ZN20CPedGeometryAnalyser38ComputeEntityBoundingBoxPlanesUncachedEfPK7CVectorPS0_Pf", "", "Fxxz", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanesUncached(float, CVector const*, CVector*, float*)
+    {"_ZN20CPedGeometryAnalyser41ComputeEntityBoundingBoxPlanesUncachedAllEfR7CEntityP7CVectorPf", "", "Fexz", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanesUncachedAll(float, CEntity&, CVector*, float*)
+    {"_ZN20CPedGeometryAnalyser37ComputeEntityBoundingBoxSegmentPlanesEfR7CEntityP7CVectorPf", "", "Fexz", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxSegmentPlanes(float, CEntity&, CVector*, float*)
+    {"_ZN20CPedGeometryAnalyser45ComputeEntityBoundingBoxSegmentPlanesUncachedEPK7CVectorRS0_PS0_Pf", "", "xxxz", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxSegmentPlanesUncached(CVector const*, CVector&, CVector*, float*)
+    {"_ZN20CPedGeometryAnalyser48ComputeEntityBoundingBoxSegmentPlanesUncachedAllEfR7CEntityP7CVectorPf", "", "Fexz", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingBoxSegmentPlanesUncachedAll(float, CEntity&, CVector*, float*)
+    {"_ZN20CPedGeometryAnalyser27ComputeEntityBoundingSphereERK4CPedR7CEntityR10CColSphere", "", "pec", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityBoundingSphere(CPed const&, CEntity&, CColSphere&)
+    {"_ZN20CPedGeometryAnalyser17ComputeEntityDirsERK7CEntityP7CVector", "", "ex", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityDirs(CEntity const&, CVector*)
+    {"_ZN20CPedGeometryAnalyser20ComputeEntityHitSideERK4CPedR7CEntity", "", "pe", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityHitSide(CPed const&, CEntity&)
+    {"_ZN20CPedGeometryAnalyser20ComputeEntityHitSideERK7CVectorR7CEntity", "", "xe", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityHitSide(CVector const&, CEntity&)
+    {"_ZN20CPedGeometryAnalyser20ComputeEntityHitSideERK7CVectorPS1_PKf", "", "xxz", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeEntityHitSide(CVector const&, CVector const*, float const*)
+    {"_ZN20CPedGeometryAnalyser27ComputeMoveDirToAvoidEntityERK4CPedR7CEntityR7CVector", "", "pex", 17, 3, 0xa8}, // CPedGeometryAnalyser::ComputeMoveDirToAvoidEntity(CPed const&, CEntity&, CVector&)
+    {"_ZN20CPedGeometryAnalyser17ComputePedHitSideERK4CPedRK9CPhysical", "", "pe", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputePedHitSide(CPed const&, CPhysical const&)
+    {"_ZN20CPedGeometryAnalyser17ComputePedHitSideERK4CPedRK7CVector", "", "px", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputePedHitSide(CPed const&, CVector const&)
+    {"_ZN20CPedGeometryAnalyser18ComputePedShotSideERK4CPedRK7CVector", "", "px", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputePedShotSide(CPed const&, CVector const&)
+    {"_ZN20CPedGeometryAnalyser34ComputeRouteRoundEntityBoundingBoxERK4CPedR7CEntityRK7CVectorR11CPointRoutei", "", "pexrI", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(CPed const&, CEntity&, CVector const&, CPointRoute&, int)
+    {"_ZN20CPedGeometryAnalyser34ComputeRouteRoundEntityBoundingBoxERK4CPedRK7CVectorR7CEntityS5_R11CPointRoutei", "", "pxexrI", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(CPed const&, CVector const&, CEntity&, CVector const&, CPointRoute&, int)
+    {"_ZN20CPedGeometryAnalyser23ComputeRouteRoundSphereERK4CPedRK10CColSphereRK7CVectorS8_RS6_S9_", "", "pcxxxx", 1, 3, 0xa8}, // CPedGeometryAnalyser::ComputeRouteRoundSphere(CPed const&, CColSphere const&, CVector const&, CVector const&, CVector&, CVector&)
+    {"_ZN20CPedGeometryAnalyser21GetIsLineOfSightClearERK4CPedRK7CVectorR7CEntityRf", "", "pxez", 1, 3, 0xa8}, // CPedGeometryAnalyser::GetIsLineOfSightClear(CPed const&, CVector const&, CEntity&, float&)
+    {"_ZN20CPedGeometryAnalyser21GetIsLineOfSightClearERK7CVectorS2_R7CEntity", "", "xxe", 1, 3, 0xa8}, // CPedGeometryAnalyser::GetIsLineOfSightClear(CVector const&, CVector const&, CEntity&)
+    {"_ZN20CPedGeometryAnalyser13GetNearestPedERK7CVector", "", "x", 1, 3, 0xa8}, // CPedGeometryAnalyser::GetNearestPed(CVector const&)
+    {"_ZN20CPedGeometryAnalyser22IsEntityBlockingTargetEP7CEntityRK7CVectorf", "", "exF", 1, 3, 0xa8}, // CPedGeometryAnalyser::IsEntityBlockingTarget(CEntity*, CVector const&, float)
+    {"_ZN20CPedGeometryAnalyser7IsInAirERK4CPed", "", "p", 1, 3, 0xa8}, // CPedGeometryAnalyser::IsInAir(CPed const&)
+    {"_ZN20CPedGeometryAnalyser17IsWanderPathClearERK7CVectorS2_fi", "", "xxFI", 1, 3, 0xa8}, // CPedGeometryAnalyser::IsWanderPathClear(CVector const&, CVector const&, float, int)
+    {"_ZN20CPedGeometryAnalyser21LiesInsideBoundingBoxERK4CPedRK7CVectorR7CEntity", "", "pxe", 1, 3, 0xa8}, // CPedGeometryAnalyser::LiesInsideBoundingBox(CPed const&, CVector const&, CEntity&)
+    {"_ZN9CPedGroup28FindDistanceToFurthestMemberEv", "", "", 4, 2, 0x4a0}, // CPedGroup::FindDistanceToFurthestMember()
+    {"_ZN9CPedGroup27FindDistanceToNearestMemberEPP4CPed", "", "P", 4, 2, 0x4a0}, // CPedGroup::FindDistanceToNearestMember(CPed**)
+    {"_ZN9CPedGroup5FlushEv", "", "", 16, 2, 0x4a0}, // CPedGroup::Flush()
+    {"_ZN9CPedGroup18GetClosestGroupPedEP4CPedPf", "", "pz", 0, 2, 0x4a0}, // CPedGroup::GetClosestGroupPed(CPed*, float*)
+    {"_ZNK9CPedGroup16IsAnyoneUsingCarERK8CVehicle", "", "e", 0, 2, 0x4a0}, // CPedGroup::IsAnyoneUsingCar(CVehicle const&) const
+    {"_ZN9CPedGroup24PlayerGaveCommand_AttackEP4CPedS1_", "", "pp", 16, 2, 0x4a0}, // CPedGroup::PlayerGaveCommand_Attack(CPed*, CPed*)
+    {"_ZN9CPedGroup24PlayerGaveCommand_GatherEP4CPed", "", "p", 16, 2, 0x4a0}, // CPedGroup::PlayerGaveCommand_Gather(CPed*)
+    {"_ZN9CPedGroup18RemoveAllFollowersEv", "", "", 16, 2, 0x4a0}, // CPedGroup::RemoveAllFollowers()
+    {"_ZN9CPedGroup8TeleportERK7CVector", "", "x", 16, 2, 0x4a0}, // CPedGroup::Teleport(CVector const&)
+    {"_ZNK33CPedGroupDefaultTaskAllocatorChat20AllocateDefaultTasksEP9CPedGroupP4CPed", "_ZTV33CPedGroupDefaultTaskAllocatorChat", "gp", 16, 1, 0x10}, // CPedGroupDefaultTaskAllocatorChat::AllocateDefaultTasks(CPedGroup*, CPed*) const
+    {"_ZNK33CPedGroupDefaultTaskAllocatorChat7GetTypeEv", "_ZTV33CPedGroupDefaultTaskAllocatorChat", "", 0, 1, 0x10}, // CPedGroupDefaultTaskAllocatorChat::GetType() const
+    {"_ZNK43CPedGroupDefaultTaskAllocatorFollowAnyMeans20AllocateDefaultTasksEP9CPedGroupP4CPed", "_ZTV43CPedGroupDefaultTaskAllocatorFollowAnyMeans", "gp", 16, 1, 0x10}, // CPedGroupDefaultTaskAllocatorFollowAnyMeans::AllocateDefaultTasks(CPedGroup*, CPed*) const
+    {"_ZNK43CPedGroupDefaultTaskAllocatorFollowAnyMeans7GetTypeEv", "_ZTV43CPedGroupDefaultTaskAllocatorFollowAnyMeans", "", 0, 1, 0x10}, // CPedGroupDefaultTaskAllocatorFollowAnyMeans::GetType() const
+    {"_ZNK42CPedGroupDefaultTaskAllocatorFollowLimited20AllocateDefaultTasksEP9CPedGroupP4CPed", "_ZTV42CPedGroupDefaultTaskAllocatorFollowLimited", "gp", 16, 1, 0x10}, // CPedGroupDefaultTaskAllocatorFollowLimited::AllocateDefaultTasks(CPedGroup*, CPed*) const
+    {"_ZNK42CPedGroupDefaultTaskAllocatorFollowLimited7GetTypeEv", "_ZTV42CPedGroupDefaultTaskAllocatorFollowLimited", "", 0, 1, 0x10}, // CPedGroupDefaultTaskAllocatorFollowLimited::GetType() const
+    {"_ZNK35CPedGroupDefaultTaskAllocatorRandom20AllocateDefaultTasksEP9CPedGroupP4CPed", "_ZTV35CPedGroupDefaultTaskAllocatorRandom", "gp", 16, 1, 0x10}, // CPedGroupDefaultTaskAllocatorRandom::AllocateDefaultTasks(CPedGroup*, CPed*) const
+    {"_ZNK35CPedGroupDefaultTaskAllocatorRandom7GetTypeEv", "_ZTV35CPedGroupDefaultTaskAllocatorRandom", "", 0, 1, 0x10}, // CPedGroupDefaultTaskAllocatorRandom::GetType() const
+    {"_ZNK43CPedGroupDefaultTaskAllocatorSitInLeaderCar20AllocateDefaultTasksEP9CPedGroupP4CPed", "_ZTV43CPedGroupDefaultTaskAllocatorSitInLeaderCar", "gp", 16, 1, 0x10}, // CPedGroupDefaultTaskAllocatorSitInLeaderCar::AllocateDefaultTasks(CPedGroup*, CPed*) const
+    {"_ZNK43CPedGroupDefaultTaskAllocatorSitInLeaderCar7GetTypeEv", "_ZTV43CPedGroupDefaultTaskAllocatorSitInLeaderCar", "", 0, 1, 0x10}, // CPedGroupDefaultTaskAllocatorSitInLeaderCar::GetType() const
+    {"_ZNK39CPedGroupDefaultTaskAllocatorStandStill20AllocateDefaultTasksEP9CPedGroupP4CPed", "_ZTV39CPedGroupDefaultTaskAllocatorStandStill", "gp", 16, 1, 0x10}, // CPedGroupDefaultTaskAllocatorStandStill::AllocateDefaultTasks(CPedGroup*, CPed*) const
+    {"_ZNK39CPedGroupDefaultTaskAllocatorStandStill7GetTypeEv", "_ZTV39CPedGroupDefaultTaskAllocatorStandStill", "", 0, 1, 0x10}, // CPedGroupDefaultTaskAllocatorStandStill::GetType() const
+    {"_ZN30CPedGroupDefaultTaskAllocators3GetEi", "", "I", 1, 3, 0xa8}, // CPedGroupDefaultTaskAllocators::Get(int)
+    {"_ZN19CPedGroupMembership11AddFollowerEP4CPed", "", "p", 16, 6, 0x50}, // CPedGroupMembership::AddFollower(CPed*)
+    {"_ZN19CPedGroupMembership9AddMemberEP4CPedi", "", "pI", 16, 6, 0x50}, // CPedGroupMembership::AddMember(CPed*, int)
+    {"_ZN19CPedGroupMembership16AppointNewLeaderEv", "", "", 16, 6, 0x50}, // CPedGroupMembership::AppointNewLeader()
+    {"_ZN19CPedGroupMembershipC1ERKS_", "", "M", 18, 6, 0x50}, // CPedGroupMembership::CPedGroupMembership(CPedGroupMembership const&)
+    {"_ZN19CPedGroupMembershipC2ERKS_", "", "M", 18, 6, 0x50}, // CPedGroupMembership::CPedGroupMembership(CPedGroupMembership const&)
+    {"_ZN19CPedGroupMembership5FlushEv", "", "", 16, 6, 0x50}, // CPedGroupMembership::Flush()
+    {"_ZN19CPedGroupMembership4FromERKS_", "", "M", 16, 6, 0x50}, // CPedGroupMembership::From(CPedGroupMembership const&)
+    {"_ZN19CPedGroupMembership18RemoveAllFollowersEb", "", "B", 16, 6, 0x50}, // CPedGroupMembership::RemoveAllFollowers(bool)
+    {"_ZN19CPedGroupMembership12RemoveMemberEP4CPed", "", "p", 16, 6, 0x50}, // CPedGroupMembership::RemoveMember(CPed*)
+    {"_ZN19CPedGroupMembership12RemoveMemberEi", "", "I", 16, 6, 0x50}, // CPedGroupMembership::RemoveMember(int)
+    {"_ZN19CPedGroupMembership16RemoveNFollowersEi", "", "I", 16, 6, 0x50}, // CPedGroupMembership::RemoveNFollowers(int)
+    {"_ZN19CPedGroupMembership9SetLeaderEP4CPed", "", "p", 16, 6, 0x50}, // CPedGroupMembership::SetLeader(CPed*)
+    {"_ZN10CPedGroups8AddGroupEv", "", "", 1, 3, 0xa8}, // CPedGroups::AddGroup()
+    {"_ZN10CPedGroups14AreInSameGroupEPK4CPedS2_", "", "pp", 1, 3, 0xa8}, // CPedGroups::AreInSameGroup(CPed const*, CPed const*)
+    {"_ZN10CPedGroups18CleanUpForShutDownEv", "", "", 17, 3, 0xa8}, // CPedGroups::CleanUpForShutDown()
+    {"_ZN10CPedGroups10GetGroupIdEP9CPedGroup", "", "g", 1, 3, 0xa8}, // CPedGroups::GetGroupId(CPedGroup*)
+    {"_ZN10CPedGroups12GetPedsGroupEPK4CPed", "", "p", 1, 3, 0xa8}, // CPedGroups::GetPedsGroup(CPed const*)
+    {"_ZN10CPedGroups4InitEv", "", "", 17, 3, 0xa8}, // CPedGroups::Init()
+    {"_ZN10CPedGroups13IsGroupLeaderEP4CPed", "", "p", 1, 3, 0xa8}, // CPedGroups::IsGroupLeader(CPed*)
+    {"_ZN10CPedGroups16IsInPlayersGroupEPK4CPed", "", "p", 1, 3, 0xa8}, // CPedGroups::IsInPlayersGroup(CPed const*)
+    {"_ZN10CPedGroups20RegisterKillByPlayerEv", "", "", 17, 3, 0xa8}, // CPedGroups::RegisterKillByPlayer()
+    {"_ZN10CPedGroups27RemoveAllFollowersFromGroupEi", "", "I", 17, 3, 0xa8}, // CPedGroups::RemoveAllFollowersFromGroup(int)
+    {"_ZN10CPedGroups11RemoveGroupEi", "", "I", 17, 3, 0xa8}, // CPedGroups::RemoveGroup(int)
+    {"_ZN6CPedIK14GetWorldMatrixEP7RwFrameP11RwMatrixTag", "", "kk", 1, 3, 0xa8}, // CPedIK::GetWorldMatrix(RwFrame*, RwMatrixTag*)
+    {"_ZN6CPedIK13PitchForSlopeEv", "", "", 16, 14, 0x28}, // CPedIK::PitchForSlope()
+    {"_ZN6CPedIK18PointGunAtPositionERK7CVectorf", "", "xF", 0, 14, 0x28}, // CPedIK::PointGunAtPosition(CVector const&, float)
+    {"_ZN6CPedIK19PointGunInDirectionEffbf", "", "FFBF", 0, 14, 0x28}, // CPedIK::PointGunInDirection(float, float, bool, float)
+    {"_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb", "", "fDB", 16, 14, 0x28}, // CPedIK::RotateTorso(AnimBlendFrameData*, LimbOrientation&, bool)
+    {"_ZN6CPedIK17RotateTorsoForArmERK7CVector", "", "x", 16, 14, 0x28}, // CPedIK::RotateTorsoForArm(CVector const&)
+    {"_ZN18CPedPizzaAttractor22GetHeadOfQueueWaitTimeEv", "_ZTV18CPedPizzaAttractor", "", 4, 4, 0xd0}, // CPedPizzaAttractor::GetHeadOfQueueWaitTime()
+    {"_ZN13CPedPlacement15FindZCoorForPedEP7CVector", "", "x", 1, 3, 0xa8}, // CPedPlacement::FindZCoorForPed(CVector*)
+    {"_ZN13CPedPlacement21IsPositionClearForPedERK7CVectorfiPP7CEntityhhh", "", "xFIEIII", 1, 3, 0xa8}, // CPedPlacement::IsPositionClearForPed(CVector const&, float, int, CEntity**, unsigned char, unsigned char, unsigned char)
+    {"_ZN13CPedPlacement21IsPositionClearOfCarsEPK4CPed", "", "p", 1, 3, 0xa8}, // CPedPlacement::IsPositionClearOfCars(CPed const*)
+    {"_ZN13CPedPlacement21IsPositionClearOfCarsEPK7CVector", "", "x", 1, 3, 0xa8}, // CPedPlacement::IsPositionClearOfCars(CVector const*)
+    {"_ZN22CPedScriptedTaskRecord28GetRecordAssociatedWithEventEP19CEventScriptCommand", "", "n", 1, 3, 0xa8}, // CPedScriptedTaskRecord::GetRecordAssociatedWithEvent(CEventScriptCommand*)
+    {"_ZN22CPedScriptedTaskRecord27GetRecordAssociatedWithTaskEP5CTask", "", "t", 1, 3, 0xa8}, // CPedScriptedTaskRecord::GetRecordAssociatedWithTask(CTask*)
+    {"_ZN22CPedScriptedTaskRecord9GetStatusEPK4CPed", "", "p", 1, 3, 0xa8}, // CPedScriptedTaskRecord::GetStatus(CPed const*)
+    {"_ZN22CPedScriptedTaskRecord9GetStatusEPK4CPedi", "", "pI", 1, 3, 0xa8}, // CPedScriptedTaskRecord::GetStatus(CPed const*, int)
+    {"_ZN22CPedScriptedTaskRecord13GetVacantSlotEv", "", "", 1, 3, 0xa8}, // CPedScriptedTaskRecord::GetVacantSlot()
+    {"_ZN26CPedScriptedTaskRecordData5FlushEv", "", "", 16, 15, 0x28}, // CPedScriptedTaskRecordData::Flush()
+    {"_ZN26CPedScriptedTaskRecordData3SetEP4CPediPK19CEventScriptCommand", "", "pIn", 16, 15, 0x28}, // CPedScriptedTaskRecordData::Set(CPed*, int, CEventScriptCommand const*)
+    {"_ZN26CPedScriptedTaskRecordData3SetEP4CPediPK5CTask", "", "pIt", 16, 15, 0x28}, // CPedScriptedTaskRecordData::Set(CPed*, int, CTask const*)
+    {"_ZN26CPedScriptedTaskRecordData24SetAsAttractorScriptTaskEP4CPediPK5CTask", "", "pIt", 16, 15, 0x28}, // CPedScriptedTaskRecordData::SetAsAttractorScriptTask(CPed*, int, CTask const*)
+    {"_ZN26CPedScriptedTaskRecordData14SetAsGroupTaskEP4CPediPK5CTask", "", "pIt", 16, 15, 0x28}, // CPedScriptedTaskRecordData::SetAsGroupTask(CPed*, int, CTask const*)
+    {"_ZNK20CPedShelterAttractor21ComputeAttractHeadingEiRf", "_ZTV20CPedShelterAttractor", "Iz", 16, 4, 0xd0}, // CPedShelterAttractor::ComputeAttractHeading(int, float&) const
+    {"_ZNK20CPedShelterAttractor17ComputeAttractPosEiR7CVector", "_ZTV20CPedShelterAttractor", "Ix", 16, 4, 0xd0}, // CPedShelterAttractor::ComputeAttractPos(int, CVector&) const
+    {"_ZN20CPedShelterAttractor15GetDisplacementEi", "", "I", 1, 3, 0xa8}, // CPedShelterAttractor::GetDisplacement(int)
+    {"_ZN9CPedStats8ShutdownEv", "", "", 17, 3, 0xa8}, // CPedStats::Shutdown()
+    {"_ZN16CPedStuckChecker12TestPedStuckEP4CPedP11CEventGroup", "", "pn", 0, 1, 0x10}, // CPedStuckChecker::TestPedStuck(CPed*, CEventGroup*)
+    {"_ZN12CPedTaskPair5FlushEv", "", "", 16, 1, 0x20}, // CPedTaskPair::Flush()
+    {"_ZN8CPedType10InitialiseEv", "", "", 17, 3, 0xa8}, // CPedType::Initialise()
+    {"_ZN8CPedType11LoadPedDataEv", "", "", 17, 3, 0xa8}, // CPedType::LoadPedData()
+    {"_ZN8CPedType8ShutdownEv", "", "", 17, 3, 0xa8}, // CPedType::Shutdown()
+    {"_ZN9CPopCycle14FindNewPedTypeEP8ePedTypePibb", "", "yyBB", 1, 3, 0xa8}, // CPopCycle::FindNewPedType(ePedType*, int*, bool, bool)
+    {"_ZN9CPopCycle20GetCurrentMaxNumCarsEv", "", "", 1, 3, 0xa8}, // CPopCycle::GetCurrentMaxNumCars()
+    {"_ZN9CPopCycle20GetCurrentMaxNumPedsEv", "", "", 1, 3, 0xa8}, // CPopCycle::GetCurrentMaxNumPeds()
+    {"_ZN9CPopCycle18GetCurrentPercCopsEv", "", "", 1, 3, 0xa8}, // CPopCycle::GetCurrentPercCops()
+    {"_ZN9CPopCycle21GetCurrentPercDealersEv", "", "", 1, 3, 0xa8}, // CPopCycle::GetCurrentPercDealers()
+    {"_ZN9CPopCycle19GetCurrentPercGangsEv", "", "", 1, 3, 0xa8}, // CPopCycle::GetCurrentPercGangs()
+    {"_ZN9CPopCycle24GetCurrentPercOther_CarsEv", "", "", 1, 3, 0xa8}, // CPopCycle::GetCurrentPercOther_Cars()
+    {"_ZN9CPopCycle24GetCurrentPercOther_PedsEv", "", "", 1, 3, 0xa8}, // CPopCycle::GetCurrentPercOther_Peds()
+    {"_ZN9CPopCycle23GetCurrentPercTypeGroupEi", "", "I", 1, 3, 0xa8}, // CPopCycle::GetCurrentPercTypeGroup(int)
+    {"_ZN9CPopCycle28PedIsAcceptableInCurrentZoneEi", "", "I", 1, 3, 0xa8}, // CPopCycle::PedIsAcceptableInCurrentZone(int)
+    {"_ZN9CPopCycle19PlayerKilledADealerEv", "", "", 17, 3, 0xa8}, // CPopCycle::PlayerKilledADealer()
+    {"_Z10TryClothesPKcS0_S0_", "", "sss", 17, 3, 0xa8}, // TryClothes(char const*, char const*, char const*)
+    {"_Z9TryTattooPKcS0_", "", "ss", 17, 3, 0xa8}, // TryTattoo(char const*, char const*)
+    {"_ZN13CPedAttractor16BroadcastArrivalEP4CPed", "_ZTV13CPedAttractor", "p", 0, 4, 0xd0}, // CPedAttractor::BroadcastArrival(CPed*)
+    {"_ZN13CPedAttractor18BroadcastDepartureEP4CPed", "_ZTV13CPedAttractor", "p", 0, 4, 0xd0}, // CPedAttractor::BroadcastDeparture(CPed*)
+    {"_ZN13CPedAttractor13DeRegisterPedEP4CPed", "_ZTV13CPedAttractor", "p", 0, 4, 0xd0}, // CPedAttractor::DeRegisterPed(CPed*)
+    {"_ZN13CPedAttractor11RegisterPedEP4CPed", "_ZTV13CPedAttractor", "p", 0, 4, 0xd0}, // CPedAttractor::RegisterPed(CPed*)
+    {"_ZN20CPedAttractorManager16BroadcastArrivalEP4CPedP13CPedAttractor", "", "pT", 0, 4, 0xa0}, // CPedAttractorManager::BroadcastArrival(CPed*, CPedAttractor*)
+    {"_ZN20CPedAttractorManager16BroadcastArrivalEP4CPedP13CPedAttractorR6SArrayIS3_E", "", "pTS", 0, 4, 0xa0}, // CPedAttractorManager::BroadcastArrival(CPed*, CPedAttractor*, SArray<CPedAttractor*>&)
+    {"_ZN20CPedAttractorManager18BroadcastDepartureEP4CPedP13CPedAttractor", "", "pT", 0, 4, 0xa0}, // CPedAttractorManager::BroadcastDeparture(CPed*, CPedAttractor*)
+    {"_ZN20CPedAttractorManager18BroadcastDepartureEP4CPedP13CPedAttractorR6SArrayIS3_E", "", "pTS", 0, 4, 0xa0}, // CPedAttractorManager::BroadcastDeparture(CPed*, CPedAttractor*, SArray<CPedAttractor*>&)
+    {"_ZN20CPedAttractorManager13DeRegisterPedEP4CPedP13CPedAttractor", "", "pT", 0, 4, 0xa0}, // CPedAttractorManager::DeRegisterPed(CPed*, CPedAttractor*)
+    {"_ZN20CPedAttractorManager13DeRegisterPedEP4CPedP13CPedAttractorR6SArrayIS3_E", "", "pTS", 0, 4, 0xa0}, // CPedAttractorManager::DeRegisterPed(CPed*, CPedAttractor*, SArray<CPedAttractor*>&)
+    {"_ZN20CPedAttractorManager11RegisterPedEP4CPedP9C2dEffectP7CEntityiR6SArrayIP13CPedAttractorE", "", "paeIS", 0, 4, 0xa0}, // CPedAttractorManager::RegisterPed(CPed*, C2dEffect*, CEntity*, int, SArray<CPedAttractor*>&)
+    {"_ZN20CPedAttractorManager24RegisterPedWithAttractorEP4CPedP9C2dEffectP7CEntityi", "", "paeI", 0, 4, 0xa0}, // CPedAttractorManager::RegisterPedWithAttractor(CPed*, C2dEffect*, CEntity*, int)
+    {"_ZN20CPedShelterAttractor18BroadcastDepartureEP4CPed", "_ZTV20CPedShelterAttractor", "p", 0, 4, 0xd0}, // CPedShelterAttractor::BroadcastDeparture(CPed*)
+    {"_ZN9CPopCycle27PickARandomGroupOfOtherPedsEv", "", "", 1, 3, 0xa8}, // CPopCycle::PickARandomGroupOfOtherPeds()
+    {"_ZN9CPopCycle33PickPedMIToStreamInForCurrentZoneEv", "", "", 1, 3, 0xa8}, // CPopCycle::PickPedMIToStreamInForCurrentZone()
+    {"_ZN9CPopCycle6UpdateEv", "", "", 17, 3, 0xa8}, // CPopCycle::Update()
+    {"_ZN9CPopCycle19UpdateAreaDodgynessEv", "", "", 17, 3, 0xa8}, // CPopCycle::UpdateAreaDodgyness()
+    {"_ZN9CPopCycle21UpdateDealerStrengthsEv", "", "", 17, 3, 0xa8}, // CPopCycle::UpdateDealerStrengths()
+    {"_ZN9CPopCycle16UpdateIsGangAreaEv", "", "", 17, 3, 0xa8}, // CPopCycle::UpdateIsGangArea()
+    {"_ZN9CPopCycle17UpdatePercentagesEv", "", "", 17, 3, 0xa8}, // CPopCycle::UpdatePercentages()
+    {"_ZN17CAttractorScanner26ScanForAttractorsInPtrListER8CPtrListRK4CPed", "", "lp", 16, 5, 0xe8}, // CAttractorScanner::ScanForAttractorsInPtrList(CPtrList&, CPed const&)
+    {"_ZN17CAttractorScanner24ScanForAttractorsInRangeERK4CPed", "", "p", 16, 5, 0xe8}, // CAttractorScanner::ScanForAttractorsInRange(CPed const&)
+    {"_ZN34CBuildingPotentialCollisionScanner39ScanForBuildingPotentialCollisionEventsERK4CPed", "", "p", 16, 5, 0x10}, // CBuildingPotentialCollisionScanner::ScanForBuildingPotentialCollisionEvents(CPed const&)
+    {"_ZN12CCivilianPed14ProcessControlEv", "_ZTV12CCivilianPed", "", 16, 0, 0x988}, // CCivilianPed::ProcessControl()
+    {"_ZN22CCollisionEventScanner22ScanForCollisionEventsER4CPedP11CEventGroup", "", "pn", 16, 5, 0x10}, // CCollisionEventScanner::ScanForCollisionEvents(CPed&, CEventGroup*)
+    {"_ZN7CCopPed14ProcessControlEv", "_ZTV7CCopPed", "", 16, 0, 0x9c8}, // CCopPed::ProcessControl()
+    {"_ZN13CEmergencyPed14ProcessControlEv", "_ZTV13CEmergencyPed", "", 16, 0, 0x988}, // CEmergencyPed::ProcessControl()
+    {"_ZN14CEntityScanner22ScanForEntitiesInRangeEiRK4CPed", "", "Ip", 16, 5, 0x98}, // CEntityScanner::ScanForEntitiesInRange(int, CPed const&)
+    {"_ZN13CEventScanner13ScanForEventsER4CPed", "", "p", 16, 5, 0x130}, // CEventScanner::ScanForEvents(CPed&)
+    {"_ZN13CEventScanner16ScanForEventsNowERK4CPedi", "", "pI", 16, 5, 0x130}, // CEventScanner::ScanForEventsNow(CPed const&, int)
+    {"_ZN18CInterestingEvents21ScanForNearbyEntitiesEv", "", "", 16, 8, 0x178}, // CInterestingEvents::ScanForNearbyEntities()
+    {"_ZN12CMentalState7ProcessERK4CPed", "", "p", 16, 1, 0x20}, // CMentalState::Process(CPed const&)
+    {"_ZN18CNearbyFireScanner18ScanForNearbyFiresERK4CPed", "", "p", 16, 5, 0x10}, // CNearbyFireScanner::ScanForNearbyFires(CPed const&)
+    {"_ZN32CObjectPotentialCollisionScanner37ScanForObjectPotentialCollisionEventsERK4CPed", "", "p", 16, 5, 0x10}, // CObjectPotentialCollisionScanner::ScanForObjectPotentialCollisionEvents(CPed const&)
+    {"_ZN14CObjectScanner21ScanForObjectsInRangeERK4CPed", "_ZTV14CObjectScanner", "p", 16, 5, 0x98}, // CObjectScanner::ScanForObjectsInRange(CPed const&)
+    {"_ZN23CPedAcquaintanceScanner28ScanForPedAcquaintanceEventsER4CPedPP7CEntityi", "", "pEI", 16, 5, 0x10}, // CPedAcquaintanceScanner::ScanForPedAcquaintanceEvents(CPed&, CEntity**, int)
+    {"_ZN22CPedAttractorPedPlacer16PlacePedAtEffectERK9C2dEffectP7CEntityP4CPedf", "", "aepF", 17, 3, 0xa8}, // CPedAttractorPedPlacer::PlacePedAtEffect(C2dEffect const&, CEntity*, CPed*, float)
+    {"_ZN9CPedGroup7ProcessEv", "", "", 16, 2, 0x4a0}, // CPedGroup::Process()
+    {"_ZN19CPedGroupMembership7ProcessEv", "", "", 16, 6, 0x50}, // CPedGroupMembership::Process()
+    {"_ZNK15CPedGroupPlacer14PlaceChatGroupE8ePedTypeiRK7CVectori", "", "IIxI", 0, 1, 0x10}, // CPedGroupPlacer::PlaceChatGroup(ePedType, int, CVector const&, int) const
+    {"_ZNK15CPedGroupPlacer19PlaceFormationGroupE8ePedTypeiRK7CVectori", "", "IIxI", 0, 1, 0x10}, // CPedGroupPlacer::PlaceFormationGroup(ePedType, int, CVector const&, int) const
+    {"_ZNK15CPedGroupPlacer10PlaceGroupE8ePedTypeiRK7CVectori", "", "IIxI", 0, 1, 0x10}, // CPedGroupPlacer::PlaceGroup(ePedType, int, CVector const&, int) const
+    {"_ZNK15CPedGroupPlacer16PlaceRandomGroupE8ePedTypeiRK7CVectori", "", "IIxI", 0, 1, 0x10}, // CPedGroupPlacer::PlaceRandomGroup(ePedType, int, CVector const&, int) const
+    {"_ZN10CPedGroups7ProcessEv", "", "", 17, 3, 0xa8}, // CPedGroups::Process()
+    {"_ZNK29CPedPotentialCollisionScanner34ScanForPedPotentialCollisionEventsERK4CPedPS0_", "", "pp", 16, 5, 0x10}, // CPedPotentialCollisionScanner::ScanForPedPotentialCollisionEvents(CPed const&, CPed*) const
+    {"_ZN11CPedScanner18ScanForPedsInRangeERK4CPed", "_ZTV11CPedScanner", "p", 16, 5, 0x98}, // CPedScanner::ScanForPedsInRange(CPed const&)
+    {"_ZN22CPedScriptedTaskRecord7ProcessEv", "", "", 17, 3, 0xa8}, // CPedScriptedTaskRecord::Process()
+    {"_ZN15CSexyPedScanner20ScanForSexyPedEventsERK4CPedPP7CEntityi", "", "pEI", 16, 5, 0x10}, // CSexyPedScanner::ScanForSexyPedEvents(CPed const&, CEntity**, int)
+    {"_ZN33CVehiclePotentialCollisionScanner38ScanForVehiclePotentialCollisionEventsERK4CPedPP7CEntityi", "", "pEI", 16, 5, 0x10}, // CVehiclePotentialCollisionScanner::ScanForVehiclePotentialCollisionEvents(CPed const&, CEntity**, int)
+    {"_ZN15CVehicleScanner22ScanForVehiclesInRangeERK4CPed", "_ZTV15CVehicleScanner", "p", 16, 5, 0x98}, // CVehicleScanner::ScanForVehiclesInRange(CPed const&)
+    {"_Z16AddPlayerTextureP15RwTexDictionaryP9RwTexture", "", "kk", 17, 3, 0xa8}, // AddPlayerTexture(RwTexDictionary*, RwTexture*)
+    {"_Z20CloneAtomicToFrameCBP8RwObjectPv", "", "kv", 1, 3, 0xa8}, // CloneAtomicToFrameCB(RwObject*, void*)
+    {"_Z20FindAtomicFromNameCBP8RpAtomicPv", "", "kv", 1, 3, 0xa8}, // FindAtomicFromNameCB(RpAtomic*, void*)
+    {"_Z17GetAtomicWithNameP7RpClumpPKc", "", "ks", 1, 3, 0xa8}, // GetAtomicWithName(RpClump*, char const*)
+    {"_ZL16InstanceAtomicCBP8RpAtomicPv", "", "kv", 1, 3, 0xa8}, // InstanceAtomicCB(RpAtomic*, void*)
+    {"_Z16PreInstanceClumpP7RpClump", "", "k", 1, 3, 0xa8}, // PreInstanceClump(RpClump*)
+    {"_Z29RemoveAnimsFromAnimationBlockP7RpClumpPKc", "", "ks", 17, 3, 0xa8}, // RemoveAnimsFromAnimationBlock(RpClump*, char const*)
+    {"_ZL16RemoveTexturesCBP9RwTexturePv", "", "kv", 1, 3, 0xa8}, // RemoveTexturesCB(RwTexture*, void*)
+    {"_Z21SetAtomicVisibilityCBP8RwObjectPv", "", "kv", 1, 3, 0xa8}, // SetAtomicVisibilityCB(RwObject*, void*)
+    {"_Z24SetPedAtomicVisibilityCBP8RwObjectPv", "", "kv", 1, 3, 0xa8}, // SetPedAtomicVisibilityCB(RwObject*, void*)
+    {"_Z11WriteRasterP8RwRasterPKc", "", "ks", 17, 3, 0xa8}, // WriteRaster(RwRaster*, char const*)
+    {"_ZN8CClothes17ConstructPedModelEjR15CPedClothesDescPKS0_b", "", "IhhB", 17, 3, 0xa8}, // CClothes::ConstructPedModel(unsigned int, CPedClothesDesc&, CPedClothesDesc const*, bool)
+    {"_ZN8CClothes27GetDefaultPlayerMotionGroupEv", "", "", 1, 3, 0xa8}, // CClothes::GetDefaultPlayerMotionGroup()
+    {"_ZN8CClothes26GetPlayerMotionGroupToLoadEv", "", "", 1, 3, 0xa8}, // CClothes::GetPlayerMotionGroupToLoad()
+    {"_ZN8CClothes4InitEv", "", "", 17, 3, 0xa8}, // CClothes::Init()
+    {"_ZN8CClothes15LoadClothesFileEv", "", "", 17, 3, 0xa8}, // CClothes::LoadClothesFile()
+    {"_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi", "", "pI", 17, 3, 0xa8}, // CClothes::RebuildCutscenePlayer(CPlayerPed*, int)
+    {"_ZN8CClothes13RebuildPlayerEP10CPlayerPedb", "", "pB", 17, 3, 0xa8}, // CClothes::RebuildPlayer(CPlayerPed*, bool)
+    {"_ZN8CClothes21RebuildPlayerIfNeededEP10CPlayerPed", "", "p", 17, 3, 0xa8}, // CClothes::RebuildPlayerIfNeeded(CPlayerPed*)
+    {"_ZN8CClothes23RequestMotionGroupAnimsEv", "", "", 17, 3, 0xa8}, // CClothes::RequestMotionGroupAnims()
+    {"_ZN15CClothesBuilder9AddColourEP6RwRGBA", "", "Y", 1, 3, 0xa8}, // CClothesBuilder::AddColour(RwRGBA*)
+    {"_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_S3_fff", "", "ksssFFF", 1, 3, 0xa8}, // CClothesBuilder::BlendGeometry(RpClump*, char const*, char const*, char const*, float, float, float)
+    {"_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_ff", "", "kssFF", 1, 3, 0xa8}, // CClothesBuilder::BlendGeometry(RpClump*, char const*, char const*, float, float)
+    {"_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_S1_fffi", "", "kkkFFFI", 17, 3, 0xa8}, // CClothesBuilder::BlendTextures(RwTexture*, RwTexture*, RwTexture*, float, float, float, int)
+    {"_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_S1_fffiS1_", "", "kkkFFFIk", 17, 3, 0xa8}, // CClothesBuilder::BlendTextures(RwTexture*, RwTexture*, RwTexture*, float, float, float, int, RwTexture*)
+    {"_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_ffi", "", "kkFFI", 17, 3, 0xa8}, // CClothesBuilder::BlendTextures(RwTexture*, RwTexture*, float, float, int)
+    {"_ZN15CClothesBuilder29BuildBoneIndexConversionTableEPhP16RpHAnimHierarchyi", "", "YkI", 17, 3, 0xa8}, // CClothesBuilder::BuildBoneIndexConversionTable(unsigned char*, RpHAnimHierarchy*, int)
+    {"_ZN15CClothesBuilder30ConstructGeometryAndSkinArraysEP16RpHAnimHierarchyPP10RpGeometryPP15RwMatrixWeightsPPjjS4_PP10RpMaterial", "", "kKKKIKK", 17, 3, 0xa8}, // CClothesBuilder::ConstructGeometryAndSkinArrays(RpHAnimHierarchy*, RpGeometry**, RwMatrixWeights**, unsigned int**, unsigned int, RpGeometry**, RpMaterial**)
+    {"_ZN15CClothesBuilder22ConstructGeometryArrayEPP10RpGeometryPjfff", "", "KyFFF", 17, 3, 0xa8}, // CClothesBuilder::ConstructGeometryArray(RpGeometry**, unsigned int*, float, float, float)
+    {"_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff", "", "kyFFF", 17, 3, 0xa8}, // CClothesBuilder::ConstructTextures(RwTexDictionary*, unsigned int*, float, float, float)
+    {"_ZN15CClothesBuilder12CopyGeometryEP7RpClumpPKcS3_", "", "kss", 1, 3, 0xa8}, // CClothesBuilder::CopyGeometry(RpClump*, char const*, char const*)
+    {"_ZN15CClothesBuilder11CopyTextureEP9RwTexture", "", "k", 1, 3, 0xa8}, // CClothesBuilder::CopyTexture(RwTexture*)
+    {"_ZN15CClothesBuilder18CreateSkinnedClumpEP7RpClumpP15RwTexDictionaryR15CPedClothesDescPKS4_b", "", "kkhhB", 1, 3, 0xa8}, // CClothesBuilder::CreateSkinnedClump(RpClump*, RwTexDictionary*, CPedClothesDesc&, CPedClothesDesc const*, bool)
+    {"_ZN15CClothesBuilder17DestroySkinArraysEP15RwMatrixWeightsPj", "", "ky", 17, 3, 0xa8}, // CClothesBuilder::DestroySkinArrays(RwMatrixWeights*, unsigned int*)
+    {"_ZN15CClothesBuilder11FillPaletteEP6RwRGBA", "", "Y", 17, 3, 0xa8}, // CClothesBuilder::FillPalette(RwRGBA*)
+    {"_ZN15CClothesBuilder17FindNearestColourEP6RwRGBA", "", "Y", 1, 3, 0xa8}, // CClothesBuilder::FindNearestColour(RwRGBA*)
+    {"_ZN15CClothesBuilder17GetClothesTextureEjPKc", "", "Is", 1, 3, 0xa8}, // CClothesBuilder::GetClothesTexture(unsigned int, char const*)
+    {"_ZN15CClothesBuilder18InitPaletteOctTreeEi", "", "I", 17, 3, 0xa8}, // CClothesBuilder::InitPaletteOctTree(int)
+    {"_ZN15CClothesBuilder15LoadCdDirectoryEv", "", "", 17, 3, 0xa8}, // CClothesBuilder::LoadCdDirectory()
+    {"_ZN15CClothesBuilder26PlaceTextureOnTopOfTextureEP9RwTextureS1_b", "", "kkB", 17, 3, 0xa8}, // CClothesBuilder::PlaceTextureOnTopOfTexture(RwTexture*, RwTexture*, bool)
+    {"_ZN15CClothesBuilder21PreprocessClothesDescER15CPedClothesDescb", "", "hB", 17, 3, 0xa8}, // CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc&, bool)
+    {"_ZN15CClothesBuilder12PutOnClothesEP9RwTextureS1_b", "", "kkB", 1, 3, 0xa8}, // CClothesBuilder::PutOnClothes(RwTexture*, RwTexture*, bool)
+    {"_ZN15CClothesBuilder20ReducePaletteOctTreeEi", "", "I", 17, 3, 0xa8}, // CClothesBuilder::ReducePaletteOctTree(int)
+    {"_ZN15CClothesBuilder17ReducePaletteSizeEP9RwTexturei", "", "kI", 17, 3, 0xa8}, // CClothesBuilder::ReducePaletteSize(RwTexture*, int)
+    {"_ZN15CClothesBuilder15ReleaseGeometryEi", "", "I", 17, 3, 0xa8}, // CClothesBuilder::ReleaseGeometry(int)
+    {"_ZN15CClothesBuilder15RequestGeometryEij", "", "II", 17, 3, 0xa8}, // CClothesBuilder::RequestGeometry(int, unsigned int)
+    {"_ZN15CClothesBuilder22ShutdownPaletteOctTreeEv", "", "", 17, 3, 0xa8}, // CClothesBuilder::ShutdownPaletteOctTree()
+    {"_ZN15CClothesBuilder14StoreBoneArrayEP7RpClumpi", "", "kI", 17, 3, 0xa8}, // CClothesBuilder::StoreBoneArray(RpClump*, int)
+    {"_ZN19CPedDebugVisualiser15SetRenderStatesEv", "", "", 16, 1, 0x10}, // CPedDebugVisualiser::SetRenderStates()
+    {"_ZNK19CPedDebugVisualiser28VisualiseAttractorsInPtrListER8CPtrListRK4CPed", "", "lp", 16, 1, 0x10}, // CPedDebugVisualiser::VisualiseAttractorsInPtrList(CPtrList&, CPed const&) const
+    {"_ZNK19CPedDebugVisualiser24VisualiseBoundingVolumesER4CPed", "", "p", 16, 1, 0x10}, // CPedDebugVisualiser::VisualiseBoundingVolumes(CPed&) const
+    {"_ZNK19CPedDebugVisualiser25VisualiseHitSidesToPlayerER4CPed", "", "p", 16, 1, 0x10}, // CPedDebugVisualiser::VisualiseHitSidesToPlayer(CPed&) const
+    {"_ZNK19CPedDebugVisualiser25VisualiseNearbyAttractorsERK4CPed", "", "p", 16, 1, 0x10}, // CPedDebugVisualiser::VisualiseNearbyAttractors(CPed const&) const
+    {"_ZN19CPedDebugVisualiser23VisualisePedsNearPlayerEv", "", "", 16, 1, 0x10}, // CPedDebugVisualiser::VisualisePedsNearPlayer()
+    {"_ZNK19CPedDebugVisualiser13VisualiseTextERK4CPed", "", "p", 16, 1, 0x10}, // CPedDebugVisualiser::VisualiseText(CPed const&) const
+};
+
+} // namespace
+
+DT_TEST(ped_wave13, ped_w13_0,
+        "_Z23GetClothesModelFromNamePKc",
+        "_Z22GetPedAttractorManagerv",
+        "_Z16GetTouchDistancebfff7CVectorS_Pf",
+        "_Z17IsPedPointerValidP4CPed",
+        "_Z21LOSBlockedBetweenPedsP7CEntityS0_",
+        "_Z33PlayRandomAnimationsFromAnimBlockP4CPed12AssocGroupIdji",
+        "_Z29RecurseFrameChildrenToCloneCBP7RwFramePv",
+        "_Z32RecurseFrameChildrenVisibilityCBP7RwFramePv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 0; i < 8; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_1,
+        "_Z17ResolveClothesIDsv",
+        "_Z10SetFatStatf",
+        "_Z13SetMuscleStatf",
+        "_ZN17CAttractorScanner9AddEffectEP9C2dEffectP7CEntityRK4CPed",
+        "_ZN17CAttractorScanner5ClearEv",
+        "_ZN17CAttractorScanner25GetClosestAttractorOfTypeERK7CVectorfiiPKcbPK9C2dEffectRPS5_RP7CEntity",
+        "_ZNK17CAttractorScanner26GetNearestAttractorInRangeERP9C2dEffectRP7CEntity",
+        "_ZN17CAttractorScanner30GetNearestPedNotUsingAttractorERK9C2dEffect") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 8; i < 16; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_2,
+        "_ZN12CCivilianPedC1E8ePedTypej",
+        "_ZN12CCivilianPedC2E8ePedTypej",
+        "_ZN12CCivilianPedD1Ev",
+        "_ZN12CCivilianPedD2Ev",
+        "_ZN7CCopPed17AddCriminalToKillEP4CPed",
+        "_ZN7CCopPedC1E8eCopType",
+        "_ZN7CCopPedC2E8eCopType",
+        "_ZN7CCopPed20ClearCriminalsToKillEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 16; i < 24; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_3,
+        "_ZN7CCopPed20RemoveCriminalToKillEP4CPedi",
+        "_ZN7CCopPed10SetPartnerEPS_",
+        "_ZN7CCopPedD1Ev",
+        "_ZN7CCopPedD2Ev",
+        "_ZN9CDecision3AddEiPfPi",
+        "_ZN9CDecision4FromERKS_",
+        "_ZNK9CDecision12MakeDecisionEibiiiiRsS0_",
+        "_ZN9CDecision3SetEPiPA4_fPA2_iPA6_f") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 24; i < 32; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_4,
+        "_ZN9CDecision10SetDefaultEv",
+        "_ZN9CDecisionaSERKS_",
+        "_ZN19CDecisionMakerTypes16AddDecisionMakerERK14CDecisionMakerhhi",
+        "_ZN19CDecisionMakerTypes16AddEventResponseEiiiPfPi",
+        "_ZN19CDecisionMakerTypes17CopyDecisionMakerEiih",
+        "_ZN19CDecisionMakerTypes31FlushDecisionMakerEventResponseEii",
+        "_ZNK19CDecisionMakerTypes11HasResponseERK4CPedPKii",
+        "_ZN19CDecisionMakerTypes16LoadEventIndicesEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 32; i < 40; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_5,
+        "_ZNK19CDecisionMakerTypes12MakeDecisionERK4CPediibiiiibRsS3_",
+        "_ZNK19CDecisionMakerTypes12MakeDecisionERK9CPedGroupiibiiii",
+        "_ZN19CDecisionMakerTypes19RemoveDecisionMakerEi",
+        "_ZN29CDecisionMakerTypesFileLoader12GetGrpDMNameEiPc",
+        "_ZN29CDecisionMakerTypesFileLoader12GetPedDMNameEiPc",
+        "_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKcR14CDecisionMaker",
+        "_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKchhi",
+        "_ZN29CDecisionMakerTypesFileLoader7ReStartEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 40; i < 48; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_6,
+        "_ZN29CDecisionMakerTypesFileLoader19UnloadDecisionMakerEi",
+        "_ZNK15CDecisionSimple12MakeDecisionEiRsRi",
+        "_ZN15CDecisionSimple3SetEPiPhi",
+        "_ZN15CDecisionSimple10SetDefaultEv",
+        "_ZN13CEmergencyPedC1Ejj",
+        "_ZN13CEmergencyPedC2Ejj",
+        "_ZN13CEmergencyPed7InRangeEP4CPed",
+        "_ZN14CEntityScanner5ClearEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 48; i < 56; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_7,
+        "_ZN13CEventScannerC1Ev",
+        "_ZN13CEventScannerC2Ev",
+        "_ZN13CEventScanner5ClearEv",
+        "_ZN13CEventScannerD2Ev",
+        "_ZN6CGangs18ChooseGangPedModelEs",
+        "_ZN18CInterestingEvents3AddENS_5ETypeEP7CEntity",
+        "_ZN18CInterestingEventsC1Ev",
+        "_ZN18CInterestingEventsC2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 56; i < 64; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_8,
+        "_ZN18CInterestingEvents19GetInterestingEventEv",
+        "_ZN18CInterestingEvents15InvalidateEventEPK17TInterestingEvent",
+        "_ZN18CInterestingEvents26InvalidateNonVisibleEventsEv",
+        "_ZN18CInterestingEventsD1Ev",
+        "_ZN18CInterestingEventsD2Ev",
+        "_ZN15CLoadedCarGroup18PickLeastUsedModelEi",
+        "_ZN15CLoadedCarGroup13PickRandomCarEbb",
+        "_ZN15CLoadedCarGroup16SortBasedOnUsageEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 64; i < 72; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_9,
+        "_ZN8COctTree11FillPaletteEPh",
+        "_ZN8COctTree17FindNearestColourEhhh",
+        "_ZN8COctTree8InitPoolEPvi",
+        "_ZN8COctTree10InsertTreeEhhh",
+        "_ZN8COctTree10ReduceTreeEv",
+        "_ZN8COctTree14RemoveChildrenEv",
+        "_ZN8COctTree12ShutdownPoolEv",
+        "_ZN8COctTree5emptyEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 72; i < 80; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_10,
+        "_ZN8COctTreenwEm",
+        "_ZN8COctTreeD1Ev",
+        "_ZN8COctTreeD2Ev",
+        "_ZN12COctTreeBase11FillPaletteEPh",
+        "_ZN12COctTreeBase4InitEi",
+        "_ZN12COctTreeBase6InsertEhhh",
+        "_ZN12COctTreeBase10InsertTreeEhhh",
+        "_ZN12COctTreeBase14ReduceBranchesEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 80; i < 88; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_11,
+        "_ZN23CPedAcquaintanceScanner20AddAcquaintanceEventERK4CPediPS0_",
+        "_ZN23CPedAcquaintanceScanner13CanJoinLARiotERK4CPedS2_",
+        "_ZN23CPedAcquaintanceScanner23FindClosestAcquaintanceER4CPediPP7CEntityiRPS0_Ri",
+        "_ZNK23CPedAcquaintanceScanner15IsScanPermittedERK4CPed",
+        "_ZN23CPedAcquaintanceScanner21ScanAcquaintanceTypesERK4CPediiPS0_RS3_Ri",
+        "_ZN13CPedAttractor13AbortPedTasksEv",
+        "_ZN13CPedAttractorC2EP9C2dEffectP7CEntityiifffffff",
+        "_ZNK13CPedAttractor13GetTaskForPedEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 88; i < 96; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_12,
+        "_ZN13CPedAttractor13SetTaskForPedEP4CPedP5CTask",
+        "_ZN13CPedAttractordlEPv",
+        "_ZN13CPedAttractornwEm",
+        "_ZN13CPedAttractorD2Ev",
+        "_ZN20CPedAttractorManager23ComputeEffectForwardDirEPK9C2dEffectRK7CMatrixR7CVector",
+        "_ZN20CPedAttractorManager16ComputeEffectPosEPK9C2dEffectRK7CMatrixR7CVector",
+        "_ZN20CPedAttractorManager21ComputeEffectQueueDirEPK9C2dEffectRK7CMatrixR7CVector",
+        "_ZN20CPedAttractorManager19ComputeEffectUseDirEPK9C2dEffectRK7CMatrixR7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 96; i < 104; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_13,
+        "_ZNK20CPedAttractorManager23FindAssociatedAttractorEPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE",
+        "_ZN20CPedAttractorManager17GetPedUsingEffectEPK9C2dEffectPK7CEntity",
+        "_ZN20CPedAttractorManager17GetPedUsingEffectEPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE",
+        "_ZNK20CPedAttractorManager20GetRelevantAttractorEPK4CPedPK9C2dEffectPK7CEntity",
+        "_ZNK20CPedAttractorManager20GetRelevantAttractorEPK4CPedPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE",
+        "_ZNK20CPedAttractorManager12HasEmptySlotEPK9C2dEffectPK7CEntity",
+        "_ZN20CPedAttractorManager25HasQueueTailArrivedAtSlotEPK9C2dEffectPK7CEntity",
+        "_ZN20CPedAttractorManager14IsApproachableEP9C2dEffectRK7CMatrixiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 104; i < 112; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_14,
+        "_ZNK20CPedAttractorManager15IsPedRegisteredEP4CPedRK6SArrayIP13CPedAttractorE",
+        "_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPed",
+        "_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPedPK9C2dEffectPK7CEntity",
+        "_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPedPK9C2dEffectPK7CEntityRK6SArrayIP13CPedAttractorE",
+        "_ZNK20CPedAttractorManager12RemoveEffectEPK9C2dEffect",
+        "_ZNK20CPedAttractorManager12RemoveEffectEPK9C2dEffectRK6SArrayIP13CPedAttractorE",
+        "_ZN20CPedAttractorManager19RestoreStuffFromMemEv",
+        "_ZN20CPedGeometryAnalyser18CanPedJumpObstacleERK4CPedRK7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 112; i < 120; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_15,
+        "_ZN20CPedGeometryAnalyser18CanPedJumpObstacleERK4CPedRK7CEntityRK7CVectorS8_",
+        "_ZN20CPedGeometryAnalyser15CanPedTargetPedER4CPedS1_b",
+        "_ZN20CPedGeometryAnalyser17CanPedTargetPointERK4CPedRK7CVectorb",
+        "_ZN20CPedGeometryAnalyser24ComputeBuildingHitPointsERK7CVectorS2_",
+        "_ZN20CPedGeometryAnalyser18ComputeClearTargetERK4CPedRK7CVectorRS3_",
+        "_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK4CPedR7CEntityR7CVector",
+        "_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK7CVectorR7CEntityRS0_",
+        "_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK7CVectorPS1_RS0_") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 120; i < 128; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_16,
+        "_ZN20CPedGeometryAnalyser30ComputeEntityBoundingBoxCentreEfR7CEntityR7CVector",
+        "_ZN20CPedGeometryAnalyser38ComputeEntityBoundingBoxCentreUncachedEfPK7CVectorRS0_",
+        "_ZN20CPedGeometryAnalyser41ComputeEntityBoundingBoxCentreUncachedAllEfR7CEntityR7CVector",
+        "_ZN20CPedGeometryAnalyser31ComputeEntityBoundingBoxCornersEfR7CEntityP7CVector",
+        "_ZN20CPedGeometryAnalyser39ComputeEntityBoundingBoxCornersUncachedEfR7CEntityP7CVector",
+        "_ZN20CPedGeometryAnalyser30ComputeEntityBoundingBoxPlanesEfR7CEntityP7CVectorPf",
+        "_ZN20CPedGeometryAnalyser38ComputeEntityBoundingBoxPlanesUncachedEfPK7CVectorPS0_Pf",
+        "_ZN20CPedGeometryAnalyser41ComputeEntityBoundingBoxPlanesUncachedAllEfR7CEntityP7CVectorPf") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 128; i < 136; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_17,
+        "_ZN20CPedGeometryAnalyser37ComputeEntityBoundingBoxSegmentPlanesEfR7CEntityP7CVectorPf",
+        "_ZN20CPedGeometryAnalyser45ComputeEntityBoundingBoxSegmentPlanesUncachedEPK7CVectorRS0_PS0_Pf",
+        "_ZN20CPedGeometryAnalyser48ComputeEntityBoundingBoxSegmentPlanesUncachedAllEfR7CEntityP7CVectorPf",
+        "_ZN20CPedGeometryAnalyser27ComputeEntityBoundingSphereERK4CPedR7CEntityR10CColSphere",
+        "_ZN20CPedGeometryAnalyser17ComputeEntityDirsERK7CEntityP7CVector",
+        "_ZN20CPedGeometryAnalyser20ComputeEntityHitSideERK4CPedR7CEntity",
+        "_ZN20CPedGeometryAnalyser20ComputeEntityHitSideERK7CVectorR7CEntity",
+        "_ZN20CPedGeometryAnalyser20ComputeEntityHitSideERK7CVectorPS1_PKf") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 136; i < 144; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_18,
+        "_ZN20CPedGeometryAnalyser27ComputeMoveDirToAvoidEntityERK4CPedR7CEntityR7CVector",
+        "_ZN20CPedGeometryAnalyser17ComputePedHitSideERK4CPedRK9CPhysical",
+        "_ZN20CPedGeometryAnalyser17ComputePedHitSideERK4CPedRK7CVector",
+        "_ZN20CPedGeometryAnalyser18ComputePedShotSideERK4CPedRK7CVector",
+        "_ZN20CPedGeometryAnalyser34ComputeRouteRoundEntityBoundingBoxERK4CPedR7CEntityRK7CVectorR11CPointRoutei",
+        "_ZN20CPedGeometryAnalyser34ComputeRouteRoundEntityBoundingBoxERK4CPedRK7CVectorR7CEntityS5_R11CPointRoutei",
+        "_ZN20CPedGeometryAnalyser23ComputeRouteRoundSphereERK4CPedRK10CColSphereRK7CVectorS8_RS6_S9_",
+        "_ZN20CPedGeometryAnalyser21GetIsLineOfSightClearERK4CPedRK7CVectorR7CEntityRf") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 144; i < 152; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_19,
+        "_ZN20CPedGeometryAnalyser21GetIsLineOfSightClearERK7CVectorS2_R7CEntity",
+        "_ZN20CPedGeometryAnalyser13GetNearestPedERK7CVector",
+        "_ZN20CPedGeometryAnalyser22IsEntityBlockingTargetEP7CEntityRK7CVectorf",
+        "_ZN20CPedGeometryAnalyser7IsInAirERK4CPed",
+        "_ZN20CPedGeometryAnalyser17IsWanderPathClearERK7CVectorS2_fi",
+        "_ZN20CPedGeometryAnalyser21LiesInsideBoundingBoxERK4CPedRK7CVectorR7CEntity",
+        "_ZN9CPedGroup28FindDistanceToFurthestMemberEv",
+        "_ZN9CPedGroup27FindDistanceToNearestMemberEPP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 152; i < 160; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_20,
+        "_ZN9CPedGroup5FlushEv",
+        "_ZN9CPedGroup18GetClosestGroupPedEP4CPedPf",
+        "_ZNK9CPedGroup16IsAnyoneUsingCarERK8CVehicle",
+        "_ZN9CPedGroup24PlayerGaveCommand_AttackEP4CPedS1_",
+        "_ZN9CPedGroup24PlayerGaveCommand_GatherEP4CPed",
+        "_ZN9CPedGroup18RemoveAllFollowersEv",
+        "_ZN9CPedGroup8TeleportERK7CVector",
+        "_ZNK33CPedGroupDefaultTaskAllocatorChat20AllocateDefaultTasksEP9CPedGroupP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 160; i < 168; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_21,
+        "_ZNK33CPedGroupDefaultTaskAllocatorChat7GetTypeEv",
+        "_ZNK43CPedGroupDefaultTaskAllocatorFollowAnyMeans20AllocateDefaultTasksEP9CPedGroupP4CPed",
+        "_ZNK43CPedGroupDefaultTaskAllocatorFollowAnyMeans7GetTypeEv",
+        "_ZNK42CPedGroupDefaultTaskAllocatorFollowLimited20AllocateDefaultTasksEP9CPedGroupP4CPed",
+        "_ZNK42CPedGroupDefaultTaskAllocatorFollowLimited7GetTypeEv",
+        "_ZNK35CPedGroupDefaultTaskAllocatorRandom20AllocateDefaultTasksEP9CPedGroupP4CPed",
+        "_ZNK35CPedGroupDefaultTaskAllocatorRandom7GetTypeEv",
+        "_ZNK43CPedGroupDefaultTaskAllocatorSitInLeaderCar20AllocateDefaultTasksEP9CPedGroupP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 168; i < 176; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_22,
+        "_ZNK43CPedGroupDefaultTaskAllocatorSitInLeaderCar7GetTypeEv",
+        "_ZNK39CPedGroupDefaultTaskAllocatorStandStill20AllocateDefaultTasksEP9CPedGroupP4CPed",
+        "_ZNK39CPedGroupDefaultTaskAllocatorStandStill7GetTypeEv",
+        "_ZN30CPedGroupDefaultTaskAllocators3GetEi",
+        "_ZN19CPedGroupMembership11AddFollowerEP4CPed",
+        "_ZN19CPedGroupMembership9AddMemberEP4CPedi",
+        "_ZN19CPedGroupMembership16AppointNewLeaderEv",
+        "_ZN19CPedGroupMembershipC1ERKS_") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 176; i < 184; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_23,
+        "_ZN19CPedGroupMembershipC2ERKS_",
+        "_ZN19CPedGroupMembership5FlushEv",
+        "_ZN19CPedGroupMembership4FromERKS_",
+        "_ZN19CPedGroupMembership18RemoveAllFollowersEb",
+        "_ZN19CPedGroupMembership12RemoveMemberEP4CPed",
+        "_ZN19CPedGroupMembership12RemoveMemberEi",
+        "_ZN19CPedGroupMembership16RemoveNFollowersEi",
+        "_ZN19CPedGroupMembership9SetLeaderEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 184; i < 192; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_24,
+        "_ZN10CPedGroups8AddGroupEv",
+        "_ZN10CPedGroups14AreInSameGroupEPK4CPedS2_",
+        "_ZN10CPedGroups18CleanUpForShutDownEv",
+        "_ZN10CPedGroups10GetGroupIdEP9CPedGroup",
+        "_ZN10CPedGroups12GetPedsGroupEPK4CPed",
+        "_ZN10CPedGroups4InitEv",
+        "_ZN10CPedGroups13IsGroupLeaderEP4CPed",
+        "_ZN10CPedGroups16IsInPlayersGroupEPK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 192; i < 200; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_25,
+        "_ZN10CPedGroups20RegisterKillByPlayerEv",
+        "_ZN10CPedGroups27RemoveAllFollowersFromGroupEi",
+        "_ZN10CPedGroups11RemoveGroupEi",
+        "_ZN6CPedIK14GetWorldMatrixEP7RwFrameP11RwMatrixTag",
+        "_ZN6CPedIK13PitchForSlopeEv",
+        "_ZN6CPedIK18PointGunAtPositionERK7CVectorf",
+        "_ZN6CPedIK19PointGunInDirectionEffbf",
+        "_ZN6CPedIK11RotateTorsoEP18AnimBlendFrameDataR15LimbOrientationb") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 200; i < 208; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_26,
+        "_ZN6CPedIK17RotateTorsoForArmERK7CVector",
+        "_ZN18CPedPizzaAttractor22GetHeadOfQueueWaitTimeEv",
+        "_ZN13CPedPlacement15FindZCoorForPedEP7CVector",
+        "_ZN13CPedPlacement21IsPositionClearForPedERK7CVectorfiPP7CEntityhhh",
+        "_ZN13CPedPlacement21IsPositionClearOfCarsEPK4CPed",
+        "_ZN13CPedPlacement21IsPositionClearOfCarsEPK7CVector",
+        "_ZN22CPedScriptedTaskRecord28GetRecordAssociatedWithEventEP19CEventScriptCommand",
+        "_ZN22CPedScriptedTaskRecord27GetRecordAssociatedWithTaskEP5CTask") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 208; i < 216; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_27,
+        "_ZN22CPedScriptedTaskRecord9GetStatusEPK4CPed",
+        "_ZN22CPedScriptedTaskRecord9GetStatusEPK4CPedi",
+        "_ZN22CPedScriptedTaskRecord13GetVacantSlotEv",
+        "_ZN26CPedScriptedTaskRecordData5FlushEv",
+        "_ZN26CPedScriptedTaskRecordData3SetEP4CPediPK19CEventScriptCommand",
+        "_ZN26CPedScriptedTaskRecordData3SetEP4CPediPK5CTask",
+        "_ZN26CPedScriptedTaskRecordData24SetAsAttractorScriptTaskEP4CPediPK5CTask",
+        "_ZN26CPedScriptedTaskRecordData14SetAsGroupTaskEP4CPediPK5CTask") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 216; i < 224; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_28,
+        "_ZNK20CPedShelterAttractor21ComputeAttractHeadingEiRf",
+        "_ZNK20CPedShelterAttractor17ComputeAttractPosEiR7CVector",
+        "_ZN20CPedShelterAttractor15GetDisplacementEi",
+        "_ZN9CPedStats8ShutdownEv",
+        "_ZN16CPedStuckChecker12TestPedStuckEP4CPedP11CEventGroup",
+        "_ZN12CPedTaskPair5FlushEv",
+        "_ZN8CPedType10InitialiseEv",
+        "_ZN8CPedType11LoadPedDataEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 224; i < 232; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_29,
+        "_ZN8CPedType8ShutdownEv",
+        "_ZN9CPopCycle14FindNewPedTypeEP8ePedTypePibb",
+        "_ZN9CPopCycle20GetCurrentMaxNumCarsEv",
+        "_ZN9CPopCycle20GetCurrentMaxNumPedsEv",
+        "_ZN9CPopCycle18GetCurrentPercCopsEv",
+        "_ZN9CPopCycle21GetCurrentPercDealersEv",
+        "_ZN9CPopCycle19GetCurrentPercGangsEv",
+        "_ZN9CPopCycle24GetCurrentPercOther_CarsEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 232; i < 240; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_30,
+        "_ZN9CPopCycle24GetCurrentPercOther_PedsEv",
+        "_ZN9CPopCycle23GetCurrentPercTypeGroupEi",
+        "_ZN9CPopCycle28PedIsAcceptableInCurrentZoneEi",
+        "_ZN9CPopCycle19PlayerKilledADealerEv",
+        "_Z10TryClothesPKcS0_S0_",
+        "_Z9TryTattooPKcS0_",
+        "_ZN13CPedAttractor16BroadcastArrivalEP4CPed",
+        "_ZN13CPedAttractor18BroadcastDepartureEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 240; i < 248; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_31,
+        "_ZN13CPedAttractor13DeRegisterPedEP4CPed",
+        "_ZN13CPedAttractor11RegisterPedEP4CPed",
+        "_ZN20CPedAttractorManager16BroadcastArrivalEP4CPedP13CPedAttractor",
+        "_ZN20CPedAttractorManager16BroadcastArrivalEP4CPedP13CPedAttractorR6SArrayIS3_E",
+        "_ZN20CPedAttractorManager18BroadcastDepartureEP4CPedP13CPedAttractor",
+        "_ZN20CPedAttractorManager18BroadcastDepartureEP4CPedP13CPedAttractorR6SArrayIS3_E",
+        "_ZN20CPedAttractorManager13DeRegisterPedEP4CPedP13CPedAttractor",
+        "_ZN20CPedAttractorManager13DeRegisterPedEP4CPedP13CPedAttractorR6SArrayIS3_E") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 248; i < 256; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_32,
+        "_ZN20CPedAttractorManager11RegisterPedEP4CPedP9C2dEffectP7CEntityiR6SArrayIP13CPedAttractorE",
+        "_ZN20CPedAttractorManager24RegisterPedWithAttractorEP4CPedP9C2dEffectP7CEntityi",
+        "_ZN20CPedShelterAttractor18BroadcastDepartureEP4CPed",
+        "_ZN9CPopCycle27PickARandomGroupOfOtherPedsEv",
+        "_ZN9CPopCycle33PickPedMIToStreamInForCurrentZoneEv",
+        "_ZN9CPopCycle6UpdateEv",
+        "_ZN9CPopCycle19UpdateAreaDodgynessEv",
+        "_ZN9CPopCycle21UpdateDealerStrengthsEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 256; i < 264; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_33,
+        "_ZN9CPopCycle16UpdateIsGangAreaEv",
+        "_ZN9CPopCycle17UpdatePercentagesEv",
+        "_ZN17CAttractorScanner26ScanForAttractorsInPtrListER8CPtrListRK4CPed",
+        "_ZN17CAttractorScanner24ScanForAttractorsInRangeERK4CPed",
+        "_ZN34CBuildingPotentialCollisionScanner39ScanForBuildingPotentialCollisionEventsERK4CPed",
+        "_ZN12CCivilianPed14ProcessControlEv",
+        "_ZN22CCollisionEventScanner22ScanForCollisionEventsER4CPedP11CEventGroup",
+        "_ZN7CCopPed14ProcessControlEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 264; i < 272; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_34,
+        "_ZN13CEmergencyPed14ProcessControlEv",
+        "_ZN14CEntityScanner22ScanForEntitiesInRangeEiRK4CPed",
+        "_ZN13CEventScanner13ScanForEventsER4CPed",
+        "_ZN13CEventScanner16ScanForEventsNowERK4CPedi",
+        "_ZN18CInterestingEvents21ScanForNearbyEntitiesEv",
+        "_ZN12CMentalState7ProcessERK4CPed",
+        "_ZN18CNearbyFireScanner18ScanForNearbyFiresERK4CPed",
+        "_ZN32CObjectPotentialCollisionScanner37ScanForObjectPotentialCollisionEventsERK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 272; i < 280; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_35,
+        "_ZN14CObjectScanner21ScanForObjectsInRangeERK4CPed",
+        "_ZN23CPedAcquaintanceScanner28ScanForPedAcquaintanceEventsER4CPedPP7CEntityi",
+        "_ZN22CPedAttractorPedPlacer16PlacePedAtEffectERK9C2dEffectP7CEntityP4CPedf",
+        "_ZN9CPedGroup7ProcessEv",
+        "_ZN19CPedGroupMembership7ProcessEv",
+        "_ZNK15CPedGroupPlacer14PlaceChatGroupE8ePedTypeiRK7CVectori",
+        "_ZNK15CPedGroupPlacer19PlaceFormationGroupE8ePedTypeiRK7CVectori",
+        "_ZNK15CPedGroupPlacer10PlaceGroupE8ePedTypeiRK7CVectori") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 280; i < 288; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_36,
+        "_ZNK15CPedGroupPlacer16PlaceRandomGroupE8ePedTypeiRK7CVectori",
+        "_ZN10CPedGroups7ProcessEv",
+        "_ZNK29CPedPotentialCollisionScanner34ScanForPedPotentialCollisionEventsERK4CPedPS0_",
+        "_ZN11CPedScanner18ScanForPedsInRangeERK4CPed",
+        "_ZN22CPedScriptedTaskRecord7ProcessEv",
+        "_ZN15CSexyPedScanner20ScanForSexyPedEventsERK4CPedPP7CEntityi",
+        "_ZN33CVehiclePotentialCollisionScanner38ScanForVehiclePotentialCollisionEventsERK4CPedPP7CEntityi",
+        "_ZN15CVehicleScanner22ScanForVehiclesInRangeERK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 288; i < 296; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_37,
+        "_Z16AddPlayerTextureP15RwTexDictionaryP9RwTexture",
+        "_Z20CloneAtomicToFrameCBP8RwObjectPv",
+        "_Z20FindAtomicFromNameCBP8RpAtomicPv",
+        "_Z17GetAtomicWithNameP7RpClumpPKc",
+        "_ZL16InstanceAtomicCBP8RpAtomicPv",
+        "_Z16PreInstanceClumpP7RpClump",
+        "_Z29RemoveAnimsFromAnimationBlockP7RpClumpPKc",
+        "_ZL16RemoveTexturesCBP9RwTexturePv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 296; i < 304; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_38,
+        "_Z21SetAtomicVisibilityCBP8RwObjectPv",
+        "_Z24SetPedAtomicVisibilityCBP8RwObjectPv",
+        "_Z11WriteRasterP8RwRasterPKc",
+        "_ZN8CClothes17ConstructPedModelEjR15CPedClothesDescPKS0_b",
+        "_ZN8CClothes27GetDefaultPlayerMotionGroupEv",
+        "_ZN8CClothes26GetPlayerMotionGroupToLoadEv",
+        "_ZN8CClothes4InitEv",
+        "_ZN8CClothes15LoadClothesFileEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 304; i < 312; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_39,
+        "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi",
+        "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb",
+        "_ZN8CClothes21RebuildPlayerIfNeededEP10CPlayerPed",
+        "_ZN8CClothes23RequestMotionGroupAnimsEv",
+        "_ZN15CClothesBuilder9AddColourEP6RwRGBA",
+        "_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_S3_fff",
+        "_ZN15CClothesBuilder13BlendGeometryEP7RpClumpPKcS3_ff",
+        "_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_S1_fffi") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 312; i < 320; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_40,
+        "_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_S1_fffiS1_",
+        "_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_ffi",
+        "_ZN15CClothesBuilder29BuildBoneIndexConversionTableEPhP16RpHAnimHierarchyi",
+        "_ZN15CClothesBuilder30ConstructGeometryAndSkinArraysEP16RpHAnimHierarchyPP10RpGeometryPP15RwMatrixWeightsPPjjS4_PP10RpMaterial",
+        "_ZN15CClothesBuilder22ConstructGeometryArrayEPP10RpGeometryPjfff",
+        "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff",
+        "_ZN15CClothesBuilder12CopyGeometryEP7RpClumpPKcS3_",
+        "_ZN15CClothesBuilder11CopyTextureEP9RwTexture") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 320; i < 328; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_41,
+        "_ZN15CClothesBuilder18CreateSkinnedClumpEP7RpClumpP15RwTexDictionaryR15CPedClothesDescPKS4_b",
+        "_ZN15CClothesBuilder17DestroySkinArraysEP15RwMatrixWeightsPj",
+        "_ZN15CClothesBuilder11FillPaletteEP6RwRGBA",
+        "_ZN15CClothesBuilder17FindNearestColourEP6RwRGBA",
+        "_ZN15CClothesBuilder17GetClothesTextureEjPKc",
+        "_ZN15CClothesBuilder18InitPaletteOctTreeEi",
+        "_ZN15CClothesBuilder15LoadCdDirectoryEv",
+        "_ZN15CClothesBuilder26PlaceTextureOnTopOfTextureEP9RwTextureS1_b") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 328; i < 336; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_42,
+        "_ZN15CClothesBuilder21PreprocessClothesDescER15CPedClothesDescb",
+        "_ZN15CClothesBuilder12PutOnClothesEP9RwTextureS1_b",
+        "_ZN15CClothesBuilder20ReducePaletteOctTreeEi",
+        "_ZN15CClothesBuilder17ReducePaletteSizeEP9RwTexturei",
+        "_ZN15CClothesBuilder15ReleaseGeometryEi",
+        "_ZN15CClothesBuilder15RequestGeometryEij",
+        "_ZN15CClothesBuilder22ShutdownPaletteOctTreeEv",
+        "_ZN15CClothesBuilder14StoreBoneArrayEP7RpClumpi") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 336; i < 344; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(ped_wave13, ped_w13_43,
+        "_ZN19CPedDebugVisualiser15SetRenderStatesEv",
+        "_ZNK19CPedDebugVisualiser28VisualiseAttractorsInPtrListER8CPtrListRK4CPed",
+        "_ZNK19CPedDebugVisualiser24VisualiseBoundingVolumesER4CPed",
+        "_ZNK19CPedDebugVisualiser25VisualiseHitSidesToPlayerER4CPed",
+        "_ZNK19CPedDebugVisualiser25VisualiseNearbyAttractorsERK4CPed",
+        "_ZN19CPedDebugVisualiser23VisualisePedsNearPlayerEv",
+        "_ZNK19CPedDebugVisualiser13VisualiseTextERK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 344; i < 351; ++i)
+        runEntry(c, kEntries[i], g);
+}

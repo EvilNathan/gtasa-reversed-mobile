@@ -8641,7 +8641,17 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
     for (int i = 0; i < kCount; ++i)
         if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 42, 7)) return;
     using VoidFn = void (*)();
+    // onlySide: -1 both, 0 orig Init only, 1 rev Init only,
+    // 2 rev Init only + return right after Init (r12 triage:
+    // separates a crash inside rev Init2 from one in the
+    // post-Init calls / later iterations on post-Init state,
+    // which the r11 diag could not distinguish).
     auto callBoth = [&](int idx) {
+        if (onlySide >= 0) {
+            std::fprintf(stderr, "streaming diag callBoth %s\n",
+                         kSyms[idx]);
+            std::fflush(stderr);
+        }
         reinterpret_cast<VoidFn>(fo[idx])();
         reinterpret_cast<VoidFn>(fr[idx])();
     };
@@ -8780,6 +8790,10 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
     using IntFn = int32_t (*)();
     using BoolFn = bool (*)();
     for (int iter = 0; iter < 12; ++iter) {
+        if (onlySide >= 0) {
+            std::fprintf(stderr, "streaming diag iter%d\n", iter);
+            std::fflush(stderr);
+        }
         seedAll(iter);
         gput<int32_t>(isInitialised, 0, iter % 2);
         c.expectEq(reinterpret_cast<BoolFn>(fo[kIsInitialised])(),
@@ -9088,13 +9102,13 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
                 if (slotO) *slotO = txdPool[0];
                 if (slotR) *slotR = txdPool[1];
             }
-            if (onlySide != 1) {
+            if (onlySide != 1 && onlySide != 2) {
                 std::fprintf(stderr, "streaming Init iter%d orig\n",
                              iter);
                 std::fflush(stderr);
                 reinterpret_cast<VoidFn>(fo[kInit])();
             }
-            if (onlySide == 1) {
+            if (onlySide == 1 || onlySide == 2) {
                 // Diag tahap rev-only (r11 crash rev): panggil
                 // potongan Init2 pada buffer lokal; tahap
                 // terakhir di stderr = lokasi crash.
@@ -9164,6 +9178,13 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
                              "streaming Init iter%d rev done\n",
                              iter);
                 std::fflush(stderr);
+            }
+            if (onlySide == 2) {
+                // Diag rev Init saja: berhenti di sini, jangan
+                // lanjut ke panggilan pasca-Init / iterasi
+                // berikutnya (r12 triage).
+                c.check(true, "streaming diag init rev only done");
+                return;
             }
             if (onlySide >= 0) {
                 // diag: tanpa compare dua sisi
@@ -9270,6 +9291,14 @@ DT_TEST(world2, streaming_diag_init_orig) {
 }
 DT_TEST(world2, streaming_diag_init_rev) {
     run_streaming_statics(c, 201, 1);
+}
+// R12 triage: rev Init saja, return sesudah Init (tanpa
+// panggilan pasca-Init/iterasi lanjutan). Lolos = crash
+// streaming_statics_7/diag_rev ada di state pasca-Init;
+// crash = di dalam Init2/potongan diag-nya (stage terakhir
+// di logcat).
+DT_TEST(world2, streaming_diag_init_rev_only) {
+    run_streaming_statics(c, 201, 2);
 }
 
 

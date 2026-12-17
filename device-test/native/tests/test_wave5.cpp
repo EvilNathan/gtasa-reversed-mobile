@@ -2458,3 +2458,37 @@ DT_TEST(fx_wave5, fx_diag_attach_bone_rev_1iter) {
     runMeth(c, kMeth[105], 1, 1);
     g_glob.restore();
 }
+// R12 triage: AttachToBone rev crash root cause found in
+// source (Handy.cpp declared RpSkinAtomicGetHAnimHierarchy
+// with C++ linkage; the binary symbol is unmangled, so
+// libdtrev linked a bare-ret stub and the hierarchy came
+// back as the atomic pointer). CreateInstance rev crash
+// has no such cause in source (operator new + FxPrim_c
+// ctor + vtable store, all resolved): split its steps so
+// logcat separates ctor/vtable-symbol/CreateInstance.
+DT_TEST(fx_wave5, fx_diag_create_instance_rev_steps) {
+    if (!g_glob.init(c)) return;
+    auto stage = [](const char* s) {
+        std::fprintf(stderr, "fxdiag create_instance step %s\n", s);
+        std::fflush(stderr);
+    };
+    stage("vtable-symbol");
+    c.check(c.revFn("_ZTV11FxEmitter_c") != nullptr,
+            "rev FxEmitter_c vtable symbol");
+    stage("fxprim-ctor-c1");
+    if (void* f = c.revFn("_ZN8FxPrim_cC1Ev")) {
+        alignas(16) unsigned char buf[0x20];
+        std::memset(buf, 0xAB, sizeof buf);
+        reinterpret_cast<void (*)(void*)>(f)(buf);
+        c.check(get<void*>(buf, 0x08) == nullptr &&
+                    get<void*>(buf, 0x10) == nullptr &&
+                    buf[0x18] == 1,
+                "rev FxPrim_c C1 fields");
+    } else {
+        c.check(false, "rev FxPrim_c C1 symbol");
+    }
+    stage("create-instance");
+    runMeth(c, kMeth[37], 1, 1);
+    stage("done");
+    g_glob.restore();
+}

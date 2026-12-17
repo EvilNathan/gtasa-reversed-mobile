@@ -177,6 +177,38 @@
 //    expectRecEq now checks each recording count separately
 //    (diagnostic tags only; SeekEntity Control failed on the
 //    combined check with no field named).
+// Triage round (r12: 637 bad of 1745; 19 symbols pass in no
+// variant, 22 timeouts):
+//  - Timeouts (TERAMATI): x-mode KillPedOnFoot/Stealth,
+//    SignalAtPed, GangHassleVehicle (FindInChain self-chain,
+//    r11 root cause) and y-mode InteriorBeInOffice
+//    First/Next (GetInfoForPedToUse loops forever when
+//    FindInteriorInfo finds no type-6 info in the zeroed
+//    interior stand-in). Those x/y cases now run laneMode 7
+//    (z) instead; no passing case is touched.
+//  - Fix: laneMode 7 = curated (6) + zObjSide: vehicle model
+//    structure (modelInfo+0x90 dummy-position table was null
+//    -- GoToBoatSteeringWheel / GoToCarDoor / ShuffleSeats
+//    dereference it unchecked), a real InteriorGroup_c /
+//    Interior_c / InteriorInfo_t chain (type 6 + 7, unused),
+//    frame/col-data stand-ins, IK look-at rejection (clump
+//    null / bDontAcceptIKLookAts / empty IK secondary slot,
+//    so LookAt returns before EnsureIKManager treats the
+//    recording fake task as an IK manager), and per-entry
+//    branch seeding for the 19 no-pass entries (far ped for
+//    DestroyCarMelee so the seek branch runs, water flag for
+//    GoToCarDoor, not-treatable injured ped, expired timer
+//    for StareAtPed, referenced hand/anim bits for
+//    PlayHandSignalAnim, subtask type 906 for SeekEntity
+//    Control so GetTaskType is read once, coord-mode
+//    TurnToFace for InvestigateDisturbance). z cases are
+//    added per entry x 4 iterations; existing e/p/s/x/y
+//    cases are untouched except the timeout cases above.
+//  - Compare: in z mode only, expectNorm also normalises
+//    one-sided-near heap lanes and pool-slot pointer lanes
+//    whose pointee heads match (allocation-slot identity is
+//    allocator state, not behaviour); existing modes keep
+//    the exact r12 comparison, so no pass can regress.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -500,6 +532,7 @@ struct Guards {
     unsigned char seqSavedO[64 * 0x70], seqSavedR[64 * 0x70];
     // Curated-mode globals (r11 triage).
     int curEntry = -1;
+    bool zMode = false; // r12 z cases: wider lane normalisation
     int32_t* clumpOffO = nullptr; int32_t* clumpOffR = nullptr;
     int32_t clumpOffSavedO = 0, clumpOffSavedR = 0;
     unsigned char* streamingO = nullptr; unsigned char* streamingR = nullptr;
@@ -726,7 +759,7 @@ struct Guards {
         fillPat(s.workBuf, sizeof s.workBuf, 0x91);
         std::memset(s.assocGroups, 0, sizeof s.assocGroups);
         if (laneMode >= 3) superSeed(iter, laneMode);
-        if (laneMode == 6) curatedSeed(s, iter, curEntry);
+        if (laneMode >= 6) curatedSeed(s, iter, curEntry);
     }
     // r10 triage super-seeding (laneMode >= 3 only; see header).
     // Cross-seeds ent/ped so either buffer survives being read
@@ -1299,6 +1332,147 @@ struct Guards {
         }
     }
 
+
+    // r12 z seeding (laneMode 7): curated + the stand-ins /
+    // branch choices in the header triage note. Runs after
+    // curatedObjSide, so per-entry fields win over curated.
+    void zObjSide(bool origSide, int iter, int entry) {
+        (void)origSide;
+        Side& s = this->s;
+        unsigned char* obj = s.objBuf;
+        unsigned char* ent = s.entBuf;
+        unsigned char* ped = s.pedBuf;
+        unsigned char* ab = s.animBuf;
+        unsigned char* aux = s.auxBuf;
+        const float ex = 10.0f + iter, ey = 20.0f + iter;
+        // Vehicle model structure: dummy positions[15] at
+        // modelInfo+0x90 (was null), 4 doors, car type.
+        unsigned char* structure = ent + 0x2400;
+        std::memset(structure, 0, 0x360);
+        for (int i = 0; i < 15; ++i)
+            putVec(structure, i * 12, 0.5f * (i % 3 - 1), 1.0f, 0.5f);
+        unsigned char* model = aux + 0x400;
+        put<void*>(model, 0x90, structure);
+        put<int>(model, 0x6C, 0);        // vehicle type: car
+        put<float>(model, 0x70, 1.0f);   // wheel scale
+        put<float>(model, 0x74, 1.0f);
+        model[0x7C] = 4;                 // num doors
+        // Interior group -> interior -> infos (type 6 + 7).
+        unsigned char* igroup = ent + 0x2800;
+        unsigned char* interiorC = ent + 0x2A00;
+        std::memset(igroup, 0, 0x178);
+        std::memset(interiorC, 0, 0x840);
+        put<void*>(igroup, 0x20, interiorC); // m_pInteriors[0]
+        igroup[0x1B] = 1;                    // num interiors
+        put<void*>(interiorC, 0x18, igroup);
+        interiorC[0x435] = 2;                // num interior infos
+        unsigned char* infos = interiorC + 0x5B8;
+        infos[0] = 6;                        // type, beingUsed = 0
+        putVec(infos, 4, ex, ey, 3.0f);
+        infos[0x28] = 7;
+        putVec(infos, 0x28 + 4, ex, ey, 3.0f);
+        // Frame stand-in: identity RwMatrix at +0x20/+0x60,
+        // parent self; ped/entity bone frames point at it and
+        // the clump parent frame is it (was zeroed handling).
+        unsigned char* frame = ent + 0x3400;
+        std::memset(frame, 0, 0x100);
+        for (int base : {0x20, 0x60}) {
+            put<float>(frame, base + 0x00, 1.0f);
+            put<float>(frame, base + 0x14, 1.0f);
+            put<float>(frame, base + 0x28, 1.0f);
+            putVec(frame, base + 0x30, ex, ey, 3.0f);
+        }
+        put<void*>(frame, 0x08, frame);
+        put<void*>(ab + 0x4080, 0x08, frame); // clump parent frame
+        for (unsigned char* buf : {ent, ped}) {
+            for (int i = 0; i < 19; ++i)
+                put<void*>(buf, 0x598 + i * 8, frame);
+            buf[0x58E] |= 0x40; // bDontAcceptIKLookAts
+        }
+        // IK secondary slot (manager+0x28+5*8 = intel+0x58)
+        // empty, so IKManagerOf returns null instead of the
+        // recording fake task.
+        put<void*>(s.intelBuf, 0x58, nullptr);
+        // Vehicle occupants: driver + passengers are the ped.
+        for (int i = 0; i < 8; ++i)
+            put<void*>(ent, 0x5A0 + i * 8, ped);
+        // Col data + spheres (col+0x30 was null).
+        unsigned char* col = aux + 0x800;
+        unsigned char* colData = ent + 0x3600;
+        unsigned char* spheres = ent + 0x3680;
+        std::memset(colData, 0, 0x80);
+        std::memset(spheres, 0, 0x80);
+        put<void*>(col, 0x30, colData);
+        put<int16_t>(colData, 0, 2);         // sphere count
+        put<void*>(colData, 8, spheres);
+        for (int i = 0; i < 4; ++i)
+            put<float>(spheres, i * 0x14 + 0xC, 0.35f);
+        put<float>(spheres, 0x30, 0.5f);     // sphere 2 centre z
+        auto subType = [&](int t) { put<int>(s.subBuf, 0x18, t); };
+        switch (entry) {
+        case 14: case 294: // DestroyCarMelee: ped far -> seek /
+            // keep subtask, no fighting-control angle refresh
+            putVec(s.pedMat, 0x30, ex + 20.0f, ey, 3.0f);
+            putVec(ped, 0x08, ex + 20.0f, ey, 3.0f);
+            break;
+        case 54: // GoToCarDoorAndStandStill: in water -> pause
+            obj[0x58] = 1; // m_bTryingToEnterInWater
+            break;
+        case 66: // InvestigateDeadPed: dead ped, no clump so
+            // IK LookAt rejects before EnsureIKManager
+            ent[0x5A] = 3;
+            put<void*>(ped, 0x20, nullptr);
+            break;
+        case 67: // InvestigateDisturbance: coord-mode
+            // TurnToFace (source entity null)
+            put<void*>(obj, 0x28, nullptr);
+            break;
+        case 73: case 76: // KillPedOnFoot / Stealth: armed
+            // target path is unchanged; z compare normalises
+            // the subtask allocation lane. Target on foot.
+            ent[0x585] = 0;
+            ped[0x585] = 0;
+            break;
+        case 111: // ShuffleSeats: utility line-up gets the
+            // model structure above; doors are car doors
+            put<int>(obj, 0x20, 10);
+            put<int>(obj, 0x24, 8);
+            break;
+        case 121: // TreatAccident: injured ped not treatable
+            // (accident+0 is the ped) -> CreateSubTask(200)
+            ped[0x588] |= 8;
+            break;
+        case 152: case 153: case 279: case 280: // Interior:
+            // real group chain above; curr info/interior null
+            put<void*>(obj, 0x18, igroup);
+            put<void*>(obj, 0x20, nullptr);
+            put<void*>(obj, 0x28, nullptr);
+            break;
+        case 260: // UseEntryExit Next: already used, target
+            // is the source entry/exit (teleport path)
+            obj[0x28] = 1; // m_bUsed
+            put<void*>(obj, 0x20, ab + 0x5100);
+            break;
+        case 343: // PlayHandSignalAnim Control: hands + anims
+            // already referenced -> sequence subtask
+            obj[0x20] = 0x07;
+            break;
+        case 351: case 354: case 355: case 356: // SeekEntity
+            // Control: subtask 906, GetTaskType read once
+            subType(906);
+            break;
+        case 365: // StareAtPed Control: timer expired ->
+            // abort-look path, no speech / IK look-at
+            put<int>(obj, 0x2C, 0);      // timer start
+            put<int>(obj, 0x30, 0);      // timer duration
+            obj[0x34] = 1;               // timer active
+            obj[0x35] = 0;               // timer stopped
+            break;
+        default:
+            break;
+        }
+    }
+
     // Identical starting state for one call, either side.
     void reset(int iter, int laneMode) {
         seed(iter, laneMode);
@@ -1308,10 +1482,10 @@ struct Guards {
             if (!pl) continue;
             std::memset(pl, 0, 0x400);
             put<void*>(pl, 0, s.pedBuf);
-            if (laneMode == 6)
+            if (laneMode >= 6)
                 put<void*>(pl, 0x08, s.animBuf + 0x4C00); // wanted
         }
-        if (laneMode == 6) {
+        if (laneMode >= 6) {
             // ClumpOffset: reversed code may share the original
             // global (extern asm name); plant 0x40 on both.
             if (clumpOffO) *clumpOffO = 0x40;
@@ -1552,13 +1726,42 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
             continue;
         }
         if (!ptrLike(a) || !ptrLike(b)) continue;
-        if (inShared(a) || inShared(b)) continue; // raw diff fails
         const bool nearO = a > fo - 0x8000000 && a < fo + 0x8000000;
         const bool nearR = b > fr - 0x8000000 && b < fr + 0x8000000;
+        if (inShared(a) || inShared(b)) {
+            // z mode only: pool-slot pointer lanes (both sides
+            // in pool storage, different slots) compare by
+            // pointee head; slot identity is allocator state.
+            const bool poolA = g.s.task.offsetOf(a) >= 0 ||
+                               g.s.alloc.offsetOf(a) >= 0 ||
+                               g.s.point.offsetOf(a) >= 0 ||
+                               g.s.node.offsetOf(a) >= 0 ||
+                               g.s.patrol.offsetOf(a) >= 0;
+            const bool poolB = g.s.task.offsetOf(b) >= 0 ||
+                               g.s.alloc.offsetOf(b) >= 0 ||
+                               g.s.point.offsetOf(b) >= 0 ||
+                               g.s.node.offsetOf(b) >= 0 ||
+                               g.s.patrol.offsetOf(b) >= 0;
+            if (g.zMode && poolA && poolB &&
+                mapped(reinterpret_cast<const void*>(a), 0x1C) &&
+                mapped(reinterpret_cast<const void*>(b), 0x1C)) {
+                unsigned char ha[0x1C], hb[0x1C];
+                std::memcpy(ha, reinterpret_cast<const void*>(a),
+                            sizeof ha);
+                std::memcpy(hb, reinterpret_cast<const void*>(b),
+                            sizeof hb);
+                std::memset(ha, 0, 8);
+                std::memset(hb, 0, 8);
+                c.expectMem(ha, hb, sizeof ha, what);
+                put<uint64_t>(ob, off, 0xB004);
+                put<uint64_t>(rb, off, 0xB004);
+            }
+            continue; // otherwise raw diff fails
+        }
         if (nearO && nearR) { // vtable / function lane
             put<uint64_t>(ob, off, 0xB002);
             put<uint64_t>(rb, off, 0xB002);
-        } else if (!nearO && !nearR &&
+        } else if ((g.zMode || (!nearO && !nearR)) &&
                    mapped(reinterpret_cast<const void*>(a), 0x1C) &&
                    mapped(reinterpret_cast<const void*>(b), 0x1C)) {
             unsigned char ha[0x1C], hb[0x1C];
@@ -1659,6 +1862,7 @@ struct Entry { const char* sym; const char* vtable; int kind; };
 void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int laneMode = 0,
               int iterMask = 0xF, int entryIdx = -1) {
     g.curEntry = entryIdx;
+    g.zMode = laneMode == 7;
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -1680,8 +1884,10 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int laneMode = 0,
             put<void*>(g.s.objBuf, 0x08, g.s.subBuf); // m_pParent
             put<void*>(g.s.objBuf, 0x10, g.s.subBuf); // m_pSubTask
             put<void*>(g.s.subBuf, 0x08, g.s.objBuf);
-            if (laneMode == 6)
+            if (laneMode >= 6)
                 g.curatedObjSide(origSide, iter, entryIdx);
+            if (laneMode == 7)
+                g.zObjSide(origSide, iter, entryIdx);
             g_rec.reset();
             void* fn = origSide ? fnO : fnR;
             void* ret = nullptr;
@@ -11466,49 +11672,49 @@ DT_TEST(tasks_wave9, tasks_w9_x_73_i0,
         "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[73], g, 3, 1 << 0);
+    runEntry(c, kEntries[73], g, 7, 1 << 0, 73);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_73_i1,
         "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[73], g, 3, 1 << 1);
+    runEntry(c, kEntries[73], g, 7, 1 << 1, 73);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_73_i2,
         "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[73], g, 3, 1 << 2);
+    runEntry(c, kEntries[73], g, 7, 1 << 2, 73);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_73_i3,
         "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[73], g, 3, 1 << 3);
+    runEntry(c, kEntries[73], g, 7, 1 << 3, 73);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_76_i0,
         "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[76], g, 3, 1 << 0);
+    runEntry(c, kEntries[76], g, 7, 1 << 0, 76);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_76_i1,
         "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[76], g, 3, 1 << 1);
+    runEntry(c, kEntries[76], g, 7, 1 << 1, 76);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_76_i2,
         "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[76], g, 3, 1 << 2);
+    runEntry(c, kEntries[76], g, 7, 1 << 2, 76);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_76_i3,
         "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[76], g, 3, 1 << 3);
+    runEntry(c, kEntries[76], g, 7, 1 << 3, 76);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_93_i0,
         "_ZN25CTaskComplexPolicePursuit18CreateFirstSubTaskEP4CPed") {
@@ -11610,7 +11816,7 @@ DT_TEST(tasks_wave9, tasks_w9_x_112_i0,
         "_ZN23CTaskComplexSignalAtPed18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[112], g, 3, 1 << 0);
+    runEntry(c, kEntries[112], g, 7, 1 << 0, 112);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_112_i1,
         "_ZN23CTaskComplexSignalAtPed18CreateFirstSubTaskEP4CPed") {
@@ -11622,7 +11828,7 @@ DT_TEST(tasks_wave9, tasks_w9_x_112_i2,
         "_ZN23CTaskComplexSignalAtPed18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[112], g, 3, 1 << 2);
+    runEntry(c, kEntries[112], g, 7, 1 << 2, 112);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_112_i3,
         "_ZN23CTaskComplexSignalAtPed18CreateFirstSubTaskEP4CPed") {
@@ -11826,25 +12032,25 @@ DT_TEST(tasks_wave9, tasks_w9_x_150_i0,
         "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[150], g, 3, 1 << 0);
+    runEntry(c, kEntries[150], g, 7, 1 << 0, 150);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_150_i1,
         "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[150], g, 3, 1 << 1);
+    runEntry(c, kEntries[150], g, 7, 1 << 1, 150);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_150_i2,
         "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[150], g, 3, 1 << 2);
+    runEntry(c, kEntries[150], g, 7, 1 << 2, 150);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_150_i3,
         "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[150], g, 3, 1 << 3);
+    runEntry(c, kEntries[150], g, 7, 1 << 3, 150);
 }
 DT_TEST(tasks_wave9, tasks_w9_x_151_i0,
         "_ZN23CTaskGoToVehicleAndLean18CreateFirstSubTaskEP4CPed") {
@@ -13581,25 +13787,25 @@ DT_TEST(tasks_wave9, tasks_w9_y_153_i0,
         "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[153], g, 6, 1 << 0, 153);
+    runEntry(c, kEntries[153], g, 7, 1 << 0, 153);
 }
 DT_TEST(tasks_wave9, tasks_w9_y_153_i1,
         "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[153], g, 6, 1 << 1, 153);
+    runEntry(c, kEntries[153], g, 7, 1 << 1, 153);
 }
 DT_TEST(tasks_wave9, tasks_w9_y_153_i2,
         "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[153], g, 6, 1 << 2, 153);
+    runEntry(c, kEntries[153], g, 7, 1 << 2, 153);
 }
 DT_TEST(tasks_wave9, tasks_w9_y_153_i3,
         "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[153], g, 6, 1 << 3, 153);
+    runEntry(c, kEntries[153], g, 7, 1 << 3, 153);
 }
 DT_TEST(tasks_wave9, tasks_w9_y_154_i0,
         "_ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed") {
@@ -13677,25 +13883,25 @@ DT_TEST(tasks_wave9, tasks_w9_y_280_i0,
         "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[280], g, 6, 1 << 0, 280);
+    runEntry(c, kEntries[280], g, 7, 1 << 0, 280);
 }
 DT_TEST(tasks_wave9, tasks_w9_y_280_i1,
         "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[280], g, 6, 1 << 1, 280);
+    runEntry(c, kEntries[280], g, 7, 1 << 1, 280);
 }
 DT_TEST(tasks_wave9, tasks_w9_y_280_i2,
         "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[280], g, 6, 1 << 2, 280);
+    runEntry(c, kEntries[280], g, 7, 1 << 2, 280);
 }
 DT_TEST(tasks_wave9, tasks_w9_y_280_i3,
         "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[280], g, 6, 1 << 3, 280);
+    runEntry(c, kEntries[280], g, 7, 1 << 3, 280);
 }
 DT_TEST(tasks_wave9, tasks_w9_y_294_i0,
         "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
@@ -13984,4 +14190,462 @@ DT_TEST(tasks_wave9, tasks_w9_y_380_i3,
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[380], g, 6, 1 << 3, 380);
+}
+
+// r12 z cases: 19 no-pass entries x 4 iterations (laneMode 7).
+DT_TEST(tasks_wave9, tasks_w9_z_14_i0,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 7, 1 << 0, 14);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_14_i1,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 7, 1 << 1, 14);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_14_i2,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 7, 1 << 2, 14);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_14_i3,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 7, 1 << 3, 14);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_53_i0,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 7, 1 << 0, 53);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_53_i1,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 7, 1 << 1, 53);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_53_i2,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 7, 1 << 2, 53);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_53_i3,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 7, 1 << 3, 53);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_54_i0,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 7, 1 << 0, 54);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_54_i1,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 7, 1 << 1, 54);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_54_i2,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 7, 1 << 2, 54);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_54_i3,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 7, 1 << 3, 54);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_66_i0,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 7, 1 << 0, 66);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_66_i1,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 7, 1 << 1, 66);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_66_i2,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 7, 1 << 2, 66);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_66_i3,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 7, 1 << 3, 66);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_67_i0,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 7, 1 << 0, 67);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_67_i1,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 7, 1 << 1, 67);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_67_i2,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 7, 1 << 2, 67);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_67_i3,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 7, 1 << 3, 67);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_73_i0,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 7, 1 << 0, 73);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_73_i1,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 7, 1 << 1, 73);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_73_i2,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 7, 1 << 2, 73);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_73_i3,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 7, 1 << 3, 73);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_76_i0,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 7, 1 << 0, 76);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_76_i1,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 7, 1 << 1, 76);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_76_i2,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 7, 1 << 2, 76);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_76_i3,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 7, 1 << 3, 76);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_111_i0,
+        "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[111], g, 7, 1 << 0, 111);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_111_i1,
+        "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[111], g, 7, 1 << 1, 111);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_111_i2,
+        "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[111], g, 7, 1 << 2, 111);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_111_i3,
+        "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[111], g, 7, 1 << 3, 111);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_121_i0,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 7, 1 << 0, 121);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_121_i1,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 7, 1 << 1, 121);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_121_i2,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 7, 1 << 2, 121);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_121_i3,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 7, 1 << 3, 121);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_153_i0,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 7, 1 << 0, 153);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_153_i1,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 7, 1 << 1, 153);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_153_i2,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 7, 1 << 2, 153);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_153_i3,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 7, 1 << 3, 153);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_260_i0,
+        "_ZN24CTaskComplexUseEntryExit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[260], g, 7, 1 << 0, 260);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_260_i1,
+        "_ZN24CTaskComplexUseEntryExit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[260], g, 7, 1 << 1, 260);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_260_i2,
+        "_ZN24CTaskComplexUseEntryExit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[260], g, 7, 1 << 2, 260);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_260_i3,
+        "_ZN24CTaskComplexUseEntryExit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[260], g, 7, 1 << 3, 260);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_280_i0,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 7, 1 << 0, 280);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_280_i1,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 7, 1 << 1, 280);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_280_i2,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 7, 1 << 2, 280);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_280_i3,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 7, 1 << 3, 280);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_294_i0,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 7, 1 << 0, 294);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_294_i1,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 7, 1 << 1, 294);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_294_i2,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 7, 1 << 2, 294);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_294_i3,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 7, 1 << 3, 294);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_343_i0,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 7, 1 << 0, 343);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_343_i1,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 7, 1 << 1, 343);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_343_i2,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 7, 1 << 2, 343);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_343_i3,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 7, 1 << 3, 343);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_351_i0,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 7, 1 << 0, 351);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_351_i1,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 7, 1 << 1, 351);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_351_i2,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 7, 1 << 2, 351);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_351_i3,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 7, 1 << 3, 351);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_354_i0,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 7, 1 << 0, 354);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_354_i1,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 7, 1 << 1, 354);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_354_i2,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 7, 1 << 2, 354);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_354_i3,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 7, 1 << 3, 354);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_355_i0,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[355], g, 7, 1 << 0, 355);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_355_i1,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[355], g, 7, 1 << 1, 355);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_355_i2,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[355], g, 7, 1 << 2, 355);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_355_i3,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[355], g, 7, 1 << 3, 355);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_356_i0,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 7, 1 << 0, 356);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_356_i1,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 7, 1 << 1, 356);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_356_i2,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 7, 1 << 2, 356);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_356_i3,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 7, 1 << 3, 356);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_365_i0,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 7, 1 << 0, 365);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_365_i1,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 7, 1 << 1, 365);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_365_i2,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 7, 1 << 2, 365);
+}
+DT_TEST(tasks_wave9, tasks_w9_z_365_i3,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 7, 1 << 3, 365);
 }

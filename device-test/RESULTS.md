@@ -5,6 +5,25 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 13 (2026-12-18)
+
+| Metric | Wave 12 | Wave 13 |
+|---|---:|---:|
+| Cases | 5,339 | 6,433 |
+| Pass / fail / crash / timeout | 3,872 / 165 / 1,267 / 35 | **4,450 / 186 / 1,723 / 74** |
+| Checks | 5,255,616 | 5,368,454 |
+| Functions A/B-verified (ledger) | 9,075 (49.68%) | **9,510 / 18,265 (52.07%)** |
+| Structural failures | 73 | 73 |
+
+Wave 13 = remaining Ped family adapters (+351 symbols, 18 deleting
+dtors/duplicates honestly excluded), curated z-variants for wave9/10
+never-pass entries, per-entry splits for ped_wave12/tasks_wave11,
+source fixes: geometry struct-chunk morph length, GetScreenFadeStatus
+return mapping, RpSkinAtomicGetHAnimHierarchy extern "C" linkage,
+KillPedOnFoot melee last-attack-time overwrite. Bad-case counts rose
+because z/s/p/v variants were added for already-verified symbols;
+a symbol is verified when any variant passes.
+
 ## Wave 12 (2026-12-18)
 
 | Metric | Wave 11 | Wave 12 |

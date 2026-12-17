@@ -503,11 +503,14 @@ int32 CCamera::GetFadingDirection() {
 }
 
 // 0x4B9D58: 0 = not faded, 1 = fully faded (255), 2 = in between.
-int32 CCamera::GetScreenFadeStatus() {
+int32 CCamera::GetScreenFadeStatus() { // 0x4B9D58
+    // TERAMATI disasm + r12 camera fail (orig=2 rev=1 at
+    // fade=255, 3 fails = 255/128/-1): fully faded (255)
+    // is 2, mid-fade is 1, no fade (0) is 0.
     if (m_fFloatingFade == 0.0f) {
         return 0;
     }
-    return m_fFloatingFade == 255.0f ? 1 : 2;
+    return m_fFloatingFade == 255.0f ? 2 : 1;
 }
 
 uint8 CCamera::Get_Just_Switched_Status() { // 0x4B9D50

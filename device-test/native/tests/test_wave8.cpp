@@ -171,6 +171,18 @@
 //    did not fire (BELUM TERBUKTI which guard). expectNorm
 //    now masks same-arena (<1 MB apart) ptr-like lanes
 //    without dereferencing as a fallback (0xB004).
+// Triage r12 (18 bad cases, 10 symbols): 16 crash cases are
+// the expected non-verifying e/s/v variants -- every symbol
+// passes via a sibling variant (clone a/s, ser a), no change.
+// The 2 unverified symbols are GiveCPR/TreatAccident
+// CreateTask, still failing @taskpool+0x168 (m_pAccident,
+// orig=..b0 rev=..90): the r11 same-arena mask never fired
+// because ptrLike rejected the lane -- Android heap pointers
+// carry an MTE tag in the top byte, so v >= 0x8000... and
+// the lane fell through raw (INFERENSI from the low-byte-only
+// diff). ptrLike/mapped/expectNorm now untag lanes before
+// classifying; heap-head compare and the same-arena mask
+// then apply as intended. BELUM TERBUKTI until next run.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -191,7 +203,16 @@ template <typename T> T get(const unsigned char* p, size_t off) {
     std::memcpy(&v, p + off, sizeof(T));
     return v;
 }
+// Android heap pointers may carry an MTE tag in the top
+// byte (triage r12: GiveCPR/TreatAccident CreateTask
+// m_pAccident lane differed only in the low byte and was
+// never normalised -- ptrLike rejected the tagged lane,
+// INFERENSI). Classify lanes by their untagged address.
+uint64_t untag(uint64_t v) {
+    return v & 0x00FFFFFFFFFFFFFFULL;
+}
 bool ptrLike(uint64_t v) {
+    v = untag(v);
     return (v & 7) == 0 && v > 0x100000 && v < 0x800000000000ULL;
 }
 
@@ -663,7 +684,8 @@ struct Guards {
 // against wild addresses formed by scalar field pairs.
 bool mapped(const void* p, size_t n) {
     static const long page = sysconf(_SC_PAGESIZE);
-    const uintptr_t a = reinterpret_cast<uintptr_t>(p);
+    const uintptr_t a =
+        static_cast<uintptr_t>(untag(reinterpret_cast<uint64_t>(p)));
     const uintptr_t start = a & ~static_cast<uintptr_t>(page - 1);
     const uintptr_t end = (a + n + page - 1) &
                           ~static_cast<uintptr_t>(page - 1);
@@ -709,8 +731,8 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
                relOff(p, g.s.nodes, sizeof g.s.nodes) >= 0;
     };
     for (size_t off = 0; off + 8 <= n; off += 8) {
-        const uint64_t a = get<uint64_t>(ob, off);
-        const uint64_t b = get<uint64_t>(rb, off);
+        const uint64_t a = untag(get<uint64_t>(ob, off));
+        const uint64_t b = untag(get<uint64_t>(rb, off));
         if (a == b) continue;
         if (off == 0) { // vtable lane of an object/slot buffer
             put<uint64_t>(ob, off, 0xB000);
