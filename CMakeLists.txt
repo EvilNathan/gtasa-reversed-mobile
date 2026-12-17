@@ -1313,6 +1313,14 @@ add_library(gtarev STATIC
     source/library/libpng/L17PngWutil.cpp
     source/library/libpng/L18PngRead.cpp
     source/library/libpng/L19PngRtran.cpp
+    source/library/mpg123/L21Mpg123.cpp
+    source/library/mpg123/L22MpgReaders.cpp
+    source/library/mpg123/L24MpgFormat.cpp
+    source/library/mpg123/L25MpgParse.cpp
+    source/library/mpg123/L26MpgMisc.cpp
+    source/library/nv_libs/L28NvEventQuat.cpp
+    source/library/os_base/L43LibInputZip.cpp
+    source/library/zlib/L48ZlibInf.cpp
 )
 target_include_directories(gtarev PUBLIC source)
 
@@ -5335,4 +5343,52 @@ else()
     target_include_directories(test_lib_l19_libpng PRIVATE source)
     target_compile_options(test_lib_l19_libpng PRIVATE -UNDEBUG)
     add_test(NAME test_lib_l19_libpng COMMAND test_lib_l19_libpng)
+    add_executable(test_lib_l21_mpg123 tests/test_lib_l21_mpg123.cpp source/library/mpg123/L21Mpg123.cpp)
+    target_link_libraries(test_lib_l21_mpg123 PRIVATE)
+    target_link_options(test_lib_l21_mpg123 PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l21_mpg123 PRIVATE source)
+    target_compile_options(test_lib_l21_mpg123 PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l21_mpg123 COMMAND test_lib_l21_mpg123)
+    add_executable(test_lib_l22_mpg123 tests/test_lib_l22_mpg123.cpp source/library/mpg123/L22MpgReaders.cpp)
+    target_link_libraries(test_lib_l22_mpg123 PRIVATE)
+    target_link_options(test_lib_l22_mpg123 PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l22_mpg123 PRIVATE source)
+    target_compile_options(test_lib_l22_mpg123 PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l22_mpg123 COMMAND test_lib_l22_mpg123)
+    add_executable(test_lib_l24_mpg123 tests/test_lib_l24_mpg123.cpp source/library/mpg123/L24MpgFormat.cpp)
+    target_link_libraries(test_lib_l24_mpg123 PRIVATE)
+    target_link_options(test_lib_l24_mpg123 PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l24_mpg123 PRIVATE source)
+    target_compile_options(test_lib_l24_mpg123 PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l24_mpg123 COMMAND test_lib_l24_mpg123)
+    add_executable(test_lib_l25_mpg123 tests/test_lib_l25_mpg123.cpp source/library/mpg123/L25MpgParse.cpp)
+    target_link_libraries(test_lib_l25_mpg123 PRIVATE)
+    target_link_options(test_lib_l25_mpg123 PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l25_mpg123 PRIVATE source)
+    target_compile_options(test_lib_l25_mpg123 PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l25_mpg123 COMMAND test_lib_l25_mpg123)
+    add_executable(test_lib_l26_mpg123 tests/test_lib_l26_mpg123.cpp source/library/mpg123/L26MpgMisc.cpp)
+    target_link_libraries(test_lib_l26_mpg123 PRIVATE)
+    target_link_options(test_lib_l26_mpg123 PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l26_mpg123 PRIVATE source)
+    target_compile_options(test_lib_l26_mpg123 PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l26_mpg123 COMMAND test_lib_l26_mpg123)
+    add_executable(test_lib_l28_nv_libs tests/test_lib_l28_nv_libs.cpp source/library/nv_libs/L28NvEventQuat.cpp)
+    target_link_libraries(test_lib_l28_nv_libs PRIVATE)
+    target_link_options(test_lib_l28_nv_libs PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l28_nv_libs PRIVATE source)
+    target_compile_options(test_lib_l28_nv_libs PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l28_nv_libs COMMAND test_lib_l28_nv_libs)
+    add_executable(test_lib_l43_os_base tests/test_lib_l43_os_base.cpp source/library/os_base/L43LibInputZip.cpp)
+    target_link_libraries(test_lib_l43_os_base PRIVATE)
+    target_link_options(test_lib_l43_os_base PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l43_os_base PRIVATE source)
+    target_compile_options(test_lib_l43_os_base PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l43_os_base COMMAND test_lib_l43_os_base)
+    add_executable(test_lib_l48_zlib tests/test_lib_l48_zlib.cpp source/library/zlib/L48ZlibInf.cpp)
+    target_link_libraries(test_lib_l48_zlib PRIVATE z)
+    target_link_options(test_lib_l48_zlib PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l48_zlib PRIVATE source)
+    target_compile_options(test_lib_l48_zlib PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l48_zlib COMMAND test_lib_l48_zlib)
 endif()
