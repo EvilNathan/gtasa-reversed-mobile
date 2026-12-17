@@ -27,7 +27,7 @@
 // Declared under an invented C++ name bound to the original
 // symbol so the empty body exists with the exact name.
 extern "C" void CameraFreeGlobalArrayDtor24()
-    asm("__cxx_global_array_dtor.24");
+    asm("__cxx_global_array_dtor.24.CameraFree");
 
 // 0x49EEA0, size 24, decl Camera.cpp:286, return CPad*
 // (DWARF). currentPad (0xBBA8C8) if set, else CPad::GetPad(0)

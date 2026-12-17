@@ -43,10 +43,10 @@ T* Attr(C2dEffect* effect) {
 // BELUM TERBUKTI; the observable behaviour is empty.
 // `used` keeps the local symbols, as in the original.
 __attribute__((used)) static void CxxGlobalArrayDtor()
-    asm("__cxx_global_array_dtor");
+    asm("__cxx_global_array_dtor.Effect2dFree");
 static void CxxGlobalArrayDtor() {}
 __attribute__((used)) static void CxxGlobalArrayDtor3()
-    asm("__cxx_global_array_dtor.3");
+    asm("__cxx_global_array_dtor.3.Effect2dFree");
 static void CxxGlobalArrayDtor3() {}
 
 // SwapEndianness instantiations: bare ret each (TERAMATI).

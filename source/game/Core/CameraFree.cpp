@@ -108,7 +108,7 @@ void* CPedModelInfo_AnimatePedColModelSkinnedWorld(void* self,
 
 // 0x2348D0: bare ret (see header).
 extern "C" void CameraFreeGlobalArrayDtor24()
-    asm("__cxx_global_array_dtor.24");
+    asm("__cxx_global_array_dtor.24.CameraFree");
 extern "C" void CameraFreeGlobalArrayDtor24() {}
 
 // 0x49EEA0

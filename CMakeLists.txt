@@ -13,6 +13,24 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/RQMathFree.cpp
+    source/game/Renderer/RQDrawFree.cpp
+    source/game/Renderer/RenderQueueCppFree.cpp
+    source/game/Renderer/RQES2ShaderBuilderFree.cpp
+    source/game/Renderer/RwTexDbTemplate.cpp
+    source/game/Renderer/RQES2DebugFree.cpp
+    source/game/Renderer/SkinMBRMatFx.cpp
+    source/game/Core/OsIntf.cpp
+    source/game/Renderer/RQVectorTemplate.cpp
+    source/game/Renderer/EmuShaderTemplate.cpp
+    source/game/Renderer/BaStdOGl.cpp
+    source/game/Renderer/FontFree2.cpp
+    source/game/Buildings/FurnitureManagerFree.cpp
+    source/game/HUD/RadarFree.cpp
+    source/game/Events/EventsFree.cpp
+    source/game/Renderer/RealTimeShadowFree.cpp
+    source/game/HUD/TextFree.cpp
+    source/game/Core/NetMessagesFree.cpp
     source/game/Core/TimerFree.cpp
     source/game/Core/DebugFree.cpp
     source/game/Fx/FxUtilsFree.cpp
@@ -1243,6 +1261,60 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_rq_math_free tests/test_rq_math_free.cpp)
+    target_link_libraries(test_rq_math_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_math_free COMMAND test_rq_math_free)
+    add_executable(test_rq_draw_free tests/test_rq_draw_free.cpp)
+    target_link_libraries(test_rq_draw_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_draw_free COMMAND test_rq_draw_free)
+    add_executable(test_render_queue_cpp_free tests/test_render_queue_cpp_free.cpp)
+    target_link_libraries(test_render_queue_cpp_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_render_queue_cpp_free COMMAND test_render_queue_cpp_free)
+    add_executable(test_rq_es2_shader_builder_free tests/test_rq_es2_shader_builder_free.cpp)
+    target_link_libraries(test_rq_es2_shader_builder_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_es2_shader_builder_free COMMAND test_rq_es2_shader_builder_free)
+    add_executable(test_rw_tex_db_template tests/test_rw_tex_db_template.cpp)
+    target_link_libraries(test_rw_tex_db_template PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_tex_db_template COMMAND test_rw_tex_db_template)
+    add_executable(test_rq_es2_debug_free tests/test_rq_es2_debug_free.cpp)
+    target_link_libraries(test_rq_es2_debug_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_es2_debug_free COMMAND test_rq_es2_debug_free)
+    add_executable(test_skin_mbr_matfx tests/test_skin_mbr_matfx.cpp)
+    target_link_libraries(test_skin_mbr_matfx PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_skin_mbr_matfx COMMAND test_skin_mbr_matfx)
+    add_executable(test_os_intf tests/test_os_intf.cpp)
+    target_link_libraries(test_os_intf PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_os_intf COMMAND test_os_intf)
+    add_executable(test_rq_vector_template tests/test_rq_vector_template.cpp)
+    target_link_libraries(test_rq_vector_template PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_vector_template COMMAND test_rq_vector_template)
+    add_executable(test_emu_shader_template tests/test_emu_shader_template.cpp)
+    target_link_libraries(test_emu_shader_template PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_emu_shader_template COMMAND test_emu_shader_template)
+    add_executable(test_ba_std_ogl tests/test_ba_std_ogl.cpp)
+    target_link_libraries(test_ba_std_ogl PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ba_std_ogl COMMAND test_ba_std_ogl)
+    add_executable(test_font_free2 tests/test_font_free2.cpp)
+    target_link_libraries(test_font_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_font_free2 COMMAND test_font_free2)
+    add_executable(test_furniture_manager_free tests/test_furniture_manager_free.cpp)
+    target_link_libraries(test_furniture_manager_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_furniture_manager_free COMMAND test_furniture_manager_free)
+    add_executable(test_radar_free tests/test_radar_free.cpp)
+    target_link_libraries(test_radar_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_radar_free COMMAND test_radar_free)
+    add_executable(test_events_free tests/test_events_free.cpp)
+    target_link_libraries(test_events_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_events_free COMMAND test_events_free)
+    add_executable(test_real_time_shadow_free tests/test_real_time_shadow_free.cpp)
+    target_link_libraries(test_real_time_shadow_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_real_time_shadow_free COMMAND test_real_time_shadow_free)
+    add_executable(test_text_free tests/test_text_free.cpp)
+    target_link_libraries(test_text_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_text_free COMMAND test_text_free)
+    add_executable(test_net_messages_free tests/test_net_messages_free.cpp)
+    target_link_libraries(test_net_messages_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_net_messages_free COMMAND test_net_messages_free)
     add_executable(test_timer_free tests/test_timer_free.cpp)
     target_link_libraries(test_timer_free PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_timer_free COMMAND test_timer_free)

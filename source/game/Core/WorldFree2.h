@@ -55,7 +55,7 @@
 // no ~CPlayerInfo is called; pPed and the rest of the element
 // are untouched. Invented name bound to the original symbol.
 extern "C" void WorldFree2GlobalArrayDtor()
-    asm("__cxx_global_array_dtor");
+    asm("__cxx_global_array_dtor.WorldFree2");
 
 // 0x235AD4, size 80, DWARF line World.cpp:101 (ms_aSectors).
 // Walks CWorld::ms_aSectors[14400] (stride 0x10) from element
@@ -65,7 +65,7 @@ extern "C" void WorldFree2GlobalArrayDtor()
 // the building list (+0x00) — reverse member order, and Flush
 // rather than a destructor (quirks TERAMATI).
 extern "C" void WorldFree2GlobalArrayDtor4()
-    asm("__cxx_global_array_dtor.4");
+    asm("__cxx_global_array_dtor.4.WorldFree2");
 
 // 0x235B24, size 80, DWARF line World.cpp:102
 // (ms_aRepeatSectors). Walks CWorld::ms_aRepeatSectors[256]
@@ -74,11 +74,11 @@ extern "C" void WorldFree2GlobalArrayDtor4()
 // (+0x10), then [1] (+0x08), then [0] (+0x00) — reverse list
 // order (TERAMATI).
 extern "C" void WorldFree2GlobalArrayDtor6()
-    asm("__cxx_global_array_dtor.6");
+    asm("__cxx_global_array_dtor.6.WorldFree2");
 
 // 0x235B74, size 64, DWARF line World.cpp:103
 // (ms_aLodPtrLists). Walks CWorld::ms_aLodPtrLists[900]
 // (stride 0x08) from element 899 down to 0, calling
 // CPtrListSingleLink::Flush on each (TERAMATI).
 extern "C" void WorldFree2GlobalArrayDtor8()
-    asm("__cxx_global_array_dtor.8");
+    asm("__cxx_global_array_dtor.8.WorldFree2");

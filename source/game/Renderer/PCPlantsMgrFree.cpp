@@ -18,10 +18,10 @@
 // observable behaviour is empty. `used` keeps the local
 // symbols, as in the original.
 __attribute__((used)) static void CxxGlobalArrayDtor()
-    asm("__cxx_global_array_dtor");
+    asm("__cxx_global_array_dtor.PCPlantsMgrFree");
 static void CxxGlobalArrayDtor() {}
 __attribute__((used)) static void CxxGlobalArrayDtor3()
-    asm("__cxx_global_array_dtor.3");
+    asm("__cxx_global_array_dtor.3.PCPlantsMgrFree");
 static void CxxGlobalArrayDtor3() {}
 
 // 0x38FE84, size 184, decl PC_PlantsMgr.cpp:625. Call

@@ -28,7 +28,7 @@
 // Declared under an invented C++ name bound to the original
 // symbol so the empty body exists with the exact name.
 extern "C" void PadFreeGlobalArrayDtor()
-    asm("__cxx_global_array_dtor");
+    asm("__cxx_global_array_dtor.PadFree");
 
 // 0x4DAD40, size 32, decl Pad.cpp:464, return bool (DWARF).
 // (LIB_PointerGetButton(a, b) | 1) == 3, i.e. the raw button
