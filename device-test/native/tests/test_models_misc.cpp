@@ -936,9 +936,19 @@ void case_model_info_pool_lookup_upto(dt::Ctx& c, int upto) {
                 c.check(false, sp.store);
                 continue;
             }
-            for (int i = 0; i < sp.count; ++i)
-                putp<void*>(store + 0x08 + i * sp.elemSize, 0,
-                            vt + 0x10);
+            for (int i = 0; i < sp.count; ++i) {
+                char* elem = store + 0x08 + i * sp.elemSize;
+                putp<void*>(elem, 0, vt + 0x10);
+                // r6: orig static construction seeds
+                // CTimeInfo::m_otherModel=-1 (time +0x4A,
+                // lod-time +0x4E); rev global ctors are
+                // neutered and Add*Model's Init() never
+                // touches m_time, so seed it here too.
+                if (std::strcmp(sp.store, "_ZL17ms_timeModelStore") == 0)
+                    putp<int16_t>(elem, 0x4A, -1);
+                if (std::strcmp(sp.store, "_ZL20ms_lodTimeModelStore") == 0)
+                    putp<int16_t>(elem, 0x4E, -1);
+            }
         }
     }
     stageMarkModels("model_info Initialise orig");
@@ -1563,23 +1573,38 @@ void case_accelerator_vehicle_model_info_upto(dt::Ctx& c, int upto) {
                       int16_t(600), int16_t(999), int16_t(-1)})
         c.expectEq<int>(oFindOther(lo.data(), q), rFindOther(lr.data(), q),
                         "FindOtherUpgrade");
+    // r6 diff @180: orig ctor (0x45DD34) writes only
+    // m_positions, upgrade parentCompId (-1) and the tail;
+    // upgrade posn+quat (+0xB4+i*0x20, 0x1C bytes) stay
+    // uninitialised, rev CVector/CQuaternion NSDMIs zero
+    // them. Mask exactly those bytes; parentCompId at
+    // +0x1C of each upgrade is still compared.
+    auto cmpStruct = [&](const Bytes& a, const Bytes& b,
+                         const char* what) {
+        Bytes x = a, y = b;
+        for (int i = 0; i < 18; ++i) {
+            std::memset(x.data() + 0xB4 + i * 0x20, 0, 0x1C);
+            std::memset(y.data() + 0xB4 + i * 0x20, 0, 0x1C);
+        }
+        cmp(c, x, y, what);
+    };
     Bytes so2 = pat(0x360, 79), sr2 = pat(0x360, 79);
     oStructC1(so2.data());
     rStructC1(sr2.data());
-    cmp(c, so2, sr2, "CVehicleStructure C1");
+    cmpStruct(so2, sr2, "CVehicleStructure C1");
     so2 = pat(0x360, 79);
     sr2 = pat(0x360, 79);
     oStructC2(so2.data());
     rStructC2(sr2.data());
-    cmp(c, so2, sr2, "CVehicleStructure C2");
+    cmpStruct(so2, sr2, "CVehicleStructure C2");
     put<int8_t>(so2, 0x358, 0);
     put<int8_t>(sr2, 0x358, 0);
     oStructD1(so2.data());
     rStructD1(sr2.data());
-    cmp(c, so2, sr2, "CVehicleStructure D1 empty");
+    cmpStruct(so2, sr2, "CVehicleStructure D1 empty");
     oStructD2(so2.data());
     rStructD2(sr2.data());
-    cmp(c, so2, sr2, "CVehicleStructure D2 empty");
+    cmpStruct(so2, sr2, "CVehicleStructure D2 empty");
 
     if (upto < 5) return; // split checkpoint
     // Component rules (free functions).
@@ -2383,10 +2408,42 @@ DT_TEST(camera, ctor_accessors_setters,
     ok = F(c, "_ZN7CCamera28InitialiseCameraForDebugModeEv", oInitDebug, rInitDebug) && ok;
     if (!ok) return;
 
+    // r6 ctor_accessors 8 fails, first @628 (cam0 +0xFC):
+    // orig CCam::Init/CCamera ctor leave most CVector and
+    // embedded-matrix bytes uninitialised; rev CVector
+    // NSDMIs zero them. Mask only those regions for
+    // ctor/dtor compares (Init stays strict below).
+    auto cmpCamCtor = [&](const Bytes& a, const Bytes& b,
+                          const char* what) {
+        Bytes x = a, y = b;
+        auto mask = [&](size_t off, size_t n) {
+            if (off + n <= x.size()) {
+                std::memset(x.data() + off, 0, n);
+                std::memset(y.data() + off, 0, n);
+            }
+        };
+        for (int i = 0; i < 3; ++i) {
+            size_t base = kCams + i * kCamStride;
+            mask(base + 0xFC, 0x6C);   // speed/target/up/... vectors
+            mask(base + 0x174, 0x18);  // Source + BeforeLookBehind
+            mask(base + 0x198, 0x18);  // m_arrPreviousVectors
+        }
+        mask(0x818, 0x114);            // CCamera vectors
+        for (size_t m : {0x970, 0x9C0, 0xA10, 0xA60, 0xAB0, 0xB00})
+            mask(m, 0x40);             // matrix axes/translation
+        mask(0xB50, 0x90);             // frustum normals
+        mask(0xC00, 0x24);             // old inter vectors
+        mask(0xC98, 0x18);
+        mask(0xCB4, 0xC);
+        mask(0xCF8, 0x18);
+        mask(0xD14, 0xC);
+        mask(0xD98, 0xC);              // m_StartPositionFOVLO
+        cmp(c, x, y, what, {0, 0x18});
+    };
     Bytes o = pat(kCamSize, 173), r = pat(kCamSize, 173);
     oC1(o.data());
     rC1(r.data());
-    cmp(c, o, r, "CCamera C1", {0, 0x18});
+    cmpCamCtor(o, r, "CCamera C1");
     // m_pMat must point at own m_cameraMatrix (+0x970).
     c.expectEq<int64_t>(get<char*>(o, 0x18) - reinterpret_cast<char*>(o.data()),
                         get<char*>(r, 0x18) - reinterpret_cast<char*>(r.data()),
@@ -2395,17 +2452,17 @@ DT_TEST(camera, ctor_accessors_setters,
     r = pat(kCamSize, 173);
     oC2(o.data());
     rC2(r.data());
-    cmp(c, o, r, "CCamera C2", {0, 0x18});
+    cmpCamCtor(o, r, "CCamera C2");
     oD1(o.data());
     rD1(r.data());
-    cmp(c, o, r, "CCamera D1", {0});
+    cmpCamCtor(o, r, "CCamera D1");
     o = pat(kCamSize, 173);
     r = pat(kCamSize, 173);
     oC2(o.data());
     rC2(r.data());
     oD2(o.data());
     rD2(r.data());
-    cmp(c, o, r, "CCamera D2", {0});
+    cmpCamCtor(o, r, "CCamera D2");
     // Init memsets from +0x20 and calls TheCamera scriptable init +
     // ClearPlayerWeaponMode (player ped assumed null).
     o = pat(kCamSize, 179);
@@ -3333,6 +3390,28 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto,
         cmp(c, x, y, what, {0, 0x18});
     };
     Bytes camMat = makeMatrix(100, 200, 10, 0.3f);
+    // r6 frustum/derived/sphere crash: TransformVectors
+    // (orig, also bound from rev) uses CGame::
+    // m_pWorkingMatrix1 as RwMatrix scratch; it is null
+    // until game init. Seed fake scratch both sides, and
+    // give every embedded matrix a valid camMat so
+    // segment-only entry does not run on pattern axes.
+    {
+        alignas(16) static unsigned char workO[0x40], workR[0x40];
+        std::memset(workO, 0, sizeof workO);
+        std::memset(workR, 0, sizeof workR);
+        void **wmO = nullptr, **wmR = nullptr;
+        if (D(c, "_ZN5CGame17m_pWorkingMatrix1E", wmO, wmR)) {
+            *wmO = workO;
+            *wmR = workR;
+        }
+        for (size_t m : {0x970, 0x9C0, 0xA10, 0xA60, 0xAB0, 0xB00}) {
+            std::memcpy(o.data() + m, camMat.data(), 0x40);
+            std::memcpy(r.data() + m, camMat.data(), 0x40);
+        }
+        std::memset(o.data() + 0xB50, 0, 0x90);
+        std::memset(r.data() + 0xB50, 0, 0x90);
+    }
     // Segment-only entry must not inherit seg2's fixups.
     put<void*>(o, 0x18, nullptr);
     put<void*>(r, 0x18, nullptr);
@@ -3959,27 +4038,59 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     // rev entity code; seed both globals identically).
     put<void*>(o, 0x20, nullptr);
     put<void*>(r, 0x20, nullptr);
+    stageMarkModels("entity DetachRw orig");
     oDetachRw(o.data());
+    stageMarkModels("entity DetachRw rev");
     rDetachRw(r.data());
+    stageMarkModels("entity DeleteRw orig");
     oDeleteRw(o.data());
+    stageMarkModels("entity DeleteRw rev");
     rDeleteRw(r.data());
+    stageMarkModels("entity UpdateFrame orig");
     oUpdateFrame(o.data());
+    stageMarkModels("entity UpdateFrame rev");
     rUpdateFrame(r.data());
+    stageMarkModels("entity UpdateAnim orig");
     oUpdateAnim(o.data());
+    stageMarkModels("entity UpdateAnim rev");
     rUpdateAnim(r.data());
     bothEnt("RW-null entity paths");
-    putp<Vec3>(go.camera, 0x08, Vec3{100, 200, 10});
-    putp<Vec3>(gr.camera, 0x08, Vec3{100, 200, 10});
-    putp<float>(go.camera, 0x96C, 10000.0f);
-    putp<float>(gr.camera, 0x96C, 10000.0f);
-    c.expectEq<int>(oIsVisible(o.data()) ? 1 : 0,
-                    rIsVisible(r.data()) ? 1 : 0, "IsVisible RW null");
-    c.expectEq<int>(oOnScreen(o.data()) ? 1 : 0,
-                    rOnScreen(r.data()) ? 1 : 0, "GetIsOnScreen near");
+    // r6 attach_3_3 crash chain: GetIsOnScreen runs
+    // IsSphereVisible over TheCamera; seed a valid camera
+    // (own m_cameraMatrix at +0x970 with the test position,
+    // identity inverse/mirror matrices, zero frustum
+    // normals) on both globals, not just pos+radius.
+    for (char* cam : {go.camera, gr.camera}) {
+        putp<Vec3>(cam, 0x08, Vec3{100, 200, 10});
+        putp<void*>(cam, 0x18, cam + 0x970);
+        for (size_t m : {0x970, 0x9C0, 0xA10, 0xA60, 0xAB0, 0xB00}) {
+            std::memset(cam + m, 0, 0x50);
+            putp<float>(cam, m + 0x00, 1.0f);
+            putp<float>(cam, m + 0x14, 1.0f);
+            putp<float>(cam, m + 0x28, 1.0f);
+            putp<Vec3>(cam, m + 0x30, Vec3{100, 200, 10});
+        }
+        std::memset(cam + 0xB50, 0, 0x90);
+        putp<uint8_t>(cam, 0x968, 0);
+        putp<float>(cam, 0x96C, 10000.0f);
+    }
+    stageMarkModels("entity IsVisible orig");
+    int visO = oIsVisible(o.data()) ? 1 : 0;
+    stageMarkModels("entity IsVisible rev");
+    c.expectEq<int>(visO, rIsVisible(r.data()) ? 1 : 0,
+                    "IsVisible RW null");
+    stageMarkModels("entity OnScreen near orig");
+    int nearO = oOnScreen(o.data()) ? 1 : 0;
+    stageMarkModels("entity OnScreen near rev");
+    c.expectEq<int>(nearO, rOnScreen(r.data()) ? 1 : 0,
+                    "GetIsOnScreen near");
     putp<float>(go.camera, 0x96C, 0.0f);
     putp<float>(gr.camera, 0x96C, 0.0f);
-    c.expectEq<int>(oOnScreen(o.data()) ? 1 : 0,
-                    rOnScreen(r.data()) ? 1 : 0, "GetIsOnScreen far");
+    stageMarkModels("entity OnScreen far orig");
+    int farO = oOnScreen(o.data()) ? 1 : 0;
+    stageMarkModels("entity OnScreen far rev");
+    c.expectEq<int>(farO, rOnScreen(r.data()) ? 1 : 0,
+                    "GetIsOnScreen far");
     stageMarkModels("entity SetupBigBuilding orig");
     oSetupBig(o.data());
     stageMarkModels("entity SetupBigBuilding rev");

@@ -94,7 +94,11 @@ class CTimeInfo {
 public:
     uint8 m_on;          // 0x00
     uint8 m_off;         // 0x01
-    int16 m_otherModel;  // 0x02
+    // -1 sentinel: orig static time/lod-time stores carry it
+    // before Add*Model (r6 AddTimeModel diff @0x4A orig ff
+    // rev 00); Add*Model only calls Init(), which never
+    // touches m_time, so construction must seed it.
+    int16 m_otherModel = -1;  // 0x02
 
     CTimeInfo() = default;
 

@@ -703,9 +703,15 @@ void case_widget_button(dt::Ctx& c, int seg) {
     auto construct = [&](const Spec& s, const char* ctorSym, bool origSide,
                          unsigned char* buf) {
         WPos pos{320, 224, 40, 30};
-        void* fn = origSide ? c.origFn(ctorSym) : c.revFn(ctorSym);
-        c.check(fn != nullptr, ctorSym);
-        if (!fn) return;
+        // kind-S specs pass ctorSym=nullptr (seeded via base
+        // ctor): dlsym(nullptr) crashed every S case (r6).
+        void* fn = ctorSym ? (origSide ? c.origFn(ctorSym)
+                                       : c.revFn(ctorSym))
+                           : nullptr;
+        if (ctorSym) {
+            c.check(fn != nullptr, ctorSym);
+            if (!fn) return;
+        }
         switch (s.kind) {
         case 'A': reinterpret_cast<CtorA>(fn)(buf, nullptr, pos); break;
         case 'B': reinterpret_cast<CtorB>(fn)(buf, nullptr, pos, 17); break;
@@ -1932,35 +1938,47 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         for (Glob& g : kGlobs) if (!std::strcmp(g.sym, sym)) return g;
         return kGlobs[0];
     };
-    // scalar hud state (timers/states) seeded via name table
-    static const char* kHudScalars[] = {
-        "_ZN4CHud15m_ZoneNameTimerE", "_ZN4CHud15m_ZoneFadeTimerE",
-        "_ZN4CHud11m_ZoneStateE", "_ZN4CHud19m_Wants_To_Draw_HudE",
-        "_ZN4CHud25m_Wants_To_Draw_3dMarkersE",
-        "_ZN4CHud14m_pVehicleNameE", "_ZN4CHud18m_pLastVehicleNameE",
-        "_ZN4CHud18m_VehicleNameTimerE", "_ZN4CHud18m_VehicleFadeTimerE",
-        "_ZN4CHud14m_VehicleStateE", "_ZN4CHud21m_pVehicleNameToPrintE",
-        "_ZN4CHud20m_LastTimeEnergyLostE", "_ZN4CHud17m_EnergyLostTimerE",
-        "_ZN4CHud21m_EnergyLostFadeTimerE", "_ZN4CHud17m_EnergyLostStateE",
-        "_ZN4CHud18m_LastDisplayScoreE", "_ZN4CHud19m_DisplayScoreTimerE",
-        "_ZN4CHud23m_DisplayScoreFadeTimerE", "_ZN4CHud19m_DisplayScoreStateE",
-        "_ZN4CHud12m_LastWantedE", "_ZN4CHud13m_WantedTimerE",
-        "_ZN4CHud17m_WantedFadeTimerE", "_ZN4CHud13m_WantedStateE",
-        "_ZN4CHud12m_LastWeaponE", "_ZN4CHud13m_WeaponTimerE",
-        "_ZN4CHud17m_WeaponFadeTimerE", "_ZN4CHud13m_WeaponStateE",
-        "_ZN4CHud16m_LastBreathTimeE", "_ZN4CHud13m_ItemToFlashE",
-        "_ZN4CHud23bScriptDontDisplayRadarE",
-        "_ZN4CHud31bScriptForceDisplayWithCountersE",
-        "_ZN4CHud29bScriptDontDisplayVehicleNameE",
-        "_ZN4CHud26bScriptDontDisplayAreaNameE",
+    // scalar hud state seeded via name+width table: writing
+    // 4 bytes into bool/uint8/int16/pointer scalars corrupted
+    // neighbours (layout differs per side -> false diffs @2).
+    static const struct { const char* sym; size_t width; }
+    kHudScalars[] = {
+        {"_ZN4CHud15m_ZoneNameTimerE", 4}, {"_ZN4CHud15m_ZoneFadeTimerE", 4},
+        {"_ZN4CHud11m_ZoneStateE", 4}, {"_ZN4CHud19m_Wants_To_Draw_HudE", 1},
+        {"_ZN4CHud25m_Wants_To_Draw_3dMarkersE", 1},
+        {"_ZN4CHud14m_pVehicleNameE", 8}, {"_ZN4CHud18m_pLastVehicleNameE", 8},
+        {"_ZN4CHud18m_VehicleNameTimerE", 4}, {"_ZN4CHud18m_VehicleFadeTimerE", 4},
+        {"_ZN4CHud14m_VehicleStateE", 4}, {"_ZN4CHud21m_pVehicleNameToPrintE", 8},
+        {"_ZN4CHud20m_LastTimeEnergyLostE", 4}, {"_ZN4CHud17m_EnergyLostTimerE", 4},
+        {"_ZN4CHud21m_EnergyLostFadeTimerE", 4}, {"_ZN4CHud17m_EnergyLostStateE", 4},
+        {"_ZN4CHud18m_LastDisplayScoreE", 4}, {"_ZN4CHud19m_DisplayScoreTimerE", 4},
+        {"_ZN4CHud23m_DisplayScoreFadeTimerE", 4}, {"_ZN4CHud19m_DisplayScoreStateE", 4},
+        {"_ZN4CHud12m_LastWantedE", 4}, {"_ZN4CHud13m_WantedTimerE", 4},
+        {"_ZN4CHud17m_WantedFadeTimerE", 4}, {"_ZN4CHud13m_WantedStateE", 4},
+        {"_ZN4CHud12m_LastWeaponE", 4}, {"_ZN4CHud13m_WeaponTimerE", 4},
+        {"_ZN4CHud17m_WeaponFadeTimerE", 4}, {"_ZN4CHud13m_WeaponStateE", 4},
+        {"_ZN4CHud16m_LastBreathTimeE", 4}, {"_ZN4CHud13m_ItemToFlashE", 2},
+        {"_ZN4CHud23bScriptDontDisplayRadarE", 1},
+        {"_ZN4CHud31bScriptForceDisplayWithCountersE", 1},
+        {"_ZN4CHud29bScriptDontDisplayVehicleNameE", 1},
+        {"_ZN4CHud26bScriptDontDisplayAreaNameE", 1},
     };
-    struct Scalar { char *o, *r; };
+    struct Scalar { char *o, *r; const char* sym; size_t width; };
     static Scalar kScalars[40];
     int nScalars = 0;
-    for (const char* sym : kHudScalars) {
-        if (!pairData(c, sym, kScalars[nScalars].o, kScalars[nScalars].r)) return;
+    for (const auto& e : kHudScalars) {
+        if (!pairData(c, e.sym, kScalars[nScalars].o,
+                      kScalars[nScalars].r)) return;
+        kScalars[nScalars].sym = e.sym;
+        kScalars[nScalars].width = e.width;
         nScalars++;
     }
+    char *oSkipBriefs, *rSkipBriefs;
+    if (!pairData(c, "SkipBriefsClear", oSkipBriefs, rSkipBriefs))
+        return;
+    // Reversed Radar reads the mangled MobileMenu object
+    // (_Z11gMobileMenu), not plain gMobileMenu: seed both.
+    char* rMenuObj = (char*)c.revFn("_Z11gMobileMenu");
     char *oPlayers, *rPlayers, *oFocus, *rFocus, *oArea, *rArea;
     char *oTimerMs, *rTimerMs, *oStep, *rStep, *oSub, *rSub;
     char *oMenu, *rMenu, *oStream, *rStream;
@@ -1979,9 +1997,11 @@ void case_hud_radar(dt::Ctx& c, int seg) {
             fillPattern((unsigned char*)g.r, g.size, seed);
         }
         for (int i = 0; i < nScalars; ++i) {
-            put<int32_t>(kScalars[i].o, 0, (int32_t)(seed + i * 7) % 13 - 3);
-            put<int32_t>(kScalars[i].r, 0, (int32_t)(seed + i * 7) % 13 - 3);
+            int64_t v = (int32_t)(seed + i * 7) % 13 - 3;
+            std::memcpy(kScalars[i].o, &v, kScalars[i].width);
+            std::memcpy(kScalars[i].r, &v, kScalars[i].width);
         }
+        *oSkipBriefs = *rSkipBriefs = 0;
         // pointers in message queues must not be pattern garbage:
         // zero pMessage/pShortMessage slots, keep other fields.
         Glob& big = glob("_ZN9CMessages11BIGMessagesE");
@@ -2050,14 +2070,27 @@ void case_hud_radar(dt::Ctx& c, int seg) {
             put<float>(rMenu, 0x7C, 320.0f);
             put<float>(rMenu, 0x80, 224.0f);
         }
+        if (rMenuObj) {
+            rMenuObj[0x8C] = 1;
+            put<float>(rMenuObj, 0x78, 140.0f);
+            put<float>(rMenuObj, 0x7C, 320.0f);
+            put<float>(rMenuObj, 0x80, 224.0f);
+        }
         *oStream = *rStream = 1;
         seedWG(go); seedWG(gr); // help widget slot 162 null
     };
     auto compareAll = [&](const char* what) {
-        for (Glob& g : kGlobs)
-            expectExact(c, g.o, g.r, g.size, what);
-        for (int i = 0; i < nScalars; ++i)
-            expectExact(c, kScalars[i].o, kScalars[i].r, 4, what);
+        char label[512];
+        for (Glob& g : kGlobs) {
+            std::snprintf(label, sizeof label, "%s %s", what, g.sym);
+            expectExact(c, g.o, g.r, g.size, label);
+        }
+        for (int i = 0; i < nScalars; ++i) {
+            std::snprintf(label, sizeof label, "%s %s", what,
+                          kScalars[i].sym);
+            expectExact(c, kScalars[i].o, kScalars[i].r,
+                        kScalars[i].width, label);
+        }
     };
     static uint16_t text1[512], text2[512];
     // CHud::SetBigMessage writes text[0]=0 for slots != 5
@@ -2461,6 +2494,10 @@ void case_menu_select(dt::Ctx& c, int seg) {
     auto seedVtable = [&](unsigned char* s, const char* sym,
                           bool origSide) {
         void* vt = origSide ? c.origFn(sym) : c.revFn(sym);
+        // MenuSelection has no vtable in the locked original
+        // (header note); methods are called directly, so its
+        // absence is not a failure.
+        if (!vt && std::strstr(sym, "13MenuSelectionE")) return;
         c.check(vt != nullptr, sym);
         if (vt) put<void*>(s, 0, (char*)vt + 0x10);
     };
@@ -2658,7 +2695,7 @@ void case_menu_select(dt::Ctx& c, int seg) {
         for (int pause = 0; pause < 2; ++pause) {
             seedFlow(sa, pause, true); seedFlow(sb, pause, false);
             oFocus(sa); rFocus(sb);
-            expectExact(c, sa, sb, 0x78, "FlowScreen GainedFocus");
+            expectObj(c, sa, sb, 0x78, "FlowScreen GainedFocus");
             c.check(oIsFlow(sa) == rIsFlow(sb), "IsFlowScreen");
             c.check(oIsPause(sa) == rIsPause(sb), "IsPauseScreen");
             c.check(oFlow(sa) == rFlow(sb), "IsFlow");
@@ -2680,7 +2717,7 @@ void case_menu_select(dt::Ctx& c, int seg) {
         if (!c.pair("_ZN10MenuScreen6RenderEi", oRender, rRender)) return;
         seedSelect(sa, "X", 0, true); seedSelect(sb, "X", 0, false);
         oRender(sa, 0); rRender(sb, 0);
-        expectExact(c, sa, sb, 0x18, "MenuScreen Render no back");
+        expectObj(c, sa, sb, 0x18, "MenuScreen Render no back");
         using WrapFn = bool (*)(void*, uint16_t*, int, Vec2);
         WrapFn oWrap, rWrap;
         if (!c.pair("_ZN10MenuScreen12DoesTextWrapEPti9CVector2D", oWrap, rWrap)) return;
@@ -2820,7 +2857,8 @@ void case_stats_state(dt::Ctx& c, int seg) {
     if (!pairData(c, "_ZN9CGangWars31TerritoryUnderControlPercentageE", oTerritory, rTerritory)) return;
     if (!pairData(c, "_ZN14CLoadingScreen9m_bActiveE", oLoading, rLoading)) return;
     if (!pairData(c, "_ZN6CCheat15m_aCheatsActiveE", oCheats, rCheats)) return;
-    alignas(8) static unsigned char ped[0x1000], vehicle[0x1000];
+    alignas(8) static unsigned char pedO[0x1000], pedR[0x1000];
+    alignas(8) static unsigned char vehicleO[0x1000], vehicleR[0x1000];
     auto seedAll = [&](int trial) {
         for (Glob& g : kGlobs) {
             std::memset(g.o, 0, g.size);
@@ -2868,9 +2906,12 @@ void case_stats_state(dt::Ctx& c, int seg) {
         }
         std::memset(oPlayers, 0, 0x1D8);
         std::memset(rPlayers, 0, 0x1D8);
-        std::memset(ped, 0, sizeof ped);
-        put<void*>(oPlayers, 0, ped);
-        put<void*>(rPlayers, 0, ped);
+        // Separate ped/vehicle per side: a shared ped made
+        // IncrementStat(245) health/fat chain differ (r6 @86).
+        std::memset(pedO, 0, sizeof pedO);
+        std::memset(pedR, 0, sizeof pedR);
+        put<void*>(oPlayers, 0, pedO);
+        put<void*>(rPlayers, 0, pedR);
         put<int16_t>(oPlayers, 0x180, 20);
         put<int16_t>(rPlayers, 0x180, 20);
         oPlayers[0x18B] = rPlayers[0x18B] = 100;
@@ -2878,7 +2919,8 @@ void case_stats_state(dt::Ctx& c, int seg) {
         put<int32_t>(rPlayers, 0xF0, 123456);
         put<int32_t>(oPlayers, 0xF4, 654321);
         put<int32_t>(rPlayers, 0xF4, 654321);
-        put<float>(ped, 0x6AC, 80.0f);
+        put<float>(pedO, 0x6AC, 80.0f);
+        put<float>(pedR, 0x6AC, 80.0f);
         *oFocus = *rFocus = 0;
         *oCheated = *rCheated = 0;
         put<float>(oTerritory, 0, 0.5f);
@@ -2886,15 +2928,20 @@ void case_stats_state(dt::Ctx& c, int seg) {
         *oLoading = *rLoading = 0;
         std::memset(oCheats, 0, 0x60);
         std::memset(rCheats, 0, 0x60);
-        std::memset(vehicle, 0, sizeof vehicle);
-        put<float>(vehicle, 0x68, 0.5f);
-        put<float>(vehicle, 0x608, 1.0f);
+        std::memset(vehicleO, 0, sizeof vehicleO);
+        std::memset(vehicleR, 0, sizeof vehicleR);
+        put<float>(vehicleO, 0x68, 0.5f);
+        put<float>(vehicleO, 0x608, 1.0f);
+        put<float>(vehicleR, 0x68, 0.5f);
+        put<float>(vehicleR, 0x608, 1.0f);
         seedWG(go); seedWG(gr);
     };
     auto compareAll = [&](const char* what) {
         for (Glob& g : kGlobs)
             expectExact(c, g.o, g.r, g.size, what);
-        expectExact(c, oPlayers, rPlayers, 0x1D8, what);
+        // Players[0] ped pointer differs per side by design.
+        expectExact(c, oPlayers + 8, rPlayers + 8, 0x1D8 - 8, what);
+        expectExact(c, pedO, pedR, 0x1000, what);
     };
     using StatValFn = void (*)(uint16_t, float);
     using GetValFn = float (*)(uint16_t);
@@ -2930,23 +2977,16 @@ void case_stats_state(dt::Ctx& c, int seg) {
             oRecord((uint16_t)stat, v); rRecord((uint16_t)stat, v);
         }
         if (seg < 1) return; // split checkpoint
-        // health stats 335 / 245 share the fake ped: run orig,
-        // snapshot, reset ped, run rev, compare.
-        float healthO, healthR;
-        put<float>(ped, 0x6AC, 80.0f);
-        oInc(335, 10.0f);
-        healthO = get<float>(ped, 0x6AC);
-        put<float>(ped, 0x6AC, 80.0f);
-        rInc(335, 10.0f);
-        healthR = get<float>(ped, 0x6AC);
-        c.check(healthO == healthR, "IncrementStat 335 health");
-        put<float>(ped, 0x6AC, 80.0f);
-        oInc(245, 30.0f);
-        healthO = get<float>(ped, 0x6AC);
-        put<float>(ped, 0x6AC, 80.0f);
-        rInc(245, 30.0f);
-        healthR = get<float>(ped, 0x6AC);
-        c.check(healthO == healthR, "IncrementStat 245 health");
+        put<float>(pedO, 0x6AC, 80.0f);
+        put<float>(pedR, 0x6AC, 80.0f);
+        oInc(335, 10.0f); rInc(335, 10.0f);
+        c.check(get<float>(pedO, 0x6AC) == get<float>(pedR, 0x6AC),
+                "IncrementStat 335 health");
+        put<float>(pedO, 0x6AC, 80.0f);
+        put<float>(pedR, 0x6AC, 80.0f);
+        oInc(245, 30.0f); rInc(245, 30.0f);
+        c.check(get<float>(pedO, 0x6AC) == get<float>(pedR, 0x6AC),
+                "IncrementStat 245 health");
         compareAll("stat value ops");
         // messages / reactions / health counter
         using CheckFn = void (*)(bool);
@@ -3103,18 +3143,20 @@ void case_stats_state(dt::Ctx& c, int seg) {
         if (seg == 4 || seg == 41) {
             oSprint(); rSprint();
             oRun(); rRun();
-            oCycle(true, vehicle); rCycle(true, vehicle);
-            oCycle(false, vehicle); rCycle(false, vehicle);
+            oCycle(true, vehicleO); rCycle(true, vehicleR);
+            oCycle(false, vehicleO); rCycle(false, vehicleR);
             oSwim(true, false); rSwim(true, false);
             oSwim(false, true); rSwim(false, true);
         }
         if (seg == 4 || seg == 42) {
-            oDrive(vehicle); rDrive(vehicle);
-            oFly(vehicle); rFly(vehicle);
-            oBike(vehicle); rBike(vehicle);
+            oDrive(vehicleO); rDrive(vehicleR);
+            oFly(vehicleO); rFly(vehicleR);
+            oBike(vehicleO); rBike(vehicleR);
         }
         if (seg == 4 || seg == 43) {
-            for (int wt : {0, 5, 22, 30, 38})
+            // weapon types outside 22..32 -> skill stat -1 ->
+            // OOB stat access (original quirk, r6 crash).
+            for (int wt : {22, 23, 30, 31, 32})
                 { oWeaponHit(wt); rWeaponHit(wt); }
             oFight(); rFight();
             oRespawn(); rRespawn();
@@ -3904,7 +3946,10 @@ void case_widget_misc(dt::Ctx& c, int seg) {
                 if (c.pair(s.update, oU, rU)) { oU(wa); rU(wb); }
                 expectObj(c, wa, wb, s.size, "misc Update", 0xA8, 0xB0);
             }
-            if (s.draw) {
+            // ListText Draw has no alpha-0 early-out: it writes
+            // the render queue (SetScissor) + font buffer, not
+            // isolated here; excluded and not claimed.
+            if (s.draw && si != 9) {
                 wa[0x58] = wb[0x58] = 0;
                 ThisFn oD, rD;
                 if (c.pair(s.draw, oD, rD)) { oD(wa); rD(wb); }
@@ -3926,7 +3971,7 @@ void case_widget_misc(dt::Ctx& c, int seg) {
                 }
             }
             // unlink InfoFrame chain via its D2 when present
-            if (s.size == 0xD0 && s.kind == 0) {
+            if (si == 6) { // InfoFrame only (TapMeter is also 0xD0)
                 ThisFn oD2, rD2;
                 if (c.pair("_ZN16CWidgetInfoFrameD2Ev", oD2, rD2)) {
                     oD2(wa); rD2(wb);
@@ -4227,8 +4272,7 @@ DT_TEST(hud3, widget_misc_list_text,
         "_ZN15CWidgetListTextC2EPKcRK14WidgetPositionPS1_ibbb",
         "_ZN15CWidgetListTextD0Ev",
         "_ZN15CWidgetListText7GetNameEv",
-        "_ZN15CWidgetListText6UpdateEv",
-        "_ZN15CWidgetListText4DrawEv") { case_widget_misc(c, 9); }
+        "_ZN15CWidgetListText6UpdateEv") { case_widget_misc(c, 9); }
 
 DT_TEST(hud3, widget_misc_racing,
         "_ZN13CWidgetRacingC1EPKcRK14WidgetPosition",

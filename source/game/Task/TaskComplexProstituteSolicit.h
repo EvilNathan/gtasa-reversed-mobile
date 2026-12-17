@@ -54,7 +54,9 @@ public:
 
     // m_InitialVehiclePos and the top three flag bits are left
     // as whatever the allocation contained (quirk, TERAMATI);
-    // firstTime/waitAfterEnteringCar/doSexAudio start set.
+    // the ctor writes (flags & 0xe000) | 0x2c0, so
+    // firstTime/waitAfterEnteringCar/doSexAudio start set and
+    // all other low flag bits start cleared.
     // The punter reference is registered unconditionally
     // (even when null, TERAMATI).
     CTaskComplexProstituteSolicit(CPed* punter); // 0x62FA90

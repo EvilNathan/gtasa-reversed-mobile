@@ -1470,19 +1470,20 @@ void h2v1_upsample(jpeg_decompress_struct* cinfo,
                           jpeg_component_info* compptr,
                           JSAMPARRAY input_data,
                           JSAMPARRAY* output_data_ptr) {  // 0x57124C
+    // TERAMATI disasm (triase r6): pasangan ditulis sampai
+    // outptr mencapai output_width (bukan downsampled_width
+    // pasangan + ekstra ganjil); lebar ganjil menulis 1 byte
+    // melewati output_width.
+    (void)compptr;
     JSAMPARRAY output_data = *output_data_ptr;
     for (int inrow = 0; inrow < cinfo->max_v_samp_factor; inrow++) {
         JSAMPLE* inptr = input_data[inrow];
         JSAMPLE* outptr = output_data[inrow];
-        for (JDIMENSION col = compptr->downsampled_width; col > 0;
-             col--) {
+        JSAMPLE* outend = outptr + cinfo->output_width;
+        while (outptr < outend) {
             *outptr++ = *inptr;
             *outptr++ = *inptr++;
         }
-        // Expand last column if output_width is odd (TERAMATI:
-        // gated on cinfo->output_width, not downsampled_width).
-        if (cinfo->output_width & 1)
-            *outptr = inptr[-1];
     }
 }
 
@@ -1535,22 +1536,21 @@ void h2v2_upsample(jpeg_decompress_struct* cinfo,
                           jpeg_component_info* compptr,
                           JSAMPARRAY input_data,
                           JSAMPARRAY* output_data_ptr) {  // 0x57157C
+    // TERAMATI disasm (triase r6): seperti h2v1, batasnya
+    // output_width, bukan downsampled_width.
+    (void)compptr;
     JSAMPARRAY output_data = *output_data_ptr;
     for (int inrow = 0, outrow = 0;
          outrow < cinfo->max_v_samp_factor; inrow++, outrow += 2) {
         JSAMPLE* inptr = input_data[inrow];
         JSAMPLE* outptr0 = output_data[outrow];
         JSAMPLE* outptr1 = output_data[outrow + 1];
-        for (JDIMENSION col = compptr->downsampled_width; col > 0;
-             col--) {
+        JSAMPLE* outend = outptr0 + cinfo->output_width;
+        while (outptr0 < outend) {
             *outptr0++ = *inptr;
             *outptr1++ = *inptr;
             *outptr0++ = *inptr;
             *outptr1++ = *inptr++;
-        }
-        if (cinfo->output_width & 1) {
-            *outptr0 = inptr[-1];
-            *outptr1 = inptr[-1];
         }
     }
 }
@@ -1559,6 +1559,9 @@ void int_upsample(jpeg_decompress_struct* cinfo,
                          jpeg_component_info* compptr,
                          JSAMPARRAY input_data,
                          JSAMPARRAY* output_data_ptr) {  // 0x5716D4
+    // TERAMATI disasm (triase r6): memset h_expand per sampel
+    // sampai outptr mencapai output_width (bukan output_width
+    // sampel); salin baris v_expand-1 selebar output_width.
     my_upsampler* upsample =
         reinterpret_cast<my_upsampler*>(cinfo->upsample);
     int h_expand = upsample->h_expand[compptr->component_index];
@@ -1569,10 +1572,10 @@ void int_upsample(jpeg_decompress_struct* cinfo,
          inrow++, outrow += v_expand) {
         JSAMPLE* inptr = input_data[inrow];
         JSAMPLE* outptr = output_data[outrow];
-        for (JDIMENSION col = 0; col < cinfo->output_width; col++) {
-            JSAMPLE in = *inptr++;
-            for (int h = 0; h < h_expand; h++)
-                *outptr++ = in;
+        JSAMPLE* outend = outptr + cinfo->output_width;
+        while (outptr < outend) {
+            std::memset(outptr, *inptr++, (std::size_t)h_expand);
+            outptr += h_expand;
         }
         if (v_expand > 1)
             jcopy_sample_rows(output_data, outrow, output_data,

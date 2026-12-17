@@ -288,6 +288,9 @@ void* CTaskComplexWalkRoundFire__CTaskComplexWalkRoundFire(void*, int32, const V
 void* CTaskComplexFleePoint__CTaskComplexFleePoint(void*, const Vec3*, bool, float, int32) asm("_ZN21CTaskComplexFleePointC1ERK7CVectorbfi"); // CTaskComplexFleePoint::CTaskComplexFleePoint(CVector const&, bool, float, int)
 void* CTaskSimpleDuck__RestartTask(void*, void*) asm("_ZN15CTaskSimpleDuck11RestartTaskEP4CPed"); // CTaskSimpleDuck::RestartTask(CPed*)
 void* CDarkel__RegisterKillByPlayer(void*, int32, bool, int32) asm("_ZN7CDarkel20RegisterKillByPlayerEPK4CPed11eWeaponTypebi"); // CDarkel::RegisterKillByPlayer(CPed const*, eWeaponType, bool, int)
+void* CDarkel__RegisterKillNotByPlayer(void*, int32) asm("_ZN7CDarkel23RegisterKillNotByPlayerEPK4CPed11eWeaponType"); // CDarkel::RegisterKillNotByPlayer(CPed const*, eWeaponType)
+void* CPedGroups__RegisterKillByPlayer() asm("_ZN10CPedGroups20RegisterKillByPlayerEv"); // CPedGroups::RegisterKillByPlayer()
+void* CStats__IncrementStat(uint16, float) asm("_ZN6CStats13IncrementStatEtf"); // CStats::IncrementStat(unsigned short, float)
 void* FindPlayerVehicle(int32, bool) asm("_Z17FindPlayerVehicleib"); // FindPlayerVehicle(int, bool)
 void* CTaskComplexFacial__SetRequest(void*, int32, int32, int32, int32) asm("_ZN18CTaskComplexFacial10SetRequestEiiii"); // CTaskComplexFacial::SetRequest(int, int, int, int)
 void* CWanted__SetWantedLevelNoDrop(void*, int32) asm("_ZN7CWanted20SetWantedLevelNoDropEi"); // CWanted::SetWantedLevelNoDrop(int)
@@ -1639,19 +1642,33 @@ void CEventHandler::RegisterKill(const CPed* ped, const CEntity* inflictedBy,
                                  eWeaponType weaponUsed, bool wasHeadShot) {
     if (!ped)
         return;
+    // Exact decode 0x45A298 (TERAMATI): entity type is
+    // (byte +0x5A) & 7; 3 = ped, 2 = vehicle. Every path
+    // that is not player-ped / player-vehicle falls through
+    // to CDarkel::RegisterKillNotByPlayer (the old body
+    // dropped it and called FindPlayerVehicle for ped
+    // inflictors, r6 handler_5b crash).
     void* by = const_cast<CEntity*>(inflictedBy);
-    // Entity type byte +0x5A-ish checks in original are via vtable/type
-    // fields; mobile disassembly: player-inflictor path first.
-    if (by && by != ped && IsPlayer(by)) {
-        char* info = g_Players + g_PlayerInFocus * 0x1D8;
-        At<int32>(info, 0x0) += 0; // havoc/chase offsets BELUM TERBUKTI
-        CDarkel__RegisterKillByPlayer(const_cast<CPed*>(ped),
-                                      static_cast<int32>(weaponUsed),
-                                      wasHeadShot, At<int32>(by, 0x720));
-    } else if (by && by == FindPlayerVehicle(-1, false)) {
-        // CStats::IncrementStat(STAT_PEOPLE_YOUVE_WASTED) — no call in
-        // mobile summary; stat write inlined, offset BELUM TERBUKTI.
+    if (by) {
+        const int32 type = At<uint8>(by, 0x5A) & 7;
+        if (type == 3 && by != ped && IsPlayer(by)) {
+            char* info = g_Players + g_PlayerInFocus * 0x1D8;
+            At<int32>(info, 0x17C) += 10;
+            At<float>(info, 0x184) += 5.0f;
+            CDarkel__RegisterKillByPlayer(
+                const_cast<CPed*>(ped),
+                static_cast<int32>(weaponUsed), wasHeadShot,
+                At<int32>(by, 0x720));
+            CPedGroups__RegisterKillByPlayer();
+            return;
+        }
+        if (type == 2 && by == FindPlayerVehicle(-1, false)) {
+            CStats__IncrementStat(0x79, 1.0f);
+            return;
+        }
     }
+    CDarkel__RegisterKillNotByPlayer(
+        const_cast<CPed*>(ped), static_cast<int32>(weaponUsed));
 }
 
 void CEventHandler::ComputeVehiclePotentialPassiveCollisionResponse(

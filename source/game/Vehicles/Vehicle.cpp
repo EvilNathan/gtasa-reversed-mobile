@@ -1205,8 +1205,11 @@ float CVehicle::GetHeightAboveRoad() const {
     return -At<float>(colModel, 0x8); // bbox min z
 }
 
-// 0x6A6994. Quirk (TERAMATI fnmadd): z term is subtracted,
-// unlike a plain dot product.
+// 0x6A6994. TERAMATI: fmadd builds forward.x*right.x +
+// forward.y*right.y, then fnmadd right.z,forward.z,that
+// with FNMADD = -(Sa + Sn*Sm) negates the WHOLE dot
+// product (r6: orig -15.90625 = -7.953125/0.5, rev 3.65625
+// under the old z-only subtraction reading).
 float CVehicle::ProcessWheelRotation(tWheelState state,
                                      const CVector& forward,
                                      const CVector& right,
@@ -1215,8 +1218,8 @@ float CVehicle::ProcessWheelRotation(tWheelState state,
         return -1.1f;
     if (state == WS_LOCKED)
         return 0.0f;
-    return (forward.x * right.x + forward.y * right.y -
-            forward.z * right.z) /
+    return -(forward.x * right.x + forward.y * right.y +
+             forward.z * right.z) /
            radius;
 }
 
@@ -4038,7 +4041,40 @@ bool CVehicle::DoHeadLightEffect(int32, CMatrix&, uint8,
 }
 void CVehicle::DoHeadLightBeam(int32, CMatrix&, uint8) {}
 void CVehicle::DoHeadLightReflectionSingle(CMatrix&, uint8) {}
-void CVehicle::DoHeadLightReflectionTwin(CMatrix&) {}
+// 0x6B4C74. Was an empty stub (r6 vehicle2 crash: orig
+// derefs the model structure). TERAMATI decode:
+// positions[0] of the vehicle structure, vehicle position
+// (m_pMat translation or inline +0x08), matrix up xy
+// normalised in 2D (zero length keeps inv = 0).
+void StoreCarLightShadowExt(void*, int32, void*, CVector*, float,
+                            float, float, float, uint8, uint8,
+                            uint8, float)
+    asm("_ZN8CShadows19StoreCarLightShadowEP8CVehicleiP9RwTextureP7CVectorffffhhhf");
+extern void* gpShadowHeadLightsTexExt asm("gpShadowHeadLightsTex");
+void CVehicle::DoHeadLightReflectionTwin(CMatrix& matrix) {
+    void* model = CModelInfo::ms_modelInfoPtrs[m_nModelIndex];
+    void* structure = At<void*>(model, 0x90);
+    const float posX = At<float>(structure, 0x00);
+    const float posY = At<float>(structure, 0x04);
+    CVector pos = m_pMat ? CVector(m_pMat->tx, m_pMat->ty, m_pMat->tz)
+                         : At<CVector>(this, 0x08);
+    float upX = At<float>(&matrix, 0x10);
+    float upY = At<float>(&matrix, 0x14);
+    const float len2 = upX * upX + upY * upY;
+    const float inv = len2 == 0.0f ? 0.0f : 1.0f / std::sqrt(len2);
+    const float fourX = posX * 4.0f;
+    const float eightX = fourX + fourX;
+    const float reach = posY + (eightX + 1.0f);
+    upY *= inv;
+    pos.x += reach * upY;
+    pos.y += reach * (upX * inv);
+    pos.z += 2.0f;
+    StoreCarLightShadowExt(
+        this,
+        static_cast<int32>(reinterpret_cast<uintptr_t>(this)) + 0x16,
+        gpShadowHeadLightsTexExt, &pos, eightX * upY, eightX * inv,
+        fourX * inv, -fourX * upY, 45, 45, 45, 7.0f);
+}
 void CVehicle::DoHeadLightReflection(CMatrix&, uint32 flags,
                                      uint8, uint8) {
     if (flags & 1)

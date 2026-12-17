@@ -82,12 +82,13 @@ bool DoesInfiniteLineCrossFiniteLine(float Finite1X, float Finite1Y,
                                      float Finite2X, float Finite2Y,
                                      float BaseX, float BaseY,
                                      float DeltaX, float DeltaY) {
-    // fnmsub: fused (FiniteY - BaseY) * DeltaX -
-    // (FiniteX - BaseX) * DeltaY.
-    const float side1 = std::fma(-(Finite1X - BaseX), DeltaY,
-                                 (Finite1Y - BaseY) * DeltaX);
-    const float side2 = std::fma(-(Finite2X - BaseX), DeltaY,
-                                 (Finite2Y - BaseY) * DeltaX);
+    // fnmsub Sa,Sn,Sm = Sn*Sm - Sa (TERAMATI 0x6D2EF8):
+    // side = (FiniteX - BaseX) * DeltaY -
+    //        (FiniteY - BaseY) * DeltaX.
+    const float side1 = std::fma(Finite1X - BaseX, DeltaY,
+                                 -(Finite1Y - BaseY) * DeltaX);
+    const float side2 = std::fma(Finite2X - BaseX, DeltaY,
+                                 -(Finite2Y - BaseY) * DeltaX);
     // cset lt: a NaN product returns true (quirk).
     return !(side1 * side2 >= 0.0f);
 }
@@ -134,8 +135,10 @@ bool IsPointInsideLine(float LineBaseX, float LineBaseY,
                        float TestPointX, float TestPointY,
                        float Radius) {
     // cset ge: NaN on either side returns false.
-    return std::fma(-(TestPointX - LineBaseX), LineDeltaY,
-                    (TestPointY - LineBaseY) * LineDeltaX) >= Radius;
+    // fnmsub (TERAMATI 0x6D3274): (TestX-BaseX)*DeltaY -
+    // (TestY-BaseY)*DeltaX >= Radius.
+    return std::fma(TestPointX - LineBaseX, LineDeltaY,
+                    -(TestPointY - LineBaseY) * LineDeltaX) >= Radius;
 }
 
 // 0x6D4A78

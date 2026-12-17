@@ -108,7 +108,10 @@ public:
     uint8 m_pad54[0x4];
     RwV3d* m_windDir;               // 0x58
     float* m_windStrength;          // 0x60
-    FxFrustumInfo_c m_frustumInfo;  // 0x68
+    // Anonymous union: no default init, matching the original
+    // ctor leaving the frustum sphere centre untouched (r6
+    // fx_w5_ctor_20/21 diff @104; RwV3d NSDMI zeroed it in rev).
+    union { FxFrustumInfo_c m_frustumInfo; }; // 0x68
     int32 m_currTempMatrix;         // 0xBC
     RwMatrixTag* m_pFxMatrices[8];  // 0xC0
     FxMemoryPool_c m_fxMemPool;     // 0x100

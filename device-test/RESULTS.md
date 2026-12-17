@@ -5,6 +5,21 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 7 (2026-12-17 night)
+
+| Metric | Wave 6 | Wave 7 |
+|---|---:|---:|
+| Cases | 1,122 | 1,183 |
+| Pass / fail / crash / timeout | 916 / 89 / 117 / 0 | **1,029 / 67 / 87 / 0** |
+| Checks | 3,590,280 | 3,673,991 |
+| Functions A/B-verified (ledger) | 6,341 (34.72%) | **6,723 / 18,265 (36.81%)** |
+| Structural failures | 73 | 73 |
+
+Wave 7 = FX/platform/world2/hud/lib2/rw2 triage + residual source
+fixes (quaternion fnmadd, RegisterKill rewrite, streaming gate bit,
+FNMSUB signs, PVR Morton). Tasks ctor adapters (+338 symbols) landed
+but all 43 cases fail/crash on first run — next triage target.
+
 ## Wave 6 (2026-12-17 night)
 
 | Metric | Wave 5 | Wave 6 |

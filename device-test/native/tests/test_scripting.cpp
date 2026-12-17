@@ -356,7 +356,10 @@ using ReadLabelFn = void (*)(void*, char*, u8);
 struct Code {
     u8 b[512];
     int n = 0;
-    void Reset() { n = 0; }
+    // r6 params_9 crash: stale bytes past the operand
+    // sequence were read as the next operand type by
+    // CollectNext after Collect consumed the sequence.
+    void Reset() { n = 0; std::memset(b, 0, sizeof b); }
     void U8(int v) { b[n++] = static_cast<u8>(v); }
     void U16(int v) {
         u16 x = static_cast<u16>(v);

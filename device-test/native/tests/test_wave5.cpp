@@ -66,6 +66,12 @@ struct FxGlobals {
     unsigned char* fxR = nullptr;
     unsigned char savedManO[0x118], savedManR[0x118];
     unsigned char savedFxO[0xA8], savedFxR[0xA8];
+    // Fake txd pools (orig/rev): FxManager_c::Exit calls
+    // CTxdStore::RemoveTxdSlot(m_txdIndex=0), which derefs
+    // ms_pTxdPool unchecked (r6 Exit crash kandidat).
+    alignas(16) unsigned char txdPoolO[0x20], txdPoolR[0x20];
+    alignas(16) unsigned char txdObjsO[0x40], txdObjsR[0x40];
+    unsigned char txdMapO[1], txdMapR[1];
     bool ok = false;
     bool init(dt::Ctx& c) {
         if (ok) return true;
@@ -81,8 +87,72 @@ struct FxGlobals {
         std::memcpy(savedManR, manR, 0x118);
         std::memcpy(savedFxO, fxO, 0xA8);
         std::memcpy(savedFxR, fxR, 0xA8);
+        setupEngine(c);
+        setupTxd(c);
         ok = true;
         return true;
+    }
+    // Fake RwEngineInstance + vector tables. RwV3dNormalize/
+    // Length/TransformPoints (original functions both sides
+    // reach) deref RwEngineInstance + globalsOffset for the
+    // sqrt/inv-sqrt tables; without an engine every nonzero
+    // normalize crashed (r6: RotateVecIntoVec, FxInfo
+    // attract/jitter/noise, emitter/system/manager update...).
+    // _rwVectorOpen fills offset+tables through memoryFuncs
+    // (+0x248); call both sides so each module-info copy is
+    // set. curCamera (+0x00) stays null: RwRenderStateSet
+    // then takes its error return instead of jumping through
+    // an uninitialised stdFunc.
+    void setupEngine(dt::Ctx& c) {
+        alignas(16) static unsigned char engine[0x1000];
+        std::memset(engine, 0, sizeof engine);
+        put<void*>(engine, 0x1D0 + 0x10,
+                   reinterpret_cast<void*>(&std::strcpy));
+        put<void*>(engine, 0x1D0 + 0x38,
+                   reinterpret_cast<void*>(
+                       static_cast<char* (*)(char*, int)>(
+                           &std::strchr)));
+        put<void*>(engine, 0x1D0 + 0x50,
+                   reinterpret_cast<void*>(&std::strlen));
+        put<void*>(engine, 0x248,
+                   reinterpret_cast<void*>(&std::malloc));
+        put<void*>(engine, 0x250,
+                   reinterpret_cast<void*>(&std::free));
+        put<void*>(engine, 0x258,
+                   reinterpret_cast<void*>(&std::realloc));
+        put<void*>(engine, 0x260,
+                   reinterpret_cast<void*>(&std::calloc));
+        void** eng = static_cast<void**>(c.origFn("RwEngineInstance"));
+        if (eng) *eng = engine;
+        void** reng = static_cast<void**>(c.revFn("RwEngineInstance"));
+        if (reng) *reng = engine;
+        using OpenFn = int32_t (*)(void*, int32_t, int32_t);
+        void* o = c.origFn("_Z13_rwVectorOpenPvii");
+        void* r = c.revFn("_Z13_rwVectorOpenPvii");
+        if (o) reinterpret_cast<OpenFn>(o)(engine, 0x288, 0x30);
+        if (r) reinterpret_cast<OpenFn>(r)(engine, 0x288, 0x30);
+    }
+    void setupTxd(dt::Ctx& c) {
+        // CTxdPool layout (TxdStore.h): objects +0x00, byteMap
+        // +0x08, size +0x10, firstFree +0x14. Slot 0 occupied
+        // (byteMap >= 0), TxdDef.pTxd null so RemoveTxdSlot
+        // only PoolDeletes it.
+        unsigned char* pools[2] = {txdPoolO, txdPoolR};
+        unsigned char* objs[2] = {txdObjsO, txdObjsR};
+        unsigned char* maps[2] = {txdMapO, txdMapR};
+        for (int side = 0; side < 2; ++side) {
+            std::memset(pools[side], 0, 0x20);
+            std::memset(objs[side], 0, 0x40);
+            maps[side][0] = 0;
+            put<void*>(pools[side], 0x00, objs[side]);
+            put<void*>(pools[side], 0x08, maps[side]);
+            put<uint32_t>(pools[side], 0x10, 1);
+            put<uint32_t>(pools[side], 0x14, 0);
+            void** slot = static_cast<void**>(side
+                ? c.revFn("_ZN9CTxdStore12ms_pTxdPoolE")
+                : c.origFn("_ZN9CTxdStore12ms_pTxdPoolE"));
+            if (slot) *slot = pools[side];
+        }
     }
     // Zero manager + fx, seed pool arena / wind / temp matrices.
     void seed() {
@@ -95,8 +165,22 @@ struct FxGlobals {
             std::memset(arena, 0, 0x1000);
             put<void*>(man, 0x58, g_windDir);
             put<void*>(man, 0x60, &g_windStrength);
-            for (int i = 0; i < 8; ++i)
-                put<void*>(man, 0xC0 + i * 8, g_tempMat[i]);
+            // Heap temp matrices: Exit RwMatrixDestroys all 8,
+            // freeing the old static g_tempMat array aborted.
+            // Leaked per seed (bounded, child process).
+            for (int i = 0; i < 8; ++i) {
+                unsigned char* m = static_cast<unsigned char*>(
+                    std::calloc(1, 0x40));
+                put<float>(m, 0x00, 1.0f);
+                put<float>(m, 0x14, 1.0f);
+                put<float>(m, 0x28, 1.0f);
+                put<void*>(man, 0xC0 + i * 8, m);
+            }
+            // Re-arm txd slot 0 (Exit PoolDeletes it).
+            unsigned char* map = side ? txdMapR : txdMapO;
+            unsigned char* objs = side ? txdObjsR : txdObjsO;
+            map[0] = 0;
+            std::memset(objs, 0, 0x40);
             put<void*>(man, 0x100, arena);      // pool m_pMem
             put<uint32_t>(man, 0x108, 0x10000); // pool m_size
             put<uint32_t>(man, 0x10C, 0);       // pool m_currByte
@@ -114,13 +198,31 @@ FxGlobals g_glob;
 
 // Compare object bytes: mask vtable lane, normalise arena pointers
 // to offsets, float-lane tolerance via expectMem.
+// extraMask: lane masked unconditionally (embedded vtable).
+// heapLanes: lanes masked only when BOTH sides are non-null
+// (heap/list pointers that legitimately differ per side; a
+// null-vs-non-null difference still fails).
 void expectObj(dt::Ctx& c, const unsigned char* o,
-               const unsigned char* r, size_t n, const char* what) {
+               const unsigned char* r, size_t n, const char* what,
+               int extraMask = -1,
+               const int* heapLanes = nullptr, int nHeapLanes = 0) {
     Buf ob, rb;
     std::memcpy(ob.b, o, n);
     std::memcpy(rb.b, r, n);
     std::memset(ob.b, 0, 8);
     std::memset(rb.b, 0, 8);
+    if (extraMask >= 0 && (size_t)extraMask + 8 <= n) {
+        std::memset(ob.b + extraMask, 0, 8);
+        std::memset(rb.b + extraMask, 0, 8);
+    }
+    for (int i = 0; i < nHeapLanes; ++i) {
+        size_t off = (size_t)heapLanes[i];
+        if (off + 8 > n) continue;
+        if (get<uintptr_t>(ob.b, off) && get<uintptr_t>(rb.b, off)) {
+            std::memset(ob.b + off, 0, 8);
+            std::memset(rb.b + off, 0, 8);
+        }
+    }
     for (size_t off = 8; off + 8 <= n; off += 8) {
         uintptr_t ov = get<uintptr_t>(ob.b, off);
         uintptr_t rv = get<uintptr_t>(rb.b, off);
@@ -185,7 +287,10 @@ void runCtor(dt::Ctx& c, const CtorSym& s) {
         g_glob.seed();
         std::srand(1234 + iter); r(rb.b);
         c.expectEq<uint32_t>(poolO, get<uint32_t>(g_glob.manR, 0x10C), s.sym);
-        expectObj(c, ob.b, rb.b, s.size + 64, s.sym);
+        // FxSystem_c embeds CAEFireAudioEntity at +0xA0; its
+        // vtable lane differs per side (r6 fx_w5_ctor_23).
+        expectObj(c, ob.b, rb.b, s.size + 64, s.sym,
+                  s.size == 328 ? 0xA0 : -1);
     }
 }
 
@@ -206,13 +311,25 @@ void presetObj(unsigned char* obj, int size, int preset, int attribs,
         bpBuf[0x22] = 2;                 // m_playMode loop
         bpBuf[0x23] = 0;                 // m_numFxPrimBPs
         put<void*>(obj, 0x10, bpBuf);     // m_bpPtr
-        put<void*>(obj, 0x18, g_scratch2); // m_parentMat
+        put<void*>(obj, 0x18, g_scratch2); // m_parentMat (identity)
+        put<float>(g_scratch2, 0x00, 1.0f);
+        put<float>(g_scratch2, 0x14, 1.0f);
+        put<float>(g_scratch2, 0x28, 1.0f);
+        // m_offsetMat identity too (GetCompositeMatrix/CopyParent)
+        put<float>(obj, 0x28, 1.0f);
+        put<float>(obj, 0x3C, 1.0f);
+        put<float>(obj, 0x50, 1.0f);
+        put<uint16_t>(obj, 0x76, 1000); // m_rateMult_ui16
+        put<uint16_t>(obj, 0x78, 1000); // m_timeMult_ui16
         put<void*>(obj, 0x90, nullptr); // m_boundingSphere: Exit/
         // ResetBoundingSphere free it; scratch ptr = invalid
         // free abort (r5 meth_14/15 sig11/6 kandidat)
         put<void*>(bpBuf, 0x30, g_scratch2 + 0x100); // bp sphere
         put<float>(g_scratch2 + 0x100, 0x0C, 1.0f); // radius
-        put<void*>(obj, 0x98, g_scratch2 + 0x200); // m_fxPrimPtrs
+        // m_fxPrimPtrs null: BP has 0 prims and Exit delete[]s
+        // the array (scratch ptr = invalid free, r6 sig6).
+        // EnablePrim seeds a heap array in runMeth instead.
+        put<void*>(obj, 0x98, nullptr);
         put<float>(obj, 0x7C, 0.5f);     // m_loopInterval
     } else if (preset == 4) { // FxInfo*_c hand-built interp curve
         obj[0x0A] = 0;                   // m_timeModeParticle
@@ -252,14 +369,17 @@ void runMeth(dt::Ctx& c, const MethSym& s) {
             alignas(16) unsigned char bpBuf[0x100];
             uint16_t times[3]; float keyStore[27]; float* keyPtrs[9];
             unsigned char* obj = objs[side].b;
+            // Clear scratch BEFORE presetObj: preset 1 seeds
+            // parent matrix / BP sphere into scratch2, and the
+            // old order memset it away right after (r6).
+            std::memset(g_scratch, 0, sizeof g_scratch);
+            std::memset(g_scratch2, 0, sizeof g_scratch2);
             presetObj(obj, s.size, s.preset, s.attribs, bpBuf, times,
                       keyStore, keyPtrs);
             if (s.preset == 5)
                 put<void*>(obj, 0, side ? g_arenaR : g_arenaO);
             // Shared scratch: identity-ish matrix + far position +
             // name string, identical for both sides.
-            std::memset(g_scratch, 0, sizeof g_scratch);
-            std::memset(g_scratch2, 0, sizeof g_scratch2);
             float* mf = reinterpret_cast<float*>(g_scratch);
             mf[0] = mf[1] = mf[2] = 1000.0f; // far position (camera gates)
             mf[5] = mf[10] = 1.0f;
@@ -301,6 +421,160 @@ void runMeth(dt::Ctx& c, const MethSym& s) {
             }
             if (!std::strcmp(s.sym, "_ZN14FxMemoryPool_c4ExitEv"))
                 put<void*>(obj, 0, nullptr); // jangan Free(arena)
+            // ---- r6 crash triage: valid state per family ----
+            auto identityMat = [](unsigned char* m) {
+                std::memset(m, 0, 0x40);
+                put<float>(m, 0x00, 1.0f);
+                put<float>(m, 0x14, 1.0f);
+                put<float>(m, 0x28, 1.0f);
+            };
+            auto fakeBp = [&]() {
+                // FxSystemBP_c in scratch2: 0 prims, length 2,
+                // bounding sphere centre 0 radius 1.
+                std::memset(g_scratch2, 0, 0x100);
+                put<float>(g_scratch2, 0x14, 2.0f);
+                g_scratch2[0x22] = 2;
+                put<void*>(g_scratch2, 0x30, g_scratch2 + 0x80);
+                put<float>(g_scratch2 + 0x80, 0x0C, 1.0f);
+                return g_scratch2;
+            };
+            auto fakeCamera = [&]() {
+                // RwCamera in scratch+0x400 (outside argSnap),
+                // frame at +0x600: identity at/pos, viewWindow,
+                // near/far, zero frustum planes.
+                unsigned char* cam = g_scratch + 0x400;
+                unsigned char* frame = g_scratch + 0x600;
+                std::memset(cam, 0, 0x200);
+                std::memset(frame, 0, 0x80);
+                identityMat(frame + 0x20);
+                put<void*>(cam, 0x08, frame);
+                put<float>(cam, 0x90, 1.0f);   // viewWindow.x
+                put<float>(cam, 0x94, 1.0f);   // viewWindow.y
+                put<float>(cam, 0xA8, 0.3f);   // nearClip
+                put<float>(cam, 0xAC, 1000.0f); // farClip
+                return cam;
+            };
+            if (!std::strcmp(s.sym, "_ZN4Fx_c6UpdateEP8RwCameraf") ||
+                !std::strcmp(s.sym, "_ZN4Fx_c6RenderEP8RwCamerah") ||
+                !std::strcmp(s.sym, "_ZN11FxManager_c15CalcFrustumInfoEP8RwCamera") ||
+                !std::strcmp(s.sym, "_ZN11FxManager_c6UpdateEP8RwCameraf") ||
+                !std::strcmp(s.sym, "_ZN11FxManager_c6RenderEP8RwCamerah") ||
+                !std::strcmp(s.sym, "_ZN10FxSystem_c6UpdateEP8RwCameraf") ||
+                !std::strcmp(s.sym, "_ZN12FxSystemBP_c6RenderEP8RwCamerafh"))
+                p0 = fakeCamera();
+            if (!std::strcmp(s.sym, "_ZN11FxManager_c4ExitEv") ||
+                !std::strcmp(s.sym, "_ZN4Fx_c4ExitEv")) {
+                // Pool memory must be heap: Exit frees m_pMem
+                // (arena static = invalid free).
+                unsigned char* man = side ? g_glob.manR : g_glob.manO;
+                put<void*>(man, 0x100, std::calloc(1, 0x1000));
+            }
+            if (!std::strcmp(s.sym, "_ZN4Fx_c4ExitEv") ||
+                !std::strcmp(s.sym, "_ZN4Fx_c17ExitStaticSystemsEv")) {
+                // 17 static systems in g_fx: DestroyFxSystem
+                // derefs system->m_bpPtr, null crashed (r6).
+                unsigned char* fx = side ? g_glob.fxR : g_glob.fxO;
+                for (int k = 0; k < 17; ++k) {
+                    unsigned char* sys = static_cast<unsigned char*>(
+                        std::calloc(1, 0x148));
+                    unsigned char* bp = static_cast<unsigned char*>(
+                        std::calloc(1, 0x38));
+                    put<void*>(sys, 0x10, bp); // m_bpPtr, 0 prims
+                    put<void*>(fx, k * 8, sys);
+                }
+            }
+            if (!std::strcmp(s.sym, "_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP11RwMatrixTagS3_h") ||
+                !std::strcmp(s.sym, "_ZN11FxManager_c12ShouldCreateEP12FxSystemBP_cP11RwMatrixTagS3_h") ||
+                !std::strcmp(s.sym, "_ZN10FxSystem_c4InitEP12FxSystemBP_cP11RwMatrixTagS3_")) {
+                p0 = fakeBp();
+                identityMat(g_scratch2 + 0x100);
+                identityMat(g_scratch2 + 0x200);
+                p1 = g_scratch2 + 0x100;
+                p2 = g_scratch2 + 0x200;
+            }
+            if (!std::strcmp(s.sym, "_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP5RwV3dP11RwMatrixTagh")) {
+                p0 = fakeBp();
+                std::memset(g_scratch2 + 0x100, 0, 0x40); // pos 0
+                identityMat(g_scratch2 + 0x200);
+                p1 = g_scratch2 + 0x100;
+                p2 = g_scratch2 + 0x200;
+            }
+            if (!std::strcmp(s.sym, "_ZN10FxSystem_c10EnablePrimEih")) {
+                // Heap prim array (4 x 0x20), enabled bytes live.
+                unsigned char* prims = static_cast<unsigned char*>(
+                    std::calloc(4, 0x20));
+                put<void*>(obj, 0x98, prims);
+            }
+            if (!std::strcmp(s.sym, "_ZN10FxSystem_c19UpdateBoundingBoxCBEP10Particle_ciPPv")) {
+                // Particle pos at +0x18; data -> FxBox_c in the
+                // compared scratch range.
+                std::memset(g_scratch2, 0, 0x100);
+                put<float>(g_scratch2, 0x18, 1.0f);
+                put<float>(g_scratch2, 0x1C, 2.0f);
+                put<float>(g_scratch2, 0x20, 3.0f);
+                p0 = g_scratch2;
+                put<void*>(g_scratch + 0x300, 0, g_scratch + 0x320);
+                std::memset(g_scratch + 0x320, 0, 0x40);
+                p1 = g_scratch + 0x300;
+            }
+            if (!std::strcmp(s.sym, "_ZN10FxSystem_c12AttachToBoneEP7CEntityi")) {
+                // Fake entity -> clump (one atomic) -> skin
+                // hierarchy. Every atomic lane points at the
+                // hierarchy (skin plugin offset unknown here);
+                // nodeInfo ids 0..3, matrixArray identity.
+                unsigned char* ent = g_scratch2;
+                unsigned char* clump = g_scratch2 + 0x100;
+                unsigned char* atomic = g_scratch2 + 0x200;
+                unsigned char* hier = g_scratch2 + 0x600;
+                unsigned char* nodes = g_scratch2 + 0x700;
+                unsigned char* mats = g_scratch2 + 0x800;
+                std::memset(g_scratch2, 0, 0x1000);
+                put<void*>(ent, 0x20, clump);
+                put<void*>(clump, 0x10, atomic + 0x60);
+                put<void*>(atomic, 0x60, clump + 0x10);
+                put<void*>(atomic, 0x68, clump + 0x10);
+                for (int off = 0; off < 0x400; off += 8)
+                    if (off != 0x60 && off != 0x68)
+                        put<void*>(atomic, off, hier);
+                put<int32_t>(hier, 0x04, 4); // numNodes
+                put<void*>(hier, 0x08, mats);
+                put<void*>(hier, 0x18, nodes);
+                for (int k = 0; k < 4; ++k) {
+                    put<int32_t>(nodes, k * 0x18, k);
+                    identityMat(mats + k * 0x40);
+                }
+                p0 = ent;
+            }
+            if (!std::strncmp(s.sym, "_ZN11FxEmitter_c", 16) &&
+                std::strcmp(s.sym, "_ZN11FxEmitter_c4InitEP10FxPrimBP_cP10FxSystem_c") &&
+                std::strcmp(s.sym, "_ZN11FxEmitter_c5ResetEv")) {
+                // Emitter preset: bpPtr/fxSysPtr were null.
+                unsigned char* bp = g_scratch2 + 0x200;
+                unsigned char* sys = g_scratch2 + 0x300;
+                unsigned char* sysBp = g_scratch2 + 0x400;
+                std::memset(g_scratch2 + 0x200, 0, 0x300);
+                put<float>(sysBp, 0x14, 2.0f);
+                put<void*>(sys, 0x10, sysBp);
+                put<uint16_t>(sys, 0x76, 1000);
+                put<uint16_t>(sys, 0x78, 1000);
+                put<void*>(obj, 0x08, bp);
+                put<void*>(obj, 0x10, sys);
+                obj[0x18] = 1; // m_enabled
+            }
+            if (!std::strcmp(s.sym, "_ZN13FxEmitterBP_c14UpdateParticleEfP14FxEmitterPrt_c")) {
+                unsigned char* prt = g_scratch2;
+                unsigned char* sys = g_scratch2 + 0x100;
+                unsigned char* sysBp = g_scratch2 + 0x200;
+                std::memset(g_scratch2, 0, 0x300);
+                put<float>(prt, 0x10, 10.0f); // m_life
+                put<float>(prt, 0x18, 1.0f);
+                put<float>(prt, 0x24, 0.5f);
+                put<void*>(prt, 0x30, sys);
+                put<float>(sysBp, 0x14, 2.0f);
+                put<void*>(sys, 0x10, sysBp);
+                put<uint16_t>(sys, 0x78, 1000);
+                p0 = prt;
+            }
             Vec3 v{1000.0f + iter, 1000.0f, 1000.0f};
             int64_t ret = 0;
             std::srand(4321 + iter);
@@ -441,7 +715,30 @@ void runMeth(dt::Ctx& c, const MethSym& s) {
             std::memcpy(argSnap[side], g_scratch, 0x400);
         }
         c.expectEq<int64_t>(rets[0], rets[1], s.sym);
-        expectObj(c, objs[0].b, objs[1].b, s.size + 64, s.sym);
+        // Manager heap/list lanes + Fx static-system lanes:
+        // mask when both sides non-null (see expectObj).
+        static const int kManLanes[] = {
+            0x00, 0x08, 0x18, 0x20, 0x30, 0x38, 0x40,
+            0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8,
+            0x100};
+        static const int kFxLanes[] = {
+            0x00, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38,
+            0x40, 0x48, 0x50, 0x58, 0x60, 0x68, 0x70, 0x78, 0x80};
+        if (s.preset == 2)
+            expectObj(c, objs[0].b, objs[1].b, s.size + 64, s.sym,
+                      -1, kManLanes, 16);
+        else if (s.preset == 3)
+            expectObj(c, objs[0].b, objs[1].b, s.size + 64, s.sym,
+                      -1, kFxLanes, 17);
+        else if (s.preset == 1) {
+            // m_parentMat (CopyParentMatrix heap), bounding
+            // sphere (Init CopySphere), prim array (Init/
+            // EnablePrim heap).
+            static const int kSysLanes[] = {0x18, 0x90, 0x98};
+            expectObj(c, objs[0].b, objs[1].b, s.size + 64, s.sym,
+                      0xA0, kSysLanes, 3);
+        } else
+            expectObj(c, objs[0].b, objs[1].b, s.size + 64, s.sym);
         c.expectMem(argSnap[0], argSnap[1], 0x400, s.sym);
     }
 }
@@ -680,8 +977,8 @@ const MethSym kMeth[] = {
     {"_Z16RotateVecIntoVecP5RwV3dS0_S0_", 64, "PPP", 0, 0, 0, 0},
     {"_Z17RotateVecAboutVecP5RwV3dS0_S0_f", 64, "PPPF", 0, 0, 0, 0},
     {"_ZN14FxEmitterPrt_cnaEm", 72, "I", 0, 0, 0, 0},
-    {"_ZN13FxEmitterBP_cnwEm", 120, "I", 0, 0, 1, 0},
-    {"_ZN13FxEmitterBP_c14CreateInstanceEv", 120, "", 0, 1, 1, 0},
+    {"_ZN13FxEmitterBP_cnwEm", 120, "I", 0, 0, 2, 0},
+    {"_ZN13FxEmitterBP_c14CreateInstanceEv", 120, "", 0, 1, 2, 0},
     {"_ZN13FxEmitterBP_c6UpdateEf", 120, "F", 0, 1, 1, 0},
     {"_ZN13FxEmitterBP_c14UpdateParticleEfP14FxEmitterPrt_c", 120, "FP", 0, 1, 0, 0},
     {"_ZN13FxEmitterBP_c15IsFxInfoPresentEi", 120, "I", 0, 1, 1, 0},
@@ -694,7 +991,7 @@ const MethSym kMeth[] = {
     {"_ZN11FxEmitter_c14CreateParticleEP14EmissionInfo_tP11RwMatrixTagP5RwV3dfP11FxPrtMult_cfh", 32, "PPPFPFI", 0, 1, 0, 0},
     {"_ZN11FxEmitter_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cffh", 32, "PPFPFFI", 0, 1, 0, 0},
     {"_Z19FindClosestPtOnLineP5RwV3dS0_S0_S0_", 64, "PPPP", 0, 0, 0, 0},
-    {"_ZN15FxInfoManager_c9AddFxInfoEi", 24, "I", 0, 1, 1, 0},
+    {"_ZN15FxInfoManager_c9AddFxInfoEi", 24, "I", 0, 1, 2, 0},
     {"_ZN15FxInfoManager_c19ProcessEmissionInfoEfffhP14EmissionInfo_t", 24, "FFFIP", 0, 1, 0, 0},
     {"_ZN15FxInfoManager_c19ProcessMovementInfoEffffhP14MovementInfo_t", 24, "FFFFIP", 0, 1, 0, 0},
     {"_ZN15FxInfoManager_c17ProcessRenderInfoEffffhP12RenderInfo_t", 24, "FFFFIP", 0, 1, 0, 0},
@@ -710,39 +1007,39 @@ const MethSym kMeth[] = {
     {"_ZN11FxManager_c4InitEv", 280, "", 2, 1, 1, 0},
     {"_ZN11FxManager_c4ExitEv", 280, "", 2, 1, 0, 0},
     {"_ZN11FxManager_c19DestroyAllFxSystemsEv", 280, "", 2, 1, 0, 0},
-    {"_ZN11FxManager_c14GetFrustumInfoEv", 280, "", 2, 1, 1, 0},
+    {"_ZN11FxManager_c14GetFrustumInfoEv", 280, "", 2, 1, 2, 0},
     {"_ZN11FxManager_c15CalcFrustumInfoEP8RwCamera", 280, "P", 2, 1, 0, 0},
     {"_ZN11FxManager_c6UpdateEP8RwCameraf", 280, "PF", 2, 1, 0, 0},
     {"_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c", 280, "P", 2, 1, 0, 0},
     {"_ZN11FxManager_c6RenderEP8RwCamerah", 280, "PI", 2, 1, 0, 0},
     {"_ZN11FxManager_c15UnloadFxProjectEv", 280, "", 2, 1, 0, 0},
-    {"_ZN11FxManager_c14CreateFxSystemEPcP11RwMatrixTagS2_h", 280, "PPPI", 2, 1, 1, 0},
-    {"_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP11RwMatrixTagS3_h", 280, "PPPI", 2, 1, 1, 0},
-    {"_ZN11FxManager_c14FindFxSystemBPEPc", 280, "P", 2, 1, 1, 0},
-    {"_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh", 280, "PPPI", 2, 1, 1, 0},
-    {"_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP5RwV3dP11RwMatrixTagh", 280, "PPPI", 2, 1, 1, 0},
+    {"_ZN11FxManager_c14CreateFxSystemEPcP11RwMatrixTagS2_h", 280, "PPPI", 2, 1, 2, 0},
+    {"_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP11RwMatrixTagS3_h", 280, "PPPI", 2, 1, 2, 0},
+    {"_ZN11FxManager_c14FindFxSystemBPEPc", 280, "P", 2, 1, 2, 0},
+    {"_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh", 280, "PPPI", 2, 1, 2, 0},
+    {"_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP5RwV3dP11RwMatrixTagh", 280, "PPPI", 2, 1, 2, 0},
     {"_ZN11FxManager_c12ShouldCreateEP12FxSystemBP_cP11RwMatrixTagS3_h", 280, "PPPI", 2, 1, 1, 0},
-    {"_ZN11FxManager_c16FxRwMatrixCreateEv", 280, "", 2, 1, 1, 0},
+    {"_ZN11FxManager_c16FxRwMatrixCreateEv", 280, "", 2, 1, 2, 0},
     {"_ZN11FxManager_c17FxRwMatrixDestroyEP11RwMatrixTag", 280, "P", 2, 1, 0, 0},
     {"_ZN11FxManager_c14ReturnParticleEP14FxEmitterPrt_c", 280, "P", 2, 1, 0, 0},
-    {"_ZN11FxManager_c11GetParticleEa", 280, "I", 2, 1, 1, 0},
+    {"_ZN11FxManager_c11GetParticleEa", 280, "I", 2, 1, 2, 0},
     {"_ZN11FxManager_c11SetWindDataEP5RwV3dPf", 280, "PP", 2, 1, 0, 0},
     {"_ZN14FxMemoryPool_c4InitEv", 16, "", 5, 1, 1, 0},
     {"_ZN14FxMemoryPool_c4ExitEv", 16, "", 5, 1, 0, 0},
     {"_ZN14FxMemoryPool_c5ResetEv", 16, "", 5, 1, 0, 0},
-    {"_ZN14FxMemoryPool_c6GetMemEii", 16, "II", 5, 1, 1, 0},
+    {"_ZN14FxMemoryPool_c6GetMemEii", 16, "II", 5, 1, 2, 0},
     {"_ZN14FxMemoryPool_c8OptimiseEv", 16, "", 5, 1, 0, 0},
-    {"_ZN10FxPrimBP_c11GetRWMatrixEP11RwMatrixTag", 112, "P", 0, 1, 1, 0},
+    {"_ZN10FxPrimBP_c11GetRWMatrixEP11RwMatrixTag", 112, "P", 0, 1, 2, 0},
     {"_ZN8FxPrim_c6EnableEh", 32, "I", 0, 1, 0, 0},
-    {"_ZN10FxSphere_cnwEmi", 20, "II", 0, 0, 1, 0},
+    {"_ZN10FxSphere_cnwEmi", 20, "II", 0, 0, 2, 0},
     {"_ZN10FxSphere_cdlEPv", 20, "P", 0, 0, 0, 0},
     {"_ZN15FxFrustumInfo_c11IsCollisionEP10FxSphere_c", 84, "P", 0, 1, 1, 0},
-    {"_ZN12FxSystemBP_cnwEm", 56, "I", 0, 0, 1, 0},
+    {"_ZN12FxSystemBP_cnwEm", 56, "I", 0, 0, 2, 0},
     {"_ZN12FxSystemBP_c6UnloadEv", 56, "", 0, 1, 0, 0},
     {"_ZN12FxSystemBP_c6UpdateEf", 56, "F", 0, 1, 1, 0},
     {"_ZN12FxSystemBP_c6RenderEP8RwCamerafh", 56, "PFI", 0, 1, 0, 0},
     {"_ZN12FxSystemBP_c17FreePrtFromSystemEP10FxSystem_c", 56, "P", 0, 1, 1, 0},
-    {"_ZN12FxSystemBP_c17GetBoundingSphereEv", 56, "", 0, 1, 1, 0},
+    {"_ZN12FxSystemBP_c17GetBoundingSphereEv", 56, "", 0, 1, 2, 0},
     {"_ZN12FxSystemBP_c17SetBoundingSphereEP5RwV3df", 56, "PF", 0, 1, 0, 0},
     {"_ZN10FxSystem_c4PlayEv", 328, "", 1, 1, 0, 0},
     {"_ZN10FxSystem_c5PauseEv", 328, "", 1, 1, 0, 0},
@@ -778,7 +1075,7 @@ const MethSym kMeth[] = {
     {"_ZN10FxSystem_c19ResetBoundingSphereEv", 328, "", 1, 1, 0, 0},
     {"_ZN10FxSystem_c14SetZTestEnableEh", 328, "I", 1, 1, 0, 0},
     {"_ZN10FxSystem_c17SetMustCreatePrtsEh", 328, "I", 1, 1, 0, 0},
-    {"_Z8OpenFilePKcS0_", 64, "PP", 0, 0, 1, 0},
+    {"_Z8OpenFilePKcS0_", 64, "PP", 0, 0, 2, 0},
     {"_ZN11FxPrtMult_cC1Efffffff", 28, "FFFFFFF", 0, 1, 0, 0},
     {"_ZN11FxPrtMult_cC2Efffffff", 28, "FFFFFFF", 0, 1, 0, 0},
     {"_ZN11FxPrtMult_c5SetUpEfffffff", 28, "FFFFFFF", 0, 1, 0, 0},

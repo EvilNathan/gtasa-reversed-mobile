@@ -2338,7 +2338,9 @@ void CStreaming::SetModelIsDeletable(int32 model) { // 0x399090
     CStreamingInfo& info = ms_aInfoForModel[model];
     uint8 flags = info.m_flags;
     info.m_flags = static_cast<uint8>(flags & ~STREAMING_GAME_REQUIRED);
-    if (flags & STREAMING_GAME_REQUIRED)
+    // TERAMATI disasm 0x399090: clear game bit (and 0xFD),
+    // return only if mission bit set (tbnz #2).
+    if (flags & STREAMING_MISSION_REQUIRED)
         return;
     if (info.m_status == STREAMING_STATUS_LOADED) {
         if (!info.InList())

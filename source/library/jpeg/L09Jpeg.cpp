@@ -266,34 +266,51 @@ void sep_downsample(jpeg_compress_struct* cinfo,
     }
 }
 
+// TERAMATI disasm 0x56A46C..0x56A938 (triase r6): fork ini
+// meng-expand tepi kanan (memset sampel terakhir) dan menulis
+// width_in_blocks*8 kolom, BUKAN downsampled_width; baris keluar
+// = comp->v_samp_factor.  Bias pembulatan h2v1 bergantian 0,1
+// dan h2v2 bergantian 1,2 per kolom (dither).
+namespace {
+void expand_right_edge(JSAMPARRAY rows, int num_rows,
+                       JDIMENSION image_width, int target_width) {
+    if (num_rows < 1) return;
+    if (target_width - (int)image_width < 1) return;
+    for (int i = 0; i < num_rows; ++i)
+        std::memset(rows[i] + image_width, rows[i][image_width - 1],
+                    (std::size_t)(target_width - (int)image_width));
+}
+} // namespace
+
 void fullsize_downsample(jpeg_compress_struct* cinfo,
                                 jpeg_component_info* comp,
                                 JSAMPARRAY input_data,
                                 JSAMPARRAY output_data) { // 0x56A46C
     jcopy_sample_rows(input_data, 0, output_data, 0,
                       cinfo->max_v_samp_factor, cinfo->image_width);
-    (void)comp;
+    expand_right_edge(output_data, cinfo->max_v_samp_factor,
+                      cinfo->image_width,
+                      (int)comp->width_in_blocks * 8);
 }
 
 void h2v1_downsample(jpeg_compress_struct* cinfo,
                             jpeg_component_info* comp,
                             JSAMPARRAY input_data,
                             JSAMPARRAY output_data) { // 0x56A51C
-    JDIMENSION outrow;
-    for (outrow = 0;
-         outrow < static_cast<JDIMENSION>(cinfo->max_v_samp_factor);
-         ++outrow) {
+    expand_right_edge(input_data, cinfo->max_v_samp_factor,
+                      cinfo->image_width,
+                      (int)comp->width_in_blocks * 16);
+    int cols = (int)comp->width_in_blocks * 8;
+    for (int outrow = 0; outrow < comp->v_samp_factor; ++outrow) {
         JSAMPROW inptr = input_data[outrow];
         JSAMPROW outptr = output_data[outrow];
-        JDIMENSION colctr;
-        for (colctr = comp->downsampled_width - 2;
-             static_cast<int>(colctr) >= 0; --colctr) {
+        int bias = 0;
+        for (int col = 0; col < cols; ++col) {
             *outptr++ = static_cast<JSAMPLE>(
-                (inptr[0] + inptr[1] + 1) >> 1);
+                (bias + inptr[0] + inptr[1]) >> 1);
             inptr += 2;
+            bias ^= 1;
         }
-        if (cinfo->image_width % 2 != 0) // odd width: last sample
-            *outptr = inptr[0];
     }
 }
 
@@ -301,25 +318,24 @@ void h2v2_downsample(jpeg_compress_struct* cinfo,
                             jpeg_component_info* comp,
                             JSAMPARRAY input_data,
                             JSAMPARRAY output_data) { // 0x56A624
-    JDIMENSION outrow;
-    for (outrow = 0;
-         outrow < static_cast<JDIMENSION>(cinfo->max_v_samp_factor / 2);
-         ++outrow) {
+    expand_right_edge(input_data, cinfo->max_v_samp_factor,
+                      cinfo->image_width,
+                      (int)comp->width_in_blocks * 16);
+    int cols = (int)comp->width_in_blocks * 8;
+    for (int outrow = 0; outrow < comp->v_samp_factor; ++outrow) {
         JSAMPROW inptr0 = input_data[outrow * 2];
         JSAMPROW inptr1 = input_data[outrow * 2 + 1];
         JSAMPROW outptr = output_data[outrow];
-        JDIMENSION colctr;
-        for (colctr = comp->downsampled_width - 2;
-             static_cast<int>(colctr) >= 0; --colctr) {
+        int bias = 1;
+        for (int col = 0; col < cols; ++col) {
             *outptr++ = static_cast<JSAMPLE>(
-                (inptr0[0] + inptr0[1] + inptr1[0] + inptr1[1] + 2) >>
+                (bias + inptr0[0] + inptr0[1] + inptr1[0] +
+                 inptr1[1]) >>
                 2);
             inptr0 += 2;
             inptr1 += 2;
+            bias ^= 3;
         }
-        if (cinfo->image_width % 2 != 0)
-            *outptr = static_cast<JSAMPLE>((inptr0[0] + inptr1[0] + 1) >>
-                                           1);
     }
 }
 
@@ -327,26 +343,29 @@ void int_downsample(jpeg_compress_struct* cinfo,
                            jpeg_component_info* comp,
                            JSAMPARRAY input_data,
                            JSAMPARRAY output_data) { // 0x56A74C
-    int h_expand = cinfo->max_h_samp_factor / comp->h_samp_factor;
-    int v_expand = cinfo->max_v_samp_factor / comp->v_samp_factor;
-    JDIMENSION outrow;
-    for (outrow = 0;
-         outrow < static_cast<JDIMENSION>(cinfo->max_v_samp_factor /
-                                          v_expand);
-         ++outrow) {
+    int h_expand = comp->h_samp_factor
+                       ? cinfo->max_h_samp_factor / comp->h_samp_factor
+                       : 0;
+    int v_expand = comp->v_samp_factor
+                       ? cinfo->max_v_samp_factor / comp->v_samp_factor
+                       : 0;
+    expand_right_edge(input_data, cinfo->max_v_samp_factor,
+                      cinfo->image_width,
+                      h_expand * (int)comp->width_in_blocks * 8);
+    int cols = (int)comp->width_in_blocks * 8;
+    for (int outrow = 0; outrow < comp->v_samp_factor; ++outrow) {
         JSAMPROW outptr = output_data[outrow];
-        JDIMENSION colctr;
-        for (colctr = 0; colctr < comp->downsampled_width; ++colctr) {
+        for (int col = 0; col < cols; ++col) {
             int thiscolsum = 0;
             for (int v = 0; v < v_expand; ++v) {
                 JSAMPROW inptr =
-                    input_data[outrow * v_expand + v] + colctr * h_expand;
+                    input_data[outrow * v_expand + v] + col * h_expand;
                 for (int h = 0; h < h_expand; ++h)
                     thiscolsum += *inptr++;
             }
+            int prod = h_expand * v_expand;
             *outptr++ = static_cast<JSAMPLE>(
-                (thiscolsum + (h_expand * v_expand) / 2) /
-                (h_expand * v_expand));
+                prod ? (thiscolsum + prod / 2) / prod : 0);
         }
     }
 }

@@ -215,11 +215,14 @@ Self::CTaskComplexProstituteSolicit(CPed* punter)
       m_iSecondsCounter(0),
       m_iShaggingFreq(850),
       m_iShagTimeLeft(0) {
-    // Base ctor ran first; only these three flags are set,
-    // the rest (incl. bits13..15) keep allocation contents.
-    m_bFirstTime = 1;
-    m_bWaitAfterEnteringCar = 1;
-    m_bDoSexAudio = 1;
+    // TERAMATI 0x62FA90: flag word +0x3C is masked to the
+    // top three allocation bits and ORed with 0x2c0
+    // (firstTime/waitAfterEnteringCar/doSexAudio); every
+    // other low bit is cleared, NOT kept (r6 Clone diff
+    // @52 orig c0 rev e6 under bitfield RMW assignments).
+    uint16* flags = reinterpret_cast<uint16*>(
+        reinterpret_cast<char*>(this) + 0x3C);
+    *flags = static_cast<uint16>((*flags & 0xe000u) | 0x02c0u);
     ExtRegisterReference(punter,
                          reinterpret_cast<void**>(&m_pPunterPed));
 }

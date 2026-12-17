@@ -986,11 +986,13 @@ float NvQuatDot(const float *a, const float *b) {
 void NvQuatNLerp(float *dst, const float *a, const float *b, float t) {
     float u = 1.0f - t;
     if (NvQuatDot(a, b) < 0.0f) {
-        // INFERENSI (triase r5): negasi b biasa, u*a-t*b.
-        dst[0] = u * a[0] - t * b[0];
-        dst[1] = u * a[1] - t * b[1];
-        dst[2] = u * a[2] - t * b[2];
-        dst[3] = u * a[3] - t * b[3];
+        // TERAMATI disasm 0x3314b8 (triase r6): fnmul/fmla =
+        // t*b - u*a (negasi a, bukan b); tanda terbalik dari
+        // u*a-t*b, itu sebab 1536 fail ~separuh check dot<0.
+        dst[0] = t * b[0] - u * a[0];
+        dst[1] = t * b[1] - u * a[1];
+        dst[2] = t * b[2] - u * a[2];
+        dst[3] = t * b[3] - u * a[3];
     } else {
         dst[0] = u * a[0] + t * b[0];
         dst[1] = u * a[1] + t * b[1];

@@ -2612,7 +2612,24 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
         }
     }
     c.check(oo.bytes == orr.bytes, "texture stream bytes");
-    c.check(oo.bytes2 == orr.bytes2, "texdict stream bytes");
+    if (oo.bytes2 != orr.bytes2) {
+        // Triase r6: sizes sama, isi beda; laporkan offset+byte
+        // pertama agar sumbernya (padding/plugin/native) jelas.
+        size_t i = 0, n = oo.bytes2.size() < orr.bytes2.size()
+                              ? oo.bytes2.size()
+                              : orr.bytes2.size();
+        while (i < n && oo.bytes2[i] == orr.bytes2[i]) ++i;
+        char buf[256];
+        std::snprintf(buf, sizeof buf,
+                      "texdict stream bytes sizes %zu/%zu first "
+                      "diff @%zu orig=%02x rev=%02x",
+                      oo.bytes2.size(), orr.bytes2.size(), i,
+                      i < oo.bytes2.size() ? oo.bytes2[i] : 0,
+                      i < orr.bytes2.size() ? orr.bytes2[i] : 0);
+        c.check(false, buf);
+    } else {
+        c.check(true, "texdict stream bytes");
+    }
     expectLog(c, oo.log, orr.log, "texture stdFunc log");
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "texture rets");
@@ -3752,6 +3769,25 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                          clump);
         o.rets.push_back(s.fn<void* (*)(const void*)>(
             "_Z16RwCameraGetClumpPK8RwCamera")(cam) == clump);
+        // Light/camera tanpa frame: RpClumpClone crash r6
+        // (s3b).  Beri frame anak root seperti clump nyata.
+        {
+            auto fc = s.fn<void* (*)()>("_Z13RwFrameCreatev");
+            void* lightFrame = fc();
+            void* camFrame = fc();
+            s.fn<void* (*)(void*, void*)>(
+                "_Z15RwFrameAddChildP7RwFrameS0_")(rootFrame,
+                                                   lightFrame);
+            s.fn<void* (*)(void*, void*)>(
+                "_Z15RwFrameAddChildP7RwFrameS0_")(rootFrame,
+                                                   camFrame);
+            s.fn<void (*)(void*, void*)>(
+                "_Z25_rwObjectHasFrameSetFramePvP7RwFrame")(light,
+                                                            lightFrame);
+            s.fn<void (*)(void*, void*)>(
+                "_Z25_rwObjectHasFrameSetFramePvP7RwFrame")(cam,
+                                                            camFrame);
+        }
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
             "_Z20RpClumpGetNumAtomicsP7RpClump")(clump));
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
@@ -3843,7 +3879,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
         if (upto == 2) return o;
         // Clone atomic + clump. upto 31/32/33 isolate the three
         // segment-3 steps (r5 clump_s3 crash, step unknown).
-        if (upto != 32 && upto != 33) {
+        if (upto != 32 && upto != 33 && upto != 34) {
         void* atomicClone = s.fn<void* (*)(void*)>(
             "_Z13RpAtomicCloneP8RpAtomic")(atomic);
         o.rets.push_back(atomicClone != nullptr);
@@ -3856,6 +3892,14 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
         }
         }
         if (upto != 31 && upto != 33) {
+        if (upto == 34) {
+            s.fn<void* (*)(void*, void*)>(
+                "_Z18RpClumpRemoveLightP7RpClumpP7RpLight")(clump,
+                                                           light);
+            s.fn<void* (*)(void*, void*)>(
+                "_Z19RpClumpRemoveCameraP7RpClumpP8RwCamera")(clump,
+                                                             cam);
+        }
         void* clumpClone = s.fn<void* (*)(void*)>(
             "_Z12RpClumpCloneP7RpClump")(clump);
         o.rets.push_back(clumpClone != nullptr);
@@ -3870,7 +3914,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                 clumpClone);
         }
         }
-        if (upto != 31 && upto != 32) {
+        if (upto != 31 && upto != 32 && upto != 34) {
         // CreateSpace.
         const V3 spaceCenter{1, 2, 3};
         void* space = s.fn<void* (*)(const V3*, float)>(
@@ -4007,6 +4051,11 @@ DT_TEST(rw2, clump_s3b_clump_clone,
 DT_TEST(rw2, clump_s3c_create_space,
         "_Z18RpClumpCreateSpacePK5RwV3df",
         "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 33); }
+DT_TEST(rw2, clump_s3d_clone_no_lightcam,
+        "_Z12RpClumpCloneP7RpClump",
+        "_Z18RpClumpRemoveLightP7RpClumpP7RpLight",
+        "_Z19RpClumpRemoveCameraP7RpClumpP8RwCamera",
+        "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 34); }
 DT_TEST(rw2, clump_s4) { rw2_clump(c, 4); }
 DT_TEST(rw2, clump,
         "_Z19_rpReadAtomicRightsP8RwStreamiPvii",
@@ -4120,6 +4169,9 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
                            at<int32_t>(mesh, 0x0C)});
             int32_t numMeshes = at<uint16_t>(mesh, 0x04);
             int32_t firstOff = at<int32_t>(mesh, 0x0C);
+            // Cap walk (triase r6): nilai liar jangan crash test.
+            if (numMeshes > 8) numMeshes = 8;
+            if (firstOff < 0 || firstOff > 0x400) numMeshes = 0;
             for (int32_t i = 0; i < numMeshes; ++i) {
                 void* m = (char*)mesh + firstOff + i * 0x20;
                 o.rets.insert(o.rets.end(),
@@ -4128,7 +4180,8 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
                                at<void*>(m, 0x10) != nullptr});
                 uint16_t* idx = at<uint16_t*>(m, 0x00);
                 int32_t numIdx = at<int32_t>(m, 0x08);
-                if (idx)
+                if (numIdx > 64) numIdx = 64;
+                if (idx && numIdx > 0)
                     for (int32_t j = 0; j < numIdx; ++j)
                         o.rets.push_back((int32_t)idx[j]);
             }
@@ -4218,12 +4271,14 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
             "_Z29_rpMaterialListAppendMaterialP14RpMaterialListP10RpMaterial");
         o.rets.push_back(append((char*)geom + 0x28, matA));
         o.rets.push_back(append((char*)geom + 0x28, matB));
+        if (upto == 11) return o; // triase r6 isolasi crash s1
         fixMorphPointers(geom, &o.rets);
         void* morph = at<void*>(geom, 0xA0);
         std::memcpy(at<V3*>(morph, 0x18), verts.data(),
                     verts.size() * sizeof(V3));
         V3* normals = at<V3*>(morph, 0x20);
-        for (int i = 0; i < 6; ++i) normals[i] = {0, 0, 1};
+        if (normals)
+            for (int i = 0; i < 6; ++i) normals[i] = {0, 0, 1};
         struct Tri { uint16_t idx[3]; int16_t matIndex; };
         Tri* tris = at<Tri*>(geom, 0x38);
         tris[0] = {{0, 1, 2}, 0};
@@ -4236,6 +4291,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         float* texCoords = at<float*>(geom, 0x48);
         if (texCoords)
             for (int i = 0; i < 12; ++i) texCoords[i] = i * 0.125f;
+        if (upto == 12) return o;
         // Bounding sphere calc (general path).
         Sphere bs{};
         o.rets.push_back(s.fn<Sphere* (*)(const void*, Sphere*)>(
@@ -4247,6 +4303,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         poke<Sphere>(morph, 0x08, bs);
         o.rets.push_back(s.fn<void* (*)(void*)>(
             "_Z16RpGeometryUnlockP10RpGeometry")(geom) == geom);
+        if (upto == 13) return o;
         geomSnapshot(geom, o);
         stageMark(s, "geometry", 1);
         if (upto == 1) return o;
@@ -4462,6 +4519,9 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "geometry rets");
 } } // namespace
+DT_TEST(rw2, geometry_s1a_create) { rw2_geometry(c, 11); }
+DT_TEST(rw2, geometry_s1b_fill) { rw2_geometry(c, 12); }
+DT_TEST(rw2, geometry_s1c_unlock) { rw2_geometry(c, 13); }
 DT_TEST(rw2, geometry_s1) { rw2_geometry(c, 1); }
 DT_TEST(rw2, geometry_s2) { rw2_geometry(c, 2); }
 DT_TEST(rw2, geometry_s3) { rw2_geometry(c, 3); }
@@ -5172,7 +5232,12 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
             o.rets.push_back((int32_t)newFormat);
             o.add(std::string("atc fmt=") + std::to_string(format), buf, buf + 64);
         }
-        {
+        if (upto != 21) {
+            // TERAMATI disasm 0x243f1c (triase r6): Morton orig
+            // bit0=y,bit1=x; rev source x/y tertukar sehingga
+            // chunk ini gagal sampai source RW diperbaiki
+            // (di luar scope test_rw2).  upto=21 melewatinya
+            // agar simbol texdb lain tetap terverifikasi.
             static uint8_t buf[256];
             std::memcpy(buf, dxtData.data(), sizeof buf);
             s.fn<void (*)(uint32_t, uint32_t, const void*)>(
@@ -5525,6 +5590,43 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
 DT_TEST(rw2, texdb_s1) { rw2_texdb(c, 1); }
 DT_TEST(rw2, texdb_s2) { rw2_texdb(c, 2); }
 DT_TEST(rw2, texdb_s3) { rw2_texdb(c, 3); }
+DT_TEST(rw2, texdb_noswizzle,
+        "_Z7HashMemPKhj", "_Z10HashStringPKc", "_Z9MakeUpperPc",
+        "_Z16HashStringNoCasePKc", "_Z13RLEDecompressPhjPKhjj",
+        "_Z28dxtSwizzler_InlineSwizzleATCjjjPKvRj",
+        "_Z39dxtSwizzler_CreateUncompressedTexture16jjjPKvRj",
+        "_Z39dxtSwizzler_CreateUncompressedTexture32jjjPKvRj",
+        "_Z19ConvertDXTToRaw8888PKv15RQTextureFormatjj",
+        "_Z17ConvertDXTToRaw16PKv15RQTextureFormatjj",
+        "_Z22dxtSwizzler_DXTCtoPVRCP10colorblockP8pvrblock",
+        "_Z31dxtSwizzler_DecodeDXTColorBlockPKhPtjbj",
+        "_Z35dxtSwizzler_DecodeDXTColorBlock8888PKhPjjbb",
+        "_Z15OrBlockToPixelsItEvPKhPT_jS3_",
+        "_Z19AssignBlockToPixelsItEvPKhPT_jS3_",
+        "_Z15OrBlockToPixelsIjEvPKhPT_jS3_",
+        "_Z19AssignBlockToPixelsIjEvPKhPT_jS3_",
+        "_Z19DecodeDXTColorBlockPKhPjjb",
+        "_Z12GetNumLevelsjj", "_Z12GetNumPixelsjj",
+        "_Z15GetDataHasAlphaPhjj", "_Z13GetDataAsMipsPhjjb",
+        "_Z11d3dhasAlphajh", "_Z7d3dToRQjh", "_Z13d3dShouldSwapj",
+        "_Z16RtDictSchemaInitP12RtDictSchema",
+        "_Z20RtDictSchemaDestructP12RtDictSchema",
+        "_Z22RtDictSchemaCreateDictP12RtDictSchema",
+        "_Z21_rtDictSchemaInitDictP12RtDictSchemaP6RtDict",
+        "_Z19RtDictSchemaAddDictP12RtDictSchemaP6RtDict",
+        "_Z22RtDictSchemaRemoveDictP12RtDictSchemaP6RtDict",
+        "_Z26RtDictSchemaGetCurrentDictP12RtDictSchema",
+        "_Z26RtDictSchemaSetCurrentDictP12RtDictSchemaP6RtDict",
+        "_Z15_rtDictDestructP6RtDict", "_Z14RtDictAddEntryP6RtDictPv",
+        "_Z20RtDictFindNamedEntryP6RtDictPKc",
+        "_Z19RtDictForAllEntriesPK6RtDictPFPvS2_S2_ES2_",
+        "_Z17RtDictRemoveEntryP6RtDictPv", "_Z13RtDictDestroyP6RtDict",
+        "_Z19RtDictStreamGetSizePK6RtDict",
+        "_Z26RtDictSchemaStreamReadDictP12RtDictSchemaP8RwStream",
+        "_Z17RtDictStreamWritePK6RtDictP8RwStream",
+        "_Z30RtDictSchemaForAllDictionariesP12RtDictSchemaPFP6RtDictS2_PvES3_"
+) { rw2_texdb(c, 21); }
+
 DT_TEST(rw2, texdb,
         "_Z7HashMemPKhj", "_Z10HashStringPKc", "_Z9MakeUpperPc",
         "_Z16HashStringNoCasePKc", "_Z13RLEDecompressPhjPKhjj",

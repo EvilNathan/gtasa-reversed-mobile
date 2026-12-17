@@ -204,7 +204,9 @@ float SelectScreen::GetYSize(int) {
     float endY = GetEndY();
     float startY = GetStartY();
     float count = static_cast<float>(items.numEntries);
-    if (items.numEntries > 9)
+    // TERAMATI disasm 0x35B968: fcsel hi picks numEntries,
+    // else 9.0f -- clamp is a minimum of 9, not a maximum.
+    if (items.numEntries < 9)
         count = 9.0f;
     return (endY - startY) / count;
 }

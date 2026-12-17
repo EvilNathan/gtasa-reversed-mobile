@@ -166,10 +166,18 @@ struct Entry {
     int pool;    // 0 = task pool, 1 = allocator pool (D0 only)
     int complex; // CTaskComplex-derived: fake subtask variant
     int preset;  // 1 = m_id -1 at +0x18 (UseSequence)
+    // r6 crash fix: +0x08 is m_pParent ONLY for CTask-derived
+    // classes. CTaskAllocator base is 0x8, so +0x08 is the
+    // first derived field (e.g. Attack m_pTarget, cleaned up
+    // by its dtor); CTaskManager is not a CTask at all and
+    // its dtor deletes task pointers from +0x00 on. Writing
+    // the pattern sentinel there made both delete garbage.
+    int noParent = 0;
 };
 void setupObj(unsigned char* obj, const Entry& e, int iter) {
     if (e.preset) put<int>(obj, 0x18, -1);
-    if (iter & 1) put<void*>(obj, 0x08, g_parent);       // m_pParent
+    if ((iter & 1) && !e.noParent)
+        put<void*>(obj, 0x08, g_parent);       // m_pParent
     if ((iter & 2) && e.complex) put<void*>(obj, 0x10, g_sub);
 }
 void expectMaskedVptr(dt::Ctx& c, const unsigned char* o,
@@ -237,22 +245,22 @@ void runEntry(dt::Ctx& c, const Entry& e, Pools& pools) {
 }
 
 const Entry kEntries[] = {
-    {"_ZN20CTaskAllocatorAttackD0Ev", 0, 1, 0, 0}, // CTaskAllocatorAttack D0
-    {"_ZN20CTaskAllocatorAttackD1Ev", 1, 1, 0, 0}, // CTaskAllocatorAttack D1
-    {"_ZN20CTaskAllocatorAttackD2Ev", 1, 1, 0, 0}, // CTaskAllocatorAttack D2
-    {"_ZN24CTaskAllocatorKillOnFootD0Ev", 0, 1, 0, 0}, // CTaskAllocatorKillOnFoot D0
-    {"_ZN24CTaskAllocatorKillOnFootD1Ev", 1, 1, 0, 0}, // CTaskAllocatorKillOnFoot D1
-    {"_ZN24CTaskAllocatorKillOnFootD2Ev", 1, 1, 0, 0}, // CTaskAllocatorKillOnFoot D2
-    {"_ZN30CTaskAllocatorKillThreatsBasicD0Ev", 0, 1, 0, 0}, // CTaskAllocatorKillThreatsBasic D0
-    {"_ZN30CTaskAllocatorKillThreatsBasicD1Ev", 1, 1, 0, 0}, // CTaskAllocatorKillThreatsBasic D1
-    {"_ZN30CTaskAllocatorKillThreatsBasicD2Ev", 1, 1, 0, 0}, // CTaskAllocatorKillThreatsBasic D2
-    {"_ZN41CTaskAllocatorKillThreatsBasicRandomGroupD0Ev", 0, 1, 0, 0}, // CTaskAllocatorKillThreatsBasicRandomGroup D0
-    {"_ZN32CTaskAllocatorKillThreatsDrivebyD0Ev", 0, 1, 0, 0}, // CTaskAllocatorKillThreatsDriveby D0
-    {"_ZN32CTaskAllocatorKillThreatsDrivebyD1Ev", 1, 1, 0, 0}, // CTaskAllocatorKillThreatsDriveby D1
-    {"_ZN32CTaskAllocatorKillThreatsDrivebyD2Ev", 1, 1, 0, 0}, // CTaskAllocatorKillThreatsDriveby D2
-    {"_ZN33CTaskAllocatorPlayerCommandAttackD0Ev", 0, 1, 0, 0}, // CTaskAllocatorPlayerCommandAttack D0
-    {"_ZN34CTaskAllocatorPlayerCommandRetreatD0Ev", 0, 1, 0, 0}, // CTaskAllocatorPlayerCommandRetreat D0
-    {"_ZN21CTaskAllocatorRetreatD0Ev", 0, 1, 0, 0}, // CTaskAllocatorRetreat D0
+    {"_ZN20CTaskAllocatorAttackD0Ev", 0, 1, 0, 0, 1}, // CTaskAllocatorAttack D0
+    {"_ZN20CTaskAllocatorAttackD1Ev", 1, 1, 0, 0, 1}, // CTaskAllocatorAttack D1
+    {"_ZN20CTaskAllocatorAttackD2Ev", 1, 1, 0, 0, 1}, // CTaskAllocatorAttack D2
+    {"_ZN24CTaskAllocatorKillOnFootD0Ev", 0, 1, 0, 0, 1}, // CTaskAllocatorKillOnFoot D0
+    {"_ZN24CTaskAllocatorKillOnFootD1Ev", 1, 1, 0, 0, 1}, // CTaskAllocatorKillOnFoot D1
+    {"_ZN24CTaskAllocatorKillOnFootD2Ev", 1, 1, 0, 0, 1}, // CTaskAllocatorKillOnFoot D2
+    {"_ZN30CTaskAllocatorKillThreatsBasicD0Ev", 0, 1, 0, 0, 1}, // CTaskAllocatorKillThreatsBasic D0
+    {"_ZN30CTaskAllocatorKillThreatsBasicD1Ev", 1, 1, 0, 0, 1}, // CTaskAllocatorKillThreatsBasic D1
+    {"_ZN30CTaskAllocatorKillThreatsBasicD2Ev", 1, 1, 0, 0, 1}, // CTaskAllocatorKillThreatsBasic D2
+    {"_ZN41CTaskAllocatorKillThreatsBasicRandomGroupD0Ev", 0, 1, 0, 0, 1}, // CTaskAllocatorKillThreatsBasicRandomGroup D0
+    {"_ZN32CTaskAllocatorKillThreatsDrivebyD0Ev", 0, 1, 0, 0, 1}, // CTaskAllocatorKillThreatsDriveby D0
+    {"_ZN32CTaskAllocatorKillThreatsDrivebyD1Ev", 1, 1, 0, 0, 1}, // CTaskAllocatorKillThreatsDriveby D1
+    {"_ZN32CTaskAllocatorKillThreatsDrivebyD2Ev", 1, 1, 0, 0, 1}, // CTaskAllocatorKillThreatsDriveby D2
+    {"_ZN33CTaskAllocatorPlayerCommandAttackD0Ev", 0, 1, 0, 0, 1}, // CTaskAllocatorPlayerCommandAttack D0
+    {"_ZN34CTaskAllocatorPlayerCommandRetreatD0Ev", 0, 1, 0, 0, 1}, // CTaskAllocatorPlayerCommandRetreat D0
+    {"_ZN21CTaskAllocatorRetreatD0Ev", 0, 1, 0, 0, 1}, // CTaskAllocatorRetreat D0
     {"_ZN21CTaskComplexArrestPedD0Ev", 0, 0, 1, 0}, // CTaskComplexArrestPed D0
     {"_ZN21CTaskComplexArrestPedD1Ev", 1, 0, 1, 0}, // CTaskComplexArrestPed D1
     {"_ZN21CTaskComplexArrestPedD2Ev", 1, 0, 1, 0}, // CTaskComplexArrestPed D2
@@ -655,8 +663,8 @@ const Entry kEntries[] = {
     {"_ZN18CTaskLeanOnVehicleD0Ev", 0, 0, 0, 0}, // CTaskLeanOnVehicle D0
     {"_ZN18CTaskLeanOnVehicleD1Ev", 1, 0, 0, 0}, // CTaskLeanOnVehicle D1
     {"_ZN18CTaskLeanOnVehicleD2Ev", 1, 0, 0, 0}, // CTaskLeanOnVehicle D2
-    {"_ZN12CTaskManagerD1Ev", 1, 0, 0, 0}, // CTaskManager D1
-    {"_ZN12CTaskManagerD2Ev", 1, 0, 0, 0}, // CTaskManager D2
+    {"_ZN12CTaskManagerD1Ev", 1, 0, 0, 0, 1}, // CTaskManager D1
+    {"_ZN12CTaskManagerD2Ev", 1, 0, 0, 0, 1}, // CTaskManager D2
     {"_ZN17CTaskSimpleAbseilD0Ev", 0, 0, 0, 0}, // CTaskSimpleAbseil D0
     {"_ZN25CTaskSimpleAchieveHeadingD0Ev", 0, 0, 0, 0}, // CTaskSimpleAchieveHeading D0
     {"_ZN25CTaskSimpleAchieveHeadingD1Ev", 1, 0, 0, 0}, // CTaskSimpleAchieveHeading D1

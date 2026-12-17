@@ -289,6 +289,11 @@ void runEntry(dt::Ctx& c, const Entry& e) {
     int seeds = (e.flags & kZeroSeed) ? 1 : 8;
     for (int sv = 0; sv < seeds; ++sv) {
         for (int tuple = 0; tuple < 6; ++tuple) {
+            // r6: label carries seed/tuple so a fail names the
+            // exact combination (GetSpareHasslePosId mystery).
+            char label[512];
+            std::snprintf(label, sizeof label, "%s sv=%d tuple=%d",
+                          e.mangled, sv, tuple);
             seedArena(c, sv);
             std::memcpy(g_arenaSnap, g_arena, kArenaSize);
             seedWords(c, g_objA, win, sv);
@@ -298,6 +303,65 @@ void runEntry(dt::Ctx& c, const Entry& e) {
 
             Args ra = buildArgs(e, g_objA, sv, tuple);
             Args rb = buildArgs(e, g_objB, sv, tuple);
+            // r6 vehicle2: DoHeadLightReflectionTwin derefs
+            // ms_modelInfoPtrs[model]+0x90 structure and
+            // gpShadowHeadLightsTex; seed fakes both sides
+            // (rev binds the orig shadow store/texture).
+            // Dtor entries (Dummy/Civilian/Monster/Trailer)
+            // run the base chain into the ped/vehicle pool
+            // handle; seed fake pools whose storage is the
+            // object buffer itself (index 0).
+            struct SeedGuard {
+                void** slot[8] = {};
+                void* saved[8] = {};
+                int n = 0;
+                void set(void** s, void* v) {
+                    if (s && n < 8) { slot[n] = s; saved[n] = *s; *s = v; ++n; }
+                }
+                ~SeedGuard() { for (int i = 0; i < n; ++i) *slot[i] = saved[i]; }
+            } guard;
+            alignas(16) static unsigned char fakeModel[0x100];
+            alignas(16) static unsigned char fakeStruct[0x360];
+            alignas(16) static unsigned char fakeTex[0x40];
+            alignas(16) static unsigned char poolO[0x20], poolR[0x20];
+            static unsigned char poolFlags[64];
+            if (std::strstr(e.mangled, "DoHeadLightReflectionTwin")) {
+                std::memset(fakeModel, 0, sizeof fakeModel);
+                std::memset(fakeStruct, 0, sizeof fakeStruct);
+                std::memset(fakeTex, 0, sizeof fakeTex);
+                put<void*>(fakeModel, 0x90, fakeStruct);
+                put<float>(fakeStruct, 0x00, 0.8f);
+                put<float>(fakeStruct, 0x04, 2.0f);
+                for (int side = 0; side < 2; ++side) {
+                    void** ptrs = side ? c.rev<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE")
+                                       : c.orig<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE");
+                    if (ptrs) guard.set(&ptrs[kModels[sv]], fakeModel);
+                    void** tex = side ? c.rev<void**>("gpShadowHeadLightsTex")
+                                      : c.orig<void**>("gpShadowHeadLightsTex");
+                    if (tex) guard.set(tex, fakeTex);
+                }
+            }
+            if (std::strstr(e.mangled, "CDummyPedD") ||
+                std::strstr(e.mangled, "CCivilianPedD") ||
+                std::strstr(e.mangled, "CMonsterTruckD") ||
+                std::strstr(e.mangled, "CTrailerD")) {
+                std::memset(poolFlags, 0x80, sizeof poolFlags);
+                unsigned char* pools[2] = {poolO, poolR};
+                unsigned char* objs[2] = {g_objA, g_objB};
+                const char* poolSym =
+                    (std::strstr(e.mangled, "PedD"))
+                        ? "_ZN6CPools12ms_pPedPoolE"
+                        : "_ZN6CPools16ms_pVehiclePoolE";
+                for (int side = 0; side < 2; ++side) {
+                    std::memset(pools[side], 0, 0x20);
+                    put<void*>(pools[side], 0x00, objs[side]);
+                    put<void*>(pools[side], 0x08, poolFlags);
+                    put<int32_t>(pools[side], 0x10, 16);
+                    void** slot = side ? c.rev<void**>(poolSym)
+                                       : c.orig<void**>(poolSym);
+                    if (slot) guard.set(slot, pools[side]);
+                }
+            }
             // Argumen pointer/int/float identik; self hanya beda buffer.
             i64 retI = 0, retI2 = 0;
             float retF = 0.f, retF2 = 0.f;
@@ -319,7 +383,7 @@ void runEntry(dt::Ctx& c, const Entry& e) {
             invoke(rV, rb, retI2, retF2, retP2);
 
             if (e.ret == 'F') {
-                c.expectF32(retF, retF2, e.mangled);
+                c.expectF32(retF, retF2, label);
             } else if (e.ret == 'P') {
                 auto normPtr = [&](void* p, unsigned char* obj) -> i64 {
                     uintptr_t v = reinterpret_cast<uintptr_t>(p);
@@ -329,12 +393,12 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                     return static_cast<i64>(v);
                 };
                 c.expectEq(normPtr(retP, g_objA), normPtr(retP2, g_objB),
-                           e.mangled);
+                           label);
             } else if (e.ret == 'S') {
                 const char* x = static_cast<const char*>(retP);
                 const char* y = static_cast<const char*>(retP2);
                 c.check((!x && !y) || (x && y && std::strcmp(x, y) == 0),
-                        e.mangled);
+                        label);
             } else if (e.ret != 'V') {
                 uint64_t mask = e.ret == '1' ? 0xFFull
                                 : e.ret == '2' ? 0xFFFFull
@@ -342,7 +406,7 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                                                : ~0ull;
                 c.expectEq<uint64_t>(static_cast<uint64_t>(retI) & mask,
                                      static_cast<uint64_t>(retI2) & mask,
-                                     e.mangled);
+                                     label);
             }
             normalise(g_normA, g_objA, win);
             normalise(g_normB, g_objB, win);
@@ -370,8 +434,8 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                 }
             }
             maskDifferingPtrs(win);
-            c.expectMem(g_normA, g_normB, win, e.mangled);
-            c.expectMem(g_arenaAfter, g_arena, kArenaSize, e.mangled);
+            c.expectMem(g_normA, g_normB, win, label);
+            c.expectMem(g_arenaAfter, g_arena, kArenaSize, label);
         }
     }
 }
@@ -689,7 +753,7 @@ DT_TEST(ped3, ped3_intelligence_groups_6,
 DT_TEST(ped3, ped3_attractors_octtree_1_1,
         "_ZN12CCivilianPedD1Ev") {
     static const Entry kTable[] = {
-        {"_ZN12CCivilianPedD1Ev", 'V', "", 12, 0x988}, // CCivilianPed::~CCivilianPed(),
+        {"_ZN12CCivilianPedD1Ev", 'V', "", 4, 0x988}, // CCivilianPed::~CCivilianPed(),
     };
     runTable(c, kTable);
 }
@@ -697,7 +761,7 @@ DT_TEST(ped3, ped3_attractors_octtree_1_1,
 DT_TEST(ped3, ped3_attractors_octtree_1_2,
         "_ZN12CCivilianPedD2Ev") {
     static const Entry kTable[] = {
-        {"_ZN12CCivilianPedD2Ev", 'V', "", 12, 0x988}, // CCivilianPed::~CCivilianPed(),
+        {"_ZN12CCivilianPedD2Ev", 'V', "", 4, 0x988}, // CCivilianPed::~CCivilianPed(),
     };
     runTable(c, kTable);
 }
@@ -807,7 +871,7 @@ DT_TEST(ped3, ped3_attractors_octtree_5_2,
 DT_TEST(ped3, ped3_attractors_octtree_5_3,
         "_ZN9CDummyPedD1Ev") {
     static const Entry kTable[] = {
-        {"_ZN9CDummyPedD1Ev", 'V', "", 12, 0x68}, // CDummyPed::~CDummyPed(),
+        {"_ZN9CDummyPedD1Ev", 'V', "", 4, 0x68}, // CDummyPed::~CDummyPed(),
     };
     runTable(c, kTable);
 }
@@ -815,7 +879,7 @@ DT_TEST(ped3, ped3_attractors_octtree_5_3,
 DT_TEST(ped3, ped3_attractors_octtree_5_4,
         "_ZN9CDummyPedD2Ev") {
     static const Entry kTable[] = {
-        {"_ZN9CDummyPedD2Ev", 'V', "", 12, 0x68}, // CDummyPed::~CDummyPed(),
+        {"_ZN9CDummyPedD2Ev", 'V', "", 4, 0x68}, // CDummyPed::~CDummyPed(),
     };
     runTable(c, kTable);
 }

@@ -2368,8 +2368,9 @@ void CPed::CalculateNewOrientation() {
 // 0x597F90
 void CPed::ClearAll() {
     // Raw flag words (r5 A/B: guard is word0 & 0x600, not the
-    // bInVehicle/bIsInTheAir bitfields at bits 8/9; the clear
-    // is bit13 + set bit14 in word0 and bits 4/31 in word1).
+    // bInVehicle/bIsInTheAir bitfields at bits 8/9; TERAMATI
+    // 0x597F90 word0 bic bit13 then orr #0x2000 = net SET
+    // bit13, word1 clears bits 4/31; r6 diff @1413 61 vs 41).
     uint32* flagWords = reinterpret_cast<uint32*>(&m_nPedFlags);
     if (flagWords[0] & 0x600u) {
         if (m_nPedState != 55)
@@ -2377,7 +2378,7 @@ void CPed::ClearAll() {
     } else if (m_nPedState == 54 || m_nPedState == 63) {
         return;
     }
-    flagWords[0] = (flagWords[0] & ~(1u << 13)) | (1u << 14);
+    flagWords[0] |= (1u << 13);
     flagWords[1] &= ~((1u << 4) | (1u << 31));
     m_nPedState = PED_NONE;
     // TERAMATI 0x597FE0: str xzr,[this+0x54C] zeroes pedState

@@ -109,11 +109,13 @@ void CQuaternion::Get(float* a, float* b, float* c) const {
     if (angleA < 0.0f) angleA += kTwoPi;
     *a = angleA;
 
-    // r5 device A/B (maths 2000/6000, animation 402/403 fails,
-    // identity b: orig 0 rev pi) fixes the tail reading:
-    // atan2(rightZ*cosC + upZ*sinC, rightX*cosC - upX*sinC)
-    // with rightZ = x*(z+z) - (y+y)*w.
-    float angleB = std::atan2(rightZ * cosC + upZ * sinC,
+    // Tail re-decoded instruction by instruction (TERAMATI
+    // 0x5389E8): fnmul s2,upZ,sinC; fnmadd s0,rightZ,cosC,s2
+    // with FNMADD = -(Sa + Sn*Sm), so the numerator is
+    // upZ*sinC - rightZ*cosC (NOT rightZ*cosC + upZ*sinC as
+    // the r5 reading had it; r6 b orig 5.79 vs rev 0.56).
+    // Denominator fnmsub = rightX*cosC - upX*sinC.
+    float angleB = std::atan2(upZ * sinC - rightZ * cosC,
                               rightX * cosC - upX * sinC);
     if (angleB < 0.0f) angleB += kTwoPi;
     *b = angleB;

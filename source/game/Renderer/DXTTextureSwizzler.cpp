@@ -301,8 +301,8 @@ void dxtSwizzler_SwizzlePVR(uint32 width, uint32 height,
         // Morton interleave, 12 bits per axis (TERAMATI).
         uint32 morton = 0;
         for (uint32 k = 0; k < 12; k++) {
-            morton |= uint32((x >> k) & 1) << (2 * k);
-            morton |= uint32((y >> k) & 1) << (2 * k + 1);
+            morton |= uint32((y >> k) & 1) << (2 * k);
+            morton |= uint32((x >> k) & 1) << (2 * k + 1);
         }
         dxtSwizzler_DXTCtoPVRC(&scratch[i], &dest[morton]);
     }

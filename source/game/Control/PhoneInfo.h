@@ -44,13 +44,25 @@ enum ePhoneState : int32 { // phones.h:13, DWARF enumerators
 // makes GCC warn about a class-level packed attribute here.
 class __attribute__((aligned(4))) CPhone {
 public:
-    CVector vecPosition;      // 0x00
+    // Anonymous union: CVector has NSDMI zeroes, but the
+    // original CPhone/CPhoneInfo ctor+dtor are bare rets that
+    // leave the array untouched (r6 traffic_timer_phone_3:
+    // diff @8, orig sentinel 0x29 vs rev 0x00). Same trick as
+    // Core/Phone.h.
+    union { CVector vecPosition; }; // 0x00
     GxtChar* apMessages[6] __attribute__((packed)); // 0x0C
     uint32 TimeStuffHappened; // 0x3C
     CEntity* pEntity __attribute__((packed));       // 0x40
     ePhoneState nState;       // 0x48
     bool bNearBy;             // 0x4C
     uint8 pad4D[3];           // 0x4D
+
+    // Declared (defined empty in Core/Phone.cpp) so the
+    // union member does not delete the default ctor; the
+    // array construction then calls the empty ctor 50x,
+    // byte-identical to the original bare ret.
+    CPhone();
+    ~CPhone();
 };
 
 VALIDATE_SIZE(CPhone, 0x50);

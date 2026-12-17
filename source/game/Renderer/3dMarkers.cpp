@@ -34,8 +34,16 @@ void ext_loadData(void* data, int32 size)
     asm("_ZN19CGenericGameStorage23_LoadDataFromWorkBufferEPvi");
 void ext_saveData(void* data, int32 size)
     asm("_ZN19CGenericGameStorage21_SaveDataToWorkBufferEPvi");
-// CHudColours::GetRGBA(uint8) returns CRGBA by value (sret in x8).
-void ext_getRGBA(void* out, void* self, uint8 index)
+// CHudColours::GetRGBA(uint8) returns CRGBA by value; CRGBA
+// is non-trivial in the original, so the return is sret in
+// x8 with this in x0 (TERAMATI 0x51FED0). A local non-trivial
+// 4-byte return type reproduces that ABI; declaring an
+// explicit out-param shifted every register (r6 crash).
+struct CRGBARet {
+    uint8 r, g, b, a;
+    ~CRGBARet() {}
+};
+CRGBARet ext_getRGBA(void* self, uint8 index)
     asm("_ZN11CHudColours7GetRGBAEh");
 void ext_renderStateGet(int32 state, void* out)
     asm("_Z16RwRenderStateGet13RwRenderStatePv");
@@ -185,12 +193,12 @@ int32 C3dMarkers::User3dMarkerSet(float x, float y, float z,
     user3dMarkers& m = ms_user3dMarkers[slot];
     m.pos = CVector(x, y, z);
     // Quirk: GetRGBA called three times, one byte taken from each.
-    RwRGBA c;
-    ext_getRGBA(&c, ext_HudColour, static_cast<uint8>(colour));
+    CRGBARet c = ext_getRGBA(ext_HudColour,
+                             static_cast<uint8>(colour));
     m.r = c.r;
-    ext_getRGBA(&c, ext_HudColour, static_cast<uint8>(colour));
+    c = ext_getRGBA(ext_HudColour, static_cast<uint8>(colour));
     m.g = c.g;
-    ext_getRGBA(&c, ext_HudColour, static_cast<uint8>(colour));
+    c = ext_getRGBA(ext_HudColour, static_cast<uint8>(colour));
     m.b = c.b;
     m.bActive = true;
     return slot;

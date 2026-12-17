@@ -68,11 +68,9 @@ CWidgetMissionTimers::CWidgetMissionTimers(
 // gang-region widget (id 105, INFERENSI name) is enabled and
 // overlaps this widget's right edge. Position id 124 (mission
 // timers, INFERENSI name) is re-read every frame.
-// Quirk (TERAMATI at the call site): the four position outputs
-// are stored swapped — originX/originY and scaleX/scaleY trade
-// places versus the (x, y, sx, sy) order other widgets use, and
-// the gym-script +10 shift overwrites the origin pair with the
-// scale pair + 10 before that swapped store.
+// TERAMATI disasm 0x37C2AC: outputs a/b/c/d (sp+0xC/8/4/0)
+// store straight to originX/originY/scaleX/scaleY; the
+// gym-script +10 shift overwrites a/b with c/d + 10 first.
 void CWidgetMissionTimers::Update() {
     if (ext::bDrawingVitalStats)
         SetEnabled(false);
@@ -92,10 +90,10 @@ void CWidgetMissionTimers::Update() {
             a = c + 10.0f;
         }
     }
-    m_fOriginX = b;
-    m_fOriginY = a;
-    m_fScaleX = d;
-    m_fScaleY = c;
+    m_fOriginX = a;
+    m_fOriginY = b;
+    m_fScaleX = c;
+    m_fScaleY = d;
     CWidget::Update();
     ManageAlpha();
 }

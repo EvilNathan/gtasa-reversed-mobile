@@ -253,13 +253,13 @@ bool CEventEditableResponse::WillRespond() const {
 // 0x4423FC
 bool CEventEditableResponse::InformGroup(CPed* ped) const {
     CPedGroup* group = PedGroups_GetPedsGroup(ped);
-    if (group) {
-        CEventEditableResponse* clone = ResetClone(*this);
-        const bool added =
-            InformGroupEventQueue_Add(ped, group, clone);
-        if (clone && !added)
-            delete clone;
-    }
+    if (!group)
+        return false; // TERAMATI 0x4423FC: w0 still 0 (r6 fail)
+    CEventEditableResponse* clone = ResetClone(*this);
+    const bool added =
+        InformGroupEventQueue_Add(ped, group, clone);
+    if (clone && !added)
+        delete clone;
     return true;
 }
 

@@ -211,7 +211,10 @@ bool pwAlways(const char* s) {
         std::strstr(s, "8CGridRef") ||
         std::strstr(s, "10CStreaming4InitEv") ||
         std::strstr(s, "_ZN10C3dMarkers4InitEv") ||
-        std::strstr(s, "_ZN10CSkidmarks4InitEv"))
+        std::strstr(s, "_ZN10CSkidmarks4InitEv") ||
+        // InteriorManager::Init -> FurnitureManager::Init ->
+        // LoadFurniture opens data files / model store.
+        std::strstr(s, "_ZN17InteriorManager_c4InitEv"))
         return false;
     static const char* kSetup[] = {
         "_ZN11CTagManager6AddTagEP7CEntity",
@@ -310,7 +313,18 @@ void pwSetupRwScene(dt::Ctx& c) {
     alignas(16) static uint8_t oBlock[0x800];
     alignas(16) static uint8_t rBlock[0x800];
     alignas(16) static uint8_t camera[0x200];
+    alignas(16) static uint8_t camFrame[0x80];
     std::memset(camera, 0, sizeof camera);
+    std::memset(camFrame, 0, sizeof camFrame);
+    // Identity frame matrix (at +0x20, pos +0x50) so frustum/
+    // CalcFrustumInfo-style readers do not chase a null frame
+    // (r6 entry_exit_manager_4 kandidat).
+    put<float>(camFrame, 0x20, 1.0f);
+    put<float>(camFrame, 0x34, 1.0f);
+    put<float>(camFrame, 0x48, 1.0f);
+    put<void*>(camera, 0x08, camFrame);
+    put<float>(camera, 0x90, 1.0f);    // viewWindow.x
+    put<float>(camera, 0x94, 1.0f);    // viewWindow.y
     put<float>(camera, 0xA8, 0.3f);    // nearPlane
     put<float>(camera, 0xAC, 1000.0f); // farPlane
     for (uint8_t* block : {oBlock, rBlock}) {
@@ -380,6 +394,11 @@ void pwSeedPlayer(dt::Ctx& c, int32_t wantedLevel) {
                   hold)) {
         put<void*>(players.o, 0x00, ped);
         put<void*>(players.r, 0x00, ped);
+        // FindPlayerWanted returns Players[i].m_pWanted at +0x08
+        // (TERAMATI disasm 0x4F0454), not ped->playerData->wanted;
+        // leaving it null crashed every car_ai slice (r6).
+        put<void*>(players.o, 0x08, wanted);
+        put<void*>(players.r, 0x08, wanted);
         put<void*>(players.o, 0x1D8, nullptr);
         put<void*>(players.r, 0x1D8, nullptr);
     }
@@ -628,9 +647,11 @@ void run_pad_getters(dt::Ctx& c, int part) {
 
     // Pads[2] global (LookAround* read Pads[0]); name may be plain.
     G pads;
-    // Original exports plain "Pads", reversed defines _Z4Pads:
-    // pair the two names (either single name fails one side).
-    gpairNames(c, "Pads", "_Z4Pads", 2 * 0x158, pads);
+    // Both sides export the plain C name "Pads" (TERAMATI nm:
+    // original 0xBC29E0, reversed Pad.cpp defines plain Pads too;
+    // the old _Z4Pads guess made every slice record one "Pads"
+    // failure and skip seeding).
+    gpairNames(c, "Pads", "Pads", 2 * 0x158, pads);
 
     alignas(16) static uint8_t padO[0x158], padR[0x158];
     for (int iter = 0; iter < 240; ++iter) {
@@ -901,9 +922,11 @@ void run_pad_state_ops(dt::Ctx& c, int part) {
     if (!pwPairSym(c, "_ZN14CKeyboardState5ClearEv", oKbClear, rKbClear, part, kPwSyms, 26, 4)) return;
 
     G pads, mouseTemp, mouseNew, mouseOld, vecDelta, vecLast, mapPad, dbgCam;
-    // Original exports plain "Pads", reversed defines _Z4Pads:
-    // pair the two names (either single name fails one side).
-    gpairNames(c, "Pads", "_Z4Pads", 2 * 0x158, pads);
+    // Both sides export the plain C name "Pads" (TERAMATI nm:
+    // original 0xBC29E0, reversed Pad.cpp defines plain Pads too;
+    // the old _Z4Pads guess made every slice record one "Pads"
+    // failure and skip seeding).
+    gpairNames(c, "Pads", "Pads", 2 * 0x158, pads);
     std::string hold[8];
     gpairStat(c, "CPad", "PCTempMouseControllerState", 0x14, mouseTemp, hold[0]);
     gpairStat(c, "CPad", "NewMouseControllerState", 0x14, mouseNew, hold[1]);
@@ -1076,11 +1099,19 @@ void run_pad_state_ops(dt::Ctx& c, int part) {
             put<int16_t>(inA, i * 2, va);
             put<int16_t>(inB, i * 2, vb);
         }
-        CtrlState resO = oRecon(padO, inA, inB);
-        CtrlState resR = rRecon(padR, inA, inB);
-        std::memcpy(outO, resO.b, sizeof outO);
-        std::memcpy(outR, resR.b, sizeof outR);
-        c.expectMem(outO, outR, sizeof outO, "ReconcileTwoControllersInput");
+        // Only compare the sret result in the owner slice: in
+        // other slices both sides are dt_pw_stub_zero, which
+        // never writes the sret buffer, so resO/resR are stack
+        // garbage (r6: exactly 300 fails/slice in parts 2-4).
+        if (pwIsActive("_ZN4CPad28ReconcileTwoControllersInputERK16CControllerStateS2_",
+                       part, kPwSyms, 26, 4)) {
+            CtrlState resO = oRecon(padO, inA, inB);
+            CtrlState resR = rRecon(padR, inA, inB);
+            std::memcpy(outO, resO.b, sizeof outO);
+            std::memcpy(outR, resR.b, sizeof outR);
+            c.expectMem(outO, outR, sizeof outO,
+                        "ReconcileTwoControllersInput");
+        }
         // controller/mouse/keyboard state helpers
         alignas(16) uint8_t csO[0x30], csR[0x30];
         fillRand(c, csO, sizeof csO);
@@ -1290,14 +1321,17 @@ void run_controller_config(dt::Ctx& c, int part) {
     using Text2Fn = uint16_t* (*)(void*, int32_t, int32_t);
 
     G pads, mouseTemp, mouseNew, mouseOld, controlsMgr;
-    // Original exports plain "Pads", reversed defines _Z4Pads:
-    // pair the two names (either single name fails one side).
-    gpairNames(c, "Pads", "_Z4Pads", 2 * 0x158, pads);
+    // Both sides export the plain C name "Pads" (TERAMATI nm:
+    // original 0xBC29E0, reversed Pad.cpp defines plain Pads too;
+    // the old _Z4Pads guess made every slice record one "Pads"
+    // failure and skip seeding).
+    gpairNames(c, "Pads", "Pads", 2 * 0x158, pads);
     std::string hold[4];
     gpairStat(c, "CPad", "PCTempMouseControllerState", 0x14, mouseTemp, hold[0]);
     gpairStat(c, "CPad", "NewMouseControllerState", 0x14, mouseNew, hold[1]);
     gpairStat(c, "CPad", "OldMouseControllerState", 0x14, mouseOld, hold[2]);
-    gpairNames(c, "ControlsManager", "_Z15ControlsManager",
+    // Plain C name on both sides too (TERAMATI nm).
+    gpairNames(c, "ControlsManager", "ControlsManager",
                0x4FE4, controlsMgr);
 
     alignas(16) static uint8_t mgrO[0x4FE4], mgrR[0x4FE4];
@@ -2032,7 +2066,7 @@ void run_cheat_helpers(dt::Ctx& c, int part) {
         using MenuFn = bool (*)(bool);
         // Pads[0] zeroed so no shoulder/dpad trigger
         G pads;
-        gpairNames(c, "Pads", "_Z4Pads", 2 * 0x158, pads);
+        gpairNames(c, "Pads", "Pads", 2 * 0x158, pads);
         gzero(pads);
         c.expectEq(reinterpret_cast<MenuFn>(fo[kCheatMenu])(false),
                    reinterpret_cast<MenuFn>(fr[kCheatMenu])(false),
@@ -2535,13 +2569,21 @@ void run_traffic_timer_phone(dt::Ctx& c, int part) {
         {
             void** poolSlot = c.orig<void**>(
                 "_ZN6CPools16ms_pBuildingPoolE");
+            // Reversed PhoneInfo may resolve its own rev_ pool
+            // slot; install the fake there too (r6 phone_4
+            // crash kandidat: rev slot left null).
+            void** poolSlotR = c.rev<void**>(
+                "_ZN6CPools16ms_pBuildingPoolE");
             alignas(16) static uint8_t fakePool[0x20];
             std::memset(fakePool, 0, sizeof fakePool);
             void* savedPool = poolSlot ? *poolSlot : nullptr;
+            void* savedPoolR = poolSlotR ? *poolSlotR : nullptr;
             if (poolSlot) *poolSlot = fakePool;
+            if (poolSlotR) *poolSlotR = fakePool;
             reinterpret_cast<VoidThis>(fo[kPhoneInit])(a);
             reinterpret_cast<VoidThis>(fr[kPhoneInit])(b);
             if (poolSlot) *poolSlot = savedPool;
+            if (poolSlotR) *poolSlotR = savedPoolR;
         }
         c.expectMem(a, b, sizeof a, "CPhoneInfo::Initialise");
     }
@@ -3278,22 +3320,30 @@ void run_tag_manager(dt::Ctx& c, int part) {
                 reinterpret_cast<AddTagFn>(fr[kTagAdd])(ents[i]);
             }
             cmpAll("AddTag");
-            using FindFn = void* (*)(void*);
-            for (int i = 0; i < 8; ++i) {
-                void* a = reinterpret_cast<FindFn>(fo[kTagFind])(ents[i]);
-                void* b = reinterpret_cast<FindFn>(fr[kTagFind])(ents[i]);
-                int64_t offA = a && desc.o
-                                   ? (uint8_t*)a - desc.o
-                                   : -1;
-                int64_t offB = b && desc.r
-                                   ? (uint8_t*)b - desc.r
-                                   : -1;
-                c.expectEq(offA, offB, "FindTagDesc offset");
+            // Offset/null compares only in the owner slice: in
+            // other slices FindTagDesc is the pointer stub
+            // returning dt_pw_stub_buf, so offset-vs-desc-base
+            // is garbage (r6 tag_manager_2: 8 ents x 40 iter =
+            // exactly 320 fails).
+            if (pwIsActive("_ZN11CTagManager11FindTagDescEP7CEntity",
+                           part, kPwSyms, 17, 3)) {
+                using FindFn = void* (*)(void*);
+                for (int i = 0; i < 8; ++i) {
+                    void* a = reinterpret_cast<FindFn>(fo[kTagFind])(ents[i]);
+                    void* b = reinterpret_cast<FindFn>(fr[kTagFind])(ents[i]);
+                    int64_t offA = a && desc.o
+                                       ? (uint8_t*)a - desc.o
+                                       : -1;
+                    int64_t offB = b && desc.r
+                                       ? (uint8_t*)b - desc.r
+                                       : -1;
+                    c.expectEq(offA, offB, "FindTagDesc offset");
+                }
+                alignas(16) uint8_t stranger[0x60] = {};
+                void* a = reinterpret_cast<FindFn>(fo[kTagFind])(stranger);
+                void* b = reinterpret_cast<FindFn>(fr[kTagFind])(stranger);
+                c.expectEq(a == nullptr, b == nullptr, "FindTagDesc miss");
             }
-            alignas(16) uint8_t stranger[0x60] = {};
-            void* a = reinterpret_cast<FindFn>(fo[kTagFind])(stranger);
-            void* b = reinterpret_cast<FindFn>(fr[kTagFind])(stranger);
-            c.expectEq(a == nullptr, b == nullptr, "FindTagDesc miss");
             using PosFn = Vec3& (*)(int32_t);
             for (int i = 0; i < 8; ++i) {
                 Vec3& pa = reinterpret_cast<PosFn>(fo[kTagPos])(i);
@@ -3971,6 +4021,10 @@ void run_entry_exit_manager(dt::Ctx& c, int part) {
     for (int i = 0; i < kCount; ++i)
         if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 23, 4)) return;
     pwSetupPools(c);
+    // SetAreaCodeForVisibleObjects walks the camera frustum and
+    // FindPlayerPed; seed both (r6 entry_exit_manager_4 crash).
+    pwSetupRwScene(c);
+    pwSeedPlayer(c, 0);
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -5193,7 +5247,10 @@ void run_pickups_statics(dt::Ctx& c, int part) {
                     reinterpret_cast<ModelFn>(fo[kPkModelForWeapon])(weapon),
                     reinterpret_cast<ModelFn>(fr[kPkModelForWeapon])(weapon),
                     "ModelForWeapon");
-            for (int32_t model : {0, 321, 322, 331, 372, 1000, -1})
+            // No model 1000: WeaponForModel derefs
+            // ms_modelInfoPtrs[model] unchecked and only the
+            // faked ids are non-null (r6 pickups_statics_2 crash).
+            for (int32_t model : {0, 321, 322, 331, 372, -1})
                 c.expectEq(
                     reinterpret_cast<ModelFn>(fo[kPkWeaponForModel])(model),
                     reinterpret_cast<ModelFn>(fr[kPkWeaponForModel])(model),
@@ -5854,13 +5911,30 @@ void run_gang_wars(dt::Ctx& c, int part) {
     pwSetupPools(c);
     // CPopulation group tables are .bss-zero without
     // Initialise: PickStreamedInPedForThisGang divides by the
-    // group size (r5 crash). Seed the shared original arrays.
-    if (int32_t* numInGroup = c.orig<int32_t*>(
-            "_ZN11CPopulation17m_nNumPedsInGroupE"))
-        for (int i = 0; i < 57; ++i) numInGroup[i] = 3;
-    if (int32_t* pedGroups = c.orig<int32_t*>(
-            "_ZN11CPopulation11m_PedGroupsE"))
-        for (int i = 0; i < 57 * 21; ++i) pedGroups[i] = 100 + (i % 3);
+    // group size (r5 crash). Seed BOTH sides with the real
+    // element types (r6 gang_wars_2: only the original was
+    // seeded, as int32 over int16/uint16 arrays, and
+    // m_TranslationArray was left zero; rev numModels stayed 0
+    // so the model out-param kept its -7 sentinel, 60 fails).
+    for (int side = 0; side < 2; ++side) {
+        int16_t* numInGroup = side == 0
+            ? c.orig<int16_t*>("_ZN11CPopulation17m_nNumPedsInGroupE")
+            : c.rev<int16_t*>("_ZN11CPopulation17m_nNumPedsInGroupE");
+        uint16_t* pedGroups = side == 0
+            ? c.orig<uint16_t*>("_ZN11CPopulation11m_PedGroupsE")
+            : c.rev<uint16_t*>("_ZN11CPopulation11m_PedGroupsE");
+        int32_t* translation = side == 0
+            ? c.orig<int32_t*>("_ZN11CPopulation18m_TranslationArrayE")
+            : c.rev<int32_t*>("_ZN11CPopulation18m_TranslationArrayE");
+        if (numInGroup)
+            for (int i = 0; i < 57; ++i) numInGroup[i] = 3;
+        if (pedGroups)
+            for (int i = 0; i < 57 * 21; ++i)
+                pedGroups[i] = (uint16_t)(100 + (i % 3));
+        if (translation)
+            for (int gang = 0; gang < 4; ++gang)
+                translation[(gang + 18) * 3] = gang;
+    }
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -6777,6 +6851,15 @@ void run_car_ctrl(dt::Ctx& c, int part) {
                                    : 0,
                                "UpdateCarCount add");
                 c.expectMem(vehA, vehB, sizeof vehA, "UpdateCarCount veh");
+                // Orig counters were re-seeded to 5 above while
+                // rev counters hold the post-first-call state;
+                // copy rev -> orig so both sides enter the
+                // second call equal (r6 car_ctrl_4: orig=6 rev=5,
+                // 150 fails; the old comment claimed equality
+                // that the re-seed had already broken).
+                for (int i = 0; i < 5; ++i)
+                    if (counters[i]->o && counters[i]->r)
+                        std::memcpy(counters[i]->o, counters[i]->r, 4);
                 reinterpret_cast<CountFn>(fo[kCcUpdateCount])(vehA, 0);
                 for (int i = 0; i < 5; ++i)
                     snap[i] = counters[i]->o
@@ -8026,11 +8109,29 @@ void run_streaming_statics(dt::Ctx& c, int part) {
     gpairOpt(c, "_ZL16gbForceLayerRead", 1, forceLayer);
     gpairOpt(c, "_ZL29bLoadVehiclesWhenLoadingScene", 1, loadVehiclesFlag);
     gpairOpt(c, "_ZL15gGta3ImageIndex", 4, gta3Index);
+    // CPopulation loaded-car groups: empty = members -1.
+    // Zeroed .bss reads as model 0 and RemoveLoadedVehicle
+    // derefs ms_modelInfoPtrs[0] (r6 streaming_statics_2).
+    G popGroups[3];
+    gpairOpt(c, "_ZN11CPopulation23m_AppropriateLoadedCarsE",
+             0x2E, popGroups[0]);
+    gpairOpt(c, "_ZN11CPopulation25m_InAppropriateLoadedCarsE",
+             0x2E, popGroups[1]);
+    gpairOpt(c, "_ZN11CPopulation13m_LoadedBoatsE", 0x2E,
+             popGroups[2]);
     auto entry = [](uint8_t* base, int model) {
         return base + (size_t)model * 0x14;
     };
     auto seedAll = [&](int iter) {
         for (int i = 0; i < 17; ++i) gseed(*members[i].g, iter + i);
+        for (G& g : popGroups) {
+            if (g.o) std::memset(g.o, 0xFF, 0x2E);
+            if (g.r) std::memset(g.r, 0xFF, 0x2E);
+        }
+        if (vehiclesLoaded.o)
+            std::memset(vehiclesLoaded.o, 0xFF, 0x2E);
+        if (vehiclesLoaded.r)
+            std::memset(vehiclesLoaded.r, 0xFF, 0x2E);
         if (info.o && info.r) {
             for (int model = 0; model < 1024; ++model) {
                 for (uint8_t* base : {info.o, info.r}) {
@@ -9091,7 +9192,6 @@ void run_occlusion_gridref(dt::Ctx& c, int part) {
         "_ZN10COcclusion18IsPositionOccludedE7CVectorf",
         "_ZN15CActiveOccluder26IsPointWithinOcclusionAreaEfff",
         "_ZN15CActiveOccluder21IsPointBehindOccluderE7CVectorf",
-        "_ZN8CGridRef4InitEv",
         "_ZN8CGridRef19GetGridRefPositionsE7CVectorPhS1_",
         "_ZN8CGridRef19GetGridRefPositionsEPhS0_",
         "_ZN8CGridRef11GetAreaNameEhh",
@@ -9180,7 +9280,7 @@ void run_occlusion_gridref(dt::Ctx& c, int part) {
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 11, 2)) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 10, 2)) return;
     pwSeedPlayer(c, 0);
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
@@ -9285,8 +9385,24 @@ void run_occlusion_gridref(dt::Ctx& c, int part) {
                            activeA, Vec3{50, 50, 20}, 5.0f),
                        "IsPointBehindOccluder");
         }
-        // CGridRef (Init parses DATA\GRIDREF.DAT read-only)
-        callBoth(kGridRefInit);
+        // CGridRef::Init NOT called/claimed: parses
+        // DATA\GRIDREF.DAT via CFileMgr + RwEngineInstance
+        // name-transform fn (+0x230, unfilled in fake engine).
+        // Seed GridRefList (10 records x name[10][32]) so
+        // GetArtistBugstarID atoi is deterministic.
+        {
+            G gridList;
+            gpairOpt(c, "GridRefList", 0xC80, gridList);
+            for (uint8_t* base : {gridList.o, gridList.r}) {
+                if (!base) continue;
+                std::memset(base, 0, 0xC80);
+                for (int rec = 0; rec < 10; ++rec)
+                    for (int nm = 0; nm < 10; ++nm)
+                        std::strcpy((char*)base + rec * 0x140 +
+                                        nm * 32,
+                                    "123");
+            }
+        }
         using GridPosFn = void (*)(Vec3, uint8_t*, uint8_t*);
         for (Vec3 pos : {Vec3{0, 0, 0}, Vec3{-3000, -3000, 0},
                          Vec3{2999, 2999, 0}}) {
@@ -9330,7 +9446,7 @@ DT_TEST(world2, occlusion_gridref_1,
     run_occlusion_gridref(c, 0);
 }
 DT_TEST(world2, occlusion_gridref_2,
-        "_ZN15CActiveOccluder21IsPointBehindOccluderE7CVectorf", "_ZN8CGridRef4InitEv", "_ZN8CGridRef19GetGridRefPositionsE7CVectorPhS1_", "_ZN8CGridRef19GetGridRefPositionsEPhS0_", "_ZN8CGridRef11GetAreaNameEhh", "_ZN8CGridRef18GetArtistBugstarIDEhh") {
+        "_ZN15CActiveOccluder21IsPointBehindOccluderE7CVectorf", "_ZN8CGridRef19GetGridRefPositionsE7CVectorPhS1_", "_ZN8CGridRef19GetGridRefPositionsEPhS0_", "_ZN8CGridRef11GetAreaNameEhh", "_ZN8CGridRef18GetArtistBugstarIDEhh") {
     run_occlusion_gridref(c, 1);
 }
 
@@ -9504,7 +9620,26 @@ void run_world_sector_lists(dt::Ctx& c, int part) {
             if (e == entities[i]) return i;
         return -2;
     };
+    // Sector/repeat/lod arrays + camera-col vars: zero both
+    // sides each iter (r6 world_sector_lists_1 crash; cause
+    // BELUM TERBUKTI, this removes stale-state candidates).
+    G sectorArr, repeatArr, lodArr, camColVars;
+    gpairOpt(c, "_ZN6CWorld11ms_aSectorsE", 0x38400, sectorArr);
+    gpairOpt(c, "_ZN6CWorld17ms_aRepeatSectorsE", 0x1800,
+             repeatArr);
+    gpairOpt(c, "_ZN6CWorld15ms_aLodPtrListsE", 0x1C20, lodArr);
+    gpairOpt(c, "gCurCamColVars", 1, camColVars);
     for (int iter = 0; iter < 10; ++iter) {
+        for (G* g : {&sectorArr, &repeatArr, &lodArr}) {
+            if (g->o) std::memset(g->o, 0, g->n);
+            if (g->r) std::memset(g->r, 0, g->n);
+        }
+        if (camColVars.o) camColVars.o[0] = 0;
+        if (camColVars.r) camColVars.r[0] = 0;
+        // IsModelIndexADoor(411) reads the original array.
+        if (void** ptrs = c.orig<void**>(
+                "_ZN10CModelInfo16ms_modelInfoPtrsE"))
+            ptrs[411] = nullptr;
         for (int i = 0; i < 8; ++i) gseed(*members[i].g, iter + i);
         gput<uint16_t>(scanCode, 0, 7);
         callBoth(kResetLineOptions);
@@ -10158,6 +10293,21 @@ void run_ipl_store(dt::Ctx& c, int part) {
                    reinterpret_cast<HaveLoadedFn>(fr[kIplHaveLoaded])(
                        pos, 0),
                    "HaveIplsLoaded");
+        // RequestIplAndIgnore -> shared original
+        // CStreaming::RequestModel(slot+25255): seed those
+        // entries status=requested, unlinked, else AddToList
+        // derefs the never-initialised requested-list head
+        // (r6 ipl_store_4).
+        if (uint8_t* info = c.orig<uint8_t*>(
+                "_ZN10CStreaming16ms_aInfoForModelE")) {
+            for (int32_t slot : {slotA, slot2A}) {
+                uint8_t* e = info + (size_t)(slot + 25255) * 0x14;
+                put<int16_t>(e, 0x00, -1);
+                put<int16_t>(e, 0x02, -1);
+                e[0x06] = 0;
+                e[0x10] = 2; // STREAMING_STATUS_REQUESTED
+            }
+        }
         reinterpret_cast<SlotFn>(fo[kIplRequestIgnore])(slotA);
         reinterpret_cast<SlotFn>(fr[kIplRequestIgnore])(slotB);
         reinterpret_cast<SlotFn>(fo[kIplRemoveFarAway])(slotA);
@@ -10354,6 +10504,20 @@ void run_interior_tiles(dt::Ctx& c, int part) {
         std::memset(fakeRwObj, 0, sizeof fakeRwObj);
         std::memset(fakeFrame, 0, sizeof fakeFrame);
         put<void*>(fakeGroup, 0x10, fakeEntity);
+        // EntityMatrix: install m_pMat (+0x18) identity so
+        // Init does not AllocateMatrix on the shared fake.
+        alignas(16) static uint8_t fakeMat[0x48];
+        std::memset(fakeMat, 0, sizeof fakeMat);
+        put<float>(fakeMat, 0x00, 1.0f);
+        put<float>(fakeMat, 0x14, 1.0f);
+        put<float>(fakeMat, 0x28, 1.0f);
+        put<float>(fakeMat, 0x30, 100.0f);
+        put<float>(fakeMat, 0x34, 200.0f);
+        put<float>(fakeMat, 0x38, 10.0f);
+        put<void*>(fakeEntity, 0x18, fakeMat);
+        put<float>(fakeEntity, 0x08, 100.0f);
+        put<float>(fakeEntity, 0x0C, 200.0f);
+        put<float>(fakeEntity, 0x10, 10.0f);
         put<void*>(fakeEntity, 0x20, fakeRwObj);
         put<void*>(fakeRwObj, 0x08, fakeFrame);
         put<float>(fakeFrame, 0x20 + 0x00, 1.0f);
@@ -10384,6 +10548,12 @@ void run_interior_tiles(dt::Ctx& c, int part) {
         attr[0x02] = 10; // width tiles
         attr[0x03] = 8;  // depth tiles
         attr[0x04] = 3;  // height
+        // No door/windows/no-go zones: -1 markers keep
+        // ResetTiles/CalcExitPts off the RwV3dTransformPoints
+        // door path (r6 interior_tiles_* crash isolation).
+        attr[0x05] = 0xFF;                    // m_door
+        std::memset(attr + 0x06, 0xFF, 0x0C); // door/window span
+        std::memset(attr + 0x12, 0xFF, 0x06); // no-go left/bottom
         using ThisFn = void (*)(void*);
         auto both = [&](int idx, const char* what) {
             reinterpret_cast<ThisFn>(fo[idx])(a);
@@ -10609,8 +10779,7 @@ void run_interior_group_manager(dt::Ctx& c, int part) {
         "_ZN17InteriorManager_c18GetVectorsInteriorEP7CVector",
         "_ZN17InteriorManager_c20ReturnInteriorToPoolEP10Interior_c",
         "_ZN17InteriorManager_cC2Ev",
-        "_ZN17InteriorManager_cD2Ev",
-        "_ZN17InteriorManager_c4InitEv"};
+        "_ZN17InteriorManager_cD2Ev"};
 
 
     enum {
@@ -10723,7 +10892,7 @@ void run_interior_group_manager(dt::Ctx& c, int part) {
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 32, 6)) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 31, 6)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -10737,6 +10906,43 @@ void run_interior_group_manager(dt::Ctx& c, int part) {
         alignas(16) static uint8_t entity[0x200];
         std::memset(interior, 0, sizeof interior);
         std::memset(entity, 0, sizeof entity);
+        // ContainsInteriorType derefs interior->m_box (+0x28);
+        // ArePathsLoaded derefs modelInfo[model]->colModel
+        // (+0x30) bound box + EntityMatrix. Seed all three.
+        alignas(16) static uint8_t grpAttr[0x24];
+        std::memset(grpAttr, 0, sizeof grpAttr);
+        grpAttr[0x02] = 10; grpAttr[0x03] = 8; grpAttr[0x04] = 3;
+        grpAttr[0x05] = 0xFF;
+        std::memset(grpAttr + 0x06, 0xFF, 0x0C);
+        std::memset(grpAttr + 0x12, 0xFF, 0x06);
+        put<void*>(interior, 0x28, grpAttr);
+        alignas(16) static uint8_t grpMat[0x48];
+        std::memset(grpMat, 0, sizeof grpMat);
+        put<float>(grpMat, 0x00, 1.0f);
+        put<float>(grpMat, 0x14, 1.0f);
+        put<float>(grpMat, 0x28, 1.0f);
+        put<void*>(entity, 0x18, grpMat);
+        put<int16_t>(entity, 0x32, 411); // m_nModelIndex
+        alignas(16) static uint8_t grpColModel[0x40];
+        std::memset(grpColModel, 0, sizeof grpColModel);
+        put<float>(grpColModel, 0x00, -10.0f);
+        put<float>(grpColModel, 0x04, -10.0f);
+        put<float>(grpColModel, 0x08, -10.0f);
+        put<float>(grpColModel, 0x0C, 10.0f);
+        put<float>(grpColModel, 0x10, 10.0f);
+        put<float>(grpColModel, 0x14, 10.0f);
+        alignas(16) static uint8_t grpModelInfo[0x48];
+        std::memset(grpModelInfo, 0, sizeof grpModelInfo);
+        put<void*>(grpModelInfo, 0x30, grpColModel);
+        {
+            G modelPtrs;
+            gpairOpt(c, "_ZN10CModelInfo16ms_modelInfoPtrsE",
+                     512 * 8, modelPtrs);
+            if (modelPtrs.o)
+                put<void*>(modelPtrs.o, 411 * 8, grpModelInfo);
+            if (modelPtrs.r)
+                put<void*>(modelPtrs.r, 411 * 8, grpModelInfo);
+        }
         using ThisFn = void (*)(void*);
         for (int iter = 0; iter < 10; ++iter) {
             std::memset(groupA, 0, sizeof groupA); // pattern lists/counts would be walked by Update*Peds
@@ -10844,12 +11050,9 @@ void run_interior_group_manager(dt::Ctx& c, int part) {
             // the scalar tail only
             c.expectMem(mgrA + 0x4E08, mgrB + 0x4E08,
                         0x5340 - 0x4E08, "InteriorManager_c ctor tail");
-            using MgrInitFn = uint8_t (*)(void*);
-            c.expectEq((int)reinterpret_cast<MgrInitFn>(fo[kMgrInit])(
-                           mgrA),
-                       (int)reinterpret_cast<MgrInitFn>(fr[kMgrInit])(
-                           mgrB),
-                       "InteriorManager_c::Init");
+            // InteriorManager_c::Init NOT called/claimed:
+            // FurnitureManager::Init -> LoadFurniture needs
+            // data files + model store (r6 group_manager_*).
             using ByteFn = void (*)(void*, uint8_t);
             reinterpret_cast<ByteFn>(fo[kMgrFreeze])(mgrA, 1);
             reinterpret_cast<ByteFn>(fr[kMgrFreeze])(mgrB, 1);
@@ -10956,19 +11159,19 @@ DT_TEST(world2, interior_group_manager_2,
     run_interior_group_manager(c, 1);
 }
 DT_TEST(world2, interior_group_manager_3,
-        "_ZN15InteriorGroup_c20ContainsInteriorTypeEi", "_ZN15InteriorGroup_c14ArePathsLoadedEv", "_ZN15InteriorGroup_c15UpdateHousePedsEv", "_ZN15InteriorGroup_c14UpdateShopPedsEv", "_ZN17InteriorManager_c19GetInteriorFromPoolEv", "_ZN17InteriorManager_c6FreezeEh") {
+        "_ZN15InteriorGroup_c20ContainsInteriorTypeEi", "_ZN15InteriorGroup_c14ArePathsLoadedEv", "_ZN15InteriorGroup_c15UpdateHousePedsEv", "_ZN15InteriorGroup_c14UpdateShopPedsEv", "_ZN17InteriorManager_c19GetInteriorFromPoolEv") {
     run_interior_group_manager(c, 2);
 }
 DT_TEST(world2, interior_group_manager_4,
-        "_ZN17InteriorManager_c8ActivateEh", "_ZN17InteriorManager_c12ActivatePedsEh", "_ZN17InteriorManager_c14AreAnimsLoadedEi", "_ZN17InteriorManager_c15SetEntryExitPtrEP10CEntryExit", "_ZN17InteriorManager_c20GetPedsInteriorGroupEP4CPed") {
+        "_ZN17InteriorManager_c6FreezeEh", "_ZN17InteriorManager_c8ActivateEh", "_ZN17InteriorManager_c12ActivatePedsEh", "_ZN17InteriorManager_c14AreAnimsLoadedEi", "_ZN17InteriorManager_c15SetEntryExitPtrEP10CEntryExit") {
     run_interior_group_manager(c, 3);
 }
 DT_TEST(world2, interior_group_manager_5,
-        "_ZN17InteriorManager_c13IsGroupActiveEi", "_ZN17InteriorManager_c28HasInteriorHadStealDataSetupEP10Interior_c", "_ZN17InteriorManager_c21FindStealableObjectIdEii7CVector", "_ZN17InteriorManager_c21FindStealableObjectIdEP7CEntity", "_ZN17InteriorManager_c24SetStealableObjectStolenEP7CEntityh") {
+        "_ZN17InteriorManager_c20GetPedsInteriorGroupEP4CPed", "_ZN17InteriorManager_c13IsGroupActiveEi", "_ZN17InteriorManager_c28HasInteriorHadStealDataSetupEP10Interior_c", "_ZN17InteriorManager_c21FindStealableObjectIdEii7CVector", "_ZN17InteriorManager_c21FindStealableObjectIdEP7CEntity") {
     run_interior_group_manager(c, 4);
 }
 DT_TEST(world2, interior_group_manager_6,
-        "_ZN17InteriorManager_c15GetPedsInteriorEP4CPed", "_ZN17InteriorManager_c18GetVectorsInteriorEP7CVector", "_ZN17InteriorManager_c20ReturnInteriorToPoolEP10Interior_c", "_ZN17InteriorManager_cC2Ev", "_ZN17InteriorManager_cD2Ev", "_ZN17InteriorManager_c4InitEv") {
+        "_ZN17InteriorManager_c24SetStealableObjectStolenEP7CEntityh", "_ZN17InteriorManager_c15GetPedsInteriorEP4CPed", "_ZN17InteriorManager_c18GetVectorsInteriorEP7CVector", "_ZN17InteriorManager_c20ReturnInteriorToPoolEP10Interior_c", "_ZN17InteriorManager_cC2Ev", "_ZN17InteriorManager_cD2Ev") {
     run_interior_group_manager(c, 5);
 }
 
@@ -11182,15 +11385,19 @@ void run_font_details(dt::Ctx& c, int part) {
             reinterpret_cast<ByteFn>(fo[kSetOrientation])(2);
             reinterpret_cast<ByteFn>(fr[kSetOrientation])(2);
             cmpAll("font byte setters");
-            using ColorFn = void (*)(uint32_t);
-            reinterpret_cast<ColorFn>(fo[kSetColor])(0xFF112233u);
-            reinterpret_cast<ColorFn>(fr[kSetColor])(0xFF112233u);
-            reinterpret_cast<ColorFn>(fo[kSetDropColor])(0xFF445566u);
-            reinterpret_cast<ColorFn>(fr[kSetDropColor])(0xFF445566u);
+            // CRGBA is non-trivial: passed by pointer in x0
+            // (TERAMATI SetColor 0x6CEE0C reads [x0..x0+3]).
+            using ColorFn = void (*)(const uint32_t*);
+            uint32_t colA = 0xFF112233u, colB = 0xFF445566u,
+                     colC = 0xFF778899u;
+            reinterpret_cast<ColorFn>(fo[kSetColor])(&colA);
+            reinterpret_cast<ColorFn>(fr[kSetColor])(&colA);
+            reinterpret_cast<ColorFn>(fo[kSetDropColor])(&colB);
+            reinterpret_cast<ColorFn>(fr[kSetDropColor])(&colB);
             reinterpret_cast<ColorFn>(fo[kSetBackgroundColor])(
-                0xFF778899u);
+                &colC);
             reinterpret_cast<ColorFn>(fr[kSetBackgroundColor])(
-                0xFF778899u);
+                &colC);
             cmpAll("font colour setters");
             using HeightFn = float (*)(bool);
             c.expectF32(reinterpret_cast<HeightFn>(fo[kGetHeight])(
@@ -11519,6 +11726,17 @@ void run_sprite_gxt_geometry(dt::Ctx& c, int part) {
         reinterpret_cast<CaseFn>(fo[kMakeLower])(asciiA);
         reinterpret_cast<CaseFn>(fr[kMakeLower])(asciiB);
         c.check(std::strcmp(asciiA, asciiB) == 0, "MakeLowerCase");
+        {
+            // DoesInfiniteLineTouchScreen reads RsGlobal
+            // maximumWidth/Height (+0x08/+0x0C) per side.
+            G rsGlobal;
+            gpairOpt(c, "RsGlobal", 0x50, rsGlobal);
+            for (uint8_t* base : {rsGlobal.o, rsGlobal.r}) {
+                if (!base) continue;
+                put<int32_t>(base, 0x08, 1920);
+                put<int32_t>(base, 0x0C, 1080);
+            }
+        }
         using LineCrossFn = bool (*)(float, float, float, float,
                                      float, float, float, float);
         for (int i = 0; i < 40; ++i) {
@@ -11843,7 +12061,6 @@ void run_markers_clouds(dt::Ctx& c, int part) {
         "_ZN10C3dMarkers19DirectionArrowsInitEv",
         "_ZN10C3dMarkers31DirectionArrowFindFirstFreeSlotEv",
         "_ZN10C3dMarkers17DirectionArrowSetE7CVectorfiiiifff",
-        "_ZN10C3dMarkers4InitEv",
         "_ZN10C3dMarkers8ShutdownEv",
         "_ZN10C3dMarkers11ForceRenderEh",
         "_ZN7CClouds20VolumetricCloudsInitEv",
@@ -11963,7 +12180,7 @@ void run_markers_clouds(dt::Ctx& c, int part) {
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 21, 4)) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 20, 4)) return;
     pwSetupRwScene(c);
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
@@ -11976,8 +12193,8 @@ void run_markers_clouds(dt::Ctx& c, int part) {
                    reinterpret_cast<IntFn>(fr[idx])(), what);
     };
     Vec3 pos{100, 200, 10};
-    // markers
-    callBoth(kMarkersInit);
+    // markers (C3dMarkers::Init NOT called/claimed: loads
+    // clumps via TXD/streaming, no TXD store in harness)
     cmpInt(kUserMarkerFree, "User3dMarkerFindFirstFreeSlot");
     using UserSetFn = void (*)(float, float, float, int32_t);
     reinterpret_cast<UserSetFn>(fo[kUserMarkerSet])(100, 200, 10, 1);
@@ -12035,15 +12252,15 @@ DT_TEST(world2, markers_clouds_1,
     run_markers_clouds(c, 0);
 }
 DT_TEST(world2, markers_clouds_2,
-        "_ZN10C3dMarkers31DirectionArrowFindFirstFreeSlotEv", "_ZN10C3dMarkers17DirectionArrowSetE7CVectorfiiiifff", "_ZN10C3dMarkers4InitEv", "_ZN10C3dMarkers8ShutdownEv", "_ZN10C3dMarkers11ForceRenderEh") {
+        "_ZN10C3dMarkers31DirectionArrowFindFirstFreeSlotEv", "_ZN10C3dMarkers17DirectionArrowSetE7CVectorfiiiifff", "_ZN10C3dMarkers8ShutdownEv", "_ZN10C3dMarkers11ForceRenderEh", "_ZN7CClouds20VolumetricCloudsInitEv") {
     run_markers_clouds(c, 1);
 }
 DT_TEST(world2, markers_clouds_3,
-        "_ZN7CClouds20VolumetricCloudsInitEv", "_ZN7CClouds13MovingFogInitEv", "_ZN7CClouds33VolumetricClouds_GetFirstFreeSlotEv", "_ZN7CClouds23VolumetricClouds_DeleteEi", "_ZN7CClouds23VolumetricClouds_CreateEP7CVector") {
+        "_ZN7CClouds13MovingFogInitEv", "_ZN7CClouds33VolumetricClouds_GetFirstFreeSlotEv", "_ZN7CClouds23VolumetricClouds_DeleteEi", "_ZN7CClouds23VolumetricClouds_CreateEP7CVector", "_ZN7CClouds30VolumetricCloudsGetMaxDistanceEv") {
     run_markers_clouds(c, 2);
 }
 DT_TEST(world2, markers_clouds_4,
-        "_ZN7CClouds30VolumetricCloudsGetMaxDistanceEv", "_ZN7CClouds24MovingFog_GetFXIntensityEv", "_ZN7CClouds17MovingFog_GetWindEv", "_ZN7CClouds26MovingFog_GetFirstFreeSlotEv", "_ZN7CClouds16MovingFog_DeleteEi", "_ZN7CClouds16MovingFog_CreateEP7CVector") {
+        "_ZN7CClouds24MovingFog_GetFXIntensityEv", "_ZN7CClouds17MovingFog_GetWindEv", "_ZN7CClouds26MovingFog_GetFirstFreeSlotEv", "_ZN7CClouds16MovingFog_DeleteEi", "_ZN7CClouds16MovingFog_CreateEP7CVector") {
     run_markers_clouds(c, 3);
 }
 
@@ -12056,8 +12273,6 @@ void run_checkpoints_skid_lights_coronas(dt::Ctx& c, int part) {
         "_ZN12CCheckpoints9UpdatePosEjR7CVector",
         "_ZN12CCheckpoints10SetHeadingEjf",
         "_ZN12CCheckpoints8DeleteCPEjt",
-        "_ZN10CSkidmarks4InitEv",
-        "_ZN10CSkidmarks8ShutdownEv",
         "_ZN10CSkidmarks5ClearEv",
         "_ZN10CSkidmarks11RegisterOneEjRK7CVectorffPbS3_f",
         "_ZN10CSkidmarks11RegisterOneEjRK7CVectorff13eSkidmarkTypePbf",
@@ -12172,7 +12387,7 @@ void run_checkpoints_skid_lights_coronas(dt::Ctx& c, int part) {
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 15, 3)) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 13, 3)) return;
     pwSetupRwScene(c);
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
@@ -12197,8 +12412,9 @@ void run_checkpoints_skid_lights_coronas(dt::Ctx& c, int part) {
     reinterpret_cast<DeleteCpFn>(fo[kCheckpointDelete])(0, 0);
     reinterpret_cast<DeleteCpFn>(fr[kCheckpointDelete])(0, 0);
     callBoth(kCheckpointsShutdown);
-    // skidmarks
-    callBoth(kSkidInit);
+    // skidmarks (Init/Shutdown NOT called/claimed: Init
+    // RwTextureReads "particleskid" from particle TXD;
+    // Shutdown destroys the null texture unchecked)
     callBoth(kSkidClear);
     bool skidA = false, skidB = false;
     bool skidA2 = false, skidB2 = false;
@@ -12215,7 +12431,6 @@ void run_checkpoints_skid_lights_coronas(dt::Ctx& c, int part) {
         2, pos, 0.0f, 1.0f, 0, &skidA, 0.5f);
     reinterpret_cast<SkidTypeFn>(fr[kSkidRegisterType])(
         2, pos, 0.0f, 1.0f, 0, &skidB, 0.5f);
-    callBoth(kSkidShutdown);
     // point lights
     callBoth(kPointLightsInit);
     using AddLightFn = void (*)(uint8_t, Vec3, Vec3, float, float,
@@ -12238,16 +12453,30 @@ void run_checkpoints_skid_lights_coronas(dt::Ctx& c, int part) {
                 reinterpret_cast<MultiplierFn>(fr[kLightMultiplier])(
                     &pos),
                 "GetLightMultiplier");
+    {
+        // RemoveExtraDirectionalLights derefs
+        // pExtraDirectionals[0..2] and writes byte +2.
+        alignas(16) static uint8_t fakeDir[3][0x10];
+        G extraDirs;
+        gpairOpt(c, "pExtraDirectionals", 24, extraDirs);
+        for (uint8_t* base : {extraDirs.o, extraDirs.r}) {
+            if (!base) continue;
+            for (int i = 0; i < 3; ++i) {
+                std::memset(fakeDir[i], 0, sizeof fakeDir[i]);
+                put<void*>(base, i * 8, fakeDir[i]);
+            }
+        }
+    }
     callBoth(kRemoveLights);
     // coronas
 }
 } // namespace
 DT_TEST(world2, checkpoints_skid_lights_coronas_1,
-        "_ZN12CCheckpoints4InitEv", "_ZN12CCheckpoints8ShutdownEv", "_ZN12CCheckpoints9UpdatePosEjR7CVector", "_ZN12CCheckpoints10SetHeadingEjf", "_ZN12CCheckpoints8DeleteCPEjt") {
+        "_ZN12CCheckpoints4InitEv", "_ZN12CCheckpoints8ShutdownEv", "_ZN12CCheckpoints9UpdatePosEjR7CVector", "_ZN12CCheckpoints10SetHeadingEjf") {
     run_checkpoints_skid_lights_coronas(c, 0);
 }
 DT_TEST(world2, checkpoints_skid_lights_coronas_2,
-        "_ZN10CSkidmarks4InitEv", "_ZN10CSkidmarks8ShutdownEv", "_ZN10CSkidmarks5ClearEv", "_ZN10CSkidmarks11RegisterOneEjRK7CVectorffPbS3_f", "_ZN10CSkidmarks11RegisterOneEjRK7CVectorff13eSkidmarkTypePbf") {
+        "_ZN12CCheckpoints8DeleteCPEjt", "_ZN10CSkidmarks5ClearEv", "_ZN10CSkidmarks11RegisterOneEjRK7CVectorffPbS3_f", "_ZN10CSkidmarks11RegisterOneEjRK7CVectorff13eSkidmarkTypePbf") {
     run_checkpoints_skid_lights_coronas(c, 1);
 }
 DT_TEST(world2, checkpoints_skid_lights_coronas_3,
@@ -12542,10 +12771,28 @@ void run_glass_shadows_wind_fx(dt::Ctx& c, int part) {
     using EscalatorAddFn = void (*)(const Vec3&, const Vec3&,
                                     const Vec3&, const Vec3&, bool,
                                     void*);
+    // AddThisOne derefs modelInfo[MI_ESCALATORSTEP]->
+    // colModel bound + owner->RegisterReference (null owner
+    // crashed r6 glass_4). Seed fake model info/col model
+    // in the original array (rev reads it via asm label)
+    // and pass a building owner (type 1 @0x5A, no IPL/flags
+    // -> RegisterReference early-returns).
+    alignas(16) static uint8_t escColModel[0x40];
+    alignas(16) static uint8_t escModelInfo[0x48];
+    alignas(16) static uint8_t escOwner[0x200];
+    std::memset(escColModel, 0, sizeof escColModel);
+    std::memset(escModelInfo, 0, sizeof escModelInfo);
+    std::memset(escOwner, 0, sizeof escOwner);
+    escOwner[0x5A] = 1;
+    put<void*>(escModelInfo, 0x30, escColModel);
+    if (uint16_t* mi = c.orig<uint16_t*>("MI_ESCALATORSTEP"))
+        if (void** ptrs = c.orig<void**>(
+                "_ZN10CModelInfo16ms_modelInfoPtrsE"))
+            ptrs[*mi] = escModelInfo;
     reinterpret_cast<EscalatorAddFn>(fo[kEscalatorAdd])(
-        escA, escB, escC, escD, true, nullptr);
+        escA, escB, escC, escD, true, escOwner);
     reinterpret_cast<EscalatorAddFn>(fr[kEscalatorAdd])(
-        escA, escB, escC, escD, true, nullptr);
+        escA, escB, escC, escD, true, escOwner);
     callBoth(kEscalatorsShutdown);
     callBoth(kBulletInit);
     using BulletIntFn = void (*)(Vec3*, Vec3*, int32_t, void*);
@@ -12585,6 +12832,20 @@ void run_glass_shadows_wind_fx(dt::Ctx& c, int part) {
     // LoadPlatecharsetDat NOT called and not claimed: it opens
     // DATA/<name> through CFileMgr/CFileLoader (not initialised
     // in harness).
+    {
+        // Plate Shutdown -> FindTxdSlot("vehicle") walks
+        // ms_pTxdPool (null in harness, r6 glass_5). Seed a
+        // fake empty pool (size @0x10 = 0) + lastSlotFound -1
+        // on the original (both sides call original FindTxdSlot).
+        alignas(16) static uint8_t fakeTxdPool[0x20];
+        std::memset(fakeTxdPool, 0, sizeof fakeTxdPool);
+        if (void** slot = c.orig<void**>(
+                "_ZN9CTxdStore11ms_pTxdPoolE"))
+            *slot = fakeTxdPool;
+        if (int32_t* last = c.orig<int32_t*>(
+                "_ZN9CTxdStore15ms_lastSlotFoundE"))
+            *last = -1;
+    }
     callBoth(kPlateShutdown);
     // (CCustomRoadsignMgr::Initialise narrowed out, see above)
     alignas(16) uint8_t atomicA[0x100] = {};

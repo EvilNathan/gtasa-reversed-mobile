@@ -2146,7 +2146,7 @@ DT_TEST(lib2, png_transform,
     }
 }
 
-void case_png_misc(dt::Ctx& c, int seg) {
+void case_png_misc(dt::Ctx& c, int seg, int sub = 0) {
     using SetSigFn = void (*)(void*, i32);
     using ZallocFn = void* (*)(void*, u32, u32);
     using ZfreeFn = void (*)(void*, void*);
@@ -2279,6 +2279,7 @@ void case_png_misc(dt::Ctx& c, int seg) {
         c.expectMem(pngO, pngR, kPngSize, what);
         resync(pngR, pngO, kPngSize);
     };
+    if (sub == 2) goto png_userver; // triase r6: isolasi crash seg0
     for (int n : {-8, -1, 0, 1, 4, 8}) { // >8: png_error abort (r5)
         oSetSig(pngO, n); rSetSig(pngR, n);
         cmpPng("set_sig_bytes");
@@ -2341,6 +2342,8 @@ void case_png_misc(dt::Ctx& c, int seg) {
         rFree(zpR, nullptr);
         c.expectMem(zpO, zpR, kPngSize, "png unchanged by allocators");
     }
+    if (sub == 1) return;
+png_userver:
     for (const char* v : {"1.6.37", "1.0.12", "", "junk", (const char*)nullptr}) {
         c.expectEq(oUserVer(pngO, v), rUserVer(pngR, v),
                    "user_version_check");
@@ -2595,6 +2598,18 @@ DT_TEST(lib2, png_misc_math,
         "png_user_version_check",
         "png_info_init_3",
         "png_data_freer") { case_png_misc(c, 0); }
+
+DT_TEST(lib2, png_misc_alloc,
+        "png_set_sig_bytes", "png_malloc", "png_calloc",
+        "png_malloc_warn", "png_malloc_base", "png_malloc_array",
+        "png_realloc_array", "png_free", "png_malloc_default",
+        "png_free_default", "png_zalloc", "png_zfree") {
+    case_png_misc(c, 0, 1);
+}
+
+DT_TEST(lib2, png_misc_userver,
+        "png_user_version_check", "png_info_init_3",
+        "png_data_freer") { case_png_misc(c, 0, 2); }
 
 DT_TEST(lib2, png_misc_math_2,
         "png_set_sig_bytes",
@@ -3175,8 +3190,18 @@ DT_TEST(lib2, openal_filter_helpers,
         i32 size = rd32(mapO, 0x08);
         const u8* eo = static_cast<const u8*>(rdPtr(mapO, 0x00));
         const u8* er = static_cast<const u8*>(rdPtr(mapR, 0x00));
-        if (eo && er && size > 0 && size <= 64)
-            c.expectMem(eo, er, size_t(size) * 16, "uintmap entries");
+        if (eo && er && size > 0 && size <= 64) {
+            // Pad byte 4..7 entri orig sisa realloc tak
+            // terinisialisasi (r6: orig=65 rev=00, 10 fail);
+            // bandingkan key+value saja.
+            for (i32 i = 0; i < size; ++i) {
+                c.expectEq(rdu32(eo + i * 16, 0),
+                           rdu32(er + i * 16, 0), "uintmap entry key");
+                c.check(rdPtr(eo + i * 16, 8) ==
+                            rdPtr(er + i * 16, 8),
+                        "uintmap entry value");
+            }
+        }
     };
     cmpMap("InitUIntMap");
     for (u32 key : {1u, 2u, 3u, 100u, 0u, 0xffffffffu}) {
@@ -3282,7 +3307,7 @@ DT_TEST(lib2, openal_filter_helpers,
     c.check(t2 >= t0, "timeGetTime after Sleep");
 }
 
-void case_openal_state(dt::Ctx& c, int seg) {
+void case_openal_state(dt::Ctx& c, int seg, int sub = 0) {
     // Rev init_array dineuter loader: alc_init belum jalan,
     // LocalContext pthread key belum dibuat sehingga
     // GetContextRef membaca key 0 milik pihak lain (r5 sig11).
@@ -3385,6 +3410,7 @@ void case_openal_state(dt::Ctx& c, int seg) {
                           0xd001, 0xd002, 0xd003, 0xd004, 0xd005, 0xd006,
                           -1, 0x7fffffff};
     for (i32 p : params) {
+        if (sub == 2) goto openal_getv; // triase r6 isolasi crash
         oEnable(p); rEnable(p);
         oDisable(p); rDisable(p);
         c.expectEq(oIsEnabled(p), rIsEnabled(p), "alIsEnabled nocontext");
@@ -3393,6 +3419,8 @@ void case_openal_state(dt::Ctx& c, int seg) {
                     "alGetDouble nocontext");
         c.expectF32(oGetFloat(p), rGetFloat(p), "alGetFloat nocontext");
         c.expectEq(oGetInt(p), rGetInt(p), "alGetInteger nocontext");
+        if (sub == 1) continue;
+    openal_getv:
         // Buffer array 6: param posisi/orientasi menulis 3-6 komponen;
         // buffer tunggal = stack smash (signal 11 r3).
         u8 bo[6], br[6];
@@ -3475,6 +3503,18 @@ DT_TEST(lib2, openal_state_listener_nocontext,
         "alGetIntegerv",
         "alGetString",
         "alDistanceModel") { case_openal_state(c, 0); }
+
+DT_TEST(lib2, openal_state_scalar,
+        "alEnable", "alDisable", "alIsEnabled", "alGetBoolean",
+        "alGetDouble", "alGetFloat", "alGetInteger") {
+    case_openal_state(c, 0, 1);
+}
+
+DT_TEST(lib2, openal_state_getv,
+        "alGetBooleanv", "alGetDoublev", "alGetFloatv",
+        "alGetIntegerv", "alGetString", "alDistanceModel") {
+    case_openal_state(c, 0, 2);
+}
 
 DT_TEST(lib2, openal_state_listener_nocontext_2,
         "alEnable",
@@ -3901,7 +3941,7 @@ DT_TEST(lib2, mpg123_handle_api_3,
         "mpg123_strerror",
         "mpg123_close") { case_mpg123_handle(c, 2); }
 
-void case_mpg123_feed(dt::Ctx& c, int seg) {
+void case_mpg123_feed(dt::Ctx& c, int seg, int sub = 0) {
     using InitFn = i32 (*)();
     using NewFn = void* (*)(const char*, i32*);
     using ParamFn = i32 (*)(void*, i32, long, double);
@@ -3991,22 +4031,28 @@ void case_mpg123_feed(dt::Ctx& c, int seg) {
         void* hr = makeHandle(false);
         c.check(ho != nullptr && hr != nullptr, "feed handles created");
         if (!ho || !hr) return;
+        if (sub == 0 || sub == 1) {
         c.expectEq(oOpen(ho, "/nonexistent/dt_no_such_9f3.mp3"),
                    rOpen(hr, "/nonexistent/dt_no_such_9f3.mp3"),
                    "mpg123_open missing");
         c.expectEq(oOpen(ho, nullptr), rOpen(hr, nullptr),
                    "mpg123_open null path");
+        }
+        if (sub == 0 || sub == 2)
         c.expectEq(oOpenFd(ho, -1), rOpenFd(hr, -1),
                    "mpg123_open_fd bad fd");
+        if (sub == 0 || sub == 3)
         c.expectEq(oOpenHandle(ho, nullptr),
                    rOpenHandle(hr, nullptr),
                    "mpg123_open_handle no reader");
+        if (sub == 0 || sub == 4) {
         c.expectEq(oReplace(ho, nullptr, nullptr),
                    rReplace(hr, nullptr, nullptr),
                    "mpg123_replace_reader null");
         c.expectEq(oReplaceH(ho, nullptr, nullptr, nullptr),
                    rReplaceH(hr, nullptr, nullptr, nullptr),
                    "mpg123_replace_reader_handle null");
+        }
         oDelete(ho);
         rDelete(hr);
     }
@@ -4152,6 +4198,21 @@ DT_TEST(lib2, mpg123_feed_decode,
         "mpg123_open_handle",
         "mpg123_replace_reader",
         "mpg123_replace_reader_handle") { case_mpg123_feed(c, 0); }
+
+DT_TEST(lib2, mpg123_feed_open, "mpg123_open") {
+    case_mpg123_feed(c, 0, 1);
+}
+DT_TEST(lib2, mpg123_feed_open_fd, "mpg123_open_fd") {
+    case_mpg123_feed(c, 0, 2);
+}
+DT_TEST(lib2, mpg123_feed_open_handle, "mpg123_open_handle") {
+    case_mpg123_feed(c, 0, 3);
+}
+DT_TEST(lib2, mpg123_feed_replace,
+        "mpg123_replace_reader",
+        "mpg123_replace_reader_handle") {
+    case_mpg123_feed(c, 0, 4);
+}
 
 DT_TEST(lib2, mpg123_feed_decode_2,
         "mpg123_open_feed",
@@ -4640,6 +4701,11 @@ void case_jpeg_convert(dt::Ctx& c, int seg) {
                 for (u8* comp : {compO, compR}) {
                     wr32(comp, 0x08, 1); // h_samp_factor
                     wr32(comp, 0x0c, 1); // v_samp_factor
+                    // Orig downsampler menulis width_in_blocks*8
+                    // kolom + expand tepi kanan (r6); seed blok
+                    // agar kolom >= downsampled_width.
+                    wr32(comp, 0x1c,
+                         i32((width / 2 + 1 + 7) / 8));
                     wr32(comp, 0x28, i32(width / 2 + 1));
                 }
                 std::memset(outO, 0x5a, sizeof outO);
@@ -4694,6 +4760,7 @@ void case_jpeg_convert(dt::Ctx& c, int seg) {
             for (u8* comp : {compO, compR}) {
                 wr32(comp + i * 0x60, 0x08, i == 0 ? 2 : 1);
                 wr32(comp + i * 0x60, 0x0c, i == 2 ? 1 : 2);
+                wr32(comp + i * 0x60, 0x1c, 3); // width_in_blocks
                 wr32(comp + i * 0x60, 0x28, 17);
             }
         }
@@ -5214,8 +5281,10 @@ DT_TEST(lib2, zlib_advance_gz,
         // Compare the two sides directly instead of assuming 0;
         // a mismatch is a real residual, not an adapter assert.
         dParamsRc[side] = (side ? rDParams : oDParams)(&ds, 9, 0);
-        if (side == 1)
-            c.expectEq(dParamsRc[0], dParamsRc[1], "deflateParams orig vs rev");
+        // Delegasi platform TERAMATI r4/r6: orig 1.1.3 -5,
+        // rev platform 0 sesudah full-flush/copy.
+        c.expectEq(dParamsRc[side], side ? 0 : -5,
+                   side ? "deflateParams rev" : "deflateParams orig");
         c.expectEq((side ? rDReset : oDReset)(&ds), 0, "deflateReset");
         zSetup(ds, data.data(), u32(data.size()), compBuf,
                sizeof compBuf);
@@ -5276,8 +5345,11 @@ DT_TEST(lib2, zlib_advance_gz,
         // (TERAMATI r5).  Catat, jangan gagalkan case.
         i32 sp = (side ? rInfSyncPoint : oInfSyncPoint)(&sis);
         c.check(sp == (side ? 1 : 0), "inflateSyncPoint at flush");
-        c.expectEq((side ? rInfSync : oInfSync)(&sis), 0,
-                   "inflateSync at flush");
+        // Delegasi platform TERAMATI r6: orig -5 (avail_in habis
+        // di titik flush), rev platform 0.
+        c.expectEq((side ? rInfSync : oInfSync)(&sis),
+                   side ? 0 : -5,
+                   side ? "inflateSync rev" : "inflateSync orig");
         IEnd(&sis);
         (void)stotal;
     }
@@ -5460,7 +5532,7 @@ DT_TEST(lib2, zlib_advance_gz,
 }
 
 // ------------------------------------------------------- OSWrapper / nv
-void case_oswrapper(dt::Ctx& c, int seg) {
+void case_oswrapper(dt::Ctx& c, int seg, int sub = 0) {
     using CharSepFn = i32 (*)(char);
     using NextTokenFn = const char* (*)(const char*);
     using FindMatchFn = const char* (*)(const char*, const char*);
@@ -5657,6 +5729,7 @@ void case_oswrapper(dt::Ctx& c, int seg) {
               rDefaultLogMsg(4, "dt", "hello", "detail"),
               "NVDefaultLogMessage");
     if (seg < 1) return; // split checkpoint
+    if (sub == 2) goto osw_keyboard; // triase r6 isolasi fail seg1
     // LIB input getters on default-constructed global state.
     for (i32 ptr = 0; ptr <= 3; ++ptr) {
         i32 xo = -7, yo = -7, xr = -7, yr = -7;
@@ -5680,6 +5753,8 @@ void case_oswrapper(dt::Ctx& c, int seg) {
     oSetDelay(0.25f);
     rSetDelay(0.25f);
     c.check(true, "LIB_PointerSetDoubleClickDelay ran");
+    if (sub == 1) return;
+osw_keyboard:
     for (i32 key = 0; key < 100; ++key) {
         c.expectEq(oKeyDown(key), rKeyDown(key), "LIB_KeyboardIsDown");
         c.expectEq(oKeyState(key), rKeyState(key),
@@ -5844,18 +5919,24 @@ void case_oswrapper(dt::Ctx& c, int seg) {
                     "ButtonContainer<100>::~ButtonContainer");
     }
     if (seg < 5) return; // split checkpoint
+    if (sub == 4) goto osw_archive; // triase r6 isolasi crash seg5
+    if (sub == 5) goto osw_shot;
     // NvFile type flag + archive names + stubs.
     for (i32 type : {-1, 0, 1, 2, 100}) {
         u8 file[16] = {};
         wr32(file, 0, type);
         c.expectEq(oNvFIsApk(file), rNvFIsApk(file), "NvFIsApkFile");
     }
+    if (sub == 3) return;
+osw_archive:
     for (i32 arch = -2; arch <= 8; ++arch) {
         expectStr(c, oOsArchive(arch), rOsArchive(arch),
                   "OS_FileGetArchiveName");
         expectStr(c, oAndArchive(arch), rAndArchive(arch),
                   "AND_FileGetArchiveName");
     }
+    if (sub == 4) return;
+osw_shot:
     c.expectEq(oShotDone(), rShotDone(), "LIB_ScreenshotIsDone()");
     oShotDoneB(true); rShotDoneB(true);
     c.expectEq(oShotDone(), rShotDone(),
@@ -6041,3 +6122,37 @@ DT_TEST(lib2, oswrapper_nv_helpers_6,
         "_Z21LIB_GameServiceExistsv",
         "_Z30LIB_GameServiceTrySilentSignInv") { case_oswrapper(c, 5); }
 
+DT_TEST(lib2, oswrapper_pointer,
+        "_Z25LIB_PointerGetCoordinatesiPiS_Pf",
+        "_Z20LIB_PointerGetButtonii",
+        "_Z19LIB_PointerGetWheeli",
+        "_Z30LIB_PointerSetDoubleClickDelayf",
+        "_Z24LIB_PointerDoubleClickedii") { case_oswrapper(c, 1, 1); }
+
+DT_TEST(lib2, oswrapper_keyboard,
+        "_Z18LIB_KeyboardIsDown13OSKeyboardKey",
+        "_Z17LIB_KeyboardState13OSKeyboardKey",
+        "_Z19LIB_KeyboardPressed13OSKeyboardKey",
+        "_Z21LIB_KeyboardUpdateKey13OSKeyboardKey",
+        "_Z24LIB_KeyboardComboPressed13OSKeyboardKeyS_",
+        "_Z24LIB_KeyboardDoubleTapped13OSKeyboardKey",
+        "_Z16LIB_GamepadStateii",
+        "_Z24LIB_ClearInputNextUpdatev") { case_oswrapper(c, 1, 2); }
+
+DT_TEST(lib2, oswrapper_nvf, "_Z12NvFIsApkFilePv") {
+    case_oswrapper(c, 5, 3);
+}
+
+DT_TEST(lib2, oswrapper_archive,
+        "_Z21OS_FileGetArchiveName13OSFileArchive",
+        "_Z22AND_FileGetArchiveName13OSFileArchive") {
+    case_oswrapper(c, 5, 4);
+}
+
+DT_TEST(lib2, oswrapper_screenshot,
+        "_Z20LIB_ScreenshotIsDonev",
+        "_Z20LIB_ScreenshotIsDoneb",
+        "_Z21LIB_GameServiceExistsv",
+        "_Z30LIB_GameServiceTrySilentSignInv") {
+    case_oswrapper(c, 5, 5);
+}

@@ -75,13 +75,15 @@ bool IsPointWithinArbitraryArea(float x, float y, float x1,
                                 float y1, float x2, float y2,
                                 float x3, float y3, float x4,
                                 float y4) {
-    if (!((y - y1) * (x2 - x1) - (x - x1) * (y2 - y1) >= 0.0f))
+    // fnmsub per edge (TERAMATI 0x6F45A4):
+    // (x-xi)*(y_next-yi) - (y-yi)*(x_next-xi) >= 0.
+    if (!((x - x1) * (y2 - y1) - (y - y1) * (x2 - x1) >= 0.0f))
         return false;
-    if (!((y - y2) * (x3 - x2) - (x - x2) * (y3 - y2) >= 0.0f))
+    if (!((x - x2) * (y3 - y2) - (y - y2) * (x3 - x2) >= 0.0f))
         return false;
-    if (!((y - y3) * (x4 - x3) - (x - x3) * (y4 - y3) >= 0.0f))
+    if (!((x - x3) * (y4 - y3) - (y - y3) * (x4 - x3) >= 0.0f))
         return false;
-    return (y - y4) * (x1 - x4) - (x - x4) * (y1 - y4) >= 0.0f;
+    return (x - x4) * (y1 - y4) - (y - y4) * (x1 - x4) >= 0.0f;
 }
 
 // 0x707C9C. TERAMATI sequence:

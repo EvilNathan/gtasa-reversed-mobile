@@ -1051,13 +1051,19 @@ bool CCamera::IsTargetingActive(CPlayerPed* player) {
     return Using1stPersonWeaponMode();
 }
 
-// 0x4B9DC0: DirectionWasLooking only in MODE_FOLLOWPED (4) /
-// MODE_SNIPER (7), 3 (forward) otherwise. Device A/B r5
-// look_direction: 9 fails = modes {4,7,16} x dirs {0,1,2}
-// under the old MODE_1STPERSON-only reading.
+// 0x4B9DC0: DirectionWasLooking only in modes {4,16,18,22},
+// 3 (forward) otherwise. TERAMATI decode: sub mode,#4 then
+// lsl/bfxil is a rotate-right-1 of low16(mode-4); the mask
+// 0x2c1 bits {0,6,7,9} map back to modes 4/16/18/22
+// (MODE_FOLLOWPED/MODE_1STPERSON/MODE_CAM_ON_A_STRING/
+// MODE_BEHINDBOAT). r6 look_direction first fail mode 7
+// orig 3 rev 0 confirms MODE_SNIPER is NOT in the set.
 int32 CCamera::GetLookDirection() {
     const CCam& cam = Cams[ActiveCam];
-    return (cam.Mode == MODE_FOLLOWPED || cam.Mode == MODE_SNIPER)
+    return (cam.Mode == MODE_FOLLOWPED ||
+            cam.Mode == MODE_1STPERSON ||
+            cam.Mode == MODE_CAM_ON_A_STRING ||
+            cam.Mode == MODE_BEHINDBOAT)
                ? cam.DirectionWasLooking
                : 3;
 }

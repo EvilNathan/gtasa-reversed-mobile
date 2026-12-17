@@ -559,8 +559,10 @@ bool CDarkel::CheckDamagedWeaponType(int32 damaged,
                                      int32 weaponType) { // 0x3C93FC
     if (damaged == -1 || static_cast<uint32>(damaged) >= 59)
         return false;
-    if (weaponType == 57) // ANYWEAPON: types 0-45, 51, 52
-        return (0x183FFFFFFFFFFFULL >> damaged) & 1;
+    if (weaponType == 57) // ANYWEAPON: types 0-47, 51, 52
+        // Mask TERAMATI disasm 0x3C93FC: 0x0018FFFFFFFFFFFF
+        // (r6 darkel_statics_2: damaged 46/47 differed, 640 fails).
+        return (0x0018FFFFFFFFFFFFULL >> damaged) & 1;
     if (weaponType == 56) // ANYMELEE: types 0-15
         return (0xFFFFu >> damaged) & 1;
     return false;
