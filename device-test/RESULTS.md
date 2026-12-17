@@ -5,6 +5,21 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 15 (2026-12-18, filtered groups)
+
+| Metric | Wave 14 | Wave 15 |
+|---|---:|---:|
+| Cases | 3,864 filtered | 2,008 filtered (11 wave15 groups + vehicle_wave14 + tasks_wave10) |
+| Pass / fail / crash / timeout | 2,263 / 107 / 1,412 / 82 | **931 / 122 / 953 / 2** |
+| Functions A/B-verified (ledger) | 9,783 (53.56%) | **9,995 / 18,265 (54.72%)** |
+| Structural failures | 73 | 73 |
+
+Wave 15 = 8 new adapter files (anim/audio/core/hud/lib/platform/
+rw/save, ~2,700 symbols). First run mostly crashed in fixture
+setup (core15/platform15/wave15/hud checks=0) — per-entry split
+triage is next, same as waves 12-14. Passes applied only from
+surviving filtered results.
+
 ## Wave 14 (2026-12-18, partial — full run died twice)
 
 | Metric | Wave 13 | Wave 14 (filtered groups) |

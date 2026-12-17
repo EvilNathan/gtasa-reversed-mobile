@@ -1,0 +1,1719 @@
+// Differential A/B wave 15: Audio expansion (empty-state /
+// fake bank, OpenAL never opened).
+//
+// Ledger arithmetic at HEAD 509dabf (verified 9,510/18,265):
+// subsystem Audio has 820 symbols, 189 verified and all 189
+// already listed in a DT_TEST (test_audio_util.cpp +
+// test_ped_vehicle_audio.cpp audio2); 631 are `reversed`
+// with no DT_TEST coverage. This file A/B-tests 360 of those
+// 631 in 51 cases, <=8 symbols per case so one crash blocks
+// at most 8 (wave-4 lesson). Group "audio15".
+//
+// Strategy (generic ABI driver, same family as audio2/wave15):
+//  - Table entries carry an argument pattern derived from
+//    the ledger demangled signature: I integer/bool/enum,
+//    F float, V CVector by value (3 HFA float regs), and
+//    pointer kinds P fake entity, S fake CAESound, G
+//    cVehicleParams&, W CVector&, T string, O out/scalar
+//    pointer (per-position arena slot), B
+//    tVirtualChannelSettings*, D decoder/data-stream,
+//    U OALBuffer/OALSource, Z tScannerSlot*, R radio
+//    settings, X cTransmission*. AAPCS64 assigns integer
+//    and FP register classes independently, so one
+//    prototype (integer args first, float args last)
+//    reproduces every signature here; none needs >8
+//    integer or >8 FP slots (checked against the ledger;
+//    CAESound::Initialise is the tightest at 7+8). Return
+//    kinds are curated from the reversed source
+//    declarations: void, int8/16/32/64 (masked), float,
+//    pointer (normalised), and one CVector HFA return
+//    (GetAircraftNearPosition).
+//  - `this` is a zeroed empty-state buffer per side (class
+//    size from VALIDATE_SIZE + 0x40 guard), with curated
+//    presets only: fake game entity at CAEAudioEntity+0x08
+//    (recording vtable, identity matrix, model 400, null
+//    driver/RwObject contents), CAudioEngine global-weapon
+//    pointer to a zeroed arena entity, CAEAudioHardware
+//    fake bank loader / streaming channel / physical
+//    channel array + 30 available channels, CAESoundManager
+//    physically-playing/prioritised list pointers (except
+//    Terminate, which delete[]s them and runs zeroed),
+//    CAEMP3BankLoader fake bank (below), decoder stream
+//    pointer to a zeroed fake data stream, CAESound field
+//    seeds (volume/frequency/doppler/length), OALSource
+//    curVolume 0.5 with sourceId 0, stream-thread channel
+//    pointer, audio-channel original frequency 44100.
+//  - Fake bank (CAEMP3BankLoader query entries): bankSlots
+//    OSArray of 4 LoadedBankData in the arena (Bank 0..3,
+//    singleSound 0xFFFF, sounds arrays of 3 SoundData with
+//    frequency/length/loop/headroom seeds), bank lookup
+//    table, tBankSlot data, counts 4 slots / 16 banks,
+//    m_bInitialised=1. LoadSoundBank runs uninitialised
+//    (early-return gate) so no loader task is ever queued.
+//    UpdateVirtualChannels gets seeded settings (slots
+//    0,1,2,3,-1,...) + length/loop out arrays.
+//  - Shared globals: reversed audio code references the
+//    original manager globals (AEAudioHardware,
+//    AESoundManager, AudioEngine, AERadioTrackManager,
+//    AEAmbienceTrackManager, AECutsceneTrackManager,
+//    AESmoothFadeThread) and several original methods via
+//    asm labels, so both sides can mutate the same global
+//    state. The driver snapshots those globals before the
+//    original call, restores them before the reversed
+//    call, and compares the two post-states (pointer lanes
+//    normalised/masked as below). A global that does not
+//    resolve by its plain name is skipped, not failed.
+//    CTimer time/step/frame/pause fields are seeded to
+//    fixed values before each side and restored after;
+//    rand() is reseeded identically before each side.
+//  - 6 argument tuples per entry (zero, one, small,
+//    negative-mixed, event/bank-sized, larger), with
+//    station-bounded ints for radio entries (0..10, never
+//    the talk station 11 or negative table indices) and
+//    slot-bounded ints (0..3) for mission-audio entries.
+//  - Compared: return value, this window, arena ranges,
+//    global post-states, and recording-vtable calls.
+//    Pointer lanes into known buffers are normalised to
+//    buffer+offset markers; foreign pointer lanes
+//    (vtables, globals, heap, string/text tables) that
+//    differ and both look like pointers are masked, so
+//    only non-nullness is compared for those (documented
+//    weakening, same as audio2/wave15). Float lanes use
+//    the framework near-miss tolerance.
+//
+// Honest scope: zeroed objects exercise empty-state /
+// not-initialised / not-loaded / inactive paths for most
+// stateful classes (no bank actually loaded from disk, no
+// OpenAL device/context opened -- the OAL entries are the
+// zero-sourceId paths only, no file/thread/streaming
+// decode, no live ped/vehicle/camera/render state).
+// AddAudioEvent/Play*/Process* entries run against the
+// empty sound manager + unloaded fake bank, so sound
+// requests are rejected/queued in the manager lists that
+// the global snapshot compares; audible playback is NOT
+// exercised. StaticInitialise/StaticReset entries write
+// their static tables on both sides (shared or rev copies
+// depending on binding); only return/arena/global state
+// is compared for those.
+//
+// NOT covered here (271 of the 631 stay `reversed`):
+//  - All 9 D0 deleting destructors (not called on stack
+//    buffers), __cxx_global_array_dtor, BankLoadingThread,
+//    OALService, LoadTask::Load/TryLoadSound.
+//  - OpenAL/file/thread initialisation and I/O:
+//    CAEAudioHardware::Initialise/InitOpenALListener,
+//    CAudioEngine::Initialise, CAEMP3BankLoader::Initialise/
+//    Service/LoadRequest, CAEBankLoader Initialise/Load*
+//    file parsers, CAEMP3TrackLoader, CAEDataStream
+//    Close/Seek/FillBuffer/Initialise (OS_File on a null
+//    handle), decoder Initialise/FillBuffer/Feed/
+//    DecodeEntireFile, CAEStreamThread Start/MainLoop/
+//    Service/PlayTrack/Check (mutex + thread service),
+//    CAEStreamingChannel Service/PrepareStream/FillBuffer/
+//    Initialise, CAESmoothFadeThread Service/RequestFade/
+//    SetBufferVolume (alSourcef via SetVolume), OALBuffer
+//    ctor/dtor and OALSource Play/Pause/SetVolume/SetData/
+//    QueueBuffer/UnqueueBuffers/ObtainSource (al* calls
+//    with no context), CAEStaticChannel Play/SetAudioData/
+//    SetAudioBuffer.
+//  - Live-state bulk: CAudioEngine Service/Reset/Shutdown/
+//    Preload* (busy-wait loops), radio Service/StartRadio/
+//    StopRadio/TrackRadioStation/ChooseTracks/QueueUpTracks/
+//    CheckForMissionStatsChanges/ChooseAdvert/DJBanter/Talk
+//    (unbounded choose loops), ambience/cutscene Service,
+//    sound-manager/hardware Service, vehicle AddAudioEvent/
+//    ProcessPlayerVehicleEngine/ProcessDummyStateTransition/
+//    ProcessVehicle/JustGotIn/Out/JustWrecked/RequestBankSlot/
+//    DemandBankSlot (loader queue), frontend AddAudioEvent,
+//    script ProcessMissionAudioEvent, global-weapon
+//    ServiceAmbientGunFire, weather Service/UpdateParameters,
+//    ped-speech AddSayEvent/GetSoundAndBankIDs (unbounded
+//    random loop)/GetCurrentCJMood/IsCJDressedInForGangSpeech/
+//    conversation requests (player/camera state), police
+//    AddAudioEvent, audio-zone Register*/Update (shared
+//    static zone arrays), CAEAudioUtility
+//    FindVehicleOfPlayer/GetCurrentTimeInMilliseconds and
+//    CAEAudioEnvironment camera/reverb helpers (live
+//    camera/zone/clock state), plus the remaining
+//    Process*/Handle*/Play* bodies over the size/risk
+//    budget for this wave.
+#include "../framework.h"
+
+#include <cstdlib>
+
+namespace {
+
+struct Entry {
+    const char* sym;
+    const char* spec; // per-arg kinds, see header
+    int8_t ret;       // 0 void 1 i8 2 i16 4 i32 8 i64
+                      // 5 f32 6 ptr 7 vec3
+    uint16_t flags;   // 1 static 2 station ints 4 slot ints
+                      // 8 null ptr args 32 no list preset
+    uint32_t win;     // this window seeded + compared
+    int8_t preset;    // this preset, see seedThis
+};
+
+constexpr size_t kObjSize = 0x28000;   // CAEStreamingChannel 0x24090
+constexpr size_t kArenaSize = 0x35000; // + fake streaming channel
+alignas(16) unsigned char g_obj[2][kObjSize];
+alignas(16) unsigned char g_arena[kArenaSize];
+alignas(16) unsigned char g_arenaSnap[kArenaSize];
+alignas(16) unsigned char g_arenaAfter[kArenaSize];
+alignas(16) unsigned char g_norm[2][kObjSize];
+alignas(16) unsigned char g_arenaNorm[2][0xA000];
+
+template <typename T> void put(unsigned char* p, size_t off, T v) {
+    std::memcpy(p + off, &v, sizeof(T));
+}
+template <typename T> T get(const unsigned char* p, size_t off) {
+    T v;
+    std::memcpy(&v, p + off, sizeof(T));
+    return v;
+}
+
+// Recording fake vtable for the fake game entity.
+struct Rec {
+    int n = 0;
+    int slot[16] = {};
+};
+Rec g_rec;
+template <int N> int64_t fakeSlot(void*) {
+    if (g_rec.n < 16) g_rec.slot[g_rec.n] = N;
+    ++g_rec.n;
+    return 0;
+}
+void* g_vtable[32] = {
+    reinterpret_cast<void*>(&fakeSlot<0>),
+    reinterpret_cast<void*>(&fakeSlot<1>),
+    reinterpret_cast<void*>(&fakeSlot<2>),
+    reinterpret_cast<void*>(&fakeSlot<3>),
+    reinterpret_cast<void*>(&fakeSlot<4>),
+    reinterpret_cast<void*>(&fakeSlot<5>),
+    reinterpret_cast<void*>(&fakeSlot<6>),
+    reinterpret_cast<void*>(&fakeSlot<7>),
+    reinterpret_cast<void*>(&fakeSlot<8>),
+    reinterpret_cast<void*>(&fakeSlot<9>),
+    reinterpret_cast<void*>(&fakeSlot<10>),
+    reinterpret_cast<void*>(&fakeSlot<11>),
+    reinterpret_cast<void*>(&fakeSlot<12>),
+    reinterpret_cast<void*>(&fakeSlot<13>),
+    reinterpret_cast<void*>(&fakeSlot<14>),
+    reinterpret_cast<void*>(&fakeSlot<15>),
+    reinterpret_cast<void*>(&fakeSlot<16>),
+    reinterpret_cast<void*>(&fakeSlot<17>),
+    reinterpret_cast<void*>(&fakeSlot<18>),
+    reinterpret_cast<void*>(&fakeSlot<19>),
+    reinterpret_cast<void*>(&fakeSlot<20>),
+    reinterpret_cast<void*>(&fakeSlot<21>),
+    reinterpret_cast<void*>(&fakeSlot<22>),
+    reinterpret_cast<void*>(&fakeSlot<23>),
+    reinterpret_cast<void*>(&fakeSlot<24>),
+    reinterpret_cast<void*>(&fakeSlot<25>),
+    reinterpret_cast<void*>(&fakeSlot<26>),
+    reinterpret_cast<void*>(&fakeSlot<27>),
+    reinterpret_cast<void*>(&fakeSlot<28>),
+    reinterpret_cast<void*>(&fakeSlot<29>),
+    reinterpret_cast<void*>(&fakeSlot<30>),
+    reinterpret_cast<void*>(&fakeSlot<31>),
+};
+
+// Arena layout (see header): params 0x0, entity 0x1000,
+// sound 0x2000, transmission 0x2200, out slots 0x2400,
+// strings 0x3400, matrix/vec 0x3800, radio/scanner 0x3C00,
+// fake bank 0x4000, bank slots 0x4800, channels 0x7000,
+// virtual settings 0x8000, decoder 0x9000, OAL 0x9400,
+// manager lists 0x9800, streaming fake 0x10000.
+void seedArena() {
+    std::memset(g_arena, 0, kArenaSize);
+    unsigned char* a = g_arena;
+    // cVehicleParams at +0x0.
+    put<int32_t>(a, 0x00, 0);          // nSpecificVehicleType
+    put<float>(a, 0x0C, 100.f);        // fDistSqr
+    put<void*>(a, 0x10, a + 0x1000);   // pVehicle
+    put<void*>(a, 0x18, a + 0x2200);   // pTransmission
+    put<float>(a, 0x24, 10.f);         // fSpeed
+    put<float>(a, 0x2C, 10.f);         // fAbsSpeed
+    put<float>(a, 0x34, 0.5f);         // fSpeedRatio
+    put<float>(a, 0x38 + 0x08, 0.5f);  // fPrevSpeed at 0x40
+    put<uint8_t>(a, 0x44, 1);          // RealGear
+    put<float>(a, 0x48, 0.5f);         // fRealRevsRatio
+    put<float>(a, 0x4C, 1.f);          // fWheelSpin
+    put<int16_t>(a, 0x50, 5);         // NumGears
+    put<void*>(a, 0x58, a + 0x2300);   // pWheelState
+    // Fake entity/vehicle/ped at +0x1000.
+    put<void*>(a, 0x1000, g_vtable);
+    put<void*>(a, 0x1018, a + 0x3800); // m_pMat
+    put<void*>(a, 0x1020, a + 0x2600); // RwObject (zeroed)
+    put<int16_t>(a, 0x1032, 400);      // modelIndex
+    put<uint8_t>(a, 0x105A, 2);        // entity type vehicle
+    put<void*>(a, 0x14A8, a + 0x2200); // pHandling
+    put<void*>(a, 0x1538, a + 0x1800); // intelligence
+    put<void*>(a, 0x1540, a + 0x1900); // player data
+    put<void*>(a, 0x1728, a + 0x1900); // ped stats
+    put<float>(a, 0x175C, 0.5f);       // vehicle field (boat ratio)
+    // Fake CAESound at +0x2000.
+    put<int16_t>(a, 0x2000, 0);        // m_BankSlotID
+    put<int16_t>(a, 0x2002, 0);        // m_SoundID
+    put<void*>(a, 0x2008, a + 0x1000); // m_pAudioEntity
+    put<void*>(a, 0x2010, a + 0x1000); // m_pPhysicalEntity
+    put<int32_t>(a, 0x2018, -1);       // m_AudioEvent
+    put<float>(a, 0x2020, -10.f);      // m_EmittedVolume
+    put<float>(a, 0x2024, 1.f);        // m_RollOffFactor
+    put<float>(a, 0x2028, 1.f);        // m_RelativeFrequency
+    put<float>(a, 0x205C, 1.f);        // m_Doppler
+    put<float>(a, 0x206C, -10.f);      // m_ListenerVolume
+    put<float>(a, 0x2070, 1.f);        // m_RelativePlaybackFrequency
+    put<int16_t>(a, 0x207C, 1000);     // m_nLength
+    // Strings.
+    std::strcpy(reinterpret_cast<char*>(a + 0x3400), "COP");
+    std::strcpy(reinterpret_cast<char*>(a + 0x3480), "TEST_ZONE");
+    // Identity matrix at +0x3800, vec at +0x3900.
+    put<float>(a, 0x3800, 1.f);
+    put<float>(a, 0x3814, 1.f);
+    put<float>(a, 0x3828, 1.f);
+    put<float>(a, 0x3900, 1.f);
+    put<float>(a, 0x3904, 2.f);
+    put<float>(a, 0x3908, -1.f);
+    // Fake bank: LoadedBankData[4] at +0x4100, SoundData
+    // arrays at +0x4200 (3 per slot), lookup at +0x4080.
+    for (int slot = 0; slot < 4; ++slot) {
+        unsigned char* d = a + 0x4100 + slot * 0x20;
+        put<uint16_t>(d, 0x00, static_cast<uint16_t>(slot)); // Bank
+        put<uint32_t>(d, 0x08, 3);        // sounds.numAlloced
+        put<uint32_t>(d, 0x0C, 3);        // sounds.numEntries
+        put<void*>(d, 0x10, a + 0x4200 + slot * 0x60);
+        put<uint16_t>(d, 0x18, 0xFFFF);   // singleSound
+        for (int s = 0; s < 3; ++s) {
+            unsigned char* sd = a + 0x4200 + slot * 0x60 + s * 0x20;
+            put<uint32_t>(sd, 0x08, 22050);        // frequency
+            put<uint32_t>(sd, 0x0C, 1);            // channels
+            put<uint32_t>(sd, 0x10, 44100);        // length
+            put<int32_t>(sd, 0x14, s * 1000);      // info.BankOffset
+            put<int32_t>(sd, 0x18, s == 0 ? -1 : 500); // LoopStart
+            put<uint16_t>(sd, 0x1C, 22050);        // info.Frequency
+            put<int16_t>(sd, 0x1E, -3);            // info.Headroom
+        }
+        unsigned char* lk = a + 0x4080 + slot * 0xC;
+        put<uint8_t>(lk, 0x00, 0);                 // PackFile
+        put<uint32_t>(lk, 0x04, slot * 10000);     // FileOffset
+        put<uint32_t>(lk, 0x08, 10000);            // NumBytes
+    }
+    // tBankSlot[2] at +0x4800: Bank/NumSounds/Sounds[0].
+    for (int slot = 0; slot < 2; ++slot) {
+        unsigned char* bs = a + 0x4800 + slot * 0x12D4;
+        put<int16_t>(bs, 0x10, static_cast<int16_t>(slot));
+        put<int16_t>(bs, 0x12, 3);
+        put<uint16_t>(bs, 0x14 + 0x08, 22050);
+        put<int16_t>(bs, 0x14 + 0x0A, -3);
+    }
+    // Physical channel pointer array at +0x7000, fake
+    // channels (zeroed, oalSource null) at +0x7100.
+    for (int i = 0; i < 8; ++i)
+        put<void*>(a, 0x7000 + i * 8, a + 0x7100 + i * 0x40);
+    // Virtual channel settings at +0x8000.
+    for (int i = 0; i < 300; ++i) {
+        int16_t slot = i < 8 ? static_cast<int16_t>(i % 4) : -1;
+        int16_t sound = i < 8 ? static_cast<int16_t>(i % 3) : -1;
+        put<int16_t>(a, 0x8000 + i * 2, slot);
+        put<int16_t>(a, 0x8000 + 0x258 + i * 2, sound);
+    }
+    // Fake OALBuffer at +0x9400: refCount 1, ids 0.
+    put<uint32_t>(a, 0x9408, 1);
+    put<uint32_t>(a, 0x9414, 44100); // bufferSize
+    // Fake OALSource at +0x9500: refCount 1, curVolume 0.5.
+    put<uint32_t>(a, 0x9508, 1);
+    put<float>(a, 0x9534, 0.5f);
+}
+
+// Seed the fake-bank fields of a CAEMP3BankLoader at p
+// (base CAEBankLoader at +0x08, bankSlots OSArray at +0x40).
+void seedFakeBank(unsigned char* p) {
+    unsigned char* a = g_arena;
+    put<void*>(p, 0x08, a + 0x4800);   // m_pBankSlotData
+    put<void*>(p, 0x10, a + 0x4080);   // m_pBankLookupData
+    put<int16_t>(p, 0x20, 4);          // m_nBankSlotCount
+    put<int16_t>(p, 0x22, 16);         // m_nBankCount
+    put<int16_t>(p, 0x24, 1);          // m_nSfxPakCount
+    put<uint8_t>(p, 0x28, 1);          // m_bInitialised
+    put<uint32_t>(p, 0x40, 4);         // bankSlots.numAlloced
+    put<uint32_t>(p, 0x44, 4);         // bankSlots.numEntries
+    put<void*>(p, 0x48, a + 0x4100);   // bankSlots.dataPtr
+}
+
+void seedThis(unsigned char* obj, const Entry& e) {
+    unsigned char* a = g_arena;
+    switch (e.preset) {
+    case 1: // CAEAudioEntity-derived: m_pGameEntity +0x08
+        put<void*>(obj, 0x08, a + 0x1000);
+        break;
+    case 2: // CAudioEngine: m_pGlobalWeaponAudioEntity
+        put<void*>(obj, 0x2D48, a + 0x1A00);
+        put<int8_t>(obj, 0x02, -1); // active station before cutscene
+        break;
+    case 3: // CAEAudioHardware
+        put<uint16_t>(obj, 0x48, 30);  // m_nAvailableChannels
+        put<uint16_t>(obj, 0x4A, 4);   // m_nNumAudioChannels
+        seedFakeBank(a + 0x4000);
+        put<void*>(obj, 0xB78, a + 0x4000);   // m_pBankLoader
+        put<void*>(obj, 0xB98, a + 0x10000);  // m_pStreamingChannel
+        put<void*>(obj, 0xBF8, a + 0x7000);   // m_pPhysicalAudioChannels
+        break;
+    case 4: // CAESoundManager list pointers
+        if (!(e.flags & 32)) {
+            put<void*>(obj, 0x9608, a + 0x9800);
+            put<void*>(obj, 0x9618, a + 0x9C00);
+        }
+        break;
+    case 5: // CAEMP3BankLoader fake bank
+        seedFakeBank(obj);
+        break;
+    case 7: // decoder: m_pStream +0x08 -> fake data stream
+        put<void*>(obj, 0x08, a + 0x9000);
+        break;
+    case 8: // CAESound field seeds (mirror arena sound)
+        std::memcpy(obj, a + 0x2000, 0x80);
+        break;
+    case 9: // OALSource: refCount/curVolume, sourceId 0
+        put<uint32_t>(obj, 0x08, 1);
+        put<float>(obj, 0x34, 0.5f);
+        break;
+    case 10: // CAEStreamThread: m_pStreamingChannel +0x20
+        put<void*>(obj, 0x20, a + 0x10000);
+        break;
+    case 12: // audio channels: original frequency seed
+        put<uint32_t>(obj, 0x10, 44100);
+        put<float>(obj, 0x20, -10.f); // m_fVol (channel layout)
+        break;
+    case 13: // CAEStreamingDecoder: m_pStream +0x08
+        put<void*>(obj, 0x08, a + 0x9000);
+        break;
+    default:
+        break;
+    }
+}
+
+// Shared manager globals (plain names, original side).
+struct Global {
+    const char* name;
+    uint32_t size;
+    uint32_t off; // in snapshot buffers
+};
+constexpr Global kGlobals[] = {
+    {"AEAudioHardware", 0xD98, 0x0},
+    {"AESoundManager", 0x9AE0, 0xD98},
+    {"AudioEngine", 0x2F50, 0xA878},
+    {"AERadioTrackManager", 0x370, 0xD7C8},
+    {"AEAmbienceTrackManager", 0x38, 0xDB38},
+    {"AECutsceneTrackManager", 0x34, 0xDB70},
+    {"AESmoothFadeThread", 0xA20, 0xDBA4},
+};
+constexpr size_t kGlobalBytes = 0xE5C4;
+alignas(16) unsigned char g_globSnap[kGlobalBytes];
+alignas(16) unsigned char g_globAfter[kGlobalBytes];
+alignas(16) unsigned char g_globNorm[2][kGlobalBytes];
+void* g_globAddr[7] = {};
+
+bool ptrLike(uint64_t v) {
+    return v >= 0x100000000ull && v < 0x800000000000ull;
+}
+// Normalise pointer lanes in dst (copy of src): known
+// buffers -> markers, other lanes unchanged.
+void normalise(unsigned char* dst, const unsigned char* src, size_t n,
+               const unsigned char* objBase) {
+    std::memcpy(dst, src, n);
+    struct Range { uintptr_t base; size_t size; uint64_t id; };
+    Range ranges[9];
+    ranges[0] = {reinterpret_cast<uintptr_t>(objBase), kObjSize, 0x100000};
+    ranges[1] = {reinterpret_cast<uintptr_t>(g_arena), kArenaSize, 0x200000};
+    for (int i = 0; i < 7; ++i)
+        ranges[2 + i] = {reinterpret_cast<uintptr_t>(g_globAddr[i]),
+                         kGlobals[i].size,
+                         0x300000ull + (uint64_t)i * 0x100000};
+    for (size_t i = 0; i + 8 <= n; i += 8) {
+        uint64_t v = get<uint64_t>(dst, i);
+        for (const Range& r : ranges) {
+            if (r.base && v >= r.base && v < r.base + r.size) {
+                put<uint64_t>(dst, i, r.id + (v - r.base));
+                break;
+            }
+        }
+    }
+}
+void maskDifferingPtrs(unsigned char* x, unsigned char* y, size_t n) {
+    for (size_t i = 0; i + 8 <= n; i += 8) {
+        uint64_t a = get<uint64_t>(x, i);
+        uint64_t b = get<uint64_t>(y, i);
+        if (a != b && ptrLike(a) && ptrLike(b)) {
+            put<uint64_t>(x, i, 0xDEAD);
+            put<uint64_t>(y, i, 0xDEAD);
+        }
+    }
+}
+uint64_t normPtr(void* p, const unsigned char* objBase) {
+    uintptr_t v = reinterpret_cast<uintptr_t>(p);
+    uintptr_t obj = reinterpret_cast<uintptr_t>(objBase);
+    uintptr_t arena = reinterpret_cast<uintptr_t>(g_arena);
+    if (v >= obj && v < obj + kObjSize) return 0x100000 + (v - obj);
+    if (v >= arena && v < arena + kArenaSize) return 0x200000 + (v - arena);
+    for (int i = 0; i < 7; ++i) {
+        uintptr_t g = reinterpret_cast<uintptr_t>(g_globAddr[i]);
+        if (g && v >= g && v < g + kGlobals[i].size)
+            return 0x300000ull + (uint64_t)i * 0x100000 + (v - g);
+    }
+    return v ? 0xF00000ull : 0; // foreign: non-nullness only
+}
+
+using FnV = void (*)(void*, int64_t, int64_t, int64_t, int64_t,
+                     int64_t, int64_t, int64_t, int64_t, float, float,
+                     float, float, float, float, float, float);
+using FnI = int64_t (*)(void*, int64_t, int64_t, int64_t, int64_t,
+                        int64_t, int64_t, int64_t, int64_t, float,
+                        float, float, float, float, float, float,
+                        float);
+using FnF = float (*)(void*, int64_t, int64_t, int64_t, int64_t,
+                      int64_t, int64_t, int64_t, int64_t, float,
+                      float, float, float, float, float, float, float);
+struct Vec3 { float x, y, z; };
+using FnVec = Vec3 (*)(void*, int64_t, int64_t, int64_t, int64_t,
+                       int64_t, int64_t, int64_t, int64_t, float,
+                       float, float, float, float, float, float,
+                       float);
+
+struct Args {
+    void* self;
+    int64_t a[8];
+    float f[8];
+};
+
+Args buildArgs(const Entry& e, unsigned char* obj, int tuple) {
+    static const int64_t kInts[6][8] = {
+        {0, 0, 0, 0, 0, 0, 0, 0},       {1, 1, 1, 1, 1, 1, 1, 1},
+        {2, 1, 3, 2, 1, 3, 2, 1},       {-1, 0, -1, 2, -1, 0, 3, -1},
+        {7, 3, 12, 5, 2, 7, 1, 12},     {12, 7, 5, 12, 3, 1, 7, 2},
+    };
+    static const int64_t kStation[6][8] = {
+        {0, 0, 0, 0, 0, 0, 0, 0},       {1, 1, 1, 1, 1, 1, 1, 1},
+        {2, 3, 2, 3, 2, 3, 2, 3},       {5, 9, 10, 5, 9, 10, 5, 9},
+        {3, 7, 3, 7, 3, 7, 3, 7},       {10, 5, 9, 2, 10, 5, 9, 2},
+    };
+    static const int64_t kSlot[6][8] = {
+        {0, 0, 0, 0, 0, 0, 0, 0},       {1, 1, 1, 1, 1, 1, 1, 1},
+        {2, 3, 2, 3, 2, 3, 2, 3},       {3, 2, 1, 0, 3, 2, 1, 0},
+        {0, 1, 2, 3, 0, 1, 2, 3},       {3, 3, 2, 2, 1, 1, 0, 0},
+    };
+    static const float kFloats[6][8] = {
+        {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+        {1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f},
+        {-1.f, 0.5f, 2.f, -1.f, 0.5f, 2.f, -1.f, 0.5f},
+        {-100.f, 35.f, -100.f, 35.f, -100.f, 35.f, -100.f, 35.f},
+        {100.f, -100.f, 0.1f, 100.f, -100.f, 0.1f, 100.f, -100.f},
+        {0.5f, -1.f, 2.f, 0.5f, -1.f, 2.f, 0.5f, -1.f},
+    };
+    unsigned char* ar = g_arena;
+    Args r{};
+    r.self = obj;
+    for (int i = 0; i < 8; ++i) { r.a[i] = 0; r.f[i] = 0.f; }
+    int ni = (e.flags & 1) ? -1 : 0; // static: first int arg -> self
+    int nf = 0, pos = 0;
+    for (const char* s = e.spec; *s; ++s, ++pos) {
+        if (*s == 'F' || *s == 'V') {
+            int cnt = (*s == 'V') ? 3 : 1;
+            for (int k = 0; k < cnt && nf < 8; ++k)
+                r.f[nf++] = kFloats[tuple][(pos + k) % 8];
+            continue;
+        }
+        int64_t v;
+        if (*s == 'I') {
+            v = (e.flags & 2) ? kStation[tuple][pos % 8]
+                : (e.flags & 4) ? kSlot[tuple][pos % 8]
+                                : kInts[tuple][pos % 8];
+        } else {
+            void* p = nullptr;
+            if (!(e.flags & 8)) {
+                switch (*s) {
+                case 'P': p = ar + 0x1000; break;
+                case 'S': p = ar + 0x2000; break;
+                case 'G': p = ar; break;
+                case 'W': p = ar + 0x3900; break;
+                case 'T': p = ar + 0x3400; break;
+                case 'B': p = ar + 0x8000; break;
+                case 'D': p = ar + 0x9000; break;
+                case 'U': p = ar + 0x9400; break;
+                case 'Z': p = ar + 0x3C00 + pos * 0x100; break;
+                case 'R': p = ar + 0x3C00; break;
+                case 'X': p = ar + 0x2200; break;
+                default:  p = ar + 0x2400 + pos * 0x200; break; // O
+                }
+            }
+            v = static_cast<int64_t>(reinterpret_cast<intptr_t>(p));
+        }
+        if (ni < 0) r.self = reinterpret_cast<void*>(static_cast<intptr_t>(v));
+        else if (ni < 8) r.a[ni] = v;
+        ++ni;
+    }
+    return r;
+}
+
+template <typename Fn>
+auto callFn(Fn fn, const Args& r)
+    -> decltype(fn(r.self, r.a[0], r.a[1], r.a[2], r.a[3], r.a[4],
+                   r.a[5], r.a[6], r.a[7], r.f[0], r.f[1], r.f[2],
+                   r.f[3], r.f[4], r.f[5], r.f[6], r.f[7])) {
+    return fn(r.self, r.a[0], r.a[1], r.a[2], r.a[3], r.a[4], r.a[5],
+              r.a[6], r.a[7], r.f[0], r.f[1], r.f[2], r.f[3], r.f[4],
+              r.f[5], r.f[6], r.f[7]);
+}
+
+void runEntry(dt::Ctx& c, const Entry& e) {
+    FnV oV, rV;
+    if (!c.pair(e.sym, oV, rV)) return;
+    for (int i = 0; i < 7; ++i)
+        g_globAddr[i] = c.orig<void*>(kGlobals[i].name);
+    uint32_t* timerMs = c.orig<uint32_t*>("_ZN6CTimer22m_snTimeInMillisecondsE");
+    float* timerStep = c.orig<float*>("_ZN6CTimer12ms_fTimeStepE");
+    uint32_t* timerFrame = c.orig<uint32_t*>("_ZN6CTimer14m_FrameCounterE");
+    uint32_t savedMs = timerMs ? *timerMs : 0;
+    float savedStep = timerStep ? *timerStep : 0.f;
+    uint32_t savedFrame = timerFrame ? *timerFrame : 0;
+    auto seedTimer = [&]() {
+        if (timerMs) *timerMs = 100000;
+        if (timerStep) *timerStep = 1.f;
+        if (timerFrame) *timerFrame = 1000;
+    };
+    size_t win = e.win;
+    if (win > kObjSize) win = kObjSize;
+    for (int tuple = 0; tuple < 6; ++tuple) {
+        char label[512];
+        std::snprintf(label, sizeof label, "%s tuple=%d", e.sym, tuple);
+        seedArena();
+        std::memcpy(g_arenaSnap, g_arena, kArenaSize);
+        std::memset(g_obj[0], 0, kObjSize);
+        std::memset(g_obj[1], 0, kObjSize);
+        seedThis(g_obj[0], e);
+        seedThis(g_obj[1], e);
+        for (int i = 0; i < 7; ++i)
+            if (g_globAddr[i])
+                std::memcpy(g_globSnap + kGlobals[i].off, g_globAddr[i],
+                            kGlobals[i].size);
+        Args ra = buildArgs(e, g_obj[0], tuple);
+        Args rb = buildArgs(e, g_obj[1], tuple);
+        int64_t retI = 0, retI2 = 0;
+        float retF = 0.f, retF2 = 0.f;
+        Vec3 retVec{0.f, 0.f, 0.f}, retVec2{0.f, 0.f, 0.f};
+        auto invoke = [&](FnV fn, const Args& r, int64_t& ri, float& rf,
+                          Vec3& rv) {
+            if (e.ret == 5) rf = callFn(reinterpret_cast<FnF>(fn), r);
+            else if (e.ret == 7) rv = callFn(reinterpret_cast<FnVec>(fn), r);
+            else if (e.ret != 0) ri = callFn(reinterpret_cast<FnI>(fn), r);
+            else callFn(fn, r);
+        };
+        g_rec = Rec{};
+        seedTimer();
+        std::srand(0xC0FFEEu + tuple);
+        invoke(oV, ra, retI, retF, retVec);
+        Rec recAfter = g_rec;
+        std::memcpy(g_arenaAfter, g_arena, kArenaSize);
+        for (int i = 0; i < 7; ++i)
+            if (g_globAddr[i])
+                std::memcpy(g_globAfter + kGlobals[i].off, g_globAddr[i],
+                            kGlobals[i].size);
+        // Restore shared state before the reversed call.
+        std::memcpy(g_arena, g_arenaSnap, kArenaSize);
+        for (int i = 0; i < 7; ++i)
+            if (g_globAddr[i])
+                std::memcpy(g_globAddr[i], g_globSnap + kGlobals[i].off,
+                            kGlobals[i].size);
+        g_rec = Rec{};
+        seedTimer();
+        std::srand(0xC0FFEEu + tuple);
+        invoke(rV, rb, retI2, retF2, retVec2);
+
+        if (e.ret == 5) {
+            c.expectF32(retF, retF2, label);
+        } else if (e.ret == 7) {
+            c.expectF32(retVec.x, retVec2.x, label);
+            c.expectF32(retVec.y, retVec2.y, label);
+            c.expectF32(retVec.z, retVec2.z, label);
+        } else if (e.ret == 6) {
+            c.expectEq<uint64_t>(
+                normPtr(reinterpret_cast<void*>(retI), g_obj[0]),
+                normPtr(reinterpret_cast<void*>(retI2), g_obj[1]), label);
+        } else if (e.ret != 0) {
+            uint64_t mask = e.ret == 1 ? 0xFFull
+                            : e.ret == 2 ? 0xFFFFull
+                            : e.ret == 4 ? 0xFFFFFFFFull
+                                         : ~0ull;
+            c.expectEq<uint64_t>(static_cast<uint64_t>(retI) & mask,
+                                 static_cast<uint64_t>(retI2) & mask,
+                                 label);
+        }
+        c.expectEq(recAfter.n, g_rec.n, label);
+        for (int i = 0; i < 16 && i < recAfter.n && i < g_rec.n; ++i)
+            c.expectEq(recAfter.slot[i], g_rec.slot[i], label);
+        normalise(g_norm[0], g_obj[0], win, g_obj[0]);
+        normalise(g_norm[1], g_obj[1], win, g_obj[1]);
+        maskDifferingPtrs(g_norm[0], g_norm[1], win);
+        c.expectMem(g_norm[0], g_norm[1], win, label);
+        // Arena ranges: main 0xA000 + streaming head/tail.
+        normalise(g_arenaNorm[0], g_arenaAfter, 0xA000, g_obj[0]);
+        normalise(g_arenaNorm[1], g_arena, 0xA000, g_obj[1]);
+        maskDifferingPtrs(g_arenaNorm[0], g_arenaNorm[1], 0xA000);
+        c.expectMem(g_arenaNorm[0], g_arenaNorm[1], 0xA000, label);
+        c.expectMem(g_arenaAfter + 0x10000, g_arena + 0x10000, 0x200,
+                    label);
+        c.expectMem(g_arenaAfter + 0x34000, g_arena + 0x34000, 0x1000,
+                    label);
+        // Global post-states (only globals that resolved).
+        for (int i = 0; i < 7; ++i) {
+            if (!g_globAddr[i]) continue;
+            normalise(g_globNorm[0], g_globAfter + kGlobals[i].off,
+                      kGlobals[i].size, g_obj[0]);
+            normalise(g_globNorm[1],
+                      reinterpret_cast<unsigned char*>(g_globAddr[i]),
+                      kGlobals[i].size, g_obj[1]);
+            maskDifferingPtrs(g_globNorm[0], g_globNorm[1],
+                              kGlobals[i].size);
+            c.expectMem(g_globNorm[0], g_globNorm[1], kGlobals[i].size,
+                        label);
+        }
+    }
+    if (timerMs) *timerMs = savedMs;
+    if (timerStep) *timerStep = savedStep;
+    if (timerFrame) *timerFrame = savedFrame;
+}
+
+template <size_t N>
+void runTable(dt::Ctx& c, const Entry (&table)[N]) {
+    for (const Entry& e : table) runEntry(c, e);
+}
+
+
+const Entry kTable_engine_1[] = {
+    {"_ZN12CAudioEngine19IsLoadingTuneActiveEv", "", 1, 0, 0x2F90, 2}, // CAudioEngine::IsLoadingTuneActive()
+    {"_ZN12CAudioEngine23IsRadioRetuneInProgressEv", "", 1, 2, 0x2F90, 2}, // CAudioEngine::IsRadioRetuneInProgress()
+    {"_ZN12CAudioEngine28IsMissionAudioSampleFinishedEh", "I", 1, 4, 0x2F90, 2}, // CAudioEngine::IsMissionAudioSampleFinished(unsigned char)
+    {"_ZN12CAudioEngine19EnablePoliceScannerEv", "", 0, 0, 0x2F90, 2}, // CAudioEngine::EnablePoliceScanner()
+    {"_ZN12CAudioEngine28GetMissionAudioLoadingStatusEh", "I", 1, 4, 0x2F90, 2}, // CAudioEngine::GetMissionAudioLoadingStatus(unsigned char)
+    {"_ZN12CAudioEngine20GetMissionAudioEventEh", "I", 4, 4, 0x2F90, 2}, // CAudioEngine::GetMissionAudioEvent(unsigned char)
+    {"_ZN12CAudioEngine23GetMissionAudioPositionEh", "I", 6, 4, 0x2F90, 2}, // CAudioEngine::GetMissionAudioPosition(unsigned char)
+    {"_ZN12CAudioEngine20DisablePoliceScannerEhh", "II", 0, 0, 0x2F90, 2}, // CAudioEngine::DisablePoliceScanner(unsigned char, unsigned char)
+};
+const Entry kTable_engine_2[] = {
+    {"_ZN12CAudioEngine23SetMissionAudioPositionEhR7CVector", "IW", 0, 4, 0x2F90, 2}, // CAudioEngine::SetMissionAudioPosition(unsigned char, CVector&)
+    {"_ZN12CAudioEngine13StopBeatTrackEv", "", 0, 0, 0x2F90, 2}, // CAudioEngine::StopBeatTrack()
+    {"_ZN12CAudioEngine17StopPoliceScannerEh", "I", 0, 0, 0x2F90, 2}, // CAudioEngine::StopPoliceScanner(unsigned char)
+    {"_ZN12CAudioEngine19PreloadMissionAudioEhi", "II", 0, 4, 0x2F90, 2}, // CAudioEngine::PreloadMissionAudio(unsigned char, int)
+    {"_ZN12CAudioEngine17ClearMissionAudioEh", "I", 0, 4, 0x2F90, 2}, // CAudioEngine::ClearMissionAudio(unsigned char)
+    {"_ZN12CAudioEngine23AttachMissionAudioToPedEhP4CPed", "IP", 0, 4, 0x2F90, 2}, // CAudioEngine::AttachMissionAudioToPed(unsigned char, CPed*)
+    {"_ZN12CAudioEngine26AttachMissionAudioToObjectEhP7CObject", "IP", 0, 4, 0x2F90, 2}, // CAudioEngine::AttachMissionAudioToObject(unsigned char, CObject*)
+    {"_ZN12CAudioEngine28AttachMissionAudioToPhysicalEhP9CPhysical", "IP", 0, 4, 0x2F90, 2}, // CAudioEngine::AttachMissionAudioToPhysical(unsigned char, CPhysical*)
+};
+const Entry kTable_engine_3[] = {
+    {"_ZN12CAudioEngine10SayPedlessEisP7CEntityjfhhh", "IIPIFIII", 0, 0, 0x2F90, 2}, // CAudioEngine::SayPedless(int, short, CEntity*, unsigned int, float, unsigned char, unsigned char, unsigned char)
+    {"_ZN12CAudioEngine20IsVehicleRadioActiveEv", "", 1, 2, 0x2F90, 2}, // CAudioEngine::IsVehicleRadioActive()
+    {"_ZN12CAudioEngine9IsRadioOnEv", "", 1, 2, 0x2F90, 2}, // CAudioEngine::IsRadioOn()
+    {"_ZN12CAudioEngine21IsAmbienceTrackActiveEv", "", 1, 0, 0x2F90, 2}, // CAudioEngine::IsAmbienceTrackActive()
+    {"_ZN12CAudioEngine21IsCutsceneTrackActiveEv", "", 1, 0, 0x2F90, 2}, // CAudioEngine::IsCutsceneTrackActive()
+    {"_ZN12CAudioEngine21IsAmbienceRadioActiveEv", "", 1, 2, 0x2F90, 2}, // CAudioEngine::IsAmbienceRadioActive()
+    {"_ZN12CAudioEngine21DisableEffectsLoadingEv", "", 0, 0, 0x2F90, 2}, // CAudioEngine::DisableEffectsLoading()
+    {"_ZN12CAudioEngine20EnableEffectsLoadingEv", "", 0, 0, 0x2F90, 2}, // CAudioEngine::EnableEffectsLoading()
+};
+const Entry kTable_engine_4[] = {
+    {"_ZN12CAudioEngine18GetBeatTrackStatusEv", "", 1, 0, 0x2F90, 2}, // CAudioEngine::GetBeatTrackStatus()
+    {"_ZN12CAudioEngine25HasRadioRetuneJustStartedEv", "", 1, 2, 0x2F90, 2}, // CAudioEngine::HasRadioRetuneJustStarted()
+    {"_ZN12CAudioEngine19GetRadioStationNameEa", "I", 6, 2, 0x2F90, 2}, // CAudioEngine::GetRadioStationName(signed char)
+    {"_ZN12CAudioEngine22GetRadioStationNameKeyEaPc", "IT", 0, 2, 0x2F90, 2}, // CAudioEngine::GetRadioStationNameKey(signed char, char*)
+    {"_ZN12CAudioEngine26GetRadioStationListenTimesEv", "", 6, 2, 0x2F90, 2}, // CAudioEngine::GetRadioStationListenTimes()
+    {"_ZN12CAudioEngine24GetCurrentRadioStationIDEv", "", 1, 2, 0x2F90, 2}, // CAudioEngine::GetCurrentRadioStationID()
+    {"_ZN12CAudioEngine22GetCutsceneTrackStatusEv", "", 1, 0, 0x2F90, 2}, // CAudioEngine::GetCutsceneTrackStatus()
+    {"_ZN12CAudioEngine17IsBeatInfoPresentEv", "", 1, 0, 0x2F90, 2}, // CAudioEngine::IsBeatInfoPresent()
+};
+const Entry kTable_engine_5[] = {
+    {"_ZN12CAudioEngine15ResetStatisticsEv", "", 0, 0, 0x2F90, 2}, // CAudioEngine::ResetStatistics()
+    {"_ZN12CAudioEngine11GetBeatInfoEv", "", 6, 0, 0x2F90, 2}, // CAudioEngine::GetBeatInfo()
+    {"_ZN12CAudioEngine26SetMusicFaderScalingFactorEf", "F", 0, 0, 0x2F90, 2}, // CAudioEngine::SetMusicFaderScalingFactor(float)
+    {"_ZN12CAudioEngine28SetEffectsFaderScalingFactorEf", "F", 0, 0, 0x2F90, 2}, // CAudioEngine::SetEffectsFaderScalingFactor(float)
+    {"_ZN12CAudioEngine30SetNonStreamFaderScalingFactorEf", "F", 0, 0, 0x2F90, 2}, // CAudioEngine::SetNonStreamFaderScalingFactor(float)
+    {"_ZN12CAudioEngine27SetStreamFaderScalingFactorEf", "F", 0, 0, 0x2F90, 2}, // CAudioEngine::SetStreamFaderScalingFactor(float)
+    {"_ZN12CAudioEngine23SetRadioAutoRetuneOnOffEh", "I", 0, 2, 0x2F90, 2}, // CAudioEngine::SetRadioAutoRetuneOnOff(unsigned char)
+    {"_ZN12CAudioEngine19SetBassEnhanceOnOffEh", "I", 0, 0, 0x2F90, 2}, // CAudioEngine::SetBassEnhanceOnOff(unsigned char)
+};
+const Entry kTable_engine_6[] = {
+    {"_ZN12CAudioEngine19SetRadioBassSettingEa", "I", 0, 2, 0x2F90, 2}, // CAudioEngine::SetRadioBassSetting(signed char)
+    {"_ZN12CAudioEngine20SetMusicMasterVolumeEa", "I", 0, 0, 0x2F90, 2}, // CAudioEngine::SetMusicMasterVolume(signed char)
+    {"_ZN12CAudioEngine22SetEffectsMasterVolumeEa", "I", 0, 0, 0x2F90, 2}, // CAudioEngine::SetEffectsMasterVolume(signed char)
+    {"_ZN12CAudioEngine9StopRadioEP21tVehicleAudioSettingsh", "RI", 0, 2, 0x2F90, 2}, // CAudioEngine::StopRadio(tVehicleAudioSettings*, unsigned char)
+    {"_ZN12CAudioEngine24InitialiseRadioStationIDEa", "I", 0, 2, 0x2F90, 2}, // CAudioEngine::InitialiseRadioStationID(signed char)
+    {"_ZN12CAudioEngine14PauseBeatTrackEh", "I", 0, 0, 0x2F90, 2}, // CAudioEngine::PauseBeatTrack(unsigned char)
+    {"_ZN12CAudioEngine14PauseAllSoundsEv", "", 0, 0, 0x2F90, 2}, // CAudioEngine::PauseAllSounds()
+    {"_ZN12CAudioEngine15ResumeAllSoundsEv", "", 0, 0, 0x2F90, 2}, // CAudioEngine::ResumeAllSounds()
+};
+const Entry kTable_engine_7[] = {
+    {"_ZN12CAudioEngine7RestartEv", "", 0, 0, 0x2F90, 2}, // CAudioEngine::Restart()
+    {"_ZN12CAudioEngine24ReportFrontendAudioEventEiff", "IFF", 0, 0, 0x2F90, 2}, // CAudioEngine::ReportFrontendAudioEvent(int, float, float)
+    {"_ZN12CAudioEngine15ReportBulletHitEP7CEntityhR7CVectorf", "PIWF", 0, 0, 0x2F90, 2}, // CAudioEngine::ReportBulletHit(CEntity*, unsigned char, CVector&, float)
+    {"_ZN12CAudioEngine23ReportObjectDestructionEP7CEntity", "P", 0, 0, 0x2F90, 2}, // CAudioEngine::ReportObjectDestruction(CEntity*)
+};
+const Entry kTable_vehicle_1[] = {
+    {"_ZN21CAEVehicleAudioEntity17EnableHelicoptorsEv", "", 0, 1, 0x350, 1}, // CAEVehicleAudioEntity::EnableHelicoptors()
+    {"_ZN21CAEVehicleAudioEntity18DisableHelicoptorsEv", "", 0, 1, 0x350, 1}, // CAEVehicleAudioEntity::DisableHelicoptors()
+    {"_ZN21CAEVehicleAudioEntity20GetFlyingMetalVolumeEP9CPhysical", "P", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetFlyingMetalVolume(CPhysical*)
+    {"_ZN21CAEVehicleAudioEntity23GetAircraftNearPositionEv", "", 7, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetAircraftNearPosition()
+    {"_ZN21CAEVehicleAudioEntity16GetAccelAndBrakeER14cVehicleParams", "G", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetAccelAndBrake(cVehicleParams&)
+    {"_ZN21CAEVehicleAudioEntity32GetVehicleNonDriveWheelSkidValueEP8CVehicleiP13cTransmissionf", "PIXF", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetVehicleNonDriveWheelSkidValue(CVehicle*, int, cTransmission*, float)
+    {"_ZN21CAEVehicleAudioEntity20StoppedUsingBankSlotEs", "I", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::StoppedUsingBankSlot(short)
+    {"_ZN21CAEVehicleAudioEntity22StopGenericEngineSoundEs", "I", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::StopGenericEngineSound(short)
+};
+const Entry kTable_vehicle_2[] = {
+    {"_ZN21CAEVehicleAudioEntity43StaticGetPlayerVehicleAudioSettingsForRadioEv", "", 6, 1, 0x350, 1}, // CAEVehicleAudioEntity::StaticGetPlayerVehicleAudioSettingsForRadio()
+    {"_ZN21CAEVehicleAudioEntity7CopHeliEv", "", 1, 0, 0x350, 1}, // CAEVehicleAudioEntity::CopHeli()
+    {"_ZN21CAEVehicleAudioEntity29GetVehicleDriveWheelSkidValueEP8CVehicleifP13cTransmissionf", "PIFXF", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetVehicleDriveWheelSkidValue(CVehicle*, int, float, cTransmission*, float)
+    {"_ZN21CAEVehicleAudioEntity27DoesBankSlotContainThisBankEss", "II", 1, 0, 0x350, 1}, // CAEVehicleAudioEntity::DoesBankSlotContainThisBank(short, short)
+    {"_ZN21CAEVehicleAudioEntity21IsAccInhibitedForTimeEv", "", 1, 0, 0x350, 1}, // CAEVehicleAudioEntity::IsAccInhibitedForTime()
+    {"_ZN21CAEVehicleAudioEntity21IsCrzInhibitedForTimeEv", "", 1, 0, 0x350, 1}, // CAEVehicleAudioEntity::IsCrzInhibitedForTime()
+    {"_ZN21CAEVehicleAudioEntity24GetFrequencyForDummyIdleEff", "FF", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetFrequencyForDummyIdle(float, float)
+    {"_ZN21CAEVehicleAudioEntity27GetBaseVolumeForBicycleTyreEf", "F", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetBaseVolumeForBicycleTyre(float)
+};
+const Entry kTable_vehicle_3[] = {
+    {"_ZN21CAEVehicleAudioEntity23GetFrequencyForDummyRevEff", "FF", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetFrequencyForDummyRev(float, float)
+    {"_ZN21CAEVehicleAudioEntity14GetFreqForIdleEf", "F", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetFreqForIdle(float)
+    {"_ZN21CAEVehicleAudioEntity20GetVolumeForDummyRevEff", "FF", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetVolumeForDummyRev(float, float)
+    {"_ZN21CAEVehicleAudioEntity14IsAccInhibitedER14cVehicleParams", "G", 1, 0, 0x350, 1}, // CAEVehicleAudioEntity::IsAccInhibited(cVehicleParams&)
+    {"_ZN21CAEVehicleAudioEntity26GetVolForPlayerEngineSoundER14cVehicleParamss", "GI", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetVolForPlayerEngineSound(cVehicleParams&, short)
+    {"_ZN21CAEVehicleAudioEntity21GetVolumeForDummyIdleEff", "FF", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetVolumeForDummyIdle(float, float)
+    {"_ZN21CAEVehicleAudioEntity24UpdateVehicleEngineSoundEsff", "IFF", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::UpdateVehicleEngineSound(short, float, float)
+    {"_ZN21CAEVehicleAudioEntity17InhibitAccForTimeEj", "I", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::InhibitAccForTime(unsigned int)
+};
+const Entry kTable_vehicle_4[] = {
+    {"_ZN21CAEVehicleAudioEntity17InhibitCrzForTimeEj", "I", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::InhibitCrzForTime(unsigned int)
+    {"_ZN21CAEVehicleAudioEntity19UpdateGasPedalAudioEP8CVehiclei", "PI", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::UpdateGasPedalAudio(CVehicle*, int)
+    {"_ZN21CAEVehicleAudioEntity12GetHornStateEPhR14cVehicleParams", "OG", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetHornState(unsigned char*, cVehicleParams&)
+    {"_ZN21CAEVehicleAudioEntity24CancelVehicleEngineSoundEs", "I", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::CancelVehicleEngineSound(short)
+    {"_ZN21CAEVehicleAudioEntity21TurnOnRadioForVehicleEv", "", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::TurnOnRadioForVehicle()
+    {"_ZN21CAEVehicleAudioEntity22TurnOffRadioForVehicleEv", "", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::TurnOffRadioForVehicle()
+    {"_ZN21CAEVehicleAudioEntity16StaticInitialiseEv", "", 0, 1, 0x350, 1}, // CAEVehicleAudioEntity::StaticInitialise()
+    {"_ZN21CAEVehicleAudioEntity25UpdateGenericVehicleSoundEssssfff", "IIIIFFF", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::UpdateGenericVehicleSound(short, short, short, short, float, float, float)
+};
+const Entry kTable_vehicle_5[] = {
+    {"_ZN21CAEVehicleAudioEntity28JustFinishedAccelerationLoopEv", "", 1, 0, 0x350, 1}, // CAEVehicleAudioEntity::JustFinishedAccelerationLoop()
+    {"_ZN21CAEVehicleAudioEntity32PlayerAboutToExitVehicleAsDriverEv", "", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::PlayerAboutToExitVehicleAsDriver()
+    {"_ZN21CAEVehicleAudioEntity27GetFreqForPlayerEngineSoundER14cVehicleParamss", "GI", 5, 0, 0x350, 1}, // CAEVehicleAudioEntity::GetFreqForPlayerEngineSound(cVehicleParams&, short)
+    {"_ZN21CAEVehicleAudioEntity23StartVehicleEngineSoundEsff", "IFF", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::StartVehicleEngineSound(short, float, float)
+    {"_ZN21CAEVehicleAudioEntity16PlayReverseSoundEsff", "IFF", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::PlayReverseSound(short, float, float)
+    {"_ZN21CAEVehicleAudioEntity18PlayRoadNoiseSoundEsff", "IFF", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::PlayRoadNoiseSound(short, float, float)
+    {"_ZN21CAEVehicleAudioEntity17PlayFlatTyreSoundEsff", "IFF", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::PlayFlatTyreSound(short, float, float)
+    {"_ZN21CAEVehicleAudioEntity13PlaySkidSoundEsff", "IFF", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::PlaySkidSound(short, float, float)
+};
+const Entry kTable_vehicle_6[] = {
+    {"_ZN21CAEVehicleAudioEntity18ProcessReverseGearER14cVehicleParams", "G", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::ProcessReverseGear(cVehicleParams&)
+    {"_ZN21CAEVehicleAudioEntity15ProcessDummyJetER14cVehicleParams", "G", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::ProcessDummyJet(cVehicleParams&)
+    {"_ZN21CAEVehicleAudioEntity16UpdateTrainSoundEsssff", "IIIFF", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::UpdateTrainSound(short, short, short, float, float)
+    {"_ZN21CAEVehicleAudioEntity15UpdateBoatSoundEsssff", "IIIFF", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::UpdateBoatSound(short, short, short, float, float)
+    {"_ZN21CAEVehicleAudioEntity21ProcessSpecialVehicleER14cVehicleParams", "G", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::ProcessSpecialVehicle(cVehicleParams&)
+    {"_ZN21CAEVehicleAudioEntity20ProcessPlayerCombineER14cVehicleParams", "G", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::ProcessPlayerCombine(cVehicleParams&)
+    {"_ZN21CAEVehicleAudioEntity26ProcessBoatMovingOverWaterER14cVehicleParams", "G", 0, 0, 0x350, 1}, // CAEVehicleAudioEntity::ProcessBoatMovingOverWater(cVehicleParams&)
+};
+const Entry kTable_pedspeech_1[] = {
+    {"_ZN23CAEPedSpeechAudioEntity19IsGlobalContextPainEs", "I", 1, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::IsGlobalContextPain(short)
+    {"_ZN23CAEPedSpeechAudioEntity22CanPedHoldConversationEv", "", 1, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::CanPedHoldConversation()
+    {"_ZN23CAEPedSpeechAudioEntity38IsGlobalContextImportantForInteruptingEs", "I", 1, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::IsGlobalContextImportantForInterupting(short)
+    {"_ZN23CAEPedSpeechAudioEntity18EnableAllPedSpeechEv", "", 0, 1, 0x170, 1}, // CAEPedSpeechAudioEntity::EnableAllPedSpeech()
+    {"_ZN23CAEPedSpeechAudioEntity19DisableAllPedSpeechEv", "", 0, 1, 0x170, 1}, // CAEPedSpeechAudioEntity::DisableAllPedSpeech()
+    {"_ZN23CAEPedSpeechAudioEntity16DisablePedSpeechEs", "I", 0, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::DisablePedSpeech(short)
+    {"_ZN23CAEPedSpeechAudioEntity37IsGlobalContextImportantForWidescreenEs", "I", 1, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::IsGlobalContextImportantForWidescreen(short)
+    {"_ZN23CAEPedSpeechAudioEntity36IsGlobalContextImportantForStreamingEs", "I", 1, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::IsGlobalContextImportantForStreaming(short)
+};
+const Entry kTable_pedspeech_2[] = {
+    {"_ZN23CAEPedSpeechAudioEntity15GetNextPlayTimeEs", "I", 4, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::GetNextPlayTime(short)
+    {"_ZN23CAEPedSpeechAudioEntity15GetSexFromModelEi", "I", 1, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::GetSexFromModel(int)
+    {"_ZN23CAEPedSpeechAudioEntity13GetRepeatTimeEs", "I", 2, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::GetRepeatTime(short)
+    {"_ZN23CAEPedSpeechAudioEntity24GetSpecificSpeechContextEss", "II", 2, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::GetSpecificSpeechContext(short, short)
+    {"_ZN23CAEPedSpeechAudioEntity9TerminateEv", "", 0, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::Terminate()
+    {"_ZN23CAEPedSpeechAudioEntity25GetNumSlotsPlayingContextEs", "I", 2, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::GetNumSlotsPlayingContext(short)
+    {"_ZN23CAEPedSpeechAudioEntity15GetAudioPedTypeEPc", "T", 2, 1, 0x170, 1}, // CAEPedSpeechAudioEntity::GetAudioPedType(char*)
+    {"_ZN23CAEPedSpeechAudioEntity28GetVoiceAndTypeForSpecialPedEj", "I", 1, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::GetVoiceAndTypeForSpecialPed(unsigned int)
+};
+const Entry kTable_pedspeech_3[] = {
+    {"_ZN23CAEPedSpeechAudioEntity21WillPedChatAboutTopicEs", "I", 1, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::WillPedChatAboutTopic(short)
+    {"_ZN23CAEPedSpeechAudioEntity35ReservePlayerConversationSpeechSlotEv", "", 1, 1, 0x170, 1}, // CAEPedSpeechAudioEntity::ReservePlayerConversationSpeechSlot()
+    {"_ZN23CAEPedSpeechAudioEntity24GetVoiceAndTypeFromModelEi", "I", 1, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::GetVoiceAndTypeFromModel(int)
+    {"_ZN23CAEPedSpeechAudioEntity33ReservePedConversationSpeechSlotsEv", "", 1, 1, 0x170, 1}, // CAEPedSpeechAudioEntity::ReservePedConversationSpeechSlots()
+    {"_ZN23CAEPedSpeechAudioEntity9SetCJMoodEsjsss", "IIIII", 0, 1, 0x170, 1}, // CAEPedSpeechAudioEntity::SetCJMood(short, unsigned int, short, short, short)
+    {"_ZN23CAEPedSpeechAudioEntity22CanPedSayGlobalContextEs", "I", 1, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::CanPedSayGlobalContext(short)
+    {"_ZN23CAEPedSpeechAudioEntity25ReleasePlayerConversationEv", "", 0, 1, 0x170, 1}, // CAEPedSpeechAudioEntity::ReleasePlayerConversation()
+    {"_ZN23CAEPedSpeechAudioEntity28GetSpeechContextVolumeOffsetEs", "I", 5, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::GetSpeechContextVolumeOffset(short)
+};
+const Entry kTable_pedspeech_4[] = {
+    {"_ZN23CAEPedSpeechAudioEntity5ResetEv", "", 0, 1, 0x170, 1}, // CAEPedSpeechAudioEntity::Reset()
+    {"_ZN23CAEPedSpeechAudioEntity10InitialiseEP7CEntity", "P", 0, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::Initialise(CEntity*)
+    {"_ZN23CAEPedSpeechAudioEntity15GetVoiceForMoodEs", "I", 2, 0, 0x170, 1}, // CAEPedSpeechAudioEntity::GetVoiceForMood(short)
+};
+const Entry kTable_ped_1[] = {
+    {"_ZN17CAEPedAudioEntity16StopJetPackSoundEv", "", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::StopJetPackSound()
+    {"_ZN17CAEPedAudioEntity9TerminateEv", "", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::Terminate()
+    {"_ZN17CAEPedAudioEntity14TurnOffJetPackEv", "", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::TurnOffJetPack()
+    {"_ZN17CAEPedAudioEntity16StaticInitialiseEv", "", 0, 1, 0x1E8, 1}, // CAEPedAudioEntity::StaticInitialise()
+    {"_ZN17CAEPedAudioEntity13UpdateJetPackEff", "FF", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::UpdateJetPack(float, float)
+    {"_ZN17CAEPedAudioEntity13PlayShirtFlapEff", "FF", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::PlayShirtFlap(float, float)
+    {"_ZN17CAEPedAudioEntity16UpdateParametersEP8CAESounds", "SI", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::UpdateParameters(CAESound*, short)
+    {"_ZN17CAEPedAudioEntity14HandlePedSwingEiij", "III", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::HandlePedSwing(int, int, unsigned int)
+};
+const Entry kTable_ped_2[] = {
+    {"_ZN17CAEPedAudioEntity13TurnOnJetPackEv", "", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::TurnOnJetPack()
+    {"_ZN17CAEPedAudioEntity7ServiceEv", "", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::Service()
+    {"_ZN17CAEPedAudioEntity18HandleLandingEventEi", "I", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::HandleLandingEvent(int)
+    {"_ZN17CAEPedAudioEntity16HandleSwimSplashEi", "I", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::HandleSwimSplash(int)
+    {"_ZN17CAEPedAudioEntity16HandleSkateEventEiff", "IFF", 0, 0, 0x1E8, 1}, // CAEPedAudioEntity::HandleSkateEvent(int, float, float)
+};
+const Entry kTable_collision_1[] = {
+    {"_ZN23CAECollisionAudioEntity30GetSurfaceHardnessVolumeOffsetEh", "I", 5, 1, 0x27E0, 1}, // CAECollisionAudioEntity::GetSurfaceHardnessVolumeOffset(unsigned char)
+    {"_ZN23CAECollisionAudioEntity5ResetEv", "", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::Reset()
+    {"_ZN23CAECollisionAudioEntity23AddCollisionSoundToListEP7CEntityS1_hhP8CAESoundi", "PPIISI", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::AddCollisionSoundToList(CEntity*, CEntity*, unsigned char, unsigned char, CAESound*, int)
+    {"_ZN23CAECollisionAudioEntity10InitialiseEv", "", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::Initialise()
+    {"_ZN23CAECollisionAudioEntity21InitialisePostLoadingEv", "", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::InitialisePostLoading()
+    {"_ZN23CAECollisionAudioEntity16UpdateParametersEP8CAESounds", "SI", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::UpdateParameters(CAESound*, short)
+    {"_ZN23CAECollisionAudioEntity15ReportBulletHitEP7CEntityhR7CVectorf", "PIWF", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::ReportBulletHit(CEntity*, unsigned char, CVector&, float)
+    {"_ZN23CAECollisionAudioEntity7ServiceEv", "", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::Service()
+};
+const Entry kTable_collision_2[] = {
+    {"_ZN23CAECollisionAudioEntity22ChooseCollisionSoundIDEh", "I", 2, 0, 0x27E0, 1}, // CAECollisionAudioEntity::ChooseCollisionSoundID(unsigned char)
+    {"_ZN23CAECollisionAudioEntity27UpdateLoopingCollisionSoundEP8CAESoundP7CEntityS3_hhfR7CVectorh", "SPPIIFWI", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::UpdateLoopingCollisionSound(CAESound*, CEntity*, CEntity*, unsigned char, unsigned char, float, CVector&, unsigned char)
+    {"_ZN23CAECollisionAudioEntity17ReportWaterSplashE7CVectorf", "VF", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::ReportWaterSplash(CVector, float)
+    {"_ZN23CAECollisionAudioEntity25ReportGlassCollisionEventEiR7CVectorj", "IWI", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::ReportGlassCollisionEvent(int, CVector&, unsigned int)
+    {"_ZN23CAECollisionAudioEntity17ReportWaterSplashEP9CPhysicalfh", "PFI", 0, 0, 0x27E0, 1}, // CAECollisionAudioEntity::ReportWaterSplash(CPhysical*, float, unsigned char)
+};
+const Entry kTable_weapon_1[] = {
+    {"_ZN20CAEWeaponAudioEntity27StopFlameThrowerIdleGasLoopEv", "", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::StopFlameThrowerIdleGasLoop()
+    {"_ZN20CAEWeaponAudioEntity9TerminateEv", "", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::Terminate()
+    {"_ZN20CAEWeaponAudioEntity5ResetEv", "", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::Reset()
+    {"_ZN20CAEWeaponAudioEntity10InitialiseEv", "", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::Initialise()
+    {"_ZN20CAEWeaponAudioEntity27PlayFlameThrowerIdleGasLoopEP9CPhysical", "P", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::PlayFlameThrowerIdleGasLoop(CPhysical*)
+    {"_ZN20CAEWeaponAudioEntity12WeaponReloadE11eWeaponTypeP9CPhysicali", "IPI", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::WeaponReload(eWeaponType, CPhysical*, int)
+    {"_ZN20CAEWeaponAudioEntity15PlayCameraSoundEP9CPhysicalif", "PIF", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::PlayCameraSound(CPhysical*, int, float)
+    {"_ZN20CAEWeaponAudioEntity19PlayWeaponLoopSoundEP9CPhysicalsiffi", "PIIFFI", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::PlayWeaponLoopSound(CPhysical*, short, int, float, float, int)
+};
+const Entry kTable_weapon_2[] = {
+    {"_ZN20CAEWeaponAudioEntity17ReportStealthKillE11eWeaponTypeP9CPhysicali", "IPI", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::ReportStealthKill(eWeaponType, CPhysical*, int)
+    {"_ZN20CAEWeaponAudioEntity20PlayMiniGunStopSoundEP9CPhysical", "P", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::PlayMiniGunStopSound(CPhysical*)
+    {"_ZN20CAEWeaponAudioEntity21PlayChainsawStopSoundEP9CPhysical", "P", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::PlayChainsawStopSound(CPhysical*)
+    {"_ZN20CAEWeaponAudioEntity21PlayMiniGunFireSoundsEP9CPhysicali", "PI", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::PlayMiniGunFireSounds(CPhysical*, int)
+    {"_ZN20CAEWeaponAudioEntity16UpdateParametersEP8CAESounds", "SI", 0, 0, 0xF8, 1}, // CAEWeaponAudioEntity::UpdateParameters(CAESound*, short)
+};
+const Entry kTable_police_1[] = {
+    {"_ZN27CAEPoliceScannerAudioEntity13EnableScannerEv", "", 0, 1, 0x100, 1}, // CAEPoliceScannerAudioEntity::EnableScanner()
+    {"_ZN27CAEPoliceScannerAudioEntity27CanWePlayNewScannerDialogueEv", "", 1, 1, 0x100, 1}, // CAEPoliceScannerAudioEntity::CanWePlayNewScannerDialogue()
+    {"_ZN27CAEPoliceScannerAudioEntityD1Ev", "", 0, 0, 0xD0, 1}, // CAEPoliceScannerAudioEntity::~CAEPoliceScannerAudioEntity()
+    {"_ZN27CAEPoliceScannerAudioEntityD2Ev", "", 0, 0, 0xD0, 1}, // CAEPoliceScannerAudioEntity::~CAEPoliceScannerAudioEntity()
+    {"_ZN27CAEPoliceScannerAudioEntity16StaticInitialiseEv", "", 0, 1, 0x100, 1}, // CAEPoliceScannerAudioEntity::StaticInitialise()
+    {"_ZN27CAEPoliceScannerAudioEntity28PopulateScannerDialogueListsEP12tScannerSlotS1_", "ZZ", 0, 1, 0x100, 1}, // CAEPoliceScannerAudioEntity::PopulateScannerDialogueLists(tScannerSlot*, tScannerSlot*)
+    {"_ZN27CAEPoliceScannerAudioEntity9PrepSlotsEv", "", 0, 0, 0xD0, 1}, // CAEPoliceScannerAudioEntity::PrepSlots()
+    {"_ZN27CAEPoliceScannerAudioEntity14DisableScannerEhh", "II", 0, 1, 0x100, 1}, // CAEPoliceScannerAudioEntity::DisableScanner(unsigned char, unsigned char)
+};
+const Entry kTable_police_2[] = {
+    {"_ZN27CAEPoliceScannerAudioEntity30FinishedPlayingScannerDialogueEv", "", 0, 1, 0x100, 1}, // CAEPoliceScannerAudioEntity::FinishedPlayingScannerDialogue()
+    {"_ZN27CAEPoliceScannerAudioEntity11StopScannerEh", "I", 0, 1, 0x100, 1}, // CAEPoliceScannerAudioEntity::StopScanner(unsigned char)
+    {"_ZN27CAEPoliceScannerAudioEntity5ResetEv", "", 0, 1, 0x100, 1}, // CAEPoliceScannerAudioEntity::Reset()
+    {"_ZN27CAEPoliceScannerAudioEntity16UpdateParametersEP8CAESounds", "SI", 0, 0, 0xD0, 1}, // CAEPoliceScannerAudioEntity::UpdateParameters(CAESound*, short)
+};
+const Entry kTable_entities_1[] = {
+    {"_ZN18CAEDoorAudioEntity5ResetEv", "", 0, 0, 0xE0, 1}, // CAEDoorAudioEntity::Reset()
+    {"_ZN18CAEDoorAudioEntity16StaticInitialiseEv", "", 0, 1, 0x100, 1}, // CAEDoorAudioEntity::StaticInitialise()
+    {"_ZN18CAEDoorAudioEntity16UpdateParametersEP8CAESounds", "SI", 0, 0, 0xE0, 1}, // CAEDoorAudioEntity::UpdateParameters(CAESound*, short)
+    {"_ZN18CAEDoorAudioEntity13AddAudioEventEiP9CPhysical", "IP", 0, 0, 0xE0, 1}, // CAEDoorAudioEntity::AddAudioEvent(int, CPhysical*)
+    {"_ZN18CAEDoorAudioEntity13AddAudioEventEiR7CVectorff", "IWFF", 0, 0, 0xE0, 1}, // CAEDoorAudioEntity::AddAudioEvent(int, CVector&, float, float)
+    {"_ZN18CAEDoorAudioEntity13PlayDoorSoundEsiR7CVectorff", "IIWFF", 0, 0, 0xE0, 1}, // CAEDoorAudioEntity::PlayDoorSound(short, int, CVector&, float, float)
+    {"_ZN23CAEExplosionAudioEntity16UpdateParametersEP8CAESounds", "SI", 0, 0, 0xD8, 1}, // CAEExplosionAudioEntity::UpdateParameters(CAESound*, short)
+    {"_ZN23CAEExplosionAudioEntity16StaticInitialiseEv", "", 0, 1, 0x100, 1}, // CAEExplosionAudioEntity::StaticInitialise()
+};
+const Entry kTable_entities_2[] = {
+    {"_ZN23CAEExplosionAudioEntity13AddAudioEventEiR7CVectorf", "IWF", 0, 0, 0xD8, 1}, // CAEExplosionAudioEntity::AddAudioEvent(int, CVector&, float)
+    {"_ZN18CAEFireAudioEntity9TerminateEv", "", 0, 0, 0xE8, 1}, // CAEFireAudioEntity::Terminate()
+    {"_ZN18CAEFireAudioEntity16StaticInitialiseEv", "", 0, 1, 0x100, 1}, // CAEFireAudioEntity::StaticInitialise()
+    {"_ZN18CAEFireAudioEntity13AddAudioEventEiR7CVector", "IW", 0, 0, 0xE8, 1}, // CAEFireAudioEntity::AddAudioEvent(int, CVector&)
+    {"_ZN18CAEFireAudioEntity16UpdateParametersEP8CAESounds", "SI", 0, 0, 0xE8, 1}, // CAEFireAudioEntity::UpdateParameters(CAESound*, short)
+    {"_ZN18CAEFireAudioEntity15PlayWaterSoundsEiR7CVector", "IW", 0, 0, 0xE8, 1}, // CAEFireAudioEntity::PlayWaterSounds(int, CVector&)
+    {"_ZN18CAEFireAudioEntity14PlayFireSoundsEiR7CVector", "IW", 0, 0, 0xE8, 1}, // CAEFireAudioEntity::PlayFireSounds(int, CVector&)
+    {"_ZN22CAEFrontendAudioEntity22IsRadioTuneSoundActiveEv", "", 1, 0, 0x288, 1}, // CAEFrontendAudioEntity::IsRadioTuneSoundActive()
+};
+const Entry kTable_entities_3[] = {
+    {"_ZN22CAEFrontendAudioEntity19IsLoadingTuneActiveEv", "", 1, 0, 0x288, 1}, // CAEFrontendAudioEntity::IsLoadingTuneActive()
+    {"_ZN22CAEFrontendAudioEntity5ResetEv", "", 0, 0, 0x288, 1}, // CAEFrontendAudioEntity::Reset()
+    {"_ZN22CAEFrontendAudioEntity9TerminateEv", "", 0, 0, 0x288, 1}, // CAEFrontendAudioEntity::Terminate()
+    {"_ZN22CAEFrontendAudioEntity16UpdateParametersEP8CAESounds", "SI", 0, 0, 0x288, 1}, // CAEFrontendAudioEntity::UpdateParameters(CAESound*, short)
+    {"_ZN22CAEFrontendAudioEntity10InitialiseEv", "", 0, 0, 0x288, 1}, // CAEFrontendAudioEntity::Initialise()
+    {"_ZN26CAEGlobalWeaponAudioEntity18PickAmbientGunFireERiR11eWeaponTypeS0_", "OPO", 0, 0, 0x108, 1}, // CAEGlobalWeaponAudioEntity::PickAmbientGunFire(int&, eWeaponType&, int&)
+    {"_ZN26CAEGlobalWeaponAudioEntity13AddAudioEventEi11eWeaponTypeP9CPhysical", "IIP", 0, 0, 0x108, 1}, // CAEGlobalWeaponAudioEntity::AddAudioEvent(int, eWeaponType, CPhysical*)
+    {"_ZN26CAEGlobalWeaponAudioEntity14ProjectileFireE11eWeaponTypeP9CPhysicali", "IPI", 0, 0, 0x108, 1}, // CAEGlobalWeaponAudioEntity::ProjectileFire(eWeaponType, CPhysical*, int)
+};
+const Entry kTable_entities_4[] = {
+    {"_ZN27CAEPedlessSpeechAudioEntity10InitialiseEv", "", 0, 0, 0x1A0, 1}, // CAEPedlessSpeechAudioEntity::Initialise()
+    {"_ZN27CAEPedlessSpeechAudioEntity9TerminateEv", "", 0, 0, 0x1A0, 1}, // CAEPedlessSpeechAudioEntity::Terminate()
+    {"_ZN27CAEPedlessSpeechAudioEntity17StopCurrentSpeechEv", "", 0, 0, 0x1A0, 1}, // CAEPedlessSpeechAudioEntity::StopCurrentSpeech()
+    {"_ZN27CAEPedlessSpeechAudioEntity16UpdateParametersEP8CAESounds", "SI", 0, 0, 0x1A0, 1}, // CAEPedlessSpeechAudioEntity::UpdateParameters(CAESound*, short)
+    {"_ZN27CAEPedlessSpeechAudioEntity11AddSayEventEisP7CEntityjfhhh", "IIPIFIII", 2, 0, 0x1A0, 1}, // CAEPedlessSpeechAudioEntity::AddSayEvent(int, short, CEntity*, unsigned int, float, unsigned char, unsigned char, unsigned char)
+    {"_ZN27CAEPedlessSpeechAudioEntity15PlayLoadedSoundEv", "", 0, 0, 0x1A0, 1}, // CAEPedlessSpeechAudioEntity::PlayLoadedSound()
+    {"_ZN23CAEPedWeaponAudioEntity9TerminateEv", "", 0, 0, 0x108, 1}, // CAEPedWeaponAudioEntity::Terminate()
+    {"_ZN23CAEPedWeaponAudioEntity10InitialiseEP7CEntity", "P", 0, 0, 0x108, 1}, // CAEPedWeaponAudioEntity::Initialise(CEntity*)
+};
+const Entry kTable_entities_5[] = {
+    {"_ZN23CAEPedWeaponAudioEntity7ServiceEv", "", 0, 0, 0x108, 1}, // CAEPedWeaponAudioEntity::Service()
+    {"_ZN23CAEPedWeaponAudioEntity13AddAudioEventEi", "I", 0, 0, 0x108, 1}, // CAEPedWeaponAudioEntity::AddAudioEvent(int)
+    {"_ZN22CAETwinLoopSoundEntity16GetEmittedVolumeEv", "", 5, 0, 0x108, 1}, // CAETwinLoopSoundEntity::GetEmittedVolume()
+    {"_ZN22CAETwinLoopSoundEntity16SetEmittedVolumeEf", "F", 0, 0, 0x108, 1}, // CAETwinLoopSoundEntity::SetEmittedVolume(float)
+    {"_ZN22CAETwinLoopSoundEntity9StopSoundEv", "", 0, 0, 0x108, 1}, // CAETwinLoopSoundEntity::StopSound()
+    {"_ZN22CAETwinLoopSoundEntity18StopSoundAndForgetEv", "", 0, 0, 0x108, 1}, // CAETwinLoopSoundEntity::StopSoundAndForget()
+    {"_ZN22CAETwinLoopSoundEntity10SwapSoundsEv", "", 0, 0, 0x108, 1}, // CAETwinLoopSoundEntity::SwapSounds()
+    {"_ZN22CAETwinLoopSoundEntity23DoSoundsSwitchThisFrameEv", "", 1, 0, 0x108, 1}, // CAETwinLoopSoundEntity::DoSoundsSwitchThisFrame()
+};
+const Entry kTable_entities_6[] = {
+    {"_ZN22CAETwinLoopSoundEntity19UpdateTwinLoopSoundE7CVectorff", "VFF", 0, 0, 0x108, 1}, // CAETwinLoopSoundEntity::UpdateTwinLoopSound(CVector, float, float)
+    {"_ZN22CAETwinLoopSoundEntity16UpdateParametersEP8CAESounds", "SI", 0, 0, 0x108, 1}, // CAETwinLoopSoundEntity::UpdateParameters(CAESound*, short)
+    {"_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorfffft", "VFFFFI", 0, 0, 0x108, 1}, // CAETwinLoopSoundEntity::PlayTwinLoopSound(CVector, float, float, float, float, unsigned short)
+    {"_ZN25CAEWaterCannonAudioEntity9TerminateEv", "", 0, 0, 0x108, 1}, // CAEWaterCannonAudioEntity::Terminate()
+    {"_ZN25CAEWaterCannonAudioEntity15ClearSplashInfoEv", "", 0, 0, 0x108, 1}, // CAEWaterCannonAudioEntity::ClearSplashInfo()
+    {"_ZN25CAEWaterCannonAudioEntity10InitialiseEP12CWaterCannon", "P", 0, 0, 0x108, 1}, // CAEWaterCannonAudioEntity::Initialise(CWaterCannon*)
+    {"_ZN25CAEWaterCannonAudioEntity29UpdateGenericWaterCannonSoundEhsssff7CVectorf", "IIIIFFVF", 0, 0, 0x108, 1}, // CAEWaterCannonAudioEntity::UpdateGenericWaterCannonSound(unsigned char, short, short, short, float, float, CVector, float)
+    {"_ZN25CAEWaterCannonAudioEntity7ServiceEv", "", 0, 0, 0x108, 1}, // CAEWaterCannonAudioEntity::Service()
+};
+const Entry kTable_entities_7[] = {
+    {"_ZN21CAEWeatherAudioEntity11StaticResetEv", "", 0, 1, 0x100, 1}, // CAEWeatherAudioEntity::StaticReset()
+    {"_ZN21CAEWeatherAudioEntity16StaticInitialiseEv", "", 0, 1, 0x100, 1}, // CAEWeatherAudioEntity::StaticInitialise()
+    {"_ZN21CAEWeatherAudioEntity13AddAudioEventEi", "I", 0, 0, 0xD8, 1}, // CAEWeatherAudioEntity::AddAudioEvent(int)
+};
+const Entry kTable_sound_1[] = {
+    {"_ZN8CAESound19GetRelativePositionEP7CVector", "W", 0, 0, 0xC0, 8}, // CAESound::GetRelativePosition(CVector*)
+    {"_ZN8CAESound39GetRelativePlaybackFrequencyWithDopplerEv", "", 5, 0, 0xC0, 8}, // CAESound::GetRelativePlaybackFrequencyWithDoppler()
+    {"_ZN8CAESound9StopSoundEv", "", 0, 0, 0xC0, 8}, // CAESound::StopSound()
+    {"_ZN8CAESoundC1ERS_", "S", 0, 0, 0xC0, 8}, // CAESound::CAESound(CAESound&)
+    {"_ZN8CAESoundC2ERS_", "S", 0, 0, 0xC0, 8}, // CAESound::CAESound(CAESound&)
+    {"_ZN8CAESound18StopSoundAndForgetEv", "", 0, 0, 0xC0, 8}, // CAESound::StopSoundAndForget()
+    {"_ZN8CAESound28UnregisterWithPhysicalEntityEv", "", 0, 0, 0xC0, 8}, // CAESound::UnregisterWithPhysicalEntity()
+    {"_ZN8CAESound26RegisterWithPhysicalEntityEP7CEntity", "P", 0, 0, 0xC0, 8}, // CAESound::RegisterWithPhysicalEntity(CEntity*)
+};
+const Entry kTable_sound_2[] = {
+    {"_ZN8CAESound15CalculateVolumeEv", "", 0, 0, 0xC0, 8}, // CAESound::CalculateVolume()
+    {"_ZN8CAESound31GetSlowMoFrequencyScalingFactorEv", "", 5, 0, 0xC0, 8}, // CAESound::GetSlowMoFrequencyScalingFactor()
+    {"_ZN8CAESound16SoundHasFinishedEv", "", 0, 0, 0xC0, 8}, // CAESound::SoundHasFinished()
+    {"_ZN8CAESound18CalculateFrequencyEv", "", 0, 0, 0xC0, 8}, // CAESound::CalculateFrequency()
+    {"_ZN8CAESound10InitialiseEssP14CAEAudioEntity7CVectorffffhtfs", "IIPVFFFFIIFI", 0, 0, 0xC0, 8}, // CAESound::Initialise(short, short, CAEAudioEntity*, CVector, float, float, float, float, unsigned char, unsigned short, float, short)
+    {"_ZN8CAESound16UpdateParametersEs", "I", 0, 0, 0xC0, 8}, // CAESound::UpdateParameters(short)
+    {"_ZN8CAESoundaSERS_", "S", 6, 0, 0xC0, 8}, // CAESound::operator=(CAESound&)
+    {"_ZN8CAESound12NewVPSLentryEv", "", 0, 0, 0xC0, 8}, // CAESound::NewVPSLentry()
+};
+const Entry kTable_soundmgr_1[] = {
+    {"_ZN15CAESoundManager5ResetEv", "", 0, 0, 0x9B20, 4}, // CAESoundManager::Reset()
+    {"_ZN15CAESoundManager22CancelSoundsInBankSlotEsh", "II", 0, 0, 0x9B20, 4}, // CAESoundManager::CancelSoundsInBankSlot(short, unsigned char)
+    {"_ZN15CAESoundManager30CancelSoundsOwnedByAudioEntityEP14CAEAudioEntityh", "PI", 0, 0, 0x9B20, 4}, // CAESoundManager::CancelSoundsOwnedByAudioEntity(CAEAudioEntity*, unsigned char)
+    {"_ZN15CAESoundManager43CancelSoundsOfThisEventPlayingForThisEntityEsP14CAEAudioEntity", "IP", 0, 0, 0x9B20, 4}, // CAESoundManager::CancelSoundsOfThisEventPlayingForThisEntity(short, CAEAudioEntity*)
+    {"_ZN15CAESoundManager54CancelSoundsOfThisEventPlayingForThisEntityAndPhysicalEsP14CAEAudioEntityP9CPhysical", "IPP", 0, 0, 0x9B20, 4}, // CAESoundManager::CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(short, CAEAudioEntity*, CPhysical*)
+    {"_ZN15CAESoundManager26AreSoundsPlayingInBankSlotEs", "I", 2, 0, 0x9B20, 4}, // CAESoundManager::AreSoundsPlayingInBankSlot(short)
+    {"_ZN15CAESoundManager40AreSoundsOfThisEventPlayingForThisEntityEsP14CAEAudioEntity", "IP", 2, 0, 0x9B20, 4}, // CAESoundManager::AreSoundsOfThisEventPlayingForThisEntity(short, CAEAudioEntity*)
+    {"_ZN15CAESoundManager51AreSoundsOfThisEventPlayingForThisEntityAndPhysicalEsP14CAEAudioEntityP9CPhysical", "IPP", 2, 0, 0x9B20, 4}, // CAESoundManager::AreSoundsOfThisEventPlayingForThisEntityAndPhysical(short, CAEAudioEntity*, CPhysical*)
+};
+const Entry kTable_soundmgr_2[] = {
+    {"_ZN15CAESoundManager9TerminateEv", "", 0, 32, 0x9B20, 4}, // CAESoundManager::Terminate()
+    {"_ZN15CAESoundManager15RequestNewSoundEP8CAESound", "S", 6, 0, 0x9B20, 4}, // CAESoundManager::RequestNewSound(CAESound*)
+};
+const Entry kTable_hardware_1[] = {
+    {"_ZN16CAEAudioHardware17IsSoundBankLoadedEts", "II", 1, 0, 0xDD8, 3}, // CAEAudioHardware::IsSoundBankLoaded(unsigned short, short)
+    {"_ZN16CAEAudioHardware13IsSoundLoadedEtts", "III", 1, 0, 0xDD8, 3}, // CAEAudioHardware::IsSoundLoaded(unsigned short, unsigned short, short)
+    {"_ZN16CAEAudioHardware25GetSoundBankLoadingStatusEts", "II", 1, 0, 0xDD8, 3}, // CAEAudioHardware::GetSoundBankLoadingStatus(unsigned short, short)
+    {"_ZN16CAEAudioHardware16GetSoundHeadroomEts", "II", 5, 0, 0xDD8, 3}, // CAEAudioHardware::GetSoundHeadroom(unsigned short, short)
+    {"_ZN16CAEAudioHardware21GetSoundLoadingStatusEtts", "III", 1, 0, 0xDD8, 3}, // CAEAudioHardware::GetSoundLoadingStatus(unsigned short, unsigned short, short)
+    {"_ZN16CAEAudioHardware16GetTrackPlayTimeEv", "", 8, 0, 0xDD8, 3}, // CAEAudioHardware::GetTrackPlayTime()
+    {"_ZN16CAEAudioHardware16GetActiveTrackIDEv", "", 4, 0, 0xDD8, 3}, // CAEAudioHardware::GetActiveTrackID()
+    {"_ZN16CAEAudioHardware17GetPlayingTrackIDEv", "", 4, 0, 0xDD8, 3}, // CAEAudioHardware::GetPlayingTrackID()
+};
+const Entry kTable_hardware_2[] = {
+    {"_ZN16CAEAudioHardware13DisableBassEqEv", "", 0, 0, 0xDD8, 3}, // CAEAudioHardware::DisableBassEq()
+    {"_ZN16CAEAudioHardware29GetVirtualChannelSoundLengthsEPs", "O", 0, 0, 0xDD8, 3}, // CAEAudioHardware::GetVirtualChannelSoundLengths(short*)
+    {"_ZN16CAEAudioHardware36GetVirtualChannelSoundLoopStartTimesEPs", "O", 0, 0, 0xDD8, 3}, // CAEAudioHardware::GetVirtualChannelSoundLoopStartTimes(short*)
+    {"_ZN16CAEAudioHardware12EnableBassEqEv", "", 0, 0, 0xDD8, 3}, // CAEAudioHardware::EnableBassEq()
+    {"_ZN16CAEAudioHardware16GetTrackLengthMsEv", "", 8, 0, 0xDD8, 3}, // CAEAudioHardware::GetTrackLengthMs()
+    {"_ZN16CAEAudioHardware7SetHRTFEi", "I", 0, 0, 0xDD8, 3}, // CAEAudioHardware::SetHRTF(int)
+    {"_ZN16CAEAudioHardware14SetBassSettingEaf", "IF", 0, 0, 0xDD8, 3}, // CAEAudioHardware::SetBassSetting(signed char, float)
+    {"_ZN16CAEAudioHardware9StopTrackEv", "", 0, 0, 0xDD8, 3}, // CAEAudioHardware::StopTrack()
+};
+const Entry kTable_hardware_3[] = {
+    {"_ZN16CAEAudioHardware18SetChannelPositionEstP7CVectorh", "IIWI", 0, 0, 0xDD8, 3}, // CAEAudioHardware::SetChannelPosition(short, unsigned short, CVector*, unsigned char)
+    {"_ZN16CAEAudioHardware19GetChannelPlayTimesEsPs", "IO", 0, 0, 0xDD8, 3}, // CAEAudioHardware::GetChannelPlayTimes(short, short*)
+    {"_ZN16CAEAudioHardware9StopSoundEst", "II", 0, 0, 0xDD8, 3}, // CAEAudioHardware::StopSound(short, unsigned short)
+    {"_ZN16CAEAudioHardware11PauseOpenALEi", "I", 0, 0, 0xDD8, 3}, // CAEAudioHardware::PauseOpenAL(int)
+    {"_ZN16CAEAudioHardware15ResumeAllSoundsEv", "", 0, 0, 0xDD8, 3}, // CAEAudioHardware::ResumeAllSounds()
+    {"_ZN16CAEAudioHardware16AllocateChannelsEt", "I", 2, 0, 0xDD8, 3}, // CAEAudioHardware::AllocateChannels(unsigned short)
+};
+const Entry kTable_radio_1[] = {
+    {"_ZN23CAEAmbienceTrackManager31StopSpecialMissionAmbienceTrackEv", "", 0, 0, 0x78, 0}, // CAEAmbienceTrackManager::StopSpecialMissionAmbienceTrack()
+    {"_ZN23CAEAmbienceTrackManager13CheckForPauseEv", "", 0, 0, 0x78, 0}, // CAEAmbienceTrackManager::CheckForPause()
+    {"_ZN23CAEAmbienceTrackManager18StartTrackPlaybackEv", "", 0, 0, 0x78, 0}, // CAEAmbienceTrackManager::StartTrackPlayback()
+    {"_ZN23CAECutsceneTrackManager13CheckForPauseEv", "", 0, 0, 0x74, 0}, // CAECutsceneTrackManager::CheckForPause()
+    {"_ZN23CAECutsceneTrackManager18StartTrackPlaybackEv", "", 0, 0, 0x74, 0}, // CAECutsceneTrackManager::StartTrackPlayback()
+    {"_ZN20CAERadioTrackManager24GetCurrentRadioStationIDEv", "", 1, 2, 0x3B0, 11}, // CAERadioTrackManager::GetCurrentRadioStationID()
+    {"_ZN20CAERadioTrackManager20IsVehicleRadioActiveEv", "", 1, 2, 0x3B0, 11}, // CAERadioTrackManager::IsVehicleRadioActive()
+    {"_ZN20CAERadioTrackManager22GetRadioStationNameKeyEaPc", "IT", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::GetRadioStationNameKey(signed char, char*)
+};
+const Entry kTable_radio_2[] = {
+    {"_ZN20CAERadioTrackManager22AddIdentIndexToHistoryEai", "II", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::AddIdentIndexToHistory(signed char, int)
+    {"_ZN20CAERadioTrackManager19GetRadioStationNameEa", "I", 6, 2, 0x3B0, 11}, // CAERadioTrackManager::GetRadioStationName(signed char)
+    {"_ZN20CAERadioTrackManager23AddAdvertIndexToHistoryEai", "II", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::AddAdvertIndexToHistory(signed char, int)
+    {"_ZN20CAERadioTrackManager25AddDJBanterIndexToHistoryEai", "II", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::AddDJBanterIndexToHistory(signed char, int)
+    {"_ZN20CAERadioTrackManager27AddMusicTrackIndexToHistoryEaa", "II", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::AddMusicTrackIndexToHistory(signed char, signed char)
+    {"_ZN20CAERadioTrackManager14SetBassSettingEaf", "IF", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::SetBassSetting(signed char, float)
+    {"_ZN20CAERadioTrackManager19SetBassEnhanceOnOffEh", "I", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::SetBassEnhanceOnOff(unsigned char)
+    {"_ZN20CAERadioTrackManager15ResetStatisticsEv", "", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::ResetStatistics()
+};
+const Entry kTable_radio_3[] = {
+    {"_ZN20CAERadioTrackManager11RetuneRadioEa", "I", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::RetuneRadio(signed char)
+    {"_ZN20CAERadioTrackManager21PlayRadioAnnouncementEj", "I", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::PlayRadioAnnouncement(unsigned int)
+    {"_ZN20CAERadioTrackManager18StartTrackPlaybackEv", "", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::StartTrackPlayback()
+    {"_ZN20CAERadioTrackManager13CheckForPauseEv", "", 0, 2, 0x3B0, 11}, // CAERadioTrackManager::CheckForPause()
+};
+const Entry kTable_bank_1[] = {
+    {"_ZN16CAEMP3BankLoaderC1Ev", "", 0, 0, 0x90, 6}, // CAEMP3BankLoader::CAEMP3BankLoader()
+    {"_ZN16CAEMP3BankLoaderC2Ev", "", 0, 0, 0x90, 6}, // CAEMP3BankLoader::CAEMP3BankLoader()
+    {"_ZN16CAEMP3BankLoader17IsSoundBankLoadedEts", "II", 1, 0, 0x90, 5}, // CAEMP3BankLoader::IsSoundBankLoaded(unsigned short, short)
+    {"_ZN16CAEMP3BankLoader25GetSoundBankLoadingStatusEts", "II", 1, 0, 0x90, 5}, // CAEMP3BankLoader::GetSoundBankLoadingStatus(unsigned short, short)
+    {"_ZN16CAEMP3BankLoader13IsSoundLoadedEtts", "III", 1, 0, 0x90, 5}, // CAEMP3BankLoader::IsSoundLoaded(unsigned short, unsigned short, short)
+    {"_ZN16CAEMP3BankLoader16GetSoundHeadroomEts", "II", 5, 0, 0x90, 5}, // CAEMP3BankLoader::GetSoundHeadroom(unsigned short, short)
+    {"_ZN16CAEMP3BankLoader13GetLoopOffsetEts", "II", 4, 0, 0x90, 5}, // CAEMP3BankLoader::GetLoopOffset(unsigned short, short)
+    {"_ZN16CAEMP3BankLoader21GetSoundLoadingStatusEtts", "III", 1, 0, 0x90, 5}, // CAEMP3BankLoader::GetSoundLoadingStatus(unsigned short, unsigned short, short)
+};
+const Entry kTable_bank_2[] = {
+    {"_ZN16CAEMP3BankLoaderD1Ev", "", 0, 0, 0x90, 6}, // CAEMP3BankLoader::~CAEMP3BankLoader()
+    {"_ZN16CAEMP3BankLoaderD2Ev", "", 0, 0, 0x90, 6}, // CAEMP3BankLoader::~CAEMP3BankLoader()
+    {"_ZN16CAEMP3BankLoader21UpdateVirtualChannelsEP23tVirtualChannelSettingsPsS2_", "BOO", 0, 0, 0x90, 5}, // CAEMP3BankLoader::UpdateVirtualChannels(tVirtualChannelSettings*, short*, short*)
+    {"_ZN16CAEMP3BankLoader13LoadSoundBankEts", "II", 0, 0, 0x90, 6}, // CAEMP3BankLoader::LoadSoundBank(unsigned short, short)
+    {"_ZN13CAEMP3DecoderC1EP13CAEDataStreamb", "DI", 0, 8, 0xC0, 7}, // CAEMP3Decoder::CAEMP3Decoder(CAEDataStream*, bool)
+    {"_ZN13CAEMP3DecoderC2EP13CAEDataStreamb", "DI", 0, 8, 0xC0, 7}, // CAEMP3Decoder::CAEMP3Decoder(CAEDataStream*, bool)
+    {"_ZN13CAEMP3DecoderD1Ev", "", 0, 0, 0xC0, 7}, // CAEMP3Decoder::~CAEMP3Decoder()
+    {"_ZN13CAEMP3DecoderD2Ev", "", 0, 0, 0xC0, 7}, // CAEMP3Decoder::~CAEMP3Decoder()
+};
+const Entry kTable_bank_3[] = {
+    {"_ZN13CAEMP3Decoder11GetStreamIDEv", "", 4, 0, 0xC0, 7}, // CAEMP3Decoder::GetStreamID()
+    {"_ZN13CAEMP3Decoder9SetCursorEm", "I", 0, 0, 0xC0, 7}, // CAEMP3Decoder::SetCursor(unsigned long)
+    {"_ZN19CAEStreamingDecoder9GetHeaderEv", "", 6, 0, 0x50, 13}, // CAEStreamingDecoder::GetHeader()
+    {"_Z14SwapEndiannessI12tTrackLookupEvPT_", "O", 0, 1, 0x140, 0}, // void SwapEndianness<tTrackLookup>(tTrackLookup*)
+    {"_Z13IsPostLoadingv", "", 1, 1, 0x140, 0}, // IsPostLoading()
+    {"_Z12ReplaceTrackiPi", "IO", 1, 1, 0x140, 0}, // ReplaceTrack(int, int*)
+    {"_ZN14CAEWaveDecoder11GetStreamIDEv", "", 4, 0, 0x90, 7}, // CAEWaveDecoder::GetStreamID()
+    {"_ZN14CAEWaveDecoder19GetStreamPlayTimeMsEv", "", 8, 0, 0x90, 7}, // CAEWaveDecoder::GetStreamPlayTimeMs()
+};
+const Entry kTable_bank_4[] = {
+    {"_ZN14CAEWaveDecoder9SetCursorEm", "I", 0, 0, 0x90, 7}, // CAEWaveDecoder::SetCursor(unsigned long)
+};
+const Entry kTable_channel_1[] = {
+    {"_ZN9OALSource9GetVolumeEv", "", 5, 0, 0x80, 9}, // OALSource::GetVolume()
+    {"_ZN9OALSourceD1Ev", "", 0, 0, 0x80, 9}, // OALSource::~OALSource()
+    {"_ZN9OALSourceD2Ev", "", 0, 0, 0x80, 9}, // OALSource::~OALSource()
+    {"_ZN9OALSource9SetBufferEP9OALBuffer", "U", 0, 0, 0x80, 9}, // OALSource::SetBuffer(OALBuffer*)
+    {"_ZN15CAEAudioChannelD1Ev", "", 0, 0, 0x78, 12}, // CAEAudioChannel::~CAEAudioChannel()
+    {"_ZN15CAEAudioChannelD2Ev", "", 0, 0, 0x78, 12}, // CAEAudioChannel::~CAEAudioChannel()
+    {"_ZN15CAEAudioChannel20ConvertFromMsToBytesEj", "I", 4, 0, 0x78, 12}, // CAEAudioChannel::ConvertFromMsToBytes(unsigned int)
+    {"_ZN15CAEAudioChannel20ConvertFromBytesToMSEj", "I", 2, 0, 0x78, 12}, // CAEAudioChannel::ConvertFromBytesToMS(unsigned int)
+};
+const Entry kTable_channel_2[] = {
+    {"_ZN15CAEAudioChannel15IsBufferPlayingEv", "", 1, 0, 0x78, 12}, // CAEAudioChannel::IsBufferPlaying()
+    {"_ZN15CAEAudioChannel26GetCurrentPlaybackPositionEv", "", 4, 0, 0x78, 12}, // CAEAudioChannel::GetCurrentPlaybackPosition()
+    {"_ZN15CAEAudioChannel11SetPositionEP7CVector", "W", 0, 0, 0x78, 12}, // CAEAudioChannel::SetPosition(CVector*)
+    {"_ZN15CAEAudioChannel12SetFrequencyEj", "I", 0, 0, 0x78, 12}, // CAEAudioChannel::SetFrequency(unsigned int)
+    {"_ZN15CAEAudioChannel9SetVolumeEf", "F", 0, 0, 0x78, 12}, // CAEAudioChannel::SetVolume(float)
+    {"_ZN15CAEAudioChannel25SetFrequencyScalingFactorEf", "F", 0, 0, 0x78, 12}, // CAEAudioChannel::SetFrequencyScalingFactor(float)
+    {"_ZN19CAESmoothFadeThread10InitialiseEv", "", 1, 0, 0xA60, 0}, // CAESmoothFadeThread::Initialise()
+    {"_ZN16CAEStaticChannel9GetLengthEv", "", 8, 0, 0xA8, 12}, // CAEStaticChannel::GetLength()
+};
+const Entry kTable_channel_3[] = {
+    {"_ZN16CAEStaticChannel11GetPlayTimeEv", "", 8, 0, 0xA8, 12}, // CAEStaticChannel::GetPlayTime()
+    {"_ZN16CAEStaticChannel14IsSoundPlayingEv", "", 1, 0, 0xA8, 12}, // CAEStaticChannel::IsSoundPlaying()
+    {"_ZN16CAEStaticChannel4StopEv", "", 0, 0, 0xA8, 12}, // CAEStaticChannel::Stop()
+    {"_ZN16CAEStaticChannel13SynchPlaybackEv", "", 0, 0, 0xA8, 12}, // CAEStaticChannel::SynchPlayback()
+    {"_ZN16CAEStaticChannel7ServiceEv", "", 0, 0, 0xA8, 12}, // CAEStaticChannel::Service()
+    {"_ZN19CAEStreamingChannel9GetLengthEv", "", 8, 0, 0x240D0, 12}, // CAEStreamingChannel::GetLength()
+    {"_ZN19CAEStreamingChannel16GetActiveTrackIDEv", "", 4, 0, 0x240D0, 12}, // CAEStreamingChannel::GetActiveTrackID()
+    {"_ZN19CAEStreamingChannel17GetPlayingTrackIDEv", "", 4, 0, 0x240D0, 12}, // CAEStreamingChannel::GetPlayingTrackID()
+};
+const Entry kTable_channel_4[] = {
+    {"_ZN19CAEStreamingChannelD1Ev", "", 0, 0, 0x240D0, 12}, // CAEStreamingChannel::~CAEStreamingChannel()
+    {"_ZN19CAEStreamingChannelD2Ev", "", 0, 0, 0x240D0, 12}, // CAEStreamingChannel::~CAEStreamingChannel()
+    {"_ZN19CAEStreamingChannel11GetPlayTimeEv", "", 8, 0, 0x240D0, 12}, // CAEStreamingChannel::GetPlayTime()
+    {"_ZN19CAEStreamingChannel4StopEv", "", 0, 0, 0x240D0, 12}, // CAEStreamingChannel::Stop()
+    {"_ZN19CAEStreamingChannel4StopEb", "I", 0, 0, 0x240D0, 12}, // CAEStreamingChannel::Stop(bool)
+    {"_ZN19CAEStreamingChannel13SetNextStreamEP19CAEStreamingDecoder", "D", 4, 0, 0x240D0, 12}, // CAEStreamingChannel::SetNextStream(CAEStreamingDecoder*)
+    {"_ZN19CAEStreamingChannel8SetReadyEv", "", 0, 0, 0x240D0, 12}, // CAEStreamingChannel::SetReady()
+    {"_ZN19CAEStreamingChannel14UpdatePlayTimeEv", "", 8, 0, 0x240D0, 12}, // CAEStreamingChannel::UpdatePlayTime()
+};
+const Entry kTable_channel_5[] = {
+    {"_ZN15CAEStreamThreadD1Ev", "", 0, 0, 0x98, 10}, // CAEStreamThread::~CAEStreamThread()
+    {"_ZN15CAEStreamThreadD2Ev", "", 0, 0, 0x98, 10}, // CAEStreamThread::~CAEStreamThread()
+    {"_ZN15CAEStreamThread16GetTrackPlayTimeEv", "", 8, 0, 0x98, 10}, // CAEStreamThread::GetTrackPlayTime()
+    {"_ZN15CAEStreamThread5PauseEv", "", 0, 0, 0x98, 10}, // CAEStreamThread::Pause()
+    {"_ZN15CAEStreamThread6ResumeEv", "", 0, 0, 0x98, 10}, // CAEStreamThread::Resume()
+    {"_ZN11CAudioZones4InitEv", "", 0, 1, 0x100, 0}, // CAudioZones::Init()
+    {"_ZN11CAudioZones15SwitchAudioZoneEPcb", "TI", 0, 1, 0x100, 0}, // CAudioZones::SwitchAudioZone(char*, bool)
+};
+
+} // namespace
+
+DT_TEST(audio15, wave15_audio_engine_1,
+        "_ZN12CAudioEngine19IsLoadingTuneActiveEv",
+        "_ZN12CAudioEngine23IsRadioRetuneInProgressEv",
+        "_ZN12CAudioEngine28IsMissionAudioSampleFinishedEh",
+        "_ZN12CAudioEngine19EnablePoliceScannerEv",
+        "_ZN12CAudioEngine28GetMissionAudioLoadingStatusEh",
+        "_ZN12CAudioEngine20GetMissionAudioEventEh",
+        "_ZN12CAudioEngine23GetMissionAudioPositionEh",
+        "_ZN12CAudioEngine20DisablePoliceScannerEhh") {
+    runTable(c, kTable_engine_1);
+}
+
+DT_TEST(audio15, wave15_audio_engine_2,
+        "_ZN12CAudioEngine23SetMissionAudioPositionEhR7CVector",
+        "_ZN12CAudioEngine13StopBeatTrackEv",
+        "_ZN12CAudioEngine17StopPoliceScannerEh",
+        "_ZN12CAudioEngine19PreloadMissionAudioEhi",
+        "_ZN12CAudioEngine17ClearMissionAudioEh",
+        "_ZN12CAudioEngine23AttachMissionAudioToPedEhP4CPed",
+        "_ZN12CAudioEngine26AttachMissionAudioToObjectEhP7CObject",
+        "_ZN12CAudioEngine28AttachMissionAudioToPhysicalEhP9CPhysical") {
+    runTable(c, kTable_engine_2);
+}
+
+DT_TEST(audio15, wave15_audio_engine_3,
+        "_ZN12CAudioEngine10SayPedlessEisP7CEntityjfhhh",
+        "_ZN12CAudioEngine20IsVehicleRadioActiveEv",
+        "_ZN12CAudioEngine9IsRadioOnEv",
+        "_ZN12CAudioEngine21IsAmbienceTrackActiveEv",
+        "_ZN12CAudioEngine21IsCutsceneTrackActiveEv",
+        "_ZN12CAudioEngine21IsAmbienceRadioActiveEv",
+        "_ZN12CAudioEngine21DisableEffectsLoadingEv",
+        "_ZN12CAudioEngine20EnableEffectsLoadingEv") {
+    runTable(c, kTable_engine_3);
+}
+
+DT_TEST(audio15, wave15_audio_engine_4,
+        "_ZN12CAudioEngine18GetBeatTrackStatusEv",
+        "_ZN12CAudioEngine25HasRadioRetuneJustStartedEv",
+        "_ZN12CAudioEngine19GetRadioStationNameEa",
+        "_ZN12CAudioEngine22GetRadioStationNameKeyEaPc",
+        "_ZN12CAudioEngine26GetRadioStationListenTimesEv",
+        "_ZN12CAudioEngine24GetCurrentRadioStationIDEv",
+        "_ZN12CAudioEngine22GetCutsceneTrackStatusEv",
+        "_ZN12CAudioEngine17IsBeatInfoPresentEv") {
+    runTable(c, kTable_engine_4);
+}
+
+DT_TEST(audio15, wave15_audio_engine_5,
+        "_ZN12CAudioEngine15ResetStatisticsEv",
+        "_ZN12CAudioEngine11GetBeatInfoEv",
+        "_ZN12CAudioEngine26SetMusicFaderScalingFactorEf",
+        "_ZN12CAudioEngine28SetEffectsFaderScalingFactorEf",
+        "_ZN12CAudioEngine30SetNonStreamFaderScalingFactorEf",
+        "_ZN12CAudioEngine27SetStreamFaderScalingFactorEf",
+        "_ZN12CAudioEngine23SetRadioAutoRetuneOnOffEh",
+        "_ZN12CAudioEngine19SetBassEnhanceOnOffEh") {
+    runTable(c, kTable_engine_5);
+}
+
+DT_TEST(audio15, wave15_audio_engine_6,
+        "_ZN12CAudioEngine19SetRadioBassSettingEa",
+        "_ZN12CAudioEngine20SetMusicMasterVolumeEa",
+        "_ZN12CAudioEngine22SetEffectsMasterVolumeEa",
+        "_ZN12CAudioEngine9StopRadioEP21tVehicleAudioSettingsh",
+        "_ZN12CAudioEngine24InitialiseRadioStationIDEa",
+        "_ZN12CAudioEngine14PauseBeatTrackEh",
+        "_ZN12CAudioEngine14PauseAllSoundsEv",
+        "_ZN12CAudioEngine15ResumeAllSoundsEv") {
+    runTable(c, kTable_engine_6);
+}
+
+DT_TEST(audio15, wave15_audio_engine_7,
+        "_ZN12CAudioEngine7RestartEv",
+        "_ZN12CAudioEngine24ReportFrontendAudioEventEiff",
+        "_ZN12CAudioEngine15ReportBulletHitEP7CEntityhR7CVectorf",
+        "_ZN12CAudioEngine23ReportObjectDestructionEP7CEntity") {
+    runTable(c, kTable_engine_7);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_1,
+        "_ZN21CAEVehicleAudioEntity17EnableHelicoptorsEv",
+        "_ZN21CAEVehicleAudioEntity18DisableHelicoptorsEv",
+        "_ZN21CAEVehicleAudioEntity20GetFlyingMetalVolumeEP9CPhysical",
+        "_ZN21CAEVehicleAudioEntity23GetAircraftNearPositionEv",
+        "_ZN21CAEVehicleAudioEntity16GetAccelAndBrakeER14cVehicleParams",
+        "_ZN21CAEVehicleAudioEntity32GetVehicleNonDriveWheelSkidValueEP8CVehicleiP13cTransmissionf",
+        "_ZN21CAEVehicleAudioEntity20StoppedUsingBankSlotEs",
+        "_ZN21CAEVehicleAudioEntity22StopGenericEngineSoundEs") {
+    runTable(c, kTable_vehicle_1);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_2,
+        "_ZN21CAEVehicleAudioEntity43StaticGetPlayerVehicleAudioSettingsForRadioEv",
+        "_ZN21CAEVehicleAudioEntity7CopHeliEv",
+        "_ZN21CAEVehicleAudioEntity29GetVehicleDriveWheelSkidValueEP8CVehicleifP13cTransmissionf",
+        "_ZN21CAEVehicleAudioEntity27DoesBankSlotContainThisBankEss",
+        "_ZN21CAEVehicleAudioEntity21IsAccInhibitedForTimeEv",
+        "_ZN21CAEVehicleAudioEntity21IsCrzInhibitedForTimeEv",
+        "_ZN21CAEVehicleAudioEntity24GetFrequencyForDummyIdleEff",
+        "_ZN21CAEVehicleAudioEntity27GetBaseVolumeForBicycleTyreEf") {
+    runTable(c, kTable_vehicle_2);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_3,
+        "_ZN21CAEVehicleAudioEntity23GetFrequencyForDummyRevEff",
+        "_ZN21CAEVehicleAudioEntity14GetFreqForIdleEf",
+        "_ZN21CAEVehicleAudioEntity20GetVolumeForDummyRevEff",
+        "_ZN21CAEVehicleAudioEntity14IsAccInhibitedER14cVehicleParams",
+        "_ZN21CAEVehicleAudioEntity26GetVolForPlayerEngineSoundER14cVehicleParamss",
+        "_ZN21CAEVehicleAudioEntity21GetVolumeForDummyIdleEff",
+        "_ZN21CAEVehicleAudioEntity24UpdateVehicleEngineSoundEsff",
+        "_ZN21CAEVehicleAudioEntity17InhibitAccForTimeEj") {
+    runTable(c, kTable_vehicle_3);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4,
+        "_ZN21CAEVehicleAudioEntity17InhibitCrzForTimeEj",
+        "_ZN21CAEVehicleAudioEntity19UpdateGasPedalAudioEP8CVehiclei",
+        "_ZN21CAEVehicleAudioEntity12GetHornStateEPhR14cVehicleParams",
+        "_ZN21CAEVehicleAudioEntity24CancelVehicleEngineSoundEs",
+        "_ZN21CAEVehicleAudioEntity21TurnOnRadioForVehicleEv",
+        "_ZN21CAEVehicleAudioEntity22TurnOffRadioForVehicleEv",
+        "_ZN21CAEVehicleAudioEntity16StaticInitialiseEv",
+        "_ZN21CAEVehicleAudioEntity25UpdateGenericVehicleSoundEssssfff") {
+    runTable(c, kTable_vehicle_4);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5,
+        "_ZN21CAEVehicleAudioEntity28JustFinishedAccelerationLoopEv",
+        "_ZN21CAEVehicleAudioEntity32PlayerAboutToExitVehicleAsDriverEv",
+        "_ZN21CAEVehicleAudioEntity27GetFreqForPlayerEngineSoundER14cVehicleParamss",
+        "_ZN21CAEVehicleAudioEntity23StartVehicleEngineSoundEsff",
+        "_ZN21CAEVehicleAudioEntity16PlayReverseSoundEsff",
+        "_ZN21CAEVehicleAudioEntity18PlayRoadNoiseSoundEsff",
+        "_ZN21CAEVehicleAudioEntity17PlayFlatTyreSoundEsff",
+        "_ZN21CAEVehicleAudioEntity13PlaySkidSoundEsff") {
+    runTable(c, kTable_vehicle_5);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6,
+        "_ZN21CAEVehicleAudioEntity18ProcessReverseGearER14cVehicleParams",
+        "_ZN21CAEVehicleAudioEntity15ProcessDummyJetER14cVehicleParams",
+        "_ZN21CAEVehicleAudioEntity16UpdateTrainSoundEsssff",
+        "_ZN21CAEVehicleAudioEntity15UpdateBoatSoundEsssff",
+        "_ZN21CAEVehicleAudioEntity21ProcessSpecialVehicleER14cVehicleParams",
+        "_ZN21CAEVehicleAudioEntity20ProcessPlayerCombineER14cVehicleParams",
+        "_ZN21CAEVehicleAudioEntity26ProcessBoatMovingOverWaterER14cVehicleParams") {
+    runTable(c, kTable_vehicle_6);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_1,
+        "_ZN23CAEPedSpeechAudioEntity19IsGlobalContextPainEs",
+        "_ZN23CAEPedSpeechAudioEntity22CanPedHoldConversationEv",
+        "_ZN23CAEPedSpeechAudioEntity38IsGlobalContextImportantForInteruptingEs",
+        "_ZN23CAEPedSpeechAudioEntity18EnableAllPedSpeechEv",
+        "_ZN23CAEPedSpeechAudioEntity19DisableAllPedSpeechEv",
+        "_ZN23CAEPedSpeechAudioEntity16DisablePedSpeechEs",
+        "_ZN23CAEPedSpeechAudioEntity37IsGlobalContextImportantForWidescreenEs",
+        "_ZN23CAEPedSpeechAudioEntity36IsGlobalContextImportantForStreamingEs") {
+    runTable(c, kTable_pedspeech_1);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_2,
+        "_ZN23CAEPedSpeechAudioEntity15GetNextPlayTimeEs",
+        "_ZN23CAEPedSpeechAudioEntity15GetSexFromModelEi",
+        "_ZN23CAEPedSpeechAudioEntity13GetRepeatTimeEs",
+        "_ZN23CAEPedSpeechAudioEntity24GetSpecificSpeechContextEss",
+        "_ZN23CAEPedSpeechAudioEntity9TerminateEv",
+        "_ZN23CAEPedSpeechAudioEntity25GetNumSlotsPlayingContextEs",
+        "_ZN23CAEPedSpeechAudioEntity15GetAudioPedTypeEPc",
+        "_ZN23CAEPedSpeechAudioEntity28GetVoiceAndTypeForSpecialPedEj") {
+    runTable(c, kTable_pedspeech_2);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_3,
+        "_ZN23CAEPedSpeechAudioEntity21WillPedChatAboutTopicEs",
+        "_ZN23CAEPedSpeechAudioEntity35ReservePlayerConversationSpeechSlotEv",
+        "_ZN23CAEPedSpeechAudioEntity24GetVoiceAndTypeFromModelEi",
+        "_ZN23CAEPedSpeechAudioEntity33ReservePedConversationSpeechSlotsEv",
+        "_ZN23CAEPedSpeechAudioEntity9SetCJMoodEsjsss",
+        "_ZN23CAEPedSpeechAudioEntity22CanPedSayGlobalContextEs",
+        "_ZN23CAEPedSpeechAudioEntity25ReleasePlayerConversationEv",
+        "_ZN23CAEPedSpeechAudioEntity28GetSpeechContextVolumeOffsetEs") {
+    runTable(c, kTable_pedspeech_3);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_4,
+        "_ZN23CAEPedSpeechAudioEntity5ResetEv",
+        "_ZN23CAEPedSpeechAudioEntity10InitialiseEP7CEntity",
+        "_ZN23CAEPedSpeechAudioEntity15GetVoiceForMoodEs") {
+    runTable(c, kTable_pedspeech_4);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1,
+        "_ZN17CAEPedAudioEntity16StopJetPackSoundEv",
+        "_ZN17CAEPedAudioEntity9TerminateEv",
+        "_ZN17CAEPedAudioEntity14TurnOffJetPackEv",
+        "_ZN17CAEPedAudioEntity16StaticInitialiseEv",
+        "_ZN17CAEPedAudioEntity13UpdateJetPackEff",
+        "_ZN17CAEPedAudioEntity13PlayShirtFlapEff",
+        "_ZN17CAEPedAudioEntity16UpdateParametersEP8CAESounds",
+        "_ZN17CAEPedAudioEntity14HandlePedSwingEiij") {
+    runTable(c, kTable_ped_1);
+}
+
+DT_TEST(audio15, wave15_audio_ped_2,
+        "_ZN17CAEPedAudioEntity13TurnOnJetPackEv",
+        "_ZN17CAEPedAudioEntity7ServiceEv",
+        "_ZN17CAEPedAudioEntity18HandleLandingEventEi",
+        "_ZN17CAEPedAudioEntity16HandleSwimSplashEi",
+        "_ZN17CAEPedAudioEntity16HandleSkateEventEiff") {
+    runTable(c, kTable_ped_2);
+}
+
+DT_TEST(audio15, wave15_audio_collision_1,
+        "_ZN23CAECollisionAudioEntity30GetSurfaceHardnessVolumeOffsetEh",
+        "_ZN23CAECollisionAudioEntity5ResetEv",
+        "_ZN23CAECollisionAudioEntity23AddCollisionSoundToListEP7CEntityS1_hhP8CAESoundi",
+        "_ZN23CAECollisionAudioEntity10InitialiseEv",
+        "_ZN23CAECollisionAudioEntity21InitialisePostLoadingEv",
+        "_ZN23CAECollisionAudioEntity16UpdateParametersEP8CAESounds",
+        "_ZN23CAECollisionAudioEntity15ReportBulletHitEP7CEntityhR7CVectorf",
+        "_ZN23CAECollisionAudioEntity7ServiceEv") {
+    runTable(c, kTable_collision_1);
+}
+
+DT_TEST(audio15, wave15_audio_collision_2,
+        "_ZN23CAECollisionAudioEntity22ChooseCollisionSoundIDEh",
+        "_ZN23CAECollisionAudioEntity27UpdateLoopingCollisionSoundEP8CAESoundP7CEntityS3_hhfR7CVectorh",
+        "_ZN23CAECollisionAudioEntity17ReportWaterSplashE7CVectorf",
+        "_ZN23CAECollisionAudioEntity25ReportGlassCollisionEventEiR7CVectorj",
+        "_ZN23CAECollisionAudioEntity17ReportWaterSplashEP9CPhysicalfh") {
+    runTable(c, kTable_collision_2);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1,
+        "_ZN20CAEWeaponAudioEntity27StopFlameThrowerIdleGasLoopEv",
+        "_ZN20CAEWeaponAudioEntity9TerminateEv",
+        "_ZN20CAEWeaponAudioEntity5ResetEv",
+        "_ZN20CAEWeaponAudioEntity10InitialiseEv",
+        "_ZN20CAEWeaponAudioEntity27PlayFlameThrowerIdleGasLoopEP9CPhysical",
+        "_ZN20CAEWeaponAudioEntity12WeaponReloadE11eWeaponTypeP9CPhysicali",
+        "_ZN20CAEWeaponAudioEntity15PlayCameraSoundEP9CPhysicalif",
+        "_ZN20CAEWeaponAudioEntity19PlayWeaponLoopSoundEP9CPhysicalsiffi") {
+    runTable(c, kTable_weapon_1);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_2,
+        "_ZN20CAEWeaponAudioEntity17ReportStealthKillE11eWeaponTypeP9CPhysicali",
+        "_ZN20CAEWeaponAudioEntity20PlayMiniGunStopSoundEP9CPhysical",
+        "_ZN20CAEWeaponAudioEntity21PlayChainsawStopSoundEP9CPhysical",
+        "_ZN20CAEWeaponAudioEntity21PlayMiniGunFireSoundsEP9CPhysicali",
+        "_ZN20CAEWeaponAudioEntity16UpdateParametersEP8CAESounds") {
+    runTable(c, kTable_weapon_2);
+}
+
+DT_TEST(audio15, wave15_audio_police_1,
+        "_ZN27CAEPoliceScannerAudioEntity13EnableScannerEv",
+        "_ZN27CAEPoliceScannerAudioEntity27CanWePlayNewScannerDialogueEv",
+        "_ZN27CAEPoliceScannerAudioEntityD1Ev",
+        "_ZN27CAEPoliceScannerAudioEntityD2Ev",
+        "_ZN27CAEPoliceScannerAudioEntity16StaticInitialiseEv",
+        "_ZN27CAEPoliceScannerAudioEntity28PopulateScannerDialogueListsEP12tScannerSlotS1_",
+        "_ZN27CAEPoliceScannerAudioEntity9PrepSlotsEv",
+        "_ZN27CAEPoliceScannerAudioEntity14DisableScannerEhh") {
+    runTable(c, kTable_police_1);
+}
+
+DT_TEST(audio15, wave15_audio_police_2,
+        "_ZN27CAEPoliceScannerAudioEntity30FinishedPlayingScannerDialogueEv",
+        "_ZN27CAEPoliceScannerAudioEntity11StopScannerEh",
+        "_ZN27CAEPoliceScannerAudioEntity5ResetEv",
+        "_ZN27CAEPoliceScannerAudioEntity16UpdateParametersEP8CAESounds") {
+    runTable(c, kTable_police_2);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1,
+        "_ZN18CAEDoorAudioEntity5ResetEv",
+        "_ZN18CAEDoorAudioEntity16StaticInitialiseEv",
+        "_ZN18CAEDoorAudioEntity16UpdateParametersEP8CAESounds",
+        "_ZN18CAEDoorAudioEntity13AddAudioEventEiP9CPhysical",
+        "_ZN18CAEDoorAudioEntity13AddAudioEventEiR7CVectorff",
+        "_ZN18CAEDoorAudioEntity13PlayDoorSoundEsiR7CVectorff",
+        "_ZN23CAEExplosionAudioEntity16UpdateParametersEP8CAESounds",
+        "_ZN23CAEExplosionAudioEntity16StaticInitialiseEv") {
+    runTable(c, kTable_entities_1);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2,
+        "_ZN23CAEExplosionAudioEntity13AddAudioEventEiR7CVectorf",
+        "_ZN18CAEFireAudioEntity9TerminateEv",
+        "_ZN18CAEFireAudioEntity16StaticInitialiseEv",
+        "_ZN18CAEFireAudioEntity13AddAudioEventEiR7CVector",
+        "_ZN18CAEFireAudioEntity16UpdateParametersEP8CAESounds",
+        "_ZN18CAEFireAudioEntity15PlayWaterSoundsEiR7CVector",
+        "_ZN18CAEFireAudioEntity14PlayFireSoundsEiR7CVector",
+        "_ZN22CAEFrontendAudioEntity22IsRadioTuneSoundActiveEv") {
+    runTable(c, kTable_entities_2);
+}
+
+DT_TEST(audio15, wave15_audio_entities_3,
+        "_ZN22CAEFrontendAudioEntity19IsLoadingTuneActiveEv",
+        "_ZN22CAEFrontendAudioEntity5ResetEv",
+        "_ZN22CAEFrontendAudioEntity9TerminateEv",
+        "_ZN22CAEFrontendAudioEntity16UpdateParametersEP8CAESounds",
+        "_ZN22CAEFrontendAudioEntity10InitialiseEv",
+        "_ZN26CAEGlobalWeaponAudioEntity18PickAmbientGunFireERiR11eWeaponTypeS0_",
+        "_ZN26CAEGlobalWeaponAudioEntity13AddAudioEventEi11eWeaponTypeP9CPhysical",
+        "_ZN26CAEGlobalWeaponAudioEntity14ProjectileFireE11eWeaponTypeP9CPhysicali") {
+    runTable(c, kTable_entities_3);
+}
+
+DT_TEST(audio15, wave15_audio_entities_4,
+        "_ZN27CAEPedlessSpeechAudioEntity10InitialiseEv",
+        "_ZN27CAEPedlessSpeechAudioEntity9TerminateEv",
+        "_ZN27CAEPedlessSpeechAudioEntity17StopCurrentSpeechEv",
+        "_ZN27CAEPedlessSpeechAudioEntity16UpdateParametersEP8CAESounds",
+        "_ZN27CAEPedlessSpeechAudioEntity11AddSayEventEisP7CEntityjfhhh",
+        "_ZN27CAEPedlessSpeechAudioEntity15PlayLoadedSoundEv",
+        "_ZN23CAEPedWeaponAudioEntity9TerminateEv",
+        "_ZN23CAEPedWeaponAudioEntity10InitialiseEP7CEntity") {
+    runTable(c, kTable_entities_4);
+}
+
+DT_TEST(audio15, wave15_audio_entities_5,
+        "_ZN23CAEPedWeaponAudioEntity7ServiceEv",
+        "_ZN23CAEPedWeaponAudioEntity13AddAudioEventEi",
+        "_ZN22CAETwinLoopSoundEntity16GetEmittedVolumeEv",
+        "_ZN22CAETwinLoopSoundEntity16SetEmittedVolumeEf",
+        "_ZN22CAETwinLoopSoundEntity9StopSoundEv",
+        "_ZN22CAETwinLoopSoundEntity18StopSoundAndForgetEv",
+        "_ZN22CAETwinLoopSoundEntity10SwapSoundsEv",
+        "_ZN22CAETwinLoopSoundEntity23DoSoundsSwitchThisFrameEv") {
+    runTable(c, kTable_entities_5);
+}
+
+DT_TEST(audio15, wave15_audio_entities_6,
+        "_ZN22CAETwinLoopSoundEntity19UpdateTwinLoopSoundE7CVectorff",
+        "_ZN22CAETwinLoopSoundEntity16UpdateParametersEP8CAESounds",
+        "_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorfffft",
+        "_ZN25CAEWaterCannonAudioEntity9TerminateEv",
+        "_ZN25CAEWaterCannonAudioEntity15ClearSplashInfoEv",
+        "_ZN25CAEWaterCannonAudioEntity10InitialiseEP12CWaterCannon",
+        "_ZN25CAEWaterCannonAudioEntity29UpdateGenericWaterCannonSoundEhsssff7CVectorf",
+        "_ZN25CAEWaterCannonAudioEntity7ServiceEv") {
+    runTable(c, kTable_entities_6);
+}
+
+DT_TEST(audio15, wave15_audio_entities_7,
+        "_ZN21CAEWeatherAudioEntity11StaticResetEv",
+        "_ZN21CAEWeatherAudioEntity16StaticInitialiseEv",
+        "_ZN21CAEWeatherAudioEntity13AddAudioEventEi") {
+    runTable(c, kTable_entities_7);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1,
+        "_ZN8CAESound19GetRelativePositionEP7CVector",
+        "_ZN8CAESound39GetRelativePlaybackFrequencyWithDopplerEv",
+        "_ZN8CAESound9StopSoundEv",
+        "_ZN8CAESoundC1ERS_",
+        "_ZN8CAESoundC2ERS_",
+        "_ZN8CAESound18StopSoundAndForgetEv",
+        "_ZN8CAESound28UnregisterWithPhysicalEntityEv",
+        "_ZN8CAESound26RegisterWithPhysicalEntityEP7CEntity") {
+    runTable(c, kTable_sound_1);
+}
+
+DT_TEST(audio15, wave15_audio_sound_2,
+        "_ZN8CAESound15CalculateVolumeEv",
+        "_ZN8CAESound31GetSlowMoFrequencyScalingFactorEv",
+        "_ZN8CAESound16SoundHasFinishedEv",
+        "_ZN8CAESound18CalculateFrequencyEv",
+        "_ZN8CAESound10InitialiseEssP14CAEAudioEntity7CVectorffffhtfs",
+        "_ZN8CAESound16UpdateParametersEs",
+        "_ZN8CAESoundaSERS_",
+        "_ZN8CAESound12NewVPSLentryEv") {
+    runTable(c, kTable_sound_2);
+}
+
+DT_TEST(audio15, wave15_audio_soundmgr_1,
+        "_ZN15CAESoundManager5ResetEv",
+        "_ZN15CAESoundManager22CancelSoundsInBankSlotEsh",
+        "_ZN15CAESoundManager30CancelSoundsOwnedByAudioEntityEP14CAEAudioEntityh",
+        "_ZN15CAESoundManager43CancelSoundsOfThisEventPlayingForThisEntityEsP14CAEAudioEntity",
+        "_ZN15CAESoundManager54CancelSoundsOfThisEventPlayingForThisEntityAndPhysicalEsP14CAEAudioEntityP9CPhysical",
+        "_ZN15CAESoundManager26AreSoundsPlayingInBankSlotEs",
+        "_ZN15CAESoundManager40AreSoundsOfThisEventPlayingForThisEntityEsP14CAEAudioEntity",
+        "_ZN15CAESoundManager51AreSoundsOfThisEventPlayingForThisEntityAndPhysicalEsP14CAEAudioEntityP9CPhysical") {
+    runTable(c, kTable_soundmgr_1);
+}
+
+DT_TEST(audio15, wave15_audio_soundmgr_2,
+        "_ZN15CAESoundManager9TerminateEv",
+        "_ZN15CAESoundManager15RequestNewSoundEP8CAESound") {
+    runTable(c, kTable_soundmgr_2);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1,
+        "_ZN16CAEAudioHardware17IsSoundBankLoadedEts",
+        "_ZN16CAEAudioHardware13IsSoundLoadedEtts",
+        "_ZN16CAEAudioHardware25GetSoundBankLoadingStatusEts",
+        "_ZN16CAEAudioHardware16GetSoundHeadroomEts",
+        "_ZN16CAEAudioHardware21GetSoundLoadingStatusEtts",
+        "_ZN16CAEAudioHardware16GetTrackPlayTimeEv",
+        "_ZN16CAEAudioHardware16GetActiveTrackIDEv",
+        "_ZN16CAEAudioHardware17GetPlayingTrackIDEv") {
+    runTable(c, kTable_hardware_1);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_2,
+        "_ZN16CAEAudioHardware13DisableBassEqEv",
+        "_ZN16CAEAudioHardware29GetVirtualChannelSoundLengthsEPs",
+        "_ZN16CAEAudioHardware36GetVirtualChannelSoundLoopStartTimesEPs",
+        "_ZN16CAEAudioHardware12EnableBassEqEv",
+        "_ZN16CAEAudioHardware16GetTrackLengthMsEv",
+        "_ZN16CAEAudioHardware7SetHRTFEi",
+        "_ZN16CAEAudioHardware14SetBassSettingEaf",
+        "_ZN16CAEAudioHardware9StopTrackEv") {
+    runTable(c, kTable_hardware_2);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_3,
+        "_ZN16CAEAudioHardware18SetChannelPositionEstP7CVectorh",
+        "_ZN16CAEAudioHardware19GetChannelPlayTimesEsPs",
+        "_ZN16CAEAudioHardware9StopSoundEst",
+        "_ZN16CAEAudioHardware11PauseOpenALEi",
+        "_ZN16CAEAudioHardware15ResumeAllSoundsEv",
+        "_ZN16CAEAudioHardware16AllocateChannelsEt") {
+    runTable(c, kTable_hardware_3);
+}
+
+DT_TEST(audio15, wave15_audio_radio_1,
+        "_ZN23CAEAmbienceTrackManager31StopSpecialMissionAmbienceTrackEv",
+        "_ZN23CAEAmbienceTrackManager13CheckForPauseEv",
+        "_ZN23CAEAmbienceTrackManager18StartTrackPlaybackEv",
+        "_ZN23CAECutsceneTrackManager13CheckForPauseEv",
+        "_ZN23CAECutsceneTrackManager18StartTrackPlaybackEv",
+        "_ZN20CAERadioTrackManager24GetCurrentRadioStationIDEv",
+        "_ZN20CAERadioTrackManager20IsVehicleRadioActiveEv",
+        "_ZN20CAERadioTrackManager22GetRadioStationNameKeyEaPc") {
+    runTable(c, kTable_radio_1);
+}
+
+DT_TEST(audio15, wave15_audio_radio_2,
+        "_ZN20CAERadioTrackManager22AddIdentIndexToHistoryEai",
+        "_ZN20CAERadioTrackManager19GetRadioStationNameEa",
+        "_ZN20CAERadioTrackManager23AddAdvertIndexToHistoryEai",
+        "_ZN20CAERadioTrackManager25AddDJBanterIndexToHistoryEai",
+        "_ZN20CAERadioTrackManager27AddMusicTrackIndexToHistoryEaa",
+        "_ZN20CAERadioTrackManager14SetBassSettingEaf",
+        "_ZN20CAERadioTrackManager19SetBassEnhanceOnOffEh",
+        "_ZN20CAERadioTrackManager15ResetStatisticsEv") {
+    runTable(c, kTable_radio_2);
+}
+
+DT_TEST(audio15, wave15_audio_radio_3,
+        "_ZN20CAERadioTrackManager11RetuneRadioEa",
+        "_ZN20CAERadioTrackManager21PlayRadioAnnouncementEj",
+        "_ZN20CAERadioTrackManager18StartTrackPlaybackEv",
+        "_ZN20CAERadioTrackManager13CheckForPauseEv") {
+    runTable(c, kTable_radio_3);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1,
+        "_ZN16CAEMP3BankLoaderC1Ev",
+        "_ZN16CAEMP3BankLoaderC2Ev",
+        "_ZN16CAEMP3BankLoader17IsSoundBankLoadedEts",
+        "_ZN16CAEMP3BankLoader25GetSoundBankLoadingStatusEts",
+        "_ZN16CAEMP3BankLoader13IsSoundLoadedEtts",
+        "_ZN16CAEMP3BankLoader16GetSoundHeadroomEts",
+        "_ZN16CAEMP3BankLoader13GetLoopOffsetEts",
+        "_ZN16CAEMP3BankLoader21GetSoundLoadingStatusEtts") {
+    runTable(c, kTable_bank_1);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2,
+        "_ZN16CAEMP3BankLoaderD1Ev",
+        "_ZN16CAEMP3BankLoaderD2Ev",
+        "_ZN16CAEMP3BankLoader21UpdateVirtualChannelsEP23tVirtualChannelSettingsPsS2_",
+        "_ZN16CAEMP3BankLoader13LoadSoundBankEts",
+        "_ZN13CAEMP3DecoderC1EP13CAEDataStreamb",
+        "_ZN13CAEMP3DecoderC2EP13CAEDataStreamb",
+        "_ZN13CAEMP3DecoderD1Ev",
+        "_ZN13CAEMP3DecoderD2Ev") {
+    runTable(c, kTable_bank_2);
+}
+
+DT_TEST(audio15, wave15_audio_bank_3,
+        "_ZN13CAEMP3Decoder11GetStreamIDEv",
+        "_ZN13CAEMP3Decoder9SetCursorEm",
+        "_ZN19CAEStreamingDecoder9GetHeaderEv",
+        "_Z14SwapEndiannessI12tTrackLookupEvPT_",
+        "_Z13IsPostLoadingv",
+        "_Z12ReplaceTrackiPi",
+        "_ZN14CAEWaveDecoder11GetStreamIDEv",
+        "_ZN14CAEWaveDecoder19GetStreamPlayTimeMsEv") {
+    runTable(c, kTable_bank_3);
+}
+
+DT_TEST(audio15, wave15_audio_bank_4,
+        "_ZN14CAEWaveDecoder9SetCursorEm") {
+    runTable(c, kTable_bank_4);
+}
+
+DT_TEST(audio15, wave15_audio_channel_1,
+        "_ZN9OALSource9GetVolumeEv",
+        "_ZN9OALSourceD1Ev",
+        "_ZN9OALSourceD2Ev",
+        "_ZN9OALSource9SetBufferEP9OALBuffer",
+        "_ZN15CAEAudioChannelD1Ev",
+        "_ZN15CAEAudioChannelD2Ev",
+        "_ZN15CAEAudioChannel20ConvertFromMsToBytesEj",
+        "_ZN15CAEAudioChannel20ConvertFromBytesToMSEj") {
+    runTable(c, kTable_channel_1);
+}
+
+DT_TEST(audio15, wave15_audio_channel_2,
+        "_ZN15CAEAudioChannel15IsBufferPlayingEv",
+        "_ZN15CAEAudioChannel26GetCurrentPlaybackPositionEv",
+        "_ZN15CAEAudioChannel11SetPositionEP7CVector",
+        "_ZN15CAEAudioChannel12SetFrequencyEj",
+        "_ZN15CAEAudioChannel9SetVolumeEf",
+        "_ZN15CAEAudioChannel25SetFrequencyScalingFactorEf",
+        "_ZN19CAESmoothFadeThread10InitialiseEv",
+        "_ZN16CAEStaticChannel9GetLengthEv") {
+    runTable(c, kTable_channel_2);
+}
+
+DT_TEST(audio15, wave15_audio_channel_3,
+        "_ZN16CAEStaticChannel11GetPlayTimeEv",
+        "_ZN16CAEStaticChannel14IsSoundPlayingEv",
+        "_ZN16CAEStaticChannel4StopEv",
+        "_ZN16CAEStaticChannel13SynchPlaybackEv",
+        "_ZN16CAEStaticChannel7ServiceEv",
+        "_ZN19CAEStreamingChannel9GetLengthEv",
+        "_ZN19CAEStreamingChannel16GetActiveTrackIDEv",
+        "_ZN19CAEStreamingChannel17GetPlayingTrackIDEv") {
+    runTable(c, kTable_channel_3);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4,
+        "_ZN19CAEStreamingChannelD1Ev",
+        "_ZN19CAEStreamingChannelD2Ev",
+        "_ZN19CAEStreamingChannel11GetPlayTimeEv",
+        "_ZN19CAEStreamingChannel4StopEv",
+        "_ZN19CAEStreamingChannel4StopEb",
+        "_ZN19CAEStreamingChannel13SetNextStreamEP19CAEStreamingDecoder",
+        "_ZN19CAEStreamingChannel8SetReadyEv",
+        "_ZN19CAEStreamingChannel14UpdatePlayTimeEv") {
+    runTable(c, kTable_channel_4);
+}
+
+DT_TEST(audio15, wave15_audio_channel_5,
+        "_ZN15CAEStreamThreadD1Ev",
+        "_ZN15CAEStreamThreadD2Ev",
+        "_ZN15CAEStreamThread16GetTrackPlayTimeEv",
+        "_ZN15CAEStreamThread5PauseEv",
+        "_ZN15CAEStreamThread6ResumeEv",
+        "_ZN11CAudioZones4InitEv",
+        "_ZN11CAudioZones15SwitchAudioZoneEPcb") {
+    runTable(c, kTable_channel_5);
+}

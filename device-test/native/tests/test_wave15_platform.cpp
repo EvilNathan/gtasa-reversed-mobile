@@ -1,0 +1,1712 @@
+// Differential A/B wave 15: Platform/Input + OSWrapper remainder.
+//
+// Ledger accounting at HEAD 509dabf (verified 9,510/18,265):
+// subsystem Platform/Input has 991 symbols, 442 verified and
+// 569 named in existing DT_TEST lists (working tree incl.
+// wave 14 + in-flight wave15 core/hud/lib/rw/anim/save; the
+// save slice took CScriptsForBrains/CMissionCleanup/
+// CStreamedScripts first, so they are not repeated here);
+// 422 are `reversed` with no DT_TEST coverage. This file adds
+// direct A/B calls for 308 symbols in 39 cases of <=8:
+// 253 from Platform/Input, 53 Library/CRT OSWrapper/HID and
+// 2 Game/Other HID-template free helpers. Families: CHID/
+// CHIDJoystick/CHIDKeyboard (+FindUVs variants) input state,
+// CPathFind/CPedPath path nodes, CPickups/CPickup, CShopping
+// (non-file), CGarage/CGarages, CConversations family,
+// CGangWars, CEntryExit(+Manager), CGameLogic,
+// CStuntJumpManager, CRoadBlocks, CSetPiece(s),
+// CVehicleRecording, CCarAI/CAutoPilot, CDarkel, CRemote,
+// CPhoneInfo, CBoundBox/CTagManager/CStuckCarCheck,
+// Control free helpers (cheat slot handlers, teleport/angled
+// area/aspect/stat helpers, phone callbacks) and the
+// OSWrapper subset whose bodies need no JNIEnv and no live
+// file (gamepad/keyboard/touch state tables, accelerometer
+// state, paused/multiplayer flags, empty screen/pointer
+// setters, thread value/sleep/stack-size, mutex/semaphore
+// create, LIB_InputEvent/Update, LockStorage, sign-in state
+// callbacks, NVEvent unhandled/platform-handle, log output).
+//
+// NOT covered here, honestly (stay `reversed`):
+//  - The live-state Platform/Input bulk left for later waves:
+//    CCarCtrl (88, car generation/AI steering), CRunningScript
+//    (48) + CTheScripts (42) script interpreter, CCheat (43)
+//    spawn/give cheats. Those need a live player/vehicle/
+//    script state, not this empty-state fixture.
+//  - JNI without env: every Java_*/_JNIEnv/_jobject entry and
+//    the OSWrapper bodies that call NVThreadGetCurrentJNIEnv/
+//    CallIntMethod behind a plain signature (AND_GamepadUpdate,
+//    WarGamepad_Get*, OS_GamepadIsConnected/Button/Axis/
+//    Touchpad, OS_KeyboardIsSoftVisible, AND_SystemInitialize,
+//    OS_LanguageUserSelected, NVEventGetOrientation,
+//    AND_ThreadOnMain -- null-deref by design without thread
+//    data), plus billing/http/movie/service/screen-swap and
+//    game-service JNI surfaces. No fake JNIEnv is fabricated:
+//    a fabricated env would measure the fixture, not the code.
+//  - Live file: OS_File*/NvF*/NvAPK*/ZIPFile/APKFile,
+//    CPathFind::LoadPathFindData (both overloads),
+//    CVehicleRecording::Load(RwStream*), CStreamedScripts::
+//    LoadStreamedScript/ReadStreamedScriptData, CShopping
+//    LoadPrices/LoadShop/LoadStats/FindSection/GetNextSection
+//    (file-handle section parser), LoadMissionScript,
+//    OS_ApplicationInitialize/Startup/Tick (app lifecycle).
+//    RegisterRecordingFile IS included: body only sscanf's the
+//    name and appends to StreamingArray, no file is opened.
+//  - 13 CHID-family D0 deleting destructors (not called on
+//    stack buffers, same rule as waves 11-15), 2
+//    __cxx_global_array_dtor TU statics, and 4 ABI-spill
+//    signatures that need stack arguments (TestForThisAngle,
+//    CPathFind::DoPathSearch/FindNodeClosestInRegion/
+//    RecordNodesInCircle, CSetPieces::AddOne: >8 integer or
+//    >8 FP register slots).
+//  - Time-returning OS_TimeMS/OS_TimeAccurate/OS_GetDateTime:
+//    outputs differ by design between the two calls.
+//
+// Strategy: generic ABI driver (wave15_core pattern). Argument
+// kinds come from the ledger demangled signatures (I/i small
+// int/bool/enum, F float, V/W/R CVector/CVector2D/CRect by
+// value, E fake entity, P seeded pointer buffer, S string,
+// O pointer-to-scratch, o scalar out, L empty CPtrList,
+// C recording callback); AAPCS64 assigns integer and FP
+// register classes independently, so one prototype (integer
+// args first, float args last) reproduces every signature
+// here (checked: <=8 slots per class). Static-ness and return
+// kind (void/int/float/double/CVector/CVector&/char*/ptr)
+// come from the reversed headers/definitions matched by
+// qualified name. `this` is a 0x8000 buffer per side (covers
+// CPathFind 0x4CA8, the largest self here): zeroed empty
+// state, vtable lane for the CHID family, a seeded garage
+// box for CGarage, min/max for CBoundBox, sentinel pattern
+// only for constructors (destructors get zeroed selves so no
+// pattern pointer is freed). Seeded/restored per call, per
+// side: CTimer/CClock fields, ped/vehicle/object/dummy
+// pools (storage = arg0 buffer, slot 0 occupied), CWorld::
+// Players (fake pPed) + PlayerInFocus, and Pads[2] zeroed.
+// rand() is reseeded identically before each side. A stderr
+// breadcrumb (side + symbol + iter) localises a crash for
+// triage splitting; a crash blocks only its <=8-symbol case.
+//
+// Compared: this buffer (0x5000), every arg buffer, scratch,
+// callback/vtable records and the return value. Pointer lanes
+// into known buffers normalise to buffer+offset markers,
+// foreign pointer lanes (vtables, globals, heap handles from
+// OS_MutexCreate/OS_SemaphoreCreate, string literals) to one
+// marker, so only non-nullness is compared for those
+// (documented weakening, same as wave 5/7/15-core). char*
+// returns compare content. Float lanes use the framework
+// near-miss tolerance.
+//
+// Honest scope / risks: zeroed objects exercise empty-state /
+// not-found / inactive paths (no path nodes loaded, no
+// pickups/garages/gang-war state, no conversation, no player
+// ped beyond the fake, HID mappings all zero). Live ped/
+// vehicle/render/audio/script/file state is NOT exercised;
+// Update/Process entries run on that empty state and any
+// that dereference live globals (TheCamera, audio engine,
+// script state -- not seeded here) will crash or diverge
+// recorded, for triage, not hidden. Globals mutated by a
+// body and not reset between entries (HID/keyboard tables,
+// StreamingArray count, shopping prices, OSWrapper flags,
+// sign-in state) are shared sequence state: both sides run
+// the identical sequence in the identical order, so a
+// divergence is a recorded failure. AND_OnSignInChange/
+// Failed lock the game-service mutex, which is only created
+// by the excluded JNI init -- if it is null in the test
+// process those entries crash their case (<=8 symbols).
+// LockStorage runs a single iteration (a second lock of the
+// same non-recursive mutex would deadlock by design).
+// OS_ThreadSetValue/GetValue share the process TLS across
+// sides through separate pthread keys; the returned lane is
+// pointer-normalised. Null-pointer branches are not
+// exercised.
+#include "../framework.h"
+
+#include <cstdlib>
+
+namespace {
+
+struct Entry {
+    const char* sym;
+    const char* pat; // per-arg kinds, see header
+    int hasThis;
+    int ret;    // 0 void 1 i32 2 ptr 3 f32 4 vec3 7 cstr
+                // 8 vec3& 12 i64 13 f64
+    int preset; // this-buffer preset, see seedThis
+    int iters;
+};
+
+alignas(16) unsigned char g_this[2][0x8000];
+alignas(16) unsigned char g_args[2][8][0x1000];
+alignas(16) unsigned char g_scratch[2][0x4000];
+alignas(16) unsigned char g_norm[2][0x8000];
+
+void fillPat(unsigned char* p, size_t n, unsigned seed) {
+    for (size_t i = 0; i < n; ++i)
+        p[i] = static_cast<unsigned char>(seed + i * 37 + (i >> 3));
+}
+template <typename T> void put(unsigned char* p, size_t off, T v) {
+    std::memcpy(p + off, &v, sizeof(T));
+}
+template <typename T> T get(const unsigned char* p, size_t off) {
+    T v;
+    std::memcpy(&v, p + off, sizeof(T));
+    return v;
+}
+
+struct Rec {
+    int n = 0;
+    int slot[16] = {};
+    uint64_t self[16] = {};
+};
+Rec g_rec;
+uint64_t normValue(uint64_t v);
+template <int N> void fakeSlot(void* self) {
+    if (g_rec.n < 16) {
+        g_rec.slot[g_rec.n] = N;
+        g_rec.self[g_rec.n] =
+            normValue(reinterpret_cast<uint64_t>(self));
+    }
+    ++g_rec.n;
+}
+void* g_vtable[32] = {
+    reinterpret_cast<void*>(&fakeSlot<0>),
+    reinterpret_cast<void*>(&fakeSlot<1>),
+    reinterpret_cast<void*>(&fakeSlot<2>),
+    reinterpret_cast<void*>(&fakeSlot<3>),
+    reinterpret_cast<void*>(&fakeSlot<4>),
+    reinterpret_cast<void*>(&fakeSlot<5>),
+    reinterpret_cast<void*>(&fakeSlot<6>),
+    reinterpret_cast<void*>(&fakeSlot<7>),
+    reinterpret_cast<void*>(&fakeSlot<8>),
+    reinterpret_cast<void*>(&fakeSlot<9>),
+    reinterpret_cast<void*>(&fakeSlot<10>),
+    reinterpret_cast<void*>(&fakeSlot<11>),
+    reinterpret_cast<void*>(&fakeSlot<12>),
+    reinterpret_cast<void*>(&fakeSlot<13>),
+    reinterpret_cast<void*>(&fakeSlot<14>),
+    reinterpret_cast<void*>(&fakeSlot<15>),
+    reinterpret_cast<void*>(&fakeSlot<16>),
+    reinterpret_cast<void*>(&fakeSlot<17>),
+    reinterpret_cast<void*>(&fakeSlot<18>),
+    reinterpret_cast<void*>(&fakeSlot<19>),
+    reinterpret_cast<void*>(&fakeSlot<20>),
+    reinterpret_cast<void*>(&fakeSlot<21>),
+    reinterpret_cast<void*>(&fakeSlot<22>),
+    reinterpret_cast<void*>(&fakeSlot<23>),
+    reinterpret_cast<void*>(&fakeSlot<24>),
+    reinterpret_cast<void*>(&fakeSlot<25>),
+    reinterpret_cast<void*>(&fakeSlot<26>),
+    reinterpret_cast<void*>(&fakeSlot<27>),
+    reinterpret_cast<void*>(&fakeSlot<28>),
+    reinterpret_cast<void*>(&fakeSlot<29>),
+    reinterpret_cast<void*>(&fakeSlot<30>),
+    reinterpret_cast<void*>(&fakeSlot<31>),
+};
+struct CbRec {
+    int n = 0;
+    uint64_t a[16] = {};
+    uint64_t b[16] = {};
+};
+CbRec g_cb;
+void recordCallback(const void* a, void* b) {
+    if (g_cb.n < 16) {
+        g_cb.a[g_cb.n] = normValue(reinterpret_cast<uint64_t>(a));
+        g_cb.b[g_cb.n] = normValue(reinterpret_cast<uint64_t>(b));
+    }
+    ++g_cb.n;
+}
+
+uint64_t normValue(uint64_t v) {
+    struct Range { const unsigned char* base; size_t n; uint64_t id; };
+    const Range ranges[] = {
+        {g_this[0], 0x8000, 1}, {g_this[1], 0x8000, 1},
+        {g_scratch[0], 0x4000, 20}, {g_scratch[1], 0x4000, 20},
+    };
+    for (const Range& r : ranges) {
+        uint64_t base = reinterpret_cast<uint64_t>(r.base);
+        if (v >= base && v < base + r.n)
+            return (r.id << 20) | (v - base);
+    }
+    for (int side = 0; side < 2; ++side)
+        for (int i = 0; i < 8; ++i) {
+            uint64_t base =
+                reinterpret_cast<uint64_t>(g_args[side][i]);
+            if (v >= base && v < base + 0x1000)
+                return (uint64_t(2 + i) << 20) | (v - base);
+        }
+    if ((v & 7) == 0 && v > 0x100000 && v < 0x800000000000ULL)
+        return 0xF000000000000000ULL; // foreign pointer
+    return v;
+}
+void expectNorm(dt::Ctx& c, const unsigned char* a,
+                const unsigned char* b, size_t n, const char* what) {
+    for (int side = 0; side < 2; ++side) {
+        const unsigned char* src = side ? b : a;
+        std::memcpy(g_norm[side], src, n);
+        for (size_t off = 0; off + 8 <= n; off += 8)
+            put<uint64_t>(g_norm[side], off,
+                          normValue(get<uint64_t>(src, off)));
+    }
+    c.expectMem(g_norm[0], g_norm[1], n, what);
+}
+
+void seedMatrix(unsigned char* m) { // CMatrix 0x50, identity
+    std::memset(m, 0, 0x50);
+    put<float>(m, 0x00, 1.0f);
+    put<float>(m, 0x14, 1.0f);
+    put<float>(m, 0x28, 1.0f);
+    put<float>(m, 0x30, 10.0f);
+    put<float>(m, 0x34, 20.0f);
+    put<float>(m, 0x38, 30.0f);
+}
+// Fake entity/ped/vehicle image (offsets from Placeable.h/
+// Entity.h/Physical.h/Ped.h VALIDATE pins, wave15_core).
+void seedEntity(unsigned char* e, unsigned char* scratch) {
+    std::memset(e, 0, 0x1000);
+    put<void*>(e, 0x00, g_vtable);
+    put<float>(e, 0x08, 10.0f);
+    put<float>(e, 0x0C, 20.0f);
+    put<float>(e, 0x10, 30.0f);
+    put<float>(e, 0x14, 0.5f);
+    seedMatrix(scratch);
+    put<void*>(e, 0x18, scratch); // m_pMat
+    put<float>(e, 0x68, 1.0f);
+    put<float>(e, 0xB0, 1000.0f);
+    std::memset(scratch + 0x400, 0, 0x400);
+    std::memset(scratch + 0x800, 0, 0x400);
+    put<void*>(e, 0x538, scratch + 0x400); // m_pPedIntelligence
+    put<void*>(e, 0x540, scratch + 0x800); // m_pPlayerData
+    put<float>(e, 0x6AC, 100.0f);         // m_nHealth
+}
+
+void seedArg(unsigned char* buf, char kind, unsigned char* scratch,
+             int iter) {
+    std::memset(buf, 0, 0x1000);
+    switch (kind) {
+    case 'E':
+        seedEntity(buf, scratch);
+        break;
+    case 'S':
+        fillPat(buf + 0x40, 0xC0, 0x31 + iter);
+        std::strcpy(reinterpret_cast<char*>(buf), "test_dam");
+        break;
+    case 'O': // pointer-to-pointer: points at zeroed scratch
+        std::memset(scratch + 0x2000, 0, 0x400);
+        put<void*>(buf, 0, scratch + 0x2000);
+        break;
+    case 'o': { // scalar out
+        const float vals[4] = {4.0f, -4.0f, 0.5f, 7.0f};
+        fillPat(buf + 0x40, 0x40, 0x47);
+        put<float>(buf, 0, vals[iter % 4]);
+        break;
+    }
+    case 'L': // empty CPtrList
+        break;
+    default: // 'P' generic: vec head, zero middle, pattern guard
+        put<float>(buf, 0, 1.5f);
+        put<float>(buf, 4, -2.5f);
+        put<float>(buf, 8, 3.5f);
+        fillPat(buf + 0x100, 0x100, 0x23);
+        break;
+    }
+}
+
+void seedThis(unsigned char* t, int preset, int iter) {
+    std::memset(t, 0, 0x8000);
+    switch (preset) {
+    case 1: // ctor sentinel pattern
+        fillPat(t, 0x1000, 0x6B + iter);
+        break;
+    case 2: { // CGarage box (Garage.h offsets, packed 0xF4)
+        put<float>(t, 0x00, 0.0f);   // BaseX
+        put<float>(t, 0x04, 0.0f);   // BaseY
+        put<float>(t, 0x08, 10.0f);  // BaseZ
+        put<float>(t, 0x0C, 10.0f);  // Delta1X
+        put<float>(t, 0x14, 10.0f);  // Delta2Y
+        put<float>(t, 0x1C, 20.0f);  // CeilingZ
+        put<float>(t, 0x20, 10.0f);  // Delta1Length
+        put<float>(t, 0x24, 10.0f);  // Delta2Length
+        put<float>(t, 0x28, -50.0f); // MinX
+        put<float>(t, 0x2C, 50.0f);  // MaxX
+        put<float>(t, 0x30, -50.0f); // MinY
+        put<float>(t, 0x34, 50.0f);  // MaxY
+        put<float>(t, 0x38, 0.5f);   // Openness
+        std::strcpy(reinterpret_cast<char*>(t + 0x48), "test");
+        t[0x50] = static_cast<unsigned char>(iter % 3); // Type
+        t[0x53] = t[0x50];                              // OriginalType
+        break;
+    }
+    case 3: // CBoundBox min/max
+        put<float>(t, 0x00, -10.0f);
+        put<float>(t, 0x04, -10.0f);
+        put<float>(t, 0x08, -10.0f);
+        put<float>(t, 0x0C, 10.0f);
+        put<float>(t, 0x10, 10.0f);
+        put<float>(t, 0x14, 10.0f);
+        break;
+    case 5: // CHID family: recording vtable, zero mappings
+        put<void*>(t, 0, g_vtable);
+        break;
+    default: // 0 empty state, 4 dtor zeroed self
+        break;
+    }
+}
+
+// Seeded globals, installed per call and restored after.
+struct Pool {
+    void* storage;
+    unsigned char* flags;
+    int32_t size;
+    int32_t freeIndex;
+    unsigned char owns;
+    unsigned char deal;
+    unsigned char pad[6];
+};
+struct Globals {
+    struct Slot {
+        const char* sym;
+        bool isFloat;
+        double value;
+        int bytes = 4;
+        void* ptr[2] = {};
+        uint64_t saved[2] = {};
+        bool resolved = false;
+    };
+    Slot slots[15] = {
+        {"_ZN6CTimer22m_snTimeInMillisecondsE", false, 100000},
+        {"_ZN6CTimer30m_snPreviousTimeInMillisecondsE", false, 99000},
+        {"_ZN6CTimer14m_FrameCounterE", false, 1000},
+        {"_ZN6CTimer12ms_fTimeStepE", true, 1.0},
+        {"_ZN6CTimer13ms_fTimeScaleE", true, 1.0},
+        {"_ZN6CTimer15ms_fOldTimeStepE", true, 1.0},
+        {"_ZN6CTimer22ms_fTimeStepNonClippedE", true, 1.0},
+        {"_ZN6CTimer11m_UserPauseE", false, 0, 1},
+        {"_ZN6CTimer11m_CodePauseE", false, 0, 1},
+        {"_ZN6CClock18ms_nGameClockHoursE", false, 12, 1},
+        {"_ZN6CClock20ms_nGameClockMinutesE", false, 30, 1},
+        {"_ZN6CClock20ms_nGameClockSecondsE", false, 15, 2},
+        {"_ZN6CClock17ms_nGameClockDaysE", false, 5, 1},
+        {"_ZN6CClock19ms_nGameClockMonthsE", false, 6, 1},
+        {"_ZN6CWorld13PlayerInFocusE", false, 0, 1},
+    };
+    struct PtrSlot {
+        const char* sym;
+        void** ptr[2] = {};
+        void* saved[2] = {};
+        bool resolved = false;
+    };
+    PtrSlot pools[4] = {
+        {"_ZN6CPools11ms_pPedPoolE"},
+        {"_ZN6CPools15ms_pVehiclePoolE"},
+        {"_ZN6CPools14ms_pObjectPoolE"},
+        {"_ZN6CPools13ms_pDummyPoolE"},
+    };
+    // Block globals seeded wholesale and restored after.
+    struct Block {
+        const char* sym;
+        size_t n;
+        unsigned char* ptr[2] = {};
+        unsigned char saved[2][0x400] = {};
+        bool resolved = false;
+    };
+    Block players{"_ZN6CWorld7PlayersE", 2 * 0x1D8};
+    Block pads{"Pads", 2 * 0x158};
+    alignas(16) unsigned char playerPed[2][0x1000];
+    alignas(16) unsigned char playerScratch[2][0x1000];
+    Pool poolObj[2][4];
+    unsigned char poolFlags[2][64];
+
+    bool resolve(dt::Ctx& c, PtrSlot& s) {
+        if (s.resolved) return s.ptr[0] && s.ptr[1];
+        s.ptr[0] = c.orig<void**>(s.sym);
+        s.ptr[1] = c.rev<void**>(s.sym);
+        s.resolved = true;
+        if (!s.ptr[0] || !s.ptr[1]) {
+            c.check(false, s.sym);
+            return false;
+        }
+        s.saved[0] = *s.ptr[0];
+        s.saved[1] = *s.ptr[1];
+        return true;
+    }
+    bool resolveBlock(dt::Ctx& c, Block& b) {
+        if (b.resolved) return b.ptr[0] && b.ptr[1];
+        b.ptr[0] = c.orig<unsigned char*>(b.sym);
+        b.ptr[1] = c.rev<unsigned char*>(b.sym);
+        b.resolved = true;
+        if (!b.ptr[0] || !b.ptr[1]) {
+            c.check(false, b.sym);
+            return false;
+        }
+        std::memcpy(b.saved[0], b.ptr[0], b.n);
+        std::memcpy(b.saved[1], b.ptr[1], b.n);
+        return true;
+    }
+    void install(dt::Ctx& c, int side, int iter) {
+        for (Slot& s : slots) {
+            if (!s.resolved) {
+                s.ptr[0] = c.origFn(s.sym);
+                s.ptr[1] = c.revFn(s.sym);
+                s.resolved = true;
+                if (!s.ptr[0] || !s.ptr[1]) {
+                    c.check(false, s.sym);
+                    continue;
+                }
+                std::memcpy(&s.saved[0], s.ptr[0], s.bytes);
+                std::memcpy(&s.saved[1], s.ptr[1], s.bytes);
+            }
+            if (!s.ptr[side]) continue;
+            if (s.isFloat) {
+                float v = static_cast<float>(s.value);
+                std::memcpy(s.ptr[side], &v, 4);
+            } else {
+                uint32_t v = static_cast<uint32_t>(s.value) +
+                             (s.value > 1000 ? iter * 1000 : 0);
+                std::memcpy(s.ptr[side], &v, s.bytes);
+            }
+        }
+        for (int i = 0; i < 4; ++i) {
+            if (!resolve(c, pools[i])) continue;
+            std::memset(poolFlags[side], 0x80, 64);
+            poolFlags[side][0] = 0x2A;
+            poolObj[side][i].storage = g_args[side][0];
+            poolObj[side][i].flags = poolFlags[side];
+            poolObj[side][i].size = 64;
+            poolObj[side][i].freeIndex = 1;
+            poolObj[side][i].owns = 0;
+            poolObj[side][i].deal = 0;
+            std::memset(poolObj[side][i].pad, 0, 6);
+            *pools[i].ptr[side] = &poolObj[side][i];
+        }
+        if (resolveBlock(c, players)) {
+            std::memset(players.ptr[side], 0, players.n);
+            seedEntity(playerPed[side], playerScratch[side]);
+            put<void*>(players.ptr[side], 0, playerPed[side]);
+            players.ptr[side][0x18B] = 100; // MaxHealth
+        }
+        if (resolveBlock(c, pads))
+            std::memset(pads.ptr[side], 0, pads.n);
+    }
+    void restore() {
+        for (Slot& s : slots) {
+            if (s.ptr[0])
+                std::memcpy(s.ptr[0], &s.saved[0], s.bytes);
+            if (s.ptr[1])
+                std::memcpy(s.ptr[1], &s.saved[1], s.bytes);
+        }
+        for (PtrSlot& s : pools) {
+            if (s.ptr[0]) *s.ptr[0] = s.saved[0];
+            if (s.ptr[1]) *s.ptr[1] = s.saved[1];
+        }
+        for (Block* b : {&players, &pads}) {
+            if (b->ptr[0]) std::memcpy(b->ptr[0], b->saved[0], b->n);
+            if (b->ptr[1]) std::memcpy(b->ptr[1], b->saved[1], b->n);
+        }
+    }
+};
+Globals g_glob;
+
+struct Vec3 { float x, y, z; };
+
+void runEntry(dt::Ctx& c, const Entry& e) {
+    void* oFn = c.origFn(e.sym);
+    void* rFn = c.revFn(e.sym);
+    if (!oFn || !rFn) {
+        c.check(false, e.sym);
+        return;
+    }
+    const float fvals[4] = {0.0f, 0.5f, 1.0f, -1.5f};
+    for (int iter = 0; iter < e.iters; ++iter) {
+        uint64_t rets[2] = {0, 0};
+        float fret[2] = {0, 0};
+        double dret[2] = {0, 0};
+        Vec3 vret[2] = {};
+        Rec recs[2];
+        CbRec cbs[2];
+        for (int side = 0; side < 2; ++side) {
+            std::fprintf(stderr, "[plat15] %s %s iter=%d\n",
+                         side ? "rev" : "orig", e.sym, iter);
+            std::memset(g_scratch[side], 0, 0x4000);
+            seedThis(g_this[side], e.preset, iter);
+            uint64_t iargs[9] = {};
+            float fargs[8] = {};
+            int ni = 0, nf = 0;
+            if (e.hasThis)
+                iargs[ni++] =
+                    reinterpret_cast<uint64_t>(g_this[side]);
+            int argIdx = 0;
+            for (const char* p = e.pat; *p; ++p, ++argIdx) {
+                char kind = *p;
+                if (kind == 'I' || kind == 'i') {
+                    int64_t v = (iter + argIdx) % 4;
+                    if (kind == 'i') v = iter % 2;
+                    iargs[ni++] = static_cast<uint64_t>(v);
+                } else if (kind == 'F') {
+                    fargs[nf++] = fvals[(iter + argIdx) % 4];
+                } else if (kind == 'V') {
+                    fargs[nf++] = 1.5f + iter;
+                    fargs[nf++] = -2.5f;
+                    fargs[nf++] = 3.5f;
+                } else if (kind == 'W') {
+                    fargs[nf++] = 10.0f;
+                    fargs[nf++] = -20.0f;
+                } else if (kind == 'R') {
+                    fargs[nf++] = -50.0f;
+                    fargs[nf++] = -60.0f;
+                    fargs[nf++] = 50.0f;
+                    fargs[nf++] = 60.0f;
+                } else if (kind == 'C') {
+                    iargs[ni++] = reinterpret_cast<uint64_t>(
+                        &recordCallback);
+                } else {
+                    seedArg(g_args[side][argIdx], kind,
+                            g_scratch[side], iter);
+                    iargs[ni++] = reinterpret_cast<uint64_t>(
+                        g_args[side][argIdx]);
+                }
+            }
+            g_rec = Rec{};
+            g_cb = CbRec{};
+            g_glob.install(c, side, iter);
+            std::srand(1234 + iter);
+            void* fn = side ? rFn : oFn;
+            using IntFn = uint64_t (*)(uint64_t, uint64_t, uint64_t,
+                uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                uint64_t, float, float, float, float, float, float,
+                float, float);
+            using FltFn = double (*)(uint64_t, uint64_t, uint64_t,
+                uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                uint64_t, float, float, float, float, float, float,
+                float, float);
+            using VecFn = Vec3 (*)(uint64_t, uint64_t, uint64_t,
+                uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                uint64_t, float, float, float, float, float, float,
+                float, float);
+            if (e.ret == 3 || e.ret == 13) {
+                double d = reinterpret_cast<FltFn>(fn)(
+                    iargs[0], iargs[1], iargs[2], iargs[3], iargs[4],
+                    iargs[5], iargs[6], iargs[7], iargs[8], fargs[0],
+                    fargs[1], fargs[2], fargs[3], fargs[4], fargs[5],
+                    fargs[6], fargs[7]);
+                dret[side] = d;
+                uint64_t bits;
+                std::memcpy(&bits, &d, 8);
+                uint32_t lo = static_cast<uint32_t>(bits);
+                std::memcpy(&fret[side], &lo, 4);
+            } else if (e.ret == 4) {
+                vret[side] = reinterpret_cast<VecFn>(fn)(
+                    iargs[0], iargs[1], iargs[2], iargs[3], iargs[4],
+                    iargs[5], iargs[6], iargs[7], iargs[8], fargs[0],
+                    fargs[1], fargs[2], fargs[3], fargs[4], fargs[5],
+                    fargs[6], fargs[7]);
+            } else {
+                rets[side] = reinterpret_cast<IntFn>(fn)(
+                    iargs[0], iargs[1], iargs[2], iargs[3], iargs[4],
+                    iargs[5], iargs[6], iargs[7], iargs[8], fargs[0],
+                    fargs[1], fargs[2], fargs[3], fargs[4], fargs[5],
+                    fargs[6], fargs[7]);
+            }
+            g_glob.restore();
+            recs[side] = g_rec;
+            cbs[side] = g_cb;
+        }
+        if (e.ret == 1) {
+            c.expectEq<uint32_t>(static_cast<uint32_t>(rets[0]),
+                                 static_cast<uint32_t>(rets[1]),
+                                 e.sym);
+        } else if (e.ret == 2) {
+            c.expectEq<uint64_t>(normValue(rets[0]),
+                                 normValue(rets[1]), e.sym);
+        } else if (e.ret == 12) {
+            c.expectEq<uint64_t>(rets[0], rets[1], e.sym);
+        } else if (e.ret == 3) {
+            c.expectF32(fret[0], fret[1], e.sym);
+        } else if (e.ret == 13) {
+            c.expectF64(dret[0], dret[1], e.sym);
+        } else if (e.ret == 4) {
+            c.expectMem(&vret[0], &vret[1], sizeof(Vec3), e.sym);
+        } else if (e.ret == 7) {
+            const char* a =
+                reinterpret_cast<const char*>(rets[0]);
+            const char* b =
+                reinterpret_cast<const char*>(rets[1]);
+            c.check((a == nullptr) == (b == nullptr) &&
+                        (!a || std::strcmp(a, b) == 0),
+                    e.sym);
+        } else if (e.ret == 8) {
+            const float* a =
+                reinterpret_cast<const float*>(rets[0]);
+            const float* b =
+                reinterpret_cast<const float*>(rets[1]);
+            c.check((a == nullptr) == (b == nullptr), e.sym);
+            if (a && b) c.expectMem(a, b, 12, e.sym);
+            c.expectEq<uint64_t>(normValue(rets[0]),
+                                 normValue(rets[1]), e.sym);
+        }
+        expectNorm(c, g_this[0], g_this[1], 0x5000, e.sym);
+        int argIdx = 0;
+        for (const char* p = e.pat; *p; ++p, ++argIdx) {
+            if (*p == 'I' || *p == 'i' || *p == 'F' || *p == 'V' ||
+                *p == 'W' || *p == 'R' || *p == 'C')
+                continue;
+            expectNorm(c, g_args[0][argIdx], g_args[1][argIdx],
+                       0x400, e.sym);
+        }
+        expectNorm(c, g_scratch[0], g_scratch[1], 0x4000, e.sym);
+        c.expectEq<int>(recs[0].n, recs[1].n, e.sym);
+        c.expectEq<int>(cbs[0].n, cbs[1].n, e.sym);
+        for (int i = 0; i < 16; ++i) {
+            c.expectEq<int>(recs[0].slot[i], recs[1].slot[i], e.sym);
+            c.expectEq<uint64_t>(recs[0].self[i], recs[1].self[i],
+                                 e.sym);
+            c.expectEq<uint64_t>(cbs[0].a[i], cbs[1].a[i], e.sym);
+            c.expectEq<uint64_t>(cbs[0].b[i], cbs[1].b[i], e.sym);
+        }
+    }
+}
+
+const Entry kEntries[] = {
+    {"_ZN4CHID25InternalCacheAnalogValuesEj", "I", 1, 0, 5, 4}, // CHID::InternalCacheAnalogValues(unsigned int)
+    {"_ZN4CHID20InternalDrawHelpIconEPKc10HIDMappingfffib", "SIFFFIi", 1, 0, 5, 4}, // CHID::InternalDrawHelpIcon(char const*, HIDMapping, float, float, float, int, bool)
+    {"_ZN4CHID23InternalFlushQueuedTextEv", "", 1, 0, 5, 4}, // CHID::InternalFlushQueuedText()
+    {"_ZN4CHID21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_", "SIPP", 1, 2, 5, 4}, // CHID::InternalGetHelpSprite(char const*, HIDMapping, CVector2D*, CVector2D*)
+    {"_ZN4CHID24InternalGetMappingWeightE10HIDMapping", "I", 1, 3, 5, 4}, // CHID::InternalGetMappingWeight(HIDMapping)
+    {"_ZN4CHID25InternalIsPressedNegativeE10HIDMapping", "I", 1, 1, 5, 4}, // CHID::InternalIsPressedNegative(HIDMapping)
+    {"_ZN4CHID25InternalIsPressedPositiveE10HIDMapping", "I", 1, 1, 5, 4}, // CHID::InternalIsPressedPositive(HIDMapping)
+    {"_ZN4CHID26InternalIsReleasedNegativeE10HIDMapping", "I", 1, 1, 5, 4}, // CHID::InternalIsReleasedNegative(HIDMapping)
+    {"_ZN4CHID26InternalIsReleasedPositiveE10HIDMapping", "I", 1, 1, 5, 4}, // CHID::InternalIsReleasedPositive(HIDMapping)
+    {"_ZN4CHID23InternalMappingIsAnalogE10HIDMapping", "I", 1, 1, 5, 4}, // CHID::InternalMappingIsAnalog(HIDMapping)
+    {"_ZN4CHID24InternalRemoveQueuedTextEv", "", 1, 0, 5, 4}, // CHID::InternalRemoveQueuedText()
+    {"_ZN4CHID14InternalUpdateEv", "", 1, 0, 5, 4}, // CHID::InternalUpdate()
+    {"_ZN4CHIDD2Ev", "", 1, 0, 5, 4}, // CHID::~CHID()
+    {"_ZN12CHIDJoystick11GetButtonIDE10HIDMapping", "I", 1, 1, 5, 4}, // CHIDJoystick::GetButtonID(HIDMapping)
+    {"_ZN12CHIDJoystick20InternalGetInputTypeEv", "", 1, 1, 5, 4}, // CHIDJoystick::InternalGetInputType()
+    {"_ZN12CHIDJoystick18InternalImplementsE10HIDMapping", "I", 1, 1, 5, 4}, // CHIDJoystick::InternalImplements(HIDMapping)
+    {"_ZN12CHIDJoystick25InternalIsPressedNegativeE10HIDMapping", "I", 1, 1, 5, 4}, // CHIDJoystick::InternalIsPressedNegative(HIDMapping)
+    {"_ZN12CHIDJoystick25InternalIsPressedPositiveE10HIDMapping", "I", 1, 1, 5, 4}, // CHIDJoystick::InternalIsPressedPositive(HIDMapping)
+    {"_ZN12CHIDJoystick26InternalIsReleasedNegativeE10HIDMapping", "I", 1, 1, 5, 4}, // CHIDJoystick::InternalIsReleasedNegative(HIDMapping)
+    {"_ZN12CHIDJoystick23InternalMappingIsAnalogE10HIDMapping", "I", 1, 1, 5, 4}, // CHIDJoystick::InternalMappingIsAnalog(HIDMapping)
+    {"_ZN12CHIDJoystick18MappingHasButtonIDEi", "I", 1, 1, 5, 4}, // CHIDJoystick::MappingHasButtonID(int)
+    {"_ZN12CHIDJoystickD2Ev", "", 1, 0, 5, 4}, // CHIDJoystick::~CHIDJoystick()
+    {"_ZN12CHIDKeyboard17DoDefaultMappingsEv", "", 1, 0, 5, 4}, // CHIDKeyboard::DoDefaultMappings()
+    {"_ZN12CHIDKeyboard16GetMappingStringE10HIDMappingb", "Ii", 0, 2, 5, 4}, // CHIDKeyboard::GetMappingString(HIDMapping, bool)
+    {"_ZN12CHIDKeyboard16GetMappingStringE13OSKeyboardKey", "I", 0, 2, 5, 4}, // CHIDKeyboard::GetMappingString(OSKeyboardKey)
+    {"_ZN12CHIDKeyboard10GetTagNameE13OSKeyboardKey", "I", 1, 7, 5, 4}, // CHIDKeyboard::GetTagName(OSKeyboardKey)
+    {"_ZN12CHIDKeyboard20InternalGetInputTypeEv", "", 1, 1, 5, 4}, // CHIDKeyboard::InternalGetInputType()
+    {"_ZN12CHIDKeyboard24InternalGetMappingWeightE10HIDMapping", "I", 1, 3, 5, 4}, // CHIDKeyboard::InternalGetMappingWeight(HIDMapping)
+    {"_ZN12CHIDKeyboard18InternalImplementsE10HIDMapping", "I", 1, 1, 5, 4}, // CHIDKeyboard::InternalImplements(HIDMapping)
+    {"_ZN12CHIDKeyboard14ReplaceMappingE10HIDMapping13OSKeyboardKeyb12MouseButtons", "IIiI", 1, 0, 5, 4}, // CHIDKeyboard::ReplaceMapping(HIDMapping, OSKeyboardKey, bool, MouseButtons)
+    {"_ZN12CHIDKeyboardD2Ev", "", 1, 0, 5, 4}, // CHIDKeyboard::~CHIDKeyboard()
+    {"_ZN23CHIDJoystickIOSExtended18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 1, 5, 4}, // CHIDJoystickIOSExtended::FindUVsFromMapping(char const*, HIDMapping, bool)
+    {"_ZN21CHIDJoystickIOSSimple18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 1, 5, 4}, // CHIDJoystickIOSSimple::FindUVsFromMapping(char const*, HIDMapping, bool)
+    {"_ZN22CHIDJoystickMogaPocket18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 1, 5, 4}, // CHIDJoystickMogaPocket::FindUVsFromMapping(char const*, HIDMapping, bool)
+    {"_ZN14CHIDKeyboardPC18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 1, 5, 4}, // CHIDKeyboardPC::FindUVsFromMapping(char const*, HIDMapping, bool)
+    {"_ZN9CPathFind27AddDynamicLinkBetween2NodesE12CNodeAddressS0_", "II", 1, 0, 0, 4}, // CPathFind::AddDynamicLinkBetween2Nodes(CNodeAddress, CNodeAddress)
+    {"_ZN9CPathFind28CalcDistToAnyConnectingLinksEP9CPathNode7CVector", "PV", 1, 3, 0, 4}, // CPathFind::CalcDistToAnyConnectingLinks(CPathNode*, CVector)
+    {"_ZN9CPathFind19CompleteNewInteriorEP12CNodeAddress", "P", 1, 0, 0, 4}, // CPathFind::CompleteNewInterior(CNodeAddress*)
+    {"_ZN9CPathFind12ComputeRouteEhRK7CVectorS2_RK12CNodeAddressR10CNodeRoute", "IPPPP", 1, 0, 0, 4}, // CPathFind::ComputeRoute(unsigned char, CVector const&, CVector const&, CNodeAddress const&, CNodeRoute&)
+    {"_ZN9CPathFind20CountFloodFillGroupsEh", "I", 1, 0, 0, 4}, // CPathFind::CountFloodFillGroups(unsigned char)
+    {"_ZN9CPathFind24Find2NodesForCarCreationE7CVectorP12CNodeAddressS2_b", "VPPi", 1, 0, 0, 4}, // CPathFind::Find2NodesForCarCreation(CVector, CNodeAddress*, CNodeAddress*, bool)
+    {"_ZN9CPathFind37FindNearestExteriorNodeToInteriorNodeEi", "I", 1, 1, 0, 4}, // CPathFind::FindNearestExteriorNodeToInteriorNode(int)
+    {"_ZN9CPathFind21FindNextNodeWanderingEh7CVectorP12CNodeAddressS2_hPh", "IVPPIo", 1, 0, 0, 4}, // CPathFind::FindNextNodeWandering(unsigned char, CVector, CNodeAddress*, CNodeAddress*, unsigned char, unsigned char*)
+    {"_ZN9CPathFind37FindNodeClosestToCoorsFavourDirectionE7CVectorhff", "VIFF", 1, 1, 0, 4}, // CPathFind::FindNodeClosestToCoorsFavourDirection(CVector, unsigned char, float, float)
+    {"_ZN9CPathFind34FindNodeOrientationForCarPlacementE12CNodeAddress", "I", 1, 3, 0, 4}, // CPathFind::FindNodeOrientationForCarPlacement(CNodeAddress)
+    {"_ZN9CPathFind51FindNodeOrientationForCarPlacementFacingDestinationE12CNodeAddressffb", "IFFi", 1, 3, 0, 4}, // CPathFind::FindNodeOrientationForCarPlacementFacingDestination(CNodeAddress, float, float, bool)
+    {"_ZN9CPathFind26FindNodePairClosestToCoorsE7CVectorhP12CNodeAddressS2_Pfffbbb", "VIPPoFFiii", 1, 0, 0, 4}, // CPathFind::FindNodePairClosestToCoors(CVector, unsigned char, CNodeAddress*, CNodeAddress*, float*, float, float, bool, bool, bool)
+    {"_ZN9CPathFind25FindNthNodeClosestToCoorsE7CVectorhfbbibbP12CNodeAddress", "VIFiiIiiP", 1, 1, 0, 4}, // CPathFind::FindNthNodeClosestToCoors(CVector, unsigned char, float, bool, bool, int, bool, bool, CNodeAddress*)
+    {"_ZN9CPathFind21FindParkingNodeInAreaEffffff", "FFFFFF", 1, 4, 0, 4}, // CPathFind::FindParkingNodeInArea(float, float, float, float, float, float)
+    {"_ZN9CPathFind24GeneratePedCreationCoorsEffffffP7CVectorP12CNodeAddressS3_PfbP7CMatrix", "FFFFFFPPPoiP", 1, 1, 0, 4}, // CPathFind::GeneratePedCreationCoors(float, float, float, float, float, float, CVector*, CNodeAddress*, CNodeAddress*, float*, bool, CMatrix*)
+    {"_ZN9CPathFind33GeneratePedCreationCoors_InteriorEffP7CVectorP12CNodeAddressS3_Pf", "FFPPPo", 1, 1, 0, 4}, // CPathFind::GeneratePedCreationCoors_Interior(float, float, CVector*, CNodeAddress*, CNodeAddress*, float*)
+    {"_ZN9CPathFind21LoadSceneForPathNodesE7CVector", "V", 1, 0, 0, 4}, // CPathFind::LoadSceneForPathNodes(CVector)
+    {"_ZN9CPathFind29MakeRequestForNodesToBeLoadedEffff", "FFFF", 1, 0, 0, 4}, // CPathFind::MakeRequestForNodesToBeLoaded(float, float, float, float)
+    {"_ZN9CPathFind25RecordNodesClosestToCoorsE7CVectorhiP12CNodeAddressfbbbb", "VIIPFiiii", 1, 0, 0, 4}, // CPathFind::RecordNodesClosestToCoors(CVector, unsigned char, int, CNodeAddress*, float, bool, bool, bool, bool)
+    {"_ZN9CPathFind18RemoveBadStartNodeE7CVectorP12CNodeAddressPs", "VPo", 1, 0, 0, 4}, // CPathFind::RemoveBadStartNode(CVector, CNodeAddress*, short*)
+    {"_ZN9CPathFind26SwitchOffNodeAndNeighboursEP9CPathNodePS1_S2_bb", "POOii", 1, 0, 0, 4}, // CPathFind::SwitchOffNodeAndNeighbours(CPathNode*, CPathNode**, CPathNode**, bool, bool)
+    {"_ZN9CPathFind28TakeWidthIntoAccountForCoorsE12CNodeAddressS0_tPfS1_", "IIIoo", 1, 0, 0, 4}, // CPathFind::TakeWidthIntoAccountForCoors(CNodeAddress, CNodeAddress, unsigned short, float*, float*)
+    {"_ZN9CPathFind18TestCoorsClosenessE7CVectorhS0_", "VIV", 1, 1, 0, 4}, // CPathFind::TestCoorsCloseness(CVector, unsigned char, CVector)
+    {"_ZN9CPathFind28ThisNodeWillLeadIntoADeadEndEP9CPathNodeS1_", "PP", 1, 1, 0, 4}, // CPathFind::ThisNodeWillLeadIntoADeadEnd(CPathNode*, CPathNode*)
+    {"_ZN9CPathFind18UnLoadPathFindDataEi", "I", 1, 0, 0, 4}, // CPathFind::UnLoadPathFindData(int)
+    {"_ZN9CPathFind15UpdateStreamingEb", "i", 1, 0, 0, 4}, // CPathFind::UpdateStreaming(bool)
+    {"_ZN8CPedPath11AddBlockadeEP7CEntityPA40_12CPedPathNodeP7CVector", "ECP", 0, 0, 0, 4}, // CPedPath::AddBlockade(CEntity*, CPedPathNode (*) [40], CVector*)
+    {"_ZN8CPedPath21AddBlockadeSectorListER8CPtrListPA40_12CPedPathNodeP7CVector", "LCP", 0, 0, 0, 4}, // CPedPath::AddBlockadeSectorList(CPtrList&, CPedPathNode (*) [40], CVector*)
+    {"_ZN8CPedPath19AddBuildingBlockadeEP7CEntityPA40_12CPedPathNodeP7CVector", "ECP", 0, 0, 0, 4}, // CPedPath::AddBuildingBlockade(CEntity*, CPedPathNode (*) [40], CVector*)
+    {"_ZN8CPedPath29AddBuildingBlockadeSectorListER8CPtrListPA40_12CPedPathNodeP7CVector", "LCP", 0, 0, 0, 4}, // CPedPath::AddBuildingBlockadeSectorList(CPtrList&, CPedPathNode (*) [40], CVector*)
+    {"_ZN8CPedPath12CalcPedRouteEh7CVectorS0_PS0_Pss", "IVVPoI", 0, 1, 0, 4}, // CPedPath::CalcPedRoute(unsigned char, CVector, CVector, CVector*, short*, short)
+    {"_ZN8CPickups29CreatePickupCoorsCloseToCoorsEfffPfS0_S0_", "FFFooo", 0, 0, 0, 4}, // CPickups::CreatePickupCoorsCloseToCoors(float, float, float, float*, float*, float*)
+    {"_ZN8CPickups15CreateSomeMoneyE7CVectori", "VI", 0, 0, 0, 4}, // CPickups::CreateSomeMoney(CVector, int)
+    {"_ZN8CPickups20DoCollectableEffectsEP7CEntity", "E", 0, 0, 0, 4}, // CPickups::DoCollectableEffects(CEntity*)
+    {"_ZN8CPickups13DoMineEffectsEP7CEntity", "E", 0, 0, 0, 4}, // CPickups::DoMineEffects(CEntity*)
+    {"_ZN8CPickups14DoMoneyEffectsEP7CEntity", "E", 0, 0, 0, 4}, // CPickups::DoMoneyEffects(CEntity*)
+    {"_ZN8CPickups15DoPickUpEffectsEP7CEntity", "E", 0, 0, 0, 4}, // CPickups::DoPickUpEffects(CEntity*)
+    {"_ZN8CPickups25GenerateNewOne_WeaponTypeE7CVector11eWeaponTypehjbPc", "VIIIiS", 0, 1, 0, 4}, // CPickups::GenerateNewOne_WeaponType(CVector, eWeaponType, unsigned char, unsigned int, bool, char*)
+    {"_ZN8CPickups29GivePlayerGoodiesWithPickUpMIEti", "II", 0, 1, 0, 4}, // CPickups::GivePlayerGoodiesWithPickUpMI(unsigned short, int)
+    {"_ZN8CPickups17PickedUpHorseShoeEv", "", 0, 0, 0, 4}, // CPickups::PickedUpHorseShoe()
+    {"_ZN8CPickups14PickedUpOysterEv", "", 0, 0, 0, 4}, // CPickups::PickedUpOyster()
+    {"_ZN8CPickups12PictureTakenEv", "", 0, 0, 0, 4}, // CPickups::PictureTaken()
+    {"_ZN8CPickups41PlayerCanPickUpThisWeaponTypeAtThisMomentE11eWeaponType", "I", 0, 1, 0, 4}, // CPickups::PlayerCanPickUpThisWeaponTypeAtThisMoment(eWeaponType)
+    {"_ZN8CPickups24RemoveUnnecessaryPickupsERK7CVectorf", "PF", 0, 0, 0, 4}, // CPickups::RemoveUnnecessaryPickups(CVector const&, float)
+    {"_ZN8CPickups16RenderPickUpTextEv", "", 0, 0, 0, 4}, // CPickups::RenderPickUpText()
+    {"_ZN8CPickups6UpdateEv", "", 0, 0, 0, 4}, // CPickups::Update()
+    {"_ZN7CPickup21ExtractAmmoFromPickupEP10CPlayerPed", "E", 1, 0, 0, 4}, // CPickup::ExtractAmmoFromPickup(CPlayerPed*)
+    {"_ZN7CPickup19GiveUsAPickUpObjectEPP7CObjecti", "EI", 1, 0, 0, 4}, // CPickup::GiveUsAPickUpObject(CObject**, int)
+    {"_ZN7CPickup6UpdateEP10CPlayerPedP8CVehiclei", "EEI", 1, 1, 0, 4}, // CPickup::Update(CPlayerPed*, CVehicle*, int)
+    {"_ZN9CShopping3BuyEji", "II", 0, 0, 0, 4}, // CShopping::Buy(unsigned int, int)
+    {"_ZN9CShopping4InitEv", "", 0, 0, 0, 4}, // CShopping::Init()
+    {"_ZN9CShopping19RestoreClothesStateEv", "", 0, 0, 0, 4}, // CShopping::RestoreClothesState()
+    {"_ZN9CShopping18RestoreVehicleModsEv", "", 0, 0, 0, 4}, // CShopping::RestoreVehicleMods()
+    {"_ZN9CShopping17StoreClothesStateEv", "", 0, 0, 0, 4}, // CShopping::StoreClothesState()
+    {"_ZN9CShopping16StoreVehicleModsEv", "", 0, 0, 0, 4}, // CShopping::StoreVehicleMods()
+    {"_ZN7CGarage17CenterCarInGarageEP8CVehicle", "E", 1, 0, 2, 4}, // CGarage::CenterCarInGarage(CVehicle*)
+    {"_ZN7CGarage32EntityHasASphereWayOutsideGarageEP7CEntityf", "EF", 1, 1, 2, 4}, // CGarage::EntityHasASphereWayOutsideGarage(CEntity*, float)
+    {"_ZN7CGarage19FindDoorsWithGarageEPP7CObjectS2_", "EE", 1, 0, 2, 4}, // CGarage::FindDoorsWithGarage(CObject**, CObject**)
+    {"_ZN7CGarage20IsAnyCarBlockingDoorEv", "", 1, 1, 2, 4}, // CGarage::IsAnyCarBlockingDoor()
+    {"_ZN7CGarage27IsAnyOtherCarTouchingGarageEP8CVehicle", "E", 1, 1, 2, 4}, // CGarage::IsAnyOtherCarTouchingGarage(CVehicle*)
+    {"_ZN7CGarage27IsAnyOtherPedTouchingGarageEP4CPed", "E", 1, 1, 2, 4}, // CGarage::IsAnyOtherPedTouchingGarage(CPed*)
+    {"_ZN7CGarage18IsEntityTouching3DEP7CEntity", "E", 1, 1, 2, 4}, // CGarage::IsEntityTouching3D(CEntity*)
+    {"_ZN7CGarage28IsPlayerEntirelyInsideGarageEv", "", 1, 1, 2, 4}, // CGarage::IsPlayerEntirelyInsideGarage()
+    {"_ZN7CGarage21IsPlayerOutsideGarageEf", "F", 1, 1, 2, 4}, // CGarage::IsPlayerOutsideGarage(float)
+    {"_ZN7CGarage31IsStaticPlayerCarEntirelyInsideEv", "", 1, 1, 2, 4}, // CGarage::IsStaticPlayerCarEntirelyInside()
+    {"_ZN7CGarage31RemoveCarsBlockingDoorNotInsideEv", "", 1, 0, 2, 4}, // CGarage::RemoveCarsBlockingDoorNotInside()
+    {"_ZN7CGarage25RestoreCarsForThisHideOutEP10CStoredCar", "P", 1, 1, 2, 4}, // CGarage::RestoreCarsForThisHideOut(CStoredCar*)
+    {"_ZN7CGarage34RestoreCarsForThisImpoundingGarageEP10CStoredCar", "P", 1, 1, 2, 4}, // CGarage::RestoreCarsForThisImpoundingGarage(CStoredCar*)
+    {"_ZN7CGarage15SlideDoorClosedEv", "", 1, 1, 2, 4}, // CGarage::SlideDoorClosed()
+    {"_ZN7CGarage13SlideDoorOpenEv", "", 1, 1, 2, 4}, // CGarage::SlideDoorOpen()
+    {"_ZN7CGarage32StoreAndRemoveCarsForThisHideOutEP10CStoredCari", "PI", 1, 0, 2, 4}, // CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar*, int)
+    {"_ZN7CGarage41StoreAndRemoveCarsForThisImpoundingGarageEP10CStoredCari", "PI", 1, 0, 2, 4}, // CGarage::StoreAndRemoveCarsForThisImpoundingGarage(CStoredCar*, int)
+    {"_ZN7CGarage28ThrowCarsNearDoorOutOfGarageEP8CVehicle", "E", 1, 0, 2, 4}, // CGarage::ThrowCarsNearDoorOutOfGarage(CVehicle*)
+    {"_ZN7CGarage12TidyUpGarageEv", "", 1, 0, 2, 4}, // CGarage::TidyUpGarage()
+    {"_ZN7CGarage17TidyUpGarageCloseEv", "", 1, 0, 2, 4}, // CGarage::TidyUpGarageClose()
+    {"_ZN7CGarage6UpdateEi", "I", 1, 0, 2, 4}, // CGarage::Update(int)
+    {"_ZN8CGarages19GivePlayerDetonatorEv", "", 0, 0, 0, 4}, // CGarages::GivePlayerDetonator()
+    {"_ZN8CGarages33StoreCarInNearestImpoundingGarageEP8CVehicle", "E", 0, 0, 0, 4}, // CGarages::StoreCarInNearestImpoundingGarage(CVehicle*)
+    {"_ZN8CGarages6UpdateEv", "", 0, 0, 0, 4}, // CGarages::Update()
+    {"_ZN14CConversations10AwkwardSayEiP4CPed", "IE", 0, 0, 0, 4}, // CConversations::AwkwardSay(int, CPed*)
+    {"_ZN14CConversations5ClearEv", "", 0, 0, 0, 4}, // CConversations::Clear()
+    {"_ZN14CConversations25DoneSettingUpConversationEb", "i", 0, 0, 0, 4}, // CConversations::DoneSettingUpConversation(bool)
+    {"_ZN14CConversations18EnableConversationEP4CPedb", "Ei", 0, 0, 0, 4}, // CConversations::EnableConversation(CPed*, bool)
+    {"_ZN14CConversations22FindConversationForPedEP4CPed", "E", 0, 2, 0, 4}, // CConversations::FindConversationForPed(CPed*)
+    {"_ZN14CConversations24FindFreeConversationSlotEv", "", 0, 2, 0, 4}, // CConversations::FindFreeConversationSlot()
+    {"_ZN14CConversations16FindFreeNodeSlotEv", "", 0, 1, 0, 4}, // CConversations::FindFreeNodeSlot()
+    {"_ZN14CConversations21GetConversationStatusEP4CPed", "E", 0, 1, 0, 4}, // CConversations::GetConversationStatus(CPed*)
+    {"_ZN14CConversations20IsConversationAtNodeEPcP4CPed", "SE", 0, 1, 0, 4}, // CConversations::IsConversationAtNode(char*, CPed*)
+    {"_ZN14CConversations21IsConversationGoingOnEv", "", 0, 1, 0, 4}, // CConversations::IsConversationGoingOn()
+    {"_ZN14CConversations33IsPlayerInPositionForConversationEP4CPedb", "Ei", 0, 1, 0, 4}, // CConversations::IsPlayerInPositionForConversation(CPed*, bool)
+    {"_ZN14CConversations24RemoveConversationForPedEP4CPed", "E", 0, 0, 0, 4}, // CConversations::RemoveConversationForPed(CPed*)
+    {"_ZN14CConversations21SetUpConversationNodeEPcS0_S0_iii", "SSSIII", 0, 0, 0, 4}, // CConversations::SetUpConversationNode(char*, char*, char*, int, int, int)
+    {"_ZN14CConversations26StartSettingUpConversationEP4CPed", "E", 0, 0, 0, 4}, // CConversations::StartSettingUpConversation(CPed*)
+    {"_ZN14CConversations6UpdateEv", "", 0, 0, 0, 4}, // CConversations::Update()
+    {"_ZN19CConversationForPed5ClearEb", "i", 1, 0, 0, 4}, // CConversationForPed::Clear(bool)
+    {"_ZN19CConversationForPed33IsPlayerInPositionForConversationEb", "i", 1, 1, 0, 4}, // CConversationForPed::IsPlayerInPositionForConversation(bool)
+    {"_ZN19CConversationForPed6UpdateEv", "", 1, 0, 0, 4}, // CConversationForPed::Update()
+    {"_ZN17CConversationNode5ClearEv", "", 1, 0, 0, 4}, // CConversationNode::Clear()
+    {"_ZN17CConversationNode16ClearRecursivelyEv", "", 1, 0, 0, 4}, // CConversationNode::ClearRecursively()
+    {"_ZN25CPedToPlayerConversations5ClearEv", "", 0, 0, 0, 4}, // CPedToPlayerConversations::Clear()
+    {"_ZN25CPedToPlayerConversations15EndConversationEv", "", 0, 0, 0, 4}, // CPedToPlayerConversations::EndConversation()
+    {"_ZN25CPedToPlayerConversations6UpdateEv", "", 0, 0, 0, 4}, // CPedToPlayerConversations::Update()
+    {"_ZN9CGangWars18AttackWaveOvercomeEv", "", 0, 1, 0, 4}, // CGangWars::AttackWaveOvercome()
+    {"_ZN9CGangWars12CheerVictoryEv", "", 0, 0, 0, 4}, // CGangWars::CheerVictory()
+    {"_ZN9CGangWars15ClearTheStreetsEv", "", 0, 0, 0, 4}, // CGangWars::ClearTheStreets()
+    {"_ZN9CGangWars16CreateAttackWaveEii", "II", 0, 1, 0, 4}, // CGangWars::CreateAttackWave(int, int)
+    {"_ZN9CGangWars20CreateDefendingGroupEi", "I", 0, 1, 0, 4}, // CGangWars::CreateDefendingGroup(int)
+    {"_ZN9CGangWars27DoStuffWhenPlayerVictoriousEv", "", 0, 0, 0, 4}, // CGangWars::DoStuffWhenPlayerVictorious()
+    {"_ZN9CGangWars10EndGangWarEb", "i", 0, 0, 0, 4}, // CGangWars::EndGangWar(bool)
+    {"_ZN9CGangWars28MakeEnemyGainInfluenceInZoneEii", "II", 0, 0, 0, 4}, // CGangWars::MakeEnemyGainInfluenceInZone(int, int)
+    {"_ZN9CGangWars29MakePlayerGainInfluenceInZoneEf", "F", 0, 1, 0, 4}, // CGangWars::MakePlayerGainInfluenceInZone(float)
+    {"_ZN9CGangWars16PickZoneToAttackEv", "", 0, 1, 0, 4}, // CGangWars::PickZoneToAttack()
+    {"_ZN9CGangWars23ReleaseCarsInAttackWaveEv", "", 0, 0, 0, 4}, // CGangWars::ReleaseCarsInAttackWave()
+    {"_ZN9CGangWars23ReleasePedsInAttackWaveEbb", "ii", 0, 1, 0, 4}, // CGangWars::ReleasePedsInAttackWave(bool, bool)
+    {"_ZN9CGangWars21StartDefensiveGangWarEv", "", 0, 0, 0, 4}, // CGangWars::StartDefensiveGangWar()
+    {"_ZN9CGangWars21StartOffensiveGangWarEv", "", 0, 0, 0, 4}, // CGangWars::StartOffensiveGangWar()
+    {"_ZN9CGangWars31StrengthenPlayerInfluenceInZoneEi", "I", 0, 0, 0, 4}, // CGangWars::StrengthenPlayerInfluenceInZone(int)
+    {"_ZN9CGangWars17TellGangMembersToEi", "I", 0, 0, 0, 4}, // CGangWars::TellGangMembersTo(int)
+    {"_ZN9CGangWars6UpdateEv", "", 0, 0, 0, 4}, // CGangWars::Update()
+    {"_ZN10CEntryExit22FindValidTeleportPointER7CVector", "P", 1, 0, 0, 4}, // CEntryExit::FindValidTeleportPoint(CVector&)
+    {"_ZN10CEntryExit19GenerateAmbientPedsERK7CVector", "P", 1, 0, 0, 4}, // CEntryExit::GenerateAmbientPeds(CVector const&)
+    {"_ZN10CEntryExit23ProcessStealableObjectsEP4CPed", "E", 1, 0, 0, 4}, // CEntryExit::ProcessStealableObjects(CPed*)
+    {"_ZN10CEntryExit18RequestAmbientPedsEv", "", 1, 0, 0, 4}, // CEntryExit::RequestAmbientPeds()
+    {"_ZN10CEntryExit23RequestObjectsInFrustumEv", "", 1, 0, 0, 4}, // CEntryExit::RequestObjectsInFrustum()
+    {"_ZN10CEntryExit18TransitionFinishedEP4CPed", "E", 1, 1, 0, 4}, // CEntryExit::TransitionFinished(CPed*)
+    {"_ZN10CEntryExit17TransitionStartedEP4CPed", "E", 1, 1, 0, 4}, // CEntryExit::TransitionStarted(CPed*)
+    {"_ZN10CEntryExit18WarpGangWithPlayerEP4CPed", "E", 1, 0, 0, 4}, // CEntryExit::WarpGangWithPlayer(CPed*)
+    {"_ZN17CEntryExitManager13GotoEntryExitEP10CEntryExit", "P", 0, 0, 0, 4}, // CEntryExitManager::GotoEntryExit(CEntryExit*)
+    {"_ZN17CEntryExitManager15GotoEntryExitVCEPKc", "S", 0, 0, 0, 4}, // CEntryExitManager::GotoEntryExitVC(char const*)
+    {"_ZN17CEntryExitManager17GotoNextEntryExitEv", "", 0, 0, 0, 4}, // CEntryExitManager::GotoNextEntryExit()
+    {"_ZN17CEntryExitManager21GotoPreviousEntryExitEv", "", 0, 0, 0, 4}, // CEntryExitManager::GotoPreviousEntryExit()
+    {"_ZN17CEntryExitManager6UpdateEv", "", 0, 0, 0, 4}, // CEntryExitManager::Update()
+    {"_ZN10CGameLogic33DoWeaponStuffAtStartOf2PlayerGameEb", "i", 0, 0, 0, 4}, // CGameLogic::DoWeaponStuffAtStartOf2PlayerGame(bool)
+    {"_ZN10CGameLogic34IsPlayerAllowedToGoInThisDirectionEP10CPlayerPed7CVectorf", "EVF", 0, 1, 0, 4}, // CGameLogic::IsPlayerAllowedToGoInThisDirection(CPlayerPed*, CVector, float)
+    {"_ZN10CGameLogic26ResetStuffUponResurrectionEv", "", 0, 0, 0, 4}, // CGameLogic::ResetStuffUponResurrection()
+    {"_ZN10CGameLogic18RestorePedsWeaponsEP4CPed", "E", 0, 0, 0, 4}, // CGameLogic::RestorePedsWeapons(CPed*)
+    {"_ZN10CGameLogic36RestorePlayerStuffDuringResurrectionEP10CPlayerPed7CVectorf", "EVF", 0, 0, 0, 4}, // CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed*, CVector, float)
+    {"_ZN10CGameLogic43SetPlayerWantedLevelForForbiddenTerritoriesEb", "i", 0, 0, 0, 4}, // CGameLogic::SetPlayerWantedLevelForForbiddenTerritories(bool)
+    {"_ZN10CGameLogic25SortOutStreamingAndMemoryERK7CVectorf", "PF", 0, 0, 0, 4}, // CGameLogic::SortOutStreamingAndMemory(CVector const&, float)
+    {"_ZN10CGameLogic29StopPlayerMovingFromDirectionEi7CVector", "IV", 0, 0, 0, 4}, // CGameLogic::StopPlayerMovingFromDirection(int, CVector)
+    {"_ZN10CGameLogic6UpdateEv", "", 0, 0, 0, 4}, // CGameLogic::Update()
+    {"_ZN17CStuntJumpManager6AddOneERK9CBoundBoxS2_RK7CVectori", "PPPI", 0, 1, 0, 4}, // CStuntJumpManager::AddOne(CBoundBox const&, CBoundBox const&, CVector const&, int)
+    {"_ZN17CStuntJumpManager4InitEv", "", 0, 0, 0, 4}, // CStuntJumpManager::Init()
+    {"_ZN17CStuntJumpManager6RenderEv", "", 0, 0, 0, 4}, // CStuntJumpManager::Render()
+    {"_ZN17CStuntJumpManager9SetActiveEb", "i", 0, 0, 0, 4}, // CStuntJumpManager::SetActive(bool)
+    {"_ZN17CStuntJumpManager8ShutdownEv", "", 0, 0, 0, 4}, // CStuntJumpManager::Shutdown()
+    {"_ZN17CStuntJumpManager18ShutdownForRestartEv", "", 0, 0, 0, 4}, // CStuntJumpManager::ShutdownForRestart()
+    {"_ZN17CStuntJumpManager6UpdateEv", "", 0, 0, 0, 4}, // CStuntJumpManager::Update()
+    {"_ZN11CRoadBlocks28ClearSpaceForRoadBlockObjectE7CVectorS0_", "VV", 0, 1, 0, 4}, // CRoadBlocks::ClearSpaceForRoadBlockObject(CVector, CVector)
+    {"_ZN11CRoadBlocks29CreateRoadBlockBetween2PointsE7CVectorS0_j", "VVI", 0, 0, 0, 4}, // CRoadBlocks::CreateRoadBlockBetween2Points(CVector, CVector, unsigned int)
+    {"_ZN11CRoadBlocks27GenerateRoadBlockPedsForCarEP8CVehiclei8ePedType", "EII", 0, 1, 0, 4}, // CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle*, int, ePedType)
+    {"_ZN11CRoadBlocks18GenerateRoadBlocksEv", "", 0, 0, 0, 4}, // CRoadBlocks::GenerateRoadBlocks()
+    {"_ZN11CRoadBlocks4InitEv", "", 0, 0, 0, 4}, // CRoadBlocks::Init()
+    {"_ZN10CSetPieces4InitEv", "", 0, 0, 0, 4}, // CSetPieces::Init()
+    {"_ZN10CSetPieces6UpdateEv", "", 0, 0, 0, 4}, // CSetPieces::Update()
+    {"_ZN9CSetPiece19TryToGenerateCopCarE9CVector2DS0_", "WW", 1, 2, 0, 4}, // CSetPiece::TryToGenerateCopCar(CVector2D, CVector2D)
+    {"_ZN9CSetPiece19TryToGenerateCopPedE9CVector2D", "W", 1, 2, 0, 4}, // CSetPiece::TryToGenerateCopPed(CVector2D)
+    {"_ZN9CSetPiece6UpdateEv", "", 1, 0, 0, 4}, // CSetPiece::Update()
+    {"_ZN17CVehicleRecording24ChangeCarPlaybackToUseAIEP8CVehicle", "E", 0, 0, 0, 4}, // CVehicleRecording::ChangeCarPlaybackToUseAI(CVehicle*)
+    {"_ZN17CVehicleRecording27FindIndexWithFileNameNumberEi", "I", 0, 1, 0, 4}, // CVehicleRecording::FindIndexWithFileNameNumber(int)
+    {"_ZN17CVehicleRecording26HasRecordingFileBeenLoadedEi", "I", 0, 1, 0, 4}, // CVehicleRecording::HasRecordingFileBeenLoaded(int)
+    {"_ZN17CVehicleRecording4InitEv", "", 0, 0, 0, 4}, // CVehicleRecording::Init()
+    {"_ZN17CVehicleRecording17InitAtStartOfGameEv", "", 0, 0, 0, 4}, // CVehicleRecording::InitAtStartOfGame()
+    {"_ZN17CVehicleRecording21InterpolateInfoForCarEP8CVehicleP22CVehicleStateEachFramef", "EPF", 0, 0, 0, 4}, // CVehicleRecording::InterpolateInfoForCar(CVehicle*, CVehicleStateEachFrame*, float)
+    {"_ZN17CVehicleRecording23IsPlaybackGoingOnForCarEP8CVehicle", "E", 0, 1, 0, 4}, // CVehicleRecording::IsPlaybackGoingOnForCar(CVehicle*)
+    {"_ZN17CVehicleRecording22IsPlaybackPausedForCarEP8CVehicle", "E", 0, 1, 0, 4}, // CVehicleRecording::IsPlaybackPausedForCar(CVehicle*)
+    {"_ZN17CVehicleRecording24PausePlaybackRecordedCarEP8CVehicle", "E", 0, 0, 0, 4}, // CVehicleRecording::PausePlaybackRecordedCar(CVehicle*)
+    {"_ZN17CVehicleRecording21RegisterRecordingFileEPKc", "S", 0, 1, 0, 4}, // CVehicleRecording::RegisterRecordingFile(char const*)
+    {"_ZN17CVehicleRecording32RemoveAllRecordingsThatArentUsedEv", "", 0, 0, 0, 4}, // CVehicleRecording::RemoveAllRecordingsThatArentUsed()
+    {"_ZN17CVehicleRecording19RemoveRecordingFileEi", "I", 0, 0, 0, 4}, // CVehicleRecording::RemoveRecordingFile(int)
+    {"_ZN17CVehicleRecording6RenderEv", "", 0, 0, 0, 4}, // CVehicleRecording::Render()
+    {"_ZN17CVehicleRecording17RenderLineSegmentERi", "o", 0, 0, 0, 4}, // CVehicleRecording::RenderLineSegment(int&)
+    {"_ZN17CVehicleRecording20RequestRecordingFileEi", "I", 0, 0, 0, 4}, // CVehicleRecording::RequestRecordingFile(int)
+    {"_ZN17CVehicleRecording17RestoreInfoForCarEP8CVehicleP22CVehicleStateEachFrameb", "EPi", 0, 0, 0, 4}, // CVehicleRecording::RestoreInfoForCar(CVehicle*, CVehicleStateEachFrame*, bool)
+    {"_ZN17CVehicleRecording20RestoreInfoForMatrixER7CMatrixP22CVehicleStateEachFrame", "PP", 0, 0, 0, 4}, // CVehicleRecording::RestoreInfoForMatrix(CMatrix&, CVehicleStateEachFrame*)
+    {"_ZN17CVehicleRecording16SetPlaybackSpeedEP8CVehiclef", "EF", 0, 0, 0, 4}, // CVehicleRecording::SetPlaybackSpeed(CVehicle*, float)
+    {"_ZN17CVehicleRecording33SetRecordingToPointClosestToCoorsEi7CVector", "IV", 0, 0, 0, 4}, // CVehicleRecording::SetRecordingToPointClosestToCoors(int, CVector)
+    {"_ZN17CVehicleRecording8ShutDownEv", "", 0, 0, 0, 4}, // CVehicleRecording::ShutDown()
+    {"_ZN17CVehicleRecording22SkipForwardInRecordingEP8CVehiclef", "EF", 0, 0, 0, 4}, // CVehicleRecording::SkipForwardInRecording(CVehicle*, float)
+    {"_ZN17CVehicleRecording35SkipToEndAndStopPlaybackRecordedCarEP8CVehicle", "E", 0, 0, 0, 4}, // CVehicleRecording::SkipToEndAndStopPlaybackRecordedCar(CVehicle*)
+    {"_ZN17CVehicleRecording15SmoothRecordingEi", "I", 0, 0, 0, 4}, // CVehicleRecording::SmoothRecording(int)
+    {"_ZN17CVehicleRecording24StartPlaybackRecordedCarEP8CVehiclejbb", "EIii", 0, 0, 0, 4}, // CVehicleRecording::StartPlaybackRecordedCar(CVehicle*, unsigned int, bool, bool)
+    {"_ZN17CVehicleRecording23StopPlaybackRecordedCarEP8CVehicle", "E", 0, 0, 0, 4}, // CVehicleRecording::StopPlaybackRecordedCar(CVehicle*)
+    {"_ZN17CVehicleRecording21StopPlaybackWithIndexEi", "I", 0, 0, 0, 4}, // CVehicleRecording::StopPlaybackWithIndex(int)
+    {"_ZN17CVehicleRecording26UnpausePlaybackRecordedCarEP8CVehicle", "E", 0, 0, 0, 4}, // CVehicleRecording::UnpausePlaybackRecordedCar(CVehicle*)
+    {"_ZN6CCarAI21AddAmbulanceOccupantsEP8CVehicle", "E", 0, 0, 0, 4}, // CCarAI::AddAmbulanceOccupants(CVehicle*)
+    {"_ZN6CCarAI21AddFiretruckOccupantsEP8CVehicle", "E", 0, 0, 0, 4}, // CCarAI::AddFiretruckOccupants(CVehicle*)
+    {"_ZN6CCarAI21AddPoliceCarOccupantsEP8CVehicleb", "Ei", 0, 0, 0, 4}, // CCarAI::AddPoliceCarOccupants(CVehicle*, bool)
+    {"_ZN6CCarAI17GetCarToGoToCoorsEP8CVehicleP7CVectorib", "EPIi", 0, 3, 0, 4}, // CCarAI::GetCarToGoToCoors(CVehicle*, CVector*, int, bool)
+    {"_ZN6CCarAI25GetCarToGoToCoorsAccurateEP8CVehicleP7CVectorib", "EPIi", 0, 3, 0, 4}, // CCarAI::GetCarToGoToCoorsAccurate(CVehicle*, CVector*, int, bool)
+    {"_ZN6CCarAI19GetCarToParkAtCoorsEP8CVehicleP7CVector", "EP", 0, 3, 0, 4}, // CCarAI::GetCarToParkAtCoors(CVehicle*, CVector*)
+    {"_ZN6CCarAI22TellCarToBlockOtherCarEP8CVehicleS1_", "EE", 0, 0, 0, 4}, // CCarAI::TellCarToBlockOtherCar(CVehicle*, CVehicle*)
+    {"_ZN6CCarAI23TellCarToFollowOtherCarEP8CVehicleS1_f", "EEF", 0, 0, 0, 4}, // CCarAI::TellCarToFollowOtherCar(CVehicle*, CVehicle*, float)
+    {"_ZN6CCarAI20TellCarToRamOtherCarEP8CVehicleS1_", "EE", 0, 0, 0, 4}, // CCarAI::TellCarToRamOtherCar(CVehicle*, CVehicle*)
+    {"_ZN6CCarAI11UpdateCarAIEP8CVehicle", "E", 0, 0, 0, 4}, // CCarAI::UpdateCarAI(CVehicle*)
+    {"_ZN10CAutoPilot11ModifySpeedEf", "F", 1, 0, 0, 4}, // CAutoPilot::ModifySpeed(float)
+    {"_ZN10CAutoPilot17RemoveOnePathNodeEv", "", 1, 0, 0, 4}, // CAutoPilot::RemoveOnePathNode()
+    {"_ZN7CDarkel33DealWithWeaponChangeAtEndOfFrenzyEv", "", 0, 0, 0, 4}, // CDarkel::DealWithWeaponChangeAtEndOfFrenzy()
+    {"_ZN7CDarkel23RegisterKillNotByPlayerEPK4CPed11eWeaponType", "PI", 0, 0, 0, 4}, // CDarkel::RegisterKillNotByPlayer(CPed const*, eWeaponType)
+    {"_ZN7CRemote29GivePlayerRemoteControlledCarEfffft", "FFFFI", 0, 0, 0, 4}, // CRemote::GivePlayerRemoteControlledCar(float, float, float, float, unsigned short)
+    {"_ZN7CRemote22TakeRemoteControlOfCarEP8CVehicle", "E", 0, 0, 0, 4}, // CRemote::TakeRemoteControlOfCar(CVehicle*)
+    {"_ZN7CRemote33TakeRemoteControlledCarFromPlayerEb", "i", 0, 0, 0, 4}, // CRemote::TakeRemoteControlledCarFromPlayer(bool)
+    {"_ZN10CPhoneInfo6UpdateEv", "", 1, 0, 0, 4}, // CPhoneInfo::Update()
+    {"_ZN9CBoundBox13IsPointWithinERK7CVector", "P", 1, 1, 3, 4}, // CBoundBox::IsPointWithin(CVector const&)
+    {"_ZN11CTagManager5IsTagEPK7CEntity", "P", 0, 1, 0, 4}, // CTagManager::IsTag(CEntity const*)
+    {"_ZN14CStuckCarCheck20AttemptToWarpVehicleEP8CVehicleR7CVectorf", "EPF", 1, 1, 0, 4}, // CStuckCarCheck::AttemptToWarpVehicle(CVehicle*, CVector&, float)
+    {"_Z21AND_GamepadInitializev", "", 0, 0, 0, 4}, // AND_GamepadInitialize()
+    {"_Z30AND_GamepadUpdateAccelerometerfff", "FFF", 0, 0, 0, 4}, // AND_GamepadUpdateAccelerometer(float, float, float)
+    {"_Z17AND_KeyboardEventbiib", "iIIi", 0, 0, 0, 4}, // AND_KeyboardEvent(bool, int, int, bool)
+    {"_Z19AND_KeyboardGetChar13OSKeyboardKeyi", "II", 0, 1, 0, 4}, // AND_KeyboardGetChar(OSKeyboardKey, int)
+    {"_Z22AND_KeyboardInitializev", "", 0, 0, 0, 4}, // AND_KeyboardInitialize()
+    {"_Z22AND_KeyboardSoftClosedv", "", 0, 0, 0, 4}, // AND_KeyboardSoftClosed()
+    {"_Z18AND_OnSignInChangeb", "i", 0, 0, 0, 4}, // AND_OnSignInChange(bool)
+    {"_Z18AND_OnSignInFailedv", "", 0, 0, 0, 4}, // AND_OnSignInFailed()
+    {"_Z18AND_TimeInitializev", "", 0, 0, 0, 4}, // AND_TimeInitialize()
+    {"_Z14AND_TouchEventiiii", "IIII", 0, 0, 0, 4}, // AND_TouchEvent(int, int, int, int)
+    {"_Z19AND_TouchInitializev", "", 0, 0, 0, 4}, // AND_TouchInitialize()
+    {"_Z13AndroidPausedv", "", 0, 1, 0, 4}, // AndroidPaused()
+    {"_Z13BitfieldErrorPcS_i", "SSI", 0, 0, 0, 4}, // BitfieldError(char*, char*, int)
+    {"_Z13CorrectAspectRfS_S_S_", "oooo", 0, 0, 0, 4}, // CorrectAspect(float&, float&, float&, float&)
+    {"_Z15DebugHelpSystemPKcS0_i", "SSI", 0, 0, 0, 4}, // DebugHelpSystem(char const*, char const*, int)
+    {"_Z24DoesLineSegmentIntersectffffffff", "FFFFFFFF", 0, 1, 0, 4}, // DoesLineSegmentIntersect(float, float, float, float, float, float, float, float)
+    {"_Z16FindFlightHeightP6CPlanef", "EF", 0, 3, 0, 4}, // FindFlightHeight(CPlane*, float)
+    {"_Z26FindHeightForVerticalAngleP6CPlaneffPf", "EFFo", 0, 1, 0, 4}, // FindHeightForVerticalAngle(CPlane*, float, float, float*)
+    {"_Z29FindPlayerCentreOfWorldForMapi", "I", 0, 4, 0, 4}, // FindPlayerCentreOfWorldForMap(int)
+    {"_Z13FindPlayerPedi", "I", 0, 2, 0, 4}, // FindPlayerPed(int)
+    {"_Z20GetChangingStatIndexPKc", "S", 0, 1, 0, 4}, // GetChangingStatIndex(char const*)
+    {"_Z28GetStatFromChangingStatIndexi", "I", 0, 1, 0, 4}, // GetStatFromChangingStatIndex(int)
+    {"_Z19HandleSlotArtilleryv", "", 0, 0, 0, 4}, // HandleSlotArtillery()
+    {"_Z23HandleSlotAssaultRiflesv", "", 0, 0, 0, 4}, // HandleSlotAssaultRifles()
+    {"_Z19HandleSlotEquipmentv", "", 0, 0, 0, 4}, // HandleSlotEquipment()
+    {"_Z18HandleSlotHandgunsv", "", 0, 0, 0, 4}, // HandleSlotHandguns()
+    {"_Z20HandleSlotLongRiflesv", "", 0, 0, 0, 4}, // HandleSlotLongRifles()
+    {"_Z15HandleSlotMeleev", "", 0, 0, 0, 4}, // HandleSlotMelee()
+    {"_Z15HandleSlotOtherv", "", 0, 0, 0, 4}, // HandleSlotOther()
+    {"_Z18HandleSlotShotgunsv", "", 0, 0, 0, 4}, // HandleSlotShotguns()
+    {"_Z24HandleSlotSubmachineGunsv", "", 0, 0, 0, 4}, // HandleSlotSubmachineGuns()
+    {"_Z15HandleSlotThrowv", "", 0, 0, 0, 4}, // HandleSlotThrow()
+    {"_Z15IsCheatMenuOpenv", "", 0, 1, 0, 4}, // IsCheatMenuOpen()
+    {"_Z20IsTeleportPointValidRK7CVectorS1_", "PP", 0, 1, 0, 4}, // IsTeleportPointValid(CVector const&, CVector const&)
+    {"_Z20IsValidModForVehiclejP8CVehicle", "IE", 0, 1, 0, 4}, // IsValidModForVehicle(unsigned int, CVehicle*)
+    {"_Z19IsVecIn2dAngledAreaR7CVectorfffff", "PFFFFF", 0, 1, 0, 4}, // IsVecIn2dAngledArea(CVector&, float, float, float, float, float)
+    {"_Z19IsVecIn3dAngledAreaR7CVectorfffffff", "PFFFFFFF", 0, 1, 0, 4}, // IsVecIn3dAngledArea(CVector&, float, float, float, float, float, float, float)
+    {"_Z14LIB_InputEvent11OSEventTypePv", "IP", 0, 0, 0, 4}, // LIB_InputEvent(OSEventType, void*)
+    {"_Z15LIB_InputUpdatei", "I", 0, 0, 0, 4}, // LIB_InputUpdate(int)
+    {"_Z11LockStoragev", "", 0, 0, 0, 1}, // LockStorage()
+    {"_Z18MakeSureLinkExistsaa", "II", 0, 0, 0, 4}, // MakeSureLinkExists(signed char, signed char)
+    {"_Z34ModifyStringLabelForControlSettingPc", "S", 0, 0, 0, 4}, // ModifyStringLabelForControlSetting(char*)
+    {"_Z18NVDefaultLogOutputPKc", "S", 0, 0, 0, 4}, // NVDefaultLogOutput(char const*)
+    {"_Z27NVEventGetPlatformAppHandlev", "", 0, 1, 0, 4}, // NVEventGetPlatformAppHandle()
+    {"_Z21NVEventUnhandledEventP7NVEvent", "P", 0, 0, 0, 4}, // NVEventUnhandledEvent(NVEvent*)
+    {"_Z11NVImeClosedv", "", 0, 0, 0, 4}, // NVImeClosed()
+    {"_Z11OS_DebugOutPKc", "S", 0, 0, 0, 4}, // OS_DebugOut(char const*)
+    {"_Z23OS_GamepadAccelerometerPfS_S_", "ooo", 0, 0, 0, 4}, // OS_GamepadAccelerometer(float*, float*, float*)
+    {"_Z14OS_MutexCreatePKc", "S", 0, 1, 0, 4}, // OS_MutexCreate(char const*)
+    {"_Z14OS_PointerLockb", "i", 0, 0, 0, 4}, // OS_PointerLock(bool)
+    {"_Z19OS_ScreenSetRefreshj", "I", 0, 0, 0, 4}, // OS_ScreenSetRefresh(unsigned int)
+    {"_Z22OS_ScreenSetResolutionjj", "II", 0, 0, 0, 4}, // OS_ScreenSetResolution(unsigned int, unsigned int)
+    {"_Z18OS_SemaphoreCreatev", "", 0, 1, 0, 4}, // OS_SemaphoreCreate()
+    {"_Z19OS_SetIsMultiplayeri", "I", 0, 0, 0, 4}, // OS_SetIsMultiplayer(int)
+    {"_Z20OS_SystemAcceptFilesv", "", 0, 0, 0, 4}, // OS_SystemAcceptFiles()
+    {"_Z12OS_SystemSet12OSDeviceChip12OSDeviceForm15OSDefinedDevice", "III", 0, 0, 0, 4}, // OS_SystemSet(OSDeviceChip, OSDeviceForm, OSDefinedDevice)
+    {"_Z25OS_SystemSetEmulatorTitlePKc", "S", 0, 0, 0, 4}, // OS_SystemSetEmulatorTitle(char const*)
+    {"_Z17OS_ThreadGetValuev", "", 0, 2, 0, 4}, // OS_ThreadGetValue()
+    {"_Z21OS_ThreadSetStackSizej", "I", 0, 0, 0, 4}, // OS_ThreadSetStackSize(unsigned int)
+    {"_Z17OS_ThreadSetValuePv", "P", 0, 0, 0, 4}, // OS_ThreadSetValue(void*)
+    {"_Z14OS_ThreadSleepi", "I", 0, 0, 0, 4}, // OS_ThreadSleep(int)
+    {"_Z13PhonePickUpCBP21CAnimBlendAssociationPv", "PP", 0, 0, 0, 4}, // PhonePickUpCB(CAnimBlendAssociation*, void*)
+    {"_Z14PhonePutDownCBP21CAnimBlendAssociationPv", "PP", 0, 0, 0, 4}, // PhonePutDownCB(CAnimBlendAssociation*, void*)
+    {"_Z16SetAndroidPausedi", "I", 0, 0, 0, 4}, // SetAndroidPaused(int)
+    {"_Z29SetOneAdjacentNodeForThisNodeiaiiiRi", "IIIIIo", 0, 0, 0, 4}, // SetOneAdjacentNodeForThisNode(int, signed char, int, int, int, int&)
+    {"_Z18WarGamepadShutdownv", "", 0, 0, 0, 4}, // WarGamepadShutdown()
+    {"_Z14SwapEndiannessI9CPathNodeEvPT_", "P", 0, 0, 0, 4}, // void SwapEndianness<CPathNode>(CPathNode*)
+};
+
+} // namespace
+
+DT_TEST(platform15, plat15_00_chid,
+        "_ZN4CHID25InternalCacheAnalogValuesEj",
+        "_ZN4CHID20InternalDrawHelpIconEPKc10HIDMappingfffib",
+        "_ZN4CHID23InternalFlushQueuedTextEv",
+        "_ZN4CHID21InternalGetHelpSpriteEPKc10HIDMappingP9CVector2DS4_",
+        "_ZN4CHID24InternalGetMappingWeightE10HIDMapping",
+        "_ZN4CHID25InternalIsPressedNegativeE10HIDMapping",
+        "_ZN4CHID25InternalIsPressedPositiveE10HIDMapping",
+        "_ZN4CHID26InternalIsReleasedNegativeE10HIDMapping") {
+    runEntry(c, kEntries[0]); // CHID::InternalCacheAnalogValues(unsigned int)
+    runEntry(c, kEntries[1]); // CHID::InternalDrawHelpIcon(char const*, HIDMapping, float, float, float, int, bool)
+    runEntry(c, kEntries[2]); // CHID::InternalFlushQueuedText()
+    runEntry(c, kEntries[3]); // CHID::InternalGetHelpSprite(char const*, HIDMapping, CVector2D*, CVector2D*)
+    runEntry(c, kEntries[4]); // CHID::InternalGetMappingWeight(HIDMapping)
+    runEntry(c, kEntries[5]); // CHID::InternalIsPressedNegative(HIDMapping)
+    runEntry(c, kEntries[6]); // CHID::InternalIsPressedPositive(HIDMapping)
+    runEntry(c, kEntries[7]); // CHID::InternalIsReleasedNegative(HIDMapping)
+}
+
+DT_TEST(platform15, plat15_01_chid,
+        "_ZN4CHID26InternalIsReleasedPositiveE10HIDMapping",
+        "_ZN4CHID23InternalMappingIsAnalogE10HIDMapping",
+        "_ZN4CHID24InternalRemoveQueuedTextEv",
+        "_ZN4CHID14InternalUpdateEv",
+        "_ZN4CHIDD2Ev",
+        "_ZN12CHIDJoystick11GetButtonIDE10HIDMapping",
+        "_ZN12CHIDJoystick20InternalGetInputTypeEv",
+        "_ZN12CHIDJoystick18InternalImplementsE10HIDMapping") {
+    runEntry(c, kEntries[8]); // CHID::InternalIsReleasedPositive(HIDMapping)
+    runEntry(c, kEntries[9]); // CHID::InternalMappingIsAnalog(HIDMapping)
+    runEntry(c, kEntries[10]); // CHID::InternalRemoveQueuedText()
+    runEntry(c, kEntries[11]); // CHID::InternalUpdate()
+    runEntry(c, kEntries[12]); // CHID::~CHID()
+    runEntry(c, kEntries[13]); // CHIDJoystick::GetButtonID(HIDMapping)
+    runEntry(c, kEntries[14]); // CHIDJoystick::InternalGetInputType()
+    runEntry(c, kEntries[15]); // CHIDJoystick::InternalImplements(HIDMapping)
+}
+
+DT_TEST(platform15, plat15_02_chidjoystick,
+        "_ZN12CHIDJoystick25InternalIsPressedNegativeE10HIDMapping",
+        "_ZN12CHIDJoystick25InternalIsPressedPositiveE10HIDMapping",
+        "_ZN12CHIDJoystick26InternalIsReleasedNegativeE10HIDMapping",
+        "_ZN12CHIDJoystick23InternalMappingIsAnalogE10HIDMapping",
+        "_ZN12CHIDJoystick18MappingHasButtonIDEi",
+        "_ZN12CHIDJoystickD2Ev",
+        "_ZN12CHIDKeyboard17DoDefaultMappingsEv",
+        "_ZN12CHIDKeyboard16GetMappingStringE10HIDMappingb") {
+    runEntry(c, kEntries[16]); // CHIDJoystick::InternalIsPressedNegative(HIDMapping)
+    runEntry(c, kEntries[17]); // CHIDJoystick::InternalIsPressedPositive(HIDMapping)
+    runEntry(c, kEntries[18]); // CHIDJoystick::InternalIsReleasedNegative(HIDMapping)
+    runEntry(c, kEntries[19]); // CHIDJoystick::InternalMappingIsAnalog(HIDMapping)
+    runEntry(c, kEntries[20]); // CHIDJoystick::MappingHasButtonID(int)
+    runEntry(c, kEntries[21]); // CHIDJoystick::~CHIDJoystick()
+    runEntry(c, kEntries[22]); // CHIDKeyboard::DoDefaultMappings()
+    runEntry(c, kEntries[23]); // CHIDKeyboard::GetMappingString(HIDMapping, bool)
+}
+
+DT_TEST(platform15, plat15_03_chidkeyboard,
+        "_ZN12CHIDKeyboard16GetMappingStringE13OSKeyboardKey",
+        "_ZN12CHIDKeyboard10GetTagNameE13OSKeyboardKey",
+        "_ZN12CHIDKeyboard20InternalGetInputTypeEv",
+        "_ZN12CHIDKeyboard24InternalGetMappingWeightE10HIDMapping",
+        "_ZN12CHIDKeyboard18InternalImplementsE10HIDMapping",
+        "_ZN12CHIDKeyboard14ReplaceMappingE10HIDMapping13OSKeyboardKeyb12MouseButtons",
+        "_ZN12CHIDKeyboardD2Ev",
+        "_ZN23CHIDJoystickIOSExtended18FindUVsFromMappingEPKc10HIDMappingb") {
+    runEntry(c, kEntries[24]); // CHIDKeyboard::GetMappingString(OSKeyboardKey)
+    runEntry(c, kEntries[25]); // CHIDKeyboard::GetTagName(OSKeyboardKey)
+    runEntry(c, kEntries[26]); // CHIDKeyboard::InternalGetInputType()
+    runEntry(c, kEntries[27]); // CHIDKeyboard::InternalGetMappingWeight(HIDMapping)
+    runEntry(c, kEntries[28]); // CHIDKeyboard::InternalImplements(HIDMapping)
+    runEntry(c, kEntries[29]); // CHIDKeyboard::ReplaceMapping(HIDMapping, OSKeyboardKey, bool, MouseButtons)
+    runEntry(c, kEntries[30]); // CHIDKeyboard::~CHIDKeyboard()
+    runEntry(c, kEntries[31]); // CHIDJoystickIOSExtended::FindUVsFromMapping(char const*, HIDMapping, bool)
+}
+
+DT_TEST(platform15, plat15_04_chidjoystickiossimple,
+        "_ZN21CHIDJoystickIOSSimple18FindUVsFromMappingEPKc10HIDMappingb",
+        "_ZN22CHIDJoystickMogaPocket18FindUVsFromMappingEPKc10HIDMappingb",
+        "_ZN14CHIDKeyboardPC18FindUVsFromMappingEPKc10HIDMappingb",
+        "_ZN9CPathFind27AddDynamicLinkBetween2NodesE12CNodeAddressS0_",
+        "_ZN9CPathFind28CalcDistToAnyConnectingLinksEP9CPathNode7CVector",
+        "_ZN9CPathFind19CompleteNewInteriorEP12CNodeAddress",
+        "_ZN9CPathFind12ComputeRouteEhRK7CVectorS2_RK12CNodeAddressR10CNodeRoute",
+        "_ZN9CPathFind20CountFloodFillGroupsEh") {
+    runEntry(c, kEntries[32]); // CHIDJoystickIOSSimple::FindUVsFromMapping(char const*, HIDMapping, bool)
+    runEntry(c, kEntries[33]); // CHIDJoystickMogaPocket::FindUVsFromMapping(char const*, HIDMapping, bool)
+    runEntry(c, kEntries[34]); // CHIDKeyboardPC::FindUVsFromMapping(char const*, HIDMapping, bool)
+    runEntry(c, kEntries[35]); // CPathFind::AddDynamicLinkBetween2Nodes(CNodeAddress, CNodeAddress)
+    runEntry(c, kEntries[36]); // CPathFind::CalcDistToAnyConnectingLinks(CPathNode*, CVector)
+    runEntry(c, kEntries[37]); // CPathFind::CompleteNewInterior(CNodeAddress*)
+    runEntry(c, kEntries[38]); // CPathFind::ComputeRoute(unsigned char, CVector const&, CVector const&, CNodeAddress const&, CNodeRoute&)
+    runEntry(c, kEntries[39]); // CPathFind::CountFloodFillGroups(unsigned char)
+}
+
+DT_TEST(platform15, plat15_05_cpathfind,
+        "_ZN9CPathFind24Find2NodesForCarCreationE7CVectorP12CNodeAddressS2_b",
+        "_ZN9CPathFind37FindNearestExteriorNodeToInteriorNodeEi",
+        "_ZN9CPathFind21FindNextNodeWanderingEh7CVectorP12CNodeAddressS2_hPh",
+        "_ZN9CPathFind37FindNodeClosestToCoorsFavourDirectionE7CVectorhff",
+        "_ZN9CPathFind34FindNodeOrientationForCarPlacementE12CNodeAddress",
+        "_ZN9CPathFind51FindNodeOrientationForCarPlacementFacingDestinationE12CNodeAddressffb",
+        "_ZN9CPathFind26FindNodePairClosestToCoorsE7CVectorhP12CNodeAddressS2_Pfffbbb",
+        "_ZN9CPathFind25FindNthNodeClosestToCoorsE7CVectorhfbbibbP12CNodeAddress") {
+    runEntry(c, kEntries[40]); // CPathFind::Find2NodesForCarCreation(CVector, CNodeAddress*, CNodeAddress*, bool)
+    runEntry(c, kEntries[41]); // CPathFind::FindNearestExteriorNodeToInteriorNode(int)
+    runEntry(c, kEntries[42]); // CPathFind::FindNextNodeWandering(unsigned char, CVector, CNodeAddress*, CNodeAddress*, unsigned char, unsigned char*)
+    runEntry(c, kEntries[43]); // CPathFind::FindNodeClosestToCoorsFavourDirection(CVector, unsigned char, float, float)
+    runEntry(c, kEntries[44]); // CPathFind::FindNodeOrientationForCarPlacement(CNodeAddress)
+    runEntry(c, kEntries[45]); // CPathFind::FindNodeOrientationForCarPlacementFacingDestination(CNodeAddress, float, float, bool)
+    runEntry(c, kEntries[46]); // CPathFind::FindNodePairClosestToCoors(CVector, unsigned char, CNodeAddress*, CNodeAddress*, float*, float, float, bool, bool, bool)
+    runEntry(c, kEntries[47]); // CPathFind::FindNthNodeClosestToCoors(CVector, unsigned char, float, bool, bool, int, bool, bool, CNodeAddress*)
+}
+
+DT_TEST(platform15, plat15_06_cpathfind,
+        "_ZN9CPathFind21FindParkingNodeInAreaEffffff",
+        "_ZN9CPathFind24GeneratePedCreationCoorsEffffffP7CVectorP12CNodeAddressS3_PfbP7CMatrix",
+        "_ZN9CPathFind33GeneratePedCreationCoors_InteriorEffP7CVectorP12CNodeAddressS3_Pf",
+        "_ZN9CPathFind21LoadSceneForPathNodesE7CVector",
+        "_ZN9CPathFind29MakeRequestForNodesToBeLoadedEffff",
+        "_ZN9CPathFind25RecordNodesClosestToCoorsE7CVectorhiP12CNodeAddressfbbbb",
+        "_ZN9CPathFind18RemoveBadStartNodeE7CVectorP12CNodeAddressPs",
+        "_ZN9CPathFind26SwitchOffNodeAndNeighboursEP9CPathNodePS1_S2_bb") {
+    runEntry(c, kEntries[48]); // CPathFind::FindParkingNodeInArea(float, float, float, float, float, float)
+    runEntry(c, kEntries[49]); // CPathFind::GeneratePedCreationCoors(float, float, float, float, float, float, CVector*, CNodeAddress*, CNodeAddress*, float*, bool, CMatrix*)
+    runEntry(c, kEntries[50]); // CPathFind::GeneratePedCreationCoors_Interior(float, float, CVector*, CNodeAddress*, CNodeAddress*, float*)
+    runEntry(c, kEntries[51]); // CPathFind::LoadSceneForPathNodes(CVector)
+    runEntry(c, kEntries[52]); // CPathFind::MakeRequestForNodesToBeLoaded(float, float, float, float)
+    runEntry(c, kEntries[53]); // CPathFind::RecordNodesClosestToCoors(CVector, unsigned char, int, CNodeAddress*, float, bool, bool, bool, bool)
+    runEntry(c, kEntries[54]); // CPathFind::RemoveBadStartNode(CVector, CNodeAddress*, short*)
+    runEntry(c, kEntries[55]); // CPathFind::SwitchOffNodeAndNeighbours(CPathNode*, CPathNode**, CPathNode**, bool, bool)
+}
+
+DT_TEST(platform15, plat15_07_cpathfind,
+        "_ZN9CPathFind28TakeWidthIntoAccountForCoorsE12CNodeAddressS0_tPfS1_",
+        "_ZN9CPathFind18TestCoorsClosenessE7CVectorhS0_",
+        "_ZN9CPathFind28ThisNodeWillLeadIntoADeadEndEP9CPathNodeS1_",
+        "_ZN9CPathFind18UnLoadPathFindDataEi",
+        "_ZN9CPathFind15UpdateStreamingEb",
+        "_ZN8CPedPath11AddBlockadeEP7CEntityPA40_12CPedPathNodeP7CVector",
+        "_ZN8CPedPath21AddBlockadeSectorListER8CPtrListPA40_12CPedPathNodeP7CVector",
+        "_ZN8CPedPath19AddBuildingBlockadeEP7CEntityPA40_12CPedPathNodeP7CVector") {
+    runEntry(c, kEntries[56]); // CPathFind::TakeWidthIntoAccountForCoors(CNodeAddress, CNodeAddress, unsigned short, float*, float*)
+    runEntry(c, kEntries[57]); // CPathFind::TestCoorsCloseness(CVector, unsigned char, CVector)
+    runEntry(c, kEntries[58]); // CPathFind::ThisNodeWillLeadIntoADeadEnd(CPathNode*, CPathNode*)
+    runEntry(c, kEntries[59]); // CPathFind::UnLoadPathFindData(int)
+    runEntry(c, kEntries[60]); // CPathFind::UpdateStreaming(bool)
+    runEntry(c, kEntries[61]); // CPedPath::AddBlockade(CEntity*, CPedPathNode (*) [40], CVector*)
+    runEntry(c, kEntries[62]); // CPedPath::AddBlockadeSectorList(CPtrList&, CPedPathNode (*) [40], CVector*)
+    runEntry(c, kEntries[63]); // CPedPath::AddBuildingBlockade(CEntity*, CPedPathNode (*) [40], CVector*)
+}
+
+DT_TEST(platform15, plat15_08_cpedpath,
+        "_ZN8CPedPath29AddBuildingBlockadeSectorListER8CPtrListPA40_12CPedPathNodeP7CVector",
+        "_ZN8CPedPath12CalcPedRouteEh7CVectorS0_PS0_Pss",
+        "_ZN8CPickups29CreatePickupCoorsCloseToCoorsEfffPfS0_S0_",
+        "_ZN8CPickups15CreateSomeMoneyE7CVectori",
+        "_ZN8CPickups20DoCollectableEffectsEP7CEntity",
+        "_ZN8CPickups13DoMineEffectsEP7CEntity",
+        "_ZN8CPickups14DoMoneyEffectsEP7CEntity",
+        "_ZN8CPickups15DoPickUpEffectsEP7CEntity") {
+    runEntry(c, kEntries[64]); // CPedPath::AddBuildingBlockadeSectorList(CPtrList&, CPedPathNode (*) [40], CVector*)
+    runEntry(c, kEntries[65]); // CPedPath::CalcPedRoute(unsigned char, CVector, CVector, CVector*, short*, short)
+    runEntry(c, kEntries[66]); // CPickups::CreatePickupCoorsCloseToCoors(float, float, float, float*, float*, float*)
+    runEntry(c, kEntries[67]); // CPickups::CreateSomeMoney(CVector, int)
+    runEntry(c, kEntries[68]); // CPickups::DoCollectableEffects(CEntity*)
+    runEntry(c, kEntries[69]); // CPickups::DoMineEffects(CEntity*)
+    runEntry(c, kEntries[70]); // CPickups::DoMoneyEffects(CEntity*)
+    runEntry(c, kEntries[71]); // CPickups::DoPickUpEffects(CEntity*)
+}
+
+DT_TEST(platform15, plat15_09_cpickups,
+        "_ZN8CPickups25GenerateNewOne_WeaponTypeE7CVector11eWeaponTypehjbPc",
+        "_ZN8CPickups29GivePlayerGoodiesWithPickUpMIEti",
+        "_ZN8CPickups17PickedUpHorseShoeEv",
+        "_ZN8CPickups14PickedUpOysterEv",
+        "_ZN8CPickups12PictureTakenEv",
+        "_ZN8CPickups41PlayerCanPickUpThisWeaponTypeAtThisMomentE11eWeaponType",
+        "_ZN8CPickups24RemoveUnnecessaryPickupsERK7CVectorf",
+        "_ZN8CPickups16RenderPickUpTextEv") {
+    runEntry(c, kEntries[72]); // CPickups::GenerateNewOne_WeaponType(CVector, eWeaponType, unsigned char, unsigned int, bool, char*)
+    runEntry(c, kEntries[73]); // CPickups::GivePlayerGoodiesWithPickUpMI(unsigned short, int)
+    runEntry(c, kEntries[74]); // CPickups::PickedUpHorseShoe()
+    runEntry(c, kEntries[75]); // CPickups::PickedUpOyster()
+    runEntry(c, kEntries[76]); // CPickups::PictureTaken()
+    runEntry(c, kEntries[77]); // CPickups::PlayerCanPickUpThisWeaponTypeAtThisMoment(eWeaponType)
+    runEntry(c, kEntries[78]); // CPickups::RemoveUnnecessaryPickups(CVector const&, float)
+    runEntry(c, kEntries[79]); // CPickups::RenderPickUpText()
+}
+
+DT_TEST(platform15, plat15_10_cpickups,
+        "_ZN8CPickups6UpdateEv",
+        "_ZN7CPickup21ExtractAmmoFromPickupEP10CPlayerPed",
+        "_ZN7CPickup19GiveUsAPickUpObjectEPP7CObjecti",
+        "_ZN7CPickup6UpdateEP10CPlayerPedP8CVehiclei",
+        "_ZN9CShopping3BuyEji",
+        "_ZN9CShopping4InitEv",
+        "_ZN9CShopping19RestoreClothesStateEv",
+        "_ZN9CShopping18RestoreVehicleModsEv") {
+    runEntry(c, kEntries[80]); // CPickups::Update()
+    runEntry(c, kEntries[81]); // CPickup::ExtractAmmoFromPickup(CPlayerPed*)
+    runEntry(c, kEntries[82]); // CPickup::GiveUsAPickUpObject(CObject**, int)
+    runEntry(c, kEntries[83]); // CPickup::Update(CPlayerPed*, CVehicle*, int)
+    runEntry(c, kEntries[84]); // CShopping::Buy(unsigned int, int)
+    runEntry(c, kEntries[85]); // CShopping::Init()
+    runEntry(c, kEntries[86]); // CShopping::RestoreClothesState()
+    runEntry(c, kEntries[87]); // CShopping::RestoreVehicleMods()
+}
+
+DT_TEST(platform15, plat15_11_cshopping,
+        "_ZN9CShopping17StoreClothesStateEv",
+        "_ZN9CShopping16StoreVehicleModsEv",
+        "_ZN7CGarage17CenterCarInGarageEP8CVehicle",
+        "_ZN7CGarage32EntityHasASphereWayOutsideGarageEP7CEntityf",
+        "_ZN7CGarage19FindDoorsWithGarageEPP7CObjectS2_",
+        "_ZN7CGarage20IsAnyCarBlockingDoorEv",
+        "_ZN7CGarage27IsAnyOtherCarTouchingGarageEP8CVehicle",
+        "_ZN7CGarage27IsAnyOtherPedTouchingGarageEP4CPed") {
+    runEntry(c, kEntries[88]); // CShopping::StoreClothesState()
+    runEntry(c, kEntries[89]); // CShopping::StoreVehicleMods()
+    runEntry(c, kEntries[90]); // CGarage::CenterCarInGarage(CVehicle*)
+    runEntry(c, kEntries[91]); // CGarage::EntityHasASphereWayOutsideGarage(CEntity*, float)
+    runEntry(c, kEntries[92]); // CGarage::FindDoorsWithGarage(CObject**, CObject**)
+    runEntry(c, kEntries[93]); // CGarage::IsAnyCarBlockingDoor()
+    runEntry(c, kEntries[94]); // CGarage::IsAnyOtherCarTouchingGarage(CVehicle*)
+    runEntry(c, kEntries[95]); // CGarage::IsAnyOtherPedTouchingGarage(CPed*)
+}
+
+DT_TEST(platform15, plat15_12_cgarage,
+        "_ZN7CGarage18IsEntityTouching3DEP7CEntity",
+        "_ZN7CGarage28IsPlayerEntirelyInsideGarageEv",
+        "_ZN7CGarage21IsPlayerOutsideGarageEf",
+        "_ZN7CGarage31IsStaticPlayerCarEntirelyInsideEv",
+        "_ZN7CGarage31RemoveCarsBlockingDoorNotInsideEv",
+        "_ZN7CGarage25RestoreCarsForThisHideOutEP10CStoredCar",
+        "_ZN7CGarage34RestoreCarsForThisImpoundingGarageEP10CStoredCar",
+        "_ZN7CGarage15SlideDoorClosedEv") {
+    runEntry(c, kEntries[96]); // CGarage::IsEntityTouching3D(CEntity*)
+    runEntry(c, kEntries[97]); // CGarage::IsPlayerEntirelyInsideGarage()
+    runEntry(c, kEntries[98]); // CGarage::IsPlayerOutsideGarage(float)
+    runEntry(c, kEntries[99]); // CGarage::IsStaticPlayerCarEntirelyInside()
+    runEntry(c, kEntries[100]); // CGarage::RemoveCarsBlockingDoorNotInside()
+    runEntry(c, kEntries[101]); // CGarage::RestoreCarsForThisHideOut(CStoredCar*)
+    runEntry(c, kEntries[102]); // CGarage::RestoreCarsForThisImpoundingGarage(CStoredCar*)
+    runEntry(c, kEntries[103]); // CGarage::SlideDoorClosed()
+}
+
+DT_TEST(platform15, plat15_13_cgarage,
+        "_ZN7CGarage13SlideDoorOpenEv",
+        "_ZN7CGarage32StoreAndRemoveCarsForThisHideOutEP10CStoredCari",
+        "_ZN7CGarage41StoreAndRemoveCarsForThisImpoundingGarageEP10CStoredCari",
+        "_ZN7CGarage28ThrowCarsNearDoorOutOfGarageEP8CVehicle",
+        "_ZN7CGarage12TidyUpGarageEv",
+        "_ZN7CGarage17TidyUpGarageCloseEv",
+        "_ZN7CGarage6UpdateEi",
+        "_ZN8CGarages19GivePlayerDetonatorEv") {
+    runEntry(c, kEntries[104]); // CGarage::SlideDoorOpen()
+    runEntry(c, kEntries[105]); // CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar*, int)
+    runEntry(c, kEntries[106]); // CGarage::StoreAndRemoveCarsForThisImpoundingGarage(CStoredCar*, int)
+    runEntry(c, kEntries[107]); // CGarage::ThrowCarsNearDoorOutOfGarage(CVehicle*)
+    runEntry(c, kEntries[108]); // CGarage::TidyUpGarage()
+    runEntry(c, kEntries[109]); // CGarage::TidyUpGarageClose()
+    runEntry(c, kEntries[110]); // CGarage::Update(int)
+    runEntry(c, kEntries[111]); // CGarages::GivePlayerDetonator()
+}
+
+DT_TEST(platform15, plat15_14_cgarages,
+        "_ZN8CGarages33StoreCarInNearestImpoundingGarageEP8CVehicle",
+        "_ZN8CGarages6UpdateEv",
+        "_ZN14CConversations10AwkwardSayEiP4CPed",
+        "_ZN14CConversations5ClearEv",
+        "_ZN14CConversations25DoneSettingUpConversationEb",
+        "_ZN14CConversations18EnableConversationEP4CPedb",
+        "_ZN14CConversations22FindConversationForPedEP4CPed",
+        "_ZN14CConversations24FindFreeConversationSlotEv") {
+    runEntry(c, kEntries[112]); // CGarages::StoreCarInNearestImpoundingGarage(CVehicle*)
+    runEntry(c, kEntries[113]); // CGarages::Update()
+    runEntry(c, kEntries[114]); // CConversations::AwkwardSay(int, CPed*)
+    runEntry(c, kEntries[115]); // CConversations::Clear()
+    runEntry(c, kEntries[116]); // CConversations::DoneSettingUpConversation(bool)
+    runEntry(c, kEntries[117]); // CConversations::EnableConversation(CPed*, bool)
+    runEntry(c, kEntries[118]); // CConversations::FindConversationForPed(CPed*)
+    runEntry(c, kEntries[119]); // CConversations::FindFreeConversationSlot()
+}
+
+DT_TEST(platform15, plat15_15_cconversations,
+        "_ZN14CConversations16FindFreeNodeSlotEv",
+        "_ZN14CConversations21GetConversationStatusEP4CPed",
+        "_ZN14CConversations20IsConversationAtNodeEPcP4CPed",
+        "_ZN14CConversations21IsConversationGoingOnEv",
+        "_ZN14CConversations33IsPlayerInPositionForConversationEP4CPedb",
+        "_ZN14CConversations24RemoveConversationForPedEP4CPed",
+        "_ZN14CConversations21SetUpConversationNodeEPcS0_S0_iii",
+        "_ZN14CConversations26StartSettingUpConversationEP4CPed") {
+    runEntry(c, kEntries[120]); // CConversations::FindFreeNodeSlot()
+    runEntry(c, kEntries[121]); // CConversations::GetConversationStatus(CPed*)
+    runEntry(c, kEntries[122]); // CConversations::IsConversationAtNode(char*, CPed*)
+    runEntry(c, kEntries[123]); // CConversations::IsConversationGoingOn()
+    runEntry(c, kEntries[124]); // CConversations::IsPlayerInPositionForConversation(CPed*, bool)
+    runEntry(c, kEntries[125]); // CConversations::RemoveConversationForPed(CPed*)
+    runEntry(c, kEntries[126]); // CConversations::SetUpConversationNode(char*, char*, char*, int, int, int)
+    runEntry(c, kEntries[127]); // CConversations::StartSettingUpConversation(CPed*)
+}
+
+DT_TEST(platform15, plat15_16_cconversations,
+        "_ZN14CConversations6UpdateEv",
+        "_ZN19CConversationForPed5ClearEb",
+        "_ZN19CConversationForPed33IsPlayerInPositionForConversationEb",
+        "_ZN19CConversationForPed6UpdateEv",
+        "_ZN17CConversationNode5ClearEv",
+        "_ZN17CConversationNode16ClearRecursivelyEv",
+        "_ZN25CPedToPlayerConversations5ClearEv",
+        "_ZN25CPedToPlayerConversations15EndConversationEv") {
+    runEntry(c, kEntries[128]); // CConversations::Update()
+    runEntry(c, kEntries[129]); // CConversationForPed::Clear(bool)
+    runEntry(c, kEntries[130]); // CConversationForPed::IsPlayerInPositionForConversation(bool)
+    runEntry(c, kEntries[131]); // CConversationForPed::Update()
+    runEntry(c, kEntries[132]); // CConversationNode::Clear()
+    runEntry(c, kEntries[133]); // CConversationNode::ClearRecursively()
+    runEntry(c, kEntries[134]); // CPedToPlayerConversations::Clear()
+    runEntry(c, kEntries[135]); // CPedToPlayerConversations::EndConversation()
+}
+
+DT_TEST(platform15, plat15_17_cpedtoplayerconversations,
+        "_ZN25CPedToPlayerConversations6UpdateEv",
+        "_ZN9CGangWars18AttackWaveOvercomeEv",
+        "_ZN9CGangWars12CheerVictoryEv",
+        "_ZN9CGangWars15ClearTheStreetsEv",
+        "_ZN9CGangWars16CreateAttackWaveEii",
+        "_ZN9CGangWars20CreateDefendingGroupEi",
+        "_ZN9CGangWars27DoStuffWhenPlayerVictoriousEv",
+        "_ZN9CGangWars10EndGangWarEb") {
+    runEntry(c, kEntries[136]); // CPedToPlayerConversations::Update()
+    runEntry(c, kEntries[137]); // CGangWars::AttackWaveOvercome()
+    runEntry(c, kEntries[138]); // CGangWars::CheerVictory()
+    runEntry(c, kEntries[139]); // CGangWars::ClearTheStreets()
+    runEntry(c, kEntries[140]); // CGangWars::CreateAttackWave(int, int)
+    runEntry(c, kEntries[141]); // CGangWars::CreateDefendingGroup(int)
+    runEntry(c, kEntries[142]); // CGangWars::DoStuffWhenPlayerVictorious()
+    runEntry(c, kEntries[143]); // CGangWars::EndGangWar(bool)
+}
+
+DT_TEST(platform15, plat15_18_cgangwars,
+        "_ZN9CGangWars28MakeEnemyGainInfluenceInZoneEii",
+        "_ZN9CGangWars29MakePlayerGainInfluenceInZoneEf",
+        "_ZN9CGangWars16PickZoneToAttackEv",
+        "_ZN9CGangWars23ReleaseCarsInAttackWaveEv",
+        "_ZN9CGangWars23ReleasePedsInAttackWaveEbb",
+        "_ZN9CGangWars21StartDefensiveGangWarEv",
+        "_ZN9CGangWars21StartOffensiveGangWarEv",
+        "_ZN9CGangWars31StrengthenPlayerInfluenceInZoneEi") {
+    runEntry(c, kEntries[144]); // CGangWars::MakeEnemyGainInfluenceInZone(int, int)
+    runEntry(c, kEntries[145]); // CGangWars::MakePlayerGainInfluenceInZone(float)
+    runEntry(c, kEntries[146]); // CGangWars::PickZoneToAttack()
+    runEntry(c, kEntries[147]); // CGangWars::ReleaseCarsInAttackWave()
+    runEntry(c, kEntries[148]); // CGangWars::ReleasePedsInAttackWave(bool, bool)
+    runEntry(c, kEntries[149]); // CGangWars::StartDefensiveGangWar()
+    runEntry(c, kEntries[150]); // CGangWars::StartOffensiveGangWar()
+    runEntry(c, kEntries[151]); // CGangWars::StrengthenPlayerInfluenceInZone(int)
+}
+
+DT_TEST(platform15, plat15_19_cgangwars,
+        "_ZN9CGangWars17TellGangMembersToEi",
+        "_ZN9CGangWars6UpdateEv",
+        "_ZN10CEntryExit22FindValidTeleportPointER7CVector",
+        "_ZN10CEntryExit19GenerateAmbientPedsERK7CVector",
+        "_ZN10CEntryExit23ProcessStealableObjectsEP4CPed",
+        "_ZN10CEntryExit18RequestAmbientPedsEv",
+        "_ZN10CEntryExit23RequestObjectsInFrustumEv",
+        "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
+    runEntry(c, kEntries[152]); // CGangWars::TellGangMembersTo(int)
+    runEntry(c, kEntries[153]); // CGangWars::Update()
+    runEntry(c, kEntries[154]); // CEntryExit::FindValidTeleportPoint(CVector&)
+    runEntry(c, kEntries[155]); // CEntryExit::GenerateAmbientPeds(CVector const&)
+    runEntry(c, kEntries[156]); // CEntryExit::ProcessStealableObjects(CPed*)
+    runEntry(c, kEntries[157]); // CEntryExit::RequestAmbientPeds()
+    runEntry(c, kEntries[158]); // CEntryExit::RequestObjectsInFrustum()
+    runEntry(c, kEntries[159]); // CEntryExit::TransitionFinished(CPed*)
+}
+
+DT_TEST(platform15, plat15_20_centryexit,
+        "_ZN10CEntryExit17TransitionStartedEP4CPed",
+        "_ZN10CEntryExit18WarpGangWithPlayerEP4CPed",
+        "_ZN17CEntryExitManager13GotoEntryExitEP10CEntryExit",
+        "_ZN17CEntryExitManager15GotoEntryExitVCEPKc",
+        "_ZN17CEntryExitManager17GotoNextEntryExitEv",
+        "_ZN17CEntryExitManager21GotoPreviousEntryExitEv",
+        "_ZN17CEntryExitManager6UpdateEv",
+        "_ZN10CGameLogic33DoWeaponStuffAtStartOf2PlayerGameEb") {
+    runEntry(c, kEntries[160]); // CEntryExit::TransitionStarted(CPed*)
+    runEntry(c, kEntries[161]); // CEntryExit::WarpGangWithPlayer(CPed*)
+    runEntry(c, kEntries[162]); // CEntryExitManager::GotoEntryExit(CEntryExit*)
+    runEntry(c, kEntries[163]); // CEntryExitManager::GotoEntryExitVC(char const*)
+    runEntry(c, kEntries[164]); // CEntryExitManager::GotoNextEntryExit()
+    runEntry(c, kEntries[165]); // CEntryExitManager::GotoPreviousEntryExit()
+    runEntry(c, kEntries[166]); // CEntryExitManager::Update()
+    runEntry(c, kEntries[167]); // CGameLogic::DoWeaponStuffAtStartOf2PlayerGame(bool)
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic,
+        "_ZN10CGameLogic34IsPlayerAllowedToGoInThisDirectionEP10CPlayerPed7CVectorf",
+        "_ZN10CGameLogic26ResetStuffUponResurrectionEv",
+        "_ZN10CGameLogic18RestorePedsWeaponsEP4CPed",
+        "_ZN10CGameLogic36RestorePlayerStuffDuringResurrectionEP10CPlayerPed7CVectorf",
+        "_ZN10CGameLogic43SetPlayerWantedLevelForForbiddenTerritoriesEb",
+        "_ZN10CGameLogic25SortOutStreamingAndMemoryERK7CVectorf",
+        "_ZN10CGameLogic29StopPlayerMovingFromDirectionEi7CVector",
+        "_ZN10CGameLogic6UpdateEv") {
+    runEntry(c, kEntries[168]); // CGameLogic::IsPlayerAllowedToGoInThisDirection(CPlayerPed*, CVector, float)
+    runEntry(c, kEntries[169]); // CGameLogic::ResetStuffUponResurrection()
+    runEntry(c, kEntries[170]); // CGameLogic::RestorePedsWeapons(CPed*)
+    runEntry(c, kEntries[171]); // CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed*, CVector, float)
+    runEntry(c, kEntries[172]); // CGameLogic::SetPlayerWantedLevelForForbiddenTerritories(bool)
+    runEntry(c, kEntries[173]); // CGameLogic::SortOutStreamingAndMemory(CVector const&, float)
+    runEntry(c, kEntries[174]); // CGameLogic::StopPlayerMovingFromDirection(int, CVector)
+    runEntry(c, kEntries[175]); // CGameLogic::Update()
+}
+
+DT_TEST(platform15, plat15_22_cstuntjumpmanager,
+        "_ZN17CStuntJumpManager6AddOneERK9CBoundBoxS2_RK7CVectori",
+        "_ZN17CStuntJumpManager4InitEv",
+        "_ZN17CStuntJumpManager6RenderEv",
+        "_ZN17CStuntJumpManager9SetActiveEb",
+        "_ZN17CStuntJumpManager8ShutdownEv",
+        "_ZN17CStuntJumpManager18ShutdownForRestartEv",
+        "_ZN17CStuntJumpManager6UpdateEv",
+        "_ZN11CRoadBlocks28ClearSpaceForRoadBlockObjectE7CVectorS0_") {
+    runEntry(c, kEntries[176]); // CStuntJumpManager::AddOne(CBoundBox const&, CBoundBox const&, CVector const&, int)
+    runEntry(c, kEntries[177]); // CStuntJumpManager::Init()
+    runEntry(c, kEntries[178]); // CStuntJumpManager::Render()
+    runEntry(c, kEntries[179]); // CStuntJumpManager::SetActive(bool)
+    runEntry(c, kEntries[180]); // CStuntJumpManager::Shutdown()
+    runEntry(c, kEntries[181]); // CStuntJumpManager::ShutdownForRestart()
+    runEntry(c, kEntries[182]); // CStuntJumpManager::Update()
+    runEntry(c, kEntries[183]); // CRoadBlocks::ClearSpaceForRoadBlockObject(CVector, CVector)
+}
+
+DT_TEST(platform15, plat15_23_croadblocks,
+        "_ZN11CRoadBlocks29CreateRoadBlockBetween2PointsE7CVectorS0_j",
+        "_ZN11CRoadBlocks27GenerateRoadBlockPedsForCarEP8CVehiclei8ePedType",
+        "_ZN11CRoadBlocks18GenerateRoadBlocksEv",
+        "_ZN11CRoadBlocks4InitEv",
+        "_ZN10CSetPieces4InitEv",
+        "_ZN10CSetPieces6UpdateEv",
+        "_ZN9CSetPiece19TryToGenerateCopCarE9CVector2DS0_",
+        "_ZN9CSetPiece19TryToGenerateCopPedE9CVector2D") {
+    runEntry(c, kEntries[184]); // CRoadBlocks::CreateRoadBlockBetween2Points(CVector, CVector, unsigned int)
+    runEntry(c, kEntries[185]); // CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle*, int, ePedType)
+    runEntry(c, kEntries[186]); // CRoadBlocks::GenerateRoadBlocks()
+    runEntry(c, kEntries[187]); // CRoadBlocks::Init()
+    runEntry(c, kEntries[188]); // CSetPieces::Init()
+    runEntry(c, kEntries[189]); // CSetPieces::Update()
+    runEntry(c, kEntries[190]); // CSetPiece::TryToGenerateCopCar(CVector2D, CVector2D)
+    runEntry(c, kEntries[191]); // CSetPiece::TryToGenerateCopPed(CVector2D)
+}
+
+DT_TEST(platform15, plat15_24_csetpiece,
+        "_ZN9CSetPiece6UpdateEv",
+        "_ZN17CVehicleRecording24ChangeCarPlaybackToUseAIEP8CVehicle",
+        "_ZN17CVehicleRecording27FindIndexWithFileNameNumberEi",
+        "_ZN17CVehicleRecording26HasRecordingFileBeenLoadedEi",
+        "_ZN17CVehicleRecording4InitEv",
+        "_ZN17CVehicleRecording17InitAtStartOfGameEv",
+        "_ZN17CVehicleRecording21InterpolateInfoForCarEP8CVehicleP22CVehicleStateEachFramef",
+        "_ZN17CVehicleRecording23IsPlaybackGoingOnForCarEP8CVehicle") {
+    runEntry(c, kEntries[192]); // CSetPiece::Update()
+    runEntry(c, kEntries[193]); // CVehicleRecording::ChangeCarPlaybackToUseAI(CVehicle*)
+    runEntry(c, kEntries[194]); // CVehicleRecording::FindIndexWithFileNameNumber(int)
+    runEntry(c, kEntries[195]); // CVehicleRecording::HasRecordingFileBeenLoaded(int)
+    runEntry(c, kEntries[196]); // CVehicleRecording::Init()
+    runEntry(c, kEntries[197]); // CVehicleRecording::InitAtStartOfGame()
+    runEntry(c, kEntries[198]); // CVehicleRecording::InterpolateInfoForCar(CVehicle*, CVehicleStateEachFrame*, float)
+    runEntry(c, kEntries[199]); // CVehicleRecording::IsPlaybackGoingOnForCar(CVehicle*)
+}
+
+DT_TEST(platform15, plat15_25_cvehiclerecording,
+        "_ZN17CVehicleRecording22IsPlaybackPausedForCarEP8CVehicle",
+        "_ZN17CVehicleRecording24PausePlaybackRecordedCarEP8CVehicle",
+        "_ZN17CVehicleRecording21RegisterRecordingFileEPKc",
+        "_ZN17CVehicleRecording32RemoveAllRecordingsThatArentUsedEv",
+        "_ZN17CVehicleRecording19RemoveRecordingFileEi",
+        "_ZN17CVehicleRecording6RenderEv",
+        "_ZN17CVehicleRecording17RenderLineSegmentERi",
+        "_ZN17CVehicleRecording20RequestRecordingFileEi") {
+    runEntry(c, kEntries[200]); // CVehicleRecording::IsPlaybackPausedForCar(CVehicle*)
+    runEntry(c, kEntries[201]); // CVehicleRecording::PausePlaybackRecordedCar(CVehicle*)
+    runEntry(c, kEntries[202]); // CVehicleRecording::RegisterRecordingFile(char const*)
+    runEntry(c, kEntries[203]); // CVehicleRecording::RemoveAllRecordingsThatArentUsed()
+    runEntry(c, kEntries[204]); // CVehicleRecording::RemoveRecordingFile(int)
+    runEntry(c, kEntries[205]); // CVehicleRecording::Render()
+    runEntry(c, kEntries[206]); // CVehicleRecording::RenderLineSegment(int&)
+    runEntry(c, kEntries[207]); // CVehicleRecording::RequestRecordingFile(int)
+}
+
+DT_TEST(platform15, plat15_26_cvehiclerecording,
+        "_ZN17CVehicleRecording17RestoreInfoForCarEP8CVehicleP22CVehicleStateEachFrameb",
+        "_ZN17CVehicleRecording20RestoreInfoForMatrixER7CMatrixP22CVehicleStateEachFrame",
+        "_ZN17CVehicleRecording16SetPlaybackSpeedEP8CVehiclef",
+        "_ZN17CVehicleRecording33SetRecordingToPointClosestToCoorsEi7CVector",
+        "_ZN17CVehicleRecording8ShutDownEv",
+        "_ZN17CVehicleRecording22SkipForwardInRecordingEP8CVehiclef",
+        "_ZN17CVehicleRecording35SkipToEndAndStopPlaybackRecordedCarEP8CVehicle",
+        "_ZN17CVehicleRecording15SmoothRecordingEi") {
+    runEntry(c, kEntries[208]); // CVehicleRecording::RestoreInfoForCar(CVehicle*, CVehicleStateEachFrame*, bool)
+    runEntry(c, kEntries[209]); // CVehicleRecording::RestoreInfoForMatrix(CMatrix&, CVehicleStateEachFrame*)
+    runEntry(c, kEntries[210]); // CVehicleRecording::SetPlaybackSpeed(CVehicle*, float)
+    runEntry(c, kEntries[211]); // CVehicleRecording::SetRecordingToPointClosestToCoors(int, CVector)
+    runEntry(c, kEntries[212]); // CVehicleRecording::ShutDown()
+    runEntry(c, kEntries[213]); // CVehicleRecording::SkipForwardInRecording(CVehicle*, float)
+    runEntry(c, kEntries[214]); // CVehicleRecording::SkipToEndAndStopPlaybackRecordedCar(CVehicle*)
+    runEntry(c, kEntries[215]); // CVehicleRecording::SmoothRecording(int)
+}
+
+DT_TEST(platform15, plat15_27_cvehiclerecording,
+        "_ZN17CVehicleRecording24StartPlaybackRecordedCarEP8CVehiclejbb",
+        "_ZN17CVehicleRecording23StopPlaybackRecordedCarEP8CVehicle",
+        "_ZN17CVehicleRecording21StopPlaybackWithIndexEi",
+        "_ZN17CVehicleRecording26UnpausePlaybackRecordedCarEP8CVehicle",
+        "_ZN6CCarAI21AddAmbulanceOccupantsEP8CVehicle",
+        "_ZN6CCarAI21AddFiretruckOccupantsEP8CVehicle",
+        "_ZN6CCarAI21AddPoliceCarOccupantsEP8CVehicleb",
+        "_ZN6CCarAI17GetCarToGoToCoorsEP8CVehicleP7CVectorib") {
+    runEntry(c, kEntries[216]); // CVehicleRecording::StartPlaybackRecordedCar(CVehicle*, unsigned int, bool, bool)
+    runEntry(c, kEntries[217]); // CVehicleRecording::StopPlaybackRecordedCar(CVehicle*)
+    runEntry(c, kEntries[218]); // CVehicleRecording::StopPlaybackWithIndex(int)
+    runEntry(c, kEntries[219]); // CVehicleRecording::UnpausePlaybackRecordedCar(CVehicle*)
+    runEntry(c, kEntries[220]); // CCarAI::AddAmbulanceOccupants(CVehicle*)
+    runEntry(c, kEntries[221]); // CCarAI::AddFiretruckOccupants(CVehicle*)
+    runEntry(c, kEntries[222]); // CCarAI::AddPoliceCarOccupants(CVehicle*, bool)
+    runEntry(c, kEntries[223]); // CCarAI::GetCarToGoToCoors(CVehicle*, CVector*, int, bool)
+}
+
+DT_TEST(platform15, plat15_28_ccarai,
+        "_ZN6CCarAI25GetCarToGoToCoorsAccurateEP8CVehicleP7CVectorib",
+        "_ZN6CCarAI19GetCarToParkAtCoorsEP8CVehicleP7CVector",
+        "_ZN6CCarAI22TellCarToBlockOtherCarEP8CVehicleS1_",
+        "_ZN6CCarAI23TellCarToFollowOtherCarEP8CVehicleS1_f",
+        "_ZN6CCarAI20TellCarToRamOtherCarEP8CVehicleS1_",
+        "_ZN6CCarAI11UpdateCarAIEP8CVehicle",
+        "_ZN10CAutoPilot11ModifySpeedEf",
+        "_ZN10CAutoPilot17RemoveOnePathNodeEv") {
+    runEntry(c, kEntries[224]); // CCarAI::GetCarToGoToCoorsAccurate(CVehicle*, CVector*, int, bool)
+    runEntry(c, kEntries[225]); // CCarAI::GetCarToParkAtCoors(CVehicle*, CVector*)
+    runEntry(c, kEntries[226]); // CCarAI::TellCarToBlockOtherCar(CVehicle*, CVehicle*)
+    runEntry(c, kEntries[227]); // CCarAI::TellCarToFollowOtherCar(CVehicle*, CVehicle*, float)
+    runEntry(c, kEntries[228]); // CCarAI::TellCarToRamOtherCar(CVehicle*, CVehicle*)
+    runEntry(c, kEntries[229]); // CCarAI::UpdateCarAI(CVehicle*)
+    runEntry(c, kEntries[230]); // CAutoPilot::ModifySpeed(float)
+    runEntry(c, kEntries[231]); // CAutoPilot::RemoveOnePathNode()
+}
+
+DT_TEST(platform15, plat15_29_cdarkel,
+        "_ZN7CDarkel33DealWithWeaponChangeAtEndOfFrenzyEv",
+        "_ZN7CDarkel23RegisterKillNotByPlayerEPK4CPed11eWeaponType",
+        "_ZN7CRemote29GivePlayerRemoteControlledCarEfffft",
+        "_ZN7CRemote22TakeRemoteControlOfCarEP8CVehicle",
+        "_ZN7CRemote33TakeRemoteControlledCarFromPlayerEb",
+        "_ZN10CPhoneInfo6UpdateEv",
+        "_ZN9CBoundBox13IsPointWithinERK7CVector",
+        "_ZN11CTagManager5IsTagEPK7CEntity") {
+    runEntry(c, kEntries[232]); // CDarkel::DealWithWeaponChangeAtEndOfFrenzy()
+    runEntry(c, kEntries[233]); // CDarkel::RegisterKillNotByPlayer(CPed const*, eWeaponType)
+    runEntry(c, kEntries[234]); // CRemote::GivePlayerRemoteControlledCar(float, float, float, float, unsigned short)
+    runEntry(c, kEntries[235]); // CRemote::TakeRemoteControlOfCar(CVehicle*)
+    runEntry(c, kEntries[236]); // CRemote::TakeRemoteControlledCarFromPlayer(bool)
+    runEntry(c, kEntries[237]); // CPhoneInfo::Update()
+    runEntry(c, kEntries[238]); // CBoundBox::IsPointWithin(CVector const&)
+    runEntry(c, kEntries[239]); // CTagManager::IsTag(CEntity const*)
+}
+
+DT_TEST(platform15, plat15_30_cstuckcarcheck,
+        "_ZN14CStuckCarCheck20AttemptToWarpVehicleEP8CVehicleR7CVectorf",
+        "_Z21AND_GamepadInitializev",
+        "_Z30AND_GamepadUpdateAccelerometerfff",
+        "_Z17AND_KeyboardEventbiib",
+        "_Z19AND_KeyboardGetChar13OSKeyboardKeyi",
+        "_Z22AND_KeyboardInitializev",
+        "_Z22AND_KeyboardSoftClosedv",
+        "_Z18AND_OnSignInChangeb") {
+    runEntry(c, kEntries[240]); // CStuckCarCheck::AttemptToWarpVehicle(CVehicle*, CVector&, float)
+    runEntry(c, kEntries[241]); // AND_GamepadInitialize()
+    runEntry(c, kEntries[242]); // AND_GamepadUpdateAccelerometer(float, float, float)
+    runEntry(c, kEntries[243]); // AND_KeyboardEvent(bool, int, int, bool)
+    runEntry(c, kEntries[244]); // AND_KeyboardGetChar(OSKeyboardKey, int)
+    runEntry(c, kEntries[245]); // AND_KeyboardInitialize()
+    runEntry(c, kEntries[246]); // AND_KeyboardSoftClosed()
+    runEntry(c, kEntries[247]); // AND_OnSignInChange(bool)
+}
+
+DT_TEST(platform15, plat15_31_freeosw,
+        "_Z18AND_OnSignInFailedv",
+        "_Z18AND_TimeInitializev",
+        "_Z14AND_TouchEventiiii",
+        "_Z19AND_TouchInitializev",
+        "_Z13AndroidPausedv",
+        "_Z13BitfieldErrorPcS_i",
+        "_Z13CorrectAspectRfS_S_S_",
+        "_Z15DebugHelpSystemPKcS0_i") {
+    runEntry(c, kEntries[248]); // AND_OnSignInFailed()
+    runEntry(c, kEntries[249]); // AND_TimeInitialize()
+    runEntry(c, kEntries[250]); // AND_TouchEvent(int, int, int, int)
+    runEntry(c, kEntries[251]); // AND_TouchInitialize()
+    runEntry(c, kEntries[252]); // AndroidPaused()
+    runEntry(c, kEntries[253]); // BitfieldError(char*, char*, int)
+    runEntry(c, kEntries[254]); // CorrectAspect(float&, float&, float&, float&)
+    runEntry(c, kEntries[255]); // DebugHelpSystem(char const*, char const*, int)
+}
+
+DT_TEST(platform15, plat15_32_freeosw,
+        "_Z24DoesLineSegmentIntersectffffffff",
+        "_Z16FindFlightHeightP6CPlanef",
+        "_Z26FindHeightForVerticalAngleP6CPlaneffPf",
+        "_Z29FindPlayerCentreOfWorldForMapi",
+        "_Z13FindPlayerPedi",
+        "_Z20GetChangingStatIndexPKc",
+        "_Z28GetStatFromChangingStatIndexi",
+        "_Z19HandleSlotArtilleryv") {
+    runEntry(c, kEntries[256]); // DoesLineSegmentIntersect(float, float, float, float, float, float, float, float)
+    runEntry(c, kEntries[257]); // FindFlightHeight(CPlane*, float)
+    runEntry(c, kEntries[258]); // FindHeightForVerticalAngle(CPlane*, float, float, float*)
+    runEntry(c, kEntries[259]); // FindPlayerCentreOfWorldForMap(int)
+    runEntry(c, kEntries[260]); // FindPlayerPed(int)
+    runEntry(c, kEntries[261]); // GetChangingStatIndex(char const*)
+    runEntry(c, kEntries[262]); // GetStatFromChangingStatIndex(int)
+    runEntry(c, kEntries[263]); // HandleSlotArtillery()
+}
+
+DT_TEST(platform15, plat15_33_freeosw,
+        "_Z23HandleSlotAssaultRiflesv",
+        "_Z19HandleSlotEquipmentv",
+        "_Z18HandleSlotHandgunsv",
+        "_Z20HandleSlotLongRiflesv",
+        "_Z15HandleSlotMeleev",
+        "_Z15HandleSlotOtherv",
+        "_Z18HandleSlotShotgunsv",
+        "_Z24HandleSlotSubmachineGunsv") {
+    runEntry(c, kEntries[264]); // HandleSlotAssaultRifles()
+    runEntry(c, kEntries[265]); // HandleSlotEquipment()
+    runEntry(c, kEntries[266]); // HandleSlotHandguns()
+    runEntry(c, kEntries[267]); // HandleSlotLongRifles()
+    runEntry(c, kEntries[268]); // HandleSlotMelee()
+    runEntry(c, kEntries[269]); // HandleSlotOther()
+    runEntry(c, kEntries[270]); // HandleSlotShotguns()
+    runEntry(c, kEntries[271]); // HandleSlotSubmachineGuns()
+}
+
+DT_TEST(platform15, plat15_34_freeosw,
+        "_Z15HandleSlotThrowv",
+        "_Z15IsCheatMenuOpenv",
+        "_Z20IsTeleportPointValidRK7CVectorS1_",
+        "_Z20IsValidModForVehiclejP8CVehicle",
+        "_Z19IsVecIn2dAngledAreaR7CVectorfffff",
+        "_Z19IsVecIn3dAngledAreaR7CVectorfffffff",
+        "_Z14LIB_InputEvent11OSEventTypePv",
+        "_Z15LIB_InputUpdatei") {
+    runEntry(c, kEntries[272]); // HandleSlotThrow()
+    runEntry(c, kEntries[273]); // IsCheatMenuOpen()
+    runEntry(c, kEntries[274]); // IsTeleportPointValid(CVector const&, CVector const&)
+    runEntry(c, kEntries[275]); // IsValidModForVehicle(unsigned int, CVehicle*)
+    runEntry(c, kEntries[276]); // IsVecIn2dAngledArea(CVector&, float, float, float, float, float)
+    runEntry(c, kEntries[277]); // IsVecIn3dAngledArea(CVector&, float, float, float, float, float, float, float)
+    runEntry(c, kEntries[278]); // LIB_InputEvent(OSEventType, void*)
+    runEntry(c, kEntries[279]); // LIB_InputUpdate(int)
+}
+
+DT_TEST(platform15, plat15_35_freeosw,
+        "_Z11LockStoragev",
+        "_Z18MakeSureLinkExistsaa",
+        "_Z34ModifyStringLabelForControlSettingPc",
+        "_Z18NVDefaultLogOutputPKc",
+        "_Z27NVEventGetPlatformAppHandlev",
+        "_Z21NVEventUnhandledEventP7NVEvent",
+        "_Z11NVImeClosedv",
+        "_Z11OS_DebugOutPKc") {
+    runEntry(c, kEntries[280]); // LockStorage()
+    runEntry(c, kEntries[281]); // MakeSureLinkExists(signed char, signed char)
+    runEntry(c, kEntries[282]); // ModifyStringLabelForControlSetting(char*)
+    runEntry(c, kEntries[283]); // NVDefaultLogOutput(char const*)
+    runEntry(c, kEntries[284]); // NVEventGetPlatformAppHandle()
+    runEntry(c, kEntries[285]); // NVEventUnhandledEvent(NVEvent*)
+    runEntry(c, kEntries[286]); // NVImeClosed()
+    runEntry(c, kEntries[287]); // OS_DebugOut(char const*)
+}
+
+DT_TEST(platform15, plat15_36_freeosw,
+        "_Z23OS_GamepadAccelerometerPfS_S_",
+        "_Z14OS_MutexCreatePKc",
+        "_Z14OS_PointerLockb",
+        "_Z19OS_ScreenSetRefreshj",
+        "_Z22OS_ScreenSetResolutionjj",
+        "_Z18OS_SemaphoreCreatev",
+        "_Z19OS_SetIsMultiplayeri",
+        "_Z20OS_SystemAcceptFilesv") {
+    runEntry(c, kEntries[288]); // OS_GamepadAccelerometer(float*, float*, float*)
+    runEntry(c, kEntries[289]); // OS_MutexCreate(char const*)
+    runEntry(c, kEntries[290]); // OS_PointerLock(bool)
+    runEntry(c, kEntries[291]); // OS_ScreenSetRefresh(unsigned int)
+    runEntry(c, kEntries[292]); // OS_ScreenSetResolution(unsigned int, unsigned int)
+    runEntry(c, kEntries[293]); // OS_SemaphoreCreate()
+    runEntry(c, kEntries[294]); // OS_SetIsMultiplayer(int)
+    runEntry(c, kEntries[295]); // OS_SystemAcceptFiles()
+}
+
+DT_TEST(platform15, plat15_37_freeosw,
+        "_Z12OS_SystemSet12OSDeviceChip12OSDeviceForm15OSDefinedDevice",
+        "_Z25OS_SystemSetEmulatorTitlePKc",
+        "_Z17OS_ThreadGetValuev",
+        "_Z21OS_ThreadSetStackSizej",
+        "_Z17OS_ThreadSetValuePv",
+        "_Z14OS_ThreadSleepi",
+        "_Z13PhonePickUpCBP21CAnimBlendAssociationPv",
+        "_Z14PhonePutDownCBP21CAnimBlendAssociationPv") {
+    runEntry(c, kEntries[296]); // OS_SystemSet(OSDeviceChip, OSDeviceForm, OSDefinedDevice)
+    runEntry(c, kEntries[297]); // OS_SystemSetEmulatorTitle(char const*)
+    runEntry(c, kEntries[298]); // OS_ThreadGetValue()
+    runEntry(c, kEntries[299]); // OS_ThreadSetStackSize(unsigned int)
+    runEntry(c, kEntries[300]); // OS_ThreadSetValue(void*)
+    runEntry(c, kEntries[301]); // OS_ThreadSleep(int)
+    runEntry(c, kEntries[302]); // PhonePickUpCB(CAnimBlendAssociation*, void*)
+    runEntry(c, kEntries[303]); // PhonePutDownCB(CAnimBlendAssociation*, void*)
+}
+
+DT_TEST(platform15, plat15_38_freeosw,
+        "_Z16SetAndroidPausedi",
+        "_Z29SetOneAdjacentNodeForThisNodeiaiiiRi",
+        "_Z18WarGamepadShutdownv",
+        "_Z14SwapEndiannessI9CPathNodeEvPT_") {
+    runEntry(c, kEntries[304]); // SetAndroidPaused(int)
+    runEntry(c, kEntries[305]); // SetOneAdjacentNodeForThisNode(int, signed char, int, int, int, int&)
+    runEntry(c, kEntries[306]); // WarGamepadShutdown()
+    runEntry(c, kEntries[307]); // void SwapEndianness<CPathNode>(CPathNode*)
+}
+
