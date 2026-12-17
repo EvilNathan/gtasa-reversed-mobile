@@ -162,8 +162,9 @@ CTask* CTaskComplexPartner::CreateNextSubTask(CPed* ped) {
         if (m_pSubTask->GetTaskType() != 203)
             return nullptr;
         if (m_isLeader) {
-            CalcTargetPositions(ped, &m_targetPos,
-                                &m_targetPosOther);
+            CalcTargetPositions(
+                ped, &m_targetPos,
+                reinterpret_cast<CVector*>(&m_targetPosOther));
             // Re-found without a null check (TERAMATI).
             PartnerTask(this)->m_targetPos = m_targetPosOther;
         }

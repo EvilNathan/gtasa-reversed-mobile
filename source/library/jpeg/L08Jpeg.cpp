@@ -1537,21 +1537,25 @@ void h2v2_upsample(jpeg_decompress_struct* cinfo,
                           JSAMPARRAY input_data,
                           JSAMPARRAY* output_data_ptr) {  // 0x57157C
     // TERAMATI disasm (triase r6): seperti h2v1, batasnya
-    // output_width, bukan downsampled_width.
+    // output_width, bukan downsampled_width. INFERENSI dari
+    // A/B r8 (lebar ganjil 33): baris kedua hanya terisi
+    // output_width byte pertama (kolom 33 baris-1 orig tetap
+    // sentinel, baris-0 kolom 33 tertulis) -- baris-1 adalah
+    // salinan output_width byte dari baris-0, bukan pasangan
+    // per sampel.
     (void)compptr;
     JSAMPARRAY output_data = *output_data_ptr;
     for (int inrow = 0, outrow = 0;
          outrow < cinfo->max_v_samp_factor; inrow++, outrow += 2) {
         JSAMPLE* inptr = input_data[inrow];
         JSAMPLE* outptr0 = output_data[outrow];
-        JSAMPLE* outptr1 = output_data[outrow + 1];
         JSAMPLE* outend = outptr0 + cinfo->output_width;
         while (outptr0 < outend) {
             *outptr0++ = *inptr;
-            *outptr1++ = *inptr;
-            *outptr0++ = *inptr;
-            *outptr1++ = *inptr++;
+            *outptr0++ = *inptr++;
         }
+        std::memcpy(output_data[outrow + 1], output_data[outrow],
+                    cinfo->output_width);
     }
 }
 

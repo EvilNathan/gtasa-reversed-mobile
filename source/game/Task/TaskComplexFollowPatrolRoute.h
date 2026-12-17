@@ -119,7 +119,17 @@ public: // protected in the original (DWARF)
     CPatrolRoute* m_pRoute;   // 0x28
     uint32 m_bNewRoute : 1;   // 0x30 bit0
     uint32 m_bIsAborting : 1; // bit1
-    CVector m_PedPositionWhenAborted; // 0x34
+    // CVector layout without CVector's default member
+    // initialisers: the original ctor leaves this member
+    // untouched (r8 A/B diff), so it must not be zeroed.
+    struct RawVec {
+        float x, y, z;
+        operator CVector() const { return CVector(x, y, z); }
+        RawVec& operator=(const CVector& v) {
+            x = v.x; y = v.y; z = v.z; return *this;
+        }
+    };
+    RawVec m_PedPositionWhenAborted; // 0x34
 
 protected:
     // Non-const and stateful (TERAMATI): at the route end it

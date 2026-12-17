@@ -407,7 +407,9 @@ void CPickup::GiveUsAPickUpObject(CObject** object, int32 modelIndex) {
 // 0x3E6D74. The CColLine is constructed even when there is no
 // object (quirk TERAMATI); sphere radius 4 around the object.
 void CPickup::ProcessGunShot(CVector* start, CVector* end) {
-    alignas(8) uint8 line[0x18]; // CColLine: two CVector
+    alignas(8) uint8 line[0x20]; // CColLine size 0x20 (m_vecEnd
+                                 // at +0x10; 0x18 overflowed the
+                                 // stack canary, r8 pickups_5)
     ColLineCtor(line, *start, *end);
     if (!pObject)
         return;

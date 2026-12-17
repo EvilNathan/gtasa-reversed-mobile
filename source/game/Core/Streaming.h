@@ -353,7 +353,7 @@ public:
     static CLinkList<CEntity*> ms_rwObjectInstances; // 0x972D78
 
     // --- Ledger symbols (address = locked build) ---
-    static void Init();                    // 0x553DB8 (empty)
+    static void Init();                    // 0x553DB8 (b Init2)
     static void Init2();                   // 0x5572F8
     static void ReadIniFile();             // 0x55EC48
     static void ReInit();                  // 0x3916DC

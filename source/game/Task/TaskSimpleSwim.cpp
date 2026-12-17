@@ -567,7 +567,7 @@ void CTaskSimpleSwim::ProcessControlAI(CPed* ped) {
     if (testClimb &&
         ((timerFrameCounter + At<uint16>(ped, 0x30) + 124) &
          127) == 0) {
-        if (ExtTestForClimb(ped, m_vecEdge, m_fEdgeHeading,
+        if (ExtTestForClimb(ped, reinterpret_cast<CVector&>(m_vecEdge), m_fEdgeHeading,
                             m_nEdgeSurfaceType, true))
             m_nSwimState = 5;
     }
@@ -1039,7 +1039,8 @@ void CTaskSimpleSwim::ProcessSwimAnims(CPed* ped) {
         m_nSwimAnim = static_cast<AnimationId>(316);
         At<float>(ped, 0x70) = 8.0f / At<float>(ped, 0xB0);
         m_pClimbEnt = reinterpret_cast<CEntity*>(ExtTestForClimb(
-            ped, m_vecEdge, m_fEdgeHeading, m_nEdgeSurfaceType,
+            ped, reinterpret_cast<CVector&>(m_vecEdge),
+            m_fEdgeHeading, m_nEdgeSurfaceType,
             true));
         if (m_pClimbEnt)
             ExtRegisterReference(

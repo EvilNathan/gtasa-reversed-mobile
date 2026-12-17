@@ -3860,6 +3860,19 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     *t.msR = 200000;
     *t.stepO = 1.0f;
     *t.stepR = 1.0f;
+    // GetIsOnScreen -> CCamera::IsSphereVisible ->
+    // RwV3dTransformPoints, and AttachEntityToEntity(ptr)
+    // -> RtQuatConvertFromMatrix: both dispatch through
+    // RwEngineInstance module globals (r8 entity crash in
+    // attach_3_3 and norw; engine was never opened here).
+    if (!setupRwEngineMirror(c)) return;
+    {
+        float *nearO, *nearR, *farO, *farR;
+        if (D(c, "_ZN5CDraw13ms_fNearClipZE", nearO, nearR))
+            *nearO = *nearR = 0.3f;
+        if (D(c, "_ZN5CDraw12ms_fFarClipZE", farO, farR))
+            *farO = *farR = 1000.0f;
+    }
 
     // Matrix pool for CPhysical ctor (AllocateStaticMatrix).
     using VoidFn = void (*)();

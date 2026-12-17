@@ -83,6 +83,14 @@
 //    residual diff blocks only its pair, not 8 symbols (r7:
 //    11 crash cases hid every other entry in them).
 //
+// r8 triage: IKLookAt/IKPointArm ctors leave m_pivotBoneTag
+// (+0x22) uninitialised in the original (pattern byte in the
+// A/B diff) while the reversed base ctor stores 4, which
+// CreateIKChain forces again before any use; those 2 bytes
+// are masked per entry above. JetPack/LeaveCar/Partner/
+// FollowPatrolRoute/Swim r8 diffs were reversed-code bugs,
+// fixed in source, not masked here.
+//
 // Honest scope: fake-entity fields are zero except the offsets
 // above, so ctor branches on live ped/vehicle state beyond
 // those reads are not exercised; CTaskComplexStareAtPed's
@@ -361,6 +369,12 @@ void resetInputs(int iter) {
 struct Entry {
     const char* sym;
     const char* kinds; // I B F V R r S E e U G P T X A, see header
+    // Object bytes the original ctor leaves uninitialised
+    // while the reversed ctor writes a value that is forced
+    // again before any use (IK pivot tag, r8): masked out of
+    // the object compare, not behaviour.
+    int maskOff = -1;
+    int maskLen = 0;
 };
 
 using CtorFn = void* (*)(void*, uint64_t, uint64_t, uint64_t, uint64_t,
@@ -372,11 +386,15 @@ using CtorFn = void* (*)(void*, uint64_t, uint64_t, uint64_t, uint64_t,
 // pointer lanes (see header). fnO/fnR anchor the library ranges.
 void expectObj(dt::Ctx& c, const unsigned char* o, const unsigned char* r,
                size_t n, const void* fnO, const void* fnR, Guards& g,
-               const char* what) {
+               const char* what, int maskOff = -1, int maskLen = 0) {
     static unsigned char ob[0x400], rb[0x400];
     std::memcpy(ob, o, n);
     std::memcpy(rb, r, n);
     std::memset(ob, 0, 8); // vtable lane
+    if (maskOff >= 0) {
+        std::memset(ob + maskOff, 0, maskLen);
+        std::memset(rb + maskOff, 0, maskLen);
+    }
     std::memset(rb, 0, 8);
     const uint64_t fo = reinterpret_cast<uint64_t>(fnO);
     const uint64_t fr = reinterpret_cast<uint64_t>(fnR);
@@ -545,7 +563,8 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g) {
         };
         expectObj(c, obj[0], obj[1], sizeof obj[0],
                   reinterpret_cast<const void*>(o),
-                  reinterpret_cast<const void*>(r), g, label("obj"));
+                  reinterpret_cast<const void*>(r), g, label("obj"),
+                  e.maskOff, e.maskLen);
         c.expectMem(entSnap[0], entSnap[1], sizeof entSnap[0],
                     label("entity"));
         c.expectMem(nodeNext[0], nodeNext[1], sizeof nodeNext[0],
@@ -865,10 +884,10 @@ const Entry kEntries[] = {
     {"_ZN21CTaskSimpleHoldEntityC2EP7CEntityPK7CVectorhhPKcS6_i", "ErBBSSI"}, // CTaskSimpleHoldEntity::CTaskSimpleHoldEntity(CEntity*, CVector const*, unsigned char, unsigned char, char const*, char const*, int)
     {"_ZN18CTaskSimpleIKChainC1EPci5RwV3diP7CEntityiS1_fii", "SIVIEIVFII"}, // CTaskSimpleIKChain::CTaskSimpleIKChain(char*, int, RwV3d, int, CEntity*, int, RwV3d, float, int, int)
     {"_ZN18CTaskSimpleIKChainC2EPci5RwV3diP7CEntityiS1_fii", "SIVIEIVFII"}, // CTaskSimpleIKChain::CTaskSimpleIKChain(char*, int, RwV3d, int, CEntity*, int, RwV3d, float, int, int)
-    {"_ZN19CTaskSimpleIKLookAtC1EPcP7CEntityii5RwV3dhfii", "SEIIVBFII"}, // CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(char*, CEntity*, int, int, RwV3d, unsigned char, float, int, int)
-    {"_ZN19CTaskSimpleIKLookAtC2EPcP7CEntityii5RwV3dhfii", "SEIIVBFII"}, // CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(char*, CEntity*, int, int, RwV3d, unsigned char, float, int, int)
-    {"_ZN21CTaskSimpleIKPointArmC1EPciP7CEntityi5RwV3dfi", "SIEIVFI"}, // CTaskSimpleIKPointArm::CTaskSimpleIKPointArm(char*, int, CEntity*, int, RwV3d, float, int)
-    {"_ZN21CTaskSimpleIKPointArmC2EPciP7CEntityi5RwV3dfi", "SIEIVFI"}, // CTaskSimpleIKPointArm::CTaskSimpleIKPointArm(char*, int, CEntity*, int, RwV3d, float, int)
+    {"_ZN19CTaskSimpleIKLookAtC1EPcP7CEntityii5RwV3dhfii", "SEIIVBFII", 0x22, 2}, // CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(char*, CEntity*, int, int, RwV3d, unsigned char, float, int, int)
+    {"_ZN19CTaskSimpleIKLookAtC2EPcP7CEntityii5RwV3dhfii", "SEIIVBFII", 0x22, 2}, // CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(char*, CEntity*, int, int, RwV3d, unsigned char, float, int, int)
+    {"_ZN21CTaskSimpleIKPointArmC1EPciP7CEntityi5RwV3dfi", "SIEIVFI", 0x22, 2}, // CTaskSimpleIKPointArm::CTaskSimpleIKPointArm(char*, int, CEntity*, int, RwV3d, float, int)
+    {"_ZN21CTaskSimpleIKPointArmC2EPciP7CEntityi5RwV3dfi", "SIEIVFI", 0x22, 2}, // CTaskSimpleIKPointArm::CTaskSimpleIKPointArm(char*, int, CEntity*, int, RwV3d, float, int)
     {"_ZN18CTaskSimpleJetPackC1EPK7CVectorfiP7CEntity", "rFIE"}, // CTaskSimpleJetPack::CTaskSimpleJetPack(CVector const*, float, int, CEntity*)
     {"_ZN18CTaskSimpleJetPackC2EPK7CVectorfiP7CEntity", "rFIE"}, // CTaskSimpleJetPack::CTaskSimpleJetPack(CVector const*, float, int, CEntity*)
     {"_ZN21CTaskSimplePickUpBikeC1EP8CVehicleiP28CTaskUtilityLineUpPedWithCar", "EIU"}, // CTaskSimplePickUpBike::CTaskSimplePickUpBike(CVehicle*, int, CTaskUtilityLineUpPedWithCar*)

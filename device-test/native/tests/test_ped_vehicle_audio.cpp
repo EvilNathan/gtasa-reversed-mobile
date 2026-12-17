@@ -371,9 +371,20 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                         ? "_ZTV8CTrailer"
                         : "_ZTV9CDummyPed";
                 alignas(16) static unsigned char fakeCol[0x100];
+                alignas(16) static unsigned char fakeClump[0x40];
                 std::memset(fakeModel, 0, sizeof fakeModel);
                 std::memset(fakeCol, 0, sizeof fakeCol);
+                std::memset(fakeClump, 0, sizeof fakeClump);
                 put<void*>(fakeModel, 0x30, fakeCol); // m_pColModel
+                // Empty RpClump atomic list (head self-linked):
+                // CVehicle::DeleteRwObject -> RemoveAllUpgrades
+                // calls RpClumpForAllAtomics(m_pRwObject) with
+                // no null guard, so a zeroed vehicle crashed
+                // in the dtor chain (r8 vehicle2). Type byte 0
+                // keeps CEntity::DeleteRwObject off the
+                // clump/atomic destroy paths.
+                put<void*>(fakeClump, 0x10, fakeClump + 0x10);
+                put<void*>(fakeClump, 0x18, fakeClump + 0x10);
                 for (int side = 0; side < 2; ++side) {
                     std::memset(pools[side], 0, 0x20);
                     put<void*>(pools[side], 0x00, objs[side]);
@@ -385,6 +396,20 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                     char* vt = side ? c.rev<char*>(vtSym)
                                     : c.orig<char*>(vtSym);
                     if (vt) put<void*>(objs[side], 0, vt + 0x10);
+                    if (!std::strstr(e.mangled, "PedD")) {
+                        // Valid vehicle dtor state: RwObject
+                        // present, health above the blown-up
+                        // threshold (zero health registers a
+                        // Darkel kill / stat increment), no
+                        // special col model.
+                        put<void*>(objs[side], 0x20, fakeClump);
+                        objs[side][0x5A] = 2; // entity type vehicle
+                        put<float>(objs[side], 0x634, 1000.0f);
+                        objs[side][0x5EF] = 0xFF;
+                    } else {
+                        objs[side][0x5A] = 3; // entity type ped
+                        put<int32_t>(objs[side], 0x720, 4);
+                    }
                     void** ptrs = side
                         ? c.rev<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE")
                         : c.orig<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE");

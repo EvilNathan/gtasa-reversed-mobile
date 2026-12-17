@@ -413,7 +413,8 @@ void CPad::Clear(bool clearDisableFlags, bool clearPhase) {
     bUsingDebugPlayerFreeze = 0;
     bStopRhythmSprites = 0;
     fBikeStickY = 0;
-    bApplyBrake = 0;
+    bApplyGas = 0; // bApplyBrake (0x11C) NOT cleared (quirk,
+                   // TERAMATI disasm 0x4DA9F0; r8 pad_state_ops_1)
     JustOutOfFrontEnd = 0;
     fCruisingSpeed = 0;
     bRhythm = 0;
@@ -871,9 +872,10 @@ static float steeringCurve(float v) {
     if (a < s2)
         return a * (s3 / s2);
     float ratio = (1.0f - s3) / (1.0f - s2);
-    // fnmsub s1,s1,s2,s3 = a*ratio - (ratio-1) (TERAMATI disasm;
-    // r5 pad_getters -128 vs +128 was this sign).
-    return a * ratio - (ratio - 1.0f);
+    // fnmsub s1,s1,s2,s3 with s3 = ratio-1 (TERAMATI disasm
+    // 0x4DC6C4/0x4DC6C8): curve = (ratio-1) - a*ratio, negative
+    // for percent settings (quirk; r8 pad_getters orig -128).
+    return (ratio - 1.0f) - a * ratio;
 }
 static int16 clampSteering(int v) {
     v = static_cast<int16>(v);
@@ -952,7 +954,8 @@ int16 CPad::GetCarGunUpDown(bool a, CAutomobile* automobile, float f, bool b) {
             if (IsTouched(0x62, nullptr, 1))
                 return 128;
         }
-        return 0;
+        // No rhythm input: fall through to the normal path
+        // (TERAMATI disasm 0x4DC824; r8 pad_getters_1_e).
     }
     if (DisablePlayerControls)
         return 0;
@@ -1032,7 +1035,8 @@ int16 CPad::GetCarGunLeftRight(bool a, bool b) {
             if (IsTouched(0x64, nullptr, 1))
                 return 128;
         }
-        return 0;
+        // No rhythm input: fall through (TERAMATI disasm
+        // 0x4DCAE0; r8 pad_getters_1_f).
     }
     if (DisablePlayerControls)
         return 0;
@@ -1813,8 +1817,11 @@ int16 CPad::LookAroundLeftRight() {
     if (DisablePlayerControls || paused())
         return 0;
     float v = Pads[0].NewState.RightStickX; // Pads[0], not this
+    // TERAMATI disasm 0x4DF79C: jetpack+HID0 short-circuits
+    // IsHeldDown; otherwise NOT held (r8 pad_getters_7_h).
     if (std::fabs(v) > 100.0f &&
-        !((bHasJetPack && HIDGetInputType() == 0) || IsHeldDown(0xAF, 1))) {
+        ((bHasJetPack && HIDGetInputType() == 0) ||
+         !IsHeldDown(0xAF, 1))) {
         if (v >= 1)
             return static_cast<int16>(static_cast<int>(v - 100.0f + 50.0f));
         return static_cast<int16>(static_cast<int>(v + 100.0f - 50.0f));

@@ -2058,6 +2058,14 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         }
         std::memset(oPlayers, 0x11, 0x1D8 * 2);
         std::memset(rPlayers, 0x11, 0x1D8 * 2);
+        // DisplayThisBlip derefs FindPlayerPed(-1)[0x4B] with no
+        // null check (TERAMATI 0x524DB8): pattern ped ptr crashed
+        // radar_transforms/hud_radar_messages_2 in r8. Seed a
+        // zeroed ped (interior flag clear) per side.
+        alignas(8) static unsigned char pedBuf[0x100];
+        std::memset(pedBuf, 0, sizeof pedBuf);
+        put<void*>(oPlayers, 0, pedBuf);
+        put<void*>(rPlayers, 0, pedBuf);
         *oFocus = *rFocus = 0;
         put<int32_t>(oArea, 0, 0); put<int32_t>(rArea, 0, 0);
         put<uint32_t>(oTimerMs, 0, 100000);
@@ -2420,13 +2428,17 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         if (keyFn) {
             static unsigned char entries[2 * 0x10];
             uint32_t h1 = keyFn("HELLO"), h2 = keyFn("WORLD");
-            int lo = h1 < h2 ? 0 : 1;
             std::memset(entries, 0, sizeof entries);
             restoreText();
-            put<void*>(entries, lo * 0x10, text1);
-            put<uint32_t>(entries, lo * 0x10 + 8, h1 < h2 ? h1 : h2);
-            put<void*>(entries, (1 - lo) * 0x10, text2);
-            put<uint32_t>(entries, (1 - lo) * 0x10 + 8, h1 < h2 ? h2 : h1);
+            // Entries must be hash-ascending for the binary
+            // search; the old seed placed the smaller hash at
+            // index lo (1 when WORLD<HELLO), so both sides
+            // missed and returned differing error strings
+            // (r8 ctext_seeded 'CText Get hit').
+            put<void*>(entries, 0, text1);
+            put<uint32_t>(entries, 8, h1 < h2 ? h1 : h2);
+            put<void*>(entries, 0x10, text2);
+            put<uint32_t>(entries, 0x10 + 8, h1 < h2 ? h2 : h1);
             put<void*>(ta, 0, entries); put<void*>(tb, 0, entries);
             put<uint32_t>(ta, 8, 2); put<uint32_t>(tb, 8, 2);
             uint16_t* ga = oGet(ta, h1 < h2 ? "HELLO" : "WORLD");
@@ -2990,8 +3002,11 @@ void case_stats_state(dt::Ctx& c, int seg) {
                 ci++;
             }
         }
-        std::memset(oPlayers, 0, 0x1D8);
-        std::memset(rPlayers, 0, 0x1D8);
+        // Both player slots: IsCoopGameGoingOn (weapon-hit
+        // path) reads Players[1].pPed; leaving it to BSS /
+        // earlier writes made it a wild pointer (r8 crash).
+        std::memset(oPlayers, 0, 0x1D8 * 2);
+        std::memset(rPlayers, 0, 0x1D8 * 2);
         // Separate ped/vehicle per side: a shared ped made
         // IncrementStat(245) health/fat chain differ (r6 @86).
         std::memset(pedO, 0, sizeof pedO);

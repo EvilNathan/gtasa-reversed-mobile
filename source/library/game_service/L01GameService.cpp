@@ -21,7 +21,7 @@ pthread_mutex_t* gameServiceMutex = nullptr; // 0x8B4F88
 ANDAchievementItem* achievements = nullptr;  // 0x8B4FA0
 int achievementCount = 0;                    // 0x8B4FA8
 LeaderboardQueryArray queries = {};          // 0x8B4FF8
-bool ScreenshotIsDone = false;               // 0x85DC78
+bool ScreenshotIsDone = true;                // 0x85DC78 (.data=1: A/B r8 orig awal 1, rev 0)
 bool s_isPendingAchievementsReadyNotification = false; // 0x8B4FBB
 
 namespace {

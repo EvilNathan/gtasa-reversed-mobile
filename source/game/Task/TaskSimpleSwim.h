@@ -74,7 +74,17 @@ public:
     float m_fDiveSurfaceSpeed;   // 0x40
     int32 m_nLastParticleTime;   // 0x44
     CEntity* m_pClimbEnt;        // 0x48
-    CVector m_vecEdge;           // 0x50, ctor leaves it (quirk)
+    // CVector layout without CVector's default member
+    // initialisers: the original ctor leaves this member
+    // untouched (r8 A/B diff), so it must not be zeroed.
+    struct RawVec {
+        float x, y, z;
+        operator CVector() const { return CVector(x, y, z); }
+        RawVec& operator=(const CVector& v) {
+            x = v.x; y = v.y; z = v.z; return *this;
+        }
+    };
+    RawVec m_vecEdge;            // 0x50, ctor leaves it (quirk)
     float m_fEdgeHeading;        // 0x5C, ctor leaves it (quirk)
     uint8 m_nEdgeSurfaceType;    // 0x60, ctor leaves it (quirk)
     uint8 m_pad61[3];            // 0x61

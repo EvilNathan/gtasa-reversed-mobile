@@ -295,10 +295,20 @@ int main() {
     CStats::StatTypesFloat[1] = 200;
     CHECKF(CStats::GetPercentageProgress(), 25.0f);
 
-    // Convert/threshold/safe (literal quirk values)
+    // Convert/threshold/safe (device A/B r8 values)
+    CHECK(CStats::ConvertToMins(-100) == 0);
     CHECK(CStats::ConvertToMins(59) == 0);
-    CHECK(CStats::ConvertToMins(60) == 4);
-    CHECK(CStats::ConvertToSecs(3600) == 60);
+    CHECK(CStats::ConvertToMins(60) == 1);
+    CHECK(CStats::ConvertToMins(119) == 1);
+    CHECK(CStats::ConvertToMins(3600) == 60);
+    CHECK(CStats::ConvertToMins(100000) == 1666);
+    CHECK(CStats::ConvertToSecs(-100) == 100);
+    CHECK(CStats::ConvertToSecs(0) == 0);
+    CHECK(CStats::ConvertToSecs(59) == 59);
+    CHECK(CStats::ConvertToSecs(60) == 0);
+    CHECK(CStats::ConvertToSecs(119) == 59);
+    CHECK(CStats::ConvertToSecs(3600) == 0);
+    CHECK(CStats::ConvertToSecs(100000) == 40);
     float old = 100.0f;
     CHECK(CStats::CheckForThreshold(&old, 130.0f) == 0);
     CHECK(CStats::CheckForThreshold(&old, 141.0f) == 1 && old == 141.0f);

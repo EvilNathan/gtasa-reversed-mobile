@@ -79,7 +79,7 @@ EXTV(uint8, ext_RsGlobal[0x20], "RsGlobal");
 EXTV(uint8, ext_TheText[0x1000], "TheText");
 EXTV(uint8, ext_HudColour[0x100], "HudColour");
 EXTV(uint16*, ext_gGxtString, "gGxtString");
-EXTV(void**, ext_ms_modelInfoPtrs, "_ZN10CModelInfo16ms_modelInfoPtrsE");
+EXTV(void*, ext_ms_modelInfoPtrs[], "_ZN10CModelInfo16ms_modelInfoPtrsE"); // array, not ptr-to-ptr (r8 garages_statics_5)
 #undef EXTV
 
 // ---- statics (DWARF garages.h:299-320) ----

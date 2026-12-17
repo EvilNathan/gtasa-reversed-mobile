@@ -140,7 +140,14 @@ FxSystemBP_c* NewFxSystemBP() {
 
 } // namespace
 
-FxManager_c::FxManager_c() : m_emitterParticles(nullptr) {}
+FxManager_c::FxManager_c() : m_emitterParticles(nullptr) {
+    // Frustum ctor (called at +0x68 in the original, 0x43DBCC)
+    // only zeroes the sphere's m_lastPlaneRejected (FxSphere_c
+    // ctor 0x43EC18); centre/radius/planes stay uninitialised.
+    // The anonymous union suppresses that, so do it explicitly
+    // (device A/B r8 fx_w5_ctor_fxmanager @120 orig=00).
+    m_frustumInfo.m_boundingSphere.m_lastPlaneRejected = 0;
+}
 
 FxManager_c::~FxManager_c() {}
 

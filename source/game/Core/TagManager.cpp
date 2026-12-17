@@ -289,15 +289,17 @@ CEntity* CTagManager::GetNearestTag(const CVector& pos) {
 
 void CTagManager::SetupAtomic(RpAtomic* atomic) {
     RpGeometryLayout* geometry = Atomic(atomic)->geometry;
-    // First material only: pipeline cleared, geometry flag 0x40
-    // set, user value (alpha) zeroed. No null checks.
-    geometry->materials[0]->pipeline = nullptr;
+    // Second material only (materials[1], TERAMATI disasm
+    // 0x4312DC ldr [materials,#8]): pipeline cleared, geometry
+    // flag 0x40 set, user value zeroed. No null checks.
+    geometry->materials[1]->pipeline = nullptr;
     geometry->flags |= 0x40;
     CVisibilityPlugins_SetUserValue(atomic, 0);
 }
 
 void CTagManager::RenderTagForPC(RpAtomic* atomic) {
-    RpMaterialLayout* material = Atomic(atomic)->geometry->materials[0];
+    // materials[1] (TERAMATI disasm 0x431300).
+    RpMaterialLayout* material = Atomic(atomic)->geometry->materials[1];
     const uint32 color = material->color;
     // GetUserValue is called twice (TERAMATI 0x431324/0x431330):
     // once masked to a byte, once to 16 bits. The magic multiply

@@ -24,9 +24,8 @@
 // numLoops=1 in the base, sets m_taskType=1203 and
 // m_animString="gangs", and never writes m_idString,
 // PartnerType_e, PartnerState_e, m_targetPosOther or
-// m_timeout (the CVector default initialisers zero
-// m_targetPosOther here, a deviation inherited from the base
-// header). CreateFirstSubTask is a byte-for-byte logic copy
+// m_timeout (m_targetPosOther is a RawVec in the base
+// header, so it stays untouched here too). CreateFirstSubTask is a byte-for-byte logic copy
 // of the base version, including the chat-audio branch gated
 // on m_taskType==1204 (unreachable through this ctor, which
 // sets 1203) reading/writing bytes +0x86/+0x87 (base padding)

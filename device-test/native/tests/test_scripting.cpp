@@ -916,16 +916,23 @@ void case_running_script_params_upto(dt::Ctx& c, int upto, int from = 1) {
                     return (side ? rNext : oNext)(&s);
                 });
 
+        // Store targets must not overwrite the array-index
+        // slots (local/mission 2, global byte 64): a stored
+        // random param (+-100000) there makes a later array
+        // operand in the same sequence dereference a wild
+        // slot (r8 params_9 crash). Keep global targets at
+        // >=128 and local targets at >=8 (array bases 8..30
+        // plus index 0..5 stay clear of slot 2).
         code.Reset();
         for (int i = 0; i < count; ++i) {
             switch (c.irand(0, 3)) {
-            case 0: OpGlobal(code, c.irand(0, 400) * 4); break;
-            case 1: OpLocal(code, c.irand(0, 41)); break;
+            case 0: OpGlobal(code, 128 + c.irand(0, 368) * 4); break;
+            case 1: OpLocal(code, c.irand(8, 41)); break;
             case 2: { bool g = c.irand(0, 1) != 0;
-                      OpGlobalArr(code, c.irand(0, 400) * 4,
+                      OpGlobalArr(code, 128 + c.irand(0, 368) * 4,
                                   g ? 64 : 2, g ? -4 : 4); } break;
             default: { bool g = c.irand(0, 1) != 0;
-                       OpLocalArr(code, c.irand(0, 30),
+                       OpLocalArr(code, c.irand(8, 30),
                                   g ? 64 : 2, g ? -4 : 4); } break;
             }
         }

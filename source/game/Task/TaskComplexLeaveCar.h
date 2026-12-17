@@ -42,7 +42,7 @@ class CTaskUtilityLineUpPedWithCar;
 class CTaskComplexLeaveCar : public CTaskComplex {
 public:
     // m_bDie/m_nDoorFlagsSet/m_nNumGettingInSet start 0,
-    // m_dieAnim 15, m_fDieAnimBlendDelta 0, m_fDieAnimSpeed 1,
+    // m_dieAnim 15, m_fDieAnimBlendDelta 4, m_fDieAnimSpeed 1,
     // m_bIsInAir 0, m_pTaskUtilityLineUpPedWithCar nullptr
     // (TERAMATI). The vehicle reference is registered only
     // when non-null.

@@ -62,7 +62,7 @@ CWidgetList::CWidgetList(char const* textureName,
       m_ColorSelectedItemRight(192, 192, 192, 192),
       m_ColorEvenItem(255, 0, 0, 192),
       m_ColorOddItem(192, 0, 0, 192),
-      m_ColorEquippedItem(192, 0, 0, 255) {
+      m_ColorEquippedItem(192, 192, 0, 255) { // TERAMATI 0x3798AC; r8 @0x12105 orig=c0
     // m_ItemData[256] default-constructed, m_RectClient and
     // m_RectScissor hold the CRect defaults (TERAMATI).
     m_nEntries = (int32)std::fmin((float)numEntries, 256.0f);

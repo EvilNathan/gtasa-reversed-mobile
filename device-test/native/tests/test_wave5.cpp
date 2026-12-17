@@ -68,6 +68,8 @@ struct FxGlobals {
     unsigned char* fxO = nullptr;  // g_fx orig (base+0xA062A8)
     unsigned char* fxR = nullptr;
     unsigned char savedManO[0x118], savedManR[0x118];
+    void* (*matCreateO)() = nullptr; // RwMatrixCreate per side
+    void* (*matCreateR)() = nullptr;
     unsigned char savedFxO[0xA8], savedFxR[0xA8];
     // Fake txd pools (orig/rev): FxManager_c::Exit calls
     // CTxdStore::RemoveTxdSlot(m_txdIndex=0), which derefs
@@ -92,6 +94,10 @@ struct FxGlobals {
         std::memcpy(savedFxR, fxR, 0xA8);
         setupEngine(c);
         setupTxd(c);
+        matCreateO = reinterpret_cast<void* (*)()>(
+            c.origFn("RwMatrixCreate"));
+        matCreateR = reinterpret_cast<void* (*)()>(
+            c.revFn("RwMatrixCreate"));
         ok = true;
         return true;
     }
@@ -202,12 +208,19 @@ struct FxGlobals {
             std::memset(arena, 0, 0x40000);
             put<void*>(man, 0x58, g_windDir);
             put<void*>(man, 0x60, &g_windStrength);
-            // Heap temp matrices: Exit RwMatrixDestroys all 8,
-            // freeing the old static g_tempMat array aborted.
-            // Leaked per seed (bounded, child process).
+            // Temp matrices must come from RwMatrixCreate:
+            // Exit RwMatrixDestroys all 8 through the matrix
+            // freelist, and freeing calloc/static blocks there
+            // crashed FxManager_c::Exit + Fx_c::Exit (r8
+            // fx_w5_meth_8_0/0_2). Leaked per seed otherwise
+            // (bounded, child process).
             for (int i = 0; i < 8; ++i) {
+                void* (*create)() = side ? matCreateR : matCreateO;
                 unsigned char* m = static_cast<unsigned char*>(
+                    create ? create() : std::calloc(1, 0x40));
+                if (!m) m = static_cast<unsigned char*>(
                     std::calloc(1, 0x40));
+                std::memset(m, 0, 0x40);
                 put<float>(m, 0x00, 1.0f);
                 put<float>(m, 0x14, 1.0f);
                 put<float>(m, 0x28, 1.0f);
@@ -578,6 +591,16 @@ void runMeth(dt::Ctx& c, const MethSym& s) {
                 for (int off = 0; off < 0x400; off += 8)
                     if (off != 0x60 && off != 0x68)
                         put<void*>(atomic, off, hier);
+                // Skin plugin offset may be -1/unregistered
+                // (BSS) or beyond the fake atomic: pin it to
+                // a lane inside the atomic for this call.
+                // RpSkinAtomicGetHAnimHierarchy reads
+                // *(atomic + _rpSkinGlobals.atomicOffset).
+                if (unsigned char* sg = static_cast<unsigned char*>(
+                        side ? c.revFn("_rpSkinGlobals")
+                             : c.origFn("_rpSkinGlobals")))
+                    put<int32_t>(sg, 0x04, 0x80);
+                put<void*>(atomic, 0x80, hier);
                 put<int32_t>(hier, 0x04, 4); // numNodes
                 put<void*>(hier, 0x08, mats);
                 put<void*>(hier, 0x18, nodes);

@@ -132,7 +132,7 @@ public:
 // +0x54 = ped type (TERAMATI offsets; full class is another batch).
 class CModelInfo {
 public:
-    static void** ms_modelInfoPtrs;
+    static void* ms_modelInfoPtrs[]; // array (r8 ArePathsLoaded)
 };
 
 // CAnimManager minimal (AnimManager.h collides with Streaming.h on

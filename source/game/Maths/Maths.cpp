@@ -38,9 +38,15 @@ static void InvertInto(const CMatrix& m, CMatrix& out) {
     out.xx = m.xx; out.yx = m.xy; out.zx = m.xz;
     out.xy = m.yx; out.yy = m.yy; out.zy = m.yz;
     out.xz = m.zx; out.yz = m.zy; out.zz = m.zz;
-    out.tx = -(m.tx * m.xx + m.ty * m.yx + m.tz * m.zx);
-    out.ty = -(m.tx * m.xy + m.ty * m.yy + m.tz * m.zy);
-    out.tz = -(m.tx * m.xz + m.ty * m.yz + m.tz * m.zz);
+    // FMA chain in the original's order (fmadd tx, fmadd ty,
+    // fnmadd tz -- TERAMATI 0x5380E8..0x538120); plain
+    // mul/add rounds 1 ULP off (r8 camera derived @0xA94).
+    out.tx = -std::fma(m.tz, m.zx,
+                       std::fma(m.ty, m.yx, m.tx * m.xx));
+    out.ty = -std::fma(m.tz, m.zy,
+                       std::fma(m.ty, m.yy, m.tx * m.xy));
+    out.tz = -std::fma(m.tz, m.zz,
+                       std::fma(m.ty, m.yz, m.tx * m.xz));
 }
 
 // 0x5380B8. Result m_pRwMat = nullptr, m_owner = 0 (TERAMATI).

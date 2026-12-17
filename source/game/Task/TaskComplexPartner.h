@@ -27,8 +27,8 @@
 // m_idString, m_taskType, m_targetPosOther, m_timeout or
 // m_animString[1..15] (subclass ctors set m_taskType and
 // m_animString; the rest stays whatever the allocation held).
-// Deviation: CVector's default member initialisers zero
-// m_targetPosOther here; the original leaves it untouched.
+// m_targetPosOther is a RawVec (no default initialisers):
+// the original leaves it untouched (r8 A/B).
 // CreateFirstSubTask reads/writes bytes at +0x86..+0x88,
 // which are CTaskComplexPartnerChat members (m_useAudio,
 // m_defaultToNonAudio, m_chatStarted; DWARF) past this
@@ -115,7 +115,17 @@ public: // protected in the original (DWARF)
     CPed* m_pPartner;         // 0x48
     float m_meetDist;         // 0x50
     CVector m_targetPos;      // 0x54
-    CVector m_targetPosOther; // 0x60
+    // CVector layout without CVector's default member
+    // initialisers: the original ctor leaves this member
+    // untouched (r8 A/B diff), so it must not be zeroed.
+    struct RawVec {
+        float x, y, z;
+        operator CVector() const { return CVector(x, y, z); }
+        RawVec& operator=(const CVector& v) {
+            x = v.x; y = v.y; z = v.z; return *this;
+        }
+    };
+    RawVec m_targetPosOther; // 0x60
     uint8 m_isLeader;         // 0x6C (bool8)
     int8 m_state;             // 0x6D
     int8 m_firstToTarget;     // 0x6E

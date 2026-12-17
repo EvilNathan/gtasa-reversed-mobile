@@ -59,9 +59,9 @@ Ret VCall(const void* obj, std::size_t slot, Args... args) {
 
 // --- externals (asm labels, original mangled names) ------------
 extern "C" {
-void ExtRegisterReference(void** ref)
+void ExtRegisterReference(void* entity, void** ref)
     asm("_ZN7CEntity17RegisterReferenceEPPS_");
-void ExtCleanUpOldReference(void** ref)
+void ExtCleanUpOldReference(void* entity, void** ref)
     asm("_ZN7CEntity19CleanUpOldReferenceEPPS_");
 void* ExtGetClumpModelInfo(void* clump)
     asm("_ZN18CVisibilityPlugins17GetClumpModelInfoEP7RpClump");
@@ -271,6 +271,7 @@ CTaskSimpleJetPack::CTaskSimpleJetPack(const CVector* targetPos,
     // m_fxKeyTime deliberately left indeterminate (quirk).
     if (m_pTargetEnt)
         ExtRegisterReference(
+            m_pTargetEnt,
             reinterpret_cast<void**>(&m_pTargetEnt));
     if (targetPos)
         m_vecTargetPos = *targetPos;
@@ -291,6 +292,7 @@ CTaskSimpleJetPack::~CTaskSimpleJetPack() {
     StopJetPackEffect();
     if (m_pTargetEnt)
         ExtCleanUpOldReference(
+            m_pTargetEnt,
             reinterpret_cast<void**>(&m_pTargetEnt));
 }
 

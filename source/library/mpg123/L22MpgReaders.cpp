@@ -141,6 +141,15 @@ bool do_seek(L22MpgHandle* mh, off_t offset, int whence, off_t* result) {
 
 extern "C" {
 
+// Reader table exported for L21 (mpg123_open_fd/open_feed index
+// [0]=stream [1]=icy [2]=feed, TERAMATI offsets +0x00/+0x60/+0xc0).
+// Was only declared extern in L21 and defined nowhere in source:
+// in libdtrev the undefined symbol bound outside the reversed
+// code (orig table or zero), crashing open_fd/open_feed/decode
+// on device (r8 lib2 mpg123 crash x7).
+L22Reader INT123_readers[3] = {kDefaultReader, kIcyReader,
+                               kFeedReader};
+
 int INT123_open_stream(L22MpgHandle* mh, const char* path, int fd) {
     free_icy(mh);
     int flags = 0;

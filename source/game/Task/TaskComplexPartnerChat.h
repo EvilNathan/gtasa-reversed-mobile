@@ -47,8 +47,8 @@
 // copies it); m_fineTune is always 0 (no such ctor arg);
 // PartnerType_e/PartnerState_e/m_targetPosOther/m_timeout/
 // m_animString[1..15] are never written by the ctor (the
-// CVector default initialisers zero m_targetPosOther here,
-// a deviation inherited from the base header).
+// m_targetPosOther is a RawVec in the base header, so it
+// stays untouched here too).
 
 class CPed;
 

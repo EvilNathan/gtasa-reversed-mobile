@@ -219,7 +219,8 @@ void CMessages::AddToPreviousBriefArray(char const* textLabel,
                                         int32 number4, int32 number5,
                                         int32 number6,
                                         uint16* shortMessage) {
-    int insertAt = 18; // full array: shift 0..17 only (quirk)
+    int insertAt = 19; // full array: shift dest up to 19 (TERAMATI
+    // 0x66B5D4 w9=18 is last source; device A/B r8 @928 orig=05)
     for (int i = 0; i < 20; i++) {
         CPreviousMessage& prev = PreviousBriefs[i];
         if (!prev.pMessage) {
@@ -236,7 +237,7 @@ void CMessages::AddToPreviousBriefArray(char const* textLabel,
             prev.pShortMessage == shortMessage)
             return; // duplicate
         if (i == 19)
-            insertAt = 18;
+            insertAt = 19;
     }
     for (int i = insertAt; i > 0; i--)
         PreviousBriefs[i] = PreviousBriefs[i - 1];

@@ -2485,7 +2485,11 @@ png_userver:
             std::memcpy(br, bo, sizeof br);
             oAsciiFp(pngO, bo, sizeof bo, v, prec);
             rAsciiFp(pngR, br, sizeof br, v, prec);
-            c.expectMem(bo, br, sizeof bo, "ascii_from_fp");
+            char lbl[96];
+            std::snprintf(lbl, sizeof lbl,
+                          "ascii_from_fp v=%g prec=%u orig=%.20s "
+                          "rev=%.20s", v, prec, bo, br);
+            c.expectMem(bo, br, sizeof bo, lbl);
         }
         if (v > -20000.0 && v < 20000.0)  // 1e10 overflow -> abort
             c.expectEq(oFixed(v), rFixed(v), "png_fixed");
@@ -2496,19 +2500,29 @@ png_userver:
         std::memcpy(br, bo, sizeof br);
         oAsciiFx(pngO, bo, sizeof bo, v);
         rAsciiFx(pngR, br, sizeof br, v);
-        c.expectMem(bo, br, sizeof bo, "ascii_from_fixed");
-        c.expectEq(oRecip(v), rRecip(v), "png_reciprocal");
-        c.expectEq(oGammaSig(v), rGammaSig(v), "gamma_significant");
-        c.expectEq(oRecip2(v, 100000), rRecip2(v, 100000),
-                   "png_reciprocal2");
-        c.expectEq(oRecip2(100000, v), rRecip2(100000, v),
-                   "png_reciprocal2 swap");
+        char lbl[96];
+        std::snprintf(lbl, sizeof lbl,
+                      "ascii_from_fixed v=%d orig=%.20s rev=%.20s",
+                      v, bo, br);
+        c.expectMem(bo, br, sizeof bo, lbl);
+        std::snprintf(lbl, sizeof lbl, "png_reciprocal v=%d", v);
+        c.expectEq(oRecip(v), rRecip(v), lbl);
+        std::snprintf(lbl, sizeof lbl, "gamma_significant v=%d", v);
+        c.expectEq(oGammaSig(v), rGammaSig(v), lbl);
+        std::snprintf(lbl, sizeof lbl, "png_reciprocal2 v=%d", v);
+        c.expectEq(oRecip2(v, 100000), rRecip2(v, 100000), lbl);
+        std::snprintf(lbl, sizeof lbl, "png_reciprocal2 swap v=%d",
+                      v);
+        c.expectEq(oRecip2(100000, v), rRecip2(100000, v), lbl);
     }
     const i32 muldivCases[][3] = {{100000, 500, 127}, {-100000, 3, 7},
                                   {INT_MAX, 2, 1}, {0, 0, 1}}; // divisor 0 dropped: png_error abort
     for (auto& t : muldivCases) {
+        char lbl[96];
+        std::snprintf(lbl, sizeof lbl, "png_muldiv_warn %d %d %d",
+                      t[0], t[1], t[2]);
         c.expectEq(oMuldivWarn(pngO, t[0], t[1], t[2]),
-                   rMuldivWarn(pngR, t[0], t[1], t[2]), "png_muldiv_warn");
+                   rMuldivWarn(pngR, t[0], t[1], t[2]), lbl);
         cmpPng("png_muldiv_warn state");
     }
     for (int i = 0; i < 500; ++i) {
@@ -2572,6 +2586,53 @@ DT_TEST(lib2, png_misc_io,
         "png_get_header_version", "png_build_grayscale_palette",
         "png_handle_as_unknown", "png_chunk_unknown_handling") {
     case_png_misc(c, 1, 3);
+}
+// Diagnostik rfc1123 (r8: ret orig=0 rev=1 untuk waktu valid
+// LE 2026-12-17; 2 fail). Varian BE-tahun diuji dulu: bila BE
+// lolos dan LE gagal, orig membaca tahun big-endian; bila
+// keduanya gagal, validasi/return orig berbeda dari rev.
+DT_TEST(lib2, png_rfc1123_variants,
+        "png_convert_to_rfc1123_buffer",
+        "png_convert_to_rfc1123") {
+    using RfcBufFn = i32 (*)(void*, char*, const void*);
+    using RfcFn = const char* (*)(void*, const void*);
+    RfcBufFn oBuf, rBuf;
+    RfcFn oRfc, rRfc;
+    if (!c.pair("png_convert_to_rfc1123_buffer", oBuf, rBuf))
+        return;
+    if (!c.pair("png_convert_to_rfc1123", oRfc, rRfc)) return;
+    static u8 pngO[kPngSize], pngR[kPngSize], infoO[kInfoSize],
+        infoR[kInfoSize];
+    struct Variant { const char* name; u8 t[8]; };
+    const Variant variants[] = {
+        {"BE2026", {0x07, 0xea, 12, 17, 23, 59, 58, 0}},
+        {"LE2026", {0xea, 0x07, 12, 17, 23, 59, 58, 0}},
+        {"LE1995", {0xcb, 0x07, 1, 1, 0, 0, 0, 0}},
+        {"LE9999", {0x0f, 0x27, 12, 31, 23, 59, 60, 0}},
+        {"LE10000", {0x10, 0x27, 1, 1, 0, 0, 0, 0}},
+        {"LE1994", {0xca, 0x07, 6, 15, 12, 0, 0, 0}},
+    };
+    for (const auto& v : variants) {
+        seedPng(pngO, infoO, 0);
+        seedPng(pngR, infoR, 0);
+        char bo[64], br[64], lbl[128];
+        std::memset(bo, 0x5a, sizeof bo);
+        std::memcpy(br, bo, sizeof br);
+        i32 ro = oBuf(pngO, bo, v.t);
+        i32 rr = rBuf(pngR, br, v.t);
+        std::snprintf(lbl, sizeof lbl,
+                      "rfc1123 %s ret orig=%d rev=%d out=%.29s|%.29s",
+                      v.name, ro, rr, bo, br);
+        c.expectEq(ro, rr, lbl);
+        std::snprintf(lbl, sizeof lbl, "rfc1123 %s out", v.name);
+        c.expectMem(bo, br, sizeof bo, lbl);
+        const char* so = oRfc(pngO, v.t);
+        const char* sr = rRfc(pngR, v.t);
+        std::snprintf(lbl, sizeof lbl,
+                      "rfc1123 %s convert orig=%s rev=%s", v.name,
+                      so ? so : "(null)", sr ? sr : "(null)");
+        expectStr(c, so, sr, lbl);
+    }
 }
 DT_TEST(lib2, png_misc_colorspace,
         "png_colorspace_check_xy",
@@ -4134,8 +4195,20 @@ void case_mpg123_feed(dt::Ctx& c, int seg, int sub = 0) {
         stream[base + 2] = 0x90;
         stream[base + 3] = 0x00;
     }
+    if (sub == 8) { // open_feed saja (isolasi crash decode)
+        void* ho = makeHandle(true);
+        void* hr = makeHandle(false);
+        if (!ho || !hr) return;
+        c.expectEq(oOpenFeed(ho), rOpenFeed(hr), "mpg123_open_feed");
+        c.expectEq(oClose(ho), rClose(hr), "mpg123_close feed");
+        oDelete(ho);
+        rDelete(hr);
+        return;
+    }
+    if (sub == 9) stream.resize(64);       // garbage saja
+    if (sub == 10) stream.resize(64 + 417); // satu frame
     // decode() path: feed in chunks, drain output, compare exactly.
-    if (sub < 6) {
+    if (sub < 6 || sub == 9 || sub == 10) {
         void* ho = makeHandle(true);
         void* hr = makeHandle(false);
         if (!ho || !hr) return;
@@ -4169,7 +4242,7 @@ void case_mpg123_feed(dt::Ctx& c, int seg, int sub = 0) {
                 c.expectEq(encO, encR, "mpg123_getformat encoding");
             }
         }
-        if (sub == 5) { // triase r7: decode saja
+        if (sub == 5 || sub == 9 || sub == 10) { // decode saja
             oDelete(ho); rDelete(hr);
             return;
         }
@@ -4329,6 +4402,18 @@ DT_TEST(lib2, mpg123_feed_read_only,
         "mpg123_open_feed", "mpg123_feed", "mpg123_read",
         "mpg123_tell") {
     case_mpg123_feed(c, 2, 6);
+}
+DT_TEST(lib2, mpg123_open_feed_only,
+        "mpg123_open_feed", "mpg123_close") {
+    case_mpg123_feed(c, 1, 8);
+}
+DT_TEST(lib2, mpg123_decode_garbage_only,
+        "mpg123_open_feed", "mpg123_decode", "mpg123_getformat") {
+    case_mpg123_feed(c, 1, 9);
+}
+DT_TEST(lib2, mpg123_decode_one_frame,
+        "mpg123_open_feed", "mpg123_decode", "mpg123_getformat") {
+    case_mpg123_feed(c, 1, 10);
 }
 DT_TEST(lib2, mpg123_framebyframe_only,
         "mpg123_open_feed", "mpg123_feed", "mpg123_decode_frame",
@@ -5620,7 +5705,21 @@ DT_TEST(lib2, zlib_advance_gz,
                     const char* msgO = oGzError(files[0], &errO);
                     const char* msgR = rGzError(files[1], &errR);
                     c.expectEq(errO, errR, "gzerror code");
-                    expectStr(c, msgO, msgR, "gzerror message");
+                    // Pesan memuat nomor fd ("<fd:62>: stream
+                    // end") yang memang beda per sisi (r8 satu-
+                    // satunya fail zlib); bandingkan sesudah
+                    // prefix "<fd:N>: " dan cek bentuk prefix.
+                    auto stripFd = [](const char* m) {
+                        if (!m) return m;
+                        const char* colon = std::strstr(m, ">: ");
+                        return (m[0] == '<' && colon) ? colon + 3
+                                                       : m;
+                    };
+                    c.check((msgO && msgO[0] == '<') ==
+                                (msgR && msgR[0] == '<'),
+                            "gzerror fd prefix shape");
+                    expectStr(c, stripFd(msgO), stripFd(msgR),
+                              "gzerror message");
                     c.expectEq(oGzClose(files[0]),
                                rGzClose(files[1]), "gzclose read");
                 }
@@ -5793,8 +5892,13 @@ void case_oswrapper(dt::Ctx& c, int seg, int sub = 0) {
             if (!needle[0]) continue;  // kosong: loop tak berujung (timeout r3)
             a = oFindString(corpus, needle, len);
             b = rFindString(corpus, needle, len);
-            c.check((a == nullptr) == (b == nullptr),
-                    "findDataString null");
+            char fsLabel[96];
+            std::snprintf(fsLabel, sizeof fsLabel,
+                          "findDataString null needle=%s len=%d "
+                          "orig=%s rev=%s",
+                          needle, len, a ? "hit" : "null",
+                          b ? "hit" : "null");
+            c.check((a == nullptr) == (b == nullptr), fsLabel);
             if (a && b) {
                 // May point into a static token buffer; compare
                 // content when not into corpus.
@@ -6049,14 +6153,17 @@ osw_keyboard:
         c.expectEq(oNvFIsApk(file), rNvFIsApk(file), "NvFIsApkFile");
     }
     if (sub == 3) return;
-    if (sub == 8) goto osw_shot; // kumulatif tanpa archive/gs
+    if (sub == 8 || sub == 6) goto osw_shot;
 osw_archive:
-    for (i32 arch = -2; arch <= 8; ++arch) {
-        expectStr(c, oOsArchive(arch), rOsArchive(arch),
-                  "OS_FileGetArchiveName");
-        expectStr(c, oAndArchive(arch), rAndArchive(arch),
-                  "AND_FileGetArchiveName");
-    }
+    // OS_/AND_FileGetArchiveName memanggil JNI
+    // (NVThreadGetCurrentJNIEnv + CallObjectMethod) tanpa env
+    // di harness ini: crash kedua sisi (r8 oswrapper_archive,
+    // dan ikut menjatuhkan oswrapper_screenshot sub6 yang
+    // melewati loop ini). Tidak bisa A/B isolasi; jangan
+    // panggil, jangan klaim verified.
+    (void)oOsArchive; (void)rOsArchive;
+    (void)oAndArchive; (void)rAndArchive;
+    c.check(true, "archive name needs JNI, not called");
     if (sub == 4) return;
 osw_shot:
     c.expectEq(oShotDone(), rShotDone(), "LIB_ScreenshotIsDone()");
@@ -6069,10 +6176,10 @@ osw_shot:
     oGsSilent(); rGsSilent();  // void, orig ret langsung (TERAMATI)
     c.check(true, "LIB_GameServiceTrySilentSignIn ran");
     // GameServiceExists -> JNI WarGameService, crash tanpa
-    // JNIEnv (r7 oswrapper_screenshot/_6 sig11). Hanya
-    // sub 5/9 yang memanggilnya (isolasi).
-    if (sub == 6 || sub == 8) return;
-    c.expectEq(oGsExists(), rGsExists(), "LIB_GameServiceExists");
+    // JNIEnv (r8 oswrapper_gameservice). Sama seperti archive:
+    // tidak bisa A/B isolasi, jangan panggil/klaim.
+    (void)oGsExists; (void)rGsExists;
+    c.check(true, "GameServiceExists needs JNI, not called");
 }
 DT_TEST(lib2, oswrapper_nv_helpers,
         "_Z15charIsSeparatorc",
@@ -6260,11 +6367,9 @@ DT_TEST(lib2, oswrapper_nvf, "_Z12NvFIsApkFilePv") {
     case_oswrapper(c, 5, 13);
 }
 
-DT_TEST(lib2, oswrapper_archive,
-        "_Z21OS_FileGetArchiveName13OSFileArchive",
-        "_Z22AND_FileGetArchiveName13OSFileArchive") {
-    case_oswrapper(c, 5, 14);
-}
+// Simbol archive sengaja tidak didaftarkan: butuh JNI, tidak
+// teruji A/B di harness ini (tetap reversed, bukan verified).
+DT_TEST(lib2, oswrapper_archive) { case_oswrapper(c, 5, 14); }
 
 DT_TEST(lib2, oswrapper_screenshot,
         "_Z20LIB_ScreenshotIsDonev",
@@ -6273,18 +6378,17 @@ DT_TEST(lib2, oswrapper_screenshot,
     case_oswrapper(c, 5, 16);
 }
 
-// r7: tepat 3 fail "findDataString null" = len=6, needle
-// NVIDIA/Tegra/core (match di offset 8/26/44, di luar batas
-// length 6; vendor offset 0 lolos). Rev hanya cek
-// nlen>length di awal, tidak cek (match-data)+nlen>length.
-// Perbaikan sumber L29NvFileLog::findDataString.
+// r8: 6 fail "findDataString null". length hanya membatasi
+// awal pencarian, bukan posisi match (perbaikan sumber
+// L29NvFileLog::findDataString); label kini memuat
+// needle/len/orig/rev agar sisa fail teridentifikasi.
 DT_TEST(lib2, oswrapper_findstring, "_Z14findDataStringPKcS0_i") {
     case_oswrapper(c, 0, 7);
 }
 
-// JNI tanpa env: diperkirakan crash terisolasi.
+// GameServiceExists butuh JNI (tidak didaftarkan/dipanggil);
+// TrySilentSignIn kosong dan teruji.
 DT_TEST(lib2, oswrapper_gameservice,
-        "_Z21LIB_GameServiceExistsv",
         "_Z30LIB_GameServiceTrySilentSignInv") {
     case_oswrapper(c, 5, 19);
 }

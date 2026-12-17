@@ -1072,7 +1072,9 @@ void CStreaming::RemoveModelsNotVisibleFromCullzone() {}   // 0x399080
 void CStreaming::RemoveModelsNotVisibleFromCullzoneInSectorList(
     CPtrList&) {}                                          // 0x399084
 void CStreaming::LoadInitialVehicles() {}                  // 0x39B4B4
-void CStreaming::Init() {}                                 // 0x553DB8
+void CStreaming::Init() { Init2(); } // 0x553DB8: tail-branch
+                                     // b Init2 (TERAMATI disasm;
+                                     // r8 streaming_statics_7)
 
 // --- CStreaming: per-frame update / sector request lists ---
 

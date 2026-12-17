@@ -1012,8 +1012,10 @@ int32 CRadar::SetEntityBlip(eBlipType type, int32 poolIndex,
     if (index < 0)
         return -1;
     ms_RadarTrace[index].PoolIndex = poolIndex;
-    // position deliberately untouched; colour 7 for car/char/object.
-    uint32 colour = (type >= BLIPTYPE_CAR && type <= BLIPTYPE_OBJECT)
+    // position deliberately untouched; colour 7 for car/char only
+    // (TERAMATI 0x527B98: (type-1) unsigned < 2; object gets 1,
+    // device A/B r8 radar_blips @528 orig=01 rev=07).
+    uint32 colour = (type >= BLIPTYPE_CAR && type <= BLIPTYPE_CHAR)
                         ? 7
                         : 1;
     return FinishSetBlip(index, type, display, colour);

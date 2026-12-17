@@ -66,7 +66,7 @@ class CAEAudioEntity;
 // the default ctor is defaulted inline.
 class CAESound {
 public:
-    CAESound() = default;
+    CAESound() {} // trivial in original; positions uninitialised
     CAESound(int16 bankSlot, int16 sound, CAEAudioEntity* audioEntity,
              CVector position, float volume, float rollOff,
              float frequency, float doppler, uint8 frameDelay,
@@ -97,8 +97,12 @@ public:
     float m_RollOffFactor;            // 0x24
     float m_RelativeFrequency;        // 0x28
     float m_FrequencyVariance;        // 0x2C
-    CVector m_Position;               // 0x30
-    CVector m_PositionLastFrame;      // 0x3C
+    // Anonymous unions: original ScratchSound construction is
+    // trivial and leaves positions uninitialised; repo CVector
+    // NSDMI zeroed them (device A/B r8 fx_w5_ctor_fxsystem
+    // @224 orig=c4 pattern rev=00).
+    union { CVector m_Position; };          // 0x30
+    union { CVector m_PositionLastFrame; }; // 0x3C
     uint32 m_FramePositionLastUpdated; // 0x48
     uint32 m_TimePositionUpdated;      // 0x4C
     uint32 m_TimeLastPositionUpdated;  // 0x50

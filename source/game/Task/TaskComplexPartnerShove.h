@@ -29,9 +29,9 @@
 // sets m_taskType=1209, and leaves m_animString empty
 // (base writes only [0]=0; no "gangs"-style string, unlike
 // Greet) and m_idString/PartnerType_e/PartnerState_e/
-// m_targetPosOther/m_timeout unwritten (the CVector
-// default initialisers zero m_targetPosOther here, a
-// deviation inherited from the base header). Clone passes
+// m_targetPosOther/m_timeout unwritten (m_targetPosOther
+// is a RawVec in the base header, so it stays untouched
+// here too). Clone passes
 // m_numLoops zero-extended (ldrb), so a negative byte goes
 // through 255-style values before the ctor truncates it
 // back. GetPartnerSequence's shove anim depends only on

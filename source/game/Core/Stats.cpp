@@ -690,15 +690,19 @@ int32 CStats::FindCriminalRatingNumber() {
         if (result < -10000)
             result = -10000;
     }
+    // Division first, then FMA (TERAMATI 0x4FBF50/0x4FBF80:
+    // fdiv, fmadd); multiply-first rounds differently and
+    // can shift the truncated rating by 1.
     if (StatTypesInt[6] >= 101)
-        result = static_cast<int32>(
-            static_cast<float>(result) +
-            500.0f * static_cast<float>(StatTypesInt[8]) /
-                static_cast<float>(StatTypesInt[6]));
+        result = static_cast<int32>(std::fma(
+            500.0f,
+            static_cast<float>(StatTypesInt[8]) /
+                static_cast<float>(StatTypesInt[6]),
+            static_cast<float>(result)));
     if (StatTypesFloat[1] != 0.0f)
-        result = static_cast<int32>(static_cast<float>(result) +
-                                    1000.0f * StatTypesFloat[0] /
-                                        StatTypesFloat[1]);
+        result = static_cast<int32>(
+            std::fma(1000.0f, StatTypesFloat[0] / StatTypesFloat[1],
+                     static_cast<float>(result)));
     return result;
 }
 
@@ -1237,29 +1241,35 @@ void CStats::BuildStatLine(char* label, void* value1, int32 type,
     FinishLine(label);
 }
 
-// 0x4FDF18. Literal arithmetic of the original (TERAMATI); note it
-// does NOT equal seconds/60 for all inputs (e.g. 60 -> 4, 3600 ->
-// 63): the magic-division sequence is preserved as-is (quirk).
+// 0x4FDF18 (TERAMATI disasm + device A/B r8: 60 -> 1).
+// mvn/cmn/csinv: w8 = seconds >= 119 ? -120 : ~seconds, then
+// w8 += seconds + 60, i.e. w = seconds >= 119 ? seconds - 60 : 59.
+// Magic division by 60, +1: equals seconds/60 for seconds >= 60.
 int32 CStats::ConvertToMins(int32 seconds) {
     if (seconds < 60)
         return 0;
-    uint32 w = seconds >= 119 ? 119u : static_cast<uint32>(seconds);
-    w = w + static_cast<uint32>(seconds) + 60;
+    const uint32 w = seconds >= 119
+                         ? static_cast<uint32>(seconds - 60)
+                         : 59u;
     return static_cast<int32>(
                (static_cast<uint64>(w) * 0x88888889ULL) >> 37) +
            1;
 }
 
-// 0x4FDF58. Literal arithmetic of the original (TERAMATI quirk, see
-// ConvertToMins; e.g. 3600 -> 60, not 0).
+// 0x4FDF58 (TERAMATI disasm + device A/B r8: -100 -> 100).
+// mvn/cmn/csinv: w8 = seconds >= 59 ? -60 : ~seconds, then
+// w8 += seconds + 60, i.e. w = seconds >= 59 ? seconds : 59.
+// Result = seconds - (w/60)*60, negated if negative (cneg):
+// seconds % 60 for seconds >= 59, |seconds| below that.
 int32 CStats::ConvertToSecs(int32 seconds) {
-    uint32 w = seconds >= 59 ? 59u : static_cast<uint32>(seconds);
-    w = w + static_cast<uint32>(seconds) + 60;
+    const uint32 w = seconds >= 59 ? static_cast<uint32>(seconds) : 59u;
     const uint32 q =
         static_cast<uint32>((static_cast<uint64>(w) * 0x88888889ULL) >> 37);
-    int32 result = static_cast<int32>(w - q * 60) - static_cast<int32>(w) +
-                   seconds;
-    return result < 0 ? -result : result;
+    const uint32 result =
+        (w - q * 60) - w + static_cast<uint32>(seconds);
+    return result & 0x80000000u
+               ? static_cast<int32>(0u - result)
+               : static_cast<int32>(result);
 }
 
 // 0x4FDF98
@@ -1406,20 +1416,29 @@ void CStats::UpdateRespectStat(uint8 reset) {
         oldRespect_Total = -99.0f;
         return;
     }
-    float respect = 0.4f * StatTypesFloat[68];
-    respect += 0.36f * (1000.0f * static_cast<float>(StatTypesInt[104]) /
-                        static_cast<float>(std::max(StatTypesInt[108], 1)));
-    respect += 0.03f * StatTypesFloat[65];
-    respect += 0.6f * (std::fmax(g_TerritoryPct - 0.2f, 0.0f) * 1000.0f /
-                       0.8f);
-    respect += 0.6f * (std::fmin(static_cast<float>(
+    // FMA chain + constants TERAMATI 0x4FE3B4..0x4FE450:
+    // territory/money/tag weight is 0.05f (not 0.6f) and
+    // money is divided by 10000000.0f (not 950.0f); each
+    // term caps at 50 so the total caps at 1000.
+    float respect = std::fma(StatTypesFloat[68], 0.4f, 0.0f);
+    respect = std::fma(
+        1000.0f * static_cast<float>(StatTypesInt[104]) /
+            static_cast<float>(std::max(StatTypesInt[108], 1)),
+        0.36f, respect);
+    respect = std::fma(StatTypesFloat[65], 0.03f, respect);
+    respect = std::fma(std::fmax(g_TerritoryPct - 0.2f, 0.0f) *
+                           1000.0f / 0.8f,
+                       0.05f, respect);
+    respect = std::fma(std::fmin(static_cast<float>(
                                      At<int32>(PlayerInfo(), 0xF0)) /
-                                     950.0f,
+                                     10000000.0f,
                                  1.0f) *
-                       1000.0f);
-    respect += 0.03f * StatTypesFloat[23];
-    respect += 0.03f * StatTypesFloat[66];
-    respect += 0.6f * (static_cast<float>(TagPercentage()) * 10.0f);
+                           1000.0f,
+                       0.05f, respect);
+    respect = std::fma(StatTypesFloat[23], 0.03f, respect);
+    respect = std::fma(StatTypesFloat[66], 0.03f, respect);
+    respect = std::fma(static_cast<float>(TagPercentage() * 10),
+                       0.05f, respect);
     respect = std::fmax(respect, 0.0f);
 
     if (!g_LoadingActive) {
@@ -1772,10 +1791,13 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities ability) {
     case STAT_MODIFIER_FIGHT_DAMAGE:
         return std::fmin(1.0f + 0.5f * fatTerm + muscleTerm, 2.0f);
     case STAT_MODIFIER_BMX_SPRINT_SPEED: {
-        const float r = 1.0f + (fat - 200.0f) / 540.0f +
-                        0.5f * muscleTerm +
-                        0.5f * StatTypesFloat[22] / 1000.0f +
-                        static_cast<float>(StatTypesInt[110]) / 1000.0f;
+        // TERAMATI 0x4FFA28: (fat-200)/-800 (not /540),
+        // then +1, +0.5*muscleTerm, FMA stamina term,
+        // + cycling skill/1000.
+        float r = (fat - 200.0f) / -800.0f + 1.0f;
+        r += (muscle - 50.0f) * 0.5f / 950.0f;
+        r = std::fma(StatTypesFloat[22] / 1000.0f, 0.5f, r);
+        r = static_cast<float>(StatTypesInt[110]) / 1000.0f + r;
         return std::fmin(std::fmax(r, 0.25f), 2.0f);
     }
     case STAT_MODIFIER_BMX_BUNNYHOP: {

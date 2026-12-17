@@ -15,13 +15,19 @@
 // pins). Static classes: the class statics are resolved on both
 // sides and seeded with identical bytes (or reset via the class's
 // own Init on both sides) before each operation sequence, then
-// compared after. Externals the reversed code reaches through
-// asm-labelled original mangled names (CTouchInterface, CHID,
-// MobileSettings, FindPlayerPed, ...) resolve to the ORIGINAL
-// library on both sides. Class statics defined in reversed code
-// (CTimer/CClock/CWeather/CHud/CTheScripts::ScriptSpace, ...) do
-// NOT: the reversed copy is a separate rev_ static, so adapters
-// must seed/snapshot BOTH sides (gpair) for those. Inputs are
+// compared after. NOTE (r8 triage): build_apk.sh renames every
+// defined archive symbol to rev_ AND the undefined references
+// with the same name, so asm-labelled externals for classes
+// that ARE reversed (CTimer, MobileSettings::settings,
+// CTouchInterface::m_pWidgets, CHID, CWorld::Players,
+// TheCamera, CModelInfo::ms_modelInfoPtrs, CTxdStore pool,
+// CStreaming::RequestModel, ...) bind to the REV_ copy, not
+// the original. Only never-reversed externals resolve to the
+// original on both sides. Adapters must seed/snapshot BOTH
+// sides (gpair/gsync) for every reversed class static; seeding
+// only the original was the dominant r8 crash/fail pattern.
+// libdtrev init is also neutered, so reversed globals start
+// zero where originals are ctor/.data-initialised. Inputs are
 // chosen so shared paths stay in their no-player/no-touch/
 // no-widget state (TERAMATI from source bodies).
 //
@@ -375,6 +381,80 @@ void pwSetupRwScene(dt::Ctx& c) {
     if (rScene) put<void*>(rScene, 0x08, camera);
 }
 
+// Full fake RwEngineInstance: fabricate one engine block per
+// side and run each side's own module-open functions on it
+// (error/vector/matrix), as RwEngineOpen would. Needed where
+// the claimed code reaches RwMatrixMultiply (multFn) or
+// RwV3dTransformPoints/Vectors (vector module fn pointers):
+// with no engine opened both sides deref a null engine / null
+// fn pointer (r8 interior_tiles Init/CalcMatrix/GetTileCentre/
+// AddInteriorInfo). Same pattern as test_animation
+// setupRwEngine / test_models_misc setupRwEngineMirror.
+void pwSetupRwEngineFull(dt::Ctx& c) {
+    static bool done = false;
+    if (done) return;
+    using OpenFn = void* (*)(void*, int32_t, int32_t);
+    using MemOpenFn = int32_t (*)(const void*);
+    void** oEng = static_cast<void**>(c.origFn("RwEngineInstance"));
+    void** rEng = static_cast<void**>(c.revFn("RwEngineInstance"));
+    OpenFn oErr, rErr, oVec, rVec, oMat, rMat;
+    MemOpenFn oMem, rMem;
+    void *oAlloc, *rAlloc, *oFree, *rFree;
+    if (!oEng || !rEng ||
+        !c.pair("_Z12_rwErrorOpenPvii", oErr, rErr) ||
+        !c.pair("_Z13_rwVectorOpenPvii", oVec, rVec) ||
+        !c.pair("_Z13_rwMatrixOpenPvii", oMat, rMat) ||
+        !c.pair("_Z13_rwMemoryOpenPK17RwMemoryFunctions", oMem, rMem) ||
+        !c.pair("_Z20_rwFreeListAllocRealP10RwFreeList", oAlloc,
+                rAlloc) ||
+        !c.pair("_Z19_rwFreeListFreeRealP10RwFreeListPv", oFree,
+                rFree))
+        return;
+    alignas(16) static uint8_t oBlock[0x800];
+    alignas(16) static uint8_t rBlock[0x800];
+    struct Side {
+        uint8_t* block;
+        void** engine;
+        OpenFn err, vec, mat;
+        MemOpenFn mem;
+        void* alloc;
+        void* freeFn;
+    };
+    const Side sides[] = {
+        {oBlock, oEng, oErr, oVec, oMat, oMem, oAlloc, oFree},
+        {rBlock, rEng, rErr, rVec, rMat, rMem, rAlloc, rFree},
+    };
+    for (const Side& sd : sides) {
+        std::memset(sd.block, 0, 0x800);
+        put<float>(sd.block, 0x28, 0.0f); // zBufferNear
+        put<float>(sd.block, 0x2C, 1.0f); // zBufferFar
+        put<void*>(sd.block, 0x1D0 + 0x10,
+                   reinterpret_cast<void*>(&std::strcpy));
+        put<void*>(sd.block, 0x1D0 + 0x38,
+                   reinterpret_cast<void*>(
+                       static_cast<char* (*)(char*, int)>(
+                           &std::strchr)));
+        put<void*>(sd.block, 0x1D0 + 0x50,
+                   reinterpret_cast<void*>(&std::strlen));
+        put<void*>(sd.block, 0x248,
+                   reinterpret_cast<void*>(&std::malloc));
+        put<void*>(sd.block, 0x250,
+                   reinterpret_cast<void*>(&std::free));
+        put<void*>(sd.block, 0x258,
+                   reinterpret_cast<void*>(&std::realloc));
+        put<void*>(sd.block, 0x260,
+                   reinterpret_cast<void*>(&std::calloc));
+        put<void*>(sd.block, 0x268, sd.alloc);
+        put<void*>(sd.block, 0x270, sd.freeFn);
+        *sd.engine = sd.block;
+        sd.mem(nullptr);
+        sd.err(sd.block, 0x400, 0x8);
+        sd.vec(sd.block, 0x410, 0x30);
+        sd.mat(sd.block, 0x440, 0x28);
+    }
+    done = true;
+}
+
 // Fake player ped + wanted + intelligence in CWorld::Players[0]
 // on both sides. FindPlayerPed/Wanted/Coors/Vehicle (original
 // functions both sides reach) deref Players[0].pPed unchecked;
@@ -669,6 +749,31 @@ void run_pad_getters(dt::Ctx& c, int part) {
     // the old _Z4Pads guess made every slice record one "Pads"
     // failure and skip seeding).
     gpairNames(c, "Pads", "Pads", 2 * 0x158, pads);
+
+    // External state the getters read through rev_-renamed
+    // copies: MobileSettings::settings (ctor-initialised in the
+    // original at dlopen, zero in reversed since libdtrev init
+    // is neutered), touch widgets, HID instances, players,
+    // camera, timer. Sync orig -> rev so both sides see the
+    // same settings/widgets (r8 pad_getters steering/rhythm).
+    {
+        G g;
+        std::string hold;
+        if (gpairOpt(c, "_ZN14MobileSettings8settingsE", 0x5C8, g))
+            gsync(g);
+        if (gpairOpt(c, "_ZN15CTouchInterface10m_pWidgetsE", 0x5F0, g))
+            gsync(g);
+        if (gpairOpt(c, "_ZN4CHID11m_pInstanceE", 0x20, g)) gsync(g);
+        if (gpairOpt(c, "_ZN4CHID20currentInstanceIndexE", 4, g))
+            gsync(g);
+        if (gpairStat(c, "CWorld", "Players", 0x3B0, g, hold))
+            gsync(g);
+        if (gpairOpt(c, "TheCamera", 0xDB0, g)) gsync(g);
+        if (gpairOpt(c, "_ZN6CTimer11m_UserPauseE", 1, g)) gsync(g);
+        if (gpairOpt(c, "_ZN6CTimer11m_CodePauseE", 1, g)) gsync(g);
+        if (gpairOpt(c, "_ZN6CTimer22m_snTimeInMillisecondsE", 4, g))
+            gsync(g);
+    }
 
     alignas(16) static uint8_t padO[0x158], padR[0x158];
     // r8 sub-cases: fewer iters, same pattern cycles covered.
@@ -3558,22 +3663,29 @@ void run_tag_manager(dt::Ctx& c, int part) {
             alignas(16) uint8_t atomicA[0x400];
             alignas(16) uint8_t atomicB[0x400];
             alignas(16) uint8_t geomA[0x40], geomB[0x40];
+            // Two distinct materials: SetupAtomic/RenderTagForPC
+            // touch materials[1] only (TERAMATI disasm 0x4312DC;
+            // r8 tag_manager_3 crash with a 1-entry array).
             alignas(16) uint8_t matA[0x20], matB[0x20];
-            void* matsA[1] = {matA};
-            void* matsB[1] = {matB};
+            alignas(16) uint8_t matA1[0x20], matB1[0x20];
+            void* matsA[2] = {matA, matA1};
+            void* matsB[2] = {matB, matB1};
             auto seedAtomic = [&](uint8_t* atomic, uint8_t* geom,
-                                  uint8_t* mat, void** mats) {
+                                  uint8_t* mat, uint8_t* mat1,
+                                  void** mats) {
                 fillPat(atomic, 0x400, iter);
                 fillPat(geom, 0x40, iter + 1);
                 fillPat(mat, 0x20, iter + 2);
+                fillPat(mat1, 0x20, iter + 3);
                 put<void*>(atomic + 0x100, 0x30, geom);
                 put<void**>(geom, 0x28, mats);
                 put<void*>(atomic + 0x100, 0x70,
                            reinterpret_cast<void*>(&dtRenderCb));
                 put<uint32_t>(mat, 0x08, 0x80112233u);
+                put<uint32_t>(mat1, 0x08, 0x44556677u);
             };
-            seedAtomic(atomicA, geomA, matA, matsA);
-            seedAtomic(atomicB, geomB, matB, matsB);
+            seedAtomic(atomicA, geomA, matA, matA1, matsA);
+            seedAtomic(atomicB, geomB, matB, matB1, matsB);
             dtRenderCount = 0;
             using AtomicFn = void (*)(void*);
             using AlphaAtomicFn = void (*)(void*, uint8_t);
@@ -3604,7 +3716,8 @@ void run_tag_manager(dt::Ctx& c, int part) {
             put<void**>(geomA, 0x28, nullptr);
             put<void**>(geomB, 0x28, nullptr);
             c.expectMem(geomA, geomB, 0x40, "geometry buffer");
-            c.expectMem(matA, matB, 0x20, "material buffer");
+            c.expectMem(matA, matB, 0x20, "material[0] buffer");
+            c.expectMem(matA1, matB1, 0x20, "material[1] buffer");
         }
     }
 
@@ -4200,7 +4313,39 @@ void run_entry_exit_manager(dt::Ctx& c, int part) {
     // SetAreaCodeForVisibleObjects walks the camera frustum and
     // FindPlayerPed; seed both (r6 entry_exit_manager_4 crash).
     pwSetupRwScene(c);
+    pwSetupRwEngineFull(c);
     pwSeedPlayer(c, 0);
+    // SetAreaCodeForVisibleObjects -> CRenderer::
+    // GetObjectsInFrustum reads TheCamera's RwCamera pointer
+    // (+0x930), null on both sides (r8 entry_exit_manager_4
+    // crash). Seed TheCamera identically: pos, no matrix,
+    // fake RwCamera with identity frame.
+    {
+        G cam;
+        if (gpairOpt(c, "TheCamera", 0xDB0, cam)) {
+            alignas(16) static uint8_t rwCam[0x200];
+            alignas(16) static uint8_t rwFrame[0x80];
+            std::memset(rwCam, 0, sizeof rwCam);
+            std::memset(rwFrame, 0, sizeof rwFrame);
+            put<float>(rwFrame, 0x20, 1.0f);
+            put<float>(rwFrame, 0x34, 1.0f);
+            put<float>(rwFrame, 0x48, 1.0f);
+            put<void*>(rwCam, 0x08, rwFrame);
+            put<float>(rwCam, 0x90, 1.0f);   // viewWindow.x
+            put<float>(rwCam, 0x94, 1.0f);   // viewWindow.y
+            put<float>(rwCam, 0xA8, 0.3f);   // nearPlane
+            put<float>(rwCam, 0xAC, 1000.0f); // farPlane
+            gzero(cam);
+            gput<float>(cam, 0x08, 100.0f);
+            gput<float>(cam, 0x0C, 200.0f);
+            gput<float>(cam, 0x10, 10.0f);
+            gput<void*>(cam, 0x930, rwCam);
+        }
+        G currArea;
+        std::string holdArea;
+        if (gpairStat(c, "CGame", "currArea", 4, currArea, holdArea))
+            gput<int32_t>(currArea, 0, 10);
+    }
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -5609,6 +5754,18 @@ void run_pickups_statics(dt::Ctx& c, int part) {
             reinterpret_cast<GunFn>(fo[kPGunShot])(a, &start, &end);
             reinterpret_cast<GunFn>(fr[kPGunShot])(b, &start, &end);
             c.expectMem(a, b, sizeof a, "ProcessGunShot no object");
+            // With an object far from the line: TestLineSphere
+            // miss path (hit would AddExplosion/RemoveSlot).
+            alignas(16) static uint8_t gunObj[0x200];
+            std::memset(gunObj, 0, sizeof gunObj);
+            put<float>(gunObj, 0x0C, 100.0f); // transform pos y
+            put<void*>(a, 0x04, gunObj);
+            put<void*>(b, 0x04, gunObj);
+            reinterpret_cast<GunFn>(fo[kPGunShot])(a, &start, &end);
+            reinterpret_cast<GunFn>(fr[kPGunShot])(b, &start, &end);
+            put<void*>(a, 0x04, nullptr);
+            put<void*>(b, 0x04, nullptr);
+            c.expectMem(a, b, sizeof a, "ProcessGunShot miss");
             reinterpret_cast<VoidThis>(fo[kPGetRid])(a);
             reinterpret_cast<VoidThis>(fr[kPGetRid])(b);
             c.expectMem(a, b, sizeof a, "GetRidOfObjects");
@@ -8667,8 +8824,53 @@ void run_streaming_statics(dt::Ctx& c, int part) {
             cmpInfo("ClearFlagForAll");
         }
         callBoth(kReclassify);
-        // empty bodies
-        callBoth(kInit);
+        // CStreaming::Init is Init2 (tail-branch, TERAMATI
+        // disasm 0x553DB8; r8 streaming_statics_7 crash when
+        // the reversed body was empty and original ran Init2
+        // on pattern state). Seed Init2's inputs identically
+        // on both sides, only in Init's own slice: no CD
+        // files (LoadCdDirectory skips), no model infos in
+        // the first 512 slots (rest is BSS null both sides),
+        // fake empty TXD pool (5000 entries, flags -1).
+        if (pwIsActive("_ZN10CStreaming4InitEv", part, kPwSyms,
+                       42, 7)) {
+            seedAll(iter);
+            gzero(files);
+            for (int side = 0; side < 2; ++side) {
+                uint8_t* base = side ? modelPtrs.r : modelPtrs.o;
+                if (base) std::memset(base, 0, 512 * 8);
+            }
+            alignas(16) static uint8_t txdEntries[5000 * 0x40];
+            alignas(16) static uint8_t txdFlags[5000];
+            alignas(16) static uint8_t txdPool[0x20];
+            std::memset(txdEntries, 0, sizeof txdEntries);
+            std::memset(txdFlags, 0xFF, sizeof txdFlags);
+            std::memset(txdPool, 0, sizeof txdPool);
+            put<void*>(txdPool, 0x00, txdEntries);
+            put<void*>(txdPool, 0x08, txdFlags);
+            if (void** slot = c.orig<void**>(
+                    "_ZN9CTxdStore11ms_pTxdPoolE"))
+                *slot = txdPool;
+            if (void** slot = c.rev<void**>(
+                    "_ZN9CTxdStore11ms_pTxdPoolE"))
+                *slot = txdPool;
+            callBoth(kInit);
+            cmpInfo("CStreaming::Init info");
+            gcmp(c, isInitialised, "Init isInitialised");
+            gcmp(c, channel, "Init channel");
+            gcmp(c, pedsLoaded, "Init pedsLoaded");
+            gcmp(c, numPedsLoaded, "Init numPedsLoaded");
+            gcmp(c, vehiclesLoaded, "Init vehiclesLoaded");
+            gcmp(c, currentZoneType, "Init currentZoneType");
+            gcmp(c, imageOffsets, "Init imageOffsets");
+            gcmp(c, imageSize, "Init imageSize");
+            gcmp(c, lastImageRead, "Init lastImageRead");
+            // List sentinel pointers are per-side bases: not
+            // compared (entries themselves are, via cmpInfo
+            // for the first 1024).
+        } else {
+            callBoth(kInit); // stub in other slices
+        }
         callBoth(kUpdateMemory);
         callBoth(kRemoveUnusedLoaded);
         callBoth(kRemoveNotVisible);
@@ -9916,8 +10118,12 @@ void run_world_sector_lists(dt::Ctx& c, int part) {
         }
         if (camColVars.o) camColVars.o[0] = 0;
         if (camColVars.r) camColVars.r[0] = 0;
-        // IsModelIndexADoor(411) reads the original array.
+        // IsModelIndexADoor(411) reads each side's own array
+        // (rev_ copy in reversed code; r8 world_sector_lists_1).
         if (void** ptrs = c.orig<void**>(
+                "_ZN10CModelInfo16ms_modelInfoPtrsE"))
+            ptrs[411] = nullptr;
+        if (void** ptrs = c.rev<void**>(
                 "_ZN10CModelInfo16ms_modelInfoPtrsE"))
             ptrs[411] = nullptr;
         for (int i = 0; i < 8; ++i) gseed(*members[i].g, iter + i);
@@ -10599,14 +10805,22 @@ void run_ipl_store(dt::Ctx& c, int part) {
                    reinterpret_cast<HaveLoadedFn>(fr[kIplHaveLoaded])(
                        pos, 0),
                    "HaveIplsLoaded");
-        // RequestIplAndIgnore -> shared original
-        // CStreaming::RequestModel(slot+25255): seed those
-        // entries status=requested, unlinked, else AddToList
-        // derefs the never-initialised requested-list head
-        // (r6 ipl_store_4).
-        if (uint8_t* info = c.orig<uint8_t*>(
-                "_ZN10CStreaming16ms_aInfoForModelE")) {
-            for (int32_t slot : {slotA, slot2A}) {
+        // RequestIplAndIgnore -> CStreaming::RequestModel
+        // (slot+25255) on EACH side's own ms_aInfoForModel
+        // (rev_ copy in reversed code): seed those entries
+        // status=requested, unlinked, else AddToList derefs
+        // the never-initialised requested-list head
+        // (r8 ipl_store_4 crash: only original was seeded).
+        for (int side = 0; side < 2; ++side) {
+            uint8_t* info = side == 0
+                ? c.orig<uint8_t*>(
+                      "_ZN10CStreaming16ms_aInfoForModelE")
+                : c.rev<uint8_t*>(
+                      "_ZN10CStreaming16ms_aInfoForModelE");
+            if (!info) continue;
+            for (int32_t slot : side == 0
+                     ? std::initializer_list<int32_t>{slotA, slot2A}
+                     : std::initializer_list<int32_t>{slotB, slot2B}) {
                 uint8_t* e = info + (size_t)(slot + 25255) * 0x14;
                 put<int16_t>(e, 0x00, -1);
                 put<int16_t>(e, 0x02, -1);
@@ -10675,6 +10889,9 @@ DT_TEST(world2, ipl_store_4_f,
 
 namespace {
 void run_interior_tiles(dt::Ctx& c, int part) {
+    // Init/CalcMatrix/GetTileCentre/AddInteriorInfo reach
+    // RwMatrixMultiply + RwV3dTransformPoints (r8 crash).
+    pwSetupRwEngineFull(c);
     static const char* const kPwSyms[] = {
         "_ZN10Interior_cC1Ev",
         "_ZN10Interior_cC2Ev",
@@ -10892,13 +11109,32 @@ void run_interior_tiles(dt::Ctx& c, int part) {
             reinterpret_cast<ThisFn>(fr[idx])(b);
             c.expectMem(a, b, sizeof a, what);
         };
+        // Ctor compare masks m_mat vector lanes (+0x30/0x40/
+        // 0x50/0x60, 12 bytes each): original ctor leaves m_mat
+        // untouched (TERAMATI disasm 0x52ADD4: only ListItem_c/
+        // List_c ctors + halfwords at 0x414/0x418), reversed
+        // zero-inits via RwV3d default member initializers.
+        // Unwritten bytes are not observable behaviour.
+        auto bothCtor = [&](int idx, const char* what) {
+            reinterpret_cast<ThisFn>(fo[idx])(a);
+            reinterpret_cast<ThisFn>(fr[idx])(b);
+            alignas(16) static uint8_t a2[0x840];
+            alignas(16) static uint8_t b2[0x840];
+            std::memcpy(a2, a, sizeof a);
+            std::memcpy(b2, b, sizeof b);
+            for (size_t lane : {0x30, 0x40, 0x50, 0x60}) {
+                std::memset(a2 + lane, 0, 12);
+                std::memset(b2 + lane, 0, 12);
+            }
+            c.expectMem(a2, b2, sizeof a, what);
+        };
         for (int iter = 0; iter < 10; ++iter) {
             fillPat(a, sizeof a, iter);
             std::memcpy(b, a, sizeof a);
-            both(kIntC1, "Interior_c C1");
+            bothCtor(kIntC1, "Interior_c C1");
             fillPat(a, sizeof a, iter + 9);
             std::memcpy(b, a, sizeof a);
-            both(kIntC2, "Interior_c C2");
+            bothCtor(kIntC2, "Interior_c C2");
             seed(a, iter);
             std::memcpy(b, a, sizeof a);
             both(kIntD1, "Interior_c D1");
@@ -10996,10 +11232,13 @@ void run_interior_tiles(dt::Ctx& c, int part) {
                            "GetNumEmptyTiles");
                 using FirstEmptyFn = int32_t (*)(void*, int32_t,
                                                  int32_t, int32_t);
+                // Start inside the grid: from an occupied edge
+                // tile stepping outward the original loop never
+                // terminates (TERAMATI disasm 0x52E698; r8 crash).
                 c.expectEq(reinterpret_cast<FirstEmptyFn>(
-                               fo[kIntFirstEmpty])(a, 0, 0, dir),
+                               fo[kIntFirstEmpty])(a, 5, 4, dir),
                            reinterpret_cast<FirstEmptyFn>(
-                               fr[kIntFirstEmpty])(b, 0, 0, dir),
+                               fr[kIntFirstEmpty])(b, 5, 4, dir),
                            "FindFirstEmptyTile");
             }
             using RandomTileFn = void (*)(void*, int32_t, int32_t*,
@@ -11184,6 +11423,7 @@ DT_TEST(world2, interior_tiles_4_f,
 
 namespace {
 void run_interior_group_manager(dt::Ctx& c, int part) {
+    pwSetupRwEngineFull(c);
     static const char* const kPwSyms[] = {
         "_ZN15InteriorGroup_c4InitEP7CEntityi",
         "_ZN15InteriorGroup_c11AddInteriorEP10Interior_c",
@@ -13232,9 +13472,9 @@ void run_glass_shadows_wind_fx(dt::Ctx& c, int part) {
     // AddThisOne derefs modelInfo[MI_ESCALATORSTEP]->
     // colModel bound + owner->RegisterReference (null owner
     // crashed r6 glass_4). Seed fake model info/col model
-    // in the original array (rev reads it via asm label)
-    // and pass a building owner (type 1 @0x5A, no IPL/flags
-    // -> RegisterReference early-returns).
+    // in BOTH sides' arrays (rev_ copy in reversed code;
+    // r8 glass_4 crash) and pass a building owner (type 1
+    // @0x5A, no IPL/flags -> RegisterReference early-returns).
     alignas(16) static uint8_t escColModel[0x40];
     alignas(16) static uint8_t escModelInfo[0x48];
     alignas(16) static uint8_t escOwner[0x200];
@@ -13243,10 +13483,16 @@ void run_glass_shadows_wind_fx(dt::Ctx& c, int part) {
     std::memset(escOwner, 0, sizeof escOwner);
     escOwner[0x5A] = 1;
     put<void*>(escModelInfo, 0x30, escColModel);
-    if (uint16_t* mi = c.orig<uint16_t*>("MI_ESCALATORSTEP"))
+    if (uint16_t* mi = c.orig<uint16_t*>("MI_ESCALATORSTEP")) {
+        if (uint16_t* miR = c.rev<uint16_t*>("MI_ESCALATORSTEP"))
+            *miR = *mi;
         if (void** ptrs = c.orig<void**>(
                 "_ZN10CModelInfo16ms_modelInfoPtrsE"))
             ptrs[*mi] = escModelInfo;
+        if (void** ptrs = c.rev<void**>(
+                "_ZN10CModelInfo16ms_modelInfoPtrsE"))
+            ptrs[*mi] = escModelInfo;
+    }
     reinterpret_cast<EscalatorAddFn>(fo[kEscalatorAdd])(
         escA, escB, escC, escD, true, escOwner);
     reinterpret_cast<EscalatorAddFn>(fr[kEscalatorAdd])(
@@ -13294,14 +13540,22 @@ void run_glass_shadows_wind_fx(dt::Ctx& c, int part) {
         // Plate Shutdown -> FindTxdSlot("vehicle") walks
         // ms_pTxdPool (null in harness, r6 glass_5). Seed a
         // fake empty pool (size @0x10 = 0) + lastSlotFound -1
-        // on the original (both sides call original FindTxdSlot).
+        // on BOTH sides (rev_ pool in reversed code; mangled
+        // is 16ms_lastSlotFound, the old 15... never resolved,
+        // r8 glass_5 crash).
         alignas(16) static uint8_t fakeTxdPool[0x20];
         std::memset(fakeTxdPool, 0, sizeof fakeTxdPool);
         if (void** slot = c.orig<void**>(
                 "_ZN9CTxdStore11ms_pTxdPoolE"))
             *slot = fakeTxdPool;
+        if (void** slot = c.rev<void**>(
+                "_ZN9CTxdStore11ms_pTxdPoolE"))
+            *slot = fakeTxdPool;
         if (int32_t* last = c.orig<int32_t*>(
-                "_ZN9CTxdStore15ms_lastSlotFoundE"))
+                "_ZN9CTxdStore16ms_lastSlotFoundE"))
+            *last = -1;
+        if (int32_t* last = c.rev<int32_t*>(
+                "_ZN9CTxdStore16ms_lastSlotFoundE"))
             *last = -1;
     }
     callBoth(kPlateShutdown);

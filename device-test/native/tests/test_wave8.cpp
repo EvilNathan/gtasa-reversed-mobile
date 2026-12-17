@@ -23,7 +23,17 @@
 //
 // Strategy (fake-pool / seeded-global patterns of test_tasks.cpp
 // wave 3 and test_wave6/7.cpp, generalised):
-//  - Per-side fake pools installed in the CPools globals: task
+//  - SHARED fake pools installed in the CPools globals (both
+//    libraries point at the same buffers; reset -> original
+//    -> snapshot -> reset -> reversed). r8 used per-side
+//    buffers: scalar fields sharing a lane with a pointer
+//    field picked up different low-32 address bits
+//    (orig=0xa0 rev=0xb0 Clone/Serialize/CreateTask diffs)
+//    and the heap-lane compare memcpy'd wild addresses
+//    formed by scalar pairs (the r8 crash cases). The
+//    anim-block table is seeded per library (wave7 pattern)
+//    and the entity matrix ptr is valid (identity + pos).
+//    Pools: task
 //    (0xA8), allocator (0x30), point/node/patrol route
 //    (0x64/0x24/0x1A4), and ped/vehicle/object pools that share
 //    ONE storage base + flags array per side, so an entity
@@ -41,16 +51,17 @@
 //    The entity buffer doubles as route (m_iRouteSize=2 at +0,
 //    points/names seeded), utility and anim-block storage.
 //    Return slot, all pool storage/flags/freeIndex, entity
-//    buffer and reference nodes are compared with pointer
-//    lanes normalised (pool/entity/node offsets, per-library
-//    vtable/function lanes, heap clones compared over 0x1C).
+//    buffer and reference nodes are compared; shared-buffer
+//    lanes must match exactly, per-library vtable/function
+//    lanes are normalised, heap clones compared over 0x1C
+//    (mincore-guarded against wild scalar-pair lanes).
 //  - Serialize: real vtable planted per side (GetTaskType
 //    dispatch), lanes = entity base, entity type byte +0x5A
 //    cycled 1/3/2/4 so building/ped/vehicle/object ref
 //    branches run; work-buffer + fence globals seeded on both
 //    sides (rev TU binds UseDataFence/counts to the original
-//    globals but writes through its own work buffer -- either
-//    stream is compared, fence counts by the changed maximum).
+//    globals -- stream/pos/counts compared by the changed
+//    maximum over the orig/rev globals).
 //    Stream bytes, consumed length, fence restoration and the
 //    source object are compared. Fence on/off both run.
 //  - CreateTask: exact input stream built from a per-entry
@@ -87,6 +98,8 @@
 #include "../framework.h"
 
 #include <cstdlib>
+#include <sys/mman.h>
+#include <unistd.h>
 
 namespace {
 
@@ -161,8 +174,17 @@ struct FakePool {
     }
 };
 
-// One side's seeded state. Entity pools (ped/vehicle/object)
-// share entBuf/entFlags; see header.
+// Seeded state, SHARED by both sides (r8 triage): one Side
+// is reset identically before the original call, snapshotted,
+// reset again, and the reversed call runs on the same
+// buffers at the same addresses. Per-side buffers (the r8
+// layout) put different low-32 address bits into every
+// scalar field that shares an 8-byte lane with a pointer
+// field (orig=0xa0 rev=0xb0 diffs in Clone/Serialize/
+// CreateTask), and the heap-lane compare then memcpy'd a
+// wild address formed by two scalar halves (the r8 crash
+// cases). Entity pools (ped/vehicle/object) share
+// entBuf/entFlags; see header.
 struct Side {
     FakePool<0xA8> task;
     FakePool<0x30> alloc;
@@ -177,12 +199,30 @@ struct Side {
     unsigned char workBuf[0x1000];
 };
 
+// Snapshot of the shared state after the original call.
+struct Snap {
+    unsigned char task[16 * 0xA8], alloc[16 * 0x30];
+    unsigned char point[16 * 0x64], node[16 * 0x24];
+    unsigned char patrol[16 * 0x1A4];
+    unsigned char taskFlags[64], allocFlags[64], pointFlags[64];
+    unsigned char nodeFlags[64], patrolFlags[64];
+    int taskFree = 0, allocFree = 0, pointFree = 0, nodeFree = 0;
+    int patrolFree = 0;
+    unsigned char entBuf[0x1000];
+    unsigned char entFlags[64];
+    Side::RefNode nodes[64];
+    unsigned char workBuf[0x1000];
+};
+
 struct Guards {
-    Side o, r;
+    Side s;
+    Snap snap;
     // Installed global slots to restore.
     struct Slot { void** slot = nullptr; void* saved = nullptr; };
-    Slot slots[24];
+    Slot slots[32];
     int nslots = 0;
+    void** refSlotO = nullptr;
+    void** refSlotR = nullptr;
     // Seeded scalar globals (orig + rev; rev may bind original).
     uint32_t* timeO = nullptr; uint32_t* timeR = nullptr;
     uint32_t* frameO = nullptr; uint32_t* frameR = nullptr;
@@ -196,6 +236,14 @@ struct Guards {
     int32_t* saveCntO = nullptr; int32_t* saveCntR = nullptr;
     int32_t* loadCntO = nullptr; int32_t* loadCntR = nullptr;
     int32_t* totalLoadO = nullptr; int32_t* totalLoadR = nullptr;
+    // Seeded CAnimBlock table (wave7 pattern: string ctors
+    // call GetAnimation/AddAnimBlockRef unchecked).
+    static constexpr int kAnimBlocks = 10;
+    unsigned char* animO = nullptr; unsigned char* animR = nullptr;
+    int32_t* numAnimO = nullptr; int32_t* numAnimR = nullptr;
+    unsigned char animSavedO[kAnimBlocks * 0x20];
+    unsigned char animSavedR[kAnimBlocks * 0x20];
+    int32_t numAnimSavedO = 0, numAnimSavedR = 0;
     // Saved values for scalar globals.
     uint32_t sTimeO = 0, sTimeR = 0, sFrameO = 0, sFrameR = 0;
     float sStepO = 0, sStepR = 0;
@@ -206,12 +254,12 @@ struct Guards {
     int32_t sSaveCntO = 0, sSaveCntR = 0, sLoadCntO = 0, sLoadCntR = 0;
     int32_t sTotalLoadO = 0, sTotalLoadR = 0;
 
-    bool installPool(dt::Ctx& c, const char* sym, Pool* po, Pool* pr) {
+    bool installPool(dt::Ctx& c, const char* sym, Pool* pool) {
         void** so = c.orig<void**>(sym);
         void** sr = c.rev<void**>(sym);
         if (!so || !sr) { c.check(false, sym); return false; }
-        slots[nslots++] = {so, *so}; *so = po;
-        slots[nslots++] = {sr, *sr}; *sr = pr;
+        slots[nslots++] = {so, *so}; *so = pool;
+        slots[nslots++] = {sr, *sr}; *sr = pool;
         return true;
     }
     template <typename T>
@@ -223,19 +271,14 @@ struct Guards {
     }
     bool install(dt::Ctx& c) {
         bool ok = true;
-        ok = o.task.install(c, "_ZN6CPools12ms_pTaskPoolE", true) && ok;
-        ok = r.task.install(c, "_ZN6CPools12ms_pTaskPoolE", false) && ok;
-        ok = o.alloc.install(c, "_ZN6CPools21ms_pTaskAllocatorPoolE", true) && ok;
-        ok = r.alloc.install(c, "_ZN6CPools21ms_pTaskAllocatorPoolE", false) && ok;
-        ok = o.point.install(c, "_ZN6CPools18ms_pPointRoutePoolE", true) && ok;
-        ok = r.point.install(c, "_ZN6CPools18ms_pPointRoutePoolE", false) && ok;
-        ok = o.node.install(c, "_ZN6CPools17ms_pNodeRoutePoolE", true) && ok;
-        ok = r.node.install(c, "_ZN6CPools17ms_pNodeRoutePoolE", false) && ok;
-        ok = o.patrol.install(c, "_ZN6CPools19ms_pPatrolRoutePoolE", true) && ok;
-        ok = r.patrol.install(c, "_ZN6CPools19ms_pPatrolRoutePoolE", false) && ok;
-        ok = installPool(c, "_ZN6CPools11ms_pPedPoolE", &o.pedPool, &r.pedPool) && ok;
-        ok = installPool(c, "_ZN6CPools15ms_pVehiclePoolE", &o.vehPool, &r.vehPool) && ok;
-        ok = installPool(c, "_ZN6CPools14ms_pObjectPoolE", &o.objPool, &r.objPool) && ok;
+        ok = installPool(c, "_ZN6CPools12ms_pTaskPoolE", &s.task.pool) && ok;
+        ok = installPool(c, "_ZN6CPools21ms_pTaskAllocatorPoolE", &s.alloc.pool) && ok;
+        ok = installPool(c, "_ZN6CPools18ms_pPointRoutePoolE", &s.point.pool) && ok;
+        ok = installPool(c, "_ZN6CPools17ms_pNodeRoutePoolE", &s.node.pool) && ok;
+        ok = installPool(c, "_ZN6CPools19ms_pPatrolRoutePoolE", &s.patrol.pool) && ok;
+        ok = installPool(c, "_ZN6CPools11ms_pPedPoolE", &s.pedPool) && ok;
+        ok = installPool(c, "_ZN6CPools15ms_pVehiclePoolE", &s.vehPool) && ok;
+        ok = installPool(c, "_ZN6CPools14ms_pObjectPoolE", &s.objPool) && ok;
         // CReferences::pEmptyList
         {
             void** so = c.orig<void**>("_ZN11CReferences10pEmptyListE");
@@ -259,6 +302,8 @@ struct Guards {
         ok = resolve(c, "currentSaveFenceCount", saveCntO, saveCntR, false) && ok;
         ok = resolve(c, "currentLoadFenceCount", loadCntO, loadCntR, false) && ok;
         ok = resolve(c, "TotalLoadSize", totalLoadO, totalLoadR, false) && ok;
+        ok = resolve(c, "_ZN12CAnimManager14ms_aAnimBlocksE", animO, animR, true) && ok;
+        ok = resolve(c, "_ZN12CAnimManager16ms_numAnimBlocksE", numAnimO, numAnimR, true) && ok;
         if (!workPtrO || !workPosO || !fenceO) {
             c.check(false, "wave8 save globals");
             ok = false;
@@ -284,12 +329,28 @@ struct Guards {
         if (loadCntR) sLoadCntR = *loadCntR;
         if (totalLoadO) sTotalLoadO = *totalLoadO;
         if (totalLoadR) sTotalLoadR = *totalLoadR;
+        if (animO) std::memcpy(animSavedO, animO, sizeof animSavedO);
+        if (animR) std::memcpy(animSavedR, animR, sizeof animSavedR);
+        if (numAnimO) numAnimSavedO = *numAnimO;
+        if (numAnimR) numAnimSavedR = *numAnimR;
         return ok;
     }
-    void** refSlotO = nullptr;
-    void** refSlotR = nullptr;
 
-    static void seedEntity(Side& s, int entityType, int iter) {
+    static void seedAnim(unsigned char* blocks, int32_t* num) {
+        static const char* const kNames[kAnimBlocks] = {
+            "w8grp0", "w8grp1", "w8grp2", "w8grp3", "beach",
+            "sunbathe", "playidles", "gangs", "attractors", "ghands"};
+        std::memset(blocks, 0, kAnimBlocks * 0x20);
+        for (int i = 0; i < kAnimBlocks; ++i) {
+            std::snprintf(reinterpret_cast<char*>(blocks + i * 0x20), 16,
+                          "%s", kNames[i]);
+            put<int16_t>(blocks + i * 0x20, 0x12, 3); // numRefs
+            put<int32_t>(blocks + i * 0x20, 0x14, i * 4); // animIndex
+            // numAnims stays 0: GetAnimation returns null.
+        }
+        *num = kAnimBlocks;
+    }
+    void seedEntity(int entityType, int iter) {
         std::memset(s.entBuf, 0, sizeof s.entBuf);
         // Route view: m_iRouteSize=2, patrol anim descriptors,
         // patrol points at +0x144 (wave7 seeding).
@@ -306,8 +367,15 @@ struct Guards {
         put<float>(s.entBuf, 0x08, p);
         put<float>(s.entBuf, 0x0C, p + 1.0f);
         put<float>(s.entBuf, 0x10, p + 2.0f);
-        put<int>(s.entBuf, 0x14, 3); // utility door/seat fields
-        put<int>(s.entBuf, 0x18, 1);
+        put<int>(s.entBuf, 0x14, 3); // utility door field
+        // Matrix ptr +0x18 must be valid (ctors read position
+        // at matrix+0x30); it doubles as the utility seat
+        // field, whose low bits are only copied. Identity
+        // rotation + same position at entBuf+0x800.
+        put<void*>(s.entBuf, 0x18, s.entBuf + 0x800);
+        float* m = reinterpret_cast<float*>(s.entBuf + 0x800);
+        m[0] = 1.0f; m[5] = 1.0f; m[10] = 1.0f;
+        m[12] = p; m[13] = p + 1.0f; m[14] = p + 2.0f;
         s.entBuf[0x5A] = static_cast<unsigned char>(entityType);
         put<float>(s.entBuf, 0x68, 3.0f + iter);
         put<float>(s.entBuf, 0x6C, 4.0f);
@@ -331,29 +399,25 @@ struct Guards {
             s.nodes[i].ref = nullptr;
         }
     }
-    // Identical starting state for one call. Both work buffers
-    // are reseeded (rev may bind either side's globals).
-    void resetSide(bool origSide, int iter, int entityType,
-                   unsigned char fenceVal) {
-        Side& s = origSide ? o : r;
+    // Identical starting state for one call, either side.
+    void reset(int iter, int entityType, unsigned char fenceVal) {
         s.task.reset(0x33 + iter);
         s.alloc.reset(0x41 + iter);
         s.point.reset(0x31);
         s.node.reset(0x47);
         s.patrol.reset(0x59);
-        seedEntity(s, entityType, iter);
-        if (origSide) { if (refSlotO) *refSlotO = &o.nodes[0]; }
-        else { if (refSlotR) *refSlotR = &r.nodes[0]; }
+        seedEntity(entityType, iter);
+        if (refSlotO) *refSlotO = &s.nodes[0];
+        if (refSlotR) *refSlotR = &s.nodes[0];
         if (timeO) *timeO = 100000u + iter * 1111u;
         if (timeR) *timeR = 100000u + iter * 1111u;
         if (frameO) *frameO = 777u + iter;
         if (frameR) *frameR = 777u + iter;
         if (stepO) *stepO = 0.5f;
         if (stepR) *stepR = 0.5f;
-        fillPat(o.workBuf, sizeof o.workBuf, 0x91);
-        fillPat(r.workBuf, sizeof r.workBuf, 0x91);
-        if (workPtrO) *workPtrO = o.workBuf;
-        if (workPtrR) *workPtrR = r.workBuf;
+        fillPat(s.workBuf, sizeof s.workBuf, 0x91);
+        if (workPtrO) *workPtrO = s.workBuf;
+        if (workPtrR) *workPtrR = s.workBuf;
         if (workPosO) *workPosO = 0;
         if (workPosR) *workPosR = 0;
         if (workSizeO) *workSizeO = 0x800;
@@ -370,14 +434,32 @@ struct Guards {
         if (loadCntR) *loadCntR = 7;
         if (totalLoadO) *totalLoadO = 0;
         if (totalLoadR) *totalLoadR = 0;
+        if (animO) seedAnim(animO, numAnimO);
+        if (animR) seedAnim(animR, numAnimR);
         std::srand(4242 + iter);
     }
+    void snapshot() {
+        std::memcpy(snap.task, s.task.storage, sizeof snap.task);
+        std::memcpy(snap.alloc, s.alloc.storage, sizeof snap.alloc);
+        std::memcpy(snap.point, s.point.storage, sizeof snap.point);
+        std::memcpy(snap.node, s.node.storage, sizeof snap.node);
+        std::memcpy(snap.patrol, s.patrol.storage, sizeof snap.patrol);
+        std::memcpy(snap.taskFlags, s.task.flags, sizeof snap.taskFlags);
+        std::memcpy(snap.allocFlags, s.alloc.flags, sizeof snap.allocFlags);
+        std::memcpy(snap.pointFlags, s.point.flags, sizeof snap.pointFlags);
+        std::memcpy(snap.nodeFlags, s.node.flags, sizeof snap.nodeFlags);
+        std::memcpy(snap.patrolFlags, s.patrol.flags, sizeof snap.patrolFlags);
+        snap.taskFree = s.task.pool.freeIndex;
+        snap.allocFree = s.alloc.pool.freeIndex;
+        snap.pointFree = s.point.pool.freeIndex;
+        snap.nodeFree = s.node.pool.freeIndex;
+        snap.patrolFree = s.patrol.pool.freeIndex;
+        std::memcpy(snap.entBuf, s.entBuf, sizeof snap.entBuf);
+        std::memcpy(snap.entFlags, s.entFlags, sizeof snap.entFlags);
+        std::memcpy(snap.nodes, s.nodes, sizeof snap.nodes);
+        std::memcpy(snap.workBuf, s.workBuf, sizeof snap.workBuf);
+    }
     ~Guards() {
-        o.task.restore(); r.task.restore();
-        o.alloc.restore(); r.alloc.restore();
-        o.point.restore(); r.point.restore();
-        o.node.restore(); r.node.restore();
-        o.patrol.restore(); r.patrol.restore();
         for (int i = nslots - 1; i >= 0; --i)
             *slots[i].slot = slots[i].saved;
         if (timeO) *timeO = sTimeO;
@@ -404,12 +486,33 @@ struct Guards {
         if (loadCntR) *loadCntR = sLoadCntR;
         if (totalLoadO) *totalLoadO = sTotalLoadO;
         if (totalLoadR) *totalLoadR = sTotalLoadR;
+        if (animO) std::memcpy(animO, animSavedO, sizeof animSavedO);
+        if (animR) std::memcpy(animR, animSavedR, sizeof animSavedR);
+        if (numAnimO) *numAnimO = numAnimSavedO;
+        if (numAnimR) *numAnimR = numAnimSavedR;
     }
 };
+
+// True when [p, p+n) is mapped; guards the heap-lane compare
+// against wild addresses formed by scalar field pairs.
+bool mapped(const void* p, size_t n) {
+    static const long page = sysconf(_SC_PAGESIZE);
+    const uintptr_t a = reinterpret_cast<uintptr_t>(p);
+    const uintptr_t start = a & ~static_cast<uintptr_t>(page - 1);
+    const uintptr_t end = (a + n + page - 1) &
+                          ~static_cast<uintptr_t>(page - 1);
+    unsigned char vec[8] = {};
+    if ((end - start) / page > sizeof vec) return false;
+    return mincore(reinterpret_cast<void*>(start),
+                   end - start, vec) == 0;
+}
 
 // Compare buffers with pointer-lane normalisation (see header).
 // patSeed >= 0: bytes the original left at the fill pattern are
 // unwritten padding; mask them out (test_tasks precedent).
+// Shared buffers mean pool/entity/node lanes must match
+// exactly; only vtable/function lanes and heap clones (whose
+// pointee head is compared) are normalised.
 void expectNorm(dt::Ctx& c, const unsigned char* obuf,
                 const unsigned char* rbuf, size_t n, Guards& g,
                 const void* fnO, const void* fnR,
@@ -431,6 +534,13 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
         const uint64_t b = reinterpret_cast<uint64_t>(base);
         return p >= b && p < b + size ? static_cast<long>(p - b) : -1;
     };
+    auto inShared = [&](uint64_t p) {
+        return g.s.task.offsetOf(p) >= 0 || g.s.alloc.offsetOf(p) >= 0 ||
+               g.s.point.offsetOf(p) >= 0 || g.s.node.offsetOf(p) >= 0 ||
+               g.s.patrol.offsetOf(p) >= 0 ||
+               relOff(p, g.s.entBuf, sizeof g.s.entBuf) >= 0 ||
+               relOff(p, g.s.nodes, sizeof g.s.nodes) >= 0;
+    };
     for (size_t off = 0; off + 8 <= n; off += 8) {
         const uint64_t a = get<uint64_t>(ob, off);
         const uint64_t b = get<uint64_t>(rb, off);
@@ -441,44 +551,24 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
             continue;
         }
         if (!ptrLike(a) || !ptrLike(b)) continue;
-        long pa = -1, pb = -1;
-        auto tryPool = [&](auto& poolO, auto& poolR) {
-            if (pa >= 0) return;
-            pa = poolO.offsetOf(a);
-            pb = poolR.offsetOf(b);
-            if (pa < 0) pb = -1;
-        };
-        tryPool(g.o.task, g.r.task);
-        tryPool(g.o.alloc, g.r.alloc);
-        tryPool(g.o.point, g.r.point);
-        tryPool(g.o.node, g.r.node);
-        tryPool(g.o.patrol, g.r.patrol);
-        if (pa < 0) {
-            pa = relOff(a, g.o.entBuf, sizeof g.o.entBuf);
-            pb = relOff(b, g.r.entBuf, sizeof g.r.entBuf);
-            if (pa < 0) pb = -1;
+        if (srcO) { // lane into the source object, per side
+            const long pa = relOff(a, srcO, 0xA8);
+            const long pb = relOff(b, srcR, 0xA8);
+            if (pa >= 0 && pa == pb) {
+                put<uint64_t>(ob, off, 0xB001);
+                put<uint64_t>(rb, off, 0xB001);
+                continue;
+            }
         }
-        if (pa < 0) {
-            pa = relOff(a, g.o.nodes, sizeof g.o.nodes);
-            pb = relOff(b, g.r.nodes, sizeof g.r.nodes);
-            if (pa < 0) pb = -1;
-        }
-        if (pa < 0 && srcO) {
-            pa = relOff(a, srcO, 0xA8);
-            pb = relOff(b, srcR, 0xA8);
-            if (pa < 0) pb = -1;
-        }
-        if (pa >= 0 && pa == pb) {
-            put<uint64_t>(ob, off, 0xB001);
-            put<uint64_t>(rb, off, 0xB001);
-            continue;
-        }
+        if (inShared(a) || inShared(b)) continue; // raw diff fails
         const bool nearO = a > fo - 0x8000000 && a < fo + 0x8000000;
         const bool nearR = b > fr - 0x8000000 && b < fr + 0x8000000;
         if (nearO && nearR) { // vtable / function lane
             put<uint64_t>(ob, off, 0xB002);
             put<uint64_t>(rb, off, 0xB002);
-        } else if (!nearO && !nearR && pa < 0 && pb < 0) {
+        } else if (!nearO && !nearR &&
+                   mapped(reinterpret_cast<const void*>(a), 0x1C) &&
+                   mapped(reinterpret_cast<const void*>(b), 0x1C)) {
             // Heap clone (utility copy, string, subtask): compare
             // pointee head with its vtable lane masked.
             unsigned char ha[0x1C], hb[0x1C];
@@ -498,57 +588,64 @@ void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
                      const void* fnR, const unsigned char* srcO,
                      const unsigned char* srcR, int iter,
                      const char* what) {
-    expectNorm(c, g.o.task.storage, g.r.task.storage,
-               sizeof g.o.task.storage, g, fnO, fnR, srcO, srcR,
+    expectNorm(c, g.snap.task, g.s.task.storage,
+               sizeof g.snap.task, g, fnO, fnR, srcO, srcR,
                0x33 + iter, what);
-    expectNorm(c, g.o.alloc.storage, g.r.alloc.storage,
-               sizeof g.o.alloc.storage, g, fnO, fnR, srcO, srcR,
+    expectNorm(c, g.snap.alloc, g.s.alloc.storage,
+               sizeof g.snap.alloc, g, fnO, fnR, srcO, srcR,
                0x41 + iter, what);
-    expectNorm(c, g.o.point.storage, g.r.point.storage,
-               sizeof g.o.point.storage, g, fnO, fnR, srcO, srcR,
+    expectNorm(c, g.snap.point, g.s.point.storage,
+               sizeof g.snap.point, g, fnO, fnR, srcO, srcR,
                0x31, what);
-    expectNorm(c, g.o.node.storage, g.r.node.storage,
-               sizeof g.o.node.storage, g, fnO, fnR, srcO, srcR,
+    expectNorm(c, g.snap.node, g.s.node.storage,
+               sizeof g.snap.node, g, fnO, fnR, srcO, srcR,
                0x47, what);
-    expectNorm(c, g.o.patrol.storage, g.r.patrol.storage,
-               sizeof g.o.patrol.storage, g, fnO, fnR, srcO, srcR,
+    expectNorm(c, g.snap.patrol, g.s.patrol.storage,
+               sizeof g.snap.patrol, g, fnO, fnR, srcO, srcR,
                0x59, what);
-    c.expectMem(g.o.task.flags, g.r.task.flags, sizeof g.o.task.flags, what);
-    c.expectMem(g.o.alloc.flags, g.r.alloc.flags, sizeof g.o.alloc.flags, what);
-    c.expectMem(g.o.point.flags, g.r.point.flags, sizeof g.o.point.flags, what);
-    c.expectMem(g.o.node.flags, g.r.node.flags, sizeof g.o.node.flags, what);
-    c.expectMem(g.o.patrol.flags, g.r.patrol.flags, sizeof g.o.patrol.flags, what);
-    c.expectEq<int>(g.o.task.pool.freeIndex, g.r.task.pool.freeIndex, what);
-    c.expectEq<int>(g.o.alloc.pool.freeIndex, g.r.alloc.pool.freeIndex, what);
-    c.expectEq<int>(g.o.point.pool.freeIndex, g.r.point.pool.freeIndex, what);
-    c.expectEq<int>(g.o.node.pool.freeIndex, g.r.node.pool.freeIndex, what);
-    c.expectEq<int>(g.o.patrol.pool.freeIndex, g.r.patrol.pool.freeIndex, what);
-    expectNorm(c, g.o.entBuf, g.r.entBuf, sizeof g.o.entBuf, g, fnO, fnR,
-               srcO, srcR, -1, what);
-    c.expectMem(g.o.entFlags, g.r.entFlags, sizeof g.o.entFlags, what);
-    // Reference nodes as indices / offsets.
+    c.expectMem(g.snap.taskFlags, g.s.task.flags,
+                sizeof g.snap.taskFlags, what);
+    c.expectMem(g.snap.allocFlags, g.s.alloc.flags,
+                sizeof g.snap.allocFlags, what);
+    c.expectMem(g.snap.pointFlags, g.s.point.flags,
+                sizeof g.snap.pointFlags, what);
+    c.expectMem(g.snap.nodeFlags, g.s.node.flags,
+                sizeof g.snap.nodeFlags, what);
+    c.expectMem(g.snap.patrolFlags, g.s.patrol.flags,
+                sizeof g.snap.patrolFlags, what);
+    c.expectEq<int>(g.snap.taskFree, g.s.task.pool.freeIndex, what);
+    c.expectEq<int>(g.snap.allocFree, g.s.alloc.pool.freeIndex, what);
+    c.expectEq<int>(g.snap.pointFree, g.s.point.pool.freeIndex, what);
+    c.expectEq<int>(g.snap.nodeFree, g.s.node.pool.freeIndex, what);
+    c.expectEq<int>(g.snap.patrolFree, g.s.patrol.pool.freeIndex, what);
+    expectNorm(c, g.snap.entBuf, g.s.entBuf, sizeof g.snap.entBuf, g,
+               fnO, fnR, srcO, srcR, -1, what);
+    c.expectMem(g.snap.entFlags, g.s.entFlags,
+                sizeof g.snap.entFlags, what);
+    // Reference nodes as indices / offsets (shared addresses,
+    // but the snapshot holds the original link state).
     long nextO[64], nextR[64], refO[64], refR[64];
-    auto nodeIdx = [](Side& s, void* p) -> long {
+    auto nodeIdx = [&](void* p) -> long {
         const uint64_t v = reinterpret_cast<uint64_t>(p);
-        const uint64_t b = reinterpret_cast<uint64_t>(s.nodes);
-        return v >= b && v < b + sizeof s.nodes
+        const uint64_t b = reinterpret_cast<uint64_t>(g.s.nodes);
+        return v >= b && v < b + sizeof g.s.nodes
                    ? static_cast<long>((v - b) / sizeof(Side::RefNode))
                    : (p ? -2 : -1);
     };
-    auto refOff = [](Side& s, void* p) -> long {
+    auto refOff = [&](void* p) -> long {
         const uint64_t v = reinterpret_cast<uint64_t>(p);
-        long t = s.task.offsetOf(v);
+        long t = g.s.task.offsetOf(v);
         if (t >= 0) return t;
-        const uint64_t b = reinterpret_cast<uint64_t>(s.entBuf);
-        if (v >= b && v < b + sizeof s.entBuf)
+        const uint64_t b = reinterpret_cast<uint64_t>(g.s.entBuf);
+        if (v >= b && v < b + sizeof g.s.entBuf)
             return 0x10000 + static_cast<long>(v - b);
         return p ? -2 : -1;
     };
     for (int i = 0; i < 64; ++i) {
-        nextO[i] = nodeIdx(g.o, g.o.nodes[i].next);
-        nextR[i] = nodeIdx(g.r, g.r.nodes[i].next);
-        refO[i] = refOff(g.o, g.o.nodes[i].ref);
-        refR[i] = refOff(g.r, g.r.nodes[i].ref);
+        nextO[i] = nodeIdx(g.snap.nodes[i].next);
+        nextR[i] = nodeIdx(g.s.nodes[i].next);
+        refO[i] = refOff(g.snap.nodes[i].ref);
+        refR[i] = refOff(g.s.nodes[i].ref);
     }
     c.expectMem(nextO, nextR, sizeof nextO, what);
     c.expectMem(refO, refR, sizeof refO, what);
@@ -586,20 +683,18 @@ void runClone(dt::Ctx& c, const CloneEntry& e, Guards& g) {
     if (!c.pair(e.sym, o, r)) return;
     for (int iter = 0; iter < 4; ++iter) {
         alignas(16) unsigned char objO[0xA8], objR[0xA8];
-        void* retO = nullptr;
-        void* retR = nullptr;
         const bool nullLanes = iter >= 2 && !e.noNull;
-        g.resetSide(true, iter, 3, 0);
+        g.reset(iter, 3, 0);
         fillObj(objO, iter, nullLanes ? nullptr
-                                      : static_cast<void*>(g.o.entBuf));
-        retO = o(objO);
-        // Snapshot orig pool/entity state: resetSide(false)
-        // reseeds only rev pools, orig state stays for compare.
-        g.resetSide(false, iter, 3, 0);
+                                      : static_cast<void*>(g.s.entBuf));
+        void* retO = o(objO);
+        const long classO = retClass(g.s, retO);
+        g.snapshot();
+        g.reset(iter, 3, 0);
         fillObj(objR, iter, nullLanes ? nullptr
-                                      : static_cast<void*>(g.r.entBuf));
-        retR = r(objR);
-        c.expectEq<long>(retClass(g.o, retO), retClass(g.r, retR), e.sym);
+                                      : static_cast<void*>(g.s.entBuf));
+        void* retR = r(objR);
+        c.expectEq<long>(classO, retClass(g.s, retR), e.sym);
         expectNorm(c, objO, objR, 0xA8, g,
                    reinterpret_cast<const void*>(o),
                    reinterpret_cast<const void*>(r), objO, objR, -1, e.sym);
@@ -617,33 +712,35 @@ void runSer(dt::Ctx& c, const SerEntry& e, Guards& g) {
     void* rvt = c.revFn(e.vtable);
     if (!ovt || !rvt) { c.check(false, e.vtable); return; }
     static const int kTypes[4] = {1, 3, 2, 4};
+    auto maxPos = [&]() {
+        const uint32_t a = g.workPosO ? *g.workPosO : 0;
+        const uint32_t b = g.workPosR ? *g.workPosR : 0;
+        return a > b ? a : b;
+    };
+    auto maxSave = [&]() {
+        const int32_t a = g.saveCntO ? *g.saveCntO : 7;
+        const int32_t b = g.saveCntR ? *g.saveCntR : 7;
+        return a > b ? a : b;
+    };
     for (int iter = 0; iter < 4; ++iter) {
         alignas(16) unsigned char objO[0xA8], objR[0xA8];
-        static unsigned char capBuf[0x1000];
         const unsigned char fenceVal = static_cast<unsigned char>(iter & 1);
-        g.resetSide(true, iter, kTypes[iter], fenceVal);
-        fillObj(objO, iter, g.o.entBuf);
+        g.reset(iter, kTypes[iter], fenceVal);
+        fillObj(objO, iter, g.s.entBuf);
         put<void*>(objO, 0, static_cast<unsigned char*>(ovt) + 0x10);
         o(objO);
-        const uint32_t oPos = g.workPosO ? *g.workPosO : 0;
-        std::memcpy(capBuf, g.o.workBuf, sizeof capBuf);
-        const int32_t oSave = g.saveCntO ? *g.saveCntO : 7;
-        const int32_t oSaveR = g.saveCntR ? *g.saveCntR : 7;
+        const uint32_t oPos = maxPos();
+        const int32_t oSave = maxSave();
         const unsigned char oFence = g.fenceO ? *g.fenceO : fenceVal;
-        g.resetSide(false, iter, kTypes[iter], fenceVal);
-        fillObj(objR, iter, g.r.entBuf);
+        g.snapshot();
+        g.reset(iter, kTypes[iter], fenceVal);
+        fillObj(objR, iter, g.s.entBuf);
         put<void*>(objR, 0, static_cast<unsigned char*>(rvt) + 0x10);
         r(objR);
-        const uint32_t rPosR = g.workPosR ? *g.workPosR : 0;
-        const uint32_t rPosO = g.workPosO ? *g.workPosO : 0;
-        const bool revOwn = rPosR > 0;
-        c.expectEq<uint32_t>(oPos, revOwn ? rPosR : rPosO, e.sym);
-        c.expectMem(capBuf, revOwn ? g.r.workBuf : g.o.workBuf,
-                    sizeof capBuf, e.sym);
-        const int32_t rSave = g.saveCntO ? *g.saveCntO : 7;
-        const int32_t rSaveR = g.saveCntR ? *g.saveCntR : 7;
-        c.expectEq<int32_t>(oSave > oSaveR ? oSave : oSaveR,
-                            rSave > rSaveR ? rSave : rSaveR, e.sym);
+        c.expectEq<uint32_t>(oPos, maxPos(), e.sym);
+        c.expectMem(g.snap.workBuf, g.s.workBuf,
+                    sizeof g.snap.workBuf, e.sym);
+        c.expectEq<int32_t>(oSave, maxSave(), e.sym);
         c.expectEq<int>(oFence, fenceVal, e.sym);
         c.expectEq<int>(g.fenceO ? *g.fenceO : fenceVal, fenceVal, e.sym);
         expectNorm(c, objO, objR, 0xA8, g,
@@ -711,31 +808,33 @@ void runCreate(dt::Ctx& c, const CreateEntry& e, Guards& g) {
     using Fn = void* (*)();
     Fn o, r;
     if (!c.pair(e.sym, o, r)) return;
+    auto maxPos = [&]() {
+        const uint32_t a = g.workPosO ? *g.workPosO : 0;
+        const uint32_t b = g.workPosR ? *g.workPosR : 0;
+        return a > b ? a : b;
+    };
+    auto maxTotal = [&]() {
+        const int32_t a = g.totalLoadO ? *g.totalLoadO : 0;
+        const int32_t b = g.totalLoadR ? *g.totalLoadR : 0;
+        return a > b ? a : b;
+    };
     for (int iter = 0; iter < 4; ++iter) {
         const unsigned char fenceVal = static_cast<unsigned char>(iter & 1);
         const bool zeros = iter >= 2;
-        void* retO = nullptr;
-        void* retR = nullptr;
-        g.resetSide(true, iter, 3, fenceVal);
-        buildStream(g.o.workBuf, e.kinds, fenceVal != 0, zeros);
-        buildStream(g.r.workBuf, e.kinds, fenceVal != 0, zeros);
-        retO = o();
-        const uint32_t oPos = g.workPosO ? *g.workPosO : 0;
-        const int32_t oTotal = g.totalLoadO ? *g.totalLoadO : 0;
-        const int32_t oTotalR = g.totalLoadR ? *g.totalLoadR : 0;
-        g.resetSide(false, iter, 3, fenceVal);
-        buildStream(g.o.workBuf, e.kinds, fenceVal != 0, zeros);
-        buildStream(g.r.workBuf, e.kinds, fenceVal != 0, zeros);
-        retR = r();
-        const uint32_t rPosR = g.workPosR ? *g.workPosR : 0;
-        const uint32_t rPosO = g.workPosO ? *g.workPosO : 0;
-        c.expectEq<uint32_t>(oPos, rPosR > 0 ? rPosR : rPosO, e.sym);
-        const int32_t rTotal = g.totalLoadO ? *g.totalLoadO : 0;
-        const int32_t rTotalR = g.totalLoadR ? *g.totalLoadR : 0;
-        c.expectEq<int32_t>(oTotal > oTotalR ? oTotal : oTotalR,
-                            rTotal > rTotalR ? rTotal : rTotalR, e.sym);
+        g.reset(iter, 3, fenceVal);
+        buildStream(g.s.workBuf, e.kinds, fenceVal != 0, zeros);
+        void* retO = o();
+        const long classO = retClass(g.s, retO);
+        const uint32_t oPos = maxPos();
+        const int32_t oTotal = maxTotal();
+        g.snapshot();
+        g.reset(iter, 3, fenceVal);
+        buildStream(g.s.workBuf, e.kinds, fenceVal != 0, zeros);
+        void* retR = r();
+        c.expectEq<uint32_t>(oPos, maxPos(), e.sym);
+        c.expectEq<int32_t>(oTotal, maxTotal(), e.sym);
         c.expectEq<int>(g.fenceO ? *g.fenceO : fenceVal, fenceVal, e.sym);
-        c.expectEq<long>(retClass(g.o, retO), retClass(g.r, retR), e.sym);
+        c.expectEq<long>(classO, retClass(g.s, retR), e.sym);
         expectSideState(c, g, reinterpret_cast<const void*>(o),
                         reinterpret_cast<const void*>(r), nullptr, nullptr,
                         iter, e.sym);

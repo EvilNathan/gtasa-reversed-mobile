@@ -328,7 +328,10 @@ int main() {
           "SubmitQuery:lb1", "SaveScreenshot:64"})
         CHECK(Called(name));
 
-    // Screenshot flag getter/setter overloads.
+    // Screenshot flag getter/setter overloads. Default true
+    // (A/B device r8: orig awal 1).
+    CHECK(LIB_ScreenshotIsDone());
+    LIB_ScreenshotIsDone(false);
     CHECK(!LIB_ScreenshotIsDone());
     LIB_ScreenshotIsDone(true);
     CHECK(LIB_ScreenshotIsDone());

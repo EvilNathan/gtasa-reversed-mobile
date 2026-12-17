@@ -1562,7 +1562,10 @@ void CCamera::DealWithMirrorBeforeConstructRenderList(bool active,
 
 // 0x4BD420
 void CCamera::CalculateFrustumPlanes(bool mirror) {
-    float halfFov = CDraw_ms_fFOV * 0.017453292f * 0.5f;
+    // Constant is 0x3C8EF921 (0.0174527783f, i.e. 6.283/360),
+    // not pi/180 -- TERAMATI .rodata @0x74EE28; the pi/180
+    // value shifted cos(halfFov) by 0x53 ULP (r8 camera).
+    float halfFov = CDraw_ms_fFOV * 0.0174527783f * 0.5f;
     float cosHalf = std::cos(halfFov);
     float sinHalf = std::sin(halfFov);
     m_vecFrustumNormals[FRUSTUM_LEFT] = {cosHalf, -sinHalf, 0.0f};

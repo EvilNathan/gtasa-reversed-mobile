@@ -9,9 +9,9 @@
 // disassembly unless marked otherwise. Ped field offsets:
 // +0x18 matrix ptr (position at matrix+0x30, else ped+0x08).
 //
-// Deviation (recorded): m_PedPositionWhenAborted is left
-// untouched by the original ctor; here CVector's default
-// member initialisers zero it. Everything else uninitialised
+// m_PedPositionWhenAborted is left untouched by the
+// original ctor (RawVec, no default initialisers; r8 A/B).
+// Everything else uninitialised
 // in the original (other flag bits, subtask flag bytes,
 // node-route point indices) is preserved as-is.
 

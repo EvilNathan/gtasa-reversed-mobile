@@ -219,14 +219,20 @@ CTask* MakeTurnToFace(CEntity* entity) {
 template <typename T>
 void SaveValue(T value) {
     if (useDataFence) {
-        // Inlined AddDataFence (TERAMATI).
+        // Inlined AddDataFence (TERAMATI): UseDataFence is
+        // suppressed around the fence write, else
+        // _SaveDataToWorkBuffer adds a second fence (r8
+        // Serialize stream was 8 bytes long per 4 saves).
+        const uint8 use = useDataFence;
         const uint16 fence = static_cast<uint16>(
             currentSaveFenceCount + dataFence);
         currentSaveFenceCount += 1;
+        useDataFence = 0;
         void* buf = std::malloc(2);
         *static_cast<uint16*>(buf) = fence;
         ExtSaveData(buf, 2);
         std::free(buf);
+        useDataFence = use;
     }
     void* buf = std::malloc(sizeof(T));
     *static_cast<T*>(buf) = value;

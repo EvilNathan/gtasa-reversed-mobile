@@ -138,13 +138,17 @@ VALIDATE_SIZE(CCamPathSplines, 0x8);
 VALIDATE_OFFSET(CCamPathSplines, m_arr_PathData, 0x0);
 
 // CQueuedMode (size 0x0C, DWARF Camera.h:430). Note Duration
-// at +0x04 leaves +0x02..0x03 padding after Mode.
+// at +0x04 leaves +0x02..0x03 padding after Mode. No NSDMIs:
+// CCamera's ctor (0x4B49E8) never writes m_PlayerMode or
+// PlayerWeaponMode, so both stay uninitialised until Init /
+// ClearPlayerWeaponMode (TERAMATI disasm + r8 camera diff
+// @0x800 orig=pattern rev=00).
 class CQueuedMode {
 public:
-    int16 Mode = 0;       // 0x00
-    float Duration = 0.0f; // 0x04
-    int16 MinZoom = 0;    // 0x08
-    int16 MaxZoom = 0;    // 0x0A
+    int16 Mode;       // 0x00
+    float Duration;   // 0x04
+    int16 MinZoom;    // 0x08
+    int16 MaxZoom;    // 0x0A
 };
 VALIDATE_SIZE(CQueuedMode, 0xC);
 VALIDATE_OFFSET(CQueuedMode, Mode, 0x0);

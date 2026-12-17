@@ -3900,9 +3900,42 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                 atomicClone);
         }
         }
+        // r9 isolasi: 38=fresh clump+1 frame clone saja,
+        // 39=frame clone-and-link saja, 40=clump clone saja
+        // (tanpa GetNum/destroy), 42=atomic stream saja,
+        // 43=clump stream write saja, 44=clump stream
+        // chunkinfo+read. (41=skip clone, run stream s4.)
+        if (upto == 38 || upto == 39) {
+            void* fc = s.fn<void* (*)()>("_Z13RwFrameCreatev")();
+            if (upto == 39) {
+                void* linked = s.fn<void* (*)(void*)>(
+                    "_Z26_rwFrameCloneAndLinkClonesP7RwFrame")(
+                    rootFrame);
+                o.rets.push_back(linked != nullptr);
+                s.fn<void (*)(void*)>(
+                    "_Z18_rwFramePurgeCloneP7RwFrame")(rootFrame);
+                return o;
+            }
+            void* fresh = s.fn<void* (*)()>("_Z13RpClumpCreatev")();
+            o.rets.push_back(fresh != nullptr);
+            s.fn<void (*)(void*, void*)>(
+                "_Z25_rwObjectHasFrameSetFramePvP7RwFrame")(fresh,
+                                                            fc);
+            void* freshClone = s.fn<void* (*)(void*)>(
+                "_Z12RpClumpCloneP7RpClump")(fresh);
+            o.rets.push_back(freshClone != nullptr);
+            return o;
+        }
+        if (upto == 40) {
+            void* cloneOnly = s.fn<void* (*)(void*)>(
+                "_Z12RpClumpCloneP7RpClump")(clump);
+            o.rets.push_back(cloneOnly != nullptr);
+            return o;
+        }
         // r8: 35=clone w/o destroy, 36=clone empty clump,
         // 37=clone w/o atomic, 41=skip clone, run stream (s4).
-        if (upto != 31 && upto != 33 && upto != 41) {
+        if (upto != 31 && upto != 33 && upto != 41 &&
+            upto < 42) {
         if (upto == 34 || upto == 36) {
             s.fn<void* (*)(void*, void*)>(
                 "_Z18RpClumpRemoveLightP7RpClumpP7RpLight")(clump,
@@ -3931,7 +3964,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
         }
         }
         if (upto != 31 && upto != 32 && upto != 34 && upto != 35 &&
-            upto != 36 && upto != 37) {
+            upto != 36 && upto != 37 && upto < 42) {
         // CreateSpace.
         const V3 spaceCenter{1, 2, 3};
         void* space = s.fn<void* (*)(const V3*, float)>(
@@ -3942,7 +3975,9 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                 space);
         }
         stageMark(s, "clump", 3);
-        if (upto == 3 || (upto >= 31 && upto != 41)) return o;
+        if (upto == 3 ||
+            (upto >= 31 && upto != 41 && upto < 42))
+            return o;
         // Atomic stream roundtrip.
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
             "_Z21RpAtomicStreamGetSizeP8RpAtomic")(atomic));
@@ -3972,6 +4007,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
             s.fn<int32_t (*)(void*)>("_Z15RpAtomicDestroyP8RpAtomic")(
                 atomicBack);
         }
+        if (upto == 42) return o; // atomic stream saja
         // Clump stream roundtrip + chunk info.
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
             "_Z20RpClumpStreamGetSizeP7RpClump")(clump));
@@ -3982,6 +4018,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
         std::vector<uint8_t> clumpBytes = closeStreamBytes(s, ws3);
         o.bytes.insert(o.bytes.end(), clumpBytes.begin(),
                        clumpBytes.end());
+        if (upto == 43) return o; // clump stream write saja
         struct ClumpInfo { int32_t numAtomics, numLights,
                            numCameras; };
         ClumpInfo ci{-1, -1, -1};
@@ -4015,7 +4052,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                 clumpBack);
         }
         stageMark(s, "clump", 4);
-        if (upto == 4 || upto == 41) return o;
+        if (upto == 4 || upto == 41 || upto == 44) return o;
         // Remove light/camera/atomic, then destroy clump (frame
         // hierarchy destroyed with it).
         o.rets.push_back(s.fn<void* (*)(void*, void*)>(
@@ -4089,6 +4126,32 @@ DT_TEST(rw2, clump_s3g_clone_no_atomic,
         "_Z12RpClumpCloneP7RpClump",
         "_Z19RpClumpRemoveAtomicP7RpClumpP8RpAtomic",
         "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 37); }
+DT_TEST(rw2, clump_clone_fresh,
+        "_Z13RpClumpCreatev", "_Z12RpClumpCloneP7RpClump") {
+    rw2_clump(c, 38);
+}
+DT_TEST(rw2, clump_frame_clone_only,
+        "_Z26_rwFrameCloneAndLinkClonesP7RwFrame",
+        "_Z18_rwFramePurgeCloneP7RwFrame") { rw2_clump(c, 39); }
+DT_TEST(rw2, clump_clone_only, "_Z12RpClumpCloneP7RpClump") {
+    rw2_clump(c, 40);
+}
+DT_TEST(rw2, clump_atomic_stream_only,
+        "_Z21RpAtomicStreamGetSizeP8RpAtomic",
+        "_Z19RpAtomicStreamWriteP8RpAtomicP8RwStream",
+        "_Z18RpAtomicStreamReadP8RwStream",
+        "_Z15RpAtomicDestroyP8RpAtomic") { rw2_clump(c, 42); }
+DT_TEST(rw2, clump_stream_write_only,
+        "_Z20RpClumpStreamGetSizeP7RpClump",
+        "_Z18RpClumpStreamWriteP7RpClumpP8RwStream") {
+    rw2_clump(c, 43);
+}
+DT_TEST(rw2, clump_stream_read_only,
+        "_Z20RpClumpStreamGetSizeP7RpClump",
+        "_Z18RpClumpStreamWriteP7RpClumpP8RwStream",
+        "_Z17RpClumpStreamReadP8RwStream",
+        "_Z21_rpClumpChunkInfoReadP8RwStreamP16RpClumpChunkInfoPi",
+        "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 44); }
 DT_TEST(rw2, clump_s4_noclone,
         "_Z13RpAtomicCloneP8RpAtomic",
         "_Z15RpAtomicDestroyP8RpAtomic",
@@ -4224,14 +4287,23 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
             if (numMeshes > 8) numMeshes = 8;
             if (firstOff < 0 || firstOff > 0x400) numMeshes = 0;
             for (int32_t i = 0; i < numMeshes; ++i) {
-                void* m = (char*)mesh + firstOff + i * 0x20;
+                // firstMeshOffset relatif terhadap AKHIR header
+                // (mesh pertama di header+0x18, firstMeshOffset
+                // =0 dari _rpMeshOptimise/_rpMeshHeaderCreate).
+                // Snapshot lama membaca header sebagai RpMesh:
+                // indices = bytes flags/numMeshes (pointer
+                // kecil) lalu deref -> crash semua geometry
+                // yang melewati snapshot (r8 x11).
+                void* m = (char*)mesh + 0x18 + firstOff +
+                          i * 0x20;
                 o.rets.insert(o.rets.end(),
                               {at<int32_t>(m, 0x08),
                                at<int32_t>(m, 0x18),
                                at<void*>(m, 0x10) != nullptr});
                 uint16_t* idx = at<uint16_t*>(m, 0x00);
                 int32_t numIdx = at<int32_t>(m, 0x08);
-                if (numIdx > 64) numIdx = 64;
+                if (numIdx < 0 || numIdx > 64) numIdx = 0;
+                if ((uintptr_t)idx < 0x10000) idx = nullptr;
                 if (idx && numIdx > 0)
                     for (int32_t j = 0; j < numIdx; ++j)
                         o.rets.push_back((int32_t)idx[j]);

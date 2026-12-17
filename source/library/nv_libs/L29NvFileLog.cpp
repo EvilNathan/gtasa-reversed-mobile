@@ -316,19 +316,23 @@ const char* findDataMatch(const char* data, const char* needle) {
 const char* findDataString(const char* data, const char* needle, int length) {
     std::size_t nlen = std::strlen(needle);
     if (nlen == 0) return nullptr; // needle kosong: search tak maju (loop)
-    if ((int)nlen > length) return nullptr;
+    // INFERENSI A/B r7/r8: length hanya membatasi posisi AWAL
+    // pencarian (search < data+length), bukan posisi match:
+    // match di offset 8/25/44 tetap dikembalikan orig untuk
+    // length=6 (dan length=3), selama separator sebelum/sesudah
+    // match terpenuhi. Cek nlen>length dan after<=length yang
+    // lama membuat rev null di kasus-kasus itu (6 fail r8).
     const char* search = data;
-    while (const char* m = std::strstr(search, needle)) {
+    while (search < data + length) {
+        const char* m = std::strstr(search, needle);
+        if (!m) return nullptr;
         bool prevOk = (m == data) || charIsSeparator(m[-1]);
         const char* after = m + nlen;
         // TERAMATI disasm 0x331cb8 (triase r6): wajib separator
         // SEBELUM dan SESUDAH match ("version 3"/"GL_" orig
         // null karena sesudahnya '.'/'O', bukan separator).
-        if (prevOk && int(after - data) <= length &&
-            charIsSeparator(*after))
+        if (prevOk && charIsSeparator(*after))
             return m;
-        // lanjut dari sesudah match; berhenti bila offset+2*nlen > length (TERAMATI)
-        if (int(after - data) + (int)nlen > length) return nullptr;
         search = after;
     }
     return nullptr;
