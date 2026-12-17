@@ -24,10 +24,12 @@
 // - Ctor zeroes only m_looped/m_times/m_keys (inlined base);
 //   m_numKeys/m_numAttribs left uninitialised. Dtor empty,
 //   pool memory not freed; D0 tail-calls operator delete.
-// - GetVal interpolation slope is REVERSED: result is
-//   prev/128 + ratio * (prev/128 - cur/128), not toward cur
-//   (fnmsub at 0x43D798). Single-key and past-the-end branches
-//   return the stored value/128 normally.
+// - GetVal interpolation is normal: result is
+//   prev/128 + ratio * (cur/128 - prev/128). fnmsub at
+//   0x43D798 computes cur*scale - prev (FNMSUB Sd,Sn,Sm,Sa
+//   = Sn*Sm - Sa); earlier reversed-slope reading disproven
+//   by device A/B wave 2. Single-key and past-the-end
+//   branches return the stored value/128 normally.
 // - GetVal with m_numKeys <= 0 (and != 1) reads
 //   m_keys[attrib][m_numKeys - 1] (negative index); looped wrap
 //   truncates time/lastTime to int32; NaN time falls through

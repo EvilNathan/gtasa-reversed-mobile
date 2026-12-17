@@ -21,8 +21,8 @@
 // no this in the disassembly, no ctor/dtor symbol).
 //
 // Quirks preserved (TERAMATI, see BulletInfo.cpp): AddBullet
-// never uses slot 7 (its end-pointer check also fires when only
-// the last slot is free), Initialise leaves position/velocity/
+// uses all 8 slots (end check fires only when all are active),
+// Initialise leaves position/velocity/
 // damage untouched, and an expired bullet still runs the rest
 // of its Update for that frame.
 //
@@ -49,8 +49,7 @@ public:
     static void Shutdown();   // 0x6FC558 (empty, TERAMATI)
     // position/velocity names INFERENSI: Update advances
     // position by velocity * ms_fTimeStep * 0.5. Returns
-    // false when slots 0..6 are all active (slot 7 is never
-    // handed out, quirk TERAMATI 0x6FC5C0).
+    // false when all 8 slots are active (TERAMATI 0x6FC5C0).
     static bool AddBullet(CEntity* owner, eWeaponType type,
                           CVector position,
                           CVector velocity); // 0x6FC55C

@@ -210,9 +210,11 @@ public:
     static bool ProcessLineBox(const CColLine& line,
                                const CColBox& box,
                                CColPoint& colPoint, float& dist);  // 0x39DD7C
-    static bool Test2DLineAgainst2DLine(float x1, float y1, float x2,
-                                        float y2, float x3, float y3,
-                                        float x4, float y4);     // 0x39E2BC
+    // Point+direction segments (TERAMATI), not two endpoints.
+    static bool Test2DLineAgainst2DLine(float x1, float y1,
+                                        float dir1x, float dir1y,
+                                        float x3, float y3,
+                                        float dir2x, float dir2y); // 0x39E2BC
     static bool TestLineTriangle(const CColLine& line,
                                  const CVector* vertices,
                                  const CColTriangle& triangle,

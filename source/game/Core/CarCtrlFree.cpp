@@ -16,11 +16,9 @@
 // original mangled names rather than including World.h /
 // Collision.h next to CarCtrl.h (dedupe is the coordinator's,
 // same practice as VehicleFree.cpp). Note the existing
-// Collision.cpp body of Test2DLineAgainst2DLine treats its
-// 2nd/4th points as absolute; the original disassembly
-// (0x39E2BC) treats them as deltas, which is what the
-// arguments below assume — flagged for the coordinator, not
-// fixed here (out of scope). The compiler may merge each
+// Test2DLineAgainst2DLine treats its 2nd/4th points as deltas
+// (TERAMATI 0x39E2BC; Collision.cpp body fixed in A/B r2
+// triage), which is what the arguments below assume. The compiler may merge each
 // cosf/sinf pair into sincosf (ulp-level, accepted precedent).
 
 class CCollision {

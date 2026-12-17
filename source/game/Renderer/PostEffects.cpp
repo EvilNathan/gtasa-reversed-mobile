@@ -134,11 +134,14 @@ int32 CPostEffects::m_HeatHazeFXScanSizeY;
 int32 CPostEffects::m_HeatHazeFXRenderSizeX;
 int32 CPostEffects::m_HeatHazeFXRenderSizeY;
 bool CPostEffects::m_bDarknessFilter;
-int32 CPostEffects::m_DarknessFilterAlpha;
+// Dynamic initializers below are TERAMATI from the original
+// _GLOBAL__sub_I_PostEffects.cpp (0x239574): these statics are
+// NOT zero at load even though their .data slots are.
+int32 CPostEffects::m_DarknessFilterAlpha = 170; // = AlphaDefault
 int32 CPostEffects::m_DarknessFilterAlphaDefault = 170;
 int32 CPostEffects::m_DarknessFilterRadiosityIntensityLimit = 45;
 bool CPostEffects::m_bCCTV;
-CRGBA CPostEffects::m_CCTVcol;
+CRGBA CPostEffects::m_CCTVcol = CRGBA(0, 0, 0, 0x40);
 bool CPostEffects::m_bFog;
 bool CPostEffects::m_bSpeedFX = true;
 bool CPostEffects::m_bSpeedFXTestMode;
@@ -149,16 +152,17 @@ float CPostEffects::m_fSpeedFXManualSpeedCurrentFrame;
 bool CPostEffects::m_bInCutscene;
 bool CPostEffects::m_bNightVision;
 int32 CPostEffects::m_NightVisionGrainStrength = 48;
-CRGBA CPostEffects::m_NightVisionMainCol;
+CRGBA CPostEffects::m_NightVisionMainCol = CRGBA(0, 0x82, 0, 255);
 float CPostEffects::m_fNightVisionSwitchOnFXTime = 50.0f;
-float CPostEffects::m_fNightVisionSwitchOnFXCount;
-float CPostEffects::m_fInfraredVisionSwitchOnFXCount;
+float CPostEffects::m_fNightVisionSwitchOnFXCount = 50.0f;
+float CPostEffects::m_fInfraredVisionSwitchOnFXCount = 50.0f;
 bool CPostEffects::m_bInfraredVision;
 int32 CPostEffects::m_InfraredVisionGrainStrength = 64;
 float CPostEffects::m_fInfraredVisionFilterRadius = 0.003f;
 RwRGBAReal CPostEffects::m_fInfraredVisionHeatObjectCol = {1.0f, 0.0f, 0.0f, 1.0f};
-CRGBA CPostEffects::m_InfraredVisionCol;
-CRGBA CPostEffects::m_InfraredVisionMainCol;
+CRGBA CPostEffects::m_InfraredVisionCol = CRGBA(0x6E, 0x28, 0x3C, 255);
+CRGBA CPostEffects::m_InfraredVisionMainCol =
+    CRGBA(0x64, 0, 0xC8, 255);
 bool CPostEffects::m_bRadiosity;
 bool CPostEffects::m_bRadiosityLinearFilter = true;
 bool CPostEffects::m_bRadiosityStripCopyMode = true;
@@ -187,7 +191,7 @@ float CPostEffects::m_xoffset = 4.0f;
 float CPostEffects::m_yoffset = 24.0f;
 float CPostEffects::m_waterSpeed = 0.0015f;
 float CPostEffects::m_waterFreq = 0.04f;
-CRGBA CPostEffects::m_waterCol;
+CRGBA CPostEffects::m_waterCol = CRGBA(0x40, 0x40, 0x40, 0x40);
 bool CPostEffects::m_bWaterDepthDarkness = true;
 float CPostEffects::m_fWaterFullDarknessDepth = 90.0f;
 float CPostEffects::m_fWaterFXStartUnderWaterness = 0.535f;

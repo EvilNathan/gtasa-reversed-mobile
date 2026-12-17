@@ -401,28 +401,149 @@ bool CCollision::TestSphereTriangle(const CColSphere& sphere,
            sphere.m_fRadius * sphere.m_fRadius;
 }
 
-// 0x39D164.
+// 0x39D164. Region logic transcribed from the disassembly: the
+// original projects onto edge AB (unitAB + cross1 = unitAB x
+// normal) and counts how many of three edge expressions are
+// >= 0; it is NOT a generic closest-point test (A/B r2: 23
+// failures, distSq larger in the original). Count decode
+// TERAMATI (cset/csinc/csel @0x39D338): count starts at
+// e1 >= 0 ? 2 : 1, e2 < 0 replaces it with (e1 >= 0 ? 1 : 0),
+// then += (e3 >= 0). NaN expressions take the false/lt senses,
+// so a degenerate triangle (lenAB = 0) lands in count 0.
 bool CCollision::ProcessSphereTriangle(const CColSphere& sphere,
                                        const CVector* vertices,
                                        const CColTriangle& triangle,
                                        const CColTrianglePlane& plane,
                                        CColPoint& colPoint, float& distSq) {
+    const CVector& centre = sphere.m_vecCentre;
+    const CVector& normal = plane.m_compressedNormal;
+    // fmadd grouping TERAMATI: ((cx*nx) + (cy*ny)) + (cz*nz).
     float signedDist =
-        Dot(sphere.m_vecCentre, plane.m_compressedNormal) -
-        plane.m_compressedNormalOffset;
+        std::fma(centre.x, normal.x, centre.y * normal.y) +
+        centre.z * normal.z - plane.m_compressedNormalOffset;
     if (std::fabs(signedDist) > sphere.m_fRadius) return false;
     if (signedDist * signedDist > distSq) return false;  // > not >=
     CVector a = vertices[triangle.m_nIndex1];
     CVector b = vertices[triangle.m_nIndex2];
     CVector c = vertices[triangle.m_nIndex3];
-    CVector closest = ClosestPointOnTriangle(sphere.m_vecCentre, a, b, c);
-    float dist = std::sqrt(LenSqr(Sub(sphere.m_vecCentre, closest)));
+    CVector ab = Sub(b, a);
+    // fmadd chain y, x, z (TERAMATI @0x39D26C).
+    float lenAB = std::sqrt(std::fma(
+        ab.z, ab.z, std::fma(ab.x, ab.x, ab.y * ab.y)));
+    float invLen = 1.0f / lenAB;
+    CVector unitAB(ab.x * invLen, ab.y * invLen, ab.z * invLen);
+    CVector cross1 = CrossProduct(unitAB, normal);
+    CVector ac = Sub(c, a);
+    CVector dCentre = Sub(centre, a);
+    // Dot grouping TERAMATI: ((y) + (x)) + (z) via fmadd.
+    auto dotYXZ = [](const CVector& u, const CVector& v) {
+        return std::fma(u.z, v.z, std::fma(u.x, v.x, u.y * v.y));
+    };
+    float s20 = dotYXZ(ac, cross1);
+    float s24 = dotYXZ(ac, unitAB);
+    float projAB = dotYXZ(dCentre, unitAB);
+    float sideAB = dotYXZ(dCentre, cross1);
+    float e1 = lenAB * sideAB;
+    float e2 = s20 * projAB - s24 * sideAB;
+    // fnmsub: (s24-len)*side - rounded(s20*(proj-len)).
+    float e3 = std::fma(s24 - lenAB, sideAB,
+                        -(s20 * (projAB - lenAB)));
+    int count = e1 >= 0.0f ? 2 : 1;
+    if (e2 < 0.0f) count = e1 >= 0.0f ? 1 : 0;
+    if (e3 >= 0.0f) ++count;
+    CVector closest;
+    float dist;
+    auto vertexDist = [&](const CVector& v) {
+        CVector d = Sub(centre, v);
+        return std::sqrt(std::fma(
+            d.z, d.z, std::fma(d.x, d.x, d.y * d.y)));
+    };
+    if (count == 3) {
+        // Interior: projection of centre onto the plane (fmsub).
+        closest = CVector(
+            std::fma(-signedDist, normal.x, centre.x),
+            std::fma(-signedDist, normal.y, centre.y),
+            std::fma(-signedDist, normal.z, centre.z));
+        dist = std::fabs(signedDist);
+    } else if (count == 1) {
+        if (e1 >= 0.0f) {
+            closest = c;
+        } else if (e2 >= 0.0f) {
+            closest = b;
+        } else {
+            closest = a;
+        }
+        dist = vertexDist(closest);
+    } else if (count == 2 && e1 < 0.0f) {
+        // Edge AB; t in the original's (len*proj)/(len*len) form.
+        float t = (lenAB * projAB) / (lenAB * lenAB);
+        if (t <= 0.0f) {
+            closest = a;
+            dist = vertexDist(a);
+        } else if (t >= 1.0f) {
+            closest = b;
+            dist = vertexDist(b);
+        } else {
+            float perp = e1 / lenAB;
+            dist = std::sqrt(std::fma(perp, perp,
+                                      signedDist * signedDist));
+            closest = CVector(std::fma(ab.x, t, a.x),
+                              std::fma(ab.y, t, a.y),
+                              std::fma(ab.z, t, a.z));
+        }
+    } else if (count == 2 && e2 < 0.0f) {
+        // Edge AC.
+        float denom = std::fma(s24, s24, s20 * s20);
+        float t = std::fma(s24, projAB, s20 * sideAB) / denom;
+        if (t <= 0.0f) {
+            closest = a;
+            dist = vertexDist(a);
+        } else if (t >= 1.0f) {
+            closest = c;
+            dist = vertexDist(c);
+        } else {
+            float perp = -e2 / std::sqrt(denom);
+            dist = std::sqrt(std::fma(perp, perp,
+                                      signedDist * signedDist));
+            closest = CVector(std::fma(ac.x, t, a.x),
+                              std::fma(ac.y, t, a.y),
+                              std::fma(ac.z, t, a.z));
+        }
+    } else if (count == 2) {
+        // Edge BC.
+        float denom = std::fma(s20, s20,
+                               (s24 - lenAB) * (s24 - lenAB));
+        float t = std::fma(s20, sideAB,
+                           (s24 - lenAB) * (projAB - lenAB)) /
+                  denom;
+        if (t <= 0.0f) {
+            closest = b;
+            dist = vertexDist(b);
+        } else if (t >= 1.0f) {
+            closest = c;
+            dist = vertexDist(c);
+        } else {
+            float perp = e3 / std::sqrt(denom);
+            dist = std::sqrt(std::fma(perp, perp,
+                                      signedDist * signedDist));
+            CVector bc = Sub(c, b);
+            closest = CVector(std::fma(bc.x, t, b.x),
+                              std::fma(bc.y, t, b.y),
+                              std::fma(bc.z, t, b.z));
+        }
+    } else {
+        // Count 0 quirk (TERAMATI @0x39D408): dist = incoming
+        // distSq and closest keeps leftover registers
+        // (c.y, a.y, a.z); the gates below normally reject it.
+        closest = CVector(c.y, a.y, a.z);
+        dist = distSq;
+    }
     if (dist >= sphere.m_fRadius) return false;
     if (dist * dist >= distSq) return false;
-    CVector normal = Sub(sphere.m_vecCentre, closest);
-    normal.Normalise();
+    CVector outNormal = Sub(sphere.m_vecCentre, closest);
+    outNormal.Normalise();
     colPoint.m_vecPosition = closest;
-    colPoint.m_vecNormal = normal;
+    colPoint.m_vecNormal = outNormal;
     colPoint.m_dataA = sphere.m_data;
     // Unlike the line/triangle functions, the original does not
     // write dataB lighting here (TERAMATI: surface + piece=0 only);
@@ -642,24 +763,26 @@ bool CCollision::ProcessLineBox(const CColLine& line, const CColBox& box,
     return true;
 }
 
-// 0x39E2BC. Collinear/touching counts as intersecting (TERAMATI).
-bool CCollision::Test2DLineAgainst2DLine(float x1, float y1, float x2,
-                                         float y2, float x3, float y3,
-                                         float x4, float y4) {
-    auto cross = [](float ax, float ay, float bx, float by) {
-        return ax * by - ay * bx;
+// 0x39E2BC. Parameters are point+direction, NOT two endpoints
+// (TERAMATI disasm): segments are (x1,y1)+t*(dir1x,dir1y) and
+// (x3,y3)+t*(dir2x,dir2y). Collinear/touching counts as
+// intersecting; NaN products take the b.le/cset-le senses.
+bool CCollision::Test2DLineAgainst2DLine(float x1, float y1,
+                                         float dir1x, float dir1y,
+                                         float x3, float y3,
+                                         float dir2x, float dir2y) {
+    // cross(dir, p) in the original's fnmsub form.
+    auto cross = [](float dx, float dy, float px, float py) {
+        return std::fma(py, dx, -(px * dy));
     };
-    float d1x = x2 - x1, d1y = y2 - y1;
-    float d2x = x4 - x3, d2y = y4 - y3;
-    if (cross(d1x, d1y, x3 - x1, y3 - y1) *
-            cross(d1x, d1y, x4 - x1, y4 - y1) >
-        0.0f)
-        return false;
-    if (cross(d2x, d2y, x1 - x3, y1 - y3) *
-            cross(d2x, d2y, x2 - x3, y2 - y3) >
-        0.0f)
-        return false;
-    return true;
+    float a = cross(dir1x, dir1y, x3 - x1, y3 - y1);
+    float b = cross(dir1x, dir1y, x3 - x1 + dir2x,
+                    y3 - y1 + dir2y);
+    if (a * b > 0.0f) return false;
+    float c = cross(dir2x, dir2y, x1 - x3, y1 - y3);
+    float d = cross(dir2x, dir2y, x1 - x3 + dir1x,
+                    y1 - y3 + dir1y);
+    return c * d <= 0.0f;
 }
 
 // 0x39E320 (free function). The disc path returns false even on
@@ -987,7 +1110,13 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(
     else
         axis = normal.z > 0.0f ? 4 : 5;
     float cross[3];
-    TriangleAxisCrosses(hit, storedPoly->V1, storedPoly->V2,
+    // Axis-5 quirk (TERAMATI @0x39F5C0 jump table): the original
+    // projects the hit as (hit.y, hit.z) against the triangle's
+    // (x, y) coordinates. ProcessLineTriangle axis 5 is correct,
+    // so the quirk is applied only here, not in the helper.
+    CVector hitProj = axis == 5 ? CVector(hit.y, hit.z, hit.z)
+                                : hit;
+    TriangleAxisCrosses(hitProj, storedPoly->V1, storedPoly->V2,
                         storedPoly->V3, axis, cross);
     if (cross[0] < 0.0f || cross[1] > 0.0f || !(cross[2] >= 0.0f)) {
         storedPoly->bValidPolyStored = false;
@@ -1946,21 +2075,36 @@ int32 CCollision::GetPrincipleAxis(CVector* vector) {
     return 4;
 }
 
-// 0x3A2FD4. Triangle argument unused (TERAMATI).
+// 0x3A2FD4. Triangle argument unused (TERAMATI). Crosses in the
+// original's fnmsub form per principal axis (0: y/z, 2: z/x,
+// 4: x/y); the boolean is cross >= 0 for axes 0/4 and cross <= 0
+// for axis 2, and the point is inside iff all three booleans are
+// equal (TERAMATI cset/cmp/eor). A point exactly on an edge
+// (one zero cross) therefore differs from a plain sign test.
 bool CCollision::PointInPoly(CVector* point, CColTriangle* triangle,
                              CVector* normal, CVector* vertices) {
     (void)triangle;
-    int axis = GetPrincipleAxis(normal) / 2;
-    int u = (axis + 1) % 3, v = (axis + 2) % 3;
-    float cross[3];
+    int axis = GetPrincipleAxis(normal);
+    bool inside[3];
     for (int i = 0; i < 3; ++i) {
         const CVector& a = vertices[i];
         const CVector& b = vertices[(i + 1) % 3];
-        cross[i] = (Comp(b, u) - Comp(a, u)) * (Comp(*point, v) - Comp(a, v)) -
-                   (Comp(b, v) - Comp(a, v)) * (Comp(*point, u) - Comp(a, u));
+        float cross;
+        if (axis == 0) {
+            cross = std::fma(point->y - a.y, b.z - a.z,
+                             -((point->z - a.z) * (b.y - a.y)));
+            inside[i] = cross >= 0.0f;
+        } else if (axis == 2) {
+            cross = std::fma(point->x - a.x, b.z - a.z,
+                             -((point->z - a.z) * (b.x - a.x)));
+            inside[i] = cross <= 0.0f;
+        } else {
+            cross = std::fma(point->x - a.x, b.y - a.y,
+                             -((point->y - a.y) * (b.x - a.x)));
+            inside[i] = cross >= 0.0f;
+        }
     }
-    return (cross[0] >= 0.0f && cross[1] >= 0.0f && cross[2] >= 0.0f) ||
-           (cross[0] <= 0.0f && cross[1] <= 0.0f && cross[2] <= 0.0f);
+    return inside[0] == inside[1] && inside[1] == inside[2];
 }
 
 // 0x3A3140. A zero-length segment divides by zero in the

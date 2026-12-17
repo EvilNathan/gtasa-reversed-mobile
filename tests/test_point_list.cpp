@@ -150,28 +150,26 @@ void TestMergeCapAndNaN() {
     CHECK(over.m_nPoints == 24);
     CHECK(Eq(over.m_aPoints[1], 0, 0, 0));
 
-    // NaN distance is not < 1.5, so NaN points are kept and
-    // a NaN in listA blocks nothing.
+    // NaN distance counts as a double (ARM fcmp b.lt taken
+    // for unordered; device A/B 2026-12-17): NaN point in
+    // listB is skipped; the far point is also a "double"
+    // of the NaN in listA, so nothing is appended.
     const float nan = std::numeric_limits<float>::quiet_NaN();
     CPointList e = ListOf({{nan, 0, 0}});
     CPointList f = ListOf({{nan, 0, 0}, {5, 0, 0}});
     e.MergeListsRemovingDoubles(&e, &f);
-    CHECK(e.m_nPoints == 3);
-    CHECK(std::isnan(e.m_aPoints[1].x));
-    CHECK(Eq(e.m_aPoints[2], 5, 0, 0));
+    CHECK(e.m_nPoints == 1);
 
     // listA == listB: every point doubles itself, no change.
     CPointList same = ListOf({{0, 0, 0}, {10, 0, 0}});
     same.MergeListsRemovingDoubles(&same, &same);
     CHECK(same.m_nPoints == 2);
 
-    // listA == listB with a NaN point: never a double, and
-    // countB is reloaded after each add, so it appends
-    // copies until the > 23 check returns (quirk TERAMATI).
+    // listA == listB with a NaN point: NaN distance is a
+    // double, so nothing is appended.
     CPointList nanSame = ListOf({{nan, 0, 0}});
     nanSame.MergeListsRemovingDoubles(&nanSame, &nanSame);
-    CHECK(nanSame.m_nPoints == 24);
-    CHECK(std::isnan(nanSame.m_aPoints[23].x));
+    CHECK(nanSame.m_nPoints == 1);
 }
 
 void TestMergeOutOfRange() {

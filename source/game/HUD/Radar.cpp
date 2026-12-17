@@ -434,7 +434,9 @@ int32 CRadar::GetActualBlipArrayIndex(int32 id) {
     if (id == -1)
         return -1;
     int32 lo = id & 0xFFFF;
-    int32 hi = id >> 16;
+    // TERAMATI lsr: hi is the unsigned ref (0xFFFF must match
+    // ReferenceIndex, not sign-extend to -1; wave-2 A/B).
+    int32 hi = static_cast<int32>(static_cast<uint32>(id) >> 16);
     if (hi != ms_RadarTrace[lo].ReferenceIndex) // no bounds check on lo
         return -1;
     return Tracking(ms_RadarTrace[lo]) ? lo : -1;
@@ -1911,9 +1913,10 @@ int32 LineRadarBoxCollision(CVector2D& out, CVector2D const& a,
         float t = da / (da - db);
         if (t > 1.0f)
             continue;
+        // fmadd in the original (TERAMATI 0x52855C).
         float other = e.vertical
-                          ? a.y + t * (b.y - a.y)
-                          : a.x + t * (b.x - a.x);
+                          ? std::fma(t, b.y - a.y, a.y)
+                          : std::fma(t, b.x - a.x, a.x);
         if (other > 1.0f || other < -1.0f)
             continue;
         out = e.vertical ? CVector2D(e.value, other)
@@ -1941,8 +1944,12 @@ int32 CRadar::ClipRadarPoly(CVector2D* out, CVector2D const* in) {
         int32 prev = (i + 3) & 3;
         int32 next = (i + 1) & 3;
         int32 e1 = LineRadarBoxCollision(out[count], in[i], in[prev]);
-        if (e1 != -1)
+        if (e1 != -1) {
             count++;
+            // TERAMATI 0x528864: lastEdge = e1 even when e2
+            // then misses (csel before the e2 call).
+            lastEdge = e1;
+        }
         int32 e2 = LineRadarBoxCollision(out[count], in[i], in[next]);
         if (e2 == -1)
             continue;

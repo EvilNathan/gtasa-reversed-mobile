@@ -57,13 +57,14 @@ void FxInfoSmoke_c::Load(unsigned long long file, int32) {
 }
 
 // 0x43C4C8: c and flag are ignored. The interp time is a / d
-// when m_timeModeParticle != 0, else b (the division happens
+// when m_timeModeParticle == 0, else b (the division happens
 // unconditionally in the original). v0 -> smokeType (fcvtzs +
 // low byte), v1..v7 copied raw to smokeRed..smokeTime.
 void FxInfoSmoke_c::GetValue(float a, float b, float, float d,
                              uint8, void* out) {
     const float ratio = a / d;
-    const float time = m_timeModeParticle ? ratio : b;
+    // fcsel eq: ratio when timeMode==0 (wave-2 fix; was inverted).
+    const float time = m_timeModeParticle == 0 ? ratio : b;
     float values[8];
     m_interpInfo.GetVal(values, time);
     RenderInfo_t* info = static_cast<RenderInfo_t*>(out);

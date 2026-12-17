@@ -138,7 +138,7 @@ CTask* CTaskComplexSignalAtPed::Clone() const {
 }
 
 int32 CTaskComplexSignalAtPed::GetTaskType() const {
-    return 1218;
+    return 1210; // 0x4BA (device A/B r2: orig=1210; was 1218)
 }
 
 CTask* CTaskComplexSignalAtPed::CreateNextSubTask(CPed*) {

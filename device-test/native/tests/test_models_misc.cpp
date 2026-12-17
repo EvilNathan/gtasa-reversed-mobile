@@ -30,8 +30,9 @@
 //     fungsi fence diuji langsung (Add/Read/Reset memakai global
 //     masing-masing sisi). TotalLoadSize dibandingkan sebagai delta
 //     pada global original yang di-reset sebelum tiap sisi.
-//   - MakeValidSaveName rev membaca DefaultPCSaveFileName original;
-//     adapter men-seed nama di global original saja.
+//   - MakeValidSaveName: PcSave.cpp mendefinisikan
+//     DefaultPCSaveFileName rev sendiri, jadi rev membaca global
+//     REV (bukan original); adapter men-seed kedua sisi.
 //   - CEntity rev memanggil CCamera::IsSphereVisible original atas
 //     TheCamera original; adapter men-seed TheCamera original.
 //
@@ -356,6 +357,12 @@ DT_TEST(models, base_atomic_model_info,
     put<void*>(r, 0x30, sentinel);
     put<uint16_t>(o, 0x2C, 0x0040);
     put<uint16_t>(r, 0x2C, 0x0040);
+    // Shutdown -> CBaseModelInfo::Shutdown virtual DeleteRwObject
+    // (vtable slot +0x48): vtable pola acak = crash adapter, bukan
+    // bug rev. Pasang vtable asli + RW null seperti base case.
+    if (!pokeVtable(c, "_ZTV15CClumpModelInfo", o, r)) return;
+    put<void*>(o, 0x40, nullptr);
+    put<void*>(r, 0x40, nullptr);
     oShut(o.data());
     rShut(r.data());
     cmp(c, o, r, "base Shutdown atomic-vtable", {0});
@@ -1118,7 +1125,6 @@ DT_TEST(models, accelerator_vehicle_model_info,
         "_ZN17CVehicleModelInfo20ConvertAnimFileIndexEv",
         "_ZN17CVehicleModelInfo16GetAnimFileIndexEv",
         "_ZN17CVehicleModelInfo14DeleteRwObjectEv",
-        "_ZN17CVehicleModelInfo14CreateInstanceEv",
         "_ZN17CVehicleModelInfo18CLinkedUpgradeList14AddUpgradeLinkEss",
         "_ZNK17CVehicleModelInfo18CLinkedUpgradeList16FindOtherUpgradeEs",
         "_ZN17CVehicleModelInfo17CVehicleStructureC1Ev",
@@ -1266,7 +1272,7 @@ DT_TEST(models, accelerator_vehicle_model_info,
     VoidThis oVC1, rVC1, oVC2, rVC2, oVInit, rVInit, oVDel, rVDel,
         oVConv, rVConv;
     IntThis oVType, rVType, oNumRemaps, rNumRemaps;
-    PtrThis oVCreate, rVCreate, oPlateGet, rPlateGet;
+    PtrThis oPlateGet, rPlateGet;
     using SetAnimFn = void (*)(void*, const char*);
     SetAnimFn oVSetAnim, rVSetAnim;
     U64This oVAnimIdx, rVAnimIdx;
@@ -1300,7 +1306,6 @@ DT_TEST(models, accelerator_vehicle_model_info,
     ok = F(c, "_ZN17CVehicleModelInfo20ConvertAnimFileIndexEv", oVConv, rVConv) && ok;
     ok = F(c, "_ZN17CVehicleModelInfo16GetAnimFileIndexEv", oVAnimIdx, rVAnimIdx) && ok;
     ok = F(c, "_ZN17CVehicleModelInfo14DeleteRwObjectEv", oVDel, rVDel) && ok;
-    ok = F(c, "_ZN17CVehicleModelInfo14CreateInstanceEv", oVCreate, rVCreate) && ok;
     ok = F(c, "_ZN17CVehicleModelInfo16SetVehicleColourEhhhh", oSetColour, rSetColour) && ok;
     ok = F(c, "_ZN17CVehicleModelInfo19ChooseVehicleColourERhS0_S0_S0_i", oChooseColour, rChooseColour) && ok;
     ok = F(c, "_ZN17CVehicleModelInfo12GetNumRemapsEv", oNumRemaps, rNumRemaps) && ok;
@@ -1347,15 +1352,12 @@ DT_TEST(models, accelerator_vehicle_model_info,
     cmp(c, vo, vr, "vehicle SetAnimFile null clears", {0});
     c.expectEq<uint64_t>(oVAnimIdx(vo.data()), rVAnimIdx(vr.data()),
                          "vehicle GetAnimFileIndex");
-    // DeleteRwObject / CreateInstance with structure+RW null-ish.
-    Bytes structure = zero(0x360);
-    put<void*>(vo, 0x90, structure.data());
-    put<void*>(vr, 0x90, structure.data());
+    // CreateInstance TIDAK diuji/diklaim: original (0x45ECD0) dan
+    // rev sama-sama deref m_pStructure dan meneruskan clump null
+    // ke RpClumpForAllAtomics tanpa cek, jadi jalur RW-null tidak
+    // terisolasi; butuh RW clump asli.
     put<void*>(vo, 0x40, nullptr);
     put<void*>(vr, 0x40, nullptr);
-    c.check(oVCreate(vo.data()) == nullptr &&
-                rVCreate(vr.data()) == nullptr,
-            "vehicle CreateInstance RW null");
     put<void*>(vo, 0x90, nullptr);
     put<void*>(vr, 0x90, nullptr);
     oVDel(vo.data());
@@ -1866,19 +1868,27 @@ DT_TEST(saveload, version_name_date,
     c.expectEq<uint32_t>(oSaved(0xDEADBEEF), rSaved(0xDEADBEEF),
                          "GetSavedVersionNumber unknown");
 
-    // MakeValidSaveName: rev reads the ORIGINAL DefaultPCSaveFileName
-    // (EXTV), writes its own ms_ValidSaveName. Seed original name
-    // (with '?' to exercise replacement), compare both valid names.
-    char* defName = c.orig<char*>("DefaultPCSaveFileName");
+    // MakeValidSaveName: rev PcSave.cpp defines its OWN
+    // DefaultPCSaveFileName, so rev reads the rev global, not the
+    // original (TERAMATI r2: '?' slots differed, plain passed).
+    // Seed BOTH sides identically (with '?' for replacement).
+    char *defNameO, *defNameR;
     char *validO, *validR;
+    ok = D(c, "DefaultPCSaveFileName", defNameO, defNameR);
     ok = D(c, "_ZN19CGenericGameStorage16ms_ValidSaveNameE", validO,
-           validR);
-    c.check(defName != nullptr && ok, "save name globals resolve");
-    if (!defName || !ok) return;
-    char savedDef[260];
-    std::memcpy(savedDef, defName, 260);
-    std::memset(defName, 0, 260);
-    std::strcpy(defName, "GT?SA?sf");
+           validR) && ok;
+    c.check(ok, "save name globals resolve");
+    if (!ok) return;
+    char savedDefO[260], savedDefR[260];
+    std::memcpy(savedDefO, defNameO, 260);
+    std::memcpy(savedDefR, defNameR, 260);
+    auto seedDefName = [&](const char* name) {
+        std::memset(defNameO, 0, 260);
+        std::memset(defNameR, 0, 260);
+        std::strcpy(defNameO, name);
+        std::strcpy(defNameR, name);
+    };
+    seedDefName("GT?SA?sf");
     for (int slot : {0, 1, 7, 8, 10}) {
         // Slot 6/7 would be cloud slots if useCloudSaves were on;
         // assumed off in the test app (BSS). 7 included on that basis.
@@ -1888,14 +1898,14 @@ DT_TEST(saveload, version_name_date,
         rMakeName(slot);
         c.expectMem(validO, validR, 260, "MakeValidSaveName");
     }
-    std::memset(defName, 0, 260);
-    std::strcpy(defName, "GTASAsf");
+    seedDefName("GTASAsf");
     std::memset(validO, 0x5A, 260);
     std::memset(validR, 0x5A, 260);
     oMakeName(0);
     rMakeName(0);
     c.expectMem(validO, validR, 260, "MakeValidSaveName plain");
-    std::memcpy(defName, savedDef, 260);
+    std::memcpy(defNameO, savedDefO, 260);
+    std::memcpy(defNameR, savedDefR, 260);
 
     // GetNameOfSavedGame: hidden array per side; compare stride and
     // first GxtChar (assumed BSS-zero / untouched by this case).
@@ -2869,9 +2879,13 @@ DT_TEST(camera, colvars_tweaks_look,
     ok = D(c, "gCamColVars", baseO, baseR) && ok;
     if (!ok) return;
 
-    using IntArgFn = void (*)(void*, int);
+    // TERAMATI: keempat SetColVars* STATIC (DWARF, no this) di
+    // original maupun rev. Adapter lama meneruskan this sebagai
+    // argumen pertama (index = byte rendah alamat buffer:
+    // 176 vs 192 di r2) -- bug adapter, bukan rev.
+    using IntArgFn = void (*)(int);
     IntArgFn oSetDataSet, rSetDataSet, oAimWeapon, rAimWeapon;
-    using TwoIntFn = void (*)(void*, int, int);
+    using TwoIntFn = void (*)(int, int);
     TwoIntFn oColPed, rColPed, oColVehicle, rColVehicle;
     using ArrPosFn = bool (*)(void*, int, int&);
     ArrPosFn oArrPos, rArrPos;
@@ -2922,32 +2936,32 @@ DT_TEST(camera, colvars_tweaks_look,
     };
     for (int set : {0, 5, 27}) {
         seedColVars(200);
-        oSetDataSet(o.data(), set);
-        rSetDataSet(r.data(), set);
+        oSetDataSet(set);
+        rSetDataSet(set);
         cmpColVars("SetCamCollisionVarDataSet");
     }
     seedColVars(5);
-    oSetDataSet(o.data(), 5);
-    rSetDataSet(r.data(), 5);
+    oSetDataSet(5);
+    rSetDataSet(5);
     cmpColVars("SetCamCollisionVarDataSet same-index early");
     for (int mode = -1; mode <= 3; ++mode)
         for (int zoom = 0; zoom <= 2; ++zoom) {
             seedColVars(200);
-            oColPed(o.data(), mode, zoom);
-            rColPed(r.data(), mode, zoom);
+            oColPed(mode, zoom);
+            rColPed(mode, zoom);
             cmpColVars("SetColVarsPed");
         }
     for (int mode = -1; mode <= 7; ++mode)
         for (int zoom = 0; zoom <= 2; ++zoom) {
             seedColVars(200);
-            oColVehicle(o.data(), mode, zoom);
-            rColVehicle(r.data(), mode, zoom);
+            oColVehicle(mode, zoom);
+            rColVehicle(mode, zoom);
             cmpColVars("SetColVarsVehicle");
         }
     for (int weapon = -1; weapon <= 5; ++weapon) {
         seedColVars(200);
-        oAimWeapon(o.data(), weapon);
-        rAimWeapon(r.data(), weapon);
+        oAimWeapon(weapon);
+        rAimWeapon(weapon);
         cmpColVars("SetColVarsAimWeapon");
     }
     for (int type = -1; type <= 7; ++type) {
@@ -2957,10 +2971,11 @@ DT_TEST(camera, colvars_tweaks_look,
         c.expectEq<int>(ro ? 1 : 0, rr ? 1 : 0, "GetArrPosForVehicleType ret");
         c.expectEq<int>(posO, posR, "GetArrPosForVehicleType pos");
     }
-    // Tweaks: init flag byte in pattern may already be set; force the
-    // table-init path by trying both pattern states via fresh buffers
-    // is not possible (flag offset unknown) — compare as-is, then
-    // apply with matching/mismatching model ids.
+    // Tweaks: m_bInitedVehicleCamTweaks +0xD78 (TERAMATI); paksa
+    // jalur inisialisasi tabel agar deterministik, lalu apply
+    // model cocok (501 = entri 0) dan tidak cocok.
+    o[0xD78] = 0;
+    r[0xD78] = 0;
     oInitTweaks(o.data());
     rInitTweaks(r.data());
     both("InitCameraVehicleTweaks");
@@ -3120,6 +3135,17 @@ DT_TEST(camera, mirror_frustum_sphere,
         return m;
     };
     Bytes o = pat(kCamSize, 211), r = pat(kCamSize, 211);
+    // CMatrix::operator= menulis ke m_pAttachMatrix (+0x40) bila
+    // non-null; buffer pola membuat DealWithMirror/
+    // CalculateDerivedValues deref pointer sampah (crash adapter).
+    // Ctor CCamera meng-nol-kan slot ini; lakukan hal sama untuk
+    // semua embedded matrix (+0x48 owner word sekalian).
+    for (size_t m : {0x970, 0x9C0, 0xA10, 0xA60, 0xAB0, 0xB00}) {
+        put<void*>(o, m + 0x40, nullptr);
+        put<void*>(r, m + 0x40, nullptr);
+        put<uint32_t>(o, m + 0x48, 0);
+        put<uint32_t>(r, m + 0x48, 0);
+    }
     auto both = [&](const char* what) { cmp(c, o, r, what, {0, 0x18}); };
     // Mirrored matrix: unit / tilted / zero normals.
     for (Vec3 n : {Vec3{0, 0, 1}, Vec3{0.6f, 0.8f, 0}, Vec3{0, 0, 0},

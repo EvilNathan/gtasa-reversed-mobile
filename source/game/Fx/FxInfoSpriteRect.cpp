@@ -41,15 +41,16 @@ void FxInfoSpriteRect_c::Load(unsigned long long file, int32) {
 }
 
 // 0x43BE14: interp time is a / d when m_timeModeParticle is
-// nonzero, else b (the division is computed either way); c
+// zero, else b (the division is computed either way); c
 // and the flag are ignored. The 4 values land in
 // RenderInfo_t::spriteRect, nothing else is touched.
 void FxInfoSpriteRect_c::GetValue(float a, float b, float,
                                   float d, uint8, void* out) {
     float values[4];
     const float ratio = a / d;
+    // fcsel eq: ratio when timeMode==0 (wave-2 fix; was inverted).
     m_interpInfo.GetVal(values,
-                        m_timeModeParticle != 0 ? ratio : b);
+                        m_timeModeParticle == 0 ? ratio : b);
     auto* info = static_cast<RenderInfo_t*>(out);
     info->spriteRect.x = values[0];
     info->spriteRect.y = values[1];

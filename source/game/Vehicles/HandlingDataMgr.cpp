@@ -115,13 +115,12 @@ void cHandlingDataMgr::ConvertDataToGameUnits(tHandlingData* pHand) {
             flatVel = static_cast<float>(
                 static_cast<double>(flatVel) - 0.01);
             if (pHand->fDragCoeff < 0.01f) {
-                // Sign as in the disassembly (fnmadd): this is
-                // negative for flatVel > 0, so with a positive
-                // engineAccel the loop exits after one step.
+                // fnmadd t, flatVel, -flatVel = flatVel - t*flatVel
+                // (TERAMATI @0x693534; sign was flipped here).
                 float t = 1.0f / (pHand->fDragCoeff * flatVel *
                                       flatVel +
                                   1.0f);
-                t = -flatVel - t * flatVel;
+                t = flatVel - t * flatVel;
                 if (t <= accelDiv6)
                     break;
             } else if (flatVel * flatVel * dragHalfMilli <=
@@ -143,7 +142,8 @@ void cHandlingDataMgr::ConvertDataToGameUnits(tHandlingData* pHand) {
     } else {
         trans.m_fMaxVelocity = flatVel * 1.2f;
         trans.m_fMaxFlatVelocity = flatVel;
-        if (static_cast<uint32>(pHand->nVehicleID - 0xA2) < 0xE)
+        // cmp #0xd, b.hs in original: 0xA2..0xAE only (0xAF excluded).
+        if (static_cast<uint32>(pHand->nVehicleID - 0xA2) < 0xD)
             trans.m_fMaxReverseVelocity = -0.05f;
         else
             trans.m_fMaxReverseVelocity =

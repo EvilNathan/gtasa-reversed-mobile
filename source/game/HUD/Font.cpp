@@ -633,7 +633,7 @@ GxtChar* CFont::GetNextSpace(GxtChar* str) {
                     return str;
                 }
             }
-            // fall through to the ASCII scan below
+            // fall through to the Japanese ASCII scan below
         } else if (UsingRussianLanguage || UsingKoreanLanguage) {
             IsJapanese = 0;
             if (!*str)
@@ -656,8 +656,9 @@ GxtChar* CFont::GetNextSpace(GxtChar* str) {
                         goto notJapanese;
                 }
                 IsJapanese = 1;
-                str = p;
-                goto asciiScan;
+                // Original restarts the Japanese scan at str
+                // (x0 unchanged), not at p (TERAMATI 0x6CECCC).
+                goto japaneseAsciiScan;
             }
         notJapanese:
             IsJapanese = 0;
@@ -672,20 +673,36 @@ GxtChar* CFont::GetNextSpace(GxtChar* str) {
             }
         }
     }
-asciiScan:
+    // Plain path (TERAMATI 0x6CEDC8, Style != 2 or no special
+    // language): stop at NUL, ' ' or '~'; tokens are NOT skipped
+    // and chars > 0x7F do not stop the scan. (Wave-2 A/B:
+    // "~r~abc def" returns offset 0, not 6.)
+    for (;;) {
+        GxtChar ch = *str;
+        if (ch == 0 || ch == ' ' || ch == '~')
+            return str;
+        str++;
+    }
+japaneseAsciiScan:
+    // Japanese ASCII fallthrough (TERAMATI 0x6CED58): a token at
+    // the current position (start, or right after a skipped
+    // token) is skipped whole; once a normal char is consumed,
+    // '~' stops the scan like ' ', NUL and chars > 0x7F.
     for (;;) {
         GxtChar ch = *str;
         if (ch == '~') {
-            // Skip the whole token, then re-examine.
-            str++;
+            str++; // past the opening '~'
+            GxtChar tc;
             do {
-                ch = *str++;
-            } while (ch != '~');
+                tc = *str++;
+            } while (tc != '~'); // ends past the closing '~'
             continue;
         }
-        if (ch == 0 || ch == ' ' || ch > 0x7F)
-            return str;
-        str++;
+        for (;;) {
+            if (ch == 0 || ch == ' ' || ch > 0x7F || ch == '~')
+                return str;
+            ch = *++str;
+        }
     }
 }
 

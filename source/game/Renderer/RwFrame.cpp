@@ -85,8 +85,11 @@ VALIDATE_OFFSET(RwFrameLayout, child, 0xB0);
 VALIDATE_OFFSET(RwFrameLayout, next, 0xB8);
 VALIDATE_OFFSET(RwFrameLayout, root, 0xC0);
 } // namespace
-static PluginRegistryStorage frameTKList = {0xC8, 0xC8, 0, 0,
-                                            nullptr, nullptr};
+// Global (unmangled) in the binary, 0x85A628: RwBinFrame.cpp
+// references it as extern "C"; a TU-static definition would leave
+// that reference to resolve against libGTASA.so at runtime.
+extern "C" PluginRegistryStorage frameTKList = {0xC8, 0xC8, 0, 0,
+                                                nullptr, nullptr};
 static int32 _rwFrameFreeListBlockSize = 50;
 static int32 _rwFrameFreeListPreallocBlocks = 1;
 alignas(8) static unsigned char frameFreeListStorage[0x38];

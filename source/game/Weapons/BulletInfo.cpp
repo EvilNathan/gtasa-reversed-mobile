@@ -122,16 +122,15 @@ void CBulletInfo::Shutdown() {}
 // 0x6FC55C.
 bool CBulletInfo::AddBullet(CEntity* owner, eWeaponType type,
                             CVector position, CVector velocity) {
-    // Quirk TERAMATI 0x6FC5A0..0x6FC5C8: the scan compares
-    // the offset AFTER the candidate slot against the array
-    // end (0x1F8), so a free slot 7 is reported as "full"
-    // exactly like eight active slots. Slot 7 is therefore
-    // never handed out; only slots 0..6 are usable.
+    // TERAMATI 0x6FC5A0..0x6FC5C8: x12 = offset+0x38 is
+    // computed before the i>7 branch, so the 0x1F8 check
+    // fires only after all 8 slots were active; a free
+    // slot 7 (x12=0x1C0) IS handed out. Wave-2 A/B:
+    // 8th AddBullet returns true on the original.
     CBulletInfo* bullet = nullptr;
     for (int32 i = 0; i < 8; i++) {
         if (!gaBulletInfo[i].m_bBulletActive) {
-            if (i != 7)
-                bullet = &gaBulletInfo[i];
+            bullet = &gaBulletInfo[i];
             break;
         }
     }

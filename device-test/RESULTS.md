@@ -5,6 +5,25 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 3 (2026-12-17 night)
+
+| Metric | Wave 2 | Wave 3 |
+|---|---:|---:|
+| Cases | 153 | 243 |
+| Pass / fail / crash / timeout | 95 / 39 / 19 / 0 | **146 / 42 / 53 / 2** |
+| Checks | 1,139,549 | 1,443,632 |
+| Failed checks | 14,483 | 13,086 |
+| Functions A/B-verified | 1,179 (6.45%) | **2,506 / 18,265 (13.72%)** |
+
+Wave 3 = residual triage (fnmsub sign pattern in FxInterp/PedAttractor,
+quaternion Get-euler sin/cos swap, collision region logic, Events
+adapter buffer overflows, camera/menu/postfx constants, Tasks type/
+offset/NaN fixes) + new adapters: RenderWare 592, Platform/World 947,
+HUD/Core 706, Library 520, Ped/Vehicle/Audio 429, Tasks +495.
+New adapters crash a lot on first contact (53 crashes, mostly
+platform/world/rw2/hud3) — that is the wave-4 triage queue; passing
+cases still raised verified by 1,327.
+
 ## Wave 2 (verified harness, 2026-12-17 evening)
 
 | Metric | Wave 1 | Wave 2 |

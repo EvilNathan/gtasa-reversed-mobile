@@ -154,9 +154,8 @@ char* CFileLoader::LoadLine(unsigned long long file) {
 // 0x4D0108. ',' and control chars become ' ' like the file
 // version (ccmp, TERAMATI disasm + device A/B); size counts
 // down per copied character and, when it runs out, one extra
-// source character is skipped and the NUL is written one byte
-// past the copied text, leaving a stale scratch byte in the
-// returned line (quirk).
+// source character is skipped (quirk); the NUL still terminates
+// the copied text exactly.
 char* CFileLoader::LoadLine(uint8** buffer, int32& size) {
     if (size < 1 || **buffer == 0)
         return nullptr;
@@ -164,7 +163,6 @@ char* CFileLoader::LoadLine(uint8** buffer, int32& size) {
     char* dst = PC_Scratch;
     int32 i = 0;
     int32 j = 0;
-    bool sizeRanOut = false;
     for (;;) {
         uint8 c = src[i];
         if (c == 0 || c == '\n') {
@@ -177,12 +175,14 @@ char* CFileLoader::LoadLine(uint8** buffer, int32& size) {
         size = oldSize - 1;
         if (oldSize < 2) {
             *buffer = src + i + 2;
-            sizeRanOut = true;
             break;
         }
         i++;
     }
-    dst[sizeRanOut ? j + 1 : j] = 0; // quirk, see above
+    // NUL lands at dst[j] even when size ran out (TERAMATI
+    // @0x4D0184 x10+1 from pre-store cursor); only the source
+    // cursor skips an extra character in that case.
+    dst[j] = 0;
     char* line = dst;
     while (static_cast<uint8>(*line - 1) < 0x20)
         line++;

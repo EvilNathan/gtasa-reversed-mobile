@@ -12,7 +12,7 @@
 // TERAMATI (read from the binary/DWARF) unless marked
 // INFERENSI / BELUM TERBUKTI.
 //
-// Task type 1218. CreateFirstSubTask makes the ped look at
+// Task type 1210 (0x4BA, device A/B r2 TERAMATI). CreateFirstSubTask makes the ped look at
 // m_pPed (IK LookAt "TaskSignalAtPed") and turn to face it
 // (subtask 920), unless m_pPed is null or the gang-anims gate
 // (fast player vehicle / streaming very busy) is closed.
@@ -59,7 +59,7 @@ public:
     ~CTaskComplexSignalAtPed() override; // 0x62E104 / D0 0x62E160
 
     CTask* Clone() const override;      // 0x63125C
-    int32 GetTaskType() const override; // 0x6312CC, returns 1218
+    int32 GetTaskType() const override; // 0x6312CC, returns 1210
     // ped argument is never read; m_pSubTask is dereferenced
     // unconditionally and its type re-queried per branch
     // (TERAMATI).

@@ -75,7 +75,7 @@ public:
 
     CTask* Clone() const override;      // 0x64D610
     int32 GetTaskType() const override; // 0x64D678, returns 210
-    // Resets the anim (flag bit 2 set, blend delta -1) and
+    // Resets the anim (flag bit 2 set, blend delta -4.0f) and
     // returns priority == 2; ped/event unused (TERAMATI).
     bool MakeAbortable(CPed* ped, int32 priority,
                        const CEvent* event) override; // 0x646C90

@@ -19,13 +19,16 @@
 //   listB into listA. A listB point is a double when its 3D
 //   distance to any current listA point (including points
 //   added earlier in the same merge) is < 1.5f; exactly 1.5
-//   is kept, and NaN distances are kept (original skips
-//   only on b.lt). Once listA's count exceeds 23 the whole
+//   is kept. NaN distances are SKIPPED as doubles: the
+//   original fcmp+b.lt is taken for unordered (NZCV=0011,
+//   LT = N!=V), which C++ `dist < 1.5f` does not reproduce
+//   (device A/B r2: 15 count diffs, all NaN-point cases).
+//   Once listA's count exceeds 23 the whole
 //   merge returns, ignoring the rest of listB. listB's count
 //   is cached and reloaded only after a point is added, not
 //   after a double is skipped — observable when listA ==
-//   listB and a NaN point keeps being appended (count grows
-//   to 24, then the > 23 check returns). Neither list's
+//   listB and a NaN point is skipped as a double of itself
+//   (count unchanged). Neither list's
 //   claimed flags are read as flags (a listB count > 24
 //   reads them as point floats) nor written.
 
@@ -85,7 +88,9 @@ void CPointList::MergeListsRemovingDoubles( // 0x667958
             // dz*dz + that, then fsqrt (TERAMATI).
             const float dist = std::sqrt(std::fma(
                 dz, dz, std::fma(dx, dx, dy * dy)));
-            if (dist < 1.5f) {
+            // !(dist >= 1.5f), not dist < 1.5f: ARM fcmp/b.lt
+            // also branches on NaN (see header comment).
+            if (!(dist >= 1.5f)) {
                 isDouble = true;
                 break;
             }

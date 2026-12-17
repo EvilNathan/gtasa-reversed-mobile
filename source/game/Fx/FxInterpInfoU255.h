@@ -20,10 +20,11 @@
 // uint16 key times time*256).
 //
 // QUIRKS preserved (TERAMATI):
-// - Interpolation sign is reversed vs FxInterpInfoFloat_c:
-//   result = prev + ratio * (prev - next), not (next - prev)
-//   (fnmsub at 0x43D3CC). A rising curve therefore falls below
-//   prev between keys. Preserved as-is.
+// - Interpolation is normal: result = prev + ratio *
+//   (next - prev). fnmsub at 0x43D3CC computes
+//   next*scale - prev (FNMSUB Sd,Sn,Sm,Sa = Sn*Sm - Sa);
+//   an earlier wave misread it as prev - next, disproven
+//   by device A/B (fx_interp_getval probe0, wave 2).
 // - Ctor zeroes only m_looped/m_times/m_keys;
 //   m_numKeys/m_numAttribs left uninitialised. Load relies on
 //   the caller presetting m_numAttribs and the m_keys array

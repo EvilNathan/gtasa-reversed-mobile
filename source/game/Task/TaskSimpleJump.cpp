@@ -276,7 +276,7 @@ bool CTaskSimpleJump::MakeAbortable(CPed* ped, int32 priority,
     (void)event;
     if (m_pAnim) {
         At<uint16>(m_pAnim, 0x46) |= 0x4;
-        At<float>(m_pAnim, 0x34) = -1.0f;
+        At<float>(m_pAnim, 0x34) = -4.0f; // 0xC0800000 (device A/B r2)
     }
     return priority == 2;
 }

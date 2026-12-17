@@ -35,14 +35,15 @@ void FxInfoRotSpeed_c::Load(unsigned long long file, int32 version) {
 }
 
 // 0x43BAF0: interp time is a / d when m_timeModeParticle is
-// nonzero, else b; the division runs either way (TERAMATI).
+// zero, else b; the division runs either way (TERAMATI).
 // c/flag are ignored and only rot[0..3] of `out` are written.
 void FxInfoRotSpeed_c::GetValue(float a, float b, float c, float d,
                                 uint8 flag, void* out) {
     (void)c;
     (void)flag;
     const float ratio = a / d;
-    const float time = m_timeModeParticle ? ratio : b;
+    // fcsel eq: ratio when timeMode==0 (wave-2 fix; was inverted).
+    const float time = m_timeModeParticle == 0 ? ratio : b;
     float values[4]; // uninitialised, as in the original
     m_interpInfo.GetVal(values, time);
     MovementInfo_t* info = static_cast<MovementInfo_t*>(out);

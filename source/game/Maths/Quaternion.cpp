@@ -102,15 +102,16 @@ void CQuaternion::Get(float* a, float* b, float* c) const {
     float angleC = std::atan2(rightY, upY);
     if (angleC < 0.0f) angleC += kTwoPi;
     *c = angleC;
-    const float cosC = std::cos(angleC), sinC = std::sin(angleC);
+    // PLT order TERAMATI: sinf(angleC) first, then cosf(angleC).
+    const float sinC = std::sin(angleC), cosC = std::cos(angleC);
 
-    float angleA = std::atan2(-atY, rightY * cosC + upY * sinC);
+    float angleA = std::atan2(-atY, rightY * sinC + upY * cosC);
     if (angleA < 0.0f) angleA += kTwoPi;
     *a = angleA;
 
-    // fnmadd/fnmsub @0x538AD8: atan2(upZ*sinC - rightZ*cosC,
-    // rightX*cosC - upX*sinC) (TERAMATI; A/B round 1).
-    float angleB = std::atan2(upZ * sinC - rightZ * cosC,
+    // atan2(rightZ*cosC + upZ*sinC, rightX*cosC - upX*sinC)
+    // (TERAMATI disasm + PLT sinf/cosf order; A/B r2 Get euler).
+    float angleB = std::atan2(rightZ * cosC + upZ * sinC,
                               rightX * cosC - upX * sinC);
     if (angleB < 0.0f) angleB += kTwoPi;
     *b = angleB;
@@ -130,10 +131,19 @@ void CQuaternion::Get(RwV3d* axis, float* angle) const {
 // 0x538B80. Original sign convention (see header): w term negated.
 void CQuaternion::Multiply(const CQuaternion& a, const CQuaternion& b) {
     // Signs fixed by device A/B 2026-12-17 (was overall sign-flipped).
-    x = (a.y * b.z - a.z * b.y) + (a.x * b.w + a.w * b.x);
-    y = (a.z * b.x - a.x * b.z) + (a.y * b.w + a.w * b.y);
-    z = (a.x * b.y - a.y * b.x) + (a.z * b.w + a.w * b.z);
-    w = a.w * b.w - (a.x * b.x + a.y * b.y + a.z * b.z);
+    // Store order TERAMATI @0x538B80: cross terms are stored first
+    // and a/b fields re-read afterwards, so this==a (or b) aliasing
+    // corrupts exactly like the original (A/B r2 Multiply alias).
+    const float cx = a.y * b.z - a.z * b.y;
+    x = cx;
+    const float cy = a.z * b.x - b.z * a.x;
+    y = cy;
+    const float cz = a.x * b.y - b.x * a.y;
+    z = cz;
+    x = cx + (a.x * b.w + b.x * a.w);
+    y = cy + (a.y * b.w + b.y * a.w);
+    z = cz + (a.z * b.w + b.z * a.w);
+    w = a.w * b.w - ((a.x * b.x + a.y * b.y) + a.z * b.z);
 }
 
 // 0x538C44. angle == 0 copies b (not a) — original behaviour.

@@ -513,7 +513,7 @@ int32* CRunningScript::GetPointerToScriptVariable(uint8) {  // 0x3F2654
     }
     default:
         PCPointer += 1;
-        return LocalSlot(this, 0);  // quirk: falls back to Locals[0]
+        return nullptr;  // TERAMATI @0x3F27F4: x8=0 fallback
     }
 }
 

@@ -53,9 +53,9 @@ void FxInterpInfo255_c::GetVal(float* values, float time) {
                 for (int32 attrib = 0; attrib < m_numAttribs; ++attrib) {
                     const float prev = m_keys[attrib][key - 1] * kValueScale;
                     const float cur = m_keys[attrib][key] * kValueScale;
-                    // Reversed slope (TERAMATI quirk, fnmsub):
-                    // moves away from cur, not toward it.
-                    values[attrib] = prev + ratio * (prev - cur);
+                    // fnmsub s3,s3,s2,s1 = cur*scale - prev
+                    // (cur - prev); fmadd adds ratio * that.
+                    values[attrib] = prev + ratio * (cur - prev);
                 }
                 return;
             }

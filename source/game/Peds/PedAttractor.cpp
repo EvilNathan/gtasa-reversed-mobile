@@ -1,5 +1,6 @@
 #include "PedAttractor.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -78,12 +79,13 @@ void DeleteTask(CTask* task) {
     reinterpret_cast<void (*)(CTask*)>(vtable[1])(task);
 }
 
-// delta - 2*delta * rand() * 2^-31 (constant at 0x70C0E0,
-// TERAMATI), i.e. uniform in (-delta, delta].
+// 2*delta * rand() * 2^-31 - delta (constant at 0x70C0E0,
+// TERAMATI fnmsub at 0x5A0080: FNMSUB Sd,Sn,Sm,Sa = Sn*Sm-Sa),
+// i.e. uniform in [-delta, delta). Wave-2 A/B: sign was flipped.
 float ComputeDelta(float delta) {
-    return delta -
-           (delta + delta) * (static_cast<float>(std::rand()) *
-                              4.656612873077393e-10f);
+    float u = static_cast<float>(std::rand()) *
+              4.656612873077393e-10f;
+    return std::fma(delta + delta, u, -delta);
 }
 
 CTask* MakeGoToTask(CPedAttractor* attractor, const CVector& pos,

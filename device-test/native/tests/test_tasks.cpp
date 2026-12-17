@@ -30,6 +30,11 @@
 //  - CTaskComplexSequence + CTaskManager containers over fake tasks,
 //    CPointList/CPedList/CFormation (statics seeded identically),
 //    CTaskCategories, CPlayerRelationshipRecorder, CCover helpers.
+//  - Wave 3 (495 more symbols, see tables at file end): generic
+//    ctor/Clone/dtor drivers for the next leaf classes,
+//    MakeAbortable subtask/event bodies, SaveValue-only
+//    Serialize, anim finish/delete callbacks, and a clean
+//    CreateNext/Control/ProcessPed subset.
 //
 // NOT tested here (needs live CPed/CVehicle/entity/anim/audio/script
 // state or the save work buffer): ProcessPed/ControlSubTask/
@@ -41,6 +46,7 @@
 #include "../framework.h"
 
 #include <initializer_list>
+#include <limits>
 
 namespace {
 
@@ -1452,8 +1458,42 @@ DT_TEST(tasks, tasks_makeabortable_forward,
                 }
             }
         }
-        // Null subtask at non-delegating priorities (and the one
-        // null-tolerant body): must not dereference it.
+        // Null subtask ONLY for bodies that gate on priority
+        // (1/2 or ==2) or null-check the subtask: the rest
+        // forward unconditionally and dereference it (r2 crash:
+        // first symbol CTaskComplex at prio -1). Indices into
+        // kMakeAbortableForward, verified from source bodies.
+        static const bool kNullSafe[] = {
+            false, // CTaskComplex (unconditional)
+            false, // KillPedOnFootMelee
+            false, // RoadRage
+            false, // UseGoggles
+            false, // Sequence
+            false, // TrackEntity
+            false, // GoToAttractor
+            false, // WalkAlongsidePed
+            false, // ArrestPed
+            false, // PolicePursuit
+            false, // FollowPedFootsteps
+            true,  // DestroyCar (prio 1/2)
+            true,  // DestroyCarArmed (prio 1/2)
+            true,  // Die (prio 1/2)
+            true,  // DieInCar (prio 1/2)
+            true,  // ObserveTrafficLightsAndAchieveHeading (1/2)
+            true,  // CrossRoadLookAndAchieveHeading (1/2)
+            true,  // HitByGunResponse (1/2)
+            true,  // ScreamInCarThenLeave (==2)
+            true,  // ShuffleSeats (==2)
+            true,  // CarSlowBeDraggedOutAndStandUp (==2)
+            true,  // GetOnBoatSeat (==2)
+            true,  // GotoDoorAndOpen (==2)
+            true,  // UseEntryExit (==2)
+            true,  // Facial (==2)
+            true,  // InvestigateDisturbance (null-checks)
+            false, // InteriorUseInfo (unconditional)
+            true,  // WaitUntilLeaderAreaCodesMatch (no subtask)
+        };
+        if (!kNullSafe[i]) continue;
         for (int prio : {-1, 0, 3}) {
             Buf ob, rb, op, rp;
             fillPat(ob.b, 0xA8, 0x42);
@@ -2787,6 +2827,48 @@ DT_TEST(tasks, tasks_lists_formation,
                 rMerge(ra.list(), ra.list(), ra.list());
                 c.expectMem(oa.b, ra.b, sizeof oa.b, "CPointList::Merge alias");
             }
+            // Deterministic threshold edges (r2 triage): exactly
+            // 1.5 kept, NaN skipped as double (ARM fcmp/b.lt is
+            // taken for unordered), alias NaN unchanged.
+            {
+                const float nan = std::numeric_limits<float>::quiet_NaN();
+                const Vec edges[][2] = {
+                    {{0, 0, 0}, {1.5f, 0, 0}},
+                    {{0, 0, 0}, {1.49f, 0, 0}},
+                    {{0, 0, 0}, {nan, 0, 0}},
+                    {{nan, 0, 0}, {5, 0, 0}},
+                    {{0, 0, 0}, {0.9f, 1.2f, 0}},
+                };
+                const char* names[] = {"Merge exact1.5", "Merge 1.49",
+                                       "Merge NaN", "Merge NaN-in-A",
+                                       "Merge 0.9/1.2"};
+                for (int e = 0; e < 5; ++e) {
+                    ListBuf oa, ra, ob, rb;
+                    auto seedEdge = [&](ListBuf& a, ListBuf& b) {
+                        fillPat(a.b, sizeof a.b, 0x21);
+                        fillPat(b.b, sizeof b.b, 0x21);
+                        put<int>(a.list(), 0, 1);
+                        put<int>(b.list(), 0, 1);
+                        std::memcpy(a.list() + 4, &edges[e][0], sizeof(Vec));
+                        std::memcpy(b.list() + 4, &edges[e][1], sizeof(Vec));
+                    };
+                    seedEdge(oa, ob);
+                    seedEdge(ra, rb);
+                    oMerge(oa.list(), oa.list(), ob.list());
+                    rMerge(ra.list(), ra.list(), rb.list());
+                    c.expectMem(oa.b, ra.b, sizeof oa.b, names[e]);
+                    c.expectMem(ob.b, rb.b, sizeof ob.b, names[e]);
+                }
+                ListBuf oa, ra;
+                fillPat(oa.b, sizeof oa.b, 0x21);
+                put<int>(oa.list(), 0, 1);
+                Vec nanPt{nan, 0, 0};
+                std::memcpy(oa.list() + 4, &nanPt, sizeof(Vec));
+                std::memcpy(ra.b, oa.b, sizeof ra.b);
+                oMerge(oa.list(), oa.list(), oa.list());
+                rMerge(ra.list(), ra.list(), ra.list());
+                c.expectMem(oa.b, ra.b, sizeof oa.b, "Merge alias NaN");
+            }
         }
     }
     // CPedList: count +0x00, members[30] +0x08, size 0xF8.
@@ -3212,4 +3294,1431 @@ DT_TEST(tasks, tasks_cover_helpers,
             *rNum = savedR;
         }
     }
+}
+
+
+// ==================================================================
+// Wave-3 expansion (r2 triage follow-up): generic drivers over
+// source-classified isolated bodies. Tables below were generated
+// from ledger/functions-arm64.csv (subsystem=Tasks, uncovered
+// symbols) cross-checked against source/game/Task/*.cpp bodies:
+//  - ctor: pure field stores, optionally RegisterReference on a
+//    null entity argument; called through a generic AAPCS slot
+//    signature (int/pointer args in x-regs, float/HFA args in
+//    s-regs, allocated independently per class of argument).
+//  - clone: `new Self(field args)` + field copies; source pointer
+//    fields zeroed (header VALIDATE_OFFSET pins), fake task pool.
+//  - dtor: CleanUpOldReference / anim-callback setters only;
+//    pointer fields zeroed, fake subtask / fake anim planted,
+//    D0 run on an object inside the fake pool.
+//  - MakeAbortable: subtask/event/ped-field bodies only (no
+//    BlendAnimation/IK/vehicle helpers); fake subtask + event.
+//  - Serialize: SaveValue-only bodies; real vtables planted,
+//    work-buffer globals seeded on both sides (rev may write
+//    through the original SaveData or its own globals).
+//  - anim callbacks: field stores on task/anim buffers.
+//  - CreateNext/Control/ProcessPed clean subset: nullptr /
+//    m_pSubTask returns and timer/flag ProcessPed bodies.
+// Excluded (stay reversed): bodies allocating route/utility
+// objects, rand() in ctor, entity-ref Serialize, IK/vehicle
+// MakeAbortable helpers, Create* helpers constructing subtasks
+// from live ped/entity state.
+namespace {
+
+struct BigBuf {
+    alignas(16) unsigned char b[0x1000];
+};
+struct TimerSeed {
+    unsigned* o = nullptr;
+    unsigned* r = nullptr;
+    unsigned so = 0, sr = 0;
+    bool ok = false;
+    explicit TimerSeed(dt::Ctx& c) {
+        ok = dataPair(c, "_ZN6CTimer22m_snTimeInMillisecondsE", o, r);
+        if (ok) { so = *o; sr = *r; *o = *r = 123456789u; }
+    }
+    ~TimerSeed() { if (ok) { *o = so; *r = sr; } }
+};
+void zeroPtrs(unsigned char* buf, unsigned mask) {
+    for (int i = 0; i < 21; ++i)
+        if (mask & (1u << i)) put<void*>(buf, i * 8, nullptr);
+}
+// Anim association callback slots (m_cb +0x50, m_pCBData +0x58)
+// hold per-library function / per-side this pointers: verify
+// changed-vs-pattern agreement, then normalise out.
+void expectAnim(dt::Ctx& c, unsigned char* oa, unsigned char* ra,
+                const unsigned char* pattern, const char* what) {
+    for (size_t off : {0x50u, 0x58u}) {
+        void* op = get<void*>(oa, off);
+        void* rp = get<void*>(ra, off);
+        void* pp = get<void*>(pattern, off);
+        c.check((op == pp) == (rp == pp), what);
+        put<void*>(oa, off, nullptr);
+        put<void*>(ra, off, nullptr);
+    }
+    c.expectMem(oa, ra, 0x100, what);
+}
+
+struct CtorCase { const char* name; const char* c1; const char* c2; const char* args; };
+struct CloneCase { const char* name; const char* sym; unsigned ptrMask; };
+struct DtorCase { const char* name; const char* d0; const char* d1; const char* d2;
+                  unsigned ptrMask; int animOff; int complex; };
+struct MaCase { const char* name; const char* sym; unsigned ptrMask; int animOff; int complex; };
+struct SerCase { const char* name; const char* sym; const char* vtable; unsigned ptrMask; };
+struct CbCase { const char* name; const char* sym; unsigned ptrMask; int animOff; };
+struct CleanCase { const char* name; const char* sym; unsigned ptrMask; int boolRet; };
+
+using CtorFn = void (*)(void*, uint64_t, uint64_t, uint64_t, uint64_t,
+                        uint64_t, float, float, float, float, float, float);
+
+void runCtor(dt::Ctx& c, const CtorCase& tc) {
+    static BigBuf sentinel;
+    const char* syms[2] = {tc.c1, tc.c2};
+    const int intVals[] = {0, 1, -1, 2, 3, 7, 100, -100, 127, 255,
+                           1000, -1000, 65535, 42, 5, 9};
+    const float floatVals[] = {0.0f, -0.0f, 1.0f, -1.0f, 0.5f, -2.25f,
+                               3.5f, 100.0f, -100.0f, 1e-5f, 6.2831855f,
+                               0.1f, 2.0f, -0.5f, 45.0f, 1e30f};
+    for (const char* sym : syms) {
+        if (!sym) continue;
+        CtorFn o, r;
+        if (!c.pair(sym, o, r)) continue;
+        for (int iter = 0; iter < 24; ++iter) {
+            uint64_t islot[5] = {};
+            float fslot[6] = {};
+            int ni = 0, nf = 0;
+            fillPat(sentinel.b, sizeof sentinel.b, 0x66);
+            std::memcpy(sentinel.b, "TaskTest", 9);
+            for (const char* a = tc.args; *a; ++a) {
+                switch (*a) {
+                case 'i': islot[ni] = static_cast<uint64_t>(static_cast<int64_t>(
+                              intVals[(iter + ni * 5) % 16])); ++ni; break;
+                case 'n': islot[ni++] = 0; break;
+                case 'p': islot[ni++] = reinterpret_cast<uint64_t>(sentinel.b); break;
+                case 's': islot[ni++] = reinterpret_cast<uint64_t>("Brain"); break;
+                case 'f': fslot[nf] = floatVals[(iter + nf * 3) % 16]; ++nf; break;
+                case 'v': for (int k = 0; k < 3; ++k) {
+                              fslot[nf] = floatVals[(iter + nf * 3) % 16];
+                              ++nf;
+                          } break;
+                case 'w': for (int k = 0; k < 2; ++k) {
+                              fslot[nf] = floatVals[(iter + nf * 3) % 16];
+                              ++nf;
+                          } break;
+                }
+            }
+            Buf ob, rb;
+            fillPat(ob.b, 0xA8, iter * 7 + 3);
+            std::memcpy(rb.b, ob.b, 0xA8);
+            o(ob.b, islot[0], islot[1], islot[2], islot[3], islot[4],
+              fslot[0], fslot[1], fslot[2], fslot[3], fslot[4], fslot[5]);
+            fillPat(sentinel.b, sizeof sentinel.b, 0x66);
+            std::memcpy(sentinel.b, "TaskTest", 9);
+            r(rb.b, islot[0], islot[1], islot[2], islot[3], islot[4],
+              fslot[0], fslot[1], fslot[2], fslot[3], fslot[4], fslot[5]);
+            expectObj(c, ob.b, rb.b, 0xA8, sym);
+        }
+    }
+}
+
+void runClone(dt::Ctx& c, const CloneCase& tc, FakePool& op, FakePool& rp) {
+    using CloneFn = void* (*)(const void*);
+    CloneFn o, r;
+    if (!c.pair(tc.sym, o, r)) return;
+    for (int iter = 0; iter < 40; ++iter) {
+        Buf src;
+        if (iter < 3) fillPat(src.b, 0xA8, iter * 0x55);
+        else fillRand(c, src.b, 0xA8);
+        zeroPtrs(src.b, tc.ptrMask);
+        src.b[0x20] = 0; // terminate any inline name[8] at +0x19
+        const int n = 8;
+        unsigned char flagInit[16];
+        for (int i = 0; i < n; ++i)
+            flagInit[i] = static_cast<unsigned char>(0x80 | ((i * 11 + iter) & 0x7F));
+        const int freeIndex = (iter % (n + 1)) - 1;
+        op.reset(0xA8, n, freeIndex, flagInit, 0x33 + iter);
+        rp.reset(0xA8, n, freeIndex, flagInit, 0x33 + iter);
+        void* oRet = o(src.b);
+        void* rRet = r(src.b);
+        int oi = op.indexOf(oRet), ri = rp.indexOf(rRet);
+        c.expectEq<int>(oi, ri, tc.sym);
+        expectPoolEq(c, op, rp, tc.sym);
+        if (oi >= 0 && ri >= 0)
+            expectObj(c, op.storage + oi * 0xA8, rp.storage + ri * 0xA8,
+                      0xA8, tc.sym);
+        else
+            c.check((oRet == nullptr) == (rRet == nullptr), tc.sym);
+    }
+}
+
+void runDtor(dt::Ctx& c, const DtorCase& tc, FakePool& op, FakePool& rp) {
+    const char* syms[3] = {tc.d0, tc.d1, tc.d2};
+    for (int which = 0; which < 3; ++which) {
+        const char* sym = syms[which];
+        if (!sym) continue;
+        VoidFn o, r;
+        if (!c.pair(sym, o, r)) continue;
+        for (int iter = 0; iter < 12; ++iter) {
+            const bool withSub = tc.complex && (iter & 1);
+            const bool withAnim = tc.animOff >= 0 && (iter & 2);
+            FakeTask sub;
+            sub.init(2222);
+            Buf oa, ra;
+            fillPat(oa.b, 0x100, 0x70 + iter);
+            std::memcpy(ra.b, oa.b, 0x100);
+            unsigned char animPat[0x100];
+            std::memcpy(animPat, oa.b, 0x100);
+            auto setup = [&](unsigned char* buf, unsigned char* anim) {
+                fillPat(buf, 0xA8, iter * 7 + 1);
+                zeroPtrs(buf, tc.ptrMask);
+                if (tc.complex)
+                    put<void*>(buf, 0x10, withSub ? sub.ptr() : nullptr);
+                if (tc.animOff >= 0)
+                    put<void*>(buf, tc.animOff,
+                               withAnim ? static_cast<void*>(anim) : nullptr);
+            };
+            if (which == 0) {
+                // Deleting destructor: object inside the fake pool.
+                unsigned char flagInit[16];
+                for (int i = 0; i < 8; ++i)
+                    flagInit[i] = static_cast<unsigned char>(0x80 | (i * 11 & 0x7F));
+                op.reset(0xA8, 8, 0, flagInit, 0x44);
+                rp.reset(0xA8, 8, 0, flagInit, 0x44);
+                unsigned char* ob = op.storage + 3 * 0xA8;
+                unsigned char* rb = rp.storage + 3 * 0xA8;
+                setup(ob, oa.b);
+                setup(rb, ra.b);
+                g_rec.reset(); o(ob); Rec orec = g_rec;
+                g_rec.reset(); r(rb);
+                expectObj(c, ob, rb, 0xA8, sym);
+                expectRecEq(c, orec, g_rec, sym);
+                expectPoolEq(c, op, rp, sym);
+            } else {
+                Buf ob, rb;
+                setup(ob.b, oa.b);
+                setup(rb.b, ra.b);
+                g_rec.reset(); o(ob.b); Rec orec = g_rec;
+                g_rec.reset(); r(rb.b);
+                expectObj(c, ob.b, rb.b, 0xA8, sym);
+                expectRecEq(c, orec, g_rec, sym);
+            }
+            if (withAnim) expectAnim(c, oa.b, ra.b, animPat, sym);
+        }
+    }
+}
+
+void runMa(dt::Ctx& c, const MaCase& tc) {
+    AbortFn o, r;
+    if (!c.pair(tc.sym, o, r)) return;
+    const int prios[] = {-1, 0, 1, 2, 3};
+    const int eventTypes[] = {9, 10, 32, 52, 58, 66, 999, 2, 3, 41, 64, 73};
+    const int subTypes[] = {202, 207, 915, 999, 1603, 912};
+    const float healths[] = {0.0f, 5.0f, 50.0f, 100.0f, -10.0f};
+    for (int iter = 0; iter < 120; ++iter) {
+        const int prio = prios[iter % 5];
+        const bool withAnim = tc.animOff >= 0 && (iter % 3) != 0;
+        const bool withEvent = (iter % 7) != 0;
+        FakeTask sub;
+        sub.init(subTypes[iter % 6], nullptr, 1, nullptr, iter & 1);
+        static BigBuf ptrSentinel;
+        auto setup = [&](Buf& buf, BigBuf& ped, Buf& anim, Buf& event) {
+            fillPat(buf.b, 0xA8, 0x30 + iter);
+            zeroPtrs(buf.b, tc.ptrMask);
+            // Non-anim/subtask pointer fields (target vehicle/ped)
+            // point at a zeroed sentinel: some bodies dereference
+            // them unguarded (e.g. PickUpBike vehicle flag).
+            for (int i = 0; i < 21; ++i)
+                if ((tc.ptrMask & (1u << i)) && i * 8 != 0x10 &&
+                    i * 8 != tc.animOff)
+                    put<void*>(buf.b, i * 8, ptrSentinel.b);
+            if (tc.complex) put<void*>(buf.b, 0x10, sub.ptr());
+            fillPat(anim.b, 0x100, 0x70 + iter);
+            put<float>(anim.b, 0x30, 0.5f);
+            put<float>(anim.b, 0x34, 0.25f);
+            put<unsigned short>(anim.b, 0x46,
+                                static_cast<unsigned short>(iter & 1 ? 0x14 : 0x04));
+            if (tc.animOff >= 0)
+                put<void*>(buf.b, tc.animOff,
+                           withAnim ? static_cast<void*>(anim.b) : nullptr);
+            std::memset(ped.b, 0, sizeof ped.b);
+            put<float>(ped.b, 0x6AC, healths[iter % 5]);
+            ped.b[0x585] = static_cast<unsigned char>(iter & 1);
+            ped.b[0x586] = static_cast<unsigned char>((iter >> 1) & 1);
+            ped.b[0x587] = static_cast<unsigned char>((iter >> 2) & 1);
+            put<int>(ped.b, 0x54C, iter % 3 == 0 ? 6 : iter % 3 == 1 ? 22 : 0);
+            put<float>(ped.b, 0x8, 10.0f);
+            put<float>(ped.b, 0xC, 20.0f);
+            put<float>(ped.b, 0x10, 30.0f);
+            fillPat(event.b, 0x100, 0x52);
+            put<void*>(event.b, 0x00, g_fakeEventVtable);
+            put<int>(event.b, 0x10, eventTypes[iter % 12]);
+            put<void*>(event.b, 0x18, sub.ptr());
+            event.b[0x0D] = static_cast<unsigned char>(iter & 1);
+            event.b[0x48] = static_cast<unsigned char>((iter >> 1) & 1);
+            put<unsigned short>(event.b, 0x0E, 0x137);
+            put<int>(event.b, 0x24, 54);
+        };
+        Buf ob, rb, oa, ra, oe, re;
+        BigBuf op, rp;
+        setup(ob, op, oa, oe);
+        setup(rb, rp, ra, re);
+        unsigned char animPat[0x100];
+        std::memcpy(animPat, oa.b, 0x100);
+        std::memset(ptrSentinel.b, 0, sizeof ptrSentinel.b);
+        g_rec.reset();
+        int oret = o(ob.b, op.b, prio, withEvent ? oe.b : nullptr);
+        Rec orec = g_rec;
+        static BigBuf sentinelCap;
+        std::memcpy(sentinelCap.b, ptrSentinel.b, sizeof sentinelCap.b);
+        std::memset(ptrSentinel.b, 0, sizeof ptrSentinel.b);
+        g_rec.reset();
+        int rret = r(rb.b, rp.b, prio, withEvent ? re.b : nullptr);
+        c.expectMem(sentinelCap.b, ptrSentinel.b, sizeof sentinelCap.b, tc.sym);
+        expectBool(c, oret, rret, tc.sym);
+        expectRecEq(c, orec, g_rec, tc.sym);
+        if (tc.animOff >= 0) {
+            c.check((get<void*>(ob.b, tc.animOff) == nullptr) ==
+                        (get<void*>(rb.b, tc.animOff) == nullptr), tc.sym);
+            put<void*>(ob.b, tc.animOff, nullptr);
+            put<void*>(rb.b, tc.animOff, nullptr);
+        }
+        c.expectMem(ob.b, rb.b, 0xA8, tc.sym);
+        c.expectMem(op.b, rp.b, sizeof op.b, tc.sym);
+        if (withAnim) expectAnim(c, oa.b, ra.b, animPat, tc.sym);
+    }
+}
+
+struct WorkBuf {
+    unsigned char** buf = nullptr;
+    unsigned* pos = nullptr;
+    unsigned* size = nullptr;
+    unsigned char* fence = nullptr;
+    unsigned char* savedBuf = nullptr;
+    unsigned savedPos = 0, savedSize = 0;
+    unsigned char savedFence = 0;
+    bool ok = false;
+    void init(dt::Ctx& c, bool origSide) {
+        auto get = [&](const char* m) -> void* {
+            return origSide ? c.origFn(m) : c.revFn(m);
+        };
+        buf = static_cast<unsigned char**>(
+            get("_ZN19CGenericGameStorage14_ms_WorkBufferE"));
+        pos = static_cast<unsigned*>(
+            get("_ZN19CGenericGameStorage16ms_WorkBufferPosE"));
+        size = static_cast<unsigned*>(
+            get("_ZN19CGenericGameStorage17ms_WorkBufferSizeE"));
+        fence = static_cast<unsigned char*>(get("UseDataFence"));
+        ok = buf && pos && size;
+        if (ok) {
+            savedBuf = *buf; savedPos = *pos; savedSize = *size;
+            if (fence) savedFence = *fence;
+        }
+    }
+    void seed(unsigned char* b, unsigned char fenceVal) {
+        if (!ok) return;
+        *buf = b; *pos = 0; *size = 0x800;
+        if (fence) *fence = fenceVal;
+    }
+    void restore() {
+        if (!ok) return;
+        *buf = savedBuf; *pos = savedPos; *size = savedSize;
+        if (fence) *fence = savedFence;
+    }
+};
+
+void runSer(dt::Ctx& c, const SerCase& tc, WorkBuf& wo, WorkBuf& wr) {
+    VoidFn o, r;
+    if (!c.pair(tc.sym, o, r)) return;
+    void* ovt = c.origFn(tc.vtable);
+    void* rvt = c.revFn(tc.vtable);
+    if (!ovt || !rvt) { c.check(false, tc.vtable); return; }
+    static unsigned char bufO[0x800], bufR[0x800], capO[0x800];
+    for (int iter = 0; iter < 16; ++iter) {
+        Buf ob, rb;
+        fillPat(ob.b, 0xA8, iter * 13 + 5);
+        zeroPtrs(ob.b, tc.ptrMask);
+        std::memcpy(rb.b, ob.b, 0xA8);
+        put<void*>(ob.b, 0, static_cast<unsigned char*>(ovt) + 0x10);
+        put<void*>(rb.b, 0, static_cast<unsigned char*>(rvt) + 0x10);
+        const unsigned char fenceVal = static_cast<unsigned char>(iter & 1);
+        fillPat(bufO, sizeof bufO, 0x91);
+        fillPat(bufR, sizeof bufR, 0x91);
+        wo.seed(bufO, fenceVal);
+        wr.seed(bufR, fenceVal);
+        o(ob.b);
+        const unsigned oPos = wo.ok ? *wo.pos : 0;
+        std::memcpy(capO, bufO, sizeof capO);
+        fillPat(bufO, sizeof bufO, 0x91);
+        fillPat(bufR, sizeof bufR, 0x91);
+        wo.seed(bufO, fenceVal);
+        wr.seed(bufR, fenceVal);
+        r(rb.b);
+        const unsigned rPosO = wo.ok ? *wo.pos : 0;
+        const unsigned rPosR = wr.ok ? *wr.pos : 0;
+        // Rev writes via original SaveData (bufO) or its own
+        // globals (bufR); compare whichever stream it used.
+        const bool revOwn = rPosR > 0;
+        c.expectEq<unsigned>(oPos, revOwn ? rPosR : rPosO, tc.sym);
+        c.expectMem(capO, revOwn ? bufR : bufO, sizeof capO, tc.sym);
+        expectObj(c, ob.b, rb.b, 0xA8, tc.sym);
+    }
+}
+
+void runCb(dt::Ctx& c, const CbCase& tc) {
+    using CbFn = void (*)(void*, void*);
+    CbFn o, r;
+    if (!c.pair(tc.sym, o, r)) return;
+    const short animIds[] = {0, 1, 0x2F, 0x37, 0x38, 0x39, 0x3A, 0x3B,
+                             0x8D, 0xE2, 0xE3, 127, 191, 255, -1, 54};
+    for (int iter = 0; iter < 32; ++iter) {
+        Buf oa, ra, ob, rb;
+        auto setup = [&](Buf& task, Buf& anim) {
+            fillPat(task.b, 0xA8, iter * 3 + 1);
+            zeroPtrs(task.b, tc.ptrMask);
+            fillPat(anim.b, 0x100, 0x70 + iter);
+            put<short>(anim.b, 0x44, animIds[iter % 16]);
+            put<float>(anim.b, 0x30, iter & 1 ? 0.5f : -0.5f);
+            put<float>(anim.b, 0x34, 0.25f);
+            if (tc.animOff >= 0)
+                // Always planted: some callbacks dereference
+                // m_pAnim unguarded (GetUp, EvasiveStep).
+                put<void*>(task.b, tc.animOff, static_cast<void*>(anim.b));
+        };
+        setup(ob, oa);
+        setup(rb, ra);
+        o(oa.b, ob.b);
+        r(ra.b, rb.b);
+        if (tc.animOff >= 0) {
+            c.check((get<void*>(ob.b, tc.animOff) == nullptr) ==
+                        (get<void*>(rb.b, tc.animOff) == nullptr), tc.sym);
+            put<void*>(ob.b, tc.animOff, nullptr);
+            put<void*>(rb.b, tc.animOff, nullptr);
+        }
+        c.expectMem(ob.b, rb.b, 0xA8, tc.sym);
+        c.expectMem(oa.b, ra.b, 0x100, tc.sym);
+    }
+}
+
+void runClean(dt::Ctx& c, const CleanCase& tc) {
+    PtrPedFn o, r;
+    if (!c.pair(tc.sym, o, r)) return;
+    for (int iter = 0; iter < 40; ++iter) {
+        FakeTask sub;
+        sub.init(912, nullptr, 1, nullptr, iter & 1);
+        auto setup = [&](Buf& buf, BigBuf& ped, BigBuf& intel,
+                         BigBuf& target) {
+            fillPat(buf.b, 0xA8, iter * 11 + 2);
+            zeroPtrs(buf.b, tc.ptrMask);
+            put<void*>(buf.b, 0x10, sub.ptr()); // m_pSubTask / first ptr field
+            std::memset(ped.b, 0, sizeof ped.b);
+            std::memset(intel.b, 0, sizeof intel.b);
+            std::memset(target.b, 0, sizeof target.b);
+            // entity slot read by InteriorUseInfo: same sentinel
+            // address on both sides; attractor entity slot +0x10
+            // stays null so no entity deref is reached.
+            static unsigned char entitySentinel[16] = {};
+            put<void*>(target.b, 0x20, entitySentinel);
+            put<void*>(ped.b, 0x538, intel.b);
+            ped.b[0x585] = static_cast<unsigned char>(iter & 1);
+            ped.b[0x4B] = static_cast<unsigned char>(iter * 7);
+            target.b[0x4B] = ped.b[0x4B];
+            // Interior/attractor info pointer fields, when the
+            // class has one at +0x18, point at the target buffer
+            // on alternating iterations.
+            if (iter & 1) {
+                put<void*>(buf.b, 0x18, target.b);
+                put<void*>(buf.b, 0x28, target.b);
+            }
+        };
+        Buf ob, rb;
+        BigBuf op, rp, oi, ri, ot, rt;
+        setup(ob, op, oi, ot);
+        setup(rb, rp, ri, rt);
+        // Per-side intelligence/target pointers inside ped/object
+        // differ; normalise the ped intelligence slot out.
+        g_rec.reset();
+        void* oret = o(ob.b, op.b);
+        Rec orec = g_rec;
+        g_rec.reset();
+        void* rret = r(rb.b, rp.b);
+        if (tc.boolRet) {
+            expectBool(c, static_cast<int>(reinterpret_cast<uintptr_t>(oret) & 0xFF),
+                       static_cast<int>(reinterpret_cast<uintptr_t>(rret) & 0xFF),
+                       tc.sym);
+        } else {
+            auto norm = [&](void* p, Buf& buf) -> int {
+                if (!p) return 0;
+                if (p == sub.ptr()) return 1;
+                if (p == buf.b) return 2;
+                return 3;
+            };
+            c.expectEq<int>(norm(oret, ob), norm(rret, rb), tc.sym);
+        }
+        expectRecEq(c, orec, g_rec, tc.sym);
+        put<void*>(ob.b, 0x18, nullptr);
+        put<void*>(rb.b, 0x18, nullptr);
+        put<void*>(ob.b, 0x28, nullptr);
+        put<void*>(rb.b, 0x28, nullptr);
+        c.expectMem(ob.b, rb.b, 0xA8, tc.sym);
+        put<void*>(op.b, 0x538, nullptr);
+        put<void*>(rp.b, 0x538, nullptr);
+        c.expectMem(op.b, rp.b, sizeof op.b, tc.sym);
+        c.expectMem(oi.b, ri.b, sizeof oi.b, tc.sym);
+    }
+}
+
+const CtorCase kCtor0[] = {
+    {"CTaskSimpleDieInCar", "_ZN19CTaskSimpleDieInCarC1E12AssocGroupId11AnimationId", "_ZN19CTaskSimpleDieInCarC2E12AssocGroupId11AnimationId", "ii"},
+    {"CTaskComplexSitDownThenIdleThenStandUp", "_ZN38CTaskComplexSitDownThenIdleThenStandUpC1Eihh", "_ZN38CTaskComplexSitDownThenIdleThenStandUpC2Eihh", "iii"},
+    {"CTaskComplexCrossRoadLookAndAchieveHeading", "_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC1Eif", "_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC2Eif", "if"},
+    {"CTaskComplexInAirAndLand", "_ZN24CTaskComplexInAirAndLandC1Ebb", "_ZN24CTaskComplexInAirAndLandC2Ebb", "ii"},
+    {"CTaskComplexBeInGroup", "_ZN21CTaskComplexBeInGroupC1Eib", "_ZN21CTaskComplexBeInGroupC2Eib", "ii"},
+    {"CTaskSimplePlayHandSignalAnim", "_ZN29CTaskSimplePlayHandSignalAnimC1E11AnimationIdfhb", "_ZN29CTaskSimplePlayHandSignalAnimC2E11AnimationIdfhb", "ifii"},
+    {"CTaskSimpleAchieveHeading", "_ZN25CTaskSimpleAchieveHeadingC1Efff", "_ZN25CTaskSimpleAchieveHeadingC2Efff", "fff"},
+    {"CTaskSimpleBeKickedOnGround", "_ZN27CTaskSimpleBeKickedOnGroundC1Ev", "_ZN27CTaskSimpleBeKickedOnGroundC2Ev", ""},
+    {"CTaskComplexKillAllThreats", "_ZN26CTaskComplexKillAllThreatsC1Ejjj", "_ZN26CTaskComplexKillAllThreatsC2Ejjj", "iii"},
+    {"CTaskSimpleDrown", "_ZN16CTaskSimpleDrownC1Ev", "_ZN16CTaskSimpleDrownC2Ev", ""},
+    {"CTaskComplexUseClosestFreeScriptedAttractor", "_ZN43CTaskComplexUseClosestFreeScriptedAttractorC1Eb", "_ZN43CTaskComplexUseClosestFreeScriptedAttractorC2Eb", "i"},
+    {"CTaskComplexWanderFlee", "_ZN22CTaskComplexWanderFleeC1Eih", "_ZN22CTaskComplexWanderFleeC2Eih", "ii"},
+    {"CTaskSimpleJump", "_ZN15CTaskSimpleJumpC1Eb", "_ZN15CTaskSimpleJumpC2Eb", "i"},
+    {"CTaskComplexJump", "_ZN16CTaskComplexJumpC1Ei", "_ZN16CTaskComplexJumpC2Ei", "i"},
+    {"CTaskSimpleBeHitWhileMoving", "_ZN27CTaskSimpleBeHitWhileMovingC1Eii", "_ZN27CTaskSimpleBeHitWhileMovingC2Eii", "ii"},
+    {"CTaskSimpleSitDown", "_ZN18CTaskSimpleSitDownC1Eh", "_ZN18CTaskSimpleSitDownC2Eh", "i"},
+    {"CTaskSimpleStandUp", "_ZN18CTaskSimpleStandUpC1Eh", "_ZN18CTaskSimpleStandUpC2Eh", "i"},
+    {"CTaskSimpleHitHead", "_ZN18CTaskSimpleHitHeadC1Ev", "_ZN18CTaskSimpleHitHeadC2Ev", ""},
+    {"CTaskSimpleFall", "_ZN15CTaskSimpleFallC1E11AnimationId12AssocGroupIdj", "_ZN15CTaskSimpleFallC2E11AnimationId12AssocGroupIdj", "iii"},
+    {"CTaskSimpleRunAnim", "_ZN18CTaskSimpleRunAnimC1E12AssocGroupId11AnimationIdfb", "_ZN18CTaskSimpleRunAnimC2E12AssocGroupId11AnimationIdfb", "iifi"},
+    {"CTaskSimpleDuck", "_ZN15CTaskSimpleDuckC1Ehts", "_ZN15CTaskSimpleDuckC2Ehts", "iii"},
+    {"CTaskSimpleIKManager", "_ZN20CTaskSimpleIKManagerC1Ev", "_ZN20CTaskSimpleIKManagerC2Ev", ""},
+    {"CTaskComplexUseSequence", "_ZN23CTaskComplexUseSequenceC1Ei", "_ZN23CTaskComplexUseSequenceC2Ei", "i"},
+    {"CTaskComplexObserveTrafficLightsAndAchieveHeading", "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingC1Eif", "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingC2Eif", "if"},
+    {"CTaskComplexWanderProstitute", "_ZN28CTaskComplexWanderProstituteC1Eihb", "_ZN28CTaskComplexWanderProstituteC2Eihb", "iii"},
+    {"CTaskComplexPlayHandSignalAnim", "_ZN30CTaskComplexPlayHandSignalAnimC1E11AnimationIdf", "_ZN30CTaskComplexPlayHandSignalAnimC2E11AnimationIdf", "if"},
+    {"CTaskComplexDieInCar", "_ZN20CTaskComplexDieInCarC1E11eWeaponType", "_ZN20CTaskComplexDieInCarC2E11eWeaponType", "i"},
+    {"CTaskComplexPolicePursuit", "_ZN25CTaskComplexPolicePursuitC1Ev", "_ZN25CTaskComplexPolicePursuitC2Ev", ""},
+    {"CTaskSimpleLand", "_ZN15CTaskSimpleLandC1E11AnimationId", "_ZN15CTaskSimpleLandC2E11AnimationId", "i"},
+    {"CTaskSimpleAnim", "_ZN15CTaskSimpleAnimC2Eb", nullptr, "i"},
+};
+const CtorCase kCtor1[] = {
+    {"CTaskComplexFallAndGetUp", "_ZN24CTaskComplexFallAndGetUpC1E11AnimationId12AssocGroupIdi", "_ZN24CTaskComplexFallAndGetUpC2E11AnimationId12AssocGroupIdi", "iii"},
+    {"CTaskComplexFallAndStayDown", "_ZN27CTaskComplexFallAndStayDownC1E11AnimationId12AssocGroupId", "_ZN27CTaskComplexFallAndStayDownC2E11AnimationId12AssocGroupId", "ii"},
+    {"CTaskSimpleSitIdle", "_ZN18CTaskSimpleSitIdleC1Eih", "_ZN18CTaskSimpleSitIdleC2Eih", "ii"},
+    {"CTaskSimpleRunTimedAnim", "_ZN23CTaskSimpleRunTimedAnimC1E12AssocGroupId11AnimationIdffib", "_ZN23CTaskSimpleRunTimedAnimC2E12AssocGroupId11AnimationIdffib", "iiffii"},
+    {"CTaskSimplePlayerOnFire", "_ZN23CTaskSimplePlayerOnFireC1Ev", "_ZN23CTaskSimplePlayerOnFireC2Ev", ""},
+    {"CTaskSimpleFacial", "_ZN17CTaskSimpleFacialC1Eii", "_ZN17CTaskSimpleFacialC2Eii", "ii"},
+    {"CTaskComplexWander", "_ZN18CTaskComplexWanderC2Eihbf", nullptr, "iiif"},
+    {"CTaskComplexUseMobilePhone", "_ZN26CTaskComplexUseMobilePhoneC1Ei", "_ZN26CTaskComplexUseMobilePhoneC2Ei", "i"},
+    {"CTaskComplexWanderGang", "_ZN22CTaskComplexWanderGangC1Eihibf", "_ZN22CTaskComplexWanderGangC2Eihibf", "iiiif"},
+    {"CTaskSimpleInAir", "_ZN16CTaskSimpleInAirC1Ebbb", "_ZN16CTaskSimpleInAirC2Ebbb", "iii"},
+    {"CTaskComplexTreatAccident", "_ZN25CTaskComplexTreatAccidentC1EP9CAccident", "_ZN25CTaskComplexTreatAccidentC2EP9CAccident", "n"},
+    {"CTaskComplexCarDriveWander", "_ZN26CTaskComplexCarDriveWanderC1EP8CVehicleif", "_ZN26CTaskComplexCarDriveWanderC2EP8CVehicleif", "nif"},
+    {"CTaskComplexWaitAtAttractor", "_ZN27CTaskComplexWaitAtAttractorC1EP13CPedAttractori", "_ZN27CTaskComplexWaitAtAttractorC2EP13CPedAttractori", "ni"},
+    {"CTaskComplexUseAttractor", "_ZN24CTaskComplexUseAttractorC1EP13CPedAttractor", "_ZN24CTaskComplexUseAttractorC2EP13CPedAttractor", "n"},
+    {"CTaskComplexUsePairedAttractor", "_ZN30CTaskComplexUsePairedAttractorC1EP13CPedAttractor", "_ZN30CTaskComplexUsePairedAttractorC2EP13CPedAttractor", "n"},
+    {"CTaskComplexUseAttractorPartner", "_ZN31CTaskComplexUseAttractorPartnerC1EbPK19CScriptedEffectPair", "_ZN31CTaskComplexUseAttractorPartnerC2EbPK19CScriptedEffectPair", "in"},
+    {"CTaskComplexEnterCarAsDriver", "_ZN28CTaskComplexEnterCarAsDriverC1EP8CVehicle", "_ZN28CTaskComplexEnterCarAsDriverC2EP8CVehicle", "n"},
+    {"CTaskUtilityLineUpPedWithCar", "_ZN28CTaskUtilityLineUpPedWithCarC1ERK7CVectoriii", "_ZN28CTaskUtilityLineUpPedWithCarC2ERK7CVectoriii", "piii"},
+    {"CTaskComplexUseWaterCannon", "_ZN26CTaskComplexUseWaterCannonC1EP5CFire", "_ZN26CTaskComplexUseWaterCannonC2EP5CFire", "n"},
+    {"CTaskComplexExtinguishFireOnFoot", "_ZN32CTaskComplexExtinguishFireOnFootC1ERK7CVector", "_ZN32CTaskComplexExtinguishFireOnFootC2ERK7CVector", "p"},
+    {"CTaskSimpleGoToPointFine", "_ZN24CTaskSimpleGoToPointFineC1Ef7CVectorfP7CEntity", "_ZN24CTaskSimpleGoToPointFineC2Ef7CVectorfP7CEntity", "fvfn"},
+    {"CTaskInteriorBeInHouse", "_ZN22CTaskInteriorBeInHouseC1EP15InteriorGroup_c", "_ZN22CTaskInteriorBeInHouseC2EP15InteriorGroup_c", "n"},
+    {"CTaskInteriorBeInOffice", "_ZN23CTaskInteriorBeInOfficeC1EP15InteriorGroup_c", "_ZN23CTaskInteriorBeInOfficeC2EP15InteriorGroup_c", "n"},
+    {"CTaskInteriorShopKeeper", "_ZN23CTaskInteriorShopKeeperC1EP15InteriorGroup_ch", "_ZN23CTaskInteriorShopKeeperC2EP15InteriorGroup_ch", "ni"},
+    {"CTaskSimpleFight", "_ZN16CTaskSimpleFightC1EP7CEntityij", "_ZN16CTaskSimpleFightC2EP7CEntityij", "nii"},
+    {"CTaskSimpleUseGun", "_ZN17CTaskSimpleUseGunC1EP7CEntity7CVectorash", "_ZN17CTaskSimpleUseGunC2EP7CEntity7CVectorash", "nviii"},
+    {"CTaskComplexKillPedOnFootArmed", "_ZN30CTaskComplexKillPedOnFootArmedC1EP4CPedjjji", "_ZN30CTaskComplexKillPedOnFootArmedC2EP4CPedjjji", "niiii"},
+    {"CTaskComplexOpenDriverDoor", "_ZN26CTaskComplexOpenDriverDoorC1EP8CVehicle", "_ZN26CTaskComplexOpenDriverDoorC2EP8CVehicle", "n"},
+    {"CTaskSimpleCarSetTempAction", "_ZN27CTaskSimpleCarSetTempActionC1EP8CVehicleii", "_ZN27CTaskSimpleCarSetTempActionC2EP8CVehicleii", "nii"},
+    {"CTaskComplexUseScriptedBrain", "_ZN28CTaskComplexUseScriptedBrainC1EPKc", "_ZN28CTaskComplexUseScriptedBrainC2EPKc", "s"},
+};
+const CtorCase kCtor2[] = {
+    {"CTaskComplexEnterCarAsPassenger", "_ZN31CTaskComplexEnterCarAsPassengerC1EP8CVehicleib", "_ZN31CTaskComplexEnterCarAsPassengerC2EP8CVehicleib", "nii"},
+    {"CTaskComplexOpenPassengerDoor", "_ZN29CTaskComplexOpenPassengerDoorC1EP8CVehiclei", "_ZN29CTaskComplexOpenPassengerDoorC2EP8CVehiclei", "ni"},
+    {"CTaskSimpleGoTo", "_ZN15CTaskSimpleGoToC2EiRK7CVectorf", nullptr, "ipf"},
+    {"CTaskSimpleGiveCPR", "_ZN18CTaskSimpleGiveCPRC1EP9CAccident", "_ZN18CTaskSimpleGiveCPRC2EP9CAccident", "n"},
+    {"CTaskSimpleCreateCarAndGetIn", "_ZN28CTaskSimpleCreateCarAndGetInC1ERK7CVectori", "_ZN28CTaskSimpleCreateCarAndGetInC2ERK7CVectori", "pi"},
+    {"CTaskInteriorSitInChair", "_ZN23CTaskInteriorSitInChairC1EiP14InteriorInfo_th", "_ZN23CTaskInteriorSitInChairC2EiP14InteriorInfo_th", "ini"},
+    {"CTaskInteriorLieInBed", "_ZN21CTaskInteriorLieInBedC1EiP14InteriorInfo_thh", "_ZN21CTaskInteriorLieInBedC2EiP14InteriorInfo_thh", "inii"},
+    {"CTaskComplexFallToDeath", "_ZN23CTaskComplexFallToDeathC1EiRK7CVectorbb", "_ZN23CTaskComplexFallToDeathC2EiRK7CVectorbb", "ipii"},
+    {"CTaskSimpleGoToPoint", "_ZN20CTaskSimpleGoToPointC1EiRK7CVectorfbb", "_ZN20CTaskSimpleGoToPointC2EiRK7CVectorfbb", "ipfii"},
+    {"CTaskInteriorSitAtDesk", "_ZN22CTaskInteriorSitAtDeskC1EiP14InteriorInfo_th", "_ZN22CTaskInteriorSitAtDeskC2EiP14InteriorInfo_th", "ini"},
+    {"CTaskSimpleSlideToCoord", "_ZN23CTaskSimpleSlideToCoordC1ERK7CVectorff", "_ZN23CTaskSimpleSlideToCoordC2ERK7CVectorff", "pff"},
+    {"CTaskComplexGoToPointAndStandStillTimed", "_ZN39CTaskComplexGoToPointAndStandStillTimedC1EiRK7CVectorffi", "_ZN39CTaskComplexGoToPointAndStandStillTimedC2EiRK7CVectorffi", "ipffi"},
+    {"CTaskComplexFleePoint", "_ZN21CTaskComplexFleePointC1ERK7CVectorbfi", "_ZN21CTaskComplexFleePointC2ERK7CVectorbfi", "pifi"},
+    {"CTaskComplexSmartFleePoint", "_ZN26CTaskComplexSmartFleePointC1ERK7CVectorbfi", "_ZN26CTaskComplexSmartFleePointC2ERK7CVectorbfi", "pifi"},
+    {"CTaskComplexGangLeader", "_ZN22CTaskComplexGangLeaderC1EP9CPedGroup", "_ZN22CTaskComplexGangLeaderC2EP9CPedGroup", "n"},
+    {"CTaskComplexGoToPointAndStandStill", "_ZN34CTaskComplexGoToPointAndStandStillC1EiRK7CVectorffbb", "_ZN34CTaskComplexGoToPointAndStandStillC2EiRK7CVectorffbb", "ipffii"},
+    {"CTaskComplexGoToPointShooting", "_ZN29CTaskComplexGoToPointShootingC1EiRK7CVectorP7CEntityS0_ff", "_ZN29CTaskComplexGoToPointShootingC2EiRK7CVectorP7CEntityS0_ff", "ipnvff"},
+    {"CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse", "_ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUseC1EP8CVehicleiRK7CVectori", "_ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUseC2EP8CVehicleiRK7CVectori", "nipi"},
+    {"CTaskComplexGoToAttractor", "_ZN25CTaskComplexGoToAttractorC1EP13CPedAttractorRK7CVectorffii", "_ZN25CTaskComplexGoToAttractorC2EP13CPedAttractorRK7CVectorffii", "npffii"},
+    {"CTaskComplexWalkRoundFire", "_ZN25CTaskComplexWalkRoundFireC1EiRK7CVectorfS2_", "_ZN25CTaskComplexWalkRoundFireC2EiRK7CVectorfS2_", "ipfp"},
+    {"CTaskInteriorGoToInfo", "_ZN21CTaskInteriorGoToInfoC1EP14InteriorInfo_tP10Interior_ch", "_ZN21CTaskInteriorGoToInfoC2EP14InteriorInfo_tP10Interior_ch", "nni"},
+    {"CTaskInteriorUseInfo", "_ZN20CTaskInteriorUseInfoC1EP14InteriorInfo_tP10Interior_cih", "_ZN20CTaskInteriorUseInfoC2EP14InteriorInfo_tP10Interior_cih", "nnii"},
+    {"CTaskComplexPartnerShove", "_ZN24CTaskComplexPartnerShoveC1EPcP4CPedhfi7CVector", "_ZN24CTaskComplexPartnerShoveC2EPcP4CPedhfi7CVector", "snifiv"},
+    {"CTaskComplexPartnerDeal", "_ZN23CTaskComplexPartnerDealC1EPcP4CPedhf7CVector", "_ZN23CTaskComplexPartnerDealC2EPcP4CPedhf7CVector", "snifv"},
+    {"CTaskComplexPartnerGreet", "_ZN24CTaskComplexPartnerGreetC1EPcP4CPedhfi7CVector", "_ZN24CTaskComplexPartnerGreetC2EPcP4CPedhfi7CVector", "snifiv"},
+    {"CTaskComplexUseSwatRope", "_ZN23CTaskComplexUseSwatRopeC1Ei", "_ZN23CTaskComplexUseSwatRopeC2Ei", "i"},
+    {"CTaskComplexPresentIDToCop", "_ZN26CTaskComplexPresentIDToCopC1EP4CPed", "_ZN26CTaskComplexPresentIDToCopC2EP4CPed", "n"},
+    {"CTaskSimpleKillPedWithCar", "_ZN25CTaskSimpleKillPedWithCarC1EP8CVehiclef", "_ZN25CTaskSimpleKillPedWithCarC2EP8CVehiclef", "nf"},
+    {"CTaskSimpleHurtPedWithCar", "_ZN25CTaskSimpleHurtPedWithCarC1EP8CVehiclef", "_ZN25CTaskSimpleHurtPedWithCarC2EP8CVehiclef", "nf"},
+    {"CTaskComplexHitPedWithCar", "_ZN25CTaskComplexHitPedWithCarC1EP8CVehiclef", "_ZN25CTaskComplexHitPedWithCarC2EP8CVehiclef", "nf"},
+};
+const CloneCase kClone0[] = {
+    {"CTaskSimpleHitHead", "_ZNK18CTaskSimpleHitHead5CloneEv", 0xau},
+    {"CTaskComplexUseScriptedBrain", "_ZNK28CTaskComplexUseScriptedBrain5CloneEv", 0x26u},
+    {"CTaskComplexUseClosestFreeScriptedAttractor", "_ZNK43CTaskComplexUseClosestFreeScriptedAttractor5CloneEv", 0x6u},
+    {"CTaskComplexTreatAccident", "_ZNK25CTaskComplexTreatAccident5CloneEv", 0xeu},
+    {"CTaskSimpleSitDown", "_ZNK18CTaskSimpleSitDown5CloneEv", 0xau},
+    {"CTaskSimpleStandUp", "_ZNK18CTaskSimpleStandUp5CloneEv", 0xau},
+    {"CTaskSimpleEvasiveStep", "_ZNK22CTaskSimpleEvasiveStep5CloneEv", 0x16u},
+    {"CTaskComplexUseMobilePhone", "_ZNK26CTaskComplexUseMobilePhone5CloneEv", 0x6u},
+    {"CTaskComplexRoadRage", "_ZNK20CTaskComplexRoadRage5CloneEv", 0xeu},
+    {"CTaskComplexProstituteSolicit", "_ZNK29CTaskComplexProstituteSolicit5CloneEv", 0xeu},
+    {"CTaskComplexLeaveCarAsPassengerWait", "_ZNK35CTaskComplexLeaveCarAsPassengerWait5CloneEv", 0xeu},
+    {"CTaskComplexEnterBoatAsDriver", "_ZNK29CTaskComplexEnterBoatAsDriver5CloneEv", 0xeu},
+    {"CTaskComplexStealCar", "_ZNK20CTaskComplexStealCar5CloneEv", 0x4eu},
+    {"CTaskComplexShuffleSeats", "_ZNK24CTaskComplexShuffleSeats5CloneEv", 0x8eu},
+    {"CTaskComplexGetOnBoatSeat", "_ZNK25CTaskComplexGetOnBoatSeat5CloneEv", 0xeu},
+    {"CTaskInteriorBeInHouse", "_ZNK22CTaskInteriorBeInHouse5CloneEv", 0x3eu},
+    {"CTaskInteriorBeInOffice", "_ZNK23CTaskInteriorBeInOffice5CloneEv", 0x3eu},
+    {"CTaskComplexKillPedOnFootMelee", "_ZNK30CTaskComplexKillPedOnFootMelee5CloneEv", 0xeu},
+    {"CTaskSimpleDrown", "_ZNK16CTaskSimpleDrown5CloneEv", 0x4au},
+    {"CTaskSimpleWaitUntilPedIsInCar", "_ZNK30CTaskSimpleWaitUntilPedIsInCar5CloneEv", 0x6u},
+    {"CTaskSimpleFacial", "_ZNK17CTaskSimpleFacial5CloneEv", 0x2u},
+    {"CTaskComplexObserveTrafficLightsAndAchieveHeading", "_ZNK49CTaskComplexObserveTrafficLightsAndAchieveHeading5CloneEv", 0x6u},
+    {"CTaskSimplePlayerOnFire", "_ZNK23CTaskSimplePlayerOnFire5CloneEv", 0x2u},
+    {"CTaskSimpleLand", "_ZNK15CTaskSimpleLand5CloneEv", 0x6u},
+    {"CTaskSimpleBeHitWhileMoving", "_ZNK27CTaskSimpleBeHitWhileMoving5CloneEv", 0x12u},
+    {"CTaskComplexDieInCar", "_ZNK20CTaskComplexDieInCar5CloneEv", 0x6u},
+    {"CTaskComplexUseEffect", "_ZNK21CTaskComplexUseEffect5CloneEv", 0x7eu},
+    {"CTaskComplexInvestigateDeadPed", "_ZNK30CTaskComplexInvestigateDeadPed5CloneEv", 0xeu},
+    {"CTaskComplexFallAndStayDown", "_ZNK27CTaskComplexFallAndStayDown5CloneEv", 0x6u},
+    {"CTaskComplexDestroyCarMelee", "_ZNK27CTaskComplexDestroyCarMelee5CloneEv", 0x16u},
+    {"CTaskComplexPresentIDToCop", "_ZNK26CTaskComplexPresentIDToCop5CloneEv", 0xeu},
+    {"CTaskComplexArrestPed", "_ZNK21CTaskComplexArrestPed5CloneEv", 0x96u},
+    {"CTaskComplexBeInGroup", "_ZNK21CTaskComplexBeInGroup5CloneEv", 0xb6u},
+    {"CTaskComplexPlayHandSignalAnim", "_ZNK30CTaskComplexPlayHandSignalAnim5CloneEv", 0x6u},
+    {"CTaskSimpleBeKickedOnGround", "_ZNK27CTaskSimpleBeKickedOnGround5CloneEv", 0xau},
+};
+const CloneCase kClone1[] = {
+    {"CTaskSimpleSitIdle", "_ZNK18CTaskSimpleSitIdle5CloneEv", 0xau},
+    {"CTaskSimpleGiveCPR", "_ZNK18CTaskSimpleGiveCPR5CloneEv", 0x1au},
+    {"CTaskSimpleSetPedAsAutoDriver", "_ZNK29CTaskSimpleSetPedAsAutoDriver5CloneEv", 0x6u},
+    {"CTaskComplexGoToBoatSteeringWheel", "_ZNK33CTaskComplexGoToBoatSteeringWheel5CloneEv", 0x26u},
+    {"CTaskComplexEvasiveStep", "_ZNK23CTaskComplexEvasiveStep5CloneEv", 0x26u},
+    {"CTaskComplexEvasiveCower", "_ZNK24CTaskComplexEvasiveCower5CloneEv", 0x26u},
+    {"CTaskSimpleWaitUntilAreaCodesMatch", "_ZNK34CTaskSimpleWaitUntilAreaCodesMatch5CloneEv", 0x22u},
+    {"CTaskComplexCrossRoadLookAndAchieveHeading", "_ZNK42CTaskComplexCrossRoadLookAndAchieveHeading5CloneEv", 0x6u},
+    {"CTaskComplexPassObject", "_ZNK22CTaskComplexPassObject5CloneEv", 0x10eu},
+    {"CTaskComplexGangLeader", "_ZNK22CTaskComplexGangLeader5CloneEv", 0xeu},
+    {"CTaskComplexInvestigateDisturbance", "_ZNK34CTaskComplexInvestigateDisturbance5CloneEv", 0x26u},
+    {"CTaskComplexScreamInCarThenLeave", "_ZNK32CTaskComplexScreamInCarThenLeave5CloneEv", 0xeu},
+    {"CTaskComplexLeaveBoat", "_ZNK21CTaskComplexLeaveBoat5CloneEv", 0xeu},
+    {"CTaskSimpleThrowProjectile", "_ZNK26CTaskSimpleThrowProjectile5CloneEv", 0x1au},
+    {"CTaskComplexCarSlowBeDraggedOutAndStandUp", "_ZNK41CTaskComplexCarSlowBeDraggedOutAndStandUp5CloneEv", 0xeu},
+    {"CTaskSimpleThrowControl", "_ZNK23CTaskSimpleThrowControl5CloneEv", 0xau},
+    {"CTaskComplexFallAndGetUp", "_ZNK24CTaskComplexFallAndGetUp5CloneEv", 0x6u},
+    {"CTaskComplexAvoidEntity", "_ZNK23CTaskComplexAvoidEntity5CloneEv", 0xeu},
+    {"CTaskComplexDragPedFromCar", "_ZNK26CTaskComplexDragPedFromCar5CloneEv", 0x4a0eu},
+    {"CTaskComplexKillPedFromBoat", "_ZNK27CTaskComplexKillPedFromBoat5CloneEv", 0xeu},
+    {"CTaskComplexUseAttractor", "_ZNK24CTaskComplexUseAttractor5CloneEv", 0xeu},
+    {"CTaskSimpleWaitUntilPedIsOutCar", "_ZNK31CTaskSimpleWaitUntilPedIsOutCar5CloneEv", 0x6u},
+    {"CTaskSimpleFall", "_ZNK15CTaskSimpleFall5CloneEv", 0x12u},
+    {"CTaskComplexWanderFlee", "_ZNK22CTaskComplexWanderFlee5CloneEv", 0x6u},
+    {"CTaskComplexMedicTreatInjuredPed", "_ZNK32CTaskComplexMedicTreatInjuredPed5CloneEv", 0x5eu},
+    {"CTaskSimpleCarWaitToSlowDown", "_ZNK28CTaskSimpleCarWaitToSlowDown5CloneEv", 0x6u},
+    {"CTaskSimpleCreateCarAndGetIn", "_ZNK28CTaskSimpleCreateCarAndGetIn5CloneEv", 0x12u},
+    {"CTaskSimpleSwim", "_ZNK15CTaskSimpleSwim5CloneEv", 0xc222u},
+    {"CTaskSimpleArrestPed", "_ZNK20CTaskSimpleArrestPed5CloneEv", 0x16u},
+    {"CTaskSimpleDieInCar", "_ZNK19CTaskSimpleDieInCar5CloneEv", 0x4au},
+    {"CTaskComplexUsePairedAttractor", "_ZNK30CTaskComplexUsePairedAttractor5CloneEv", 0x5eu},
+    {"CTaskGoToVehicleAndLean", "_ZNK23CTaskGoToVehicleAndLean5CloneEv", 0xeu},
+    {"CTaskInteriorSitInChair", "_ZNK23CTaskInteriorSitInChair5CloneEv", 0x6au},
+    {"CTaskInteriorSitAtDesk", "_ZNK22CTaskInteriorSitAtDesk5CloneEv", 0x6au},
+    {"CTaskSimplePickUpBike", "_ZNK21CTaskSimplePickUpBike5CloneEv", 0x5au},
+};
+const DtorCase kDtor0[] = {
+    {"CTaskSimple", "_ZN11CTaskSimpleD0Ev", nullptr, nullptr, 0x2u, -1, 0},
+    {"CTaskComplexTreatAccident", "_ZN25CTaskComplexTreatAccidentD0Ev", "_ZN25CTaskComplexTreatAccidentD1Ev", "_ZN25CTaskComplexTreatAccidentD2Ev", 0xeu, -1, 1},
+    {"CTaskComplexFallAndGetUp", "_ZN24CTaskComplexFallAndGetUpD0Ev", "_ZN24CTaskComplexFallAndGetUpD1Ev", "_ZN24CTaskComplexFallAndGetUpD2Ev", 0x6u, -1, 1},
+    {"CTaskComplexFallAndStayDown", "_ZN27CTaskComplexFallAndStayDownD0Ev", "_ZN27CTaskComplexFallAndStayDownD1Ev", "_ZN27CTaskComplexFallAndStayDownD2Ev", 0x6u, -1, 1},
+    {"CTaskSimpleDieInCar", "_ZN19CTaskSimpleDieInCarD0Ev", "_ZN19CTaskSimpleDieInCarD1Ev", "_ZN19CTaskSimpleDieInCarD2Ev", 0x4au, 48, 0},
+    {"CTaskComplexDie", "_ZN15CTaskComplexDieD0Ev", "_ZN15CTaskComplexDieD1Ev", "_ZN15CTaskComplexDieD2Ev", 0x6u, -1, 1},
+    {"CTaskSimpleSitIdle", "_ZN18CTaskSimpleSitIdleD0Ev", "_ZN18CTaskSimpleSitIdleD1Ev", "_ZN18CTaskSimpleSitIdleD2Ev", 0xau, 24, 0},
+    {"CTaskComplexObserveTrafficLightsAndAchieveHeading", "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingD0Ev", "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingD1Ev", "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingD2Ev", 0x6u, -1, 1},
+    {"CTaskComplexInAirAndLand", "_ZN24CTaskComplexInAirAndLandD0Ev", "_ZN24CTaskComplexInAirAndLandD1Ev", "_ZN24CTaskComplexInAirAndLandD2Ev", 0x6u, -1, 1},
+    {"CTaskComplexBeInGroup", "_ZN21CTaskComplexBeInGroupD0Ev", "_ZN21CTaskComplexBeInGroupD1Ev", "_ZN21CTaskComplexBeInGroupD2Ev", 0xb6u, -1, 1},
+    {"CTaskComplexFallToDeath", "_ZN23CTaskComplexFallToDeathD0Ev", "_ZN23CTaskComplexFallToDeathD1Ev", "_ZN23CTaskComplexFallToDeathD2Ev", 0x6u, -1, 1},
+    {"CTaskComplexWalkRoundFire", "_ZN25CTaskComplexWalkRoundFireD0Ev", "_ZN25CTaskComplexWalkRoundFireD1Ev", "_ZN25CTaskComplexWalkRoundFireD2Ev", 0x6u, -1, 1},
+    {"CTaskComplexEnterCarAsPassenger", "_ZN31CTaskComplexEnterCarAsPassengerD0Ev", "_ZN31CTaskComplexEnterCarAsPassengerD1Ev", "_ZN31CTaskComplexEnterCarAsPassengerD2Ev", 0xa0eu, -1, 1},
+    {"CTaskComplexOpenPassengerDoor", "_ZN29CTaskComplexOpenPassengerDoorD0Ev", "_ZN29CTaskComplexOpenPassengerDoorD1Ev", "_ZN29CTaskComplexOpenPassengerDoorD2Ev", 0xa0eu, -1, 1},
+    {"CTaskSimpleStandStill", "_ZN21CTaskSimpleStandStillD0Ev", nullptr, nullptr, 0x2u, -1, 0},
+};
+const DtorCase kDtor1[] = {
+    {"CTaskSimpleDuckToggle", "_ZN21CTaskSimpleDuckToggleD0Ev", nullptr, nullptr, 0x2u, -1, 0},
+    {"CTaskComplexDieInCar", "_ZN20CTaskComplexDieInCarD0Ev", "_ZN20CTaskComplexDieInCarD1Ev", "_ZN20CTaskComplexDieInCarD2Ev", 0x6u, -1, 1},
+    {"CTaskSimpleTired", "_ZN16CTaskSimpleTiredD0Ev", nullptr, nullptr, 0x12u, 32, 0},
+    {"CTaskComplexObserveTrafficLights", "_ZN32CTaskComplexObserveTrafficLightsD0Ev", nullptr, nullptr, 0x6u, -1, 1},
+    {"CTaskComplexOnFire", "_ZN18CTaskComplexOnFireD0Ev", nullptr, nullptr, 0x6u, -1, 1},
+    {"CTaskComplexInWater", "_ZN19CTaskComplexInWaterD0Ev", nullptr, nullptr, 0x6u, -1, 1},
+    {"CTaskComplexOpenDriverDoor", "_ZN26CTaskComplexOpenDriverDoorD0Ev", "_ZN26CTaskComplexOpenDriverDoorD1Ev", "_ZN26CTaskComplexOpenDriverDoorD2Ev", 0xa0eu, -1, 1},
+    {"CTaskComplexEnterCarAsDriver", "_ZN28CTaskComplexEnterCarAsDriverD0Ev", "_ZN28CTaskComplexEnterCarAsDriverD1Ev", "_ZN28CTaskComplexEnterCarAsDriverD2Ev", 0xa0eu, -1, 1},
+    {"CTaskComplexEnterAnyCarAsDriver", "_ZN31CTaskComplexEnterAnyCarAsDriverD0Ev", nullptr, nullptr, 0x6u, -1, 1},
+    {"CTaskUtilityLineUpPedWithCar", nullptr, "_ZN28CTaskUtilityLineUpPedWithCarD1Ev", "_ZN28CTaskUtilityLineUpPedWithCarD2Ev", 0x0u, -1, 0},
+    {"CTaskSimpleDoHandSignal", "_ZN23CTaskSimpleDoHandSignalD0Ev", nullptr, nullptr, 0x2u, -1, 0},
+    {"CTaskInteriorBeInOffice", "_ZN23CTaskInteriorBeInOfficeD0Ev", "_ZN23CTaskInteriorBeInOfficeD1Ev", "_ZN23CTaskInteriorBeInOfficeD2Ev", 0x3eu, -1, 1},
+    {"CTaskComplexGetUpAndStandStill", "_ZN30CTaskComplexGetUpAndStandStillD0Ev", nullptr, nullptr, 0x6u, -1, 1},
+    {"CTaskComplexJump", "_ZN16CTaskComplexJumpD0Ev", "_ZN16CTaskComplexJumpD1Ev", "_ZN16CTaskComplexJumpD2Ev", 0x6u, -1, 1},
+    {"CTaskSimplePlayerOnFoot", "_ZN23CTaskSimplePlayerOnFootD0Ev", "_ZN23CTaskSimplePlayerOnFootD1Ev", "_ZN23CTaskSimplePlayerOnFootD2Ev", 0x122u, -1, 0},
+};
+const DtorCase kDtor2[] = {
+    {"CTaskComplexPartnerGreet", "_ZN24CTaskComplexPartnerGreetD0Ev", "_ZN24CTaskComplexPartnerGreetD1Ev", "_ZN24CTaskComplexPartnerGreetD2Ev", 0x206u, -1, 1},
+    {"CTaskComplexPartnerShove", "_ZN24CTaskComplexPartnerShoveD0Ev", "_ZN24CTaskComplexPartnerShoveD1Ev", "_ZN24CTaskComplexPartnerShoveD2Ev", 0x206u, -1, 1},
+    {"CTaskComplexPartnerDeal", "_ZN23CTaskComplexPartnerDealD0Ev", "_ZN23CTaskComplexPartnerDealD1Ev", "_ZN23CTaskComplexPartnerDealD2Ev", 0x206u, -1, 1},
+    {"CTaskInteriorShopKeeper", "_ZN23CTaskInteriorShopKeeperD0Ev", "_ZN23CTaskInteriorShopKeeperD1Ev", "_ZN23CTaskInteriorShopKeeperD2Ev", 0xd6u, -1, 1},
+    {"CTaskInteriorUseInfo", "_ZN20CTaskInteriorUseInfoD0Ev", "_ZN20CTaskInteriorUseInfoD1Ev", "_ZN20CTaskInteriorUseInfoD2Ev", 0x1eu, -1, 1},
+    {"CTaskSimpleGiveCPR", "_ZN18CTaskSimpleGiveCPRD0Ev", "_ZN18CTaskSimpleGiveCPRD1Ev", "_ZN18CTaskSimpleGiveCPRD2Ev", 0x1au, 32, 0},
+    {"CTaskSimpleDie", "_ZN14CTaskSimpleDieD0Ev", "_ZN14CTaskSimpleDieD1Ev", "_ZN14CTaskSimpleDieD2Ev", 0x4au, 48, 0},
+    {"CTaskSimpleGetUp", "_ZN16CTaskSimpleGetUpD0Ev", nullptr, nullptr, 0xau, 24, 0},
+    {"CTaskSimpleLand", "_ZN15CTaskSimpleLandD0Ev", "_ZN15CTaskSimpleLandD1Ev", "_ZN15CTaskSimpleLandD2Ev", 0x6u, 16, 0},
+    {"CTaskSimpleFall", "_ZN15CTaskSimpleFallD0Ev", "_ZN15CTaskSimpleFallD1Ev", "_ZN15CTaskSimpleFallD2Ev", 0x12u, 32, 0},
+    {"CTaskSimpleShakeFist", "_ZN20CTaskSimpleShakeFistD0Ev", nullptr, nullptr, 0xau, 24, 0},
+    {"CTaskComplexBeInCouple", "_ZN22CTaskComplexBeInCoupleD0Ev", "_ZN22CTaskComplexBeInCoupleD1Ev", "_ZN22CTaskComplexBeInCoupleD2Ev", 0x56u, -1, 1},
+    {"CTaskComplexGotoDoorAndOpen", "_ZN27CTaskComplexGotoDoorAndOpenD0Ev", "_ZN27CTaskComplexGotoDoorAndOpenD1Ev", "_ZN27CTaskComplexGotoDoorAndOpenD2Ev", 0xeu, -1, 1},
+    {"CTaskComplexPassObject", "_ZN22CTaskComplexPassObjectD0Ev", "_ZN22CTaskComplexPassObjectD1Ev", "_ZN22CTaskComplexPassObjectD2Ev", 0x10eu, -1, 1},
+    {"CTaskComplexWaitForPed", "_ZN22CTaskComplexWaitForPedD0Ev", "_ZN22CTaskComplexWaitForPedD1Ev", "_ZN22CTaskComplexWaitForPedD2Ev", 0xeu, -1, 1},
+};
+const MaCase kMa0[] = {
+    {"CTaskComplexWalkRoundBuildingAttempt", "_ZN36CTaskComplexWalkRoundBuildingAttempt13MakeAbortableEP4CPediPK6CEvent", 0x41eu, -1, 1},
+    {"CTaskComplexFleePoint", "_ZN21CTaskComplexFleePoint13MakeAbortableEP4CPediPK6CEvent", 0x6u, -1, 1},
+    {"CTaskComplexSmartFleePoint", "_ZN26CTaskComplexSmartFleePoint13MakeAbortableEP4CPediPK6CEvent", 0x6u, -1, 1},
+    {"CTaskComplexProstituteSolicit", "_ZN29CTaskComplexProstituteSolicit13MakeAbortableEP4CPediPK6CEvent", 0xeu, -1, 1},
+    {"CTaskComplexGangLeader", "_ZN22CTaskComplexGangLeader13MakeAbortableEP4CPediPK6CEvent", 0xeu, -1, 1},
+    {"CTaskComplexSitDownThenIdleThenStandUp", "_ZN38CTaskComplexSitDownThenIdleThenStandUp13MakeAbortableEP4CPediPK6CEvent", 0x6u, -1, 1},
+    {"CTaskSimpleStandStill", "_ZN21CTaskSimpleStandStill13MakeAbortableEP4CPediPK6CEvent", 0x2u, -1, 0},
+    {"CTaskComplexGangFollower", "_ZN24CTaskComplexGangFollower13MakeAbortableEP4CPediPK6CEvent", 0x1eu, -1, 1},
+    {"CTaskSimplePickUpBike", "_ZN21CTaskSimplePickUpBike13MakeAbortableEP4CPediPK6CEvent", 0x5au, 24, 0},
+    {"CTaskComplexReactToAttack", "_ZN25CTaskComplexReactToAttack13MakeAbortableEP4CPediPK6CEvent", 0x16u, -1, 1},
+    {"CTaskSimpleCarWaitToSlowDown", "_ZN28CTaskSimpleCarWaitToSlowDown13MakeAbortableEP4CPediPK6CEvent", 0x6u, -1, 0},
+    {"CTaskSimpleEvasiveStep", "_ZN22CTaskSimpleEvasiveStep13MakeAbortableEP4CPediPK6CEvent", 0x16u, 32, 0},
+    {"CTaskComplexGoToCarDoorAndStandStill", "_ZN36CTaskComplexGoToCarDoorAndStandStill13MakeAbortableEP4CPediPK6CEvent", 0x100eu, -1, 1},
+    {"CTaskComplexFallAndStayDown", "_ZN27CTaskComplexFallAndStayDown13MakeAbortableEP4CPediPK6CEvent", 0x6u, -1, 1},
+    {"CTaskSimpleShakeFist", "_ZN20CTaskSimpleShakeFist13MakeAbortableEP4CPediPK6CEvent", 0xau, 24, 0},
+    {"CTaskInteriorSitAtDesk", "_ZN22CTaskInteriorSitAtDesk13MakeAbortableEP4CPediPK6CEvent", 0x6au, 40, 0},
+    {"CTaskSimpleClimb", "_ZN16CTaskSimpleClimb13MakeAbortableEP4CPediPK6CEvent", 0x142u, 64, 0},
+    {"CTaskLeanOnVehicle", "_ZN18CTaskLeanOnVehicle13MakeAbortableEP4CPediPK6CEvent", 0x36u, 32, 0},
+    {"CTaskSimpleLand", "_ZN15CTaskSimpleLand13MakeAbortableEP4CPediPK6CEvent", 0x6u, 16, 0},
+    {"CTaskInteriorLieInBed", "_ZN21CTaskInteriorLieInBed13MakeAbortableEP4CPediPK6CEvent", 0x6au, 40, 0},
+};
+const MaCase kMa1[] = {
+    {"CTaskSimpleBeKickedOnGround", "_ZN27CTaskSimpleBeKickedOnGround13MakeAbortableEP4CPediPK6CEvent", 0xau, 24, 0},
+    {"CTaskSimpleBeHitWhileMoving", "_ZN27CTaskSimpleBeHitWhileMoving13MakeAbortableEP4CPediPK6CEvent", 0x12u, 32, 0},
+    {"CTaskSimpleHitHead", "_ZN18CTaskSimpleHitHead13MakeAbortableEP4CPediPK6CEvent", 0xau, 24, 0},
+    {"CTaskComplexFallAndGetUp", "_ZN24CTaskComplexFallAndGetUp13MakeAbortableEP4CPediPK6CEvent", 0x6u, -1, 1},
+    {"CTaskComplexKillPedOnFootArmed", "_ZN30CTaskComplexKillPedOnFootArmed13MakeAbortableEP4CPediPK6CEvent", 0xeu, -1, 1},
+    {"CTaskComplexSunbathe", "_ZN20CTaskComplexSunbathe13MakeAbortableEP4CPediPK6CEvent", 0x2c6u, -1, 1},
+    {"CTaskSimpleSitDown", "_ZN18CTaskSimpleSitDown13MakeAbortableEP4CPediPK6CEvent", 0xau, 24, 0},
+    {"CTaskSimpleStandUp", "_ZN18CTaskSimpleStandUp13MakeAbortableEP4CPediPK6CEvent", 0xau, 24, 0},
+    {"CTaskSimpleBeHit", "_ZN16CTaskSimpleBeHit13MakeAbortableEP4CPediPK6CEvent", 0x46u, 48, 0},
+    {"CTaskComplexUseScriptedBrain", "_ZN28CTaskComplexUseScriptedBrain13MakeAbortableEP4CPediPK6CEvent", 0x26u, -1, 1},
+    {"CTaskComplexJump", "_ZN16CTaskComplexJump13MakeAbortableEP4CPediPK6CEvent", 0x6u, -1, 1},
+    {"CTaskSimpleCarJumpOut", "_ZN21CTaskSimpleCarJumpOut13MakeAbortableEP4CPediPK6CEvent", 0x9au, 24, 0},
+    {"CTaskSimpleChoking", "_ZN18CTaskSimpleChoking13MakeAbortableEP4CPediPK6CEvent", 0xeu, 24, 0},
+    {"CTaskSimpleInAir", "_ZN16CTaskSimpleInAir13MakeAbortableEP4CPediPK6CEvent", 0x222u, 40, 0},
+    {"CTaskSimpleEvasiveDive", "_ZN22CTaskSimpleEvasiveDive13MakeAbortableEP4CPediPK6CEvent", 0x16u, 32, 0},
+    {"CTaskSimpleGiveCPR", "_ZN18CTaskSimpleGiveCPR13MakeAbortableEP4CPediPK6CEvent", 0x1au, 32, 0},
+    {"CTaskSimpleThrowProjectile", "_ZN26CTaskSimpleThrowProjectile13MakeAbortableEP4CPediPK6CEvent", 0x1au, 24, 0},
+    {"CTaskSimpleStealthKill", "_ZN22CTaskSimpleStealthKill13MakeAbortableEP4CPediPK6CEvent", 0x2au, 40, 0},
+};
+const SerCase kSer0[] = {
+    {"CTaskSimplePlayerOnFoot", "_ZN23CTaskSimplePlayerOnFoot9SerializeEv", "_ZTV23CTaskSimplePlayerOnFoot", 0x122u},
+    {"CTaskComplexWaitForDryWeather", "_ZN29CTaskComplexWaitForDryWeather9SerializeEv", "_ZTV29CTaskComplexWaitForDryWeather", 0x6u},
+    {"CTaskComplexUseClosestFreeScriptedAttractor", "_ZN43CTaskComplexUseClosestFreeScriptedAttractor9SerializeEv", "_ZTV43CTaskComplexUseClosestFreeScriptedAttractor", 0x6u},
+    {"CTaskComplexEnterAnyCarAsDriver", "_ZN31CTaskComplexEnterAnyCarAsDriver9SerializeEv", "_ZTV31CTaskComplexEnterAnyCarAsDriver", 0x6u},
+    {"CTaskSimpleUseAtm", "_ZN17CTaskSimpleUseAtm9SerializeEv", "_ZTV17CTaskSimpleUseAtm", 0x6u},
+    {"CTaskSimpleStandStill", "_ZN21CTaskSimpleStandStill9SerializeEv", "_ZTV21CTaskSimpleStandStill", 0x2u},
+    {"CTaskSimpleTurn180", "_ZN18CTaskSimpleTurn1809SerializeEv", "_ZTV18CTaskSimpleTurn180", 0xau},
+    {"CTaskSimpleHitHead", "_ZN18CTaskSimpleHitHead9SerializeEv", "_ZTV18CTaskSimpleHitHead", 0xau},
+    {"CTaskComplexGetUpAndStandStill", "_ZN30CTaskComplexGetUpAndStandStill9SerializeEv", "_ZTV30CTaskComplexGetUpAndStandStill", 0x6u},
+    {"CTaskSimpleOnEscalator", "_ZN22CTaskSimpleOnEscalator9SerializeEv", "_ZTV22CTaskSimpleOnEscalator", 0x2u},
+    {"CTaskSimpleLand", "_ZN15CTaskSimpleLand9SerializeEv", "_ZTV15CTaskSimpleLand", 0x6u},
+    {"CTaskComplexUseMobilePhone", "_ZN26CTaskComplexUseMobilePhone9SerializeEv", "_ZTV26CTaskComplexUseMobilePhone", 0x6u},
+    {"CTaskComplexDiveFromAttachedEntityAndGetUp", "_ZN42CTaskComplexDiveFromAttachedEntityAndGetUp9SerializeEv", "_ZTV42CTaskComplexDiveFromAttachedEntityAndGetUp", 0xeu},
+    {"CTaskSimpleHandsUp", "_ZN18CTaskSimpleHandsUp9SerializeEv", "_ZTV18CTaskSimpleHandsUp", 0x6u},
+    {"CTaskSimpleHailTaxiAndPause", "_ZN27CTaskSimpleHailTaxiAndPause9SerializeEv", "_ZTV27CTaskSimpleHailTaxiAndPause", 0x6u},
+    {"CTaskSimpleDetonate", "_ZN19CTaskSimpleDetonate9SerializeEv", "_ZTV19CTaskSimpleDetonate", 0x6u},
+    {"CTaskSimpleLookAbout", "_ZN20CTaskSimpleLookAbout9SerializeEv", "_ZTV20CTaskSimpleLookAbout", 0x6u},
+    {"CTaskComplexHitResponse", "_ZN23CTaskComplexHitResponse9SerializeEv", "_ZTV23CTaskComplexHitResponse", 0x6u},
+    {"CTaskComplexHitByGunResponse", "_ZN28CTaskComplexHitByGunResponse9SerializeEv", "_ZTV28CTaskComplexHitByGunResponse", 0x6u},
+    {"CTaskSimpleTired", "_ZN16CTaskSimpleTired9SerializeEv", "_ZTV16CTaskSimpleTired", 0x12u},
+    {"CTaskSimpleDuckToggle", "_ZN21CTaskSimpleDuckToggle9SerializeEv", "_ZTV21CTaskSimpleDuckToggle", 0x2u},
+    {"CTaskSimpleSetCharDecisionMaker", "_ZN31CTaskSimpleSetCharDecisionMaker9SerializeEv", "_ZTV31CTaskSimpleSetCharDecisionMaker", 0x2u},
+    {"CTaskSimpleDuckWhileShotsWhizzing", "_ZN33CTaskSimpleDuckWhileShotsWhizzing9SerializeEv", "_ZTV33CTaskSimpleDuckWhileShotsWhizzing", 0x1au},
+};
+const SerCase kSer1[] = {
+    {"CTaskComplexJump", "_ZN16CTaskComplexJump9SerializeEv", "_ZTV16CTaskComplexJump", 0x6u},
+    {"CTaskSimpleDieInCar", "_ZN19CTaskSimpleDieInCar9SerializeEv", "_ZTV19CTaskSimpleDieInCar", 0x4au},
+    {"CTaskSimplePause", "_ZN16CTaskSimplePause9SerializeEv", "_ZTV16CTaskSimplePause", 0x2u},
+    {"CTaskComplexObserveTrafficLightsAndAchieveHeading", "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeading9SerializeEv", "_ZTV49CTaskComplexObserveTrafficLightsAndAchieveHeading", 0x6u},
+    {"CTaskComplexFallAndStayDown", "_ZN27CTaskComplexFallAndStayDown9SerializeEv", "_ZTV27CTaskComplexFallAndStayDown", 0x6u},
+    {"CTaskComplexPlayHandSignalAnim", "_ZN30CTaskComplexPlayHandSignalAnim9SerializeEv", "_ZTV30CTaskComplexPlayHandSignalAnim", 0x6u},
+    {"CTaskComplexInAirAndLand", "_ZN24CTaskComplexInAirAndLand9SerializeEv", "_ZTV24CTaskComplexInAirAndLand", 0x6u},
+    {"CTaskComplexCrossRoadLookAndAchieveHeading", "_ZN42CTaskComplexCrossRoadLookAndAchieveHeading9SerializeEv", "_ZTV42CTaskComplexCrossRoadLookAndAchieveHeading", 0x6u},
+    {"CTaskSimpleDead", "_ZN15CTaskSimpleDead9SerializeEv", "_ZTV15CTaskSimpleDead", 0x2u},
+    {"CTaskSimpleSay", "_ZN14CTaskSimpleSay9SerializeEv", "_ZTV14CTaskSimpleSay", 0x2u},
+    {"CTaskSimpleFacial", "_ZN17CTaskSimpleFacial9SerializeEv", "_ZTV17CTaskSimpleFacial", 0x2u},
+    {"CTaskComplexGangJoinRespond", "_ZN27CTaskComplexGangJoinRespond9SerializeEv", "_ZTV27CTaskComplexGangJoinRespond", 0x6u},
+    {"CTaskComplexSitDownThenIdleThenStandUp", "_ZN38CTaskComplexSitDownThenIdleThenStandUp9SerializeEv", "_ZTV38CTaskComplexSitDownThenIdleThenStandUp", 0x6u},
+    {"CTaskSimpleSitDown", "_ZN18CTaskSimpleSitDown9SerializeEv", "_ZTV18CTaskSimpleSitDown", 0xau},
+    {"CTaskSimpleStandUp", "_ZN18CTaskSimpleStandUp9SerializeEv", "_ZTV18CTaskSimpleStandUp", 0xau},
+    {"CTaskComplexFallAndGetUp", "_ZN24CTaskComplexFallAndGetUp9SerializeEv", "_ZTV24CTaskComplexFallAndGetUp", 0x6u},
+    {"CTaskComplexUseSequence", "_ZN23CTaskComplexUseSequence9SerializeEv", "_ZTV23CTaskComplexUseSequence", 0x6u},
+    {"CTaskSimpleSetStayInSamePlace", "_ZN29CTaskSimpleSetStayInSamePlace9SerializeEv", "_ZTV29CTaskSimpleSetStayInSamePlace", 0x2u},
+    {"CTaskComplexUseScriptedBrain", "_ZN28CTaskComplexUseScriptedBrain9SerializeEv", "_ZTV28CTaskComplexUseScriptedBrain", 0x26u},
+    {"CTaskSimpleSetKindaStayInSamePlace", "_ZN34CTaskSimpleSetKindaStayInSamePlace9SerializeEv", "_ZTV34CTaskSimpleSetKindaStayInSamePlace", 0x2u},
+    {"CTaskComplexLeaveAnyCar", "_ZN23CTaskComplexLeaveAnyCar9SerializeEv", "_ZTV23CTaskComplexLeaveAnyCar", 0x6u},
+    {"CTaskSimpleSitIdle", "_ZN18CTaskSimpleSitIdle9SerializeEv", "_ZTV18CTaskSimpleSitIdle", 0xau},
+};
+const CbCase kCb0[] = {
+    {"CTaskSimpleClimb", "_ZN16CTaskSimpleClimb17DeleteAnimClimbCBEP21CAnimBlendAssociationPv", 0x142u, 64},
+    {"CTaskSimpleSitDown", "_ZN18CTaskSimpleSitDown19FinishAnimSitDownCBEP21CAnimBlendAssociationPv", 0xau, 24},
+    {"CTaskSimpleStandUp", "_ZN18CTaskSimpleStandUp19FinishAnimStandUpCBEP21CAnimBlendAssociationPv", 0xau, 24},
+    {"CTaskSimpleTurn180", "_ZN18CTaskSimpleTurn18019FinishAnimTurn180CBEP21CAnimBlendAssociationPv", 0xau, 24},
+    {"CTaskSimpleCarAlign", "_ZN19CTaskSimpleCarAlign20FinishAnimCarAlignCBEP21CAnimBlendAssociationPv", 0x9au, 24},
+    {"CTaskSimpleCarOpenLockedDoorFromOutside", "_ZN39CTaskSimpleCarOpenLockedDoorFromOutside40FinishAnimCarOpenLockedDoorFromOutsideCBEP21CAnimBlendAssociationPv", 0x5au, 24},
+    {"CTaskSimplePickUpBike", "_ZN21CTaskSimplePickUpBike22FinishAnimPickUpBikeCBEP21CAnimBlendAssociationPv", 0x5au, 24},
+    {"CTaskSimpleCarSlowBeDraggedOut", "_ZN30CTaskSimpleCarSlowBeDraggedOut31FinishAnimCarSlowBeDraggedOutCBEP21CAnimBlendAssociationPv", 0x5au, 24},
+    {"CTaskSimpleEvasiveDive", "_ZN22CTaskSimpleEvasiveDive23FinishAnimEvasiveDiveCBEP21CAnimBlendAssociationPv", 0x16u, 32},
+    {"CTaskSimpleFall", "_ZN15CTaskSimpleFall16FinishAnimFallCBEP21CAnimBlendAssociationPv", 0x12u, 32},
+    {"CTaskSimpleAnim", "_ZN15CTaskSimpleAnim15FinishRunAnimCBEP21CAnimBlendAssociationPv", 0x6u, 16},
+    {"CTaskSimpleBeHitWhileMoving", "_ZN27CTaskSimpleBeHitWhileMoving28FinishAnimBeHitWhileMovingCBEP21CAnimBlendAssociationPv", 0x12u, 32},
+    {"CTaskSimpleHitHead", "_ZN18CTaskSimpleHitHead19FinishAnimHitHeadCBEP21CAnimBlendAssociationPv", 0xau, 24},
+    {"CTaskSimpleCarGetOut", "_ZN20CTaskSimpleCarGetOut21FinishAnimCarGetOutCBEP21CAnimBlendAssociationPv", 0xaau, 24},
+    {"CTaskSimpleCarJumpOut", "_ZN21CTaskSimpleCarJumpOut22FinishAnimCarJumpOutCBEP21CAnimBlendAssociationPv", 0x9au, 24},
+    {"CTaskSimpleCarCloseDoorFromOutside", "_ZN34CTaskSimpleCarCloseDoorFromOutside35FinishAnimCarCloseDoorFromOutsideCBEP21CAnimBlendAssociationPv", 0x5au, 24},
+    {"CTaskSimpleShakeFist", "_ZN20CTaskSimpleShakeFist21FinishAnimShakeFistCBEP21CAnimBlendAssociationPv", 0xau, 24},
+    {"CTaskSimpleChoking", "_ZN18CTaskSimpleChoking17DeleteAnimChokeCBEP21CAnimBlendAssociationPv", 0xeu, 24},
+};
+const CbCase kCb1[] = {
+    {"CTaskSimpleGangDriveBy", "_ZN22CTaskSimpleGangDriveBy23FinishAnimGangDriveByCBEP21CAnimBlendAssociationPv", 0x382u, 56},
+    {"CTaskSimpleBeKickedOnGround", "_ZN27CTaskSimpleBeKickedOnGround28FinishAnimBeKickedOnGroundCBEP21CAnimBlendAssociationPv", 0xau, 24},
+    {"CTaskSimpleBeHit", "_ZN16CTaskSimpleBeHit17FinishAnimBeHitCBEP21CAnimBlendAssociationPv", 0x46u, 48},
+    {"CTaskSimpleJump", "_ZN15CTaskSimpleJump18FinishAnimLaunchCBEP21CAnimBlendAssociationPv", 0xa2u, 56},
+    {"CTaskSimpleArrestPed", "_ZN20CTaskSimpleArrestPed21FinishAnimArrestPedCBEP21CAnimBlendAssociationPv", 0x16u, 32},
+    {"CTaskSimpleInAir", "_ZN16CTaskSimpleInAir17DeleteInAirAnimCBEP21CAnimBlendAssociationPv", 0x222u, 40},
+    {"CTaskSimpleCarGetIn", "_ZN19CTaskSimpleCarGetIn20FinishAnimCarGetInCBEP21CAnimBlendAssociationPv", 0x16au, 24},
+    {"CTaskSimpleCarShuffle", "_ZN21CTaskSimpleCarShuffle22FinishAnimCarShuffleCBEP21CAnimBlendAssociationPv", 0x5au, 24},
+    {"CTaskSimpleStealthKill", "_ZN22CTaskSimpleStealthKill23FinishAnimStealthKillCBEP21CAnimBlendAssociationPv", 0x2au, 40},
+    {"CTaskSimpleThrowProjectile", "_ZN26CTaskSimpleThrowProjectile27FinishAnimThrowProjectileCBEP21CAnimBlendAssociationPv", 0x1au, 24},
+    {"CTaskSimpleBikeJacked", "_ZN21CTaskSimpleBikeJacked19FinishAnimBikeHitCBEP21CAnimBlendAssociationPv", 0x2aau, 24},
+    {"CTaskSimpleGetUp", "_ZN16CTaskSimpleGetUp17FinishAnimGetUpCBEP21CAnimBlendAssociationPv", 0xau, 24},
+    {"CTaskSimpleEvasiveStep", "_ZN22CTaskSimpleEvasiveStep23FinishAnimEvasiveStepCBEP21CAnimBlendAssociationPv", 0x16u, 32},
+    {"CTaskSimpleUseGun", "_ZN17CTaskSimpleUseGun15FinishGunAnimCBEP21CAnimBlendAssociationPv", 0x322u, 64},
+    {"CTaskSimpleLand", "_ZN15CTaskSimpleLand16FinishAnimLandCBEP21CAnimBlendAssociationPv", 0x6u, 16},
+    {"CTaskLeanOnVehicle", "_ZN18CTaskLeanOnVehicle12FinishAnimCBEP21CAnimBlendAssociationPv", 0x36u, 32},
+    {"CTaskSimpleFight", "_ZN16CTaskSimpleFight17FinishMeleeAnimCBEP21CAnimBlendAssociationPv", 0x72u, 40},
+};
+const CleanCase kClean[] = {
+    {"CTaskComplexFallAndStayDown", "_ZN27CTaskComplexFallAndStayDown17CreateNextSubTaskEP4CPed", 0x6u, 0},
+    {"CTaskComplexGoToPointAiming", "_ZN27CTaskComplexGoToPointAiming17CreateNextSubTaskEP4CPed", 0x16u, 0},
+    {"CTaskComplexReactToAttack", "_ZN25CTaskComplexReactToAttack17CreateNextSubTaskEP4CPed", 0x16u, 0},
+    {"CTaskComplexOnFire", "_ZN18CTaskComplexOnFire17CreateNextSubTaskEP4CPed", 0x6u, 0},
+    {"CTaskComplexGoToBoatSteeringWheel", "_ZN33CTaskComplexGoToBoatSteeringWheel17CreateNextSubTaskEP4CPed", 0x26u, 0},
+    {"CTaskComplexUseWaterCannon", "_ZN26CTaskComplexUseWaterCannon17CreateNextSubTaskEP4CPed", 0xeu, 0},
+    {"CTaskComplexFleeEntity", "_ZN22CTaskComplexFleeEntity17CreateNextSubTaskEP4CPed", 0xeu, 0},
+    {"CTaskComplexUseAttractor", "_ZN24CTaskComplexUseAttractor14ControlSubTaskEP4CPed", 0xeu, 0},
+    {"CTaskComplexPresentIDToCop", "_ZN26CTaskComplexPresentIDToCop14ControlSubTaskEP4CPed", 0xeu, 0},
+    {"CTaskInteriorGoToInfo", "_ZN21CTaskInteriorGoToInfo14ControlSubTaskEP4CPed", 0x1eu, 0},
+    {"CTaskInteriorUseInfo", "_ZN20CTaskInteriorUseInfo14ControlSubTaskEP4CPed", 0x1eu, 0},
+    {"CTaskComplexReactToGunAimedAt", "_ZN29CTaskComplexReactToGunAimedAt14ControlSubTaskEP4CPed", 0xeu, 0},
+    {"CTaskSimplePause", "_ZN16CTaskSimplePause10ProcessPedEP4CPed", 0x2u, 1},
+    {"CTaskSimpleTogglePedThreatScanner", "_ZN33CTaskSimpleTogglePedThreatScanner10ProcessPedEP4CPed", 0x2u, 1},
+    {"CTaskSimpleSetCharIgnoreWeaponRangeFlag", "_ZN39CTaskSimpleSetCharIgnoreWeaponRangeFlag10ProcessPedEP4CPed", 0x2u, 1},
+    {"CTaskSimpleSetStayInSamePlace", "_ZN29CTaskSimpleSetStayInSamePlace10ProcessPedEP4CPed", 0x2u, 1},
+    {"CTaskSimpleSetKindaStayInSamePlace", "_ZN34CTaskSimpleSetKindaStayInSamePlace10ProcessPedEP4CPed", 0x2u, 1},
+    {"CTaskSimpleWaitForPizza", "_ZN23CTaskSimpleWaitForPizza10ProcessPedEP4CPed", 0x2u, 1},
+    {"CTaskSimpleWaitForBus", "_ZN21CTaskSimpleWaitForBus10ProcessPedEP4CPed", 0x6u, 1},
+    {"CTaskSimpleWaitUntilAreaCodesMatch", "_ZN34CTaskSimpleWaitUntilAreaCodesMatch10ProcessPedEP4CPed", 0x22u, 1},
+};
+} // namespace
+
+DT_TEST(tasks, tasks_ctor_w3_a,
+        "_ZN19CTaskSimpleDieInCarC1E12AssocGroupId11AnimationId",
+        "_ZN19CTaskSimpleDieInCarC2E12AssocGroupId11AnimationId",
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUpC1Eihh",
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUpC2Eihh",
+        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC1Eif",
+        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC2Eif",
+        "_ZN24CTaskComplexInAirAndLandC1Ebb",
+        "_ZN24CTaskComplexInAirAndLandC2Ebb",
+        "_ZN21CTaskComplexBeInGroupC1Eib",
+        "_ZN21CTaskComplexBeInGroupC2Eib",
+        "_ZN29CTaskSimplePlayHandSignalAnimC1E11AnimationIdfhb",
+        "_ZN29CTaskSimplePlayHandSignalAnimC2E11AnimationIdfhb",
+        "_ZN25CTaskSimpleAchieveHeadingC1Efff",
+        "_ZN25CTaskSimpleAchieveHeadingC2Efff",
+        "_ZN27CTaskSimpleBeKickedOnGroundC1Ev",
+        "_ZN27CTaskSimpleBeKickedOnGroundC2Ev",
+        "_ZN26CTaskComplexKillAllThreatsC1Ejjj",
+        "_ZN26CTaskComplexKillAllThreatsC2Ejjj",
+        "_ZN16CTaskSimpleDrownC1Ev",
+        "_ZN16CTaskSimpleDrownC2Ev",
+        "_ZN43CTaskComplexUseClosestFreeScriptedAttractorC1Eb",
+        "_ZN43CTaskComplexUseClosestFreeScriptedAttractorC2Eb",
+        "_ZN22CTaskComplexWanderFleeC1Eih",
+        "_ZN22CTaskComplexWanderFleeC2Eih",
+        "_ZN15CTaskSimpleJumpC1Eb",
+        "_ZN15CTaskSimpleJumpC2Eb",
+        "_ZN16CTaskComplexJumpC1Ei",
+        "_ZN16CTaskComplexJumpC2Ei",
+        "_ZN27CTaskSimpleBeHitWhileMovingC1Eii",
+        "_ZN27CTaskSimpleBeHitWhileMovingC2Eii",
+        "_ZN18CTaskSimpleSitDownC1Eh",
+        "_ZN18CTaskSimpleSitDownC2Eh",
+        "_ZN18CTaskSimpleStandUpC1Eh",
+        "_ZN18CTaskSimpleStandUpC2Eh",
+        "_ZN18CTaskSimpleHitHeadC1Ev",
+        "_ZN18CTaskSimpleHitHeadC2Ev",
+        "_ZN15CTaskSimpleFallC1E11AnimationId12AssocGroupIdj",
+        "_ZN15CTaskSimpleFallC2E11AnimationId12AssocGroupIdj",
+        "_ZN18CTaskSimpleRunAnimC1E12AssocGroupId11AnimationIdfb",
+        "_ZN18CTaskSimpleRunAnimC2E12AssocGroupId11AnimationIdfb",
+        "_ZN15CTaskSimpleDuckC1Ehts",
+        "_ZN15CTaskSimpleDuckC2Ehts",
+        "_ZN20CTaskSimpleIKManagerC1Ev",
+        "_ZN20CTaskSimpleIKManagerC2Ev",
+        "_ZN23CTaskComplexUseSequenceC1Ei",
+        "_ZN23CTaskComplexUseSequenceC2Ei",
+        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingC1Eif",
+        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingC2Eif",
+        "_ZN28CTaskComplexWanderProstituteC1Eihb",
+        "_ZN28CTaskComplexWanderProstituteC2Eihb",
+        "_ZN30CTaskComplexPlayHandSignalAnimC1E11AnimationIdf",
+        "_ZN30CTaskComplexPlayHandSignalAnimC2E11AnimationIdf",
+        "_ZN20CTaskComplexDieInCarC1E11eWeaponType",
+        "_ZN20CTaskComplexDieInCarC2E11eWeaponType",
+        "_ZN25CTaskComplexPolicePursuitC1Ev",
+        "_ZN25CTaskComplexPolicePursuitC2Ev",
+        "_ZN15CTaskSimpleLandC1E11AnimationId",
+        "_ZN15CTaskSimpleLandC2E11AnimationId",
+        "_ZN15CTaskSimpleAnimC2Eb") {
+    TimerSeed timer(c);
+    for (const auto& tc : kCtor0) runCtor(c, tc);
+}
+DT_TEST(tasks, tasks_ctor_w3_b,
+        "_ZN24CTaskComplexFallAndGetUpC1E11AnimationId12AssocGroupIdi",
+        "_ZN24CTaskComplexFallAndGetUpC2E11AnimationId12AssocGroupIdi",
+        "_ZN27CTaskComplexFallAndStayDownC1E11AnimationId12AssocGroupId",
+        "_ZN27CTaskComplexFallAndStayDownC2E11AnimationId12AssocGroupId",
+        "_ZN18CTaskSimpleSitIdleC1Eih",
+        "_ZN18CTaskSimpleSitIdleC2Eih",
+        "_ZN23CTaskSimpleRunTimedAnimC1E12AssocGroupId11AnimationIdffib",
+        "_ZN23CTaskSimpleRunTimedAnimC2E12AssocGroupId11AnimationIdffib",
+        "_ZN23CTaskSimplePlayerOnFireC1Ev",
+        "_ZN23CTaskSimplePlayerOnFireC2Ev",
+        "_ZN17CTaskSimpleFacialC1Eii",
+        "_ZN17CTaskSimpleFacialC2Eii",
+        "_ZN18CTaskComplexWanderC2Eihbf",
+        "_ZN26CTaskComplexUseMobilePhoneC1Ei",
+        "_ZN26CTaskComplexUseMobilePhoneC2Ei",
+        "_ZN22CTaskComplexWanderGangC1Eihibf",
+        "_ZN22CTaskComplexWanderGangC2Eihibf",
+        "_ZN16CTaskSimpleInAirC1Ebbb",
+        "_ZN16CTaskSimpleInAirC2Ebbb",
+        "_ZN25CTaskComplexTreatAccidentC1EP9CAccident",
+        "_ZN25CTaskComplexTreatAccidentC2EP9CAccident",
+        "_ZN26CTaskComplexCarDriveWanderC1EP8CVehicleif",
+        "_ZN26CTaskComplexCarDriveWanderC2EP8CVehicleif",
+        "_ZN27CTaskComplexWaitAtAttractorC1EP13CPedAttractori",
+        "_ZN27CTaskComplexWaitAtAttractorC2EP13CPedAttractori",
+        "_ZN24CTaskComplexUseAttractorC1EP13CPedAttractor",
+        "_ZN24CTaskComplexUseAttractorC2EP13CPedAttractor",
+        "_ZN30CTaskComplexUsePairedAttractorC1EP13CPedAttractor",
+        "_ZN30CTaskComplexUsePairedAttractorC2EP13CPedAttractor",
+        "_ZN31CTaskComplexUseAttractorPartnerC1EbPK19CScriptedEffectPair",
+        "_ZN31CTaskComplexUseAttractorPartnerC2EbPK19CScriptedEffectPair",
+        "_ZN28CTaskComplexEnterCarAsDriverC1EP8CVehicle",
+        "_ZN28CTaskComplexEnterCarAsDriverC2EP8CVehicle",
+        "_ZN28CTaskUtilityLineUpPedWithCarC1ERK7CVectoriii",
+        "_ZN28CTaskUtilityLineUpPedWithCarC2ERK7CVectoriii",
+        "_ZN26CTaskComplexUseWaterCannonC1EP5CFire",
+        "_ZN26CTaskComplexUseWaterCannonC2EP5CFire",
+        "_ZN32CTaskComplexExtinguishFireOnFootC1ERK7CVector",
+        "_ZN32CTaskComplexExtinguishFireOnFootC2ERK7CVector",
+        "_ZN24CTaskSimpleGoToPointFineC1Ef7CVectorfP7CEntity",
+        "_ZN24CTaskSimpleGoToPointFineC2Ef7CVectorfP7CEntity",
+        "_ZN22CTaskInteriorBeInHouseC1EP15InteriorGroup_c",
+        "_ZN22CTaskInteriorBeInHouseC2EP15InteriorGroup_c",
+        "_ZN23CTaskInteriorBeInOfficeC1EP15InteriorGroup_c",
+        "_ZN23CTaskInteriorBeInOfficeC2EP15InteriorGroup_c",
+        "_ZN23CTaskInteriorShopKeeperC1EP15InteriorGroup_ch",
+        "_ZN23CTaskInteriorShopKeeperC2EP15InteriorGroup_ch",
+        "_ZN16CTaskSimpleFightC1EP7CEntityij",
+        "_ZN16CTaskSimpleFightC2EP7CEntityij",
+        "_ZN17CTaskSimpleUseGunC1EP7CEntity7CVectorash",
+        "_ZN17CTaskSimpleUseGunC2EP7CEntity7CVectorash",
+        "_ZN30CTaskComplexKillPedOnFootArmedC1EP4CPedjjji",
+        "_ZN30CTaskComplexKillPedOnFootArmedC2EP4CPedjjji",
+        "_ZN26CTaskComplexOpenDriverDoorC1EP8CVehicle",
+        "_ZN26CTaskComplexOpenDriverDoorC2EP8CVehicle",
+        "_ZN27CTaskSimpleCarSetTempActionC1EP8CVehicleii",
+        "_ZN27CTaskSimpleCarSetTempActionC2EP8CVehicleii",
+        "_ZN28CTaskComplexUseScriptedBrainC1EPKc",
+        "_ZN28CTaskComplexUseScriptedBrainC2EPKc") {
+    TimerSeed timer(c);
+    for (const auto& tc : kCtor1) runCtor(c, tc);
+}
+DT_TEST(tasks, tasks_ctor_w3_c,
+        "_ZN31CTaskComplexEnterCarAsPassengerC1EP8CVehicleib",
+        "_ZN31CTaskComplexEnterCarAsPassengerC2EP8CVehicleib",
+        "_ZN29CTaskComplexOpenPassengerDoorC1EP8CVehiclei",
+        "_ZN29CTaskComplexOpenPassengerDoorC2EP8CVehiclei",
+        "_ZN15CTaskSimpleGoToC2EiRK7CVectorf",
+        "_ZN18CTaskSimpleGiveCPRC1EP9CAccident",
+        "_ZN18CTaskSimpleGiveCPRC2EP9CAccident",
+        "_ZN28CTaskSimpleCreateCarAndGetInC1ERK7CVectori",
+        "_ZN28CTaskSimpleCreateCarAndGetInC2ERK7CVectori",
+        "_ZN23CTaskInteriorSitInChairC1EiP14InteriorInfo_th",
+        "_ZN23CTaskInteriorSitInChairC2EiP14InteriorInfo_th",
+        "_ZN21CTaskInteriorLieInBedC1EiP14InteriorInfo_thh",
+        "_ZN21CTaskInteriorLieInBedC2EiP14InteriorInfo_thh",
+        "_ZN23CTaskComplexFallToDeathC1EiRK7CVectorbb",
+        "_ZN23CTaskComplexFallToDeathC2EiRK7CVectorbb",
+        "_ZN20CTaskSimpleGoToPointC1EiRK7CVectorfbb",
+        "_ZN20CTaskSimpleGoToPointC2EiRK7CVectorfbb",
+        "_ZN22CTaskInteriorSitAtDeskC1EiP14InteriorInfo_th",
+        "_ZN22CTaskInteriorSitAtDeskC2EiP14InteriorInfo_th",
+        "_ZN23CTaskSimpleSlideToCoordC1ERK7CVectorff",
+        "_ZN23CTaskSimpleSlideToCoordC2ERK7CVectorff",
+        "_ZN39CTaskComplexGoToPointAndStandStillTimedC1EiRK7CVectorffi",
+        "_ZN39CTaskComplexGoToPointAndStandStillTimedC2EiRK7CVectorffi",
+        "_ZN21CTaskComplexFleePointC1ERK7CVectorbfi",
+        "_ZN21CTaskComplexFleePointC2ERK7CVectorbfi",
+        "_ZN26CTaskComplexSmartFleePointC1ERK7CVectorbfi",
+        "_ZN26CTaskComplexSmartFleePointC2ERK7CVectorbfi",
+        "_ZN22CTaskComplexGangLeaderC1EP9CPedGroup",
+        "_ZN22CTaskComplexGangLeaderC2EP9CPedGroup",
+        "_ZN34CTaskComplexGoToPointAndStandStillC1EiRK7CVectorffbb",
+        "_ZN34CTaskComplexGoToPointAndStandStillC2EiRK7CVectorffbb",
+        "_ZN29CTaskComplexGoToPointShootingC1EiRK7CVectorP7CEntityS0_ff",
+        "_ZN29CTaskComplexGoToPointShootingC2EiRK7CVectorP7CEntityS0_ff",
+        "_ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUseC1EP8CVehicleiRK7CVectori",
+        "_ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUseC2EP8CVehicleiRK7CVectori",
+        "_ZN25CTaskComplexGoToAttractorC1EP13CPedAttractorRK7CVectorffii",
+        "_ZN25CTaskComplexGoToAttractorC2EP13CPedAttractorRK7CVectorffii",
+        "_ZN25CTaskComplexWalkRoundFireC1EiRK7CVectorfS2_",
+        "_ZN25CTaskComplexWalkRoundFireC2EiRK7CVectorfS2_",
+        "_ZN21CTaskInteriorGoToInfoC1EP14InteriorInfo_tP10Interior_ch",
+        "_ZN21CTaskInteriorGoToInfoC2EP14InteriorInfo_tP10Interior_ch",
+        "_ZN20CTaskInteriorUseInfoC1EP14InteriorInfo_tP10Interior_cih",
+        "_ZN20CTaskInteriorUseInfoC2EP14InteriorInfo_tP10Interior_cih",
+        "_ZN24CTaskComplexPartnerShoveC1EPcP4CPedhfi7CVector",
+        "_ZN24CTaskComplexPartnerShoveC2EPcP4CPedhfi7CVector",
+        "_ZN23CTaskComplexPartnerDealC1EPcP4CPedhf7CVector",
+        "_ZN23CTaskComplexPartnerDealC2EPcP4CPedhf7CVector",
+        "_ZN24CTaskComplexPartnerGreetC1EPcP4CPedhfi7CVector",
+        "_ZN24CTaskComplexPartnerGreetC2EPcP4CPedhfi7CVector",
+        "_ZN23CTaskComplexUseSwatRopeC1Ei",
+        "_ZN23CTaskComplexUseSwatRopeC2Ei",
+        "_ZN26CTaskComplexPresentIDToCopC1EP4CPed",
+        "_ZN26CTaskComplexPresentIDToCopC2EP4CPed",
+        "_ZN25CTaskSimpleKillPedWithCarC1EP8CVehiclef",
+        "_ZN25CTaskSimpleKillPedWithCarC2EP8CVehiclef",
+        "_ZN25CTaskSimpleHurtPedWithCarC1EP8CVehiclef",
+        "_ZN25CTaskSimpleHurtPedWithCarC2EP8CVehiclef",
+        "_ZN25CTaskComplexHitPedWithCarC1EP8CVehiclef",
+        "_ZN25CTaskComplexHitPedWithCarC2EP8CVehiclef") {
+    TimerSeed timer(c);
+    for (const auto& tc : kCtor2) runCtor(c, tc);
+}
+DT_TEST(tasks, tasks_clone_w3_a,
+        "_ZNK18CTaskSimpleHitHead5CloneEv",
+        "_ZNK28CTaskComplexUseScriptedBrain5CloneEv",
+        "_ZNK43CTaskComplexUseClosestFreeScriptedAttractor5CloneEv",
+        "_ZNK25CTaskComplexTreatAccident5CloneEv",
+        "_ZNK18CTaskSimpleSitDown5CloneEv",
+        "_ZNK18CTaskSimpleStandUp5CloneEv",
+        "_ZNK22CTaskSimpleEvasiveStep5CloneEv",
+        "_ZNK26CTaskComplexUseMobilePhone5CloneEv",
+        "_ZNK20CTaskComplexRoadRage5CloneEv",
+        "_ZNK29CTaskComplexProstituteSolicit5CloneEv",
+        "_ZNK35CTaskComplexLeaveCarAsPassengerWait5CloneEv",
+        "_ZNK29CTaskComplexEnterBoatAsDriver5CloneEv",
+        "_ZNK20CTaskComplexStealCar5CloneEv",
+        "_ZNK24CTaskComplexShuffleSeats5CloneEv",
+        "_ZNK25CTaskComplexGetOnBoatSeat5CloneEv",
+        "_ZNK22CTaskInteriorBeInHouse5CloneEv",
+        "_ZNK23CTaskInteriorBeInOffice5CloneEv",
+        "_ZNK30CTaskComplexKillPedOnFootMelee5CloneEv",
+        "_ZNK16CTaskSimpleDrown5CloneEv",
+        "_ZNK30CTaskSimpleWaitUntilPedIsInCar5CloneEv",
+        "_ZNK17CTaskSimpleFacial5CloneEv",
+        "_ZNK49CTaskComplexObserveTrafficLightsAndAchieveHeading5CloneEv",
+        "_ZNK23CTaskSimplePlayerOnFire5CloneEv",
+        "_ZNK15CTaskSimpleLand5CloneEv",
+        "_ZNK27CTaskSimpleBeHitWhileMoving5CloneEv",
+        "_ZNK20CTaskComplexDieInCar5CloneEv",
+        "_ZNK21CTaskComplexUseEffect5CloneEv",
+        "_ZNK30CTaskComplexInvestigateDeadPed5CloneEv",
+        "_ZNK27CTaskComplexFallAndStayDown5CloneEv",
+        "_ZNK27CTaskComplexDestroyCarMelee5CloneEv",
+        "_ZNK26CTaskComplexPresentIDToCop5CloneEv",
+        "_ZNK21CTaskComplexArrestPed5CloneEv",
+        "_ZNK21CTaskComplexBeInGroup5CloneEv",
+        "_ZNK30CTaskComplexPlayHandSignalAnim5CloneEv",
+        "_ZNK27CTaskSimpleBeKickedOnGround5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    for (const auto& tc : kClone0) runClone(c, tc, op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b,
+        "_ZNK18CTaskSimpleSitIdle5CloneEv",
+        "_ZNK18CTaskSimpleGiveCPR5CloneEv",
+        "_ZNK29CTaskSimpleSetPedAsAutoDriver5CloneEv",
+        "_ZNK33CTaskComplexGoToBoatSteeringWheel5CloneEv",
+        "_ZNK23CTaskComplexEvasiveStep5CloneEv",
+        "_ZNK24CTaskComplexEvasiveCower5CloneEv",
+        "_ZNK34CTaskSimpleWaitUntilAreaCodesMatch5CloneEv",
+        "_ZNK42CTaskComplexCrossRoadLookAndAchieveHeading5CloneEv",
+        "_ZNK22CTaskComplexPassObject5CloneEv",
+        "_ZNK22CTaskComplexGangLeader5CloneEv",
+        "_ZNK34CTaskComplexInvestigateDisturbance5CloneEv",
+        "_ZNK32CTaskComplexScreamInCarThenLeave5CloneEv",
+        "_ZNK21CTaskComplexLeaveBoat5CloneEv",
+        "_ZNK26CTaskSimpleThrowProjectile5CloneEv",
+        "_ZNK41CTaskComplexCarSlowBeDraggedOutAndStandUp5CloneEv",
+        "_ZNK23CTaskSimpleThrowControl5CloneEv",
+        "_ZNK24CTaskComplexFallAndGetUp5CloneEv",
+        "_ZNK23CTaskComplexAvoidEntity5CloneEv",
+        "_ZNK26CTaskComplexDragPedFromCar5CloneEv",
+        "_ZNK27CTaskComplexKillPedFromBoat5CloneEv",
+        "_ZNK24CTaskComplexUseAttractor5CloneEv",
+        "_ZNK31CTaskSimpleWaitUntilPedIsOutCar5CloneEv",
+        "_ZNK15CTaskSimpleFall5CloneEv",
+        "_ZNK22CTaskComplexWanderFlee5CloneEv",
+        "_ZNK32CTaskComplexMedicTreatInjuredPed5CloneEv",
+        "_ZNK28CTaskSimpleCarWaitToSlowDown5CloneEv",
+        "_ZNK28CTaskSimpleCreateCarAndGetIn5CloneEv",
+        "_ZNK15CTaskSimpleSwim5CloneEv",
+        "_ZNK20CTaskSimpleArrestPed5CloneEv",
+        "_ZNK19CTaskSimpleDieInCar5CloneEv",
+        "_ZNK30CTaskComplexUsePairedAttractor5CloneEv",
+        "_ZNK23CTaskGoToVehicleAndLean5CloneEv",
+        "_ZNK23CTaskInteriorSitInChair5CloneEv",
+        "_ZNK22CTaskInteriorSitAtDesk5CloneEv",
+        "_ZNK21CTaskSimplePickUpBike5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    for (const auto& tc : kClone1) runClone(c, tc, op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a,
+        "_ZN11CTaskSimpleD0Ev",
+        "_ZN25CTaskComplexTreatAccidentD1Ev",
+        "_ZN25CTaskComplexTreatAccidentD2Ev",
+        "_ZN25CTaskComplexTreatAccidentD0Ev",
+        "_ZN24CTaskComplexFallAndGetUpD1Ev",
+        "_ZN24CTaskComplexFallAndGetUpD2Ev",
+        "_ZN24CTaskComplexFallAndGetUpD0Ev",
+        "_ZN27CTaskComplexFallAndStayDownD1Ev",
+        "_ZN27CTaskComplexFallAndStayDownD2Ev",
+        "_ZN27CTaskComplexFallAndStayDownD0Ev",
+        "_ZN19CTaskSimpleDieInCarD1Ev",
+        "_ZN19CTaskSimpleDieInCarD2Ev",
+        "_ZN19CTaskSimpleDieInCarD0Ev",
+        "_ZN15CTaskComplexDieD1Ev",
+        "_ZN15CTaskComplexDieD2Ev",
+        "_ZN15CTaskComplexDieD0Ev",
+        "_ZN18CTaskSimpleSitIdleD1Ev",
+        "_ZN18CTaskSimpleSitIdleD2Ev",
+        "_ZN18CTaskSimpleSitIdleD0Ev",
+        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingD1Ev",
+        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingD2Ev",
+        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingD0Ev",
+        "_ZN24CTaskComplexInAirAndLandD1Ev",
+        "_ZN24CTaskComplexInAirAndLandD2Ev",
+        "_ZN24CTaskComplexInAirAndLandD0Ev",
+        "_ZN21CTaskComplexBeInGroupD1Ev",
+        "_ZN21CTaskComplexBeInGroupD2Ev",
+        "_ZN21CTaskComplexBeInGroupD0Ev",
+        "_ZN23CTaskComplexFallToDeathD1Ev",
+        "_ZN23CTaskComplexFallToDeathD2Ev",
+        "_ZN23CTaskComplexFallToDeathD0Ev",
+        "_ZN25CTaskComplexWalkRoundFireD1Ev",
+        "_ZN25CTaskComplexWalkRoundFireD2Ev",
+        "_ZN25CTaskComplexWalkRoundFireD0Ev",
+        "_ZN31CTaskComplexEnterCarAsPassengerD1Ev",
+        "_ZN31CTaskComplexEnterCarAsPassengerD2Ev",
+        "_ZN31CTaskComplexEnterCarAsPassengerD0Ev",
+        "_ZN29CTaskComplexOpenPassengerDoorD1Ev",
+        "_ZN29CTaskComplexOpenPassengerDoorD2Ev",
+        "_ZN29CTaskComplexOpenPassengerDoorD0Ev",
+        "_ZN21CTaskSimpleStandStillD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    for (const auto& tc : kDtor0) runDtor(c, tc, op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b,
+        "_ZN21CTaskSimpleDuckToggleD0Ev",
+        "_ZN20CTaskComplexDieInCarD1Ev",
+        "_ZN20CTaskComplexDieInCarD2Ev",
+        "_ZN20CTaskComplexDieInCarD0Ev",
+        "_ZN16CTaskSimpleTiredD0Ev",
+        "_ZN32CTaskComplexObserveTrafficLightsD0Ev",
+        "_ZN18CTaskComplexOnFireD0Ev",
+        "_ZN19CTaskComplexInWaterD0Ev",
+        "_ZN26CTaskComplexOpenDriverDoorD1Ev",
+        "_ZN26CTaskComplexOpenDriverDoorD2Ev",
+        "_ZN26CTaskComplexOpenDriverDoorD0Ev",
+        "_ZN28CTaskComplexEnterCarAsDriverD1Ev",
+        "_ZN28CTaskComplexEnterCarAsDriverD2Ev",
+        "_ZN28CTaskComplexEnterCarAsDriverD0Ev",
+        "_ZN31CTaskComplexEnterAnyCarAsDriverD0Ev",
+        "_ZN28CTaskUtilityLineUpPedWithCarD1Ev",
+        "_ZN28CTaskUtilityLineUpPedWithCarD2Ev",
+        "_ZN23CTaskSimpleDoHandSignalD0Ev",
+        "_ZN23CTaskInteriorBeInOfficeD1Ev",
+        "_ZN23CTaskInteriorBeInOfficeD2Ev",
+        "_ZN23CTaskInteriorBeInOfficeD0Ev",
+        "_ZN30CTaskComplexGetUpAndStandStillD0Ev",
+        "_ZN16CTaskComplexJumpD1Ev",
+        "_ZN16CTaskComplexJumpD2Ev",
+        "_ZN16CTaskComplexJumpD0Ev",
+        "_ZN23CTaskSimplePlayerOnFootD1Ev",
+        "_ZN23CTaskSimplePlayerOnFootD2Ev",
+        "_ZN23CTaskSimplePlayerOnFootD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    for (const auto& tc : kDtor1) runDtor(c, tc, op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c,
+        "_ZN24CTaskComplexPartnerGreetD1Ev",
+        "_ZN24CTaskComplexPartnerGreetD2Ev",
+        "_ZN24CTaskComplexPartnerGreetD0Ev",
+        "_ZN24CTaskComplexPartnerShoveD1Ev",
+        "_ZN24CTaskComplexPartnerShoveD2Ev",
+        "_ZN24CTaskComplexPartnerShoveD0Ev",
+        "_ZN23CTaskComplexPartnerDealD1Ev",
+        "_ZN23CTaskComplexPartnerDealD2Ev",
+        "_ZN23CTaskComplexPartnerDealD0Ev",
+        "_ZN23CTaskInteriorShopKeeperD1Ev",
+        "_ZN23CTaskInteriorShopKeeperD2Ev",
+        "_ZN23CTaskInteriorShopKeeperD0Ev",
+        "_ZN20CTaskInteriorUseInfoD1Ev",
+        "_ZN20CTaskInteriorUseInfoD2Ev",
+        "_ZN20CTaskInteriorUseInfoD0Ev",
+        "_ZN18CTaskSimpleGiveCPRD1Ev",
+        "_ZN18CTaskSimpleGiveCPRD2Ev",
+        "_ZN18CTaskSimpleGiveCPRD0Ev",
+        "_ZN14CTaskSimpleDieD1Ev",
+        "_ZN14CTaskSimpleDieD2Ev",
+        "_ZN14CTaskSimpleDieD0Ev",
+        "_ZN16CTaskSimpleGetUpD0Ev",
+        "_ZN15CTaskSimpleLandD1Ev",
+        "_ZN15CTaskSimpleLandD2Ev",
+        "_ZN15CTaskSimpleLandD0Ev",
+        "_ZN15CTaskSimpleFallD1Ev",
+        "_ZN15CTaskSimpleFallD2Ev",
+        "_ZN15CTaskSimpleFallD0Ev",
+        "_ZN20CTaskSimpleShakeFistD0Ev",
+        "_ZN22CTaskComplexBeInCoupleD1Ev",
+        "_ZN22CTaskComplexBeInCoupleD2Ev",
+        "_ZN22CTaskComplexBeInCoupleD0Ev",
+        "_ZN27CTaskComplexGotoDoorAndOpenD1Ev",
+        "_ZN27CTaskComplexGotoDoorAndOpenD2Ev",
+        "_ZN27CTaskComplexGotoDoorAndOpenD0Ev",
+        "_ZN22CTaskComplexPassObjectD1Ev",
+        "_ZN22CTaskComplexPassObjectD2Ev",
+        "_ZN22CTaskComplexPassObjectD0Ev",
+        "_ZN22CTaskComplexWaitForPedD1Ev",
+        "_ZN22CTaskComplexWaitForPedD2Ev",
+        "_ZN22CTaskComplexWaitForPedD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    for (const auto& tc : kDtor2) runDtor(c, tc, op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN21CTaskComplexFleePoint13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN26CTaskComplexSmartFleePoint13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN29CTaskComplexProstituteSolicit13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN22CTaskComplexGangLeader13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN21CTaskSimpleStandStill13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN24CTaskComplexGangFollower13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN21CTaskSimplePickUpBike13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN25CTaskComplexReactToAttack13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN28CTaskSimpleCarWaitToSlowDown13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN22CTaskSimpleEvasiveStep13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN27CTaskComplexFallAndStayDown13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN20CTaskSimpleShakeFist13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN22CTaskInteriorSitAtDesk13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN16CTaskSimpleClimb13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN18CTaskLeanOnVehicle13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN15CTaskSimpleLand13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN21CTaskInteriorLieInBed13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    for (const auto& tc : kMa0) runMa(c, tc);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b,
+        "_ZN27CTaskSimpleBeKickedOnGround13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN27CTaskSimpleBeHitWhileMoving13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN18CTaskSimpleHitHead13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN24CTaskComplexFallAndGetUp13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN30CTaskComplexKillPedOnFootArmed13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN20CTaskComplexSunbathe13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN18CTaskSimpleSitDown13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN18CTaskSimpleStandUp13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN16CTaskSimpleBeHit13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN28CTaskComplexUseScriptedBrain13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN16CTaskComplexJump13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN21CTaskSimpleCarJumpOut13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN18CTaskSimpleChoking13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN16CTaskSimpleInAir13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN22CTaskSimpleEvasiveDive13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN18CTaskSimpleGiveCPR13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN26CTaskSimpleThrowProjectile13MakeAbortableEP4CPediPK6CEvent",
+        "_ZN22CTaskSimpleStealthKill13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    for (const auto& tc : kMa1) runMa(c, tc);
+}
+DT_TEST(tasks, tasks_serialize_w3_a,
+        "_ZN23CTaskSimplePlayerOnFoot9SerializeEv",
+        "_ZN29CTaskComplexWaitForDryWeather9SerializeEv",
+        "_ZN43CTaskComplexUseClosestFreeScriptedAttractor9SerializeEv",
+        "_ZN31CTaskComplexEnterAnyCarAsDriver9SerializeEv",
+        "_ZN17CTaskSimpleUseAtm9SerializeEv",
+        "_ZN21CTaskSimpleStandStill9SerializeEv",
+        "_ZN18CTaskSimpleTurn1809SerializeEv",
+        "_ZN18CTaskSimpleHitHead9SerializeEv",
+        "_ZN30CTaskComplexGetUpAndStandStill9SerializeEv",
+        "_ZN22CTaskSimpleOnEscalator9SerializeEv",
+        "_ZN15CTaskSimpleLand9SerializeEv",
+        "_ZN26CTaskComplexUseMobilePhone9SerializeEv",
+        "_ZN42CTaskComplexDiveFromAttachedEntityAndGetUp9SerializeEv",
+        "_ZN18CTaskSimpleHandsUp9SerializeEv",
+        "_ZN27CTaskSimpleHailTaxiAndPause9SerializeEv",
+        "_ZN19CTaskSimpleDetonate9SerializeEv",
+        "_ZN20CTaskSimpleLookAbout9SerializeEv",
+        "_ZN23CTaskComplexHitResponse9SerializeEv",
+        "_ZN28CTaskComplexHitByGunResponse9SerializeEv",
+        "_ZN16CTaskSimpleTired9SerializeEv",
+        "_ZN21CTaskSimpleDuckToggle9SerializeEv",
+        "_ZN31CTaskSimpleSetCharDecisionMaker9SerializeEv",
+        "_ZN33CTaskSimpleDuckWhileShotsWhizzing9SerializeEv") {
+    WorkBuf wo, wr;
+    wo.init(c, true);
+    wr.init(c, false);
+    if (!wo.ok) { c.check(false, "work buffer globals"); return; }
+    for (const auto& tc : kSer0) runSer(c, tc, wo, wr);
+    wo.restore();
+    wr.restore();
+}
+DT_TEST(tasks, tasks_serialize_w3_b,
+        "_ZN16CTaskComplexJump9SerializeEv",
+        "_ZN19CTaskSimpleDieInCar9SerializeEv",
+        "_ZN16CTaskSimplePause9SerializeEv",
+        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeading9SerializeEv",
+        "_ZN27CTaskComplexFallAndStayDown9SerializeEv",
+        "_ZN30CTaskComplexPlayHandSignalAnim9SerializeEv",
+        "_ZN24CTaskComplexInAirAndLand9SerializeEv",
+        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeading9SerializeEv",
+        "_ZN15CTaskSimpleDead9SerializeEv",
+        "_ZN14CTaskSimpleSay9SerializeEv",
+        "_ZN17CTaskSimpleFacial9SerializeEv",
+        "_ZN27CTaskComplexGangJoinRespond9SerializeEv",
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp9SerializeEv",
+        "_ZN18CTaskSimpleSitDown9SerializeEv",
+        "_ZN18CTaskSimpleStandUp9SerializeEv",
+        "_ZN24CTaskComplexFallAndGetUp9SerializeEv",
+        "_ZN23CTaskComplexUseSequence9SerializeEv",
+        "_ZN29CTaskSimpleSetStayInSamePlace9SerializeEv",
+        "_ZN28CTaskComplexUseScriptedBrain9SerializeEv",
+        "_ZN34CTaskSimpleSetKindaStayInSamePlace9SerializeEv",
+        "_ZN23CTaskComplexLeaveAnyCar9SerializeEv",
+        "_ZN18CTaskSimpleSitIdle9SerializeEv") {
+    WorkBuf wo, wr;
+    wo.init(c, true);
+    wr.init(c, false);
+    if (!wo.ok) { c.check(false, "work buffer globals"); return; }
+    for (const auto& tc : kSer1) runSer(c, tc, wo, wr);
+    wo.restore();
+    wr.restore();
+}
+DT_TEST(tasks, tasks_anim_cb_w3_a,
+        "_ZN16CTaskSimpleClimb17DeleteAnimClimbCBEP21CAnimBlendAssociationPv",
+        "_ZN18CTaskSimpleSitDown19FinishAnimSitDownCBEP21CAnimBlendAssociationPv",
+        "_ZN18CTaskSimpleStandUp19FinishAnimStandUpCBEP21CAnimBlendAssociationPv",
+        "_ZN18CTaskSimpleTurn18019FinishAnimTurn180CBEP21CAnimBlendAssociationPv",
+        "_ZN19CTaskSimpleCarAlign20FinishAnimCarAlignCBEP21CAnimBlendAssociationPv",
+        "_ZN39CTaskSimpleCarOpenLockedDoorFromOutside40FinishAnimCarOpenLockedDoorFromOutsideCBEP21CAnimBlendAssociationPv",
+        "_ZN21CTaskSimplePickUpBike22FinishAnimPickUpBikeCBEP21CAnimBlendAssociationPv",
+        "_ZN30CTaskSimpleCarSlowBeDraggedOut31FinishAnimCarSlowBeDraggedOutCBEP21CAnimBlendAssociationPv",
+        "_ZN22CTaskSimpleEvasiveDive23FinishAnimEvasiveDiveCBEP21CAnimBlendAssociationPv",
+        "_ZN15CTaskSimpleFall16FinishAnimFallCBEP21CAnimBlendAssociationPv",
+        "_ZN15CTaskSimpleAnim15FinishRunAnimCBEP21CAnimBlendAssociationPv",
+        "_ZN27CTaskSimpleBeHitWhileMoving28FinishAnimBeHitWhileMovingCBEP21CAnimBlendAssociationPv",
+        "_ZN18CTaskSimpleHitHead19FinishAnimHitHeadCBEP21CAnimBlendAssociationPv",
+        "_ZN20CTaskSimpleCarGetOut21FinishAnimCarGetOutCBEP21CAnimBlendAssociationPv",
+        "_ZN21CTaskSimpleCarJumpOut22FinishAnimCarJumpOutCBEP21CAnimBlendAssociationPv",
+        "_ZN34CTaskSimpleCarCloseDoorFromOutside35FinishAnimCarCloseDoorFromOutsideCBEP21CAnimBlendAssociationPv",
+        "_ZN20CTaskSimpleShakeFist21FinishAnimShakeFistCBEP21CAnimBlendAssociationPv",
+        "_ZN18CTaskSimpleChoking17DeleteAnimChokeCBEP21CAnimBlendAssociationPv") {
+    for (const auto& tc : kCb0) runCb(c, tc);
+}
+DT_TEST(tasks, tasks_anim_cb_w3_b,
+        "_ZN22CTaskSimpleGangDriveBy23FinishAnimGangDriveByCBEP21CAnimBlendAssociationPv",
+        "_ZN27CTaskSimpleBeKickedOnGround28FinishAnimBeKickedOnGroundCBEP21CAnimBlendAssociationPv",
+        "_ZN16CTaskSimpleBeHit17FinishAnimBeHitCBEP21CAnimBlendAssociationPv",
+        "_ZN15CTaskSimpleJump18FinishAnimLaunchCBEP21CAnimBlendAssociationPv",
+        "_ZN20CTaskSimpleArrestPed21FinishAnimArrestPedCBEP21CAnimBlendAssociationPv",
+        "_ZN16CTaskSimpleInAir17DeleteInAirAnimCBEP21CAnimBlendAssociationPv",
+        "_ZN19CTaskSimpleCarGetIn20FinishAnimCarGetInCBEP21CAnimBlendAssociationPv",
+        "_ZN21CTaskSimpleCarShuffle22FinishAnimCarShuffleCBEP21CAnimBlendAssociationPv",
+        "_ZN22CTaskSimpleStealthKill23FinishAnimStealthKillCBEP21CAnimBlendAssociationPv",
+        "_ZN26CTaskSimpleThrowProjectile27FinishAnimThrowProjectileCBEP21CAnimBlendAssociationPv",
+        "_ZN21CTaskSimpleBikeJacked19FinishAnimBikeHitCBEP21CAnimBlendAssociationPv",
+        "_ZN16CTaskSimpleGetUp17FinishAnimGetUpCBEP21CAnimBlendAssociationPv",
+        "_ZN22CTaskSimpleEvasiveStep23FinishAnimEvasiveStepCBEP21CAnimBlendAssociationPv",
+        "_ZN17CTaskSimpleUseGun15FinishGunAnimCBEP21CAnimBlendAssociationPv",
+        "_ZN15CTaskSimpleLand16FinishAnimLandCBEP21CAnimBlendAssociationPv",
+        "_ZN18CTaskLeanOnVehicle12FinishAnimCBEP21CAnimBlendAssociationPv",
+        "_ZN16CTaskSimpleFight17FinishMeleeAnimCBEP21CAnimBlendAssociationPv") {
+    for (const auto& tc : kCb1) runCb(c, tc);
+}
+DT_TEST(tasks, tasks_create_process_clean_w3,
+        "_ZN27CTaskComplexFallAndStayDown17CreateNextSubTaskEP4CPed",
+        "_ZN27CTaskComplexGoToPointAiming17CreateNextSubTaskEP4CPed",
+        "_ZN25CTaskComplexReactToAttack17CreateNextSubTaskEP4CPed",
+        "_ZN18CTaskComplexOnFire17CreateNextSubTaskEP4CPed",
+        "_ZN33CTaskComplexGoToBoatSteeringWheel17CreateNextSubTaskEP4CPed",
+        "_ZN26CTaskComplexUseWaterCannon17CreateNextSubTaskEP4CPed",
+        "_ZN22CTaskComplexFleeEntity17CreateNextSubTaskEP4CPed",
+        "_ZN24CTaskComplexUseAttractor14ControlSubTaskEP4CPed",
+        "_ZN26CTaskComplexPresentIDToCop14ControlSubTaskEP4CPed",
+        "_ZN21CTaskInteriorGoToInfo14ControlSubTaskEP4CPed",
+        "_ZN20CTaskInteriorUseInfo14ControlSubTaskEP4CPed",
+        "_ZN29CTaskComplexReactToGunAimedAt14ControlSubTaskEP4CPed",
+        "_ZN16CTaskSimplePause10ProcessPedEP4CPed",
+        "_ZN33CTaskSimpleTogglePedThreatScanner10ProcessPedEP4CPed",
+        "_ZN39CTaskSimpleSetCharIgnoreWeaponRangeFlag10ProcessPedEP4CPed",
+        "_ZN29CTaskSimpleSetStayInSamePlace10ProcessPedEP4CPed",
+        "_ZN34CTaskSimpleSetKindaStayInSamePlace10ProcessPedEP4CPed",
+        "_ZN23CTaskSimpleWaitForPizza10ProcessPedEP4CPed",
+        "_ZN21CTaskSimpleWaitForBus10ProcessPedEP4CPed",
+        "_ZN34CTaskSimpleWaitUntilAreaCodesMatch10ProcessPedEP4CPed") {
+    TimerSeed timer(c);
+    for (const auto& tc : kClean) runClean(c, tc);
 }

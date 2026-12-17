@@ -1718,7 +1718,10 @@ float SmoothFactor(float t, bool smooth) {
     if (!smooth) {
         return t;
     }
-    return std::sin((90.0f - 180.0f * t) * 3.1415927f / 180.0f) *
+    // TERAMATI: original constant is 270, not 90 (0x73EB40 in
+    // ProcessVectorMoveLinear/Track/FOVLerp): factor(0)=0,
+    // factor(1)=1. 90 inverted the lerp direction.
+    return std::sin((270.0f - 180.0f * t) * 3.1415927f / 180.0f) *
                0.5f +
            0.5f;
 }

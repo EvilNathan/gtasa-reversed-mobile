@@ -11,7 +11,7 @@
 // against 0.0f, and on the <= 0 path stores 1.0f into x only.
 
 void CVector::Normalise() {
-    const float magSq = y * y + x * x + z * z;
+    const float magSq = std::fma(z, z, std::fma(x, x, y * y));
     if (magSq <= 0.0f) {
         x = 1.0f;
         return;
@@ -23,7 +23,7 @@ void CVector::Normalise() {
 }
 
 float CVector::NormaliseAndMag() {
-    const float magSq = y * y + x * x + z * z;
+    const float magSq = std::fma(z, z, std::fma(x, x, y * y));
     if (magSq <= 0.0f) {
         x = 1.0f;
         return 1.0f;

@@ -1295,8 +1295,10 @@ void CTheScripts::AddToListOfSpecialAnimGroupsAttachedToCharModels(
         if (i == 0)
             slot = (e.model != model && e.model == -1) ? 0 : -1;
         else if (i == 1) {
-            if (e.model != model)
-                slot = e.model != -1 ? slot + 1 : 1;
+            // csinc slot, slot, wzr, ne: occupied leaves slot
+            // unchanged, empty sets slot = 1 (TERAMATI @0x404928).
+            if (e.model != model && e.model == -1)
+                slot = 1;
         } else if (e.model != model && e.model == -1)
             slot = i;
     }

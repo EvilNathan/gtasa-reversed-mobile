@@ -244,6 +244,7 @@ MobileMenu::MobileMenu() {
     screenStack.numEntries = 0;
     screenStack.dataPtr = nullptr;
     pendingScreen = nullptr;
+    bgTex = nullptr; // +0x38, zeroed by the ctor's pair store
     NEW_MAP_SCALE = 320.0f;  // 0x43A00000
     MAP_OFFSET_X = 550.0f;   // 0x44898000 (pair store at +0x78)
     MAP_OFFSET_Y = 224.0f;   // 0x43600000

@@ -51,9 +51,9 @@ void FxInterpInfoU255_c::GetVal(float* values, float time) {
                 for (int32 attrib = 0; attrib < m_numAttribs; ++attrib) {
                     const float prev = m_keys[attrib][key - 1] * kScale;
                     const float next = m_keys[attrib][key] * kScale;
-                    // QUIRK (TERAMATI): (prev - next), sign
-                    // reversed vs FxInterpInfoFloat_c.
-                    values[attrib] = prev + ratio * (prev - next);
+                    // fnmsub s3,s3,s1,s2 = next*scale - prev
+                    // (next - prev); fmadd adds ratio * that.
+                    values[attrib] = prev + ratio * (next - prev);
                 }
                 return;
             }

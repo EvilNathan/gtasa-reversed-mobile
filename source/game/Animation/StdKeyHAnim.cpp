@@ -164,7 +164,8 @@ void RpHAnimKeyFrameMulRecip(void* out, void* in) {
         const float inv = 1.0f / mag2;
         recip = {-q.x * inv, -q.y * inv, -q.z * inv, q.w * inv};
     }
-    outFrame->q = QuatMul(outFrame->q, recip);
+    // TERAMATI @0x256EFC: recip(in) * out, not out * recip(in).
+    outFrame->q = QuatMul(recip, outFrame->q);
     outFrame->t = {outFrame->t.x - inFrame->t.x,
                    outFrame->t.y - inFrame->t.y,
                    outFrame->t.z - inFrame->t.z};

@@ -25,7 +25,7 @@ const float kOffsets[8][2] = {
     {1.0f, 0.0f},   {-1.0f, -1.0f}, {0.0f, -1.0f}, {1.0f, -1.0f},
 };
 const float kMoving[8][2] = {
-    {-1.0f, 0.0f},  {1.0f, 0.0f},   {0.0f, 0.0f},
+    {-1.0f, 0.0f},  {1.0f, 0.0f},   {0.0f, -1.25f},
     {-1.25f, -1.25f}, {1.25f, -1.25f}, {0.0f, -2.5f},
     {-1.0f, -2.5f}, {1.0f, -2.5f},
 };
@@ -78,7 +78,7 @@ int main() {
     CHECK(a.m_movingOffsets[CFollowLeaderOffSets::RIGHT_FRONT].x ==
           0.0f);
     CHECK(a.m_movingOffsets[CFollowLeaderOffSets::RIGHT_FRONT].y ==
-          0.0f);
+          -1.25f);
     CHECK(a.m_fScale == 1.0f);
 
     // No state: mutating then reconstructing in place

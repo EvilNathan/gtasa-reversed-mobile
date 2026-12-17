@@ -407,7 +407,7 @@ void CCam::Init() {
     m_fRadiusForDead = 0.75f;
     m_fRealGroundDist = 0.0f;
     m_fPedBetweenCameraHeightOffset = 0.0f;
-    m_fPlayerInFrontSyphonAngleOffSet = 0.0014f; // 0x3EB2B8C3
+    m_fPlayerInFrontSyphonAngleOffSet = 0.34906587f; // 0x3EB2B8C3
     DirectionWasLooking = 3;
     m_fSyphonModeTargetZOffSet = 0.5f;
     m_iFrameNumWereAt = 0;

@@ -102,7 +102,7 @@ void seedClock(const ClockPtrs& p, const ClockState& s) {
     *p.sSeconds = s.sSeconds; *p.storedFlag = s.storedFlag;
 }
 ClockState snapClock(const ClockPtrs& p) {
-    ClockState s;
+    ClockState s{}; // zero padding (@19/@23 not clock state)
     s.perMinute = *p.perMinute; s.lastTick = *p.lastTick;
     s.months = *p.months; s.days = *p.days;
     s.hours = *p.hours; s.minutes = *p.minutes;

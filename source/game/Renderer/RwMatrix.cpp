@@ -360,7 +360,9 @@ RwMatrixTag* RwMatrixRotateOneMinusCosineSine(
     RwMatrixTag* matrix, const RwV3d* axis,
     float oneMinusCosine, float sine, RwOpCombineType combineOp) {
     const float ax = axis->x, ay = axis->y, az = axis->z;
-    RwMatrixTag rotation;
+    // Zero-init: whole struct is memcpy'd out; original pads read
+    // 0 in A/B (rtslerp_matrix), uninitialised here leaked stack.
+    RwMatrixTag rotation{};
     rotation.right = {
         1.0f - (1.0f - ax * ax) * oneMinusCosine,
         ax * ay * oneMinusCosine + az * sine,
@@ -380,7 +382,7 @@ RwMatrixTag* RwMatrixRotateOneMinusCosineSine(
         return matrix;
     case rwCOMBINEPRECONCAT:
     case rwCOMBINEPOSTCONCAT: {
-        RwMatrixTag result;
+        RwMatrixTag result{}; // pads: see rotation above
         const uint32 flags = matrix->flags & 0x3u;
         if (combineOp == rwCOMBINEPRECONCAT)
             ModuleGlobals()->multFn(&result, &rotation, matrix);
@@ -573,7 +575,7 @@ RwMatrixTag* RwMatrixTransform(RwMatrixTag* matrix,
         return matrix;
     case rwCOMBINEPRECONCAT:
     case rwCOMBINEPOSTCONCAT: {
-        RwMatrixTag result;
+        RwMatrixTag result{}; // pads: see rotation above
         const uint32 flags = matrix->flags & transform->flags;
         if (combineOp == rwCOMBINEPRECONCAT)
             ModuleGlobals()->multFn(&result, transform, matrix);

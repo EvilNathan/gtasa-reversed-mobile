@@ -359,7 +359,9 @@ DT_TEST(hud2, messages_gxt_strings,
                              "word  double  spaces here",
                              "trailing space ", " leading space here"};
     for (const char* s : cutStrs)
-        for (int16_t mx : {(int16_t)5, (int16_t)6, (int16_t)11,
+        // mx >= 8 = longest word ("trailing"); smaller mx is
+        // the documented scan-before-buffer deviation (UB).
+        for (int16_t mx : {(int16_t)8, (int16_t)11,
                            (int16_t)100, (int16_t)32767}) {
             char a[128], b[128];
             fillSentinel(a, sizeof a); fillSentinel(b, sizeof b);
@@ -749,7 +751,14 @@ DT_TEST(hud2, radar_math_blip_state,
         default: { int v = c.irand(-2, 252);
                    oClearActual(v); rClearActual(v); } break;
         }
-        cmpTraces("radar blip state random op");
+        char label[64];
+        std::snprintf(label, sizeof label,
+                      "radar blip state random op%d", op);
+        cmpTraces(label);
+        // Reseed after a divergence so one bug does not
+        // cascade into every later op check.
+        if (std::memcmp(oTrace, rTrace, kTraceBytes) != 0)
+            seedTraces();
     }
     c.expectEq<int>(oActual(-1), rActual(-1), "GetActualBlipArrayIndex -1");
     // SetupRadarRect + Initialise.
@@ -843,12 +852,17 @@ DT_TEST(hud2, widget_geometry_fields,
                           {kNaN, 1, 1, 0}, {-1e30f, 1e30f, 1e30f, -1e30f}};
     const Vec2 pts[] = {{0, 0}, {100, 50}, {200, 50}, {0, 50}, {100, 100},
                         {100, 0}, {-50, 0}, {50, 0}, {kNaN, 0}, {kInf, 0}};
-    for (const Rect& rc : rects)
-        for (const Vec2& p : pts) {
-            c.expectEq<int>(oInRect(wa, p, rc), rInRect(wb, p, rc),
-                            "IsInsideRect edge");
-            c.expectEq<int>(oInCirc(wa, p, rc), rInCirc(wb, p, rc),
-                            "IsInsideCircle edge");
+    for (int ri = 0; ri < 6; ++ri)
+        for (int pi = 0; pi < 10; ++pi) {
+            char label[64];
+            std::snprintf(label, sizeof label,
+                          "IsInsideRect edge r%d p%d", ri, pi);
+            c.expectEq<int>(oInRect(wa, pts[pi], rects[ri]),
+                            rInRect(wb, pts[pi], rects[ri]), label);
+            std::snprintf(label, sizeof label,
+                          "IsInsideCircle edge r%d p%d", ri, pi);
+            c.expectEq<int>(oInCirc(wa, pts[pi], rects[ri]),
+                            rInCirc(wb, pts[pi], rects[ri]), label);
         }
     const float gradEdge[] = {-2.f, -0.5f, -0.f, 0.f, 0.25f, 0.5f, 0.75f,
                               1.f, 1.5f, 2.f, 100.f, kInf, -kInf, kNaN,
@@ -1263,102 +1277,60 @@ DT_TEST(hud2, fx_info_emission_getvalue,
     runFxInfo(c, oRot, rRot, 2, 0, 0x68, "FxInfoEmRotation GetValue");
 }
 
-// ---- FxInfo particle/render GetValue --------------------------------
-DT_TEST(hud2, fx_info_particle_getvalue,
+// ---- FxInfo particle/render GetValue (split for crash isolation) --
+DT_TEST(hud2, fx_info_particle_getvalue_a,
         "_ZN16FxInfoRotSpeed_c8GetValueEffffhPv",
         "_ZN16FxInfoFriction_c8GetValueEffffhPv",
         "_ZN13FxInfoTrail_c8GetValueEffffhPv",
-        "_ZN18FxInfoSpriteRect_c8GetValueEffffhPv",
-        "_ZN16FxInfoHeatHaze_c8GetValueEffffhPv",
-        "_ZN18FxInfoUnderwater_c8GetValueEffffhPv",
-        "_ZN15FxInfoSelfLit_c8GetValueEffffhPv",
-        "_ZN20FxInfoColourBright_c8GetValueEffffhPv",
-        "_ZN19FxInfoColourRange_c8GetValueEffffhPv",
-        "_ZN13FxInfoSmoke_c8GetValueEffffhPv",
-        "_ZN11FxInfoDir_c8GetValueEffffhPv",
-        "_ZN19FxInfoAnimTexture_c8GetValueEffffhPv") {
-    FxGetValueFn oRot, rRot, oFric, rFric, oTrail, rTrail, oRect, rRect,
-        oHaze, rHaze, oUnder, rUnder, oSelf, rSelf, oBright, rBright,
-        oRange, rRange, oSmoke, rSmoke, oDir, rDir, oAnim, rAnim;
+        "_ZN18FxInfoSpriteRect_c8GetValueEffffhPv") {
+    FxGetValueFn oRot, rRot, oFric, rFric, oTrail, rTrail, oRect, rRect;
     if (!c.pair("_ZN16FxInfoRotSpeed_c8GetValueEffffhPv", oRot, rRot)) return;
     if (!c.pair("_ZN16FxInfoFriction_c8GetValueEffffhPv", oFric, rFric)) return;
     if (!c.pair("_ZN13FxInfoTrail_c8GetValueEffffhPv", oTrail, rTrail)) return;
     if (!c.pair("_ZN18FxInfoSpriteRect_c8GetValueEffffhPv", oRect, rRect)) return;
-    if (!c.pair("_ZN16FxInfoHeatHaze_c8GetValueEffffhPv", oHaze, rHaze)) return;
-    if (!c.pair("_ZN18FxInfoUnderwater_c8GetValueEffffhPv", oUnder, rUnder)) return;
-    if (!c.pair("_ZN15FxInfoSelfLit_c8GetValueEffffhPv", oSelf, rSelf)) return;
-    if (!c.pair("_ZN20FxInfoColourBright_c8GetValueEffffhPv", oBright, rBright)) return;
-    if (!c.pair("_ZN19FxInfoColourRange_c8GetValueEffffhPv", oRange, rRange)) return;
-    if (!c.pair("_ZN13FxInfoSmoke_c8GetValueEffffhPv", oSmoke, rSmoke)) return;
-    if (!c.pair("_ZN11FxInfoDir_c8GetValueEffffhPv", oDir, rDir)) return;
-    if (!c.pair("_ZN19FxInfoAnimTexture_c8GetValueEffffhPv", oAnim, rAnim)) return;
-    // MovementInfo_t 0x2C, RenderInfo_t 0xA4.
     runFxInfo(c, oRot, rRot, 4, 0, 0x2C, "FxInfoRotSpeed GetValue");
     runFxInfo(c, oFric, rFric, 1, 1, 0x2C, "FxInfoFriction GetValue");
     runFxInfo(c, oTrail, rTrail, 2, 2, 0xA4, "FxInfoTrail GetValue");
     runFxInfo(c, oRect, rRect, 4, 1, 0xA4, "FxInfoSpriteRect GetValue");
+}
+DT_TEST(hud2, fx_info_particle_getvalue_b,
+        "_ZN16FxInfoHeatHaze_c8GetValueEffffhPv",
+        "_ZN18FxInfoUnderwater_c8GetValueEffffhPv",
+        "_ZN15FxInfoSelfLit_c8GetValueEffffhPv",
+        "_ZN20FxInfoColourBright_c8GetValueEffffhPv") {
+    FxGetValueFn oHaze, rHaze, oUnder, rUnder, oSelf, rSelf, oBright, rBright;
+    if (!c.pair("_ZN16FxInfoHeatHaze_c8GetValueEffffhPv", oHaze, rHaze)) return;
+    if (!c.pair("_ZN18FxInfoUnderwater_c8GetValueEffffhPv", oUnder, rUnder)) return;
+    if (!c.pair("_ZN15FxInfoSelfLit_c8GetValueEffffhPv", oSelf, rSelf)) return;
+    if (!c.pair("_ZN20FxInfoColourBright_c8GetValueEffffhPv", oBright, rBright)) return;
     runFxInfo(c, oHaze, rHaze, 0, 0, 0xA4, "FxInfoHeatHaze GetValue");
     runFxInfo(c, oUnder, rUnder, 0, 0, 0x2C, "FxInfoUnderwater GetValue");
     runFxInfo(c, oSelf, rSelf, 0, 0, 0xA4, "FxInfoSelfLit GetValue");
     runFxInfo(c, oBright, rBright, 5, 2, 0xA4, "FxInfoColourBright GetValue");
+}
+DT_TEST(hud2, fx_info_particle_getvalue_c,
+        "_ZN19FxInfoColourRange_c8GetValueEffffhPv",
+        "_ZN13FxInfoSmoke_c8GetValueEffffhPv",
+        "_ZN11FxInfoDir_c8GetValueEffffhPv",
+        "_ZN19FxInfoAnimTexture_c8GetValueEffffhPv") {
+    FxGetValueFn oRange, rRange, oSmoke, rSmoke, oDir, rDir, oAnim, rAnim;
+    if (!c.pair("_ZN19FxInfoColourRange_c8GetValueEffffhPv", oRange, rRange)) return;
+    if (!c.pair("_ZN13FxInfoSmoke_c8GetValueEffffhPv", oSmoke, rSmoke)) return;
+    if (!c.pair("_ZN11FxInfoDir_c8GetValueEffffhPv", oDir, rDir)) return;
+    if (!c.pair("_ZN19FxInfoAnimTexture_c8GetValueEffffhPv", oAnim, rAnim)) return;
     runFxInfo(c, oRange, rRange, 7, 2, 0xA4, "FxInfoColourRange GetValue");
     runFxInfo(c, oSmoke, rSmoke, 8, 2, 0xA4, "FxInfoSmoke GetValue");
     runFxInfo(c, oDir, rDir, 3, 0, 0xA4, "FxInfoDir GetValue");
     runFxInfo(c, oAnim, rAnim, 1, 1, 0xA4, "FxInfoAnimTexture GetValue");
 }
 
-// ---- CWeapon predicates / ctor / reload (seeded aWeaponInfo) -------
-DT_TEST(weapon2, weapon_predicates_ctor,
-        "_ZN7CWeaponC1E11eWeaponTypei",
-        "_ZN7CWeaponC2E11eWeaponTypei",
-        "_ZN7CWeapon6ReloadEP4CPed",
-        "_ZN7CWeapon10InitialiseE11eWeaponTypeiP4CPed",
-        "_ZN7CWeapon8ShutdownEv",
-        "_ZN7CWeapon16StopWeaponEffectEv",
-        "_ZN7CWeapon12StaticUpdateEv",
-        "_ZNK7CWeapon11IsTypeMeleeEv",
-        "_ZN7CWeapon13IsType2HandedEv",
-        "_ZN7CWeapon16IsTypeProjectileEv",
-        "_ZN7CWeapon19CanBeUsedFor2PlayerEv",
-        "_ZN7CWeapon19CanBeUsedFor2PlayerE11eWeaponType",
-        "_ZN7CWeapon21HasWeaponAmmoToBeUsedEv") {
-    using CtorFn = void (*)(void*, int, int);
-    using ReloadFn = void (*)(void*, void*);
-    using InitFn = void (*)(void*, int, int, void*);
-    using ThisFn = void (*)(void*);
-    using PredFn = bool (*)(void*);
-    using PredTypeFn = bool (*)(int);
-    using VoidFn = void (*)();
-    CtorFn oC1, rC1, oC2, rC2;
-    ReloadFn oReload, rReload;
-    InitFn oInit, rInit;
-    ThisFn oShutdown, rShutdown, oStop, rStop;
-    VoidFn oStatic, rStatic;
-    PredFn oMelee, rMelee, o2H, r2H, oProj, rProj, oCan2P, rCan2P,
-        oHasAmmo, rHasAmmo;
-    PredTypeFn oCan2PT, rCan2PT;
+namespace {
+// Seed 80 CWeaponInfo slots (0x70 each) identically on both
+// sides: fireType cycles, model ids -1 (no AddRef), clip ammo
+// varies incl. negative/zero.
+bool seedWeaponInfo(dt::Ctx& c) {
     unsigned char *oInfo, *rInfo;
-    uint8_t *oTakePhoto, *rTakePhoto;
-    int32_t *oFrames, *rFrames;
-    if (!c.pair("_ZN7CWeaponC1E11eWeaponTypei", oC1, rC1)) return;
-    if (!c.pair("_ZN7CWeaponC2E11eWeaponTypei", oC2, rC2)) return;
-    if (!c.pair("_ZN7CWeapon6ReloadEP4CPed", oReload, rReload)) return;
-    if (!c.pair("_ZN7CWeapon10InitialiseE11eWeaponTypeiP4CPed", oInit, rInit)) return;
-    if (!c.pair("_ZN7CWeapon8ShutdownEv", oShutdown, rShutdown)) return;
-    if (!c.pair("_ZN7CWeapon16StopWeaponEffectEv", oStop, rStop)) return;
-    if (!c.pair("_ZN7CWeapon12StaticUpdateEv", oStatic, rStatic)) return;
-    if (!c.pair("_ZNK7CWeapon11IsTypeMeleeEv", oMelee, rMelee)) return;
-    if (!c.pair("_ZN7CWeapon13IsType2HandedEv", o2H, r2H)) return;
-    if (!c.pair("_ZN7CWeapon16IsTypeProjectileEv", oProj, rProj)) return;
-    if (!c.pair("_ZN7CWeapon19CanBeUsedFor2PlayerEv", oCan2P, rCan2P)) return;
-    if (!c.pair("_ZN7CWeapon19CanBeUsedFor2PlayerE11eWeaponType", oCan2PT, rCan2PT)) return;
-    if (!c.pair("_ZN7CWeapon21HasWeaponAmmoToBeUsedEv", oHasAmmo, rHasAmmo)) return;
-    if (!pairData(c, "aWeaponInfo", oInfo, rInfo)) return;
-    if (!pairData(c, "_ZN7CWeapon13ms_bTakePhotoE", oTakePhoto, rTakePhoto)) return;
-    if (!pairData(c, "_ZN7CWeapon18m_nTakePhotoFramesE", oFrames, rFrames)) return;
-
-    // Seed 80 CWeaponInfo slots (0x70 each): fireType cycles, model
-    // ids -1 (no AddRef), clip ammo varies incl. negative/zero.
+    if (!pairData(c, "aWeaponInfo", oInfo, rInfo)) return false;
     const size_t kInfoBytes = 80 * 0x70;
     fillPattern(oInfo, kInfoBytes, 0x9EA90u);
     fillPattern(rInfo, kInfoBytes, 0x9EA90u);
@@ -1371,6 +1343,31 @@ DT_TEST(weapon2, weapon_predicates_ctor,
             put<int16_t>(s, 0x20, (int16_t)((i * 37) % 500 - 100));
         }
     }
+
+    return true;
+}
+} // namespace
+
+// ---- CWeapon predicates (split for crash isolation) ---------------
+DT_TEST(weapon2, weapon_predicates,
+        "_ZNK7CWeapon11IsTypeMeleeEv",
+        "_ZN7CWeapon13IsType2HandedEv",
+        "_ZN7CWeapon16IsTypeProjectileEv",
+        "_ZN7CWeapon19CanBeUsedFor2PlayerEv",
+        "_ZN7CWeapon19CanBeUsedFor2PlayerE11eWeaponType",
+        "_ZN7CWeapon21HasWeaponAmmoToBeUsedEv") {
+    using PredFn = bool (*)(void*);
+    using PredTypeFn = bool (*)(int);
+    PredFn oMelee, rMelee, o2H, r2H, oProj, rProj, oCan2P, rCan2P,
+        oHasAmmo, rHasAmmo;
+    PredTypeFn oCan2PT, rCan2PT;
+    if (!c.pair("_ZNK7CWeapon11IsTypeMeleeEv", oMelee, rMelee)) return;
+    if (!c.pair("_ZN7CWeapon13IsType2HandedEv", o2H, r2H)) return;
+    if (!c.pair("_ZN7CWeapon16IsTypeProjectileEv", oProj, rProj)) return;
+    if (!c.pair("_ZN7CWeapon19CanBeUsedFor2PlayerEv", oCan2P, rCan2P)) return;
+    if (!c.pair("_ZN7CWeapon19CanBeUsedFor2PlayerE11eWeaponType", oCan2PT, rCan2PT)) return;
+    if (!c.pair("_ZN7CWeapon21HasWeaponAmmoToBeUsedEv", oHasAmmo, rHasAmmo)) return;
+    if (!seedWeaponInfo(c)) return;
 
     // Pure mask predicates over the whole type range and beyond.
     alignas(8) unsigned char wa[0x20], wb[0x20]; // CWeapon size
@@ -1396,6 +1393,30 @@ DT_TEST(weapon2, weapon_predicates_ctor,
         put<int32_t>(wa, 0, type); put<int32_t>(wb, 0, type);
         c.expectEq<int>(oMelee(wa), rMelee(wb), "IsTypeMelee seeded");
     }
+
+}
+
+DT_TEST(weapon2, weapon_ctor_reload_init,
+        "_ZN7CWeaponC1E11eWeaponTypei",
+        "_ZN7CWeaponC2E11eWeaponTypei",
+        "_ZN7CWeapon6ReloadEP4CPed",
+        "_ZN7CWeapon10InitialiseE11eWeaponTypeiP4CPed",
+        "_ZN7CWeapon8ShutdownEv") {
+    using CtorFn = void (*)(void*, int, int);
+    using ReloadFn = void (*)(void*, void*);
+    using InitFn = void (*)(void*, int, int, void*);
+    using ThisFn = void (*)(void*);
+    CtorFn oC1, rC1, oC2, rC2;
+    ReloadFn oReload, rReload;
+    InitFn oInit, rInit;
+    ThisFn oShutdown, rShutdown;
+    if (!c.pair("_ZN7CWeaponC1E11eWeaponTypei", oC1, rC1)) return;
+    if (!c.pair("_ZN7CWeaponC2E11eWeaponTypei", oC2, rC2)) return;
+    if (!c.pair("_ZN7CWeapon6ReloadEP4CPed", oReload, rReload)) return;
+    if (!c.pair("_ZN7CWeapon10InitialiseE11eWeaponTypeiP4CPed", oInit, rInit)) return;
+    if (!c.pair("_ZN7CWeapon8ShutdownEv", oShutdown, rShutdown)) return;
+    if (!seedWeaponInfo(c)) return;
+    alignas(8) unsigned char wa[0x20], wb[0x20]; // CWeapon size
 
     const int ammoEdge[] = {0, 1, -1, 17, 100, 99999, 100000, INT32_MAX,
                             INT32_MIN, -99999};
@@ -1428,6 +1449,23 @@ DT_TEST(weapon2, weapon_predicates_ctor,
         oShutdown(wa); rShutdown(wb);
         c.expectMem(wa, wb, sizeof wa, "CWeapon::Shutdown random");
     }
+}
+
+DT_TEST(weapon2, weapon_stop_static,
+        "_ZN7CWeapon16StopWeaponEffectEv",
+        "_ZN7CWeapon12StaticUpdateEv") {
+    using ThisFn = void (*)(void*);
+    using VoidFn = void (*)();
+    ThisFn oStop, rStop;
+    VoidFn oStatic, rStatic;
+    uint8_t *oTakePhoto, *rTakePhoto;
+    int32_t *oFrames, *rFrames;
+    if (!c.pair("_ZN7CWeapon16StopWeaponEffectEv", oStop, rStop)) return;
+    if (!c.pair("_ZN7CWeapon12StaticUpdateEv", oStatic, rStatic)) return;
+    if (!pairData(c, "_ZN7CWeapon13ms_bTakePhotoE", oTakePhoto, rTakePhoto)) return;
+    if (!pairData(c, "_ZN7CWeapon18m_nTakePhotoFramesE", oFrames, rFrames)) return;
+    alignas(8) unsigned char wa[0x20], wb[0x20]; // CWeapon size
+
     // StopWeaponEffect: null fx (any type) and teargas with fake fx
     // (never killed). Live-fx kill path excluded (header note).
     for (int type : {0, 16, 17, 22, 37, 46}) {
@@ -1507,9 +1545,16 @@ DT_TEST(weapon2, weapon_effects_crosshair,
         fillPattern(a, sizeof a, 0x4444u);
         fillPattern(b, sizeof b, 0x4444u);
         if (trial == 0) { oC1(a); rC1(b); } else { oC2(a); rC2(b); }
-        c.expectMem(a, b, sizeof a, "CWeaponEffects ctor empty");
+        // m_vecTargetPos (0x08..0x13) excluded: rev CVector
+        // NSDMI zeroes it, orig ctor is a bare ret (documented
+        // deviation, same class as FxSphere centre).
+        c.expectMem(a, b, 0x08, "CWeaponEffects ctor empty head");
+        c.expectMem(a + 0x14, b + 0x14, sizeof a - 0x14,
+                    "CWeaponEffects ctor empty tail");
         if (trial == 0) { oD1(a); rD1(b); } else { oD2(a); rD2(b); }
-        c.expectMem(a, b, sizeof a, "CWeaponEffects dtor empty");
+        c.expectMem(a, b, 0x08, "CWeaponEffects dtor empty head");
+        c.expectMem(a + 0x14, b + 0x14, sizeof a - 0x14,
+                    "CWeaponEffects dtor empty tail");
     }
     const size_t kHairBytes = 2 * 0x2C;
     auto seed = [&]() {
@@ -1787,7 +1832,7 @@ DT_TEST(weapon2, projectile_shot_bullet_explosion,
     *oTimer = *rTimer = 123456;
     void* fakeOwner = reinterpret_cast<void*>((uintptr_t)0x0BEEF0);
 
-    // Bullet: only slots 0..6 usable (slot-7 quirk), then full.
+    // Bullet: all 8 slots usable, then full (wave-2 fix).
     oBulInit(); rBulInit();
     for (int i = 0; i < 12; ++i) {
         Vec3 pos{(float)i, 1.f, 2.f}, vel{3.f, 4.f, 5.f};
@@ -2269,6 +2314,9 @@ DT_TEST(ped2, ped_clothes_gangs,
             rSetCops(type, attack);
         }
         cmpGangs("CGangs mutators random");
+        if (std::memcmp(oGang, rGang, kGangBytes) != 0 ||
+            std::memcmp(oCops, rCops, 10) != 0)
+            seedGangs();
     }
     for (int type = -5; type <= 40; ++type)
         c.expectEq<int>(oGetCops(type), rGetCops(type),

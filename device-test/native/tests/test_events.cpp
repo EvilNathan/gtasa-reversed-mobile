@@ -9,9 +9,13 @@
 //    bitwise; only the vtable word (+0x00) is normalised before
 //    expectMem, since orig/rev vtables live in different libraries.
 //  * Dummy entities carry entity-type bits 1 (building) at +0x5A, so
-//    the ORIGINAL CEntity::RegisterReference early-returns instead of
-//    scavenging reference nodes from the (null) ped/vehicle pools.
-//    A type-3 variant is used where a method branches on "is ped".
+//    CEntity::RegisterReference early-returns for them (type 1 with
+//    flags +0x2A & 0x440 clear and +0x4A clear, TERAMATI orig
+//    0x4F3B58). A type-3 variant is used where a method branches on
+//    "is ped"; RegisterReference on it would scavenge reference
+//    nodes from the (null) ped/vehicle/object pools, so a fake
+//    CReferences::pEmptyList node list is installed in both
+//    libraries for every case (RefGuard) and restored afterwards.
 //    Dummy ped intelligence (+0x538) points at a zeroed intelligence
 //    buffer whose task manager holds one fake task (type 200), so
 //    orig TaskManager queries return it instead of dereferencing a
@@ -30,7 +34,29 @@
 //    re-seeded before each side where a path consumes it.
 //  * ms_modelInfoPtrs[1234] (orig array, shared) is pointed at a
 //    dummy model info for the attractor / walk-into-object /
-//    building-as-object paths and restored afterwards.
+//    building-as-object paths and restored afterwards. The dummy
+//    carries a fake vtable (GetRwModelType slot returns 0) because
+//    CBaseModelInfo::Get2dEffect calls it virtually; a zeroed
+//    vtable word crashed IsEffectActive with a nonzero effect
+//    count.
+//  * CEventGroup / CEventGlobalGroup do NOT inherit CEvent's pool
+//    operator delete: their D0 tail-calls the global operator
+//    delete (TERAMATI orig 0x4409A0 / 0x44113C -> PLT _ZdlPv), so
+//    D0 is tested on malloc'd objects, never on pool/stack slots
+//    (free(stack) aborted with signal 6).
+//  * The inform queues' Init/Flush/Add/Process and
+//    CEventHandler::RegisterKill are STATIC (entry arrays are
+//    class statics); they are called without a `this` argument.
+//    Passing a dummy object shifted Add's arguments so the event
+//    pointer became the dummy entity (zero vtable).
+//  * Crafted-event variants never poke a scalar over a pointer
+//    slot: pointer members live at +0x10/+0x18/+0x20/+0x38/+0x48
+//    across the family, so scalar pokes are confined to the
+//    +0x28/+0x30/+0x40 qwords (plus per-class pokes where the
+//    offset is known scalar, e.g. Damage weapon +0x24, Sound
+//    volume +0x20). The editable facial type at +0x10 is left 0:
+//    poking -1 there made the +0x10 pointer 0x0000FFFF for every
+//    non-editable event, and dtors/clones dereferenced it.
 //
 // Not A/B-tested here (68/929, recorded in the case list by omission):
 //  * 58 CEventHandler::Compute*Response functions: they allocate
@@ -104,9 +130,12 @@ void* taskSub(void*) { return nullptr; }
 bool taskSimple(void*) { return true; }
 int taskType(void* t) { return atc<i32>(t, 0x20); }
 bool taskAbort(void*, void*, int, void*) { ++g_taskAborts; return true; }
-void* g_taskVt[8] = {(void*)taskD1, (void*)taskD0, (void*)taskClone,
+// 9 real CTask slots (8 = Serialize) plus padding, so a stray
+// virtual call past MakeAbortable cannot read past the array.
+void* g_taskVt[12] = {(void*)taskD1, (void*)taskD0, (void*)taskClone,
                      (void*)taskSub, (void*)taskSimple, (void*)taskType,
-                     (void*)taskD1, (void*)taskAbort};
+                     (void*)taskD1, (void*)taskAbort, (void*)taskD1,
+                     (void*)taskD1, (void*)taskD1, (void*)taskD1};
 void fakeTaskInit(void* t, int type, bool heap) {
     zero(t, 0x30);
     at<void*>(t, 0) = g_taskVt;
@@ -120,7 +149,8 @@ void* fakeTaskAlloc(int type, bool heap) {
 }
 
 // ---------------- fake event ----------------
-// 0x90 buffer; control block at +0x80: type, priority, lifetime,
+// 0xC0 buffer; control block at +0x80 (Ctrl is 0x30 bytes,
+// so it ends at +0xB0 -- the old 0x90 buffer overflowed it): type, priority, lifetime,
 // source, flags (affects/affectsGroup/editable/criminal/valid/
 // canInterrupt/informVeh/takesMode), localSound, id, heap, slot17mode.
 struct Ctrl {
@@ -175,22 +205,25 @@ void* evSlot17(void* e) {
     }
     return evClone(e); // CloneEditable
 }
-void* g_evVt[18] = {(void*)evD1, (void*)evD0, (void*)evType, (void*)evPrio,
+// 18 real slots (17 = CloneEditable/CloneScriptTask) plus padding.
+void* g_evVt[24] = {(void*)evD1, (void*)evD0, (void*)evType, (void*)evPrio,
     (void*)evLife, (void*)evClone, (void*)evAffects, (void*)evAffectsGroup,
     (void*)evCriminal, (void*)evReport, (void*)evEditable, (void*)evSource,
     (void*)evTakes, (void*)evLocal, (void*)evInformVeh, (void*)evValid,
-    (void*)evCanInterrupt, (void*)evSlot17};
+    (void*)evCanInterrupt, (void*)evSlot17, (void*)evD1, (void*)evD1,
+    (void*)evD1, (void*)evD1, (void*)evD1, (void*)evD1};
 void fakeEventInit(void* e, const Ctrl& k, bool heap) {
-    zero(e, 0x90);
+    zero(e, 0xC0);
     at<void*>(e, 0) = g_evVt;
     at<u8>(e, 0x0D) = 1;        // witnessed first hand
     at<i16>(e, 0x0E) = 200;     // editable task type
-    at<i16>(e, 0x10) = -1;      // facial type
+    // +0x10 facial type stays 0: -1 there is a 0xFFFF pointer for
+    // non-editable events whose first member sits at +0x10.
     ctrl(e) = k;
     ctrl(e).heap = heap ? 1 : 0;
 }
 void* fakeEventAlloc(const Ctrl& k, bool heap) {
-    void* e = std::malloc(0x90);
+    void* e = std::malloc(0xC0);
     fakeEventInit(e, k, heap);
     return e;
 }
@@ -214,6 +247,17 @@ alignas(16) unsigned char g_playerData[0x100];
 alignas(16) unsigned char g_modelInfo[0x60];
 alignas(16) unsigned char g_colModel[0x60];
 alignas(16) float g_bounds[6] = {-2.f, -3.f, -1.f, 2.f, 3.f, 1.f};
+// Fake CBaseModelInfo vtable: every slot returns 0/null. Slot 10
+// (GetRwModelType) is called virtually by Get2dEffect; slot 5 is
+// GetModelType. A zeroed vtable word crashed those paths.
+int modelInfoRet0(void*) { return 0; }
+void* g_modelInfoVt[16] = {
+    (void*)modelInfoRet0, (void*)modelInfoRet0, (void*)modelInfoRet0,
+    (void*)modelInfoRet0, (void*)modelInfoRet0, (void*)modelInfoRet0,
+    (void*)modelInfoRet0, (void*)modelInfoRet0, (void*)modelInfoRet0,
+    (void*)modelInfoRet0, (void*)modelInfoRet0, (void*)modelInfoRet0,
+    (void*)modelInfoRet0, (void*)modelInfoRet0, (void*)modelInfoRet0,
+    (void*)modelInfoRet0};
 
 void initSharedDummies() {
     zero(g_matrix, sizeof g_matrix);
@@ -228,6 +272,7 @@ void initSharedDummies() {
     at<float>(g_stats, 0x2C) = 0.5f; // defend multiplier
     zero(g_playerData, sizeof g_playerData);
     zero(g_modelInfo, sizeof g_modelInfo);
+    at<void*>(g_modelInfo, 0x00) = g_modelInfoVt;
     at<void*>(g_modelInfo, 0x30) = g_colModel;
     zero(g_colModel, sizeof g_colModel);
     std::memcpy(g_colModel, g_bounds, sizeof g_bounds); // box at +0x00
@@ -271,36 +316,61 @@ struct Dummies {
 // Crafted event buffer variants:
 //  0: zeroed (null pointers), base fields set
 //  1: pointer slots 0x10/0x18/0x20/0x38/0x48 = dummy type1
-//  2: pointers 0x10/0x18 type1 + scalar pokes (volume/weapon/etc.)
-//  3: pointers 0x10/0x18/0x20 type3 (ped) + scalar pokes
-void craftEvent(void* b, int variant, Dummies& d) {
-    zero(b, 0x90);
+//  2: same pointers (type1) + scalar pokes in the qwords that
+//     hold no pointer in any family member (0x28/0x30/0x40)
+//  3: same pointers type3 (ped) + the same scalar pokes
+// Scalar pokes must not overlap a pointer slot: the old variant 2
+// wrote volume at +0x20 and weapon at +0x24, i.e. a garbage
+// pointer at +0x20 for Attractor/DraggedOutCar/PedEnteredMyVehicle/
+// PotentialWalkIntoPed/VehicleDamage, and move state at +0x38
+// corrupted KnockOffBike's dragging-ped pointer. Per-class scalar
+// pokes (Damage weapon, Sound volume) are applied when the
+// caller passes the class mangled name.
+void craftEvent(void* b, int variant, Dummies& d,
+                const char* mangled = nullptr) {
+    zero(b, 0xC0);
     at<void*>(b, 0) = g_evVt;
     at<u8>(b, 0x0D) = 1;
     at<i16>(b, 0x0E) = 200;
-    at<i16>(b, 0x10) = -1;
+    // +0x10 stays 0 (see fakeEventInit).
     ctrl(b) = mkCtrl(999, 10);
     if (variant == 1) {
         for (int off : {0x10, 0x18, 0x20, 0x38, 0x48})
             at<void*>(b, off) = d.type1;
     } else if (variant == 2 || variant == 3) {
         void* p = variant == 2 ? (void*)d.type1 : (void*)d.type3;
-        at<void*>(b, 0x10) = p;
-        at<void*>(b, 0x18) = p;
-        if (variant == 3) at<void*>(b, 0x20) = p;
-        if (variant == 2) {
-            at<float>(b, 0x20) = 80.f;              // volume
-            at<i32>(b, 0x24) = 25;                  // weapon
-        }
-        // variant 3 keeps the 0x20 pointer intact (no 0x24 poke)
+        for (int off : {0x10, 0x18, 0x20, 0x38, 0x48})
+            at<void*>(b, off) = p;
         at<i32>(b, 0x28) = 3;                       // hit zone/move state
-        at<u8>(b, 0x2C) = 1;
-        at<i16>(b, 0x38) = 4;                       // ped-collision move state
+        at<u8>(b, 0x2C) = 1;                        // hit dir / flag byte
+        at<i32>(b, 0x30) = 2;                       // anim group/down time
+        at<i32>(b, 0x34) = 7;                       // anim id
         at<float>(b, 0x40) = 10.f;                  // damage response
         at<float>(b, 0x44) = 5.f;
         // 0x48 stays a valid pointer (KnockOffBike vehicle); the
         // Damage response bytes there are the pointer's low bytes.
-        at<void*>(b, 0x48) = p;
+    }
+    if (mangled && variant >= 2) {
+        auto has = [&](const char* sub) {
+            return std::strstr(mangled, sub) != nullptr;
+        };
+        if (has("CEventDamage")) {
+            at<i32>(b, 0x20) = 12345;   // damage time (scalar here)
+            at<i32>(b, 0x24) = 25;      // weapon
+        } else if (has("CEventSoundLoud") || has("CEventSoundQuiet")) {
+            at<float>(b, 0x20) = 80.f;  // volume (scalar here)
+        } else if (has("CEventGunShot")) {
+            at<u8>(b, 0x38) = 0;        // silent flag (scalar here)
+        } else if (has("CollisionWithPed") ||
+                   has("CollisionWithPlayer")) {
+            at<i16>(b, 0x38) = 4;       // ped move state (scalar)
+            at<i16>(b, 0x3A) = 4;       // other ped move state
+        } else if (has("CEventBuildingCollision") ||
+                   has("CEventObjectCollision") ||
+                   has("CEventVehicleCollision")) {
+            at<i16>(b, 0x10) = 4;       // move state/force reaction
+            at<float>(b, 0x14) = 2.5f;  // impulse magnitude
+        }
     }
 }
 
@@ -366,19 +436,57 @@ struct ModelInfoGuard {
     ~ModelInfoGuard() { if (arr) arr[1234] = old; }
 };
 
+// Fake CReferences::pEmptyList in both libraries. Without it,
+// RegisterReference on a type-3 dummy (or any non-building entity)
+// scavenges nodes from the null ped/vehicle/object pools and
+// dereferences a null pool (orig 0x4F3B9C..). Nodes are
+// {pNext, ppReferenceAddress}; 512 per side is far above what a
+// case can hold at once (ctors without dtors re-register the same
+// stack address, which RegisterReference dedupes).
+struct RefGuard {
+    struct Node { void* next; void* ref; };
+    static Node nodesOrig[512];
+    static Node nodesRev[512];
+    void** origSlot = nullptr; void** revSlot = nullptr;
+    void* oldOrig = nullptr; void* oldRev = nullptr;
+    static void link(Node* nodes) {
+        for (int i = 0; i < 512; ++i) {
+            nodes[i].next = i + 1 < 512 ? (void*)&nodes[i + 1] : nullptr;
+            nodes[i].ref = nullptr;
+        }
+    }
+    bool install(dt::Ctx& c) {
+        origSlot = c.orig<void**>("_ZN11CReferences10pEmptyListE");
+        revSlot = c.rev<void**>("_ZN11CReferences10pEmptyListE");
+        if (!origSlot || !revSlot) { c.check(false, "pEmptyList"); return false; }
+        oldOrig = *origSlot; oldRev = *revSlot;
+        link(nodesOrig); link(nodesRev);
+        *origSlot = &nodesOrig[0];
+        *revSlot = &nodesRev[0];
+        return true;
+    }
+    ~RefGuard() {
+        if (origSlot) *origSlot = oldOrig;
+        if (revSlot) *revSlot = oldRev;
+    }
+};
+RefGuard::Node RefGuard::nodesOrig[512];
+RefGuard::Node RefGuard::nodesRev[512];
+
 struct Row { const char* mangled; int size; int kind; };
 
 
 // ---- case: base CEvent + CEventEditableResponse + pool new/delete ----
 void case_base(dt::Ctx& c) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     using VoidFn = void (*)(void*);
     // CEvent C2 / D1 / D2 on sentinel buffers
     {
         VoidFn oc, rc;
         if (!c.pair("_ZN6CEventC2Ev", oc, rc)) return;
-        alignas(16) unsigned char a[0x10], b[0x10];
-        sent(a, sizeof a); sent(b, sizeof b);
+        alignas(16) unsigned char a[0xC0], b[0xC0]; // craftEvent-sized
+        sent(a, 0x10); sent(b, 0x10);
         oc(a); rc(b);
         expectObj(c, a, b, 0x10, "CEvent C2");
         for (const char* m : {"_ZN6CEventD1Ev", "_ZN6CEventD2Ev"}) {
@@ -435,7 +543,7 @@ void case_base(dt::Ctx& c) {
         using Fn = float (*)(void*, const void*, const Vec*);
         Fn o, r;
         if (!c.pair("_ZNK6CEvent13GetSoundLevelEPK7CEntityRK7CVector", o, r)) return;
-        alignas(16) unsigned char ea[0x90], eb[0x90];
+        alignas(16) unsigned char ea[0xC0], eb[0xC0];
         const Vec pos{10.f, 20.f, 1.f};
         const Vec far{100.f, 20.f, 1.f};
         for (int type : {15, 62, 999}) {
@@ -456,8 +564,8 @@ void case_base(dt::Ctx& c) {
     {
         VoidFn oc, rc;
         if (!c.pair("_ZN22CEventEditableResponseC2Ev", oc, rc)) return;
-        alignas(16) unsigned char a[0x18], b[0x18];
-        sent(a, sizeof a); sent(b, sizeof b);
+        alignas(16) unsigned char a[0xC0], b[0xC0]; // craftEvent-sized
+        sent(a, 0x18); sent(b, 0x18);
         oc(a); rc(b);
         expectObj(c, a, b, 0x18, "EditableResponse C2");
         for (const char* m : {"_ZN22CEventEditableResponseD1Ev",
@@ -481,7 +589,7 @@ void case_base(dt::Ctx& c) {
         using CloneFn = void* (*)(void*);
         CloneFn ocl, rcl;
         if (!c.pair("_ZNK22CEventEditableResponse5CloneEv", ocl, rcl)) return;
-        alignas(16) unsigned char ea[0x90], eb[0x90];
+        alignas(16) unsigned char ea[0xC0], eb[0xC0];
         Ctrl k = mkCtrl(15, 35);
         fakeEventInit(ea, k, false); fakeEventInit(eb, k, false);
         at<i16>(ea, 0x0E) = at<i16>(eb, 0x0E) = 0x102;
@@ -499,7 +607,7 @@ void case_base(dt::Ctx& c) {
     // ComputeResponseTaskType: early-return paths only (decision
     // maker paths need game state, see header note)
     {
-        alignas(16) unsigned char ea[0x90], eb[0x90];
+        alignas(16) unsigned char ea[0xC0], eb[0xC0];
         using PedFn = int (*)(void*, void*, bool);
         PedFn o, r;
         if (!c.pair("_ZN22CEventEditableResponse23ComputeResponseTaskTypeEP4CPedb", o, r)) return;
@@ -515,7 +623,7 @@ void case_base(dt::Ctx& c) {
         using GrpFn = int (*)(void*, void*);
         GrpFn og, rg;
         if (!c.pair("_ZN22CEventEditableResponse23ComputeResponseTaskTypeEP9CPedGroup", og, rg)) return;
-        alignas(16) unsigned char grp[0x200];
+        alignas(16) unsigned char grp[0x4A0];
         zero(grp, sizeof grp);
         for (int tt : {0, 200, 0x403}) {
             craftEvent(ea, 0, d); craftEvent(eb, 0, d);
@@ -528,7 +636,7 @@ void case_base(dt::Ctx& c) {
     // InformGroup / InformRespectedFriends / InformVehicleOccupants /
     // TriggerLookAt: dummy-safe paths
     {
-        alignas(16) unsigned char ea[0x90], eb[0x90];
+        alignas(16) unsigned char ea[0xC0], eb[0xC0];
         using BoolPed = bool (*)(void*, void*);
         BoolPed og, rg, orf, rrf, ovo, rvo, otl, rtl;
         if (!c.pair("_ZNK22CEventEditableResponse11InformGroupEP4CPed", og, rg)) return;
@@ -651,6 +759,7 @@ void freeGroupSlots(void* g) {
 }
 void case_group(dt::Ctx& c) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     GroupApi go, gr;
     if (!loadGroup(c, go, false) || !loadGroup(c, gr, true)) return;
     using CtorFn = void (*)(void*, void*);
@@ -670,7 +779,7 @@ void case_group(dt::Ctx& c) {
         go.ctor(ga, ped); gr.ctor(gb, ped);
     };
     auto addBoth = [&](const Ctrl& k, bool prio, const char* w) {
-        alignas(16) unsigned char ea[0x90], eb[0x90];
+        alignas(16) unsigned char ea[0xC0], eb[0xC0];
         fakeEventInit(ea, k, false); fakeEventInit(eb, k, false);
         int del0 = g_evDeletes, clo0 = g_evClones;
         bool va = go.add(ga, ea, prio);
@@ -690,7 +799,7 @@ void case_group(dt::Ctx& c) {
     }
     // queries on the full group
     {
-        alignas(16) unsigned char probe[0x90];
+        alignas(16) unsigned char probe[0xC0];
         for (int t : {100, 105, 999}) {
             Ctrl k = mkCtrl(t, 1); fakeEventInit(probe, k, false);
             c.expectEq<int>(go.hasType(ga, probe), gr.hasType(gb, probe),
@@ -704,7 +813,7 @@ void case_group(dt::Ctx& c) {
         void* slotA = atc<void*>(ga, 0x18 + 8 * 3);
         void* slotB = atc<void*>(gb, 0x18 + 8 * 3);
         c.expectEq<int>(go.has(ga, slotA), gr.has(gb, slotB), "HasEvent in");
-        alignas(16) unsigned char stranger[0x90];
+        alignas(16) unsigned char stranger[0xC0];
         fakeEventInit(stranger, mkCtrl(100, 1), false);
         c.expectEq<int>(go.has(ga, stranger), gr.has(gb, stranger),
                         "HasEvent stranger");
@@ -728,7 +837,7 @@ void case_group(dt::Ctx& c) {
         gr.remove(gb, slotB);
         c.expectEq<int>(delA, g_evDeletes - del0, "Remove deletes");
         expectGroup(c, ga, gb, "Remove");
-        alignas(16) unsigned char stranger[0x90];
+        alignas(16) unsigned char stranger[0xC0];
         fakeEventInit(stranger, mkCtrl(100, 1), false);
         go.remove(ga, stranger); gr.remove(gb, stranger);
         go.remove(ga, nullptr); gr.remove(gb, nullptr);
@@ -809,7 +918,7 @@ void case_group(dt::Ctx& c) {
         expectGroup(c, ga, gb, "Flush");
         freeGroupSlots(ga); freeGroupSlots(gb);
     }
-    // D1/D2 flush slots; D0 on fake-pool slot
+    // D1/D2 flush slots; D0 on a heap object (see below)
     for (int which = 0; which < 2; ++which) {
         fresh(nullptr);
         Ctrl k = mkCtrl(70, 10); k.id = 5;
@@ -822,15 +931,24 @@ void case_group(dt::Ctx& c) {
         expectObj(c, ga, gb, 0x98, "Group dtor state");
     }
     {
-        PoolGuard pg;
-        if (!pg.install(c)) return;
-        // group object itself lives in a pool slot (0x58 < 0x98, but
-        // D0 only flushes + frees the slot; keep slots empty)
-        void* sa = pg.po.storage; void* sb = pg.pr.storage;
-        zero(sa, 0x58); zero(sb, 0x58);
-        pg.po.flags[0] = pg.pr.flags[0] = 0x00; // occupied
-        go.dtor0(sa); gr.dtor0(sb);
-        pg.compare(c, "Group D0 pool");
+        // CEventGroup does not inherit CEvent's pool operator
+        // delete: D0 tail-calls the GLOBAL operator delete (orig
+        // 0x4409A0 -> PLT _ZdlPv, TERAMATI). The object must be a
+        // heap allocation; the old fake-pool slot was stack memory
+        // and free() aborted (signal 6).
+        void* sa = std::malloc(0x98);
+        void* sb = std::malloc(0x98);
+        go.ctor(sa, nullptr); gr.ctor(sb, nullptr);
+        Ctrl k = mkCtrl(71, 10); k.id = 6;
+        alignas(16) unsigned char ea[0xC0], eb[0xC0];
+        fakeEventInit(ea, k, false); fakeEventInit(eb, k, false);
+        go.add(sa, ea, false); gr.add(sb, eb, false);
+        int del0 = g_evDeletes;
+        go.dtor0(sa); int delA = g_evDeletes - del0;
+        del0 = g_evDeletes;
+        gr.dtor0(sb);
+        c.expectEq<int>(delA, g_evDeletes - del0, "Group D0 deletes");
+        c.expectEq<int>(delA, 1, "Group D0 deletes one");
     }
 }
 
@@ -838,6 +956,7 @@ void case_group(dt::Ctx& c) {
 // ---- case: CEventHandler (claimed subset) + CEventHandlerHistory ----
 void case_handler(dt::Ctx& c) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     TimerGuard tg;
     if (!tg.install(c)) return;
     using VoidFn = void (*)(void*);
@@ -895,7 +1014,7 @@ void case_handler(dt::Ctx& c) {
         for (int type : {1, 9, 32, 50, 93}) {
             freshHist();
             tg.set(100000);
-            alignas(16) unsigned char ea[0x90], eb[0x90];
+            alignas(16) unsigned char ea[0xC0], eb[0xC0];
             Ctrl k = mkCtrl(type, 40);
             fakeEventInit(ea, k, false); fakeEventInit(eb, k, false);
             int clo0 = g_evClones;
@@ -908,7 +1027,7 @@ void case_handler(dt::Ctx& c) {
         }
         // second record replaces slots
         freshHist(); tg.set(200000);
-        alignas(16) unsigned char ea[0x90], eb[0x90];
+        alignas(16) unsigned char ea[0xC0], eb[0xC0];
         fakeEventInit(ea, mkCtrl(1, 40), false);
         fakeEventInit(eb, mkCtrl(1, 40), false);
         o(ha, d.ped, ea); r(hb, d.ped, eb);
@@ -961,7 +1080,7 @@ void case_handler(dt::Ctx& c) {
         c.expectEq<int>(oPrio(ha), rPrio(hb), "GetCurrentEventPriority");
         for (int t : {50, 51, 0})
             c.expectEq<int>(oResp(ha, t), rResp(hb, t), "IsRespondingToEvent");
-        alignas(16) unsigned char probe[0x90];
+        alignas(16) unsigned char probe[0xC0];
         for (int p : {10, 44, 90}) {
             fakeEventInit(probe, mkCtrl(60, p), false);
             c.expectEq<int>(oTakes(ha, probe), rTakes(hb, probe),
@@ -1047,7 +1166,7 @@ void case_handler(dt::Ctx& c) {
         using Fn = bool (*)(const void*);
         Fn o, r;
         if (!c.pair("_ZN13CEventHandler16IsTemporaryEventERK6CEvent", o, r)) return;
-        alignas(16) unsigned char e[0x90];
+        alignas(16) unsigned char e[0xC0];
         for (int t = -5; t <= 120; ++t) {
             fakeEventInit(e, mkCtrl(t, 10), false);
             c.expectEq<int>(o(e), r(e), "IsTemporaryEvent");
@@ -1056,7 +1175,7 @@ void case_handler(dt::Ctx& c) {
     // RecordPassive/Active (empty bodies), empty Compute* responses
     {
         using Fn = void (*)(void*, const void*);
-        alignas(16) unsigned char e[0x90];
+        alignas(16) unsigned char e[0xC0];
         fakeEventInit(e, mkCtrl(50, 10), false);
         for (const char* m : {"_ZN13CEventHandler18RecordPassiveEventERK6CEvent",
                               "_ZN13CEventHandler17RecordActiveEventERK6CEvent"}) {
@@ -1083,7 +1202,7 @@ void case_handler(dt::Ctx& c) {
         using Fn = void (*)(void*, void*, void*);
         Fn o, r;
         if (!c.pair("_ZN13CEventHandler24ComputeEventResponseTaskEP6CEventP5CTask", o, r)) return;
-        alignas(16) unsigned char ea[0x90], eb[0x90];
+        alignas(16) unsigned char ea[0xC0], eb[0xC0];
         for (int type : {999, -3}) {
             oc(hda, d.ped); rc(hdb, d.ped);
             fakeEventInit(ea, mkCtrl(type, 10), false);
@@ -1094,17 +1213,21 @@ void case_handler(dt::Ctx& c) {
                                 atc<void*>(hdb, off) != nullptr,
                                 "ComputeEventResponseTask unknown");
         }
-        using Fn2 = void (*)(void*, const void*, const void*);
+        // Static overload (TERAMATI orig 0x4518D0: x0 is the ped,
+        // stored into a stack handler): no handler `this`. Passing
+        // one shifted the arguments so the event became the dummy
+        // ped (zero vtable) and GetEventType dereferenced it.
+        using Fn2 = void* (*)(const void*, const void*);
         Fn2 o2, r2;
         if (!c.pair("_ZN13CEventHandler24ComputeEventResponseTaskERK4CPedRK6CEvent", o2, r2)) return;
-        oc(hda, d.ped); rc(hdb, d.ped);
         fakeEventInit(ea, mkCtrl(999, 10), false);
         fakeEventInit(eb, mkCtrl(999, 10), false);
-        o2(hda, d.ped, ea); r2(hdb, d.ped, eb);
-        for (int off : {0x38, 0x40, 0x48, 0x50, 0x58})
-            c.expectEq<int>(atc<void*>(hda, off) != nullptr,
-                            atc<void*>(hdb, off) != nullptr,
-                            "ComputeEventResponseTask ped unknown");
+        void* ta = o2(d.ped, ea);
+        void* tb = r2(d.ped, eb);
+        c.expectEq<int>(ta != nullptr, tb != nullptr,
+                        "ComputeEventResponseTask ped unknown");
+        if (ta) deleteFake(ta);
+        if (tb) deleteFake(tb);
     }
     // SetEventResponseTask with fake tasks / null tasks
     {
@@ -1114,7 +1237,7 @@ void case_handler(dt::Ctx& c) {
         using Fn = void (*)(void*, const void*);
         Fn o, r;
         if (!c.pair("_ZNK13CEventHandler20SetEventResponseTaskERK6CEvent", o, r)) return;
-        alignas(16) unsigned char ea[0x90], eb[0x90];
+        alignas(16) unsigned char ea[0xC0], eb[0xC0];
         alignas(16) unsigned char intelB[0x600];
         for (int mode = 0; mode < 3; ++mode) {
             oc(hda, d.ped); rc(hdb, d.ped);
@@ -1215,7 +1338,7 @@ void case_handler(dt::Ctx& c) {
         using Fn = bool (*)(void*, void*, void*, const void*);
         Fn o, r;
         if (!c.pair("_ZN13CEventHandler21IsKillTaskAppropriateEP4CPedS1_RK6CEvent", o, r)) return;
-        alignas(16) unsigned char e[0x90], ped2[0x1000];
+        alignas(16) unsigned char e[0xC0], ped2[0x1000];
         fakeEventInit(e, mkCtrl(9, 65), false);
         makeDummy(ped2, 3);
         for (int created : {0, 2}) {
@@ -1224,21 +1347,23 @@ void case_handler(dt::Ctx& c) {
                             "IsKillTaskAppropriate");
         }
         at<u8>(d.ped, 0x548) = 0;
-        using RegFn = void (*)(void*, const void*, const void*, int, bool);
+        // RegisterKill is static: no handler `this`. Passing one
+        // shifted every argument (ped became the handler buffer).
+        using RegFn = void (*)(const void*, const void*, int, bool);
         RegFn oreg, rreg;
         if (!c.pair("_ZN13CEventHandler12RegisterKillEPK4CPedPK7CEntity11eWeaponTypeb", oreg, rreg)) return;
-        oreg(hda, nullptr, d.type3, 25, false);
-        rreg(hdb, nullptr, d.type3, 25, false);
-        oreg(hda, d.ped, d.type3, 25, true);   // non-player inflictor
-        rreg(hdb, d.ped, d.type3, 25, true);
-        oreg(hda, d.ped, nullptr, 0, false);
-        rreg(hdb, d.ped, nullptr, 0, false);
+        oreg(nullptr, d.type3, 25, false);
+        rreg(nullptr, d.type3, 25, false);
+        oreg(d.ped, d.type3, 25, true);   // non-player inflictor
+        rreg(d.ped, d.type3, 25, true);
+        oreg(d.ped, nullptr, 0, false);
+        rreg(d.ped, nullptr, 0, false);
         c.check(true, "RegisterKill early paths");
         using PersFn = void (*)(void*, void*, void*);
         PersFn op, rp;
         if (!c.pair("_ZN13CEventHandler34ComputePersonalityResponseToDamageEP12CEventDamageP7CEntity", op, rp)) return;
-        alignas(16) unsigned char ea[0x90], eb[0x90];
-        craftEvent(ea, 2, d); craftEvent(eb, 2, d);
+        alignas(16) unsigned char ea[0xC0], eb[0xC0];
+        craftEvent(ea, 2, d, "CEventDamage"); craftEvent(eb, 2, d, "CEventDamage");
         at<i16>(ea, 0x0E) = at<i16>(eb, 0x0E) = 200;
         at<void*>(hda, 0x40) = g_task200; at<void*>(hdb, 0x40) = g_task200;
         op(hda, ea, nullptr); rp(hdb, eb, nullptr);
@@ -1256,6 +1381,7 @@ void case_handler(dt::Ctx& c) {
 // ---- case: CEventGlobalGroup + inform queues ----
 void case_global(dt::Ctx& c) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     TimerGuard tg;
     if (!tg.install(c)) return;
     using VoidFn = void (*)(void*);
@@ -1293,16 +1419,27 @@ void case_global(dt::Ctx& c) {
         c.expectEq<int>(delA, g_evDeletes - del0, m);
         expectGroup(c, ga, gb, m);
     }
-    // D0 on pool slot (empty group)
+    // D0 on a heap object: like CEventGroup D0 it tail-calls the
+    // global operator delete (orig 0x44113C -> PLT _ZdlPv), not
+    // the event pool. A pool-slot/stack object aborts in free().
     {
         VoidFn o, r;
         if (!c.pair("_ZN17CEventGlobalGroupD0Ev", o, r)) return;
-        PoolGuard pg;
-        if (!pg.install(c)) return;
-        zero(pg.po.storage, 0x58); zero(pg.pr.storage, 0x58);
-        pg.po.flags[0] = pg.pr.flags[0] = 0;
-        o(pg.po.storage); r(pg.pr.storage);
-        pg.compare(c, "GlobalGroup D0 pool");
+        VoidFn oc, rc;
+        if (!c.pair("_ZN17CEventGlobalGroupC1Ev", oc, rc)) return;
+        void* sa = std::malloc(0x98);
+        void* sb = std::malloc(0x98);
+        oc(sa); rc(sb);
+        Ctrl k = mkCtrl(72, 10); k.id = 7;
+        at<i32>(sa, 0x10) = at<i32>(sb, 0x10) = 1;
+        at<void*>(sa, 0x18) = fakeEventAlloc(k, true);
+        at<void*>(sb, 0x18) = fakeEventAlloc(k, true);
+        int del0 = g_evDeletes;
+        o(sa); int delA = g_evDeletes - del0;
+        del0 = g_evDeletes;
+        r(sb);
+        c.expectEq<int>(delA, g_evDeletes - del0, "GlobalGroup D0 deletes");
+        c.expectEq<int>(delA, 1, "GlobalGroup D0 deletes one");
     }
     // GetSoundLevel over fake events
     {
@@ -1356,7 +1493,7 @@ void case_global(dt::Ctx& c) {
         using Fn = void (*)(void*, void*);
         Fn o, r;
         if (!c.pair("_ZN17CEventGlobalGroup16AddEventsToGroupEP9CPedGroup", o, r)) return;
-        alignas(16) unsigned char grp[0x200];
+        alignas(16) unsigned char grp[0x4A0];
         zero(grp, sizeof grp);
         freshGlobal(2);
         int del0 = g_evDeletes, clo0 = g_evClones;
@@ -1464,7 +1601,7 @@ void case_global(dt::Ctx& c) {
     // ---- CInformGroupEvent (0x20) ----
     {
         alignas(16) unsigned char ea[0x20], eb[0x20];
-        alignas(16) unsigned char grp[0x200];
+        alignas(16) unsigned char grp[0x4A0];
         zero(grp, sizeof grp);
         for (const char* m : {"_ZN17CInformGroupEventC1Ev",
                               "_ZN17CInformGroupEventC2Ev"}) {
@@ -1518,6 +1655,11 @@ void case_global(dt::Ctx& c) {
         }
     }
     // ---- queues (static entry arrays per library) ----
+    // Init/Flush/Add/Process are STATIC (entry array is a class
+    // static); only ctor/dtor take the dummy object. Passing qa as
+    // a `this` shifted Add's arguments: ped became the stack
+    // buffer and event the dummy entity (zero vtable), crashing
+    // on event->GetEventType().
     {
         // Friends queue
         alignas(16) unsigned char qa[8], qb[8];
@@ -1531,22 +1673,23 @@ void case_global(dt::Ctx& c) {
             o(qa); r(qb);
             c.expectMem(qa, qb, sizeof qa, m);
         }
-        VoidFn oInit, rInit, oFlush, rFlush, oProc, rProc;
+        using VoidStaticFn = void (*)();
+        VoidStaticFn oInit, rInit, oFlush, rFlush, oProc, rProc;
         if (!c.pair("_ZN24CInformFriendsEventQueue4InitEv", oInit, rInit)) return;
         if (!c.pair("_ZN24CInformFriendsEventQueue5FlushEv", oFlush, rFlush)) return;
         if (!c.pair("_ZN24CInformFriendsEventQueue7ProcessEv", oProc, rProc)) return;
-        using AddFn = bool (*)(void*, void*, void*);
+        using AddFn = bool (*)(void*, void*);
         AddFn oAdd, rAdd;
         if (!c.pair("_ZN24CInformFriendsEventQueue3AddEP4CPedP6CEvent", oAdd, rAdd)) return;
-        oInit(qa); rInit(qb);
+        oInit(); rInit();
         tg.set(800000);
         for (int i = 0; i < 8; ++i) {
             void* fa = fakeEventAlloc(mkCtrl(100 + i, 10), true);
             void* fb = fakeEventAlloc(mkCtrl(100 + i, 10), true);
             std::srand(1234 + i);
-            bool va = oAdd(qa, d.type1, fa);
+            bool va = oAdd(d.type1, fa);
             std::srand(1234 + i);
-            bool vb = rAdd(qb, d.type1, fb);
+            bool vb = rAdd(d.type1, fb);
             c.expectEq<int>(va, vb, "FriendsQueue Add");
             if (!va) deleteFake(fa);
             if (!vb) deleteFake(fb);
@@ -1554,8 +1697,8 @@ void case_global(dt::Ctx& c) {
         // duplicate type for same ped + queue full
         void* fa = fakeEventAlloc(mkCtrl(100, 10), true);
         void* fb = fakeEventAlloc(mkCtrl(100, 10), true);
-        std::srand(7); bool va = oAdd(qa, d.type1, fa);
-        std::srand(7); bool vb = rAdd(qb, d.type1, fb);
+        std::srand(7); bool va = oAdd(d.type1, fa);
+        std::srand(7); bool vb = rAdd(d.type1, fb);
         c.expectEq<int>(va, vb, "FriendsQueue Add dup/full");
         if (!va) deleteFake(fa);
         if (!vb) deleteFake(fb);
@@ -1563,29 +1706,29 @@ void case_global(dt::Ctx& c) {
         zero(g_intel, sizeof g_intel);
         tg.set(800299);
         int del0 = g_evDeletes;
-        oProc(qa); int delA = g_evDeletes - del0;
+        oProc(); int delA = g_evDeletes - del0;
         del0 = g_evDeletes;
-        rProc(qb);
+        rProc();
         c.expectEq<int>(delA, g_evDeletes - del0, "FriendsQueue Process early");
         tg.set(801000);
         del0 = g_evDeletes;
-        oProc(qa); delA = g_evDeletes - del0;
+        oProc(); delA = g_evDeletes - del0;
         GroupSnap snapA = snapGroup(g_intel + 0xC8);
         freeGroupSlots(g_intel + 0xC8);
         zero(g_intel, sizeof g_intel);
         del0 = g_evDeletes;
-        rProc(qb);
+        rProc();
         c.expectEq<int>(delA, g_evDeletes - del0, "FriendsQueue Process due del");
         GroupSnap snapB = snapGroup(g_intel + 0xC8);
         c.expectMem(&snapA, &snapB, sizeof snapA, "FriendsQueue Process group");
         freeGroupSlots(g_intel + 0xC8);
-        oFlush(qa); rFlush(qb);
+        oFlush(); rFlush();
         c.check(true, "FriendsQueue Flush");
     }
     {
         // Group queue (types 36/37 avoided: player-group state)
         alignas(16) unsigned char qa[8], qb[8];
-        alignas(16) unsigned char grp[0x200];
+        alignas(16) unsigned char grp[0x4A0];
         zero(grp, sizeof grp);
         for (const char* m : {"_ZN22CInformGroupEventQueueC1Ev",
                               "_ZN22CInformGroupEventQueueC2Ev",
@@ -1597,44 +1740,45 @@ void case_global(dt::Ctx& c) {
             o(qa); r(qb);
             c.expectMem(qa, qb, sizeof qa, m);
         }
-        VoidFn oInit, rInit, oFlush, rFlush, oProc, rProc;
+        using VoidStaticFn = void (*)();
+        VoidStaticFn oInit, rInit, oFlush, rFlush, oProc, rProc;
         if (!c.pair("_ZN22CInformGroupEventQueue4InitEv", oInit, rInit)) return;
         if (!c.pair("_ZN22CInformGroupEventQueue5FlushEv", oFlush, rFlush)) return;
         if (!c.pair("_ZN22CInformGroupEventQueue7ProcessEv", oProc, rProc)) return;
-        using AddFn = bool (*)(void*, void*, void*, void*);
+        using AddFn = bool (*)(void*, void*, void*);
         AddFn oAdd, rAdd;
         if (!c.pair("_ZN22CInformGroupEventQueue3AddEP4CPedP9CPedGroupP6CEvent", oAdd, rAdd)) return;
-        oInit(qa); rInit(qb);
+        oInit(); rInit();
         tg.set(900000);
         for (int i = 0; i < 8; ++i) {
             void* fa = fakeEventAlloc(mkCtrl(100 + i, 10), true);
             void* fb = fakeEventAlloc(mkCtrl(100 + i, 10), true);
-            bool va = oAdd(qa, d.type1, grp, fa);
-            bool vb = rAdd(qb, d.type1, grp, fb);
+            bool va = oAdd(d.type1, grp, fa);
+            bool vb = rAdd(d.type1, grp, fb);
             c.expectEq<int>(va, vb, "GroupQueue Add");
             if (!va) deleteFake(fa);
             if (!vb) deleteFake(fb);
         }
         void* fa = fakeEventAlloc(mkCtrl(100, 10), true);
         void* fb = fakeEventAlloc(mkCtrl(100, 10), true);
-        bool va = oAdd(qa, d.type1, grp, fa);
-        bool vb = rAdd(qb, d.type1, grp, fb);
+        bool va = oAdd(d.type1, grp, fa);
+        bool vb = rAdd(d.type1, grp, fb);
         c.expectEq<int>(va, vb, "GroupQueue Add dup/full");
         if (!va) deleteFake(fa);
         if (!vb) deleteFake(fb);
         // delay 0: due once timer advances past inform time
         int del0 = g_evDeletes;
-        oProc(qa); int delA = g_evDeletes - del0;
+        oProc(); int delA = g_evDeletes - del0;
         del0 = g_evDeletes;
-        rProc(qb);
+        rProc();
         c.expectEq<int>(delA, g_evDeletes - del0, "GroupQueue Process same time");
         tg.set(900001);
         del0 = g_evDeletes;
-        oProc(qa); delA = g_evDeletes - del0;
+        oProc(); delA = g_evDeletes - del0;
         del0 = g_evDeletes;
-        rProc(qb);
+        rProc();
         c.expectEq<int>(delA, g_evDeletes - del0, "GroupQueue Process due del");
-        oFlush(qa); rFlush(qb);
+        oFlush(); rFlush();
         c.check(true, "GroupQueue Flush");
     }
 }
@@ -1684,21 +1828,26 @@ struct PedTwin {
 bool isGroupEvent(const char* m) { return contains(m, "CEventGroupEvent"); }
 bool isScriptCmd(const char* m) { return contains(m, "CEventScriptCommand"); }
 bool unguardedCtor(const char* m) {
+    // Ctors that RegisterReference without a null check
+    // (TERAMATI in the reversed sources): constructing/cloning
+    // these with a null member dereferences nullptr.
     return contains(m, "CEventVehicleDied") ||
            contains(m, "CEventPotentialWalkIntoPed") ||
-           contains(m, "CEventPedEnteredMyVehicle");
+           contains(m, "CEventPedEnteredMyVehicle") ||
+           contains(m, "CEventVehicleHitAndRun");
 }
 
 void runTpl(dt::Ctx& c, const Row* rows, size_t n) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     ModelInfoGuard mg; mg.install(c);
     using Fn = int (*)(void*);
     for (size_t i = 0; i < n; ++i) {
         Fn o, r;
         if (!c.pair(rows[i].mangled, o, r)) return;
-        alignas(16) unsigned char a[0x90], b[0x90];
+        alignas(16) unsigned char a[0xC0], b[0xC0];
         for (int variant : {0, 1, 2, 3}) {
-            craftEvent(a, variant, d); craftEvent(b, variant, d);
+            craftEvent(a, variant, d, rows[i].mangled); craftEvent(b, variant, d, rows[i].mangled);
             if (isScriptCmd(rows[i].mangled)) {
                 at<void*>(a, 0x18) = nullptr; at<void*>(b, 0x18) = nullptr;
                 at<u8>(a, 0x20) = at<u8>(b, 0x20) = 0;
@@ -1713,24 +1862,24 @@ void runTpl(dt::Ctx& c, const Row* rows, size_t n) {
             alignas(16) unsigned char task[0x30];
             for (int tt : {401, 212, 1304, 1600, 217, 200}) {
                 for (int flag : {0, 2}) {
-                    craftEvent(a, 0, d); craftEvent(b, 0, d);
+                    craftEvent(a, 0, d, rows[i].mangled); craftEvent(b, 0, d, rows[i].mangled);
                     fakeTaskInit(task, tt, false);
                     at<u8>(task, 0x18) = (u8)flag;
                     at<void*>(a, 0x18) = task; at<void*>(b, 0x18) = task;
                     c.expectEq<int>(o(a), r(b), "ScriptCommand priority task");
                 }
             }
-            craftEvent(a, 0, d); craftEvent(b, 0, d);
+            craftEvent(a, 0, d, rows[i].mangled); craftEvent(b, 0, d, rows[i].mangled);
             at<u8>(a, 0x20) = at<u8>(b, 0x20) = 1; // force
             c.expectEq<int>(o(a), r(b), "ScriptCommand priority force");
         }
         // CEventStuckInAir priority: ped / handler state
         if (contains(rows[i].mangled, "CEventStuckInAir") && rows[i].kind == 1) {
             PedTwin pt; pt.init(d, 0);
-            alignas(16) unsigned char cur[0x90];
+            alignas(16) unsigned char cur[0xC0];
             for (int curType : {93, 50}) {
                 for (int d8 : {0, 2}) {
-                    craftEvent(a, 0, d); craftEvent(b, 0, d);
+                    craftEvent(a, 0, d, rows[i].mangled); craftEvent(b, 0, d, rows[i].mangled);
                     at<void*>(a, 0x10) = pt.pedA;
                     at<void*>(b, 0x10) = pt.pedB;
                     fakeEventInit(cur, mkCtrl(curType, 10), false);
@@ -1746,17 +1895,18 @@ void runTpl(dt::Ctx& c, const Row* rows, size_t n) {
 
 void runAffects(dt::Ctx& c, const Row* rows, size_t n) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     ModelInfoGuard mg; mg.install(c);
     TimerGuard tg; tg.install(c); tg.set(1000000);
     using PedFn = bool (*)(void*, void*);
     // (event variant, ped mode) combos, all dummy-safe
     const int combos[][2] = {{0,1},{1,0},{2,0},{3,2},{1,3},{2,4},{3,1},{2,3}};
-    alignas(16) unsigned char grpA[0x200], grpB[0x200];
-    alignas(16) unsigned char curEv[0x90], innerEv[0x90];
+    alignas(16) unsigned char grpA[0x4A0], grpB[0x4A0];
+    alignas(16) unsigned char curEv[0xC0], innerEv[0xC0];
     for (size_t i = 0; i < n; ++i) {
         PedFn o, r;
         if (!c.pair(rows[i].mangled, o, r)) return;
-        alignas(16) unsigned char a[0x90], b[0x90];
+        alignas(16) unsigned char a[0xC0], b[0xC0];
         if (rows[i].kind == 0) { // AffectsPed
             for (auto& combo : combos) {
                 // VehicleToSteal dereferences FindPlayerPed(-1)
@@ -1765,7 +1915,7 @@ void runAffects(dt::Ctx& c, const Row* rows, size_t n) {
                     combo[1] != 1)
                     continue;
                 PedTwin pt; pt.init(d, combo[1]);
-                craftEvent(a, combo[0], d); craftEvent(b, combo[0], d);
+                craftEvent(a, combo[0], d, rows[i].mangled); craftEvent(b, combo[0], d, rows[i].mangled);
                 void* innerA = nullptr; void* innerB = nullptr;
                 if (isGroupEvent(rows[i].mangled)) {
                     innerA = fakeEventAlloc(mkCtrl(50, 10), true);
@@ -1798,7 +1948,7 @@ void runAffects(dt::Ctx& c, const Row* rows, size_t n) {
                     at<void*>(curEv, 0x18) = innerEv;
                     at<void*>(grpA, 0x68) = curEv;
                     at<void*>(grpB, 0x68) = curEv;
-                    craftEvent(a, variant, d); craftEvent(b, variant, d);
+                    craftEvent(a, variant, d, rows[i].mangled); craftEvent(b, variant, d, rows[i].mangled);
                     void* innerA = nullptr; void* innerB = nullptr;
                     if (isGroupEvent(rows[i].mangled)) {
                         Ctrl k = mkCtrl(50, 10);
@@ -1827,9 +1977,10 @@ void runAffects(dt::Ctx& c, const Row* rows, size_t n) {
 
 void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     ModelInfoGuard mg; mg.install(c);
     TimerGuard tg; tg.install(c); tg.set(1000000);
-    alignas(16) unsigned char a[0x90], b[0x90], other[0x90];
+    alignas(16) unsigned char a[0xC0], b[0xC0], other[0xC0];
     for (size_t i = 0; i < n; ++i) {
         const Row& row = rows[i];
         switch (row.kind) {
@@ -1840,7 +1991,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             for (int variant : {0, 1, 2, 3}) {
                 for (int otype : {0, 8, 9, 10, 32, 58, 66, 93, 999}) {
                     for (int oprio : {0, 50, 100}) {
-                        craftEvent(a, variant, d); craftEvent(b, variant, d);
+                        craftEvent(a, variant, d, row.mangled); craftEvent(b, variant, d, row.mangled);
                         ctrl(a).priority = ctrl(b).priority = 50;
                         ctrl(a).type = ctrl(b).type = 999;
                         if (isGroupEvent(row.mangled)) {
@@ -1852,7 +2003,10 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
                             at<void*>(b, 0x18) = nullptr;
                             at<u8>(a, 0x20) = at<u8>(b, 0x20) = 0;
                         }
-                        if (variant == 2) { // killed+witnessed for Damage
+                        if (variant == 2 &&
+                            contains(row.mangled, "CEventDamage")) {
+                            // killed byte; +0x48 is a pointer slot
+                            // (KnockOffBike vehicle) for other classes
                             at<u8>(a, 0x48) = at<u8>(b, 0x48) = 1;
                         }
                         Ctrl k = mkCtrl(otype, oprio);
@@ -1871,7 +2025,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             if (!c.pair(row.mangled, o, r)) return;
             for (int variant : {0, 1, 3}) {
                 for (int driver : {0, 1}) {
-                    craftEvent(a, variant, d); craftEvent(b, variant, d);
+                    craftEvent(a, variant, d, row.mangled); craftEvent(b, variant, d, row.mangled);
                     at<void*>(d.type1, 0x5A0) = driver ? (void*)d.ped : nullptr;
                     at<void*>(d.type3, 0x5A0) = driver ? (void*)d.ped : nullptr;
                     expectPtrEq(c, o(a), r(b), row.mangled);
@@ -1886,7 +2040,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             Fn o, r;
             if (!c.pair(row.mangled, o, r)) return;
             for (int variant : {0, 1, 2}) {
-                craftEvent(a, variant, d); craftEvent(b, variant, d);
+                craftEvent(a, variant, d, row.mangled); craftEvent(b, variant, d, row.mangled);
                 if (contains(row.mangled, "CEventGunShot")) {
                     at<u8>(a, 0x38) = at<u8>(b, 0x38) = 0;
                     c.expectF32(o(a), r(b), row.mangled);
@@ -1901,7 +2055,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             Fn o, r;
             if (!c.pair(row.mangled, o, r)) return;
             for (int variant : {0, 1, 2, 3}) {
-                craftEvent(a, variant, d); craftEvent(b, variant, d);
+                craftEvent(a, variant, d, row.mangled); craftEvent(b, variant, d, row.mangled);
                 c.expectEq<int>(o(a), r(b), row.mangled);
             }
             break;
@@ -1914,7 +2068,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
                 Fn o, r;
                 if (!c.pair(row.mangled, o, r)) return;
                 for (int variant : {1, 2, 3}) {
-                    craftEvent(a, variant, d); craftEvent(b, variant, d);
+                    craftEvent(a, variant, d, row.mangled); craftEvent(b, variant, d, row.mangled);
                     ctrl(a).criminal = ctrl(b).criminal = 0;
                     at<void*>(d.type1, 0x5A0) = nullptr;
                     c.expectEq<int>(o(a), r(b), row.mangled);
@@ -1925,7 +2079,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
                 if (!c.pair(row.mangled, o, r)) return;
                 PedTwin pt; pt.init(d, 0);
                 for (int variant : {1, 2}) {
-                    craftEvent(a, variant, d); craftEvent(b, variant, d);
+                    craftEvent(a, variant, d, row.mangled); craftEvent(b, variant, d, row.mangled);
                     ctrl(a).criminal = ctrl(b).criminal = 0;
                     at<void*>(d.type1, 0x5A0) = nullptr;
                     o(a, pt.pedA); r(b, pt.pedB);
@@ -1942,7 +2096,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
                 for (int accum : {0, 50, 150}) {
                     for (int pers : {0, 1}) {
                         PedTwin pt; pt.init(d, mode);
-                        craftEvent(a, 1, d); craftEvent(b, 1, d);
+                        craftEvent(a, 1, d, row.mangled); craftEvent(b, 1, d, row.mangled);
                         ctrl(a).lifetime = ctrl(b).lifetime = 100;
                         at<i32>(a, 8) = at<i32>(b, 8) = accum;
                         at<u8>(a, 0x0C) = at<u8>(b, 0x0C) = (u8)pers;
@@ -1960,7 +2114,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             for (int variant : {0, 2}) {
                 for (int mode : {0, 3}) {
                     PedTwin pt; pt.init(d, mode);
-                    craftEvent(a, variant, d); craftEvent(b, variant, d);
+                    craftEvent(a, variant, d, row.mangled); craftEvent(b, variant, d, row.mangled);
                     c.expectEq<int>(o(a, pt.pedA), r(b, pt.pedB), row.mangled);
                 }
             }
@@ -1973,7 +2127,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             PedTwin pt; pt.init(d, 0);
             const float normals[][3] = {{0,-1,0},{0,1,0},{1,0,0},{0,0,1}};
             for (auto& nrm : normals) {
-                craftEvent(a, 1, d); craftEvent(b, 1, d);
+                craftEvent(a, 1, d, row.mangled); craftEvent(b, 1, d, row.mangled);
                 at<Vec>(a, 0x20) = at<Vec>(b, 0x20) = Vec{nrm[0], nrm[1], nrm[2]};
                 c.expectEq<int>(o(a, pt.pedA), r(b, pt.pedB), row.mangled);
             }
@@ -2026,10 +2180,10 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             using Fn = bool (*)(void*, void*);
             Fn o, r;
             if (!c.pair(row.mangled, o, r)) return;
-            alignas(16) unsigned char oa[0x90], ob[0x90];
+            alignas(16) unsigned char oa[0xC0], ob[0xC0];
             for (int variant : {0, 2, 3}) {
-                craftEvent(a, variant, d); craftEvent(b, variant, d);
-                craftEvent(oa, variant, d); craftEvent(ob, variant, d);
+                craftEvent(a, variant, d, row.mangled); craftEvent(b, variant, d, row.mangled);
+                craftEvent(oa, variant, d, row.mangled); craftEvent(ob, variant, d, row.mangled);
                 c.expectEq<int>(o(a, oa), r(b, ob), row.mangled);
                 at<i32>(oa, 0x24) = at<i32>(ob, 0x24) = 99;
                 c.expectEq<int>(o(a, oa), r(b, ob), row.mangled);
@@ -2044,7 +2198,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             for (int killed : {0, 1}) {
                 for (float hl : {0.f, 10.f, 200.f}) {
                     PedTwin pt; pt.init(d, 0);
-                    craftEvent(a, 2, d); craftEvent(b, 2, d);
+                    craftEvent(a, 2, d, row.mangled); craftEvent(b, 2, d, row.mangled);
                     at<u8>(a, 0x48) = at<u8>(b, 0x48) = (u8)killed;
                     at<u8>(a, 0x49) = at<u8>(b, 0x49) = 0;
                     at<float>(a, 0x40) = at<float>(b, 0x40) = hl;
@@ -2067,7 +2221,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             for (int weapon = 0; weapon <= 60; weapon += 3) {
                 for (int instant : {0, 1}) {
                     for (int zone : {0, 3, 9}) {
-                        craftEvent(a, 2, d); craftEvent(b, 2, d);
+                        craftEvent(a, 2, d, row.mangled); craftEvent(b, 2, d, row.mangled);
                         at<i32>(a, 0x24) = at<i32>(b, 0x24) = weapon;
                         at<i32>(a, 0x28) = at<i32>(b, 0x28) = zone;
                         at<u8>(a, 0x49) = at<u8>(b, 0x49) = (u8)instant;
@@ -2091,14 +2245,14 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             using Fn = void* (*)(void*, const void*);
             Fn o, r;
             if (!c.pair(row.mangled, o, r)) return;
-            alignas(16) unsigned char src[0x90];
+            alignas(16) unsigned char src[0xC0];
             for (int variant : {0, 1}) {
-                craftEvent(src, variant, d);
+                craftEvent(src, variant, d, row.mangled);
                 if (variant == 1) {
                     at<i32>(src, 0x24) = 25;
                     at<i32>(src, 0x28) = 3;
                 }
-                sent(a, 0x90); sent(b, 0x90);
+                sent(a, 0xC0); sent(b, 0xC0);
                 void* ra = o(a, src);
                 void* rb = r(b, src);
                 c.expectEq<int>(ra == (void*)a, rb == (void*)b, row.mangled);
@@ -2110,11 +2264,11 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             using Fn = bool (*)(void*, const void*);
             Fn o, r;
             if (!c.pair(row.mangled, o, r)) return;
-            alignas(16) unsigned char oa[0x90], ob[0x90];
+            alignas(16) unsigned char oa[0xC0], ob[0xC0];
             for (int otype : {9, 50, 999}) {
                 for (int oprio : {0, 50, 100}) {
-                    craftEvent(a, 1, d); craftEvent(b, 1, d);
-                    craftEvent(oa, 1, d); craftEvent(ob, 1, d);
+                    craftEvent(a, 1, d, row.mangled); craftEvent(b, 1, d, row.mangled);
+                    craftEvent(oa, 1, d, row.mangled); craftEvent(ob, 1, d, row.mangled);
                     void* ia = fakeEventAlloc(mkCtrl(50, 50), true);
                     void* ib = fakeEventAlloc(mkCtrl(50, 50), true);
                     void* ja = fakeEventAlloc(mkCtrl(otype, oprio), true);
@@ -2132,7 +2286,7 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
             using Fn = void* (*)(void*);
             Fn o, r;
             if (!c.pair(row.mangled, o, r)) return;
-            craftEvent(a, 0, d); craftEvent(b, 0, d);
+            craftEvent(a, 0, d, row.mangled); craftEvent(b, 0, d, row.mangled);
             at<void*>(a, 0x18) = nullptr; at<void*>(b, 0x18) = nullptr;
             c.check(o(a) == nullptr && r(b) == nullptr, "CloneScriptTask null");
             alignas(16) unsigned char task[0x30];
@@ -2159,8 +2313,9 @@ void runMisc(dt::Ctx& c, const Row* rows, size_t n) {
 
 void runCtors(dt::Ctx& c, const Row* rows, size_t n) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     ModelInfoGuard mg; mg.install(c);
-    alignas(16) unsigned char a[0x90], b[0x90], src[0x90];
+    alignas(16) unsigned char a[0xC0], b[0xC0], src[0xC0];
     const Vec v1{1.f, 2.f, 3.f}, v2{-4.f, 5.f, -6.f};
     for (size_t i = 0; i < n; ++i) {
         const Row& row = rows[i];
@@ -2170,7 +2325,7 @@ void runCtors(dt::Ctx& c, const Row* rows, size_t n) {
             if (!c.pair(row.mangled, o, r)) return;
             for (int variant : {0, 1}) {
                 if (variant == 0 && unguardedCtor(row.mangled)) continue;
-                craftEvent(a, variant, d); craftEvent(b, variant, d);
+                craftEvent(a, variant, d, row.mangled); craftEvent(b, variant, d, row.mangled);
                 void* innerA = nullptr; void* innerB = nullptr;
                 void* taskA = nullptr; void* taskB = nullptr;
                 if (isGroupEvent(row.mangled) && variant == 1) {
@@ -2241,7 +2396,7 @@ void runCtors(dt::Ctx& c, const Row* rows, size_t n) {
                 case 24: ((void (*)(void*, unsigned short, float, const void*, const Vec*, const Vec*, int))fn)(buf, 3, 1.5f, p1, &v1, &v2, 4); break;
                 case 25: ((void (*)(void*, void*, unsigned int, int, int, unsigned char, bool, bool))fn)(buf, p1, 12345u, 25, 3, 1, true, false); break;
                 case 26: case 28: {
-                    craftEvent(src, 1, d);
+                    craftEvent(src, 1, d, row.mangled);
                     at<i32>(src, 0x24) = 25;
                     at<i32>(src, 0x28) = 3;
                     ((void (*)(void*, const void*))fn)(buf, src);
@@ -2276,11 +2431,12 @@ void runCtors(dt::Ctx& c, const Row* rows, size_t n) {
 
 void runClone(dt::Ctx& c, const Row* rows, size_t n) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     ModelInfoGuard mg; mg.install(c);
     PoolGuard pg;
     if (!pg.install(c)) return;
     using Fn = void* (*)(void*);
-    alignas(16) unsigned char a[0x90], b[0x90];
+    alignas(16) unsigned char a[0xC0], b[0xC0];
     for (size_t i = 0; i < n; ++i) {
         const Row& row = rows[i];
         Fn o, r;
@@ -2289,7 +2445,7 @@ void runClone(dt::Ctx& c, const Row* rows, size_t n) {
         for (int variant : {1, 0}) {
             if (variant == 0 && unguardedCtor(row.mangled)) continue;
             if (variant == 0 && isGroupEvent(row.mangled)) continue;
-            craftEvent(a, variant, d); craftEvent(b, variant, d);
+            craftEvent(a, variant, d, row.mangled); craftEvent(b, variant, d, row.mangled);
             void* innerA = nullptr; void* innerB = nullptr;
             void* taskA = nullptr; void* taskB = nullptr;
             if (isGroupEvent(row.mangled)) {
@@ -2335,6 +2491,7 @@ void runClone(dt::Ctx& c, const Row* rows, size_t n) {
 
 void runD0(dt::Ctx& c, const Row* rows, size_t n) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     ModelInfoGuard mg; mg.install(c);
     PoolGuard pg;
     if (!pg.install(c)) return;
@@ -2348,7 +2505,7 @@ void runD0(dt::Ctx& c, const Row* rows, size_t n) {
             // object lives in pool slot 0 on both sides
             pg.po.init(16, 0); pg.pr.init(16, 0);
             void* sa = pg.po.storage; void* sb = pg.pr.storage;
-            craftEvent(sa, variant, d); craftEvent(sb, variant, d);
+            craftEvent(sa, variant, d, row.mangled); craftEvent(sb, variant, d, row.mangled);
             void* innerA = nullptr; void* innerB = nullptr;
             void* taskA = nullptr; void* taskB = nullptr;
             if (isGroupEvent(row.mangled) && variant == 1) {
@@ -2379,6 +2536,7 @@ void runD0(dt::Ctx& c, const Row* rows, size_t n) {
 
 void case_calculator(dt::Ctx& c) {
     Dummies d; d.init();
+    RefGuard rg; if (!rg.install(c)) return;
     TimerGuard tg; tg.install(c); tg.set(1000000);
     alignas(16) unsigned char ca[0x18], cb[0x18];
     // ctor C1/C2 + D1/D2
@@ -2552,7 +2710,7 @@ void case_calculator(dt::Ctx& c) {
         using Fn = int (*)(const void*, const void*);
         Fn o, r;
         if (!c.pair("_ZN12CEventSource22ComputeEventSourceTypeERK6CEventRK4CPed", o, r)) return;
-        alignas(16) unsigned char e[0x90];
+        alignas(16) unsigned char e[0xC0];
         PedTwin pt; pt.init(d, 0);
         for (int srcMode = 0; srcMode < 4; ++srcMode) {
             Ctrl k = mkCtrl(50, 10);

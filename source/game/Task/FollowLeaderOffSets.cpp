@@ -29,7 +29,8 @@ CFollowLeaderOffSets::CFollowLeaderOffSets()
       m_movingOffsets{
           CVector2D(-1.0f, 0.0f),    // LEFT_FRONT
           CVector2D(1.0f, 0.0f),     // CENTRE_FRONT
-          CVector2D(0.0f, 0.0f),     // RIGHT_FRONT
+          CVector2D(0.0f, -1.25f),  // RIGHT_FRONT (device A/B r2:
+                                     // q-load 0x760F40 stored at +0x54)
           CVector2D(-1.25f, -1.25f), // LEFT_CENTRE
           CVector2D(1.25f, -1.25f),  // RIGHT_CENTRE
           CVector2D(0.0f, -2.5f),    // LEFT_REAR

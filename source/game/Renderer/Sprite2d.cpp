@@ -441,9 +441,15 @@ void CSprite2d::Draw(CRect const& rect, CRGBA const& c1,
 }
 
 CVector2D RotatePoint(float fX, float fY, float fRadians) {
+    // TERAMATI 0x6EE024: cosf then sinf; x' = fnmsub(c, fX, fY*s)
+    // and y' = fmadd(c, fY, fX*s) with the cross term rounded
+    // first. Explicit fmaf keeps that contraction (plain
+    // fX*c - fY*s contracted the other way and differed by
+    // >1e-5 under cancellation, wave-2 A/B).
     float c = std::cos(fRadians);
     float s = std::sin(fRadians);
-    return CVector2D(fX * c - fY * s, fX * s + fY * c);
+    return CVector2D(std::fma(c, fX, -(fY * s)),
+                     std::fma(c, fY, fX * s));
 }
 
 void CSprite2d::DrawRotated(CRect& rect, float angle,

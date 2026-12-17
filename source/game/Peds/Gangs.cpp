@@ -75,19 +75,21 @@ bool CGangs::GetWillAttackPlayerWithCops(ePedType type) {
 }
 
 // 0x594B2C. Only the stores below happen (TERAMATI): gangs
-// 3, 8 and 9 are not touched at all, SecondWeapon is set only
-// for gangs 0/4/6/7, and PedModelOverride is never reset, so
-// re-running Initialise keeps stale overrides and stale
-// second/third weapons for the untouched slots.
+// 3, 8 and 9 are not touched at all, and PedModelOverride is
+// never reset. First/Second are written by one 64-bit store
+// per gang, so SecondWeapon is also reset to UNARMED for
+// gangs 1/2/5 (wave-2 A/B diff at Gang[1].SecondWeapon).
 void CGangs::Initialise() {
     Gang[0].FirstWeapon = WEAPONTYPE_PISTOL;
     Gang[0].SecondWeapon = WEAPONTYPE_MICRO_UZI;
     Gang[0].ThirdWeapon = WEAPONTYPE_UNARMED;
 
     Gang[1].FirstWeapon = WEAPONTYPE_PISTOL;
+    Gang[1].SecondWeapon = WEAPONTYPE_UNARMED;
     Gang[1].ThirdWeapon = WEAPONTYPE_UNARMED;
 
     Gang[2].FirstWeapon = WEAPONTYPE_PISTOL;
+    Gang[2].SecondWeapon = WEAPONTYPE_UNARMED;
     Gang[2].ThirdWeapon = WEAPONTYPE_UNARMED;
 
     Gang[4].FirstWeapon = WEAPONTYPE_PISTOL;
@@ -95,6 +97,7 @@ void CGangs::Initialise() {
     Gang[4].ThirdWeapon = WEAPONTYPE_UNARMED;
 
     Gang[5].FirstWeapon = WEAPONTYPE_DESERT_EAGLE;
+    Gang[5].SecondWeapon = WEAPONTYPE_UNARMED;
     Gang[5].ThirdWeapon = WEAPONTYPE_UNARMED;
 
     Gang[6].FirstWeapon = WEAPONTYPE_PISTOL;

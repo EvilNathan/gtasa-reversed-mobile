@@ -41,8 +41,9 @@ void FxInfoJitter_c::Load(unsigned long long file, int32 version) {
     m_interpInfo.Load(file);
 }
 
-// 0x43B964: interp time is b, or a / d when
-// m_timeModeParticle != 0 (the division is evaluated either
+// 0x43B964: interp time is a / d when
+// m_timeModeParticle == 0, else b (fcsel eq at 0x43B994;
+// division evaluated either
 // way, as in the original); `flag` is ignored. A random
 // direction (three rand() draws, each
 // (rand() % 10000) * 0.0002f - 1.0f, normalised in place) is
@@ -53,7 +54,7 @@ void FxInfoJitter_c::GetValue(float a, float b, float c, float d,
                               uint8 flag, void* out) {
     (void)flag;
     const float ratio = a / d;
-    const float time = m_timeModeParticle == 0 ? b : ratio;
+    const float time = m_timeModeParticle == 0 ? ratio : b; // wave-2 fix: was inverted
     float values[1]; // uninitialised, as in the original
     m_interpInfo.GetVal(values, time);
     RwV3d vec;

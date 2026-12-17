@@ -318,8 +318,13 @@ void CAnimBlendNode::CalcDeltas() {
         return;
     const CQuaternion prev = FrameQuat(*this, m_iPreviousFrame, false);
     const CQuaternion cur = FrameQuat(*this, m_iCurrentFrame, false);
-    SetTheta(*this, (prev.x * cur.x + prev.y * cur.y) +
-                        prev.z * cur.z + prev.w * cur.w);
+    // Original dot @0x46329C: separate fmul + faddp, no FMA
+    // contraction (TERAMATI); volatile forces per-product rounding.
+    volatile float px = prev.x * cur.x;
+    volatile float py = prev.y * cur.y;
+    volatile float pz = prev.z * cur.z;
+    volatile float pw = prev.w * cur.w;
+    SetTheta(*this, ((px + py) + pz) + pw);
 }
 
 void CAnimBlendNode::CalcDeltasCompressed() {

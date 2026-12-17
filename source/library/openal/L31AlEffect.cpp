@@ -145,7 +145,9 @@ void SetFloatFields(ALeffect* e, ALCcontext* ctx, ALenum param, ALfloat v,
         SetError(ctx, kInvalidEnum);
         return;
     }
-    if (v < f->lo || v > f->hi) {
+    // !(v >= lo) also rejects NaN: original fcmp+b.lt takes the
+    // error branch for unordered (TERAMATI reverb_SetParamf).
+    if (!(v >= f->lo) || v > f->hi) {
         SetError(ctx, kInvalidValue);
         return;
     }
