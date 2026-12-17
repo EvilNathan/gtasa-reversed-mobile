@@ -1328,6 +1328,7 @@ add_library(gtarev STATIC
     source/library/openal/L36AlConfigListener.cpp
     source/library/openal/L37AlBackends.cpp
     source/library/openal/L38AlEffects2.cpp
+    source/library/openal/L33AlSource.cpp
 )
 target_include_directories(gtarev PUBLIC source)
 
@@ -5440,4 +5441,10 @@ else()
     target_include_directories(test_lib_l38_openal PRIVATE source)
     target_compile_options(test_lib_l38_openal PRIVATE -UNDEBUG)
     add_test(NAME test_lib_l38_openal COMMAND test_lib_l38_openal)
+    add_executable(test_lib_l33_openal tests/test_lib_l33_openal.cpp source/library/openal/L33AlSource.cpp)
+    target_link_libraries(test_lib_l33_openal PRIVATE)
+    target_link_options(test_lib_l33_openal PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l33_openal PRIVATE source)
+    target_compile_options(test_lib_l33_openal PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l33_openal COMMAND test_lib_l33_openal)
 endif()
