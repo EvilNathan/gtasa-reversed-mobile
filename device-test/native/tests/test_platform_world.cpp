@@ -638,10 +638,14 @@ void run_pad_getters(dt::Ctx& c, int part) {
     using I16BB = int16_t (*)(void*, bool, bool);
     // resolve all pairs first (fail fast on a missing symbol)
     struct Row { const char* sym; void* o; void* r; };
+    // GetCarGunLeftRight(bool,bool) is NOT a row: rows are
+    // called as (void*) only, so its a/b args were garbage
+    // registers differing between the orig/rev calls (r11
+    // pad_getters_1_f orig=1 rev=0). It is A/B-tested with
+    // real args in the arg loop below + pad_diag.
     static const char* kSyms[] = {
         "_ZN4CPad17IsFlyingRCVehicleEv", "_ZN4CPad15GetSteeringModeEv",
         "_ZN4CPad20GetSteeringLeftRightEv", "_ZN4CPad17GetSteeringUpDownEv",
-        "_ZN4CPad18GetCarGunLeftRightEbb",
         "_ZN4CPad19GetPedWalkLeftRightEv", "_ZN4CPad16GetPedWalkUpDownEv",
         "_ZN4CPad13GetTurretLeftEv", "_ZN4CPad14GetTurretRightEv",
         "_ZN4CPad15GetJetpackHoverEv", "_ZN4CPad19GetLookBehindForCarEv",
@@ -9018,8 +9022,13 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
             // m_bHasRun 0x1E, m_bFileFound 0x1F.
             {
                 G accel;
-                if (gpairOpt(c, "gModelInfoAccelerator", 0x20,
-                             accel)) {
+                bool accelOk = gpairOpt(
+                    c, "gModelInfoAccelerator", 0x20, accel);
+                // r11: rev Init crash, orig lolos. Pair yang
+                // gagal diam-diam = Begin/End membuka file /
+                // pool null di satu sisi; catat eksplisit.
+                c.check(accelOk, "Init accel pair");
+                if (accelOk) {
                     gzero(accel);
                     accel.o[0x1E] = 1;
                     accel.r[0x1E] = 1;
@@ -9031,6 +9040,25 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
                 if (gpairOpt(c, "_ZN8CFileMgr12fileDataAreaE", 4,
                              dataArea))
                     gzero(dataArea);
+                // Global Init2 yang dibaca sebelum ditulis /
+                // tidak di-seed seedAll: bufferSize (ukuran
+                // MallocAlign), loading flags (cabang
+                // LoadCdDirectory), StreamedScripts.
+                G bufSize, loadActive, loadingScene, scripts;
+                std::string hold2;
+                if (gpairStat(c, "CStreaming",
+                              "ms_streamingBufferSize", 4, bufSize,
+                              hold2))
+                    gzero(bufSize);
+                if (gpairOpt(c, "_ZN14CLoadingScreen9m_bActiveE",
+                             1, loadActive))
+                    gzero(loadActive);
+                if (gpairOpt(c, "bLoadingScene", 1, loadingScene))
+                    gzero(loadingScene);
+                if (gpairOpt(c,
+                             "_ZN11CTheScripts15StreamedScriptsE",
+                             0xCD8, scripts))
+                    gzero(scripts);
             }
             // TXD pool per sisi (jangan object bersama).
             alignas(16) static uint8_t txdEntries[2][5000 * 0x40];
@@ -9051,23 +9079,91 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
                 put<int32_t>(txdPool[side], 0x10, 5000);
                 put<int32_t>(txdPool[side], 0x14, -1);
             }
-            if (void** slot = c.orig<void**>(
-                    "_ZN9CTxdStore11ms_pTxdPoolE"))
-                *slot = txdPool[0];
-            if (void** slot = c.rev<void**>(
-                    "_ZN9CTxdStore11ms_pTxdPoolE"))
-                *slot = txdPool[1];
+            {
+                void** slotO = c.orig<void**>(
+                    "_ZN9CTxdStore11ms_pTxdPoolE");
+                void** slotR = c.rev<void**>(
+                    "_ZN9CTxdStore11ms_pTxdPoolE");
+                c.check(slotO && slotR, "Init txd pool slots");
+                if (slotO) *slotO = txdPool[0];
+                if (slotR) *slotR = txdPool[1];
+            }
             if (onlySide != 1) {
                 std::fprintf(stderr, "streaming Init iter%d orig\n",
                              iter);
                 std::fflush(stderr);
                 reinterpret_cast<VoidFn>(fo[kInit])();
             }
+            if (onlySide == 1) {
+                // Diag tahap rev-only (r11 crash rev): panggil
+                // potongan Init2 pada buffer lokal; tahap
+                // terakhir di stderr = lokasi crash.
+                auto stage = [](const char* s) {
+                    std::fprintf(stderr, "streaming Init rev "
+                                         "stage %s\n", s);
+                    std::fflush(stderr);
+                };
+                alignas(16) static uint8_t local[0xCD8];
+                std::memset(local, 0, sizeof local);
+                using ThisFn = void (*)(void*);
+                if (void* f = c.revFn(
+                        "_ZN14CStreamingInfo4InitEv")) {
+                    stage("CStreamingInfo::Init");
+                    reinterpret_cast<ThisFn>(f)(local);
+                }
+                if (void* f = c.revFn(
+                        "_ZN15CLoadedCarGroup5ClearEv")) {
+                    stage("CLoadedCarGroup::Clear");
+                    reinterpret_cast<ThisFn>(f)(local);
+                }
+                if (void* f = c.revFn("_ZN10CDirectoryC1Ei")) {
+                    stage("CDirectory(550)");
+                    reinterpret_cast<void (*)(void*, int32_t)>(f)(
+                        local, 550);
+                    if (void* d = c.revFn("_ZN10CDirectoryD1Ev"))
+                        reinterpret_cast<ThisFn>(d)(local);
+                }
+                if (void* f = c.revFn(
+                        "_ZN16CStreamedScripts10InitialiseEv")) {
+                    stage("CStreamedScripts::Initialise");
+                    reinterpret_cast<ThisFn>(f)(local);
+                }
+                std::memset(local, 0, 0x20);
+                local[0x1E] = 1; // m_bHasRun
+                if (void* f = c.revFn(
+                        "_ZN21CModelInfoAccelerator5BeginEPc")) {
+                    stage("Accelerator::Begin hasRun");
+                    reinterpret_cast<void (*)(void*, const char*)>(
+                        f)(local, "MODELS\\MINFO.BIN");
+                }
+                if (void* f = c.revFn(
+                        "_ZN21CModelInfoAccelerator3EndEPc")) {
+                    stage("Accelerator::End hasRun");
+                    reinterpret_cast<void (*)(void*, const char*)>(
+                        f)(local, "MODELS\\MINFO.BIN");
+                }
+                if (void* f = c.revFn(
+                        "_ZN10CMemoryMgr11MallocAlignEmm")) {
+                    stage("CMemoryMgr::MallocAlign(0,0x800)");
+                    reinterpret_cast<void* (*)(size_t, size_t)>(f)(
+                        0, 0x800);
+                }
+                if (void* f = c.revFn(
+                        "_ZN10CStreaming15LoadCdDirectoryEv")) {
+                    stage("CStreaming::LoadCdDirectory()");
+                    reinterpret_cast<VoidFn>(f)();
+                }
+                stage("pieces done");
+            }
             if (onlySide != 0) {
                 std::fprintf(stderr, "streaming Init iter%d rev\n",
                              iter);
                 std::fflush(stderr);
                 reinterpret_cast<VoidFn>(fr[kInit])();
+                std::fprintf(stderr,
+                             "streaming Init iter%d rev done\n",
+                             iter);
+                std::fflush(stderr);
             }
             if (onlySide >= 0) {
                 // diag: tanpa compare dua sisi

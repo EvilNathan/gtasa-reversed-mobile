@@ -3498,7 +3498,7 @@ void CPhysical::PositionAttachedEntity() {
         if (EntityFlagsWord(this) & 0x40004)
             SetIsStatic(false);
         m_nNoOfStaticFrames = 0;
-        m_nPhysicalFlags.bCarriedByRope = 1;
+        m_nPhysicalFlags.bNeverGoStatic = 1;
     }
     bool trailer = attach->GetType() == 2 &&
                    (GetType() == 4 || GetType() == 2);
@@ -3507,12 +3507,14 @@ void CPhysical::PositionAttachedEntity() {
             !attach->m_nFlags.bUsesCollision) {
             SetIsStatic(false);
             m_nNoOfStaticFrames = 0;
-            m_nPhysicalFlags.bCarriedByRope = 0;
+            m_nPhysicalFlags.bNeverGoStatic = 0;
             if (m_nPhysicalFlags.bInfiniteMass) {
                 m_vecMoveSpeed = CVector();
                 m_vecTurnSpeed = CVector();
                 m_nPhysicalFlags.bInfiniteMassFixed = 1;
-            } else {
+            } else if (attach->GetType() == 2) {
+                // TERAMATI 0x4EA324: copy gated on type 2
+                // (unreachable here, attach is type 4).
                 CPhysical* other =
                     static_cast<CPhysical*>(attach);
                 m_vecMoveSpeed = other->m_vecMoveSpeed;
@@ -3571,7 +3573,7 @@ void CPhysical::PositionAttachedEntity() {
         if (detach) {
             SetIsStatic(false);
             m_nNoOfStaticFrames = 0;
-            m_nPhysicalFlags.bCarriedByRope = 0;
+            m_nPhysicalFlags.bNeverGoStatic = 0;
             if (m_nPhysicalFlags.bInfiniteMass) {
                 m_vecMoveSpeed = CVector();
                 m_vecTurnSpeed = CVector();
@@ -3714,7 +3716,7 @@ void CPhysical::DettachEntityFromEntity(float x, float y, float z,
     CVector up(mat.xy, mat.yy, mat.zy);
     CWorld::Remove(this);
     SetIsStatic(false);
-    m_nPhysicalFlags.bCarriedByRope = 0;
+    m_nPhysicalFlags.bNeverGoStatic = 0;
     CWorld::Add(this);
     if (m_nPhysicalFlags.bInfiniteMass) {
         if (GetType() == 4 &&
@@ -3744,16 +3746,22 @@ void CPhysical::DettachEntityFromEntity(float x, float y, float z,
     m_AttachQuat.real = 0.0f;
 }
 
-// 0x4EB070
+// 0x4EB070. Flag cleared is bit25 bNeverGoStatic (and
+// 0xFDFFFFFF), not bCarriedByRope bit31 -- same correction
+// at the PositionAttachedEntity set/clear sites above
+// (orr 0x2000000 / and 0xFDFFFFFF, TERAMATI). Speeds are
+// copied only from a type-2 attach entity (cmp #2 at
+// 0x4EB0A8..0x4EB0B8; r11 entity attach diff @106
+// orig=00 rev=40 was the unguarded copy from a type-1).
 void CPhysical::DettachAutoAttachedEntity() {
     SetIsStatic(false);
     m_nNoOfStaticFrames = 0;
-    m_nPhysicalFlags.bCarriedByRope = 0;
+    m_nPhysicalFlags.bNeverGoStatic = 0;
     if (m_nPhysicalFlags.bInfiniteMass) {
         m_vecMoveSpeed = CVector();
         m_vecTurnSpeed = CVector();
         m_nPhysicalFlags.bInfiniteMassFixed = 1;
-    } else {
+    } else if (m_pAttachToEntity->GetType() == 2) {
         CPhysical* other =
             static_cast<CPhysical*>(m_pAttachToEntity);
         m_vecMoveSpeed = other->m_vecMoveSpeed;

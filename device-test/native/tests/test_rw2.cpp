@@ -37,6 +37,7 @@
 
 #include <cstdlib>
 #include <unistd.h>
+#include <string>
 #include <vector>
 
 namespace {
@@ -125,6 +126,86 @@ void cmpVals(dt::Ctx& c, const std::vector<float>& a,
                   i < a.size() ? (double)a[i] : 0,
                   i < b.size() ? (double)b[i] : 0);
     c.check(false, buf);
+}
+
+// Triase r11: satu check gabungan bytes+vals+rets agar
+// firstFail memuat ketiga diff (sebelumnya hanya bytes,
+// padahal geometry/clump gagal di 2-3 lane sekaligus).
+template <typename OutT>
+void cmpAll(dt::Ctx& c, const OutT& a, const OutT& b,
+            const char* what) {
+    std::string label = what;
+    bool ok = true;
+    auto add = [&](bool laneOk, const char* lane,
+                   const std::string& detail) {
+        if (!laneOk) ok = false;
+        label += ' ';
+        label += lane;
+        label += laneOk ? "=ok" : "=" + detail;
+    };
+    {
+        const auto& x = a.bytes;
+        const auto& y = b.bytes;
+        size_t i = 0, n = x.size() < y.size() ? x.size() : y.size();
+        while (i < n && x[i] == y[i]) ++i;
+        char buf[160];
+        std::snprintf(buf, sizeof buf,
+                      "[sizes %zu/%zu diff @%zu orig=%02x rev=%02x]",
+                      x.size(), y.size(), i,
+                      i < x.size() ? x[i] : 0,
+                      i < y.size() ? y[i] : 0);
+        add(x == y, "bytes", buf);
+    }
+    {
+        const auto& x = a.vals;
+        const auto& y = b.vals;
+        size_t n = x.size() < y.size() ? x.size() : y.size();
+        size_t i = 0;
+        while (i < n && dt::Ctx::NearF(x[i], y[i])) ++i;
+        bool laneOk = i == n && x.size() == y.size();
+        if (laneOk && x != y) ++c.nearMisses;
+        char buf[160];
+        std::snprintf(buf, sizeof buf,
+                      "[sizes %zu/%zu diff @%zu orig=%.9g rev=%.9g]",
+                      x.size(), y.size(), i,
+                      i < x.size() ? (double)x[i] : 0,
+                      i < y.size() ? (double)y[i] : 0);
+        add(laneOk, "vals", buf);
+    }
+    {
+        const auto& x = a.rets;
+        const auto& y = b.rets;
+        size_t i = 0, n = x.size() < y.size() ? x.size() : y.size();
+        while (i < n && x[i] == y[i]) ++i;
+        char buf[160];
+        std::snprintf(buf, sizeof buf,
+                      "[sizes %zu/%zu diff @%zu orig=%d rev=%d]",
+                      x.size(), y.size(), i,
+                      i < x.size() ? x[i] : 0,
+                      i < y.size() ? y[i] : 0);
+        add(x == y, "rets", buf);
+    }
+    c.check(ok, label.c_str());
+}
+
+// Material chunk (type 7) struct carries an unused word at
+// +32 that neither side initialises (see rw2_material mask);
+// geometry/clump streams embed material chunks nested, so
+// scan aligned chunk headers and mask that word in a copy
+// used only for comparison (read-back uses original bytes).
+void maskMaterialUnusedNested(std::vector<uint8_t>& bytes) {
+    auto le32 = [&](size_t at) {
+        return (uint32_t)bytes[at] |
+               ((uint32_t)bytes[at + 1] << 8) |
+               ((uint32_t)bytes[at + 2] << 16) |
+               ((uint32_t)bytes[at + 3] << 24);
+    };
+    for (size_t off = 0; off + 36 <= bytes.size(); off += 4) {
+        uint32_t len = le32(off + 4);
+        if (le32(off) == 7 && le32(off + 8) == 0x1803FFFFu &&
+            len >= 24 && off + 12 + len <= bytes.size())
+            std::memset(bytes.data() + off + 32, 0, 4);
+    }
 }
 
 // ---- recording stubs (stdFunc / device dispatch) ------------------
@@ -4042,8 +4123,24 @@ namespace { void rw2_clump(dt::Ctx& c, int upto, int sideOnly = 0) {
                                                           ws2) ==
                          atomic);
         std::vector<uint8_t> atomicBytes = closeStreamBytes(s, ws2);
-        o.bytes.insert(o.bytes.end(), atomicBytes.begin(),
-                       atomicBytes.end());
+        {
+            // Standalone RpAtomicStreamWrite has empty frame/
+            // geometry lists, so ClumpAtomicStreamWrite leaves
+            // chunk[0]/chunk[1] (frameIndex/geometryIndex at
+            // atomicBytes+24/+28) uninitialised on BOTH sides
+            // (r11 diff @32 = rights 8 + 24, garbage word).
+            // Mask those two words + nested material unused
+            // word in the compared copy only; read-back below
+            // uses the original bytes. Do NOT mask the atomic
+            // chunk inside the clump stream: there the lists
+            // are non-empty and the indices are real data.
+            std::vector<uint8_t> masked = atomicBytes;
+            if (masked.size() >= 32)
+                std::memset(masked.data() + 24, 0, 8);
+            maskMaterialUnusedNested(masked);
+            o.bytes.insert(o.bytes.end(), masked.begin(),
+                           masked.end());
+        }
         void* rs2 = memStreamRead(s, atomicBytes.data() + 12,
                                   (uint32_t)atomicBytes.size() - 12);
         void* atomicBack = s.fn<void* (*)(void*)>(
@@ -4071,8 +4168,12 @@ namespace { void rw2_clump(dt::Ctx& c, int upto, int sideOnly = 0) {
             "_Z18RpClumpStreamWriteP7RpClumpP8RwStream")(clump, ws3) ==
                          clump);
         std::vector<uint8_t> clumpBytes = closeStreamBytes(s, ws3);
-        o.bytes.insert(o.bytes.end(), clumpBytes.begin(),
-                       clumpBytes.end());
+        {
+            std::vector<uint8_t> masked = clumpBytes;
+            maskMaterialUnusedNested(masked);
+            o.bytes.insert(o.bytes.end(), masked.begin(),
+                           masked.end());
+        }
         if (upto == 43) return o; // clump stream write saja
         struct ClumpInfo { int32_t numAtomics, numLights,
                            numCameras; };
@@ -4151,9 +4252,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto, int sideOnly = 0) {
         return;
     }
     Out oo = run(e.o), orr = run(e.r);
-    cmpBytes(c, oo.bytes, orr.bytes, "clump stream bytes");
-    cmpVals(c, oo.vals, orr.vals, "clump vals");
-    cmpRets(c, oo.rets, orr.rets, "clump rets");
+    cmpAll(c, oo, orr, "clump");
 } } // namespace
 DT_TEST(rw2, clump_s1) { rw2_clump(c, 1); }
 DT_TEST(rw2, clump_s2) { rw2_clump(c, 2); }
@@ -4546,8 +4645,12 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto, int sideOnly = 0) {
             "_Z21RpGeometryStreamWritePK10RpGeometryP8RwStream")(
             geom, ws) == geom);
         std::vector<uint8_t> geomBytes = closeStreamBytes(s, ws);
-        o.bytes.insert(o.bytes.end(), geomBytes.begin(),
-                       geomBytes.end());
+        {
+            std::vector<uint8_t> masked = geomBytes;
+            maskMaterialUnusedNested(masked);
+            o.bytes.insert(o.bytes.end(), masked.begin(),
+                           masked.end());
+        }
         alignas(16) static unsigned char chunkInfo[0x40];
         std::memset(chunkInfo, 0xAB, sizeof chunkInfo);
         int32_t ciSize = -1;
@@ -4728,9 +4831,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto, int sideOnly = 0) {
         return;
     }
     Out oo = run(e.o), orr = run(e.r);
-    cmpBytes(c, oo.bytes, orr.bytes, "geometry stream bytes");
-    cmpVals(c, oo.vals, orr.vals, "geometry vals");
-    cmpRets(c, oo.rets, orr.rets, "geometry rets");
+    cmpAll(c, oo, orr, "geometry");
 } } // namespace
 DT_TEST(rw2, geometry_s1a_create) { rw2_geometry(c, 11); }
 DT_TEST(rw2, geometry_s1b_fill) { rw2_geometry(c, 12); }

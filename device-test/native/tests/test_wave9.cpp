@@ -150,6 +150,33 @@
 //    dword was read as a huge route size); pair lane (5)
 //    small-int object (waiting-task ids = 1 -- the e/p lane
 //    vtable high dword was read as a huge sequence id).
+// Triage round (r11: 561 bad of 1621; 31 symbols pass in no
+// variant -- 20 all-crash, 5 crash+fail, 6 timeout-mixed):
+//  - ROOT CAUSE (timeout, TERAMATI): super-seeding planted the
+//    recording subtask in every task-manager slot and its
+//    GetSubTask returned itself, so CTaskManager::FindInChain
+//    for an unmatched type (DropEntityThatThisPedIsHolding
+//    seeks 0x133/0x134/0x135) never terminated. That is all 14
+//    timeouts (KillPedOnFoot/Stealth, GangHassleVehicle, x
+//    mode only). Curated mode plants a terminating fake task
+//    (type 200, GetSubTask null) in the slots instead.
+//  - DestroyCarMelee fail (angle byte @0x38): ped and entity
+//    shared one matrix, so position reads via matrix agreed
+//    while inline positions differed; curated mode gives the
+//    ped its own matrix at the ped position.
+//  - WalkRoundBuildingAttempt fail ([ent] @8): m_pRoute was
+//    the entity lane, ComputeRoute wrote route points into
+//    entBuf. Curated mode plants real route objects and the
+//    routeComplete flags, avoiding the unseeded-world LOS.
+//  - Fix: laneMode 6 curated seeding (valid anim association
+//    array/clump/wanted/group/route/utility/entry-exit/
+//    interior stand-ins, per-entry field overrides from the
+//    class headers, streaming/IK/ped-group globals reseeded,
+//    ClumpOffset planted at 0x40) + per-iteration y cases for
+//    the 31 no-pass entries. Existing cases untouched.
+//    expectRecEq now checks each recording count separately
+//    (diagnostic tags only; SeekEntity Control failed on the
+//    combined check with no field named).
 #include "../framework.h"
 
 #include <cstdlib>
@@ -171,6 +198,13 @@ template <typename T> T get(const unsigned char* p, size_t off) {
     std::memcpy(&v, p + off, sizeof(T));
     return v;
 }
+
+void putVec(unsigned char* p, size_t off, float x, float y, float z) {
+    put<float>(p, off, x);
+    put<float>(p, off + 4, y);
+    put<float>(p, off + 8, z);
+}
+
 bool ptrLike(uint64_t v) {
     return (v & 7) == 0 && v > 0x100000 && v < 0x800000000000ULL;
 }
@@ -390,6 +424,9 @@ struct Side {
     alignas(1024) unsigned char intelBuf[0x400];
     alignas(1024) unsigned char auxBuf[0x1000];
     alignas(1024) unsigned char matBuf[0x80];
+    alignas(1024) unsigned char pedMat[0x80];
+    alignas(1024) unsigned char fakeTask[0xA8];
+    alignas(1024) unsigned char animBuf[0x6000];
     alignas(16) unsigned char assocGroups[256 * 0x20];
     Pool shared[12]{};
     unsigned char sharedFlags[12][64];
@@ -411,6 +448,7 @@ struct Snap {
     unsigned char entBuf[0x1000], pedBuf[0x1000];
     unsigned char objBuf[0xA8], subBuf[0xA8];
     unsigned char intelBuf[0x400], auxBuf[0x1000], matBuf[0x80];
+    unsigned char pedMat[0x80], fakeTask[0xA8];
     unsigned char sharedFlags[12][64];
     int sharedFree[12];
     Side::RefNode nodes[64];
@@ -460,6 +498,13 @@ struct Guards {
     // Reseeded in super-seeded modes only (r10 triage).
     unsigned char* seqO = nullptr; unsigned char* seqR = nullptr;
     unsigned char seqSavedO[64 * 0x70], seqSavedR[64 * 0x70];
+    // Curated-mode globals (r11 triage).
+    int curEntry = -1;
+    int32_t* clumpOffO = nullptr; int32_t* clumpOffR = nullptr;
+    int32_t clumpOffSavedO = 0, clumpOffSavedR = 0;
+    unsigned char* streamingO = nullptr; unsigned char* streamingR = nullptr;
+    unsigned char* activeO = nullptr; unsigned char* activeR = nullptr;
+    unsigned char* ikO = nullptr; unsigned char* ikR = nullptr;
 
     bool installPool(dt::Ctx& c, const char* sym, Pool* pool) {
         void** so = c.orig<void**>(sym);
@@ -510,6 +555,10 @@ struct Guards {
         ok = resolve(c, "_ZN12CAnimManager19ms_aAnimAssocGroupsE", assocO, assocR, false) && ok;
         ok = resolve(c, "_ZN10CModelInfo16ms_modelInfoPtrsE", modelO, modelR, false) && ok;
         ok = resolve(c, "_ZN14CTaskSequences15ms_taskSequenceE", seqO, seqR, false) && ok;
+        ok = resolve(c, "ClumpOffset", clumpOffO, clumpOffR, false) && ok;
+        ok = resolve(c, "_ZN10CStreaming16ms_aInfoForModelE", streamingO, streamingR, false) && ok;
+        ok = resolve(c, "_ZN10CPedGroups15ms_activeGroupsE", activeO, activeR, false) && ok;
+        ok = resolve(c, "g_ikChainMan", ikO, ikR, false) && ok;
         if (playersO) std::memcpy(savedPlayersO, playersO, sizeof savedPlayersO);
         if (playersR) std::memcpy(savedPlayersR, playersR, sizeof savedPlayersR);
         if (focusO) savedFocusO = *focusO;
@@ -535,6 +584,8 @@ struct Guards {
         if (modelR) std::memcpy(modelSavedR, modelR, sizeof modelSavedR);
         if (seqO) std::memcpy(seqSavedO, seqO, sizeof seqSavedO);
         if (seqR) std::memcpy(seqSavedR, seqR, sizeof seqSavedR);
+        if (clumpOffO) clumpOffSavedO = *clumpOffO;
+        if (clumpOffR) clumpOffSavedR = *clumpOffR;
         return ok;
     }
 
@@ -675,6 +726,7 @@ struct Guards {
         fillPat(s.workBuf, sizeof s.workBuf, 0x91);
         std::memset(s.assocGroups, 0, sizeof s.assocGroups);
         if (laneMode >= 3) superSeed(iter, laneMode);
+        if (laneMode == 6) curatedSeed(s, iter, curEntry);
     }
     // r10 triage super-seeding (laneMode >= 3 only; see header).
     // Cross-seeds ent/ped so either buffer survives being read
@@ -805,6 +857,448 @@ struct Guards {
                 put<int>(laneObj, off, 1);
         }
     }
+
+    // ---- r11 curated seeding (laneMode 6 wave9 / y cases wave10) ----
+    // animBuf layout (not compared: assoc list head gains a heap
+    // association whose address differs per side):
+    //   +0x0000 static association array 512 x 0x20
+    //   +0x4000 fake hierarchy, +0x4040 sequence array (1 null)
+    //   +0x4080 clump, +0x4100 clump data, +0x4180 fake assoc
+    //   +0x4200 assoc nodes, +0x4300 utility, +0x4340 go-to obj
+    //   +0x4400 wait-for-door obj, +0x4500 route, +0x4600 route2
+    //   +0x4700 ped group (0x4A0), +0x4C00 wanted (0x3A0)
+    //   +0x5000 accident, +0x5100 entry/exit, +0x5200 interior
+    //   +0x5600 weapon info, +0x5700 string, +0x5740 fake block
+    void curatedSeed(Side& s, int iter, int entry) {
+        unsigned char* ab = s.animBuf;
+        std::memset(ab, 0, sizeof s.animBuf);
+        unsigned char* hier = ab + 0x4000;
+        unsigned char* seqs = ab + 0x4040;
+        unsigned char* clump = ab + 0x4080;
+        unsigned char* clumpData = ab + 0x4100;
+        unsigned char* assoc = ab + 0x4180;
+        unsigned char* nodes = ab + 0x4200;
+        unsigned char* util = ab + 0x4300;
+        unsigned char* goToObj = ab + 0x4340;
+        unsigned char* waitObj = ab + 0x4400;
+        unsigned char* route = ab + 0x4500;
+        unsigned char* route2 = ab + 0x4600;
+        unsigned char* group = ab + 0x4700;
+        unsigned char* wanted = ab + 0x4C00;
+        unsigned char* accident = ab + 0x5000;
+        unsigned char* entryExit = ab + 0x5100;
+        unsigned char* interior = ab + 0x5200;
+        unsigned char* winfo = ab + 0x5600;
+        unsigned char* str = ab + 0x5700;
+        unsigned char* fakeBlock = ab + 0x5740;
+        (void)entry;
+        // Static associations: 1 node, flags 0 (no blend-out),
+        // hierarchy fake (uncompressed, totalTime 1, block 0).
+        for (int i = 0; i < 512; ++i) {
+            unsigned char* a = ab + i * 0x20;
+            put<int16_t>(a, 0x08, 1);                 // num nodes
+            put<int16_t>(a, 0x0A, static_cast<int16_t>(i)); // animId
+            put<int16_t>(a, 0x0C, 0);                 // animGrp
+            put<uint16_t>(a, 0x0E, 0);                // flags
+            put<void*>(a, 0x10, seqs);
+            put<void*>(a, 0x18, hier);
+        }
+        put<void*>(hier, 0x08, seqs);
+        put<float>(hier, 0x18, 1.0f);                 // totalTime
+        // Clump + clump data (ClumpOffset planted at 0x40 by
+        // reset) with one fake association (animId/grp -1, so
+        // GetAssociation(id) misses and BlendAnimation inserts a
+        // fresh heap association at the head, identically).
+        put<void*>(clump, 0, g_genericVtable);
+        put<void*>(clump, 0x08, s.auxBuf + 0x200);    // parent frame
+        for (int list = 0; list < 3; ++list) {
+            unsigned char* head = clump + 0x10 + list * 0x10;
+            put<void*>(head, 0, head);
+            put<void*>(head, 8, head);
+        }
+        put<void*>(clump, 0x40, clumpData);
+        put<void*>(clumpData, 0x00, assoc + 8);       // sentinel next
+        put<int16_t>(clumpData, 0x10, 1);             // num bones
+        put<void*>(clumpData, 0x20, nodes);           // frame data
+        put<void*>(assoc, 0, g_genericVtable);
+        put<void*>(assoc, 0x10, clumpData);           // link prev
+        put<int16_t>(assoc, 0x18, 1);                 // num nodes
+        put<int16_t>(assoc, 0x1A, -1);                // animGrp
+        put<void*>(assoc, 0x20, nodes);
+        put<void*>(assoc, 0x28, hier);
+        put<float>(assoc, 0x30, 1.0f);                // blendAmount
+        put<float>(assoc, 0x38, 0.5f);                // currentTime
+        put<float>(assoc, 0x3C, 1.0f);                // speed
+        put<int16_t>(assoc, 0x44, -1);                // animId
+        put<void*>(nodes, 0, s.auxBuf + 0x200);
+        // Utility line-up + subtask-object stand-ins.
+        put<float>(util, 0x0C, 3.0f);                 // groundZ
+        put<int>(util, 0x10, 600);                    // blendTime
+        put<int>(util, 0x18, 2);                      // targetDoor
+        put<void*>(goToObj, 0, g_genericVtable);
+        put<int>(goToObj, 0x10, 4);                   // moveState
+        put<float>(goToObj, 0x14, 11.0f + iter);
+        put<float>(goToObj, 0x18, 21.0f + iter);
+        put<float>(goToObj, 0x1C, 3.0f);
+        put<float>(goToObj, 0x20, 1.0f);              // radius
+        put<void*>(waitObj, 0, g_genericVtable);
+        put<void*>(waitObj, 0x10, s.entBuf);          // vehicle
+        put<int>(waitObj, 0x18, 2);                   // door
+        put<int>(waitObj, 0x1C, 2);                   // opposite door
+        // Routes: route size 2, route2 empty.
+        put<int>(route, 0, 2);
+        for (int i = 0; i < 2; ++i) {
+            float* pt = reinterpret_cast<float*>(route + 4 + i * 12);
+            pt[0] = 7.0f + i; pt[1] = 8.0f; pt[2] = 9.0f;
+        }
+        // Ped group: ped is member + leader, created-by script.
+        put<void*>(group + 0x10, 0x08, s.pedBuf);     // member 0
+        put<void*>(group + 0x10, 0x40, s.pedBuf);     // leader (7)
+        put<float>(group + 0x10, 0x48, 60.0f);        // maxSeparation
+        put<int>(group, 0x498, 1);                    // createdBy
+        // Wanted: level 1, room for pursuit cops, slots empty.
+        put<int>(wanted, 0x00, 1);
+        wanted[0x19] = 10;                            // maxCops
+        wanted[0x1A] = 4;                             // maxCopCars
+        put<int>(wanted, 0x2C, 1);                    // wanted level
+        put<void*>(accident, 0, s.pedBuf);            // injured ped
+        // Entry/exit: small rect, spawn at entity position.
+        put<float>(entryExit, 0x08, 9.0f);            // rect left
+        put<float>(entryExit, 0x0C, 11.0f);           // rect right
+        put<float>(entryExit, 0x10, 19.0f);           // rect top
+        put<float>(entryExit, 0x14, 21.0f);           // rect bottom
+        put<float>(entryExit, 0x18, 3.0f);            // pz
+        put<float>(entryExit, 0x20, 10.0f + iter);    // spawnx
+        put<float>(entryExit, 0x24, 20.0f + iter);    // spawny
+        put<float>(entryExit, 0x28, 3.0f);            // spawnz
+        put<float>(entryExit, 0x2C, 90.0f);           // spawnrot
+        put<int16_t>(winfo, 0x20, 5);                 // burst shots
+        std::snprintf(reinterpret_cast<char*>(str), 16, "w9grp0");
+        std::snprintf(reinterpret_cast<char*>(fakeBlock), 16, "w9grp0");
+        fakeBlock[0x10] = 1;                          // loaded
+        put<int>(fakeBlock, 0x18, 64);                // numAnims
+        // Assoc groups over the static array; block pointer is
+        // replanted per side in curatedObjSide (lib anim blocks,
+        // so blockIndex pointer arithmetic stays in range).
+        for (int i = 0; i < 256; ++i) {
+            unsigned char* grp = s.assocGroups + i * 0x20;
+            put<void*>(grp, 0x00, fakeBlock);
+            put<void*>(grp, 0x08, ab);
+            put<int>(grp, 0x10, 512);
+            put<int>(grp, 0x18, i);
+        }
+        // Separate ped matrix (r11 DestroyCarMelee angle fail:
+        // ped and entity shared one matrix, so the reversed
+        // angle read identical positions and produced 0).
+        std::memset(s.pedMat, 0, sizeof s.pedMat);
+        put<float>(s.pedMat, 0x00, 1.0f);
+        put<float>(s.pedMat, 0x14, 1.0f);
+        put<float>(s.pedMat, 0x28, 1.0f);
+        put<float>(s.pedMat, 0x30, 11.0f + iter);
+        put<float>(s.pedMat, 0x34, 21.0f + iter);
+        put<float>(s.pedMat, 0x38, 3.0f);
+        put<void*>(s.pedBuf, 0x18, s.pedMat);
+        // Terminating fake task for task-manager slots (r11
+        // timeout root cause: slots were the recording subtask
+        // whose GetSubTask returned itself, so FindInChain for
+        // an unmatched type never ended).
+        std::memset(s.fakeTask, 0, sizeof s.fakeTask);
+        put<void*>(s.fakeTask, 0, g_fakeVtable);
+        put<void*>(s.fakeTask, 0x08, s.objBuf);       // parent
+        put<int>(s.fakeTask, 0x18, 200);              // task type
+        put<int>(s.fakeTask, 0x1C, 1);                // simple
+        put<void*>(s.fakeTask, 0x20, s.fakeTask);     // clone return
+        put<int>(s.fakeTask, 0x28, 1);                // abortable
+        for (int off = 0x08; off < 0x60; off += 8)
+            put<void*>(s.intelBuf, off, s.fakeTask);
+        put<void*>(s.intelBuf, 0x60, s.pedBuf);
+        put<void*>(s.intelBuf, 0xC8, s.pedBuf);
+        put<int>(s.intelBuf, 0x414, 0);               // stuck counter
+        // Recording subtask: curated fields, chain terminates.
+        std::memset(s.subBuf + 0x18, 0, 0xA8 - 0x18);
+        put<void*>(s.subBuf, 0x10, s.fakeTask);
+        put<int>(s.subBuf, 0x18, 203);
+        put<int>(s.subBuf, 0x1C, 1);
+        put<void*>(s.subBuf, 0x20, s.subBuf);
+        put<int>(s.subBuf, 0x28, 1);
+        // Self object: zeroed scalars, entity pointer lanes;
+        // per-entry field overrides run in curatedObjSide after
+        // parent/subtask planting.
+        std::memset(s.objBuf + 0x10, 0, 0xA8 - 0x10);
+        for (int off = 0x18; off < 0xA8; off += 8)
+            put<void*>(s.objBuf, off, s.entBuf);
+        // Ped/entity curated fixes over super-seeding.
+        for (unsigned char* buf : {s.entBuf, s.pedBuf}) {
+            put<void*>(buf, 0x20, clump);             // RwObject
+            put<void*>(buf, 0x150, nullptr);          // attach ent
+            put<void*>(buf, 0x5F8, nullptr);          // fire
+            put<void*>(buf, 0x650, clump);            // weapon clump
+            put<int>(buf, 0x630, 0);                  // anim group
+            put<int>(buf, 0x720, 4);                  // ped type
+            put<int>(buf, 0x730, 0);                  // weapon slot 0
+            put<int>(buf, 0x8DC, 0);                  // current weapon
+            put<void*>(buf, 0x900, nullptr);          // fire
+        }
+        s.entBuf[0x5A] = 2;                           // vehicle
+        put<float>(s.entBuf, 0x634, 1000.0f);         // veh health
+        put<int>(s.entBuf, 0x734, 0);                 // vehicle type
+        put<int>(s.entBuf, 0x738, 0);                 // subtype
+        s.entBuf[0x6AB] = 0;                          // hassle byte
+        put<void*>(s.entBuf, 0x5A0, s.pedBuf);        // driver
+        put<void*>(s.entBuf, 0x5A8, s.pedBuf);        // passenger 0
+        // Handling stand-in: zeroed (anim-group byte +0xDE = 0).
+        std::memset(s.auxBuf + 0x200, 0, 0x200);
+        // Col bound: min(-1,-1,0) max(1,1,2), sphere radius 2.
+        unsigned char* col = s.auxBuf + 0x800;
+        std::memset(col, 0, 0x100);
+        put<float>(col, 0x00, -1.0f);
+        put<float>(col, 0x04, -1.0f);
+        put<float>(col, 0x0C, 1.0f);
+        put<float>(col, 0x10, 1.0f);
+        put<float>(col, 0x14, 2.0f);
+        put<float>(col, 0x24, 2.0f);
+        put<void*>(s.auxBuf + 0x400, 0x30, col);      // col model
+        put<void*>(s.auxBuf + 0x400, 0x40, clump);    // RwObject
+        // Player data: wanted + group id.
+        put<void*>(s.auxBuf, 0x00, wanted);
+        put<int>(s.auxBuf, 0x4C, 0);
+        (void)interior;
+    }
+
+    // Per-entry curated field overrides (r11 no-pass entries).
+    // Runs after parent/subtask planting; may set ped/ent state.
+    void curatedObjSide(bool origSide, int iter, int entry) {
+        Side& s = this->s;
+        unsigned char* obj = s.objBuf;
+        unsigned char* ab = s.animBuf;
+        unsigned char* ent = s.entBuf;
+        unsigned char* ped = s.pedBuf;
+        unsigned char* assoc = ab + 0x4180;
+        unsigned char* util = ab + 0x4300;
+        unsigned char* route = ab + 0x4500;
+        unsigned char* route2 = ab + 0x4600;
+        unsigned char* group = ab + 0x4700;
+        unsigned char* wanted = ab + 0x4C00;
+        unsigned char* accident = ab + 0x5000;
+        unsigned char* entryExit = ab + 0x5100;
+        unsigned char* interior = ab + 0x5200;
+        (void)assoc; (void)util;
+        unsigned char* blocks = origSide ? animO : animR;
+        if (blocks)
+            for (int i = 0; i < 256; ++i)
+                put<void*>(s.assocGroups + i * 0x20, 0x00,
+                           blocks + (i % kAnimBlocks) * 0x20);
+        const float ex = 10.0f + iter, ey = 20.0f + iter;
+        const float px = 11.0f + iter, py = 21.0f + iter;
+        auto subType = [&](int t) { put<int>(s.subBuf, 0x18, t); };
+        auto onFoot = [&]() { ped[0x585] = 0; ent[0x585] = 0; };
+        switch (entry) {
+        case 14: case 294: // DestroyCarMelee First/Control
+            obj[0x18] = 0; obj[0x19] = 0;             // abort/newTarget
+            put<void*>(obj, 0x20, ent);
+            putVec(obj, 0x28, ex, ey, 3.0f);
+            put<float>(obj, 0x34, 2.0f);              // attack range
+            put<float>(obj, 0x38, 0.0f);              // attack angle
+            put<float>(obj, 0x3C, 2.0f);              // arrive range
+            put<int>(obj, 0x40, 0);
+            std::memset(obj + 0x44, 0, 12);           // pause timer
+            if (entry == 294) subType(903);
+            break;
+        case 53: // GoToBoatSteeringWheel First
+            putVec(obj, 0x18, ex, ey, 3.0f);
+            put<void*>(obj, 0x28, ent);
+            obj[0x30] = 0;                            // achieved
+            put<int>(obj, 0x34, 0);                   // start time
+            break;
+        case 54: // GoToCarDoorAndStandStill First
+            put<void*>(obj, 0x18, ent);
+            put<int>(obj, 0x20, 4);                   // move state
+            obj[0x24] = 1;                            // isDriver
+            put<float>(obj, 0x28, 1.0f);
+            put<float>(obj, 0x2C, 2.0f);
+            put<float>(obj, 0x30, 100.0f);            // max seek dist
+            put<int>(obj, 0x34, 50000);               // max seek time
+            std::memset(obj + 0x38, 0, 12);
+            put<int>(obj, 0x44, 10);                  // target door
+            putVec(obj, 0x48, ex, ey, 3.0f);
+            put<int>(obj, 0x54, 10);                  // target seat
+            obj[0x58] = 0; obj[0x59] = 0;
+            put<void*>(obj, 0x60, route);
+            break;
+        case 60: // GotoDoorAndOpen First
+            put<void*>(obj, 0x18, ent);               // door
+            putVec(obj, 0x20, px, py, 3.0f);          // approach
+            putVec(obj, 0x2C, ex, ey, 3.0f);          // through
+            std::memset(obj + 0x38, 0, 12);
+            obj[0x44] = 1;                            // hasDoor
+            put<int>(ped, 0x720, 0);                  // player (pad)
+            break;
+        case 66: // InvestigateDeadPed First
+            put<void*>(obj, 0x18, ent);
+            std::memset(obj + 0x20, 0, 12);
+            putVec(obj, 0x2C, ex, ey, 3.0f);
+            put<float>(obj, 0x38, 0.5f);
+            putVec(obj, 0x3C, px, py, 3.0f);
+            put<int>(obj, 0x48, 5000);
+            break;
+        case 67: // InvestigateDisturbance First
+            putVec(obj, 0x18, px, py + 4.0f, 3.0f);
+            put<void*>(obj, 0x28, ent);
+            break;
+        case 73: case 76: // KillPedOnFoot / Stealth First
+            put<int>(obj, 0x18, 0);                   // flags
+            put<void*>(obj, 0x20, ent);               // target ped
+            put<int>(obj, 0x28, 0);
+            put<int>(obj, 0x2C, 0);
+            put<int>(obj, 0x30, 0);
+            put<int>(obj, 0x34, 0);                   // competence
+            put<int>(obj, 0x38, 0);
+            put<int>(obj, 0x3C, 0);                   // duration
+            std::memset(obj + 0x40, 0, 12);
+            ent[0x5A] = 3;                            // target is ped
+            onFoot();
+            break;
+        case 93: // PolicePursuit First
+            obj[0x18] = 0;
+            put<void*>(obj, 0x20, ped);
+            put<void*>(obj, 0x28, nullptr);
+            put<int>(ped, 0x720, 0);
+            break;
+        case 111: // ShuffleSeats First
+            put<void*>(obj, 0x18, ent);
+            put<int>(obj, 0x20, 10);                  // start door
+            put<int>(obj, 0x24, 8);                   // dest door
+            putVec(obj, 0x28, ex, ey, 3.0f);
+            put<void*>(obj, 0x38, nullptr);           // utility
+            obj[0x40] = 0;
+            break;
+        case 119: // Sunbathe First
+            obj[0x18] = 1;                            // startStanding
+            obj[0x19] = 0; obj[0x1A] = 0; obj[0x1B] = 0; obj[0x1C] = 0;
+            std::memset(obj + 0x20, 0, 12);
+            put<int>(obj, 0x2C, 1);                   // sunbather type
+            if (blocks) {
+                put<void*>(obj, 0x30, blocks + 4 * 0x20); // beach
+                put<void*>(obj, 0x38, blocks + 5 * 0x20); // sunbathe
+            }
+            put<int>(obj, 0x40, 4);
+            put<int>(obj, 0x44, 5);
+            put<void*>(obj, 0x48, nullptr);           // towel
+            subType(428);
+            onFoot();
+            break;
+        case 121: // TreatAccident First
+            put<void*>(obj, 0x18, accident);
+            break;
+        case 150: // GangHassleVehicle First
+            put<int>(obj, 0x18, 0);                   // partner type
+            put<void*>(obj, 0x20, ent);
+            put<int>(obj, 0x28, 0);                   // posId
+            put<int>(obj, 0x2C, 0);
+            put<float>(obj, 0x30, 1.0f);
+            put<float>(obj, 0x34, 0.5f);
+            putVec(obj, 0x38, 1.0f, 0.0f, 0.0f);
+            obj[0x44] = 0; obj[0x45] = 0;             // referenced/state
+            put<void*>(obj, 0x48, ped);               // driver
+            std::memset(obj + 0x50, 0, 12);
+            onFoot();
+            break;
+        case 152: case 153: case 279: case 280: // Interior First/Next
+            put<void*>(obj, 0x18, interior);
+            put<void*>(obj, 0x20, nullptr);
+            put<void*>(obj, 0x28, nullptr);
+            break;
+        case 154: // InteriorGoToInfo First
+            put<void*>(obj, 0x18, interior);
+            put<void*>(obj, 0x20, interior + 0x100);
+            obj[0x28] = 1;                            // doInstantly
+            break;
+        case 260: // UseEntryExit Next
+            put<void*>(obj, 0x18, entryExit);
+            put<void*>(obj, 0x20, nullptr);
+            obj[0x28] = 0;                            // used
+            break;
+        case 316: // GangFollower Control
+            put<void*>(obj, 0x18, group);
+            put<void*>(obj, 0x20, ent);               // leader
+            putVec(obj, 0x28, ex, ey, 3.0f);
+            putVec(obj, 0x34, 1.0f, 0.0f, 0.0f);
+            putVec(obj, 0x40, 1.0f, 0.0f, 0.0f);
+            put<float>(obj, 0x4C, 2.0f);
+            obj[0x50] = 0; obj[0x51] = 4;             // followLeader
+            std::memset(obj + 0x54, 0, 12);
+            subType(907);
+            onFoot();
+            break;
+        case 343: // PlayHandSignalAnim Control
+            put<int>(obj, 0x18, 0);                   // animId
+            put<float>(obj, 0x1C, 4.0f);              // blend delta
+            obj[0x20] = 0;                            // referenced
+            subType(203);
+            break;
+        case 344: // PolicePursuit Control
+            obj[0x18] = 0;
+            put<void*>(obj, 0x20, ped);
+            put<void*>(obj, 0x28, ped);
+            put<int>(ped, 0x720, 0);
+            wanted[0x18] = 1;                         // cops in pursuit
+            put<void*>(wanted, 0x2B8, ped);           // cop slot 0
+            subType(203);
+            break;
+        case 351: case 354: case 355: case 356: // SeekEntity Control
+            put<void*>(obj, 0x18, ent);
+            ent[0x5A] = 4;                            // object: no Say/group
+            put<int>(obj, 0x20, 50000);
+            put<int>(obj, 0x24, 1000);
+            put<float>(obj, 0x28, 1.0f);
+            put<float>(obj, 0x2C, 2.0f);
+            put<float>(obj, 0x30, 1.0f);
+            put<float>(obj, 0x34, 1.0f);
+            std::memset(obj + 0x38, 0, 12);           // scan timer
+            std::memset(obj + 0x44, 0, 12);           // seek timer
+            std::memset(obj + 0x50, 0, 8);            // calculator
+            put<int>(obj, entry == 351 ? 0x68 : entry == 355 ? 0x58 : 0x60, 4);
+            subType(903);
+            break;
+        case 365: // StareAtPed Control
+            put<void*>(obj, 0x18, group);
+            put<void*>(obj, 0x20, ent);
+            put<int>(obj, 0x28, 5000);
+            std::memset(obj + 0x2C, 0, 12);
+            obj[0x38] = 0; obj[0x39] = 0;
+            onFoot();
+            break;
+        case 373: // UseMobilePhone Control
+            put<int>(obj, 0x18, 5000);                // duration
+            std::memset(obj + 0x1C, 0, 12);
+            obj[0x28] = 0; obj[0x29] = 0;
+            put<int>(ped, 0x720, 0);
+            subType(203);
+            break;
+        case 379: // WalkAlongsidePed Control
+            put<void*>(obj, 0x18, ent);
+            put<float>(obj, 0x20, 10.0f);             // giveUpDist
+            putVec(obj, 0x24, 1.0f, 0.0f, 0.0f);
+            subType(907);
+            break;
+        case 380: // WalkRoundBuildingAttempt Control
+            put<void*>(obj, 0x18, route);
+            put<void*>(obj, 0x20, route2);
+            putVec(obj, 0x28, ex, ey, 3.0f);
+            putVec(obj, 0x34, px, py, 3.0f);
+            putVec(obj, 0x40, 0.0f, 1.0f, 0.0f);
+            put<void*>(obj, 0x50, ent);
+            putVec(obj, 0x58, 1.0f, 0.0f, 0.0f);
+            obj[0x64] = 4;                            // move state
+            obj[0x65] = 0x22;                         // routeComplete+set
+            obj[0x66] = 0;                            // attempts
+            subType(905);
+            break;
+        default:
+            break;
+        }
+    }
+
     // Identical starting state for one call, either side.
     void reset(int iter, int laneMode) {
         seed(iter, laneMode);
@@ -814,6 +1308,37 @@ struct Guards {
             if (!pl) continue;
             std::memset(pl, 0, 0x400);
             put<void*>(pl, 0, s.pedBuf);
+            if (laneMode == 6)
+                put<void*>(pl, 0x08, s.animBuf + 0x4C00); // wanted
+        }
+        if (laneMode == 6) {
+            // ClumpOffset: reversed code may share the original
+            // global (extern asm name); plant 0x40 on both.
+            if (clumpOffO) *clumpOffO = 0x40;
+            if (clumpOffR) *clumpOffR = 0x40;
+            // Streaming: models 0..1024 + anim blocks loaded.
+            for (unsigned char* st : {streamingO, streamingR}) {
+                if (!st) continue;
+                for (int i = 0; i < 1025; ++i) {
+                    unsigned char* e = st + i * 0x14;
+                    put<int16_t>(e, 0, -1);
+                    put<int16_t>(e, 2, -1);
+                    e[0x10] = 1; // loaded
+                }
+                for (int i = 25575; i < 25601; ++i) {
+                    unsigned char* e = st + i * 0x14;
+                    put<int16_t>(e, 0, -1);
+                    put<int16_t>(e, 2, -1);
+                    e[0x10] = 1;
+                }
+            }
+            for (unsigned char* a : {activeO, activeR})
+                if (a) std::memset(a, 0, 8);
+            for (unsigned char* ik : {ikO, ikR})
+                if (ik) std::memset(ik, 0, 0xF30);
+        } else {
+            if (clumpOffO) *clumpOffO = clumpOffSavedO;
+            if (clumpOffR) *clumpOffR = clumpOffSavedR;
         }
         if (focusO) *focusO = 0;
         if (focusR) *focusR = 0;
@@ -892,6 +1417,8 @@ struct Guards {
         std::memcpy(snap.intelBuf, s.intelBuf, sizeof snap.intelBuf);
         std::memcpy(snap.auxBuf, s.auxBuf, sizeof snap.auxBuf);
         std::memcpy(snap.matBuf, s.matBuf, sizeof snap.matBuf);
+        std::memcpy(snap.pedMat, s.pedMat, sizeof snap.pedMat);
+        std::memcpy(snap.fakeTask, s.fakeTask, sizeof snap.fakeTask);
         std::memcpy(snap.sharedFlags, s.sharedFlags, sizeof snap.sharedFlags);
         for (int i = 0; i < 12; ++i) snap.sharedFree[i] = s.shared[i].freeIndex;
         std::memcpy(snap.nodes, s.nodes, sizeof snap.nodes);
@@ -927,6 +1454,8 @@ struct Guards {
         if (modelR) std::memcpy(modelR, modelSavedR, sizeof modelSavedR);
         if (seqO) std::memcpy(seqO, seqSavedO, sizeof seqSavedO);
         if (seqR) std::memcpy(seqR, seqSavedR, sizeof seqSavedR);
+        if (clumpOffO) *clumpOffO = clumpOffSavedO;
+        if (clumpOffR) *clumpOffR = clumpOffSavedR;
     }
 };
 
@@ -952,6 +1481,10 @@ long ptrClass(Side& s, const void* p) {
     long x = rel(v, s.auxBuf, sizeof s.auxBuf);
     if (x >= 0) return 0x4000 + x;
     if (rel(v, s.matBuf, sizeof s.matBuf) >= 0) return 0x5000;
+    if (rel(v, s.pedMat, sizeof s.pedMat) >= 0) return 0x5001;
+    if (rel(v, s.fakeTask, sizeof s.fakeTask) >= 0) return 0x5002;
+    long ab = rel(v, s.animBuf, sizeof s.animBuf);
+    if (ab >= 0) return 0x6000 + ab;
     return 0x7FFF; // heap/other, both sides must agree on class
 }
 
@@ -1004,6 +1537,9 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
                relOff(p, g.s.intelBuf, sizeof g.s.intelBuf) >= 0 ||
                relOff(p, g.s.auxBuf, sizeof g.s.auxBuf) >= 0 ||
                relOff(p, g.s.matBuf, sizeof g.s.matBuf) >= 0 ||
+               relOff(p, g.s.pedMat, sizeof g.s.pedMat) >= 0 ||
+               relOff(p, g.s.fakeTask, sizeof g.s.fakeTask) >= 0 ||
+               relOff(p, g.s.animBuf, sizeof g.s.animBuf) >= 0 ||
                relOff(p, g.s.nodes, sizeof g.s.nodes) >= 0;
     };
     for (size_t off = 0; off + 8 <= n; off += 8) {
@@ -1052,6 +1588,8 @@ void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
     expectNorm(c, g.snap.intelBuf, g.s.intelBuf, sizeof g.snap.intelBuf, g, fnO, fnR, -1, tagged("intel"));
     expectNorm(c, g.snap.auxBuf, g.s.auxBuf, sizeof g.snap.auxBuf, g, fnO, fnR, -1, tagged("aux"));
     expectNorm(c, g.snap.matBuf, g.s.matBuf, sizeof g.snap.matBuf, g, fnO, fnR, -1, tagged("mat"));
+    expectNorm(c, g.snap.pedMat, g.s.pedMat, sizeof g.snap.pedMat, g, fnO, fnR, -1, tagged("pedmat"));
+    expectNorm(c, g.snap.fakeTask, g.s.fakeTask, sizeof g.snap.fakeTask, g, fnO, fnR, -1, tagged("faketask"));
     expectNorm(c, g.snap.task, g.s.task.storage, sizeof g.snap.task, g, fnO, fnR, 0x33 + iter, tagged("taskpool"));
     expectNorm(c, g.snap.alloc, g.s.alloc.storage, sizeof g.snap.alloc, g, fnO, fnR, 0x41 + iter, tagged("allocpool"));
     expectNorm(c, g.snap.point, g.s.point.storage, sizeof g.snap.point, g, fnO, fnR, 0x31, tagged("pointpool"));
@@ -1084,18 +1622,34 @@ void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
 
 void expectRecEq(dt::Ctx& c, Guards& g, const Rec& o, const Rec& r,
                  const char* what) {
-    bool ok = o.d0 == r.d0 && o.clone == r.clone && o.type == r.type &&
-              o.sub == r.sub && o.simple == r.simple &&
-              o.stop == r.stop && o.abort == r.abort && o.ser == r.ser &&
-              o.setsub == r.setsub && o.createNext == r.createNext &&
-              o.createFirst == r.createFirst && o.control == r.control &&
-              o.abortPrio == r.abortPrio &&
-              o.abortPedNull == r.abortPedNull &&
-              o.abortEventNull == r.abortEventNull;
-    for (int i = 0; i < 8 && ok; ++i)
-        ok = ptrClass(g.s, o.d0Seq[i]) == ptrClass(g.s, r.d0Seq[i]) &&
-             ptrClass(g.s, o.stopSeq[i]) == ptrClass(g.s, r.stopSeq[i]);
-    c.check(ok, what);
+    // Per-field checks with tags (r11: SeekEntity Control
+    // failed the combined check with no field named).
+    char tag[560];
+    auto eq = [&](const char* field, long a, long b) {
+        std::snprintf(tag, sizeof tag, "%s [rec.%s]", what, field);
+        c.expectEq<long>(a, b, tag);
+    };
+    eq("d0", o.d0, r.d0);
+    eq("clone", o.clone, r.clone);
+    eq("type", o.type, r.type);
+    eq("sub", o.sub, r.sub);
+    eq("simple", o.simple, r.simple);
+    eq("stop", o.stop, r.stop);
+    eq("abort", o.abort, r.abort);
+    eq("ser", o.ser, r.ser);
+    eq("setsub", o.setsub, r.setsub);
+    eq("createNext", o.createNext, r.createNext);
+    eq("createFirst", o.createFirst, r.createFirst);
+    eq("control", o.control, r.control);
+    eq("abortPrio", o.abortPrio, r.abortPrio);
+    eq("abortPedNull", o.abortPedNull, r.abortPedNull);
+    eq("abortEventNull", o.abortEventNull, r.abortEventNull);
+    for (int i = 0; i < 8; ++i) {
+        eq("d0Seq", ptrClass(g.s, o.d0Seq[i]),
+           ptrClass(g.s, r.d0Seq[i]));
+        eq("stopSeq", ptrClass(g.s, o.stopSeq[i]),
+           ptrClass(g.s, r.stopSeq[i]));
+    }
 }
 
 // kind: 0 (CPed*), 1 (int, CPed*), 2 (int), 3 (CPed*, int),
@@ -1103,7 +1657,8 @@ void expectRecEq(dt::Ctx& c, Guards& g, const Rec& o, const Rec& r,
 struct Entry { const char* sym; const char* vtable; int kind; };
 
 void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int laneMode = 0,
-              int iterMask = 0xF) {
+              int iterMask = 0xF, int entryIdx = -1) {
+    g.curEntry = entryIdx;
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -1125,6 +1680,8 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int laneMode = 0,
             put<void*>(g.s.objBuf, 0x08, g.s.subBuf); // m_pParent
             put<void*>(g.s.objBuf, 0x10, g.s.subBuf); // m_pSubTask
             put<void*>(g.s.subBuf, 0x08, g.s.objBuf);
+            if (laneMode == 6)
+                g.curatedObjSide(origSide, iter, entryIdx);
             g_rec.reset();
             void* fn = origSide ? fnO : fnR;
             void* ret = nullptr;
@@ -12680,4 +13237,751 @@ DT_TEST(tasks_wave9, tasks_w9_x_457_i3,
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[457], g, 3, 1 << 3);
+}
+
+// r11 curated y cases: 31 no-pass entries x 4 iterations,
+// laneMode 6 (see header triage note).
+DT_TEST(tasks_wave9, tasks_w9_y_14_i0,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 6, 1 << 0, 14);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_14_i1,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 6, 1 << 1, 14);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_14_i2,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 6, 1 << 2, 14);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_14_i3,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 6, 1 << 3, 14);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_53_i0,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 6, 1 << 0, 53);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_53_i1,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 6, 1 << 1, 53);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_53_i2,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 6, 1 << 2, 53);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_53_i3,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 6, 1 << 3, 53);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_54_i0,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 6, 1 << 0, 54);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_54_i1,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 6, 1 << 1, 54);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_54_i2,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 6, 1 << 2, 54);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_54_i3,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 6, 1 << 3, 54);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_60_i0,
+        "_ZN27CTaskComplexGotoDoorAndOpen18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[60], g, 6, 1 << 0, 60);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_60_i1,
+        "_ZN27CTaskComplexGotoDoorAndOpen18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[60], g, 6, 1 << 1, 60);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_60_i2,
+        "_ZN27CTaskComplexGotoDoorAndOpen18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[60], g, 6, 1 << 2, 60);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_60_i3,
+        "_ZN27CTaskComplexGotoDoorAndOpen18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[60], g, 6, 1 << 3, 60);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_66_i0,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 6, 1 << 0, 66);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_66_i1,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 6, 1 << 1, 66);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_66_i2,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 6, 1 << 2, 66);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_66_i3,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 6, 1 << 3, 66);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_67_i0,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 6, 1 << 0, 67);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_67_i1,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 6, 1 << 1, 67);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_67_i2,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 6, 1 << 2, 67);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_67_i3,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 6, 1 << 3, 67);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_73_i0,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 6, 1 << 0, 73);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_73_i1,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 6, 1 << 1, 73);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_73_i2,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 6, 1 << 2, 73);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_73_i3,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 6, 1 << 3, 73);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_76_i0,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 6, 1 << 0, 76);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_76_i1,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 6, 1 << 1, 76);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_76_i2,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 6, 1 << 2, 76);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_76_i3,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 6, 1 << 3, 76);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_93_i0,
+        "_ZN25CTaskComplexPolicePursuit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[93], g, 6, 1 << 0, 93);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_93_i1,
+        "_ZN25CTaskComplexPolicePursuit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[93], g, 6, 1 << 1, 93);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_93_i2,
+        "_ZN25CTaskComplexPolicePursuit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[93], g, 6, 1 << 2, 93);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_93_i3,
+        "_ZN25CTaskComplexPolicePursuit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[93], g, 6, 1 << 3, 93);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_111_i0,
+        "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[111], g, 6, 1 << 0, 111);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_111_i1,
+        "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[111], g, 6, 1 << 1, 111);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_111_i2,
+        "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[111], g, 6, 1 << 2, 111);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_111_i3,
+        "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[111], g, 6, 1 << 3, 111);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_119_i0,
+        "_ZN20CTaskComplexSunbathe18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[119], g, 6, 1 << 0, 119);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_119_i1,
+        "_ZN20CTaskComplexSunbathe18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[119], g, 6, 1 << 1, 119);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_119_i2,
+        "_ZN20CTaskComplexSunbathe18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[119], g, 6, 1 << 2, 119);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_119_i3,
+        "_ZN20CTaskComplexSunbathe18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[119], g, 6, 1 << 3, 119);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_121_i0,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 6, 1 << 0, 121);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_121_i1,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 6, 1 << 1, 121);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_121_i2,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 6, 1 << 2, 121);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_121_i3,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 6, 1 << 3, 121);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_150_i0,
+        "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[150], g, 6, 1 << 0, 150);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_150_i1,
+        "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[150], g, 6, 1 << 1, 150);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_150_i2,
+        "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[150], g, 6, 1 << 2, 150);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_150_i3,
+        "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[150], g, 6, 1 << 3, 150);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_152_i0,
+        "_ZN22CTaskInteriorBeInHouse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[152], g, 6, 1 << 0, 152);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_152_i1,
+        "_ZN22CTaskInteriorBeInHouse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[152], g, 6, 1 << 1, 152);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_152_i2,
+        "_ZN22CTaskInteriorBeInHouse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[152], g, 6, 1 << 2, 152);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_152_i3,
+        "_ZN22CTaskInteriorBeInHouse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[152], g, 6, 1 << 3, 152);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_153_i0,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 6, 1 << 0, 153);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_153_i1,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 6, 1 << 1, 153);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_153_i2,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 6, 1 << 2, 153);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_153_i3,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 6, 1 << 3, 153);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_154_i0,
+        "_ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[154], g, 6, 1 << 0, 154);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_154_i1,
+        "_ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[154], g, 6, 1 << 1, 154);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_154_i2,
+        "_ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[154], g, 6, 1 << 2, 154);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_154_i3,
+        "_ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[154], g, 6, 1 << 3, 154);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_260_i0,
+        "_ZN24CTaskComplexUseEntryExit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[260], g, 6, 1 << 0, 260);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_260_i1,
+        "_ZN24CTaskComplexUseEntryExit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[260], g, 6, 1 << 1, 260);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_260_i2,
+        "_ZN24CTaskComplexUseEntryExit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[260], g, 6, 1 << 2, 260);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_260_i3,
+        "_ZN24CTaskComplexUseEntryExit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[260], g, 6, 1 << 3, 260);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_279_i0,
+        "_ZN22CTaskInteriorBeInHouse17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[279], g, 6, 1 << 0, 279);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_279_i1,
+        "_ZN22CTaskInteriorBeInHouse17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[279], g, 6, 1 << 1, 279);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_279_i2,
+        "_ZN22CTaskInteriorBeInHouse17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[279], g, 6, 1 << 2, 279);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_279_i3,
+        "_ZN22CTaskInteriorBeInHouse17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[279], g, 6, 1 << 3, 279);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_280_i0,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 6, 1 << 0, 280);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_280_i1,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 6, 1 << 1, 280);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_280_i2,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 6, 1 << 2, 280);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_280_i3,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 6, 1 << 3, 280);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_294_i0,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 6, 1 << 0, 294);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_294_i1,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 6, 1 << 1, 294);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_294_i2,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 6, 1 << 2, 294);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_294_i3,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 6, 1 << 3, 294);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_316_i0,
+        "_ZN24CTaskComplexGangFollower14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[316], g, 6, 1 << 0, 316);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_316_i1,
+        "_ZN24CTaskComplexGangFollower14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[316], g, 6, 1 << 1, 316);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_316_i2,
+        "_ZN24CTaskComplexGangFollower14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[316], g, 6, 1 << 2, 316);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_316_i3,
+        "_ZN24CTaskComplexGangFollower14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[316], g, 6, 1 << 3, 316);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_343_i0,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 6, 1 << 0, 343);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_343_i1,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 6, 1 << 1, 343);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_343_i2,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 6, 1 << 2, 343);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_343_i3,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 6, 1 << 3, 343);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_344_i0,
+        "_ZN25CTaskComplexPolicePursuit14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[344], g, 6, 1 << 0, 344);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_344_i1,
+        "_ZN25CTaskComplexPolicePursuit14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[344], g, 6, 1 << 1, 344);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_344_i2,
+        "_ZN25CTaskComplexPolicePursuit14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[344], g, 6, 1 << 2, 344);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_344_i3,
+        "_ZN25CTaskComplexPolicePursuit14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[344], g, 6, 1 << 3, 344);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_351_i0,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 6, 1 << 0, 351);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_351_i1,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 6, 1 << 1, 351);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_351_i2,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 6, 1 << 2, 351);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_351_i3,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 6, 1 << 3, 351);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_354_i0,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 6, 1 << 0, 354);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_354_i1,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 6, 1 << 1, 354);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_354_i2,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 6, 1 << 2, 354);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_354_i3,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 6, 1 << 3, 354);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_355_i0,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[355], g, 6, 1 << 0, 355);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_355_i1,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[355], g, 6, 1 << 1, 355);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_355_i2,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[355], g, 6, 1 << 2, 355);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_355_i3,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[355], g, 6, 1 << 3, 355);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_356_i0,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 6, 1 << 0, 356);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_356_i1,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 6, 1 << 1, 356);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_356_i2,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 6, 1 << 2, 356);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_356_i3,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 6, 1 << 3, 356);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_365_i0,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 6, 1 << 0, 365);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_365_i1,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 6, 1 << 1, 365);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_365_i2,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 6, 1 << 2, 365);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_365_i3,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 6, 1 << 3, 365);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_373_i0,
+        "_ZN26CTaskComplexUseMobilePhone14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[373], g, 6, 1 << 0, 373);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_373_i1,
+        "_ZN26CTaskComplexUseMobilePhone14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[373], g, 6, 1 << 1, 373);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_373_i2,
+        "_ZN26CTaskComplexUseMobilePhone14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[373], g, 6, 1 << 2, 373);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_373_i3,
+        "_ZN26CTaskComplexUseMobilePhone14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[373], g, 6, 1 << 3, 373);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_379_i0,
+        "_ZN28CTaskComplexWalkAlongsidePed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[379], g, 6, 1 << 0, 379);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_379_i1,
+        "_ZN28CTaskComplexWalkAlongsidePed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[379], g, 6, 1 << 1, 379);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_379_i2,
+        "_ZN28CTaskComplexWalkAlongsidePed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[379], g, 6, 1 << 2, 379);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_379_i3,
+        "_ZN28CTaskComplexWalkAlongsidePed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[379], g, 6, 1 << 3, 379);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_380_i0,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 6, 1 << 0, 380);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_380_i1,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 6, 1 << 1, 380);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_380_i2,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 6, 1 << 2, 380);
+}
+DT_TEST(tasks_wave9, tasks_w9_y_380_i3,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 6, 1 << 3, 380);
 }

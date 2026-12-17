@@ -663,12 +663,15 @@ int32 RpGeometryStreamGetSize(const RpGeometry* geometry) { // 0x2BCFCC
 
 const RpGeometry* RpGeometryStreamWrite( // 0x2BD130
     const RpGeometry* geometry, RwStream* stream) {
+    // Version 0x36003 (not 0x360003): encoded chunk word
+    // 0x1803FFFF, TERAMATI r11 geometry stream diff @11
+    // (orig 1803ffff vs rev c003ffff).
     if (!_rwStreamWriteVersionedChunkHeader(
             stream, 0xF, RpGeometryStreamGetSize(geometry),
-            0x360003, 0xFFFF))
+            0x36003, 0xFFFF))
         return nullptr;
     if (!_rwStreamWriteVersionedChunkHeader(
-            stream, 0x1, GeometryStructSize(geometry), 0x360003,
+            stream, 0x1, GeometryStructSize(geometry), 0x36003,
             0xFFFF))
         return nullptr;
     RpGeometryChunkInfo chunkInfo;
@@ -837,8 +840,14 @@ RpGeometry* RpGeometryStreamRead(RwStream* stream) { // 0x2BD4F8
         RwMemFloat32ToReal(&buffer[3], 0x4);
         std::memcpy(&target.boundingSphere, buffer, 0x10);
         if (buffer[4]) {
-            // Both flags set reads verts+normals sized data
-            // into verts, then normals again below (quirk).
+            // Both flags set: one read of verts+normals sized
+            // data into verts (normals trail verts in the
+            // allocation) and the normals read below is
+            // skipped (TERAMATI branch at 0x2BD76C: the
+            // double-size read jumps straight to the next
+            // morph target). Reading normals again over-reads
+            // the stream and the material-list FindChunk then
+            // fails (r11 geometry/clump read rev).
             uint32 size = geometry->numVertices * 12 *
                           (buffer[5] ? 2 : 1);
             if (!RwStreamReadReal(
@@ -848,8 +857,7 @@ RpGeometry* RpGeometryStreamRead(RwStream* stream) { // 0x2BD4F8
                 RpGeometryDestroy(geometry);
                 return nullptr;
             }
-        }
-        if (buffer[5]) {
+        } else if (buffer[5]) {
             if (!RwStreamReadReal(
                     stream,
                     reinterpret_cast<float*>(target.normals),

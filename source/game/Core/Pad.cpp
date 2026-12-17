@@ -920,9 +920,13 @@ int16 CPad::GetSteeringLeftRight() {
             result = static_cast<uint16>(result) + 128;
         }
     }
-    // Quirk: gamepad with centred stick zeroes the result.
-    if (HIDGetInputType() == 0 && NewState.LeftStickX == 0)
-        result = 0;
+    // Tail (TERAMATI disasm 0x4DC6D8): with input type 0 a
+    // non-centred LeftStickX overrides the result entirely
+    // (ldrh zero-extended, csel eq keeps result when centred);
+    // r11 diag mode0 accel=-2 stick=0 orig=-128 rev=0 was the
+    // inverted condition here.
+    if (HIDGetInputType() == 0 && NewState.LeftStickX != 0)
+        result = static_cast<uint16>(NewState.LeftStickX);
     return clampSteering(result);
 }
 

@@ -5,6 +5,20 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 12 (2026-12-18)
+
+| Metric | Wave 11 | Wave 12 |
+|---|---:|---:|
+| Cases | 4,569 | 5,339 |
+| Pass / fail / crash / timeout | 3,367 / 101 / 1,086 / 15 | **3,872 / 165 / 1,267 / 35** |
+| Checks | 4,972,946 | 5,255,616 |
+| Functions A/B-verified (ledger) | 8,715 (47.71%) | **9,075 / 18,265 (49.68%)** |
+| Structural failures | 73 | 73 |
+
+Wave 12 = Ped core family adapters (+349 symbols), curated seeding
+for wave9/10 no-pass entries, steering/entity/camera source fixes,
+geometry stream-read morph fix.
+
 ## Wave 11 (2026-12-18)
 
 | Metric | Wave 10 | Wave 11 |

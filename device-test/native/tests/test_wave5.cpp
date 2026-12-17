@@ -32,6 +32,7 @@
 // zero on an empty system list by design).
 #include "../framework.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <limits>
 
@@ -192,9 +193,13 @@ struct FxGlobals {
             put<void*>(pools[side], 0x08, maps[side]);
             put<uint32_t>(pools[side], 0x10, 1);
             put<uint32_t>(pools[side], 0x14, 0);
+            // 11ms_pTxdPool (name length 11, not 12): the
+            // 12-prefixed lookup never resolved, the fake
+            // pool was never installed, and Exit crashed in
+            // RemoveTxdSlot on both sides (r11 diag).
             void** slot = static_cast<void**>(side
-                ? c.revFn("_ZN9CTxdStore12ms_pTxdPoolE")
-                : c.origFn("_ZN9CTxdStore12ms_pTxdPoolE"));
+                ? c.revFn("_ZN9CTxdStore11ms_pTxdPoolE")
+                : c.origFn("_ZN9CTxdStore11ms_pTxdPoolE"));
             if (slot) *slot = pools[side];
         }
     }
@@ -425,11 +430,12 @@ namespace {
 // lama tetap menjalankan orig+rev lalu hanya melewati
 // compare, jadi 6 fx_diag_* r10 crash tanpa membuktikan
 // sisi mana pun (TERAMATI dari kode).
-void runMeth(dt::Ctx& c, const MethSym& s, int onlySide = -1) {
+void runMeth(dt::Ctx& c, const MethSym& s, int onlySide = -1,
+             int maxIter = 16) {
     void* oFn = c.origFn(s.sym);
     void* rFn = c.revFn(s.sym);
     if (!oFn || !rFn) { c.check(false, s.sym); return; }
-    for (int iter = 0; iter < 16; ++iter) {
+    for (int iter = 0; iter < maxIter; ++iter) {
         int64_t rets[2] = {0, 0};
         Buf objs[2];
         unsigned char argSnap[2][0x400];
@@ -672,6 +678,15 @@ void runMeth(dt::Ctx& c, const MethSym& s, int onlySide = -1) {
             Vec3 v{1000.0f + iter, 1000.0f, 1000.0f};
             int64_t ret = 0;
             std::srand(4321 + iter);
+            // Diag stage markers (stderr/logcat): r11
+            // CreateInstance + AttachToBone crash rev-only
+            // with no source-level cause found yet; markers
+            // + the 1-iter diag cases below separate
+            // seed/call/restore and first-iter vs later-iter.
+            if (onlySide >= 0)
+                std::fprintf(stderr,
+                             "fxdiag %s side=%d iter=%d pre-call\n",
+                             s.sym, side, iter);
         if (!std::strcmp(s.pat, "")) {
             if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*)>(fn)(self);
             else ret = reinterpret_cast<int64_t (*)()>(fn)();
@@ -797,6 +812,10 @@ void runMeth(dt::Ctx& c, const MethSym& s, int onlySide = -1) {
             else ret = reinterpret_cast<int64_t (* )(Vec3)>(fn)(v);
         } else
             { c.check(false, s.sym); return; }
+            if (onlySide >= 0)
+                std::fprintf(stderr,
+                             "fxdiag %s side=%d iter=%d post-call\n",
+                             s.sym, side, iter);
             if (s.hasRet == 2)
                 rets[side] = normRet(reinterpret_cast<void*>(ret), obj,
                                      side ? g_arenaR : g_arenaO);
@@ -836,6 +855,8 @@ void runMeth(dt::Ctx& c, const MethSym& s, int onlySide = -1) {
             expectObj(c, objs[0].b, objs[1].b, s.size + 64, s.sym);
         c.expectMem(argSnap[0], argSnap[1], 0x400, s.sym);
     }
+    if (onlySide >= 0)
+        c.check(true, "fx diag side completed without crash");
 }
 } // namespace
 
@@ -2421,5 +2442,19 @@ DT_TEST(fx_wave5, fx_diag_attach_bone_orig) {
 DT_TEST(fx_wave5, fx_diag_attach_bone_rev) {
     if (!g_glob.init(c)) return;
     runMeth(c, kMeth[105], 1);
+    g_glob.restore();
+}
+// R11: CreateInstance/AttachToBone rev-only crash, akar
+// BELUM TERBUKTI (source rev cocok disasm orig di level
+// callee). Varian 1 iterasi membedakan crash iterasi
+// pertama vs korupsi state iterasi lanjutan.
+DT_TEST(fx_wave5, fx_diag_create_instance_rev_1iter) {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[37], 1, 1);
+    g_glob.restore();
+}
+DT_TEST(fx_wave5, fx_diag_attach_bone_rev_1iter) {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[105], 1, 1);
     g_glob.restore();
 }

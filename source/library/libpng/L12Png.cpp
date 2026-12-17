@@ -1291,7 +1291,7 @@ void png_ascii_from_fp(png_struct_def* png_ptr, char* ascii, size_t size,
 
     // shortcut: digit signifikan dari snprintf %.*e (pembulatan
     // benar), lalu bentuk keluaran sama seperti loop digit asli
-    // (eksponen di luar [0.01, 100), nol ekor dipangkas). Loop
+    // (bentuk fixed/eksponen per aturan di bawah, nol ekor dipangkas). Loop
     // manual sebelumnya salah membulatkan 1e-10 prec=15 menjadi
     // 9.99999999999999E-11 (r10); orig 1E-10. Kuirk digit
     // terakhir loop asli pada prec=16 BELUM TERBUKTI.
@@ -1311,7 +1311,18 @@ void png_ascii_from_fp(png_struct_def* png_ptr, char* ascii, size_t size,
     while (ndigits > 1 && digits[ndigits - 1] == '0')
         --ndigits;
 
-    if (e >= -1 && e <= 2) {
+    // Fixed vs exponential (TERAMATI disasm 0x28EB80): the
+    // original writes significant digits, saturating its
+    // digits-before-point counter at -1 past the point, then
+    // uses E form iff that counter is still >= 3 (or the
+    // value needed leading zeros beyond 0.01, counter < -1
+    // in effect). In 0.digits * 10^e terms: fixed iff
+    // e >= -1 and e - ndigits <= 2. So 123456.789 is fixed
+    // at precision 6/15 but 1E5 at precision 1, and 1E10 is
+    // exponential at every precision (r11 lib2: orig
+    // 123456.789 vs rev 1.23456789E5).
+    if (e >= -1 &&
+        e - static_cast<int32>(ndigits) <= 2) {
         // Fixed form: value = 0.digits * 10^e
         if (e <= 0) {
             *out++ = '0';
@@ -1368,14 +1379,21 @@ void png_ascii_from_fixed(png_struct_def* png_ptr, char* ascii, size_t size,
     }
     uint32 whole = value / 100000;
     uint32 frac = value % 100000;
-    char rev[12];
-    int32 n = 0;
-    do {
-        rev[n++] = static_cast<char>('0' + whole % 10);
-        whole /= 10;
-    } while (whole > 0);
-    while (n > 0)
-        *out++ = rev[--n];
+    // Quirk TERAMATI (disasm 0x28EE64: fewer than 6 digits
+    // skips the whole-part write entirely): a nonzero
+    // magnitude below 1 gets no leading zero, e.g. 45455 ->
+    // ".45455", 1 -> ".00001", -1 -> "-.00001" (r11 lib2
+    // ascii_fixed segment: 2 failures + 1 near miss).
+    if (whole != 0 || frac == 0) {
+        char rev[12];
+        int32 n = 0;
+        do {
+            rev[n++] = static_cast<char>('0' + whole % 10);
+            whole /= 10;
+        } while (whole > 0);
+        while (n > 0)
+            *out++ = rev[--n];
+    }
     if (frac != 0) {
         char fdigits[5];
         for (int32 i = 4; i >= 0; --i) {

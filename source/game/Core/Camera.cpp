@@ -2660,13 +2660,16 @@ void CCamera::Init() {
     // (0x3F400000); dua byte rendah sama-sama nol.
     Cams[0].m_fTargetZoomGroundTwo = 1.5f;     // 0x230
     Cams[0].m_fTargetZoomGroundThree = 3.6f;   // 0x234
-    Cams[0].m_fTargetZoomOneZExtra = 0.0f;     // 0x238
-    Cams[0].m_fTargetZoomTwoZExtra = 0.0f;     // 0x23C
+    // Z extras + close-in defaults (TERAMATI disasm
+    // 0x55BAD4 q0 rodata 0x759630, 0x55BAE0, 0x55BA90 qword
+    // at 0x24C; r11 Init first diff @568 orig=8f rev=00).
+    Cams[0].m_fTargetZoomOneZExtra = 0.06f;    // 0x238
+    Cams[0].m_fTargetZoomTwoZExtra = -0.1f;    // 0x23C
     Cams[0].m_fTargetZoomTwoInteriorZExtra = 0.0f; // 0x240
-    Cams[0].m_fTargetZoomThreeZExtra = 0.0f;   // 0x244
-    Cams[0].m_fTargetZoomZCloseIn = 0.9f;      // 0x248
-    Cams[0].m_fMinRealGroundDist = 0.25f;      // 0x24C
-    Cams[0].m_fTargetCloseInDist = 0.0f;       // 0x250
+    Cams[0].m_fTargetZoomThreeZExtra = -0.07f; // 0x244
+    Cams[0].m_fTargetZoomZCloseIn = 0.900407f; // 0x248, bits 0x3F668113
+    Cams[0].m_fMinRealGroundDist = 1.85f;      // 0x24C
+    Cams[0].m_fTargetCloseInDist = 0.23378003f; // 0x250, bits 0x3E6F6408
     m_bMoveCamToAvoidGeom = false;
     ClearPlayerWeaponMode();
     m_fFractionInterToStopMoving = 0.25f;
