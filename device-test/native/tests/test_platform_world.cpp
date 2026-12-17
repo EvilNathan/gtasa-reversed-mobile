@@ -214,7 +214,12 @@ bool pwAlways(const char* s) {
         std::strstr(s, "_ZN10CSkidmarks4InitEv") ||
         // InteriorManager::Init -> FurnitureManager::Init ->
         // LoadFurniture opens data files / model store.
-        std::strstr(s, "_ZN17InteriorManager_c4InitEv"))
+        std::strstr(s, "_ZN17InteriorManager_c4InitEv") ||
+        // Interior_c::Init: always-real via "4InitEP" made all
+        // four interior_tiles slices crash identically (r7);
+        // the body re-seeds the object before every other op,
+        // so it only needs to be real in its own sub-case.
+        std::strstr(s, "_ZN10Interior_c4InitEP5RwV3d"))
         return false;
     static const char* kSetup[] = {
         "_ZN11CTagManager6AddTagEP7CEntity",
@@ -241,15 +246,28 @@ bool pwAlways(const char* s) {
 // setter wrote) must be gated on this: stub returns are the
 // same buffer/value on both sides, so offset-vs-base compares
 // fail in every non-owner slice (r5 zones/cull/pad-state).
+// r8 triage sub-slice: part >= 100 encodes base part
+// (part-100)/16 plus a single-symbol offset (part-100)%16
+// inside that base slice, so a failing/crashing slice can be
+// re-run one claimed symbol at a time (healthy symbols still
+// verify; the culprit stays isolated).  Always-real setup
+// symbols stay real in every sub-case, as before.
+bool pwSliceActive(int idx, int part, int total, int nparts) {
+    if (part >= 100) {
+        int base = (part - 100) / 16;
+        int sub = (part - 100) % 16;
+        return idx == total * base / nparts + sub;
+    }
+    return idx >= total * part / nparts &&
+           idx < total * (part + 1) / nparts;
+}
 bool pwIsActive(const char* sym, int part,
                 const char* const* caseSyms, int total, int nparts) {
     int idx = -1;
     for (int i = 0; i < total; ++i)
         if (std::strcmp(sym, caseSyms[i]) == 0) idx = i;
     return idx >= 0 &&
-           (pwAlways(sym) ||
-            (idx >= total * part / nparts &&
-             idx < total * (part + 1) / nparts));
+           (pwAlways(sym) || pwSliceActive(idx, part, total, nparts));
 }
 template <typename T>
 bool pwPairSym(dt::Ctx& c, const char* sym, T& o, T& r, int part,
@@ -259,8 +277,7 @@ bool pwPairSym(dt::Ctx& c, const char* sym, T& o, T& r, int part,
         if (std::strcmp(sym, caseSyms[i]) == 0) idx = i;
     bool active = idx >= 0 &&
                   (pwAlways(sym) ||
-                   (idx >= total * part / nparts &&
-                    idx < total * (part + 1) / nparts));
+                   pwSliceActive(idx, part, total, nparts));
     if (!active) {
         void* stub = pwPtrRet(sym)
                          ? reinterpret_cast<void*>(&dt_pw_stub_ptr)
@@ -654,7 +671,8 @@ void run_pad_getters(dt::Ctx& c, int part) {
     gpairNames(c, "Pads", "Pads", 2 * 0x158, pads);
 
     alignas(16) static uint8_t padO[0x158], padR[0x158];
-    for (int iter = 0; iter < 240; ++iter) {
+    // r8 sub-cases: fewer iters, same pattern cycles covered.
+    for (int iter = 0; iter < (part >= 100 ? 60 : 240); ++iter) {
         // random controller states, controlled flags/floats
         fillRand(c, padO, sizeof padO);
         // stick/button fields: keep in plausible int16 range already
@@ -783,6 +801,44 @@ DT_TEST(platform, pad_getters_1,
         "_ZN4CPad17IsFlyingRCVehicleEv", "_ZN4CPad15GetSteeringModeEv", "_ZN4CPad20GetSteeringLeftRightEv", "_ZN4CPad17GetSteeringUpDownEv", "_ZN4CPad15GetCarGunUpDownEbP11CAutomobilefb", "_ZN4CPad18GetCarGunLeftRightEbb", "_ZN4CPad15GetLeftAnalogueEP9CVector2D", "_ZN4CPad16GetRightAnalogueEP9CVector2D", "_ZN4CPad19GetPedWalkLeftRightEv") {
     run_pad_getters(c, 0);
 }
+// r8 triage: pad_getters_1 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(platform, pad_getters_1_a,
+        "_ZN4CPad17IsFlyingRCVehicleEv") {
+    run_pad_getters(c, 100);
+}
+DT_TEST(platform, pad_getters_1_b,
+        "_ZN4CPad15GetSteeringModeEv") {
+    run_pad_getters(c, 101);
+}
+DT_TEST(platform, pad_getters_1_c,
+        "_ZN4CPad20GetSteeringLeftRightEv") {
+    run_pad_getters(c, 102);
+}
+DT_TEST(platform, pad_getters_1_d,
+        "_ZN4CPad17GetSteeringUpDownEv") {
+    run_pad_getters(c, 103);
+}
+DT_TEST(platform, pad_getters_1_e,
+        "_ZN4CPad15GetCarGunUpDownEbP11CAutomobilefb") {
+    run_pad_getters(c, 104);
+}
+DT_TEST(platform, pad_getters_1_f,
+        "_ZN4CPad18GetCarGunLeftRightEbb") {
+    run_pad_getters(c, 105);
+}
+DT_TEST(platform, pad_getters_1_g,
+        "_ZN4CPad15GetLeftAnalogueEP9CVector2D") {
+    run_pad_getters(c, 106);
+}
+DT_TEST(platform, pad_getters_1_h,
+        "_ZN4CPad16GetRightAnalogueEP9CVector2D") {
+    run_pad_getters(c, 107);
+}
+DT_TEST(platform, pad_getters_1_i,
+        "_ZN4CPad19GetPedWalkLeftRightEv") {
+    run_pad_getters(c, 108);
+}
+
 DT_TEST(platform, pad_getters_2,
         "_ZN4CPad16GetPedWalkUpDownEv", "_ZN4CPad11GetLookLeftEb", "_ZN4CPad12GetLookRightEb", "_ZN4CPad13GetTurretLeftEv", "_ZN4CPad14GetTurretRightEv", "_ZN4CPad15GetJetpackHoverEv", "_ZN4CPad19GetLookBehindForCarEv", "_ZN4CPad19GetLookBehindForPedEv", "_ZN4CPad7GetHornEb", "_ZN4CPad12HornJustDownEv") {
     run_pad_getters(c, 1);
@@ -807,6 +863,48 @@ DT_TEST(platform, pad_getters_7,
         "_ZN4CPad22GetDisplayScreenRecordEv", "_ZN4CPad20GetDisplayVitalStatsEP4CPed", "_ZN4CPad21CollectPickupJustDownEv", "_ZN4CPad26GetForceCameraBehindPlayerEv", "_ZN4CPad12SniperZoomInEv", "_ZN4CPad13SniperZoomOutEv", "_ZN4CPad12CinemaCameraEv", "_ZN4CPad19LookAroundLeftRightEv", "_ZN4CPad16LookAroundUpDownEv", "_ZN4CPad18AimWeaponLeftRightEP4CPedPb") {
     run_pad_getters(c, 6);
 }
+// r8 triage: pad_getters_7 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(platform, pad_getters_7_a,
+        "_ZN4CPad22GetDisplayScreenRecordEv") {
+    run_pad_getters(c, 196);
+}
+DT_TEST(platform, pad_getters_7_b,
+        "_ZN4CPad20GetDisplayVitalStatsEP4CPed") {
+    run_pad_getters(c, 197);
+}
+DT_TEST(platform, pad_getters_7_c,
+        "_ZN4CPad21CollectPickupJustDownEv") {
+    run_pad_getters(c, 198);
+}
+DT_TEST(platform, pad_getters_7_d,
+        "_ZN4CPad26GetForceCameraBehindPlayerEv") {
+    run_pad_getters(c, 199);
+}
+DT_TEST(platform, pad_getters_7_e,
+        "_ZN4CPad12SniperZoomInEv") {
+    run_pad_getters(c, 200);
+}
+DT_TEST(platform, pad_getters_7_f,
+        "_ZN4CPad13SniperZoomOutEv") {
+    run_pad_getters(c, 201);
+}
+DT_TEST(platform, pad_getters_7_g,
+        "_ZN4CPad12CinemaCameraEv") {
+    run_pad_getters(c, 202);
+}
+DT_TEST(platform, pad_getters_7_h,
+        "_ZN4CPad19LookAroundLeftRightEv") {
+    run_pad_getters(c, 203);
+}
+DT_TEST(platform, pad_getters_7_i,
+        "_ZN4CPad16LookAroundUpDownEv") {
+    run_pad_getters(c, 204);
+}
+DT_TEST(platform, pad_getters_7_j,
+        "_ZN4CPad18AimWeaponLeftRightEP4CPedPb") {
+    run_pad_getters(c, 205);
+}
+
 DT_TEST(platform, pad_getters_8,
         "_ZN4CPad15AimWeaponUpDownEP4CPedPb", "_ZN4CPad20GetFreeAimAssistanceEP4CPed", "_ZN4CPad12DebugFreeAimEv", "_ZN4CPad23ConversationYesJustDownEv", "_ZN4CPad22ConversationNoJustDownEv", "_ZN4CPad22GetGroupControlForwardEbb", "_ZN4CPad19GetGroupControlBackEbb", "_ZN4CPad27GroupControlForwardJustDownEb", "_ZN4CPad24GroupControlBackJustDownEb", "_ZN4CPad17GetEscapeJustDownEv") {
     run_pad_getters(c, 7);
@@ -1149,6 +1247,32 @@ DT_TEST(platform, pad_state_ops_1,
         "_ZN4CPad10InitialiseEv", "_ZN4CPad5ClearEbb", "_ZN4CPad20ClearKeyBoardHistoryEv", "_ZN4CPad17ClearMouseHistoryEv", "_ZN4CPad11UpdateMouseEv", "_ZN4CPad28ReconcileTwoControllersInputERK16CControllerStateS2_") {
     run_pad_state_ops(c, 0);
 }
+// r8 triage: pad_state_ops_1 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(platform, pad_state_ops_1_a,
+        "_ZN4CPad10InitialiseEv") {
+    run_pad_state_ops(c, 100);
+}
+DT_TEST(platform, pad_state_ops_1_b,
+        "_ZN4CPad5ClearEbb") {
+    run_pad_state_ops(c, 101);
+}
+DT_TEST(platform, pad_state_ops_1_c,
+        "_ZN4CPad20ClearKeyBoardHistoryEv") {
+    run_pad_state_ops(c, 102);
+}
+DT_TEST(platform, pad_state_ops_1_d,
+        "_ZN4CPad17ClearMouseHistoryEv") {
+    run_pad_state_ops(c, 103);
+}
+DT_TEST(platform, pad_state_ops_1_e,
+        "_ZN4CPad11UpdateMouseEv") {
+    run_pad_state_ops(c, 104);
+}
+DT_TEST(platform, pad_state_ops_1_f,
+        "_ZN4CPad28ReconcileTwoControllersInputERK16CControllerStateS2_") {
+    run_pad_state_ops(c, 105);
+}
+
 DT_TEST(platform, pad_state_ops_2,
         "_ZN4CPad18SetDrunkInputDelayEi", "_ZN4CPad10StartShakeEshj", "_ZN4CPad19StartShake_DistanceEshfff", "_ZN4CPad6GetPadEi", "_ZN4CPad22ProcessPCSpecificStuffEv", "_ZN4CPad14ProcessWheelieEf", "_ZN4CPad14ProcessStoppieEv") {
     run_pad_state_ops(c, 1);
@@ -3153,6 +3277,32 @@ DT_TEST(platform, darkel_statics_2,
         "_ZN7CDarkel18ResetOnPlayerDeathEv", "_ZN7CDarkel14FailKillFrenzyEv", "_ZN7CDarkel20RegisterKillByPlayerEPK4CPed11eWeaponTypebi", "_ZN7CDarkel22CheckDamagedWeaponTypeEii", "_ZN7CDarkel30ThisPedShouldBeKilledForFrenzyEPK4CPed", "_ZN7CDarkel26RegisterCarBlownUpByPlayerEP8CVehiclei") {
     run_darkel_statics(c, 1);
 }
+// r8 triage: darkel_statics_2 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(platform, darkel_statics_2_a,
+        "_ZN7CDarkel18ResetOnPlayerDeathEv") {
+    run_darkel_statics(c, 116);
+}
+DT_TEST(platform, darkel_statics_2_b,
+        "_ZN7CDarkel14FailKillFrenzyEv") {
+    run_darkel_statics(c, 117);
+}
+DT_TEST(platform, darkel_statics_2_c,
+        "_ZN7CDarkel20RegisterKillByPlayerEPK4CPed11eWeaponTypebi") {
+    run_darkel_statics(c, 118);
+}
+DT_TEST(platform, darkel_statics_2_d,
+        "_ZN7CDarkel22CheckDamagedWeaponTypeEii") {
+    run_darkel_statics(c, 119);
+}
+DT_TEST(platform, darkel_statics_2_e,
+        "_ZN7CDarkel30ThisPedShouldBeKilledForFrenzyEPK4CPed") {
+    run_darkel_statics(c, 120);
+}
+DT_TEST(platform, darkel_statics_2_f,
+        "_ZN7CDarkel26RegisterCarBlownUpByPlayerEP8CVehiclei") {
+    run_darkel_statics(c, 121);
+}
+
 DT_TEST(platform, darkel_statics_3,
         "_ZN7CDarkel34ThisVehicleShouldBeKilledForFrenzyEPK8CVehicle", "_ZN7CDarkel11StartFrenzyE11eWeaponTypeitiPtiiibb", "_ZN7CDarkel25ResetModelsKilledByPlayerEi", "_ZN7CDarkel25QueryModelsKilledByPlayerEii", "_ZN7CDarkel27FindTotalPedsKilledByPlayerEi", "_ZN7CDarkel8CalcFadeEjjj") {
     run_darkel_statics(c, 2);
@@ -3472,6 +3622,32 @@ DT_TEST(platform, tag_manager_3,
         "_ZN11CTagManager14SetAlphaInAreaER5CRecth", "_ZN11CTagManager25GetPercentageTaggedInAreaER5CRect", "_ZN11CTagManager19GetPercentageTaggedEv", "_ZN11CTagManager13GetNearestTagERK7CVector", "_ZN11CTagManager11SetupAtomicEP8RpAtomic", "_ZN11CTagManager14RenderTagForPCEP8RpAtomic") {
     run_tag_manager(c, 2);
 }
+// r8 triage: tag_manager_3 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(platform, tag_manager_3_a,
+        "_ZN11CTagManager14SetAlphaInAreaER5CRecth") {
+    run_tag_manager(c, 132);
+}
+DT_TEST(platform, tag_manager_3_b,
+        "_ZN11CTagManager25GetPercentageTaggedInAreaER5CRect") {
+    run_tag_manager(c, 133);
+}
+DT_TEST(platform, tag_manager_3_c,
+        "_ZN11CTagManager19GetPercentageTaggedEv") {
+    run_tag_manager(c, 134);
+}
+DT_TEST(platform, tag_manager_3_d,
+        "_ZN11CTagManager13GetNearestTagERK7CVector") {
+    run_tag_manager(c, 135);
+}
+DT_TEST(platform, tag_manager_3_e,
+        "_ZN11CTagManager11SetupAtomicEP8RpAtomic") {
+    run_tag_manager(c, 136);
+}
+DT_TEST(platform, tag_manager_3_f,
+        "_ZN11CTagManager14RenderTagForPCEP8RpAtomic") {
+    run_tag_manager(c, 137);
+}
+
 
 
 DT_TEST(platform, curves_bridge,
@@ -4347,6 +4523,32 @@ DT_TEST(platform, entry_exit_manager_4,
         "_ZN17CEntryExitManager15FindNearestDoorERK10CEntryExitf", "_ZN17CEntryExitManager28SetAreaCodeForVisibleObjectsEv", "_ZN17CEntryExitManager20FindNearestEntryExitERK9CVector2Dfi", "_ZN10CEntryExit8IsInAreaERK7CVector", "_ZN10CEntryExit33GetPositionRelativeToOutsideWorldER7CVector", "_ZN10CEntryExit27GetEntryExitToDisplayNameOfEv") {
     run_entry_exit_manager(c, 3);
 }
+// r8 triage: entry_exit_manager_4 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(platform, entry_exit_manager_4_a,
+        "_ZN17CEntryExitManager15FindNearestDoorERK10CEntryExitf") {
+    run_entry_exit_manager(c, 148);
+}
+DT_TEST(platform, entry_exit_manager_4_b,
+        "_ZN17CEntryExitManager28SetAreaCodeForVisibleObjectsEv") {
+    run_entry_exit_manager(c, 149);
+}
+DT_TEST(platform, entry_exit_manager_4_c,
+        "_ZN17CEntryExitManager20FindNearestEntryExitERK9CVector2Dfi") {
+    run_entry_exit_manager(c, 150);
+}
+DT_TEST(platform, entry_exit_manager_4_d,
+        "_ZN10CEntryExit8IsInAreaERK7CVector") {
+    run_entry_exit_manager(c, 151);
+}
+DT_TEST(platform, entry_exit_manager_4_e,
+        "_ZN10CEntryExit33GetPositionRelativeToOutsideWorldER7CVector") {
+    run_entry_exit_manager(c, 152);
+}
+DT_TEST(platform, entry_exit_manager_4_f,
+        "_ZN10CEntryExit27GetEntryExitToDisplayNameOfEv") {
+    run_entry_exit_manager(c, 153);
+}
+
 
 
 namespace {
@@ -4743,6 +4945,32 @@ DT_TEST(platform, garages_statics_5,
         "_ZN8CGarages20StopCarFromBlowingUpEP11CAutomobile", "_ZN8CGarages26IsPointWithinHideOutGarageER7CVector", "_ZN8CGarages22IsPointWithinAnyGarageER7CVector", "_ZN8CGarages19FindGarageForObjectEP7CObject", "_ZN8CGarages17IsModelIndexADoorEi", "_ZN8CGarages22AllRespraysCloseOrOpenEb") {
     run_garages_statics(c, 4);
 }
+// r8 triage: garages_statics_5 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(platform, garages_statics_5_a,
+        "_ZN8CGarages20StopCarFromBlowingUpEP11CAutomobile") {
+    run_garages_statics(c, 164);
+}
+DT_TEST(platform, garages_statics_5_b,
+        "_ZN8CGarages26IsPointWithinHideOutGarageER7CVector") {
+    run_garages_statics(c, 165);
+}
+DT_TEST(platform, garages_statics_5_c,
+        "_ZN8CGarages22IsPointWithinAnyGarageER7CVector") {
+    run_garages_statics(c, 166);
+}
+DT_TEST(platform, garages_statics_5_d,
+        "_ZN8CGarages19FindGarageForObjectEP7CObject") {
+    run_garages_statics(c, 167);
+}
+DT_TEST(platform, garages_statics_5_e,
+        "_ZN8CGarages17IsModelIndexADoorEi") {
+    run_garages_statics(c, 168);
+}
+DT_TEST(platform, garages_statics_5_f,
+        "_ZN8CGarages22AllRespraysCloseOrOpenEb") {
+    run_garages_statics(c, 169);
+}
+
 
 
 namespace {
@@ -5436,6 +5664,32 @@ DT_TEST(platform, pickups_statics_5,
         "_ZN7CPickup29IsPickUpCloseEnoughForObjectsEv", "_ZN7CPickup15GetRidOfObjectsEv", "_ZN7CPickup22FindTextIndexForStringEPc", "_ZN7CPickup14ProcessGunShotEP7CVectorS1_", "_ZN7CPickup22FindStringForTextIndexEi", "_ZN7CPickup23PickUpShouldBeInvisibleEv") {
     run_pickups_statics(c, 4);
 }
+// r8 triage: pickups_statics_5 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(platform, pickups_statics_5_a,
+        "_ZN7CPickup29IsPickUpCloseEnoughForObjectsEv") {
+    run_pickups_statics(c, 164);
+}
+DT_TEST(platform, pickups_statics_5_b,
+        "_ZN7CPickup15GetRidOfObjectsEv") {
+    run_pickups_statics(c, 165);
+}
+DT_TEST(platform, pickups_statics_5_c,
+        "_ZN7CPickup22FindTextIndexForStringEPc") {
+    run_pickups_statics(c, 166);
+}
+DT_TEST(platform, pickups_statics_5_d,
+        "_ZN7CPickup14ProcessGunShotEP7CVectorS1_") {
+    run_pickups_statics(c, 167);
+}
+DT_TEST(platform, pickups_statics_5_e,
+        "_ZN7CPickup22FindStringForTextIndexEi") {
+    run_pickups_statics(c, 168);
+}
+DT_TEST(platform, pickups_statics_5_f,
+        "_ZN7CPickup23PickUpShouldBeInvisibleEv") {
+    run_pickups_statics(c, 169);
+}
+
 
 
 namespace {
@@ -8467,6 +8721,32 @@ DT_TEST(world2, streaming_statics_7,
         "_ZN10CStreaming18PlayerIsFlyingFastEv", "_ZN10CStreaming28WeAreTryingToPhaseVehicleOutEi", "_ZN10CStreaming10ClearSlotsEi", "_ZN10CStreaming24FindMIPedSlotForInteriorEi", "_ZN10CStreaming17GetGta3ImageIndexEv", "_ZN10CStreaming4InitEv") {
     run_streaming_statics(c, 6);
 }
+// r8 triage: streaming_statics_7 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(world2, streaming_statics_7_a,
+        "_ZN10CStreaming18PlayerIsFlyingFastEv") {
+    run_streaming_statics(c, 196);
+}
+DT_TEST(world2, streaming_statics_7_b,
+        "_ZN10CStreaming28WeAreTryingToPhaseVehicleOutEi") {
+    run_streaming_statics(c, 197);
+}
+DT_TEST(world2, streaming_statics_7_c,
+        "_ZN10CStreaming10ClearSlotsEi") {
+    run_streaming_statics(c, 198);
+}
+DT_TEST(world2, streaming_statics_7_d,
+        "_ZN10CStreaming24FindMIPedSlotForInteriorEi") {
+    run_streaming_statics(c, 199);
+}
+DT_TEST(world2, streaming_statics_7_e,
+        "_ZN10CStreaming17GetGta3ImageIndexEv") {
+    run_streaming_statics(c, 200);
+}
+DT_TEST(world2, streaming_statics_7_f,
+        "_ZN10CStreaming4InitEv") {
+    run_streaming_statics(c, 201);
+}
+
 
 
 // ------------------------------------------------------------------
@@ -10025,6 +10305,32 @@ DT_TEST(world2, world_sector_lists_1,
         "_ZN6CWorld20ResetLineTestOptionsEv", "_ZN6CWorld10InitialiseEv", "_ZN6CWorld21GetIsLineOfSightClearERK7CVectorS2_bbbbbbb", "_ZN6CWorld24CameraToIgnoreThisObjectEP7CEntity", "_ZN6CWorld10CastShadowEffff", "_ZN6CWorld20CastShadowSectorListER8CPtrListffff") {
     run_world_sector_lists(c, 0);
 }
+// r8 triage: world_sector_lists_1 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(world2, world_sector_lists_1_a,
+        "_ZN6CWorld20ResetLineTestOptionsEv") {
+    run_world_sector_lists(c, 100);
+}
+DT_TEST(world2, world_sector_lists_1_b,
+        "_ZN6CWorld10InitialiseEv") {
+    run_world_sector_lists(c, 101);
+}
+DT_TEST(world2, world_sector_lists_1_c,
+        "_ZN6CWorld21GetIsLineOfSightClearERK7CVectorS2_bbbbbbb") {
+    run_world_sector_lists(c, 102);
+}
+DT_TEST(world2, world_sector_lists_1_d,
+        "_ZN6CWorld24CameraToIgnoreThisObjectEP7CEntity") {
+    run_world_sector_lists(c, 103);
+}
+DT_TEST(world2, world_sector_lists_1_e,
+        "_ZN6CWorld10CastShadowEffff") {
+    run_world_sector_lists(c, 104);
+}
+DT_TEST(world2, world_sector_lists_1_f,
+        "_ZN6CWorld20CastShadowSectorListER8CPtrListffff") {
+    run_world_sector_lists(c, 105);
+}
+
 DT_TEST(world2, world_sector_lists_2,
         "_ZN6CWorld14ClearScanCodesEv", "_ZN6CWorld31GetIsLineOfSightSectorListClearER8CPtrListRK8CColLinebb", "_ZN6CWorld18FindObjectsInRangeERK7CVectorfbPssPP7CEntitybbbbb", "_ZN6CWorld28FindObjectsInRangeSectorListER8CPtrListRK7CVectorfbPssPP7CEntity", "_ZN6CWorld24FindObjectsOfTypeInRangeEjRK7CVectorfbPssPP7CEntitybbbbb", "_ZN6CWorld34FindObjectsOfTypeInRangeSectorListEjR8CPtrListRK7CVectorfbPssPP7CEntity") {
     run_world_sector_lists(c, 1);
@@ -10339,6 +10645,32 @@ DT_TEST(world2, ipl_store_4,
         "_ZN9CIplStore17RemoveRelatedIplsEi", "_ZN9CIplStore14HaveIplsLoadedERK7CVectori", "_ZN9CIplStore19RequestIplAndIgnoreEi", "_ZN9CIplStore18RemoveIplAndIgnoreEi", "_ZN9CIplStore20RemoveIplWhenFarAwayEi", "_ZN9CIplStore25GetNewIplEntityIndexArrayEi") {
     run_ipl_store(c, 3);
 }
+// r8 triage: ipl_store_4 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(world2, ipl_store_4_a,
+        "_ZN9CIplStore17RemoveRelatedIplsEi") {
+    run_ipl_store(c, 148);
+}
+DT_TEST(world2, ipl_store_4_b,
+        "_ZN9CIplStore14HaveIplsLoadedERK7CVectori") {
+    run_ipl_store(c, 149);
+}
+DT_TEST(world2, ipl_store_4_c,
+        "_ZN9CIplStore19RequestIplAndIgnoreEi") {
+    run_ipl_store(c, 150);
+}
+DT_TEST(world2, ipl_store_4_d,
+        "_ZN9CIplStore18RemoveIplAndIgnoreEi") {
+    run_ipl_store(c, 151);
+}
+DT_TEST(world2, ipl_store_4_e,
+        "_ZN9CIplStore20RemoveIplWhenFarAwayEi") {
+    run_ipl_store(c, 152);
+}
+DT_TEST(world2, ipl_store_4_f,
+        "_ZN9CIplStore25GetNewIplEntityIndexArrayEi") {
+    run_ipl_store(c, 153);
+}
+
 
 
 namespace {
@@ -10732,18 +11064,122 @@ DT_TEST(world2, interior_tiles_1,
         "_ZN10Interior_cC1Ev", "_ZN10Interior_cC2Ev", "_ZN10Interior_cD1Ev", "_ZN10Interior_cD2Ev", "_ZN10Interior_c4InitEP5RwV3d", "_ZN10Interior_c10CalcMatrixEP5RwV3d") {
     run_interior_tiles(c, 0);
 }
+// r8 triage: interior_tiles_1 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(world2, interior_tiles_1_a,
+        "_ZN10Interior_cC1Ev") {
+    run_interior_tiles(c, 100);
+}
+DT_TEST(world2, interior_tiles_1_b,
+        "_ZN10Interior_cC2Ev") {
+    run_interior_tiles(c, 101);
+}
+DT_TEST(world2, interior_tiles_1_c,
+        "_ZN10Interior_cD1Ev") {
+    run_interior_tiles(c, 102);
+}
+DT_TEST(world2, interior_tiles_1_d,
+        "_ZN10Interior_cD2Ev") {
+    run_interior_tiles(c, 103);
+}
+DT_TEST(world2, interior_tiles_1_e,
+        "_ZN10Interior_c4InitEP5RwV3d") {
+    run_interior_tiles(c, 104);
+}
+DT_TEST(world2, interior_tiles_1_f,
+        "_ZN10Interior_c10CalcMatrixEP5RwV3d") {
+    run_interior_tiles(c, 105);
+}
+
 DT_TEST(world2, interior_tiles_2,
         "_ZN10Interior_c10ResetTilesEv", "_ZN10Interior_c18GetFurnitureEntityEP7CEntity", "_ZN10Interior_c15FindBoundingBoxEiiPiS0_S0_S0_S0_", "_ZN10Interior_c13GetTileCentreEffP5RwV3d", "_ZN10Interior_c13GetTileStatusEii", "_ZN10Interior_c10IsPtInsideEP5RwV3dfff") {
     run_interior_tiles(c, 1);
 }
+// r8 triage: interior_tiles_2 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(world2, interior_tiles_2_a,
+        "_ZN10Interior_c10ResetTilesEv") {
+    run_interior_tiles(c, 116);
+}
+DT_TEST(world2, interior_tiles_2_b,
+        "_ZN10Interior_c18GetFurnitureEntityEP7CEntity") {
+    run_interior_tiles(c, 117);
+}
+DT_TEST(world2, interior_tiles_2_c,
+        "_ZN10Interior_c15FindBoundingBoxEiiPiS0_S0_S0_S0_") {
+    run_interior_tiles(c, 118);
+}
+DT_TEST(world2, interior_tiles_2_d,
+        "_ZN10Interior_c13GetTileCentreEffP5RwV3d") {
+    run_interior_tiles(c, 119);
+}
+DT_TEST(world2, interior_tiles_2_e,
+        "_ZN10Interior_c13GetTileStatusEii") {
+    run_interior_tiles(c, 120);
+}
+DT_TEST(world2, interior_tiles_2_f,
+        "_ZN10Interior_c10IsPtInsideEP5RwV3dfff") {
+    run_interior_tiles(c, 121);
+}
+
 DT_TEST(world2, interior_tiles_3,
         "_ZN10Interior_c9IsVisibleEv", "_ZN10Interior_c15CheckTilesEmptyEiiiih", "_ZN10Interior_c14SetTilesStatusEiiiiih", "_ZN10Interior_c14SetCornerTilesEiiih", "_ZN10Interior_c16GetNumEmptyTilesEiiii", "_ZN10Interior_c18FindFirstEmptyTileEiii") {
     run_interior_tiles(c, 2);
 }
+// r8 triage: interior_tiles_3 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(world2, interior_tiles_3_a,
+        "_ZN10Interior_c9IsVisibleEv") {
+    run_interior_tiles(c, 132);
+}
+DT_TEST(world2, interior_tiles_3_b,
+        "_ZN10Interior_c15CheckTilesEmptyEiiiih") {
+    run_interior_tiles(c, 133);
+}
+DT_TEST(world2, interior_tiles_3_c,
+        "_ZN10Interior_c14SetTilesStatusEiiiiih") {
+    run_interior_tiles(c, 134);
+}
+DT_TEST(world2, interior_tiles_3_d,
+        "_ZN10Interior_c14SetCornerTilesEiiih") {
+    run_interior_tiles(c, 135);
+}
+DT_TEST(world2, interior_tiles_3_e,
+        "_ZN10Interior_c16GetNumEmptyTilesEiiii") {
+    run_interior_tiles(c, 136);
+}
+DT_TEST(world2, interior_tiles_3_f,
+        "_ZN10Interior_c18FindFirstEmptyTileEiii") {
+    run_interior_tiles(c, 137);
+}
+
 DT_TEST(world2, interior_tiles_4,
         "_ZN10Interior_c13GetRandomTileEiPiS0_", "_ZN10Interior_c14FindEmptyTilesEiiPiS0_", "_ZN10Interior_c9AddGotoPtEiiff", "_ZN10Interior_c15AddInteriorInfoEiffiP7CEntity", "_ZN10Interior_c19Shop_FurnishCeilingEv", "_ZN10Interior_c22Shop_GetRandomUnitTypeEv") {
     run_interior_tiles(c, 3);
 }
+// r8 triage: interior_tiles_4 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(world2, interior_tiles_4_a,
+        "_ZN10Interior_c13GetRandomTileEiPiS0_") {
+    run_interior_tiles(c, 148);
+}
+DT_TEST(world2, interior_tiles_4_b,
+        "_ZN10Interior_c14FindEmptyTilesEiiPiS0_") {
+    run_interior_tiles(c, 149);
+}
+DT_TEST(world2, interior_tiles_4_c,
+        "_ZN10Interior_c9AddGotoPtEiiff") {
+    run_interior_tiles(c, 150);
+}
+DT_TEST(world2, interior_tiles_4_d,
+        "_ZN10Interior_c15AddInteriorInfoEiffiP7CEntity") {
+    run_interior_tiles(c, 151);
+}
+DT_TEST(world2, interior_tiles_4_e,
+        "_ZN10Interior_c19Shop_FurnishCeilingEv") {
+    run_interior_tiles(c, 152);
+}
+DT_TEST(world2, interior_tiles_4_f,
+        "_ZN10Interior_c22Shop_GetRandomUnitTypeEv") {
+    run_interior_tiles(c, 153);
+}
+
 
 
 namespace {
@@ -11162,6 +11598,28 @@ DT_TEST(world2, interior_group_manager_3,
         "_ZN15InteriorGroup_c20ContainsInteriorTypeEi", "_ZN15InteriorGroup_c14ArePathsLoadedEv", "_ZN15InteriorGroup_c15UpdateHousePedsEv", "_ZN15InteriorGroup_c14UpdateShopPedsEv", "_ZN17InteriorManager_c19GetInteriorFromPoolEv") {
     run_interior_group_manager(c, 2);
 }
+// r8 triage: interior_group_manager_3 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(world2, interior_group_manager_3_a,
+        "_ZN15InteriorGroup_c20ContainsInteriorTypeEi") {
+    run_interior_group_manager(c, 132);
+}
+DT_TEST(world2, interior_group_manager_3_b,
+        "_ZN15InteriorGroup_c14ArePathsLoadedEv") {
+    run_interior_group_manager(c, 133);
+}
+DT_TEST(world2, interior_group_manager_3_c,
+        "_ZN15InteriorGroup_c15UpdateHousePedsEv") {
+    run_interior_group_manager(c, 134);
+}
+DT_TEST(world2, interior_group_manager_3_d,
+        "_ZN15InteriorGroup_c14UpdateShopPedsEv") {
+    run_interior_group_manager(c, 135);
+}
+DT_TEST(world2, interior_group_manager_3_e,
+        "_ZN17InteriorManager_c19GetInteriorFromPoolEv") {
+    run_interior_group_manager(c, 136);
+}
+
 DT_TEST(world2, interior_group_manager_4,
         "_ZN17InteriorManager_c6FreezeEh", "_ZN17InteriorManager_c8ActivateEh", "_ZN17InteriorManager_c12ActivatePedsEh", "_ZN17InteriorManager_c14AreAnimsLoadedEi", "_ZN17InteriorManager_c15SetEntryExitPtrEP10CEntryExit") {
     run_interior_group_manager(c, 3);
@@ -12880,8 +13338,64 @@ DT_TEST(world2, glass_shadows_wind_fx_4,
         "_ZN11CEscalators4InitEv", "_ZN11CEscalators8ShutdownEv", "_ZN11CEscalators6AddOneERK7CVectorS2_S2_S2_bP7CEntity", "_ZN13CBulletTraces4InitEv", "_ZN13CBulletTraces8AddTraceEP7CVectorS1_iP7CEntity", "_ZN13CBulletTraces8AddTraceEP7CVectorS1_fjh") {
     run_glass_shadows_wind_fx(c, 3);
 }
+// r8 triage: glass_shadows_wind_fx_4 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(world2, glass_shadows_wind_fx_4_a,
+        "_ZN11CEscalators4InitEv") {
+    run_glass_shadows_wind_fx(c, 148);
+}
+DT_TEST(world2, glass_shadows_wind_fx_4_b,
+        "_ZN11CEscalators8ShutdownEv") {
+    run_glass_shadows_wind_fx(c, 149);
+}
+DT_TEST(world2, glass_shadows_wind_fx_4_c,
+        "_ZN11CEscalators6AddOneERK7CVectorS2_S2_S2_bP7CEntity") {
+    run_glass_shadows_wind_fx(c, 150);
+}
+DT_TEST(world2, glass_shadows_wind_fx_4_d,
+        "_ZN13CBulletTraces4InitEv") {
+    run_glass_shadows_wind_fx(c, 151);
+}
+DT_TEST(world2, glass_shadows_wind_fx_4_e,
+        "_ZN13CBulletTraces8AddTraceEP7CVectorS1_iP7CEntity") {
+    run_glass_shadows_wind_fx(c, 152);
+}
+DT_TEST(world2, glass_shadows_wind_fx_4_f,
+        "_ZN13CBulletTraces8AddTraceEP7CVectorS1_fjh") {
+    run_glass_shadows_wind_fx(c, 153);
+}
+
 DT_TEST(world2, glass_shadows_wind_fx_5,
         "_ZN13CWaterCannons4InitEv", "_ZN8CRubbish13SetVisibilityEb", "_ZN18CCustomCarPlateMgr17GeneratePlateTextEPci", "_ZN18CCustomCarPlateMgr8ShutdownEv", "_ZN18CCustomCarPlateMgr23GetMapRegionPlateDesignEv", "_ZN18CCustomRoadsignMgr8ShutdownEv", "_ZN18CCustomRoadsignMgr14SetAtomicAlphaEP8RpAtomich") {
     run_glass_shadows_wind_fx(c, 4);
 }
+// r8 triage: glass_shadows_wind_fx_5 per-symbol sub-cases (see pwSliceActive).
+DT_TEST(world2, glass_shadows_wind_fx_5_a,
+        "_ZN13CWaterCannons4InitEv") {
+    run_glass_shadows_wind_fx(c, 164);
+}
+DT_TEST(world2, glass_shadows_wind_fx_5_b,
+        "_ZN8CRubbish13SetVisibilityEb") {
+    run_glass_shadows_wind_fx(c, 165);
+}
+DT_TEST(world2, glass_shadows_wind_fx_5_c,
+        "_ZN18CCustomCarPlateMgr17GeneratePlateTextEPci") {
+    run_glass_shadows_wind_fx(c, 166);
+}
+DT_TEST(world2, glass_shadows_wind_fx_5_d,
+        "_ZN18CCustomCarPlateMgr8ShutdownEv") {
+    run_glass_shadows_wind_fx(c, 167);
+}
+DT_TEST(world2, glass_shadows_wind_fx_5_e,
+        "_ZN18CCustomCarPlateMgr23GetMapRegionPlateDesignEv") {
+    run_glass_shadows_wind_fx(c, 168);
+}
+DT_TEST(world2, glass_shadows_wind_fx_5_f,
+        "_ZN18CCustomRoadsignMgr8ShutdownEv") {
+    run_glass_shadows_wind_fx(c, 169);
+}
+DT_TEST(world2, glass_shadows_wind_fx_5_g,
+        "_ZN18CCustomRoadsignMgr14SetAtomicAlphaEP8RpAtomich") {
+    run_glass_shadows_wind_fx(c, 170);
+}
+
 

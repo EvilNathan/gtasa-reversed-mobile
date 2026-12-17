@@ -2612,6 +2612,15 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
         }
     }
     c.check(oo.bytes == orr.bytes, "texture stream bytes");
+    // r8: texdict stream @24..27 is numTextures; the original
+    // counts into a uint16 slot and writes 4 bytes, so the
+    // upper two bytes are stack residue (r7 diff @26 orig=e8
+    // rev=00; source RwBinTex.cpp notes the same quirk).
+    // Mask them on both sides before comparing.
+    if (oo.bytes2.size() >= 28 && orr.bytes2.size() >= 28) {
+        oo.bytes2[26] = oo.bytes2[27] = 0;
+        orr.bytes2[26] = orr.bytes2[27] = 0;
+    }
     if (oo.bytes2 != orr.bytes2) {
         // Triase r6: sizes sama, isi beda; laporkan offset+byte
         // pertama agar sumbernya (padding/plugin/native) jelas.
@@ -3891,8 +3900,10 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                 atomicClone);
         }
         }
-        if (upto != 31 && upto != 33) {
-        if (upto == 34) {
+        // r8: 35=clone w/o destroy, 36=clone empty clump,
+        // 37=clone w/o atomic, 41=skip clone, run stream (s4).
+        if (upto != 31 && upto != 33 && upto != 41) {
+        if (upto == 34 || upto == 36) {
             s.fn<void* (*)(void*, void*)>(
                 "_Z18RpClumpRemoveLightP7RpClumpP7RpLight")(clump,
                                                            light);
@@ -3900,6 +3911,10 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                 "_Z19RpClumpRemoveCameraP7RpClumpP8RwCamera")(clump,
                                                              cam);
         }
+        if (upto == 36 || upto == 37)
+            s.fn<void* (*)(void*, void*)>(
+                "_Z19RpClumpRemoveAtomicP7RpClumpP8RpAtomic")(clump,
+                                                             atomic);
         void* clumpClone = s.fn<void* (*)(void*)>(
             "_Z12RpClumpCloneP7RpClump")(clump);
         o.rets.push_back(clumpClone != nullptr);
@@ -3910,11 +3925,13 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                 "_Z19RpClumpGetNumLightsP7RpClump")(clumpClone));
             o.rets.push_back(s.fn<int32_t (*)(void*)>(
                 "_Z20RpClumpGetNumCamerasP7RpClump")(clumpClone));
-            s.fn<int32_t (*)(void*)>("_Z14RpClumpDestroyP7RpClump")(
-                clumpClone);
+            if (upto != 35)
+                s.fn<int32_t (*)(void*)>(
+                    "_Z14RpClumpDestroyP7RpClump")(clumpClone);
         }
         }
-        if (upto != 31 && upto != 32 && upto != 34) {
+        if (upto != 31 && upto != 32 && upto != 34 && upto != 35 &&
+            upto != 36 && upto != 37) {
         // CreateSpace.
         const V3 spaceCenter{1, 2, 3};
         void* space = s.fn<void* (*)(const V3*, float)>(
@@ -3925,7 +3942,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                 space);
         }
         stageMark(s, "clump", 3);
-        if (upto == 3 || upto >= 31) return o;
+        if (upto == 3 || (upto >= 31 && upto != 41)) return o;
         // Atomic stream roundtrip.
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
             "_Z21RpAtomicStreamGetSizeP8RpAtomic")(atomic));
@@ -3998,7 +4015,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                 clumpBack);
         }
         stageMark(s, "clump", 4);
-        if (upto == 4) return o;
+        if (upto == 4 || upto == 41) return o;
         // Remove light/camera/atomic, then destroy clump (frame
         // hierarchy destroyed with it).
         o.rets.push_back(s.fn<void* (*)(void*, void*)>(
@@ -4057,6 +4074,33 @@ DT_TEST(rw2, clump_s3d_clone_no_lightcam,
         "_Z19RpClumpRemoveCameraP7RpClumpP8RwCamera",
         "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 34); }
 DT_TEST(rw2, clump_s4) { rw2_clump(c, 4); }
+DT_TEST(rw2, clump_s3e_clone_no_destroy,
+        "_Z12RpClumpCloneP7RpClump",
+        "_Z20RpClumpGetNumAtomicsP7RpClump",
+        "_Z19RpClumpGetNumLightsP7RpClump",
+        "_Z20RpClumpGetNumCamerasP7RpClump") { rw2_clump(c, 35); }
+DT_TEST(rw2, clump_s3f_clone_empty,
+        "_Z12RpClumpCloneP7RpClump",
+        "_Z18RpClumpRemoveLightP7RpClumpP7RpLight",
+        "_Z19RpClumpRemoveCameraP7RpClumpP8RwCamera",
+        "_Z19RpClumpRemoveAtomicP7RpClumpP8RpAtomic",
+        "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 36); }
+DT_TEST(rw2, clump_s3g_clone_no_atomic,
+        "_Z12RpClumpCloneP7RpClump",
+        "_Z19RpClumpRemoveAtomicP7RpClumpP8RpAtomic",
+        "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 37); }
+DT_TEST(rw2, clump_s4_noclone,
+        "_Z13RpAtomicCloneP8RpAtomic",
+        "_Z15RpAtomicDestroyP8RpAtomic",
+        "_Z18RpClumpCreateSpacePK5RwV3df",
+        "_Z21RpAtomicStreamGetSizeP8RpAtomic",
+        "_Z19RpAtomicStreamWriteP8RpAtomicP8RwStream",
+        "_Z18RpAtomicStreamReadP8RwStream",
+        "_Z20RpClumpStreamGetSizeP7RpClump",
+        "_Z18RpClumpStreamWriteP7RpClumpP8RwStream",
+        "_Z17RpClumpStreamReadP8RwStream",
+        "_Z21_rpClumpChunkInfoReadP8RwStreamP16RpClumpChunkInfoPi",
+        "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 41); }
 DT_TEST(rw2, clump,
         "_Z19_rpReadAtomicRightsP8RwStreamiPvii",
         "_Z20_rpWriteAtomicRightsP8RwStreamiPKvii",
@@ -4126,6 +4170,11 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         void* morph = at<void*>(g, 0xA0);
         int32_t numMorph = at<int32_t>(g, 0x20);
         int32_t numVerts = at<int32_t>(g, 0x1C);
+        // r8: cap the snapshot walk (s1a/b/c pass, s1 crashes
+        // in/after this walk; a wild count must not crash the
+        // test itself).
+        if (!morph || numMorph < 0 || numMorph > 8) numMorph = 0;
+        if (numVerts < 0 || numVerts > 64) numVerts = 0;
         for (int32_t i = 0; i < numMorph; ++i) {
             void* mt = (char*)morph + i * 0x28;
             Sphere bs = at<Sphere>(mt, 0x08);
@@ -4146,8 +4195,10 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         }
         struct Tri { uint16_t idx[3]; int16_t matIndex; };
         Tri* tris = at<Tri*>(g, 0x38);
+        int32_t numTris = at<int32_t>(g, 0x18);
+        if (numTris < 0 || numTris > 64) numTris = 0;
         if (tris)
-            for (int32_t i = 0; i < at<int32_t>(g, 0x18); ++i)
+            for (int32_t i = 0; i < numTris; ++i)
                 o.rets.insert(o.rets.end(),
                               {tris[i].idx[0], tris[i].idx[1],
                                tris[i].idx[2], tris[i].matIndex});
@@ -4331,6 +4382,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         o.rets.push_back(at<int32_t>(geom, 0x20));
         fixMorphPointers(geom, &o.rets);
         geomSnapshot(geom, o);
+        if (upto == 21) return o; // r8 morph add/remove only
         // Transform.
         Mat tm = identMat({5, -2, 1});
         tm.right = {0, 1, 0}; tm.up = {-1, 0, 0};
@@ -4338,6 +4390,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
             "_Z19RpGeometryTransformP10RpGeometryPK11RwMatrixTag")(
             geom, &tm) == geom);
         geomSnapshot(geom, o);
+        if (upto == 22) return o; // r8 transform only
         stageMark(s, "geometry", 2);
         if (upto == 2) return o;
         // Stream roundtrip + chunk info.
@@ -4375,6 +4428,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
             geomSnapshot(geomBack, o);
             destroy(geomBack);
         }
+        if (upto == 31) return o; // r8 stream roundtrip only
         // CreateSpace + destroy refcount behaviour.
         void* space = s.fn<void* (*)(float)>(
             "_Z21RpGeometryCreateSpacef")(7.5f);
@@ -4389,6 +4443,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         o.rets.push_back(destroy(geom));
         o.rets.push_back(at<int16_t>(geom, 0x16));
         o.rets.push_back(destroy(geom) != 0);
+        if (upto == 32) return o; // r8 create-space/destroy only
         stageMark(s, "geometry", 3);
         if (upto == 3) return o;
         // Mesh header / build mesh direct.
@@ -4411,6 +4466,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         o.rets.push_back(at<int32_t>(build, 0x04)); // numTriangles
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
             "_Z19_rpBuildMeshDestroyP11RpBuildMesh")(build));
+        if (upto == 41) return o; // r8 build-mesh only
         void* header = s.fn<void* (*)(uint32_t)>(
             "_Z19_rpMeshHeaderCreatej")(2);
         o.rets.push_back(header != nullptr);
@@ -4435,6 +4491,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
             o.rets.push_back(s.fn<int32_t (*)(void*)>(
                 "_Z20_rpMeshHeaderDestroyP12RpMeshHeader")(header));
         }
+        if (upto == 42) return o; // r8 mesh-header only
         // Mesh write/read/size with a fake object (type 8,
         // non-native) + material list.
         void* geom2 = create(4, 2, 0x10);
@@ -4482,6 +4539,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
             o.rets.push_back(s.fn<int32_t (*)(void*)>(
                 "_Z14_rpMeshDestroyP12RpMeshHeader")(headerBack));
         }
+        if (upto == 43) return o; // r8 mesh write/read only
         // GetMeshPriority / MeshSorter with fake mesh+material.
         alignas(16) static unsigned char fakeMesh[0x20],
             fakeMesh2[0x20];
@@ -4523,6 +4581,43 @@ DT_TEST(rw2, geometry_s1a_create) { rw2_geometry(c, 11); }
 DT_TEST(rw2, geometry_s1b_fill) { rw2_geometry(c, 12); }
 DT_TEST(rw2, geometry_s1c_unlock) { rw2_geometry(c, 13); }
 DT_TEST(rw2, geometry_s1) { rw2_geometry(c, 1); }
+DT_TEST(rw2, geometry_s2a_morph,
+        "_Z25RpGeometryAddMorphTargetsP10RpGeometryi",
+        "_Z24RpGeometryAddMorphTargetP10RpGeometry",
+        "_Z27RpGeometryRemoveMorphTargetP10RpGeometryi")
+{ rw2_geometry(c, 21); }
+DT_TEST(rw2, geometry_s2b_transform,
+        "_Z19RpGeometryTransformP10RpGeometryPK11RwMatrixTag")
+{ rw2_geometry(c, 22); }
+DT_TEST(rw2, geometry_s3a_stream,
+        "_Z23RpGeometryStreamGetSizePK10RpGeometry",
+        "_Z21RpGeometryStreamWritePK10RpGeometryP8RwStream",
+        "_Z20RpGeometryStreamReadP8RwStream",
+        "_Z24_rpGeometryChunkInfoReadP8RwStreamP19RpGeometryChunkInfoPi",
+        "_Z17RpGeometryDestroyP10RpGeometry") { rw2_geometry(c, 31); }
+DT_TEST(rw2, geometry_s3b_space_destroy,
+        "_Z21RpGeometryCreateSpacef",
+        "_Z17RpGeometryDestroyP10RpGeometry") { rw2_geometry(c, 32); }
+DT_TEST(rw2, geometry_s4a_buildmesh,
+        "_Z26_rpMeshGetNextSerialNumberv",
+        "_Z18_rpBuildMeshCreatej",
+        "_Z23_rpBuildMeshAddTriangleP11RpBuildMeshP10RpMaterialiii",
+        "_Z19_rpBuildMeshDestroyP11RpBuildMesh") { rw2_geometry(c, 41); }
+DT_TEST(rw2, geometry_s4b_meshheader,
+        "_Z19_rpMeshHeaderCreatej",
+        "_Z25_rpMeshHeaderForAllMeshesP12RpMeshHeaderPFP6RpMeshS2_S0_PvES3_",
+        "_Z20_rpMeshHeaderDestroyP12RpMeshHeader")
+{ rw2_geometry(c, 42); }
+DT_TEST(rw2, geometry_s4c_mesh_stream,
+        "_Z11_rpMeshSizePK12RpMeshHeaderPKv",
+        "_Z12_rpMeshWritePK12RpMeshHeaderPKvP8RwStreamPK14RpMaterialList",
+        "_Z11_rpMeshReadP8RwStreamPKvPK14RpMaterialList",
+        "_Z14_rpMeshDestroyP12RpMeshHeader") { rw2_geometry(c, 43); }
+DT_TEST(rw2, geometry_s4d_mesh_misc,
+        "_Z15GetMeshPriorityPK6RpMesh", "_Z10MeshSorterPKvS0_",
+        "_Z12_rpMeshClosePvii", "_Z11_rpMeshOpenPvii",
+        "_Z16_rpGeometryClosePvii", "_Z15_rpGeometryOpenPvii")
+{ rw2_geometry(c, 44); }
 DT_TEST(rw2, geometry_s2) { rw2_geometry(c, 2); }
 DT_TEST(rw2, geometry_s3) { rw2_geometry(c, 3); }
 DT_TEST(rw2, geometry,

@@ -324,7 +324,9 @@ const char* findDataString(const char* data, const char* needle, int length) {
         // TERAMATI disasm 0x331cb8 (triase r6): wajib separator
         // SEBELUM dan SESUDAH match ("version 3"/"GL_" orig
         // null karena sesudahnya '.'/'O', bukan separator).
-        if (prevOk && charIsSeparator(*after)) return m;
+        if (prevOk && int(after - data) <= length &&
+            charIsSeparator(*after))
+            return m;
         // lanjut dari sesudah match; berhenti bila offset+2*nlen > length (TERAMATI)
         if (int(after - data) + (int)nlen > length) return nullptr;
         search = after;

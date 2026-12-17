@@ -1406,6 +1406,33 @@ void case_handler_upto(dt::Ctx& c, int upto, int from = 0) {
         using RegFn = void (*)(const void*, const void*, int, bool);
         RegFn oreg, rreg;
         if (!c.pair("_ZN13CEventHandler12RegisterKillEPK4CPedPK7CEntity11eWeaponTypeb", oreg, rreg)) return;
+        // r7 handler_5b crash: non-player paths fall through to
+        // CDarkel::RegisterKillNotByPlayer, whose IsInPlayerGroup
+        // dereferences FindPlayerPed(-1)->m_pPlayerData (+0x540)
+        // unchecked; with no player seeded that is a null deref
+        // on both sides. Seed Players[0] with a dummy player
+        // ped + zeroed player data (group 0) on both sides.
+        {
+            alignas(16) static unsigned char player[0x1000];
+            alignas(16) static unsigned char playerData[0x100];
+            makeDummy(player, 3);
+            zero(playerData, sizeof playerData);
+            at<void*>(player, 0x540) = playerData;
+            for (int side = 0; side < 2; ++side) {
+                void** players = side
+                    ? c.rev<void**>("_ZN6CWorld7PlayersE")
+                    : c.orig<void**>("_ZN6CWorld7PlayersE");
+                int32_t* focus = side
+                    ? c.rev<int32_t*>("_ZN6CWorld13PlayerInFocusE")
+                    : c.orig<int32_t*>("_ZN6CWorld13PlayerInFocusE");
+                int32_t* active = side
+                    ? c.rev<int32_t*>("_ZN10CGameLogic13ActivePlayersE")
+                    : c.orig<int32_t*>("_ZN10CGameLogic13ActivePlayersE");
+                if (players) players[0] = player;
+                if (focus) *focus = 0;
+                if (active) *active = 0;
+            }
+        }
         oreg(nullptr, d.type3, 25, false);
         rreg(nullptr, d.type3, 25, false);
         oreg(d.ped, d.type3, 25, true);   // non-player inflictor

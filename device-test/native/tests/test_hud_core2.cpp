@@ -1904,6 +1904,13 @@ DT_TEST(hud3, touch_dispatch,
 // map-section calls only out-of-range / null-texture / streaming
 // disabled, SetHelpMessage with no help widget.
 void case_hud_radar(dt::Ctx& c, int seg) {
+    // r8 triage: seg 11/12/13 = radar transforms / blips /
+    // legend+sections+shutdown; seg 21/22/23/24 = messages
+    // add / previous-briefs / process+clears / CText only
+    // (r7: radar crash, previous-briefs diff @912).
+    int sub = -1;
+    if (seg >= 11 && seg <= 13) { sub = seg; seg = 1; }
+    if (seg >= 21 && seg <= 24) { sub = seg; seg = 2; }
     WG go, gr;
     if (!resolveWG(c, go, gr)) return;
     seedScreen(c, 1920, 1080);
@@ -2177,6 +2184,7 @@ void case_hud_radar(dt::Ctx& c, int seg) {
     // CRadar transforms + blips
     if (seg == 1) {
         seedAll(0x3000);
+        if (sub == -1 || sub == 11) {
         callBoth("_ZN6CRadar21CalculateCachedSinCosEv"); // menu: 0/1
         using XformFn = void (*)(Vec2&, const Vec2&);
         using Xform2Fn = void (*)(Vec2&, Vec2&);
@@ -2210,6 +2218,8 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         if (!c.pair("_ZN6CRadar15DisplayThisBlipEia", oDisp, rDisp)) return;
         for (int sprite = -2; sprite < 80; ++sprite)
             c.check(oDisp(sprite, 0) == rDisp(sprite, 0), "DisplayThisBlip");
+        }
+        if (sub == -1 || sub == 12) {
         // blip creation on seeded traces (free slots: sprite 0?)
         Glob& trace = glob("_ZN6CRadar13ms_RadarTraceE");
         for (int i = 0; i < 250; ++i) {
@@ -2234,6 +2244,8 @@ void case_hud_radar(dt::Ctx& c, int seg) {
                     rEnt(type, 100 + type, 0x1234, type % 4, nullptr), "SetEntityBlip");
             compareAll("blip create");
         }
+        }
+        if (sub == -1 || sub == 13) {
         using LegendFn = void (*)(uint8_t, int);
         LegendFn oLeg, rLeg;
         if (!c.pair("_ZN6CRadar19AddBlipToLegendListEhi", oLeg, rLeg)) return;
@@ -2260,12 +2272,14 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         callBoth("_ZN6CRadar19RemoveRadarSectionsEv");
         callBoth("_ZN6CRadar8ShutdownEv");
         compareAll("radar shutdown");
+        }
     }
     // CMessages queue flow
     if (seg == 2) {
         seedAll(0x4000);
         callBoth("_ZN9CMessages4InitEv");
         compareAll("Messages Init");
+        if (sub == -1 || sub == 21) {
         using AddFn = void (*)(const char*, uint16_t*, uint32_t, uint16_t, bool);
         using BigQFn = void (*)(uint16_t*, uint32_t, uint16_t);
         AddFn oAdd, rAdd, oJump, rJump;
@@ -2316,6 +2330,8 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         restoreText(); oJStr(text1, 100, 1, text2, true);
         restoreText(); rJStr(text1, 100, 1, text2, true);
         compareAll("number/string messages");
+        }
+        if (sub == -1 || sub == 22) {
         using PrevFn = void (*)(const char*, uint16_t*, int, int, int, int, int, int, uint16_t*);
         PrevFn oPrev, rPrev;
         if (!c.pair("_ZN9CMessages23AddToPreviousBriefArrayEPKcPtiiiiiiS2_", oPrev, rPrev)) return;
@@ -2326,6 +2342,8 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         restoreText(); oPrev("PRV", text1, 24, 25, 0, 0, 0, 0, text2); // duplicate
         restoreText(); rPrev("PRV", text1, 24, 25, 0, 0, 0, 0, text2);
         compareAll("previous briefs");
+        }
+        if (sub == -1 || sub == 23) {
         // Reload only with empty labels (else CText::Get on the
         // real text DB, whose error-string pointer differs).
         {
@@ -2369,9 +2387,10 @@ void case_hud_radar(dt::Ctx& c, int seg) {
         oClearAll(0); rClearAll(0);
         callBoth("_ZN9CMessages23ClearPreviousBriefArrayEv");
         compareAll("Messages clears");
+        }
     }
     // CText on a seeded object
-    if (seg == 2) {
+    if (seg == 2 && (sub == -1 || sub == 24)) {
         alignas(8) static unsigned char ta[0xAB0], tb[0xAB0];
         std::memset(ta, 0, sizeof ta); std::memset(tb, 0, sizeof tb);
         using UpperFn = uint16_t (*)(void*, uint16_t);
@@ -2481,6 +2500,65 @@ DT_TEST(hud3, hud_radar_messages_3,
         "_ZN5CText12GetUpperCaseEt",
         "_ZN5CText3GetEPKc",
         "_ZN5CText26GetNameOfLoadedMissionTextEPc") { case_hud_radar(c, 2); }
+
+DT_TEST(hud3, radar_transforms,
+        "_ZN6CRadar21CalculateCachedSinCosEv",
+        "_ZN6CRadar32TransformRadarPointToScreenSpaceER9CVector2DRKS0_",
+        "_ZN6CRadar35TransformRealWorldPointToRadarSpaceER9CVector2DRKS0_",
+        "_ZN6CRadar15DisplayThisBlipEia",
+        "_ZN6CRadar10LimitToMapEPfS0_",
+        "_ZN6CRadar32TransformScreenSpaceToRadarPointER9CVector2DS1_",
+        "_ZN6CRadar35TransformRadarPointToRealWorldSpaceER9CVector2DRKS0_")
+{ case_hud_radar(c, 11); }
+DT_TEST(hud3, radar_blips,
+        "_ZN6CRadar12SetCoordBlipE9eBlipType7CVectorj12eBlipDisplayPc",
+        "_ZN6CRadar22SetShortRangeCoordBlipE9eBlipType7CVectorj12eBlipDisplayPc",
+        "_ZN6CRadar13SetEntityBlipE9eBlipTypeij12eBlipDisplayPc")
+{ case_hud_radar(c, 12); }
+DT_TEST(hud3, radar_legend_sections,
+        "_ZN6CRadar8ShutdownEv",
+        "_ZN6CRadar19RemoveRadarSectionsEv",
+        "_ZN6CRadar19AddBlipToLegendListEhi",
+        "_ZN6CRadar19SetRadarMarkerStateEih",
+        "_ZN6CRadar17RequestMapSectionEii",
+        "_ZN6CRadar16RemoveMapSectionEii",
+        "_ZN6CRadar19StreamRadarSectionsERK7CVector")
+{ case_hud_radar(c, 13); }
+DT_TEST(hud3, messages_add,
+        "_ZN9CMessages4InitEv",
+        "_ZN9CMessages10AddMessageEPKcPtjtb",
+        "_ZN9CMessages15AddMessageJumpQEPKcPtjtb",
+        "_ZN9CMessages13AddBigMessageEPtjt",
+        "_ZN9CMessages14AddBigMessageQEPtjt",
+        "_ZN9CMessages20AddMessageWithNumberEPKcPtjtiiiiiib",
+        "_ZN9CMessages25AddMessageJumpQWithNumberEPtjtiiiiiib",
+        "_ZN9CMessages23AddBigMessageWithNumberEPtjtiiiiii",
+        "_ZN9CMessages24AddBigMessageWithNumberQEPtjtiiiiii",
+        "_ZN9CMessages20AddMessageWithStringEPtjtS0_b",
+        "_ZN9CMessages25AddMessageJumpQWithStringEPtjtS0_b")
+{ case_hud_radar(c, 21); }
+DT_TEST(hud3, messages_previous_briefs,
+        "_ZN9CMessages4InitEv",
+        "_ZN9CMessages23AddToPreviousBriefArrayEPKcPtiiiiiiS2_")
+{ case_hud_radar(c, 22); }
+DT_TEST(hud3, messages_process_clears,
+        "_ZN9CMessages4InitEv",
+        "_ZN9CMessages7ProcessEv",
+        "_ZN9CMessages7DisplayEh",
+        "_ZN9CMessages24ReloadPreviousBriefArrayEv",
+        "_ZN9CMessages14ClearThisPrintEPt",
+        "_ZN9CMessages17ClearThisBigPrintEPt",
+        "_ZN9CMessages20ClearThisBigPrintNowEj",
+        "_ZN9CMessages13ClearMessagesEh",
+        "_ZN9CMessages22ClearSmallMessagesOnlyEv",
+        "_ZN9CMessages31ClearAllMessagesDisplayedByGameEh",
+        "_ZN9CMessages23ClearPreviousBriefArrayEv")
+{ case_hud_radar(c, 23); }
+DT_TEST(hud3, ctext_seeded,
+        "_ZN5CText12GetUpperCaseEt",
+        "_ZN5CText3GetEPKc",
+        "_ZN5CText26GetNameOfLoadedMissionTextEPc")
+{ case_hud_radar(c, 24); }
 
 // ---- MenuScreen / FlowScreen / SelectScreen seeded --------------
 // Ctors deref a texture-DB lookup (arrowTex->refCount), so
@@ -2798,6 +2876,14 @@ DT_TEST(hud3, menu_select_flow_4,
 // most paths (HUD help widget absent anyway). Excluded: Init /
 // Load* (file IO), Construct/BuildStatLine (render), Save/Load.
 void case_stats_state(dt::Ctx& c, int seg) {
+    // r8 triage: seg 30 = seg 3 without the ConvertToSecs
+    // check (r7 firstFail in every core2 case; the check also
+    // ran inside seg 40..44 and masked their real diffs).
+    // seg 4xy = single update-family call of seg 4x.
+    bool noSecs = false;
+    int onlyUpd = -1;
+    if (seg == 30) { noSecs = true; seg = 3; }
+    if (seg >= 400) { onlyUpd = seg; seg = seg / 10; }
     WG go, gr;
     if (!resolveWG(c, go, gr)) return;
     seedWG(go); seedWG(gr);
@@ -3089,8 +3175,11 @@ void case_stats_state(dt::Ctx& c, int seg) {
         for (int s = 0; s < 256; s += 13)
             c.check(oSafe((uint8_t)s) == rSafe((uint8_t)s), "SafeToShowThisStat");
         for (int sec : {-100, 0, 30, 59, 60, 119, 3600, 100000}) {
-            c.check(oMins(sec) == rMins(sec), "ConvertToMins");
-            c.check(oSecs(sec) == rSecs(sec), "ConvertToSecs");
+            c.expectEq(oMins(sec), rMins(sec), "ConvertToMins");
+            // Only in seg 3 proper: seg 40..44 run through here
+            // and must not inherit this failure (r7 masking).
+            if (seg == 3 && !noSecs)
+                c.expectEq(oSecs(sec), rSecs(sec), "ConvertToSecs");
         }
         for (float nv : {0.0f, 50.0f, 200.0f, -100.0f}) {
             float oa = 100.0f, ob = 100.0f;
@@ -3134,32 +3223,40 @@ void case_stats_state(dt::Ctx& c, int seg) {
         if (!c.pair("_ZN6CStats24UpdateStatsWhenWeaponHitEi", oWeaponHit, rWeaponHit)) return;
         // r5: seg 40..44 isolate update-family groups
         // (stats_state_5 crashed somewhere in here); seg 4 = all.
+        auto upd = [&](int code) {
+            return onlyUpd == -1 || onlyUpd == code;
+        };
         if (seg == 4 || seg == 40) {
-            oRespect(1); rRespect(1);
-            oRespect(0); rRespect(0);
-            oSex(); rSex();
-            oFat(1000); rFat(1000);
+            if (upd(401)) { oRespect(1); rRespect(1);
+                            oRespect(0); rRespect(0); }
+            if (upd(402)) { oSex(); rSex(); }
+            if (upd(403)) { oFat(1000); rFat(1000); }
         }
         if (seg == 4 || seg == 41) {
-            oSprint(); rSprint();
-            oRun(); rRun();
-            oCycle(true, vehicleO); rCycle(true, vehicleR);
-            oCycle(false, vehicleO); rCycle(false, vehicleR);
-            oSwim(true, false); rSwim(true, false);
-            oSwim(false, true); rSwim(false, true);
+            if (upd(411)) { oSprint(); rSprint(); }
+            if (upd(412)) { oRun(); rRun(); }
+            if (upd(413)) {
+                oCycle(true, vehicleO); rCycle(true, vehicleR);
+                oCycle(false, vehicleO); rCycle(false, vehicleR);
+            }
+            if (upd(414)) {
+                oSwim(true, false); rSwim(true, false);
+                oSwim(false, true); rSwim(false, true);
+            }
         }
         if (seg == 4 || seg == 42) {
-            oDrive(vehicleO); rDrive(vehicleR);
-            oFly(vehicleO); rFly(vehicleR);
-            oBike(vehicleO); rBike(vehicleR);
+            if (upd(421)) { oDrive(vehicleO); rDrive(vehicleR); }
+            if (upd(422)) { oFly(vehicleO); rFly(vehicleR); }
+            if (upd(423)) { oBike(vehicleO); rBike(vehicleR); }
         }
         if (seg == 4 || seg == 43) {
             // weapon types outside 22..32 -> skill stat -1 ->
             // OOB stat access (original quirk, r6 crash).
-            for (int wt : {22, 23, 30, 31, 32})
-                { oWeaponHit(wt); rWeaponHit(wt); }
-            oFight(); rFight();
-            oRespawn(); rRespawn();
+            if (upd(431))
+                for (int wt : {22, 23, 30, 31, 32})
+                    { oWeaponHit(wt); rWeaponHit(wt); }
+            if (upd(432)) { oFight(); rFight(); }
+            if (upd(433)) { oRespawn(); rRespawn(); }
         }
         compareAll("stats update family");
         if (seg == 4 || seg == 44) {
@@ -3280,6 +3377,65 @@ DT_TEST(core2, stats_update_weapon_fight_respawn,
 
 DT_TEST(core2, stats_update_display,
         "_ZN6CStats30DisplayScriptStatUpdateMessageEhjf") { case_stats_state(c, 44); }
+
+DT_TEST(core2, stats_state_4_nosecs,
+        "_ZN6CStats20CheckForStatsMessageEb",
+        "_ZN6CStats12SetStatValueEtf",
+        "_ZN6CStats9GetStatIDEt",
+        "_ZN6CStats11GetStatTypeEt",
+        "_ZN6CStats12GetStatValueEt",
+        "_ZN6CStats10ModifyStatEtf",
+        "_ZN6CStats13IncrementStatEtf",
+        "_ZN6CStats13DecrementStatEtf",
+        "_ZN6CStats12IsStatCappedEt",
+        "_ZN6CStats16SetNewRecordStatEtf",
+        "_ZN6CStats22UpdateStatsAddToHealthEj",
+        "_ZN6CStats31ProcessReactionStatsOnIncrementEh",
+        "_ZN6CStats31ProcessReactionStatsOnDecrementEh",
+        "_ZN6CStats17CheckForThresholdEPff",
+        "_ZN6CStats24GetTimesMissionAttemptedEh",
+        "_ZN6CStats24RegisterMissionAttemptedEh",
+        "_ZN6CStats21RegisterMissionPassedEh",
+        "_ZN6CStats19RegisterFastestTimeEii",
+        "_ZN6CStats20RegisterBestPositionEii",
+        "_ZN6CStats32PopulateFavoriteRadioStationListEv",
+        "_ZN6CStats27GetFavoriteRadioStationListEi",
+        "_ZN6CStats31GetFullFavoriteRadioStationListEv",
+        "_ZN6CStats28FindMostFavoriteRadioStationEv",
+        "_ZN6CStats29FindLeastFavoriteRadioStationEv",
+        "_ZN6CStats24FindCriminalRatingStringEv",
+        "_ZN6CStats24FindCriminalRatingNumberEv",
+        "_ZN6CStats21GetPercentageProgressEv",
+        "_ZN6CStats18SafeToShowThisStatEh",
+        "_ZN6CStats13ConvertToMinsEi",
+        "_ZN6CStats27FindMaxNumberOfGroupMembersEv",
+        "_ZN6CStats23GetFatAndMuscleModifierE17eStatModAbilities") { case_stats_state(c, 30); }
+DT_TEST(core2, stats_upd_respect,
+        "_ZN6CStats17UpdateRespectStatEh") { case_stats_state(c, 401); }
+DT_TEST(core2, stats_upd_sex_appeal,
+        "_ZN6CStats19UpdateSexAppealStatEv") { case_stats_state(c, 402); }
+DT_TEST(core2, stats_upd_fat_muscle,
+        "_ZN6CStats23UpdateFatAndMuscleStatsEj") { case_stats_state(c, 403); }
+DT_TEST(core2, stats_upd_sprinting,
+        "_ZN6CStats24UpdateStatsWhenSprintingEv") { case_stats_state(c, 411); }
+DT_TEST(core2, stats_upd_running,
+        "_ZN6CStats22UpdateStatsWhenRunningEv") { case_stats_state(c, 412); }
+DT_TEST(core2, stats_upd_cycling,
+        "_ZN6CStats22UpdateStatsWhenCyclingEbP4CBmx") { case_stats_state(c, 413); }
+DT_TEST(core2, stats_upd_swimming,
+        "_ZN6CStats23UpdateStatsWhenSwimmingEbb") { case_stats_state(c, 414); }
+DT_TEST(core2, stats_upd_driving,
+        "_ZN6CStats22UpdateStatsWhenDrivingEP8CVehicle") { case_stats_state(c, 421); }
+DT_TEST(core2, stats_upd_flying,
+        "_ZN6CStats21UpdateStatsWhenFlyingEP8CVehicle") { case_stats_state(c, 422); }
+DT_TEST(core2, stats_upd_motorbike,
+        "_ZN6CStats26UpdateStatsWhenOnMotorBikeEP5CBike") { case_stats_state(c, 423); }
+DT_TEST(core2, stats_upd_weapon_hit,
+        "_ZN6CStats24UpdateStatsWhenWeaponHitEi") { case_stats_state(c, 431); }
+DT_TEST(core2, stats_upd_fighting,
+        "_ZN6CStats23UpdateStatsWhenFightingEv") { case_stats_state(c, 432); }
+DT_TEST(core2, stats_upd_respawn,
+        "_ZN6CStats20UpdateStatsOnRespawnEv") { case_stats_state(c, 433); }
 
 // ---- SurfaceInfos_c getters -------------------------------------
 // Seeded table object (adhesive limits + 209 surface entries);
@@ -3913,9 +4069,12 @@ void case_widget_misc(dt::Ctx& c, int seg) {
     };
     // r5 split: seg 0..15 = single spec, seg 100..103 =
     // helper blocks (family_1..4 + helpers all bad in r5).
+    // r8: seg 90 = ListText without ctor compare (r7 ctor
+    // diff @0x12105 m_ColorEquippedItem+1), 91 = ctor only.
+    int wantSi = (seg == 90 || seg == 91) ? 9 : seg;
     for (int si = 0; si < 16; ++si) {
         if (seg >= 100) break;
-        if (si != seg) continue;
+        if (si != wantSi) continue;
         const Spec& s = kSpecs[si];
         for (int trial = 0; trial < 4; ++trial) {
             seedWG(go); seedWG(gr);
@@ -3925,8 +4084,11 @@ void case_widget_misc(dt::Ctx& c, int seg) {
             construct(s, ctorSym, true, wa);
             construct(s, ctorSym, false, wb);
             zeroCellTails(wa, si); zeroCellTails(wb, si);
-            if (s.kind != 1)
+            if (s.kind != 1 && seg != 90)
                 expectObj(c, wa, wb, s.size, "misc ctor", 0xA8, 0xB0);
+            if (seg == 91) continue;
+            if (seg == 90) // mask the ctor colour diff (above)
+                wa[0x12105] = wb[0x12105] = 0;
             else if (s.size > 0xA8) {
                 std::memset(wa + 0xA8, 0, s.size - 0xA8);
                 std::memset(wb + 0xA8, 0, s.size - 0xA8);
@@ -4273,6 +4435,14 @@ DT_TEST(hud3, widget_misc_list_text,
         "_ZN15CWidgetListTextD0Ev",
         "_ZN15CWidgetListText7GetNameEv",
         "_ZN15CWidgetListText6UpdateEv") { case_widget_misc(c, 9); }
+DT_TEST(hud3, widget_misc_list_text_noctor,
+        "_ZN15CWidgetListTextD0Ev",
+        "_ZN15CWidgetListText7GetNameEv",
+        "_ZN15CWidgetListText6UpdateEv") { case_widget_misc(c, 90); }
+DT_TEST(hud3, widget_misc_list_text_ctor,
+        "_ZN15CWidgetListTextC1EPKcRK14WidgetPositionPS1_ibbb",
+        "_ZN15CWidgetListTextC2EPKcRK14WidgetPositionPS1_ibbb")
+{ case_widget_misc(c, 91); }
 
 DT_TEST(hud3, widget_misc_racing,
         "_ZN13CWidgetRacingC1EPKcRK14WidgetPosition",

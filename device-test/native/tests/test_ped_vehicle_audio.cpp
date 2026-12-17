@@ -341,17 +341,39 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                     if (tex) guard.set(tex, fakeTex);
                 }
             }
-            if (std::strstr(e.mangled, "CDummyPedD") ||
+            const bool isDtorEntry =
+                std::strstr(e.mangled, "CDummyPedD") ||
                 std::strstr(e.mangled, "CCivilianPedD") ||
                 std::strstr(e.mangled, "CMonsterTruckD") ||
-                std::strstr(e.mangled, "CTrailerD")) {
+                std::strstr(e.mangled, "CTrailerD");
+            if (isDtorEntry) {
+                // r7 ped3/vehicle2 dtor crash: the r6 pool seed
+                // never landed -- both pool symbols had a wrong
+                // length prefix (12/16 for 11/15), so the base
+                // dtor chain dereferenced the null pool. The
+                // chain also dispatches virtually (CWorld::Remove
+                // -> CEntity::Remove/GetBoundRect) on the zeroed
+                // object and reads ms_modelInfoPtrs[0]->m_pColModel,
+                // so seed the class vptr and a fake model info.
                 std::memset(poolFlags, 0x80, sizeof poolFlags);
                 unsigned char* pools[2] = {poolO, poolR};
                 unsigned char* objs[2] = {g_objA, g_objB};
                 const char* poolSym =
                     (std::strstr(e.mangled, "PedD"))
-                        ? "_ZN6CPools12ms_pPedPoolE"
-                        : "_ZN6CPools16ms_pVehiclePoolE";
+                        ? "_ZN6CPools11ms_pPedPoolE"
+                        : "_ZN6CPools15ms_pVehiclePoolE";
+                const char* vtSym =
+                    std::strstr(e.mangled, "CCivilianPedD")
+                        ? "_ZTV12CCivilianPed"
+                    : std::strstr(e.mangled, "CMonsterTruckD")
+                        ? "_ZTV13CMonsterTruck"
+                    : std::strstr(e.mangled, "CTrailerD")
+                        ? "_ZTV8CTrailer"
+                        : "_ZTV9CDummyPed";
+                alignas(16) static unsigned char fakeCol[0x100];
+                std::memset(fakeModel, 0, sizeof fakeModel);
+                std::memset(fakeCol, 0, sizeof fakeCol);
+                put<void*>(fakeModel, 0x30, fakeCol); // m_pColModel
                 for (int side = 0; side < 2; ++side) {
                     std::memset(pools[side], 0, 0x20);
                     put<void*>(pools[side], 0x00, objs[side]);
@@ -360,6 +382,13 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                     void** slot = side ? c.rev<void**>(poolSym)
                                        : c.orig<void**>(poolSym);
                     if (slot) guard.set(slot, pools[side]);
+                    char* vt = side ? c.rev<char*>(vtSym)
+                                    : c.orig<char*>(vtSym);
+                    if (vt) put<void*>(objs[side], 0, vt + 0x10);
+                    void** ptrs = side
+                        ? c.rev<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE")
+                        : c.orig<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE");
+                    if (ptrs) guard.set(&ptrs[0], fakeModel);
                 }
             }
             // Argumen pointer/int/float identik; self hanya beda buffer.
@@ -380,6 +409,11 @@ void runEntry(dt::Ctx& c, const Entry& e) {
             invoke(oV, ra, retI, retF, retP);
             std::memcpy(g_arenaAfter, g_arena, kArenaSize);
             std::memcpy(g_arena, g_arenaSnap, kArenaSize);
+            // Rev base dtors read the ORIGINAL pool global (asm
+            // EXT binding), so repoint its storage at the rev
+            // object before the rev call or the pool index is
+            // computed against the orig buffer.
+            if (isDtorEntry) put<void*>(poolO, 0x00, g_objB);
             invoke(rV, rb, retI2, retF2, retP2);
 
             if (e.ret == 'F') {

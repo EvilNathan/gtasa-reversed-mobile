@@ -272,7 +272,9 @@ Self::CTaskComplexLeaveCar(CVehicle* vehicle, int32 targetDoor,
       m_nDoorFlagsSet(0),
       m_nNumGettingInSet(0),
       m_dieAnim(15),
-      m_fDieAnimBlendDelta(0.0f),
+      // 1.0f, not 0: r7 device A/B ctor diff @0x42
+      // (orig byte 0x80 = bits 0x3F800000, rev 0).
+      m_fDieAnimBlendDelta(1.0f),
       m_fDieAnimSpeed(1.0f),
       m_bIsInAir(0) {
     if (m_pTargetVehicle)

@@ -50,8 +50,11 @@ template <typename T> T get(const unsigned char* p, size_t off) {
 }
 
 // Pool arenas (orig/rev separate, identical contents).
-alignas(16) unsigned char g_arenaO[0x10000];
-alignas(16) unsigned char g_arenaR[0x10000];
+// 256KiB: FillEmitterPool (UnloadFxProject) mengalokasikan
+// 1000 FxEmitterPrt_c 0x48+cookie = 72008B > arena lama
+// 64KiB, menimpa global tetangga (r7 fx_w5_meth_8_7 fail).
+alignas(16) unsigned char g_arenaO[0x40000];
+alignas(16) unsigned char g_arenaR[0x40000];
 // Adapter scratch shared by both sides (reset between calls).
 alignas(16) unsigned char g_scratch[0x1000];
 alignas(16) unsigned char g_scratch2[0x1000];
@@ -104,33 +107,67 @@ struct FxGlobals {
     // then takes its error return instead of jumping through
     // an uninitialised stdFunc.
     void setupEngine(dt::Ctx& c) {
-        alignas(16) static unsigned char engine[0x1000];
-        std::memset(engine, 0, sizeof engine);
-        put<void*>(engine, 0x1D0 + 0x10,
-                   reinterpret_cast<void*>(&std::strcpy));
-        put<void*>(engine, 0x1D0 + 0x38,
-                   reinterpret_cast<void*>(
-                       static_cast<char* (*)(char*, int)>(
-                           &std::strchr)));
-        put<void*>(engine, 0x1D0 + 0x50,
-                   reinterpret_cast<void*>(&std::strlen));
-        put<void*>(engine, 0x248,
-                   reinterpret_cast<void*>(&std::malloc));
-        put<void*>(engine, 0x250,
-                   reinterpret_cast<void*>(&std::free));
-        put<void*>(engine, 0x258,
-                   reinterpret_cast<void*>(&std::realloc));
-        put<void*>(engine, 0x260,
-                   reinterpret_cast<void*>(&std::calloc));
-        void** eng = static_cast<void**>(c.origFn("RwEngineInstance"));
-        if (eng) *eng = engine;
-        void** reng = static_cast<void**>(c.revFn("RwEngineInstance"));
-        if (reng) *reng = engine;
+        // Per-sisi (dulu satu blok bersama: module globals
+        // kedua sisi saling menimpa) + modul memory/error/
+        // vector/matrix dibuka seperti pola test_rw2.
+        // Tanpa matrix freelist, RwMatrixCreate/Destroy di
+        // FxManager::Init/Exit, Fx::Exit, CreateFxSystem,
+        // emitter/system Update crash (r7: 17 crash FX).
+        alignas(16) static unsigned char engineO[0x1000];
+        alignas(16) static unsigned char engineR[0x1000];
+        unsigned char* engines[2] = {engineO, engineR};
         using OpenFn = int32_t (*)(void*, int32_t, int32_t);
-        void* o = c.origFn("_Z13_rwVectorOpenPvii");
-        void* r = c.revFn("_Z13_rwVectorOpenPvii");
-        if (o) reinterpret_cast<OpenFn>(o)(engine, 0x288, 0x30);
-        if (r) reinterpret_cast<OpenFn>(r)(engine, 0x288, 0x30);
+        using VoidOpenFn = int32_t (*)();
+        using MemOpenFn = int32_t (*)(const void*);
+        for (int side = 0; side < 2; ++side) {
+            unsigned char* engine = engines[side];
+            std::memset(engine, 0, 0x1000);
+            put<void*>(engine, 0x248,
+                       reinterpret_cast<void*>(&std::malloc));
+            put<void*>(engine, 0x250,
+                       reinterpret_cast<void*>(&std::free));
+            put<void*>(engine, 0x258,
+                       reinterpret_cast<void*>(&std::realloc));
+            put<void*>(engine, 0x260,
+                       reinterpret_cast<void*>(&std::calloc));
+            auto fn = [&](const char* sym) {
+                return side ? c.revFn(sym) : c.origFn(sym);
+            };
+            put<void*>(engine, 0x268,
+                       fn("_Z20_rwFreeListAllocRealP10RwFreeList"));
+            put<void*>(engine, 0x270,
+                       fn("_Z19_rwFreeListFreeRealP10RwFreeListPv"));
+            // dirtyFrameList head self-linked.
+            put<void*>(engine, 0x168, engine + 0x168);
+            put<void*>(engine, 0x170, engine + 0x168);
+            put<int32_t>(engine, 0x284, 0x100000);
+            void** eng = static_cast<void**>(fn("RwEngineInstance"));
+            if (eng) *eng = engine;
+            if (void* f = fn("_Z13_rwMemoryOpenPK17RwMemoryFunctions"))
+                reinterpret_cast<MemOpenFn>(f)(nullptr);
+            struct Mod { const char* sym; int32_t off, size; };
+            for (const Mod& m : {Mod{"_Z12_rwErrorOpenPvii", 0x400, 8},
+                                 Mod{"_Z13_rwVectorOpenPvii", 0x410, 0x30},
+                                 Mod{"_Z13_rwMatrixOpenPvii", 0x440, 0x28}}) {
+                if (void* f = fn(m.sym))
+                    reinterpret_cast<OpenFn>(f)(engine, m.off, m.size);
+            }
+            for (const char* sym : {"_Z13_rwStringOpenv",
+                                    "_Z17_rwFileSystemOpenv",
+                                    "_Z21_rwPluginRegistryOpenv"}) {
+                if (void* f = fn(sym))
+                    reinterpret_cast<VoidOpenFn>(f)();
+            }
+            // String funcs libc sesudah _rwStringOpen.
+            put<void*>(engine, 0x1D0 + 0x10,
+                       reinterpret_cast<void*>(&std::strcpy));
+            put<void*>(engine, 0x1D0 + 0x38,
+                       reinterpret_cast<void*>(
+                           static_cast<char* (*)(char*, int)>(
+                               &std::strchr)));
+            put<void*>(engine, 0x1D0 + 0x50,
+                       reinterpret_cast<void*>(&std::strlen));
+        }
     }
     void setupTxd(dt::Ctx& c) {
         // CTxdPool layout (TxdStore.h): objects +0x00, byteMap
@@ -162,7 +199,7 @@ struct FxGlobals {
             unsigned char* arena = side ? g_arenaR : g_arenaO;
             std::memset(man, 0, 0x118);
             std::memset(fx, 0, 0xA8);
-            std::memset(arena, 0, 0x1000);
+            std::memset(arena, 0, 0x40000);
             put<void*>(man, 0x58, g_windDir);
             put<void*>(man, 0x60, &g_windStrength);
             // Heap temp matrices: Exit RwMatrixDestroys all 8,
@@ -182,7 +219,7 @@ struct FxGlobals {
             map[0] = 0;
             std::memset(objs, 0, 0x40);
             put<void*>(man, 0x100, arena);      // pool m_pMem
-            put<uint32_t>(man, 0x108, 0x10000); // pool m_size
+            put<uint32_t>(man, 0x108, 0x40000); // pool m_size
             put<uint32_t>(man, 0x10C, 0);       // pool m_currByte
         }
     }
@@ -228,9 +265,9 @@ void expectObj(dt::Ctx& c, const unsigned char* o,
         uintptr_t rv = get<uintptr_t>(rb.b, off);
         uintptr_t oa = reinterpret_cast<uintptr_t>(g_arenaO);
         uintptr_t ra = reinterpret_cast<uintptr_t>(g_arenaR);
-        if (ov >= oa && ov < oa + 0x10000)
+        if (ov >= oa && ov < oa + 0x40000)
             put<uintptr_t>(ob.b, off, ov - oa + 0x100000);
-        if (rv >= ra && rv < ra + 0x10000)
+        if (rv >= ra && rv < ra + 0x40000)
             put<uintptr_t>(rb.b, off, rv - ra + 0x100000);
     }
     c.expectMem(ob.b, rb.b, n, what);
@@ -240,7 +277,7 @@ int64_t normRet(const void* p, const unsigned char* obj,
     if (!p) return 0;
     uintptr_t v = reinterpret_cast<uintptr_t>(p);
     uintptr_t a = reinterpret_cast<uintptr_t>(arena);
-    if (v >= a && v < a + 0x10000) return int64_t(v - a) + 0x100000;
+    if (v >= a && v < a + 0x40000) return int64_t(v - a) + 0x100000;
     uintptr_t o = reinterpret_cast<uintptr_t>(obj);
     if (v >= o && v < o + 0x400) return int64_t(v - o) + 0x200000;
     uintptr_t s = reinterpret_cast<uintptr_t>(g_scratch);
@@ -500,10 +537,15 @@ void runMeth(dt::Ctx& c, const MethSym& s) {
                 p2 = g_scratch2 + 0x200;
             }
             if (!std::strcmp(s.sym, "_ZN10FxSystem_c10EnablePrimEih")) {
-                // Heap prim array (4 x 0x20), enabled bytes live.
-                unsigned char* prims = static_cast<unsigned char*>(
-                    std::calloc(4, 0x20));
-                put<void*>(obj, 0x98, prims);
+                // m_fxPrimPtrs = FxPrim_c** (array pointer),
+                // bukan array objek: seeding lama membuat
+                // primPtrs[id]=nullptr lalu Enable menulis
+                // m_enabled di null+0x18 (r7 crash).
+                void** primPtrs = static_cast<void**>(
+                    std::calloc(4, sizeof(void*)));
+                for (int k = 0; k < 4; ++k)
+                    primPtrs[k] = std::calloc(1, 0x20);
+                put<void*>(obj, 0x98, primPtrs);
             }
             if (!std::strcmp(s.sym, "_ZN10FxSystem_c19UpdateBoundingBoxCBEP10Particle_ciPPv")) {
                 // Particle pos at +0x18; data -> FxBox_c in the
@@ -557,6 +599,10 @@ void runMeth(dt::Ctx& c, const MethSym& s) {
                 put<void*>(sys, 0x10, sysBp);
                 put<uint16_t>(sys, 0x76, 1000);
                 put<uint16_t>(sys, 0x78, 1000);
+                // LOD valid: bp nol -> lodFactor 0/0=NaN di
+                // CreateParticles. /64 fixed point.
+                put<uint16_t>(bp, 0x70, 6400);  // lodStart=100
+                put<uint16_t>(bp, 0x72, 12800); // lodEnd=200
                 put<void*>(obj, 0x08, bp);
                 put<void*>(obj, 0x10, sys);
                 obj[0x18] = 1; // m_enabled
@@ -1367,15 +1413,13 @@ DT_TEST(fx_wave5, fx_w5_ctor_20,
         "_ZN16FxInterpInfo32_cD0Ev",
         "_ZN17FxInterpInfo255_cC1Ev",
         "_ZN17FxInterpInfo255_cC2Ev",
-        "_ZN17FxInterpInfo255_cD0Ev",
-        "_ZN11FxManager_cC1Ev") {
+        "_ZN17FxInterpInfo255_cD0Ev") {
     if (!g_glob.init(c)) return;
-    for (int k = 160; k < 168; ++k) runCtor(c, kCtor[k]);
+    for (int k = 160; k < 167; ++k) runCtor(c, kCtor[k]);
     g_glob.restore();
 }
 
 DT_TEST(fx_wave5, fx_w5_ctor_21,
-        "_ZN11FxManager_cC2Ev",
         "_ZN11FxManager_cD1Ev",
         "_ZN11FxManager_cD2Ev",
         "_ZN14FxMemoryPool_cC1Ev",
@@ -1384,7 +1428,7 @@ DT_TEST(fx_wave5, fx_w5_ctor_21,
         "_ZN14FxMemoryPool_cD2Ev",
         "_ZN10FxPrimBP_cC2Ev") {
     if (!g_glob.init(c)) return;
-    for (int k = 168; k < 176; ++k) runCtor(c, kCtor[k]);
+    for (int k = 169; k < 176; ++k) runCtor(c, kCtor[k]);
     g_glob.restore();
 }
 
@@ -1404,13 +1448,42 @@ DT_TEST(fx_wave5, fx_w5_ctor_23,
         "_ZN12FxSystemBP_cC2Ev",
         "_ZN12FxSystemBP_cD1Ev",
         "_ZN12FxSystemBP_cD2Ev",
-        "_ZN10FxSystem_cC1Ev",
-        "_ZN10FxSystem_cC2Ev",
         "_ZN10FxSystem_cD1Ev",
         "_ZN10FxSystem_cD2Ev",
         "_ZN11FxPrtMult_cC1Ev") {
     if (!g_glob.init(c)) return;
-    for (int k = 184; k < 192; ++k) runCtor(c, kCtor[k]);
+    for (int k = 184; k < 192; ++k) {
+        if (k == 187 || k == 188) continue; // FxSystem C1/C2
+        runCtor(c, kCtor[k]);
+    }
+    g_glob.restore();
+}
+
+// r7 isolasi bug ctor sumber (jangan mask):
+// FxManager C1/C2 diff @120 (0x78) =
+// m_frustumInfo.m_boundingSphere.m_lastPlaneRejected:
+// orig meng-nol-kan, rev membiarkan sentinel (union anonim
+// frustum). FxSystem C1/C2 diff @224 (0xE0, di dalam
+// m_FireAudioEntity/ScratchSound m_Position.x): orig 0xc4,
+// rev 0x00.
+DT_TEST(fx_wave5, fx_w5_ctor_fxmanager_c1, "_ZN11FxManager_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    runCtor(c, kCtor[167]);
+    g_glob.restore();
+}
+DT_TEST(fx_wave5, fx_w5_ctor_fxmanager_c2, "_ZN11FxManager_cC2Ev") {
+    if (!g_glob.init(c)) return;
+    runCtor(c, kCtor[168]);
+    g_glob.restore();
+}
+DT_TEST(fx_wave5, fx_w5_ctor_fxsystem_c1, "_ZN10FxSystem_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    runCtor(c, kCtor[187]);
+    g_glob.restore();
+}
+DT_TEST(fx_wave5, fx_w5_ctor_fxsystem_c2, "_ZN10FxSystem_cC2Ev") {
+    if (!g_glob.init(c)) return;
+    runCtor(c, kCtor[188]);
     g_glob.restore();
 }
 

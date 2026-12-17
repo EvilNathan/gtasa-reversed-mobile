@@ -394,7 +394,10 @@ void CCam::Init() {
     CPad* pad = currentPad ? currentPad : CPad::GetPad(0);
     Field<uint32>(pad, 0x134) = CTimer::m_snTimeInMilliseconds;
     Mode = MODE_FOLLOWPED;
-    Front = CVector(0.0f, -1.0f, 0.0f);
+    // TERAMATI 0x4B074C: Front.x=0, qword at +0x16C =
+    // 0xBF80000000000000, i.e. Front=(0,0,-1) (quirk; r7
+    // camera ctor diff @742 orig=00 rev=80 from (0,-1,0)).
+    Front = CVector(0.0f, 0.0f, -1.0f);
     Up = CVector(0.0f, 0.0f, 1.0f);
     m_iDoCollisionChecksOnFrameNum = 1;
     m_iDoCollisionCheckEveryNumOfFrames = 9;

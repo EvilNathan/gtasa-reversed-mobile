@@ -89,8 +89,15 @@ public:
 
 public: // protected in the original (INFERENSI)
     CObject* m_pDoor;       // 0x18
-    CVector m_vecApproach;  // 0x20, first go-to target
-    CVector m_vecThrough;   // 0x2C, through-door target
+    // Unions so the door ctor does not default-initialise
+    // (zero) the vectors: r7 device A/B diff @0x20 showed the
+    // original leaves both untouched in the door form.
+    union {
+        CVector m_vecApproach;  // 0x20, first go-to target
+    };
+    union {
+        CVector m_vecThrough;   // 0x2C, through-door target
+    };
     CTaskTimer m_timer;     // 0x38, 1000 ms
     uint8 m_bHasDoor : 1;        // 0x44 bit0
     uint8 m_bGoingThrough : 1;   // bit1

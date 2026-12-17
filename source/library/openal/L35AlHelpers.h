@@ -141,8 +141,8 @@ static_assert(offsetof(ALCcontext, Device) == 0xa0, "Device");
 using CRITICAL_SECTION = pthread_mutex_t;
 
 // --- Eksternal (chunk lain; stub hanya di tes) ---
-ALCcontext* GetContextRef();
-void ALCcontext_DecRef(ALCcontext* context);
+extern "C" ALCcontext* GetContextRef();
+extern "C" void ALCcontext_DecRef(ALCcontext* context);
 ALenum NewThunkEntry(ALuint* entry);
 ALeffectState* ReverbCreate();
 void EchoDestroy(ALeffectState*);

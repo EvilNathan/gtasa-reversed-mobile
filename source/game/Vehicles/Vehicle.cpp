@@ -2505,14 +2505,14 @@ void CVehicle::RemoveReplacementUpgrade(int32 frameId) {
 
 // 0x6B12A0
 int32 CVehicle::GetSpareHasslePosId() {
-    // TERAMATI 0x6B12A0: types 9..11 AND 2 get 2 positions,
-    // type 0 gets 6, anything else returns -1 immediately.
-    // Raw offsets TERAMATI 0x6B12A0 (type +0x738, hassle byte
-    // +0x6AB); r5 vehicle2_b_5_5 returned 0 where orig gave -1
-    // for the type-0/all-bits-set seed.
+    // TERAMATI 0x6B12A0: types 9..10 AND 2 get 2 positions
+    // (cmp (type-9),2 / b.lo at 0x6B12A8; trailer 11 excluded,
+    // r7 vehicle2_b_5_5 sv=5 orig=-1 rev=0), type 0 gets 6,
+    // anything else returns -1 immediately. Raw offsets
+    // TERAMATI 0x6B12A0 (type +0x738, hassle byte +0x6AB).
     const int32 vehicleType = At<int32>(this, 0x738);
     const uint8 hassleStatus = At<uint8>(this, 0x6AB);
-    int32 positions = (vehicleType >= 9 && vehicleType <= 11) ||
+    int32 positions = (vehicleType >= 9 && vehicleType <= 10) ||
                               vehicleType == 2
                           ? 2
                       : vehicleType == 0 ? 6

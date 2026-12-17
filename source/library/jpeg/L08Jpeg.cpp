@@ -1497,8 +1497,8 @@ void h2v2_fancy_upsample(jpeg_decompress_struct* cinfo,
         for (int v = 0; v < 2; v++) {
             // inrowgroup rows: input_data[inrow-1], [inrow],
             // [inrow+1] are context rows supplied by the caller.
-            JSAMPLE* inptr0 = input_data[inrow + v - 1];
-            JSAMPLE* inptr1 = input_data[inrow + v];
+            JSAMPLE* inptr0 = input_data[inrow + (v ? 1 : -1)];
+            JSAMPLE* inptr1 = input_data[inrow];
             JSAMPLE* outptr = output_data[outrow + v];
             int colsum;
             // First column.

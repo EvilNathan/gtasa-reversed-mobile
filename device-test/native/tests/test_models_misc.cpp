@@ -45,6 +45,7 @@
 // Tidak ada akses /sdcard/GTASA: semua input sintetis.
 #include "../framework.h"
 
+#include <cstdlib>
 #include <cctype>
 #include <initializer_list>
 #include <vector>
@@ -948,6 +949,17 @@ void case_model_info_pool_lookup_upto(dt::Ctx& c, int upto) {
                     putp<int16_t>(elem, 0x4A, -1);
                 if (std::strcmp(sp.store, "_ZL20ms_lodTimeModelStore") == 0)
                     putp<int16_t>(elem, 0x4E, -1);
+                // r7: same for CVehicleModelInfo ctor seeds
+                // m_upgradeModels[18]=-1 (+0x65E, AddVehicleModel
+                // first diff @1630 orig=ff rev=00) and
+                // m_animFileIndex=-1 (+0x6A8); Init() touches
+                // neither.
+                if (std::strcmp(sp.store,
+                                "_ZL20ms_vehicleModelStore") == 0) {
+                    for (int u = 0; u < 18; ++u)
+                        putp<int16_t>(elem, 0x65E + u * 2, -1);
+                    putp<int64_t>(elem, 0x6A8, -1);
+                }
             }
         }
     }
@@ -3318,6 +3330,65 @@ DT_TEST(camera, look_direction,
 // CAMERA: mirror / frustum / derived / sphere visible / interpol
 // ==================================================================
 namespace {
+// r7 mirror_3_1..3 crash: TransformVectors/RwV3dTransformPoints
+// dispatch through RwEngineInstance + vectorModule globals
+// (TERAMATI RwV3dTransformVector 0x28239C); with no engine
+// opened both sides deref a null engine. Fabricate one engine
+// block per side and run each side's own module-open functions
+// on it, as in test_animation's setupRwEngine.
+bool setupRwEngineMirror(dt::Ctx& c) {
+    static bool done = false;
+    if (done) return true;
+    using OpenFn = void* (*)(void*, int32_t, int32_t);
+    using MemOpenFn = int32_t (*)(const void*);
+    void** oEng = static_cast<void**>(c.origFn("RwEngineInstance"));
+    void** rEng = static_cast<void**>(c.revFn("RwEngineInstance"));
+    OpenFn oErr, rErr, oVec, rVec, oMat, rMat;
+    MemOpenFn oMem, rMem;
+    void *oAlloc, *rAlloc, *oFree, *rFree;
+    if (!oEng || !rEng ||
+        !c.pair("_Z12_rwErrorOpenPvii", oErr, rErr) ||
+        !c.pair("_Z13_rwVectorOpenPvii", oVec, rVec) ||
+        !c.pair("_Z13_rwMatrixOpenPvii", oMat, rMat) ||
+        !c.pair("_Z13_rwMemoryOpenPK17RwMemoryFunctions", oMem, rMem) ||
+        !c.pair("_Z20_rwFreeListAllocRealP10RwFreeList", oAlloc, rAlloc) ||
+        !c.pair("_Z19_rwFreeListFreeRealP10RwFreeListPv", oFree, rFree))
+        return false;
+    alignas(16) static unsigned char oBlock[0x800];
+    alignas(16) static unsigned char rBlock[0x800];
+    struct Side {
+        unsigned char* block;
+        void** engine;
+        OpenFn err, vec, mat;
+        MemOpenFn mem;
+        void* alloc;
+        void* freeFn;
+    };
+    const Side sides[] = {
+        {oBlock, oEng, oErr, oVec, oMat, oMem, oAlloc, oFree},
+        {rBlock, rEng, rErr, rVec, rMat, rMem, rAlloc, rFree},
+    };
+    for (const Side& s : sides) {
+        std::memset(s.block, 0, 0x800);
+        putp<void*>(s.block, 0x248,
+                    reinterpret_cast<void*>(&std::malloc));
+        putp<void*>(s.block, 0x250,
+                    reinterpret_cast<void*>(&std::free));
+        putp<void*>(s.block, 0x258,
+                    reinterpret_cast<void*>(&std::realloc));
+        putp<void*>(s.block, 0x260,
+                    reinterpret_cast<void*>(&std::calloc));
+        putp<void*>(s.block, 0x268, s.alloc);
+        putp<void*>(s.block, 0x270, s.freeFn);
+        *s.engine = s.block;
+        s.mem(nullptr);
+        s.err(s.block, 0x400, 0x8);
+        s.vec(s.block, 0x410, 0x30);
+        s.mat(s.block, 0x440, 0x28);
+    }
+    done = true;
+    return true;
+}
 void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto,
                                      int from = 1) {
     TimerGlobals t;
@@ -3396,6 +3467,8 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto,
     // until game init. Seed fake scratch both sides, and
     // give every embedded matrix a valid camMat so
     // segment-only entry does not run on pattern axes.
+    // r7: also fabricate RwEngineInstance (see helper above).
+    if (!setupRwEngineMirror(c)) return;
     {
         alignas(16) static unsigned char workO[0x40], workR[0x40];
         std::memset(workO, 0, sizeof workO);
@@ -3772,6 +3845,13 @@ DT_TEST(entity, placeable_matrix_pool,
 // ==================================================================
 namespace {
 void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
+    // r8 triage: upto 41..47 = single RW/visibility step of
+    // segment 4 (r7 attach_3_3 crash blocks 3_4..8 cumulatively);
+    // upto 50 = everything except segment 4.
+    int onlyRw = -1;
+    bool skipRw = false;
+    if (upto >= 41 && upto <= 47) { onlyRw = upto; upto = 4; }
+    if (upto == 50) { skipRw = true; upto = 10; }
     TimerGlobals t;
     ModelGlobals go, gr;
     if (!resolveTimer(c, t)) return;
@@ -4033,28 +4113,41 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
                             rSector(r.data(), sx, sy) ? 1 : 0,
                             "LivesInThisNonOverlapSector");
     if (upto < 4) return; // split checkpoint (rw/visibility)
+    if (!skipRw) {
     stageMarkModels("entity rw-null/visibility");
     // RW-null paths + visibility (TheCamera original sphere-map for
     // rev entity code; seed both globals identically).
     put<void*>(o, 0x20, nullptr);
     put<void*>(r, 0x20, nullptr);
+    if (onlyRw == -1 || onlyRw == 41) {
     stageMarkModels("entity DetachRw orig");
     oDetachRw(o.data());
     stageMarkModels("entity DetachRw rev");
     rDetachRw(r.data());
+    }
+    if (onlyRw == 41) return;
+    if (onlyRw == -1 || onlyRw == 42) {
     stageMarkModels("entity DeleteRw orig");
     oDeleteRw(o.data());
     stageMarkModels("entity DeleteRw rev");
     rDeleteRw(r.data());
+    }
+    if (onlyRw == 42) return;
+    if (onlyRw == -1 || onlyRw == 43) {
     stageMarkModels("entity UpdateFrame orig");
     oUpdateFrame(o.data());
     stageMarkModels("entity UpdateFrame rev");
     rUpdateFrame(r.data());
+    }
+    if (onlyRw == 43) return;
+    if (onlyRw == -1 || onlyRw == 44) {
     stageMarkModels("entity UpdateAnim orig");
     oUpdateAnim(o.data());
     stageMarkModels("entity UpdateAnim rev");
     rUpdateAnim(r.data());
     bothEnt("RW-null entity paths");
+    }
+    if (onlyRw == 44) return;
     // r6 attach_3_3 crash chain: GetIsOnScreen runs
     // IsSphereVisible over TheCamera; seed a valid camera
     // (own m_cameraMatrix at +0x970 with the test position,
@@ -4074,11 +4167,15 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
         putp<uint8_t>(cam, 0x968, 0);
         putp<float>(cam, 0x96C, 10000.0f);
     }
+    if (onlyRw == -1 || onlyRw == 45) {
     stageMarkModels("entity IsVisible orig");
     int visO = oIsVisible(o.data()) ? 1 : 0;
     stageMarkModels("entity IsVisible rev");
     c.expectEq<int>(visO, rIsVisible(r.data()) ? 1 : 0,
                     "IsVisible RW null");
+    }
+    if (onlyRw == 45) return;
+    if (onlyRw == -1 || onlyRw == 46) {
     stageMarkModels("entity OnScreen near orig");
     int nearO = oOnScreen(o.data()) ? 1 : 0;
     stageMarkModels("entity OnScreen near rev");
@@ -4091,12 +4188,17 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     stageMarkModels("entity OnScreen far rev");
     c.expectEq<int>(farO, rOnScreen(r.data()) ? 1 : 0,
                     "GetIsOnScreen far");
+    }
+    if (onlyRw == 46) return;
+    if (onlyRw == -1 || onlyRw == 47) {
     stageMarkModels("entity SetupBigBuilding orig");
     oSetupBig(o.data());
     stageMarkModels("entity SetupBigBuilding rev");
     rSetupBig(r.data());
     bothEnt("SetupBigBuilding");
     cmp(c, modelO, modelR, "SetupBigBuilding model", {0, 0x30, 0x40});
+    }
+    } // !skipRw
     if (upto < 5) return; // split checkpoint (references)
     stageMarkModels("entity references");
     // References with fake free list.
@@ -4689,6 +4791,70 @@ DT_TEST(entity, entity_physical_attach_8,
         "_ZN9CPhysical20AttachEntityToEntityEP7CEntityP7CVectorP6RtQuat",
         "_ZN9CPhysical25DettachAutoAttachedEntityEv") {
     case_entity_physical_attach_upto(c, 10);
+}
+
+DT_TEST(entity, entity_rw_detach,
+        "_ZN7CEntity18DetachFromRwObjectEv") {
+    case_entity_physical_attach_upto(c, 41);
+}
+DT_TEST(entity, entity_rw_delete,
+        "_ZN7CEntity14DeleteRwObjectEv") {
+    case_entity_physical_attach_upto(c, 42);
+}
+DT_TEST(entity, entity_rw_update_frame,
+        "_ZN7CEntity13UpdateRwFrameEv") {
+    case_entity_physical_attach_upto(c, 43);
+}
+DT_TEST(entity, entity_rw_update_anim,
+        "_ZN7CEntity10UpdateAnimEv") {
+    case_entity_physical_attach_upto(c, 44);
+}
+DT_TEST(entity, entity_rw_is_visible,
+        "_ZN7CEntity9IsVisibleEv") {
+    case_entity_physical_attach_upto(c, 45);
+}
+DT_TEST(entity, entity_rw_on_screen,
+        "_ZN7CEntity13GetIsOnScreenEv") {
+    case_entity_physical_attach_upto(c, 46);
+}
+DT_TEST(entity, entity_rw_setup_big,
+        "_ZN7CEntity16SetupBigBuildingEv") {
+    case_entity_physical_attach_upto(c, 47);
+}
+DT_TEST(entity, entity_physical_attach_norw,
+        "_ZN7CEntity17RegisterReferenceEPPS_",
+        "_ZN7CEntity15PruneReferencesEv",
+        "_ZN7CEntity19CleanUpOldReferenceEPPS_",
+        "_ZN7CEntity17ResolveReferencesEv",
+        "_ZN7CEntity13SetupLightingEv",
+        "_ZN7CEntity14RemoveLightingEb",
+        "_ZN9CPhysicalC1Ev",
+        "_ZN9CPhysicalC2Ev",
+        "_ZNK9CPhysical12GetBoundRectEv",
+        "_ZN9CPhysical21SetDamagedPieceRecordEfP7CEntityR9CColPointf",
+        "_ZN9CPhysical14ApplyMoveSpeedEv",
+        "_ZN9CPhysical14ApplyTurnSpeedEv",
+        "_ZN9CPhysical10ApplySpeedEv",
+        "_ZN9CPhysical21UnsetIsInSafePositionEv",
+        "_ZN9CPhysical13ApplyFrictionEfR9CColPoint",
+        "_ZN9CPhysical12ApplyGravityEv",
+        "_ZN9CPhysical13ApplyFrictionEv",
+        "_ZN9CPhysical18ApplyAirResistanceEv",
+        "_ZN9CPhysical14ProcessControlEv",
+        "_ZN9CPhysical18AddCollisionRecordEP7CEntity",
+        "_ZN9CPhysical20ApplySpringCollisionEfR7CVectorS1_ffRf",
+        "_ZN9CPhysical23ApplySpringCollisionAltEfR7CVectorS1_ffS1_Rf",
+        "_ZN9CPhysical20ApplySpringDampeningEffR7CVectorS1_S1_",
+        "_ZN9CPhysical23ApplySpringDampeningOldEffR7CVectorS1_S1_",
+        "_ZNK9CPhysical18GetLightingFromColEb",
+        "_ZNK9CPhysical16GetLightingTotalEv",
+        "_ZN9CPhysical20AttachEntityToEntityEP7CEntity7CVectorS2_",
+        "_ZN9CPhysical22PositionAttachedEntityEv",
+        "_ZN9CPhysicalD1Ev",
+        "_ZN9CPhysicalD2Ev",
+        "_ZN9CPhysical20AttachEntityToEntityEP7CEntityP7CVectorP6RtQuat",
+        "_ZN9CPhysical25DettachAutoAttachedEntityEv") {
+    case_entity_physical_attach_upto(c, 50);
 }
 
 // ==================================================================

@@ -94,7 +94,12 @@ public: // protected in the original (DWARF)
     bool m_animsReferenced; // 0x24 (bool8)
     bool m_onRHS;           // 0x25 (bool8)
     uint8 m_pad26[2];       // 0x26
-    CVector m_targetPos;    // 0x28
+    // Union so the ctor does not default-initialise (zero)
+    // the vector: r7 device A/B diff @0x28 showed the
+    // original leaves m_targetPos untouched.
+    union {
+        CVector m_targetPos;    // 0x28
+    };
 };
 VALIDATE_SIZE(CTaskGoToVehicleAndLean, 0x38);
 #pragma GCC diagnostic push

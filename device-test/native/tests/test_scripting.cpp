@@ -876,6 +876,11 @@ void case_running_script_params_upto(dt::Ctx& c, int upto, int from = 1) {
     // only) and CollectNext. Unknown operand types are excluded
     // from the random Collect/Store sequences (r5 params_9
     // crash); they stay covered by the directed seg2/seg3 cases.
+    // r7 params_9 crash: array var/size must stay paired --
+    // size<0 reads the index from global byte offset var (64),
+    // size>0 from local var (2); choosing them independently
+    // read locals[64]/global[2] as the index and dereferenced
+    // a wild slot.
     for (int iter = 0; iter < 300; ++iter) {
         seed = Seed();
         seed.locals[2] = c.irand(0, 5);
@@ -893,12 +898,12 @@ void case_running_script_params_upto(dt::Ctx& c, int upto, int from = 1) {
             case 3: OpI8(code, c.irand(-128, 127)); break;
             case 4: OpI16(code, c.irand(-32768, 32767)); break;
             case 5: OpFloatBits(code, static_cast<u32>(c.irand(0, 0x7FFFFFFF))); break;
-            case 6: OpGlobalArr(code, c.irand(0, 400) * 4,
-                                c.irand(0, 1) ? 64 : 2,
-                                c.irand(0, 1) ? -4 : 4); break;
-            default: OpLocalArr(code, c.irand(0, 30),
-                               c.irand(0, 1) ? 64 : 2,
-                               c.irand(0, 1) ? -4 : 4); break;
+            case 6: { bool g = c.irand(0, 1) != 0;
+                      OpGlobalArr(code, c.irand(0, 400) * 4,
+                                  g ? 64 : 2, g ? -4 : 4); } break;
+            default: { bool g = c.irand(0, 1) != 0;
+                       OpLocalArr(code, c.irand(0, 30),
+                                  g ? 64 : 2, g ? -4 : 4); } break;
             }
         }
         runBoth("CollectParameters random",
@@ -916,12 +921,12 @@ void case_running_script_params_upto(dt::Ctx& c, int upto, int from = 1) {
             switch (c.irand(0, 3)) {
             case 0: OpGlobal(code, c.irand(0, 400) * 4); break;
             case 1: OpLocal(code, c.irand(0, 41)); break;
-            case 2: OpGlobalArr(code, c.irand(0, 400) * 4,
-                                c.irand(0, 1) ? 64 : 2,
-                                c.irand(0, 1) ? -4 : 4); break;
-            default: OpLocalArr(code, c.irand(0, 30),
-                               c.irand(0, 1) ? 64 : 2,
-                               c.irand(0, 1) ? -4 : 4); break;
+            case 2: { bool g = c.irand(0, 1) != 0;
+                      OpGlobalArr(code, c.irand(0, 400) * 4,
+                                  g ? 64 : 2, g ? -4 : 4); } break;
+            default: { bool g = c.irand(0, 1) != 0;
+                       OpLocalArr(code, c.irand(0, 30),
+                                  g ? 64 : 2, g ? -4 : 4); } break;
             }
         }
         runBoth("StoreParameters random",
