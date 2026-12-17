@@ -24,9 +24,10 @@
 //
 // Quirks kept (TERAMATI):
 // - Flush and the ctor are byte-identical in the original
-//   (28 bytes each): every int = -1, the bool byte = 0.
-//   Neither touches the pad bytes, so stale pad bytes
-//   survive both construction and Flush.
+//   (28 bytes each): seven ints = -1 (0x00..0x17 and 0x1C),
+//   the bool byte = 0. Neither touches m_iPartnerTask2 at
+//   0x18 or the pad bytes, so stale values there survive
+//   both construction and Flush (device A/B wave15).
 // - The dtor is a bare `ret`: it modifies nothing.
 // - No external calls in any of the three functions.
 //

@@ -133,9 +133,18 @@ void CWidgetHelpText::AddMessageToQueue(uint16* text,
     for (int i = 0; i < 10; i++) {
         if (!CMessages::GetGxtStringLength(
                 m_messages[i].m_GxtString)) {
-            m_messages[i] = QueuedMessage(
-                text, longDisplay ? 9.0f : 5.0f, statID, statRate,
-                statMaxValue, conditionFlag);
+            // In-place (triage r15, A/B diff @206): assigning a
+            // QueuedMessage temporary copied the uninitialised
+            // GxtString tail past the terminator into the queue
+            // slot; the original leaves the destination tail.
+            QueuedMessage& msg = m_messages[i];
+            msg.Clear();
+            CMessages::GxtStringCopy(msg.m_GxtString, text, 400);
+            msg.m_fDisplayPeriod = longDisplay ? 9.0f : 5.0f;
+            msg.m_nStatID = statID;
+            msg.m_fStatRate = statRate;
+            msg.m_fStatMaxValue = statMaxValue;
+            msg.m_nConditionFlag = conditionFlag;
             return;
         }
     }

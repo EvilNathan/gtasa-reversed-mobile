@@ -10,10 +10,12 @@ namespace {
 
 // Shared Flush/ctor body: the two originals are
 // byte-identical (0x6C09F8 vs 0x6C0A14, TERAMATI). The
-// original stores -1 over the eight ints (one 32-bit store
+// original stores -1 over SEVEN ints (one 32-bit store
 // at 0x1C, 64-bit stores covering 0x00..0x17) and a zero
-// byte at 0x20; the pad bytes at 0x21..0x23 are never
-// touched, so they are not written here either.
+// byte at 0x20; m_iPartnerTask2 at 0x18 and the pad bytes
+// at 0x21..0x23 are never touched (TERAMATI device A/B
+// wave15 save_w15_0/save_w15_19: first diff @24 orig=00
+// rev=ff), so they are not written here either.
 void FlushPair(CScriptedEffectPair& pair) {
     pair.m_iEffect1 = -1;
     pair.m_iWaitingTask1 = -1;
@@ -21,7 +23,6 @@ void FlushPair(CScriptedEffectPair& pair) {
     pair.m_iPartnerUseMode1 = -1;
     pair.m_iEffect2 = -1;
     pair.m_iWaitingTask2 = -1;
-    pair.m_iPartnerTask2 = -1;
     pair.m_iPartnerUseMode2 = -1;
     pair.m_bUsePartnerImmediately = false;
 }

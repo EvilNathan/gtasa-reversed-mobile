@@ -6,17 +6,18 @@
 // modified wave5/8/9/10/11/12/13 + platform_world files, read
 // read-only for this count), 1,478 uncovered, all status
 // `reversed`. This file adds direct A/B calls for a coherent
-// slice of the uncovered remainder (432 symbols in 54 cases:
-// OpenAL 88/11, libpng 216/27, libjpeg 56/7, mpg123 72/9):
+// slice of the uncovered remainder (432 symbols, one DT_TEST
+// per entry after 2026-12-18 triage split of the original 54
+// 8-symbol cases: OpenAL 88, libpng 216, libjpeg 56, mpg123 72):
 // OpenAL loopback-device
 // objects (buffers/sources/effects/filters/aux slots/alc query),
 // libpng core+error+colorspace+write/read/push/rtran/image,
 // libjpeg compress/decompress/jinit/memory, and mpg123
-// format/frame/ntom/index/reader/synth. Every case lists at
-// most 8 symbols (harness convention, cf. wave13/14) and every
-// listed symbol is called directly on BOTH sides with freshly
-// seeded per-side state; setup calls use already-covered or
-// other-case symbols and are never listed here.
+// format/frame/ntom/index/reader/synth. Every listed symbol is
+// called directly on BOTH sides with freshly seeded per-side
+// state in its own forked case, so a crash/fail blocks only
+// that symbol; setup calls use already-covered or other-case
+// symbols and are never listed here.
 //
 // Honest exclusions (stay `reversed`, not listed): the 149
 // _GLOBAL__sub_I_* / __cxx_global_array_dtor TU statics, jpeg
@@ -30,17 +31,28 @@
 // composite paths are included only where a memory image works).
 //
 // Strategy notes / risks for triage:
-//  - OpenAL: real loopback device per side (alcLoopbackOpen-
-//    DeviceSOFT + stereo16 44.1k context). If loopback is
-//    unavailable on a side the case fails loudly (null check),
-//    it does not silently degrade to the no-context path.
+//  - OpenAL: orig side uses a real loopback device
+//    (alcLoopbackOpenDeviceSOFT + stereo16 44.1k context). The
+//    rev backend registry (BackendLoopback/alcFunctions/
+//    enumeration) is not defined in reversed source yet, so rev
+//    alcLoopbackOpenDeviceSOFT always returns null (that entry
+//    stays a recorded fail, not hidden); for the other entries
+//    the rev side uses a malloc'd fake loopback device seeded
+//    with InitDeviceDefaults values, linked into rev DeviceList,
+//    with a context created by rev alcCreateContext itself.
+//    alcGetProcAddress/alcGetEnumValue may likewise fail alone
+//    on the stub tables.
 //    Object ids differ per side and are never compared raw;
 //    alGetError is compared after every entry. Rendered PCM is
 //    compared with a small int16 tolerance (mixer rounding),
 //    counted as a near miss when nonzero-but-small.
 //  - libpng: memory IO both sides, custom error/warning fns
 //    capture the message and longjmp to the adapter; error
-//    message text is compared. Compressed chunk payloads
+//    message text is compared. The callbacks receive png_ptr
+//    as first argument (not the user error ptr), so they record
+//    through g_pngCur, set before every create call; the old
+//    adapter cast png_ptr to PngSide* and corrupted both
+//    structs (26/27 png cases crashed in setup). Compressed chunk payloads
 //    (IDAT/zTXt/iTXt/iCCP) are written at compression level 0
 //    (stored blocks) because the reversed zlib delegates to
 //    platform zlib (see test_lib_compress.cpp) and compressed
@@ -53,15 +65,21 @@
 //    input_components == 4). Custom error_exit longjmps to the
 //    adapter and the formatted message is compared. Encoded
 //    bytes are compared exact (same IJG 6b algorithm both
-//    sides; float DCT may differ ~1 ULP, so cases use the
-//    default integer DCT unless noted).
+//    sides). This fork compiles only JDCT_FLOAT: defaults set
+//    JDCT_ISLOW and encode/decode then error 48, so the adapter
+//    pokes dct_method=2 after jpeg_set_defaults and after every
+//    jpeg_read_header, exactly like the game's own
+//    JPegCompressScreen/JPegDecompressToRaster.
 //  - mpg123: fresh handle per entry via mpg123_new (covered
-//    setup), quiet flag on. Synth entries run on a handle whose
-//    output format/buffers are set up through the public API;
+//    setup), quiet flag on. Synth entries explicitly run
+//    INT123_frame_buffers + make_decode_tables +
+//    make_conv16to8_table as setup (a single mpg123_decode may
+//    stop at NEW_FORMAT before allocating them, and
+//    make_decode_tables writes through decwin);
 //    band input is identical doubles, output buffer compared
 //    with the framework float-lane tolerance / int tolerance.
-//  - A crash in one entry fails only its <=8-symbol case
-//    (fork-per-case); split further during triage as usual.
+//  - A crash in one entry fails only its own symbol
+//    (fork-per-case, one entry per case).
 #include "../framework.h"
 
 #include <algorithm>
@@ -71,6 +89,8 @@
 #include <string>
 #include <vector>
 #include <fcntl.h>
+#include <pthread.h>
+#include <string.h> // strdup
 #include <unistd.h>
 
 namespace {
@@ -235,17 +255,98 @@ std::vector<i16> alPcm() {
     return p;
 }
 
-// Open loopback device + context, gen objects, fill buffer 0,
-// queue it on source 0. Returns false (recorded) if loopback is
-// unavailable on this side.
+// Rev fake loopback device. The rev backend registry is not
+// defined in reversed source (BackendLoopback/alcFunctions/
+// enumeration are zero .comm stubs), so rev
+// alcLoopbackOpenDeviceSOFT always returns null; seeding
+// BackendLoopback to fake that entry would hide the bug. For
+// every other entry the rev side instead gets a malloc'd
+// ALCdevice seeded with the InitDeviceDefaults values (L32),
+// linked into rev DeviceList so VerifyDevice passes, and a
+// context created by rev alcCreateContext itself. Layout
+// offsets are L32Alc.h (device 0x16220, Funcs 0x161f8,
+// next 0x16210). alcCloseDevice/alcDestroyContext free the
+// device/context, hence malloc/calloc, never stack/static.
+unsigned char alFakeTrue(void*, const char*) { return 1; }
+unsigned char alFakeReset(void*) { return 1; }
+void alFakeNoop(void*) {}
+unsigned alFakeAvail(void*) { return 0; }
+i64 alFakeLatency(void*) { return 0; }
+
+void* alFakeRevDevice(dt::Ctx& c) {
+    // alc_init creates the LocalContext pthread key and
+    // ThunkInit sizes the thunk array; without them
+    // GetContextRef/NewThunkEntry dereference key 0 / realloc
+    // a zero-size array. Once per process (fork-per-case).
+    static bool inited = false;
+    if (!inited) {
+        inited = true;
+        c.rev<void (*)()>("alc_init")();
+        c.rev<void (*)()>("ThunkInit")();
+    }
+    u8* dev = static_cast<u8*>(std::calloc(1, 0x16220));
+    if (!dev) return nullptr;
+    wr32(dev, 0x00, 1);          // ref (AllocDevice)
+    wr32(dev, 0x04, 1);          // Connected
+    wr32(dev, 0x08, 2);          // Type = Loopback
+    pthread_mutex_init(reinterpret_cast<pthread_mutex_t*>(dev + 0x0C),
+                       nullptr);
+    wrU32(dev, 0x34, 44100);     // Frequency
+    wrU32(dev, 0x38, 1024);      // UpdateSize
+    wrU32(dev, 0x3C, 4);         // NumUpdates
+    wr32(dev, 0x40, kAlcStereoSoft); // FmtChans
+    wr32(dev, 0x44, kAlcFloatSoft);  // FmtType default (InitDeviceDefaults)
+    wrPtr(dev, 0x48, strdup("Loopback")); // DeviceName (freed on DecRef)
+    wrU32(dev, 0x54, 256);       // MaxNoOfSources
+    wrU32(dev, 0x58, 64);        // AuxiliaryEffectSlotMax
+    wrU32(dev, 0x5C, 255);       // NumMonoSources
+    wrU32(dev, 0x60, 1);         // NumStereoSources
+    wrU32(dev, 0x64, 4);         // NumAuxSends
+    wrU32(dev, 0x68 + 0x10, 0x100); // BufferMap.limit
+    wrU32(dev, 0x90 + 0x10, 0x100); // EffectMap.limit
+    wrU32(dev, 0xB8 + 0x10, 0x100); // FilterMap.limit
+    for (int i = 0; i < 9; ++i)
+        wrU32(dev, 0xF8 + 4 * i, 0xFFFFFFFFu); // ChannelOffsets
+    // DefaultSlot: orig loopback allocates slot+effect; rev
+    // alcLoopbackOpenDeviceSOFT shortcut does not. Seed a zeroed
+    // slot (effect type 0) so mixer/default-slot readers see a
+    // non-null slot; it leaks on close (DecRef does not free it
+    // in rev source either), one per forked case.
+    wrPtr(dev, 0x161E8, std::calloc(1, 0x165));
+    static void* funcs[14] = {};
+    funcs[0] = reinterpret_cast<void*>(&alFakeTrue);   // OpenPlayback
+    funcs[1] = reinterpret_cast<void*>(&alFakeNoop);   // ClosePlayback
+    funcs[4] = reinterpret_cast<void*>(&alFakeReset);  // ResetPlayback
+    funcs[6] = reinterpret_cast<void*>(&alFakeNoop);   // StartPlayback
+    funcs[10] = reinterpret_cast<void*>(&alFakeAvail); // AvailableSamples
+    funcs[11] = reinterpret_cast<void*>(&alFakeNoop);  // Lock
+    funcs[12] = reinterpret_cast<void*>(&alFakeNoop);  // Unlock
+    funcs[13] = reinterpret_cast<void*>(&alFakeLatency); // GetLatency
+    wrPtr(dev, 0x161F8, funcs); // Funcs
+    // Link into rev DeviceList (prepend, LinkDevice pattern).
+    void** list = static_cast<void**>(c.revFn("DeviceList"));
+    wrPtr(dev, 0x16210, *list);
+    *list = dev;
+    return dev;
+}
+
+// Open device + context, gen objects, fill buffer 0, queue it
+// on source 0. Orig: real loopback. Rev: fake loopback device
+// (above) + rev alcCreateContext. Returns false (recorded) if
+// either side cannot set up.
 bool alSetup(dt::Ctx& c, AlSide& s, bool rev) {
     s.c = &c;
     s.rev = rev;
     using OpenFn = void* (*)(const char*);
     using CreateFn = void* (*)(void*, const int*);
     using MakeFn = unsigned char (*)(void*);
-    s.dev = s.fn<OpenFn>("alcLoopbackOpenDeviceSOFT")(nullptr);
-    c.check(s.dev != nullptr, "alcLoopbackOpenDeviceSOFT non-null");
+    if (rev) {
+        s.dev = alFakeRevDevice(c);
+        c.check(s.dev != nullptr, "rev fake loopback device");
+    } else {
+        s.dev = s.fn<OpenFn>("alcLoopbackOpenDeviceSOFT")(nullptr);
+        c.check(s.dev != nullptr, "alcLoopbackOpenDeviceSOFT non-null");
+    }
     if (!s.dev) return false;
     const int attrs[] = {kAlcFormatChannels, kAlcStereoSoft,
                          kAlcFormatType,     kAlcShortSoft,
@@ -311,76 +412,130 @@ void alEntry(dt::Ctx& c, F&& body) {
 
 } // namespace
 
-DT_TEST(wave15al, w15_alc_loopback,
-        "alcLoopbackOpenDeviceSOFT", "alcIsRenderFormatSupportedSOFT",
-        "alcCreateContext", "alcMakeContextCurrent",
-        "alcGetCurrentContext", "alcGetContextsDevice",
-        "alcDestroyContext", "alcCloseDevice") {
-    // The fixture itself is the entry: open/create/make-current on
-    // each side, query current+device, then destroy/close.
-    for (int side = 0; side < 2; ++side) {
-        AlSide s;
-        s.c = &c;
-        s.rev = side == 1;
-        using OpenFn = void* (*)(const char*);
-        using CreateFn = void* (*)(void*, const int*);
-        using MakeFn = unsigned char (*)(void*);
-        using QueryFn = void* (*)();
-        using DevFn = void* (*)(void*);
-        using FmtFn = unsigned char (*)(void*, int, int, int);
-        s.dev = s.fn<OpenFn>("alcLoopbackOpenDeviceSOFT")(nullptr);
-        c.check(s.dev != nullptr, "alcLoopbackOpenDeviceSOFT");
-        if (!s.dev) continue;
-        auto fmt = s.fn<FmtFn>("alcIsRenderFormatSupportedSOFT");
-        // Record support matrix; compared across sides below via
-        // re-query on the other side is impossible (device gone),
-        // so store in statics keyed by side.
-        static int support[2][6];
-        support[side][0] = fmt(s.dev, 44100, kAlcStereoSoft, kAlcShortSoft);
-        support[side][1] = fmt(s.dev, 22050, kAlcMonoSoft, kAlcShortSoft);
-        support[side][2] = fmt(s.dev, 48000, kAlcStereoSoft, kAlcFloatSoft);
-        support[side][3] = fmt(s.dev, 0, kAlcStereoSoft, kAlcShortSoft);
-        support[side][4] = fmt(s.dev, 44100, 0x7777, kAlcShortSoft);
-        support[side][5] = fmt(nullptr, 44100, kAlcStereoSoft, kAlcShortSoft);
-        if (side == 1)
-            for (int i = 0; i < 6; ++i)
-                c.expectEq(support[0][i], support[1][i],
-                           "alcIsRenderFormatSupportedSOFT");
-        const int attrs[] = {kAlcFormatChannels, kAlcStereoSoft,
-                             kAlcFormatType,     kAlcShortSoft,
-                             kAlcFrequency,      44100,
-                             0};
-        s.ctx = s.fn<CreateFn>("alcCreateContext")(s.dev, attrs);
-        c.check(s.ctx != nullptr, "alcCreateContext");
-        if (!s.ctx) {
-            s.fn<unsigned char (*)(void*)>("alcCloseDevice")(s.dev);
-            continue;
+void body_w15_alc_loopback(dt::Ctx& c, int entry) {
+    using OpenFn = void* (*)(const char*);
+    using CreateFn = void* (*)(void*, const int*);
+    using MakeFn = unsigned char (*)(void*);
+    using QueryFn = void* (*)();
+    using DevFn = void* (*)(void*);
+    using FmtFn = unsigned char (*)(void*, int, int, int);
+    const int attrs[] = {kAlcFormatChannels, kAlcStereoSoft,
+                         kAlcFormatType,     kAlcShortSoft,
+                         kAlcFrequency,      44100,
+                         0};
+    if (entry == 0) {
+        // Claimed open itself: orig loopback works; rev returns
+        // null because the backend registry is not defined in
+        // reversed source. Recorded fail on rev, not hidden by
+        // seeding BackendLoopback.
+        for (int side = 0; side < 2; ++side) {
+            AlSide s;
+            s.c = &c;
+            s.rev = side == 1;
+            s.dev = s.fn<OpenFn>("alcLoopbackOpenDeviceSOFT")(nullptr);
+            c.check(s.dev != nullptr, "alcLoopbackOpenDeviceSOFT");
+            if (s.dev)
+                s.fn<unsigned char (*)(void*)>("alcCloseDevice")(s.dev);
         }
-        c.check(s.fn<MakeFn>("alcMakeContextCurrent")(s.ctx) != 0,
-                "alcMakeContextCurrent true");
-        c.check(s.fn<QueryFn>("alcGetCurrentContext")() == s.ctx,
-                "alcGetCurrentContext is ours");
-        c.check(s.fn<DevFn>("alcGetContextsDevice")(s.ctx) == s.dev,
-                "alcGetContextsDevice is ours");
-        c.check(s.fn<DevFn>("alcGetContextsDevice")(nullptr) == nullptr,
-                "alcGetContextsDevice null");
-        c.check(s.fn<MakeFn>("alcMakeContextCurrent")(nullptr) != 0,
-                "alcMakeContextCurrent null true");
-        c.check(s.fn<QueryFn>("alcGetCurrentContext")() == nullptr,
-                "alcGetCurrentContext null after clear");
-        s.fn<void (*)(void*)>("alcDestroyContext")(s.ctx);
-        s.fn<void (*)(void*)>("alcDestroyContext")(nullptr);
-        c.check(s.fn<unsigned char (*)(void*)>("alcCloseDevice")(s.dev) != 0,
-                "alcCloseDevice true");
-        c.check(s.fn<unsigned char (*)(void*)>("alcCloseDevice")(nullptr) == 0,
-                "alcCloseDevice null false");
+        return;
     }
+    // Other entries: orig real loopback vs rev fake loopback
+    // device (see alFakeRevDevice), context by each side's own
+    // alcCreateContext. No gen objects: destroy/close entries
+    // must not leave teardown double-freeing.
+    AlSide o, r;
+    o.c = &c; o.rev = false;
+    r.c = &c; r.rev = true;
+    o.dev = o.fn<OpenFn>("alcLoopbackOpenDeviceSOFT")(nullptr);
+    c.check(o.dev != nullptr, "orig loopback non-null");
+    r.dev = alFakeRevDevice(c);
+    c.check(r.dev != nullptr, "rev fake loopback non-null");
+    if (!o.dev || !r.dev) { alTeardown(o); alTeardown(r); return; }
+    if (entry == 1) {
+        int support[2][6];
+        AlSide* sides[2] = {&o, &r};
+        for (int side = 0; side < 2; ++side) {
+            AlSide& s = *sides[side];
+            auto fmt = s.fn<FmtFn>("alcIsRenderFormatSupportedSOFT");
+            support[side][0] = fmt(s.dev, 44100, kAlcStereoSoft, kAlcShortSoft);
+            support[side][1] = fmt(s.dev, 22050, kAlcMonoSoft, kAlcShortSoft);
+            support[side][2] = fmt(s.dev, 48000, kAlcStereoSoft, kAlcFloatSoft);
+            support[side][3] = fmt(s.dev, 0, kAlcStereoSoft, kAlcShortSoft);
+            support[side][4] = fmt(s.dev, 44100, 0x7777, kAlcShortSoft);
+            support[side][5] = fmt(nullptr, 44100, kAlcStereoSoft, kAlcShortSoft);
+        }
+        for (int i = 0; i < 6; ++i)
+            c.expectEq(support[0][i], support[1][i],
+                       "alcIsRenderFormatSupportedSOFT");
+        alTeardown(o); alTeardown(r);
+        return;
+    }
+    o.ctx = o.fn<CreateFn>("alcCreateContext")(o.dev, attrs);
+    r.ctx = r.fn<CreateFn>("alcCreateContext")(r.dev, attrs);
+    if (entry == 2) {
+        c.check(o.ctx != nullptr, "orig alcCreateContext");
+        c.check(r.ctx != nullptr, "rev alcCreateContext");
+        alTeardown(o); alTeardown(r);
+        return;
+    }
+    if (!o.ctx || !r.ctx) {
+        c.check(false, "alcCreateContext setup");
+        alTeardown(o); alTeardown(r);
+        return;
+    }
+    AlSide* sides[2] = {&o, &r};
+    for (int side = 0; side < 2; ++side) {
+        AlSide& s = *sides[side];
+        switch (entry) {
+        case 3:
+            c.check(s.fn<MakeFn>("alcMakeContextCurrent")(s.ctx) != 0,
+                    "alcMakeContextCurrent true");
+            c.check(s.fn<MakeFn>("alcMakeContextCurrent")(nullptr) != 0,
+                    "alcMakeContextCurrent null true");
+            break;
+        case 4:
+            s.fn<MakeFn>("alcMakeContextCurrent")(s.ctx);
+            c.check(s.fn<QueryFn>("alcGetCurrentContext")() == s.ctx,
+                    "alcGetCurrentContext is ours");
+            s.fn<MakeFn>("alcMakeContextCurrent")(nullptr);
+            c.check(s.fn<QueryFn>("alcGetCurrentContext")() == nullptr,
+                    "alcGetCurrentContext null after clear");
+            break;
+        case 5:
+            c.check(s.fn<DevFn>("alcGetContextsDevice")(s.ctx) == s.dev,
+                    "alcGetContextsDevice is ours");
+            c.check(s.fn<DevFn>("alcGetContextsDevice")(nullptr) == nullptr,
+                    "alcGetContextsDevice null");
+            break;
+        case 6:
+            s.fn<void (*)(void*)>("alcDestroyContext")(s.ctx);
+            s.ctx = nullptr;
+            s.fn<void (*)(void*)>("alcDestroyContext")(nullptr);
+            c.check(true, "alcDestroyContext ran");
+            break;
+        default: // 7 alcCloseDevice, context still alive
+            c.check(s.fn<unsigned char (*)(void*)>("alcCloseDevice")(s.dev) != 0,
+                    "alcCloseDevice true");
+            s.dev = nullptr;
+            s.ctx = nullptr; // released by close
+            c.check(s.fn<unsigned char (*)(void*)>("alcCloseDevice")(nullptr) == 0,
+                    "alcCloseDevice null false");
+            break;
+        }
+    }
+    alTeardown(o);
+    alTeardown(r);
 }
+DT_TEST(wave15al, w15_alc_loopback_0, "alcLoopbackOpenDeviceSOFT") { body_w15_alc_loopback(c, 0); }
+DT_TEST(wave15al, w15_alc_loopback_1, "alcIsRenderFormatSupportedSOFT") { body_w15_alc_loopback(c, 1); }
+DT_TEST(wave15al, w15_alc_loopback_2, "alcCreateContext") { body_w15_alc_loopback(c, 2); }
+DT_TEST(wave15al, w15_alc_loopback_3, "alcMakeContextCurrent") { body_w15_alc_loopback(c, 3); }
+DT_TEST(wave15al, w15_alc_loopback_4, "alcGetCurrentContext") { body_w15_alc_loopback(c, 4); }
+DT_TEST(wave15al, w15_alc_loopback_5, "alcGetContextsDevice") { body_w15_alc_loopback(c, 5); }
+DT_TEST(wave15al, w15_alc_loopback_6, "alcDestroyContext") { body_w15_alc_loopback(c, 6); }
+DT_TEST(wave15al, w15_alc_loopback_7, "alcCloseDevice") { body_w15_alc_loopback(c, 7); }
 
-DT_TEST(wave15al, w15_alc_query,
-        "alcGetString", "alcGetIntegerv", "alcIsExtensionPresent",
-        "alcGetProcAddress", "alcGetEnumValue", "alcGetError",
-        "alcSuspendContext", "alcProcessContext") {
+void body_w15_alc_query(dt::Ctx& c, int entry) {
     AlSide o, r;
     if (!alSetup(c, o, false) || !alSetup(c, r, true)) {
         alTeardown(o);
@@ -393,102 +548,123 @@ DT_TEST(wave15al, w15_alc_query,
     using ProcFn = void* (*)(void*, const char*);
     using EnumFn = int (*)(void*, const char*);
     using ErrFn = int (*)(void*);
-    for (int param : {kAlcDefaultDev, kAlcDeviceSpec, kAlcExtensions,
-                      kAlcMajor, 0x7777}) {
-        const char* so = o.fn<StrFn>("alcGetString")(o.dev, param);
-        const char* sr = r.fn<StrFn>("alcGetString")(r.dev, param);
-        if (param == kAlcExtensions) {
-            // Extension list order/content may legitimately differ
-            // in spelling of vendor strings; require both non-null
-            // and both mention the loopback extension.
-            c.check(so && sr, "alcGetString extensions non-null");
-            if (so && sr) {
-                c.check(std::strstr(so, "ALC_SOFT_loopback") != nullptr,
-                        "orig extensions has loopback");
-                c.check(std::strstr(sr, "ALC_SOFT_loopback") != nullptr,
-                        "rev extensions has loopback");
+    switch (entry) {
+    case 0:
+        for (int param : {kAlcDefaultDev, kAlcDeviceSpec, kAlcExtensions,
+                          kAlcMajor, 0x7777}) {
+            const char* so = o.fn<StrFn>("alcGetString")(o.dev, param);
+            const char* sr = r.fn<StrFn>("alcGetString")(r.dev, param);
+            if (param == kAlcExtensions) {
+                c.check(so && sr, "alcGetString extensions non-null");
+                if (so && sr) {
+                    c.check(std::strstr(so, "ALC_SOFT_loopback") != nullptr,
+                            "orig extensions has loopback");
+                    c.check(std::strstr(sr, "ALC_SOFT_loopback") != nullptr,
+                            "rev extensions has loopback");
+                }
+            } else if (param == kAlcDefaultDev || param == kAlcDeviceSpec) {
+                c.check((so == nullptr) == (sr == nullptr),
+                        "alcGetString device null-ness");
+                if (so && sr) expectStr(c, so, sr, "alcGetString device");
+            } else {
+                expectStr(c, so, sr, "alcGetString");
             }
-        } else if (param == kAlcDefaultDev || param == kAlcDeviceSpec) {
-            c.check((so == nullptr) == (sr == nullptr),
-                    "alcGetString device null-ness");
-            if (so && sr) expectStr(c, so, sr, "alcGetString device");
-        } else {
-            expectStr(c, so, sr, "alcGetString");
         }
+        expectStr(c, o.fn<StrFn>("alcGetString")(nullptr, kAlcDefaultDev),
+                  r.fn<StrFn>("alcGetString")(nullptr, kAlcDefaultDev),
+                  "alcGetString null device default");
+        break;
+    case 1:
+        for (int param : {kAlcMajor, kAlcMinor, kAlcFrequency, kAlcRefresh,
+                          kAlcSync, kAlcMonoSources, kAlcStereoSources,
+                          kAlcAttrsSize}) {
+            int vo[4] = {-7, -7, -7, -7}, vr[4] = {-7, -7, -7, -7};
+            o.fn<IntFn>("alcGetIntegerv")(o.dev, param, 4, vo);
+            r.fn<IntFn>("alcGetIntegerv")(r.dev, param, 4, vr);
+            c.expectEq(vo[0], vr[0], "alcGetIntegerv value");
+        }
+        {
+            int vo[64], vr[64];
+            std::memset(vo, 0x5A, sizeof vo);
+            std::memset(vr, 0x5A, sizeof vr);
+            o.fn<IntFn>("alcGetIntegerv")(o.dev, kAlcAllAttrs, 64, vo);
+            r.fn<IntFn>("alcGetIntegerv")(r.dev, kAlcAllAttrs, 64, vr);
+            auto pairs = [](const int* v) {
+                std::vector<std::pair<int, int>> out;
+                for (int i = 0; i + 1 < 64 && v[i] != 0; i += 2)
+                    out.emplace_back(v[i], v[i + 1]);
+                std::sort(out.begin(), out.end());
+                return out;
+            };
+            c.check(pairs(vo) == pairs(vr), "alcGetIntegerv all attrs");
+        }
+        break;
+    case 2:
+        for (const char* ext : {"ALC_SOFT_loopback", "ALC_EXT_EFX",
+                                "ALC_SOFT_HRTF", "ALC_no_such_ext", ""}) {
+            c.expectEq(int(o.fn<ExtFn>("alcIsExtensionPresent")(o.dev, ext)),
+                       int(r.fn<ExtFn>("alcIsExtensionPresent")(r.dev, ext)),
+                       "alcIsExtensionPresent");
+        }
+        break;
+    case 3:
+        // Rev alcFunctions table is a zero stub: may fail alone.
+        for (const char* name : {"alcLoopbackOpenDeviceSOFT",
+                                 "alcRenderSamplesSOFT", "alGenBuffers",
+                                 "noSuchFunction"}) {
+            void* po = o.fn<ProcFn>("alcGetProcAddress")(o.dev, name);
+            void* pr = r.fn<ProcFn>("alcGetProcAddress")(r.dev, name);
+            c.check((po == nullptr) == (pr == nullptr),
+                    "alcGetProcAddress null-ness");
+        }
+        break;
+    case 4:
+        // Rev enumeration table is a zero stub: may fail alone.
+        for (const char* name : {"ALC_FREQUENCY", "ALC_MONO_SOURCES",
+                                 "AL_GAIN", "AL_NO_SUCH_ENUM"}) {
+            c.expectEq(o.fn<EnumFn>("alcGetEnumValue")(o.dev, name),
+                       r.fn<EnumFn>("alcGetEnumValue")(r.dev, name),
+                       "alcGetEnumValue");
+        }
+        break;
+    case 5:
+        o.fn<ErrFn>("alcGetError")(o.dev);
+        r.fn<ErrFn>("alcGetError")(r.dev);
+        c.expectEq(o.fn<ErrFn>("alcGetError")(o.dev),
+                   r.fn<ErrFn>("alcGetError")(r.dev), "alcGetError clean");
+        c.expectEq(o.fn<ErrFn>("alcGetError")(nullptr),
+                   r.fn<ErrFn>("alcGetError")(nullptr), "alcGetError null");
+        break;
+    case 6:
+        o.fn<void (*)(void*)>("alcSuspendContext")(o.ctx);
+        r.fn<void (*)(void*)>("alcSuspendContext")(r.ctx);
+        o.fn<void (*)(void*)>("alcSuspendContext")(nullptr);
+        r.fn<void (*)(void*)>("alcSuspendContext")(nullptr);
+        c.check(true, "alcSuspendContext ran");
+        break;
+    default:
+        o.fn<void (*)(void*)>("alcProcessContext")(o.ctx);
+        r.fn<void (*)(void*)>("alcProcessContext")(r.ctx);
+        o.fn<void (*)(void*)>("alcProcessContext")(nullptr);
+        r.fn<void (*)(void*)>("alcProcessContext")(nullptr);
+        c.check(true, "alcProcessContext ran");
+        break;
     }
-    expectStr(c, o.fn<StrFn>("alcGetString")(nullptr, kAlcDefaultDev),
-              r.fn<StrFn>("alcGetString")(nullptr, kAlcDefaultDev),
-              "alcGetString null device default");
-    for (int param : {kAlcMajor, kAlcMinor, kAlcFrequency, kAlcRefresh,
-                      kAlcSync, kAlcMonoSources, kAlcStereoSources,
-                      kAlcAttrsSize}) {
-        int vo[4] = {-7, -7, -7, -7}, vr[4] = {-7, -7, -7, -7};
-        o.fn<IntFn>("alcGetIntegerv")(o.dev, param, 4, vo);
-        r.fn<IntFn>("alcGetIntegerv")(r.dev, param, 4, vr);
-        c.expectEq(vo[0], vr[0], "alcGetIntegerv value");
-    }
-    {
-        int vo[64], vr[64];
-        std::memset(vo, 0x5A, sizeof vo);
-        std::memset(vr, 0x5A, sizeof vr);
-        o.fn<IntFn>("alcGetIntegerv")(o.dev, kAlcAllAttrs, 64, vo);
-        r.fn<IntFn>("alcGetIntegerv")(r.dev, kAlcAllAttrs, 64, vr);
-        // Attribute list: compare as multiset of key/value pairs up
-        // to the 0 terminator (order is implementation detail).
-        auto pairs = [](const int* v) {
-            std::vector<std::pair<int, int>> out;
-            for (int i = 0; i + 1 < 64 && v[i] != 0; i += 2)
-                out.emplace_back(v[i], v[i + 1]);
-            std::sort(out.begin(), out.end());
-            return out;
-        };
-        c.check(pairs(vo) == pairs(vr), "alcGetIntegerv all attrs");
-    }
-    for (const char* ext : {"ALC_SOFT_loopback", "ALC_EXT_EFX",
-                            "ALC_SOFT_HRTF", "ALC_no_such_ext", ""}) {
-        c.expectEq(int(o.fn<ExtFn>("alcIsExtensionPresent")(o.dev, ext)),
-                   int(r.fn<ExtFn>("alcIsExtensionPresent")(r.dev, ext)),
-                   "alcIsExtensionPresent");
-    }
-    for (const char* name : {"alcLoopbackOpenDeviceSOFT",
-                             "alcRenderSamplesSOFT", "alGenBuffers",
-                             "noSuchFunction"}) {
-        void* po = o.fn<ProcFn>("alcGetProcAddress")(o.dev, name);
-        void* pr = r.fn<ProcFn>("alcGetProcAddress")(r.dev, name);
-        c.check((po == nullptr) == (pr == nullptr),
-                "alcGetProcAddress null-ness");
-    }
-    for (const char* name : {"ALC_FREQUENCY", "ALC_MONO_SOURCES",
-                             "AL_GAIN", "AL_NO_SUCH_ENUM"}) {
-        c.expectEq(o.fn<EnumFn>("alcGetEnumValue")(o.dev, name),
-                   r.fn<EnumFn>("alcGetEnumValue")(r.dev, name),
-                   "alcGetEnumValue");
-    }
-    o.fn<ErrFn>("alcGetError")(o.dev);
-    r.fn<ErrFn>("alcGetError")(r.dev);
-    c.expectEq(o.fn<ErrFn>("alcGetError")(o.dev),
-               r.fn<ErrFn>("alcGetError")(r.dev), "alcGetError clean");
-    c.expectEq(o.fn<ErrFn>("alcGetError")(nullptr),
-               r.fn<ErrFn>("alcGetError")(nullptr), "alcGetError null");
-    o.fn<void (*)(void*)>("alcSuspendContext")(o.ctx);
-    r.fn<void (*)(void*)>("alcSuspendContext")(r.ctx);
-    o.fn<void (*)(void*)>("alcProcessContext")(o.ctx);
-    r.fn<void (*)(void*)>("alcProcessContext")(r.ctx);
-    o.fn<void (*)(void*)>("alcSuspendContext")(nullptr);
-    r.fn<void (*)(void*)>("alcSuspendContext")(nullptr);
-    o.fn<void (*)(void*)>("alcProcessContext")(nullptr);
-    r.fn<void (*)(void*)>("alcProcessContext")(nullptr);
-    c.check(true, "alcSuspend/ProcessContext ran");
     alTeardown(o);
     alTeardown(r);
 }
+DT_TEST(wave15al, w15_alc_query_0, "alcGetString") { body_w15_alc_query(c, 0); }
+DT_TEST(wave15al, w15_alc_query_1, "alcGetIntegerv") { body_w15_alc_query(c, 1); }
+DT_TEST(wave15al, w15_alc_query_2, "alcIsExtensionPresent") { body_w15_alc_query(c, 2); }
+DT_TEST(wave15al, w15_alc_query_3, "alcGetProcAddress") { body_w15_alc_query(c, 3); }
+DT_TEST(wave15al, w15_alc_query_4, "alcGetEnumValue") { body_w15_alc_query(c, 4); }
+DT_TEST(wave15al, w15_alc_query_5, "alcGetError") { body_w15_alc_query(c, 5); }
+DT_TEST(wave15al, w15_alc_query_6, "alcSuspendContext") { body_w15_alc_query(c, 6); }
+DT_TEST(wave15al, w15_alc_query_7, "alcProcessContext") { body_w15_alc_query(c, 7); }
 
-DT_TEST(wave15al, w15_al_buffer_data,
-        "alGenBuffers", "alIsBuffer", "alDeleteBuffers",
-        "alBufferData", "alBufferSubDataSOFT", "alBufferSamplesSOFT",
-        "alBufferSubSamplesSOFT", "alGetBufferSamplesSOFT") {
+void body_w15_al_buffer_data(dt::Ctx& c, int entry) {
     // Entry 0..7 dispatched by a shared index through alEntry.
-    for (int entry = 0; entry < 8; ++entry) {
+    
         i16 out[2][2048];
         std::memset(out, 0x5A, sizeof out);
         alEntry(c, [&](AlSide& s, int side) {
@@ -604,13 +780,19 @@ DT_TEST(wave15al, w15_al_buffer_data,
         });
         if (entry >= 3)
             expectPcm16(c, out[0], out[1], 2048, "buffer readback PCM");
-    }
+    
 }
+DT_TEST(wave15al, w15_al_buffer_data_0, "alGenBuffers") { body_w15_al_buffer_data(c, 0); }
+DT_TEST(wave15al, w15_al_buffer_data_1, "alIsBuffer") { body_w15_al_buffer_data(c, 1); }
+DT_TEST(wave15al, w15_al_buffer_data_2, "alDeleteBuffers") { body_w15_al_buffer_data(c, 2); }
+DT_TEST(wave15al, w15_al_buffer_data_3, "alBufferData") { body_w15_al_buffer_data(c, 3); }
+DT_TEST(wave15al, w15_al_buffer_data_4, "alBufferSubDataSOFT") { body_w15_al_buffer_data(c, 4); }
+DT_TEST(wave15al, w15_al_buffer_data_5, "alBufferSamplesSOFT") { body_w15_al_buffer_data(c, 5); }
+DT_TEST(wave15al, w15_al_buffer_data_6, "alBufferSubSamplesSOFT") { body_w15_al_buffer_data(c, 6); }
+DT_TEST(wave15al, w15_al_buffer_data_7, "alGetBufferSamplesSOFT") { body_w15_al_buffer_data(c, 7); }
 
-DT_TEST(wave15al, w15_al_buffer_param,
-        "alBufferf", "alBuffer3f", "alBufferfv", "alBufferi",
-        "alBuffer3i", "alBufferiv", "alGetBufferf", "alGetBufferi") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_al_buffer_param(dt::Ctx& c, int entry) {
+    
         float fout[2] = {-7, -7};
         int iout[2] = {-7, -7};
         alEntry(c, [&](AlSide& s, int side) {
@@ -657,14 +839,19 @@ DT_TEST(wave15al, w15_al_buffer_param,
         });
         if (entry == 6) c.expectF32(fout[0], fout[1], "alGetBufferf freq");
         if (entry == 7) c.expectEq(iout[0], iout[1], "alGetBufferi size");
-    }
+    
 }
+DT_TEST(wave15al, w15_al_buffer_param_0, "alBufferf") { body_w15_al_buffer_param(c, 0); }
+DT_TEST(wave15al, w15_al_buffer_param_1, "alBuffer3f") { body_w15_al_buffer_param(c, 1); }
+DT_TEST(wave15al, w15_al_buffer_param_2, "alBufferfv") { body_w15_al_buffer_param(c, 2); }
+DT_TEST(wave15al, w15_al_buffer_param_3, "alBufferi") { body_w15_al_buffer_param(c, 3); }
+DT_TEST(wave15al, w15_al_buffer_param_4, "alBuffer3i") { body_w15_al_buffer_param(c, 4); }
+DT_TEST(wave15al, w15_al_buffer_param_5, "alBufferiv") { body_w15_al_buffer_param(c, 5); }
+DT_TEST(wave15al, w15_al_buffer_param_6, "alGetBufferf") { body_w15_al_buffer_param(c, 6); }
+DT_TEST(wave15al, w15_al_buffer_param_7, "alGetBufferi") { body_w15_al_buffer_param(c, 7); }
 
-DT_TEST(wave15al, w15_al_buffer_get,
-        "alGetBuffer3f", "alGetBufferfv", "alGetBuffer3i",
-        "alGetBufferiv", "ConvertData", "alSetError", "GetContextRef",
-        "NewThunkEntry") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_al_buffer_get(dt::Ctx& c, int entry) {
+    
         float fv[2][3];
         int iv[2][3];
         u8 conv[2][512];
@@ -735,14 +922,19 @@ DT_TEST(wave15al, w15_al_buffer_get,
             c.expectMem(iv[0], iv[1], sizeof iv[0], "alGetBuffer i");
         if (entry == 4)
             c.expectMem(conv[0], conv[1], sizeof conv[0], "ConvertData");
-    }
+    
 }
+DT_TEST(wave15al, w15_al_buffer_get_0, "alGetBuffer3f") { body_w15_al_buffer_get(c, 0); }
+DT_TEST(wave15al, w15_al_buffer_get_1, "alGetBufferfv") { body_w15_al_buffer_get(c, 1); }
+DT_TEST(wave15al, w15_al_buffer_get_2, "alGetBuffer3i") { body_w15_al_buffer_get(c, 2); }
+DT_TEST(wave15al, w15_al_buffer_get_3, "alGetBufferiv") { body_w15_al_buffer_get(c, 3); }
+DT_TEST(wave15al, w15_al_buffer_get_4, "ConvertData") { body_w15_al_buffer_get(c, 4); }
+DT_TEST(wave15al, w15_al_buffer_get_5, "alSetError") { body_w15_al_buffer_get(c, 5); }
+DT_TEST(wave15al, w15_al_buffer_get_6, "GetContextRef") { body_w15_al_buffer_get(c, 6); }
+DT_TEST(wave15al, w15_al_buffer_get_7, "NewThunkEntry") { body_w15_al_buffer_get(c, 7); }
 
-DT_TEST(wave15al, w15_al_source_play,
-        "alGenSources", "alIsSource", "alDeleteSources",
-        "alSourcePlay", "alSourcePause", "alSourceStop",
-        "alSourceRewind", "alSourceQueueBuffers") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_al_source_play(dt::Ctx& c, int entry) {
+    
         int state[2] = {-7, -7};
         alEntry(c, [&](AlSide& s, int side) {
             using GenFn = void (*)(int, u32*);
@@ -822,13 +1014,19 @@ DT_TEST(wave15al, w15_al_source_play,
         });
         if (entry >= 3)
             c.expectEq(state[0], state[1], "source state/queued");
-    }
+    
 }
+DT_TEST(wave15al, w15_al_source_play_0, "alGenSources") { body_w15_al_source_play(c, 0); }
+DT_TEST(wave15al, w15_al_source_play_1, "alIsSource") { body_w15_al_source_play(c, 1); }
+DT_TEST(wave15al, w15_al_source_play_2, "alDeleteSources") { body_w15_al_source_play(c, 2); }
+DT_TEST(wave15al, w15_al_source_play_3, "alSourcePlay") { body_w15_al_source_play(c, 3); }
+DT_TEST(wave15al, w15_al_source_play_4, "alSourcePause") { body_w15_al_source_play(c, 4); }
+DT_TEST(wave15al, w15_al_source_play_5, "alSourceStop") { body_w15_al_source_play(c, 5); }
+DT_TEST(wave15al, w15_al_source_play_6, "alSourceRewind") { body_w15_al_source_play(c, 6); }
+DT_TEST(wave15al, w15_al_source_play_7, "alSourceQueueBuffers") { body_w15_al_source_play(c, 7); }
 
-DT_TEST(wave15al, w15_al_source_param,
-        "alSourcef", "alSource3f", "alSourcefv", "alSourcei",
-        "alSource3i", "alSourceiv", "alGetSourcef", "alGetSourcei") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_al_source_param(dt::Ctx& c, int entry) {
+    
         float fv[2][3];
         int iv[2][3];
         std::memset(fv, 0x5A, sizeof fv);
@@ -921,14 +1119,19 @@ DT_TEST(wave15al, w15_al_source_param,
         });
         c.expectMem(fv[0], fv[1], sizeof fv[0], "source f params");
         c.expectMem(iv[0], iv[1], sizeof iv[0], "source i params");
-    }
+    
 }
+DT_TEST(wave15al, w15_al_source_param_0, "alSourcef") { body_w15_al_source_param(c, 0); }
+DT_TEST(wave15al, w15_al_source_param_1, "alSource3f") { body_w15_al_source_param(c, 1); }
+DT_TEST(wave15al, w15_al_source_param_2, "alSourcefv") { body_w15_al_source_param(c, 2); }
+DT_TEST(wave15al, w15_al_source_param_3, "alSourcei") { body_w15_al_source_param(c, 3); }
+DT_TEST(wave15al, w15_al_source_param_4, "alSource3i") { body_w15_al_source_param(c, 4); }
+DT_TEST(wave15al, w15_al_source_param_5, "alSourceiv") { body_w15_al_source_param(c, 5); }
+DT_TEST(wave15al, w15_al_source_param_6, "alGetSourcef") { body_w15_al_source_param(c, 6); }
+DT_TEST(wave15al, w15_al_source_param_7, "alGetSourcei") { body_w15_al_source_param(c, 7); }
 
-DT_TEST(wave15al, w15_al_source_get_soft,
-        "alGetSource3f", "alGetSourcefv", "alGetSource3i",
-        "alGetSourceiv", "alSourcedSOFT", "alSource3dSOFT",
-        "alSourcedvSOFT", "alGetSourcedSOFT") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_al_source_get_soft(dt::Ctx& c, int entry) {
+    
         float fv[2][3];
         int iv[2][3];
         double dv[2][3];
@@ -993,13 +1196,19 @@ DT_TEST(wave15al, w15_al_source_get_soft,
         c.expectMem(fv[0], fv[1], sizeof fv[0], "source get f");
         c.expectMem(iv[0], iv[1], sizeof iv[0], "source get i");
         c.expectMem(dv[0], dv[1], sizeof dv[0], "source get d");
-    }
+    
 }
+DT_TEST(wave15al, w15_al_source_get_soft_0, "alGetSource3f") { body_w15_al_source_get_soft(c, 0); }
+DT_TEST(wave15al, w15_al_source_get_soft_1, "alGetSourcefv") { body_w15_al_source_get_soft(c, 1); }
+DT_TEST(wave15al, w15_al_source_get_soft_2, "alGetSource3i") { body_w15_al_source_get_soft(c, 2); }
+DT_TEST(wave15al, w15_al_source_get_soft_3, "alGetSourceiv") { body_w15_al_source_get_soft(c, 3); }
+DT_TEST(wave15al, w15_al_source_get_soft_4, "alSourcedSOFT") { body_w15_al_source_get_soft(c, 4); }
+DT_TEST(wave15al, w15_al_source_get_soft_5, "alSource3dSOFT") { body_w15_al_source_get_soft(c, 5); }
+DT_TEST(wave15al, w15_al_source_get_soft_6, "alSourcedvSOFT") { body_w15_al_source_get_soft(c, 6); }
+DT_TEST(wave15al, w15_al_source_get_soft_7, "alGetSourcedSOFT") { body_w15_al_source_get_soft(c, 7); }
 
-DT_TEST(wave15al, w15_al_effect_filter,
-        "alGenEffects", "alIsEffect", "alDeleteEffects", "alEffecti",
-        "alEffectf", "alGetEffecti", "alGenFilters", "alIsFilter") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_al_effect_filter(dt::Ctx& c, int entry) {
+    
         float fv[2] = {-7, -7};
         int iv[2] = {-7, -7};
         alEntry(c, [&](AlSide& s, int side) {
@@ -1076,14 +1285,19 @@ DT_TEST(wave15al, w15_al_effect_filter,
         });
         c.expectF32(fv[0], fv[1], "effect f");
         c.expectEq(iv[0], iv[1], "effect i");
-    }
+    
 }
+DT_TEST(wave15al, w15_al_effect_filter_0, "alGenEffects") { body_w15_al_effect_filter(c, 0); }
+DT_TEST(wave15al, w15_al_effect_filter_1, "alIsEffect") { body_w15_al_effect_filter(c, 1); }
+DT_TEST(wave15al, w15_al_effect_filter_2, "alDeleteEffects") { body_w15_al_effect_filter(c, 2); }
+DT_TEST(wave15al, w15_al_effect_filter_3, "alEffecti") { body_w15_al_effect_filter(c, 3); }
+DT_TEST(wave15al, w15_al_effect_filter_4, "alEffectf") { body_w15_al_effect_filter(c, 4); }
+DT_TEST(wave15al, w15_al_effect_filter_5, "alGetEffecti") { body_w15_al_effect_filter(c, 5); }
+DT_TEST(wave15al, w15_al_effect_filter_6, "alGenFilters") { body_w15_al_effect_filter(c, 6); }
+DT_TEST(wave15al, w15_al_effect_filter_7, "alIsFilter") { body_w15_al_effect_filter(c, 7); }
 
-DT_TEST(wave15al, w15_al_filter_slot,
-        "alDeleteFilters", "alFilteri", "alFilterf", "alGetFilteri",
-        "alGenAuxiliaryEffectSlots", "alIsAuxiliaryEffectSlot",
-        "alDeleteAuxiliaryEffectSlots", "alAuxiliaryEffectSloti") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_al_filter_slot(dt::Ctx& c, int entry) {
+    
         float fv[2] = {-7, -7};
         int iv[2] = {-7, -7};
         alEntry(c, [&](AlSide& s, int side) {
@@ -1165,14 +1379,19 @@ DT_TEST(wave15al, w15_al_filter_slot,
         });
         c.expectF32(fv[0], fv[1], "filter/slot f");
         c.expectEq(iv[0], iv[1], "filter/slot i");
-    }
+    
 }
+DT_TEST(wave15al, w15_al_filter_slot_0, "alDeleteFilters") { body_w15_al_filter_slot(c, 0); }
+DT_TEST(wave15al, w15_al_filter_slot_1, "alFilteri") { body_w15_al_filter_slot(c, 1); }
+DT_TEST(wave15al, w15_al_filter_slot_2, "alFilterf") { body_w15_al_filter_slot(c, 2); }
+DT_TEST(wave15al, w15_al_filter_slot_3, "alGetFilteri") { body_w15_al_filter_slot(c, 3); }
+DT_TEST(wave15al, w15_al_filter_slot_4, "alGenAuxiliaryEffectSlots") { body_w15_al_filter_slot(c, 4); }
+DT_TEST(wave15al, w15_al_filter_slot_5, "alIsAuxiliaryEffectSlot") { body_w15_al_filter_slot(c, 5); }
+DT_TEST(wave15al, w15_al_filter_slot_6, "alDeleteAuxiliaryEffectSlots") { body_w15_al_filter_slot(c, 6); }
+DT_TEST(wave15al, w15_al_filter_slot_7, "alAuxiliaryEffectSloti") { body_w15_al_filter_slot(c, 7); }
 
-DT_TEST(wave15al, w15_al_misc_render,
-        "alcRenderSamplesSOFT", "FreeThunkEntry", "CreateRingBuffer",
-        "DestroyRingBuffer", "RingBufferSize", "WriteRingBuffer",
-        "ReadRingBuffer", "ConfigValueExists") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_al_misc_render(dt::Ctx& c, int entry) {
+    
         i16 pcm[2][2048];
         u8 ring[2][256];
         int iv[2] = {-7, -7};
@@ -1226,8 +1445,16 @@ DT_TEST(wave15al, w15_al_misc_render,
         if (entry >= 2 && entry <= 6)
             c.expectMem(ring[0], ring[1], sizeof ring[0], "ring buffer");
         c.expectEq(iv[0], iv[1], "misc i");
-    }
+    
 }
+DT_TEST(wave15al, w15_al_misc_render_0, "alcRenderSamplesSOFT") { body_w15_al_misc_render(c, 0); }
+DT_TEST(wave15al, w15_al_misc_render_1, "FreeThunkEntry") { body_w15_al_misc_render(c, 1); }
+DT_TEST(wave15al, w15_al_misc_render_2, "CreateRingBuffer") { body_w15_al_misc_render(c, 2); }
+DT_TEST(wave15al, w15_al_misc_render_3, "DestroyRingBuffer") { body_w15_al_misc_render(c, 3); }
+DT_TEST(wave15al, w15_al_misc_render_4, "RingBufferSize") { body_w15_al_misc_render(c, 4); }
+DT_TEST(wave15al, w15_al_misc_render_5, "WriteRingBuffer") { body_w15_al_misc_render(c, 5); }
+DT_TEST(wave15al, w15_al_misc_render_6, "ReadRingBuffer") { body_w15_al_misc_render(c, 6); }
+DT_TEST(wave15al, w15_al_misc_render_7, "ConfigValueExists") { body_w15_al_misc_render(c, 7); }
 
 // ================================================================ libpng
 namespace {
@@ -1256,14 +1483,20 @@ struct PngSide {
 
 PngSide* g_pngCur = nullptr;
 
-void pngErrFn(void* sidePtr, const char* msg) {
-    auto* s = static_cast<PngSide*>(sidePtr);
+// libpng calls error_fn/warning_fn with png_ptr as the first
+// argument, NOT the user error pointer (L12Png.h png_error_fn,
+// L18PngRead.cpp png_error). Casting it to PngSide* (old code)
+// wrote the message/count into png_struct and longjmp'd through
+// its bytes. Record through g_pngCur like the IO callbacks;
+// every create site sets g_pngCur before creating.
+void pngErrFn(void* /*pngPtr*/, const char* msg) {
+    PngSide* s = g_pngCur;
     std::snprintf(s->err, sizeof s->err, "%s", msg ? msg : "");
     ++s->errCount;
     std::longjmp(s->jb, 1);
 }
-void pngWarnFn(void* sidePtr, const char* msg) {
-    auto* s = static_cast<PngSide*>(sidePtr);
+void pngWarnFn(void* /*pngPtr*/, const char* msg) {
+    PngSide* s = g_pngCur;
     std::snprintf(s->warn, sizeof s->warn, "%s", msg ? msg : "");
     ++s->warnCount;
 }
@@ -1536,6 +1769,7 @@ bool pngWriteSetup(dt::Ctx& c, PngSide& s, bool rev) {
     s.c = &c;
     s.rev = rev;
     using CreateFn = void* (*)(const char*, void*, void*, void*);
+    g_pngCur = &s;
     s.png = s.fn<CreateFn>("png_create_write_struct")(
         "1.6.34", &s, reinterpret_cast<void*>(&pngErrFn),
         reinterpret_cast<void*>(&pngWarnFn));
@@ -1563,6 +1797,7 @@ bool pngReadSetup(dt::Ctx& c, PngSide& s, bool rev,
     s.io = bytes;
     s.ioPos = 0;
     using CreateFn = void* (*)(const char*, void*, void*, void*);
+    g_pngCur = &s;
     s.png = s.fn<CreateFn>("png_create_read_struct")(
         "1.6.34", &s, reinterpret_cast<void*>(&pngErrFn),
         reinterpret_cast<void*>(&pngWarnFn));
@@ -1666,12 +1901,8 @@ void pngReadEntry(dt::Ctx& c, const std::vector<u8>& bytes, F&& body) {
 
 } // namespace
 
-DT_TEST(wave15png, w15_png_core,
-        "png_create_png_struct", "png_create_info_struct",
-        "png_destroy_info_struct", "png_destroy_png_struct",
-        "png_free_data", "png_reset_zstream", "png_zstream_error",
-        "png_get_error_ptr") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_png_core(dt::Ctx& c, int entry) {
+    
         int iv[2] = {-7, -7};
         char msg[2][256] = {};
         for (int side = 0; side < 2; ++side) {
@@ -1681,6 +1912,7 @@ DT_TEST(wave15png, w15_png_core,
             using CreateFn = void* (*)(const char*, void*, void*, void*);
             // png_create_png_struct is the internal creator behind
             // read/write struct creation; mode byte distinguishes.
+            g_pngCur = &s;
             s.png = s.fn<CreateFn>("png_create_png_struct")(
                 "1.6.34", &s, reinterpret_cast<void*>(&pngErrFn),
                 reinterpret_cast<void*>(&pngWarnFn));
@@ -1746,18 +1978,23 @@ DT_TEST(wave15png, w15_png_core,
         }
         c.expectEq(iv[0], iv[1], "png core entry result");
         expectStr(c, msg[0], msg[1], "png core error message");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_core_0, "png_create_png_struct") { body_w15_png_core(c, 0); }
+DT_TEST(wave15png, w15_png_core_1, "png_create_info_struct") { body_w15_png_core(c, 1); }
+DT_TEST(wave15png, w15_png_core_2, "png_destroy_info_struct") { body_w15_png_core(c, 2); }
+DT_TEST(wave15png, w15_png_core_3, "png_destroy_png_struct") { body_w15_png_core(c, 3); }
+DT_TEST(wave15png, w15_png_core_4, "png_free_data") { body_w15_png_core(c, 4); }
+DT_TEST(wave15png, w15_png_core_5, "png_reset_zstream") { body_w15_png_core(c, 5); }
+DT_TEST(wave15png, w15_png_core_6, "png_zstream_error") { body_w15_png_core(c, 6); }
+DT_TEST(wave15png, w15_png_core_7, "png_get_error_ptr") { body_w15_png_core(c, 7); }
 
-DT_TEST(wave15png, w15_png_error_msgs,
-        "png_error", "png_warning", "png_benign_error",
-        "png_chunk_warning", "png_chunk_error",
-        "png_chunk_benign_error", "png_app_warning", "png_app_error") {
+void body_w15_png_error_msgs(dt::Ctx& c, int entry) {
     static const char* kNames[8] = {
         "png_error", "png_warning", "png_benign_error",
         "png_chunk_warning", "png_chunk_error", "png_chunk_benign_error",
         "png_app_warning", "png_app_error"};
-    for (int entry = 0; entry < 8; ++entry) {
+    
         pngWriteEntry(c, [&](PngSide& s, int) {
             // Set chunk name so chunk_* messages include it.
             std::memcpy(static_cast<u8*>(s.png) + 0x250, "tEXt", 4);
@@ -1767,15 +2004,19 @@ DT_TEST(wave15png, w15_png_error_msgs,
             // not return; reaching here is itself compared via
             // errCount in the driver.
         });
-    }
+    
 }
+DT_TEST(wave15png, w15_png_error_msgs_0, "png_error") { body_w15_png_error_msgs(c, 0); }
+DT_TEST(wave15png, w15_png_error_msgs_1, "png_warning") { body_w15_png_error_msgs(c, 1); }
+DT_TEST(wave15png, w15_png_error_msgs_2, "png_benign_error") { body_w15_png_error_msgs(c, 2); }
+DT_TEST(wave15png, w15_png_error_msgs_3, "png_chunk_warning") { body_w15_png_error_msgs(c, 3); }
+DT_TEST(wave15png, w15_png_error_msgs_4, "png_chunk_error") { body_w15_png_error_msgs(c, 4); }
+DT_TEST(wave15png, w15_png_error_msgs_5, "png_chunk_benign_error") { body_w15_png_error_msgs(c, 5); }
+DT_TEST(wave15png, w15_png_error_msgs_6, "png_app_warning") { body_w15_png_error_msgs(c, 6); }
+DT_TEST(wave15png, w15_png_error_msgs_7, "png_app_error") { body_w15_png_error_msgs(c, 7); }
 
-DT_TEST(wave15png, w15_png_format,
-        "png_format_number", "png_format_buffer",
-        "png_warning_parameter", "png_warning_parameter_unsigned",
-        "png_warning_parameter_signed", "png_formatted_warning",
-        "png_chunk_report", "png_fixed_error") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_png_format(dt::Ctx& c, int entry) {
+    
         char out[2][256];
         std::memset(out, 0x5A, sizeof out);
         pngWriteEntry(c, [&](PngSide& s, int side) {
@@ -1854,14 +2095,19 @@ DT_TEST(wave15png, w15_png_format,
         });
         if (entry <= 1)
             c.expectMem(out[0], out[1], sizeof out[0], "png format output");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_format_0, "png_format_number") { body_w15_png_format(c, 0); }
+DT_TEST(wave15png, w15_png_format_1, "png_format_buffer") { body_w15_png_format(c, 1); }
+DT_TEST(wave15png, w15_png_format_2, "png_warning_parameter") { body_w15_png_format(c, 2); }
+DT_TEST(wave15png, w15_png_format_3, "png_warning_parameter_unsigned") { body_w15_png_format(c, 3); }
+DT_TEST(wave15png, w15_png_format_4, "png_warning_parameter_signed") { body_w15_png_format(c, 4); }
+DT_TEST(wave15png, w15_png_format_5, "png_formatted_warning") { body_w15_png_format(c, 5); }
+DT_TEST(wave15png, w15_png_format_6, "png_chunk_report") { body_w15_png_format(c, 6); }
+DT_TEST(wave15png, w15_png_format_7, "png_fixed_error") { body_w15_png_format(c, 7); }
 
-DT_TEST(wave15png, w15_png_longjmp_safe,
-        "png_set_longjmp_fn", "png_free_jmpbuf", "png_longjmp",
-        "png_safe_error", "png_safe_warning", "png_safe_execute",
-        "png_image_error", "png_image_free") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_png_longjmp_safe(dt::Ctx& c, int entry) {
+    
         int iv[2] = {-7, -7};
         char msg[2][256] = {};
         for (int side = 0; side < 2; ++side) {
@@ -1942,16 +2188,20 @@ DT_TEST(wave15png, w15_png_longjmp_safe,
         }
         c.expectEq(iv[0], iv[1], "png longjmp/safe result");
         expectStr(c, msg[0], msg[1], "png_image message");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_longjmp_safe_0, "png_set_longjmp_fn") { body_w15_png_longjmp_safe(c, 0); }
+DT_TEST(wave15png, w15_png_longjmp_safe_1, "png_free_jmpbuf") { body_w15_png_longjmp_safe(c, 1); }
+DT_TEST(wave15png, w15_png_longjmp_safe_2, "png_longjmp") { body_w15_png_longjmp_safe(c, 2); }
+DT_TEST(wave15png, w15_png_longjmp_safe_3, "png_safe_error") { body_w15_png_longjmp_safe(c, 3); }
+DT_TEST(wave15png, w15_png_longjmp_safe_4, "png_safe_warning") { body_w15_png_longjmp_safe(c, 4); }
+DT_TEST(wave15png, w15_png_longjmp_safe_5, "png_safe_execute") { body_w15_png_longjmp_safe(c, 5); }
+DT_TEST(wave15png, w15_png_longjmp_safe_6, "png_image_error") { body_w15_png_longjmp_safe(c, 6); }
+DT_TEST(wave15png, w15_png_longjmp_safe_7, "png_image_free") { body_w15_png_longjmp_safe(c, 7); }
 
-DT_TEST(wave15png, w15_png_colorspace,
-        "png_colorspace_set_gamma", "png_colorspace_sync_info",
-        "png_colorspace_sync", "png_colorspace_set_chromaticities",
-        "png_colorspace_set_endpoints", "png_colorspace_set_sRGB",
-        "png_colorspace_set_ICC", "png_colorspace_set_rgb_coefficients") {
+void body_w15_png_colorspace(dt::Ctx& c, int entry) {
     // colorspace struct 0x4C inside info at +0x34 / png at +0x4D0.
-    for (int entry = 0; entry < 8; ++entry) {
+    
         int iv[2] = {-7, -7};
         u8 snap[2][0x168];
         for (int side = 0; side < 2; ++side) {
@@ -2029,15 +2279,19 @@ DT_TEST(wave15png, w15_png_colorspace,
         expectMemMasked(c, snap[0], snap[1], 0x168, kPtrs,
                         sizeof kPtrs / sizeof kPtrs[0],
                         "png colorspace info snapshot");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_colorspace_0, "png_colorspace_set_gamma") { body_w15_png_colorspace(c, 0); }
+DT_TEST(wave15png, w15_png_colorspace_1, "png_colorspace_sync_info") { body_w15_png_colorspace(c, 1); }
+DT_TEST(wave15png, w15_png_colorspace_2, "png_colorspace_sync") { body_w15_png_colorspace(c, 2); }
+DT_TEST(wave15png, w15_png_colorspace_3, "png_colorspace_set_chromaticities") { body_w15_png_colorspace(c, 3); }
+DT_TEST(wave15png, w15_png_colorspace_4, "png_colorspace_set_endpoints") { body_w15_png_colorspace(c, 4); }
+DT_TEST(wave15png, w15_png_colorspace_5, "png_colorspace_set_sRGB") { body_w15_png_colorspace(c, 5); }
+DT_TEST(wave15png, w15_png_colorspace_6, "png_colorspace_set_ICC") { body_w15_png_colorspace(c, 6); }
+DT_TEST(wave15png, w15_png_colorspace_7, "png_colorspace_set_rgb_coefficients") { body_w15_png_colorspace(c, 7); }
 
-DT_TEST(wave15png, w15_png_icc_gamma,
-        "png_icc_profile_error", "png_icc_check_header",
-        "png_icc_check_tag_table", "png_icc_set_sRGB",
-        "png_check_IHDR", "png_xy_from_XYZ", "png_build_gamma_table",
-        "png_destroy_gamma_table") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_png_icc_gamma(dt::Ctx& c, int entry) {
+    
         int iv[2] = {-7, -7};
         i32 xyOut[2][8];
         std::memset(xyOut, 0x5A, sizeof xyOut);
@@ -2131,15 +2385,19 @@ DT_TEST(wave15png, w15_png_icc_gamma,
         if (entry == 5)
             c.expectMem(xyOut[0], xyOut[1], sizeof xyOut[0],
                         "png_xy_from_XYZ output");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_icc_gamma_0, "png_icc_profile_error") { body_w15_png_icc_gamma(c, 0); }
+DT_TEST(wave15png, w15_png_icc_gamma_1, "png_icc_check_header") { body_w15_png_icc_gamma(c, 1); }
+DT_TEST(wave15png, w15_png_icc_gamma_2, "png_icc_check_tag_table") { body_w15_png_icc_gamma(c, 2); }
+DT_TEST(wave15png, w15_png_icc_gamma_3, "png_icc_set_sRGB") { body_w15_png_icc_gamma(c, 3); }
+DT_TEST(wave15png, w15_png_icc_gamma_4, "png_check_IHDR") { body_w15_png_icc_gamma(c, 4); }
+DT_TEST(wave15png, w15_png_icc_gamma_5, "png_xy_from_XYZ") { body_w15_png_icc_gamma(c, 5); }
+DT_TEST(wave15png, w15_png_icc_gamma_6, "png_build_gamma_table") { body_w15_png_icc_gamma(c, 6); }
+DT_TEST(wave15png, w15_png_icc_gamma_7, "png_destroy_gamma_table") { body_w15_png_icc_gamma(c, 7); }
 
-DT_TEST(wave15png, w15_png_write_struct,
-        "png_create_write_struct", "png_create_write_struct_2",
-        "png_destroy_write_struct", "png_set_write_fn",
-        "png_write_sig", "png_write_chunk_start",
-        "png_write_chunk_data", "png_write_chunk_end") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_png_write_struct(dt::Ctx& c, int entry) {
+    
         // Entries 0-3 are exercised by the fixture itself; the
         // body additionally drives them explicitly where safe.
         pngWriteEntry(c, [&](PngSide& s, int) {
@@ -2202,14 +2460,23 @@ DT_TEST(wave15png, w15_png_write_struct,
             }
             }
         });
-    }
+    
 }
+DT_TEST(wave15png, w15_png_write_struct_0, "png_create_write_struct") { body_w15_png_write_struct(c, 0); }
+DT_TEST(wave15png, w15_png_write_struct_1, "png_create_write_struct_2") { body_w15_png_write_struct(c, 1); }
+DT_TEST(wave15png, w15_png_write_struct_2, "png_destroy_write_struct") { body_w15_png_write_struct(c, 2); }
+DT_TEST(wave15png, w15_png_write_struct_3, "png_set_write_fn") { body_w15_png_write_struct(c, 3); }
+DT_TEST(wave15png, w15_png_write_struct_4, "png_write_sig") { body_w15_png_write_struct(c, 4); }
+DT_TEST(wave15png, w15_png_write_struct_5, "png_write_chunk_start") { body_w15_png_write_struct(c, 5); }
+DT_TEST(wave15png, w15_png_write_struct_6, "png_write_chunk_data") { body_w15_png_write_struct(c, 6); }
+DT_TEST(wave15png, w15_png_write_struct_7, "png_write_chunk_end") { body_w15_png_write_struct(c, 7); }
 
 namespace {
 // png_write_X chunk writers have per-chunk signatures (L17
 // declarations); dispatch by name with seeded chunk data.
-void pngChunkWriterCase(dt::Ctx& c, const char* const* names, int n) {
-    for (int entry = 0; entry < n; ++entry) {
+void pngChunkWriterCase(dt::Ctx& c, const char* const* names, int n,
+                        int entry) {
+    if (entry < n) {
         const char* name = names[entry];
         pngWriteEntry(c, [&](PngSide& s, int) {
             s.fn<void (*)(void*)>("png_write_sig")(s.png);
@@ -2317,11 +2584,9 @@ void pngChunkWriterCase(dt::Ctx& c, const char* const* names, int n) {
 }
 } // namespace
 
-DT_TEST(wave15png, w15_png_write_chunk_a,
-        "png_write_chunk", "png_write_IHDR", "png_write_PLTE",
-        "png_write_IEND", "png_write_gAMA_fixed", "png_write_sRGB",
-        "png_write_cHRM_fixed", "png_write_sBIT") {
+void body_w15_png_write_chunk_a(dt::Ctx& c, int entry) {
     // png_write_chunk has a different signature; handle first.
+    if (entry == 0) {
     pngWriteEntry(c, [&](PngSide& s, int) {
         s.fn<void (*)(void*)>("png_write_sig")(s.png);
         const u8 data[6] = {9, 8, 7, 6, 5, 4};
@@ -2334,32 +2599,45 @@ DT_TEST(wave15png, w15_png_write_chunk_a,
                                reinterpret_cast<const u8*>("tEXt"), nullptr,
                                0);
     });
+    return;
+    }
     static const char* kNames[] = {"png_write_IHDR", "png_write_PLTE",
                                    "png_write_IEND", "png_write_gAMA_fixed",
                                    "png_write_sRGB", "png_write_cHRM_fixed",
                                    "png_write_sBIT"};
-    pngChunkWriterCase(c, kNames, 7);
+    pngChunkWriterCase(c, kNames, 7, entry - 1);
 }
+DT_TEST(wave15png, w15_png_write_chunk_a_0, "png_write_chunk") { body_w15_png_write_chunk_a(c, 0); }
+DT_TEST(wave15png, w15_png_write_chunk_a_1, "png_write_IHDR") { body_w15_png_write_chunk_a(c, 1); }
+DT_TEST(wave15png, w15_png_write_chunk_a_2, "png_write_PLTE") { body_w15_png_write_chunk_a(c, 2); }
+DT_TEST(wave15png, w15_png_write_chunk_a_3, "png_write_IEND") { body_w15_png_write_chunk_a(c, 3); }
+DT_TEST(wave15png, w15_png_write_chunk_a_4, "png_write_gAMA_fixed") { body_w15_png_write_chunk_a(c, 4); }
+DT_TEST(wave15png, w15_png_write_chunk_a_5, "png_write_sRGB") { body_w15_png_write_chunk_a(c, 5); }
+DT_TEST(wave15png, w15_png_write_chunk_a_6, "png_write_cHRM_fixed") { body_w15_png_write_chunk_a(c, 6); }
+DT_TEST(wave15png, w15_png_write_chunk_a_7, "png_write_sBIT") { body_w15_png_write_chunk_a(c, 7); }
 
-DT_TEST(wave15png, w15_png_write_chunk_b,
-        "png_write_tRNS", "png_write_bKGD", "png_write_hIST",
-        "png_write_pHYs", "png_write_oFFs", "png_write_tIME",
-        "png_write_eXIf", "png_write_sPLT") {
+void body_w15_png_write_chunk_b(dt::Ctx& c, int entry) {
     static const char* kNames[] = {"png_write_tRNS", "png_write_bKGD",
                                    "png_write_hIST", "png_write_pHYs",
                                    "png_write_oFFs", "png_write_tIME",
                                    "png_write_eXIf", "png_write_sPLT"};
-    pngChunkWriterCase(c, kNames, 8);
+    pngChunkWriterCase(c, kNames, 8, entry);
 }
+DT_TEST(wave15png, w15_png_write_chunk_b_0, "png_write_tRNS") { body_w15_png_write_chunk_b(c, 0); }
+DT_TEST(wave15png, w15_png_write_chunk_b_1, "png_write_bKGD") { body_w15_png_write_chunk_b(c, 1); }
+DT_TEST(wave15png, w15_png_write_chunk_b_2, "png_write_hIST") { body_w15_png_write_chunk_b(c, 2); }
+DT_TEST(wave15png, w15_png_write_chunk_b_3, "png_write_pHYs") { body_w15_png_write_chunk_b(c, 3); }
+DT_TEST(wave15png, w15_png_write_chunk_b_4, "png_write_oFFs") { body_w15_png_write_chunk_b(c, 4); }
+DT_TEST(wave15png, w15_png_write_chunk_b_5, "png_write_tIME") { body_w15_png_write_chunk_b(c, 5); }
+DT_TEST(wave15png, w15_png_write_chunk_b_6, "png_write_eXIf") { body_w15_png_write_chunk_b(c, 6); }
+DT_TEST(wave15png, w15_png_write_chunk_b_7, "png_write_sPLT") { body_w15_png_write_chunk_b(c, 7); }
 
-DT_TEST(wave15png, w15_png_write_chunk_c,
-        "png_write_iCCP", "png_write_tEXt", "png_write_zTXt",
-        "png_write_iTXt", "png_write_pCAL", "png_write_sCAL_s",
-        "png_text_compress", "write_unknown_chunks") {
+void body_w15_png_write_chunk_c(dt::Ctx& c, int entry) {
     static const char* kNames[] = {"png_write_iCCP", "png_write_tEXt",
                                    "png_write_zTXt", "png_write_iTXt",
                                    "png_write_pCAL", "png_write_sCAL_s"};
-    pngChunkWriterCase(c, kNames, 6);
+    if (entry < 6) { pngChunkWriterCase(c, kNames, 6, entry); return; }
+    if (entry == 6) {
     // png_text_compress(png, owner, state, prefix_len): state is
     // png_compression_state {input, input_size, output_size,
     // output[1024]} (L17 layout).
@@ -2383,6 +2661,8 @@ DT_TEST(wave15png, w15_png_write_chunk_c,
                                         ? state.outputSize
                                         : 1024));
     });
+    return;
+    }
     // write_unknown_chunks(png, info, where): where=1 (before PLTE)
     pngWriteEntry(c, [&](PngSide& s, int) {
         s.fn<void (*)(void*)>("png_write_sig")(s.png);
@@ -2392,12 +2672,17 @@ DT_TEST(wave15png, w15_png_write_chunk_c,
                                                                   s.info, 2);
     });
 }
+DT_TEST(wave15png, w15_png_write_chunk_c_0, "png_write_iCCP") { body_w15_png_write_chunk_c(c, 0); }
+DT_TEST(wave15png, w15_png_write_chunk_c_1, "png_write_tEXt") { body_w15_png_write_chunk_c(c, 1); }
+DT_TEST(wave15png, w15_png_write_chunk_c_2, "png_write_zTXt") { body_w15_png_write_chunk_c(c, 2); }
+DT_TEST(wave15png, w15_png_write_chunk_c_3, "png_write_iTXt") { body_w15_png_write_chunk_c(c, 3); }
+DT_TEST(wave15png, w15_png_write_chunk_c_4, "png_write_pCAL") { body_w15_png_write_chunk_c(c, 4); }
+DT_TEST(wave15png, w15_png_write_chunk_c_5, "png_write_sCAL_s") { body_w15_png_write_chunk_c(c, 5); }
+DT_TEST(wave15png, w15_png_write_chunk_c_6, "png_text_compress") { body_w15_png_write_chunk_c(c, 6); }
+DT_TEST(wave15png, w15_png_write_chunk_c_7, "write_unknown_chunks") { body_w15_png_write_chunk_c(c, 7); }
 
-DT_TEST(wave15png, w15_png_write_pipeline,
-        "png_write_info_before_PLTE", "png_write_info",
-        "png_write_end", "png_write_row", "png_write_rows",
-        "png_write_image", "png_write_png", "png_write_flush") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_png_write_pipeline(dt::Ctx& c, int entry) {
+    
         pngWriteEntry(c, [&](PngSide& s, int) {
             std::vector<u8> rows[kPngH];
             u8* rowPtrs[kPngH];
@@ -2464,14 +2749,19 @@ DT_TEST(wave15png, w15_png_write_pipeline,
                 break;
             }
         });
-    }
+    
 }
+DT_TEST(wave15png, w15_png_write_pipeline_0, "png_write_info_before_PLTE") { body_w15_png_write_pipeline(c, 0); }
+DT_TEST(wave15png, w15_png_write_pipeline_1, "png_write_info") { body_w15_png_write_pipeline(c, 1); }
+DT_TEST(wave15png, w15_png_write_pipeline_2, "png_write_end") { body_w15_png_write_pipeline(c, 2); }
+DT_TEST(wave15png, w15_png_write_pipeline_3, "png_write_row") { body_w15_png_write_pipeline(c, 3); }
+DT_TEST(wave15png, w15_png_write_pipeline_4, "png_write_rows") { body_w15_png_write_pipeline(c, 4); }
+DT_TEST(wave15png, w15_png_write_pipeline_5, "png_write_image") { body_w15_png_write_pipeline(c, 5); }
+DT_TEST(wave15png, w15_png_write_pipeline_6, "png_write_png") { body_w15_png_write_pipeline(c, 6); }
+DT_TEST(wave15png, w15_png_write_pipeline_7, "png_write_flush") { body_w15_png_write_pipeline(c, 7); }
 
-DT_TEST(wave15png, w15_png_write_setters,
-        "png_set_flush", "png_flush", "png_default_flush",
-        "png_write_data", "png_default_write_data", "png_set_filter",
-        "png_set_compression_level", "png_set_compression_strategy") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_png_write_setters(dt::Ctx& c, int entry) {
+    
         pngWriteEntry(c, [&](PngSide& s, int) {
             switch (entry) {
             case 0:
@@ -2568,21 +2858,24 @@ DT_TEST(wave15png, w15_png_write_setters,
                 break;
             }
         });
-    }
+    
 }
+DT_TEST(wave15png, w15_png_write_setters_0, "png_set_flush") { body_w15_png_write_setters(c, 0); }
+DT_TEST(wave15png, w15_png_write_setters_1, "png_flush") { body_w15_png_write_setters(c, 1); }
+DT_TEST(wave15png, w15_png_write_setters_2, "png_default_flush") { body_w15_png_write_setters(c, 2); }
+DT_TEST(wave15png, w15_png_write_setters_3, "png_write_data") { body_w15_png_write_setters(c, 3); }
+DT_TEST(wave15png, w15_png_write_setters_4, "png_default_write_data") { body_w15_png_write_setters(c, 4); }
+DT_TEST(wave15png, w15_png_write_setters_5, "png_set_filter") { body_w15_png_write_setters(c, 5); }
+DT_TEST(wave15png, w15_png_write_setters_6, "png_set_compression_level") { body_w15_png_write_setters(c, 6); }
+DT_TEST(wave15png, w15_png_write_setters_7, "png_set_compression_strategy") { body_w15_png_write_setters(c, 7); }
 
-DT_TEST(wave15png, w15_png_write_setters2,
-        "png_set_compression_mem_level",
-        "png_set_compression_window_bits", "png_set_compression_method",
-        "png_set_text_compression_level",
-        "png_set_text_compression_strategy", "png_set_write_status_fn",
-        "png_set_write_user_transform_fn", "png_convert_from_time_t") {
+void body_w15_png_write_setters2(dt::Ctx& c, int entry) {
     static const char* kSetters[5] = {
         "png_set_compression_mem_level", "png_set_compression_window_bits",
         "png_set_compression_method", "png_set_text_compression_level",
         "png_set_text_compression_strategy"};
     static const int kValues[5] = {8, 15, 8, 0, 0};
-    for (int entry = 0; entry < 8; ++entry) {
+    
         u8 out[2][16];
         std::memset(out, 0x5A, sizeof out);
         pngWriteEntry(c, [&](PngSide& s, int side) {
@@ -2640,15 +2933,19 @@ DT_TEST(wave15png, w15_png_write_setters2,
         });
         c.expectMem(out[0], out[1], sizeof out[0],
                     "png setters2 side output");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_write_setters2_0, "png_set_compression_mem_level") { body_w15_png_write_setters2(c, 0); }
+DT_TEST(wave15png, w15_png_write_setters2_1, "png_set_compression_window_bits") { body_w15_png_write_setters2(c, 1); }
+DT_TEST(wave15png, w15_png_write_setters2_2, "png_set_compression_method") { body_w15_png_write_setters2(c, 2); }
+DT_TEST(wave15png, w15_png_write_setters2_3, "png_set_text_compression_level") { body_w15_png_write_setters2(c, 3); }
+DT_TEST(wave15png, w15_png_write_setters2_4, "png_set_text_compression_strategy") { body_w15_png_write_setters2(c, 4); }
+DT_TEST(wave15png, w15_png_write_setters2_5, "png_set_write_status_fn") { body_w15_png_write_setters2(c, 5); }
+DT_TEST(wave15png, w15_png_write_setters2_6, "png_set_write_user_transform_fn") { body_w15_png_write_setters2(c, 6); }
+DT_TEST(wave15png, w15_png_write_setters2_7, "png_convert_from_time_t") { body_w15_png_write_setters2(c, 7); }
 
-DT_TEST(wave15png, w15_png_write_row_internals,
-        "png_write_start_row", "png_write_finish_row",
-        "png_do_write_interlace", "png_write_find_filter",
-        "png_do_write_transformations", "png_compress_IDAT",
-        "png_deflate_claim", "png_free_buffer_list") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_png_write_row_internals(dt::Ctx& c, int entry) {
+    
         int iv[2] = {-7, -7};
         u8 rowOut[2][kPngW * 4 + 16];
         std::memset(rowOut, 0x5A, sizeof rowOut);
@@ -2776,16 +3073,20 @@ DT_TEST(wave15png, w15_png_write_row_internals,
         c.expectEq(iv[0], iv[1], "png write row internals result");
         c.expectMem(rowOut[0], rowOut[1], sizeof rowOut[0],
                     "png write row internals row");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_write_row_internals_0, "png_write_start_row") { body_w15_png_write_row_internals(c, 0); }
+DT_TEST(wave15png, w15_png_write_row_internals_1, "png_write_finish_row") { body_w15_png_write_row_internals(c, 1); }
+DT_TEST(wave15png, w15_png_write_row_internals_2, "png_do_write_interlace") { body_w15_png_write_row_internals(c, 2); }
+DT_TEST(wave15png, w15_png_write_row_internals_3, "png_write_find_filter") { body_w15_png_write_row_internals(c, 3); }
+DT_TEST(wave15png, w15_png_write_row_internals_4, "png_do_write_transformations") { body_w15_png_write_row_internals(c, 4); }
+DT_TEST(wave15png, w15_png_write_row_internals_5, "png_compress_IDAT") { body_w15_png_write_row_internals(c, 5); }
+DT_TEST(wave15png, w15_png_write_row_internals_6, "png_deflate_claim") { body_w15_png_write_row_internals(c, 6); }
+DT_TEST(wave15png, w15_png_write_row_internals_7, "png_free_buffer_list") { body_w15_png_write_row_internals(c, 7); }
 
-DT_TEST(wave15png, w15_png_read_pipeline,
-        "png_create_read_struct", "png_create_read_struct_2",
-        "png_destroy_read_struct", "png_read_info",
-        "png_read_update_info", "png_start_read_image",
-        "png_read_row", "png_read_rows") {
+void body_w15_png_read_pipeline(dt::Ctx& c, int entry) {
     auto bytes = craftPng();
-    for (int entry = 0; entry < 8; ++entry) {
+    
         u8 rowsOut[2][kPngH][kPngW * 4];
         std::memset(rowsOut, 0x5A, sizeof rowsOut);
         pngReadEntry(c, bytes, [&](PngSide& s, int side) {
@@ -2849,16 +3150,20 @@ DT_TEST(wave15png, w15_png_read_pipeline,
         if (entry >= 4)
             c.expectMem(rowsOut[0], rowsOut[1], sizeof rowsOut[0],
                         "png read rows pixels");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_read_pipeline_0, "png_create_read_struct") { body_w15_png_read_pipeline(c, 0); }
+DT_TEST(wave15png, w15_png_read_pipeline_1, "png_create_read_struct_2") { body_w15_png_read_pipeline(c, 1); }
+DT_TEST(wave15png, w15_png_read_pipeline_2, "png_destroy_read_struct") { body_w15_png_read_pipeline(c, 2); }
+DT_TEST(wave15png, w15_png_read_pipeline_3, "png_read_info") { body_w15_png_read_pipeline(c, 3); }
+DT_TEST(wave15png, w15_png_read_pipeline_4, "png_read_update_info") { body_w15_png_read_pipeline(c, 4); }
+DT_TEST(wave15png, w15_png_read_pipeline_5, "png_start_read_image") { body_w15_png_read_pipeline(c, 5); }
+DT_TEST(wave15png, w15_png_read_pipeline_6, "png_read_row") { body_w15_png_read_pipeline(c, 6); }
+DT_TEST(wave15png, w15_png_read_pipeline_7, "png_read_rows") { body_w15_png_read_pipeline(c, 7); }
 
-DT_TEST(wave15png, w15_png_read_pipeline2,
-        "png_read_image", "png_read_end", "png_read_png",
-        "png_set_read_status_fn", "png_read_sig",
-        "png_read_chunk_header", "png_check_chunk_name",
-        "png_check_chunk_length") {
+void body_w15_png_read_pipeline2(dt::Ctx& c, int entry) {
     auto bytes = craftPng();
-    for (int entry = 0; entry < 8; ++entry) {
+    
         u8 rowsOut[2][kPngH][kPngW * 4];
         int iv[2] = {-7, -7};
         std::memset(rowsOut, 0x5A, sizeof rowsOut);
@@ -2943,15 +3248,20 @@ DT_TEST(wave15png, w15_png_read_pipeline2,
             c.expectMem(rowsOut[0], rowsOut[1], sizeof rowsOut[0],
                         "png read image pixels");
         c.expectEq(iv[0], iv[1], "png read pipeline2 result");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_read_pipeline2_0, "png_read_image") { body_w15_png_read_pipeline2(c, 0); }
+DT_TEST(wave15png, w15_png_read_pipeline2_1, "png_read_end") { body_w15_png_read_pipeline2(c, 1); }
+DT_TEST(wave15png, w15_png_read_pipeline2_2, "png_read_png") { body_w15_png_read_pipeline2(c, 2); }
+DT_TEST(wave15png, w15_png_read_pipeline2_3, "png_set_read_status_fn") { body_w15_png_read_pipeline2(c, 3); }
+DT_TEST(wave15png, w15_png_read_pipeline2_4, "png_read_sig") { body_w15_png_read_pipeline2(c, 4); }
+DT_TEST(wave15png, w15_png_read_pipeline2_5, "png_read_chunk_header") { body_w15_png_read_pipeline2(c, 5); }
+DT_TEST(wave15png, w15_png_read_pipeline2_6, "png_check_chunk_name") { body_w15_png_read_pipeline2(c, 6); }
+DT_TEST(wave15png, w15_png_read_pipeline2_7, "png_check_chunk_length") { body_w15_png_read_pipeline2(c, 7); }
 
-DT_TEST(wave15png, w15_png_read_prim,
-        "png_get_uint_31", "png_get_uint_32", "png_get_int_32",
-        "png_get_uint_16", "png_crc_read", "png_crc_finish",
-        "png_crc_error", "png_read_data") {
+void body_w15_png_read_prim(dt::Ctx& c, int entry) {
     auto bytes = craftPng();
-    for (int entry = 0; entry < 8; ++entry) {
+    
         i64 iv[2] = {-7, -7};
         u8 buf[2][64];
         std::memset(buf, 0x5A, sizeof buf);
@@ -3004,16 +3314,24 @@ DT_TEST(wave15png, w15_png_read_prim,
         });
         c.expectEq(iv[0], iv[1], "png read prim result");
         c.expectMem(buf[0], buf[1], sizeof buf[0], "png read prim buf");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_read_prim_0, "png_get_uint_31") { body_w15_png_read_prim(c, 0); }
+DT_TEST(wave15png, w15_png_read_prim_1, "png_get_uint_32") { body_w15_png_read_prim(c, 1); }
+DT_TEST(wave15png, w15_png_read_prim_2, "png_get_int_32") { body_w15_png_read_prim(c, 2); }
+DT_TEST(wave15png, w15_png_read_prim_3, "png_get_uint_16") { body_w15_png_read_prim(c, 3); }
+DT_TEST(wave15png, w15_png_read_prim_4, "png_crc_read") { body_w15_png_read_prim(c, 4); }
+DT_TEST(wave15png, w15_png_read_prim_5, "png_crc_finish") { body_w15_png_read_prim(c, 5); }
+DT_TEST(wave15png, w15_png_read_prim_6, "png_crc_error") { body_w15_png_read_prim(c, 6); }
+DT_TEST(wave15png, w15_png_read_prim_7, "png_read_data") { body_w15_png_read_prim(c, 7); }
 
 namespace {
 // Uniform png_handle_X(png, info, length): position the read
 // cursor at a crafted chunk payload, seed png chunk_name, call.
 void pngHandleCase(dt::Ctx& c, const char* const* names,
-                   const std::vector<u8>* payloads, int n) {
+                   const std::vector<u8>* payloads, int n, int entry) {
     auto bytes = craftPng();
-    for (int entry = 0; entry < n; ++entry) {
+    if (entry < n) {
         pngReadEntry(c, bytes, [&](PngSide& s, int) {
             // Read header first so mode/valid state is realistic,
             // then rewind to the crafted payload.
@@ -3042,10 +3360,7 @@ std::vector<u8> chunkPayloadIhdr() {
 }
 } // namespace
 
-DT_TEST(wave15png, w15_png_handle_a,
-        "png_handle_IHDR", "png_handle_PLTE", "png_handle_IEND",
-        "png_handle_gAMA", "png_handle_sBIT", "png_handle_cHRM",
-        "png_handle_sRGB", "png_handle_tRNS") {
+void body_w15_png_handle_a(dt::Ctx& c, int entry) {
     static const char* kNames[] = {
         "png_handle_IHDR", "png_handle_PLTE", "png_handle_IEND",
         "png_handle_gAMA", "png_handle_sBIT", "png_handle_cHRM",
@@ -3067,13 +3382,18 @@ DT_TEST(wave15png, w15_png_handle_a,
     std::vector<u8> payloads[8] = {chunkPayloadIhdr(), plte, {},
                                    be32(45455), {8, 8, 8, 8}, chrm,
                                    {1}, trns};
-    pngHandleCase(c, kNames, payloads, 8);
+    pngHandleCase(c, kNames, payloads, 8, entry);
 }
+DT_TEST(wave15png, w15_png_handle_a_0, "png_handle_IHDR") { body_w15_png_handle_a(c, 0); }
+DT_TEST(wave15png, w15_png_handle_a_1, "png_handle_PLTE") { body_w15_png_handle_a(c, 1); }
+DT_TEST(wave15png, w15_png_handle_a_2, "png_handle_IEND") { body_w15_png_handle_a(c, 2); }
+DT_TEST(wave15png, w15_png_handle_a_3, "png_handle_gAMA") { body_w15_png_handle_a(c, 3); }
+DT_TEST(wave15png, w15_png_handle_a_4, "png_handle_sBIT") { body_w15_png_handle_a(c, 4); }
+DT_TEST(wave15png, w15_png_handle_a_5, "png_handle_cHRM") { body_w15_png_handle_a(c, 5); }
+DT_TEST(wave15png, w15_png_handle_a_6, "png_handle_sRGB") { body_w15_png_handle_a(c, 6); }
+DT_TEST(wave15png, w15_png_handle_a_7, "png_handle_tRNS") { body_w15_png_handle_a(c, 7); }
 
-DT_TEST(wave15png, w15_png_handle_b,
-        "png_handle_bKGD", "png_handle_hIST", "png_handle_pHYs",
-        "png_handle_oFFs", "png_handle_tIME", "png_handle_eXIf",
-        "png_handle_sPLT", "png_handle_iCCP") {
+void body_w15_png_handle_b(dt::Ctx& c, int entry) {
     static const char* kNames[] = {
         "png_handle_bKGD", "png_handle_hIST", "png_handle_pHYs",
         "png_handle_oFFs", "png_handle_tIME", "png_handle_eXIf",
@@ -3120,13 +3440,18 @@ DT_TEST(wave15png, w15_png_handle_b,
     std::vector<u8> payloads[8] = {
         bkgd, hist, phys, offs,
         {0x07, 0xEA, 12, 18, 3, 50, 10}, exif, splt, iccp};
-    pngHandleCase(c, kNames, payloads, 8);
+    pngHandleCase(c, kNames, payloads, 8, entry);
 }
+DT_TEST(wave15png, w15_png_handle_b_0, "png_handle_bKGD") { body_w15_png_handle_b(c, 0); }
+DT_TEST(wave15png, w15_png_handle_b_1, "png_handle_hIST") { body_w15_png_handle_b(c, 1); }
+DT_TEST(wave15png, w15_png_handle_b_2, "png_handle_pHYs") { body_w15_png_handle_b(c, 2); }
+DT_TEST(wave15png, w15_png_handle_b_3, "png_handle_oFFs") { body_w15_png_handle_b(c, 3); }
+DT_TEST(wave15png, w15_png_handle_b_4, "png_handle_tIME") { body_w15_png_handle_b(c, 4); }
+DT_TEST(wave15png, w15_png_handle_b_5, "png_handle_eXIf") { body_w15_png_handle_b(c, 5); }
+DT_TEST(wave15png, w15_png_handle_b_6, "png_handle_sPLT") { body_w15_png_handle_b(c, 6); }
+DT_TEST(wave15png, w15_png_handle_b_7, "png_handle_iCCP") { body_w15_png_handle_b(c, 7); }
 
-DT_TEST(wave15png, w15_png_handle_c,
-        "png_handle_pCAL", "png_handle_sCAL", "png_handle_tEXt",
-        "png_handle_zTXt", "png_handle_iTXt", "png_handle_unknown",
-        "png_cache_unknown_chunk", "png_decompress_chunk") {
+void body_w15_png_handle_c(dt::Ctx& c, int entry) {
     static const char* kNames[] = {
         "png_handle_pCAL", "png_handle_sCAL", "png_handle_tEXt",
         "png_handle_zTXt", "png_handle_iTXt", "png_handle_unknown"};
@@ -3177,8 +3502,9 @@ DT_TEST(wave15png, w15_png_handle_c,
     itxt.insert(itxt.end(), z2.begin(), z2.end());
     std::vector<u8> payloads[6] = {pcal, scal, text, ztxt, itxt,
                                    {1, 2, 3, 4, 5, 6}};
-    pngHandleCase(c, kNames, payloads, 6);
+    if (entry < 6) { pngHandleCase(c, kNames, payloads, 6, entry); return; }
     auto bytes = craftPng();
+    if (entry == 6) {
     // png_cache_unknown_chunk(png, info, length)
     pngReadEntry(c, bytes, [&](PngSide& s, int) {
         s.fn<void (*)(void*, void*)>("png_read_info")(s.png, s.info);
@@ -3188,6 +3514,8 @@ DT_TEST(wave15png, w15_png_handle_c,
         s.fn<void (*)(void*)>("png_reset_crc")(s.png);
         s.fn<int (*)(void*, u32)>("png_cache_unknown_chunk")(s.png, 6);
     });
+    return;
+    }
     // png_decompress_chunk(png, comp_type, length, ...): internal
     // helper used by zTXt/iCCP; drive via a stored payload.
     pngReadEntry(c, bytes, [&](PngSide& s, int) {
@@ -3203,14 +3531,18 @@ DT_TEST(wave15png, w15_png_handle_c,
         c.check(rc == 0 || rc == 1, "png_decompress_chunk rc sane");
     });
 }
+DT_TEST(wave15png, w15_png_handle_c_0, "png_handle_pCAL") { body_w15_png_handle_c(c, 0); }
+DT_TEST(wave15png, w15_png_handle_c_1, "png_handle_sCAL") { body_w15_png_handle_c(c, 1); }
+DT_TEST(wave15png, w15_png_handle_c_2, "png_handle_tEXt") { body_w15_png_handle_c(c, 2); }
+DT_TEST(wave15png, w15_png_handle_c_3, "png_handle_zTXt") { body_w15_png_handle_c(c, 3); }
+DT_TEST(wave15png, w15_png_handle_c_4, "png_handle_iTXt") { body_w15_png_handle_c(c, 4); }
+DT_TEST(wave15png, w15_png_handle_c_5, "png_handle_unknown") { body_w15_png_handle_c(c, 5); }
+DT_TEST(wave15png, w15_png_handle_c_6, "png_cache_unknown_chunk") { body_w15_png_handle_c(c, 6); }
+DT_TEST(wave15png, w15_png_handle_c_7, "png_decompress_chunk") { body_w15_png_handle_c(c, 7); }
 
-DT_TEST(wave15png, w15_png_read_row_inflate,
-        "png_inflate_claim", "png_inflate_read", "png_inflate",
-        "png_read_IDAT_data", "png_read_finish_IDAT",
-        "png_read_start_row", "png_read_finish_row",
-        "png_combine_row") {
+void body_w15_png_read_row_inflate(dt::Ctx& c, int entry) {
     auto bytes = craftPng();
-    for (int entry = 0; entry < 8; ++entry) {
+    
         u8 buf[2][1024];
         int iv[2] = {-7, -7};
         std::memset(buf, 0x5A, sizeof buf);
@@ -3300,23 +3632,25 @@ DT_TEST(wave15png, w15_png_read_row_inflate,
         c.expectEq(iv[0], iv[1], "png read row/inflate result");
         c.expectMem(buf[0], buf[1], sizeof buf[0],
                     "png read row/inflate buf");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_read_row_inflate_0, "png_inflate_claim") { body_w15_png_read_row_inflate(c, 0); }
+DT_TEST(wave15png, w15_png_read_row_inflate_1, "png_inflate_read") { body_w15_png_read_row_inflate(c, 1); }
+DT_TEST(wave15png, w15_png_read_row_inflate_2, "png_inflate") { body_w15_png_read_row_inflate(c, 2); }
+DT_TEST(wave15png, w15_png_read_row_inflate_3, "png_read_IDAT_data") { body_w15_png_read_row_inflate(c, 3); }
+DT_TEST(wave15png, w15_png_read_row_inflate_4, "png_read_finish_IDAT") { body_w15_png_read_row_inflate(c, 4); }
+DT_TEST(wave15png, w15_png_read_row_inflate_5, "png_read_start_row") { body_w15_png_read_row_inflate(c, 5); }
+DT_TEST(wave15png, w15_png_read_row_inflate_6, "png_read_finish_row") { body_w15_png_read_row_inflate(c, 6); }
+DT_TEST(wave15png, w15_png_read_row_inflate_7, "png_combine_row") { body_w15_png_read_row_inflate(c, 7); }
 
-DT_TEST(wave15png, w15_png_filter_interlace,
-        "png_do_read_interlace", "png_read_filter_row",
-        "png_read_filter_row_sub", "png_read_filter_row_up",
-        "png_read_filter_row_avg",
-        "png_read_filter_row_paeth_1byte_pixel",
-        "png_read_filter_row_paeth_multibyte_pixel",
-        "png_default_read_data") {
+void body_w15_png_filter_interlace(dt::Ctx& c, int entry) {
     auto bytes = craftPng();
     static const char* kFilters[5] = {
         "png_read_filter_row_sub", "png_read_filter_row_up",
         "png_read_filter_row_avg",
         "png_read_filter_row_paeth_1byte_pixel",
         "png_read_filter_row_paeth_multibyte_pixel"};
-    for (int entry = 0; entry < 8; ++entry) {
+    
         u8 buf[2][256];
         int iv[2] = {-7, -7};
         std::memset(buf, 0x5A, sizeof buf);
@@ -3380,8 +3714,16 @@ DT_TEST(wave15png, w15_png_filter_interlace,
         });
         c.expectEq(iv[0], iv[1], "png filter result");
         c.expectMem(buf[0], buf[1], sizeof buf[0], "png filter row");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_filter_interlace_0, "png_do_read_interlace") { body_w15_png_filter_interlace(c, 0); }
+DT_TEST(wave15png, w15_png_filter_interlace_1, "png_read_filter_row") { body_w15_png_filter_interlace(c, 1); }
+DT_TEST(wave15png, w15_png_filter_interlace_2, "png_read_filter_row_sub") { body_w15_png_filter_interlace(c, 2); }
+DT_TEST(wave15png, w15_png_filter_interlace_3, "png_read_filter_row_up") { body_w15_png_filter_interlace(c, 3); }
+DT_TEST(wave15png, w15_png_filter_interlace_4, "png_read_filter_row_avg") { body_w15_png_filter_interlace(c, 4); }
+DT_TEST(wave15png, w15_png_filter_interlace_5, "png_read_filter_row_paeth_1byte_pixel") { body_w15_png_filter_interlace(c, 5); }
+DT_TEST(wave15png, w15_png_filter_interlace_6, "png_read_filter_row_paeth_multibyte_pixel") { body_w15_png_filter_interlace(c, 6); }
+DT_TEST(wave15png, w15_png_filter_interlace_7, "png_default_read_data") { body_w15_png_filter_interlace(c, 7); }
 
 namespace {
 // Progressive-read fixture: create read struct, set progressive
@@ -3397,6 +3739,7 @@ void pngPushEntry(dt::Ctx& c, const std::vector<u8>& bytes,
         s.rev = side == 1;
         s.io = bytes;
         using CreateFn = void* (*)(const char*, void*, void*, void*);
+        g_pngCur = &s;
         s.png = s.fn<CreateFn>("png_create_read_struct")(
             "1.6.34", &s, reinterpret_cast<void*>(&pngErrFn),
             reinterpret_cast<void*>(&pngWarnFn));
@@ -3517,30 +3860,29 @@ void pngPushEntry(dt::Ctx& c, const std::vector<u8>& bytes,
 }
 } // namespace
 
-DT_TEST(wave15png, w15_png_push_a,
-        "png_process_data", "png_process_some_data",
-        "png_process_data_pause", "png_process_data_skip",
-        "png_push_restore_buffer", "png_push_save_buffer",
-        "png_push_read_sig", "png_push_read_chunk") {
+void body_w15_png_push_a(dt::Ctx& c, int entry) {
     auto bytes = craftPng();
-    for (int entry = 0; entry < 8; ++entry)
-        pngPushEntry(c, bytes, entry, "push_a");
+            pngPushEntry(c, bytes, entry, "push_a");
 }
+DT_TEST(wave15png, w15_png_push_a_0, "png_process_data") { body_w15_png_push_a(c, 0); }
+DT_TEST(wave15png, w15_png_push_a_1, "png_process_some_data") { body_w15_png_push_a(c, 1); }
+DT_TEST(wave15png, w15_png_push_a_2, "png_process_data_pause") { body_w15_png_push_a(c, 2); }
+DT_TEST(wave15png, w15_png_push_a_3, "png_process_data_skip") { body_w15_png_push_a(c, 3); }
+DT_TEST(wave15png, w15_png_push_a_4, "png_push_restore_buffer") { body_w15_png_push_a(c, 4); }
+DT_TEST(wave15png, w15_png_push_a_5, "png_push_save_buffer") { body_w15_png_push_a(c, 5); }
+DT_TEST(wave15png, w15_png_push_a_6, "png_push_read_sig") { body_w15_png_push_a(c, 6); }
+DT_TEST(wave15png, w15_png_push_a_7, "png_push_read_chunk") { body_w15_png_push_a(c, 7); }
 
-DT_TEST(wave15png, w15_png_push_b,
-        "png_push_read_IDAT", "png_push_fill_buffer",
-        "png_push_have_end", "png_push_have_info",
-        "png_process_IDAT_data", "png_push_process_row",
-        "png_push_have_row", "png_read_push_finish_row") {
+void body_w15_png_push_b(dt::Ctx& c, int entry) {
     auto bytes = craftPng();
     // Entries 13-15 (push_process_row/have_row/read_push_finish_row)
     // are row-completion internals: they are called directly here
     // after a full progressive feed has put the reader in row
     // state, in addition to the feed itself.
-    for (int entry = 8; entry < 16; ++entry) {
+    
         if (entry < 13) {
             pngPushEntry(c, bytes, entry, "push_b");
-            continue;
+            return;
         }
         int prog[2][3] = {};
         for (int side = 0; side < 2; ++side) {
@@ -3549,7 +3891,8 @@ DT_TEST(wave15png, w15_png_push_b,
             s.rev = side == 1;
             s.io = bytes;
             using CreateFn = void* (*)(const char*, void*, void*, void*);
-            s.png = s.fn<CreateFn>("png_create_read_struct")(
+            g_pngCur = &s;
+        s.png = s.fn<CreateFn>("png_create_read_struct")(
                 "1.6.34", &s, reinterpret_cast<void*>(&pngErrFn),
                 reinterpret_cast<void*>(&pngWarnFn));
             if (!s.png) continue;
@@ -3581,16 +3924,20 @@ DT_TEST(wave15png, w15_png_push_b,
         }
         c.expectMem(prog[0], prog[1], sizeof prog[0],
                     "png push row internals counts");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_push_b_0, "png_push_read_IDAT") { body_w15_png_push_b(c, 8); }
+DT_TEST(wave15png, w15_png_push_b_1, "png_push_fill_buffer") { body_w15_png_push_b(c, 9); }
+DT_TEST(wave15png, w15_png_push_b_2, "png_push_have_end") { body_w15_png_push_b(c, 10); }
+DT_TEST(wave15png, w15_png_push_b_3, "png_push_have_info") { body_w15_png_push_b(c, 11); }
+DT_TEST(wave15png, w15_png_push_b_4, "png_process_IDAT_data") { body_w15_png_push_b(c, 12); }
+DT_TEST(wave15png, w15_png_push_b_5, "png_push_process_row") { body_w15_png_push_b(c, 13); }
+DT_TEST(wave15png, w15_png_push_b_6, "png_push_have_row") { body_w15_png_push_b(c, 14); }
+DT_TEST(wave15png, w15_png_push_b_7, "png_read_push_finish_row") { body_w15_png_push_b(c, 15); }
 
-DT_TEST(wave15png, w15_png_rtran_setters,
-        "png_set_background_fixed", "png_set_background",
-        "png_set_alpha_mode_fixed", "png_set_alpha_mode",
-        "png_set_gamma_fixed", "png_set_gamma",
-        "png_set_rgb_to_gray_fixed", "png_set_rgb_to_gray") {
+void body_w15_png_rtran_setters(dt::Ctx& c, int entry) {
     auto bytes = craftPng();
-    for (int entry = 0; entry < 8; ++entry) {
+    
         u8 rowsOut[2][kPngH][kPngW * 4];
         std::memset(rowsOut, 0x5A, sizeof rowsOut);
         pngReadEntry(c, bytes, [&](PngSide& s, int side) {
@@ -3639,16 +3986,20 @@ DT_TEST(wave15png, w15_png_rtran_setters,
         });
         c.expectMem(rowsOut[0], rowsOut[1], sizeof rowsOut[0],
                     "png rtran setter pixels");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_rtran_setters_0, "png_set_background_fixed") { body_w15_png_rtran_setters(c, 0); }
+DT_TEST(wave15png, w15_png_rtran_setters_1, "png_set_background") { body_w15_png_rtran_setters(c, 1); }
+DT_TEST(wave15png, w15_png_rtran_setters_2, "png_set_alpha_mode_fixed") { body_w15_png_rtran_setters(c, 2); }
+DT_TEST(wave15png, w15_png_rtran_setters_3, "png_set_alpha_mode") { body_w15_png_rtran_setters(c, 3); }
+DT_TEST(wave15png, w15_png_rtran_setters_4, "png_set_gamma_fixed") { body_w15_png_rtran_setters(c, 4); }
+DT_TEST(wave15png, w15_png_rtran_setters_5, "png_set_gamma") { body_w15_png_rtran_setters(c, 5); }
+DT_TEST(wave15png, w15_png_rtran_setters_6, "png_set_rgb_to_gray_fixed") { body_w15_png_rtran_setters(c, 6); }
+DT_TEST(wave15png, w15_png_rtran_setters_7, "png_set_rgb_to_gray") { body_w15_png_rtran_setters(c, 7); }
 
-DT_TEST(wave15png, w15_png_rtran_image,
-        "png_set_quantize", "png_init_read_transformations",
-        "png_read_transform_info", "png_do_read_transformations",
-        "png_progressive_combine_row", "png_image_free_function",
-        "png_build_16bit_table", "png_image_read_init") {
+void body_w15_png_rtran_image(dt::Ctx& c, int entry) {
     auto bytes = craftPng();
-    for (int entry = 0; entry < 8; ++entry) {
+    
         u8 buf[2][1024];
         int iv[2] = {-7, -7};
         std::memset(buf, 0x5A, sizeof buf);
@@ -3739,16 +4090,20 @@ DT_TEST(wave15png, w15_png_rtran_image,
         });
         c.expectEq(iv[0], iv[1], "png rtran/image result");
         c.expectMem(buf[0], buf[1], sizeof buf[0], "png rtran/image buf");
-    }
+    
 }
+DT_TEST(wave15png, w15_png_rtran_image_0, "png_set_quantize") { body_w15_png_rtran_image(c, 0); }
+DT_TEST(wave15png, w15_png_rtran_image_1, "png_init_read_transformations") { body_w15_png_rtran_image(c, 1); }
+DT_TEST(wave15png, w15_png_rtran_image_2, "png_read_transform_info") { body_w15_png_rtran_image(c, 2); }
+DT_TEST(wave15png, w15_png_rtran_image_3, "png_do_read_transformations") { body_w15_png_rtran_image(c, 3); }
+DT_TEST(wave15png, w15_png_rtran_image_4, "png_progressive_combine_row") { body_w15_png_rtran_image(c, 4); }
+DT_TEST(wave15png, w15_png_rtran_image_5, "png_image_free_function") { body_w15_png_rtran_image(c, 5); }
+DT_TEST(wave15png, w15_png_rtran_image_6, "png_build_16bit_table") { body_w15_png_rtran_image(c, 6); }
+DT_TEST(wave15png, w15_png_rtran_image_7, "png_image_read_init") { body_w15_png_rtran_image(c, 7); }
 
-DT_TEST(wave15png, w15_png_image_api,
-        "png_image_write_to_stdio", "png_image_begin_read_from_memory",
-        "png_image_finish_read", "png_image_begin_read_from_stdio",
-        "png_image_write_to_memory", "png_image_write_init",
-        "png_image_size", "png_save_uint_16") {
+void body_w15_png_image_api(dt::Ctx& c, int entry) {
     auto bytes = craftPng();
-    for (int entry = 0; entry < 8; ++entry) {
+    
         u8 buf[2][4096];
         int iv[2] = {-7, -7};
         std::memset(buf, 0x5A, sizeof buf);
@@ -3884,8 +4239,16 @@ DT_TEST(wave15png, w15_png_image_api,
         } else {
             c.expectMem(buf[0], buf[1], sizeof buf[0], "png_image pixels");
         }
-    }
+    
 }
+DT_TEST(wave15png, w15_png_image_api_0, "png_image_write_to_stdio") { body_w15_png_image_api(c, 0); }
+DT_TEST(wave15png, w15_png_image_api_1, "png_image_begin_read_from_memory") { body_w15_png_image_api(c, 1); }
+DT_TEST(wave15png, w15_png_image_api_2, "png_image_finish_read") { body_w15_png_image_api(c, 2); }
+DT_TEST(wave15png, w15_png_image_api_3, "png_image_begin_read_from_stdio") { body_w15_png_image_api(c, 3); }
+DT_TEST(wave15png, w15_png_image_api_4, "png_image_write_to_memory") { body_w15_png_image_api(c, 4); }
+DT_TEST(wave15png, w15_png_image_api_5, "png_image_write_init") { body_w15_png_image_api(c, 5); }
+DT_TEST(wave15png, w15_png_image_api_6, "png_image_size") { body_w15_png_image_api(c, 6); }
+DT_TEST(wave15png, w15_png_image_api_7, "png_save_uint_16") { body_w15_png_image_api(c, 7); }
 
 // ================================================================ libjpeg
 namespace {
@@ -3956,6 +4319,10 @@ bool jpegCompressSetup(dt::Ctx& c, JpegSide& s, bool rev) {
     wr32(s.cinfo, 0x3C, 2);   // JCS_RGB
     s.fn<void (*)(void*)>("_Z17jpeg_set_defaultsP20jpeg_compress_struct")(
         s.cinfo);
+    // Only JDCT_FLOAT is compiled in this fork; defaults leave
+    // JDCT_ISLOW and start_compress errors 48. The game pokes
+    // JDCT_FLOAT the same way (JPegCompressScreen).
+    wr32(s.cinfo, 0x108, 2); // dct_method = JDCT_FLOAT
     s.fn<void (*)(void*, int, u8)>(
         "_Z16jpeg_set_qualityP20jpeg_compress_structih")(s.cinfo, 90, 1);
     return true;
@@ -4027,6 +4394,12 @@ bool jpegDecompressSetup(dt::Ctx& c, JpegSide& s, bool rev,
     return true;
 }
 
+// jpeg_read_header resets dct_method to JDCT_ISLOW via
+// default_decompress_parms; only JDCT_FLOAT is compiled, so
+// poke it back after every read_header before start/read/jinit
+// inverse-DCT (game does the same in JPegDecompressToRaster).
+void jpegPokeFloatDct(JpegSide& s) { wr32(s.cinfo, 0x5C, 2); }
+
 void jpegDecompressTeardown(JpegSide& s) {
     g_jpegCur = &s;
     s.fn<void (*)(void*)>(
@@ -4050,16 +4423,8 @@ std::vector<u8> jpegEncodedOrig(dt::Ctx& c) {
 
 } // namespace
 
-DT_TEST(wave15jpg, w15_jpeg_compress,
-        "_Z19jpeg_CreateCompressP20jpeg_compress_structim",
-        "_Z21jpeg_destroy_compressP20jpeg_compress_struct",
-        "_Z19jpeg_abort_compressP20jpeg_compress_struct",
-        "_Z20jpeg_finish_compressP20jpeg_compress_struct",
-        "_Z19jpeg_start_compressP20jpeg_compress_structh",
-        "_Z20jpeg_write_scanlinesP20jpeg_compress_structPPhj",
-        "_Z19jpeg_write_raw_dataP20jpeg_compress_structPPPhj",
-        "_Z15jpeg_stdio_destP20jpeg_compress_structP7__sFILE") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_jpeg_compress(dt::Ctx& c, int entry) {
+    
         std::vector<u8> encoded[2];
         int iv[2] = {-7, -7};
         for (int side = 0; side < 2; ++side) {
@@ -4141,20 +4506,20 @@ DT_TEST(wave15jpg, w15_jpeg_compress,
                 c.expectMem(encoded[0].data(), encoded[1].data(),
                             encoded[0].size(), "jpeg encoded bytes");
         }
-    }
+    
 }
+DT_TEST(wave15jpg, w15_jpeg_compress_0, "_Z19jpeg_CreateCompressP20jpeg_compress_structim") { body_w15_jpeg_compress(c, 0); }
+DT_TEST(wave15jpg, w15_jpeg_compress_1, "_Z21jpeg_destroy_compressP20jpeg_compress_struct") { body_w15_jpeg_compress(c, 1); }
+DT_TEST(wave15jpg, w15_jpeg_compress_2, "_Z19jpeg_abort_compressP20jpeg_compress_struct") { body_w15_jpeg_compress(c, 2); }
+DT_TEST(wave15jpg, w15_jpeg_compress_3, "_Z20jpeg_finish_compressP20jpeg_compress_struct") { body_w15_jpeg_compress(c, 3); }
+DT_TEST(wave15jpg, w15_jpeg_compress_4, "_Z19jpeg_start_compressP20jpeg_compress_structh") { body_w15_jpeg_compress(c, 4); }
+DT_TEST(wave15jpg, w15_jpeg_compress_5, "_Z20jpeg_write_scanlinesP20jpeg_compress_structPPhj") { body_w15_jpeg_compress(c, 5); }
+DT_TEST(wave15jpg, w15_jpeg_compress_6, "_Z19jpeg_write_raw_dataP20jpeg_compress_structPPPhj") { body_w15_jpeg_compress(c, 6); }
+DT_TEST(wave15jpg, w15_jpeg_compress_7, "_Z15jpeg_stdio_destP20jpeg_compress_structP7__sFILE") { body_w15_jpeg_compress(c, 7); }
 
-DT_TEST(wave15jpg, w15_jpeg_marker_tables,
-        "_Z17jpeg_write_markerP20jpeg_compress_structiPKhj",
-        "_Z19jpeg_write_m_headerP20jpeg_compress_structij",
-        "_Z17jpeg_write_m_byteP20jpeg_compress_structi",
-        "_Z17jpeg_write_tablesP20jpeg_compress_struct",
-        "_Z22jpeg_gen_optimal_tableP20jpeg_compress_structP9JHUFF_TBLPl",
-        "_Z29jpeg_copy_critical_parametersP22jpeg_decompress_structP20jpeg_compress_struct",
-        "_Z23jpeg_write_coefficientsP20jpeg_compress_structPP20jvirt_barray_control",
-        "_Z10jpeg_abortP18jpeg_common_struct") {
+void body_w15_jpeg_marker_tables(dt::Ctx& c, int entry) {
     auto encodedOrig = jpegEncodedOrig(c);
-    for (int entry = 0; entry < 8; ++entry) {
+    
         std::vector<u8> encoded[2];
         int iv[2] = {-7, -7};
         for (int side = 0; side < 2; ++side) {
@@ -4369,20 +4734,20 @@ DT_TEST(wave15jpg, w15_jpeg_marker_tables,
                 c.expectMem(encoded[0].data(), encoded[1].data(),
                             encoded[0].size(), "jpeg marker/tables bytes");
         }
-    }
+    
 }
+DT_TEST(wave15jpg, w15_jpeg_marker_tables_0, "_Z17jpeg_write_markerP20jpeg_compress_structiPKhj") { body_w15_jpeg_marker_tables(c, 0); }
+DT_TEST(wave15jpg, w15_jpeg_marker_tables_1, "_Z19jpeg_write_m_headerP20jpeg_compress_structij") { body_w15_jpeg_marker_tables(c, 1); }
+DT_TEST(wave15jpg, w15_jpeg_marker_tables_2, "_Z17jpeg_write_m_byteP20jpeg_compress_structi") { body_w15_jpeg_marker_tables(c, 2); }
+DT_TEST(wave15jpg, w15_jpeg_marker_tables_3, "_Z17jpeg_write_tablesP20jpeg_compress_struct") { body_w15_jpeg_marker_tables(c, 3); }
+DT_TEST(wave15jpg, w15_jpeg_marker_tables_4, "_Z22jpeg_gen_optimal_tableP20jpeg_compress_structP9JHUFF_TBLPl") { body_w15_jpeg_marker_tables(c, 4); }
+DT_TEST(wave15jpg, w15_jpeg_marker_tables_5, "_Z29jpeg_copy_critical_parametersP22jpeg_decompress_structP20jpeg_compress_struct") { body_w15_jpeg_marker_tables(c, 5); }
+DT_TEST(wave15jpg, w15_jpeg_marker_tables_6, "_Z23jpeg_write_coefficientsP20jpeg_compress_structPP20jvirt_barray_control") { body_w15_jpeg_marker_tables(c, 6); }
+DT_TEST(wave15jpg, w15_jpeg_marker_tables_7, "_Z10jpeg_abortP18jpeg_common_struct") { body_w15_jpeg_marker_tables(c, 7); }
 
-DT_TEST(wave15jpg, w15_jpeg_decompress,
-        "_Z21jpeg_CreateDecompressP22jpeg_decompress_structim",
-        "_Z23jpeg_destroy_decompressP22jpeg_decompress_struct",
-        "_Z21jpeg_abort_decompressP22jpeg_decompress_struct",
-        "_Z16jpeg_read_headerP22jpeg_decompress_structh",
-        "_Z18jpeg_consume_inputP22jpeg_decompress_struct",
-        "_Z22jpeg_finish_decompressP22jpeg_decompress_struct",
-        "_Z21jpeg_start_decompressP22jpeg_decompress_struct",
-        "_Z19jpeg_read_scanlinesP22jpeg_decompress_structPPhj") {
+void body_w15_jpeg_decompress(dt::Ctx& c, int entry) {
     auto encoded = jpegEncodedOrig(c);
-    for (int entry = 0; entry < 8; ++entry) {
+    
         u8 pixels[2][8 * 16 * 4];
         int iv[2] = {-7, -7};
         std::memset(pixels, 0x5A, sizeof pixels);
@@ -4398,6 +4763,7 @@ DT_TEST(wave15jpg, w15_jpeg_decompress,
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     s.fn<u8 (*)(void*)>(
                         "_Z21jpeg_start_decompressP22jpeg_decompress_"
                         "struct")(s.cinfo);
@@ -4426,6 +4792,7 @@ DT_TEST(wave15jpg, w15_jpeg_decompress,
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     s.fn<void (*)(void*)>(
                         "_Z21jpeg_abort_decompressP22jpeg_decompress_"
                         "struct")(s.cinfo);
@@ -4444,20 +4811,20 @@ DT_TEST(wave15jpg, w15_jpeg_decompress,
         if (entry != 2 && entry != 4)
             c.expectMem(pixels[0], pixels[1], sizeof pixels[0],
                         "jpeg decompressed pixels");
-    }
+    
 }
+DT_TEST(wave15jpg, w15_jpeg_decompress_0, "_Z21jpeg_CreateDecompressP22jpeg_decompress_structim") { body_w15_jpeg_decompress(c, 0); }
+DT_TEST(wave15jpg, w15_jpeg_decompress_1, "_Z23jpeg_destroy_decompressP22jpeg_decompress_struct") { body_w15_jpeg_decompress(c, 1); }
+DT_TEST(wave15jpg, w15_jpeg_decompress_2, "_Z21jpeg_abort_decompressP22jpeg_decompress_struct") { body_w15_jpeg_decompress(c, 2); }
+DT_TEST(wave15jpg, w15_jpeg_decompress_3, "_Z16jpeg_read_headerP22jpeg_decompress_structh") { body_w15_jpeg_decompress(c, 3); }
+DT_TEST(wave15jpg, w15_jpeg_decompress_4, "_Z18jpeg_consume_inputP22jpeg_decompress_struct") { body_w15_jpeg_decompress(c, 4); }
+DT_TEST(wave15jpg, w15_jpeg_decompress_5, "_Z22jpeg_finish_decompressP22jpeg_decompress_struct") { body_w15_jpeg_decompress(c, 5); }
+DT_TEST(wave15jpg, w15_jpeg_decompress_6, "_Z21jpeg_start_decompressP22jpeg_decompress_struct") { body_w15_jpeg_decompress(c, 6); }
+DT_TEST(wave15jpg, w15_jpeg_decompress_7, "_Z19jpeg_read_scanlinesP22jpeg_decompress_structPPhj") { body_w15_jpeg_decompress(c, 7); }
 
-DT_TEST(wave15jpg, w15_jpeg_decompress2,
-        "_Z18jpeg_read_raw_dataP22jpeg_decompress_structPPPhj",
-        "_Z14jpeg_stdio_srcP22jpeg_decompress_structP7__sFILE",
-        "_Z22jpeg_resync_to_restartP22jpeg_decompress_structi",
-        "_Z25jpeg_set_marker_processorP22jpeg_decompress_structiPFhS0_E",
-        "_Z22jpeg_read_coefficientsP22jpeg_decompress_struct",
-        "_Z12jpeg_destroyP18jpeg_common_struct",
-        "_Z20jpeg_fill_bit_bufferP21bitread_working_stateiii",
-        "_Z16jpeg_huff_decodeP21bitread_working_stateiiP13d_derived_tbli") {
+void body_w15_jpeg_decompress2(dt::Ctx& c, int entry) {
     auto encoded = jpegEncodedOrig(c);
-    for (int entry = 0; entry < 8; ++entry) {
+    
         int iv[2] = {-7, -7};
         u8 buf[2][512];
         std::memset(buf, 0x5A, sizeof buf);
@@ -4474,6 +4841,7 @@ DT_TEST(wave15jpg, w15_jpeg_decompress2,
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     s.cinfo[0x59] = 1; // raw_data_out
                     s.fn<u8 (*)(void*)>(
                         "_Z21jpeg_start_decompressP22jpeg_decompress_"
@@ -4499,11 +4867,13 @@ DT_TEST(wave15jpg, w15_jpeg_decompress2,
                     iv[side] = s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     break;
                 case 2:
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     iv[side] = s.fn<u8 (*)(void*, int)>(
                         "_Z22jpeg_resync_to_restartP22jpeg_decompress_"
                         "structi")(s.cinfo, 0);
@@ -4524,6 +4894,7 @@ DT_TEST(wave15jpg, w15_jpeg_decompress2,
                     iv[side] = s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     iv[side] = iv[side] * 10 + markerCalls;
                     break;
                 }
@@ -4531,6 +4902,7 @@ DT_TEST(wave15jpg, w15_jpeg_decompress2,
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     iv[side] =
                         s.fn<void* (*)(void*)>(
                             "_Z22jpeg_read_coefficientsP22jpeg_decompress_"
@@ -4556,6 +4928,7 @@ DT_TEST(wave15jpg, w15_jpeg_decompress2,
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     iv[side] = s.fn<u8 (*)(void*, int, int, int)>(
                         "_Z20jpeg_fill_bit_bufferP21bitread_working_"
                         "stateiii")(state, 0, 0, 16);
@@ -4568,6 +4941,7 @@ DT_TEST(wave15jpg, w15_jpeg_decompress2,
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     iv[side] = s.fn<int (*)(void*, int, int, void*, int)>(
                         "_Z16jpeg_huff_decodeP21bitread_working_stateii"
                         "P13d_derived_tbli")(state, 0, 0, nullptr, 0);
@@ -4580,18 +4954,18 @@ DT_TEST(wave15jpg, w15_jpeg_decompress2,
         c.expectEq(iv[0], iv[1], "jpeg decompress2 result");
         c.expectMem(buf[0], buf[1], sizeof buf[0],
                     "jpeg decompress2 state");
-    }
+    
 }
+DT_TEST(wave15jpg, w15_jpeg_decompress2_0, "_Z18jpeg_read_raw_dataP22jpeg_decompress_structPPPhj") { body_w15_jpeg_decompress2(c, 0); }
+DT_TEST(wave15jpg, w15_jpeg_decompress2_1, "_Z14jpeg_stdio_srcP22jpeg_decompress_structP7__sFILE") { body_w15_jpeg_decompress2(c, 1); }
+DT_TEST(wave15jpg, w15_jpeg_decompress2_2, "_Z22jpeg_resync_to_restartP22jpeg_decompress_structi") { body_w15_jpeg_decompress2(c, 2); }
+DT_TEST(wave15jpg, w15_jpeg_decompress2_3, "_Z25jpeg_set_marker_processorP22jpeg_decompress_structiPFhS0_E") { body_w15_jpeg_decompress2(c, 3); }
+DT_TEST(wave15jpg, w15_jpeg_decompress2_4, "_Z22jpeg_read_coefficientsP22jpeg_decompress_struct") { body_w15_jpeg_decompress2(c, 4); }
+DT_TEST(wave15jpg, w15_jpeg_decompress2_5, "_Z12jpeg_destroyP18jpeg_common_struct") { body_w15_jpeg_decompress2(c, 5); }
+DT_TEST(wave15jpg, w15_jpeg_decompress2_6, "_Z20jpeg_fill_bit_bufferP21bitread_working_stateiii") { body_w15_jpeg_decompress2(c, 6); }
+DT_TEST(wave15jpg, w15_jpeg_decompress2_7, "_Z16jpeg_huff_decodeP21bitread_working_stateiiP13d_derived_tbli") { body_w15_jpeg_decompress2(c, 7); }
 
-DT_TEST(wave15jpg, w15_jpeg_jinit_compress,
-        "_Z23jinit_c_coef_controllerP20jpeg_compress_structh",
-        "_Z21jinit_color_converterP20jpeg_compress_struct",
-        "_Z17jinit_forward_dctP20jpeg_compress_struct",
-        "_Z18jinit_huff_encoderP20jpeg_compress_struct",
-        "_Z21jinit_compress_masterP20jpeg_compress_struct",
-        "_Z23jinit_c_main_controllerP20jpeg_compress_structh",
-        "_Z19jinit_marker_writerP20jpeg_compress_struct",
-        "_Z22jinit_c_master_controlP20jpeg_compress_structh") {
+void body_w15_jpeg_jinit_compress(dt::Ctx& c, int entry) {
     static const char* kNames[8] = {
         "_Z23jinit_c_coef_controllerP20jpeg_compress_structh",
         "_Z21jinit_color_converterP20jpeg_compress_struct",
@@ -4601,7 +4975,7 @@ DT_TEST(wave15jpg, w15_jpeg_jinit_compress,
         "_Z23jinit_c_main_controllerP20jpeg_compress_structh",
         "_Z19jinit_marker_writerP20jpeg_compress_struct",
         "_Z22jinit_c_master_controlP20jpeg_compress_structh"};
-    for (int entry = 0; entry < 8; ++entry) {
+    
         int iv[2] = {-7, -7};
         for (int side = 0; side < 2; ++side) {
             JpegSide s;
@@ -4626,18 +5000,18 @@ DT_TEST(wave15jpg, w15_jpeg_jinit_compress,
             jpegCompressTeardown(s);
         }
         c.expectEq(iv[0], iv[1], "jpeg jinit compress error count");
-    }
+    
 }
+DT_TEST(wave15jpg, w15_jpeg_jinit_compress_0, "_Z23jinit_c_coef_controllerP20jpeg_compress_structh") { body_w15_jpeg_jinit_compress(c, 0); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_compress_1, "_Z21jinit_color_converterP20jpeg_compress_struct") { body_w15_jpeg_jinit_compress(c, 1); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_compress_2, "_Z17jinit_forward_dctP20jpeg_compress_struct") { body_w15_jpeg_jinit_compress(c, 2); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_compress_3, "_Z18jinit_huff_encoderP20jpeg_compress_struct") { body_w15_jpeg_jinit_compress(c, 3); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_compress_4, "_Z21jinit_compress_masterP20jpeg_compress_struct") { body_w15_jpeg_jinit_compress(c, 4); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_compress_5, "_Z23jinit_c_main_controllerP20jpeg_compress_structh") { body_w15_jpeg_jinit_compress(c, 5); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_compress_6, "_Z19jinit_marker_writerP20jpeg_compress_struct") { body_w15_jpeg_jinit_compress(c, 6); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_compress_7, "_Z22jinit_c_master_controlP20jpeg_compress_structh") { body_w15_jpeg_jinit_compress(c, 7); }
 
-DT_TEST(wave15jpg, w15_jpeg_jinit_decompress,
-        "_Z23jinit_d_coef_controllerP22jpeg_decompress_structh",
-        "_Z23jinit_color_deconverterP22jpeg_decompress_struct",
-        "_Z17jinit_inverse_dctP22jpeg_decompress_struct",
-        "_Z18jinit_huff_decoderP22jpeg_decompress_struct",
-        "_Z22jinit_input_controllerP22jpeg_decompress_struct",
-        "_Z23jinit_d_main_controllerP22jpeg_decompress_structh",
-        "_Z19jinit_marker_readerP22jpeg_decompress_struct",
-        "_Z23jinit_master_decompressP22jpeg_decompress_struct") {
+void body_w15_jpeg_jinit_decompress(dt::Ctx& c, int entry) {
     static const char* kNames[8] = {
         "_Z23jinit_d_coef_controllerP22jpeg_decompress_structh",
         "_Z23jinit_color_deconverterP22jpeg_decompress_struct",
@@ -4648,7 +5022,7 @@ DT_TEST(wave15jpg, w15_jpeg_jinit_decompress,
         "_Z19jinit_marker_readerP22jpeg_decompress_struct",
         "_Z23jinit_master_decompressP22jpeg_decompress_struct"};
     auto encoded = jpegEncodedOrig(c);
-    for (int entry = 0; entry < 8; ++entry) {
+    
         int iv[2] = {-7, -7};
         for (int side = 0; side < 2; ++side) {
             JpegSide s;
@@ -4661,6 +5035,7 @@ DT_TEST(wave15jpg, w15_jpeg_jinit_decompress,
                 s.fn<int (*)(void*, u8)>(
                     "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                     s.cinfo, 1);
+                    jpegPokeFloatDct(s);
                 if (entry == 0 || entry == 5)
                     s.fn<void (*)(void*, u8)>(kNames[entry])(s.cinfo, 0);
                 else
@@ -4672,20 +5047,20 @@ DT_TEST(wave15jpg, w15_jpeg_jinit_decompress,
             jpegDecompressTeardown(s);
         }
         c.expectEq(iv[0], iv[1], "jpeg jinit decompress error count");
-    }
+    
 }
+DT_TEST(wave15jpg, w15_jpeg_jinit_decompress_0, "_Z23jinit_d_coef_controllerP22jpeg_decompress_structh") { body_w15_jpeg_jinit_decompress(c, 0); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_decompress_1, "_Z23jinit_color_deconverterP22jpeg_decompress_struct") { body_w15_jpeg_jinit_decompress(c, 1); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_decompress_2, "_Z17jinit_inverse_dctP22jpeg_decompress_struct") { body_w15_jpeg_jinit_decompress(c, 2); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_decompress_3, "_Z18jinit_huff_decoderP22jpeg_decompress_struct") { body_w15_jpeg_jinit_decompress(c, 3); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_decompress_4, "_Z22jinit_input_controllerP22jpeg_decompress_struct") { body_w15_jpeg_jinit_decompress(c, 4); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_decompress_5, "_Z23jinit_d_main_controllerP22jpeg_decompress_structh") { body_w15_jpeg_jinit_decompress(c, 5); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_decompress_6, "_Z19jinit_marker_readerP22jpeg_decompress_struct") { body_w15_jpeg_jinit_decompress(c, 6); }
+DT_TEST(wave15jpg, w15_jpeg_jinit_decompress_7, "_Z23jinit_master_decompressP22jpeg_decompress_struct") { body_w15_jpeg_jinit_decompress(c, 7); }
 
-DT_TEST(wave15jpg, w15_jpeg_mem,
-        "_Z23jinit_c_prep_controllerP20jpeg_compress_structh",
-        "_Z17jinit_downsamplerP20jpeg_compress_struct",
-        "_Z23jinit_d_post_controllerP22jpeg_decompress_structh",
-        "_Z15jinit_upsamplerP22jpeg_decompress_struct",
-        "_Z16jinit_memory_mgrP18jpeg_common_struct",
-        "_Z14jpeg_get_smallP18jpeg_common_structm",
-        "_Z15jpeg_free_smallP18jpeg_common_structPvm",
-        "_Z13jpeg_mem_initP18jpeg_common_struct") {
+void body_w15_jpeg_mem(dt::Ctx& c, int entry) {
     auto encoded = jpegEncodedOrig(c);
-    for (int entry = 0; entry < 8; ++entry) {
+    
         int iv[2] = {-7, -7};
         for (int side = 0; side < 2; ++side) {
             JpegSide s;
@@ -4716,6 +5091,7 @@ DT_TEST(wave15jpg, w15_jpeg_mem,
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     s.fn<void (*)(void*, u8)>(
                         "_Z23jinit_d_post_controllerP22jpeg_decompress_"
                         "structh")(s.cinfo, 0);
@@ -4725,6 +5101,7 @@ DT_TEST(wave15jpg, w15_jpeg_mem,
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
+                        jpegPokeFloatDct(s);
                     s.fn<void (*)(void*)>(
                         "_Z15jinit_upsamplerP22jpeg_decompress_struct")(
                         s.cinfo);
@@ -4779,8 +5156,16 @@ DT_TEST(wave15jpg, w15_jpeg_mem,
             else jpegCompressTeardown(s);
         }
         c.expectEq(iv[0], iv[1], "jpeg mem/jinit result");
-    }
+    
 }
+DT_TEST(wave15jpg, w15_jpeg_mem_0, "_Z23jinit_c_prep_controllerP20jpeg_compress_structh") { body_w15_jpeg_mem(c, 0); }
+DT_TEST(wave15jpg, w15_jpeg_mem_1, "_Z17jinit_downsamplerP20jpeg_compress_struct") { body_w15_jpeg_mem(c, 1); }
+DT_TEST(wave15jpg, w15_jpeg_mem_2, "_Z23jinit_d_post_controllerP22jpeg_decompress_structh") { body_w15_jpeg_mem(c, 2); }
+DT_TEST(wave15jpg, w15_jpeg_mem_3, "_Z15jinit_upsamplerP22jpeg_decompress_struct") { body_w15_jpeg_mem(c, 3); }
+DT_TEST(wave15jpg, w15_jpeg_mem_4, "_Z16jinit_memory_mgrP18jpeg_common_struct") { body_w15_jpeg_mem(c, 4); }
+DT_TEST(wave15jpg, w15_jpeg_mem_5, "_Z14jpeg_get_smallP18jpeg_common_structm") { body_w15_jpeg_mem(c, 5); }
+DT_TEST(wave15jpg, w15_jpeg_mem_6, "_Z15jpeg_free_smallP18jpeg_common_structPvm") { body_w15_jpeg_mem(c, 6); }
+DT_TEST(wave15jpg, w15_jpeg_mem_7, "_Z13jpeg_mem_initP18jpeg_common_struct") { body_w15_jpeg_mem(c, 7); }
 
 // ================================================================ mpg123
 namespace {
@@ -4854,12 +5239,8 @@ constexpr int kMpgStereo = 2, kMpgMono = 1;
 
 } // namespace
 
-DT_TEST(wave15mpg, w15_mpg_format,
-        "mpg123_format_none", "mpg123_format_all", "mpg123_format",
-        "mpg123_format_support", "INT123_frame_output_format",
-        "INT123_invalidate_format", "samples_to_storage",
-        "INT123_samples_to_bytes") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_mpg_format(dt::Ctx& c, int entry) {
+    
         i64 iv[2] = {-7, -7};
         mpgEntry(c, false, [&](MpgSide& s, int side) {
             switch (entry) {
@@ -4923,14 +5304,19 @@ DT_TEST(wave15mpg, w15_mpg_format,
             }
         });
         c.expectEq(iv[0], iv[1], "mpg123 format result");
-    }
+    
 }
+DT_TEST(wave15mpg, w15_mpg_format_0, "mpg123_format_none") { body_w15_mpg_format(c, 0); }
+DT_TEST(wave15mpg, w15_mpg_format_1, "mpg123_format_all") { body_w15_mpg_format(c, 1); }
+DT_TEST(wave15mpg, w15_mpg_format_2, "mpg123_format") { body_w15_mpg_format(c, 2); }
+DT_TEST(wave15mpg, w15_mpg_format_3, "mpg123_format_support") { body_w15_mpg_format(c, 3); }
+DT_TEST(wave15mpg, w15_mpg_format_4, "INT123_frame_output_format") { body_w15_mpg_format(c, 4); }
+DT_TEST(wave15mpg, w15_mpg_format_5, "INT123_invalidate_format") { body_w15_mpg_format(c, 5); }
+DT_TEST(wave15mpg, w15_mpg_format_6, "samples_to_storage") { body_w15_mpg_format(c, 6); }
+DT_TEST(wave15mpg, w15_mpg_format_7, "INT123_samples_to_bytes") { body_w15_mpg_format(c, 7); }
 
-DT_TEST(wave15mpg, w15_mpg_fmt_pars,
-        "mpg123_fmt_none", "mpg123_fmt_all", "mpg123_fmt",
-        "mpg123_fmt_support", "mpg123_new_pars", "mpg123_delete_pars",
-        "INT123_frame_init", "mpg123_reset_eq") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_mpg_fmt_pars(dt::Ctx& c, int entry) {
+    
         i64 iv[2] = {-7, -7};
         for (int side = 0; side < 2; ++side) {
             MpgSide s;
@@ -4986,15 +5372,19 @@ DT_TEST(wave15mpg, w15_mpg_fmt_pars,
             s.fn<void (*)(void*)>("mpg123_delete_pars")(pars);
         }
         c.expectEq(iv[0], iv[1], "mpg123 fmt/pars result");
-    }
+    
 }
+DT_TEST(wave15mpg, w15_mpg_fmt_pars_0, "mpg123_fmt_none") { body_w15_mpg_fmt_pars(c, 0); }
+DT_TEST(wave15mpg, w15_mpg_fmt_pars_1, "mpg123_fmt_all") { body_w15_mpg_fmt_pars(c, 1); }
+DT_TEST(wave15mpg, w15_mpg_fmt_pars_2, "mpg123_fmt") { body_w15_mpg_fmt_pars(c, 2); }
+DT_TEST(wave15mpg, w15_mpg_fmt_pars_3, "mpg123_fmt_support") { body_w15_mpg_fmt_pars(c, 3); }
+DT_TEST(wave15mpg, w15_mpg_fmt_pars_4, "mpg123_new_pars") { body_w15_mpg_fmt_pars(c, 4); }
+DT_TEST(wave15mpg, w15_mpg_fmt_pars_5, "mpg123_delete_pars") { body_w15_mpg_fmt_pars(c, 5); }
+DT_TEST(wave15mpg, w15_mpg_fmt_pars_6, "INT123_frame_init") { body_w15_mpg_fmt_pars(c, 6); }
+DT_TEST(wave15mpg, w15_mpg_fmt_pars_7, "mpg123_reset_eq") { body_w15_mpg_fmt_pars(c, 7); }
 
-DT_TEST(wave15mpg, w15_mpg_frame_buffers,
-        "INT123_frame_init_par", "INT123_frame_outbuffer",
-        "mpg123_replace_buffer", "INT123_frame_buffers",
-        "INT123_frame_buffers_reset", "INT123_frame_fill_toc",
-        "INT123_frame_reset", "INT123_frame_exit") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_mpg_frame_buffers(dt::Ctx& c, int entry) {
+    
         i64 iv[2] = {-7, -7};
         mpgEntry(c, entry >= 3, [&](MpgSide& s, int side) {
             switch (entry) {
@@ -5048,15 +5438,19 @@ DT_TEST(wave15mpg, w15_mpg_frame_buffers,
             }
         });
         c.expectEq(iv[0], iv[1], "mpg123 frame buffers result");
-    }
+    
 }
+DT_TEST(wave15mpg, w15_mpg_frame_buffers_0, "INT123_frame_init_par") { body_w15_mpg_frame_buffers(c, 0); }
+DT_TEST(wave15mpg, w15_mpg_frame_buffers_1, "INT123_frame_outbuffer") { body_w15_mpg_frame_buffers(c, 1); }
+DT_TEST(wave15mpg, w15_mpg_frame_buffers_2, "mpg123_replace_buffer") { body_w15_mpg_frame_buffers(c, 2); }
+DT_TEST(wave15mpg, w15_mpg_frame_buffers_3, "INT123_frame_buffers") { body_w15_mpg_frame_buffers(c, 3); }
+DT_TEST(wave15mpg, w15_mpg_frame_buffers_4, "INT123_frame_buffers_reset") { body_w15_mpg_frame_buffers(c, 4); }
+DT_TEST(wave15mpg, w15_mpg_frame_buffers_5, "INT123_frame_fill_toc") { body_w15_mpg_frame_buffers(c, 5); }
+DT_TEST(wave15mpg, w15_mpg_frame_buffers_6, "INT123_frame_reset") { body_w15_mpg_frame_buffers(c, 6); }
+DT_TEST(wave15mpg, w15_mpg_frame_buffers_7, "INT123_frame_exit") { body_w15_mpg_frame_buffers(c, 7); }
 
-DT_TEST(wave15mpg, w15_mpg_frame_offsets,
-        "mpg123_info", "INT123_frame_index_find",
-        "INT123_frame_ins2outs", "INT123_frame_outs",
-        "INT123_frame_expect_outsamples", "INT123_frame_offset",
-        "INT123_frame_set_frameseek", "INT123_frame_skip") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_mpg_frame_offsets(dt::Ctx& c, int entry) {
+    
         i64 iv[2] = {-7, -7};
         u8 infoBuf[2][128];
         std::memset(infoBuf, 0x5A, sizeof infoBuf);
@@ -5109,15 +5503,19 @@ DT_TEST(wave15mpg, w15_mpg_frame_offsets,
         if (entry == 0)
             c.expectMem(infoBuf[0], infoBuf[1], sizeof infoBuf[0],
                         "mpg123_info struct");
-    }
+    
 }
+DT_TEST(wave15mpg, w15_mpg_frame_offsets_0, "mpg123_info") { body_w15_mpg_frame_offsets(c, 0); }
+DT_TEST(wave15mpg, w15_mpg_frame_offsets_1, "INT123_frame_index_find") { body_w15_mpg_frame_offsets(c, 1); }
+DT_TEST(wave15mpg, w15_mpg_frame_offsets_2, "INT123_frame_ins2outs") { body_w15_mpg_frame_offsets(c, 2); }
+DT_TEST(wave15mpg, w15_mpg_frame_offsets_3, "INT123_frame_outs") { body_w15_mpg_frame_offsets(c, 3); }
+DT_TEST(wave15mpg, w15_mpg_frame_offsets_4, "INT123_frame_expect_outsamples") { body_w15_mpg_frame_offsets(c, 4); }
+DT_TEST(wave15mpg, w15_mpg_frame_offsets_5, "INT123_frame_offset") { body_w15_mpg_frame_offsets(c, 5); }
+DT_TEST(wave15mpg, w15_mpg_frame_offsets_6, "INT123_frame_set_frameseek") { body_w15_mpg_frame_offsets(c, 6); }
+DT_TEST(wave15mpg, w15_mpg_frame_offsets_7, "INT123_frame_skip") { body_w15_mpg_frame_offsets(c, 7); }
 
-DT_TEST(wave15mpg, w15_mpg_ntom_volume,
-        "INT123_ntom_ins2outs", "INT123_ntom_frmouts",
-        "INT123_ntom_frame_outsamples", "INT123_ntom_frameoff",
-        "INT123_ntom_set_ntom", "INT123_ntom_val", "mpg123_volume",
-        "mpg123_getvolume") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_mpg_ntom_volume(dt::Ctx& c, int entry) {
+    
         i64 iv[2] = {-7, -7};
         double dv[2][3] = {};
         mpgEntry(c, true, [&](MpgSide& s, int side) {
@@ -5168,14 +5566,19 @@ DT_TEST(wave15mpg, w15_mpg_ntom_volume,
         });
         c.expectEq(iv[0], iv[1], "mpg123 ntom/volume result");
         c.expectMem(dv[0], dv[1], sizeof dv[0], "mpg123 getvolume");
-    }
+    
 }
+DT_TEST(wave15mpg, w15_mpg_ntom_volume_0, "INT123_ntom_ins2outs") { body_w15_mpg_ntom_volume(c, 0); }
+DT_TEST(wave15mpg, w15_mpg_ntom_volume_1, "INT123_ntom_frmouts") { body_w15_mpg_ntom_volume(c, 1); }
+DT_TEST(wave15mpg, w15_mpg_ntom_volume_2, "INT123_ntom_frame_outsamples") { body_w15_mpg_ntom_volume(c, 2); }
+DT_TEST(wave15mpg, w15_mpg_ntom_volume_3, "INT123_ntom_frameoff") { body_w15_mpg_ntom_volume(c, 3); }
+DT_TEST(wave15mpg, w15_mpg_ntom_volume_4, "INT123_ntom_set_ntom") { body_w15_mpg_ntom_volume(c, 4); }
+DT_TEST(wave15mpg, w15_mpg_ntom_volume_5, "INT123_ntom_val") { body_w15_mpg_ntom_volume(c, 5); }
+DT_TEST(wave15mpg, w15_mpg_ntom_volume_6, "mpg123_volume") { body_w15_mpg_ntom_volume(c, 6); }
+DT_TEST(wave15mpg, w15_mpg_ntom_volume_7, "mpg123_getvolume") { body_w15_mpg_ntom_volume(c, 7); }
 
-DT_TEST(wave15mpg, w15_mpg_index_icy,
-        "INT123_fi_init", "INT123_fi_exit", "INT123_fi_resize",
-        "INT123_fi_add", "INT123_fi_set", "INT123_fi_reset",
-        "INT123_icy2utf8", "INT123_init_icy") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_mpg_index_icy(dt::Ctx& c, int entry) {
+    
         i64 iv[2] = {-7, -7};
         char str[2][128] = {};
         for (int side = 0; side < 2; ++side) {
@@ -5245,14 +5648,19 @@ DT_TEST(wave15mpg, w15_mpg_index_icy,
         if (entry == 6) expectStr(c, str[0], str[1], "INT123_icy2utf8");
         if (entry == 7)
             c.expectMem(str[0], str[1], 64, "INT123_init_icy state");
-    }
+    
 }
+DT_TEST(wave15mpg, w15_mpg_index_icy_0, "INT123_fi_init") { body_w15_mpg_index_icy(c, 0); }
+DT_TEST(wave15mpg, w15_mpg_index_icy_1, "INT123_fi_exit") { body_w15_mpg_index_icy(c, 1); }
+DT_TEST(wave15mpg, w15_mpg_index_icy_2, "INT123_fi_resize") { body_w15_mpg_index_icy(c, 2); }
+DT_TEST(wave15mpg, w15_mpg_index_icy_3, "INT123_fi_add") { body_w15_mpg_index_icy(c, 3); }
+DT_TEST(wave15mpg, w15_mpg_index_icy_4, "INT123_fi_set") { body_w15_mpg_index_icy(c, 4); }
+DT_TEST(wave15mpg, w15_mpg_index_icy_5, "INT123_fi_reset") { body_w15_mpg_index_icy(c, 5); }
+DT_TEST(wave15mpg, w15_mpg_index_icy_6, "INT123_icy2utf8") { body_w15_mpg_index_icy(c, 6); }
+DT_TEST(wave15mpg, w15_mpg_index_icy_7, "INT123_init_icy") { body_w15_mpg_index_icy(c, 7); }
 
-DT_TEST(wave15mpg, w15_mpg_readers,
-        "INT123_open_feed", "INT123_feed_more", "INT123_feed_set_pos",
-        "INT123_open_bad", "bad_init", "bad_close", "bad_fullread",
-        "bad_head_read") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_mpg_readers(dt::Ctx& c, int entry) {
+    
         i64 iv[2] = {-7, -7};
         mpgEntry(c, false, [&](MpgSide& s, int side) {
             auto stream = mpgStream();
@@ -5302,31 +5710,49 @@ DT_TEST(wave15mpg, w15_mpg_readers,
             }
         });
         c.expectEq(iv[0], iv[1], "mpg123 readers result");
-    }
+    
 }
+DT_TEST(wave15mpg, w15_mpg_readers_0, "INT123_open_feed") { body_w15_mpg_readers(c, 0); }
+DT_TEST(wave15mpg, w15_mpg_readers_1, "INT123_feed_more") { body_w15_mpg_readers(c, 1); }
+DT_TEST(wave15mpg, w15_mpg_readers_2, "INT123_feed_set_pos") { body_w15_mpg_readers(c, 2); }
+DT_TEST(wave15mpg, w15_mpg_readers_3, "INT123_open_bad") { body_w15_mpg_readers(c, 3); }
+DT_TEST(wave15mpg, w15_mpg_readers_4, "bad_init") { body_w15_mpg_readers(c, 4); }
+DT_TEST(wave15mpg, w15_mpg_readers_5, "bad_close") { body_w15_mpg_readers(c, 5); }
+DT_TEST(wave15mpg, w15_mpg_readers_6, "bad_fullread") { body_w15_mpg_readers(c, 6); }
+DT_TEST(wave15mpg, w15_mpg_readers_7, "bad_head_read") { body_w15_mpg_readers(c, 7); }
 
-DT_TEST(wave15mpg, w15_mpg_synth,
-        "INT123_synth_1to1", "INT123_synth_2to1", "INT123_synth_4to1",
-        "INT123_synth_ntom", "INT123_synth_1to1_8bit",
-        "INT123_synth_2to1_8bit", "INT123_synth_4to1_8bit",
-        "INT123_synth_ntom_8bit") {
+void body_w15_mpg_synth(dt::Ctx& c, int entry) {
     static const char* kNames[8] = {
         "INT123_synth_1to1", "INT123_synth_2to1", "INT123_synth_4to1",
         "INT123_synth_ntom", "INT123_synth_1to1_8bit",
         "INT123_synth_2to1_8bit", "INT123_synth_4to1_8bit",
         "INT123_synth_ntom_8bit"};
-    for (int entry = 0; entry < 8; ++entry) {
+    
         i64 iv[2] = {-7, -7};
         u8 outBuf[2][8192];
         std::memset(outBuf, 0x5A, sizeof outBuf);
         mpgEntry(c, true, [&](MpgSide& s, int side) {
-            // Populate frame/format state by decoding first.
-            static u8 out[65536];
-            size_t done = 0;
-            s.fn<int (*)(void*, const u8*, size_t, u8*, size_t, size_t*)>(
-                "mpg123_decode")(s.mh, nullptr, 0, out, sizeof out, &done);
+            // Explicit synth setup: one mpg123_decode may stop at
+            // MPG123_NEW_FORMAT before frame buffers/decwin/conv
+            // table exist, and synth dereferences all three.
+            // frame_buffers allocates buffs+decwin,
+            // make_decode_tables fills decwin,
+            // make_conv16to8_table fills the 8-bit table.
+            s.fn<int (*)(void*)>("INT123_frame_buffers")(s.mh);
+            s.fn<void (*)(void*)>("INT123_make_decode_tables")(s.mh);
+            s.fn<int (*)(void*)>("INT123_make_conv16to8_table")(s.mh);
+            // Deterministic synth state (frame_init defaults):
+            // bo=0, ntom phase 0x4000, ntom step 0x8000 (1:1).
+            u8* mh = static_cast<u8*>(s.mh);
+            wr32(mh, 0x485C, 0);       // bo
+            wr32(mh, 0x4878, 0);       // have_eq_settings
+            std::memset(mh + 0x91C0, 0, 0x18);
+            wr32(mh, 0x91C0, 0x4000);  // ntom_val[0]
+            wr32(mh, 0x91C8, 0x4000);  // ntom_val[1]
+            wr32(mh, 0x91D0, 0x8000);  // ntom_step
             // Replace output buffer with ours so synth writes are
-            // observable (buffer.data at mh+0xb458 per L24).
+            // observable (buffer.data at mh+0xb458 per L24);
+            // replace_buffer also zeroes buffer.fill.
             s.fn<int (*)(void*, u8*, i64)>("mpg123_replace_buffer")(
                 s.mh, outBuf[side], sizeof outBuf[side]);
             double band[64];
@@ -5340,15 +5766,19 @@ DT_TEST(wave15mpg, w15_mpg_synth,
         c.expectEq(iv[0], iv[1], "mpg123 synth result");
         c.expectMem(outBuf[0], outBuf[1], sizeof outBuf[0],
                     "mpg123 synth output");
-    }
+    
 }
+DT_TEST(wave15mpg, w15_mpg_synth_0, "INT123_synth_1to1") { body_w15_mpg_synth(c, 0); }
+DT_TEST(wave15mpg, w15_mpg_synth_1, "INT123_synth_2to1") { body_w15_mpg_synth(c, 1); }
+DT_TEST(wave15mpg, w15_mpg_synth_2, "INT123_synth_4to1") { body_w15_mpg_synth(c, 2); }
+DT_TEST(wave15mpg, w15_mpg_synth_3, "INT123_synth_ntom") { body_w15_mpg_synth(c, 3); }
+DT_TEST(wave15mpg, w15_mpg_synth_4, "INT123_synth_1to1_8bit") { body_w15_mpg_synth(c, 4); }
+DT_TEST(wave15mpg, w15_mpg_synth_5, "INT123_synth_2to1_8bit") { body_w15_mpg_synth(c, 5); }
+DT_TEST(wave15mpg, w15_mpg_synth_6, "INT123_synth_4to1_8bit") { body_w15_mpg_synth(c, 6); }
+DT_TEST(wave15mpg, w15_mpg_synth_7, "INT123_synth_ntom_8bit") { body_w15_mpg_synth(c, 7); }
 
-DT_TEST(wave15mpg, w15_mpg_compat_misc,
-        "INT123_safe_realloc", "strdup", "INT123_compat_open",
-        "INT123_compat_close", "INT123_make_conv16to8_table",
-        "INT123_make_decode_tables", "INT123_set_synth_functions",
-        "INT123_synth_ntom_set_step") {
-    for (int entry = 0; entry < 8; ++entry) {
+void body_w15_mpg_compat_misc(dt::Ctx& c, int entry) {
+    
         i64 iv[2] = {-7, -7};
         char str[2][128] = {};
         mpgEntry(c, true, [&](MpgSide& s, int side) {
@@ -5397,6 +5827,9 @@ DT_TEST(wave15mpg, w15_mpg_compat_misc,
                     "INT123_make_conv16to8_table")(s.mh);
                 break;
             case 5:
+                // make_decode_tables writes through decwin, which
+                // only frame_buffers allocates (null before).
+                s.fn<int (*)(void*)>("INT123_frame_buffers")(s.mh);
                 s.fn<void (*)(void*)>("INT123_make_decode_tables")(s.mh);
                 iv[side] = 1;
                 break;
@@ -5412,5 +5845,13 @@ DT_TEST(wave15mpg, w15_mpg_compat_misc,
         });
         c.expectEq(iv[0], iv[1], "mpg123 compat/misc result");
         if (entry == 1) expectStr(c, str[0], str[1], "strdup copy");
-    }
+    
 }
+DT_TEST(wave15mpg, w15_mpg_compat_misc_0, "INT123_safe_realloc") { body_w15_mpg_compat_misc(c, 0); }
+DT_TEST(wave15mpg, w15_mpg_compat_misc_1, "strdup") { body_w15_mpg_compat_misc(c, 1); }
+DT_TEST(wave15mpg, w15_mpg_compat_misc_2, "INT123_compat_open") { body_w15_mpg_compat_misc(c, 2); }
+DT_TEST(wave15mpg, w15_mpg_compat_misc_3, "INT123_compat_close") { body_w15_mpg_compat_misc(c, 3); }
+DT_TEST(wave15mpg, w15_mpg_compat_misc_4, "INT123_make_conv16to8_table") { body_w15_mpg_compat_misc(c, 4); }
+DT_TEST(wave15mpg, w15_mpg_compat_misc_5, "INT123_make_decode_tables") { body_w15_mpg_compat_misc(c, 5); }
+DT_TEST(wave15mpg, w15_mpg_compat_misc_6, "INT123_set_synth_functions") { body_w15_mpg_compat_misc(c, 6); }
+DT_TEST(wave15mpg, w15_mpg_compat_misc_7, "INT123_synth_ntom_set_step") { body_w15_mpg_compat_misc(c, 7); }

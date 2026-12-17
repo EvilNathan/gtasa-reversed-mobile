@@ -73,6 +73,23 @@
 // globals snapshot. Float lanes use the framework near-miss
 // tolerance; nearMisses are recorded.
 //
+// Triage r15 (8 cases, 0 pass, checks=0): root cause was
+// resolveGlobals() hard-failing on ClumpOffset -- it (and
+// g_ikChainMan/g_boneNodeMan/memMoved) is extern-asm only in
+// the reversed sources, never defined, so rev_ClumpOffset does
+// not exist and reversed code binds the ORIGINAL global at
+// load. Shared globals now alias r=o. Also fixed: clump data
+// is a POINTER at clump+ClumpOffset (was seeded inline), the
+// association list is null-terminated (was circular: infinite
+// loop in every list walk), AnimAssocDefinition names are
+// inline char[16] (were seeded as pointers), heap entries got
+// real free/block-desc args (were scratch pattern), plugin
+// ctor/dtor/copy got the planted offset 0x60. All 8 cases are
+// split per entry with an enriched _v variant (richer live
+// state: partial/playing associations, cutscene objects/text,
+// IK/bone pools populated, heap common-size bin, anim cache
+// free list) so one bad entry hides nothing.
+//
 // Honest scope: empty/small-state fixture, no live game state.
 // Two seeded associations/sequences/frames/bone nodes, two anim
 // blocks/animations, empty IK/bone pools and lists, zeroed
@@ -261,7 +278,8 @@ bool resolveGlobals(dt::Ctx& c) {
     for (auto& g : g_globals) {
         g.o = static_cast<unsigned char*>(c.origFn(g.name));
         g.r = static_cast<unsigned char*>(c.revFn(g.name));
-        if (!g.o || !g.r) {
+        if (!g.r && g.o) g.r = g.o; // shared extern-asm global
+        if (!g.o) {
             std::fprintf(stderr, "wave15 anim: global %s missing o=%p r=%p\n",
                          g.name, (void*)g.o, (void*)g.r);
             if (contains(g.name, "ClumpOffset") ||
@@ -304,11 +322,12 @@ constexpr int kAuxBlock = 0x000, kAuxStaticArray = 0x040,
               kAuxLink = 0x5C0, kAuxDescriptor = 0x5E0,
               kAuxDefinition = 0x600, kAuxFreeBlock = 0x640,
               kAuxMat = 0x6C0, kAuxVec = 0x700,
-              kAuxRwHier = 0x720, kAuxScratch = 0x800;
+              kAuxRwHier = 0x720, kAuxScratch = 0x800,
+              kAuxClumpData = 0x1000;
 
 struct Fixture {
     unsigned char* self = nullptr;   // 0x8000
-    unsigned char* aux = nullptr;    // 0x1000
+    unsigned char* aux = nullptr;    // 0x1800
     unsigned char* clump = nullptr;  // 0x400
     unsigned char* frame = nullptr;  // 0x200
     unsigned char* entity = nullptr; // 0x1000
@@ -370,7 +389,8 @@ void seedStaticAssoc(unsigned char* a, unsigned char* seqPtrs,
 void seedAssoc(unsigned char* a, unsigned char* hierarchy,
                unsigned char* nodes, float blend, int16_t animId) {
     poke<void*>(a, 0x00, g_vtable);
-    selfLink(a, 0x08);                   // list link
+    poke<void*>(a, 0x08, nullptr);       // list pNext
+    poke<void*>(a, 0x10, nullptr);       // list pPrev
     poke<int16_t>(a, 0x18, 2);           // num nodes
     poke<int16_t>(a, 0x1A, 0);           // anim grp
     poke<void*>(a, 0x20, nodes);
@@ -489,7 +509,7 @@ void seedHeap(Fixture& fx) {
 }
 void seedFixture(const Side& s, Fixture& fx, const Entry& e) {
     fx.self = allocZero(0x8000);
-    fx.aux = allocZero(0x1000);
+    fx.aux = allocZero(0x1800);
     fx.clump = allocZero(0x400);
     fx.frame = allocZero(0x200);
     fx.entity = allocZero(0x1000);
@@ -566,10 +586,13 @@ void seedFixture(const Side& s, Fixture& fx, const Entry& e) {
     poke<void*>(aux, kAuxBonePtrs, aux + kAuxBoneNodes);
     poke<void*>(aux, kAuxBonePtrs + 8, aux + kAuxBoneNodes + 0xC0);
     // descriptor / definition
-    poke<void*>(aux, kAuxDefinition, fx.str);
-    poke<void*>(aux, kAuxDefinition + 0x08, fx.str);
-    poke<void*>(aux, kAuxDefinition + 0x10, fx.str); // block name
-    poke<int32_t>(aux, kAuxDefinition + 0x20, 0);    // clump id
+    std::memcpy(aux + kAuxDefinition, "test", 5);        // pName[16]
+    std::memcpy(aux + kAuxDefinition + 0x10, "test", 5); // pBlockName[16]
+    poke<int32_t>(aux, kAuxDescriptor, 0);       // descriptor id
+    poke<uint32_t>(aux, kAuxDescriptor + 4, 0);  // default flags
+    poke<int32_t>(aux, kAuxDescriptor + 8, 1);
+    poke<uint32_t>(aux, kAuxDescriptor + 12, 1);
+    poke<int32_t>(aux, kAuxDefinition + 0x20, -1);   // clump id
     poke<int32_t>(aux, kAuxDefinition + 0x24, 1);    // num req anims
     poke<void*>(aux, kAuxDefinition + 0x28, fx.ptrLane);
     poke<void*>(aux, kAuxDefinition + 0x30, aux + kAuxDescriptor);
@@ -595,19 +618,26 @@ void seedFixture(const Side& s, Fixture& fx, const Entry& e) {
     selfLink(fx.clump, 0x10);
     selfLink(fx.clump, 0x20);
     selfLink(fx.clump, 0x30);
-    unsigned char* cd = fx.clump + 0x60;
+    // ClumpData(clump) = *(clump + ClumpOffset): a pointer.
+    unsigned char* cd = aux + kAuxClumpData;
+    poke<void*>(fx.clump, 0x60,
+                contains(e.sym, "AnimBlendClumpDestroy")
+                    ? nullptr // delete data: no fixture interior
+                    : (void*)cd);
     bool emptyList = contains(e.sym, "RemoveAllAssociations") ||
                      contains(e.sym, "RemoveAssociations");
     if (emptyList) {
-        selfLink(cd, 0x00);
+        poke<void*>(cd, 0x00, nullptr);
+        poke<void*>(cd, 0x08, nullptr);
     } else {
+        // Null-terminated sentinel list (head pNext, tail null).
         unsigned char* a1 = aux + kAuxAssoc;
         unsigned char* a2 = aux + kAuxAssoc2;
         poke<void*>(cd, 0x00, a1 + 0x08);
-        poke<void*>(cd, 0x08, a2 + 0x08);
+        poke<void*>(cd, 0x08, nullptr);
         poke<void*>(a1, 0x08, a2 + 0x08);
         poke<void*>(a1, 0x10, cd);
-        poke<void*>(a2, 0x08, cd);
+        poke<void*>(a2, 0x08, nullptr);
         poke<void*>(a2, 0x10, a1 + 0x08);
     }
     poke<int32_t>(cd, 0x10, 2);                      // num bones
@@ -655,7 +685,8 @@ void seedFixture(const Side& s, Fixture& fx, const Entry& e) {
                 poke<void*>(self, 0x20, nullptr);
             break;
         case 4: // clump data
-            selfLink(self, 0x00);
+            poke<void*>(self, 0x00, nullptr);
+            poke<void*>(self, 0x08, nullptr);
             poke<int32_t>(self, 0x10, 2);
             poke<void*>(self, 0x18, fx.fout);
             poke<void*>(self, 0x20, aux + kAuxFrameData);
@@ -838,9 +869,9 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
                                "ms_aAnimAssocDefinitions")) {
         for (int i = 0; i < 2; ++i) {
             unsigned char* d = defs + i * 0x38;
-            poke<void*>(d, 0x00, fx.str);
-            poke<void*>(d, 0x08, fx.str);
-            poke<void*>(d, 0x10, fx.str);
+            std::memcpy(d, "test", 5);
+            std::memcpy(d + 0x10, "test", 5);
+            poke<int32_t>(d, 0x20, -1);
             poke<int32_t>(d, 0x24, 1);
             poke<void*>(d, 0x28, fx.ptrLane);
             poke<void*>(d, 0x30, fx.aux + kAuxDescriptor);
@@ -871,7 +902,7 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
 struct BufRef { const void* base; size_t size; long tag; };
 std::vector<BufRef> knownBufs(const Side& s, const Fixture& fx) {
     std::vector<BufRef> v = {
-        {fx.self, 0x8000, 0x10000}, {fx.aux, 0x1000, 0x20000},
+        {fx.self, 0x8000, 0x10000}, {fx.aux, 0x1800, 0x20000},
         {fx.clump, 0x400, 0x30000}, {fx.frame, 0x200, 0x40000},
         {fx.entity, 0x1000, 0x50000}, {fx.heap, 0x2000, 0x60000},
         {fx.groups, 0x400, 0x70000}, {fx.engine, 0x4000, 0x80000},
@@ -940,11 +971,132 @@ using FnF = float (*)(void*, void*, void*, void*, void*, void*,
                       float, float, float, float, float, float,
                       float, float, float, float, float, float);
 
-Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter) {
+
+// ---- enriched variant (_v): richer live state -------------------
+void seedListC(unsigned char* list, unsigned char** items, int n,
+               int stride) {
+    poke<void*>(list, 0x00, n ? (void*)items[0] : nullptr);
+    poke<void*>(list, 0x08, n ? (void*)items[n - 1] : nullptr);
+    poke<int32_t>(list, 0x10, n);
+    for (int i = 0; i < n; ++i) {
+        poke<void*>(items[i], 0x00, i ? (void*)items[i - 1] : nullptr);
+        poke<void*>(items[i], 0x08,
+                    i + 1 < n ? (void*)items[i + 1] : nullptr);
+        (void)stride;
+    }
+}
+void enrich(const Side& s, Fixture& fx, const Entry& e) {
+    unsigned char* aux = fx.aux;
+    // Partial + playing associations, fuller blend.
+    poke<uint16_t>(aux, kAuxAssoc + 0x46, 0x13);  // play|repeat|partial
+    poke<uint16_t>(aux, kAuxAssoc2 + 0x46, 0x11); // play|partial
+    poke<float>(aux, kAuxAssoc + 0x30, 0.75f);
+    poke<uint16_t>(aux, kAuxStaticArray + 0x0E, 0x11);
+    aux[kAuxFrameData] = 1;
+    aux[kAuxFrameData + 0x20] = 1;
+    poke<int32_t>(aux, kAuxUpdateData, 1); // include partial
+    // Self-side manager pools / heap bins.
+    if (e.seed == 14) { // IK manager: 1 active + pooled chains
+        unsigned char* self = fx.self;
+        seedIKChain(fx, self);
+        unsigned char* active[] = {self};
+        seedListC(self + 0xF00, active, 1, 0x78);
+        unsigned char* pool[] = {self + 0x78, self + 0xF0,
+                                 self + 0x168};
+        seedListC(self + 0xF18, pool, 3, 0x78);
+    } else if (e.seed == 16) { // bone manager pool
+        unsigned char* self = fx.self;
+        for (int i = 0; i < 4; ++i)
+            seedBoneNode(self + i * 0xC0, i + 1, aux + kAuxInterp);
+        unsigned char* pool[] = {self, self + 0xC0, self + 0x180,
+                                 self + 0x240};
+        seedListC(self + 0x6000, pool, 4, 0xC0);
+    } else if (e.seed == 9) { // heap common-size bin
+        unsigned char* bins = fx.self + 0x100;
+        unsigned char* bin = bins + 0x60; // size class 1
+        poke<void*>(bin, 0x18, bin + 0x28);
+        poke<void*>(bin, 0x20, bin);
+        poke<void*>(bin + 0x28, 0x18, bin + 0x28);
+        poke<void*>(bin + 0x28, 0x20, bin);
+        poke<int32_t>(bin, 0x50, 0x40);
+        poke<void*>(fx.self, 0x60, bins);
+    } else if (e.seed == 10) { // common size with a binned block
+        unsigned char* fb = aux + kAuxFreeBlock;
+        poke<void*>(fx.self, 0x18, fb);
+        poke<void*>(fb, 0x18, fx.self + 0x28);
+        poke<void*>(fb, 0x20, fx.self);
+        poke<void*>(fx.self + 0x28, 0x20, fb);
+        poke<int32_t>(fx.self, 0x58, 1); // m_free
+    }
+    // Cutscene live state.
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_cutsceneName"))
+        std::memcpy(q, "test", 5);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_numCutsceneObjs"))
+        poke<int32_t>(q, 0, 1);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_pCutsceneObjects"))
+        poke<void*>(q, 0, fx.entity);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_cutscenePlayStatus"))
+        poke<int32_t>(q, 0, 1);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_cutsceneTimer"))
+        poke<float>(q, 0, 0.5f);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_cLoadObjectName"))
+        std::memcpy(q, "test", 5);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_cLoadAnimName"))
+        std::memcpy(q, "test", 5);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_numTextOutput"))
+        poke<int32_t>(q, 0, 1);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_cTextOutput"))
+        poke<void*>(q, 0, fx.str);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_iTextDuration"))
+        poke<int32_t>(q, 0, 1000);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_pHiddenEntities"))
+        poke<void*>(q, 0, fx.entity);
+    if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_iNumHiddenEntities"))
+        poke<int32_t>(q, 0, 1);
+    // Anim cache free list with a real store (4 links).
+    if (auto* cache = globalPtr(s, "CAnimManager", "ms_animCache")) {
+        unsigned char* store = aux + kAuxScratch + 0x600;
+        for (int i = 0; i < 4; ++i) {
+            unsigned char* link = store + i * 0x18;
+            poke<void*>(link, 0x00, nullptr);
+            poke<void*>(link, 0x08,
+                        i ? (void*)(store + (i - 1) * 0x18)
+                          : (void*)(cache + 0x30));
+            poke<void*>(link, 0x10,
+                        i < 3 ? (void*)(store + (i + 1) * 0x18)
+                              : (void*)(cache + 0x48));
+        }
+        poke<void*>(cache, 0x30 + 0x10, store);
+        poke<void*>(cache, 0x48 + 0x08, store + 3 * 0x18);
+        poke<void*>(cache, 0x60, store);
+    }
+    // Global IK/bone managers populated (shared globals).
+    if (auto* q = globalPtr(s, nullptr, "g_ikChainMan")) {
+        seedIKChain(fx, q);
+        unsigned char* active[] = {q};
+        seedListC(q + 0xF00, active, 1, 0x78);
+        unsigned char* pool[] = {q + 0x78, q + 0xF0};
+        seedListC(q + 0xF18, pool, 2, 0x78);
+    }
+    if (auto* q = globalPtr(s, nullptr, "g_boneNodeMan")) {
+        for (int i = 0; i < 4; ++i)
+            seedBoneNode(q + i * 0xC0, i + 1, aux + kAuxInterp);
+        unsigned char* pool[] = {q, q + 0xC0, q + 0x180, q + 0x240};
+        seedListC(q + 0x6000, pool, 4, 0xC0);
+    }
+    if (auto* q = globalPtr(s, "CWorld", "Players"))
+        poke<void*>(q, 0, fx.entity);
+    if (auto* q = globalPtr(s, "CModelInfo", "ms_modelInfoPtrs"))
+        poke<void*>(q, 8, aux + kAuxScratch + 0x340);
+}
+
+Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
+            bool enriched = false) {
     Fixture fx;
     seedFixture(s, fx, e);
     restoreGlobals();
     seedGlobals(s, fx, e);
+    if (enriched) enrich(s, fx, e);
     // Unclaimed setup: animation creation needs the scheme that
     // PluginAttach registers (claimed in its own entry).
     if (contains(e.sym, "CreateAnimationForHierarchy")) {
@@ -992,6 +1144,10 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter) {
         case 'z': xa[xi++] = fx.fout; break;
         case 'C': xa[xi++] = (void*)&genericCb; break;
         case 'h': xa[xi++] = fx.heap; break;
+        case 'x': xa[xi++] = fx.aux + kAuxFreeBlock; break;
+        case 'w': xa[xi++] = fx.heap; break; // block desc
+        case 'o': xa[xi++] = fx.aux + kAuxDescriptor; break;
+        case 'O': xa[xi++] = reinterpret_cast<void*>(0x60); break;
         case 'p': xa[xi++] = fx.heap + 0x18; break;
         case 'r': {
             RwMemoryA mem{readData, 512, 0};
@@ -1046,7 +1202,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter) {
     snap.retClass = ptrClass(bufs, ret);
     if (fx.stream) snap.streamPos = at<uint32_t>(fx.stream, 0x10);
     snap.self = normBytes(bufs, fx.self, 0x8000);
-    snap.aux = normBytes(bufs, fx.aux, 0x1000);
+    snap.aux = normBytes(bufs, fx.aux, 0x1800);
     snap.clump = normBytes(bufs, fx.clump, 0x400);
     snap.frame = normBytes(bufs, fx.frame, 0x200);
     snap.entity = normBytes(bufs, fx.entity, 0x1000);
@@ -1075,41 +1231,39 @@ void expectVec(dt::Ctx& c, const std::vector<uint8_t>& a,
     }
     if (!a.empty()) c.expectMem(a.data(), b.data(), a.size(), what);
 }
-void runCase(dt::Ctx& c, const Entry* entries, int n, Fam fam) {
-    (void)fam;
+void runEntry(dt::Ctx& c, const Entry& e, bool enriched = false) {
     initVtable();
-    if (!resolveGlobals(c)) return;
+    if (!resolveGlobals(c)) {
+        c.check(false, "resolveGlobals");
+        return;
+    }
     Side o{&c, false}, r{&c, true};
-    for (int i = 0; i < n; ++i) {
-        const Entry& e = entries[i];
-        for (int iter = 0; iter < 2; ++iter) {
-            Snap so = runOne(c, o, e, iter);
-            Snap sr = runOne(c, r, e, iter);
-            if (e.ret == 1)
-                c.expectF32(so.fret, sr.fret, e.sym);
-            else if (e.ret == 0)
-                c.expectEq<long>(so.retClass, sr.retClass, e.sym);
-            c.expectEq<int>(so.cbCount, sr.cbCount, e.sym);
-            c.expectEq<uint32_t>(so.streamPos, sr.streamPos, e.sym);
-            expectVec(c, so.self, sr.self, e.sym);
-            expectVec(c, so.aux, sr.aux, e.sym);
-            expectVec(c, so.clump, sr.clump, e.sym);
-            expectVec(c, so.frame, sr.frame, e.sym);
-            expectVec(c, so.entity, sr.entity, e.sym);
-            expectVec(c, so.heap, sr.heap, e.sym);
-            expectVec(c, so.groups, sr.groups, e.sym);
-            expectVec(c, so.globals, sr.globals, e.sym);
-            c.expectMem(so.str, sr.str, sizeof so.str, e.sym);
-            c.expectMem(so.str2, sr.str2, sizeof so.str2, e.sym);
-            c.expectMem(so.out, sr.out, sizeof so.out, e.sym);
-            c.expectMem(so.fout, sr.fout, sizeof so.fout, e.sym);
-            for (int j = 0; j < 4; ++j)
-                c.expectEq<long>(so.ptrLane[j], sr.ptrLane[j], e.sym);
-        }
+    for (int iter = 0; iter < 2; ++iter) {
+        Snap so = runOne(c, o, e, iter, enriched);
+        Snap sr = runOne(c, r, e, iter, enriched);
+        if (e.ret == 1)
+            c.expectF32(so.fret, sr.fret, e.sym);
+        else if (e.ret == 0)
+            c.expectEq<long>(so.retClass, sr.retClass, e.sym);
+        c.expectEq<int>(so.cbCount, sr.cbCount, e.sym);
+        c.expectEq<uint32_t>(so.streamPos, sr.streamPos, e.sym);
+        expectVec(c, so.self, sr.self, e.sym);
+        expectVec(c, so.aux, sr.aux, e.sym);
+        expectVec(c, so.clump, sr.clump, e.sym);
+        expectVec(c, so.frame, sr.frame, e.sym);
+        expectVec(c, so.entity, sr.entity, e.sym);
+        expectVec(c, so.heap, sr.heap, e.sym);
+        expectVec(c, so.groups, sr.groups, e.sym);
+        expectVec(c, so.globals, sr.globals, e.sym);
+        c.expectMem(so.str, sr.str, sizeof so.str, e.sym);
+        c.expectMem(so.str2, sr.str2, sizeof so.str2, e.sym);
+        c.expectMem(so.out, sr.out, sizeof so.out, e.sym);
+        c.expectMem(so.fout, sr.fout, sizeof so.fout, e.sym);
+        for (int j = 0; j < 4; ++j)
+            c.expectEq<long>(so.ptrLane[j], sr.ptrLane[j], e.sym);
     }
     restoreGlobals();
 }
-
 
 } // namespace
 
@@ -1147,7 +1301,7 @@ const Entry kEntries_manager[] = {
     {"_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcP7RpClumpPS1_i", "TsKPI", 2, 1}, // CAnimBlendAssocGroup::CreateAssociations(char const*, RpClump*, char const**, int)
     {"_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcS1_S1_i", "TsssW", 2, 1}, // CAnimBlendAssocGroup::CreateAssociations(char const*, char const*, char const*, int)
     {"_ZN20CAnimBlendAssocGroup21InitEmptyAssociationsEP7RpClump", "TK", 2, 1}, // CAnimBlendAssocGroup::InitEmptyAssociations(RpClump*)
-    {"_ZN12CAnimManager22AddAnimAssocDefinitionEPKcS1_jjPNS_14AnimDescriptorE", "ssIIv", 0, 0}, // CAnimManager::AddAnimAssocDefinition(char const*, char const*, unsigned int, unsigned int, CAnimManager::AnimDescriptor*)
+    {"_ZN12CAnimManager22AddAnimAssocDefinitionEPKcS1_jjPNS_14AnimDescriptorE", "ssIIo", 0, 0}, // CAnimManager::AddAnimAssocDefinition(char const*, char const*, unsigned int, unsigned int, CAnimManager::AnimDescriptor*)
     {"_ZN12CAnimManager15AddAnimBlockRefEi", "I", 2, 0}, // CAnimManager::AddAnimBlockRef(int)
     {"_ZN12CAnimManager24AddAnimToAssocDefinitionEPNS_19AnimAssocDefinitionEPKc", "gs", 2, 0}, // CAnimManager::AddAnimToAssocDefinition(CAnimManager::AnimAssocDefinition*, char const*)
     {"_ZN12CAnimManager12AddAnimationEP7RpClump12AssocGroupId11AnimationId", "KII", 0, 0}, // CAnimManager::AddAnimation(RpClump*, AssocGroupId, AnimationId)
@@ -1246,9 +1400,9 @@ const Entry kEntries_hierarchy[] = {
 
 // ---- clump entries (53) ----
 const Entry kEntries_clump[] = {
-    {"_ZL18AnimBlendClumpCopyPvPKvii", "KKII", 0, 0}, // AnimBlendClumpCopy(void*, void const*, int, int)
-    {"_ZL20AnimBlendClumpCreatePvii", "KII", 0, 0}, // AnimBlendClumpCreate(void*, int, int)
-    {"_ZL21AnimBlendClumpDestroyPvii", "KII", 0, 0}, // AnimBlendClumpDestroy(void*, int, int)
+    {"_ZL18AnimBlendClumpCopyPvPKvii", "KKOI", 0, 0}, // AnimBlendClumpCopy(void*, void const*, int, int)
+    {"_ZL20AnimBlendClumpCreatePvii", "KOI", 0, 0}, // AnimBlendClumpCreate(void*, int, int)
+    {"_ZL21AnimBlendClumpDestroyPvii", "KOI", 0, 0}, // AnimBlendClumpDestroy(void*, int, int)
     {"_ZL23FillFrameArrayCBnonskinP18AnimBlendFrameDataPv", "dP", 2, 0}, // FillFrameArrayCBnonskin(AnimBlendFrameData*, void*)
     {"_ZL17FrameFindByBoneCBP18AnimBlendFrameDataPv", "dB", 2, 0}, // FrameFindByBoneCB(AnimBlendFrameData*, void*)
     {"_ZL27FrameFindByHashKeyCBnonskinP18AnimBlendFrameDataPv", "dI", 2, 0}, // FrameFindByHashKeyCBnonskin(AnimBlendFrameData*, void*)
@@ -1364,23 +1518,23 @@ const Entry kEntries_heap[] = {
     {"_ZN11CMemoryHeap4InitEPvmb", "ThZI", 2, 9}, // CMemoryHeap::Init(void*, unsigned long, bool)
     {"_ZNK11CMemoryHeap14IntegrityCheckEv", "T", 2, 9}, // CMemoryHeap::IntegrityCheck() const
     {"_ZN11CMemoryHeap6MallocEm", "TY", 0, 9}, // CMemoryHeap::Malloc(unsigned long)
-    {"_ZN11CMemoryHeap13MoveHeapBlockEP17HeapFreeBlockDescP13HeapBlockDesc", "Tvv", 0, 9}, // CMemoryHeap::MoveHeapBlock(HeapFreeBlockDesc*, HeapBlockDesc*)
+    {"_ZN11CMemoryHeap13MoveHeapBlockEP17HeapFreeBlockDescP13HeapBlockDesc", "Txw", 0, 9}, // CMemoryHeap::MoveHeapBlock(HeapFreeBlockDesc*, HeapBlockDesc*)
     {"_ZN11CMemoryHeap10MoveMemoryEPv", "Tp", 0, 9}, // CMemoryHeap::MoveMemory(void*)
     {"_ZN11CMemoryHeap10MoveMemoryEPvPS0_i", "TpPI", 0, 9}, // CMemoryHeap::MoveMemory(void*, void**, int)
     {"_ZNK11CMemoryHeap9ParseHeapEv", "T", 2, 9}, // CMemoryHeap::ParseHeap() const
     {"_ZN11CMemoryHeap7ReallocEPvm", "TpY", 0, 9}, // CMemoryHeap::Realloc(void*, unsigned long)
-    {"_ZN11CMemoryHeap12RegisterFreeEP17HeapFreeBlockDesc", "Tv", 2, 9}, // CMemoryHeap::RegisterFree(HeapFreeBlockDesc*)
-    {"_ZN11CMemoryHeap14RegisterMallocEP13HeapBlockDesc", "Tv", 2, 9}, // CMemoryHeap::RegisterMalloc(HeapBlockDesc*)
+    {"_ZN11CMemoryHeap12RegisterFreeEP17HeapFreeBlockDesc", "Tx", 2, 9}, // CMemoryHeap::RegisterFree(HeapFreeBlockDesc*)
+    {"_ZN11CMemoryHeap14RegisterMallocEP13HeapBlockDesc", "Tw", 2, 9}, // CMemoryHeap::RegisterMalloc(HeapBlockDesc*)
     {"_ZN11CMemoryHeap12SetDebugInfoEPvj", "pI", 2, 9}, // CMemoryHeap::SetDebugInfo(void*, unsigned int)
     {"_ZN10CommonSize4InitEi", "TI", 2, 10}, // CommonSize::Init(int)
     {"_ZN10CommonSize6MallocEv", "T", 0, 10}, // CommonSize::Malloc()
-    {"_ZN13HeapBlockDesc15InsertHeapBlockEPS_", "Tv", 2, 12}, // HeapBlockDesc::InsertHeapBlock(HeapBlockDesc*)
-    {"_ZN17HeapFreeBlockDesc19InsertHeapFreeBlockEPS_", "Tv", 2, 11}, // HeapFreeBlockDesc::InsertHeapFreeBlock(HeapFreeBlockDesc*)
-    {"_ZN17HeapFreeBlockDesc26InsertOrderedHeapFreeBlockEPS_", "Tv", 2, 11}, // HeapFreeBlockDesc::InsertOrderedHeapFreeBlock(HeapFreeBlockDesc*)
-    {"_ZN17HeapFreeBlockDesc20ReplaceHeapFreeBlockEPS_", "Tv", 2, 11}, // HeapFreeBlockDesc::ReplaceHeapFreeBlock(HeapFreeBlockDesc*)
+    {"_ZN13HeapBlockDesc15InsertHeapBlockEPS_", "Tw", 2, 12}, // HeapBlockDesc::InsertHeapBlock(HeapBlockDesc*)
+    {"_ZN17HeapFreeBlockDesc19InsertHeapFreeBlockEPS_", "Tx", 2, 11}, // HeapFreeBlockDesc::InsertHeapFreeBlock(HeapFreeBlockDesc*)
+    {"_ZN17HeapFreeBlockDesc26InsertOrderedHeapFreeBlockEPS_", "Tx", 2, 11}, // HeapFreeBlockDesc::InsertOrderedHeapFreeBlock(HeapFreeBlockDesc*)
+    {"_ZN17HeapFreeBlockDesc20ReplaceHeapFreeBlockEPS_", "Tx", 2, 11}, // HeapFreeBlockDesc::ReplaceHeapFreeBlock(HeapFreeBlockDesc*)
     {"_Z16ScratchPadMemcpyPvS_m", "vvY", 2, 0}, // ScratchPadMemcpy(void*, void*, unsigned long)
     {"_ZN11CMemoryHeap4FreeEPv", "Tp", 2, 9}, // CMemoryHeap::Free(void*)
-    {"_ZN10CommonSize4FreeEP17HeapFreeBlockDesc", "Tv", 2, 10}, // CommonSize::Free(HeapFreeBlockDesc*)
+    {"_ZN10CommonSize4FreeEP17HeapFreeBlockDesc", "Tx", 2, 10}, // CommonSize::Free(HeapFreeBlockDesc*)
     {"_ZN17HeapFreeBlockDesc19RemoveHeapFreeBlockEv", "T", 2, 11}, // HeapFreeBlockDesc::RemoveHeapFreeBlock()
     {"_ZN11CMemoryHeap16PrintMemoryLeaksEv", "T", 2, 9}, // CMemoryHeap::PrintMemoryLeaks()
     {"_ZN11CMemoryHeap8ShutdownEv", "T", 2, 9}, // CMemoryHeap::Shutdown()
@@ -1463,369 +1617,1919 @@ const Entry kEntries_bonenode[] = {
     {"_ZN10BoneNode_cD2Ev", "T", 2, 15}, // BoneNode_c::~BoneNode_c()
 };
 
-DT_TEST(animation_wave15, anim_w15_manager,
-        "_ZN20CAnimBlendAssocGroup12GetAnimationEPKc",
-        "_ZN20CAnimBlendAssocGroup12GetAnimationEj",
-        "_ZN20CAnimBlendAssocGroup14GetAnimationIdEPKc",
-        "_ZN12CAnimManager18GetAnimAssociationE12AssocGroupId11AnimationId",
-        "_ZN12CAnimManager18GetAnimAssociationE12AssocGroupIdPKc",
-        "_ZN12CAnimManager16GetAnimBlockNameE12AssocGroupId",
-        "_ZN12CAnimManager16GetAnimGroupNameE12AssocGroupId",
-        "_ZN12CAnimManager12GetAnimationEPKcPK10CAnimBlock",
-        "_ZN12CAnimManager12GetAnimationEjPK10CAnimBlock",
-        "_ZN12CAnimManager17GetAnimationBlockEPKc",
-        "_ZN12CAnimManager22GetAnimationBlockIndexEPKc",
-        "_ZN12CAnimManager18GetFirstAssocGroupEPKc",
-        "_ZN12CAnimManager21GetNumRefsToAnimBlockEi",
-        "_Z23ConvertBoneTag2BoneNamei",
-        "_Z22ConvertPedNode2BoneTagi",
-        "_Z20strcmpIgnoringDigitsPKcS0_",
-        "_Z14SwapEndiannessI18CAnimBlendKeyFrameEvPT_",
-        "_Z14SwapEndiannessI25CAnimBlendKeyFrameNoTransEvPT_",
-        "_Z14SwapEndiannessI28CCompressedAnimBlendKeyFrameEvPT_",
-        "_Z14SwapEndiannessI35CCompressedAnimBlendKeyFrameNoTransEvPT_",
-        "_Z14SwapEndiannessI14CompressedQuatEvPT_",
-        "_Z14SwapEndiannessI16CompressedVectorEvPT_",
-        "_Z14SwapEndiannessI14QuaternionDataEvPT_",
-        "_ZN20CAnimBlendAssocGroupC1Ev",
-        "_ZN20CAnimBlendAssocGroupC2Ev",
-        "_ZN20CAnimBlendAssocGroup13CopyAnimationEPKc",
-        "_ZN20CAnimBlendAssocGroup13CopyAnimationEj",
-        "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKc",
-        "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcP7RpClump",
-        "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcP7RpClumpPS1_i",
-        "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcS1_S1_i",
-        "_ZN20CAnimBlendAssocGroup21InitEmptyAssociationsEP7RpClump",
-        "_ZN12CAnimManager22AddAnimAssocDefinitionEPKcS1_jjPNS_14AnimDescriptorE",
-        "_ZN12CAnimManager15AddAnimBlockRefEi",
-        "_ZN12CAnimManager24AddAnimToAssocDefinitionEPNS_19AnimAssocDefinitionEPKc",
-        "_ZN12CAnimManager12AddAnimationEP7RpClump12AssocGroupId11AnimationId",
-        "_ZN12CAnimManager12AddAnimationEP7RpClumpP19CAnimBlendHierarchyi",
-        "_ZN12CAnimManager19AddAnimationAndSyncEP7RpClumpP21CAnimBlendAssociation12AssocGroupId11AnimationId",
-        "_ZN12CAnimManager14BlendAnimationEP7RpClump12AssocGroupId11AnimationIdf",
-        "_ZN12CAnimManager14BlendAnimationEP7RpClumpP19CAnimBlendHierarchyif",
-        "_ZN12CAnimManager21CreateAnimAssociationE12AssocGroupId11AnimationId",
-        "_ZN12CAnimManager17RegisterAnimBlockEPKc",
-        "_ZN12CAnimManager19UncompressAnimationEP19CAnimBlendHierarchy",
-        "_Z14SwapEndiannessIN12CAnimManager12CIFFAnimDataEEvPT_",
-        "_Z14SwapEndiannessIN12CAnimManager8CIFFRKeyEEvPT_",
-        "_Z14SwapEndiannessIN12CAnimManager9CIFFRTKeyEEvPT_",
-        "_Z14SwapEndiannessIN12CAnimManager10CIFFRTSKeyEEvPT_",
-        "_ZN20CAnimBlendAssocGroup19DestroyAssociationsEv",
-        "_ZN20CAnimBlendAssocGroupD1Ev",
-        "_ZN20CAnimBlendAssocGroupD2Ev",
-        "_ZN12CAnimManager15RemoveAnimBlockEi",
-        "_ZN12CAnimManager18RemoveAnimBlockRefEi",
-        "_ZN12CAnimManager31RemoveAnimBlockRefWithoutDeleteEi",
-        "_ZN12CAnimManager27RemoveFromUncompressedCacheEP19CAnimBlendHierarchy",
-        "_ZN12CAnimManager18RemoveLastAnimFileEv",
-        "_ZN12CAnimManager21CreateAnimAssocGroupsEv",
-        "_ZN12CAnimManager10InitialiseEv",
-        "_ZN12CAnimManager12LoadAnimFileEP8RwStreambPA32_Kc",
-        "_ZN12CAnimManager12LoadAnimFileEPKc",
-        "_ZN12CAnimManager13LoadAnimFilesEv",
-        "_ZN12CAnimManager30ReadAnimAssociationDefinitionsEv",
-        "_ZN12CAnimManager8ShutdownEv") {
-    runCase(c, kEntries_manager,
-            (int)(sizeof(kEntries_manager) / sizeof(Entry)),
-            Fam::k_manager);
+// ---- manager: split per entry + enriched _v (triage r15) ----
+DT_TEST(animation_wave15, anim_w15_manager_0, "_ZN20CAnimBlendAssocGroup12GetAnimationEPKc") {
+    runEntry(c, kEntries_manager[0]);
 }
-
-DT_TEST(animation_wave15, anim_w15_hierarchy,
-        "_ZN19CAnimBlendHierarchy13CalcTotalTimeEv",
-        "_ZN19CAnimBlendHierarchy23CalcTotalTimeCompressedEv",
-        "_ZN19CAnimBlendHierarchy12FindSequenceEPc",
-        "_ZN19CAnimBlendHierarchy16GetSequenceBlockEv",
-        "_ZN21CAnimBlendAssociationC2Ev",
-        "_ZN21CAnimBlendAssociationC1ERS_",
-        "_ZN21CAnimBlendAssociationC2ERS_",
-        "_ZN21CAnimBlendAssociationC1ER27CAnimBlendStaticAssociation",
-        "_ZN21CAnimBlendAssociationC2ER27CAnimBlendStaticAssociation",
-        "_ZN21CAnimBlendAssociationC1EP7RpClumpP19CAnimBlendHierarchy",
-        "_ZN21CAnimBlendAssociationC2EP7RpClumpP19CAnimBlendHierarchy",
-        "_ZN19CAnimBlendClumpDataC1Ev",
-        "_ZN19CAnimBlendClumpDataC2Ev",
-        "_ZN19CAnimBlendHierarchyC1Ev",
-        "_ZN19CAnimBlendHierarchyC2Ev",
-        "_ZN18CAnimBlendSequenceC2Ev",
-        "_ZN27CAnimBlendStaticAssociationC2Ev",
-        "_ZN27CAnimBlendStaticAssociationC1EP7RpClumpP19CAnimBlendHierarchy",
-        "_ZN27CAnimBlendStaticAssociationC2EP7RpClumpP19CAnimBlendHierarchy",
-        "_ZN21CAnimBlendAssociation26AllocateAnimBlendNodeArrayEi",
-        "_ZN21CAnimBlendAssociation4InitERS_",
-        "_ZN21CAnimBlendAssociation4InitER27CAnimBlendStaticAssociation",
-        "_ZN21CAnimBlendAssociation4InitEP7RpClumpP19CAnimBlendHierarchy",
-        "_ZN21CAnimBlendAssociation18ReferenceAnimBlockEv",
-        "_ZN21CAnimBlendAssociation14SetCurrentTimeEf",
-        "_ZN21CAnimBlendAssociation5StartEf",
-        "_ZN21CAnimBlendAssociation13SyncAnimationEPS_",
-        "_ZN19CAnimBlendClumpData12ForAllFramesEPFvP18AnimBlendFrameDataPvES2_",
-        "_ZN19CAnimBlendClumpData17ForAllFramesInSPREPFvP18AnimBlendFrameDataPvES2_j",
-        "_ZN19CAnimBlendClumpData17LoadFramesIntoSPREv",
-        "_ZN19CAnimBlendClumpData16SetNumberOfBonesEi",
-        "_ZN19CAnimBlendHierarchy10MoveMemoryEv",
-        "_ZN19CAnimBlendHierarchy5PrintEv",
-        "_ZN19CAnimBlendHierarchy7SetNameEPKc",
-        "_ZN18CAnimBlendSequence10MoveMemoryEv",
-        "_ZN18CAnimBlendSequence5PrintEv",
-        "_ZN27CAnimBlendStaticAssociation21AllocateSequenceArrayEi",
-        "_ZN27CAnimBlendStaticAssociation4InitEP7RpClumpP19CAnimBlendHierarchy",
-        "_ZN20CDefaultAnimCallback13DefaultAnimCBEP21CAnimBlendAssociationPv",
-        "_ZN21CAnimBlendAssociation22FreeAnimBlendNodeArrayEv",
-        "_ZN21CAnimBlendAssociationD1Ev",
-        "_ZN21CAnimBlendAssociationD2Ev",
-        "_ZN19CAnimBlendClumpDataD1Ev",
-        "_ZN19CAnimBlendClumpDataD2Ev",
-        "_ZN19CAnimBlendHierarchy19RemoveAnimSequencesEv",
-        "_ZN19CAnimBlendHierarchy21RemoveQuaternionFlipsEv",
-        "_ZN19CAnimBlendHierarchy22RemoveUncompressedDataEv",
-        "_ZN19CAnimBlendHierarchyD1Ev",
-        "_ZN19CAnimBlendHierarchyD2Ev",
-        "_ZN18CAnimBlendSequence22RemoveUncompressedDataEPh",
-        "_ZN18CAnimBlendSequenceD1Ev",
-        "_ZN18CAnimBlendSequenceD2Ev",
-        "_ZN27CAnimBlendStaticAssociation17FreeSequenceArrayEv",
-        "_ZN27CAnimBlendStaticAssociationD1Ev",
-        "_ZN27CAnimBlendStaticAssociationD2Ev",
-        "_ZN19CAnimBlendHierarchy18AllocSequenceBlockEb",
-        "_ZN19CAnimBlendHierarchy17CompressKeyframesEv",
-        "_ZN19CAnimBlendHierarchy8ShutdownEv",
-        "_ZN19CAnimBlendHierarchy10UncompressEv",
-        "_ZN18CAnimBlendSequence17CompressKeyframesEPh",
-        "_ZN18CAnimBlendSequence10UncompressEPh") {
-    runCase(c, kEntries_hierarchy,
-            (int)(sizeof(kEntries_hierarchy) / sizeof(Entry)),
-            Fam::k_hierarchy);
+DT_TEST(animation_wave15, anim_w15_manager_0_v, "_ZN20CAnimBlendAssocGroup12GetAnimationEPKc") {
+    runEntry(c, kEntries_manager[0], true);
 }
-
-DT_TEST(animation_wave15, anim_w15_clump,
-        "_ZL18AnimBlendClumpCopyPvPKvii",
-        "_ZL20AnimBlendClumpCreatePvii",
-        "_ZL21AnimBlendClumpDestroyPvii",
-        "_ZL23FillFrameArrayCBnonskinP18AnimBlendFrameDataPv",
-        "_ZL17FrameFindByBoneCBP18AnimBlendFrameDataPv",
-        "_ZL27FrameFindByHashKeyCBnonskinP18AnimBlendFrameDataPv",
-        "_ZL24FrameFindByHashKeyCBskinP18AnimBlendFrameDataPv",
-        "_ZL24FrameFindByNameCBnonskinP18AnimBlendFrameDataPv",
-        "_ZL21FrameFindByNameCBskinP18AnimBlendFrameDataPv",
-        "_ZL33FrameForAllChildrenCountCBnonskinP7RwFramePv",
-        "_ZL42FrameForAllChildrenFillFrameArrayCBnonskinP7RwFramePv",
-        "_ZL18FrameInitCBnonskinP18AnimBlendFrameDataPv",
-        "_ZL15FrameInitCBskinP18AnimBlendFrameDataPv",
-        "_ZL39FrameUpdateCallBackCompressedNonSkinnedP18AnimBlendFrameDataPv",
-        "_ZL36FrameUpdateCallBackCompressedSkinnedP18AnimBlendFrameDataPv",
-        "_ZL29FrameUpdateCallBackNonSkinnedP18AnimBlendFrameDataPv",
-        "_ZL28FrameUpdateCallBackOffscreenP18AnimBlendFrameDataPv",
-        "_ZL26FrameUpdateCallBackSkinnedP18AnimBlendFrameDataPv",
-        "_ZL48FrameUpdateCallBackWithVelocityExtractionSkinnedP18AnimBlendFrameDataPv",
-        "_Z23RpAnimBlendAllocateDataP7RpClump",
-        "_Z30RpAnimBlendClumpAddAssociationP7RpClumpP21CAnimBlendAssociationjff",
-        "_Z35RpAnimBlendClumpExtractAssociationsP7RpClump",
-        "_Z30RpAnimBlendClumpFillFrameArrayP7RpClumpPP18AnimBlendFrameData",
-        "_Z24RpAnimBlendClumpFindBoneP7RpClumpj",
-        "_Z25RpAnimBlendClumpFindFrameP7RpClumpPKc",
-        "_Z36RpAnimBlendClumpFindFrameFromHashKeyP7RpClumpj",
-        "_Z30RpAnimBlendClumpGetAssociationP7RpClumpbP19CAnimBlendHierarchy",
-        "_Z30RpAnimBlendClumpGetAssociationP7RpClumpPKc",
-        "_Z30RpAnimBlendClumpGetAssociationP7RpClumpj",
-        "_Z35RpAnimBlendClumpGetFirstAssociationP7RpClump",
-        "_Z35RpAnimBlendClumpGetFirstAssociationP7RpClumpj",
-        "_Z34RpAnimBlendClumpGetMainAssociationP7RpClumpPP21CAnimBlendAssociationPf",
-        "_Z36RpAnimBlendClumpGetMainAssociation_NP7RpClumpi",
-        "_Z41RpAnimBlendClumpGetMainPartialAssociationP7RpClump",
-        "_Z43RpAnimBlendClumpGetMainPartialAssociation_NP7RpClumpi",
-        "_Z34RpAnimBlendClumpGetNumAssociationsP7RpClump",
-        "_Z44RpAnimBlendClumpGetNumNonPartialAssociationsP7RpClump",
-        "_Z41RpAnimBlendClumpGetNumPartialAssociationsP7RpClump",
-        "_Z32RpAnimBlendClumpGiveAssociationsP7RpClumpP21CAnimBlendAssociation",
-        "_Z29RpAnimBlendClumpIsInitializedP7RpClump",
-        "_Z34RpAnimBlendClumpPauseAllAnimationsP7RpClump",
-        "_Z30RpAnimBlendClumpSetBlendDeltasP7RpClumpjf",
-        "_Z36RpAnimBlendClumpUnPauseAllAnimationsP7RpClump",
-        "_Z29RpAnimBlendGetNextAssociationP21CAnimBlendAssociation",
-        "_Z29RpAnimBlendGetNextAssociationP21CAnimBlendAssociationj",
-        "_Z37RpAnimBlendClumpRemoveAllAssociationsP7RpClump",
-        "_Z34RpAnimBlendClumpRemoveAssociationsP7RpClumpj",
-        "_Z20RpAnimBlendClumpInitP7RpClump",
-        "_Z32RpAnimBlendClumpUpdateAnimationsP7RpClumpfb",
-        "_Z38RpAnimBlendCreateAnimationForHierarchyP16RpHAnimHierarchy",
-        "_Z23RpAnimBlendFrameGetNameP7RwFrame",
-        "_Z23RpAnimBlendFrameSetNameP7RwFramePc",
-        "_Z23RpAnimBlendPluginAttachv") {
-    runCase(c, kEntries_clump,
-            (int)(sizeof(kEntries_clump) / sizeof(Entry)),
-            Fam::k_clump);
+DT_TEST(animation_wave15, anim_w15_manager_1, "_ZN20CAnimBlendAssocGroup12GetAnimationEj") {
+    runEntry(c, kEntries_manager[1]);
 }
-
-DT_TEST(animation_wave15, anim_w15_cutscene,
-        "_ZN12CCutsceneMgr29GetCutsceneTimeInMillesecondsEv",
-        "_ZN12CCutsceneMgr19HasCutsceneFinishedEv",
-        "_Z31CalculateBoundingSphereRadiusCBP8RpAtomicPv",
-        "_Z24FindCutsceneAudioTrackIdPKc",
-        "_Z11GetNextLinePKcPcj",
-        "_ZN15CCutsceneObjectC1Ev",
-        "_ZN15CCutsceneObjectC2Ev",
-        "_ZN17CAnimatedBuilding16ProcessCollisionEv",
-        "_ZN17CAnimatedBuilding14ProcessControlEv",
-        "_ZN12CCutsceneMgr20AppendToNextCutsceneEPKcS1_",
-        "_ZN12CCutsceneMgr18AttachObjectToBoneEP7CObjectS1_i",
-        "_ZN12CCutsceneMgr19AttachObjectToFrameEP7CObjectP7CEntityPKc",
-        "_ZN12CCutsceneMgr20AttachObjectToParentEP7CObjectP7CEntity",
-        "_ZN12CCutsceneMgr25LoadAnimationUncompressedEPKc",
-        "_ZN12CCutsceneMgr15SetCutsceneAnimEPKcP7CObject",
-        "_ZN12CCutsceneMgr21SetCutsceneAnimToLoopEPKc",
-        "_ZN12CCutsceneMgr11SetHeadAnimEPKcP7CObject",
-        "_ZN15CCutsceneObject14ProcessControlEv",
-        "_ZN15CCutsceneObject13SetModelIndexEj",
-        "_ZN15CCutsceneObjectD1Ev",
-        "_ZN15CCutsceneObjectD2Ev",
-        "_ZN17CAnimatedBuilding9PreRenderEv",
-        "_ZN12CCutsceneMgr15AddCutsceneHeadEP7CObjecti",
-        "_ZN12CCutsceneMgr19BuildCutscenePlayerEv",
-        "_ZN12CCutsceneMgr20CreateCutsceneObjectEi",
-        "_ZN12CCutsceneMgr18DeleteCutsceneDataEv",
-        "_ZN12CCutsceneMgr26DeleteCutsceneData_overlayEv",
-        "_ZN12CCutsceneMgr14FinishCutsceneEv",
-        "_ZN12CCutsceneMgr20HideRequestedObjectsEv",
-        "_ZN12CCutsceneMgr10InitialiseEv",
-        "_ZN12CCutsceneMgr32IsCutsceneSkipButtonBeingPressedEv",
-        "_ZN12CCutsceneMgr16LoadCutsceneDataEPKc",
-        "_ZN12CCutsceneMgr24LoadCutsceneData_loadingEv",
-        "_ZN12CCutsceneMgr24LoadCutsceneData_overlayEPKc",
-        "_ZN12CCutsceneMgr25LoadCutsceneData_postloadEv",
-        "_ZN12CCutsceneMgr24LoadCutsceneData_preloadEv",
-        "_ZN12CCutsceneMgr43LoadEverythingBecauseCutsceneDeletedAllOfItEv",
-        "_ZN12CCutsceneMgr20RemoveCutscenePlayerEv",
-        "_ZN12CCutsceneMgr48RemoveEverythingBecauseCutsceneDoesntFitInMemoryEv",
-        "_ZN12CCutsceneMgr20SetupCutsceneToStartEv",
-        "_ZN12CCutsceneMgr8ShutdownEv",
-        "_ZN12CCutsceneMgr12SkipCutsceneEv",
-        "_ZN12CCutsceneMgr13StartCutsceneEv",
-        "_ZN12CCutsceneMgr6UpdateEv",
-        "_ZN12CCutsceneMgr14Update_overlayEv",
-        "_ZN15CCutsceneObject9PreRenderEv",
-        "_ZN15CCutsceneObject13SetupLightingEv",
-        "_Z31UpdateCutsceneObjectBoundingBoxP7RpClumpi") {
-    runCase(c, kEntries_cutscene,
-            (int)(sizeof(kEntries_cutscene) / sizeof(Entry)),
-            Fam::k_cutscene);
+DT_TEST(animation_wave15, anim_w15_manager_1_v, "_ZN20CAnimBlendAssocGroup12GetAnimationEj") {
+    runEntry(c, kEntries_manager[1], true);
 }
-
-DT_TEST(animation_wave15, anim_w15_heap,
-        "_ZN11CMemoryHeap12GetDebugInfoEPv",
-        "_ZNK11CMemoryHeap14GetSizeOfHolesEv",
-        "_ZN11CMemoryHeap21WhereShouldMemoryMoveEPv",
-        "_ZN17HeapFreeBlockDesc21FindSmallestFreeBlockEi",
-        "_ZN11CMemoryHeapC1Ev",
-        "_ZN11CMemoryHeapC2Ev",
-        "_ZN11CMemoryHeap4InitEPvmb",
-        "_ZNK11CMemoryHeap14IntegrityCheckEv",
-        "_ZN11CMemoryHeap6MallocEm",
-        "_ZN11CMemoryHeap13MoveHeapBlockEP17HeapFreeBlockDescP13HeapBlockDesc",
-        "_ZN11CMemoryHeap10MoveMemoryEPv",
-        "_ZN11CMemoryHeap10MoveMemoryEPvPS0_i",
-        "_ZNK11CMemoryHeap9ParseHeapEv",
-        "_ZN11CMemoryHeap7ReallocEPvm",
-        "_ZN11CMemoryHeap12RegisterFreeEP17HeapFreeBlockDesc",
-        "_ZN11CMemoryHeap14RegisterMallocEP13HeapBlockDesc",
-        "_ZN11CMemoryHeap12SetDebugInfoEPvj",
-        "_ZN10CommonSize4InitEi",
-        "_ZN10CommonSize6MallocEv",
-        "_ZN13HeapBlockDesc15InsertHeapBlockEPS_",
-        "_ZN17HeapFreeBlockDesc19InsertHeapFreeBlockEPS_",
-        "_ZN17HeapFreeBlockDesc26InsertOrderedHeapFreeBlockEPS_",
-        "_ZN17HeapFreeBlockDesc20ReplaceHeapFreeBlockEPS_",
-        "_Z16ScratchPadMemcpyPvS_m",
-        "_ZN11CMemoryHeap4FreeEPv",
-        "_ZN10CommonSize4FreeEP17HeapFreeBlockDesc",
-        "_ZN17HeapFreeBlockDesc19RemoveHeapFreeBlockEv",
-        "_ZN11CMemoryHeap16PrintMemoryLeaksEv",
-        "_ZN11CMemoryHeap8ShutdownEv") {
-    runCase(c, kEntries_heap,
-            (int)(sizeof(kEntries_heap) / sizeof(Entry)),
-            Fam::k_heap);
+DT_TEST(animation_wave15, anim_w15_manager_2, "_ZN20CAnimBlendAssocGroup14GetAnimationIdEPKc") {
+    runEntry(c, kEntries_manager[2]);
 }
-
-DT_TEST(animation_wave15, anim_w15_ikchain,
-        "_ZN9IKChain_c18GetBoneNodeFromTagEi",
-        "_ZN9IKChain_c12GetBoneSpeedEi",
-        "_ZN9IKChain_c9GetLimitsEiiPfS0_",
-        "_ZN9IKChain_c11GetPriorityEv",
-        "_ZN9IKChain_c10IsAtTargetEfPf",
-        "_ZN9IKChain_c14IsFacingTargetEv",
-        "_ZN9IKChain_cC1Ev",
-        "_ZN9IKChain_cC2Ev",
-        "_ZN9IKChain_c11ClampLimitsEihhhi",
-        "_ZN9IKChain_c4InitEPciP4CPedi5RwV3diP7CEntityiS3_fi",
-        "_ZN9IKChain_c17MoveBonesToTargetEv",
-        "_ZN9IKChain_c8SetBlendEf",
-        "_ZN9IKChain_c12SetBoneSpeedEif",
-        "_ZN9IKChain_c9SetLimitsEiiff",
-        "_ZN9IKChain_c16SetOffsetBoneTagEi",
-        "_ZN9IKChain_c12SetOffsetPosE5RwV3d",
-        "_ZN9IKChain_c10SetupBonesEi5RwV3diP18AnimBlendFrameData",
-        "_ZN9IKChain_c12UpdateEntityEP7CEntity",
-        "_ZN9IKChain_c12UpdateOffsetEi5RwV3d",
-        "_ZN9IKChain_c12UpdateTargetEh",
-        "_ZN9IKChain_c4ExitEv",
-        "_ZN9IKChain_cD1Ev",
-        "_ZN9IKChain_cD2Ev",
-        "_ZN9IKChain_c6UpdateEf") {
-    runCase(c, kEntries_ikchain,
-            (int)(sizeof(kEntries_ikchain) / sizeof(Entry)),
-            Fam::k_ikchain);
+DT_TEST(animation_wave15, anim_w15_manager_2_v, "_ZN20CAnimBlendAssocGroup14GetAnimationIdEPKc") {
+    runEntry(c, kEntries_manager[2], true);
 }
-
-DT_TEST(animation_wave15, anim_w15_ikmanager,
-        "_ZN16IKChainManager_c15GetLookAtEntityEP4CPed",
-        "_ZN16IKChainManager_c15GetLookAtOffsetEP4CPedP7CVector",
-        "_ZN16IKChainManager_c13IsArmPointingEiP4CPed",
-        "_ZN16IKChainManager_c14IsFacingTargetEP4CPedi",
-        "_ZN16IKChainManager_c9IsLookingEP4CPed",
-        "_ZN16IKChainManager_cC1Ev",
-        "_ZN16IKChainManager_cC2Ev",
-        "_ZN16IKChainManager_c10AddIKChainEPciP4CPedi5RwV3diP7CEntityiS3_fi",
-        "_ZN16IKChainManager_c4InitEv",
-        "_ZN16IKChainManager_c4ExitEv",
-        "_ZN16IKChainManager_c13RemoveIKChainEP9IKChain_c",
-        "_ZN16IKChainManager_c5ResetEv",
-        "_ZN16IKChainManager_cD1Ev",
-        "_ZN16IKChainManager_cD2Ev",
-        "_ZN16IKChainManager_c11AbortLookAtEP4CPedi",
-        "_ZN16IKChainManager_c13AbortPointArmEiP4CPedi",
-        "_ZN16IKChainManager_c9CanAcceptEP4CPedf",
-        "_ZN16IKChainManager_c15CanAcceptLookAtEP4CPed",
-        "_ZN16IKChainManager_c6LookAtEPcP4CPedP7CEntityiiP5RwV3dhfiih",
-        "_ZN16IKChainManager_c8PointArmEPciP4CPedP7CEntityiP5RwV3dfif",
-        "_ZN16IKChainManager_c6UpdateEf") {
-    runCase(c, kEntries_ikmanager,
-            (int)(sizeof(kEntries_ikmanager) / sizeof(Entry)),
-            Fam::k_ikmanager);
+DT_TEST(animation_wave15, anim_w15_manager_3, "_ZN12CAnimManager18GetAnimAssociationE12AssocGroupId11AnimationId") {
+    runEntry(c, kEntries_manager[3]);
 }
-
-DT_TEST(animation_wave15, anim_w15_bonenode,
-        "_ZN17BoneNodeManager_c11GetBoneNodeEv",
-        "_ZN17BoneNodeManager_c19GetNumBoneNodesLeftEv",
-        "_ZN10BoneNode_c10CalcWldMatEP11RwMatrixTag",
-        "_ZN10BoneNode_c16GetIdFromBoneTagEi",
-        "_ZN17BoneNodeManager_cC1Ev",
-        "_ZN17BoneNodeManager_cC2Ev",
-        "_ZN10BoneNode_cC1Ev",
-        "_ZN10BoneNode_cC2Ev",
-        "_ZN17BoneNodeManager_c4InitEv",
-        "_ZN17BoneNodeManager_c14ReturnBoneNodeEP10BoneNode_c",
-        "_ZN10BoneNode_c8AddChildEPS_",
-        "_ZN10BoneNode_c13BlendKeyframeEf",
-        "_ZN10BoneNode_c4InitEiP23RpHAnimBlendInterpFrame",
-        "_ZN10BoneNode_c10InitLimitsEv",
-        "_ZN17BoneNodeManager_c4ExitEv",
-        "_ZN17BoneNodeManager_c5ResetEv",
-        "_ZN17BoneNodeManager_cD1Ev",
-        "_ZN17BoneNodeManager_cD2Ev",
-        "_ZN10BoneNode_cD1Ev",
-        "_ZN10BoneNode_cD2Ev") {
-    runCase(c, kEntries_bonenode,
-            (int)(sizeof(kEntries_bonenode) / sizeof(Entry)),
-            Fam::k_bonenode);
+DT_TEST(animation_wave15, anim_w15_manager_3_v, "_ZN12CAnimManager18GetAnimAssociationE12AssocGroupId11AnimationId") {
+    runEntry(c, kEntries_manager[3], true);
 }
-
+DT_TEST(animation_wave15, anim_w15_manager_4, "_ZN12CAnimManager18GetAnimAssociationE12AssocGroupIdPKc") {
+    runEntry(c, kEntries_manager[4]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_4_v, "_ZN12CAnimManager18GetAnimAssociationE12AssocGroupIdPKc") {
+    runEntry(c, kEntries_manager[4], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_5, "_ZN12CAnimManager16GetAnimBlockNameE12AssocGroupId") {
+    runEntry(c, kEntries_manager[5]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_5_v, "_ZN12CAnimManager16GetAnimBlockNameE12AssocGroupId") {
+    runEntry(c, kEntries_manager[5], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_6, "_ZN12CAnimManager16GetAnimGroupNameE12AssocGroupId") {
+    runEntry(c, kEntries_manager[6]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_6_v, "_ZN12CAnimManager16GetAnimGroupNameE12AssocGroupId") {
+    runEntry(c, kEntries_manager[6], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_7, "_ZN12CAnimManager12GetAnimationEPKcPK10CAnimBlock") {
+    runEntry(c, kEntries_manager[7]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_7_v, "_ZN12CAnimManager12GetAnimationEPKcPK10CAnimBlock") {
+    runEntry(c, kEntries_manager[7], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_8, "_ZN12CAnimManager12GetAnimationEjPK10CAnimBlock") {
+    runEntry(c, kEntries_manager[8]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_8_v, "_ZN12CAnimManager12GetAnimationEjPK10CAnimBlock") {
+    runEntry(c, kEntries_manager[8], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_9, "_ZN12CAnimManager17GetAnimationBlockEPKc") {
+    runEntry(c, kEntries_manager[9]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_9_v, "_ZN12CAnimManager17GetAnimationBlockEPKc") {
+    runEntry(c, kEntries_manager[9], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_10, "_ZN12CAnimManager22GetAnimationBlockIndexEPKc") {
+    runEntry(c, kEntries_manager[10]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_10_v, "_ZN12CAnimManager22GetAnimationBlockIndexEPKc") {
+    runEntry(c, kEntries_manager[10], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_11, "_ZN12CAnimManager18GetFirstAssocGroupEPKc") {
+    runEntry(c, kEntries_manager[11]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_11_v, "_ZN12CAnimManager18GetFirstAssocGroupEPKc") {
+    runEntry(c, kEntries_manager[11], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_12, "_ZN12CAnimManager21GetNumRefsToAnimBlockEi") {
+    runEntry(c, kEntries_manager[12]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_12_v, "_ZN12CAnimManager21GetNumRefsToAnimBlockEi") {
+    runEntry(c, kEntries_manager[12], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_13, "_Z23ConvertBoneTag2BoneNamei") {
+    runEntry(c, kEntries_manager[13]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_13_v, "_Z23ConvertBoneTag2BoneNamei") {
+    runEntry(c, kEntries_manager[13], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_14, "_Z22ConvertPedNode2BoneTagi") {
+    runEntry(c, kEntries_manager[14]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_14_v, "_Z22ConvertPedNode2BoneTagi") {
+    runEntry(c, kEntries_manager[14], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_15, "_Z20strcmpIgnoringDigitsPKcS0_") {
+    runEntry(c, kEntries_manager[15]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_15_v, "_Z20strcmpIgnoringDigitsPKcS0_") {
+    runEntry(c, kEntries_manager[15], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_16, "_Z14SwapEndiannessI18CAnimBlendKeyFrameEvPT_") {
+    runEntry(c, kEntries_manager[16]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_16_v, "_Z14SwapEndiannessI18CAnimBlendKeyFrameEvPT_") {
+    runEntry(c, kEntries_manager[16], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_17, "_Z14SwapEndiannessI25CAnimBlendKeyFrameNoTransEvPT_") {
+    runEntry(c, kEntries_manager[17]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_17_v, "_Z14SwapEndiannessI25CAnimBlendKeyFrameNoTransEvPT_") {
+    runEntry(c, kEntries_manager[17], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_18, "_Z14SwapEndiannessI28CCompressedAnimBlendKeyFrameEvPT_") {
+    runEntry(c, kEntries_manager[18]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_18_v, "_Z14SwapEndiannessI28CCompressedAnimBlendKeyFrameEvPT_") {
+    runEntry(c, kEntries_manager[18], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_19, "_Z14SwapEndiannessI35CCompressedAnimBlendKeyFrameNoTransEvPT_") {
+    runEntry(c, kEntries_manager[19]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_19_v, "_Z14SwapEndiannessI35CCompressedAnimBlendKeyFrameNoTransEvPT_") {
+    runEntry(c, kEntries_manager[19], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_20, "_Z14SwapEndiannessI14CompressedQuatEvPT_") {
+    runEntry(c, kEntries_manager[20]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_20_v, "_Z14SwapEndiannessI14CompressedQuatEvPT_") {
+    runEntry(c, kEntries_manager[20], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_21, "_Z14SwapEndiannessI16CompressedVectorEvPT_") {
+    runEntry(c, kEntries_manager[21]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_21_v, "_Z14SwapEndiannessI16CompressedVectorEvPT_") {
+    runEntry(c, kEntries_manager[21], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_22, "_Z14SwapEndiannessI14QuaternionDataEvPT_") {
+    runEntry(c, kEntries_manager[22]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_22_v, "_Z14SwapEndiannessI14QuaternionDataEvPT_") {
+    runEntry(c, kEntries_manager[22], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_23, "_ZN20CAnimBlendAssocGroupC1Ev") {
+    runEntry(c, kEntries_manager[23]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_23_v, "_ZN20CAnimBlendAssocGroupC1Ev") {
+    runEntry(c, kEntries_manager[23], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_24, "_ZN20CAnimBlendAssocGroupC2Ev") {
+    runEntry(c, kEntries_manager[24]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_24_v, "_ZN20CAnimBlendAssocGroupC2Ev") {
+    runEntry(c, kEntries_manager[24], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_25, "_ZN20CAnimBlendAssocGroup13CopyAnimationEPKc") {
+    runEntry(c, kEntries_manager[25]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_25_v, "_ZN20CAnimBlendAssocGroup13CopyAnimationEPKc") {
+    runEntry(c, kEntries_manager[25], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_26, "_ZN20CAnimBlendAssocGroup13CopyAnimationEj") {
+    runEntry(c, kEntries_manager[26]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_26_v, "_ZN20CAnimBlendAssocGroup13CopyAnimationEj") {
+    runEntry(c, kEntries_manager[26], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_27, "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKc") {
+    runEntry(c, kEntries_manager[27]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_27_v, "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKc") {
+    runEntry(c, kEntries_manager[27], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_28, "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcP7RpClump") {
+    runEntry(c, kEntries_manager[28]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_28_v, "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcP7RpClump") {
+    runEntry(c, kEntries_manager[28], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_29, "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcP7RpClumpPS1_i") {
+    runEntry(c, kEntries_manager[29]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_29_v, "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcP7RpClumpPS1_i") {
+    runEntry(c, kEntries_manager[29], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_30, "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcS1_S1_i") {
+    runEntry(c, kEntries_manager[30]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_30_v, "_ZN20CAnimBlendAssocGroup18CreateAssociationsEPKcS1_S1_i") {
+    runEntry(c, kEntries_manager[30], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_31, "_ZN20CAnimBlendAssocGroup21InitEmptyAssociationsEP7RpClump") {
+    runEntry(c, kEntries_manager[31]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_31_v, "_ZN20CAnimBlendAssocGroup21InitEmptyAssociationsEP7RpClump") {
+    runEntry(c, kEntries_manager[31], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_32, "_ZN12CAnimManager22AddAnimAssocDefinitionEPKcS1_jjPNS_14AnimDescriptorE") {
+    runEntry(c, kEntries_manager[32]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_32_v, "_ZN12CAnimManager22AddAnimAssocDefinitionEPKcS1_jjPNS_14AnimDescriptorE") {
+    runEntry(c, kEntries_manager[32], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_33, "_ZN12CAnimManager15AddAnimBlockRefEi") {
+    runEntry(c, kEntries_manager[33]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_33_v, "_ZN12CAnimManager15AddAnimBlockRefEi") {
+    runEntry(c, kEntries_manager[33], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_34, "_ZN12CAnimManager24AddAnimToAssocDefinitionEPNS_19AnimAssocDefinitionEPKc") {
+    runEntry(c, kEntries_manager[34]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_34_v, "_ZN12CAnimManager24AddAnimToAssocDefinitionEPNS_19AnimAssocDefinitionEPKc") {
+    runEntry(c, kEntries_manager[34], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_35, "_ZN12CAnimManager12AddAnimationEP7RpClump12AssocGroupId11AnimationId") {
+    runEntry(c, kEntries_manager[35]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_35_v, "_ZN12CAnimManager12AddAnimationEP7RpClump12AssocGroupId11AnimationId") {
+    runEntry(c, kEntries_manager[35], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_36, "_ZN12CAnimManager12AddAnimationEP7RpClumpP19CAnimBlendHierarchyi") {
+    runEntry(c, kEntries_manager[36]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_36_v, "_ZN12CAnimManager12AddAnimationEP7RpClumpP19CAnimBlendHierarchyi") {
+    runEntry(c, kEntries_manager[36], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_37, "_ZN12CAnimManager19AddAnimationAndSyncEP7RpClumpP21CAnimBlendAssociation12AssocGroupId11AnimationId") {
+    runEntry(c, kEntries_manager[37]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_37_v, "_ZN12CAnimManager19AddAnimationAndSyncEP7RpClumpP21CAnimBlendAssociation12AssocGroupId11AnimationId") {
+    runEntry(c, kEntries_manager[37], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_38, "_ZN12CAnimManager14BlendAnimationEP7RpClump12AssocGroupId11AnimationIdf") {
+    runEntry(c, kEntries_manager[38]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_38_v, "_ZN12CAnimManager14BlendAnimationEP7RpClump12AssocGroupId11AnimationIdf") {
+    runEntry(c, kEntries_manager[38], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_39, "_ZN12CAnimManager14BlendAnimationEP7RpClumpP19CAnimBlendHierarchyif") {
+    runEntry(c, kEntries_manager[39]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_39_v, "_ZN12CAnimManager14BlendAnimationEP7RpClumpP19CAnimBlendHierarchyif") {
+    runEntry(c, kEntries_manager[39], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_40, "_ZN12CAnimManager21CreateAnimAssociationE12AssocGroupId11AnimationId") {
+    runEntry(c, kEntries_manager[40]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_40_v, "_ZN12CAnimManager21CreateAnimAssociationE12AssocGroupId11AnimationId") {
+    runEntry(c, kEntries_manager[40], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_41, "_ZN12CAnimManager17RegisterAnimBlockEPKc") {
+    runEntry(c, kEntries_manager[41]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_41_v, "_ZN12CAnimManager17RegisterAnimBlockEPKc") {
+    runEntry(c, kEntries_manager[41], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_42, "_ZN12CAnimManager19UncompressAnimationEP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_manager[42]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_42_v, "_ZN12CAnimManager19UncompressAnimationEP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_manager[42], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_43, "_Z14SwapEndiannessIN12CAnimManager12CIFFAnimDataEEvPT_") {
+    runEntry(c, kEntries_manager[43]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_43_v, "_Z14SwapEndiannessIN12CAnimManager12CIFFAnimDataEEvPT_") {
+    runEntry(c, kEntries_manager[43], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_44, "_Z14SwapEndiannessIN12CAnimManager8CIFFRKeyEEvPT_") {
+    runEntry(c, kEntries_manager[44]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_44_v, "_Z14SwapEndiannessIN12CAnimManager8CIFFRKeyEEvPT_") {
+    runEntry(c, kEntries_manager[44], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_45, "_Z14SwapEndiannessIN12CAnimManager9CIFFRTKeyEEvPT_") {
+    runEntry(c, kEntries_manager[45]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_45_v, "_Z14SwapEndiannessIN12CAnimManager9CIFFRTKeyEEvPT_") {
+    runEntry(c, kEntries_manager[45], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_46, "_Z14SwapEndiannessIN12CAnimManager10CIFFRTSKeyEEvPT_") {
+    runEntry(c, kEntries_manager[46]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_46_v, "_Z14SwapEndiannessIN12CAnimManager10CIFFRTSKeyEEvPT_") {
+    runEntry(c, kEntries_manager[46], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_47, "_ZN20CAnimBlendAssocGroup19DestroyAssociationsEv") {
+    runEntry(c, kEntries_manager[47]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_47_v, "_ZN20CAnimBlendAssocGroup19DestroyAssociationsEv") {
+    runEntry(c, kEntries_manager[47], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_48, "_ZN20CAnimBlendAssocGroupD1Ev") {
+    runEntry(c, kEntries_manager[48]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_48_v, "_ZN20CAnimBlendAssocGroupD1Ev") {
+    runEntry(c, kEntries_manager[48], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_49, "_ZN20CAnimBlendAssocGroupD2Ev") {
+    runEntry(c, kEntries_manager[49]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_49_v, "_ZN20CAnimBlendAssocGroupD2Ev") {
+    runEntry(c, kEntries_manager[49], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_50, "_ZN12CAnimManager15RemoveAnimBlockEi") {
+    runEntry(c, kEntries_manager[50]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_50_v, "_ZN12CAnimManager15RemoveAnimBlockEi") {
+    runEntry(c, kEntries_manager[50], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_51, "_ZN12CAnimManager18RemoveAnimBlockRefEi") {
+    runEntry(c, kEntries_manager[51]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_51_v, "_ZN12CAnimManager18RemoveAnimBlockRefEi") {
+    runEntry(c, kEntries_manager[51], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_52, "_ZN12CAnimManager31RemoveAnimBlockRefWithoutDeleteEi") {
+    runEntry(c, kEntries_manager[52]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_52_v, "_ZN12CAnimManager31RemoveAnimBlockRefWithoutDeleteEi") {
+    runEntry(c, kEntries_manager[52], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_53, "_ZN12CAnimManager27RemoveFromUncompressedCacheEP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_manager[53]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_53_v, "_ZN12CAnimManager27RemoveFromUncompressedCacheEP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_manager[53], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_54, "_ZN12CAnimManager18RemoveLastAnimFileEv") {
+    runEntry(c, kEntries_manager[54]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_54_v, "_ZN12CAnimManager18RemoveLastAnimFileEv") {
+    runEntry(c, kEntries_manager[54], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_55, "_ZN12CAnimManager21CreateAnimAssocGroupsEv") {
+    runEntry(c, kEntries_manager[55]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_55_v, "_ZN12CAnimManager21CreateAnimAssocGroupsEv") {
+    runEntry(c, kEntries_manager[55], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_56, "_ZN12CAnimManager10InitialiseEv") {
+    runEntry(c, kEntries_manager[56]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_56_v, "_ZN12CAnimManager10InitialiseEv") {
+    runEntry(c, kEntries_manager[56], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_57, "_ZN12CAnimManager12LoadAnimFileEP8RwStreambPA32_Kc") {
+    runEntry(c, kEntries_manager[57]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_57_v, "_ZN12CAnimManager12LoadAnimFileEP8RwStreambPA32_Kc") {
+    runEntry(c, kEntries_manager[57], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_58, "_ZN12CAnimManager12LoadAnimFileEPKc") {
+    runEntry(c, kEntries_manager[58]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_58_v, "_ZN12CAnimManager12LoadAnimFileEPKc") {
+    runEntry(c, kEntries_manager[58], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_59, "_ZN12CAnimManager13LoadAnimFilesEv") {
+    runEntry(c, kEntries_manager[59]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_59_v, "_ZN12CAnimManager13LoadAnimFilesEv") {
+    runEntry(c, kEntries_manager[59], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_60, "_ZN12CAnimManager30ReadAnimAssociationDefinitionsEv") {
+    runEntry(c, kEntries_manager[60]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_60_v, "_ZN12CAnimManager30ReadAnimAssociationDefinitionsEv") {
+    runEntry(c, kEntries_manager[60], true);
+}
+DT_TEST(animation_wave15, anim_w15_manager_61, "_ZN12CAnimManager8ShutdownEv") {
+    runEntry(c, kEntries_manager[61]);
+}
+DT_TEST(animation_wave15, anim_w15_manager_61_v, "_ZN12CAnimManager8ShutdownEv") {
+    runEntry(c, kEntries_manager[61], true);
+}
+// ---- hierarchy: split per entry + enriched _v (triage r15) ----
+DT_TEST(animation_wave15, anim_w15_hierarchy_0, "_ZN19CAnimBlendHierarchy13CalcTotalTimeEv") {
+    runEntry(c, kEntries_hierarchy[0]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_0_v, "_ZN19CAnimBlendHierarchy13CalcTotalTimeEv") {
+    runEntry(c, kEntries_hierarchy[0], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_1, "_ZN19CAnimBlendHierarchy23CalcTotalTimeCompressedEv") {
+    runEntry(c, kEntries_hierarchy[1]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_1_v, "_ZN19CAnimBlendHierarchy23CalcTotalTimeCompressedEv") {
+    runEntry(c, kEntries_hierarchy[1], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_2, "_ZN19CAnimBlendHierarchy12FindSequenceEPc") {
+    runEntry(c, kEntries_hierarchy[2]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_2_v, "_ZN19CAnimBlendHierarchy12FindSequenceEPc") {
+    runEntry(c, kEntries_hierarchy[2], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_3, "_ZN19CAnimBlendHierarchy16GetSequenceBlockEv") {
+    runEntry(c, kEntries_hierarchy[3]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_3_v, "_ZN19CAnimBlendHierarchy16GetSequenceBlockEv") {
+    runEntry(c, kEntries_hierarchy[3], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_4, "_ZN21CAnimBlendAssociationC2Ev") {
+    runEntry(c, kEntries_hierarchy[4]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_4_v, "_ZN21CAnimBlendAssociationC2Ev") {
+    runEntry(c, kEntries_hierarchy[4], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_5, "_ZN21CAnimBlendAssociationC1ERS_") {
+    runEntry(c, kEntries_hierarchy[5]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_5_v, "_ZN21CAnimBlendAssociationC1ERS_") {
+    runEntry(c, kEntries_hierarchy[5], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_6, "_ZN21CAnimBlendAssociationC2ERS_") {
+    runEntry(c, kEntries_hierarchy[6]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_6_v, "_ZN21CAnimBlendAssociationC2ERS_") {
+    runEntry(c, kEntries_hierarchy[6], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_7, "_ZN21CAnimBlendAssociationC1ER27CAnimBlendStaticAssociation") {
+    runEntry(c, kEntries_hierarchy[7]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_7_v, "_ZN21CAnimBlendAssociationC1ER27CAnimBlendStaticAssociation") {
+    runEntry(c, kEntries_hierarchy[7], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_8, "_ZN21CAnimBlendAssociationC2ER27CAnimBlendStaticAssociation") {
+    runEntry(c, kEntries_hierarchy[8]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_8_v, "_ZN21CAnimBlendAssociationC2ER27CAnimBlendStaticAssociation") {
+    runEntry(c, kEntries_hierarchy[8], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_9, "_ZN21CAnimBlendAssociationC1EP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[9]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_9_v, "_ZN21CAnimBlendAssociationC1EP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[9], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_10, "_ZN21CAnimBlendAssociationC2EP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[10]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_10_v, "_ZN21CAnimBlendAssociationC2EP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[10], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_11, "_ZN19CAnimBlendClumpDataC1Ev") {
+    runEntry(c, kEntries_hierarchy[11]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_11_v, "_ZN19CAnimBlendClumpDataC1Ev") {
+    runEntry(c, kEntries_hierarchy[11], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_12, "_ZN19CAnimBlendClumpDataC2Ev") {
+    runEntry(c, kEntries_hierarchy[12]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_12_v, "_ZN19CAnimBlendClumpDataC2Ev") {
+    runEntry(c, kEntries_hierarchy[12], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_13, "_ZN19CAnimBlendHierarchyC1Ev") {
+    runEntry(c, kEntries_hierarchy[13]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_13_v, "_ZN19CAnimBlendHierarchyC1Ev") {
+    runEntry(c, kEntries_hierarchy[13], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_14, "_ZN19CAnimBlendHierarchyC2Ev") {
+    runEntry(c, kEntries_hierarchy[14]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_14_v, "_ZN19CAnimBlendHierarchyC2Ev") {
+    runEntry(c, kEntries_hierarchy[14], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_15, "_ZN18CAnimBlendSequenceC2Ev") {
+    runEntry(c, kEntries_hierarchy[15]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_15_v, "_ZN18CAnimBlendSequenceC2Ev") {
+    runEntry(c, kEntries_hierarchy[15], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_16, "_ZN27CAnimBlendStaticAssociationC2Ev") {
+    runEntry(c, kEntries_hierarchy[16]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_16_v, "_ZN27CAnimBlendStaticAssociationC2Ev") {
+    runEntry(c, kEntries_hierarchy[16], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_17, "_ZN27CAnimBlendStaticAssociationC1EP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[17]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_17_v, "_ZN27CAnimBlendStaticAssociationC1EP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[17], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_18, "_ZN27CAnimBlendStaticAssociationC2EP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[18]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_18_v, "_ZN27CAnimBlendStaticAssociationC2EP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[18], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_19, "_ZN21CAnimBlendAssociation26AllocateAnimBlendNodeArrayEi") {
+    runEntry(c, kEntries_hierarchy[19]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_19_v, "_ZN21CAnimBlendAssociation26AllocateAnimBlendNodeArrayEi") {
+    runEntry(c, kEntries_hierarchy[19], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_20, "_ZN21CAnimBlendAssociation4InitERS_") {
+    runEntry(c, kEntries_hierarchy[20]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_20_v, "_ZN21CAnimBlendAssociation4InitERS_") {
+    runEntry(c, kEntries_hierarchy[20], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_21, "_ZN21CAnimBlendAssociation4InitER27CAnimBlendStaticAssociation") {
+    runEntry(c, kEntries_hierarchy[21]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_21_v, "_ZN21CAnimBlendAssociation4InitER27CAnimBlendStaticAssociation") {
+    runEntry(c, kEntries_hierarchy[21], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_22, "_ZN21CAnimBlendAssociation4InitEP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[22]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_22_v, "_ZN21CAnimBlendAssociation4InitEP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[22], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_23, "_ZN21CAnimBlendAssociation18ReferenceAnimBlockEv") {
+    runEntry(c, kEntries_hierarchy[23]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_23_v, "_ZN21CAnimBlendAssociation18ReferenceAnimBlockEv") {
+    runEntry(c, kEntries_hierarchy[23], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_24, "_ZN21CAnimBlendAssociation14SetCurrentTimeEf") {
+    runEntry(c, kEntries_hierarchy[24]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_24_v, "_ZN21CAnimBlendAssociation14SetCurrentTimeEf") {
+    runEntry(c, kEntries_hierarchy[24], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_25, "_ZN21CAnimBlendAssociation5StartEf") {
+    runEntry(c, kEntries_hierarchy[25]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_25_v, "_ZN21CAnimBlendAssociation5StartEf") {
+    runEntry(c, kEntries_hierarchy[25], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_26, "_ZN21CAnimBlendAssociation13SyncAnimationEPS_") {
+    runEntry(c, kEntries_hierarchy[26]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_26_v, "_ZN21CAnimBlendAssociation13SyncAnimationEPS_") {
+    runEntry(c, kEntries_hierarchy[26], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_27, "_ZN19CAnimBlendClumpData12ForAllFramesEPFvP18AnimBlendFrameDataPvES2_") {
+    runEntry(c, kEntries_hierarchy[27]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_27_v, "_ZN19CAnimBlendClumpData12ForAllFramesEPFvP18AnimBlendFrameDataPvES2_") {
+    runEntry(c, kEntries_hierarchy[27], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_28, "_ZN19CAnimBlendClumpData17ForAllFramesInSPREPFvP18AnimBlendFrameDataPvES2_j") {
+    runEntry(c, kEntries_hierarchy[28]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_28_v, "_ZN19CAnimBlendClumpData17ForAllFramesInSPREPFvP18AnimBlendFrameDataPvES2_j") {
+    runEntry(c, kEntries_hierarchy[28], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_29, "_ZN19CAnimBlendClumpData17LoadFramesIntoSPREv") {
+    runEntry(c, kEntries_hierarchy[29]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_29_v, "_ZN19CAnimBlendClumpData17LoadFramesIntoSPREv") {
+    runEntry(c, kEntries_hierarchy[29], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_30, "_ZN19CAnimBlendClumpData16SetNumberOfBonesEi") {
+    runEntry(c, kEntries_hierarchy[30]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_30_v, "_ZN19CAnimBlendClumpData16SetNumberOfBonesEi") {
+    runEntry(c, kEntries_hierarchy[30], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_31, "_ZN19CAnimBlendHierarchy10MoveMemoryEv") {
+    runEntry(c, kEntries_hierarchy[31]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_31_v, "_ZN19CAnimBlendHierarchy10MoveMemoryEv") {
+    runEntry(c, kEntries_hierarchy[31], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_32, "_ZN19CAnimBlendHierarchy5PrintEv") {
+    runEntry(c, kEntries_hierarchy[32]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_32_v, "_ZN19CAnimBlendHierarchy5PrintEv") {
+    runEntry(c, kEntries_hierarchy[32], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_33, "_ZN19CAnimBlendHierarchy7SetNameEPKc") {
+    runEntry(c, kEntries_hierarchy[33]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_33_v, "_ZN19CAnimBlendHierarchy7SetNameEPKc") {
+    runEntry(c, kEntries_hierarchy[33], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_34, "_ZN18CAnimBlendSequence10MoveMemoryEv") {
+    runEntry(c, kEntries_hierarchy[34]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_34_v, "_ZN18CAnimBlendSequence10MoveMemoryEv") {
+    runEntry(c, kEntries_hierarchy[34], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_35, "_ZN18CAnimBlendSequence5PrintEv") {
+    runEntry(c, kEntries_hierarchy[35]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_35_v, "_ZN18CAnimBlendSequence5PrintEv") {
+    runEntry(c, kEntries_hierarchy[35], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_36, "_ZN27CAnimBlendStaticAssociation21AllocateSequenceArrayEi") {
+    runEntry(c, kEntries_hierarchy[36]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_36_v, "_ZN27CAnimBlendStaticAssociation21AllocateSequenceArrayEi") {
+    runEntry(c, kEntries_hierarchy[36], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_37, "_ZN27CAnimBlendStaticAssociation4InitEP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[37]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_37_v, "_ZN27CAnimBlendStaticAssociation4InitEP7RpClumpP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_hierarchy[37], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_38, "_ZN20CDefaultAnimCallback13DefaultAnimCBEP21CAnimBlendAssociationPv") {
+    runEntry(c, kEntries_hierarchy[38]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_38_v, "_ZN20CDefaultAnimCallback13DefaultAnimCBEP21CAnimBlendAssociationPv") {
+    runEntry(c, kEntries_hierarchy[38], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_39, "_ZN21CAnimBlendAssociation22FreeAnimBlendNodeArrayEv") {
+    runEntry(c, kEntries_hierarchy[39]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_39_v, "_ZN21CAnimBlendAssociation22FreeAnimBlendNodeArrayEv") {
+    runEntry(c, kEntries_hierarchy[39], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_40, "_ZN21CAnimBlendAssociationD1Ev") {
+    runEntry(c, kEntries_hierarchy[40]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_40_v, "_ZN21CAnimBlendAssociationD1Ev") {
+    runEntry(c, kEntries_hierarchy[40], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_41, "_ZN21CAnimBlendAssociationD2Ev") {
+    runEntry(c, kEntries_hierarchy[41]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_41_v, "_ZN21CAnimBlendAssociationD2Ev") {
+    runEntry(c, kEntries_hierarchy[41], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_42, "_ZN19CAnimBlendClumpDataD1Ev") {
+    runEntry(c, kEntries_hierarchy[42]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_42_v, "_ZN19CAnimBlendClumpDataD1Ev") {
+    runEntry(c, kEntries_hierarchy[42], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_43, "_ZN19CAnimBlendClumpDataD2Ev") {
+    runEntry(c, kEntries_hierarchy[43]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_43_v, "_ZN19CAnimBlendClumpDataD2Ev") {
+    runEntry(c, kEntries_hierarchy[43], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_44, "_ZN19CAnimBlendHierarchy19RemoveAnimSequencesEv") {
+    runEntry(c, kEntries_hierarchy[44]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_44_v, "_ZN19CAnimBlendHierarchy19RemoveAnimSequencesEv") {
+    runEntry(c, kEntries_hierarchy[44], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_45, "_ZN19CAnimBlendHierarchy21RemoveQuaternionFlipsEv") {
+    runEntry(c, kEntries_hierarchy[45]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_45_v, "_ZN19CAnimBlendHierarchy21RemoveQuaternionFlipsEv") {
+    runEntry(c, kEntries_hierarchy[45], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_46, "_ZN19CAnimBlendHierarchy22RemoveUncompressedDataEv") {
+    runEntry(c, kEntries_hierarchy[46]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_46_v, "_ZN19CAnimBlendHierarchy22RemoveUncompressedDataEv") {
+    runEntry(c, kEntries_hierarchy[46], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_47, "_ZN19CAnimBlendHierarchyD1Ev") {
+    runEntry(c, kEntries_hierarchy[47]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_47_v, "_ZN19CAnimBlendHierarchyD1Ev") {
+    runEntry(c, kEntries_hierarchy[47], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_48, "_ZN19CAnimBlendHierarchyD2Ev") {
+    runEntry(c, kEntries_hierarchy[48]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_48_v, "_ZN19CAnimBlendHierarchyD2Ev") {
+    runEntry(c, kEntries_hierarchy[48], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_49, "_ZN18CAnimBlendSequence22RemoveUncompressedDataEPh") {
+    runEntry(c, kEntries_hierarchy[49]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_49_v, "_ZN18CAnimBlendSequence22RemoveUncompressedDataEPh") {
+    runEntry(c, kEntries_hierarchy[49], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_50, "_ZN18CAnimBlendSequenceD1Ev") {
+    runEntry(c, kEntries_hierarchy[50]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_50_v, "_ZN18CAnimBlendSequenceD1Ev") {
+    runEntry(c, kEntries_hierarchy[50], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_51, "_ZN18CAnimBlendSequenceD2Ev") {
+    runEntry(c, kEntries_hierarchy[51]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_51_v, "_ZN18CAnimBlendSequenceD2Ev") {
+    runEntry(c, kEntries_hierarchy[51], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_52, "_ZN27CAnimBlendStaticAssociation17FreeSequenceArrayEv") {
+    runEntry(c, kEntries_hierarchy[52]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_52_v, "_ZN27CAnimBlendStaticAssociation17FreeSequenceArrayEv") {
+    runEntry(c, kEntries_hierarchy[52], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_53, "_ZN27CAnimBlendStaticAssociationD1Ev") {
+    runEntry(c, kEntries_hierarchy[53]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_53_v, "_ZN27CAnimBlendStaticAssociationD1Ev") {
+    runEntry(c, kEntries_hierarchy[53], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_54, "_ZN27CAnimBlendStaticAssociationD2Ev") {
+    runEntry(c, kEntries_hierarchy[54]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_54_v, "_ZN27CAnimBlendStaticAssociationD2Ev") {
+    runEntry(c, kEntries_hierarchy[54], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_55, "_ZN19CAnimBlendHierarchy18AllocSequenceBlockEb") {
+    runEntry(c, kEntries_hierarchy[55]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_55_v, "_ZN19CAnimBlendHierarchy18AllocSequenceBlockEb") {
+    runEntry(c, kEntries_hierarchy[55], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_56, "_ZN19CAnimBlendHierarchy17CompressKeyframesEv") {
+    runEntry(c, kEntries_hierarchy[56]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_56_v, "_ZN19CAnimBlendHierarchy17CompressKeyframesEv") {
+    runEntry(c, kEntries_hierarchy[56], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_57, "_ZN19CAnimBlendHierarchy8ShutdownEv") {
+    runEntry(c, kEntries_hierarchy[57]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_57_v, "_ZN19CAnimBlendHierarchy8ShutdownEv") {
+    runEntry(c, kEntries_hierarchy[57], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_58, "_ZN19CAnimBlendHierarchy10UncompressEv") {
+    runEntry(c, kEntries_hierarchy[58]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_58_v, "_ZN19CAnimBlendHierarchy10UncompressEv") {
+    runEntry(c, kEntries_hierarchy[58], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_59, "_ZN18CAnimBlendSequence17CompressKeyframesEPh") {
+    runEntry(c, kEntries_hierarchy[59]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_59_v, "_ZN18CAnimBlendSequence17CompressKeyframesEPh") {
+    runEntry(c, kEntries_hierarchy[59], true);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_60, "_ZN18CAnimBlendSequence10UncompressEPh") {
+    runEntry(c, kEntries_hierarchy[60]);
+}
+DT_TEST(animation_wave15, anim_w15_hierarchy_60_v, "_ZN18CAnimBlendSequence10UncompressEPh") {
+    runEntry(c, kEntries_hierarchy[60], true);
+}
+// ---- clump: split per entry + enriched _v (triage r15) ----
+DT_TEST(animation_wave15, anim_w15_clump_0, "_ZL18AnimBlendClumpCopyPvPKvii") {
+    runEntry(c, kEntries_clump[0]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_0_v, "_ZL18AnimBlendClumpCopyPvPKvii") {
+    runEntry(c, kEntries_clump[0], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_1, "_ZL20AnimBlendClumpCreatePvii") {
+    runEntry(c, kEntries_clump[1]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_1_v, "_ZL20AnimBlendClumpCreatePvii") {
+    runEntry(c, kEntries_clump[1], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_2, "_ZL21AnimBlendClumpDestroyPvii") {
+    runEntry(c, kEntries_clump[2]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_2_v, "_ZL21AnimBlendClumpDestroyPvii") {
+    runEntry(c, kEntries_clump[2], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_3, "_ZL23FillFrameArrayCBnonskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[3]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_3_v, "_ZL23FillFrameArrayCBnonskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[3], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_4, "_ZL17FrameFindByBoneCBP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[4]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_4_v, "_ZL17FrameFindByBoneCBP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[4], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_5, "_ZL27FrameFindByHashKeyCBnonskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[5]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_5_v, "_ZL27FrameFindByHashKeyCBnonskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[5], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_6, "_ZL24FrameFindByHashKeyCBskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[6]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_6_v, "_ZL24FrameFindByHashKeyCBskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[6], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_7, "_ZL24FrameFindByNameCBnonskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[7]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_7_v, "_ZL24FrameFindByNameCBnonskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[7], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_8, "_ZL21FrameFindByNameCBskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[8]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_8_v, "_ZL21FrameFindByNameCBskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[8], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_9, "_ZL33FrameForAllChildrenCountCBnonskinP7RwFramePv") {
+    runEntry(c, kEntries_clump[9]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_9_v, "_ZL33FrameForAllChildrenCountCBnonskinP7RwFramePv") {
+    runEntry(c, kEntries_clump[9], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_10, "_ZL42FrameForAllChildrenFillFrameArrayCBnonskinP7RwFramePv") {
+    runEntry(c, kEntries_clump[10]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_10_v, "_ZL42FrameForAllChildrenFillFrameArrayCBnonskinP7RwFramePv") {
+    runEntry(c, kEntries_clump[10], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_11, "_ZL18FrameInitCBnonskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[11]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_11_v, "_ZL18FrameInitCBnonskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[11], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_12, "_ZL15FrameInitCBskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[12]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_12_v, "_ZL15FrameInitCBskinP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[12], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_13, "_ZL39FrameUpdateCallBackCompressedNonSkinnedP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[13]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_13_v, "_ZL39FrameUpdateCallBackCompressedNonSkinnedP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[13], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_14, "_ZL36FrameUpdateCallBackCompressedSkinnedP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[14]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_14_v, "_ZL36FrameUpdateCallBackCompressedSkinnedP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[14], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_15, "_ZL29FrameUpdateCallBackNonSkinnedP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[15]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_15_v, "_ZL29FrameUpdateCallBackNonSkinnedP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[15], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_16, "_ZL28FrameUpdateCallBackOffscreenP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[16]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_16_v, "_ZL28FrameUpdateCallBackOffscreenP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[16], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_17, "_ZL26FrameUpdateCallBackSkinnedP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[17]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_17_v, "_ZL26FrameUpdateCallBackSkinnedP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[17], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_18, "_ZL48FrameUpdateCallBackWithVelocityExtractionSkinnedP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[18]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_18_v, "_ZL48FrameUpdateCallBackWithVelocityExtractionSkinnedP18AnimBlendFrameDataPv") {
+    runEntry(c, kEntries_clump[18], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_19, "_Z23RpAnimBlendAllocateDataP7RpClump") {
+    runEntry(c, kEntries_clump[19]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_19_v, "_Z23RpAnimBlendAllocateDataP7RpClump") {
+    runEntry(c, kEntries_clump[19], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_20, "_Z30RpAnimBlendClumpAddAssociationP7RpClumpP21CAnimBlendAssociationjff") {
+    runEntry(c, kEntries_clump[20]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_20_v, "_Z30RpAnimBlendClumpAddAssociationP7RpClumpP21CAnimBlendAssociationjff") {
+    runEntry(c, kEntries_clump[20], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_21, "_Z35RpAnimBlendClumpExtractAssociationsP7RpClump") {
+    runEntry(c, kEntries_clump[21]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_21_v, "_Z35RpAnimBlendClumpExtractAssociationsP7RpClump") {
+    runEntry(c, kEntries_clump[21], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_22, "_Z30RpAnimBlendClumpFillFrameArrayP7RpClumpPP18AnimBlendFrameData") {
+    runEntry(c, kEntries_clump[22]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_22_v, "_Z30RpAnimBlendClumpFillFrameArrayP7RpClumpPP18AnimBlendFrameData") {
+    runEntry(c, kEntries_clump[22], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_23, "_Z24RpAnimBlendClumpFindBoneP7RpClumpj") {
+    runEntry(c, kEntries_clump[23]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_23_v, "_Z24RpAnimBlendClumpFindBoneP7RpClumpj") {
+    runEntry(c, kEntries_clump[23], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_24, "_Z25RpAnimBlendClumpFindFrameP7RpClumpPKc") {
+    runEntry(c, kEntries_clump[24]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_24_v, "_Z25RpAnimBlendClumpFindFrameP7RpClumpPKc") {
+    runEntry(c, kEntries_clump[24], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_25, "_Z36RpAnimBlendClumpFindFrameFromHashKeyP7RpClumpj") {
+    runEntry(c, kEntries_clump[25]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_25_v, "_Z36RpAnimBlendClumpFindFrameFromHashKeyP7RpClumpj") {
+    runEntry(c, kEntries_clump[25], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_26, "_Z30RpAnimBlendClumpGetAssociationP7RpClumpbP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_clump[26]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_26_v, "_Z30RpAnimBlendClumpGetAssociationP7RpClumpbP19CAnimBlendHierarchy") {
+    runEntry(c, kEntries_clump[26], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_27, "_Z30RpAnimBlendClumpGetAssociationP7RpClumpPKc") {
+    runEntry(c, kEntries_clump[27]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_27_v, "_Z30RpAnimBlendClumpGetAssociationP7RpClumpPKc") {
+    runEntry(c, kEntries_clump[27], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_28, "_Z30RpAnimBlendClumpGetAssociationP7RpClumpj") {
+    runEntry(c, kEntries_clump[28]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_28_v, "_Z30RpAnimBlendClumpGetAssociationP7RpClumpj") {
+    runEntry(c, kEntries_clump[28], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_29, "_Z35RpAnimBlendClumpGetFirstAssociationP7RpClump") {
+    runEntry(c, kEntries_clump[29]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_29_v, "_Z35RpAnimBlendClumpGetFirstAssociationP7RpClump") {
+    runEntry(c, kEntries_clump[29], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_30, "_Z35RpAnimBlendClumpGetFirstAssociationP7RpClumpj") {
+    runEntry(c, kEntries_clump[30]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_30_v, "_Z35RpAnimBlendClumpGetFirstAssociationP7RpClumpj") {
+    runEntry(c, kEntries_clump[30], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_31, "_Z34RpAnimBlendClumpGetMainAssociationP7RpClumpPP21CAnimBlendAssociationPf") {
+    runEntry(c, kEntries_clump[31]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_31_v, "_Z34RpAnimBlendClumpGetMainAssociationP7RpClumpPP21CAnimBlendAssociationPf") {
+    runEntry(c, kEntries_clump[31], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_32, "_Z36RpAnimBlendClumpGetMainAssociation_NP7RpClumpi") {
+    runEntry(c, kEntries_clump[32]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_32_v, "_Z36RpAnimBlendClumpGetMainAssociation_NP7RpClumpi") {
+    runEntry(c, kEntries_clump[32], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_33, "_Z41RpAnimBlendClumpGetMainPartialAssociationP7RpClump") {
+    runEntry(c, kEntries_clump[33]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_33_v, "_Z41RpAnimBlendClumpGetMainPartialAssociationP7RpClump") {
+    runEntry(c, kEntries_clump[33], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_34, "_Z43RpAnimBlendClumpGetMainPartialAssociation_NP7RpClumpi") {
+    runEntry(c, kEntries_clump[34]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_34_v, "_Z43RpAnimBlendClumpGetMainPartialAssociation_NP7RpClumpi") {
+    runEntry(c, kEntries_clump[34], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_35, "_Z34RpAnimBlendClumpGetNumAssociationsP7RpClump") {
+    runEntry(c, kEntries_clump[35]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_35_v, "_Z34RpAnimBlendClumpGetNumAssociationsP7RpClump") {
+    runEntry(c, kEntries_clump[35], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_36, "_Z44RpAnimBlendClumpGetNumNonPartialAssociationsP7RpClump") {
+    runEntry(c, kEntries_clump[36]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_36_v, "_Z44RpAnimBlendClumpGetNumNonPartialAssociationsP7RpClump") {
+    runEntry(c, kEntries_clump[36], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_37, "_Z41RpAnimBlendClumpGetNumPartialAssociationsP7RpClump") {
+    runEntry(c, kEntries_clump[37]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_37_v, "_Z41RpAnimBlendClumpGetNumPartialAssociationsP7RpClump") {
+    runEntry(c, kEntries_clump[37], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_38, "_Z32RpAnimBlendClumpGiveAssociationsP7RpClumpP21CAnimBlendAssociation") {
+    runEntry(c, kEntries_clump[38]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_38_v, "_Z32RpAnimBlendClumpGiveAssociationsP7RpClumpP21CAnimBlendAssociation") {
+    runEntry(c, kEntries_clump[38], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_39, "_Z29RpAnimBlendClumpIsInitializedP7RpClump") {
+    runEntry(c, kEntries_clump[39]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_39_v, "_Z29RpAnimBlendClumpIsInitializedP7RpClump") {
+    runEntry(c, kEntries_clump[39], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_40, "_Z34RpAnimBlendClumpPauseAllAnimationsP7RpClump") {
+    runEntry(c, kEntries_clump[40]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_40_v, "_Z34RpAnimBlendClumpPauseAllAnimationsP7RpClump") {
+    runEntry(c, kEntries_clump[40], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_41, "_Z30RpAnimBlendClumpSetBlendDeltasP7RpClumpjf") {
+    runEntry(c, kEntries_clump[41]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_41_v, "_Z30RpAnimBlendClumpSetBlendDeltasP7RpClumpjf") {
+    runEntry(c, kEntries_clump[41], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_42, "_Z36RpAnimBlendClumpUnPauseAllAnimationsP7RpClump") {
+    runEntry(c, kEntries_clump[42]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_42_v, "_Z36RpAnimBlendClumpUnPauseAllAnimationsP7RpClump") {
+    runEntry(c, kEntries_clump[42], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_43, "_Z29RpAnimBlendGetNextAssociationP21CAnimBlendAssociation") {
+    runEntry(c, kEntries_clump[43]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_43_v, "_Z29RpAnimBlendGetNextAssociationP21CAnimBlendAssociation") {
+    runEntry(c, kEntries_clump[43], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_44, "_Z29RpAnimBlendGetNextAssociationP21CAnimBlendAssociationj") {
+    runEntry(c, kEntries_clump[44]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_44_v, "_Z29RpAnimBlendGetNextAssociationP21CAnimBlendAssociationj") {
+    runEntry(c, kEntries_clump[44], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_45, "_Z37RpAnimBlendClumpRemoveAllAssociationsP7RpClump") {
+    runEntry(c, kEntries_clump[45]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_45_v, "_Z37RpAnimBlendClumpRemoveAllAssociationsP7RpClump") {
+    runEntry(c, kEntries_clump[45], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_46, "_Z34RpAnimBlendClumpRemoveAssociationsP7RpClumpj") {
+    runEntry(c, kEntries_clump[46]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_46_v, "_Z34RpAnimBlendClumpRemoveAssociationsP7RpClumpj") {
+    runEntry(c, kEntries_clump[46], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_47, "_Z20RpAnimBlendClumpInitP7RpClump") {
+    runEntry(c, kEntries_clump[47]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_47_v, "_Z20RpAnimBlendClumpInitP7RpClump") {
+    runEntry(c, kEntries_clump[47], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_48, "_Z32RpAnimBlendClumpUpdateAnimationsP7RpClumpfb") {
+    runEntry(c, kEntries_clump[48]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_48_v, "_Z32RpAnimBlendClumpUpdateAnimationsP7RpClumpfb") {
+    runEntry(c, kEntries_clump[48], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_49, "_Z38RpAnimBlendCreateAnimationForHierarchyP16RpHAnimHierarchy") {
+    runEntry(c, kEntries_clump[49]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_49_v, "_Z38RpAnimBlendCreateAnimationForHierarchyP16RpHAnimHierarchy") {
+    runEntry(c, kEntries_clump[49], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_50, "_Z23RpAnimBlendFrameGetNameP7RwFrame") {
+    runEntry(c, kEntries_clump[50]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_50_v, "_Z23RpAnimBlendFrameGetNameP7RwFrame") {
+    runEntry(c, kEntries_clump[50], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_51, "_Z23RpAnimBlendFrameSetNameP7RwFramePc") {
+    runEntry(c, kEntries_clump[51]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_51_v, "_Z23RpAnimBlendFrameSetNameP7RwFramePc") {
+    runEntry(c, kEntries_clump[51], true);
+}
+DT_TEST(animation_wave15, anim_w15_clump_52, "_Z23RpAnimBlendPluginAttachv") {
+    runEntry(c, kEntries_clump[52]);
+}
+DT_TEST(animation_wave15, anim_w15_clump_52_v, "_Z23RpAnimBlendPluginAttachv") {
+    runEntry(c, kEntries_clump[52], true);
+}
+// ---- cutscene: split per entry + enriched _v (triage r15) ----
+DT_TEST(animation_wave15, anim_w15_cutscene_0, "_ZN12CCutsceneMgr29GetCutsceneTimeInMillesecondsEv") {
+    runEntry(c, kEntries_cutscene[0]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_0_v, "_ZN12CCutsceneMgr29GetCutsceneTimeInMillesecondsEv") {
+    runEntry(c, kEntries_cutscene[0], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_1, "_ZN12CCutsceneMgr19HasCutsceneFinishedEv") {
+    runEntry(c, kEntries_cutscene[1]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_1_v, "_ZN12CCutsceneMgr19HasCutsceneFinishedEv") {
+    runEntry(c, kEntries_cutscene[1], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_2, "_Z31CalculateBoundingSphereRadiusCBP8RpAtomicPv") {
+    runEntry(c, kEntries_cutscene[2]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_2_v, "_Z31CalculateBoundingSphereRadiusCBP8RpAtomicPv") {
+    runEntry(c, kEntries_cutscene[2], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_3, "_Z24FindCutsceneAudioTrackIdPKc") {
+    runEntry(c, kEntries_cutscene[3]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_3_v, "_Z24FindCutsceneAudioTrackIdPKc") {
+    runEntry(c, kEntries_cutscene[3], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_4, "_Z11GetNextLinePKcPcj") {
+    runEntry(c, kEntries_cutscene[4]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_4_v, "_Z11GetNextLinePKcPcj") {
+    runEntry(c, kEntries_cutscene[4], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_5, "_ZN15CCutsceneObjectC1Ev") {
+    runEntry(c, kEntries_cutscene[5]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_5_v, "_ZN15CCutsceneObjectC1Ev") {
+    runEntry(c, kEntries_cutscene[5], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_6, "_ZN15CCutsceneObjectC2Ev") {
+    runEntry(c, kEntries_cutscene[6]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_6_v, "_ZN15CCutsceneObjectC2Ev") {
+    runEntry(c, kEntries_cutscene[6], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_7, "_ZN17CAnimatedBuilding16ProcessCollisionEv") {
+    runEntry(c, kEntries_cutscene[7]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_7_v, "_ZN17CAnimatedBuilding16ProcessCollisionEv") {
+    runEntry(c, kEntries_cutscene[7], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_8, "_ZN17CAnimatedBuilding14ProcessControlEv") {
+    runEntry(c, kEntries_cutscene[8]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_8_v, "_ZN17CAnimatedBuilding14ProcessControlEv") {
+    runEntry(c, kEntries_cutscene[8], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_9, "_ZN12CCutsceneMgr20AppendToNextCutsceneEPKcS1_") {
+    runEntry(c, kEntries_cutscene[9]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_9_v, "_ZN12CCutsceneMgr20AppendToNextCutsceneEPKcS1_") {
+    runEntry(c, kEntries_cutscene[9], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_10, "_ZN12CCutsceneMgr18AttachObjectToBoneEP7CObjectS1_i") {
+    runEntry(c, kEntries_cutscene[10]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_10_v, "_ZN12CCutsceneMgr18AttachObjectToBoneEP7CObjectS1_i") {
+    runEntry(c, kEntries_cutscene[10], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_11, "_ZN12CCutsceneMgr19AttachObjectToFrameEP7CObjectP7CEntityPKc") {
+    runEntry(c, kEntries_cutscene[11]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_11_v, "_ZN12CCutsceneMgr19AttachObjectToFrameEP7CObjectP7CEntityPKc") {
+    runEntry(c, kEntries_cutscene[11], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_12, "_ZN12CCutsceneMgr20AttachObjectToParentEP7CObjectP7CEntity") {
+    runEntry(c, kEntries_cutscene[12]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_12_v, "_ZN12CCutsceneMgr20AttachObjectToParentEP7CObjectP7CEntity") {
+    runEntry(c, kEntries_cutscene[12], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_13, "_ZN12CCutsceneMgr25LoadAnimationUncompressedEPKc") {
+    runEntry(c, kEntries_cutscene[13]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_13_v, "_ZN12CCutsceneMgr25LoadAnimationUncompressedEPKc") {
+    runEntry(c, kEntries_cutscene[13], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_14, "_ZN12CCutsceneMgr15SetCutsceneAnimEPKcP7CObject") {
+    runEntry(c, kEntries_cutscene[14]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_14_v, "_ZN12CCutsceneMgr15SetCutsceneAnimEPKcP7CObject") {
+    runEntry(c, kEntries_cutscene[14], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_15, "_ZN12CCutsceneMgr21SetCutsceneAnimToLoopEPKc") {
+    runEntry(c, kEntries_cutscene[15]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_15_v, "_ZN12CCutsceneMgr21SetCutsceneAnimToLoopEPKc") {
+    runEntry(c, kEntries_cutscene[15], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_16, "_ZN12CCutsceneMgr11SetHeadAnimEPKcP7CObject") {
+    runEntry(c, kEntries_cutscene[16]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_16_v, "_ZN12CCutsceneMgr11SetHeadAnimEPKcP7CObject") {
+    runEntry(c, kEntries_cutscene[16], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_17, "_ZN15CCutsceneObject14ProcessControlEv") {
+    runEntry(c, kEntries_cutscene[17]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_17_v, "_ZN15CCutsceneObject14ProcessControlEv") {
+    runEntry(c, kEntries_cutscene[17], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_18, "_ZN15CCutsceneObject13SetModelIndexEj") {
+    runEntry(c, kEntries_cutscene[18]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_18_v, "_ZN15CCutsceneObject13SetModelIndexEj") {
+    runEntry(c, kEntries_cutscene[18], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_19, "_ZN15CCutsceneObjectD1Ev") {
+    runEntry(c, kEntries_cutscene[19]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_19_v, "_ZN15CCutsceneObjectD1Ev") {
+    runEntry(c, kEntries_cutscene[19], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_20, "_ZN15CCutsceneObjectD2Ev") {
+    runEntry(c, kEntries_cutscene[20]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_20_v, "_ZN15CCutsceneObjectD2Ev") {
+    runEntry(c, kEntries_cutscene[20], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_21, "_ZN17CAnimatedBuilding9PreRenderEv") {
+    runEntry(c, kEntries_cutscene[21]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_21_v, "_ZN17CAnimatedBuilding9PreRenderEv") {
+    runEntry(c, kEntries_cutscene[21], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_22, "_ZN12CCutsceneMgr15AddCutsceneHeadEP7CObjecti") {
+    runEntry(c, kEntries_cutscene[22]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_22_v, "_ZN12CCutsceneMgr15AddCutsceneHeadEP7CObjecti") {
+    runEntry(c, kEntries_cutscene[22], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_23, "_ZN12CCutsceneMgr19BuildCutscenePlayerEv") {
+    runEntry(c, kEntries_cutscene[23]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_23_v, "_ZN12CCutsceneMgr19BuildCutscenePlayerEv") {
+    runEntry(c, kEntries_cutscene[23], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_24, "_ZN12CCutsceneMgr20CreateCutsceneObjectEi") {
+    runEntry(c, kEntries_cutscene[24]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_24_v, "_ZN12CCutsceneMgr20CreateCutsceneObjectEi") {
+    runEntry(c, kEntries_cutscene[24], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_25, "_ZN12CCutsceneMgr18DeleteCutsceneDataEv") {
+    runEntry(c, kEntries_cutscene[25]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_25_v, "_ZN12CCutsceneMgr18DeleteCutsceneDataEv") {
+    runEntry(c, kEntries_cutscene[25], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_26, "_ZN12CCutsceneMgr26DeleteCutsceneData_overlayEv") {
+    runEntry(c, kEntries_cutscene[26]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_26_v, "_ZN12CCutsceneMgr26DeleteCutsceneData_overlayEv") {
+    runEntry(c, kEntries_cutscene[26], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_27, "_ZN12CCutsceneMgr14FinishCutsceneEv") {
+    runEntry(c, kEntries_cutscene[27]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_27_v, "_ZN12CCutsceneMgr14FinishCutsceneEv") {
+    runEntry(c, kEntries_cutscene[27], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_28, "_ZN12CCutsceneMgr20HideRequestedObjectsEv") {
+    runEntry(c, kEntries_cutscene[28]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_28_v, "_ZN12CCutsceneMgr20HideRequestedObjectsEv") {
+    runEntry(c, kEntries_cutscene[28], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_29, "_ZN12CCutsceneMgr10InitialiseEv") {
+    runEntry(c, kEntries_cutscene[29]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_29_v, "_ZN12CCutsceneMgr10InitialiseEv") {
+    runEntry(c, kEntries_cutscene[29], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_30, "_ZN12CCutsceneMgr32IsCutsceneSkipButtonBeingPressedEv") {
+    runEntry(c, kEntries_cutscene[30]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_30_v, "_ZN12CCutsceneMgr32IsCutsceneSkipButtonBeingPressedEv") {
+    runEntry(c, kEntries_cutscene[30], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_31, "_ZN12CCutsceneMgr16LoadCutsceneDataEPKc") {
+    runEntry(c, kEntries_cutscene[31]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_31_v, "_ZN12CCutsceneMgr16LoadCutsceneDataEPKc") {
+    runEntry(c, kEntries_cutscene[31], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_32, "_ZN12CCutsceneMgr24LoadCutsceneData_loadingEv") {
+    runEntry(c, kEntries_cutscene[32]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_32_v, "_ZN12CCutsceneMgr24LoadCutsceneData_loadingEv") {
+    runEntry(c, kEntries_cutscene[32], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_33, "_ZN12CCutsceneMgr24LoadCutsceneData_overlayEPKc") {
+    runEntry(c, kEntries_cutscene[33]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_33_v, "_ZN12CCutsceneMgr24LoadCutsceneData_overlayEPKc") {
+    runEntry(c, kEntries_cutscene[33], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_34, "_ZN12CCutsceneMgr25LoadCutsceneData_postloadEv") {
+    runEntry(c, kEntries_cutscene[34]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_34_v, "_ZN12CCutsceneMgr25LoadCutsceneData_postloadEv") {
+    runEntry(c, kEntries_cutscene[34], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_35, "_ZN12CCutsceneMgr24LoadCutsceneData_preloadEv") {
+    runEntry(c, kEntries_cutscene[35]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_35_v, "_ZN12CCutsceneMgr24LoadCutsceneData_preloadEv") {
+    runEntry(c, kEntries_cutscene[35], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_36, "_ZN12CCutsceneMgr43LoadEverythingBecauseCutsceneDeletedAllOfItEv") {
+    runEntry(c, kEntries_cutscene[36]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_36_v, "_ZN12CCutsceneMgr43LoadEverythingBecauseCutsceneDeletedAllOfItEv") {
+    runEntry(c, kEntries_cutscene[36], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_37, "_ZN12CCutsceneMgr20RemoveCutscenePlayerEv") {
+    runEntry(c, kEntries_cutscene[37]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_37_v, "_ZN12CCutsceneMgr20RemoveCutscenePlayerEv") {
+    runEntry(c, kEntries_cutscene[37], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_38, "_ZN12CCutsceneMgr48RemoveEverythingBecauseCutsceneDoesntFitInMemoryEv") {
+    runEntry(c, kEntries_cutscene[38]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_38_v, "_ZN12CCutsceneMgr48RemoveEverythingBecauseCutsceneDoesntFitInMemoryEv") {
+    runEntry(c, kEntries_cutscene[38], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_39, "_ZN12CCutsceneMgr20SetupCutsceneToStartEv") {
+    runEntry(c, kEntries_cutscene[39]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_39_v, "_ZN12CCutsceneMgr20SetupCutsceneToStartEv") {
+    runEntry(c, kEntries_cutscene[39], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_40, "_ZN12CCutsceneMgr8ShutdownEv") {
+    runEntry(c, kEntries_cutscene[40]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_40_v, "_ZN12CCutsceneMgr8ShutdownEv") {
+    runEntry(c, kEntries_cutscene[40], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_41, "_ZN12CCutsceneMgr12SkipCutsceneEv") {
+    runEntry(c, kEntries_cutscene[41]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_41_v, "_ZN12CCutsceneMgr12SkipCutsceneEv") {
+    runEntry(c, kEntries_cutscene[41], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_42, "_ZN12CCutsceneMgr13StartCutsceneEv") {
+    runEntry(c, kEntries_cutscene[42]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_42_v, "_ZN12CCutsceneMgr13StartCutsceneEv") {
+    runEntry(c, kEntries_cutscene[42], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_43, "_ZN12CCutsceneMgr6UpdateEv") {
+    runEntry(c, kEntries_cutscene[43]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_43_v, "_ZN12CCutsceneMgr6UpdateEv") {
+    runEntry(c, kEntries_cutscene[43], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_44, "_ZN12CCutsceneMgr14Update_overlayEv") {
+    runEntry(c, kEntries_cutscene[44]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_44_v, "_ZN12CCutsceneMgr14Update_overlayEv") {
+    runEntry(c, kEntries_cutscene[44], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_45, "_ZN15CCutsceneObject9PreRenderEv") {
+    runEntry(c, kEntries_cutscene[45]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_45_v, "_ZN15CCutsceneObject9PreRenderEv") {
+    runEntry(c, kEntries_cutscene[45], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_46, "_ZN15CCutsceneObject13SetupLightingEv") {
+    runEntry(c, kEntries_cutscene[46]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_46_v, "_ZN15CCutsceneObject13SetupLightingEv") {
+    runEntry(c, kEntries_cutscene[46], true);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_47, "_Z31UpdateCutsceneObjectBoundingBoxP7RpClumpi") {
+    runEntry(c, kEntries_cutscene[47]);
+}
+DT_TEST(animation_wave15, anim_w15_cutscene_47_v, "_Z31UpdateCutsceneObjectBoundingBoxP7RpClumpi") {
+    runEntry(c, kEntries_cutscene[47], true);
+}
+// ---- heap: split per entry + enriched _v (triage r15) ----
+DT_TEST(animation_wave15, anim_w15_heap_0, "_ZN11CMemoryHeap12GetDebugInfoEPv") {
+    runEntry(c, kEntries_heap[0]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_0_v, "_ZN11CMemoryHeap12GetDebugInfoEPv") {
+    runEntry(c, kEntries_heap[0], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_1, "_ZNK11CMemoryHeap14GetSizeOfHolesEv") {
+    runEntry(c, kEntries_heap[1]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_1_v, "_ZNK11CMemoryHeap14GetSizeOfHolesEv") {
+    runEntry(c, kEntries_heap[1], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_2, "_ZN11CMemoryHeap21WhereShouldMemoryMoveEPv") {
+    runEntry(c, kEntries_heap[2]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_2_v, "_ZN11CMemoryHeap21WhereShouldMemoryMoveEPv") {
+    runEntry(c, kEntries_heap[2], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_3, "_ZN17HeapFreeBlockDesc21FindSmallestFreeBlockEi") {
+    runEntry(c, kEntries_heap[3]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_3_v, "_ZN17HeapFreeBlockDesc21FindSmallestFreeBlockEi") {
+    runEntry(c, kEntries_heap[3], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_4, "_ZN11CMemoryHeapC1Ev") {
+    runEntry(c, kEntries_heap[4]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_4_v, "_ZN11CMemoryHeapC1Ev") {
+    runEntry(c, kEntries_heap[4], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_5, "_ZN11CMemoryHeapC2Ev") {
+    runEntry(c, kEntries_heap[5]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_5_v, "_ZN11CMemoryHeapC2Ev") {
+    runEntry(c, kEntries_heap[5], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_6, "_ZN11CMemoryHeap4InitEPvmb") {
+    runEntry(c, kEntries_heap[6]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_6_v, "_ZN11CMemoryHeap4InitEPvmb") {
+    runEntry(c, kEntries_heap[6], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_7, "_ZNK11CMemoryHeap14IntegrityCheckEv") {
+    runEntry(c, kEntries_heap[7]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_7_v, "_ZNK11CMemoryHeap14IntegrityCheckEv") {
+    runEntry(c, kEntries_heap[7], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_8, "_ZN11CMemoryHeap6MallocEm") {
+    runEntry(c, kEntries_heap[8]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_8_v, "_ZN11CMemoryHeap6MallocEm") {
+    runEntry(c, kEntries_heap[8], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_9, "_ZN11CMemoryHeap13MoveHeapBlockEP17HeapFreeBlockDescP13HeapBlockDesc") {
+    runEntry(c, kEntries_heap[9]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_9_v, "_ZN11CMemoryHeap13MoveHeapBlockEP17HeapFreeBlockDescP13HeapBlockDesc") {
+    runEntry(c, kEntries_heap[9], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_10, "_ZN11CMemoryHeap10MoveMemoryEPv") {
+    runEntry(c, kEntries_heap[10]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_10_v, "_ZN11CMemoryHeap10MoveMemoryEPv") {
+    runEntry(c, kEntries_heap[10], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_11, "_ZN11CMemoryHeap10MoveMemoryEPvPS0_i") {
+    runEntry(c, kEntries_heap[11]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_11_v, "_ZN11CMemoryHeap10MoveMemoryEPvPS0_i") {
+    runEntry(c, kEntries_heap[11], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_12, "_ZNK11CMemoryHeap9ParseHeapEv") {
+    runEntry(c, kEntries_heap[12]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_12_v, "_ZNK11CMemoryHeap9ParseHeapEv") {
+    runEntry(c, kEntries_heap[12], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_13, "_ZN11CMemoryHeap7ReallocEPvm") {
+    runEntry(c, kEntries_heap[13]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_13_v, "_ZN11CMemoryHeap7ReallocEPvm") {
+    runEntry(c, kEntries_heap[13], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_14, "_ZN11CMemoryHeap12RegisterFreeEP17HeapFreeBlockDesc") {
+    runEntry(c, kEntries_heap[14]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_14_v, "_ZN11CMemoryHeap12RegisterFreeEP17HeapFreeBlockDesc") {
+    runEntry(c, kEntries_heap[14], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_15, "_ZN11CMemoryHeap14RegisterMallocEP13HeapBlockDesc") {
+    runEntry(c, kEntries_heap[15]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_15_v, "_ZN11CMemoryHeap14RegisterMallocEP13HeapBlockDesc") {
+    runEntry(c, kEntries_heap[15], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_16, "_ZN11CMemoryHeap12SetDebugInfoEPvj") {
+    runEntry(c, kEntries_heap[16]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_16_v, "_ZN11CMemoryHeap12SetDebugInfoEPvj") {
+    runEntry(c, kEntries_heap[16], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_17, "_ZN10CommonSize4InitEi") {
+    runEntry(c, kEntries_heap[17]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_17_v, "_ZN10CommonSize4InitEi") {
+    runEntry(c, kEntries_heap[17], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_18, "_ZN10CommonSize6MallocEv") {
+    runEntry(c, kEntries_heap[18]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_18_v, "_ZN10CommonSize6MallocEv") {
+    runEntry(c, kEntries_heap[18], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_19, "_ZN13HeapBlockDesc15InsertHeapBlockEPS_") {
+    runEntry(c, kEntries_heap[19]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_19_v, "_ZN13HeapBlockDesc15InsertHeapBlockEPS_") {
+    runEntry(c, kEntries_heap[19], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_20, "_ZN17HeapFreeBlockDesc19InsertHeapFreeBlockEPS_") {
+    runEntry(c, kEntries_heap[20]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_20_v, "_ZN17HeapFreeBlockDesc19InsertHeapFreeBlockEPS_") {
+    runEntry(c, kEntries_heap[20], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_21, "_ZN17HeapFreeBlockDesc26InsertOrderedHeapFreeBlockEPS_") {
+    runEntry(c, kEntries_heap[21]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_21_v, "_ZN17HeapFreeBlockDesc26InsertOrderedHeapFreeBlockEPS_") {
+    runEntry(c, kEntries_heap[21], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_22, "_ZN17HeapFreeBlockDesc20ReplaceHeapFreeBlockEPS_") {
+    runEntry(c, kEntries_heap[22]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_22_v, "_ZN17HeapFreeBlockDesc20ReplaceHeapFreeBlockEPS_") {
+    runEntry(c, kEntries_heap[22], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_23, "_Z16ScratchPadMemcpyPvS_m") {
+    runEntry(c, kEntries_heap[23]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_23_v, "_Z16ScratchPadMemcpyPvS_m") {
+    runEntry(c, kEntries_heap[23], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_24, "_ZN11CMemoryHeap4FreeEPv") {
+    runEntry(c, kEntries_heap[24]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_24_v, "_ZN11CMemoryHeap4FreeEPv") {
+    runEntry(c, kEntries_heap[24], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_25, "_ZN10CommonSize4FreeEP17HeapFreeBlockDesc") {
+    runEntry(c, kEntries_heap[25]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_25_v, "_ZN10CommonSize4FreeEP17HeapFreeBlockDesc") {
+    runEntry(c, kEntries_heap[25], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_26, "_ZN17HeapFreeBlockDesc19RemoveHeapFreeBlockEv") {
+    runEntry(c, kEntries_heap[26]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_26_v, "_ZN17HeapFreeBlockDesc19RemoveHeapFreeBlockEv") {
+    runEntry(c, kEntries_heap[26], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_27, "_ZN11CMemoryHeap16PrintMemoryLeaksEv") {
+    runEntry(c, kEntries_heap[27]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_27_v, "_ZN11CMemoryHeap16PrintMemoryLeaksEv") {
+    runEntry(c, kEntries_heap[27], true);
+}
+DT_TEST(animation_wave15, anim_w15_heap_28, "_ZN11CMemoryHeap8ShutdownEv") {
+    runEntry(c, kEntries_heap[28]);
+}
+DT_TEST(animation_wave15, anim_w15_heap_28_v, "_ZN11CMemoryHeap8ShutdownEv") {
+    runEntry(c, kEntries_heap[28], true);
+}
+// ---- ikchain: split per entry + enriched _v (triage r15) ----
+DT_TEST(animation_wave15, anim_w15_ikchain_0, "_ZN9IKChain_c18GetBoneNodeFromTagEi") {
+    runEntry(c, kEntries_ikchain[0]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_0_v, "_ZN9IKChain_c18GetBoneNodeFromTagEi") {
+    runEntry(c, kEntries_ikchain[0], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_1, "_ZN9IKChain_c12GetBoneSpeedEi") {
+    runEntry(c, kEntries_ikchain[1]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_1_v, "_ZN9IKChain_c12GetBoneSpeedEi") {
+    runEntry(c, kEntries_ikchain[1], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_2, "_ZN9IKChain_c9GetLimitsEiiPfS0_") {
+    runEntry(c, kEntries_ikchain[2]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_2_v, "_ZN9IKChain_c9GetLimitsEiiPfS0_") {
+    runEntry(c, kEntries_ikchain[2], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_3, "_ZN9IKChain_c11GetPriorityEv") {
+    runEntry(c, kEntries_ikchain[3]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_3_v, "_ZN9IKChain_c11GetPriorityEv") {
+    runEntry(c, kEntries_ikchain[3], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_4, "_ZN9IKChain_c10IsAtTargetEfPf") {
+    runEntry(c, kEntries_ikchain[4]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_4_v, "_ZN9IKChain_c10IsAtTargetEfPf") {
+    runEntry(c, kEntries_ikchain[4], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_5, "_ZN9IKChain_c14IsFacingTargetEv") {
+    runEntry(c, kEntries_ikchain[5]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_5_v, "_ZN9IKChain_c14IsFacingTargetEv") {
+    runEntry(c, kEntries_ikchain[5], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_6, "_ZN9IKChain_cC1Ev") {
+    runEntry(c, kEntries_ikchain[6]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_6_v, "_ZN9IKChain_cC1Ev") {
+    runEntry(c, kEntries_ikchain[6], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_7, "_ZN9IKChain_cC2Ev") {
+    runEntry(c, kEntries_ikchain[7]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_7_v, "_ZN9IKChain_cC2Ev") {
+    runEntry(c, kEntries_ikchain[7], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_8, "_ZN9IKChain_c11ClampLimitsEihhhi") {
+    runEntry(c, kEntries_ikchain[8]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_8_v, "_ZN9IKChain_c11ClampLimitsEihhhi") {
+    runEntry(c, kEntries_ikchain[8], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_9, "_ZN9IKChain_c4InitEPciP4CPedi5RwV3diP7CEntityiS3_fi") {
+    runEntry(c, kEntries_ikchain[9]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_9_v, "_ZN9IKChain_c4InitEPciP4CPedi5RwV3diP7CEntityiS3_fi") {
+    runEntry(c, kEntries_ikchain[9], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_10, "_ZN9IKChain_c17MoveBonesToTargetEv") {
+    runEntry(c, kEntries_ikchain[10]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_10_v, "_ZN9IKChain_c17MoveBonesToTargetEv") {
+    runEntry(c, kEntries_ikchain[10], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_11, "_ZN9IKChain_c8SetBlendEf") {
+    runEntry(c, kEntries_ikchain[11]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_11_v, "_ZN9IKChain_c8SetBlendEf") {
+    runEntry(c, kEntries_ikchain[11], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_12, "_ZN9IKChain_c12SetBoneSpeedEif") {
+    runEntry(c, kEntries_ikchain[12]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_12_v, "_ZN9IKChain_c12SetBoneSpeedEif") {
+    runEntry(c, kEntries_ikchain[12], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_13, "_ZN9IKChain_c9SetLimitsEiiff") {
+    runEntry(c, kEntries_ikchain[13]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_13_v, "_ZN9IKChain_c9SetLimitsEiiff") {
+    runEntry(c, kEntries_ikchain[13], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_14, "_ZN9IKChain_c16SetOffsetBoneTagEi") {
+    runEntry(c, kEntries_ikchain[14]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_14_v, "_ZN9IKChain_c16SetOffsetBoneTagEi") {
+    runEntry(c, kEntries_ikchain[14], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_15, "_ZN9IKChain_c12SetOffsetPosE5RwV3d") {
+    runEntry(c, kEntries_ikchain[15]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_15_v, "_ZN9IKChain_c12SetOffsetPosE5RwV3d") {
+    runEntry(c, kEntries_ikchain[15], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_16, "_ZN9IKChain_c10SetupBonesEi5RwV3diP18AnimBlendFrameData") {
+    runEntry(c, kEntries_ikchain[16]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_16_v, "_ZN9IKChain_c10SetupBonesEi5RwV3diP18AnimBlendFrameData") {
+    runEntry(c, kEntries_ikchain[16], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_17, "_ZN9IKChain_c12UpdateEntityEP7CEntity") {
+    runEntry(c, kEntries_ikchain[17]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_17_v, "_ZN9IKChain_c12UpdateEntityEP7CEntity") {
+    runEntry(c, kEntries_ikchain[17], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_18, "_ZN9IKChain_c12UpdateOffsetEi5RwV3d") {
+    runEntry(c, kEntries_ikchain[18]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_18_v, "_ZN9IKChain_c12UpdateOffsetEi5RwV3d") {
+    runEntry(c, kEntries_ikchain[18], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_19, "_ZN9IKChain_c12UpdateTargetEh") {
+    runEntry(c, kEntries_ikchain[19]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_19_v, "_ZN9IKChain_c12UpdateTargetEh") {
+    runEntry(c, kEntries_ikchain[19], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_20, "_ZN9IKChain_c4ExitEv") {
+    runEntry(c, kEntries_ikchain[20]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_20_v, "_ZN9IKChain_c4ExitEv") {
+    runEntry(c, kEntries_ikchain[20], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_21, "_ZN9IKChain_cD1Ev") {
+    runEntry(c, kEntries_ikchain[21]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_21_v, "_ZN9IKChain_cD1Ev") {
+    runEntry(c, kEntries_ikchain[21], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_22, "_ZN9IKChain_cD2Ev") {
+    runEntry(c, kEntries_ikchain[22]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_22_v, "_ZN9IKChain_cD2Ev") {
+    runEntry(c, kEntries_ikchain[22], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_23, "_ZN9IKChain_c6UpdateEf") {
+    runEntry(c, kEntries_ikchain[23]);
+}
+DT_TEST(animation_wave15, anim_w15_ikchain_23_v, "_ZN9IKChain_c6UpdateEf") {
+    runEntry(c, kEntries_ikchain[23], true);
+}
+// ---- ikmanager: split per entry + enriched _v (triage r15) ----
+DT_TEST(animation_wave15, anim_w15_ikmanager_0, "_ZN16IKChainManager_c15GetLookAtEntityEP4CPed") {
+    runEntry(c, kEntries_ikmanager[0]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_0_v, "_ZN16IKChainManager_c15GetLookAtEntityEP4CPed") {
+    runEntry(c, kEntries_ikmanager[0], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_1, "_ZN16IKChainManager_c15GetLookAtOffsetEP4CPedP7CVector") {
+    runEntry(c, kEntries_ikmanager[1]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_1_v, "_ZN16IKChainManager_c15GetLookAtOffsetEP4CPedP7CVector") {
+    runEntry(c, kEntries_ikmanager[1], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_2, "_ZN16IKChainManager_c13IsArmPointingEiP4CPed") {
+    runEntry(c, kEntries_ikmanager[2]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_2_v, "_ZN16IKChainManager_c13IsArmPointingEiP4CPed") {
+    runEntry(c, kEntries_ikmanager[2], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_3, "_ZN16IKChainManager_c14IsFacingTargetEP4CPedi") {
+    runEntry(c, kEntries_ikmanager[3]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_3_v, "_ZN16IKChainManager_c14IsFacingTargetEP4CPedi") {
+    runEntry(c, kEntries_ikmanager[3], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_4, "_ZN16IKChainManager_c9IsLookingEP4CPed") {
+    runEntry(c, kEntries_ikmanager[4]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_4_v, "_ZN16IKChainManager_c9IsLookingEP4CPed") {
+    runEntry(c, kEntries_ikmanager[4], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_5, "_ZN16IKChainManager_cC1Ev") {
+    runEntry(c, kEntries_ikmanager[5]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_5_v, "_ZN16IKChainManager_cC1Ev") {
+    runEntry(c, kEntries_ikmanager[5], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_6, "_ZN16IKChainManager_cC2Ev") {
+    runEntry(c, kEntries_ikmanager[6]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_6_v, "_ZN16IKChainManager_cC2Ev") {
+    runEntry(c, kEntries_ikmanager[6], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_7, "_ZN16IKChainManager_c10AddIKChainEPciP4CPedi5RwV3diP7CEntityiS3_fi") {
+    runEntry(c, kEntries_ikmanager[7]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_7_v, "_ZN16IKChainManager_c10AddIKChainEPciP4CPedi5RwV3diP7CEntityiS3_fi") {
+    runEntry(c, kEntries_ikmanager[7], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_8, "_ZN16IKChainManager_c4InitEv") {
+    runEntry(c, kEntries_ikmanager[8]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_8_v, "_ZN16IKChainManager_c4InitEv") {
+    runEntry(c, kEntries_ikmanager[8], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_9, "_ZN16IKChainManager_c4ExitEv") {
+    runEntry(c, kEntries_ikmanager[9]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_9_v, "_ZN16IKChainManager_c4ExitEv") {
+    runEntry(c, kEntries_ikmanager[9], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_10, "_ZN16IKChainManager_c13RemoveIKChainEP9IKChain_c") {
+    runEntry(c, kEntries_ikmanager[10]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_10_v, "_ZN16IKChainManager_c13RemoveIKChainEP9IKChain_c") {
+    runEntry(c, kEntries_ikmanager[10], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_11, "_ZN16IKChainManager_c5ResetEv") {
+    runEntry(c, kEntries_ikmanager[11]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_11_v, "_ZN16IKChainManager_c5ResetEv") {
+    runEntry(c, kEntries_ikmanager[11], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_12, "_ZN16IKChainManager_cD1Ev") {
+    runEntry(c, kEntries_ikmanager[12]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_12_v, "_ZN16IKChainManager_cD1Ev") {
+    runEntry(c, kEntries_ikmanager[12], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_13, "_ZN16IKChainManager_cD2Ev") {
+    runEntry(c, kEntries_ikmanager[13]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_13_v, "_ZN16IKChainManager_cD2Ev") {
+    runEntry(c, kEntries_ikmanager[13], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_14, "_ZN16IKChainManager_c11AbortLookAtEP4CPedi") {
+    runEntry(c, kEntries_ikmanager[14]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_14_v, "_ZN16IKChainManager_c11AbortLookAtEP4CPedi") {
+    runEntry(c, kEntries_ikmanager[14], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_15, "_ZN16IKChainManager_c13AbortPointArmEiP4CPedi") {
+    runEntry(c, kEntries_ikmanager[15]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_15_v, "_ZN16IKChainManager_c13AbortPointArmEiP4CPedi") {
+    runEntry(c, kEntries_ikmanager[15], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_16, "_ZN16IKChainManager_c9CanAcceptEP4CPedf") {
+    runEntry(c, kEntries_ikmanager[16]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_16_v, "_ZN16IKChainManager_c9CanAcceptEP4CPedf") {
+    runEntry(c, kEntries_ikmanager[16], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_17, "_ZN16IKChainManager_c15CanAcceptLookAtEP4CPed") {
+    runEntry(c, kEntries_ikmanager[17]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_17_v, "_ZN16IKChainManager_c15CanAcceptLookAtEP4CPed") {
+    runEntry(c, kEntries_ikmanager[17], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_18, "_ZN16IKChainManager_c6LookAtEPcP4CPedP7CEntityiiP5RwV3dhfiih") {
+    runEntry(c, kEntries_ikmanager[18]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_18_v, "_ZN16IKChainManager_c6LookAtEPcP4CPedP7CEntityiiP5RwV3dhfiih") {
+    runEntry(c, kEntries_ikmanager[18], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_19, "_ZN16IKChainManager_c8PointArmEPciP4CPedP7CEntityiP5RwV3dfif") {
+    runEntry(c, kEntries_ikmanager[19]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_19_v, "_ZN16IKChainManager_c8PointArmEPciP4CPedP7CEntityiP5RwV3dfif") {
+    runEntry(c, kEntries_ikmanager[19], true);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_20, "_ZN16IKChainManager_c6UpdateEf") {
+    runEntry(c, kEntries_ikmanager[20]);
+}
+DT_TEST(animation_wave15, anim_w15_ikmanager_20_v, "_ZN16IKChainManager_c6UpdateEf") {
+    runEntry(c, kEntries_ikmanager[20], true);
+}
+// ---- bonenode: split per entry + enriched _v (triage r15) ----
+DT_TEST(animation_wave15, anim_w15_bonenode_0, "_ZN17BoneNodeManager_c11GetBoneNodeEv") {
+    runEntry(c, kEntries_bonenode[0]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_0_v, "_ZN17BoneNodeManager_c11GetBoneNodeEv") {
+    runEntry(c, kEntries_bonenode[0], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_1, "_ZN17BoneNodeManager_c19GetNumBoneNodesLeftEv") {
+    runEntry(c, kEntries_bonenode[1]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_1_v, "_ZN17BoneNodeManager_c19GetNumBoneNodesLeftEv") {
+    runEntry(c, kEntries_bonenode[1], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_2, "_ZN10BoneNode_c10CalcWldMatEP11RwMatrixTag") {
+    runEntry(c, kEntries_bonenode[2]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_2_v, "_ZN10BoneNode_c10CalcWldMatEP11RwMatrixTag") {
+    runEntry(c, kEntries_bonenode[2], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_3, "_ZN10BoneNode_c16GetIdFromBoneTagEi") {
+    runEntry(c, kEntries_bonenode[3]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_3_v, "_ZN10BoneNode_c16GetIdFromBoneTagEi") {
+    runEntry(c, kEntries_bonenode[3], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_4, "_ZN17BoneNodeManager_cC1Ev") {
+    runEntry(c, kEntries_bonenode[4]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_4_v, "_ZN17BoneNodeManager_cC1Ev") {
+    runEntry(c, kEntries_bonenode[4], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_5, "_ZN17BoneNodeManager_cC2Ev") {
+    runEntry(c, kEntries_bonenode[5]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_5_v, "_ZN17BoneNodeManager_cC2Ev") {
+    runEntry(c, kEntries_bonenode[5], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_6, "_ZN10BoneNode_cC1Ev") {
+    runEntry(c, kEntries_bonenode[6]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_6_v, "_ZN10BoneNode_cC1Ev") {
+    runEntry(c, kEntries_bonenode[6], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_7, "_ZN10BoneNode_cC2Ev") {
+    runEntry(c, kEntries_bonenode[7]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_7_v, "_ZN10BoneNode_cC2Ev") {
+    runEntry(c, kEntries_bonenode[7], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_8, "_ZN17BoneNodeManager_c4InitEv") {
+    runEntry(c, kEntries_bonenode[8]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_8_v, "_ZN17BoneNodeManager_c4InitEv") {
+    runEntry(c, kEntries_bonenode[8], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_9, "_ZN17BoneNodeManager_c14ReturnBoneNodeEP10BoneNode_c") {
+    runEntry(c, kEntries_bonenode[9]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_9_v, "_ZN17BoneNodeManager_c14ReturnBoneNodeEP10BoneNode_c") {
+    runEntry(c, kEntries_bonenode[9], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_10, "_ZN10BoneNode_c8AddChildEPS_") {
+    runEntry(c, kEntries_bonenode[10]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_10_v, "_ZN10BoneNode_c8AddChildEPS_") {
+    runEntry(c, kEntries_bonenode[10], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_11, "_ZN10BoneNode_c13BlendKeyframeEf") {
+    runEntry(c, kEntries_bonenode[11]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_11_v, "_ZN10BoneNode_c13BlendKeyframeEf") {
+    runEntry(c, kEntries_bonenode[11], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_12, "_ZN10BoneNode_c4InitEiP23RpHAnimBlendInterpFrame") {
+    runEntry(c, kEntries_bonenode[12]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_12_v, "_ZN10BoneNode_c4InitEiP23RpHAnimBlendInterpFrame") {
+    runEntry(c, kEntries_bonenode[12], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_13, "_ZN10BoneNode_c10InitLimitsEv") {
+    runEntry(c, kEntries_bonenode[13]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_13_v, "_ZN10BoneNode_c10InitLimitsEv") {
+    runEntry(c, kEntries_bonenode[13], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_14, "_ZN17BoneNodeManager_c4ExitEv") {
+    runEntry(c, kEntries_bonenode[14]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_14_v, "_ZN17BoneNodeManager_c4ExitEv") {
+    runEntry(c, kEntries_bonenode[14], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_15, "_ZN17BoneNodeManager_c5ResetEv") {
+    runEntry(c, kEntries_bonenode[15]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_15_v, "_ZN17BoneNodeManager_c5ResetEv") {
+    runEntry(c, kEntries_bonenode[15], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_16, "_ZN17BoneNodeManager_cD1Ev") {
+    runEntry(c, kEntries_bonenode[16]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_16_v, "_ZN17BoneNodeManager_cD1Ev") {
+    runEntry(c, kEntries_bonenode[16], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_17, "_ZN17BoneNodeManager_cD2Ev") {
+    runEntry(c, kEntries_bonenode[17]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_17_v, "_ZN17BoneNodeManager_cD2Ev") {
+    runEntry(c, kEntries_bonenode[17], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_18, "_ZN10BoneNode_cD1Ev") {
+    runEntry(c, kEntries_bonenode[18]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_18_v, "_ZN10BoneNode_cD1Ev") {
+    runEntry(c, kEntries_bonenode[18], true);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_19, "_ZN10BoneNode_cD2Ev") {
+    runEntry(c, kEntries_bonenode[19]);
+}
+DT_TEST(animation_wave15, anim_w15_bonenode_19_v, "_ZN10BoneNode_cD2Ev") {
+    runEntry(c, kEntries_bonenode[19], true);
+}

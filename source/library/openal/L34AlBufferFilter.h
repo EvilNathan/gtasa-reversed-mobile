@@ -114,7 +114,7 @@ extern "C" {
 ALCcontext *GetContextRef();
 void ALCcontext_DecRef(ALCcontext *context);
 ALenum NewThunkEntry(ALuint *id);       // menulis id baru, return error
-void DeleteThunkEntry(ALuint id);       // aslinya inlined (global thunk)
+void FreeThunkEntry(ALuint id);         // 0x2ec6f8, definisi L38 (bukan DeleteThunkEntry: simbol itu tidak ada di original)
 ALenum InsertUIntMapEntry(L34UIntMap *map, ALuint key, void *value);
 void *LookupUIntMapKey(L34UIntMap *map, ALuint key);
 void *RemoveUIntMapKey(L34UIntMap *map, ALuint key);

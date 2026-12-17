@@ -5,6 +5,25 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 16 (2026-12-18, filtered groups)
+
+| Metric | Wave 15 | Wave 16 |
+|---|---:|---:|
+| Cases | 2,008 filtered | 4,289 filtered (wave15 groups + vehicle) |
+| Pass / fail / crash / timeout | 931 / 122 / 953 / 2 | **2,212 / 111 / 1,924 / 5** |
+| Functions A/B-verified (ledger) | 9,995 (54.72%) | **11,669 / 18,265 (63.89%)** |
+| Structural failures | 73 | 73 |
+
+Wave 16 = per-entry split + fixture fixes for wave15 adapters.
+Root causes: dynamic-init globals neutered by init_array
+(core/platform), shared-global aliasing (anim/audio/hud),
+RW world/pipeline module opens, png error-callback argument,
+jpeg JDCT_FLOAT poke, mpg123 decode tables, vehicle seeding.
+Source fixes: ScriptedEffectPair partner-task tail,
+WidgetHelpText queue construction, OpenAL DeleteThunkEntry ->
+FreeThunkEntry. Still weak: RW plugin families 7/332,
+OpenAL 7/88, jpeg group died mid-run.
+
 ## Wave 15 (2026-12-18, filtered groups)
 
 | Metric | Wave 14 | Wave 15 |

@@ -4,7 +4,18 @@
 // Skin atomic/geometry (40), HAnim hierarchy + RtAnim animation/
 // interpolator (49), handy clump/atomic/frame/texture helpers (39),
 // TxdStore/TxdLoad texture dictionary + stream (43) and world/
-// clump/mesh stream + tri-strip (40): 332 symbols in 8 cases.
+// clump/mesh stream + tri-strip (40): 332 symbols, one DT_TEST
+// per entry (rw15_<fam>_<idx>), so a crash blocks only its own
+// symbol. Triage 2026-12-18 (HEAD c025c7c): the original 8 mega
+// cases all crashed in setup -- seedFixture creates a world for
+// every family but WorldOpen/WorldObjectOpen were only called
+// for kWorld (with offset 0, overwriting RwGlobals), and
+// _rxPipelineOpen was called without _rwRenderPipelineOpen
+// storing the pipe-globals offset, so pipe/world globals lived
+// at Engine()+0. Setup now opens render-pipeline, world and
+// world-object modules at dedicated offsets for every family
+// and attaches RpWorldPluginAttach as unclaimed prerequisite
+// (except kWorld, whose entry 0 claims it).
 //
 // Why this slice: at HEAD 509dabf (verified 9,510/18,265) the
 // RenderWare subsystem has 2,341 ledger symbols, 628 verified and
@@ -52,11 +63,12 @@
 // reversed headers, self-linked empty lists, name "test");
 // stream arguments are memory streams (write, or read over 512
 // zero bytes so chunk reads fail/zero deterministically).
-// Entries are ordered attach -> initialise -> getters -> setters
-// -> create -> stream/convert -> destroy/render last, so a
-// GL/render crash blocks only the tail of its own case; a
-// per-entry stderr breadcrumb (side + symbol) localises it for
-// triage splitting. Return, aux, matrix/string/out lanes, stream
+// Entries keep the attach -> initialise -> getters -> setters
+// -> create -> stream/convert -> destroy/render order inside
+// each table; each entry runs in its own forked case with a
+// fresh engine/fixture (only prerequisite attaches/opens and,
+// for txd, CTxdStore::Initialise run as unclaimed setup), so
+// no entry depends on state left by a previous claimed entry. Return, aux, matrix/string/out lanes, stream
 // bytes/position and the real-object heads are compared with
 // pointer lanes normalised (null vs non-null and small ints stay
 // exact; heap/function lanes are masked only when both sides
@@ -189,6 +201,7 @@ enum ModOff {
     kOffClump = 0x21F0, kOffGeometry = 0x2200, kOffMaterial = 0x2210,
     kOffMesh = 0x2220, kOffLight = 0x2260, kOffResources = 0x2270,
     kOffWorld = 0x22C0, kOffSector = 0x22E0, kOffColor = 0x22F0,
+    kOffPipe = 0x2400, kOffWorldObj = 0x2500,
 };
 using OpenFn = void* (*)(void*, int32_t, int32_t);
 void* openModule(const Side& s, const char* mangled, int off,
@@ -833,7 +846,11 @@ void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
 // so created objects carry every registered extension.
 void attachPrereqs(const Side& s, Fam fam) {
     using AttachFn = int32_t (*)();
-    if (fam == kMatFx)
+    // seedFixture creates a world for every family: the world
+    // plugin (material/mesh/geometry/clump/light/sector/world
+    // registrations) is a prerequisite everywhere except kWorld,
+    // whose entry 0 claims RpWorldPluginAttach itself.
+    if (fam != kWorld)
         s.fn<AttachFn>("_Z19RpWorldPluginAttachv")();
     if (fam == kUvAnim) {
         s.fn<AttachFn>("_Z16RtAnimInitializev")();
@@ -842,37 +859,50 @@ void attachPrereqs(const Side& s, Fam fam) {
     }
     if (fam == kSkin || fam == kHandy) {
         s.fn<AttachFn>("_Z19RpHAnimPluginAttachv")();
+        if (auto open = s.fnOpt<OpenFn>("_ZL8AnimOpenPvii"))
+            open(s.eng, 0, 0);
         if (auto open = s.fnOpt<OpenFn>("_ZL9HAnimOpenPvii"))
             open(s.eng, 0, 0);
     }
     if (fam == kHandy)
         s.fn<AttachFn>("RpSkinPluginAttach")();
 }
-void pluginOpen(const Side& s, Fam fam) {
+// skipBinaryOpen: kWorld entry 1 claims _rpBinaryWorldOpen, so
+// setup must not pre-run it in that one case.
+void pluginOpen(const Side& s, Fam fam, bool skipBinaryOpen) {
     auto callOpen = [&](const char* m) {
         if (auto open = s.fnOpt<OpenFn>(m)) open(s.eng, 0, 0);
     };
+    // Render-pipeline globals first, at a real offset:
+    // _rwRenderPipelineOpen stores the offset then calls
+    // _rxPipelineOpen; calling _rxPipelineOpen directly (old
+    // code) wrote pipe globals over Engine()+0. MatFX/Skin/
+    // World pipeline creation all need this.
+    openModule(s, "_Z21_rwRenderPipelineOpenPvii", kOffPipe, 0x100);
     switch (fam) {
-    case kMatFx:
-        if (auto pipe = s.fnOpt<int32_t (*)()>(
-                "_Z15_rxPipelineOpenv"))
-            pipe();
-        callOpen("_ZL9MatFXOpenPvii");
-        break;
+    case kMatFx: callOpen("_ZL9MatFXOpenPvii"); break;
     case kMultiTex: callOpen("_ZL16MultiTextureOpenPvii"); break;
     case kUvAnim: callOpen("_ZL10UVAnimOpenPvii"); break;
     case kSkin: callOpen("_ZL8SkinOpenPvii"); break;
     case kHAnim:
-        callOpen("_ZL9HAnimOpenPvii");
         callOpen("_ZL8AnimOpenPvii");
+        callOpen("_ZL9HAnimOpenPvii");
         break;
     case kHandy: callOpen("_ZL8SkinOpenPvii"); break;
     case kTxd: break;
-    case kWorld:
-        callOpen("_ZL9WorldOpenPvii");
-        callOpen("_ZL15WorldObjectOpenPvii");
-        break;
+    case kWorld: break;
     }
+    // World + world-object modules for every family (the
+    // fixture always creates a world), at dedicated offsets:
+    // offset 0 (old kWorld code) put world globals over the
+    // head of RwGlobals, and never opening them (old code for
+    // the other families) left globalsOffset == 0 so
+    // RpWorldCreate read its freelist from Engine()+0.
+    if (auto open = s.fnOpt<OpenFn>("_ZL9WorldOpenPvii"))
+        open(s.eng, kOffWorld, 0x18);
+    if (auto open = s.fnOpt<OpenFn>("_ZL15WorldObjectOpenPvii"))
+        open(s.eng, kOffWorldObj, 0x10);
+    if (!skipBinaryOpen) callOpen("_Z18_rpBinaryWorldOpenPvii");
 }
 void moduleOpens(const Side& s) {
     openModule(s, "_Z19_rwStreamModuleOpenPvii", kOffStream, 8);
@@ -887,25 +917,40 @@ void moduleOpens(const Side& s) {
     openModule(s, "_Z12_rpClumpOpenPvii", kOffClump, 0x10);
     openModule(s, "_Z13_rpSectorOpenPvii", kOffSector, 8);
     openModule(s, "_Z12_rwImageOpenPvii", kOffImage, 8);
+    openModule(s, "_Z16_rwResourcesOpenPvii", kOffResources, 0x48);
 }
 
-void runCase(dt::Ctx& c, const Entry* entries, int n, Fam fam) {
+// One claimed entry per case, fresh engine/fixture. The family
+// attach (entry 0, except handy which has none) runs as
+// unclaimed setup for idx > 0; the idx == 0 case claims it and
+// stops before plugin/module opens so an open crash cannot
+// mask the attach result.
+void runEntryCase(dt::Ctx& c, const Entry* entries, int n, Fam fam,
+                  int idx) {
     Eng e;
     if (!openEngine(c, e)) return;
     attachPrereqs(e.o, fam);
     attachPrereqs(e.r, fam);
-    // First entry is the family PluginAttach (handy has none;
-    // its first entry is a getter and runs after module opens).
-    int first = 0;
-    if (fam != kHandy && n > 0) {
+    if (fam != kHandy && idx == 0) {
         runEntry(c, e, entries[0], fam);
-        first = 1;
+        return;
     }
-    pluginOpen(e.o, fam);
-    pluginOpen(e.r, fam);
+    if (fam != kHandy) {
+        for (Side* sp : {&e.o, &e.r})
+            sp->fn<int32_t (*)()>(entries[0].sym)();
+    }
+    const bool skipBinaryOpen = (fam == kWorld && idx == 1);
+    pluginOpen(e.o, fam, skipBinaryOpen);
+    pluginOpen(e.r, fam, skipBinaryOpen);
     moduleOpens(e.o);
     moduleOpens(e.r);
-    for (int i = first; i < n; ++i) runEntry(c, e, entries[i], fam);
+    // TxdStore pool is prerequisite state for every txd entry
+    // after Initialise itself (idx 1 claims it).
+    if (fam == kTxd && idx > 1) {
+        for (Side* sp : {&e.o, &e.r})
+            sp->fn<void (*)()>(entries[1].sym)();
+    }
+    runEntry(c, e, entries[idx], fam);
 }
 
 
@@ -1275,382 +1320,999 @@ const Entry kEntries_world[] = {
 
 } // namespace
 
-DT_TEST(wave15, rw15_matfx,
-        "_Z19RpMatFXPluginAttachv",
-        "_Z25RpMatFXAtomicQueryEffectsP8RpAtomic",
-        "_Z24RpMatFXGetOpenGLPipeline21RpMatFXOpenGLPipeline",
-        "_Z38RpMatFXMaterialGetBumpMapBumpedTexturePK10RpMaterial",
-        "_Z36RpMatFXMaterialGetBumpMapCoefficientPK10RpMaterial",
-        "_Z30RpMatFXMaterialGetBumpMapFramePK10RpMaterial",
-        "_Z32RpMatFXMaterialGetBumpMapTexturePK10RpMaterial",
-        "_Z32RpMatFXMaterialGetDualBlendModesPK10RpMaterialP15RwBlendFunctionS3_",
-        "_Z29RpMatFXMaterialGetDualTexturePK10RpMaterial",
-        "_Z25RpMatFXMaterialGetEffectsPK10RpMaterial",
-        "_Z35RpMatFXMaterialGetEnvMapCoefficientPK10RpMaterial",
-        "_Z29RpMatFXMaterialGetEnvMapFramePK10RpMaterial",
-        "_Z40RpMatFXMaterialGetEnvMapFrameBufferAlphaPK10RpMaterial",
-        "_Z31RpMatFXMaterialGetEnvMapTexturePK10RpMaterial",
-        "_Z37RpMatFXMaterialGetUVTransformMatricesPK10RpMaterialPP11RwMatrixTagS4_",
-        "_Z30RpMatFXWorldSectorQueryEffectsP13RpWorldSector",
-        "_Z26RpMatFXAtomicEnableEffectsP8RpAtomic",
-        "_Z42RpMatFXMaterialDataSetFreeListCreateParamsii",
-        "_Z36RpMatFXMaterialSetBumpMapCoefficientP10RpMaterialf",
-        "_Z30RpMatFXMaterialSetBumpMapFrameP10RpMaterialP7RwFrame",
-        "_Z32RpMatFXMaterialSetBumpMapTextureP10RpMaterialP9RwTexture",
-        "_Z32RpMatFXMaterialSetDualBlendModesP10RpMaterial15RwBlendFunctionS1_",
-        "_Z29RpMatFXMaterialSetDualTextureP10RpMaterialP9RwTexture",
-        "_Z25RpMatFXMaterialSetEffectsP10RpMaterial20RpMatFXMaterialFlags",
-        "_Z35RpMatFXMaterialSetEnvMapCoefficientP10RpMaterialf",
-        "_Z29RpMatFXMaterialSetEnvMapFrameP10RpMaterialP7RwFrame",
-        "_Z40RpMatFXMaterialSetEnvMapFrameBufferAlphaP10RpMateriali",
-        "_Z31RpMatFXMaterialSetEnvMapTextureP10RpMaterialP9RwTexture",
-        "_Z37RpMatFXMaterialSetUVTransformMatricesP10RpMaterialP11RwMatrixTagS2_",
-        "_Z27RpMatFXMaterialSetupBumpMapP10RpMaterialP9RwTextureP7RwFramef",
-        "_Z31RpMatFXMaterialSetupDualTextureP10RpMaterialP9RwTexture15RwBlendFunctionS3_",
-        "_Z26RpMatFXMaterialSetupEnvMapP10RpMaterialP9RwTextureP7RwFrameif",
-        "_Z31RpMatFXWorldSectorEnableEffectsP13RpWorldSector",
-        "_Z34_rpMatFXOpenGLAtomicPipelineCreatev",
-        "_Z27_rpMatFXPipelineAtomicSetupP8RpAtomic",
-        "_Z32_rpMatFXPipelineWorldSectorSetupP13RpWorldSector",
-        "_Z27_rpMatFXSetupBumpMapTexturePK9RwTextureS1_",
-        "_Z23_rpMatFXPipelinesCreatev",
-        "_Z25_rpMatFXTextureMaskCreatePK9RwTextureS1_",
-        "_Z25_rpMatFXStreamReadTextureP8RwStreamPP9RwTexture",
-        "_Z25_rpMatFXStreamSizeTexturePK9RwTexture",
-        "_Z26_rpMatFXStreamWriteTextureP8RwStreamPK9RwTexture",
-        "_Z30_rpMatFXOpenGLAllInOneRenderCBP10RwResEntryPvhj",
-        "_Z27_rpMatFXOpenGLDefaultRenderP24RxOpenGLMeshInstanceDataP9RwTexturej",
-        "_Z24_rpMatFXPipelinesDestroyv",
-        "_Z28_rpMatFXSetupDualRenderStateP13MatFXDualData13RwRenderState") {
-    runCase(c, kEntries_matfx,
-            (int)(sizeof(kEntries_matfx) /
-                  sizeof(kEntries_matfx[0])), kMatFx);
+DT_TEST(wave15, rw15_matfx_00, "_Z19RpMatFXPluginAttachv") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 0);
 }
-
-DT_TEST(wave15, rw15_multitex,
-        "_Z27_rpMultiTexturePluginAttachv",
-        "_Z15_rpMTEffectOpenv",
-        "_Z21_rpMTEffectSystemInitv",
-        "_Z29RpMTEffectDictFindNamedEffectPK14RpMTEffectDictPKc",
-        "_Z24RpMTEffectDictGetCurrentv",
-        "_Z27RpMTEffectDictStreamGetSizePK14RpMTEffectDict",
-        "_Z14RpMTEffectFindPc",
-        "_Z17RpMTEffectGetNameP10RpMTEffect",
-        "_Z17RpMTEffectGetPathv",
-        "_Z23RpMTEffectStreamGetSizePK10RpMTEffect",
-        "_Z25RpMaterialGetMultiTexturePK10RpMaterial12RwPlatformID",
-        "_Z35RpMaterialQueryMultiTexturePlatform12RwPlatformID",
-        "_Z23RpMultiTextureGetCoordsPK14RpMultiTexturej",
-        "_Z23RpMultiTextureGetEffectPK14RpMultiTexture",
-        "_Z28RpMultiTextureGetNumTexturesPK14RpMultiTexture",
-        "_Z24RpMultiTextureGetTexturePK14RpMultiTexturej",
-        "_Z16RpMTEffectAddRefP10RpMTEffect",
-        "_Z24RpMTEffectDictSetCurrentP14RpMTEffectDict",
-        "_Z17RpMTEffectSetNameP10RpMTEffectPc",
-        "_Z17RpMTEffectSetPathPKc",
-        "_Z23RpMultiTextureSetCoordsP14RpMultiTexturejj",
-        "_Z23RpMultiTextureSetEffectP14RpMultiTextureP10RpMTEffect",
-        "_Z24RpMultiTextureSetTextureP14RpMultiTexturejP9RwTexture",
-        "_Z15_rpMTEffectInitP10RpMTEffect12RwPlatformID",
-        "_Z27_rpMTEffectRegisterPlatform12RwPlatformIDPFP10RpMTEffectP8RwStreamS_jjEPFPKS0_S7_S3_EPFiS7_EPFvS1_E",
-        "_Z37_rpMaterialRegisterMultiTexturePlugin12RwPlatformIDjj",
-        "_Z21RpMTEffectCreateDummyv",
-        "_Z20RpMTEffectDictCreatev",
-        "_Z28RpMaterialCreateMultiTextureP10RpMaterial12RwPlatformIDj",
-        "_Z23RpMTEffectDictAddEffectP14RpMTEffectDictP10RpMTEffect",
-        "_Z32RpMTEffectDictForAllDictionariesPFP14RpMTEffectDictS0_PvES1_",
-        "_Z27RpMTEffectDictForAllEffectsPK14RpMTEffectDictPFP10RpMTEffectS3_PvES4_",
-        "_Z26RpMTEffectDictRemoveEffectP10RpMTEffect",
-        "_Z24RpMTEffectDictStreamReadP8RwStream",
-        "_Z25RpMTEffectDictStreamWritePK14RpMTEffectDictP8RwStream",
-        "_Z20RpMTEffectStreamReadP8RwStream",
-        "_Z21RpMTEffectStreamWritePK10RpMTEffectP8RwStream",
-        "_Z15RpMTEffectWritePK10RpMTEffect",
-        "_Z17RpMTEffectDestroyP10RpMTEffect",
-        "_Z21RpMTEffectDictDestroyP14RpMTEffectDict",
-        "_Z29RpMaterialDestroyMultiTextureP10RpMaterial12RwPlatformID",
-        "_Z16_rpMTEffectClosev") {
-    runCase(c, kEntries_multitex,
-            (int)(sizeof(kEntries_multitex) /
-                  sizeof(kEntries_multitex[0])), kMultiTex);
+DT_TEST(wave15, rw15_matfx_01, "_Z25RpMatFXAtomicQueryEffectsP8RpAtomic") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 1);
 }
-
-DT_TEST(wave15, rw15_uvanim,
-        "_Z20RpUVAnimPluginAttachv",
-        "_Z22RpMaterialUVAnimExistsPK10RpMaterial",
-        "_Z31RpMaterialUVAnimGetInterpolatorP10RpMaterialj",
-        "_Z15RpUVAnimGetNamePK15RtAnimAnimation",
-        "_Z29RpUVAnimKeyFrameStreamGetSizePK15RtAnimAnimation",
-        "_Z32_rpUVAnimCustomDataStreamGetSizePK19_rpUVAnimCustomData",
-        "_Z19RpMaterialSetUVAnimP10RpMaterialP15RtAnimAnimationj",
-        "_Z30RpMaterialUVAnimSetCurrentTimeP10RpMaterialf",
-        "_Z31RpMaterialUVAnimSetInterpolatorP10RpMaterialP18RtAnimInterpolatorj",
-        "_Z14RpUVAnimAddRefP15RtAnimAnimation",
-        "_Z20RpUVAnimKeyFrameInitPK15RtAnimAnimationP16RpUVAnimKeyFrameS3_fPK11RwMatrixTag",
-        "_Z40RpUVAnimLinearKeyFrameDataInitFromMatrixP26RpUVAnimLinearKeyFrameDataPK11RwMatrixTag",
-        "_Z39RpUVAnimParamKeyFrameDataInitFromMatrixP25RpUVAnimParamKeyFrameDataPK11RwMatrixTag",
-        "_Z31RpUVAnimSetFreeListCreateParamsii",
-        "_Z14RpUVAnimCreatePKcjjfPj20RpUVAnimKeyFrameType",
-        "_Z27RpMaterialUVAnimAddAnimTimeP10RpMaterialf",
-        "_Z27RpMaterialUVAnimApplyUpdateP10RpMaterial",
-        "_Z27RpMaterialUVAnimSubAnimTimeP10RpMaterialf",
-        "_Z26RpUVAnimKeyFrameStreamReadP8RwStreamP15RtAnimAnimation",
-        "_Z27RpUVAnimKeyFrameStreamWritePK15RtAnimAnimationP8RwStream",
-        "_Z25RpUVAnimLinearKeyFrameAddPvS_S_",
-        "_Z27RpUVAnimLinearKeyFrameApplyPvS_",
-        "_Z27RpUVAnimLinearKeyFrameBlendPvS_S_f",
-        "_Z33RpUVAnimLinearKeyFrameInterpolatePvS_S_fS_",
-        "_Z30RpUVAnimLinearKeyFrameMulRecipPvS_",
-        "_Z24RpUVAnimParamKeyFrameAddPvS_S_",
-        "_Z26RpUVAnimParamKeyFrameApplyPvS_",
-        "_Z26RpUVAnimParamKeyFrameBlendPvS_S_f",
-        "_Z32RpUVAnimParamKeyFrameInterpolatePvS_S_fS_",
-        "_Z29RpUVAnimParamKeyFrameMulRecipPvS_",
-        "_Z29_rpUVAnimCustomDataStreamReadP8RwStream",
-        "_Z30_rpUVAnimCustomDataStreamWritePK19_rpUVAnimCustomDataP8RwStream",
-        "_Z15RpUVAnimDestroyP15RtAnimAnimation") {
-    runCase(c, kEntries_uvanim,
-            (int)(sizeof(kEntries_uvanim) /
-                  sizeof(kEntries_uvanim[0])), kUvAnim);
+DT_TEST(wave15, rw15_matfx_02, "_Z24RpMatFXGetOpenGLPipeline21RpMatFXOpenGLPipeline") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 2);
 }
-
-DT_TEST(wave15, rw15_skin,
-        "RpSkinPluginAttach",
-        "RpSkinAtomicGetHAnimHierarchy",
-        "RpSkinAtomicGetType",
-        "RpSkinGeometryGetSkin",
-        "RpSkinGetNumBones",
-        "RpSkinGetOpenGLPipeline",
-        "RpSkinGetSkinToBoneMatrices",
-        "RpSkinGetVertexBoneIndices",
-        "RpSkinGetVertexBoneWeights",
-        "RpSkinIsSplit",
-        "_Z11UseSkinningPK10RpGeometry",
-        "_Z25_rpSkinGeometryNativeSizePK10RpGeometry",
-        "_Z28_rpSkinGetAlignedMatrixCachev",
-        "_rpSkinGetMeshBoneRLE",
-        "_rpSkinGetMeshBoneRLECount",
-        "_rpSkinGetMeshBoneRemapIndices",
-        "_Z38_rpSkinOpenGLSkinPlatformGetMaxWeightsPK6RpSkin",
-        "_Z29_rpSkinSplitDataStreamGetSizePK6RpSkin",
-        "RpSkinAtomicSetHAnimHierarchy",
-        "RpSkinAtomicSetType",
-        "RpSkinGeometrySetSkin",
-        "RpSkinSetFreeListCreateParams",
-        "_rpSkinInitialize",
-        "_Z27_rpSkinOpenGLPipelineCreate10RpSkinTypePFvP10RwResEntryPvhjE",
-        "_Z32_rpSkinOpenGLPrepareAtomicMatrixP8RpAtomicP6RpSkinP16RpHAnimHierarchy",
-        "_Z22_rpSkinPipelinesAttachP8RpAtomic10RpSkinType",
-        "RpSkinCreate",
-        "_Z22_rpSkinPipelinesCreatej",
-        "_rpSkinSplitDataCreate",
-        "_rpSkinDeinitialize",
-        "_Z25_rpSkinGenericMatrixBlendiPK15RwMatrixWeightsPKjPK11RwMatrixTagPhPK5RwV3dS7_SA_j",
-        "_Z25_rpSkinGeometryNativeReadP8RwStreamP10RpGeometry",
-        "_Z26_rpSkinGeometryNativeWriteP8RwStreamPK10RpGeometry",
-        "_Z26_rpSkinPrepareAtomicMatrixP8RpAtomicP6RpSkinP16RpHAnimHierarchy",
-        "_Z36_rpSkinPrepareAtomicMatrixWorldSpaceP8RpAtomicP6RpSkinP16RpHAnimHierarchy",
-        "_Z26_rpSkinSplitDataStreamReadP8RwStreamP6RpSkin",
-        "_Z27_rpSkinSplitDataStreamWriteP8RwStreamPK6RpSkin",
-        "RpSkinDestroy",
-        "_Z23_rpSkinPipelinesDestroyv",
-        "_rpSkinSplitDataDestroy") {
-    runCase(c, kEntries_skin,
-            (int)(sizeof(kEntries_skin) /
-                  sizeof(kEntries_skin[0])), kSkin);
+DT_TEST(wave15, rw15_matfx_03, "_Z38RpMatFXMaterialGetBumpMapBumpedTexturePK10RpMaterial") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 3);
 }
-
-DT_TEST(wave15, rw15_hanim,
-        "_Z19RpHAnimPluginAttachv",
-        "_Z16RtAnimInitializev",
-        "_Z24RpHAnimFrameGetHierarchyP7RwFrame",
-        "_Z17RpHAnimFrameGetIDP7RwFrame",
-        "_Z30RpHAnimHierarchyGetMatrixArrayP16RpHAnimHierarchy",
-        "_Z17RpHAnimIDGetIndexP16RpHAnimHierarchyi",
-        "_Z28RpHAnimKeyFrameStreamGetSizePK15RtAnimAnimation",
-        "_Z26RtAnimAnimationGetNumNodesPK15RtAnimAnimation",
-        "_Z28RtAnimAnimationStreamGetSizePK15RtAnimAnimation",
-        "_Z25RtAnimGetInterpolatorInfoi",
-        "_Z24RpHAnimFrameSetHierarchyP7RwFrameP16RpHAnimHierarchy",
-        "_Z17RpHAnimFrameSetIDP7RwFramei",
-        "_Z22RpHAnimHierarchyAttachP16RpHAnimHierarchy",
-        "_Z32RpHAnimHierarchyAttachFrameIndexP16RpHAnimHierarchyi",
-        "_Z22RpHAnimHierarchyDetachP16RpHAnimHierarchy",
-        "_Z32RpHAnimHierarchyDetachFrameIndexP16RpHAnimHierarchyi",
-        "_Z39RpHAnimHierarchySetFreeListCreateParamsii",
-        "_Z35RtAnimAnimationFreeListCreateParamsii",
-        "_Z33RtAnimInterpolatorSetAnimCallBackP18RtAnimInterpolatorPFS0_S0_PvEfS1_",
-        "_Z37RtAnimInterpolatorSetAnimLoopCallBackP18RtAnimInterpolatorPFS0_S0_PvES1_",
-        "_Z32RtAnimInterpolatorSetCurrentAnimP18RtAnimInterpolatorP15RtAnimAnimation",
-        "_Z32RtAnimInterpolatorSetCurrentTimeP18RtAnimInterpolatorf",
-        "_Z38RtAnimInterpolatorSetKeyFrameCallBacksP18RtAnimInterpolatori",
-        "_Z33RtAnimRegisterInterpolationSchemeP22RtAnimInterpolatorInfo",
-        "_Z16Set360UVAnimHackb",
-        "_Z22RpHAnimHierarchyCreateiPjPi20RpHAnimHierarchyFlagi",
-        "_Z35RpHAnimHierarchyCreateFromHierarchyP16RpHAnimHierarchy20RpHAnimHierarchyFlagi",
-        "_Z34RpHAnimHierarchyCreateSubHierarchyP16RpHAnimHierarchyi20RpHAnimHierarchyFlagi",
-        "_Z21RtAnimAnimationCreateiiif",
-        "_Z24RtAnimInterpolatorCreateii",
-        "_Z39RtAnimInterpolatorCreateSubInterpolatorP18RtAnimInterpolatoriii",
-        "_Z30RpHAnimHierarchyUpdateMatricesP16RpHAnimHierarchy",
-        "_Z25RpHAnimKeyFrameStreamReadP8RwStreamP15RtAnimAnimation",
-        "_Z26RpHAnimKeyFrameStreamWritePK15RtAnimAnimationP8RwStream",
-        "_Z24RtAnimAnimationMakeDeltaP15RtAnimAnimationif",
-        "_Z19RtAnimAnimationReadPKc",
-        "_Z25RtAnimAnimationStreamReadP8RwStream",
-        "_Z26RtAnimAnimationStreamWritePK15RtAnimAnimationP8RwStream",
-        "_Z20RtAnimAnimationWritePK15RtAnimAnimationPKc",
-        "_Z29RtAnimInterpolatorAddAnimTimeP18RtAnimInterpolatorf",
-        "_Z36RtAnimInterpolatorAddSubInterpolatorP18RtAnimInterpolatorS0_S0_",
-        "_Z29RtAnimInterpolatorAddTogetherP18RtAnimInterpolatorS0_S0_",
-        "_Z23RtAnimInterpolatorBlendP18RtAnimInterpolatorS0_S0_f",
-        "_Z38RtAnimInterpolatorBlendSubInterpolatorP18RtAnimInterpolatorS0_S0_f",
-        "_Z22RtAnimInterpolatorCopyP18RtAnimInterpolatorS0_",
-        "_Z29RtAnimInterpolatorSubAnimTimeP18RtAnimInterpolatorf",
-        "_Z23RpHAnimHierarchyDestroyP16RpHAnimHierarchy",
-        "_Z22RtAnimAnimationDestroyP15RtAnimAnimation",
-        "_Z25RtAnimInterpolatorDestroyP18RtAnimInterpolator") {
-    runCase(c, kEntries_hanim,
-            (int)(sizeof(kEntries_hanim) /
-                  sizeof(kEntries_hanim[0])), kHAnim);
+DT_TEST(wave15, rw15_matfx_04, "_Z36RpMatFXMaterialGetBumpMapCoefficientPK10RpMaterial") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 4);
 }
-
-DT_TEST(wave15, rw15_handy,
-        "_Z17Get2DEffectAtomicP7RpClump",
-        "_Z25GetAnimHierarchyFromClumpP7RpClump",
-        "_Z25GetAnimHierarchyFromFrameP7RwFrame",
-        "_Z29GetAnimHierarchyFromSkinClumpP7RpClump",
-        "_Z14GetFirstAtomicP7RpClump",
-        "_Z22GetFirstAtomicCallbackP8RpAtomicPv",
-        "_Z13GetFirstChildP7RwFrame",
-        "_Z21GetFirstFrameCallbackP7RwFramePv",
-        "_Z14GetFirstObjectP7RwFrame",
-        "_Z22GetFirstObjectCallbackP8RwObjectPv",
-        "_Z15GetFirstTextureP15RwTexDictionary",
-        "_Z23GetFirstTextureCallbackP9RwTexturePv",
-        "_Z15GetSecondObjectP7RwFrame",
-        "_Z23GetSecondObjectCallbackP8RwObjectPv",
-        "_Z24RpClumpGetBoundingSphereP7RpClumpP8RwSphereb",
-        "_Z35RwTexDictionaryFindHashNamedTextureP15RwTexDictionaryj",
-        "_Z20SkinGetBonePositionsP7RpClump",
-        "_Z27SkinGetBonePositionsToTableP7RpClumpP5RwV3d",
-        "_Z30SetFilterModeOnAtomicsTexturesP8RpAtomic19RwTextureFilterMode",
-        "_Z29SetFilterModeOnClumpsTexturesP7RpClump19RwTextureFilterMode",
-        "_Z20SkinSetBonePositionsP7RpClump",
-        "_Z26AtomicRemoveAnimFromSkinCBP8RpAtomicPv",
-        "_Z12DefinedStatev",
-        "_Z14DefinedState2dv",
-        "_Z27RpAtomicConvertGeometryToTLP8RpAtomic",
-        "_Z27RpAtomicConvertGeometryToTSP8RpAtomic",
-        "_Z26RpClumpConvertGeometryToTLP7RpClump",
-        "_Z26RpClumpConvertGeometryToTSP7RpClump",
-        "_Z43RpGeometryReplaceOldMaterialWithNewMaterialP10RpGeometryP10RpMaterialS2_",
-        "_Z29forceLinearFilteringAtomicsCBP8RpAtomicPv",
-        "_Z33forceLinearFilteringMatTexturesCBP10RpMaterialPv",
-        "_Z15CreateDebugFontv",
-        "_Z16DestroyDebugFontv",
-        "_Z16FlushObrsPrintfsv",
-        "_Z16ObrsPrintfStringPKcss",
-        "_Z35RwIm2DRenderIndexedPrimitive_BUGFIX15RwPrimitiveTypeP14RwOpenGLVertexiPti",
-        "_Z23RwIm2DRenderLine_BUGFIXP14RwOpenGLVertexiii",
-        "_Z28RwIm2DRenderPrimitive_BUGFIX15RwPrimitiveTypeP14RwOpenGLVertexi",
-        "_Z27RwIm2DRenderTriangle_BUGFIXP14RwOpenGLVertexiiii") {
-    runCase(c, kEntries_handy,
-            (int)(sizeof(kEntries_handy) /
-                  sizeof(kEntries_handy[0])), kHandy);
+DT_TEST(wave15, rw15_matfx_05, "_Z30RpMatFXMaterialGetBumpMapFramePK10RpMaterial") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 5);
 }
-
-DT_TEST(wave15, rw15_txd,
-        "_ZN9CTxdStore12PluginAttachEv",
-        "_ZN9CTxdStore10InitialiseEv",
-        "_ZN9CTxdStore11FindTxdSlotEPKc",
-        "_ZN9CTxdStore22FindTxdSlotFromHashKeyEi",
-        "_ZN9CTxdStore10GetNumRefsEi",
-        "_ZN9CTxdStore17GetSpecialTxdSlotEi",
-        "_ZN9CTxdStore12GetTxdParentEP15RwTexDictionary",
-        "_ZN9CTxdStore14TxdStoreFindCBEPKc",
-        "_Z17CanVideoCardDoDXTv",
-        "_ZN9CTxdStore6AddRefEi",
-        "_ZN9CTxdStore13SetCurrentTxdEiPKc",
-        "_ZN9CTxdStore12SetTxdParentEP15RwTexDictionaryS1_",
-        "_ZN9CTxdStore14SetupTxdParentEi",
-        "_ZN9CTxdStore6CreateEi",
-        "_ZN9CTxdStore10AddTxdSlotEPKcS1_b",
-        "_ZN9CTxdStore13FinishLoadTxdEiP8RwStream",
-        "_ZN9CTxdStore7LoadTxdEiP8RwStream",
-        "_ZN9CTxdStore7LoadTxdEiPKc",
-        "_ZN9CTxdStore13PopCurrentTxdEv",
-        "_ZN9CTxdStore14PushCurrentTxdEv",
-        "_ZN9CTxdStore9RemoveRefEi",
-        "_ZN9CTxdStore22RemoveRefWithoutDeleteEi",
-        "_ZN9CTxdStore9RemoveTxdEi",
-        "_ZN9CTxdStore13RemoveTxdSlotEi",
-        "_ZN9CTxdStore12StartLoadTxdEiP8RwStream",
-        "_Z18CheckVideoCardCapsv",
-        "_Z21ReadVideoCardCapsFileRjS_S_S_",
-        "_Z32RemoveIfRefCountIsGreaterThanOneP9RwTexturePv",
-        "_Z28RwTexDictionaryGtaStreamReadP8RwStream",
-        "_Z29RwTexDictionaryGtaStreamRead1P8RwStream",
-        "_Z29RwTexDictionaryGtaStreamRead2P8RwStreamP15RwTexDictionary",
-        "_Z22RwTextureGtaStreamReadP8RwStream",
-        "_Z20TxdParentConstructorPvii",
-        "_Z24TxdParentCopyConstructorPvPKvii",
-        "_Z19TxdParentDestructorPvii",
-        "_Z14TxdStoreLoadCBPKcS0_",
-        "_Z22WriteVideoCardCapsFilev",
-        "_Z14destroyTextureP9RwTexturePv",
-        "_ZN9CTxdStore12GameShutdownEv",
-        "_ZN9CTxdStore8ShutdownEv",
-        "_Z24ConvertingTexturesScreenjjPKc",
-        "_Z26CreateTxdImageForVideoCardv",
-        "_Z21DealWithTxdWriteErrorjjPKc") {
-    runCase(c, kEntries_txd,
-            (int)(sizeof(kEntries_txd) /
-                  sizeof(kEntries_txd[0])), kTxd);
+DT_TEST(wave15, rw15_matfx_06, "_Z32RpMatFXMaterialGetBumpMapTexturePK10RpMaterial") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 6);
 }
-
-DT_TEST(wave15, rw15_world,
-        "_Z19RpWorldPluginAttachv",
-        "_Z18_rpBinaryWorldOpenPvii",
-        "_Z23RpMeshGetTriStripMethodPPFP12RpMeshHeaderP11RpBuildMeshPvEPS3_",
-        "_Z20RpWorldStreamGetSizePK7RpWorld",
-        "_Z23RpMeshSetTriStripMethodPFP12RpMeshHeaderP11RpBuildMeshPvES3_",
-        "_Z16RpAtomicInstanceP8RpAtomic",
-        "_Z47RpBuildMeshGenerateDefaultIgnoreWindingTriStripP11RpBuildMeshPv",
-        "_Z34RpBuildMeshGenerateDefaultTriStripP11RpBuildMeshPv",
-        "_Z50RpBuildMeshGenerateExhaustiveIgnoreWindingTriStripP11RpBuildMeshPv",
-        "_Z37RpBuildMeshGenerateExhaustiveTriStripP11RpBuildMeshPv",
-        "_Z50RpBuildMeshGeneratePreprocessIgnoreWindingTriStripP11RpBuildMeshPv",
-        "_Z37RpBuildMeshGeneratePreprocessTriStripP11RpBuildMeshPv",
-        "_Z27RpBuildMeshGenerateTriStripP11RpBuildMeshPv",
-        "_Z34RpBuildMeshGenerateTrivialTriStripP11RpBuildMeshPv",
-        "_Z21RpTriStripDefaultCostP17RpTriStripPolygonjPv",
-        "_Z28RpTriStripPolygonFollowStripP17RpTriStripPolygonS0_",
-        "_Z17RpWorldStreamReadP8RwStream",
-        "_Z18RpWorldStreamWritePK7RpWorldP8RwStream",
-        "_Z29RwCameraForAllClumpsInFrustumP8RwCameraPv",
-        "_Z32RwCameraForAllClumpsNotInFrustumP8RwCameraiPv",
-        "_Z30RwCameraForAllSectorsInFrustumP8RwCameraPFP13RpWorldSectorS2_PvES3_",
-        "_Z15_rpMeshOptimiseP11RpBuildMeshj",
-        "_Z27_rpPlaneSectorChunkInfoReadP8RwStreamP22RpPlaneSectorChunkInfoPi",
-        "_Z17_rpReadSectRightsP8RwStreamiPvii",
-        "_Z18_rpReadWorldRightsP8RwStreamiPvii",
-        "_Z17_rpSizeSectRightsPKvii",
-        "_Z18_rpSizeWorldRightsPKvii",
-        "_Z22_rpTriListMeshGenerateP11RpBuildMeshPv",
-        "_Z21_rpWorldChunkInfoReadP8RwStreamP16RpWorldChunkInfoPi",
-        "_Z27_rpWorldSectorChunkInfoReadP8RwStreamP22RpWorldChunkInfoSectorPi",
-        "_Z18_rpWriteSectRightsP8RwStreamiPKvii",
-        "_Z19_rpWriteWorldRightsP8RwStreamiPKvii",
-        "_Z19RpTriStripMeshQuickP14RpTriStripMeshPv",
-        "_Z20RpTriStripMeshTunnelP14RpTriStripMeshPv",
-        "_Z27AtomicDefaultRenderCallBackP8RpAtomic",
-        "_Z13RpClumpRenderP7RpClump",
-        "_Z13RpWorldRenderP7RpWorld",
-        "_Z19_rpBinaryWorldClosePvii",
-        "_Z18_rpLightTieDestroyP10RpLightTie",
-        "_Z13_rpTieDestroyP5RpTie") {
-    runCase(c, kEntries_world,
-            (int)(sizeof(kEntries_world) /
-                  sizeof(kEntries_world[0])), kWorld);
+DT_TEST(wave15, rw15_matfx_07, "_Z32RpMatFXMaterialGetDualBlendModesPK10RpMaterialP15RwBlendFunctionS3_") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 7);
+}
+DT_TEST(wave15, rw15_matfx_08, "_Z29RpMatFXMaterialGetDualTexturePK10RpMaterial") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 8);
+}
+DT_TEST(wave15, rw15_matfx_09, "_Z25RpMatFXMaterialGetEffectsPK10RpMaterial") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 9);
+}
+DT_TEST(wave15, rw15_matfx_10, "_Z35RpMatFXMaterialGetEnvMapCoefficientPK10RpMaterial") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 10);
+}
+DT_TEST(wave15, rw15_matfx_11, "_Z29RpMatFXMaterialGetEnvMapFramePK10RpMaterial") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 11);
+}
+DT_TEST(wave15, rw15_matfx_12, "_Z40RpMatFXMaterialGetEnvMapFrameBufferAlphaPK10RpMaterial") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 12);
+}
+DT_TEST(wave15, rw15_matfx_13, "_Z31RpMatFXMaterialGetEnvMapTexturePK10RpMaterial") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 13);
+}
+DT_TEST(wave15, rw15_matfx_14, "_Z37RpMatFXMaterialGetUVTransformMatricesPK10RpMaterialPP11RwMatrixTagS4_") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 14);
+}
+DT_TEST(wave15, rw15_matfx_15, "_Z30RpMatFXWorldSectorQueryEffectsP13RpWorldSector") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 15);
+}
+DT_TEST(wave15, rw15_matfx_16, "_Z26RpMatFXAtomicEnableEffectsP8RpAtomic") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 16);
+}
+DT_TEST(wave15, rw15_matfx_17, "_Z42RpMatFXMaterialDataSetFreeListCreateParamsii") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 17);
+}
+DT_TEST(wave15, rw15_matfx_18, "_Z36RpMatFXMaterialSetBumpMapCoefficientP10RpMaterialf") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 18);
+}
+DT_TEST(wave15, rw15_matfx_19, "_Z30RpMatFXMaterialSetBumpMapFrameP10RpMaterialP7RwFrame") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 19);
+}
+DT_TEST(wave15, rw15_matfx_20, "_Z32RpMatFXMaterialSetBumpMapTextureP10RpMaterialP9RwTexture") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 20);
+}
+DT_TEST(wave15, rw15_matfx_21, "_Z32RpMatFXMaterialSetDualBlendModesP10RpMaterial15RwBlendFunctionS1_") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 21);
+}
+DT_TEST(wave15, rw15_matfx_22, "_Z29RpMatFXMaterialSetDualTextureP10RpMaterialP9RwTexture") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 22);
+}
+DT_TEST(wave15, rw15_matfx_23, "_Z25RpMatFXMaterialSetEffectsP10RpMaterial20RpMatFXMaterialFlags") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 23);
+}
+DT_TEST(wave15, rw15_matfx_24, "_Z35RpMatFXMaterialSetEnvMapCoefficientP10RpMaterialf") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 24);
+}
+DT_TEST(wave15, rw15_matfx_25, "_Z29RpMatFXMaterialSetEnvMapFrameP10RpMaterialP7RwFrame") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 25);
+}
+DT_TEST(wave15, rw15_matfx_26, "_Z40RpMatFXMaterialSetEnvMapFrameBufferAlphaP10RpMateriali") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 26);
+}
+DT_TEST(wave15, rw15_matfx_27, "_Z31RpMatFXMaterialSetEnvMapTextureP10RpMaterialP9RwTexture") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 27);
+}
+DT_TEST(wave15, rw15_matfx_28, "_Z37RpMatFXMaterialSetUVTransformMatricesP10RpMaterialP11RwMatrixTagS2_") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 28);
+}
+DT_TEST(wave15, rw15_matfx_29, "_Z27RpMatFXMaterialSetupBumpMapP10RpMaterialP9RwTextureP7RwFramef") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 29);
+}
+DT_TEST(wave15, rw15_matfx_30, "_Z31RpMatFXMaterialSetupDualTextureP10RpMaterialP9RwTexture15RwBlendFunctionS3_") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 30);
+}
+DT_TEST(wave15, rw15_matfx_31, "_Z26RpMatFXMaterialSetupEnvMapP10RpMaterialP9RwTextureP7RwFrameif") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 31);
+}
+DT_TEST(wave15, rw15_matfx_32, "_Z31RpMatFXWorldSectorEnableEffectsP13RpWorldSector") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 32);
+}
+DT_TEST(wave15, rw15_matfx_33, "_Z34_rpMatFXOpenGLAtomicPipelineCreatev") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 33);
+}
+DT_TEST(wave15, rw15_matfx_34, "_Z27_rpMatFXPipelineAtomicSetupP8RpAtomic") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 34);
+}
+DT_TEST(wave15, rw15_matfx_35, "_Z32_rpMatFXPipelineWorldSectorSetupP13RpWorldSector") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 35);
+}
+DT_TEST(wave15, rw15_matfx_36, "_Z27_rpMatFXSetupBumpMapTexturePK9RwTextureS1_") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 36);
+}
+DT_TEST(wave15, rw15_matfx_37, "_Z23_rpMatFXPipelinesCreatev") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 37);
+}
+DT_TEST(wave15, rw15_matfx_38, "_Z25_rpMatFXTextureMaskCreatePK9RwTextureS1_") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 38);
+}
+DT_TEST(wave15, rw15_matfx_39, "_Z25_rpMatFXStreamReadTextureP8RwStreamPP9RwTexture") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 39);
+}
+DT_TEST(wave15, rw15_matfx_40, "_Z25_rpMatFXStreamSizeTexturePK9RwTexture") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 40);
+}
+DT_TEST(wave15, rw15_matfx_41, "_Z26_rpMatFXStreamWriteTextureP8RwStreamPK9RwTexture") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 41);
+}
+DT_TEST(wave15, rw15_matfx_42, "_Z30_rpMatFXOpenGLAllInOneRenderCBP10RwResEntryPvhj") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 42);
+}
+DT_TEST(wave15, rw15_matfx_43, "_Z27_rpMatFXOpenGLDefaultRenderP24RxOpenGLMeshInstanceDataP9RwTexturej") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 43);
+}
+DT_TEST(wave15, rw15_matfx_44, "_Z24_rpMatFXPipelinesDestroyv") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 44);
+}
+DT_TEST(wave15, rw15_matfx_45, "_Z28_rpMatFXSetupDualRenderStateP13MatFXDualData13RwRenderState") {
+    runEntryCase(c, kEntries_matfx, 46, kMatFx, 45);
+}
+DT_TEST(wave15, rw15_multitex_00, "_Z27_rpMultiTexturePluginAttachv") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 0);
+}
+DT_TEST(wave15, rw15_multitex_01, "_Z15_rpMTEffectOpenv") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 1);
+}
+DT_TEST(wave15, rw15_multitex_02, "_Z21_rpMTEffectSystemInitv") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 2);
+}
+DT_TEST(wave15, rw15_multitex_03, "_Z29RpMTEffectDictFindNamedEffectPK14RpMTEffectDictPKc") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 3);
+}
+DT_TEST(wave15, rw15_multitex_04, "_Z24RpMTEffectDictGetCurrentv") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 4);
+}
+DT_TEST(wave15, rw15_multitex_05, "_Z27RpMTEffectDictStreamGetSizePK14RpMTEffectDict") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 5);
+}
+DT_TEST(wave15, rw15_multitex_06, "_Z14RpMTEffectFindPc") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 6);
+}
+DT_TEST(wave15, rw15_multitex_07, "_Z17RpMTEffectGetNameP10RpMTEffect") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 7);
+}
+DT_TEST(wave15, rw15_multitex_08, "_Z17RpMTEffectGetPathv") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 8);
+}
+DT_TEST(wave15, rw15_multitex_09, "_Z23RpMTEffectStreamGetSizePK10RpMTEffect") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 9);
+}
+DT_TEST(wave15, rw15_multitex_10, "_Z25RpMaterialGetMultiTexturePK10RpMaterial12RwPlatformID") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 10);
+}
+DT_TEST(wave15, rw15_multitex_11, "_Z35RpMaterialQueryMultiTexturePlatform12RwPlatformID") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 11);
+}
+DT_TEST(wave15, rw15_multitex_12, "_Z23RpMultiTextureGetCoordsPK14RpMultiTexturej") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 12);
+}
+DT_TEST(wave15, rw15_multitex_13, "_Z23RpMultiTextureGetEffectPK14RpMultiTexture") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 13);
+}
+DT_TEST(wave15, rw15_multitex_14, "_Z28RpMultiTextureGetNumTexturesPK14RpMultiTexture") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 14);
+}
+DT_TEST(wave15, rw15_multitex_15, "_Z24RpMultiTextureGetTexturePK14RpMultiTexturej") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 15);
+}
+DT_TEST(wave15, rw15_multitex_16, "_Z16RpMTEffectAddRefP10RpMTEffect") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 16);
+}
+DT_TEST(wave15, rw15_multitex_17, "_Z24RpMTEffectDictSetCurrentP14RpMTEffectDict") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 17);
+}
+DT_TEST(wave15, rw15_multitex_18, "_Z17RpMTEffectSetNameP10RpMTEffectPc") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 18);
+}
+DT_TEST(wave15, rw15_multitex_19, "_Z17RpMTEffectSetPathPKc") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 19);
+}
+DT_TEST(wave15, rw15_multitex_20, "_Z23RpMultiTextureSetCoordsP14RpMultiTexturejj") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 20);
+}
+DT_TEST(wave15, rw15_multitex_21, "_Z23RpMultiTextureSetEffectP14RpMultiTextureP10RpMTEffect") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 21);
+}
+DT_TEST(wave15, rw15_multitex_22, "_Z24RpMultiTextureSetTextureP14RpMultiTexturejP9RwTexture") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 22);
+}
+DT_TEST(wave15, rw15_multitex_23, "_Z15_rpMTEffectInitP10RpMTEffect12RwPlatformID") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 23);
+}
+DT_TEST(wave15, rw15_multitex_24, "_Z27_rpMTEffectRegisterPlatform12RwPlatformIDPFP10RpMTEffectP8RwStreamS_jjEPFPKS0_S7_S3_EPFiS7_EPFvS1_E") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 24);
+}
+DT_TEST(wave15, rw15_multitex_25, "_Z37_rpMaterialRegisterMultiTexturePlugin12RwPlatformIDjj") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 25);
+}
+DT_TEST(wave15, rw15_multitex_26, "_Z21RpMTEffectCreateDummyv") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 26);
+}
+DT_TEST(wave15, rw15_multitex_27, "_Z20RpMTEffectDictCreatev") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 27);
+}
+DT_TEST(wave15, rw15_multitex_28, "_Z28RpMaterialCreateMultiTextureP10RpMaterial12RwPlatformIDj") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 28);
+}
+DT_TEST(wave15, rw15_multitex_29, "_Z23RpMTEffectDictAddEffectP14RpMTEffectDictP10RpMTEffect") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 29);
+}
+DT_TEST(wave15, rw15_multitex_30, "_Z32RpMTEffectDictForAllDictionariesPFP14RpMTEffectDictS0_PvES1_") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 30);
+}
+DT_TEST(wave15, rw15_multitex_31, "_Z27RpMTEffectDictForAllEffectsPK14RpMTEffectDictPFP10RpMTEffectS3_PvES4_") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 31);
+}
+DT_TEST(wave15, rw15_multitex_32, "_Z26RpMTEffectDictRemoveEffectP10RpMTEffect") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 32);
+}
+DT_TEST(wave15, rw15_multitex_33, "_Z24RpMTEffectDictStreamReadP8RwStream") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 33);
+}
+DT_TEST(wave15, rw15_multitex_34, "_Z25RpMTEffectDictStreamWritePK14RpMTEffectDictP8RwStream") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 34);
+}
+DT_TEST(wave15, rw15_multitex_35, "_Z20RpMTEffectStreamReadP8RwStream") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 35);
+}
+DT_TEST(wave15, rw15_multitex_36, "_Z21RpMTEffectStreamWritePK10RpMTEffectP8RwStream") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 36);
+}
+DT_TEST(wave15, rw15_multitex_37, "_Z15RpMTEffectWritePK10RpMTEffect") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 37);
+}
+DT_TEST(wave15, rw15_multitex_38, "_Z17RpMTEffectDestroyP10RpMTEffect") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 38);
+}
+DT_TEST(wave15, rw15_multitex_39, "_Z21RpMTEffectDictDestroyP14RpMTEffectDict") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 39);
+}
+DT_TEST(wave15, rw15_multitex_40, "_Z29RpMaterialDestroyMultiTextureP10RpMaterial12RwPlatformID") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 40);
+}
+DT_TEST(wave15, rw15_multitex_41, "_Z16_rpMTEffectClosev") {
+    runEntryCase(c, kEntries_multitex, 42, kMultiTex, 41);
+}
+DT_TEST(wave15, rw15_uvanim_00, "_Z20RpUVAnimPluginAttachv") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 0);
+}
+DT_TEST(wave15, rw15_uvanim_01, "_Z22RpMaterialUVAnimExistsPK10RpMaterial") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 1);
+}
+DT_TEST(wave15, rw15_uvanim_02, "_Z31RpMaterialUVAnimGetInterpolatorP10RpMaterialj") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 2);
+}
+DT_TEST(wave15, rw15_uvanim_03, "_Z15RpUVAnimGetNamePK15RtAnimAnimation") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 3);
+}
+DT_TEST(wave15, rw15_uvanim_04, "_Z29RpUVAnimKeyFrameStreamGetSizePK15RtAnimAnimation") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 4);
+}
+DT_TEST(wave15, rw15_uvanim_05, "_Z32_rpUVAnimCustomDataStreamGetSizePK19_rpUVAnimCustomData") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 5);
+}
+DT_TEST(wave15, rw15_uvanim_06, "_Z19RpMaterialSetUVAnimP10RpMaterialP15RtAnimAnimationj") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 6);
+}
+DT_TEST(wave15, rw15_uvanim_07, "_Z30RpMaterialUVAnimSetCurrentTimeP10RpMaterialf") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 7);
+}
+DT_TEST(wave15, rw15_uvanim_08, "_Z31RpMaterialUVAnimSetInterpolatorP10RpMaterialP18RtAnimInterpolatorj") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 8);
+}
+DT_TEST(wave15, rw15_uvanim_09, "_Z14RpUVAnimAddRefP15RtAnimAnimation") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 9);
+}
+DT_TEST(wave15, rw15_uvanim_10, "_Z20RpUVAnimKeyFrameInitPK15RtAnimAnimationP16RpUVAnimKeyFrameS3_fPK11RwMatrixTag") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 10);
+}
+DT_TEST(wave15, rw15_uvanim_11, "_Z40RpUVAnimLinearKeyFrameDataInitFromMatrixP26RpUVAnimLinearKeyFrameDataPK11RwMatrixTag") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 11);
+}
+DT_TEST(wave15, rw15_uvanim_12, "_Z39RpUVAnimParamKeyFrameDataInitFromMatrixP25RpUVAnimParamKeyFrameDataPK11RwMatrixTag") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 12);
+}
+DT_TEST(wave15, rw15_uvanim_13, "_Z31RpUVAnimSetFreeListCreateParamsii") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 13);
+}
+DT_TEST(wave15, rw15_uvanim_14, "_Z14RpUVAnimCreatePKcjjfPj20RpUVAnimKeyFrameType") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 14);
+}
+DT_TEST(wave15, rw15_uvanim_15, "_Z27RpMaterialUVAnimAddAnimTimeP10RpMaterialf") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 15);
+}
+DT_TEST(wave15, rw15_uvanim_16, "_Z27RpMaterialUVAnimApplyUpdateP10RpMaterial") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 16);
+}
+DT_TEST(wave15, rw15_uvanim_17, "_Z27RpMaterialUVAnimSubAnimTimeP10RpMaterialf") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 17);
+}
+DT_TEST(wave15, rw15_uvanim_18, "_Z26RpUVAnimKeyFrameStreamReadP8RwStreamP15RtAnimAnimation") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 18);
+}
+DT_TEST(wave15, rw15_uvanim_19, "_Z27RpUVAnimKeyFrameStreamWritePK15RtAnimAnimationP8RwStream") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 19);
+}
+DT_TEST(wave15, rw15_uvanim_20, "_Z25RpUVAnimLinearKeyFrameAddPvS_S_") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 20);
+}
+DT_TEST(wave15, rw15_uvanim_21, "_Z27RpUVAnimLinearKeyFrameApplyPvS_") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 21);
+}
+DT_TEST(wave15, rw15_uvanim_22, "_Z27RpUVAnimLinearKeyFrameBlendPvS_S_f") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 22);
+}
+DT_TEST(wave15, rw15_uvanim_23, "_Z33RpUVAnimLinearKeyFrameInterpolatePvS_S_fS_") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 23);
+}
+DT_TEST(wave15, rw15_uvanim_24, "_Z30RpUVAnimLinearKeyFrameMulRecipPvS_") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 24);
+}
+DT_TEST(wave15, rw15_uvanim_25, "_Z24RpUVAnimParamKeyFrameAddPvS_S_") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 25);
+}
+DT_TEST(wave15, rw15_uvanim_26, "_Z26RpUVAnimParamKeyFrameApplyPvS_") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 26);
+}
+DT_TEST(wave15, rw15_uvanim_27, "_Z26RpUVAnimParamKeyFrameBlendPvS_S_f") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 27);
+}
+DT_TEST(wave15, rw15_uvanim_28, "_Z32RpUVAnimParamKeyFrameInterpolatePvS_S_fS_") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 28);
+}
+DT_TEST(wave15, rw15_uvanim_29, "_Z29RpUVAnimParamKeyFrameMulRecipPvS_") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 29);
+}
+DT_TEST(wave15, rw15_uvanim_30, "_Z29_rpUVAnimCustomDataStreamReadP8RwStream") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 30);
+}
+DT_TEST(wave15, rw15_uvanim_31, "_Z30_rpUVAnimCustomDataStreamWritePK19_rpUVAnimCustomDataP8RwStream") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 31);
+}
+DT_TEST(wave15, rw15_uvanim_32, "_Z15RpUVAnimDestroyP15RtAnimAnimation") {
+    runEntryCase(c, kEntries_uvanim, 33, kUvAnim, 32);
+}
+DT_TEST(wave15, rw15_skin_00, "RpSkinPluginAttach") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 0);
+}
+DT_TEST(wave15, rw15_skin_01, "RpSkinAtomicGetHAnimHierarchy") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 1);
+}
+DT_TEST(wave15, rw15_skin_02, "RpSkinAtomicGetType") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 2);
+}
+DT_TEST(wave15, rw15_skin_03, "RpSkinGeometryGetSkin") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 3);
+}
+DT_TEST(wave15, rw15_skin_04, "RpSkinGetNumBones") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 4);
+}
+DT_TEST(wave15, rw15_skin_05, "RpSkinGetOpenGLPipeline") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 5);
+}
+DT_TEST(wave15, rw15_skin_06, "RpSkinGetSkinToBoneMatrices") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 6);
+}
+DT_TEST(wave15, rw15_skin_07, "RpSkinGetVertexBoneIndices") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 7);
+}
+DT_TEST(wave15, rw15_skin_08, "RpSkinGetVertexBoneWeights") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 8);
+}
+DT_TEST(wave15, rw15_skin_09, "RpSkinIsSplit") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 9);
+}
+DT_TEST(wave15, rw15_skin_10, "_Z11UseSkinningPK10RpGeometry") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 10);
+}
+DT_TEST(wave15, rw15_skin_11, "_Z25_rpSkinGeometryNativeSizePK10RpGeometry") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 11);
+}
+DT_TEST(wave15, rw15_skin_12, "_Z28_rpSkinGetAlignedMatrixCachev") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 12);
+}
+DT_TEST(wave15, rw15_skin_13, "_rpSkinGetMeshBoneRLE") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 13);
+}
+DT_TEST(wave15, rw15_skin_14, "_rpSkinGetMeshBoneRLECount") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 14);
+}
+DT_TEST(wave15, rw15_skin_15, "_rpSkinGetMeshBoneRemapIndices") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 15);
+}
+DT_TEST(wave15, rw15_skin_16, "_Z38_rpSkinOpenGLSkinPlatformGetMaxWeightsPK6RpSkin") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 16);
+}
+DT_TEST(wave15, rw15_skin_17, "_Z29_rpSkinSplitDataStreamGetSizePK6RpSkin") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 17);
+}
+DT_TEST(wave15, rw15_skin_18, "RpSkinAtomicSetHAnimHierarchy") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 18);
+}
+DT_TEST(wave15, rw15_skin_19, "RpSkinAtomicSetType") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 19);
+}
+DT_TEST(wave15, rw15_skin_20, "RpSkinGeometrySetSkin") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 20);
+}
+DT_TEST(wave15, rw15_skin_21, "RpSkinSetFreeListCreateParams") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 21);
+}
+DT_TEST(wave15, rw15_skin_22, "_rpSkinInitialize") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 22);
+}
+DT_TEST(wave15, rw15_skin_23, "_Z27_rpSkinOpenGLPipelineCreate10RpSkinTypePFvP10RwResEntryPvhjE") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 23);
+}
+DT_TEST(wave15, rw15_skin_24, "_Z32_rpSkinOpenGLPrepareAtomicMatrixP8RpAtomicP6RpSkinP16RpHAnimHierarchy") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 24);
+}
+DT_TEST(wave15, rw15_skin_25, "_Z22_rpSkinPipelinesAttachP8RpAtomic10RpSkinType") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 25);
+}
+DT_TEST(wave15, rw15_skin_26, "RpSkinCreate") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 26);
+}
+DT_TEST(wave15, rw15_skin_27, "_Z22_rpSkinPipelinesCreatej") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 27);
+}
+DT_TEST(wave15, rw15_skin_28, "_rpSkinSplitDataCreate") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 28);
+}
+DT_TEST(wave15, rw15_skin_29, "_rpSkinDeinitialize") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 29);
+}
+DT_TEST(wave15, rw15_skin_30, "_Z25_rpSkinGenericMatrixBlendiPK15RwMatrixWeightsPKjPK11RwMatrixTagPhPK5RwV3dS7_SA_j") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 30);
+}
+DT_TEST(wave15, rw15_skin_31, "_Z25_rpSkinGeometryNativeReadP8RwStreamP10RpGeometry") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 31);
+}
+DT_TEST(wave15, rw15_skin_32, "_Z26_rpSkinGeometryNativeWriteP8RwStreamPK10RpGeometry") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 32);
+}
+DT_TEST(wave15, rw15_skin_33, "_Z26_rpSkinPrepareAtomicMatrixP8RpAtomicP6RpSkinP16RpHAnimHierarchy") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 33);
+}
+DT_TEST(wave15, rw15_skin_34, "_Z36_rpSkinPrepareAtomicMatrixWorldSpaceP8RpAtomicP6RpSkinP16RpHAnimHierarchy") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 34);
+}
+DT_TEST(wave15, rw15_skin_35, "_Z26_rpSkinSplitDataStreamReadP8RwStreamP6RpSkin") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 35);
+}
+DT_TEST(wave15, rw15_skin_36, "_Z27_rpSkinSplitDataStreamWriteP8RwStreamPK6RpSkin") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 36);
+}
+DT_TEST(wave15, rw15_skin_37, "RpSkinDestroy") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 37);
+}
+DT_TEST(wave15, rw15_skin_38, "_Z23_rpSkinPipelinesDestroyv") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 38);
+}
+DT_TEST(wave15, rw15_skin_39, "_rpSkinSplitDataDestroy") {
+    runEntryCase(c, kEntries_skin, 40, kSkin, 39);
+}
+DT_TEST(wave15, rw15_hanim_00, "_Z19RpHAnimPluginAttachv") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 0);
+}
+DT_TEST(wave15, rw15_hanim_01, "_Z16RtAnimInitializev") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 1);
+}
+DT_TEST(wave15, rw15_hanim_02, "_Z24RpHAnimFrameGetHierarchyP7RwFrame") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 2);
+}
+DT_TEST(wave15, rw15_hanim_03, "_Z17RpHAnimFrameGetIDP7RwFrame") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 3);
+}
+DT_TEST(wave15, rw15_hanim_04, "_Z30RpHAnimHierarchyGetMatrixArrayP16RpHAnimHierarchy") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 4);
+}
+DT_TEST(wave15, rw15_hanim_05, "_Z17RpHAnimIDGetIndexP16RpHAnimHierarchyi") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 5);
+}
+DT_TEST(wave15, rw15_hanim_06, "_Z28RpHAnimKeyFrameStreamGetSizePK15RtAnimAnimation") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 6);
+}
+DT_TEST(wave15, rw15_hanim_07, "_Z26RtAnimAnimationGetNumNodesPK15RtAnimAnimation") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 7);
+}
+DT_TEST(wave15, rw15_hanim_08, "_Z28RtAnimAnimationStreamGetSizePK15RtAnimAnimation") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 8);
+}
+DT_TEST(wave15, rw15_hanim_09, "_Z25RtAnimGetInterpolatorInfoi") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 9);
+}
+DT_TEST(wave15, rw15_hanim_10, "_Z24RpHAnimFrameSetHierarchyP7RwFrameP16RpHAnimHierarchy") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 10);
+}
+DT_TEST(wave15, rw15_hanim_11, "_Z17RpHAnimFrameSetIDP7RwFramei") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 11);
+}
+DT_TEST(wave15, rw15_hanim_12, "_Z22RpHAnimHierarchyAttachP16RpHAnimHierarchy") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 12);
+}
+DT_TEST(wave15, rw15_hanim_13, "_Z32RpHAnimHierarchyAttachFrameIndexP16RpHAnimHierarchyi") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 13);
+}
+DT_TEST(wave15, rw15_hanim_14, "_Z22RpHAnimHierarchyDetachP16RpHAnimHierarchy") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 14);
+}
+DT_TEST(wave15, rw15_hanim_15, "_Z32RpHAnimHierarchyDetachFrameIndexP16RpHAnimHierarchyi") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 15);
+}
+DT_TEST(wave15, rw15_hanim_16, "_Z39RpHAnimHierarchySetFreeListCreateParamsii") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 16);
+}
+DT_TEST(wave15, rw15_hanim_17, "_Z35RtAnimAnimationFreeListCreateParamsii") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 17);
+}
+DT_TEST(wave15, rw15_hanim_18, "_Z33RtAnimInterpolatorSetAnimCallBackP18RtAnimInterpolatorPFS0_S0_PvEfS1_") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 18);
+}
+DT_TEST(wave15, rw15_hanim_19, "_Z37RtAnimInterpolatorSetAnimLoopCallBackP18RtAnimInterpolatorPFS0_S0_PvES1_") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 19);
+}
+DT_TEST(wave15, rw15_hanim_20, "_Z32RtAnimInterpolatorSetCurrentAnimP18RtAnimInterpolatorP15RtAnimAnimation") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 20);
+}
+DT_TEST(wave15, rw15_hanim_21, "_Z32RtAnimInterpolatorSetCurrentTimeP18RtAnimInterpolatorf") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 21);
+}
+DT_TEST(wave15, rw15_hanim_22, "_Z38RtAnimInterpolatorSetKeyFrameCallBacksP18RtAnimInterpolatori") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 22);
+}
+DT_TEST(wave15, rw15_hanim_23, "_Z33RtAnimRegisterInterpolationSchemeP22RtAnimInterpolatorInfo") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 23);
+}
+DT_TEST(wave15, rw15_hanim_24, "_Z16Set360UVAnimHackb") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 24);
+}
+DT_TEST(wave15, rw15_hanim_25, "_Z22RpHAnimHierarchyCreateiPjPi20RpHAnimHierarchyFlagi") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 25);
+}
+DT_TEST(wave15, rw15_hanim_26, "_Z35RpHAnimHierarchyCreateFromHierarchyP16RpHAnimHierarchy20RpHAnimHierarchyFlagi") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 26);
+}
+DT_TEST(wave15, rw15_hanim_27, "_Z34RpHAnimHierarchyCreateSubHierarchyP16RpHAnimHierarchyi20RpHAnimHierarchyFlagi") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 27);
+}
+DT_TEST(wave15, rw15_hanim_28, "_Z21RtAnimAnimationCreateiiif") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 28);
+}
+DT_TEST(wave15, rw15_hanim_29, "_Z24RtAnimInterpolatorCreateii") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 29);
+}
+DT_TEST(wave15, rw15_hanim_30, "_Z39RtAnimInterpolatorCreateSubInterpolatorP18RtAnimInterpolatoriii") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 30);
+}
+DT_TEST(wave15, rw15_hanim_31, "_Z30RpHAnimHierarchyUpdateMatricesP16RpHAnimHierarchy") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 31);
+}
+DT_TEST(wave15, rw15_hanim_32, "_Z25RpHAnimKeyFrameStreamReadP8RwStreamP15RtAnimAnimation") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 32);
+}
+DT_TEST(wave15, rw15_hanim_33, "_Z26RpHAnimKeyFrameStreamWritePK15RtAnimAnimationP8RwStream") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 33);
+}
+DT_TEST(wave15, rw15_hanim_34, "_Z24RtAnimAnimationMakeDeltaP15RtAnimAnimationif") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 34);
+}
+DT_TEST(wave15, rw15_hanim_35, "_Z19RtAnimAnimationReadPKc") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 35);
+}
+DT_TEST(wave15, rw15_hanim_36, "_Z25RtAnimAnimationStreamReadP8RwStream") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 36);
+}
+DT_TEST(wave15, rw15_hanim_37, "_Z26RtAnimAnimationStreamWritePK15RtAnimAnimationP8RwStream") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 37);
+}
+DT_TEST(wave15, rw15_hanim_38, "_Z20RtAnimAnimationWritePK15RtAnimAnimationPKc") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 38);
+}
+DT_TEST(wave15, rw15_hanim_39, "_Z29RtAnimInterpolatorAddAnimTimeP18RtAnimInterpolatorf") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 39);
+}
+DT_TEST(wave15, rw15_hanim_40, "_Z36RtAnimInterpolatorAddSubInterpolatorP18RtAnimInterpolatorS0_S0_") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 40);
+}
+DT_TEST(wave15, rw15_hanim_41, "_Z29RtAnimInterpolatorAddTogetherP18RtAnimInterpolatorS0_S0_") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 41);
+}
+DT_TEST(wave15, rw15_hanim_42, "_Z23RtAnimInterpolatorBlendP18RtAnimInterpolatorS0_S0_f") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 42);
+}
+DT_TEST(wave15, rw15_hanim_43, "_Z38RtAnimInterpolatorBlendSubInterpolatorP18RtAnimInterpolatorS0_S0_f") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 43);
+}
+DT_TEST(wave15, rw15_hanim_44, "_Z22RtAnimInterpolatorCopyP18RtAnimInterpolatorS0_") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 44);
+}
+DT_TEST(wave15, rw15_hanim_45, "_Z29RtAnimInterpolatorSubAnimTimeP18RtAnimInterpolatorf") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 45);
+}
+DT_TEST(wave15, rw15_hanim_46, "_Z23RpHAnimHierarchyDestroyP16RpHAnimHierarchy") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 46);
+}
+DT_TEST(wave15, rw15_hanim_47, "_Z22RtAnimAnimationDestroyP15RtAnimAnimation") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 47);
+}
+DT_TEST(wave15, rw15_hanim_48, "_Z25RtAnimInterpolatorDestroyP18RtAnimInterpolator") {
+    runEntryCase(c, kEntries_hanim, 49, kHAnim, 48);
+}
+DT_TEST(wave15, rw15_handy_00, "_Z17Get2DEffectAtomicP7RpClump") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 0);
+}
+DT_TEST(wave15, rw15_handy_01, "_Z25GetAnimHierarchyFromClumpP7RpClump") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 1);
+}
+DT_TEST(wave15, rw15_handy_02, "_Z25GetAnimHierarchyFromFrameP7RwFrame") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 2);
+}
+DT_TEST(wave15, rw15_handy_03, "_Z29GetAnimHierarchyFromSkinClumpP7RpClump") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 3);
+}
+DT_TEST(wave15, rw15_handy_04, "_Z14GetFirstAtomicP7RpClump") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 4);
+}
+DT_TEST(wave15, rw15_handy_05, "_Z22GetFirstAtomicCallbackP8RpAtomicPv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 5);
+}
+DT_TEST(wave15, rw15_handy_06, "_Z13GetFirstChildP7RwFrame") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 6);
+}
+DT_TEST(wave15, rw15_handy_07, "_Z21GetFirstFrameCallbackP7RwFramePv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 7);
+}
+DT_TEST(wave15, rw15_handy_08, "_Z14GetFirstObjectP7RwFrame") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 8);
+}
+DT_TEST(wave15, rw15_handy_09, "_Z22GetFirstObjectCallbackP8RwObjectPv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 9);
+}
+DT_TEST(wave15, rw15_handy_10, "_Z15GetFirstTextureP15RwTexDictionary") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 10);
+}
+DT_TEST(wave15, rw15_handy_11, "_Z23GetFirstTextureCallbackP9RwTexturePv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 11);
+}
+DT_TEST(wave15, rw15_handy_12, "_Z15GetSecondObjectP7RwFrame") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 12);
+}
+DT_TEST(wave15, rw15_handy_13, "_Z23GetSecondObjectCallbackP8RwObjectPv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 13);
+}
+DT_TEST(wave15, rw15_handy_14, "_Z24RpClumpGetBoundingSphereP7RpClumpP8RwSphereb") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 14);
+}
+DT_TEST(wave15, rw15_handy_15, "_Z35RwTexDictionaryFindHashNamedTextureP15RwTexDictionaryj") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 15);
+}
+DT_TEST(wave15, rw15_handy_16, "_Z20SkinGetBonePositionsP7RpClump") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 16);
+}
+DT_TEST(wave15, rw15_handy_17, "_Z27SkinGetBonePositionsToTableP7RpClumpP5RwV3d") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 17);
+}
+DT_TEST(wave15, rw15_handy_18, "_Z30SetFilterModeOnAtomicsTexturesP8RpAtomic19RwTextureFilterMode") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 18);
+}
+DT_TEST(wave15, rw15_handy_19, "_Z29SetFilterModeOnClumpsTexturesP7RpClump19RwTextureFilterMode") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 19);
+}
+DT_TEST(wave15, rw15_handy_20, "_Z20SkinSetBonePositionsP7RpClump") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 20);
+}
+DT_TEST(wave15, rw15_handy_21, "_Z26AtomicRemoveAnimFromSkinCBP8RpAtomicPv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 21);
+}
+DT_TEST(wave15, rw15_handy_22, "_Z12DefinedStatev") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 22);
+}
+DT_TEST(wave15, rw15_handy_23, "_Z14DefinedState2dv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 23);
+}
+DT_TEST(wave15, rw15_handy_24, "_Z27RpAtomicConvertGeometryToTLP8RpAtomic") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 24);
+}
+DT_TEST(wave15, rw15_handy_25, "_Z27RpAtomicConvertGeometryToTSP8RpAtomic") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 25);
+}
+DT_TEST(wave15, rw15_handy_26, "_Z26RpClumpConvertGeometryToTLP7RpClump") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 26);
+}
+DT_TEST(wave15, rw15_handy_27, "_Z26RpClumpConvertGeometryToTSP7RpClump") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 27);
+}
+DT_TEST(wave15, rw15_handy_28, "_Z43RpGeometryReplaceOldMaterialWithNewMaterialP10RpGeometryP10RpMaterialS2_") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 28);
+}
+DT_TEST(wave15, rw15_handy_29, "_Z29forceLinearFilteringAtomicsCBP8RpAtomicPv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 29);
+}
+DT_TEST(wave15, rw15_handy_30, "_Z33forceLinearFilteringMatTexturesCBP10RpMaterialPv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 30);
+}
+DT_TEST(wave15, rw15_handy_31, "_Z15CreateDebugFontv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 31);
+}
+DT_TEST(wave15, rw15_handy_32, "_Z16DestroyDebugFontv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 32);
+}
+DT_TEST(wave15, rw15_handy_33, "_Z16FlushObrsPrintfsv") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 33);
+}
+DT_TEST(wave15, rw15_handy_34, "_Z16ObrsPrintfStringPKcss") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 34);
+}
+DT_TEST(wave15, rw15_handy_35, "_Z35RwIm2DRenderIndexedPrimitive_BUGFIX15RwPrimitiveTypeP14RwOpenGLVertexiPti") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 35);
+}
+DT_TEST(wave15, rw15_handy_36, "_Z23RwIm2DRenderLine_BUGFIXP14RwOpenGLVertexiii") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 36);
+}
+DT_TEST(wave15, rw15_handy_37, "_Z28RwIm2DRenderPrimitive_BUGFIX15RwPrimitiveTypeP14RwOpenGLVertexi") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 37);
+}
+DT_TEST(wave15, rw15_handy_38, "_Z27RwIm2DRenderTriangle_BUGFIXP14RwOpenGLVertexiiii") {
+    runEntryCase(c, kEntries_handy, 39, kHandy, 38);
+}
+DT_TEST(wave15, rw15_txd_00, "_ZN9CTxdStore12PluginAttachEv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 0);
+}
+DT_TEST(wave15, rw15_txd_01, "_ZN9CTxdStore10InitialiseEv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 1);
+}
+DT_TEST(wave15, rw15_txd_02, "_ZN9CTxdStore11FindTxdSlotEPKc") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 2);
+}
+DT_TEST(wave15, rw15_txd_03, "_ZN9CTxdStore22FindTxdSlotFromHashKeyEi") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 3);
+}
+DT_TEST(wave15, rw15_txd_04, "_ZN9CTxdStore10GetNumRefsEi") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 4);
+}
+DT_TEST(wave15, rw15_txd_05, "_ZN9CTxdStore17GetSpecialTxdSlotEi") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 5);
+}
+DT_TEST(wave15, rw15_txd_06, "_ZN9CTxdStore12GetTxdParentEP15RwTexDictionary") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 6);
+}
+DT_TEST(wave15, rw15_txd_07, "_ZN9CTxdStore14TxdStoreFindCBEPKc") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 7);
+}
+DT_TEST(wave15, rw15_txd_08, "_Z17CanVideoCardDoDXTv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 8);
+}
+DT_TEST(wave15, rw15_txd_09, "_ZN9CTxdStore6AddRefEi") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 9);
+}
+DT_TEST(wave15, rw15_txd_10, "_ZN9CTxdStore13SetCurrentTxdEiPKc") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 10);
+}
+DT_TEST(wave15, rw15_txd_11, "_ZN9CTxdStore12SetTxdParentEP15RwTexDictionaryS1_") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 11);
+}
+DT_TEST(wave15, rw15_txd_12, "_ZN9CTxdStore14SetupTxdParentEi") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 12);
+}
+DT_TEST(wave15, rw15_txd_13, "_ZN9CTxdStore6CreateEi") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 13);
+}
+DT_TEST(wave15, rw15_txd_14, "_ZN9CTxdStore10AddTxdSlotEPKcS1_b") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 14);
+}
+DT_TEST(wave15, rw15_txd_15, "_ZN9CTxdStore13FinishLoadTxdEiP8RwStream") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 15);
+}
+DT_TEST(wave15, rw15_txd_16, "_ZN9CTxdStore7LoadTxdEiP8RwStream") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 16);
+}
+DT_TEST(wave15, rw15_txd_17, "_ZN9CTxdStore7LoadTxdEiPKc") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 17);
+}
+DT_TEST(wave15, rw15_txd_18, "_ZN9CTxdStore13PopCurrentTxdEv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 18);
+}
+DT_TEST(wave15, rw15_txd_19, "_ZN9CTxdStore14PushCurrentTxdEv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 19);
+}
+DT_TEST(wave15, rw15_txd_20, "_ZN9CTxdStore9RemoveRefEi") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 20);
+}
+DT_TEST(wave15, rw15_txd_21, "_ZN9CTxdStore22RemoveRefWithoutDeleteEi") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 21);
+}
+DT_TEST(wave15, rw15_txd_22, "_ZN9CTxdStore9RemoveTxdEi") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 22);
+}
+DT_TEST(wave15, rw15_txd_23, "_ZN9CTxdStore13RemoveTxdSlotEi") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 23);
+}
+DT_TEST(wave15, rw15_txd_24, "_ZN9CTxdStore12StartLoadTxdEiP8RwStream") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 24);
+}
+DT_TEST(wave15, rw15_txd_25, "_Z18CheckVideoCardCapsv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 25);
+}
+DT_TEST(wave15, rw15_txd_26, "_Z21ReadVideoCardCapsFileRjS_S_S_") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 26);
+}
+DT_TEST(wave15, rw15_txd_27, "_Z32RemoveIfRefCountIsGreaterThanOneP9RwTexturePv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 27);
+}
+DT_TEST(wave15, rw15_txd_28, "_Z28RwTexDictionaryGtaStreamReadP8RwStream") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 28);
+}
+DT_TEST(wave15, rw15_txd_29, "_Z29RwTexDictionaryGtaStreamRead1P8RwStream") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 29);
+}
+DT_TEST(wave15, rw15_txd_30, "_Z29RwTexDictionaryGtaStreamRead2P8RwStreamP15RwTexDictionary") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 30);
+}
+DT_TEST(wave15, rw15_txd_31, "_Z22RwTextureGtaStreamReadP8RwStream") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 31);
+}
+DT_TEST(wave15, rw15_txd_32, "_Z20TxdParentConstructorPvii") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 32);
+}
+DT_TEST(wave15, rw15_txd_33, "_Z24TxdParentCopyConstructorPvPKvii") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 33);
+}
+DT_TEST(wave15, rw15_txd_34, "_Z19TxdParentDestructorPvii") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 34);
+}
+DT_TEST(wave15, rw15_txd_35, "_Z14TxdStoreLoadCBPKcS0_") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 35);
+}
+DT_TEST(wave15, rw15_txd_36, "_Z22WriteVideoCardCapsFilev") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 36);
+}
+DT_TEST(wave15, rw15_txd_37, "_Z14destroyTextureP9RwTexturePv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 37);
+}
+DT_TEST(wave15, rw15_txd_38, "_ZN9CTxdStore12GameShutdownEv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 38);
+}
+DT_TEST(wave15, rw15_txd_39, "_ZN9CTxdStore8ShutdownEv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 39);
+}
+DT_TEST(wave15, rw15_txd_40, "_Z24ConvertingTexturesScreenjjPKc") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 40);
+}
+DT_TEST(wave15, rw15_txd_41, "_Z26CreateTxdImageForVideoCardv") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 41);
+}
+DT_TEST(wave15, rw15_txd_42, "_Z21DealWithTxdWriteErrorjjPKc") {
+    runEntryCase(c, kEntries_txd, 43, kTxd, 42);
+}
+DT_TEST(wave15, rw15_world_00, "_Z19RpWorldPluginAttachv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 0);
+}
+DT_TEST(wave15, rw15_world_01, "_Z18_rpBinaryWorldOpenPvii") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 1);
+}
+DT_TEST(wave15, rw15_world_02, "_Z23RpMeshGetTriStripMethodPPFP12RpMeshHeaderP11RpBuildMeshPvEPS3_") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 2);
+}
+DT_TEST(wave15, rw15_world_03, "_Z20RpWorldStreamGetSizePK7RpWorld") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 3);
+}
+DT_TEST(wave15, rw15_world_04, "_Z23RpMeshSetTriStripMethodPFP12RpMeshHeaderP11RpBuildMeshPvES3_") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 4);
+}
+DT_TEST(wave15, rw15_world_05, "_Z16RpAtomicInstanceP8RpAtomic") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 5);
+}
+DT_TEST(wave15, rw15_world_06, "_Z47RpBuildMeshGenerateDefaultIgnoreWindingTriStripP11RpBuildMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 6);
+}
+DT_TEST(wave15, rw15_world_07, "_Z34RpBuildMeshGenerateDefaultTriStripP11RpBuildMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 7);
+}
+DT_TEST(wave15, rw15_world_08, "_Z50RpBuildMeshGenerateExhaustiveIgnoreWindingTriStripP11RpBuildMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 8);
+}
+DT_TEST(wave15, rw15_world_09, "_Z37RpBuildMeshGenerateExhaustiveTriStripP11RpBuildMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 9);
+}
+DT_TEST(wave15, rw15_world_10, "_Z50RpBuildMeshGeneratePreprocessIgnoreWindingTriStripP11RpBuildMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 10);
+}
+DT_TEST(wave15, rw15_world_11, "_Z37RpBuildMeshGeneratePreprocessTriStripP11RpBuildMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 11);
+}
+DT_TEST(wave15, rw15_world_12, "_Z27RpBuildMeshGenerateTriStripP11RpBuildMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 12);
+}
+DT_TEST(wave15, rw15_world_13, "_Z34RpBuildMeshGenerateTrivialTriStripP11RpBuildMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 13);
+}
+DT_TEST(wave15, rw15_world_14, "_Z21RpTriStripDefaultCostP17RpTriStripPolygonjPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 14);
+}
+DT_TEST(wave15, rw15_world_15, "_Z28RpTriStripPolygonFollowStripP17RpTriStripPolygonS0_") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 15);
+}
+DT_TEST(wave15, rw15_world_16, "_Z17RpWorldStreamReadP8RwStream") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 16);
+}
+DT_TEST(wave15, rw15_world_17, "_Z18RpWorldStreamWritePK7RpWorldP8RwStream") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 17);
+}
+DT_TEST(wave15, rw15_world_18, "_Z29RwCameraForAllClumpsInFrustumP8RwCameraPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 18);
+}
+DT_TEST(wave15, rw15_world_19, "_Z32RwCameraForAllClumpsNotInFrustumP8RwCameraiPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 19);
+}
+DT_TEST(wave15, rw15_world_20, "_Z30RwCameraForAllSectorsInFrustumP8RwCameraPFP13RpWorldSectorS2_PvES3_") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 20);
+}
+DT_TEST(wave15, rw15_world_21, "_Z15_rpMeshOptimiseP11RpBuildMeshj") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 21);
+}
+DT_TEST(wave15, rw15_world_22, "_Z27_rpPlaneSectorChunkInfoReadP8RwStreamP22RpPlaneSectorChunkInfoPi") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 22);
+}
+DT_TEST(wave15, rw15_world_23, "_Z17_rpReadSectRightsP8RwStreamiPvii") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 23);
+}
+DT_TEST(wave15, rw15_world_24, "_Z18_rpReadWorldRightsP8RwStreamiPvii") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 24);
+}
+DT_TEST(wave15, rw15_world_25, "_Z17_rpSizeSectRightsPKvii") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 25);
+}
+DT_TEST(wave15, rw15_world_26, "_Z18_rpSizeWorldRightsPKvii") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 26);
+}
+DT_TEST(wave15, rw15_world_27, "_Z22_rpTriListMeshGenerateP11RpBuildMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 27);
+}
+DT_TEST(wave15, rw15_world_28, "_Z21_rpWorldChunkInfoReadP8RwStreamP16RpWorldChunkInfoPi") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 28);
+}
+DT_TEST(wave15, rw15_world_29, "_Z27_rpWorldSectorChunkInfoReadP8RwStreamP22RpWorldChunkInfoSectorPi") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 29);
+}
+DT_TEST(wave15, rw15_world_30, "_Z18_rpWriteSectRightsP8RwStreamiPKvii") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 30);
+}
+DT_TEST(wave15, rw15_world_31, "_Z19_rpWriteWorldRightsP8RwStreamiPKvii") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 31);
+}
+DT_TEST(wave15, rw15_world_32, "_Z19RpTriStripMeshQuickP14RpTriStripMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 32);
+}
+DT_TEST(wave15, rw15_world_33, "_Z20RpTriStripMeshTunnelP14RpTriStripMeshPv") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 33);
+}
+DT_TEST(wave15, rw15_world_34, "_Z27AtomicDefaultRenderCallBackP8RpAtomic") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 34);
+}
+DT_TEST(wave15, rw15_world_35, "_Z13RpClumpRenderP7RpClump") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 35);
+}
+DT_TEST(wave15, rw15_world_36, "_Z13RpWorldRenderP7RpWorld") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 36);
+}
+DT_TEST(wave15, rw15_world_37, "_Z19_rpBinaryWorldClosePvii") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 37);
+}
+DT_TEST(wave15, rw15_world_38, "_Z18_rpLightTieDestroyP10RpLightTie") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 38);
+}
+DT_TEST(wave15, rw15_world_39, "_Z13_rpTieDestroyP5RpTie") {
+    runEntryCase(c, kEntries_world, 40, kWorld, 39);
 }

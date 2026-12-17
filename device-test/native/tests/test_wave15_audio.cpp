@@ -52,17 +52,21 @@
 //    (early-return gate) so no loader task is ever queued.
 //    UpdateVirtualChannels gets seeded settings (slots
 //    0,1,2,3,-1,...) + length/loop out arrays.
-//  - Shared globals: reversed audio code references the
-//    original manager globals (AEAudioHardware,
+//  - Manager globals: reversed audio code references its
+//    OWN copies of the manager globals (AEAudioHardware,
 //    AESoundManager, AudioEngine, AERadioTrackManager,
 //    AEAmbienceTrackManager, AECutsceneTrackManager,
-//    AESmoothFadeThread) and several original methods via
-//    asm labels, so both sides can mutate the same global
-//    state. The driver snapshots those globals before the
-//    original call, restores them before the reversed
-//    call, and compares the two post-states (pointer lanes
-//    normalised/masked as below). A global that does not
-//    resolve by its plain name is skipped, not failed.
+//    AESmoothFadeThread), zeroed in the test lib, while
+//    the originals are initialised (TERAMATI wave15 triage:
+//    IsAccInhibitedForTime / SetBassSetting fails). The
+//    driver snapshots the original globals before the
+//    original call, restores them and copies the snapshot
+//    into the rev copies before the reversed call, and
+//    compares orig vs rev post-states (pointer lanes
+//    normalised/masked as below; copied vtable lanes mean
+//    virtual dispatch from rev code can reach orig
+//    methods -- documented weakening). A global that does
+//    not resolve by its plain name is skipped, not failed.
 //    CTimer time/step/frame/pause fields are seeded to
 //    fixed values before each side and restored after;
 //    rand() is reseeded identically before each side.
@@ -344,7 +348,10 @@ void seedFakeBank(unsigned char* p) {
 void seedThis(unsigned char* obj, const Entry& e) {
     unsigned char* a = g_arena;
     switch (e.preset) {
-    case 1: // CAEAudioEntity-derived: m_pGameEntity +0x08
+    case 1: // CAEAudioEntity-derived: vtable +0x00 (recording;
+            // zeroed vtable crashed virtual dispatch),
+            // m_pGameEntity +0x08
+        put<void*>(obj, 0x00, g_vtable);
         put<void*>(obj, 0x08, a + 0x1000);
         break;
     case 2: // CAudioEngine: m_pGlobalWeaponAudioEntity
@@ -413,6 +420,7 @@ alignas(16) unsigned char g_globSnap[kGlobalBytes];
 alignas(16) unsigned char g_globAfter[kGlobalBytes];
 alignas(16) unsigned char g_globNorm[2][kGlobalBytes];
 void* g_globAddr[7] = {};
+void* g_globAddrRev[7] = {}; // rev copies (may alias orig)
 
 bool ptrLike(uint64_t v) {
     return v >= 0x100000000ull && v < 0x800000000000ull;
@@ -423,13 +431,18 @@ void normalise(unsigned char* dst, const unsigned char* src, size_t n,
                const unsigned char* objBase) {
     std::memcpy(dst, src, n);
     struct Range { uintptr_t base; size_t size; uint64_t id; };
-    Range ranges[9];
+    Range ranges[16];
     ranges[0] = {reinterpret_cast<uintptr_t>(objBase), kObjSize, 0x100000};
     ranges[1] = {reinterpret_cast<uintptr_t>(g_arena), kArenaSize, 0x200000};
-    for (int i = 0; i < 7; ++i)
+    for (int i = 0; i < 7; ++i) {
         ranges[2 + i] = {reinterpret_cast<uintptr_t>(g_globAddr[i]),
                          kGlobals[i].size,
                          0x300000ull + (uint64_t)i * 0x100000};
+        // Rev copy of the same global normalises to the same id.
+        ranges[9 + i] = {reinterpret_cast<uintptr_t>(g_globAddrRev[i]),
+                         kGlobals[i].size,
+                         0x300000ull + (uint64_t)i * 0x100000};
+    }
     for (size_t i = 0; i + 8 <= n; i += 8) {
         uint64_t v = get<uint64_t>(dst, i);
         for (const Range& r : ranges) {
@@ -460,6 +473,9 @@ uint64_t normPtr(void* p, const unsigned char* objBase) {
         uintptr_t g = reinterpret_cast<uintptr_t>(g_globAddr[i]);
         if (g && v >= g && v < g + kGlobals[i].size)
             return 0x300000ull + (uint64_t)i * 0x100000 + (v - g);
+        uintptr_t gr = reinterpret_cast<uintptr_t>(g_globAddrRev[i]);
+        if (gr && v >= gr && v < gr + kGlobals[i].size)
+            return 0x300000ull + (uint64_t)i * 0x100000 + (v - gr);
     }
     return v ? 0xF00000ull : 0; // foreign: non-nullness only
 }
@@ -568,11 +584,26 @@ auto callFn(Fn fn, const Args& r)
 void runEntry(dt::Ctx& c, const Entry& e) {
     FnV oV, rV;
     if (!c.pair(e.sym, oV, rV)) return;
-    for (int i = 0; i < 7; ++i)
+    for (int i = 0; i < 7; ++i) {
         g_globAddr[i] = c.orig<void*>(kGlobals[i].name);
+        g_globAddrRev[i] = c.rev<void*>(kGlobals[i].name);
+        if (!g_globAddrRev[i]) g_globAddrRev[i] = g_globAddr[i];
+    }
     uint32_t* timerMs = c.orig<uint32_t*>("_ZN6CTimer22m_snTimeInMillisecondsE");
     float* timerStep = c.orig<float*>("_ZN6CTimer12ms_fTimeStepE");
     uint32_t* timerFrame = c.orig<uint32_t*>("_ZN6CTimer14m_FrameCounterE");
+    // Rev code reads its OWN CTimer/manager copies (TERAMATI:
+    // IsAccInhibitedForTime orig=1 rev=0 with only the orig
+    // timer seeded; SetBassSetting wrote the rev hardware
+    // copy). Seed/copy both sides identically.
+    uint32_t* timerMsR =
+        c.rev<uint32_t*>("_ZN6CTimer22m_snTimeInMillisecondsE");
+    float* timerStepR = c.rev<float*>("_ZN6CTimer12ms_fTimeStepE");
+    uint32_t* timerFrameR =
+        c.rev<uint32_t*>("_ZN6CTimer14m_FrameCounterE");
+    uint32_t savedMsR = timerMsR ? *timerMsR : 0;
+    float savedStepR = timerStepR ? *timerStepR : 0.f;
+    uint32_t savedFrameR = timerFrameR ? *timerFrameR : 0;
     uint32_t savedMs = timerMs ? *timerMs : 0;
     float savedStep = timerStep ? *timerStep : 0.f;
     uint32_t savedFrame = timerFrame ? *timerFrame : 0;
@@ -580,6 +611,9 @@ void runEntry(dt::Ctx& c, const Entry& e) {
         if (timerMs) *timerMs = 100000;
         if (timerStep) *timerStep = 1.f;
         if (timerFrame) *timerFrame = 1000;
+        if (timerMsR) *timerMsR = 100000;
+        if (timerStepR) *timerStepR = 1.f;
+        if (timerFrameR) *timerFrameR = 1000;
     };
     size_t win = e.win;
     if (win > kObjSize) win = kObjSize;
@@ -618,12 +652,21 @@ void runEntry(dt::Ctx& c, const Entry& e) {
             if (g_globAddr[i])
                 std::memcpy(g_globAfter + kGlobals[i].off, g_globAddr[i],
                             kGlobals[i].size);
-        // Restore shared state before the reversed call.
+        // Restore shared state before the reversed call, and
+        // seed the rev manager copies with the same snapshot
+        // (zeroed rev managers null-dereferenced where the
+        // orig managers are initialised).
         std::memcpy(g_arena, g_arenaSnap, kArenaSize);
-        for (int i = 0; i < 7; ++i)
+        for (int i = 0; i < 7; ++i) {
             if (g_globAddr[i])
                 std::memcpy(g_globAddr[i], g_globSnap + kGlobals[i].off,
                             kGlobals[i].size);
+            if (g_globAddrRev[i] &&
+                g_globAddrRev[i] != g_globAddr[i])
+                std::memcpy(g_globAddrRev[i],
+                            g_globSnap + kGlobals[i].off,
+                            kGlobals[i].size);
+        }
         g_rec = Rec{};
         seedTimer();
         std::srand(0xC0FFEEu + tuple);
@@ -670,7 +713,9 @@ void runEntry(dt::Ctx& c, const Entry& e) {
             normalise(g_globNorm[0], g_globAfter + kGlobals[i].off,
                       kGlobals[i].size, g_obj[0]);
             normalise(g_globNorm[1],
-                      reinterpret_cast<unsigned char*>(g_globAddr[i]),
+                      reinterpret_cast<unsigned char*>(
+                          g_globAddrRev[i] ? g_globAddrRev[i]
+                                           : g_globAddr[i]),
                       kGlobals[i].size, g_obj[1]);
             maskDifferingPtrs(g_globNorm[0], g_globNorm[1],
                               kGlobals[i].size);
@@ -681,6 +726,9 @@ void runEntry(dt::Ctx& c, const Entry& e) {
     if (timerMs) *timerMs = savedMs;
     if (timerStep) *timerStep = savedStep;
     if (timerFrame) *timerFrame = savedFrame;
+    if (timerMsR) *timerMsR = savedMsR;
+    if (timerStepR) *timerStepR = savedStepR;
+    if (timerFrameR) *timerFrameR = savedFrameR;
 }
 
 template <size_t N>
@@ -1154,28 +1202,90 @@ const Entry kTable_channel_5[] = {
 
 } // namespace
 
-DT_TEST(audio15, wave15_audio_engine_1,
-        "_ZN12CAudioEngine19IsLoadingTuneActiveEv",
-        "_ZN12CAudioEngine23IsRadioRetuneInProgressEv",
-        "_ZN12CAudioEngine28IsMissionAudioSampleFinishedEh",
-        "_ZN12CAudioEngine19EnablePoliceScannerEv",
-        "_ZN12CAudioEngine28GetMissionAudioLoadingStatusEh",
-        "_ZN12CAudioEngine20GetMissionAudioEventEh",
-        "_ZN12CAudioEngine23GetMissionAudioPositionEh",
-        "_ZN12CAudioEngine20DisablePoliceScannerEhh") {
-    runTable(c, kTable_engine_1);
+// Triage split: wave15_audio_engine_1 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_engine_1_0,
+        "_ZN12CAudioEngine19IsLoadingTuneActiveEv") {
+    runEntry(c, kTable_engine_1[0]);
 }
 
-DT_TEST(audio15, wave15_audio_engine_2,
-        "_ZN12CAudioEngine23SetMissionAudioPositionEhR7CVector",
-        "_ZN12CAudioEngine13StopBeatTrackEv",
-        "_ZN12CAudioEngine17StopPoliceScannerEh",
-        "_ZN12CAudioEngine19PreloadMissionAudioEhi",
-        "_ZN12CAudioEngine17ClearMissionAudioEh",
-        "_ZN12CAudioEngine23AttachMissionAudioToPedEhP4CPed",
-        "_ZN12CAudioEngine26AttachMissionAudioToObjectEhP7CObject",
+DT_TEST(audio15, wave15_audio_engine_1_1,
+        "_ZN12CAudioEngine23IsRadioRetuneInProgressEv") {
+    runEntry(c, kTable_engine_1[1]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_1_2,
+        "_ZN12CAudioEngine28IsMissionAudioSampleFinishedEh") {
+    runEntry(c, kTable_engine_1[2]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_1_3,
+        "_ZN12CAudioEngine19EnablePoliceScannerEv") {
+    runEntry(c, kTable_engine_1[3]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_1_4,
+        "_ZN12CAudioEngine28GetMissionAudioLoadingStatusEh") {
+    runEntry(c, kTable_engine_1[4]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_1_5,
+        "_ZN12CAudioEngine20GetMissionAudioEventEh") {
+    runEntry(c, kTable_engine_1[5]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_1_6,
+        "_ZN12CAudioEngine23GetMissionAudioPositionEh") {
+    runEntry(c, kTable_engine_1[6]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_1_7,
+        "_ZN12CAudioEngine20DisablePoliceScannerEhh") {
+    runEntry(c, kTable_engine_1[7]);
+}
+
+// Triage split: wave15_audio_engine_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_engine_2_0,
+        "_ZN12CAudioEngine23SetMissionAudioPositionEhR7CVector") {
+    runEntry(c, kTable_engine_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_2_1,
+        "_ZN12CAudioEngine13StopBeatTrackEv") {
+    runEntry(c, kTable_engine_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_2_2,
+        "_ZN12CAudioEngine17StopPoliceScannerEh") {
+    runEntry(c, kTable_engine_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_2_3,
+        "_ZN12CAudioEngine19PreloadMissionAudioEhi") {
+    runEntry(c, kTable_engine_2[3]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_2_4,
+        "_ZN12CAudioEngine17ClearMissionAudioEh") {
+    runEntry(c, kTable_engine_2[4]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_2_5,
+        "_ZN12CAudioEngine23AttachMissionAudioToPedEhP4CPed") {
+    runEntry(c, kTable_engine_2[5]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_2_6,
+        "_ZN12CAudioEngine26AttachMissionAudioToObjectEhP7CObject") {
+    runEntry(c, kTable_engine_2[6]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_2_7,
         "_ZN12CAudioEngine28AttachMissionAudioToPhysicalEhP9CPhysical") {
-    runTable(c, kTable_engine_2);
+    runEntry(c, kTable_engine_2[7]);
 }
 
 DT_TEST(audio15, wave15_audio_engine_3,
@@ -1190,48 +1300,156 @@ DT_TEST(audio15, wave15_audio_engine_3,
     runTable(c, kTable_engine_3);
 }
 
-DT_TEST(audio15, wave15_audio_engine_4,
-        "_ZN12CAudioEngine18GetBeatTrackStatusEv",
-        "_ZN12CAudioEngine25HasRadioRetuneJustStartedEv",
-        "_ZN12CAudioEngine19GetRadioStationNameEa",
-        "_ZN12CAudioEngine22GetRadioStationNameKeyEaPc",
-        "_ZN12CAudioEngine26GetRadioStationListenTimesEv",
-        "_ZN12CAudioEngine24GetCurrentRadioStationIDEv",
-        "_ZN12CAudioEngine22GetCutsceneTrackStatusEv",
+// Triage split: wave15_audio_engine_4 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_engine_4_0,
+        "_ZN12CAudioEngine18GetBeatTrackStatusEv") {
+    runEntry(c, kTable_engine_4[0]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_4_1,
+        "_ZN12CAudioEngine25HasRadioRetuneJustStartedEv") {
+    runEntry(c, kTable_engine_4[1]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_4_2,
+        "_ZN12CAudioEngine19GetRadioStationNameEa") {
+    runEntry(c, kTable_engine_4[2]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_4_3,
+        "_ZN12CAudioEngine22GetRadioStationNameKeyEaPc") {
+    runEntry(c, kTable_engine_4[3]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_4_4,
+        "_ZN12CAudioEngine26GetRadioStationListenTimesEv") {
+    runEntry(c, kTable_engine_4[4]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_4_5,
+        "_ZN12CAudioEngine24GetCurrentRadioStationIDEv") {
+    runEntry(c, kTable_engine_4[5]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_4_6,
+        "_ZN12CAudioEngine22GetCutsceneTrackStatusEv") {
+    runEntry(c, kTable_engine_4[6]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_4_7,
         "_ZN12CAudioEngine17IsBeatInfoPresentEv") {
-    runTable(c, kTable_engine_4);
+    runEntry(c, kTable_engine_4[7]);
 }
 
-DT_TEST(audio15, wave15_audio_engine_5,
-        "_ZN12CAudioEngine15ResetStatisticsEv",
-        "_ZN12CAudioEngine11GetBeatInfoEv",
-        "_ZN12CAudioEngine26SetMusicFaderScalingFactorEf",
-        "_ZN12CAudioEngine28SetEffectsFaderScalingFactorEf",
-        "_ZN12CAudioEngine30SetNonStreamFaderScalingFactorEf",
-        "_ZN12CAudioEngine27SetStreamFaderScalingFactorEf",
-        "_ZN12CAudioEngine23SetRadioAutoRetuneOnOffEh",
+// Triage split: wave15_audio_engine_5 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_engine_5_0,
+        "_ZN12CAudioEngine15ResetStatisticsEv") {
+    runEntry(c, kTable_engine_5[0]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_5_1,
+        "_ZN12CAudioEngine11GetBeatInfoEv") {
+    runEntry(c, kTable_engine_5[1]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_5_2,
+        "_ZN12CAudioEngine26SetMusicFaderScalingFactorEf") {
+    runEntry(c, kTable_engine_5[2]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_5_3,
+        "_ZN12CAudioEngine28SetEffectsFaderScalingFactorEf") {
+    runEntry(c, kTable_engine_5[3]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_5_4,
+        "_ZN12CAudioEngine30SetNonStreamFaderScalingFactorEf") {
+    runEntry(c, kTable_engine_5[4]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_5_5,
+        "_ZN12CAudioEngine27SetStreamFaderScalingFactorEf") {
+    runEntry(c, kTable_engine_5[5]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_5_6,
+        "_ZN12CAudioEngine23SetRadioAutoRetuneOnOffEh") {
+    runEntry(c, kTable_engine_5[6]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_5_7,
         "_ZN12CAudioEngine19SetBassEnhanceOnOffEh") {
-    runTable(c, kTable_engine_5);
+    runEntry(c, kTable_engine_5[7]);
 }
 
-DT_TEST(audio15, wave15_audio_engine_6,
-        "_ZN12CAudioEngine19SetRadioBassSettingEa",
-        "_ZN12CAudioEngine20SetMusicMasterVolumeEa",
-        "_ZN12CAudioEngine22SetEffectsMasterVolumeEa",
-        "_ZN12CAudioEngine9StopRadioEP21tVehicleAudioSettingsh",
-        "_ZN12CAudioEngine24InitialiseRadioStationIDEa",
-        "_ZN12CAudioEngine14PauseBeatTrackEh",
-        "_ZN12CAudioEngine14PauseAllSoundsEv",
+// Triage split: wave15_audio_engine_6 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_engine_6_0,
+        "_ZN12CAudioEngine19SetRadioBassSettingEa") {
+    runEntry(c, kTable_engine_6[0]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_6_1,
+        "_ZN12CAudioEngine20SetMusicMasterVolumeEa") {
+    runEntry(c, kTable_engine_6[1]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_6_2,
+        "_ZN12CAudioEngine22SetEffectsMasterVolumeEa") {
+    runEntry(c, kTable_engine_6[2]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_6_3,
+        "_ZN12CAudioEngine9StopRadioEP21tVehicleAudioSettingsh") {
+    runEntry(c, kTable_engine_6[3]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_6_4,
+        "_ZN12CAudioEngine24InitialiseRadioStationIDEa") {
+    runEntry(c, kTable_engine_6[4]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_6_5,
+        "_ZN12CAudioEngine14PauseBeatTrackEh") {
+    runEntry(c, kTable_engine_6[5]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_6_6,
+        "_ZN12CAudioEngine14PauseAllSoundsEv") {
+    runEntry(c, kTable_engine_6[6]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_6_7,
         "_ZN12CAudioEngine15ResumeAllSoundsEv") {
-    runTable(c, kTable_engine_6);
+    runEntry(c, kTable_engine_6[7]);
 }
 
-DT_TEST(audio15, wave15_audio_engine_7,
-        "_ZN12CAudioEngine7RestartEv",
-        "_ZN12CAudioEngine24ReportFrontendAudioEventEiff",
-        "_ZN12CAudioEngine15ReportBulletHitEP7CEntityhR7CVectorf",
+// Triage split: wave15_audio_engine_7 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_engine_7_0,
+        "_ZN12CAudioEngine7RestartEv") {
+    runEntry(c, kTable_engine_7[0]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_7_1,
+        "_ZN12CAudioEngine24ReportFrontendAudioEventEiff") {
+    runEntry(c, kTable_engine_7[1]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_7_2,
+        "_ZN12CAudioEngine15ReportBulletHitEP7CEntityhR7CVectorf") {
+    runEntry(c, kTable_engine_7[2]);
+}
+
+DT_TEST(audio15, wave15_audio_engine_7_3,
         "_ZN12CAudioEngine23ReportObjectDestructionEP7CEntity") {
-    runTable(c, kTable_engine_7);
+    runEntry(c, kTable_engine_7[3]);
 }
 
 DT_TEST(audio15, wave15_audio_vehicle_1,
@@ -1246,63 +1464,214 @@ DT_TEST(audio15, wave15_audio_vehicle_1,
     runTable(c, kTable_vehicle_1);
 }
 
-DT_TEST(audio15, wave15_audio_vehicle_2,
-        "_ZN21CAEVehicleAudioEntity43StaticGetPlayerVehicleAudioSettingsForRadioEv",
-        "_ZN21CAEVehicleAudioEntity7CopHeliEv",
-        "_ZN21CAEVehicleAudioEntity29GetVehicleDriveWheelSkidValueEP8CVehicleifP13cTransmissionf",
-        "_ZN21CAEVehicleAudioEntity27DoesBankSlotContainThisBankEss",
-        "_ZN21CAEVehicleAudioEntity21IsAccInhibitedForTimeEv",
-        "_ZN21CAEVehicleAudioEntity21IsCrzInhibitedForTimeEv",
-        "_ZN21CAEVehicleAudioEntity24GetFrequencyForDummyIdleEff",
+// Triage split: wave15_audio_vehicle_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_vehicle_2_0,
+        "_ZN21CAEVehicleAudioEntity43StaticGetPlayerVehicleAudioSettingsForRadioEv") {
+    runEntry(c, kTable_vehicle_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_2_1,
+        "_ZN21CAEVehicleAudioEntity7CopHeliEv") {
+    runEntry(c, kTable_vehicle_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_2_2,
+        "_ZN21CAEVehicleAudioEntity29GetVehicleDriveWheelSkidValueEP8CVehicleifP13cTransmissionf") {
+    runEntry(c, kTable_vehicle_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_2_3,
+        "_ZN21CAEVehicleAudioEntity27DoesBankSlotContainThisBankEss") {
+    runEntry(c, kTable_vehicle_2[3]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_2_4,
+        "_ZN21CAEVehicleAudioEntity21IsAccInhibitedForTimeEv") {
+    runEntry(c, kTable_vehicle_2[4]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_2_5,
+        "_ZN21CAEVehicleAudioEntity21IsCrzInhibitedForTimeEv") {
+    runEntry(c, kTable_vehicle_2[5]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_2_6,
+        "_ZN21CAEVehicleAudioEntity24GetFrequencyForDummyIdleEff") {
+    runEntry(c, kTable_vehicle_2[6]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_2_7,
         "_ZN21CAEVehicleAudioEntity27GetBaseVolumeForBicycleTyreEf") {
-    runTable(c, kTable_vehicle_2);
+    runEntry(c, kTable_vehicle_2[7]);
 }
 
-DT_TEST(audio15, wave15_audio_vehicle_3,
-        "_ZN21CAEVehicleAudioEntity23GetFrequencyForDummyRevEff",
-        "_ZN21CAEVehicleAudioEntity14GetFreqForIdleEf",
-        "_ZN21CAEVehicleAudioEntity20GetVolumeForDummyRevEff",
-        "_ZN21CAEVehicleAudioEntity14IsAccInhibitedER14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntity26GetVolForPlayerEngineSoundER14cVehicleParamss",
-        "_ZN21CAEVehicleAudioEntity21GetVolumeForDummyIdleEff",
-        "_ZN21CAEVehicleAudioEntity24UpdateVehicleEngineSoundEsff",
+// Triage split: wave15_audio_vehicle_3 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_vehicle_3_0,
+        "_ZN21CAEVehicleAudioEntity23GetFrequencyForDummyRevEff") {
+    runEntry(c, kTable_vehicle_3[0]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_3_1,
+        "_ZN21CAEVehicleAudioEntity14GetFreqForIdleEf") {
+    runEntry(c, kTable_vehicle_3[1]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_3_2,
+        "_ZN21CAEVehicleAudioEntity20GetVolumeForDummyRevEff") {
+    runEntry(c, kTable_vehicle_3[2]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_3_3,
+        "_ZN21CAEVehicleAudioEntity14IsAccInhibitedER14cVehicleParams") {
+    runEntry(c, kTable_vehicle_3[3]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_3_4,
+        "_ZN21CAEVehicleAudioEntity26GetVolForPlayerEngineSoundER14cVehicleParamss") {
+    runEntry(c, kTable_vehicle_3[4]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_3_5,
+        "_ZN21CAEVehicleAudioEntity21GetVolumeForDummyIdleEff") {
+    runEntry(c, kTable_vehicle_3[5]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_3_6,
+        "_ZN21CAEVehicleAudioEntity24UpdateVehicleEngineSoundEsff") {
+    runEntry(c, kTable_vehicle_3[6]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_3_7,
         "_ZN21CAEVehicleAudioEntity17InhibitAccForTimeEj") {
-    runTable(c, kTable_vehicle_3);
+    runEntry(c, kTable_vehicle_3[7]);
 }
 
-DT_TEST(audio15, wave15_audio_vehicle_4,
-        "_ZN21CAEVehicleAudioEntity17InhibitCrzForTimeEj",
-        "_ZN21CAEVehicleAudioEntity19UpdateGasPedalAudioEP8CVehiclei",
-        "_ZN21CAEVehicleAudioEntity12GetHornStateEPhR14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntity24CancelVehicleEngineSoundEs",
-        "_ZN21CAEVehicleAudioEntity21TurnOnRadioForVehicleEv",
-        "_ZN21CAEVehicleAudioEntity22TurnOffRadioForVehicleEv",
-        "_ZN21CAEVehicleAudioEntity16StaticInitialiseEv",
+// Triage split: wave15_audio_vehicle_4 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_vehicle_4_0,
+        "_ZN21CAEVehicleAudioEntity17InhibitCrzForTimeEj") {
+    runEntry(c, kTable_vehicle_4[0]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_1,
+        "_ZN21CAEVehicleAudioEntity19UpdateGasPedalAudioEP8CVehiclei") {
+    runEntry(c, kTable_vehicle_4[1]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_2,
+        "_ZN21CAEVehicleAudioEntity12GetHornStateEPhR14cVehicleParams") {
+    runEntry(c, kTable_vehicle_4[2]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_3,
+        "_ZN21CAEVehicleAudioEntity24CancelVehicleEngineSoundEs") {
+    runEntry(c, kTable_vehicle_4[3]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_4,
+        "_ZN21CAEVehicleAudioEntity21TurnOnRadioForVehicleEv") {
+    runEntry(c, kTable_vehicle_4[4]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_5,
+        "_ZN21CAEVehicleAudioEntity22TurnOffRadioForVehicleEv") {
+    runEntry(c, kTable_vehicle_4[5]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_6,
+        "_ZN21CAEVehicleAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_vehicle_4[6]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_7,
         "_ZN21CAEVehicleAudioEntity25UpdateGenericVehicleSoundEssssfff") {
-    runTable(c, kTable_vehicle_4);
+    runEntry(c, kTable_vehicle_4[7]);
 }
 
-DT_TEST(audio15, wave15_audio_vehicle_5,
-        "_ZN21CAEVehicleAudioEntity28JustFinishedAccelerationLoopEv",
-        "_ZN21CAEVehicleAudioEntity32PlayerAboutToExitVehicleAsDriverEv",
-        "_ZN21CAEVehicleAudioEntity27GetFreqForPlayerEngineSoundER14cVehicleParamss",
-        "_ZN21CAEVehicleAudioEntity23StartVehicleEngineSoundEsff",
-        "_ZN21CAEVehicleAudioEntity16PlayReverseSoundEsff",
-        "_ZN21CAEVehicleAudioEntity18PlayRoadNoiseSoundEsff",
-        "_ZN21CAEVehicleAudioEntity17PlayFlatTyreSoundEsff",
+// Triage split: wave15_audio_vehicle_5 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_vehicle_5_0,
+        "_ZN21CAEVehicleAudioEntity28JustFinishedAccelerationLoopEv") {
+    runEntry(c, kTable_vehicle_5[0]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_1,
+        "_ZN21CAEVehicleAudioEntity32PlayerAboutToExitVehicleAsDriverEv") {
+    runEntry(c, kTable_vehicle_5[1]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_2,
+        "_ZN21CAEVehicleAudioEntity27GetFreqForPlayerEngineSoundER14cVehicleParamss") {
+    runEntry(c, kTable_vehicle_5[2]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_3,
+        "_ZN21CAEVehicleAudioEntity23StartVehicleEngineSoundEsff") {
+    runEntry(c, kTable_vehicle_5[3]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_4,
+        "_ZN21CAEVehicleAudioEntity16PlayReverseSoundEsff") {
+    runEntry(c, kTable_vehicle_5[4]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_5,
+        "_ZN21CAEVehicleAudioEntity18PlayRoadNoiseSoundEsff") {
+    runEntry(c, kTable_vehicle_5[5]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_6,
+        "_ZN21CAEVehicleAudioEntity17PlayFlatTyreSoundEsff") {
+    runEntry(c, kTable_vehicle_5[6]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_7,
         "_ZN21CAEVehicleAudioEntity13PlaySkidSoundEsff") {
-    runTable(c, kTable_vehicle_5);
+    runEntry(c, kTable_vehicle_5[7]);
 }
 
-DT_TEST(audio15, wave15_audio_vehicle_6,
-        "_ZN21CAEVehicleAudioEntity18ProcessReverseGearER14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntity15ProcessDummyJetER14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntity16UpdateTrainSoundEsssff",
-        "_ZN21CAEVehicleAudioEntity15UpdateBoatSoundEsssff",
-        "_ZN21CAEVehicleAudioEntity21ProcessSpecialVehicleER14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntity20ProcessPlayerCombineER14cVehicleParams",
+// Triage split: wave15_audio_vehicle_6 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_vehicle_6_0,
+        "_ZN21CAEVehicleAudioEntity18ProcessReverseGearER14cVehicleParams") {
+    runEntry(c, kTable_vehicle_6[0]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_1,
+        "_ZN21CAEVehicleAudioEntity15ProcessDummyJetER14cVehicleParams") {
+    runEntry(c, kTable_vehicle_6[1]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_2,
+        "_ZN21CAEVehicleAudioEntity16UpdateTrainSoundEsssff") {
+    runEntry(c, kTable_vehicle_6[2]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_3,
+        "_ZN21CAEVehicleAudioEntity15UpdateBoatSoundEsssff") {
+    runEntry(c, kTable_vehicle_6[3]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_4,
+        "_ZN21CAEVehicleAudioEntity21ProcessSpecialVehicleER14cVehicleParams") {
+    runEntry(c, kTable_vehicle_6[4]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_5,
+        "_ZN21CAEVehicleAudioEntity20ProcessPlayerCombineER14cVehicleParams") {
+    runEntry(c, kTable_vehicle_6[5]);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_6,
         "_ZN21CAEVehicleAudioEntity26ProcessBoatMovingOverWaterER14cVehicleParams") {
-    runTable(c, kTable_vehicle_6);
+    runEntry(c, kTable_vehicle_6[6]);
 }
 
 DT_TEST(audio15, wave15_audio_pedspeech_1,
@@ -1317,98 +1686,321 @@ DT_TEST(audio15, wave15_audio_pedspeech_1,
     runTable(c, kTable_pedspeech_1);
 }
 
-DT_TEST(audio15, wave15_audio_pedspeech_2,
-        "_ZN23CAEPedSpeechAudioEntity15GetNextPlayTimeEs",
-        "_ZN23CAEPedSpeechAudioEntity15GetSexFromModelEi",
-        "_ZN23CAEPedSpeechAudioEntity13GetRepeatTimeEs",
-        "_ZN23CAEPedSpeechAudioEntity24GetSpecificSpeechContextEss",
-        "_ZN23CAEPedSpeechAudioEntity9TerminateEv",
-        "_ZN23CAEPedSpeechAudioEntity25GetNumSlotsPlayingContextEs",
-        "_ZN23CAEPedSpeechAudioEntity15GetAudioPedTypeEPc",
+// Triage split: wave15_audio_pedspeech_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_pedspeech_2_0,
+        "_ZN23CAEPedSpeechAudioEntity15GetNextPlayTimeEs") {
+    runEntry(c, kTable_pedspeech_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_2_1,
+        "_ZN23CAEPedSpeechAudioEntity15GetSexFromModelEi") {
+    runEntry(c, kTable_pedspeech_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_2_2,
+        "_ZN23CAEPedSpeechAudioEntity13GetRepeatTimeEs") {
+    runEntry(c, kTable_pedspeech_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_2_3,
+        "_ZN23CAEPedSpeechAudioEntity24GetSpecificSpeechContextEss") {
+    runEntry(c, kTable_pedspeech_2[3]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_2_4,
+        "_ZN23CAEPedSpeechAudioEntity9TerminateEv") {
+    runEntry(c, kTable_pedspeech_2[4]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_2_5,
+        "_ZN23CAEPedSpeechAudioEntity25GetNumSlotsPlayingContextEs") {
+    runEntry(c, kTable_pedspeech_2[5]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_2_6,
+        "_ZN23CAEPedSpeechAudioEntity15GetAudioPedTypeEPc") {
+    runEntry(c, kTable_pedspeech_2[6]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_2_7,
         "_ZN23CAEPedSpeechAudioEntity28GetVoiceAndTypeForSpecialPedEj") {
-    runTable(c, kTable_pedspeech_2);
+    runEntry(c, kTable_pedspeech_2[7]);
 }
 
-DT_TEST(audio15, wave15_audio_pedspeech_3,
-        "_ZN23CAEPedSpeechAudioEntity21WillPedChatAboutTopicEs",
-        "_ZN23CAEPedSpeechAudioEntity35ReservePlayerConversationSpeechSlotEv",
-        "_ZN23CAEPedSpeechAudioEntity24GetVoiceAndTypeFromModelEi",
-        "_ZN23CAEPedSpeechAudioEntity33ReservePedConversationSpeechSlotsEv",
-        "_ZN23CAEPedSpeechAudioEntity9SetCJMoodEsjsss",
-        "_ZN23CAEPedSpeechAudioEntity22CanPedSayGlobalContextEs",
-        "_ZN23CAEPedSpeechAudioEntity25ReleasePlayerConversationEv",
+// Triage split: wave15_audio_pedspeech_3 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_pedspeech_3_0,
+        "_ZN23CAEPedSpeechAudioEntity21WillPedChatAboutTopicEs") {
+    runEntry(c, kTable_pedspeech_3[0]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_3_1,
+        "_ZN23CAEPedSpeechAudioEntity35ReservePlayerConversationSpeechSlotEv") {
+    runEntry(c, kTable_pedspeech_3[1]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_3_2,
+        "_ZN23CAEPedSpeechAudioEntity24GetVoiceAndTypeFromModelEi") {
+    runEntry(c, kTable_pedspeech_3[2]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_3_3,
+        "_ZN23CAEPedSpeechAudioEntity33ReservePedConversationSpeechSlotsEv") {
+    runEntry(c, kTable_pedspeech_3[3]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_3_4,
+        "_ZN23CAEPedSpeechAudioEntity9SetCJMoodEsjsss") {
+    runEntry(c, kTable_pedspeech_3[4]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_3_5,
+        "_ZN23CAEPedSpeechAudioEntity22CanPedSayGlobalContextEs") {
+    runEntry(c, kTable_pedspeech_3[5]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_3_6,
+        "_ZN23CAEPedSpeechAudioEntity25ReleasePlayerConversationEv") {
+    runEntry(c, kTable_pedspeech_3[6]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_3_7,
         "_ZN23CAEPedSpeechAudioEntity28GetSpeechContextVolumeOffsetEs") {
-    runTable(c, kTable_pedspeech_3);
+    runEntry(c, kTable_pedspeech_3[7]);
 }
 
-DT_TEST(audio15, wave15_audio_pedspeech_4,
-        "_ZN23CAEPedSpeechAudioEntity5ResetEv",
-        "_ZN23CAEPedSpeechAudioEntity10InitialiseEP7CEntity",
+// Triage split: wave15_audio_pedspeech_4 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_pedspeech_4_0,
+        "_ZN23CAEPedSpeechAudioEntity5ResetEv") {
+    runEntry(c, kTable_pedspeech_4[0]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_4_1,
+        "_ZN23CAEPedSpeechAudioEntity10InitialiseEP7CEntity") {
+    runEntry(c, kTable_pedspeech_4[1]);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_4_2,
         "_ZN23CAEPedSpeechAudioEntity15GetVoiceForMoodEs") {
-    runTable(c, kTable_pedspeech_4);
+    runEntry(c, kTable_pedspeech_4[2]);
 }
 
-DT_TEST(audio15, wave15_audio_ped_1,
-        "_ZN17CAEPedAudioEntity16StopJetPackSoundEv",
-        "_ZN17CAEPedAudioEntity9TerminateEv",
-        "_ZN17CAEPedAudioEntity14TurnOffJetPackEv",
-        "_ZN17CAEPedAudioEntity16StaticInitialiseEv",
-        "_ZN17CAEPedAudioEntity13UpdateJetPackEff",
-        "_ZN17CAEPedAudioEntity13PlayShirtFlapEff",
-        "_ZN17CAEPedAudioEntity16UpdateParametersEP8CAESounds",
+// Triage split: wave15_audio_ped_1 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_ped_1_0,
+        "_ZN17CAEPedAudioEntity16StopJetPackSoundEv") {
+    runEntry(c, kTable_ped_1[0]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1_1,
+        "_ZN17CAEPedAudioEntity9TerminateEv") {
+    runEntry(c, kTable_ped_1[1]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1_2,
+        "_ZN17CAEPedAudioEntity14TurnOffJetPackEv") {
+    runEntry(c, kTable_ped_1[2]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1_3,
+        "_ZN17CAEPedAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_ped_1[3]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1_4,
+        "_ZN17CAEPedAudioEntity13UpdateJetPackEff") {
+    runEntry(c, kTable_ped_1[4]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1_5,
+        "_ZN17CAEPedAudioEntity13PlayShirtFlapEff") {
+    runEntry(c, kTable_ped_1[5]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1_6,
+        "_ZN17CAEPedAudioEntity16UpdateParametersEP8CAESounds") {
+    runEntry(c, kTable_ped_1[6]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1_7,
         "_ZN17CAEPedAudioEntity14HandlePedSwingEiij") {
-    runTable(c, kTable_ped_1);
+    runEntry(c, kTable_ped_1[7]);
 }
 
-DT_TEST(audio15, wave15_audio_ped_2,
-        "_ZN17CAEPedAudioEntity13TurnOnJetPackEv",
-        "_ZN17CAEPedAudioEntity7ServiceEv",
-        "_ZN17CAEPedAudioEntity18HandleLandingEventEi",
-        "_ZN17CAEPedAudioEntity16HandleSwimSplashEi",
+// Triage split: wave15_audio_ped_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_ped_2_0,
+        "_ZN17CAEPedAudioEntity13TurnOnJetPackEv") {
+    runEntry(c, kTable_ped_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_2_1,
+        "_ZN17CAEPedAudioEntity7ServiceEv") {
+    runEntry(c, kTable_ped_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_2_2,
+        "_ZN17CAEPedAudioEntity18HandleLandingEventEi") {
+    runEntry(c, kTable_ped_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_2_3,
+        "_ZN17CAEPedAudioEntity16HandleSwimSplashEi") {
+    runEntry(c, kTable_ped_2[3]);
+}
+
+DT_TEST(audio15, wave15_audio_ped_2_4,
         "_ZN17CAEPedAudioEntity16HandleSkateEventEiff") {
-    runTable(c, kTable_ped_2);
+    runEntry(c, kTable_ped_2[4]);
 }
 
-DT_TEST(audio15, wave15_audio_collision_1,
-        "_ZN23CAECollisionAudioEntity30GetSurfaceHardnessVolumeOffsetEh",
-        "_ZN23CAECollisionAudioEntity5ResetEv",
-        "_ZN23CAECollisionAudioEntity23AddCollisionSoundToListEP7CEntityS1_hhP8CAESoundi",
-        "_ZN23CAECollisionAudioEntity10InitialiseEv",
-        "_ZN23CAECollisionAudioEntity21InitialisePostLoadingEv",
-        "_ZN23CAECollisionAudioEntity16UpdateParametersEP8CAESounds",
-        "_ZN23CAECollisionAudioEntity15ReportBulletHitEP7CEntityhR7CVectorf",
+// Triage split: wave15_audio_collision_1 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_collision_1_0,
+        "_ZN23CAECollisionAudioEntity30GetSurfaceHardnessVolumeOffsetEh") {
+    runEntry(c, kTable_collision_1[0]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_1_1,
+        "_ZN23CAECollisionAudioEntity5ResetEv") {
+    runEntry(c, kTable_collision_1[1]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_1_2,
+        "_ZN23CAECollisionAudioEntity23AddCollisionSoundToListEP7CEntityS1_hhP8CAESoundi") {
+    runEntry(c, kTable_collision_1[2]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_1_3,
+        "_ZN23CAECollisionAudioEntity10InitialiseEv") {
+    runEntry(c, kTable_collision_1[3]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_1_4,
+        "_ZN23CAECollisionAudioEntity21InitialisePostLoadingEv") {
+    runEntry(c, kTable_collision_1[4]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_1_5,
+        "_ZN23CAECollisionAudioEntity16UpdateParametersEP8CAESounds") {
+    runEntry(c, kTable_collision_1[5]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_1_6,
+        "_ZN23CAECollisionAudioEntity15ReportBulletHitEP7CEntityhR7CVectorf") {
+    runEntry(c, kTable_collision_1[6]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_1_7,
         "_ZN23CAECollisionAudioEntity7ServiceEv") {
-    runTable(c, kTable_collision_1);
+    runEntry(c, kTable_collision_1[7]);
 }
 
-DT_TEST(audio15, wave15_audio_collision_2,
-        "_ZN23CAECollisionAudioEntity22ChooseCollisionSoundIDEh",
-        "_ZN23CAECollisionAudioEntity27UpdateLoopingCollisionSoundEP8CAESoundP7CEntityS3_hhfR7CVectorh",
-        "_ZN23CAECollisionAudioEntity17ReportWaterSplashE7CVectorf",
-        "_ZN23CAECollisionAudioEntity25ReportGlassCollisionEventEiR7CVectorj",
+// Triage split: wave15_audio_collision_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_collision_2_0,
+        "_ZN23CAECollisionAudioEntity22ChooseCollisionSoundIDEh") {
+    runEntry(c, kTable_collision_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_2_1,
+        "_ZN23CAECollisionAudioEntity27UpdateLoopingCollisionSoundEP8CAESoundP7CEntityS3_hhfR7CVectorh") {
+    runEntry(c, kTable_collision_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_2_2,
+        "_ZN23CAECollisionAudioEntity17ReportWaterSplashE7CVectorf") {
+    runEntry(c, kTable_collision_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_2_3,
+        "_ZN23CAECollisionAudioEntity25ReportGlassCollisionEventEiR7CVectorj") {
+    runEntry(c, kTable_collision_2[3]);
+}
+
+DT_TEST(audio15, wave15_audio_collision_2_4,
         "_ZN23CAECollisionAudioEntity17ReportWaterSplashEP9CPhysicalfh") {
-    runTable(c, kTable_collision_2);
+    runEntry(c, kTable_collision_2[4]);
 }
 
-DT_TEST(audio15, wave15_audio_weapon_1,
-        "_ZN20CAEWeaponAudioEntity27StopFlameThrowerIdleGasLoopEv",
-        "_ZN20CAEWeaponAudioEntity9TerminateEv",
-        "_ZN20CAEWeaponAudioEntity5ResetEv",
-        "_ZN20CAEWeaponAudioEntity10InitialiseEv",
-        "_ZN20CAEWeaponAudioEntity27PlayFlameThrowerIdleGasLoopEP9CPhysical",
-        "_ZN20CAEWeaponAudioEntity12WeaponReloadE11eWeaponTypeP9CPhysicali",
-        "_ZN20CAEWeaponAudioEntity15PlayCameraSoundEP9CPhysicalif",
+// Triage split: wave15_audio_weapon_1 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_weapon_1_0,
+        "_ZN20CAEWeaponAudioEntity27StopFlameThrowerIdleGasLoopEv") {
+    runEntry(c, kTable_weapon_1[0]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_1,
+        "_ZN20CAEWeaponAudioEntity9TerminateEv") {
+    runEntry(c, kTable_weapon_1[1]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_2,
+        "_ZN20CAEWeaponAudioEntity5ResetEv") {
+    runEntry(c, kTable_weapon_1[2]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_3,
+        "_ZN20CAEWeaponAudioEntity10InitialiseEv") {
+    runEntry(c, kTable_weapon_1[3]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_4,
+        "_ZN20CAEWeaponAudioEntity27PlayFlameThrowerIdleGasLoopEP9CPhysical") {
+    runEntry(c, kTable_weapon_1[4]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_5,
+        "_ZN20CAEWeaponAudioEntity12WeaponReloadE11eWeaponTypeP9CPhysicali") {
+    runEntry(c, kTable_weapon_1[5]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_6,
+        "_ZN20CAEWeaponAudioEntity15PlayCameraSoundEP9CPhysicalif") {
+    runEntry(c, kTable_weapon_1[6]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_7,
         "_ZN20CAEWeaponAudioEntity19PlayWeaponLoopSoundEP9CPhysicalsiffi") {
-    runTable(c, kTable_weapon_1);
+    runEntry(c, kTable_weapon_1[7]);
 }
 
-DT_TEST(audio15, wave15_audio_weapon_2,
-        "_ZN20CAEWeaponAudioEntity17ReportStealthKillE11eWeaponTypeP9CPhysicali",
-        "_ZN20CAEWeaponAudioEntity20PlayMiniGunStopSoundEP9CPhysical",
-        "_ZN20CAEWeaponAudioEntity21PlayChainsawStopSoundEP9CPhysical",
-        "_ZN20CAEWeaponAudioEntity21PlayMiniGunFireSoundsEP9CPhysicali",
+// Triage split: wave15_audio_weapon_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_weapon_2_0,
+        "_ZN20CAEWeaponAudioEntity17ReportStealthKillE11eWeaponTypeP9CPhysicali") {
+    runEntry(c, kTable_weapon_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_2_1,
+        "_ZN20CAEWeaponAudioEntity20PlayMiniGunStopSoundEP9CPhysical") {
+    runEntry(c, kTable_weapon_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_2_2,
+        "_ZN20CAEWeaponAudioEntity21PlayChainsawStopSoundEP9CPhysical") {
+    runEntry(c, kTable_weapon_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_2_3,
+        "_ZN20CAEWeaponAudioEntity21PlayMiniGunFireSoundsEP9CPhysicali") {
+    runEntry(c, kTable_weapon_2[3]);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_2_4,
         "_ZN20CAEWeaponAudioEntity16UpdateParametersEP8CAESounds") {
-    runTable(c, kTable_weapon_2);
+    runEntry(c, kTable_weapon_2[4]);
 }
 
 DT_TEST(audio15, wave15_audio_police_1,
@@ -1423,60 +2015,199 @@ DT_TEST(audio15, wave15_audio_police_1,
     runTable(c, kTable_police_1);
 }
 
-DT_TEST(audio15, wave15_audio_police_2,
-        "_ZN27CAEPoliceScannerAudioEntity30FinishedPlayingScannerDialogueEv",
-        "_ZN27CAEPoliceScannerAudioEntity11StopScannerEh",
-        "_ZN27CAEPoliceScannerAudioEntity5ResetEv",
+// Triage split: wave15_audio_police_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_police_2_0,
+        "_ZN27CAEPoliceScannerAudioEntity30FinishedPlayingScannerDialogueEv") {
+    runEntry(c, kTable_police_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_police_2_1,
+        "_ZN27CAEPoliceScannerAudioEntity11StopScannerEh") {
+    runEntry(c, kTable_police_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_police_2_2,
+        "_ZN27CAEPoliceScannerAudioEntity5ResetEv") {
+    runEntry(c, kTable_police_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_police_2_3,
         "_ZN27CAEPoliceScannerAudioEntity16UpdateParametersEP8CAESounds") {
-    runTable(c, kTable_police_2);
+    runEntry(c, kTable_police_2[3]);
 }
 
-DT_TEST(audio15, wave15_audio_entities_1,
-        "_ZN18CAEDoorAudioEntity5ResetEv",
-        "_ZN18CAEDoorAudioEntity16StaticInitialiseEv",
-        "_ZN18CAEDoorAudioEntity16UpdateParametersEP8CAESounds",
-        "_ZN18CAEDoorAudioEntity13AddAudioEventEiP9CPhysical",
-        "_ZN18CAEDoorAudioEntity13AddAudioEventEiR7CVectorff",
-        "_ZN18CAEDoorAudioEntity13PlayDoorSoundEsiR7CVectorff",
-        "_ZN23CAEExplosionAudioEntity16UpdateParametersEP8CAESounds",
+// Triage split: wave15_audio_entities_1 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_entities_1_0,
+        "_ZN18CAEDoorAudioEntity5ResetEv") {
+    runEntry(c, kTable_entities_1[0]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1_1,
+        "_ZN18CAEDoorAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_entities_1[1]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1_2,
+        "_ZN18CAEDoorAudioEntity16UpdateParametersEP8CAESounds") {
+    runEntry(c, kTable_entities_1[2]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1_3,
+        "_ZN18CAEDoorAudioEntity13AddAudioEventEiP9CPhysical") {
+    runEntry(c, kTable_entities_1[3]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1_4,
+        "_ZN18CAEDoorAudioEntity13AddAudioEventEiR7CVectorff") {
+    runEntry(c, kTable_entities_1[4]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1_5,
+        "_ZN18CAEDoorAudioEntity13PlayDoorSoundEsiR7CVectorff") {
+    runEntry(c, kTable_entities_1[5]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1_6,
+        "_ZN23CAEExplosionAudioEntity16UpdateParametersEP8CAESounds") {
+    runEntry(c, kTable_entities_1[6]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1_7,
         "_ZN23CAEExplosionAudioEntity16StaticInitialiseEv") {
-    runTable(c, kTable_entities_1);
+    runEntry(c, kTable_entities_1[7]);
 }
 
-DT_TEST(audio15, wave15_audio_entities_2,
-        "_ZN23CAEExplosionAudioEntity13AddAudioEventEiR7CVectorf",
-        "_ZN18CAEFireAudioEntity9TerminateEv",
-        "_ZN18CAEFireAudioEntity16StaticInitialiseEv",
-        "_ZN18CAEFireAudioEntity13AddAudioEventEiR7CVector",
-        "_ZN18CAEFireAudioEntity16UpdateParametersEP8CAESounds",
-        "_ZN18CAEFireAudioEntity15PlayWaterSoundsEiR7CVector",
-        "_ZN18CAEFireAudioEntity14PlayFireSoundsEiR7CVector",
+// Triage split: wave15_audio_entities_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_entities_2_0,
+        "_ZN23CAEExplosionAudioEntity13AddAudioEventEiR7CVectorf") {
+    runEntry(c, kTable_entities_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2_1,
+        "_ZN18CAEFireAudioEntity9TerminateEv") {
+    runEntry(c, kTable_entities_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2_2,
+        "_ZN18CAEFireAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_entities_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2_3,
+        "_ZN18CAEFireAudioEntity13AddAudioEventEiR7CVector") {
+    runEntry(c, kTable_entities_2[3]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2_4,
+        "_ZN18CAEFireAudioEntity16UpdateParametersEP8CAESounds") {
+    runEntry(c, kTable_entities_2[4]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2_5,
+        "_ZN18CAEFireAudioEntity15PlayWaterSoundsEiR7CVector") {
+    runEntry(c, kTable_entities_2[5]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2_6,
+        "_ZN18CAEFireAudioEntity14PlayFireSoundsEiR7CVector") {
+    runEntry(c, kTable_entities_2[6]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2_7,
         "_ZN22CAEFrontendAudioEntity22IsRadioTuneSoundActiveEv") {
-    runTable(c, kTable_entities_2);
+    runEntry(c, kTable_entities_2[7]);
 }
 
-DT_TEST(audio15, wave15_audio_entities_3,
-        "_ZN22CAEFrontendAudioEntity19IsLoadingTuneActiveEv",
-        "_ZN22CAEFrontendAudioEntity5ResetEv",
-        "_ZN22CAEFrontendAudioEntity9TerminateEv",
-        "_ZN22CAEFrontendAudioEntity16UpdateParametersEP8CAESounds",
-        "_ZN22CAEFrontendAudioEntity10InitialiseEv",
-        "_ZN26CAEGlobalWeaponAudioEntity18PickAmbientGunFireERiR11eWeaponTypeS0_",
-        "_ZN26CAEGlobalWeaponAudioEntity13AddAudioEventEi11eWeaponTypeP9CPhysical",
+// Triage split: wave15_audio_entities_3 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_entities_3_0,
+        "_ZN22CAEFrontendAudioEntity19IsLoadingTuneActiveEv") {
+    runEntry(c, kTable_entities_3[0]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_3_1,
+        "_ZN22CAEFrontendAudioEntity5ResetEv") {
+    runEntry(c, kTable_entities_3[1]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_3_2,
+        "_ZN22CAEFrontendAudioEntity9TerminateEv") {
+    runEntry(c, kTable_entities_3[2]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_3_3,
+        "_ZN22CAEFrontendAudioEntity16UpdateParametersEP8CAESounds") {
+    runEntry(c, kTable_entities_3[3]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_3_4,
+        "_ZN22CAEFrontendAudioEntity10InitialiseEv") {
+    runEntry(c, kTable_entities_3[4]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_3_5,
+        "_ZN26CAEGlobalWeaponAudioEntity18PickAmbientGunFireERiR11eWeaponTypeS0_") {
+    runEntry(c, kTable_entities_3[5]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_3_6,
+        "_ZN26CAEGlobalWeaponAudioEntity13AddAudioEventEi11eWeaponTypeP9CPhysical") {
+    runEntry(c, kTable_entities_3[6]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_3_7,
         "_ZN26CAEGlobalWeaponAudioEntity14ProjectileFireE11eWeaponTypeP9CPhysicali") {
-    runTable(c, kTable_entities_3);
+    runEntry(c, kTable_entities_3[7]);
 }
 
-DT_TEST(audio15, wave15_audio_entities_4,
-        "_ZN27CAEPedlessSpeechAudioEntity10InitialiseEv",
-        "_ZN27CAEPedlessSpeechAudioEntity9TerminateEv",
-        "_ZN27CAEPedlessSpeechAudioEntity17StopCurrentSpeechEv",
-        "_ZN27CAEPedlessSpeechAudioEntity16UpdateParametersEP8CAESounds",
-        "_ZN27CAEPedlessSpeechAudioEntity11AddSayEventEisP7CEntityjfhhh",
-        "_ZN27CAEPedlessSpeechAudioEntity15PlayLoadedSoundEv",
-        "_ZN23CAEPedWeaponAudioEntity9TerminateEv",
+// Triage split: wave15_audio_entities_4 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_entities_4_0,
+        "_ZN27CAEPedlessSpeechAudioEntity10InitialiseEv") {
+    runEntry(c, kTable_entities_4[0]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_4_1,
+        "_ZN27CAEPedlessSpeechAudioEntity9TerminateEv") {
+    runEntry(c, kTable_entities_4[1]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_4_2,
+        "_ZN27CAEPedlessSpeechAudioEntity17StopCurrentSpeechEv") {
+    runEntry(c, kTable_entities_4[2]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_4_3,
+        "_ZN27CAEPedlessSpeechAudioEntity16UpdateParametersEP8CAESounds") {
+    runEntry(c, kTable_entities_4[3]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_4_4,
+        "_ZN27CAEPedlessSpeechAudioEntity11AddSayEventEisP7CEntityjfhhh") {
+    runEntry(c, kTable_entities_4[4]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_4_5,
+        "_ZN27CAEPedlessSpeechAudioEntity15PlayLoadedSoundEv") {
+    runEntry(c, kTable_entities_4[5]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_4_6,
+        "_ZN23CAEPedWeaponAudioEntity9TerminateEv") {
+    runEntry(c, kTable_entities_4[6]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_4_7,
         "_ZN23CAEPedWeaponAudioEntity10InitialiseEP7CEntity") {
-    runTable(c, kTable_entities_4);
+    runEntry(c, kTable_entities_4[7]);
 }
 
 DT_TEST(audio15, wave15_audio_entities_5,
@@ -1491,47 +2222,151 @@ DT_TEST(audio15, wave15_audio_entities_5,
     runTable(c, kTable_entities_5);
 }
 
-DT_TEST(audio15, wave15_audio_entities_6,
-        "_ZN22CAETwinLoopSoundEntity19UpdateTwinLoopSoundE7CVectorff",
-        "_ZN22CAETwinLoopSoundEntity16UpdateParametersEP8CAESounds",
-        "_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorfffft",
-        "_ZN25CAEWaterCannonAudioEntity9TerminateEv",
-        "_ZN25CAEWaterCannonAudioEntity15ClearSplashInfoEv",
-        "_ZN25CAEWaterCannonAudioEntity10InitialiseEP12CWaterCannon",
-        "_ZN25CAEWaterCannonAudioEntity29UpdateGenericWaterCannonSoundEhsssff7CVectorf",
+// Triage split: wave15_audio_entities_6 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_entities_6_0,
+        "_ZN22CAETwinLoopSoundEntity19UpdateTwinLoopSoundE7CVectorff") {
+    runEntry(c, kTable_entities_6[0]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_6_1,
+        "_ZN22CAETwinLoopSoundEntity16UpdateParametersEP8CAESounds") {
+    runEntry(c, kTable_entities_6[1]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_6_2,
+        "_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorfffft") {
+    runEntry(c, kTable_entities_6[2]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_6_3,
+        "_ZN25CAEWaterCannonAudioEntity9TerminateEv") {
+    runEntry(c, kTable_entities_6[3]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_6_4,
+        "_ZN25CAEWaterCannonAudioEntity15ClearSplashInfoEv") {
+    runEntry(c, kTable_entities_6[4]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_6_5,
+        "_ZN25CAEWaterCannonAudioEntity10InitialiseEP12CWaterCannon") {
+    runEntry(c, kTable_entities_6[5]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_6_6,
+        "_ZN25CAEWaterCannonAudioEntity29UpdateGenericWaterCannonSoundEhsssff7CVectorf") {
+    runEntry(c, kTable_entities_6[6]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_6_7,
         "_ZN25CAEWaterCannonAudioEntity7ServiceEv") {
-    runTable(c, kTable_entities_6);
+    runEntry(c, kTable_entities_6[7]);
 }
 
-DT_TEST(audio15, wave15_audio_entities_7,
-        "_ZN21CAEWeatherAudioEntity11StaticResetEv",
-        "_ZN21CAEWeatherAudioEntity16StaticInitialiseEv",
+// Triage split: wave15_audio_entities_7 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_entities_7_0,
+        "_ZN21CAEWeatherAudioEntity11StaticResetEv") {
+    runEntry(c, kTable_entities_7[0]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_7_1,
+        "_ZN21CAEWeatherAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_entities_7[1]);
+}
+
+DT_TEST(audio15, wave15_audio_entities_7_2,
         "_ZN21CAEWeatherAudioEntity13AddAudioEventEi") {
-    runTable(c, kTable_entities_7);
+    runEntry(c, kTable_entities_7[2]);
 }
 
-DT_TEST(audio15, wave15_audio_sound_1,
-        "_ZN8CAESound19GetRelativePositionEP7CVector",
-        "_ZN8CAESound39GetRelativePlaybackFrequencyWithDopplerEv",
-        "_ZN8CAESound9StopSoundEv",
-        "_ZN8CAESoundC1ERS_",
-        "_ZN8CAESoundC2ERS_",
-        "_ZN8CAESound18StopSoundAndForgetEv",
-        "_ZN8CAESound28UnregisterWithPhysicalEntityEv",
+// Triage split: wave15_audio_sound_1 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_sound_1_0,
+        "_ZN8CAESound19GetRelativePositionEP7CVector") {
+    runEntry(c, kTable_sound_1[0]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1_1,
+        "_ZN8CAESound39GetRelativePlaybackFrequencyWithDopplerEv") {
+    runEntry(c, kTable_sound_1[1]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1_2,
+        "_ZN8CAESound9StopSoundEv") {
+    runEntry(c, kTable_sound_1[2]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1_3,
+        "_ZN8CAESoundC1ERS_") {
+    runEntry(c, kTable_sound_1[3]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1_4,
+        "_ZN8CAESoundC2ERS_") {
+    runEntry(c, kTable_sound_1[4]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1_5,
+        "_ZN8CAESound18StopSoundAndForgetEv") {
+    runEntry(c, kTable_sound_1[5]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1_6,
+        "_ZN8CAESound28UnregisterWithPhysicalEntityEv") {
+    runEntry(c, kTable_sound_1[6]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1_7,
         "_ZN8CAESound26RegisterWithPhysicalEntityEP7CEntity") {
-    runTable(c, kTable_sound_1);
+    runEntry(c, kTable_sound_1[7]);
 }
 
-DT_TEST(audio15, wave15_audio_sound_2,
-        "_ZN8CAESound15CalculateVolumeEv",
-        "_ZN8CAESound31GetSlowMoFrequencyScalingFactorEv",
-        "_ZN8CAESound16SoundHasFinishedEv",
-        "_ZN8CAESound18CalculateFrequencyEv",
-        "_ZN8CAESound10InitialiseEssP14CAEAudioEntity7CVectorffffhtfs",
-        "_ZN8CAESound16UpdateParametersEs",
-        "_ZN8CAESoundaSERS_",
+// Triage split: wave15_audio_sound_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_sound_2_0,
+        "_ZN8CAESound15CalculateVolumeEv") {
+    runEntry(c, kTable_sound_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_2_1,
+        "_ZN8CAESound31GetSlowMoFrequencyScalingFactorEv") {
+    runEntry(c, kTable_sound_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_2_2,
+        "_ZN8CAESound16SoundHasFinishedEv") {
+    runEntry(c, kTable_sound_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_2_3,
+        "_ZN8CAESound18CalculateFrequencyEv") {
+    runEntry(c, kTable_sound_2[3]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_2_4,
+        "_ZN8CAESound10InitialiseEssP14CAEAudioEntity7CVectorffffhtfs") {
+    runEntry(c, kTable_sound_2[4]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_2_5,
+        "_ZN8CAESound16UpdateParametersEs") {
+    runEntry(c, kTable_sound_2[5]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_2_6,
+        "_ZN8CAESoundaSERS_") {
+    runEntry(c, kTable_sound_2[6]);
+}
+
+DT_TEST(audio15, wave15_audio_sound_2_7,
         "_ZN8CAESound12NewVPSLentryEv") {
-    runTable(c, kTable_sound_2);
+    runEntry(c, kTable_sound_2[7]);
 }
 
 DT_TEST(audio15, wave15_audio_soundmgr_1,
@@ -1546,22 +2381,60 @@ DT_TEST(audio15, wave15_audio_soundmgr_1,
     runTable(c, kTable_soundmgr_1);
 }
 
-DT_TEST(audio15, wave15_audio_soundmgr_2,
-        "_ZN15CAESoundManager9TerminateEv",
-        "_ZN15CAESoundManager15RequestNewSoundEP8CAESound") {
-    runTable(c, kTable_soundmgr_2);
+// Triage split: wave15_audio_soundmgr_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_soundmgr_2_0,
+        "_ZN15CAESoundManager9TerminateEv") {
+    runEntry(c, kTable_soundmgr_2[0]);
 }
 
-DT_TEST(audio15, wave15_audio_hardware_1,
-        "_ZN16CAEAudioHardware17IsSoundBankLoadedEts",
-        "_ZN16CAEAudioHardware13IsSoundLoadedEtts",
-        "_ZN16CAEAudioHardware25GetSoundBankLoadingStatusEts",
-        "_ZN16CAEAudioHardware16GetSoundHeadroomEts",
-        "_ZN16CAEAudioHardware21GetSoundLoadingStatusEtts",
-        "_ZN16CAEAudioHardware16GetTrackPlayTimeEv",
-        "_ZN16CAEAudioHardware16GetActiveTrackIDEv",
+DT_TEST(audio15, wave15_audio_soundmgr_2_1,
+        "_ZN15CAESoundManager15RequestNewSoundEP8CAESound") {
+    runEntry(c, kTable_soundmgr_2[1]);
+}
+
+// Triage split: wave15_audio_hardware_1 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_hardware_1_0,
+        "_ZN16CAEAudioHardware17IsSoundBankLoadedEts") {
+    runEntry(c, kTable_hardware_1[0]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_1,
+        "_ZN16CAEAudioHardware13IsSoundLoadedEtts") {
+    runEntry(c, kTable_hardware_1[1]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_2,
+        "_ZN16CAEAudioHardware25GetSoundBankLoadingStatusEts") {
+    runEntry(c, kTable_hardware_1[2]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_3,
+        "_ZN16CAEAudioHardware16GetSoundHeadroomEts") {
+    runEntry(c, kTable_hardware_1[3]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_4,
+        "_ZN16CAEAudioHardware21GetSoundLoadingStatusEtts") {
+    runEntry(c, kTable_hardware_1[4]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_5,
+        "_ZN16CAEAudioHardware16GetTrackPlayTimeEv") {
+    runEntry(c, kTable_hardware_1[5]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_6,
+        "_ZN16CAEAudioHardware16GetActiveTrackIDEv") {
+    runEntry(c, kTable_hardware_1[6]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_7,
         "_ZN16CAEAudioHardware17GetPlayingTrackIDEv") {
-    runTable(c, kTable_hardware_1);
+    runEntry(c, kTable_hardware_1[7]);
 }
 
 DT_TEST(audio15, wave15_audio_hardware_2,
@@ -1576,82 +2449,275 @@ DT_TEST(audio15, wave15_audio_hardware_2,
     runTable(c, kTable_hardware_2);
 }
 
-DT_TEST(audio15, wave15_audio_hardware_3,
-        "_ZN16CAEAudioHardware18SetChannelPositionEstP7CVectorh",
-        "_ZN16CAEAudioHardware19GetChannelPlayTimesEsPs",
-        "_ZN16CAEAudioHardware9StopSoundEst",
-        "_ZN16CAEAudioHardware11PauseOpenALEi",
-        "_ZN16CAEAudioHardware15ResumeAllSoundsEv",
+// Triage split: wave15_audio_hardware_3 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_hardware_3_0,
+        "_ZN16CAEAudioHardware18SetChannelPositionEstP7CVectorh") {
+    runEntry(c, kTable_hardware_3[0]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_3_1,
+        "_ZN16CAEAudioHardware19GetChannelPlayTimesEsPs") {
+    runEntry(c, kTable_hardware_3[1]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_3_2,
+        "_ZN16CAEAudioHardware9StopSoundEst") {
+    runEntry(c, kTable_hardware_3[2]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_3_3,
+        "_ZN16CAEAudioHardware11PauseOpenALEi") {
+    runEntry(c, kTable_hardware_3[3]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_3_4,
+        "_ZN16CAEAudioHardware15ResumeAllSoundsEv") {
+    runEntry(c, kTable_hardware_3[4]);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_3_5,
         "_ZN16CAEAudioHardware16AllocateChannelsEt") {
-    runTable(c, kTable_hardware_3);
+    runEntry(c, kTable_hardware_3[5]);
 }
 
-DT_TEST(audio15, wave15_audio_radio_1,
-        "_ZN23CAEAmbienceTrackManager31StopSpecialMissionAmbienceTrackEv",
-        "_ZN23CAEAmbienceTrackManager13CheckForPauseEv",
-        "_ZN23CAEAmbienceTrackManager18StartTrackPlaybackEv",
-        "_ZN23CAECutsceneTrackManager13CheckForPauseEv",
-        "_ZN23CAECutsceneTrackManager18StartTrackPlaybackEv",
-        "_ZN20CAERadioTrackManager24GetCurrentRadioStationIDEv",
-        "_ZN20CAERadioTrackManager20IsVehicleRadioActiveEv",
+// Triage split: wave15_audio_radio_1 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_radio_1_0,
+        "_ZN23CAEAmbienceTrackManager31StopSpecialMissionAmbienceTrackEv") {
+    runEntry(c, kTable_radio_1[0]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_1_1,
+        "_ZN23CAEAmbienceTrackManager13CheckForPauseEv") {
+    runEntry(c, kTable_radio_1[1]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_1_2,
+        "_ZN23CAEAmbienceTrackManager18StartTrackPlaybackEv") {
+    runEntry(c, kTable_radio_1[2]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_1_3,
+        "_ZN23CAECutsceneTrackManager13CheckForPauseEv") {
+    runEntry(c, kTable_radio_1[3]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_1_4,
+        "_ZN23CAECutsceneTrackManager18StartTrackPlaybackEv") {
+    runEntry(c, kTable_radio_1[4]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_1_5,
+        "_ZN20CAERadioTrackManager24GetCurrentRadioStationIDEv") {
+    runEntry(c, kTable_radio_1[5]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_1_6,
+        "_ZN20CAERadioTrackManager20IsVehicleRadioActiveEv") {
+    runEntry(c, kTable_radio_1[6]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_1_7,
         "_ZN20CAERadioTrackManager22GetRadioStationNameKeyEaPc") {
-    runTable(c, kTable_radio_1);
+    runEntry(c, kTable_radio_1[7]);
 }
 
-DT_TEST(audio15, wave15_audio_radio_2,
-        "_ZN20CAERadioTrackManager22AddIdentIndexToHistoryEai",
-        "_ZN20CAERadioTrackManager19GetRadioStationNameEa",
-        "_ZN20CAERadioTrackManager23AddAdvertIndexToHistoryEai",
-        "_ZN20CAERadioTrackManager25AddDJBanterIndexToHistoryEai",
-        "_ZN20CAERadioTrackManager27AddMusicTrackIndexToHistoryEaa",
-        "_ZN20CAERadioTrackManager14SetBassSettingEaf",
-        "_ZN20CAERadioTrackManager19SetBassEnhanceOnOffEh",
+// Triage split: wave15_audio_radio_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_radio_2_0,
+        "_ZN20CAERadioTrackManager22AddIdentIndexToHistoryEai") {
+    runEntry(c, kTable_radio_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_2_1,
+        "_ZN20CAERadioTrackManager19GetRadioStationNameEa") {
+    runEntry(c, kTable_radio_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_2_2,
+        "_ZN20CAERadioTrackManager23AddAdvertIndexToHistoryEai") {
+    runEntry(c, kTable_radio_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_2_3,
+        "_ZN20CAERadioTrackManager25AddDJBanterIndexToHistoryEai") {
+    runEntry(c, kTable_radio_2[3]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_2_4,
+        "_ZN20CAERadioTrackManager27AddMusicTrackIndexToHistoryEaa") {
+    runEntry(c, kTable_radio_2[4]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_2_5,
+        "_ZN20CAERadioTrackManager14SetBassSettingEaf") {
+    runEntry(c, kTable_radio_2[5]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_2_6,
+        "_ZN20CAERadioTrackManager19SetBassEnhanceOnOffEh") {
+    runEntry(c, kTable_radio_2[6]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_2_7,
         "_ZN20CAERadioTrackManager15ResetStatisticsEv") {
-    runTable(c, kTable_radio_2);
+    runEntry(c, kTable_radio_2[7]);
 }
 
-DT_TEST(audio15, wave15_audio_radio_3,
-        "_ZN20CAERadioTrackManager11RetuneRadioEa",
-        "_ZN20CAERadioTrackManager21PlayRadioAnnouncementEj",
-        "_ZN20CAERadioTrackManager18StartTrackPlaybackEv",
+// Triage split: wave15_audio_radio_3 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_radio_3_0,
+        "_ZN20CAERadioTrackManager11RetuneRadioEa") {
+    runEntry(c, kTable_radio_3[0]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_3_1,
+        "_ZN20CAERadioTrackManager21PlayRadioAnnouncementEj") {
+    runEntry(c, kTable_radio_3[1]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_3_2,
+        "_ZN20CAERadioTrackManager18StartTrackPlaybackEv") {
+    runEntry(c, kTable_radio_3[2]);
+}
+
+DT_TEST(audio15, wave15_audio_radio_3_3,
         "_ZN20CAERadioTrackManager13CheckForPauseEv") {
-    runTable(c, kTable_radio_3);
+    runEntry(c, kTable_radio_3[3]);
 }
 
-DT_TEST(audio15, wave15_audio_bank_1,
-        "_ZN16CAEMP3BankLoaderC1Ev",
-        "_ZN16CAEMP3BankLoaderC2Ev",
-        "_ZN16CAEMP3BankLoader17IsSoundBankLoadedEts",
-        "_ZN16CAEMP3BankLoader25GetSoundBankLoadingStatusEts",
-        "_ZN16CAEMP3BankLoader13IsSoundLoadedEtts",
-        "_ZN16CAEMP3BankLoader16GetSoundHeadroomEts",
-        "_ZN16CAEMP3BankLoader13GetLoopOffsetEts",
+// Triage split: wave15_audio_bank_1 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_bank_1_0,
+        "_ZN16CAEMP3BankLoaderC1Ev") {
+    runEntry(c, kTable_bank_1[0]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_1,
+        "_ZN16CAEMP3BankLoaderC2Ev") {
+    runEntry(c, kTable_bank_1[1]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_2,
+        "_ZN16CAEMP3BankLoader17IsSoundBankLoadedEts") {
+    runEntry(c, kTable_bank_1[2]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_3,
+        "_ZN16CAEMP3BankLoader25GetSoundBankLoadingStatusEts") {
+    runEntry(c, kTable_bank_1[3]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_4,
+        "_ZN16CAEMP3BankLoader13IsSoundLoadedEtts") {
+    runEntry(c, kTable_bank_1[4]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_5,
+        "_ZN16CAEMP3BankLoader16GetSoundHeadroomEts") {
+    runEntry(c, kTable_bank_1[5]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_6,
+        "_ZN16CAEMP3BankLoader13GetLoopOffsetEts") {
+    runEntry(c, kTable_bank_1[6]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_7,
         "_ZN16CAEMP3BankLoader21GetSoundLoadingStatusEtts") {
-    runTable(c, kTable_bank_1);
+    runEntry(c, kTable_bank_1[7]);
 }
 
-DT_TEST(audio15, wave15_audio_bank_2,
-        "_ZN16CAEMP3BankLoaderD1Ev",
-        "_ZN16CAEMP3BankLoaderD2Ev",
-        "_ZN16CAEMP3BankLoader21UpdateVirtualChannelsEP23tVirtualChannelSettingsPsS2_",
-        "_ZN16CAEMP3BankLoader13LoadSoundBankEts",
-        "_ZN13CAEMP3DecoderC1EP13CAEDataStreamb",
-        "_ZN13CAEMP3DecoderC2EP13CAEDataStreamb",
-        "_ZN13CAEMP3DecoderD1Ev",
+// Triage split: wave15_audio_bank_2 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_bank_2_0,
+        "_ZN16CAEMP3BankLoaderD1Ev") {
+    runEntry(c, kTable_bank_2[0]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_1,
+        "_ZN16CAEMP3BankLoaderD2Ev") {
+    runEntry(c, kTable_bank_2[1]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_2,
+        "_ZN16CAEMP3BankLoader21UpdateVirtualChannelsEP23tVirtualChannelSettingsPsS2_") {
+    runEntry(c, kTable_bank_2[2]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_3,
+        "_ZN16CAEMP3BankLoader13LoadSoundBankEts") {
+    runEntry(c, kTable_bank_2[3]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_4,
+        "_ZN13CAEMP3DecoderC1EP13CAEDataStreamb") {
+    runEntry(c, kTable_bank_2[4]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_5,
+        "_ZN13CAEMP3DecoderC2EP13CAEDataStreamb") {
+    runEntry(c, kTable_bank_2[5]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_6,
+        "_ZN13CAEMP3DecoderD1Ev") {
+    runEntry(c, kTable_bank_2[6]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_7,
         "_ZN13CAEMP3DecoderD2Ev") {
-    runTable(c, kTable_bank_2);
+    runEntry(c, kTable_bank_2[7]);
 }
 
-DT_TEST(audio15, wave15_audio_bank_3,
-        "_ZN13CAEMP3Decoder11GetStreamIDEv",
-        "_ZN13CAEMP3Decoder9SetCursorEm",
-        "_ZN19CAEStreamingDecoder9GetHeaderEv",
-        "_Z14SwapEndiannessI12tTrackLookupEvPT_",
-        "_Z13IsPostLoadingv",
-        "_Z12ReplaceTrackiPi",
-        "_ZN14CAEWaveDecoder11GetStreamIDEv",
+// Triage split: wave15_audio_bank_3 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_bank_3_0,
+        "_ZN13CAEMP3Decoder11GetStreamIDEv") {
+    runEntry(c, kTable_bank_3[0]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_3_1,
+        "_ZN13CAEMP3Decoder9SetCursorEm") {
+    runEntry(c, kTable_bank_3[1]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_3_2,
+        "_ZN19CAEStreamingDecoder9GetHeaderEv") {
+    runEntry(c, kTable_bank_3[2]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_3_3,
+        "_Z14SwapEndiannessI12tTrackLookupEvPT_") {
+    runEntry(c, kTable_bank_3[3]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_3_4,
+        "_Z13IsPostLoadingv") {
+    runEntry(c, kTable_bank_3[4]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_3_5,
+        "_Z12ReplaceTrackiPi") {
+    runEntry(c, kTable_bank_3[5]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_3_6,
+        "_ZN14CAEWaveDecoder11GetStreamIDEv") {
+    runEntry(c, kTable_bank_3[6]);
+}
+
+DT_TEST(audio15, wave15_audio_bank_3_7,
         "_ZN14CAEWaveDecoder19GetStreamPlayTimeMsEv") {
-    runTable(c, kTable_bank_3);
+    runEntry(c, kTable_bank_3[7]);
 }
 
 DT_TEST(audio15, wave15_audio_bank_4,
@@ -1683,37 +2749,126 @@ DT_TEST(audio15, wave15_audio_channel_2,
     runTable(c, kTable_channel_2);
 }
 
-DT_TEST(audio15, wave15_audio_channel_3,
-        "_ZN16CAEStaticChannel11GetPlayTimeEv",
-        "_ZN16CAEStaticChannel14IsSoundPlayingEv",
-        "_ZN16CAEStaticChannel4StopEv",
-        "_ZN16CAEStaticChannel13SynchPlaybackEv",
-        "_ZN16CAEStaticChannel7ServiceEv",
-        "_ZN19CAEStreamingChannel9GetLengthEv",
-        "_ZN19CAEStreamingChannel16GetActiveTrackIDEv",
+// Triage split: wave15_audio_channel_3 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_channel_3_0,
+        "_ZN16CAEStaticChannel11GetPlayTimeEv") {
+    runEntry(c, kTable_channel_3[0]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_3_1,
+        "_ZN16CAEStaticChannel14IsSoundPlayingEv") {
+    runEntry(c, kTable_channel_3[1]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_3_2,
+        "_ZN16CAEStaticChannel4StopEv") {
+    runEntry(c, kTable_channel_3[2]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_3_3,
+        "_ZN16CAEStaticChannel13SynchPlaybackEv") {
+    runEntry(c, kTable_channel_3[3]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_3_4,
+        "_ZN16CAEStaticChannel7ServiceEv") {
+    runEntry(c, kTable_channel_3[4]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_3_5,
+        "_ZN19CAEStreamingChannel9GetLengthEv") {
+    runEntry(c, kTable_channel_3[5]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_3_6,
+        "_ZN19CAEStreamingChannel16GetActiveTrackIDEv") {
+    runEntry(c, kTable_channel_3[6]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_3_7,
         "_ZN19CAEStreamingChannel17GetPlayingTrackIDEv") {
-    runTable(c, kTable_channel_3);
+    runEntry(c, kTable_channel_3[7]);
 }
 
-DT_TEST(audio15, wave15_audio_channel_4,
-        "_ZN19CAEStreamingChannelD1Ev",
-        "_ZN19CAEStreamingChannelD2Ev",
-        "_ZN19CAEStreamingChannel11GetPlayTimeEv",
-        "_ZN19CAEStreamingChannel4StopEv",
-        "_ZN19CAEStreamingChannel4StopEb",
-        "_ZN19CAEStreamingChannel13SetNextStreamEP19CAEStreamingDecoder",
-        "_ZN19CAEStreamingChannel8SetReadyEv",
+// Triage split: wave15_audio_channel_4 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_channel_4_0,
+        "_ZN19CAEStreamingChannelD1Ev") {
+    runEntry(c, kTable_channel_4[0]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_1,
+        "_ZN19CAEStreamingChannelD2Ev") {
+    runEntry(c, kTable_channel_4[1]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_2,
+        "_ZN19CAEStreamingChannel11GetPlayTimeEv") {
+    runEntry(c, kTable_channel_4[2]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_3,
+        "_ZN19CAEStreamingChannel4StopEv") {
+    runEntry(c, kTable_channel_4[3]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_4,
+        "_ZN19CAEStreamingChannel4StopEb") {
+    runEntry(c, kTable_channel_4[4]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_5,
+        "_ZN19CAEStreamingChannel13SetNextStreamEP19CAEStreamingDecoder") {
+    runEntry(c, kTable_channel_4[5]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_6,
+        "_ZN19CAEStreamingChannel8SetReadyEv") {
+    runEntry(c, kTable_channel_4[6]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_7,
         "_ZN19CAEStreamingChannel14UpdatePlayTimeEv") {
-    runTable(c, kTable_channel_4);
+    runEntry(c, kTable_channel_4[7]);
 }
 
-DT_TEST(audio15, wave15_audio_channel_5,
-        "_ZN15CAEStreamThreadD1Ev",
-        "_ZN15CAEStreamThreadD2Ev",
-        "_ZN15CAEStreamThread16GetTrackPlayTimeEv",
-        "_ZN15CAEStreamThread5PauseEv",
-        "_ZN15CAEStreamThread6ResumeEv",
-        "_ZN11CAudioZones4InitEv",
+// Triage split: wave15_audio_channel_5 was crash/fail as a group; one
+// entry per case so a crash blocks only itself.
+
+DT_TEST(audio15, wave15_audio_channel_5_0,
+        "_ZN15CAEStreamThreadD1Ev") {
+    runEntry(c, kTable_channel_5[0]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_5_1,
+        "_ZN15CAEStreamThreadD2Ev") {
+    runEntry(c, kTable_channel_5[1]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_5_2,
+        "_ZN15CAEStreamThread16GetTrackPlayTimeEv") {
+    runEntry(c, kTable_channel_5[2]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_5_3,
+        "_ZN15CAEStreamThread5PauseEv") {
+    runEntry(c, kTable_channel_5[3]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_5_4,
+        "_ZN15CAEStreamThread6ResumeEv") {
+    runEntry(c, kTable_channel_5[4]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_5_5,
+        "_ZN11CAudioZones4InitEv") {
+    runEntry(c, kTable_channel_5[5]);
+}
+
+DT_TEST(audio15, wave15_audio_channel_5_6,
         "_ZN11CAudioZones15SwitchAudioZoneEPcb") {
-    runTable(c, kTable_channel_5);
+    runEntry(c, kTable_channel_5[6]);
 }

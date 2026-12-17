@@ -430,7 +430,7 @@ void alGenBuffers(ALsizei n, ALuint *buffers) {
         ALenum err = NewThunkEntry(&buf->Id);
         if (!err) err = InsertUIntMapEntry(&ctx->Device->BufferMap, buf->Id, buf);
         if (err) {
-            DeleteThunkEntry(buf->Id);
+            FreeThunkEntry(buf->Id);
             free(buf);
             SetError(ctx, err);
             break;
@@ -456,7 +456,7 @@ void alDeleteBuffers(ALsizei n, const ALuint *buffers) {
     for (ALint i = 0; i < n; ++i) {
         ALbuffer *buf = (ALbuffer *)RemoveUIntMapKey(&ctx->Device->BufferMap, buffers[i]);
         if (!buf) continue;
-        DeleteThunkEntry(buf->Id);
+        FreeThunkEntry(buf->Id);
         free(buf->Data);
         free(buf);
     }
@@ -824,7 +824,7 @@ void ReleaseALBuffers(ALCdevice *device) {
         device->BufferMap.Entries[i].Value = nullptr;
         if (!buf) continue; // SHORTCUT: asli deref tanpa cek
         free(buf->Data);
-        DeleteThunkEntry(buf->Id);
+        FreeThunkEntry(buf->Id);
         free(buf);
     }
 }
@@ -847,7 +847,7 @@ void alGenFilters(ALsizei n, ALuint *filters) {
         ALenum err = NewThunkEntry(&flt->Id);
         if (!err) err = InsertUIntMapEntry(&ctx->Device->FilterMap, flt->Id, flt);
         if (err) {
-            DeleteThunkEntry(flt->Id);
+            FreeThunkEntry(flt->Id);
             free(flt);
             SetError(ctx, err);
             break;
@@ -871,7 +871,7 @@ void alDeleteFilters(ALsizei n, const ALuint *filters) {
     for (ALint i = 0; i < n; ++i) {
         ALfilter *flt = (ALfilter *)RemoveUIntMapKey(&ctx->Device->FilterMap, filters[i]);
         if (!flt) continue;
-        DeleteThunkEntry(flt->Id);
+        FreeThunkEntry(flt->Id);
         free(flt);
     }
     ALCcontext_DecRef(ctx);
@@ -980,7 +980,7 @@ void ReleaseALFilters(ALCdevice *device) {
         ALfilter *flt = (ALfilter *)device->FilterMap.Entries[i].Value;
         device->FilterMap.Entries[i].Value = nullptr;
         if (!flt) continue; // SHORTCUT: asli deref tanpa cek
-        DeleteThunkEntry(flt->Id);
+        FreeThunkEntry(flt->Id);
         free(flt);
     }
 }

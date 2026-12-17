@@ -17,8 +17,19 @@
 // VecTrunc/MakeAngleLessThan180/LimitFrustumVector/
 // CalcNewDelta/WellBufferMe/FindSplinePathPositionFloat/
 // SwapEndianness/collision-vector fixups/IntToStr/ObrInt*).
-// 306 symbols in 43 cases, <=8 symbols per case so one crash
-// blocks at most 8 (wave-4 lesson).
+// 306 symbols, originally 43 cases of <=8; triage split
+// 2026-12-18: one entry per case (306 cases) so one crash
+// blocks exactly 1 symbol. Root cause of the all-crash /
+// checks=0 run (INFERENSI, fits every case incl. trivial
+// first entries): `Globals g_glob;` has no initializer, so
+// its NSDMI/member initialisers run only via the implicit
+// default ctor in .init_array -- which build_apk.sh's
+// neuter_init.py points at dt_noop. g_glob stayed BSS-zero,
+// slots[0].sym was nullptr, and install() crashed in
+// OrigSym(nullptr) (dlsym/strcmp on nullptr) before the
+// first check. Fix: Globals::initDefs() assigns every def
+// field explicitly on first install(); no adapter global
+// may rely on dynamic initialisation in this harness.
 //
 // Strategy (generic ABI driver, same family as wave 5/6/7):
 //  - Table entries carry an argument pattern derived from the
@@ -53,8 +64,13 @@
 //    fields, CReferences::pEmptyList (fake node chain, so
 //    RegisterReference/CleanUpOldReference run isolated),
 //    the ped/vehicle/object/dummy CPools (storage = arg0
-//    buffer, so Get*Ref/IsDummyPointerValid see slot 0), and
-//    the CRenderer LOD list pointers (scratch buffers).
+//    buffer, so Get*Ref/IsDummyPointerValid see slot 0), the
+//    CRenderer LOD list pointers (scratch buffers),
+//    CWorld::Players (fake pPed; FindPlayerSpeed/Heading
+//    have no null-ped check, TERAMATI PlayerFree.cpp) +
+//    PlayerInFocus, Pads zeroed, and TheCamera zeroed
+//    (0xDB0, wave15_hud size) so CCam/CCamera bodies that
+//    reach the global see empty state, not iter residue.
 //    rand() is reseeded identically before each side.
 //  - Compared: this buffer, every arg buffer, scratch,
 //    callback/vtable records, and the return value. Pointer
@@ -480,7 +496,7 @@ struct Globals {
         uint64_t saved[2] = {};
         bool resolved = false;
     };
-    Slot slots[14] = {
+    Slot slots[15] = {
         {"_ZN6CTimer22m_snTimeInMillisecondsE", false, 100000},
         {"_ZN6CTimer30m_snPreviousTimeInMillisecondsE", false, 99000},
         {"_ZN6CTimer14m_FrameCounterE", false, 1000},
@@ -495,6 +511,7 @@ struct Globals {
         {"_ZN6CClock20ms_nGameClockSecondsE", false, 15, 2},
         {"_ZN6CClock17ms_nGameClockDaysE", false, 5, 1},
         {"_ZN6CClock19ms_nGameClockMonthsE", false, 6, 1},
+        {"_ZN6CWorld13PlayerInFocusE", false, 0, 1},
     };
     // pointer globals replaced with fakes
     struct PtrSlot {
@@ -514,11 +531,71 @@ struct Globals {
         {"_ZN9CRenderer17ms_pLodRenderListE"},
         {"_ZN9CRenderer21ms_pLodDontRenderListE"},
     };
+    // Block globals seeded wholesale and restored after.
+    struct Block {
+        const char* sym;
+        size_t n;
+        unsigned char* ptr[2] = {};
+        unsigned char saved[2][0xE00] = {};
+        bool resolved = false;
+    };
+    Block players{"_ZN6CWorld7PlayersE", 2 * 0x1D8};
+    Block pads{"Pads", 2 * 0x158};
+    Block theCamera{"TheCamera", 0xDB0};
+    alignas(16) unsigned char playerPed[2][0x1000];
+    alignas(16) unsigned char playerScratch[2][0x1000];
+    bool defsInited = false;
+    // Explicit def assignment: .init_array is neutered to
+    // dt_noop in libdtrev.so, so the member initialisers
+    // above NEVER run and g_glob starts BSS-zero (see header).
+    void initDefs() {
+        if (defsInited) return;
+        defsInited = true;
+        struct SlotDef { const char* sym; bool isFloat;
+                         double value; int bytes; };
+        const SlotDef defs[15] = {
+            {"_ZN6CTimer22m_snTimeInMillisecondsE", false, 100000, 4},
+            {"_ZN6CTimer30m_snPreviousTimeInMillisecondsE", false, 99000, 4},
+            {"_ZN6CTimer14m_FrameCounterE", false, 1000, 4},
+            {"_ZN6CTimer12ms_fTimeStepE", true, 1.0, 4},
+            {"_ZN6CTimer13ms_fTimeScaleE", true, 1.0, 4},
+            {"_ZN6CTimer15ms_fOldTimeStepE", true, 1.0, 4},
+            {"_ZN6CTimer22ms_fTimeStepNonClippedE", true, 1.0, 4},
+            {"_ZN6CTimer11m_UserPauseE", false, 0, 1},
+            {"_ZN6CTimer11m_CodePauseE", false, 0, 1},
+            {"_ZN6CClock18ms_nGameClockHoursE", false, 12, 1},
+            {"_ZN6CClock20ms_nGameClockMinutesE", false, 30, 1},
+            {"_ZN6CClock20ms_nGameClockSecondsE", false, 15, 2},
+            {"_ZN6CClock17ms_nGameClockDaysE", false, 5, 1},
+            {"_ZN6CClock19ms_nGameClockMonthsE", false, 6, 1},
+            {"_ZN6CWorld13PlayerInFocusE", false, 0, 1},
+        };
+        for (int i = 0; i < 15; ++i) {
+            slots[i].sym = defs[i].sym;
+            slots[i].isFloat = defs[i].isFloat;
+            slots[i].value = defs[i].value;
+            slots[i].bytes = defs[i].bytes;
+        }
+        refList.sym = "_ZN11CReferences10pEmptyListE";
+        pools[0].sym = "_ZN6CPools11ms_pPedPoolE";
+        pools[1].sym = "_ZN6CPools15ms_pVehiclePoolE";
+        pools[2].sym = "_ZN6CPools14ms_pObjectPoolE";
+        pools[3].sym = "_ZN6CPools13ms_pDummyPoolE";
+        lod[0].sym = "_ZN9CRenderer17ms_pLodRenderListE";
+        lod[1].sym = "_ZN9CRenderer21ms_pLodDontRenderListE";
+        players.sym = "_ZN6CWorld7PlayersE";
+        players.n = 2 * 0x1D8;
+        pads.sym = "Pads";
+        pads.n = 2 * 0x158;
+        theCamera.sym = "TheCamera";
+        theCamera.n = 0xDB0;
+    }
     alignas(16) unsigned char nodes[2][16 * 0x10];
     Pool poolObj[2][4];
     unsigned char poolFlags[2][64];
 
     bool resolve(dt::Ctx& c, PtrSlot& s) {
+        if (!s.sym) { c.check(false, "null PtrSlot sym"); return false; }
         if (s.resolved) return s.ptr[0] && s.ptr[1];
         s.ptr[0] = c.orig<void**>(s.sym);
         s.ptr[1] = c.rev<void**>(s.sym);
@@ -531,8 +608,27 @@ struct Globals {
         s.saved[1] = *s.ptr[1];
         return true;
     }
+    bool resolveBlock(dt::Ctx& c, Block& b) {
+        if (!b.sym || b.n > sizeof b.saved[0]) {
+            c.check(false, "bad Block def");
+            return false;
+        }
+        if (b.resolved) return b.ptr[0] && b.ptr[1];
+        b.ptr[0] = c.orig<unsigned char*>(b.sym);
+        b.ptr[1] = c.rev<unsigned char*>(b.sym);
+        b.resolved = true;
+        if (!b.ptr[0] || !b.ptr[1]) {
+            c.check(false, b.sym);
+            return false;
+        }
+        std::memcpy(b.saved[0], b.ptr[0], b.n);
+        std::memcpy(b.saved[1], b.ptr[1], b.n);
+        return true;
+    }
     void install(dt::Ctx& c, int side, int iter) {
+        initDefs();
         for (Slot& s : slots) {
+            if (!s.sym) { c.check(false, "null Slot sym"); continue; }
             if (!s.resolved) {
                 s.ptr[0] = c.origFn(s.sym);
                 s.ptr[1] = c.revFn(s.sym);
@@ -578,6 +674,16 @@ struct Globals {
             if (!resolve(c, lod[i])) continue;
             *lod[i].ptr[side] = g_scratch[side] + 0x3000 + i * 0x800;
         }
+        if (resolveBlock(c, players)) {
+            std::memset(players.ptr[side], 0, players.n);
+            seedEntity(playerPed[side], playerScratch[side]);
+            put<void*>(players.ptr[side], 0, playerPed[side]);
+            players.ptr[side][0x18B] = 100; // MaxHealth
+        }
+        if (resolveBlock(c, pads))
+            std::memset(pads.ptr[side], 0, pads.n);
+        if (resolveBlock(c, theCamera))
+            std::memset(theCamera.ptr[side], 0, theCamera.n);
     }
     void restorePtr(PtrSlot& s) {
         if (s.ptr[0]) *s.ptr[0] = s.saved[0];
@@ -593,6 +699,10 @@ struct Globals {
         restorePtr(refList);
         for (PtrSlot& s : pools) restorePtr(s);
         for (PtrSlot& s : lod) restorePtr(s);
+        for (Block* b : {&players, &pads, &theCamera}) {
+            if (b->ptr[0]) std::memcpy(b->ptr[0], b->saved[0], b->n);
+            if (b->ptr[1]) std::memcpy(b->ptr[1], b->saved[1], b->n);
+        }
     }
 };
 Globals g_glob;
@@ -616,6 +726,8 @@ void runEntry(dt::Ctx& c, const Entry& e) {
         Rec recs[2];
         CbRec cbs[2];
         for (int side = 0; side < 2; ++side) {
+            std::fprintf(stderr, "[core15] %s %s iter=%d\n",
+                         side ? "rev" : "orig", e.sym, iter);
             std::memset(g_scratch[side], 0, 0x4000);
             seedThis(g_this[side], e.preset, g_scratch[side], iter,
                      e.sym);
@@ -1108,744 +1220,1532 @@ const Entry kEntries[] = {
 
 } // namespace
 
-DT_TEST(core15, core15_math_0,
-        "_Z12CalcNewDeltaP5RwV2dS0_",
-        "_Z26CameraObscuredByWaterLevelv",
-        "_Z15CheckReferencesP7CEntity",
-        "_Z13CheckValidCamv",
-        "_Z16CreateIdleThreadv",
-        "_Z12DoHaspChecksv",
-        "_Z6FTruncfi",
-        "_Z37FindPlayerCentreOfWorld_NoSniperShifti") {
+DT_TEST(core15, core15_math_0_0,
+        "_Z12CalcNewDeltaP5RwV2dS0_") {
     runEntry(c, kEntries[0]); // CalcNewDelta(RwV2d*, RwV2d*)
+}
+
+DT_TEST(core15, core15_math_0_1,
+        "_Z26CameraObscuredByWaterLevelv") {
     runEntry(c, kEntries[1]); // CameraObscuredByWaterLevel()
+}
+
+DT_TEST(core15, core15_math_0_2,
+        "_Z15CheckReferencesP7CEntity") {
     runEntry(c, kEntries[2]); // CheckReferences(CEntity*)
+}
+
+DT_TEST(core15, core15_math_0_3,
+        "_Z13CheckValidCamv") {
     runEntry(c, kEntries[3]); // CheckValidCam()
+}
+
+DT_TEST(core15, core15_math_0_4,
+        "_Z16CreateIdleThreadv") {
     runEntry(c, kEntries[4]); // CreateIdleThread()
+}
+
+DT_TEST(core15, core15_math_0_5,
+        "_Z12DoHaspChecksv") {
     runEntry(c, kEntries[5]); // DoHaspChecks()
+}
+
+DT_TEST(core15, core15_math_0_6,
+        "_Z6FTruncfi") {
     runEntry(c, kEntries[6]); // FTrunc(float, int)
+}
+
+DT_TEST(core15, core15_math_0_7,
+        "_Z37FindPlayerCentreOfWorld_NoSniperShifti") {
     runEntry(c, kEntries[7]); // FindPlayerCentreOfWorld_NoSniperShift(int)
 }
 
-DT_TEST(core15, core15_math_1,
-        "_Z15FindPlayerCoorsi",
-        "_Z16FindPlayerEntityi",
-        "_Z17FindPlayerHeadingi",
-        "_Z16FindPlayerHeightv",
-        "_Z15FindPlayerSpeedi",
-        "_Z15FindPlayerTraini",
-        "_Z17FindPlayerVehicleib",
-        "_Z16FindPlayerWantedi") {
+DT_TEST(core15, core15_math_1_0,
+        "_Z15FindPlayerCoorsi") {
     runEntry(c, kEntries[8]); // FindPlayerCoors(int)
+}
+
+DT_TEST(core15, core15_math_1_1,
+        "_Z16FindPlayerEntityi") {
     runEntry(c, kEntries[9]); // FindPlayerEntity(int)
+}
+
+DT_TEST(core15, core15_math_1_2,
+        "_Z17FindPlayerHeadingi") {
     runEntry(c, kEntries[10]); // FindPlayerHeading(int)
+}
+
+DT_TEST(core15, core15_math_1_3,
+        "_Z16FindPlayerHeightv") {
     runEntry(c, kEntries[11]); // FindPlayerHeight()
+}
+
+DT_TEST(core15, core15_math_1_4,
+        "_Z15FindPlayerSpeedi") {
     runEntry(c, kEntries[12]); // FindPlayerSpeed(int)
+}
+
+DT_TEST(core15, core15_math_1_5,
+        "_Z15FindPlayerTraini") {
     runEntry(c, kEntries[13]); // FindPlayerTrain(int)
+}
+
+DT_TEST(core15, core15_math_1_6,
+        "_Z17FindPlayerVehicleib") {
     runEntry(c, kEntries[14]); // FindPlayerVehicle(int, bool)
+}
+
+DT_TEST(core15, core15_math_1_7,
+        "_Z16FindPlayerWantedi") {
     runEntry(c, kEntries[15]); // FindPlayerWanted(int)
 }
 
-DT_TEST(core15, core15_math_2,
-        "_Z27FindSplinePathPositionFloatPfS_fRj",
-        "_Z18GetAccidentManagerv",
-        "_Z11GetBufferIDP7CEntity",
-        "_Z19GetCurrentCameraPadv",
-        "_Z11GetFilenamePKc",
-        "_Z20GetLevelSplashScreeni",
-        "_Z16GetNameAndDamagePKcPcRb",
-        "_Z8IntToStriPc") {
+DT_TEST(core15, core15_math_2_0,
+        "_Z27FindSplinePathPositionFloatPfS_fRj") {
     runEntry(c, kEntries[16]); // FindSplinePathPositionFloat(float*, float*, float, unsigned int&)
+}
+
+DT_TEST(core15, core15_math_2_1,
+        "_Z18GetAccidentManagerv") {
     runEntry(c, kEntries[17]); // GetAccidentManager()
+}
+
+DT_TEST(core15, core15_math_2_2,
+        "_Z11GetBufferIDP7CEntity") {
     runEntry(c, kEntries[18]); // GetBufferID(CEntity*)
+}
+
+DT_TEST(core15, core15_math_2_3,
+        "_Z19GetCurrentCameraPadv") {
     runEntry(c, kEntries[19]); // GetCurrentCameraPad()
+}
+
+DT_TEST(core15, core15_math_2_4,
+        "_Z11GetFilenamePKc") {
     runEntry(c, kEntries[20]); // GetFilename(char const*)
+}
+
+DT_TEST(core15, core15_math_2_5,
+        "_Z20GetLevelSplashScreeni") {
     runEntry(c, kEntries[21]); // GetLevelSplashScreen(int)
+}
+
+DT_TEST(core15, core15_math_2_6,
+        "_Z16GetNameAndDamagePKcPcRb") {
     runEntry(c, kEntries[22]); // GetNameAndDamage(char const*, char*, bool&)
+}
+
+DT_TEST(core15, core15_math_2_7,
+        "_Z8IntToStriPc") {
     runEntry(c, kEntries[23]); // IntToStr(int, char*)
 }
 
-DT_TEST(core15, core15_math_3,
-        "_Z19IsDummyPointerValidP6CDummy",
-        "_Z20IsEntityPointerValidP7CEntity",
-        "_Z19IsPlayerRemotePlanev",
-        "_Z18LimitFrustumVectorR7CVectorRKS_f",
-        "_Z10LittleTestv",
-        "_Z20MakeAngleLessThan180Rf",
-        "_Z22MatchModelStringUint16Pct",
-        "_Z22MemoryCardVersionCheckv") {
+DT_TEST(core15, core15_math_3_0,
+        "_Z19IsDummyPointerValidP6CDummy") {
     runEntry(c, kEntries[24]); // IsDummyPointerValid(CDummy*)
+}
+
+DT_TEST(core15, core15_math_3_1,
+        "_Z20IsEntityPointerValidP7CEntity") {
     runEntry(c, kEntries[25]); // IsEntityPointerValid(CEntity*)
+}
+
+DT_TEST(core15, core15_math_3_2,
+        "_Z19IsPlayerRemotePlanev") {
     runEntry(c, kEntries[26]); // IsPlayerRemotePlane()
+}
+
+DT_TEST(core15, core15_math_3_3,
+        "_Z18LimitFrustumVectorR7CVectorRKS_f") {
     runEntry(c, kEntries[27]); // LimitFrustumVector(CVector&, CVector const&, float)
+}
+
+DT_TEST(core15, core15_math_3_4,
+        "_Z10LittleTestv") {
     runEntry(c, kEntries[28]); // LittleTest()
+}
+
+DT_TEST(core15, core15_math_3_5,
+        "_Z20MakeAngleLessThan180Rf") {
     runEntry(c, kEntries[29]); // MakeAngleLessThan180(float&)
+}
+
+DT_TEST(core15, core15_math_3_6,
+        "_Z22MatchModelStringUint16Pct") {
     runEntry(c, kEntries[30]); // MatchModelStringUint16(char*, unsigned short)
+}
+
+DT_TEST(core15, core15_math_3_7,
+        "_Z22MemoryCardVersionCheckv") {
     runEntry(c, kEntries[31]); // MemoryCardVersionCheck()
 }
 
-DT_TEST(core15, core15_math_4,
-        "_Z7MoveMemPPv",
-        "_Z26NormalCollisionVectorFixupP16CompressedVectori",
-        "_Z6ObrInti",
-        "_Z7ObrInt2ii",
-        "_Z7ObrInt3iii",
-        "_Z7ObrInt4iiii",
-        "_Z7ObrInt5iiiii",
-        "_Z7ObrInt6iiiiii") {
+DT_TEST(core15, core15_math_4_0,
+        "_Z7MoveMemPPv") {
     runEntry(c, kEntries[32]); // MoveMem(void**)
+}
+
+DT_TEST(core15, core15_math_4_1,
+        "_Z26NormalCollisionVectorFixupP16CompressedVectori") {
     runEntry(c, kEntries[33]); // NormalCollisionVectorFixup(CompressedVector*, int)
+}
+
+DT_TEST(core15, core15_math_4_2,
+        "_Z6ObrInti") {
     runEntry(c, kEntries[34]); // ObrInt(int)
+}
+
+DT_TEST(core15, core15_math_4_3,
+        "_Z7ObrInt2ii") {
     runEntry(c, kEntries[35]); // ObrInt2(int, int)
+}
+
+DT_TEST(core15, core15_math_4_4,
+        "_Z7ObrInt3iii") {
     runEntry(c, kEntries[36]); // ObrInt3(int, int, int)
+}
+
+DT_TEST(core15, core15_math_4_5,
+        "_Z7ObrInt4iiii") {
     runEntry(c, kEntries[37]); // ObrInt4(int, int, int, int)
+}
+
+DT_TEST(core15, core15_math_4_6,
+        "_Z7ObrInt5iiiii") {
     runEntry(c, kEntries[38]); // ObrInt5(int, int, int, int, int)
+}
+
+DT_TEST(core15, core15_math_4_7,
+        "_Z7ObrInt6iiiiii") {
     runEntry(c, kEntries[39]); // ObrInt6(int, int, int, int, int, int)
 }
 
-DT_TEST(core15, core15_math_5,
-        "_Z19PlayerIsEnteringCarv",
-        "_Z25PrintGapsInModelInfoArrayv",
-        "_Z12PrintMetricsv",
-        "_Z16PrintRwUsageInfov",
-        "_Z15RenderDebugShitv",
-        "_Z23SetAtomicModelInfoFlagsP16CAtomicModelInfoj",
-        "_Z21SetBaseModelInfoFlagsP14CBaseModelInfoj",
-        "_Z22SetClumpModelInfoFlagsP15CClumpModelInfoj") {
+DT_TEST(core15, core15_math_5_0,
+        "_Z19PlayerIsEnteringCarv") {
     runEntry(c, kEntries[40]); // PlayerIsEnteringCar()
+}
+
+DT_TEST(core15, core15_math_5_1,
+        "_Z25PrintGapsInModelInfoArrayv") {
     runEntry(c, kEntries[41]); // PrintGapsInModelInfoArray()
+}
+
+DT_TEST(core15, core15_math_5_2,
+        "_Z12PrintMetricsv") {
     runEntry(c, kEntries[42]); // PrintMetrics()
+}
+
+DT_TEST(core15, core15_math_5_3,
+        "_Z16PrintRwUsageInfov") {
     runEntry(c, kEntries[43]); // PrintRwUsageInfo()
+}
+
+DT_TEST(core15, core15_math_5_4,
+        "_Z15RenderDebugShitv") {
     runEntry(c, kEntries[44]); // RenderDebugShit()
+}
+
+DT_TEST(core15, core15_math_5_5,
+        "_Z23SetAtomicModelInfoFlagsP16CAtomicModelInfoj") {
     runEntry(c, kEntries[45]); // SetAtomicModelInfoFlags(CAtomicModelInfo*, unsigned int)
+}
+
+DT_TEST(core15, core15_math_5_6,
+        "_Z21SetBaseModelInfoFlagsP14CBaseModelInfoj") {
     runEntry(c, kEntries[46]); // SetBaseModelInfoFlags(CBaseModelInfo*, unsigned int)
+}
+
+DT_TEST(core15, core15_math_5_7,
+        "_Z22SetClumpModelInfoFlagsP15CClumpModelInfoj") {
     runEntry(c, kEntries[47]); // SetClumpModelInfoFlags(CClumpModelInfo*, unsigned int)
 }
 
-DT_TEST(core15, core15_math_6,
-        "_ZL14SetCompAlphaCBP10RpMaterialPv",
-        "_Z21SetupExceptionHandlerv",
-        "_Z24SetupPerformanceCountersv",
-        "_Z19SwapModelEndiannessR9CColModel",
-        "_Z13TakeJPegPhotoP8RwCamera",
-        "_Z16TestModelIndicesv",
-        "_Z14ToggleDebugFPSv",
-        "_Z14TransformPointRK16CSimpleTransformRK5RwV3d") {
+DT_TEST(core15, core15_math_6_0,
+        "_ZL14SetCompAlphaCBP10RpMaterialPv") {
     runEntry(c, kEntries[48]); // SetCompAlphaCB(RpMaterial*, void*)
+}
+
+DT_TEST(core15, core15_math_6_1,
+        "_Z21SetupExceptionHandlerv") {
     runEntry(c, kEntries[49]); // SetupExceptionHandler()
+}
+
+DT_TEST(core15, core15_math_6_2,
+        "_Z24SetupPerformanceCountersv") {
     runEntry(c, kEntries[50]); // SetupPerformanceCounters()
+}
+
+DT_TEST(core15, core15_math_6_3,
+        "_Z19SwapModelEndiannessR9CColModel") {
     runEntry(c, kEntries[51]); // SwapModelEndianness(CColModel&)
+}
+
+DT_TEST(core15, core15_math_6_4,
+        "_Z13TakeJPegPhotoP8RwCamera") {
     runEntry(c, kEntries[52]); // TakeJPegPhoto(RwCamera*)
+}
+
+DT_TEST(core15, core15_math_6_5,
+        "_Z16TestModelIndicesv") {
     runEntry(c, kEntries[53]); // TestModelIndices()
+}
+
+DT_TEST(core15, core15_math_6_6,
+        "_Z14ToggleDebugFPSv") {
     runEntry(c, kEntries[54]); // ToggleDebugFPS()
+}
+
+DT_TEST(core15, core15_math_6_7,
+        "_Z14TransformPointRK16CSimpleTransformRK5RwV3d") {
     runEntry(c, kEntries[55]); // TransformPoint(CSimpleTransform const&, RwV3d const&)
 }
 
-DT_TEST(core15, core15_math_7,
-        "_Z14TransformPointR5RwV3dRK16CSimpleTransformRKS_",
-        "_Z15TransformPointsP5RwV3diRK16CSimpleTransformPKS_",
-        "_Z15TransformVectorRK16CSimpleTransformRK5RwV3d",
-        "_Z15TransformVectorR5RwV3dRK16CSimpleTransformRKS_",
-        "_Z16TransformVectorsP5RwV3diRK16CSimpleTransformPKS_",
-        "_Z31TranslationCollisionVectorFixupP16CompressedVectori",
-        "_Z8VecTruncP7CVectori",
-        "_Z8WaveFuncffff") {
+DT_TEST(core15, core15_math_7_0,
+        "_Z14TransformPointR5RwV3dRK16CSimpleTransformRKS_") {
     runEntry(c, kEntries[56]); // TransformPoint(RwV3d&, CSimpleTransform const&, RwV3d const&)
+}
+
+DT_TEST(core15, core15_math_7_1,
+        "_Z15TransformPointsP5RwV3diRK16CSimpleTransformPKS_") {
     runEntry(c, kEntries[57]); // TransformPoints(RwV3d*, int, CSimpleTransform const&, RwV3d const*)
+}
+
+DT_TEST(core15, core15_math_7_2,
+        "_Z15TransformVectorRK16CSimpleTransformRK5RwV3d") {
     runEntry(c, kEntries[58]); // TransformVector(CSimpleTransform const&, RwV3d const&)
+}
+
+DT_TEST(core15, core15_math_7_3,
+        "_Z15TransformVectorR5RwV3dRK16CSimpleTransformRKS_") {
     runEntry(c, kEntries[59]); // TransformVector(RwV3d&, CSimpleTransform const&, RwV3d const&)
+}
+
+DT_TEST(core15, core15_math_7_4,
+        "_Z16TransformVectorsP5RwV3diRK16CSimpleTransformPKS_") {
     runEntry(c, kEntries[60]); // TransformVectors(RwV3d*, int, CSimpleTransform const&, RwV3d const*)
+}
+
+DT_TEST(core15, core15_math_7_5,
+        "_Z31TranslationCollisionVectorFixupP16CompressedVectori") {
     runEntry(c, kEntries[61]); // TranslationCollisionVectorFixup(CompressedVector*, int)
+}
+
+DT_TEST(core15, core15_math_7_6,
+        "_Z8VecTruncP7CVectori") {
     runEntry(c, kEntries[62]); // VecTrunc(CVector*, int)
+}
+
+DT_TEST(core15, core15_math_7_7,
+        "_Z8WaveFuncffff") {
     runEntry(c, kEntries[63]); // WaveFunc(float, float, float, float)
 }
 
-DT_TEST(core15, core15_math_8,
-        "_Z12WellBufferMefPfS_ffb",
-        "_Z11bIsLampPosti",
-        "_Z8sortLODsPKvS0_",
-        "_Z14SwapEndiannessI7CColBoxEvPT_",
-        "_Z14SwapEndiannessI8CColLineEvPT_",
-        "_Z14SwapEndiannessI16CColModelSectionEvPT_",
-        "_Z14SwapEndiannessI10CColSphereEvPT_",
-        "_Z14SwapEndiannessI12CColTriangleEvPT_") {
+DT_TEST(core15, core15_math_8_0,
+        "_Z12WellBufferMefPfS_ffb") {
     runEntry(c, kEntries[64]); // WellBufferMe(float, float*, float*, float, float, bool)
+}
+
+DT_TEST(core15, core15_math_8_1,
+        "_Z11bIsLampPosti") {
     runEntry(c, kEntries[65]); // bIsLampPost(int)
+}
+
+DT_TEST(core15, core15_math_8_2,
+        "_Z8sortLODsPKvS0_") {
     runEntry(c, kEntries[66]); // sortLODs(void const*, void const*)
+}
+
+DT_TEST(core15, core15_math_8_3,
+        "_Z14SwapEndiannessI7CColBoxEvPT_") {
     runEntry(c, kEntries[67]); // void SwapEndianness<CColBox>(CColBox*)
+}
+
+DT_TEST(core15, core15_math_8_4,
+        "_Z14SwapEndiannessI8CColLineEvPT_") {
     runEntry(c, kEntries[68]); // void SwapEndianness<CColLine>(CColLine*)
+}
+
+DT_TEST(core15, core15_math_8_5,
+        "_Z14SwapEndiannessI16CColModelSectionEvPT_") {
     runEntry(c, kEntries[69]); // void SwapEndianness<CColModelSection>(CColModelSection*)
+}
+
+DT_TEST(core15, core15_math_8_6,
+        "_Z14SwapEndiannessI10CColSphereEvPT_") {
     runEntry(c, kEntries[70]); // void SwapEndianness<CColSphere>(CColSphere*)
+}
+
+DT_TEST(core15, core15_math_8_7,
+        "_Z14SwapEndiannessI12CColTriangleEvPT_") {
     runEntry(c, kEntries[71]); // void SwapEndianness<CColTriangle>(CColTriangle*)
 }
 
-DT_TEST(core15, core15_math_9,
-        "_Z14SwapEndiannessI22CSerializedColTriangleEvPT_",
-        "_Z14SwapEndiannessI27CSerializedColTrianglePlaneEvPT_") {
+DT_TEST(core15, core15_math_9_0,
+        "_Z14SwapEndiannessI22CSerializedColTriangleEvPT_") {
     runEntry(c, kEntries[72]); // void SwapEndianness<CSerializedColTriangle>(CSerializedColTriangle*)
+}
+
+DT_TEST(core15, core15_math_9_1,
+        "_Z14SwapEndiannessI27CSerializedColTrianglePlaneEvPT_") {
     runEntry(c, kEntries[73]); // void SwapEndianness<CSerializedColTrianglePlane>(CSerializedColTrianglePlane*)
 }
 
-DT_TEST(core15, core15_cam_10,
-        "_ZN4CCam17DoAverageOnVectorERK7CVector",
-        "_ZN4CCam9DoCamBumpEff",
-        "_ZN4CCam28GetBoatLook_L_R_HeightOffsetERf",
-        "_ZN4CCam21GetLookAlongGroundPosEP7CEntityP4CPedR7CVectorS5_",
-        "_ZN4CCam22GetLookFromLampPostPosEP7CEntityP4CPedR7CVectorS5_",
-        "_ZN4CCam22GetLookOverShoulderPosEP7CEntityP4CPedR7CVectorS5_",
-        "_ZN4CCam20GetVectorsReadyForRWEv",
-        "_ZN4CCam22GetWeaponFirstPersonOnEv") {
+DT_TEST(core15, core15_cam_10_0,
+        "_ZN4CCam17DoAverageOnVectorERK7CVector") {
     runEntry(c, kEntries[74]); // CCam::DoAverageOnVector(CVector const&)
+}
+
+DT_TEST(core15, core15_cam_10_1,
+        "_ZN4CCam9DoCamBumpEff") {
     runEntry(c, kEntries[75]); // CCam::DoCamBump(float, float)
+}
+
+DT_TEST(core15, core15_cam_10_2,
+        "_ZN4CCam28GetBoatLook_L_R_HeightOffsetERf") {
     runEntry(c, kEntries[76]); // CCam::GetBoatLook_L_R_HeightOffset(float&)
+}
+
+DT_TEST(core15, core15_cam_10_3,
+        "_ZN4CCam21GetLookAlongGroundPosEP7CEntityP4CPedR7CVectorS5_") {
     runEntry(c, kEntries[77]); // CCam::GetLookAlongGroundPos(CEntity*, CPed*, CVector&, CVector&)
+}
+
+DT_TEST(core15, core15_cam_10_4,
+        "_ZN4CCam22GetLookFromLampPostPosEP7CEntityP4CPedR7CVectorS5_") {
     runEntry(c, kEntries[78]); // CCam::GetLookFromLampPostPos(CEntity*, CPed*, CVector&, CVector&)
+}
+
+DT_TEST(core15, core15_cam_10_5,
+        "_ZN4CCam22GetLookOverShoulderPosEP7CEntityP4CPedR7CVectorS5_") {
     runEntry(c, kEntries[79]); // CCam::GetLookOverShoulderPos(CEntity*, CPed*, CVector&, CVector&)
+}
+
+DT_TEST(core15, core15_cam_10_6,
+        "_ZN4CCam20GetVectorsReadyForRWEv") {
     runEntry(c, kEntries[80]); // CCam::GetVectorsReadyForRW()
+}
+
+DT_TEST(core15, core15_cam_10_7,
+        "_ZN4CCam22GetWeaponFirstPersonOnEv") {
     runEntry(c, kEntries[81]); // CCam::GetWeaponFirstPersonOn()
 }
 
-DT_TEST(core15, core15_cam_11,
-        "_ZN4CCam15IsTargetInWaterERK7CVector",
-        "_ZN4CCam8LookLeftEv",
-        "_ZN4CCam19ProcessArrestCamTwoEv",
-        "_ZN4CCam17Process_BehindCarERK7CVectorfff",
-        "_ZN4CCam13Process_FixedERK7CVectorfff",
-        "_ZN4CCam22Using3rdPersonMouseCamEv",
-        "_ZN7CCamera24ConeCastCollisionResolveEP7CVectorS1_S1_ffPf",
-        "_ZN7CCamera20ConsiderPedAsDuckingEP4CPed") {
+DT_TEST(core15, core15_cam_11_0,
+        "_ZN4CCam15IsTargetInWaterERK7CVector") {
     runEntry(c, kEntries[82]); // CCam::IsTargetInWater(CVector const&)
+}
+
+DT_TEST(core15, core15_cam_11_1,
+        "_ZN4CCam8LookLeftEv") {
     runEntry(c, kEntries[83]); // CCam::LookLeft()
+}
+
+DT_TEST(core15, core15_cam_11_2,
+        "_ZN4CCam19ProcessArrestCamTwoEv") {
     runEntry(c, kEntries[84]); // CCam::ProcessArrestCamTwo()
+}
+
+DT_TEST(core15, core15_cam_11_3,
+        "_ZN4CCam17Process_BehindCarERK7CVectorfff") {
     runEntry(c, kEntries[85]); // CCam::Process_BehindCar(CVector const&, float, float, float)
+}
+
+DT_TEST(core15, core15_cam_11_4,
+        "_ZN4CCam13Process_FixedERK7CVectorfff") {
     runEntry(c, kEntries[86]); // CCam::Process_Fixed(CVector const&, float, float, float)
+}
+
+DT_TEST(core15, core15_cam_11_5,
+        "_ZN4CCam22Using3rdPersonMouseCamEv") {
     runEntry(c, kEntries[87]); // CCam::Using3rdPersonMouseCam()
+}
+
+DT_TEST(core15, core15_cam_11_6,
+        "_ZN7CCamera24ConeCastCollisionResolveEP7CVectorS1_S1_ffPf") {
     runEntry(c, kEntries[88]); // CCamera::ConeCastCollisionResolve(CVector*, CVector*, CVector*, float, float, float*)
+}
+
+DT_TEST(core15, core15_cam_11_7,
+        "_ZN7CCamera20ConsiderPedAsDuckingEP4CPed") {
     runEntry(c, kEntries[89]); // CCamera::ConsiderPedAsDucking(CPed*)
 }
 
-DT_TEST(core15, core15_cam_12,
-        "_ZN7CCamera28Find3rdPersonCamTargetVectorEf7CVectorRS0_S1_",
-        "_ZN7CCamera24GetRoughDistanceToGroundEv",
-        "_ZN7CCamera28HandleCameraMotionForDuckingEP4CPedP7CVectorS3_b",
-        "_ZN7CCamera37HandleCameraMotionForDuckingDuringAimEP4CPedP7CVectorS3_b",
-        "_ZN7CCamera16RenderMotionBlurEv",
-        "_ZN7CCamera56SetCameraDirectlyBehindForFollowPed_ForAPed_CamOnAStringEP4CPed",
-        "_ZN7CCamera57SetCameraDirectlyInFrontForFollowPed_ForAPed_CamOnAStringEP4CPed",
-        "_ZN11CHandShaker7ProcessEf") {
+DT_TEST(core15, core15_cam_12_0,
+        "_ZN7CCamera28Find3rdPersonCamTargetVectorEf7CVectorRS0_S1_") {
     runEntry(c, kEntries[90]); // CCamera::Find3rdPersonCamTargetVector(float, CVector, CVector&, CVector&)
+}
+
+DT_TEST(core15, core15_cam_12_1,
+        "_ZN7CCamera24GetRoughDistanceToGroundEv") {
     runEntry(c, kEntries[91]); // CCamera::GetRoughDistanceToGround()
+}
+
+DT_TEST(core15, core15_cam_12_2,
+        "_ZN7CCamera28HandleCameraMotionForDuckingEP4CPedP7CVectorS3_b") {
     runEntry(c, kEntries[92]); // CCamera::HandleCameraMotionForDucking(CPed*, CVector*, CVector*, bool)
+}
+
+DT_TEST(core15, core15_cam_12_3,
+        "_ZN7CCamera37HandleCameraMotionForDuckingDuringAimEP4CPedP7CVectorS3_b") {
     runEntry(c, kEntries[93]); // CCamera::HandleCameraMotionForDuckingDuringAim(CPed*, CVector*, CVector*, bool)
+}
+
+DT_TEST(core15, core15_cam_12_4,
+        "_ZN7CCamera16RenderMotionBlurEv") {
     runEntry(c, kEntries[94]); // CCamera::RenderMotionBlur()
+}
+
+DT_TEST(core15, core15_cam_12_5,
+        "_ZN7CCamera56SetCameraDirectlyBehindForFollowPed_ForAPed_CamOnAStringEP4CPed") {
     runEntry(c, kEntries[95]); // CCamera::SetCameraDirectlyBehindForFollowPed_ForAPed_CamOnAString(CPed*)
+}
+
+DT_TEST(core15, core15_cam_12_6,
+        "_ZN7CCamera57SetCameraDirectlyInFrontForFollowPed_ForAPed_CamOnAStringEP4CPed") {
     runEntry(c, kEntries[96]); // CCamera::SetCameraDirectlyInFrontForFollowPed_ForAPed_CamOnAString(CPed*)
+}
+
+DT_TEST(core15, core15_cam_12_7,
+        "_ZN11CHandShaker7ProcessEf") {
     runEntry(c, kEntries[97]); // CHandShaker::Process(float)
 }
 
-DT_TEST(core15, core15_cam_13,
-        "_ZN11CHandShaker5ResetEv",
-        "_ZN11CHandShaker11SetDefaultsEv",
-        "_ZN16CHeliCamSettings13RandomiseABitEv",
-        "_ZN16CHeliCamSettings5ResetEv",
-        "_ZN16CHeliCamSettings10SetDefaultEv",
-        "_ZN8CIdleCam4InitEv",
-        "_ZN8CIdleCam18IsItTimeForIdleCamEv",
-        "_ZN8CIdleCam7ProcessEv") {
+DT_TEST(core15, core15_cam_13_0,
+        "_ZN11CHandShaker5ResetEv") {
     runEntry(c, kEntries[98]); // CHandShaker::Reset()
+}
+
+DT_TEST(core15, core15_cam_13_1,
+        "_ZN11CHandShaker11SetDefaultsEv") {
     runEntry(c, kEntries[99]); // CHandShaker::SetDefaults()
+}
+
+DT_TEST(core15, core15_cam_13_2,
+        "_ZN16CHeliCamSettings13RandomiseABitEv") {
     runEntry(c, kEntries[100]); // CHeliCamSettings::RandomiseABit()
+}
+
+DT_TEST(core15, core15_cam_13_3,
+        "_ZN16CHeliCamSettings5ResetEv") {
     runEntry(c, kEntries[101]); // CHeliCamSettings::Reset()
+}
+
+DT_TEST(core15, core15_cam_13_4,
+        "_ZN16CHeliCamSettings10SetDefaultEv") {
     runEntry(c, kEntries[102]); // CHeliCamSettings::SetDefault()
+}
+
+DT_TEST(core15, core15_cam_13_5,
+        "_ZN8CIdleCam4InitEv") {
     runEntry(c, kEntries[103]); // CIdleCam::Init()
+}
+
+DT_TEST(core15, core15_cam_13_6,
+        "_ZN8CIdleCam18IsItTimeForIdleCamEv") {
     runEntry(c, kEntries[104]); // CIdleCam::IsItTimeForIdleCam()
+}
+
+DT_TEST(core15, core15_cam_13_7,
+        "_ZN8CIdleCam7ProcessEv") {
     runEntry(c, kEntries[105]); // CIdleCam::Process()
 }
 
-DT_TEST(core15, core15_cam_14,
-        "_ZN8CIdleCam20ProcessIdleCamTickerEv",
-        "_ZN8CIdleCam5ResetEb",
-        "_ZN8CIdleCam22VectorToAnglesRotXRotZEP7CVectorPfS2_",
-        "_ZN24CMousePointerStateHelper13GetMouseSetUpEv",
-        "_ZN11CPCKeyboard20GetCurrentKeyPressedEh",
-        "_ZN11CPCKeyboard10GetKeyDownEthPc",
-        "_ZN11CPCKeyboard14GetKeyJustDownEthPc",
-        "_ZN11CPCKeyboard10KeyToAsciiEhii") {
+DT_TEST(core15, core15_cam_14_0,
+        "_ZN8CIdleCam20ProcessIdleCamTickerEv") {
     runEntry(c, kEntries[106]); // CIdleCam::ProcessIdleCamTicker()
+}
+
+DT_TEST(core15, core15_cam_14_1,
+        "_ZN8CIdleCam5ResetEb") {
     runEntry(c, kEntries[107]); // CIdleCam::Reset(bool)
+}
+
+DT_TEST(core15, core15_cam_14_2,
+        "_ZN8CIdleCam22VectorToAnglesRotXRotZEP7CVectorPfS2_") {
     runEntry(c, kEntries[108]); // CIdleCam::VectorToAnglesRotXRotZ(CVector*, float*, float*)
+}
+
+DT_TEST(core15, core15_cam_14_3,
+        "_ZN24CMousePointerStateHelper13GetMouseSetUpEv") {
     runEntry(c, kEntries[109]); // CMousePointerStateHelper::GetMouseSetUp()
+}
+
+DT_TEST(core15, core15_cam_14_4,
+        "_ZN11CPCKeyboard20GetCurrentKeyPressedEh") {
     runEntry(c, kEntries[110]); // CPCKeyboard::GetCurrentKeyPressed(unsigned char)
+}
+
+DT_TEST(core15, core15_cam_14_5,
+        "_ZN11CPCKeyboard10GetKeyDownEthPc") {
     runEntry(c, kEntries[111]); // CPCKeyboard::GetKeyDown(unsigned short, unsigned char, char*)
+}
+
+DT_TEST(core15, core15_cam_14_6,
+        "_ZN11CPCKeyboard14GetKeyJustDownEthPc") {
     runEntry(c, kEntries[112]); // CPCKeyboard::GetKeyJustDown(unsigned short, unsigned char, char*)
+}
+
+DT_TEST(core15, core15_cam_14_7,
+        "_ZN11CPCKeyboard10KeyToAsciiEhii") {
     runEntry(c, kEntries[113]); // CPCKeyboard::KeyToAscii(unsigned char, int, int)
 }
 
-DT_TEST(core15, core15_cam_15,
+DT_TEST(core15, core15_cam_15_0,
         "_ZN4CPad22WeaponUsesAttackButtonEP4CPed") {
     runEntry(c, kEntries[114]); // CPad::WeaponUsesAttackButton(CPed*)
 }
 
-DT_TEST(core15, core15_colour_16,
-        "_ZN10CTimeCycle6AddOneER4CBoxsifff",
-        "_ZN10CTimeCycle16FindTimeCycleBoxE7CVectorPP13CTimeCycleBoxPfbbS2_",
-        "_ZN10CTimeCycle19FindFarClipForCoorsE7CVector",
-        "_ZN10CColourSetC1Eii",
-        "_ZN10CColourSetC2Eii",
-        "_ZN10CColourSet11InterpolateEPS_S0_ffb",
-        "_ZN10CTimeCycle14GetAmbientBlueEv",
-        "_ZN10CTimeCycle31GetAmbientBlue_BeforeBrightnessEv") {
+DT_TEST(core15, core15_colour_16_0,
+        "_ZN10CTimeCycle6AddOneER4CBoxsifff") {
     runEntry(c, kEntries[115]); // CTimeCycle::AddOne(CBox&, short, int, float, float, float)
+}
+
+DT_TEST(core15, core15_colour_16_1,
+        "_ZN10CTimeCycle16FindTimeCycleBoxE7CVectorPP13CTimeCycleBoxPfbbS2_") {
     runEntry(c, kEntries[116]); // CTimeCycle::FindTimeCycleBox(CVector, CTimeCycleBox**, float*, bool, bool, CTimeCycleBox*)
+}
+
+DT_TEST(core15, core15_colour_16_2,
+        "_ZN10CTimeCycle19FindFarClipForCoorsE7CVector") {
     runEntry(c, kEntries[117]); // CTimeCycle::FindFarClipForCoors(CVector)
+}
+
+DT_TEST(core15, core15_colour_16_3,
+        "_ZN10CColourSetC1Eii") {
     runEntry(c, kEntries[118]); // CColourSet::CColourSet(int, int)
+}
+
+DT_TEST(core15, core15_colour_16_4,
+        "_ZN10CColourSetC2Eii") {
     runEntry(c, kEntries[119]); // CColourSet::CColourSet(int, int)
+}
+
+DT_TEST(core15, core15_colour_16_5,
+        "_ZN10CColourSet11InterpolateEPS_S0_ffb") {
     runEntry(c, kEntries[120]); // CColourSet::Interpolate(CColourSet*, CColourSet*, float, float, bool)
+}
+
+DT_TEST(core15, core15_colour_16_6,
+        "_ZN10CTimeCycle14GetAmbientBlueEv") {
     runEntry(c, kEntries[121]); // CTimeCycle::GetAmbientBlue()
+}
+
+DT_TEST(core15, core15_colour_16_7,
+        "_ZN10CTimeCycle31GetAmbientBlue_BeforeBrightnessEv") {
     runEntry(c, kEntries[122]); // CTimeCycle::GetAmbientBlue_BeforeBrightness()
 }
 
-DT_TEST(core15, core15_colour_17,
-        "_ZN10CTimeCycle18GetAmbientBlue_ObjEv",
-        "_ZN10CTimeCycle15GetAmbientGreenEv",
-        "_ZN10CTimeCycle32GetAmbientGreen_BeforeBrightnessEv",
-        "_ZN10CTimeCycle19GetAmbientGreen_ObjEv",
-        "_ZN10CTimeCycle13GetAmbientRedEv",
-        "_ZN10CTimeCycle30GetAmbientRed_BeforeBrightnessEv",
-        "_ZN10CTimeCycle17GetAmbientRed_ObjEv",
-        "_ZN10CTimeCycle14InitForRestartEv") {
+DT_TEST(core15, core15_colour_17_0,
+        "_ZN10CTimeCycle18GetAmbientBlue_ObjEv") {
     runEntry(c, kEntries[123]); // CTimeCycle::GetAmbientBlue_Obj()
+}
+
+DT_TEST(core15, core15_colour_17_1,
+        "_ZN10CTimeCycle15GetAmbientGreenEv") {
     runEntry(c, kEntries[124]); // CTimeCycle::GetAmbientGreen()
+}
+
+DT_TEST(core15, core15_colour_17_2,
+        "_ZN10CTimeCycle32GetAmbientGreen_BeforeBrightnessEv") {
     runEntry(c, kEntries[125]); // CTimeCycle::GetAmbientGreen_BeforeBrightness()
+}
+
+DT_TEST(core15, core15_colour_17_3,
+        "_ZN10CTimeCycle19GetAmbientGreen_ObjEv") {
     runEntry(c, kEntries[126]); // CTimeCycle::GetAmbientGreen_Obj()
+}
+
+DT_TEST(core15, core15_colour_17_4,
+        "_ZN10CTimeCycle13GetAmbientRedEv") {
     runEntry(c, kEntries[127]); // CTimeCycle::GetAmbientRed()
+}
+
+DT_TEST(core15, core15_colour_17_5,
+        "_ZN10CTimeCycle30GetAmbientRed_BeforeBrightnessEv") {
     runEntry(c, kEntries[128]); // CTimeCycle::GetAmbientRed_BeforeBrightness()
+}
+
+DT_TEST(core15, core15_colour_17_6,
+        "_ZN10CTimeCycle17GetAmbientRed_ObjEv") {
     runEntry(c, kEntries[129]); // CTimeCycle::GetAmbientRed_Obj()
+}
+
+DT_TEST(core15, core15_colour_17_7,
+        "_ZN10CTimeCycle14InitForRestartEv") {
     runEntry(c, kEntries[130]); // CTimeCycle::InitForRestart()
 }
 
-DT_TEST(core15, core15_colour_18,
-        "_ZN10CTimeCycle30SetConstantParametersForPostFXEv",
-        "_ZN10CTimeCycle8ShutdownEv",
-        "_ZN10CTimeCycle16StartExtraColourEib",
-        "_ZN10CTimeCycle15StopExtraColourEb") {
+DT_TEST(core15, core15_colour_18_0,
+        "_ZN10CTimeCycle30SetConstantParametersForPostFXEv") {
     runEntry(c, kEntries[131]); // CTimeCycle::SetConstantParametersForPostFX()
+}
+
+DT_TEST(core15, core15_colour_18_1,
+        "_ZN10CTimeCycle8ShutdownEv") {
     runEntry(c, kEntries[132]); // CTimeCycle::Shutdown()
+}
+
+DT_TEST(core15, core15_colour_18_2,
+        "_ZN10CTimeCycle16StartExtraColourEib") {
     runEntry(c, kEntries[133]); // CTimeCycle::StartExtraColour(int, bool)
+}
+
+DT_TEST(core15, core15_colour_18_3,
+        "_ZN10CTimeCycle15StopExtraColourEb") {
     runEntry(c, kEntries[134]); // CTimeCycle::StopExtraColour(bool)
 }
 
-DT_TEST(core15, core15_fire_19,
-        "_ZNK9CAccident6IsFreeEv",
-        "_ZN16CAccidentManagerC1Ev",
-        "_ZN16CAccidentManagerC2Ev",
-        "_ZNK16CAccidentManager24ComputeNoOfFreeAccidentsEv",
-        "_ZN16CAccidentManager22GetNearestFreeAccidentERK7CVectorb",
-        "_ZN16CAccidentManager35GetNearestFreeAccidentExceptThisOneERK7CVectorP9CAccidentb",
-        "_ZN16CAccidentManagerD1Ev",
-        "_ZN16CAccidentManagerD2Ev") {
+DT_TEST(core15, core15_fire_19_0,
+        "_ZNK9CAccident6IsFreeEv") {
     runEntry(c, kEntries[135]); // CAccident::IsFree() const
+}
+
+DT_TEST(core15, core15_fire_19_1,
+        "_ZN16CAccidentManagerC1Ev") {
     runEntry(c, kEntries[136]); // CAccidentManager::CAccidentManager()
+}
+
+DT_TEST(core15, core15_fire_19_2,
+        "_ZN16CAccidentManagerC2Ev") {
     runEntry(c, kEntries[137]); // CAccidentManager::CAccidentManager()
+}
+
+DT_TEST(core15, core15_fire_19_3,
+        "_ZNK16CAccidentManager24ComputeNoOfFreeAccidentsEv") {
     runEntry(c, kEntries[138]); // CAccidentManager::ComputeNoOfFreeAccidents() const
+}
+
+DT_TEST(core15, core15_fire_19_4,
+        "_ZN16CAccidentManager22GetNearestFreeAccidentERK7CVectorb") {
     runEntry(c, kEntries[139]); // CAccidentManager::GetNearestFreeAccident(CVector const&, bool)
+}
+
+DT_TEST(core15, core15_fire_19_5,
+        "_ZN16CAccidentManager35GetNearestFreeAccidentExceptThisOneERK7CVectorP9CAccidentb") {
     runEntry(c, kEntries[140]); // CAccidentManager::GetNearestFreeAccidentExceptThisOne(CVector const&, CAccident*, bool)
+}
+
+DT_TEST(core15, core15_fire_19_6,
+        "_ZN16CAccidentManagerD1Ev") {
     runEntry(c, kEntries[141]); // CAccidentManager::~CAccidentManager()
+}
+
+DT_TEST(core15, core15_fire_19_7,
+        "_ZN16CAccidentManagerD2Ev") {
     runEntry(c, kEntries[142]); // CAccidentManager::~CAccidentManager()
 }
 
-DT_TEST(core15, core15_fire_20,
-        "_ZN13CCreepingFire14SetReadyToBurnEv",
-        "_ZN13CCreepingFire6UpdateEv",
-        "_ZN5CFireC1Ev",
-        "_ZN5CFireC2Ev",
-        "_ZN5CFire10ExtinguishEv",
-        "_ZN5CFire10InitialiseEv",
-        "_ZN5CFireD1Ev",
-        "_ZN5CFireD2Ev") {
+DT_TEST(core15, core15_fire_20_0,
+        "_ZN13CCreepingFire14SetReadyToBurnEv") {
     runEntry(c, kEntries[143]); // CCreepingFire::SetReadyToBurn()
+}
+
+DT_TEST(core15, core15_fire_20_1,
+        "_ZN13CCreepingFire6UpdateEv") {
     runEntry(c, kEntries[144]); // CCreepingFire::Update()
+}
+
+DT_TEST(core15, core15_fire_20_2,
+        "_ZN5CFireC1Ev") {
     runEntry(c, kEntries[145]); // CFire::CFire()
+}
+
+DT_TEST(core15, core15_fire_20_3,
+        "_ZN5CFireC2Ev") {
     runEntry(c, kEntries[146]); // CFire::CFire()
+}
+
+DT_TEST(core15, core15_fire_20_4,
+        "_ZN5CFire10ExtinguishEv") {
     runEntry(c, kEntries[147]); // CFire::Extinguish()
+}
+
+DT_TEST(core15, core15_fire_20_5,
+        "_ZN5CFire10InitialiseEv") {
     runEntry(c, kEntries[148]); // CFire::Initialise()
+}
+
+DT_TEST(core15, core15_fire_20_6,
+        "_ZN5CFireD1Ev") {
     runEntry(c, kEntries[149]); // CFire::~CFire()
+}
+
+DT_TEST(core15, core15_fire_20_7,
+        "_ZN5CFireD2Ev") {
     runEntry(c, kEntries[150]); // CFire::~CFire()
 }
 
-DT_TEST(core15, core15_fire_21,
-        "_ZN12CFireManagerC1Ev",
-        "_ZN12CFireManagerC2Ev",
-        "_ZN12CFireManager23ClearAllScriptFireFlagsEv",
-        "_ZN12CFireManager15ExtinguishPointE7CVectorf",
-        "_ZN12CFireManager15FindNearestFireERK7CVectorbb",
-        "_ZN12CFireManager15GetNextFreeFireEh",
-        "_ZN12CFireManager17GetNumFiresInAreaEffffff",
-        "_ZN12CFireManager18GetNumFiresInRangeEP7CVectorf") {
+DT_TEST(core15, core15_fire_21_0,
+        "_ZN12CFireManagerC1Ev") {
     runEntry(c, kEntries[151]); // CFireManager::CFireManager()
+}
+
+DT_TEST(core15, core15_fire_21_1,
+        "_ZN12CFireManagerC2Ev") {
     runEntry(c, kEntries[152]); // CFireManager::CFireManager()
+}
+
+DT_TEST(core15, core15_fire_21_2,
+        "_ZN12CFireManager23ClearAllScriptFireFlagsEv") {
     runEntry(c, kEntries[153]); // CFireManager::ClearAllScriptFireFlags()
+}
+
+DT_TEST(core15, core15_fire_21_3,
+        "_ZN12CFireManager15ExtinguishPointE7CVectorf") {
     runEntry(c, kEntries[154]); // CFireManager::ExtinguishPoint(CVector, float)
+}
+
+DT_TEST(core15, core15_fire_21_4,
+        "_ZN12CFireManager15FindNearestFireERK7CVectorbb") {
     runEntry(c, kEntries[155]); // CFireManager::FindNearestFire(CVector const&, bool, bool)
+}
+
+DT_TEST(core15, core15_fire_21_5,
+        "_ZN12CFireManager15GetNextFreeFireEh") {
     runEntry(c, kEntries[156]); // CFireManager::GetNextFreeFire(unsigned char)
+}
+
+DT_TEST(core15, core15_fire_21_6,
+        "_ZN12CFireManager17GetNumFiresInAreaEffffff") {
     runEntry(c, kEntries[157]); // CFireManager::GetNumFiresInArea(float, float, float, float, float, float)
+}
+
+DT_TEST(core15, core15_fire_21_7,
+        "_ZN12CFireManager18GetNumFiresInRangeEP7CVectorf") {
     runEntry(c, kEntries[158]); // CFireManager::GetNumFiresInRange(CVector*, float)
 }
 
-DT_TEST(core15, core15_fire_22,
-        "_ZN12CFireManager22GetNumOfNonScriptFiresEv",
-        "_ZN12CFireManager19GetScriptFireCoordsEs",
-        "_ZN12CFireManager4InitEv",
-        "_ZN12CFireManager24IsScriptFireExtinguishedEs",
-        "_ZN12CFireManager20PlentyFiresAvailableEv",
-        "_ZN12CFireManager20RemoveAllScriptFiresEv",
-        "_ZN12CFireManager16RemoveScriptFireEs",
-        "_ZN12CFireManager18SetScriptFireAudioEsb") {
+DT_TEST(core15, core15_fire_22_0,
+        "_ZN12CFireManager22GetNumOfNonScriptFiresEv") {
     runEntry(c, kEntries[159]); // CFireManager::GetNumOfNonScriptFires()
+}
+
+DT_TEST(core15, core15_fire_22_1,
+        "_ZN12CFireManager19GetScriptFireCoordsEs") {
     runEntry(c, kEntries[160]); // CFireManager::GetScriptFireCoords(short)
+}
+
+DT_TEST(core15, core15_fire_22_2,
+        "_ZN12CFireManager4InitEv") {
     runEntry(c, kEntries[161]); // CFireManager::Init()
+}
+
+DT_TEST(core15, core15_fire_22_3,
+        "_ZN12CFireManager24IsScriptFireExtinguishedEs") {
     runEntry(c, kEntries[162]); // CFireManager::IsScriptFireExtinguished(short)
+}
+
+DT_TEST(core15, core15_fire_22_4,
+        "_ZN12CFireManager20PlentyFiresAvailableEv") {
     runEntry(c, kEntries[163]); // CFireManager::PlentyFiresAvailable()
+}
+
+DT_TEST(core15, core15_fire_22_5,
+        "_ZN12CFireManager20RemoveAllScriptFiresEv") {
     runEntry(c, kEntries[164]); // CFireManager::RemoveAllScriptFires()
+}
+
+DT_TEST(core15, core15_fire_22_6,
+        "_ZN12CFireManager16RemoveScriptFireEs") {
     runEntry(c, kEntries[165]); // CFireManager::RemoveScriptFire(short)
+}
+
+DT_TEST(core15, core15_fire_22_7,
+        "_ZN12CFireManager18SetScriptFireAudioEsb") {
     runEntry(c, kEntries[166]); // CFireManager::SetScriptFireAudio(short, bool)
 }
 
-DT_TEST(core15, core15_fire_23,
-        "_ZN12CFireManager8ShutdownEv",
-        "_ZN12CFireManagerD1Ev",
-        "_ZN12CFireManagerD2Ev") {
+DT_TEST(core15, core15_fire_23_0,
+        "_ZN12CFireManager8ShutdownEv") {
     runEntry(c, kEntries[167]); // CFireManager::Shutdown()
+}
+
+DT_TEST(core15, core15_fire_23_1,
+        "_ZN12CFireManagerD1Ev") {
     runEntry(c, kEntries[168]); // CFireManager::~CFireManager()
+}
+
+DT_TEST(core15, core15_fire_23_2,
+        "_ZN12CFireManagerD2Ev") {
     runEntry(c, kEntries[169]); // CFireManager::~CFireManager()
 }
 
-DT_TEST(core15, core15_wanted_24,
-        "_ZN6CCrime27FindImmediateDetectionRangeE10eCrimeType",
-        "_ZN7CWanted11AddCrimeToQE10eCrimeTypeyRK7CVectorbb",
-        "_ZN7CWanted15AreArmyRequiredEv",
-        "_ZN7CWanted14AreFbiRequiredEv",
-        "_ZN7CWanted20AreMiamiViceRequiredEv",
-        "_ZN7CWanted15AreSwatRequiredEv",
-        "_ZNK7CWanted17CanCopJoinPursuitEP7CCopPed",
-        "_ZN7CWanted17CanCopJoinPursuitEP7CCopPedhPS1_Rh") {
+DT_TEST(core15, core15_wanted_24_0,
+        "_ZN6CCrime27FindImmediateDetectionRangeE10eCrimeType") {
     runEntry(c, kEntries[170]); // CCrime::FindImmediateDetectionRange(eCrimeType)
+}
+
+DT_TEST(core15, core15_wanted_24_1,
+        "_ZN7CWanted11AddCrimeToQE10eCrimeTypeyRK7CVectorbb") {
     runEntry(c, kEntries[171]); // CWanted::AddCrimeToQ(eCrimeType, unsigned long long, CVector const&, bool, bool)
+}
+
+DT_TEST(core15, core15_wanted_24_2,
+        "_ZN7CWanted15AreArmyRequiredEv") {
     runEntry(c, kEntries[172]); // CWanted::AreArmyRequired()
+}
+
+DT_TEST(core15, core15_wanted_24_3,
+        "_ZN7CWanted14AreFbiRequiredEv") {
     runEntry(c, kEntries[173]); // CWanted::AreFbiRequired()
+}
+
+DT_TEST(core15, core15_wanted_24_4,
+        "_ZN7CWanted20AreMiamiViceRequiredEv") {
     runEntry(c, kEntries[174]); // CWanted::AreMiamiViceRequired()
+}
+
+DT_TEST(core15, core15_wanted_24_5,
+        "_ZN7CWanted15AreSwatRequiredEv") {
     runEntry(c, kEntries[175]); // CWanted::AreSwatRequired()
+}
+
+DT_TEST(core15, core15_wanted_24_6,
+        "_ZNK7CWanted17CanCopJoinPursuitEP7CCopPed") {
     runEntry(c, kEntries[176]); // CWanted::CanCopJoinPursuit(CCopPed*) const
+}
+
+DT_TEST(core15, core15_wanted_24_7,
+        "_ZN7CWanted17CanCopJoinPursuitEP7CCopPedhPS1_Rh") {
     runEntry(c, kEntries[177]); // CWanted::CanCopJoinPursuit(CCopPed*, unsigned char, CCopPed**, unsigned char&)
 }
 
-DT_TEST(core15, core15_wanted_25,
-        "_ZN7CWanted16CheatWantedLevelEi",
-        "_ZN7CWanted13ClearQdCrimesEv",
-        "_ZN7CWanted10InitialiseEv",
-        "_ZN7CWanted25InitialiseStaticVariablesEv",
-        "_ZN7CWanted11IsInPursuitEP7CCopPed",
-        "_ZN7CWanted13RegisterCrimeE10eCrimeTypeRK7CVectoryb",
-        "_ZN7CWanted25RegisterCrime_ImmediatelyE10eCrimeTypeRK7CVectoryb",
-        "_ZN7CWanted23RemoveExcessPursuitCopsEv") {
+DT_TEST(core15, core15_wanted_25_0,
+        "_ZN7CWanted16CheatWantedLevelEi") {
     runEntry(c, kEntries[178]); // CWanted::CheatWantedLevel(int)
+}
+
+DT_TEST(core15, core15_wanted_25_1,
+        "_ZN7CWanted13ClearQdCrimesEv") {
     runEntry(c, kEntries[179]); // CWanted::ClearQdCrimes()
+}
+
+DT_TEST(core15, core15_wanted_25_2,
+        "_ZN7CWanted10InitialiseEv") {
     runEntry(c, kEntries[180]); // CWanted::Initialise()
+}
+
+DT_TEST(core15, core15_wanted_25_3,
+        "_ZN7CWanted25InitialiseStaticVariablesEv") {
     runEntry(c, kEntries[181]); // CWanted::InitialiseStaticVariables()
+}
+
+DT_TEST(core15, core15_wanted_25_4,
+        "_ZN7CWanted11IsInPursuitEP7CCopPed") {
     runEntry(c, kEntries[182]); // CWanted::IsInPursuit(CCopPed*)
+}
+
+DT_TEST(core15, core15_wanted_25_5,
+        "_ZN7CWanted13RegisterCrimeE10eCrimeTypeRK7CVectoryb") {
     runEntry(c, kEntries[183]); // CWanted::RegisterCrime(eCrimeType, CVector const&, unsigned long long, bool)
+}
+
+DT_TEST(core15, core15_wanted_25_6,
+        "_ZN7CWanted25RegisterCrime_ImmediatelyE10eCrimeTypeRK7CVectoryb") {
     runEntry(c, kEntries[184]); // CWanted::RegisterCrime_Immediately(eCrimeType, CVector const&, unsigned long long, bool)
+}
+
+DT_TEST(core15, core15_wanted_25_7,
+        "_ZN7CWanted23RemoveExcessPursuitCopsEv") {
     runEntry(c, kEntries[185]); // CWanted::RemoveExcessPursuitCops()
 }
 
-DT_TEST(core15, core15_wanted_26,
-        "_ZN7CWanted16RemovePursuitCopEP7CCopPed",
-        "_ZN7CWanted16RemovePursuitCopEP7CCopPedPS1_Rh",
-        "_ZN7CWanted14ReportCrimeNowE10eCrimeTypeRK7CVectorb",
-        "_ZN7CWanted5ResetEv",
-        "_ZN7CWanted18ResetPolicePursuitEv",
-        "_ZN7CWanted21SetMaximumWantedLevelEi",
-        "_ZN7CWanted13SetPursuitCopEP7CCopPed",
-        "_ZN7CWanted20SetWantedLevelNoDropEi") {
+DT_TEST(core15, core15_wanted_26_0,
+        "_ZN7CWanted16RemovePursuitCopEP7CCopPed") {
     runEntry(c, kEntries[186]); // CWanted::RemovePursuitCop(CCopPed*)
+}
+
+DT_TEST(core15, core15_wanted_26_1,
+        "_ZN7CWanted16RemovePursuitCopEP7CCopPedPS1_Rh") {
     runEntry(c, kEntries[187]); // CWanted::RemovePursuitCop(CCopPed*, CCopPed**, unsigned char&)
+}
+
+DT_TEST(core15, core15_wanted_26_2,
+        "_ZN7CWanted14ReportCrimeNowE10eCrimeTypeRK7CVectorb") {
     runEntry(c, kEntries[188]); // CWanted::ReportCrimeNow(eCrimeType, CVector const&, bool)
+}
+
+DT_TEST(core15, core15_wanted_26_3,
+        "_ZN7CWanted5ResetEv") {
     runEntry(c, kEntries[189]); // CWanted::Reset()
+}
+
+DT_TEST(core15, core15_wanted_26_4,
+        "_ZN7CWanted18ResetPolicePursuitEv") {
     runEntry(c, kEntries[190]); // CWanted::ResetPolicePursuit()
+}
+
+DT_TEST(core15, core15_wanted_26_5,
+        "_ZN7CWanted21SetMaximumWantedLevelEi") {
     runEntry(c, kEntries[191]); // CWanted::SetMaximumWantedLevel(int)
+}
+
+DT_TEST(core15, core15_wanted_26_6,
+        "_ZN7CWanted13SetPursuitCopEP7CCopPed") {
     runEntry(c, kEntries[192]); // CWanted::SetPursuitCop(CCopPed*)
+}
+
+DT_TEST(core15, core15_wanted_26_7,
+        "_ZN7CWanted20SetWantedLevelNoDropEi") {
     runEntry(c, kEntries[193]); // CWanted::SetWantedLevelNoDrop(int)
 }
 
-DT_TEST(core15, core15_wanted_27,
-        "_ZN7CWanted13UpdateCrimesQEv",
-        "_ZN7CWanted17UpdateWantedLevelEv") {
+DT_TEST(core15, core15_wanted_27_0,
+        "_ZN7CWanted13UpdateCrimesQEv") {
     runEntry(c, kEntries[194]); // CWanted::UpdateCrimesQ()
+}
+
+DT_TEST(core15, core15_wanted_27_1,
+        "_ZN7CWanted17UpdateWantedLevelEv") {
     runEntry(c, kEntries[195]); // CWanted::UpdateWantedLevel()
 }
 
-DT_TEST(core15, core15_player_28,
-        "_ZN11CPlayerInfo9AddHealthEi",
-        "_ZN11CPlayerInfoC1Ev",
-        "_ZN11CPlayerInfoC2Ev",
-        "_ZN11CPlayerInfo24CancelPlayerEnteringCarsEP8CVehicle",
-        "_ZN11CPlayerInfo6GetPosEv",
-        "_ZN11CPlayerInfo8GetSpeedEv",
-        "_ZN11CPlayerInfo19GivePlayerParachuteEv",
-        "_ZN11CPlayerInfo20IsPlayerInRemoteModeEv") {
+DT_TEST(core15, core15_player_28_0,
+        "_ZN11CPlayerInfo9AddHealthEi") {
     runEntry(c, kEntries[196]); // CPlayerInfo::AddHealth(int)
+}
+
+DT_TEST(core15, core15_player_28_1,
+        "_ZN11CPlayerInfoC1Ev") {
     runEntry(c, kEntries[197]); // CPlayerInfo::CPlayerInfo()
+}
+
+DT_TEST(core15, core15_player_28_2,
+        "_ZN11CPlayerInfoC2Ev") {
     runEntry(c, kEntries[198]); // CPlayerInfo::CPlayerInfo()
+}
+
+DT_TEST(core15, core15_player_28_3,
+        "_ZN11CPlayerInfo24CancelPlayerEnteringCarsEP8CVehicle") {
     runEntry(c, kEntries[199]); // CPlayerInfo::CancelPlayerEnteringCars(CVehicle*)
+}
+
+DT_TEST(core15, core15_player_28_4,
+        "_ZN11CPlayerInfo6GetPosEv") {
     runEntry(c, kEntries[200]); // CPlayerInfo::GetPos()
+}
+
+DT_TEST(core15, core15_player_28_5,
+        "_ZN11CPlayerInfo8GetSpeedEv") {
     runEntry(c, kEntries[201]); // CPlayerInfo::GetSpeed()
+}
+
+DT_TEST(core15, core15_player_28_6,
+        "_ZN11CPlayerInfo19GivePlayerParachuteEv") {
     runEntry(c, kEntries[202]); // CPlayerInfo::GivePlayerParachute()
+}
+
+DT_TEST(core15, core15_player_28_7,
+        "_ZN11CPlayerInfo20IsPlayerInRemoteModeEv") {
     runEntry(c, kEntries[203]); // CPlayerInfo::IsPlayerInRemoteMode()
 }
 
-DT_TEST(core15, core15_player_29,
-        "_ZN11CPlayerInfo23IsRestartingAfterArrestEv",
-        "_ZN11CPlayerInfo22IsRestartingAfterDeathEv",
-        "_ZN11CPlayerInfo30IsRestartingAfterMissionFailedEv",
-        "_ZN11CPlayerInfo27PlayerFailedCriticalMissionEv",
-        "_ZN11CPlayerInfo20SetLastTargetVehicleEP8CVehicle",
-        "_ZN14CPlayerPedDataC1Ev",
-        "_ZN14CPlayerPedDataC2Ev",
-        "_ZN14CPlayerPedData15SetInitialStateEv") {
+DT_TEST(core15, core15_player_29_0,
+        "_ZN11CPlayerInfo23IsRestartingAfterArrestEv") {
     runEntry(c, kEntries[204]); // CPlayerInfo::IsRestartingAfterArrest()
+}
+
+DT_TEST(core15, core15_player_29_1,
+        "_ZN11CPlayerInfo22IsRestartingAfterDeathEv") {
     runEntry(c, kEntries[205]); // CPlayerInfo::IsRestartingAfterDeath()
+}
+
+DT_TEST(core15, core15_player_29_2,
+        "_ZN11CPlayerInfo30IsRestartingAfterMissionFailedEv") {
     runEntry(c, kEntries[206]); // CPlayerInfo::IsRestartingAfterMissionFailed()
+}
+
+DT_TEST(core15, core15_player_29_3,
+        "_ZN11CPlayerInfo27PlayerFailedCriticalMissionEv") {
     runEntry(c, kEntries[207]); // CPlayerInfo::PlayerFailedCriticalMission()
+}
+
+DT_TEST(core15, core15_player_29_4,
+        "_ZN11CPlayerInfo20SetLastTargetVehicleEP8CVehicle") {
     runEntry(c, kEntries[208]); // CPlayerInfo::SetLastTargetVehicle(CVehicle*)
+}
+
+DT_TEST(core15, core15_player_29_5,
+        "_ZN14CPlayerPedDataC1Ev") {
     runEntry(c, kEntries[209]); // CPlayerPedData::CPlayerPedData()
+}
+
+DT_TEST(core15, core15_player_29_6,
+        "_ZN14CPlayerPedDataC2Ev") {
     runEntry(c, kEntries[210]); // CPlayerPedData::CPlayerPedData()
+}
+
+DT_TEST(core15, core15_player_29_7,
+        "_ZN14CPlayerPedData15SetInitialStateEv") {
     runEntry(c, kEntries[211]); // CPlayerPedData::SetInitialState()
 }
 
-DT_TEST(core15, core15_player_30,
-        "_ZN14CPlayerPedDataD1Ev",
-        "_ZN14CPlayerPedDataD2Ev") {
+DT_TEST(core15, core15_player_30_0,
+        "_ZN14CPlayerPedDataD1Ev") {
     runEntry(c, kEntries[212]); // CPlayerPedData::~CPlayerPedData()
+}
+
+DT_TEST(core15, core15_player_30_1,
+        "_ZN14CPlayerPedDataD2Ev") {
     runEntry(c, kEntries[213]); // CPlayerPedData::~CPlayerPedData()
 }
 
-DT_TEST(core15, core15_entity_31,
-        "_ZN15CCutsceneObject14RemoveLightingEb",
-        "_ZN6CDummyC1Ev",
-        "_ZN6CDummyC2Ev",
-        "_ZN6CDummyD1Ev",
-        "_ZN6CDummyD2Ev",
-        "_ZN7CEntity19BuildWindSockMatrixEv",
-        "_ZN7CEntity20ModifyMatrixForCraneEv",
-        "_ZN7CEntity16SetRwObjectAlphaEi") {
+DT_TEST(core15, core15_entity_31_0,
+        "_ZN15CCutsceneObject14RemoveLightingEb") {
     runEntry(c, kEntries[214]); // CCutsceneObject::RemoveLighting(bool)
+}
+
+DT_TEST(core15, core15_entity_31_1,
+        "_ZN6CDummyC1Ev") {
     runEntry(c, kEntries[215]); // CDummy::CDummy()
+}
+
+DT_TEST(core15, core15_entity_31_2,
+        "_ZN6CDummyC2Ev") {
     runEntry(c, kEntries[216]); // CDummy::CDummy()
+}
+
+DT_TEST(core15, core15_entity_31_3,
+        "_ZN6CDummyD1Ev") {
     runEntry(c, kEntries[217]); // CDummy::~CDummy()
+}
+
+DT_TEST(core15, core15_entity_31_4,
+        "_ZN6CDummyD2Ev") {
     runEntry(c, kEntries[218]); // CDummy::~CDummy()
+}
+
+DT_TEST(core15, core15_entity_31_5,
+        "_ZN7CEntity19BuildWindSockMatrixEv") {
     runEntry(c, kEntries[219]); // CEntity::BuildWindSockMatrix()
+}
+
+DT_TEST(core15, core15_entity_31_6,
+        "_ZN7CEntity20ModifyMatrixForCraneEv") {
     runEntry(c, kEntries[220]); // CEntity::ModifyMatrixForCrane()
+}
+
+DT_TEST(core15, core15_entity_31_7,
+        "_ZN7CEntity16SetRwObjectAlphaEi") {
     runEntry(c, kEntries[221]); // CEntity::SetRwObjectAlpha(int)
 }
 
-DT_TEST(core15, core15_entity_32,
-        "_ZN7CObject14RemoveLightingEb",
-        "_ZN4CPed14RemoveLightingEb",
-        "_ZN9CPhysical20ApplyScriptCollisionE7CVectorffPS0_",
-        "_ZN9CPhysical24CheckCollision_SimpleCarEv",
-        "_ZN9CPhysical6RemoveEv",
-        "_ZN9CPhysical20RemoveFromMovingListEv",
-        "_ZN5CRope15DoControlsApplyEv",
-        "_ZN5CRope21ReleasePickedUpObjectEv") {
+DT_TEST(core15, core15_entity_32_0,
+        "_ZN7CObject14RemoveLightingEb") {
     runEntry(c, kEntries[222]); // CObject::RemoveLighting(bool)
+}
+
+DT_TEST(core15, core15_entity_32_1,
+        "_ZN4CPed14RemoveLightingEb") {
     runEntry(c, kEntries[223]); // CPed::RemoveLighting(bool)
+}
+
+DT_TEST(core15, core15_entity_32_2,
+        "_ZN9CPhysical20ApplyScriptCollisionE7CVectorffPS0_") {
     runEntry(c, kEntries[224]); // CPhysical::ApplyScriptCollision(CVector, float, float, CVector*)
+}
+
+DT_TEST(core15, core15_entity_32_3,
+        "_ZN9CPhysical24CheckCollision_SimpleCarEv") {
     runEntry(c, kEntries[225]); // CPhysical::CheckCollision_SimpleCar()
+}
+
+DT_TEST(core15, core15_entity_32_4,
+        "_ZN9CPhysical6RemoveEv") {
     runEntry(c, kEntries[226]); // CPhysical::Remove()
+}
+
+DT_TEST(core15, core15_entity_32_5,
+        "_ZN9CPhysical20RemoveFromMovingListEv") {
     runEntry(c, kEntries[227]); // CPhysical::RemoveFromMovingList()
+}
+
+DT_TEST(core15, core15_entity_32_6,
+        "_ZN5CRope15DoControlsApplyEv") {
     runEntry(c, kEntries[228]); // CRope::DoControlsApply()
+}
+
+DT_TEST(core15, core15_entity_32_7,
+        "_ZN5CRope21ReleasePickedUpObjectEv") {
     runEntry(c, kEntries[229]); // CRope::ReleasePickedUpObject()
 }
 
-DT_TEST(core15, core15_entity_33,
-        "_ZN5CRope18UpdateWeightInRopeE7CVectorfPS0_",
-        "_ZN6CRopes18FindCoorsAlongRopeEjfP7CVectorS1_",
-        "_ZN6CRopes8FindRopeEy",
-        "_ZN6CRopes4InitEv",
-        "_ZN6CRopes15IsCarriedByRopeEP9CPhysical",
-        "_ZN6CRopes17SetSpeedOfTopNodeEj7CVector",
-        "_ZN6CRopes6UpdateEv",
-        "_ZN8CVehicle14RemoveLightingEb") {
+DT_TEST(core15, core15_entity_33_0,
+        "_ZN5CRope18UpdateWeightInRopeE7CVectorfPS0_") {
     runEntry(c, kEntries[230]); // CRope::UpdateWeightInRope(CVector, float, CVector*)
+}
+
+DT_TEST(core15, core15_entity_33_1,
+        "_ZN6CRopes18FindCoorsAlongRopeEjfP7CVectorS1_") {
     runEntry(c, kEntries[231]); // CRopes::FindCoorsAlongRope(unsigned int, float, CVector*, CVector*)
+}
+
+DT_TEST(core15, core15_entity_33_2,
+        "_ZN6CRopes8FindRopeEy") {
     runEntry(c, kEntries[232]); // CRopes::FindRope(unsigned long long)
+}
+
+DT_TEST(core15, core15_entity_33_3,
+        "_ZN6CRopes4InitEv") {
     runEntry(c, kEntries[233]); // CRopes::Init()
+}
+
+DT_TEST(core15, core15_entity_33_4,
+        "_ZN6CRopes15IsCarriedByRopeEP9CPhysical") {
     runEntry(c, kEntries[234]); // CRopes::IsCarriedByRope(CPhysical*)
+}
+
+DT_TEST(core15, core15_entity_33_5,
+        "_ZN6CRopes17SetSpeedOfTopNodeEj7CVector") {
     runEntry(c, kEntries[235]); // CRopes::SetSpeedOfTopNode(unsigned int, CVector)
+}
+
+DT_TEST(core15, core15_entity_33_6,
+        "_ZN6CRopes6UpdateEv") {
     runEntry(c, kEntries[236]); // CRopes::Update()
+}
+
+DT_TEST(core15, core15_entity_33_7,
+        "_ZN8CVehicle14RemoveLightingEb") {
     runEntry(c, kEntries[237]); // CVehicle::RemoveLighting(bool)
 }
 
-DT_TEST(core15, core15_matrix_34,
-        "_ZN13CQuadTreeNode8InitPoolEv",
-        "_ZN13CQuadTreeNode7AddItemEPvRK5CRect",
-        "_ZN11CMatrixLink6InsertEPS_",
-        "_ZN11CMatrixLink6RemoveEv",
-        "_ZN15CMatrixLinkList10AddToList1Ev",
-        "_ZN15CMatrixLinkList10AddToList2Ev",
-        "_ZN15CMatrixLinkList10GetNumFreeEv",
-        "_ZN15CMatrixLinkList11GetNumUsed1Ev") {
+DT_TEST(core15, core15_matrix_34_0,
+        "_ZN13CQuadTreeNode8InitPoolEv") {
     runEntry(c, kEntries[238]); // CQuadTreeNode::InitPool()
+}
+
+DT_TEST(core15, core15_matrix_34_1,
+        "_ZN13CQuadTreeNode7AddItemEPvRK5CRect") {
     runEntry(c, kEntries[239]); // CQuadTreeNode::AddItem(void*, CRect const&)
+}
+
+DT_TEST(core15, core15_matrix_34_2,
+        "_ZN11CMatrixLink6InsertEPS_") {
     runEntry(c, kEntries[240]); // CMatrixLink::Insert(CMatrixLink*)
+}
+
+DT_TEST(core15, core15_matrix_34_3,
+        "_ZN11CMatrixLink6RemoveEv") {
     runEntry(c, kEntries[241]); // CMatrixLink::Remove()
+}
+
+DT_TEST(core15, core15_matrix_34_4,
+        "_ZN15CMatrixLinkList10AddToList1Ev") {
     runEntry(c, kEntries[242]); // CMatrixLinkList::AddToList1()
+}
+
+DT_TEST(core15, core15_matrix_34_5,
+        "_ZN15CMatrixLinkList10AddToList2Ev") {
     runEntry(c, kEntries[243]); // CMatrixLinkList::AddToList2()
+}
+
+DT_TEST(core15, core15_matrix_34_6,
+        "_ZN15CMatrixLinkList10GetNumFreeEv") {
     runEntry(c, kEntries[244]); // CMatrixLinkList::GetNumFree()
+}
+
+DT_TEST(core15, core15_matrix_34_7,
+        "_ZN15CMatrixLinkList11GetNumUsed1Ev") {
     runEntry(c, kEntries[245]); // CMatrixLinkList::GetNumUsed1()
 }
 
-DT_TEST(core15, core15_matrix_35,
-        "_ZN15CMatrixLinkList11GetNumUsed2Ev",
-        "_ZN15CMatrixLinkList4InitEi",
-        "_ZN15CMatrixLinkList14MoveToFreeListEP11CMatrixLink",
-        "_ZN15CMatrixLinkList11MoveToList1EP11CMatrixLink",
-        "_ZN15CMatrixLinkList11MoveToList2EP11CMatrixLink",
-        "_ZN15CMatrixLinkList8ShutdownEv",
-        "_ZN15CMatrixLinkListD2Ev",
-        "_ZN6CPools20CheckBuildingAtomicsEv") {
+DT_TEST(core15, core15_matrix_35_0,
+        "_ZN15CMatrixLinkList11GetNumUsed2Ev") {
     runEntry(c, kEntries[246]); // CMatrixLinkList::GetNumUsed2()
+}
+
+DT_TEST(core15, core15_matrix_35_1,
+        "_ZN15CMatrixLinkList4InitEi") {
     runEntry(c, kEntries[247]); // CMatrixLinkList::Init(int)
+}
+
+DT_TEST(core15, core15_matrix_35_2,
+        "_ZN15CMatrixLinkList14MoveToFreeListEP11CMatrixLink") {
     runEntry(c, kEntries[248]); // CMatrixLinkList::MoveToFreeList(CMatrixLink*)
+}
+
+DT_TEST(core15, core15_matrix_35_3,
+        "_ZN15CMatrixLinkList11MoveToList1EP11CMatrixLink") {
     runEntry(c, kEntries[249]); // CMatrixLinkList::MoveToList1(CMatrixLink*)
+}
+
+DT_TEST(core15, core15_matrix_35_4,
+        "_ZN15CMatrixLinkList11MoveToList2EP11CMatrixLink") {
     runEntry(c, kEntries[250]); // CMatrixLinkList::MoveToList2(CMatrixLink*)
+}
+
+DT_TEST(core15, core15_matrix_35_5,
+        "_ZN15CMatrixLinkList8ShutdownEv") {
     runEntry(c, kEntries[251]); // CMatrixLinkList::Shutdown()
+}
+
+DT_TEST(core15, core15_matrix_35_6,
+        "_ZN15CMatrixLinkListD2Ev") {
     runEntry(c, kEntries[252]); // CMatrixLinkList::~CMatrixLinkList()
+}
+
+DT_TEST(core15, core15_matrix_35_7,
+        "_ZN6CPools20CheckBuildingAtomicsEv") {
     runEntry(c, kEntries[253]); // CPools::CheckBuildingAtomics()
 }
 
-DT_TEST(core15, core15_matrix_36,
-        "_ZN6CPools15CheckPoolsEmptyEv",
-        "_ZN6CPools12GetObjectRefEP7CObject",
-        "_ZN6CPools9GetPedRefEP4CPed",
-        "_ZN6CPools13GetVehicleRefEP8CVehicle",
-        "_ZN8CPtrList13CountElementsEv",
-        "_ZN8CPtrList14IsMemberOfListEPv",
-        "_ZN18CPtrListDoubleLink5FlushEv",
-        "_ZN13CQuadTreeNodeC1ERK5CRecti") {
+DT_TEST(core15, core15_matrix_36_0,
+        "_ZN6CPools15CheckPoolsEmptyEv") {
     runEntry(c, kEntries[254]); // CPools::CheckPoolsEmpty()
+}
+
+DT_TEST(core15, core15_matrix_36_1,
+        "_ZN6CPools12GetObjectRefEP7CObject") {
     runEntry(c, kEntries[255]); // CPools::GetObjectRef(CObject*)
+}
+
+DT_TEST(core15, core15_matrix_36_2,
+        "_ZN6CPools9GetPedRefEP4CPed") {
     runEntry(c, kEntries[256]); // CPools::GetPedRef(CPed*)
+}
+
+DT_TEST(core15, core15_matrix_36_3,
+        "_ZN6CPools13GetVehicleRefEP8CVehicle") {
     runEntry(c, kEntries[257]); // CPools::GetVehicleRef(CVehicle*)
+}
+
+DT_TEST(core15, core15_matrix_36_4,
+        "_ZN8CPtrList13CountElementsEv") {
     runEntry(c, kEntries[258]); // CPtrList::CountElements()
+}
+
+DT_TEST(core15, core15_matrix_36_5,
+        "_ZN8CPtrList14IsMemberOfListEPv") {
     runEntry(c, kEntries[259]); // CPtrList::IsMemberOfList(void*)
+}
+
+DT_TEST(core15, core15_matrix_36_6,
+        "_ZN18CPtrListDoubleLink5FlushEv") {
     runEntry(c, kEntries[260]); // CPtrListDoubleLink::Flush()
+}
+
+DT_TEST(core15, core15_matrix_36_7,
+        "_ZN13CQuadTreeNodeC1ERK5CRecti") {
     runEntry(c, kEntries[261]); // CQuadTreeNode::CQuadTreeNode(CRect const&, int)
 }
 
-DT_TEST(core15, core15_matrix_37,
-        "_ZN13CQuadTreeNodeC2ERK5CRecti",
-        "_ZN13CQuadTreeNode10DeleteItemEPv",
-        "_ZN13CQuadTreeNode10DeleteItemEPvRK5CRect",
-        "_ZN13CQuadTreeNode10FindSectorERK5CRect",
-        "_ZN13CQuadTreeNode10FindSectorERK9CVector2D",
-        "_ZN13CQuadTreeNode14ForAllMatchingERK5CRectPFvS2_PvE",
-        "_ZN13CQuadTreeNode14ForAllMatchingERK9CVector2DPFvS2_PvE",
-        "_ZN13CQuadTreeNode6GetAllER18CPtrListSingleLink") {
+DT_TEST(core15, core15_matrix_37_0,
+        "_ZN13CQuadTreeNodeC2ERK5CRecti") {
     runEntry(c, kEntries[262]); // CQuadTreeNode::CQuadTreeNode(CRect const&, int)
+}
+
+DT_TEST(core15, core15_matrix_37_1,
+        "_ZN13CQuadTreeNode10DeleteItemEPv") {
     runEntry(c, kEntries[263]); // CQuadTreeNode::DeleteItem(void*)
+}
+
+DT_TEST(core15, core15_matrix_37_2,
+        "_ZN13CQuadTreeNode10DeleteItemEPvRK5CRect") {
     runEntry(c, kEntries[264]); // CQuadTreeNode::DeleteItem(void*, CRect const&)
+}
+
+DT_TEST(core15, core15_matrix_37_3,
+        "_ZN13CQuadTreeNode10FindSectorERK5CRect") {
     runEntry(c, kEntries[265]); // CQuadTreeNode::FindSector(CRect const&)
+}
+
+DT_TEST(core15, core15_matrix_37_4,
+        "_ZN13CQuadTreeNode10FindSectorERK9CVector2D") {
     runEntry(c, kEntries[266]); // CQuadTreeNode::FindSector(CVector2D const&)
+}
+
+DT_TEST(core15, core15_matrix_37_5,
+        "_ZN13CQuadTreeNode14ForAllMatchingERK5CRectPFvS2_PvE") {
     runEntry(c, kEntries[267]); // CQuadTreeNode::ForAllMatching(CRect const&, void (*)(CRect const&, void*))
+}
+
+DT_TEST(core15, core15_matrix_37_6,
+        "_ZN13CQuadTreeNode14ForAllMatchingERK9CVector2DPFvS2_PvE") {
     runEntry(c, kEntries[268]); // CQuadTreeNode::ForAllMatching(CVector2D const&, void (*)(CVector2D const&, void*))
+}
+
+DT_TEST(core15, core15_matrix_37_7,
+        "_ZN13CQuadTreeNode6GetAllER18CPtrListSingleLink") {
     runEntry(c, kEntries[269]); // CQuadTreeNode::GetAll(CPtrListSingleLink&)
 }
 
-DT_TEST(core15, core15_matrix_38,
-        "_ZN13CQuadTreeNode14GetAllMatchingERK5CRectR18CPtrListSingleLink",
-        "_ZN13CQuadTreeNode14GetAllMatchingERK9CVector2DR18CPtrListSingleLink",
-        "_ZN13CQuadTreeNode8InSectorERK5CRecti",
-        "_ZN13CQuadTreeNodeD1Ev",
-        "_ZN13CQuadTreeNodeD2Ev",
-        "_ZN11CReferences4InitEv",
-        "_ZN11CReferences8ListSizeEP10CReference",
-        "_ZN11CReferences24RemoveReferencesToPlayerEv") {
+DT_TEST(core15, core15_matrix_38_0,
+        "_ZN13CQuadTreeNode14GetAllMatchingERK5CRectR18CPtrListSingleLink") {
     runEntry(c, kEntries[270]); // CQuadTreeNode::GetAllMatching(CRect const&, CPtrListSingleLink&)
+}
+
+DT_TEST(core15, core15_matrix_38_1,
+        "_ZN13CQuadTreeNode14GetAllMatchingERK9CVector2DR18CPtrListSingleLink") {
     runEntry(c, kEntries[271]); // CQuadTreeNode::GetAllMatching(CVector2D const&, CPtrListSingleLink&)
+}
+
+DT_TEST(core15, core15_matrix_38_2,
+        "_ZN13CQuadTreeNode8InSectorERK5CRecti") {
     runEntry(c, kEntries[272]); // CQuadTreeNode::InSector(CRect const&, int)
+}
+
+DT_TEST(core15, core15_matrix_38_3,
+        "_ZN13CQuadTreeNodeD1Ev") {
     runEntry(c, kEntries[273]); // CQuadTreeNode::~CQuadTreeNode()
+}
+
+DT_TEST(core15, core15_matrix_38_4,
+        "_ZN13CQuadTreeNodeD2Ev") {
     runEntry(c, kEntries[274]); // CQuadTreeNode::~CQuadTreeNode()
+}
+
+DT_TEST(core15, core15_matrix_38_5,
+        "_ZN11CReferences4InitEv") {
     runEntry(c, kEntries[275]); // CReferences::Init()
+}
+
+DT_TEST(core15, core15_matrix_38_6,
+        "_ZN11CReferences8ListSizeEP10CReference") {
     runEntry(c, kEntries[276]); // CReferences::ListSize(CReference*)
+}
+
+DT_TEST(core15, core15_matrix_38_7,
+        "_ZN11CReferences24RemoveReferencesToPlayerEv") {
     runEntry(c, kEntries[277]); // CReferences::RemoveReferencesToPlayer()
 }
 
-DT_TEST(core15, core15_core_39,
-        "_ZN9CRenderer19ResetLodRenderListsEv",
-        "_ZN9CRenderer18AddToLodRenderListEP7CEntityf",
-        "_ZN9CRenderer22AddToLodDontRenderListEP7CEntityf",
-        "_ZN11CFileLoader17ReloadObjectTypesEPKc",
-        "_ZN5CGame25CanSeeOutSideFromCurrAreaEv",
-        "_ZN5CGame23CanSeeWaterFromCurrAreaEv",
-        "_ZN5CGame35GenerateTempPedAtStartOfNetworkGameEv",
-        "_ZN5CGame10ReloadIPLsEv") {
+DT_TEST(core15, core15_core_39_0,
+        "_ZN9CRenderer19ResetLodRenderListsEv") {
     runEntry(c, kEntries[278]); // CRenderer::ResetLodRenderLists()
+}
+
+DT_TEST(core15, core15_core_39_1,
+        "_ZN9CRenderer18AddToLodRenderListEP7CEntityf") {
     runEntry(c, kEntries[279]); // CRenderer::AddToLodRenderList(CEntity*, float)
+}
+
+DT_TEST(core15, core15_core_39_2,
+        "_ZN9CRenderer22AddToLodDontRenderListEP7CEntityf") {
     runEntry(c, kEntries[280]); // CRenderer::AddToLodDontRenderList(CEntity*, float)
+}
+
+DT_TEST(core15, core15_core_39_3,
+        "_ZN11CFileLoader17ReloadObjectTypesEPKc") {
     runEntry(c, kEntries[281]); // CFileLoader::ReloadObjectTypes(char const*)
+}
+
+DT_TEST(core15, core15_core_39_4,
+        "_ZN5CGame25CanSeeOutSideFromCurrAreaEv") {
     runEntry(c, kEntries[282]); // CGame::CanSeeOutSideFromCurrArea()
+}
+
+DT_TEST(core15, core15_core_39_5,
+        "_ZN5CGame23CanSeeWaterFromCurrAreaEv") {
     runEntry(c, kEntries[283]); // CGame::CanSeeWaterFromCurrArea()
+}
+
+DT_TEST(core15, core15_core_39_6,
+        "_ZN5CGame35GenerateTempPedAtStartOfNetworkGameEv") {
     runEntry(c, kEntries[284]); // CGame::GenerateTempPedAtStartOfNetworkGame()
+}
+
+DT_TEST(core15, core15_core_39_7,
+        "_ZN5CGame10ReloadIPLsEv") {
     runEntry(c, kEntries[285]); // CGame::ReloadIPLs()
 }
 
-DT_TEST(core15, core15_core_40,
-        "_ZN12CLoadMonitor10BeginFrameEv",
-        "_ZN12CLoadMonitorC1Ev",
-        "_ZN12CLoadMonitorC2Ev",
-        "_ZN12CLoadMonitor6RenderEv",
-        "_ZN12CLoadMonitorD1Ev",
-        "_ZN12CLoadMonitorD2Ev",
-        "_ZN11CPopulation19FindPedRaceFromNameEPc",
-        "_ZN9CRenderer24GetLodDontRenderListBaseEv") {
+DT_TEST(core15, core15_core_40_0,
+        "_ZN12CLoadMonitor10BeginFrameEv") {
     runEntry(c, kEntries[286]); // CLoadMonitor::BeginFrame()
+}
+
+DT_TEST(core15, core15_core_40_1,
+        "_ZN12CLoadMonitorC1Ev") {
     runEntry(c, kEntries[287]); // CLoadMonitor::CLoadMonitor()
+}
+
+DT_TEST(core15, core15_core_40_2,
+        "_ZN12CLoadMonitorC2Ev") {
     runEntry(c, kEntries[288]); // CLoadMonitor::CLoadMonitor()
+}
+
+DT_TEST(core15, core15_core_40_3,
+        "_ZN12CLoadMonitor6RenderEv") {
     runEntry(c, kEntries[289]); // CLoadMonitor::Render()
+}
+
+DT_TEST(core15, core15_core_40_4,
+        "_ZN12CLoadMonitorD1Ev") {
     runEntry(c, kEntries[290]); // CLoadMonitor::~CLoadMonitor()
+}
+
+DT_TEST(core15, core15_core_40_5,
+        "_ZN12CLoadMonitorD2Ev") {
     runEntry(c, kEntries[291]); // CLoadMonitor::~CLoadMonitor()
+}
+
+DT_TEST(core15, core15_core_40_6,
+        "_ZN11CPopulation19FindPedRaceFromNameEPc") {
     runEntry(c, kEntries[292]); // CPopulation::FindPedRaceFromName(char*)
+}
+
+DT_TEST(core15, core15_core_40_7,
+        "_ZN9CRenderer24GetLodDontRenderListBaseEv") {
     runEntry(c, kEntries[293]); // CRenderer::GetLodDontRenderListBase()
 }
 
-DT_TEST(core15, core15_core_41,
-        "_ZN9CRenderer20GetLodRenderListBaseEv",
-        "_ZN9CRenderer4InitEv",
-        "_ZN9CRenderer22RemoveVehiclePedLightsEP9CPhysicalb",
-        "_ZN9CRenderer25ScanPtrList_RequestModelsER8CPtrList",
-        "_ZN9CRenderer8ShutdownEv",
-        "_ZN22CSerializedColTriangle5FixupEPS_i",
-        "_ZN27CSerializedColTrianglePlane5FixupEPS_i",
-        "_ZN16CTaskSimpleFight11GetHitLevelEPKc") {
+DT_TEST(core15, core15_core_41_0,
+        "_ZN9CRenderer20GetLodRenderListBaseEv") {
     runEntry(c, kEntries[294]); // CRenderer::GetLodRenderListBase()
+}
+
+DT_TEST(core15, core15_core_41_1,
+        "_ZN9CRenderer4InitEv") {
     runEntry(c, kEntries[295]); // CRenderer::Init()
+}
+
+DT_TEST(core15, core15_core_41_2,
+        "_ZN9CRenderer22RemoveVehiclePedLightsEP9CPhysicalb") {
     runEntry(c, kEntries[296]); // CRenderer::RemoveVehiclePedLights(CPhysical*, bool)
+}
+
+DT_TEST(core15, core15_core_41_3,
+        "_ZN9CRenderer25ScanPtrList_RequestModelsER8CPtrList") {
     runEntry(c, kEntries[297]); // CRenderer::ScanPtrList_RequestModels(CPtrList&)
+}
+
+DT_TEST(core15, core15_core_41_4,
+        "_ZN9CRenderer8ShutdownEv") {
     runEntry(c, kEntries[298]); // CRenderer::Shutdown()
+}
+
+DT_TEST(core15, core15_core_41_5,
+        "_ZN22CSerializedColTriangle5FixupEPS_i") {
     runEntry(c, kEntries[299]); // CSerializedColTriangle::Fixup(CSerializedColTriangle*, int)
+}
+
+DT_TEST(core15, core15_core_41_6,
+        "_ZN27CSerializedColTrianglePlane5FixupEPS_i") {
     runEntry(c, kEntries[300]); // CSerializedColTrianglePlane::Fixup(CSerializedColTrianglePlane*, int)
+}
+
+DT_TEST(core15, core15_core_41_7,
+        "_ZN16CTaskSimpleFight11GetHitLevelEPKc") {
     runEntry(c, kEntries[301]); // CTaskSimpleFight::GetHitLevel(char const*)
 }
 
-DT_TEST(core15, core15_core_42,
-        "_ZN16CTaskSimpleFight11GetHitSoundEi",
-        "_ZN11CWeaponInfo10InitialiseEv",
-        "_ZN6CWorld20ProcessForAnimViewerEv",
-        "_ZN5CZone17GetTranslatedNameEv") {
+DT_TEST(core15, core15_core_42_0,
+        "_ZN16CTaskSimpleFight11GetHitSoundEi") {
     runEntry(c, kEntries[302]); // CTaskSimpleFight::GetHitSound(int)
-    runEntry(c, kEntries[303]); // CWeaponInfo::Initialise()
-    runEntry(c, kEntries[304]); // CWorld::ProcessForAnimViewer()
-    runEntry(c, kEntries[305]); // CZone::GetTranslatedName()
 }
 
+DT_TEST(core15, core15_core_42_1,
+        "_ZN11CWeaponInfo10InitialiseEv") {
+    runEntry(c, kEntries[303]); // CWeaponInfo::Initialise()
+}
+
+DT_TEST(core15, core15_core_42_2,
+        "_ZN6CWorld20ProcessForAnimViewerEv") {
+    runEntry(c, kEntries[304]); // CWorld::ProcessForAnimViewer()
+}
+
+DT_TEST(core15, core15_core_42_3,
+        "_ZN5CZone17GetTranslatedNameEv") {
+    runEntry(c, kEntries[305]); // CZone::GetTranslatedName()
+}

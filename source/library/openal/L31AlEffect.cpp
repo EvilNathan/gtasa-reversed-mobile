@@ -15,7 +15,7 @@ void ALCcontext_DecRef(l31::ALCcontext*);               // 0x2ecb98
 l31::ALenum NewThunkEntry(l31::ALuint* id);             // 0x2ec114
 // shortcut: aslinya ter-inline (spinlock ThunkLock + ThunkArray[id-1]=0);
  // panggil extern-nya, upgrade: inline persis bila chunk thunk digabung.
-void FreeThunkEntry(l31::ALuint* id);                   // 0x2ec6f8
+void FreeThunkEntry(l31::ALuint id);                   // 0x2ec6f8
 l31::ALenum InsertUIntMapEntry(l31::UIntMap*, l31::ALuint, void*); // 0x2ec45c
 void* LookupUIntMapKey(l31::UIntMap*, l31::ALuint);     // 0x2ece94
 void* RemoveUIntMapKey(l31::UIntMap*, l31::ALuint);     // 0x2ed044
@@ -368,7 +368,7 @@ void alGenEffects(ALsizei n, ALuint* effects) {
             err = InsertUIntMapEntry(&context->Device->EffectMap,
                                      effect->id, effect);
         if (err) {
-            FreeThunkEntry(&effect->id);
+            FreeThunkEntry(effect->id);
             std::free(effect);
             SetError(context, err);
             if (i >= 1)
@@ -403,7 +403,7 @@ void alDeleteEffects(ALsizei n, const ALuint* effects) {
             &context->Device->EffectMap, effects[i]));
         if (!effect)
             continue; // id 0 / duplikat
-        FreeThunkEntry(&effect->id);
+        FreeThunkEntry(effect->id);
         std::free(effect);
     }
     ALCcontext_DecRef(context);
@@ -591,7 +591,7 @@ void ReleaseALEffects(ALCdevice* device) {
         ALeffect* effect =
             static_cast<ALeffect*>(device->EffectMap.array[i].value);
         device->EffectMap.array[i].value = nullptr;
-        FreeThunkEntry(&effect->id);
+        FreeThunkEntry(effect->id);
         std::free(effect);
     }
 }
