@@ -1044,7 +1044,9 @@ static int32 PedHandle(int i) { return g_pedFlags[i] | (i << 8); }
 static int32 VehHandle(int i) { return g_vehicleFlags[i] | (i << 8); }
 static int32 ObjHandle(int i) { return g_objectFlags[i] | (i << 8); }
 
+extern "C" int wave_br_script3free_anchor;
 int main() {
+    if (wave_br_script3free_anchor != 1) return 99;
     // Dispatch ranges / no-ops / default.
     Reset();
     CHECK(g_script.ProcessCommands500To599(499) == -1);

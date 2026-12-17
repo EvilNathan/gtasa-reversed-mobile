@@ -3005,3 +3005,7 @@ bool IsVecIn3dAngledArea(CVector& vec, float x1, float y1, float z1,
         return false;
     return IsVecIn2dAngledArea(vec, x1, y1, x2, y2, depth);
 }
+
+// Anchor: pulls this TU into its host test despite weak
+// ProcessCommands stubs in collision_stubs.cpp.
+extern "C" int wave_br_script12free_anchor = 1;

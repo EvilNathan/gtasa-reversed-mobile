@@ -660,7 +660,9 @@ static uint8* Veh(int32 i) { return vehicleObjects + i * 0xC68; }
 static uint8* Obj(int32 i) { return objectObjects + i * 0x220; }
 static int32 Handle(int32 i, int32 gen) { return (i << 8) | gen; }
 
+extern "C" int wave_br_script6free_anchor;
 int main() {
+    if (wave_br_script6free_anchor != 1) return 99;
     pedPool = {pedObjects, pedFlags};
     vehiclePool = {vehicleObjects, vehicleFlags};
     objectPool = {objectObjects, objectFlags};

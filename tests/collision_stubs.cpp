@@ -220,8 +220,6 @@ WEAK alignas(16) char stub_ext_data_5[0x1000] asm("RpSkinGetNumBones"); // RpSki
 WEAK alignas(16) char stub_ext_data_6[0x1000] asm("RpSkinGetVertexBoneWeights"); // RpSkinGetVertexBoneWeights
 WEAK alignas(16) char stub_ext_data_7[0x1000] asm("RwEngineInstance"); // RwEngineInstance
 WEAK alignas(16) char stub_ext_data_8[0x1000] asm("TheText"); // TheText
-WEAK void* stub_ext_9(void*, void*, void*, void*, void*, void*) asm("_Z10TestMatrixP11RwMatrixTag"); // TestMatrix(RwMatrixTag*)
-WEAK void* stub_ext_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_ext_16(void*, void*, void*, void*, void*, void*) asm("_Z13RsKeyToOSWKey10RsKeyCodes"); // RsKeyToOSWKey(RsKeyCodes)
 WEAK void* stub_ext_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_ext_27(void*, void*, void*, void*, void*, void*) asm("_Z19LIB_KeyboardPressed13OSKeyboardKey"); // LIB_KeyboardPressed(OSKeyboardKey)
@@ -3133,40 +3131,9 @@ WEAK alignas(16) char stub_runscr_data_4[0x1000] asm("_ZN11CTheScripts16Commands
 WEAK alignas(16) char stub_runscr_data_5[0x1000] asm("_ZN11CTheScripts18FailCurrentMissionE"); // CTheScripts::FailCurrentMission
 WEAK alignas(16) char stub_runscr_data_6[0x1000] asm("_ZN11CTheScripts31LocalVariablesForCurrentMissionE"); // CTheScripts::LocalVariablesForCurrentMission
 WEAK alignas(16) char stub_runscr_data_7[0x1000] asm("_ZN11CTheScripts7DbgFlagE"); // CTheScripts::DbgFlag
-WEAK void* stub_runscr_8(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript20ProcessCommands0To99Ei"); // CRunningScript::ProcessCommands0To99(int)
 WEAK void* stub_runscr_8(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_9(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands100To199Ei"); // CRunningScript::ProcessCommands100To199(int)
 WEAK void* stub_runscr_9(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_10(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands200To299Ei"); // CRunningScript::ProcessCommands200To299(int)
 WEAK void* stub_runscr_10(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_11(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands300To399Ei"); // CRunningScript::ProcessCommands300To399(int)
-WEAK void* stub_runscr_11(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_12(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands400To499Ei"); // CRunningScript::ProcessCommands400To499(int)
-WEAK void* stub_runscr_12(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_16(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands800To899Ei"); // CRunningScript::ProcessCommands800To899(int)
-WEAK void* stub_runscr_16(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_17(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript23ProcessCommands900To999Ei"); // CRunningScript::ProcessCommands900To999(int)
-WEAK void* stub_runscr_17(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_20(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1200To1299Ei"); // CRunningScript::ProcessCommands1200To1299(int)
-WEAK void* stub_runscr_20(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_21(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1300To1399Ei"); // CRunningScript::ProcessCommands1300To1399(int)
-WEAK void* stub_runscr_21(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_22(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1400To1499Ei"); // CRunningScript::ProcessCommands1400To1499(int)
-WEAK void* stub_runscr_22(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_23(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1500To1599Ei"); // CRunningScript::ProcessCommands1500To1599(int)
-WEAK void* stub_runscr_23(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_24(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1600To1699Ei"); // CRunningScript::ProcessCommands1600To1699(int)
-WEAK void* stub_runscr_24(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_25(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands1700To1799Ei"); // CRunningScript::ProcessCommands1700To1799(int)
-WEAK void* stub_runscr_25(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_28(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2000To2099Ei"); // CRunningScript::ProcessCommands2000To2099(int)
-WEAK void* stub_runscr_28(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_29(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2100To2199Ei"); // CRunningScript::ProcessCommands2100To2199(int)
-WEAK void* stub_runscr_29(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_33(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2500To2599Ei"); // CRunningScript::ProcessCommands2500To2599(int)
-WEAK void* stub_runscr_33(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_runscr_34(void*, void*, void*, void*, void*, void*) asm("_ZN14CRunningScript25ProcessCommands2600To2699Ei"); // CRunningScript::ProcessCommands2600To2699(int)
-WEAK void* stub_runscr_34(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_runscr_data_35[0x1000] asm("_ZN14CTaskSequences15ms_taskSequenceE"); // CTaskSequences::ms_taskSequence
 WEAK alignas(16) char stub_runscr_data_36[0x1000] asm("_ZN14CTaskSequences18ms_iActiveSequenceE"); // CTaskSequences::ms_iActiveSequence
 WEAK void* stub_runscr_37(void*, void*, void*, void*, void*, void*) asm("_ZN21CPedGroupIntelligence20SetScriptCommandTaskEP4CPedRK5CTask"); // CPedGroupIntelligence::SetScriptCommandTask(CPed*, CTask const&)
@@ -4749,8 +4716,6 @@ extern "C" __attribute__((weak)) void* stub_game__150(void*,void*,void*,void*,vo
 // Weak externals for stub_tm_ batch (not yet reversed).
 
 // Weak externals for stub_shc_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_shc__10(void*,void*,void*,void*,void*,void*) asm("_Z25_rwObjectHasFrameSetFramePvP7RwFrame");
-extern "C" __attribute__((weak)) void* stub_shc__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_sprite_ batch (not yet reversed).
 
@@ -5191,10 +5156,6 @@ extern "C" __attribute__((weak)) void* stub_cfx__3(void*,void*,void*,void*,void*
 // Weak externals for stub_eer_ batch (not yet reversed).
 
 // Weak externals for stub_ph_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_ph__0(void*,void*,void*,void*,void*,void*) asm("_Z13PhonePickUpCBP21CAnimBlendAssociationPv");
-extern "C" __attribute__((weak)) void* stub_ph__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_ph__1(void*,void*,void*,void*,void*,void*) asm("_Z14PhonePutDownCBP21CAnimBlendAssociationPv");
-extern "C" __attribute__((weak)) void* stub_ph__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_ph__2(void*,void*,void*,void*,void*,void*) asm("gPhoneInfo");
 extern "C" __attribute__((weak)) void* stub_ph__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -9018,8 +8979,6 @@ extern "C" __attribute__((weak)) void* stub_restore_aq_emuimmrendering_2(void*,v
 extern "C" __attribute__((weak)) void* stub_restore_aq_emuimmrendering_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_war_rwclump_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_war_rwclump__34(void*,void*,void*,void*,void*,void*) asm("_Z29_rwObjectHasFrameReleaseFramePv");
-extern "C" __attribute__((weak)) void* stub_war_rwclump__34(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_ar_rwclump_0(void*,void*,void*,void*,void*,void*) asm("_Z12RpClumpCloneP7RpClump");
 extern "C" __attribute__((weak)) void* stub_restore_ar_rwclump_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_ar_rwclump_1(void*,void*,void*,void*,void*,void*) asm("_Z13RpClumpCreatev");
@@ -9456,8 +9415,6 @@ extern "C" __attribute__((weak)) void* stub_restore_ay_rwgeometry_16(void*,void*
 extern "C" __attribute__((weak)) void* stub_restore_ay_rwgeometry_16(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_waz_p2define_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_waz_p2define__1(void*,void*,void*,void*,void*,void*) asm("_Z20_rxChaseDependenciesP10RxPipeline");
-extern "C" __attribute__((weak)) void* stub_waz_p2define__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_az_p2define_0(void*,void*,void*,void*,void*,void*) asm("_Z14RxPipelineLockP10RxPipeline");
 extern "C" __attribute__((weak)) void* stub_restore_az_p2define_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_az_p2define_1(void*,void*,void*,void*,void*,void*) asm("_Z18RxLockedPipeUnlockP10RxPipeline");
@@ -9508,10 +9465,6 @@ extern "C" __attribute__((weak)) void* stub_restore_ba_rwmatrix_8(void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_restore_ba_rwmatrix_8(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wba_rwdevice_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_wba_rwdevice__1(void*,void*,void*,void*,void*,void*) asm("_Z12_rwColorOpenPvii");
-extern "C" __attribute__((weak)) void* stub_wba_rwdevice__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_wba_rwdevice__5(void*,void*,void*,void*,void*,void*) asm("_Z13_rwColorClosePvii");
-extern "C" __attribute__((weak)) void* stub_wba_rwdevice__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_ba_rwdevice_0(void*,void*,void*,void*,void*,void*) asm("_Z12RwEngineInitPK17RwMemoryFunctionsjj");
 extern "C" __attribute__((weak)) void* stub_restore_ba_rwdevice_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_restore_ba_rwdevice_1(void*,void*,void*,void*,void*,void*) asm("_Z12RwEngineOpenP18RwEngineOpenParams");
@@ -11240,11 +11193,8 @@ extern "C" __attribute__((weak)) void* stub_wbn_script12free__23(void*,void*,voi
 extern "C" __attribute__((weak)) void* stub_wbn_script12free__23(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wbn_script12free__24(void*,void*,void*,void*,void*,void*) asm("_ZN9CPopCycle17m_nCurrentZoneTypeE");
 extern "C" __attribute__((weak)) void* stub_wbn_script12free__24(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_restore_bn_script12free_0(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2200To2299Ei");
 extern "C" __attribute__((weak)) void* stub_restore_bn_script12free_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_restore_bn_script12free_1(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2300To2399Ei");
 extern "C" __attribute__((weak)) void* stub_restore_bn_script12free_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_restore_bn_script12free_2(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2400To2499Ei");
 extern "C" __attribute__((weak)) void* stub_restore_bn_script12free_2(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wbn_fxemitterfree_ batch (not yet reversed).
@@ -11432,9 +11382,7 @@ extern "C" __attribute__((weak)) void* stub_wbp_script6free__1(void*,void*,void*
 extern "C" __attribute__((weak)) void* stub_wbp_script6free__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_wbp_script6free__2(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts31NumberOfExclusiveMissionScriptsE");
 extern "C" __attribute__((weak)) void* stub_wbp_script6free__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_restore_bp_script6free_0(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1000To1099Ei");
 extern "C" __attribute__((weak)) void* stub_restore_bp_script6free_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_restore_bp_script6free_1(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1100To1199Ei");
 extern "C" __attribute__((weak)) void* stub_restore_bp_script6free_1(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wbp_fxutilsfree_ batch (not yet reversed).
@@ -11534,3 +11482,182 @@ extern "C" __attribute__((weak)) void* stub_wbq_renderqueuecppfree__1(void*,void
 // Weak externals for stub_wbq_rqdrawfree_ batch (not yet reversed).
 
 // Weak externals for stub_wbq_rqmathfree_ batch (not yet reversed).
+
+// Weak externals for stub_wbr_phonesfree_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wbr_phonesfree__0(void*,void*,void*,void*,void*,void*) asm("_ZL12pCallBackPed");
+extern "C" __attribute__((weak)) void* stub_wbr_phonesfree__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_phonesfree__1(void*,void*,void*,void*,void*,void*) asm("_ZL15bPickingUpPhone");
+extern "C" __attribute__((weak)) void* stub_wbr_phonesfree__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_phonesfree__2(void*,void*,void*,void*,void*,void*) asm("_ZL23bDisplayingPhoneMessage");
+extern "C" __attribute__((weak)) void* stub_wbr_phonesfree__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_phonesfree__3(void*,void*,void*,void*,void*,void*) asm("_ZL24PhoneEnableControlsTimer");
+extern "C" __attribute__((weak)) void* stub_wbr_phonesfree__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_phonesfree__4(void*,void*,void*,void*,void*,void*) asm("_ZL24pPhoneDisplayingMessages");
+extern "C" __attribute__((weak)) void* stub_wbr_phonesfree__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbr_script11free_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts15SwitchJumpTableE");
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts19SwitchDefaultExistsE");
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__2(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts20SwitchDefaultAddressE");
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__3(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts28NumberOfEntriesInSwitchTableE");
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__4(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts29ValueToCheckInSwitchStatementE");
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__5(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts35NumberOfEntriesStillToReadForSwitchE");
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__6(void*,void*,void*,void*,void*,void*) asm("_ZN28CTaskComplexFollowPointRoute13ms_pointRouteE");
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__7(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexFollowPatrolRoute16ms_fTargetRadiusE");
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__8(void*,void*,void*,void*,void*,void*) asm("_ZN29CTaskComplexFollowPatrolRoute20ms_fSlowDownDistanceE");
+extern "C" __attribute__((weak)) void* stub_wbr_script11free__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbr_script2free_ batch (not yet reversed).
+
+// Weak externals for stub_wbr_script7free_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wbr_script7free__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CAutomobile15vecHunterGunPosE");
+extern "C" __attribute__((weak)) void* stub_wbr_script7free__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script7free__1(void*,void*,void*,void*,void*,void*) asm("_ZN12CCutsceneMgr21ms_wasCutsceneSkippedE");
+extern "C" __attribute__((weak)) void* stub_wbr_script7free__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbr_script13free_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__0(void*,void*,void*,void*,void*,void*) asm("DoMissionSkip");
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__1(void*,void*,void*,void*,void*,void*) asm("SkipIntroCutscene");
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__2(void*,void*,void*,void*,void*,void*) asm("_Z14IsGameResumingb");
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__3(void*,void*,void*,void*,void*,void*) asm("_ZN19CDecisionMakerTypes11m_bIsActiveE");
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__4(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexFollowNodeRoute15ms_iDefaultTimeE");
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__5(void*,void*,void*,void*,void*,void*) asm("_ZN7CWeapon18m_nTakePhotoFramesE");
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__6(void*,void*,void*,void*,void*,void*) asm("_ZN8CVehicle30ms_fRailTrackResistanceDefaultE");
+extern "C" __attribute__((weak)) void* stub_wbr_script13free__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbr_script4free_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wbr_script4free__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts17BuildingSwapArrayE");
+extern "C" __attribute__((weak)) void* stub_wbr_script4free__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script4free__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts17ScriptSphereArrayE");
+extern "C" __attribute__((weak)) void* stub_wbr_script4free__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script4free__2(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts24InvisibilitySettingArrayE");
+extern "C" __attribute__((weak)) void* stub_wbr_script4free__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbr_script8free_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__0(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts17CardStackPositionE");
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__1(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts9CardStackE");
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__2(void*,void*,void*,void*,void*,void*) asm("_ZN15CTaskSimpleDuck16ms_nLengthOfDuckE");
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__3(void*,void*,void*,void*,void*,void*) asm("_ZN21CTaskSimpleStandStill18ms_iStandStillTimeE");
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__4(void*,void*,void*,void*,void*,void*) asm("_ZN22CEventEditableResponseC1Ev");
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__4(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__5(void*,void*,void*,void*,void*,void*) asm("_ZN27CTaskComplexFollowNodeRoute16ms_fTargetRadiusE");
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__5(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__6(void*,void*,void*,void*,void*,void*) asm("_ZN36CTaskComplexEnterCarAsPassengerTimed8ms_iTimeE");
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__7(void*,void*,void*,void*,void*,void*) asm("_ZN39CTaskComplexGoToPointAndStandStillTimed8ms_iTimeE");
+extern "C" __attribute__((weak)) void* stub_wbr_script8free__7(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbr_script9free_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_wbr_script9free__0(void*,void*,void*,void*,void*,void*) asm("_ZN10CGameLogic17MaxPlayerDistanceE");
+extern "C" __attribute__((weak)) void* stub_wbr_script9free__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script9free__1(void*,void*,void*,void*,void*,void*) asm("_ZN10CGameLogic20bLimitPlayerDistanceE");
+extern "C" __attribute__((weak)) void* stub_wbr_script9free__1(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script9free__2(void*,void*,void*,void*,void*,void*) asm("_ZN11CTheScripts25NumberOfScriptCheckpointsE");
+extern "C" __attribute__((weak)) void* stub_wbr_script9free__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_wbr_script9free__3(void*,void*,void*,void*,void*,void*) asm("_ZN38CTaskComplexSitDownThenIdleThenStandUp12ms_iDurationE");
+extern "C" __attribute__((weak)) void* stub_wbr_script9free__3(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbr_scriptfree_ batch (not yet reversed).
+
+// Weak externals for stub_wbr_fxmanagerfree_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_br_fxmanagerfree_0(void*,void*,void*,void*,void*,void*) asm("_Z10TestMatrixP11RwMatrixTag");
+extern "C" __attribute__((weak)) void* stub_restore_br_fxmanagerfree_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbr_p2dep_ batch (not yet reversed).
+
+// Weak externals for stub_wbr_p2resort_ batch (not yet reversed).
+extern "C" __attribute__((weak)) void* stub_restore_br_p2resort_0(void*,void*,void*,void*,void*,void*) asm("_Z23_rx_rxRadixExchangeSortPvjjjjj");
+extern "C" __attribute__((weak)) void* stub_restore_br_p2resort_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbr_rwcolorfree_ batch (not yet reversed).
+
+// Weak externals for stub_wbr_rttilerd_ batch (not yet reversed).
+
+// Weak externals for stub_wbr_rwtypehf_ batch (not yet reversed).
+
+// Weak externals for stub_wbr_modelinfotemplate_ batch (not yet reversed).
+
+// Weak vtable storage: CTaskComplexSeekEntity<RadiusAngleOffset>
+// referenced by Script9Free TU pulled transitively; real vtable
+// arrives with TaskSeekEntityStdRad integration.
+extern "C" __attribute__((weak)) char stub_br_vt_seek_rad[512]
+    asm("_ZTV22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE") = {};
+
+
+// Weak inert stubs: all CRunningScript ProcessCommands ranges.
+// RunningScript TU references every range; without these, any
+// test pulling RunningScript pulls every Script*Free TU and
+// then MenuManager, whose static ctor segfaults host tests.
+// Each script test pulls its real TU via a unique anchor.
+extern "C" __attribute__((weak)) void* stub_br_pc0(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript20ProcessCommands0To99Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc100(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands100To199Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc100(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc200(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands200To299Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc200(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc300(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands300To399Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc300(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc400(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands400To499Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc400(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc500(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands500To599Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc500(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc600(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands600To699Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc600(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc700(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands700To799Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc700(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc800(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands800To899Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc800(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc900(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands900To999Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc900(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc1000(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1000To1099Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc1000(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc1100(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1100To1199Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc1100(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc1200(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1200To1299Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc1200(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc1300(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1300To1399Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc1300(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc1400(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1400To1499Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc1400(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc1500(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1500To1599Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc1500(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc1600(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1600To1699Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc1600(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc1700(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1700To1799Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc1700(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc1800(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1800To1899Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc1800(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc1900(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands1900To1999Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc1900(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc2000(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2000To2099Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc2000(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc2100(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2100To2199Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc2100(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc2200(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2200To2299Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc2200(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc2300(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2300To2399Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc2300(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc2400(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2400To2499Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc2400(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc2500(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2500To2599Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc2500(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_br_pc2600(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2600To2699Ei");
+extern "C" __attribute__((weak)) void* stub_br_pc2600(void*,void*,void*,void*,void*,void*) { return nullptr; }

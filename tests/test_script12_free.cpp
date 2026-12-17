@@ -223,148 +223,148 @@ alignas(16) char g_data79[131072] asm("g_fxMan");
 alignas(16) char g_handling[131072] asm("mod_HandlingManager");
 
 // ---- generated weak inert stubs (log + ctlGeneric) ----
-__attribute__((weak)) long stubGen0(...) asm("_ZN10C3dMarkers11ForceRenderEh");
-__attribute__((weak)) long stubGen0(...) { Log("C3dMarkers::ForceRender(unsigned char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen1(...) asm("_ZN10CExplosion12AddExplosionEP7CEntityS1_14eExplosionType7CVectorjhfh");
-__attribute__((weak)) long stubGen1(...) { Log("CExplosion::AddExplosion(CEntity*, CEntity*, eExplosionType, CVector, unsigned int, unsigned char, float, unsigned char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen2(...) asm("_ZN10CGameLogic17ForceDeathRestartEv");
-__attribute__((weak)) long stubGen2(...) { Log("CGameLogic::ForceDeathRestart()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen3(...) asm("_ZN10CGameLogic26ResetStuffUponResurrectionEv");
-__attribute__((weak)) long stubGen3(...) { Log("CGameLogic::ResetStuffUponResurrection()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen4(...) asm("_ZN10CGameLogic9ClearSkipEb");
-__attribute__((weak)) long stubGen4(...) { Log("CGameLogic::ClearSkip(bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen5(...) asm("_ZN10CStreaming11RemoveModelEi");
-__attribute__((weak)) long stubGen5(...) { Log("CStreaming::RemoveModel(int)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen6(...) asm("_ZN10CStreaming12RequestModelEii");
-__attribute__((weak)) long stubGen6(...) { Log("CStreaming::RequestModel(int, int)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen7(...) asm("_ZN10CStreaming28SetMissionDoesntRequireModelEi");
-__attribute__((weak)) long stubGen7(...) { Log("CStreaming::SetMissionDoesntRequireModel(int)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen8(...) asm("_ZN11CAudioZones15SwitchAudioZoneEPcb");
-__attribute__((weak)) long stubGen8(...) { Log("CAudioZones::SwitchAudioZone(char*, bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen9(...) asm("_ZN11CAutomobile13SetDoorDamageE6eDoorsb");
-__attribute__((weak)) long stubGen9(...) { Log("CAutomobile::SetDoorDamage(eDoors, bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen10(...) asm("_ZN11CAutomobile21UpdateMovingCollisionEf");
-__attribute__((weak)) long stubGen10(...) { Log("CAutomobile::UpdateMovingCollision(float)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen11(...) asm("_ZN11CMenuSystem10InsertMenuEhhPcS0_S0_S0_S0_S0_S0_S0_S0_S0_S0_S0_S0_");
-__attribute__((weak)) long stubGen11(...) { Log("CMenuSystem::InsertMenu(unsigned char, unsigned char, char*, char*, char*, char*, char*, char*, char*, char*, char*, char*, char*, char*, char*)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen12(...) asm("_ZN11CMenuSystem13SwitchOffMenuEh");
-__attribute__((weak)) long stubGen12(...) { Log("CMenuSystem::SwitchOffMenu(unsigned char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen13(...) asm("_ZN11CMenuSystem14CheckForAcceptEh");
-__attribute__((weak)) long stubGen13(...) { Log("CMenuSystem::CheckForAccept(unsigned char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen14(...) asm("_ZN11CMenuSystem15ActivateOneItemEhhh");
-__attribute__((weak)) long stubGen14(...) { Log("CMenuSystem::ActivateOneItem(unsigned char, unsigned char, unsigned char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen15(...) asm("_ZN11CMenuSystem16CheckForSelectedEh");
-__attribute__((weak)) long stubGen15(...) { Log("CMenuSystem::CheckForSelected(unsigned char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen16(...) asm("_ZN11CMenuSystem17SetActiveMenuItemEha");
-__attribute__((weak)) long stubGen16(...) { Log("CMenuSystem::SetActiveMenuItem(unsigned char, signed char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen17(...) asm("_ZN11CMenuSystem20SetColumnOrientationEhhh");
-__attribute__((weak)) long stubGen17(...) { Log("CMenuSystem::SetColumnOrientation(unsigned char, unsigned char, unsigned char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen18(...) asm("_ZN11CMenuSystem27InsertOneMenuItemWithNumberEhhhPcii");
-__attribute__((weak)) long stubGen18(...) { Log("CMenuSystem::InsertOneMenuItemWithNumber(unsigned char, unsigned char, unsigned char, char*, int, int)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen19(...) asm("_ZN11CWaterLevel9SyncWaterEv");
-__attribute__((weak)) long stubGen19(...) { Log("CWaterLevel::SyncWater()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen20(...) asm("_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c");
-__attribute__((weak)) long stubGen20(...) { Log("FxManager_c::DestroyFxSystem(FxSystem_c*)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen21(...) asm("_ZN12CAudioEngine13StopBeatTrackEv");
-__attribute__((weak)) long stubGen21(...) { Log("CAudioEngine::StopBeatTrack()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen22(...) asm("_ZN12CAudioEngine14PauseBeatTrackEh");
-__attribute__((weak)) long stubGen22(...) { Log("CAudioEngine::PauseBeatTrack(unsigned char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen23(...) asm("_ZN12CAudioEngine16PreloadBeatTrackEs");
-__attribute__((weak)) long stubGen23(...) { Log("CAudioEngine::PreloadBeatTrack(short)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen24(...) asm("_ZN12CAudioEngine22PlayPreloadedBeatTrackEh");
-__attribute__((weak)) long stubGen24(...) { Log("CAudioEngine::PlayPreloadedBeatTrack(unsigned char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen25(...) asm("_ZN12CAudioEngine23AttachMissionAudioToPedEhP4CPed");
-__attribute__((weak)) long stubGen25(...) { Log("CAudioEngine::AttachMissionAudioToPed(unsigned char, CPed*)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen26(...) asm("_ZN12CAudioEngine23ReportMissionAudioEventEtP7CObject");
-__attribute__((weak)) long stubGen26(...) { Log("CAudioEngine::ReportMissionAudioEvent(unsigned short, CObject*)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen27(...) asm("_ZN12CAudioEngine23ReportMissionAudioEventEtR7CVector");
-__attribute__((weak)) long stubGen27(...) { Log("CAudioEngine::ReportMissionAudioEvent(unsigned short, CVector&)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen28(...) asm("_ZN12CAudioEngine26AttachMissionAudioToObjectEhP7CObject");
-__attribute__((weak)) long stubGen28(...) { Log("CAudioEngine::AttachMissionAudioToObject(unsigned char, CObject*)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen29(...) asm("_ZN12CCheckpoints10SetHeadingEjf");
-__attribute__((weak)) long stubGen29(...) { Log("CCheckpoints::SetHeading(unsigned int, float)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen30(...) asm("_ZN12CCutsceneMgr20AppendToNextCutsceneEPKcS1_");
-__attribute__((weak)) long stubGen30(...) { Log("CCutsceneMgr::AppendToNextCutscene(char const*, char const*)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen31(...) asm("_ZN12CFireManager15ExtinguishPointE7CVectorf");
-__attribute__((weak)) long stubGen31(...) { Log("CFireManager::ExtinguishPoint(CVector, float)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen32(...) asm("_ZN12CFireManager23ClearAllScriptFireFlagsEv");
-__attribute__((weak)) long stubGen32(...) { Log("CFireManager::ClearAllScriptFireFlags()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen33(...) asm("_ZN12CPostEffects22ScriptHeatHazeFXSwitchEb");
-__attribute__((weak)) long stubGen33(...) { Log("CPostEffects::ScriptHeatHazeFXSwitch(bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen34(...) asm("_ZN12CPostEffects23ScriptNightVisionSwitchEb");
-__attribute__((weak)) long stubGen34(...) { Log("CPostEffects::ScriptNightVisionSwitch(bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen35(...) asm("_ZN12CPostEffects26ScriptDarknessFilterSwitchEbi");
-__attribute__((weak)) long stubGen35(...) { Log("CPostEffects::ScriptDarknessFilterSwitch(bool, int)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen36(...) asm("_ZN12CPostEffects26ScriptInfraredVisionSwitchEb");
-__attribute__((weak)) long stubGen36(...) { Log("CPostEffects::ScriptInfraredVisionSwitch(bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen37(...) asm("_ZN14CConversations18EnableConversationEP4CPedb");
-__attribute__((weak)) long stubGen37(...) { Log("CConversations::EnableConversation(CPed*, bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen38(...) asm("_ZN14CConversations21SetUpConversationNodeEPcS0_S0_iii");
-__attribute__((weak)) long stubGen38(...) { Log("CConversations::SetUpConversationNode(char*, char*, char*, int, int, int)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen39(...) asm("_ZN14CConversations24RemoveConversationForPedEP4CPed");
-__attribute__((weak)) long stubGen39(...) { Log("CConversations::RemoveConversationForPed(CPed*)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen40(...) asm("_ZN17CEntryExitManager16SetEntryExitFlagEPKcjb");
-__attribute__((weak)) long stubGen40(...) { Log("CEntryExitManager::SetEntryExitFlag(char const*, unsigned int, bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen41(...) asm("_ZN17CEntryExitManager25SetEntryExitFlagWithIndexEijb");
-__attribute__((weak)) long stubGen41(...) { Log("CEntryExitManager::SetEntryExitFlagWithIndex(int, unsigned int, bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen42(...) asm("_ZN17CScriptsForBrains17AddNewScriptBrainEsstaaf");
-__attribute__((weak)) long stubGen42(...) { Log("CScriptsForBrains::AddNewScriptBrain(short, short, unsigned short, signed char, signed char, float)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen43(...) asm("_ZN17CVehicleRecording24ChangeCarPlaybackToUseAIEP8CVehicle");
-__attribute__((weak)) long stubGen43(...) { Log("CVehicleRecording::ChangeCarPlaybackToUseAI(CVehicle*)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen44(...) asm("_ZN5CHeli17SwitchPoliceHelisEb");
-__attribute__((weak)) long stubGen44(...) { Log("CHeli::SwitchPoliceHelis(bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen45(...) asm("_ZN6CPlane11SetGearDownEv");
-__attribute__((weak)) long stubGen45(...) { Log("CPlane::SetGearDown()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen46(...) asm("_ZN6CPlane19SwitchAmbientPlanesEb");
-__attribute__((weak)) long stubGen46(...) { Log("CPlane::SwitchAmbientPlanes(bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen47(...) asm("_ZN6CPlane9SetGearUpEv");
-__attribute__((weak)) long stubGen47(...) { Log("CPlane::SetGearUp()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen48(...) asm("_ZN6CRadar16SetBlipEntryExitEiP10CEntryExit");
-__attribute__((weak)) long stubGen48(...) { Log("CRadar::SetBlipEntryExit(int, CEntryExit*)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen49(...) asm("_ZN6CRadar22SetCoordBlipAppearanceEih");
-__attribute__((weak)) long stubGen49(...) { Log("CRadar::SetCoordBlipAppearance(int, unsigned char)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen50(...) asm("_ZN7CCamera14AddShakeSimpleEfif");
-__attribute__((weak)) long stubGen50(...) { Log("CCamera::AddShakeSimple(float, int, float)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen51(...) asm("_ZN7CCamera16VectorMoveLinearEP7CVectorS1_fb");
-__attribute__((weak)) long stubGen51(...) { Log("CCamera::VectorMoveLinear(CVector*, CVector*, float, bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen52(...) asm("_ZN7CCamera17VectorTrackLinearEP7CVectorS1_fb");
-__attribute__((weak)) long stubGen52(...) { Log("CCamera::VectorTrackLinear(CVector*, CVector*, float, bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen53(...) asm("_ZN7CCamera30InitialiseScriptableComponentsEv");
-__attribute__((weak)) long stubGen53(...) { Log("CCamera::InitialiseScriptableComponents()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen54(...) asm("_ZN7CCamera57SetCameraDirectlyInFrontForFollowPed_ForAPed_CamOnAStringEP4CPed");
-__attribute__((weak)) long stubGen54(...) { Log("CCamera::SetCameraDirectlyInFrontForFollowPed_ForAPed_CamOnAString(CPed*)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen55(...) asm("_ZN7CCamera7LerpFOVEfffb");
-__attribute__((weak)) long stubGen55(...) { Log("CCamera::LerpFOV(float, float, float, bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen56(...) asm("_ZN7CDarkel14FailKillFrenzyEv");
-__attribute__((weak)) long stubGen56(...) { Log("CDarkel::FailKillFrenzy()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen57(...) asm("_ZN8CPickups17UpdateMoneyPerDayEit");
-__attribute__((weak)) long stubGen57(...) { Log("CPickups::UpdateMoneyPerDay(int, unsigned short)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen58(...) asm("_ZN8CWeather30SetWeatherToAppropriateTypeNowEv");
-__attribute__((weak)) long stubGen58(...) { Log("CWeather::SetWeatherToAppropriateTypeNow()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen59(...) asm("_ZN9CGangWars31SetSpecificZoneToTriggerGangWarEi");
-__attribute__((weak)) long stubGen59(...) { Log("CGangWars::SetSpecificZoneToTriggerGangWar(int)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen60(...) asm("_ZN9CGangWars34ClearSpecificZonesToTriggerGangWarEv");
-__attribute__((weak)) long stubGen60(...) { Log("CGangWars::ClearSpecificZonesToTriggerGangWar()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen61(...) asm("_ZN9CPathFind20SwitchRoadsOffInAreaEffffffbbb");
-__attribute__((weak)) long stubGen61(...) { Log("CPathFind::SwitchRoadsOffInArea(float, float, float, float, float, float, bool, bool, bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen62(...) asm("_ZN9CPathFind23SwitchPedRoadsOffInAreaEffffffbb");
-__attribute__((weak)) long stubGen62(...) { Log("CPathFind::SwitchPedRoadsOffInArea(float, float, float, float, float, float, bool, bool)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen63(...) asm("_ZN9CPathFind24MarkRoadNodeAsDontWanderEfff");
-__attribute__((weak)) long stubGen63(...) { Log("CPathFind::MarkRoadNodeAsDontWander(float, float, float)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen64(...) asm("_ZN9CPathFind30UnMarkAllRoadNodesAsDontWanderEv");
-__attribute__((weak)) long stubGen64(...) { Log("CPathFind::UnMarkAllRoadNodesAsDontWander()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen65(...) asm("_ZN9CShopping16AddPriceModifierEji");
-__attribute__((weak)) long stubGen65(...) { Log("CShopping::AddPriceModifier(unsigned int, int)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen66(...) asm("_ZN9CShopping16StoreVehicleModsEv");
-__attribute__((weak)) long stubGen66(...) { Log("CShopping::StoreVehicleMods()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen67(...) asm("_ZN9CShopping18RestoreVehicleModsEv");
-__attribute__((weak)) long stubGen67(...) { Log("CShopping::RestoreVehicleMods()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen68(...) asm("_ZN9CShopping19RemovePriceModifierEj");
-__attribute__((weak)) long stubGen68(...) { Log("CShopping::RemovePriceModifier(unsigned int)"); return ctlGeneric; }
-__attribute__((weak)) long stubGen69(...) asm("_ZN9CTheZones27InitZonesPopulationSettingsEv");
-__attribute__((weak)) long stubGen69(...) { Log("CTheZones::InitZonesPopulationSettings()"); return ctlGeneric; }
-__attribute__((weak)) long stubGen70(...) asm("_ZTV39CTaskSimpleSetCharIgnoreWeaponRangeFlag");
-__attribute__((weak)) long stubGen70(...) { Log("vtable for CTaskSimpleSetCharIgnoreWeaponRangeFlag"); return ctlGeneric; }
+long stubGen0(...) asm("_ZN10C3dMarkers11ForceRenderEh");
+long stubGen0(...) { Log("C3dMarkers::ForceRender(unsigned char)"); return ctlGeneric; }
+long stubGen1(...) asm("_ZN10CExplosion12AddExplosionEP7CEntityS1_14eExplosionType7CVectorjhfh");
+long stubGen1(...) { Log("CExplosion::AddExplosion(CEntity*, CEntity*, eExplosionType, CVector, unsigned int, unsigned char, float, unsigned char)"); return ctlGeneric; }
+long stubGen2(...) asm("_ZN10CGameLogic17ForceDeathRestartEv");
+long stubGen2(...) { Log("CGameLogic::ForceDeathRestart()"); return ctlGeneric; }
+long stubGen3(...) asm("_ZN10CGameLogic26ResetStuffUponResurrectionEv");
+long stubGen3(...) { Log("CGameLogic::ResetStuffUponResurrection()"); return ctlGeneric; }
+long stubGen4(...) asm("_ZN10CGameLogic9ClearSkipEb");
+long stubGen4(...) { Log("CGameLogic::ClearSkip(bool)"); return ctlGeneric; }
+long stubGen5(...) asm("_ZN10CStreaming11RemoveModelEi");
+long stubGen5(...) { Log("CStreaming::RemoveModel(int)"); return ctlGeneric; }
+long stubGen6(...) asm("_ZN10CStreaming12RequestModelEii");
+long stubGen6(...) { Log("CStreaming::RequestModel(int, int)"); return ctlGeneric; }
+long stubGen7(...) asm("_ZN10CStreaming28SetMissionDoesntRequireModelEi");
+long stubGen7(...) { Log("CStreaming::SetMissionDoesntRequireModel(int)"); return ctlGeneric; }
+long stubGen8(...) asm("_ZN11CAudioZones15SwitchAudioZoneEPcb");
+long stubGen8(...) { Log("CAudioZones::SwitchAudioZone(char*, bool)"); return ctlGeneric; }
+long stubGen9(...) asm("_ZN11CAutomobile13SetDoorDamageE6eDoorsb");
+long stubGen9(...) { Log("CAutomobile::SetDoorDamage(eDoors, bool)"); return ctlGeneric; }
+long stubGen10(...) asm("_ZN11CAutomobile21UpdateMovingCollisionEf");
+long stubGen10(...) { Log("CAutomobile::UpdateMovingCollision(float)"); return ctlGeneric; }
+long stubGen11(...) asm("_ZN11CMenuSystem10InsertMenuEhhPcS0_S0_S0_S0_S0_S0_S0_S0_S0_S0_S0_S0_");
+long stubGen11(...) { Log("CMenuSystem::InsertMenu(unsigned char, unsigned char, char*, char*, char*, char*, char*, char*, char*, char*, char*, char*, char*, char*, char*)"); return ctlGeneric; }
+long stubGen12(...) asm("_ZN11CMenuSystem13SwitchOffMenuEh");
+long stubGen12(...) { Log("CMenuSystem::SwitchOffMenu(unsigned char)"); return ctlGeneric; }
+long stubGen13(...) asm("_ZN11CMenuSystem14CheckForAcceptEh");
+long stubGen13(...) { Log("CMenuSystem::CheckForAccept(unsigned char)"); return ctlGeneric; }
+long stubGen14(...) asm("_ZN11CMenuSystem15ActivateOneItemEhhh");
+long stubGen14(...) { Log("CMenuSystem::ActivateOneItem(unsigned char, unsigned char, unsigned char)"); return ctlGeneric; }
+long stubGen15(...) asm("_ZN11CMenuSystem16CheckForSelectedEh");
+long stubGen15(...) { Log("CMenuSystem::CheckForSelected(unsigned char)"); return ctlGeneric; }
+long stubGen16(...) asm("_ZN11CMenuSystem17SetActiveMenuItemEha");
+long stubGen16(...) { Log("CMenuSystem::SetActiveMenuItem(unsigned char, signed char)"); return ctlGeneric; }
+long stubGen17(...) asm("_ZN11CMenuSystem20SetColumnOrientationEhhh");
+long stubGen17(...) { Log("CMenuSystem::SetColumnOrientation(unsigned char, unsigned char, unsigned char)"); return ctlGeneric; }
+long stubGen18(...) asm("_ZN11CMenuSystem27InsertOneMenuItemWithNumberEhhhPcii");
+long stubGen18(...) { Log("CMenuSystem::InsertOneMenuItemWithNumber(unsigned char, unsigned char, unsigned char, char*, int, int)"); return ctlGeneric; }
+long stubGen19(...) asm("_ZN11CWaterLevel9SyncWaterEv");
+long stubGen19(...) { Log("CWaterLevel::SyncWater()"); return ctlGeneric; }
+long stubGen20(...) asm("_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c");
+long stubGen20(...) { Log("FxManager_c::DestroyFxSystem(FxSystem_c*)"); return ctlGeneric; }
+long stubGen21(...) asm("_ZN12CAudioEngine13StopBeatTrackEv");
+long stubGen21(...) { Log("CAudioEngine::StopBeatTrack()"); return ctlGeneric; }
+long stubGen22(...) asm("_ZN12CAudioEngine14PauseBeatTrackEh");
+long stubGen22(...) { Log("CAudioEngine::PauseBeatTrack(unsigned char)"); return ctlGeneric; }
+long stubGen23(...) asm("_ZN12CAudioEngine16PreloadBeatTrackEs");
+long stubGen23(...) { Log("CAudioEngine::PreloadBeatTrack(short)"); return ctlGeneric; }
+long stubGen24(...) asm("_ZN12CAudioEngine22PlayPreloadedBeatTrackEh");
+long stubGen24(...) { Log("CAudioEngine::PlayPreloadedBeatTrack(unsigned char)"); return ctlGeneric; }
+long stubGen25(...) asm("_ZN12CAudioEngine23AttachMissionAudioToPedEhP4CPed");
+long stubGen25(...) { Log("CAudioEngine::AttachMissionAudioToPed(unsigned char, CPed*)"); return ctlGeneric; }
+long stubGen26(...) asm("_ZN12CAudioEngine23ReportMissionAudioEventEtP7CObject");
+long stubGen26(...) { Log("CAudioEngine::ReportMissionAudioEvent(unsigned short, CObject*)"); return ctlGeneric; }
+long stubGen27(...) asm("_ZN12CAudioEngine23ReportMissionAudioEventEtR7CVector");
+long stubGen27(...) { Log("CAudioEngine::ReportMissionAudioEvent(unsigned short, CVector&)"); return ctlGeneric; }
+long stubGen28(...) asm("_ZN12CAudioEngine26AttachMissionAudioToObjectEhP7CObject");
+long stubGen28(...) { Log("CAudioEngine::AttachMissionAudioToObject(unsigned char, CObject*)"); return ctlGeneric; }
+long stubGen29(...) asm("_ZN12CCheckpoints10SetHeadingEjf");
+long stubGen29(...) { Log("CCheckpoints::SetHeading(unsigned int, float)"); return ctlGeneric; }
+long stubGen30(...) asm("_ZN12CCutsceneMgr20AppendToNextCutsceneEPKcS1_");
+long stubGen30(...) { Log("CCutsceneMgr::AppendToNextCutscene(char const*, char const*)"); return ctlGeneric; }
+long stubGen31(...) asm("_ZN12CFireManager15ExtinguishPointE7CVectorf");
+long stubGen31(...) { Log("CFireManager::ExtinguishPoint(CVector, float)"); return ctlGeneric; }
+long stubGen32(...) asm("_ZN12CFireManager23ClearAllScriptFireFlagsEv");
+long stubGen32(...) { Log("CFireManager::ClearAllScriptFireFlags()"); return ctlGeneric; }
+long stubGen33(...) asm("_ZN12CPostEffects22ScriptHeatHazeFXSwitchEb");
+long stubGen33(...) { Log("CPostEffects::ScriptHeatHazeFXSwitch(bool)"); return ctlGeneric; }
+long stubGen34(...) asm("_ZN12CPostEffects23ScriptNightVisionSwitchEb");
+long stubGen34(...) { Log("CPostEffects::ScriptNightVisionSwitch(bool)"); return ctlGeneric; }
+long stubGen35(...) asm("_ZN12CPostEffects26ScriptDarknessFilterSwitchEbi");
+long stubGen35(...) { Log("CPostEffects::ScriptDarknessFilterSwitch(bool, int)"); return ctlGeneric; }
+long stubGen36(...) asm("_ZN12CPostEffects26ScriptInfraredVisionSwitchEb");
+long stubGen36(...) { Log("CPostEffects::ScriptInfraredVisionSwitch(bool)"); return ctlGeneric; }
+long stubGen37(...) asm("_ZN14CConversations18EnableConversationEP4CPedb");
+long stubGen37(...) { Log("CConversations::EnableConversation(CPed*, bool)"); return ctlGeneric; }
+long stubGen38(...) asm("_ZN14CConversations21SetUpConversationNodeEPcS0_S0_iii");
+long stubGen38(...) { Log("CConversations::SetUpConversationNode(char*, char*, char*, int, int, int)"); return ctlGeneric; }
+long stubGen39(...) asm("_ZN14CConversations24RemoveConversationForPedEP4CPed");
+long stubGen39(...) { Log("CConversations::RemoveConversationForPed(CPed*)"); return ctlGeneric; }
+long stubGen40(...) asm("_ZN17CEntryExitManager16SetEntryExitFlagEPKcjb");
+long stubGen40(...) { Log("CEntryExitManager::SetEntryExitFlag(char const*, unsigned int, bool)"); return ctlGeneric; }
+long stubGen41(...) asm("_ZN17CEntryExitManager25SetEntryExitFlagWithIndexEijb");
+long stubGen41(...) { Log("CEntryExitManager::SetEntryExitFlagWithIndex(int, unsigned int, bool)"); return ctlGeneric; }
+long stubGen42(...) asm("_ZN17CScriptsForBrains17AddNewScriptBrainEsstaaf");
+long stubGen42(...) { Log("CScriptsForBrains::AddNewScriptBrain(short, short, unsigned short, signed char, signed char, float)"); return ctlGeneric; }
+long stubGen43(...) asm("_ZN17CVehicleRecording24ChangeCarPlaybackToUseAIEP8CVehicle");
+long stubGen43(...) { Log("CVehicleRecording::ChangeCarPlaybackToUseAI(CVehicle*)"); return ctlGeneric; }
+long stubGen44(...) asm("_ZN5CHeli17SwitchPoliceHelisEb");
+long stubGen44(...) { Log("CHeli::SwitchPoliceHelis(bool)"); return ctlGeneric; }
+long stubGen45(...) asm("_ZN6CPlane11SetGearDownEv");
+long stubGen45(...) { Log("CPlane::SetGearDown()"); return ctlGeneric; }
+long stubGen46(...) asm("_ZN6CPlane19SwitchAmbientPlanesEb");
+long stubGen46(...) { Log("CPlane::SwitchAmbientPlanes(bool)"); return ctlGeneric; }
+long stubGen47(...) asm("_ZN6CPlane9SetGearUpEv");
+long stubGen47(...) { Log("CPlane::SetGearUp()"); return ctlGeneric; }
+long stubGen48(...) asm("_ZN6CRadar16SetBlipEntryExitEiP10CEntryExit");
+long stubGen48(...) { Log("CRadar::SetBlipEntryExit(int, CEntryExit*)"); return ctlGeneric; }
+long stubGen49(...) asm("_ZN6CRadar22SetCoordBlipAppearanceEih");
+long stubGen49(...) { Log("CRadar::SetCoordBlipAppearance(int, unsigned char)"); return ctlGeneric; }
+long stubGen50(...) asm("_ZN7CCamera14AddShakeSimpleEfif");
+long stubGen50(...) { Log("CCamera::AddShakeSimple(float, int, float)"); return ctlGeneric; }
+long stubGen51(...) asm("_ZN7CCamera16VectorMoveLinearEP7CVectorS1_fb");
+long stubGen51(...) { Log("CCamera::VectorMoveLinear(CVector*, CVector*, float, bool)"); return ctlGeneric; }
+long stubGen52(...) asm("_ZN7CCamera17VectorTrackLinearEP7CVectorS1_fb");
+long stubGen52(...) { Log("CCamera::VectorTrackLinear(CVector*, CVector*, float, bool)"); return ctlGeneric; }
+long stubGen53(...) asm("_ZN7CCamera30InitialiseScriptableComponentsEv");
+long stubGen53(...) { Log("CCamera::InitialiseScriptableComponents()"); return ctlGeneric; }
+long stubGen54(...) asm("_ZN7CCamera57SetCameraDirectlyInFrontForFollowPed_ForAPed_CamOnAStringEP4CPed");
+long stubGen54(...) { Log("CCamera::SetCameraDirectlyInFrontForFollowPed_ForAPed_CamOnAString(CPed*)"); return ctlGeneric; }
+long stubGen55(...) asm("_ZN7CCamera7LerpFOVEfffb");
+long stubGen55(...) { Log("CCamera::LerpFOV(float, float, float, bool)"); return ctlGeneric; }
+long stubGen56(...) asm("_ZN7CDarkel14FailKillFrenzyEv");
+long stubGen56(...) { Log("CDarkel::FailKillFrenzy()"); return ctlGeneric; }
+long stubGen57(...) asm("_ZN8CPickups17UpdateMoneyPerDayEit");
+long stubGen57(...) { Log("CPickups::UpdateMoneyPerDay(int, unsigned short)"); return ctlGeneric; }
+long stubGen58(...) asm("_ZN8CWeather30SetWeatherToAppropriateTypeNowEv");
+long stubGen58(...) { Log("CWeather::SetWeatherToAppropriateTypeNow()"); return ctlGeneric; }
+long stubGen59(...) asm("_ZN9CGangWars31SetSpecificZoneToTriggerGangWarEi");
+long stubGen59(...) { Log("CGangWars::SetSpecificZoneToTriggerGangWar(int)"); return ctlGeneric; }
+long stubGen60(...) asm("_ZN9CGangWars34ClearSpecificZonesToTriggerGangWarEv");
+long stubGen60(...) { Log("CGangWars::ClearSpecificZonesToTriggerGangWar()"); return ctlGeneric; }
+long stubGen61(...) asm("_ZN9CPathFind20SwitchRoadsOffInAreaEffffffbbb");
+long stubGen61(...) { Log("CPathFind::SwitchRoadsOffInArea(float, float, float, float, float, float, bool, bool, bool)"); return ctlGeneric; }
+long stubGen62(...) asm("_ZN9CPathFind23SwitchPedRoadsOffInAreaEffffffbb");
+long stubGen62(...) { Log("CPathFind::SwitchPedRoadsOffInArea(float, float, float, float, float, float, bool, bool)"); return ctlGeneric; }
+long stubGen63(...) asm("_ZN9CPathFind24MarkRoadNodeAsDontWanderEfff");
+long stubGen63(...) { Log("CPathFind::MarkRoadNodeAsDontWander(float, float, float)"); return ctlGeneric; }
+long stubGen64(...) asm("_ZN9CPathFind30UnMarkAllRoadNodesAsDontWanderEv");
+long stubGen64(...) { Log("CPathFind::UnMarkAllRoadNodesAsDontWander()"); return ctlGeneric; }
+long stubGen65(...) asm("_ZN9CShopping16AddPriceModifierEji");
+long stubGen65(...) { Log("CShopping::AddPriceModifier(unsigned int, int)"); return ctlGeneric; }
+long stubGen66(...) asm("_ZN9CShopping16StoreVehicleModsEv");
+long stubGen66(...) { Log("CShopping::StoreVehicleMods()"); return ctlGeneric; }
+long stubGen67(...) asm("_ZN9CShopping18RestoreVehicleModsEv");
+long stubGen67(...) { Log("CShopping::RestoreVehicleMods()"); return ctlGeneric; }
+long stubGen68(...) asm("_ZN9CShopping19RemovePriceModifierEj");
+long stubGen68(...) { Log("CShopping::RemovePriceModifier(unsigned int)"); return ctlGeneric; }
+long stubGen69(...) asm("_ZN9CTheZones27InitZonesPopulationSettingsEv");
+long stubGen69(...) { Log("CTheZones::InitZonesPopulationSettings()"); return ctlGeneric; }
+long stubGen70(...) asm("_ZTV39CTaskSimpleSetCharIgnoreWeaponRangeFlag");
+long stubGen70(...) { Log("vtable for CTaskSimpleSetCharIgnoreWeaponRangeFlag"); return ctlGeneric; }
 
 
 // ---- typed strong stubs ----
@@ -1087,7 +1087,9 @@ static int Run(int cmd, std::vector<int32> params = {},
     return Script()->ProcessCommands2400To2499(cmd);
 }
 
+extern "C" int wave_br_script12free_anchor;
 int main() {
+    if (wave_br_script12free_anchor != 1) return 99;
     ResetWorld();
 
     // Handler contract: out-of-range -1, defaults 0 untouched,

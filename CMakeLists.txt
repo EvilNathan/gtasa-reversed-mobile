@@ -13,6 +13,22 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Models/ModelInfoTemplate.cpp
+    source/game/Renderer/RwTypeHf.cpp
+    source/game/Renderer/RtTileRd.cpp
+    source/game/Renderer/RwColorFree.cpp
+    source/game/Renderer/P2Resort.cpp
+    source/game/Renderer/P2Dep.cpp
+    source/game/Fx/FxManagerFree.cpp
+    source/game/Core/ScriptFree.cpp
+    source/game/Core/Script9Free.cpp
+    source/game/Core/Script8Free.cpp
+    source/game/Core/Script4Free.cpp
+    source/game/Core/Script13Free.cpp
+    source/game/Core/Script7Free.cpp
+    source/game/Core/Script2Free.cpp
+    source/game/Core/Script11Free.cpp
+    source/game/Core/PhonesFree.cpp
     source/game/Renderer/RQMathFree.cpp
     source/game/Renderer/RQDrawFree.cpp
     source/game/Renderer/RenderQueueCppFree.cpp
@@ -1261,6 +1277,54 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_model_info_template tests/test_model_info_template.cpp)
+    target_link_libraries(test_model_info_template PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_model_info_template COMMAND test_model_info_template)
+    add_executable(test_rw_type_hf tests/test_rw_type_hf.cpp)
+    target_link_libraries(test_rw_type_hf PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_type_hf COMMAND test_rw_type_hf)
+    add_executable(test_rt_tile_rd tests/test_rt_tile_rd.cpp)
+    target_link_libraries(test_rt_tile_rd PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rt_tile_rd COMMAND test_rt_tile_rd)
+    add_executable(test_rw_color_free tests/test_rw_color_free.cpp)
+    target_link_libraries(test_rw_color_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_color_free COMMAND test_rw_color_free)
+    add_executable(test_p2_resort tests/test_p2_resort.cpp)
+    target_link_libraries(test_p2_resort PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_p2_resort COMMAND test_p2_resort)
+    add_executable(test_p2_dep tests/test_p2_dep.cpp)
+    target_link_libraries(test_p2_dep PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_p2_dep COMMAND test_p2_dep)
+    add_executable(test_fx_manager_free tests/test_fx_manager_free.cpp)
+    target_link_libraries(test_fx_manager_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_manager_free COMMAND test_fx_manager_free)
+    add_executable(test_script_free tests/test_script_free.cpp)
+    target_link_libraries(test_script_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script_free COMMAND test_script_free)
+    add_executable(test_script9_free tests/test_script9_free.cpp)
+    target_link_libraries(test_script9_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script9_free COMMAND test_script9_free)
+    add_executable(test_script8_free tests/test_script8_free.cpp)
+    target_link_libraries(test_script8_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script8_free COMMAND test_script8_free)
+    add_executable(test_script4_free tests/test_script4_free.cpp)
+    target_link_libraries(test_script4_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script4_free COMMAND test_script4_free)
+    add_executable(test_script13_free tests/test_script13_free.cpp)
+    target_link_libraries(test_script13_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script13_free COMMAND test_script13_free)
+    add_executable(test_script7_free tests/test_script7_free.cpp)
+    target_link_libraries(test_script7_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script7_free COMMAND test_script7_free)
+    add_executable(test_script2_free tests/test_script2_free.cpp)
+    target_link_libraries(test_script2_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script2_free COMMAND test_script2_free)
+    add_executable(test_script11_free tests/test_script11_free.cpp)
+    target_link_libraries(test_script11_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script11_free COMMAND test_script11_free)
+    add_executable(test_phones_free tests/test_phones_free.cpp)
+    target_link_libraries(test_phones_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_phones_free COMMAND test_phones_free)
     add_executable(test_rq_math_free tests/test_rq_math_free.cpp)
     target_link_libraries(test_rq_math_free PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rq_math_free COMMAND test_rq_math_free)
