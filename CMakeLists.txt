@@ -13,6 +13,29 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/MiscFree7.cpp
+    source/game/Core/MiscFree6.cpp
+    source/game/Core/MiscFree5.cpp
+    source/game/Core/MiscFree4.cpp
+    source/game/Core/MiscFree3.cpp
+    source/game/Renderer/MiscFree2.cpp
+    source/game/Renderer/MiscEmuFree.cpp
+    source/game/Renderer/BaSpriteGlFree2.cpp
+    source/game/Animation/RtQuatFree2.cpp
+    source/game/Core/EventFree2.cpp
+    source/game/Renderer/VisibilityPluginsFree2.cpp
+    source/game/Renderer/RwCamFree2.cpp
+    source/game/Core/MemoryMgrFree2.cpp
+    source/game/Renderer/GlassFree2.cpp
+    source/game/Vehicles/AutomobileFree2.cpp
+    source/game/Task/TaskCarAccessoriesFree2.cpp
+    source/game/Peds/PlayerPedFree2.cpp
+    source/game/Core/SArrayTemplate.cpp
+    source/game/Core/CutsceneCameraFree2.cpp
+    source/game/Maths/MatrixFree2.cpp
+    source/game/HUD/MobileSettingsFree2.cpp
+    source/game/Core/DummyFree2.cpp
+    source/game/Audio/AERadioTrackManagerFree2.cpp
     source/game/Core/JniEnvFree.cpp
     source/game/Task/TaskSeekEntityFixedXY.cpp
     source/game/Task/TaskSeekEntityVehDrv.cpp
@@ -1282,6 +1305,75 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_misc_free7 tests/test_misc_free7.cpp)
+    target_link_libraries(test_misc_free7 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_misc_free7 COMMAND test_misc_free7)
+    add_executable(test_misc_free6 tests/test_misc_free6.cpp)
+    target_link_libraries(test_misc_free6 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_misc_free6 COMMAND test_misc_free6)
+    add_executable(test_misc_free5 tests/test_misc_free5.cpp)
+    target_link_libraries(test_misc_free5 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_misc_free5 COMMAND test_misc_free5)
+    add_executable(test_misc_free4 tests/test_misc_free4.cpp)
+    target_link_libraries(test_misc_free4 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_misc_free4 COMMAND test_misc_free4)
+    add_executable(test_misc_free3 tests/test_misc_free3.cpp)
+    target_link_libraries(test_misc_free3 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_misc_free3 COMMAND test_misc_free3)
+    add_executable(test_misc_free2 tests/test_misc_free2.cpp)
+    target_link_libraries(test_misc_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_misc_free2 COMMAND test_misc_free2)
+    add_executable(test_misc_emu_free tests/test_misc_emu_free.cpp)
+    target_link_libraries(test_misc_emu_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_misc_emu_free COMMAND test_misc_emu_free)
+    add_executable(test_ba_sprite_gl_free2 tests/test_ba_sprite_gl_free2.cpp)
+    target_link_libraries(test_ba_sprite_gl_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ba_sprite_gl_free2 COMMAND test_ba_sprite_gl_free2)
+    add_executable(test_rt_quat_free2 tests/test_rt_quat_free2.cpp)
+    target_link_libraries(test_rt_quat_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rt_quat_free2 COMMAND test_rt_quat_free2)
+    add_executable(test_event_free2 tests/test_event_free2.cpp)
+    target_link_libraries(test_event_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_event_free2 COMMAND test_event_free2)
+    add_executable(test_visibility_plugins_free2 tests/test_visibility_plugins_free2.cpp)
+    target_link_libraries(test_visibility_plugins_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_visibility_plugins_free2 COMMAND test_visibility_plugins_free2)
+    add_executable(test_rw_cam_free2 tests/test_rw_cam_free2.cpp)
+    target_link_libraries(test_rw_cam_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_cam_free2 COMMAND test_rw_cam_free2)
+    add_executable(test_memory_mgr_free2 tests/test_memory_mgr_free2.cpp)
+    target_link_libraries(test_memory_mgr_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_memory_mgr_free2 COMMAND test_memory_mgr_free2)
+    add_executable(test_glass_free2 tests/test_glass_free2.cpp)
+    target_link_libraries(test_glass_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_glass_free2 COMMAND test_glass_free2)
+    add_executable(test_automobile_free2 tests/test_automobile_free2.cpp)
+    target_link_libraries(test_automobile_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_automobile_free2 COMMAND test_automobile_free2)
+    add_executable(test_task_car_accessories_free2 tests/test_task_car_accessories_free2.cpp)
+    target_link_libraries(test_task_car_accessories_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_car_accessories_free2 COMMAND test_task_car_accessories_free2)
+    add_executable(test_player_ped_free2 tests/test_player_ped_free2.cpp)
+    target_link_libraries(test_player_ped_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_player_ped_free2 COMMAND test_player_ped_free2)
+    add_executable(test_sarray_template tests/test_sarray_template.cpp)
+    target_link_libraries(test_sarray_template PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_sarray_template COMMAND test_sarray_template)
+    add_executable(test_cutscene_camera_free2 tests/test_cutscene_camera_free2.cpp)
+    target_link_libraries(test_cutscene_camera_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_cutscene_camera_free2 COMMAND test_cutscene_camera_free2)
+    add_executable(test_matrix_free2 tests/test_matrix_free2.cpp)
+    target_link_libraries(test_matrix_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_matrix_free2 COMMAND test_matrix_free2)
+    add_executable(test_mobile_settings_free2 tests/test_mobile_settings_free2.cpp)
+    target_link_libraries(test_mobile_settings_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_mobile_settings_free2 COMMAND test_mobile_settings_free2)
+    add_executable(test_dummy_free2 tests/test_dummy_free2.cpp)
+    target_link_libraries(test_dummy_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_dummy_free2 COMMAND test_dummy_free2)
+    add_executable(test_ae_radio_track_manager_free2 tests/test_ae_radio_track_manager_free2.cpp)
+    target_link_libraries(test_ae_radio_track_manager_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_radio_track_manager_free2 COMMAND test_ae_radio_track_manager_free2)
     add_executable(test_jni_env_free tests/test_jni_env_free.cpp)
     target_link_libraries(test_jni_env_free PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_jni_env_free COMMAND test_jni_env_free)
