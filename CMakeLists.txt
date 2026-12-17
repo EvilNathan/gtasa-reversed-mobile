@@ -13,6 +13,22 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Peds/PedFree.cpp
+    source/game/Renderer/RendererFree.cpp
+    source/game/Core/GameFree.cpp
+    source/game/Core/EntityFree.cpp
+    source/game/Audio/AEMP3BankLoaderFree.cpp
+    source/game/Renderer/ChrPrint.cpp
+    source/game/Renderer/RwFileSystem.cpp
+    source/game/Renderer/RwBinMatrix.cpp
+    source/game/Renderer/Im3dPipe.cpp
+    source/game/Renderer/RwPipeFree.cpp
+    source/game/Renderer/RwBBoxFree.cpp
+    source/game/Renderer/RQES2ATCConversionFree.cpp
+    source/game/Animation/UvAnimStdKey.cpp
+    source/game/Renderer/EmuRenderState.cpp
+    source/game/Renderer/XboxTex.cpp
+    source/game/Core/WorldFree2.cpp
     source/game/Core/ProtCheck.cpp
     source/game/Renderer/SpecialFxFree.cpp
     source/game/Peds/ClothesFree.cpp
@@ -1203,6 +1219,54 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_ped_free tests/test_ped_free.cpp)
+    target_link_libraries(test_ped_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_free COMMAND test_ped_free)
+    add_executable(test_renderer_free tests/test_renderer_free.cpp)
+    target_link_libraries(test_renderer_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_renderer_free COMMAND test_renderer_free)
+    add_executable(test_game_free tests/test_game_free.cpp)
+    target_link_libraries(test_game_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_game_free COMMAND test_game_free)
+    add_executable(test_entity_free tests/test_entity_free.cpp)
+    target_link_libraries(test_entity_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_entity_free COMMAND test_entity_free)
+    add_executable(test_ae_mp3_bank_loader_free tests/test_ae_mp3_bank_loader_free.cpp)
+    target_link_libraries(test_ae_mp3_bank_loader_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ae_mp3_bank_loader_free COMMAND test_ae_mp3_bank_loader_free)
+    add_executable(test_chr_print tests/test_chr_print.cpp)
+    target_link_libraries(test_chr_print PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_chr_print COMMAND test_chr_print)
+    add_executable(test_rw_file_system tests/test_rw_file_system.cpp)
+    target_link_libraries(test_rw_file_system PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_file_system COMMAND test_rw_file_system)
+    add_executable(test_rw_bin_matrix tests/test_rw_bin_matrix.cpp)
+    target_link_libraries(test_rw_bin_matrix PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_bin_matrix COMMAND test_rw_bin_matrix)
+    add_executable(test_im3d_pipe tests/test_im3d_pipe.cpp)
+    target_link_libraries(test_im3d_pipe PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_im3d_pipe COMMAND test_im3d_pipe)
+    add_executable(test_rw_pipe_free tests/test_rw_pipe_free.cpp)
+    target_link_libraries(test_rw_pipe_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_pipe_free COMMAND test_rw_pipe_free)
+    add_executable(test_rw_bbox_free tests/test_rw_bbox_free.cpp)
+    target_link_libraries(test_rw_bbox_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_bbox_free COMMAND test_rw_bbox_free)
+    add_executable(test_rq_es2_atc_conversion_free tests/test_rq_es2_atc_conversion_free.cpp)
+    target_link_libraries(test_rq_es2_atc_conversion_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rq_es2_atc_conversion_free COMMAND test_rq_es2_atc_conversion_free)
+    add_executable(test_uv_anim_std_key tests/test_uv_anim_std_key.cpp)
+    target_link_libraries(test_uv_anim_std_key PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_uv_anim_std_key COMMAND test_uv_anim_std_key)
+    add_executable(test_emu_render_state tests/test_emu_render_state.cpp)
+    target_link_libraries(test_emu_render_state PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_emu_render_state COMMAND test_emu_render_state)
+    add_executable(test_xbox_tex tests/test_xbox_tex.cpp)
+    target_link_libraries(test_xbox_tex PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_xbox_tex COMMAND test_xbox_tex)
+    add_executable(test_world_free2 tests/test_world_free2.cpp)
+    target_link_libraries(test_world_free2 PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_world_free2 COMMAND test_world_free2)
     add_executable(test_prot_check tests/test_prot_check.cpp)
     target_link_libraries(test_prot_check PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_prot_check COMMAND test_prot_check)
@@ -1262,6 +1326,10 @@ else()
     add_test(NAME test_cpu_ext COMMAND test_cpu_ext)
     add_executable(test_pad_free tests/test_pad_free.cpp)
     target_link_libraries(test_pad_free PRIVATE gtarev gtarev_test_stubs)
+    # WorldFree2 TU pulled via __cxx_global_array_dtor chain brings
+    # real World/Vehicle/TouchInterface definitions colliding with
+    # this test's strong recording stubs; first definition wins.
+    target_link_options(test_pad_free PRIVATE -Wl,--allow-multiple-definition)
     add_test(NAME test_pad_free COMMAND test_pad_free)
     add_executable(test_game_state_free tests/test_game_state_free.cpp)
     target_link_libraries(test_game_state_free PRIVATE gtarev gtarev_test_stubs)
