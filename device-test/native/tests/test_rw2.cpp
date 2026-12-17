@@ -193,15 +193,12 @@ void stageMark(const Side& s, const char* name, int seg) {
     std::fflush(stderr);
 }
 
-// RpGeometryCreate quirk (TERAMATI in RwGeometry source/host
-// tests): FixupMorphTargets only fixes entries
-// [0, numMorphTargets-1), so the last morph target's
-// verts/normals pointers are freelist garbage after Create (and
-// stale after Add/RemoveMorphTarget). Writing through them
-// crashed clump/geometry segment 1 on both sides. Record
-// whether each pointer already equals the expected trailing
-// block address (so a fixup difference still fails, labelled by
-// position in rets), then install the trailing pointers:
+// Record whether each morph verts/normals pointer already
+// equals the expected trailing block address (so a fixup
+// difference still fails, labelled by position in rets; r9
+// geometry_s1 diff @64 membuktikan rev lama off-by-one di
+// FixupMorphTargets, sudah diperbaiki di source), then install
+// the trailing pointers (idempotent bila sudah benar):
 // data follows the morph header array; per target verts then
 // normals (normals only when flag 0x10 set).
 void fixMorphPointers(void* geom, std::vector<int32_t>* rets) {
@@ -3752,9 +3749,14 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
         o.rets.push_back(clump != nullptr);
         o.rets.push_back(s.fn<int32_t (*)(const void*)>(
             "_Z22RpClumpValidatePluginsPK7RpClump")(clump));
-        s.fn<void (*)(void*, void*)>(
-            "_Z25_rwObjectHasFrameSetFramePvP7RwFrame")(clump,
-                                                        rootFrame);
+        // RpClump BUKAN RwObjectHasFrame (layout: object 0x00,
+        // atomicList 0x10, lightList 0x20, cameraList 0x30):
+        // _rwObjectHasFrameSetFrame menulis lFrame di +0x10 dan
+        // merusak atomic list head -> RpClumpClone jalan ke
+        // node sampah (r9 clone crash). Cara nyata
+        // (RpClumpCreateSpace TERAMATI): parent dipasang
+        // langsung di object.parent +0x08.
+        poke<void*>(clump, 0x08, rootFrame);
         o.rets.push_back(s.fn<void* (*)(void*, void*)>(
             "_Z16RpClumpAddAtomicP7RpClumpP8RpAtomic")(clump,
                                                       atomic) ==
@@ -3918,9 +3920,8 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
             }
             void* fresh = s.fn<void* (*)()>("_Z13RpClumpCreatev")();
             o.rets.push_back(fresh != nullptr);
-            s.fn<void (*)(void*, void*)>(
-                "_Z25_rwObjectHasFrameSetFramePvP7RwFrame")(fresh,
-                                                            fc);
+            poke<void*>(fresh, 0x08, fc); // lihat catatan clump
+                                          // parent di segment 1
             void* freshClone = s.fn<void* (*)(void*)>(
                 "_Z12RpClumpCloneP7RpClump")(fresh);
             o.rets.push_back(freshClone != nullptr);
@@ -4296,9 +4297,12 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
                 // yang melewati snapshot (r8 x11).
                 void* m = (char*)mesh + 0x18 + firstOff +
                           i * 0x20;
+                // indexOffset (+0x18) TIDAK dicatat: TERAMATI
+                // _rpTriListMeshGenerate tidak menulisnya
+                // (malloc garbage; r9 geometry_s2* diff @200
+                // orig 0x69/0x73 vs rev 0xd5).
                 o.rets.insert(o.rets.end(),
                               {at<int32_t>(m, 0x08),
-                               at<int32_t>(m, 0x18),
                                at<void*>(m, 0x10) != nullptr});
                 uint16_t* idx = at<uint16_t*>(m, 0x00);
                 int32_t numIdx = at<int32_t>(m, 0x08);

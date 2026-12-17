@@ -95,6 +95,29 @@
 //  - CTaskComplexGangFollower Clone: its ctor calls
 //    FindPlayerPed() unconditionally (live player state, same
 //    exclusion as wave 7).
+//
+// Triage round (r9: 8/56 cases bad -- clone_4/9/12/17/23 +
+// ser_12 crash, clone_18 + create_0 fail):
+//  - Bad cases split per entry. Clone/Serialize entries get
+//    three lane variants (e: lanes = fake entity as before;
+//    s: scalar/null lanes -- bodies indexing tables by an
+//    aligned scalar field (anim group, sequence id, door
+//    index) no longer see a huge pointer-low-dword index;
+//    v: entity lane with a recording fake vtable planted at
+//    entBuf+0 -- bodies cloning/serialising a subtask or
+//    event through the lane previously dispatched through
+//    vtable=2, the route-size field). Passing any variant
+//    verifies the symbol. CreateTask bad case splits only.
+//  - Fixture hardening: CWorld::Players/PlayerInFocus seeded
+//    (PlayerOnFoot-family ctors call FindPlayerPed),
+//    CAnimManager assoc groups and CModelInfo::
+//    ms_modelInfoPtrs[0..4096) seeded like wave 9 (anim /
+//    model lookups in ctors were null in the unbooted libs).
+//  - clone_18 fail was a real reversed bug: WanderCop ctor
+//    left both CTaskTimer durations unwritten, original
+//    zeroes them (diff @taskpool slot+0x44, pattern byte);
+//    fixed in TaskComplexWanderCop.h.
+//  - firstFail now tags which compared buffer differed.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -118,6 +141,39 @@ template <typename T> T get(const unsigned char* p, size_t off) {
 bool ptrLike(uint64_t v) {
     return (v & 7) == 0 && v > 0x100000 && v < 0x800000000000ULL;
 }
+
+
+// Recording fake vtable for the v-lane variant: bodies that
+// clone/serialise a subtask or event through the entity lane
+// dispatch here instead of through vtable=2 (route size).
+void fakeD1(void*) {}
+void* fakeSelf(void* self) { return self; }
+int fakeZero(void*) { return 0; }
+int fakeOne(void*) { return 1; }
+int fakeType(void*) { return 203; }
+void fakeNoop(void*) {}
+int fakeSetSub(void* self, void* sub) {
+    put<void*>(static_cast<unsigned char*>(self), 0x10, sub);
+    return 1;
+}
+void* g_fakeVtable[16] = {
+    reinterpret_cast<void*>(&fakeD1),    // 0 D1
+    reinterpret_cast<void*>(&fakeD1),    // 1 D0
+    reinterpret_cast<void*>(&fakeSelf),  // 2 Clone
+    reinterpret_cast<void*>(&fakeSelf),  // 3 GetSubTask
+    reinterpret_cast<void*>(&fakeZero),  // 4 IsSimpleTask
+    reinterpret_cast<void*>(&fakeType),  // 5 GetTaskType
+    reinterpret_cast<void*>(&fakeNoop),  // 6 StopTimer
+    reinterpret_cast<void*>(&fakeOne),   // 7 MakeAbortable
+    reinterpret_cast<void*>(&fakeNoop),  // 8 Serialize
+    reinterpret_cast<void*>(&fakeSetSub),// 9 SetSubTask
+    reinterpret_cast<void*>(&fakeSelf),  // 10 CreateNextSubTask
+    reinterpret_cast<void*>(&fakeSelf),  // 11 CreateFirstSubTask
+    reinterpret_cast<void*>(&fakeSelf),  // 12 ControlSubTask
+    reinterpret_cast<void*>(&fakeZero),
+    reinterpret_cast<void*>(&fakeZero),
+    reinterpret_cast<void*>(&fakeZero),
+};
 
 // Fake CPool (storage +0x00, flags +0x08, size +0x10,
 // freeIndex +0x14), same layout as test_wave6/7.cpp.
@@ -192,6 +248,7 @@ struct Side {
     FakePool<0x24> node;
     FakePool<0x1A4> patrol;
     alignas(16) unsigned char entBuf[0x1000];
+    alignas(16) unsigned char assocGroups[256 * 0x20];
     unsigned char entFlags[64];
     Pool pedPool{}, vehPool{}, objPool{};
     struct RefNode { void* next; void* ref; };
@@ -244,6 +301,18 @@ struct Guards {
     unsigned char animSavedO[kAnimBlocks * 0x20];
     unsigned char animSavedR[kAnimBlocks * 0x20];
     int32_t numAnimSavedO = 0, numAnimSavedR = 0;
+    // Seeded player + assoc groups + model infos (triage).
+    unsigned char* playersO = nullptr; unsigned char* playersR = nullptr;
+    unsigned char savedPlayersO[0x400];
+    unsigned char savedPlayersR[0x400];
+    unsigned char* focusO = nullptr; unsigned char* focusR = nullptr;
+    unsigned char savedFocusO = 0, savedFocusR = 0;
+    void** assocO = nullptr; void** assocR = nullptr;
+    void* assocSavedO = nullptr; void* assocSavedR = nullptr;
+    static constexpr int kModelInfos = 4096;
+    void** modelO = nullptr; void** modelR = nullptr;
+    void* modelSavedO[kModelInfos];
+    void* modelSavedR[kModelInfos];
     // Saved values for scalar globals.
     uint32_t sTimeO = 0, sTimeR = 0, sFrameO = 0, sFrameR = 0;
     float sStepO = 0, sStepR = 0;
@@ -304,6 +373,10 @@ struct Guards {
         ok = resolve(c, "TotalLoadSize", totalLoadO, totalLoadR, false) && ok;
         ok = resolve(c, "_ZN12CAnimManager14ms_aAnimBlocksE", animO, animR, true) && ok;
         ok = resolve(c, "_ZN12CAnimManager16ms_numAnimBlocksE", numAnimO, numAnimR, true) && ok;
+        ok = resolve(c, "_ZN6CWorld7PlayersE", playersO, playersR, false) && ok;
+        ok = resolve(c, "_ZN6CWorld13PlayerInFocusE", focusO, focusR, false) && ok;
+        ok = resolve(c, "_ZN12CAnimManager19ms_aAnimAssocGroupsE", assocO, assocR, false) && ok;
+        ok = resolve(c, "_ZN10CModelInfo16ms_modelInfoPtrsE", modelO, modelR, false) && ok;
         if (!workPtrO || !workPosO || !fenceO) {
             c.check(false, "wave8 save globals");
             ok = false;
@@ -333,6 +406,14 @@ struct Guards {
         if (animR) std::memcpy(animSavedR, animR, sizeof animSavedR);
         if (numAnimO) numAnimSavedO = *numAnimO;
         if (numAnimR) numAnimSavedR = *numAnimR;
+        if (playersO) std::memcpy(savedPlayersO, playersO, sizeof savedPlayersO);
+        if (playersR) std::memcpy(savedPlayersR, playersR, sizeof savedPlayersR);
+        if (focusO) savedFocusO = *focusO;
+        if (focusR) savedFocusR = *focusR;
+        if (assocO) assocSavedO = *assocO;
+        if (assocR) assocSavedR = *assocR;
+        if (modelO) std::memcpy(modelSavedO, modelO, sizeof modelSavedO);
+        if (modelR) std::memcpy(modelSavedR, modelR, sizeof modelSavedR);
         return ok;
     }
 
@@ -436,6 +517,20 @@ struct Guards {
         if (totalLoadR) *totalLoadR = 0;
         if (animO) seedAnim(animO, numAnimO);
         if (animR) seedAnim(animR, numAnimR);
+        for (unsigned char* pl : {playersO, playersR}) {
+            if (!pl) continue;
+            std::memset(pl, 0, 0x400);
+            put<void*>(pl, 0, s.entBuf);
+        }
+        if (focusO) *focusO = 0;
+        if (focusR) *focusR = 0;
+        std::memset(s.assocGroups, 0, sizeof s.assocGroups);
+        if (assocO) *assocO = s.assocGroups;
+        if (assocR) *assocR = s.assocGroups;
+        if (modelO)
+            for (int i = 0; i < kModelInfos; ++i) modelO[i] = s.entBuf;
+        if (modelR)
+            for (int i = 0; i < kModelInfos; ++i) modelR[i] = s.entBuf;
         std::srand(4242 + iter);
     }
     void snapshot() {
@@ -490,6 +585,14 @@ struct Guards {
         if (animR) std::memcpy(animR, animSavedR, sizeof animSavedR);
         if (numAnimO) *numAnimO = numAnimSavedO;
         if (numAnimR) *numAnimR = numAnimSavedR;
+        if (playersO) std::memcpy(playersO, savedPlayersO, sizeof savedPlayersO);
+        if (playersR) std::memcpy(playersR, savedPlayersR, sizeof savedPlayersR);
+        if (focusO) *focusO = savedFocusO;
+        if (focusR) *focusR = savedFocusR;
+        if (assocO) *assocO = assocSavedO;
+        if (assocR) *assocR = assocSavedR;
+        if (modelO) std::memcpy(modelO, modelSavedO, sizeof modelSavedO);
+        if (modelR) std::memcpy(modelR, modelSavedR, sizeof modelSavedR);
     }
 };
 
@@ -588,40 +691,45 @@ void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
                      const void* fnR, const unsigned char* srcO,
                      const unsigned char* srcR, int iter,
                      const char* what) {
+    char tag[560];
+    auto tagged = [&](const char* buf) {
+        std::snprintf(tag, sizeof tag, "%s [%s]", what, buf);
+        return tag;
+    };
     expectNorm(c, g.snap.task, g.s.task.storage,
                sizeof g.snap.task, g, fnO, fnR, srcO, srcR,
-               0x33 + iter, what);
+               0x33 + iter, tagged("taskpool"));
     expectNorm(c, g.snap.alloc, g.s.alloc.storage,
                sizeof g.snap.alloc, g, fnO, fnR, srcO, srcR,
-               0x41 + iter, what);
+               0x41 + iter, tagged("allocpool"));
     expectNorm(c, g.snap.point, g.s.point.storage,
                sizeof g.snap.point, g, fnO, fnR, srcO, srcR,
-               0x31, what);
+               0x31, tagged("pointpool"));
     expectNorm(c, g.snap.node, g.s.node.storage,
                sizeof g.snap.node, g, fnO, fnR, srcO, srcR,
-               0x47, what);
+               0x47, tagged("nodepool"));
     expectNorm(c, g.snap.patrol, g.s.patrol.storage,
                sizeof g.snap.patrol, g, fnO, fnR, srcO, srcR,
-               0x59, what);
+               0x59, tagged("patrolpool"));
     c.expectMem(g.snap.taskFlags, g.s.task.flags,
-                sizeof g.snap.taskFlags, what);
+                sizeof g.snap.taskFlags, tagged("taskflags"));
     c.expectMem(g.snap.allocFlags, g.s.alloc.flags,
-                sizeof g.snap.allocFlags, what);
+                sizeof g.snap.allocFlags, tagged("allocflags"));
     c.expectMem(g.snap.pointFlags, g.s.point.flags,
-                sizeof g.snap.pointFlags, what);
+                sizeof g.snap.pointFlags, tagged("pointflags"));
     c.expectMem(g.snap.nodeFlags, g.s.node.flags,
-                sizeof g.snap.nodeFlags, what);
+                sizeof g.snap.nodeFlags, tagged("nodeflags"));
     c.expectMem(g.snap.patrolFlags, g.s.patrol.flags,
-                sizeof g.snap.patrolFlags, what);
-    c.expectEq<int>(g.snap.taskFree, g.s.task.pool.freeIndex, what);
-    c.expectEq<int>(g.snap.allocFree, g.s.alloc.pool.freeIndex, what);
-    c.expectEq<int>(g.snap.pointFree, g.s.point.pool.freeIndex, what);
-    c.expectEq<int>(g.snap.nodeFree, g.s.node.pool.freeIndex, what);
-    c.expectEq<int>(g.snap.patrolFree, g.s.patrol.pool.freeIndex, what);
+                sizeof g.snap.patrolFlags, tagged("patrolflags"));
+    c.expectEq<int>(g.snap.taskFree, g.s.task.pool.freeIndex, tagged("taskfree"));
+    c.expectEq<int>(g.snap.allocFree, g.s.alloc.pool.freeIndex, tagged("allocfree"));
+    c.expectEq<int>(g.snap.pointFree, g.s.point.pool.freeIndex, tagged("pointfree"));
+    c.expectEq<int>(g.snap.nodeFree, g.s.node.pool.freeIndex, tagged("nodefree"));
+    c.expectEq<int>(g.snap.patrolFree, g.s.patrol.pool.freeIndex, tagged("patrolfree"));
     expectNorm(c, g.snap.entBuf, g.s.entBuf, sizeof g.snap.entBuf, g,
-               fnO, fnR, srcO, srcR, -1, what);
+               fnO, fnR, srcO, srcR, -1, tagged("ent"));
     c.expectMem(g.snap.entFlags, g.s.entFlags,
-                sizeof g.snap.entFlags, what);
+                sizeof g.snap.entFlags, tagged("entflags"));
     // Reference nodes as indices / offsets (shared addresses,
     // but the snapshot holds the original link state).
     long nextO[64], nextR[64], refO[64], refR[64];
@@ -647,8 +755,8 @@ void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
         refO[i] = refOff(g.snap.nodes[i].ref);
         refR[i] = refOff(g.s.nodes[i].ref);
     }
-    c.expectMem(nextO, nextR, sizeof nextO, what);
-    c.expectMem(refO, refR, sizeof refO, what);
+    c.expectMem(nextO, nextR, sizeof nextO, tagged("refnext"));
+    c.expectMem(refO, refR, sizeof refO, tagged("refref"));
 }
 
 // Classify a returned task pointer: null / task slot / other.
@@ -677,20 +785,25 @@ struct CloneEntry { const char* sym; int noNull; };
 struct SerEntry { const char* sym; const char* vtable; };
 struct CreateEntry { const char* sym; const char* kinds; };
 
-void runClone(dt::Ctx& c, const CloneEntry& e, Guards& g) {
+// laneMode: 0 entity lanes, 1 scalar/null lanes,
+// 2 entity lanes + fake vtable at entBuf+0 (triage).
+void runClone(dt::Ctx& c, const CloneEntry& e, Guards& g,
+              int laneMode = 0) {
     using Fn = void* (*)(const void*);
     Fn o, r;
     if (!c.pair(e.sym, o, r)) return;
     for (int iter = 0; iter < 4; ++iter) {
         alignas(16) unsigned char objO[0xA8], objR[0xA8];
-        const bool nullLanes = iter >= 2 && !e.noNull;
+        const bool nullLanes = laneMode == 1 || (iter >= 2 && !e.noNull);
         g.reset(iter, 3, 0);
+        if (laneMode == 2) put<void*>(g.s.entBuf, 0, g_fakeVtable);
         fillObj(objO, iter, nullLanes ? nullptr
                                       : static_cast<void*>(g.s.entBuf));
         void* retO = o(objO);
         const long classO = retClass(g.s, retO);
         g.snapshot();
         g.reset(iter, 3, 0);
+        if (laneMode == 2) put<void*>(g.s.entBuf, 0, g_fakeVtable);
         fillObj(objR, iter, nullLanes ? nullptr
                                       : static_cast<void*>(g.s.entBuf));
         void* retR = r(objR);
@@ -704,7 +817,8 @@ void runClone(dt::Ctx& c, const CloneEntry& e, Guards& g) {
     }
 }
 
-void runSer(dt::Ctx& c, const SerEntry& e, Guards& g) {
+void runSer(dt::Ctx& c, const SerEntry& e, Guards& g,
+            int laneMode = 0) {
     using Fn = void (*)(void*);
     Fn o, r;
     if (!c.pair(e.sym, o, r)) return;
@@ -726,7 +840,9 @@ void runSer(dt::Ctx& c, const SerEntry& e, Guards& g) {
         alignas(16) unsigned char objO[0xA8], objR[0xA8];
         const unsigned char fenceVal = static_cast<unsigned char>(iter & 1);
         g.reset(iter, kTypes[iter], fenceVal);
-        fillObj(objO, iter, g.s.entBuf);
+        if (laneMode == 2) put<void*>(g.s.entBuf, 0, g_fakeVtable);
+        fillObj(objO, iter, laneMode == 1 ? nullptr
+                                          : static_cast<void*>(g.s.entBuf));
         put<void*>(objO, 0, static_cast<unsigned char*>(ovt) + 0x10);
         o(objO);
         const uint32_t oPos = maxPos();
@@ -734,7 +850,9 @@ void runSer(dt::Ctx& c, const SerEntry& e, Guards& g) {
         const unsigned char oFence = g.fenceO ? *g.fenceO : fenceVal;
         g.snapshot();
         g.reset(iter, kTypes[iter], fenceVal);
-        fillObj(objR, iter, g.s.entBuf);
+        if (laneMode == 2) put<void*>(g.s.entBuf, 0, g_fakeVtable);
+        fillObj(objR, iter, laneMode == 1 ? nullptr
+                                          : static_cast<void*>(g.s.entBuf));
         put<void*>(objR, 0, static_cast<unsigned char*>(rvt) + 0x10);
         r(objR);
         c.expectEq<uint32_t>(oPos, maxPos(), e.sym);
@@ -1293,7 +1411,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_0,
         "_ZNK14CTaskSimpleSay5CloneEv",
         "_ZNK16CTaskSimpleCower5CloneEv",
         "_ZNK18CTaskSimpleHandsUp5CloneEv",
-        "_ZNK17CTaskSimpleUseAtm5CloneEv") {
+        "_ZNK17CTaskSimpleUseAtm5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 0; i < 8; ++i) runClone(c, kClone[i], g);
@@ -1307,7 +1426,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_1,
         "_ZNK46CTaskComplexUseClosestFreeScriptedAttractorRun5CloneEv",
         "_ZNK49CTaskComplexUseClosestFreeScriptedAttractorSprint5CloneEv",
         "_ZNK34CTaskComplexCarDriveMissionKillPed5CloneEv",
-        "_ZNK19CTaskSimpleHailTaxi5CloneEv") {
+        "_ZNK19CTaskSimpleHailTaxi5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 8; i < 16; ++i) runClone(c, kClone[i], g);
@@ -1321,7 +1441,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_2,
         "_ZNK23CTaskSimpleHitFromRight5CloneEv",
         "_ZNK27CTaskSimpleHitByGunFromRear5CloneEv",
         "_ZNK28CTaskSimpleHitByGunFromFront5CloneEv",
-        "_ZNK27CTaskSimpleHitByGunFromLeft5CloneEv") {
+        "_ZNK27CTaskSimpleHitByGunFromLeft5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 16; i < 24; ++i) runClone(c, kClone[i], g);
@@ -1335,24 +1456,179 @@ DT_TEST(tasks_wave8, tasks_w8_clone_3,
         "_ZNK19CTaskSimpleDetonate5CloneEv",
         "_ZNK17CTaskSimpleAbseil5CloneEv",
         "_ZNK22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE5CloneEv",
-        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE5CloneEv") {
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 24; i < 32; ++i) runClone(c, kClone[i], g);
 }
 
-DT_TEST(tasks_wave8, tasks_w8_clone_4,
-        "_ZNK22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE5CloneEv",
-        "_ZNK22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE5CloneEv",
-        "_ZNK22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE5CloneEv",
-        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE5CloneEv",
-        "_ZNK23CTaskSimpleRunNamedAnim5CloneEv",
-        "_ZNK18CTaskSimpleRunAnim5CloneEv",
-        "_ZNK23CTaskSimpleRunTimedAnim5CloneEv",
+DT_TEST(tasks_wave8, tasks_w8_clone_4_e0,
+        "_ZNK22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[32], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_s0,
+        "_ZNK22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[32], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_v0,
+        "_ZNK22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[32], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_e1,
+        "_ZNK22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[33], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_s1,
+        "_ZNK22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[33], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_v1,
+        "_ZNK22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[33], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_e2,
+        "_ZNK22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[34], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_s2,
+        "_ZNK22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[34], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_v2,
+        "_ZNK22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[34], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_e3,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[35], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_s3,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[35], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_v3,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[35], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_e4,
+        "_ZNK23CTaskSimpleRunNamedAnim5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[36], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_s4,
+        "_ZNK23CTaskSimpleRunNamedAnim5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[36], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_v4,
+        "_ZNK23CTaskSimpleRunNamedAnim5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[36], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_e5,
+        "_ZNK18CTaskSimpleRunAnim5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[37], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_s5,
+        "_ZNK18CTaskSimpleRunAnim5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[37], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_v5,
+        "_ZNK18CTaskSimpleRunAnim5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[37], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_e6,
+        "_ZNK23CTaskSimpleRunTimedAnim5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[38], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_s6,
+        "_ZNK23CTaskSimpleRunTimedAnim5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[38], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_v6,
+        "_ZNK23CTaskSimpleRunTimedAnim5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[38], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_e7,
         "_ZNK30CTaskSimpleRunAnimLoopedMiddle5CloneEv") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 32; i < 40; ++i) runClone(c, kClone[i], g);
+    runClone(c, kClone[39], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_s7,
+        "_ZNK30CTaskSimpleRunAnimLoopedMiddle5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[39], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_4_v7,
+        "_ZNK30CTaskSimpleRunAnimLoopedMiddle5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[39], g, 2);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_clone_5,
@@ -1363,7 +1639,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_5,
         "_ZNK17CTaskSimpleUseGun5CloneEv",
         "_ZNK21CTaskSimpleGunControl5CloneEv",
         "_ZNK18CTaskSimpleChoking5CloneEv",
-        "_ZNK16CTaskSimpleBeHit5CloneEv") {
+        "_ZNK16CTaskSimpleBeHit5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 40; i < 48; ++i) runClone(c, kClone[i], g);
@@ -1377,7 +1654,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_6,
         "_ZNK22CTaskSimpleGangDriveBy5CloneEv",
         "_ZNK22CTaskComplexDestroyCar5CloneEv",
         "_ZNK27CTaskComplexDestroyCarArmed5CloneEv",
-        "_ZNK26CTaskComplexKillAllThreats5CloneEv") {
+        "_ZNK26CTaskComplexKillAllThreats5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 48; i < 56; ++i) runClone(c, kClone[i], g);
@@ -1391,7 +1669,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_7,
         "_ZNK19CTaskSimpleIKLookAt5CloneEv",
         "_ZNK21CTaskSimpleIKPointArm5CloneEv",
         "_ZNK24CTaskSimpleTriggerLookAt5CloneEv",
-        "_ZNK22CTaskSimpleOnEscalator5CloneEv") {
+        "_ZNK22CTaskSimpleOnEscalator5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 56; i < 64; ++i) runClone(c, kClone[i], g);
@@ -1405,24 +1684,179 @@ DT_TEST(tasks_wave8, tasks_w8_clone_8,
         "_ZNK15CTaskComplexDie5CloneEv",
         "_ZNK38CTaskComplexSitDownThenIdleThenStandUp5CloneEv",
         "_ZNK20CTaskComplexSunbathe5CloneEv",
-        "_ZNK27CTaskComplexWaitAtAttractor5CloneEv") {
+        "_ZNK27CTaskComplexWaitAtAttractor5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 64; i < 72; ++i) runClone(c, kClone[i], g);
 }
 
-DT_TEST(tasks_wave8, tasks_w8_clone_9,
-        "_ZNK32CTaskComplexAttractorPartnerWait5CloneEv",
-        "_ZNK31CTaskComplexUseAttractorPartner5CloneEv",
-        "_ZNK32CTaskComplexUseScriptedAttractor5CloneEv",
-        "_ZNK23CTaskComplexUseSequence5CloneEv",
-        "_ZNK28CTaskComplexUseEffectRunning5CloneEv",
-        "_ZNK30CTaskComplexUseEffectSprinting5CloneEv",
-        "_ZNK26CTaskComplexLeaveCarAndDie5CloneEv",
+DT_TEST(tasks_wave8, tasks_w8_clone_9_e0,
+        "_ZNK32CTaskComplexAttractorPartnerWait5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[72], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_s0,
+        "_ZNK32CTaskComplexAttractorPartnerWait5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[72], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_v0,
+        "_ZNK32CTaskComplexAttractorPartnerWait5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[72], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_e1,
+        "_ZNK31CTaskComplexUseAttractorPartner5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[73], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_s1,
+        "_ZNK31CTaskComplexUseAttractorPartner5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[73], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_v1,
+        "_ZNK31CTaskComplexUseAttractorPartner5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[73], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_e2,
+        "_ZNK32CTaskComplexUseScriptedAttractor5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[74], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_s2,
+        "_ZNK32CTaskComplexUseScriptedAttractor5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[74], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_v2,
+        "_ZNK32CTaskComplexUseScriptedAttractor5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[74], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_e3,
+        "_ZNK23CTaskComplexUseSequence5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[75], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_s3,
+        "_ZNK23CTaskComplexUseSequence5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[75], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_v3,
+        "_ZNK23CTaskComplexUseSequence5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[75], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_e4,
+        "_ZNK28CTaskComplexUseEffectRunning5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[76], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_s4,
+        "_ZNK28CTaskComplexUseEffectRunning5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[76], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_v4,
+        "_ZNK28CTaskComplexUseEffectRunning5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[76], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_e5,
+        "_ZNK30CTaskComplexUseEffectSprinting5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[77], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_s5,
+        "_ZNK30CTaskComplexUseEffectSprinting5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[77], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_v5,
+        "_ZNK30CTaskComplexUseEffectSprinting5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[77], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_e6,
+        "_ZNK26CTaskComplexLeaveCarAndDie5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[78], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_s6,
+        "_ZNK26CTaskComplexLeaveCarAndDie5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[78], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_v6,
+        "_ZNK26CTaskComplexLeaveCarAndDie5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[78], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_e7,
         "_ZNK23CTaskComplexLeaveAnyCar5CloneEv") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 72; i < 80; ++i) runClone(c, kClone[i], g);
+    runClone(c, kClone[79], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_s7,
+        "_ZNK23CTaskComplexLeaveAnyCar5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[79], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_9_v7,
+        "_ZNK23CTaskComplexLeaveAnyCar5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[79], g, 2);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_clone_10,
@@ -1433,7 +1867,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_10,
         "_ZNK33CTaskComplexEnterCarAsDriverTimed5CloneEv",
         "_ZNK36CTaskComplexEnterCarAsPassengerTimed5CloneEv",
         "_ZNK35CTaskComplexEnterCarAsPassengerWait5CloneEv",
-        "_ZNK20CTaskComplexLeaveCar5CloneEv") {
+        "_ZNK20CTaskComplexLeaveCar5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 80; i < 88; ++i) runClone(c, kClone[i], g);
@@ -1447,24 +1882,179 @@ DT_TEST(tasks_wave8, tasks_w8_clone_11,
         "_ZNK26CTaskComplexCarDriveWander5CloneEv",
         "_ZNK27CTaskComplexCarDriveMission5CloneEv",
         "_ZNK24CTaskComplexDriveToPoint5CloneEv",
-        "_ZNK27CTaskComplexDrivePointRoute5CloneEv") {
+        "_ZNK27CTaskComplexDrivePointRoute5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 88; i < 96; ++i) runClone(c, kClone[i], g);
 }
 
-DT_TEST(tasks_wave8, tasks_w8_clone_12,
-        "_ZNK27CTaskSimpleCarSetTempAction5CloneEv",
-        "_ZNK48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse5CloneEv",
-        "_ZNK36CTaskComplexGoToCarDoorAndStandStill5CloneEv",
-        "_ZNK19CTaskSimpleCarAlign5CloneEv",
-        "_ZNK33CTaskSimpleCarOpenDoorFromOutside5CloneEv",
-        "_ZNK39CTaskSimpleCarOpenLockedDoorFromOutside5CloneEv",
-        "_ZNK33CTaskSimpleCarCloseDoorFromInside5CloneEv",
+DT_TEST(tasks_wave8, tasks_w8_clone_12_e0,
+        "_ZNK27CTaskSimpleCarSetTempAction5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[96], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_s0,
+        "_ZNK27CTaskSimpleCarSetTempAction5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[96], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_v0,
+        "_ZNK27CTaskSimpleCarSetTempAction5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[96], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_e1,
+        "_ZNK48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[97], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_s1,
+        "_ZNK48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[97], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_v1,
+        "_ZNK48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[97], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_e2,
+        "_ZNK36CTaskComplexGoToCarDoorAndStandStill5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[98], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_s2,
+        "_ZNK36CTaskComplexGoToCarDoorAndStandStill5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[98], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_v2,
+        "_ZNK36CTaskComplexGoToCarDoorAndStandStill5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[98], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_e3,
+        "_ZNK19CTaskSimpleCarAlign5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[99], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_s3,
+        "_ZNK19CTaskSimpleCarAlign5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[99], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_v3,
+        "_ZNK19CTaskSimpleCarAlign5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[99], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_e4,
+        "_ZNK33CTaskSimpleCarOpenDoorFromOutside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[100], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_s4,
+        "_ZNK33CTaskSimpleCarOpenDoorFromOutside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[100], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_v4,
+        "_ZNK33CTaskSimpleCarOpenDoorFromOutside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[100], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_e5,
+        "_ZNK39CTaskSimpleCarOpenLockedDoorFromOutside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[101], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_s5,
+        "_ZNK39CTaskSimpleCarOpenLockedDoorFromOutside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[101], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_v5,
+        "_ZNK39CTaskSimpleCarOpenLockedDoorFromOutside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[101], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_e6,
+        "_ZNK33CTaskSimpleCarCloseDoorFromInside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[102], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_s6,
+        "_ZNK33CTaskSimpleCarCloseDoorFromInside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[102], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_v6,
+        "_ZNK33CTaskSimpleCarCloseDoorFromInside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[102], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_e7,
         "_ZNK34CTaskSimpleCarCloseDoorFromOutside5CloneEv") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 96; i < 104; ++i) runClone(c, kClone[i], g);
+    runClone(c, kClone[103], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_s7,
+        "_ZNK34CTaskSimpleCarCloseDoorFromOutside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[103], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_12_v7,
+        "_ZNK34CTaskSimpleCarCloseDoorFromOutside5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[103], g, 2);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_clone_13,
@@ -1475,7 +2065,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_13,
         "_ZNK30CTaskSimpleCarSetPedInAsDriver5CloneEv",
         "_ZNK20CTaskSimpleCarGetOut5CloneEv",
         "_ZNK21CTaskSimpleCarJumpOut5CloneEv",
-        "_ZNK25CTaskSimpleCarForcePedOut5CloneEv") {
+        "_ZNK25CTaskSimpleCarForcePedOut5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 104; i < 112; ++i) runClone(c, kClone[i], g);
@@ -1489,7 +2080,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_14,
         "_ZNK31CTaskComplexCarSlowBeDraggedOut5CloneEv",
         "_ZNK21CTaskSimpleBikeJacked5CloneEv",
         "_ZNK21CTaskSimpleCarFallOut5CloneEv",
-        "_ZNK42CTaskComplexDiveFromAttachedEntityAndGetUp5CloneEv") {
+        "_ZNK42CTaskComplexDiveFromAttachedEntityAndGetUp5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 112; i < 120; ++i) runClone(c, kClone[i], g);
@@ -1503,7 +2095,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_15,
         "_ZNK25CTaskSimpleHurtPedWithCar5CloneEv",
         "_ZNK24CTaskComplexWalkRoundCar5CloneEv",
         "_ZNK36CTaskComplexWalkRoundBuildingAttempt5CloneEv",
-        "_ZNK27CTaskComplexWalkRoundObject5CloneEv") {
+        "_ZNK27CTaskComplexWalkRoundObject5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 120; i < 128; ++i) runClone(c, kClone[i], g);
@@ -1517,38 +2110,347 @@ DT_TEST(tasks_wave8, tasks_w8_clone_16,
         "_ZNK32CTaskComplexExtinguishFireOnFoot5CloneEv",
         "_ZNK23CTaskComplexWanderMedic5CloneEv",
         "_ZNK21CTaskComplexFleePoint5CloneEv",
-        "_ZNK22CTaskComplexFleeEntity5CloneEv") {
+        "_ZNK22CTaskComplexFleeEntity5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 128; i < 136; ++i) runClone(c, kClone[i], g);
 }
 
-DT_TEST(tasks_wave8, tasks_w8_clone_17,
-        "_ZNK26CTaskComplexSmartFleePoint5CloneEv",
-        "_ZNK27CTaskComplexSmartFleeEntity5CloneEv",
-        "_ZNK24CTaskComplexFleeShooting5CloneEv",
-        "_ZNK24CTaskComplexFleeAnyMeans5CloneEv",
-        "_ZNK23CTaskComplexTrackEntity5CloneEv",
-        "_ZNK22CTaskGangHassleVehicle5CloneEv",
-        "_ZNK22CTaskComplexStareAtPed5CloneEv",
+DT_TEST(tasks_wave8, tasks_w8_clone_17_e0,
+        "_ZNK26CTaskComplexSmartFleePoint5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[136], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_s0,
+        "_ZNK26CTaskComplexSmartFleePoint5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[136], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_v0,
+        "_ZNK26CTaskComplexSmartFleePoint5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[136], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_e1,
+        "_ZNK27CTaskComplexSmartFleeEntity5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[137], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_s1,
+        "_ZNK27CTaskComplexSmartFleeEntity5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[137], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_v1,
+        "_ZNK27CTaskComplexSmartFleeEntity5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[137], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_e2,
+        "_ZNK24CTaskComplexFleeShooting5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[138], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_s2,
+        "_ZNK24CTaskComplexFleeShooting5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[138], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_v2,
+        "_ZNK24CTaskComplexFleeShooting5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[138], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_e3,
+        "_ZNK24CTaskComplexFleeAnyMeans5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[139], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_s3,
+        "_ZNK24CTaskComplexFleeAnyMeans5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[139], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_v3,
+        "_ZNK24CTaskComplexFleeAnyMeans5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[139], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_e4,
+        "_ZNK23CTaskComplexTrackEntity5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[140], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_s4,
+        "_ZNK23CTaskComplexTrackEntity5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[140], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_v4,
+        "_ZNK23CTaskComplexTrackEntity5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[140], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_e5,
+        "_ZNK22CTaskGangHassleVehicle5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[141], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_s5,
+        "_ZNK22CTaskGangHassleVehicle5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[141], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_v5,
+        "_ZNK22CTaskGangHassleVehicle5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[141], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_e6,
+        "_ZNK22CTaskComplexStareAtPed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[142], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_s6,
+        "_ZNK22CTaskComplexStareAtPed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[142], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_v6,
+        "_ZNK22CTaskComplexStareAtPed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[142], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_e7,
         "_ZNK18CTaskLeanOnVehicle5CloneEv") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 136; i < 144; ++i) runClone(c, kClone[i], g);
+    runClone(c, kClone[143], g, 0);
 }
 
-DT_TEST(tasks_wave8, tasks_w8_clone_18,
-        "_ZNK24CTaskSimpleGoToPointFine5CloneEv",
-        "_ZNK18CTaskGangHasslePed5CloneEv",
-        "_ZNK23CTaskComplexSignalAtPed5CloneEv",
-        "_ZNK27CTaskComplexGotoDoorAndOpen5CloneEv",
-        "_ZNK48CTaskComplexGoToPointUntilCollisionAndStandStill5CloneEv",
-        "_ZNK26CTaskComplexWanderStandard5CloneEv",
-        "_ZNK21CTaskComplexWanderCop5CloneEv",
+DT_TEST(tasks_wave8, tasks_w8_clone_17_s7,
+        "_ZNK18CTaskLeanOnVehicle5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[143], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_v7,
+        "_ZNK18CTaskLeanOnVehicle5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[143], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_e0,
+        "_ZNK24CTaskSimpleGoToPointFine5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[144], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_s0,
+        "_ZNK24CTaskSimpleGoToPointFine5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[144], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_v0,
+        "_ZNK24CTaskSimpleGoToPointFine5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[144], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_e1,
+        "_ZNK18CTaskGangHasslePed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[145], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_s1,
+        "_ZNK18CTaskGangHasslePed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[145], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_v1,
+        "_ZNK18CTaskGangHasslePed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[145], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_e2,
+        "_ZNK23CTaskComplexSignalAtPed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[146], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_s2,
+        "_ZNK23CTaskComplexSignalAtPed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[146], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_v2,
+        "_ZNK23CTaskComplexSignalAtPed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[146], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_e3,
+        "_ZNK27CTaskComplexGotoDoorAndOpen5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[147], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_s3,
+        "_ZNK27CTaskComplexGotoDoorAndOpen5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[147], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_v3,
+        "_ZNK27CTaskComplexGotoDoorAndOpen5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[147], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_e4,
+        "_ZNK48CTaskComplexGoToPointUntilCollisionAndStandStill5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[148], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_s4,
+        "_ZNK48CTaskComplexGoToPointUntilCollisionAndStandStill5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[148], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_v4,
+        "_ZNK48CTaskComplexGoToPointUntilCollisionAndStandStill5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[148], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_e5,
+        "_ZNK26CTaskComplexWanderStandard5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[149], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_s5,
+        "_ZNK26CTaskComplexWanderStandard5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[149], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_v5,
+        "_ZNK26CTaskComplexWanderStandard5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[149], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_e6,
+        "_ZNK21CTaskComplexWanderCop5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[150], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_s6,
+        "_ZNK21CTaskComplexWanderCop5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[150], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_v6,
+        "_ZNK21CTaskComplexWanderCop5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[150], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_e7,
         "_ZNK26CTaskComplexWanderCriminal5CloneEv") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 144; i < 152; ++i) runClone(c, kClone[i], g);
+    runClone(c, kClone[151], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_s7,
+        "_ZNK26CTaskComplexWanderCriminal5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[151], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_18_v7,
+        "_ZNK26CTaskComplexWanderCriminal5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[151], g, 2);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_clone_19,
@@ -1559,7 +2461,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_19,
         "_ZNK25CTaskSimpleAchieveHeading5CloneEv",
         "_ZNK34CTaskComplexGoToPointAndStandStill5CloneEv",
         "_ZNK39CTaskComplexGoToPointAndStandStillTimed5CloneEv",
-        "_ZNK27CTaskComplexGoToPointAiming5CloneEv") {
+        "_ZNK27CTaskComplexGoToPointAiming5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 152; i < 160; ++i) runClone(c, kClone[i], g);
@@ -1573,7 +2476,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_20,
         "_ZNK25CTaskComplexGoToAttractor5CloneEv",
         "_ZNK29CTaskComplexGoToPointAnyMeans5CloneEv",
         "_ZNK35CTaskComplexTurnToFaceEntityOrCoord5CloneEv",
-        "_ZNK29CTaskComplexFollowPatrolRoute5CloneEv") {
+        "_ZNK29CTaskComplexFollowPatrolRoute5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 160; i < 168; ++i) runClone(c, kClone[i], g);
@@ -1587,7 +2491,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_21,
         "_ZNK23CTaskInteriorShopKeeper5CloneEv",
         "_ZNK21CTaskInteriorGoToInfo5CloneEv",
         "_ZNK20CTaskInteriorUseInfo5CloneEv",
-        "_ZNK21CTaskInteriorLieInBed5CloneEv") {
+        "_ZNK21CTaskInteriorLieInBed5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 168; i < 176; ++i) runClone(c, kClone[i], g);
@@ -1601,24 +2506,179 @@ DT_TEST(tasks_wave8, tasks_w8_clone_22,
         "_ZNK16CTaskComplexJump5CloneEv",
         "_ZNK16CTaskSimpleClimb5CloneEv",
         "_ZNK18CTaskSimpleJetPack5CloneEv",
-        "_ZNK16CTaskComplexChat5CloneEv") {
+        "_ZNK16CTaskComplexChat5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 176; i < 184; ++i) runClone(c, kClone[i], g);
 }
 
-DT_TEST(tasks_wave8, tasks_w8_clone_23,
-        "_ZNK23CTaskComplexPartnerDeal5CloneEv",
-        "_ZNK24CTaskComplexPartnerGreet5CloneEv",
-        "_ZNK23CTaskComplexPartnerChat5CloneEv",
-        "_ZNK24CTaskComplexPartnerShove5CloneEv",
-        "_ZNK28CTaskComplexWalkAlongsidePed5CloneEv",
-        "_ZNK22CTaskComplexWaitForPed5CloneEv",
-        "_ZNK22CTaskComplexBeInCouple5CloneEv",
+DT_TEST(tasks_wave8, tasks_w8_clone_23_e0,
+        "_ZNK23CTaskComplexPartnerDeal5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[184], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_s0,
+        "_ZNK23CTaskComplexPartnerDeal5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[184], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_v0,
+        "_ZNK23CTaskComplexPartnerDeal5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[184], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_e1,
+        "_ZNK24CTaskComplexPartnerGreet5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[185], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_s1,
+        "_ZNK24CTaskComplexPartnerGreet5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[185], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_v1,
+        "_ZNK24CTaskComplexPartnerGreet5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[185], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_e2,
+        "_ZNK23CTaskComplexPartnerChat5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[186], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_s2,
+        "_ZNK23CTaskComplexPartnerChat5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[186], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_v2,
+        "_ZNK23CTaskComplexPartnerChat5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[186], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_e3,
+        "_ZNK24CTaskComplexPartnerShove5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[187], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_s3,
+        "_ZNK24CTaskComplexPartnerShove5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[187], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_v3,
+        "_ZNK24CTaskComplexPartnerShove5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[187], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_e4,
+        "_ZNK28CTaskComplexWalkAlongsidePed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[188], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_s4,
+        "_ZNK28CTaskComplexWalkAlongsidePed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[188], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_v4,
+        "_ZNK28CTaskComplexWalkAlongsidePed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[188], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_e5,
+        "_ZNK22CTaskComplexWaitForPed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[189], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_s5,
+        "_ZNK22CTaskComplexWaitForPed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[189], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_v5,
+        "_ZNK22CTaskComplexWaitForPed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[189], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_e6,
+        "_ZNK22CTaskComplexBeInCouple5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[190], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_s6,
+        "_ZNK22CTaskComplexBeInCouple5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[190], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_v6,
+        "_ZNK22CTaskComplexBeInCouple5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[190], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_e7,
         "_ZNK23CTaskSimplePlayerOnFoot5CloneEv") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 184; i < 192; ++i) runClone(c, kClone[i], g);
+    runClone(c, kClone[191], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_s7,
+        "_ZNK23CTaskSimplePlayerOnFoot5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[191], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_v7,
+        "_ZNK23CTaskSimplePlayerOnFoot5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[191], g, 2);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_clone_24,
@@ -1629,7 +2689,8 @@ DT_TEST(tasks_wave8, tasks_w8_clone_24,
         "_ZNK21CTaskSimpleHoldEntity5CloneEv",
         "_ZNK26CTaskComplexGoPickUpEntity5CloneEv",
         "_ZNK15CTaskSimpleDuck5CloneEv",
-        "_ZNK33CTaskSimpleDuckWhileShotsWhizzing5CloneEv") {
+        "_ZNK33CTaskSimpleDuckWhileShotsWhizzing5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 192; i < 200; ++i) runClone(c, kClone[i], g);
@@ -1643,14 +2704,16 @@ DT_TEST(tasks_wave8, tasks_w8_clone_25,
         "_ZNK28CTaskComplexSeekEntityAiming5CloneEv",
         "_ZNK30CTaskComplexFollowPedFootsteps5CloneEv",
         "_ZNK30CTaskComplexSeekEntityAnyMeansI32CEntitySeekPosCalculatorXYOffsetE5CloneEv",
-        "_ZNK29CTaskComplexReactToGunAimedAt5CloneEv") {
+        "_ZNK29CTaskComplexReactToGunAimedAt5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 200; i < 208; ++i) runClone(c, kClone[i], g);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_clone_26,
-        "_ZNK25CTaskComplexWaitForBackup5CloneEv") {
+        "_ZNK25CTaskComplexWaitForBackup5CloneEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 208; i < 209; ++i) runClone(c, kClone[i], g);
@@ -1664,7 +2727,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_0,
         "_ZN16CTaskSimpleCower9SerializeEv",
         "_ZN22CTaskSimpleScratchHead9SerializeEv",
         "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE9SerializeEv",
-        "_ZN36CTaskComplexCarDriveMissionFleeScene9SerializeEv") {
+        "_ZN36CTaskComplexCarDriveMissionFleeScene9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 0; i < 8; ++i) runSer(c, kSer[i], g);
@@ -1678,7 +2742,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_1,
         "_ZN22CTaskSimpleHitFromBack9SerializeEv",
         "_ZN23CTaskSimpleHitFromFront9SerializeEv",
         "_ZN22CTaskSimpleHitFromLeft9SerializeEv",
-        "_ZN23CTaskSimpleHitFromRight9SerializeEv") {
+        "_ZN23CTaskSimpleHitFromRight9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 8; i < 16; ++i) runSer(c, kSer[i], g);
@@ -1692,7 +2757,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_2,
         "_ZN18CTaskSimpleHitWall9SerializeEv",
         "_ZN24CTaskSimpleHitFromBehind9SerializeEv",
         "_ZN15CTaskSimpleChat9SerializeEv",
-        "_ZN17CTaskSimpleAbseil9SerializeEv") {
+        "_ZN17CTaskSimpleAbseil9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 16; i < 24; ++i) runSer(c, kSer[i], g);
@@ -1706,7 +2772,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_3,
         "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE9SerializeEv",
         "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE9SerializeEv",
         "_ZN23CTaskSimpleRunNamedAnim9SerializeEv",
-        "_ZN23CTaskSimpleRunTimedAnim9SerializeEv") {
+        "_ZN23CTaskSimpleRunTimedAnim9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 24; i < 32; ++i) runSer(c, kSer[i], g);
@@ -1720,7 +2787,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_4,
         "_ZN25CTaskComplexKillPedOnFoot9SerializeEv",
         "_ZN22CTaskSimpleGangDriveBy9SerializeEv",
         "_ZN22CTaskComplexDestroyCar9SerializeEv",
-        "_ZN19CTaskComplexBeStill9SerializeEv") {
+        "_ZN19CTaskComplexBeStill9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 32; i < 40; ++i) runSer(c, kSer[i], g);
@@ -1734,7 +2802,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_5,
         "_ZN21CTaskSimpleDrownInCar9SerializeEv",
         "_ZN15CTaskComplexDie9SerializeEv",
         "_ZN32CTaskComplexObserveTrafficLights9SerializeEv",
-        "_ZN22CTaskComplexWaitForBus9SerializeEv") {
+        "_ZN22CTaskComplexWaitForBus9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 40; i < 48; ++i) runSer(c, kSer[i], g);
@@ -1748,7 +2817,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_6,
         "_ZN23CTaskSimplePlayerOnFire9SerializeEv",
         "_ZN24CTaskSimpleTriggerLookAt9SerializeEv",
         "_ZN22CTaskSimpleClearLookAt9SerializeEv",
-        "_ZN22CTaskComplexUseGoggles9SerializeEv") {
+        "_ZN22CTaskComplexUseGoggles9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 48; i < 56; ++i) runSer(c, kSer[i], g);
@@ -1762,7 +2832,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_7,
         "_ZN31CTaskComplexEnterCarAsPassenger9SerializeEv",
         "_ZN26CTaskComplexOpenDriverDoor9SerializeEv",
         "_ZN29CTaskComplexOpenPassengerDoor9SerializeEv",
-        "_ZN26CTaskComplexDragPedFromCar9SerializeEv") {
+        "_ZN26CTaskComplexDragPedFromCar9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 56; i < 64; ++i) runSer(c, kSer[i], g);
@@ -1776,7 +2847,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_8,
         "_ZN29CTaskComplexEnterBoatAsDriver9SerializeEv",
         "_ZN20CTaskComplexStealCar9SerializeEv",
         "_ZN20CTaskComplexLeaveCar9SerializeEv",
-        "_ZN21CTaskComplexLeaveBoat9SerializeEv") {
+        "_ZN21CTaskComplexLeaveBoat9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 64; i < 72; ++i) runSer(c, kSer[i], g);
@@ -1790,7 +2862,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_9,
         "_ZN20CTaskComplexCarDrive9SerializeEv",
         "_ZN26CTaskComplexCarDriveWander9SerializeEv",
         "_ZN27CTaskComplexCarDriveMission9SerializeEv",
-        "_ZN24CTaskComplexDriveToPoint9SerializeEv") {
+        "_ZN24CTaskComplexDriveToPoint9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 72; i < 80; ++i) runSer(c, kSer[i], g);
@@ -1804,7 +2877,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_10,
         "_ZN22CTaskSimpleEvasiveStep9SerializeEv",
         "_ZN23CTaskComplexEvasiveStep9SerializeEv",
         "_ZN22CTaskSimpleEvasiveDive9SerializeEv",
-        "_ZN31CTaskComplexEvasiveDiveAndGetUp9SerializeEv") {
+        "_ZN31CTaskComplexEvasiveDiveAndGetUp9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 80; i < 88; ++i) runSer(c, kSer[i], g);
@@ -1818,24 +2892,179 @@ DT_TEST(tasks_wave8, tasks_w8_ser_11,
         "_ZN36CTaskComplexWalkRoundBuildingAttempt9SerializeEv",
         "_ZN27CTaskComplexWalkRoundObject9SerializeEv",
         "_ZN27CTaskComplexMoveBackAndJump9SerializeEv",
-        "_ZN24CTaskComplexEvasiveCower9SerializeEv") {
+        "_ZN24CTaskComplexEvasiveCower9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 88; i < 96; ++i) runSer(c, kSer[i], g);
 }
 
-DT_TEST(tasks_wave8, tasks_w8_ser_12,
-        "_ZN25CTaskComplexWalkRoundFire9SerializeEv",
-        "_ZN18CTaskSimpleGiveCPR9SerializeEv",
-        "_ZN25CTaskComplexTreatAccident9SerializeEv",
-        "_ZN32CTaskComplexMedicTreatInjuredPed9SerializeEv",
-        "_ZN32CTaskComplexExtinguishFireOnFoot9SerializeEv",
-        "_ZN27CTaskComplexSmartFleeEntity9SerializeEv",
-        "_ZN24CTaskComplexFleeAnyMeans9SerializeEv",
+DT_TEST(tasks_wave8, tasks_w8_ser_12_e0,
+        "_ZN25CTaskComplexWalkRoundFire9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[96], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_s0,
+        "_ZN25CTaskComplexWalkRoundFire9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[96], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_v0,
+        "_ZN25CTaskComplexWalkRoundFire9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[96], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_e1,
+        "_ZN18CTaskSimpleGiveCPR9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[97], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_s1,
+        "_ZN18CTaskSimpleGiveCPR9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[97], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_v1,
+        "_ZN18CTaskSimpleGiveCPR9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[97], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_e2,
+        "_ZN25CTaskComplexTreatAccident9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[98], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_s2,
+        "_ZN25CTaskComplexTreatAccident9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[98], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_v2,
+        "_ZN25CTaskComplexTreatAccident9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[98], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_e3,
+        "_ZN32CTaskComplexMedicTreatInjuredPed9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[99], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_s3,
+        "_ZN32CTaskComplexMedicTreatInjuredPed9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[99], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_v3,
+        "_ZN32CTaskComplexMedicTreatInjuredPed9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[99], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_e4,
+        "_ZN32CTaskComplexExtinguishFireOnFoot9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[100], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_s4,
+        "_ZN32CTaskComplexExtinguishFireOnFoot9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[100], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_v4,
+        "_ZN32CTaskComplexExtinguishFireOnFoot9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[100], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_e5,
+        "_ZN27CTaskComplexSmartFleeEntity9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[101], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_s5,
+        "_ZN27CTaskComplexSmartFleeEntity9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[101], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_v5,
+        "_ZN27CTaskComplexSmartFleeEntity9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[101], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_e6,
+        "_ZN24CTaskComplexFleeAnyMeans9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[102], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_s6,
+        "_ZN24CTaskComplexFleeAnyMeans9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[102], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_v6,
+        "_ZN24CTaskComplexFleeAnyMeans9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[102], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_e7,
         "_ZN29CTaskComplexProstituteSolicit9SerializeEv") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 96; i < 104; ++i) runSer(c, kSer[i], g);
+    runSer(c, kSer[103], g, 0);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_s7,
+        "_ZN29CTaskComplexProstituteSolicit9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[103], g, 1);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_v7,
+        "_ZN29CTaskComplexProstituteSolicit9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[103], g, 2);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_ser_13,
@@ -1846,7 +3075,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_13,
         "_ZN51CTaskComplexGoToPointAndStandStillAndAchieveHeading9SerializeEv",
         "_ZN28CTaskComplexFollowPointRoute9SerializeEv",
         "_ZN39CTaskComplexAvoidOtherPedWhileWandering9SerializeEv",
-        "_ZN29CTaskComplexGoToPointAnyMeans9SerializeEv") {
+        "_ZN29CTaskComplexGoToPointAnyMeans9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 104; i < 112; ++i) runSer(c, kSer[i], g);
@@ -1860,7 +3090,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_14,
         "_ZN16CTaskSimpleInAir9SerializeEv",
         "_ZN23CTaskComplexFallToDeath9SerializeEv",
         "_ZN15CTaskSimpleJump9SerializeEv",
-        "_ZN16CTaskSimpleClimb9SerializeEv") {
+        "_ZN16CTaskSimpleClimb9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 112; i < 120; ++i) runSer(c, kSer[i], g);
@@ -1874,7 +3105,8 @@ DT_TEST(tasks_wave8, tasks_w8_ser_15,
         "_ZN20CTaskSimpleShakeFist9SerializeEv",
         "_ZN18CTaskComplexFacial9SerializeEv",
         "_ZN26CTaskComplexGoPickUpEntity9SerializeEv",
-        "_ZN15CTaskSimpleDuck9SerializeEv") {
+        "_ZN15CTaskSimpleDuck9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 120; i < 128; ++i) runSer(c, kSer[i], g);
@@ -1885,24 +3117,67 @@ DT_TEST(tasks_wave8, tasks_w8_ser_16,
         "_ZN30CTaskComplexInvestigateDeadPed9SerializeEv",
         "_ZN29CTaskComplexReactToGunAimedAt9SerializeEv",
         "_ZN25CTaskComplexWaitForBackup9SerializeEv",
-        "_ZN27CTaskComplexExtinguishFires9SerializeEv") {
+        "_ZN27CTaskComplexExtinguishFires9SerializeEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 128; i < 133; ++i) runSer(c, kSer[i], g);
 }
 
-DT_TEST(tasks_wave8, tasks_w8_create_0,
-        "_ZN32CTaskComplexMedicTreatInjuredPed10CreateTaskEv",
-        "_ZN25CTaskComplexTreatAccident10CreateTaskEv",
-        "_ZN18CTaskSimpleGiveCPR10CreateTaskEv",
-        "_ZN24CTaskComplexFallAndGetUp10CreateTaskEv",
-        "_ZN27CTaskComplexFallAndStayDown10CreateTaskEv",
-        "_ZN19CTaskSimpleDieInCar10CreateTaskEv",
-        "_ZN15CTaskComplexDie10CreateTaskEv",
+DT_TEST(tasks_wave8, tasks_w8_create_0_0,
+        "_ZN32CTaskComplexMedicTreatInjuredPed10CreateTaskEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runCreate(c, kCreate[0], g);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_create_0_1,
+        "_ZN25CTaskComplexTreatAccident10CreateTaskEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runCreate(c, kCreate[1], g);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_create_0_2,
+        "_ZN18CTaskSimpleGiveCPR10CreateTaskEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runCreate(c, kCreate[2], g);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_create_0_3,
+        "_ZN24CTaskComplexFallAndGetUp10CreateTaskEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runCreate(c, kCreate[3], g);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_create_0_4,
+        "_ZN27CTaskComplexFallAndStayDown10CreateTaskEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runCreate(c, kCreate[4], g);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_create_0_5,
+        "_ZN19CTaskSimpleDieInCar10CreateTaskEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runCreate(c, kCreate[5], g);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_create_0_6,
+        "_ZN15CTaskComplexDie10CreateTaskEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runCreate(c, kCreate[6], g);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_create_0_7,
         "_ZN15CTaskSimpleDead10CreateTaskEv") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 0; i < 8; ++i) runCreate(c, kCreate[i], g);
+    runCreate(c, kCreate[7], g);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_create_1,
@@ -1913,7 +3188,8 @@ DT_TEST(tasks_wave8, tasks_w8_create_1,
         "_ZN24CTaskComplexInAirAndLand10CreateTaskEv",
         "_ZN16CTaskSimpleInAir10CreateTaskEv",
         "_ZN21CTaskComplexBeInGroup10CreateTaskEv",
-        "_ZN16CTaskSimpleClimb10CreateTaskEv") {
+        "_ZN16CTaskSimpleClimb10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 8; i < 16; ++i) runCreate(c, kCreate[i], g);
@@ -1927,7 +3203,8 @@ DT_TEST(tasks_wave8, tasks_w8_create_2,
         "_ZN40CTaskSimpleWaitUntilLeaderAreaCodesMatch10CreateTaskEv",
         "_ZN14CTaskSimpleSay10CreateTaskEv",
         "_ZN17CTaskSimpleFacial10CreateTaskEv",
-        "_ZN26CTaskComplexGoPickUpEntity10CreateTaskEv") {
+        "_ZN26CTaskComplexGoPickUpEntity10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 16; i < 24; ++i) runCreate(c, kCreate[i], g);
@@ -1941,7 +3218,8 @@ DT_TEST(tasks_wave8, tasks_w8_create_3,
         "_ZN22CTaskSimpleEvasiveStep10CreateTaskEv",
         "_ZN23CTaskComplexEvasiveStep10CreateTaskEv",
         "_ZN31CTaskComplexEvasiveDiveAndGetUp10CreateTaskEv",
-        "_ZN25CTaskComplexHitPedWithCar10CreateTaskEv") {
+        "_ZN25CTaskComplexHitPedWithCar10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 24; i < 32; ++i) runCreate(c, kCreate[i], g);
@@ -1955,7 +3233,8 @@ DT_TEST(tasks_wave8, tasks_w8_create_4,
         "_ZN27CTaskComplexWalkRoundObject10CreateTaskEv",
         "_ZN24CTaskComplexEvasiveCower10CreateTaskEv",
         "_ZN25CTaskComplexWalkRoundFire10CreateTaskEv",
-        "_ZN25CTaskComplexWaitForBackup10CreateTaskEv") {
+        "_ZN25CTaskComplexWaitForBackup10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 32; i < 40; ++i) runCreate(c, kCreate[i], g);
@@ -1969,7 +3248,8 @@ DT_TEST(tasks_wave8, tasks_w8_create_5,
         "_ZN27CTaskComplexLeaveCarAndFlee10CreateTaskEv",
         "_ZN29CTaskComplexLeaveCarAndWander10CreateTaskEv",
         "_ZN32CTaskComplexScreamInCarThenLeave10CreateTaskEv",
-        "_ZN24CTaskComplexDriveToPoint10CreateTaskEv") {
+        "_ZN24CTaskComplexDriveToPoint10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 40; i < 48; ++i) runCreate(c, kCreate[i], g);
@@ -1983,7 +3263,8 @@ DT_TEST(tasks_wave8, tasks_w8_create_6,
         "_ZN35CTaskComplexEnterCarAsPassengerWait10CreateTaskEv",
         "_ZN24CTaskSimpleCarDriveTimed10CreateTaskEv",
         "_ZN27CTaskComplexDrivePointRoute10CreateTaskEv",
-        "_ZN27CTaskSimpleCarSetTempAction10CreateTaskEv") {
+        "_ZN27CTaskSimpleCarSetTempAction10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 48; i < 56; ++i) runCreate(c, kCreate[i], g);
@@ -1997,7 +3278,8 @@ DT_TEST(tasks_wave8, tasks_w8_create_7,
         "_ZN34CTaskComplexCarDriveMissionKillPed10CreateTaskEv",
         "_ZN36CTaskComplexGoToCarDoorAndStandStill10CreateTaskEv",
         "_ZN29CTaskComplexGoToPointShooting10CreateTaskEv",
-        "_ZN25CTaskSimpleAchieveHeading10CreateTaskEv") {
+        "_ZN25CTaskSimpleAchieveHeading10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 56; i < 64; ++i) runCreate(c, kCreate[i], g);
@@ -2011,7 +3293,8 @@ DT_TEST(tasks_wave8, tasks_w8_create_8,
         "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE10CreateTaskEv",
         "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE10CreateTaskEv",
         "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE10CreateTaskEv",
-        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE10CreateTaskEv") {
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 64; i < 72; ++i) runCreate(c, kCreate[i], g);
@@ -2025,7 +3308,8 @@ DT_TEST(tasks_wave8, tasks_w8_create_9,
         "_ZN27CTaskComplexSmartFleeEntity10CreateTaskEv",
         "_ZN39CTaskComplexAvoidOtherPedWhileWandering10CreateTaskEv",
         "_ZN29CTaskComplexGoToPointAnyMeans10CreateTaskEv",
-        "_ZN35CTaskComplexTurnToFaceEntityOrCoord10CreateTaskEv") {
+        "_ZN35CTaskComplexTurnToFaceEntityOrCoord10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 72; i < 80; ++i) runCreate(c, kCreate[i], g);
@@ -2039,7 +3323,8 @@ DT_TEST(tasks_wave8, tasks_w8_create_10,
         "_ZN25CTaskComplexKillPedOnFoot10CreateTaskEv",
         "_ZN22CTaskComplexDestroyCar10CreateTaskEv",
         "_ZN17CTaskSimpleUseGun10CreateTaskEv",
-        "_ZN21CTaskSimpleGunControl10CreateTaskEv") {
+        "_ZN21CTaskSimpleGunControl10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 80; i < 88; ++i) runCreate(c, kCreate[i], g);
@@ -2050,9 +3335,9 @@ DT_TEST(tasks_wave8, tasks_w8_create_11,
         "_ZN23CTaskComplexPartnerChat10CreateTaskEv",
         "_ZN33CTaskSimpleTogglePedThreatScanner10CreateTaskEv",
         "_ZN18CTaskSimpleJetPack10CreateTaskEv",
-        "_ZN15CTaskSimpleSwim10CreateTaskEv") {
+        "_ZN15CTaskSimpleSwim10CreateTaskEv"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 88; i < 93; ++i) runCreate(c, kCreate[i], g);
 }
-

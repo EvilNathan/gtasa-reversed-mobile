@@ -281,7 +281,9 @@ auto callFn(Fn fn, const Args& r) -> decltype(fn(r.self, r.a[0], r.a[1], r.a[2],
               r.f[5], r.f[6], r.f[7]);
 }
 
-void runEntry(dt::Ctx& c, const Entry& e) {
+// onlySide>=0: diagnostik satu sisi (0=orig,1=rev) tanpa
+// simbol terdaftar; lewati invoke sisi lain + compare.
+void runEntry(dt::Ctx& c, const Entry& e, int onlySide = -1) {
     FnV oV, rV;
     if (!c.pair(e.mangled, oV, rV)) return;
     size_t win = e.win + 0x40; // + guard byte sesudah ukuran kelas
@@ -431,7 +433,7 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                 else
                     callFn(fn, r);
             };
-            invoke(oV, ra, retI, retF, retP);
+            if (onlySide != 1) invoke(oV, ra, retI, retF, retP);
             std::memcpy(g_arenaAfter, g_arena, kArenaSize);
             std::memcpy(g_arena, g_arenaSnap, kArenaSize);
             // Rev base dtors read the ORIGINAL pool global (asm
@@ -439,8 +441,9 @@ void runEntry(dt::Ctx& c, const Entry& e) {
             // object before the rev call or the pool index is
             // computed against the orig buffer.
             if (isDtorEntry) put<void*>(poolO, 0x00, g_objB);
-            invoke(rV, rb, retI2, retF2, retP2);
+            if (onlySide != 0) invoke(rV, rb, retI2, retF2, retP2);
 
+            if (onlySide >= 0) continue;
             if (e.ret == 'F') {
                 c.expectF32(retF, retF2, label);
             } else if (e.ret == 'P') {
@@ -2299,4 +2302,44 @@ DT_TEST(audio2, audio2_decoders_threads,
         {"_ZN17CAEMP3TrackLoaderD2Ev", 'V', "", 4, 0x38}, // CAEMP3TrackLoader::~CAEMP3TrackLoader()
     };
     runTable(c, kTable);
+}
+
+// Diagnostik r9 (tanpa simbol): CCivilianPed/CMonsterTruck/
+// CTrailer D1/D2 crash, CDummyPed lolos; sisi + titik crash
+// rantai dtor CPed/CAutomobile belum diketahui.
+DT_TEST(ped3, ped3_diag_civilian_dtor_orig) {
+    static const Entry kTable[] = {
+        {"_ZN12CCivilianPedD1Ev", 'V', "", 4, 0x988},
+    };
+    runEntry(c, kTable[0], 0);
+}
+DT_TEST(ped3, ped3_diag_civilian_dtor_rev) {
+    static const Entry kTable[] = {
+        {"_ZN12CCivilianPedD1Ev", 'V', "", 4, 0x988},
+    };
+    runEntry(c, kTable[0], 1);
+}
+DT_TEST(vehicle2, vehicle2_diag_monster_dtor_orig) {
+    static const Entry kTable[] = {
+        {"_ZN13CMonsterTruckD1Ev", 'V', "", 4, 0xBE0},
+    };
+    runEntry(c, kTable[0], 0);
+}
+DT_TEST(vehicle2, vehicle2_diag_monster_dtor_rev) {
+    static const Entry kTable[] = {
+        {"_ZN13CMonsterTruckD1Ev", 'V', "", 4, 0xBE0},
+    };
+    runEntry(c, kTable[0], 1);
+}
+DT_TEST(vehicle2, vehicle2_diag_trailer_dtor_orig) {
+    static const Entry kTable[] = {
+        {"_ZN8CTrailerD1Ev", 'V', "", 4, 0xC38},
+    };
+    runEntry(c, kTable[0], 0);
+}
+DT_TEST(vehicle2, vehicle2_diag_trailer_dtor_rev) {
+    static const Entry kTable[] = {
+        {"_ZN8CTrailerD1Ev", 'V', "", 4, 0xC38},
+    };
+    runEntry(c, kTable[0], 1);
 }

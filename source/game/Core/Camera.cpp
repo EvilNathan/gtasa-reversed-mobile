@@ -2674,8 +2674,8 @@ void CCamera::Init() {
     m_ModeForTwoPlayersSeparateCars = MODE_TWOPLAYER_SEPARATE_CARS;
     m_ModeForTwoPlayersSameCarShootingAllowed =
         MODE_TWOPLAYER_IN_CAR_AND_SHOOTING;
-    m_ModeForTwoPlayersSameCarShootingNotAllowed = MODE_TWOPLAYER;
-    m_ModeForTwoPlayersNotBothInCar = MODE_TWOPLAYER_SEPARATE_CARS_TOPDOWN;
+    m_ModeForTwoPlayersSameCarShootingNotAllowed = MODE_BEHINDCAR;
+    m_ModeForTwoPlayersNotBothInCar = MODE_TWOPLAYER;
     m_bInATunnelAndABigVehicle = false;
     for (CCam& cam : Cams) {
         cam.CamTargetEntity = nullptr;

@@ -50,8 +50,8 @@ bool CHIDIsPressed(int32 mapping, float* value)
     asm("_ZN4CHID9IsPressedE10HIDMappingPf");
 bool CHIDImplements(int32 mapping)
     asm("_ZN4CHID10ImplementsE10HIDMapping");
-void CRadarTransformScreenSpaceToRadarPoint(CVector2D& out,
-                                            CVector2D& in)
+void CRadarTransformScreenSpaceToRadarPoint(CVector2D& in,
+                                            CVector2D& out)
     asm("_ZN6CRadar32TransformScreenSpaceToRadarPointER9CVector2DS1_");
 void CRadarTransformRadarPointToRealWorldSpace(
     CVector2D& out, const CVector2D& in)
@@ -222,7 +222,7 @@ void UpdateMapArea(bool bForceTouch) {
                      static_cast<float>(nY) * 448.0f /
                          static_cast<float>(ScreenHeight()));
     CVector2D vRadar, vWorld;
-    CRadarTransformScreenSpaceToRadarPoint(vRadar, vTouch);
+    CRadarTransformScreenSpaceToRadarPoint(vTouch, vRadar); // (in, out) TERAMATI
     CRadarTransformRadarPointToRealWorldSpace(vWorld, vRadar);
     gMobileMenu.MAP_AREA_X = vWorld.x;
     gMobileMenu.MAP_AREA_Y = vWorld.y;

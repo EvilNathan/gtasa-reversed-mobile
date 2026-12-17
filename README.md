@@ -13,7 +13,7 @@ the original library.
 [![Reversed](https://img.shields.io/badge/reversed-18%2C265%2F18%2C265%20%C2%B7%20100%25-00E676?style=flat-square)](docs/PROGRESS.md)
 [![Game](https://img.shields.io/badge/game-16%2C157%2F16%2C157-00E676?style=flat-square)](docs/PROGRESS.md)
 [![Library](https://img.shields.io/badge/library%2FCRT-2%2C108%2F2%2C108-00E676?style=flat-square)](docs/PROGRESS.md)
-[![Verified](https://img.shields.io/badge/verified%20on%20device-7%2C903%2F18%2C265-orange?style=flat-square)](docs/PROGRESS.md)
+[![Verified](https://img.shields.io/badge/verified%20on%20device-8%2C424%2F18%2C265-orange?style=flat-square)](docs/PROGRESS.md)
 [![Target](https://img.shields.io/badge/target-libGTASA.so%20arm64--v8a-blue?style=flat-square)](docs/TARGET.md)
 
 <img src="docs/assets/progress.svg" alt="Reverse progress: 100% — 18,265 of 18,265 functions reversed" width="860">
@@ -29,14 +29,14 @@ the original library.
 | Game | 16,157 | 16,157 | **100.00%** |
 | Library / CRT | 2,108 | 2,108 | **100.00%** |
 | **Total** | **18,265** | **18,265** | **100.00%** |
-| Verified on device | 7,903 | 18,265 | 43.27% |
+| Verified on device | 8,424 | 18,265 | 46.12% |
 
 - `reversed` = rewritten from the target binary's disassembly/DWARF,
   original quirks preserved, host-tested, arm64 compile-checked.
 - `verified` = additionally A/B-tested on a real device against the
   original. Started 2026-12-17 with the standalone differential-test APK
   in [device-test/](device-test/README.md): 98 cases, 757k checks,
-  7,903 functions verified so far; the rest is honestly still `reversed`
+  8,424 functions verified so far; the rest is honestly still `reversed`
   (see [device-test/RESULTS.md](device-test/RESULTS.md)).
 - Full generated breakdown: [docs/PROGRESS.md](docs/PROGRESS.md) ·
   every function: [ledger/functions-arm64.csv](ledger/functions-arm64.csv)

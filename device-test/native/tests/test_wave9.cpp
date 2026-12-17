@@ -97,10 +97,38 @@
 // original (extern asm names) are shared between sides, so a
 // body mutating one can make the second side see mutated
 // state -- recorded as a failure for triage, not hidden.
+//
+// Triage round (r9: 53/61 cases bad, 51 crash + 2 fail):
+//  - ROOT CAUSE (adapter): this file used per-side fixture
+//    buffers, regressing the wave-8 shared-buffer fix. Scalar
+//    fields sharing an 8-byte lane with a pointer field picked
+//    up different low-32 address bits per side (the ctrl_8 /
+//    ctrl_10 fails), and the heap-lane compare memcpy'd wild
+//    scalar-pair addresses with no mapped() guard (adapter-
+//    side crashes). Now one shared Side, reset -> original ->
+//    snapshot -> reset -> reversed, exactly like wave 8, and
+//    the heap compare is mincore-guarded.
+//  - Bad cases split per entry x 3 lane variants (e: lanes =
+//    fake entity, p: lanes = fake ped -- target-ped bodies
+//    dereference ped intelligence at +0x538, which the entity
+//    buffer leaves null; s: scalar lanes only, no pointer
+//    lanes -- bodies that index tables by an aligned scalar
+//    field no longer see a huge pointer-low-dword index).
+//    Passing any variant verifies the symbol; the 8 passing
+//    grouped cases are unchanged in shape.
+//  - Fixture hardening: CAnimManager anim blocks + assoc
+//    groups and CModelInfo::ms_modelInfoPtrs[0..4096) seeded
+//    (subtask ctors look these up unchecked; all were null /
+//    empty in the unbooted libraries), RwObject/weapon-clump
+//    lanes planted on ped/entity, generic fake vtable now
+//    also zeroes x1/v0 so float/vector-returning virtuals
+//    return 0 instead of register garbage.
 #include "../framework.h"
 
 #include <cstdlib>
 #include <initializer_list>
+#include <sys/mman.h>
+#include <unistd.h>
 
 namespace {
 
@@ -203,7 +231,16 @@ void* g_fakeVtable[16] = {
     reinterpret_cast<void*>(&fakeD1),
 };
 // Generic ped/entity vtable: every virtual returns 0.
-long fakeGeneric(void*) { return 0; }
+long fakeGeneric(void*) {
+#if defined(__aarch64__)
+    // Also zero x1/v0: float/double/vector-returning virtuals
+    // read s0/d0/v0, which a plain `return 0` leaves as garbage.
+    __asm__ volatile("mov x0, #0\n mov x1, #0\n movi v0.16b, #0\n"
+                     ::
+                         : "x0", "x1", "v0");
+#endif
+    return 0;
+}
 void* g_genericVtable[128] = {
     reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
     reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
@@ -326,6 +363,7 @@ struct Side {
     alignas(1024) unsigned char intelBuf[0x400];
     alignas(1024) unsigned char auxBuf[0x1000];
     alignas(1024) unsigned char matBuf[0x80];
+    alignas(16) unsigned char assocGroups[256 * 0x20];
     Pool shared[12]{};
     unsigned char sharedFlags[12][64];
     struct RefNode { void* next; void* ref; };
@@ -333,10 +371,29 @@ struct Side {
     unsigned char workBuf[0x1000];
 };
 
+// Snapshot of the shared state after the original call (wave 8
+// shared-buffer pattern; see triage note in the header).
+struct Snap {
+    unsigned char task[16 * 0xA8], alloc[16 * 0x30];
+    unsigned char point[16 * 0x64], node[16 * 0x24];
+    unsigned char patrol[16 * 0x1A4];
+    unsigned char taskFlags[64], allocFlags[64], pointFlags[64];
+    unsigned char nodeFlags[64], patrolFlags[64];
+    int taskFree = 0, allocFree = 0, pointFree = 0, nodeFree = 0;
+    int patrolFree = 0;
+    unsigned char entBuf[0x1000], pedBuf[0x1000];
+    unsigned char objBuf[0xA8], subBuf[0xA8];
+    unsigned char intelBuf[0x400], auxBuf[0x1000], matBuf[0x80];
+    unsigned char sharedFlags[12][64];
+    int sharedFree[12];
+    Side::RefNode nodes[64];
+};
+
 struct Guards {
-    Side o, r;
+    Side s;
+    Snap snap;
     struct Slot { void** slot = nullptr; void* saved = nullptr; };
-    Slot slots[40];
+    Slot slots[48];
     int nslots = 0;
     void** refSlotO = nullptr;
     void** refSlotR = nullptr;
@@ -359,13 +416,27 @@ struct Guards {
     unsigned char* sWorkPtrO = nullptr; unsigned char* sWorkPtrR = nullptr;
     uint32_t sWorkPosO = 0, sWorkPosR = 0, sWorkSizeO = 0, sWorkSizeR = 0;
     unsigned char sFenceO = 0, sFenceR = 0;
+    // Seeded CAnimBlock table + assoc groups + model infos
+    // (subtask ctors look these up unchecked; see header).
+    static constexpr int kAnimBlocks = 10;
+    unsigned char* animO = nullptr; unsigned char* animR = nullptr;
+    int32_t* numAnimO = nullptr; int32_t* numAnimR = nullptr;
+    unsigned char animSavedO[kAnimBlocks * 0x20];
+    unsigned char animSavedR[kAnimBlocks * 0x20];
+    int32_t numAnimSavedO = 0, numAnimSavedR = 0;
+    void** assocO = nullptr; void** assocR = nullptr;
+    void* assocSavedO = nullptr; void* assocSavedR = nullptr;
+    static constexpr int kModelInfos = 4096;
+    void** modelO = nullptr; void** modelR = nullptr;
+    void* modelSavedO[kModelInfos];
+    void* modelSavedR[kModelInfos];
 
-    bool installPool(dt::Ctx& c, const char* sym, Pool* po, Pool* pr) {
+    bool installPool(dt::Ctx& c, const char* sym, Pool* pool) {
         void** so = c.orig<void**>(sym);
         void** sr = c.rev<void**>(sym);
         if (!so || !sr) { c.check(false, sym); return false; }
-        slots[nslots++] = {so, *so}; *so = po;
-        slots[nslots++] = {sr, *sr}; *sr = pr;
+        slots[nslots++] = {so, *so}; *so = pool;
+        slots[nslots++] = {sr, *sr}; *sr = pool;
         return true;
     }
     template <typename T>
@@ -378,19 +449,13 @@ struct Guards {
     }
     bool install(dt::Ctx& c) {
         bool ok = true;
-        ok = o.task.install(c, "_ZN6CPools12ms_pTaskPoolE", true) && ok;
-        ok = r.task.install(c, "_ZN6CPools12ms_pTaskPoolE", false) && ok;
-        ok = o.alloc.install(c, "_ZN6CPools21ms_pTaskAllocatorPoolE", true) && ok;
-        ok = r.alloc.install(c, "_ZN6CPools21ms_pTaskAllocatorPoolE", false) && ok;
-        ok = o.point.install(c, "_ZN6CPools18ms_pPointRoutePoolE", true) && ok;
-        ok = r.point.install(c, "_ZN6CPools18ms_pPointRoutePoolE", false) && ok;
-        ok = o.node.install(c, "_ZN6CPools17ms_pNodeRoutePoolE", true) && ok;
-        ok = r.node.install(c, "_ZN6CPools17ms_pNodeRoutePoolE", false) && ok;
-        ok = o.patrol.install(c, "_ZN6CPools19ms_pPatrolRoutePoolE", true) && ok;
-        ok = r.patrol.install(c, "_ZN6CPools19ms_pPatrolRoutePoolE", false) && ok;
+        ok = installPool(c, "_ZN6CPools12ms_pTaskPoolE", &s.task.pool) && ok;
+        ok = installPool(c, "_ZN6CPools21ms_pTaskAllocatorPoolE", &s.alloc.pool) && ok;
+        ok = installPool(c, "_ZN6CPools18ms_pPointRoutePoolE", &s.point.pool) && ok;
+        ok = installPool(c, "_ZN6CPools17ms_pNodeRoutePoolE", &s.node.pool) && ok;
+        ok = installPool(c, "_ZN6CPools19ms_pPatrolRoutePoolE", &s.patrol.pool) && ok;
         for (int i = 0; i < 12; ++i)
-            ok = installPool(c, kSharedPools[i], &o.shared[i],
-                             &r.shared[i]) && ok;
+            ok = installPool(c, kSharedPools[i], &s.shared[i]) && ok;
         {
             void** so = c.orig<void**>("_ZN11CReferences10pEmptyListE");
             void** sr = c.rev<void**>("_ZN11CReferences10pEmptyListE");
@@ -410,6 +475,10 @@ struct Guards {
         ok = resolve(c, "_ZN19CGenericGameStorage16ms_WorkBufferPosE", workPosO, workPosR, false) && ok;
         ok = resolve(c, "_ZN19CGenericGameStorage17ms_WorkBufferSizeE", workSizeO, workSizeR, false) && ok;
         ok = resolve(c, "UseDataFence", fenceO, fenceR, false) && ok;
+        ok = resolve(c, "_ZN12CAnimManager14ms_aAnimBlocksE", animO, animR, false) && ok;
+        ok = resolve(c, "_ZN12CAnimManager16ms_numAnimBlocksE", numAnimO, numAnimR, false) && ok;
+        ok = resolve(c, "_ZN12CAnimManager19ms_aAnimAssocGroupsE", assocO, assocR, false) && ok;
+        ok = resolve(c, "_ZN10CModelInfo16ms_modelInfoPtrsE", modelO, modelR, false) && ok;
         if (playersO) std::memcpy(savedPlayersO, playersO, sizeof savedPlayersO);
         if (playersR) std::memcpy(savedPlayersR, playersR, sizeof savedPlayersR);
         if (focusO) savedFocusO = *focusO;
@@ -425,10 +494,34 @@ struct Guards {
         if (workSizeR) sWorkSizeR = *workSizeR;
         if (fenceO) sFenceO = *fenceO;
         if (fenceR) sFenceR = *fenceR;
+        if (animO) std::memcpy(animSavedO, animO, sizeof animSavedO);
+        if (animR) std::memcpy(animSavedR, animR, sizeof animSavedR);
+        if (numAnimO) numAnimSavedO = *numAnimO;
+        if (numAnimR) numAnimSavedR = *numAnimR;
+        if (assocO) assocSavedO = *assocO;
+        if (assocR) assocSavedR = *assocR;
+        if (modelO) std::memcpy(modelSavedO, modelO, sizeof modelSavedO);
+        if (modelR) std::memcpy(modelSavedR, modelR, sizeof modelSavedR);
         return ok;
     }
 
-    static void seedSide(Side& s, int iter) {
+    static void seedAnim(unsigned char* blocks, int32_t* num) {
+        static const char* const kNames[kAnimBlocks] = {
+            "w9grp0", "w9grp1", "w9grp2", "w9grp3", "beach",
+            "sunbathe", "playidles", "gangs", "attractors", "ghands"};
+        std::memset(blocks, 0, kAnimBlocks * 0x20);
+        for (int i = 0; i < kAnimBlocks; ++i) {
+            std::snprintf(reinterpret_cast<char*>(blocks + i * 0x20), 16,
+                          "%s", kNames[i]);
+            put<int16_t>(blocks + i * 0x20, 0x12, 3); // numRefs
+            put<int32_t>(blocks + i * 0x20, 0x14, i * 4); // animIndex
+            // numAnims stays 0: GetAnimation returns null.
+        }
+        *num = kAnimBlocks;
+    }
+
+    // laneMode: 0 lanes = entity, 1 lanes = ped, 2 scalar only.
+    void seed(int iter, int laneMode) {
         static const int kSubType[4] = {203, 704, 903, 1302};
         static const int kEntType[4] = {3, 2, 3, 4};
         s.task.reset(0x33 + iter);
@@ -445,6 +538,7 @@ struct Guards {
         put<float>(s.entBuf, 0x10, 3.0f);
         put<float>(s.entBuf, 0x14, 0.5f);    // heading
         put<void*>(s.entBuf, 0x18, s.matBuf); // m_pMat
+        put<void*>(s.entBuf, 0x20, s.auxBuf + 0x800); // m_pRwObject
         put<int16_t>(s.entBuf, 0x32, 1);     // m_nModelIndex
         s.entBuf[0x5A] = static_cast<unsigned char>(kEntType[iter]);
         put<float>(s.entBuf, 0x68, 3.0f + iter); // m_vecMoveSpeed
@@ -465,10 +559,11 @@ struct Guards {
         put<float>(s.intelBuf, 0x168, 15.0f);
         put<float>(s.intelBuf, 0x16C, 30.0f);
         put<float>(s.intelBuf, 0x174, 30.0f);
-        // Aux (player data / ped stats).
+        // Aux (player data / ped stats / RwObject stand-in).
         std::memset(s.auxBuf, 0, sizeof s.auxBuf);
         put<void*>(s.auxBuf, 0, g_genericVtable);
         put<void*>(s.auxBuf, 0x400, g_genericVtable);
+        put<void*>(s.auxBuf, 0x800, g_genericVtable);
         // Ped: curated zeroed state (see header).
         std::memset(s.pedBuf, 0, sizeof s.pedBuf);
         put<void*>(s.pedBuf, 0, g_genericVtable);
@@ -477,6 +572,7 @@ struct Guards {
         put<float>(s.pedBuf, 0x10, 3.0f);
         put<float>(s.pedBuf, 0x14, 0.5f);
         put<void*>(s.pedBuf, 0x18, s.matBuf);
+        put<void*>(s.pedBuf, 0x20, s.auxBuf + 0x800); // m_pRwObject
         put<int16_t>(s.pedBuf, 0x32, 1);
         s.pedBuf[0x5A] = 3; // entity type: ped
         put<float>(s.pedBuf, 0xB0, 70.0f);
@@ -484,6 +580,7 @@ struct Guards {
         put<void*>(s.pedBuf, 0x540, s.auxBuf);   // m_pPlayerData
         if (iter == 1 || iter == 3)
             s.pedBuf[0x585] = 1; // in-vehicle flag byte
+        put<void*>(s.pedBuf, 0x650, s.auxBuf + 0x800); // m_pWeaponClump
         put<float>(s.pedBuf, 0x6AC, 100.0f); // m_nHealth
         put<float>(s.pedBuf, 0x6B0, 100.0f); // m_nMaxHealth
         put<float>(s.pedBuf, 0x6C4, 0.5f);   // m_fCurrentHeading
@@ -496,7 +593,11 @@ struct Guards {
         put<void*>(s.pedBuf, 0x8E0, s.entBuf); // m_pEntLockOnTarget
         put<void*>(s.pedBuf, 0x910, s.entBuf); // m_pEntLookEntity
         // Self object + recording subtask: small-int pattern,
-        // entity lanes (vtable/parent/subtask planted by caller).
+        // pointer lanes per laneMode (vtable/parent/subtask
+        // planted by caller).
+        void* lane = laneMode == 0 ? static_cast<void*>(s.entBuf)
+                     : laneMode == 1 ? static_cast<void*>(s.pedBuf)
+                                     : nullptr;
         for (unsigned char* buf : {s.objBuf, s.subBuf}) {
             if (iter == 0 || iter == 3) {
                 std::memset(buf, 0, 0xA8);
@@ -505,8 +606,9 @@ struct Guards {
                 for (int i = 0; i < 0xA8; ++i)
                     buf[i] = (i % 4 == 0) ? v : 0;
             }
-            for (int off = 0; off < 0xA8; off += 8)
-                put<void*>(buf, off, s.entBuf);
+            if (lane)
+                for (int off = 0; off < 0xA8; off += 8)
+                    put<void*>(buf, off, lane);
         }
         put<void*>(s.subBuf, 0, g_fakeVtable);
         put<void*>(s.subBuf, 0x10, s.subBuf); // GetSubTask chain
@@ -535,47 +637,74 @@ struct Guards {
             s.nodes[i].ref = nullptr;
         }
         fillPat(s.workBuf, sizeof s.workBuf, 0x91);
+        std::memset(s.assocGroups, 0, sizeof s.assocGroups);
     }
-    void resetSide(bool origSide, int iter) {
-        Side& s = origSide ? o : r;
-        seedSide(s, iter);
-        if (origSide) {
-            if (refSlotO) *refSlotO = &o.nodes[0];
-            if (playersO) {
-                std::memset(playersO, 0, 0x400);
-                put<void*>(playersO, 0, o.pedBuf);
-            }
-            if (focusO) *focusO = 0;
-            if (workPtrO) *workPtrO = o.workBuf;
-        } else {
-            if (refSlotR) *refSlotR = &r.nodes[0];
-            if (playersR) {
-                std::memset(playersR, 0, 0x400);
-                put<void*>(playersR, 0, r.pedBuf);
-            }
-            if (focusR) *focusR = 0;
-            if (workPtrR) *workPtrR = r.workBuf;
+    // Identical starting state for one call, either side.
+    void reset(int iter, int laneMode) {
+        seed(iter, laneMode);
+        if (refSlotO) *refSlotO = &s.nodes[0];
+        if (refSlotR) *refSlotR = &s.nodes[0];
+        for (unsigned char* pl : {playersO, playersR}) {
+            if (!pl) continue;
+            std::memset(pl, 0, 0x400);
+            put<void*>(pl, 0, s.pedBuf);
         }
+        if (focusO) *focusO = 0;
+        if (focusR) *focusR = 0;
         if (timeO) *timeO = 100000u + iter * 1111u;
         if (timeR) *timeR = 100000u + iter * 1111u;
         if (frameO) *frameO = 777u + iter;
         if (frameR) *frameR = 777u + iter;
         if (stepO) *stepO = 0.5f;
         if (stepR) *stepR = 0.5f;
+        if (workPtrO) *workPtrO = s.workBuf;
+        if (workPtrR) *workPtrR = s.workBuf;
         if (workPosO) *workPosO = 0;
         if (workPosR) *workPosR = 0;
         if (workSizeO) *workSizeO = 0x800;
         if (workSizeR) *workSizeR = 0x800;
         if (fenceO) *fenceO = 0;
         if (fenceR) *fenceR = 0;
+        if (animO && numAnimO) seedAnim(animO, numAnimO);
+        if (animR && numAnimR) seedAnim(animR, numAnimR);
+        if (assocO) *assocO = s.assocGroups;
+        if (assocR) *assocR = s.assocGroups;
+        // Model-info stand-in: entity buffer (generic vtable,
+        // zeroed fields) for every seeded index.
+        if (modelO)
+            for (int i = 0; i < kModelInfos; ++i) modelO[i] = s.entBuf;
+        if (modelR)
+            for (int i = 0; i < kModelInfos; ++i) modelR[i] = s.entBuf;
         std::srand(4242 + iter);
     }
+    void snapshot() {
+        std::memcpy(snap.task, s.task.storage, sizeof snap.task);
+        std::memcpy(snap.alloc, s.alloc.storage, sizeof snap.alloc);
+        std::memcpy(snap.point, s.point.storage, sizeof snap.point);
+        std::memcpy(snap.node, s.node.storage, sizeof snap.node);
+        std::memcpy(snap.patrol, s.patrol.storage, sizeof snap.patrol);
+        std::memcpy(snap.taskFlags, s.task.flags, sizeof snap.taskFlags);
+        std::memcpy(snap.allocFlags, s.alloc.flags, sizeof snap.allocFlags);
+        std::memcpy(snap.pointFlags, s.point.flags, sizeof snap.pointFlags);
+        std::memcpy(snap.nodeFlags, s.node.flags, sizeof snap.nodeFlags);
+        std::memcpy(snap.patrolFlags, s.patrol.flags, sizeof snap.patrolFlags);
+        snap.taskFree = s.task.pool.freeIndex;
+        snap.allocFree = s.alloc.pool.freeIndex;
+        snap.pointFree = s.point.pool.freeIndex;
+        snap.nodeFree = s.node.pool.freeIndex;
+        snap.patrolFree = s.patrol.pool.freeIndex;
+        std::memcpy(snap.entBuf, s.entBuf, sizeof snap.entBuf);
+        std::memcpy(snap.pedBuf, s.pedBuf, sizeof snap.pedBuf);
+        std::memcpy(snap.objBuf, s.objBuf, sizeof snap.objBuf);
+        std::memcpy(snap.subBuf, s.subBuf, sizeof snap.subBuf);
+        std::memcpy(snap.intelBuf, s.intelBuf, sizeof snap.intelBuf);
+        std::memcpy(snap.auxBuf, s.auxBuf, sizeof snap.auxBuf);
+        std::memcpy(snap.matBuf, s.matBuf, sizeof snap.matBuf);
+        std::memcpy(snap.sharedFlags, s.sharedFlags, sizeof snap.sharedFlags);
+        for (int i = 0; i < 12; ++i) snap.sharedFree[i] = s.shared[i].freeIndex;
+        std::memcpy(snap.nodes, s.nodes, sizeof snap.nodes);
+    }
     ~Guards() {
-        o.task.restore(); r.task.restore();
-        o.alloc.restore(); r.alloc.restore();
-        o.point.restore(); r.point.restore();
-        o.node.restore(); r.node.restore();
-        o.patrol.restore(); r.patrol.restore();
         for (int i = nslots - 1; i >= 0; --i)
             *slots[i].slot = slots[i].saved;
         if (playersO) std::memcpy(playersO, savedPlayersO, sizeof savedPlayersO);
@@ -596,10 +725,18 @@ struct Guards {
         if (workSizeR) *workSizeR = sWorkSizeR;
         if (fenceO) *fenceO = sFenceO;
         if (fenceR) *fenceR = sFenceR;
+        if (animO) std::memcpy(animO, animSavedO, sizeof animSavedO);
+        if (animR) std::memcpy(animR, animSavedR, sizeof animSavedR);
+        if (numAnimO) *numAnimO = numAnimSavedO;
+        if (numAnimR) *numAnimR = numAnimSavedR;
+        if (assocO) *assocO = assocSavedO;
+        if (assocR) *assocR = assocSavedR;
+        if (modelO) std::memcpy(modelO, modelSavedO, sizeof modelSavedO);
+        if (modelR) std::memcpy(modelR, modelSavedR, sizeof modelSavedR);
     }
 };
 
-// Classify a pointer against one side's fixtures.
+// Classify a pointer against the shared fixtures.
 long ptrClass(Side& s, const void* p) {
     if (!p) return -1;
     const uint64_t v = reinterpret_cast<uint64_t>(p);
@@ -624,7 +761,24 @@ long ptrClass(Side& s, const void* p) {
     return 0x7FFF; // heap/other, both sides must agree on class
 }
 
-// Compare buffers with pointer-lane normalisation (wave 8).
+// True when [p, p+n) is mapped; guards the heap-lane compare
+// against wild addresses formed by scalar field pairs (wave 8).
+bool mapped(const void* p, size_t n) {
+    static const long page = sysconf(_SC_PAGESIZE);
+    const uintptr_t a = reinterpret_cast<uintptr_t>(p);
+    const uintptr_t start = a & ~static_cast<uintptr_t>(page - 1);
+    const uintptr_t end = (a + n + page - 1) &
+                          ~static_cast<uintptr_t>(page - 1);
+    unsigned char vec[8] = {};
+    if ((end - start) / page > sizeof vec) return false;
+    return mincore(reinterpret_cast<void*>(start),
+                   end - start, vec) == 0;
+}
+
+// Compare snapshot vs current shared buffers. Shared addresses
+// mean fixture lanes must match exactly; only vtable/function
+// lanes and heap pointees (head compared, mincore-guarded)
+// are normalised. patSeed >= 0 masks unwritten fill pattern.
 void expectNorm(dt::Ctx& c, const unsigned char* obuf,
                 const unsigned char* rbuf, size_t n, Guards& g,
                 const void* fnO, const void* fnR, int patSeed,
@@ -645,56 +799,38 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
         const uint64_t b = reinterpret_cast<uint64_t>(base);
         return p >= b && p < b + size ? static_cast<long>(p - b) : -1;
     };
+    auto inShared = [&](uint64_t p) {
+        return g.s.task.offsetOf(p) >= 0 || g.s.alloc.offsetOf(p) >= 0 ||
+               g.s.point.offsetOf(p) >= 0 || g.s.node.offsetOf(p) >= 0 ||
+               g.s.patrol.offsetOf(p) >= 0 ||
+               relOff(p, g.s.entBuf, sizeof g.s.entBuf) >= 0 ||
+               relOff(p, g.s.pedBuf, sizeof g.s.pedBuf) >= 0 ||
+               relOff(p, g.s.objBuf, sizeof g.s.objBuf) >= 0 ||
+               relOff(p, g.s.subBuf, sizeof g.s.subBuf) >= 0 ||
+               relOff(p, g.s.intelBuf, sizeof g.s.intelBuf) >= 0 ||
+               relOff(p, g.s.auxBuf, sizeof g.s.auxBuf) >= 0 ||
+               relOff(p, g.s.matBuf, sizeof g.s.matBuf) >= 0 ||
+               relOff(p, g.s.nodes, sizeof g.s.nodes) >= 0;
+    };
     for (size_t off = 0; off + 8 <= n; off += 8) {
         const uint64_t a = get<uint64_t>(ob, off);
         const uint64_t b = get<uint64_t>(rb, off);
         if (a == b) continue;
-        if (off == 0) { // vtable lane
+        if (off == 0) { // vtable lane of an object/slot buffer
             put<uint64_t>(ob, off, 0xB000);
             put<uint64_t>(rb, off, 0xB000);
             continue;
         }
         if (!ptrLike(a) || !ptrLike(b)) continue;
-        long pa = -1, pb = -1;
-        auto tryPool = [&](auto& poolO, auto& poolR) {
-            if (pa >= 0) return;
-            pa = poolO.offsetOf(a);
-            pb = poolR.offsetOf(b);
-            if (pa < 0) pb = -1;
-        };
-        tryPool(g.o.task, g.r.task);
-        tryPool(g.o.alloc, g.r.alloc);
-        tryPool(g.o.point, g.r.point);
-        tryPool(g.o.node, g.r.node);
-        tryPool(g.o.patrol, g.r.patrol);
-        auto tryBuf = [&](const void* baseO, const void* baseR,
-                          size_t size, long tag) {
-            if (pa >= 0) return;
-            long oa = relOff(a, baseO, size);
-            long ob2 = relOff(b, baseR, size);
-            if (oa >= 0 && ob2 >= 0) { pa = tag + oa; pb = tag + ob2; }
-        };
-        tryBuf(g.o.entBuf, g.r.entBuf, sizeof g.o.entBuf, 0x10000);
-        tryBuf(g.o.pedBuf, g.r.pedBuf, sizeof g.o.pedBuf, 0x20000);
-        tryBuf(g.o.objBuf, g.r.objBuf, sizeof g.o.objBuf, 0x30000);
-        tryBuf(g.o.subBuf, g.r.subBuf, sizeof g.o.subBuf, 0x40000);
-        tryBuf(g.o.intelBuf, g.r.intelBuf, sizeof g.o.intelBuf, 0x50000);
-        tryBuf(g.o.auxBuf, g.r.auxBuf, sizeof g.o.auxBuf, 0x60000);
-        tryBuf(g.o.matBuf, g.r.matBuf, sizeof g.o.matBuf, 0x70000);
-        tryBuf(g.o.nodes, g.r.nodes, sizeof g.o.nodes, 0x80000);
-        if (pa >= 0 && pa == pb) {
-            put<uint64_t>(ob, off, 0xB001);
-            put<uint64_t>(rb, off, 0xB001);
-            continue;
-        }
+        if (inShared(a) || inShared(b)) continue; // raw diff fails
         const bool nearO = a > fo - 0x8000000 && a < fo + 0x8000000;
         const bool nearR = b > fr - 0x8000000 && b < fr + 0x8000000;
         if (nearO && nearR) { // vtable / function lane
             put<uint64_t>(ob, off, 0xB002);
             put<uint64_t>(rb, off, 0xB002);
-        } else if (!nearO && !nearR && pa < 0 && pb < 0) {
-            // Heap pointee (clone/string): compare head with
-            // its vtable lane masked (wave 8).
+        } else if (!nearO && !nearR &&
+                   mapped(reinterpret_cast<const void*>(a), 0x1C) &&
+                   mapped(reinterpret_cast<const void*>(b), 0x1C)) {
             unsigned char ha[0x1C], hb[0x1C];
             std::memcpy(ha, reinterpret_cast<const void*>(a), sizeof ha);
             std::memcpy(hb, reinterpret_cast<const void*>(b), sizeof hb);
@@ -710,51 +846,46 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
 
 void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
                      const void* fnR, int iter, const char* what) {
-    expectNorm(c, g.o.objBuf, g.r.objBuf, 0xA8, g, fnO, fnR, -1, what);
-    expectNorm(c, g.o.subBuf, g.r.subBuf, 0xA8, g, fnO, fnR, -1, what);
-    expectNorm(c, g.o.pedBuf, g.r.pedBuf, sizeof g.o.pedBuf, g, fnO,
-               fnR, -1, what);
-    expectNorm(c, g.o.entBuf, g.r.entBuf, 0x1000, g, fnO, fnR, -1, what);
-    expectNorm(c, g.o.intelBuf, g.r.intelBuf, sizeof g.o.intelBuf, g,
-               fnO, fnR, -1, what);
-    expectNorm(c, g.o.auxBuf, g.r.auxBuf, sizeof g.o.auxBuf, g, fnO,
-               fnR, -1, what);
-    expectNorm(c, g.o.matBuf, g.r.matBuf, sizeof g.o.matBuf, g, fnO,
-               fnR, -1, what);
-    expectNorm(c, g.o.task.storage, g.r.task.storage,
-               sizeof g.o.task.storage, g, fnO, fnR, 0x33 + iter, what);
-    expectNorm(c, g.o.alloc.storage, g.r.alloc.storage,
-               sizeof g.o.alloc.storage, g, fnO, fnR, 0x41 + iter, what);
-    expectNorm(c, g.o.point.storage, g.r.point.storage,
-               sizeof g.o.point.storage, g, fnO, fnR, 0x31, what);
-    expectNorm(c, g.o.node.storage, g.r.node.storage,
-               sizeof g.o.node.storage, g, fnO, fnR, 0x47, what);
-    expectNorm(c, g.o.patrol.storage, g.r.patrol.storage,
-               sizeof g.o.patrol.storage, g, fnO, fnR, 0x59, what);
-    c.expectMem(g.o.task.flags, g.r.task.flags, sizeof g.o.task.flags, what);
-    c.expectMem(g.o.alloc.flags, g.r.alloc.flags, sizeof g.o.alloc.flags, what);
-    c.expectMem(g.o.point.flags, g.r.point.flags, sizeof g.o.point.flags, what);
-    c.expectMem(g.o.node.flags, g.r.node.flags, sizeof g.o.node.flags, what);
-    c.expectMem(g.o.patrol.flags, g.r.patrol.flags, sizeof g.o.patrol.flags, what);
-    c.expectEq<int>(g.o.task.pool.freeIndex, g.r.task.pool.freeIndex, what);
-    c.expectEq<int>(g.o.alloc.pool.freeIndex, g.r.alloc.pool.freeIndex, what);
-    c.expectEq<int>(g.o.point.pool.freeIndex, g.r.point.pool.freeIndex, what);
-    c.expectEq<int>(g.o.node.pool.freeIndex, g.r.node.pool.freeIndex, what);
-    c.expectEq<int>(g.o.patrol.pool.freeIndex, g.r.patrol.pool.freeIndex, what);
+    char tag[560];
+    auto tagged = [&](const char* buf) {
+        std::snprintf(tag, sizeof tag, "%s [%s]", what, buf);
+        return tag;
+    };
+    expectNorm(c, g.snap.objBuf, g.s.objBuf, 0xA8, g, fnO, fnR, -1, tagged("obj"));
+    expectNorm(c, g.snap.subBuf, g.s.subBuf, 0xA8, g, fnO, fnR, -1, tagged("sub"));
+    expectNorm(c, g.snap.pedBuf, g.s.pedBuf, sizeof g.snap.pedBuf, g, fnO, fnR, -1, tagged("ped"));
+    expectNorm(c, g.snap.entBuf, g.s.entBuf, sizeof g.snap.entBuf, g, fnO, fnR, -1, tagged("ent"));
+    expectNorm(c, g.snap.intelBuf, g.s.intelBuf, sizeof g.snap.intelBuf, g, fnO, fnR, -1, tagged("intel"));
+    expectNorm(c, g.snap.auxBuf, g.s.auxBuf, sizeof g.snap.auxBuf, g, fnO, fnR, -1, tagged("aux"));
+    expectNorm(c, g.snap.matBuf, g.s.matBuf, sizeof g.snap.matBuf, g, fnO, fnR, -1, tagged("mat"));
+    expectNorm(c, g.snap.task, g.s.task.storage, sizeof g.snap.task, g, fnO, fnR, 0x33 + iter, tagged("taskpool"));
+    expectNorm(c, g.snap.alloc, g.s.alloc.storage, sizeof g.snap.alloc, g, fnO, fnR, 0x41 + iter, tagged("allocpool"));
+    expectNorm(c, g.snap.point, g.s.point.storage, sizeof g.snap.point, g, fnO, fnR, 0x31, tagged("pointpool"));
+    expectNorm(c, g.snap.node, g.s.node.storage, sizeof g.snap.node, g, fnO, fnR, 0x47, tagged("nodepool"));
+    expectNorm(c, g.snap.patrol, g.s.patrol.storage, sizeof g.snap.patrol, g, fnO, fnR, 0x59, tagged("patrolpool"));
+    c.expectMem(g.snap.taskFlags, g.s.task.flags, sizeof g.snap.taskFlags, tagged("taskflags"));
+    c.expectMem(g.snap.allocFlags, g.s.alloc.flags, sizeof g.snap.allocFlags, tagged("allocflags"));
+    c.expectMem(g.snap.pointFlags, g.s.point.flags, sizeof g.snap.pointFlags, tagged("pointflags"));
+    c.expectMem(g.snap.nodeFlags, g.s.node.flags, sizeof g.snap.nodeFlags, tagged("nodeflags"));
+    c.expectMem(g.snap.patrolFlags, g.s.patrol.flags, sizeof g.snap.patrolFlags, tagged("patrolflags"));
+    c.expectEq<int>(g.snap.taskFree, g.s.task.pool.freeIndex, tagged("taskfree"));
+    c.expectEq<int>(g.snap.allocFree, g.s.alloc.pool.freeIndex, tagged("allocfree"));
+    c.expectEq<int>(g.snap.pointFree, g.s.point.pool.freeIndex, tagged("pointfree"));
+    c.expectEq<int>(g.snap.nodeFree, g.s.node.pool.freeIndex, tagged("nodefree"));
+    c.expectEq<int>(g.snap.patrolFree, g.s.patrol.pool.freeIndex, tagged("patrolfree"));
     for (int i = 0; i < 12; ++i) {
-        c.expectMem(g.o.sharedFlags[i], g.r.sharedFlags[i], 64, what);
-        c.expectEq<int>(g.o.shared[i].freeIndex, g.r.shared[i].freeIndex,
-                        what);
+        c.expectMem(g.snap.sharedFlags[i], g.s.sharedFlags[i], 64, tagged("sharedflags"));
+        c.expectEq<int>(g.snap.sharedFree[i], g.s.shared[i].freeIndex, tagged("sharedfree"));
     }
     long nextO[64], nextR[64], refO[64], refR[64];
     for (int i = 0; i < 64; ++i) {
-        nextO[i] = ptrClass(g.o, g.o.nodes[i].next);
-        nextR[i] = ptrClass(g.r, g.r.nodes[i].next);
-        refO[i] = ptrClass(g.o, g.o.nodes[i].ref);
-        refR[i] = ptrClass(g.r, g.r.nodes[i].ref);
+        nextO[i] = ptrClass(g.s, g.snap.nodes[i].next);
+        nextR[i] = ptrClass(g.s, g.s.nodes[i].next);
+        refO[i] = ptrClass(g.s, g.snap.nodes[i].ref);
+        refR[i] = ptrClass(g.s, g.s.nodes[i].ref);
     }
-    c.expectMem(nextO, nextR, sizeof nextO, what);
-    c.expectMem(refO, refR, sizeof refO, what);
+    c.expectMem(nextO, nextR, sizeof nextO, tagged("refnext"));
+    c.expectMem(refO, refR, sizeof refO, tagged("refref"));
 }
 
 void expectRecEq(dt::Ctx& c, Guards& g, const Rec& o, const Rec& r,
@@ -768,8 +899,8 @@ void expectRecEq(dt::Ctx& c, Guards& g, const Rec& o, const Rec& r,
               o.abortPedNull == r.abortPedNull &&
               o.abortEventNull == r.abortEventNull;
     for (int i = 0; i < 8 && ok; ++i)
-        ok = ptrClass(g.o, o.d0Seq[i]) == ptrClass(g.r, r.d0Seq[i]) &&
-             ptrClass(g.o, o.stopSeq[i]) == ptrClass(g.r, r.stopSeq[i]);
+        ok = ptrClass(g.s, o.d0Seq[i]) == ptrClass(g.s, r.d0Seq[i]) &&
+             ptrClass(g.s, o.stopSeq[i]) == ptrClass(g.s, r.stopSeq[i]);
     c.check(ok, what);
 }
 
@@ -777,7 +908,7 @@ void expectRecEq(dt::Ctx& c, Guards& g, const Rec& o, const Rec& r,
 //       4 (int, CPed*, bool)
 struct Entry { const char* sym; const char* vtable; int kind; };
 
-void runEntry(dt::Ctx& c, const Entry& e, Guards& g) {
+void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int laneMode = 0) {
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -790,44 +921,45 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g) {
         Rec recO, recR;
         for (int side = 0; side < 2; ++side) {
             const bool origSide = side == 0;
-            Side& s = origSide ? g.o : g.r;
-            g.resetSide(origSide, iter);
+            g.reset(iter, laneMode);
             void* vt = origSide ? ovt : rvt;
-            put<void*>(s.objBuf, 0,
+            put<void*>(g.s.objBuf, 0,
                        vt ? static_cast<unsigned char*>(vt) + 0x10
                           : static_cast<void*>(g_fakeVtable));
-            put<void*>(s.objBuf, 0x08, s.subBuf); // m_pParent
-            put<void*>(s.objBuf, 0x10, s.subBuf); // m_pSubTask
-            put<void*>(s.subBuf, 0x08, s.objBuf);
+            put<void*>(g.s.objBuf, 0x08, g.s.subBuf); // m_pParent
+            put<void*>(g.s.objBuf, 0x10, g.s.subBuf); // m_pSubTask
+            put<void*>(g.s.subBuf, 0x08, g.s.objBuf);
             g_rec.reset();
             void* fn = origSide ? fnO : fnR;
             void* ret = nullptr;
             switch (e.kind) {
             case 0:
                 ret = reinterpret_cast<void* (*)(void*, void*)>(fn)(
-                    s.objBuf, s.pedBuf);
+                    g.s.objBuf, g.s.pedBuf);
                 break;
             case 1:
                 ret = reinterpret_cast<void* (*)(void*, int, void*)>(fn)(
-                    s.objBuf, kCreateArg[iter], s.pedBuf);
+                    g.s.objBuf, kCreateArg[iter], g.s.pedBuf);
                 break;
             case 2:
                 ret = reinterpret_cast<void* (*)(void*, int)>(fn)(
-                    s.objBuf, kCreateArg[iter]);
+                    g.s.objBuf, kCreateArg[iter]);
                 break;
             case 3:
                 ret = reinterpret_cast<void* (*)(void*, void*, int)>(fn)(
-                    s.objBuf, s.pedBuf, kCreateArg[iter]);
+                    g.s.objBuf, g.s.pedBuf, kCreateArg[iter]);
                 break;
             default:
                 ret = reinterpret_cast<void* (*)(void*, int, void*, bool)>(
-                    fn)(s.objBuf, kCreateArg[iter], s.pedBuf, iter & 1);
+                    fn)(g.s.objBuf, kCreateArg[iter], g.s.pedBuf, iter & 1);
                 break;
             }
-            if (origSide) { retO = ret; recO = g_rec; }
-            else { retR = ret; recR = g_rec; }
+            if (origSide) {
+                retO = ret; recO = g_rec;
+                g.snapshot();
+            } else { retR = ret; recR = g_rec; }
         }
-        c.expectEq<long>(ptrClass(g.o, retO), ptrClass(g.r, retR), e.sym);
+        c.expectEq<long>(ptrClass(g.s, retO), ptrClass(g.s, retR), e.sym);
         expectRecEq(c, g, recO, recR, e.sym);
         expectSideState(c, g, fnO, fnR, iter, e.sym);
     }
@@ -1312,144 +1444,1684 @@ const Entry kEntries[] = {
 
 } // namespace
 
-DT_TEST(tasks_wave9, tasks_w9_first_0,
-        "_ZN21CTaskComplexArrestPed18CreateFirstSubTaskEP4CPed",
-        "_ZN32CTaskComplexAttractorPartnerWait18CreateFirstSubTaskEP4CPed",
-        "_ZN23CTaskComplexAvoidEntity18CreateFirstSubTaskEP4CPed",
-        "_ZN39CTaskComplexAvoidOtherPedWhileWandering18CreateFirstSubTaskEP4CPed",
-        "_ZN21CTaskComplexBeInGroup18CreateFirstSubTaskEP4CPed",
-        "_ZN19CTaskComplexBeStill18CreateFirstSubTaskEP4CPed",
-        "_ZN20CTaskComplexCarDrive18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_0_e0,
+        "_ZN21CTaskComplexArrestPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[0], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_p0,
+        "_ZN21CTaskComplexArrestPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[0], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_s0,
+        "_ZN21CTaskComplexArrestPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[0], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_e1,
+        "_ZN32CTaskComplexAttractorPartnerWait18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[1], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_p1,
+        "_ZN32CTaskComplexAttractorPartnerWait18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[1], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_s1,
+        "_ZN32CTaskComplexAttractorPartnerWait18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[1], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_e2,
+        "_ZN23CTaskComplexAvoidEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[2], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_p2,
+        "_ZN23CTaskComplexAvoidEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[2], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_s2,
+        "_ZN23CTaskComplexAvoidEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[2], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_e3,
+        "_ZN39CTaskComplexAvoidOtherPedWhileWandering18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[3], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_p3,
+        "_ZN39CTaskComplexAvoidOtherPedWhileWandering18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[3], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_s3,
+        "_ZN39CTaskComplexAvoidOtherPedWhileWandering18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[3], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_e4,
+        "_ZN21CTaskComplexBeInGroup18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[4], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_p4,
+        "_ZN21CTaskComplexBeInGroup18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[4], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_s4,
+        "_ZN21CTaskComplexBeInGroup18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[4], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_e5,
+        "_ZN19CTaskComplexBeStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[5], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_p5,
+        "_ZN19CTaskComplexBeStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[5], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_s5,
+        "_ZN19CTaskComplexBeStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[5], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_e6,
+        "_ZN20CTaskComplexCarDrive18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[6], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_p6,
+        "_ZN20CTaskComplexCarDrive18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[6], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_s6,
+        "_ZN20CTaskComplexCarDrive18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[6], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_e7,
         "_ZN31CTaskComplexCarSlowBeDraggedOut18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 0; i < 8; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[7], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_1,
-        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp18CreateFirstSubTaskEP4CPed",
-        "_ZN16CTaskComplexChat18CreateFirstSubTaskEP4CPed",
-        "_ZN20CTaskComplexCopInCar18CreateFirstSubTaskEP4CPed",
-        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeading18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexDestroyCar18CreateFirstSubTaskEP4CPed",
-        "_ZN27CTaskComplexDestroyCarArmed18CreateFirstSubTaskEP4CPed",
-        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_0_p7,
+        "_ZN31CTaskComplexCarSlowBeDraggedOut18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[7], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_0_s7,
+        "_ZN31CTaskComplexCarSlowBeDraggedOut18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[7], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_e0,
+        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[8], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_p0,
+        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[8], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_s0,
+        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[8], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_e1,
+        "_ZN16CTaskComplexChat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[9], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_p1,
+        "_ZN16CTaskComplexChat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[9], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_s1,
+        "_ZN16CTaskComplexChat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[9], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_e2,
+        "_ZN20CTaskComplexCopInCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[10], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_p2,
+        "_ZN20CTaskComplexCopInCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[10], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_s2,
+        "_ZN20CTaskComplexCopInCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[10], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_e3,
+        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeading18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[11], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_p3,
+        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeading18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[11], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_s3,
+        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeading18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[11], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_e4,
+        "_ZN22CTaskComplexDestroyCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[12], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_p4,
+        "_ZN22CTaskComplexDestroyCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[12], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_s4,
+        "_ZN22CTaskComplexDestroyCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[12], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_e5,
+        "_ZN27CTaskComplexDestroyCarArmed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[13], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_p5,
+        "_ZN27CTaskComplexDestroyCarArmed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[13], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_s5,
+        "_ZN27CTaskComplexDestroyCarArmed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[13], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_e6,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_p6,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_s6,
+        "_ZN27CTaskComplexDestroyCarMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_e7,
         "_ZN15CTaskComplexDie18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 8; i < 16; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[15], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_2,
-        "_ZN20CTaskComplexDieInCar18CreateFirstSubTaskEP4CPed",
-        "_ZN42CTaskComplexDiveFromAttachedEntityAndGetUp18CreateFirstSubTaskEP4CPed",
-        "_ZN26CTaskComplexDragPedFromCar18CreateFirstSubTaskEP4CPed",
-        "_ZN26CTaskComplexDriveFireTruck18CreateFirstSubTaskEP4CPed",
-        "_ZN27CTaskComplexDrivePointRoute18CreateFirstSubTaskEP4CPed",
-        "_ZN31CTaskComplexEnterAnyCarAsDriver18CreateFirstSubTaskEP4CPed",
-        "_ZN29CTaskComplexEnterBoatAsDriver18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_1_p7,
+        "_ZN15CTaskComplexDie18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[15], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_1_s7,
+        "_ZN15CTaskComplexDie18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[15], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_e0,
+        "_ZN20CTaskComplexDieInCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[16], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_p0,
+        "_ZN20CTaskComplexDieInCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[16], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_s0,
+        "_ZN20CTaskComplexDieInCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[16], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_e1,
+        "_ZN42CTaskComplexDiveFromAttachedEntityAndGetUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[17], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_p1,
+        "_ZN42CTaskComplexDiveFromAttachedEntityAndGetUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[17], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_s1,
+        "_ZN42CTaskComplexDiveFromAttachedEntityAndGetUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[17], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_e2,
+        "_ZN26CTaskComplexDragPedFromCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[18], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_p2,
+        "_ZN26CTaskComplexDragPedFromCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[18], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_s2,
+        "_ZN26CTaskComplexDragPedFromCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[18], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_e3,
+        "_ZN26CTaskComplexDriveFireTruck18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[19], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_p3,
+        "_ZN26CTaskComplexDriveFireTruck18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[19], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_s3,
+        "_ZN26CTaskComplexDriveFireTruck18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[19], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_e4,
+        "_ZN27CTaskComplexDrivePointRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[20], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_p4,
+        "_ZN27CTaskComplexDrivePointRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[20], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_s4,
+        "_ZN27CTaskComplexDrivePointRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[20], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_e5,
+        "_ZN31CTaskComplexEnterAnyCarAsDriver18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[21], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_p5,
+        "_ZN31CTaskComplexEnterAnyCarAsDriver18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[21], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_s5,
+        "_ZN31CTaskComplexEnterAnyCarAsDriver18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[21], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_e6,
+        "_ZN29CTaskComplexEnterBoatAsDriver18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[22], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_p6,
+        "_ZN29CTaskComplexEnterBoatAsDriver18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[22], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_s6,
+        "_ZN29CTaskComplexEnterBoatAsDriver18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[22], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_e7,
         "_ZN20CTaskComplexEnterCar18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 16; i < 24; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[23], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_3,
-        "_ZN33CTaskComplexEnterCarAsDriverTimed18CreateFirstSubTaskEP4CPed",
-        "_ZN36CTaskComplexEnterCarAsPassengerTimed18CreateFirstSubTaskEP4CPed",
-        "_ZN35CTaskComplexEnterCarAsPassengerWait18CreateFirstSubTaskEP4CPed",
-        "_ZN24CTaskComplexEvasiveCower18CreateFirstSubTaskEP4CPed",
-        "_ZN31CTaskComplexEvasiveDiveAndGetUp18CreateFirstSubTaskEP4CPed",
-        "_ZN23CTaskComplexEvasiveStep18CreateFirstSubTaskEP4CPed",
-        "_ZN32CTaskComplexExtinguishFireOnFoot18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_2_p7,
+        "_ZN20CTaskComplexEnterCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[23], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_2_s7,
+        "_ZN20CTaskComplexEnterCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[23], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_e0,
+        "_ZN33CTaskComplexEnterCarAsDriverTimed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[24], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_p0,
+        "_ZN33CTaskComplexEnterCarAsDriverTimed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[24], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_s0,
+        "_ZN33CTaskComplexEnterCarAsDriverTimed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[24], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_e1,
+        "_ZN36CTaskComplexEnterCarAsPassengerTimed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[25], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_p1,
+        "_ZN36CTaskComplexEnterCarAsPassengerTimed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[25], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_s1,
+        "_ZN36CTaskComplexEnterCarAsPassengerTimed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[25], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_e2,
+        "_ZN35CTaskComplexEnterCarAsPassengerWait18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[26], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_p2,
+        "_ZN35CTaskComplexEnterCarAsPassengerWait18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[26], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_s2,
+        "_ZN35CTaskComplexEnterCarAsPassengerWait18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[26], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_e3,
+        "_ZN24CTaskComplexEvasiveCower18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[27], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_p3,
+        "_ZN24CTaskComplexEvasiveCower18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[27], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_s3,
+        "_ZN24CTaskComplexEvasiveCower18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[27], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_e4,
+        "_ZN31CTaskComplexEvasiveDiveAndGetUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[28], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_p4,
+        "_ZN31CTaskComplexEvasiveDiveAndGetUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[28], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_s4,
+        "_ZN31CTaskComplexEvasiveDiveAndGetUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[28], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_e5,
+        "_ZN23CTaskComplexEvasiveStep18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[29], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_p5,
+        "_ZN23CTaskComplexEvasiveStep18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[29], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_s5,
+        "_ZN23CTaskComplexEvasiveStep18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[29], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_e6,
+        "_ZN32CTaskComplexExtinguishFireOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[30], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_p6,
+        "_ZN32CTaskComplexExtinguishFireOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[30], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_s6,
+        "_ZN32CTaskComplexExtinguishFireOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[30], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_e7,
         "_ZN27CTaskComplexExtinguishFires18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 24; i < 32; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[31], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_4,
-        "_ZN18CTaskComplexFacial18CreateFirstSubTaskEP4CPed",
-        "_ZN24CTaskComplexFallAndGetUp18CreateFirstSubTaskEP4CPed",
-        "_ZN27CTaskComplexFallAndStayDown18CreateFirstSubTaskEP4CPed",
-        "_ZN23CTaskComplexFallToDeath18CreateFirstSubTaskEP4CPed",
-        "_ZN24CTaskComplexFleeAnyMeans18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexFleeEntity18CreateFirstSubTaskEP4CPed",
-        "_ZN21CTaskComplexFleePoint18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_3_p7,
+        "_ZN27CTaskComplexExtinguishFires18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[31], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_3_s7,
+        "_ZN27CTaskComplexExtinguishFires18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[31], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_e0,
+        "_ZN18CTaskComplexFacial18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[32], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_p0,
+        "_ZN18CTaskComplexFacial18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[32], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_s0,
+        "_ZN18CTaskComplexFacial18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[32], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_e1,
+        "_ZN24CTaskComplexFallAndGetUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[33], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_p1,
+        "_ZN24CTaskComplexFallAndGetUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[33], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_s1,
+        "_ZN24CTaskComplexFallAndGetUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[33], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_e2,
+        "_ZN27CTaskComplexFallAndStayDown18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[34], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_p2,
+        "_ZN27CTaskComplexFallAndStayDown18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[34], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_s2,
+        "_ZN27CTaskComplexFallAndStayDown18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[34], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_e3,
+        "_ZN23CTaskComplexFallToDeath18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[35], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_p3,
+        "_ZN23CTaskComplexFallToDeath18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[35], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_s3,
+        "_ZN23CTaskComplexFallToDeath18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[35], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_e4,
+        "_ZN24CTaskComplexFleeAnyMeans18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[36], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_p4,
+        "_ZN24CTaskComplexFleeAnyMeans18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[36], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_s4,
+        "_ZN24CTaskComplexFleeAnyMeans18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[36], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_e5,
+        "_ZN22CTaskComplexFleeEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[37], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_p5,
+        "_ZN22CTaskComplexFleeEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[37], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_s5,
+        "_ZN22CTaskComplexFleeEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[37], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_e6,
+        "_ZN21CTaskComplexFleePoint18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[38], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_p6,
+        "_ZN21CTaskComplexFleePoint18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[38], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_s6,
+        "_ZN21CTaskComplexFleePoint18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[38], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_e7,
         "_ZN24CTaskComplexFleeShooting18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 32; i < 40; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[39], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_5,
-        "_ZN32CTaskComplexFollowLeaderAnyMeans18CreateFirstSubTaskEP4CPed",
-        "_ZN35CTaskComplexFollowLeaderInFormation18CreateFirstSubTaskEP4CPed",
-        "_ZN27CTaskComplexFollowNodeRoute18CreateFirstSubTaskEP4CPed",
-        "_ZN35CTaskComplexFollowNodeRouteShooting18CreateFirstSubTaskEP4CPed",
-        "_ZN29CTaskComplexFollowPatrolRoute18CreateFirstSubTaskEP4CPed",
-        "_ZN30CTaskComplexFollowPedFootsteps18CreateFirstSubTaskEP4CPed",
-        "_ZN28CTaskComplexFollowPointRoute18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_4_p7,
+        "_ZN24CTaskComplexFleeShooting18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[39], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_4_s7,
+        "_ZN24CTaskComplexFleeShooting18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[39], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_e0,
+        "_ZN32CTaskComplexFollowLeaderAnyMeans18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[40], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_p0,
+        "_ZN32CTaskComplexFollowLeaderAnyMeans18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[40], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_s0,
+        "_ZN32CTaskComplexFollowLeaderAnyMeans18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[40], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_e1,
+        "_ZN35CTaskComplexFollowLeaderInFormation18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[41], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_p1,
+        "_ZN35CTaskComplexFollowLeaderInFormation18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[41], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_s1,
+        "_ZN35CTaskComplexFollowLeaderInFormation18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[41], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_e2,
+        "_ZN27CTaskComplexFollowNodeRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[42], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_p2,
+        "_ZN27CTaskComplexFollowNodeRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[42], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_s2,
+        "_ZN27CTaskComplexFollowNodeRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[42], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_e3,
+        "_ZN35CTaskComplexFollowNodeRouteShooting18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[43], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_p3,
+        "_ZN35CTaskComplexFollowNodeRouteShooting18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[43], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_s3,
+        "_ZN35CTaskComplexFollowNodeRouteShooting18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[43], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_e4,
+        "_ZN29CTaskComplexFollowPatrolRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[44], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_p4,
+        "_ZN29CTaskComplexFollowPatrolRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[44], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_s4,
+        "_ZN29CTaskComplexFollowPatrolRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[44], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_e5,
+        "_ZN30CTaskComplexFollowPedFootsteps18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[45], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_p5,
+        "_ZN30CTaskComplexFollowPedFootsteps18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[45], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_s5,
+        "_ZN30CTaskComplexFollowPedFootsteps18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[45], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_e6,
+        "_ZN28CTaskComplexFollowPointRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[46], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_p6,
+        "_ZN28CTaskComplexFollowPointRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[46], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_s6,
+        "_ZN28CTaskComplexFollowPointRoute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[46], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_e7,
         "_ZN24CTaskComplexGangFollower18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 40; i < 48; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[47], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_6,
-        "_ZN27CTaskComplexGangJoinRespond18CreateFirstSubTaskEP4CPed",
-        "_ZN25CTaskComplexGetOnBoatSeat18CreateFirstSubTaskEP4CPed",
-        "_ZN30CTaskComplexGetUpAndStandStill18CreateFirstSubTaskEP4CPed",
-        "_ZN26CTaskComplexGoPickUpEntity18CreateFirstSubTaskEP4CPed",
-        "_ZN25CTaskComplexGoToAttractor18CreateFirstSubTaskEP4CPed",
-        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed",
-        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_5_p7,
+        "_ZN24CTaskComplexGangFollower18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[47], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_5_s7,
+        "_ZN24CTaskComplexGangFollower18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[47], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_e0,
+        "_ZN27CTaskComplexGangJoinRespond18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[48], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_p0,
+        "_ZN27CTaskComplexGangJoinRespond18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[48], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_s0,
+        "_ZN27CTaskComplexGangJoinRespond18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[48], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_e1,
+        "_ZN25CTaskComplexGetOnBoatSeat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[49], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_p1,
+        "_ZN25CTaskComplexGetOnBoatSeat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[49], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_s1,
+        "_ZN25CTaskComplexGetOnBoatSeat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[49], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_e2,
+        "_ZN30CTaskComplexGetUpAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[50], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_p2,
+        "_ZN30CTaskComplexGetUpAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[50], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_s2,
+        "_ZN30CTaskComplexGetUpAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[50], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_e3,
+        "_ZN26CTaskComplexGoPickUpEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[51], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_p3,
+        "_ZN26CTaskComplexGoPickUpEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[51], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_s3,
+        "_ZN26CTaskComplexGoPickUpEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[51], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_e4,
+        "_ZN25CTaskComplexGoToAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[52], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_p4,
+        "_ZN25CTaskComplexGoToAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[52], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_s4,
+        "_ZN25CTaskComplexGoToAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[52], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_e5,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_p5,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_s5,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[53], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_e6,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_p6,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_s6,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[54], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_e7,
         "_ZN27CTaskComplexGoToPointAiming18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 48; i < 56; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[55], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_7,
-        "_ZN34CTaskComplexGoToPointAndStandStill18CreateFirstSubTaskEP4CPed",
-        "_ZN51CTaskComplexGoToPointAndStandStillAndAchieveHeading18CreateFirstSubTaskEP4CPed",
-        "_ZN39CTaskComplexGoToPointAndStandStillTimed18CreateFirstSubTaskEP4CPed",
-        "_ZN29CTaskComplexGoToPointAnyMeans18CreateFirstSubTaskEP4CPed",
-        "_ZN27CTaskComplexGotoDoorAndOpen18CreateFirstSubTaskEP4CPed",
-        "_ZN28CTaskComplexHitByGunResponse18CreateFirstSubTaskEP4CPed",
-        "_ZN25CTaskComplexHitPedWithCar18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_6_p7,
+        "_ZN27CTaskComplexGoToPointAiming18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[55], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_6_s7,
+        "_ZN27CTaskComplexGoToPointAiming18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[55], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_e0,
+        "_ZN34CTaskComplexGoToPointAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[56], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_p0,
+        "_ZN34CTaskComplexGoToPointAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[56], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_s0,
+        "_ZN34CTaskComplexGoToPointAndStandStill18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[56], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_e1,
+        "_ZN51CTaskComplexGoToPointAndStandStillAndAchieveHeading18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[57], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_p1,
+        "_ZN51CTaskComplexGoToPointAndStandStillAndAchieveHeading18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[57], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_s1,
+        "_ZN51CTaskComplexGoToPointAndStandStillAndAchieveHeading18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[57], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_e2,
+        "_ZN39CTaskComplexGoToPointAndStandStillTimed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[58], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_p2,
+        "_ZN39CTaskComplexGoToPointAndStandStillTimed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[58], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_s2,
+        "_ZN39CTaskComplexGoToPointAndStandStillTimed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[58], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_e3,
+        "_ZN29CTaskComplexGoToPointAnyMeans18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[59], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_p3,
+        "_ZN29CTaskComplexGoToPointAnyMeans18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[59], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_s3,
+        "_ZN29CTaskComplexGoToPointAnyMeans18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[59], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_e4,
+        "_ZN27CTaskComplexGotoDoorAndOpen18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[60], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_p4,
+        "_ZN27CTaskComplexGotoDoorAndOpen18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[60], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_s4,
+        "_ZN27CTaskComplexGotoDoorAndOpen18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[60], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_e5,
+        "_ZN28CTaskComplexHitByGunResponse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[61], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_p5,
+        "_ZN28CTaskComplexHitByGunResponse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[61], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_s5,
+        "_ZN28CTaskComplexHitByGunResponse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[61], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_e6,
+        "_ZN25CTaskComplexHitPedWithCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[62], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_p6,
+        "_ZN25CTaskComplexHitPedWithCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[62], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_s6,
+        "_ZN25CTaskComplexHitPedWithCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[62], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_e7,
         "_ZN23CTaskComplexHitResponse18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 56; i < 64; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[63], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_8,
-        "_ZN24CTaskComplexInAirAndLand18CreateFirstSubTaskEP4CPed",
-        "_ZN19CTaskComplexInWater18CreateFirstSubTaskEP4CPed",
-        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed",
-        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed",
-        "_ZN16CTaskComplexJump18CreateFirstSubTaskEP4CPed",
-        "_ZN26CTaskComplexKillAllThreats18CreateFirstSubTaskEP4CPed",
-        "_ZN24CTaskComplexKillCriminal18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_7_p7,
+        "_ZN23CTaskComplexHitResponse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[63], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_7_s7,
+        "_ZN23CTaskComplexHitResponse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[63], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_e0,
+        "_ZN24CTaskComplexInAirAndLand18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[64], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_p0,
+        "_ZN24CTaskComplexInAirAndLand18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[64], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_s0,
+        "_ZN24CTaskComplexInAirAndLand18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[64], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_e1,
+        "_ZN19CTaskComplexInWater18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[65], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_p1,
+        "_ZN19CTaskComplexInWater18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[65], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_s1,
+        "_ZN19CTaskComplexInWater18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[65], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_e2,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_p2,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_s2,
+        "_ZN30CTaskComplexInvestigateDeadPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_e3,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_p3,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_s3,
+        "_ZN34CTaskComplexInvestigateDisturbance18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[67], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_e4,
+        "_ZN16CTaskComplexJump18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[68], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_p4,
+        "_ZN16CTaskComplexJump18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[68], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_s4,
+        "_ZN16CTaskComplexJump18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[68], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_e5,
+        "_ZN26CTaskComplexKillAllThreats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[69], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_p5,
+        "_ZN26CTaskComplexKillAllThreats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[69], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_s5,
+        "_ZN26CTaskComplexKillAllThreats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[69], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_e6,
+        "_ZN24CTaskComplexKillCriminal18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[70], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_p6,
+        "_ZN24CTaskComplexKillCriminal18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[70], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_s6,
+        "_ZN24CTaskComplexKillCriminal18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[70], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_e7,
         "_ZN27CTaskComplexKillPedFromBoat18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 64; i < 72; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[71], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_9,
-        "_ZN30CTaskComplexKillPedGroupOnFoot18CreateFirstSubTaskEP4CPed",
-        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed",
-        "_ZN30CTaskComplexKillPedOnFootArmed18CreateFirstSubTaskEP4CPed",
-        "_ZN30CTaskComplexKillPedOnFootMelee18CreateFirstSubTaskEP4CPed",
-        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed",
-        "_ZN23CTaskComplexLeaveAnyCar18CreateFirstSubTaskEP4CPed",
-        "_ZN21CTaskComplexLeaveBoat18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_8_p7,
+        "_ZN27CTaskComplexKillPedFromBoat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[71], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_8_s7,
+        "_ZN27CTaskComplexKillPedFromBoat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[71], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_e0,
+        "_ZN30CTaskComplexKillPedGroupOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[72], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_p0,
+        "_ZN30CTaskComplexKillPedGroupOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[72], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_s0,
+        "_ZN30CTaskComplexKillPedGroupOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[72], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_e1,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_p1,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_s1,
+        "_ZN25CTaskComplexKillPedOnFoot18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_e2,
+        "_ZN30CTaskComplexKillPedOnFootArmed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[74], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_p2,
+        "_ZN30CTaskComplexKillPedOnFootArmed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[74], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_s2,
+        "_ZN30CTaskComplexKillPedOnFootArmed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[74], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_e3,
+        "_ZN30CTaskComplexKillPedOnFootMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[75], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_p3,
+        "_ZN30CTaskComplexKillPedOnFootMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[75], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_s3,
+        "_ZN30CTaskComplexKillPedOnFootMelee18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[75], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_e4,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_p4,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_s4,
+        "_ZN32CTaskComplexKillPedOnFootStealth18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[76], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_e5,
+        "_ZN23CTaskComplexLeaveAnyCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[77], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_p5,
+        "_ZN23CTaskComplexLeaveAnyCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[77], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_s5,
+        "_ZN23CTaskComplexLeaveAnyCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[77], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_e6,
+        "_ZN21CTaskComplexLeaveBoat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[78], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_p6,
+        "_ZN21CTaskComplexLeaveBoat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[78], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_s6,
+        "_ZN21CTaskComplexLeaveBoat18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[78], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_e7,
         "_ZN20CTaskComplexLeaveCar18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 72; i < 80; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[79], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_p7,
+        "_ZN20CTaskComplexLeaveCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[79], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_9_s7,
+        "_ZN20CTaskComplexLeaveCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[79], g, 2);
 }
 
 DT_TEST(tasks_wave9, tasks_w9_first_10,
@@ -1460,217 +3132,2468 @@ DT_TEST(tasks_wave9, tasks_w9_first_10,
         "_ZN32CTaskComplexMedicTreatInjuredPed18CreateFirstSubTaskEP4CPed",
         "_ZN27CTaskComplexMoveBackAndJump18CreateFirstSubTaskEP4CPed",
         "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeading18CreateFirstSubTaskEP4CPed",
-        "_ZN18CTaskComplexOnFire18CreateFirstSubTaskEP4CPed") {
+        "_ZN18CTaskComplexOnFire18CreateFirstSubTaskEP4CPed"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 80; i < 88; ++i) runEntry(c, kEntries[i], g);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_11,
-        "_ZN19CTaskComplexPartner18CreateFirstSubTaskEP4CPed",
-        "_ZN23CTaskComplexPartnerDeal18CreateFirstSubTaskEP4CPed",
-        "_ZN24CTaskComplexPartnerGreet18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexPassObject18CreateFirstSubTaskEP4CPed",
-        "_ZN30CTaskComplexPlayHandSignalAnim18CreateFirstSubTaskEP4CPed",
-        "_ZN25CTaskComplexPolicePursuit18CreateFirstSubTaskEP4CPed",
-        "_ZN26CTaskComplexPresentIDToCop18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_11_e0,
+        "_ZN19CTaskComplexPartner18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[88], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_p0,
+        "_ZN19CTaskComplexPartner18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[88], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_s0,
+        "_ZN19CTaskComplexPartner18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[88], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_e1,
+        "_ZN23CTaskComplexPartnerDeal18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[89], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_p1,
+        "_ZN23CTaskComplexPartnerDeal18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[89], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_s1,
+        "_ZN23CTaskComplexPartnerDeal18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[89], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_e2,
+        "_ZN24CTaskComplexPartnerGreet18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[90], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_p2,
+        "_ZN24CTaskComplexPartnerGreet18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[90], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_s2,
+        "_ZN24CTaskComplexPartnerGreet18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[90], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_e3,
+        "_ZN22CTaskComplexPassObject18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[91], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_p3,
+        "_ZN22CTaskComplexPassObject18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[91], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_s3,
+        "_ZN22CTaskComplexPassObject18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[91], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_e4,
+        "_ZN30CTaskComplexPlayHandSignalAnim18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[92], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_p4,
+        "_ZN30CTaskComplexPlayHandSignalAnim18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[92], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_s4,
+        "_ZN30CTaskComplexPlayHandSignalAnim18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[92], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_e5,
+        "_ZN25CTaskComplexPolicePursuit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[93], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_p5,
+        "_ZN25CTaskComplexPolicePursuit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[93], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_s5,
+        "_ZN25CTaskComplexPolicePursuit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[93], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_e6,
+        "_ZN26CTaskComplexPresentIDToCop18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[94], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_p6,
+        "_ZN26CTaskComplexPresentIDToCop18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[94], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_s6,
+        "_ZN26CTaskComplexPresentIDToCop18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[94], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_e7,
         "_ZN29CTaskComplexProstituteSolicit18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 88; i < 96; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[95], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_12,
-        "_ZN25CTaskComplexReactToAttack18CreateFirstSubTaskEP4CPed",
-        "_ZN29CTaskComplexReactToGunAimedAt18CreateFirstSubTaskEP4CPed",
-        "_ZN20CTaskComplexRoadRage18CreateFirstSubTaskEP4CPed",
-        "_ZN32CTaskComplexScreamInCarThenLeave18CreateFirstSubTaskEP4CPed",
-        "_ZN36CTaskComplexSeekCoverUntilTargetDead18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_11_p7,
+        "_ZN29CTaskComplexProstituteSolicit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[95], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_11_s7,
+        "_ZN29CTaskComplexProstituteSolicit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[95], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_e0,
+        "_ZN25CTaskComplexReactToAttack18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[96], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_p0,
+        "_ZN25CTaskComplexReactToAttack18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[96], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_s0,
+        "_ZN25CTaskComplexReactToAttack18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[96], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_e1,
+        "_ZN29CTaskComplexReactToGunAimedAt18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[97], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_p1,
+        "_ZN29CTaskComplexReactToGunAimedAt18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[97], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_s1,
+        "_ZN29CTaskComplexReactToGunAimedAt18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[97], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_e2,
+        "_ZN20CTaskComplexRoadRage18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[98], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_p2,
+        "_ZN20CTaskComplexRoadRage18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[98], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_s2,
+        "_ZN20CTaskComplexRoadRage18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[98], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_e3,
+        "_ZN32CTaskComplexScreamInCarThenLeave18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[99], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_p3,
+        "_ZN32CTaskComplexScreamInCarThenLeave18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[99], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_s3,
+        "_ZN32CTaskComplexScreamInCarThenLeave18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[99], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_e4,
+        "_ZN36CTaskComplexSeekCoverUntilTargetDead18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[100], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_p4,
+        "_ZN36CTaskComplexSeekCoverUntilTargetDead18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[100], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_s4,
+        "_ZN36CTaskComplexSeekCoverUntilTargetDead18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[100], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_e5,
+        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[101], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_p5,
+        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[101], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_s5,
+        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[101], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_e6,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[102], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_p6,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[102], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_s6,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[102], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_e7,
         "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 96; i < 104; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[103], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_13,
-        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE18CreateFirstSubTaskEP4CPed",
-        "_ZN28CTaskComplexSeekEntityAiming18CreateFirstSubTaskEP4CPed",
-        "_ZN30CTaskComplexSeekEntityAnyMeansI32CEntitySeekPosCalculatorXYOffsetE18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_12_p7,
+        "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[103], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_12_s7,
+        "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[103], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_e0,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[104], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_p0,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[104], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_s0,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[104], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_e1,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[105], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_p1,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[105], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_s1,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[105], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_e2,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[106], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_p2,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[106], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_s2,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[106], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_e3,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[107], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_p3,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[107], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_s3,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[107], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_e4,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[108], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_p4,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[108], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_s4,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[108], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_e5,
+        "_ZN28CTaskComplexSeekEntityAiming18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[109], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_p5,
+        "_ZN28CTaskComplexSeekEntityAiming18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[109], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_s5,
+        "_ZN28CTaskComplexSeekEntityAiming18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[109], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_e6,
+        "_ZN30CTaskComplexSeekEntityAnyMeansI32CEntitySeekPosCalculatorXYOffsetE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[110], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_p6,
+        "_ZN30CTaskComplexSeekEntityAnyMeansI32CEntitySeekPosCalculatorXYOffsetE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[110], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_s6,
+        "_ZN30CTaskComplexSeekEntityAnyMeansI32CEntitySeekPosCalculatorXYOffsetE18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[110], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_e7,
         "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 104; i < 112; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[111], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_14,
-        "_ZN23CTaskComplexSignalAtPed18CreateFirstSubTaskEP4CPed",
-        "_ZN38CTaskComplexSitDownThenIdleThenStandUp18CreateFirstSubTaskEP4CPed",
-        "_ZN27CTaskComplexSmartFleeEntity18CreateFirstSubTaskEP4CPed",
-        "_ZN26CTaskComplexSmartFleePoint18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexStareAtPed18CreateFirstSubTaskEP4CPed",
-        "_ZN20CTaskComplexStealCar18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexStuckInAir18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_13_p7,
+        "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[111], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_13_s7,
+        "_ZN24CTaskComplexShuffleSeats18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[111], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_e0,
+        "_ZN23CTaskComplexSignalAtPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[112], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_p0,
+        "_ZN23CTaskComplexSignalAtPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[112], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_s0,
+        "_ZN23CTaskComplexSignalAtPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[112], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_e1,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[113], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_p1,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[113], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_s1,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[113], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_e2,
+        "_ZN27CTaskComplexSmartFleeEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[114], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_p2,
+        "_ZN27CTaskComplexSmartFleeEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[114], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_s2,
+        "_ZN27CTaskComplexSmartFleeEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[114], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_e3,
+        "_ZN26CTaskComplexSmartFleePoint18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[115], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_p3,
+        "_ZN26CTaskComplexSmartFleePoint18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[115], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_s3,
+        "_ZN26CTaskComplexSmartFleePoint18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[115], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_e4,
+        "_ZN22CTaskComplexStareAtPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[116], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_p4,
+        "_ZN22CTaskComplexStareAtPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[116], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_s4,
+        "_ZN22CTaskComplexStareAtPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[116], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_e5,
+        "_ZN20CTaskComplexStealCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[117], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_p5,
+        "_ZN20CTaskComplexStealCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[117], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_s5,
+        "_ZN20CTaskComplexStealCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[117], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_e6,
+        "_ZN22CTaskComplexStuckInAir18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[118], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_p6,
+        "_ZN22CTaskComplexStuckInAir18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[118], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_s6,
+        "_ZN22CTaskComplexStuckInAir18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[118], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_e7,
         "_ZN20CTaskComplexSunbathe18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 112; i < 120; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[119], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_15,
-        "_ZN23CTaskComplexTrackEntity18CreateFirstSubTaskEP4CPed",
-        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed",
-        "_ZN35CTaskComplexTurnToFaceEntityOrCoord18CreateFirstSubTaskEP4CPed",
-        "_ZN24CTaskComplexUseAttractor18CreateFirstSubTaskEP4CPed",
-        "_ZN31CTaskComplexUseAttractorPartner18CreateFirstSubTaskEP4CPed",
-        "_ZN43CTaskComplexUseClosestFreeScriptedAttractor18CreateFirstSubTaskEP4CPed",
-        "_ZN21CTaskComplexUseEffect18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_14_p7,
+        "_ZN20CTaskComplexSunbathe18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[119], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_14_s7,
+        "_ZN20CTaskComplexSunbathe18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[119], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_e0,
+        "_ZN23CTaskComplexTrackEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[120], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_p0,
+        "_ZN23CTaskComplexTrackEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[120], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_s0,
+        "_ZN23CTaskComplexTrackEntity18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[120], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_e1,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_p1,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_s1,
+        "_ZN25CTaskComplexTreatAccident18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_e2,
+        "_ZN35CTaskComplexTurnToFaceEntityOrCoord18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[122], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_p2,
+        "_ZN35CTaskComplexTurnToFaceEntityOrCoord18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[122], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_s2,
+        "_ZN35CTaskComplexTurnToFaceEntityOrCoord18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[122], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_e3,
+        "_ZN24CTaskComplexUseAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[123], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_p3,
+        "_ZN24CTaskComplexUseAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[123], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_s3,
+        "_ZN24CTaskComplexUseAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[123], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_e4,
+        "_ZN31CTaskComplexUseAttractorPartner18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[124], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_p4,
+        "_ZN31CTaskComplexUseAttractorPartner18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[124], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_s4,
+        "_ZN31CTaskComplexUseAttractorPartner18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[124], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_e5,
+        "_ZN43CTaskComplexUseClosestFreeScriptedAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[125], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_p5,
+        "_ZN43CTaskComplexUseClosestFreeScriptedAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[125], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_s5,
+        "_ZN43CTaskComplexUseClosestFreeScriptedAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[125], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_e6,
+        "_ZN21CTaskComplexUseEffect18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[126], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_p6,
+        "_ZN21CTaskComplexUseEffect18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[126], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_s6,
+        "_ZN21CTaskComplexUseEffect18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[126], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_e7,
         "_ZN24CTaskComplexUseEntryExit18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 120; i < 128; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[127], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_16,
-        "_ZN22CTaskComplexUseGoggles18CreateFirstSubTaskEP4CPed",
-        "_ZN26CTaskComplexUseMobilePhone18CreateFirstSubTaskEP4CPed",
-        "_ZN30CTaskComplexUsePairedAttractor18CreateFirstSubTaskEP4CPed",
-        "_ZN32CTaskComplexUseScriptedAttractor18CreateFirstSubTaskEP4CPed",
-        "_ZN28CTaskComplexUseScriptedBrain18CreateFirstSubTaskEP4CPed",
-        "_ZN23CTaskComplexUseSequence18CreateFirstSubTaskEP4CPed",
-        "_ZN23CTaskComplexUseSwatRope18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_15_p7,
+        "_ZN24CTaskComplexUseEntryExit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[127], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_15_s7,
+        "_ZN24CTaskComplexUseEntryExit18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[127], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_e0,
+        "_ZN22CTaskComplexUseGoggles18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[128], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_p0,
+        "_ZN22CTaskComplexUseGoggles18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[128], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_s0,
+        "_ZN22CTaskComplexUseGoggles18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[128], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_e1,
+        "_ZN26CTaskComplexUseMobilePhone18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[129], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_p1,
+        "_ZN26CTaskComplexUseMobilePhone18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[129], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_s1,
+        "_ZN26CTaskComplexUseMobilePhone18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[129], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_e2,
+        "_ZN30CTaskComplexUsePairedAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[130], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_p2,
+        "_ZN30CTaskComplexUsePairedAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[130], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_s2,
+        "_ZN30CTaskComplexUsePairedAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[130], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_e3,
+        "_ZN32CTaskComplexUseScriptedAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[131], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_p3,
+        "_ZN32CTaskComplexUseScriptedAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[131], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_s3,
+        "_ZN32CTaskComplexUseScriptedAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[131], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_e4,
+        "_ZN28CTaskComplexUseScriptedBrain18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[132], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_p4,
+        "_ZN28CTaskComplexUseScriptedBrain18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[132], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_s4,
+        "_ZN28CTaskComplexUseScriptedBrain18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[132], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_e5,
+        "_ZN23CTaskComplexUseSequence18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[133], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_p5,
+        "_ZN23CTaskComplexUseSequence18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[133], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_s5,
+        "_ZN23CTaskComplexUseSequence18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[133], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_e6,
+        "_ZN23CTaskComplexUseSwatRope18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[134], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_p6,
+        "_ZN23CTaskComplexUseSwatRope18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[134], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_s6,
+        "_ZN23CTaskComplexUseSwatRope18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[134], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_e7,
         "_ZN26CTaskComplexUseWaterCannon18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 128; i < 136; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[135], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_17,
-        "_ZN27CTaskComplexWaitAtAttractor18CreateFirstSubTaskEP4CPed",
-        "_ZN25CTaskComplexWaitForBackup18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexWaitForBus18CreateFirstSubTaskEP4CPed",
-        "_ZN29CTaskComplexWaitForDryWeather18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskComplexWaitForPed18CreateFirstSubTaskEP4CPed",
-        "_ZN28CTaskComplexWalkAlongsidePed18CreateFirstSubTaskEP4CPed",
-        "_ZN36CTaskComplexWalkRoundBuildingAttempt18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_16_p7,
+        "_ZN26CTaskComplexUseWaterCannon18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[135], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_16_s7,
+        "_ZN26CTaskComplexUseWaterCannon18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[135], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_e0,
+        "_ZN27CTaskComplexWaitAtAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[136], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_p0,
+        "_ZN27CTaskComplexWaitAtAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[136], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_s0,
+        "_ZN27CTaskComplexWaitAtAttractor18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[136], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_e1,
+        "_ZN25CTaskComplexWaitForBackup18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[137], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_p1,
+        "_ZN25CTaskComplexWaitForBackup18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[137], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_s1,
+        "_ZN25CTaskComplexWaitForBackup18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[137], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_e2,
+        "_ZN22CTaskComplexWaitForBus18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[138], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_p2,
+        "_ZN22CTaskComplexWaitForBus18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[138], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_s2,
+        "_ZN22CTaskComplexWaitForBus18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[138], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_e3,
+        "_ZN29CTaskComplexWaitForDryWeather18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[139], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_p3,
+        "_ZN29CTaskComplexWaitForDryWeather18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[139], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_s3,
+        "_ZN29CTaskComplexWaitForDryWeather18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[139], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_e4,
+        "_ZN22CTaskComplexWaitForPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[140], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_p4,
+        "_ZN22CTaskComplexWaitForPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[140], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_s4,
+        "_ZN22CTaskComplexWaitForPed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[140], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_e5,
+        "_ZN28CTaskComplexWalkAlongsidePed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[141], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_p5,
+        "_ZN28CTaskComplexWalkAlongsidePed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[141], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_s5,
+        "_ZN28CTaskComplexWalkAlongsidePed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[141], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_e6,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[142], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_p6,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[142], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_s6,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[142], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_e7,
         "_ZN24CTaskComplexWalkRoundCar18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 136; i < 144; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[143], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_18,
-        "_ZN25CTaskComplexWalkRoundFire18CreateFirstSubTaskEP4CPed",
-        "_ZN27CTaskComplexWalkRoundObject18CreateFirstSubTaskEP4CPed",
-        "_ZN18CTaskComplexWander18CreateFirstSubTaskEP4CPed",
-        "_ZN21CTaskComplexWanderCop18CreateFirstSubTaskEP4CPed",
-        "_ZN28CTaskComplexWanderProstitute18CreateFirstSubTaskEP4CPed",
-        "_ZN18CTaskGangHasslePed18CreateFirstSubTaskEP4CPed",
-        "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_17_p7,
+        "_ZN24CTaskComplexWalkRoundCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[143], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_17_s7,
+        "_ZN24CTaskComplexWalkRoundCar18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[143], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_e0,
+        "_ZN25CTaskComplexWalkRoundFire18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[144], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_p0,
+        "_ZN25CTaskComplexWalkRoundFire18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[144], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_s0,
+        "_ZN25CTaskComplexWalkRoundFire18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[144], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_e1,
+        "_ZN27CTaskComplexWalkRoundObject18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[145], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_p1,
+        "_ZN27CTaskComplexWalkRoundObject18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[145], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_s1,
+        "_ZN27CTaskComplexWalkRoundObject18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[145], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_e2,
+        "_ZN18CTaskComplexWander18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[146], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_p2,
+        "_ZN18CTaskComplexWander18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[146], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_s2,
+        "_ZN18CTaskComplexWander18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[146], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_e3,
+        "_ZN21CTaskComplexWanderCop18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[147], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_p3,
+        "_ZN21CTaskComplexWanderCop18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[147], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_s3,
+        "_ZN21CTaskComplexWanderCop18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[147], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_e4,
+        "_ZN28CTaskComplexWanderProstitute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[148], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_p4,
+        "_ZN28CTaskComplexWanderProstitute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[148], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_s4,
+        "_ZN28CTaskComplexWanderProstitute18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[148], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_e5,
+        "_ZN18CTaskGangHasslePed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[149], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_p5,
+        "_ZN18CTaskGangHasslePed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[149], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_s5,
+        "_ZN18CTaskGangHasslePed18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[149], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_e6,
+        "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[150], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_p6,
+        "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[150], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_s6,
+        "_ZN22CTaskGangHassleVehicle18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[150], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_e7,
         "_ZN23CTaskGoToVehicleAndLean18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 144; i < 152; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[151], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_first_19,
-        "_ZN22CTaskInteriorBeInHouse18CreateFirstSubTaskEP4CPed",
-        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed",
-        "_ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed",
-        "_ZN23CTaskInteriorShopKeeper18CreateFirstSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_18_p7,
+        "_ZN23CTaskGoToVehicleAndLean18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[151], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_18_s7,
+        "_ZN23CTaskGoToVehicleAndLean18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[151], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_e0,
+        "_ZN22CTaskInteriorBeInHouse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[152], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_p0,
+        "_ZN22CTaskInteriorBeInHouse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[152], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_s0,
+        "_ZN22CTaskInteriorBeInHouse18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[152], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_e1,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_p1,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_s1,
+        "_ZN23CTaskInteriorBeInOffice18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[153], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_e2,
+        "_ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[154], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_p2,
+        "_ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[154], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_s2,
+        "_ZN21CTaskInteriorGoToInfo18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[154], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_e3,
+        "_ZN23CTaskInteriorShopKeeper18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[155], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_p3,
+        "_ZN23CTaskInteriorShopKeeper18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[155], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_s3,
+        "_ZN23CTaskInteriorShopKeeper18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[155], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_e4,
         "_ZN20CTaskInteriorUseInfo18CreateFirstSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 152; i < 157; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[156], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_0,
-        "_ZN21CTaskComplexArrestPed17CreateNextSubTaskEP4CPed",
-        "_ZN23CTaskComplexAvoidEntity17CreateNextSubTaskEP4CPed",
-        "_ZN39CTaskComplexAvoidOtherPedWhileWandering17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskComplexBeInCouple17CreateNextSubTaskEP4CPed",
-        "_ZN21CTaskComplexBeInGroup17CreateNextSubTaskEP4CPed",
-        "_ZN19CTaskComplexBeStill17CreateNextSubTaskEP4CPed",
-        "_ZN20CTaskComplexCarDrive17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_first_19_p4,
+        "_ZN20CTaskInteriorUseInfo18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[156], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_first_19_s4,
+        "_ZN20CTaskInteriorUseInfo18CreateFirstSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[156], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_e0,
+        "_ZN21CTaskComplexArrestPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[157], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_p0,
+        "_ZN21CTaskComplexArrestPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[157], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_s0,
+        "_ZN21CTaskComplexArrestPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[157], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_e1,
+        "_ZN23CTaskComplexAvoidEntity17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[158], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_p1,
+        "_ZN23CTaskComplexAvoidEntity17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[158], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_s1,
+        "_ZN23CTaskComplexAvoidEntity17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[158], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_e2,
+        "_ZN39CTaskComplexAvoidOtherPedWhileWandering17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[159], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_p2,
+        "_ZN39CTaskComplexAvoidOtherPedWhileWandering17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[159], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_s2,
+        "_ZN39CTaskComplexAvoidOtherPedWhileWandering17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[159], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_e3,
+        "_ZN22CTaskComplexBeInCouple17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[160], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_p3,
+        "_ZN22CTaskComplexBeInCouple17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[160], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_s3,
+        "_ZN22CTaskComplexBeInCouple17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[160], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_e4,
+        "_ZN21CTaskComplexBeInGroup17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[161], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_p4,
+        "_ZN21CTaskComplexBeInGroup17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[161], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_s4,
+        "_ZN21CTaskComplexBeInGroup17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[161], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_e5,
+        "_ZN19CTaskComplexBeStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[162], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_p5,
+        "_ZN19CTaskComplexBeStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[162], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_s5,
+        "_ZN19CTaskComplexBeStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[162], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_e6,
+        "_ZN20CTaskComplexCarDrive17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[163], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_p6,
+        "_ZN20CTaskComplexCarDrive17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[163], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_s6,
+        "_ZN20CTaskComplexCarDrive17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[163], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_e7,
         "_ZN31CTaskComplexCarSlowBeDraggedOut17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 157; i < 165; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[164], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_1,
-        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp17CreateNextSubTaskEP4CPed",
-        "_ZN20CTaskComplexCopInCar17CreateNextSubTaskEP4CPed",
-        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeading17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskComplexDestroyCar17CreateNextSubTaskEP4CPed",
-        "_ZN27CTaskComplexDestroyCarArmed17CreateNextSubTaskEP4CPed",
-        "_ZN27CTaskComplexDestroyCarMelee17CreateNextSubTaskEP4CPed",
-        "_ZN15CTaskComplexDie17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_0_p7,
+        "_ZN31CTaskComplexCarSlowBeDraggedOut17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[164], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_0_s7,
+        "_ZN31CTaskComplexCarSlowBeDraggedOut17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[164], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_e0,
+        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[165], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_p0,
+        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[165], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_s0,
+        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[165], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_e1,
+        "_ZN20CTaskComplexCopInCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[166], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_p1,
+        "_ZN20CTaskComplexCopInCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[166], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_s1,
+        "_ZN20CTaskComplexCopInCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[166], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_e2,
+        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeading17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[167], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_p2,
+        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeading17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[167], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_s2,
+        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeading17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[167], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_e3,
+        "_ZN22CTaskComplexDestroyCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[168], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_p3,
+        "_ZN22CTaskComplexDestroyCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[168], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_s3,
+        "_ZN22CTaskComplexDestroyCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[168], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_e4,
+        "_ZN27CTaskComplexDestroyCarArmed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[169], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_p4,
+        "_ZN27CTaskComplexDestroyCarArmed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[169], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_s4,
+        "_ZN27CTaskComplexDestroyCarArmed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[169], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_e5,
+        "_ZN27CTaskComplexDestroyCarMelee17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[170], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_p5,
+        "_ZN27CTaskComplexDestroyCarMelee17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[170], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_s5,
+        "_ZN27CTaskComplexDestroyCarMelee17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[170], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_e6,
+        "_ZN15CTaskComplexDie17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[171], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_p6,
+        "_ZN15CTaskComplexDie17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[171], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_s6,
+        "_ZN15CTaskComplexDie17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[171], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_e7,
         "_ZN20CTaskComplexDieInCar17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 165; i < 173; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[172], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_2,
-        "_ZN42CTaskComplexDiveFromAttachedEntityAndGetUp17CreateNextSubTaskEP4CPed",
-        "_ZN26CTaskComplexDriveFireTruck17CreateNextSubTaskEP4CPed",
-        "_ZN27CTaskComplexDrivePointRoute17CreateNextSubTaskEP4CPed",
-        "_ZN29CTaskComplexEnterBoatAsDriver17CreateNextSubTaskEP4CPed",
-        "_ZN20CTaskComplexEnterCar17CreateNextSubTaskEP4CPed",
-        "_ZN35CTaskComplexEnterCarAsPassengerWait17CreateNextSubTaskEP4CPed",
-        "_ZN24CTaskComplexEvasiveCower17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_1_p7,
+        "_ZN20CTaskComplexDieInCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[172], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_1_s7,
+        "_ZN20CTaskComplexDieInCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[172], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_e0,
+        "_ZN42CTaskComplexDiveFromAttachedEntityAndGetUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[173], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_p0,
+        "_ZN42CTaskComplexDiveFromAttachedEntityAndGetUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[173], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_s0,
+        "_ZN42CTaskComplexDiveFromAttachedEntityAndGetUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[173], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_e1,
+        "_ZN26CTaskComplexDriveFireTruck17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[174], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_p1,
+        "_ZN26CTaskComplexDriveFireTruck17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[174], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_s1,
+        "_ZN26CTaskComplexDriveFireTruck17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[174], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_e2,
+        "_ZN27CTaskComplexDrivePointRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[175], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_p2,
+        "_ZN27CTaskComplexDrivePointRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[175], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_s2,
+        "_ZN27CTaskComplexDrivePointRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[175], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_e3,
+        "_ZN29CTaskComplexEnterBoatAsDriver17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[176], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_p3,
+        "_ZN29CTaskComplexEnterBoatAsDriver17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[176], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_s3,
+        "_ZN29CTaskComplexEnterBoatAsDriver17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[176], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_e4,
+        "_ZN20CTaskComplexEnterCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[177], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_p4,
+        "_ZN20CTaskComplexEnterCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[177], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_s4,
+        "_ZN20CTaskComplexEnterCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[177], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_e5,
+        "_ZN35CTaskComplexEnterCarAsPassengerWait17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[178], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_p5,
+        "_ZN35CTaskComplexEnterCarAsPassengerWait17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[178], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_s5,
+        "_ZN35CTaskComplexEnterCarAsPassengerWait17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[178], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_e6,
+        "_ZN24CTaskComplexEvasiveCower17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[179], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_p6,
+        "_ZN24CTaskComplexEvasiveCower17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[179], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_s6,
+        "_ZN24CTaskComplexEvasiveCower17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[179], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_e7,
         "_ZN31CTaskComplexEvasiveDiveAndGetUp17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 173; i < 181; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[180], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_3,
-        "_ZN23CTaskComplexEvasiveStep17CreateNextSubTaskEP4CPed",
-        "_ZN32CTaskComplexExtinguishFireOnFoot17CreateNextSubTaskEP4CPed",
-        "_ZN27CTaskComplexExtinguishFires17CreateNextSubTaskEP4CPed",
-        "_ZN18CTaskComplexFacial17CreateNextSubTaskEP4CPed",
-        "_ZN24CTaskComplexFallAndGetUp17CreateNextSubTaskEP4CPed",
-        "_ZN23CTaskComplexFallToDeath17CreateNextSubTaskEP4CPed",
-        "_ZN24CTaskComplexFleeAnyMeans17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_2_p7,
+        "_ZN31CTaskComplexEvasiveDiveAndGetUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[180], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_2_s7,
+        "_ZN31CTaskComplexEvasiveDiveAndGetUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[180], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_e0,
+        "_ZN23CTaskComplexEvasiveStep17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[181], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_p0,
+        "_ZN23CTaskComplexEvasiveStep17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[181], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_s0,
+        "_ZN23CTaskComplexEvasiveStep17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[181], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_e1,
+        "_ZN32CTaskComplexExtinguishFireOnFoot17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[182], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_p1,
+        "_ZN32CTaskComplexExtinguishFireOnFoot17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[182], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_s1,
+        "_ZN32CTaskComplexExtinguishFireOnFoot17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[182], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_e2,
+        "_ZN27CTaskComplexExtinguishFires17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[183], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_p2,
+        "_ZN27CTaskComplexExtinguishFires17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[183], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_s2,
+        "_ZN27CTaskComplexExtinguishFires17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[183], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_e3,
+        "_ZN18CTaskComplexFacial17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[184], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_p3,
+        "_ZN18CTaskComplexFacial17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[184], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_s3,
+        "_ZN18CTaskComplexFacial17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[184], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_e4,
+        "_ZN24CTaskComplexFallAndGetUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[185], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_p4,
+        "_ZN24CTaskComplexFallAndGetUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[185], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_s4,
+        "_ZN24CTaskComplexFallAndGetUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[185], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_e5,
+        "_ZN23CTaskComplexFallToDeath17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[186], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_p5,
+        "_ZN23CTaskComplexFallToDeath17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[186], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_s5,
+        "_ZN23CTaskComplexFallToDeath17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[186], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_e6,
+        "_ZN24CTaskComplexFleeAnyMeans17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[187], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_p6,
+        "_ZN24CTaskComplexFleeAnyMeans17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[187], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_s6,
+        "_ZN24CTaskComplexFleeAnyMeans17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[187], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_e7,
         "_ZN21CTaskComplexFleePoint17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 181; i < 189; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[188], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_4,
-        "_ZN24CTaskComplexFleeShooting17CreateNextSubTaskEP4CPed",
-        "_ZN32CTaskComplexFollowLeaderAnyMeans17CreateNextSubTaskEP4CPed",
-        "_ZN35CTaskComplexFollowLeaderInFormation17CreateNextSubTaskEP4CPed",
-        "_ZN27CTaskComplexFollowNodeRoute17CreateNextSubTaskEP4CPed",
-        "_ZN35CTaskComplexFollowNodeRouteShooting17CreateNextSubTaskEP4CPed",
-        "_ZN29CTaskComplexFollowPatrolRoute17CreateNextSubTaskEP4CPed",
-        "_ZN30CTaskComplexFollowPedFootsteps17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_3_p7,
+        "_ZN21CTaskComplexFleePoint17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[188], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_3_s7,
+        "_ZN21CTaskComplexFleePoint17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[188], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_e0,
+        "_ZN24CTaskComplexFleeShooting17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[189], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_p0,
+        "_ZN24CTaskComplexFleeShooting17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[189], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_s0,
+        "_ZN24CTaskComplexFleeShooting17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[189], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_e1,
+        "_ZN32CTaskComplexFollowLeaderAnyMeans17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[190], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_p1,
+        "_ZN32CTaskComplexFollowLeaderAnyMeans17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[190], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_s1,
+        "_ZN32CTaskComplexFollowLeaderAnyMeans17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[190], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_e2,
+        "_ZN35CTaskComplexFollowLeaderInFormation17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[191], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_p2,
+        "_ZN35CTaskComplexFollowLeaderInFormation17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[191], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_s2,
+        "_ZN35CTaskComplexFollowLeaderInFormation17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[191], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_e3,
+        "_ZN27CTaskComplexFollowNodeRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[192], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_p3,
+        "_ZN27CTaskComplexFollowNodeRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[192], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_s3,
+        "_ZN27CTaskComplexFollowNodeRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[192], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_e4,
+        "_ZN35CTaskComplexFollowNodeRouteShooting17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[193], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_p4,
+        "_ZN35CTaskComplexFollowNodeRouteShooting17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[193], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_s4,
+        "_ZN35CTaskComplexFollowNodeRouteShooting17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[193], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_e5,
+        "_ZN29CTaskComplexFollowPatrolRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[194], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_p5,
+        "_ZN29CTaskComplexFollowPatrolRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[194], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_s5,
+        "_ZN29CTaskComplexFollowPatrolRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[194], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_e6,
+        "_ZN30CTaskComplexFollowPedFootsteps17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[195], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_p6,
+        "_ZN30CTaskComplexFollowPedFootsteps17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[195], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_s6,
+        "_ZN30CTaskComplexFollowPedFootsteps17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[195], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_e7,
         "_ZN28CTaskComplexFollowPointRoute17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 189; i < 197; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[196], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_5,
-        "_ZN24CTaskComplexGangFollower17CreateNextSubTaskEP4CPed",
-        "_ZN27CTaskComplexGangJoinRespond17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskComplexGangLeader17CreateNextSubTaskEP4CPed",
-        "_ZN30CTaskComplexGetUpAndStandStill17CreateNextSubTaskEP4CPed",
-        "_ZN26CTaskComplexGoPickUpEntity17CreateNextSubTaskEP4CPed",
-        "_ZN25CTaskComplexGoToAttractor17CreateNextSubTaskEP4CPed",
-        "_ZN36CTaskComplexGoToCarDoorAndStandStill17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_4_p7,
+        "_ZN28CTaskComplexFollowPointRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[196], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_4_s7,
+        "_ZN28CTaskComplexFollowPointRoute17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[196], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_e0,
+        "_ZN24CTaskComplexGangFollower17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[197], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_p0,
+        "_ZN24CTaskComplexGangFollower17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[197], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_s0,
+        "_ZN24CTaskComplexGangFollower17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[197], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_e1,
+        "_ZN27CTaskComplexGangJoinRespond17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[198], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_p1,
+        "_ZN27CTaskComplexGangJoinRespond17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[198], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_s1,
+        "_ZN27CTaskComplexGangJoinRespond17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[198], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_e2,
+        "_ZN22CTaskComplexGangLeader17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[199], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_p2,
+        "_ZN22CTaskComplexGangLeader17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[199], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_s2,
+        "_ZN22CTaskComplexGangLeader17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[199], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_e3,
+        "_ZN30CTaskComplexGetUpAndStandStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[200], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_p3,
+        "_ZN30CTaskComplexGetUpAndStandStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[200], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_s3,
+        "_ZN30CTaskComplexGetUpAndStandStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[200], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_e4,
+        "_ZN26CTaskComplexGoPickUpEntity17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[201], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_p4,
+        "_ZN26CTaskComplexGoPickUpEntity17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[201], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_s4,
+        "_ZN26CTaskComplexGoPickUpEntity17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[201], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_e5,
+        "_ZN25CTaskComplexGoToAttractor17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[202], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_p5,
+        "_ZN25CTaskComplexGoToAttractor17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[202], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_s5,
+        "_ZN25CTaskComplexGoToAttractor17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[202], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_e6,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[203], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_p6,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[203], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_s6,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[203], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_e7,
         "_ZN34CTaskComplexGoToPointAndStandStill17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 197; i < 205; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[204], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_p7,
+        "_ZN34CTaskComplexGoToPointAndStandStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[204], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_5_s7,
+        "_ZN34CTaskComplexGoToPointAndStandStill17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[204], g, 2);
 }
 
 DT_TEST(tasks_wave9, tasks_w9_next_6,
@@ -1681,7 +5604,8 @@ DT_TEST(tasks_wave9, tasks_w9_next_6,
         "_ZN24CTaskComplexInAirAndLand17CreateNextSubTaskEP4CPed",
         "_ZN19CTaskComplexInWater17CreateNextSubTaskEP4CPed",
         "_ZN30CTaskComplexInvestigateDeadPed17CreateNextSubTaskEP4CPed",
-        "_ZN34CTaskComplexInvestigateDisturbance17CreateNextSubTaskEP4CPed") {
+        "_ZN34CTaskComplexInvestigateDisturbance17CreateNextSubTaskEP4CPed"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 205; i < 213; ++i) runEntry(c, kEntries[i], g);
@@ -1695,66 +5619,683 @@ DT_TEST(tasks_wave9, tasks_w9_next_7,
         "_ZN30CTaskComplexKillPedGroupOnFoot17CreateNextSubTaskEP4CPed",
         "_ZN25CTaskComplexKillPedOnFoot17CreateNextSubTaskEP4CPed",
         "_ZN30CTaskComplexKillPedOnFootArmed17CreateNextSubTaskEP4CPed",
-        "_ZN30CTaskComplexKillPedOnFootMelee17CreateNextSubTaskEP4CPed") {
+        "_ZN30CTaskComplexKillPedOnFootMelee17CreateNextSubTaskEP4CPed"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 213; i < 221; ++i) runEntry(c, kEntries[i], g);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_8,
-        "_ZN32CTaskComplexKillPedOnFootStealth17CreateNextSubTaskEP4CPed",
-        "_ZN20CTaskComplexLeaveCar17CreateNextSubTaskEP4CPed",
-        "_ZN27CTaskComplexLeaveCarAndFlee17CreateNextSubTaskEP4CPed",
-        "_ZN29CTaskComplexLeaveCarAndWander17CreateNextSubTaskEP4CPed",
-        "_ZN35CTaskComplexLeaveCarAsPassengerWait17CreateNextSubTaskEP4CPed",
-        "_ZN32CTaskComplexMedicTreatInjuredPed17CreateNextSubTaskEP4CPed",
-        "_ZN27CTaskComplexMoveBackAndJump17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_8_e0,
+        "_ZN32CTaskComplexKillPedOnFootStealth17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[221], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_p0,
+        "_ZN32CTaskComplexKillPedOnFootStealth17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[221], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_s0,
+        "_ZN32CTaskComplexKillPedOnFootStealth17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[221], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_e1,
+        "_ZN20CTaskComplexLeaveCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[222], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_p1,
+        "_ZN20CTaskComplexLeaveCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[222], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_s1,
+        "_ZN20CTaskComplexLeaveCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[222], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_e2,
+        "_ZN27CTaskComplexLeaveCarAndFlee17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[223], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_p2,
+        "_ZN27CTaskComplexLeaveCarAndFlee17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[223], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_s2,
+        "_ZN27CTaskComplexLeaveCarAndFlee17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[223], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_e3,
+        "_ZN29CTaskComplexLeaveCarAndWander17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[224], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_p3,
+        "_ZN29CTaskComplexLeaveCarAndWander17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[224], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_s3,
+        "_ZN29CTaskComplexLeaveCarAndWander17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[224], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_e4,
+        "_ZN35CTaskComplexLeaveCarAsPassengerWait17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[225], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_p4,
+        "_ZN35CTaskComplexLeaveCarAsPassengerWait17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[225], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_s4,
+        "_ZN35CTaskComplexLeaveCarAsPassengerWait17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[225], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_e5,
+        "_ZN32CTaskComplexMedicTreatInjuredPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[226], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_p5,
+        "_ZN32CTaskComplexMedicTreatInjuredPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[226], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_s5,
+        "_ZN32CTaskComplexMedicTreatInjuredPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[226], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_e6,
+        "_ZN27CTaskComplexMoveBackAndJump17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[227], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_p6,
+        "_ZN27CTaskComplexMoveBackAndJump17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[227], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_s6,
+        "_ZN27CTaskComplexMoveBackAndJump17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[227], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_e7,
         "_ZN32CTaskComplexObserveTrafficLights17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 221; i < 229; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[228], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_9,
-        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeading17CreateNextSubTaskEP4CPed",
-        "_ZN19CTaskComplexPartner17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskComplexPassObject17CreateNextSubTaskEP4CPed",
-        "_ZN26CTaskComplexPresentIDToCop17CreateNextSubTaskEP4CPed",
-        "_ZN29CTaskComplexProstituteSolicit17CreateNextSubTaskEP4CPed",
-        "_ZN29CTaskComplexReactToGunAimedAt17CreateNextSubTaskEP4CPed",
-        "_ZN20CTaskComplexRoadRage17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_8_p7,
+        "_ZN32CTaskComplexObserveTrafficLights17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[228], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_8_s7,
+        "_ZN32CTaskComplexObserveTrafficLights17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[228], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_e0,
+        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeading17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[229], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_p0,
+        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeading17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[229], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_s0,
+        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeading17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[229], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_e1,
+        "_ZN19CTaskComplexPartner17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[230], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_p1,
+        "_ZN19CTaskComplexPartner17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[230], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_s1,
+        "_ZN19CTaskComplexPartner17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[230], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_e2,
+        "_ZN22CTaskComplexPassObject17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[231], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_p2,
+        "_ZN22CTaskComplexPassObject17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[231], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_s2,
+        "_ZN22CTaskComplexPassObject17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[231], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_e3,
+        "_ZN26CTaskComplexPresentIDToCop17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[232], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_p3,
+        "_ZN26CTaskComplexPresentIDToCop17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[232], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_s3,
+        "_ZN26CTaskComplexPresentIDToCop17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[232], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_e4,
+        "_ZN29CTaskComplexProstituteSolicit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[233], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_p4,
+        "_ZN29CTaskComplexProstituteSolicit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[233], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_s4,
+        "_ZN29CTaskComplexProstituteSolicit17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[233], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_e5,
+        "_ZN29CTaskComplexReactToGunAimedAt17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[234], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_p5,
+        "_ZN29CTaskComplexReactToGunAimedAt17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[234], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_s5,
+        "_ZN29CTaskComplexReactToGunAimedAt17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[234], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_e6,
+        "_ZN20CTaskComplexRoadRage17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[235], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_p6,
+        "_ZN20CTaskComplexRoadRage17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[235], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_s6,
+        "_ZN20CTaskComplexRoadRage17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[235], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_e7,
         "_ZN32CTaskComplexScreamInCarThenLeave17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 229; i < 237; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[236], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_10,
-        "_ZN36CTaskComplexSeekCoverUntilTargetDead17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_9_p7,
+        "_ZN32CTaskComplexScreamInCarThenLeave17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[236], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_9_s7,
+        "_ZN32CTaskComplexScreamInCarThenLeave17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[236], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_e0,
+        "_ZN36CTaskComplexSeekCoverUntilTargetDead17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[237], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_p0,
+        "_ZN36CTaskComplexSeekCoverUntilTargetDead17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[237], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_s0,
+        "_ZN36CTaskComplexSeekCoverUntilTargetDead17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[237], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_e1,
+        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[238], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_p1,
+        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[238], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_s1,
+        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[238], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_e2,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[239], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_p2,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[239], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_s2,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[239], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_e3,
+        "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[240], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_p3,
+        "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[240], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_s3,
+        "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[240], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_e4,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[241], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_p4,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[241], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_s4,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[241], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_e5,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[242], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_p5,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[242], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_s5,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[242], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_e6,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[243], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_p6,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[243], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_s6,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[243], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_e7,
         "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 237; i < 245; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[244], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_11,
-        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE17CreateNextSubTaskEP4CPed",
-        "_ZN28CTaskComplexSeekEntityAiming17CreateNextSubTaskEP4CPed",
-        "_ZN24CTaskComplexShuffleSeats17CreateNextSubTaskEP4CPed",
-        "_ZN23CTaskComplexSignalAtPed17CreateNextSubTaskEP4CPed",
-        "_ZN38CTaskComplexSitDownThenIdleThenStandUp17CreateNextSubTaskEP4CPed",
-        "_ZN27CTaskComplexSmartFleeEntity17CreateNextSubTaskEP4CPed",
-        "_ZN26CTaskComplexSmartFleePoint17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_10_p7,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[244], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_10_s7,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[244], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_e0,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[245], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_p0,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[245], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_s0,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[245], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_e1,
+        "_ZN28CTaskComplexSeekEntityAiming17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[246], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_p1,
+        "_ZN28CTaskComplexSeekEntityAiming17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[246], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_s1,
+        "_ZN28CTaskComplexSeekEntityAiming17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[246], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_e2,
+        "_ZN24CTaskComplexShuffleSeats17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[247], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_p2,
+        "_ZN24CTaskComplexShuffleSeats17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[247], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_s2,
+        "_ZN24CTaskComplexShuffleSeats17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[247], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_e3,
+        "_ZN23CTaskComplexSignalAtPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[248], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_p3,
+        "_ZN23CTaskComplexSignalAtPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[248], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_s3,
+        "_ZN23CTaskComplexSignalAtPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[248], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_e4,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[249], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_p4,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[249], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_s4,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[249], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_e5,
+        "_ZN27CTaskComplexSmartFleeEntity17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[250], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_p5,
+        "_ZN27CTaskComplexSmartFleeEntity17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[250], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_s5,
+        "_ZN27CTaskComplexSmartFleeEntity17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[250], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_e6,
+        "_ZN26CTaskComplexSmartFleePoint17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[251], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_p6,
+        "_ZN26CTaskComplexSmartFleePoint17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[251], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_s6,
+        "_ZN26CTaskComplexSmartFleePoint17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[251], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_e7,
         "_ZN22CTaskComplexStareAtPed17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 245; i < 253; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[252], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_p7,
+        "_ZN22CTaskComplexStareAtPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[252], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_11_s7,
+        "_ZN22CTaskComplexStareAtPed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[252], g, 2);
 }
 
 DT_TEST(tasks_wave9, tasks_w9_next_12,
@@ -1765,121 +6306,1334 @@ DT_TEST(tasks_wave9, tasks_w9_next_12,
         "_ZN25CTaskComplexTreatAccident17CreateNextSubTaskEP4CPed",
         "_ZN24CTaskComplexUseAttractor17CreateNextSubTaskEP4CPed",
         "_ZN21CTaskComplexUseEffect17CreateNextSubTaskEP4CPed",
-        "_ZN24CTaskComplexUseEntryExit17CreateNextSubTaskEP4CPed") {
+        "_ZN24CTaskComplexUseEntryExit17CreateNextSubTaskEP4CPed"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 253; i < 261; ++i) runEntry(c, kEntries[i], g);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_13,
-        "_ZN22CTaskComplexUseGoggles17CreateNextSubTaskEP4CPed",
-        "_ZN26CTaskComplexUseMobilePhone17CreateNextSubTaskEP4CPed",
-        "_ZN30CTaskComplexUsePairedAttractor17CreateNextSubTaskEP4CPed",
-        "_ZN28CTaskComplexUseScriptedBrain17CreateNextSubTaskEP4CPed",
-        "_ZN23CTaskComplexUseSequence17CreateNextSubTaskEP4CPed",
-        "_ZN23CTaskComplexUseSwatRope17CreateNextSubTaskEP4CPed",
-        "_ZN25CTaskComplexWaitForBackup17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_13_e0,
+        "_ZN22CTaskComplexUseGoggles17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[261], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_p0,
+        "_ZN22CTaskComplexUseGoggles17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[261], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_s0,
+        "_ZN22CTaskComplexUseGoggles17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[261], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_e1,
+        "_ZN26CTaskComplexUseMobilePhone17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[262], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_p1,
+        "_ZN26CTaskComplexUseMobilePhone17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[262], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_s1,
+        "_ZN26CTaskComplexUseMobilePhone17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[262], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_e2,
+        "_ZN30CTaskComplexUsePairedAttractor17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[263], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_p2,
+        "_ZN30CTaskComplexUsePairedAttractor17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[263], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_s2,
+        "_ZN30CTaskComplexUsePairedAttractor17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[263], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_e3,
+        "_ZN28CTaskComplexUseScriptedBrain17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[264], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_p3,
+        "_ZN28CTaskComplexUseScriptedBrain17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[264], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_s3,
+        "_ZN28CTaskComplexUseScriptedBrain17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[264], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_e4,
+        "_ZN23CTaskComplexUseSequence17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[265], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_p4,
+        "_ZN23CTaskComplexUseSequence17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[265], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_s4,
+        "_ZN23CTaskComplexUseSequence17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[265], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_e5,
+        "_ZN23CTaskComplexUseSwatRope17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[266], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_p5,
+        "_ZN23CTaskComplexUseSwatRope17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[266], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_s5,
+        "_ZN23CTaskComplexUseSwatRope17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[266], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_e6,
+        "_ZN25CTaskComplexWaitForBackup17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[267], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_p6,
+        "_ZN25CTaskComplexWaitForBackup17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[267], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_s6,
+        "_ZN25CTaskComplexWaitForBackup17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[267], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_e7,
         "_ZN22CTaskComplexWaitForBus17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 261; i < 269; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[268], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_14,
-        "_ZN29CTaskComplexWaitForDryWeather17CreateNextSubTaskEP4CPed",
-        "_ZN28CTaskComplexWalkAlongsidePed17CreateNextSubTaskEP4CPed",
-        "_ZN36CTaskComplexWalkRoundBuildingAttempt17CreateNextSubTaskEP4CPed",
-        "_ZN24CTaskComplexWalkRoundCar17CreateNextSubTaskEP4CPed",
-        "_ZN27CTaskComplexWalkRoundObject17CreateNextSubTaskEP4CPed",
-        "_ZN18CTaskComplexWander17CreateNextSubTaskEP4CPed",
-        "_ZN21CTaskComplexWanderCop17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_13_p7,
+        "_ZN22CTaskComplexWaitForBus17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[268], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_13_s7,
+        "_ZN22CTaskComplexWaitForBus17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[268], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_e0,
+        "_ZN29CTaskComplexWaitForDryWeather17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[269], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_p0,
+        "_ZN29CTaskComplexWaitForDryWeather17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[269], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_s0,
+        "_ZN29CTaskComplexWaitForDryWeather17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[269], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_e1,
+        "_ZN28CTaskComplexWalkAlongsidePed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[270], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_p1,
+        "_ZN28CTaskComplexWalkAlongsidePed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[270], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_s1,
+        "_ZN28CTaskComplexWalkAlongsidePed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[270], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_e2,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[271], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_p2,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[271], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_s2,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[271], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_e3,
+        "_ZN24CTaskComplexWalkRoundCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[272], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_p3,
+        "_ZN24CTaskComplexWalkRoundCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[272], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_s3,
+        "_ZN24CTaskComplexWalkRoundCar17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[272], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_e4,
+        "_ZN27CTaskComplexWalkRoundObject17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[273], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_p4,
+        "_ZN27CTaskComplexWalkRoundObject17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[273], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_s4,
+        "_ZN27CTaskComplexWalkRoundObject17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[273], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_e5,
+        "_ZN18CTaskComplexWander17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[274], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_p5,
+        "_ZN18CTaskComplexWander17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[274], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_s5,
+        "_ZN18CTaskComplexWander17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[274], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_e6,
+        "_ZN21CTaskComplexWanderCop17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[275], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_p6,
+        "_ZN21CTaskComplexWanderCop17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[275], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_s6,
+        "_ZN21CTaskComplexWanderCop17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[275], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_e7,
         "_ZN18CTaskGangHasslePed17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 269; i < 277; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[276], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_next_15,
-        "_ZN22CTaskGangHassleVehicle17CreateNextSubTaskEP4CPed",
-        "_ZN23CTaskGoToVehicleAndLean17CreateNextSubTaskEP4CPed",
-        "_ZN22CTaskInteriorBeInHouse17CreateNextSubTaskEP4CPed",
-        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed",
-        "_ZN21CTaskInteriorGoToInfo17CreateNextSubTaskEP4CPed",
-        "_ZN23CTaskInteriorShopKeeper17CreateNextSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_14_p7,
+        "_ZN18CTaskGangHasslePed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[276], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_14_s7,
+        "_ZN18CTaskGangHasslePed17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[276], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_e0,
+        "_ZN22CTaskGangHassleVehicle17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[277], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_p0,
+        "_ZN22CTaskGangHassleVehicle17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[277], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_s0,
+        "_ZN22CTaskGangHassleVehicle17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[277], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_e1,
+        "_ZN23CTaskGoToVehicleAndLean17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[278], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_p1,
+        "_ZN23CTaskGoToVehicleAndLean17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[278], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_s1,
+        "_ZN23CTaskGoToVehicleAndLean17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[278], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_e2,
+        "_ZN22CTaskInteriorBeInHouse17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[279], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_p2,
+        "_ZN22CTaskInteriorBeInHouse17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[279], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_s2,
+        "_ZN22CTaskInteriorBeInHouse17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[279], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_e3,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_p3,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_s3,
+        "_ZN23CTaskInteriorBeInOffice17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_e4,
+        "_ZN21CTaskInteriorGoToInfo17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[281], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_p4,
+        "_ZN21CTaskInteriorGoToInfo17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[281], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_s4,
+        "_ZN21CTaskInteriorGoToInfo17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[281], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_e5,
+        "_ZN23CTaskInteriorShopKeeper17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[282], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_p5,
+        "_ZN23CTaskInteriorShopKeeper17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[282], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_s5,
+        "_ZN23CTaskInteriorShopKeeper17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[282], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_e6,
         "_ZN20CTaskInteriorUseInfo17CreateNextSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 277; i < 284; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[283], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_0,
-        "_ZN21CTaskComplexArrestPed14ControlSubTaskEP4CPed",
-        "_ZN23CTaskComplexAvoidEntity14ControlSubTaskEP4CPed",
-        "_ZN39CTaskComplexAvoidOtherPedWhileWandering14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexBeInCouple14ControlSubTaskEP4CPed",
-        "_ZN21CTaskComplexBeInGroup14ControlSubTaskEP4CPed",
-        "_ZN20CTaskComplexCarDrive14ControlSubTaskEP4CPed",
-        "_ZN16CTaskComplexChat14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_next_15_p6,
+        "_ZN20CTaskInteriorUseInfo17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[283], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_next_15_s6,
+        "_ZN20CTaskInteriorUseInfo17CreateNextSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[283], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_e0,
+        "_ZN21CTaskComplexArrestPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[284], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_p0,
+        "_ZN21CTaskComplexArrestPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[284], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_s0,
+        "_ZN21CTaskComplexArrestPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[284], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_e1,
+        "_ZN23CTaskComplexAvoidEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[285], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_p1,
+        "_ZN23CTaskComplexAvoidEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[285], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_s1,
+        "_ZN23CTaskComplexAvoidEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[285], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_e2,
+        "_ZN39CTaskComplexAvoidOtherPedWhileWandering14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[286], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_p2,
+        "_ZN39CTaskComplexAvoidOtherPedWhileWandering14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[286], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_s2,
+        "_ZN39CTaskComplexAvoidOtherPedWhileWandering14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[286], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_e3,
+        "_ZN22CTaskComplexBeInCouple14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[287], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_p3,
+        "_ZN22CTaskComplexBeInCouple14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[287], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_s3,
+        "_ZN22CTaskComplexBeInCouple14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[287], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_e4,
+        "_ZN21CTaskComplexBeInGroup14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[288], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_p4,
+        "_ZN21CTaskComplexBeInGroup14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[288], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_s4,
+        "_ZN21CTaskComplexBeInGroup14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[288], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_e5,
+        "_ZN20CTaskComplexCarDrive14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[289], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_p5,
+        "_ZN20CTaskComplexCarDrive14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[289], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_s5,
+        "_ZN20CTaskComplexCarDrive14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[289], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_e6,
+        "_ZN16CTaskComplexChat14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[290], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_p6,
+        "_ZN16CTaskComplexChat14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[290], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_s6,
+        "_ZN16CTaskComplexChat14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[290], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_e7,
         "_ZN20CTaskComplexCopInCar14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 284; i < 292; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[291], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_1,
-        "_ZN22CTaskComplexDestroyCar14ControlSubTaskEP4CPed",
-        "_ZN27CTaskComplexDestroyCarArmed14ControlSubTaskEP4CPed",
-        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed",
-        "_ZN20CTaskComplexDieInCar14ControlSubTaskEP4CPed",
-        "_ZN26CTaskComplexDragPedFromCar14ControlSubTaskEP4CPed",
-        "_ZN26CTaskComplexDriveFireTruck14ControlSubTaskEP4CPed",
-        "_ZN20CTaskComplexEnterCar14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_p7,
+        "_ZN20CTaskComplexCopInCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[291], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_0_s7,
+        "_ZN20CTaskComplexCopInCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[291], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_e0,
+        "_ZN22CTaskComplexDestroyCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[292], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_p0,
+        "_ZN22CTaskComplexDestroyCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[292], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_s0,
+        "_ZN22CTaskComplexDestroyCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[292], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_e1,
+        "_ZN27CTaskComplexDestroyCarArmed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[293], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_p1,
+        "_ZN27CTaskComplexDestroyCarArmed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[293], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_s1,
+        "_ZN27CTaskComplexDestroyCarArmed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[293], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_e2,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_p2,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_s2,
+        "_ZN27CTaskComplexDestroyCarMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_e3,
+        "_ZN20CTaskComplexDieInCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[295], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_p3,
+        "_ZN20CTaskComplexDieInCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[295], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_s3,
+        "_ZN20CTaskComplexDieInCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[295], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_e4,
+        "_ZN26CTaskComplexDragPedFromCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[296], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_p4,
+        "_ZN26CTaskComplexDragPedFromCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[296], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_s4,
+        "_ZN26CTaskComplexDragPedFromCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[296], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_e5,
+        "_ZN26CTaskComplexDriveFireTruck14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[297], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_p5,
+        "_ZN26CTaskComplexDriveFireTruck14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[297], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_s5,
+        "_ZN26CTaskComplexDriveFireTruck14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[297], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_e6,
+        "_ZN20CTaskComplexEnterCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[298], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_p6,
+        "_ZN20CTaskComplexEnterCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[298], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_s6,
+        "_ZN20CTaskComplexEnterCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[298], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_e7,
         "_ZN33CTaskComplexEnterCarAsDriverTimed14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 292; i < 300; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[299], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_2,
-        "_ZN36CTaskComplexEnterCarAsPassengerTimed14ControlSubTaskEP4CPed",
-        "_ZN35CTaskComplexEnterCarAsPassengerWait14ControlSubTaskEP4CPed",
-        "_ZN27CTaskComplexExtinguishFires14ControlSubTaskEP4CPed",
-        "_ZN18CTaskComplexFacial14ControlSubTaskEP4CPed",
-        "_ZN23CTaskComplexFallToDeath14ControlSubTaskEP4CPed",
-        "_ZN24CTaskComplexFleeAnyMeans14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexFleeEntity14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_p7,
+        "_ZN33CTaskComplexEnterCarAsDriverTimed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[299], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_1_s7,
+        "_ZN33CTaskComplexEnterCarAsDriverTimed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[299], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_e0,
+        "_ZN36CTaskComplexEnterCarAsPassengerTimed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[300], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_p0,
+        "_ZN36CTaskComplexEnterCarAsPassengerTimed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[300], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_s0,
+        "_ZN36CTaskComplexEnterCarAsPassengerTimed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[300], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_e1,
+        "_ZN35CTaskComplexEnterCarAsPassengerWait14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[301], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_p1,
+        "_ZN35CTaskComplexEnterCarAsPassengerWait14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[301], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_s1,
+        "_ZN35CTaskComplexEnterCarAsPassengerWait14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[301], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_e2,
+        "_ZN27CTaskComplexExtinguishFires14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[302], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_p2,
+        "_ZN27CTaskComplexExtinguishFires14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[302], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_s2,
+        "_ZN27CTaskComplexExtinguishFires14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[302], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_e3,
+        "_ZN18CTaskComplexFacial14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[303], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_p3,
+        "_ZN18CTaskComplexFacial14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[303], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_s3,
+        "_ZN18CTaskComplexFacial14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[303], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_e4,
+        "_ZN23CTaskComplexFallToDeath14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[304], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_p4,
+        "_ZN23CTaskComplexFallToDeath14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[304], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_s4,
+        "_ZN23CTaskComplexFallToDeath14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[304], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_e5,
+        "_ZN24CTaskComplexFleeAnyMeans14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[305], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_p5,
+        "_ZN24CTaskComplexFleeAnyMeans14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[305], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_s5,
+        "_ZN24CTaskComplexFleeAnyMeans14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[305], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_e6,
+        "_ZN22CTaskComplexFleeEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[306], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_p6,
+        "_ZN22CTaskComplexFleeEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[306], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_s6,
+        "_ZN22CTaskComplexFleeEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[306], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_e7,
         "_ZN21CTaskComplexFleePoint14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 300; i < 308; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[307], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_3,
-        "_ZN24CTaskComplexFleeShooting14ControlSubTaskEP4CPed",
-        "_ZN32CTaskComplexFollowLeaderAnyMeans14ControlSubTaskEP4CPed",
-        "_ZN35CTaskComplexFollowLeaderInFormation14ControlSubTaskEP4CPed",
-        "_ZN27CTaskComplexFollowNodeRoute14ControlSubTaskEP4CPed",
-        "_ZN35CTaskComplexFollowNodeRouteShooting14ControlSubTaskEP4CPed",
-        "_ZN29CTaskComplexFollowPatrolRoute14ControlSubTaskEP4CPed",
-        "_ZN30CTaskComplexFollowPedFootsteps14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_p7,
+        "_ZN21CTaskComplexFleePoint14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[307], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_2_s7,
+        "_ZN21CTaskComplexFleePoint14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[307], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_e0,
+        "_ZN24CTaskComplexFleeShooting14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[308], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_p0,
+        "_ZN24CTaskComplexFleeShooting14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[308], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_s0,
+        "_ZN24CTaskComplexFleeShooting14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[308], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_e1,
+        "_ZN32CTaskComplexFollowLeaderAnyMeans14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[309], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_p1,
+        "_ZN32CTaskComplexFollowLeaderAnyMeans14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[309], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_s1,
+        "_ZN32CTaskComplexFollowLeaderAnyMeans14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[309], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_e2,
+        "_ZN35CTaskComplexFollowLeaderInFormation14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[310], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_p2,
+        "_ZN35CTaskComplexFollowLeaderInFormation14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[310], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_s2,
+        "_ZN35CTaskComplexFollowLeaderInFormation14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[310], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_e3,
+        "_ZN27CTaskComplexFollowNodeRoute14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[311], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_p3,
+        "_ZN27CTaskComplexFollowNodeRoute14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[311], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_s3,
+        "_ZN27CTaskComplexFollowNodeRoute14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[311], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_e4,
+        "_ZN35CTaskComplexFollowNodeRouteShooting14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[312], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_p4,
+        "_ZN35CTaskComplexFollowNodeRouteShooting14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[312], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_s4,
+        "_ZN35CTaskComplexFollowNodeRouteShooting14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[312], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_e5,
+        "_ZN29CTaskComplexFollowPatrolRoute14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[313], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_p5,
+        "_ZN29CTaskComplexFollowPatrolRoute14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[313], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_s5,
+        "_ZN29CTaskComplexFollowPatrolRoute14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[313], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_e6,
+        "_ZN30CTaskComplexFollowPedFootsteps14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[314], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_p6,
+        "_ZN30CTaskComplexFollowPedFootsteps14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[314], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_s6,
+        "_ZN30CTaskComplexFollowPedFootsteps14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[314], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_e7,
         "_ZN28CTaskComplexFollowPointRoute14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 308; i < 316; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[315], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_4,
-        "_ZN24CTaskComplexGangFollower14ControlSubTaskEP4CPed",
-        "_ZN27CTaskComplexGangJoinRespond14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexGangLeader14ControlSubTaskEP4CPed",
-        "_ZN26CTaskComplexGoPickUpEntity14ControlSubTaskEP4CPed",
-        "_ZN33CTaskComplexGoToBoatSteeringWheel14ControlSubTaskEP4CPed",
-        "_ZN36CTaskComplexGoToCarDoorAndStandStill14ControlSubTaskEP4CPed",
-        "_ZN27CTaskComplexGoToPointAiming14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_p7,
+        "_ZN28CTaskComplexFollowPointRoute14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[315], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_3_s7,
+        "_ZN28CTaskComplexFollowPointRoute14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[315], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_e0,
+        "_ZN24CTaskComplexGangFollower14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[316], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_p0,
+        "_ZN24CTaskComplexGangFollower14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[316], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_s0,
+        "_ZN24CTaskComplexGangFollower14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[316], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_e1,
+        "_ZN27CTaskComplexGangJoinRespond14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[317], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_p1,
+        "_ZN27CTaskComplexGangJoinRespond14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[317], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_s1,
+        "_ZN27CTaskComplexGangJoinRespond14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[317], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_e2,
+        "_ZN22CTaskComplexGangLeader14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[318], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_p2,
+        "_ZN22CTaskComplexGangLeader14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[318], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_s2,
+        "_ZN22CTaskComplexGangLeader14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[318], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_e3,
+        "_ZN26CTaskComplexGoPickUpEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[319], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_p3,
+        "_ZN26CTaskComplexGoPickUpEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[319], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_s3,
+        "_ZN26CTaskComplexGoPickUpEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[319], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_e4,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[320], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_p4,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[320], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_s4,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[320], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_e5,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[321], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_p5,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[321], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_s5,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[321], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_e6,
+        "_ZN27CTaskComplexGoToPointAiming14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[322], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_p6,
+        "_ZN27CTaskComplexGoToPointAiming14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[322], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_s6,
+        "_ZN27CTaskComplexGoToPointAiming14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[322], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_e7,
         "_ZN34CTaskComplexGoToPointAndStandStill14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 316; i < 324; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[323], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_p7,
+        "_ZN34CTaskComplexGoToPointAndStandStill14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[323], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_4_s7,
+        "_ZN34CTaskComplexGoToPointAndStandStill14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[323], g, 2);
 }
 
 DT_TEST(tasks_wave9, tasks_w9_ctrl_5,
@@ -1890,145 +7644,1586 @@ DT_TEST(tasks_wave9, tasks_w9_ctrl_5,
         "_ZN24CTaskComplexInAirAndLand14ControlSubTaskEP4CPed",
         "_ZN30CTaskComplexInvestigateDeadPed14ControlSubTaskEP4CPed",
         "_ZN24CTaskComplexKillCriminal14ControlSubTaskEP4CPed",
-        "_ZN27CTaskComplexKillPedFromBoat14ControlSubTaskEP4CPed") {
+        "_ZN27CTaskComplexKillPedFromBoat14ControlSubTaskEP4CPed"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 324; i < 332; ++i) runEntry(c, kEntries[i], g);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_6,
-        "_ZN25CTaskComplexKillPedOnFoot14ControlSubTaskEP4CPed",
-        "_ZN30CTaskComplexKillPedOnFootArmed14ControlSubTaskEP4CPed",
-        "_ZN30CTaskComplexKillPedOnFootMelee14ControlSubTaskEP4CPed",
-        "_ZN32CTaskComplexKillPedOnFootStealth14ControlSubTaskEP4CPed",
-        "_ZN20CTaskComplexLeaveCar14ControlSubTaskEP4CPed",
-        "_ZN35CTaskComplexLeaveCarAsPassengerWait14ControlSubTaskEP4CPed",
-        "_ZN32CTaskComplexMedicTreatInjuredPed14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_e0,
+        "_ZN25CTaskComplexKillPedOnFoot14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[332], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_p0,
+        "_ZN25CTaskComplexKillPedOnFoot14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[332], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_s0,
+        "_ZN25CTaskComplexKillPedOnFoot14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[332], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_e1,
+        "_ZN30CTaskComplexKillPedOnFootArmed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[333], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_p1,
+        "_ZN30CTaskComplexKillPedOnFootArmed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[333], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_s1,
+        "_ZN30CTaskComplexKillPedOnFootArmed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[333], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_e2,
+        "_ZN30CTaskComplexKillPedOnFootMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[334], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_p2,
+        "_ZN30CTaskComplexKillPedOnFootMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[334], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_s2,
+        "_ZN30CTaskComplexKillPedOnFootMelee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[334], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_e3,
+        "_ZN32CTaskComplexKillPedOnFootStealth14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[335], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_p3,
+        "_ZN32CTaskComplexKillPedOnFootStealth14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[335], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_s3,
+        "_ZN32CTaskComplexKillPedOnFootStealth14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[335], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_e4,
+        "_ZN20CTaskComplexLeaveCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[336], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_p4,
+        "_ZN20CTaskComplexLeaveCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[336], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_s4,
+        "_ZN20CTaskComplexLeaveCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[336], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_e5,
+        "_ZN35CTaskComplexLeaveCarAsPassengerWait14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[337], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_p5,
+        "_ZN35CTaskComplexLeaveCarAsPassengerWait14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[337], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_s5,
+        "_ZN35CTaskComplexLeaveCarAsPassengerWait14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[337], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_e6,
+        "_ZN32CTaskComplexMedicTreatInjuredPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[338], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_p6,
+        "_ZN32CTaskComplexMedicTreatInjuredPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[338], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_s6,
+        "_ZN32CTaskComplexMedicTreatInjuredPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[338], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_e7,
         "_ZN32CTaskComplexObserveTrafficLights14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 332; i < 340; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[339], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_7,
-        "_ZN18CTaskComplexOnFire14ControlSubTaskEP4CPed",
-        "_ZN19CTaskComplexPartner14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexPassObject14ControlSubTaskEP4CPed",
-        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed",
-        "_ZN25CTaskComplexPolicePursuit14ControlSubTaskEP4CPed",
-        "_ZN29CTaskComplexProstituteSolicit14ControlSubTaskEP4CPed",
-        "_ZN25CTaskComplexReactToAttack14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_p7,
+        "_ZN32CTaskComplexObserveTrafficLights14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[339], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_6_s7,
+        "_ZN32CTaskComplexObserveTrafficLights14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[339], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_e0,
+        "_ZN18CTaskComplexOnFire14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[340], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_p0,
+        "_ZN18CTaskComplexOnFire14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[340], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_s0,
+        "_ZN18CTaskComplexOnFire14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[340], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_e1,
+        "_ZN19CTaskComplexPartner14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[341], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_p1,
+        "_ZN19CTaskComplexPartner14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[341], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_s1,
+        "_ZN19CTaskComplexPartner14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[341], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_e2,
+        "_ZN22CTaskComplexPassObject14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[342], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_p2,
+        "_ZN22CTaskComplexPassObject14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[342], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_s2,
+        "_ZN22CTaskComplexPassObject14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[342], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_e3,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_p3,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_s3,
+        "_ZN30CTaskComplexPlayHandSignalAnim14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_e4,
+        "_ZN25CTaskComplexPolicePursuit14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[344], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_p4,
+        "_ZN25CTaskComplexPolicePursuit14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[344], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_s4,
+        "_ZN25CTaskComplexPolicePursuit14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[344], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_e5,
+        "_ZN29CTaskComplexProstituteSolicit14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[345], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_p5,
+        "_ZN29CTaskComplexProstituteSolicit14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[345], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_s5,
+        "_ZN29CTaskComplexProstituteSolicit14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[345], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_e6,
+        "_ZN25CTaskComplexReactToAttack14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[346], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_p6,
+        "_ZN25CTaskComplexReactToAttack14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[346], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_s6,
+        "_ZN25CTaskComplexReactToAttack14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[346], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_e7,
         "_ZN20CTaskComplexRoadRage14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 340; i < 348; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[347], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_8,
-        "_ZN32CTaskComplexScreamInCarThenLeave14ControlSubTaskEP4CPed",
-        "_ZN36CTaskComplexSeekCoverUntilTargetDead14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_p7,
+        "_ZN20CTaskComplexRoadRage14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[347], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_7_s7,
+        "_ZN20CTaskComplexRoadRage14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[347], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_e0,
+        "_ZN32CTaskComplexScreamInCarThenLeave14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[348], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_p0,
+        "_ZN32CTaskComplexScreamInCarThenLeave14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[348], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_s0,
+        "_ZN32CTaskComplexScreamInCarThenLeave14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[348], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_e1,
+        "_ZN36CTaskComplexSeekCoverUntilTargetDead14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[349], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_p1,
+        "_ZN36CTaskComplexSeekCoverUntilTargetDead14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[349], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_s1,
+        "_ZN36CTaskComplexSeekCoverUntilTargetDead14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[349], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_e2,
+        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[350], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_p2,
+        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[350], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_s2,
+        "_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[350], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_e3,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_p3,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_s3,
+        "_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_e4,
+        "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[352], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_p4,
+        "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[352], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_s4,
+        "_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[352], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_e5,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[353], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_p5,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[353], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_s5,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[353], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_e6,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_p6,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_s6,
+        "_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_e7,
         "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 348; i < 356; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[355], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_9,
-        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE14ControlSubTaskEP4CPed",
-        "_ZN28CTaskComplexSeekEntityAiming14ControlSubTaskEP4CPed",
-        "_ZN30CTaskComplexSeekEntityAnyMeansI32CEntitySeekPosCalculatorXYOffsetE14ControlSubTaskEP4CPed",
-        "_ZN24CTaskComplexShuffleSeats14ControlSubTaskEP4CPed",
-        "_ZN23CTaskComplexSignalAtPed14ControlSubTaskEP4CPed",
-        "_ZN38CTaskComplexSitDownThenIdleThenStandUp14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_p7,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[355], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_8_s7,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[355], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_e0,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_p0,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_s0,
+        "_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_e1,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[357], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_p1,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[357], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_s1,
+        "_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[357], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_e2,
+        "_ZN28CTaskComplexSeekEntityAiming14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[358], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_p2,
+        "_ZN28CTaskComplexSeekEntityAiming14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[358], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_s2,
+        "_ZN28CTaskComplexSeekEntityAiming14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[358], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_e3,
+        "_ZN30CTaskComplexSeekEntityAnyMeansI32CEntitySeekPosCalculatorXYOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[359], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_p3,
+        "_ZN30CTaskComplexSeekEntityAnyMeansI32CEntitySeekPosCalculatorXYOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[359], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_s3,
+        "_ZN30CTaskComplexSeekEntityAnyMeansI32CEntitySeekPosCalculatorXYOffsetE14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[359], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_e4,
+        "_ZN24CTaskComplexShuffleSeats14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[360], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_p4,
+        "_ZN24CTaskComplexShuffleSeats14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[360], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_s4,
+        "_ZN24CTaskComplexShuffleSeats14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[360], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_e5,
+        "_ZN23CTaskComplexSignalAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[361], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_p5,
+        "_ZN23CTaskComplexSignalAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[361], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_s5,
+        "_ZN23CTaskComplexSignalAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[361], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_e6,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[362], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_p6,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[362], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_s6,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[362], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_e7,
         "_ZN27CTaskComplexSmartFleeEntity14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 356; i < 364; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[363], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_10,
-        "_ZN26CTaskComplexSmartFleePoint14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed",
-        "_ZN20CTaskComplexStealCar14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexStuckInAir14ControlSubTaskEP4CPed",
-        "_ZN20CTaskComplexSunbathe14ControlSubTaskEP4CPed",
-        "_ZN23CTaskComplexTrackEntity14ControlSubTaskEP4CPed",
-        "_ZN35CTaskComplexTurnToFaceEntityOrCoord14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_p7,
+        "_ZN27CTaskComplexSmartFleeEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[363], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_9_s7,
+        "_ZN27CTaskComplexSmartFleeEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[363], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_e0,
+        "_ZN26CTaskComplexSmartFleePoint14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[364], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_p0,
+        "_ZN26CTaskComplexSmartFleePoint14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[364], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_s0,
+        "_ZN26CTaskComplexSmartFleePoint14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[364], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_e1,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_p1,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_s1,
+        "_ZN22CTaskComplexStareAtPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[365], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_e2,
+        "_ZN20CTaskComplexStealCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[366], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_p2,
+        "_ZN20CTaskComplexStealCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[366], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_s2,
+        "_ZN20CTaskComplexStealCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[366], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_e3,
+        "_ZN22CTaskComplexStuckInAir14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[367], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_p3,
+        "_ZN22CTaskComplexStuckInAir14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[367], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_s3,
+        "_ZN22CTaskComplexStuckInAir14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[367], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_e4,
+        "_ZN20CTaskComplexSunbathe14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[368], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_p4,
+        "_ZN20CTaskComplexSunbathe14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[368], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_s4,
+        "_ZN20CTaskComplexSunbathe14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[368], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_e5,
+        "_ZN23CTaskComplexTrackEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[369], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_p5,
+        "_ZN23CTaskComplexTrackEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[369], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_s5,
+        "_ZN23CTaskComplexTrackEntity14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[369], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_e6,
+        "_ZN35CTaskComplexTurnToFaceEntityOrCoord14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[370], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_p6,
+        "_ZN35CTaskComplexTurnToFaceEntityOrCoord14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[370], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_s6,
+        "_ZN35CTaskComplexTurnToFaceEntityOrCoord14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[370], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_e7,
         "_ZN21CTaskComplexUseEffect14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 364; i < 372; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[371], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_11,
-        "_ZN22CTaskComplexUseGoggles14ControlSubTaskEP4CPed",
-        "_ZN26CTaskComplexUseMobilePhone14ControlSubTaskEP4CPed",
-        "_ZN30CTaskComplexUsePairedAttractor14ControlSubTaskEP4CPed",
-        "_ZN28CTaskComplexUseScriptedBrain14ControlSubTaskEP4CPed",
-        "_ZN23CTaskComplexUseSwatRope14ControlSubTaskEP4CPed",
-        "_ZN26CTaskComplexUseWaterCannon14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexWaitForPed14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_p7,
+        "_ZN21CTaskComplexUseEffect14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[371], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_10_s7,
+        "_ZN21CTaskComplexUseEffect14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[371], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_e0,
+        "_ZN22CTaskComplexUseGoggles14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[372], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_p0,
+        "_ZN22CTaskComplexUseGoggles14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[372], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_s0,
+        "_ZN22CTaskComplexUseGoggles14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[372], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_e1,
+        "_ZN26CTaskComplexUseMobilePhone14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[373], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_p1,
+        "_ZN26CTaskComplexUseMobilePhone14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[373], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_s1,
+        "_ZN26CTaskComplexUseMobilePhone14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[373], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_e2,
+        "_ZN30CTaskComplexUsePairedAttractor14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[374], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_p2,
+        "_ZN30CTaskComplexUsePairedAttractor14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[374], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_s2,
+        "_ZN30CTaskComplexUsePairedAttractor14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[374], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_e3,
+        "_ZN28CTaskComplexUseScriptedBrain14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[375], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_p3,
+        "_ZN28CTaskComplexUseScriptedBrain14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[375], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_s3,
+        "_ZN28CTaskComplexUseScriptedBrain14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[375], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_e4,
+        "_ZN23CTaskComplexUseSwatRope14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[376], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_p4,
+        "_ZN23CTaskComplexUseSwatRope14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[376], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_s4,
+        "_ZN23CTaskComplexUseSwatRope14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[376], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_e5,
+        "_ZN26CTaskComplexUseWaterCannon14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[377], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_p5,
+        "_ZN26CTaskComplexUseWaterCannon14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[377], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_s5,
+        "_ZN26CTaskComplexUseWaterCannon14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[377], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_e6,
+        "_ZN22CTaskComplexWaitForPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[378], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_p6,
+        "_ZN22CTaskComplexWaitForPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[378], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_s6,
+        "_ZN22CTaskComplexWaitForPed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[378], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_e7,
         "_ZN28CTaskComplexWalkAlongsidePed14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 372; i < 380; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[379], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_12,
-        "_ZN36CTaskComplexWalkRoundBuildingAttempt14ControlSubTaskEP4CPed",
-        "_ZN24CTaskComplexWalkRoundCar14ControlSubTaskEP4CPed",
-        "_ZN25CTaskComplexWalkRoundFire14ControlSubTaskEP4CPed",
-        "_ZN27CTaskComplexWalkRoundObject14ControlSubTaskEP4CPed",
-        "_ZN18CTaskComplexWander14ControlSubTaskEP4CPed",
-        "_ZN21CTaskComplexWanderCop14ControlSubTaskEP4CPed",
-        "_ZN22CTaskComplexWanderFlee14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_p7,
+        "_ZN28CTaskComplexWalkAlongsidePed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[379], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_11_s7,
+        "_ZN28CTaskComplexWalkAlongsidePed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[379], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_e0,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_p0,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_s0,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_e1,
+        "_ZN24CTaskComplexWalkRoundCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[381], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_p1,
+        "_ZN24CTaskComplexWalkRoundCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[381], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_s1,
+        "_ZN24CTaskComplexWalkRoundCar14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[381], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_e2,
+        "_ZN25CTaskComplexWalkRoundFire14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[382], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_p2,
+        "_ZN25CTaskComplexWalkRoundFire14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[382], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_s2,
+        "_ZN25CTaskComplexWalkRoundFire14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[382], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_e3,
+        "_ZN27CTaskComplexWalkRoundObject14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[383], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_p3,
+        "_ZN27CTaskComplexWalkRoundObject14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[383], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_s3,
+        "_ZN27CTaskComplexWalkRoundObject14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[383], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_e4,
+        "_ZN18CTaskComplexWander14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[384], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_p4,
+        "_ZN18CTaskComplexWander14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[384], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_s4,
+        "_ZN18CTaskComplexWander14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[384], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_e5,
+        "_ZN21CTaskComplexWanderCop14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[385], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_p5,
+        "_ZN21CTaskComplexWanderCop14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[385], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_s5,
+        "_ZN21CTaskComplexWanderCop14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[385], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_e6,
+        "_ZN22CTaskComplexWanderFlee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[386], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_p6,
+        "_ZN22CTaskComplexWanderFlee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[386], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_s6,
+        "_ZN22CTaskComplexWanderFlee14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[386], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_e7,
         "_ZN18CTaskGangHasslePed14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 380; i < 388; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[387], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_ctrl_13,
-        "_ZN22CTaskGangHassleVehicle14ControlSubTaskEP4CPed",
-        "_ZN23CTaskGoToVehicleAndLean14ControlSubTaskEP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_p7,
+        "_ZN18CTaskGangHasslePed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[387], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_12_s7,
+        "_ZN18CTaskGangHasslePed14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[387], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_13_e0,
+        "_ZN22CTaskGangHassleVehicle14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[388], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_13_p0,
+        "_ZN22CTaskGangHassleVehicle14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[388], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_13_s0,
+        "_ZN22CTaskGangHassleVehicle14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[388], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_13_e1,
+        "_ZN23CTaskGoToVehicleAndLean14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[389], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_13_p1,
+        "_ZN23CTaskGoToVehicleAndLean14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[389], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_13_s1,
+        "_ZN23CTaskGoToVehicleAndLean14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[389], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_13_e2,
         "_ZN23CTaskInteriorShopKeeper14ControlSubTaskEP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 388; i < 391; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[390], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_create_0,
-        "_ZN21CTaskComplexArrestPed13CreateSubTaskEiP4CPed",
-        "_ZNK20CTaskComplexCarDrive13CreateSubTaskEiP4CPed",
-        "_ZN31CTaskComplexCarSlowBeDraggedOut13CreateSubTaskEi",
-        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp13CreateSubTaskEiP4CPed",
-        "_ZNK20CTaskComplexCopInCar13CreateSubTaskEiP4CPed",
-        "_ZNK42CTaskComplexCrossRoadLookAndAchieveHeading13CreateSubTaskEiP4CPed",
-        "_ZN22CTaskComplexDestroyCar13CreateSubTaskEiP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_ctrl_13_p2,
+        "_ZN23CTaskInteriorShopKeeper14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[390], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_ctrl_13_s2,
+        "_ZN23CTaskInteriorShopKeeper14ControlSubTaskEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[390], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_e0,
+        "_ZN21CTaskComplexArrestPed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[391], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_p0,
+        "_ZN21CTaskComplexArrestPed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[391], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_s0,
+        "_ZN21CTaskComplexArrestPed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[391], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_e1,
+        "_ZNK20CTaskComplexCarDrive13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[392], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_p1,
+        "_ZNK20CTaskComplexCarDrive13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[392], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_s1,
+        "_ZNK20CTaskComplexCarDrive13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[392], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_e2,
+        "_ZN31CTaskComplexCarSlowBeDraggedOut13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[393], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_p2,
+        "_ZN31CTaskComplexCarSlowBeDraggedOut13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[393], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_s2,
+        "_ZN31CTaskComplexCarSlowBeDraggedOut13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[393], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_e3,
+        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[394], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_p3,
+        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[394], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_s3,
+        "_ZN41CTaskComplexCarSlowBeDraggedOutAndStandUp13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[394], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_e4,
+        "_ZNK20CTaskComplexCopInCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[395], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_p4,
+        "_ZNK20CTaskComplexCopInCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[395], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_s4,
+        "_ZNK20CTaskComplexCopInCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[395], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_e5,
+        "_ZNK42CTaskComplexCrossRoadLookAndAchieveHeading13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[396], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_p5,
+        "_ZNK42CTaskComplexCrossRoadLookAndAchieveHeading13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[396], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_s5,
+        "_ZNK42CTaskComplexCrossRoadLookAndAchieveHeading13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[396], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_e6,
+        "_ZN22CTaskComplexDestroyCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[397], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_p6,
+        "_ZN22CTaskComplexDestroyCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[397], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_s6,
+        "_ZN22CTaskComplexDestroyCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[397], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_e7,
         "_ZN27CTaskComplexDestroyCarArmed13CreateSubTaskEiP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 391; i < 399; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[398], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_create_1,
-        "_ZN27CTaskComplexDestroyCarMelee13CreateSubTaskEiP4CPed",
-        "_ZNK20CTaskComplexDieInCar13CreateSubTaskEiP4CPed",
-        "_ZNK26CTaskComplexDriveFireTruck13CreateSubTaskEiP4CPed",
-        "_ZNK29CTaskComplexEnterBoatAsDriver13CreateSubTaskEi",
-        "_ZN20CTaskComplexEnterCar13CreateSubTaskEiP4CPed",
-        "_ZNK35CTaskComplexEnterCarAsPassengerWait13CreateSubTaskEiP4CPed",
-        "_ZNK24CTaskComplexEvasiveCower13CreateSubTaskEi",
+DT_TEST(tasks_wave9, tasks_w9_create_0_p7,
+        "_ZN27CTaskComplexDestroyCarArmed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[398], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_0_s7,
+        "_ZN27CTaskComplexDestroyCarArmed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[398], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_e0,
+        "_ZN27CTaskComplexDestroyCarMelee13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[399], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_p0,
+        "_ZN27CTaskComplexDestroyCarMelee13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[399], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_s0,
+        "_ZN27CTaskComplexDestroyCarMelee13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[399], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_e1,
+        "_ZNK20CTaskComplexDieInCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[400], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_p1,
+        "_ZNK20CTaskComplexDieInCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[400], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_s1,
+        "_ZNK20CTaskComplexDieInCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[400], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_e2,
+        "_ZNK26CTaskComplexDriveFireTruck13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[401], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_p2,
+        "_ZNK26CTaskComplexDriveFireTruck13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[401], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_s2,
+        "_ZNK26CTaskComplexDriveFireTruck13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[401], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_e3,
+        "_ZNK29CTaskComplexEnterBoatAsDriver13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[402], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_p3,
+        "_ZNK29CTaskComplexEnterBoatAsDriver13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[402], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_s3,
+        "_ZNK29CTaskComplexEnterBoatAsDriver13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[402], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_e4,
+        "_ZN20CTaskComplexEnterCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[403], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_p4,
+        "_ZN20CTaskComplexEnterCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[403], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_s4,
+        "_ZN20CTaskComplexEnterCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[403], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_e5,
+        "_ZNK35CTaskComplexEnterCarAsPassengerWait13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[404], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_p5,
+        "_ZNK35CTaskComplexEnterCarAsPassengerWait13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[404], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_s5,
+        "_ZNK35CTaskComplexEnterCarAsPassengerWait13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[404], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_e6,
+        "_ZNK24CTaskComplexEvasiveCower13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[405], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_p6,
+        "_ZNK24CTaskComplexEvasiveCower13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[405], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_s6,
+        "_ZNK24CTaskComplexEvasiveCower13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[405], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_e7,
         "_ZNK31CTaskComplexEvasiveDiveAndGetUp13CreateSubTaskEi") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 399; i < 407; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[406], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_p7,
+        "_ZNK31CTaskComplexEvasiveDiveAndGetUp13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[406], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_1_s7,
+        "_ZNK31CTaskComplexEvasiveDiveAndGetUp13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[406], g, 2);
 }
 
 DT_TEST(tasks_wave9, tasks_w9_create_2,
@@ -2039,94 +9234,1019 @@ DT_TEST(tasks_wave9, tasks_w9_create_2,
         "_ZN22CTaskComplexFleeEntity13CreateSubTaskEi",
         "_ZN21CTaskComplexFleePoint13CreateSubTaskEi",
         "_ZNK32CTaskComplexFollowLeaderAnyMeans13CreateSubTaskEiPK4CPed",
-        "_ZN35CTaskComplexFollowLeaderInFormation13CreateSubTaskEiPK4CPed") {
+        "_ZN35CTaskComplexFollowLeaderInFormation13CreateSubTaskEiPK4CPed"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 407; i < 415; ++i) runEntry(c, kEntries[i], g);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_create_3,
-        "_ZNK27CTaskComplexFollowNodeRoute13CreateSubTaskEiP4CPed",
-        "_ZN29CTaskComplexFollowPatrolRoute13CreateSubTaskEi",
-        "_ZN30CTaskComplexFollowPedFootsteps13CreateSubTaskEiPK4CPed",
-        "_ZN28CTaskComplexFollowPointRoute13CreateSubTaskEiP4CPed",
-        "_ZN30CTaskComplexGetUpAndStandStill13CreateSubTaskEi",
-        "_ZN33CTaskComplexGoToBoatSteeringWheel13CreateSubTaskEi",
-        "_ZNK36CTaskComplexGoToCarDoorAndStandStill13CreateSubTaskEiP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_create_3_e0,
+        "_ZNK27CTaskComplexFollowNodeRoute13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[415], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_p0,
+        "_ZNK27CTaskComplexFollowNodeRoute13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[415], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_s0,
+        "_ZNK27CTaskComplexFollowNodeRoute13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[415], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_e1,
+        "_ZN29CTaskComplexFollowPatrolRoute13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[416], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_p1,
+        "_ZN29CTaskComplexFollowPatrolRoute13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[416], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_s1,
+        "_ZN29CTaskComplexFollowPatrolRoute13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[416], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_e2,
+        "_ZN30CTaskComplexFollowPedFootsteps13CreateSubTaskEiPK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[417], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_p2,
+        "_ZN30CTaskComplexFollowPedFootsteps13CreateSubTaskEiPK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[417], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_s2,
+        "_ZN30CTaskComplexFollowPedFootsteps13CreateSubTaskEiPK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[417], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_e3,
+        "_ZN28CTaskComplexFollowPointRoute13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[418], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_p3,
+        "_ZN28CTaskComplexFollowPointRoute13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[418], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_s3,
+        "_ZN28CTaskComplexFollowPointRoute13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[418], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_e4,
+        "_ZN30CTaskComplexGetUpAndStandStill13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[419], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_p4,
+        "_ZN30CTaskComplexGetUpAndStandStill13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[419], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_s4,
+        "_ZN30CTaskComplexGetUpAndStandStill13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[419], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_e5,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[420], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_p5,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[420], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_s5,
+        "_ZN33CTaskComplexGoToBoatSteeringWheel13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[420], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_e6,
+        "_ZNK36CTaskComplexGoToCarDoorAndStandStill13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[421], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_p6,
+        "_ZNK36CTaskComplexGoToCarDoorAndStandStill13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[421], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_s6,
+        "_ZNK36CTaskComplexGoToCarDoorAndStandStill13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[421], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_e7,
         "_ZNK27CTaskComplexGoToPointAiming13CreateSubTaskEi") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 415; i < 423; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[422], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_create_4,
-        "_ZNK34CTaskComplexGoToPointAndStandStill13CreateSubTaskEiP4CPed",
-        "_ZN51CTaskComplexGoToPointAndStandStillAndAchieveHeading13CreateSubTaskEi",
-        "_ZNK29CTaskComplexGoToPointAnyMeans13CreateSubTaskEiP4CPed",
-        "_ZN25CTaskComplexHitPedWithCar13CreateSubTaskEi",
-        "_ZN30CTaskComplexInvestigateDeadPed13CreateSubTaskEiP4CPed",
-        "_ZN16CTaskComplexJump13CreateSubTaskEiP4CPed",
-        "_ZNK24CTaskComplexKillCriminal13CreateSubTaskEiP4CPedb",
+DT_TEST(tasks_wave9, tasks_w9_create_3_p7,
+        "_ZNK27CTaskComplexGoToPointAiming13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[422], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_3_s7,
+        "_ZNK27CTaskComplexGoToPointAiming13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[422], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_e0,
+        "_ZNK34CTaskComplexGoToPointAndStandStill13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[423], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_p0,
+        "_ZNK34CTaskComplexGoToPointAndStandStill13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[423], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_s0,
+        "_ZNK34CTaskComplexGoToPointAndStandStill13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[423], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_e1,
+        "_ZN51CTaskComplexGoToPointAndStandStillAndAchieveHeading13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[424], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_p1,
+        "_ZN51CTaskComplexGoToPointAndStandStillAndAchieveHeading13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[424], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_s1,
+        "_ZN51CTaskComplexGoToPointAndStandStillAndAchieveHeading13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[424], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_e2,
+        "_ZNK29CTaskComplexGoToPointAnyMeans13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[425], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_p2,
+        "_ZNK29CTaskComplexGoToPointAnyMeans13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[425], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_s2,
+        "_ZNK29CTaskComplexGoToPointAnyMeans13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[425], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_e3,
+        "_ZN25CTaskComplexHitPedWithCar13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[426], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_p3,
+        "_ZN25CTaskComplexHitPedWithCar13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[426], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_s3,
+        "_ZN25CTaskComplexHitPedWithCar13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[426], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_e4,
+        "_ZN30CTaskComplexInvestigateDeadPed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[427], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_p4,
+        "_ZN30CTaskComplexInvestigateDeadPed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[427], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_s4,
+        "_ZN30CTaskComplexInvestigateDeadPed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[427], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_e5,
+        "_ZN16CTaskComplexJump13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[428], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_p5,
+        "_ZN16CTaskComplexJump13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[428], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_s5,
+        "_ZN16CTaskComplexJump13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[428], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_e6,
+        "_ZNK24CTaskComplexKillCriminal13CreateSubTaskEiP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[429], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_p6,
+        "_ZNK24CTaskComplexKillCriminal13CreateSubTaskEiP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[429], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_s6,
+        "_ZNK24CTaskComplexKillCriminal13CreateSubTaskEiP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[429], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_e7,
         "_ZNK30CTaskComplexKillPedGroupOnFoot13CreateSubTaskEiP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 423; i < 431; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[430], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_create_5,
-        "_ZN25CTaskComplexKillPedOnFoot13CreateSubTaskEiP4CPed",
-        "_ZN30CTaskComplexKillPedOnFootArmed13CreateSubTaskEiP4CPed",
-        "_ZN30CTaskComplexKillPedOnFootMelee13CreateSubTaskEiP4CPed",
-        "_ZNK21CTaskComplexLeaveBoat13CreateSubTaskEi",
-        "_ZN20CTaskComplexLeaveCar13CreateSubTaskEiP4CPed",
-        "_ZNK27CTaskComplexLeaveCarAndFlee13CreateSubTaskEi",
-        "_ZNK29CTaskComplexLeaveCarAndWander13CreateSubTaskEi",
+DT_TEST(tasks_wave9, tasks_w9_create_4_p7,
+        "_ZNK30CTaskComplexKillPedGroupOnFoot13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[430], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_4_s7,
+        "_ZNK30CTaskComplexKillPedGroupOnFoot13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[430], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_e0,
+        "_ZN25CTaskComplexKillPedOnFoot13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[431], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_p0,
+        "_ZN25CTaskComplexKillPedOnFoot13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[431], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_s0,
+        "_ZN25CTaskComplexKillPedOnFoot13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[431], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_e1,
+        "_ZN30CTaskComplexKillPedOnFootArmed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[432], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_p1,
+        "_ZN30CTaskComplexKillPedOnFootArmed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[432], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_s1,
+        "_ZN30CTaskComplexKillPedOnFootArmed13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[432], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_e2,
+        "_ZN30CTaskComplexKillPedOnFootMelee13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[433], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_p2,
+        "_ZN30CTaskComplexKillPedOnFootMelee13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[433], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_s2,
+        "_ZN30CTaskComplexKillPedOnFootMelee13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[433], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_e3,
+        "_ZNK21CTaskComplexLeaveBoat13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[434], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_p3,
+        "_ZNK21CTaskComplexLeaveBoat13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[434], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_s3,
+        "_ZNK21CTaskComplexLeaveBoat13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[434], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_e4,
+        "_ZN20CTaskComplexLeaveCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[435], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_p4,
+        "_ZN20CTaskComplexLeaveCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[435], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_s4,
+        "_ZN20CTaskComplexLeaveCar13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[435], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_e5,
+        "_ZNK27CTaskComplexLeaveCarAndFlee13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[436], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_p5,
+        "_ZNK27CTaskComplexLeaveCarAndFlee13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[436], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_s5,
+        "_ZNK27CTaskComplexLeaveCarAndFlee13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[436], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_e6,
+        "_ZNK29CTaskComplexLeaveCarAndWander13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[437], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_p6,
+        "_ZNK29CTaskComplexLeaveCarAndWander13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[437], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_s6,
+        "_ZNK29CTaskComplexLeaveCarAndWander13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[437], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_e7,
         "_ZNK35CTaskComplexLeaveCarAsPassengerWait13CreateSubTaskEiP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 431; i < 439; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[438], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_create_6,
-        "_ZN32CTaskComplexMedicTreatInjuredPed13CreateSubTaskEi",
-        "_ZNK27CTaskComplexMoveBackAndJump13CreateSubTaskEi",
-        "_ZNK49CTaskComplexObserveTrafficLightsAndAchieveHeading13CreateSubTaskEi",
-        "_ZNK18CTaskComplexOnFire13CreateSubTaskEi",
-        "_ZN30CTaskComplexPlayHandSignalAnim13CreateSubTaskEi",
-        "_ZNK25CTaskComplexPolicePursuit13CreateSubTaskEiP4CPed",
-        "_ZNK26CTaskComplexPresentIDToCop13CreateSubTaskEiPK4CPed",
+DT_TEST(tasks_wave9, tasks_w9_create_5_p7,
+        "_ZNK35CTaskComplexLeaveCarAsPassengerWait13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[438], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_5_s7,
+        "_ZNK35CTaskComplexLeaveCarAsPassengerWait13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[438], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_e0,
+        "_ZN32CTaskComplexMedicTreatInjuredPed13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[439], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_p0,
+        "_ZN32CTaskComplexMedicTreatInjuredPed13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[439], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_s0,
+        "_ZN32CTaskComplexMedicTreatInjuredPed13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[439], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_e1,
+        "_ZNK27CTaskComplexMoveBackAndJump13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[440], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_p1,
+        "_ZNK27CTaskComplexMoveBackAndJump13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[440], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_s1,
+        "_ZNK27CTaskComplexMoveBackAndJump13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[440], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_e2,
+        "_ZNK49CTaskComplexObserveTrafficLightsAndAchieveHeading13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[441], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_p2,
+        "_ZNK49CTaskComplexObserveTrafficLightsAndAchieveHeading13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[441], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_s2,
+        "_ZNK49CTaskComplexObserveTrafficLightsAndAchieveHeading13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[441], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_e3,
+        "_ZNK18CTaskComplexOnFire13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[442], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_p3,
+        "_ZNK18CTaskComplexOnFire13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[442], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_s3,
+        "_ZNK18CTaskComplexOnFire13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[442], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_e4,
+        "_ZN30CTaskComplexPlayHandSignalAnim13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[443], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_p4,
+        "_ZN30CTaskComplexPlayHandSignalAnim13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[443], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_s4,
+        "_ZN30CTaskComplexPlayHandSignalAnim13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[443], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_e5,
+        "_ZNK25CTaskComplexPolicePursuit13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[444], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_p5,
+        "_ZNK25CTaskComplexPolicePursuit13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[444], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_s5,
+        "_ZNK25CTaskComplexPolicePursuit13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[444], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_e6,
+        "_ZNK26CTaskComplexPresentIDToCop13CreateSubTaskEiPK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[445], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_p6,
+        "_ZNK26CTaskComplexPresentIDToCop13CreateSubTaskEiPK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[445], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_s6,
+        "_ZNK26CTaskComplexPresentIDToCop13CreateSubTaskEiPK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[445], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_e7,
         "_ZN29CTaskComplexProstituteSolicit13CreateSubTaskEiP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 439; i < 447; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[446], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_create_7,
-        "_ZN25CTaskComplexReactToAttack13CreateSubTaskEi",
-        "_ZN29CTaskComplexReactToGunAimedAt13CreateSubTaskEiP4CPed",
-        "_ZNK20CTaskComplexRoadRage13CreateSubTaskEiP4CPed",
-        "_ZN32CTaskComplexScreamInCarThenLeave13CreateSubTaskEiP4CPed",
-        "_ZNK22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE13CreateSubTaskEiP4CPed",
-        "_ZNK22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE13CreateSubTaskEiP4CPed",
-        "_ZNK22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE13CreateSubTaskEiP4CPed",
+DT_TEST(tasks_wave9, tasks_w9_create_6_p7,
+        "_ZN29CTaskComplexProstituteSolicit13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[446], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_6_s7,
+        "_ZN29CTaskComplexProstituteSolicit13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[446], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_e0,
+        "_ZN25CTaskComplexReactToAttack13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[447], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_p0,
+        "_ZN25CTaskComplexReactToAttack13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[447], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_s0,
+        "_ZN25CTaskComplexReactToAttack13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[447], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_e1,
+        "_ZN29CTaskComplexReactToGunAimedAt13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[448], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_p1,
+        "_ZN29CTaskComplexReactToGunAimedAt13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[448], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_s1,
+        "_ZN29CTaskComplexReactToGunAimedAt13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[448], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_e2,
+        "_ZNK20CTaskComplexRoadRage13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[449], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_p2,
+        "_ZNK20CTaskComplexRoadRage13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[449], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_s2,
+        "_ZNK20CTaskComplexRoadRage13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[449], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_e3,
+        "_ZN32CTaskComplexScreamInCarThenLeave13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[450], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_p3,
+        "_ZN32CTaskComplexScreamInCarThenLeave13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[450], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_s3,
+        "_ZN32CTaskComplexScreamInCarThenLeave13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[450], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_e4,
+        "_ZNK22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[451], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_p4,
+        "_ZNK22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[451], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_s4,
+        "_ZNK22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[451], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_e5,
+        "_ZNK22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[452], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_p5,
+        "_ZNK22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[452], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_s5,
+        "_ZNK22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[452], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_e6,
+        "_ZNK22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[453], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_p6,
+        "_ZNK22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[453], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_s6,
+        "_ZNK22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[453], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_e7,
         "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE13CreateSubTaskEiP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 447; i < 455; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[454], g, 0);
 }
 
-DT_TEST(tasks_wave9, tasks_w9_create_8,
-        "_ZNK22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE13CreateSubTaskEiP4CPed",
-        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE13CreateSubTaskEiP4CPed",
-        "_ZNK22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE13CreateSubTaskEiP4CPed",
-        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE13CreateSubTaskEiP4CPed",
-        "_ZN24CTaskComplexShuffleSeats13CreateSubTaskEiP4CPed",
-        "_ZN38CTaskComplexSitDownThenIdleThenStandUp13CreateSubTaskEi",
-        "_ZN27CTaskComplexSmartFleeEntity13CreateSubTaskEi",
+DT_TEST(tasks_wave9, tasks_w9_create_7_p7,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[454], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_7_s7,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[454], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_e0,
+        "_ZNK22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[455], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_p0,
+        "_ZNK22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[455], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_s0,
+        "_ZNK22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[455], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_e1,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[456], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_p1,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[456], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_s1,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[456], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_e2,
+        "_ZNK22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[457], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_p2,
+        "_ZNK22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[457], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_s2,
+        "_ZNK22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[457], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_e3,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[458], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_p3,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[458], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_s3,
+        "_ZNK22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[458], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_e4,
+        "_ZN24CTaskComplexShuffleSeats13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[459], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_p4,
+        "_ZN24CTaskComplexShuffleSeats13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[459], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_s4,
+        "_ZN24CTaskComplexShuffleSeats13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[459], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_e5,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[460], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_p5,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[460], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_s5,
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUp13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[460], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_e6,
+        "_ZN27CTaskComplexSmartFleeEntity13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[461], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_p6,
+        "_ZN27CTaskComplexSmartFleeEntity13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[461], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_s6,
+        "_ZN27CTaskComplexSmartFleeEntity13CreateSubTaskEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[461], g, 2);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_e7,
         "_ZN26CTaskComplexSmartFleePoint13CreateSubTaskEiP4CPed") {
     Guards g;
     if (!g.install(c)) return;
-    for (int i = 455; i < 463; ++i) runEntry(c, kEntries[i], g);
+    runEntry(c, kEntries[462], g, 0);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_p7,
+        "_ZN26CTaskComplexSmartFleePoint13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[462], g, 1);
+}
+
+DT_TEST(tasks_wave9, tasks_w9_create_8_s7,
+        "_ZN26CTaskComplexSmartFleePoint13CreateSubTaskEiP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[462], g, 2);
 }
 
 DT_TEST(tasks_wave9, tasks_w9_create_9,
@@ -2137,7 +10257,8 @@ DT_TEST(tasks_wave9, tasks_w9_create_9,
         "_ZN30CTaskComplexUsePairedAttractor13CreateSubTaskEiP4CPed",
         "_ZNK23CTaskComplexUseSwatRope13CreateSubTaskEiP4CPed",
         "_ZN25CTaskComplexWaitForBackup13CreateSubTaskEiP4CPed",
-        "_ZNK28CTaskComplexWalkAlongsidePed13CreateSubTaskEiP4CPed") {
+        "_ZNK28CTaskComplexWalkAlongsidePed13CreateSubTaskEiP4CPed"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 463; i < 471; ++i) runEntry(c, kEntries[i], g);
@@ -2146,7 +10267,8 @@ DT_TEST(tasks_wave9, tasks_w9_create_9,
 DT_TEST(tasks_wave9, tasks_w9_create_10,
         "_ZNK36CTaskComplexWalkRoundBuildingAttempt13CreateSubTaskEiP4CPed",
         "_ZNK27CTaskComplexWalkRoundObject13CreateSubTaskEiPK4CPed",
-        "_ZN18CTaskComplexWander13CreateSubTaskEPK4CPedi") {
+        "_ZN18CTaskComplexWander13CreateSubTaskEPK4CPedi"
+) {
     Guards g;
     if (!g.install(c)) return;
     for (int i = 471; i < 474; ++i) runEntry(c, kEntries[i], g);

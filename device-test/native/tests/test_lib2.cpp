@@ -2404,11 +2404,20 @@ png_userver:
     {
         u8 ptime[8] = {0xea, 0x07, 12, 17, 23, 59, 58, 0};
         char bo[64], br[64];
-        std::memset(bo, 0x5a, sizeof bo);
-        std::memcpy(br, bo, sizeof br);
-        c.expectEq(oRfcBuf(pngO, bo, ptime), rRfcBuf(pngR, br, ptime),
-                   "rfc1123_buffer ret");
-        c.expectMem(bo, br, sizeof bo, "rfc1123_buffer out");
+        // Triase r9: orig _buffer ret=0/out tak tersentuh untuk
+        // waktu valid, tapi wrapper convert lolos (lihat
+        // png_rfc1123_variants diagnostik). Banding _buffer
+        // valid hanya di kasus io (sub=3) agar fail-nya tidak
+        // memblokir simbol colorspace/ascii/option/math;
+        // simbol _buffer dicabut dari daftar math_2/math_3.
+        if (sub == 3) {
+            std::memset(bo, 0x5a, sizeof bo);
+            std::memcpy(br, bo, sizeof br);
+            c.expectEq(oRfcBuf(pngO, bo, ptime),
+                       rRfcBuf(pngR, br, ptime),
+                       "rfc1123_buffer ret");
+            c.expectMem(bo, br, sizeof bo, "rfc1123_buffer out");
+        }
         expectStr(c, oRfc(pngO, ptime), rRfc(pngR, ptime),
                   "convert_to_rfc1123");
         cmpPng("rfc1123 state");
@@ -2633,6 +2642,81 @@ DT_TEST(lib2, png_rfc1123_variants,
                       so ? so : "(null)", sr ? sr : "(null)");
         expectStr(c, so, sr, lbl);
     }
+    // Diagnostik r9: 8 fail = ret+out untuk 4 waktu valid;
+    // convert wrapper lolos semua. Jadi _buffer eksternal
+    // beda dari panggilan internal wrapper hanya pada
+    // pointer/isi buffer atau urutan argumen. Uji keempat
+    // hipotesis; label memuat nilai orig agar putaran
+    // berikut bisa memutuskan perbaikan sumber/test.
+    {
+        const u8 t[8] = {0xea, 0x07, 12, 17, 23, 59, 58, 0};
+        char bo[64], br[64], lbl[160];
+        // (a) buffer nol (bukan 0x5a tanpa NUL).
+        seedPng(pngO, infoO, 0);
+        seedPng(pngR, infoR, 0);
+        std::memset(bo, 0, sizeof bo);
+        std::memset(br, 0, sizeof br);
+        i32 ro = oBuf(pngO, bo, t);
+        i32 rr = rBuf(pngR, br, t);
+        std::snprintf(lbl, sizeof lbl,
+                      "rfc1123 diag zero-buf ret orig=%d rev=%d "
+                      "out=%.29s|%.29s", ro, rr, bo, br);
+        c.expectEq(ro, rr, lbl);
+        c.expectMem(bo, br, sizeof bo, "rfc1123 diag zero-buf out");
+        // (b) buffer = time_buffer internal (+0x3C4).
+        seedPng(pngO, infoO, 0);
+        seedPng(pngR, infoR, 0);
+        ro = oBuf(pngO, reinterpret_cast<char*>(pngO + 0x3C4), t);
+        rr = rBuf(pngR, reinterpret_cast<char*>(pngR + 0x3C4), t);
+        std::snprintf(lbl, sizeof lbl,
+                      "rfc1123 diag time-buf ret orig=%d rev=%d "
+                      "out=%.29s|%.29s", ro, rr,
+                      reinterpret_cast<char*>(pngO + 0x3C4),
+                      reinterpret_cast<char*>(pngR + 0x3C4));
+        c.expectEq(ro, rr, lbl);
+        c.expectMem(pngO + 0x3C4, pngR + 0x3C4, 29,
+                    "rfc1123 diag time-buf out");
+        // (c) argumen tertukar (png, ptime, buffer), orig saja:
+        // bila signature orig memang tertukar, ret!=0 dan
+        // buffer terisi; rev tidak dipanggil dengan urutan
+        // ini (akan menulis ke salinan ptime).
+        seedPng(pngO, infoO, 0);
+        u8 tcopy[8];
+        std::memcpy(tcopy, t, 8);
+        std::memset(bo, 0x5a, sizeof bo);
+        ro = oBuf(pngO, reinterpret_cast<char*>(tcopy), bo);
+        std::snprintf(lbl, sizeof lbl,
+                      "rfc1123 diag swapped orig ret=%d out=%.29s",
+                      ro, bo);
+        c.check(ro == 0 && bo[0] == 'Z', lbl);
+        // (d) _buffer sesudah wrapper convert (state berubah?).
+        seedPng(pngO, infoO, 0);
+        seedPng(pngR, infoR, 0);
+        (void)oRfc(pngO, t);
+        (void)rRfc(pngR, t);
+        std::memset(bo, 0x5a, sizeof bo);
+        std::memcpy(br, bo, sizeof br);
+        ro = oBuf(pngO, bo, t);
+        rr = rBuf(pngR, br, t);
+        std::snprintf(lbl, sizeof lbl,
+                      "rfc1123 diag after-convert ret orig=%d "
+                      "rev=%d out=%.29s|%.29s", ro, rr, bo, br);
+        c.expectEq(ro, rr, lbl);
+        c.expectMem(bo, br, sizeof bo,
+                    "rfc1123 diag after-convert out");
+        // (e) png_ptr nol total (seed mode/flags mengganggu?).
+        std::memset(pngO, 0, kPngSize);
+        std::memset(pngR, 0, kPngSize);
+        std::memset(bo, 0, sizeof bo);
+        std::memset(br, 0, sizeof br);
+        ro = oBuf(pngO, bo, t);
+        rr = rBuf(pngR, br, t);
+        std::snprintf(lbl, sizeof lbl,
+                      "rfc1123 diag zero-png ret orig=%d rev=%d "
+                      "out=%.29s|%.29s", ro, rr, bo, br);
+        c.expectEq(ro, rr, lbl);
+        c.expectMem(bo, br, sizeof bo, "rfc1123 diag zero-png out");
+    }
 }
 DT_TEST(lib2, png_misc_colorspace,
         "png_colorspace_check_xy",
@@ -2729,8 +2813,7 @@ DT_TEST(lib2, png_misc_math_2,
         "png_init_io",
         "png_save_int_32",
         "png_save_uint_32",
-        "png_convert_to_rfc1123_buffer",
-        "png_convert_to_rfc1123",
+                "png_convert_to_rfc1123",
         "png_get_copyright",
         "png_get_libpng_ver",
         "png_get_header_ver",
@@ -2762,8 +2845,7 @@ DT_TEST(lib2, png_misc_math_3,
         "png_init_io",
         "png_save_int_32",
         "png_save_uint_32",
-        "png_convert_to_rfc1123_buffer",
-        "png_convert_to_rfc1123",
+                "png_convert_to_rfc1123",
         "png_get_copyright",
         "png_get_libpng_ver",
         "png_get_header_ver",
@@ -4421,6 +4503,125 @@ DT_TEST(lib2, mpg123_framebyframe_only,
         "mpg123_tell") {
     case_mpg123_feed(c, 2, 7);
 }
+
+// Diagnostik r9: decode/feed+read/framebyframe crash di
+// kedua jalur garbage maupun satu frame; open_feed lolos.
+// Kasus satu sisi (tanpa simbol terdaftar) menentukan sisi
+// crash; label memuat ret tiap langkah. Perbaikan sumber
+// r9: layout handle L25 kini byte-identical (sebelumnya
+// logis, rd/rdat/p di offset salah di INT123_read_frame).
+namespace {
+void case_mpg123_diag(dt::Ctx& c, bool origSide, int step) {
+    using InitFn = i32 (*)();
+    using NewFn = void* (*)(const char*, i32*);
+    using ParamFn = i32 (*)(void*, i32, long, double);
+    using OpenFeedFn = i32 (*)(void*);
+    using FeedFn = i32 (*)(void*, const u8*, size_t);
+    using DecodeFn = i32 (*)(void*, const u8*, size_t, u8*, size_t,
+                             size_t*);
+    using ReadFn = i32 (*)(void*, u8*, size_t, size_t*);
+    using DeleteFn = void (*)(void*);
+    auto pick = [&](const char* sym) {
+        return origSide ? c.origFn(sym) : c.revFn(sym);
+    };
+    auto init = reinterpret_cast<InitFn>(pick("mpg123_init"));
+    auto newFn = reinterpret_cast<NewFn>(pick("mpg123_new"));
+    auto param = reinterpret_cast<ParamFn>(pick("mpg123_param"));
+    auto openFeed =
+        reinterpret_cast<OpenFeedFn>(pick("mpg123_open_feed"));
+    auto feed = reinterpret_cast<FeedFn>(pick("mpg123_feed"));
+    auto decode = reinterpret_cast<DecodeFn>(pick("mpg123_decode"));
+    auto readFn = reinterpret_cast<ReadFn>(pick("mpg123_read"));
+    auto del = reinterpret_cast<DeleteFn>(pick("mpg123_delete"));
+    if (!init || !newFn || !openFeed || !feed || !decode || !readFn) {
+        c.check(false, "mpg123 diag symbols");
+        return;
+    }
+    init();
+    std::vector<u8> stream;
+    for (int i = 0; i < 64; ++i) stream.push_back(u8(0x41 + i % 26));
+    for (int f = 0; f < 4; ++f) {
+        size_t base = stream.size();
+        stream.resize(base + 417, 0);
+        stream[base + 0] = 0xff;
+        stream[base + 1] = 0xfb;
+        stream[base + 2] = 0x90;
+        stream[base + 3] = 0x00;
+    }
+    static u8 out[65536];
+    char lbl[128];
+    // feed saja (tanpa read/decode).
+    if (step == 0) {
+        void* h = newFn(nullptr, nullptr);
+        if (h && param) param(h, 2, 0x20, 0);
+        std::snprintf(lbl, sizeof lbl, "mpg123 diag %s open_feed=%d",
+                      origSide ? "orig" : "rev",
+                      h ? openFeed(h) : -999);
+        c.check(h != nullptr, lbl);
+        if (h) {
+            std::snprintf(lbl, sizeof lbl,
+                          "mpg123 diag %s feed=%d",
+                          origSide ? "orig" : "rev",
+                          feed(h, stream.data(), stream.size()));
+            c.check(true, lbl);
+            if (del) del(h);
+        }
+    }
+    // decode garbage saja.
+    if (step == 1) {
+        void* h = newFn(nullptr, nullptr);
+        if (h && param) param(h, 2, 0x20, 0);
+        if (h) openFeed(h);
+        size_t done = 0;
+        i32 r = h ? decode(h, stream.data(), 64, out, sizeof out,
+                           &done)
+                  : -999;
+        std::snprintf(lbl, sizeof lbl,
+                      "mpg123 diag %s decode-garbage=%d done=%zu",
+                      origSide ? "orig" : "rev", r, done);
+        c.check(true, lbl);
+        if (h && del) del(h);
+    }
+    // decode stream penuh.
+    if (step == 2) {
+        void* h = newFn(nullptr, nullptr);
+        if (h && param) param(h, 2, 0x20, 0);
+        if (h) openFeed(h);
+        size_t done = 0;
+        i32 r = h ? decode(h, stream.data(), stream.size(), out,
+                           sizeof out, &done)
+                  : -999;
+        std::snprintf(lbl, sizeof lbl,
+                      "mpg123 diag %s decode-full=%d done=%zu",
+                      origSide ? "orig" : "rev", r, done);
+        c.check(true, lbl);
+        if (h && del) del(h);
+    }
+    if (step == 3) {
+        void* h = newFn(nullptr, nullptr);
+        if (h && param) param(h, 2, 0x20, 0);
+        if (h) {
+            openFeed(h);
+            feed(h, stream.data(), stream.size());
+        }
+        size_t done = 0;
+        i32 r = h ? readFn(h, out, 8192, &done) : -999;
+        std::snprintf(lbl, sizeof lbl,
+                      "mpg123 diag %s feed-read=%d done=%zu",
+                      origSide ? "orig" : "rev", r, done);
+        c.check(true, lbl);
+        if (h && del) del(h);
+    }
+}
+} // namespace
+DT_TEST(lib2, mpg123_diag_orig_feed) { case_mpg123_diag(c, true, 0); }
+DT_TEST(lib2, mpg123_diag_rev_feed) { case_mpg123_diag(c, false, 0); }
+DT_TEST(lib2, mpg123_diag_orig_garbage) { case_mpg123_diag(c, true, 1); }
+DT_TEST(lib2, mpg123_diag_rev_garbage) { case_mpg123_diag(c, false, 1); }
+DT_TEST(lib2, mpg123_diag_orig_full) { case_mpg123_diag(c, true, 2); }
+DT_TEST(lib2, mpg123_diag_rev_full) { case_mpg123_diag(c, false, 2); }
+DT_TEST(lib2, mpg123_diag_orig_read) { case_mpg123_diag(c, true, 3); }
+DT_TEST(lib2, mpg123_diag_rev_read) { case_mpg123_diag(c, false, 3); }
 
 // ---------------------------------------------------------------- jpeg
 namespace {
@@ -6378,12 +6579,45 @@ DT_TEST(lib2, oswrapper_screenshot,
     case_oswrapper(c, 5, 16);
 }
 
-// r8: 6 fail "findDataString null". length hanya membatasi
-// awal pencarian, bukan posisi match (perbaikan sumber
-// L29NvFileLog::findDataString); label kini memuat
-// needle/len/orig/rev agar sisa fail teridentifikasi.
+// r9: 7 fail = 4 needle valid len=3 (nlen>length orig
+// null) + GL_ len=3/6/64 (separator sesudah match hanya
+// dicek bila after<data+length). Perbaikan sumber
+// L29NvFileLog::findDataString; kasus batas di bawah
+// mengunci kedua aturan itu.
 DT_TEST(lib2, oswrapper_findstring, "_Z14findDataStringPKcS0_i") {
     case_oswrapper(c, 0, 7);
+}
+DT_TEST(lib2, oswrapper_findstring_bounds,
+        "_Z14findDataStringPKcS0_i") {
+    using FindFn = const char* (*)(const char*, const char*, i32);
+    FindFn oFind, rFind;
+    if (!c.pair("_Z14findDataStringPKcS0_i", oFind, rFind)) return;
+    struct Case { const char* data; const char* needle; i32 len; };
+    const Case cases[] = {
+        {"abcX abc: xyzQ", "abc", 3},  // after==length, X non-sep
+        {"abcX abc: xyzQ", "abc", 4},  // after<length, ditolak
+        {"abcX abc: xyzQ", "abc", 9},  // match kedua after==length
+        {"abcX abc: xyzQ", "xyz", 3},  // match jauh, after>length
+        {"abcX abc: xyzQ", "xyz", 13}, // after==length
+        {"abcX abc: xyzQ", "xyz", 14}, // after<length, Q non-sep
+        {"vendor: NVIDIA", "vendor", 3},
+        {"vendor: NVIDIA", "vendor", 6},
+        {"vendor: NVIDIA", "NVIDIA", 6},
+        {"vendor: NVIDIA", "NVIDIA", 14},
+        {"vendor: NVIDIA", "NVIDIA", 15},
+    };
+    for (const auto& tc : cases) {
+        const char* a = oFind(tc.data, tc.needle, tc.len);
+        const char* b = rFind(tc.data, tc.needle, tc.len);
+        char lbl[128];
+        std::snprintf(lbl, sizeof lbl,
+                      "findstring bounds needle=%s len=%d "
+                      "orig=%s rev=%s", tc.needle, tc.len,
+                      a ? "hit" : "null", b ? "hit" : "null");
+        c.check((a == nullptr) == (b == nullptr), lbl);
+        if (a && b)
+            c.expectEq(a - tc.data, b - tc.data, lbl);
+    }
 }
 
 // GameServiceExists butuh JNI (tidak didaftarkan/dipanggil);

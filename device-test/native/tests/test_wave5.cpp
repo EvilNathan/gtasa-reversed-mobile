@@ -112,7 +112,7 @@ struct FxGlobals {
     // set. curCamera (+0x00) stays null: RwRenderStateSet
     // then takes its error return instead of jumping through
     // an uninitialised stdFunc.
-    void setupEngine(dt::Ctx& c) {
+    void setupEngine(dt::Ctx& c, int onlySide = -1) {
         // Per-sisi (dulu satu blok bersama: module globals
         // kedua sisi saling menimpa) + modul memory/error/
         // vector/matrix dibuka seperti pola test_rw2.
@@ -125,7 +125,8 @@ struct FxGlobals {
         using OpenFn = int32_t (*)(void*, int32_t, int32_t);
         using VoidOpenFn = int32_t (*)();
         using MemOpenFn = int32_t (*)(const void*);
-        for (int side = 0; side < 2; ++side) {
+        for (int side = onlySide >= 0 ? onlySide : 0;
+             side < (onlySide >= 0 ? onlySide + 1 : 2); ++side) {
             unsigned char* engine = engines[side];
             std::memset(engine, 0, 0x1000);
             put<void*>(engine, 0x248,
@@ -220,10 +221,22 @@ struct FxGlobals {
                     create ? create() : std::calloc(1, 0x40));
                 if (!m) m = static_cast<unsigned char*>(
                     std::calloc(1, 0x40));
-                std::memset(m, 0, 0x40);
+                // Jangan memset: flags/header RwMatrixCreate
+                // di lane pad (+0x0C/+0x1C/+0x2C/+0x3C) harus
+                // utuh agar RwMatrixDestroy di Exit valid
+                // (kandidat crash r9 FxManager/Fx Exit).
                 put<float>(m, 0x00, 1.0f);
+                put<float>(m, 0x04, 0.0f);
+                put<float>(m, 0x08, 0.0f);
+                put<float>(m, 0x10, 0.0f);
                 put<float>(m, 0x14, 1.0f);
+                put<float>(m, 0x18, 0.0f);
+                put<float>(m, 0x20, 0.0f);
+                put<float>(m, 0x24, 0.0f);
                 put<float>(m, 0x28, 1.0f);
+                put<float>(m, 0x30, 0.0f);
+                put<float>(m, 0x34, 0.0f);
+                put<float>(m, 0x38, 0.0f);
                 put<void*>(man, 0xC0 + i * 8, m);
             }
             // Re-arm txd slot 0 (Exit PoolDeletes it).
@@ -406,7 +419,9 @@ void presetObj(unsigned char* obj, int size, int preset, int attribs,
 
 
 namespace {
-void runMeth(dt::Ctx& c, const MethSym& s) {
+// onlySide>=0: diagnostik satu sisi (tanpa simbol
+// terdaftar), lewati compare; crash mengidentifikasi sisi.
+void runMeth(dt::Ctx& c, const MethSym& s, int onlySide = -1) {
     void* oFn = c.origFn(s.sym);
     void* rFn = c.revFn(s.sym);
     if (!oFn || !rFn) { c.check(false, s.sym); return; }
@@ -585,11 +600,16 @@ void runMeth(dt::Ctx& c, const MethSym& s) {
                 unsigned char* mats = g_scratch2 + 0x800;
                 std::memset(g_scratch2, 0, 0x1000);
                 put<void*>(ent, 0x20, clump);
+                // RpClump atomicList head+tail (+0x10/+0x18),
+                // RpAtomic inClumpLink +0x60, clump ptr +0x58
+                // (RwClump.h layout TERAMATI).
                 put<void*>(clump, 0x10, atomic + 0x60);
+                put<void*>(clump, 0x18, atomic + 0x60);
+                put<void*>(atomic, 0x58, clump);
                 put<void*>(atomic, 0x60, clump + 0x10);
                 put<void*>(atomic, 0x68, clump + 0x10);
                 for (int off = 0; off < 0x400; off += 8)
-                    if (off != 0x60 && off != 0x68)
+                    if (off != 0x58 && off != 0x60 && off != 0x68)
                         put<void*>(atomic, off, hier);
                 // Skin plugin offset may be -1/unregistered
                 // (BSS) or beyond the fake atomic: pin it to
@@ -783,6 +803,7 @@ void runMeth(dt::Ctx& c, const MethSym& s) {
                 std::memcpy(obj, self, s.size);
             std::memcpy(argSnap[side], g_scratch, 0x400);
         }
+        if (onlySide >= 0) continue;
         c.expectEq<int64_t>(rets[0], rets[1], s.sym);
         // Manager heap/list lanes + Fx static-system lanes:
         // mask when both sides non-null (see expectObj).
@@ -2348,5 +2369,40 @@ DT_TEST(fx_wave5, fx_w5_meth_17,
         "_ZN11FxPrtMult_c5SetUpEfffffff") {
     if (!g_glob.init(c)) return;
     for (int k = 136; k < 138; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+// Diagnostik r9 (tanpa simbol): Fx_c::Exit + FxManager::Exit
+// crash bersama, CreateInstance + AttachToBone crash; sisi
+// belum diketahui. Fx_c::Exit tidak perlu diag terpisah
+// (jalurnya sama dengan FxManager::Exit).
+DT_TEST(fx_wave5, fx_diag_manager_exit_orig) {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[64], 0);
+    g_glob.restore();
+}
+DT_TEST(fx_wave5, fx_diag_manager_exit_rev) {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[64], 1);
+    g_glob.restore();
+}
+DT_TEST(fx_wave5, fx_diag_create_instance_orig) {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[37], 0);
+    g_glob.restore();
+}
+DT_TEST(fx_wave5, fx_diag_create_instance_rev) {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[37], 1);
+    g_glob.restore();
+}
+DT_TEST(fx_wave5, fx_diag_attach_bone_orig) {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[105], 0);
+    g_glob.restore();
+}
+DT_TEST(fx_wave5, fx_diag_attach_bone_rev) {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[105], 1);
     g_glob.restore();
 }

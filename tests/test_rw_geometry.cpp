@@ -540,9 +540,12 @@ int main() {
     CHECK(g_mallocSizes[1] == 0x28 + 4 * 12 * 2);
     CHECK(geo->morphTarget[0].parentGeom == geo);
     CHECK_F(geo->morphTarget[0].boundingSphere.radius, 0.0f);
-    // Quirk: last (only) morph target verts/normals untouched.
-    CHECK(reinterpret_cast<uint64>(geo->morphTarget[0].verts) ==
-          0xABABABABABABABABu);
+    // Fixup covers the only morph target too (TERAMATI disasm
+    // 0x2BC9E4; koreksi r9 off-by-one lama).
+    CHECK(reinterpret_cast<char*>(geo->morphTarget[0].verts) ==
+          reinterpret_cast<char*>(geo->morphTarget) + 0x28);
+    CHECK(reinterpret_cast<char*>(geo->morphTarget[0].normals) ==
+          reinterpret_cast<char*>(geo->morphTarget) + 0x28 + 48);
     CHECK(Calls("RegistryInitObject") == 1);
     CHECK(g_lastRegistrySizeOfStruct == 0xA8);
 
@@ -560,18 +563,23 @@ int main() {
     CHECK(static_cast<unsigned char>(morphBlock[2 * 0x28]) ==
           0x11);
     CHECK(geo->morphTarget[1].parentGeom == geo);
-    // Untouched by fixup: still the shifted data pattern.
-    CHECK(reinterpret_cast<uint64>(geo->morphTarget[1].verts) ==
-          0x1111111111111111u);
+    // Fixup covers the last entry too (koreksi r9).
+    CHECK(reinterpret_cast<char*>(geo->morphTarget[1].verts) ==
+          morphBlock + 2 * 0x28 + 96);
+    CHECK(reinterpret_cast<char*>(geo->morphTarget[1].normals) ==
+          morphBlock + 2 * 0x28 + 144);
 
     // RemoveMorphTarget(0): entry 1 header/data kept.
     geo->morphTarget[1].boundingSphere.radius = 3.0f;
     CHECK(RpGeometryRemoveMorphTarget(geo, 0) == geo);
     CHECK(geo->numMorphTargets == 1);
     CHECK_F(geo->morphTarget[0].boundingSphere.radius, 3.0f);
-    // Fixup loop empty for a single target: verts stay stale.
-    CHECK(reinterpret_cast<uint64>(geo->morphTarget[0].verts) ==
-          0x1111111111111111u);
+    // Fixup recomputes the single remaining target (koreksi r9).
+    morphBlock = reinterpret_cast<char*>(geo->morphTarget);
+    CHECK(reinterpret_cast<char*>(geo->morphTarget[0].verts) ==
+          morphBlock + 0x28);
+    CHECK(reinterpret_cast<char*>(geo->morphTarget[0].normals) ==
+          morphBlock + 0x28 + 48);
 
     // Lock/Unlock build mesh from triangles.
     Reset();

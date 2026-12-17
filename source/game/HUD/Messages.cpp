@@ -25,11 +25,13 @@
 //   copies that many GxtChars back and zeroes the rest of the
 //   400-GxtChar destination. Copies are capped at 400 here; the
 //   original overflows both buffers for longer inputs.
-// - ClearThisPrint/ClearThisBigPrint rescan while any slot scanned
-//   before the match had the target as a proper prefix; with no
-//   exact match that loop never terminates in the original (and
-//   here). ClearThisPrint's scan also stops at the first empty
-//   Brief slot, ClearThisBigPrint's does not.
+// - ClearThisPrint/ClearThisBigPrint rescan after every removal
+//   (TERAMATI csinc flag: exact match sets it to 1, a slot with
+//   the target as proper prefix increments it), so ALL exact
+//   matches are removed; with a prefix slot but no exact match
+//   that loop never terminates in the original (and here).
+//   ClearThisPrint's scan also stops at the first empty Brief
+//   slot, ClearThisBigPrint's does not.
 // - CutString scans backwards for a space with no lower bound in
 //   the original (reads before the buffer when a word exceeds
 //   maxLength); here that case hard-cuts at maxLength instead
@@ -580,8 +582,11 @@ void CMessages::ClearThisPrint(uint16* message) {
             }
             i++;
         }
-        if (!matched)
-            continue; // prefixCount > 0 here loops forever (quirk)
+        if (!matched) {
+            if (prefixCount == 0)
+                break;
+            continue; // prefix but no exact: loops forever (quirk)
+        }
         RemoveAt(BriefMessages, 8, i);
         if (i == 0) {
             BriefMessages[0].WhenStarted =
@@ -590,7 +595,7 @@ void CMessages::ClearThisPrint(uint16* message) {
                 BriefMessages[0].bAddToPreviousBriefs)
                 AddBriefFrontToPrevious();
         }
-    } while (prefixCount > 0);
+    } while (true); // rescan after each removal (TERAMATI)
 }
 
 void CMessages::ClearThisBigPrint(uint16* message) {
@@ -613,13 +618,16 @@ void CMessages::ClearThisBigPrint(uint16* message) {
                 }
             }
         }
-        if (foundStyle < 0)
-            continue; // prefixCount > 0 here loops forever (quirk)
+        if (foundStyle < 0) {
+            if (prefixCount == 0)
+                break;
+            continue; // prefix but no exact: loops forever (quirk)
+        }
         RemoveAt(BIGMessages[foundStyle], 4, foundIndex);
         if (foundIndex == 0)
             BIGMessages[foundStyle][0].WhenStarted =
                 ext::CTimer_m_snTimeInMilliseconds;
-    } while (prefixCount > 0);
+    } while (true); // rescan after each removal (TERAMATI)
 }
 
 void CMessages::ClearThisBigPrintNow(uint32 style) {

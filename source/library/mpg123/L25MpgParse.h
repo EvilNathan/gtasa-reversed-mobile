@@ -21,12 +21,11 @@
 //   calls in read_frame; check_lame_tag/guess_freeformat_framesize/
 //   head_check/frame_fill_toc inlined into INT123_read_frame).
 //
-// SHORTCUT (commented, deliberate): the handle layout below is a
-// logical reconstruction containing every field these 46 functions
-// touch; it is NOT byte-identical to the binary layout (binary
-// offsets e.g. cpu_opts.type +0x93d8, synth +0x93f0, lsf +0x9424,
+// Handle layout below IS byte-identical to the binary
+// (cpu_opts.type +0x93d8, synth +0x93f0, lsf +0x9424,
 // lay +0x9434, sampling_frequency +0x9448, p.verbose +0xb578,
-// p.flags +0xb580, err +0xb6c8, bsbuf +0xb428 -- TERAMATI).
+// p.flags +0xb580, err +0xb6c8, bsbuf +0xb428 -- TERAMATI;
+// triase r9: the former logical layout crashed rev decode).
 // mpg123_string layout IS exact: p +0, size +8, fill +16 (TERAMATI).
 
 #include <cstddef>
@@ -109,11 +108,13 @@ struct mpg123_string {
     std::size_t fill = 0;   // +0x10 TERAMATI (includes trailing NUL)
 };
 
+// DWARF exact (24 bytes): rate at +0x10, not +0x0C.
 struct audioformat {
-    int encoding = 0;
-    int encsize = 0;
-    int channels = 0;
-    long rate = 0;
+    int encoding = 0; // 0x00
+    int encsize = 0;  // 0x04
+    int channels = 0; // 0x08
+    int pad_ = 0;     // 0x0C
+    long rate = 0;    // 0x10
 };
 
 struct mpg123_handle_struct;
@@ -154,21 +155,38 @@ enum : int {
     READER_BUFFERED = 0x8, READER_NONBLOCK = 0x20, READER_HANDLEIO = 0x40,
 };
 
+// DWARF exact (0xA8 bytes; L22 reader_data). Only filelen/flags
+// are touched here, at their real offsets (flags +0x20).
 struct reader_data {
-    off_t filelen = -1;
-    off_t filepos = 0;
-    int flags = 0;
+    off_t filelen = -1; // 0x00
+    off_t filepos = 0;  // 0x08
+    int filept = 0;     // 0x10
+    int pad14_ = 0;
+    void* iohandle = nullptr; // 0x18
+    int flags = 0;            // 0x20
+    int pad24_ = 0;
+    long timeout_sec = 0;     // 0x28
+    unsigned char pad30_[0xA8 - 0x30] = {};
 };
 
+// DWARF exact (0x150 bytes; L21 Mpg123Pars).
 struct mpg123_pars_struct {
-    int verbose = 0;
-    long flags = 0;
-    long force_rate = 0;
-    int down_sample = 0;
-    long halfspeed = 0;
+    int verbose = 0;   // 0x00
+    int pad04_ = 0;
+    long flags = 0;    // 0x08
+    long force_rate = 0; // 0x10
+    int down_sample = 0; // 0x18
+    int rva = 0;         // 0x1C
+    long halfspeed = 0;  // 0x20
+    long doublespeed = 0; // 0x28
+    long timeout = 0;     // 0x30
     // [channels-1][rate index 0..9 (9 = forced rate)][encoding index]
-    char audio_caps[2][10][12] = {};
-    long resync_limit = -1;
+    char audio_caps[2][10][12] = {}; // 0x38, 240 bytes
+    long icy_interval = 0;  // 0x128
+    double outscale = 0;    // 0x130
+    long resync_limit = -1; // 0x138
+    long index_size = 0;    // 0x140
+    long preframes = 0;     // 0x148
 };
 
 struct gr_info_s {
@@ -191,91 +209,172 @@ struct gr_info_s {
     real* pow2gain = nullptr;
 };
 
+// DWARF exact layout (0xB820 bytes, offsets from L21
+// Mpg123Handle / L22 / L23 / L26). The previous logical
+// reconstruction put rd/rdat/p/af/lay/... at wrong offsets,
+// so rev mpg123_decode crashed in INT123_read_frame on
+// device (r9 lib2 mpg123_*_only crash x7) while the other
+// chunks wrote the real offsets. Fields not touched here
+// are padding at their real offsets.
 struct mpg123_handle_struct {
+    int fresh = 0;      // 0x0000
+    int new_format = 0; // 0x0004
     // layer3 hybrid state
-    real hybrid_block[2][2][SBLIMIT * SSLIMIT] = {};
-    int hybrid_blc[2] = {};
-    unsigned char ssave[34] = {};
-    int halfphase = 0;
-    int longLimit[9][23] = {};
-    int shortLimit[9][14] = {};
-    real gainpow2[256 + 118 + 4] = {};
-    real muls[27][64] = {}; // layer1/2, filled by external stuff
-    unsigned long ntom_val[2] = {};
-    unsigned long ntom_step = 0;
-    synth_s synths{};
+    real hybrid_block[2][2][SBLIMIT * SSLIMIT] = {}; // 0x0008
+    int hybrid_blc[2] = {};                          // 0x4808
+    unsigned char pad4810_[0x4A80 - 0x4810] = {};    // buffs/rawdecwin/eq
+    unsigned char ssave[36] = {};                    // 0x4A80
+    int halfphase = 0;                               // 0x4AA4
+    unsigned char pad4aa8_[0x4AB8 - 0x4AA8] = {};    // conv16to8
+    int longLimit[9][23] = {};                       // 0x4AB8, 828 bytes
+    int shortLimit[9][14] = {};                      // 0x4DF4, 504 bytes
+    // 0x4FEC, 3024 bytes: only 4-byte aligned in the original layout
+    // (828+504=1332, 1332%8=4). A plain real[378] member gets 8-byte
+    // alignment, inserting 4 pad bytes before it and pushing muls
+    // (and everything after) +8 past the DWARF offsets. packed keeps
+    // the byte-identical layout; alignas(4) is rejected by clang
+    // (weaker than double's minimum alignment). Absolute offset of
+    // gainpow2 itself: BELUM TERBUKTI against DWARF, inferred from
+    // longLimit-first order (L21 decode_tables_ "longLimit..muls")
+    // and the fixed muls offset 0x5BC0 (region is exactly
+    // 828+504+3024+4=4360 bytes, no room for alignment padding).
+    real gainpow2[256 + 118 + 4] __attribute__((packed)) = {};
+    int pad5bbc_ = 0;                                // 0x5BBC
+    real muls[27][64] = {}; // 0x5BC0 layer1/2 (L26 TERAMATI)
+    unsigned long ntom_val[2] = {}; // 0x91C0
+    unsigned long ntom_step = 0;    // 0x91D0
+    synth_s synths{};               // 0x91D8, 0x200 bytes
     struct {
-        optdec type = nodec;
-        optcla class_ = nocla;
+        optdec type = nodec;  // 0x93D8
+        optcla class_ = nocla; // 0x93DC
     } cpu_opts;
-    func_synth synth = nullptr;
-    func_synth_stereo synth_stereo = nullptr;
-    func_synth_mono synth_mono = nullptr;
-    void (*make_decode_tables)(mpg123_handle*) = nullptr;
-    int stereo = 0;
-    int single = -1; // SINGLE_STEREO
-    int down_sample_sblimit = SBLIMIT;
-    int lsf = 0;
-    int mpeg25 = 0;
-    int down_sample = 0;
-    int header_change = 0;
-    int lay = 0;
-    int (*do_layer)(mpg123_handle*) = nullptr;
-    int error_protection = 0;
-    int bitrate_index = 0;
-    int sampling_frequency = 0;
-    int padding = 0;
-    int extension = 0;
-    int mode = 0;
-    int mode_ext = 0;
-    int copyright = 0;
-    int original = 0;
-    int emphasis = 0;
-    int framesize = 0;
-    mpg123_vbr vbr = MPG123_CBR;
-    off_t num = -1;
-    off_t audio_start = 0;
-    char silent_resync = 0;
-    unsigned char* xing_toc = nullptr;
-    int freeformat = 0;
-    long freeformat_framesize = -1;
-    int bitindex = 0;
-    unsigned char* wordpointer = nullptr;
-    unsigned long ultmp = 0;
-    unsigned char uctmp = 0;
+    int verbose = 0; // 0x93E0
+    int pad93e4_ = 0;
+    void* alloc = nullptr; // 0x93E8
+    func_synth synth = nullptr;             // 0x93F0
+    func_synth_stereo synth_stereo = nullptr; // 0x93F8
+    func_synth_mono synth_mono = nullptr;     // 0x9400
+    void (*make_decode_tables)(mpg123_handle*) = nullptr; // 0x9408
+    int stereo = 0;              // 0x9410
+    int jsbound = 0;             // 0x9414
+    int single = -1;             // 0x9418 SINGLE_STEREO
+    int ii_sblimit = 0;          // 0x941C
+    int down_sample_sblimit = SBLIMIT; // 0x9420
+    int lsf = 0;                 // 0x9424
+    int mpeg25 = 0;              // 0x9428
+    int down_sample = 0;         // 0x942C
+    int header_change = 0;       // 0x9430
+    int lay = 0;                 // 0x9434
+    int (*do_layer)(mpg123_handle*) = nullptr; // 0x9438
+    int error_protection = 0;    // 0x9440
+    int bitrate_index = 0;       // 0x9444
+    int sampling_frequency = 0;  // 0x9448
+    int padding = 0;             // 0x944C
+    int extension = 0;           // 0x9450
+    int mode = 0;                // 0x9454
+    int mode_ext = 0;            // 0x9458
+    int copyright = 0;           // 0x945C
+    int original = 0;            // 0x9460
+    int emphasis = 0;            // 0x9464
+    int framesize = 0;           // 0x9468
+    int freesize = 0;            // 0x946C
+    mpg123_vbr vbr = MPG123_CBR; // 0x9470 (long in DWARF)
+    int pad9474_ = 0;
+    off_t num = -1;              // 0x9478
+    off_t playnum = 0;           // 0x9480
+    off_t audio_start = 0;       // 0x9488
+    unsigned char accurate = 0;  // 0x9490
+    char silent_resync = 0;      // 0x9491
+    unsigned char pad9492_[6] = {};
+    unsigned char* xing_toc = nullptr; // 0x9498
+    int freeformat = 0;          // 0x94A0
+    int pad94a4_ = 0;
+    long freeformat_framesize = -1; // 0x94A8
+    int bitindex = 0;            // 0x94B0
+    int pad94b4_ = 0;
+    unsigned char* wordpointer = nullptr; // 0x94B8
+    unsigned long ultmp = 0;     // 0x94C0
+    unsigned char uctmp = 0;     // 0x94C8 (uctmp[8] in DWARF)
+    unsigned char pad94c9_[7] = {};
+    double maxoutburst = 0;      // 0x94D0
+    double lastscale = 0;        // 0x94D8
     struct {
         int level[2] = {};
         float gain[2] = {};
         float peak[2] = {};
-    } rva;
-    off_t track_frames = 0;
-    double mean_framesize = 0;
-    off_t mean_frames = 0;
-    int fsizeold = 0;
-    int ssize = 0;
-    unsigned int bitreservoir = 0;
-    unsigned char bsspace[2][MAXFRAMESIZE + 512] = {};
-    unsigned char* bsbuf = nullptr;
-    unsigned char* bsbufold = nullptr;
-    int bsnum = 0;
-    unsigned long oldhead = 0;
-    unsigned long firsthead = 0;
-    int abr_rate = 0;
-    audioformat af;
-    int to_decode = 0;
-    int to_ignore = 0;
-    unsigned int crc = 0;
-    reader* rd = nullptr;
-    reader_data rdat;
-    mpg123_pars_struct p;
-    int err = MPG123_OK;
-    int metaflags = 0;
-    unsigned char id3buf[128] = {};
+    } rva;                       // 0x94E0, 0x18 bytes
+    off_t track_frames = 0;      // 0x94F8
+    off_t track_samples = 0;     // 0x9500
+    double mean_framesize = 0;   // 0x9508
+    off_t mean_frames = 0;       // 0x9510
+    int fsizeold = 0;            // 0x9518
+    int ssize = 0;               // 0x951C
+    unsigned int bitreservoir = 0; // 0x9520
+    unsigned char bsspace[2][MAXFRAMESIZE + 512] = {}; // 0x9524
+    int padb424_ = 0;            // 0xB424
+    unsigned char* bsbuf = nullptr;    // 0xB428
+    unsigned char* bsbufold = nullptr; // 0xB430
+    int bsnum = 0;               // 0xB438
+    int padb43c_ = 0;
+    unsigned long oldhead = 0;   // 0xB440
+    unsigned long firsthead = 0; // 0xB448
+    int abr_rate = 0;            // 0xB450
+    int padb454_ = 0;
+    unsigned char buffer_[0x20] = {}; // 0xB458 outbuffer
+    audioformat af;              // 0xB478
+    int own_buffer = 0;          // 0xB490
+    int padb494_ = 0;
+    std::size_t outblock = 0;    // 0xB498
+    int to_decode = 0;           // 0xB4A0
+    int to_ignore = 0;           // 0xB4A4
+    off_t firstframe = 0;        // 0xB4A8
+    off_t lastframe = 0;         // 0xB4B0
+    off_t ignoreframe = 0;       // 0xB4B8
+    unsigned int crc = 0;        // 0xB4C0 (long in DWARF)
+    int padb4c4_ = 0;
+    reader* rd = nullptr;        // 0xB4C8
+    reader_data rdat;            // 0xB4D0
+    mpg123_pars_struct p;        // 0xB578
+    int err = MPG123_OK;         // 0xB6C8
+    int decoder_change = 0;      // 0xB6CC
+    int delayed_change = 0;      // 0xB6D0
+    int padb6d4_ = 0;
+    long clip = 0;               // 0xB6D8
+    int metaflags = 0;           // 0xB6E0
+    unsigned char id3buf[132] = {}; // 0xB6E4
+    unsigned char padb768_[0xB800 - 0xB768] = {}; // id3v2/icy/scratch
     struct {
-        real (*hybrid_in)[SBLIMIT][SSLIMIT] = nullptr;
-        real (*hybrid_out)[SSLIMIT][SBLIMIT] = nullptr;
+        real (*hybrid_in)[SBLIMIT][SSLIMIT] = nullptr;  // 0xB800
+        real (*hybrid_out)[SSLIMIT][SBLIMIT] = nullptr; // 0xB808
     } layer3;
+    void* wrapperdata = nullptr;  // 0xB810
+    void* wrapperclean = nullptr; // 0xB818
 };
+static_assert(sizeof(mpg123_handle_struct) == 0xB820, "handle size");
+static_assert(offsetof(mpg123_handle_struct, hybrid_block) == 0x8, "hybrid");
+static_assert(offsetof(mpg123_handle_struct, longLimit) == 0x4AB8, "longLimit");
+static_assert(offsetof(mpg123_handle_struct, shortLimit) == 0x4DF4, "shortLimit");
+static_assert(offsetof(mpg123_handle_struct, gainpow2) == 0x4FEC, "gainpow2");
+static_assert(offsetof(mpg123_handle_struct, muls) == 0x5BC0, "muls");
+static_assert(offsetof(mpg123_handle_struct, synths) == 0x91D8, "synths");
+static_assert(offsetof(mpg123_handle_struct, lay) == 0x9434, "lay");
+static_assert(offsetof(mpg123_handle_struct, do_layer) == 0x9438, "do_layer");
+static_assert(offsetof(mpg123_handle_struct, num) == 0x9478, "num");
+static_assert(offsetof(mpg123_handle_struct, bsspace) == 0x9524, "bsspace");
+static_assert(offsetof(mpg123_handle_struct, bsbuf) == 0xB428, "bsbuf");
+static_assert(offsetof(mpg123_handle_struct, af) == 0xB478, "af");
+static_assert(offsetof(mpg123_handle_struct, rd) == 0xB4C8, "rd");
+static_assert(offsetof(mpg123_handle_struct, rdat) == 0xB4D0, "rdat");
+static_assert(offsetof(mpg123_handle_struct, p) == 0xB578, "p");
+static_assert(offsetof(mpg123_handle_struct, err) == 0xB6C8, "err");
+static_assert(offsetof(mpg123_handle_struct, layer3) == 0xB800, "layer3");
+static_assert(sizeof(reader_data) == 0xA8, "reader_data size");
+static_assert(offsetof(reader_data, flags) == 0x20, "rdat.flags");
+static_assert(sizeof(mpg123_pars_struct) == 0x150, "pars size");
+static_assert(offsetof(mpg123_pars_struct, audio_caps) == 0x38, "audio_caps");
+static_assert(offsetof(mpg123_pars_struct, resync_limit) == 0x138, "resync");
+static_assert(sizeof(audioformat) == 24, "audioformat size");
+
 
 constexpr int SINGLE_STEREO = -1;
 constexpr int SINGLE_LEFT = 0;

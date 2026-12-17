@@ -232,8 +232,10 @@ public:
     static void SetMapCentreToPlayerCoords();          // 0x5271D4
     static void Draw3dMarkers();                       // 0x5272DC
     static void LimitToMap(float* x, float* y);        // 0x5277EC
+    // NB argument order is (in, out), unlike the other transforms
+    // (TERAMATI 0x527900 reads x0, writes x1; caller 0x3687E8).
     static void TransformScreenSpaceToRadarPoint(
-        CVector2D& out, CVector2D& in);                // 0x527900
+        CVector2D& in, CVector2D& out);                // 0x527900
     static void TransformRadarPointToRealWorldSpace(
         CVector2D& out, CVector2D const& in);          // 0x52793C
     static void TransformRealWorldToTexCoordSpace(

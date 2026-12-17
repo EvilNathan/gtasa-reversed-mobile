@@ -42,10 +42,10 @@
 // Quirks preserved verbatim (TERAMATI):
 // - RpGeometryTransform/RpGeometryCreateSpace dereference or
 //   unlock the geometry before any null check.
-// - RpGeometryAddMorphTargets fixup loop covers morph targets
-//   [0, numMorphTargets-1): the last entry's verts/normals are
-//   never (re)computed, so a freshly created geometry's
-//   morphTarget[0].verts/normals are uninitialized heap bytes.
+// - RpGeometryAddMorphTargets/RemoveMorphTarget fixup loop
+//   covers ALL morph targets [0, numMorphTargets) (TERAMATI
+//   disasm 0x2BC9E4/0x2BCBB4; koreksi r9: transkripsi lama
+//   off-by-one melewatkan entry terakhir).
 // - RpGeometryCreate leaks the block when material-list init
 //   fails; RpGeometryStreamRead leaks the geometry when the
 //   material chunk (type 8) is missing.

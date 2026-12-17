@@ -5,6 +5,21 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 10 (2026-12-18)
+
+| Metric | Wave 9 | Wave 10 |
+|---|---:|---:|
+| Cases | 1,609 | 3,039 |
+| Pass / fail / crash / timeout | 1,457 / 52 / 100 / 0 | **2,500 / 56 / 483 / 0** |
+| Checks | 4,623,398 | 4,822,726 |
+| Functions A/B-verified (ledger) | 7,903 (43.27%) | **8,424 / 18,265 (46.12%)** |
+| Structural failures | 73 | 73 |
+
+Wave 10 = Tasks ProcessPed/MakeAbortable adapters (+388 symbols),
+per-entry lane variants for wave8/9 (case count nearly doubled;
+crash count is per-entry isolation, symbols blocked per crash = 1),
+mpg123 handle layout rewrite, morph fixup off-by-one.
+
 ## Wave 9 (2026-12-18)
 
 | Metric | Wave 8 | Wave 9 |

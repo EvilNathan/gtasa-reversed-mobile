@@ -633,8 +633,8 @@ float CRadar::LimitRadarPoint(CVector2D& point) {
     return length;
 }
 
-void CRadar::TransformScreenSpaceToRadarPoint(CVector2D& out,
-                                              CVector2D& in) {
+void CRadar::TransformScreenSpaceToRadarPoint(CVector2D& in,
+                                              CVector2D& out) {
     out.x = (in.x - MenuCentreX()) / MenuScale();
     out.y = (in.y - MenuCentreY()) / -MenuScale();
 }
@@ -667,10 +667,16 @@ void CRadar::LimitToMap(float* x, float* y) {
     float maxX = (MenuCentreX() + size) * (static_cast<float>(RsWidth()) / 640.0f);
     float minY = (MenuCentreY() - size) * (static_cast<float>(RsHeight()) / 448.0f);
     float maxY = (MenuCentreY() + size) * (static_cast<float>(RsHeight()) / 448.0f);
-    *x = std::fmin(std::fmax(*x, minX), maxX);
-    float clampedY = std::fmax(*y, minY);
-    if (!(clampedY > maxY))
-        *y = clampedY;
+    // Sequential clamp (TERAMATI 0x527868..0x5278F0): unlike the
+    // inlined MenuClamp, y above maxY is pulled down to maxY.
+    if (*x < minX)
+        *x = minX;
+    if (*x > maxX)
+        *x = maxX;
+    if (*y < minY)
+        *y = minY;
+    if (*y > maxY)
+        *y = maxY;
 }
 
 // ------------------------------------------------------------------

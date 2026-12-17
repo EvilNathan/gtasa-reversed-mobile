@@ -316,22 +316,27 @@ const char* findDataMatch(const char* data, const char* needle) {
 const char* findDataString(const char* data, const char* needle, int length) {
     std::size_t nlen = std::strlen(needle);
     if (nlen == 0) return nullptr; // needle kosong: search tak maju (loop)
-    // INFERENSI A/B r7/r8: length hanya membatasi posisi AWAL
-    // pencarian (search < data+length), bukan posisi match:
-    // match di offset 8/25/44 tetap dikembalikan orig untuk
-    // length=6 (dan length=3), selama separator sebelum/sesudah
-    // match terpenuhi. Cek nlen>length dan after<=length yang
-    // lama membuat rev null di kasus-kasus itu (6 fail r8).
+    // A/B r7-r9 (corpus vendor/NVIDIA/Tegra/core/GL_):
+    // - nlen > length: orig null (vendor len=3), walau match
+    //   di offset 0.
+    // - match boleh jauh di luar length (NVIDIA/Tegra/core
+    //   len=6 orig hit): length hanya membatasi awal
+    //   pencarian, bukan posisi match.
+    // - separator sesudah match hanya dicek bila after masih
+    //   di dalam length: GL_ (after='O') orig hit untuk
+    //   len=3/6/64, null untuk len=1000. Total pola ini
+    //   persis 7 fail r9 (4 valid len=3 + 3 GL_).
     const char* search = data;
-    while (search < data + length) {
+    while (search + nlen <= data + length) {
         const char* m = std::strstr(search, needle);
         if (!m) return nullptr;
         bool prevOk = (m == data) || charIsSeparator(m[-1]);
         const char* after = m + nlen;
         // TERAMATI disasm 0x331cb8 (triase r6): wajib separator
-        // SEBELUM dan SESUDAH match ("version 3"/"GL_" orig
-        // null karena sesudahnya '.'/'O', bukan separator).
-        if (prevOk && charIsSeparator(*after))
+        // SEBELUM dan SESUDAH match ("version 3" orig null
+        // karena sesudahnya '.', bukan separator).
+        if (prevOk &&
+            (after >= data + length || charIsSeparator(*after)))
             return m;
         search = after;
     }

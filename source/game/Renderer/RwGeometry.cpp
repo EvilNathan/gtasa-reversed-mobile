@@ -173,17 +173,20 @@ static int32 GeometryStructSize(const RpGeometry* geometry) {
             8;
     return size;
 }
-// Inlined morph-target fixup (TERAMATI in AddMorphTargets/
-// RemoveMorphTarget): entries [0, numMorphTargets-1) get
-// verts/normals recomputed into the trailing data block; the
-// last entry is left untouched (quirk). AddMorphTargets skips
-// the pointer assignment for native geometries, Remove does
-// not check the native flag at all.
+// Inlined morph-target fixup (TERAMATI disasm AddMorphTargets
+// 0x2BC9E4 / RemoveMorphTarget 0x2BCBB4): SEMUA entry
+// [0, numMorphTargets) get verts/normals recomputed into the
+// trailing data block (loop counter starts at 1, target index
+// counter-1, exit when counter == numMorphTargets -- the last
+// entry IS fixed; transkripsi lama off-by-one melewatkannya,
+// r9 geometry/clump stream read crash di verts garbage).
+// AddMorphTargets skips the pointer assignment for native
+// geometries, Remove does not check the native flag at all.
 static void FixupMorphTargets(RpGeometry* geometry, bool checkNative) {
     char* data = reinterpret_cast<char*>(geometry->morphTarget) +
                  geometry->numMorphTargets * 0x28;
-    for (int32 i = 1; i < geometry->numMorphTargets; i++) {
-        RpMorphTarget* target = &geometry->morphTarget[i - 1];
+    for (int32 i = 0; i < geometry->numMorphTargets; i++) {
+        RpMorphTarget* target = &geometry->morphTarget[i];
         target->verts = nullptr;
         target->normals = nullptr;
         if (checkNative && (geometry->flags & 0x1000000u))

@@ -4306,12 +4306,24 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     ok = F(c, "_ZNK9CPhysical12GetBoundRectEv", oPhysBoundRect, rPhysBoundRect) && ok;
     if (!ok) return;
     constexpr size_t kPhysSize = 0x800; // covers derived reads
+    // TERAMATI (disasm ctor orig): m_vecAttachPosnOffset (0x158)
+    // dan m_vecAttachTiltOffset (0x164) tidak diinisialisasi ctor
+    // orig; rev menolkannya lewat default-ctor CVector. Pre-zero
+    // kedua sisi sebelum ctor supaya compare penuh tetap jalan
+    // (r9 diff @344 = byte pola pat yang dibiarkan orig).
+    auto zeroAttachOffsets = [](Bytes& b) {
+        std::memset(b.data() + 0x158, 0, 0x18);
+    };
     Bytes po = pat(kPhysSize, 277), pr = pat(kPhysSize, 277);
+    zeroAttachOffsets(po);
+    zeroAttachOffsets(pr);
     oPC1(po.data());
     rPC1(pr.data());
     cmp(c, po, pr, "CPhysical C1", {0, 0x18, 0x30, 0x38, 0xE0, 0x190});
     po = pat(kPhysSize, 277);
     pr = pat(kPhysSize, 277);
+    zeroAttachOffsets(po);
+    zeroAttachOffsets(pr);
     oPC2(po.data());
     rPC2(pr.data());
     cmp(c, po, pr, "CPhysical C2", {0, 0x18, 0x30, 0x38, 0xE0, 0x190});
@@ -4399,6 +4411,8 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     auto seedPhys = [&](uint8_t type) {
         po = pat(kPhysSize, 281);
         pr = pat(kPhysSize, 281);
+        zeroAttachOffsets(po);
+        zeroAttachOffsets(pr);
         oPC2(po.data());
         rPC2(pr.data());
         po[0x5A] = type;
@@ -4631,6 +4645,8 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     // Attach: this=ped type3, attach=building type1 ipl0.
     seedPhys(3);
     Bytes attachO = pat(kPhysSize, 293), attachR = pat(kPhysSize, 293);
+    zeroAttachOffsets(attachO);
+    zeroAttachOffsets(attachR);
     oPC2(attachO.data());
     rPC2(attachR.data());
     attachO[0x5A] = 1;

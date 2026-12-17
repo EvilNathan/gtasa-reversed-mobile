@@ -70,7 +70,7 @@ void GxtStrcpy(GxtChar*, const GxtChar*) asm("_Z12GxtCharStrcpyPtPKt"); // 0x47F
 char* GxtToAscii(GxtChar*, uint16) asm("_Z14GxtCharToAsciiPtt");    // 0x47F3A8
 void FontFilterTokens(GxtChar*) asm("_ZN5CFont26FilterOutTokensFromStringEPt"); // 0x3FC3AC
 int32 WeaponSkillStatIndex(int32) asm("_ZN11CWeaponInfo17GetSkillStatIndexE11eWeaponType"); // 0x4C2DCC
-bool8 CoopGameGoingOn() asm("_ZN10CGameLogic16IsCoopGameGoingOnEv"); // 0x456B48
+bool8 CoopGameGoingOn() asm("_ZN10CGameLogic17IsCoopGameGoingOnEv"); // 0x3CE920
 void SaveToWorkBuffer(void*, int32) asm("_ZN19CGenericGameStorage21_SaveDataToWorkBufferEPvi"); // 0x56E8F0
 void LoadFromWorkBuffer(void*, int32) asm("_ZN19CGenericGameStorage23_LoadDataFromWorkBufferEPvi"); // 0x56E9C0
 
@@ -1777,7 +1777,7 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities ability) {
     const float muscleTerm = (muscle - 50.0f) / 950.0f;
     switch (ability) {
     case STAT_MODIFIER_CLIMB_HEIGHT:
-        return fat > 800.0f ? 2.0f : (fat > 220.0f ? 1.0f : 0.0f);
+        return fat > 800.0f ? 2.0f : (fat > 400.0f ? 1.0f : 0.0f); // 400 TERAMATI 0x4FFD58
     case STAT_MODIFIER_CLIMB_SPEED:
         return std::fmax(1.0f - 0.4f * std::fmax(fatTerm, 0.0f) +
                              0.2f * muscleTerm,

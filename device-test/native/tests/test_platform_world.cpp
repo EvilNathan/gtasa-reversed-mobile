@@ -754,18 +754,27 @@ void run_pad_getters(dt::Ctx& c, int part) {
     // copies: MobileSettings::settings (ctor-initialised in the
     // original at dlopen, zero in reversed since libdtrev init
     // is neutered), touch widgets, HID instances, players,
-    // camera, timer. Sync orig -> rev so both sides see the
-    // same settings/widgets (r8 pad_getters steering/rhythm).
+    // camera, timer. Settings/players/camera/timer sync
+    // orig -> rev (read-only in these getters).
+    // Widgets/HID instances TIDAK di-gsync lagi (r9 steering
+    // -128 vs +128, car-gun rhythm): gsync menyalin pointer
+    // object orig ke array rev, jadi panggilan orig memutasi
+    // object yang sama yang kemudian dibaca panggilan rev
+    // (IsTouched ApplyPriority/SetEnabled/frameCount, HID
+    // virtual) -- A/B tidak terisolasi. Nolkan kedua sisi:
+    // domain no-touch/no-gamepad yang memang dipilih header
+    // file ini (GetInputType=0, IsTouched=false deterministik).
     {
         G g;
         std::string hold;
         if (gpairOpt(c, "_ZN14MobileSettings8settingsE", 0x5C8, g))
             gsync(g);
         if (gpairOpt(c, "_ZN15CTouchInterface10m_pWidgetsE", 0x5F0, g))
-            gsync(g);
-        if (gpairOpt(c, "_ZN4CHID11m_pInstanceE", 0x20, g)) gsync(g);
+            gzero(g);
+        if (gpairOpt(c, "_ZN4CHID11m_pInstanceE", 0x20, g)) gzero(g);
         if (gpairOpt(c, "_ZN4CHID20currentInstanceIndexE", 4, g))
-            gsync(g);
+            gzero(g);
+        if (gpairOpt(c, "_ZN4CHID13m_nDeadFramesE", 4, g)) gzero(g);
         if (gpairStat(c, "CWorld", "Players", 0x3B0, g, hold))
             gsync(g);
         if (gpairOpt(c, "TheCamera", 0xDB0, g)) gsync(g);
@@ -8836,25 +8845,64 @@ void run_streaming_statics(dt::Ctx& c, int part) {
                        42, 7)) {
             seedAll(iter);
             gzero(files);
+            // Init2 walks ms_modelInfoPtrs[0..20000): nolkan
+            // SELURUH array kedua sisi (bukan 512 pertama;
+            // sisa BSS tidak dijamin nol sesudah kasus lain di
+            // child yang sama menulis fake model-info).
             for (int side = 0; side < 2; ++side) {
                 uint8_t* base = side ? modelPtrs.r : modelPtrs.o;
-                if (base) std::memset(base, 0, 512 * 8);
+                if (base) std::memset(base, 0, 20000 * 8);
             }
-            alignas(16) static uint8_t txdEntries[5000 * 0x40];
-            alignas(16) static uint8_t txdFlags[5000];
-            alignas(16) static uint8_t txdPool[0x20];
-            std::memset(txdEntries, 0, sizeof txdEntries);
-            std::memset(txdFlags, 0xFF, sizeof txdFlags);
-            std::memset(txdPool, 0, sizeof txdPool);
-            put<void*>(txdPool, 0x00, txdEntries);
-            put<void*>(txdPool, 0x08, txdFlags);
+            // Accelerator: m_bHasRun=1 kedua sisi supaya
+            // Begin/End tidak membuka/menulis MODELS\MINFO.BIN
+            // lewat OS_FileOpen yang belum terinisialisasi di
+            // harness (file phase = IO eksternal, bukan simbol
+            // yang diklaim; sisa Init2 tetap real penuh).
+            // Layout: ptr 0x00, count 0x08, filename 0x0A[20],
+            // m_bHasRun 0x1E, m_bFileFound 0x1F.
+            {
+                G accel;
+                if (gpairOpt(c, "gModelInfoAccelerator", 0x20,
+                             accel)) {
+                    gzero(accel);
+                    accel.o[0x1E] = 1;
+                    accel.r[0x1E] = 1;
+                }
+                G dirName, dataArea;
+                if (gpairOpt(c, "_ZN8CFileMgr9ms_dirNameE", 128,
+                             dirName))
+                    gzero(dirName);
+                if (gpairOpt(c, "_ZN8CFileMgr12fileDataAreaE", 4,
+                             dataArea))
+                    gzero(dataArea);
+            }
+            // TXD pool per sisi (jangan object bersama).
+            alignas(16) static uint8_t txdEntries[2][5000 * 0x40];
+            alignas(16) static uint8_t txdFlags[2][5000];
+            alignas(16) static uint8_t txdPool[2][0x20];
+            for (int side = 0; side < 2; ++side) {
+                std::memset(txdEntries[side], 0,
+                            sizeof txdEntries[side]);
+                std::memset(txdFlags[side], 0xFF,
+                            sizeof txdFlags[side]);
+                std::memset(txdPool[side], 0, sizeof txdPool[side]);
+                put<void*>(txdPool[side], 0x00, txdEntries[side]);
+                put<void*>(txdPool[side], 0x08, txdFlags[side]);
+            }
             if (void** slot = c.orig<void**>(
                     "_ZN9CTxdStore11ms_pTxdPoolE"))
-                *slot = txdPool;
+                *slot = txdPool[0];
             if (void** slot = c.rev<void**>(
                     "_ZN9CTxdStore11ms_pTxdPoolE"))
-                *slot = txdPool;
-            callBoth(kInit);
+                *slot = txdPool[1];
+            std::fprintf(stderr, "streaming Init iter%d orig\n",
+                         iter);
+            std::fflush(stderr);
+            reinterpret_cast<VoidFn>(fo[kInit])();
+            std::fprintf(stderr, "streaming Init iter%d rev\n",
+                         iter);
+            std::fflush(stderr);
+            reinterpret_cast<VoidFn>(fr[kInit])();
             cmpInfo("CStreaming::Init info");
             gcmp(c, isInitialised, "Init isInitialised");
             gcmp(c, channel, "Init channel");
@@ -11110,11 +11158,13 @@ void run_interior_tiles(dt::Ctx& c, int part) {
             c.expectMem(a, b, sizeof a, what);
         };
         // Ctor compare masks m_mat vector lanes (+0x30/0x40/
-        // 0x50/0x60, 12 bytes each): original ctor leaves m_mat
+        // 0x50/0x60, 12 bytes each) dan m_exitPos/m_doorPos
+        // (+0x41C/+0x428, RwV3d): original ctor leaves them
         // untouched (TERAMATI disasm 0x52ADD4: only ListItem_c/
         // List_c ctors + halfwords at 0x414/0x418), reversed
         // zero-inits via RwV3d default member initializers.
         // Unwritten bytes are not observable behaviour.
+        // (r9 diff C1/C2 @1052 = 0x41C m_exitPos.)
         auto bothCtor = [&](int idx, const char* what) {
             reinterpret_cast<ThisFn>(fo[idx])(a);
             reinterpret_cast<ThisFn>(fr[idx])(b);
@@ -11122,9 +11172,25 @@ void run_interior_tiles(dt::Ctx& c, int part) {
             alignas(16) static uint8_t b2[0x840];
             std::memcpy(a2, a, sizeof a);
             std::memcpy(b2, b, sizeof b);
-            for (size_t lane : {0x30, 0x40, 0x50, 0x60}) {
+            for (size_t lane : {0x30, 0x40, 0x50, 0x60, 0x41C,
+                                0x428}) {
                 std::memset(a2 + lane, 0, 12);
                 std::memset(b2 + lane, 0, 12);
+            }
+            c.expectMem(a2, b2, sizeof a, what);
+        };
+        // Init/CalcMatrix compare masks RwMatrixTag pad words
+        // (m_mat at 0x30; pads at +0x4C/+0x5C/+0x6C): matrix
+        // combine paths copy uninitialised stack pad words
+        // (TERAMATI RwMatrix.h quirk; r9 Init diff @78=0x4E).
+        auto expectInterior = [&](const char* what) {
+            alignas(16) static uint8_t a2[0x840];
+            alignas(16) static uint8_t b2[0x840];
+            std::memcpy(a2, a, sizeof a);
+            std::memcpy(b2, b, sizeof b);
+            for (size_t pad : {0x4C, 0x5C, 0x6C}) {
+                std::memset(a2 + pad, 0, 4);
+                std::memset(b2 + pad, 0, 4);
             }
             c.expectMem(a2, b2, sizeof a, what);
         };
@@ -11148,13 +11214,13 @@ void run_interior_tiles(dt::Ctx& c, int part) {
             c.expectEq(reinterpret_cast<InitFn>(fo[kIntInit])(a, &pos),
                        reinterpret_cast<InitFn>(fr[kIntInit])(b, &pos),
                        "Interior_c::Init");
-            c.expectMem(a, b, sizeof a, "Interior_c::Init state");
+            expectInterior("Interior_c::Init state");
             seed(a, iter);
             std::memcpy(b, a, sizeof a);
             using CalcMatrixFn = void (*)(void*, Vec3*);
             reinterpret_cast<CalcMatrixFn>(fo[kIntCalcMatrix])(a, &pos);
             reinterpret_cast<CalcMatrixFn>(fr[kIntCalcMatrix])(b, &pos);
-            c.expectMem(a, b, sizeof a, "CalcMatrix");
+            expectInterior("CalcMatrix");
             seed(a, iter);
             std::memcpy(b, a, sizeof a);
             both(kIntResetTiles, "ResetTiles");

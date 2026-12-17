@@ -20,8 +20,8 @@
 // build (no ledger symbol, TERAMATI), so it is inline here too.
 // Quirks kept: Clone does not copy m_pTaskToPerform/timers/
 // scan times/m_pLastPed (fresh ctor state, target radius back
-// to 0.5); the ctor leaves both timers' m_iDuration (and the
-// 0x54/0x6C padding) as whatever the allocation contained;
+// to 0.5); the ctor leaves the 0x54/0x6C padding as whatever
+// the allocation contained;
 // CreateNextSubTask/ControlSubTask/ScanForStuff dereference
 // m_pSubTask with no null check.
 //
@@ -49,18 +49,21 @@ public:
 
     // Inlined everywhere in the original (TaskGoTo.h:1190):
     // wander base with sensibly=true, radius 0.5, then the cop
-    // fields below zeroed except the timer durations (quirk).
+    // fields below zeroed, timer durations included (A/B r9:
+    // clone diff @+0x44 proved the original zeroes them).
     CTaskComplexWanderCop(int32 moveState, uint8 dir)
         : CTaskComplexWander(moveState, dir, true,
                              ms_fTargetRadius) {
         m_pTaskToPerform = nullptr;
         m_timer.m_iStartTime = 0;
+        m_timer.m_iDuration = 0;
         m_timer.m_bIsActive = 0;
         m_timer.m_bIsStopped = 0;
         m_iMinNextCriminalScanTime = 0;
         m_iMinNextCrimeScanTime = 0;
         m_pLastPed = nullptr;
         m_pursuitWaitTimer.m_iStartTime = 0;
+        m_pursuitWaitTimer.m_iDuration = 0;
         m_pursuitWaitTimer.m_bIsActive = 0;
         m_pursuitWaitTimer.m_bIsStopped = 0;
     }

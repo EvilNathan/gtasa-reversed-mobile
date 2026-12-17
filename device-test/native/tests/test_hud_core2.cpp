@@ -2213,7 +2213,9 @@ void case_hud_radar(dt::Ctx& c, int seg) {
             oB(oo, in); rB(orr, in);
             c.expectMem(&oo, &orr, sizeof oo, "WorldToRadar");
             Vec2 io = in, ir = in;
-            oC(oo, io); rC(orr, ir);
+            // (in, out) order, unlike the other transforms
+            // (TERAMATI 0x527900).
+            oC(io, oo); rC(ir, orr);
             c.expectMem(&oo, &orr, sizeof oo, "ScreenToRadar");
             oD(oo, in); rD(orr, in);
             c.expectMem(&oo, &orr, sizeof oo, "RadarToWorld");
