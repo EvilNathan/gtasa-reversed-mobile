@@ -1321,6 +1321,13 @@ add_library(gtarev STATIC
     source/library/nv_libs/L28NvEventQuat.cpp
     source/library/os_base/L43LibInputZip.cpp
     source/library/zlib/L48ZlibInf.cpp
+    source/library/openal/L31AlEffect.cpp
+    source/library/openal/L32Alc.cpp
+    source/library/openal/L34AlBufferFilter.cpp
+    source/library/openal/L35AlHelpers.cpp
+    source/library/openal/L36AlConfigListener.cpp
+    source/library/openal/L37AlBackends.cpp
+    source/library/openal/L38AlEffects2.cpp
 )
 target_include_directories(gtarev PUBLIC source)
 
@@ -5391,4 +5398,46 @@ else()
     target_include_directories(test_lib_l48_zlib PRIVATE source)
     target_compile_options(test_lib_l48_zlib PRIVATE -UNDEBUG)
     add_test(NAME test_lib_l48_zlib COMMAND test_lib_l48_zlib)
+    add_executable(test_lib_l31_openal tests/test_lib_l31_openal.cpp source/library/openal/L31AlEffect.cpp)
+    target_link_libraries(test_lib_l31_openal PRIVATE)
+    target_link_options(test_lib_l31_openal PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l31_openal PRIVATE source)
+    target_compile_options(test_lib_l31_openal PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l31_openal COMMAND test_lib_l31_openal)
+    add_executable(test_lib_l32_openal tests/test_lib_l32_openal.cpp source/library/openal/L32Alc.cpp)
+    target_link_libraries(test_lib_l32_openal PRIVATE)
+    target_link_options(test_lib_l32_openal PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l32_openal PRIVATE source)
+    target_compile_options(test_lib_l32_openal PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l32_openal COMMAND test_lib_l32_openal)
+    add_executable(test_lib_l34_openal tests/test_lib_l34_openal.cpp source/library/openal/L34AlBufferFilter.cpp)
+    target_link_libraries(test_lib_l34_openal PRIVATE)
+    target_link_options(test_lib_l34_openal PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l34_openal PRIVATE source)
+    target_compile_options(test_lib_l34_openal PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l34_openal COMMAND test_lib_l34_openal)
+    add_executable(test_lib_l35_openal tests/test_lib_l35_openal.cpp source/library/openal/L35AlHelpers.cpp)
+    target_link_libraries(test_lib_l35_openal PRIVATE)
+    target_link_options(test_lib_l35_openal PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l35_openal PRIVATE source)
+    target_compile_options(test_lib_l35_openal PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l35_openal COMMAND test_lib_l35_openal)
+    add_executable(test_lib_l36_openal tests/test_lib_l36_openal.cpp source/library/openal/L36AlConfigListener.cpp)
+    target_link_libraries(test_lib_l36_openal PRIVATE)
+    target_link_options(test_lib_l36_openal PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l36_openal PRIVATE source)
+    target_compile_options(test_lib_l36_openal PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l36_openal COMMAND test_lib_l36_openal)
+    add_executable(test_lib_l37_openal tests/test_lib_l37_openal.cpp source/library/openal/L37AlBackends.cpp)
+    target_link_libraries(test_lib_l37_openal PRIVATE)
+    target_link_options(test_lib_l37_openal PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l37_openal PRIVATE source)
+    target_compile_options(test_lib_l37_openal PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l37_openal COMMAND test_lib_l37_openal)
+    add_executable(test_lib_l38_openal tests/test_lib_l38_openal.cpp source/library/openal/L38AlEffects2.cpp)
+    target_link_libraries(test_lib_l38_openal PRIVATE)
+    target_link_options(test_lib_l38_openal PRIVATE -Wl,--unresolved-symbols=ignore-in-object-files)
+    target_include_directories(test_lib_l38_openal PRIVATE source)
+    target_compile_options(test_lib_l38_openal PRIVATE -UNDEBUG)
+    add_test(NAME test_lib_l38_openal COMMAND test_lib_l38_openal)
 endif()

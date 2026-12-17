@@ -1,0 +1,169 @@
+// Tes host L32_openal — stub eksternal di sini saja.
+#include "../source/library/openal/L32Alc.h"
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+
+extern "C" {
+int LogLevel = 0;
+FILE *LogFile = stderr;
+unsigned char TrapALError = 0;
+unsigned int CPUCapFlags = 0;
+float ConeScale = 1.0f, ZScale = 1.0f;
+int DefaultResampler = 1, EmulateEAXReverb = 0, RTPrioLevel = 0;
+float ReverbBoost = 1.0f;
+unsigned int DisabledEffects = 0;
+void *LoadedHrtfs = nullptr;
+void *ThunkArray = nullptr;
+pthread_mutex_t ThunkLock = PTHREAD_MUTEX_INITIALIZER;
+void *g_mob_configGlobals = nullptr;
+static int slIidPlay = 0;
+const void *SL_IID_PLAY = &slIidPlay;
+void al_print(const char *, const char *, const char *, ...) {}
+static int hrtfObj = 0;
+const Hrtf *GetHrtf(ALCdevice *) { return (const Hrtf *)&hrtfObj; }
+void ReleaseALSources(ALCcontext *) {}
+void ReleaseALAuxiliaryEffectSlots(ALCcontext *) {}
+void ReleaseALBuffers(ALCdevice *) {}
+void ReleaseALEffects(ALCdevice *) {}
+void ReleaseALFilters(ALCdevice *) {}
+ALboolean InitializeEffect(void *, ALenum) { return 1; }
+const char *GetConfigValue(const char *, const char *, const char *def) { return def; }
+void aluInitPanning(ALCdevice *) {}
+static int mixCalls = 0;
+void aluMixData(ALCdevice *, ALvoid *buffer, ALsizei samples) {
+    mixCalls++;
+    memset(buffer, 0, samples);
+}
+void LoadReverbPreset(ALenum) {}
+const AlcEnumEntry enumeration[] = {{"ALC_FREQUENCY", 0x1007}, {nullptr, 0}};
+const AlcFuncEntry alcFunctions[] = {{"alcGetString", (void *)alcGetString}, {nullptr, nullptr}};
+}
+
+// backend palsu
+static int startPlaybackCalls = 0, resetCalls = 0, captureAvail = 4;
+static ALCboolean fakeOpen(ALCdevice *dev, const ALCchar *) {
+    dev->DeviceName = strdup("Fake Device");
+    return ALC_TRUE;
+}
+static void fakeClose(ALCdevice *) {}
+static ALCboolean fakeReset(ALCdevice *dev) { resetCalls++; return null_reset_playback(dev); }
+static void fakeStart(ALCdevice *) { startPlaybackCalls++; }
+static void fakeStartCapture(ALCdevice *) {}
+static void fakeStopCapture(ALCdevice *) {}
+static void fakeCaptureSamples(ALCdevice *, ALCvoid *buf, ALCuint n) { memset(buf, 0x5a, n); }
+static ALCuint fakeAvail(ALCdevice *) { return captureAvail; }
+static BackendFuncs fakeFuncs = {fakeOpen, fakeClose, fakeOpen, fakeClose, fakeReset,
+                                 fakeReset, fakeStart, fakeStartCapture, fakeStopCapture,
+                                 fakeCaptureSamples, fakeAvail, ALCdevice_LockDefault,
+                                 ALCdevice_UnlockDefault, ALCdevice_GetLatencyDefault};
+static ALCboolean fakeProbe(int) {
+    AppendAllDevicesList("Fake Device");
+    AppendCaptureDeviceList("Fake Capture");
+    return ALC_TRUE;
+}
+static Backend fakeBackend = {"fake", &fakeFuncs, nullptr, fakeProbe};
+extern "C" {
+Backend *BackendList[] = {&fakeBackend, nullptr};
+Backend *PlaybackBackend = &fakeBackend;
+Backend *CaptureBackend = &fakeBackend;
+Backend *BackendLoopback = &fakeBackend;
+}
+
+int main() {
+    alc_init();
+    // format helpers
+    assert(strcmp(DevFmtTypeString(DevFmtFloat), "Float") == 0);
+    assert(strcmp(DevFmtTypeString((DevFmtType)0x9999), "(unknown type)") == 0);
+    assert(strcmp(DevFmtChannelsString(DevFmtX51Side), "5.1 Side") == 0);
+    assert(strcmp(DevFmtChannelsString(DevFmtRear), "(unknown channels)") == 0);
+    assert(BytesFromDevFmt(DevFmtShort) == 2 && BytesFromDevFmt((DevFmtType)1) == 0);
+    assert(ChannelsFromDevFmt(DevFmtX71) == 8 && ChannelsFromDevFmt(DevFmtRear) == 0);
+
+    // channel order
+    ALCdevice *dev = alcOpenDevice(nullptr);
+    assert(dev && strcmp(dev->DeviceName, "Fake Device") == 0);
+    assert(alcGetDeviceReferenceCount(dev) == 1);
+    dev->FmtChans = DevFmtX51;
+    for (int i = 0; i < 9; i++) dev->ChannelOffsets[i] = (ALuint)-1;
+    SetDefaultChannelOrder(dev);
+    assert(dev->ChannelOffsets[FrontCenter] == 4 && dev->ChannelOffsets[LFE] == 5);
+    assert(dev->ChannelOffsets[BackLeft] == 2);
+    for (int i = 0; i < 9; i++) dev->ChannelOffsets[i] = (ALuint)-1;
+    SetDefaultWFXChannelOrder(dev);
+    assert(dev->ChannelOffsets[FrontCenter] == 2 && dev->ChannelOffsets[BackLeft] == 4);
+    dev->FmtChans = DevFmtStereo;
+
+    // HRTF MOB
+    assert(alcDeviceEnableHrtfMOB(dev, ALC_TRUE) == ALC_TRUE);
+    assert(dev->Hrtf && dev->ex.EnableHrtf == 1);
+    assert(AudioSetHRTF(dev, ALC_FALSE) == ALC_TRUE && dev->ex.EnableHrtf == 0);
+
+    // context lifecycle
+    ALCint attrs[] = {ALC_FREQUENCY, 48000, ALC_STEREO_SOURCES, 4, 0};
+    ALCcontext *ctx = alcCreateContext(dev, attrs);
+    assert(ctx && dev->Frequency == 48000 && dev->NumStereoSources == 4);
+    assert(startPlaybackCalls >= 1);
+    assert(alcGetContextsDevice(ctx) == dev);
+    assert(alcMakeContextCurrent(ctx) == ALC_TRUE);
+    assert(alcGetCurrentContext() == ctx && alcGetThreadContext() == nullptr);
+    assert(GetContextRef() == ctx);
+    ALCcontext_DecRef(ctx); // ref GetContextRef
+    assert(alcSetThreadContext(ctx) == ALC_TRUE);
+    assert(alcGetThreadContext() == ctx);
+    alcSuspendContext(ctx);
+    alcProcessContext(ctx);
+    alcDestroyContext(ctx);
+    assert(alcGetCurrentContext() == nullptr);
+
+    // queries
+    ALCint vals[16] = {};
+    alcGetIntegerv(dev, ALC_MAJOR_VERSION, 1, vals); assert(vals[0] == 1);
+    alcGetIntegerv(dev, ALC_ATTRIBUTES_SIZE, 1, vals); assert(vals[0] == 13);
+    alcGetIntegerv(dev, ALC_ALL_ATTRIBUTES, 13, vals);
+    assert(vals[0] == ALC_FREQUENCY && vals[12] == 0);
+    alcGetIntegerv(nullptr, ALC_FREQUENCY, 1, vals);
+    assert(alcGetError(nullptr) == ALC_INVALID_DEVICE);
+    assert(strcmp(alcGetString(nullptr, ALC_DEVICE_SPECIFIER), "OpenAL Soft") == 0);
+    assert(strstr(alcGetString(dev, ALC_EXTENSIONS), "ALC_EXT_EFX") != nullptr);
+    assert(alcIsExtensionPresent(dev, "ALC_EXT_EFX") == ALC_TRUE);
+    assert(alcIsExtensionPresent(dev, "ALC_EXT_EF") == ALC_FALSE);
+    assert(alcGetProcAddress(dev, "alcGetString") != nullptr);
+    assert(alcGetEnumValue(dev, "ALC_FREQUENCY") == 0x1007);
+    assert(alcGetError(dev) == ALC_NO_ERROR);
+
+    // loopback
+    ALCdevice *lb = alcLoopbackOpenDeviceSOFT(nullptr);
+    assert(lb && lb->Type == Loopback);
+    assert(alcIsRenderFormatSupportedSOFT(lb, 44100, DevFmtStereo, DevFmtShort) == ALC_TRUE);
+    assert(alcIsRenderFormatSupportedSOFT(lb, 100, DevFmtStereo, DevFmtShort) == ALC_FALSE);
+    ALCint lbAttrs[] = {ALC_FREQUENCY, 44100, ALC_FORMAT_CHANNELS_SOFT, DevFmtStereo,
+                        ALC_FORMAT_TYPE_SOFT, DevFmtShort, 0};
+    ALCcontext *lbCtx = alcCreateContext(lb, lbAttrs);
+    assert(lbCtx);
+    char buf[64];
+    alcRenderSamplesSOFT(lb, buf, sizeof(buf));
+    assert(mixCalls == 1);
+    alcDestroyContext(lbCtx);
+    assert(alcCloseDevice(lb) == ALC_TRUE);
+
+    // capture
+    ALCdevice *cap = alcCaptureOpenDevice(nullptr, 44100, 0x1101, 4096);
+    assert(cap && cap->Type == Capture && cap->FmtChans == DevFmtMono);
+    alcCaptureStart(cap);
+    assert(cap->Flags & 0x80000000u);
+    alcGetIntegerv(cap, ALC_CAPTURE_SAMPLES, 1, vals); assert(vals[0] == 4);
+    memset(buf, 0, sizeof(buf));
+    alcCaptureSamples(cap, buf, 16); // dibatasi AvailableSamples=4
+    assert((unsigned char)buf[0] == 0x5a && buf[4] == 0);
+    alcCaptureStop(cap);
+    assert(!(cap->Flags & 0x80000000u));
+    assert(alcCaptureCloseDevice(cap) == ALC_TRUE);
+
+    assert(alcCloseDevice(dev) == ALC_TRUE);
+    assert(alcCloseDevice(dev) == ALC_FALSE); // sudah tidak di list
+    alcGetError(nullptr);
+    alc_cleanup();
+    printf("test_lib_l32_openal OK\n");
+    return 0;
+}

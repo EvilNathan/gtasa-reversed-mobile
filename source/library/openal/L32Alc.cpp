@@ -1,0 +1,1440 @@
+// L32_openal ALc.c — lihat header untuk label bukti.
+// Shortcut berkomentar: log al_print disederhanakan (level gate sama: -- >=4,
+// II >=3, WW >=2, EE >=1 TERAMATI); assert helpers.c -> abort via assert().
+#include "L32Alc.h"
+#include <cassert>
+#include <cctype>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <strings.h>
+#include <csignal>
+#include <sched.h>
+#include <fenv.h>
+
+extern "C" {
+ALCdevice *volatile DeviceList = nullptr;
+ALCcontext *volatile GlobalContext = nullptr;
+pthread_key_t LocalContext = 0;
+pthread_mutex_t ListLock = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
+volatile ALCenum LastNullDeviceError = ALC_NO_ERROR;
+ALCchar *alcAllDevicesList = nullptr;
+ALCchar *alcCaptureDeviceList = nullptr;
+ALCsizei alcAllDevicesListSize = 0;
+ALCsizei alcCaptureDeviceListSize = 0;
+ALCchar *alcDefaultAllDevicesSpecifier = nullptr;
+ALCchar *alcCaptureDefaultDeviceSpecifier = nullptr;
+pthread_once_t alc_config_once = PTHREAD_ONCE_INIT;
+}
+
+namespace {
+// CRITICAL_SECTION helpers (helpers.c inlined di mana-mana, TERAMATI)
+void EnterCS(pthread_mutex_t *m) { int ret = pthread_mutex_lock(m); assert(ret == 0); }
+void LeaveCS(pthread_mutex_t *m) { int ret = pthread_mutex_unlock(m); assert(ret == 0); }
+void LockLists() { EnterCS(&ListLock); }
+
+// SetError inlined: TrapALError -> raise(5) dulu, lalu LastError/LastNullDeviceError
+void SetDeviceError(ALCdevice *dev, ALCenum err) {
+    if (TrapALError) raise(5);
+    if (dev) dev->LastError = err; else LastNullDeviceError = err;
+}
+void SetNullError(ALCenum err) { // error konteks: selalu LastNullDeviceError TERAMATI
+    if (TrapALError) raise(5);
+    LastNullDeviceError = err;
+}
+
+// VerifyDevice inlined: cari di DeviceList di bawah ListLock, IncRef bila ketemu
+ALCdevice *VerifyDevice(ALCdevice *dev) {
+    if (!dev) return nullptr;
+    LockLists();
+    ALCdevice *found = nullptr;
+    for (ALCdevice *d = DeviceList; d; d = d->next)
+        if (d == dev) { found = d; break; }
+    if (found) ALCdevice_IncRef(found);
+    UnlockLists();
+    return found;
+}
+
+// UIntMap deinit: spinlock writer+readers (pola ldaxr/stlxr + sched_yield TERAMATI)
+void UIntMapDeinit(UIntMap *map) {
+    // ambil writer lock bila belum ada reader aktif (disederhanakan, shortcut)
+    while (__sync_lock_test_and_set(&map->lock, 1)) sched_yield();
+    while (map->readCount != 0) sched_yield();
+    free(map->array);
+    map->array = nullptr; map->size = 0; map->maxsize = 0;
+    __sync_lock_release(&map->lock);
+}
+
+void AppendList(ALCchar **list, ALCsizei *size, const ALCchar *name) {
+    // TERAMATI: realloc(list, size+len+1), memcpy di offset size, size += len+1;
+    // list awal NULL/size 0 -> hasil "name\0" (terminator ganda ditambah caller probe)
+    size_t len = strlen(name) + 1;
+    ALCchar *tmp = (ALCchar *)realloc(*list, *size + len);
+    if (!tmp) {
+        if (LogLevel >= 1) al_print("(EE)", "AppendList", "Realloc failed to add %s!\n", name);
+        return;
+    }
+    memcpy(tmp + *size, name, len);
+    *list = tmp;
+    *size += (ALCsizei)len;
+}
+
+// MOB config (g_mob_configGlobals): entry stride 16 {key,value}; key 8=auxsends,
+// 9=frequency, 10=hrtf?, 11=bs2b level (INFERENSI dari pemakaian di UpdateDeviceParams)
+bool MobConfigValue(int key, int *out) {
+    if (!g_mob_configGlobals) return false;
+    const int *entries = *(const int *const *)g_mob_configGlobals;
+    if (!entries) return false;
+    for (const int *e = entries; *e; e += 4)
+        if (*e == key) { *out = e[1]; return true; }
+    return false;
+}
+
+ALCdevice *AllocDevice(DeviceType type, BackendFuncs *funcs) {
+    ALCdevice *dev = (ALCdevice *)calloc(1, sizeof(ALCdevice));
+    if (!dev) return nullptr;
+    dev->ref = 1;
+    dev->Connected = ALC_TRUE;
+    dev->Type = type;
+    pthread_mutex_init(dev->MutexPtr(), nullptr); // InitializeCriticalSection
+    dev->Funcs = funcs;
+    return dev;
+}
+void LinkDevice(ALCdevice *dev) { // prepend ke DeviceList (INFERENSI; CAS loop TERAMATI di create ctx)
+    LockLists();
+    dev->next = DeviceList;
+    DeviceList = dev;
+    UnlockLists();
+}
+void UnlinkDevice(ALCdevice *dev) {
+    LockLists();
+    ALCdevice **pp = (ALCdevice **)&DeviceList;
+    while (*pp && *pp != dev) pp = (ALCdevice **)&(*pp)->next;
+    if (*pp) *pp = dev->next;
+    UnlockLists();
+}
+} // namespace
+
+extern "C" {
+
+void UnlockLists() { LeaveCS(&ListLock); }
+
+void ALCdevice_IncRef(ALCdevice *device) {
+    unsigned int ref = __sync_add_and_fetch(&device->ref, 1);
+    if (LogLevel >= 4)
+        al_print("(--)", "ALCdevice_IncRef", "%p increasing refcount to %u\n", device, ref);
+}
+void ALCcontext_IncRef(ALCcontext *context) {
+    unsigned int ref = __sync_add_and_fetch(&context->ref, 1);
+    if (LogLevel >= 4)
+        al_print("(--)", "ALCcontext_IncRef", "%p increasing refcount to %u\n", context, ref);
+}
+
+ALCcontext *GetContextRef() {
+    ALCcontext *ctx = (ALCcontext *)pthread_getspecific(LocalContext);
+    if (ctx) { ALCcontext_IncRef(ctx); return ctx; }
+    LockLists();
+    ctx = GlobalContext;
+    if (ctx) ALCcontext_IncRef(ctx);
+    UnlockLists();
+    return ctx;
+}
+
+void ALCcontext_DecRef(ALCcontext *context) {
+    unsigned int ref = __sync_sub_and_fetch(&context->ref, 1);
+    if (LogLevel >= 4)
+        al_print("(--)", "ALCcontext_DecRef", "%p decreasing refcount to %u\n", context, ref);
+    if (ref != 0) return;
+    if (LogLevel >= 3) al_print("(II)", "FreeContext", "%p\n", context);
+    if (context->SourceMap.size >= 1) {
+        if (LogLevel >= 2)
+            al_print("(WW)", "FreeContext", "(%p) Deleting %d Source(s)\n", context,
+                     context->SourceMap.size);
+        ReleaseALSources(context);
+    }
+    UIntMapDeinit(&context->SourceMap);
+    if (context->EffectSlotMap.size >= 1) {
+        if (LogLevel >= 2)
+            al_print("(WW)", "FreeContext", "(%p) Deleting %d AuxiliaryEffectSlot(s)\n",
+                     context, context->EffectSlotMap.size);
+        ReleaseALAuxiliaryEffectSlots(context);
+    }
+    UIntMapDeinit(&context->EffectSlotMap);
+    free(context->ActiveSources); context->ActiveSources = nullptr;
+    context->ActiveSourceCount = 0; context->MaxActiveSources = 0;
+    free(context->ActiveEffectSlots); context->ActiveEffectSlots = nullptr;
+    context->ActiveEffectSlotCount = 0; context->MaxActiveEffectSlots = 0;
+    // TERAMATI: Listener TIDAK di-free di sini (quirk; hanya context)
+    ALCdevice_DecRef(context->Device);
+    free(context);
+}
+
+void ALCdevice_DecRef(ALCdevice *device) {
+    unsigned int ref = __sync_sub_and_fetch(&device->ref, 1);
+    if (LogLevel >= 4)
+        al_print("(--)", "ALCdevice_DecRef", "%p decreasing refcount to %u\n", device, ref);
+    if (ref != 0) return;
+    if (LogLevel >= 3) al_print("(II)", "FreeDevice", "%p\n", device);
+    if (device->BufferMap.size >= 1) {
+        if (LogLevel >= 2)
+            al_print("(WW)", "FreeDevice", "(%p) Deleting %d Buffer(s)\n", device,
+                     device->BufferMap.size);
+        ReleaseALBuffers(device);
+    }
+    UIntMapDeinit(&device->BufferMap);
+    if (device->EffectMap.size >= 1) {
+        if (LogLevel >= 2)
+            al_print("(WW)", "FreeDevice", "(%p) Deleting %d Effect(s)\n", device,
+                     device->EffectMap.size);
+        ReleaseALEffects(device);
+    }
+    UIntMapDeinit(&device->EffectMap);
+    if (device->FilterMap.size >= 1) {
+        if (LogLevel >= 2)
+            al_print("(WW)", "FreeDevice", "(%p) Deleting %d Filter(s)\n", device,
+                     device->FilterMap.size);
+        ReleaseALFilters(device);
+    }
+    UIntMapDeinit(&device->FilterMap);
+    free(device->DeviceName);
+    free(device->Bs2b);
+    // DefaultSlot/effect slot default dibebaskan lewat EffectSlotMap konteks (shortcut)
+    int ret = pthread_mutex_destroy(device->MutexPtr());
+    assert(ret == 0);
+    free(device);
+}
+
+ALCboolean alcDeviceEnableHrtfMOB(ALCdevice *device, ALCboolean enable) {
+    // TERAMATI: tanpa VerifyDevice; enable && !Hrtf -> GetHrtf di bawah ListLock
+    if (enable && !device->Hrtf) {
+        LockLists();
+        device->Hrtf = GetHrtf(device);
+        UnlockLists();
+        if (!device->Hrtf) return ALC_FALSE; // ex.EnableHrtf tidak diubah
+        device->ex.EnableHrtf = ALC_TRUE;
+        return ALC_TRUE;
+    }
+    device->ex.EnableHrtf = enable ? ALC_TRUE : ALC_FALSE;
+    // quirk TERAMATI: jalur disable / Hrtf sudah ada tetap return ALC_TRUE,
+    // dan w8 (nilai tersimpan) = 1 bila Hrtf ada, = enable byte bila disable
+    if (enable) device->ex.EnableHrtf = ALC_TRUE;
+    return ALC_TRUE;
+}
+ALCboolean AudioSetHRTF(ALCdevice *device, ALCboolean enable) {
+    if (LogLevel >= 3) al_print("(II)", "AudioSetHRTF", "AudioSetHRTF %d", enable);
+    return alcDeviceEnableHrtfMOB(device, enable);
+}
+
+void PauseOpenSLES(ALCdevice *device, ALCboolean pause) {
+    // ExtraData OpenSL: +0x18 player object, +0x20 buffer, +0x28 size (TERAMATI)
+    struct OpenSLData { char pad[0x18]; void *player; void *buffer; unsigned int bufSize; };
+    OpenSLData *data = (OpenSLData *)device->ExtraData;
+    void *play = nullptr;
+    // player vtable slot 0x18 = GetInterface(player, SL_IID_PLAY, &play)
+    typedef int (*GetInterfaceFn)(void *, const void *, void **);
+    void **vtable = *(void ***)data->player;
+    int res = ((GetInterfaceFn)vtable[3])(data->player, SL_IID_PLAY, &play);
+    if (res != 0) {
+        if (LogLevel >= 1)
+            al_print("(EE)", "alc_opensl_pause_player", "%s: %s\n",
+                     "bufferQueue->GetInterface", "Unknown error code");
+    } else {
+        // play vtable slot 0 = SetPlayState; pause==1 -> PAUSED(2), selain itu PLAYING(3)
+        typedef int (*SetPlayStateFn)(void *, unsigned int);
+        void **pv = *(void ***)play;
+        res = ((SetPlayStateFn)pv[0])(play, pause == 1 ? 2 : 3);
+        if (res == 0) return;
+        if (LogLevel >= 1)
+            al_print("(EE)", "alc_opensl_pause_player", "%s: %s\n",
+                     "player->SetPlayState", "Unknown error code");
+    }
+    // jalur error TERAMATI: Destroy player (vtable 0x30), free buffer, nolkan field
+    if (data->player) {
+        typedef void (*DestroyFn)(void *);
+        void **vt = *(void ***)data->player;
+        ((DestroyFn)vt[6])(data->player);
+    }
+    data->player = nullptr;
+    free(data->buffer);
+    data->buffer = nullptr;
+    data->bufSize = 0;
+}
+
+void ReleaseThreadCtx(ALCcontext *context) {
+    if (LogLevel >= 2)
+        al_print("(WW)", "ReleaseThreadCtx", "%p current for thread being destroyed\n", context);
+    ALCcontext_DecRef(context);
+}
+
+void alc_init() {
+    LogFile = stderr;
+    const char *env = getenv("__ALSOFT_HALF_ANGLE_CONES");
+    if (env && (strcasecmp(env, "true") == 0 || strtol(env, nullptr, 0) == 1))
+        ConeScale *= 0.5f;
+    env = getenv("__ALSOFT_REVERSE_Z");
+    if (env && (strcasecmp(env, "true") == 0 || strtol(env, nullptr, 0) == 1))
+        ZScale *= -1.0f; // INFERENSI tanda; TERAMATI perkalian float global
+    pthread_key_create(&LocalContext, (void (*)(void *))ReleaseThreadCtx);
+    // ListLock sudah recursive-initialized statis (shortcut; aslinya InitializeCriticalSection)
+    // ThunkLock + ThunkArray calloc (TERAMATI calloc di akhir alc_init)
+    pthread_mutex_init(&ThunkLock, nullptr);
+    if (!ThunkArray) ThunkArray = calloc(1, 0x100); // ukuran BELUM TERBUKTI
+}
+
+void alc_cleanup() {
+    unsigned int count = 0;
+    for (ALCdevice *d = DeviceList; d; d = d->next) count++;
+    if (count && LogLevel >= 1)
+        al_print("(EE)", "alc_cleanup", "%u device%s not closed\n", count,
+                 count == 1 ? "" : "s");
+    free(alcAllDevicesList); alcAllDevicesList = nullptr; alcAllDevicesListSize = 0;
+    free(alcCaptureDeviceList); alcCaptureDeviceList = nullptr; alcCaptureDeviceListSize = 0;
+    free(alcDefaultAllDevicesSpecifier); alcDefaultAllDevicesSpecifier = nullptr;
+    free(alcCaptureDefaultDeviceSpecifier); alcCaptureDefaultDeviceSpecifier = nullptr;
+}
+
+void alc_deinit() {
+    alc_cleanup();
+    // backend deinit: Playback/Capture/Loopback + BackendList (TERAMATI GOT deinit ptr)
+    if (PlaybackBackend && PlaybackBackend->deinit) PlaybackBackend->deinit();
+    if (CaptureBackend && CaptureBackend->deinit) CaptureBackend->deinit();
+    if (BackendLoopback && BackendLoopback->deinit) BackendLoopback->deinit();
+    if (BackendList[0])
+        for (Backend **b = BackendList; *b; b++)
+            if ((*b)->deinit && *b != PlaybackBackend && *b != CaptureBackend &&
+                *b != BackendLoopback)
+                (*b)->deinit();
+    pthread_key_delete(LocalContext);
+    int ret = pthread_mutex_destroy(&ListLock);
+    assert(ret == 0);
+    // LoadedHrtfs + ThunkArray free, LogFile fclose bila bukan stderr (shortcut)
+    free(LoadedHrtfs); LoadedHrtfs = nullptr;
+    free(ThunkArray); ThunkArray = nullptr;
+    if (LogFile && LogFile != stderr) fclose(LogFile);
+    LogFile = stderr;
+    // ListLock dipakai lagi sesudah deinit di tes: re-init recursive (penyimpangan dicatat)
+    pthread_mutexattr_t attr;
+    pthread_mutexattr_init(&attr);
+    pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
+    pthread_mutex_init(&ListLock, &attr);
+    pthread_mutexattr_destroy(&attr);
+}
+
+void AppendAllDevicesList(const ALCchar *name) {
+    AppendList(&alcAllDevicesList, &alcAllDevicesListSize, name);
+}
+void AppendCaptureDeviceList(const ALCchar *name) {
+    AppendList(&alcCaptureDeviceList, &alcCaptureDeviceListSize, name);
+}
+
+const char *DevFmtTypeString(DevFmtType type) {
+    static const char *names[] = {"Signed Byte", "Unsigned Byte", "Signed Short",
+                                  "Unsigned Short", "Signed Int", "Unsigned Int", "Float"};
+    unsigned int idx = (unsigned int)(type - DevFmtByte);
+    if (idx > 6) return "(unknown type)";
+    return names[idx];
+}
+const char *DevFmtChannelsString(DevFmtChannels chans) {
+    switch (chans) {
+    case DevFmtMono: return "Mono";
+    case DevFmtStereo: return "Stereo";
+    case DevFmtQuad: return "Quadraphonic";
+    case DevFmtX51: return "5.1 Surround";
+    case DevFmtX51Side: return "5.1 Side";
+    case DevFmtX61: return "6.1 Surround";
+    case DevFmtX71: return "7.1 Surround";
+    default: return "(unknown channels)"; // termasuk DevFmtRear TERAMATI
+    }
+}
+ALuint BytesFromDevFmt(DevFmtType type) {
+    static const ALuint bytes[] = {1, 1, 2, 2, 4, 4, 4};
+    unsigned int idx = (unsigned int)(type - DevFmtByte);
+    if (idx > 6) return 0;
+    return bytes[idx];
+}
+ALuint ChannelsFromDevFmt(DevFmtChannels chans) {
+    switch (chans) {
+    case DevFmtMono: return 1;
+    case DevFmtStereo: return 2;
+    case DevFmtQuad: return 4;
+    case DevFmtX51: case DevFmtX51Side: return 6;
+    case DevFmtX61: return 7;
+    case DevFmtX71: return 8;
+    default: return 0; // DevFmtRear -> 0 TERAMATI
+    }
+}
+
+void ALCdevice_LockDefault(ALCdevice *device) { EnterCS(device->MutexPtr()); }
+void ALCdevice_UnlockDefault(ALCdevice *device) { LeaveCS(device->MutexPtr()); }
+int64_t ALCdevice_GetLatencyDefault(ALCdevice *) { return 0; }
+
+void SetDefaultWFXChannelOrder(ALCdevice *device) {
+    // TERAMATI: hanya ChannelOffsets[8] di-preset -1; sisanya diasumsikan -1 caller
+    device->ChannelOffsets[8] = (ALuint)-1;
+    ALuint *o = device->ChannelOffsets;
+    switch (device->FmtChans) {
+    case DevFmtMono: o[FrontCenter] = 0; break;
+    case DevFmtStereo: o[FrontLeft] = 0; o[FrontRight] = 1; break;
+    case DevFmtQuad: o[FrontLeft] = 0; o[FrontRight] = 1; o[BackLeft] = 2; o[BackRight] = 3; break;
+    case DevFmtX51: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[BackLeft] = 4; o[BackRight] = 5; break;
+    case DevFmtX51Side: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[SideLeft] = 4; o[SideRight] = 5; break;
+    case DevFmtX61: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[SideLeft] = 4; o[SideRight] = 5; o[BackCenter] = 6; break;
+    case DevFmtX71: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[BackLeft] = 4; o[BackRight] = 5; o[SideLeft] = 6; o[SideRight] = 7; break;
+    default: break; // Rear/unknown: tidak diubah
+    }
+}
+void SetDefaultChannelOrder(ALCdevice *device) {
+    ALuint *o = device->ChannelOffsets;
+    o[FrontLeft] = o[FrontRight] = o[FrontCenter] = o[LFE] = o[BackCenter] = (ALuint)-1;
+    switch (device->FmtChans) {
+    case DevFmtMono: o[FrontCenter] = 0; break;
+    case DevFmtStereo: o[FrontLeft] = 0; o[FrontRight] = 1; break;
+    case DevFmtQuad: o[FrontLeft] = 0; o[FrontRight] = 1; o[BackLeft] = 2; o[BackRight] = 3; break;
+    case DevFmtX51: o[FrontLeft] = 0; o[FrontRight] = 1; o[FrontCenter] = 4; o[LFE] = 5; o[BackLeft] = 2; o[BackRight] = 3; break;
+    case DevFmtX51Side: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[SideLeft] = 4; o[SideRight] = 5; break;
+    case DevFmtX61: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[SideLeft] = 4; o[SideRight] = 5; o[BackCenter] = 6; break;
+    case DevFmtX71: o[FrontLeft] = 0; o[FrontRight] = 1; o[FrontCenter] = 4; o[LFE] = 5; o[BackLeft] = 2; o[BackRight] = 3; o[SideLeft] = 6; o[SideRight] = 7; break;
+    default: break;
+    }
+}
+ALCboolean null_reset_playback(ALCdevice *device) {
+    for (int i = 0; i < 9; i++) device->ChannelOffsets[i] = (ALuint)-1;
+    SetDefaultWFXChannelOrder(device);
+    return ALC_TRUE;
+}
+ALCboolean loopback_reset_playback(ALCdevice *device) {
+    for (int i = 0; i < 9; i++) device->ChannelOffsets[i] = (ALuint)-1;
+    SetDefaultWFXChannelOrder(device);
+    return ALC_TRUE;
+}
+
+ALCenum alcGetError(ALCdevice *device) {
+    ALCdevice *dev = VerifyDevice(device);
+    if (!dev) { // termasuk device NULL TERAMATI
+        return __sync_lock_test_and_set(&LastNullDeviceError, ALC_NO_ERROR);
+    }
+    ALCenum err = __sync_lock_test_and_set(&dev->LastError, ALC_NO_ERROR);
+    ALCdevice_DecRef(dev);
+    return err;
+}
+void alcSuspendContext(ALCcontext *) {}
+void alcProcessContext(ALCcontext *) {}
+
+namespace {
+// ProbeDevices inlined: refresh list lewat backend probe(1) di bawah ListLock
+void ProbePlayback() {
+    pthread_once(&alc_config_once, alc_initconfig);
+    LockLists();
+    free(alcAllDevicesList); alcAllDevicesList = nullptr; alcAllDevicesListSize = 0;
+    if (PlaybackBackend && PlaybackBackend->probe) PlaybackBackend->probe(1);
+    UnlockLists();
+}
+void ProbeCapture() {
+    pthread_once(&alc_config_once, alc_initconfig);
+    LockLists();
+    free(alcCaptureDeviceList); alcCaptureDeviceList = nullptr; alcCaptureDeviceListSize = 0;
+    if (CaptureBackend && CaptureBackend->probe) CaptureBackend->probe(1);
+    UnlockLists();
+}
+const ALCchar *DefaultSpecifier(ALCchar **cache, const ALCchar *list, ALCdevice *dev) {
+    free(*cache);
+    *cache = strdup(list ? list : "");
+    if (!*cache) SetDeviceError(dev, ALC_OUT_OF_MEMORY);
+    return *cache;
+}
+} // namespace
+
+const ALCchar *alcGetString(ALCdevice *device, ALCenum param) {
+    switch (param) {
+    case ALC_NO_ERROR: return "No Error";
+    case ALC_INVALID_DEVICE: return "Invalid Device";
+    case ALC_INVALID_CONTEXT: return "Invalid Context";
+    case ALC_INVALID_ENUM: return "Invalid Enum";
+    case ALC_INVALID_VALUE: return "Invalid Value";
+    case ALC_OUT_OF_MEMORY: return "Out of Memory";
+    case ALC_DEVICE_SPECIFIER: {
+        if (!device) { // TERAMATI: NULL -> "OpenAL Soft"
+            return "OpenAL Soft";
+        }
+        ALCdevice *dev = VerifyDevice(device);
+        if (!dev) { SetNullError(ALC_INVALID_DEVICE); return nullptr; }
+        const ALCchar *name = dev->DeviceName;
+        ALCdevice_DecRef(dev);
+        return name;
+    }
+    case ALC_CAPTURE_DEVICE_SPECIFIER: {
+        if (!alcCaptureDeviceList) ProbeCapture();
+        if (!device) return alcCaptureDeviceList;
+        ALCdevice *dev = VerifyDevice(device);
+        if (!dev) { // TERAMATI: default specifier + ALC_OUT_OF_MEMORY quirk di jalur ini
+            const ALCchar *s = DefaultSpecifier(&alcCaptureDefaultDeviceSpecifier,
+                                                alcCaptureDeviceList, nullptr);
+            SetNullError(ALC_OUT_OF_MEMORY);
+            return s;
+        }
+        const ALCchar *s = DefaultSpecifier(&alcCaptureDefaultDeviceSpecifier,
+                                            alcCaptureDeviceList, dev);
+        ALCdevice_DecRef(dev);
+        return s;
+    }
+    case ALC_CAPTURE_DEFAULT_DEVICE_SPECIFIER: {
+        if (!alcCaptureDeviceList) ProbeCapture();
+        if (!device) {
+            return DefaultSpecifier(&alcCaptureDefaultDeviceSpecifier,
+                                    alcCaptureDeviceList, nullptr);
+        }
+        ALCdevice *dev = VerifyDevice(device);
+        if (!dev) { SetNullError(ALC_INVALID_DEVICE); return nullptr; }
+        const ALCchar *name = dev->DeviceName;
+        ALCdevice_DecRef(dev);
+        return name;
+    }
+    case ALC_DEFAULT_DEVICE_SPECIFIER: {
+        if (!device) {
+            if (!alcAllDevicesList) ProbePlayback();
+            return DefaultSpecifier(&alcDefaultAllDevicesSpecifier, alcAllDevicesList, nullptr);
+        }
+        ALCdevice *dev = VerifyDevice(device);
+        if (!dev) { SetNullError(ALC_INVALID_DEVICE); return nullptr; }
+        const ALCchar *name = dev->DeviceName;
+        ALCdevice_DecRef(dev);
+        return name;
+    }
+    case ALC_ALL_DEVICES_SPECIFIER: {
+        if (!alcAllDevicesList) ProbePlayback();
+        if (!device) return alcAllDevicesList;
+        ALCdevice *dev = VerifyDevice(device);
+        if (!dev) {
+            const ALCchar *s = DefaultSpecifier(&alcDefaultAllDevicesSpecifier,
+                                                alcAllDevicesList, nullptr);
+            SetNullError(ALC_OUT_OF_MEMORY); // quirk sama seperti capture
+            return s;
+        }
+        const ALCchar *s = DefaultSpecifier(&alcDefaultAllDevicesSpecifier,
+                                            alcAllDevicesList, dev);
+        ALCdevice_DecRef(dev);
+        return s;
+    }
+    case ALC_DEFAULT_ALL_DEVICES_SPECIFIER: {
+        if (!alcAllDevicesList) ProbePlayback();
+        if (!device)
+            return DefaultSpecifier(&alcDefaultAllDevicesSpecifier, alcAllDevicesList, nullptr);
+        ALCdevice *dev = VerifyDevice(device);
+        if (!dev) { SetNullError(ALC_INVALID_DEVICE); return nullptr; }
+        const ALCchar *name = dev->DeviceName;
+        ALCdevice_DecRef(dev);
+        return name;
+    }
+    case ALC_EXTENSIONS: {
+        if (!device)
+            return "ALC_ENUMERATE_ALL_EXT ALC_ENUMERATION_EXT ALC_EXT_CAPTURE "
+                   "ALC_EXT_thread_local_context ALC_SOFT_loopback";
+        ALCdevice *dev = VerifyDevice(device);
+        if (!dev) { SetNullError(ALC_INVALID_DEVICE); return nullptr; }
+        ALCdevice_DecRef(dev);
+        return "ALC_ENUMERATE_ALL_EXT ALC_ENUMERATION_EXT ALC_EXT_CAPTURE "
+               "ALC_EXT_DEDICATED ALC_EXT_disconnect ALC_EXT_EFX "
+               "ALC_EXT_thread_local_context ALC_SOFT_loopback";
+    }
+    default: {
+        ALCdevice *dev = VerifyDevice(device);
+        SetDeviceError(dev, ALC_INVALID_ENUM);
+        if (dev) ALCdevice_DecRef(dev);
+        return nullptr;
+    }
+    }
+}
+
+void alcGetIntegerv(ALCdevice *device, ALCenum param, ALCsizei size, ALCint *values) {
+    ALCdevice *dev = VerifyDevice(device);
+    if (size == 0 || !values) { SetDeviceError(dev, ALC_INVALID_VALUE); goto done; }
+    if (!dev) {
+        if (param == ALC_MAJOR_VERSION || param == ALC_MINOR_VERSION) {
+            values[0] = 1; // major=minor=1 TERAMATI
+        } else if (param == ALC_ATTRIBUTES_SIZE || param == ALC_ALL_ATTRIBUTES ||
+                   param == ALC_FREQUENCY || param == ALC_REFRESH || param == ALC_SYNC ||
+                   param == ALC_MONO_SOURCES || param == ALC_STEREO_SOURCES ||
+                   param == ALC_FORMAT_CHANNELS_SOFT || param == ALC_FORMAT_TYPE_SOFT ||
+                   param == ALC_CAPTURE_SAMPLES) {
+            SetNullError(ALC_INVALID_DEVICE);
+        } else {
+            SetNullError(ALC_INVALID_ENUM);
+        }
+        return;
+    }
+    if (dev->Type == Capture) {
+        if (param == ALC_CONNECTED) values[0] = dev->Connected;
+        else if (param == ALC_CAPTURE_SAMPLES) {
+            dev->Funcs->Lock(dev);
+            values[0] = (ALCint)dev->Funcs->AvailableSamples(dev);
+            dev->Funcs->Unlock(dev);
+        } else SetDeviceError(dev, ALC_INVALID_ENUM);
+        goto done;
+    }
+    switch (param) {
+    case ALC_MAJOR_VERSION: case ALC_MINOR_VERSION: values[0] = 1; break;
+    case ALC_ATTRIBUTES_SIZE: values[0] = 13; break;
+    case ALC_ALL_ATTRIBUTES: {
+        if (size <= 12) { SetDeviceError(dev, ALC_INVALID_VALUE); break; }
+        int i = 0;
+        values[i++] = ALC_FREQUENCY; values[i++] = (ALCint)dev->Frequency;
+        if (dev->Type == Loopback) {
+            values[i++] = ALC_FORMAT_CHANNELS_SOFT; values[i++] = dev->FmtChans;
+            values[i++] = ALC_FORMAT_TYPE_SOFT; values[i++] = dev->FmtType;
+        } else {
+            values[i++] = ALC_REFRESH;
+            values[i++] = (ALCint)(dev->Frequency / dev->UpdateSize);
+            values[i++] = ALC_SYNC; values[i++] = 0;
+        }
+        values[i++] = ALC_MONO_SOURCES; values[i++] = (ALCint)dev->NumMonoSources;
+        values[i++] = ALC_STEREO_SOURCES; values[i++] = (ALCint)dev->NumStereoSources;
+        values[i++] = ALC_MAX_AUXILIARY_SENDS; values[i++] = (ALCint)dev->NumAuxSends;
+        values[i++] = 0;
+        break;
+    }
+    case ALC_FREQUENCY: values[0] = (ALCint)dev->Frequency; break;
+    case ALC_REFRESH:
+        if (dev->Type == Loopback) SetDeviceError(dev, ALC_INVALID_DEVICE);
+        else values[0] = (ALCint)(dev->Frequency / dev->UpdateSize);
+        break;
+    case ALC_SYNC:
+        if (dev->Type == Loopback) SetDeviceError(dev, ALC_INVALID_DEVICE);
+        else values[0] = 0;
+        break;
+    case ALC_MONO_SOURCES: values[0] = (ALCint)dev->NumMonoSources; break;
+    case ALC_STEREO_SOURCES: values[0] = (ALCint)dev->NumStereoSources; break;
+    case ALC_CONNECTED: values[0] = dev->Connected; break;
+    case ALC_FORMAT_CHANNELS_SOFT:
+        if (dev->Type != Loopback) SetDeviceError(dev, ALC_INVALID_DEVICE);
+        else values[0] = dev->FmtChans;
+        break;
+    case ALC_FORMAT_TYPE_SOFT:
+        if (dev->Type != Loopback) SetDeviceError(dev, ALC_INVALID_DEVICE);
+        else values[0] = dev->FmtType;
+        break;
+    case ALC_EFX_MAJOR_VERSION: values[0] = 1; break;
+    case ALC_EFX_MINOR_VERSION: values[0] = 0; break;
+    case ALC_MAX_AUXILIARY_SENDS: values[0] = (ALCint)dev->NumAuxSends; break;
+    default: SetDeviceError(dev, ALC_INVALID_ENUM); break;
+    }
+done:
+    if (dev) ALCdevice_DecRef(dev);
+}
+
+ALCboolean alcIsExtensionPresent(ALCdevice *device, const ALCchar *extName) {
+    const ALCchar *exts = alcGetString(device, ALC_EXTENSIONS);
+    if (!extName || !exts) {
+        ALCdevice *dev = VerifyDevice(device);
+        SetDeviceError(dev, ALC_INVALID_VALUE);
+        if (dev) ALCdevice_DecRef(dev);
+        return ALC_FALSE;
+    }
+    size_t len = strlen(extName);
+    const char *p = exts;
+    while ((p = strchr(p, extName[0])) != nullptr) {
+        if ((p == exts || isspace((unsigned char)p[-1])) &&
+            strncasecmp(p, extName, len) == 0 &&
+            (p[len] == '\0' || isspace((unsigned char)p[len])))
+            return ALC_TRUE;
+        p++;
+    }
+    return ALC_FALSE;
+}
+
+void *alcGetProcAddress(ALCdevice *device, const ALCchar *funcName) {
+    ALCdevice *dev = VerifyDevice(device);
+    void *func = nullptr;
+    if (funcName) {
+        for (const AlcFuncEntry *e = alcFunctions; e->name; e++)
+            if (strcmp(e->name, funcName) == 0) { func = e->func; break; }
+    }
+    if (!func) SetDeviceError(dev, ALC_INVALID_VALUE);
+    if (dev) ALCdevice_DecRef(dev);
+    return func;
+}
+
+ALCenum alcGetEnumValue(ALCdevice *device, const ALCchar *enumName) {
+    ALCdevice *dev = VerifyDevice(device);
+    ALCenum value = 0;
+    if (enumName) {
+        for (const AlcEnumEntry *e = enumeration; e->name; e++)
+            if (strcmp(e->name, enumName) == 0) { value = e->value; break; }
+    }
+    if (!value) SetDeviceError(dev, ALC_INVALID_VALUE);
+    if (dev) ALCdevice_DecRef(dev);
+    return value;
+}
+
+ALCcontext *VerifyContext(ALCcontext *context) {
+    LockLists();
+    ALCcontext *found = nullptr;
+    for (ALCdevice *dev = DeviceList; dev && !found; dev = dev->next)
+        for (ALCcontext *ctx = dev->ContextList; ctx; ctx = ctx->next)
+            if (ctx == context) { found = ctx; break; }
+    if (found) ALCcontext_IncRef(found);
+    UnlockLists();
+    return found;
+}
+
+void ReleaseContext(ALCcontext *context, ALCdevice *device) {
+    // lepas dari thread-local
+    if (pthread_getspecific(LocalContext) == context) {
+        if (LogLevel >= 2)
+            al_print("(WW)", "ReleaseContext", "%p released while current on thread\n", context);
+        pthread_setspecific(LocalContext, nullptr);
+        ALCcontext_DecRef(context);
+    }
+    // lepas dari global (CAS TERAMATI)
+    if (__sync_bool_compare_and_swap(&GlobalContext, context, (ALCcontext *)nullptr))
+        ALCcontext_DecRef(context);
+    // unlink dari device ContextList di bawah Funcs->Lock
+    device->Funcs->Lock(device);
+    ALCcontext **pp = (ALCcontext **)&device->ContextList;
+    while (*pp && *pp != context) pp = (ALCcontext **)&(*pp)->next;
+    if (*pp) *pp = context->next;
+    device->Funcs->Unlock(device);
+    ALCcontext_DecRef(context);
+}
+
+void alcDestroyContext(ALCcontext *context) {
+    LockLists();
+    ALCcontext *ctx = VerifyContext(context);
+    if (!ctx) {
+        SetNullError(ALC_INVALID_CONTEXT);
+    } else {
+        ALCdevice *dev = ctx->Device;
+        ALCcontext_DecRef(ctx); // ref dari VerifyContext
+        if (dev) {
+            ReleaseContext(context, dev);
+            if (!dev->ContextList) { // konteks terakhir: ResetPlayback, clear running
+                dev->Funcs->ResetPlayback(dev);
+                dev->Flags &= ~0x80000000u;
+            }
+        }
+    }
+    UnlockLists();
+}
+
+ALCdevice *alcGetContextsDevice(ALCcontext *context) {
+    ALCcontext *ctx = VerifyContext(context);
+    if (!ctx) { SetNullError(ALC_INVALID_CONTEXT); return nullptr; }
+    ALCdevice *dev = ctx->Device;
+    ALCcontext_DecRef(ctx);
+    return dev;
+}
+
+ALCcontext *alcGetCurrentContext() {
+    ALCcontext *ctx = (ALCcontext *)pthread_getspecific(LocalContext);
+    return ctx ? ctx : GlobalContext;
+}
+ALCcontext *alcGetThreadContext() {
+    return (ALCcontext *)pthread_getspecific(LocalContext);
+}
+
+ALCboolean alcMakeContextCurrent(ALCcontext *context) {
+    ALCcontext *ctx = context ? VerifyContext(context) : nullptr;
+    if (context && !ctx) { SetNullError(ALC_INVALID_CONTEXT); return ALC_FALSE; }
+    ALCcontext *old = __sync_lock_test_and_set(&GlobalContext, ctx);
+    if (old) ALCcontext_DecRef(old);
+    ALCcontext *threadCtx = (ALCcontext *)pthread_getspecific(LocalContext);
+    if (threadCtx) {
+        pthread_setspecific(LocalContext, nullptr);
+        ALCcontext_DecRef(threadCtx);
+    }
+    return ALC_TRUE;
+}
+
+ALCboolean alcSetThreadContext(ALCcontext *context) {
+    ALCcontext *ctx = context ? VerifyContext(context) : nullptr;
+    if (context && !ctx) { SetNullError(ALC_INVALID_CONTEXT); return ALC_FALSE; }
+    ALCcontext *old = (ALCcontext *)pthread_getspecific(LocalContext);
+    pthread_setspecific(LocalContext, ctx);
+    if (old) ALCcontext_DecRef(old);
+    return ALC_TRUE;
+}
+
+namespace {
+// DecomposeDevFormat inlined (alcCaptureOpenDevice): AL_FORMAT_* -> chans/type
+bool DecomposeFormat(ALCenum format, DevFmtChannels *chans, DevFmtType *type) {
+    struct E { ALCenum fmt; DevFmtChannels c; DevFmtType t; };
+    static const E table[] = {
+        {0x1100, DevFmtMono, DevFmtUByte}, {0x1101, DevFmtMono, DevFmtShort},
+        {0x1102, DevFmtStereo, DevFmtUByte}, {0x1103, DevFmtStereo, DevFmtShort},
+        {0x1200, DevFmtQuad, DevFmtUByte}, {0x1201, DevFmtQuad, DevFmtShort},
+        {0x1202, DevFmtQuad, DevFmtFloat}, {0x1203, DevFmtX51, DevFmtUByte},
+        {0x1204, DevFmtX51, DevFmtShort}, {0x1205, DevFmtX51, DevFmtFloat},
+        {0x1206, DevFmtX61, DevFmtUByte}, {0x1207, DevFmtX61, DevFmtShort},
+        {0x1208, DevFmtX61, DevFmtFloat}, {0x1209, DevFmtX71, DevFmtUByte},
+        {0x120A, DevFmtX71, DevFmtShort}, {0x120B, DevFmtX71, DevFmtFloat},
+        {0x10010, DevFmtMono, DevFmtFloat}, {0x10011, DevFmtStereo, DevFmtFloat},
+        {0x10012, DevFmtMono, DevFmtByte}, {0x10013, DevFmtStereo, DevFmtByte},
+        {0x10014, DevFmtMono, DevFmtUShort}, {0x10015, DevFmtStereo, DevFmtUShort},
+        {0x10016, DevFmtMono, DevFmtInt}, {0x10017, DevFmtStereo, DevFmtInt},
+        {0x10018, DevFmtMono, DevFmtUInt}, {0x10019, DevFmtStereo, DevFmtUInt},
+    };
+    for (const E &e : table)
+        if (e.fmt == format) { *chans = e.c; *type = e.t; return true; }
+    return false;
+}
+
+void InitDeviceDefaults(ALCdevice *dev) {
+    // TERAMATI pola init di alcOpenDevice/loopback: FmtType Float, NumAuxSends 4,
+    // UIntMap limit 0x100 (x9 0x100000004: limit@+0x10=0x100, lock fields)
+    dev->FmtChans = DevFmtStereo;
+    dev->FmtType = DevFmtFloat;
+    dev->Frequency = 44100;
+    dev->UpdateSize = 1024;
+    dev->NumUpdates = 4;
+    dev->MaxNoOfSources = 256;
+    dev->AuxiliaryEffectSlotMax = 64;
+    dev->NumMonoSources = 255;
+    dev->NumStereoSources = 1;
+    dev->NumAuxSends = 4;
+    dev->BufferMap.limit = dev->EffectMap.limit = dev->FilterMap.limit = 0x100;
+    for (int i = 0; i < 9; i++) dev->ChannelOffsets[i] = (ALuint)-1;
+}
+
+// UpdateDeviceParams inlined di alcCreateContext (non-loopback)
+ALCenum UpdateDeviceParams(ALCdevice *dev, const ALCint *attrList) {
+    if (dev->Flags & 0x80000000u) { // running: ResetPlayback dulu TERAMATI
+        dev->Funcs->ResetPlayback(dev);
+        dev->Flags &= ~0x80000000u;
+    }
+    ALuint freq = dev->Frequency, numAux = dev->NumAuxSends;
+    ALuint mono = dev->NumMonoSources, stereo = dev->NumStereoSources;
+    unsigned int flags = 0; // bit1 freq, bit2 chans, bit3 type (dari log '*')
+    if (attrList) {
+        for (int i = 0; attrList[i]; i += 2) {
+            switch (attrList[i]) {
+            case ALC_FREQUENCY: freq = (ALuint)attrList[i + 1]; flags |= 2; break;
+            case ALC_MAX_AUXILIARY_SENDS: numAux = (ALuint)attrList[i + 1]; break;
+            case ALC_STEREO_SOURCES: {
+                ALuint v = (ALuint)attrList[i + 1];
+                if (v > dev->MaxNoOfSources) v = dev->MaxNoOfSources;
+                stereo = v; mono = dev->MaxNoOfSources - v;
+                break;
+            }
+            case ALC_MONO_SOURCES: {
+                ALuint v = (ALuint)attrList[i + 1];
+                if (v > dev->MaxNoOfSources) v = dev->MaxNoOfSources;
+                mono = v; stereo = dev->MaxNoOfSources - v;
+                break;
+            }
+            default: break;
+            }
+        }
+    }
+    int mob;
+    if (MobConfigValue(9, &mob)) freq = (ALuint)mob;      // MOB override TERAMATI
+    if (MobConfigValue(8, &mob)) numAux = (ALuint)mob;
+    if (freq < 8000) freq = 8000;                          // clamp TERAMATI 0x1f40
+    // UpdateSize diskala proporsional freq, dibulatkan ke kelipatan 4 bila CPUCap SSE
+    ALuint updateSize = (ALuint)((uint64_t)dev->UpdateSize * freq / dev->Frequency);
+    if (numAux < 4) numAux = 4;                            // TERAMATI csel lo -> 4
+    if (CPUCapFlags & 1) updateSize = (updateSize + 3) & ~3u;
+    dev->UpdateSize = updateSize;
+    dev->Frequency = freq;
+    dev->NumMonoSources = mono;
+    dev->NumStereoSources = stereo;
+    dev->NumAuxSends = numAux;
+    dev->Flags = (dev->Flags & 0x80000000u) | flags;
+    if (LogLevel >= 3)
+        al_print("(II)", "UpdateDeviceParams",
+                 "Pre-reset: %s%s, %s%s, %s%uhz, %u update size x%d\n",
+                 (flags & 4) ? "*" : "", DevFmtChannelsString(dev->FmtChans),
+                 (flags & 8) ? "*" : "", DevFmtTypeString(dev->FmtType),
+                 (flags & 2) ? "*" : "", dev->Frequency, dev->UpdateSize,
+                 dev->NumUpdates);
+    if (!dev->Funcs->ResetPlayback(dev)) return ALC_INVALID_DEVICE;
+    // HRTF: config key 10 / ex.EnableHrtf (INFERENSI); stereo saja
+    dev->Hrtf = nullptr;
+    int hrtfCfg = 0;
+    bool wantHrtf = dev->ex.EnableHrtf || (MobConfigValue(10, &hrtfCfg) && hrtfCfg);
+    if (wantHrtf && dev->FmtChans == DevFmtStereo) {
+        dev->Hrtf = GetHrtf(dev);
+        if (LogLevel >= 3)
+            al_print("(II)", "UpdateDeviceParams", "HRTF %s\n",
+                     dev->Hrtf ? "enabled" : "disabled");
+    }
+    // BS2B: level config key 11; tanpa HRTF + stereo -> alokasi bs2b (0x68 byte TERAMATI)
+    if (!dev->Hrtf && dev->FmtChans == DevFmtStereo) {
+        int level = dev->Bs2bLevel;
+        if (MobConfigValue(11, &mob)) level = mob;
+        dev->Bs2bLevel = level;
+        if (level != 0) {
+            if (!dev->Bs2b) dev->Bs2b = (bs2b *)calloc(1, 0x68);
+            if (dev->Bs2b) {
+                // koefisien bs2b dihitung exp() di aslinya (shortcut: simpan level+freq)
+                int *fields = (int *)dev->Bs2b;
+                fields[1] = (int)dev->Frequency;
+                if (LogLevel >= 3)
+                    al_print("(II)", "UpdateDeviceParams", "BS2B level %d\n", level);
+            }
+        } else {
+            free(dev->Bs2b); dev->Bs2b = nullptr;
+            if (LogLevel >= 3) al_print("(II)", "UpdateDeviceParams", "BS2B disabled\n");
+        }
+    } else {
+        free(dev->Bs2b); dev->Bs2b = nullptr;
+    }
+    if ((CPUCapFlags & 1) && (dev->UpdateSize & 3) && LogLevel >= 2)
+        al_print("(WW)", "UpdateDeviceParams",
+                 "SSE performs best with multiple of 4 update sizes (%u)\n", dev->UpdateSize);
+    aluInitPanning(dev);
+    return ALC_NO_ERROR;
+}
+} // namespace
+
+ALCcontext *alcCreateContext(ALCdevice *device, const ALCint *attrList) {
+    LockLists();
+    ALCdevice *dev = VerifyDevice(device);
+    if (!dev) {
+        UnlockLists();
+        SetNullError(ALC_INVALID_DEVICE);
+        return nullptr;
+    }
+    if (dev->Type == Capture || !dev->Connected) {
+        UnlockLists();
+        SetDeviceError(dev, ALC_INVALID_DEVICE);
+        ALCdevice_DecRef(dev);
+        return nullptr;
+    }
+    dev->LastError = ALC_NO_ERROR;
+    ALCenum err = ALC_NO_ERROR;
+    if (dev->Type == Loopback) {
+        // attr wajib: frequency + format channels/type (flags 1|2|4 TERAMATI)
+        unsigned int flags = 0;
+        ALuint freq = dev->Frequency, numAux = dev->NumAuxSends;
+        ALuint mono = dev->NumMonoSources, stereo = dev->NumStereoSources;
+        DevFmtChannels chans = dev->FmtChans;
+        DevFmtType type = dev->FmtType;
+        if (!attrList) {
+            if (LogLevel >= 2)
+                al_print("(WW)", "UpdateDeviceParams",
+                         "Missing attributes for loopback device\n");
+            err = ALC_INVALID_VALUE;
+        } else {
+            for (int i = 0; attrList[i]; i += 2) {
+                switch (attrList[i]) {
+                case ALC_FREQUENCY:
+                    if ((ALuint)attrList[i + 1] >> 6 < 125) err = ALC_INVALID_VALUE;
+                    freq = (ALuint)attrList[i + 1]; flags |= 1; break;
+                case ALC_FORMAT_CHANNELS_SOFT: {
+                    unsigned int v = (unsigned int)(attrList[i + 1] - DevFmtMono);
+                    if (v > 6 || v == 2) err = ALC_INVALID_VALUE; // Rear ditolak TERAMATI
+                    chans = (DevFmtChannels)attrList[i + 1]; flags |= 2; break;
+                }
+                case ALC_FORMAT_TYPE_SOFT: {
+                    unsigned int v = (unsigned int)(attrList[i + 1] - DevFmtByte);
+                    if (v > 6) err = ALC_INVALID_VALUE;
+                    type = (DevFmtType)attrList[i + 1]; flags |= 4; break;
+                }
+                case ALC_MAX_AUXILIARY_SENDS: numAux = (ALuint)attrList[i + 1]; break;
+                case ALC_STEREO_SOURCES: {
+                    ALuint v = (ALuint)attrList[i + 1];
+                    if (v > dev->MaxNoOfSources) v = dev->MaxNoOfSources;
+                    stereo = v; mono = dev->MaxNoOfSources - v; break;
+                }
+                default: break;
+                }
+            }
+            if (flags != 7) {
+                if (LogLevel >= 2)
+                    al_print("(WW)", "UpdateDeviceParams",
+                             "Missing format for loopback device\n");
+                err = ALC_INVALID_VALUE;
+            }
+        }
+        if (err == ALC_NO_ERROR) {
+            dev->Frequency = freq; dev->FmtChans = chans; dev->FmtType = type;
+            dev->NumAuxSends = numAux; dev->NumMonoSources = mono;
+            dev->NumStereoSources = stereo;
+            if (!dev->Funcs->ResetPlayback(dev)) err = ALC_INVALID_DEVICE;
+            else aluInitPanning(dev);
+        }
+    } else {
+        err = UpdateDeviceParams(dev, attrList);
+    }
+    if (err != ALC_NO_ERROR) {
+        // jalur gagal TERAMATI: Connected=false, stop sumber konteks lain, error
+        dev->Funcs->Lock(dev);
+        dev->Connected = ALC_FALSE;
+        for (ALCcontext *ctx = dev->ContextList; ctx; ctx = ctx->next) {
+            ctx->ActiveSourceCount = 0;
+            for (int i = 0; i < ctx->MaxActiveSources; i++) {
+                void *src = ctx->ActiveSources ? ctx->ActiveSources[i] : nullptr;
+                if (!src) continue;
+                int *state = (int *)((char *)src + 0x80);
+                if (*state == 0x1012) *state = 0x1014; // PLAYING -> STOPPED TERAMATI
+                *(int *)((char *)src + 0x8c) = *(int *)((char *)src + 0x98);
+                *(int *)((char *)src + 0x88) = 0;
+                *(int *)((char *)src + 0x8c) = 0;
+            }
+        }
+        dev->Funcs->Unlock(dev);
+        UnlockLists();
+        SetDeviceError(dev, err);
+        ALCdevice_DecRef(dev);
+        return nullptr;
+    }
+    // alokasi konteks + listener (0x14b byte TERAMATI) + ActiveSources
+    ALCcontext *ctx = (ALCcontext *)calloc(1, sizeof(ALCcontext));
+    void *listener = calloc(1, 0x14b);
+    if (ctx) {
+        ctx->MaxActiveSources = (ALsizei)dev->MaxNoOfSources;
+        ctx->ActiveSources = (void **)malloc(sizeof(void *) * ctx->MaxActiveSources);
+        ctx->MaxActiveEffectSlots = (ALsizei)dev->AuxiliaryEffectSlotMax;
+        ctx->ActiveEffectSlots =
+            (ALeffectslot **)calloc(ctx->MaxActiveEffectSlots, sizeof(void *));
+    }
+    if (!ctx || !listener || !ctx->ActiveSources) {
+        free(listener);
+        if (ctx) { free(ctx->ActiveSources); free(ctx->ActiveEffectSlots); free(ctx); }
+        if (!dev->ContextList) {
+            dev->Funcs->ResetPlayback(dev);
+            dev->Flags &= ~0x80000000u;
+        }
+        UnlockLists();
+        SetDeviceError(dev, ALC_OUT_OF_MEMORY);
+        ALCdevice_DecRef(dev);
+        return nullptr;
+    }
+    ctx->ref = 1;
+    ctx->Listener = (ALlistener *)listener;
+    ctx->Device = dev; // ref VerifyDevice dipindah ke konteks
+    ctx->SourceMap.limit = dev->MaxNoOfSources;
+    ctx->EffectSlotMap.limit = dev->AuxiliaryEffectSlotMax;
+    ctx->DistanceModel = 0xD002; // AL_INVERSE_DISTANCE_CLAMPED
+    ctx->DopplerFactor = 1.0f;
+    ctx->DopplerVelocity = 1.0f;
+    ctx->SpeedOfSound = 343.3f;
+    ctx->ExtensionList =
+        "AL_EXT_ALAW AL_EXT_DOUBLE AL_EXT_EXPONENT_DISTANCE AL_EXT_FLOAT32 "
+        "AL_EXT_IMA4 AL_EXT_LINEAR_DISTANCE AL_EXT_MCFORMATS AL_EXT_MULAW "
+        "AL_EXT_MULAW_MCFORMATS AL_EXT_OFFSET AL_EXT_source_distance_model "
+        "AL_LOKI_quadriphonic AL_SOFT_buffer_samples AL_SOFT_buffer_sub_data "
+        "AL_SOFTX_deferred_updates AL_SOFT_direct_channels AL_SOFT_loop_points "
+        "AL_SOFT_source_latency";
+    // listener default: gain 1 di beberapa field (pola str 1.0f TERAMATI, shortcut)
+    float *lf = (float *)listener;
+    lf[0x30 / 4] = lf[0x34 / 4] = lf[0x28 / 4] = lf[0x38 / 4] = 1.0f;
+    lf[0x4c / 4] = lf[0x60 / 4] = lf[0x74 / 4] = 1.0f;
+    // link ke ContextList (prepend, CAS di aslinya)
+    dev->Funcs->Lock(dev);
+    ctx->next = dev->ContextList;
+    dev->ContextList = ctx;
+    dev->Funcs->Unlock(dev);
+    if (!(dev->Flags & 0x80000000u)) {
+        dev->Funcs->StartPlayback(dev);
+        dev->Flags |= 0x80000000u;
+    }
+    UnlockLists();
+    if (LogLevel >= 3) al_print("(II)", "alcCreateContext", "Created context %p\n", ctx);
+    return ctx;
+}
+
+ALCdevice *alcOpenDevice(const ALCchar *deviceName) {
+    pthread_once(&alc_config_once, alc_initconfig);
+    if (!PlaybackBackend || !PlaybackBackend->funcs) {
+        SetNullError(ALC_INVALID_DEVICE);
+        return nullptr;
+    }
+    ALCdevice *dev = AllocDevice(Playback, PlaybackBackend->funcs);
+    if (!dev) { SetNullError(ALC_OUT_OF_MEMORY); return nullptr; }
+    InitDeviceDefaults(dev);
+    // config "openal-soft": channels/sample-type/format/frequency/dll (GetConfigValue)
+    const char *cfg;
+    if ((cfg = GetConfigValue("openal-soft", "channels", nullptr)) != nullptr) {
+        struct E { const char *name; DevFmtChannels c; };
+        static const E table[] = {{"mono", DevFmtMono}, {"stereo", DevFmtStereo},
+                                  {"quad", DevFmtQuad}, {"surround51", DevFmtX51},
+                                  {"surround61", DevFmtX61}, {"surround71", DevFmtX71}};
+        bool ok = false;
+        for (const E &e : table)
+            if (strcasecmp(cfg, e.name) == 0) { dev->FmtChans = e.c; ok = true; break; }
+        if (!ok && LogLevel >= 1)
+            al_print("(EE)", "alcOpenDevice", "Unsupported channels: %s\n", cfg);
+        else dev->Flags |= 0x14; // TERAMATI flags sesudah config channels
+    }
+    if ((cfg = GetConfigValue("openal-soft", "sample-type", nullptr)) != nullptr) {
+        struct E { const char *name; DevFmtType t; };
+        static const E table[] = {{"int8", DevFmtByte}, {"uint8", DevFmtUByte},
+                                  {"int16", DevFmtShort}, {"uint16", DevFmtUShort},
+                                  {"int32", DevFmtInt}, {"uint32", DevFmtUInt},
+                                  {"float32", DevFmtFloat}};
+        bool ok = false;
+        for (const E &e : table)
+            if (strcasecmp(cfg, e.name) == 0) { dev->FmtType = e.t; ok = true; break; }
+        if (!ok && LogLevel >= 1)
+            al_print("(EE)", "alcOpenDevice", "Unsupported sample-type: %s\n", cfg);
+        else dev->Flags |= 0x14;
+    }
+    if ((cfg = GetConfigValue("openal-soft", "format", nullptr)) != nullptr) {
+        if (LogLevel >= 2)
+            al_print("(WW)", "alcOpenDevice",
+                     "Option 'format' is deprecated, please use 'channels' and "
+                     "'sample-type'\n");
+        // AL_FORMAT_*32/16/8 x mono/stereo/quad/51/61/71 (string TERAMATI)
+        static const char *chans[] = {"MONO", "STEREO", "QUAD", "51CHN", "61CHN", "71CHN"};
+        static const DevFmtChannels cvals[] = {DevFmtMono, DevFmtStereo, DevFmtQuad,
+                                               DevFmtX51, DevFmtX61, DevFmtX71};
+        bool ok = false;
+        for (int i = 0; i < 6 && !ok; i++) {
+            char buf[32];
+            snprintf(buf, sizeof(buf), "AL_FORMAT_%s32", chans[i]);
+            if (strcasecmp(cfg, buf) == 0) { dev->FmtChans = cvals[i]; dev->FmtType = DevFmtFloat; ok = true; }
+            snprintf(buf, sizeof(buf), "AL_FORMAT_%s16", chans[i]);
+            if (strcasecmp(cfg, buf) == 0) { dev->FmtChans = cvals[i]; dev->FmtType = DevFmtShort; ok = true; }
+            snprintf(buf, sizeof(buf), "AL_FORMAT_%s8", chans[i]);
+            if (strcasecmp(cfg, buf) == 0) { dev->FmtChans = cvals[i]; dev->FmtType = DevFmtUByte; ok = true; }
+        }
+        if (!ok && LogLevel >= 1)
+            al_print("(EE)", "alcOpenDevice", "Unsupported format: %s\n", cfg);
+        else dev->Flags |= 0x28;
+    }
+    if ((cfg = GetConfigValue("openal-soft", "frequency", nullptr)) != nullptr) {
+        long freq = strtol(cfg, nullptr, 0);
+        if (freq < 8000) {
+            if (LogLevel >= 1)
+                al_print("(EE)", "alcOpenDevice", "%uhz request clamped to %uhz minimum\n",
+                         (unsigned)freq, 8000u);
+            freq = 8000;
+        }
+        dev->Frequency = (ALuint)freq;
+        dev->Flags |= 2;
+    }
+    if ((cfg = GetConfigValue("openal-soft", "periods", nullptr)) != nullptr) {
+        long v = strtol(cfg, nullptr, 0);
+        if (v >= 2 && v <= 16) dev->NumUpdates = (ALuint)v;
+    }
+    if ((cfg = GetConfigValue("openal-soft", "period_size", nullptr)) != nullptr) {
+        long v = strtol(cfg, nullptr, 0);
+        if (v >= 64 && v <= 8192) dev->UpdateSize = (ALuint)v;
+    }
+    if ((cfg = GetConfigValue("openal-soft", "sources", nullptr)) != nullptr) {
+        long v = strtol(cfg, nullptr, 0);
+        if (v >= 8 && v <= 1024) {
+            dev->MaxNoOfSources = (ALuint)v;
+            dev->NumMonoSources = (ALuint)v - 1;
+            dev->NumStereoSources = 1;
+        }
+    }
+    if ((cfg = GetConfigValue("openal-soft", "slots", nullptr)) != nullptr) {
+        long v = strtol(cfg, nullptr, 0);
+        if (v >= 1 && v <= 64) dev->AuxiliaryEffectSlotMax = (ALuint)v;
+    }
+    if ((cfg = GetConfigValue("openal-soft", "sends", nullptr)) != nullptr) {
+        long v = strtol(cfg, nullptr, 0);
+        if (v >= 1 && v <= 16) dev->NumAuxSends = (ALuint)v;
+    }
+    if (!dev->Funcs->OpenPlayback(dev, deviceName)) {
+        SetNullError(ALC_INVALID_DEVICE);
+        ALCdevice_DecRef(dev);
+        return nullptr;
+    }
+    if (!dev->DeviceName) dev->DeviceName = strdup("OpenAL Soft");
+    // default effect slot + effect (InitializeEffect TERAMATI)
+    dev->DefaultSlot = (ALeffectslot *)calloc(1, 0x165);
+    if (!dev->DefaultSlot) {
+        if (LogLevel >= 1)
+            al_print("(EE)", "alcOpenDevice", "Failed to initialize the default effect slot\n");
+        dev->Funcs->ClosePlayback(dev);
+        SetNullError(ALC_OUT_OF_MEMORY);
+        ALCdevice_DecRef(dev);
+        return nullptr;
+    }
+    void *effect = calloc(1, 0x200c);
+    if (!effect || !InitializeEffect(effect, 0)) {
+        if (LogLevel >= 1)
+            al_print("(EE)", "alcOpenDevice", "Failed to initialize the default effect\n");
+        free(effect);
+        dev->Funcs->ClosePlayback(dev);
+        SetNullError(ALC_OUT_OF_MEMORY);
+        ALCdevice_DecRef(dev);
+        return nullptr;
+    }
+    *(void **)dev->DefaultSlot = effect; // slot->effect INFERENSI offset 0
+    LinkDevice(dev);
+    if (LogLevel >= 3)
+        al_print("(II)", "alcOpenDevice", "Created device %p, \"%s\"\n", dev, dev->DeviceName);
+    return dev;
+}
+
+ALCboolean alcCloseDevice(ALCdevice *device) {
+    ALCdevice *dev = VerifyDevice(device);
+    if (!dev) { SetNullError(ALC_INVALID_DEVICE); return ALC_FALSE; }
+    if (dev->Type == Capture) { // TERAMATI cmp Type,1 -> invalid
+        SetDeviceError(dev, ALC_INVALID_DEVICE);
+        ALCdevice_DecRef(dev);
+        return ALC_FALSE;
+    }
+    UnlinkDevice(dev);
+    while (dev->ContextList) {
+        ALCcontext *ctx = dev->ContextList;
+        if (LogLevel >= 2) al_print("(WW)", "alcCloseDevice", "Releasing context %p\n", ctx);
+        ReleaseContext(ctx, dev);
+    }
+    if (dev->Type == Loopback) {
+        if (dev->Funcs->ClosePlayback) dev->Funcs->ClosePlayback(dev);
+    } else if (dev->Funcs->ClosePlayback) {
+        dev->Funcs->ClosePlayback(dev);
+    }
+    dev->Flags &= ~0x80000000u;
+    ALCdevice_DecRef(dev); // ref VerifyDevice
+    ALCdevice_DecRef(dev); // ref pemilik
+    return ALC_TRUE;
+}
+
+ALCint alcGetDeviceReferenceCount(ALCdevice *device) {
+    // TERAMATI: tanpa IncRef; cari di list, return ref, error A001 bila tidak ada
+    LockLists();
+    ALCdevice *found = nullptr;
+    for (ALCdevice *d = DeviceList; d; d = d->next)
+        if (d == device) { found = d; break; }
+    ALCint ref = found ? (ALCint)found->ref : 0;
+    UnlockLists();
+    if (!found) SetDeviceError(device, ALC_INVALID_DEVICE);
+    return ref;
+}
+
+ALCdevice *alcCaptureOpenDevice(const ALCchar *deviceName, ALCuint frequency,
+                                ALCenum format, ALCsizei buffersize) {
+    pthread_once(&alc_config_once, alc_initconfig);
+    DevFmtChannels chans; DevFmtType type;
+    if (!DecomposeFormat(format, &chans, &type)) {
+        SetNullError(ALC_INVALID_ENUM);
+        return nullptr;
+    }
+    if (frequency == 0 || buffersize <= 0) {
+        SetNullError(ALC_INVALID_VALUE);
+        return nullptr;
+    }
+    if (!CaptureBackend || !CaptureBackend->funcs) {
+        SetNullError(ALC_INVALID_DEVICE);
+        return nullptr;
+    }
+    ALCdevice *dev = AllocDevice(Capture, CaptureBackend->funcs);
+    if (!dev) { SetNullError(ALC_OUT_OF_MEMORY); return nullptr; }
+    InitDeviceDefaults(dev);
+    dev->Frequency = frequency;
+    dev->FmtChans = chans;
+    dev->FmtType = type;
+    dev->UpdateSize = (ALuint)buffersize;
+    dev->Flags = 0x1203; // TERAMATI
+    if (!dev->Funcs->OpenCapture(dev, deviceName)) {
+        SetNullError(ALC_INVALID_DEVICE);
+        ALCdevice_DecRef(dev);
+        return nullptr;
+    }
+    if (!dev->DeviceName) dev->DeviceName = strdup("OpenAL Soft");
+    LinkDevice(dev);
+    if (LogLevel >= 3)
+        al_print("(II)", "alcCaptureOpenDevice", "Created device %p, \"%s\"\n", dev,
+                 dev->DeviceName);
+    return dev;
+}
+
+ALCboolean alcCaptureCloseDevice(ALCdevice *device) {
+    ALCdevice *dev = VerifyDevice(device);
+    if (!dev || dev->Type != Capture) {
+        SetDeviceError(dev, ALC_INVALID_DEVICE);
+        if (dev) ALCdevice_DecRef(dev);
+        return ALC_FALSE;
+    }
+    UnlinkDevice(dev);
+    if (dev->Funcs->CloseCapture) dev->Funcs->CloseCapture(dev);
+    ALCdevice_DecRef(dev);
+    ALCdevice_DecRef(dev);
+    return ALC_TRUE;
+}
+
+void alcCaptureStart(ALCdevice *device) {
+    ALCdevice *dev = VerifyDevice(device);
+    if (!dev || dev->Type != Capture) {
+        SetDeviceError(dev, ALC_INVALID_DEVICE);
+        if (dev) ALCdevice_DecRef(dev);
+        return;
+    }
+    dev->Funcs->Lock(dev);
+    if (dev->Connected && !(dev->Flags & 0x80000000u)) {
+        dev->Funcs->StartCapture(dev);
+        dev->Flags |= 0x80000000u;
+    }
+    dev->Funcs->Unlock(dev);
+    ALCdevice_DecRef(dev);
+}
+void alcCaptureStop(ALCdevice *device) {
+    ALCdevice *dev = VerifyDevice(device);
+    if (!dev || dev->Type != Capture) {
+        SetDeviceError(dev, ALC_INVALID_DEVICE);
+        if (dev) ALCdevice_DecRef(dev);
+        return;
+    }
+    dev->Funcs->Lock(dev);
+    if (dev->Flags & 0x80000000u) dev->Funcs->StopCapture(dev);
+    dev->Flags &= ~0x80000000u;
+    dev->Funcs->Unlock(dev);
+    ALCdevice_DecRef(dev);
+}
+void alcCaptureSamples(ALCdevice *device, ALCvoid *buffer, ALCsizei samples) {
+    ALCdevice *dev = VerifyDevice(device);
+    if (!dev || dev->Type != Capture) {
+        SetDeviceError(dev, ALC_INVALID_DEVICE);
+        if (dev) ALCdevice_DecRef(dev);
+        return;
+    }
+    if (samples < 0 || !buffer) {
+        SetDeviceError(dev, ALC_INVALID_VALUE);
+        ALCdevice_DecRef(dev);
+        return;
+    }
+    dev->Funcs->Lock(dev);
+    ALCuint avail = dev->Funcs->AvailableSamples(dev);
+    if ((ALCuint)samples > avail) samples = (ALCsizei)avail;
+    dev->Funcs->CaptureSamples(dev, buffer, (ALCuint)samples);
+    dev->Funcs->Unlock(dev);
+    ALCdevice_DecRef(dev);
+}
+
+ALCdevice *alcLoopbackOpenDeviceSOFT(const ALCchar *deviceName) {
+    pthread_once(&alc_config_once, alc_initconfig);
+    if (deviceName && strcmp(deviceName, "Loopback") != 0 &&
+        strcmp(deviceName, "OpenAL Soft") != 0) {
+        SetNullError(ALC_INVALID_VALUE);
+        return nullptr;
+    }
+    if (!BackendLoopback || !BackendLoopback->funcs) {
+        SetNullError(ALC_INVALID_DEVICE);
+        return nullptr;
+    }
+    ALCdevice *dev = AllocDevice(Loopback, BackendLoopback->funcs);
+    if (!dev) { SetNullError(ALC_OUT_OF_MEMORY); return nullptr; }
+    InitDeviceDefaults(dev);
+    if (dev->Funcs->OpenPlayback && !dev->Funcs->OpenPlayback(dev, deviceName)) {
+        SetNullError(ALC_INVALID_DEVICE);
+        ALCdevice_DecRef(dev);
+        return nullptr;
+    }
+    if (!dev->DeviceName) dev->DeviceName = strdup("Loopback");
+    LinkDevice(dev);
+    if (LogLevel >= 3)
+        al_print("(II)", "alcLoopbackOpenDeviceSOFT", "Created device %p\n", dev);
+    return dev;
+}
+
+ALCboolean alcIsRenderFormatSupportedSOFT(ALCdevice *device, ALCsizei freq,
+                                          ALCenum channels, ALCenum type) {
+    ALCdevice *dev = VerifyDevice(device);
+    if (!dev || dev->Type != Loopback) {
+        SetDeviceError(dev, ALC_INVALID_DEVICE);
+        if (dev) ALCdevice_DecRef(dev);
+        return ALC_FALSE;
+    }
+    ALCboolean ok = ALC_TRUE;
+    if (freq < 8000) ok = ALC_FALSE;
+    unsigned int c = (unsigned int)(channels - DevFmtMono);
+    if ((c > 6 && channels != DevFmtX51Side) || channels == DevFmtRear) ok = ALC_FALSE;
+    unsigned int t = (unsigned int)(type - DevFmtByte);
+    if (t > 6) ok = ALC_FALSE;
+    if (!ok) SetDeviceError(dev, ALC_INVALID_VALUE);
+    ALCdevice_DecRef(dev);
+    return ok;
+}
+
+void alcRenderSamplesSOFT(ALCdevice *device, ALCvoid *buffer, ALCsizei samples) {
+    ALCdevice *dev = VerifyDevice(device);
+    if (!dev || dev->Type != Loopback) {
+        SetDeviceError(dev, ALC_INVALID_DEVICE);
+        if (dev) ALCdevice_DecRef(dev);
+        return;
+    }
+    if (samples < 0 || !buffer) {
+        SetDeviceError(dev, ALC_INVALID_VALUE);
+        ALCdevice_DecRef(dev);
+        return;
+    }
+    dev->Funcs->Lock(dev);
+    aluMixData(dev, buffer, samples);
+    dev->Funcs->Unlock(dev);
+    ALCdevice_DecRef(dev);
+}
+
+void alc_initconfig() {
+    // LogLevel/LogFile dari env (TERAMATI ALSOFT_LOGLEVEL/LOGFILE)
+    const char *env = getenv("ALSOFT_LOGLEVEL");
+    if (env) LogLevel = (int)strtol(env, nullptr, 0);
+    env = getenv("ALSOFT_LOGFILE");
+    if (env) {
+        FILE *f = fopen(env, "w");
+        if (f) LogFile = f;
+    }
+    // CPU caps: neon di arm64 (string sse/neon TERAMATI); config override shortcut
+    CPUCapFlags |= 1;
+    const char *cfg = GetConfigValue("openal-soft", "cpu-extensions", nullptr);
+    if (cfg) {
+        if (strcasecmp(cfg, "none") == 0) CPUCapFlags = 0;
+        else if (strcasecmp(cfg, "neon") != 0 && strcasecmp(cfg, "sse") != 0 &&
+                 LogLevel >= 2)
+            al_print("(WW)", "alc_initconfig", "Invalid CPU extension \"%s\"\n", cfg);
+    }
+    if (LogLevel >= 3)
+        al_print("(II)", "FillCPUCaps", "Got caps:%s%s%s\n",
+                 (CPUCapFlags & 1) ? " neon" : "", "", (CPUCapFlags & 1) ? "" : " -none-");
+    // resampler
+    cfg = GetConfigValue("openal-soft", "resampler", nullptr);
+    if (cfg) {
+        if (strcasecmp(cfg, "point") == 0) DefaultResampler = 0;
+        else if (strcasecmp(cfg, "linear") == 0) DefaultResampler = 1;
+        else if (strcasecmp(cfg, "cubic") == 0) DefaultResampler = 2;
+        else if (LogLevel >= 2)
+            al_print("(WW)", "alc_initconfig", "Invalid resampler: %s\n", cfg);
+    }
+    // trap error env
+    env = getenv("ALSOFT_TRAP_ALC_ERROR");
+    if (!env) env = getenv("ALSOFT_TRAP_ERROR");
+    if (env && (strcasecmp(env, "true") == 0 || strtol(env, nullptr, 0) == 1))
+        TrapALError = 1;
+    // excludefx -> DisabledEffects bitmask (nama TERAMATI)
+    cfg = GetConfigValue("openal-soft", "excludefx", nullptr);
+    if (cfg) {
+        struct E { const char *name; unsigned int bit; };
+        static const E table[] = {{"reverb", 1}, {"eaxreverb", 2}, {"echo", 4},
+                                  {"modulator", 8}, {"dedicated", 16}};
+        for (const E &e : table)
+            if (strcasestr(cfg, e.name)) DisabledEffects |= e.bit;
+    }
+    if ((cfg = GetConfigValue("openal-soft", "reverb-boost", nullptr)) != nullptr)
+        ReverbBoost = powf(10.0f, (float)strtod(cfg, nullptr) / 20.0f);
+    if ((cfg = GetConfigValue("openal-soft", "emulate-eaxreverb", nullptr)) != nullptr)
+        EmulateEAXReverb = (strcasecmp(cfg, "true") == 0);
+    if ((cfg = GetConfigValue("openal-soft", "rt-prio", nullptr)) != nullptr)
+        RTPrioLevel = (int)strtol(cfg, nullptr, 0);
+    env = getenv("ALSOFT_DEFAULT_REVERB");
+    if (env) LoadReverbPreset((ALenum)strtol(env, nullptr, 0));
+    // backend selection: ALSOFT_DRIVERS / config drivers; BackendList diisi eksternal
+    const char *drivers = getenv("ALSOFT_DRIVERS");
+    if (!drivers) drivers = GetConfigValue("openal-soft", "drivers", nullptr);
+    if (BackendList[0]) {
+        for (Backend **b = BackendList; *b; b++) {
+            if (drivers && strcmp(drivers, "all") != 0 &&
+                !strcasestr(drivers, (*b)->name))
+                continue;
+            if (!PlaybackBackend && (*b)->probe && (*b)->probe(0)) {
+                PlaybackBackend = *b;
+                if (LogLevel >= 3)
+                    al_print("(II)", "alc_initconfig", "Added \"%s\" for playback\n", (*b)->name);
+            }
+            if (!CaptureBackend && (*b)->probe && (*b)->probe(0)) {
+                // backend yang sama boleh capture (shortcut; aslinya flag per backend)
+                CaptureBackend = *b;
+                if (LogLevel >= 3)
+                    al_print("(II)", "alc_initconfig", "Added \"%s\" for capture\n", (*b)->name);
+            }
+        }
+        if (LogLevel >= 3 && PlaybackBackend)
+            al_print("(II)", "alc_initconfig", "Supported backends: %s\n",
+                     PlaybackBackend->name);
+    }
+}
+
+} // extern "C"
