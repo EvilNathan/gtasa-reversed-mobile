@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/ProtCheck.cpp
+    source/game/Renderer/SpecialFxFree.cpp
+    source/game/Peds/ClothesFree.cpp
+    source/game/Core/PoolsTemplate.cpp
+    source/game/Fx/FxEmitterFree.cpp
+    source/game/Core/Script12Free.cpp
+    source/game/Renderer/NodeOpenGLWorldSectorAllInOne.cpp
+    source/game/Renderer/RwTexDbRuntime.cpp
+    source/game/Renderer/RwErrorFree.cpp
+    source/game/Renderer/P2RenderState.cpp
+    source/game/Renderer/NodeOpenGLSubmitNoLight.cpp
+    source/game/Renderer/RwAsync.cpp
     source/game/Renderer/ImplSkinning.cpp
     source/game/Renderer/ImplShader.cpp
     source/game/Renderer/EmuDebug.cpp
@@ -1191,6 +1203,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_prot_check tests/test_prot_check.cpp)
+    target_link_libraries(test_prot_check PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_prot_check COMMAND test_prot_check)
+    add_executable(test_special_fx_free tests/test_special_fx_free.cpp)
+    target_link_libraries(test_special_fx_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_special_fx_free COMMAND test_special_fx_free)
+    add_executable(test_clothes_free tests/test_clothes_free.cpp)
+    target_link_libraries(test_clothes_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_clothes_free COMMAND test_clothes_free)
+    add_executable(test_pools_template tests/test_pools_template.cpp)
+    target_link_libraries(test_pools_template PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_pools_template COMMAND test_pools_template)
+    add_executable(test_fx_emitter_free tests/test_fx_emitter_free.cpp)
+    target_link_libraries(test_fx_emitter_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_emitter_free COMMAND test_fx_emitter_free)
+    add_executable(test_script12_free tests/test_script12_free.cpp)
+    target_link_libraries(test_script12_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script12_free COMMAND test_script12_free)
+    add_executable(test_node_opengl_world_sector_all_in_one tests/test_node_opengl_world_sector_all_in_one.cpp)
+    target_link_libraries(test_node_opengl_world_sector_all_in_one PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_node_opengl_world_sector_all_in_one COMMAND test_node_opengl_world_sector_all_in_one)
+    add_executable(test_rw_tex_db_runtime tests/test_rw_tex_db_runtime.cpp)
+    target_link_libraries(test_rw_tex_db_runtime PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_tex_db_runtime COMMAND test_rw_tex_db_runtime)
+    add_executable(test_rw_error_free tests/test_rw_error_free.cpp)
+    target_link_libraries(test_rw_error_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_error_free COMMAND test_rw_error_free)
+    add_executable(test_p2_render_state tests/test_p2_render_state.cpp)
+    target_link_libraries(test_p2_render_state PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_p2_render_state COMMAND test_p2_render_state)
+    add_executable(test_node_opengl_submit_no_light tests/test_node_opengl_submit_no_light.cpp)
+    target_link_libraries(test_node_opengl_submit_no_light PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_node_opengl_submit_no_light COMMAND test_node_opengl_submit_no_light)
+    add_executable(test_rw_async tests/test_rw_async.cpp)
+    target_link_libraries(test_rw_async PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_async COMMAND test_rw_async)
     add_executable(test_impl_skinning tests/test_impl_skinning.cpp)
     target_link_libraries(test_impl_skinning PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_impl_skinning COMMAND test_impl_skinning)
