@@ -249,10 +249,10 @@ void jpeg_stdio_src(jpeg_decompress_struct* cinfo,
 }
 
 // ================= JCSAMPLE.C =================================
-static void start_pass_downsample(jpeg_compress_struct*) { // 0x56A3C8
+void start_pass_downsample(jpeg_compress_struct*) { // 0x56A3C8
 }
 
-static void sep_downsample(jpeg_compress_struct* cinfo,
+void sep_downsample(jpeg_compress_struct* cinfo,
                            JSAMPIMAGE input_data, JDIMENSION in_row,
                            JSAMPIMAGE output_data,
                            JDIMENSION out_row) { // 0x56A3CC
@@ -266,7 +266,7 @@ static void sep_downsample(jpeg_compress_struct* cinfo,
     }
 }
 
-static void fullsize_downsample(jpeg_compress_struct* cinfo,
+void fullsize_downsample(jpeg_compress_struct* cinfo,
                                 jpeg_component_info* comp,
                                 JSAMPARRAY input_data,
                                 JSAMPARRAY output_data) { // 0x56A46C
@@ -275,7 +275,7 @@ static void fullsize_downsample(jpeg_compress_struct* cinfo,
     (void)comp;
 }
 
-static void h2v1_downsample(jpeg_compress_struct* cinfo,
+void h2v1_downsample(jpeg_compress_struct* cinfo,
                             jpeg_component_info* comp,
                             JSAMPARRAY input_data,
                             JSAMPARRAY output_data) { // 0x56A51C
@@ -297,7 +297,7 @@ static void h2v1_downsample(jpeg_compress_struct* cinfo,
     }
 }
 
-static void h2v2_downsample(jpeg_compress_struct* cinfo,
+void h2v2_downsample(jpeg_compress_struct* cinfo,
                             jpeg_component_info* comp,
                             JSAMPARRAY input_data,
                             JSAMPARRAY output_data) { // 0x56A624
@@ -323,7 +323,7 @@ static void h2v2_downsample(jpeg_compress_struct* cinfo,
     }
 }
 
-static void int_downsample(jpeg_compress_struct* cinfo,
+void int_downsample(jpeg_compress_struct* cinfo,
                            jpeg_component_info* comp,
                            JSAMPARRAY input_data,
                            JSAMPARRAY output_data) { // 0x56A74C
@@ -390,10 +390,10 @@ void jinit_downsampler(jpeg_compress_struct* cinfo) { // 0x56A234
 // ================= JDCOLOR.C ==================================
 // Fork quirk (TERAMATI): RGB output is 4 bytes/pixel (the 4th
 // byte is left untouched) and out_color_components == 4.
-static void start_pass_dcolor(jpeg_decompress_struct*) { // 0x56C6C4
+void start_pass_dcolor(jpeg_decompress_struct*) { // 0x56C6C4
 }
 
-static void grayscale_convert(jpeg_decompress_struct* cinfo,
+void grayscale_convert(jpeg_decompress_struct* cinfo,
                               JSAMPIMAGE input_buf, JDIMENSION input_row,
                               JSAMPARRAY output_buf,
                               int num_rows) { // 0x56C6C8
@@ -401,7 +401,7 @@ static void grayscale_convert(jpeg_decompress_struct* cinfo,
                       output_buf, 0, num_rows, cinfo->output_width);
 }
 
-static void ycc_rgb_convert(jpeg_decompress_struct* cinfo,
+void ycc_rgb_convert(jpeg_decompress_struct* cinfo,
                             JSAMPIMAGE input_buf, JDIMENSION input_row,
                             JSAMPARRAY output_buf,
                             int num_rows) { // 0x56C6E4
@@ -430,7 +430,7 @@ static void ycc_rgb_convert(jpeg_decompress_struct* cinfo,
     }
 }
 
-static void gray_rgb_convert(jpeg_decompress_struct* cinfo,
+void gray_rgb_convert(jpeg_decompress_struct* cinfo,
                              JSAMPIMAGE input_buf, JDIMENSION input_row,
                              JSAMPARRAY output_buf,
                              int num_rows) { // 0x56C7B0
@@ -447,7 +447,7 @@ static void gray_rgb_convert(jpeg_decompress_struct* cinfo,
     }
 }
 
-static void null_convert(jpeg_decompress_struct* cinfo,
+void null_convert(jpeg_decompress_struct* cinfo,
                          JSAMPIMAGE input_buf, JDIMENSION input_row,
                          JSAMPARRAY output_buf,
                          int num_rows) { // 0x56C814
@@ -465,7 +465,7 @@ static void null_convert(jpeg_decompress_struct* cinfo,
     }
 }
 
-static void ycck_cmyk_convert(jpeg_decompress_struct* cinfo,
+void ycck_cmyk_convert(jpeg_decompress_struct* cinfo,
                               JSAMPIMAGE input_buf, JDIMENSION input_row,
                               JSAMPARRAY output_buf,
                               int num_rows) { // 0x56C888

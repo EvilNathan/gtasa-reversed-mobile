@@ -12,10 +12,12 @@
 // State strategy: per-side globals (CWidget/CTouchInterface/CHID
 // statics, CStats arrays, pad state, ...) are seeded identically
 // through their exported data symbols before each operation.
-// Globals the reversed code only references (RsGlobal, TheCamera,
-// OS_*): undefined in libdtrev, so they bind to the original's
-// copy and are shared; they are seeded once per case and any
-// mutation is re-seeded between the orig and rev calls.
+// Globals the reversed code only references (TheCamera, OS_*):
+// undefined in libdtrev, so they bind to the original's copy and
+// are shared. RsGlobal is NOT one of those: Skeleton.cpp defines
+// it, so libdtrev carries a separate rev_RsGlobal and seedScreen
+// seeds both copies (an unseeded rev copy is 0x0 and every
+// screen-rect computation on the rev side collapses).
 // Object buffers are compared with the vtable pointer (and any
 // chain prev/next pointers) masked out: those addresses differ
 // by construction, everything else must match.
@@ -116,12 +118,15 @@ void toGxt(const char* s, uint16_t* out, size_t cap) {
     for (size_t j = i + 1; j < cap; ++j) out[j] = 0xBEEF;
 }
 
-// RsGlobal is shared (undefined in libdtrev): seed screen size.
+// RsGlobal exists per side (defined in reversed Skeleton.cpp,
+// renamed rev_RsGlobal in libdtrev): seed screen size on both.
 void seedScreen(dt::Ctx& c, int32_t w, int32_t h) {
-    char* rs = c.orig<char*>("RsGlobal");
-    if (!rs) { c.check(false, "RsGlobal"); return; }
-    put<int32_t>(rs, 8, w);
-    put<int32_t>(rs, 12, h);
+    char *oRs, *rRs;
+    if (!pairData(c, "RsGlobal", oRs, rRs)) return;
+    put<int32_t>(oRs, 8, w);
+    put<int32_t>(oRs, 12, h);
+    put<int32_t>(rRs, 8, w);
+    put<int32_t>(rRs, 12, h);
 }
 
 // ---- CWidget / CTouchInterface / CHID globals -------------------
@@ -862,14 +867,12 @@ DT_TEST(hud3, widget_button_family,
             if (s.kind == 'S' || !ctorSym) {
                 construct(s, nullptr, true, wa);
                 construct(s, nullptr, false, wb);
-                // extra derived fields: identical pattern beyond button
-                if (s.size > 0xC8) {
-                    fillPattern(wa + 0xC8, s.size - 0xC8, 0x2468ACE0u);
-                    fillPattern(wb + 0xC8, s.size - 0xC8, 0x2468ACE0u);
-                    // sprite pointers in the tail must be null
-                    std::memset(wa + 0xC8, 0, 8);
-                    std::memset(wb + 0xC8, 0, 8);
-                }
+                // Derived tail zeroed from 0xC4 (button padding the
+                // derived classes reuse): pattern bytes there are
+                // fake sprite pointers (Hydraulics lock @0xE8,
+                // EnterCar indicator @0xD8) that Draw/D0 deref.
+                std::memset(wa + 0xC4, 0, s.size - 0xC4);
+                std::memset(wb + 0xC4, 0, s.size - 0xC4);
             } else {
                 construct(s, ctorSym, true, wa);
                 construct(s, ctorSym, false, wb);
@@ -1094,7 +1097,7 @@ DT_TEST(hud3, widget_button_family,
         fillPattern(wa, 0xF0, 0x7777); fillPattern(wb, 0xF0, 0x7777);
         construct(kSpecs[6], nullptr, true, wa);
         construct(kSpecs[6], nullptr, false, wb);
-        std::memset(wa + 0xC8, 0, 0x28); std::memset(wb + 0xC8, 0, 0x28);
+        std::memset(wa + 0xC4, 0, 0x2C); std::memset(wb + 0xC4, 0, 0x2C);
         ThisFn oHD2, rHD2, oED2, rED2;
         if (!c.pair("_ZN23CWidgetButtonHydraulicsD2Ev", oHD2, rHD2)) return;
         if (!c.pair("_ZN21CWidgetButtonEnterCarD2Ev", oED2, rED2)) return;
@@ -1102,7 +1105,7 @@ DT_TEST(hud3, widget_button_family,
         fillPattern(wa, 0xE0, 0x7777); fillPattern(wb, 0xE0, 0x7777);
         construct(kSpecs[15], nullptr, true, wa);
         construct(kSpecs[15], nullptr, false, wb);
-        std::memset(wa + 0xC8, 0, 0x18); std::memset(wb + 0xC8, 0, 0x18);
+        std::memset(wa + 0xC4, 0, 0x1C); std::memset(wb + 0xC4, 0, 0x1C);
         oED2(wa); rED2(wb);
         c.check(true, "Hydraulics/EnterCar D2");
     }
@@ -1110,7 +1113,8 @@ DT_TEST(hud3, widget_button_family,
 
 // ---- CWidgetRegion family ---------------------------------------
 // Kind R (name,pos,flags,mapping), A (name,pos), S seeded via
-// CWidgetRegion (derived ctor loads hardcoded textures). Draw is
+// CWidgetRegion (derived ctor loads hardcoded textures, incl.
+// Look's CreateHoldEffect). Draw is
 // called alpha-0 / disabled / untouched per class gate; Sprint
 // Update and RhythmSelect Update/Draw are excluded (ped deref /
 // audio beat state).
@@ -1146,8 +1150,6 @@ DT_TEST(hud3, widget_region_family,
         "_ZN17CWidgetRegionGang7GetNameEv",
         "_ZN17CWidgetRegionGang6UpdateEv",
         "_ZN17CWidgetRegionGang4DrawEv",
-        "_ZN17CWidgetRegionLookC1EPKcRK14WidgetPosition",
-        "_ZN17CWidgetRegionLookC2EPKcRK14WidgetPosition",
         "_ZN17CWidgetRegionLookD0Ev",
         "_ZN17CWidgetRegionLook7GetNameEv",
         "_ZN17CWidgetRegionLook6UpdateEv",
@@ -1267,7 +1269,7 @@ DT_TEST(hud3, widget_region_family,
         {nullptr, nullptr, "_ZN24CWidgetRegionDriveHybridD0Ev", "_ZN24CWidgetRegionDriveHybrid7GetNameEv", "_ZN24CWidgetRegionDriveHybrid6UpdateEv", "_ZN24CWidgetRegionDriveHybrid4DrawEv", 0xb8, 'S'}, // CWidgetRegionDriveHybrid
         {nullptr, nullptr, "_ZN18CWidgetRegionFlickD0Ev", "_ZN18CWidgetRegionFlick7GetNameEv", "_ZN18CWidgetRegionFlick6UpdateEv", "_ZN18CWidgetRegionFlick4DrawEv", 0xb0, 'S'}, // CWidgetRegionFlick
         {nullptr, nullptr, "_ZN17CWidgetRegionGangD0Ev", "_ZN17CWidgetRegionGang7GetNameEv", "_ZN17CWidgetRegionGang6UpdateEv", "_ZN17CWidgetRegionGang4DrawEv", 0xc8, 'S'}, // CWidgetRegionGang
-        {"_ZN17CWidgetRegionLookC1EPKcRK14WidgetPosition", "_ZN17CWidgetRegionLookC2EPKcRK14WidgetPosition", "_ZN17CWidgetRegionLookD0Ev", "_ZN17CWidgetRegionLook7GetNameEv", "_ZN17CWidgetRegionLook6UpdateEv", nullptr, 0xa8, 'A'}, // CWidgetRegionLook
+        {nullptr, nullptr, "_ZN17CWidgetRegionLookD0Ev", "_ZN17CWidgetRegionLook7GetNameEv", "_ZN17CWidgetRegionLook6UpdateEv", nullptr, 0xa8, 'S'}, // CWidgetRegionLook (ctor excluded: CreateHoldEffect loads "hud_ticks" via texture DB)
         {nullptr, nullptr, "_ZN17CWidgetRegionMoveD0Ev", "_ZN17CWidgetRegionMove7GetNameEv", "_ZN17CWidgetRegionMove6UpdateEv", "_ZN17CWidgetRegionMove4DrawEv", 0xc8, 'S'}, // CWidgetRegionMove
         {"_ZN27CWidgetRegionPoolBallInHandC1EPKcRK14WidgetPosition", "_ZN27CWidgetRegionPoolBallInHandC2EPKcRK14WidgetPosition", "_ZN27CWidgetRegionPoolBallInHandD0Ev", "_ZN27CWidgetRegionPoolBallInHand7GetNameEv", nullptr, nullptr, 0xa8, 'A'}, // CWidgetRegionPoolBallInHand
         {"_ZN24CWidgetRegionPoolEnglishC1EPKcRK14WidgetPosition", "_ZN24CWidgetRegionPoolEnglishC2EPKcRK14WidgetPosition", "_ZN24CWidgetRegionPoolEnglishD0Ev", "_ZN24CWidgetRegionPoolEnglish7GetNameEv", nullptr, nullptr, 0xa8, 'A'}, // CWidgetRegionPoolEnglish
@@ -1922,11 +1924,11 @@ DT_TEST(hud3, hud_radar_messages,
     // scalar hud state (timers/states) seeded via name table
     static const char* kHudScalars[] = {
         "_ZN4CHud15m_ZoneNameTimerE", "_ZN4CHud15m_ZoneFadeTimerE",
-        "_ZN4CHud11m_ZoneStateE", "_ZN4CHud18m_Wants_To_Draw_HudE",
+        "_ZN4CHud11m_ZoneStateE", "_ZN4CHud19m_Wants_To_Draw_HudE",
         "_ZN4CHud25m_Wants_To_Draw_3dMarkersE",
-        "_ZN4CHud13m_pVehicleNameE", "_ZN4CHud17m_pLastVehicleNameE",
+        "_ZN4CHud14m_pVehicleNameE", "_ZN4CHud18m_pLastVehicleNameE",
         "_ZN4CHud18m_VehicleNameTimerE", "_ZN4CHud18m_VehicleFadeTimerE",
-        "_ZN4CHud14m_VehicleStateE", "_ZN4CHud20m_pVehicleNameToPrintE",
+        "_ZN4CHud14m_VehicleStateE", "_ZN4CHud21m_pVehicleNameToPrintE",
         "_ZN4CHud20m_LastTimeEnergyLostE", "_ZN4CHud17m_EnergyLostTimerE",
         "_ZN4CHud21m_EnergyLostFadeTimerE", "_ZN4CHud17m_EnergyLostStateE",
         "_ZN4CHud18m_LastDisplayScoreE", "_ZN4CHud19m_DisplayScoreTimerE",
@@ -1938,7 +1940,7 @@ DT_TEST(hud3, hud_radar_messages,
         "_ZN4CHud16m_LastBreathTimeE", "_ZN4CHud13m_ItemToFlashE",
         "_ZN4CHud23bScriptDontDisplayRadarE",
         "_ZN4CHud31bScriptForceDisplayWithCountersE",
-        "_ZN4CHud28bScriptDontDisplayVehicleNameE",
+        "_ZN4CHud29bScriptDontDisplayVehicleNameE",
         "_ZN4CHud26bScriptDontDisplayAreaNameE",
     };
     struct Scalar { char *o, *r; };
@@ -1954,11 +1956,11 @@ DT_TEST(hud3, hud_radar_messages,
     if (!pairData(c, "_ZN6CWorld7PlayersE", oPlayers, rPlayers)) return;
     if (!pairData(c, "_ZN6CWorld13PlayerInFocusE", oFocus, rFocus)) return;
     if (!pairData(c, "_ZN5CGame8currAreaE", oArea, rArea)) return;
-    if (!pairData(c, "_ZN6CTimer23m_snTimeInMillisecondsE", oTimerMs, rTimerMs)) return;
+    if (!pairData(c, "_ZN6CTimer22m_snTimeInMillisecondsE", oTimerMs, rTimerMs)) return;
     if (!pairData(c, "_ZN6CTimer12ms_fTimeStepE", oStep, rStep)) return;
     if (!pairData(c, "_ZN11CTheScripts24bDrawSubtitlesBeforeFadeE", oSub, rSub)) return;
     if (!pairData(c, "gMobileMenu", oMenu, rMenu)) return;
-    if (!pairData(c, "_ZN10CStreaming18ms_disableStreamingE", oStream, rStream)) return;
+    if (!pairData(c, "_ZN10CStreaming19ms_disableStreamingE", oStream, rStream)) return;
 
     auto seedAll = [&](uint32_t seed) {
         for (Glob& g : kGlobs) {
@@ -2543,7 +2545,9 @@ DT_TEST(hud3, menu_select_flow,
             c.check(get<int32_t>(oSettings, setting * 0x28 + 0x10) ==
                     get<int32_t>(rSettings, setting * 0x28 + 0x10),
                     "SettingSelection SetDefault");
-            ia[0x20] = ib[0x20] = 1; // sliding
+            // sliding=1 would ReportEvent into the uninitialised
+            // audio engine; only the non-sliding path is isolated.
+            ia[0x20] = ib[0x20] = 0;
             oSDesel(ia); rSDesel(ib);
             c.check(ia[0x20] == ib[0x20], "SettingSelection Deselected");
         }
@@ -2698,7 +2702,7 @@ DT_TEST(core2, stats_state,
         {"_ZN6CStats12StatTypesIntE", 223 * 4, nullptr, nullptr},
         {"_ZN6CStats17StatReactionValueE", 59 * 4, nullptr, nullptr},
         {"_ZN6CStats20PedsKilledOfThisTypeE", 32 * 4, nullptr, nullptr},
-        {"_ZN6CStats25FavoriteRadioStationListE", 14 * 4, nullptr, nullptr},
+        {"_ZN6CStats24FavoriteRadioStationListE", 14 * 4, nullptr, nullptr},
         {"_ZN6CStats21TimesMissionAttemptedE", 100 * 4, nullptr, nullptr},
         {"_ZN6CStats16FavouriteVehicleE", 100 * 4, nullptr, nullptr},
         {"_ZN6CStats15FavouriteWeaponE", 57 * 4, nullptr, nullptr},
@@ -2711,10 +2715,10 @@ DT_TEST(core2, stats_state,
         {"_ZN6CStats16bShowUpdateStatsE", 1, nullptr, nullptr},
         {"_ZN6CStats21ShowChaseStatOnScreenE", 1, nullptr, nullptr},
         {"_ZN6CStats21LastMissionPassedNameE", 8, nullptr, nullptr},
-        {"_ZN6CStats21m_SprintStaminaCounterE", 4, nullptr, nullptr},
-        {"_ZN6CStats20m_CycleStaminaCounterE", 4, nullptr, nullptr},
-        {"_ZN6CStats18m_CycleSkillCounterE", 4, nullptr, nullptr},
-        {"_ZN6CStats19m_SwimStaminaCounterE", 4, nullptr, nullptr},
+        {"_ZN6CStats22m_SprintStaminaCounterE", 4, nullptr, nullptr},
+        {"_ZN6CStats21m_CycleStaminaCounterE", 4, nullptr, nullptr},
+        {"_ZN6CStats19m_CycleSkillCounterE", 4, nullptr, nullptr},
+        {"_ZN6CStats20m_SwimStaminaCounterE", 4, nullptr, nullptr},
         {"_ZN6CStats23m_SwimUnderWaterCounterE", 4, nullptr, nullptr},
         {"_ZN6CStats16m_DrivingCounterE", 4, nullptr, nullptr},
         {"_ZN6CStats15m_FlyingCounterE", 4, nullptr, nullptr},
@@ -2725,9 +2729,9 @@ DT_TEST(core2, stats_state,
         {"_ZN6CStats15m_WeaponCounterE", 4, nullptr, nullptr},
         {"_ZN6CStats14m_DeathCounterE", 4, nullptr, nullptr},
         {"_ZN6CStats18m_MaxHealthCounterE", 4, nullptr, nullptr},
-        {"_ZN6CStats18m_AddToHealthCounterE", 4, nullptr, nullptr},
-        {"_ZN6CStats20m_LastWeaponTypeFiredE", 4, nullptr, nullptr},
-        {"_ZN6CStats20m_ThisStatIsABarChartE", 2, nullptr, nullptr},
+        {"_ZN6CStats20m_AddToHealthCounterE", 4, nullptr, nullptr},
+        {"_ZN6CStats21m_LastWeaponTypeFiredE", 4, nullptr, nullptr},
+        {"_ZN6CStats21m_ThisStatIsABarChartE", 2, nullptr, nullptr},
     };
     for (Glob& g : kGlobs)
         if (!pairData(c, g.sym, g.o, g.r)) return;
@@ -2740,7 +2744,7 @@ DT_TEST(core2, stats_state,
     if (!pairData(c, "_ZN6CWorld7PlayersE", oPlayers, rPlayers)) return;
     if (!pairData(c, "_ZN6CWorld13PlayerInFocusE", oFocus, rFocus)) return;
     if (!pairData(c, "_ZN6CCheat19m_bHasPlayerCheatedE", oCheated, rCheated)) return;
-    if (!pairData(c, "_ZN9CGangWars30TerritoryUnderControlPercentageE", oTerritory, rTerritory)) return;
+    if (!pairData(c, "_ZN9CGangWars31TerritoryUnderControlPercentageE", oTerritory, rTerritory)) return;
     if (!pairData(c, "_ZN14CLoadingScreen9m_bActiveE", oLoading, rLoading)) return;
     if (!pairData(c, "_ZN6CCheat15m_aCheatsActiveE", oCheats, rCheats)) return;
     alignas(8) static unsigned char ped[0x1000], vehicle[0x1000];
@@ -2929,18 +2933,14 @@ DT_TEST(core2, stats_state,
         if (!c.pair("_ZN6CStats27FindMaxNumberOfGroupMembersEv", oGroup, rGroup)) return;
         if (!c.pair("_ZN6CStats21GetPercentageProgressEv", oProgress, rProgress)) return;
         c.check(oPopulate() == rPopulate(), "PopulateFavoriteRadioStationList");
-        using ListFn = int32_t* (*)(int);
+        using ListFn = float (*)(int); // returns float, always 0
         using FullListFn = int32_t* (*)();
         ListFn oList, rList;
         FullListFn oFull, rFull;
         if (!c.pair("_ZN6CStats27GetFavoriteRadioStationListEi", oList, rList)) return;
         if (!c.pair("_ZN6CStats31GetFullFavoriteRadioStationListEv", oFull, rFull)) return;
-        for (int i = 0; i < 14; ++i) {
-            int32_t* la = oList(i);
-            int32_t* lb = rList(i);
-            c.check((la == nullptr) == (lb == nullptr) &&
-                    (!la || *la == *lb), "GetFavoriteRadioStationList");
-        }
+        for (int i = 0; i < 14; ++i)
+            c.expectF32(oList(i), rList(i), "GetFavoriteRadioStationList");
         int32_t* fa = oFull();
         int32_t* fb = rFull();
         c.check((fa == nullptr) == (fb == nullptr), "GetFullFavoriteRadioStationList");
@@ -3408,7 +3408,7 @@ DT_TEST(core2, localisation_range_user,
         if (!pairData(c, "_ZN4CHud11m_ZoneStateE", oZoneState, rZoneState)) return;
         if (!pairData(c, "_ZN4CHud15m_pLastZoneNameE", oLastZone, rLastZone)) return;
         if (!pairData(c, "_ZN4CHud11m_pZoneNameE", oZoneName, rZoneName)) return;
-        if (!pairData(c, "_ZN4CHud13m_pVehicleNameE", oVehName, rVehName)) return;
+        if (!pairData(c, "_ZN4CHud14m_pVehicleNameE", oVehName, rVehName)) return;
         using CtorFn = void (*)(void*);
         CtorFn oPC1, rPC1, oPC2, rPC2, oVC1, rVC1, oVC2, rVC2;
         ThisFn oPInit, rPInit, oPDisp, rPDisp, oPShut, rPShut;
@@ -3463,7 +3463,7 @@ DT_TEST(core2, localisation_range_user,
         // CUserDisplay::Init on the real statics
         char *oPlace, *rPlace, *oTimer, *rTimer, *oCurr, *rCurr;
         if (!pairData(c, "_ZN12CUserDisplay9PlaceNameE", oPlace, rPlace)) return;
-        if (!pairData(c, "_ZN12CUserDisplay9OnscnTimerE", oTimer, rTimer)) return;
+        if (!pairData(c, "_ZN12CUserDisplay10OnscnTimerE", oTimer, rTimer)) return;
         if (!pairData(c, "_ZN12CUserDisplay14CurrentVehicleE", oCurr, rCurr)) return;
         fillPattern((unsigned char*)oPlace, 0x10, 0x7777);
         fillPattern((unsigned char*)rPlace, 0x10, 0x7777);
@@ -3507,8 +3507,8 @@ DT_TEST(core2, localisation_range_user,
             {"_ZN8CProfile12ms_afEndTimeE", 28, nullptr, nullptr},
             {"_ZN8CProfile19ms_afCumulativeTimeE", 28, nullptr, nullptr},
             {"_ZN8CProfile14ms_aBarColoursE", 28, nullptr, nullptr},
-            {"_ZN8CProfile17ms_afMaxEndTimeE", 28, nullptr, nullptr},
-            {"_ZN8CProfile24ms_afMaxCumulativeTimeE", 28, nullptr, nullptr},
+            {"_ZN8CProfile15ms_afMaxEndTimeE", 28, nullptr, nullptr},
+            {"_ZN8CProfile22ms_afMaxCumulativeTimeE", 28, nullptr, nullptr},
         };
         for (Glob& g : kProfile)
             if (!pairData(c, g.sym, g.o, g.r)) return;
@@ -3592,17 +3592,14 @@ DT_TEST(core2, localisation_range_user,
 }
 
 // ---- CWidget misc family ----------------------------------------
-// Kind 0 (name,pos), 1 seeded via CWidget (ctor loads hardcoded
-// textures: Radar/Replay), 2 ListText, 3 Slider. Draw alpha-0.
+// Kind 0 (name,pos), 1 seeded via CWidget C2 (ctor force-loads
+// hardcoded textures: Slider/ThumbCircle/Radar/Replay; those ctor
+// symbols are excluded, not claimed), 2 ListText. Draw alpha-0.
 DT_TEST(hud3, widget_misc_family,
-        "_ZN13CWidgetSliderC1EPKcRK14WidgetPositionjjjN15CTouchInterface9WidgetIDsES6_",
-        "_ZN13CWidgetSliderC2EPKcRK14WidgetPositionjjjN15CTouchInterface9WidgetIDsES6_",
         "_ZN13CWidgetSliderD0Ev",
         "_ZN13CWidgetSlider7GetNameEv",
         "_ZN13CWidgetSlider6UpdateEv",
         "_ZN13CWidgetSlider4DrawEv",
-        "_ZN18CWidgetThumbCircleC1EPKcRK14WidgetPosition",
-        "_ZN18CWidgetThumbCircleC2EPKcRK14WidgetPosition",
         "_ZN18CWidgetThumbCircleD0Ev",
         "_ZN18CWidgetThumbCircle7GetNameEv",
         "_ZN18CWidgetThumbCircle6UpdateEv",
@@ -3697,7 +3694,6 @@ DT_TEST(hud3, widget_misc_family,
         "_ZN15CWidgetTapMeter14SetWidgetValueEf",
         "_ZN12CWidgetRadar10IsHeldDownEv",
         "_ZN10CWidgetMap9IsTouchedEP9CVector2D",
-        "_ZN13CWidgetReplay18ForceStopRecordingEv",
         "_ZN13CWidgetReplay15OnReleasedTouchEv",
         "_ZN16CWidgetInfoFrame13SetWidgetInfoEPcfbbbbi",
         "_ZN16CWidgetInfoFrame16AnyObjectEnabledEv",
@@ -3721,8 +3717,8 @@ DT_TEST(hud3, widget_misc_family,
         size_t size; int kind;
     };
     static const Spec kSpecs[] = {
-        {"_ZN13CWidgetSliderC1EPKcRK14WidgetPositionjjjN15CTouchInterface9WidgetIDsES6_", "_ZN13CWidgetSliderC2EPKcRK14WidgetPositionjjjN15CTouchInterface9WidgetIDsES6_", "_ZN13CWidgetSliderD0Ev", "_ZN13CWidgetSlider7GetNameEv", "_ZN13CWidgetSlider6UpdateEv", "_ZN13CWidgetSlider4DrawEv", 0x278, 3}, // CWidgetSlider
-        {"_ZN18CWidgetThumbCircleC1EPKcRK14WidgetPosition", "_ZN18CWidgetThumbCircleC2EPKcRK14WidgetPosition", "_ZN18CWidgetThumbCircleD0Ev", "_ZN18CWidgetThumbCircle7GetNameEv", "_ZN18CWidgetThumbCircle6UpdateEv", "_ZN18CWidgetThumbCircle4DrawEv", 0x108, 0}, // CWidgetThumbCircle
+        {nullptr, nullptr, "_ZN13CWidgetSliderD0Ev", "_ZN13CWidgetSlider7GetNameEv", "_ZN13CWidgetSlider6UpdateEv", "_ZN13CWidgetSlider4DrawEv", 0x278, 1}, // CWidgetSlider (ctor excluded: force-loads SliderThumb/White)
+        {nullptr, nullptr, "_ZN18CWidgetThumbCircleD0Ev", "_ZN18CWidgetThumbCircle7GetNameEv", "_ZN18CWidgetThumbCircle6UpdateEv", "_ZN18CWidgetThumbCircle4DrawEv", 0x108, 1}, // CWidgetThumbCircle (ctor excluded: force-loads hud_analognub)
         {"_ZN15CWidgetTapMeterC1EPKcRK14WidgetPosition", "_ZN15CWidgetTapMeterC2EPKcRK14WidgetPosition", "_ZN15CWidgetTapMeterD0Ev", "_ZN15CWidgetTapMeter7GetNameEv", "_ZN15CWidgetTapMeter6UpdateEv", "_ZN15CWidgetTapMeter4DrawEv", 0xd0, 0}, // CWidgetTapMeter
         {nullptr, nullptr, "_ZN12CWidgetRadarD0Ev", "_ZN12CWidgetRadar7GetNameEv", "_ZN12CWidgetRadar6UpdateEv", nullptr, 0xb0, 1}, // CWidgetRadar
         {"_ZN10CWidgetMapC1EPKcRK14WidgetPosition", "_ZN10CWidgetMapC2EPKcRK14WidgetPosition", "_ZN10CWidgetMapD0Ev", "_ZN10CWidgetMap7GetNameEv", nullptr, nullptr, 0xa8, 0}, // CWidgetMap
@@ -3754,11 +3750,15 @@ DT_TEST(hud3, widget_misc_family,
                          unsigned char* buf) {
         WPos pos{320, 224, 40, 30};
         if (s.kind == 1 || !ctorSym) {
-            void* fn = origSide ? c.origFn("_ZN7CWidgetC1EPKcRK14WidgetPositionjj10HIDMapping")
-                                : c.revFn("_ZN7CWidgetC1EPKcRK14WidgetPositionjj10HIDMapping");
+            // CWidget has no C1 alias; C2 is (name,pos,flags,mapping).
+            const char* sym =
+                "_ZN7CWidgetC2EPKcRK14WidgetPositionj10HIDMapping";
+            void* fn = origSide ? c.origFn(sym) : c.revFn(sym);
+            c.check(fn != nullptr, sym);
+            if (!fn) return;
             using CtorW = void (*)(void*, const char*, const WPos&,
-                                   uint32_t, uint32_t, int);
-            reinterpret_cast<CtorW>(fn)(buf, nullptr, pos, 1, 0, 2);
+                                   uint32_t, int);
+            reinterpret_cast<CtorW>(fn)(buf, nullptr, pos, 0, 0);
             return;
         }
         void* fn = origSide ? c.origFn(ctorSym) : c.revFn(ctorSym);
@@ -3835,8 +3835,10 @@ DT_TEST(hud3, widget_misc_family,
     seedWG(go); seedWG(gr);
     fillPattern(wa, 0x278, 0x9999);
     fillPattern(wb, 0x278, 0x9999);
-    construct(kSpecs[0], kSpecs[0].c1, true, wa);  // Slider
-    construct(kSpecs[0], kSpecs[0].c1, false, wb);
+    construct(kSpecs[0], nullptr, true, wa);  // Slider seeded
+    construct(kSpecs[0], nullptr, false, wb);
+    std::memset(wa + 0xA8, 0, 0x278 - 0xA8);
+    std::memset(wb + 0xA8, 0, 0x278 - 0xA8);
     {
         using SetupFn = void (*)(void*, int, float, float);
         using GetFn = float (*)(void*);
@@ -3870,8 +3872,10 @@ DT_TEST(hud3, widget_misc_family,
         seedWG(go); seedWG(gr);
         fillPattern(wa, 0x108, 0xAAAA);
         fillPattern(wb, 0x108, 0xAAAA);
-        construct(kSpecs[1], kSpecs[1].c1, true, wa);
-        construct(kSpecs[1], kSpecs[1].c1, false, wb);
+        construct(kSpecs[1], nullptr, true, wa); // ThumbCircle seeded
+        construct(kSpecs[1], nullptr, false, wb);
+        std::memset(wa + 0xA8, 0, 0x108 - 0xA8);
+        std::memset(wb + 0xA8, 0, 0x108 - 0xA8);
         using GetFn = float (*)(void*);
         using SetFn = void (*)(void*, float);
         GetFn oGetV, rGetV;
@@ -3936,10 +3940,16 @@ DT_TEST(hud3, widget_misc_family,
         construct(kSpecs[5], nullptr, false, wb);
         std::memset(wa + 0xA8, 0, 0x18);
         std::memset(wb + 0xA8, 0, 0x18);
-        ThisFn oForce, rForce, oOnRel, rOnRel;
-        if (!c.pair("_ZN13CWidgetReplay18ForceStopRecordingEv", oForce, rForce)) return;
+        // ForceStopRecording excluded: force-loads "circle" texture.
+        // OnReleasedTouch with ReplayKit setting 0 is a no-op path.
+        char *oSettings, *rSettings;
+        if (!pairData(c, "_ZN14MobileSettings8settingsE", oSettings,
+                      rSettings))
+            return;
+        put<int32_t>(oSettings, 0x5B0, 0);
+        put<int32_t>(rSettings, 0x5B0, 0);
+        ThisFn oOnRel, rOnRel;
         if (!c.pair("_ZN13CWidgetReplay15OnReleasedTouchEv", oOnRel, rOnRel)) return;
-        oForce(wa); rForce(wb);
         oOnRel(wa); rOnRel(wb);
         expectObj(c, wa, wb, 0xC0, "Replay helpers");
         seedWG(go); seedWG(gr);
@@ -4028,10 +4038,10 @@ DT_TEST(hud3, widget_misc_family,
         seedWG(go); seedWG(gr);
         fillPattern(wa, 0x278, 0x6666);
         fillPattern(wb, 0x278, 0x6666);
-        construct(kSpecs[0], kSpecs[0].c1, true, wa);
-        construct(kSpecs[0], kSpecs[0].c1, false, wb);
-        std::memset(wa + 0xA8, 0, 16);
-        std::memset(wb + 0xA8, 0, 16);
+        construct(kSpecs[0], nullptr, true, wa);
+        construct(kSpecs[0], nullptr, false, wb);
+        std::memset(wa + 0xA8, 0, 0x278 - 0xA8);
+        std::memset(wb + 0xA8, 0, 0x278 - 0xA8);
         ThisFn oF, rF;
         if (!c.pair(sym, oF, rF)) return;
         oF(wa); rF(wb);

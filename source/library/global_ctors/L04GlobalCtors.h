@@ -334,50 +334,50 @@ void GlobalArrayDtor_Furniture_subGroup(); // 0x236448
 void GlobalArrayDtor_Furniture_store();    // 0x236490
 
 // ---- the 45 global constructors ------------------------------------
-void GlobalSubI_trafficlights_cpp();   // _GLOBAL__sub_I_trafficlights.cpp 0x233BBC
-void GlobalSubI_fx_cpp();              // _GLOBAL__sub_I_fx.cpp 0x233C38
-void GlobalSubI_fxManager_cpp();       // _GLOBAL__sub_I_fxManager.cpp 0x233C74
-void GlobalSubI_Events_cpp();          // _GLOBAL__sub_I_Events.cpp 0x234054
-void GlobalSubI_ModelInfo_cpp();       // _GLOBAL__sub_I_ModelInfo.cpp 0x23414C
-void GlobalSubI_ModelInfoAccel_cpp();  // _GLOBAL__sub_I_ModelInfoAccel.cpp 0x234430
-void GlobalSubI_VehicleModelInfo_cpp(); // _GLOBAL__sub_I_VehicleModelInfo.cpp 0x23444C
-void GlobalSubI_AnimManager_cpp();     // _GLOBAL__sub_I_AnimManager.cpp 0x2344A4
-void GlobalSubI_AEAudioHardwarePC_cpp(); // _GLOBAL__sub_I_AEAudioHardwarePC.cpp 0x234528
-void GlobalSubI_AEDataStream_cpp();    // _GLOBAL__sub_I_AEDataStream.cpp 0x23466C
-void GlobalSubI_AEPedSpeechAudioEntity_cpp(); // _GLOBAL__sub_I_AEPedSpeechAudioEntity.cpp 0x23467C
-void GlobalSubI_AESoundManager_cpp();  // _GLOBAL__sub_I_AESoundManager.cpp 0x234694
-void GlobalSubI_AEStreamingChannel_cpp(); // _GLOBAL__sub_I_AEStreamingChannel.cpp 0x2346D4
-void GlobalSubI_AEWeatherAudioEntity_cpp(); // _GLOBAL__sub_I_AEWeatherAudioEntity.cpp 0x2346F4
-void GlobalSubI_AudioEngine_cpp();     // _GLOBAL__sub_I_AudioEngine.cpp 0x234774
-void GlobalSubI_Camera_cpp();          // _GLOBAL__sub_I_Camera.cpp 0x2348D4
-void GlobalSubI_ControllerConfig_cpp(); // _GLOBAL__sub_I_ControllerConfig.cpp 0x234C80
-void GlobalSubI_Entity_cpp();          // _GLOBAL__sub_I_Entity.cpp 0x234CD4
-void GlobalSubI_Fire_cpp();            // _GLOBAL__sub_I_Fire.cpp 0x234D50
-void GlobalSubI_Game_cpp();            // _GLOBAL__sub_I_Game.cpp 0x234E18
-void GlobalSubI_LoadMonitor_cpp();     // _GLOBAL__sub_I_LoadMonitor.cpp 0x234E94
-void GlobalSubI_Main_cpp();            // _GLOBAL__sub_I_Main.cpp 0x234F04
-void GlobalSubI_Pad_cpp();             // _GLOBAL__sub_I_Pad.cpp 0x234F84
-void GlobalSubI_Placeable_cpp();       // _GLOBAL__sub_I_Placeable.cpp 0x235118
-void GlobalSubI_player_cpp();          // _GLOBAL__sub_I_player.cpp 0x2351B0
-void GlobalSubI_Renderer_cpp();        // _GLOBAL__sub_I_Renderer.cpp 0x235240
-void GlobalSubI_TimeCycle_cpp();       // _GLOBAL__sub_I_TimeCycle.cpp 0x2352BC
-void GlobalSubI_Timer_cpp();           // _GLOBAL__sub_I_Timer.cpp 0x235A2C
-void GlobalSubI_World_cpp();           // _GLOBAL__sub_I_World.cpp 0x235BB4
-void GlobalSubI_Frontend_cpp();        // _GLOBAL__sub_I_Frontend.cpp 0x235D00
-void GlobalSubI_hud_cpp();             // _GLOBAL__sub_I_hud.cpp 0x235DA4
-void GlobalSubI_hud_colour_cpp();      // _GLOBAL__sub_I_hud_colour.cpp 0x235E08
-void GlobalSubI_loadingscreen_cpp();   // _GLOBAL__sub_I_loadingscreen.cpp 0x235EF0
-void GlobalSubI_Radar_cpp();           // _GLOBAL__sub_I_Radar.cpp 0x236154
-void GlobalSubI_FurnitureManager_cpp(); // _GLOBAL__sub_I_FurnitureManager.cpp 0x2364C8
-void GlobalSubI_InteriorManager_cpp(); // _GLOBAL__sub_I_InteriorManager.cpp 0x236580
-void GlobalSubI_NetMessages_cpp();     // _GLOBAL__sub_I_NetMessages.cpp 0x2365BC
-void GlobalSubI_network_cpp();         // _GLOBAL__sub_I_network.cpp 0x236638
-void GlobalSubI_BreakObject_cpp();     // _GLOBAL__sub_I_BreakObject.cpp 0x2366B4
-void GlobalSubI_HandObject_cpp();      // _GLOBAL__sub_I_HandObject.cpp 0x2366F4
-void GlobalSubI_Object_cpp();          // _GLOBAL__sub_I_Object.cpp 0x236770
-void GlobalSubI_ProcObjects_cpp();     // _GLOBAL__sub_I_ProcObjects.cpp 0x2367EC
-void GlobalSubI_clothes_cpp();         // _GLOBAL__sub_I_clothes.cpp 0x236870
-void GlobalSubI_ClothesBuilder_cpp();  // _GLOBAL__sub_I_ClothesBuilder.cpp 0x236884
-void GlobalSubI_OctTree_cpp();         // _GLOBAL__sub_I_OctTree.cpp 0x2368E8
+void GlobalSubI_trafficlights_cpp() asm("_GLOBAL__sub_I_trafficlights.cpp");   // _GLOBAL__sub_I_trafficlights.cpp 0x233BBC
+void GlobalSubI_fx_cpp() asm("_GLOBAL__sub_I_fx.cpp");              // _GLOBAL__sub_I_fx.cpp 0x233C38
+void GlobalSubI_fxManager_cpp() asm("_GLOBAL__sub_I_fxManager.cpp");       // _GLOBAL__sub_I_fxManager.cpp 0x233C74
+void GlobalSubI_Events_cpp() asm("_GLOBAL__sub_I_Events.cpp");          // _GLOBAL__sub_I_Events.cpp 0x234054
+void GlobalSubI_ModelInfo_cpp() asm("_GLOBAL__sub_I_ModelInfo.cpp");       // _GLOBAL__sub_I_ModelInfo.cpp 0x23414C
+void GlobalSubI_ModelInfoAccel_cpp() asm("_GLOBAL__sub_I_ModelInfoAccel.cpp");  // _GLOBAL__sub_I_ModelInfoAccel.cpp 0x234430
+void GlobalSubI_VehicleModelInfo_cpp() asm("_GLOBAL__sub_I_VehicleModelInfo.cpp"); // _GLOBAL__sub_I_VehicleModelInfo.cpp 0x23444C
+void GlobalSubI_AnimManager_cpp() asm("_GLOBAL__sub_I_AnimManager.cpp");     // _GLOBAL__sub_I_AnimManager.cpp 0x2344A4
+void GlobalSubI_AEAudioHardwarePC_cpp() asm("_GLOBAL__sub_I_AEAudioHardwarePC.cpp"); // _GLOBAL__sub_I_AEAudioHardwarePC.cpp 0x234528
+void GlobalSubI_AEDataStream_cpp() asm("_GLOBAL__sub_I_AEDataStream.cpp");    // _GLOBAL__sub_I_AEDataStream.cpp 0x23466C
+void GlobalSubI_AEPedSpeechAudioEntity_cpp() asm("_GLOBAL__sub_I_AEPedSpeechAudioEntity.cpp"); // _GLOBAL__sub_I_AEPedSpeechAudioEntity.cpp 0x23467C
+void GlobalSubI_AESoundManager_cpp() asm("_GLOBAL__sub_I_AESoundManager.cpp");  // _GLOBAL__sub_I_AESoundManager.cpp 0x234694
+void GlobalSubI_AEStreamingChannel_cpp() asm("_GLOBAL__sub_I_AEStreamingChannel.cpp"); // _GLOBAL__sub_I_AEStreamingChannel.cpp 0x2346D4
+void GlobalSubI_AEWeatherAudioEntity_cpp() asm("_GLOBAL__sub_I_AEWeatherAudioEntity.cpp"); // _GLOBAL__sub_I_AEWeatherAudioEntity.cpp 0x2346F4
+void GlobalSubI_AudioEngine_cpp() asm("_GLOBAL__sub_I_AudioEngine.cpp");     // _GLOBAL__sub_I_AudioEngine.cpp 0x234774
+void GlobalSubI_Camera_cpp() asm("_GLOBAL__sub_I_Camera.cpp");          // _GLOBAL__sub_I_Camera.cpp 0x2348D4
+void GlobalSubI_ControllerConfig_cpp() asm("_GLOBAL__sub_I_ControllerConfig.cpp"); // _GLOBAL__sub_I_ControllerConfig.cpp 0x234C80
+void GlobalSubI_Entity_cpp() asm("_GLOBAL__sub_I_Entity.cpp");          // _GLOBAL__sub_I_Entity.cpp 0x234CD4
+void GlobalSubI_Fire_cpp() asm("_GLOBAL__sub_I_Fire.cpp");            // _GLOBAL__sub_I_Fire.cpp 0x234D50
+void GlobalSubI_Game_cpp() asm("_GLOBAL__sub_I_Game.cpp");            // _GLOBAL__sub_I_Game.cpp 0x234E18
+void GlobalSubI_LoadMonitor_cpp() asm("_GLOBAL__sub_I_LoadMonitor.cpp");     // _GLOBAL__sub_I_LoadMonitor.cpp 0x234E94
+void GlobalSubI_Main_cpp() asm("_GLOBAL__sub_I_Main.cpp");            // _GLOBAL__sub_I_Main.cpp 0x234F04
+void GlobalSubI_Pad_cpp() asm("_GLOBAL__sub_I_Pad.cpp");             // _GLOBAL__sub_I_Pad.cpp 0x234F84
+void GlobalSubI_Placeable_cpp() asm("_GLOBAL__sub_I_Placeable.cpp");       // _GLOBAL__sub_I_Placeable.cpp 0x235118
+void GlobalSubI_player_cpp() asm("_GLOBAL__sub_I_player.cpp");          // _GLOBAL__sub_I_player.cpp 0x2351B0
+void GlobalSubI_Renderer_cpp() asm("_GLOBAL__sub_I_Renderer.cpp");        // _GLOBAL__sub_I_Renderer.cpp 0x235240
+void GlobalSubI_TimeCycle_cpp() asm("_GLOBAL__sub_I_TimeCycle.cpp");       // _GLOBAL__sub_I_TimeCycle.cpp 0x2352BC
+void GlobalSubI_Timer_cpp() asm("_GLOBAL__sub_I_Timer.cpp");           // _GLOBAL__sub_I_Timer.cpp 0x235A2C
+void GlobalSubI_World_cpp() asm("_GLOBAL__sub_I_World.cpp");           // _GLOBAL__sub_I_World.cpp 0x235BB4
+void GlobalSubI_Frontend_cpp() asm("_GLOBAL__sub_I_Frontend.cpp");        // _GLOBAL__sub_I_Frontend.cpp 0x235D00
+void GlobalSubI_hud_cpp() asm("_GLOBAL__sub_I_hud.cpp");             // _GLOBAL__sub_I_hud.cpp 0x235DA4
+void GlobalSubI_hud_colour_cpp() asm("_GLOBAL__sub_I_hud_colour.cpp");      // _GLOBAL__sub_I_hud_colour.cpp 0x235E08
+void GlobalSubI_loadingscreen_cpp() asm("_GLOBAL__sub_I_loadingscreen.cpp");   // _GLOBAL__sub_I_loadingscreen.cpp 0x235EF0
+void GlobalSubI_Radar_cpp() asm("_GLOBAL__sub_I_Radar.cpp");           // _GLOBAL__sub_I_Radar.cpp 0x236154
+void GlobalSubI_FurnitureManager_cpp() asm("_GLOBAL__sub_I_FurnitureManager.cpp"); // _GLOBAL__sub_I_FurnitureManager.cpp 0x2364C8
+void GlobalSubI_InteriorManager_cpp() asm("_GLOBAL__sub_I_InteriorManager.cpp"); // _GLOBAL__sub_I_InteriorManager.cpp 0x236580
+void GlobalSubI_NetMessages_cpp() asm("_GLOBAL__sub_I_NetMessages.cpp");     // _GLOBAL__sub_I_NetMessages.cpp 0x2365BC
+void GlobalSubI_network_cpp() asm("_GLOBAL__sub_I_network.cpp");         // _GLOBAL__sub_I_network.cpp 0x236638
+void GlobalSubI_BreakObject_cpp() asm("_GLOBAL__sub_I_BreakObject.cpp");     // _GLOBAL__sub_I_BreakObject.cpp 0x2366B4
+void GlobalSubI_HandObject_cpp() asm("_GLOBAL__sub_I_HandObject.cpp");      // _GLOBAL__sub_I_HandObject.cpp 0x2366F4
+void GlobalSubI_Object_cpp() asm("_GLOBAL__sub_I_Object.cpp");          // _GLOBAL__sub_I_Object.cpp 0x236770
+void GlobalSubI_ProcObjects_cpp() asm("_GLOBAL__sub_I_ProcObjects.cpp");     // _GLOBAL__sub_I_ProcObjects.cpp 0x2367EC
+void GlobalSubI_clothes_cpp() asm("_GLOBAL__sub_I_clothes.cpp");         // _GLOBAL__sub_I_clothes.cpp 0x236870
+void GlobalSubI_ClothesBuilder_cpp() asm("_GLOBAL__sub_I_ClothesBuilder.cpp");  // _GLOBAL__sub_I_ClothesBuilder.cpp 0x236884
+void GlobalSubI_OctTree_cpp() asm("_GLOBAL__sub_I_OctTree.cpp");         // _GLOBAL__sub_I_OctTree.cpp 0x2368E8
 
 } // namespace gtasa_lib_l04

@@ -182,9 +182,9 @@ struct my_color_converter {
 };
 VALIDATE_SIZE(my_color_converter, 0x18);
 
-static void null_method(jpeg_compress_struct*) {}  // 0x563D8C
+void null_method(jpeg_compress_struct*) {}  // 0x563D8C
 
-static void grayscale_convert(jpeg_compress_struct* cinfo,
+void grayscale_convert(jpeg_compress_struct* cinfo,
                               JSAMPARRAY input_buf,
                               JSAMPIMAGE output_buf, JDIMENSION output_row,
                               int num_rows) {  // 0x563D90
@@ -198,7 +198,7 @@ static void grayscale_convert(jpeg_compress_struct* cinfo,
     }
 }
 
-static void rgb_ycc_start(jpeg_compress_struct* cinfo) {  // 0x563DEC
+void rgb_ycc_start(jpeg_compress_struct* cinfo) {  // 0x563DEC
     my_color_converter* cconvert =
         reinterpret_cast<my_color_converter*>(cinfo->cconvert);
     cconvert->rgb_ycc_tab = static_cast<int*>(cinfo->mem->alloc_small(
@@ -218,7 +218,7 @@ static void rgb_ycc_start(jpeg_compress_struct* cinfo) {  // 0x563DEC
     }
 }
 
-static void rgb_gray_convert(jpeg_compress_struct* cinfo,
+void rgb_gray_convert(jpeg_compress_struct* cinfo,
                              JSAMPARRAY input_buf, JSAMPIMAGE output_buf,
                              JDIMENSION output_row,
                              int num_rows) {  // 0x563FEC
@@ -237,7 +237,7 @@ static void rgb_gray_convert(jpeg_compress_struct* cinfo,
     }
 }
 
-static void null_convert(jpeg_compress_struct* cinfo, JSAMPARRAY input_buf,
+void null_convert(jpeg_compress_struct* cinfo, JSAMPARRAY input_buf,
                          JSAMPIMAGE output_buf, JDIMENSION output_row,
                          int num_rows) {  // 0x564074
     for (int row = 0; row < num_rows; row++) {
@@ -252,7 +252,7 @@ static void null_convert(jpeg_compress_struct* cinfo, JSAMPARRAY input_buf,
     }
 }
 
-static void rgb_ycc_convert(jpeg_compress_struct* cinfo,
+void rgb_ycc_convert(jpeg_compress_struct* cinfo,
                             JSAMPARRAY input_buf, JSAMPIMAGE output_buf,
                             JDIMENSION output_row,
                             int num_rows) {  // 0x5640E8
@@ -279,7 +279,7 @@ static void rgb_ycc_convert(jpeg_compress_struct* cinfo,
     }
 }
 
-static void cmyk_ycck_convert(jpeg_compress_struct* cinfo,
+void cmyk_ycck_convert(jpeg_compress_struct* cinfo,
                               JSAMPARRAY input_buf, JSAMPIMAGE output_buf,
                               JDIMENSION output_row,
                               int num_rows) {  // 0x5641D8
@@ -1382,7 +1382,7 @@ VALIDATE_SIZE(my_upsampler, 0x78);
 VALIDATE_OFFSET(my_upsampler, methods, 0x38);
 VALIDATE_OFFSET(my_upsampler, next_row_out, 0x58);
 
-static void start_pass_upsample(jpeg_decompress_struct* cinfo) {  // 0x570EFC
+void start_pass_upsample(jpeg_decompress_struct* cinfo) {  // 0x570EFC
     my_upsampler* upsample =
         reinterpret_cast<my_upsampler*>(cinfo->upsample);
     upsample->next_row_out = cinfo->max_v_samp_factor;
@@ -1427,20 +1427,20 @@ static void sep_upsample(jpeg_decompress_struct* cinfo,
         (*in_row_group_ctr)++;
 }
 
-static void noop_upsample(jpeg_decompress_struct*,
+void noop_upsample(jpeg_decompress_struct*,
                           jpeg_component_info*, JSAMPARRAY,
                           JSAMPARRAY* output_data_ptr) {  // 0x571064
     *output_data_ptr = nullptr;
 }
 
-static void fullsize_upsample(jpeg_decompress_struct*,
+void fullsize_upsample(jpeg_decompress_struct*,
                               jpeg_component_info*,
                               JSAMPARRAY input_data,
                               JSAMPARRAY* output_data_ptr) {  // 0x57106C
     *output_data_ptr = input_data;
 }
 
-static void h2v1_fancy_upsample(jpeg_decompress_struct* cinfo,
+void h2v1_fancy_upsample(jpeg_decompress_struct* cinfo,
                                 jpeg_component_info* compptr,
                                 JSAMPARRAY input_data,
                                 JSAMPARRAY* output_data_ptr) {  // 0x571074
@@ -1466,7 +1466,7 @@ static void h2v1_fancy_upsample(jpeg_decompress_struct* cinfo,
     }
 }
 
-static void h2v1_upsample(jpeg_decompress_struct* cinfo,
+void h2v1_upsample(jpeg_decompress_struct* cinfo,
                           jpeg_component_info* compptr,
                           JSAMPARRAY input_data,
                           JSAMPARRAY* output_data_ptr) {  // 0x57124C
@@ -1486,7 +1486,7 @@ static void h2v1_upsample(jpeg_decompress_struct* cinfo,
     }
 }
 
-static void h2v2_fancy_upsample(jpeg_decompress_struct* cinfo,
+void h2v2_fancy_upsample(jpeg_decompress_struct* cinfo,
                                 jpeg_component_info* compptr,
                                 JSAMPARRAY input_data,
                                 JSAMPARRAY* output_data_ptr) {  // 0x57134C
@@ -1531,7 +1531,7 @@ static void h2v2_fancy_upsample(jpeg_decompress_struct* cinfo,
     }
 }
 
-static void h2v2_upsample(jpeg_decompress_struct* cinfo,
+void h2v2_upsample(jpeg_decompress_struct* cinfo,
                           jpeg_component_info* compptr,
                           JSAMPARRAY input_data,
                           JSAMPARRAY* output_data_ptr) {  // 0x57157C
@@ -1555,7 +1555,7 @@ static void h2v2_upsample(jpeg_decompress_struct* cinfo,
     }
 }
 
-static void int_upsample(jpeg_decompress_struct* cinfo,
+void int_upsample(jpeg_decompress_struct* cinfo,
                          jpeg_component_info* compptr,
                          JSAMPARRAY input_data,
                          JSAMPARRAY* output_data_ptr) {  // 0x5716D4

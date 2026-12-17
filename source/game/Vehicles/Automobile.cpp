@@ -359,14 +359,14 @@ int32 CAutomobile::GetJackedCounter() { return 500; }
 void CAutomobile::HideAllComps() {}
 void CAutomobile::ShowAllComps() {}
 
-// 0x67E570: bare false.
+// 0x67E570: bare true (TERAMATI disasm: orr w0,wzr,#1).
 bool CAutomobile::IsRoomForPedToLeaveCar(uint32, CVector*) {
-    return false;
+    return true;
 }
 
-// 0x67FB98: bare nullptr.
-CPed* CAutomobile::KnockPedOutCar(eWeaponType, uint16, CPed*) {
-    return nullptr;
+// 0x67FB98: returns the ped argument (TERAMATI: mov x0,x3).
+CPed* CAutomobile::KnockPedOutCar(eWeaponType, uint16, CPed* ped) {
+    return ped;
 }
 
 // 0x681370 / 0x681378

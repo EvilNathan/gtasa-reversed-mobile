@@ -315,6 +315,7 @@ const char* findDataMatch(const char* data, const char* needle) {
 }
 const char* findDataString(const char* data, const char* needle, int length) {
     std::size_t nlen = std::strlen(needle);
+    if (nlen == 0) return nullptr; // needle kosong: search tak maju (loop)
     if ((int)nlen > length) return nullptr;
     const char* search = data;
     while (const char* m = std::strstr(search, needle)) {

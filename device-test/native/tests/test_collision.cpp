@@ -700,11 +700,8 @@ DT_TEST(collision, collision_line_box,
 }
 
 // ------------------------------------------------------------------
-DT_TEST(collision, collision_line_triangle,
-        "_ZN10CCollision16TestLineTriangleERK8CColLinePK7CVectorRK12CColTriangleRK17CColTrianglePlane",
-        "_ZN10CCollision19ProcessLineTriangleERK8CColLinePK7CVectorRK12CColTriangleRK17CColTrianglePlaneR9CColPointRfP15CStoredCollPoly",
-        "_ZN10CCollision27ProcessVerticalLineTriangleERK8CColLinePK7CVectorRK12CColTriangleRK17CColTrianglePlaneR9CColPointRfP15CStoredCollPoly",
-        "_ZN10CCollision34IsStoredPolyStillValidVerticalLineERK7CVectorfR9CColPointP15CStoredCollPoly") {
+namespace {
+void collision_line_triangle_mode(dt::Ctx& c, int mode) {
     using TestLTFn = bool (*)(const ColLine*, const Vec*, const Triangle*, const Plane*);
     using ProcLTFn = bool (*)(const ColLine*, const Vec*, const Triangle*,
                               const Plane*, ColPoint*, float*, StoredPoly*);
@@ -719,6 +716,7 @@ DT_TEST(collision, collision_line_triangle,
     int iter = 0;
     auto run = [&](const TriSetup& t, Vec a, Vec b, float distInit) {
         ColLine line = makeLine(a, b);
+        if (mode == 0) {
         expectBool(c, oTLT(&line, t.verts, &t.tri, &t.plane),
                    rTLT(&line, t.verts, &t.tri, &t.plane), "TestLineTriangle");
         const bool useNull = (iter++ % 3 == 0); // storedPoly may be nullptr
@@ -740,6 +738,8 @@ DT_TEST(collision, collision_line_triangle,
             c.expectMem(&ocp, &rcp, sizeof(ColPoint), what);
             if (!useNull) c.expectMem(&osp, &rsp, sizeof(StoredPoly), what);
         }
+        }
+        if (mode == 1) {
         // IsStoredPolyStillValidVerticalLine on the same triangle.
         StoredPoly base = filled<StoredPoly>(0x5A);
         base.v1 = t.a; base.v2 = t.b; base.v3 = t.cc;
@@ -756,6 +756,7 @@ DT_TEST(collision, collision_line_triangle,
         expectBool(c, ob, rb, "IsStoredPolyStillValidVerticalLine result");
         c.expectMem(&ocp, &rcp, sizeof(ColPoint), "IsStoredPoly colPoint");
         c.expectMem(&osp, &rsp, sizeof(StoredPoly), "IsStoredPoly storedPoly");
+        }
     };
 
     TriSetup flat{};
@@ -783,6 +784,19 @@ DT_TEST(collision, collision_line_triangle,
         if (i % 4 == 0) { b.x = a.x; b.y = a.y; } // vertical lines
         run(t, a, b, pickf(c, distInits, 6));
     }
+}
+} // namespace
+
+DT_TEST(collision, collision_line_triangle,
+        "_ZN10CCollision16TestLineTriangleERK8CColLinePK7CVectorRK12CColTriangleRK17CColTrianglePlane",
+        "_ZN10CCollision19ProcessLineTriangleERK8CColLinePK7CVectorRK12CColTriangleRK17CColTrianglePlaneR9CColPointRfP15CStoredCollPoly",
+        "_ZN10CCollision27ProcessVerticalLineTriangleERK8CColLinePK7CVectorRK12CColTriangleRK17CColTrianglePlaneR9CColPointRfP15CStoredCollPoly") {
+    collision_line_triangle_mode(c, 0);
+}
+
+DT_TEST(collision, collision_stored_poly,
+        "_ZN10CCollision34IsStoredPolyStillValidVerticalLineERK7CVectorfR9CColPointP15CStoredCollPoly") {
+    collision_line_triangle_mode(c, 1);
 }
 
 // ------------------------------------------------------------------

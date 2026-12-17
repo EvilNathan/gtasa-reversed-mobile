@@ -189,50 +189,50 @@ struct Globals {
 extern Globals g_globals;
 
 // The 45 global constructors, in assignment order.
-void Init_EmuImmRendering();        // _GLOBAL__sub_I_EmuImmRendering.cpp 0x231AAC
-void Init_EmuLighting();            // _GLOBAL__sub_I_EmuLighting.cpp 0x231AE4
-void Init_EmuMatrices();            // _GLOBAL__sub_I_EmuMatrices.cpp 0x231CBC
-void Init_ImplArrays();             // _GLOBAL__sub_I_ImplArrays.cpp 0x232288
-void Init_RQES2Buffer();            // _GLOBAL__sub_I_RQES2Buffer.cpp 0x2322CC
-void Init_RQES2Shader();            // _GLOBAL__sub_I_RQES2Shader.cpp 0x2322F4
-void Init_RQES2Texture();           // _GLOBAL__sub_I_RQES2Texture.cpp 0x232360
-void Init_RQBuffer();               // _GLOBAL__sub_I_RQBuffer.cpp 0x2323AC
-void Init_BatexdbRuntime();         // _GLOBAL__sub_I_batexdb_runtime.cpp 0x2323D4
-void Init_AEMP3BankLoader();        // _GLOBAL__sub_I_AEMP3BankLoader.cpp 0x232850
-void Init_OALManagement();          // _GLOBAL__sub_I_OALManagement.cpp 0x2328C0
-void Init_MobileMenu();             // _GLOBAL__sub_I_MobileMenu.cpp 0x232954
-void Init_TouchInterface();         // _GLOBAL__sub_I_TouchInterface.cpp 0x2329C8
-void Init_Widget();                 // _GLOBAL__sub_I_Widget.cpp 0x232BC0
-void Init_WidgetButton();           // _GLOBAL__sub_I_WidgetButton.cpp 0x232BF8
-void Init_WidgetListShop();         // _GLOBAL__sub_I_WidgetListShop.cpp 0x232C38
-void Init_CustomBuildingDNPipeline(); // _GLOBAL__sub_I_CustomBuildingDNPipeline.cpp 0x232CE8
-void Init_CustomCarEnvMapPipeline();  // _GLOBAL__sub_I_CustomCarEnvMapPipeline.cpp 0x232D64
-void Init_PC_GrassRenderer();       // _GLOBAL__sub_I_PC_GrassRenderer.cpp 0x232DE0
-void Init_PC_PlantsMgr();           // _GLOBAL__sub_I_PC_PlantsMgr.cpp 0x232E08
-void Init_MBlur();                  // _GLOBAL__sub_I_mblur.cpp 0x232E68
-void Init_TempColModels();          // _GLOBAL__sub_I_TempColModels.cpp 0x232F40
-void Init_CarCtrl();                // _GLOBAL__sub_I_carctrl.cpp 0x2331A8
-void Init_EntryExits();             // _GLOBAL__sub_I_entryexits.cpp 0x233224
-void Init_GameLogic();              // _GLOBAL__sub_I_gamelogic.cpp 0x2332A4
-void Init_Garages();                // _GLOBAL__sub_I_garages.cpp 0x233444
-void Init_PathFind();               // _GLOBAL__sub_I_pathfind.cpp 0x23349C
-void Init_Phones();                 // _GLOBAL__sub_I_phones.cpp 0x233584
-void Init_Pickups();                // _GLOBAL__sub_I_pickups.cpp 0x2335A0
-void Init_RoadBlocks();             // _GLOBAL__sub_I_roadblocks.cpp 0x23361C
-void Init_Script();                 // _GLOBAL__sub_I_script.cpp 0x233690
-void Init_Script11();               // _GLOBAL__sub_I_script11.cpp 0x2337B0
-void Init_Script12();               // _GLOBAL__sub_I_script12.cpp 0x23382C
-void Init_Script13();               // _GLOBAL__sub_I_script13.cpp 0x2338A8
-void Init_Script4();                // _GLOBAL__sub_I_script4.cpp 0x233924
-void Init_Script6();                // _GLOBAL__sub_I_script6.cpp 0x2339A0
-void Init_Script7();                // _GLOBAL__sub_I_script7.cpp 0x233A1C
-void Init_Script8();                // _GLOBAL__sub_I_script8.cpp 0x233A98
-void Init_Script9();                // _GLOBAL__sub_I_script9.cpp 0x233B14
-void Init_SetPieces();              // _GLOBAL__sub_I_setpieces.cpp 0x233B90
-void Init_Shopping();               // _GLOBAL__sub_I_shopping.cpp 0x233BB0
-void Init_Floater();                // _GLOBAL__sub_I_Floater.cpp 0x237E50
-void Init_Glass();                  // _GLOBAL__sub_I_glass.cpp 0x2393EC
-void Init_WaterCannon();            // _GLOBAL__sub_I_watercannon.cpp 0x239C50
-void Init_Explosion();              // _GLOBAL__sub_I_Explosion.cpp 0x239D90
+void Init_EmuImmRendering() asm("_GLOBAL__sub_I_EmuImmRendering.cpp");        // _GLOBAL__sub_I_EmuImmRendering.cpp 0x231AAC
+void Init_EmuLighting() asm("_GLOBAL__sub_I_EmuLighting.cpp");            // _GLOBAL__sub_I_EmuLighting.cpp 0x231AE4
+void Init_EmuMatrices() asm("_GLOBAL__sub_I_EmuMatrices.cpp");            // _GLOBAL__sub_I_EmuMatrices.cpp 0x231CBC
+void Init_ImplArrays() asm("_GLOBAL__sub_I_ImplArrays.cpp");             // _GLOBAL__sub_I_ImplArrays.cpp 0x232288
+void Init_RQES2Buffer() asm("_GLOBAL__sub_I_RQES2Buffer.cpp");            // _GLOBAL__sub_I_RQES2Buffer.cpp 0x2322CC
+void Init_RQES2Shader() asm("_GLOBAL__sub_I_RQES2Shader.cpp");            // _GLOBAL__sub_I_RQES2Shader.cpp 0x2322F4
+void Init_RQES2Texture() asm("_GLOBAL__sub_I_RQES2Texture.cpp");           // _GLOBAL__sub_I_RQES2Texture.cpp 0x232360
+void Init_RQBuffer() asm("_GLOBAL__sub_I_RQBuffer.cpp");               // _GLOBAL__sub_I_RQBuffer.cpp 0x2323AC
+void Init_BatexdbRuntime() asm("_GLOBAL__sub_I_batexdb_runtime.cpp");         // _GLOBAL__sub_I_batexdb_runtime.cpp 0x2323D4
+void Init_AEMP3BankLoader() asm("_GLOBAL__sub_I_AEMP3BankLoader.cpp");        // _GLOBAL__sub_I_AEMP3BankLoader.cpp 0x232850
+void Init_OALManagement() asm("_GLOBAL__sub_I_OALManagement.cpp");          // _GLOBAL__sub_I_OALManagement.cpp 0x2328C0
+void Init_MobileMenu() asm("_GLOBAL__sub_I_MobileMenu.cpp");             // _GLOBAL__sub_I_MobileMenu.cpp 0x232954
+void Init_TouchInterface() asm("_GLOBAL__sub_I_TouchInterface.cpp");         // _GLOBAL__sub_I_TouchInterface.cpp 0x2329C8
+void Init_Widget() asm("_GLOBAL__sub_I_Widget.cpp");                 // _GLOBAL__sub_I_Widget.cpp 0x232BC0
+void Init_WidgetButton() asm("_GLOBAL__sub_I_WidgetButton.cpp");           // _GLOBAL__sub_I_WidgetButton.cpp 0x232BF8
+void Init_WidgetListShop() asm("_GLOBAL__sub_I_WidgetListShop.cpp");         // _GLOBAL__sub_I_WidgetListShop.cpp 0x232C38
+void Init_CustomBuildingDNPipeline() asm("_GLOBAL__sub_I_CustomBuildingDNPipeline.cpp"); // _GLOBAL__sub_I_CustomBuildingDNPipeline.cpp 0x232CE8
+void Init_CustomCarEnvMapPipeline() asm("_GLOBAL__sub_I_CustomCarEnvMapPipeline.cpp");  // _GLOBAL__sub_I_CustomCarEnvMapPipeline.cpp 0x232D64
+void Init_PC_GrassRenderer() asm("_GLOBAL__sub_I_PC_GrassRenderer.cpp");       // _GLOBAL__sub_I_PC_GrassRenderer.cpp 0x232DE0
+void Init_PC_PlantsMgr() asm("_GLOBAL__sub_I_PC_PlantsMgr.cpp");           // _GLOBAL__sub_I_PC_PlantsMgr.cpp 0x232E08
+void Init_MBlur() asm("_GLOBAL__sub_I_mblur.cpp");                  // _GLOBAL__sub_I_mblur.cpp 0x232E68
+void Init_TempColModels() asm("_GLOBAL__sub_I_TempColModels.cpp");          // _GLOBAL__sub_I_TempColModels.cpp 0x232F40
+void Init_CarCtrl() asm("_GLOBAL__sub_I_carctrl.cpp");                // _GLOBAL__sub_I_carctrl.cpp 0x2331A8
+void Init_EntryExits() asm("_GLOBAL__sub_I_entryexits.cpp");             // _GLOBAL__sub_I_entryexits.cpp 0x233224
+void Init_GameLogic() asm("_GLOBAL__sub_I_gamelogic.cpp");              // _GLOBAL__sub_I_gamelogic.cpp 0x2332A4
+void Init_Garages() asm("_GLOBAL__sub_I_garages.cpp");                // _GLOBAL__sub_I_garages.cpp 0x233444
+void Init_PathFind() asm("_GLOBAL__sub_I_pathfind.cpp");               // _GLOBAL__sub_I_pathfind.cpp 0x23349C
+void Init_Phones() asm("_GLOBAL__sub_I_phones.cpp");                 // _GLOBAL__sub_I_phones.cpp 0x233584
+void Init_Pickups() asm("_GLOBAL__sub_I_pickups.cpp");                // _GLOBAL__sub_I_pickups.cpp 0x2335A0
+void Init_RoadBlocks() asm("_GLOBAL__sub_I_roadblocks.cpp");             // _GLOBAL__sub_I_roadblocks.cpp 0x23361C
+void Init_Script() asm("_GLOBAL__sub_I_script.cpp");                 // _GLOBAL__sub_I_script.cpp 0x233690
+void Init_Script11() asm("_GLOBAL__sub_I_script11.cpp");               // _GLOBAL__sub_I_script11.cpp 0x2337B0
+void Init_Script12() asm("_GLOBAL__sub_I_script12.cpp");               // _GLOBAL__sub_I_script12.cpp 0x23382C
+void Init_Script13() asm("_GLOBAL__sub_I_script13.cpp");               // _GLOBAL__sub_I_script13.cpp 0x2338A8
+void Init_Script4() asm("_GLOBAL__sub_I_script4.cpp");                // _GLOBAL__sub_I_script4.cpp 0x233924
+void Init_Script6() asm("_GLOBAL__sub_I_script6.cpp");                // _GLOBAL__sub_I_script6.cpp 0x2339A0
+void Init_Script7() asm("_GLOBAL__sub_I_script7.cpp");                // _GLOBAL__sub_I_script7.cpp 0x233A1C
+void Init_Script8() asm("_GLOBAL__sub_I_script8.cpp");                // _GLOBAL__sub_I_script8.cpp 0x233A98
+void Init_Script9() asm("_GLOBAL__sub_I_script9.cpp");                // _GLOBAL__sub_I_script9.cpp 0x233B14
+void Init_SetPieces() asm("_GLOBAL__sub_I_setpieces.cpp");              // _GLOBAL__sub_I_setpieces.cpp 0x233B90
+void Init_Shopping() asm("_GLOBAL__sub_I_shopping.cpp");               // _GLOBAL__sub_I_shopping.cpp 0x233BB0
+void Init_Floater() asm("_GLOBAL__sub_I_Floater.cpp");                // _GLOBAL__sub_I_Floater.cpp 0x237E50
+void Init_Glass() asm("_GLOBAL__sub_I_glass.cpp");                  // _GLOBAL__sub_I_glass.cpp 0x2393EC
+void Init_WaterCannon() asm("_GLOBAL__sub_I_watercannon.cpp");            // _GLOBAL__sub_I_watercannon.cpp 0x239C50
+void Init_Explosion() asm("_GLOBAL__sub_I_Explosion.cpp");              // _GLOBAL__sub_I_Explosion.cpp 0x239D90
 
 } // namespace gtasa_lib_l03

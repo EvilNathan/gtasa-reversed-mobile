@@ -734,14 +734,14 @@ public:
                                  uint32 animGroup, uint32 animId,
                                  float time);          // 0x6B5940
     virtual float GetDooorAngleOpenRatio(eDoors door) const; // 0x6B5938, 0
-    virtual bool IsDoorReady(eDoors door) const;       // 0x68F1CC, true
+    virtual bool IsDoorReady(eDoors door) const;       // 0x68F1CC, false (TERAMATI disasm: mov w0,wzr)
     virtual bool IsDoorFullyOpen(eDoors door) const;   // 0x68F1D4, false
-    virtual bool IsDoorClosed(eDoors door) const;      // 0x68F1DC, true
+    virtual bool IsDoorClosed(eDoors door) const;      // 0x68F1DC, false
     virtual bool IsDoorMissing(eDoors door) const;     // 0x68F1E4, false
     virtual float GetDooorAngleOpenRatio(uint32 door) const; // 0x68A76C, 0
-    virtual bool IsDoorReady(uint32 door) const;       // 0x68F1EC, true
+    virtual bool IsDoorReady(uint32 door) const;       // 0x68F1EC, false
     virtual bool IsDoorFullyOpen(uint32 door) const;   // 0x68F1F4, false
-    virtual bool IsDoorClosed(uint32 door) const;      // 0x68F1FC, true
+    virtual bool IsDoorClosed(uint32 door) const;      // 0x68F1FC, false
     virtual bool IsDoorMissing(uint32 door) const;     // 0x68F204, false
     virtual bool IsOpenTopCar() const;                 // 0x68A794, false
     virtual void RemoveRefsToVehicle(CEntity* entity); // 0x68F20C, empty
@@ -761,7 +761,7 @@ public:
     virtual void DoBurstAndSoftGroundRatios();         // 0x68F234, empty
     virtual float GetHeightAboveRoad() const;          // 0x68F238
     virtual void PlayCarHorn();                        // 0x68F258, empty
-    virtual int32 GetNumContactWheels();               // 0x68F25C, 0
+    virtual int32 GetNumContactWheels();               // 0x68F25C, 4
     virtual void VehicleDamage(float impulse, uint16 piece,
         CEntity* entity, CVector* pos, CVector* normal,
         eWeaponType weapon);                           // 0x68F264, empty

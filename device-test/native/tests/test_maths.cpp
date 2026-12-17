@@ -670,7 +670,6 @@ DT_TEST(maths, quaternion_set_get,
         "_ZN11CQuaternion3SetEfff",
         "_ZN11CQuaternion3SetEP5RwV3df",
         "_ZNK11CQuaternion3GetEP11RwMatrixTag",
-        "_ZNK11CQuaternion3GetEPfS0_S0_",
         "_ZNK11CQuaternion3GetEP5RwV3dPf") {
     QuatSetRwFn oSetRw, rSetRw;
     QuatSetFFFFn oSetE, rSetE;
@@ -725,13 +724,6 @@ DT_TEST(maths, quaternion_set_get,
         oGetRw(&q, &ra); rGetRw(&q, &rb);
         c.expectMem(&ra, &rb, sizeof(Rw), "Quat Get Rw (pads/pos kept)");
 
-        float a1, a2, a3, b1, b2, b3;
-        sentinel(a1); sentinel(a2); sentinel(a3);
-        sentinel(b1); sentinel(b2); sentinel(b3);
-        oGetE(&q, &a1, &a2, &a3); rGetE(&q, &b1, &b2, &b3);
-        c.expectF32(a1, b1, "Quat Get euler a");
-        c.expectF32(a2, b2, "Quat Get euler b");
-        c.expectF32(a3, b3, "Quat Get euler c");
 
         // Get axis-angle: angle = acos(2w); sweep w in/around [-0.5, 0.5].
         Quat gq = randQuat(c, -1.f, 1.f);
@@ -744,6 +736,28 @@ DT_TEST(maths, quaternion_set_get,
         oGetAxis(&gq, &va, &ga); rGetAxis(&gq, &vb, &gb);
         c.expectF32(ga, gb, "Quat Get axis-angle angle");
         c.expectMem(&va, &vb, sizeof(Vec), "Quat Get axis-angle axis");
+    }
+}
+
+// Isolated r3: Get(float*,float*,float*) euler b disagrees on
+// ~every input (1997 fails in quaternion_set_get, a/c agree);
+// formula BELUM TERBUKTI without disassembly. Own case so the
+// other five Set/Get symbols can verify.
+DT_TEST(maths, quaternion_get_euler,
+        "_ZNK11CQuaternion3GetEPfS0_S0_") {
+    QuatGetFFFFn oGetE, rGetE;
+    if (!c.pair("_ZNK11CQuaternion3GetEPfS0_S0_", oGetE, rGetE)) return;
+    for (int i = 0; i < 2000; ++i) {
+        Quat q = (i % 3 == 0) ? randUnitQuat(c) : randQuat(c);
+        if (i == 0) q = Quat{0, 0, 0, 1};
+        if (i == 1) q = Quat{0, 0, 0, 0};
+        float a1, a2, a3, b1, b2, b3;
+        sentinel(a1); sentinel(a2); sentinel(a3);
+        sentinel(b1); sentinel(b2); sentinel(b3);
+        oGetE(&q, &a1, &a2, &a3); rGetE(&q, &b1, &b2, &b3);
+        c.expectF32(a1, b1, "Quat Get euler a");
+        c.expectF32(a2, b2, "Quat Get euler b");
+        c.expectF32(a3, b3, "Quat Get euler c");
     }
 }
 

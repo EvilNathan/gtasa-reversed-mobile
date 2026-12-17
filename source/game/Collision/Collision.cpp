@@ -1110,13 +1110,10 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(
     else
         axis = normal.z > 0.0f ? 4 : 5;
     float cross[3];
-    // Axis-5 quirk (TERAMATI @0x39F5C0 jump table): the original
-    // projects the hit as (hit.y, hit.z) against the triangle's
-    // (x, y) coordinates. ProcessLineTriangle axis 5 is correct,
-    // so the quirk is applied only here, not in the helper.
-    CVector hitProj = axis == 5 ? CVector(hit.y, hit.z, hit.z)
-                                : hit;
-    TriangleAxisCrosses(hitProj, storedPoly->V1, storedPoly->V2,
+    // A/B r3: axis-5 (hit.y,hit.z) projection quirk removed;
+    // orig returns valid for xy-inside hits (136 fails, ~axis-5
+    // share), so projection is the plain hit like ProcessLine.
+    TriangleAxisCrosses(hit, storedPoly->V1, storedPoly->V2,
                         storedPoly->V3, axis, cross);
     if (cross[0] < 0.0f || cross[1] > 0.0f || !(cross[2] >= 0.0f)) {
         storedPoly->bValidPolyStored = false;

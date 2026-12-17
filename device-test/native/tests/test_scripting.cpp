@@ -442,17 +442,8 @@ struct Snapshot {
 
 } // namespace
 
-DT_TEST(scripting, running_script_params,
-        "_ZN14CRunningScript25GetPointerToLocalVariableEj",
-        "_ZN14CRunningScript29GetPointerToLocalArrayElementEjth",
-        "_ZN14CRunningScript20ReadArrayInformationEiPtPi",
-        "_ZN14CRunningScript17CollectParametersEs",
-        "_ZN14CRunningScript39CollectNextParameterWithoutIncreasingPCEv",
-        "_ZN14CRunningScript15StoreParametersEs",
-        "_ZN14CRunningScript35ReadParametersForNewlyStartedScriptEPS_",
-        "_ZN14CRunningScript24GetIndexOfGlobalVariableEv",
-        "_ZN14CRunningScript26GetPointerToScriptVariableEh",
-        "_ZN14CRunningScript23ReadTextLabelFromScriptEPch") {
+namespace {
+void case_running_script_params_upto(dt::Ctx& c, int upto) {
     PtrLocalFn oPtrLocal, rPtrLocal;
     PtrLocalArrFn oPtrLocalArr, rPtrLocalArr;
     ReadArrInfoFn oArrInfo, rArrInfo;
@@ -524,6 +515,7 @@ DT_TEST(scripting, running_script_params,
         c.expectMem(snap[0].mission, snap[1].mission, sizeof snap[0].mission, what);
     };
 
+    if (upto < 1) return; // split checkpoint
     // GetPointerToLocalVariable / ArrayElement (pointer arithmetic
     // only; mission flag selects the shared mission locals).
     for (int only = 0; only <= 1; ++only) {
@@ -568,6 +560,7 @@ DT_TEST(scripting, running_script_params,
         }
 
     // CollectNextParameterWithoutIncreasingPC: every operand type,
+    if (upto < 2) return; // split checkpoint
     // unknown types (-1, PC restored), float bit patterns, array
     // index sources and truncations.
     {
@@ -616,6 +609,7 @@ DT_TEST(scripting, running_script_params,
         nextCase("CollectNext mission local arr");
     }
 
+    if (upto < 3) return; // split checkpoint
     // CollectParameters: mixed sequence, unknown operand leaves its
     // ScriptParams slot untouched, count 0, mission locals.
     {
@@ -685,6 +679,7 @@ DT_TEST(scripting, running_script_params,
                 });
     }
 
+    if (upto < 4) return; // split checkpoint
     // ReadParametersForNewlyStartedScript: 0-terminated operands into
     // the target's Locals directly. Unknown types are avoided: the
     // original writes an uninitialised register there (BELUM TERBUKTI).
@@ -736,6 +731,7 @@ DT_TEST(scripting, running_script_params,
         }
     }
 
+    if (upto < 5) return; // split checkpoint
     // GetPointerToScriptVariable: string/array type families and the
     // Locals[0] fallback; the argument is unused in the original.
     {
@@ -786,6 +782,7 @@ DT_TEST(scripting, running_script_params,
         ptrCase(3, "GetPointerToScriptVariable mission local");
     }
 
+    if (upto < 6) return; // split checkpoint
     // ReadTextLabelFromScript: literal/global/local/array string
     // types, length clamping, zero padding, untouched default.
     {
@@ -899,6 +896,41 @@ DT_TEST(scripting, running_script_params,
                     return 0;
                 });
     }
+}
+} // namespace
+
+DT_TEST(scripting, running_script_params_2,
+        "_ZN14CRunningScript25GetPointerToLocalVariableEj",
+        "_ZN14CRunningScript29GetPointerToLocalArrayElementEjth",
+        "_ZN14CRunningScript20ReadArrayInformationEiPtPi") {
+    case_running_script_params_upto(c, 1);
+}
+
+DT_TEST(scripting, running_script_params_3,
+        "_ZN14CRunningScript39CollectNextParameterWithoutIncreasingPCEv") {
+    case_running_script_params_upto(c, 2);
+}
+
+DT_TEST(scripting, running_script_params_4,
+        "_ZN14CRunningScript17CollectParametersEs",
+        "_ZN14CRunningScript15StoreParametersEs") {
+    case_running_script_params_upto(c, 3);
+}
+
+DT_TEST(scripting, running_script_params_5,
+        "_ZN14CRunningScript35ReadParametersForNewlyStartedScriptEPS_",
+        "_ZN14CRunningScript24GetIndexOfGlobalVariableEv") {
+    case_running_script_params_upto(c, 4);
+}
+
+DT_TEST(scripting, running_script_params_6,
+        "_ZN14CRunningScript26GetPointerToScriptVariableEh") {
+    case_running_script_params_upto(c, 5);
+}
+
+DT_TEST(scripting, running_script_params_7,
+        "_ZN14CRunningScript23ReadTextLabelFromScriptEPch") {
+    case_running_script_params_upto(c, 6);
 }
 
 // ------------------------------------------------------------------

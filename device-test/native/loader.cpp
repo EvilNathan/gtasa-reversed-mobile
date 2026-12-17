@@ -110,10 +110,13 @@ std::string StructuralJson() {
     std::string missing;
     int missingShown = 0;
     for (const auto& e : kLedger) {
-        bool o = dlsym(g_orig, e.mangled) != nullptr;
+        // OrigSym falls back to base+ledger-addr: original locals
+        // (static/hidden) are not in dynsym but exist in symtab at
+        // exactly that address (verified offline 2026-12-17).
+        bool o = OrigSym(e.mangled) != nullptr;
         bool r = RevSym(e.mangled) != nullptr;
         origFound += o; revFound += r; both += (o && r);
-        if ((!o || !r) && missingShown < 30) {
+        if ((!o || !r) && missingShown < 2000) {
             if (missingShown++) missing += ",";
             missing += "{\"mangled\":\"" + JsonEscape(e.mangled) +
                        "\",\"subsystem\":\"" + JsonEscape(e.subsystem) +

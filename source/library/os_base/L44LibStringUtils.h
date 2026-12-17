@@ -130,6 +130,7 @@ void GlobalArrayDtor_OSWrapperInt();
 // _GLOBAL__sub_I_OSWrapperInt.cpp @ 0x232564: constructs Points,
 // queries, ZIPFile::storageFiles, pointers, keys, gamepads and
 // assetsFiles (in that order), registering 6 __cxa_atexit dtors.
-void GlobalSubI_OSWrapperInt_cpp();
+void GlobalSubI_OSWrapperInt_cpp()
+    asm("_GLOBAL__sub_I_OSWrapperInt.cpp");
 
 } // namespace gtasa_lib_l44

@@ -652,14 +652,14 @@ void CVehicle::GetComponentWorldPosition(int32, CVector&) {} // 0x6A4B9C
 bool CVehicle::IsComponentPresent(int32) const { return false; } // 0x6A4BA0
 void CVehicle::OpenDoor(CPed*, int32, eDoors, float, bool) {} // 0x68A744
 float CVehicle::GetDooorAngleOpenRatio(eDoors) const { return 0.0f; } // 0x6B5938
-bool CVehicle::IsDoorReady(eDoors) const { return true; }    // 0x68F1CC
+bool CVehicle::IsDoorReady(eDoors) const { return false; }    // 0x68F1CC
 bool CVehicle::IsDoorFullyOpen(eDoors) const { return false; } // 0x68F1D4
-bool CVehicle::IsDoorClosed(eDoors) const { return true; }   // 0x68F1DC
+bool CVehicle::IsDoorClosed(eDoors) const { return false; }   // 0x68F1DC
 bool CVehicle::IsDoorMissing(eDoors) const { return false; } // 0x68F1E4
 float CVehicle::GetDooorAngleOpenRatio(uint32) const { return 0.0f; } // 0x68A76C
-bool CVehicle::IsDoorReady(uint32) const { return true; }    // 0x68F1EC
+bool CVehicle::IsDoorReady(uint32) const { return false; }    // 0x68F1EC
 bool CVehicle::IsDoorFullyOpen(uint32) const { return false; } // 0x68F1F4
-bool CVehicle::IsDoorClosed(uint32) const { return true; }   // 0x68F1FC
+bool CVehicle::IsDoorClosed(uint32) const { return false; }   // 0x68F1FC
 bool CVehicle::IsDoorMissing(uint32) const { return false; } // 0x68F204
 bool CVehicle::IsOpenTopCar() const { return false; }        // 0x68A794
 void CVehicle::RemoveRefsToVehicle(CEntity*) {}              // 0x68F20C
@@ -674,16 +674,16 @@ void CVehicle::Fix() {}                                      // 0x68F22C
 void CVehicle::SetupDamageAfterLoad() {}                     // 0x68F230
 void CVehicle::DoBurstAndSoftGroundRatios() {}               // 0x68F234
 void CVehicle::PlayCarHorn() {}                              // 0x68F258
-int32 CVehicle::GetNumContactWheels() { return 0; }          // 0x68F25C
+int32 CVehicle::GetNumContactWheels() { return 4; }          // 0x68F25C
 void CVehicle::VehicleDamage(float, uint16, CEntity*, CVector*,
                              CVector*, eWeaponType) {}       // 0x68F264
 bool CVehicle::SetTowLink(CVehicle*, bool) { return false; } // 0x68A7C8
 bool CVehicle::BreakTowLink() { return false; }              // 0x68A7D0
-float CVehicle::FindWheelWidth(bool) { return 0.0f; }        // 0x6B1C78
-bool CVehicle::ShufflePassengersToMakeSpace() { return false; } // 0x6A9460
+float CVehicle::FindWheelWidth(bool) { return 0.25f; }        // 0x6B1C78
+bool CVehicle::ShufflePassengersToMakeSpace() { return true; } // 0x6A9460
 void CVehicle::DoReverseLightEffect(int32, CMatrix&, uint8,
                                     uint8, uint32, uint8) {} // 0x6B50A0
-float CVehicle::GetNewSteeringAmt() { return fSteer; }       // 0x6B5E30
+float CVehicle::GetNewSteeringAmt() { return 0.0f; }       // 0x6B5E30
 
 // ---- render/lighting externals ----
 class CCustomBuildingDNPipeline {
@@ -3682,7 +3682,7 @@ void CVehicle::AddExhaustParticles() {
 
 // 0x6AEF7C
 bool CVehicle::GetHasDualExhausts() {
-    return At<uint8>(pHandling, 0xC8) != 0;
+    return (At<uint8>(pHandling, 0xCD) >> 5) & 1; // TERAMATI disasm: ldrb [pHandling,#0xCD], ubfx #5,#1
 }
 
 // 0x6AEF8C (logic level)

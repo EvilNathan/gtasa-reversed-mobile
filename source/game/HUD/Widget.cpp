@@ -622,11 +622,13 @@ bool CWidget::IsInsideRect(CVector2D coords, CRect rect) {
 }
 
 // 0x3734D4. Radius from the rect width only (quirk kept).
+// fcmp/cset lt in the original: equality is false but a NaN
+// distance/radius yields true (TERAMATI), hence the negated >=.
 bool CWidget::IsInsideCircle(CVector2D coords, CRect rect) {
     float dx = coords.x - (rect.left + rect.right) * 0.5f;
     float dy = coords.y - (rect.top + rect.bottom) * 0.5f;
-    return std::sqrt(dx * dx + dy * dy) <
-           std::fabs(rect.right - rect.left) * 0.5f;
+    return !(std::sqrt(dx * dx + dy * dy) >=
+             std::fabs(rect.right - rect.left) * 0.5f);
 }
 
 // 0x37350C

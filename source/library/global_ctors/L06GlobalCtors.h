@@ -176,13 +176,13 @@ extern CMatrixStorage MarketingCamBaseRotation
     asm("MarketingCamBaseRotation");
 
 // ---- the 8 global constructors --------------------------------------
-void GlobalSubI_specialfx_cpp();      // _GLOBAL__sub_I_specialfx.cpp
-void GlobalSubI_weather_cpp();        // _GLOBAL__sub_I_weather.cpp
-void GlobalSubI_MemoryMgr_cpp();      // _GLOBAL__sub_I_MemoryMgr.cpp
-void GlobalSubI_ProjectileInfo_cpp(); // _GLOBAL__sub_I_ProjectileInfo.cpp
-void GlobalSubI_Weapon_cpp();         // _GLOBAL__sub_I_Weapon.cpp
-void GlobalSubI_WeaponEffects_cpp();  // _GLOBAL__sub_I_WeaponEffects.cpp
-void GlobalSubI_WeaponInfo_cpp();     // _GLOBAL__sub_I_WeaponInfo.cpp
-void GlobalSubI_osw_cpp();            // _GLOBAL__sub_I_osw.cpp
+void GlobalSubI_specialfx_cpp() asm("_GLOBAL__sub_I_specialfx.cpp");      // _GLOBAL__sub_I_specialfx.cpp
+void GlobalSubI_weather_cpp() asm("_GLOBAL__sub_I_weather.cpp");        // _GLOBAL__sub_I_weather.cpp
+void GlobalSubI_MemoryMgr_cpp() asm("_GLOBAL__sub_I_MemoryMgr.cpp");      // _GLOBAL__sub_I_MemoryMgr.cpp
+void GlobalSubI_ProjectileInfo_cpp() asm("_GLOBAL__sub_I_ProjectileInfo.cpp"); // _GLOBAL__sub_I_ProjectileInfo.cpp
+void GlobalSubI_Weapon_cpp() asm("_GLOBAL__sub_I_Weapon.cpp");         // _GLOBAL__sub_I_Weapon.cpp
+void GlobalSubI_WeaponEffects_cpp() asm("_GLOBAL__sub_I_WeaponEffects.cpp");  // _GLOBAL__sub_I_WeaponEffects.cpp
+void GlobalSubI_WeaponInfo_cpp() asm("_GLOBAL__sub_I_WeaponInfo.cpp");     // _GLOBAL__sub_I_WeaponInfo.cpp
+void GlobalSubI_osw_cpp() asm("_GLOBAL__sub_I_osw.cpp");            // _GLOBAL__sub_I_osw.cpp
 
 } // namespace gtasa_lib_l06

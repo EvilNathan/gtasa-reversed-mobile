@@ -759,7 +759,7 @@ public:
     bool SetUpWheelColModel(CColModel* colModel) override; // 0x67DB78
     bool BurstTyre(uint8 tyre, bool a) override;        // 0x67DD98
     bool IsRoomForPedToLeaveCar(uint32 door,
-                                CVector* pos) override; // 0x67E570, false
+                                CVector* pos) override; // 0x67E570, true
     void SetupSuspensionLines() override;               // 0x66EE5C
     CVector AddMovingCollisionSpeed(CVector& speed) override; // 0x6707F4
     void Fix() override;                                // 0x67DF0C

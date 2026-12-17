@@ -1281,15 +1281,13 @@ void png_do_strip_channel(RowInfo* row_info, uint8_t* row, int at_start) {
     int sample_bytes = bit_depth / 8;
     int stride = channels * sample_bytes;
     int keep = (channels - 1) * sample_bytes;
-    // Literal source offsets: the 8-bit strip-last paths start one byte
-    // into the second pixel (src+3 / src+5). TERAMATI quirk.
+    // TERAMATI disasm (CSINC semantics): strip-last starts at the
+    // second pixel for both bit depths (src=row+stride, dst=row+keep);
+    // no +1 quirk on the 8-bit path.
     std::size_t src_off, dst_off;
     if (at_start) {
         src_off = sample_bytes;
         dst_off = 0;
-    } else if (bit_depth == 8) {
-        src_off = stride + 1;
-        dst_off = keep;
     } else {
         src_off = stride;
         dst_off = keep;

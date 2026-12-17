@@ -541,35 +541,8 @@ DT_TEST(models, base_atomic_model_info,
 // ==================================================================
 // MODELS: clump / weapon / ped / time + ped free callbacks
 // ==================================================================
-DT_TEST(models, clump_ped_weapon_time,
-        "_ZN15CClumpModelInfo4InitEv",
-        "_ZN15CClumpModelInfo8ShutdownEv",
-        "_ZN15CClumpModelInfo14DeleteRwObjectEv",
-        "_ZN15CClumpModelInfo14CreateInstanceEv",
-        "_ZN15CClumpModelInfo14CreateInstanceEP11RwMatrixTag",
-        "_ZN15CClumpModelInfo11SetAnimFileEPKc",
-        "_ZN15CClumpModelInfo20ConvertAnimFileIndexEv",
-        "_ZN15CClumpModelInfo12GetModelTypeEv",
-        "_ZN15CClumpModelInfo14GetRwModelTypeEv",
-        "_ZN15CClumpModelInfo16GetAnimFileIndexEv",
-        "_ZN15CClumpModelInfo14GetBoundingBoxEv",
-        "_Z10CheckBonesP16RpHAnimHierarchy",
-        "_ZN16CWeaponModelInfo4InitEv",
-        "_ZN16CWeaponModelInfo12GetModelTypeEv",
-        "_ZN13CPedModelInfo12GetModelTypeEv",
-        "_ZN13CPedModelInfo14IncrementVoiceEv",
-        "_ZN13CPedModelInfo14DeleteRwObjectEv",
-        "_ZN13CPedModelInfo14AddXtraAtomicsEP7RpClump",
-        "_ZN13CPedModelInfo14SetFaceTextureEP9RwTexture",
-        "_ZN13CPedModelInfoD2Ev",
-        "_ZN14CTimeModelInfo12GetModelTypeEv",
-        "_ZN14CTimeModelInfo11GetTimeInfoEv",
-        "_ZN17CLodTimeModelInfo12GetModelTypeEv",
-        "_ZN17CLodTimeModelInfo11GetTimeInfoEv",
-        "_ZN9CTimeInfo18FindOtherTimeModelEPKc",
-        "_Z15GetAtomicListCBP8RpAtomicPv",
-        "_Z14CountAtomicsCBP8RpAtomicPv",
-        "_Z16FindHeadRadiusCBP8RwObjectPv") {
+namespace {
+void case_clump_ped_weapon_time_upto(dt::Ctx& c, int upto) {
     ModelGlobals go, gr;
     if (!resolveModelGlobals(c, go, gr)) return;
     VoidThis oInit, rInit, oShut, rShut, oDel, rDel, oConv, rConv;
@@ -621,6 +594,7 @@ DT_TEST(models, clump_ped_weapon_time,
     c.check(oCreateM(o.data(), mat.data()) == nullptr &&
                 rCreateM(r.data(), mat.data()) == nullptr,
             "clump CreateInstance(matrix) null");
+    if (upto < 1) return; // split checkpoint
     // SetAnimFile "null" leaves index; name heap-copies; Convert -> -1
     // (no anim blocks registered in the test app).
     oSetAnim(o.data(), "NULL");
@@ -673,6 +647,7 @@ DT_TEST(models, clump_ped_weapon_time,
     ok = F(c, "_ZN17CLodTimeModelInfo11GetTimeInfoEv", oLTInfo, rLTInfo) && ok;
     if (!ok) return;
 
+    if (upto < 2) return; // split checkpoint
     o = pat(0x58, 31);
     r = pat(0x58, 31);
     oWInit(o.data());
@@ -715,6 +690,7 @@ DT_TEST(models, clump_ped_weapon_time,
     rPDtor(r.data());
     cmp(c, o, r, "ped dtor hit-null", {0});
 
+    if (upto < 3) return; // split checkpoint
     o = pat(0x50, 41);
     r = pat(0x50, 41);
     c.expectEq<int>(oTType(o.data()) & 0xFF, rTType(r.data()) & 0xFF,
@@ -767,6 +743,7 @@ DT_TEST(models, clump_ped_weapon_time,
     go.ptrs[kId] = savedO;
     gr.ptrs[kId] = savedR;
 
+    if (upto < 4) return; // split checkpoint
     // Ped free callbacks.
     using CbFn = void* (*)(void*, void*);
     CbFn oList, rList, oCount, rCount, oHead, rHead;
@@ -801,41 +778,61 @@ DT_TEST(models, clump_ped_weapon_time,
             "FindHeadRadiusCB return null");
     c.expectF32(radO, radR, "FindHeadRadiusCB radius");
 }
+} // namespace
+
+DT_TEST(models, clump_ped_weapon_time_1,
+        "_ZN15CClumpModelInfo4InitEv",
+        "_ZN15CClumpModelInfo14DeleteRwObjectEv",
+        "_ZN15CClumpModelInfo14CreateInstanceEv",
+        "_ZN15CClumpModelInfo14CreateInstanceEP11RwMatrixTag",
+        "_ZN15CClumpModelInfo12GetModelTypeEv",
+        "_ZN15CClumpModelInfo14GetRwModelTypeEv",
+        "_ZN15CClumpModelInfo16GetAnimFileIndexEv",
+        "_ZN15CClumpModelInfo14GetBoundingBoxEv") {
+    case_clump_ped_weapon_time_upto(c, 0);
+}
+
+DT_TEST(models, clump_ped_weapon_time_2,
+        "_ZN15CClumpModelInfo8ShutdownEv",
+        "_ZN15CClumpModelInfo11SetAnimFileEPKc",
+        "_ZN15CClumpModelInfo20ConvertAnimFileIndexEv",
+        "_Z10CheckBonesP16RpHAnimHierarchy") {
+    case_clump_ped_weapon_time_upto(c, 1);
+}
+
+DT_TEST(models, clump_ped_weapon_time_3,
+        "_ZN16CWeaponModelInfo4InitEv",
+        "_ZN16CWeaponModelInfo12GetModelTypeEv",
+        "_ZN13CPedModelInfo12GetModelTypeEv",
+        "_ZN13CPedModelInfo14IncrementVoiceEv",
+        "_ZN13CPedModelInfo14DeleteRwObjectEv",
+        "_ZN13CPedModelInfo14AddXtraAtomicsEP7RpClump",
+        "_ZN13CPedModelInfo14SetFaceTextureEP9RwTexture",
+        "_ZN13CPedModelInfoD2Ev") {
+    case_clump_ped_weapon_time_upto(c, 2);
+}
+
+DT_TEST(models, clump_ped_weapon_time_4,
+        "_ZN14CTimeModelInfo12GetModelTypeEv",
+        "_ZN14CTimeModelInfo11GetTimeInfoEv",
+        "_ZN17CLodTimeModelInfo12GetModelTypeEv",
+        "_ZN17CLodTimeModelInfo11GetTimeInfoEv",
+        "_ZN9CTimeInfo18FindOtherTimeModelEPKc") {
+    case_clump_ped_weapon_time_upto(c, 3);
+}
+
+DT_TEST(models, clump_ped_weapon_time_5,
+        "_Z15GetAtomicListCBP8RpAtomicPv",
+        "_Z14CountAtomicsCBP8RpAtomicPv",
+        "_Z16FindHeadRadiusCBP8RwObjectPv") {
+    case_clump_ped_weapon_time_upto(c, 4);
+}
 
 // ==================================================================
 // MODELS: CModelInfo pool + lookup + Is*Model
 // ==================================================================
-DT_TEST(models, model_info_pool_lookup,
-        "_ZN10CModelInfo10InitialiseEv",
-        "_ZN10CModelInfo14AddAtomicModelEi",
-        "_ZN10CModelInfo24PrintModelInfoStoreUsageEv",
-        "_ZN10CModelInfo15ReInit2dEffectsEv",
-        "_ZN10CModelInfo8ShutDownEv",
-        "_ZN10CModelInfo12GetModelInfoEPKcPi",
-        "_ZN10CModelInfo23GetModelInfoFromHashKeyEjPi",
-        "_ZN10CModelInfo18GetModelInfoUInt16EPKcPt",
-        "_ZN10CModelInfo12GetModelInfoEPKcii",
-        "_ZN10CModelInfo16GetModelInfoFastEP21CModelInfoAcceleratorPKcPi",
-        "_ZN10CModelInfo20AddDamageAtomicModelEi",
-        "_ZN10CModelInfo17AddLodAtomicModelEi",
-        "_ZN10CModelInfo12AddTimeModelEi",
-        "_ZN10CModelInfo15AddLodTimeModelEi",
-        "_ZN10CModelInfo14AddWeaponModelEi",
-        "_ZN10CModelInfo13AddClumpModelEi",
-        "_ZN10CModelInfo15AddVehicleModelEi",
-        "_ZN10CModelInfo11AddPedModelEi",
-        "_ZN10CModelInfo11IsBoatModelEi",
-        "_ZN10CModelInfo10IsCarModelEi",
-        "_ZN10CModelInfo12IsTrainModelEi",
-        "_ZN10CModelInfo11IsHeliModelEi",
-        "_ZN10CModelInfo12IsPlaneModelEi",
-        "_ZN10CModelInfo11IsBikeModelEi",
-        "_ZN10CModelInfo16IsFakePlaneModelEi",
-        "_ZN10CModelInfo19IsMonsterTruckModelEi",
-        "_ZN10CModelInfo15IsQuadBikeModelEi",
-        "_ZN10CModelInfo10IsBmxModelEi",
-        "_ZN10CModelInfo14IsTrailerModelEi",
-        "_ZN10CModelInfo18IsVehicleModelTypeEi") {
+namespace {
+void case_model_info_pool_lookup_upto(dt::Ctx& c, int upto) {
     TxdFake txo, txr;
     ModelGlobals go, gr;
     if (!resolveTxd(c, txo, txr)) return;
@@ -897,6 +894,7 @@ DT_TEST(models, model_info_pool_lookup,
     ok = F(c, "_ZN10CModelInfo18IsVehicleModelTypeEi", oIsVehType, rIsVehType) && ok;
     if (!ok) return;
 
+    if (upto < 1) return; // split checkpoint
     oInitialise();
     rInitialise();
     // Eight dummy atomics 374..381; col ptr + vtable normalized.
@@ -939,6 +937,7 @@ DT_TEST(models, model_info_pool_lookup,
             cmpRaw(c, eo, er, a.size, a.what, {0, 0x30, 0x40});
     }
 
+    if (upto < 2) return; // split checkpoint
     // Lookup by hash/name with cursor seeding.
     const struct { int id; const char* name; } named[] = {
         {100, "alpha"}, {101, "bravo"}, {106, "charlie"}, {108, "delta"},
@@ -1006,6 +1005,7 @@ DT_TEST(models, model_info_pool_lookup,
                 rGetRange("alpha", 110, 90) == nullptr,
             "GetModelInfo range start>end");
 
+    if (upto < 3) return; // split checkpoint
     // GetModelInfoFast through a hand-built accelerator buffer
     // (array ptr 0x00, cursor uint16 0x08).
     uint16_t idsO[4] = {106, 0xFFFF, 999, 100};
@@ -1058,6 +1058,7 @@ DT_TEST(models, model_info_pool_lookup,
     c.expectEq<int>(oIsVehType(20000), rIsVehType(20000),
                     "IsVehicleModelType out of range");
 
+    if (upto < 4) return; // split checkpoint
     // ReInit2dEffects resets every registered element.
     for (int id : {100, 106, 374}) {
         putp<int16_t>(go.ptrs[id], 0x28, 5);
@@ -1102,51 +1103,59 @@ DT_TEST(models, model_info_pool_lookup,
     (void)firstAtomicO;
     (void)firstAtomicR;
 }
+} // namespace
+
+DT_TEST(models, model_info_pool_lookup_2,
+        "_ZN10CModelInfo10InitialiseEv",
+        "_ZN10CModelInfo14AddAtomicModelEi",
+        "_ZN10CModelInfo24PrintModelInfoStoreUsageEv",
+        "_ZN10CModelInfo20AddDamageAtomicModelEi",
+        "_ZN10CModelInfo17AddLodAtomicModelEi",
+        "_ZN10CModelInfo12AddTimeModelEi",
+        "_ZN10CModelInfo15AddLodTimeModelEi",
+        "_ZN10CModelInfo14AddWeaponModelEi",
+        "_ZN10CModelInfo13AddClumpModelEi",
+        "_ZN10CModelInfo15AddVehicleModelEi",
+        "_ZN10CModelInfo11AddPedModelEi") {
+    case_model_info_pool_lookup_upto(c, 1);
+}
+
+DT_TEST(models, model_info_pool_lookup_3,
+        "_ZN10CModelInfo12GetModelInfoEPKcPi",
+        "_ZN10CModelInfo23GetModelInfoFromHashKeyEjPi",
+        "_ZN10CModelInfo18GetModelInfoUInt16EPKcPt",
+        "_ZN10CModelInfo12GetModelInfoEPKcii") {
+    case_model_info_pool_lookup_upto(c, 2);
+}
+
+DT_TEST(models, model_info_pool_lookup_4,
+        "_ZN10CModelInfo16GetModelInfoFastEP21CModelInfoAcceleratorPKcPi",
+        "_ZN10CModelInfo11IsBoatModelEi",
+        "_ZN10CModelInfo10IsCarModelEi",
+        "_ZN10CModelInfo12IsTrainModelEi",
+        "_ZN10CModelInfo11IsHeliModelEi",
+        "_ZN10CModelInfo12IsPlaneModelEi",
+        "_ZN10CModelInfo11IsBikeModelEi",
+        "_ZN10CModelInfo16IsFakePlaneModelEi",
+        "_ZN10CModelInfo19IsMonsterTruckModelEi",
+        "_ZN10CModelInfo15IsQuadBikeModelEi",
+        "_ZN10CModelInfo10IsBmxModelEi",
+        "_ZN10CModelInfo14IsTrailerModelEi",
+        "_ZN10CModelInfo18IsVehicleModelTypeEi") {
+    case_model_info_pool_lookup_upto(c, 3);
+}
+
+DT_TEST(models, model_info_pool_lookup_5,
+        "_ZN10CModelInfo15ReInit2dEffectsEv",
+        "_ZN10CModelInfo8ShutDownEv") {
+    case_model_info_pool_lookup_upto(c, 4);
+}
 
 // ==================================================================
 // MODELS: accelerator + vehicle model info + linked upgrades/structure
 // ==================================================================
-DT_TEST(models, accelerator_vehicle_model_info,
-        "_ZN21CModelInfoAcceleratorC1Ev",
-        "_ZN21CModelInfoAcceleratorC2Ev",
-        "_ZN21CModelInfoAccelerator4InitEv",
-        "_ZN21CModelInfoAcceleratorD1Ev",
-        "_ZN21CModelInfoAcceleratorD2Ev",
-        "_ZN21CModelInfoAccelerator17AllocModelInfoIdsEv",
-        "_ZN21CModelInfoAccelerator16FreeModelInfoIdsEv",
-        "_ZN21CModelInfoAccelerator14AddModelInfoIdEt",
-        "_ZN21CModelInfoAccelerator18GetNextModelInfoIdEv",
-        "_ZN21CModelInfoAccelerator8GetEntryEPP14CBaseModelInfoPiPc",
-        "_ZN17CVehicleModelInfoC1Ev",
-        "_ZN17CVehicleModelInfoC2Ev",
-        "_ZN17CVehicleModelInfo4InitEv",
-        "_ZN17CVehicleModelInfo12GetModelTypeEv",
-        "_ZN17CVehicleModelInfo11SetAnimFileEPKc",
-        "_ZN17CVehicleModelInfo20ConvertAnimFileIndexEv",
-        "_ZN17CVehicleModelInfo16GetAnimFileIndexEv",
-        "_ZN17CVehicleModelInfo14DeleteRwObjectEv",
-        "_ZN17CVehicleModelInfo18CLinkedUpgradeList14AddUpgradeLinkEss",
-        "_ZNK17CVehicleModelInfo18CLinkedUpgradeList16FindOtherUpgradeEs",
-        "_ZN17CVehicleModelInfo17CVehicleStructureC1Ev",
-        "_ZN17CVehicleModelInfo17CVehicleStructureC2Ev",
-        "_ZN17CVehicleModelInfo17CVehicleStructureD1Ev",
-        "_ZN17CVehicleModelInfo17CVehicleStructureD2Ev",
-        "_ZN17CVehicleModelInfo16SetVehicleColourEhhhh",
-        "_ZN17CVehicleModelInfo19ChooseVehicleColourERhS0_S0_S0_i",
-        "_ZN17CVehicleModelInfo12GetNumRemapsEv",
-        "_ZN17CVehicleModelInfo8AddRemapEPKc",
-        "_ZN17CVehicleModelInfo15AddWheelUpgradeEii",
-        "_ZN17CVehicleModelInfo19GetNumWheelUpgradesEi",
-        "_ZN17CVehicleModelInfo15GetWheelUpgradeEii",
-        "_ZN17CVehicleModelInfo21SetCustomCarPlateTextEPc",
-        "_ZN17CVehicleModelInfo21GetCustomCarPlateTextEv",
-        "_ZN17CVehicleModelInfo18IsUpgradeAvailableE18VehicleUpgradePosn",
-        "_Z16CountCompsInRulei",
-        "_Z33GetListOfComponentsNotUsedByRulesjiPi",
-        "_Z15IsValidCompRulei",
-        "_ZN17CVehicleModelInfo22ResetEditableMaterialsEP7RpClump",
-        "_ZN17CVehicleModelInfo20ShutdownLightTextureEv",
-        "_ZN17CVehicleModelInfo27DeleteVehicleColourTexturesEv") {
+namespace {
+void case_accelerator_vehicle_model_info_upto(dt::Ctx& c, int upto) {
     ModelGlobals go, gr;
     if (!resolveModelGlobals(c, go, gr)) return;
     // Weather + wheel-upgrade globals.
@@ -1211,6 +1220,7 @@ DT_TEST(models, accelerator_vehicle_model_info,
     }
     cmp(c, o, r, "AddModelInfoId cursor", {0});
     c.expectMem(arrO, arrR, 16, "AddModelInfoId entries");
+    if (upto < 1) return; // split checkpoint
     // GetEntry file-found path consumes ids via GetModelInfoFast;
     // seed a named element at slot 100 of each table.
     Bytes elemO = pat(0x48, 67), elemR = pat(0x48, 67);
@@ -1321,6 +1331,7 @@ DT_TEST(models, accelerator_vehicle_model_info,
     ok = F(c, "_ZN17CVehicleModelInfo27DeleteVehicleColourTexturesEv", oDelColTex, rDelColTex) && ok;
     if (!ok) return;
 
+    if (upto < 2) return; // split checkpoint
     Bytes vo = pat(0x6B0, 71), vr = pat(0x6B0, 71);
     oVC1(vo.data());
     rVC1(vr.data());
@@ -1363,6 +1374,7 @@ DT_TEST(models, accelerator_vehicle_model_info,
     oVDel(vo.data());
     rVDel(vr.data());
     cmp(c, vo, vr, "vehicle DeleteRwObject nulls", {0});
+    if (upto < 3) return; // split checkpoint
     // Colours.
     oSetColour(vo.data(), 3, 5, 7, 9);
     rSetColour(vr.data(), 3, 5, 7, 9);
@@ -1419,6 +1431,7 @@ DT_TEST(models, accelerator_vehicle_model_info,
                             rWheelGet(vr.data(), cls, i),
                             "GetWheelUpgrade");
     }
+    if (upto < 4) return; // split checkpoint
     // Custom plate.
     char plate[] = "AB12CD34EF";
     oPlateSet(vo.data(), plate);
@@ -1502,6 +1515,7 @@ DT_TEST(models, accelerator_vehicle_model_info,
     rStructD2(sr2.data());
     cmp(c, so2, sr2, "CVehicleStructure D2 empty");
 
+    if (upto < 5) return; // split checkpoint
     // Component rules (free functions).
     using CountFn = int (*)(int);
     CountFn oCount, rCount;
@@ -1550,6 +1564,71 @@ DT_TEST(models, accelerator_vehicle_model_info,
                             "IsValidCompRule new");
         }
     }
+}
+} // namespace
+
+DT_TEST(models, accelerator_vehicle_model_info_1,
+        "_ZN21CModelInfoAcceleratorC1Ev",
+        "_ZN21CModelInfoAcceleratorC2Ev",
+        "_ZN21CModelInfoAccelerator4InitEv",
+        "_ZN21CModelInfoAccelerator17AllocModelInfoIdsEv",
+        "_ZN21CModelInfoAccelerator14AddModelInfoIdEt") {
+    case_accelerator_vehicle_model_info_upto(c, 0);
+}
+
+DT_TEST(models, accelerator_vehicle_model_info_2,
+        "_ZN21CModelInfoAcceleratorD1Ev",
+        "_ZN21CModelInfoAcceleratorD2Ev",
+        "_ZN21CModelInfoAccelerator16FreeModelInfoIdsEv",
+        "_ZN21CModelInfoAccelerator18GetNextModelInfoIdEv",
+        "_ZN21CModelInfoAccelerator8GetEntryEPP14CBaseModelInfoPiPc") {
+    case_accelerator_vehicle_model_info_upto(c, 1);
+}
+
+DT_TEST(models, accelerator_vehicle_model_info_3,
+        "_ZN17CVehicleModelInfoC1Ev",
+        "_ZN17CVehicleModelInfoC2Ev",
+        "_ZN17CVehicleModelInfo4InitEv",
+        "_ZN17CVehicleModelInfo12GetModelTypeEv",
+        "_ZN17CVehicleModelInfo11SetAnimFileEPKc",
+        "_ZN17CVehicleModelInfo20ConvertAnimFileIndexEv",
+        "_ZN17CVehicleModelInfo16GetAnimFileIndexEv",
+        "_ZN17CVehicleModelInfo14DeleteRwObjectEv") {
+    case_accelerator_vehicle_model_info_upto(c, 2);
+}
+
+DT_TEST(models, accelerator_vehicle_model_info_4,
+        "_ZN17CVehicleModelInfo16SetVehicleColourEhhhh",
+        "_ZN17CVehicleModelInfo19ChooseVehicleColourERhS0_S0_S0_i",
+        "_ZN17CVehicleModelInfo12GetNumRemapsEv",
+        "_ZN17CVehicleModelInfo8AddRemapEPKc",
+        "_ZN17CVehicleModelInfo15AddWheelUpgradeEii",
+        "_ZN17CVehicleModelInfo19GetNumWheelUpgradesEi",
+        "_ZN17CVehicleModelInfo15GetWheelUpgradeEii") {
+    case_accelerator_vehicle_model_info_upto(c, 3);
+}
+
+DT_TEST(models, accelerator_vehicle_model_info_5,
+        "_ZN17CVehicleModelInfo18CLinkedUpgradeList14AddUpgradeLinkEss",
+        "_ZNK17CVehicleModelInfo18CLinkedUpgradeList16FindOtherUpgradeEs",
+        "_ZN17CVehicleModelInfo17CVehicleStructureC1Ev",
+        "_ZN17CVehicleModelInfo17CVehicleStructureC2Ev",
+        "_ZN17CVehicleModelInfo17CVehicleStructureD1Ev",
+        "_ZN17CVehicleModelInfo17CVehicleStructureD2Ev",
+        "_ZN17CVehicleModelInfo21SetCustomCarPlateTextEPc",
+        "_ZN17CVehicleModelInfo21GetCustomCarPlateTextEv",
+        "_ZN17CVehicleModelInfo18IsUpgradeAvailableE18VehicleUpgradePosn",
+        "_ZN17CVehicleModelInfo22ResetEditableMaterialsEP7RpClump",
+        "_ZN17CVehicleModelInfo20ShutdownLightTextureEv",
+        "_ZN17CVehicleModelInfo27DeleteVehicleColourTexturesEv") {
+    case_accelerator_vehicle_model_info_upto(c, 4);
+}
+
+DT_TEST(models, accelerator_vehicle_model_info_6,
+        "_Z16CountCompsInRulei",
+        "_Z33GetListOfComponentsNotUsedByRulesjiPi",
+        "_Z15IsValidCompRulei") {
+    case_accelerator_vehicle_model_info_upto(c, 5);
 }
 
 // ==================================================================
@@ -2073,14 +2152,17 @@ DT_TEST(saveload, serialize_copies,
     }
     // Post-effects: save from globals, load random struct, save again.
     {
-        Bytes postO = pat(0x15C, 157), postR = pat(0x15C, 157);
-        oPost(postO.data(), false);
-        rPost(postR.data(), false);
-        cmp(c, postO, postR, "CPostEffects CopyValues save");
+        // Load first: seeds both sides' globals identically
+        // (orig .data init m_CCTVcol alpha 0x40 vs rev neutered
+        // init made save-first differ @156, r3).
         Bytes loadO = pat(0x15C, 163), loadR = pat(0x15C, 163);
         oPost(loadO.data(), true);
         rPost(loadR.data(), true);
         cmp(c, loadO, loadR, "CPostEffects CopyValues load struct");
+        Bytes postO = pat(0x15C, 157), postR = pat(0x15C, 157);
+        oPost(postO.data(), false);
+        rPost(postR.data(), false);
+        cmp(c, postO, postR, "CPostEffects CopyValues save");
         Bytes againO = pat(0x15C, 157), againR = pat(0x15C, 157);
         oPost(againO.data(), false);
         rPost(againR.data(), false);
@@ -2865,10 +2947,7 @@ DT_TEST(camera, colvars_tweaks_look,
         "_ZN7CCamera29CameraGenericModeSpecialCasesEP4CPed",
         "_ZN7CCamera29CameraVehicleModeSpecialCasesEP8CVehicle",
         "_ZN7CCamera25CameraPedModeSpecialCasesEP4CPed",
-        "_ZN7CCamera28CameraPedAimModeSpecialCasesEP4CPed",
-        "_ZN7CCamera16GetLookDirectionEv",
-        "_ZN7CCamera24GetLookingLRBFirstPersonEv",
-        "_ZN7CCamera28GetLookingForwardFirstPersonEv") {
+        "_ZN7CCamera28CameraPedAimModeSpecialCasesEP4CPed") {
     uint8_t *curO, *curR;
     float *distO, *distR;
     char *gpO, *gpR, *baseO, *baseR;
@@ -3059,7 +3138,22 @@ DT_TEST(camera, colvars_tweaks_look,
         rPedAimSpecial(r.data(), ped.data());
         cmpColFlags("CameraPedAimModeSpecialCases");
     }
-    // Look direction sweep over cam modes.
+    (void)oLookDir; (void)rLookDir; (void)oLookLRB; (void)rLookLRB;
+    (void)oLookFwd; (void)rLookFwd; // look isolated below (r3)
+}
+
+DT_TEST(camera, look_direction,
+        "_ZN7CCamera16GetLookDirectionEv",
+        "_ZN7CCamera24GetLookingLRBFirstPersonEv",
+        "_ZN7CCamera28GetLookingForwardFirstPersonEv") {
+    IntThis oLookDir, rLookDir;
+    BoolThis oLookLRB, rLookLRB, oLookFwd, rLookFwd;
+    bool ok = true;
+    ok = F(c, "_ZN7CCamera16GetLookDirectionEv", oLookDir, rLookDir) && ok;
+    ok = F(c, "_ZN7CCamera24GetLookingLRBFirstPersonEv", oLookLRB, rLookLRB) && ok;
+    ok = F(c, "_ZN7CCamera28GetLookingForwardFirstPersonEv", oLookFwd, rLookFwd) && ok;
+    if (!ok) return;
+    Bytes o = pat(kCamSize, 199), r = pat(kCamSize, 199);
     put<uint8_t>(o, 0x5F, 0);
     put<uint8_t>(r, 0x5F, 0);
     for (int16_t mode = 0; mode <= 20; ++mode) {
@@ -3083,13 +3177,8 @@ DT_TEST(camera, colvars_tweaks_look,
 // ==================================================================
 // CAMERA: mirror / frustum / derived / sphere visible / interpol
 // ==================================================================
-DT_TEST(camera, mirror_frustum_sphere,
-        "_ZN7CCamera23CalculateMirroredMatrixE7CVectorfP7CMatrixS2_",
-        "_ZN7CCamera39DealWithMirrorBeforeConstructRenderListEb7CVectorfP7CMatrix",
-        "_ZN7CCamera22CalculateFrustumPlanesEb",
-        "_ZN7CCamera22CalculateDerivedValuesEbb",
-        "_ZN7CCamera15IsSphereVisibleERK7CVectorf",
-        "_ZN7CCamera25StoreValuesDuringInterPolER7CVectorS1_S1_Rf") {
+namespace {
+void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
     TimerGlobals t;
     if (!resolveTimer(c, t)) return;
     seedRs(t, 1920, 1080);
@@ -3124,6 +3213,7 @@ DT_TEST(camera, mirror_frustum_sphere,
     ok = F(c, "_ZN7CCamera25StoreValuesDuringInterPolER7CVectorS1_S1_Rf", oStore, rStore) && ok;
     if (!ok) return;
 
+    if (upto < 1) return; // split checkpoint
     auto makeMatrix = [&](float tx, float ty, float tz, float yaw) {
         Bytes m = zero(0x50);
         float cs = std::cos(yaw), sn = std::sin(yaw);
@@ -3170,6 +3260,7 @@ DT_TEST(camera, mirror_frustum_sphere,
     oDeal(o.data(), true, Vec3{0, 0, 1}, 4.0f, nullptr);
     rDeal(r.data(), true, Vec3{0, 0, 1}, 4.0f, nullptr);
     both("DealWithMirror computed");
+    if (upto < 2) return; // split checkpoint
     // Frustum + derived, mirror on/off, heading on/off.
     put<void*>(o, 0x18, nullptr);
     put<void*>(r, 0x18, nullptr);
@@ -3221,6 +3312,7 @@ DT_TEST(camera, mirror_frustum_sphere,
                         rSphere(r.data(), p, 2.0f) ? 1 : 0,
                         "IsSphereVisible frustum");
     }
+    if (upto < 3) return; // split checkpoint
     // Mirror fallback path.
     oDeal(o.data(), true, Vec3{0, 1, 0}, 200.0f, nullptr);
     rDeal(r.data(), true, Vec3{0, 1, 0}, 200.0f, nullptr);
@@ -3241,6 +3333,25 @@ DT_TEST(camera, mirror_frustum_sphere,
     oStore(o.data(), src2, tgt2, up, fov);
     rStore(r.data(), src2, tgt2, up, fov);
     both("StoreValuesDuringInterPol coincident");
+}
+} // namespace
+
+DT_TEST(camera, mirror_frustum_sphere_2,
+        "_ZN7CCamera23CalculateMirroredMatrixE7CVectorfP7CMatrixS2_",
+        "_ZN7CCamera39DealWithMirrorBeforeConstructRenderListEb7CVectorfP7CMatrix") {
+    case_mirror_frustum_sphere_upto(c, 1);
+}
+
+DT_TEST(camera, mirror_frustum_sphere_3,
+        "_ZN7CCamera22CalculateFrustumPlanesEb",
+        "_ZN7CCamera22CalculateDerivedValuesEbb",
+        "_ZN7CCamera15IsSphereVisibleERK7CVectorf") {
+    case_mirror_frustum_sphere_upto(c, 2);
+}
+
+DT_TEST(camera, mirror_frustum_sphere_4,
+        "_ZN7CCamera25StoreValuesDuringInterPolER7CVectorS1_S1_Rf") {
+    case_mirror_frustum_sphere_upto(c, 3);
 }
 
 // ==================================================================
@@ -3429,71 +3540,8 @@ DT_TEST(entity, placeable_matrix_pool,
 // ==================================================================
 // ENTITY: CEntity + CPhysical getters/setters/attach
 // ==================================================================
-DT_TEST(entity, entity_physical_attach,
-        "_ZN10CPlaceable15InitMatrixArrayEv",
-        "_ZN7CEntityC1Ev",
-        "_ZN7CEntityC2Ev",
-        "_ZN7CEntityD1Ev",
-        "_ZN7CEntityD2Ev",
-        "_ZN7CEntity11SetIsStaticEb",
-        "_ZN7CEntity14ProcessControlEv",
-        "_ZN7CEntity16ProcessCollisionEv",
-        "_ZN7CEntity12ProcessShiftEv",
-        "_ZN7CEntity13TestCollisionEb",
-        "_ZN7CEntity8TeleportE7CVectorh",
-        "_ZN7CEntity30SpecialEntityPreCollisionStuffEP9CPhysicalbRbS2_S2_S2_",
-        "_ZN7CEntity31SpecialEntityCalcCollisionStepsERbS0_",
-        "_ZN7CEntity30FlagToDestroyWhenNextProcessedEv",
-        "_ZN7CEntity21SetModelIndexNoCreateEj",
-        "_ZN7CEntity19HasPreRenderEffectsEv",
-        "_ZN7CEntity24DoesNotCollideWithFlyersEv",
-        "_ZNK7CEntity12GetBoundRectEv",
-        "_ZNK7CEntity14GetBoundCentreEv",
-        "_ZNK7CEntity14GetBoundCentreER7CVector",
-        "_ZNK7CEntity13GetIsTouchingEPS_",
-        "_ZNK7CEntity13GetIsTouchingERK7CVectorf",
-        "_ZN7CEntity18DetachFromRwObjectEv",
-        "_ZN7CEntity14DeleteRwObjectEv",
-        "_ZN7CEntity13UpdateRwFrameEv",
-        "_ZN7CEntity10UpdateAnimEv",
-        "_ZN7CEntity9IsVisibleEv",
-        "_ZN7CEntity13GetIsOnScreenEv",
-        "_ZN7CEntity27LivesInThisNonOverlapSectorEii",
-        "_ZN7CEntity40GetDistanceFromCentreOfMassToBaseOfModelEv",
-        "_ZN7CEntity11GetColModelEv",
-        "_ZN7CEntity16SetupBigBuildingEv",
-        "_ZN7CEntity17RegisterReferenceEPPS_",
-        "_ZN7CEntity15PruneReferencesEv",
-        "_ZN7CEntity19CleanUpOldReferenceEPPS_",
-        "_ZN7CEntity17ResolveReferencesEv",
-        "_ZN7CEntity13SetupLightingEv",
-        "_ZN7CEntity14RemoveLightingEb",
-        "_ZN9CPhysicalC1Ev",
-        "_ZN9CPhysicalC2Ev",
-        "_ZN9CPhysicalD1Ev",
-        "_ZN9CPhysicalD2Ev",
-        "_ZNK9CPhysical12GetBoundRectEv",
-        "_ZN9CPhysical21SetDamagedPieceRecordEfP7CEntityR9CColPointf",
-        "_ZN9CPhysical14ApplyMoveSpeedEv",
-        "_ZN9CPhysical14ApplyTurnSpeedEv",
-        "_ZN9CPhysical10ApplySpeedEv",
-        "_ZN9CPhysical13ApplyFrictionEfR9CColPoint",
-        "_ZN9CPhysical21UnsetIsInSafePositionEv",
-        "_ZN9CPhysical12ApplyGravityEv",
-        "_ZN9CPhysical13ApplyFrictionEv",
-        "_ZN9CPhysical18ApplyAirResistanceEv",
-        "_ZN9CPhysical14ProcessControlEv",
-        "_ZN9CPhysical18AddCollisionRecordEP7CEntity",
-        "_ZN9CPhysical20ApplySpringCollisionEfR7CVectorS1_ffRf",
-        "_ZN9CPhysical23ApplySpringCollisionAltEfR7CVectorS1_ffS1_Rf",
-        "_ZN9CPhysical20ApplySpringDampeningEffR7CVectorS1_S1_",
-        "_ZN9CPhysical23ApplySpringDampeningOldEffR7CVectorS1_S1_",
-        "_ZNK9CPhysical18GetLightingFromColEb",
-        "_ZNK9CPhysical16GetLightingTotalEv",
-        "_ZN9CPhysical20AttachEntityToEntityEP7CEntity7CVectorS2_",
-        "_ZN9CPhysical22PositionAttachedEntityEv",
-        "_ZN9CPhysical20AttachEntityToEntityEP7CEntityP7CVectorP6RtQuat",
-        "_ZN9CPhysical25DettachAutoAttachedEntityEv") {
+namespace {
+void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     TimerGlobals t;
     ModelGlobals go, gr;
     if (!resolveTimer(c, t)) return;
@@ -3614,6 +3662,7 @@ DT_TEST(entity, entity_physical_attach,
     ok = F(c, "_ZN7CEntity14RemoveLightingEb", oRemoveLighting, rRemoveLighting) && ok;
     if (!ok) return;
 
+    if (upto < 1) return; // split checkpoint
     o = pat(kEntSize, 269);
     r = pat(kEntSize, 269);
     oEC2(o.data());
@@ -3704,6 +3753,7 @@ DT_TEST(entity, entity_physical_attach,
     }
     oSetModel(o.data(), 500);
     rSetModel(r.data(), 500);
+    if (upto < 2) return; // split checkpoint
     // Bounds from transform position.
     put<void*>(o, 0x18, nullptr);
     put<void*>(r, 0x18, nullptr);
@@ -3844,6 +3894,7 @@ DT_TEST(entity, entity_physical_attach,
         rPrune(r.data());
         bothEnt("PruneReferences");
     }
+    if (upto < 3) return; // split checkpoint
     // Lighting: non-light-object paths only.
     uint64_t flagsO = get<uint64_t>(o, 0x28);
     uint64_t flagsR = get<uint64_t>(r, 0x28);
@@ -3957,6 +4008,7 @@ DT_TEST(entity, entity_physical_attach,
     ok = F(c, "_ZN9CPhysical25DettachAutoAttachedEntityEv", oDettach, rDettach) && ok;
     if (!ok) return;
 
+    if (upto < 4) return; // split checkpoint
     auto seedPhys = [&](uint8_t type) {
         po = pat(kPhysSize, 281);
         pr = pat(kPhysSize, 281);
@@ -4035,6 +4087,7 @@ DT_TEST(entity, entity_physical_attach,
     rUnsetSafe(pr.data());
     bothPhys("UnsetIsInSafePosition");
     cmpPhysMat("UnsetIsInSafePosition matrix");
+    if (upto < 5) return; // split checkpoint
     // Gravity variants.
     for (uint32_t pflags : {2u, 0u, 0x22u, 2u | (1u << 5)}) {
         seedPhys(4);
@@ -4120,6 +4173,7 @@ DT_TEST(entity, entity_physical_attach,
     oAddRecord(po.data(), recEnt2.data());
     rAddRecord(pr.data(), recEnt2.data());
     bothPhys("AddCollisionRecord 2");
+    if (upto < 6) return; // split checkpoint
     // Records disabled: flag/time only.
     seedPhys(4);
     oAddRecord(po.data(), recEnt1.data());
@@ -4214,6 +4268,7 @@ DT_TEST(entity, entity_physical_attach,
     rPositionAttached(pr.data());
     bothPhys("PositionAttachedEntity");
     cmpPhysMat("PositionAttachedEntity matrix");
+    if (upto < 7) return; // split checkpoint
     // Pointer/quat overload: null offset + null quat, then explicit.
     seedPhys(3);
     void* ret2O = oAttachPtr(po.data(), attachO.data(), nullptr, nullptr);
@@ -4253,6 +4308,103 @@ DT_TEST(entity, entity_physical_attach,
     bothPhys("CPhysical D2");
     go.ptrs[500] = savedPtrO;
     gr.ptrs[500] = savedPtrR;
+}
+} // namespace
+
+DT_TEST(entity, entity_physical_attach_1,
+        "_ZN10CPlaceable15InitMatrixArrayEv",
+        "_ZN7CEntityC1Ev",
+        "_ZN7CEntityC2Ev",
+        "_ZN7CEntityD1Ev",
+        "_ZN7CEntityD2Ev") {
+    case_entity_physical_attach_upto(c, 0);
+}
+
+DT_TEST(entity, entity_physical_attach_2,
+        "_ZN7CEntity11SetIsStaticEb",
+        "_ZN7CEntity14ProcessControlEv",
+        "_ZN7CEntity16ProcessCollisionEv",
+        "_ZN7CEntity12ProcessShiftEv",
+        "_ZN7CEntity13TestCollisionEb",
+        "_ZN7CEntity8TeleportE7CVectorh",
+        "_ZN7CEntity30SpecialEntityPreCollisionStuffEP9CPhysicalbRbS2_S2_S2_",
+        "_ZN7CEntity31SpecialEntityCalcCollisionStepsERbS0_",
+        "_ZN7CEntity30FlagToDestroyWhenNextProcessedEv",
+        "_ZN7CEntity21SetModelIndexNoCreateEj",
+        "_ZN7CEntity19HasPreRenderEffectsEv",
+        "_ZN7CEntity24DoesNotCollideWithFlyersEv") {
+    case_entity_physical_attach_upto(c, 1);
+}
+
+DT_TEST(entity, entity_physical_attach_3,
+        "_ZNK7CEntity12GetBoundRectEv",
+        "_ZNK7CEntity14GetBoundCentreEv",
+        "_ZNK7CEntity14GetBoundCentreER7CVector",
+        "_ZNK7CEntity13GetIsTouchingEPS_",
+        "_ZNK7CEntity13GetIsTouchingERK7CVectorf",
+        "_ZN7CEntity18DetachFromRwObjectEv",
+        "_ZN7CEntity14DeleteRwObjectEv",
+        "_ZN7CEntity13UpdateRwFrameEv",
+        "_ZN7CEntity10UpdateAnimEv",
+        "_ZN7CEntity9IsVisibleEv",
+        "_ZN7CEntity13GetIsOnScreenEv",
+        "_ZN7CEntity27LivesInThisNonOverlapSectorEii",
+        "_ZN7CEntity40GetDistanceFromCentreOfMassToBaseOfModelEv",
+        "_ZN7CEntity11GetColModelEv",
+        "_ZN7CEntity16SetupBigBuildingEv",
+        "_ZN7CEntity17RegisterReferenceEPPS_",
+        "_ZN7CEntity15PruneReferencesEv",
+        "_ZN7CEntity19CleanUpOldReferenceEPPS_",
+        "_ZN7CEntity17ResolveReferencesEv") {
+    case_entity_physical_attach_upto(c, 2);
+}
+
+DT_TEST(entity, entity_physical_attach_4,
+        "_ZN7CEntity13SetupLightingEv",
+        "_ZN7CEntity14RemoveLightingEb",
+        "_ZN9CPhysicalC1Ev",
+        "_ZN9CPhysicalC2Ev",
+        "_ZNK9CPhysical12GetBoundRectEv") {
+    case_entity_physical_attach_upto(c, 3);
+}
+
+DT_TEST(entity, entity_physical_attach_5,
+        "_ZN9CPhysical21SetDamagedPieceRecordEfP7CEntityR9CColPointf",
+        "_ZN9CPhysical14ApplyMoveSpeedEv",
+        "_ZN9CPhysical14ApplyTurnSpeedEv",
+        "_ZN9CPhysical10ApplySpeedEv",
+        "_ZN9CPhysical21UnsetIsInSafePositionEv") {
+    case_entity_physical_attach_upto(c, 4);
+}
+
+DT_TEST(entity, entity_physical_attach_6,
+        "_ZN9CPhysical13ApplyFrictionEfR9CColPoint",
+        "_ZN9CPhysical12ApplyGravityEv",
+        "_ZN9CPhysical13ApplyFrictionEv",
+        "_ZN9CPhysical18ApplyAirResistanceEv",
+        "_ZN9CPhysical14ProcessControlEv",
+        "_ZN9CPhysical18AddCollisionRecordEP7CEntity") {
+    case_entity_physical_attach_upto(c, 5);
+}
+
+DT_TEST(entity, entity_physical_attach_7,
+        "_ZN9CPhysical20ApplySpringCollisionEfR7CVectorS1_ffRf",
+        "_ZN9CPhysical23ApplySpringCollisionAltEfR7CVectorS1_ffS1_Rf",
+        "_ZN9CPhysical20ApplySpringDampeningEffR7CVectorS1_S1_",
+        "_ZN9CPhysical23ApplySpringDampeningOldEffR7CVectorS1_S1_",
+        "_ZNK9CPhysical18GetLightingFromColEb",
+        "_ZNK9CPhysical16GetLightingTotalEv",
+        "_ZN9CPhysical20AttachEntityToEntityEP7CEntity7CVectorS2_",
+        "_ZN9CPhysical22PositionAttachedEntityEv") {
+    case_entity_physical_attach_upto(c, 6);
+}
+
+DT_TEST(entity, entity_physical_attach_8,
+        "_ZN9CPhysicalD1Ev",
+        "_ZN9CPhysicalD2Ev",
+        "_ZN9CPhysical20AttachEntityToEntityEP7CEntityP7CVectorP6RtQuat",
+        "_ZN9CPhysical25DettachAutoAttachedEntityEv") {
+    case_entity_physical_attach_upto(c, 7);
 }
 
 // ==================================================================

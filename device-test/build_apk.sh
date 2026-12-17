@@ -43,6 +43,13 @@ cp -f "$ROOT/build-android/libgtarev.a" "$BUILD/libgtarev_prefixed.a"
     | awk 'NF==3 && $3 ~ /@/ {print "--strip-symbol="$3}' > "$BUILD/strip.txt"
 "$TC/llvm-objcopy" --redefine-syms="$BUILD/redefine.txt" \
     $(cat "$BUILD/strip.txt") "$BUILD/libgtarev_prefixed.a"
+# Globalize local rev_* symbols (static/hidden in original too) so the
+# structural case can dlsym them; duplicate names stay local.
+"$TC/llvm-nm" --defined-only "$ROOT/build-android/libgtarev.a" \
+    | awk 'NF==3 && $2 ~ /^[tdb]$/ {print "rev_"$3}' | sort | uniq -u > "$BUILD/globalize.txt"
+"$TC/llvm-objcopy" --globalize-symbols="$BUILD/globalize.txt" \
+    "$BUILD/libgtarev_prefixed.a"
+echo "globalized $(wc -l < "$BUILD/globalize.txt") local symbols"
 echo "prefixed $(wc -l < "$BUILD/redefine.txt") defined symbols"
 
 # 3. generated includes (cases + ledger)

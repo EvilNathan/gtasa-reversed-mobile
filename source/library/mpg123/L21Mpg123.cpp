@@ -42,6 +42,12 @@ namespace {
 // Flag init global di 0x8B3E38 (TERAMATI adrp+ldrb).
 bool g_initialized = false;
 
+// Tabel diangkat keluar fungsi: static lokal di dalam fungsi membuat
+// bare-name alias generator ambigu (simbol tabel terdemangle memuat
+// nama fungsi), sehingga rev_mpg123_timeframe/enc_from_id3 tak dibuat.
+const int kTimeframeSpfTable[4] = {0, 384, 1152, 1152}; // 0x71A750
+const int kEncFromId3Table[4] = {2, 6, 7, 1};           // 0x71A760
+
 // freqs[9] di 0x71B3B8 (TERAMATI isi rodata).
 const long kFreqs[9] = {44100, 48000, 32000, 22050, 24000, 16000, 11025, 12000, 8000};
 // tabsel_123 di 0x71B238: [lsf][lay-1][bitrate_index] kbps (TERAMATI).
@@ -715,9 +721,7 @@ long mpg123_timeframe(Mpg123Handle *mh, double sec) {
     if (!mh) return -1;
     int ret = ensure_frame(mh);
     if (ret < 0) return ret;
-    // Tabel int di 0x71A750: {0,384,1152,1152} (TERAMATI).
-    static const int kSpf[4] = {0, 384, 1152, 1152};
-    double frame_time = static_cast<double>(kSpf[mh->lay]) /
+    double frame_time = static_cast<double>(kTimeframeSpfTable[mh->lay]) /
                         static_cast<double>(kFreqs[mh->sampling_frequency] << mh->lsf);
     return static_cast<long>(sec / frame_time);
 }
@@ -1041,9 +1045,7 @@ char *mpg123_icy2utf8(const char *icy_text) {
 }
 
 int mpg123_enc_from_id3(unsigned char id3_enc) {
-    // Tabel {2,6,7,1} di 0x71A760 (TERAMATI).
-    static const int kEnc[4] = {2, 6, 7, 1};
-    return id3_enc <= 3 ? kEnc[id3_enc] : 0;
+    return id3_enc <= 3 ? kEncFromId3Table[id3_enc] : 0;
 }
 
 namespace {

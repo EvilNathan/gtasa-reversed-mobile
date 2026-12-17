@@ -42,7 +42,8 @@
 //   matrix), Flat (RwMatrixUpdate): need live FX/world state.
 // - CWeapon::Fire*/Update/InitialiseWeapons etc.: entity/world/FX.
 //   StopWeaponEffect with a live FxSystem (Kill) likewise; only
-//   null-fx and teargas-no-kill paths are tested.
+//   null-fx and type-18-no-kill paths are tested (original exempts
+//   0x12 = molotov, not teargas 17; TERAMATI disasm).
 // - CProjectileInfo::IsProjectileInRange remove=true with an
 //   in-range projectile, RemoveAllProjectiles/RemoveProjectile:
 //   delete real CProjectile objects from the world/pool.
@@ -1308,6 +1309,66 @@ DT_TEST(hud2, fx_info_particle_getvalue_b,
     runFxInfo(c, oSelf, rSelf, 0, 0, 0xA4, "FxInfoSelfLit GetValue");
     runFxInfo(c, oBright, rBright, 5, 2, 0xA4, "FxInfoColourBright GetValue");
 }
+namespace {
+// FxInfoDir_c::GetValue -> RwV3dLength -> SqrtApprox derefs
+// RwEngineInstance + vector module globals unchecked; with no
+// engine opened both sides segfault (same trap as RtQuat in
+// test_animation.cpp). Fabricate one engine block per side and
+// run each side's own module-open functions on it.
+bool setupRwEngine(dt::Ctx& c) {
+    static bool done = false;
+    if (done) return true;
+    using OpenFn = void* (*)(void*, int32_t, int32_t);
+    using MemOpenFn = int32_t (*)(const void*);
+    void** oEng = static_cast<void**>(c.origFn("RwEngineInstance"));
+    void** rEng = static_cast<void**>(c.revFn("RwEngineInstance"));
+    OpenFn oErr, rErr, oVec, rVec, oMat, rMat;
+    MemOpenFn oMem, rMem;
+    void *oAlloc, *rAlloc, *oFree, *rFree;
+    if (!oEng || !rEng ||
+        !c.pair("_Z12_rwErrorOpenPvii", oErr, rErr) ||
+        !c.pair("_Z13_rwVectorOpenPvii", oVec, rVec) ||
+        !c.pair("_Z13_rwMatrixOpenPvii", oMat, rMat) ||
+        !c.pair("_Z13_rwMemoryOpenPK17RwMemoryFunctions", oMem, rMem) ||
+        !c.pair("_Z20_rwFreeListAllocRealP10RwFreeList", oAlloc, rAlloc) ||
+        !c.pair("_Z19_rwFreeListFreeRealP10RwFreeListPv", oFree, rFree))
+        return false;
+    alignas(16) static unsigned char oBlock[0x800];
+    alignas(16) static unsigned char rBlock[0x800];
+    struct Side {
+        unsigned char* block;
+        void** engine;
+        OpenFn err, vec, mat;
+        MemOpenFn mem;
+        void* alloc;
+        void* freeFn;
+    };
+    const Side sides[] = {
+        {oBlock, oEng, oErr, oVec, oMat, oMem, oAlloc, oFree},
+        {rBlock, rEng, rErr, rVec, rMat, rMem, rAlloc, rFree},
+    };
+    for (const Side& sd : sides) {
+        std::memset(sd.block, 0, 0x800);
+        put<void*>(sd.block, 0x248,
+                   reinterpret_cast<void*>(&std::malloc));
+        put<void*>(sd.block, 0x250,
+                   reinterpret_cast<void*>(&std::free));
+        put<void*>(sd.block, 0x258,
+                   reinterpret_cast<void*>(&std::realloc));
+        put<void*>(sd.block, 0x260,
+                   reinterpret_cast<void*>(&std::calloc));
+        put<void*>(sd.block, 0x268, sd.alloc);
+        put<void*>(sd.block, 0x270, sd.freeFn);
+        *sd.engine = sd.block;
+        sd.mem(nullptr);
+        sd.err(sd.block, 0x400, 0x8);
+        sd.vec(sd.block, 0x410, 0x30); // sqrt/invSqrt tables
+        sd.mat(sd.block, 0x440, 0x28);
+    }
+    done = true;
+    return true;
+}
+} // namespace
 DT_TEST(hud2, fx_info_particle_getvalue_c,
         "_ZN19FxInfoColourRange_c8GetValueEffffhPv",
         "_ZN13FxInfoSmoke_c8GetValueEffffhPv",
@@ -1320,6 +1381,7 @@ DT_TEST(hud2, fx_info_particle_getvalue_c,
     if (!c.pair("_ZN19FxInfoAnimTexture_c8GetValueEffffhPv", oAnim, rAnim)) return;
     runFxInfo(c, oRange, rRange, 7, 2, 0xA4, "FxInfoColourRange GetValue");
     runFxInfo(c, oSmoke, rSmoke, 8, 2, 0xA4, "FxInfoSmoke GetValue");
+    if (!setupRwEngine(c)) return; // FxInfoDir uses RwV3dLength
     runFxInfo(c, oDir, rDir, 3, 0, 0xA4, "FxInfoDir GetValue");
     runFxInfo(c, oAnim, rAnim, 1, 1, 0xA4, "FxInfoAnimTexture GetValue");
 }
@@ -1466,9 +1528,10 @@ DT_TEST(weapon2, weapon_stop_static,
     if (!pairData(c, "_ZN7CWeapon18m_nTakePhotoFramesE", oFrames, rFrames)) return;
     alignas(8) unsigned char wa[0x20], wb[0x20]; // CWeapon size
 
-    // StopWeaponEffect: null fx (any type) and teargas with fake fx
-    // (never killed). Live-fx kill path excluded (header note).
-    for (int type : {0, 16, 17, 22, 37, 46}) {
+    // StopWeaponEffect: null fx (any type) and type 18 with fake fx
+    // (never killed; original exempts 0x12, TERAMATI). Live-fx kill
+    // path excluded (header note).
+    for (int type : {0, 16, 17, 18, 22, 37, 46}) {
         fillPattern(wa, sizeof wa, 0x2222u);
         fillPattern(wb, sizeof wb, 0x2222u);
         put<int32_t>(wa, 0, type); put<int32_t>(wb, 0, type);
@@ -1479,11 +1542,11 @@ DT_TEST(weapon2, weapon_stop_static,
     {
         fillPattern(wa, sizeof wa, 0x3333u);
         fillPattern(wb, sizeof wb, 0x3333u);
-        put<int32_t>(wa, 0, 17); put<int32_t>(wb, 0, 17); // teargas
+        put<int32_t>(wa, 0, 18); put<int32_t>(wb, 0, 18); // exempt type
         void* fake = reinterpret_cast<void*>((uintptr_t)0xABCDE0);
         put<void*>(wa, 0x18, fake); put<void*>(wb, 0x18, fake);
         oStop(wa); rStop(wb);
-        c.expectMem(wa, wb, sizeof wa, "StopWeaponEffect teargas no-kill");
+        c.expectMem(wa, wb, sizeof wa, "StopWeaponEffect type18 no-kill");
     }
     // StaticUpdate photo-frame countdown on seeded statics.
     const struct { uint8_t take; int32_t frames; } photoEdge[] = {

@@ -427,6 +427,12 @@ DT_TEST(core, util_clock_state,
         // misses in the 2026-12-17 run hid the Normalise
         // hours >= 48 divergence behind 10 counted fails).
         ClockState so = snapClock(po), sr = snapClock(pr);
+        // Pad bytes @19/@23: return-by-value copy leaves them
+        // uninitialised (r3: 349 fails, first diff @19).
+        reinterpret_cast<unsigned char*>(&so)[19] = 0;
+        reinterpret_cast<unsigned char*>(&so)[23] = 0;
+        reinterpret_cast<unsigned char*>(&sr)[19] = 0;
+        reinterpret_cast<unsigned char*>(&sr)[23] = 0;
         if (std::memcmp(&so, &sr, sizeof so) != 0) {
             const auto* x = reinterpret_cast<const unsigned char*>(&so);
             const auto* y = reinterpret_cast<const unsigned char*>(&sr);

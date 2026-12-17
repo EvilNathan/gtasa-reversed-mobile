@@ -637,9 +637,11 @@ void CWeapon::Shutdown() {
     m_nAmmoTotal = 0;
 }
 
-// 0x707C18. Quirk: teargas (0x12) effect is never killed here.
+// 0x707C18. Quirk (TERAMATI disasm cmp #0x12): type 18's effect
+// is never killed here. 18 is WEAPONTYPE_MOLOTOV in the enum
+// (teargas is 17); the literal is kept to match the original.
 void CWeapon::StopWeaponEffect() {
-    if (m_pWeaponFxSys && m_eWeaponType != WEAPONTYPE_TEARGAS) {
+    if (m_pWeaponFxSys && m_eWeaponType != 18) {
         ext_FxKill(m_pWeaponFxSys);
         m_pWeaponFxSys = nullptr;
     }

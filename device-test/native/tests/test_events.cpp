@@ -954,7 +954,7 @@ void case_group(dt::Ctx& c) {
 
 
 // ---- case: CEventHandler (claimed subset) + CEventHandlerHistory ----
-void case_handler(dt::Ctx& c) {
+void case_handler_upto(dt::Ctx& c, int upto) {
     Dummies d; d.init();
     RefGuard rg; if (!rg.install(c)) return;
     TimerGuard tg;
@@ -1041,6 +1041,7 @@ void case_handler(dt::Ctx& c) {
         expectHist("RecordCurrentEvent replace");
         freeHist();
     }
+    if (upto < 1) return; // split checkpoint
     // StoreActiveEvent / TickStoredEvent / getters / clear temp/non-temp
     {
         VoidFn oStore, rStore;
@@ -1161,6 +1162,7 @@ void case_handler(dt::Ctx& c) {
                                 atc<void*>(hdb, off) != nullptr, m);
         }
     }
+    if (upto < 2) return; // split checkpoint
     // IsTemporaryEvent sweep
     {
         using Fn = bool (*)(const void*);
@@ -1288,6 +1290,7 @@ void case_handler(dt::Ctx& c) {
         zero(d.intel, sizeof d.intel);
         at<void*>(d.intel, 0x08) = g_task200;
     }
+    if (upto < 3) return; // split checkpoint
     // HandleEvents: empty group, then unknown-type fake event
     {
         using CtorFn = void (*)(void*, void*);
@@ -2477,7 +2480,7 @@ void runClone(dt::Ctx& c, const Row* rows, size_t n) {
                     at<void*>(xa, 0x18) = nullptr;
                     at<void*>(xb, 0x18) = nullptr;
                 }
-                expectObj(c, xa, xb, 0x58, row.mangled);
+                expectObj(c, xa, xb, row.size, row.mangled); // tail past size = pool pattern (r3)
             }
             pg.compare(c, row.mangled);
             if (ca) deleteFake(ca);
@@ -2528,7 +2531,7 @@ void runD0(dt::Ctx& c, const Row* rows, size_t n) {
             c.expectEq<int>(tdA, g_taskDeletes - td0, row.mangled);
             if (innerA) { at<void*>(sa, 0x18) = nullptr; at<void*>(sb, 0x18) = nullptr; }
             if (taskA) { at<void*>(sa, 0x18) = nullptr; at<void*>(sb, 0x18) = nullptr; }
-            expectObj(c, sa, sb, 0x58, row.mangled);
+            expectObj(c, sa, sb, row.size, row.mangled);
             pg.compare(c, row.mangled);
         }
     }
@@ -2766,40 +2769,46 @@ DT_TEST(events, events_group,
     "_ZNK11CEventGroup23GetHighestPriorityEventEv",
     "_ZNK11CEventGroup26HasScriptCommandOfTaskTypeEi") { case_group(c); }
 
-DT_TEST(events, events_handler_history,
-    "_ZN20CEventHandlerHistoryD1Ev",
-    "_ZN20CEventHandlerHistoryD2Ev",
-    "_ZN20CEventHandlerHistory5FlushEv",
-    "_ZN20CEventHandlerHistory14ClearAllEventsEv",
-    "_ZNK20CEventHandlerHistory19IsRespondingToEventEi",
-    "_ZN20CEventHandlerHistory16StoreActiveEventEv",
-    "_ZN20CEventHandlerHistory15TickStoredEventEP4CPed",
-    "_ZN20CEventHandlerHistory18RecordCurrentEventEP4CPedRK6CEvent",
-    "_ZN13CEventHandler16IsTemporaryEventERK6CEvent",
-    "_ZN20CEventHandlerHistory14ClearTempEventEv",
-    "_ZN20CEventHandlerHistory17ClearNonTempEventEv",
-    "_ZNK20CEventHandlerHistory23GetCurrentEventPriorityEv",
-    "_ZNK20CEventHandlerHistory15GetCurrentEventEv",
-    "_ZNK20CEventHandlerHistory20GetStoredActiveEventEv",
-    "_ZN20CEventHandlerHistory29TakesPriorityOverCurrentEventERK6CEvent",
-    "_ZN13CEventHandlerC1EP4CPed",
-    "_ZN13CEventHandlerC2EP4CPed",
-    "_ZN13CEventHandlerD1Ev",
-    "_ZN13CEventHandlerD2Ev",
-    "_ZNK13CEventHandler19GetCurrentEventTypeEv",
-    "_ZNK13CEventHandler20SetEventResponseTaskERK6CEvent",
-    "_ZN13CEventHandler12HandleEventsEv",
-    "_ZN13CEventHandler24ComputeEventResponseTaskEP6CEventP5CTask",
-    "_ZN13CEventHandler24ComputeEventResponseTaskERK4CPedRK6CEvent",
-    "_ZN13CEventHandler5FlushEv",
-    "_ZN13CEventHandler16FlushImmediatelyEv",
-    "_ZN13CEventHandler31ComputeVehicleHitAndRunResponseEP6CEventP5CTaskS3_",
-    "_ZN13CEventHandler39ComputeBuildingCollisionPassiveResponseEP6CEventP5CTaskS3_",
-    "_ZN13CEventHandler21IsKillTaskAppropriateEP4CPedS1_RK6CEvent",
-    "_ZN13CEventHandler34ComputePersonalityResponseToDamageEP12CEventDamageP7CEntity",
-    "_ZN13CEventHandler12RegisterKillEPK4CPedPK7CEntity11eWeaponTypeb",
-    "_ZN13CEventHandler18RecordPassiveEventERK6CEvent",
-    "_ZN13CEventHandler17RecordActiveEventERK6CEvent") { case_handler(c); }
+DT_TEST(events, events_handler_history_1,
+        "_ZN20CEventHandlerHistoryD1Ev",
+        "_ZN20CEventHandlerHistoryD2Ev",
+        "_ZN20CEventHandlerHistory5FlushEv",
+        "_ZN20CEventHandlerHistory14ClearAllEventsEv",
+        "_ZN20CEventHandlerHistory18RecordCurrentEventEP4CPedRK6CEvent") { case_handler_upto(c, 0); }
+
+DT_TEST(events, events_handler_history_2,
+        "_ZNK20CEventHandlerHistory19IsRespondingToEventEi",
+        "_ZN20CEventHandlerHistory16StoreActiveEventEv",
+        "_ZN20CEventHandlerHistory15TickStoredEventEP4CPed",
+        "_ZN20CEventHandlerHistory14ClearTempEventEv",
+        "_ZN20CEventHandlerHistory17ClearNonTempEventEv",
+        "_ZNK20CEventHandlerHistory23GetCurrentEventPriorityEv",
+        "_ZNK20CEventHandlerHistory15GetCurrentEventEv",
+        "_ZNK20CEventHandlerHistory20GetStoredActiveEventEv",
+        "_ZN20CEventHandlerHistory29TakesPriorityOverCurrentEventERK6CEvent",
+        "_ZN13CEventHandlerC1EP4CPed",
+        "_ZN13CEventHandlerC2EP4CPed",
+        "_ZN13CEventHandlerD1Ev",
+        "_ZN13CEventHandlerD2Ev",
+        "_ZNK13CEventHandler19GetCurrentEventTypeEv",
+        "_ZN13CEventHandler5FlushEv",
+        "_ZN13CEventHandler16FlushImmediatelyEv") { case_handler_upto(c, 1); }
+
+DT_TEST(events, events_handler_history_3,
+        "_ZN13CEventHandler16IsTemporaryEventERK6CEvent",
+        "_ZNK13CEventHandler20SetEventResponseTaskERK6CEvent",
+        "_ZN13CEventHandler24ComputeEventResponseTaskEP6CEventP5CTask",
+        "_ZN13CEventHandler24ComputeEventResponseTaskERK4CPedRK6CEvent",
+        "_ZN13CEventHandler31ComputeVehicleHitAndRunResponseEP6CEventP5CTaskS3_",
+        "_ZN13CEventHandler39ComputeBuildingCollisionPassiveResponseEP6CEventP5CTaskS3_",
+        "_ZN13CEventHandler18RecordPassiveEventERK6CEvent",
+        "_ZN13CEventHandler17RecordActiveEventERK6CEvent") { case_handler_upto(c, 2); }
+
+DT_TEST(events, events_handler_history_4,
+        "_ZN13CEventHandler12HandleEventsEv",
+        "_ZN13CEventHandler21IsKillTaskAppropriateEP4CPedS1_RK6CEvent",
+        "_ZN13CEventHandler34ComputePersonalityResponseToDamageEP12CEventDamageP7CEntity",
+        "_ZN13CEventHandler12RegisterKillEPK4CPedPK7CEntity11eWeaponTypeb") { case_handler_upto(c, 3); }
 
 DT_TEST(events, events_global_inform_queues,
     "_ZN17CEventGlobalGroupD1Ev",
@@ -3266,87 +3275,17 @@ DT_TEST(events, events_type_priority_lifetime_b,
   runTpl(c, kRows, sizeof kRows / sizeof kRows[0]);
 }
 
-DT_TEST(events, events_affects_ped_group,
-    "_ZNK30CEventLeaderEnteredCarAsDriver10AffectsPedEP4CPed",
-    "_ZNK13CEventGunShot10AffectsPedEP4CPed",
-    "_ZNK22CEventVehicleCollision10AffectsPedEP4CPed",
-    "_ZNK25CEventPedCollisionWithPed10AffectsPedEP4CPed",
-    "_ZNK21CEventObjectCollision10AffectsPedEP4CPed",
-    "_ZNK23CEventBuildingCollision10AffectsPedEP4CPed",
-    "_ZNK19CEventDraggedOutCar10AffectsPedEP4CPed",
-    "_ZNK19CEventDraggedOutCar15AffectsPedGroupEP9CPedGroup",
-    "_ZNK12CEventDamage10AffectsPedEP4CPed",
-    "_ZNK12CEventDamage15AffectsPedGroupEP9CPedGroup",
-    "_ZNK11CEventDeath10AffectsPedEP4CPed",
-    "_ZNK13CEventDeadPed10AffectsPedEP4CPed",
-    "_ZNK16CEventGroupEvent10AffectsPedEP4CPed",
-    "_ZNK16CEventGroupEvent15AffectsPedGroupEP9CPedGroup",
-    "_ZNK25CEventPotentialGetRunOver10AffectsPedEP4CPed",
-    "_ZNK30CEventPotentialWalkIntoVehicle10AffectsPedEP4CPed",
-    "_ZNK29CEventPotentialWalkIntoObject10AffectsPedEP4CPed",
-    "_ZNK26CEventPotentialWalkIntoPed10AffectsPedEP4CPed",
-    "_ZNK25CEventPedEnteredMyVehicle10AffectsPedEP4CPed",
-    "_ZNK13CEventRevived10AffectsPedEP4CPed",
-    "_ZNK17CEventChatPartner10AffectsPedEP4CPed",
-    "_ZNK13CEventSexyPed10AffectsPedEP4CPed",
-    "_ZNK17CEventSexyVehicle10AffectsPedEP4CPed",
-    "_ZNK16CEventPedToChase10AffectsPedEP4CPed",
-    "_ZNK15CEventPedToFlee10AffectsPedEP4CPed",
-    "_ZNK15CEventAttractor10AffectsPedEP4CPed",
-    "_ZNK20CEventVehicleToSteal10AffectsPedEP4CPed",
-    "_ZNK21CEventAcquaintancePed15AffectsPedGroupEP9CPedGroup",
-    "_ZNK21CEventAcquaintancePed10AffectsPedEP4CPed",
-    "_ZNK33CEventAcquaintancePedHateBadlyLit10AffectsPedEP4CPed",
-    "_ZNK13CEventSeenCop10AffectsPedEP4CPed",
-    "_ZNK19CEventVehicleThreat10AffectsPedEP4CPed",
-    "_ZNK18CEventKnockOffBike10AffectsPedEP4CPed",
-    "_ZNK16CEventGunAimedAt10AffectsPedEP4CPed",
-    "_ZNK19CEventScriptCommand10AffectsPedEP4CPed",
-    "_ZNK11CEventInAir10AffectsPedEP4CPed",
-    "_ZNK17CEventVehicleDied10AffectsPedEP4CPed",
-    "_ZNK15CEventHealthLow10AffectsPedEP4CPed",
-    "_ZNK21CEventHealthReallyLow10AffectsPedEP4CPed",
-    "_ZNK22CEventLowAngerAtPlayer10AffectsPedEP4CPed",
-    "_ZNK23CEventHighAngerAtPlayer10AffectsPedEP4CPed",
-    "_ZNK30CEventLeaderEnteredCarAsDriver15AffectsPedGroupEP9CPedGroup",
-    "_ZNK29CEventLeaderExitedCarAsDriver15AffectsPedGroupEP9CPedGroup",
-    "_ZNK35CEventLeaderQuitEnteringCarAsDriver15AffectsPedGroupEP9CPedGroup",
-    "_ZNK12CEventOnFire10AffectsPedEP4CPed",
-    "_ZNK19CEventVehicleOnFire10AffectsPedEP4CPed",
-    "_ZNK31CEventPotentialWalkIntoBuilding10AffectsPedEP4CPed",
-    "_ZNK22CEventHitByWaterCannon10AffectsPedEP4CPed",
-    "_ZNK13CEventInWater10AffectsPedEP4CPed",
-    "_ZNK16CEventStuckInAir10AffectsPedEP4CPed",
-    "_ZNK23CEventCopCarBeingStolen10AffectsPedEP4CPed",
-    "_ZNK19CEventVehicleDamage10AffectsPedEP4CPed",
-    "_ZNK25CEventGotKnockedOverByCar10AffectsPedEP4CPed",
-    "_ZNK19CEventCarUpsideDown10AffectsPedEP4CPed",
-    "_ZNK27CEventPotentialWalkIntoFire10AffectsPedEP4CPed",
-    "_ZNK16CEventFireNearby10AffectsPedEP4CPed",
-    "_ZNK22CEventGunShotWhizzedBy10AffectsPedEP4CPed",
-    "_ZNK16CEventSoundQuiet10AffectsPedEP4CPed",
-    "_ZNK15CEventSoundLoud10AffectsPedEP4CPed",
-    "_ZNK21CEventSeenPanickedPed10AffectsPedEP4CPed",
-    "_ZNK15CEventAreaCodes10AffectsPedEP4CPed",
-    "_ZNK21CEventLeaderEntryExit15AffectsPedGroupEP9CPedGroup",
-    "_ZNK26CEventPlayerCommandToGroup15AffectsPedGroupEP9CPedGroup",
-    "_ZNK32CEventPlayerCommandToGroupAttack15AffectsPedGroupEP9CPedGroup",
-    "_ZNK15CEventEscalator10AffectsPedEP4CPed",
-    "_ZNK12CEventDanger10AffectsPedEP4CPed",
-    "_ZNK12CEventDanger15AffectsPedGroupEP9CPedGroup",
-    "_ZNK6CEvent15AffectsPedGroupEP9CPedGroup",
-    "_ZNK26CEventPlayerCommandToGroup10AffectsPedEP4CPed",
-    "_ZNK6CEvent10AffectsPedEP4CPed",
-    "_ZNK22CEventVehicleHitAndRun10AffectsPedEP4CPed",
-    "_ZNK13CEventSpecial10AffectsPedEP4CPed",
-    "_ZNK29CEventLeaderExitedCarAsDriver10AffectsPedEP4CPed",
-    "_ZNK23CEventCreatePartnerTask10AffectsPedEP4CPed",
-    "_ZNK19CEventNewGangMember10AffectsPedEP4CPed",
-    "_ZNK25CEventDontJoinPlayerGroup10AffectsPedEP4CPed",
-    "_ZNK35CEventLeaderQuitEnteringCarAsDriver10AffectsPedEP4CPed",
-    "_ZNK19CEventLeanOnVehicle10AffectsPedEP4CPed",
-    "_ZNK16CEventPassObject10AffectsPedEP4CPed",
-    "_ZNK21CEventInteriorUseInfo10AffectsPedEP4CPed") {
+DT_TEST(events, events_affects_ped_group_1,
+        "_ZNK30CEventLeaderEnteredCarAsDriver10AffectsPedEP4CPed",
+        "_ZNK13CEventGunShot10AffectsPedEP4CPed",
+        "_ZNK22CEventVehicleCollision10AffectsPedEP4CPed",
+        "_ZNK25CEventPedCollisionWithPed10AffectsPedEP4CPed",
+        "_ZNK21CEventObjectCollision10AffectsPedEP4CPed",
+        "_ZNK23CEventBuildingCollision10AffectsPedEP4CPed",
+        "_ZNK19CEventDraggedOutCar10AffectsPedEP4CPed",
+        "_ZNK19CEventDraggedOutCar15AffectsPedGroupEP9CPedGroup",
+        "_ZNK12CEventDamage10AffectsPedEP4CPed",
+        "_ZNK12CEventDamage15AffectsPedGroupEP9CPedGroup") {
   static const Row kRows[] = {
     {"_ZNK30CEventLeaderEnteredCarAsDriver10AffectsPedEP4CPed", 32, 0},
     {"_ZNK13CEventGunShot10AffectsPedEP4CPed", 64, 0},
@@ -3357,7 +3296,22 @@ DT_TEST(events, events_affects_ped_group,
     {"_ZNK19CEventDraggedOutCar10AffectsPedEP4CPed", 48, 0},
     {"_ZNK19CEventDraggedOutCar15AffectsPedGroupEP9CPedGroup", 48, 1},
     {"_ZNK12CEventDamage10AffectsPedEP4CPed", 80, 0},
-    {"_ZNK12CEventDamage15AffectsPedGroupEP9CPedGroup", 80, 1},
+    {"_ZNK12CEventDamage15AffectsPedGroupEP9CPedGroup", 80, 1}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_2,
+        "_ZNK11CEventDeath10AffectsPedEP4CPed",
+        "_ZNK13CEventDeadPed10AffectsPedEP4CPed",
+        "_ZNK16CEventGroupEvent10AffectsPedEP4CPed",
+        "_ZNK16CEventGroupEvent15AffectsPedGroupEP9CPedGroup",
+        "_ZNK25CEventPotentialGetRunOver10AffectsPedEP4CPed",
+        "_ZNK30CEventPotentialWalkIntoVehicle10AffectsPedEP4CPed",
+        "_ZNK29CEventPotentialWalkIntoObject10AffectsPedEP4CPed",
+        "_ZNK26CEventPotentialWalkIntoPed10AffectsPedEP4CPed",
+        "_ZNK25CEventPedEnteredMyVehicle10AffectsPedEP4CPed",
+        "_ZNK13CEventRevived10AffectsPedEP4CPed") {
+  static const Row kRows[] = {
     {"_ZNK11CEventDeath10AffectsPedEP4CPed", 24, 0},
     {"_ZNK13CEventDeadPed10AffectsPedEP4CPed", 40, 0},
     {"_ZNK16CEventGroupEvent10AffectsPedEP4CPed", 32, 0},
@@ -3367,7 +3321,22 @@ DT_TEST(events, events_affects_ped_group,
     {"_ZNK29CEventPotentialWalkIntoObject10AffectsPedEP4CPed", 40, 0},
     {"_ZNK26CEventPotentialWalkIntoPed10AffectsPedEP4CPed", 48, 0},
     {"_ZNK25CEventPedEnteredMyVehicle10AffectsPedEP4CPed", 48, 0},
-    {"_ZNK13CEventRevived10AffectsPedEP4CPed", 16, 0},
+    {"_ZNK13CEventRevived10AffectsPedEP4CPed", 16, 0}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_3,
+        "_ZNK17CEventChatPartner10AffectsPedEP4CPed",
+        "_ZNK13CEventSexyPed10AffectsPedEP4CPed",
+        "_ZNK17CEventSexyVehicle10AffectsPedEP4CPed",
+        "_ZNK16CEventPedToChase10AffectsPedEP4CPed",
+        "_ZNK15CEventPedToFlee10AffectsPedEP4CPed",
+        "_ZNK15CEventAttractor10AffectsPedEP4CPed",
+        "_ZNK20CEventVehicleToSteal10AffectsPedEP4CPed",
+        "_ZNK21CEventAcquaintancePed15AffectsPedGroupEP9CPedGroup",
+        "_ZNK21CEventAcquaintancePed10AffectsPedEP4CPed",
+        "_ZNK33CEventAcquaintancePedHateBadlyLit10AffectsPedEP4CPed") {
+  static const Row kRows[] = {
     {"_ZNK17CEventChatPartner10AffectsPedEP4CPed", 24, 0},
     {"_ZNK13CEventSexyPed10AffectsPedEP4CPed", 32, 0},
     {"_ZNK17CEventSexyVehicle10AffectsPedEP4CPed", 24, 0},
@@ -3377,7 +3346,22 @@ DT_TEST(events, events_affects_ped_group,
     {"_ZNK20CEventVehicleToSteal10AffectsPedEP4CPed", 24, 0},
     {"_ZNK21CEventAcquaintancePed15AffectsPedGroupEP9CPedGroup", 32, 1},
     {"_ZNK21CEventAcquaintancePed10AffectsPedEP4CPed", 32, 0},
-    {"_ZNK33CEventAcquaintancePedHateBadlyLit10AffectsPedEP4CPed", 48, 0},
+    {"_ZNK33CEventAcquaintancePedHateBadlyLit10AffectsPedEP4CPed", 48, 0}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_4,
+        "_ZNK13CEventSeenCop10AffectsPedEP4CPed",
+        "_ZNK19CEventVehicleThreat10AffectsPedEP4CPed",
+        "_ZNK18CEventKnockOffBike10AffectsPedEP4CPed",
+        "_ZNK16CEventGunAimedAt10AffectsPedEP4CPed",
+        "_ZNK19CEventScriptCommand10AffectsPedEP4CPed",
+        "_ZNK11CEventInAir10AffectsPedEP4CPed",
+        "_ZNK17CEventVehicleDied10AffectsPedEP4CPed",
+        "_ZNK15CEventHealthLow10AffectsPedEP4CPed",
+        "_ZNK21CEventHealthReallyLow10AffectsPedEP4CPed",
+        "_ZNK22CEventLowAngerAtPlayer10AffectsPedEP4CPed") {
+  static const Row kRows[] = {
     {"_ZNK13CEventSeenCop10AffectsPedEP4CPed", 32, 0},
     {"_ZNK19CEventVehicleThreat10AffectsPedEP4CPed", 32, 0},
     {"_ZNK18CEventKnockOffBike10AffectsPedEP4CPed", 80, 0},
@@ -3387,7 +3371,22 @@ DT_TEST(events, events_affects_ped_group,
     {"_ZNK17CEventVehicleDied10AffectsPedEP4CPed", 32, 0},
     {"_ZNK15CEventHealthLow10AffectsPedEP4CPed", 24, 0},
     {"_ZNK21CEventHealthReallyLow10AffectsPedEP4CPed", 24, 0},
-    {"_ZNK22CEventLowAngerAtPlayer10AffectsPedEP4CPed", 24, 0},
+    {"_ZNK22CEventLowAngerAtPlayer10AffectsPedEP4CPed", 24, 0}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_5,
+        "_ZNK23CEventHighAngerAtPlayer10AffectsPedEP4CPed",
+        "_ZNK30CEventLeaderEnteredCarAsDriver15AffectsPedGroupEP9CPedGroup",
+        "_ZNK29CEventLeaderExitedCarAsDriver15AffectsPedGroupEP9CPedGroup",
+        "_ZNK35CEventLeaderQuitEnteringCarAsDriver15AffectsPedGroupEP9CPedGroup",
+        "_ZNK12CEventOnFire10AffectsPedEP4CPed",
+        "_ZNK19CEventVehicleOnFire10AffectsPedEP4CPed",
+        "_ZNK31CEventPotentialWalkIntoBuilding10AffectsPedEP4CPed",
+        "_ZNK22CEventHitByWaterCannon10AffectsPedEP4CPed",
+        "_ZNK13CEventInWater10AffectsPedEP4CPed",
+        "_ZNK16CEventStuckInAir10AffectsPedEP4CPed") {
+  static const Row kRows[] = {
     {"_ZNK23CEventHighAngerAtPlayer10AffectsPedEP4CPed", 24, 0},
     {"_ZNK30CEventLeaderEnteredCarAsDriver15AffectsPedGroupEP9CPedGroup", 32, 1},
     {"_ZNK29CEventLeaderExitedCarAsDriver15AffectsPedGroupEP9CPedGroup", 24, 1},
@@ -3397,7 +3396,22 @@ DT_TEST(events, events_affects_ped_group,
     {"_ZNK31CEventPotentialWalkIntoBuilding10AffectsPedEP4CPed", 64, 0},
     {"_ZNK22CEventHitByWaterCannon10AffectsPedEP4CPed", 40, 0},
     {"_ZNK13CEventInWater10AffectsPedEP4CPed", 24, 0},
-    {"_ZNK16CEventStuckInAir10AffectsPedEP4CPed", 24, 0},
+    {"_ZNK16CEventStuckInAir10AffectsPedEP4CPed", 24, 0}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_6,
+        "_ZNK23CEventCopCarBeingStolen10AffectsPedEP4CPed",
+        "_ZNK19CEventVehicleDamage10AffectsPedEP4CPed",
+        "_ZNK25CEventGotKnockedOverByCar10AffectsPedEP4CPed",
+        "_ZNK19CEventCarUpsideDown10AffectsPedEP4CPed",
+        "_ZNK27CEventPotentialWalkIntoFire10AffectsPedEP4CPed",
+        "_ZNK16CEventFireNearby10AffectsPedEP4CPed",
+        "_ZNK22CEventGunShotWhizzedBy10AffectsPedEP4CPed",
+        "_ZNK16CEventSoundQuiet10AffectsPedEP4CPed",
+        "_ZNK15CEventSoundLoud10AffectsPedEP4CPed",
+        "_ZNK21CEventSeenPanickedPed10AffectsPedEP4CPed") {
+  static const Row kRows[] = {
     {"_ZNK23CEventCopCarBeingStolen10AffectsPedEP4CPed", 32, 0},
     {"_ZNK19CEventVehicleDamage10AffectsPedEP4CPed", 48, 0},
     {"_ZNK25CEventGotKnockedOverByCar10AffectsPedEP4CPed", 32, 0},
@@ -3407,7 +3421,22 @@ DT_TEST(events, events_affects_ped_group,
     {"_ZNK22CEventGunShotWhizzedBy10AffectsPedEP4CPed", 64, 0},
     {"_ZNK16CEventSoundQuiet10AffectsPedEP4CPed", 56, 0},
     {"_ZNK15CEventSoundLoud10AffectsPedEP4CPed", 40, 0},
-    {"_ZNK21CEventSeenPanickedPed10AffectsPedEP4CPed", 32, 0},
+    {"_ZNK21CEventSeenPanickedPed10AffectsPedEP4CPed", 32, 0}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_7,
+        "_ZNK15CEventAreaCodes10AffectsPedEP4CPed",
+        "_ZNK21CEventLeaderEntryExit15AffectsPedGroupEP9CPedGroup",
+        "_ZNK26CEventPlayerCommandToGroup15AffectsPedGroupEP9CPedGroup",
+        "_ZNK32CEventPlayerCommandToGroupAttack15AffectsPedGroupEP9CPedGroup",
+        "_ZNK15CEventEscalator10AffectsPedEP4CPed",
+        "_ZNK12CEventDanger10AffectsPedEP4CPed",
+        "_ZNK12CEventDanger15AffectsPedGroupEP9CPedGroup",
+        "_ZNK6CEvent15AffectsPedGroupEP9CPedGroup",
+        "_ZNK26CEventPlayerCommandToGroup10AffectsPedEP4CPed",
+        "_ZNK6CEvent10AffectsPedEP4CPed") {
+  static const Row kRows[] = {
     {"_ZNK15CEventAreaCodes10AffectsPedEP4CPed", 24, 0},
     {"_ZNK21CEventLeaderEntryExit15AffectsPedGroupEP9CPedGroup", 24, 1},
     {"_ZNK26CEventPlayerCommandToGroup15AffectsPedGroupEP9CPedGroup", 32, 1},
@@ -3417,7 +3446,22 @@ DT_TEST(events, events_affects_ped_group,
     {"_ZNK12CEventDanger15AffectsPedGroupEP9CPedGroup", 40, 1},
     {"_ZNK6CEvent15AffectsPedGroupEP9CPedGroup", 16, 1},
     {"_ZNK26CEventPlayerCommandToGroup10AffectsPedEP4CPed", 32, 0},
-    {"_ZNK6CEvent10AffectsPedEP4CPed", 16, 0},
+    {"_ZNK6CEvent10AffectsPedEP4CPed", 16, 0}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_8,
+        "_ZNK22CEventVehicleHitAndRun10AffectsPedEP4CPed",
+        "_ZNK13CEventSpecial10AffectsPedEP4CPed",
+        "_ZNK29CEventLeaderExitedCarAsDriver10AffectsPedEP4CPed",
+        "_ZNK23CEventCreatePartnerTask10AffectsPedEP4CPed",
+        "_ZNK19CEventNewGangMember10AffectsPedEP4CPed",
+        "_ZNK25CEventDontJoinPlayerGroup10AffectsPedEP4CPed",
+        "_ZNK35CEventLeaderQuitEnteringCarAsDriver10AffectsPedEP4CPed",
+        "_ZNK19CEventLeanOnVehicle10AffectsPedEP4CPed",
+        "_ZNK16CEventPassObject10AffectsPedEP4CPed",
+        "_ZNK21CEventInteriorUseInfo10AffectsPedEP4CPed") {
+  static const Row kRows[] = {
     {"_ZNK22CEventVehicleHitAndRun10AffectsPedEP4CPed", 32, 0},
     {"_ZNK13CEventSpecial10AffectsPedEP4CPed", 24, 0},
     {"_ZNK29CEventLeaderExitedCarAsDriver10AffectsPedEP4CPed", 24, 0},
@@ -3431,111 +3475,17 @@ DT_TEST(events, events_affects_ped_group,
   runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
 }
 
-DT_TEST(events, events_misc_virtuals,
-    "_ZNK6CEvent15IsCriminalEventEv",
-    "_ZNK6CEvent19ReportCriminalEventEP4CPed",
-    "_ZNK21CEventAcquaintancePed15GetSourceEntityEv",
-    "_ZNK6CEvent18GetLocalSoundLevelEv",
-    "_ZNK6CEvent24DoInformVehicleOccupantsEP4CPed",
-    "_ZNK21CEventAcquaintancePed27CanBeInterruptedBySameEventEv",
-    "_ZNK6CEvent15GetSourceEntityEv",
-    "_ZNK30CEventLeaderEnteredCarAsDriver27CanBeInterruptedBySameEventEv",
-    "_ZNK6CEvent7IsValidEP4CPed",
-    "_ZNK13CEventGunShot17TakesPriorityOverERK6CEvent",
-    "_ZNK13CEventGunShot15IsCriminalEventEv",
-    "_ZNK13CEventGunShot19ReportCriminalEventEP4CPed",
-    "_ZNK22CEventVehicleCollision17TakesPriorityOverERK6CEvent",
-    "_ZNK25CEventPedCollisionWithPed17TakesPriorityOverERK6CEvent",
-    "_ZNK21CEventObjectCollision17IsHeadOnCollisionERK4CPed",
-    "_ZNK21CEventObjectCollision17TakesPriorityOverERK6CEvent",
-    "_ZNK23CEventBuildingCollision17TakesPriorityOverERK6CEvent",
-    "_ZN23CEventBuildingCollision24CanTreatBuildingAsObjectERK9CBuilding",
-    "_ZNK23CEventBuildingCollision17IsHeadOnCollisionERK4CPed",
-    "_ZN12CEventDamage4FromERKS_",
-    "_ZN12CEventDamageaSERKS_",
-    "_ZNK12CEventDamage15GetSourceEntityEv",
-    "_ZNK12CEventDamage15IsCriminalEventEv",
-    "_ZNK12CEventDamage19ReportCriminalEventEP4CPed",
-    "_ZNK12CEventDamage24DoInformVehicleOccupantsEP4CPed",
-    "_ZNK12CEventDamage17TakesPriorityOverERK6CEvent",
-    "_ZN12CEventDamage16IsSameEventForAIEPS_",
-    "_ZNK12CEventDamage13ProcessDamageEP4CPed",
-    "_ZNK12CEventDamage23ComputeBodyPartToRemoveERi",
-    "_ZNK12CEventDamage15ComputeHeadShotERb",
-    "_ZNK16CEventGroupEvent35BaseEventTakesPriorityOverBaseEventERKS_",
-    "_ZNK30CEventPotentialWalkIntoVehicle17TakesPriorityOverERK6CEvent",
-    "_ZNK29CEventPotentialWalkIntoObject17TakesPriorityOverERK6CEvent",
-    "_ZNK26CEventPotentialWalkIntoPed17TakesPriorityOverERK6CEvent",
-    "_ZN15CEventAttractor14IsEffectActiveEPK7CEntityPK9C2dEffect",
-    "_ZNK21CEventAcquaintancePed17TakesPriorityOverERK6CEvent",
-    "_ZN18CEventKnockOffBike4FromERKS_",
-    "_ZN18CEventKnockOffBikeaSERKS_",
-    "_ZNK18CEventKnockOffBike15IsCriminalEventEv",
-    "_ZNK18CEventKnockOffBike19ReportCriminalEventEP4CPed",
-    "_ZNK16CEventGunAimedAt17TakesPriorityOverERK6CEvent",
-    "_ZNK16CEventGunAimedAt15IsCriminalEventEv",
-    "_ZNK16CEventGunAimedAt19ReportCriminalEventEP4CPed",
-    "_ZNK19CEventScriptCommand15CloneScriptTaskEv",
-    "_ZNK19CEventScriptCommand7IsValidEP4CPed",
-    "_ZNK19CEventScriptCommand17TakesPriorityOverERK6CEvent",
-    "_ZNK30CEventLeaderEnteredCarAsDriver17TakesPriorityOverERK6CEvent",
-    "_ZNK29CEventLeaderExitedCarAsDriver17TakesPriorityOverERK6CEvent",
-    "_ZNK35CEventLeaderQuitEnteringCarAsDriver17TakesPriorityOverERK6CEvent",
-    "_ZNK13CEventInWater17TakesPriorityOverERK6CEvent",
-    "_ZNK16CEventStuckInAir17TakesPriorityOverERK6CEvent",
-    "_ZNK21CEventInteriorUseInfo7IsValidEP4CPed",
-    "_ZNK17CEventSignalAtPed7IsValidEP4CPed",
-    "_ZNK19CEventLeanOnVehicle7IsValidEP4CPed",
-    "_ZNK16CEventPassObject7IsValidEP4CPed",
-    "_ZNK19CEventVehicleDamage15GetSourceEntityEv",
-    "_ZNK19CEventVehicleDamage15IsCriminalEventEv",
-    "_ZNK19CEventVehicleDamage19ReportCriminalEventEP4CPed",
-    "_ZNK25CEventGotKnockedOverByCar15GetSourceEntityEv",
-    "_ZNK16CEventFireNearby17TakesPriorityOverERK6CEvent",
-    "_ZNK15CEventAreaCodes17TakesPriorityOverERK6CEvent",
-    "_ZNK21CEventLeaderEntryExit17TakesPriorityOverERK6CEvent",
-    "_ZNK26CEventPlayerCommandToGroup17TakesPriorityOverERK6CEvent",
-    "_ZNK15CEventEscalator17TakesPriorityOverERK6CEvent",
-    "_ZNK12CEventDanger15GetSourceEntityEv",
-    "_ZNK6CEvent17TakesPriorityOverERKS_",
-    "_ZNK6CEvent27CanBeInterruptedBySameEventEv",
-    "_ZNK6CEvent19HasEditableResponseEv",
-    "_ZNK23CEventBuildingCollision27CanBeInterruptedBySameEventEv",
-    "_ZNK21CEventLeaderEntryExit27CanBeInterruptedBySameEventEv",
-    "_ZNK26CEventPlayerCommandToGroup15GetSourceEntityEv",
-    "_ZNK13CEventGunShot15GetSourceEntityEv",
-    "_ZNK13CEventGunShot18GetLocalSoundLevelEv",
-    "_ZNK13CEventGunShot27CanBeInterruptedBySameEventEv",
-    "_ZNK19CEventDraggedOutCar15GetSourceEntityEv",
-    "_ZNK19CEventDraggedOutCar18GetLocalSoundLevelEv",
-    "_ZNK12CEventDamage18GetLocalSoundLevelEv",
-    "_ZNK12CEventDamage27CanBeInterruptedBySameEventEv",
-    "_ZNK13CEventDeadPed15GetSourceEntityEv",
-    "_ZNK13CEventDeadPed18GetLocalSoundLevelEv",
-    "_ZNK16CEventGroupEvent18GetLocalSoundLevelEv",
-    "_ZNK25CEventPotentialGetRunOver15GetSourceEntityEv",
-    "_ZNK25CEventPotentialGetRunOver18GetLocalSoundLevelEv",
-    "_ZNK26CEventPotentialWalkIntoPed15GetSourceEntityEv",
-    "_ZNK22CEventVehicleHitAndRun15IsCriminalEventEv",
-    "_ZNK22CEventVehicleHitAndRun19ReportCriminalEventEP4CPed",
-    "_ZNK22CEventVehicleHitAndRun18GetLocalSoundLevelEv",
-    "_ZNK25CEventPedEnteredMyVehicle15GetSourceEntityEv",
-    "_ZNK25CEventPedEnteredMyVehicle18GetLocalSoundLevelEv",
-    "_ZNK13CEventSexyPed15GetSourceEntityEv",
-    "_ZNK18CEventKnockOffBike18GetLocalSoundLevelEv",
-    "_ZNK16CEventGunAimedAt15GetSourceEntityEv",
-    "_ZNK19CEventVehicleOnFire18GetLocalSoundLevelEv",
-    "_ZNK22CEventHitByWaterCannon18GetLocalSoundLevelEv",
-    "_ZNK16CEventStuckInAir27CanBeInterruptedBySameEventEv",
-    "_ZNK19CEventVehicleDamage18GetLocalSoundLevelEv",
-    "_ZNK25CEventGotKnockedOverByCar18GetLocalSoundLevelEv",
-    "_ZNK22CEventGunShotWhizzedBy27CanBeInterruptedBySameEventEv",
-    "_ZNK21CEventSeenPanickedPed15GetSourceEntityEv",
-    "_ZNK16CEventSoundQuiet15GetSourceEntityEv",
-    "_ZNK16CEventSoundQuiet18GetLocalSoundLevelEv",
-    "_ZNK16CEventSoundQuiet27CanBeInterruptedBySameEventEv",
-    "_ZNK33CEventAcquaintancePedHateBadlyLit27CanBeInterruptedBySameEventEv",
-    "_ZNK12CEventOnFire18GetLocalSoundLevelEv") {
+DT_TEST(events, events_misc_virtuals_1,
+        "_ZNK6CEvent15IsCriminalEventEv",
+        "_ZNK6CEvent19ReportCriminalEventEP4CPed",
+        "_ZNK21CEventAcquaintancePed15GetSourceEntityEv",
+        "_ZNK6CEvent18GetLocalSoundLevelEv",
+        "_ZNK6CEvent24DoInformVehicleOccupantsEP4CPed",
+        "_ZNK21CEventAcquaintancePed27CanBeInterruptedBySameEventEv",
+        "_ZNK6CEvent15GetSourceEntityEv",
+        "_ZNK30CEventLeaderEnteredCarAsDriver27CanBeInterruptedBySameEventEv",
+        "_ZNK6CEvent7IsValidEP4CPed",
+        "_ZNK13CEventGunShot17TakesPriorityOverERK6CEvent") {
   static const Row kRows[] = {
     {"_ZNK6CEvent15IsCriminalEventEv", 16, 4},
     {"_ZNK6CEvent19ReportCriminalEventEP4CPed", 16, 5},
@@ -3546,7 +3496,22 @@ DT_TEST(events, events_misc_virtuals,
     {"_ZNK6CEvent15GetSourceEntityEv", 16, 1},
     {"_ZNK30CEventLeaderEnteredCarAsDriver27CanBeInterruptedBySameEventEv", 32, 3},
     {"_ZNK6CEvent7IsValidEP4CPed", 16, 6},
-    {"_ZNK13CEventGunShot17TakesPriorityOverERK6CEvent", 64, 0},
+    {"_ZNK13CEventGunShot17TakesPriorityOverERK6CEvent", 64, 0}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_2,
+        "_ZNK13CEventGunShot15IsCriminalEventEv",
+        "_ZNK13CEventGunShot19ReportCriminalEventEP4CPed",
+        "_ZNK22CEventVehicleCollision17TakesPriorityOverERK6CEvent",
+        "_ZNK25CEventPedCollisionWithPed17TakesPriorityOverERK6CEvent",
+        "_ZNK21CEventObjectCollision17IsHeadOnCollisionERK4CPed",
+        "_ZNK21CEventObjectCollision17TakesPriorityOverERK6CEvent",
+        "_ZNK23CEventBuildingCollision17TakesPriorityOverERK6CEvent",
+        "_ZN23CEventBuildingCollision24CanTreatBuildingAsObjectERK9CBuilding",
+        "_ZNK23CEventBuildingCollision17IsHeadOnCollisionERK4CPed",
+        "_ZN12CEventDamage4FromERKS_") {
+  static const Row kRows[] = {
     {"_ZNK13CEventGunShot15IsCriminalEventEv", 64, 4},
     {"_ZNK13CEventGunShot19ReportCriminalEventEP4CPed", 64, 5},
     {"_ZNK22CEventVehicleCollision17TakesPriorityOverERK6CEvent", 64, 0},
@@ -3556,7 +3521,22 @@ DT_TEST(events, events_misc_virtuals,
     {"_ZNK23CEventBuildingCollision17TakesPriorityOverERK6CEvent", 56, 0},
     {"_ZN23CEventBuildingCollision24CanTreatBuildingAsObjectERK9CBuilding", 56, 10},
     {"_ZNK23CEventBuildingCollision17IsHeadOnCollisionERK4CPed", 56, 9},
-    {"_ZN12CEventDamage4FromERKS_", 80, 16},
+    {"_ZN12CEventDamage4FromERKS_", 80, 16}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_3,
+        "_ZN12CEventDamageaSERKS_",
+        "_ZNK12CEventDamage15GetSourceEntityEv",
+        "_ZNK12CEventDamage15IsCriminalEventEv",
+        "_ZNK12CEventDamage19ReportCriminalEventEP4CPed",
+        "_ZNK12CEventDamage24DoInformVehicleOccupantsEP4CPed",
+        "_ZNK12CEventDamage17TakesPriorityOverERK6CEvent",
+        "_ZN12CEventDamage16IsSameEventForAIEPS_",
+        "_ZNK12CEventDamage13ProcessDamageEP4CPed",
+        "_ZNK12CEventDamage23ComputeBodyPartToRemoveERi",
+        "_ZNK12CEventDamage15ComputeHeadShotERb") {
+  static const Row kRows[] = {
     {"_ZN12CEventDamageaSERKS_", 80, 17},
     {"_ZNK12CEventDamage15GetSourceEntityEv", 80, 1},
     {"_ZNK12CEventDamage15IsCriminalEventEv", 80, 4},
@@ -3566,7 +3546,22 @@ DT_TEST(events, events_misc_virtuals,
     {"_ZN12CEventDamage16IsSameEventForAIEPS_", 80, 12},
     {"_ZNK12CEventDamage13ProcessDamageEP4CPed", 80, 13},
     {"_ZNK12CEventDamage23ComputeBodyPartToRemoveERi", 80, 14},
-    {"_ZNK12CEventDamage15ComputeHeadShotERb", 80, 15},
+    {"_ZNK12CEventDamage15ComputeHeadShotERb", 80, 15}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_4,
+        "_ZNK16CEventGroupEvent35BaseEventTakesPriorityOverBaseEventERKS_",
+        "_ZNK30CEventPotentialWalkIntoVehicle17TakesPriorityOverERK6CEvent",
+        "_ZNK29CEventPotentialWalkIntoObject17TakesPriorityOverERK6CEvent",
+        "_ZNK26CEventPotentialWalkIntoPed17TakesPriorityOverERK6CEvent",
+        "_ZN15CEventAttractor14IsEffectActiveEPK7CEntityPK9C2dEffect",
+        "_ZNK21CEventAcquaintancePed17TakesPriorityOverERK6CEvent",
+        "_ZN18CEventKnockOffBike4FromERKS_",
+        "_ZN18CEventKnockOffBikeaSERKS_",
+        "_ZNK18CEventKnockOffBike15IsCriminalEventEv",
+        "_ZNK18CEventKnockOffBike19ReportCriminalEventEP4CPed") {
+  static const Row kRows[] = {
     {"_ZNK16CEventGroupEvent35BaseEventTakesPriorityOverBaseEventERKS_", 32, 18},
     {"_ZNK30CEventPotentialWalkIntoVehicle17TakesPriorityOverERK6CEvent", 40, 0},
     {"_ZNK29CEventPotentialWalkIntoObject17TakesPriorityOverERK6CEvent", 40, 0},
@@ -3576,7 +3571,22 @@ DT_TEST(events, events_misc_virtuals,
     {"_ZN18CEventKnockOffBike4FromERKS_", 80, 16},
     {"_ZN18CEventKnockOffBikeaSERKS_", 80, 17},
     {"_ZNK18CEventKnockOffBike15IsCriminalEventEv", 80, 4},
-    {"_ZNK18CEventKnockOffBike19ReportCriminalEventEP4CPed", 80, 5},
+    {"_ZNK18CEventKnockOffBike19ReportCriminalEventEP4CPed", 80, 5}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_5,
+        "_ZNK16CEventGunAimedAt17TakesPriorityOverERK6CEvent",
+        "_ZNK16CEventGunAimedAt15IsCriminalEventEv",
+        "_ZNK16CEventGunAimedAt19ReportCriminalEventEP4CPed",
+        "_ZNK19CEventScriptCommand15CloneScriptTaskEv",
+        "_ZNK19CEventScriptCommand7IsValidEP4CPed",
+        "_ZNK19CEventScriptCommand17TakesPriorityOverERK6CEvent",
+        "_ZNK30CEventLeaderEnteredCarAsDriver17TakesPriorityOverERK6CEvent",
+        "_ZNK29CEventLeaderExitedCarAsDriver17TakesPriorityOverERK6CEvent",
+        "_ZNK35CEventLeaderQuitEnteringCarAsDriver17TakesPriorityOverERK6CEvent",
+        "_ZNK13CEventInWater17TakesPriorityOverERK6CEvent") {
+  static const Row kRows[] = {
     {"_ZNK16CEventGunAimedAt17TakesPriorityOverERK6CEvent", 32, 0},
     {"_ZNK16CEventGunAimedAt15IsCriminalEventEv", 32, 4},
     {"_ZNK16CEventGunAimedAt19ReportCriminalEventEP4CPed", 32, 5},
@@ -3586,7 +3596,22 @@ DT_TEST(events, events_misc_virtuals,
     {"_ZNK30CEventLeaderEnteredCarAsDriver17TakesPriorityOverERK6CEvent", 32, 0},
     {"_ZNK29CEventLeaderExitedCarAsDriver17TakesPriorityOverERK6CEvent", 24, 0},
     {"_ZNK35CEventLeaderQuitEnteringCarAsDriver17TakesPriorityOverERK6CEvent", 16, 0},
-    {"_ZNK13CEventInWater17TakesPriorityOverERK6CEvent", 24, 0},
+    {"_ZNK13CEventInWater17TakesPriorityOverERK6CEvent", 24, 0}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_6,
+        "_ZNK16CEventStuckInAir17TakesPriorityOverERK6CEvent",
+        "_ZNK21CEventInteriorUseInfo7IsValidEP4CPed",
+        "_ZNK17CEventSignalAtPed7IsValidEP4CPed",
+        "_ZNK19CEventLeanOnVehicle7IsValidEP4CPed",
+        "_ZNK16CEventPassObject7IsValidEP4CPed",
+        "_ZNK19CEventVehicleDamage15GetSourceEntityEv",
+        "_ZNK19CEventVehicleDamage15IsCriminalEventEv",
+        "_ZNK19CEventVehicleDamage19ReportCriminalEventEP4CPed",
+        "_ZNK25CEventGotKnockedOverByCar15GetSourceEntityEv",
+        "_ZNK16CEventFireNearby17TakesPriorityOverERK6CEvent") {
+  static const Row kRows[] = {
     {"_ZNK16CEventStuckInAir17TakesPriorityOverERK6CEvent", 24, 0},
     {"_ZNK21CEventInteriorUseInfo7IsValidEP4CPed", 40, 6},
     {"_ZNK17CEventSignalAtPed7IsValidEP4CPed", 32, 6},
@@ -3596,7 +3621,22 @@ DT_TEST(events, events_misc_virtuals,
     {"_ZNK19CEventVehicleDamage15IsCriminalEventEv", 48, 4},
     {"_ZNK19CEventVehicleDamage19ReportCriminalEventEP4CPed", 48, 5},
     {"_ZNK25CEventGotKnockedOverByCar15GetSourceEntityEv", 32, 1},
-    {"_ZNK16CEventFireNearby17TakesPriorityOverERK6CEvent", 32, 0},
+    {"_ZNK16CEventFireNearby17TakesPriorityOverERK6CEvent", 32, 0}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_7,
+        "_ZNK15CEventAreaCodes17TakesPriorityOverERK6CEvent",
+        "_ZNK21CEventLeaderEntryExit17TakesPriorityOverERK6CEvent",
+        "_ZNK26CEventPlayerCommandToGroup17TakesPriorityOverERK6CEvent",
+        "_ZNK15CEventEscalator17TakesPriorityOverERK6CEvent",
+        "_ZNK12CEventDanger15GetSourceEntityEv",
+        "_ZNK6CEvent17TakesPriorityOverERKS_",
+        "_ZNK6CEvent27CanBeInterruptedBySameEventEv",
+        "_ZNK6CEvent19HasEditableResponseEv",
+        "_ZNK23CEventBuildingCollision27CanBeInterruptedBySameEventEv",
+        "_ZNK21CEventLeaderEntryExit27CanBeInterruptedBySameEventEv") {
+  static const Row kRows[] = {
     {"_ZNK15CEventAreaCodes17TakesPriorityOverERK6CEvent", 24, 0},
     {"_ZNK21CEventLeaderEntryExit17TakesPriorityOverERK6CEvent", 24, 0},
     {"_ZNK26CEventPlayerCommandToGroup17TakesPriorityOverERK6CEvent", 32, 0},
@@ -3606,7 +3646,22 @@ DT_TEST(events, events_misc_virtuals,
     {"_ZNK6CEvent27CanBeInterruptedBySameEventEv", 16, 3},
     {"_ZNK6CEvent19HasEditableResponseEv", 16, 8},
     {"_ZNK23CEventBuildingCollision27CanBeInterruptedBySameEventEv", 56, 3},
-    {"_ZNK21CEventLeaderEntryExit27CanBeInterruptedBySameEventEv", 24, 3},
+    {"_ZNK21CEventLeaderEntryExit27CanBeInterruptedBySameEventEv", 24, 3}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_8,
+        "_ZNK26CEventPlayerCommandToGroup15GetSourceEntityEv",
+        "_ZNK13CEventGunShot15GetSourceEntityEv",
+        "_ZNK13CEventGunShot18GetLocalSoundLevelEv",
+        "_ZNK13CEventGunShot27CanBeInterruptedBySameEventEv",
+        "_ZNK19CEventDraggedOutCar15GetSourceEntityEv",
+        "_ZNK19CEventDraggedOutCar18GetLocalSoundLevelEv",
+        "_ZNK12CEventDamage18GetLocalSoundLevelEv",
+        "_ZNK12CEventDamage27CanBeInterruptedBySameEventEv",
+        "_ZNK13CEventDeadPed15GetSourceEntityEv",
+        "_ZNK13CEventDeadPed18GetLocalSoundLevelEv") {
+  static const Row kRows[] = {
     {"_ZNK26CEventPlayerCommandToGroup15GetSourceEntityEv", 32, 1},
     {"_ZNK13CEventGunShot15GetSourceEntityEv", 64, 1},
     {"_ZNK13CEventGunShot18GetLocalSoundLevelEv", 64, 2},
@@ -3616,7 +3671,22 @@ DT_TEST(events, events_misc_virtuals,
     {"_ZNK12CEventDamage18GetLocalSoundLevelEv", 80, 2},
     {"_ZNK12CEventDamage27CanBeInterruptedBySameEventEv", 80, 3},
     {"_ZNK13CEventDeadPed15GetSourceEntityEv", 40, 1},
-    {"_ZNK13CEventDeadPed18GetLocalSoundLevelEv", 40, 2},
+    {"_ZNK13CEventDeadPed18GetLocalSoundLevelEv", 40, 2}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_9,
+        "_ZNK16CEventGroupEvent18GetLocalSoundLevelEv",
+        "_ZNK25CEventPotentialGetRunOver15GetSourceEntityEv",
+        "_ZNK25CEventPotentialGetRunOver18GetLocalSoundLevelEv",
+        "_ZNK26CEventPotentialWalkIntoPed15GetSourceEntityEv",
+        "_ZNK22CEventVehicleHitAndRun15IsCriminalEventEv",
+        "_ZNK22CEventVehicleHitAndRun19ReportCriminalEventEP4CPed",
+        "_ZNK22CEventVehicleHitAndRun18GetLocalSoundLevelEv",
+        "_ZNK25CEventPedEnteredMyVehicle15GetSourceEntityEv",
+        "_ZNK25CEventPedEnteredMyVehicle18GetLocalSoundLevelEv",
+        "_ZNK13CEventSexyPed15GetSourceEntityEv") {
+  static const Row kRows[] = {
     {"_ZNK16CEventGroupEvent18GetLocalSoundLevelEv", 32, 2},
     {"_ZNK25CEventPotentialGetRunOver15GetSourceEntityEv", 32, 1},
     {"_ZNK25CEventPotentialGetRunOver18GetLocalSoundLevelEv", 32, 2},
@@ -3626,7 +3696,22 @@ DT_TEST(events, events_misc_virtuals,
     {"_ZNK22CEventVehicleHitAndRun18GetLocalSoundLevelEv", 32, 2},
     {"_ZNK25CEventPedEnteredMyVehicle15GetSourceEntityEv", 48, 1},
     {"_ZNK25CEventPedEnteredMyVehicle18GetLocalSoundLevelEv", 48, 2},
-    {"_ZNK13CEventSexyPed15GetSourceEntityEv", 32, 1},
+    {"_ZNK13CEventSexyPed15GetSourceEntityEv", 32, 1}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_10,
+        "_ZNK18CEventKnockOffBike18GetLocalSoundLevelEv",
+        "_ZNK16CEventGunAimedAt15GetSourceEntityEv",
+        "_ZNK19CEventVehicleOnFire18GetLocalSoundLevelEv",
+        "_ZNK22CEventHitByWaterCannon18GetLocalSoundLevelEv",
+        "_ZNK16CEventStuckInAir27CanBeInterruptedBySameEventEv",
+        "_ZNK19CEventVehicleDamage18GetLocalSoundLevelEv",
+        "_ZNK25CEventGotKnockedOverByCar18GetLocalSoundLevelEv",
+        "_ZNK22CEventGunShotWhizzedBy27CanBeInterruptedBySameEventEv",
+        "_ZNK21CEventSeenPanickedPed15GetSourceEntityEv",
+        "_ZNK16CEventSoundQuiet15GetSourceEntityEv") {
+  static const Row kRows[] = {
     {"_ZNK18CEventKnockOffBike18GetLocalSoundLevelEv", 80, 2},
     {"_ZNK16CEventGunAimedAt15GetSourceEntityEv", 32, 1},
     {"_ZNK19CEventVehicleOnFire18GetLocalSoundLevelEv", 32, 2},
@@ -3636,7 +3721,16 @@ DT_TEST(events, events_misc_virtuals,
     {"_ZNK25CEventGotKnockedOverByCar18GetLocalSoundLevelEv", 32, 2},
     {"_ZNK22CEventGunShotWhizzedBy27CanBeInterruptedBySameEventEv", 64, 3},
     {"_ZNK21CEventSeenPanickedPed15GetSourceEntityEv", 32, 1},
-    {"_ZNK16CEventSoundQuiet15GetSourceEntityEv", 56, 1},
+    {"_ZNK16CEventSoundQuiet15GetSourceEntityEv", 56, 1}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_11,
+        "_ZNK16CEventSoundQuiet18GetLocalSoundLevelEv",
+        "_ZNK16CEventSoundQuiet27CanBeInterruptedBySameEventEv",
+        "_ZNK33CEventAcquaintancePedHateBadlyLit27CanBeInterruptedBySameEventEv",
+        "_ZNK12CEventOnFire18GetLocalSoundLevelEv") {
+  static const Row kRows[] = {
     {"_ZNK16CEventSoundQuiet18GetLocalSoundLevelEv", 56, 2},
     {"_ZNK16CEventSoundQuiet27CanBeInterruptedBySameEventEv", 56, 3},
     {"_ZNK33CEventAcquaintancePedHateBadlyLit27CanBeInterruptedBySameEventEv", 48, 3},
@@ -4202,84 +4296,17 @@ DT_TEST(events, events_clone,
   runClone(c, kRows, sizeof kRows / sizeof kRows[0]);
 }
 
-DT_TEST(events, events_d0,
-    "_ZN25CEventAcquaintancePedHateD0Ev",
-    "_ZN30CEventLeaderEnteredCarAsDriverD0Ev",
-    "_ZN13CEventGunShotD0Ev",
-    "_ZN22CEventVehicleCollisionD0Ev",
-    "_ZN25CEventPedCollisionWithPedD0Ev",
-    "_ZN21CEventObjectCollisionD0Ev",
-    "_ZN23CEventBuildingCollisionD0Ev",
-    "_ZN19CEventDraggedOutCarD0Ev",
-    "_ZN12CEventDamageD0Ev",
-    "_ZN11CEventDeathD0Ev",
-    "_ZN13CEventDeadPedD0Ev",
-    "_ZN16CEventGroupEventD0Ev",
-    "_ZN25CEventPotentialGetRunOverD0Ev",
-    "_ZN30CEventPotentialWalkIntoVehicleD0Ev",
-    "_ZN29CEventPotentialWalkIntoObjectD0Ev",
-    "_ZN26CEventPotentialWalkIntoPedD0Ev",
-    "_ZN22CEventVehicleHitAndRunD0Ev",
-    "_ZN25CEventPedEnteredMyVehicleD0Ev",
-    "_ZN13CEventRevivedD0Ev",
-    "_ZN17CEventChatPartnerD0Ev",
-    "_ZN13CEventSexyPedD0Ev",
-    "_ZN17CEventSexyVehicleD0Ev",
-    "_ZN16CEventPedToChaseD0Ev",
-    "_ZN15CEventPedToFleeD0Ev",
-    "_ZN15CEventAttractorD0Ev",
-    "_ZN20CEventVehicleToStealD0Ev",
-    "_ZN21CEventAcquaintancePedD0Ev",
-    "_ZN19CEventVehicleThreatD0Ev",
-    "_ZN18CEventKnockOffBikeD0Ev",
-    "_ZN16CEventGunAimedAtD0Ev",
-    "_ZN19CEventScriptCommandD0Ev",
-    "_ZN11CEventInAirD0Ev",
-    "_ZN17CEventVehicleDiedD0Ev",
-    "_ZN19CEventVehicleOnFireD0Ev",
-    "_ZN22CEventHitByWaterCannonD0Ev",
-    "_ZN13CEventInWaterD0Ev",
-    "_ZN16CEventStuckInAirD0Ev",
-    "_ZN23CEventCopCarBeingStolenD0Ev",
-    "_ZN19CEventVehicleDamageD0Ev",
-    "_ZN13CEventSpecialD0Ev",
-    "_ZN25CEventGotKnockedOverByCarD0Ev",
-    "_ZN19CEventCarUpsideDownD0Ev",
-    "_ZN27CEventPotentialWalkIntoFireD0Ev",
-    "_ZN16CEventFireNearbyD0Ev",
-    "_ZN22CEventGunShotWhizzedByD0Ev",
-    "_ZN21CEventSeenPanickedPedD0Ev",
-    "_ZN15CEventAreaCodesD0Ev",
-    "_ZN26CEventPlayerCommandToGroupD0Ev",
-    "_ZN12CEventDangerD0Ev",
-    "_ZN13CEventSeenCopD0Ev",
-    "_ZN21CEventLeaderEntryExitD0Ev",
-    "_ZN29CEventLeaderExitedCarAsDriverD0Ev",
-    "_ZN16CEventSoundQuietD0Ev",
-    "_ZN23CEventCreatePartnerTaskD0Ev",
-    "_ZN32CEventPlayerCommandToGroupAttackD0Ev",
-    "_ZN28CEventAcquaintancePedRespectD0Ev",
-    "_ZN25CEventAcquaintancePedLikeD0Ev",
-    "_ZN28CEventAcquaintancePedDislikeD0Ev",
-    "_ZN33CEventAcquaintancePedHateBadlyLitD0Ev",
-    "_ZN15CEventHealthLowD0Ev",
-    "_ZN21CEventHealthReallyLowD0Ev",
-    "_ZN22CEventLowAngerAtPlayerD0Ev",
-    "_ZN23CEventHighAngerAtPlayerD0Ev",
-    "_ZN12CEventOnFireD0Ev",
-    "_ZN15CEventEscalatorD0Ev",
-    "_ZN23CEventScriptedAttractorD0Ev",
-    "_ZN28CEventPlayerCollisionWithPedD0Ev",
-    "_ZN28CEventPedCollisionWithPlayerD0Ev",
-    "_ZN19CEventNewGangMemberD0Ev",
-    "_ZN25CEventDontJoinPlayerGroupD0Ev",
-    "_ZN32CEventPlayerCommandToGroupGatherD0Ev",
-    "_ZN25CEventVehicleDamageWeaponD0Ev",
-    "_ZN35CEventLeaderQuitEnteringCarAsDriverD0Ev",
-    "_ZN19CEventLeanOnVehicleD0Ev",
-    "_ZN16CEventPassObjectD0Ev",
-    "_ZN21CEventInteriorUseInfoD0Ev",
-    "_ZN28CEventVehicleDamageCollisionD0Ev") {
+DT_TEST(events, events_d0_1,
+        "_ZN25CEventAcquaintancePedHateD0Ev",
+        "_ZN30CEventLeaderEnteredCarAsDriverD0Ev",
+        "_ZN13CEventGunShotD0Ev",
+        "_ZN22CEventVehicleCollisionD0Ev",
+        "_ZN25CEventPedCollisionWithPedD0Ev",
+        "_ZN21CEventObjectCollisionD0Ev",
+        "_ZN23CEventBuildingCollisionD0Ev",
+        "_ZN19CEventDraggedOutCarD0Ev",
+        "_ZN12CEventDamageD0Ev",
+        "_ZN11CEventDeathD0Ev") {
   static const Row kRows[] = {
     {"_ZN25CEventAcquaintancePedHateD0Ev", 48, 0},
     {"_ZN30CEventLeaderEnteredCarAsDriverD0Ev", 32, 0},
@@ -4290,7 +4317,22 @@ DT_TEST(events, events_d0,
     {"_ZN23CEventBuildingCollisionD0Ev", 56, 0},
     {"_ZN19CEventDraggedOutCarD0Ev", 48, 0},
     {"_ZN12CEventDamageD0Ev", 80, 0},
-    {"_ZN11CEventDeathD0Ev", 24, 0},
+    {"_ZN11CEventDeathD0Ev", 24, 0}};
+  runD0(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_d0_2,
+        "_ZN13CEventDeadPedD0Ev",
+        "_ZN16CEventGroupEventD0Ev",
+        "_ZN25CEventPotentialGetRunOverD0Ev",
+        "_ZN30CEventPotentialWalkIntoVehicleD0Ev",
+        "_ZN29CEventPotentialWalkIntoObjectD0Ev",
+        "_ZN26CEventPotentialWalkIntoPedD0Ev",
+        "_ZN22CEventVehicleHitAndRunD0Ev",
+        "_ZN25CEventPedEnteredMyVehicleD0Ev",
+        "_ZN13CEventRevivedD0Ev",
+        "_ZN17CEventChatPartnerD0Ev") {
+  static const Row kRows[] = {
     {"_ZN13CEventDeadPedD0Ev", 40, 0},
     {"_ZN16CEventGroupEventD0Ev", 32, 0},
     {"_ZN25CEventPotentialGetRunOverD0Ev", 32, 0},
@@ -4300,7 +4342,22 @@ DT_TEST(events, events_d0,
     {"_ZN22CEventVehicleHitAndRunD0Ev", 32, 0},
     {"_ZN25CEventPedEnteredMyVehicleD0Ev", 48, 0},
     {"_ZN13CEventRevivedD0Ev", 16, 0},
-    {"_ZN17CEventChatPartnerD0Ev", 24, 0},
+    {"_ZN17CEventChatPartnerD0Ev", 24, 0}};
+  runD0(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_d0_3,
+        "_ZN13CEventSexyPedD0Ev",
+        "_ZN17CEventSexyVehicleD0Ev",
+        "_ZN16CEventPedToChaseD0Ev",
+        "_ZN15CEventPedToFleeD0Ev",
+        "_ZN15CEventAttractorD0Ev",
+        "_ZN20CEventVehicleToStealD0Ev",
+        "_ZN21CEventAcquaintancePedD0Ev",
+        "_ZN19CEventVehicleThreatD0Ev",
+        "_ZN18CEventKnockOffBikeD0Ev",
+        "_ZN16CEventGunAimedAtD0Ev") {
+  static const Row kRows[] = {
     {"_ZN13CEventSexyPedD0Ev", 32, 0},
     {"_ZN17CEventSexyVehicleD0Ev", 24, 0},
     {"_ZN16CEventPedToChaseD0Ev", 24, 0},
@@ -4310,7 +4367,22 @@ DT_TEST(events, events_d0,
     {"_ZN21CEventAcquaintancePedD0Ev", 32, 0},
     {"_ZN19CEventVehicleThreatD0Ev", 32, 0},
     {"_ZN18CEventKnockOffBikeD0Ev", 80, 0},
-    {"_ZN16CEventGunAimedAtD0Ev", 32, 0},
+    {"_ZN16CEventGunAimedAtD0Ev", 32, 0}};
+  runD0(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_d0_4,
+        "_ZN19CEventScriptCommandD0Ev",
+        "_ZN11CEventInAirD0Ev",
+        "_ZN17CEventVehicleDiedD0Ev",
+        "_ZN19CEventVehicleOnFireD0Ev",
+        "_ZN22CEventHitByWaterCannonD0Ev",
+        "_ZN13CEventInWaterD0Ev",
+        "_ZN16CEventStuckInAirD0Ev",
+        "_ZN23CEventCopCarBeingStolenD0Ev",
+        "_ZN19CEventVehicleDamageD0Ev",
+        "_ZN13CEventSpecialD0Ev") {
+  static const Row kRows[] = {
     {"_ZN19CEventScriptCommandD0Ev", 40, 0},
     {"_ZN11CEventInAirD0Ev", 16, 0},
     {"_ZN17CEventVehicleDiedD0Ev", 32, 0},
@@ -4320,7 +4392,22 @@ DT_TEST(events, events_d0,
     {"_ZN16CEventStuckInAirD0Ev", 24, 0},
     {"_ZN23CEventCopCarBeingStolenD0Ev", 32, 0},
     {"_ZN19CEventVehicleDamageD0Ev", 48, 0},
-    {"_ZN13CEventSpecialD0Ev", 24, 0},
+    {"_ZN13CEventSpecialD0Ev", 24, 0}};
+  runD0(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_d0_5,
+        "_ZN25CEventGotKnockedOverByCarD0Ev",
+        "_ZN19CEventCarUpsideDownD0Ev",
+        "_ZN27CEventPotentialWalkIntoFireD0Ev",
+        "_ZN16CEventFireNearbyD0Ev",
+        "_ZN22CEventGunShotWhizzedByD0Ev",
+        "_ZN21CEventSeenPanickedPedD0Ev",
+        "_ZN15CEventAreaCodesD0Ev",
+        "_ZN26CEventPlayerCommandToGroupD0Ev",
+        "_ZN12CEventDangerD0Ev",
+        "_ZN13CEventSeenCopD0Ev") {
+  static const Row kRows[] = {
     {"_ZN25CEventGotKnockedOverByCarD0Ev", 32, 0},
     {"_ZN19CEventCarUpsideDownD0Ev", 24, 0},
     {"_ZN27CEventPotentialWalkIntoFireD0Ev", 48, 0},
@@ -4330,7 +4417,22 @@ DT_TEST(events, events_d0,
     {"_ZN15CEventAreaCodesD0Ev", 24, 0},
     {"_ZN26CEventPlayerCommandToGroupD0Ev", 32, 0},
     {"_ZN12CEventDangerD0Ev", 40, 0},
-    {"_ZN13CEventSeenCopD0Ev", 32, 0},
+    {"_ZN13CEventSeenCopD0Ev", 32, 0}};
+  runD0(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_d0_6,
+        "_ZN21CEventLeaderEntryExitD0Ev",
+        "_ZN29CEventLeaderExitedCarAsDriverD0Ev",
+        "_ZN16CEventSoundQuietD0Ev",
+        "_ZN23CEventCreatePartnerTaskD0Ev",
+        "_ZN32CEventPlayerCommandToGroupAttackD0Ev",
+        "_ZN28CEventAcquaintancePedRespectD0Ev",
+        "_ZN25CEventAcquaintancePedLikeD0Ev",
+        "_ZN28CEventAcquaintancePedDislikeD0Ev",
+        "_ZN33CEventAcquaintancePedHateBadlyLitD0Ev",
+        "_ZN15CEventHealthLowD0Ev") {
+  static const Row kRows[] = {
     {"_ZN21CEventLeaderEntryExitD0Ev", 24, 0},
     {"_ZN29CEventLeaderExitedCarAsDriverD0Ev", 24, 0},
     {"_ZN16CEventSoundQuietD0Ev", 56, 0},
@@ -4340,7 +4442,22 @@ DT_TEST(events, events_d0,
     {"_ZN25CEventAcquaintancePedLikeD0Ev", 48, 0},
     {"_ZN28CEventAcquaintancePedDislikeD0Ev", 48, 0},
     {"_ZN33CEventAcquaintancePedHateBadlyLitD0Ev", 48, 0},
-    {"_ZN15CEventHealthLowD0Ev", 24, 0},
+    {"_ZN15CEventHealthLowD0Ev", 24, 0}};
+  runD0(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_d0_7,
+        "_ZN21CEventHealthReallyLowD0Ev",
+        "_ZN22CEventLowAngerAtPlayerD0Ev",
+        "_ZN23CEventHighAngerAtPlayerD0Ev",
+        "_ZN12CEventOnFireD0Ev",
+        "_ZN15CEventEscalatorD0Ev",
+        "_ZN23CEventScriptedAttractorD0Ev",
+        "_ZN28CEventPlayerCollisionWithPedD0Ev",
+        "_ZN28CEventPedCollisionWithPlayerD0Ev",
+        "_ZN19CEventNewGangMemberD0Ev",
+        "_ZN25CEventDontJoinPlayerGroupD0Ev") {
+  static const Row kRows[] = {
     {"_ZN21CEventHealthReallyLowD0Ev", 24, 0},
     {"_ZN22CEventLowAngerAtPlayerD0Ev", 24, 0},
     {"_ZN23CEventHighAngerAtPlayerD0Ev", 24, 0},
@@ -4350,7 +4467,19 @@ DT_TEST(events, events_d0,
     {"_ZN28CEventPlayerCollisionWithPedD0Ev", 64, 0},
     {"_ZN28CEventPedCollisionWithPlayerD0Ev", 64, 0},
     {"_ZN19CEventNewGangMemberD0Ev", 24, 0},
-    {"_ZN25CEventDontJoinPlayerGroupD0Ev", 24, 0},
+    {"_ZN25CEventDontJoinPlayerGroupD0Ev", 24, 0}};
+  runD0(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_d0_8,
+        "_ZN32CEventPlayerCommandToGroupGatherD0Ev",
+        "_ZN25CEventVehicleDamageWeaponD0Ev",
+        "_ZN35CEventLeaderQuitEnteringCarAsDriverD0Ev",
+        "_ZN19CEventLeanOnVehicleD0Ev",
+        "_ZN16CEventPassObjectD0Ev",
+        "_ZN21CEventInteriorUseInfoD0Ev",
+        "_ZN28CEventVehicleDamageCollisionD0Ev") {
+  static const Row kRows[] = {
     {"_ZN32CEventPlayerCommandToGroupGatherD0Ev", 32, 0},
     {"_ZN25CEventVehicleDamageWeaponD0Ev", 48, 0},
     {"_ZN35CEventLeaderQuitEnteringCarAsDriverD0Ev", 16, 0},

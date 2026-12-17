@@ -125,7 +125,10 @@ void CControllerConfigManager::ClearSettingsAssociatedWithAction(
 
 bool CControllerConfigManager::GetIsKeyBlank(int32 key,
                                              eControllerType type) {
-    if (type < MOUSE)
+    // Original compares unsigned (cmp w2,#2; b.lo): a negative type
+    // falls through to the final return true (TERAMATI disassembly;
+    // signed compare here cost 360 device-test failures).
+    if (static_cast<uint32>(type) < MOUSE)
         return key == rsNULL;
     if (type == MOUSE || type == JOY_STICK)
         return key == 0;

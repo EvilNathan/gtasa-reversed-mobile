@@ -404,7 +404,7 @@ void CCam::Init() {
     Rotating = false;
     m_bCollisionChecksOn = true;
     m_bFixingBeta = false;
-    m_fRadiusForDead = 0.75f;
+    m_fRadiusForDead = 1.5f; // A/B r3 byte @+0x62 = 0xC0
     m_fRealGroundDist = 0.0f;
     m_fPedBetweenCameraHeightOffset = 0.0f;
     m_fPlayerInFrontSyphonAngleOffSet = 0.34906587f; // 0x3EB2B8C3

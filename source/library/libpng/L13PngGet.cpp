@@ -31,7 +31,8 @@ void png_check_IHDR(png_struct_def* png_ptr, uint32 width,
 namespace {
 // PNG_INFO_* bits tested in this chunk (TERAMATI).
 constexpr uint32 kInfoGama = 0x0001; // via color_valid bit0
-constexpr uint32 kInfoChrm = 0x0002; // via color_valid bit1
+constexpr uint32 kInfoChrm = 0x0002; // gate: color_valid bit1 (TERAMATI)
+constexpr uint32 kInfoChrmRet = 0x0004; // return cHRM family (TERAMATI disasm: mov w0,#4)
 constexpr uint32 kInfoSbit = 0x0002;
 constexpr uint32 kInfoPlte = 0x0008;
 constexpr uint32 kInfoTrns = 0x0010;
@@ -358,7 +359,7 @@ uint32 png_get_cHRM(png_struct_def* png_ptr, png_info_def* info_ptr,
     StoreFixed(green_y, info_ptr->y_green);
     StoreFixed(blue_x, info_ptr->x_blue);
     StoreFixed(blue_y, info_ptr->y_blue);
-    return kInfoChrm;
+    return kInfoChrmRet;
 }
 
 uint32 png_get_cHRM_XYZ(png_struct_def* png_ptr, png_info_def* info_ptr,
@@ -378,7 +379,7 @@ uint32 png_get_cHRM_XYZ(png_struct_def* png_ptr, png_info_def* info_ptr,
     StoreFixed(blue_X, info_ptr->blue_X);
     StoreFixed(blue_Y, info_ptr->blue_Y);
     StoreFixed(blue_Z, info_ptr->blue_Z);
-    return kInfoChrm;
+    return kInfoChrmRet;
 }
 
 uint32 png_get_cHRM_XYZ_fixed(png_struct_def* png_ptr,
@@ -399,7 +400,7 @@ uint32 png_get_cHRM_XYZ_fixed(png_struct_def* png_ptr,
     StoreFixed(blue_X, info_ptr->blue_X);
     StoreFixed(blue_Y, info_ptr->blue_Y);
     StoreFixed(blue_Z, info_ptr->blue_Z);
-    return kInfoChrm;
+    return kInfoChrmRet;
 }
 
 uint32 png_get_cHRM_fixed(png_struct_def* png_ptr, png_info_def* info_ptr,
@@ -417,7 +418,7 @@ uint32 png_get_cHRM_fixed(png_struct_def* png_ptr, png_info_def* info_ptr,
     StoreFixed(green_y, info_ptr->y_green);
     StoreFixed(blue_x, info_ptr->x_blue);
     StoreFixed(blue_y, info_ptr->y_blue);
-    return kInfoChrm;
+    return kInfoChrmRet;
 }
 
 uint32 png_get_gAMA_fixed(png_struct_def* png_ptr, png_info_def* info_ptr,
@@ -459,12 +460,13 @@ uint32 png_get_iCCP(png_struct_def* png_ptr, png_info_def* info_ptr,
         return 0;
     *name = info_ptr->iccp_name;
     *profile = info_ptr->iccp_profile;
-    // Big-endian length prefix of the profile (rev load, TERAMATI);
-    // iccp_profile is dereferenced with no null check.
+    // TERAMATI disasm: raw little-endian word load from profile[0..3]
+    // (ldr w8,[x8]), no byte swap; dereferenced with no null check.
     const uint8* p = info_ptr->iccp_profile;
-    *proflen = (static_cast<uint32>(p[0]) << 24) |
-               (static_cast<uint32>(p[1]) << 16) |
-               (static_cast<uint32>(p[2]) << 8) | p[3];
+    *proflen = static_cast<uint32>(p[0]) |
+               (static_cast<uint32>(p[1]) << 8) |
+               (static_cast<uint32>(p[2]) << 16) |
+               (static_cast<uint32>(p[3]) << 24);
     *compression_type = 0;
     return kInfoIccp;
 }

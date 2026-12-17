@@ -33,7 +33,7 @@ extern uint8 g_PlayerInFocus asm("_ZN6CWorld13PlayerInFocusE");     // 0xBDCAE8
 extern uint8 g_CheatsActive[] asm("_ZN6CCheat15m_aCheatsActiveE");  // 0x9768E0
 extern bool g_HasPlayerCheated asm("_ZN6CCheat19m_bHasPlayerCheatedE"); // 0x97694F
 extern bool8 g_LoadingActive asm("_ZN14CLoadingScreen9m_bActiveE"); // 0xC20ED8
-extern float g_TerritoryPct asm("_ZN9CGangWars30TerritoryUnderControlPercentageE"); // 0x9825A0
+extern float g_TerritoryPct asm("_ZN9CGangWars31TerritoryUnderControlPercentageE"); // 0x9825A0
 extern int32 g_GangRatings[] asm("_ZN9CGangWars11GangRatingsE");    // 0x982588
 extern int32 g_GangRatingStrength[] asm("_ZN9CGangWars18GangRatingStrengthE"); // 0x982594
 extern int32 g_NumTagged asm("_ZN11CTagManager13ms_numTaggedE");    // 0xA06234

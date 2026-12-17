@@ -136,7 +136,7 @@ float CEvent::GetSoundLevel(const CEntity* entity,
         const float dz = pos.z - sourcePos.z;
         dist = std::sqrt(dx * dx + dy * dy + dz * dz);
     } else {
-        dist = 1000.0f;
+        dist = 0.0f; // A/B r3: no source -> clamp to 1 (41.99=42-0.01)
     }
     dist = std::fmax(dist, 1.0f); // fmaxnm: NaN dist yields 1.0f
 

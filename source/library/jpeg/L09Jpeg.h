@@ -654,38 +654,38 @@ static void prepare_for_pass(jpeg_compress_struct*);          // 0x568B68
 static void pass_startup(jpeg_compress_struct*);              // 0x568F00
 static void finish_pass_master(jpeg_compress_struct*);        // 0x568F3C
 static void per_scan_setup(jpeg_compress_struct*);            // 0x568FC8
-static void start_pass_downsample(jpeg_compress_struct*);     // 0x56A3C8
-static void sep_downsample(jpeg_compress_struct*, JSAMPIMAGE,
+void start_pass_downsample(jpeg_compress_struct*);     // 0x56A3C8
+void sep_downsample(jpeg_compress_struct*, JSAMPIMAGE,
                            JDIMENSION, JSAMPIMAGE,
                            JDIMENSION);                       // 0x56A3CC
-static void fullsize_downsample(jpeg_compress_struct*,
+void fullsize_downsample(jpeg_compress_struct*,
                                 jpeg_component_info*, JSAMPARRAY,
                                 JSAMPARRAY);                  // 0x56A46C
-static void h2v1_downsample(jpeg_compress_struct*,
+void h2v1_downsample(jpeg_compress_struct*,
                             jpeg_component_info*, JSAMPARRAY,
                             JSAMPARRAY);                      // 0x56A51C
-static void h2v2_downsample(jpeg_compress_struct*,
+void h2v2_downsample(jpeg_compress_struct*,
                             jpeg_component_info*, JSAMPARRAY,
                             JSAMPARRAY);                      // 0x56A624
-static void int_downsample(jpeg_compress_struct*,
+void int_downsample(jpeg_compress_struct*,
                            jpeg_component_info*, JSAMPARRAY,
                            JSAMPARRAY);                       // 0x56A74C
 static void init_source(jpeg_decompress_struct*);             // 0x56BCF4
 static boolean fill_input_buffer(jpeg_decompress_struct*);    // 0x56BD04
 static void skip_input_data(jpeg_decompress_struct*, long);   // 0x56BDAC
 static void term_source(jpeg_decompress_struct*);             // 0x56BEA8
-static void start_pass_dcolor(jpeg_decompress_struct*);       // 0x56C6C4
-static void grayscale_convert(jpeg_decompress_struct*, JSAMPIMAGE,
+void start_pass_dcolor(jpeg_decompress_struct*);       // 0x56C6C4
+void grayscale_convert(jpeg_decompress_struct*, JSAMPIMAGE,
                               JDIMENSION, JSAMPARRAY,
                               int);                           // 0x56C6C8
-static void ycc_rgb_convert(jpeg_decompress_struct*, JSAMPIMAGE,
+void ycc_rgb_convert(jpeg_decompress_struct*, JSAMPIMAGE,
                             JDIMENSION, JSAMPARRAY, int);     // 0x56C6E4
-static void gray_rgb_convert(jpeg_decompress_struct*, JSAMPIMAGE,
+void gray_rgb_convert(jpeg_decompress_struct*, JSAMPIMAGE,
                              JDIMENSION, JSAMPARRAY,
                              int);                            // 0x56C7B0
-static void null_convert(jpeg_decompress_struct*, JSAMPIMAGE,
+void null_convert(jpeg_decompress_struct*, JSAMPIMAGE,
                          JDIMENSION, JSAMPARRAY, int);        // 0x56C814
-static void ycck_cmyk_convert(jpeg_decompress_struct*, JSAMPIMAGE,
+void ycck_cmyk_convert(jpeg_decompress_struct*, JSAMPIMAGE,
                               JDIMENSION, JSAMPARRAY,
                               int);                           // 0x56C888
 static void start_pass_huff_decoder(jpeg_decompress_struct*); // 0x56D298

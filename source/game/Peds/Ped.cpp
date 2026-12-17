@@ -2178,7 +2178,10 @@ velocity:
 
 // 0x597A0C
 bool CPed::IsPedInControl() {
-    if (m_nPedFlags.bIsLooking || m_nPedFlags.bIsRestoringLook)
+    // TERAMATI disasm 0x597A0C: ldrb [this,#0x585] & 6 (bukan
+    // byte flag pertama di 0x584 tempat bIsLooking/bIsRestoringLook
+    // menurut layout header; byte mentah dipakai agar persis).
+    if (fieldAt<uint8>(this, 0x585) & 6)
         return false;
     if ((m_nPedState & ~1) == 54)
         return false;

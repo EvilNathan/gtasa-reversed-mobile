@@ -140,6 +140,17 @@ int deflateInit_(::z_streamp strm, int level, const char* version, int stream_si
 }
 int deflateInit2_(::z_streamp strm, int level, int method, int window_bits,
                   int mem_level, int strategy, const char* version, int stream_size) {
+    // Validasi 1.1.3 (TERAMATI disasm): platform zlib menerima
+    // windowBits gzip +16 (24/31) dan strategy 3/4, orig menolak -2.
+    if (!version || stream_size != 0x70 || version[0] != '1')
+        return Z_VERSION_ERROR;
+    int lv = (level == Z_DEFAULT_COMPRESSION) ? 6 : level;
+    int aw = window_bits < 0 ? -window_bits : window_bits;
+    if (!strm || static_cast<unsigned>(strategy) > 2 ||
+        static_cast<unsigned>(lv) > 9 || (aw & ~7) != 8 ||
+        method != Z_DEFLATED ||
+        static_cast<unsigned>(mem_level - 1) > 8)
+        return Z_STREAM_ERROR;
     return ::deflateInit2_(strm, level, method, window_bits, mem_level, strategy, version, stream_size);
 }
 int deflateEnd(::z_streamp strm) { return ::deflateEnd(strm); }
@@ -337,6 +348,12 @@ const char* gzerror(::gzFile file, int* errnum) { return ::gzerror(file, errnum)
 int inflateReset(::z_streamp strm) { return ::inflateReset(strm); }
 int inflateEnd(::z_streamp strm) { return ::inflateEnd(strm); }
 int inflateInit2_(::z_streamp strm, int window_bits, const char* version, int stream_size) {
+    // Validasi 1.1.3 (TERAMATI disasm): abs(windowBits) harus 8..15.
+    if (!version || stream_size != 0x70 || version[0] != '1')
+        return Z_VERSION_ERROR;
+    int aw = window_bits < 0 ? -window_bits : window_bits;
+    if (!strm || (aw & ~7) != 8)
+        return Z_STREAM_ERROR;
     return ::inflateInit2_(strm, window_bits, version, stream_size);
 }
 int inflateInit_(::z_streamp strm, const char* version, int stream_size) {

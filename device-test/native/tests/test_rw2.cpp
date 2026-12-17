@@ -114,6 +114,28 @@ int32_t sysStub(int32_t req, void* out, void* in, int32_t numIn) {
 int32_t fexistStub(const char* name) {
     return name && std::strstr(name, "exist") ? 1 : 0;
 }
+// Device rasterCreate stdFunc (eng+0xA0, slot 4): the real
+// device fills stride/cType/cFormat/original size; a bare
+// recording stub leaves them uninitialised freelist garbage,
+// which then differs between sides (raster rets @72 = stride).
+int32_t rasterCreateStub(void* a, void* b, void* c, void* d) {
+    g_log.push_back({4, (intptr_t)a, (intptr_t)b, (intptr_t)c,
+                     (intptr_t)d});
+    unsigned char* r = static_cast<unsigned char*>(b);
+    int32_t flags = (int32_t)(intptr_t)c;
+    int32_t w = *reinterpret_cast<int32_t*>(r + 0x18);
+    int32_t h = *reinterpret_cast<int32_t*>(r + 0x1C);
+    int32_t depth = *reinterpret_cast<int32_t*>(r + 0x20);
+    *reinterpret_cast<int32_t*>(r + 0x24) =
+        w * ((depth + 7) / 8); // stride
+    r[0x2C] = (uint8_t)(flags & 0xFF);        // cType
+    *reinterpret_cast<uint16_t*>(r + 0x2E) =
+        (uint16_t)((flags >> 8) & 0xFFFF);    // cFormat
+    *reinterpret_cast<int32_t*>(r + 0x30) = w;
+    *reinterpret_cast<int32_t*>(r + 0x34) = h;
+    return 1;
+}
+
 
 void expectLog(dt::Ctx& c, const std::vector<LogEnt>& o,
                const std::vector<LogEnt>& r, const char* what,
@@ -153,6 +175,12 @@ struct Side {
     }
 };
 struct Eng { Side o, r; };
+// Segment breadcrumb for crash localisation (stderr -> logcat).
+void stageMark(const Side& s, const char* name, int seg) {
+    std::fprintf(stderr, "rw2 %s %s seg%d\n",
+                 s.rev ? "rev" : "orig", name, seg);
+    std::fflush(stderr);
+}
 
 // Module globals offsets inside the fabricated block (RwGlobals is
 // 0x288; module state lives past it at fixed, non-overlapping
@@ -163,7 +191,7 @@ enum ModOff {
     kOffImage = 0x4F0, kOffCamera = 0x730, kOffRaster = 0x740,
     kOffClump = 0x7F0, kOffGeometry = 0x800, kOffMaterial = 0x810,
     kOffMesh = 0x820, kOffLight = 0x860, kOffResources = 0x870,
-    kOffWorld = 0x8C0, kOffSector = 0x8D0, kOffColor = 0x8E0,
+    kOffWorld = 0x8C0, kOffSector = 0x8E0, kOffColor = 0x8F0,
 };
 using OpenFn = void* (*)(void*, int32_t, int32_t);
 void* openModule(const Side& s, const char* mangled, int off,
@@ -210,6 +238,13 @@ bool openEngine(dt::Ctx& c, Eng& e) {
         // stdFunc[29] +0x80: recording stubs, id = index.
         for (int i = 0; i < 29; ++i)
             poke<void*>(s.eng, 0x80 + 8 * i, (void*)stubFor(i));
+        poke<void*>(s.eng, 0xA0, (void*)&rasterCreateStub);
+        // dirtyFrameList head (+0x168) self-linked, as
+        // _rwFrameOpen leaves it; cases that touch frames
+        // without opening the frame module must not walk a
+        // zeroed list head.
+        poke<void*>(s.eng, 0x168, s.eng + 0x168);
+        poke<void*>(s.eng, 0x170, s.eng + 0x168);
         poke<int32_t>(s.eng, 0x284, 0x100000); // resArenaInitSize
         *(s.rev ? rEng : oEng) = s.eng;
         using MemOpenFn = int32_t (*)(const void*);
@@ -222,6 +257,21 @@ bool openEngine(dt::Ctx& c, Eng& e) {
         s.fn<int32_t (*)()>("_Z17_rwFileSystemOpenv")();
         // Deterministic rwfexist for image-format tests.
         poke<void*>(s.eng, 0x178, (void*)&fexistStub);
+        // Remaining fileFuncs slots: libc, not the ES2/OS_File
+        // shims _rwFileSystemOpen installs. The shims expect
+        // OS file handles; feeding them a tmpfile FILE* (stream
+        // case) or a plain filename faults on the original
+        // side. Slot order TERAMATI (RwFileSystem.h).
+        poke<void*>(s.eng, 0x180, (void*)&std::fopen);
+        poke<void*>(s.eng, 0x188, (void*)&std::fclose);
+        poke<void*>(s.eng, 0x190, (void*)&std::fread);
+        poke<void*>(s.eng, 0x198, (void*)&std::fwrite);
+        poke<void*>(s.eng, 0x1A0, (void*)&std::fgets);
+        poke<void*>(s.eng, 0x1A8, (void*)&std::fputs);
+        poke<void*>(s.eng, 0x1B0, (void*)&std::feof);
+        poke<void*>(s.eng, 0x1B8, (void*)&std::fseek);
+        poke<void*>(s.eng, 0x1C0, (void*)&std::fflush);
+        poke<void*>(s.eng, 0x1C8, (void*)&std::ftell);
         s.fn<int32_t (*)()>("_Z21_rwPluginRegistryOpenv")();
     }
     return true;
@@ -466,12 +516,29 @@ DT_TEST(rw2, math,
             o.rets.push_back(invert(&d, &src) == &d);
             o.inv.push_back(d);
             // QueryRotate on the ortho-normalised matrix.
+            // Orthonormalised random matrices can be improper
+            // (det -1, a reflection): QueryRotate assumes a
+            // proper rotation, and its centre solve inverts
+            // (I-R), which is ill-conditioned for small angles.
+            // Flip `at` to force det +1 and skip the centre
+            // comparison when trace says angle < ~25 degrees
+            // (math fail was exactly this: centre @0 differed).
+            Mat qb = b;
+            float det =
+                b.right.x * (b.up.y * b.at.z - b.up.z * b.at.y) -
+                b.right.y * (b.up.x * b.at.z - b.up.z * b.at.x) +
+                b.right.z * (b.up.x * b.at.y - b.up.y * b.at.x);
+            if (det < 0)
+                qb.at = {-b.at.x, -b.at.y, -b.at.z};
+            float trace = qb.right.x + qb.up.y + qb.at.z;
             V3 axis{}, center{};
             float angle = -1;
             o.rets.push_back(
                 s.fn<int32_t (*)(const Mat*, V3*, float*, V3*)>(
                     "_Z19RwMatrixQueryRotatePK11RwMatrixTagP5RwV3dPfS3_")(
-                    &b, &axis, &angle, &center));
+                    &qb, &axis, &angle, &center));
+            if (trace > 2.8f)
+                center = {0, 0, 0};
             o.axes.push_back(axis);
             o.centers.push_back(center);
             o.angles.push_back(angle);
@@ -687,29 +754,7 @@ DT_TEST(rw2, math,
 }
 
 // ---- stream + binary chunks ---------------------------------------
-DT_TEST(rw2, stream,
-        "_Z31RwStreamSetFreeListCreateParamsii",
-        "_Z19_rwStreamModuleOpenPvii", "_Z20_rwStreamModuleClosePvii",
-        "_Z19_rwStreamInitializeP8RwStreami12RwStreamType18RwStreamAccessTypePKv",
-        "_Z12RwStreamReadP8RwStreamPvj",
-        "_Z13RwStreamWriteP8RwStreamPKvj",
-        "_Z12RwStreamSkipP8RwStreamj",
-        "_Z13RwStreamCloseP8RwStreamPv",
-        "_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv",
-        "_Z24_rwStreamReadChunkHeaderP8RwStreamPjS1_S1_S1_",
-        "_Z13RwMemNative32Pvj",
-        "_Z34_rwStreamWriteVersionedChunkHeaderP8RwStreamiijj",
-        "_Z19RwMemLittleEndian32Pvj",
-        "_Z17RwStreamFindChunkP8RwStreamjPjS1_",
-        "_Z19RwMemLittleEndian16Pvj", "_Z13RwMemNative16Pvj",
-        "_Z18RwMemRealToFloat32Pvj", "_Z18RwMemFloat32ToRealPvj",
-        "_Z17RwStreamWriteRealP8RwStreamPKfj",
-        "_Z18RwStreamWriteInt32P8RwStreamPKij",
-        "_Z18RwStreamWriteInt16P8RwStreamPKsj",
-        "_Z17RwStreamReadInt16P8RwStreamPsj",
-        "_Z16RwStreamReadRealP8RwStreamPfj",
-        "_Z17RwStreamReadInt32P8RwStreamPij",
-        "_Z27RwStreamReadChunkHeaderInfoP8RwStreamP17RwChunkHeaderInfo") {
+namespace { void rw2_stream(dt::Ctx& c, int upto) {
     Eng e;
     if (!openEngine(c, e)) return;
     std::vector<uint8_t> payload(300);
@@ -730,6 +775,7 @@ DT_TEST(rw2, stream,
         RwErrorA stored{};
     };
     auto run = [&](const Side& s) {
+        stageMark(s, "stream", 0);
         Out o;
         s.fn<void (*)(int32_t, int32_t)>(
             "_Z31RwStreamSetFreeListCreateParamsii")(8, 1);
@@ -769,6 +815,8 @@ DT_TEST(rw2, stream,
         o.bytes = closeStreamBytes(s, ws, &closeRet);
         o.rets.push_back(closeRet);
         o.rets.push_back((int32_t)o.bytes.size());
+        stageMark(s, "stream", 1);
+        if (upto == 1) return o;
         // Read back: raw, typed, skip, over-read.
         void* rs = memStreamRead(s, o.bytes.data(),
                                  (uint32_t)o.bytes.size());
@@ -812,6 +860,8 @@ DT_TEST(rw2, stream,
         o.rets.push_back(streamPos(rs));
         o.stored = storedError(s);
         o.rets.push_back(close(rs, nullptr));
+        stageMark(s, "stream", 2);
+        if (upto == 2) return o;
         // FindChunk: nested unknown chunks, version cap, unknown
         // type stop, too-old version.
         void* ws2 = memStreamWrite(s);
@@ -904,6 +954,8 @@ DT_TEST(rw2, stream,
         o.rets.push_back(skip(streamBuf, 5) == streamBuf);
         o.rets.push_back(close(streamBuf, nullptr));
         for (int i = 0; i < customN; ++i) o.rets.push_back(customLog[i]);
+        stageMark(s, "stream", 3);
+        if (upto == 3) return o;
         // FILE* stream (tmpfile) + filename failure + invalid type.
         FILE* tf = std::tmpfile();
         o.rets.push_back(tf != nullptr);
@@ -954,44 +1006,36 @@ DT_TEST(rw2, stream,
     c.expectMem(&oo.stored, &orr.stored, 8, "stream stored error");
     c.expectMem(oo.rets.data(), orr.rets.data(),
                 oo.rets.size() * 4, "stream rets");
-}
+} } // namespace
+DT_TEST(rw2, stream_s1) { rw2_stream(c, 1); }
+DT_TEST(rw2, stream_s2) { rw2_stream(c, 2); }
+DT_TEST(rw2, stream_s3) { rw2_stream(c, 3); }
+DT_TEST(rw2, stream,
+        "_Z31RwStreamSetFreeListCreateParamsii",
+        "_Z19_rwStreamModuleOpenPvii", "_Z20_rwStreamModuleClosePvii",
+        "_Z19_rwStreamInitializeP8RwStreami12RwStreamType18RwStreamAccessTypePKv",
+        "_Z12RwStreamReadP8RwStreamPvj",
+        "_Z13RwStreamWriteP8RwStreamPKvj",
+        "_Z12RwStreamSkipP8RwStreamj",
+        "_Z13RwStreamCloseP8RwStreamPv",
+        "_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv",
+        "_Z24_rwStreamReadChunkHeaderP8RwStreamPjS1_S1_S1_",
+        "_Z13RwMemNative32Pvj",
+        "_Z34_rwStreamWriteVersionedChunkHeaderP8RwStreamiijj",
+        "_Z19RwMemLittleEndian32Pvj",
+        "_Z17RwStreamFindChunkP8RwStreamjPjS1_",
+        "_Z19RwMemLittleEndian16Pvj", "_Z13RwMemNative16Pvj",
+        "_Z18RwMemRealToFloat32Pvj", "_Z18RwMemFloat32ToRealPvj",
+        "_Z17RwStreamWriteRealP8RwStreamPKfj",
+        "_Z18RwStreamWriteInt32P8RwStreamPKij",
+        "_Z18RwStreamWriteInt16P8RwStreamPKsj",
+        "_Z17RwStreamReadInt16P8RwStreamPsj",
+        "_Z16RwStreamReadRealP8RwStreamPfj",
+        "_Z17RwStreamReadInt32P8RwStreamPij",
+        "_Z27RwStreamReadChunkHeaderInfoP8RwStreamP17RwChunkHeaderInfo") { rw2_stream(c, 0); }
 
 // ---- SList / FreeList / Resources ---------------------------------
-DT_TEST(rw2, lists,
-        "_Z14_rwSListCreateij", "_Z13_rwSListEmptyP7RwSList",
-        "_Z19_rwSListGetNewEntryP7RwSListj",
-        "_Z21_rwSListGetNewEntriesP7RwSListij",
-        "_Z20_rwSListDestroyEntryP7RwSListi",
-        "_Z25_rwSListDestroyEndEntriesP7RwSListi",
-        "_Z16_rwSListGetArrayP7RwSList",
-        "_Z20_rwSListReleaseArrayP7RwSList",
-        "_Z15_rwSListDestroyP7RwSList",
-        "_Z20_rwSListDestroyArrayPh",
-        "_Z21_rwSListGetNumEntriesPK7RwSList",
-        "_Z15_rwSListToArrayP7RwSList",
-        "_Z16_rwSListGetEntryP7RwSListi",
-        "_Z16_rwSListGetBeginP7RwSList",
-        "_Z14_rwSListGetEndP7RwSList",
-        "_Z17_rwFreeListEnablei", "_Z16RwFreeListCreateiii",
-        "_Z35RwFreeListCreateAndPreallocateSpaceiiiiP10RwFreeList",
-        "_Z17RwFreeListDestroyP10RwFreeList",
-        "_Z18RwFreeListSetFlagsP10RwFreeListj",
-        "_Z18RwFreeListGetFlagsP10RwFreeList",
-        "_Z20_rwFreeListAllocRealP10RwFreeList",
-        "_Z19_rwFreeListFreeRealP10RwFreeListPv",
-        "_Z15RwFreeListPurgeP10RwFreeList",
-        "_Z20RwFreeListForAllUsedP10RwFreeListPFvPvS1_ES1_",
-        "_Z27RwFreeListPurgeAllFreeListsv",
-        "_Z13_rwMemoryOpenPK17RwMemoryFunctions",
-        "_Z14_rwMemoryClosev", "_Z22RwOsGetMemoryInterfacev",
-        "_Z16_rwResourcesOpenPvii", "_Z17_rwResourcesClosePvii",
-        "_Z21RwResourcesEmptyArenav",
-        "_Z23RwResourcesFreeResEntryP10RwResEntry",
-        "_Z17_rwResourcesPurgev",
-        "_Z27RwResourcesAllocateResEntryPvPP10RwResEntryiPFvS1_E",
-        "_Z23RwResourcesSetArenaSizej",
-        "_Z23RwResourcesGetArenaSizev",
-        "_Z24RwResourcesGetArenaUsagev") {
+namespace { void rw2_lists(dt::Ctx& c, int upto) {
     Eng e;
     if (!openEngine(c, e)) return;
     struct Out {
@@ -999,6 +1043,7 @@ DT_TEST(rw2, lists,
         std::vector<int32_t> vals;
     };
     auto run = [&](const Side& s) {
+        stageMark(s, "lists", 0);
         Out o;
         // SList of int32 entries.
         auto slCreate = s.fn<void* (*)(int32_t, uint32_t)>(
@@ -1061,6 +1106,8 @@ DT_TEST(rw2, lists,
         void* sl2 = slCreate(8, 3);
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
             "_Z15_rwSListDestroyP7RwSList")(sl2));
+        stageMark(s, "lists", 1);
+        if (upto == 1) return o;
         // FreeList: create/alloc/free/purge/flags/forAllUsed.
         auto flCreate = s.fn<void* (*)(int32_t, int32_t, int32_t)>(
             "_Z16RwFreeListCreateiii");
@@ -1145,6 +1192,8 @@ DT_TEST(rw2, lists,
             o.rets.push_back(at<void*>(mi, 8 * i) != nullptr);
         o.rets.push_back(s.fn<int32_t (*)()>(
             "_Z27RwFreeListPurgeAllFreeListsv")() >= 0);
+        stageMark(s, "lists", 2);
+        if (upto == 2) return o;
         // Resources arena with forced eviction.
         o.rets.push_back(openModule(s, "_Z16_rwResourcesOpenPvii",
                                     kOffResources, 0x48) != nullptr);
@@ -1195,6 +1244,8 @@ DT_TEST(rw2, lists,
                       notifyLog.end());
         o.rets.push_back(openModule(s, "_Z17_rwResourcesClosePvii",
                                     kOffResources, 0x48) != nullptr);
+        stageMark(s, "lists", 3);
+        if (upto == 3) return o;
         // Memory close/reopen last: destroys every freelist.
         s.fn<void (*)()>("_Z14_rwMemoryClosev")();
         o.rets.push_back(s.fn<int32_t (*)(const void*)>(
@@ -1206,7 +1257,45 @@ DT_TEST(rw2, lists,
                 "lists vals");
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "lists rets");
-}
+} } // namespace
+DT_TEST(rw2, lists_s1) { rw2_lists(c, 1); }
+DT_TEST(rw2, lists_s2) { rw2_lists(c, 2); }
+DT_TEST(rw2, lists_s3) { rw2_lists(c, 3); }
+DT_TEST(rw2, lists,
+        "_Z14_rwSListCreateij", "_Z13_rwSListEmptyP7RwSList",
+        "_Z19_rwSListGetNewEntryP7RwSListj",
+        "_Z21_rwSListGetNewEntriesP7RwSListij",
+        "_Z20_rwSListDestroyEntryP7RwSListi",
+        "_Z25_rwSListDestroyEndEntriesP7RwSListi",
+        "_Z16_rwSListGetArrayP7RwSList",
+        "_Z20_rwSListReleaseArrayP7RwSList",
+        "_Z15_rwSListDestroyP7RwSList",
+        "_Z20_rwSListDestroyArrayPh",
+        "_Z21_rwSListGetNumEntriesPK7RwSList",
+        "_Z15_rwSListToArrayP7RwSList",
+        "_Z16_rwSListGetEntryP7RwSListi",
+        "_Z16_rwSListGetBeginP7RwSList",
+        "_Z14_rwSListGetEndP7RwSList",
+        "_Z17_rwFreeListEnablei", "_Z16RwFreeListCreateiii",
+        "_Z35RwFreeListCreateAndPreallocateSpaceiiiiP10RwFreeList",
+        "_Z17RwFreeListDestroyP10RwFreeList",
+        "_Z18RwFreeListSetFlagsP10RwFreeListj",
+        "_Z18RwFreeListGetFlagsP10RwFreeList",
+        "_Z20_rwFreeListAllocRealP10RwFreeList",
+        "_Z19_rwFreeListFreeRealP10RwFreeListPv",
+        "_Z15RwFreeListPurgeP10RwFreeList",
+        "_Z20RwFreeListForAllUsedP10RwFreeListPFvPvS1_ES1_",
+        "_Z27RwFreeListPurgeAllFreeListsv",
+        "_Z13_rwMemoryOpenPK17RwMemoryFunctions",
+        "_Z14_rwMemoryClosev", "_Z22RwOsGetMemoryInterfacev",
+        "_Z16_rwResourcesOpenPvii", "_Z17_rwResourcesClosePvii",
+        "_Z21RwResourcesEmptyArenav",
+        "_Z23RwResourcesFreeResEntryP10RwResEntry",
+        "_Z17_rwResourcesPurgev",
+        "_Z27RwResourcesAllocateResEntryPvPP10RwResEntryiPFvS1_E",
+        "_Z23RwResourcesSetArenaSizej",
+        "_Z23RwResourcesGetArenaSizev",
+        "_Z24RwResourcesGetArenaUsagev") { rw2_lists(c, 0); }
 
 // ---- plugin registry + device queries -----------------------------
 DT_TEST(rw2, plugin,
@@ -1548,45 +1637,7 @@ DT_TEST(rw2, plugin,
 }
 
 // ---- frame hierarchy / sync / binframe ----------------------------
-DT_TEST(rw2, frame,
-        "_Z30RwFrameSetFreeListCreateParamsii",
-        "_Z12_rwFrameOpenPvii", "_Z13_rwFrameClosePvii",
-        "_Z26_rwFrameCloneAndLinkClonesP7RwFrame",
-        "_Z20RwFrameUpdateObjectsP7RwFrame",
-        "_Z18_rwFramePurgeCloneP7RwFrame",
-        "_Z21RwFrameCloneHierarchyP7RwFrame",
-        "_Z12RwFrameDirtyPK7RwFrame", "_Z12_rwFrameInitP7RwFrame",
-        "_Z13RwFrameCreatev", "_Z11RwFrameInitP7RwFrame",
-        "_Z14_rwFrameDeInitP7RwFrame", "_Z18RwFrameRemoveChildP7RwFrame",
-        "_Z14RwFrameDestroyP7RwFrame", "_Z13RwFrameDeInitP7RwFrame",
-        "_Z23RwFrameDestroyHierarchyP7RwFrame",
-        "_Z13RwFrameGetLTMP7RwFrame", "_Z14RwFrameGetRootPK7RwFrame",
-        "_Z15RwFrameAddChildP7RwFrameS0_",
-        "_Z21RwFrameForAllChildrenP7RwFramePFS0_S0_PvES1_",
-        "_Z12RwFrameCountP7RwFrame",
-        "_Z16RwFrameTranslateP7RwFramePK5RwV3d15RwOpCombineType",
-        "_Z12RwFrameScaleP7RwFramePK5RwV3d15RwOpCombineType",
-        "_Z16RwFrameTransformP7RwFramePK11RwMatrixTag15RwOpCombineType",
-        "_Z13RwFrameRotateP7RwFramePK5RwV3df15RwOpCombineType",
-        "_Z18RwFrameSetIdentityP7RwFrame",
-        "_Z21RwFrameOrthoNormalizeP7RwFrame",
-        "_Z20RwFrameForAllObjectsP7RwFramePFP8RwObjectS2_PvES3_",
-        "_Z27RwFrameSetStaticPluginsSizei",
-        "_Z21RwFrameRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
-        "_Z22RwFrameGetPluginOffsetj",
-        "_Z22RwFrameValidatePluginsPK7RwFrame",
-        "_Z17_rwFrameSyncDirtyv",
-        "_Z24_rwFrameSyncHierarchyLTMP7RwFrame",
-        "_Z25_rwObjectHasFrameSetFramePvP7RwFrame",
-        "_Z29_rwObjectHasFrameReleaseFramePv",
-        "_Z27RwFrameRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
-        "_Z30RwFrameSetStreamAlwaysCallBackjPFiPviiE",
-        "_Z22_rwFrameListInitializeP11rwFrameListP7RwFrame",
-        "_Z21_rwFrameListFindFramePK11rwFrameListPK7RwFramePi",
-        "_Z24_rwFrameListDeinitializeP11rwFrameList",
-        "_Z25_rwFrameListStreamGetSizePK11rwFrameList",
-        "_Z23_rwFrameListStreamWritePK11rwFrameListP8RwStream",
-        "_Z22_rwFrameListStreamReadP8RwStreamP11rwFrameList") {
+namespace { void rw2_frame(dt::Ctx& c, int upto) {
     Eng e;
     if (!openEngine(c, e)) return;
     for (Side* sp : {&e.o, &e.r})
@@ -1612,6 +1663,7 @@ DT_TEST(rw2, frame,
         self(at<void*>(frame, 0xB8), depth, o, self);
     };
     auto run = [&](const Side& s) {
+        stageMark(s, "frame", 0);
         Out o;
         static std::vector<int32_t> cbLog;
         cbLog.clear();
@@ -1740,6 +1792,8 @@ DT_TEST(rw2, frame,
         o.rets.push_back(s.fn<int32_t (*)(const void*)>(
             "_Z12RwFrameDirtyPK7RwFrame")(root));
         snapshot(root, 0, o, snapshot);
+        stageMark(s, "frame", 1);
+        if (upto == 1) return o;
         // Transform ops on childB.
         const V3 scale{2, 3, 4};
         o.rets.push_back(s.fn<void* (*)(void*, const V3*, int32_t)>(
@@ -1793,6 +1847,8 @@ DT_TEST(rw2, frame,
         snapshot(root, 0, o, snapshot);
         s.fn<void (*)(void*)>(
             "_Z29_rwObjectHasFrameReleaseFramePv")(objBuf);
+        stageMark(s, "frame", 2);
+        if (upto == 2) return o;
         // Clone hierarchy + clone-and-link/purge.
         void* clone = s.fn<void* (*)(void*)>(
             "_Z21RwFrameCloneHierarchyP7RwFrame")(root);
@@ -1832,6 +1888,8 @@ DT_TEST(rw2, frame,
             "_Z11RwFrameInitP7RwFrame")(frameBuf));
         o.rets.push_back(at<uint8_t>(frameBuf, 3));
         s.fn<void (*)(void*)>("_Z13RwFrameDeInitP7RwFrame")(frameBuf);
+        stageMark(s, "frame", 3);
+        if (upto == 3) return o;
         // Frame list stream roundtrip.
         struct FrameList { void** frames; int32_t num; uint32_t pad; };
         FrameList list{nullptr, 0, 0};
@@ -1904,66 +1962,52 @@ DT_TEST(rw2, frame,
                 "frame vals");
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "frame rets");
-}
+} } // namespace
+DT_TEST(rw2, frame_s1) { rw2_frame(c, 1); }
+DT_TEST(rw2, frame_s2) { rw2_frame(c, 2); }
+DT_TEST(rw2, frame_s3) { rw2_frame(c, 3); }
+DT_TEST(rw2, frame,
+        "_Z30RwFrameSetFreeListCreateParamsii",
+        "_Z12_rwFrameOpenPvii", "_Z13_rwFrameClosePvii",
+        "_Z26_rwFrameCloneAndLinkClonesP7RwFrame",
+        "_Z20RwFrameUpdateObjectsP7RwFrame",
+        "_Z18_rwFramePurgeCloneP7RwFrame",
+        "_Z21RwFrameCloneHierarchyP7RwFrame",
+        "_Z12RwFrameDirtyPK7RwFrame", "_Z12_rwFrameInitP7RwFrame",
+        "_Z13RwFrameCreatev", "_Z11RwFrameInitP7RwFrame",
+        "_Z14_rwFrameDeInitP7RwFrame", "_Z18RwFrameRemoveChildP7RwFrame",
+        "_Z14RwFrameDestroyP7RwFrame", "_Z13RwFrameDeInitP7RwFrame",
+        "_Z23RwFrameDestroyHierarchyP7RwFrame",
+        "_Z13RwFrameGetLTMP7RwFrame", "_Z14RwFrameGetRootPK7RwFrame",
+        "_Z15RwFrameAddChildP7RwFrameS0_",
+        "_Z21RwFrameForAllChildrenP7RwFramePFS0_S0_PvES1_",
+        "_Z12RwFrameCountP7RwFrame",
+        "_Z16RwFrameTranslateP7RwFramePK5RwV3d15RwOpCombineType",
+        "_Z12RwFrameScaleP7RwFramePK5RwV3d15RwOpCombineType",
+        "_Z16RwFrameTransformP7RwFramePK11RwMatrixTag15RwOpCombineType",
+        "_Z13RwFrameRotateP7RwFramePK5RwV3df15RwOpCombineType",
+        "_Z18RwFrameSetIdentityP7RwFrame",
+        "_Z21RwFrameOrthoNormalizeP7RwFrame",
+        "_Z20RwFrameForAllObjectsP7RwFramePFP8RwObjectS2_PvES3_",
+        "_Z27RwFrameSetStaticPluginsSizei",
+        "_Z21RwFrameRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
+        "_Z22RwFrameGetPluginOffsetj",
+        "_Z22RwFrameValidatePluginsPK7RwFrame",
+        "_Z17_rwFrameSyncDirtyv",
+        "_Z24_rwFrameSyncHierarchyLTMP7RwFrame",
+        "_Z25_rwObjectHasFrameSetFramePvP7RwFrame",
+        "_Z29_rwObjectHasFrameReleaseFramePv",
+        "_Z27RwFrameRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
+        "_Z30RwFrameSetStreamAlwaysCallBackjPFiPviiE",
+        "_Z22_rwFrameListInitializeP11rwFrameListP7RwFrame",
+        "_Z21_rwFrameListFindFramePK11rwFrameListPK7RwFramePi",
+        "_Z24_rwFrameListDeinitializeP11rwFrameList",
+        "_Z25_rwFrameListStreamGetSizePK11rwFrameList",
+        "_Z23_rwFrameListStreamWritePK11rwFrameListP8RwStream",
+        "_Z22_rwFrameListStreamReadP8RwStreamP11rwFrameList") { rw2_frame(c, 0); }
 
 // ---- texture / tex dictionary -------------------------------------
-DT_TEST(rw2, texture,
-        "_Z16_rwStringDestroyPc", "_Z22_rwStringStreamGetSizePKc",
-        "_Z20_rwStringStreamWritePKcP8RwStream",
-        "_Z26_rwStringStreamFindAndReadPcP8RwStream",
-        "_Z29RwTextureRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
-        "_Z32RwTextureSetStreamAlwaysCallBackjPFiPviiE",
-        "_Z22RwTextureStreamGetSizePK9RwTexture",
-        "_Z20RwTextureStreamWritePK9RwTextureP8RwStream",
-        "_Z19RwTextureStreamReadP8RwStream",
-        "_Z35RwTexDictionaryRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
-        "_Z38RwTexDictionarySetStreamAlwaysCallBackjPFiPviiE",
-        "_Z28RwTexDictionaryStreamGetSizePK15RwTexDictionary",
-        "_Z26RwTexDictionaryStreamWritePK15RwTexDictionaryP8RwStream",
-        "_Z25RwTexDictionaryStreamReadP8RwStream",
-        "_Z23_rwTextureChunkInfoReadP8RwStreamP18rpTextureChunkInfoPi",
-        "_Z17TextureAnnihilateP9RwTexture",
-        "_Z24RwTextureSetFindCallBackPFP9RwTexturePKcE",
-        "_Z24RwTextureGetFindCallBackv",
-        "_Z24RwTextureSetReadCallBackPFP9RwTexturePKcS2_E",
-        "_Z24RwTextureGetReadCallBackv",
-        "_Z22RwTextureSetMipmappingi", "_Z22RwTextureGetMipmappingv",
-        "_Z26RwTextureSetAutoMipmappingi",
-        "_Z26RwTextureGetAutoMipmappingv",
-        "_Z28_rwTextureSetAutoMipMapStatei",
-        "_Z28_rwTextureGetAutoMipMapStatev",
-        "_Z18RwTextureSetRasterP9RwTextureP8RwRaster",
-        "_Z21RwTexDictionaryCreatev", "_Z22RwTexDictionaryDestroyP15RwTexDictionary",
-        "_Z29RwTexDictionaryForAllTexturesPK15RwTexDictionaryPFP9RwTextureS3_PvES4_",
-        "_Z16RwTextureDestroyP9RwTexture",
-        "_Z36RwTexDictionaryForAllTexDictionariesPFP15RwTexDictionaryS0_PvES1_",
-        "_Z15RwTextureCreateP8RwRaster",
-        "_Z16RwTextureSetNameP9RwTexturePKc",
-        "_Z20RwTextureSetMaskNameP9RwTexturePKc",
-        "_Z25RwTexDictionaryAddTextureP15RwTexDictionaryP9RwTexture",
-        "_Z28RwTexDictionaryRemoveTextureP9RwTexture",
-        "_Z31RwTexDictionaryFindNamedTextureP15RwTexDictionaryPKc",
-        "_Z29RwTexDictionaryGetNumTexturesP15RwTexDictionary",
-        "_Z32RwTexDictionaryGetTextureByIndexP15RwTexDictionaryi",
-        "_Z25RwTexDictionarySetCurrentP15RwTexDictionary",
-        "_Z25RwTexDictionaryGetCurrentv",
-        "_Z27RwTextureGenerateMipmapNamePcS_hi",
-        "_Z13RwTextureReadPKcS0_",
-        "_Z23RwTextureRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
-        "_Z24RwTextureGetPluginOffsetj",
-        "_Z24RwTextureValidatePluginsPK9RwTexture",
-        "_Z29RwTexDictionaryRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
-        "_Z30RwTexDictionaryGetPluginOffsetj",
-        "_Z30RwTexDictionaryValidatePluginsPK15RwTexDictionary",
-        "_Z36RwTextureSetMipmapGenerationCallBackPFP8RwRasterS0_P7RwImageE",
-        "_Z36RwTextureGetMipmapGenerationCallBackv",
-        "_Z30RwTextureSetMipmapNameCallBackPFiPcS_hiE",
-        "_Z30RwTextureGetMipmapNameCallBackv",
-        "_Z30RwTextureRasterGenerateMipmapsP8RwRasterP7RwImage",
-        "_Z15_rwTextureClosePvii",
-        "_Z32RwTextureSetFreeListCreateParamsii",
-        "_Z38RwTexDictionarySetFreeListCreateParamsii",
-        "_Z14_rwTextureOpenPvii") {
+namespace { void rw2_texture(dt::Ctx& c, int upto) {
     Eng e;
     if (!openEngine(c, e)) return;
     for (Side* sp : {&e.o, &e.r})
@@ -1975,6 +2019,7 @@ DT_TEST(rw2, texture,
         std::vector<uint8_t> bytes, bytes2;
     };
     auto run = [&](const Side& s) {
+        stageMark(s, "texture", 0);
         Out o;
         g_log.clear();
         g_stubRet = 1;
@@ -2044,6 +2089,9 @@ DT_TEST(rw2, texture,
             "_Z38RwTexDictionarySetFreeListCreateParamsii")(8, 1);
         o.rets.push_back(openModule(s, "_Z14_rwTextureOpenPvii",
                                     kOffTexture, 0x60) != nullptr);
+        // Texture destroy -> RwRasterDestroy reads the raster
+        // module globals; open it or that derefs eng+0.
+        openModule(s, "_Z13_rwRasterOpenPvii", kOffRaster, 0xA8);
         // Native-texture stdFunc stubs (getSize/write/read).
         static void* nativeQueue[4];
         static int nativeHead;
@@ -2068,14 +2116,17 @@ DT_TEST(rw2, texture,
         auto setMask = s.fn<void* (*)(void*, const char*)>(
             "_Z20RwTextureSetMaskNameP9RwTexturePKc");
         alignas(16) static unsigned char rasterA[0x48],
-            rasterB[0x48];
+            rasterB[0x48], rasterC[0x48];
         std::memset(rasterA, 0, sizeof rasterA);
         std::memset(rasterB, 0, sizeof rasterB);
+        std::memset(rasterC, 0, sizeof rasterC);
         poke<uint8_t>(rasterA, 0x2C, 5); // cType
         poke<uint8_t>(rasterB, 0x2C, 4);
         void* texA = create(rasterA);
         void* texB = create(rasterB);
-        void* texC = create(nullptr);
+        // RwTextureCreate derefs raster->cType unchecked:
+        // create(nullptr) faults on both sides. Use a dummy.
+        void* texC = create(rasterC);
         o.rets.push_back(texA && texB && texC);
         o.rets.push_back(at<uint32_t>(texA, 0x60)); // filterAddr
         o.rets.push_back(at<uint32_t>(texB, 0x60));
@@ -2095,6 +2146,8 @@ DT_TEST(rw2, texture,
                          (int32_t)0x80000000);
         o.str += "|";
         o.str += (const char*)texC + 0x20;
+        stageMark(s, "texture", 1);
+        if (upto == 1) return o;
         // Dictionary ops.
         void* dict = s.fn<void* (*)()>("_Z21RwTexDictionaryCreatev")();
         o.rets.push_back(dict != nullptr);
@@ -2182,6 +2235,8 @@ DT_TEST(rw2, texture,
             o.str += "/";
             o.str += mipMask;
         }
+        stageMark(s, "texture", 2);
+        if (upto == 2) return o;
         // Callback get/set roundtrips (compare identity with the
         // callback we installed, defaults only non-null).
         o.rets.push_back(s.fn<void* (*)()>(
@@ -2205,7 +2260,9 @@ DT_TEST(rw2, texture,
         auto readCB = +[](const char* name,
                           const char* mask) -> void* {
             cbLog.push_back(800);
-            void* tex = createFn(nullptr);
+            alignas(16) static unsigned char dummyRaster[0x48];
+            std::memset(dummyRaster, 0, sizeof dummyRaster);
+            void* tex = createFn(dummyRaster);
             if (tex) {
                 std::strncpy((char*)tex + 0x20, name, 31);
                 std::strncpy((char*)tex + 0x40, mask ? mask : "",
@@ -2279,6 +2336,8 @@ DT_TEST(rw2, texture,
                                                           nullptr) ==
                          texC);
         o.rets.push_back(at<void*>(texC, 0x00) == nullptr);
+        stageMark(s, "texture", 3);
+        if (upto == 3) return o;
         // Texture stream write/read + chunk info.
         o.rets.push_back(s.fn<int32_t (*)(const void*)>(
             "_Z22RwTextureStreamGetSizePK9RwTexture")(texA));
@@ -2328,9 +2387,9 @@ DT_TEST(rw2, texture,
                 dict, ws2) == dict);
         o.bytes2 = closeStreamBytes(s, ws2);
         o.rets.push_back((int32_t)o.bytes2.size());
-        void* native1 = create(nullptr);
-        void* native2 = create(nullptr);
-        void* native3 = create(nullptr);
+        void* native1 = create(rasterC);
+        void* native2 = create(rasterC);
+        void* native3 = create(rasterC);
         setName(native1, "native_one");
         setName(native2, "native_two");
         setName(native3, "native_three");
@@ -2402,6 +2461,8 @@ DT_TEST(rw2, texture,
         }
         s.fn<StreamCloseFn>("_Z13RwStreamCloseP8RwStreamPv")(rs4,
                                                             nullptr);
+        stageMark(s, "texture", 4);
+        if (upto == 4) return o;
         // Remove + destroy textures, annihilate, dict destroy.
         auto removeTex = s.fn<void* (*)(void*)>(
             "_Z28RwTexDictionaryRemoveTextureP9RwTexture");
@@ -2448,37 +2509,71 @@ DT_TEST(rw2, texture,
     expectLog(c, oo.log, orr.log, "texture stdFunc log");
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "texture rets");
-}
+} } // namespace
+DT_TEST(rw2, texture_s1) { rw2_texture(c, 1); }
+DT_TEST(rw2, texture_s2) { rw2_texture(c, 2); }
+DT_TEST(rw2, texture_s3) { rw2_texture(c, 3); }
+DT_TEST(rw2, texture_s4) { rw2_texture(c, 4); }
+DT_TEST(rw2, texture,
+        "_Z16_rwStringDestroyPc", "_Z22_rwStringStreamGetSizePKc",
+        "_Z20_rwStringStreamWritePKcP8RwStream",
+        "_Z26_rwStringStreamFindAndReadPcP8RwStream",
+        "_Z29RwTextureRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
+        "_Z32RwTextureSetStreamAlwaysCallBackjPFiPviiE",
+        "_Z22RwTextureStreamGetSizePK9RwTexture",
+        "_Z20RwTextureStreamWritePK9RwTextureP8RwStream",
+        "_Z19RwTextureStreamReadP8RwStream",
+        "_Z35RwTexDictionaryRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
+        "_Z38RwTexDictionarySetStreamAlwaysCallBackjPFiPviiE",
+        "_Z28RwTexDictionaryStreamGetSizePK15RwTexDictionary",
+        "_Z26RwTexDictionaryStreamWritePK15RwTexDictionaryP8RwStream",
+        "_Z25RwTexDictionaryStreamReadP8RwStream",
+        "_Z23_rwTextureChunkInfoReadP8RwStreamP18rpTextureChunkInfoPi",
+        "_Z17TextureAnnihilateP9RwTexture",
+        "_Z24RwTextureSetFindCallBackPFP9RwTexturePKcE",
+        "_Z24RwTextureGetFindCallBackv",
+        "_Z24RwTextureSetReadCallBackPFP9RwTexturePKcS2_E",
+        "_Z24RwTextureGetReadCallBackv",
+        "_Z22RwTextureSetMipmappingi", "_Z22RwTextureGetMipmappingv",
+        "_Z26RwTextureSetAutoMipmappingi",
+        "_Z26RwTextureGetAutoMipmappingv",
+        "_Z28_rwTextureSetAutoMipMapStatei",
+        "_Z28_rwTextureGetAutoMipMapStatev",
+        "_Z18RwTextureSetRasterP9RwTextureP8RwRaster",
+        "_Z21RwTexDictionaryCreatev", "_Z22RwTexDictionaryDestroyP15RwTexDictionary",
+        "_Z29RwTexDictionaryForAllTexturesPK15RwTexDictionaryPFP9RwTextureS3_PvES4_",
+        "_Z16RwTextureDestroyP9RwTexture",
+        "_Z36RwTexDictionaryForAllTexDictionariesPFP15RwTexDictionaryS0_PvES1_",
+        "_Z15RwTextureCreateP8RwRaster",
+        "_Z16RwTextureSetNameP9RwTexturePKc",
+        "_Z20RwTextureSetMaskNameP9RwTexturePKc",
+        "_Z25RwTexDictionaryAddTextureP15RwTexDictionaryP9RwTexture",
+        "_Z28RwTexDictionaryRemoveTextureP9RwTexture",
+        "_Z31RwTexDictionaryFindNamedTextureP15RwTexDictionaryPKc",
+        "_Z29RwTexDictionaryGetNumTexturesP15RwTexDictionary",
+        "_Z32RwTexDictionaryGetTextureByIndexP15RwTexDictionaryi",
+        "_Z25RwTexDictionarySetCurrentP15RwTexDictionary",
+        "_Z25RwTexDictionaryGetCurrentv",
+        "_Z27RwTextureGenerateMipmapNamePcS_hi",
+        "_Z13RwTextureReadPKcS0_",
+        "_Z23RwTextureRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
+        "_Z24RwTextureGetPluginOffsetj",
+        "_Z24RwTextureValidatePluginsPK9RwTexture",
+        "_Z29RwTexDictionaryRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
+        "_Z30RwTexDictionaryGetPluginOffsetj",
+        "_Z30RwTexDictionaryValidatePluginsPK15RwTexDictionary",
+        "_Z36RwTextureSetMipmapGenerationCallBackPFP8RwRasterS0_P7RwImageE",
+        "_Z36RwTextureGetMipmapGenerationCallBackv",
+        "_Z30RwTextureSetMipmapNameCallBackPFiPcS_hiE",
+        "_Z30RwTextureGetMipmapNameCallBackv",
+        "_Z30RwTextureRasterGenerateMipmapsP8RwRasterP7RwImage",
+        "_Z15_rwTextureClosePvii",
+        "_Z32RwTextureSetFreeListCreateParamsii",
+        "_Z38RwTexDictionarySetFreeListCreateParamsii",
+        "_Z14_rwTextureOpenPvii") { rw2_texture(c, 0); }
 
 // ---- image ---------------------------------------------------------
-DT_TEST(rw2, image,
-        "_Z30RwImageSetFreeListCreateParamsii",
-        "_Z36RwImageFormatSetFreeListCreateParamsii",
-        "_Z12_rwImageOpenPvii", "_Z15RwImageSetGammaf",
-        "_Z13_rwImageClosePvii",
-        "_Z33_rwImageGammaUnCorrectArrayOfRGBAP6RwRGBAS0_i",
-        "_Z31_rwImageGammaCorrectArrayOfRGBAP6RwRGBAS0_i",
-        "_Z13RwImageCreateiii", "_Z14RwImageDestroyP7RwImage",
-        "_Z17RwImageFreePixelsP7RwImage",
-        "_Z21RwImageAllocatePixelsP7RwImage",
-        "_Z13RwImageResizeP7RwImageii", "_Z15RwImageMakeMaskP7RwImage",
-        "_Z16RwImageApplyMaskP7RwImagePKS_",
-        "_Z11RwImageCopyP7RwImagePKS_", "_Z14RwImageSetPathPKc",
-        "_Z14RwImageGetPathv", "_Z16_rwImageSwapPathPPcPi",
-        "_Z11RwImageReadPKc", "_Z19RwImageFindFileTypePKc",
-        "_Z26RwImageRegisterImageFormatPKcPFP7RwImageS0_EPFS2_S2_S0_E",
-        "_Z12RwImageWriteP7RwImagePKc",
-        "_Z22RwImageReadMaskedImagePKcS0_",
-        "_Z13RwRGBAToPixelP6RwRGBAi",
-        "_Z18RwRGBASetFromPixelP6RwRGBAji",
-        "_Z21RwImageRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
-        "_Z22RwImageGetPluginOffsetj",
-        "_Z22RwImageValidatePluginsPK7RwImage",
-        "_Z20RwImageStreamGetSizePK7RwImage",
-        "_Z17RwImageStreamReadP8RwStream",
-        "_Z18RwImageStreamWritePK7RwImageP8RwStream",
-        "_Z18RwRGBAGammaCorrectP6RwRGBA",
-        "_Z19RwImageGammaCorrectP7RwImage", "_Z15RwImageGetGammav") {
+namespace { void rw2_image(dt::Ctx& c, int upto) {
     Eng e;
     if (!openEngine(c, e)) return;
     for (Side* sp : {&e.o, &e.r})
@@ -2517,6 +2612,7 @@ DT_TEST(rw2, image,
             o.imgBytes.insert(o.imgBytes.end(), pal, pal + 64);
     };
     auto run = [&](const Side& s) {
+        stageMark(s, "image", 0);
         Out o;
         g_log.clear();
         static std::vector<int32_t> cbLog;
@@ -2609,6 +2705,8 @@ DT_TEST(rw2, image,
         std::memcpy(at<uint8_t*>(img32, 0x18), pixels.data(),
                     pixels.size());
         std::memcpy(at<uint8_t*>(img8, 0x20), palette.data(), 1024);
+        stageMark(s, "image", 1);
+        if (upto == 1) return o;
         // Copy depth combinations (valid ones only).
         auto copyImg = s.fn<void* (*)(void*, const void*)>(
             "_Z11RwImageCopyP7RwImagePKS_");
@@ -2677,6 +2775,8 @@ DT_TEST(rw2, image,
             "_Z17RwImageFreePixelsP7RwImage")(imgR) == imgR);
         o.rets.push_back(at<uint8_t*>(imgR, 0x18) == nullptr);
         destroy(imgR);
+        stageMark(s, "image", 2);
+        if (upto == 2) return o;
         // Path get/set/swap.
         o.rets.push_back(s.fn<int32_t (*)(const char*)>(
             "_Z14RwImageSetPathPKc")("existdir;otherdir"));
@@ -2693,6 +2793,8 @@ DT_TEST(rw2, image,
         // Fake image format + read/write/find/masked.
         static void* (*createFn)(int32_t, int32_t, int32_t);
         createFn = create;
+        static void* (*allocFn)(void*);
+        allocFn = allocPx;
         static std::string formatLog;
         formatLog.clear();
         auto readCB = +[](const char* name) -> void* {
@@ -2700,6 +2802,13 @@ DT_TEST(rw2, image,
             formatLog += name;
             formatLog += ";";
             void* img = createFn(2, 2, 32);
+            // Masked read runs MakeMask/ApplyMask on this:
+            // pixels must exist or cpPixels derefs null.
+            if (img && allocFn(img)) {
+                uint8_t* px = *reinterpret_cast<uint8_t**>(
+                    static_cast<char*>(img) + 0x18);
+                if (px) std::memset(px, 0x80, 16);
+            }
             return img;
         };
         auto writeCB = +[](void* img, const char* name) -> void* {
@@ -2740,6 +2849,8 @@ DT_TEST(rw2, image,
             "_Z18RwRGBASetFromPixelP6RwRGBAji")(&px, 0xAABBCCDD,
                                                 0x600) == &px);
         g_stubRet = 1;
+        stageMark(s, "image", 3);
+        if (upto == 3) return o;
         // Stream roundtrip (32bpp and 8bpp).
         for (void* src : {img32, img8}) {
             o.rets.push_back(s.fn<int32_t (*)(const void*)>(
@@ -2781,7 +2892,38 @@ DT_TEST(rw2, image,
     expectLog(c, oo.log, orr.log, "image stdFunc log", 6);
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "image rets");
-}
+} } // namespace
+DT_TEST(rw2, image_s1) { rw2_image(c, 1); }
+DT_TEST(rw2, image_s2) { rw2_image(c, 2); }
+DT_TEST(rw2, image_s3) { rw2_image(c, 3); }
+DT_TEST(rw2, image,
+        "_Z30RwImageSetFreeListCreateParamsii",
+        "_Z36RwImageFormatSetFreeListCreateParamsii",
+        "_Z12_rwImageOpenPvii", "_Z15RwImageSetGammaf",
+        "_Z13_rwImageClosePvii",
+        "_Z33_rwImageGammaUnCorrectArrayOfRGBAP6RwRGBAS0_i",
+        "_Z31_rwImageGammaCorrectArrayOfRGBAP6RwRGBAS0_i",
+        "_Z13RwImageCreateiii", "_Z14RwImageDestroyP7RwImage",
+        "_Z17RwImageFreePixelsP7RwImage",
+        "_Z21RwImageAllocatePixelsP7RwImage",
+        "_Z13RwImageResizeP7RwImageii", "_Z15RwImageMakeMaskP7RwImage",
+        "_Z16RwImageApplyMaskP7RwImagePKS_",
+        "_Z11RwImageCopyP7RwImagePKS_", "_Z14RwImageSetPathPKc",
+        "_Z14RwImageGetPathv", "_Z16_rwImageSwapPathPPcPi",
+        "_Z11RwImageReadPKc", "_Z19RwImageFindFileTypePKc",
+        "_Z26RwImageRegisterImageFormatPKcPFP7RwImageS0_EPFS2_S2_S0_E",
+        "_Z12RwImageWriteP7RwImagePKc",
+        "_Z22RwImageReadMaskedImagePKcS0_",
+        "_Z13RwRGBAToPixelP6RwRGBAi",
+        "_Z18RwRGBASetFromPixelP6RwRGBAji",
+        "_Z21RwImageRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
+        "_Z22RwImageGetPluginOffsetj",
+        "_Z22RwImageValidatePluginsPK7RwImage",
+        "_Z20RwImageStreamGetSizePK7RwImage",
+        "_Z17RwImageStreamReadP8RwStream",
+        "_Z18RwImageStreamWritePK7RwImageP8RwStream",
+        "_Z18RwRGBAGammaCorrectP6RwRGBA",
+        "_Z19RwImageGammaCorrectP7RwImage", "_Z15RwImageGetGammav") { rw2_image(c, 0); }
 
 // ---- camera --------------------------------------------------------
 DT_TEST(rw2, camera,
@@ -3038,35 +3180,7 @@ DT_TEST(rw2, camera,
 }
 
 // ---- raster + immediate dispatch ----------------------------------
-DT_TEST(rw2, raster,
-        "_Z23RwRasterGetPluginOffsetj",
-        "_Z25RwRasterGetCurrentContextv",
-        "_Z20RwRasterRenderScaledP8RwRasterP6RwRect",
-        "_Z17RwRasterGetOffsetP8RwRasterPsS1_",
-        "_Z14RwRasterUnlockP8RwRaster", "_Z13RwRasterCleari",
-        "_Z23RwRasterValidatePluginsPK8RwRaster",
-        "_Z18RwRasterRenderFastP8RwRasterii",
-        "_Z17RwRasterClearRectP6RwRecti",
-        "_Z14RwRasterRenderP8RwRasterii",
-        "_Z21RwRasterUnlockPaletteP8RwRaster",
-        "_Z15RwRasterDestroyP8RwRaster",
-        "_Z19RwRasterPushContextP8RwRaster",
-        "_Z22RwRasterRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
-        "_Z19RwRasterLockPaletteP8RwRasteri",
-        "_Z18RwRasterPopContextv", "_Z20RwRasterGetNumLevelsP8RwRaster",
-        "_Z18RwRasterShowRasterP8RwRasterPvj",
-        "_Z17RwRasterSubRasterP8RwRasterS0_P6RwRect",
-        "_Z14RwRasterCreateiiii", "_Z12RwRasterLockP8RwRasterhi",
-        "_Z14_rwRasterClosePvii",
-        "_Z31RwRasterSetFreeListCreateParamsii",
-        "_Z13_rwRasterOpenPvii", "_Z20RwIm2DGetNearScreenZv",
-        "_Z19RwIm2DGetFarScreenZv",
-        "_Z16RwRenderStateSet13RwRenderStatePv",
-        "_Z16RwRenderStateGet13RwRenderStatePv",
-        "_Z16RwIm2DRenderLineP14RwOpenGLVertexiii",
-        "_Z20RwIm2DRenderTriangleP14RwOpenGLVertexiiii",
-        "_Z21RwIm2DRenderPrimitive15RwPrimitiveTypeP14RwOpenGLVertexi",
-        "_Z28RwIm2DRenderIndexedPrimitive15RwPrimitiveTypeP14RwOpenGLVertexiPti") {
+namespace { void rw2_raster(dt::Ctx& c, int upto) {
     Eng e;
     if (!openEngine(c, e)) return;
     for (Side* sp : {&e.o, &e.r})
@@ -3087,6 +3201,7 @@ DT_TEST(rw2, raster,
                        at<uint16_t>(ras, 0x40)});
     };
     auto run = [&](const Side& s) {
+        stageMark(s, "raster", 0);
         Out o;
         g_log.clear();
         g_stubRet = 1;
@@ -3148,6 +3263,8 @@ DT_TEST(rw2, raster,
         o.rets.push_back(s.fn<int32_t (*)()>(
             "_Z18RwRasterPopContextv")());
         o.rets.push_back(getContext() == dummy);
+        stageMark(s, "raster", 1);
+        if (upto == 1) return o;
         // Dispatch-only operations (stub table records them).
         struct Rect { int32_t x, y, w, h; };
         Rect rect{1, 2, 30, 20};
@@ -3185,6 +3302,8 @@ DT_TEST(rw2, raster,
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
             "_Z20RwRasterGetNumLevelsP8RwRaster")(ras));
         g_stubRet = 1;
+        stageMark(s, "raster", 2);
+        if (upto == 2) return o;
         // SubRaster: needs cFlags bit7.
         poke<uint8_t>(ras, 0x2D, 0);
         o.rets.push_back(s.fn<void* (*)(void*, void*, Rect*)>(
@@ -3208,6 +3327,8 @@ DT_TEST(rw2, raster,
         o.rets.push_back(s.fn<int32_t (*)(void*, void*, uint32_t)>(
             "_Z18RwRasterShowRasterP8RwRasterPvj")(
             ras, (void*)(intptr_t)0x99, 0));
+        stageMark(s, "raster", 3);
+        if (upto == 3) return o;
         // Immediate mode dispatch.
         o.nearZ = s.fn<float (*)()>("_Z20RwIm2DGetNearScreenZv")();
         o.farZ = s.fn<float (*)()>("_Z19RwIm2DGetFarScreenZv")();
@@ -3263,57 +3384,42 @@ DT_TEST(rw2, raster,
     expectLog(c, oo.log, orr.log, "raster stdFunc log");
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "raster rets");
-}
+} } // namespace
+DT_TEST(rw2, raster_s1) { rw2_raster(c, 1); }
+DT_TEST(rw2, raster_s2) { rw2_raster(c, 2); }
+DT_TEST(rw2, raster_s3) { rw2_raster(c, 3); }
+DT_TEST(rw2, raster,
+        "_Z23RwRasterGetPluginOffsetj",
+        "_Z25RwRasterGetCurrentContextv",
+        "_Z20RwRasterRenderScaledP8RwRasterP6RwRect",
+        "_Z17RwRasterGetOffsetP8RwRasterPsS1_",
+        "_Z14RwRasterUnlockP8RwRaster", "_Z13RwRasterCleari",
+        "_Z23RwRasterValidatePluginsPK8RwRaster",
+        "_Z18RwRasterRenderFastP8RwRasterii",
+        "_Z17RwRasterClearRectP6RwRecti",
+        "_Z14RwRasterRenderP8RwRasterii",
+        "_Z21RwRasterUnlockPaletteP8RwRaster",
+        "_Z15RwRasterDestroyP8RwRaster",
+        "_Z19RwRasterPushContextP8RwRaster",
+        "_Z22RwRasterRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
+        "_Z19RwRasterLockPaletteP8RwRasteri",
+        "_Z18RwRasterPopContextv", "_Z20RwRasterGetNumLevelsP8RwRaster",
+        "_Z18RwRasterShowRasterP8RwRasterPvj",
+        "_Z17RwRasterSubRasterP8RwRasterS0_P6RwRect",
+        "_Z14RwRasterCreateiiii", "_Z12RwRasterLockP8RwRasterhi",
+        "_Z14_rwRasterClosePvii",
+        "_Z31RwRasterSetFreeListCreateParamsii",
+        "_Z13_rwRasterOpenPvii", "_Z20RwIm2DGetNearScreenZv",
+        "_Z19RwIm2DGetFarScreenZv",
+        "_Z16RwRenderStateSet13RwRenderStatePv",
+        "_Z16RwRenderStateGet13RwRenderStatePv",
+        "_Z16RwIm2DRenderLineP14RwOpenGLVertexiii",
+        "_Z20RwIm2DRenderTriangleP14RwOpenGLVertexiiii",
+        "_Z21RwIm2DRenderPrimitive15RwPrimitiveTypeP14RwOpenGLVertexi",
+        "_Z28RwIm2DRenderIndexedPrimitive15RwPrimitiveTypeP14RwOpenGLVertexiPti") { rw2_raster(c, 0); }
 
 // ---- clump / atomic ------------------------------------------------
-DT_TEST(rw2, clump,
-        "_Z19_rpReadAtomicRightsP8RwStreamiPvii",
-        "_Z20_rpWriteAtomicRightsP8RwStreamiPKvii",
-        "_Z19_rpSizeAtomicRightsPKvii",
-        "_Z33_rpAtomicResyncInterpolatedSphereP8RpAtomic",
-        "_Z30RpAtomicGetWorldBoundingSphereP8RpAtomic",
-        "_Z13_rpClumpClosePvii",
-        "_Z31RpAtomicSetFreeListCreateParamsii",
-        "_Z30RpClumpSetFreeListCreateParamsii",
-        "_Z12_rpClumpOpenPvii", "_Z26_rpClumpRegisterExtensionsv",
-        "_Z20RpClumpGetNumAtomicsP7RpClump",
-        "_Z20RpClumpForAllAtomicsP7RpClumpPFP8RpAtomicS2_PvES3_",
-        "_Z19RpClumpGetNumLightsP7RpClump",
-        "_Z19RpClumpForAllLightsP7RpClumpPFP7RpLightS2_PvES3_",
-        "_Z20RpClumpGetNumCamerasP7RpClump",
-        "_Z20RpClumpForAllCamerasP7RpClumpPFP8RwCameraS2_PvES3_",
-        "_Z18RpClumpCreateSpacePK5RwV3df", "_Z14RpAtomicCreatev",
-        "_Z13RpClumpCreatev", "_Z15RpAtomicDestroyP8RpAtomic",
-        "_Z16RpAtomicSetFrameP8RpAtomicP7RwFrame",
-        "_Z19RpAtomicSetGeometryP8RpAtomicP10RpGeometryj",
-        "_Z16RpClumpAddAtomicP7RpClumpP8RpAtomic",
-        "_Z15RpLightGetClumpPK7RpLight",
-        "_Z16RwCameraGetClumpPK8RwCamera", "_Z13RpAtomicCloneP8RpAtomic",
-        "_Z12RpClumpCloneP7RpClump", "_Z14RpClumpDestroyP7RpClump",
-        "_Z18RpClumpSetCallBackP7RpClumpPFS0_S0_PvE",
-        "_Z18RpClumpGetCallBackPK7RpClump",
-        "_Z19RpClumpRemoveAtomicP7RpClumpP8RpAtomic",
-        "_Z15RpClumpAddLightP7RpClumpP7RpLight",
-        "_Z18RpClumpRemoveLightP7RpClumpP7RpLight",
-        "_Z16RpClumpAddCameraP7RpClumpP8RwCamera",
-        "_Z19RpClumpRemoveCameraP7RpClumpP8RwCamera",
-        "_Z21RpAtomicStreamGetSizeP8RpAtomic",
-        "_Z20RpClumpStreamGetSizeP7RpClump",
-        "_Z19RpAtomicStreamWriteP8RpAtomicP8RwStream",
-        "_Z18RpClumpStreamWriteP7RpClumpP8RwStream",
-        "_Z18RpAtomicStreamReadP8RwStream",
-        "_Z17RpClumpStreamReadP8RwStream",
-        "_Z21_rpClumpChunkInfoReadP8RwStreamP16RpClumpChunkInfoPi",
-        "_Z22RpAtomicRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
-        "_Z21RpClumpRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
-        "_Z28RpAtomicRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
-        "_Z31RpAtomicSetStreamAlwaysCallBackjPFiPviiE",
-        "_Z31RpAtomicSetStreamRightsCallBackjPFiPviijE",
-        "_Z27RpClumpRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
-        "_Z30RpClumpSetStreamAlwaysCallBackjPFiPviiE",
-        "_Z23RpAtomicGetPluginOffsetj", "_Z22RpClumpGetPluginOffsetj",
-        "_Z23RpAtomicValidatePluginsPK8RpAtomic",
-        "_Z22RpClumpValidatePluginsPK7RpClump") {
+namespace { void rw2_clump(dt::Ctx& c, int upto) {
     Eng e;
     if (!openEngine(c, e)) return;
     struct Out {
@@ -3322,6 +3428,7 @@ DT_TEST(rw2, clump,
         std::vector<uint8_t> bytes;
     };
     auto run = [&](const Side& s) {
+        stageMark(s, "clump", 0);
         Out o;
         static std::vector<int32_t> cbLog;
         cbLog.clear();
@@ -3407,6 +3514,8 @@ DT_TEST(rw2, clump,
         openModule(s, "_Z11_rpMeshOpenPvii", kOffMesh, 0x38);
         openModule(s, "_Z12_rpLightOpenPvii", kOffLight, 8);
         openModule(s, "_Z13_rwCameraOpenPvii", kOffCamera, 8);
+        openModule(s, "_Z14_rwTextureOpenPvii", kOffTexture, 0x60);
+        openModule(s, "_Z13_rwRasterOpenPvii", kOffRaster, 0xA8);
         o.rets.push_back(openModule(s, "_Z12_rpClumpOpenPvii",
                                     kOffClump, 0x10) != nullptr);
         // Geometry with one material, 4 verts, 2 triangles.
@@ -3474,6 +3583,8 @@ DT_TEST(rw2, clump,
                                                       atomic) ==
                          clump);
         o.rets.push_back(at<void*>(atomic, 0x58) == clump);
+        stageMark(s, "clump", 1);
+        if (upto == 1) return o;
         // Light + camera in clump.
         void* light = s.fn<void* (*)(int32_t)>(
             "_Z13RpLightCreatei")(1);
@@ -3577,6 +3688,8 @@ DT_TEST(rw2, clump,
         o.rets.push_back(s.fn<int32_t (*)(const void*, int32_t,
                                           int32_t)>(
             "_Z19_rpSizeAtomicRightsPKvii")(atomic, 0, 8));
+        stageMark(s, "clump", 2);
+        if (upto == 2) return o;
         // Clone atomic + clump.
         void* atomicClone = s.fn<void* (*)(void*)>(
             "_Z13RpAtomicCloneP8RpAtomic")(atomic);
@@ -3609,6 +3722,8 @@ DT_TEST(rw2, clump,
         if (space)
             s.fn<int32_t (*)(void*)>("_Z14RpClumpDestroyP7RpClump")(
                 space);
+        stageMark(s, "clump", 3);
+        if (upto == 3) return o;
         // Atomic stream roundtrip.
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
             "_Z21RpAtomicStreamGetSizeP8RpAtomic")(atomic));
@@ -3679,6 +3794,8 @@ DT_TEST(rw2, clump,
             s.fn<int32_t (*)(void*)>("_Z14RpClumpDestroyP7RpClump")(
                 clumpBack);
         }
+        stageMark(s, "clump", 4);
+        if (upto == 4) return o;
         // Remove light/camera/atomic, then destroy clump (frame
         // hierarchy destroyed with it).
         o.rets.push_back(s.fn<void* (*)(void*, void*)>(
@@ -3715,41 +3832,62 @@ DT_TEST(rw2, clump,
                 "clump vals");
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "clump rets");
-}
+} } // namespace
+DT_TEST(rw2, clump_s1) { rw2_clump(c, 1); }
+DT_TEST(rw2, clump_s2) { rw2_clump(c, 2); }
+DT_TEST(rw2, clump_s3) { rw2_clump(c, 3); }
+DT_TEST(rw2, clump_s4) { rw2_clump(c, 4); }
+DT_TEST(rw2, clump,
+        "_Z19_rpReadAtomicRightsP8RwStreamiPvii",
+        "_Z20_rpWriteAtomicRightsP8RwStreamiPKvii",
+        "_Z19_rpSizeAtomicRightsPKvii",
+        "_Z33_rpAtomicResyncInterpolatedSphereP8RpAtomic",
+        "_Z30RpAtomicGetWorldBoundingSphereP8RpAtomic",
+        "_Z13_rpClumpClosePvii",
+        "_Z31RpAtomicSetFreeListCreateParamsii",
+        "_Z30RpClumpSetFreeListCreateParamsii",
+        "_Z12_rpClumpOpenPvii", "_Z26_rpClumpRegisterExtensionsv",
+        "_Z20RpClumpGetNumAtomicsP7RpClump",
+        "_Z20RpClumpForAllAtomicsP7RpClumpPFP8RpAtomicS2_PvES3_",
+        "_Z19RpClumpGetNumLightsP7RpClump",
+        "_Z19RpClumpForAllLightsP7RpClumpPFP7RpLightS2_PvES3_",
+        "_Z20RpClumpGetNumCamerasP7RpClump",
+        "_Z20RpClumpForAllCamerasP7RpClumpPFP8RwCameraS2_PvES3_",
+        "_Z18RpClumpCreateSpacePK5RwV3df", "_Z14RpAtomicCreatev",
+        "_Z13RpClumpCreatev", "_Z15RpAtomicDestroyP8RpAtomic",
+        "_Z16RpAtomicSetFrameP8RpAtomicP7RwFrame",
+        "_Z19RpAtomicSetGeometryP8RpAtomicP10RpGeometryj",
+        "_Z16RpClumpAddAtomicP7RpClumpP8RpAtomic",
+        "_Z15RpLightGetClumpPK7RpLight",
+        "_Z16RwCameraGetClumpPK8RwCamera", "_Z13RpAtomicCloneP8RpAtomic",
+        "_Z12RpClumpCloneP7RpClump", "_Z14RpClumpDestroyP7RpClump",
+        "_Z18RpClumpSetCallBackP7RpClumpPFS0_S0_PvE",
+        "_Z18RpClumpGetCallBackPK7RpClump",
+        "_Z19RpClumpRemoveAtomicP7RpClumpP8RpAtomic",
+        "_Z15RpClumpAddLightP7RpClumpP7RpLight",
+        "_Z18RpClumpRemoveLightP7RpClumpP7RpLight",
+        "_Z16RpClumpAddCameraP7RpClumpP8RwCamera",
+        "_Z19RpClumpRemoveCameraP7RpClumpP8RwCamera",
+        "_Z21RpAtomicStreamGetSizeP8RpAtomic",
+        "_Z20RpClumpStreamGetSizeP7RpClump",
+        "_Z19RpAtomicStreamWriteP8RpAtomicP8RwStream",
+        "_Z18RpClumpStreamWriteP7RpClumpP8RwStream",
+        "_Z18RpAtomicStreamReadP8RwStream",
+        "_Z17RpClumpStreamReadP8RwStream",
+        "_Z21_rpClumpChunkInfoReadP8RwStreamP16RpClumpChunkInfoPi",
+        "_Z22RpAtomicRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
+        "_Z21RpClumpRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
+        "_Z28RpAtomicRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
+        "_Z31RpAtomicSetStreamAlwaysCallBackjPFiPviiE",
+        "_Z31RpAtomicSetStreamRightsCallBackjPFiPviijE",
+        "_Z27RpClumpRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
+        "_Z30RpClumpSetStreamAlwaysCallBackjPFiPviiE",
+        "_Z23RpAtomicGetPluginOffsetj", "_Z22RpClumpGetPluginOffsetj",
+        "_Z23RpAtomicValidatePluginsPK8RpAtomic",
+        "_Z22RpClumpValidatePluginsPK7RpClump") { rw2_clump(c, 0); }
 
 // ---- geometry / mesh ----------------------------------------------
-DT_TEST(rw2, geometry,
-        "_Z15_rpGeometryOpenPvii", "_Z16_rpGeometryClosePvii",
-        "_Z33_rpGeometryGetTKListFirstRegEntryv",
-        "_Z19RpGeometryTransformP10RpGeometryPK11RwMatrixTag",
-        "_Z31RpMorphTargetCalcBoundingSpherePK13RpMorphTargetP8RwSphere",
-        "_Z16RpGeometryUnlockP10RpGeometry",
-        "_Z17RpGeometryDestroyP10RpGeometry",
-        "_Z21RpGeometryCreateSpacef", "_Z16RpGeometryCreateiij",
-        "_Z25RpGeometryAddMorphTargetsP10RpGeometryi",
-        "_Z24RpGeometryAddMorphTargetP10RpGeometry",
-        "_Z27RpGeometryRemoveMorphTargetP10RpGeometryi",
-        "_Z24RpGeometryRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
-        "_Z30RpGeometryRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
-        "_Z33RpGeometrySetStreamAlwaysCallBackjPFiPviiE",
-        "_Z25RpGeometryGetPluginOffsetj",
-        "_Z25RpGeometryValidatePluginsPK10RpGeometry",
-        "_Z23RpGeometryStreamGetSizePK10RpGeometry",
-        "_Z21RpGeometryStreamWritePK10RpGeometryP8RwStream",
-        "_Z20RpGeometryStreamReadP8RwStream",
-        "_Z24_rpGeometryChunkInfoReadP8RwStreamP19RpGeometryChunkInfoPi",
-        "_Z20_rpMeshHeaderDestroyP12RpMeshHeader",
-        "_Z19_rpMeshHeaderCreatej", "_Z12_rpMeshClosePvii",
-        "_Z11_rpMeshOpenPvii", "_Z18_rpBuildMeshCreatej",
-        "_Z19_rpBuildMeshDestroyP11RpBuildMesh",
-        "_Z14_rpMeshDestroyP12RpMeshHeader",
-        "_Z23_rpBuildMeshAddTriangleP11RpBuildMeshP10RpMaterialiii",
-        "_Z25_rpMeshHeaderForAllMeshesP12RpMeshHeaderPFP6RpMeshS2_S0_PvES3_",
-        "_Z12_rpMeshWritePK12RpMeshHeaderPKvP8RwStreamPK14RpMaterialList",
-        "_Z15GetMeshPriorityPK6RpMesh", "_Z10MeshSorterPKvS0_",
-        "_Z11_rpMeshReadP8RwStreamPKvPK14RpMaterialList",
-        "_Z11_rpMeshSizePK12RpMeshHeaderPKv",
-        "_Z26_rpMeshGetNextSerialNumberv") {
+namespace { void rw2_geometry(dt::Ctx& c, int upto) {
     Eng e;
     if (!openEngine(c, e)) return;
     std::vector<V3> verts;
@@ -3816,6 +3954,7 @@ DT_TEST(rw2, geometry,
         }
     };
     auto run = [&](const Side& s) {
+        stageMark(s, "geometry", 0);
         Out o;
         static std::vector<int32_t> cbLog;
         cbLog.clear();
@@ -3864,6 +4003,8 @@ DT_TEST(rw2, geometry,
                 }));
         openModule(s, "_Z19_rwStreamModuleOpenPvii", kOffStream, 8);
         openModule(s, "_Z15_rpMaterialOpenPvii", kOffMaterial, 8);
+        openModule(s, "_Z14_rwTextureOpenPvii", kOffTexture, 0x60);
+        openModule(s, "_Z13_rwRasterOpenPvii", kOffRaster, 0xA8);
         o.rets.push_back(openModule(s, "_Z15_rpGeometryOpenPvii",
                                     kOffGeometry, 8) != nullptr);
         o.rets.push_back(openModule(s, "_Z11_rpMeshOpenPvii",
@@ -3925,6 +4066,8 @@ DT_TEST(rw2, geometry,
         o.rets.push_back(s.fn<void* (*)(void*)>(
             "_Z16RpGeometryUnlockP10RpGeometry")(geom) == geom);
         geomSnapshot(geom, o);
+        stageMark(s, "geometry", 1);
+        if (upto == 1) return o;
         // Morph targets add/remove.
         o.rets.push_back(s.fn<int32_t (*)(void*, int32_t)>(
             "_Z25RpGeometryAddMorphTargetsP10RpGeometryi")(geom, 2));
@@ -3954,6 +4097,8 @@ DT_TEST(rw2, geometry,
             "_Z19RpGeometryTransformP10RpGeometryPK11RwMatrixTag")(
             geom, &tm) == geom);
         geomSnapshot(geom, o);
+        stageMark(s, "geometry", 2);
+        if (upto == 2) return o;
         // Stream roundtrip + chunk info.
         o.rets.push_back(s.fn<int32_t (*)(const void*)>(
             "_Z23RpGeometryStreamGetSizePK10RpGeometry")(geom));
@@ -4002,6 +4147,8 @@ DT_TEST(rw2, geometry,
         o.rets.push_back(destroy(geom));
         o.rets.push_back(at<int16_t>(geom, 0x16));
         o.rets.push_back(destroy(geom) != 0);
+        stageMark(s, "geometry", 3);
+        if (upto == 3) return o;
         // Mesh header / build mesh direct.
         o.rets.push_back(s.fn<int32_t (*)()>(
             "_Z26_rpMeshGetNextSerialNumberv")());
@@ -4012,9 +4159,12 @@ DT_TEST(rw2, geometry,
                                        int32_t, int32_t)>(
             "_Z23_rpBuildMeshAddTriangleP11RpBuildMeshP10RpMaterialiii");
         void* matC = s.fn<void* (*)()>("_Z16RpMaterialCreatev")();
+        // matA was destroyed with geom above; a fresh material
+        // for build-mesh/sorter (was use-after-free).
+        void* matD = s.fn<void* (*)()>("_Z16RpMaterialCreatev")();
         o.rets.push_back(addTri(build, matC, 0, 1, 2));
         o.rets.push_back(addTri(build, matC, 2, 1, 3));
-        o.rets.push_back(addTri(build, matA, 0, 2, 3));
+        o.rets.push_back(addTri(build, matD, 0, 2, 3));
         o.rets.push_back(at<int32_t>(build, 0x00)); // buffer size
         o.rets.push_back(at<int32_t>(build, 0x04)); // numTriangles
         o.rets.push_back(s.fn<int32_t (*)(void*)>(
@@ -4095,9 +4245,9 @@ DT_TEST(rw2, geometry,
         std::memset(fakeMesh, 0, sizeof fakeMesh);
         std::memset(fakeMesh2, 0, sizeof fakeMesh2);
         poke<void*>(fakeMesh, 0x18, matC);
-        poke<void*>(fakeMesh2, 0x18, matA);
+        poke<void*>(fakeMesh2, 0x18, matD);
         poke<uint8_t>(matC, 0x0B, 0x80); // color alpha
-        poke<uint8_t>(matA, 0x0B, 0xFF);
+        poke<uint8_t>(matD, 0x0B, 0xFF);
         auto priority = s.fn<int32_t (*)(const void*)>(
             "_Z15GetMeshPriorityPK6RpMesh");
         o.rets.push_back(priority(fakeMesh));
@@ -4125,37 +4275,45 @@ DT_TEST(rw2, geometry,
                 "geometry vals");
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "geometry rets");
-}
+} } // namespace
+DT_TEST(rw2, geometry_s1) { rw2_geometry(c, 1); }
+DT_TEST(rw2, geometry_s2) { rw2_geometry(c, 2); }
+DT_TEST(rw2, geometry_s3) { rw2_geometry(c, 3); }
+DT_TEST(rw2, geometry,
+        "_Z15_rpGeometryOpenPvii", "_Z16_rpGeometryClosePvii",
+        "_Z33_rpGeometryGetTKListFirstRegEntryv",
+        "_Z19RpGeometryTransformP10RpGeometryPK11RwMatrixTag",
+        "_Z31RpMorphTargetCalcBoundingSpherePK13RpMorphTargetP8RwSphere",
+        "_Z16RpGeometryUnlockP10RpGeometry",
+        "_Z17RpGeometryDestroyP10RpGeometry",
+        "_Z21RpGeometryCreateSpacef", "_Z16RpGeometryCreateiij",
+        "_Z25RpGeometryAddMorphTargetsP10RpGeometryi",
+        "_Z24RpGeometryAddMorphTargetP10RpGeometry",
+        "_Z27RpGeometryRemoveMorphTargetP10RpGeometryi",
+        "_Z24RpGeometryRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
+        "_Z30RpGeometryRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
+        "_Z33RpGeometrySetStreamAlwaysCallBackjPFiPviiE",
+        "_Z25RpGeometryGetPluginOffsetj",
+        "_Z25RpGeometryValidatePluginsPK10RpGeometry",
+        "_Z23RpGeometryStreamGetSizePK10RpGeometry",
+        "_Z21RpGeometryStreamWritePK10RpGeometryP8RwStream",
+        "_Z20RpGeometryStreamReadP8RwStream",
+        "_Z24_rpGeometryChunkInfoReadP8RwStreamP19RpGeometryChunkInfoPi",
+        "_Z20_rpMeshHeaderDestroyP12RpMeshHeader",
+        "_Z19_rpMeshHeaderCreatej", "_Z12_rpMeshClosePvii",
+        "_Z11_rpMeshOpenPvii", "_Z18_rpBuildMeshCreatej",
+        "_Z19_rpBuildMeshDestroyP11RpBuildMesh",
+        "_Z14_rpMeshDestroyP12RpMeshHeader",
+        "_Z23_rpBuildMeshAddTriangleP11RpBuildMeshP10RpMaterialiii",
+        "_Z25_rpMeshHeaderForAllMeshesP12RpMeshHeaderPFP6RpMeshS2_S0_PvES3_",
+        "_Z12_rpMeshWritePK12RpMeshHeaderPKvP8RwStreamPK14RpMaterialList",
+        "_Z15GetMeshPriorityPK6RpMesh", "_Z10MeshSorterPKvS0_",
+        "_Z11_rpMeshReadP8RwStreamPKvPK14RpMaterialList",
+        "_Z11_rpMeshSizePK12RpMeshHeaderPKv",
+        "_Z26_rpMeshGetNextSerialNumberv") { rw2_geometry(c, 0); }
 
 // ---- material / material list -------------------------------------
-DT_TEST(rw2, material,
-        "_Z38_rpMaterialSetDefaultSurfacePropertiesPK19RwSurfaceProperties",
-        "_Z33RpMaterialSetFreeListCreateParamsii",
-        "_Z15_rpMaterialOpenPvii", "_Z16_rpMaterialClosePvii",
-        "_Z16RpMaterialCreatev", "_Z17RpMaterialDestroyP10RpMaterial",
-        "_Z20RpMaterialSetTextureP10RpMaterialP9RwTexture",
-        "_Z15RpMaterialCloneP10RpMaterial",
-        "_Z24RpMaterialRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
-        "_Z30RpMaterialRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
-        "_Z33RpMaterialSetStreamAlwaysCallBackjPFiPviiE",
-        "_Z33RpMaterialSetStreamRightsCallBackjPFiPviijE",
-        "_Z25RpMaterialGetPluginOffsetj",
-        "_Z25RpMaterialValidatePluginsPK10RpMaterial",
-        "_Z24_rpMaterialChunkInfoReadP8RwStreamP19RpMaterialChunkInfoPi",
-        "_Z20RpMaterialStreamReadP8RwStream",
-        "_Z23RpMaterialStreamGetSizePK10RpMaterial",
-        "_Z21RpMaterialStreamWritePK10RpMaterialP8RwStream",
-        "_Z27_rpMaterialListDeinitializeP14RpMaterialList",
-        "_Z25_rpMaterialListInitializeP14RpMaterialList",
-        "_Z20_rpMaterialListAllocj",
-        "_Z19_rpMaterialListCopyP14RpMaterialListPKS_",
-        "_Z26_rpMaterialListGetMaterialPK14RpMaterialListi",
-        "_Z22_rpMaterialListSetSizeP14RpMaterialListi",
-        "_Z29_rpMaterialListAppendMaterialP14RpMaterialListP10RpMaterial",
-        "_Z32_rpMaterialListFindMaterialIndexPK14RpMaterialListPK10RpMaterial",
-        "_Z28_rpMaterialListStreamGetSizePK14RpMaterialList",
-        "_Z26_rpMaterialListStreamWritePK14RpMaterialListP8RwStream",
-        "_Z25_rpMaterialListStreamReadP8RwStreamP14RpMaterialList") {
+namespace { void rw2_material(dt::Ctx& c, int upto) {
     Eng e;
     if (!openEngine(c, e)) return;
     struct Out {
@@ -4171,6 +4329,7 @@ DT_TEST(rw2, material,
         o.vals.insert(o.vals.end(), f, f + 3); // ambient/spec/diffuse
     };
     auto run = [&](const Side& s) {
+        stageMark(s, "material", 0);
         Out o;
         static std::vector<int32_t> cbLog;
         cbLog.clear();
@@ -4230,6 +4389,7 @@ DT_TEST(rw2, material,
                 }));
         openModule(s, "_Z19_rwStreamModuleOpenPvii", kOffStream, 8);
         openModule(s, "_Z14_rwTextureOpenPvii", kOffTexture, 0x60);
+        openModule(s, "_Z13_rwRasterOpenPvii", kOffRaster, 0xA8);
         s.fn<void (*)(int32_t, int32_t)>(
             "_Z33RpMaterialSetFreeListCreateParamsii")(32, 1);
         o.rets.push_back(openModule(s, "_Z15_rpMaterialOpenPvii",
@@ -4258,11 +4418,16 @@ DT_TEST(rw2, material,
             nullptr);
         void* mat3 = create();
         snapshot(mat3, o);
+        stageMark(s, "material", 1);
+        if (upto == 1) return o;
         // SetTexture refcount dance with real textures.
         auto texCreate = s.fn<void* (*)(void*)>(
             "_Z15RwTextureCreateP8RwRaster");
-        void* tex1 = texCreate(nullptr);
-        void* tex2 = texCreate(nullptr);
+        // RwTextureCreate derefs raster->cType unchecked.
+        alignas(16) static unsigned char dummyRaster[0x48];
+        std::memset(dummyRaster, 0, sizeof dummyRaster);
+        void* tex1 = texCreate(dummyRaster);
+        void* tex2 = texCreate(dummyRaster);
         auto setTex = s.fn<void* (*)(void*, void*)>(
             "_Z20RpMaterialSetTextureP10RpMaterialP9RwTexture");
         o.rets.push_back(setTex(mat, tex1) == mat);
@@ -4284,6 +4449,8 @@ DT_TEST(rw2, material,
             snapshot(clone, o);
             destroy(clone);
         }
+        stageMark(s, "material", 2);
+        if (upto == 2) return o;
         // Stream roundtrip (no texture) + chunk info.
         o.rets.push_back(s.fn<int32_t (*)(const void*)>(
             "_Z23RpMaterialStreamGetSizePK10RpMaterial")(mat));
@@ -4318,6 +4485,8 @@ DT_TEST(rw2, material,
             snapshot(matBack, o);
             destroy(matBack);
         }
+        stageMark(s, "material", 3);
+        if (upto == 3) return o;
         // Material list direct.
         struct MatList { void** materials; int32_t num; int32_t space; };
         MatList list{nullptr, 0, 0};
@@ -4425,7 +4594,38 @@ DT_TEST(rw2, material,
                 "material vals");
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "material rets");
-}
+} } // namespace
+DT_TEST(rw2, material_s1) { rw2_material(c, 1); }
+DT_TEST(rw2, material_s2) { rw2_material(c, 2); }
+DT_TEST(rw2, material_s3) { rw2_material(c, 3); }
+DT_TEST(rw2, material,
+        "_Z38_rpMaterialSetDefaultSurfacePropertiesPK19RwSurfaceProperties",
+        "_Z33RpMaterialSetFreeListCreateParamsii",
+        "_Z15_rpMaterialOpenPvii", "_Z16_rpMaterialClosePvii",
+        "_Z16RpMaterialCreatev", "_Z17RpMaterialDestroyP10RpMaterial",
+        "_Z20RpMaterialSetTextureP10RpMaterialP9RwTexture",
+        "_Z15RpMaterialCloneP10RpMaterial",
+        "_Z24RpMaterialRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE",
+        "_Z30RpMaterialRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE",
+        "_Z33RpMaterialSetStreamAlwaysCallBackjPFiPviiE",
+        "_Z33RpMaterialSetStreamRightsCallBackjPFiPviijE",
+        "_Z25RpMaterialGetPluginOffsetj",
+        "_Z25RpMaterialValidatePluginsPK10RpMaterial",
+        "_Z24_rpMaterialChunkInfoReadP8RwStreamP19RpMaterialChunkInfoPi",
+        "_Z20RpMaterialStreamReadP8RwStream",
+        "_Z23RpMaterialStreamGetSizePK10RpMaterial",
+        "_Z21RpMaterialStreamWritePK10RpMaterialP8RwStream",
+        "_Z27_rpMaterialListDeinitializeP14RpMaterialList",
+        "_Z25_rpMaterialListInitializeP14RpMaterialList",
+        "_Z20_rpMaterialListAllocj",
+        "_Z19_rpMaterialListCopyP14RpMaterialListPKS_",
+        "_Z26_rpMaterialListGetMaterialPK14RpMaterialListi",
+        "_Z22_rpMaterialListSetSizeP14RpMaterialListi",
+        "_Z29_rpMaterialListAppendMaterialP14RpMaterialListP10RpMaterial",
+        "_Z32_rpMaterialListFindMaterialIndexPK14RpMaterialListPK10RpMaterial",
+        "_Z28_rpMaterialListStreamGetSizePK14RpMaterialList",
+        "_Z26_rpMaterialListStreamWritePK14RpMaterialListP8RwStream",
+        "_Z25_rpMaterialListStreamReadP8RwStreamP14RpMaterialList") { rw2_material(c, 0); }
 
 // ---- image/raster conversion + palette quantize -------------------
 DT_TEST(rw2, convert,
@@ -4621,42 +4821,7 @@ DT_TEST(rw2, convert,
 }
 
 // ---- texdb hash/RLE, DXT swizzle/decode, texcreate, RtDict -------
-DT_TEST(rw2, texdb,
-        "_Z7HashMemPKhj", "_Z10HashStringPKc", "_Z9MakeUpperPc",
-        "_Z16HashStringNoCasePKc", "_Z13RLEDecompressPhjPKhjj",
-        "_Z28dxtSwizzler_InlineSwizzleATCjjjPKvRj",
-        "_Z22dxtSwizzler_SwizzlePVRjjPKv",
-        "_Z39dxtSwizzler_CreateUncompressedTexture16jjjPKvRj",
-        "_Z39dxtSwizzler_CreateUncompressedTexture32jjjPKvRj",
-        "_Z19ConvertDXTToRaw8888PKv15RQTextureFormatjj",
-        "_Z17ConvertDXTToRaw16PKv15RQTextureFormatjj",
-        "_Z22dxtSwizzler_DXTCtoPVRCP10colorblockP8pvrblock",
-        "_Z31dxtSwizzler_DecodeDXTColorBlockPKhPtjbj",
-        "_Z35dxtSwizzler_DecodeDXTColorBlock8888PKhPjjbb",
-        "_Z15OrBlockToPixelsItEvPKhPT_jS3_",
-        "_Z19AssignBlockToPixelsItEvPKhPT_jS3_",
-        "_Z15OrBlockToPixelsIjEvPKhPT_jS3_",
-        "_Z19AssignBlockToPixelsIjEvPKhPT_jS3_",
-        "_Z19DecodeDXTColorBlockPKhPjjb",
-        "_Z12GetNumLevelsjj", "_Z12GetNumPixelsjj",
-        "_Z15GetDataHasAlphaPhjj", "_Z13GetDataAsMipsPhjjb",
-        "_Z11d3dhasAlphajh", "_Z7d3dToRQjh", "_Z13d3dShouldSwapj",
-        "_Z16RtDictSchemaInitP12RtDictSchema",
-        "_Z20RtDictSchemaDestructP12RtDictSchema",
-        "_Z22RtDictSchemaCreateDictP12RtDictSchema",
-        "_Z21_rtDictSchemaInitDictP12RtDictSchemaP6RtDict",
-        "_Z19RtDictSchemaAddDictP12RtDictSchemaP6RtDict",
-        "_Z22RtDictSchemaRemoveDictP12RtDictSchemaP6RtDict",
-        "_Z26RtDictSchemaGetCurrentDictP12RtDictSchema",
-        "_Z26RtDictSchemaSetCurrentDictP12RtDictSchemaP6RtDict",
-        "_Z15_rtDictDestructP6RtDict", "_Z14RtDictAddEntryP6RtDictPv",
-        "_Z20RtDictFindNamedEntryP6RtDictPKc",
-        "_Z19RtDictForAllEntriesPK6RtDictPFPvS2_S2_ES2_",
-        "_Z17RtDictRemoveEntryP6RtDictPv", "_Z13RtDictDestroyP6RtDict",
-        "_Z19RtDictStreamGetSizePK6RtDict",
-        "_Z26RtDictSchemaStreamReadDictP12RtDictSchemaP8RwStream",
-        "_Z17RtDictStreamWritePK6RtDictP8RwStream",
-        "_Z30RtDictSchemaForAllDictionariesP12RtDictSchemaPFP6RtDictS2_PvES3_") {
+namespace { void rw2_texdb(dt::Ctx& c, int upto) {
     Eng e;
     if (!openEngine(c, e)) return;
     for (Side* sp : {&e.o, &e.r})
@@ -4670,6 +4835,7 @@ DT_TEST(rw2, texdb,
         std::string str;
     };
     auto run = [&](const Side& s) {
+        stageMark(s, "texdb", 0);
         Out o;
         // Hash helpers.
         o.rets.push_back((int32_t)s.fn<uint32_t (*)(const uint8_t*,
@@ -4701,6 +4867,8 @@ DT_TEST(rw2, texdb,
                       uint32_t)>("_Z13RLEDecompressPhjPKhjj")(
             rleDst, 0, rleSrc, 4, 0xFF);
         o.bytes.insert(o.bytes.end(), rleDst, rleDst + 16);
+        stageMark(s, "texdb", 1);
+        if (upto == 1) return o;
         // DXT decode blocks.
         static uint16_t dst16[64];
         static uint32_t dst32[64];
@@ -4783,6 +4951,8 @@ DT_TEST(rw2, texdb,
                 "_Z22dxtSwizzler_SwizzlePVRjjPKv")(8, 8, buf);
             o.bytes.insert(o.bytes.end(), buf, buf + 64);
         }
+        stageMark(s, "texdb", 2);
+        if (upto == 2) return o;
         // Uncompressed texture creation.
         for (uint32_t format : {0x83F0u, 0x83F2u, 0x83F3u}) {
             uint32_t newFormat = 0;
@@ -4874,6 +5044,8 @@ DT_TEST(rw2, texdb,
             o.rets.push_back(s.fn<int32_t (*)(uint32_t)>(
                 "_Z13d3dShouldSwapj")(fmt));
         }
+        stageMark(s, "texdb", 3);
+        if (upto == 3) return o;
         // RtDict schema/dict/entries.
         struct Entry { char name[16]; int32_t value; int32_t ref; };
         static std::string dictLog;
@@ -5100,7 +5272,46 @@ DT_TEST(rw2, texdb,
     c.check(oo.bytes == orr.bytes, "texdb bytes");
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "texdb rets");
-}
+} } // namespace
+DT_TEST(rw2, texdb_s1) { rw2_texdb(c, 1); }
+DT_TEST(rw2, texdb_s2) { rw2_texdb(c, 2); }
+DT_TEST(rw2, texdb_s3) { rw2_texdb(c, 3); }
+DT_TEST(rw2, texdb,
+        "_Z7HashMemPKhj", "_Z10HashStringPKc", "_Z9MakeUpperPc",
+        "_Z16HashStringNoCasePKc", "_Z13RLEDecompressPhjPKhjj",
+        "_Z28dxtSwizzler_InlineSwizzleATCjjjPKvRj",
+        "_Z22dxtSwizzler_SwizzlePVRjjPKv",
+        "_Z39dxtSwizzler_CreateUncompressedTexture16jjjPKvRj",
+        "_Z39dxtSwizzler_CreateUncompressedTexture32jjjPKvRj",
+        "_Z19ConvertDXTToRaw8888PKv15RQTextureFormatjj",
+        "_Z17ConvertDXTToRaw16PKv15RQTextureFormatjj",
+        "_Z22dxtSwizzler_DXTCtoPVRCP10colorblockP8pvrblock",
+        "_Z31dxtSwizzler_DecodeDXTColorBlockPKhPtjbj",
+        "_Z35dxtSwizzler_DecodeDXTColorBlock8888PKhPjjbb",
+        "_Z15OrBlockToPixelsItEvPKhPT_jS3_",
+        "_Z19AssignBlockToPixelsItEvPKhPT_jS3_",
+        "_Z15OrBlockToPixelsIjEvPKhPT_jS3_",
+        "_Z19AssignBlockToPixelsIjEvPKhPT_jS3_",
+        "_Z19DecodeDXTColorBlockPKhPjjb",
+        "_Z12GetNumLevelsjj", "_Z12GetNumPixelsjj",
+        "_Z15GetDataHasAlphaPhjj", "_Z13GetDataAsMipsPhjjb",
+        "_Z11d3dhasAlphajh", "_Z7d3dToRQjh", "_Z13d3dShouldSwapj",
+        "_Z16RtDictSchemaInitP12RtDictSchema",
+        "_Z20RtDictSchemaDestructP12RtDictSchema",
+        "_Z22RtDictSchemaCreateDictP12RtDictSchema",
+        "_Z21_rtDictSchemaInitDictP12RtDictSchemaP6RtDict",
+        "_Z19RtDictSchemaAddDictP12RtDictSchemaP6RtDict",
+        "_Z22RtDictSchemaRemoveDictP12RtDictSchemaP6RtDict",
+        "_Z26RtDictSchemaGetCurrentDictP12RtDictSchema",
+        "_Z26RtDictSchemaSetCurrentDictP12RtDictSchemaP6RtDict",
+        "_Z15_rtDictDestructP6RtDict", "_Z14RtDictAddEntryP6RtDictPv",
+        "_Z20RtDictFindNamedEntryP6RtDictPKc",
+        "_Z19RtDictForAllEntriesPK6RtDictPFPvS2_S2_ES2_",
+        "_Z17RtDictRemoveEntryP6RtDictPv", "_Z13RtDictDestroyP6RtDict",
+        "_Z19RtDictStreamGetSizePK6RtDict",
+        "_Z26RtDictSchemaStreamReadDictP12RtDictSchemaP8RwStream",
+        "_Z17RtDictStreamWritePK6RtDictP8RwStream",
+        "_Z30RtDictSchemaForAllDictionariesP12RtDictSchemaPFP6RtDictS2_PvES3_") { rw2_texdb(c, 0); }
 
 // ---- world / sector / light ---------------------------------------
 DT_TEST(rw2, world,

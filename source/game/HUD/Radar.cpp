@@ -1892,8 +1892,11 @@ void GetTextureCorners(int32 x, int32 y, CVector2D* out) {
 int32 LineRadarBoxCollision(CVector2D& out, CVector2D const& a,
                             CVector2D const& b) {
     // Edges in original order: x=-1 (3), x=1 (1), y=-1 (0), y=1 (2).
-    // Later hits overwrite earlier ones.
+    // The nearest hit wins (TERAMATI disasm: the t bound starts at
+    // 1 and is replaced by each accepted hit's t; only t > bound is
+    // rejected, so an equal-t later edge still overwrites).
     int32 code = -1;
+    float bestT = 1.0f;
     struct Edge {
         float value;
         bool vertical;
@@ -1911,17 +1914,20 @@ int32 LineRadarBoxCollision(CVector2D& out, CVector2D const& a,
         if (da * db >= 0.0f)
             continue;
         float t = da / (da - db);
-        if (t > 1.0f)
+        if (t > bestT)
             continue;
         // fmadd in the original (TERAMATI 0x52855C).
         float other = e.vertical
                           ? std::fma(t, b.y - a.y, a.y)
                           : std::fma(t, b.x - a.x, a.x);
-        if (other > 1.0f || other < -1.0f)
+        // Negated lower bound: NaN other is skipped, matching the
+        // original's fcmp/b.lt (TERAMATI).
+        if (other > 1.0f || !(other >= -1.0f))
             continue;
         out = e.vertical ? CVector2D(e.value, other)
                          : CVector2D(other, e.value);
         code = e.code;
+        bestT = t;
     }
     return code;
 }

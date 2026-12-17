@@ -5,6 +5,26 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 4 (2026-12-17 night)
+
+| Metric | Wave 3 | Wave 4 |
+|---|---:|---:|
+| Cases | 243 | 439 |
+| Pass / fail / crash / timeout | 146 / 42 / 53 / 2 | **265 / 71 / 103 / 0** |
+| Checks | 1,443,632 | 1,590,378 |
+| Failed checks | 13,086 | 11,310 |
+| Functions A/B-verified | 2,506 (13.72%) | **3,597 / 18,265 (19.69%)** |
+| Structural failures | 908 | **104** |
+
+Wave 4 = triage of wave-3 crashes/failures with case splitting
+(one crash now blocks ≤~10 symbols instead of a whole subsystem
+case), plus structural-metric repair: original locals resolved via
+ledger address (they exist in symtab, just not dynsym), local
+`rev_*` symbols globalized at link, 144 global-ctor asm labels.
+Remaining queue: tasks clone/dtor chunks crash, rw2 clump/geometry,
+platform/world2 state, models/entity segments, quaternion
+Get-euler, nv_quat trig range.
+
 ## Wave 3 (2026-12-17 night)
 
 | Metric | Wave 2 | Wave 3 |
