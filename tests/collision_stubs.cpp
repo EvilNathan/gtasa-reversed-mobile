@@ -11529,12 +11529,6 @@ extern "C" __attribute__((weak)) char stub_br_vt_seek_rad[512]
 // test pulling RunningScript pulls every Script*Free TU and
 // then MenuManager, whose static ctor segfaults host tests.
 // Each script test pulls its real TU via a unique anchor.
-extern "C" __attribute__((weak)) void* stub_br_pc0(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript20ProcessCommands0To99Ei");
-extern "C" __attribute__((weak)) void* stub_br_pc0(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_br_pc100(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands100To199Ei");
-extern "C" __attribute__((weak)) void* stub_br_pc100(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_br_pc200(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands200To299Ei");
-extern "C" __attribute__((weak)) void* stub_br_pc200(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_br_pc300(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands300To399Ei");
 extern "C" __attribute__((weak)) void* stub_br_pc300(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_br_pc400(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript23ProcessCommands400To499Ei");
@@ -11718,3 +11712,5 @@ extern "C" __attribute__((weak)) char stub_bt_rx_exec_ctx_global[256]
     asm("_rxExecCtxGlobal") = {};
 
 // Weak externals for stub_wbu_nosourcefree_ batch (not yet reversed).
+
+// Weak externals for stub_wbv_script0free_ batch (not yet reversed).

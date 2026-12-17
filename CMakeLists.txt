@@ -13,6 +13,7 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/Script0Free.cpp
     source/game/Core/NoSourceFree.cpp
     source/game/Core/MiscFree7.cpp
     source/game/Core/MiscFree6.cpp
@@ -1306,6 +1307,9 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_script0_free tests/test_script0_free.cpp)
+    target_link_libraries(test_script0_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script0_free COMMAND test_script0_free)
     add_executable(test_no_source_free tests/test_no_source_free.cpp)
     target_link_libraries(test_no_source_free PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_no_source_free COMMAND test_no_source_free)

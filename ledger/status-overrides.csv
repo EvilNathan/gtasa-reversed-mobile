@@ -16147,3 +16147,6 @@ e843419@027b_00004be1_6c10,reversed,source/game/Core/NoSourceFree.cpp; arm64 dis
 e843419@0286_00004d3f_18a0,reversed,source/game/Core/NoSourceFree.cpp; arm64 disasm 0x696D5C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
 e843419@028d_00004ed8_6f78,reversed,source/game/Core/NoSourceFree.cpp; arm64 disasm 0x6B5F28; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
 e843419@029f_00005073_3b10,reversed,source/game/Core/NoSourceFree.cpp; arm64 disasm 0x6CF214; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN14CRunningScript20ProcessCommands0To99Ei,reversed,source/game/Core/Script0Free.cpp; arm64 disasm 0x3F44C8; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN14CRunningScript23ProcessCommands100To199Ei,reversed,source/game/Core/Script0Free.cpp; arm64 disasm 0x3F4E8C; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
+_ZN14CRunningScript23ProcessCommands200To299Ei,reversed,source/game/Core/Script0Free.cpp; arm64 disasm 0x3F62F8; wave integration; quirks per disasm; host tests pass; device A/B pending; host tests pass; device A/B pending
