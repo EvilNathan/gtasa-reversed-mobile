@@ -13,6 +13,11 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/JniEnvFree.cpp
+    source/game/Task/TaskSeekEntityFixedXY.cpp
+    source/game/Task/TaskSeekEntityVehDrv.cpp
+    source/game/Task/TaskSeekEntityBaseSurf.cpp
+    source/game/Task/TaskSeekEntityStdRad.cpp
     source/game/Models/ModelInfoTemplate.cpp
     source/game/Renderer/RwTypeHf.cpp
     source/game/Renderer/RtTileRd.cpp
@@ -1277,6 +1282,21 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_jni_env_free tests/test_jni_env_free.cpp)
+    target_link_libraries(test_jni_env_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_jni_env_free COMMAND test_jni_env_free)
+    add_executable(test_task_seek_entity_fixed_xy tests/test_task_seek_entity_fixed_xy.cpp)
+    target_link_libraries(test_task_seek_entity_fixed_xy PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_seek_entity_fixed_xy COMMAND test_task_seek_entity_fixed_xy)
+    add_executable(test_task_seek_entity_veh_drv tests/test_task_seek_entity_veh_drv.cpp)
+    target_link_libraries(test_task_seek_entity_veh_drv PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_seek_entity_veh_drv COMMAND test_task_seek_entity_veh_drv)
+    add_executable(test_task_seek_entity_base_surf tests/test_task_seek_entity_base_surf.cpp)
+    target_link_libraries(test_task_seek_entity_base_surf PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_seek_entity_base_surf COMMAND test_task_seek_entity_base_surf)
+    add_executable(test_task_seek_entity_std_rad tests/test_task_seek_entity_std_rad.cpp)
+    target_link_libraries(test_task_seek_entity_std_rad PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_task_seek_entity_std_rad COMMAND test_task_seek_entity_std_rad)
     add_executable(test_model_info_template tests/test_model_info_template.cpp)
     target_link_libraries(test_model_info_template PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_model_info_template COMMAND test_model_info_template)

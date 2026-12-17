@@ -5642,22 +5642,6 @@ extern "C" __attribute__((weak)) void* stub_eex__7(void*,void*,void*,void*,void*
 // Weak externals for stub_tsk_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_tsk__2(void*,void*,void*,void*,void*,void*) asm("_ZN16CPedIntelligence20ms_iDesiredMoveStateE");
 extern "C" __attribute__((weak)) void* stub_tsk__2(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__8(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexSeekEntityI24CEntitySeekPosCalculatorE10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__8(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__9(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexSeekEntityI31CEntitySeekPosCalculatorDrivingE10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__9(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__10(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorFixedPosE10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__10(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__11(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__11(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__12(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorXYOffsetE10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__12(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__13(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexSeekEntityI33CEntitySeekPosCalculatorVehicleIdE10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__13(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__14(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexSeekEntityI37CEntitySeekPosCalculatorEntitySurfaceE10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__14(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_tsk__15(void*,void*,void*,void*,void*,void*) asm("_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE10CreateTaskEv");
-extern "C" __attribute__((weak)) void* stub_tsk__15(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__36(void*,void*,void*,void*,void*,void*) asm("_ZN33CTaskComplexEnterCarAsDriverTimed8ms_iTimeE");
 extern "C" __attribute__((weak)) void* stub_tsk__36(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_tsk__43(void*,void*,void*,void*,void*,void*) asm("_ZN6CPools12ms_pTaskPoolE");
@@ -5941,8 +5925,6 @@ extern "C" __attribute__((weak)) void* stub_pchat2__106(void*,void*,void*,void*,
 extern "C" __attribute__((weak)) void* stub_pchat2__106(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,void*,void*) asm("_ZTV11CPedScanner");
 extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__123(void*,void*,void*,void*,void*,void*) asm("_ZTV22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE");
-extern "C" __attribute__((weak)) void* stub_pchat2__123(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) asm("_ZTV15CVehicleScanner");
 extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
@@ -11661,3 +11643,13 @@ extern "C" __attribute__((weak)) void* stub_br_pc2500(void*,void*,void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_br_pc2500(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_br_pc2600(void*,void*,void*,void*,void*,void*) asm("_ZN14CRunningScript25ProcessCommands2600To2699Ei");
 extern "C" __attribute__((weak)) void* stub_br_pc2600(void*,void*,void*,void*,void*,void*) { return nullptr; }
+
+// Weak externals for stub_wbs_taskseekentitystdrad_ batch (not yet reversed).
+
+// Weak externals for stub_wbs_taskseekentitybasesurf_ batch (not yet reversed).
+
+// Weak externals for stub_wbs_taskseekentityvehdrv_ batch (not yet reversed).
+
+// Weak externals for stub_wbs_taskseekentityfixedxy_ batch (not yet reversed).
+
+// Weak externals for stub_wbs_jnienvfree_ batch (not yet reversed).
