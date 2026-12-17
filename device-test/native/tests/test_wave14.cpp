@@ -1,0 +1,2686 @@
+// Differential A/B wave 14: Vehicle core family -- CVehicle
+// (133), CAutomobile (85), CTrain (42), CBike (34), CPlane
+// (25), CHeli (24), CBoat (23), CTrailer (17), CQuadBike
+// (15), CMonsterTruck (13) and CBmx (12): 412 symbols in
+// 52 cases of <=8.
+//
+// Why this group: at HEAD 509dabf (verified 9,510/18,265)
+// 8,204 ledger symbols are `reversed` with no DT_TEST
+// coverage (10,067 symbols named in existing DT_TEST lists,
+// some still reversed). Ped is exhausted by wave 13. Of the
+// remaining candidates RenderWare (1,713) and Library/CRT
+// (1,478) are mostly free functions with no single fixture,
+// Core/Math (729) splits across camera/file-loader/world/
+// renderer selves, HUD/UI (686) needs GL + texture/font
+// state and Audio (631) needs device state. Vehicle (538)
+// is the largest remaining group sharing one fixture
+// family -- the vehicle pool -- and CVehicle plus its ten
+// subclasses are 423 of it. The other 115 uncovered Vehicle
+// symbols (CWaterLevel 49, free functions 17, cBuoyancy 9,
+// CTrainDoor/WaterCreature/CCarGenerator/... ) stay for a
+// later wave; they do not share the vehicle-self fixture.
+//
+// NOT covered here (11 symbols, stay `reversed`): the D0
+// deleting dtors of CVehicle and all ten subclasses. Self
+// IS a real vehicle-pool slot here (slot 0, stride 0xC68),
+// but D0 = D1 + operator delete(this): the delete would
+// free the fixture slot both sides then compare, and any
+// pool-index/refcount side effect would be measuring the
+// fixture, not the class -- same honest exclusion as waves
+// 11-13. D1/D2 dtors and all C1/C2 ctors ARE called, as are
+// CVehicle::operator new/delete (delete gets dedicated
+// pool slot 2, never self).
+//
+// Strategy: vehicle-pool fixture. CPools::ms_pVehiclePool
+// is replaced per side with a fake pool of 16 slots at the
+// real stride 0xC68 (sizeof CPlane, Pools.cpp
+// kVehicleStride): slot 0 = self (seeded per class kind:
+// CEntity/CPhysical head, embedded CAEVehicleAudioEntity
+// vtable lane, pHandling/pFlyingHandling, CAutoPilot,
+// vehicle flags, driver/passenger peds, health, tow links,
+// plus the subclass tail -- damage/doors/nodes/wheel
+// col-points/ratios for the CAutomobile family, bike/boat/
+// train/heli/plane/trailer/quad/monster/bmx tails at their
+// VALIDATE_OFFSET lanes), slot 1 = argument vehicle
+// (CAutomobile-seeded), slot 2 = operator-delete/train
+// argument, slots 3+ free (flag 0x80|i, freeIndex 3) so
+// operator new / generation code allocates fixture slots.
+// The ped pool is likewise real-stride (0x9C8, slot 0 =
+// driver/argument ped, slot 1 = passenger); task/allocator
+// pools are FakePools and the remaining shared pools
+// (ptr-node/entry-info/building/object/dummy/col-model/
+// event/ped-intelligence/ped-attractor) sit over the entity
+// buffer as in wave 13. Argument kinds from the ledger
+// demangled signatures; static-ness and return kind
+// (void/float/CVector/other) from the source/game/Vehicles
+// headers matched by name + parameter count (53 statics,
+// incl. operator new/delete). The entity argument buffer
+// is a multi-view CEntity + CVehicleModelInfo (structure,
+// colours, upgrade/remap lanes) and is installed as every
+// CModelInfo::ms_modelInfoPtrs entry; the clump buffer is
+// the wave-13 multi-view RW object (clump/atomic/texture/
+// raster/geometry, empty link lists, 4x4 raster); aux holds
+// handling/flying/boat/bike data, anim association, frame,
+// col model/point, out-arg slots and pointer lanes.
+// Globals these bodies read are reset per side before every
+// call and snapshot-compared after it: TheCamera/
+// AudioEngine/Pads, every static data member of the eleven
+// classes (wheelspin rates, special col models/vehicles/
+// hydraulics, taxi lights, wake boats, helis + search
+// lights, plane/train generation state, station coors,
+// trailer/monster constants -- .data floats seeded at
+// plausible values, documented ones at their header value),
+// plus CWorld::Players/PlayerInFocus, CTimer, the save work
+// buffer, anim assoc groups and the reference empty list;
+// resolution is optional per global (missing = zero
+// snapshot both sides). Generic ABI driver as wave 13
+// (12 x-args / 12 s-lanes; widest here SearchLightCone at
+// 8 x-args / 12 s-lanes, ProcessBikeWheel 11/4). Scalars
+// small (0..2 / bool alternating) so model/door/wheel/
+// weapon indices stay in domain, floats position-like,
+// rand() reseeded per side. The 90 render/process-control/
+// generation/explosion/fire entries are ordered last so a
+// GL/world-state crash there blocks only their own cases.
+// Return, self (class-size window), argument vehicle, ped
+// slots, entity/model-info, aux, matrix, clump, assoc
+// groups, pool storage/flags/freeIndex, reference nodes
+// and the global snapshots are compared with pointer lanes
+// normalised; ctor/void returns are not compared (wave 11
+// triage).
+//
+// Honest scope: null-pointer branches are not exercised;
+// the argument vehicle and peds carry the generic recording
+// vtable (virtuals return 0 both sides), only self gets
+// its real class vtable; state beyond the seeded offsets
+// is zero, so streaming/world/render/audio helpers run
+// their empty-state gates, not live game state; globals
+// defined only in the original and not in the reset list
+// are shared between sides, so a body mutating one can
+// make the second side see mutated state -- recorded as a
+// failure for triage, not hidden. Crash risk is highest in
+// the last ~12 cases (Render/PreRender/ProcessControl/
+// generation): the clump has no real atomics/materials and
+// AudioEngine is zeroed, so GL/audio dereferences there
+// may crash either side -- the fork-per-case runner records
+// that per case.
+#include "../framework.h"
+
+#include <cstdlib>
+#include <sys/mman.h>
+#include <unistd.h>
+#include <initializer_list>
+
+namespace {
+
+void fillPat(unsigned char* p, size_t n, unsigned seed) {
+    for (size_t i = 0; i < n; ++i)
+        p[i] = static_cast<unsigned char>(seed + i * 37 + (i >> 3));
+}
+template <typename T> void put(unsigned char* p, size_t off, T v) {
+    std::memcpy(p + off, &v, sizeof(T));
+}
+template <typename T> T get(const unsigned char* p, size_t off) {
+    T v;
+    std::memcpy(&v, p + off, sizeof(T));
+    return v;
+}
+uint64_t untag(uint64_t v) { return v & 0x00FFFFFFFFFFFFFFULL; }
+bool ptrLike(uint64_t v) {
+    v = untag(v);
+    return (v & 7) == 0 && v > 0x100000 && v < 0x800000000000ULL;
+}
+
+// Generic vehicle/ped/entity vtable: every virtual returns 0.
+long fakeGeneric(void*) { return 0; }
+void* g_genericVtable[128];
+struct GenericVtableInit {
+    GenericVtableInit() {
+        for (auto& s : g_genericVtable)
+            s = reinterpret_cast<void*>(&fakeGeneric);
+    }
+} g_genericVtableInit;
+
+// Fake CPool (storage +0x00, flags +0x08, size +0x10,
+// freeIndex +0x14), same layout as test_wave13.cpp.
+struct Pool {
+    void* storage;
+    unsigned char* flags;
+    int size;
+    int freeIndex;
+    unsigned char owns;
+    unsigned char deal;
+    unsigned char pad[6];
+};
+static_assert(sizeof(Pool) == 0x20, "pool layout");
+template <int kStride, int kSlots = 16>
+struct FakePool {
+    alignas(16) unsigned char storage[kSlots * kStride];
+    unsigned char flags[64];
+    Pool pool{};
+    void** globalSlot = nullptr;
+    void* saved = nullptr;
+    void reset(unsigned seed, int occupied) {
+        fillPat(storage, sizeof storage, seed);
+        for (int i = 0; i < 64; ++i)
+            flags[i] = static_cast<unsigned char>(0x80 | (i * 11 & 0x7F));
+        for (int i = 0; i < occupied; ++i) flags[i] = 1;
+        pool.storage = storage;
+        pool.flags = flags;
+        pool.size = kSlots;
+        pool.freeIndex = occupied;
+        pool.owns = 0x5A;
+        pool.deal = 0xA5;
+        std::memset(pool.pad, 0x3C, sizeof pool.pad);
+    }
+    bool install(dt::Ctx& c, const char* globalMangled, bool origSide) {
+        globalSlot = origSide ? c.orig<void**>(globalMangled)
+                              : c.rev<void**>(globalMangled);
+        if (!globalSlot) {
+            c.check(false, globalMangled);
+            return false;
+        }
+        saved = *globalSlot;
+        *globalSlot = &pool;
+        return true;
+    }
+    void restore() {
+        if (globalSlot) *globalSlot = saved;
+        globalSlot = nullptr;
+    }
+    long offsetOf(uint64_t p) const {
+        const uint64_t base = reinterpret_cast<uint64_t>(storage);
+        if (p >= base && p < base + sizeof storage)
+            return static_cast<long>(p - base);
+        return -1;
+    }
+    unsigned char* slot(int i) { return storage + i * kStride; }
+};
+
+// Shared-storage pools over entBuf (wave 13 list minus the
+// vehicle/ped pools, which are real-stride here).
+const char* const kSharedPools[10] = {
+    "_ZN6CPools25ms_pPtrNodeSingleLinkPoolE",
+    "_ZN6CPools25ms_pPtrNodeDoubleLinkPoolE",
+    "_ZN6CPools21ms_pEntryInfoNodePoolE",
+    "_ZN6CPools16ms_pBuildingPoolE",
+    "_ZN6CPools14ms_pObjectPoolE",
+    "_ZN6CPools13ms_pDummyPoolE",
+    "_ZN6CPools16ms_pColModelPoolE",
+    "_ZN6CPools13ms_pEventPoolE",
+    "_ZN6CPools23ms_pPedIntelligencePoolE",
+    "_ZN6CPools20ms_pPedAttractorPoolE",
+};
+
+struct Side {
+    FakePool<0xC68> veh;       // vehicle pool, real stride
+    FakePool<0x9C8, 4> ped;    // ped pool, real stride
+    FakePool<0xA8> task;
+    FakePool<0x30> alloc;
+    alignas(1024) unsigned char entBuf[0x1000]; // entity/model-info
+    alignas(1024) unsigned char auxBuf[0x4000];
+    unsigned char globSnap[0x8000];
+    alignas(1024) unsigned char matBuf[0x80];
+    alignas(1024) unsigned char clumpBuf[0x400];
+    alignas(16) unsigned char assocGroups[256 * 0x20];
+    Pool shared[10]{};
+    unsigned char sharedFlags[10][64];
+    struct RefNode { void* next; void* ref; };
+    RefNode nodes[64];
+    unsigned char workBuf[0x1000];
+};
+
+// Reset-and-snapshot globals. seed: 0 zero, 1 float 1,
+// 2 int iter, 3 byte 1, 4 CVector pos, 5 veh slot1 ptr,
+// 6 ped slot0 ptr, 7 float 50, 8 search lights,
+// 9 station coors, 10 TheCamera, 11 ptr array -> veh slot1,
+// 12 ptr array -> veh slot0, 13 float 0.5, 14 short 5000.
+struct GlobDef { const char* sym; int size; int seed; };
+const GlobDef kGlobs[] = {
+    {"TheCamera", 0xDB0, 10},
+    {"AudioEngine", 0x2F50, 0},
+    {"Pads", 0x2B0, 0},
+    // CVehicle statics
+    {"_ZN8CVehicle21WHEELSPIN_TARGET_RATEE", 0x4, 1},
+    {"_ZN8CVehicle27WHEELSPIN_INAIR_TARGET_RATEE", 0x4, 1},
+    {"_ZN8CVehicle19WHEELSPIN_RISE_RATEE", 0x4, 1},
+    {"_ZN8CVehicle19WHEELSPIN_FALL_RATEE", 0x4, 1},
+    {"_ZN8CVehicle20m_fAirResistanceMultE", 0x4, 1},
+    {"_ZN8CVehicle23ms_fRailTrackResistanceE", 0x4, 13},
+    {"_ZN8CVehicle30ms_fRailTrackResistanceDefaultE", 0x4, 13},
+    {"_ZN8CVehicle24bDisableRemoteDetonationE", 0x1, 0},
+    {"_ZN8CVehicle33bDisableRemoteDetonationOnContactE", 0x1, 0},
+    {"_ZN8CVehicle22m_bEnableMouseSteeringE", 0x1, 0},
+    {"_ZN8CVehicle20m_bEnableMouseFlyingE", 0x1, 0},
+    {"_ZN8CVehicle19m_nLastControlInputE", 0x4, 2},
+    {"_ZN8CVehicle18m_aSpecialColModelE", 0xE0, 0},
+    {"_ZN8CVehicle20m_aSpecialColVehicleE", 0x20, 11},
+    {"_ZN8CVehicle23m_aSpecialHydraulicDataE", 0xA0, 13},
+    {"_ZN8CVehicle24ms_forceVehicleLightsOffE", 0x1, 0},
+    {"_ZN8CVehicle29s_bPlaneGunsEjectShellCasingsE", 0x1, 3},
+    {"_ZN8CVehicle23m_pTappedGasTankVehicleE", 0x8, 5},
+    // CAutomobile statics
+    {"_ZN11CAutomobile16m_sAllTaxiLightsE", 0x1, 0},
+    {"_ZN11CAutomobile15vecHunterGunPosE", 0xC, 4},
+    // CBoat statics
+    {"_ZN5CBoat26apFrameWakeGeneratingBoatsE", 0x20, 11},
+    {"_ZN5CBoat15MAX_WAKE_LENGTHE", 0x4, 7},
+    {"_ZN5CBoat17MIN_WAKE_INTERVALE", 0x4, 1},
+    {"_ZN5CBoat13WAKE_LIFETIMEE", 0x4, 7},
+    // CHeli statics
+    {"_ZN5CHeli6pHelisE", 0x10, 12},
+    {"_ZN5CHeli16HeliSearchLightsE", 0x130, 8},
+    {"_ZN5CHeli20NumberOfSearchLightsE", 0x4, 2},
+    {"_ZN5CHeli26TestForNewRandomHelisTimerE", 0x4, 2},
+    {"_ZN5CHeli18bHeliControlsCheatE", 0x1, 0},
+    {"_ZN5CHeli19bPoliceHelisAllowedE", 0x1, 3},
+    // CPlane statics
+    {"_ZN6CPlane15GenPlane_StatusE", 0x4, 2},
+    {"_ZN6CPlane19GenPlane_ModelIndexE", 0x4, 2},
+    {"_ZN6CPlane26GenPlane_LastTimeGeneratedE", 0x4, 2},
+    {"_ZN6CPlane15GenPlane_ActiveE", 0x1, 3},
+    {"_ZN6CPlane21ANDROM_COL_ANGLE_MULTE", 0x4, 13},
+    {"_ZN6CPlane27HARRIER_NOZZLE_ROTATE_LIMITE", 0x2, 14},
+    {"_ZN6CPlane27HARRIER_NOZZLE_SWITCH_LIMITE", 0x2, 14},
+    {"_ZN6CPlane20PLANE_MIN_PROP_SPEEDE", 0x4, 13},
+    {"_ZN6CPlane20PLANE_STD_PROP_SPEEDE", 0x4, 13},
+    {"_ZN6CPlane20PLANE_MAX_PROP_SPEEDE", 0x4, 13},
+    {"_ZN6CPlane20PLANE_ROC_PROP_SPEEDE", 0x4, 13},
+    // CTrain statics
+    {"_ZN6CTrain13aStationCoorsE", 0x48, 9},
+    {"_ZN6CTrain18bHelpToSetStationsE", 0x1, 0},
+    {"_ZN6CTrain20bDisableRandomTrainsE", 0x1, 0},
+    {"_ZN6CTrain15GenTrain_StatusE", 0x4, 2},
+    {"_ZN6CTrain23GenTrain_GenerationNodeE", 0x4, 2},
+    {"_ZN6CTrain18GenTrain_DirectionE", 0x1, 3},
+    {"_ZN6CTrain20GenTrain_TrainConfigE", 0x4, 2},
+    {"_ZN6CTrain14GenTrain_TrackE", 0x4, 2},
+    // CTrailer / CMonsterTruck statics
+    {"_ZN8CTrailer25m_fTrailerSuspensionForceE", 0x4, 1},
+    {"_ZN8CTrailer22m_fTrailerDampingForceE", 0x4, 13},
+    {"_ZN13CMonsterTruck20DUMPER_COL_ANGLEMULTE", 0x4, 13},
+};
+
+struct Guards {
+    Side o, r;
+    struct Slot { void** slot = nullptr; void* saved = nullptr; };
+    Slot slots[40];
+    int nslots = 0;
+    void** refSlotO = nullptr;
+    void** refSlotR = nullptr;
+    unsigned char* playersO = nullptr;
+    unsigned char* playersR = nullptr;
+    unsigned char savedPlayersO[0x400];
+    unsigned char savedPlayersR[0x400];
+    unsigned char* focusO = nullptr;
+    unsigned char* focusR = nullptr;
+    unsigned char savedFocusO = 0, savedFocusR = 0;
+    uint32_t* timeO = nullptr; uint32_t* timeR = nullptr;
+    uint32_t* frameO = nullptr; uint32_t* frameR = nullptr;
+    float* stepO = nullptr; float* stepR = nullptr;
+    unsigned char** workPtrO = nullptr; unsigned char** workPtrR = nullptr;
+    uint32_t* workPosO = nullptr; uint32_t* workPosR = nullptr;
+    uint32_t* workSizeO = nullptr; uint32_t* workSizeR = nullptr;
+    unsigned char* fenceO = nullptr; unsigned char* fenceR = nullptr;
+    uint32_t sTimeO = 0, sTimeR = 0, sFrameO = 0, sFrameR = 0;
+    float sStepO = 0, sStepR = 0;
+    unsigned char* sWorkPtrO = nullptr; unsigned char* sWorkPtrR = nullptr;
+    uint32_t sWorkPosO = 0, sWorkPosR = 0, sWorkSizeO = 0, sWorkSizeR = 0;
+    unsigned char sFenceO = 0, sFenceR = 0;
+    void** assocO = nullptr; void** assocR = nullptr;
+    void* assocSavedO = nullptr; void* assocSavedR = nullptr;
+    static constexpr int kModelInfos = 4096;
+    void** modelO = nullptr; void** modelR = nullptr;
+    void* modelSavedO[kModelInfos];
+    void* modelSavedR[kModelInfos];
+    struct GlobSlot { unsigned char* po = nullptr;
+                      unsigned char* pr = nullptr; int off = 0; };
+    GlobSlot globs[64];
+    int globBytes = 0;
+    unsigned char globSavedO[0x8000];
+    unsigned char globSavedR[0x8000];
+    void installGlobals(dt::Ctx& c) {
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+            GlobSlot& g = globs[i];
+            g.po = c.orig<unsigned char*>(kGlobs[i].sym);
+            g.pr = c.rev<unsigned char*>(kGlobs[i].sym);
+            if (!g.po) g.po = g.pr;
+            if (!g.pr) g.pr = g.po;
+            g.off = globBytes;
+            globBytes += (kGlobs[i].size + 7) & ~7;
+            if (g.po) std::memcpy(globSavedO + g.off, g.po, kGlobs[i].size);
+            if (g.pr) std::memcpy(globSavedR + g.off, g.pr, kGlobs[i].size);
+        }
+    }
+    void seedGlobals(bool origSide, int iter, Side& s) {
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+            unsigned char* p = origSide ? globs[i].po : globs[i].pr;
+            if (!p) continue;
+            std::memset(p, 0, kGlobs[i].size);
+            switch (kGlobs[i].seed) {
+            case 1: put<float>(p, 0, 1.0f); break;
+            case 2: put<int>(p, 0, iter); break;
+            case 3: p[0] = 1; break;
+            case 4:
+                put<float>(p, 0, 10.0f + iter);
+                put<float>(p, 4, 20.0f);
+                put<float>(p, 8, 3.0f);
+                break;
+            case 5: put<void*>(p, 0, s.veh.slot(1)); break;
+            case 6: put<void*>(p, 0, s.ped.slot(0)); break;
+            case 7: put<float>(p, 0, 50.0f); break;
+            case 8: // HeliSearchLights[4], 0x4C each
+                for (int j = 0; j < 4; ++j) {
+                    unsigned char* l = p + j * 0x4C;
+                    put<float>(l, 0, 10.0f + j);
+                    put<float>(l, 4, 20.0f);
+                    put<float>(l, 8, 30.0f);
+                    put<float>(l, 0xC, 10.0f + iter);
+                    put<float>(l, 0x10, 20.0f);
+                    put<float>(l, 0x14, 3.0f);
+                    put<float>(l, 0x18, 5.0f);  // radius
+                    put<float>(l, 0x1C, 1.0f);  // brightness
+                    put<uint32_t>(l, 0x20, 100 + j);
+                    l[0x24] = 1; l[0x25] = 1;
+                    put<float>(l, 0x28, 10.0f);
+                    put<float>(l, 0x2C, 20.0f);
+                    put<float>(l, 0x34, 1.0f);
+                    put<float>(l, 0x44, 1.0f);
+                }
+                break;
+            case 9: // aStationCoors[6]
+                for (int j = 0; j < 6; ++j) {
+                    put<float>(p, j * 0xC, 100.0f * j);
+                    put<float>(p, j * 0xC + 4, 50.0f * j);
+                    put<float>(p, j * 0xC + 8, 3.0f);
+                }
+                break;
+            case 10: // TheCamera: identity matrix + pos at +0x970
+                put<float>(p, 0x970, 1.0f);
+                put<float>(p, 0x984, 1.0f);
+                put<float>(p, 0x998, 1.0f);
+                put<float>(p, 0x9A0, 10.0f + iter);
+                put<float>(p, 0x9A4, 21.0f);
+                put<float>(p, 0x9A8, 3.0f);
+                break;
+            case 11:
+                for (int j = 0; j < kGlobs[i].size / 8; ++j)
+                    put<void*>(p, j * 8, s.veh.slot(1));
+                break;
+            case 12:
+                for (int j = 0; j < kGlobs[i].size / 8; ++j)
+                    put<void*>(p, j * 8, s.veh.slot(0));
+                break;
+            case 13:
+                for (int j = 0; j < kGlobs[i].size / 4; ++j)
+                    put<float>(p, j * 4, 0.5f);
+                break;
+            case 14: put<int16_t>(p, 0, 5000); break;
+            default: break;
+            }
+        }
+    }
+    void snapshotGlobals(bool origSide) {
+        unsigned char* snap = origSide ? o.globSnap : r.globSnap;
+        std::memset(snap, 0, sizeof o.globSnap);
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+            unsigned char* p = origSide ? globs[i].po : globs[i].pr;
+            if (p) std::memcpy(snap + globs[i].off, p, kGlobs[i].size);
+        }
+    }
+    void restoreGlobals() {
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+            if (globs[i].po)
+                std::memcpy(globs[i].po, globSavedO + globs[i].off,
+                            kGlobs[i].size);
+            if (globs[i].pr && globs[i].pr != globs[i].po)
+                std::memcpy(globs[i].pr, globSavedR + globs[i].off,
+                            kGlobs[i].size);
+        }
+    }
+
+    bool installPool(dt::Ctx& c, const char* sym, Pool* po, Pool* pr) {
+        void** so = c.orig<void**>(sym);
+        void** sr = c.rev<void**>(sym);
+        if (!so || !sr) { c.check(false, sym); return false; }
+        slots[nslots++] = {so, *so}; *so = po;
+        slots[nslots++] = {sr, *sr}; *sr = pr;
+        return true;
+    }
+    template <typename T>
+    bool resolve(dt::Ctx& c, const char* sym, T*& po, T*& pr,
+                 bool required) {
+        po = c.orig<T*>(sym);
+        pr = c.rev<T*>(sym);
+        if (required && (!po || !pr)) { c.check(false, sym); return false; }
+        return true;
+    }
+    bool install(dt::Ctx& c) {
+        bool ok = true;
+        ok = o.veh.install(c, "_ZN6CPools15ms_pVehiclePoolE", true) && ok;
+        ok = r.veh.install(c, "_ZN6CPools15ms_pVehiclePoolE", false) && ok;
+        ok = o.ped.install(c, "_ZN6CPools11ms_pPedPoolE", true) && ok;
+        ok = r.ped.install(c, "_ZN6CPools11ms_pPedPoolE", false) && ok;
+        ok = o.task.install(c, "_ZN6CPools12ms_pTaskPoolE", true) && ok;
+        ok = r.task.install(c, "_ZN6CPools12ms_pTaskPoolE", false) && ok;
+        ok = o.alloc.install(c, "_ZN6CPools21ms_pTaskAllocatorPoolE", true) && ok;
+        ok = r.alloc.install(c, "_ZN6CPools21ms_pTaskAllocatorPoolE", false) && ok;
+        for (int i = 0; i < 10; ++i)
+            ok = installPool(c, kSharedPools[i], &o.shared[i],
+                             &r.shared[i]) && ok;
+        {
+            void** so = c.orig<void**>("_ZN11CReferences10pEmptyListE");
+            void** sr = c.rev<void**>("_ZN11CReferences10pEmptyListE");
+            if (!so || !sr) { c.check(false, "pEmptyList"); ok = false; }
+            else {
+                slots[nslots++] = {so, *so};
+                slots[nslots++] = {sr, *sr};
+                refSlotO = so; refSlotR = sr;
+            }
+        }
+        ok = resolve(c, "_ZN6CWorld7PlayersE", playersO, playersR, true) && ok;
+        ok = resolve(c, "_ZN6CWorld13PlayerInFocusE", focusO, focusR, true) && ok;
+        ok = resolve(c, "_ZN6CTimer22m_snTimeInMillisecondsE", timeO, timeR, true) && ok;
+        ok = resolve(c, "_ZN6CTimer14m_FrameCounterE", frameO, frameR, true) && ok;
+        ok = resolve(c, "_ZN6CTimer12ms_fTimeStepE", stepO, stepR, true) && ok;
+        ok = resolve(c, "_ZN19CGenericGameStorage14_ms_WorkBufferE", workPtrO, workPtrR, false) && ok;
+        ok = resolve(c, "_ZN19CGenericGameStorage16ms_WorkBufferPosE", workPosO, workPosR, false) && ok;
+        ok = resolve(c, "_ZN19CGenericGameStorage17ms_WorkBufferSizeE", workSizeO, workSizeR, false) && ok;
+        ok = resolve(c, "UseDataFence", fenceO, fenceR, false) && ok;
+        ok = resolve(c, "_ZN12CAnimManager19ms_aAnimAssocGroupsE",
+                     assocO, assocR, false) && ok;
+        ok = resolve(c, "_ZN10CModelInfo16ms_modelInfoPtrsE",
+                     modelO, modelR, false) && ok;
+        if (playersO) std::memcpy(savedPlayersO, playersO, sizeof savedPlayersO);
+        if (playersR) std::memcpy(savedPlayersR, playersR, sizeof savedPlayersR);
+        if (focusO) savedFocusO = *focusO;
+        if (focusR) savedFocusR = *focusR;
+        if (timeO) { sTimeO = *timeO; sTimeR = *timeR; }
+        if (frameO) { sFrameO = *frameO; sFrameR = *frameR; }
+        if (stepO) { sStepO = *stepO; sStepR = *stepR; }
+        if (workPtrO) sWorkPtrO = *workPtrO;
+        if (workPtrR) sWorkPtrR = *workPtrR;
+        if (workPosO) sWorkPosO = *workPosO;
+        if (workPosR) sWorkPosR = *workPosR;
+        if (workSizeO) sWorkSizeO = *workSizeO;
+        if (workSizeR) sWorkSizeR = *workSizeR;
+        if (fenceO) sFenceO = *fenceO;
+        if (fenceR) sFenceR = *fenceR;
+        if (assocO) assocSavedO = *assocO;
+        if (assocR) assocSavedR = *assocR;
+        if (modelO) std::memcpy(modelSavedO, modelO, sizeof modelSavedO);
+        if (modelR) std::memcpy(modelSavedR, modelR, sizeof modelSavedR);
+        installGlobals(c);
+        return ok;
+    }
+
+    // classKind: 0 CVehicle, 1 CAutomobile, 2 CBike, 3 CBmx,
+    // 4 CBoat, 5 CHeli, 6 CPlane, 7 CTrain, 8 CTrailer,
+    // 9 CQuadBike, 10 CMonsterTruck.
+    static void seedVehicle(Side& s, unsigned char* buf, int iter,
+                            float dx, int classKind) {
+        const float p = 10.0f + iter + dx;
+        std::memset(buf, 0, 0xC68);
+        put<void*>(buf, 0, g_genericVtable);
+        put<float>(buf, 0x08, p);            // transform translate
+        put<float>(buf, 0x0C, p + 10.0f);
+        put<float>(buf, 0x10, 3.0f);
+        put<float>(buf, 0x14, 0.5f);         // heading
+        put<void*>(buf, 0x18, s.matBuf);     // m_pMat
+        put<void*>(buf, 0x20, s.clumpBuf);   // m_pRwObject
+        put<int16_t>(buf, 0x32, 400);        // model index
+        buf[0x5A] = 2;                       // entity type: vehicle
+        put<float>(buf, 0x68, 3.0f + iter);  // move speed
+        put<float>(buf, 0x6C, 4.0f);
+        put<float>(buf, 0x74, 0.1f);         // turn speed
+        put<float>(buf, 0xB0, 1000.0f);      // mass
+        put<float>(buf, 0xB4, 2000.0f);      // turn mass
+        put<float>(buf, 0xB8, 1.0f);         // mass multiplier
+        put<float>(buf, 0xBC, 0.01f);        // air resistance
+        put<float>(buf, 0xC0, 0.5f);         // elasticity
+        put<float>(buf, 0xC4, 0.75f);        // buoyancy constant
+        for (int j = 0; j < 6; ++j)
+            put<void*>(buf, 0xF0 + j * 8, s.entBuf); // collision records
+        put<void*>(buf, 0x128, s.entBuf);    // damage entity
+        put<float>(buf, 0x130, 1.0f);        // damage normal
+        put<float>(buf, 0x13C, p);           // damage pos
+        put<float>(buf, 0x140, p + 10.0f);
+        put<float>(buf, 0x144, 3.0f);
+        put<void*>(buf, 0x180, s.veh.slot(1)); // no-collision vehicle
+        // Embedded audio entity: generic vtable lane only.
+        put<void*>(buf, 0x198, g_genericVtable);
+        put<void*>(buf, 0x4A8, s.auxBuf + 0x1400); // pHandling
+        put<void*>(buf, 0x4B0, s.auxBuf + 0x1500); // pFlyingHandling
+        // CAutoPilot at 0x4C0: empty node addresses, cruise.
+        for (int j = 0; j < 3; ++j) {
+            put<int16_t>(buf, 0x4C0 + j * 4, -1);
+            put<int16_t>(buf, 0x4C2 + j * 4, -1);
+        }
+        buf[0x4C0 + 0x29] = 1;               // driving mode
+        buf[0x4C0 + 0x40] = 10;              // cruise speed
+        put<float>(buf, 0x4C0 + 0x38, 5.0f); // actual speed
+        put<float>(buf, 0x4C0 + 0x3C, 20.0f);
+        put<float>(buf, 0x4C0 + 0x44, 1.0f); // speed multiplier
+        put<float>(buf, 0x4C0 + 0x60, p);    // destination-ish lanes
+        put<float>(buf, 0x4C0 + 0x64, p + 10.0f);
+        put<float>(buf, 0x4C0 + 0x68, 3.0f);
+        // Vehicle flags: engine+lights on, can be damaged.
+        buf[0x568] = 0x50;
+        buf[0x568 + 2] = 0x20;
+        put<uint32_t>(buf, 0x570, 1000 + iter); // time of creation
+        buf[0x574] = 1; buf[0x575] = 2;      // colours
+        buf[0x578] = 0xFF; buf[0x579] = 0xFF; // components -1
+        for (int j = 0; j < 15; ++j)
+            put<int16_t>(buf, 0x57A + j * 2, -1); // upgrades
+        put<float>(buf, 0x598, 1.0f);        // wheel scale
+        put<void*>(buf, 0x5A0, s.ped.slot(0)); // driver
+        put<void*>(buf, 0x5A8, s.ped.slot(1)); // passenger 0
+        buf[0x5E8] = 1;                      // num passengers
+        buf[0x5EC] = 3;                      // max passengers
+        buf[0x5EF] = 0xFF;                   // special col model -1
+        put<void*>(buf, 0x5F0, s.entBuf);
+        put<float>(buf, 0x600, 0.1f);        // steer angle
+        put<float>(buf, 0x608, 0.5f);        // gas pedal
+        buf[0x610] = 1;                      // created by
+        put<int16_t>(buf, 0x618, 10);        // extended removal range
+        put<float>(buf, 0x624, 0.5f);        // dirt level
+        buf[0x628] = 1;                      // current gear
+        put<float>(buf, 0x634, 1000.0f - 100.0f * iter); // health
+        put<void*>(buf, 0x638, s.veh.slot(1)); // towing vehicle
+        put<void*>(buf, 0x640, s.veh.slot(1)); // being towed
+        put<void*>(buf, 0x650, s.entBuf);    // bomb owner
+        put<uint32_t>(buf, 0x684, 1);        // door lock state
+        put<void*>(buf, 0x698, s.entBuf);    // last damage entity
+        buf[0x6A0] = 1;                      // radio station
+        for (int j = 0; j < 2; ++j) {        // stored coll polys
+            unsigned char* poly = buf + 0x6AC + j * 0x2C;
+            put<float>(poly, 0, p);
+            put<float>(poly, 4, p + 10.0f);
+            put<float>(poly, 8, 3.0f);
+            put<float>(poly, 0xC, p + 1.0f);
+            put<float>(poly, 0x10, p + 10.0f);
+            put<float>(poly, 0x14, 3.0f);
+            put<float>(poly, 0x18, p);
+            put<float>(poly, 0x1C, p + 11.0f);
+            put<float>(poly, 0x20, 3.0f);
+            poly[0x24] = 1;                  // valid
+        }
+        put<void*>(buf, 0x708, s.auxBuf + 0xC00); // fx systems
+        put<void*>(buf, 0x710, s.auxBuf + 0xC00);
+        put<void*>(buf, 0x718, s.auxBuf + 0xC00);
+        buf[0x720] = 0x0F;                   // lights on
+        put<void*>(buf, 0x728, s.clumpBuf + 0x100); // plate texture
+        put<float>(buf, 0x730, 0.1f);        // fSteer
+        static const int kBaseType[11] = {0,0,1,1,2,3,4,5,0,1,0};
+        put<int>(buf, 0x734, kBaseType[classKind]);
+        put<int>(buf, 0x738, kBaseType[classKind]);
+        put<void*>(buf, 0x740, s.auxBuf + 0x700); // remap txd name
+        put<void*>(buf, 0x750, s.clumpBuf + 0x100); // remap texture
+        seedTail(s, buf, iter, classKind);
+    }
+    static void seedDoors(Side& s, unsigned char* buf, size_t off,
+                          int count) {
+        for (int j = 0; j < count; ++j) {
+            unsigned char* d = buf + off + j * 0x18;
+            put<float>(d, 0, 0.5f);          // open angle-ish
+            put<float>(d, 0xC, 0.5f);        // m_fAngle
+            put<void*>(d, 0x10, s.auxBuf + 0x800); // frame lane
+        }
+    }
+    static void seedNodes(Side& s, unsigned char* buf, size_t off,
+                          int count) {
+        for (int j = 0; j < count; ++j)
+            put<void*>(buf, off + j * 8, s.auxBuf + 0x800);
+    }
+    static void seedWheelCols(Side& s, unsigned char* buf, size_t off,
+                              int count, int iter) {
+        for (int j = 0; j < count; ++j) {
+            unsigned char* cp = buf + off + j * 0x2C;
+            put<float>(cp, 0, 10.0f + iter + j);
+            put<float>(cp, 4, 20.0f + j);
+            put<float>(cp, 8, 3.0f);
+            put<float>(cp, 0xC, 0.0f);       // normal
+            put<float>(cp, 0x14, 1.0f);
+            put<float>(cp, 0x20, 0.5f);      // depth-ish
+            put<void*>(cp, 0x24, s.entBuf);
+        }
+    }
+    static void seedFloats(unsigned char* buf, size_t off, int count,
+                           float v) {
+        for (int j = 0; j < count; ++j)
+            put<float>(buf, off + j * 4, v + 0.05f * j);
+    }
+    static void seedAutoTail(Side& s, unsigned char* buf, int iter) {
+        // CDamageManager 0x758, Door[6] 0x770, nodes 0x800.
+        for (int j = 0; j < 0x18; ++j)
+            buf[0x758 + j] = static_cast<unsigned char>(j % 3);
+        seedDoors(s, buf, 0x770, 6);
+        seedNodes(s, buf, 0x800, 25);
+        for (int j = 0; j < 6; ++j) {        // bouncing panels
+            unsigned char* bp = buf + 0x8C8 + j * 0x20;
+            put<void*>(bp, 0, s.auxBuf + 0x800);
+            put<float>(bp, 8, 0.1f);
+            put<float>(bp, 0xC, 0.1f);
+            put<float>(bp, 0x10, 0.1f);
+        }
+        seedDoors(s, buf, 0x928, 1);         // chassis door
+        seedWheelCols(s, buf, 0x940, 4, iter);
+        seedFloats(buf, 0x9F0, 4, 0.5f);     // wheel ratios
+        seedFloats(buf, 0xA00, 4, 0.5f);     // ratio history
+        seedFloats(buf, 0xA44, 8, 0.1f);     // pitch angles
+        seedFloats(buf, 0xA64, 8, 1.0f);     // angular velocity
+        put<float>(buf, 0xA24, 1000.0f);     // engine revs
+        seedFloats(buf, 0xA88, 2, 0.5f);     // hydraulics
+        seedFloats(buf, 0xA94, 4, 0.2f);     // suspension length
+        seedFloats(buf, 0xAA4, 4, 0.5f);     // line length
+        seedFloats(buf, 0xAB4, 4, 0.5f);     // height above road
+        seedFloats(buf, 0xAC4, 3, 0.1f);     // ZRot
+        seedFloats(buf, 0xAD0, 3, 1.0f);     // old move speed
+        seedFloats(buf, 0xAE8, 6, 0.1f);     // door rotation
+        for (int j = 0; j < 4; ++j) {
+            put<void*>(buf, 0xB08 + j * 8, s.entBuf); // ground phys
+            put<float>(buf, 0xB28 + j * 0xC, 10.0f + j);
+            put<float>(buf, 0xB2C + j * 0xC, 20.0f);
+            put<float>(buf, 0xB30 + j * 0xC, 3.0f);
+        }
+        put<void*>(buf, 0xB58, s.entBuf);    // set on fire by
+        seedFloats(buf, 0xB60, 2, 0.5f);
+        seedFloats(buf, 0xB80, 2, 0.1f);     // gun orientation
+        seedFloats(buf, 0xB88, 2, 0.1f);     // heli orientation
+    }
+    static void seedTail(Side& s, unsigned char* buf, int iter,
+                         int classKind) {
+        switch (classKind) {
+        case 1: seedAutoTail(s, buf, iter); break;
+        case 2: case 3: { // CBike / CBmx
+            seedNodes(s, buf, 0x758, 10);
+            // lean matrix at 0x7B0 (identity-ish)
+            put<float>(buf, 0x7B0, 1.0f);
+            put<float>(buf, 0x7B0 + 0x14, 1.0f);
+            put<float>(buf, 0x7B0 + 0x28, 1.0f);
+            seedFloats(buf, 0x804, 3, 0.0f); // ave ground normal
+            put<float>(buf, 0x80C, 1.0f);
+            seedFloats(buf, 0x810, 3, 1.0f); // ground right
+            put<void*>(buf, 0x828, s.auxBuf + 0x1400); // bike handling
+            seedFloats(buf, 0x834, 6, 0.1f); // ride anim data
+            seedWheelCols(s, buf, 0x850, 4, iter);
+            seedFloats(buf, 0x900, 4, 0.5f);
+            seedFloats(buf, 0x910, 4, 0.5f);
+            seedFloats(buf, 0x940, 2, 0.1f);
+            seedFloats(buf, 0x948, 2, 1.0f);
+            seedFloats(buf, 0x950, 2, 0.2f);
+            seedFloats(buf, 0x958, 2, 0.2f);
+            seedFloats(buf, 0x960, 4, 0.2f);
+            seedFloats(buf, 0x970, 4, 0.5f);
+            seedFloats(buf, 0x980, 2, 0.5f);
+            put<float>(buf, 0x988, 0.5f);    // swing arm length
+            put<float>(buf, 0x994, 0.1f);
+            put<float>(buf, 0x99C, 0.5f);    // tyre temp
+            for (int j = 0; j < 4; ++j)
+                put<void*>(buf, 0x9B0 + j * 8, s.entBuf);
+            seedFloats(buf, 0x9D0, 12, 0.5f);
+            put<void*>(buf, 0xA00, s.entBuf);
+            buf[0xA08] = 2;                  // contact wheels
+            if (classKind == 3)
+                seedFloats(buf, 0xA18, 8, 0.1f); // bmx controls
+            break;
+        }
+        case 4: { // CBoat
+            put<float>(buf, 0x75C, 0.5f);    // engine speed
+            seedNodes(s, buf, 0x768, 12);
+            seedDoors(s, buf, 0x7C8, 1);
+            put<void*>(buf, 0x7E0, s.auxBuf + 0x1400); // boat handling
+            seedFloats(buf, 0x800, 6, 1.0f);
+            put<void*>(buf, 0x818, s.auxBuf + 0xC00);
+            put<void*>(buf, 0x828, s.auxBuf + 0xC00);
+            put<int>(buf, 0x83C, 2);         // num wake coords
+            for (int j = 0; j < 8; ++j) {
+                put<float>(buf, 0x840 + j * 0xC, 10.0f + j);
+                put<float>(buf, 0x844 + j * 0xC, 20.0f);
+                put<float>(buf, 0x848 + j * 0xC, 0.0f);
+            }
+            seedFloats(buf, 0x940, 8, 1.0f);
+            seedFloats(buf, 0x9C0, 8, 1.0f);
+            break;
+        }
+        case 5: { // CHeli (CAutomobile tail + heli tail)
+            seedAutoTail(s, buf, iter);
+            seedFloats(buf, 0xBCC, 6, 0.1f);
+            put<float>(buf, 0xBE8, 10.0f);
+            put<float>(buf, 0xBEC, 20.0f);
+            put<float>(buf, 0xBF0, 5.0f);
+            buf[0xBF9] = 1;                  // swat on board
+            seedFloats(buf, 0xC00, 12, 1.0f);
+            put<float>(buf, 0xC40, 1.0f);    // light brightness
+            put<void*>(buf, 0xC50, s.auxBuf + 0xC00);
+            put<float>(buf, 0xC58, 1.0f);    // firing rate mult
+            buf[0xC59] = 1;                  // search light on
+            break;
+        }
+        case 6: { // CPlane
+            seedAutoTail(s, buf, iter);
+            seedFloats(buf, 0xBC8, 4, 0.1f);
+            put<float>(buf, 0xC04, 0.5f);    // engine speed
+            put<float>(buf, 0xC0C, 0.5f);    // gear angle
+            put<void*>(buf, 0xC18, s.auxBuf + 0xC00);
+            put<float>(buf, 0xC20, 1.0f);
+            put<void*>(buf, 0xC28, s.entBuf); // missile target
+            put<void*>(buf, 0xC38, s.auxBuf + 0xC00);
+            put<void*>(buf, 0xC58, s.auxBuf + 0xC00);
+            break;
+        }
+        case 7: { // CTrain
+            put<int>(buf, 0x758, iter);       // current node
+            put<float>(buf, 0x75C, 5.0f);    // linear speed
+            put<float>(buf, 0x760, 100.0f);  // position on track
+            put<float>(buf, 0x764, 10.0f);
+            put<float>(buf, 0x768, 20.0f);
+            put<float>(buf, 0x76C, 3.0f);
+            buf[0x770] = 1;                  // train flags
+            put<int>(buf, 0x778, iter);      // train type
+            put<float>(buf, 0x780, 0.5f);    // door state
+            put<void*>(buf, 0x788, s.ped.slot(1)); // random ped
+            put<void*>(buf, 0x790, s.veh.slot(1)); // linked forward
+            put<void*>(buf, 0x798, s.veh.slot(1)); // linked back-ish
+            seedDoors(s, buf, 0x7A0, 6);
+            seedNodes(s, buf, 0x830, 8);
+            break;
+        }
+        case 8: { // CTrailer
+            seedAutoTail(s, buf, iter);
+            seedWheelCols(s, buf, 0xBC8, 2, iter);
+            seedFloats(buf, 0xC20, 2, 0.5f);
+            put<float>(buf, 0xC28, 0.5f);
+            put<float>(buf, 0xC2C, 0.5f);
+            put<float>(buf, 0xC30, 0.5f);
+            break;
+        }
+        case 9: { // CQuadBike
+            seedAutoTail(s, buf, iter);
+            put<void*>(buf, 0xBC8, s.auxBuf + 0x1400);
+            seedFloats(buf, 0xBD4, 6, 0.1f);
+            put<float>(buf, 0xBEC, 0.5f);
+            put<float>(buf, 0xBF8, 0.1f);
+            break;
+        }
+        case 10: { // CMonsterTruck
+            seedAutoTail(s, buf, iter);
+            seedFloats(buf, 0xBC8, 4, 0.2f);
+            put<float>(buf, 0xBD8, 0.5f);    // wheel radius
+            break;
+        }
+        default: break; // CVehicle: no tail
+        }
+    }
+    static void seedPed(Side& s, unsigned char* buf, int iter,
+                        float dx) {
+        const float p = 11.0f + iter + dx;
+        std::memset(buf, 0, 0x9C8);
+        put<void*>(buf, 0, g_genericVtable);
+        put<float>(buf, 0x08, p);
+        put<float>(buf, 0x0C, p + 10.0f);
+        put<float>(buf, 0x10, 3.0f);
+        put<float>(buf, 0x14, 0.5f);
+        put<void*>(buf, 0x18, s.matBuf);
+        put<void*>(buf, 0x20, s.clumpBuf);
+        put<int16_t>(buf, 0x32, 1);
+        buf[0x5A] = 3;                       // entity type: ped
+        put<float>(buf, 0xB0, 70.0f);
+        put<void*>(buf, 0x198, g_genericVtable); // embedded audio/IK
+        put<void*>(buf, 0x340, g_genericVtable);
+        put<void*>(buf, 0x470, g_genericVtable);
+        put<void*>(buf, 0x678, g_genericVtable);
+        put<void*>(buf, 0x538, s.auxBuf + 0x1800); // intelligence
+        put<void*>(buf, 0x540, s.auxBuf + 0x1000); // player data
+        buf[0x548] = 1;
+        if (iter & 1) buf[0x585] = 1;        // in-vehicle flag
+        for (int j = 0; j < 19; ++j)
+            put<void*>(buf, 0x598 + j * 8, s.auxBuf + 0x800);
+        put<float>(buf, 0x6AC, 100.0f);      // health
+        put<float>(buf, 0x6B0, 100.0f);
+        put<float>(buf, 0x6C4, 0.5f);
+        put<float>(buf, 0x6C8, 0.5f);
+        put<void*>(buf, 0x708, s.veh.slot(0)); // my vehicle
+        put<void*>(buf, 0x728, s.auxBuf + 0x400); // ped stats
+        for (int j = 0; j < 13; ++j) {
+            put<int>(buf, 0x730 + j * 0x20 + 8, 100);
+            put<int>(buf, 0x730 + j * 0x20 + 12, 100);
+        }
+        put<void*>(buf, 0x8E0, s.entBuf);
+        put<void*>(buf, 0x940, s.entBuf);
+    }
+    static void seedSide(Side& s, int iter, int classKind) {
+        s.veh.reset(0x61 + iter, 3);
+        s.ped.reset(0x53 + iter, 2);
+        s.task.reset(0x33 + iter, 1);
+        s.alloc.reset(0x41 + iter, 1);
+        const float p = 10.0f + iter;
+        // Identity matrix + position.
+        std::memset(s.matBuf, 0, sizeof s.matBuf);
+        put<float>(s.matBuf, 0x00, 1.0f);
+        put<float>(s.matBuf, 0x14, 1.0f);
+        put<float>(s.matBuf, 0x28, 1.0f);
+        put<float>(s.matBuf, 0x30, p);
+        put<float>(s.matBuf, 0x34, p + 10.0f);
+        put<float>(s.matBuf, 0x38, 3.0f);
+        // Multi-view RW clump (wave 13).
+        std::memset(s.clumpBuf, 0, sizeof s.clumpBuf);
+        {
+            unsigned char* cl = s.clumpBuf;
+            cl[0] = 2;
+            put<void*>(cl, 8, s.auxBuf + 0x800);
+            for (int j = 0; j < 3; ++j) {
+                put<void*>(cl, 0x10 + j * 0x10, cl + 0x10 + j * 0x10);
+                put<void*>(cl, 0x18 + j * 0x10, cl + 0x10 + j * 0x10);
+            }
+            std::memcpy(cl + 0x20, "test", 5);
+            put<void*>(cl, 0x30, cl + 0x180);
+            put<int>(cl, 0x64, 1);
+            unsigned char* ra = cl + 0x100;
+            put<void*>(ra, 8, s.auxBuf + 0x2000);
+            put<void*>(ra, 0x10, s.auxBuf + 0x2000);
+            put<int>(ra, 0x18, 4); put<int>(ra, 0x1C, 4);
+            put<int>(ra, 0x20, 32); put<int>(ra, 0x24, 16);
+            ra[0x2C] = 4;
+            unsigned char* ge = cl + 0x180;
+            put<int>(ge, 0x18, 1); put<int>(ge, 0x1C, 3);
+            put<int>(ge, 0x20, 1); put<int>(ge, 0x24, 1);
+            put<void*>(ge, 0x28, s.auxBuf + 0x3500);
+            put<int>(ge, 0x30, 1); put<int>(ge, 0x34, 1);
+            put<void*>(ge, 0x38, s.auxBuf + 0x2000);
+            put<void*>(ge, 0x48, s.auxBuf + 0x2000);
+            put<void*>(ge, 0xA0, cl + 0x280);
+            unsigned char* mo = cl + 0x280;
+            put<void*>(mo, 0, ge);
+            put<float>(mo, 0x14, 2.0f);
+            put<void*>(mo, 0x18, s.auxBuf + 0x2000);
+            put<void*>(mo, 0x20, s.auxBuf + 0x2000);
+        }
+        std::memset(s.assocGroups, 0, sizeof s.assocGroups);
+        // Aux regions.
+        std::memset(s.auxBuf, 0, sizeof s.auxBuf);
+        put<void*>(s.auxBuf, 0, g_genericVtable); // anim association
+        {
+            unsigned char* nodes = s.auxBuf + 0x1600;
+            unsigned char* hier = s.auxBuf + 0x1680;
+            put<void*>(nodes, 0, s.auxBuf + 0x800);
+            put<void*>(nodes, 8, s.auxBuf + 0x800);
+            put<float>(hier, 0x10, 1.0f);
+            put<int>(hier, 0x18, 1);
+            put<void*>(s.auxBuf, 0x08, s.auxBuf);
+            put<void*>(s.auxBuf, 0x10, s.auxBuf);
+            put<int16_t>(s.auxBuf, 0x18, 1);
+            put<void*>(s.auxBuf, 0x20, nodes);
+            put<void*>(s.auxBuf, 0x28, hier);
+            put<float>(s.auxBuf, 0x30, 1.0f);
+            put<float>(s.auxBuf, 0x38, 0.5f);
+            put<float>(s.auxBuf, 0x3C, 1.0f);
+            put<float>(s.auxBuf, 0x40, 0.5f);
+            put<void*>(s.auxBuf, 0x58, s.ped.slot(0));
+        }
+        for (int j = 0; j < 8; ++j) {        // out-arg slots
+            unsigned char* slot = s.auxBuf + 0x200 + j * 0x40;
+            put<float>(slot, 0, p + j);
+            put<float>(slot, 4, 20.0f + j);
+            put<float>(slot, 8, 3.0f);
+            put<int>(slot, 0x10, 1 + j);
+            put<float>(slot, 0x18, 0.5f + 0.25f * j);
+        }
+        // Col point / sphere at 0x100.
+        put<float>(s.auxBuf, 0x100, p);
+        put<float>(s.auxBuf, 0x104, 20.0f);
+        put<float>(s.auxBuf, 0x108, 3.0f);
+        put<float>(s.auxBuf, 0x10C, 2.0f);
+        put<float>(s.auxBuf, 0x114, 1.0f);   // normal z-ish
+        put<void*>(s.auxBuf, 0x124, s.entBuf);
+        // Pointer lanes.
+        for (int j = 0; j < 8; ++j) {
+            put<void*>(s.auxBuf, 0x600 + j * 8, s.ped.slot(0));
+            put<void*>(s.auxBuf, 0x640 + j * 8, s.veh.slot(1));
+            put<void*>(s.auxBuf, 0x680 + j * 8, s.auxBuf + 0x2000);
+        }
+        std::memcpy(s.auxBuf + 0x700, "test", 5);
+        // Frame at 0x800: identity modelling matrix + parent.
+        put<float>(s.auxBuf, 0x800, 1.0f);
+        put<float>(s.auxBuf, 0x814, 1.0f);
+        put<float>(s.auxBuf, 0x828, 1.0f);
+        put<float>(s.auxBuf, 0x830, p);
+        put<float>(s.auxBuf, 0x834, 20.0f);
+        put<float>(s.auxBuf, 0x838, 3.0f);
+        put<void*>(s.auxBuf, 0x840, s.auxBuf + 0x800); // parent
+        put<void*>(s.auxBuf, 0x848, s.clumpBuf);        // object-ish
+        // Generic aux object / col model at 0xC00.
+        put<void*>(s.auxBuf, 0xC00, g_genericVtable);
+        put<float>(s.auxBuf, 0xC08, 2.0f);   // bound radius-ish
+        put<float>(s.auxBuf, 0xC10, p);
+        put<float>(s.auxBuf, 0xC14, 20.0f);
+        put<float>(s.auxBuf, 0xC18, 3.0f);
+        seedFloats(s.auxBuf, 0xC20, 8, 0.5f);
+        // Player data at 0x1000.
+        put<void*>(s.auxBuf, 0x1000, s.auxBuf + 0xC00);
+        put<float>(s.auxBuf, 0x1024, 50.0f);
+        put<float>(s.auxBuf, 0x1058, 100.0f);
+        // Handling data at 0x1400 (tHandlingData 0xE0, also
+        // boat/bike handling view: float lanes throughout).
+        {
+            unsigned char* h = s.auxBuf + 0x1400;
+            put<int>(h, 0, 400);
+            for (int j = 1; j < 0xE0 / 4; ++j)
+                put<float>(h, j * 4, 0.5f + 0.01f * j);
+            put<float>(h, 0x04, 1000.0f);    // mass
+            put<float>(h, 0x08, 0.001f);     // one over mass
+            put<float>(h, 0x0C, 2000.0f);    // turn mass
+            put<float>(h, 0x10, 0.01f);      // drag
+            h[0x20] = 75;                    // percent submerged
+            put<float>(h, 0x24, 0.75f);      // buoyancy
+            // cTransmission at 0x2C: gear ratios + drive type.
+            for (int j = 0; j < 6; ++j) {
+                put<float>(h, 0x2C + j * 0xC, 10.0f * (j + 1));
+                put<float>(h, 0x30 + j * 0xC, 0.5f);
+                put<float>(h, 0x34 + j * 0xC, 1.0f);
+            }
+            put<float>(h, 0x94, 10.0f);      // brake deceleration
+            put<float>(h, 0x98, 0.5f);       // brake bias
+            h[0x9C] = 1;                     // ABS
+            put<float>(h, 0xA0, 0.5f);       // steering lock
+            put<float>(h, 0xAC, 1.0f);       // suspension force
+            put<float>(h, 0xB0, 0.5f);
+            put<float>(h, 0xB8, 0.2f);       // suspension upper
+            put<float>(h, 0xBC, -0.2f);      // suspension lower
+            put<float>(h, 0xC8, 1.0f);       // collision damage mult
+            put<float>(h, 0xD4, 0.5f);       // seat offset
+            h[0xDE] = 0;                     // anim group
+        }
+        // Flying handling at 0x1500.
+        {
+            unsigned char* h = s.auxBuf + 0x1500;
+            put<int>(h, 0, 400);
+            for (int j = 1; j < 0x58 / 4; ++j)
+                put<float>(h, j * 4, 0.5f);
+        }
+        // Vehicle structure at 0x1700 (model-info m_pStructure).
+        {
+            unsigned char* st = s.auxBuf + 0x1700;
+            for (int j = 0; j < 16; ++j) {
+                put<float>(st, j * 0xC, 1.0f + j * 0.1f);
+                put<float>(st, j * 0xC + 4, 2.0f);
+                put<float>(st, j * 0xC + 8, 0.5f);
+            }
+            for (int j = 0; j < 8; ++j)
+                put<void*>(st, 0xB4 + j * 8, s.auxBuf + 0x800);
+        }
+        // Ped intelligence at 0x1800.
+        put<void*>(s.auxBuf, 0x1800, s.ped.slot(0));
+        put<float>(s.auxBuf, 0x1800 + 0x168, 15.0f);
+        put<float>(s.auxBuf, 0x1800 + 0x16C, 30.0f);
+        for (int i = 0; i < 0x1000; ++i)
+            s.auxBuf[0x2000 + i] =
+                static_cast<unsigned char>(i * 37 + iter);
+        for (int j = 0; j < 8; ++j)
+            put<void*>(s.auxBuf, 0x3500 + j * 8, s.clumpBuf);
+        // Entity / vehicle-model-info multi-view.
+        std::memset(s.entBuf, 0, sizeof s.entBuf);
+        put<void*>(s.entBuf, 0, g_genericVtable);
+        put<float>(s.entBuf, 0x08, p);
+        put<float>(s.entBuf, 0x0C, p + 10.0f);
+        put<float>(s.entBuf, 0x10, 3.0f);
+        put<float>(s.entBuf, 0x14, 0.5f);
+        put<void*>(s.entBuf, 0x18, s.matBuf);
+        put<void*>(s.entBuf, 0x20, s.clumpBuf);
+        std::memcpy(s.entBuf + 0xC, "test", 5); // model name
+        put<int16_t>(s.entBuf, 0x22, 1);     // num refs
+        s.entBuf[0x26] = 255;                // alpha
+        put<void*>(s.entBuf, 0x30, s.auxBuf + 0xC00); // col model
+        put<float>(s.entBuf, 0x38, 100.0f);  // lod distance
+        put<void*>(s.entBuf, 0x40, s.clumpBuf);
+        put<void*>(s.entBuf, 0x50, s.clumpBuf + 0x100); // plate mat
+        std::memcpy(s.entBuf + 0x58, "TEST", 5);
+        put<int16_t>(s.entBuf, 0x32, 400);
+        s.entBuf[0x5A] = 2;
+        put<float>(s.entBuf, 0x68, 3.0f);
+        put<float>(s.entBuf, 0x6C, 4.0f);
+        put<int>(s.entBuf, 0x6C, 0);         // vehicle type (model)
+        put<float>(s.entBuf, 0x70, 1.0f);    // wheel scale
+        put<float>(s.entBuf, 0x74, 1.0f);    // wheel scale rear
+        put<int16_t>(s.entBuf, 0x78, 0);     // wheel id
+        put<int16_t>(s.entBuf, 0x7A, 0);     // handling id
+        s.entBuf[0x7C] = 4;                  // num doors
+        s.entBuf[0x7D] = 1;                  // in list
+        put<int16_t>(s.entBuf, 0x80, 1);
+        put<int16_t>(s.entBuf, 0x82, 10);
+        put<float>(s.entBuf, 0x88, 0.5f);    // steer angle
+        put<void*>(s.entBuf, 0x90, s.auxBuf + 0x1700); // structure
+        put<float>(s.entBuf, 0xB0, 1000.0f); // mass (entity view)
+        for (int j = 0; j < 32; ++j) {
+            s.entBuf[0x98 + j] = static_cast<unsigned char>(j % 8);
+            s.entBuf[0x638 + j] = static_cast<unsigned char>(j % 8);
+        }
+        s.entBuf[0x658] = 4;                 // num possible colours
+        for (int j = 0; j < 15; ++j)
+            put<int16_t>(s.entBuf, 0x65E + j * 2, -1); // upgrade models
+        for (int j = 0; j < 4; ++j)
+            put<void*>(s.entBuf, 0x688 + j * 8, s.auxBuf + 0x700);
+        // Vehicles + peds.
+        seedVehicle(s, s.veh.slot(0), iter, 3.0f, classKind);
+        seedVehicle(s, s.veh.slot(1), iter, 1.0f, 1);
+        seedVehicle(s, s.veh.slot(2), iter, 2.0f, 7);
+        seedPed(s, s.ped.slot(0), iter, 0.0f);
+        seedPed(s, s.ped.slot(1), iter, 1.0f);
+        // Shared pools over entBuf storage.
+        for (int i = 0; i < 10; ++i) {
+            for (int j = 0; j < 64; ++j)
+                s.sharedFlags[i][j] =
+                    static_cast<unsigned char>(0x80 | (j * 11 & 0x7F));
+            s.sharedFlags[i][0] = 1;
+            s.shared[i].storage = s.entBuf;
+            s.shared[i].flags = s.sharedFlags[i];
+            s.shared[i].size = 16;
+            s.shared[i].freeIndex = 1;
+            s.shared[i].owns = 0x5A;
+            s.shared[i].deal = 0xA5;
+            std::memset(s.shared[i].pad, 0x3C, sizeof s.shared[i].pad);
+        }
+        for (int i = 0; i < 64; ++i) {
+            s.nodes[i].next = i + 1 < 64
+                                  ? static_cast<void*>(&s.nodes[i + 1])
+                                  : nullptr;
+            s.nodes[i].ref = nullptr;
+        }
+        fillPat(s.workBuf, sizeof s.workBuf, 0x91);
+    }
+    void resetSide(bool origSide, int iter, int classKind) {
+        Side& s = origSide ? o : r;
+        seedSide(s, iter, classKind);
+        if (origSide) {
+            if (refSlotO) *refSlotO = &o.nodes[0];
+            if (playersO) {
+                std::memset(playersO, 0, 0x400);
+                put<void*>(playersO, 0, o.ped.slot(0));
+            }
+            if (focusO) *focusO = 0;
+            if (workPtrO) *workPtrO = o.workBuf;
+        } else {
+            if (refSlotR) *refSlotR = &r.nodes[0];
+            if (playersR) {
+                std::memset(playersR, 0, 0x400);
+                put<void*>(playersR, 0, r.ped.slot(0));
+            }
+            if (focusR) *focusR = 0;
+            if (workPtrR) *workPtrR = r.workBuf;
+        }
+        if (timeO) *timeO = 100000u + iter * 1111u;
+        if (timeR) *timeR = 100000u + iter * 1111u;
+        if (frameO) *frameO = 777u + iter;
+        if (frameR) *frameR = 777u + iter;
+        if (stepO) *stepO = 0.5f;
+        if (stepR) *stepR = 0.5f;
+        if (workPosO) *workPosO = 0;
+        if (workPosR) *workPosR = 0;
+        if (workSizeO) *workSizeO = 0x800;
+        if (workSizeR) *workSizeR = 0x800;
+        if (fenceO) *fenceO = 0;
+        if (fenceR) *fenceR = 0;
+        if (assocO) *assocO = o.assocGroups;
+        if (assocR) *assocR = r.assocGroups;
+        if (modelO)
+            for (int i = 0; i < kModelInfos; ++i) modelO[i] = o.entBuf;
+        if (modelR)
+            for (int i = 0; i < kModelInfos; ++i) modelR[i] = r.entBuf;
+        seedGlobals(origSide, iter, s);
+        std::srand(4242 + iter);
+    }
+    ~Guards() {
+        restoreGlobals();
+        o.veh.restore(); r.veh.restore();
+        o.ped.restore(); r.ped.restore();
+        o.task.restore(); r.task.restore();
+        o.alloc.restore(); r.alloc.restore();
+        for (int i = nslots - 1; i >= 0; --i)
+            *slots[i].slot = slots[i].saved;
+        if (playersO) std::memcpy(playersO, savedPlayersO, sizeof savedPlayersO);
+        if (playersR) std::memcpy(playersR, savedPlayersR, sizeof savedPlayersR);
+        if (focusO) *focusO = savedFocusO;
+        if (focusR) *focusR = savedFocusR;
+        if (timeO) *timeO = sTimeO;
+        if (timeR) *timeR = sTimeR;
+        if (frameO) *frameO = sFrameO;
+        if (frameR) *frameR = sFrameR;
+        if (stepO) *stepO = sStepO;
+        if (stepR) *stepR = sStepR;
+        if (workPtrO) *workPtrO = sWorkPtrO;
+        if (workPtrR) *workPtrR = sWorkPtrR;
+        if (workPosO) *workPosO = sWorkPosO;
+        if (workPosR) *workPosR = sWorkPosR;
+        if (workSizeO) *workSizeO = sWorkSizeO;
+        if (workSizeR) *workSizeR = sWorkSizeR;
+        if (fenceO) *fenceO = sFenceO;
+        if (fenceR) *fenceR = sFenceR;
+        if (assocO) *assocO = assocSavedO;
+        if (assocR) *assocR = assocSavedR;
+        if (modelO) std::memcpy(modelO, modelSavedO, sizeof modelSavedO);
+        if (modelR) std::memcpy(modelR, modelSavedR, sizeof modelSavedR);
+    }
+};
+
+long ptrClass(Side& s, const void* p) {
+    if (!p) return -1;
+    const int64_t sv = static_cast<int64_t>(
+        reinterpret_cast<uint64_t>(p));
+    if (sv > -0x100000 && sv < 0x100000) return static_cast<long>(sv);
+    const uint64_t v = reinterpret_cast<uint64_t>(p);
+    long t = s.veh.offsetOf(v);
+    if (t >= 0) return 0x100 + t / 0xC68;
+    long d = s.ped.offsetOf(v);
+    if (d >= 0) return 0x200 + d / 0x9C8;
+    long a = s.task.offsetOf(v);
+    if (a >= 0) return 0x300 + a / 0xA8;
+    long b = s.alloc.offsetOf(v);
+    if (b >= 0) return 0x400 + b / 0x30;
+    auto rel = [](uint64_t v, const void* base, size_t n) -> long {
+        const uint64_t bb = reinterpret_cast<uint64_t>(base);
+        return v >= bb && v < bb + n ? static_cast<long>(v - bb) : -1;
+    };
+    long e = rel(v, s.entBuf, sizeof s.entBuf);
+    if (e >= 0) return 0x1000 + e;
+    long x = rel(v, s.auxBuf, sizeof s.auxBuf);
+    if (x >= 0) return 0x4000 + x;
+    if (rel(v, s.matBuf, sizeof s.matBuf) >= 0) return 0x5000;
+    long cl = rel(v, s.clumpBuf, sizeof s.clumpBuf);
+    if (cl >= 0) return 0x7000 + cl;
+    long as = rel(v, s.assocGroups, sizeof s.assocGroups);
+    if (as >= 0) return 0x8000 + as;
+    return 0x7FFF;
+}
+
+bool mapped(const void* p, size_t n) {
+    static const long page = sysconf(_SC_PAGESIZE);
+    const uintptr_t a =
+        static_cast<uintptr_t>(untag(reinterpret_cast<uint64_t>(p)));
+    const uintptr_t start = a & ~static_cast<uintptr_t>(page - 1);
+    const uintptr_t end = (a + n + page - 1) &
+                          ~static_cast<uintptr_t>(page - 1);
+    unsigned char vec[8] = {};
+    if ((end - start) / page > sizeof vec) return false;
+    return mincore(reinterpret_cast<void*>(start),
+                   end - start, vec) == 0;
+}
+
+// Compare buffers with pointer-lane normalisation (wave 13).
+void expectNorm(dt::Ctx& c, const unsigned char* obuf,
+                const unsigned char* rbuf, size_t n, Guards& g,
+                const void* fnO, const void* fnR, int patSeed,
+                const char* what) {
+    static unsigned char ob[0x14000], rb[0x14000];
+    std::memcpy(ob, obuf, n);
+    std::memcpy(rb, rbuf, n);
+    if (patSeed >= 0) {
+        for (size_t i = 0; i < n; ++i) {
+            unsigned char pat = static_cast<unsigned char>(
+                patSeed + i * 37 + (i >> 3));
+            if (ob[i] == pat) rb[i] = pat;
+        }
+    }
+    const uint64_t fo = reinterpret_cast<uint64_t>(fnO);
+    const uint64_t fr = reinterpret_cast<uint64_t>(fnR);
+    auto relOff = [](uint64_t p, const void* base, size_t size) -> long {
+        const uint64_t bb = reinterpret_cast<uint64_t>(base);
+        return p >= bb && p < bb + size ? static_cast<long>(p - bb) : -1;
+    };
+    for (size_t off = 0; off + 8 <= n; off += 8) {
+        const uint64_t a = untag(get<uint64_t>(ob, off));
+        const uint64_t b = untag(get<uint64_t>(rb, off));
+        if (a == b) continue;
+        if (off == 0) {
+            put<uint64_t>(ob, off, 0xB000);
+            put<uint64_t>(rb, off, 0xB000);
+            continue;
+        }
+        if (!ptrLike(a) || !ptrLike(b)) continue;
+        long pa = -1, pb = -1;
+        auto tryPool = [&](auto& poolO, auto& poolR) {
+            if (pa >= 0) return;
+            pa = poolO.offsetOf(a);
+            pb = poolR.offsetOf(b);
+            if (pa < 0) pb = -1;
+        };
+        tryPool(g.o.veh, g.r.veh);
+        tryPool(g.o.ped, g.r.ped);
+        tryPool(g.o.task, g.r.task);
+        tryPool(g.o.alloc, g.r.alloc);
+        auto tryBuf = [&](const void* baseO, const void* baseR,
+                          size_t size, long tag) {
+            if (pa >= 0) return;
+            long oa = relOff(a, baseO, size);
+            long ob2 = relOff(b, baseR, size);
+            if (oa >= 0 && ob2 >= 0) { pa = tag + oa; pb = tag + ob2; }
+        };
+        tryBuf(g.o.entBuf, g.r.entBuf, sizeof g.o.entBuf, 0x10000);
+        tryBuf(g.o.auxBuf, g.r.auxBuf, sizeof g.o.auxBuf, 0x60000);
+        tryBuf(g.o.matBuf, g.r.matBuf, sizeof g.o.matBuf, 0x70000);
+        tryBuf(g.o.nodes, g.r.nodes, sizeof g.o.nodes, 0x80000);
+        tryBuf(g.o.clumpBuf, g.r.clumpBuf, sizeof g.o.clumpBuf, 0xA0000);
+        tryBuf(g.o.assocGroups, g.r.assocGroups,
+               sizeof g.o.assocGroups, 0xB0000);
+        if (pa >= 0 && pa == pb) {
+            put<uint64_t>(ob, off, 0xB001);
+            put<uint64_t>(rb, off, 0xB001);
+            continue;
+        }
+        const bool nearO = a > fo - 0x8000000 && a < fo + 0x8000000;
+        const bool nearR = b > fr - 0x8000000 && b < fr + 0x8000000;
+        if (nearO && nearR) {
+            put<uint64_t>(ob, off, 0xB002);
+            put<uint64_t>(rb, off, 0xB002);
+        } else if (!(nearO && nearR) && pa < 0 && pb < 0 &&
+                   mapped(reinterpret_cast<const void*>(a), 0x1C) &&
+                   mapped(reinterpret_cast<const void*>(b), 0x1C)) {
+            unsigned char ha[0x1C], hb[0x1C];
+            std::memcpy(ha, reinterpret_cast<const void*>(a), sizeof ha);
+            std::memcpy(hb, reinterpret_cast<const void*>(b), sizeof hb);
+            std::memset(ha, 0, 8);
+            std::memset(hb, 0, 8);
+            c.expectMem(ha, hb, sizeof ha, what);
+            put<uint64_t>(ob, off, 0xB003);
+            put<uint64_t>(rb, off, 0xB003);
+        } else if (!(nearO && nearR) && pa < 0 && pb < 0 &&
+                   (a > b ? a - b < 0x100000 : b - a < 0x100000)) {
+            put<uint64_t>(ob, off, 0xB004);
+            put<uint64_t>(rb, off, 0xB004);
+        }
+    }
+    c.expectMem(ob, rb, n, what);
+}
+
+void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
+                     const void* fnR, int iter, const char* what,
+                     int win) {
+    char tag[560];
+    auto tagged = [&](const char* buf) {
+        std::snprintf(tag, sizeof tag, "%s [%s]", what, buf);
+        return tag;
+    };
+    expectNorm(c, g.o.veh.slot(0), g.r.veh.slot(0), win, g, fnO, fnR,
+               -1, tagged("self"));
+    expectNorm(c, g.o.veh.slot(1), g.r.veh.slot(1), 0xC68, g, fnO,
+               fnR, -1, tagged("veh1"));
+    expectNorm(c, g.o.veh.slot(2), g.r.veh.slot(2), 0xC68, g, fnO,
+               fnR, -1, tagged("veh2"));
+    expectNorm(c, g.o.ped.slot(0), g.r.ped.slot(0), 0x988, g, fnO,
+               fnR, -1, tagged("ped0"));
+    expectNorm(c, g.o.ped.slot(1), g.r.ped.slot(1), 0x988, g, fnO,
+               fnR, -1, tagged("ped1"));
+    expectNorm(c, g.o.entBuf, g.r.entBuf, 0x800, g, fnO, fnR, -1,
+               tagged("ent"));
+    expectNorm(c, g.o.auxBuf, g.r.auxBuf, sizeof g.o.auxBuf, g, fnO,
+               fnR, -1, tagged("aux"));
+    expectNorm(c, g.o.matBuf, g.r.matBuf, sizeof g.o.matBuf, g, fnO,
+               fnR, -1, tagged("mat"));
+    expectNorm(c, g.o.clumpBuf, g.r.clumpBuf, sizeof g.o.clumpBuf, g,
+               fnO, fnR, -1, tagged("clump"));
+    expectNorm(c, g.o.assocGroups, g.r.assocGroups,
+               sizeof g.o.assocGroups, g, fnO, fnR, -1, tagged("assoc"));
+    expectNorm(c, g.o.globSnap, g.r.globSnap, g.globBytes, g, fnO,
+               fnR, -1, tagged("glob"));
+    expectNorm(c, g.o.task.storage, g.r.task.storage,
+               sizeof g.o.task.storage, g, fnO, fnR, 0x33 + iter, what);
+    expectNorm(c, g.o.alloc.storage, g.r.alloc.storage,
+               sizeof g.o.alloc.storage, g, fnO, fnR, 0x41 + iter, what);
+    c.expectMem(g.o.veh.flags, g.r.veh.flags, sizeof g.o.veh.flags, what);
+    c.expectMem(g.o.ped.flags, g.r.ped.flags, sizeof g.o.ped.flags, what);
+    c.expectMem(g.o.task.flags, g.r.task.flags, sizeof g.o.task.flags, what);
+    c.expectMem(g.o.alloc.flags, g.r.alloc.flags, sizeof g.o.alloc.flags, what);
+    c.expectEq<int>(g.o.veh.pool.freeIndex, g.r.veh.pool.freeIndex, what);
+    c.expectEq<int>(g.o.ped.pool.freeIndex, g.r.ped.pool.freeIndex, what);
+    c.expectEq<int>(g.o.task.pool.freeIndex, g.r.task.pool.freeIndex, what);
+    c.expectEq<int>(g.o.alloc.pool.freeIndex, g.r.alloc.pool.freeIndex, what);
+    for (int i = 0; i < 10; ++i) {
+        c.expectMem(g.o.sharedFlags[i], g.r.sharedFlags[i], 64, what);
+        c.expectEq<int>(g.o.shared[i].freeIndex, g.r.shared[i].freeIndex,
+                        what);
+    }
+    long nextO[64], nextR[64], refO[64], refR[64];
+    for (int i = 0; i < 64; ++i) {
+        nextO[i] = ptrClass(g.o, g.o.nodes[i].next);
+        nextR[i] = ptrClass(g.r, g.r.nodes[i].next);
+        refO[i] = ptrClass(g.o, g.o.nodes[i].ref);
+        refR[i] = ptrClass(g.r, g.r.nodes[i].ref);
+    }
+    c.expectMem(nextO, nextR, sizeof nextO, what);
+    c.expectMem(refO, refR, sizeof refO, what);
+}
+
+// flags: 1 = static (no self), 2 = ctor, 16 = void
+// return (ctor/void: return register not compared),
+// bits 2-3 = return kind (0 int/ptr, 1 float,
+// 2 CVector). classKind: see seedSide. win = self
+// compare window (class size). kinds: one char per
+// explicit argument -- p ped slot 0, e vehicle slot 1,
+// E vehicle** lane, D double-ptr lane, n entity/model-info,
+// A anim association (aux), a aux object/col model,
+// h handling data, l empty ptr list (aux), x vector ref
+// (aux slot), y int/bool ref (aux slot), z float ref (aux
+// slot), c col point (aux), s string, m matrix, k clump,
+// f frame, v void* data, o vehicle slot 2 (operator
+// delete), Z pool slot size, I small int, B bool,
+// F float, V CVector by value, W CVector2D by value.
+struct Entry { const char* sym; const char* vtable;
+               const char* kinds; int flags; int classKind;
+               int win; };
+struct Vec { float x, y, z; };
+using FnI = void* (*)(void*, void*, void*, void*, void*, void*,
+                      void*, void*, void*, void*, void*, void*,
+                      float, float, float, float, float, float,
+                      float, float, float, float, float, float);
+using FnF = float (*)(void*, void*, void*, void*, void*, void*,
+                      void*, void*, void*, void*, void*, void*,
+                      float, float, float, float, float, float,
+                      float, float, float, float, float, float);
+using FnV = Vec (*)(void*, void*, void*, void*, void*, void*,
+                    void*, void*, void*, void*, void*, void*,
+                    float, float, float, float, float, float,
+                    float, float, float, float, float, float);
+
+void runEntry(dt::Ctx& c, const Entry& e, Guards& g) {
+    void* fnO = c.origFn(e.sym);
+    void* fnR = c.revFn(e.sym);
+    if (!fnO || !fnR) { c.check(false, e.sym); return; }
+    void* ovt = c.origFn(e.vtable);
+    void* rvt = c.revFn(e.vtable);
+    static const int kSmall[4] = {0, 1, 2, 1};
+    for (int iter = 0; iter < 4; ++iter) {
+        void* retO = nullptr;
+        void* retR = nullptr;
+        float fretO = 0, fretR = 0;
+        Vec vretO{}, vretR{};
+        for (int side = 0; side < 2; ++side) {
+            const bool origSide = side == 0;
+            Side& s = origSide ? g.o : g.r;
+            g.resetSide(origSide, iter, e.classKind);
+            void* vt = origSide ? ovt : rvt;
+            put<void*>(s.veh.slot(0), 0,
+                       vt ? static_cast<unsigned char*>(vt) + 0x10
+                          : static_cast<void*>(g_genericVtable));
+            void* xa[12] = {};
+            float sa[12] = {};
+            int xi = 0, si = 0;
+            if (!(e.flags & 1)) xa[xi++] = s.veh.slot(0);
+            for (int j = 0; e.kinds[j]; ++j) {
+                const char k = e.kinds[j];
+                void* slot = s.auxBuf + 0x200 + (j & 7) * 0x40;
+                switch (k) {
+                case 'p': xa[xi++] = s.ped.slot(0); break;
+                case 'e': xa[xi++] = s.veh.slot(1); break;
+                case 'E': xa[xi++] = s.auxBuf + 0x640 + (j & 7) * 8; break;
+                case 'D': xa[xi++] = s.auxBuf + 0x680 + (j & 7) * 8; break;
+                case 'n': xa[xi++] = s.entBuf; break;
+                case 'A': xa[xi++] = s.auxBuf; break;
+                case 'a': xa[xi++] = s.auxBuf + 0xC00; break;
+                case 'h': xa[xi++] = s.auxBuf + 0x1400; break;
+                case 'l': xa[xi++] = s.auxBuf + 0x500; break;
+                case 'x': xa[xi++] = slot; break;
+                case 'y': xa[xi++] = static_cast<unsigned char*>(slot) + 0x10; break;
+                case 'z': xa[xi++] = static_cast<unsigned char*>(slot) + 0x18; break;
+                case 'c': xa[xi++] = s.auxBuf + 0x100; break;
+                case 's': xa[xi++] = s.auxBuf + 0x700; break;
+                case 'm': xa[xi++] = s.matBuf; break;
+                case 'k': xa[xi++] = s.clumpBuf; break;
+                case 'f': xa[xi++] = s.auxBuf + 0x800; break;
+                case 'v': xa[xi++] = s.auxBuf + 0x3400; break;
+                case 'o': xa[xi++] = s.veh.slot(2); break;
+                case 'Z': xa[xi++] = reinterpret_cast<void*>(
+                              static_cast<uintptr_t>(0xC68));
+                          break;
+                case 'I': xa[xi++] = reinterpret_cast<void*>(
+                              static_cast<uintptr_t>(kSmall[(iter + j) & 3]));
+                          break;
+                case 'B': xa[xi++] = reinterpret_cast<void*>(
+                              static_cast<uintptr_t>((iter + j) & 1));
+                          break;
+                case 'F': sa[si++] = 0.5f + 0.25f * (iter + j); break;
+                case 'V':
+                    sa[si++] = 10.0f + iter + j;
+                    sa[si++] = 20.0f + j;
+                    sa[si++] = 3.0f;
+                    break;
+                case 'W':
+                    sa[si++] = 10.0f + iter + j;
+                    sa[si++] = 20.0f + j;
+                    break;
+                default: xa[xi++] = s.auxBuf; break;
+                }
+            }
+            void* fn = origSide ? fnO : fnR;
+            const int retKind = (e.flags >> 2) & 3;
+            if (retKind == 1) {
+                const float v = reinterpret_cast<FnF>(fn)(
+                    xa[0], xa[1], xa[2], xa[3], xa[4], xa[5], xa[6],
+                    xa[7], xa[8], xa[9], xa[10], xa[11], sa[0], sa[1],
+                    sa[2], sa[3], sa[4], sa[5], sa[6], sa[7], sa[8],
+                    sa[9], sa[10], sa[11]);
+                if (origSide) fretO = v; else fretR = v;
+            } else if (retKind == 2) {
+                const Vec v = reinterpret_cast<FnV>(fn)(
+                    xa[0], xa[1], xa[2], xa[3], xa[4], xa[5], xa[6],
+                    xa[7], xa[8], xa[9], xa[10], xa[11], sa[0], sa[1],
+                    sa[2], sa[3], sa[4], sa[5], sa[6], sa[7], sa[8],
+                    sa[9], sa[10], sa[11]);
+                if (origSide) vretO = v; else vretR = v;
+            } else {
+                void* v = reinterpret_cast<FnI>(fn)(
+                    xa[0], xa[1], xa[2], xa[3], xa[4], xa[5], xa[6],
+                    xa[7], xa[8], xa[9], xa[10], xa[11], sa[0], sa[1],
+                    sa[2], sa[3], sa[4], sa[5], sa[6], sa[7], sa[8],
+                    sa[9], sa[10], sa[11]);
+                if (origSide) retO = v; else retR = v;
+            }
+            g.snapshotGlobals(origSide);
+        }
+        if (!(e.flags & 18)) {
+            const int retKind = (e.flags >> 2) & 3;
+            if (retKind == 1) {
+                c.expectF32(fretO, fretR, e.sym);
+            } else if (retKind == 2) {
+                c.expectF32(vretO.x, vretR.x, e.sym);
+                c.expectF32(vretO.y, vretR.y, e.sym);
+                c.expectF32(vretO.z, vretR.z, e.sym);
+            } else {
+                c.expectEq<long>(ptrClass(g.o, retO),
+                                 ptrClass(g.r, retR), e.sym);
+            }
+        }
+        expectSideState(c, g, fnO, fnR, iter, e.sym, e.win);
+    }
+}
+
+const Entry kEntries[] = {
+    {"_ZN11CAutomobile23AddMovingCollisionSpeedER7CVector", "_ZTV11CAutomobile", "x", 8, 1, 0xbc8}, // CAutomobile::AddMovingCollisionSpeed(CVector&)
+    {"_ZN11CAutomobile16BoostJumpControlEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::BoostJumpControl()
+    {"_ZN11CAutomobile12BreakTowLinkEv", "_ZTV11CAutomobile", "", 0, 1, 0xbc8}, // CAutomobile::BreakTowLink()
+    {"_ZN11CAutomobile9BurstTyreEhb", "_ZTV11CAutomobile", "IB", 0, 1, 0xbc8}, // CAutomobile::BurstTyre(unsigned char, bool)
+    {"_ZN11CAutomobileC1Eihh", "_ZTV11CAutomobile", "III", 18, 1, 0xbc8}, // CAutomobile::CAutomobile(int, unsigned char, unsigned char)
+    {"_ZN11CAutomobileC2Eihh", "_ZTV11CAutomobile", "III", 18, 1, 0xbc8}, // CAutomobile::CAutomobile(int, unsigned char, unsigned char)
+    {"_ZN11CAutomobile13CloseAllDoorsEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::CloseAllDoors()
+    {"_ZN11CAutomobile9CloseBootEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::CloseBoot()
+    {"_ZN11CAutomobile9DebugCodeEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::DebugCode()
+    {"_ZN11CAutomobile26DoBurstAndSoftGroundRatiosEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::DoBurstAndSoftGroundRatios()
+    {"_ZN11CAutomobile16DoHeliDustEffectEff", "_ZTV11CAutomobile", "FF", 16, 1, 0xbc8}, // CAutomobile::DoHeliDustEffect(float, float)
+    {"_ZN11CAutomobile23DoHoverSuspensionRatiosEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::DoHoverSuspensionRatios()
+    {"_ZN11CAutomobile13DoNitroEffectEf", "_ZTV11CAutomobile", "F", 16, 1, 0xbc8}, // CAutomobile::DoNitroEffect(float)
+    {"_ZN11CAutomobile22DoSoftGroundResistanceERj", "_ZTV11CAutomobile", "y", 16, 1, 0xbc8}, // CAutomobile::DoSoftGroundResistance(unsigned int&)
+    {"_ZN11CAutomobile14FindWheelWidthEb", "_ZTV11CAutomobile", "B", 4, 1, 0xbc8}, // CAutomobile::FindWheelWidth(bool)
+    {"_ZN11CAutomobile3FixEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::Fix()
+    {"_ZN11CAutomobile7FixDoorEi6eDoors", "_ZTV11CAutomobile", "II", 16, 1, 0xbc8}, // CAutomobile::FixDoor(int, eDoors)
+    {"_ZN11CAutomobile8FixPanelEi7ePanels", "_ZTV11CAutomobile", "II", 16, 1, 0xbc8}, // CAutomobile::FixPanel(int, ePanels)
+    {"_ZN11CAutomobile7FixTyreE7eWheels", "_ZTV11CAutomobile", "I", 16, 1, 0xbc8}, // CAutomobile::FixTyre(eWheels)
+    {"_ZN11CAutomobile25GetComponentWorldPositionEiR7CVector", "_ZTV11CAutomobile", "Ix", 16, 1, 0xbc8}, // CAutomobile::GetComponentWorldPosition(int, CVector&)
+    {"_ZN11CAutomobile24GetMovingCollisionOffsetEv", "_ZTV11CAutomobile", "", 4, 1, 0xbc8}, // CAutomobile::GetMovingCollisionOffset()
+    {"_ZN11CAutomobile12GetTowBarPosER7CVectorbP8CVehicle", "_ZTV11CAutomobile", "xBe", 0, 1, 0xbc8}, // CAutomobile::GetTowBarPos(CVector&, bool, CVehicle*)
+    {"_ZN11CAutomobile14GetTowHitchPosER7CVectorbP8CVehicle", "_ZTV11CAutomobile", "xBe", 0, 1, 0xbc8}, // CAutomobile::GetTowHitchPos(CVector&, bool, CVehicle*)
+    {"_ZNK11CAutomobile27HasCarStoppedBecauseOfLightEv", "_ZTV11CAutomobile", "", 0, 1, 0xbc8}, // CAutomobile::HasCarStoppedBecauseOfLight() const
+    {"_ZN11CAutomobile16HydraulicControlEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::HydraulicControl()
+    {"_ZN11CAutomobile14NitrousControlEa", "_ZTV11CAutomobile", "I", 16, 1, 0xbc8}, // CAutomobile::NitrousControl(signed char)
+    {"_ZN11CAutomobile8OpenDoorEP4CPedi6eDoorsfb", "_ZTV11CAutomobile", "pIIFB", 16, 1, 0xbc8}, // CAutomobile::OpenDoor(CPed*, int, eDoors, float, bool)
+    {"_ZN11CAutomobile19PlaceOnRoadProperlyEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::PlaceOnRoadProperly()
+    {"_ZN11CAutomobile11PlayCarHornEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::PlayCarHorn()
+    {"_ZN11CAutomobile19PlayHornIfNecessaryEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::PlayHornIfNecessary()
+    {"_ZN11CAutomobile7PopBootEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::PopBoot()
+    {"_ZN11CAutomobile19PopBootUsingPhysicsEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::PopBootUsingPhysics()
+    {"_ZN11CAutomobile7PopDoorEi6eDoorsb", "_ZTV11CAutomobile", "IIB", 16, 1, 0xbc8}, // CAutomobile::PopDoor(int, eDoors, bool)
+    {"_ZN11CAutomobile8PopPanelEi7ePanelsb", "_ZTV11CAutomobile", "IIB", 16, 1, 0xbc8}, // CAutomobile::PopPanel(int, ePanels, bool)
+    {"_ZN11CAutomobile19ProcessAutoBusDoorsEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::ProcessAutoBusDoors()
+    {"_ZN11CAutomobile15ProcessBuoyancyEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::ProcessBuoyancy()
+    {"_ZN11CAutomobile19ProcessCarWheelPairEiifP7CVectorS1_fffb", "_ZTV11CAutomobile", "IIFxxFFFB", 16, 1, 0xbc8}, // CAutomobile::ProcessCarWheelPair(int, int, float, CVector*, CVector*, float, float, float, bool)
+    {"_ZN11CAutomobile22ProcessEntityCollisionEP7CEntityP9CColPoint", "_ZTV11CAutomobile", "nc", 0, 1, 0xbc8}, // CAutomobile::ProcessEntityCollision(CEntity*, CColPoint*)
+    {"_ZN11CAutomobile21ProcessFlyingCarStuffEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::ProcessFlyingCarStuff()
+    {"_ZN11CAutomobile16ProcessHarvesterEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::ProcessHarvester()
+    {"_ZN11CAutomobile17ProcessSuspensionEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::ProcessSuspension()
+    {"_ZN11CAutomobile19ProcessSwingingDoorEi6eDoors", "_ZTV11CAutomobile", "II", 16, 1, 0xbc8}, // CAutomobile::ProcessSwingingDoor(int, eDoors)
+    {"_ZNK11CAutomobile23RcbanditCheck1CarWheelsER8CPtrList", "_ZTV11CAutomobile", "l", 0, 1, 0xbc8}, // CAutomobile::RcbanditCheck1CarWheels(CPtrList&) const
+    {"_ZNK11CAutomobile22RcbanditCheckHitWheelsEv", "_ZTV11CAutomobile", "", 0, 1, 0xbc8}, // CAutomobile::RcbanditCheckHitWheels() const
+    {"_ZN11CAutomobile26RemoveBonnetInPedCollisionEv", "_ZTV11CAutomobile", "", 0, 1, 0xbc8}, // CAutomobile::RemoveBonnetInPedCollision()
+    {"_ZN11CAutomobile13ScanForCrimesEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::ScanForCrimes()
+    {"_ZN11CAutomobile16SetAllTaxiLightsEb", "_ZTV11CAutomobile", "B", 17, 1, 0xbc8}, // CAutomobile::SetAllTaxiLights(bool)
+    {"_ZN11CAutomobile15SetBumperDamageE7ePanelsb", "_ZTV11CAutomobile", "IB", 16, 1, 0xbc8}, // CAutomobile::SetBumperDamage(ePanels, bool)
+    {"_ZN11CAutomobile15SetBusDoorTimerEjh", "_ZTV11CAutomobile", "II", 16, 1, 0xbc8}, // CAutomobile::SetBusDoorTimer(unsigned int, unsigned char)
+    {"_ZN11CAutomobile13SetDoorDamageE6eDoorsb", "_ZTV11CAutomobile", "IB", 16, 1, 0xbc8}, // CAutomobile::SetDoorDamage(eDoors, bool)
+    {"_ZN11CAutomobile13SetModelIndexEj", "_ZTV11CAutomobile", "I", 16, 1, 0xbc8}, // CAutomobile::SetModelIndex(unsigned int)
+    {"_ZN11CAutomobile14SetPanelDamageE7ePanelsb", "_ZTV11CAutomobile", "IB", 16, 1, 0xbc8}, // CAutomobile::SetPanelDamage(ePanels, bool)
+    {"_ZN11CAutomobile15SetRandomDamageEb", "_ZTV11CAutomobile", "B", 16, 1, 0xbc8}, // CAutomobile::SetRandomDamage(bool)
+    {"_ZN11CAutomobile14SetTotalDamageEb", "_ZTV11CAutomobile", "B", 16, 1, 0xbc8}, // CAutomobile::SetTotalDamage(bool)
+    {"_ZN11CAutomobile10SetTowLinkEP8CVehicleb", "_ZTV11CAutomobile", "eB", 0, 1, 0xbc8}, // CAutomobile::SetTowLink(CVehicle*, bool)
+    {"_ZN11CAutomobile18SetUpWheelColModelEP9CColModel", "_ZTV11CAutomobile", "a", 0, 1, 0xbc8}, // CAutomobile::SetUpWheelColModel(CColModel*)
+    {"_ZN11CAutomobile20SetupDamageAfterLoadEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::SetupDamageAfterLoad()
+    {"_ZN11CAutomobile15SetupModelNodesEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::SetupModelNodes()
+    {"_ZN11CAutomobile20SetupSuspensionLinesEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::SetupSuspensionLines()
+    {"_ZN11CAutomobile20SpawnFlyingComponentEij", "_ZTV11CAutomobile", "II", 0, 1, 0xbc8}, // CAutomobile::SpawnFlyingComponent(int, unsigned int)
+    {"_ZN11CAutomobile15StopNitroEffectEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::StopNitroEffect()
+    {"_ZN11CAutomobile11TankControlEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::TankControl()
+    {"_ZN11CAutomobile19TellHeliToGoToCoorsEfffff", "_ZTV11CAutomobile", "FFFFF", 16, 1, 0xbc8}, // CAutomobile::TellHeliToGoToCoors(float, float, float, float, float)
+    {"_ZN11CAutomobile20TellPlaneToGoToCoorsEfffff", "_ZTV11CAutomobile", "FFFFF", 16, 1, 0xbc8}, // CAutomobile::TellPlaneToGoToCoors(float, float, float, float, float)
+    {"_ZN11CAutomobile15TowTruckControlEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::TowTruckControl()
+    {"_ZN11CAutomobile21UpdateMovingCollisionEf", "_ZTV11CAutomobile", "F", 0, 1, 0xbc8}, // CAutomobile::UpdateMovingCollision(float)
+    {"_ZN11CAutomobile17UpdateWheelMatrixEii", "_ZTV11CAutomobile", "II", 16, 1, 0xbc8}, // CAutomobile::UpdateWheelMatrix(int, int)
+    {"_ZN11CAutomobile13VehicleDamageEftP7CEntityP7CVectorS3_11eWeaponType", "_ZTV11CAutomobile", "FInxxI", 16, 1, 0xbc8}, // CAutomobile::VehicleDamage(float, unsigned short, CEntity*, CVector*, CVector*, eWeaponType)
+    {"_ZN11CAutomobile28dmgDrawCarCollidingParticlesERK7CVectorf11eWeaponType", "_ZTV11CAutomobile", "xFI", 16, 1, 0xbc8}, // CAutomobile::dmgDrawCarCollidingParticles(CVector const&, float, eWeaponType)
+    {"_ZN11CAutomobileD1Ev", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::~CAutomobile()
+    {"_ZN11CAutomobileD2Ev", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::~CAutomobile()
+    {"_ZN5CBike9BurstTyreEhb", "_ZTV5CBike", "IB", 0, 2, 0xa18}, // CBike::BurstTyre(unsigned char, bool)
+    {"_ZN5CBikeC1Eih", "_ZTV5CBike", "II", 18, 2, 0xa18}, // CBike::CBike(int, unsigned char)
+    {"_ZN5CBikeC2Eih", "_ZTV5CBike", "II", 18, 2, 0xa18}, // CBike::CBike(int, unsigned char)
+    {"_ZN5CBike19CalculateLeanMatrixEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::CalculateLeanMatrix()
+    {"_ZN5CBike19DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS5_", "_ZTV5CBike", "eFInxx", 1, 2, 0xa18}, // CBike::DamageKnockOffRider(CVehicle*, float, unsigned short, CEntity*, CVector&, CVector&)
+    {"_ZN5CBike26DoBurstAndSoftGroundRatiosEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::DoBurstAndSoftGroundRatios()
+    {"_ZN5CBike22DoSoftGroundResistanceERj", "_ZTV5CBike", "y", 16, 2, 0xa18}, // CBike::DoSoftGroundResistance(unsigned int&)
+    {"_ZN5CBike14FixHandsToBarsEP4CPed", "_ZTV5CBike", "p", 16, 2, 0xa18}, // CBike::FixHandsToBars(CPed*)
+    {"_ZN5CBike25GetComponentWorldPositionEiR7CVector", "_ZTV5CBike", "Ix", 16, 2, 0xa18}, // CBike::GetComponentWorldPosition(int, CVector&)
+    {"_ZN5CBike29GetCorrectedWorldDoorPositionER7CVectorS0_S0_", "_ZTV5CBike", "xVV", 16, 2, 0xa18}, // CBike::GetCorrectedWorldDoorPosition(CVector&, CVector, CVector)
+    {"_ZN5CBike19PlaceOnRoadProperlyEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::PlaceOnRoadProperly()
+    {"_ZN5CBike11PlayCarHornEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::PlayCarHorn()
+    {"_ZN5CBike19PlayHornIfNecessaryEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::PlayHornIfNecessary()
+    {"_ZN5CBike15ProcessBuoyancyEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::ProcessBuoyancy()
+    {"_ZN5CBike19ProcessDrivingAnimsEP4CPedh", "_ZTV5CBike", "pI", 16, 2, 0xa18}, // CBike::ProcessDrivingAnims(CPed*, unsigned char)
+    {"_ZN5CBike22ProcessEntityCollisionEP7CEntityP9CColPoint", "_ZTV5CBike", "nc", 0, 2, 0xa18}, // CBike::ProcessEntityCollision(CEntity*, CColPoint*)
+    {"_ZN5CBike17ProcessRiderAnimsEP4CPedP8CVehicleP13CRideAnimDataP17tBikeHandlingDatas", "_ZTV5CBike", "peahI", 17, 2, 0xa18}, // CBike::ProcessRiderAnims(CPed*, CVehicle*, CRideAnimData*, tBikeHandlingData*, short)
+    {"_ZN5CBike13SetModelIndexEj", "_ZTV5CBike", "I", 16, 2, 0xa18}, // CBike::SetModelIndex(unsigned int)
+    {"_ZN5CBike18SetRemoveAnimFlagsEP4CPed", "_ZTV5CBike", "p", 16, 2, 0xa18}, // CBike::SetRemoveAnimFlags(CPed*)
+    {"_ZN5CBike18SetUpWheelColModelEP9CColModel", "_ZTV5CBike", "a", 0, 2, 0xa18}, // CBike::SetUpWheelColModel(CColModel*)
+    {"_ZN5CBike15SetupModelNodesEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::SetupModelNodes()
+    {"_ZN5CBike20SetupSuspensionLinesEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::SetupSuspensionLines()
+    {"_ZN5CBike13VehicleDamageEftP7CEntityP7CVectorS3_11eWeaponType", "_ZTV5CBike", "FInxxI", 16, 2, 0xa18}, // CBike::VehicleDamage(float, unsigned short, CEntity*, CVector*, CVector*, eWeaponType)
+    {"_ZN5CBikeD1Ev", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::~CBike()
+    {"_ZN5CBikeD2Ev", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::~CBike()
+    {"_ZN4CBmxC1Eih", "_ZTV4CBmx", "II", 18, 3, 0xa40}, // CBmx::CBmx(int, unsigned char)
+    {"_ZN4CBmxC2Eih", "_ZTV4CBmx", "II", 18, 3, 0xa40}, // CBmx::CBmx(int, unsigned char)
+    {"_ZN4CBmx14GetFrameOffsetERfS0_", "_ZTV4CBmx", "zz", 16, 3, 0xa40}, // CBmx::GetFrameOffset(float&, float&)
+    {"_ZN4CBmx16LaunchBunnyHopCBEP21CAnimBlendAssociationPv", "_ZTV4CBmx", "Av", 17, 3, 0xa40}, // CBmx::LaunchBunnyHopCB(CAnimBlendAssociation*, void*)
+    {"_ZN4CBmx15ProcessBunnyHopEv", "_ZTV4CBmx", "", 16, 3, 0xa40}, // CBmx::ProcessBunnyHop()
+    {"_ZN4CBmx19ProcessDrivingAnimsEP4CPedh", "_ZTV4CBmx", "pI", 16, 3, 0xa40}, // CBmx::ProcessDrivingAnims(CPed*, unsigned char)
+    {"_ZN4CBmxD1Ev", "_ZTV4CBmx", "", 16, 3, 0xa40}, // CBmx::~CBmx()
+    {"_ZN4CBmxD2Ev", "_ZTV4CBmx", "", 16, 3, 0xa40}, // CBmx::~CBmx()
+    {"_ZN5CBoat12AddWakePointE7CVector", "_ZTV5CBoat", "V", 16, 4, 0x9e0}, // CBoat::AddWakePoint(CVector)
+    {"_ZN5CBoatC1Eih", "_ZTV5CBoat", "II", 18, 4, 0x9e0}, // CBoat::CBoat(int, unsigned char)
+    {"_ZN5CBoatC2Eih", "_ZTV5CBoat", "II", 18, 4, 0x9e0}, // CBoat::CBoat(int, unsigned char)
+    {"_ZN5CBoat28CheckForSkippingCalculationsEv", "_ZTV5CBoat", "", 17, 4, 0x9e0}, // CBoat::CheckForSkippingCalculations()
+    {"_ZN5CBoat9DebugCodeEv", "_ZTV5CBoat", "", 16, 4, 0x9e0}, // CBoat::DebugCode()
+    {"_ZN5CBoat19DisplayHandlingDataEv", "_ZTV5CBoat", "", 16, 4, 0x9e0}, // CBoat::DisplayHandlingData()
+    {"_ZN5CBoat25GetComponentWorldPositionEiR7CVector", "_ZTV5CBoat", "Ix", 16, 4, 0x9e0}, // CBoat::GetComponentWorldPosition(int, CVector&)
+    {"_ZN5CBoat22IsSectorAffectedByWakeE9CVector2DfPPS_", "_ZTV5CBoat", "WFE", 1, 4, 0x9e0}, // CBoat::IsSectorAffectedByWake(CVector2D, float, CBoat**)
+    {"_ZN5CBoat22IsVertexAffectedByWakeE7CVectorPS_sb", "_ZTV5CBoat", "VeIB", 5, 4, 0x9e0}, // CBoat::IsVertexAffectedByWake(CVector, CBoat*, short, bool)
+    {"_ZN5CBoat19ModifyHandlingValueERKb", "_ZTV5CBoat", "y", 16, 4, 0x9e0}, // CBoat::ModifyHandlingValue(bool const&)
+    {"_ZN5CBoat14PruneWakeTrailEv", "_ZTV5CBoat", "", 16, 4, 0x9e0}, // CBoat::PruneWakeTrail()
+    {"_ZN5CBoat13SetModelIndexEj", "_ZTV5CBoat", "I", 16, 4, 0x9e0}, // CBoat::SetModelIndex(unsigned int)
+    {"_ZN5CBoat15SetupModelNodesEv", "_ZTV5CBoat", "", 16, 4, 0x9e0}, // CBoat::SetupModelNodes()
+    {"_ZN5CBoatD1Ev", "_ZTV5CBoat", "", 16, 4, 0x9e0}, // CBoat::~CBoat()
+    {"_ZN5CBoatD2Ev", "_ZTV5CBoat", "", 16, 4, 0x9e0}, // CBoat::~CBoat()
+    {"_ZN5CHeli18AddHeliSearchLightERK7CVectorS2_ffjhh", "_ZTV5CHeli", "xxFFIII", 17, 5, 0xc60}, // CHeli::AddHeliSearchLight(CVector const&, CVector const&, float, float, unsigned int, unsigned char, unsigned char)
+    {"_ZN5CHeliC1Eih", "_ZTV5CHeli", "II", 18, 5, 0xc60}, // CHeli::CHeli(int, unsigned char)
+    {"_ZN5CHeliC2Eih", "_ZTV5CHeli", "II", 18, 5, 0xc60}, // CHeli::CHeli(int, unsigned char)
+    {"_ZN5CHeli30FindSwatPositionRelativeToHeliEi", "_ZTV5CHeli", "I", 8, 5, 0xc60}, // CHeli::FindSwatPositionRelativeToHeli(int)
+    {"_ZN5CHeli3FixEv", "_ZTV5CHeli", "", 16, 5, 0xc60}, // CHeli::Fix()
+    {"_ZN5CHeli20Post_SearchLightConeEv", "_ZTV5CHeli", "", 17, 5, 0xc60}, // CHeli::Post_SearchLightCone()
+    {"_ZN5CHeli19Pre_SearchLightConeEv", "_ZTV5CHeli", "", 17, 5, 0xc60}, // CHeli::Pre_SearchLightCone()
+    {"_ZN5CHeli21ProcessFlyingCarStuffEv", "_ZTV5CHeli", "", 16, 5, 0xc60}, // CHeli::ProcessFlyingCarStuff()
+    {"_ZN5CHeli15SearchLightConeEi7CVectorS0_ffhhPS0_S1_S1_bffff", "_ZTV5CHeli", "IVVFFIIxxxBFFFF", 17, 5, 0xc60}, // CHeli::SearchLightCone(int, CVector, CVector, float, float, unsigned char, unsigned char, CVector*, CVector*, CVector*, bool, float, float, float, float)
+    {"_ZN5CHeli12SendDownSwatEv", "_ZTV5CHeli", "", 0, 5, 0xc60}, // CHeli::SendDownSwat()
+    {"_ZN5CHeli17SwitchPoliceHelisEb", "_ZTV5CHeli", "B", 17, 5, 0xc60}, // CHeli::SwitchPoliceHelis(bool)
+    {"_ZN5CHeli19TestSniperCollisionEP7CVectorS1_", "_ZTV5CHeli", "xx", 1, 5, 0xc60}, // CHeli::TestSniperCollision(CVector*, CVector*)
+    {"_ZN5CHeliD1Ev", "_ZTV5CHeli", "", 16, 5, 0xc60}, // CHeli::~CHeli()
+    {"_ZN5CHeliD2Ev", "_ZTV5CHeli", "", 16, 5, 0xc60}, // CHeli::~CHeli()
+    {"_ZN13CMonsterTruckC1Eih", "_ZTV13CMonsterTruck", "II", 18, 10, 0xbe0}, // CMonsterTruck::CMonsterTruck(int, unsigned char)
+    {"_ZN13CMonsterTruckC2Eih", "_ZTV13CMonsterTruck", "II", 18, 10, 0xbe0}, // CMonsterTruck::CMonsterTruck(int, unsigned char)
+    {"_ZN13CMonsterTruck16ExtendSuspensionEv", "_ZTV13CMonsterTruck", "", 16, 10, 0xbe0}, // CMonsterTruck::ExtendSuspension()
+    {"_ZN13CMonsterTruck22ProcessEntityCollisionEP7CEntityP9CColPoint", "_ZTV13CMonsterTruck", "nc", 0, 10, 0xbe0}, // CMonsterTruck::ProcessEntityCollision(CEntity*, CColPoint*)
+    {"_ZN13CMonsterTruck17ProcessSuspensionEv", "_ZTV13CMonsterTruck", "", 16, 10, 0xbe0}, // CMonsterTruck::ProcessSuspension()
+    {"_ZN13CMonsterTruck15ResetSuspensionEv", "_ZTV13CMonsterTruck", "", 16, 10, 0xbe0}, // CMonsterTruck::ResetSuspension()
+    {"_ZN13CMonsterTruck20SetupSuspensionLinesEv", "_ZTV13CMonsterTruck", "", 16, 10, 0xbe0}, // CMonsterTruck::SetupSuspensionLines()
+    {"_ZN13CMonsterTruckD1Ev", "_ZTV13CMonsterTruck", "", 16, 10, 0xbe0}, // CMonsterTruck::~CMonsterTruck()
+    {"_ZN13CMonsterTruckD2Ev", "_ZTV13CMonsterTruck", "", 16, 10, 0xbe0}, // CMonsterTruck::~CMonsterTruck()
+    {"_ZN6CPlane21AreWeInNoBigPlaneZoneEv", "_ZTV6CPlane", "", 1, 6, 0xc68}, // CPlane::AreWeInNoBigPlaneZone()
+    {"_ZN6CPlane18AreWeInNoPlaneZoneEv", "_ZTV6CPlane", "", 1, 6, 0xc68}, // CPlane::AreWeInNoPlaneZone()
+    {"_ZN6CPlaneC1Eih", "_ZTV6CPlane", "II", 18, 6, 0xc68}, // CPlane::CPlane(int, unsigned char)
+    {"_ZN6CPlaneC2Eih", "_ZTV6CPlane", "II", 18, 6, 0xc68}, // CPlane::CPlane(int, unsigned char)
+    {"_ZN6CPlane19CountPlanesAndHelisEv", "_ZTV6CPlane", "", 1, 6, 0xc68}, // CPlane::CountPlanesAndHelis()
+    {"_ZN6CPlane3FixEv", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::Fix()
+    {"_ZN6CPlane15IsAlreadyFlyingEv", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::IsAlreadyFlying()
+    {"_ZN6CPlane8OpenDoorEP4CPedi6eDoorsfb", "_ZTV6CPlane", "pIIFB", 16, 6, 0xc68}, // CPlane::OpenDoor(CPed*, int, eDoors, float, bool)
+    {"_ZN6CPlane21ProcessFlyingCarStuffEv", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::ProcessFlyingCarStuff()
+    {"_ZN6CPlane11SetGearDownEv", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::SetGearDown()
+    {"_ZN6CPlane9SetGearUpEv", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::SetGearUp()
+    {"_ZN6CPlane20SetupDamageAfterLoadEv", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::SetupDamageAfterLoad()
+    {"_ZN6CPlane19SwitchAmbientPlanesEb", "_ZTV6CPlane", "B", 17, 6, 0xc68}, // CPlane::SwitchAmbientPlanes(bool)
+    {"_ZN6CPlane13VehicleDamageEftP7CEntityP7CVectorS3_11eWeaponType", "_ZTV6CPlane", "FInxxI", 16, 6, 0xc68}, // CPlane::VehicleDamage(float, unsigned short, CEntity*, CVector*, CVector*, eWeaponType)
+    {"_ZN6CPlaneD1Ev", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::~CPlane()
+    {"_ZN6CPlaneD2Ev", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::~CPlane()
+    {"_ZN9CQuadBikeC1Eih", "_ZTV9CQuadBike", "II", 18, 9, 0xc00}, // CQuadBike::CQuadBike(int, unsigned char)
+    {"_ZN9CQuadBikeC2Eih", "_ZTV9CQuadBike", "II", 18, 9, 0xc00}, // CQuadBike::CQuadBike(int, unsigned char)
+    {"_ZN9CQuadBike3FixEv", "_ZTV9CQuadBike", "", 16, 9, 0xc00}, // CQuadBike::Fix()
+    {"_ZN9CQuadBike19ProcessDrivingAnimsEP4CPedh", "_ZTV9CQuadBike", "pI", 16, 9, 0xc00}, // CQuadBike::ProcessDrivingAnims(CPed*, unsigned char)
+    {"_ZN9CQuadBike17ProcessSuspensionEv", "_ZTV9CQuadBike", "", 16, 9, 0xc00}, // CQuadBike::ProcessSuspension()
+    {"_ZN9CQuadBike15ResetSuspensionEv", "_ZTV9CQuadBike", "", 16, 9, 0xc00}, // CQuadBike::ResetSuspension()
+    {"_ZN9CQuadBike20SetupDamageAfterLoadEv", "_ZTV9CQuadBike", "", 16, 9, 0xc00}, // CQuadBike::SetupDamageAfterLoad()
+    {"_ZN9CQuadBike20SetupSuspensionLinesEv", "_ZTV9CQuadBike", "", 16, 9, 0xc00}, // CQuadBike::SetupSuspensionLines()
+    {"_ZN9CQuadBikeD1Ev", "_ZTV9CQuadBike", "", 16, 9, 0xc00}, // CQuadBike::~CQuadBike()
+    {"_ZN9CQuadBikeD2Ev", "_ZTV9CQuadBike", "", 16, 9, 0xc00}, // CQuadBike::~CQuadBike()
+    {"_ZN8CTrailer12BreakTowLinkEv", "_ZTV8CTrailer", "", 0, 8, 0xc38}, // CTrailer::BreakTowLink()
+    {"_ZN8CTrailerC1Eih", "_ZTV8CTrailer", "II", 18, 8, 0xc38}, // CTrailer::CTrailer(int, unsigned char)
+    {"_ZN8CTrailerC2Eih", "_ZTV8CTrailer", "II", 18, 8, 0xc38}, // CTrailer::CTrailer(int, unsigned char)
+    {"_ZN8CTrailer12GetTowBarPosER7CVectorbP8CVehicle", "_ZTV8CTrailer", "xBe", 0, 8, 0xc38}, // CTrailer::GetTowBarPos(CVector&, bool, CVehicle*)
+    {"_ZN8CTrailer14GetTowHitchPosER7CVectorbP8CVehicle", "_ZTV8CTrailer", "xBe", 0, 8, 0xc38}, // CTrailer::GetTowHitchPos(CVector&, bool, CVehicle*)
+    {"_ZN8CTrailer22ProcessEntityCollisionEP7CEntityP9CColPoint", "_ZTV8CTrailer", "nc", 0, 8, 0xc38}, // CTrailer::ProcessEntityCollision(CEntity*, CColPoint*)
+    {"_ZN8CTrailer17ProcessSuspensionEv", "_ZTV8CTrailer", "", 16, 8, 0xc38}, // CTrailer::ProcessSuspension()
+    {"_ZN8CTrailer15ResetSuspensionEv", "_ZTV8CTrailer", "", 16, 8, 0xc38}, // CTrailer::ResetSuspension()
+    {"_ZN8CTrailer14ScanForTowLinkEv", "_ZTV8CTrailer", "", 16, 8, 0xc38}, // CTrailer::ScanForTowLink()
+    {"_ZN8CTrailer10SetTowLinkEP8CVehicleb", "_ZTV8CTrailer", "eB", 0, 8, 0xc38}, // CTrailer::SetTowLink(CVehicle*, bool)
+    {"_ZN8CTrailer20SetupSuspensionLinesEv", "_ZTV8CTrailer", "", 16, 8, 0xc38}, // CTrailer::SetupSuspensionLines()
+    {"_ZN8CTrailerD1Ev", "_ZTV8CTrailer", "", 16, 8, 0xc38}, // CTrailer::~CTrailer()
+    {"_ZN8CTrailerD2Ev", "_ZTV8CTrailer", "", 16, 8, 0xc38}, // CTrailer::~CTrailer()
+    {"_ZN6CTrain29AddNearbyPedAsRandomPassengerEv", "_ZTV6CTrain", "", 16, 7, 0x8b8}, // CTrain::AddNearbyPedAsRandomPassenger()
+    {"_ZN6CTrainC1Eih", "_ZTV6CTrain", "II", 18, 7, 0x8b8}, // CTrain::CTrain(int, unsigned char)
+    {"_ZN6CTrainC2Eih", "_ZTV6CTrain", "II", 18, 7, 0x8b8}, // CTrain::CTrain(int, unsigned char)
+    {"_ZN6CTrain19DisableRandomTrainsEb", "_ZTV6CTrain", "B", 17, 7, 0x8b8}, // CTrain::DisableRandomTrains(bool)
+    {"_ZN6CTrain11FindCabooseEPS_", "_ZTV6CTrain", "e", 1, 7, 0x8b8}, // CTrain::FindCaboose(CTrain*)
+    {"_ZN6CTrain12FindCarriageEPS_h", "_ZTV6CTrain", "eI", 1, 7, 0x8b8}, // CTrain::FindCarriage(CTrain*, unsigned char)
+    {"_ZN6CTrain20FindClosestTrackNodeE7CVectorPi", "_ZTV6CTrain", "Vy", 1, 7, 0x8b8}, // CTrain::FindClosestTrackNode(CVector, int*)
+    {"_ZN6CTrain28FindCoorsFromPositionOnTrackEfiP7CVector", "_ZTV6CTrain", "FIx", 17, 7, 0x8b8}, // CTrain::FindCoorsFromPositionOnTrack(float, int, CVector*)
+    {"_ZN6CTrain10FindEngineEPS_", "_ZTV6CTrain", "e", 1, 7, 0x8b8}, // CTrain::FindEngine(CTrain*)
+    {"_ZN6CTrain32FindMaximumSpeedToStopAtStationsEPf", "_ZTV6CTrain", "z", 0, 7, 0x8b8}, // CTrain::FindMaximumSpeedToStopAtStations(float*)
+    {"_ZN6CTrain16FindNearestTrainE7CVectorb", "_ZTV6CTrain", "VB", 1, 7, 0x8b8}, // CTrain::FindNearestTrain(CVector, bool)
+    {"_ZN6CTrain34FindNextStationPositionInDirectionEbfPfPi", "_ZTV6CTrain", "BFzy", 17, 7, 0x8b8}, // CTrain::FindNextStationPositionInDirection(bool, float, float*, int*)
+    {"_ZN6CTrain22FindNumCarriagesPulledEv", "_ZTV6CTrain", "", 0, 7, 0x8b8}, // CTrain::FindNumCarriagesPulled()
+    {"_ZN6CTrain28FindPositionOnTrackFromCoorsEv", "_ZTV6CTrain", "", 16, 7, 0x8b8}, // CTrain::FindPositionOnTrackFromCoors()
+    {"_ZNK6CTrain22GetDooorAngleOpenRatioE6eDoors", "_ZTV6CTrain", "I", 4, 7, 0x8b8}, // CTrain::GetDooorAngleOpenRatio(eDoors) const
+    {"_ZNK6CTrain22GetDooorAngleOpenRatioEj", "_ZTV6CTrain", "I", 4, 7, 0x8b8}, // CTrain::GetDooorAngleOpenRatio(unsigned int) const
+    {"_ZN6CTrain10IsInTunnelEv", "_ZTV6CTrain", "", 0, 7, 0x8b8}, // CTrain::IsInTunnel()
+    {"_ZN6CTrain20IsNextStationAllowedEPS_", "_ZTV6CTrain", "e", 1, 7, 0x8b8}, // CTrain::IsNextStationAllowed(CTrain*)
+    {"_ZN6CTrain8OpenDoorEP4CPedi6eDoorsfb", "_ZTV6CTrain", "pIIFB", 16, 7, 0x8b8}, // CTrain::OpenDoor(CPed*, int, eDoors, float, bool)
+    {"_ZN6CTrain25ReadAndInterpretTrackFileEPcPP10CTrainNodePiPfi", "_ZTV6CTrain", "sDyzI", 17, 7, 0x8b8}, // CTrain::ReadAndInterpretTrackFile(char*, CTrainNode**, int*, float*, int)
+    {"_ZN6CTrain20ReleaseMissionTrainsEv", "_ZTV6CTrain", "", 17, 7, 0x8b8}, // CTrain::ReleaseMissionTrains()
+    {"_ZN6CTrain22ReleaseOneMissionTrainEPS_", "_ZTV6CTrain", "e", 17, 7, 0x8b8}, // CTrain::ReleaseOneMissionTrain(CTrain*)
+    {"_ZN6CTrain21RemoveOneMissionTrainEPS_", "_ZTV6CTrain", "e", 17, 7, 0x8b8}, // CTrain::RemoveOneMissionTrain(CTrain*)
+    {"_ZN6CTrain21RemoveRandomPassengerEv", "_ZTV6CTrain", "", 16, 7, 0x8b8}, // CTrain::RemoveRandomPassenger()
+    {"_ZN6CTrain13SetModelIndexEj", "_ZTV6CTrain", "I", 16, 7, 0x8b8}, // CTrain::SetModelIndex(unsigned int)
+    {"_ZN6CTrain19SetNewTrainPositionEPS_7CVector", "_ZTV6CTrain", "eV", 17, 7, 0x8b8}, // CTrain::SetNewTrainPosition(CTrain*, CVector)
+    {"_ZN6CTrain19SetTrainCruiseSpeedEPS_f", "_ZTV6CTrain", "eF", 17, 7, 0x8b8}, // CTrain::SetTrainCruiseSpeed(CTrain*, float)
+    {"_ZN6CTrain13SetTrainSpeedEPS_f", "_ZTV6CTrain", "eF", 17, 7, 0x8b8}, // CTrain::SetTrainSpeed(CTrain*, float)
+    {"_ZN6CTrain24SkipToNextAllowedStationEPS_", "_ZTV6CTrain", "e", 17, 7, 0x8b8}, // CTrain::SkipToNextAllowedStation(CTrain*)
+    {"_ZN6CTrainD1Ev", "_ZTV6CTrain", "", 16, 7, 0x8b8}, // CTrain::~CTrain()
+    {"_ZN6CTrainD2Ev", "_ZTV6CTrain", "", 16, 7, 0x8b8}, // CTrain::~CTrain()
+    {"_ZN8CVehicle12ActivateBombEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::ActivateBomb()
+    {"_ZN8CVehicle23ActivateBombWhenEnteredEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::ActivateBombWhenEntered()
+    {"_ZN8CVehicle26AddDamagedVehicleParticlesEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::AddDamagedVehicleParticles()
+    {"_ZN8CVehicle19AddExhaustParticlesEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::AddExhaustParticles()
+    {"_ZN8CVehicle23AddMovingCollisionSpeedER7CVector", "_ZTV8CVehicle", "x", 8, 0, 0x758}, // CVehicle::AddMovingCollisionSpeed(CVector&)
+    {"_ZN8CVehicle12AddPassengerEP4CPed", "_ZTV8CVehicle", "p", 0, 0, 0x758}, // CVehicle::AddPassenger(CPed*)
+    {"_ZN8CVehicle12AddPassengerEP4CPedh", "_ZTV8CVehicle", "pI", 0, 0, 0x758}, // CVehicle::AddPassenger(CPed*, unsigned char)
+    {"_ZN8CVehicle21AddReplacementUpgradeEii", "_ZTV8CVehicle", "II", 16, 0, 0x758}, // CVehicle::AddReplacementUpgrade(int, int)
+    {"_ZN8CVehicle23AddSingleWheelParticlesE11tWheelStatejffP9CColPointP7CVectorfijPbj", "_ZTV8CVehicle", "IIFFcxFIIyI", 0, 0, 0x758}, // CVehicle::AddSingleWheelParticles(tWheelState, unsigned int, float, float, CColPoint*, CVector*, float, int, unsigned int, bool*, unsigned int)
+    {"_ZN8CVehicle10AddUpgradeEii", "_ZTV8CVehicle", "II", 16, 0, 0x758}, // CVehicle::AddUpgrade(int, int)
+    {"_ZN8CVehicle17AddVehicleUpgradeEi", "_ZTV8CVehicle", "I", 0, 0, 0x758}, // CVehicle::AddVehicleUpgrade(int)
+    {"_ZN8CVehicle23AddWaterSplashParticlesEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::AddWaterSplashParticles()
+    {"_ZN8CVehicle20AddWheelDirtAndWaterER9CColPointjhh", "_ZTV8CVehicle", "cIII", 0, 0, 0x758}, // CVehicle::AddWheelDirtAndWater(CColPoint&, unsigned int, unsigned char, unsigned char)
+    {"_ZN8CVehicle24ApplyBoatWaterResistanceEP17tBoatHandlingDataf", "_ZTV8CVehicle", "hF", 16, 0, 0x758}, // CVehicle::ApplyBoatWaterResistance(tBoatHandlingData*, float)
+    {"_ZN8CVehicle18BladeColSectorListER8CPtrListR9CColModelR7CMatrixsf", "_ZTV8CVehicle", "lamIF", 0, 0, 0x758}, // CVehicle::BladeColSectorList(CPtrList&, CColModel&, CMatrix&, short, float)
+    {"_ZN8CVehicleC1Eh", "_ZTV8CVehicle", "I", 18, 0, 0x758}, // CVehicle::CVehicle(unsigned char)
+    {"_ZN8CVehicleC2Eh", "_ZTV8CVehicle", "I", 18, 0, 0x758}, // CVehicle::CVehicle(unsigned char)
+    {"_ZN8CVehicle30CalculateLightingFromCollisionEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::CalculateLightingFromCollision()
+    {"_ZNK8CVehicle12CanBeDeletedEv", "_ZTV8CVehicle", "", 0, 0, 0x758}, // CVehicle::CanBeDeleted() const
+    {"_ZNK8CVehicle11CanBeDrivenEv", "_ZTV8CVehicle", "", 0, 0, 0x758}, // CVehicle::CanBeDriven() const
+    {"_ZNK8CVehicle14CanPedEnterCarEv", "_ZTV8CVehicle", "", 0, 0, 0x758}, // CVehicle::CanPedEnterCar() const
+    {"_ZNK8CVehicle16CanPedJumpOutCarEP4CPed", "_ZTV8CVehicle", "p", 0, 0, 0x758}, // CVehicle::CanPedJumpOutCar(CPed*) const
+    {"_ZNK8CVehicle13CanPedLeanOutEP4CPed", "_ZTV8CVehicle", "p", 0, 0, 0x758}, // CVehicle::CanPedLeanOut(CPed*) const
+    {"_ZNK8CVehicle15CanPedOpenLocksEPK4CPed", "_ZTV8CVehicle", "p", 0, 0, 0x758}, // CVehicle::CanPedOpenLocks(CPed const*) const
+    {"_ZNK8CVehicle16CanPedStepOutCarEb", "_ZTV8CVehicle", "B", 0, 0, 0x758}, // CVehicle::CanPedStepOutCar(bool) const
+    {"_ZN8CVehicle19CanVehicleBeDamagedEP7CEntity11eWeaponTypePh", "_ZTV8CVehicle", "nIy", 0, 0, 0x758}, // CVehicle::CanVehicleBeDamaged(CEntity*, eWeaponType, unsigned char*)
+    {"_ZN8CVehicle22ChangeLawEnforcerStateEh", "_ZTV8CVehicle", "I", 16, 0, 0x758}, // CVehicle::ChangeLawEnforcerState(unsigned char)
+    {"_ZN8CVehicle24ClearVehicleUpgradeFlagsEii", "_ZTV8CVehicle", "II", 0, 0, 0x758}, // CVehicle::ClearVehicleUpgradeFlags(int, int)
+    {"_ZN8CVehicle19ClearWindowOpenFlagEh", "_ZTV8CVehicle", "I", 16, 0, 0x758}, // CVehicle::ClearWindowOpenFlag(unsigned char)
+    {"_ZN8CVehicle23CreateReplacementAtomicEP14CBaseModelInfoP7RwFrameibb", "_ZTV8CVehicle", "nfIBB", 0, 0, 0x758}, // CVehicle::CreateReplacementAtomic(CBaseModelInfo*, RwFrame*, int, bool, bool)
+    {"_ZN8CVehicle19CreateUpgradeAtomicEP14CBaseModelInfoPK15UpgradePosnDescP7RwFrameb", "_ZTV8CVehicle", "nafB", 0, 0, 0x758}, // CVehicle::CreateUpgradeAtomic(CBaseModelInfo*, UpgradePosnDesc const*, RwFrame*, bool)
+    {"_ZN8CVehicle28CustomCarPlate_TextureCreateEP17CVehicleModelInfo", "_ZTV8CVehicle", "n", 0, 0, 0x758}, // CVehicle::CustomCarPlate_TextureCreate(CVehicleModelInfo*)
+    {"_ZN8CVehicle29CustomCarPlate_TextureDestroyEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::CustomCarPlate_TextureDestroy()
+    {"_ZN8CVehicle14DeleteRwObjectEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::DeleteRwObject()
+    {"_ZN8CVehicle16DoBladeCollisionE7CVectorR7CMatrixsff", "_ZTV8CVehicle", "VmIFF", 0, 0, 0x758}, // CVehicle::DoBladeCollision(CVector, CMatrix&, short, float, float)
+    {"_ZN8CVehicle14DoBoatSplashesEf", "_ZTV8CVehicle", "F", 16, 0, 0x758}, // CVehicle::DoBoatSplashes(float)
+    {"_ZN8CVehicle15DoHeadLightBeamEiR7CMatrixh", "_ZTV8CVehicle", "ImI", 16, 0, 0x758}, // CVehicle::DoHeadLightBeam(int, CMatrix&, unsigned char)
+    {"_ZN8CVehicle17DoHeadLightEffectEiR7CMatrixhh", "_ZTV8CVehicle", "ImII", 0, 0, 0x758}, // CVehicle::DoHeadLightEffect(int, CMatrix&, unsigned char, unsigned char)
+    {"_ZN8CVehicle21DoHeadLightReflectionER7CMatrixjhh", "_ZTV8CVehicle", "mIII", 16, 0, 0x758}, // CVehicle::DoHeadLightReflection(CMatrix&, unsigned int, unsigned char, unsigned char)
+    {"_ZN8CVehicle27DoHeadLightReflectionSingleER7CMatrixh", "_ZTV8CVehicle", "mI", 16, 0, 0x758}, // CVehicle::DoHeadLightReflectionSingle(CMatrix&, unsigned char)
+    {"_ZN8CVehicle10DoSunGlareEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::DoSunGlare()
+    {"_ZN8CVehicle17DoTailLightEffectEiR7CMatrixhhjh", "_ZTV8CVehicle", "ImIIII", 0, 0, 0x758}, // CVehicle::DoTailLightEffect(int, CMatrix&, unsigned char, unsigned char, unsigned int, unsigned char)
+    {"_ZN8CVehicle15DoVehicleLightsER7CMatrixj", "_ZTV8CVehicle", "mI", 16, 0, 0x758}, // CVehicle::DoVehicleLights(CMatrix&, unsigned int)
+    {"_ZN8CVehicle20FindTyreNearestPointEff", "_ZTV8CVehicle", "FF", 0, 0, 0x758}, // CVehicle::FindTyreNearestPoint(float, float)
+    {"_ZN8CVehicle13FlyingControlE12eFlightModelffff", "_ZTV8CVehicle", "IFFFF", 16, 0, 0x758}, // CVehicle::FlyingControl(eFlightModel, float, float, float, float)
+    {"_ZN8CVehicle18GetGasTankPositionEv", "_ZTV8CVehicle", "", 8, 0, 0x758}, // CVehicle::GetGasTankPosition()
+    {"_ZNK8CVehicle18GetHeightAboveRoadEv", "_ZTV8CVehicle", "", 4, 0, 0x758}, // CVehicle::GetHeightAboveRoad() const
+    {"_ZN8CVehicle20GetPlaneGunsPositionEi", "_ZTV8CVehicle", "I", 8, 0, 0x758}, // CVehicle::GetPlaneGunsPosition(int)
+    {"_ZN8CVehicle24GetPlaneOrdnancePositionE13eOrdnanceType", "_ZTV8CVehicle", "I", 8, 0, 0x758}, // CVehicle::GetPlaneOrdnancePosition(eOrdnanceType)
+    {"_ZN8CVehicle26GetPlaneWeaponFiringStatusERbR13eOrdnanceType", "_ZTV8CVehicle", "yy", 0, 0, 0x758}, // CVehicle::GetPlaneWeaponFiringStatus(bool&, eOrdnanceType&)
+    {"_ZN8CVehicle13GetRemapIndexEv", "_ZTV8CVehicle", "", 0, 0, 0x758}, // CVehicle::GetRemapIndex()
+    {"_ZN8CVehicle21GetReplacementUpgradeEi", "_ZTV8CVehicle", "I", 0, 0, 0x758}, // CVehicle::GetReplacementUpgrade(int)
+    {"_ZN8CVehicle20GetRopeHeightForHeliEv", "_ZTV8CVehicle", "", 4, 0, 0x758}, // CVehicle::GetRopeHeightForHeli()
+    {"_ZN8CVehicle18GetSpecialColModelEv", "_ZTV8CVehicle", "", 0, 0, 0x758}, // CVehicle::GetSpecialColModel()
+    {"_ZN8CVehicle12GetTowBarPosER7CVectorbPS_", "_ZTV8CVehicle", "xBe", 0, 0, 0x758}, // CVehicle::GetTowBarPos(CVector&, bool, CVehicle*)
+    {"_ZN8CVehicle14GetTowHitchPosER7CVectorbPS_", "_ZTV8CVehicle", "xBe", 0, 0, 0x758}, // CVehicle::GetTowHitchPos(CVector&, bool, CVehicle*)
+    {"_ZN8CVehicle10GetUpgradeEi", "_ZTV8CVehicle", "I", 0, 0, 0x758}, // CVehicle::GetUpgrade(int)
+    {"_ZN8CVehicle22GetVehicleLightsStatusEv", "_ZTV8CVehicle", "", 0, 0, 0x758}, // CVehicle::GetVehicleLightsStatus()
+    {"_ZN8CVehicle13InflictDamageEP7CEntity11eWeaponTypef7CVector", "_ZTV8CVehicle", "nIFV", 16, 0, 0x758}, // CVehicle::InflictDamage(CEntity*, eWeaponType, float, CVector)
+    {"_ZNK8CVehicle11IsPassengerEi", "_ZTV8CVehicle", "I", 0, 0, 0x758}, // CVehicle::IsPassenger(int) const
+    {"_ZN8CVehicle23IsSphereTouchingVehicleEffff", "_ZTV8CVehicle", "FFFF", 0, 0, 0x758}, // CVehicle::IsSphereTouchingVehicle(float, float, float, float)
+    {"_ZNK8CVehicle15IsVehicleNormalEv", "_ZTV8CVehicle", "", 0, 0, 0x758}, // CVehicle::IsVehicleNormal() const
+    {"_ZN8CVehicle9MakeDirtyER9CColPoint", "_ZTV8CVehicle", "c", 16, 0, 0x758}, // CVehicle::MakeDirty(CColPoint&)
+    {"_ZN8CVehicle19PickRandomPassengerEv", "_ZTV8CVehicle", "", 0, 0, 0x758}, // CVehicle::PickRandomPassenger()
+    {"_ZN8CVehicle21PickUpEntityWithWinchEP7CEntity", "_ZTV8CVehicle", "n", 16, 0, 0x758}, // CVehicle::PickUpEntityWithWinch(CEntity*)
+    {"_ZN8CVehicle33PossiblyDropFreeFallBombForPlayerE13eOrdnanceTypeb", "_ZTV8CVehicle", "IB", 16, 0, 0x758}, // CVehicle::PossiblyDropFreeFallBombForPlayer(eOrdnanceType, bool)
+    {"_ZN8CVehicle16ProcessBikeWheelER7CVectorS1_S1_S1_iffffcPfP11tWheelState17eBikeWheelSpecialt", "_ZTV8CVehicle", "xxxxIFFFFIzyII", 16, 0, 0x758}, // CVehicle::ProcessBikeWheel(CVector&, CVector&, CVector&, CVector&, int, float, float, float, float, char, float*, tWheelState*, eBikeWheelSpecial, unsigned short)
+    {"_ZN8CVehicle18ProcessBoatControlEP17tBoatHandlingDataRfbb", "_ZTV8CVehicle", "hzBB", 16, 0, 0x758}, // CVehicle::ProcessBoatControl(tBoatHandlingData*, float&, bool, bool)
+    {"_ZN8CVehicle15ProcessCarAlarmEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::ProcessCarAlarm()
+    {"_ZN8CVehicle19ProcessDrivingAnimsEP4CPedh", "_ZTV8CVehicle", "pI", 16, 0, 0x758}, // CVehicle::ProcessDrivingAnims(CPed*, unsigned char)
+    {"_ZN8CVehicle15ProcessOpenDoorEP4CPedjjjf", "_ZTV8CVehicle", "pIIIF", 16, 0, 0x758}, // CVehicle::ProcessOpenDoor(CPed*, unsigned int, unsigned int, unsigned int, float)
+    {"_ZN8CVehicle19ProcessSirenAndHornEb", "_ZTV8CVehicle", "B", 16, 0, 0x758}, // CVehicle::ProcessSirenAndHorn(bool)
+    {"_ZN8CVehicle12ProcessWheelER7CVectorS1_S1_S1_ifffcPfP11tWheelStatet", "_ZTV8CVehicle", "xxxxIFFFIzyI", 16, 0, 0x758}, // CVehicle::ProcessWheel(CVector&, CVector&, CVector&, CVector&, int, float, float, float, char, float*, tWheelState*, unsigned short)
+    {"_ZN8CVehicle28QueryPickedUpEntityWithWinchEv", "_ZTV8CVehicle", "", 0, 0, 0x758}, // CVehicle::QueryPickedUpEntityWithWinch()
+    {"_ZN8CVehicle20ReactToVehicleDamageEP4CPed", "_ZTV8CVehicle", "p", 16, 0, 0x758}, // CVehicle::ReactToVehicleDamage(CPed*)
+    {"_ZN8CVehicle19ReduceVehicleDamageERf", "_ZTV8CVehicle", "z", 16, 0, 0x758}, // CVehicle::ReduceVehicleDamage(float&)
+    {"_ZN8CVehicle30ReleasePickedUpEntityWithWinchEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::ReleasePickedUpEntityWithWinch()
+    {"_ZN8CVehicle12RemoveDriverEb", "_ZTV8CVehicle", "B", 16, 0, 0x758}, // CVehicle::RemoveDriver(bool)
+    {"_ZN8CVehicle15RemovePassengerEP4CPed", "_ZTV8CVehicle", "p", 16, 0, 0x758}, // CVehicle::RemovePassenger(CPed*)
+    {"_ZN8CVehicle24RemoveReplacementUpgradeEi", "_ZTV8CVehicle", "I", 16, 0, 0x758}, // CVehicle::RemoveReplacementUpgrade(int)
+    {"_ZN8CVehicle13RemoveUpgradeEi", "_ZTV8CVehicle", "I", 16, 0, 0x758}, // CVehicle::RemoveUpgrade(int)
+    {"_ZN8CVehicle20RemoveVehicleUpgradeEi", "_ZTV8CVehicle", "I", 16, 0, 0x758}, // CVehicle::RemoveVehicleUpgrade(int)
+    {"_ZN8CVehicle11RemoveWinchEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::RemoveWinch()
+    {"_ZN8CVehicle38ScanAndMarkTargetForHeatSeekingMissileEP7CEntity", "_ZTV8CVehicle", "n", 0, 0, 0x758}, // CVehicle::ScanAndMarkTargetForHeatSeekingMissile(CEntity*)
+    {"_ZN8CVehicle23SetComponentAtomicAlphaEP8RpAtomici", "_ZTV8CVehicle", "kI", 16, 0, 0x758}, // CVehicle::SetComponentAtomicAlpha(RpAtomic*, int)
+    {"_ZN8CVehicle20SetComponentRotationEP7RwFrameifb", "_ZTV8CVehicle", "fIFB", 16, 0, 0x758}, // CVehicle::SetComponentRotation(RwFrame*, int, float, bool)
+    {"_ZN8CVehicle22SetComponentVisibilityEP7RwFramej", "_ZTV8CVehicle", "fI", 16, 0, 0x758}, // CVehicle::SetComponentVisibility(RwFrame*, unsigned int)
+    {"_ZN8CVehicle9SetDriverEP4CPed", "_ZTV8CVehicle", "p", 16, 0, 0x758}, // CVehicle::SetDriver(CPed*)
+    {"_ZN8CVehicle23SetFiringRateMultiplierEf", "_ZTV8CVehicle", "F", 16, 0, 0x758}, // CVehicle::SetFiringRateMultiplier(float)
+    {"_ZN8CVehicle13SetModelIndexEj", "_ZTV8CVehicle", "I", 16, 0, 0x758}, // CVehicle::SetModelIndex(unsigned int)
+    {"_ZN8CVehicle8SetRemapEi", "_ZTV8CVehicle", "I", 16, 0, 0x758}, // CVehicle::SetRemap(int)
+    {"_ZN8CVehicle20SetRopeHeightForHeliEf", "_ZTV8CVehicle", "F", 16, 0, 0x758}, // CVehicle::SetRopeHeightForHeli(float)
+    {"_ZN8CVehicle23SetTappedGasTankVehicleEP7CEntity", "_ZTV8CVehicle", "n", 16, 0, 0x758}, // CVehicle::SetTappedGasTankVehicle(CEntity*)
+    {"_ZN8CVehicle23SetTransmissionRotationEP7RwFrameff7CVectorb", "_ZTV8CVehicle", "fFFVB", 16, 0, 0x758}, // CVehicle::SetTransmissionRotation(RwFrame*, float, float, CVector, bool)
+    {"_ZN8CVehicle19SetVehicleCreatedByEib", "_ZTV8CVehicle", "IB", 16, 0, 0x758}, // CVehicle::SetVehicleCreatedBy(int, bool)
+    {"_ZN8CVehicle22SetVehicleUpgradeFlagsEiiRi", "_ZTV8CVehicle", "IIy", 0, 0, 0x758}, // CVehicle::SetVehicleUpgradeFlags(int, int, int&)
+    {"_ZN8CVehicle17SetWindowOpenFlagEh", "_ZTV8CVehicle", "I", 16, 0, 0x758}, // CVehicle::SetWindowOpenFlag(unsigned char)
+    {"_ZN8CVehicle22SetupUpgradesAfterLoadEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::SetupUpgradesAfterLoad()
+    {"_ZN8CVehicle31SpecialEntityCalcCollisionStepsERbS0_", "_ZTV8CVehicle", "yy", 0, 0, 0x758}, // CVehicle::SpecialEntityCalcCollisionSteps(bool&, bool&)
+    {"_ZN8CVehicle30SpecialEntityPreCollisionStuffEP9CPhysicalbRbS2_S2_S2_", "_ZTV8CVehicle", "nByyyy", 16, 0, 0x758}, // CVehicle::SpecialEntityPreCollisionStuff(CPhysical*, bool, bool&, bool&, bool&, bool&)
+    {"_ZN8CVehicle16UpdateClumpAlphaEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::UpdateClumpAlpha()
+    {"_ZN8CVehicle17UpdateTractorLinkEbb", "_ZTV8CVehicle", "BB", 16, 0, 0x758}, // CVehicle::UpdateTractorLink(bool, bool)
+    {"_ZN8CVehicle17UpdateTrailerLinkEbb", "_ZTV8CVehicle", "BB", 16, 0, 0x758}, // CVehicle::UpdateTrailerLink(bool, bool)
+    {"_ZN8CVehicle11UpdateWinchEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::UpdateWinch()
+    {"_ZN8CVehicledlEPv", "_ZTV8CVehicle", "o", 17, 0, 0x758}, // CVehicle::operator delete(void*)
+    {"_ZN8CVehicledlEPvi", "_ZTV8CVehicle", "oI", 17, 0, 0x758}, // CVehicle::operator delete(void*, int)
+    {"_ZN8CVehiclenwEm", "_ZTV8CVehicle", "Z", 1, 0, 0x758}, // CVehicle::operator new(unsigned long)
+    {"_ZN8CVehiclenwEmi", "_ZTV8CVehicle", "ZI", 1, 0, 0x758}, // CVehicle::operator new(unsigned long, int)
+    {"_ZN8CVehicleD1Ev", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::~CVehicle()
+    {"_ZN8CVehicleD2Ev", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::~CVehicle()
+    {"_ZN11CAutomobile9BlowUpCarEP7CEntityh", "_ZTV11CAutomobile", "nI", 16, 1, 0xbc8}, // CAutomobile::BlowUpCar(CEntity*, unsigned char)
+    {"_ZN11CAutomobile25BlowUpCarCutSceneNoExtrasEbbbb", "_ZTV11CAutomobile", "BBBB", 16, 1, 0xbc8}, // CAutomobile::BlowUpCarCutSceneNoExtras(bool, bool, bool, bool)
+    {"_ZN11CAutomobile16BlowUpCarsInPathEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::BlowUpCarsInPath()
+    {"_ZN11CAutomobile33CustomCarPlate_AfterRenderingStopEP17CVehicleModelInfo", "_ZTV11CAutomobile", "n", 16, 1, 0xbc8}, // CAutomobile::CustomCarPlate_AfterRenderingStop(CVehicleModelInfo*)
+    {"_ZN11CAutomobile35CustomCarPlate_BeforeRenderingStartEP17CVehicleModelInfo", "_ZTV11CAutomobile", "n", 16, 1, 0xbc8}, // CAutomobile::CustomCarPlate_BeforeRenderingStart(CVehicleModelInfo*)
+    {"_ZN11CAutomobile9PreRenderEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::PreRender()
+    {"_ZN11CAutomobile9ProcessAIERj", "_ZTV11CAutomobile", "y", 0, 1, 0xbc8}, // CAutomobile::ProcessAI(unsigned int&)
+    {"_ZN11CAutomobile26ProcessCarOnFireAndExplodeEh", "_ZTV11CAutomobile", "I", 16, 1, 0xbc8}, // CAutomobile::ProcessCarOnFireAndExplode(unsigned char)
+    {"_ZN11CAutomobile14ProcessControlEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::ProcessControl()
+    {"_ZN11CAutomobile28ProcessControlCollisionCheckEb", "_ZTV11CAutomobile", "B", 16, 1, 0xbc8}, // CAutomobile::ProcessControlCollisionCheck(bool)
+    {"_ZN11CAutomobile20ProcessControlInputsEh", "_ZTV11CAutomobile", "I", 16, 1, 0xbc8}, // CAutomobile::ProcessControlInputs(unsigned char)
+    {"_ZN11CAutomobile6RenderEv", "_ZTV11CAutomobile", "", 16, 1, 0xbc8}, // CAutomobile::Render()
+    {"_ZN11CAutomobile8TeleportE7CVectorh", "_ZTV11CAutomobile", "VI", 16, 1, 0xbc8}, // CAutomobile::Teleport(CVector, unsigned char)
+    {"_ZN5CBike9BlowUpCarEP7CEntityh", "_ZTV5CBike", "nI", 16, 2, 0xa18}, // CBike::BlowUpCar(CEntity*, unsigned char)
+    {"_ZN5CBike9PreRenderEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::PreRender()
+    {"_ZN5CBike9ProcessAIERj", "_ZTV5CBike", "y", 0, 2, 0xa18}, // CBike::ProcessAI(unsigned int&)
+    {"_ZN5CBike14ProcessControlEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::ProcessControl()
+    {"_ZN5CBike28ProcessControlCollisionCheckEb", "_ZTV5CBike", "B", 16, 2, 0xa18}, // CBike::ProcessControlCollisionCheck(bool)
+    {"_ZN5CBike20ProcessControlInputsEh", "_ZTV5CBike", "I", 16, 2, 0xa18}, // CBike::ProcessControlInputs(unsigned char)
+    {"_ZN5CBike6RenderEv", "_ZTV5CBike", "", 16, 2, 0xa18}, // CBike::Render()
+    {"_ZN5CBike8TeleportE7CVectorh", "_ZTV5CBike", "VI", 16, 2, 0xa18}, // CBike::Teleport(CVector, unsigned char)
+    {"_ZN4CBmx9PreRenderEv", "_ZTV4CBmx", "", 16, 3, 0xa40}, // CBmx::PreRender()
+    {"_ZN4CBmx9ProcessAIERj", "_ZTV4CBmx", "y", 0, 3, 0xa40}, // CBmx::ProcessAI(unsigned int&)
+    {"_ZN4CBmx14ProcessControlEv", "_ZTV4CBmx", "", 16, 3, 0xa40}, // CBmx::ProcessControl()
+    {"_ZN5CBoat9BlowUpCarEP7CEntityh", "_ZTV5CBoat", "nI", 16, 4, 0x9e0}, // CBoat::BlowUpCar(CEntity*, unsigned char)
+    {"_ZN5CBoat12FillBoatListEv", "_ZTV5CBoat", "", 17, 4, 0x9e0}, // CBoat::FillBoatList()
+    {"_ZN5CBoat9PreRenderEv", "_ZTV5CBoat", "", 16, 4, 0x9e0}, // CBoat::PreRender()
+    {"_ZN5CBoat14ProcessControlEv", "_ZTV5CBoat", "", 16, 4, 0x9e0}, // CBoat::ProcessControl()
+    {"_ZN5CBoat20ProcessControlInputsEh", "_ZTV5CBoat", "I", 16, 4, 0x9e0}, // CBoat::ProcessControlInputs(unsigned char)
+    {"_ZN5CBoat6RenderEv", "_ZTV5CBoat", "", 16, 4, 0x9e0}, // CBoat::Render()
+    {"_ZN5CBoat8TeleportE7CVectorh", "_ZTV5CBoat", "VI", 16, 4, 0x9e0}, // CBoat::Teleport(CVector, unsigned char)
+    {"_ZN5CHeli9BlowUpCarEP7CEntityh", "_ZTV5CHeli", "nI", 16, 5, 0xc60}, // CHeli::BlowUpCar(CEntity*, unsigned char)
+    {"_ZN5CHeli12GenerateHeliEP4CPedb", "_ZTV5CHeli", "pB", 1, 5, 0xc60}, // CHeli::GenerateHeli(CPed*, bool)
+    {"_ZN5CHeli9InitHelisEv", "_ZTV5CHeli", "", 17, 5, 0xc60}, // CHeli::InitHelis()
+    {"_ZN5CHeli9PreRenderEv", "_ZTV5CHeli", "", 16, 5, 0xc60}, // CHeli::PreRender()
+    {"_ZN5CHeli14ProcessControlEv", "_ZTV5CHeli", "", 16, 5, 0xc60}, // CHeli::ProcessControl()
+    {"_ZN5CHeli20ProcessControlInputsEh", "_ZTV5CHeli", "I", 16, 5, 0xc60}, // CHeli::ProcessControlInputs(unsigned char)
+    {"_ZN5CHeli6RenderEv", "_ZTV5CHeli", "", 16, 5, 0xc60}, // CHeli::Render()
+    {"_ZN5CHeli25RenderAllHeliSearchLightsEv", "_ZTV5CHeli", "", 17, 5, 0xc60}, // CHeli::RenderAllHeliSearchLights()
+    {"_ZN5CHeli11UpdateHelisEv", "_ZTV5CHeli", "", 17, 5, 0xc60}, // CHeli::UpdateHelis()
+    {"_ZN13CMonsterTruck9PreRenderEv", "_ZTV13CMonsterTruck", "", 16, 10, 0xbe0}, // CMonsterTruck::PreRender()
+    {"_ZN13CMonsterTruck14ProcessControlEv", "_ZTV13CMonsterTruck", "", 16, 10, 0xbe0}, // CMonsterTruck::ProcessControl()
+    {"_ZN13CMonsterTruck28ProcessControlCollisionCheckEb", "_ZTV13CMonsterTruck", "B", 16, 10, 0xbe0}, // CMonsterTruck::ProcessControlCollisionCheck(bool)
+    {"_ZN6CPlane9BlowUpCarEP7CEntityh", "_ZTV6CPlane", "nI", 16, 6, 0xc68}, // CPlane::BlowUpCar(CEntity*, unsigned char)
+    {"_ZN6CPlane27DoPlaneGenerationAndRemovalEv", "_ZTV6CPlane", "", 17, 6, 0xc68}, // CPlane::DoPlaneGenerationAndRemoval()
+    {"_ZN6CPlane22FindPlaneCreationCoorsEP7CVectorS1_PfS2_b", "_ZTV6CPlane", "xxzzB", 17, 6, 0xc68}, // CPlane::FindPlaneCreationCoors(CVector*, CVector*, float*, float*, bool)
+    {"_ZN6CPlane29InitPlaneGenerationAndRemovalEv", "_ZTV6CPlane", "", 17, 6, 0xc68}, // CPlane::InitPlaneGenerationAndRemoval()
+    {"_ZN6CPlane9PreRenderEv", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::PreRender()
+    {"_ZN6CPlane14ProcessControlEv", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::ProcessControl()
+    {"_ZN6CPlane20ProcessControlInputsEh", "_ZTV6CPlane", "I", 16, 6, 0xc68}, // CPlane::ProcessControlInputs(unsigned char)
+    {"_ZN6CPlane6RenderEv", "_ZTV6CPlane", "", 16, 6, 0xc68}, // CPlane::Render()
+    {"_ZN9CQuadBike9PreRenderEv", "_ZTV9CQuadBike", "", 16, 9, 0xc00}, // CQuadBike::PreRender()
+    {"_ZN9CQuadBike9ProcessAIERj", "_ZTV9CQuadBike", "y", 0, 9, 0xc00}, // CQuadBike::ProcessAI(unsigned int&)
+    {"_ZN9CQuadBike14ProcessControlEv", "_ZTV9CQuadBike", "", 16, 9, 0xc00}, // CQuadBike::ProcessControl()
+    {"_ZN9CQuadBike20ProcessControlInputsEh", "_ZTV9CQuadBike", "I", 16, 9, 0xc00}, // CQuadBike::ProcessControlInputs(unsigned char)
+    {"_ZN8CTrailer9PreRenderEv", "_ZTV8CTrailer", "", 16, 8, 0xc38}, // CTrailer::PreRender()
+    {"_ZN8CTrailer9ProcessAIERj", "_ZTV8CTrailer", "y", 0, 8, 0xc38}, // CTrailer::ProcessAI(unsigned int&)
+    {"_ZN8CTrailer14ProcessControlEv", "_ZTV8CTrailer", "", 16, 8, 0xc38}, // CTrailer::ProcessControl()
+    {"_ZN6CTrain18CreateMissionTrainE7CVectorbjPPS_S2_iib", "_ZTV6CTrain", "VBIEEIIB", 17, 7, 0x8b8}, // CTrain::CreateMissionTrain(CVector, bool, unsigned int, CTrain**, CTrain**, int, int, bool)
+    {"_ZN6CTrain27DoTrainGenerationAndRemovalEv", "_ZTV6CTrain", "", 17, 7, 0x8b8}, // CTrain::DoTrainGenerationAndRemoval()
+    {"_ZN6CTrain10InitTrainsEv", "_ZTV6CTrain", "", 17, 7, 0x8b8}, // CTrain::InitTrains()
+    {"_ZN6CTrain9PreRenderEv", "_ZTV6CTrain", "", 16, 7, 0x8b8}, // CTrain::PreRender()
+    {"_ZN6CTrain14ProcessControlEv", "_ZTV6CTrain", "", 16, 7, 0x8b8}, // CTrain::ProcessControl()
+    {"_ZN6CTrain15RemoveAllTrainsEv", "_ZTV6CTrain", "", 17, 7, 0x8b8}, // CTrain::RemoveAllTrains()
+    {"_ZN6CTrain19RemoveMissionTrainsEv", "_ZTV6CTrain", "", 17, 7, 0x8b8}, // CTrain::RemoveMissionTrains()
+    {"_ZN6CTrain6RenderEv", "_ZTV6CTrain", "", 16, 7, 0x8b8}, // CTrain::Render()
+    {"_ZN6CTrain8ShutdownEv", "_ZTV6CTrain", "", 17, 7, 0x8b8}, // CTrain::Shutdown()
+    {"_ZN6CTrain8TeleportE7CVectorh", "_ZTV6CTrain", "VI", 16, 7, 0x8b8}, // CTrain::Teleport(CVector, unsigned char)
+    {"_ZN8CVehicle16DoPlaneGunFireFXEP7CWeaponR7CVectorS3_i", "_ZTV8CVehicle", "axxI", 16, 0, 0x758}, // CVehicle::DoPlaneGunFireFX(CWeapon*, CVector&, CVector&, int)
+    {"_ZN8CVehicle17ExtinguishCarFireEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::ExtinguishCarFire()
+    {"_ZN8CVehicle19FillVehicleWithPedsEb", "_ZTV8CVehicle", "B", 16, 0, 0x758}, // CVehicle::FillVehicleWithPeds(bool)
+    {"_ZN8CVehicle22FireHeatSeakingMissileEP7CEntity13eOrdnanceTypeb", "_ZTV8CVehicle", "nIB", 16, 0, 0x758}, // CVehicle::FireHeatSeakingMissile(CEntity*, eOrdnanceType, bool)
+    {"_ZN8CVehicle13FirePlaneGunsEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::FirePlaneGuns()
+    {"_ZN8CVehicle19FireUnguidedMissileE13eOrdnanceTypeb", "_ZTV8CVehicle", "IB", 16, 0, 0x758}, // CVehicle::FireUnguidedMissile(eOrdnanceType, bool)
+    {"_ZN8CVehicle22GetPlaneGunsRateOfFireEv", "_ZTV8CVehicle", "", 0, 0, 0x758}, // CVehicle::GetPlaneGunsRateOfFire()
+    {"_ZN8CVehicle26GetPlaneOrdnanceRateOfFireE13eOrdnanceType", "_ZTV8CVehicle", "I", 0, 0, 0x758}, // CVehicle::GetPlaneOrdnanceRateOfFire(eOrdnanceType)
+    {"_ZN8CVehicle24KillPedsGettingInVehicleEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::KillPedsGettingInVehicle()
+    {"_ZN8CVehicle17KillPedsInVehicleEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::KillPedsInVehicle()
+    {"_ZN8CVehicle9PreRenderEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::PreRender()
+    {"_ZN8CVehicle28PreRenderDriverAndPassengersEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::PreRenderDriverAndPassengers()
+    {"_ZN8CVehicle23ProcessDelayedExplosionEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::ProcessDelayedExplosion()
+    {"_ZN8CVehicle14ProcessWeaponsEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::ProcessWeapons()
+    {"_ZN8CVehicle17RemoveAllUpgradesEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::RemoveAllUpgrades()
+    {"_ZN8CVehicle6RenderEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::Render()
+    {"_ZN8CVehicle25RenderDriverAndPassengersEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::RenderDriverAndPassengers()
+    {"_ZN8CVehicle16ResetAfterRenderEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::ResetAfterRender()
+    {"_ZN8CVehicle11SetUpDriverEibb", "_ZTV8CVehicle", "IBB", 0, 0, 0x758}, // CVehicle::SetUpDriver(int, bool, bool)
+    {"_ZN8CVehicle14SetupPassengerEiibb", "_ZTV8CVehicle", "IIBB", 0, 0, 0x758}, // CVehicle::SetupPassenger(int, int, bool, bool)
+    {"_ZN8CVehicle11SetupRenderEv", "_ZTV8CVehicle", "", 16, 0, 0x758}, // CVehicle::SetupRender()
+    {"_ZN8CVehicle8ShutdownEv", "_ZTV8CVehicle", "", 17, 0, 0x758}, // CVehicle::Shutdown()
+};
+
+} // namespace
+
+DT_TEST(vehicle_wave14, veh_w14_0,
+        "_ZN11CAutomobile23AddMovingCollisionSpeedER7CVector",
+        "_ZN11CAutomobile16BoostJumpControlEv",
+        "_ZN11CAutomobile12BreakTowLinkEv",
+        "_ZN11CAutomobile9BurstTyreEhb",
+        "_ZN11CAutomobileC1Eihh",
+        "_ZN11CAutomobileC2Eihh",
+        "_ZN11CAutomobile13CloseAllDoorsEv",
+        "_ZN11CAutomobile9CloseBootEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 0; i < 8; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_1,
+        "_ZN11CAutomobile9DebugCodeEv",
+        "_ZN11CAutomobile26DoBurstAndSoftGroundRatiosEv",
+        "_ZN11CAutomobile16DoHeliDustEffectEff",
+        "_ZN11CAutomobile23DoHoverSuspensionRatiosEv",
+        "_ZN11CAutomobile13DoNitroEffectEf",
+        "_ZN11CAutomobile22DoSoftGroundResistanceERj",
+        "_ZN11CAutomobile14FindWheelWidthEb",
+        "_ZN11CAutomobile3FixEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 8; i < 16; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_2,
+        "_ZN11CAutomobile7FixDoorEi6eDoors",
+        "_ZN11CAutomobile8FixPanelEi7ePanels",
+        "_ZN11CAutomobile7FixTyreE7eWheels",
+        "_ZN11CAutomobile25GetComponentWorldPositionEiR7CVector",
+        "_ZN11CAutomobile24GetMovingCollisionOffsetEv",
+        "_ZN11CAutomobile12GetTowBarPosER7CVectorbP8CVehicle",
+        "_ZN11CAutomobile14GetTowHitchPosER7CVectorbP8CVehicle",
+        "_ZNK11CAutomobile27HasCarStoppedBecauseOfLightEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 16; i < 24; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_3,
+        "_ZN11CAutomobile16HydraulicControlEv",
+        "_ZN11CAutomobile14NitrousControlEa",
+        "_ZN11CAutomobile8OpenDoorEP4CPedi6eDoorsfb",
+        "_ZN11CAutomobile19PlaceOnRoadProperlyEv",
+        "_ZN11CAutomobile11PlayCarHornEv",
+        "_ZN11CAutomobile19PlayHornIfNecessaryEv",
+        "_ZN11CAutomobile7PopBootEv",
+        "_ZN11CAutomobile19PopBootUsingPhysicsEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 24; i < 32; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_4,
+        "_ZN11CAutomobile7PopDoorEi6eDoorsb",
+        "_ZN11CAutomobile8PopPanelEi7ePanelsb",
+        "_ZN11CAutomobile19ProcessAutoBusDoorsEv",
+        "_ZN11CAutomobile15ProcessBuoyancyEv",
+        "_ZN11CAutomobile19ProcessCarWheelPairEiifP7CVectorS1_fffb",
+        "_ZN11CAutomobile22ProcessEntityCollisionEP7CEntityP9CColPoint",
+        "_ZN11CAutomobile21ProcessFlyingCarStuffEv",
+        "_ZN11CAutomobile16ProcessHarvesterEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 32; i < 40; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_5,
+        "_ZN11CAutomobile17ProcessSuspensionEv",
+        "_ZN11CAutomobile19ProcessSwingingDoorEi6eDoors",
+        "_ZNK11CAutomobile23RcbanditCheck1CarWheelsER8CPtrList",
+        "_ZNK11CAutomobile22RcbanditCheckHitWheelsEv",
+        "_ZN11CAutomobile26RemoveBonnetInPedCollisionEv",
+        "_ZN11CAutomobile13ScanForCrimesEv",
+        "_ZN11CAutomobile16SetAllTaxiLightsEb",
+        "_ZN11CAutomobile15SetBumperDamageE7ePanelsb") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 40; i < 48; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_6,
+        "_ZN11CAutomobile15SetBusDoorTimerEjh",
+        "_ZN11CAutomobile13SetDoorDamageE6eDoorsb",
+        "_ZN11CAutomobile13SetModelIndexEj",
+        "_ZN11CAutomobile14SetPanelDamageE7ePanelsb",
+        "_ZN11CAutomobile15SetRandomDamageEb",
+        "_ZN11CAutomobile14SetTotalDamageEb",
+        "_ZN11CAutomobile10SetTowLinkEP8CVehicleb",
+        "_ZN11CAutomobile18SetUpWheelColModelEP9CColModel") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 48; i < 56; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_7,
+        "_ZN11CAutomobile20SetupDamageAfterLoadEv",
+        "_ZN11CAutomobile15SetupModelNodesEv",
+        "_ZN11CAutomobile20SetupSuspensionLinesEv",
+        "_ZN11CAutomobile20SpawnFlyingComponentEij",
+        "_ZN11CAutomobile15StopNitroEffectEv",
+        "_ZN11CAutomobile11TankControlEv",
+        "_ZN11CAutomobile19TellHeliToGoToCoorsEfffff",
+        "_ZN11CAutomobile20TellPlaneToGoToCoorsEfffff") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 56; i < 64; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_8,
+        "_ZN11CAutomobile15TowTruckControlEv",
+        "_ZN11CAutomobile21UpdateMovingCollisionEf",
+        "_ZN11CAutomobile17UpdateWheelMatrixEii",
+        "_ZN11CAutomobile13VehicleDamageEftP7CEntityP7CVectorS3_11eWeaponType",
+        "_ZN11CAutomobile28dmgDrawCarCollidingParticlesERK7CVectorf11eWeaponType",
+        "_ZN11CAutomobileD1Ev",
+        "_ZN11CAutomobileD2Ev",
+        "_ZN5CBike9BurstTyreEhb") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 64; i < 72; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_9,
+        "_ZN5CBikeC1Eih",
+        "_ZN5CBikeC2Eih",
+        "_ZN5CBike19CalculateLeanMatrixEv",
+        "_ZN5CBike19DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS5_",
+        "_ZN5CBike26DoBurstAndSoftGroundRatiosEv",
+        "_ZN5CBike22DoSoftGroundResistanceERj",
+        "_ZN5CBike14FixHandsToBarsEP4CPed",
+        "_ZN5CBike25GetComponentWorldPositionEiR7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 72; i < 80; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_10,
+        "_ZN5CBike29GetCorrectedWorldDoorPositionER7CVectorS0_S0_",
+        "_ZN5CBike19PlaceOnRoadProperlyEv",
+        "_ZN5CBike11PlayCarHornEv",
+        "_ZN5CBike19PlayHornIfNecessaryEv",
+        "_ZN5CBike15ProcessBuoyancyEv",
+        "_ZN5CBike19ProcessDrivingAnimsEP4CPedh",
+        "_ZN5CBike22ProcessEntityCollisionEP7CEntityP9CColPoint",
+        "_ZN5CBike17ProcessRiderAnimsEP4CPedP8CVehicleP13CRideAnimDataP17tBikeHandlingDatas") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 80; i < 88; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_11,
+        "_ZN5CBike13SetModelIndexEj",
+        "_ZN5CBike18SetRemoveAnimFlagsEP4CPed",
+        "_ZN5CBike18SetUpWheelColModelEP9CColModel",
+        "_ZN5CBike15SetupModelNodesEv",
+        "_ZN5CBike20SetupSuspensionLinesEv",
+        "_ZN5CBike13VehicleDamageEftP7CEntityP7CVectorS3_11eWeaponType",
+        "_ZN5CBikeD1Ev",
+        "_ZN5CBikeD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 88; i < 96; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_12,
+        "_ZN4CBmxC1Eih",
+        "_ZN4CBmxC2Eih",
+        "_ZN4CBmx14GetFrameOffsetERfS0_",
+        "_ZN4CBmx16LaunchBunnyHopCBEP21CAnimBlendAssociationPv",
+        "_ZN4CBmx15ProcessBunnyHopEv",
+        "_ZN4CBmx19ProcessDrivingAnimsEP4CPedh",
+        "_ZN4CBmxD1Ev",
+        "_ZN4CBmxD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 96; i < 104; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_13,
+        "_ZN5CBoat12AddWakePointE7CVector",
+        "_ZN5CBoatC1Eih",
+        "_ZN5CBoatC2Eih",
+        "_ZN5CBoat28CheckForSkippingCalculationsEv",
+        "_ZN5CBoat9DebugCodeEv",
+        "_ZN5CBoat19DisplayHandlingDataEv",
+        "_ZN5CBoat25GetComponentWorldPositionEiR7CVector",
+        "_ZN5CBoat22IsSectorAffectedByWakeE9CVector2DfPPS_") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 104; i < 112; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_14,
+        "_ZN5CBoat22IsVertexAffectedByWakeE7CVectorPS_sb",
+        "_ZN5CBoat19ModifyHandlingValueERKb",
+        "_ZN5CBoat14PruneWakeTrailEv",
+        "_ZN5CBoat13SetModelIndexEj",
+        "_ZN5CBoat15SetupModelNodesEv",
+        "_ZN5CBoatD1Ev",
+        "_ZN5CBoatD2Ev",
+        "_ZN5CHeli18AddHeliSearchLightERK7CVectorS2_ffjhh") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 112; i < 120; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_15,
+        "_ZN5CHeliC1Eih",
+        "_ZN5CHeliC2Eih",
+        "_ZN5CHeli30FindSwatPositionRelativeToHeliEi",
+        "_ZN5CHeli3FixEv",
+        "_ZN5CHeli20Post_SearchLightConeEv",
+        "_ZN5CHeli19Pre_SearchLightConeEv",
+        "_ZN5CHeli21ProcessFlyingCarStuffEv",
+        "_ZN5CHeli15SearchLightConeEi7CVectorS0_ffhhPS0_S1_S1_bffff") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 120; i < 128; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_16,
+        "_ZN5CHeli12SendDownSwatEv",
+        "_ZN5CHeli17SwitchPoliceHelisEb",
+        "_ZN5CHeli19TestSniperCollisionEP7CVectorS1_",
+        "_ZN5CHeliD1Ev",
+        "_ZN5CHeliD2Ev",
+        "_ZN13CMonsterTruckC1Eih",
+        "_ZN13CMonsterTruckC2Eih",
+        "_ZN13CMonsterTruck16ExtendSuspensionEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 128; i < 136; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_17,
+        "_ZN13CMonsterTruck22ProcessEntityCollisionEP7CEntityP9CColPoint",
+        "_ZN13CMonsterTruck17ProcessSuspensionEv",
+        "_ZN13CMonsterTruck15ResetSuspensionEv",
+        "_ZN13CMonsterTruck20SetupSuspensionLinesEv",
+        "_ZN13CMonsterTruckD1Ev",
+        "_ZN13CMonsterTruckD2Ev",
+        "_ZN6CPlane21AreWeInNoBigPlaneZoneEv",
+        "_ZN6CPlane18AreWeInNoPlaneZoneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 136; i < 144; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_18,
+        "_ZN6CPlaneC1Eih",
+        "_ZN6CPlaneC2Eih",
+        "_ZN6CPlane19CountPlanesAndHelisEv",
+        "_ZN6CPlane3FixEv",
+        "_ZN6CPlane15IsAlreadyFlyingEv",
+        "_ZN6CPlane8OpenDoorEP4CPedi6eDoorsfb",
+        "_ZN6CPlane21ProcessFlyingCarStuffEv",
+        "_ZN6CPlane11SetGearDownEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 144; i < 152; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_19,
+        "_ZN6CPlane9SetGearUpEv",
+        "_ZN6CPlane20SetupDamageAfterLoadEv",
+        "_ZN6CPlane19SwitchAmbientPlanesEb",
+        "_ZN6CPlane13VehicleDamageEftP7CEntityP7CVectorS3_11eWeaponType",
+        "_ZN6CPlaneD1Ev",
+        "_ZN6CPlaneD2Ev",
+        "_ZN9CQuadBikeC1Eih",
+        "_ZN9CQuadBikeC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 152; i < 160; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_20,
+        "_ZN9CQuadBike3FixEv",
+        "_ZN9CQuadBike19ProcessDrivingAnimsEP4CPedh",
+        "_ZN9CQuadBike17ProcessSuspensionEv",
+        "_ZN9CQuadBike15ResetSuspensionEv",
+        "_ZN9CQuadBike20SetupDamageAfterLoadEv",
+        "_ZN9CQuadBike20SetupSuspensionLinesEv",
+        "_ZN9CQuadBikeD1Ev",
+        "_ZN9CQuadBikeD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 160; i < 168; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_21,
+        "_ZN8CTrailer12BreakTowLinkEv",
+        "_ZN8CTrailerC1Eih",
+        "_ZN8CTrailerC2Eih",
+        "_ZN8CTrailer12GetTowBarPosER7CVectorbP8CVehicle",
+        "_ZN8CTrailer14GetTowHitchPosER7CVectorbP8CVehicle",
+        "_ZN8CTrailer22ProcessEntityCollisionEP7CEntityP9CColPoint",
+        "_ZN8CTrailer17ProcessSuspensionEv",
+        "_ZN8CTrailer15ResetSuspensionEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 168; i < 176; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_22,
+        "_ZN8CTrailer14ScanForTowLinkEv",
+        "_ZN8CTrailer10SetTowLinkEP8CVehicleb",
+        "_ZN8CTrailer20SetupSuspensionLinesEv",
+        "_ZN8CTrailerD1Ev",
+        "_ZN8CTrailerD2Ev",
+        "_ZN6CTrain29AddNearbyPedAsRandomPassengerEv",
+        "_ZN6CTrainC1Eih",
+        "_ZN6CTrainC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 176; i < 184; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_23,
+        "_ZN6CTrain19DisableRandomTrainsEb",
+        "_ZN6CTrain11FindCabooseEPS_",
+        "_ZN6CTrain12FindCarriageEPS_h",
+        "_ZN6CTrain20FindClosestTrackNodeE7CVectorPi",
+        "_ZN6CTrain28FindCoorsFromPositionOnTrackEfiP7CVector",
+        "_ZN6CTrain10FindEngineEPS_",
+        "_ZN6CTrain32FindMaximumSpeedToStopAtStationsEPf",
+        "_ZN6CTrain16FindNearestTrainE7CVectorb") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 184; i < 192; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_24,
+        "_ZN6CTrain34FindNextStationPositionInDirectionEbfPfPi",
+        "_ZN6CTrain22FindNumCarriagesPulledEv",
+        "_ZN6CTrain28FindPositionOnTrackFromCoorsEv",
+        "_ZNK6CTrain22GetDooorAngleOpenRatioE6eDoors",
+        "_ZNK6CTrain22GetDooorAngleOpenRatioEj",
+        "_ZN6CTrain10IsInTunnelEv",
+        "_ZN6CTrain20IsNextStationAllowedEPS_",
+        "_ZN6CTrain8OpenDoorEP4CPedi6eDoorsfb") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 192; i < 200; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_25,
+        "_ZN6CTrain25ReadAndInterpretTrackFileEPcPP10CTrainNodePiPfi",
+        "_ZN6CTrain20ReleaseMissionTrainsEv",
+        "_ZN6CTrain22ReleaseOneMissionTrainEPS_",
+        "_ZN6CTrain21RemoveOneMissionTrainEPS_",
+        "_ZN6CTrain21RemoveRandomPassengerEv",
+        "_ZN6CTrain13SetModelIndexEj",
+        "_ZN6CTrain19SetNewTrainPositionEPS_7CVector",
+        "_ZN6CTrain19SetTrainCruiseSpeedEPS_f") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 200; i < 208; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_26,
+        "_ZN6CTrain13SetTrainSpeedEPS_f",
+        "_ZN6CTrain24SkipToNextAllowedStationEPS_",
+        "_ZN6CTrainD1Ev",
+        "_ZN6CTrainD2Ev",
+        "_ZN8CVehicle12ActivateBombEv",
+        "_ZN8CVehicle23ActivateBombWhenEnteredEv",
+        "_ZN8CVehicle26AddDamagedVehicleParticlesEv",
+        "_ZN8CVehicle19AddExhaustParticlesEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 208; i < 216; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_27,
+        "_ZN8CVehicle23AddMovingCollisionSpeedER7CVector",
+        "_ZN8CVehicle12AddPassengerEP4CPed",
+        "_ZN8CVehicle12AddPassengerEP4CPedh",
+        "_ZN8CVehicle21AddReplacementUpgradeEii",
+        "_ZN8CVehicle23AddSingleWheelParticlesE11tWheelStatejffP9CColPointP7CVectorfijPbj",
+        "_ZN8CVehicle10AddUpgradeEii",
+        "_ZN8CVehicle17AddVehicleUpgradeEi",
+        "_ZN8CVehicle23AddWaterSplashParticlesEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 216; i < 224; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_28,
+        "_ZN8CVehicle20AddWheelDirtAndWaterER9CColPointjhh",
+        "_ZN8CVehicle24ApplyBoatWaterResistanceEP17tBoatHandlingDataf",
+        "_ZN8CVehicle18BladeColSectorListER8CPtrListR9CColModelR7CMatrixsf",
+        "_ZN8CVehicleC1Eh",
+        "_ZN8CVehicleC2Eh",
+        "_ZN8CVehicle30CalculateLightingFromCollisionEv",
+        "_ZNK8CVehicle12CanBeDeletedEv",
+        "_ZNK8CVehicle11CanBeDrivenEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 224; i < 232; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_29,
+        "_ZNK8CVehicle14CanPedEnterCarEv",
+        "_ZNK8CVehicle16CanPedJumpOutCarEP4CPed",
+        "_ZNK8CVehicle13CanPedLeanOutEP4CPed",
+        "_ZNK8CVehicle15CanPedOpenLocksEPK4CPed",
+        "_ZNK8CVehicle16CanPedStepOutCarEb",
+        "_ZN8CVehicle19CanVehicleBeDamagedEP7CEntity11eWeaponTypePh",
+        "_ZN8CVehicle22ChangeLawEnforcerStateEh",
+        "_ZN8CVehicle24ClearVehicleUpgradeFlagsEii") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 232; i < 240; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_30,
+        "_ZN8CVehicle19ClearWindowOpenFlagEh",
+        "_ZN8CVehicle23CreateReplacementAtomicEP14CBaseModelInfoP7RwFrameibb",
+        "_ZN8CVehicle19CreateUpgradeAtomicEP14CBaseModelInfoPK15UpgradePosnDescP7RwFrameb",
+        "_ZN8CVehicle28CustomCarPlate_TextureCreateEP17CVehicleModelInfo",
+        "_ZN8CVehicle29CustomCarPlate_TextureDestroyEv",
+        "_ZN8CVehicle14DeleteRwObjectEv",
+        "_ZN8CVehicle16DoBladeCollisionE7CVectorR7CMatrixsff",
+        "_ZN8CVehicle14DoBoatSplashesEf") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 240; i < 248; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_31,
+        "_ZN8CVehicle15DoHeadLightBeamEiR7CMatrixh",
+        "_ZN8CVehicle17DoHeadLightEffectEiR7CMatrixhh",
+        "_ZN8CVehicle21DoHeadLightReflectionER7CMatrixjhh",
+        "_ZN8CVehicle27DoHeadLightReflectionSingleER7CMatrixh",
+        "_ZN8CVehicle10DoSunGlareEv",
+        "_ZN8CVehicle17DoTailLightEffectEiR7CMatrixhhjh",
+        "_ZN8CVehicle15DoVehicleLightsER7CMatrixj",
+        "_ZN8CVehicle20FindTyreNearestPointEff") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 248; i < 256; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_32,
+        "_ZN8CVehicle13FlyingControlE12eFlightModelffff",
+        "_ZN8CVehicle18GetGasTankPositionEv",
+        "_ZNK8CVehicle18GetHeightAboveRoadEv",
+        "_ZN8CVehicle20GetPlaneGunsPositionEi",
+        "_ZN8CVehicle24GetPlaneOrdnancePositionE13eOrdnanceType",
+        "_ZN8CVehicle26GetPlaneWeaponFiringStatusERbR13eOrdnanceType",
+        "_ZN8CVehicle13GetRemapIndexEv",
+        "_ZN8CVehicle21GetReplacementUpgradeEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 256; i < 264; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_33,
+        "_ZN8CVehicle20GetRopeHeightForHeliEv",
+        "_ZN8CVehicle18GetSpecialColModelEv",
+        "_ZN8CVehicle12GetTowBarPosER7CVectorbPS_",
+        "_ZN8CVehicle14GetTowHitchPosER7CVectorbPS_",
+        "_ZN8CVehicle10GetUpgradeEi",
+        "_ZN8CVehicle22GetVehicleLightsStatusEv",
+        "_ZN8CVehicle13InflictDamageEP7CEntity11eWeaponTypef7CVector",
+        "_ZNK8CVehicle11IsPassengerEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 264; i < 272; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_34,
+        "_ZN8CVehicle23IsSphereTouchingVehicleEffff",
+        "_ZNK8CVehicle15IsVehicleNormalEv",
+        "_ZN8CVehicle9MakeDirtyER9CColPoint",
+        "_ZN8CVehicle19PickRandomPassengerEv",
+        "_ZN8CVehicle21PickUpEntityWithWinchEP7CEntity",
+        "_ZN8CVehicle33PossiblyDropFreeFallBombForPlayerE13eOrdnanceTypeb",
+        "_ZN8CVehicle16ProcessBikeWheelER7CVectorS1_S1_S1_iffffcPfP11tWheelState17eBikeWheelSpecialt",
+        "_ZN8CVehicle18ProcessBoatControlEP17tBoatHandlingDataRfbb") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 272; i < 280; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_35,
+        "_ZN8CVehicle15ProcessCarAlarmEv",
+        "_ZN8CVehicle19ProcessDrivingAnimsEP4CPedh",
+        "_ZN8CVehicle15ProcessOpenDoorEP4CPedjjjf",
+        "_ZN8CVehicle19ProcessSirenAndHornEb",
+        "_ZN8CVehicle12ProcessWheelER7CVectorS1_S1_S1_ifffcPfP11tWheelStatet",
+        "_ZN8CVehicle28QueryPickedUpEntityWithWinchEv",
+        "_ZN8CVehicle20ReactToVehicleDamageEP4CPed",
+        "_ZN8CVehicle19ReduceVehicleDamageERf") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 280; i < 288; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_36,
+        "_ZN8CVehicle30ReleasePickedUpEntityWithWinchEv",
+        "_ZN8CVehicle12RemoveDriverEb",
+        "_ZN8CVehicle15RemovePassengerEP4CPed",
+        "_ZN8CVehicle24RemoveReplacementUpgradeEi",
+        "_ZN8CVehicle13RemoveUpgradeEi",
+        "_ZN8CVehicle20RemoveVehicleUpgradeEi",
+        "_ZN8CVehicle11RemoveWinchEv",
+        "_ZN8CVehicle38ScanAndMarkTargetForHeatSeekingMissileEP7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 288; i < 296; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_37,
+        "_ZN8CVehicle23SetComponentAtomicAlphaEP8RpAtomici",
+        "_ZN8CVehicle20SetComponentRotationEP7RwFrameifb",
+        "_ZN8CVehicle22SetComponentVisibilityEP7RwFramej",
+        "_ZN8CVehicle9SetDriverEP4CPed",
+        "_ZN8CVehicle23SetFiringRateMultiplierEf",
+        "_ZN8CVehicle13SetModelIndexEj",
+        "_ZN8CVehicle8SetRemapEi",
+        "_ZN8CVehicle20SetRopeHeightForHeliEf") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 296; i < 304; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_38,
+        "_ZN8CVehicle23SetTappedGasTankVehicleEP7CEntity",
+        "_ZN8CVehicle23SetTransmissionRotationEP7RwFrameff7CVectorb",
+        "_ZN8CVehicle19SetVehicleCreatedByEib",
+        "_ZN8CVehicle22SetVehicleUpgradeFlagsEiiRi",
+        "_ZN8CVehicle17SetWindowOpenFlagEh",
+        "_ZN8CVehicle22SetupUpgradesAfterLoadEv",
+        "_ZN8CVehicle31SpecialEntityCalcCollisionStepsERbS0_",
+        "_ZN8CVehicle30SpecialEntityPreCollisionStuffEP9CPhysicalbRbS2_S2_S2_") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 304; i < 312; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_39,
+        "_ZN8CVehicle16UpdateClumpAlphaEv",
+        "_ZN8CVehicle17UpdateTractorLinkEbb",
+        "_ZN8CVehicle17UpdateTrailerLinkEbb",
+        "_ZN8CVehicle11UpdateWinchEv",
+        "_ZN8CVehicledlEPv",
+        "_ZN8CVehicledlEPvi",
+        "_ZN8CVehiclenwEm",
+        "_ZN8CVehiclenwEmi") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 312; i < 320; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_40,
+        "_ZN8CVehicleD1Ev",
+        "_ZN8CVehicleD2Ev",
+        "_ZN11CAutomobile9BlowUpCarEP7CEntityh",
+        "_ZN11CAutomobile25BlowUpCarCutSceneNoExtrasEbbbb",
+        "_ZN11CAutomobile16BlowUpCarsInPathEv",
+        "_ZN11CAutomobile33CustomCarPlate_AfterRenderingStopEP17CVehicleModelInfo",
+        "_ZN11CAutomobile35CustomCarPlate_BeforeRenderingStartEP17CVehicleModelInfo",
+        "_ZN11CAutomobile9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 320; i < 328; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_41,
+        "_ZN11CAutomobile9ProcessAIERj",
+        "_ZN11CAutomobile26ProcessCarOnFireAndExplodeEh",
+        "_ZN11CAutomobile14ProcessControlEv",
+        "_ZN11CAutomobile28ProcessControlCollisionCheckEb",
+        "_ZN11CAutomobile20ProcessControlInputsEh",
+        "_ZN11CAutomobile6RenderEv",
+        "_ZN11CAutomobile8TeleportE7CVectorh",
+        "_ZN5CBike9BlowUpCarEP7CEntityh") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 328; i < 336; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_42,
+        "_ZN5CBike9PreRenderEv",
+        "_ZN5CBike9ProcessAIERj",
+        "_ZN5CBike14ProcessControlEv",
+        "_ZN5CBike28ProcessControlCollisionCheckEb",
+        "_ZN5CBike20ProcessControlInputsEh",
+        "_ZN5CBike6RenderEv",
+        "_ZN5CBike8TeleportE7CVectorh",
+        "_ZN4CBmx9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 336; i < 344; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_43,
+        "_ZN4CBmx9ProcessAIERj",
+        "_ZN4CBmx14ProcessControlEv",
+        "_ZN5CBoat9BlowUpCarEP7CEntityh",
+        "_ZN5CBoat12FillBoatListEv",
+        "_ZN5CBoat9PreRenderEv",
+        "_ZN5CBoat14ProcessControlEv",
+        "_ZN5CBoat20ProcessControlInputsEh",
+        "_ZN5CBoat6RenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 344; i < 352; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_44,
+        "_ZN5CBoat8TeleportE7CVectorh",
+        "_ZN5CHeli9BlowUpCarEP7CEntityh",
+        "_ZN5CHeli12GenerateHeliEP4CPedb",
+        "_ZN5CHeli9InitHelisEv",
+        "_ZN5CHeli9PreRenderEv",
+        "_ZN5CHeli14ProcessControlEv",
+        "_ZN5CHeli20ProcessControlInputsEh",
+        "_ZN5CHeli6RenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 352; i < 360; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_45,
+        "_ZN5CHeli25RenderAllHeliSearchLightsEv",
+        "_ZN5CHeli11UpdateHelisEv",
+        "_ZN13CMonsterTruck9PreRenderEv",
+        "_ZN13CMonsterTruck14ProcessControlEv",
+        "_ZN13CMonsterTruck28ProcessControlCollisionCheckEb",
+        "_ZN6CPlane9BlowUpCarEP7CEntityh",
+        "_ZN6CPlane27DoPlaneGenerationAndRemovalEv",
+        "_ZN6CPlane22FindPlaneCreationCoorsEP7CVectorS1_PfS2_b") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 360; i < 368; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_46,
+        "_ZN6CPlane29InitPlaneGenerationAndRemovalEv",
+        "_ZN6CPlane9PreRenderEv",
+        "_ZN6CPlane14ProcessControlEv",
+        "_ZN6CPlane20ProcessControlInputsEh",
+        "_ZN6CPlane6RenderEv",
+        "_ZN9CQuadBike9PreRenderEv",
+        "_ZN9CQuadBike9ProcessAIERj",
+        "_ZN9CQuadBike14ProcessControlEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 368; i < 376; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_47,
+        "_ZN9CQuadBike20ProcessControlInputsEh",
+        "_ZN8CTrailer9PreRenderEv",
+        "_ZN8CTrailer9ProcessAIERj",
+        "_ZN8CTrailer14ProcessControlEv",
+        "_ZN6CTrain18CreateMissionTrainE7CVectorbjPPS_S2_iib",
+        "_ZN6CTrain27DoTrainGenerationAndRemovalEv",
+        "_ZN6CTrain10InitTrainsEv",
+        "_ZN6CTrain9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 376; i < 384; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_48,
+        "_ZN6CTrain14ProcessControlEv",
+        "_ZN6CTrain15RemoveAllTrainsEv",
+        "_ZN6CTrain19RemoveMissionTrainsEv",
+        "_ZN6CTrain6RenderEv",
+        "_ZN6CTrain8ShutdownEv",
+        "_ZN6CTrain8TeleportE7CVectorh",
+        "_ZN8CVehicle16DoPlaneGunFireFXEP7CWeaponR7CVectorS3_i",
+        "_ZN8CVehicle17ExtinguishCarFireEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 384; i < 392; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_49,
+        "_ZN8CVehicle19FillVehicleWithPedsEb",
+        "_ZN8CVehicle22FireHeatSeakingMissileEP7CEntity13eOrdnanceTypeb",
+        "_ZN8CVehicle13FirePlaneGunsEv",
+        "_ZN8CVehicle19FireUnguidedMissileE13eOrdnanceTypeb",
+        "_ZN8CVehicle22GetPlaneGunsRateOfFireEv",
+        "_ZN8CVehicle26GetPlaneOrdnanceRateOfFireE13eOrdnanceType",
+        "_ZN8CVehicle24KillPedsGettingInVehicleEv",
+        "_ZN8CVehicle17KillPedsInVehicleEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 392; i < 400; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_50,
+        "_ZN8CVehicle9PreRenderEv",
+        "_ZN8CVehicle28PreRenderDriverAndPassengersEv",
+        "_ZN8CVehicle23ProcessDelayedExplosionEv",
+        "_ZN8CVehicle14ProcessWeaponsEv",
+        "_ZN8CVehicle17RemoveAllUpgradesEv",
+        "_ZN8CVehicle6RenderEv",
+        "_ZN8CVehicle25RenderDriverAndPassengersEv",
+        "_ZN8CVehicle16ResetAfterRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 400; i < 408; ++i)
+        runEntry(c, kEntries[i], g);
+}
+
+DT_TEST(vehicle_wave14, veh_w14_51,
+        "_ZN8CVehicle11SetUpDriverEibb",
+        "_ZN8CVehicle14SetupPassengerEiibb",
+        "_ZN8CVehicle11SetupRenderEv",
+        "_ZN8CVehicle8ShutdownEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    for (int i = 408; i < 412; ++i)
+        runEntry(c, kEntries[i], g);
+}
+

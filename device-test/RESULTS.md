@@ -5,6 +5,25 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 14 (2026-12-18, partial — full run died twice)
+
+| Metric | Wave 13 | Wave 14 (filtered groups) |
+|---|---:|---:|
+| Cases | 6,433 | 3,864 filtered (ped_wave12/13, tasks_wave11/9) |
+| Pass / fail / crash / timeout | 4,450 / 186 / 1,723 / 74 | **2,263 / 107 / 1,412 / 82** |
+| Functions A/B-verified (ledger) | 9,510 (52.07%) | **9,783 / 18,265 (53.56%)** |
+| Structural failures | 73 | 73 |
+
+Wave 14 = Vehicle core family adapters (+412 symbols), per-entry
+split ped_wave13, w-variants tasks_wave10/11 never-pass, source
+fixes: CPed CanBeDeleted/SetLook flag bits, DestroyCarMelee atan2
+argument order, FxPrim_c C2 CreateInstance. The full run died
+twice mid-run (process killed, results overwritten/lost); the four
+heaviest groups were re-run filtered to completion and only those
+passes were applied. Vehicle/other group passes from the partial
+run were lost and will be recovered on the next full run — no
+verified claim without surviving device evidence.
+
 ## Wave 13 (2026-12-18)
 
 | Metric | Wave 12 | Wave 13 |

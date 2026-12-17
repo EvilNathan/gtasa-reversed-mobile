@@ -2466,6 +2466,18 @@ DT_TEST(fx_wave5, fx_diag_attach_bone_rev_1iter) {
 // has no such cause in source (operator new + FxPrim_c
 // ctor + vtable store, all resolved): split its steps so
 // logcat separates ctor/vtable-symbol/CreateInstance.
+// R13 triage: root cause TERAMATI -- FxPrim_c is abstract,
+// so clang emits only its C2 ctor (FxPrim.cpp object and the
+// original binary both have C2 only, no C1), but rev
+// CreateInstance placement-new'd it, referencing the
+// nonexistent C1. That reference was not defined in the
+// archive, so it was not rev_-renamed and gen_stubs.py
+// supplied a zeroed .comm object stub; calling it jumped
+// into BSS (sig11 in fx_w5_meth_4_5 + all three rev diag
+// cases, orig diag passed). Fixed in FxEmitter.cpp:
+// CreateInstance now calls C2 directly, exactly as the
+// original at 0x43715C (PLT -> _ZN8FxPrim_cC2Ev). This diag
+// therefore checks C2, not C1.
 DT_TEST(fx_wave5, fx_diag_create_instance_rev_steps) {
     if (!g_glob.init(c)) return;
     auto stage = [](const char* s) {
@@ -2475,17 +2487,17 @@ DT_TEST(fx_wave5, fx_diag_create_instance_rev_steps) {
     stage("vtable-symbol");
     c.check(c.revFn("_ZTV11FxEmitter_c") != nullptr,
             "rev FxEmitter_c vtable symbol");
-    stage("fxprim-ctor-c1");
-    if (void* f = c.revFn("_ZN8FxPrim_cC1Ev")) {
+    stage("fxprim-ctor-c2");
+    if (void* f = c.revFn("_ZN8FxPrim_cC2Ev")) {
         alignas(16) unsigned char buf[0x20];
         std::memset(buf, 0xAB, sizeof buf);
         reinterpret_cast<void (*)(void*)>(f)(buf);
         c.check(get<void*>(buf, 0x08) == nullptr &&
                     get<void*>(buf, 0x10) == nullptr &&
                     buf[0x18] == 1,
-                "rev FxPrim_c C1 fields");
+                "rev FxPrim_c C2 fields");
     } else {
-        c.check(false, "rev FxPrim_c C1 symbol");
+        c.check(false, "rev FxPrim_c C2 symbol");
     }
     stage("create-instance");
     runMeth(c, kMeth[37], 1, 1);

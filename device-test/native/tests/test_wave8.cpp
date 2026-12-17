@@ -183,9 +183,28 @@
 // diff). ptrLike/mapped/expectNorm now untag lanes before
 // classifying; heap-head compare and the same-arena mask
 // then apply as intended. BELUM TERBUKTI until next run.
+// Triage r13 (24 bad cases): the untag fix worked -- the
+// heap-head branch now fires for the CreateTask pair (100
+// checks vs 96 for passing entries) and the failure moved
+// inside the pointee compare: first diff @17 orig=0x40
+// rev=0xb1, all 4 iterations. That is TERAMATI beyond the
+// object: CAccident is 0x10 bytes (DWARF, operator new(0x10)
+// in both CreateTask bodies, fields at +0x00/+0x08/+0x09,
+// padding +0x0A.. untouched), so byte 17 of the 0x1C
+// heap-head compare reads allocator metadata / the next
+// chunk, which legitimately differs per side. The other 22
+// bad cases are the expected non-verifying e/v/s variants
+// (clone_4/9/12/17/23, clone_24/25 e/v, ser_12 e/s/v);
+// every one of those symbols passes via its s/a sibling.
+// Fix: per-entry heap-head size (CreateEntry.heapHead,
+// 0x10 for the accident pair, 0x1C default) so the compare
+// never reads past the allocated object, and sprayHeap now
+// zeroes the full usable chunk so the accident's untouched
+// padding compares equal. BELUM TERBUKTI until next run.
 #include "../framework.h"
 
 #include <cstdlib>
+#include <malloc.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
@@ -350,6 +369,11 @@ struct Snap {
 struct Guards {
     Side s;
     Snap snap;
+    // Heap-pointee head compare size (triage r13): default
+    // 0x1C, narrowed per CreateEntry when the heap object is
+    // smaller (CAccident 0x10) so expectNorm never compares
+    // allocator bytes past the allocation.
+    int heapHeadSize = 0x1C;
     // Installed global slots to restore.
     struct Slot { void** slot = nullptr; void* saved = nullptr; };
     Slot slots[32];
@@ -756,16 +780,24 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
             put<uint64_t>(ob, off, 0xB002);
             put<uint64_t>(rb, off, 0xB002);
         } else if (!(nearO && nearR) &&
-                   mapped(reinterpret_cast<const void*>(a), 0x1C) &&
-                   mapped(reinterpret_cast<const void*>(b), 0x1C)) {
+                   mapped(reinterpret_cast<const void*>(a),
+                          static_cast<size_t>(g.heapHeadSize)) &&
+                   mapped(reinterpret_cast<const void*>(b),
+                          static_cast<size_t>(g.heapHeadSize))) {
             // Heap clone (utility copy, string, subtask): compare
-            // pointee head with its vtable lane masked.
+            // pointee head with its vtable lane masked. Head
+            // size is per-entry (triage r13): never read past
+            // the allocated object into allocator metadata.
             unsigned char ha[0x1C], hb[0x1C];
-            std::memcpy(ha, reinterpret_cast<const void*>(a), sizeof ha);
-            std::memcpy(hb, reinterpret_cast<const void*>(b), sizeof hb);
+            const size_t head = static_cast<size_t>(
+                g.heapHeadSize < 8 ? 8
+                : g.heapHeadSize > 0x1C ? 0x1C
+                                        : g.heapHeadSize);
+            std::memcpy(ha, reinterpret_cast<const void*>(a), head);
+            std::memcpy(hb, reinterpret_cast<const void*>(b), head);
             std::memset(ha, 0, 8);
             std::memset(hb, 0, 8);
-            c.expectMem(ha, hb, sizeof ha, what);
+            c.expectMem(ha, hb, head, what);
             put<uint64_t>(ob, off, 0xB003);
             put<uint64_t>(rb, off, 0xB003);
         } else if (a > b ? a - b < 0x100000 : b - a < 0x100000) {
@@ -882,7 +914,13 @@ void fillObj(unsigned char* obj, int iter, void* lane) {
 
 struct CloneEntry { const char* sym; int noNull; };
 struct SerEntry { const char* sym; const char* vtable; };
-struct CreateEntry { const char* sym; const char* kinds; };
+// heapHead: heap-pointee compare size (triage r13); 0x10
+// for entries whose heap object is a 0x10 CAccident.
+struct CreateEntry {
+    const char* sym;
+    const char* kinds;
+    int heapHead = 0x1C;
+};
 
 // laneMode: 0 entity lanes, 1 scalar/null lanes,
 // 2 entity lanes + fake vtable at entBuf+0 (triage),
@@ -1038,7 +1076,10 @@ void sprayHeap() {
     void* chunks[64];
     for (void*& ch : chunks) {
         ch = std::malloc(0x10);
-        if (ch) std::memset(ch, 0, 0x10);
+        // Zero the full usable chunk (triage r13), not just
+        // the requested 0x10: the accident padding tail then
+        // compares equal whichever chunk each side reuses.
+        if (ch) std::memset(ch, 0, malloc_usable_size(ch));
     }
     for (void* ch : chunks) std::free(ch);
 }
@@ -1047,6 +1088,7 @@ void runCreate(dt::Ctx& c, const CreateEntry& e, Guards& g) {
     using Fn = void* (*)();
     Fn o, r;
     if (!c.pair(e.sym, o, r)) return;
+    g.heapHeadSize = e.heapHead; // triage r13, see header
     auto maxPos = [&]() {
         const uint32_t a = g.workPosO ? *g.workPosO : 0;
         const uint32_t b = g.workPosR ? *g.workPosR : 0;
@@ -1430,8 +1472,8 @@ const SerEntry kSer[] = {
 };
 const CreateEntry kCreate[] = {
     {"_ZN32CTaskComplexMedicTreatInjuredPed10CreateTaskEv", "IIB"}, // CTaskComplexMedicTreatInjuredPed::CreateTask()
-    {"_ZN25CTaskComplexTreatAccident10CreateTaskEv", "I"}, // CTaskComplexTreatAccident::CreateTask()
-    {"_ZN18CTaskSimpleGiveCPR10CreateTaskEv", "I"}, // CTaskSimpleGiveCPR::CreateTask()
+    {"_ZN25CTaskComplexTreatAccident10CreateTaskEv", "I", 0x10}, // CTaskComplexTreatAccident::CreateTask() (heap CAccident 0x10)
+    {"_ZN18CTaskSimpleGiveCPR10CreateTaskEv", "I", 0x10}, // CTaskSimpleGiveCPR::CreateTask() (heap CAccident 0x10)
     {"_ZN24CTaskComplexFallAndGetUp10CreateTaskEv", "III"}, // CTaskComplexFallAndGetUp::CreateTask()
     {"_ZN27CTaskComplexFallAndStayDown10CreateTaskEv", "II"}, // CTaskComplexFallAndStayDown::CreateTask()
     {"_ZN19CTaskSimpleDieInCar10CreateTaskEv", "II"}, // CTaskSimpleDieInCar::CreateTask()

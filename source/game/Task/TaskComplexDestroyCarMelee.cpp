@@ -294,9 +294,12 @@ void Self::CalculateSearchPositionAndRanges(CPed* ped) {
     m_fAttackRange = range;
     m_fArriveRange = range;
     const float* pedPos = PosPtr(ped);
+    // atan2f(dx, -dy): argument order TERAMATI at 0x5EA63C..
+    // 0x5EA650 (s0 = pedX - targetX, s1 = -(pedY - targetY));
+    // triage r13 obj+0x38 diffs in waves 9/10 were this swap.
     m_fAttackAngle =
-        std::atan2(-(pedPos[1] - m_vecTargetPos.y),
-                   pedPos[0] - m_vecTargetPos.x);
+        std::atan2(pedPos[0] - m_vecTargetPos.x,
+                   -(pedPos[1] - m_vecTargetPos.y));
 }
 
 CTask* Self::CreateSubTask(int32 type, CPed* ped) {

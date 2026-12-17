@@ -209,6 +209,19 @@
 //    whose pointee heads match (allocation-slot identity is
 //    allocator state, not behaviour); existing modes keep
 //    the exact r12 comparison, so no pass can regress.
+// Triage r13 (614 bad of 1821; only 3 symbols pass in no
+// variant -- DestroyCarMelee CreateFirst/Control and
+// UseEntryExit CreateNext; bad variants of verified symbols
+// left alone, no timeouts among them): DestroyCarMelee
+// fails were one obj lane (+0x38 m_fAttackAngle) in x/y/z --
+// a real source bug, atan2 argument order swapped vs the
+// disassembly at 0x5EA63C (fixed in
+// TaskComplexDestroyCarMelee.cpp, TERAMATI). UseEntryExit
+// z cases crashed in the teleport's CWorld::Remove/Add on
+// the super-seeded m_pMovingListNode; z seeding for entry
+// 260 now nulls it and sets bIsStatic (see zObjSide). No
+// new cases: existing x/y/z variants are the retest.
+// BELUM TERBUKTI until next run.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -1449,9 +1462,17 @@ struct Guards {
             put<void*>(obj, 0x28, nullptr);
             break;
         case 260: // UseEntryExit Next: already used, target
-            // is the source entry/exit (teleport path)
+            // is the source entry/exit (teleport path).
+            // Triage r13: teleport calls CWorld::Remove/Add;
+            // super-seeding left ped+0xE0 (m_pMovingListNode,
+            // Physical.h) = &nodes[0], so RemoveFromMovingList
+            // unlinked/deleted a reference node. Null node +
+            // bIsStatic (flags+0x28 bit 2) makes Remove a
+            // no-op and Add return before AddToMovingList.
             obj[0x28] = 1; // m_bUsed
             put<void*>(obj, 0x20, ab + 0x5100);
+            put<void*>(ped, 0xE0, nullptr);
+            ped[0x28] |= 0x04; // bIsStatic
             break;
         case 343: // PlayHandSignalAnim Control: hands + anims
             // already referenced -> sequence subtask

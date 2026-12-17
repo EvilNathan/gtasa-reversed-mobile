@@ -62,6 +62,16 @@ extern float ext_TimeStep asm("_ZN6CTimer12ms_fTimeStepE");
 // FxEmitter_c vtable (class not reversed yet); CreateInstance
 // installs it exactly as the original does.
 extern void* ext_FxEmitterVTable[] asm("_ZTV11FxEmitter_c");
+// FxPrim_c is abstract (pure virtuals, FxPrim.h): clang emits
+// only the C2 ctor for it, never C1 (TERAMATI: FxPrim.cpp
+// object has _ZN8FxPrim_cC2Ev and no C1; the original binary
+// likewise has C2 only at 0x43EBD4, and CreateInstance at
+// 0x43715C calls C2 through the PLT). A placement-new here
+// referenced the nonexistent C1, which in libdtrev bound to a
+// zeroed .comm stub from gen_stubs.py -- calling it jumped
+// into BSS (r13 fx_diag_create_instance_rev* sig11, TERAMATI
+// root cause). Call C2 directly, exactly as the original.
+void FxPrim_c_C2(void* self) asm("_ZN8FxPrim_cC2Ev");
 uint8* FxMemoryPool_GetMem(void* pool, int32 size, int32 align)
     asm("_ZN14FxMemoryPool_c6GetMemEii");
 
@@ -285,7 +295,8 @@ void* FxEmitterBP_c::operator new(unsigned long size) {
 
 FxPrim_c* FxEmitterBP_c::CreateInstance() {
     void* mem = ::operator new(0x20);
-    FxPrim_c* prim = new (mem) FxPrim_c();
+    FxPrim_c_C2(mem); // C2, not placement-new C1 (see above)
+    FxPrim_c* prim = static_cast<FxPrim_c*>(mem);
     *reinterpret_cast<void**>(prim) = ext_FxEmitterVTable + 2;
     return prim;
 }

@@ -8646,6 +8646,18 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
     // separates a crash inside rev Init2 from one in the
     // post-Init calls / later iterations on post-Init state,
     // which the r11 diag could not distinguish).
+    // R13 triage: streaming_diag_init_rev_only (onlySide=2)
+    // still crashed, but that case runs the rev diag pieces
+    // BEFORE rev Init, so it cannot separate a crash in a
+    // piece from one inside Init2 itself (TERAMATI from the
+    // code; every Init2 callee/global was checked against
+    // disasm + rev object symbols and none is a stub/missing
+    // -- root cause BELUM TERBUKTI). Sharper split:
+    // 3 = rev Init only, NO pieces, return right after;
+    // 10..17 = single diag piece only, no Init at all
+    // (0 Info::Init, 1 LoadedCarGroup::Clear, 2 CDirectory,
+    // 3 StreamedScripts::Initialise, 4 Accelerator::Begin,
+    // 5 Accelerator::End, 6 MallocAlign, 7 LoadCdDirectory).
     auto callBoth = [&](int idx) {
         if (onlySide >= 0) {
             std::fprintf(stderr, "streaming diag callBoth %s\n",
@@ -9102,13 +9114,20 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
                 if (slotO) *slotO = txdPool[0];
                 if (slotR) *slotR = txdPool[1];
             }
-            if (onlySide != 1 && onlySide != 2) {
+            if (onlySide == -1 || onlySide == 0) {
                 std::fprintf(stderr, "streaming Init iter%d orig\n",
                              iter);
                 std::fflush(stderr);
                 reinterpret_cast<VoidFn>(fo[kInit])();
             }
-            if (onlySide == 1 || onlySide == 2) {
+            if (onlySide == 1 || onlySide == 2 || onlySide >= 10) {
+                // R13: piece selector for the split diag cases;
+                // -1 runs every piece (onlySide 1/2 as before).
+                const int piece =
+                    onlySide >= 10 ? onlySide - 10 : -1;
+                auto want = [&](int n) {
+                    return piece < 0 || piece == n;
+                };
                 // Diag tahap rev-only (r11 crash rev): panggil
                 // potongan Init2 pada buffer lokal; tahap
                 // terakhir di stderr = lokasi crash.
@@ -9120,56 +9139,57 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
                 alignas(16) static uint8_t local[0xCD8];
                 std::memset(local, 0, sizeof local);
                 using ThisFn = void (*)(void*);
-                if (void* f = c.revFn(
-                        "_ZN14CStreamingInfo4InitEv")) {
+                if (void* f = want(0) ? c.revFn(
+                        "_ZN14CStreamingInfo4InitEv") : nullptr) {
                     stage("CStreamingInfo::Init");
                     reinterpret_cast<ThisFn>(f)(local);
                 }
-                if (void* f = c.revFn(
-                        "_ZN15CLoadedCarGroup5ClearEv")) {
+                if (void* f = want(1) ? c.revFn(
+                        "_ZN15CLoadedCarGroup5ClearEv") : nullptr) {
                     stage("CLoadedCarGroup::Clear");
                     reinterpret_cast<ThisFn>(f)(local);
                 }
-                if (void* f = c.revFn("_ZN10CDirectoryC1Ei")) {
+                if (void* f = want(2) ? c.revFn("_ZN10CDirectoryC1Ei") : nullptr) {
                     stage("CDirectory(550)");
                     reinterpret_cast<void (*)(void*, int32_t)>(f)(
                         local, 550);
                     if (void* d = c.revFn("_ZN10CDirectoryD1Ev"))
                         reinterpret_cast<ThisFn>(d)(local);
                 }
-                if (void* f = c.revFn(
-                        "_ZN16CStreamedScripts10InitialiseEv")) {
+                if (void* f = want(3) ? c.revFn(
+                        "_ZN16CStreamedScripts10InitialiseEv") : nullptr) {
                     stage("CStreamedScripts::Initialise");
                     reinterpret_cast<ThisFn>(f)(local);
                 }
                 std::memset(local, 0, 0x20);
                 local[0x1E] = 1; // m_bHasRun
-                if (void* f = c.revFn(
-                        "_ZN21CModelInfoAccelerator5BeginEPc")) {
+                if (void* f = want(4) ? c.revFn(
+                        "_ZN21CModelInfoAccelerator5BeginEPc") : nullptr) {
                     stage("Accelerator::Begin hasRun");
                     reinterpret_cast<void (*)(void*, const char*)>(
                         f)(local, "MODELS\\MINFO.BIN");
                 }
-                if (void* f = c.revFn(
-                        "_ZN21CModelInfoAccelerator3EndEPc")) {
+                if (void* f = want(5) ? c.revFn(
+                        "_ZN21CModelInfoAccelerator3EndEPc") : nullptr) {
                     stage("Accelerator::End hasRun");
                     reinterpret_cast<void (*)(void*, const char*)>(
                         f)(local, "MODELS\\MINFO.BIN");
                 }
-                if (void* f = c.revFn(
-                        "_ZN10CMemoryMgr11MallocAlignEmm")) {
+                if (void* f = want(6) ? c.revFn(
+                        "_ZN10CMemoryMgr11MallocAlignEmm") : nullptr) {
                     stage("CMemoryMgr::MallocAlign(0,0x800)");
                     reinterpret_cast<void* (*)(size_t, size_t)>(f)(
                         0, 0x800);
                 }
-                if (void* f = c.revFn(
-                        "_ZN10CStreaming15LoadCdDirectoryEv")) {
+                if (void* f = want(7) ? c.revFn(
+                        "_ZN10CStreaming15LoadCdDirectoryEv") : nullptr) {
                     stage("CStreaming::LoadCdDirectory()");
                     reinterpret_cast<VoidFn>(f)();
                 }
                 stage("pieces done");
             }
-            if (onlySide != 0) {
+            if (onlySide == -1 || onlySide == 1 || onlySide == 2 ||
+                onlySide == 3) {
                 std::fprintf(stderr, "streaming Init iter%d rev\n",
                              iter);
                 std::fflush(stderr);
@@ -9179,10 +9199,10 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
                              iter);
                 std::fflush(stderr);
             }
-            if (onlySide == 2) {
-                // Diag rev Init saja: berhenti di sini, jangan
-                // lanjut ke panggilan pasca-Init / iterasi
-                // berikutnya (r12 triage).
+            if (onlySide == 2 || onlySide == 3 || onlySide >= 10) {
+                // Diag rev Init saja / satu piece saja: berhenti
+                // di sini, jangan lanjut ke panggilan pasca-Init
+                // / iterasi berikutnya (r12/r13 triage).
                 c.check(true, "streaming diag init rev only done");
                 return;
             }
@@ -9299,6 +9319,39 @@ DT_TEST(world2, streaming_diag_init_rev) {
 // di logcat).
 DT_TEST(world2, streaming_diag_init_rev_only) {
     run_streaming_statics(c, 201, 2);
+}
+// R13 triage (tanpa simbol): rev_only di atas menjalankan
+// diag pieces SEBELUM rev Init, jadi crash r13-nya belum
+// membedakan piece vs Init2. Kasus-kasus ini memisahkannya:
+// rev Init tanpa pieces sama sekali, lalu tiap piece sendiri
+// tanpa Init. Yang crash = lokasi akar; semua lolos =
+// interaksi pieces->Init (state yang ditinggalkan piece).
+DT_TEST(world2, streaming_diag_init_rev_no_pieces) {
+    run_streaming_statics(c, 201, 3);
+}
+DT_TEST(world2, streaming_diag_piece_info_init) {
+    run_streaming_statics(c, 201, 10);
+}
+DT_TEST(world2, streaming_diag_piece_car_group_clear) {
+    run_streaming_statics(c, 201, 11);
+}
+DT_TEST(world2, streaming_diag_piece_directory) {
+    run_streaming_statics(c, 201, 12);
+}
+DT_TEST(world2, streaming_diag_piece_streamed_scripts) {
+    run_streaming_statics(c, 201, 13);
+}
+DT_TEST(world2, streaming_diag_piece_accel_begin) {
+    run_streaming_statics(c, 201, 14);
+}
+DT_TEST(world2, streaming_diag_piece_accel_end) {
+    run_streaming_statics(c, 201, 15);
+}
+DT_TEST(world2, streaming_diag_piece_malloc_align) {
+    run_streaming_statics(c, 201, 16);
+}
+DT_TEST(world2, streaming_diag_piece_load_cd_dir) {
+    run_streaming_statics(c, 201, 17);
 }
 
 

@@ -91,7 +91,7 @@ public:
     // m_vecTargetPos = vehicle position; attack and
     // arrive range = collision bounding radius (model
     // info col model +0x24, INFERENSI) + 0.35f; attack
-    // angle = atan2f(-(pedY - targetY), pedX - targetX).
+    // angle = atan2f(pedX - targetX, -(pedY - targetY)).
     // No null check on the vehicle (TERAMATI).
     void CalculateSearchPositionAndRanges(CPed* ped);
     // 0x5EA5C4

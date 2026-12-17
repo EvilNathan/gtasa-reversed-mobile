@@ -3154,7 +3154,11 @@ bool CPed::CanStrafeOrMouseControl() {
 
 // 0x59B0D8
 uint8 CPed::CanBeDeleted() {
-    if (m_nPedFlags.bIsTalking)
+    // Gate is flags word bit 8 (bInVehicle), TERAMATI
+    // disasm 0x59B0E8 ldrb [this+0x585]/tbnz #0 + r13 A/B
+    // fail orig=0 rev=1 with fixture byte 0x585=1; the
+    // bIsTalking (bit 7) reading was wrong.
+    if (m_nPedFlags.bInVehicle)
         return 0;
     CPed* player = ext_FindPlayerPed(-1);
     int32 groupIndex = fieldAt<int32>(player->m_pPlayerData, 0x4C);
@@ -3774,7 +3778,10 @@ void CPed::SetIdle() {
 
 // 0x59DAC8
 void CPed::SetLook(float heading) {
-    if (m_nPedFlags.bInVehicle || m_nPedFlags.bIsInTheAir)
+    // Gate mask 0x600 = flags bits 9|10 (TERAMATI disasm
+    // 0x59DAE0/0x59DBB8 + r13 SetLook A/B fail: fixture
+    // bit 8 set, orig still sets m_nPedState, rev returned).
+    if (m_nPedFlags.bIsInTheAir || m_nPedFlags.bIsLanding)
         return;
     if ((m_nPedState == 54 || m_nPedState == 55) &&
         m_nPedState <= 0x3F)
@@ -3795,7 +3802,10 @@ void CPed::SetLook(float heading) {
 
 // 0x59DB98
 void CPed::SetLook(CEntity* entity) {
-    if (m_nPedFlags.bInVehicle || m_nPedFlags.bIsInTheAir)
+    // Gate mask 0x600 = flags bits 9|10 (TERAMATI disasm
+    // 0x59DAE0/0x59DBB8 + r13 SetLook A/B fail: fixture
+    // bit 8 set, orig still sets m_nPedState, rev returned).
+    if (m_nPedFlags.bIsInTheAir || m_nPedFlags.bIsLanding)
         return;
     if ((m_nPedState == 54 || m_nPedState == 55) &&
         m_nPedState <= 0x3F)

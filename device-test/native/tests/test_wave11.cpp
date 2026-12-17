@@ -98,6 +98,24 @@
 // ComputeRoute @8) get variants too; scalar lanes give their
 // float/route fields small values instead of pointer bits.
 // BELUM TERBUKTI until next run.
+// Triage r13 (370/686 bad; 73 symbols never passed any
+// variant -- crash-dominated, 4 TaskManager timeouts, 1
+// fail): each never-pass entry gets one w case (laneMode 4,
+// tasks_w11_w<entry>) with the wave 10 curated fixture
+// ported per side (wSeed: static association array + clump
+// with fake association, loaded anim blocks, streaming/IK/
+// task-sequence globals reseeded, model-info/col/structure
+// stand-ins, terminating fake task in task-manager slots,
+// CPedIK m_pPed, moving-list node null) plus per-entry
+// branch gates read from the reversed bodies (TaskManager
+// chain to a terminating simple task; allocator empty
+// group/pairs + timer/target gates; CarEnterExit model/
+// fire/offsets-calculated gates; Fight/Choking/UseGun anim
+// gates; callback vehicle/door lanes; TaskSequences Load
+// slot types -1). expectNorm wMode masks fixture-vs-heap
+// lanes and heap-head pool links (wave 10 precedent).
+// Entries without a specific gate rely on the curated
+// fixture alone. BELUM TERBUKTI until next device run.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -340,6 +358,9 @@ struct Side {
     alignas(1024) unsigned char auxBuf[0x2000]; // +0x1000.. enrich region (triage r12)
     alignas(1024) unsigned char matBuf[0x80];
     alignas(1024) unsigned char clumpBuf[0x400];
+    alignas(1024) unsigned char pedMat[0x80];
+    alignas(1024) unsigned char fakeTask[0xA8];
+    alignas(1024) unsigned char animBuf[0x6000];
     alignas(16) unsigned char assocGroups[256 * 0x20];
     Pool shared[12]{};
     unsigned char sharedFlags[12][64];
@@ -380,6 +401,20 @@ struct Guards {
     void** modelO = nullptr; void** modelR = nullptr;
     void* modelSavedO[kModelInfos];
     void* modelSavedR[kModelInfos];
+    bool wMode = false; // triage r13 w cases (laneMode 4)
+    static constexpr int kAnimBlocks = 10;
+    unsigned char* animO = nullptr; unsigned char* animR = nullptr;
+    int32_t* numAnimO = nullptr; int32_t* numAnimR = nullptr;
+    unsigned char animSavedO[kAnimBlocks * 0x20];
+    unsigned char animSavedR[kAnimBlocks * 0x20];
+    int32_t numAnimSavedO = 0, numAnimSavedR = 0;
+    int32_t* clumpOffO = nullptr; int32_t* clumpOffR = nullptr;
+    int32_t clumpOffSavedO = 0, clumpOffSavedR = 0;
+    unsigned char* streamingO = nullptr; unsigned char* streamingR = nullptr;
+    unsigned char* activeO = nullptr; unsigned char* activeR = nullptr;
+    unsigned char* ikO = nullptr; unsigned char* ikR = nullptr;
+    unsigned char* seqO = nullptr; unsigned char* seqR = nullptr;
+    unsigned char seqSavedO[64 * 0x70], seqSavedR[64 * 0x70];
 
     bool installPool(dt::Ctx& c, const char* sym, Pool* po, Pool* pr) {
         void** so = c.orig<void**>(sym);
@@ -435,6 +470,13 @@ struct Guards {
                      assocO, assocR, false) && ok;
         ok = resolve(c, "_ZN10CModelInfo16ms_modelInfoPtrsE",
                      modelO, modelR, false) && ok;
+        ok = resolve(c, "_ZN12CAnimManager14ms_aAnimBlocksE", animO, animR, false) && ok;
+        ok = resolve(c, "_ZN12CAnimManager16ms_numAnimBlocksE", numAnimO, numAnimR, false) && ok;
+        ok = resolve(c, "ClumpOffset", clumpOffO, clumpOffR, false) && ok;
+        ok = resolve(c, "_ZN10CStreaming16ms_aInfoForModelE", streamingO, streamingR, false) && ok;
+        ok = resolve(c, "_ZN10CPedGroups15ms_activeGroupsE", activeO, activeR, false) && ok;
+        ok = resolve(c, "g_ikChainMan", ikO, ikR, false) && ok;
+        ok = resolve(c, "_ZN14CTaskSequences15ms_taskSequenceE", seqO, seqR, false) && ok;
         if (playersO) std::memcpy(savedPlayersO, playersO, sizeof savedPlayersO);
         if (playersR) std::memcpy(savedPlayersR, playersR, sizeof savedPlayersR);
         if (focusO) savedFocusO = *focusO;
@@ -454,6 +496,14 @@ struct Guards {
         if (assocR) assocSavedR = *assocR;
         if (modelO) std::memcpy(modelSavedO, modelO, sizeof modelSavedO);
         if (modelR) std::memcpy(modelSavedR, modelR, sizeof modelSavedR);
+        if (animO) std::memcpy(animSavedO, animO, sizeof animSavedO);
+        if (animR) std::memcpy(animSavedR, animR, sizeof animSavedR);
+        if (numAnimO) numAnimSavedO = *numAnimO;
+        if (numAnimR) numAnimSavedR = *numAnimR;
+        if (clumpOffO) clumpOffSavedO = *clumpOffO;
+        if (clumpOffR) clumpOffSavedR = *clumpOffR;
+        if (seqO) std::memcpy(seqSavedO, seqO, sizeof seqSavedO);
+        if (seqR) std::memcpy(seqSavedR, seqR, sizeof seqSavedR);
         return ok;
     }
 
@@ -672,6 +722,14 @@ struct Guards {
         if (assocR) *assocR = assocSavedR;
         if (modelO) std::memcpy(modelO, modelSavedO, sizeof modelSavedO);
         if (modelR) std::memcpy(modelR, modelSavedR, sizeof modelSavedR);
+        if (animO) std::memcpy(animO, animSavedO, sizeof animSavedO);
+        if (animR) std::memcpy(animR, animSavedR, sizeof animSavedR);
+        if (numAnimO) *numAnimO = numAnimSavedO;
+        if (numAnimR) *numAnimR = numAnimSavedR;
+        if (clumpOffO) *clumpOffO = clumpOffSavedO;
+        if (clumpOffR) *clumpOffR = clumpOffSavedR;
+        if (seqO) std::memcpy(seqO, seqSavedO, sizeof seqSavedO);
+        if (seqR) std::memcpy(seqR, seqSavedR, sizeof seqSavedR);
     }
 };
 
@@ -799,6 +857,431 @@ void enrichSide(Side& s, int iter) {
     put<int>(aux, 0x540, 1);
 }
 
+void putVec(unsigned char* b, int off, float x, float y, float z) {
+    put<float>(b, off, x); put<float>(b, off + 4, y);
+    put<float>(b, off + 8, z);
+}
+
+// Triage r13 w fixture (laneMode 4, never-pass entries
+// only): wave 10 curated seeding ported per side -- static
+// association array + clump with one fake association,
+// anim blocks loaded, streaming/IK/task-sequence globals
+// reseeded, model-info stand-in (col model + vehicle
+// structure), terminating fake task in task-manager slots,
+// super-seeded ped/entity cross lanes, CPedIK m_pPed --
+// plus per-entry branch gates in the switch below. Runs
+// after enrichSide and after parent/subtask planting, so
+// manager/allocator self fields win over those lanes.
+void wSeed(dt::Ctx& c, Guards& g, Side& s, bool origSide,
+           int iter, int entry) {
+    unsigned char* ab = s.animBuf;
+    unsigned char* obj = s.objBuf;
+    unsigned char* ent = s.entBuf;
+    unsigned char* ped = s.pedBuf;
+    unsigned char* aux = s.auxBuf;
+    std::memset(ab, 0, sizeof s.animBuf);
+    unsigned char* hier = ab + 0x4000;
+    unsigned char* seqs = ab + 0x4040;
+    unsigned char* clump = ab + 0x4080;
+    unsigned char* clumpData = ab + 0x4100;
+    unsigned char* assoc = ab + 0x4180;
+    unsigned char* nodes = ab + 0x4200;
+    unsigned char* util = ab + 0x4300;
+    unsigned char* route = ab + 0x4500;
+    unsigned char* group = ab + 0x4700;
+    unsigned char* wanted = ab + 0x4C00;
+    unsigned char* entryExit = ab + 0x5100;
+    unsigned char* interior = ab + 0x5200;
+    unsigned char* winfo = ab + 0x5600;
+    unsigned char* str = ab + 0x5700;
+    unsigned char* fakeBlock = ab + 0x5740;
+    for (int i = 0; i < 512; ++i) {
+        unsigned char* a = ab + i * 0x20;
+        put<int16_t>(a, 0x08, 1);
+        put<int16_t>(a, 0x0A, static_cast<int16_t>(i));
+        put<void*>(a, 0x10, seqs);
+        put<void*>(a, 0x18, hier);
+    }
+    put<void*>(hier, 0x08, seqs);
+    put<float>(hier, 0x18, 1.0f);
+    put<void*>(clump, 0, g_genericVtable);
+    put<void*>(clump, 0x08, aux + 0x1300); // parent frame (enrich)
+    for (int list = 0; list < 3; ++list) {
+        unsigned char* head = clump + 0x10 + list * 0x10;
+        put<void*>(head, 0, head);
+        put<void*>(head, 8, head);
+    }
+    put<void*>(clump, 0x40, clumpData);
+    put<void*>(clumpData, 0x00, assoc + 8);
+    put<int16_t>(clumpData, 0x10, 1);
+    put<void*>(clumpData, 0x20, nodes);
+    put<void*>(assoc, 0, g_genericVtable);
+    put<void*>(assoc, 0x10, clumpData);
+    put<int16_t>(assoc, 0x18, 1);
+    put<int16_t>(assoc, 0x1A, -1);
+    put<void*>(assoc, 0x20, nodes);
+    put<void*>(assoc, 0x28, hier);
+    put<float>(assoc, 0x30, 1.0f);
+    put<float>(assoc, 0x38, 0.5f);
+    put<float>(assoc, 0x3C, 1.0f);
+    put<int16_t>(assoc, 0x44, -1);
+    put<void*>(nodes, 0, aux + 0x1300);
+    put<float>(util, 0x0C, 3.0f);
+    put<int>(util, 0x10, 600);
+    put<int>(util, 0x18, 2);
+    put<int>(route, 0, 2);
+    for (int i = 0; i < 2; ++i) {
+        float* pt = reinterpret_cast<float*>(route + 4 + i * 12);
+        pt[0] = 7.0f + i; pt[1] = 8.0f; pt[2] = 9.0f;
+    }
+    // Empty group: membership (group+0x10) all null.
+    put<int>(group, 0x498, 1);
+    put<int>(wanted, 0x00, 1);
+    wanted[0x19] = 10;
+    wanted[0x1A] = 4;
+    put<int>(wanted, 0x2C, 1);
+    put<float>(entryExit, 0x08, 9.0f);
+    put<float>(entryExit, 0x0C, 11.0f);
+    put<float>(entryExit, 0x10, 19.0f);
+    put<float>(entryExit, 0x14, 21.0f);
+    put<float>(entryExit, 0x18, 3.0f);
+    put<float>(entryExit, 0x20, 10.0f + iter);
+    put<float>(entryExit, 0x24, 20.0f + iter);
+    put<float>(entryExit, 0x28, 3.0f);
+    put<float>(entryExit, 0x2C, 90.0f);
+    put<int16_t>(winfo, 0x20, 5);
+    std::snprintf(reinterpret_cast<char*>(str), 16, "w9grp0");
+    std::snprintf(reinterpret_cast<char*>(fakeBlock), 16, "w9grp0");
+    fakeBlock[0x10] = 1;
+    put<int>(fakeBlock, 0x18, 64);
+    unsigned char* blocks = origSide ? g.animO : g.animR;
+    for (int i = 0; i < 256; ++i) {
+        unsigned char* grp = s.assocGroups + i * 0x20;
+        put<void*>(grp, 0x00,
+                   blocks ? blocks + (i % Guards::kAnimBlocks) * 0x20
+                          : fakeBlock);
+        put<void*>(grp, 0x08, ab);
+        put<int>(grp, 0x10, 512);
+        put<int>(grp, 0x18, i);
+    }
+    if (origSide ? g.assocO : g.assocR)
+        *(origSide ? g.assocO : g.assocR) = s.assocGroups;
+    // Anim blocks / streaming / IK / sequences / clump offset.
+    if (blocks) {
+        static const char* const kNames[Guards::kAnimBlocks] = {
+            "w9grp0", "w9grp1", "w9grp2", "w9grp3", "beach",
+            "sunbathe", "playidles", "gangs", "attractors",
+            "ghands"};
+        std::memset(blocks, 0, Guards::kAnimBlocks * 0x20);
+        for (int i = 0; i < Guards::kAnimBlocks; ++i) {
+            std::snprintf(
+                reinterpret_cast<char*>(blocks + i * 0x20), 16,
+                "%s", kNames[i]);
+            blocks[i * 0x20 + 0x10] = 1;
+            put<int16_t>(blocks + i * 0x20, 0x12, 3);
+            put<int32_t>(blocks + i * 0x20, 0x14, i * 4);
+            put<int32_t>(blocks + i * 0x20, 0x18, 64);
+        }
+    }
+    if (origSide ? g.numAnimO : g.numAnimR)
+        *(origSide ? g.numAnimO : g.numAnimR) =
+            Guards::kAnimBlocks;
+    if (origSide ? g.clumpOffO : g.clumpOffR)
+        *(origSide ? g.clumpOffO : g.clumpOffR) = 0x40;
+    if (unsigned char* st = origSide ? g.streamingO
+                                     : g.streamingR) {
+        for (int i = 0; i < 1025; ++i) {
+            unsigned char* e = st + i * 0x14;
+            put<int16_t>(e, 0, -1);
+            put<int16_t>(e, 2, -1);
+            e[0x10] = 1;
+        }
+        for (int i = 25575; i < 25601; ++i) {
+            unsigned char* e = st + i * 0x14;
+            put<int16_t>(e, 0, -1);
+            put<int16_t>(e, 2, -1);
+            e[0x10] = 1;
+        }
+    }
+    if (unsigned char* a = origSide ? g.activeO : g.activeR)
+        std::memset(a, 0, 8);
+    if (unsigned char* ik = origSide ? g.ikO : g.ikR)
+        std::memset(ik, 0, 0xF30);
+    if (unsigned char* seq = origSide ? g.seqO : g.seqR)
+        std::memset(seq, 0, 64 * 0x70);
+    // Model-info stand-in for every model index.
+    unsigned char* model = aux + 0x400;
+    std::memset(model, 0, 0x100);
+    put<void*>(model, 0, g_genericVtable);
+    std::snprintf(reinterpret_cast<char*>(model + 0x0C), 16,
+                  "w9model");
+    unsigned char* col = aux + 0x800;
+    std::memset(col, 0, 0x100);
+    put<float>(col, 0x00, -1.0f);
+    put<float>(col, 0x04, -1.0f);
+    put<float>(col, 0x0C, 1.0f);
+    put<float>(col, 0x10, 1.0f);
+    put<float>(col, 0x14, 2.0f);
+    put<float>(col, 0x24, 2.0f);
+    unsigned char* colData = ent + 0x3600;
+    unsigned char* spheres = ent + 0x3680;
+    std::memset(colData, 0, 0x80);
+    std::memset(spheres, 0, 0x80);
+    put<int16_t>(colData, 0, 2);
+    put<void*>(colData, 8, spheres);
+    for (int i = 0; i < 4; ++i)
+        put<float>(spheres, i * 0x14 + 0xC, 0.35f);
+    put<float>(spheres, 0x30, 0.5f);
+    put<void*>(col, 0x30, colData);
+    put<void*>(model, 0x30, col);
+    put<void*>(model, 0x40, clump);
+    unsigned char* structure = ent + 0x2400;
+    std::memset(structure, 0, 0x360);
+    for (int i = 0; i < 15; ++i)
+        putVec(structure, i * 12, 0.5f * (i % 3 - 1), 1.0f,
+               0.5f);
+    put<void*>(model, 0x90, structure);
+    put<float>(model, 0x38, 100.0f);
+    model[0x7C] = 4;
+    if (void** mi = origSide ? g.modelO : g.modelR)
+        for (int i = 0; i < Guards::kModelInfos; ++i)
+            mi[i] = model;
+    // Ped matrix separate from entity matrix.
+    std::memset(s.pedMat, 0, sizeof s.pedMat);
+    put<float>(s.pedMat, 0x00, 1.0f);
+    put<float>(s.pedMat, 0x14, 1.0f);
+    put<float>(s.pedMat, 0x28, 1.0f);
+    put<float>(s.pedMat, 0x30, 11.0f + iter);
+    put<float>(s.pedMat, 0x34, 21.0f + iter);
+    put<float>(s.pedMat, 0x38, 3.0f);
+    put<void*>(ped, 0x18, s.pedMat);
+    // Terminating fake task + manager slots.
+    std::memset(s.fakeTask, 0, sizeof s.fakeTask);
+    put<void*>(s.fakeTask, 0, g_fakeVtable);
+    put<void*>(s.fakeTask, 0x08, obj);
+    put<int>(s.fakeTask, 0x18, 200);
+    put<int>(s.fakeTask, 0x1C, 1);
+    put<void*>(s.fakeTask, 0x20, s.fakeTask);
+    put<int>(s.fakeTask, 0x28, 1);
+    for (int off = 0x08; off < 0x60; off += 8)
+        put<void*>(s.intelBuf, off, s.fakeTask);
+    put<void*>(s.intelBuf, 0x60, ped);
+    put<void*>(s.intelBuf, 0xC8, ped);
+    put<void*>(s.subBuf, 0x10, s.fakeTask);
+    put<int>(s.subBuf, 0x18, 203);
+    put<int>(s.subBuf, 0x1C, 1);
+    put<void*>(s.subBuf, 0x20, s.subBuf);
+    put<int>(s.subBuf, 0x28, 1);
+    // Self: zeroed scalars, entity lanes (vtable kept).
+    std::memset(obj + 0x10, 0, 0xA8 - 0x10);
+    for (int off = 0x18; off < 0xA8; off += 8)
+        put<void*>(obj, off, ent);
+    put<void*>(obj, 0x08, s.subBuf);
+    put<void*>(obj, 0x10, s.subBuf);
+    // Ped/entity curated + super-seeding.
+    for (unsigned char* buf : {ent, ped}) {
+        put<void*>(buf, 0x20, clump);
+        put<void*>(buf, 0xE0, nullptr); // moving-list node
+        put<void*>(buf, 0x150, nullptr);
+        put<void*>(buf, 0x4A8, aux + 0x1000); // handling (enrich)
+        put<void*>(buf, 0x538, s.intelBuf);
+        put<void*>(buf, 0x540, aux);
+        put<void*>(buf, 0x5F8, nullptr);
+        put<void*>(buf, 0x630, nullptr);
+        put<int>(buf, 0x630, 0);
+        put<void*>(buf, 0x650, clump);
+        put<void*>(buf, 0x678, buf); // CPedIK m_pPed
+        put<void*>(buf, 0x708, ent);
+        put<int>(buf, 0x720, 4);
+        put<void*>(buf, 0x728, aux + 0x600);
+        put<void*>(buf, 0x900, nullptr);
+        for (int i = 0; i < 19; ++i)
+            put<void*>(buf, 0x598 + i * 8, aux + 0x1300);
+        buf[0x58E] |= 0x40; // bDontAcceptIKLookAts
+    }
+    ent[0x5A] = 2;
+    put<float>(ent, 0x634, 1000.0f);
+    put<int>(ent, 0x734, 0);
+    put<int>(ent, 0x738, 0);
+    put<void*>(ent, 0x5A0, ped);
+    for (int i = 0; i < 8; ++i)
+        put<void*>(ent, 0x5A8 + i * 8, ped);
+    ent[0x5EC] = 3;
+    put<void*>(aux, 0x00, wanted);
+    // Assoc arg (aux) mirrors the fixture association.
+    put<void*>(aux, 0x08, assoc + 8);
+    put<void*>(aux, 0x10, clumpData);
+    put<int16_t>(aux, 0x18, 1);
+    put<int16_t>(aux, 0x1A, -1);
+    put<void*>(aux, 0x20, nodes);
+    put<void*>(aux, 0x28, hier);
+    put<float>(aux, 0x30, 1.0f);
+    put<float>(aux, 0x38, 0.5f);
+    put<float>(aux, 0x3C, 1.0f);
+    put<int16_t>(aux, 0x44, -1);
+    // Group-intelligence arg: empty group, empty pairs.
+    put<void*>(s.intelBuf, 0x00, group);
+    if (entry >= 310 && entry <= 325) {
+        // Group-intelligence view of intelBuf: empty pairs
+        // (FlushTasks safe). Other entries keep the ped
+        // intelligence task-manager lanes seeded above.
+        std::memset(s.intelBuf + 0x418, 0, 0x20);
+        for (int base : {0x18, 0x118, 0x218, 0x318})
+            std::memset(s.intelBuf + base, 0, 8 * 0x20);
+        put<void*>(s.intelBuf, 0x00, group);
+    }
+    // Per-entry gates (entry = kEntries index).
+    switch (entry) {
+    case 7: { // Cover DoLineCheck: triangle indices in range
+        put<int>(aux, 0x100, 0);
+        put<int>(aux, 0x104, 1);
+        put<int>(aux, 0x108, 2);
+        unsigned char* verts = aux + 0x280;
+        putVec(verts, 0, 0.0f, 0.0f, 0.0f);
+        putVec(verts, 12, 10.0f, 0.0f, 0.0f);
+        putVec(verts, 24, 0.0f, 10.0f, 0.0f);
+        putVec(aux + 0x2C0, 0, 0.0f, 0.0f, 1.0f);
+        break;
+    }
+    case 13: // RunNamedAnim CB: assoc flag bit 3 -> finish
+        aux[0x46] = 0x08;
+        break;
+    case 14: // Fight SetPlayerMoveAnim: idle gate
+        obj[0x38] = 0; obj[0x39] = 0; obj[0x3A] = 0;
+        break;
+    case 15: // Fight GetAvailableComboSet
+        obj[0x12] = 1; // anims referenced
+        put<int>(obj, 0x14, 0x21);
+        break;
+    case 21: // FightHitPed: player, active task type 0xCD
+        put<int>(ped, 0x720, 0);
+        put<int>(s.fakeTask, 0x18, 0xCD);
+        break;
+    case 23: // FightHitObj: object damage gate closed
+        ent[0x1A8] = 200;
+        obj[0x38] = 0; obj[0x39] = 0;
+        break;
+    case 27: // UseGun RemoveStanceAnims
+        put<void*>(obj, 0x40, assoc);
+        put<void*>(obj, 0x48, winfo);
+        break;
+    case 36: // Choking UpdateChoke: attacker = ped arg,
+        // anim already id 21 (no blend swap)
+        put<void*>(obj, 0x10, ped);
+        put<void*>(obj, 0x18, assoc);
+        put<int16_t>(assoc, 0x44, 21);
+        break;
+    case 47: // TaskSequences Load: all slot types -1
+        std::memset(s.workBuf, 0xFF, sizeof s.workBuf);
+        break;
+    case 81: // CarDrive FinishAnim CB: no target vehicle
+        put<void*>(ped, 0x10, nullptr);
+        break;
+    case 85: // CarDrive ProcessArmBopping: finished
+        obj[0x10] = 1;
+        break;
+    case 90: case 92: case 101: case 141: case 142:
+    case 143: case 148: case 190: case 193: case 206:
+    case 216: case 223: case 224: case 228: case 244:
+    case 266: case 267: case 271: case 274: case 279:
+    case 280: case 293: case 294: case 300:
+        // Curated fixture only (see header scope note).
+        break;
+    case 94: case 96: case 108: // FinishAnim CBs: vehicle
+        // is the entity, door 8, anim fixture association
+        put<void*>(ped, 0x18, assoc);
+        put<void*>(ped, 0x20, ent);
+        put<int>(ped, 0x28, 8);
+        break;
+    case 113: case 115: case 116: // CarEnterExit doors
+        put<int>(ent, 0x32, 1);
+        break;
+    case 117: // IsPathBlocked: model 0x241 gate
+        put<int16_t>(ent, 0x32, 0x241);
+        break;
+    case 134: // IsPlayerToQuitCarEnter: fire lane set
+        put<void*>(ent, 0x5F8, ent);
+        break;
+    case 137: case 138: case 139: case 144: case 145:
+        // Remove/Add anim + Quit/SetPedInCarDirect: curated
+        // clump/assoc; occupants are the ped (above).
+        break;
+    case 140: { // SetAnimOffset: already calculated gate
+        unsigned char* done = origSide
+            ? c.orig<unsigned char*>(
+                  "_ZN13CCarEnterExit26ms_bPedOffsetsCalculatedE")
+            : c.rev<unsigned char*>(
+                  "_ZN13CCarEnterExit26ms_bPedOffsetsCalculatedE");
+        if (done) *done = 1;
+        break;
+    }
+    case 154: // WalkRoundBuilding ComputeRoute: route
+        // object stand-in in obj lane, complete flags set
+        put<void*>(obj, 0x18, route);
+        put<void*>(obj, 0x20, route);
+        break;
+    case 245: case 246: case 247: case 248: case 249:
+    case 250: case 251: case 252: {
+        // TaskManager: primary slot 3 = complex recording
+        // subtask chaining to the terminating fake task,
+        // secondary empty, m_pPed set. Arg task = subBuf.
+        std::memset(obj, 0, 0x60);
+        put<void*>(obj, 0x18, s.subBuf); // m_tasks[3]
+        put<void*>(obj, 0x58, ped);      // m_pPed
+        put<void*>(s.subBuf, 0x08, obj);
+        put<void*>(s.subBuf, 0x10, s.fakeTask);
+        put<int>(s.subBuf, 0x1C, 0); // complex
+        put<void*>(s.subBuf, 0x20, s.fakeTask);
+        put<void*>(s.fakeTask, 0x08, s.subBuf);
+        break;
+    }
+    case 303: // Formation AroundCar: one ped in list
+        put<void*>(aux, 0x500, ped);
+        put<int>(aux, 0x540, 1);
+        break;
+    case 307: // Formation FindCoverPoints: vehicle pool
+        // slot 0 moving (speed seeded) -> skipped
+        break;
+    case 310: // KillOnFoot Allocate: no target, empty group
+        put<void*>(obj, 0x08, nullptr);
+        put<int>(obj, 0x10, -1);
+        break;
+    case 311: // Attack TargetIsArmed: group -1, target ped
+        put<void*>(obj, 0x08, ped);
+        put<int>(obj, 0x10, -1);
+        break;
+    case 312: case 318: case 320: case 324: {
+        // ProcessGroup: timer active, not yet expired.
+        // Attack/PlayerCommand timer +0x20, KillThreats
+        // timer +0x10; seed both.
+        for (int base : {0x10, 0x20}) {
+            put<int>(obj, base, 100000 + iter * 1111);
+            put<int>(obj, base + 4, 3000);
+            obj[base + 8] = 1; // active
+            obj[base + 9] = 0; // not stopped
+        }
+        put<void*>(obj, 0x08, ped);
+        break;
+    }
+    case 313: // Attack Allocate: target ped (melee), empty
+        put<void*>(obj, 0x08, ped);
+        put<int>(obj, 0x10, -1);
+        break;
+    case 317: // PlayerCommand Allocate: type -1, no target
+        put<void*>(obj, 0x08, nullptr);
+        put<int>(obj, 0x10, -1);
+        put<int>(obj, 0x2C, -1);
+        break;
+    case 321: case 323: case 325: // KillThreats Allocate:
+        // no threat ped (after FlushTasks on empty pairs)
+        put<void*>(obj, 0x08, nullptr);
+        break;
+    default:
+        break;
+    }
+    (void)interior; (void)str;
+}
+
 // Classify a pointer against one side's fixtures.
 long ptrClass(Side& s, const void* p) {
     if (!p) return -1;
@@ -830,6 +1313,10 @@ long ptrClass(Side& s, const void* p) {
     if (cl >= 0) return 0x7000 + cl;
     long as = rel(v, s.assocGroups, sizeof s.assocGroups);
     if (as >= 0) return 0x8000 + as;
+    long ab = rel(v, s.animBuf, sizeof s.animBuf);
+    if (ab >= 0) return 0x9000 + ab;
+    if (rel(v, s.pedMat, sizeof s.pedMat) >= 0) return 0x5001;
+    if (rel(v, s.fakeTask, sizeof s.fakeTask) >= 0) return 0x2003;
     return 0x7FFF; // heap/other, both sides must agree on class
 }
 
@@ -914,9 +1401,21 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
         tryBuf(g.o.clumpBuf, g.r.clumpBuf, sizeof g.o.clumpBuf, 0xA0000);
         tryBuf(g.o.assocGroups, g.r.assocGroups,
                sizeof g.o.assocGroups, 0xB0000);
+        tryBuf(g.o.animBuf, g.r.animBuf, sizeof g.o.animBuf, 0xC0000);
+        tryBuf(g.o.pedMat, g.r.pedMat, sizeof g.o.pedMat, 0xD0000);
+        tryBuf(g.o.fakeTask, g.r.fakeTask, sizeof g.o.fakeTask, 0xE0000);
         if (pa >= 0 && pa == pb) {
             put<uint64_t>(ob, off, 0xB001);
             put<uint64_t>(rb, off, 0xB001);
+            continue;
+        }
+        if (g.wMode && (pa >= 0) != (pb >= 0) &&
+            mapped(reinterpret_cast<const void*>(a), 8) &&
+            mapped(reinterpret_cast<const void*>(b), 8)) {
+            // w: fixture lane vs heap allocation of the same
+            // role (wave 10 wMode precedent).
+            put<uint64_t>(ob, off, 0xB006);
+            put<uint64_t>(rb, off, 0xB006);
             continue;
         }
         const bool nearO = a > fo - 0x8000000 && a < fo + 0x8000000;
@@ -934,6 +1433,10 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
             std::memcpy(hb, reinterpret_cast<const void*>(b), sizeof hb);
             std::memset(ha, 0, 8);
             std::memset(hb, 0, 8);
+            if (g.wMode) { // pool link lanes differ by arena
+                std::memset(ha + 8, 0, 0x10);
+                std::memset(hb + 8, 0, 0x10);
+            }
             c.expectMem(ha, hb, sizeof ha, what);
             put<uint64_t>(ob, off, 0xB003);
             put<uint64_t>(rb, off, 0xB003);
@@ -975,6 +1478,13 @@ void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
                fnO, fnR, -1, tagged("clump"));
     expectNorm(c, g.o.assocGroups, g.r.assocGroups,
                sizeof g.o.assocGroups, g, fnO, fnR, -1, tagged("assoc"));
+    if (g.wMode) {
+        expectNorm(c, g.o.pedMat, g.r.pedMat, sizeof g.o.pedMat, g,
+                   fnO, fnR, -1, tagged("pedMat"));
+        expectNorm(c, g.o.fakeTask, g.r.fakeTask,
+                   sizeof g.o.fakeTask, g, fnO, fnR, -1,
+                   tagged("fakeTask"));
+    }
     expectNorm(c, g.o.task.storage, g.r.task.storage,
                sizeof g.o.task.storage, g, fnO, fnR, 0x33 + iter, what);
     expectNorm(c, g.o.alloc.storage, g.r.alloc.storage,
@@ -1062,7 +1572,8 @@ using FnV = Vec (*)(void*, void*, void*, void*, void*, void*,
 // dereferencing a target-ped field), 3 enriched fixture
 // (enrichSide: vehicle/assoc/group/route state).
 void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
-              int laneMode = 0) {
+              int laneMode = 0, int entryIdx = -1) {
+    g.wMode = laneMode == 4;
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -1095,10 +1606,13 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     put<void*>(s.eventBuf, off, lane);
                 put<int>(s.eventBuf, 0x08, 1 + iter);
             }
-            if (laneMode == 3) enrichSide(s, iter);
+            if (laneMode == 3 || laneMode == 4)
+                enrichSide(s, iter);
             put<void*>(s.objBuf, 0x08, s.subBuf); // m_pParent
             put<void*>(s.objBuf, 0x10, s.subBuf); // m_pSubTask
             put<void*>(s.subBuf, 0x08, s.objBuf);
+            if (laneMode == 4)
+                wSeed(c, g, s, origSide, iter, entryIdx);
             void* xa[9] = {};
             float sa[8] = {};
             int xi = 0, si = 0;
@@ -5594,4 +6108,372 @@ DT_TEST(tasks_wave11, tasks_w11_40_5_v, "_ZN32CTaskAllocatorKillThreatsDriveby13
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[325], g, 3);
+}
+
+// Triage r13: w variant (laneMode 4) for the 73 never-pass
+// entries only; see header note.
+DT_TEST(tasks_wave11, tasks_w11_w4, "_ZN6CCover43ShouldThisBuildingHaveItsCoverPointsCreatedEP9CBuilding") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[4], g, 4, 4);
+}
+DT_TEST(tasks_wave11, tasks_w11_w7, "_ZN6CCover23DoLineCheckWithinObjectEP12CColTriangleiP7CVectorS3_S2_S2_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[7], g, 4, 7);
+}
+DT_TEST(tasks_wave11, tasks_w11_w13, "_ZN23CTaskSimpleRunNamedAnim22FinishRunAnimMovePedCBEP21CAnimBlendAssociationPv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[13], g, 4, 13);
+}
+DT_TEST(tasks_wave11, tasks_w11_w14, "_ZN16CTaskSimpleFight17SetPlayerMoveAnimEP10CPlayerPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[14], g, 4, 14);
+}
+DT_TEST(tasks_wave11, tasks_w11_w15, "_ZN16CTaskSimpleFight20GetAvailableComboSetEP4CPeda") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[15], g, 4, 15);
+}
+DT_TEST(tasks_wave11, tasks_w11_w21, "_ZN16CTaskSimpleFight11FightHitPedEP4CPedS1_R7CVectorS3_s") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[21], g, 4, 21);
+}
+DT_TEST(tasks_wave11, tasks_w11_w23, "_ZN16CTaskSimpleFight11FightHitObjEP4CPedP7CObjectR7CVectorS5_sh") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[23], g, 4, 23);
+}
+DT_TEST(tasks_wave11, tasks_w11_w27, "_ZN17CTaskSimpleUseGun17RemoveStanceAnimsEP4CPedf") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[27], g, 4, 27);
+}
+DT_TEST(tasks_wave11, tasks_w11_w36, "_ZN18CTaskSimpleChoking11UpdateChokeEP4CPedS1_h") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[36], g, 4, 36);
+}
+DT_TEST(tasks_wave11, tasks_w11_w47, "_ZN14CTaskSequences4LoadEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[47], g, 4, 47);
+}
+DT_TEST(tasks_wave11, tasks_w11_w81, "_ZN19CTaskSimpleCarDrive28FinishAnimCloseDoorRollingCBEP21CAnimBlendAssociationPv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[81], g, 4, 81);
+}
+DT_TEST(tasks_wave11, tasks_w11_w85, "_ZN19CTaskSimpleCarDrive17ProcessArmBoppingEP4CPedhf") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[85], g, 4, 85);
+}
+DT_TEST(tasks_wave11, tasks_w11_w90, "_ZNK24CTaskComplexDriveToPoint15IsTargetBlockedEP4CPedPP7CEntityi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[90], g, 4, 90);
+}
+DT_TEST(tasks_wave11, tasks_w11_w92, "_ZN36CTaskComplexGoToCarDoorAndStandStill18ComputeRouteToDoorERK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[92], g, 4, 92);
+}
+DT_TEST(tasks_wave11, tasks_w11_w94, "_ZN33CTaskSimpleCarOpenDoorFromOutside34FinishAnimCarOpenDoorFromOutsideCBEP21CAnimBlendAssociationPv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[94], g, 4, 94);
+}
+DT_TEST(tasks_wave11, tasks_w11_w96, "_ZN33CTaskSimpleCarCloseDoorFromInside34FinishAnimCarCloseDoorFromInsideCBEP21CAnimBlendAssociationPv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[96], g, 4, 96);
+}
+DT_TEST(tasks_wave11, tasks_w11_w101, "_ZNK48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse13ComputeTargetER7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[101], g, 4, 101);
+}
+DT_TEST(tasks_wave11, tasks_w11_w108, "_ZN28CTaskSimpleCarSlowDragPedOut29FinishAnimCarSlowDragPedOutCBEP21CAnimBlendAssociationPv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[108], g, 4, 108);
+}
+DT_TEST(tasks_wave11, tasks_w11_w113, "_ZN13CCarEnterExit26GetNearestCarPassengerDoorERK4CPedRK8CVehicleR7CVectorRibbb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[113], g, 4, 113);
+}
+DT_TEST(tasks_wave11, tasks_w11_w115, "_ZN13CCarEnterExit24GetPositionToOpenCarDoorERK8CVehiclei") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[115], g, 4, 115);
+}
+DT_TEST(tasks_wave11, tasks_w11_w116, "_ZN13CCarEnterExit17GetNearestCarDoorERK4CPedRK8CVehicleR7CVectorRi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[116], g, 4, 116);
+}
+DT_TEST(tasks_wave11, tasks_w11_w117, "_ZN13CCarEnterExit42IsPathToDoorBlockedByVehicleCollisionModelERK4CPedR8CVehicleRK7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[117], g, 4, 117);
+}
+DT_TEST(tasks_wave11, tasks_w11_w131, "_ZN13CCarEnterExit18IsClearToDriveAwayERK8CVehicle") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[131], g, 4, 131);
+}
+DT_TEST(tasks_wave11, tasks_w11_w134, "_ZN13CCarEnterExit22IsPlayerToQuitCarEnterERK4CPedRK8CVehicleiP5CTask") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[134], g, 4, 134);
+}
+DT_TEST(tasks_wave11, tasks_w11_w137, "_ZN13CCarEnterExit16RemoveCarSitAnimERK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[137], g, 4, 137);
+}
+DT_TEST(tasks_wave11, tasks_w11_w138, "_ZN13CCarEnterExit16RemoveGetInAnimsERK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[138], g, 4, 138);
+}
+DT_TEST(tasks_wave11, tasks_w11_w139, "_ZN13CCarEnterExit12AddInCarAnimERK8CVehicleP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[139], g, 4, 139);
+}
+DT_TEST(tasks_wave11, tasks_w11_w140, "_ZN13CCarEnterExit34SetAnimOffsetForEnterOrExitVehicleEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[140], g, 4, 140);
+}
+DT_TEST(tasks_wave11, tasks_w11_w141, "_ZN28CTaskUtilityLineUpPedWithCar10ProcessPedEP4CPedP8CVehicleP21CAnimBlendAssociation") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[141], g, 4, 141);
+}
+DT_TEST(tasks_wave11, tasks_w11_w142, "_ZN28CTaskUtilityLineUpPedWithCar24GetPositionToOpenCarDoorEP8CVehiclefP21CAnimBlendAssociation") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[142], g, 4, 142);
+}
+DT_TEST(tasks_wave11, tasks_w11_w143, "_ZN28CTaskUtilityLineUpPedWithCar29GetLocalPositionToOpenCarDoorEP8CVehiclefP21CAnimBlendAssociation") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[143], g, 4, 143);
+}
+DT_TEST(tasks_wave11, tasks_w11_w144, "_ZN13CCarEnterExit15QuitEnteringCarEP4CPedP8CVehicleib") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[144], g, 4, 144);
+}
+DT_TEST(tasks_wave11, tasks_w11_w145, "_ZN13CCarEnterExit17SetPedInCarDirectEP4CPedP8CVehicleib") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[145], g, 4, 145);
+}
+DT_TEST(tasks_wave11, tasks_w11_w148, "_ZN25CTaskComplexHitPedWithCar25ComputeEvasiveStepMoveDirERK4CPedP8CVehicle") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[148], g, 4, 148);
+}
+DT_TEST(tasks_wave11, tasks_w11_w154, "_ZN36CTaskComplexWalkRoundBuildingAttempt12ComputeRouteERK4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[154], g, 4, 154);
+}
+DT_TEST(tasks_wave11, tasks_w11_w190, "_ZN28CTaskComplexFollowPointRoute14CalcBlendRatioEP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[190], g, 4, 190);
+}
+DT_TEST(tasks_wave11, tasks_w11_w193, "_ZN27CTaskComplexFollowNodeRoute12ComputeRouteEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[193], g, 4, 193);
+}
+DT_TEST(tasks_wave11, tasks_w11_w206, "_ZNK18CTaskComplexWander18ScanForBlockedNodeERK7CVectorPK7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[206], g, 4, 206);
+}
+DT_TEST(tasks_wave11, tasks_w11_w216, "_ZN23CTaskComplexAvoidEntity13ComputeSphereER10CColSpherePP7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[216], g, 4, 216);
+}
+DT_TEST(tasks_wave11, tasks_w11_w223, "_ZN22CTaskInteriorBeInHouse18GetInfoForPedToUseEP4CPedPi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[223], g, 4, 223);
+}
+DT_TEST(tasks_wave11, tasks_w11_w224, "_ZN23CTaskInteriorBeInOffice18GetInfoForPedToUseEPi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[224], g, 4, 224);
+}
+DT_TEST(tasks_wave11, tasks_w11_w228, "_ZN22CTaskInteriorSitAtDesk19StartRandomLoopAnimEP4CPedf") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[228], g, 4, 228);
+}
+DT_TEST(tasks_wave11, tasks_w11_w244, "_ZN18CTaskSimpleJetPack19ProcessControlInputEP10CPlayerPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[244], g, 4, 244);
+}
+DT_TEST(tasks_wave11, tasks_w11_w245, "_ZN12CTaskManager7SetTaskEP5CTaskib") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[245], g, 4, 245);
+}
+DT_TEST(tasks_wave11, tasks_w11_w246, "_ZN12CTaskManager11AddSubTasksEP5CTask") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[246], g, 4, 246);
+}
+DT_TEST(tasks_wave11, tasks_w11_w247, "_ZN12CTaskManager16SetTaskSecondaryEP5CTaski") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[247], g, 4, 247);
+}
+DT_TEST(tasks_wave11, tasks_w11_w248, "_ZN12CTaskManager14SetNextSubTaskEP5CTask") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[248], g, 4, 248);
+}
+DT_TEST(tasks_wave11, tasks_w11_w249, "_ZN12CTaskManager11ManageTasksEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[249], g, 4, 249);
+}
+DT_TEST(tasks_wave11, tasks_w11_w250, "_ZN12CTaskManager22ParentsControlChildrenEP5CTask") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[250], g, 4, 250);
+}
+DT_TEST(tasks_wave11, tasks_w11_w251, "_ZN12CTaskManager5FlushEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[251], g, 4, 251);
+}
+DT_TEST(tasks_wave11, tasks_w11_w252, "_ZN12CTaskManager16FlushImmediatelyEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[252], g, 4, 252);
+}
+DT_TEST(tasks_wave11, tasks_w11_w266, "_ZN23CTaskSimplePlayerOnFoot19ProcessPlayerWeaponEP10CPlayerPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[266], g, 4, 266);
+}
+DT_TEST(tasks_wave11, tasks_w11_w267, "_ZN23CTaskSimplePlayerOnFoot18PlayIdleAnimationsEP10CPlayerPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[267], g, 4, 267);
+}
+DT_TEST(tasks_wave11, tasks_w11_w271, "_ZN23CTaskSimplePlayerOnFoot18PlayerControlZeldaEP10CPlayerPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[271], g, 4, 271);
+}
+DT_TEST(tasks_wave11, tasks_w11_w274, "_ZN15CTaskSimpleSwim14CreateFxSystemEP4CPedP11RwMatrixTag") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[274], g, 4, 274);
+}
+DT_TEST(tasks_wave11, tasks_w11_w279, "_ZN21CTaskSimpleHoldEntity10DropEntityEP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[279], g, 4, 279);
+}
+DT_TEST(tasks_wave11, tasks_w11_w280, "_ZN21CTaskSimpleHoldEntity13ReleaseEntityEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 4, 280);
+}
+DT_TEST(tasks_wave11, tasks_w11_w293, "_ZNK33CEntitySeekPosCalculatorVehicleId20ComputeEntitySeekPosERK4CPedRK7CEntityR7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[293], g, 4, 293);
+}
+DT_TEST(tasks_wave11, tasks_w11_w294, "_ZNK37CEntitySeekPosCalculatorEntitySurface20ComputeEntitySeekPosERK4CPedRK7CEntityR7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[294], g, 4, 294);
+}
+DT_TEST(tasks_wave11, tasks_w11_w300, "_ZN8CPedList26RemovePedsAttackingPedTypeEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[300], g, 4, 300);
+}
+DT_TEST(tasks_wave11, tasks_w11_w303, "_ZN10CFormation36GenerateGatherDestinations_AroundCarEP8CPedListP8CVehicle") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[303], g, 4, 303);
+}
+DT_TEST(tasks_wave11, tasks_w11_w307, "_ZN10CFormation15FindCoverPointsE7CVectorf") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[307], g, 4, 307);
+}
+DT_TEST(tasks_wave11, tasks_w11_w310, "_ZN24CTaskAllocatorKillOnFoot13AllocateTasksEP21CPedGroupIntelligence") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[310], g, 4, 310);
+}
+DT_TEST(tasks_wave11, tasks_w11_w311, "_ZN20CTaskAllocatorAttack13TargetIsArmedEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[311], g, 4, 311);
+}
+DT_TEST(tasks_wave11, tasks_w11_w312, "_ZN20CTaskAllocatorAttack12ProcessGroupEP21CPedGroupIntelligence") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[312], g, 4, 312);
+}
+DT_TEST(tasks_wave11, tasks_w11_w313, "_ZN20CTaskAllocatorAttack13AllocateTasksEP21CPedGroupIntelligence") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[313], g, 4, 313);
+}
+DT_TEST(tasks_wave11, tasks_w11_w317, "_ZN33CTaskAllocatorPlayerCommandAttack13AllocateTasksEP21CPedGroupIntelligence") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[317], g, 4, 317);
+}
+DT_TEST(tasks_wave11, tasks_w11_w318, "_ZN33CTaskAllocatorPlayerCommandAttack12ProcessGroupEP21CPedGroupIntelligence") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[318], g, 4, 318);
+}
+DT_TEST(tasks_wave11, tasks_w11_w320, "_ZN30CTaskAllocatorKillThreatsBasic12ProcessGroupEP21CPedGroupIntelligence") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[320], g, 4, 320);
+}
+DT_TEST(tasks_wave11, tasks_w11_w321, "_ZN30CTaskAllocatorKillThreatsBasic13AllocateTasksEP21CPedGroupIntelligence") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[321], g, 4, 321);
+}
+DT_TEST(tasks_wave11, tasks_w11_w323, "_ZN41CTaskAllocatorKillThreatsBasicRandomGroup13AllocateTasksEP21CPedGroupIntelligence") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[323], g, 4, 323);
+}
+DT_TEST(tasks_wave11, tasks_w11_w324, "_ZN32CTaskAllocatorKillThreatsDriveby12ProcessGroupEP21CPedGroupIntelligence") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[324], g, 4, 324);
+}
+DT_TEST(tasks_wave11, tasks_w11_w325, "_ZN32CTaskAllocatorKillThreatsDriveby13AllocateTasksEP21CPedGroupIntelligence") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[325], g, 4, 325);
 }
