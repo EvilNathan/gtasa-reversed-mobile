@@ -91,14 +91,16 @@ float CAEAudioUtility::GetRandomNumberInRange(float min, float max) {
 // 0x46DC60. probability >= 1 returns true without calling
 // rand() (TERAMATI). probability <= 0 still calls rand() and
 // (for rand() >= 0) returns false. NaN probability takes the
-// rand() path and returns false (fcmp/cset lt semantics,
-// reproduced by the C++ comparison).
+// rand() path and returns TRUE: fcmp with a NaN operand sets
+// N=0,Z=0,C=1,V=1, so cset lt (N != V) is 1 (TERAMATI
+// 0x46DC94). !(roll >= probability) reproduces that;
+// roll < probability would give false for NaN.
 uint8 CAEAudioUtility::ResolveProbability(float probability) {
     if (probability >= 1.0f)
         return 1;
     const float roll =
         static_cast<float>(std::rand()) * (1.0f / 2147483648.0f);
-    return roll < probability ? 1 : 0;
+    return !(roll >= probability) ? 1 : 0;
 }
 
 // 0x46DCB0. Maps a script-slot audio event to bank/sound.
@@ -141,12 +143,13 @@ uint8 CAEAudioUtility::GetBankAndSoundFromScriptSlotAudioEvent(
 // before any bounds check (numPoints <= 0 reads out of
 // bounds), x exactly on an interior knot interpolates on
 // the segment ending at that knot, duplicate x knots divide
-// by zero, and NaN x returns points[0][1] (fcmp unordered
-// takes the >= branches; reproduced by the comparisons
-// below). The scan is linear from the second point.
+// by zero, and NaN x returns points[numPoints - 1][1]: the
+// first fcmp (last.x vs x) b.ge is NOT taken for unordered,
+// so the last-y return fires before the first-point check
+// (TERAMATI 0x46DD74). The scan is linear from the second point.
 float CAEAudioUtility::GetPiecewiseLinear(float x, int16 numPoints,
                                          float (*points)[2]) {
-    if (points[numPoints - 1][0] < x)
+    if (!(points[numPoints - 1][0] >= x))
         return points[numPoints - 1][1];
     // Negated <, not >=: the original's fcmp/b.ge also takes
     // this branch when either side is NaN.
@@ -185,10 +188,11 @@ CVehicle* CAEAudioUtility::FindVehicleOfPlayer() {
 }
 
 // 0x46DE64. log10 with a floor: below 1e-5 (including
-// negatives and zero) returns -5. NaN is not below, so it
-// reaches log10f and stays NaN. m_sfLogLookup is not used.
+// negatives and zero) returns -5. NaN also returns -5: the
+// fcmp/b.ge to log10f is not taken for unordered (TERAMATI
+// 0x46DE6C). m_sfLogLookup is not used.
 float CAEAudioUtility::AudioLog10(float value) {
-    if (value < 1.0e-5f)
+    if (!(value >= 1.0e-5f))
         return -5.0f;
     return std::log10(value);
 }

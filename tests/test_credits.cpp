@@ -60,12 +60,9 @@ struct RsGlobalView {
 RsGlobalView RsGlobal{nullptr, 801, 600};
 
 // ---- weak stubs for already-reversed symbols ----------------------
-__attribute__((weak)) CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 __attribute__((weak)) CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_,
                                    uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-__attribute__((weak)) CRGBA::~CRGBA() {}
-
 __attribute__((weak)) float CFont::GetHeight(bool) { return 20.0f; }
 __attribute__((weak)) void CFont::SetScale(float s) {
     g_scales.push_back(s);

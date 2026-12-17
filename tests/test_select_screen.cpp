@@ -65,10 +65,8 @@ WEAK alignas(16) uint8 stubMobileMenu[sizeof(MobileMenu)]
     asm("gMobileMenu");
 
 // ---- MenuScreen / CRGBA (not reversed yet: strong doubles) -----------------
-CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-CRGBA::~CRGBA() {}
 MenuScreen::MenuScreen(bool hasBack_)
     : arrowTex(nullptr), opacity(0.0f), hasBack(hasBack_) {}
 MenuScreen::~MenuScreen() { cntMenuScreenDtor++; }

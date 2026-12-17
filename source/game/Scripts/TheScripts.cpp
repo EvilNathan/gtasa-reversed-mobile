@@ -1018,17 +1018,16 @@ void CTheScripts::ClearAllSuppressedCarModels() { // 0x3F8CB0
                 sizeof(SuppressedVehicleModels));
 }
 void CTheScripts::AddToSuppressedCarModelArray(int32 model) { // 0x3F8CD4
-    uint8 i = 0;
-    while (true) {
+    // Two passes (TERAMATI disasm + device A/B): the whole
+    // table is scanned for a duplicate first, so a hole before
+    // an existing entry does not create a second copy.
+    for (uint8 i = 0; i < 40; ++i)
         if (SuppressedVehicleModels[i] == model)
             return;
-        if (SuppressedVehicleModels[i] == -1)
-            break;
+    uint8 i = 0;
+    while (i < 40 && SuppressedVehicleModels[i] != -1)
         i = static_cast<uint8>(i + 1);
-        if (i > 39)
-            break;
-    }
-    SuppressedVehicleModels[i] = model;
+    SuppressedVehicleModels[i] = model; // i == 40: quirk OOB
 }
 bool CTheScripts::HasCarModelBeenSuppressed(int32 model) { // 0x3F8D2C
     for (uint8 i = 0; i < 40; ++i)
@@ -1046,17 +1045,14 @@ void CTheScripts::ClearAllVehicleModelsBlockedByScript() { // 0x3F8DB0
                 sizeof(VehicleModelsBlockedByScript));
 }
 void CTheScripts::AddToVehicleModelsBlockedByScript(int32 model) { // 0x3F8DD4
-    uint8 i = 0;
-    while (true) {
+    // Two passes like AddToSuppressedCarModelArray (TERAMATI).
+    for (uint8 i = 0; i < 20; ++i)
         if (VehicleModelsBlockedByScript[i] == model)
             return;
-        if (VehicleModelsBlockedByScript[i] == -1)
-            break;
+    uint8 i = 0;
+    while (i < 20 && VehicleModelsBlockedByScript[i] != -1)
         i = static_cast<uint8>(i + 1);
-        if (i > 19)
-            break;
-    }
-    VehicleModelsBlockedByScript[i] = model;
+    VehicleModelsBlockedByScript[i] = model; // i == 20: quirk OOB
 }
 bool CTheScripts::HasVehicleModelBeenBlockedByScript(int32 model) { // 0x3F8F08
     for (uint8 i = 0; i < 20; ++i)
@@ -1185,6 +1181,14 @@ void CTheScripts::UseSwitchJumpTable(int32* outLabel) { // 0x3FF4B8
     if (hi >= 2) {
         while (hi - lo > 1) {
             uint8 mid = static_cast<uint8>((lo + hi) >> 1);
+            // Original exits on mid equality (TERAMATI disasm),
+            // so duplicate values yield the mid label, not the
+            // hi/lo label a continued search would pick.
+            if (SwitchJumpTable[mid].value == value) {
+                *outLabel = SwitchJumpTable[mid].label;
+                ReinitialiseSwitchStatementData();
+                return;
+            }
             if (value > SwitchJumpTable[mid].value)
                 lo = mid;
             else
@@ -1279,15 +1283,30 @@ void CTheScripts::InitialiseSpecialAnimGroupsAttachedToCharModels() { // 0x40486
 }
 void CTheScripts::AddToListOfSpecialAnimGroupsAttachedToCharModels(
     int32 model, char* name) { // 0x4048B8
-    for (auto& e : ScriptAttachedAnimGroups) {
+    // Literal translation (TERAMATI disasm + device A/B): the
+    // scan remembers the LAST empty slot (entries 0/1 have
+    // their own slot arithmetic), and a full table overwrites
+    // slot 0 instead of dropping the entry.
+    int32 slot = -1;
+    for (int32 i = 0; i < 8; ++i) {
+        auto& e = ScriptAttachedAnimGroups[i];
         if (e.model == model && std::strcmp(e.name, name) == 0)
             return;
-        if (e.model == -1) {
-            e.model = model;
-            std::strcpy(e.name, name); // quirk: unbounded, 16-byte field
-            return;
-        }
+        if (i == 0)
+            slot = (e.model != model && e.model == -1) ? 0 : -1;
+        else if (i == 1) {
+            if (e.model != model)
+                slot = e.model != -1 ? slot + 1 : 1;
+        } else if (e.model != model && e.model == -1)
+            slot = i;
     }
+    if (ScriptAttachedAnimGroups[7].model == -1)
+        slot = 7;
+    if (slot == -1)
+        return;
+    ScriptAttachedAnimGroups[slot].model = model;
+    // quirk: unbounded, 16-byte field
+    std::strcpy(ScriptAttachedAnimGroups[slot].name, name);
 }
 bool CTheScripts::ScriptAttachAnimGroupToCharModel(int32 model,
                                                    char* name) { // 0x404A6C

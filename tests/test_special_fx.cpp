@@ -111,11 +111,8 @@ static float g_fontScale, g_printX, g_printY;
 static CRGBA g_fontColour;
 
 // ---- strong stubs: not yet reversed / RenderWare ----
-CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-CRGBA::~CRGBA() {}
-
 void stub_MotionBlurUpdate()
     asm("_ZN18CMotionBlurStreaks6UpdateEv");
 void stub_MotionBlurUpdate() { Log("mbUpdate"); }

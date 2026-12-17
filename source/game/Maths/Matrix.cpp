@@ -239,7 +239,7 @@ void CMatrix::SetRotate(float x, float y, float z) {
     yy = cx * cz;
     zy = sx;
     xz = cy * sx * sz + sy * cz;
-    yz = cy * sx * cz - sy * sz;
+    yz = sy * sz - cy * sx * cz; // sign from disassembly 0x537B7C fnmsub
     zz = cx * cy;
     tx = ty = tz = 0.0f;
 }
@@ -301,21 +301,22 @@ void CMatrix::RotateZ(float angle) {
 }
 
 // 0x537E20. Applies a coefficient matrix to each column (including
-// translation). Coefficients transcribed as computed in the original;
-// Rotate(0,0,0) is identity here (unlike RotateX/Y/Z).
+// translation). The coefficient rows are exactly the SetRotate(x,y,z)
+// basis rows (TERAMATI 0x537E98..0x537F38: r01=-cx*sz, r12=sy*sz-cy*sx*cz,
+// r20=-cx*sy, r21=sx); Rotate(0,0,0) is identity.
 void CMatrix::Rotate(float x, float y, float z) {
     const float cx = std::cos(x), sx = std::sin(x);
     const float cy = std::cos(y), sy = std::sin(y);
     const float cz = std::cos(z), sz = std::sin(z);
     // Row coefficients, in the original's arithmetic grouping.
     const float r00 = cy * cz - sy * sx * sz;
-    const float r01 = cx * sz;
+    const float r01 = -cx * sz;
     const float r02 = cy * sx * sz + sy * cz;
     const float r10 = sy * sx * cz + cy * sz;
     const float r11 = cx * cz;
-    const float r12 = cy * sx * cz - sy * sz;
-    const float r20 = cx * sy;
-    const float r21 = -sx;
+    const float r12 = sy * sz - cy * sx * cz;
+    const float r20 = -cx * sy;
+    const float r21 = sx;
     const float r22 = cx * cy;
     const float cols[4][3] = {{xx, yx, zx}, {xy, yy, zy},
                               {xz, yz, zz}, {tx, ty, tz}};
@@ -331,25 +332,27 @@ void CMatrix::Rotate(float x, float y, float z) {
     tx = out[3][0]; ty = out[3][1]; tz = out[3][2];
 }
 
-// 0x537FA8. at := normalize(cross(up, right)); right :=
-// normalize(cross(at, up)); up := cross(right, at) (not normalised).
+// 0x537FA8. at := normalize(cross(right, up)); right :=
+// normalize(cross(up, at)); up := cross(at, right) (not normalised).
+// Cross orders TERAMATI 0x537FBC..0x53804C (fnmsub signs); the earlier
+// reversed orders only flipped the at column in the output.
 // No zero-length guard: 1/sqrt(0) propagates as in the original.
 void CMatrix::Reorthogonalise() {
-    float ax = zx * yy - yx * zy;
-    float ay = zy * xx - zx * xy;
-    float az = yx * xy - yy * xx;
+    float ax = yx * zy - zx * yy;
+    float ay = zx * xy - xx * zy;
+    float az = xx * yy - yx * xy;
     const float invA = 1.0f / std::sqrt(ax * ax + ay * ay + az * az);
     ax *= invA; ay *= invA; az *= invA;
 
-    float rx = zy * ay - yy * az;
-    float ry = xy * az - zy * ax;
-    float rz = yy * ax - xy * ay;
+    float rx = yy * az - zy * ay;
+    float ry = zy * ax - xy * az;
+    float rz = xy * ay - yy * ax;
     const float invR = 1.0f / std::sqrt(rx * rx + ry * ry + rz * rz);
     rx *= invR; ry *= invR; rz *= invR;
 
-    const float ux = az * ry - ay * rz;
-    const float uy = ax * rz - az * rx;
-    const float uz = ay * rx - ax * ry;
+    const float ux = ay * rz - az * ry;
+    const float uy = az * rx - ax * rz;
+    const float uz = ax * ry - ay * rx;
 
     xx = rx; yx = ry; zx = rz;
     xy = ux; yy = uy; zy = uz;
@@ -357,15 +360,17 @@ void CMatrix::Reorthogonalise() {
 }
 
 // 0x538060. Despite the name, the argument becomes the at column
-// (xz,yz,zz); right := cross(arg, up_old), up := cross(right, at).
+// (xz,yz,zz); right := cross(up_old, arg), up := cross(arg, right).
+// Cross orders TERAMATI 0x538070..0x5380A0; the earlier reversed
+// orders only flipped the right column in the output.
 // Nothing is normalised.
 void CMatrix::ForceUpVector(CVector up) {
-    const float rx = up.y * zy - up.z * yy;
-    const float ry = up.z * xy - up.x * zy;
-    const float rz = up.x * yy - up.y * xy;
-    const float ux = up.z * ry - up.y * rz;
-    const float uy = up.x * rz - up.z * rx;
-    const float uz = up.y * rx - up.x * ry;
+    const float rx = up.z * yy - up.y * zy;
+    const float ry = up.x * zy - up.z * xy;
+    const float rz = up.y * xy - up.x * yy;
+    const float ux = up.y * rz - up.z * ry;
+    const float uy = up.z * rx - up.x * rz;
+    const float uz = up.x * ry - up.y * rx;
     xx = rx; yx = ry; zx = rz;
     xy = ux; yy = uy; zy = uz;
     xz = up.x; yz = up.y; zz = up.z;
@@ -447,14 +452,17 @@ void CMatrix::ConvertFromEulerAngles(float a, float b, float c,
     const float cc = ci * ck, cs = ci * sk;
     const float sc = si * ck, ss = si * sk;
 
+    // Entry signs TERAMATI 0x536FC8..0x537084 (fnmsub/fnmadd/fmsub);
+    // they differ from canonical Shoemake in m[i][j], m[j][k] (no
+    // repeat) and m[j][j], m[j][k], m[k][k] (repeat) — kept as-is.
     float m[3][3];
     if (!(order & 2)) {  // no axis repeat
         m[i][i] = cj * ck;
-        m[i][j] = cs - sj * sc;
+        m[i][j] = sj * sc - cs;
         m[i][k] = sj * cc + ss;
         m[j][i] = cj * sk;
         m[j][j] = sj * ss + cc;
-        m[j][k] = sc - sj * cs;
+        m[j][k] = sj * cs - sc;
         m[k][i] = -sj;
         m[k][j] = cj * si;
         m[k][k] = cj * ci;
@@ -463,11 +471,11 @@ void CMatrix::ConvertFromEulerAngles(float a, float b, float c,
         m[i][j] = si * sj;
         m[i][k] = ci * sj;
         m[j][i] = sj * sk;
-        m[j][j] = ss * cj - cc;
-        m[j][k] = sc - cs * cj;
+        m[j][j] = cc - ss * cj;
+        m[j][k] = -(sc + cs * cj);
         m[k][i] = -ck * sj;
         m[k][j] = cj * sc + cs;
-        m[k][k] = ss - cj * cc;
+        m[k][k] = cj * cc - ss;
     }
     xx = m[0][0]; yx = m[0][1]; zx = m[0][2];
     xy = m[1][0]; yy = m[1][1]; zy = m[1][2];

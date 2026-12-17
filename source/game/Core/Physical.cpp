@@ -1186,7 +1186,10 @@ uint8 CPhysical::CanPhysicalBeDamaged(eWeaponType weapon,
     if (out)
         *out = 0;
     int32 w = static_cast<int32>(weapon);
-    if (w > 54)
+    // cmp w1, #0x36 / b.hi (TERAMATI 0x4EB2E8): the range
+    // check is unsigned, so negative weapon ids also return
+    // 1 instead of falling into the melee group.
+    if (static_cast<uint32>(w) > 54)
         return 1;
     auto blocked = [this](uint32 flag) {
         return (FlagsWord(this) & flag) != 0;

@@ -56,10 +56,8 @@ WEAK void stub_SetTextureStatic(CSprite2d& sprite, char* name) {
 
 // ---- strong inert stubs: not yet reversed -------------------------
 // CRGBA ctors/dtor (Renderer/color.cpp, unmapped).
-CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-CRGBA::~CRGBA() {}
 // RenderWare immediate mode (unmapped).
 void stub_RwPrim(int type, void* verts, int count)
     asm("_Z28RwIm2DRenderPrimitive_BUGFIX15RwPrimitiveType"

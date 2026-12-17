@@ -32,10 +32,15 @@ namespace {
 constexpr float kPi = 3.1415927410125732f; // 0x70C190
 constexpr float kDegToRad = 0.0055555556900799274f; // 1/180, 0x75E758
 
+// Limit's clamp (TERAMATI 0x5D1D88): fcmp v, lo / b.ge skip,
+// else v = lo; then fcmp v, hi / b.le skip, else v = hi.
+// A NaN v (QuatToEuler of a quat with |2xz - 2yw| > 1) is
+// unordered, so neither branch is taken and v becomes lo
+// (then hi when lo > hi) instead of staying NaN.
 float ClampAxis(float v, float lo, float hi) {
-    if (v < lo)
+    if (!(v >= lo))
         v = lo;
-    if (v > hi)
+    if (!(v <= hi))
         v = hi;
     return v;
 }

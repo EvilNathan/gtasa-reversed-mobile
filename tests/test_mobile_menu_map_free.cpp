@@ -202,8 +202,6 @@ WFN(bool, StubScrollLeft, "_Z14ScrollLeftHeldv", (), { return false; })
 WFN(bool, StubScrollRight, "_Z15ScrollRightHeldv", (), { return false; })
 WEAK CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-WEAK CRGBA::~CRGBA() {}
-
 // ---- strong doubles ----
 extern "C" {
 int32 RwRenderStateSetStub(int32, void*) asm("_Z16RwRenderStateSet13RwRenderStatePv");

@@ -147,10 +147,17 @@ void RtAnimBlendKeyFrameApply(void* matrixPtr, void* keyFramePtr) {
     auto* keyFrame = static_cast<RpHAnimBlendInterpFrame*>(keyFramePtr);
     float x = keyFrame->q.x, y = keyFrame->q.y;
     float z = keyFrame->q.z, w = keyFrame->q.w;
-    if (static_cast<double>(x) < -1.01 || static_cast<double>(x) > 1.01 ||
-        static_cast<double>(y) < -1.01 || static_cast<double>(y) > 1.01 ||
-        static_cast<double>(z) < -1.01 || static_cast<double>(z) > 1.01 ||
-        static_cast<double>(w) < -1.01 || static_cast<double>(w) > 1.01) {
+    // !(in-range) form: the original's fcmp + b.lt takes the
+    // zeroing branch on unordered (NaN) components too
+    // (TERAMATI @0x46A1C8; device A/B round 1 NaN component).
+    if (!(static_cast<double>(x) >= -1.01 &&
+          static_cast<double>(x) <= 1.01 &&
+          static_cast<double>(y) >= -1.01 &&
+          static_cast<double>(y) <= 1.01 &&
+          static_cast<double>(z) >= -1.01 &&
+          static_cast<double>(z) <= 1.01 &&
+          static_cast<double>(w) >= -1.01 &&
+          static_cast<double>(w) <= 1.01)) {
         x = y = z = w = 0.0f;
         keyFrame->q = RtQuat{};
     }

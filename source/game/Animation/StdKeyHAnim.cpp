@@ -40,13 +40,14 @@ RwStream* RwStreamWriteInt32(RwStream* stream, const int32* data,
 
 namespace {
 
-// Original multiply convention (see header): cross term flipped,
-// w = dot(xyz) - a.w*b.w.
+// Hamilton product, same convention as CQuaternion::Multiply
+// (TERAMATI Add @0x256FB8 fnmsub chain; device A/B round 1:
+// identity Add gave w=+4 original vs -4 here before this fix).
 RtQuat QuatMul(const RtQuat& a, const RtQuat& b) {
-    return {a.z * b.y - a.y * b.z + a.w * b.x + a.x * b.w,
-            a.x * b.z - a.z * b.x + a.w * b.y + a.y * b.w,
-            a.y * b.x - a.x * b.y + a.w * b.z + a.z * b.w,
-            a.x * b.x + a.y * b.y + a.z * b.z - a.w * b.w};
+    return {a.y * b.z - a.z * b.y + a.w * b.x + a.x * b.w,
+            a.z * b.x - a.x * b.z + a.w * b.y + a.y * b.w,
+            a.x * b.y - a.y * b.x + a.w * b.z + a.z * b.w,
+            a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
 }
 
 // Shared Blend/Interpolate body: translation lerp + quat slerp.

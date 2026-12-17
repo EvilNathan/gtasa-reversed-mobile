@@ -39,8 +39,9 @@
 // Quirks preserved (TERAMATI): RwMatrixRotate returns the
 // matrix even when the inner combine fails and returns null;
 // identity init (Create, Scale/Translate REPLACE) leaves
-// pad1/pad2/pad3 untouched (Create) or pad2/pad3 (Scale /
-// Translate REPLACE, which zero pad1); Scale REPLACE nets
+// pad1/pad2/pad3 untouched (Create and Scale/Translate
+// REPLACE alike; device A/B 2026-12-17 disproved an earlier
+// pad1-zeroing transcription); Scale REPLACE nets
 // flags &= ~0x20003 while Translate REPLACE nets
 // flags = (flags | 0x3) & ~0x20000; the combine paths of
 // RotateOneMinusCosineSine / Transform copy the uninitialised

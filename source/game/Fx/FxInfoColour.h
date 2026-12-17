@@ -36,7 +36,7 @@
 //   m_interpInfo.Load(file).
 // - GetValue picks the interp time from m_timeModeParticle, NOT
 //   from the `flag` argument (flag and `c` are never used):
-//   m_timeModeParticle == 0 -> time = b; otherwise time = a / d
+//   m_timeModeParticle == 0 -> time = a / d; otherwise time = b
 //   (the division is computed unconditionally before the select,
 //   so a == d == 0 still produces a NaN that is then discarded
 //   in the == 0 branch). Parameter meanings beyond that are

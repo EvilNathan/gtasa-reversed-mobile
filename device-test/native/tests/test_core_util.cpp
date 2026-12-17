@@ -421,8 +421,25 @@ DT_TEST(core, util_clock_state,
         oCheat[0x40] = rCheat[0x40] = (cheatMask & 4) ? 1 : 0;
     };
     auto compareSnap = [&](const char* what) {
+        // Clock state is all integers: compare exactly.
+        // expectMem's float-lane tolerance masked real
+        // day/hour differences inside one lane (435 near
+        // misses in the 2026-12-17 run hid the Normalise
+        // hours >= 48 divergence behind 10 counted fails).
         ClockState so = snapClock(po), sr = snapClock(pr);
-        c.expectMem(&so, &sr, sizeof so, what);
+        if (std::memcmp(&so, &sr, sizeof so) != 0) {
+            const auto* x = reinterpret_cast<const unsigned char*>(&so);
+            const auto* y = reinterpret_cast<const unsigned char*>(&sr);
+            size_t i = 0;
+            while (i < sizeof so && x[i] == y[i]) ++i;
+            char buf[512];
+            std::snprintf(buf, sizeof buf,
+                          "%s (first diff @%zu: orig=%02x rev=%02x)",
+                          what, i, x[i], y[i]);
+            c.check(false, buf);
+        } else {
+            c.check(true, what);
+        }
     };
     auto runVoid = [&](const ClockState& s, uint32_t timerMs, int cheatMask,
                        ClockVoidFn fo, ClockVoidFn fr, const char* what) {

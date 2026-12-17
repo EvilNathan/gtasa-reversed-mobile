@@ -19,7 +19,12 @@
 //
 // Safety: CMatrix dtor/Attach/Detach are only exercised with
 // m_owner==0 or m_pRwMat==nullptr, so RwMatrixDestroy never runs on a
-// stack buffer. The RwMatrixUpdate-calling functions get their own
+// stack buffer. (Round 1 crashed matrix_rw_attach: Detach DOES destroy
+// an owned matrix — TERAMATI 0x5375F0 — and the adapter detached the
+// stack Rw it had just attached with owner=1. The owner flag is now
+// cleared before Detach; the destroy path itself is untestable here
+// without a real RwMatrixCreate allocation.) The
+// RwMatrixUpdate-calling functions get their own
 // case (matrix_rw_push) so a hypothetical RW-global crash there cannot
 // take the pure-copy cases down with it.
 #include "../framework.h"
@@ -350,7 +355,11 @@ DT_TEST(maths, matrix_rw_attach,
         for (int k : kBasis) { rwA.f[k] = c.frand(); rwB.f[k] = rwA.f[k]; }
         oUpdate(&a); rUpdate(&b);
         expectMatMaskRw(c, a, b, "Update pull");
-        oDetach(&a); rDetach(&b);  // owner flag left set in original
+        // Detach destroys an owned RwMatrix (both sides): the stack
+        // buffers must not be owned at this point. Owner-store was
+        // already compared above via expectMatMaskRw.
+        a.owner = b.owner = 0;
+        oDetach(&a); rDetach(&b);
         c.check(a.rw == nullptr && b.rw == nullptr, "Detach nulls ptr");
         c.expectMem(&a, &b, sizeof(Mat), "Detach");
 

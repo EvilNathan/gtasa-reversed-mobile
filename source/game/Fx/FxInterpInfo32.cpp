@@ -48,7 +48,10 @@ void FxInterpInfo32_c::GetVal(float* values, float time) {
     if (m_numKeys > 1) {
         for (int32 key = 1; key < m_numKeys; ++key) {
             const float keyTime = m_times[key] * kTimeScale;
-            if (time < keyTime) {
+            // fcmp + b.lt in the original: NaN time enters
+            // interpolation (values become NaN), so the test
+            // is !(time >= keyTime), not time < keyTime.
+            if (!(time >= keyTime)) {
                 const float prevTime = m_times[key - 1] * kTimeScale;
                 const float ratio =
                     (time - prevTime) / (keyTime - prevTime);

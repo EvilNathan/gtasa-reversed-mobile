@@ -78,11 +78,8 @@ static RawMobileMenuStack& Menu() {
     extern "C" WEAK ret name args asm(sym);                                \
     extern "C" WEAK ret name args
 
-WEAK CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 WEAK CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-WEAK CRGBA::~CRGBA() {}
-
 WEAK MenuScreen::MenuScreen(bool hasBack_)
     : arrowTex(nullptr), opacity(0.0f), hasBack(hasBack_) {}
 WEAK MenuScreen::~MenuScreen() {}

@@ -110,16 +110,16 @@ int main() {
         CHECK(IsIdentity3x3(m) && m.tx == 1 && m.ty == 2 && m.tz == 3);
     }
 
-    // Rotate(x,y,z) on identity equals the coefficient matrix;
-    // spot-check against SetRotate entries with the sign flips
-    // transcribed from the disassembly.
+    // Rotate(x,y,z) on identity equals SetRotate(x,y,z) exactly
+    // (coefficient rows are the SetRotate basis; device A/B
+    // 2026-12-17).
     {
         CMatrix r, s;
         r.SetUnity();
         r.Rotate(0.3f, -0.2f, 0.5f);
         s.SetRotate(0.3f, -0.2f, 0.5f);
-        CHECK(Near(r.xx, s.xx) && Near(r.yx, s.yx) && Near(r.zx, -s.zx));
-        CHECK(Near(r.xy, -s.xy) && Near(r.yy, s.yy) && Near(r.zy, -s.zy));
+        CHECK(Near(r.xx, s.xx) && Near(r.yx, s.yx) && Near(r.zx, s.zx));
+        CHECK(Near(r.xy, s.xy) && Near(r.yy, s.yy) && Near(r.zy, s.zy));
         CHECK(Near(r.xz, s.xz) && Near(r.yz, s.yz) && Near(r.zz, s.zz));
     }
 
@@ -267,13 +267,13 @@ int main() {
         CHECK(m.tx == 1 && m.tz == 3);
     }
 
-    // Reorthogonalise quirk: identity maps to zz=-1 (at :=
-    // cross(up, right) flips the at column), right/up unchanged.
+    // Reorthogonalise: identity is preserved (at :=
+    // normalize(cross(right, up)); device A/B 2026-12-17).
     {
         CMatrix m;
         m.SetUnity();
         m.Reorthogonalise();
-        CHECK(Near(m.xx, 1) && Near(m.yy, 1) && Near(m.zz, -1));
+        CHECK(Near(m.xx, 1) && Near(m.yy, 1) && Near(m.zz, 1));
     }
 
     // ForceUpVector: argument becomes at column, basis rebuilt
@@ -283,9 +283,9 @@ int main() {
         m.SetUnity();
         m.ForceUpVector(CVector(0, 0, 2));
         CHECK(m.xz == 0 && m.yz == 0 && m.zz == 2);
-        // right = cross((0,0,2), up=(0,1,0)) = (-2,0,0)
-        CHECK(Near(m.xx, -2) && Near(m.yx, 0) && Near(m.zx, 0));
-        // up = cross(right, at) = (0,4,0)
+        // right = cross(up=(0,1,0), (0,0,2)) = (2,0,0)
+        CHECK(Near(m.xx, 2) && Near(m.yx, 0) && Near(m.zx, 0));
+        // up = cross(at, right) = (0,4,0)
         CHECK(Near(m.xy, 0) && Near(m.yy, 4) && Near(m.zy, 0));
     }
 

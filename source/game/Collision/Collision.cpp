@@ -109,21 +109,41 @@ CVector ClosestPointOnTriangle(const CVector& p, const CVector& a,
     return Add(a, Add(Scale(ab, vb * denom), Scale(ac, vc * denom)));
 }
 
-// 2D orientation sign test used by the line/triangle functions:
-// the original projects onto the plane's principal axis and
-// requires the three edge crosses to be >= 0, <= 0, >= 0
-// (TERAMATI). Barycentric coordinates of the projected point are
-// equivalent for valid principal axes (INFERENSI for edge ties).
-bool PointInTriangle2D(const CVector& p, const CVector& a,
-                       const CVector& b, const CVector& c) {
-    CVector v0 = Sub(b, a), v1 = Sub(c, a), v2 = Sub(p, a);
-    float d00 = Dot(v0, v0), d01 = Dot(v0, v1), d11 = Dot(v1, v1);
-    float d20 = Dot(v2, v0), d21 = Dot(v2, v1);
-    float denom = d00 * d11 - d01 * d01;
-    if (denom == 0.0f) return false;
-    float v = (d11 * d20 - d01 * d21) / denom;
-    float w = (d00 * d21 - d01 * d20) / denom;
-    return v >= 0.0f && w >= 0.0f && v + w <= 1.0f;
+// The ProcessLine* functions zero only dataA surface+piece with a
+// 16-bit store; the lighting byte keeps its previous value
+// (TERAMATI strh wzr,[colPoint,#0x20] in ProcessLineSphere/Box/
+// Triangle/VerticalLineTriangle). Writing all three bytes was the
+// bulk of the round-1 line_sphere/line_triangle A/B failures: the
+// sentinel lighting byte is visible whenever dataB's surface byte
+// makes the containing float lane large.
+void ClearDataA(CColPoint& colPoint) {
+    colPoint.m_dataA.m_nSurfaceType = 0;
+    colPoint.m_dataA.m_nPieceType = 0;
+}
+
+// Principal-axis projection crosses used by the line/triangle
+// functions (TERAMATI switch on plane axis 0..5 in
+// Test/ProcessLineTriangle, ProcessVerticalLineTriangle and
+// IsStoredPolyStillValidVerticalLine): axis pairs (y,z), (z,x),
+// (x,y); odd axes swap the b/c roles. Inside is cross[0] >= 0,
+// cross[1] <= 0, cross[2] >= 0; callers apply the exact branch
+// senses of their original (they differ only for NaN crosses).
+// This replaces a barycentric test, which disagrees with the
+// original for off-plane/degenerate projections.
+void TriangleAxisCrosses(const CVector& p, const CVector& a,
+                         const CVector& b, const CVector& c, int axis,
+                         float cross[3]) {
+    const int u = (axis / 2 + 1) % 3;
+    const int v = (axis / 2 + 2) % 3;
+    const CVector& bb = (axis & 1) ? c : b;
+    const CVector& cc = (axis & 1) ? b : c;
+    const float pu = Comp(p, u), pv = Comp(p, v);
+    const float au = Comp(a, u), av = Comp(a, v);
+    const float bu = Comp(bb, u), bv = Comp(bb, v);
+    const float cu = Comp(cc, u), cv = Comp(cc, v);
+    cross[0] = std::fma(pv - av, cu - au, -((pu - au) * (cv - av)));
+    cross[1] = std::fma(pv - av, bu - au, -((pu - au) * (bv - av)));
+    cross[2] = std::fma(pv - cv, bu - cu, -((pu - cu) * (bv - cv)));
 }
 
 }  // namespace
@@ -343,10 +363,26 @@ bool CCollision::ProcessSphereBox(const CColSphere& sphere,
     return true;
 }
 
-// 0x39CD88. Non-static, this ignored (TERAMATI).
+// 0x39CD88. Non-static, this ignored (TERAMATI). Barycentric
+// products without division: denom*v >= 0, denom*w >= 0,
+// denom*(v+w) <= denom, with y,x,z fmadd dot grouping. A
+// degenerate triangle (all products 0) therefore returns true,
+// unlike a divided barycentric test (device round 1).
 bool CCollision::PointInTriangle(const CVector& point,
                                  const CVector* vertices) {
-    return PointInTriangle2D(point, vertices[0], vertices[1], vertices[2]);
+    const CVector& a = vertices[0];
+    const CVector e1 = Sub(vertices[1], a);
+    const CVector e2 = Sub(vertices[2], a);
+    const CVector ap = Sub(point, a);
+    auto dot = [](const CVector& x, const CVector& y) {
+        return std::fma(x.z, y.z, std::fma(x.x, y.x, x.y * y.y));
+    };
+    const float d00 = dot(e1, e1), d01 = dot(e1, e2), d11 = dot(e2, e2);
+    const float d20 = dot(ap, e1), d21 = dot(ap, e2);
+    const float s5 = std::fma(d11, d20, -(d01 * d21));
+    const float s1 = std::fma(d00, d21, -(d01 * d20));
+    const float denom = std::fma(d00, d11, -(d01 * d01));
+    return s5 >= 0.0f && s1 >= 0.0f && s5 + s1 <= denom;
 }
 
 // 0x39CE4C. The plane argument is not used; the normal is
@@ -388,7 +424,11 @@ bool CCollision::ProcessSphereTriangle(const CColSphere& sphere,
     colPoint.m_vecPosition = closest;
     colPoint.m_vecNormal = normal;
     colPoint.m_dataA = sphere.m_data;
-    SetTriDataB(colPoint, triangle);
+    // Unlike the line/triangle functions, the original does not
+    // write dataB lighting here (TERAMATI: surface + piece=0 only);
+    // the previous byte survives.
+    colPoint.m_dataB.m_nSurfaceType = triangle.m_nSurfaceType;
+    colPoint.m_dataB.m_nPieceType = 0;
     colPoint.m_fDepth = sphere.m_fRadius - dist;
     distSq = dist * dist;
     return true;
@@ -465,14 +505,14 @@ bool CCollision::ProcessLineSphere(const CColLine& line,
     float b = Dot(dir, toCentre);
     float c = LenSqr(toCentre) - sphere.m_fRadius * sphere.m_fRadius;
     float disc = b * b - a * c;
-    if (disc < 0.0f) return false;
+    if (!(disc >= 0.0f)) return false; // b.ge: NaN disc is a miss
     float t = (b - std::sqrt(disc)) / a;
     if (t > 1.0f || t < 0.0f || t >= dist) return false;
     colPoint.m_vecPosition = Add(line.m_vecStart, Scale(dir, t));
     CVector normal = Sub(colPoint.m_vecPosition, sphere.m_vecCentre);
     normal.Normalise();
     colPoint.m_vecNormal = normal;
-    colPoint.m_dataA = ColData{0, 0, 0};
+    ClearDataA(colPoint);
     colPoint.m_dataB = sphere.m_data;
     dist = t;
     ms_iProcessLineNumCrossings += 2;
@@ -560,7 +600,7 @@ bool CCollision::ProcessLineBox(const CColLine& line, const CColBox& box,
         if (!insideInclusive(line.m_vecEnd))
             ms_iProcessLineNumCrossings += 1;
         CalculateColPointInsideBox(box, line.m_vecStart, colPoint);
-        colPoint.m_dataA = ColData{0, 0, 0};
+        ClearDataA(colPoint);
         colPoint.m_dataB = box.m_data;
         dist = 0.0f;
         return true;
@@ -595,7 +635,7 @@ bool CCollision::ProcessLineBox(const CColLine& line, const CColBox& box,
     if (bestT >= dist) return false;
     colPoint.m_vecPosition = bestPos;
     colPoint.m_vecNormal = bestNormal;
-    colPoint.m_dataA = ColData{0, 0, 0};
+    ClearDataA(colPoint);
     colPoint.m_dataB = box.m_data;
     dist = bestT;
     ms_iProcessLineNumCrossings += insideInclusive(line.m_vecEnd) ? 1 : 2;
@@ -623,19 +663,26 @@ bool CCollision::Test2DLineAgainst2DLine(float x1, float y1, float x2,
 }
 
 // 0x39E320 (free function). The disc path returns false even on
-// success and uses dx*dx - dy*dy + radius^2 (TERAMATI quirks).
+// success (TERAMATI quirk). Value is pos.z + sqrt(radius^2 - dy^2
+// - dx^2) (fnmsub/fmsub at 0x39E3DC; an earlier reading had the
+// signs flipped, which the device A/B caught: sqrt(26) vs the
+// original sqrt(24) for dx=1, dy=0, radius=5). Gate branch senses
+// are the original's: NaN dot/thickness enters the disc path,
+// NaN depth falls through to false.
 bool ProcessDiscCollision(CColPoint& pointA, const CMatrix& matrix,
                           const CColDisk& disk, CColPoint& pointB,
                           bool& found, float& dist, CColPoint& pointC) {
     CVector pos = matrix * pointA.m_vecPosition;
     CVector normal = Multiply3x3(matrix, pointA.m_vecNormal);
-    if (std::fabs(Dot(normal, disk.m_vecThickness)) < 0.77f &&
-        std::fabs(Dot(Sub(pos, disk.m_vecCentre), disk.m_vecThickness)) <
-            disk.m_fThickness) {
+    if (!(std::fabs(Dot(normal, disk.m_vecThickness)) >= 0.77f) &&
+        !(std::fabs(Dot(Sub(pos, disk.m_vecCentre), disk.m_vecThickness)) >=
+          disk.m_fThickness)) {
         float dx = pos.x - disk.m_vecCentre.x;
         float dy = pos.y - disk.m_vecCentre.y;
-        float value = pos.z + std::sqrt(dx * dx - dy * dy +
-                                        disk.m_fRadius * disk.m_fRadius);
+        float value = pos.z + std::sqrt(std::fma(
+                          -dx, dx,
+                          std::fma(disk.m_fRadius, disk.m_fRadius,
+                                   -(dy * dy))));
         if (value < dist) return false;
         found = true;
         dist = value;
@@ -644,7 +691,7 @@ bool ProcessDiscCollision(CColPoint& pointA, const CMatrix& matrix,
         return false;
     }
     if (disk.m_data.m_nPieceType > 0x10) return false;
-    if (pointA.m_fDepth <= pointB.m_fDepth) return false;
+    if (!(pointA.m_fDepth > pointB.m_fDepth)) return false;
     pointB = pointA;
     pointB.m_fDepth = pointA.m_fDepth;
     pointB.m_dataB.m_nSurfaceType = 0x3C;
@@ -652,19 +699,34 @@ bool ProcessDiscCollision(CColPoint& pointA, const CMatrix& matrix,
 }
 
 namespace {
-// Shared line/triangle plane crossing. Returns t or -1.
-float LineTriangleT(const CColLine& line, const CColTrianglePlane& plane,
-                    CVector& hit) {
-    float startDist = Dot(line.m_vecStart, plane.m_compressedNormal) -
-                      plane.m_compressedNormalOffset;
-    float endDist = Dot(line.m_vecEnd, plane.m_compressedNormal) -
-                    plane.m_compressedNormalOffset;
-    if (startDist * endDist > 0.0f) return -1.0f;
-    CVector dir = Sub(line.m_vecEnd, line.m_vecStart);
-    float denom = Dot(dir, plane.m_compressedNormal);
-    float t = -startDist / denom;
-    hit = Add(line.m_vecStart, Scale(dir, t));
-    return t;
+// Shared line/triangle plane crossing (TERAMATI grouping):
+// start/end signed distances gate on their product, then
+// t = (offset - dot(start, n)) / dot(dir, n) with the numerator
+// accumulated as ((offset - nx*sx) - ny*sy) - nz*sz. The vertical
+// variant divides by nz*dir.z only (see below).
+bool LineTriangleT(const CColLine& line, const CColTrianglePlane& plane,
+                   bool vertical, float& t, CVector& hit) {
+    const CVector& n = plane.m_compressedNormal;
+    const CVector& s = line.m_vecStart;
+    const CVector& e = line.m_vecEnd;
+    const float startDist =
+        (n.x * s.x + n.y * s.y) + n.z * s.z -
+        plane.m_compressedNormalOffset;
+    const float endDist =
+        std::fma(n.z, e.z, std::fma(n.x, e.x, n.y * e.y)) -
+        plane.m_compressedNormalOffset;
+    if (startDist * endDist > 0.0f) return false;
+    const CVector dir = Sub(e, s);
+    const float numerator =
+        ((plane.m_compressedNormalOffset - n.x * s.x) - n.y * s.y) -
+        n.z * s.z;
+    const float denom =
+        vertical ? n.z * dir.z
+                 : std::fma(n.z, dir.z, std::fma(n.x, dir.x, n.y * dir.y));
+    t = numerator / denom;
+    hit = CVector(std::fma(dir.x, t, s.x), std::fma(dir.y, t, s.y),
+                  std::fma(dir.z, t, s.z));
+    return true;
 }
 }  // namespace
 
@@ -673,30 +735,39 @@ bool CCollision::TestLineTriangle(const CColLine& line,
                                   const CVector* vertices,
                                   const CColTriangle& triangle,
                                   const CColTrianglePlane& plane) {
+    float t;
     CVector hit;
-    if (LineTriangleT(line, plane, hit) < 0.0f) return false;
-    return PointInTriangle2D(hit, vertices[triangle.m_nIndex1],
-                             vertices[triangle.m_nIndex2],
-                             vertices[triangle.m_nIndex3]);
+    if (!LineTriangleT(line, plane, false, t, hit)) return false;
+    float cross[3];
+    TriangleAxisCrosses(hit, vertices[triangle.m_nIndex1],
+                        vertices[triangle.m_nIndex2],
+                        vertices[triangle.m_nIndex3],
+                        plane.m_nPrincipalAxis, cross);
+    return cross[0] >= 0.0f && cross[1] <= 0.0f && cross[2] >= 0.0f;
 }
 
-// 0x39E6BC. Depth is not written (TERAMATI).
+// 0x39E6BC. Depth is not written (TERAMATI). No t < 0 check in the
+// original; the dist gate runs after the crosses.
 bool CCollision::ProcessLineTriangle(const CColLine& line,
                                      const CVector* vertices,
                                      const CColTriangle& triangle,
                                      const CColTrianglePlane& plane,
                                      CColPoint& colPoint, float& dist,
                                      CStoredCollPoly* storedPoly) {
+    float t;
     CVector hit;
-    float t = LineTriangleT(line, plane, hit);
-    if (t < 0.0f || t >= dist) return false;
-    if (!PointInTriangle2D(hit, vertices[triangle.m_nIndex1],
-                           vertices[triangle.m_nIndex2],
-                           vertices[triangle.m_nIndex3]))
+    if (!LineTriangleT(line, plane, false, t, hit)) return false;
+    float cross[3];
+    TriangleAxisCrosses(hit, vertices[triangle.m_nIndex1],
+                        vertices[triangle.m_nIndex2],
+                        vertices[triangle.m_nIndex3],
+                        plane.m_nPrincipalAxis, cross);
+    if (!(cross[0] >= 0.0f) || cross[1] > 0.0f || cross[2] < 0.0f)
         return false;
+    if (t >= dist) return false;
     colPoint.m_vecPosition = hit;
     colPoint.m_vecNormal = plane.m_compressedNormal;
-    colPoint.m_dataA = ColData{0, 0, 0};
+    ClearDataA(colPoint);
     SetTriDataB(colPoint, triangle);
     StorePoly(storedPoly, vertices, triangle);
     dist = t;
@@ -784,7 +855,9 @@ bool CCollision::ProcessLineOfSight(const CColLine& line,
     return true;
 }
 
-// 0x39EF6C.
+// 0x39EF6C. Start x/y must lie in the triangle's x/y bounds
+// (inclusive); t divides by nz*dir.z only, even for non-vertical
+// lines (TERAMATI), while hit still uses the full direction.
 bool CCollision::ProcessVerticalLineTriangle(
     const CColLine& line, const CVector* vertices,
     const CColTriangle& triangle, const CColTrianglePlane& plane,
@@ -798,13 +871,17 @@ bool CCollision::ProcessVerticalLineTriangle(
     float maxY = a.y > b.y ? (a.y > c.y ? a.y : c.y) : (b.y > c.y ? b.y : c.y);
     if (line.m_vecStart.x < minX || line.m_vecStart.x > maxX) return false;
     if (line.m_vecStart.y < minY || line.m_vecStart.y > maxY) return false;
+    float t;
     CVector hit;
-    float t = LineTriangleT(line, plane, hit);
-    if (t < 0.0f || t >= dist) return false;
-    if (!PointInTriangle2D(hit, a, b, c)) return false;
+    if (!LineTriangleT(line, plane, true, t, hit)) return false;
+    float cross[3];
+    TriangleAxisCrosses(hit, a, b, c, plane.m_nPrincipalAxis, cross);
+    if (cross[0] < 0.0f || cross[1] > 0.0f || cross[2] < 0.0f)
+        return false;
+    if (t >= dist) return false;
     colPoint.m_vecPosition = hit;
     colPoint.m_vecNormal = plane.m_compressedNormal;
-    colPoint.m_dataA = ColData{0, 0, 0};
+    ClearDataA(colPoint);
     SetTriDataB(colPoint, triangle);
     StorePoly(storedPoly, vertices, triangle);
     dist = t;
@@ -869,27 +946,50 @@ bool CCollision::ProcessVerticalLine(const CColLine& line,
     return true;
 }
 
-// 0x39F5C0. On success only colPoint.m_vecPosition is written;
-// on failure after the flag check the flag is cleared (TERAMATI).
+// 0x39F5C0. The float argument is the absolute end z of the
+// vertical line, not a length (TERAMATI: endDist uses
+// point.x*nx + point.y*ny + endZ*nz, hit z interpolates towards
+// endZ; the CarCtrl caller passes centreZ - range). On success
+// only colPoint.m_vecPosition is written; on failure after the
+// flag check the flag is cleared.
 bool CCollision::IsStoredPolyStillValidVerticalLine(
-    const CVector& point, float length, CColPoint& colPoint,
+    const CVector& point, float endZ, CColPoint& colPoint,
     CStoredCollPoly* storedPoly) {
     if (!storedPoly->bValidPolyStored) return false;
     CVector normal = CrossProduct(Sub(storedPoly->V3, storedPoly->V1),
                                   Sub(storedPoly->V2, storedPoly->V1));
     normal.Normalise();
-    float offset = Dot(storedPoly->V1, normal);
-    float startDist = Dot(point, normal) - offset;
-    CVector end(point.x, point.y, point.z + length);
-    float endDist = Dot(end, normal) - offset;
+    const float offset = std::fma(
+        normal.z, storedPoly->V1.z,
+        std::fma(normal.x, storedPoly->V1.x,
+                 normal.y * storedPoly->V1.y));
+    const float xyDot = point.x * normal.x + point.y * normal.y;
+    const float startDist = xyDot + point.z * normal.z - offset;
+    const float endDist =
+        std::fma(normal.z, endZ, xyDot) - offset;
     if (startDist * endDist > 0.0f) {
         storedPoly->bValidPolyStored = false;
         return false;
     }
-    float t = -startDist / (normal.z * length);
-    CVector hit(point.x, point.y, point.z + t * length);
-    if (!PointInTriangle2D(hit, storedPoly->V1, storedPoly->V2,
-                           storedPoly->V3)) {
+    const float numerator =
+        ((offset - point.x * normal.x) - point.y * normal.y) -
+        point.z * normal.z;
+    const float t = numerator / ((endZ - point.z) * normal.z);
+    const CVector hit(point.x, point.y,
+                      std::fma(endZ - point.z, t, point.z));
+    // Principal axis of the normal, ties to the later axis.
+    int axis;
+    if (std::fabs(normal.x) > std::fabs(normal.y) &&
+        std::fabs(normal.x) > std::fabs(normal.z))
+        axis = normal.x <= 0.0f ? 1 : 0;
+    else if (std::fabs(normal.y) > std::fabs(normal.z))
+        axis = normal.y > 0.0f ? 2 : 3;
+    else
+        axis = normal.z > 0.0f ? 4 : 5;
+    float cross[3];
+    TriangleAxisCrosses(hit, storedPoly->V1, storedPoly->V2,
+                        storedPoly->V3, axis, cross);
+    if (cross[0] < 0.0f || cross[1] > 0.0f || !(cross[2] >= 0.0f)) {
         storedPoly->bValidPolyStored = false;
         return false;
     }
@@ -1807,13 +1907,16 @@ bool CCollision::SphereCastVsBBox(CColSphere* sphereA, CColSphere* sphereB,
     return TestLineBox_DW(line, expanded);
 }
 
-// 0x3A2E40. Strict < on the endpoint tests (TERAMATI).
+// 0x3A2E40. Strict < on the endpoint tests (TERAMATI); the B
+// endpoint uses sphereB's own radius, the swept line test grows
+// the target by sphereA's radius only.
 bool CCollision::SphereCastVsSphere(CColSphere* sphereA, CColSphere* sphereB,
                                     CColSphere* sphere) {
     float r = sphereA->m_fRadius + sphere->m_fRadius;
     if (LenSqr(Sub(sphereA->m_vecCentre, sphere->m_vecCentre)) < r * r)
         return true;
-    if (LenSqr(Sub(sphereB->m_vecCentre, sphere->m_vecCentre)) < r * r)
+    float rB = sphereB->m_fRadius + sphere->m_fRadius;
+    if (LenSqr(Sub(sphereB->m_vecCentre, sphere->m_vecCentre)) < rB * rB)
         return true;
     CColSphere grown = *sphere;
     grown.m_fRadius = r;
@@ -1901,50 +2004,85 @@ void CCollision::ClosestPointOnPoly(CColTriangle* triangle,
     Closest3(closest, point);
 }
 
-// 0x3A35A4 (free helper). Segment A is startA->endA; segment B
-// is startB + t*dirB with dirBSqr = |dirB|^2 passed in
-// (TERAMATI from the SphereCastVersusVsPoly call site).
-float ClosestSquaredDistanceBetweenFiniteLines(CVector* startA,
-                                               CVector* endA, CVector* startB,
-                                               CVector* dirB, float dirBSqr) {
-    CVector d1 = Sub(*endA, *startA);
-    CVector r = Sub(*startA, *startB);
-    float a = LenSqr(d1);
-    float f = Dot(*dirB, r);
-    float s, t;
-    if (a <= 1e-6f && dirBSqr <= 1e-6f) {
-        return LenSqr(r);
-    }
-    if (a <= 1e-6f) {
-        s = 0.0f;
-        t = f / dirBSqr;
-        t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+// 0x3A35A4 (free helper). Parameter order is (startB, startA,
+// endA, dirB, dirBSqr): segment B is startB + s*dirB with
+// dirBSqr = |dirB|^2 passed in, segment A is startA->endA
+// (TERAMATI from the SphereCastVersusVsPoly call site, which
+// passes sphere centre, tri vertex i, tri vertex i+1, move).
+// Ericson closest-segment with numerator/denominator clamping
+// and a 1e-5 epsilon on denom and on the final numerators;
+// transcribed branch for branch, including the inconsistent-
+// dirBSqr behaviour the A/B adapter probes.
+float ClosestSquaredDistanceBetweenFiniteLines(CVector* startB,
+                                               CVector* startA,
+                                               CVector* endA,
+                                               CVector* dirB,
+                                               float dirBSqr) {
+    const CVector d1 = Sub(*endA, *startA);
+    const CVector r = Sub(*startB, *startA);
+    auto dot = [](const CVector& x, const CVector& y) {
+        return std::fma(x.z, y.z, std::fma(x.x, y.x, x.y * y.y));
+    };
+    const float a = dot(d1, d1);        // |segment A|^2
+    const float b = dot(d1, *dirB);
+    const float f = dot(r, *dirB);
+    const float c = dot(d1, r);
+    const float denom = std::fma(a, dirBSqr, -(b * b));
+    float sNum = 0.0f, sDen = denom;
+    float tNum = c, tDen = a;
+    bool clampT0 = false;
+    if (denom < 1e-5f) {
+        sNum = 0.0f;
+        sDen = 1.0f;
+        clampT0 = tNum < 0.0f;
     } else {
-        float c = Dot(d1, r);
-        if (dirBSqr <= 1e-6f) {
-            t = 0.0f;
-            s = -c / a;
-            s = s < 0.0f ? 0.0f : s > 1.0f ? 1.0f : s;
+        sNum = std::fma(c, b, -(a * f));
+        if (sNum < 0.0f) {
+            sNum = 0.0f;
+            tNum = c;
+            clampT0 = tNum < 0.0f;
+        } else if (sNum <= denom) {
+            tNum = std::fma(c, dirBSqr, -(b * f));
+            tDen = denom;
+            clampT0 = tNum < 0.0f;
         } else {
-            float b = Dot(d1, *dirB);
-            float denom = a * dirBSqr - b * b;
-            s = denom > 0.0f ? (b * f - c * dirBSqr) / denom : 0.0f;
-            s = s < 0.0f ? 0.0f : s > 1.0f ? 1.0f : s;
-            t = (b * s + f) / dirBSqr;
-            if (t < 0.0f) {
-                t = 0.0f;
-                s = -c / a;
-                s = s < 0.0f ? 0.0f : s > 1.0f ? 1.0f : s;
-            } else if (t > 1.0f) {
-                t = 1.0f;
-                s = (b - c) / a;
-                s = s < 0.0f ? 0.0f : s > 1.0f ? 1.0f : s;
-            }
+            tNum = c + b;
+            sNum = denom;
+            clampT0 = tNum < 0.0f;
         }
     }
-    CVector closestA = Add(*startA, Scale(d1, s));
-    CVector closestB = Add(*startB, Scale(*dirB, t));
-    return LenSqr(Sub(closestA, closestB));
+    if (clampT0) {
+        tNum = 0.0f;
+        if (f <= 0.0f) {
+            if (-f > dirBSqr) {
+                sNum = sDen; // s = 1
+            } else {
+                sNum = -f;
+                sDen = dirBSqr;
+            }
+        } else {
+            sNum = 0.0f;
+        }
+    } else if (tNum > tDen) {
+        const float sCandidate = b - f;
+        tNum = tDen; // t = 1
+        if (sCandidate < 0.0f) {
+            sNum = 0.0f;
+        } else if (sCandidate > dirBSqr) {
+            sNum = sDen; // s = 1
+        } else {
+            sNum = sCandidate;
+            sDen = dirBSqr;
+        }
+    }
+    const float s = std::fabs(sNum) < 1e-5f ? 0.0f : sNum / sDen;
+    const float t = std::fabs(tNum) < 1e-5f ? 0.0f : tNum / tDen;
+    const CVector diff(
+        std::fma(-d1.x, t, std::fma(dirB->x, s, r.x)),
+        std::fma(-d1.y, t, std::fma(dirB->y, s, r.y)),
+        std::fma(-d1.z, t, std::fma(dirB->z, s, r.z)));
+    return std::fma(diff.z, diff.z,
+                    std::fma(diff.x, diff.x, diff.y * diff.y));
 }
 
 // 0x3A3724.
@@ -1979,8 +2117,8 @@ bool CCollision::SphereCastVersusVsPoly(CColSphere* sphereA,
     float radiusSqr = sphereA->m_fRadius * sphereA->m_fRadius;
     for (int i = 0; i < 3; ++i) {
         if (ClosestSquaredDistanceBetweenFiniteLines(
-                &triVerts[i], &triVerts[(i + 1) % 3],
-                &sphereA->m_vecCentre, &move, moveSqr) < radiusSqr)
+                &sphereA->m_vecCentre, &triVerts[i],
+                &triVerts[(i + 1) % 3], &move, moveSqr) < radiusSqr)
             return true;
     }
     return false;

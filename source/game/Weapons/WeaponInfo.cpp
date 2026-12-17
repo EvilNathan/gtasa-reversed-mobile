@@ -105,8 +105,10 @@ eWeaponType CWeaponInfo::FindWeaponType(const char* name) {
     return WEAPONTYPE_UNARMED;
 }
 
-// 0x5615BC. Quirk: "USE" returns 6 (FIRETYPE_LAST_FIRETYPE),
-// not 5, and an unknown name returns 0 (TERAMATI csinc).
+// 0x5615BC. "USE" returns 5 (FIRETYPE_USE); an unknown name
+// returns 1 (FIRETYPE_INSTANT_HIT), not 0: csinc w0, #5, wzr,
+// eq yields 5 on match and 0 + 1 otherwise (TERAMATI
+// 0x561640).
 eFireType CWeaponInfo::FindWeaponFireType(const char* name) {
     if (std::strcmp(name, "MELEE") == 0)
         return FIRETYPE_MELEE;
@@ -119,8 +121,8 @@ eFireType CWeaponInfo::FindWeaponFireType(const char* name) {
     if (std::strcmp(name, "CAMERA") == 0)
         return FIRETYPE_CAMERA;
     if (std::strcmp(name, "USE") == 0)
-        return FIRETYPE_LAST_FIRETYPE;
-    return FIRETYPE_MELEE;
+        return FIRETYPE_USE;
+    return FIRETYPE_INSTANT_HIT;
 }
 
 // 0x709BA8.

@@ -101,8 +101,10 @@ float CAEAudioEnvironment::GetDopplerRelativeFrequency(
     }
     // Double math with the millisecond delta rounded through
     // float first (ucvtf + fcvt, TERAMATI). A NaN velocity
-    // fails the >= test and the < 0 test, so fminnm clamps it
-    // to 35 and the result is 340/375 (quirk).
+    // fails the fabs >= 340 test and the b.ge 0 test
+    // (unordered), so it takes the negative branch and
+    // fmaxnm(NaN, -35) = -35: result 340/305 (quirk,
+    // TERAMATI 0x46C2A0).
     const float velocity = static_cast<float>(
         static_cast<double>(distanceDelta) * 1000.0 /
         static_cast<double>(static_cast<float>(
@@ -111,9 +113,9 @@ float CAEAudioEnvironment::GetDopplerRelativeFrequency(
     if (std::fabs(velocity) >= 340.0f) {
         return 1.0f;
     }
-    const float clamped = velocity < 0.0f
-                              ? std::fmax(velocity, -35.0f)
-                              : std::fmin(velocity, 35.0f);
+    const float clamped = velocity >= 0.0f
+                              ? std::fmin(velocity, 35.0f)
+                              : std::fmax(velocity, -35.0f);
     return 340.0f / (clamped + 340.0f);
 }
 

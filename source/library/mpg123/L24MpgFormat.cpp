@@ -845,9 +845,9 @@ void convert_utf16bom(void *sb_, const unsigned char *src,
     std::size_t out_len = 0;
     for (std::size_t i = 0; i < usable; i += 2) {
         unsigned u = unit_at(i);
-        if (u >= 0xd800 && u <= 0xdbff) {
+        if ((u & 0xd800) == 0xd800) { // orig 0x2e9a74 quirk: also D800-DFFF/F800-FFFF
             bool ok = i + 3 < size &&
-                      (src[i + 2 + (little ? 1 : 0)] & 0xfc) == 0xdc;
+                      (src[i + 2 + (little ? 1 : 0)] & 0xdc) == 0xdc; // orig quirk: DC-DF and FC-FF
             if (!ok) {
                 if (verbose)
                     std::fprintf(stderr,
@@ -868,7 +868,7 @@ void convert_utf16bom(void *sb_, const unsigned char *src,
     for (std::size_t i = 0; i < usable; i += 2) {
         unsigned u = unit_at(i);
         unsigned cp = u;
-        if (u >= 0xd800 && u <= 0xdbff) {
+        if ((u & 0xd800) == 0xd800) { // orig 0x2e9a74 quirk: also D800-DFFF/F800-FFFF
             unsigned lo = unit_at(i + 2);
             cp = 0x10000 + ((u & 0x3ff) << 10) + (lo & 0x3ff);
             i += 2;

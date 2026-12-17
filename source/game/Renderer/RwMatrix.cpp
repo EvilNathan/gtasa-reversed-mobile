@@ -493,7 +493,8 @@ RwMatrixTag* RwMatrixScale(RwMatrixTag* matrix,
         matrix->up.y = scale->y;
         matrix->at.z = scale->z;
         matrix->flags |= 0x20003u;
-        matrix->pad1 = 0;
+        // pad1/pad2/pad3 untouched (TERAMATI: the stp at 0x0C/0x08
+        // writes flags+up.x / right.z+flags, never pad1 at 0x1C)
         break;
     case rwCOMBINEPRECONCAT:
         matrix->right.x *= scale->x;
@@ -536,7 +537,8 @@ RwMatrixTag* RwMatrixTranslate(RwMatrixTag* matrix,
         SetIdentity(matrix);
         matrix->pos = *translation;
         matrix->flags |= 0x20003u;
-        matrix->pad1 = 0;
+        // pad1/pad2/pad3 untouched (TERAMATI: the stp at 0x0C/0x08
+        // writes flags+up.x / right.z+flags, never pad1 at 0x1C)
         break;
     case rwCOMBINEPRECONCAT:
         matrix->pos.x += translation->y * matrix->up.x +

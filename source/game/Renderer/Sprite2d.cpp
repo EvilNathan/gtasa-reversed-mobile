@@ -291,16 +291,18 @@ void CSprite2d::SetVertices(RwOpenGLVertex* vertices,
                             CRGBA const& c4, float u1, float v1,
                             float u2, float v2, float u3, float v3,
                             float u4, float v4) {
-    // Colour mapping c3,c4,c2,c1 here (TERAMATI), UVs in
-    // argument order per vertex.
+    // Vertex order (left,bottom),(right,bottom),(right,top),
+    // (left,top) with colours c3,c4,c2,c1 and UVs
+    // (u1,v1),(u2,v2),(u4,v4),(u3,v3) (TERAMATI disasm
+    // 0x6ED28C + device A/B: vertices[2].s is u4, not u3).
     SetVertex(vertices[0], rect.left, rect.bottom, NearScreenZ, c3,
               u1, v1);
     SetVertex(vertices[1], rect.right, rect.bottom, NearScreenZ, c4,
               u2, v2);
-    SetVertex(vertices[2], rect.left, rect.top, NearScreenZ, c2, u3,
-              v3);
-    SetVertex(vertices[3], rect.right, rect.top, NearScreenZ, c1, u4,
+    SetVertex(vertices[2], rect.right, rect.top, NearScreenZ, c2, u4,
               v4);
+    SetVertex(vertices[3], rect.left, rect.top, NearScreenZ, c1, u3,
+              v3);
 }
 
 bool CSprite2d::IsVertexBufferFull() {

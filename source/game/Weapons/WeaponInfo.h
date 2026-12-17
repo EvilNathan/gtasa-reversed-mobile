@@ -128,8 +128,8 @@ public:
     // strcasecmp over ms_aWeaponNames[0..48]; not found -> 0
     // (WEAPONTYPE_UNARMED), TERAMATI 0x709C24.
     static eWeaponType FindWeaponType(const char* name);
-    // strcmp chain; "USE" returns 6 (FIRETYPE_LAST_FIRETYPE)
-    // and unknown names return 0 — quirk TERAMATI 0x5615BC.
+    // strcmp chain; "USE" returns 5 (FIRETYPE_USE) and
+    // unknown names return 1 (csinc) — TERAMATI 0x5615BC.
     static eFireType FindWeaponFireType(const char* name);
     // skill is read as an unsigned byte; skill > 3 returns
     // &aWeaponInfo[47] regardless of type, and the final index

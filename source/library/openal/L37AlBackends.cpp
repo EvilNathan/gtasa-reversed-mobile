@@ -78,14 +78,19 @@ void bs2bCoeffs(L37Bs2b* b, uint32_t level, double srate) {
 
 extern "C" void bs2b_cross_feed(L37Bs2b* b, float* sample) {
     double inL = sample[0], inR = sample[1];
-    b->lo[0] = b->a0 * inL + b->b1 * b->lo[0];
-    b->lo[1] = b->a0 * inR + b->b1 * b->lo[1];
-    b->hi[0] = b->b2 * b->last[0] + b->a1 * inL + b->b0 * b->hi[0];
-    b->hi[1] = b->b2 * b->last[1] + b->a1 * inR + b->b0 * b->hi[1];
+    // FMA order + cross-channel lo TERAMATI 0x3135dc:
+    // lo = fmadd(a0,in,b1*lo), hi = fmadd(b0,hi,fmadd(a1,in,b2*last)),
+    // outL = hi[0]+lo[1], outR = hi[1]+lo[0].
+    b->lo[0] = std::fma(b->a0, inL, b->b1 * b->lo[0]);
+    b->lo[1] = std::fma(b->a0, inR, b->b1 * b->lo[1]);
+    b->hi[0] = std::fma(b->b0, b->hi[0],
+                        std::fma(b->a1, inL, b->b2 * b->last[0]));
+    b->hi[1] = std::fma(b->b0, b->hi[1],
+                        std::fma(b->a1, inR, b->b2 * b->last[1]));
     b->last[0] = inL;
     b->last[1] = inR;
-    sample[0] = static_cast<float>(b->hi[0] + b->lo[0]) * b->gain;
-    sample[1] = static_cast<float>(b->hi[1] + b->lo[1]) * b->gain;
+    sample[0] = static_cast<float>(b->hi[0] + b->lo[1]) * b->gain;
+    sample[1] = static_cast<float>(b->hi[1] + b->lo[0]) * b->gain;
 }
 extern "C" void bs2b_set_level(L37Bs2b* b, uint32_t level) {
     if (static_cast<uint32_t>(b->level) == level) return;
@@ -408,8 +413,11 @@ extern "C" float CalcHrtfDelta(const float* oldDir, const float* newDir,
     if (newGain > 1e-4f || gainDelta > 1e-4f) {
         if (oldDir[0] != newDir[0] || oldDir[1] != newDir[1] ||
             oldDir[2] != newDir[2]) {
-            float dot = oldDir[0] * newDir[0] + oldDir[1] * newDir[1] +
-                        oldDir[2] * newDir[2]; // unclamped (TERAMATI)
+            // FMA order TERAMATI 0x312340, unclamped: dot near +-1
+            // must round identically or acosf NaN-ness diverges.
+            float dot = std::fma(oldDir[2], newDir[2],
+                                 std::fma(oldDir[0], newDir[0],
+                                          oldDir[1] * newDir[1]));
             angleDelta = 25.0f * ::acosf(dot) / kPi;
         }
     }

@@ -246,7 +246,7 @@ public:
                                     bool bSeeThrough, bool bShootThrough,
                                     CStoredCollPoly* storedPoly);  // 0x39F24C
     static bool IsStoredPolyStillValidVerticalLine(
-        const CVector& point, float length, CColPoint& colPoint,
+        const CVector& point, float endZ, CColPoint& colPoint,
         CStoredCollPoly* storedPoly);                            // 0x39F5C0
 
     // Declared in DWARF, no symbol: declared only.
@@ -364,11 +364,11 @@ void ResetMadeInvisibleObjects();                                // 0x3A27E8
 // only caller in this batch.
 void CalculateColPointInsideBox(const CBox& box, const CVector& point,
                                 CColPoint& colPoint);            // 0x39C7A4
-float ClosestSquaredDistanceBetweenFiniteLines(CVector* startA,
+float ClosestSquaredDistanceBetweenFiniteLines(CVector* startB,
+                                               CVector* startA,
                                                CVector* endA,
-                                               CVector* startB,
-                                               CVector* endB,
-                                               float maxDistSqr);  // 0x3A35A4
+                                               CVector* dirB,
+                                               float dirBSqr);  // 0x3A35A4
 
 // ---- External dependencies, not yet reversed in this repo -------
 // Declared only so Collision.cpp links; move to their own headers

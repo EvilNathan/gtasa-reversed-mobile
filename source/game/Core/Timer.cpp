@@ -214,7 +214,11 @@ void CTimer::Stop() {
 }
 
 // 0x504918. Reads ms_fTimeScale, not bSlowMotionActive.
-bool CTimer::GetIsSlowMotionActive() { return ms_fTimeScale < 1.0f; }
+// cset lt after fcmp: a NaN time scale returns true
+// (unordered sets N != V), hence the negated >=.
+bool CTimer::GetIsSlowMotionActive() {
+    return !(ms_fTimeScale >= 1.0f);
+}
 
 // 0x504934.
 void CTimer::StartUserPause() { m_UserPause = true; }

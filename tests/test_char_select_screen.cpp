@@ -51,11 +51,8 @@ struct SpriteCall {
 static int cntSprite;
 
 // ---- weak stubs for already-reversed symbols -------------------------------
-WEAK CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 WEAK CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-WEAK CRGBA::~CRGBA() {}
-
 extern "C" WEAK RwTexture* StubGetTexture(const char* name)
     asm("_ZN22TextureDatabaseRuntime10GetTextureEPKc");
 extern "C" WEAK RwTexture* StubGetTexture(const char* name) {

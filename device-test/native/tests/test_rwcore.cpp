@@ -109,7 +109,11 @@ Mat identityMat(uint32_t flags = 0x20003u) {
     Mat m{};
     m.right = {1, 0, 0}; m.up = {0, 1, 0}; m.at = {0, 0, 1}; m.pos = {0, 0, 0};
     m.flags = flags;
-    m.pad1 = 0x11111111u; m.pad2 = 0x22222222u; m.pad3 = 0x33333333u;
+    // Pad sentinels must be large as floats: small bit patterns
+    // (0x11111111 ~ 1e-28) pass expectMem's near-float tolerance
+    // against a zeroed pad, which hid the Scale/Translate REPLACE
+    // pad1 bug in the edge cases of round 1.
+    m.pad1 = 0x40490FDBu; m.pad2 = 0xC0490FDBu; m.pad3 = 0x42F60000u;
     return m;
 }
 Mat randMat(dt::Ctx& c, float scale = 10.f) {

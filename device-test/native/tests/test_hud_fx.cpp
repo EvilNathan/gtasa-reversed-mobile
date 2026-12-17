@@ -591,13 +591,20 @@ DT_TEST(hud_fx, fx_interp_getval,
             const float probes[] = {-1.f, -0.f, 0.f, last * 0.5f, last,
                                     last + 0.001f, last * 3.7f, 1e30f,
                                     kInf, kNaN, c.frand(-1, last + 2)};
-            for (float probe : probes) {
+            // Probe index in the label so a rerun isolates which
+            // probe class still diverges (0=-1 1=-0 2=0 3=last/2
+            // 4=last 5=last+eps 6=last*3.7 7=1e30 8=inf 9=NaN
+            // 10=random; looped when iter%3==0).
+            for (int pi = 0; pi < 11; ++pi) {
                 float va[8], vb[8];
                 fillSentinel(va, sizeof va);
                 fillSentinel(vb, sizeof vb);
-                of(oa.buf, va, probe);
-                rf(ob.buf, vb, probe);
-                c.expectMem(va, vb, sizeof va, what);
+                of(oa.buf, va, probes[pi]);
+                rf(ob.buf, vb, probes[pi]);
+                char label[96];
+                std::snprintf(label, sizeof label, "%s probe%d%s",
+                              what, pi, looped ? " looped" : "");
+                c.expectMem(va, vb, sizeof va, label);
             }
             // Integral variant (Float only): keep time-delta >= 0 so
             // the key==0 m_times[-1] quirk path is not taken.

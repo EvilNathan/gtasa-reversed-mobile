@@ -112,8 +112,11 @@ void fillRand(dt::Ctx& c, void* p, size_t n) {
 // ------------------------------------------------------------------
 // CFileLoader::LoadLine(uint8** buffer, int32& size)
 // Real GTA text formats fed line by line (IPL inst, water.dat quad,
-// handling.cfg, IDE objs); note the buffer overload does NOT turn
-// ',' into ' ' (quirk vs the file overload) -- A/B still compares.
+// handling.cfg, IDE objs); the buffer overload turns ',' and
+// control chars into ' ' like the file overload (TERAMATI).
+// When size runs out mid-line the original writes the NUL one
+// byte past the copied text (stale PC_Scratch byte in the line);
+// PC_Scratch is shared between the sides, so A/B still matches.
 // ------------------------------------------------------------------
 DT_TEST(world, fileloader_loadline_buffer,
         "_ZN11CFileLoader8LoadLineEPPhRi") {

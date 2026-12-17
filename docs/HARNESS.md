@@ -112,3 +112,37 @@ chunk terakhir L33 alSource. Tes host library 47/47 lulus,
 kompilasi arm64 bersih. Langkah berikut menunggu keputusan Farhan:
 keeper cron dimatikan / Fase 5 (x32+standalone) / tes perangkat
 untuk status verified.
+
+## Fase verified (mandat Farhan 2026-12-17 19:23 + 20:30 WIB)
+
+Farhan memerintahkan unit test semua hasil reversed dengan APK khusus
+sendiri (bukan samptest), lalu "lanjutkan dan start harness never stop
+lagi dan terus update projek". Ini mengubah dua larangan fase
+sebelumnya: perangkat SM-A5560 (ADB tunnel 127.0.0.1:15022) BOLEH
+dipakai harness, dan status `verified` BOLEH dinaikkan — hanya untuk
+fungsi yang A/B langsung lulus di perangkat lewat `device-test/`
+(APK `com.evilnathan.gtasareversed.test`, fork-per-case, original
+libGTASA.so hash `ab39a4ce…` dibundel lokal saja, tidak di-commit).
+Cache `/sdcard/GTASA` hanya dibaca. docs/TARGET.md tetap tidak diubah.
+
+Putaran pertama (c8a663c): 99 case, 41 lulus/45 gagal/11 crash/
+2 timeout, verified 238/18.265 (1,30%). Detail device-test/RESULTS.md.
+
+Mandat fase ini, back-to-back tanpa jeda:
+1. Triase case gagal/crash/timeout per kelompok: bug reversed nyata vs
+   deviasi perilaku asli (quirk, catat di ledger notes) vs state global
+   belum terinisialisasi vs bug harness. Perbaiki yang nyata, buktikan
+   A/B ulang. Jangan ubah semantik reversed hanya agar test lulus.
+2. Perluas cakupan A/B ke Tasks, Events, Models, SaveLoad,
+   Entity/Physics, Camera, Mobile UI, dan sisa kelompok; labeli bukti
+   A/B langsung / parsial / tidak teruji + alasan.
+3. Verified naik hanya dari A/B lulus; regenerasi ledger+PROGRESS+
+   dashboard SVG+README+RESULTS tiap gelombang.
+4. Fan-out subagent tanpa batas per kelompok; koordinator satu-satunya
+   integrator build/install/run/commit/push EvilNathan; worker tidak
+   menyentuh file bersama (CMakeLists, ledger/*, docs/PROGRESS.md,
+   device-test/native/cases.inc+ledger.inc hasil generator).
+5. Cek foreground sebelum run perangkat: Farhan aktif memakai HP =
+   tunda run, kerjakan host saja. Berhenti hanya atas kata stop Farhan;
+   keeper cron `gtasa-verified-harness` menghidupkan batch berikut bila
+   koordinator berakhir (tree harus bersih+ter-push sebelum berakhir).

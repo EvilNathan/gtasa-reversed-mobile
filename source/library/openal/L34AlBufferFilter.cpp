@@ -965,11 +965,14 @@ void alGetFilterfv(ALuint filter, ALenum param, ALfloat *values) {
 ALfloat lpCoeffCalc(ALfloat gain, ALfloat gainHF) {
     // TERAMATI persis: konstanta 0.9999f / 0.001f dari .rodata.
     if (gain >= 0.9999f) return 0.0f;
-    gain = std::max(gain, 0.001f);
-    // fnmsub TERAMATI: (1-gainHF)*2*gain - gain^2*(1-gainHF^2)
-    float a = (1.0f - gainHF) * (gain + gain) -
-              gain * gain * (1.0f - gainHF * gainHF);
-    return (1.0f - gain * gainHF - std::sqrt(a)) / (1.0f - gain);
+    // orig 0x307984: fmaxnm gain,0.001f (NaN gain -> 0.001f); std::max
+    // propagates NaN, std::fmax does not.
+    gain = std::fmax(gain, 0.001f);
+    // FMA order TERAMATI 0x3079b8: s4 = gain^2 - gainHF^2*gain^2,
+    // a = (1-gainHF)*2*gain - s4, numerator = 1 - gain*gainHF - sqrt(a).
+    float s4 = std::fma(-(gainHF * gainHF), gain * gain, gain * gain);
+    float a = std::fma(1.0f - gainHF, gain + gain, -s4);
+    return (std::fma(-gain, gainHF, 1.0f) - std::sqrt(a)) / (1.0f - gain);
 }
 
 void ReleaseALFilters(ALCdevice *device) {

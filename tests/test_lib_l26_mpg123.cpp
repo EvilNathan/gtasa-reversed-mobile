@@ -14,11 +14,7 @@ using l26mpg::FrameIndex;
 using l26mpg::IcyMeta;
 using l26mpg::Mpg123Handle;
 
-// ---- stub external: INT123_pnts ----
-static double pnts_storage[5][16];
-double* INT123_pnts[5] = {pnts_storage[0], pnts_storage[1],
-                                    pnts_storage[2], pnts_storage[3],
-                                    pnts_storage[4]};
+// INT123_pnts storage is defined in L26MpgMisc.cpp
 
 static int failures = 0;
 #define CHECK(cond)                                                     \

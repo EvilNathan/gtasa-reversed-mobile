@@ -70,6 +70,23 @@ void writeI32(unsigned char* buf, size_t off, int32_t v) {
     std::memcpy(buf + off, &v, 4);
 }
 
+// Double-buffer compare: framework expectMem applies float32-lane
+// tolerance, which rejects 1-ULP double differences. Use a relative
+// double tolerance instead (NaN==NaN, inf sign must match).
+void expectMemDouble(dt::Ctx& c, const double* o, const double* r,
+                     size_t n, const char* what) {
+    bool ok = true;
+    for (size_t i = 0; i < n; ++i) {
+        double a = o[i], b = r[i];
+        if (a == b) continue;
+        if (std::isnan(a) && std::isnan(b)) continue;
+        double d = std::fabs(a - b);
+        double m = std::fmax(std::fabs(a), std::fabs(b));
+        if (!(d <= 1e-12 || d <= 1e-12 * m)) { ok = false; break; }
+    }
+    c.check(ok, what);
+}
+
 } // namespace
 
 // ---------------------------------------------------------------- mpg123
@@ -373,8 +390,8 @@ DT_TEST(library, mpg123_synth_helpers,
         for (int i = 0; i < 272; ++i) o1[i] = o2[i] = r1[i] = r2[i] = 123.5;
         oD64(o1, o2, in);
         rD64(r1, r2, in);
-        c.expectMem(o1, r1, sizeof o1, "dct64 out1");
-        c.expectMem(o2, r2, sizeof o2, "dct64 out2");
+        expectMemDouble(c, o1, r1, 272, "dct64 out1");
+        expectMemDouble(c, o2, r2, 272, "dct64 out2");
     }
     for (int iter = 0; iter < 300; ++iter) {
         double bandO[32], bandR[32], eq[128];
@@ -836,7 +853,9 @@ DT_TEST(library, openal_ima_resample,
             std::vector<int> predO(nCh), predR, idxO(nCh), idxR;
             for (int i = 0; i < nCh; ++i) {
                 predO[i] = c.irand(-32768, 32767);
-                idxO[i] = c.irand(-10, 200);
+                // Orig EncodeIMA4Block indexes step[89] unchecked
+                // (0x3161d0): initial index domain is 0..88 only.
+                idxO[i] = c.irand(0, 88);
             }
             predR = predO;
             idxR = idxO;
@@ -923,7 +942,20 @@ DT_TEST(library, openal_bs2b_effect_params,
     // --- bs2b mirrored op sequence over a 0x68 state buffer ---
     unsigned char bsO[0x68] = {}, bsR[0x68] = {};
     auto cmpBs = [&](const char* what) {
-        c.expectMem(bsO, bsR, sizeof bsO, what);
+        // Fieldwise: coeffs/state are doubles (float-lane expectMem
+        // would reject 1-ULP double diffs), gain is float at +0x30.
+        double dO[11], dR[11];
+        const size_t offs[11] = {0x08, 0x10, 0x18, 0x20, 0x28, 0x38,
+                                 0x40, 0x48, 0x50, 0x58, 0x60};
+        for (int i = 0; i < 11; ++i) {
+            std::memcpy(&dO[i], bsO + offs[i], 8);
+            std::memcpy(&dR[i], bsR + offs[i], 8);
+        }
+        expectMemDouble(c, dO, dR, 11, what);
+        float gO, gR;
+        std::memcpy(&gO, bsO + 0x30, 4);
+        std::memcpy(&gR, bsR + 0x30, 4);
+        c.expectF32(gO, gR, "bs2b gain");
         c.expectEq(oGetLvl(bsO), rGetLvl(bsR), "bs2b_get_level");
         c.expectEq(oGetRate(bsO), rGetRate(bsR), "bs2b_get_srate");
     };
@@ -972,13 +1004,23 @@ DT_TEST(library, openal_bs2b_effect_params,
         c.expectMem(effO, effR, sizeof effO, what);
         c.expectEq(readI32(ctxO, 0x60), readI32(ctxR, 0x60),
                    "effect LastError");
+        // Resync after a divergence: the buffers are stateful, so one
+        // differing write would otherwise fail every later compare
+        // (cascade) and hide how many ops actually diverge.
+        if (std::memcmp(effO, effR, sizeof effO) != 0)
+            std::memcpy(effR, effO, sizeof effO);
+        if (std::memcmp(ctxO, ctxR, sizeof ctxO) != 0)
+            std::memcpy(ctxR, ctxO, sizeof ctxO);
     };
+    char effWhat[128];
     auto setF = [&](SetParamfFn o, SetParamfFn r, int param, float v,
                     const char* what) {
         resetErr();
         o(effO, ctxO, param, v);
         r(effR, ctxR, param, v);
-        cmpEff(what);
+        std::snprintf(effWhat, sizeof effWhat, "%s param=%d v=%g",
+                      what, param, double(v));
+        cmpEff(effWhat);
     };
     auto getF = [&](GetParamfFn o, GetParamfFn r, int param,
                     const char* what) {
@@ -986,15 +1028,19 @@ DT_TEST(library, openal_bs2b_effect_params,
         float vo = 12345.f, vr = 12345.f;
         o(effO, ctxO, param, &vo);
         r(effR, ctxR, param, &vr);
-        c.expectF32(vo, vr, what);
-        cmpEff(what);
+        std::snprintf(effWhat, sizeof effWhat, "%s param=%d", what,
+                      param);
+        c.expectF32(vo, vr, effWhat);
+        cmpEff(effWhat);
     };
     auto setI = [&](SetParamiFn o, SetParamiFn r, int param, int v,
                     const char* what) {
         resetErr();
         o(effO, ctxO, param, v);
         r(effR, ctxR, param, v);
-        cmpEff(what);
+        std::snprintf(effWhat, sizeof effWhat, "%s param=%d v=%d",
+                      what, param, v);
+        cmpEff(effWhat);
     };
     auto getI = [&](GetParamiFn o, GetParamiFn r, int param,
                     const char* what) {
@@ -1002,8 +1048,10 @@ DT_TEST(library, openal_bs2b_effect_params,
         int vo = 12345, vr = 12345;
         o(effO, ctxO, param, &vo);
         r(effR, ctxR, param, &vr);
-        c.expectEq(vo, vr, what);
-        cmpEff(what);
+        std::snprintf(effWhat, sizeof effWhat, "%s param=%d", what,
+                      param);
+        c.expectEq(vo, vr, effWhat);
+        cmpEff(effWhat);
     };
     // Reverb float params 1..12, echo 1..5; sweep valid, boundary,
     // out-of-range (error path), NaN (range check passes) and junk ids.
@@ -1169,13 +1217,30 @@ DT_TEST(library, oswrapper_string_getters,
 }
 
 DT_TEST(library, oswrapper_zip_missing,
-        "_Z14ZIP_FileCreatePKc", "_Z11ZIP_FileSetPKc") {
+        "_Z14ZIP_FileCreatePKc", "_Z11ZIP_FileSetPKc",
+        "_Z7NvFOpenPKcS0_bb") {
     using ZipCreateFn = void* (*)(const char*);
     using ZipSetFn = bool (*)(const char*);
+    using NvFOpenFn = void* (*)(const char*, const char*, bool, bool);
     ZipCreateFn oCreate, rCreate;
     ZipSetFn oSet, rSet;
+    NvFOpenFn oNvOpen, rNvOpen;
     if (!c.pair("_Z14ZIP_FileCreatePKc", oCreate, rCreate)) return;
     if (!c.pair("_Z11ZIP_FileSetPKc", oSet, rSet)) return;
+    if (!c.pair("_Z7NvFOpenPKcS0_bb", oNvOpen, rNvOpen)) return;
+
+    // State init, equal on both sides: without NvAPKInit the asset
+    // manager is null and orig NvFOpen (0x31bd00) calls
+    // AAssetManager_open(nullptr, ...) unchecked -> crash before any
+    // missing-file logic runs. Opening a "/data/app/..." path sets
+    // the ReadApkAsZip static on both sides, skipping the asset
+    // branch so the plain fopen missing-file path is what is tested.
+    c.check(oNvOpen(nullptr, "/data/app/dt_no_such_9f3", false,
+                    true) == nullptr,
+            "NvFOpen /data/app missing orig");
+    c.check(rNvOpen(nullptr, "/data/app/dt_no_such_9f3", false,
+                    true) == nullptr,
+            "NvFOpen /data/app missing rev");
 
     // Missing-file path only: no archive is opened or registered.
     // (If a file unexpectedly existed, the created object would leak

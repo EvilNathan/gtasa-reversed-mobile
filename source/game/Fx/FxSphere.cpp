@@ -1,5 +1,7 @@
 #include "FxSphere.h"
 
+#include <cmath>
+
 #include "../Core/MemoryMgr.h" // CMemoryMgr (canonical, reversed)
 #include "FxMemoryPool.h"      // FxMemoryPool_c (canonical, reversed)
 
@@ -35,18 +37,20 @@ uint8 FxSphere_c::IsCollision(FxSphere_c* other) {
     const float dx = other->m_center.x - m_center.x;
     const float dy = other->m_center.y - m_center.y;
     const float dz = other->m_center.z - m_center.z;
-    // Original order (TERAMATI): dx*dx + dy*dy, then + dz*dz.
-    float distSq = dx * dx + dy * dy;
+    // Original order (TERAMATI): fmadd dx*dx + dy*dy, then + dz*dz.
+    float distSq = std::fma(dx, dx, dy * dy);
     distSq += dz * dz;
     const float radiusSum = m_radius + other->m_radius;
-    return distSq < radiusSum * radiusSum ? 1 : 0;
+    // fcmp + cset lt: unordered (NaN) also returns 1 (TERAMATI
+    // device A/B); !(a >= b) preserves that, a < b does not.
+    return !(distSq >= radiusSum * radiusSum) ? 1 : 0;
 }
 
 float FxSphere_c::GetDistToPlane(FxPlane_c* plane) {
     // Original order (TERAMATI): nx*cx + ny*cy, then + nz*cz,
     // then - m_dist. m_radius is not subtracted.
-    float dist = plane->m_normal.x * m_center.x +
-                 plane->m_normal.y * m_center.y;
+    float dist = std::fma(plane->m_normal.x, m_center.x,
+                          plane->m_normal.y * m_center.y);
     dist += plane->m_normal.z * m_center.z;
     return dist - plane->m_dist;
 }

@@ -40,10 +40,9 @@ VALIDATE_OFFSET(RwMatrixTag, pos, 0x30);
 // disassembly at 0x538680..0x538EC4. Status: reversed, NOT yet
 // verified on device (see ledger).
 //
-// Sign convention is the original's, not Hamilton's: Multiply's
-// w = a.x*b.x + a.y*b.y + a.z*b.z - a.w*b.w: multiplying by
-// (0,0,0,1) negates w, by (0,0,0,-1) negates x/y/z (TERAMATI
-// 0x538B80).
+// Multiply is the Hamilton product (TERAMATI 0x538B80 fnmsub
+// chain; an earlier flipped-sign transcription was corrected
+// by device A/B 2026-12-17).
 class CQuaternion {
 public:
     float x = 0.0f;

@@ -34,15 +34,15 @@ void FxInfoForce_c::Load(unsigned long long file, int32 version) {
     m_interpInfo.Load(file);
 }
 
-// 0x43B0FC: interp time is b, or a / d when
-// m_timeModeParticle != 0 (the division is evaluated either
+// 0x43B0FC: interp time is a / d when m_timeModeParticle
+// == 0, else b (fcsel eq, TERAMATI; division evaluated either
 // way, as in the original); `flag` is ignored and only
 // MovementInfo_t::vel is accumulated into, scaled by c.
 void FxInfoForce_c::GetValue(float a, float b, float c, float d,
                              uint8 flag, void* out) {
     (void)flag;
     const float ratio = a / d;
-    const float time = m_timeModeParticle == 0 ? b : ratio;
+    const float time = m_timeModeParticle == 0 ? ratio : b;
     float values[3]; // uninitialised, as in the original
     m_interpInfo.GetVal(values, time);
     MovementInfo_t* info = static_cast<MovementInfo_t*>(out);

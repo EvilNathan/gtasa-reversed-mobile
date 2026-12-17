@@ -18,13 +18,15 @@ void CBox::Set(const CVector& min, const CVector& max) {
     m_vecMax = max;
 }
 
-// 0x39C1C8. !(min <= max) so NaN components swap like the original.
+// 0x39C1C8. fcmp min,max / b.le skip: swap only when min > max
+// (ordered), so a NaN component never swaps (TERAMATI, device A/B
+// round 1: both NaN cases kept their side).
 void CBox::Recalc() {
-    if (!(m_vecMin.x <= m_vecMax.x))
+    if (m_vecMin.x > m_vecMax.x)
         std::swap(m_vecMin.x, m_vecMax.x);
-    if (!(m_vecMin.y <= m_vecMax.y))
+    if (m_vecMin.y > m_vecMax.y)
         std::swap(m_vecMin.y, m_vecMax.y);
-    if (!(m_vecMin.z <= m_vecMax.z))
+    if (m_vecMin.z > m_vecMax.z)
         std::swap(m_vecMin.z, m_vecMax.z);
 }
 
@@ -118,18 +120,25 @@ bool CColSphere::IntersectRay(const CVector& start, const CVector& dir,
 bool CColSphere::IntersectEdge(const CVector& start, const CVector& end,
                                CVector& outNear, CVector& outFar) const {
     CVector edge(end.x - start.x, end.y - start.y, end.z - start.z);
-    const float length =
-        std::sqrt(edge.y * edge.y + edge.x * edge.x + edge.z * edge.z);
+    const float ex = edge.x, ey = edge.y, ez = edge.z;
     edge.Normalise(); // zero edge becomes (1,0,0), CVector quirk
+    // fmadd grouping of the original (TERAMATI): length from the raw
+    // edge, c/dot accumulated y,x,z. Matching it matters near
+    // disc == 0, where sqrt amplifies grouping differences past the
+    // A/B tolerance (2 device failures in round 1).
+    const float length = std::sqrt(std::fma(
+        ez, ez, std::fma(ex, ex, ey * ey)));
 
     const float rx = start.x - m_vecCentre.x;
     const float ry = start.y - m_vecCentre.y;
     const float rz = start.z - m_vecCentre.z;
-    const float c =
-        ry * ry + rx * rx + rz * rz - m_fRadius * m_fRadius;
-    const float b =
-        2.0f * (rz * edge.z + (rx * edge.x + ry * edge.y));
-    const float disc = b * b + (-4.0f) * c;
+    const float c = std::fma(
+        -m_fRadius, m_fRadius,
+        std::fma(rz, rz, std::fma(rx, rx, ry * ry)));
+    const float dot = std::fma(
+        rz, edge.z, std::fma(rx, edge.x, ry * edge.y));
+    const float b = dot + dot;
+    const float disc = std::fma(b, b, (-4.0f) * c);
     if (!(disc >= 0.0f))
         return false;
     const float root = std::sqrt(disc);

@@ -78,7 +78,6 @@ WEAK MobileMenu::MobileMenu() {
 }
 WEAK CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-WEAK CRGBA::~CRGBA() {}
 WEAK MobileMenu::~MobileMenu() {}
 WEAK void MobileMenu::UpdateDownload(int32 percent, bool finished) {
     cntUpdateDownload++;

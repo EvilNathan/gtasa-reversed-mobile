@@ -376,7 +376,7 @@ extern "C" void INT123_dct64(double* out1, double* out2, const double* in) {
     out2[0] = t[1];
     out1[128] = (t[3] + t[2]);
     out2[128] = t[3];
-    out1[64] = (t[5] + t[26]);
+    out1[64] = (t[5] + (t[7] + t[6])); // orig 0x2cdd94 final stage: t5+(t7+t6), not t26
     out2[64] = (t[7] + t[5]);
     out1[192] = ((t[7] + t[6]) + t[4]);
     out2[192] = t[7];
@@ -408,6 +408,12 @@ extern "C" void INT123_dct64(double* out1, double* out2, const double* in) {
     out1[240] = (t[16] + (((t[31] + t[30]) + t[28]) + t[24]));
     out2[240] = t[31];
 }
+
+// pnts storage (data symbol in the original; prepare_decode_tables fills it)
+static double pnts_storage[5][16];
+extern "C" double* INT123_pnts[5] = {pnts_storage[0], pnts_storage[1],
+                                     pnts_storage[2], pnts_storage[3],
+                                     pnts_storage[4]};
 
 // ================= tabinit.c =================
 

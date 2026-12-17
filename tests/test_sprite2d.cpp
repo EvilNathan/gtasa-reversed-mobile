@@ -115,12 +115,9 @@ void RwIm2DRenderTriangle(RwOpenGLVertex*, int32, int32, int32,
 float RwIm2DGetNearScreenZ() { return 0.25f; }
 
 // Weak stubs for already-reversed symbols.
-__attribute__((weak)) CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 __attribute__((weak)) CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_,
                                    uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-__attribute__((weak)) CRGBA::~CRGBA() {}
-
 static float g_fontWrap;
 static float g_fontRightWrap;
 static int g_fontOrientation;

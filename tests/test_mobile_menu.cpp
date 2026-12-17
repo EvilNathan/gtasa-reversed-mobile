@@ -96,10 +96,8 @@ FAKE_FUNC(FnSaveFailedOK, "_Z17Menu_SaveFailedOKPv")
 FAKE_FUNC(FnRateGame, "_Z13Menu_RateGamePv")
 
 // ---- CRGBA / MenuScreen (not reversed yet: strong doubles) -----------------
-CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-CRGBA::~CRGBA() {}
 MenuScreen::MenuScreen(bool hasBack_) : arrowTex(nullptr), opacity(1.0f),
                                         hasBack(hasBack_) {}
 MenuScreen::~MenuScreen() { cntDeleted++; }

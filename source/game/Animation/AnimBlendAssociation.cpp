@@ -436,7 +436,7 @@ void CAnimBlendAssociation::UpdateTimeStep(float a, float b) {
 // Always returns true. When already at/past the end, playing is
 // cleared without advancing. On reaching the end without the
 // repeat flag: clamp, optionally arm blend-out (flag 0x8 ->
-// flag 0x4 + blendDelta -1), then fire the finish callback once
+// flag 0x4 + blendDelta -4), then fire the finish callback once
 // (cbType cleared before the call, then replaced with the
 // default callback). With the repeat flag the total time is
 // subtracted only once, even if still past the end (quirk).
@@ -458,7 +458,7 @@ bool CAnimBlendAssociation::UpdateTime(float, float) {
     m_fCurrentTime = totalTime;
     if (m_bitsFlag & 0x8) {
         m_bitsFlag = static_cast<uint16>(m_bitsFlag | 0x4);
-        m_fBlendDelta = -1.0f;
+        m_fBlendDelta = -4.0f; // mov w9,#0xC0800000 @0x4644F8
     }
     if (m_cbType == ABCB_FINISH) {
         CAnimBlendAssocationCallback callback = m_cb;

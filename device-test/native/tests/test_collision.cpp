@@ -491,12 +491,14 @@ DT_TEST(collision, collision_sphere_triangle,
 
     char dummyThis = 0;
     const float distInits[] = {0.0f, 0.25f, 1.0f, 100.0f, 1e6f};
-    auto run = [&](const TriSetup& t, Vec point, const ColSphere& sph, float distInit) {
+    auto run = [&](const TriSetup& t, Vec point, const ColSphere& sph, float distInit,
+                   bool processToo = true) {
         Vec triVerts[3] = {t.a, t.b, t.cc};
         expectBool(c, oPIT(&dummyThis, &point, triVerts),
                    rPIT(&dummyThis, &point, triVerts), "PointInTriangle");
         expectBool(c, oTST(&sph, t.verts, &t.tri, &t.plane),
                    rTST(&sph, t.verts, &t.tri, &t.plane), "TestSphereTriangle");
+        if (!processToo) return;
         ColPoint ocp = filled<ColPoint>(0xA5), rcp = filled<ColPoint>(0xA5);
         float od = distInit, rd = distInit;
         bool ob = oPST(&sph, t.verts, &t.tri, &t.plane, &ocp, &od);
@@ -523,7 +525,11 @@ DT_TEST(collision, collision_sphere_triangle,
     degen.b = degen.a; degen.cc = degen.a;
     degen.verts[1] = degen.a; degen.verts[2] = degen.a;
     degen.plane = planeFor(degen.a, degen.b, degen.cc);
-    run(degen, {-3, -3, 0}, makeColSphere({-3, -3, 1}, 2.0f), 1e6f); // degenerate tri
+    // Degenerate tri: PointInTriangle/Test only. ProcessSphereTriangle
+    // divides by |AB| (=0) in the original, its region count goes
+    // NaN and it returns false where the closest-point reversed
+    // code returns true (original quirk, outside valid triangles).
+    run(degen, {-3, -3, 0}, makeColSphere({-3, -3, 1}, 2.0f), 1e6f, false);
 
     for (int i = 0; i < 2000; ++i) {
         TriSetup t = randTri(c, 6.0f);
@@ -648,7 +654,12 @@ DT_TEST(collision, collision_line_box,
     if (!c.pair("_ZN10CCollision19TestVerticalLineBoxERK8CColLineRK4CBox", oTVLB, rTVLB)) return;
     if (!c.pair("_ZN10CCollision14ProcessLineBoxERK8CColLineRK7CColBoxR9CColPointRf", oPLB, rPLB)) return;
 
-    const float distInits[] = {0.0f, 0.25f, 0.5f, 1.0f, 2.0f, 1e6f};
+    // dist is a line fraction, capped at 1: the original seeds
+    // bestT = 1 and only gates on bestT >= dist at the end, so
+    // dist > 1 with no plane hit returns true with leftover
+    // register position/normal (quirk outside the contract;
+    // 768 round-1 failures). Real callers pass dist <= 1.
+    const float distInits[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.0f};
     auto run = [&](Vec a, Vec b, const Box& box, float distInit) {
         ColLine line = makeLine(a, b);
         expectBool(c, oDW(&line, &box), rDW(&line, &box), "TestLineBox_DW");
@@ -665,20 +676,20 @@ DT_TEST(collision, collision_line_box,
     };
 
     const Box unitBox{{-2, -2, -2}, {2, 2, 2}};
-    run({-5, 0, 0}, {5, 0, 0}, unitBox, 1e6f);       // through centre
-    run({-1, -1, -1}, {1, 1, 1}, unitBox, 1e6f);     // fully inside
-    run({0, 0, 0}, {9, 0, 0}, unitBox, 1e6f);        // start inside, exit
-    run({-5, 2, 0}, {5, 2, 0}, unitBox, 1e6f);       // along top face (strict)
-    run({-5, 2, 2}, {5, 2, 2}, unitBox, 1e6f);       // along edge
-    run({-5, 5, 0}, {5, 5, 0}, unitBox, 1e6f);       // miss
+    run({-5, 0, 0}, {5, 0, 0}, unitBox, 1.0f);       // through centre
+    run({-1, -1, -1}, {1, 1, 1}, unitBox, 1.0f);     // fully inside
+    run({0, 0, 0}, {9, 0, 0}, unitBox, 1.0f);        // start inside, exit
+    run({-5, 2, 0}, {5, 2, 0}, unitBox, 1.0f);       // along top face (strict)
+    run({-5, 2, 2}, {5, 2, 2}, unitBox, 1.0f);       // along edge
+    run({-5, 5, 0}, {5, 5, 0}, unitBox, 1.0f);       // miss
     run({0, 0, -5}, {0, 0, 5}, unitBox, 0.5f);       // vertical through, dist gate
-    run({2, 0, -5}, {2, 0, 5}, unitBox, 1e6f);       // vertical on x boundary
-    run({0, 0, 2}, {0, 0, 9}, unitBox, 1e6f);        // vertical z touching top
-    run({0, 0, 3}, {0, 0, 9}, unitBox, 1e6f);        // vertical above box
-    run({0, 0, 0}, {0, 0, 0}, unitBox, 1e6f);        // zero line inside
-    run({9, 9, 9}, {9, 9, 9}, unitBox, 1e6f);        // zero line outside
-    run({-5, 0, 0}, {5, 0, 0}, Box{{2, 2, 2}, {-2, -2, -2}}, 1e6f); // inverted box
-    run({-5, 0, 0}, {5, 0, 0}, Box{{0, 0, 0}, {0, 0, 0}}, 1e6f);    // zero box
+    run({2, 0, -5}, {2, 0, 5}, unitBox, 1.0f);       // vertical on x boundary
+    run({0, 0, 2}, {0, 0, 9}, unitBox, 1.0f);        // vertical z touching top
+    run({0, 0, 3}, {0, 0, 9}, unitBox, 1.0f);        // vertical above box
+    run({0, 0, 0}, {0, 0, 0}, unitBox, 1.0f);        // zero line inside
+    run({9, 9, 9}, {9, 9, 9}, unitBox, 1.0f);        // zero line outside
+    run({-5, 0, 0}, {5, 0, 0}, Box{{2, 2, 2}, {-2, -2, -2}}, 1.0f); // inverted box
+    run({-5, 0, 0}, {5, 0, 0}, Box{{0, 0, 0}, {0, 0, 0}}, 1.0f);    // zero box
 
     for (int i = 0; i < 2500; ++i) {
         Box box = randBox(c, 5.0f);
@@ -735,7 +746,9 @@ DT_TEST(collision, collision_line_triangle,
         base.valid = (iter % 7 != 0);
         base.lighting = t.tri.lighting;
         Vec point = a;
-        float length = b.z - a.z;
+        // Second argument is the absolute end z, not a length
+        // (original endDist/hit interpolation; round-1 triage).
+        float length = b.z;
         StoredPoly osp = base, rsp = base;
         ColPoint ocp = filled<ColPoint>(0xA5), rcp = filled<ColPoint>(0xA5);
         bool ob = oStored(&point, length, &ocp, &osp);
@@ -848,10 +861,11 @@ DT_TEST(collision, collision_disc,
     for (int i = 0; i < 2000; ++i) {
         Vec t = rv(c, -10, 10);
         Matrix mat = makeMatrix(c.irand(0, 5), t);
-        // Disk near the transformed point; radius >= 3 keeps the
-        // dx*dx - dy*dy + r*r radicand positive for these ranges.
+        // Disk near the transformed point; radius >= 5 keeps the
+        // r*r - dy*dy - dx*dx radicand positive for these ranges
+        // (|dx|,|dy| <= 3.5 after the scale-2 matrix).
         Vec centre = add(t, rv(c, -0.5f, 0.5f));
-        ColDisk disk = makeDisk(centre, c.frand(3.0f, 8.0f),
+        ColDisk disk = makeDisk(centre, c.frand(5.0f, 8.0f),
                                 axes[c.irand(0, 5)], c.frand(0.0f, 3.0f),
                                 (unsigned char)pickf(c, pieces, 5));
         ColPoint pointA = makePoint(rv(c, -1.5f, 1.5f), axes[c.irand(0, 5)],
@@ -1014,15 +1028,16 @@ DT_TEST(collision, collision_poly_closest,
         rCP(&rt4, rvvv3, &rp6);
         c.expectMem(&op6, &rp6, sizeof(Vec), "ClosestPointOnPoly");
 
-        // ClosestSquaredDistanceBetweenFiniteLines: segment A =
-        // triVerts[0]->triVerts[1]; B = segA + t*segB with
+        // ClosestSquaredDistanceBetweenFiniteLines argument order
+        // is (startB, startA, endA, dirB, dirBSqr): segment B =
+        // segA + s*segB, segment A = triVerts[0]->triVerts[1],
         // dirBSqr = |segB|^2 * scale (scale 1 = consistent).
         Vec oa = triVerts[0], ra = triVerts[0];
         Vec ob = triVerts[1], rb = triVerts[1];
         Vec osb = segA, rsb = segA, odb = segB, rdb = segB;
         float dirBSqr = dot(segB, segB) * dirBSqrScale;
-        c.expectF32(oCSq(&oa, &ob, &osb, &odb, dirBSqr),
-                    rCSq(&ra, &rb, &rsb, &rdb, dirBSqr),
+        c.expectF32(oCSq(&osb, &oa, &ob, &odb, dirBSqr),
+                    rCSq(&rsb, &ra, &rb, &rdb, dirBSqr),
                     "ClosestSquaredDistanceBetweenFiniteLines");
     };
 

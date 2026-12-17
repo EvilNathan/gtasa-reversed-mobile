@@ -243,7 +243,9 @@ DT_TEST(lib, zlib_checksums,
     if (ot && rt) c.expectMem(ot, rt, 256 * sizeof(u64), "get_crc_table[256]");
 
     StrEq(c, oVer(), rVer(), "zlibVersion");
-    for (int e = -8; e <= 4; ++e) StrEq(c, oErr(e), rErr(e), "zError code");
+    // zError indexes a 10-entry table by (2 - err) with NO bounds
+    // check in the original (0x2b6828), so only err -7..2 is in-domain.
+    for (int e = -7; e <= 2; ++e) StrEq(c, oErr(e), rErr(e), "zError code");
 
     const u64 inits[] = {0, 1, 0xFFFFFFFFull, 0x12345678ull,
                          0xFFFFFFFFFFFFFFFFull};
@@ -408,26 +410,28 @@ DT_TEST(lib, zlib_stream_deflate_inflate,
                     size_t pos = 0;
                     u8 chunk[13];
                     int guard = 0;
+                    // Refill next_in only once avail_in is drained:
+                    // overwriting it discards unconsumed input and
+                    // truncates the stream (adapter bug, was Z_BUF_ERROR).
                     do {
-                        size_t n = data.size() - pos;
-                        if (n > 7) n = 7;
-                        zs.next_in = data.empty() ? chunk
-                                                  : data.data() + pos;
-                        zs.avail_in = u32(n);
-                        pos += n;
+                        if (zs.avail_in == 0 && pos < data.size()) {
+                            size_t n = data.size() - pos;
+                            if (n > 7) n = 7;
+                            zs.next_in = data.data() + pos;
+                            zs.avail_in = u32(n);
+                            pos += n;
+                        }
+                        if (data.empty() && zs.next_in == nullptr)
+                            zs.next_in = chunk;
                         const int flush =
                             pos >= data.size() ? kZFinish : 0;
-                        do {
-                            zs.next_out = chunk;
-                            zs.avail_out = sizeof chunk;
-                            rc = enc.def(&zs, flush);
-                            packed.insert(packed.end(), chunk,
-                                          chunk + (sizeof chunk -
-                                                   zs.avail_out));
-                        } while (zs.avail_out == 0 && rc == kZOk &&
-                                 ++guard < 1000000);
-                    } while (rc == kZOk && pos < data.size() &&
-                             ++guard < 1000000);
+                        zs.next_out = chunk;
+                        zs.avail_out = sizeof chunk;
+                        rc = enc.def(&zs, flush);
+                        packed.insert(packed.end(), chunk,
+                                      chunk + (sizeof chunk -
+                                               zs.avail_out));
+                    } while (rc == kZOk && ++guard < 1000000);
                     c.expectEq(rc, kZStreamEnd, "deflate stream end");
                     c.expectEq(zs.total_in, u64(data.size()),
                                "deflate total_in");
@@ -447,22 +451,20 @@ DT_TEST(lib, zlib_stream_deflate_inflate,
                     u8 chunk[11];
                     int guard = 0;
                     do {
-                        size_t n = packed.size() - pos;
-                        if (n > 5) n = 5;
-                        zs.next_in = packed.data() + pos;
-                        zs.avail_in = u32(n);
-                        pos += n;
-                        do {
-                            zs.next_out = chunk;
-                            zs.avail_out = sizeof chunk;
-                            rc = dec.inf(&zs, 0);
-                            back.insert(back.end(), chunk,
-                                        chunk + (sizeof chunk -
-                                                 zs.avail_out));
-                        } while (zs.avail_out == 0 && rc == kZOk &&
-                                 ++guard < 1000000);
-                    } while (rc == kZOk && pos < packed.size() &&
-                             ++guard < 1000000);
+                        if (zs.avail_in == 0 && pos < packed.size()) {
+                            size_t n = packed.size() - pos;
+                            if (n > 5) n = 5;
+                            zs.next_in = packed.data() + pos;
+                            zs.avail_in = u32(n);
+                            pos += n;
+                        }
+                        zs.next_out = chunk;
+                        zs.avail_out = sizeof chunk;
+                        rc = dec.inf(&zs, 0);
+                        back.insert(back.end(), chunk,
+                                    chunk + (sizeof chunk -
+                                             zs.avail_out));
+                    } while (rc == kZOk && ++guard < 1000000);
                     c.expectEq(rc, kZStreamEnd, "inflate stream end");
                     c.expectEq(zs.total_out, u64(data.size()),
                                "inflate total_out");

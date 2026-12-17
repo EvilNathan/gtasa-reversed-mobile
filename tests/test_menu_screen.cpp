@@ -42,11 +42,8 @@ static RwTexture* stubHelpTex = nullptr;
 static CVector2D lastMobileQuadA, lastMobileQuadB;
 
 // ---- weak stubs for already-reversed symbols -------------------------------
-CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-CRGBA::~CRGBA() {}
-
 #define WEXT(ret, name, sym, args)                                         \
     extern "C" WEAK ret name args asm(sym);                                \
     extern "C" WEAK ret name args

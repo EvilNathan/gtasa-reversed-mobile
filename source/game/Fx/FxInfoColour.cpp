@@ -58,14 +58,15 @@ void FxInfoColour_c::Load(unsigned long long file, int32) {
     m_interpInfo.Load(file);
 }
 
-// 0x43BC48: the interp time is b when m_timeModeParticle == 0,
-// else a / d (computed unconditionally, then selected). `c` and
+// 0x43BC48: the interp time is a / d when m_timeModeParticle
+// == 0, else b (fcsel eq, TERAMATI; computed unconditionally,
+// then selected). `c` and
 // `flag` are never used (TERAMATI). Only colour (out+0..3) is
 // written, each channel truncated then wrapped to a byte.
 void FxInfoColour_c::GetValue(float a, float b, float, float d,
                               uint8, void* out) {
     const float ratio = a / d;
-    const float time = (m_timeModeParticle == 0) ? b : ratio;
+    const float time = (m_timeModeParticle == 0) ? ratio : b;
     float values[4];
     m_interpInfo.GetVal(values, time);
     auto* info = static_cast<RenderInfo_t*>(out);

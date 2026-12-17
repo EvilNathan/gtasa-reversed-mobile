@@ -3,37 +3,39 @@
 Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 `libGTASA.so` sha256 `ab39a4ce…073355` vs reversed code (`rev_` prefixed),
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
-(original uses approximate math; 22,594 near-miss checks recorded).
+(original uses approximate math; near-miss checks recorded separately).
 
-| Metric | Value |
-|---|---:|
-| Cases | 99 (98 differential + 1 structural) |
-| Pass / fail / crash / timeout | 41 / 45 / 11 / 2 |
-| Checks | 757,040 |
-| Failed checks | 39,179 |
-| Functions A/B-verified | **238 / 18,265 (1.30%)** |
-| Structural both-sides symbols | 17,357 / 18,265 |
+## Wave 2 (verified harness, 2026-12-17 evening)
 
-Evidence levels: A/B direct pass = `verified` in the ledger (238).
-Everything else stays `reversed`: 277 functions in failing cases,
-83 in crash/timeout cases, the rest structural-only or untested
-(needs game/render/audio state not reproducible in isolation —
-Tasks, Events, Models, SaveLoad, Entity/Physics, Camera, Mobile UI
-have no A/B coverage yet).
+| Metric | Wave 1 | Wave 2 |
+|---|---:|---:|
+| Cases | 99 | 153 |
+| Pass / fail / crash / timeout | 41 / 45 / 11 / 2 | **95 / 39 / 19 / 0** |
+| Checks | 757,040 | 1,139,549 |
+| Failed checks | 39,179 | 14,483 |
+| Functions A/B-verified | 238 (1.30%) | **1,179 / 18,265 (6.45%)** |
+| Structural both-sides symbols | 17,357 | 17,357 / 18,265 |
 
-Notable findings (TERAMATI on device):
-- Sign transcription bugs in reversed maths, fixed and re-tested:
-  `CMatrix::SetRotate` xx, `RotateX/Y/Z`, `CQuaternion::Multiply`
-  (overall sign), `CQuaternion::Set` euler x. Earlier host tests had
-  encoded the wrong signs as "quirks".
-- Duplicate symbol definitions across reversed chunks
-  (`--allow-multiple-definition` needed to link everything at once)
-  and 27 versioned `@` symbols in NoSourceFree that break linking.
-- 324 referenced globals are not exported by the original; the test
-  build stubs them zeroed, so state-dependent paths can false-fail.
-- Original hangs on some inputs (LimitRadianAngle inf, FindExactWord
-  maxCount<=0, CalculateGear NaN/inf) — excluded from adapters.
-- Remaining failures are mostly genuine behavioural deviations
-  (collision Process* points, FxInterp/FxInfo, bs2b, IMA encode,
-  quaternion slerp/euler, matrix euler/combine) or uninitialised
-  global state in the test process — not yet triaged per function.
+Wave 2 = triage of all wave-1 failures (10 parallel workers) + new
+adapters for Tasks (697 symbols), Events (861), Models/SaveLoad/Camera/
+MobileUI/Entity (362), HUD/FX/Weapons/Ped (211). Most wave-1 failures
+were real reversed bugs found by A/B and fixed from disassembly:
+sign transcriptions (CMatrix/CQuaternion/RtQuat stdkey Hamilton,
+FxInfoColour/Force time-mode, Sprite2d vertex order), ARM `fcmp` NaN
+semantics (audio/clock/timer/FxSphere/FxInterp/PedIK/BoneNode),
+collision dataA/dataB clearing + principal-axis triangle tests +
+ClosestSquaredDistance parameter order, mpg123 dct64 + utf16 quirk,
+bs2b cross-feed channels, TheScripts table quirks, LoadLine comma
+handling, WeaponInfo fire-type, CanPhysicalBeDamaged unsigned gate.
+Adapter bugs fixed too (RwEngine not opened, stack RwMatrix destroy,
+zlib loop, out-of-domain inputs, gear-count corruption, script label
+buffer overflow). Host build repaired (INT123_pnts definition,
+CRGBA inline ctor/dtor vs test stubs, stale sign expectations).
+
+Remaining wave-2 failures are the next triage queue: Events adapters
+mostly crash (10/12 cases — isolation assumptions wrong somewhere),
+Models/Camera/Entity new adapters crash/fail, FxInterp/FxInfo residual,
+quaternion Get-euler/aliasing, collision residuals, clock snapshot
+exactness, radar/messages/clothes/group new-adapter failures.
+Evidence levels unchanged: A/B direct pass = `verified`; everything
+else stays `reversed` with the reason recorded here per wave.

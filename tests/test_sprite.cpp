@@ -35,12 +35,9 @@ __attribute__((weak)) CVector operator*(CMatrix const&,
     return {vec.x + g_viewOffset.x, vec.y + g_viewOffset.y,
             vec.z + g_viewOffset.z};
 }
-__attribute__((weak)) CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 __attribute__((weak)) CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_,
                                    uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-__attribute__((weak)) CRGBA::~CRGBA() {}
-
 class CDraw {
 public:
     static float ms_fNearClipZ;

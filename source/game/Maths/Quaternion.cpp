@@ -58,7 +58,7 @@ void CQuaternion::Set(float a, float b, float c) {
     const float cc = std::cos(c * 0.5f), sc = std::sin(c * 0.5f);
     x = sc * ca * cb - cc * sa * sb; // sign fixed by device A/B
     y = cc * cb * sa + sc * ca * sb;
-    z = sc * cb * sa - cc * ca * sb;
+    z = cc * ca * sb - sc * cb * sa; // fnmsub @0x5388D4, A/B y180
     w = cc * ca * cb + sc * sa * sb;
 }
 
@@ -97,7 +97,7 @@ void CQuaternion::Get(float* a, float* b, float* c) const {
     const float upY = 1.0f - (x * (x + x) + z * (z + z));
     const float upZ = y * (z + z) + (x + x) * w;
     const float atY = y * (z + z) - (x + x) * w;
-    const float negRightZ = (y + y) * w - x * (z + z);
+    const float rightZ = x * (z + z) - (y + y) * w;
 
     float angleC = std::atan2(rightY, upY);
     if (angleC < 0.0f) angleC += kTwoPi;
@@ -108,8 +108,10 @@ void CQuaternion::Get(float* a, float* b, float* c) const {
     if (angleA < 0.0f) angleA += kTwoPi;
     *a = angleA;
 
-    float angleB = std::atan2(upZ * cosC - negRightZ * sinC,
-                              upX * cosC - rightX * sinC);
+    // fnmadd/fnmsub @0x538AD8: atan2(upZ*sinC - rightZ*cosC,
+    // rightX*cosC - upX*sinC) (TERAMATI; A/B round 1).
+    float angleB = std::atan2(upZ * sinC - rightZ * cosC,
+                              rightX * cosC - upX * sinC);
     if (angleB < 0.0f) angleB += kTwoPi;
     *b = angleB;
 }
@@ -143,13 +145,16 @@ void CQuaternion::Slerp(const CQuaternion& a, const CQuaternion& b,
     }
     constexpr float kHalfPi = 1.5707964f;  // bits 0x3FC90FDB
     constexpr float kPi = 3.1415927f;      // bits 0x40490FDB
+    // fmsub @0x538CBC/0x538CD8: sinA = sin(angle - t*angle),
+    // sinB = sin(t*angle), negated only in the flipped branch
+    // (TERAMATI; A/B round 1 coeffA sign was inverted here).
     float sinA, sinB;
     if (angle > kHalfPi) {
         const float flipped = kPi - angle;
-        sinA = std::sin(t * flipped - flipped);
+        sinA = std::sin(flipped - t * flipped);
         sinB = -std::sin(flipped * t);
     } else {
-        sinA = std::sin(t * angle - angle);
+        sinA = std::sin(angle - t * angle);
         sinB = std::sin(angle * t);
     }
     const float coeffA = sinA * invSinAngle;

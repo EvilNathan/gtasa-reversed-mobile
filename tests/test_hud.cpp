@@ -129,10 +129,8 @@ WEAK uint8 stub_NewMouseControllerState[16]
 
 // ---- CRGBA / CSprite2d (reversed; CRGBA default ctor/dtor
 // are inlined in the original and have no symbol) ----
-WEAK CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 WEAK CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-WEAK CRGBA::~CRGBA() {}
 WEAK CSprite2d::CSprite2d() : mpTexture(nullptr) {}
 WEAK CSprite2d::~CSprite2d() {}
 WEAK void CSprite2d::Delete() { spriteDeleteCount++; }

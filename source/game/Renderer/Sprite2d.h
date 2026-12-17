@@ -34,8 +34,10 @@
 // Vertex order quirk (TERAMATI everywhere): the four quad
 // vertices are (left,bottom), (right,bottom), (left,top),
 // (right,top) and the four-colour overloads map c3,c4,c1,c2
-// onto them — except SetVertices(RwOpenGLVertex*,...) which
-// maps c3,c4,c2,c1. UVs in the rect overloads are inset by
+// onto them — except SetVertices(RwOpenGLVertex*,...), whose
+// order is (left,bottom), (right,bottom), (right,top),
+// (left,top) with colours c3,c4,c2,c1 and UVs
+// (u1,v1),(u2,v2),(u4,v4),(u3,v3). UVs in the rect overloads are inset by
 // 1/1024: (eps,eps), (1+eps,eps), (eps,1+eps), (1+eps,1+eps)
 // with eps = 0.0009765625f. The 8-float overloads use exact
 // 0/1 UVs and take corners (x3,y3),(x4,y4),(x1,y1),(x2,y2).
@@ -51,9 +53,9 @@ public:
     uint8 b; // 0x02
     uint8 a; // 0x03
 
-    CRGBA();                                       // external (inlined)
+    CRGBA() {} // inlined empty in the original (no symbol)
     CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_); // external 0x6C5998
-    ~CRGBA();                                      // external (inlined)
+    ~CRGBA() {} // inlined empty in the original (no symbol)
 };
 VALIDATE_SIZE(CRGBA, 0x4);
 VALIDATE_OFFSET(CRGBA, r, 0x0);
@@ -269,8 +271,9 @@ public:
     // Colour bytes zeroed, rhw = RecipNearClip, UV untouched.
     static void SetMaskVertices(int32 num, float* screen,
                                 float z); // 0x6EEB34
-    // Colour mapping c3,c4,c2,c1 (differs from the maVertices
-    // overloads; TERAMATI).
+    // Order (left,bottom),(right,bottom),(right,top),(left,top),
+    // colours c3,c4,c2,c1, UVs (u1,v1),(u2,v2),(u4,v4),(u3,v3)
+    // (TERAMATI disasm + device A/B).
     static void SetVertices(RwOpenGLVertex* vertices,
                             CRect const& rect, CRGBA const& c1,
                             CRGBA const& c2, CRGBA const& c3,

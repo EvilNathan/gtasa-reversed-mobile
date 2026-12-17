@@ -430,7 +430,10 @@ void SeedGlobals(u8* space, u8* mission, const Seed& seed) {
 struct Snapshot {
     ScriptBuf script;
     ScriptBuf target;
-    u8 out[64];
+    // 512: ReadTextLabelFromScript type 14 zero-pads up to
+    // `length` (tested to 255) on both sides (quirk); a 64-byte
+    // out overflowed the adapter stack and crashed the case.
+    u8 out[512];
     i32 params[16];
     u8 space[8192];
     u8 mission[4096];
@@ -491,7 +494,7 @@ DT_TEST(scripting, running_script_params,
             u8* mission = side ? rMission : oMission;
             SeedGlobals(space, mission, seed);
             ScriptBuf script, target;
-            u8 out[64];
+            u8 out[512]; // see Snapshot::out
             Prefill(&script, kScriptSize, 6);
             Prefill(&target, kScriptSize, 8);
             Prefill(out, sizeof out, 10);

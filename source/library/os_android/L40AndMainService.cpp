@@ -11,7 +11,7 @@
 #include <unistd.h>
 
 extern "C" {
-int windowSize[2];
+int windowSize[2] = {1024, 600}; // orig default; duplicate def in L41, either must win with this init
 float accelerometerValues[3];
 char priceBuffer[128];
 char lastGamepadAxis[96];

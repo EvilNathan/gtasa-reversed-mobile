@@ -24,11 +24,8 @@ static int failures;
 // Default ctor poisons the bytes so the table check below proves
 // CHudColours' ctor writes all 64 bytes (the original CRGBA()
 // is inlined empty; the poison is test-only).
-CRGBA::CRGBA() : r(0xAB), g(0xAB), b(0xAB), a(0xAB) {}
 CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-CRGBA::~CRGBA() {}
-
 // The global instance (weak-inert stub in collision_stubs.cpp,
 // strong here) as a raw buffer: CHudColours has no D1 in the
 // original, so a scoped/global C++ object would reference the

@@ -31,11 +31,11 @@
 //   integrating; the declared signatures already match.
 // - The original CRGBA()/~CRGBA() are inlined empty (no symbol
 //   in the locked build, TERAMATI), so the original ctor/dtor
-//   make no calls. The canonical Sprite2d.h declares CRGBA()
-//   external, so this TU emits calls to it for value[16]
-//   (BELUM TERBUKTI until CRGBA itself is reversed and its
-//   default ctor becomes inline/empty there). The dtor is
-//   D2-only in the original, defined as such in the .cpp.
+//   make no calls. Sprite2d.h/Font.h now define them inline
+//   empty too; the earlier external declaration made this TU
+//   call a stubbed .comm and crash on device (TERAMATI). The
+//   dtor is D2-only in the original, defined as such in the
+//   .cpp.
 
 class CHudColours {
 public:

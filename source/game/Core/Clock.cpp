@@ -47,8 +47,12 @@ void NormaliseMinutesHoursDays(uint32 minutes, uint32 hours) {
     uint32 days = CClock::ms_nGameClockDays;
     if ((hours & 0xFF) >= 24) {
         const int32 t = 23 - static_cast<int32>(hours);
+        // csel sel, t, -24, hi after cmp (t & 0xFF), 0xE8
+        // (TERAMATI 0x4C1E68): t itself when the low byte is
+        // > 0xE8 (hours 24..46), else -24 (hours >= 47, where
+        // q = (hours - 24) / 24 extra days are added).
         const int32 sel =
-            ((static_cast<uint32>(t) & 0xFF) > 0xE8) ? -24 : t;
+            ((static_cast<uint32>(t) & 0xFF) > 0xE8) ? t : -24;
         const uint32 q =
             ((hours + static_cast<uint32>(sel)) & 0xFF) / 24;
         days = days + q + 1;

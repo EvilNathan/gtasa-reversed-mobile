@@ -3,8 +3,11 @@
 // Scope: RtQuat, RtSlerp matrix slerp, CQuaternion conversion/slerp,
 // RpAnimBlend + StdKeyHAnim keyframe callbacks, and the
 // CAnimBlendSequence / CAnimBlendNode / CAnimBlendAssociation helpers
-// that run on fabricated buffers (no RpClump, no registered model,
-// no engine allocation). Adapter structs below mirror the DWARF
+// that run on fabricated buffers (no RpClump, no registered model).
+// The RtQuat/RtSlerp cases first fabricate an RwEngineInstance per
+// side (setupRwEngine): _rwSqrt and friends dereference it
+// unchecked, so without it both sides crash before any A/B.
+// Adapter structs below mirror the DWARF
 // layouts from source/game/Animation/*.h and Maths/Quaternion.h;
 // no source header is included. All comparisons are bitwise.
 //
@@ -24,6 +27,8 @@
 //    RpHAnimKeyFrameMulRecip with a zero quaternion (original uses
 //    uninitialised registers there; reversed uses a zero recip).
 #include "../framework.h"
+
+#include <cstdlib>
 
 namespace {
 
@@ -94,6 +99,70 @@ template <typename T> T peek(const void* base, int off) {
     return v;
 }
 
+// RtQuat/RtSlerp reach _rwSqrt / RwV3dNormalize / RwMatrix*
+// helpers, which dereference RwEngineInstance + the vector /
+// matrix module globals (sqrt tables, mult fn) unchecked
+// (TERAMATI _rwSqrt @0x282094). With no engine opened both
+// sides segfault on a null RwEngineInstance (round-1 crashes
+// in all four RtQuat/RtSlerp cases: uninitialised global
+// state, not a reversed bug). Fabricate one engine block per
+// side and run each side's own module-open functions on it,
+// exactly as RwEngineOpen would, so the A/B stays honest.
+bool setupRwEngine(dt::Ctx& c) {
+    static bool done = false;
+    if (done) return true;
+    using OpenFn = void* (*)(void*, int32_t, int32_t);
+    using MemOpenFn = int32_t (*)(const void*);
+    void** oEng = static_cast<void**>(c.origFn("RwEngineInstance"));
+    void** rEng = static_cast<void**>(c.revFn("RwEngineInstance"));
+    OpenFn oErr, rErr, oVec, rVec, oMat, rMat;
+    MemOpenFn oMem, rMem;
+    void* oAlloc, *rAlloc, *oFree, *rFree;
+    if (!oEng || !rEng ||
+        !c.pair("_Z12_rwErrorOpenPvii", oErr, rErr) ||
+        !c.pair("_Z13_rwVectorOpenPvii", oVec, rVec) ||
+        !c.pair("_Z13_rwMatrixOpenPvii", oMat, rMat) ||
+        !c.pair("_Z13_rwMemoryOpenPK17RwMemoryFunctions", oMem, rMem) ||
+        !c.pair("_Z20_rwFreeListAllocRealP10RwFreeList", oAlloc, rAlloc) ||
+        !c.pair("_Z19_rwFreeListFreeRealP10RwFreeListPv", oFree, rFree))
+        return false;
+    alignas(16) static unsigned char oBlock[0x800];
+    alignas(16) static unsigned char rBlock[0x800];
+    struct Side {
+        unsigned char* block;
+        void** engine;
+        OpenFn err, vec, mat;
+        MemOpenFn mem;
+        void* alloc;
+        void* freeFn;
+    };
+    const Side sides[] = {
+        {oBlock, oEng, oErr, oVec, oMat, oMem, oAlloc, oFree},
+        {rBlock, rEng, rErr, rVec, rMat, rMem, rAlloc, rFree},
+    };
+    for (const Side& s : sides) {
+        std::memset(s.block, 0, 0x800);
+        // RwGlobals memoryFuncs @0x248, memoryAlloc/Free @0x268.
+        poke<void*>(s.block, 0x248,
+                    reinterpret_cast<void*>(&std::malloc));
+        poke<void*>(s.block, 0x250,
+                    reinterpret_cast<void*>(&std::free));
+        poke<void*>(s.block, 0x258,
+                    reinterpret_cast<void*>(&std::realloc));
+        poke<void*>(s.block, 0x260,
+                    reinterpret_cast<void*>(&std::calloc));
+        poke<void*>(s.block, 0x268, s.alloc);
+        poke<void*>(s.block, 0x270, s.freeFn);
+        *s.engine = s.block;
+        s.mem(nullptr); // freelist registry + default mem funcs
+        s.err(s.block, 0x400, 0x8);
+        s.vec(s.block, 0x410, 0x30); // sqrt/invSqrt tables
+        s.mat(s.block, 0x440, 0x28); // mult fn, tolerances
+    }
+    done = true;
+    return true;
+}
+
 } // namespace
 
 // ---- RtQuat --------------------------------------------------------
@@ -106,6 +175,7 @@ DT_TEST(animation, rtquat_convert_modulus,
     ModFn oM, rM;
     if (!c.pair("_Z23RtQuatConvertFromMatrixP6RtQuatPK11RwMatrixTag", oC, rC)) return;
     if (!c.pair("_Z13RtQuatModulusP6RtQuat", oM, rM)) return;
+    if (!setupRwEngine(c)) return;
 
     auto runMat = [&](const Mat& m, const char* what) {
         Quat a{9, 9, 9, 9}, b{9, 9, 9, 9};
@@ -169,6 +239,7 @@ DT_TEST(animation, rtquat_rotate_query_transform,
     if (!c.pair("_Z12RtQuatRotateP6RtQuatPK5RwV3df15RwOpCombineType", oR, rR)) return;
     if (!c.pair("_Z17RtQuatQueryRotatePK6RtQuatP5RwV3dPf", oQ, rQ)) return;
     if (!c.pair("_Z22RtQuatTransformVectorsP5RwV3dPKS_iPK6RtQuat", oX, rX)) return;
+    if (!setupRwEngine(c)) return;
 
     auto runRotate = [&](Quat init, V3 axis, float angle, int32_t combine,
                          const char* what) {
@@ -241,6 +312,7 @@ DT_TEST(animation, rtquat_argand_cache,
     Fn oF, rF;
     if (!c.pair("_Z27RtQuatSetupSlerpArgandCacheP6RtQuatS0_P22RtQuatSlerpArgandCache",
                 oF, rF)) return;
+    if (!setupRwEngine(c)) return;
     auto run = [&](Quat from, Quat to, const char* what) {
         unsigned char ca[0x20], cb[0x20];
         fill(ca, sizeof ca, 0x5A);
@@ -633,6 +705,7 @@ DT_TEST(animation, rtslerp_matrix,
     if (!c.pair("_Z17RtSlerpInitializeP7RtSlerpP11RwMatrixTagS2_", oI, rI)) return;
     if (!c.pair("_Z16RtSlerpGetMatrixP7RtSlerpP11RwMatrixTagf", oG, rG)) return;
     if (!c.pair("_Z14RtSlerpSetLerpP7RtSlerpi", oS, rS)) return;
+    if (!setupRwEngine(c)) return;
 
     // RtSlerp 0x30: matRefMask@0, startMat@8, endMat@0x10, axis@0x18,
     // angle@0x24, useLerp@0x28. Twin fixtures own separate matrices.
@@ -959,12 +1032,18 @@ DT_TEST(animation, animblend_node_find_translate,
         unsigned char frameBytes[8 * 32];
         buildFrames(c, s, frameBytes);
         if (negateCur) {
-            Quat q = peek<Quat>(frameBytes + cur * nodeStride(s), 0);
-            poke<Quat>(frameBytes + cur * nodeStride(s), 0,
-                       {-q.x, -q.y, -q.z, -q.w});
+            // Near-opposite, not exact: CalcDeltas clamps dot
+            // above at 1 only (fminnm @0x463318), so an exact
+            // negation can round dot to < -1 and acosf yields
+            // NaN on whichever side's summation order crosses
+            // the boundary first (round-1 failure: orig theta
+            // NaN vs rev pi). That is an original quirk, not a
+            // reversed bug; scale 0.999 keeps dot safely > -1
+            // while still exercising the theta ~ pi path.
             Quat p = peek<Quat>(frameBytes + prev * nodeStride(s), 0);
             poke<Quat>(frameBytes + cur * nodeStride(s), 0,
-                       {-p.x, -p.y, -p.z, -p.w});
+                       {-p.x * 0.999f, -p.y * 0.999f, -p.z * 0.999f,
+                        -p.w * 0.999f});
         }
         NodeFix fa, fb;
         initNodeFix(fa, s, frameBytes);

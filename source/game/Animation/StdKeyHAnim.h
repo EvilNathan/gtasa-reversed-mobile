@@ -11,9 +11,9 @@
 // INFERENSI / BELUM TERBUKTI.
 //
 // Layouts DWARF rphanim.h:111 / :135 (both size 0x30). The
-// quaternion multiply convention matches CQuaternion (see
-// Maths/Quaternion.h): w = dot(xyz) - a.w*b.w, cross term
-// flipped vs Hamilton (TERAMATI in Add/MulRecip).
+// quaternion multiply is the Hamilton product, matching
+// CQuaternion::Multiply (TERAMATI in Add/MulRecip; corrected
+// after device A/B round 1, identity Add w sign).
 //
 // Integration conflicts (do not edit those files from here):
 // - RpAnimBlend.cpp / RpHAnim.cpp declare these 8 functions

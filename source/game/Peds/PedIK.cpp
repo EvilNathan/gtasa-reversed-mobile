@@ -134,8 +134,11 @@ RwMatrixTag* ClumpModelling(void* clump) {
     return &At<RwFrame*>(clump, 0x8)->modelling;
 }
 
+// ExtractYawAndPitchWorld's clamp (TERAMATI 0x5B43C4):
+// fcmp v, -1 / b.lt keeps -1, and b.lt is also taken for a
+// NaN v (unordered), so NaN clamps to -1, not through acos.
 float ClampUnit(float v) {
-    if (v < -1.0f)
+    if (!(v >= -1.0f))
         return -1.0f;
     if (v > 1.0f)
         return 1.0f;
@@ -202,12 +205,17 @@ void CPedIK::ExtractYawAndPitchWorld(RwMatrixTag* matrix,
 MoveLimbResult CPedIK::MoveLimb(LimbOrientation& limb, float yaw,
                                 float pitch,
                                 LimbMovementInfo& info) {
+    // Branch structure transcribed (0x5B4464): the fcmp/b.ge
+    // and fcmp/b.lt tests are taken/not-taken for unordered
+    // operands in ways plain < comparisons do not reproduce
+    // (e.g. a NaN scale in the overload below clamps to the
+    // min limit with CANT_REACH_TARGET).
     MoveLimbResult result;
     float newYaw;
-    if (std::fabs(limb.yaw - yaw) < info.yawD) {
+    if (!(std::fabs(limb.yaw - yaw) >= info.yawD)) {
         result = REACHED_TARGET;
         newYaw = yaw;
-    } else if (limb.yaw < yaw) {
+    } else if (!(limb.yaw >= yaw)) {
         newYaw = limb.yaw + info.yawD;
         result = HAVENT_REACHED_TARGET;
     } else if (limb.yaw > yaw) {
@@ -225,15 +233,15 @@ clampYaw:
     if (newYaw > info.maxYaw) {
         result = CANT_REACH_TARGET;
         limb.yaw = info.maxYaw;
-    } else if (newYaw < info.minYaw) {
+    } else if (!(newYaw >= info.minYaw)) {
         result = CANT_REACH_TARGET;
         limb.yaw = info.minYaw;
     }
 
     float newPitch;
-    if (std::fabs(limb.pitch - pitch) < info.pitchD) {
+    if (!(std::fabs(limb.pitch - pitch) >= info.pitchD)) {
         newPitch = pitch;
-    } else if (limb.pitch < pitch) {
+    } else if (!(limb.pitch >= pitch)) {
         newPitch = limb.pitch + info.pitchD;
         result = HAVENT_REACHED_TARGET;
     } else if (limb.pitch > pitch) {
@@ -250,7 +258,7 @@ clampPitch:
     if (newPitch > info.maxPitch) {
         result = CANT_REACH_TARGET;
         limb.pitch = info.maxPitch;
-    } else if (newPitch < info.minPitch) {
+    } else if (!(newPitch >= info.minPitch)) {
         result = CANT_REACH_TARGET;
         limb.pitch = info.minPitch;
     }
@@ -264,17 +272,20 @@ MoveLimbResult CPedIK::MoveLimb(LimbOrientation& limb, float yaw,
     limb.yaw = yaw * scale;
     limb.pitch = pitch * scale;
     MoveLimbResult result = HAVENT_REACHED_TARGET;
+    // fcmp/b.gt max, then fcmp/b.ge min (0x5B4540): a NaN
+    // scaled angle (NaN scale/yaw/pitch) fails both and
+    // clamps to the min limit with CANT_REACH_TARGET.
     if (limb.yaw > info.maxYaw) {
         result = CANT_REACH_TARGET;
         limb.yaw = info.maxYaw;
-    } else if (limb.yaw < info.minYaw) {
+    } else if (!(limb.yaw >= info.minYaw)) {
         result = CANT_REACH_TARGET;
         limb.yaw = info.minYaw;
     }
     if (limb.pitch > info.maxPitch) {
         result = CANT_REACH_TARGET;
         limb.pitch = info.maxPitch;
-    } else if (limb.pitch < info.minPitch) {
+    } else if (!(limb.pitch >= info.minPitch)) {
         result = CANT_REACH_TARGET;
         limb.pitch = info.minPitch;
     }

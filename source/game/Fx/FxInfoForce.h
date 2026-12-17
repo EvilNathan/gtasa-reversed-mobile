@@ -36,8 +36,8 @@
 //   as-is.
 // - Load (0x43B0F4): tail-calls m_interpInfo.Load(file)
 //   (FxInterpInfo32_c::Load); `version` is ignored.
-// - GetValue (0x43B0FC): the interp time is b when
-//   m_timeModeParticle == 0, else a / d (the fdiv is computed
+// - GetValue (0x43B0FC): the interp time is a / d when
+//   m_timeModeParticle == 0, else b (the fdiv is computed
 //   unconditionally before the select, so FP flags may be
 //   raised even in the b branch — quirk). It evaluates
 //   m_interpInfo.GetVal(values, time) into a 3-float stack

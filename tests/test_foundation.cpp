@@ -139,14 +139,15 @@ int main() {
         CHECK(Near(r.x, q.x) && Near(r.y, q.y) && Near(r.z, q.z) &&
               Near(r.w, q.w));
     }
-    // CQuaternion: Slerp endpoints (t=0 -> -a, t=1 -> b) and
+    // CQuaternion: Slerp endpoints (t=0 -> a, t=1 -> b; coeffA sign
+    // fixed from device A/B 2026-12-17) and
     // zero-angle copy of b.
     {
         const CQuaternion a(0.0f, 0.0f, 0.0f, 1.0f);
         const CQuaternion b(0.0f, 0.0f, 0.7071068f, 0.7071068f);
         CQuaternion r;
         r.Slerp(a, b, 0.0f);
-        CHECK(Near(r.w, -1.0f) && Near(r.z, 0.0f));
+        CHECK(Near(r.w, 1.0f) && Near(r.z, 0.0f));
         r.Slerp(a, b, 1.0f);
         CHECK(Near(r.z, b.z) && Near(r.w, b.w));
         r.Slerp(b, b, 0.5f);

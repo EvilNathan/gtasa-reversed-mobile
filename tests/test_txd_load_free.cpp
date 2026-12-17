@@ -73,8 +73,6 @@ WEAK char g_theTextStorage[0xAB0] asm("TheText");
 
 WEAK CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-WEAK CRGBA::~CRGBA() {}
-
 WEAK RwBool RwTextureDestroy(RwTexture* texture) {
     g_destroyedTextures.push_back(texture);
     return 1;

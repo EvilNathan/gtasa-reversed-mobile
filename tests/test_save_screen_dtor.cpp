@@ -40,11 +40,8 @@ static int Count(const char* s) {
 }
 
 // ---- weak stubs for reversed symbols (first, out-of-line) ------------------
-WEAK CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 WEAK CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-WEAK CRGBA::~CRGBA() {}
-
 // MenuScreen base (reversed). The real D2 also destroys
 // arrowTex when set; it is always nullptr here.
 WEAK MenuScreen::MenuScreen(bool hasBack_)

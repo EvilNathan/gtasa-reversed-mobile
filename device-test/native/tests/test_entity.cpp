@@ -302,7 +302,12 @@ DT_TEST(vehicle, handling_convert,
         put<u8>(base.b, 0x20, static_cast<u8>(
                      iter % 5 == 0 ? 0 : c.irand(1, 255))); // submerged
         put<char>(base.b, 0x2C + 0x48, c.irand(0, 1) ? '4' : 'F');
-        put<u8>(base.b, 0x2C + 0x4A, static_cast<u8>(c.irand(0, 6))); // gears
+        // gears capped at 5: InitGearRatios (called by both
+        // conversions) writes m_GearRatio[6] at +0x48 for
+        // gears >= 6, overwriting m_nNumberOfGears (+0x4A) with
+        // float bytes on BOTH sides -> runaway loop (quirk,
+        // TERAMATI disasm + device timeout). Out of domain.
+        put<u8>(base.b, 0x2C + 0x4A, static_cast<u8>(c.irand(0, 5))); // gears
         put<float>(base.b, 0x2C + 0x50, c.frand(-10.f, 10.f));
         // keep the flat-velocity loop short (decrements 0.01/step)
         put<float>(base.b, 0x2C + 0x58, c.frand(-50.f, 250.f));
@@ -373,8 +378,9 @@ DT_TEST(vehicle, handling_convert,
 // cTransmission 0x68: gear ratios 0x00[6]x0xC, drive/engine type
 // 0x48/0x49, gears 0x4A, flags 0x4C, engineAccel 0x50, inertia
 // 0x54, maxVel 0x58, maxFlatVel 0x5C, maxReverseVel 0x60,
-// velocity 0x64. Guard-extended buffer: InitGearRatios with >5
-// gears writes past the ratio array in the original too.
+// velocity 0x64. Gears capped at 5: InitGearRatios with >= 6
+// gears writes m_GearRatio[6] over m_nNumberOfGears itself
+// (+0x4A) on both sides and loops away (quirk, TERAMATI).
 // CalculateDriveAcceleration reads the CTimer global on its main
 // path (orig/rev globals may differ), so only its two guard
 // early-returns are A/B-tested here.
@@ -402,7 +408,7 @@ DT_TEST(vehicle, transmission_gears,
     for (int iter = 0; iter < 300; ++iter) {
         Buf<0x100> base;
         fillBytes(c, base.b, sizeof base.b);
-        int gears = iter < 40 ? iter % 8 : c.irand(0, 7);
+        int gears = iter < 40 ? iter % 6 : c.irand(0, 5);
         put<u8>(base.b, 0x4A, static_cast<u8>(gears));
         const float velEdges[] = {0.f, 1.f, -1.f, 0.5f, 1e30f, -0.25f};
         put<float>(base.b, 0x58, iter < 60 ? velEdges[iter % 6]
@@ -629,6 +635,11 @@ DT_TEST(vehicle, automobile_helpers,
         "_ZNK11CAutomobile11IsDoorReadyEj",
         "_ZNK11CAutomobile15IsDoorFullyOpenEj",
         "_ZNK11CAutomobile22GetDooorAngleOpenRatioEj",
+        "_ZNK11CAutomobile22GetDooorAngleOpenRatioE6eDoors",
+        "_ZNK11CAutomobile11IsDoorReadyE6eDoors",
+        "_ZNK11CAutomobile15IsDoorFullyOpenE6eDoors",
+        "_ZNK11CAutomobile12IsDoorClosedE6eDoors",
+        "_ZNK11CAutomobile13IsDoorMissingE6eDoors",
         "_ZN5CDoor4OpenEf",
         "_ZNK5CDoor17GetAngleOpenRatioEv",
         "_ZNK5CDoor8IsClosedEv",
@@ -674,6 +685,26 @@ DT_TEST(vehicle, automobile_helpers,
     PAIR("_ZNK11CAutomobile11IsDoorReadyEj", oReadyU, rReadyU);
     PAIR("_ZNK11CAutomobile15IsDoorFullyOpenEj", oFullU, rFullU);
     PAIR("_ZNK11CAutomobile22GetDooorAngleOpenRatioEj", oRatioU, rRatioU);
+    // The u32 door overloads dispatch virtually to the eDoors
+    // overloads for door >= 8 (vtable slots TERAMATI disasm:
+    // ratio 0xF0, ready 0xF8, fullyOpen 0x100, closed 0x108,
+    // missing 0x110; ready/fullyOpen also call missing). The
+    // random buffer vptr crashed the case; give each side a
+    // fake vtable pointing at its own eDoors functions.
+    void *oRatioE, *rRatioE, *oReadyE, *rReadyE, *oFullE, *rFullE,
+        *oClosedE, *rClosedE, *oMissingE, *rMissingE;
+    PAIR("_ZNK11CAutomobile22GetDooorAngleOpenRatioE6eDoors", oRatioE, rRatioE);
+    PAIR("_ZNK11CAutomobile11IsDoorReadyE6eDoors", oReadyE, rReadyE);
+    PAIR("_ZNK11CAutomobile15IsDoorFullyOpenE6eDoors", oFullE, rFullE);
+    PAIR("_ZNK11CAutomobile12IsDoorClosedE6eDoors", oClosedE, rClosedE);
+    PAIR("_ZNK11CAutomobile13IsDoorMissingE6eDoors", oMissingE, rMissingE);
+    static void* oVt[0x118 / 8];
+    static void* rVt[0x118 / 8];
+    oVt[0xF0 / 8] = oRatioE;  rVt[0xF0 / 8] = rRatioE;
+    oVt[0xF8 / 8] = oReadyE;  rVt[0xF8 / 8] = rReadyE;
+    oVt[0x100 / 8] = oFullE;  rVt[0x100 / 8] = rFullE;
+    oVt[0x108 / 8] = oClosedE; rVt[0x108 / 8] = rClosedE;
+    oVt[0x110 / 8] = oMissingE; rVt[0x110 / 8] = rMissingE;
     PAIR("_ZN5CDoor4OpenEf", oDoorOpen, rDoorOpen);
     PAIR("_ZNK5CDoor17GetAngleOpenRatioEv", oRatio, rRatio);
     PAIR("_ZNK5CDoor8IsClosedEv", oDoorClosed, rDoorClosed);
@@ -717,17 +748,19 @@ DT_TEST(vehicle, automobile_helpers,
         put<float>(base.b, 0xAB4, c.frand(-10.f, 10.f));
 
         Buf<0xBC8> a = base, b = base;
+        put<void*>(a.b, 0x00, oVt);
+        put<void*>(b.b, 0x00, rVt);
         c.expectEq<int>(oJacked(a.b), rJacked(b.b), "GetJackedCounter");
         oHide(a.b); rHide(b.b);
         oShow(a.b); rShow(b.b);
-        c.expectMem(a.b, b.b, sizeof a.b, "Hide/ShowAllComps");
+        c.expectMem(a.b + 8, b.b + 8, sizeof a.b - 8, "Hide/ShowAllComps"); // skip vptr
         c.expectEq<int>(oInAir(a.b), rInAir(b.b), "IsInAir");
         oHorn(a.b); rHorn(b.b);
         float heli = c.frand(-3.2f, 3.2f);
         oSetHeli(a.b, heli); rSetHeli(b.b, heli);
-        c.expectMem(a.b, b.b, sizeof a.b, "ReduceHornCounter/SetHeliOrientation");
+        c.expectMem(a.b + 8, b.b + 8, sizeof a.b - 8, "ReduceHornCounter/SetHeliOrientation"); // skip vptr
         oClearHeli(a.b); rClearHeli(b.b);
-        c.expectMem(a.b, b.b, sizeof a.b, "ClearHeliOrientation");
+        c.expectMem(a.b + 8, b.b + 8, sizeof a.b - 8, "ClearHeliOrientation"); // skip vptr
         c.expectF32(oRoll(a.b), rRoll(b.b), "GetCarRoll");
         c.expectF32(oPitch(a.b), rPitch(b.b), "GetCarPitch");
         c.expectF32(oHeight(a.b), rHeight(b.b), "GetHeightAboveRoad");

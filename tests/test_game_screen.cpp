@@ -123,11 +123,8 @@ WEAK float CharSelectScreen::GetMenuLeft() { return 0.0f; }
 
 // CRGBA (reversed, Sprite2d.cpp): weak, only GetColor above
 // constructs one.
-WEAK CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 WEAK CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-WEAK CRGBA::~CRGBA() {}
-
 // ---- globals (strong data; weak inert copies may exist in
 // collision_stubs.cpp) ------------------------------------------------------
 MobileSettingsEntry stubSettings[MS_MAX]
