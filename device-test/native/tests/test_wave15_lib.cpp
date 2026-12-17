@@ -41,7 +41,14 @@
 //    with InitDeviceDefaults values, linked into rev DeviceList,
 //    with a context created by rev alcCreateContext itself.
 //    alcGetProcAddress/alcGetEnumValue may likewise fail alone
-//    on the stub tables.
+//    on the stub tables. Wave15al triage (7/88): thunk state was
+//    split per chunk (L38 statics vs L35 namespace copies vs
+//    extern "C" stubs in L33/L32, alc_init pthread_mutex_init on
+//    the 0x14 RWLock, L35 NewThunkEntry mangled to a stub, and
+//    Insert/Lookup/RemoveUIntMapKey binding the ORIGINAL exports
+//    at runtime); source now has one extern "C" thunk state in
+//    L38 + extern "C" UIntMap wrappers in L35. Setup gen ids and
+//    error are checked, DefaultSlot is full-size 0x2110.
 //    Object ids differ per side and are never compared raw;
 //    alGetError is compared after every entry. Rendered PCM is
 //    compared with a small int16 tolerance (mixer rounding),
@@ -60,6 +67,14 @@
 //    bytes are expected identical for the small payloads here.
 //    png_struct/png_info snapshots mask pointer lanes (allocs
 //    differ per side) and check their null-ness instead.
+//    Wave15png triage (82/216): write-setup crashes were the
+//    28-byte fake ICC profile ("too short" png_error in setup,
+//    before setjmp was armed) -- seed now uses a minimal valid
+//    132-byte profile + png_set_eXIf_1, and setup/teardown arm
+//    setjmp themselves. png_core crashed on a 4-arg call to the
+//    7-arg png_create_png_struct. png_read_update_info errored
+//    on a source channels double-count (RGBA=5) in
+//    png_read_transform_info, fixed in L19.
 //  - libjpeg: stdio tmpfile dest/src (no jpeg_mem_* in this
 //    build), JCS_RGB input is RGBA-strided (L08 quirk:
 //    input_components == 4). Custom error_exit longjmps to the
@@ -69,7 +84,15 @@
 //    JDCT_ISLOW and encode/decode then error 48, so the adapter
 //    pokes dct_method=2 after jpeg_set_defaults and after every
 //    jpeg_read_header, exactly like the game's own
-//    JPegCompressScreen/JPegDecompressToRaster.
+//    JPegCompressScreen/JPegDecompressToRaster. Wave15jpg triage
+//    (group died after jinit_compress_4): rev scanline encode
+//    errors and decompress pixels differ -- root BELUM TERBUKTI,
+//    error text/msg_code are now compared so the rerun names
+//    the rev error. bitread/huff fixtures seed the real
+//    bitread_working_state layout + a built derived table;
+//    jinit_*_master entries run through start_compress/
+//    start_decompress (standalone start_pass crashed), other
+//    jinit entries get dimension-calc prerequisites.
 //  - mpg123: fresh handle per entry via mpg123_new (covered
 //    setup), quiet flag on. Synth entries explicitly run
 //    INT123_frame_buffers + make_decode_tables +
@@ -274,15 +297,14 @@ unsigned alFakeAvail(void*) { return 0; }
 i64 alFakeLatency(void*) { return 0; }
 
 void* alFakeRevDevice(dt::Ctx& c) {
-    // alc_init creates the LocalContext pthread key and
-    // ThunkInit sizes the thunk array; without them
+    // alc_init creates the LocalContext pthread key and calls
+    // ThunkInit (sizes the thunk array); without them
     // GetContextRef/NewThunkEntry dereference key 0 / realloc
     // a zero-size array. Once per process (fork-per-case).
     static bool inited = false;
     if (!inited) {
         inited = true;
         c.rev<void (*)()>("alc_init")();
-        c.rev<void (*)()>("ThunkInit")();
     }
     u8* dev = static_cast<u8*>(std::calloc(1, 0x16220));
     if (!dev) return nullptr;
@@ -309,10 +331,12 @@ void* alFakeRevDevice(dt::Ctx& c) {
         wrU32(dev, 0xF8 + 4 * i, 0xFFFFFFFFu); // ChannelOffsets
     // DefaultSlot: orig loopback allocates slot+effect; rev
     // alcLoopbackOpenDeviceSOFT shortcut does not. Seed a zeroed
-    // slot (effect type 0) so mixer/default-slot readers see a
-    // non-null slot; it leaks on close (DecRef does not free it
-    // in rev source either), one per forked case.
-    wrPtr(dev, 0x161E8, std::calloc(1, 0x165));
+    // full-size ALeffectslot (0x2110, ref/id at +0x2108/+0x210c;
+    // the old 0x165 allocation under-ran those fields) so
+    // mixer/default-slot readers see a non-null slot; it leaks
+    // on close (DecRef does not free it in rev source either),
+    // one per forked case.
+    wrPtr(dev, 0x161E8, std::calloc(1, 0x2110));
     static void* funcs[14] = {};
     funcs[0] = reinterpret_cast<void*>(&alFakeTrue);   // OpenPlayback
     funcs[1] = reinterpret_cast<void*>(&alFakeNoop);   // ClosePlayback
@@ -362,6 +386,15 @@ bool alSetup(dt::Ctx& c, AlSide& s, bool rev) {
     s.fn<GenFn>("alGenEffects")(2, s.eff);
     s.fn<GenFn>("alGenFilters")(2, s.filt);
     s.fn<GenFn>("alGenAuxiliaryEffectSlots")(2, s.slot);
+    // Gen failure must be a recorded fail, not a later crash on
+    // id 0 (rev gen-slot silently produced 0 while its
+    // NewThunkEntry bound a zero stub; wave15al triage).
+    for (u32 id : s.buf) c.check(id != 0, "alSetup buffer id nonzero");
+    for (u32 id : s.src) c.check(id != 0, "alSetup source id nonzero");
+    for (u32 id : s.eff) c.check(id != 0, "alSetup effect id nonzero");
+    for (u32 id : s.filt) c.check(id != 0, "alSetup filter id nonzero");
+    for (u32 id : s.slot) c.check(id != 0, "alSetup slot id nonzero");
+    c.check(s.err() == 0, "alSetup gen error clean");
     auto pcm = alPcm();
     using BufDataFn = void (*)(u32, int, const void*, int, int);
     s.fn<BufDataFn>("alBufferData")(s.buf[0], kAlFormatStereo16,
@@ -1691,7 +1724,9 @@ void pngSeedInfo(PngSide& s) {
     s.fn<void (*)(void*, void*, const u8*)>("png_set_tIME")(png, info,
                                                              ptime);
     u8 exif[16] = {'I', 'I', 42, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    s.fn<void (*)(void*, void*, int, const u8*)>("png_set_eXIf")(
+    // png_set_eXIf is a dead API (warning only, stores nothing);
+    // png_set_eXIf_1 is the storing entry (TERAMATI L15).
+    s.fn<void (*)(void*, void*, int, const u8*)>("png_set_eXIf_1")(
         png, info, 16, exif);
     // sPLT: one palette, 4 entries.
     struct SpltEntry {
@@ -1713,11 +1748,25 @@ void pngSeedInfo(PngSide& s) {
     Splt splt{"wave15pal", 8, {}, entries, 4, 0};
     s.fn<void (*)(void*, void*, const Splt*, int)>("png_set_sPLT")(
         png, info, &splt, 1);
-    const char* profile = "fake-icc-profile-data-wave15";
+    // Minimal valid ICC profile (132 bytes, no tags): the old
+    // 28-byte fake tripped png_icc_check_length "too short" as a
+    // level-2 png_error during setup, longjmping through an
+    // unarmed jmp_buf and crashing every write-setup case
+    // (TERAMATI wave15png triage). Header fields per
+    // png_icc_check_header: length, class mntr, space RGB ,
+    // PCS XYZ , intent 0, acsp, D50 illuminant, tag count 0.
+    u8 profile[132] = {};
+    profile[3] = 132; // length BE32
+    std::memcpy(profile + 12, "mntr", 4);
+    std::memcpy(profile + 16, "RGB ", 4);
+    std::memcpy(profile + 20, "XYZ ", 4);
+    std::memcpy(profile + 36, "acsp", 4);
+    static const u8 kD50[12] = {0x00, 0x00, 0xf6, 0xd6, 0x00, 0x01,
+                                0x00, 0x00, 0x00, 0x00, 0xd3, 0x2d};
+    std::memcpy(profile + 68, kD50, 12);
     s.fn<void (*)(void*, void*, const char*, int, const u8*, u32)>(
-        "png_set_iCCP")(png, info, "wave15icc", 0,
-                        reinterpret_cast<const u8*>(profile),
-                        u32(std::strlen(profile)));
+        "png_set_iCCP")(png, info, "wave15icc", 0, profile,
+                        u32(sizeof profile));
     // Text: tEXt + zTXt + iTXt entries (png_text 0x38, key @8).
     struct PngText {
         i32 compression;
@@ -1768,6 +1817,10 @@ void pngSeedInfo(PngSide& s) {
 bool pngWriteSetup(dt::Ctx& c, PngSide& s, bool rev) {
     s.c = &c;
     s.rev = rev;
+    // Arm before any libpng call: a setup png_error longjmps to
+    // pngErrFn, which needs a live jmp_buf (write cases used to
+    // arm only around the body, after setup).
+    if (setjmp(s.jb) != 0) return false;
     using CreateFn = void* (*)(const char*, void*, void*, void*);
     g_pngCur = &s;
     s.png = s.fn<CreateFn>("png_create_write_struct")(
@@ -1794,6 +1847,7 @@ bool pngReadSetup(dt::Ctx& c, PngSide& s, bool rev,
                   const std::vector<u8>& bytes) {
     s.c = &c;
     s.rev = rev;
+    if (setjmp(s.jb) != 0) return false;
     s.io = bytes;
     s.ioPos = 0;
     using CreateFn = void* (*)(const char*, void*, void*, void*);
@@ -1816,6 +1870,11 @@ bool pngReadSetup(dt::Ctx& c, PngSide& s, bool rev,
 void pngTeardown(PngSide& s, bool writeSide) {
     if (!s.png) return;
     g_pngCur = &s;
+    if (setjmp(s.jb) != 0) { // destroy error: recorded, not crash
+        s.png = nullptr;
+        s.info = nullptr;
+        return;
+    }
     if (writeSide) {
         using DestroyFn = void (*)(void**, void**);
         s.fn<DestroyFn>("png_destroy_write_struct")(&s.png, &s.info);
@@ -1881,6 +1940,7 @@ void pngReadEntry(dt::Ctx& c, const std::vector<u8>& bytes, F&& body) {
         g_pngCur = &s;
         if (setjmp(s.jb) == 0) body(s, side);
         std::memcpy(infoSnap[side], s.info, 0x168);
+        infoSnap[side][0xaf] = 0; // mod_time pad byte, not a field
         std::memcpy(err[side], s.err, sizeof err[side]);
         std::memcpy(warn[side], s.warn, sizeof warn[side]);
         errN[side] = s.errCount;
@@ -1909,13 +1969,18 @@ void body_w15_png_core(dt::Ctx& c, int entry) {
             PngSide s;
             s.c = &c;
             s.rev = side == 1;
-            using CreateFn = void* (*)(const char*, void*, void*, void*);
-            // png_create_png_struct is the internal creator behind
-            // read/write struct creation; mode byte distinguishes.
+            // png_create_png_struct takes 7 args (mem_ptr +
+            // malloc/free fns after warning_fn, L12Png.h); the
+            // old 4-arg call passed garbage malloc/free pointers
+            // and crashed every png_core case (TERAMATI triage).
+            using CreateFn = void* (*)(const char*, void*, void*, void*,
+                                       void*, void*, void*);
             g_pngCur = &s;
+            if (setjmp(s.jb) != 0) continue;
             s.png = s.fn<CreateFn>("png_create_png_struct")(
                 "1.6.34", &s, reinterpret_cast<void*>(&pngErrFn),
-                reinterpret_cast<void*>(&pngWarnFn));
+                reinterpret_cast<void*>(&pngWarnFn), nullptr, nullptr,
+                nullptr);
             c.check(s.png != nullptr, "png_create_png_struct non-null");
             if (!s.png) continue;
             g_pngCur = &s;
@@ -3516,19 +3581,33 @@ void body_w15_png_handle_c(dt::Ctx& c, int entry) {
     });
     return;
     }
-    // png_decompress_chunk(png, comp_type, length, ...): internal
-    // helper used by zTXt/iCCP; drive via a stored payload.
+    // png_decompress_chunk(png, chunklength, prefix_size,
+    // &newlength): internal helper used by zTXt/iCCP. It reads
+    // the compressed bytes from png_ptr->read_buffer (not the IO
+    // stream) and *newlength is the size cap in / actual out;
+    // handle_zTXt passes -1. The old fixture fed IO + cap 0, so
+    // both sides errored on garbage (TERAMATI triage).
     pngReadEntry(c, bytes, [&](PngSide& s, int) {
         s.fn<void (*)(void*, void*)>("png_read_info")(s.png, s.info);
         auto z = storedZlib("decompress chunk wave15 payload");
-        s.io = z;
-        s.ioPos = 0;
+        u8* readBuf = static_cast<u8*>(std::malloc(z.size()));
+        std::memcpy(readBuf, z.data(), z.size());
+        wrPtr(static_cast<u8*>(s.png), 0x490, readBuf); // read_buffer
+        size_t readBufSize = z.size();
+        std::memcpy(static_cast<u8*>(s.png) + 0x498, &readBufSize,
+                    sizeof readBufSize); // read_buffer_size
         std::memcpy(static_cast<u8*>(s.png) + 0x250, "zTXt", 4);
         s.fn<void (*)(void*)>("png_reset_crc")(s.png);
-        size_t newLen = 0;
+        size_t newLen = size_t(-1);
         int rc = s.fn<int (*)(void*, u32, size_t, size_t*)>(
             "png_decompress_chunk")(s.png, u32(z.size()), 0, &newLen);
-        c.check(rc == 0 || rc == 1, "png_decompress_chunk rc sane");
+        c.check(rc == 1, "png_decompress_chunk rc 1");
+        c.check(newLen == std::strlen("decompress chunk wave15 payload"),
+                "png_decompress_chunk newlength");
+        u8* out = static_cast<u8*>(rdPtr(static_cast<u8*>(s.png), 0x490));
+        c.check(out && std::memcmp(out, "decompress chunk wave15 payload",
+                                   newLen) == 0,
+                "png_decompress_chunk payload");
     });
 }
 DT_TEST(wave15png, w15_png_handle_c_0, "png_handle_pCAL") { body_w15_png_handle_c(c, 0); }
@@ -3555,14 +3634,22 @@ void body_w15_png_read_row_inflate(dt::Ctx& c, int entry) {
                 break;
             case 1: {
                 // png_inflate_read(png, read_buffer, &chunk_bytes,
-                // next_out, &out_size, finish)
-                u8 readBuf[256];
-                u32 chunkBytes = 256;
-                size_t outSize = 64;
+                // next_out, &out_size, finish). Prerequisite:
+                // zstream claimed for the current chunk (else the
+                // original returns an unset register -- the old
+                // fixture compared that garbage). After
+                // png_read_info the IO sits at the IDAT payload:
+                // stored zlib of 520 raw bytes = 531 bytes.
+                u32 chunkName = rdu32(static_cast<u8*>(s.png), 0x250);
+                s.fn<int (*)(void*, u32)>("png_inflate_claim")(s.png,
+                                                               chunkName);
+                u8 readBuf[1024] = {};
+                u32 chunkBytes = 531;
+                size_t outSize = 520;
                 iv[side] = s.fn<int (*)(void*, u8*, u32*, u8*, size_t*,
                                         int)>("png_inflate_read")(
-                    s.png, readBuf, &chunkBytes, buf[side], &outSize, 0);
-                iv[side] = iv[side] * 1000 + int(outSize);
+                    s.png, readBuf, &chunkBytes, buf[side], &outSize, 1);
+                iv[side] = iv[side] * 100000 + int(outSize);
                 break;
             }
             case 2: {
@@ -3885,6 +3972,7 @@ void body_w15_png_push_b(dt::Ctx& c, int entry) {
             return;
         }
         int prog[2][3] = {};
+        u8 progRowSnap[2][kPngW * 4] = {};
         for (int side = 0; side < 2; ++side) {
             PngSide s;
             s.c = &c;
@@ -3904,11 +3992,42 @@ void body_w15_png_push_b(dt::Ctx& c, int entry) {
                 reinterpret_cast<void*>(&pngProgRowFn),
                 reinterpret_cast<void*>(&pngProgEndFn));
             if (setjmp(s.jb) == 0) {
+                if (entry == 13) {
+                    // png_push_process_row expects a complete row
+                    // in row_buf with prev_row allocated (its only
+                    // caller is png_process_IDAT_data at avail_out
+                    // == 0). Feed through the IDAT header so
+                    // push_have_info allocates the row buffers,
+                    // seed one filter-0 row, then call it. The
+                    // old fixture called it after the full stream,
+                    // when row state was already finished.
+                    size_t idat = 0;
+                    for (size_t i = 0; i + 4 <= s.io.size(); ++i)
+                        if (std::memcmp(s.io.data() + i, "IDAT", 4) == 0)
+                            idat = i;
+                    s.fn<void (*)(void*, void*, u8*, size_t)>(
+                        "png_process_data")(s.png, s.info, s.io.data(),
+                                            idat + 4);
+                    u8* rowBuf = static_cast<u8*>(
+                        rdPtr(static_cast<u8*>(s.png), 0x260));
+                    u8* prevRow = static_cast<u8*>(
+                        rdPtr(static_cast<u8*>(s.png), 0x258));
+                    c.check(rowBuf != nullptr && prevRow != nullptr,
+                            "push row buffers allocated");
+                    if (rowBuf && prevRow) {
+                        auto row = pngRow(0);
+                        rowBuf[0] = 0; // filter none
+                        std::memcpy(rowBuf + 1, row.data(), row.size());
+                        std::memset(prevRow, 0, row.size() + 1);
+                        s.fn<void (*)(void*)>("png_push_process_row")(
+                            s.png);
+                    }
+                } else
                 s.fn<void (*)(void*, void*, u8*, size_t)>(
                     "png_process_data")(s.png, s.info, s.io.data(),
                                         s.io.size());
-                if (entry == 13)
-                    s.fn<void (*)(void*)>("png_push_process_row")(s.png);
+                if (entry == 13) {
+                }
                 else if (entry == 14) {
                     u8 row[kPngW * 4] = {};
                     s.fn<void (*)(void*, u8*)>("png_push_have_row")(s.png,
@@ -3920,10 +4039,14 @@ void body_w15_png_push_b(dt::Ctx& c, int entry) {
             prog[side][0] = s.progInfo;
             prog[side][1] = s.progRows;
             prog[side][2] = s.progEnd;
+            std::memcpy(progRowSnap[side], s.progRow, sizeof progRowSnap[side]);
             pngTeardown(s, false);
         }
         c.expectMem(prog[0], prog[1], sizeof prog[0],
                     "png push row internals counts");
+        if (entry == 13)
+            c.expectMem(progRowSnap[0], progRowSnap[1],
+                        sizeof progRowSnap[0], "png push_process_row row");
     
 }
 DT_TEST(wave15png, w15_png_push_b_0, "png_push_read_IDAT") { body_w15_png_push_b(c, 8); }
@@ -4063,8 +4186,16 @@ void body_w15_png_rtran_image(dt::Ctx& c, int entry) {
                 break;
             }
             case 5: {
+                // png_image_free_function dereferences image->opaque
+                // unconditionally; drive it on a live control from
+                // begin_read_from_memory (opaque null crashed both
+                // sides in the old fixture).
                 alignas(8) u8 image[0x68] = {};
                 wrU32(image, 8, 1);
+                int begun = s.fn<int (*)(void*, const void*, size_t)>(
+                    "png_image_begin_read_from_memory")(
+                    image, bytes.data(), bytes.size());
+                c.check(begun != 0, "png_image begin for free_function");
                 iv[side] = s.fn<int (*)(void*)>("png_image_free_function")(
                     image);
                 break;
@@ -4228,7 +4359,10 @@ void body_w15_png_image_api(dt::Ctx& c, int entry) {
             }
             // Copy image header fields (mask opaque + message).
             std::memcpy(buf[side] + 2048, image + 8, 0x1C);
-            s.fn<void (*)(void*)>("png_image_free")(image);
+            // write_to_*/finish_read free internally and null
+            // opaque; only free a still-live control (write_init).
+            if (rdPtr(image, 0) != nullptr)
+                s.fn<void (*)(void*)>("png_image_free")(image);
         }
         c.expectEq(iv[0], iv[1], "png_image result");
         if (entry == 4 || entry == 0) {
@@ -4289,6 +4423,26 @@ void jpegErrorExit(void* cinfo) {
     ++s.errCount;
     std::longjmp(s.jb, 1);
 }
+
+// Record error text/code per side so a rev encode/decode error
+// fail names the actual libjpeg error instead of just iv=-7
+// (wave15jpg triage: rev scanline encode errored, message was
+// captured in s.err but never compared/reported).
+struct JpegErrSnap {
+    char err[2][256] = {};
+    int errN[2] = {};
+    int msgCode[2] = {};
+    void record(JpegSide& s, int side) {
+        std::memcpy(err[side], s.err, sizeof err[side]);
+        errN[side] = s.errCount;
+        msgCode[side] = rd32(s.errMgr, 0x28); // msg_code
+    }
+    void expect(dt::Ctx& c, const char* what) {
+        expectStr(c, err[0], err[1], what);
+        c.expectEq(errN[0], errN[1], "jpeg error count");
+        c.expectEq(msgCode[0], msgCode[1], "jpeg msg_code");
+    }
+};
 
 void jpegSideInit(dt::Ctx& c, JpegSide& s, bool rev) {
     s.c = &c;
@@ -4424,9 +4578,9 @@ std::vector<u8> jpegEncodedOrig(dt::Ctx& c) {
 } // namespace
 
 void body_w15_jpeg_compress(dt::Ctx& c, int entry) {
-    
         std::vector<u8> encoded[2];
         int iv[2] = {-7, -7};
+        JpegErrSnap snap;
         for (int side = 0; side < 2; ++side) {
             JpegSide s;
             if (!jpegCompressSetup(c, s, side == 1)) {
@@ -4496,8 +4650,10 @@ void body_w15_jpeg_compress(dt::Ctx& c, int entry) {
                 }
                 }
             }
+            snap.record(s, side);
             jpegCompressTeardown(s);
         }
+        snap.expect(c, "jpeg compress error message");
         c.expectEq(iv[0], iv[1], "jpeg compress result");
         if (!encoded[0].empty() || !encoded[1].empty()) {
             c.expectEq(encoded[0].size(), encoded[1].size(),
@@ -4522,6 +4678,7 @@ void body_w15_jpeg_marker_tables(dt::Ctx& c, int entry) {
     
         std::vector<u8> encoded[2];
         int iv[2] = {-7, -7};
+        JpegErrSnap snap;
         for (int side = 0; side < 2; ++side) {
             JpegSide s;
             if (!jpegCompressSetup(c, s, side == 1)) {
@@ -4724,8 +4881,10 @@ void body_w15_jpeg_marker_tables(dt::Ctx& c, int entry) {
                     break;
                 }
             }
+            snap.record(s, side);
             jpegCompressTeardown(s);
         }
+        snap.expect(c, "jpeg marker/tables error message");
         c.expectEq(iv[0], iv[1], "jpeg marker/tables result");
         if (!encoded[0].empty() || !encoded[1].empty()) {
             c.expectEq(encoded[0].size(), encoded[1].size(),
@@ -4750,6 +4909,7 @@ void body_w15_jpeg_decompress(dt::Ctx& c, int entry) {
     
         u8 pixels[2][8 * 16 * 4];
         int iv[2] = {-7, -7};
+        JpegErrSnap snap;
         std::memset(pixels, 0x5A, sizeof pixels);
         for (int side = 0; side < 2; ++side) {
             JpegSide s;
@@ -4805,8 +4965,10 @@ void body_w15_jpeg_decompress(dt::Ctx& c, int entry) {
                     break;
                 }
             }
+            snap.record(s, side);
             jpegDecompressTeardown(s);
         }
+        snap.expect(c, "jpeg decompress error message");
         c.expectEq(iv[0], iv[1], "jpeg decompress result");
         if (entry != 2 && entry != 4)
             c.expectMem(pixels[0], pixels[1], sizeof pixels[0],
@@ -4826,6 +4988,7 @@ void body_w15_jpeg_decompress2(dt::Ctx& c, int entry) {
     auto encoded = jpegEncodedOrig(c);
     
         int iv[2] = {-7, -7};
+        JpegErrSnap snap;
         u8 buf[2][512];
         std::memset(buf, 0x5A, sizeof buf);
         for (int side = 0; side < 2; ++side) {
@@ -4918,39 +5081,59 @@ void body_w15_jpeg_decompress2(dt::Ctx& c, int entry) {
                         "_Z21jpeg_CreateDecompressP22jpeg_decompress_"
                         "structim")(s.cinfo, 62, 0x258);
                     break;
-                case 6: {
-                    // bitread_working_state: cinfo ptr + next bits.
-                    // Layout (jdhuff): jpeg_decompress_struct* cinfo,
-                    // size_t bytes_in_buffer... use a zeroed state
-                    // with cinfo seeded; compare return + state.
-                    alignas(8) u8 state[64] = {};
-                    wrPtr(state, 0, s.cinfo);
+                case 6: case 7: {
+                    // bitread_working_state layout (L09Jpeg.h,
+                    // 0x20): next_input_byte +0, bytes_in_buffer
+                    // +8, get_buffer +0x10, bits_left +0x14,
+                    // cinfo +0x18. The old fixture put cinfo at +0
+                    // (read as next_input_byte) and passed a null
+                    // derived table to huff_decode: crash both
+                    // sides (TERAMATI triage). Seed from the live
+                    // source manager after read_header (scan data
+                    // next), init the entropy decoder, and build
+                    // a real DC derived table for huff_decode.
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
-                        jpegPokeFloatDct(s);
-                    iv[side] = s.fn<u8 (*)(void*, int, int, int)>(
-                        "_Z20jpeg_fill_bit_bufferP21bitread_working_"
-                        "stateiii")(state, 0, 0, 16);
-                    std::memcpy(buf[side], state + 8, 32);
-                    break;
-                }
-                default: {
-                    alignas(8) u8 state[64] = {};
-                    wrPtr(state, 0, s.cinfo);
-                    s.fn<int (*)(void*, u8)>(
-                        "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
-                        s.cinfo, 1);
-                        jpegPokeFloatDct(s);
-                    iv[side] = s.fn<int (*)(void*, int, int, void*, int)>(
-                        "_Z16jpeg_huff_decodeP21bitread_working_stateii"
-                        "P13d_derived_tbli")(state, 0, 0, nullptr, 0);
+                    jpegPokeFloatDct(s);
+                    s.fn<void (*)(void*)>(
+                        "_Z18jinit_huff_decoderP22jpeg_decompress_"
+                        "struct")(s.cinfo);
+                    void* src = rdPtr(s.cinfo, 0x28);
+                    alignas(8) u8 state[0x20] = {};
+                    wrPtr(state, 0, rdPtr(static_cast<u8*>(src), 0));
+                    size_t bytesIn = 0;
+                    std::memcpy(&bytesIn, static_cast<u8*>(src) + 8, 8);
+                    std::memcpy(state + 8, &bytesIn, 8);
+                    wrPtr(state, 0x18, s.cinfo);
+                    if (entry == 6) {
+                        iv[side] = s.fn<u8 (*)(void*, int, int, int)>(
+                            "_Z20jpeg_fill_bit_bufferP21bitread_working_"
+                            "stateiii")(state, 0, 0, 16);
+                        // get_buffer + bits_left (skip pointers).
+                        std::memcpy(buf[side], state + 0x10, 8);
+                    } else {
+                        void* tbl = nullptr;
+                        s.fn<void (*)(void*, u8, int, void**)>(
+                            "_Z23jpeg_make_d_derived_tblP22jpeg_"
+                            "decompress_structhiPP13d_derived_tbl")(
+                            s.cinfo, 1, 0, &tbl);
+                        c.check(tbl != nullptr, "d_derived_tbl built");
+                        iv[side] = s.fn<int (*)(void*, int, int, void*,
+                                                int)>(
+                            "_Z16jpeg_huff_decodeP21bitread_working_"
+                            "stateiiP13d_derived_tbli")(
+                            state, 0, 0, tbl, 1);
+                        std::memcpy(buf[side], state + 0x10, 8);
+                    }
                     break;
                 }
                 }
             }
+            snap.record(s, side);
             jpegDecompressTeardown(s);
         }
+        snap.expect(c, "jpeg decompress2 error message");
         c.expectEq(iv[0], iv[1], "jpeg decompress2 result");
         c.expectMem(buf[0], buf[1], sizeof buf[0],
                     "jpeg decompress2 state");
@@ -4977,6 +5160,7 @@ void body_w15_jpeg_jinit_compress(dt::Ctx& c, int entry) {
         "_Z22jinit_c_master_controlP20jpeg_compress_structh"};
     
         int iv[2] = {-7, -7};
+        JpegErrSnap snap;
         for (int side = 0; side < 2; ++side) {
             JpegSide s;
             if (!jpegCompressSetup(c, s, side == 1)) {
@@ -4986,19 +5170,48 @@ void body_w15_jpeg_jinit_compress(dt::Ctx& c, int entry) {
             g_jpegCur = &s;
             if (setjmp(s.jb) == 0) {
                 // jinit_* allocate controller structs into cinfo
-                // slots via the memory manager; compare that the
-                // relevant slot became non-null (pointer itself
-                // differs per side) and no error was raised.
-                if (entry == 0 || entry == 5 || entry == 7)
-                    s.fn<void (*)(void*, u8)>(kNames[entry])(s.cinfo, 0);
-                else
-                    s.fn<void (*)(void*)>(kNames[entry])(s.cinfo);
-                iv[side] = s.errCount;
+                // slots via the memory manager; compare that no
+                // error was raised. jinit_compress_master is
+                // driven through jpeg_start_compress, its caller:
+                // standalone it also runs master->start_pass on
+                // state start_compress has not prepared, which
+                // crashed the case (and the group died after it).
+                if (entry == 4) {
+                    s.fn<void (*)(void*, u8)>(
+                        "_Z19jpeg_start_compressP20jpeg_compress_"
+                        "structh")(s.cinfo, 1);
+                    s.fn<void (*)(void*)>(
+                        "_Z19jpeg_abort_compressP20jpeg_compress_"
+                        "struct")(s.cinfo);
+                } else {
+                    // Entries 5-7 read dimension fields
+                    // (max_*_samp_factor, width_in_blocks) that
+                    // only jinit_compress_master's dimension calc
+                    // sets; run start+abort first so they are
+                    // realistic, then the listed jinit allocates
+                    // fresh controllers into the freed pool.
+                    if (entry >= 5) {
+                        s.fn<void (*)(void*, u8)>(
+                            "_Z19jpeg_start_compressP20jpeg_compress_"
+                            "structh")(s.cinfo, 1);
+                        s.fn<void (*)(void*)>(
+                            "_Z19jpeg_abort_compressP20jpeg_compress_"
+                            "struct")(s.cinfo);
+                    }
+                    if (entry == 0 || entry == 5 || entry == 7)
+                        s.fn<void (*)(void*, u8)>(kNames[entry])(s.cinfo,
+                                                                 0);
+                    else
+                        s.fn<void (*)(void*)>(kNames[entry])(s.cinfo);
+                    iv[side] = s.errCount;
+                }
             } else {
                 iv[side] = 100 + s.errCount;
             }
+            snap.record(s, side);
             jpegCompressTeardown(s);
         }
+        snap.expect(c, "jpeg jinit compress error message");
         c.expectEq(iv[0], iv[1], "jpeg jinit compress error count");
     
 }
@@ -5022,8 +5235,8 @@ void body_w15_jpeg_jinit_decompress(dt::Ctx& c, int entry) {
         "_Z19jinit_marker_readerP22jpeg_decompress_struct",
         "_Z23jinit_master_decompressP22jpeg_decompress_struct"};
     auto encoded = jpegEncodedOrig(c);
-    
         int iv[2] = {-7, -7};
+        JpegErrSnap snap;
         for (int side = 0; side < 2; ++side) {
             JpegSide s;
             if (!jpegDecompressSetup(c, s, side == 1, encoded)) {
@@ -5036,16 +5249,41 @@ void body_w15_jpeg_jinit_decompress(dt::Ctx& c, int entry) {
                     "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                     s.cinfo, 1);
                     jpegPokeFloatDct(s);
-                if (entry == 0 || entry == 5)
+                // Dimension fields (min_DCT_scaled_size,
+                // component_needed, output dims) are set by
+                // jpeg_calc_output_dimensions, normally inside
+                // start_decompress; upsampler divides by
+                // min_DCT_scaled_size, zero before this.
+                if (entry != 7)
+                    s.fn<void (*)(void*)>(
+                        "_Z27jpeg_calc_output_dimensionsP22jpeg_"
+                        "decompress_struct")(s.cinfo);
+                // jinit_master_decompress via its caller
+                // jpeg_start_decompress (standalone it runs
+                // start_pass on unprepared state, same class as
+                // jinit_compress_master).
+                if (entry == 7) {
+                    iv[side] = s.fn<u8 (*)(void*)>(
+                        "_Z21jpeg_start_decompressP22jpeg_decompress_"
+                        "struct")(s.cinfo);
+                    s.fn<void (*)(void*)>(
+                        "_Z21jpeg_abort_decompressP22jpeg_decompress_"
+                        "struct")(s.cinfo);
+                    iv[side] = iv[side] * 10 + s.errCount;
+                } else if (entry == 0 || entry == 5) {
                     s.fn<void (*)(void*, u8)>(kNames[entry])(s.cinfo, 0);
-                else
+                    iv[side] = s.errCount;
+                } else {
                     s.fn<void (*)(void*)>(kNames[entry])(s.cinfo);
-                iv[side] = s.errCount;
+                    iv[side] = s.errCount;
+                }
             } else {
                 iv[side] = 100 + s.errCount;
             }
+            snap.record(s, side);
             jpegDecompressTeardown(s);
         }
+        snap.expect(c, "jpeg jinit decompress error message");
         c.expectEq(iv[0], iv[1], "jpeg jinit decompress error count");
     
 }
@@ -5060,8 +5298,8 @@ DT_TEST(wave15jpg, w15_jpeg_jinit_decompress_7, "_Z23jinit_master_decompressP22j
 
 void body_w15_jpeg_mem(dt::Ctx& c, int entry) {
     auto encoded = jpegEncodedOrig(c);
-    
         int iv[2] = {-7, -7};
+        JpegErrSnap snap;
         for (int side = 0; side < 2; ++side) {
             JpegSide s;
             bool decomp = entry == 2 || entry == 3;
@@ -5075,36 +5313,48 @@ void body_w15_jpeg_mem(dt::Ctx& c, int entry) {
             g_jpegCur = &s;
             if (setjmp(s.jb) == 0) {
                 switch (entry) {
-                case 0:
+                case 0: case 1:
+                    // Dimension fields + (for prep) a live
+                    // downsampler are prerequisites: prep reads
+                    // cinfo->downsample->need_context_rows and
+                    // allocates by width_in_blocks/max factors,
+                    // all zero/null before start_compress.
                     s.fn<void (*)(void*, u8)>(
-                        "_Z23jinit_c_prep_controllerP20jpeg_compress_"
-                        "structh")(s.cinfo, 0);
-                    iv[side] = s.errCount;
-                    break;
-                case 1:
+                        "_Z19jpeg_start_compressP20jpeg_compress_"
+                        "structh")(s.cinfo, 1);
                     s.fn<void (*)(void*)>(
-                        "_Z17jinit_downsamplerP20jpeg_compress_struct")(
-                        s.cinfo);
+                        "_Z19jpeg_abort_compressP20jpeg_compress_"
+                        "struct")(s.cinfo);
+                    if (entry == 0) {
+                        s.fn<void (*)(void*)>(
+                            "_Z17jinit_downsamplerP20jpeg_compress_"
+                            "struct")(s.cinfo);
+                        s.fn<void (*)(void*, u8)>(
+                            "_Z23jinit_c_prep_controllerP20jpeg_"
+                            "compress_structh")(s.cinfo, 0);
+                    } else {
+                        s.fn<void (*)(void*)>(
+                            "_Z17jinit_downsamplerP20jpeg_compress_"
+                            "struct")(s.cinfo);
+                    }
                     iv[side] = s.errCount;
                     break;
-                case 2:
+                case 2: case 3:
                     s.fn<int (*)(void*, u8)>(
                         "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
                         s.cinfo, 1);
-                        jpegPokeFloatDct(s);
-                    s.fn<void (*)(void*, u8)>(
-                        "_Z23jinit_d_post_controllerP22jpeg_decompress_"
-                        "structh")(s.cinfo, 0);
-                    iv[side] = s.errCount;
-                    break;
-                case 3:
-                    s.fn<int (*)(void*, u8)>(
-                        "_Z16jpeg_read_headerP22jpeg_decompress_structh")(
-                        s.cinfo, 1);
-                        jpegPokeFloatDct(s);
+                    jpegPokeFloatDct(s);
                     s.fn<void (*)(void*)>(
-                        "_Z15jinit_upsamplerP22jpeg_decompress_struct")(
-                        s.cinfo);
+                        "_Z27jpeg_calc_output_dimensionsP22jpeg_"
+                        "decompress_struct")(s.cinfo);
+                    if (entry == 2)
+                        s.fn<void (*)(void*, u8)>(
+                            "_Z23jinit_d_post_controllerP22jpeg_"
+                            "decompress_structh")(s.cinfo, 0);
+                    else
+                        s.fn<void (*)(void*)>(
+                            "_Z15jinit_upsamplerP22jpeg_decompress_"
+                            "struct")(s.cinfo);
                     iv[side] = s.errCount;
                     break;
                 case 4:
@@ -5152,9 +5402,11 @@ void body_w15_jpeg_mem(dt::Ctx& c, int entry) {
             } else {
                 iv[side] = 100 + s.errCount;
             }
+            snap.record(s, side);
             if (decomp) jpegDecompressTeardown(s);
             else jpegCompressTeardown(s);
         }
+        snap.expect(c, "jpeg mem/jinit error message");
         c.expectEq(iv[0], iv[1], "jpeg mem/jinit result");
     
 }

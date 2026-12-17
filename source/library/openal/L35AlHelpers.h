@@ -143,7 +143,12 @@ using CRITICAL_SECTION = pthread_mutex_t;
 // --- Eksternal (chunk lain; stub hanya di tes) ---
 extern "C" ALCcontext* GetContextRef();
 extern "C" void ALCcontext_DecRef(ALCcontext* context);
-ALenum NewThunkEntry(ALuint* entry);
+// Thunk entry points/globals are extern "C" in the original and
+// defined once in L38; a namespace declaration here mangled to a
+// name nothing defines, so gen-slot bound a zero stub (TERAMATI
+// wave15al triage).
+extern "C" ALenum NewThunkEntry(ALuint* entry);
+extern "C" void FreeThunkEntry(ALuint id);
 ALeffectState* ReverbCreate();
 void EchoDestroy(ALeffectState*);
 ALboolean EchoDeviceUpdate(ALeffectState*, ALCdevice*);
@@ -166,9 +171,9 @@ extern ALint LogLevel;
 extern void* LogFile;      // FILE*
 extern ALuint CPUCapFlags;
 extern ALint RTPrioLevel;
-extern RWLock ThunkLock;   // 0x8b4600
-extern ALuint ThunkArraySize; // +0x14 dari ThunkLock (TERAMATI)
-extern std::atomic<ALuint>* ThunkArray; // +0x18 (TERAMATI)
+extern "C" RWLock ThunkLock;   // 0x8b4600, defined in L38
+extern "C" ALuint ThunkArraySize; // +0x14 dari ThunkLock (TERAMATI)
+extern "C" std::atomic<ALuint>* ThunkArray; // +0x18 (TERAMATI)
 
 // --- 60 fungsi chunk L35 ---
 void alGenAuxiliaryEffectSlots(ALsizei n, ALuint* slots);

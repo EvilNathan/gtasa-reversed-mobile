@@ -266,6 +266,7 @@ void* LookupUIntMapKey(UIntMap* map, ALuint key);
 ALenum InsertUIntMapEntry(UIntMap* map, ALuint key, void* value);
 void* RemoveUIntMapKey(UIntMap* map, ALuint key);
 ALenum NewThunkEntry(ALuint* id);
+void FreeThunkEntry(ALuint id); // single definition in L38
 void al_print(const char* level, const char* func, const char* fmt, ...);
 extern ALboolean TrapALError;
 extern int LogLevel;

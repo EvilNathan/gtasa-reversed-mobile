@@ -289,8 +289,11 @@ extern int DefaultResampler, EmulateEAXReverb, RTPrioLevel;
 extern float ReverbBoost;
 extern unsigned int DisabledEffects;
 extern void *LoadedHrtfs;   // array {char* name; Hrtf* ...} INFERENSI
-extern void *ThunkArray;
-extern pthread_mutex_t ThunkLock;
+// ThunkLock/ThunkArraySize/ThunkArray are a 0x14 RWLock + size +
+// array defined once in L38; alc_init/alc_deinit go through
+// ThunkInit/ThunkExit, never pthread_mutex_init on the RWLock.
+void ThunkInit();
+void ThunkExit();
 extern void *g_mob_configGlobals; // War Drum config; entry {int key; int value;...} stride 16 TERAMATI
 extern const void *SL_IID_PLAY;
 struct AlcEnumEntry { const char *name; ALenum value; };

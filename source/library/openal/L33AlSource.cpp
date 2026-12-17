@@ -15,6 +15,8 @@
 #include <limits>
 #include <sched.h>
 
+extern "C" void FreeThunkEntry(unsigned id); // single definition in L38
+
 namespace gtasa_lib_l33 {
 namespace {
 
@@ -76,13 +78,12 @@ void UnlockDevice(ALCcontext* context) {
     device->Funcs->Unlock(device);
 }
 
-// FreeThunkEntry ter-inline di Gen/Delete/Release.
-void FreeThunkEntry(ALuint id) {
-    WriteLock(&ThunkLock);
-    if (id - 1 < ThunkArraySize)
-        AtomicStore(reinterpret_cast<int*>(&ThunkArray[id - 1]), 0);
-    WriteUnlock(&ThunkLock);
-}
+// FreeThunkEntry ter-inline di Gen/Delete/Release di original;
+// here it delegates to the single extern "C" definition in L38.
+// The old local copy operated on extern "C" ThunkLock/ThunkArray
+// stubs (zero .comm, no definition anywhere), not the array
+// NewThunkEntry allocates from (TERAMATI wave15al triage).
+// (calls resolve to the extern "C" L38 definition)
 
 ALsource* LookupSource(ALCcontext* context, ALuint id) {
     return static_cast<ALsource*>(

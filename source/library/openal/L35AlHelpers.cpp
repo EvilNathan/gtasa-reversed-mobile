@@ -28,9 +28,9 @@ ALint LogLevel = 0;
 void* LogFile = nullptr;
 ALuint CPUCapFlags = 0;
 ALint RTPrioLevel = 0;
-RWLock ThunkLock{};
-ALuint ThunkArraySize = 0;
-std::atomic<ALuint>* ThunkArray = nullptr;
+// ThunkLock/ThunkArraySize/ThunkArray: single extern "C"
+// definition in L38 (see header); defining namespace copies here
+// split the thunk state per chunk.
 
 namespace {
 
@@ -58,12 +58,9 @@ void ReadUnlock(RWLock* lock) {
 
 // FreeThunkEntry (inline TERAMATI): nol-kan ThunkArray[id-1] di
 // bawah ReadLock ThunkLock, hanya bila id-1 < ThunkArraySize.
-void FreeThunkEntry(ALuint id) {
-    ReadLock(&ThunkLock);
-    if (id - 1 < ThunkArraySize)
-        ThunkArray[id - 1].store(0);
-    ReadUnlock(&ThunkLock);
-}
+// Delegates to the single extern "C" implementation in L38 so
+// the entry freed is the one NewThunkEntry allocated.
+// (calls resolve to the extern "C" L38 definition)
 
 void DeviceLock(ALCdevice* device) { device->Funcs->Lock(device); }
 void DeviceUnlock(ALCdevice* device) { device->Funcs->Unlock(device); }
@@ -1020,3 +1017,25 @@ void alProcessUpdatesSOFT() {
 }
 
 } // namespace gtasa::lib::openal
+
+// extern "C" entry points other chunks call (L31/L33/L34 declare
+// these names unmangled). Without them the rev internal calls
+// bound the ORIGINAL libGTASA.so exports at runtime, so the A/B
+// compared orig against orig for every map operation (TERAMATI
+// wave15al triage). UIntMap layout is identical across chunks
+// (array/size/maxsize/limit/lock, 0x28).
+extern "C" {
+gtasa::lib::openal::ALenum InsertUIntMapEntry(
+    gtasa::lib::openal::UIntMap* map, gtasa::lib::openal::ALuint key,
+    void* value) {
+    return gtasa::lib::openal::InsertUIntMapEntry(map, key, value);
+}
+void* LookupUIntMapKey(gtasa::lib::openal::UIntMap* map,
+                       gtasa::lib::openal::ALuint key) {
+    return gtasa::lib::openal::LookupUIntMapKey(map, key);
+}
+void* RemoveUIntMapKey(gtasa::lib::openal::UIntMap* map,
+                       gtasa::lib::openal::ALuint key) {
+    return gtasa::lib::openal::RemoveUIntMapKey(map, key);
+}
+} // extern "C"

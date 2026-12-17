@@ -607,11 +607,14 @@ void png_set_quantize(Png* png, Color* palette, int num_palette,
 
 extern "C" {
 
-// 0x29AE1C png_read_transform_info. TERAMATI, including the channels
-// computation quirk: channels = ((ct & 2) | 1), then +1 unless ct == 3,
-// and a further +1 for alpha color types (so RGB reports 4 channels,
-// gray 2, RGBA 5, gray+alpha 3, palette 1) before strip/add-alpha and
-// user-transform adjustments.
+// 0x29AE1C png_read_transform_info. Channels: palette 1, color 3,
+// gray 1, +1 for alpha unless stripped. The previous formula
+// ((ct & 2) | 1) then +1 unless palette double-counted alpha
+// (RGBA reported 5 channels, info_rowbytes 80 vs transformed 64
+// at width 16), so every png_read_update_info errored with
+// "internal row size calculation error" on device while
+// png_start_read_image passed (TERAMATI A/B wave15png triage;
+// the +1 was the alpha adjustment misread as unconditional).
 void png_read_transform_info(Png* png, Info* info) {
     uint32_t trans = png->transformations;
     if (trans & 0x1000) {
@@ -660,11 +663,7 @@ void png_read_transform_info(Png* png, Info* info) {
         info->bit_depth = 8;
     }
     uint32_t ct = info->color_type;
-    uint32_t channels = (ct & 2) | 1;
-    if (ct != 3)
-        channels += 1;
-    else
-        channels = 1;
+    uint32_t channels = ct == 3 ? 1 : ((ct & 2) ? 3 : 1);
     info->channels = static_cast<uint8_t>(channels);
     if (trans & 0x40000) {
         ct &= ~4u;

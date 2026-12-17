@@ -3,10 +3,11 @@
 // the locked target; NOT verified on device.
 //
 // Quirks preserved (TERAMATI):
-// - Initialize/Update bg re-randomise: the candidate target is
-//   only used for the distance test and the initial bgCurCoords
-//   offset; bgTargetCoords itself is left at (0,0), so the pan
-//   in Update moves bgCurCoords toward the origin corner.
+// - Initialize/Update bg re-randomise: bgTargetCoords is the
+//   candidate that passed the distance test (TERAMATI r16
+//   device A/B: Initialize on a zeroed self writes
+//   bgTargetCoords.x, orig byte @8 = 0x11 vs reversed 0x00
+//   when the candidate was discarded).
 // - Render/Update read InitializedForSignOut and (in Update's
 //   tap test) pointerState/pointerPress from the global
 //   gMobileMenu, not from `this`.
@@ -297,7 +298,7 @@ void MobileMenu::ClampBGCoords(CVector2D& coords) {
 }
 
 // Shared by Initialize and the Update re-randomise (inlined in
-// both). bgTargetCoords ends up (0,0): see quirk note above.
+// both). bgTargetCoords ends up the accepted candidate.
 namespace {
 void RandomiseBG(MobileMenu& menu, CVector2D& cur, CVector2D& start,
                  CVector2D& target) {
@@ -306,7 +307,7 @@ void RandomiseBG(MobileMenu& menu, CVector2D& cur, CVector2D& start,
         cur = menu.GetRandomBGCoords();
         start = cur;
         candidate = menu.GetRandomBGCoords();
-        target = CVector2D(0.0f, 0.0f);
+        target = candidate;
     } while (Dist(start, candidate) < 0.35f);
     float dx = candidate.x - cur.x;
     float dy = candidate.y - cur.y;

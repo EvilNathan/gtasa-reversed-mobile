@@ -1298,7 +1298,10 @@ void png_handle_tIME(L14PngStruct* png_ptr, L14PngInfo* info_ptr,
     png_crc_read(png_ptr, buf, 7);
     if (png_crc_finish(png_ptr, 0) != 0)
         return;
-    L14PngTime mod_time;
+    // Zero-init: png_set_tIME copies the whole 8-byte struct, so
+    // the pad byte at +7 otherwise leaks stack garbage into
+    // info->mod_time (snapshot diff @0xaf, wave15png triage).
+    L14PngTime mod_time{};
     mod_time.year = png_get_uint_16(buf);
     mod_time.month = buf[2];
     mod_time.day = buf[3];

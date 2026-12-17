@@ -68,24 +68,29 @@ extern "C" int alGetError() {
 }
 
 // ---------------------------------------------------------------- thunk
-namespace {
-L38RWLock gThunkLock;
-unsigned gThunkArraySize = 0;
-std::atomic<int> *gThunkArray = nullptr;
-} // namespace
+// Single definition of the thunk globals (orig ThunkLock 0x14,
+// ThunkArraySize +0x14, ThunkArray +0x18; TERAMATI). Other chunks
+// used to declare their own namespace copies or extern "C" stubs,
+// so New/FreeThunkEntry operated on different state per chunk and
+// alGenAuxiliaryEffectSlots bound a zero stub (wave15al triage).
+extern "C" {
+L38RWLock ThunkLock;
+unsigned ThunkArraySize = 0;
+std::atomic<int> *ThunkArray = nullptr;
+} // extern "C"
 
 extern "C" void ThunkInit() {
     // TERAMATI 0x2f95cc: zero lock, size=1, array=calloc(1,4).
-    for (auto &a : gThunkLock.f) a.store(0);
-    gThunkArraySize = 1;
-    gThunkArray = static_cast<std::atomic<int> *>(calloc(1, sizeof(int)));
+    for (auto &a : ThunkLock.f) a.store(0);
+    ThunkArraySize = 1;
+    ThunkArray = static_cast<std::atomic<int> *>(calloc(1, sizeof(int)));
 }
 
 extern "C" void ThunkExit() {
     // TERAMATI 0x311820: free array, null it, size=0 (lock untouched).
-    free(gThunkArray);
-    gThunkArray = nullptr;
-    gThunkArraySize = 0;
+    free(ThunkArray);
+    ThunkArray = nullptr;
+    ThunkArraySize = 0;
 }
 
 extern "C" int NewThunkEntry(unsigned *id) {
@@ -93,41 +98,41 @@ extern "C" int NewThunkEntry(unsigned *id) {
     // free slot wins, *id = index+1. If none, write-lock, realloc double,
     // zero new half, take slot at old size (no rescan -- race quirk).
     // Realloc failure: log if LogLevel, return 0xa005.
-    readLock(gThunkLock);
+    readLock(ThunkLock);
     unsigned i = 0;
-    for (; i < gThunkArraySize; ++i) {
-        if (gThunkArray[i].exchange(1) == 0) {
-            ReadUnlock(&gThunkLock);
+    for (; i < ThunkArraySize; ++i) {
+        if (ThunkArray[i].exchange(1) == 0) {
+            ReadUnlock(&ThunkLock);
             *id = i + 1;
             return 0;
         }
     }
-    ReadUnlock(&gThunkLock);
-    writeLock(gThunkLock);
+    ReadUnlock(&ThunkLock);
+    writeLock(ThunkLock);
     auto *grown = static_cast<std::atomic<int> *>(
-        realloc(gThunkArray, gThunkArraySize * 2 * sizeof(int)));
+        realloc(ThunkArray, ThunkArraySize * 2 * sizeof(int)));
     if (!grown) {
-        writeUnlock(gThunkLock);
+        writeUnlock(ThunkLock);
         if (LogLevel)
             al_print("(EE)", "NewThunkEntry",
                      "Realloc failed to increase to %u entries!\n",
-                     gThunkArraySize * 2);
+                     ThunkArraySize * 2);
         return 0xa005; // AL_OUT_OF_MEMORY
     }
-    for (unsigned k = 0; k < gThunkArraySize; ++k) grown[gThunkArraySize + k].store(0);
-    gThunkArray = grown;
-    gThunkArray[i].store(1);
-    gThunkArraySize *= 2;
-    writeUnlock(gThunkLock);
+    for (unsigned k = 0; k < ThunkArraySize; ++k) grown[ThunkArraySize + k].store(0);
+    ThunkArray = grown;
+    ThunkArray[i].store(1);
+    ThunkArraySize *= 2;
+    writeUnlock(ThunkLock);
     *id = i + 1;
     return 0;
 }
 
 extern "C" void FreeThunkEntry(unsigned id) {
     // TERAMATI 0x2ec6f8: read-lock; if id-1 < size (unsigned) clear entry.
-    readLock(gThunkLock);
-    if (id - 1 < gThunkArraySize) gThunkArray[id - 1].store(0);
-    ReadUnlock(&gThunkLock);
+    readLock(ThunkLock);
+    if (id - 1 < ThunkArraySize) ThunkArray[id - 1].store(0);
+    ReadUnlock(&ThunkLock);
 }
 
 // ------------------------------------------------------------- extension

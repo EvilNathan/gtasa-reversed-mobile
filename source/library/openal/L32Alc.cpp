@@ -276,9 +276,11 @@ void alc_init() {
         ZScale *= -1.0f; // INFERENSI tanda; TERAMATI perkalian float global
     pthread_key_create(&LocalContext, (void (*)(void *))ReleaseThreadCtx);
     // ListLock sudah recursive-initialized statis (shortcut; aslinya InitializeCriticalSection)
-    // ThunkLock + ThunkArray calloc (TERAMATI calloc di akhir alc_init)
-    pthread_mutex_init(&ThunkLock, nullptr);
-    if (!ThunkArray) ThunkArray = calloc(1, 0x100); // ukuran BELUM TERBUKTI
+    // Thunk state: ThunkLock is a 0x14 RWLock, not a pthread_mutex;
+    // pthread_mutex_init(&ThunkLock) here overflowed the global
+    // (TERAMATI wave15al triage). ThunkInit zeroes the lock and
+    // callocs the 1-entry array (0x2f95cc).
+    ThunkInit();
 }
 
 void alc_cleanup() {
@@ -309,7 +311,7 @@ void alc_deinit() {
     assert(ret == 0);
     // LoadedHrtfs + ThunkArray free, LogFile fclose bila bukan stderr (shortcut)
     free(LoadedHrtfs); LoadedHrtfs = nullptr;
-    free(ThunkArray); ThunkArray = nullptr;
+    ThunkExit();
     if (LogFile && LogFile != stderr) fclose(LogFile);
     LogFile = stderr;
     // ListLock dipakai lagi sesudah deinit di tes: re-init recursive (penyimpangan dicatat)

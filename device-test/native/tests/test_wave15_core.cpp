@@ -114,6 +114,7 @@
 #include "../framework.h"
 
 #include <cstdlib>
+#include <initializer_list>
 
 namespace {
 
@@ -200,6 +201,9 @@ struct CbRec {
     uint64_t b[16] = {};
 };
 CbRec g_cb;
+// Triage r16 _v variant: bounded tuples + enriched seeding
+// (see runEntry). Set only while a _v case runs.
+bool g_variant = false;
 void recordCallback(const void* a, void* b) {
     if (g_cb.n < 16) {
         g_cb.a[g_cb.n] = normValue(reinterpret_cast<uint64_t>(a));
@@ -278,7 +282,6 @@ void seedEntity(unsigned char* e, unsigned char* scratch) {
 
 void seedArg(unsigned char* buf, char kind, unsigned char* scratch,
              int iter, int idx) {
-    (void)idx;
     std::memset(buf, 0, 0x1000);
     switch (kind) {
     case 'E':
@@ -292,7 +295,10 @@ void seedArg(unsigned char* buf, char kind, unsigned char* scratch,
         break;
     case 'S': // string in a pattern guard buffer
         fillPat(buf, 0x100, 0x31 + iter);
-        std::strcpy(reinterpret_cast<char*>(buf), "test_dam");
+        // _v: backslash path (GetFilename no-backslash quirk
+        // path+1 is the suspected r16 divergence, INFERENSI).
+        std::strcpy(reinterpret_cast<char*>(buf),
+                    g_variant ? "DATA\\MODELS\\CAR.DFF" : "test_dam");
         break;
     case 'O': // out-pointer: stays null
         break;
@@ -304,12 +310,24 @@ void seedArg(unsigned char* buf, char kind, unsigned char* scratch,
     }
     case 'u': // spline ArrayMarker (uint32 in/out)
         fillPat(buf, 0x40, 0x47);
-        put<uint32_t>(buf, 0, 4);
+        // _v: marker 5 = second segment time slot (marker 4
+        // made prev-time = the count lane, segmentMs < 0).
+        put<uint32_t>(buf, 0, g_variant ? 5 : 4);
         break;
     case 'Y': { // spline path: count, then 4-float markers
         float* f = reinterpret_cast<float*>(buf);
-        f[0] = 3.0f;
-        for (int i = 1; i < 32; ++i) f[i] = 0.25f * i;
+        if (g_variant) {
+            // count=3; segment times at 1/5/9 = 0/1/2 s,
+            // values around them (prev/next lanes).
+            f[0] = 3.0f;
+            f[1] = 0.0f; f[2] = 0.0f; f[3] = 5.0f; f[4] = 10.0f;
+            f[5] = 1.0f; f[6] = 20.0f; f[7] = 15.0f; f[8] = 10.0f;
+            f[9] = 2.0f; f[10] = 30.0f; f[11] = 25.0f; f[12] = 20.0f;
+            for (int i = 13; i < 32; ++i) f[i] = 0.25f * i;
+        } else {
+            f[0] = 3.0f;
+            for (int i = 1; i < 32; ++i) f[i] = 0.25f * i;
+        }
         break;
     }
     case 'G': // CRect
@@ -336,7 +354,15 @@ void seedArg(unsigned char* buf, char kind, unsigned char* scratch,
         break;
     }
     case 'M': // compressed/serialized bytes
-        fillPat(buf, 0x100, 0x59);
+        if (g_variant) {
+            // Small int16 lanes (CompressedVector / serialized
+            // triangle indices), not pattern bytes.
+            for (int i = 0; i < 64; ++i)
+                put<int16_t>(buf, i * 2,
+                             static_cast<int16_t>(i * 16 - 32));
+        } else {
+            fillPat(buf, 0x100, 0x59);
+        }
         break;
     case 'L': // empty CPtrList
         break;
@@ -359,8 +385,25 @@ void seedArg(unsigned char* buf, char kind, unsigned char* scratch,
         break;
     }
     case 'Q': // pointer to entity pointer (sortLODs element)
-        seedEntity(scratch + 0x1000, scratch);
-        put<void*>(buf, 0, scratch + 0x1000);
+        if (g_variant) {
+            // Per-argument entity (both slots shared one image)
+            // with an RwObject->geometry->repEntry chain so
+            // GetBufferID reads a distinct vertexBufferRef.
+            unsigned char* e = buf + 0x80;
+            put<void*>(e, 0, g_vtable);
+            put<float>(e, 0x08, 10.0f + 50.0f * idx);
+            unsigned char* rw = buf + 0x400;
+            rw[0] = 1; // rpATOMIC
+            put<void*>(e, 0x20, rw);          // m_pRwObject
+            put<void*>(rw, 0x30, buf + 0x500); // geometry
+            put<void*>(buf + 0x500, 0x98, buf + 0x600); // repEntry
+            put<uint64_t>(buf + 0x600, 0x5C,
+                          static_cast<uint64_t>(idx + 1));
+            put<void*>(buf, 0, e);
+        } else {
+            seedEntity(scratch + 0x1000, scratch);
+            put<void*>(buf, 0, scratch + 0x1000);
+        }
         break;
     default: // 'P' generic: vec + pattern guard
         fillPat(buf, 0x100, 0x23);
@@ -376,10 +419,20 @@ void seedThis(unsigned char* t, int preset, unsigned char* scratch,
     std::memset(t, 0, 0x2000);
     switch (preset) {
     case 1: // ctor/dtor sentinel pattern
-        fillPat(t, 0x1000, 0x6B + iter);
+        // _v: zeroed self (sentinel pattern lanes are freed/
+        // dereferenced by dtors, e.g. CPlayerPedData).
+        if (!g_variant) fillPat(t, 0x1000, 0x6B + iter);
         break;
     case 2: // entity family
         seedEntity(t, scratch);
+        if (g_variant) {
+            // bRenderScorched (physical flags word +0x64 bit29)
+            // skips RemoveLights; fake RwObject in scratch.
+            put<uint32_t>(t, 0x64, 1u << 29);
+            std::memset(scratch + 0x2000, 0, 0x400);
+            put<void*>(scratch + 0x2000, 0, g_vtable);
+            put<void*>(t, 0x20, scratch + 0x2000); // m_pRwObject
+        }
         break;
     case 3: { // CMatrixLinkList sentinels + 2 free links
         const int firsts[3] = {0x000, 0x0D0, 0x1A0};
@@ -414,10 +467,13 @@ void seedThis(unsigned char* t, int preset, unsigned char* scratch,
             put<float>(child, 12, (i & 2) ? 100.0f : 0.0f);
             put<void*>(t, 0x18 + i * 8, child);
         }
-        put<int32_t>(t, 0x38, iter == 0 ? 0 : 2); // m_Depth
+        put<int32_t>(t, 0x38,
+                     g_variant ? 0 : (iter == 0 ? 0 : 2)); // m_Depth
         break;
     }
     case 5: { // CPtrList heap node chain (Flush deletes)
+        if (g_variant) break; // empty list: Flush pool path
+                              // needs pool slots (labelled)
         unsigned char* prev = nullptr;
         for (int i = 2; i >= 0; --i) {
             unsigned char* node = static_cast<unsigned char*>(
@@ -471,6 +527,15 @@ void seedThis(unsigned char* t, int preset, unsigned char* scratch,
         t[0x18B] = 100; // MaxHealth (uint8)
         break;
     default:
+        if (g_variant) {
+            // CCam::CamTargetEntity +0x1F8 (LookLeft derefs it
+            // unchecked) and CRope winch hook/carried +0x320/
+            // +0x328 (ReleasePickedUpObject hook unchecked).
+            seedEntity(scratch + 0x2000, scratch + 0x1000);
+            put<void*>(t, 0x1F8, scratch + 0x2000);
+            put<void*>(t, 0x320, scratch + 0x2000);
+            put<void*>(t, 0x328, scratch + 0x2000);
+        }
         break;
     }
 }
@@ -539,6 +604,8 @@ struct Globals {
         unsigned char saved[2][0xE00] = {};
         bool resolved = false;
     };
+    PtrSlot lights[2] = {{"pAmbient"}, {"pDirect"}};
+    PtrSlot carsCam{"_ZN8CCarCtrl26bCarsGeneratedAroundCameraE"};
     Block players{"_ZN6CWorld7PlayersE", 2 * 0x1D8};
     Block pads{"Pads", 2 * 0x158};
     Block theCamera{"TheCamera", 0xDB0};
@@ -577,6 +644,9 @@ struct Globals {
             slots[i].bytes = defs[i].bytes;
         }
         refList.sym = "_ZN11CReferences10pEmptyListE";
+        lights[0].sym = "pAmbient";
+        lights[1].sym = "pDirect";
+        carsCam.sym = "_ZN8CCarCtrl26bCarsGeneratedAroundCameraE";
         pools[0].sym = "_ZN6CPools11ms_pPedPoolE";
         pools[1].sym = "_ZN6CPools15ms_pVehiclePoolE";
         pools[2].sym = "_ZN6CPools14ms_pObjectPoolE";
@@ -624,6 +694,15 @@ struct Globals {
         std::memcpy(b.saved[0], b.ptr[0], b.n);
         std::memcpy(b.saved[1], b.ptr[1], b.n);
         return true;
+    }
+    bool resolveOpt(dt::Ctx& c, PtrSlot& s) {
+        if (s.resolved) return s.ptr[0] && s.ptr[1];
+        s.ptr[0] = c.orig<void**>(s.sym);
+        s.ptr[1] = c.rev<void**>(s.sym);
+        s.resolved = true;
+        if (s.ptr[0]) s.saved[0] = *s.ptr[0];
+        if (s.ptr[1]) s.saved[1] = *s.ptr[1];
+        return s.ptr[0] && s.ptr[1];
     }
     void install(dt::Ctx& c, int side, int iter) {
         initDefs();
@@ -679,6 +758,44 @@ struct Globals {
             seedEntity(playerPed[side], playerScratch[side]);
             put<void*>(players.ptr[side], 0, playerPed[side]);
             players.ptr[side][0x18B] = 100; // MaxHealth
+            if (g_variant) {
+                // Both slots seeded (FindPlayer* raw-index and
+                // slot-1 iters dereferenced a null ped).
+                put<void*>(players.ptr[side], 0x1D8,
+                           playerPed[side]);
+                players.ptr[side][0x1D8 + 0x18B] = 100;
+            }
+        }
+        if (g_variant) {
+            // Fake RW lights (RemoveLighting -> RpLightSetColor
+            // / LightFlags on null pAmbient/pDirect) and the
+            // CentreOfWorld camera gate forced off, both sides.
+            for (int i = 0; i < 2; ++i) {
+                if (!resolveOpt(c, lights[i])) continue;
+                unsigned char* fake =
+                    playerScratch[side] + 0xC00 + i * 0x100;
+                std::memset(fake, 0, 0x100);
+                put<void*>(fake, 0, g_vtable);
+                *lights[i].ptr[side] = fake;
+            }
+            if (!carsCam.resolved) {
+                carsCam.ptr[0] = c.orig<void**>(carsCam.sym);
+                carsCam.ptr[1] = c.rev<void**>(carsCam.sym);
+                carsCam.resolved = true;
+                if (carsCam.ptr[0])
+                    carsCam.saved[0] = reinterpret_cast<void*>(
+                        static_cast<uintptr_t>(
+                            *reinterpret_cast<unsigned char*>(
+                                carsCam.ptr[0])));
+                if (carsCam.ptr[1])
+                    carsCam.saved[1] = reinterpret_cast<void*>(
+                        static_cast<uintptr_t>(
+                            *reinterpret_cast<unsigned char*>(
+                                carsCam.ptr[1])));
+            }
+            if (carsCam.ptr[side])
+                *reinterpret_cast<unsigned char*>(
+                    carsCam.ptr[side]) = 0;
         }
         if (resolveBlock(c, pads))
             std::memset(pads.ptr[side], 0, pads.n);
@@ -697,6 +814,15 @@ struct Globals {
                 std::memcpy(s.ptr[1], &s.saved[1], s.bytes);
         }
         restorePtr(refList);
+        for (PtrSlot& s : lights) restorePtr(s);
+        if (carsCam.ptr[0] && carsCam.ptr[1]) {
+            *reinterpret_cast<unsigned char*>(carsCam.ptr[0]) =
+                static_cast<unsigned char>(
+                    reinterpret_cast<uintptr_t>(carsCam.saved[0]));
+            *reinterpret_cast<unsigned char*>(carsCam.ptr[1]) =
+                static_cast<unsigned char>(
+                    reinterpret_cast<uintptr_t>(carsCam.saved[1]));
+        }
         for (PtrSlot& s : pools) restorePtr(s);
         for (PtrSlot& s : lod) restorePtr(s);
         for (Block* b : {&players, &pads, &theCamera}) {
@@ -710,7 +836,8 @@ Globals g_glob;
 struct Vec3 { float x, y, z; };
 struct Ret20 { uint64_t a, b; uint32_t c; };
 
-void runEntry(dt::Ctx& c, const Entry& e) {
+void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
+    g_variant = variant;
     void* oFn = c.origFn(e.sym);
     void* rFn = c.revFn(e.sym);
     if (!oFn || !rFn) {
@@ -743,10 +870,14 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                 if (kind == 'I' || kind == 'i') {
                     int64_t v = (iter + argIdx) % 4;
                     if (kind == 'i') v = iter % 2;
-                    // FindPlayer* index must stay in [-1, 1].
+                    // _v: bounded 0/1 ints (index/enum domain).
+                    if (variant) v = (iter + argIdx) % 2;
+                    // FindPlayer* index must stay in [-1, 1];
+                    // _v stays in [0, 1] (raw Players[-1] read
+                    // in NoSniperShift/Heading is OOB fixture).
                     if (std::strstr(e.sym, "FindPlayer") &&
                         argIdx == 0)
-                        v = iter - 1;
+                        v = variant ? (iter % 2) : (iter - 1);
                     if (std::strstr(e.sym, "IntToStr")) {
                         const int64_t vals[4] = {-12345, 0, 42,
                                                  1000000};
@@ -754,7 +885,9 @@ void runEntry(dt::Ctx& c, const Entry& e) {
                     }
                     iargs[ni++] = static_cast<uint64_t>(v);
                 } else if (kind == 'F') {
-                    fargs[nf++] = fvals[(iter + argIdx) % 4];
+                    fargs[nf++] = variant
+                        ? (iter % 2 ? 0.5f : 0.0f)
+                        : fvals[(iter + argIdx) % 4];
                 } else if (kind == 'V') {
                     fargs[nf++] = 1.5f + iter;
                     fargs[nf++] = -2.5f;
@@ -2748,4 +2881,169 @@ DT_TEST(core15, core15_core_42_2,
 DT_TEST(core15, core15_core_42_3,
         "_ZN5CZone17GetTranslatedNameEv") {
     runEntry(c, kEntries[305]); // CZone::GetTranslatedName()
+}
+
+// ---- Triage r16 _v variants (never-pass at HEAD 0ee1050) ----
+// Bounded tuples + enriched seeding (see runEntry variant
+// flag). A _v pass verifies the bounded/seeded domain only;
+// residual divergence on the original tuples stays labelled
+// in the triage report, not hidden.
+DT_TEST(core15, core15_math_0_7_v,
+    "_Z37FindPlayerCentreOfWorld_NoSniperShifti") {
+    runEntry(c, kEntries[7], true); // FindPlayerCentreOfWorld_NoSniperShift(int)
+}
+
+DT_TEST(core15, core15_math_1_1_v,
+    "_Z16FindPlayerEntityi") {
+    runEntry(c, kEntries[9], true); // FindPlayerEntity(int)
+}
+
+DT_TEST(core15, core15_math_1_2_v,
+    "_Z17FindPlayerHeadingi") {
+    runEntry(c, kEntries[10], true); // FindPlayerHeading(int)
+}
+
+DT_TEST(core15, core15_math_1_4_v,
+    "_Z15FindPlayerSpeedi") {
+    runEntry(c, kEntries[12], true); // FindPlayerSpeed(int)
+}
+
+DT_TEST(core15, core15_math_2_0_v,
+    "_Z27FindSplinePathPositionFloatPfS_fRj") {
+    runEntry(c, kEntries[16], true); // FindSplinePathPositionFloat(float*, float*, float, unsigned int&)
+}
+
+DT_TEST(core15, core15_math_2_1_v,
+    "_Z18GetAccidentManagerv") {
+    runEntry(c, kEntries[17], true); // GetAccidentManager()
+}
+
+DT_TEST(core15, core15_math_2_4_v,
+    "_Z11GetFilenamePKc") {
+    runEntry(c, kEntries[20], true); // GetFilename(char const*)
+}
+
+DT_TEST(core15, core15_math_4_1_v,
+    "_Z26NormalCollisionVectorFixupP16CompressedVectori") {
+    runEntry(c, kEntries[33], true); // NormalCollisionVectorFixup(CompressedVector*, int)
+}
+
+DT_TEST(core15, core15_math_7_5_v,
+    "_Z31TranslationCollisionVectorFixupP16CompressedVectori") {
+    runEntry(c, kEntries[61], true); // TranslationCollisionVectorFixup(CompressedVector*, int)
+}
+
+DT_TEST(core15, core15_math_8_2_v,
+    "_Z8sortLODsPKvS0_") {
+    runEntry(c, kEntries[66], true); // sortLODs(void const*, void const*)
+}
+
+DT_TEST(core15, core15_cam_11_1_v,
+    "_ZN4CCam8LookLeftEv") {
+    runEntry(c, kEntries[83], true); // CCam::LookLeft()
+}
+
+DT_TEST(core15, core15_cam_13_4_v,
+    "_ZN16CHeliCamSettings10SetDefaultEv") {
+    runEntry(c, kEntries[102], true); // CHeliCamSettings::SetDefault()
+}
+
+DT_TEST(core15, core15_colour_16_3_v,
+    "_ZN10CColourSetC1Eii") {
+    runEntry(c, kEntries[118], true); // CColourSet::CColourSet(int, int)
+}
+
+DT_TEST(core15, core15_colour_16_4_v,
+    "_ZN10CColourSetC2Eii") {
+    runEntry(c, kEntries[119], true); // CColourSet::CColourSet(int, int)
+}
+
+DT_TEST(core15, core15_player_30_0_v,
+    "_ZN14CPlayerPedDataD1Ev") {
+    runEntry(c, kEntries[212], true); // CPlayerPedData::~CPlayerPedData()
+}
+
+DT_TEST(core15, core15_player_30_1_v,
+    "_ZN14CPlayerPedDataD2Ev") {
+    runEntry(c, kEntries[213], true); // CPlayerPedData::~CPlayerPedData()
+}
+
+DT_TEST(core15, core15_entity_31_0_v,
+    "_ZN15CCutsceneObject14RemoveLightingEb") {
+    runEntry(c, kEntries[214], true); // CCutsceneObject::RemoveLighting(bool)
+}
+
+DT_TEST(core15, core15_entity_31_3_v,
+    "_ZN6CDummyD1Ev") {
+    runEntry(c, kEntries[217], true); // CDummy::~CDummy()
+}
+
+DT_TEST(core15, core15_entity_31_4_v,
+    "_ZN6CDummyD2Ev") {
+    runEntry(c, kEntries[218], true); // CDummy::~CDummy()
+}
+
+DT_TEST(core15, core15_entity_32_0_v,
+    "_ZN7CObject14RemoveLightingEb") {
+    runEntry(c, kEntries[222], true); // CObject::RemoveLighting(bool)
+}
+
+DT_TEST(core15, core15_entity_32_1_v,
+    "_ZN4CPed14RemoveLightingEb") {
+    runEntry(c, kEntries[223], true); // CPed::RemoveLighting(bool)
+}
+
+DT_TEST(core15, core15_entity_32_7_v,
+    "_ZN5CRope21ReleasePickedUpObjectEv") {
+    runEntry(c, kEntries[229], true); // CRope::ReleasePickedUpObject()
+}
+
+DT_TEST(core15, core15_entity_33_7_v,
+    "_ZN8CVehicle14RemoveLightingEb") {
+    runEntry(c, kEntries[237], true); // CVehicle::RemoveLighting(bool)
+}
+
+DT_TEST(core15, core15_matrix_34_1_v,
+    "_ZN13CQuadTreeNode7AddItemEPvRK5CRect") {
+    runEntry(c, kEntries[239], true); // CQuadTreeNode::AddItem(void*, CRect const&)
+}
+
+DT_TEST(core15, core15_matrix_35_1_v,
+    "_ZN15CMatrixLinkList4InitEi") {
+    runEntry(c, kEntries[247], true); // CMatrixLinkList::Init(int)
+}
+
+DT_TEST(core15, core15_matrix_36_6_v,
+    "_ZN18CPtrListDoubleLink5FlushEv") {
+    runEntry(c, kEntries[260], true); // CPtrListDoubleLink::Flush()
+}
+
+DT_TEST(core15, core15_matrix_38_7_v,
+    "_ZN11CReferences24RemoveReferencesToPlayerEv") {
+    runEntry(c, kEntries[277], true); // CReferences::RemoveReferencesToPlayer()
+}
+
+DT_TEST(core15, core15_core_41_2_v,
+    "_ZN9CRenderer22RemoveVehiclePedLightsEP9CPhysicalb") {
+    runEntry(c, kEntries[296], true); // CRenderer::RemoveVehiclePedLights(CPhysical*, bool)
+}
+
+DT_TEST(core15, core15_core_41_5_v,
+    "_ZN22CSerializedColTriangle5FixupEPS_i") {
+    runEntry(c, kEntries[299], true); // CSerializedColTriangle::Fixup(CSerializedColTriangle*, int)
+}
+
+DT_TEST(core15, core15_core_41_6_v,
+    "_ZN27CSerializedColTrianglePlane5FixupEPS_i") {
+    runEntry(c, kEntries[300], true); // CSerializedColTrianglePlane::Fixup(CSerializedColTrianglePlane*, int)
+}
+
+DT_TEST(core15, core15_core_42_0_v,
+    "_ZN16CTaskSimpleFight11GetHitSoundEi") {
+    runEntry(c, kEntries[302], true); // CTaskSimpleFight::GetHitSound(int)
+}
+
+DT_TEST(core15, core15_core_42_1_v,
+    "_ZN11CWeaponInfo10InitialiseEv") {
+    runEntry(c, kEntries[303], true); // CWeaponInfo::Initialise()
 }

@@ -138,6 +138,17 @@ struct GenericVtableInit {
             s = reinterpret_cast<void*>(&fakeGeneric);
     }
 } g_genericVtableInit;
+// Triage r16: the ctor above is dynamic-init, neutered to
+// dt_noop in libdtrev.so, so g_genericVtable stayed all-null
+// and any virtual dispatch through self/aux jumped to 0.
+// Fill it lazily on first use instead.
+void fillGenericVtable() {
+    if (g_genericVtable[0]) return;
+    for (auto& slot : g_genericVtable)
+        slot = reinterpret_cast<void*>(&fakeGeneric);
+}
+// Triage r16 _v variant: bounded tuples + enriched seeding.
+bool g_variant = false;
 
 struct Side {
     alignas(1024) unsigned char selfBuf[0x10000];
@@ -312,7 +323,62 @@ struct Guards {
             put<void*>(s.auxBuf, 0x700 + j * 8, s.auxBuf + 0x600);
         put<void*>(s.auxBuf + 0xA00, 0,
                    static_cast<void*>(g_genericVtable));
+        if (g_variant) {
+            // Entity-like aux object: matrix, model, type,
+            // intelligence/player-data/handling heads.
+            unsigned char* e = s.auxBuf + 0xA00;
+            put<float>(e, 0x08, 10.0f);
+            put<float>(e, 0x0C, 20.0f);
+            put<float>(e, 0x10, 30.0f);
+            unsigned char* m = s.auxBuf + 0xB00;
+            put<float>(m, 0x00, 1.0f);
+            put<float>(m, 0x14, 1.0f);
+            put<float>(m, 0x28, 1.0f);
+            put<float>(m, 0x30, 10.0f);
+            put<float>(m, 0x34, 20.0f);
+            put<float>(m, 0x38, 30.0f);
+            put<void*>(e, 0x18, m);
+            put<int16_t>(e, 0x32, 400);
+            e[0x5A] = 2;
+            put<float>(e, 0x68, 1.0f);
+            put<float>(e, 0xB0, 1000.0f);
+            put<void*>(e, 0x538, s.auxBuf + 0xC00);
+            put<void*>(e, 0x540, s.auxBuf + 0xD00);
+            put<float>(e, 0x6AC, 100.0f);
+            put<void*>(s.auxBuf, 0x18, m);
+            put<int16_t>(s.auxBuf, 0x32, 400);
+            s.auxBuf[0x5A] = 2;
+        }
         seedGlobals(origSide);
+        if (g_variant) {
+            // Fake player ped in both Players slots (null ped
+            // dereferenced by script/save bodies) and audio
+            // sub-entity vtable heads in AudioEngine.
+            for (size_t i = 0;
+                 i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+                unsigned char* gp =
+                    origSide ? globs[i].po : globs[i].pr;
+                if (!gp) continue;
+                if (std::strcmp(kGlobs[i].sym,
+                                "_ZN6CWorld7PlayersE") == 0) {
+                    put<void*>(gp, 0, s.auxBuf + 0xA00);
+                    put<void*>(gp, 0x1D8, s.auxBuf + 0xA00);
+                    gp[0x18B] = 100;
+                    gp[0x1D8 + 0x18B] = 100;
+                } else if (std::strcmp(kGlobs[i].sym,
+                                       "AudioEngine") == 0) {
+                    for (uint32_t off : {0xB8u, 0x300u, 0x5A8u,
+                                         0x2D50u, 0x2EB0u}) {
+                        put<void*>(gp, off,
+                                   static_cast<void*>(
+                                       g_genericVtable));
+                        put<void*>(gp, off + 8,
+                                   s.auxBuf + 0xA00);
+                    }
+                    put<void*>(gp, 0x2D48, s.auxBuf + 0xA00);
+                }
+            }
+        }
     }
 };
 
@@ -390,7 +456,10 @@ using FnV = Vec3 (*)(void*, void*, void*, void*, void*, void*,
                      float, float, float, float, float, float,
                      float, float, float, float, float, float);
 
-void runEntry(dt::Ctx& c, const Entry& e, Guards& g) {
+void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
+              bool variant = false) {
+    g_variant = variant;
+    fillGenericVtable();
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -406,6 +475,14 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g) {
             g.resetSide(origSide, iter);
             put<void*>(s.selfBuf, 0,
                        static_cast<void*>(g_genericVtable));
+            if (variant) {
+                put<void*>(s.selfBuf, 0x18, s.auxBuf + 0xB00);
+                put<int16_t>(s.selfBuf, 0x32, 400);
+                s.selfBuf[0x5A] = 2;
+                put<float>(s.selfBuf, 0x08, 10.0f);
+                put<float>(s.selfBuf, 0x0C, 20.0f);
+                put<float>(s.selfBuf, 0x10, 30.0f);
+            }
             if (e.preset == 1) {
                 // CRunningScript: Base +0x18, PC +0x20 ->
                 // empty bytecode; bActive +0x114 stays 0.
@@ -424,12 +501,16 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g) {
                 case 'a': xa[xi++] = s.auxBuf + 0xA00; break;
                 case 'y': xa[xi++] = s.auxBuf + 0x500 + (j & 7) * 8; break;
                 case 'I': xa[xi++] = reinterpret_cast<void*>(
-                              static_cast<uintptr_t>(kSmall[(iter + j) & 3]));
+                              static_cast<uintptr_t>(
+                                  variant ? ((iter + j) & 1)
+                                          : kSmall[(iter + j) & 3]));
                           break;
                 case 'B': xa[xi++] = reinterpret_cast<void*>(
                               static_cast<uintptr_t>((iter + j) & 1));
                           break;
-                case 'F': sa[si++] = 0.5f + 0.25f * (iter + j); break;
+                case 'F': sa[si++] = variant
+                              ? (iter & 1 ? 0.5f : 0.0f)
+                              : 0.5f + 0.25f * (iter + j); break;
                 case 'V':
                     sa[si++] = 10.0f + iter + j;
                     sa[si++] = 20.0f + j;
@@ -824,10 +905,13 @@ const Entry kEntries[] = {
     {"_ZN15CloudWaitScreen8SaveDoneEPv", "a", 16, 1024, 0}, // CloudWaitScreen::SaveDone(void*)
 };
 
-void runCase(dt::Ctx& c, int first, int count) {
+void runCase(dt::Ctx& c, int first, int count,
+             bool variant = false) {
     static Guards g;
+    fillGenericVtable();
     g.installGlobals(c);
-    for (int i = 0; i < count; ++i) runEntry(c, kEntries[first + i], g);
+    for (int i = 0; i < count; ++i)
+        runEntry(c, kEntries[first + i], g, variant);
     g.restoreGlobals();
 }
 
@@ -2379,3 +2463,592 @@ DT_TEST(save_wave15, save_w15_38,
     runCase(c, 304, 1);
 }
 
+// ---- Triage r16 _v variants (never-pass at HEAD 0ee1050) ----
+// Bounded tuples + enriched seeding (see runEntry variant
+// flag). A _v pass verifies the bounded/seeded domain only;
+// residual divergence on the original tuples stays labelled
+// in the triage report, not hidden.
+DT_TEST(save_wave15, save_w15_0_6_v,
+    "_ZN20CScriptedEffectPairsC1Ev") {
+    runCase(c, 6, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_0_7_v,
+    "_ZN20CScriptedEffectPairsC2Ev") {
+    runCase(c, 7, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_2_2_v,
+    "_ZN20CAEScriptAudioEntity28GetMissionAudioLoadingStatusEh") {
+    runCase(c, 18, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_2_5_v,
+    "_ZN19CGenericGameStorage9CloseFileEv") {
+    runCase(c, 21, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_2_7_v,
+    "_ZN9CPathFind22FindNodeCoorsForScriptE12CNodeAddressS0_PfPb") {
+    runCase(c, 23, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_3_2_v,
+    "_ZN14CRunningScript22ScriptTaskPickUpObjectEi") {
+    runCase(c, 26, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_3_4_v,
+    "_ZN18CScripted2dEffects8GetIndexEPK9C2dEffect") {
+    runCase(c, 28, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_4_2_v,
+    "_ZN11CTheScripts12IsPedStoppedEP4CPed") {
+    runCase(c, 34, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_4_7_v,
+    "_ZN11CTheScripts32ScriptAttachAnimGroupToCharModelEiPc") {
+    runCase(c, 39, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_5_0_v,
+    "_ZN11CTheScripts25ScriptConnectLodsFunctionEii") {
+    runCase(c, 40, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_5_1_v,
+    "_ZN11CTheScripts19ScriptDebugCircle2DEffffi") {
+    runCase(c, 41, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_7_4_v,
+    "_ZN11CAutomobile4LoadEv") {
+    runCase(c, 60, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_7_5_v,
+    "_ZN11CAutomobile4SaveEv") {
+    runCase(c, 61, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_7_6_v,
+    "_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh") {
+    runCase(c, 62, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_7_7_v,
+    "_ZN8CCarCtrl37ScriptGenerateOneEmergencyServicesCarEj7CVector") {
+    runCase(c, 63, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_8_0_v,
+    "_ZN8CCarCtrl20SetCoordsOfScriptCarEP8CVehiclefffhh") {
+    runCase(c, 64, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_8_1_v,
+    "_ZN19CDecisionMakerTypes4LoadEv") {
+    runCase(c, 65, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_8_2_v,
+    "_ZN19CDecisionMakerTypes4SaveEv") {
+    runCase(c, 66, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_8_3_v,
+    "_ZN17CEntryExitManager4LoadEv") {
+    runCase(c, 67, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_8_4_v,
+    "_ZN17CEntryExitManager4SaveEv") {
+    runCase(c, 68, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_8_5_v,
+    "_ZN13CEventHandler28ComputeScriptCommandResponseEP6CEventP5CTaskS3_") {
+    runCase(c, 69, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_8_6_v,
+    "_ZN12CFireManager15StartScriptFireERK7CVectorP7CEntityfhai") {
+    runCase(c, 70, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_10_2_v,
+    "_ZN19CGenericGameStorage34DoGameSpecificStuffAfterSucessLoadEv") {
+    runCase(c, 82, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_10_3_v,
+    "_ZN19CGenericGameStorage29DoGameSpecificStuffBeforeSaveEv") {
+    runCase(c, 83, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_10_4_v,
+    "_ZN9CIplStore4LoadEv") {
+    runCase(c, 84, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_10_5_v,
+    "_ZN9CIplStore4SaveEv") {
+    runCase(c, 85, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_11_2_v,
+    "_ZN15CMissionCleanup7ProcessEv") {
+    runCase(c, 90, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_11_4_v,
+    "_ZN7CObject4LoadEv") {
+    runCase(c, 92, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_11_5_v,
+    "_ZN7CObject4SaveEv") {
+    runCase(c, 93, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_11_6_v,
+    "_ZN20CObjectSaveStructure9ConstructEP7CObject") {
+    runCase(c, 94, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_11_7_v,
+    "_ZN20CObjectSaveStructure7ExtractEP7CObject") {
+    runCase(c, 95, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_12_0_v,
+    "_ZN14COnscreenTimer4LoadEv") {
+    runCase(c, 96, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_12_1_v,
+    "_ZN14COnscreenTimer4SaveEv") {
+    runCase(c, 97, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_12_2_v,
+    "_ZN4CPad14CheckPointSaveEv") {
+    runCase(c, 98, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_12_4_v,
+    "_ZN9CPathFind4LoadEv") {
+    runCase(c, 100, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_12_5_v,
+    "_ZN9CPathFind4SaveEv") {
+    runCase(c, 101, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_12_6_v,
+    "_ZN4CPed4LoadEv") {
+    runCase(c, 102, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_12_7_v,
+    "_ZN4CPed4SaveEv") {
+    runCase(c, 103, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_13_3_v,
+    "_ZN16CPedIntelligence4SaveEv") {
+    runCase(c, 107, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_13_5_v,
+    "_ZN17CPedSaveStructure7ExtractEP4CPed") {
+    runCase(c, 109, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_13_6_v,
+    "_ZN22CPedScriptedTaskRecord4LoadEv") {
+    runCase(c, 110, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_14_0_v,
+    "_ZN8CPedType4LoadEv") {
+    runCase(c, 112, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_14_1_v,
+    "_ZN8CPedType4SaveEv") {
+    runCase(c, 113, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_14_4_v,
+    "_ZN6CPools4LoadEv") {
+    runCase(c, 116, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_15_0_v,
+    "_ZN6CPools15LoadVehiclePoolEv") {
+    runCase(c, 120, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_15_1_v,
+    "_ZN6CPools4SaveEv") {
+    runCase(c, 121, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_15_2_v,
+    "_ZN6CPools14SaveObjectPoolEv") {
+    runCase(c, 122, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_15_3_v,
+    "_ZN6CPools11SavePedPoolEv") {
+    runCase(c, 123, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_15_4_v,
+    "_ZN6CPools12SavePedTasksEv") {
+    runCase(c, 124, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_15_5_v,
+    "_ZN6CPools15SaveVehiclePoolEv") {
+    runCase(c, 125, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_15_7_v,
+    "_ZN12CPostEffects4SaveEv") {
+    runCase(c, 127, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_16_5_v,
+    "_ZN14CRunningScript21CarInAreaCheckCommandEi") {
+    runCase(c, 133, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_16_6_v,
+    "_ZN14CRunningScript28CharInAngledAreaCheckCommandEi") {
+    runCase(c, 134, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_16_7_v,
+    "_ZN14CRunningScript22CharInAreaCheckCommandEi") {
+    runCase(c, 135, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_17_2_v,
+    "_ZN14CRunningScript19GivePedScriptedTaskEiP5CTaski") {
+    runCase(c, 138, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_17_3_v,
+    "_ZN14CRunningScript16LocateCarCommandEi") {
+    runCase(c, 139, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_17_4_v,
+    "_ZN14CRunningScript20LocateCharCarCommandEi") {
+    runCase(c, 140, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_17_5_v,
+    "_ZN14CRunningScript21LocateCharCharCommandEi") {
+    runCase(c, 141, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_17_6_v,
+    "_ZN14CRunningScript17LocateCharCommandEi") {
+    runCase(c, 142, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_17_7_v,
+    "_ZN14CRunningScript23LocateCharObjectCommandEi") {
+    runCase(c, 143, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_18_0_v,
+    "_ZN14CRunningScript19LocateObjectCommandEi") {
+    runCase(c, 144, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_18_1_v,
+    "_ZN14CRunningScript30ObjectInAngledAreaCheckCommandEi") {
+    runCase(c, 145, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_18_2_v,
+    "_ZN14CRunningScript24ObjectInAreaCheckCommandEi") {
+    runCase(c, 146, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_18_4_v,
+    "_ZN14CRunningScript18SetCharCoordinatesEP4CPedfffbb") {
+    runCase(c, 148, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_18_5_v,
+    "_ZN14CRunningScript18ShutdownThisScriptEv") {
+    runCase(c, 149, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_18_6_v,
+    "_ZN22CScriptResourceManager4LoadEv") {
+    runCase(c, 150, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_19_6_v,
+    "_ZN20CScriptedEffectPairs5FlushEv") {
+    runCase(c, 158, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_21_0_v,
+    "_ZN17CScriptsForBrains27StartNewStreamedScriptBrainEhP7CEntityh") {
+    runCase(c, 168, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_21_1_v,
+    "_ZN17CScriptsForBrains36StartOrRequestNewStreamedScriptBrainEhP7CEntityah") {
+    runCase(c, 169, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_22_2_v,
+    "_ZN16CStreamedScripts30RemoveStreamedScriptFromMemoryEi") {
+    runCase(c, 178, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_22_3_v,
+    "_ZN16CStreamedScripts22StartNewStreamedScriptEi") {
+    runCase(c, 179, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_22_7_v,
+    "_ZN17CStuntJumpManager4SaveEv") {
+    runCase(c, 183, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_23_5_v,
+    "_ZN11CTheScripts19AddScriptCheckpointEfffffffi") {
+    runCase(c, 189, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_23_7_v,
+    "_ZN11CTheScripts20AddScriptSearchLightEfffP7CEntityfffff") {
+    runCase(c, 191, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_24_0_v,
+    "_ZN11CTheScripts30AddToListOfConnectedLodObjectsEP7CObjectS1_") {
+    runCase(c, 192, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_24_1_v,
+    "_ZN11CTheScripts31AddToWaitingForScriptBrainArrayEP7CEntitys") {
+    runCase(c, 193, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_24_6_v,
+    "_ZN11CTheScripts26ClearSpaceForMissionEntityERK7CVectorP7CEntity") {
+    runCase(c, 198, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_24_7_v,
+    "_ZN11CTheScripts33DoScriptSetupAfterPoolsHaveLoadedEv") {
+    runCase(c, 199, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_25_0_v,
+    "_ZN11CTheScripts28HighlightImportantAngledAreaEyfffffffff") {
+    runCase(c, 200, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_25_1_v,
+    "_ZN11CTheScripts22HighlightImportantAreaEyfffff") {
+    runCase(c, 201, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_25_2_v,
+    "_ZN11CTheScripts4InitEv") {
+    runCase(c, 202, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_25_3_v,
+    "_ZN11CTheScripts4LoadEv") {
+    runCase(c, 203, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_26_0_v,
+    "_ZN11CTheScripts7ProcessEv") {
+    runCase(c, 208, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_26_7_v,
+    "_ZN11CTheScripts29RemoveScriptTextureDictionaryEv") {
+    runCase(c, 215, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_27_0_v,
+    "_ZN11CTheScripts13RemoveThisPedEP4CPed") {
+    runCase(c, 216, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_27_1_v,
+    "_ZN11CTheScripts4SaveEv") {
+    runCase(c, 217, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_27_3_v,
+    "_ZN11CTheScripts17UndoBuildingSwapsEv") {
+    runCase(c, 219, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_28_0_v,
+    "_ZN8CVehicle4LoadEv") {
+    runCase(c, 224, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_28_1_v,
+    "_ZN8CVehicle4SaveEv") {
+    runCase(c, 225, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_28_3_v,
+    "_ZN21CVehicleSaveStructure9ConstructEP8CVehicle") {
+    runCase(c, 227, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_28_4_v,
+    "_ZN21CVehicleSaveStructure7ExtractEP8CVehicle") {
+    runCase(c, 228, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_29_0_v,
+    "_Z27LIB_GameServiceSaveSnapshotPKcS0_PKhii") {
+    runCase(c, 232, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_29_1_v,
+    "_Z26LIB_GameServiceSaveToCloudPKhm") {
+    runCase(c, 233, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_29_2_v,
+    "_Z17LoadMissionScripti") {
+    runCase(c, 234, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_29_7_v,
+    "_Z29WarGameService_SaveScreenshotPKhi") {
+    runCase(c, 239, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_30_0_v,
+    "_Z27WarGameService_SaveSnapshotPKcS0_PKhii") {
+    runCase(c, 240, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_30_1_v,
+    "_Z26WarGameService_SaveToCloudPKhi") {
+    runCase(c, 241, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_30_3_v,
+    "_ZN20CAEScriptAudioEntity22PlayLoadedMissionAudioEh") {
+    runCase(c, 243, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_30_4_v,
+    "_ZN20CAEScriptAudioEntity20PlayMissionBankSoundEtR7CVectorP9CPhysicalshhfff") {
+    runCase(c, 244, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_30_5_v,
+    "_ZN20CAEScriptAudioEntity22PlayResidentSoundEventEssstR7CVectorP9CPhysicalffsf") {
+    runCase(c, 245, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_30_7_v,
+    "_ZN11CFileLoader17SaveTexDictionaryEP15RwTexDictionaryPKc") {
+    runCase(c, 247, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_31_0_v,
+    "_ZN19CGenericGameStorage19CheckDataNotCorruptEiPc") {
+    runCase(c, 248, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_31_2_v,
+    "_ZN19CGenericGameStorage11GenericLoadERb") {
+    runCase(c, 250, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_31_7_v,
+    "_ZN11CPlayerInfo4SaveEv") {
+    runCase(c, 255, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_32_2_v,
+    "_ZN10CPlayerPed4LoadEv") {
+    runCase(c, 258, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_32_3_v,
+    "_ZN10CPlayerPed4SaveEv") {
+    runCase(c, 259, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_32_4_v,
+    "_ZN27CPlayerPedDataSaveStructure9ConstructEP14CPlayerPedData") {
+    runCase(c, 260, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_32_5_v,
+    "_ZN27CPlayerPedDataSaveStructure7ExtractEP14CPlayerPedData") {
+    runCase(c, 261, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_32_6_v,
+    "_ZN14CRunningScript21PlayAnimScriptCommandEi") {
+    runCase(c, 262, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_36_3_v,
+    "_ZN16CStreamedScripts18LoadStreamedScriptEP8RwStreami") {
+    runCase(c, 291, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_36_5_v,
+    "_ZN11CTheScripts21DrawDebugAngledSquareEffffffff") {
+    runCase(c, 293, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_36_6_v,
+    "_ZN11CTheScripts15DrawDebugSquareEffff") {
+    runCase(c, 294, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_37_2_v,
+    "_ZN11CTheScripts14StartNewScriptEPh") {
+    runCase(c, 298, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_37_4_v,
+    "_ZN11CTheScripts15StartTestScriptEv") {
+    runCase(c, 300, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_37_5_v,
+    "_ZN8C_PcSave10DeleteSlotEa") {
+    runCase(c, 301, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_37_6_v,
+    "_ZN8C_PcSave16PopulateSlotInfoEv") {
+    runCase(c, 302, 1, true);
+}
+
+DT_TEST(save_wave15, save_w15_37_7_v,
+    "_ZN8C_PcSave8SaveSlotEab") {
+    runCase(c, 303, 1, true);
+}

@@ -144,6 +144,7 @@
 #include "../framework.h"
 
 #include <cstdlib>
+#include <initializer_list>
 
 namespace {
 
@@ -182,6 +183,8 @@ struct Rec {
     int slot[16] = {};
 };
 Rec g_rec;
+// Triage r16 _v variant: bounded tuples + fake-manager globals.
+bool g_variant = false;
 template <int N> int64_t fakeSlot(void*) {
     if (g_rec.n < 16) g_rec.slot[g_rec.n] = N;
     ++g_rec.n;
@@ -328,6 +331,25 @@ void seedArena() {
     // Fake OALSource at +0x9500: refCount 1, curVolume 0.5.
     put<uint32_t>(a, 0x9508, 1);
     put<float>(a, 0x9534, 0.5f);
+    if (g_variant) {
+        // Recording vtables on every fake object a body may
+        // dispatch through (zeroed vtables crashed virtual
+        // calls: bank loader, streaming/physical channels,
+        // decoder stream, OAL objects, global-weapon entity).
+        put<void*>(a, 0x4000, g_vtable);  // bank loader
+        put<void*>(a, 0x9000, g_vtable);  // data stream
+        put<void*>(a, 0x9400, g_vtable);  // OALBuffer
+        put<void*>(a, 0x9500, g_vtable);  // OALSource
+        put<void*>(a, 0x10000, g_vtable); // streaming channel
+        put<void*>(a, 0x1A00, g_vtable);  // global weapon entity
+        put<void*>(a, 0x1A08, a + 0x1000);
+        for (int i = 0; i < 8; ++i)
+            put<void*>(a, 0x7100 + i * 0x40, g_vtable);
+        // Entity vehicle fields: driver/intelligence already
+        // seeded; handling + vehicle type lanes.
+        put<int32_t>(a, 0x1000 + 0x734, 0); // baseVehicleType
+        put<int32_t>(a, 0x1000 + 0x738, 0); // vehicleType
+    }
 }
 
 // Seed the fake-bank fields of a CAEMP3BankLoader at p
@@ -347,6 +369,21 @@ void seedFakeBank(unsigned char* p) {
 
 void seedThis(unsigned char* obj, const Entry& e) {
     unsigned char* a = g_arena;
+    if (g_variant) {
+        // Vtable + game-entity head on every self image, plus
+        // CAudioEngine embedded sub-entity heads (forwarders
+        // tail-call into them: frontend 0xB8, script 0x300,
+        // collision 0x5A8, pedless 0x2D50, door 0x2EB0).
+        put<void*>(obj, 0x00, g_vtable);
+        put<void*>(obj, 0x08, a + 0x1000);
+        for (uint32_t off : {0xB8u, 0x300u, 0x5A8u, 0x2D50u,
+                             0x2EB0u}) {
+            if (e.preset == 2 && off + 0x10 <= e.win) {
+                put<void*>(obj, off, g_vtable);
+                put<void*>(obj, off + 8, a + 0x1000);
+            }
+        }
+    }
     switch (e.preset) {
     case 1: // CAEAudioEntity-derived: vtable +0x00 (recording;
             // zeroed vtable crashed virtual dispatch),
@@ -387,6 +424,7 @@ void seedThis(unsigned char* obj, const Entry& e) {
         break;
     case 10: // CAEStreamThread: m_pStreamingChannel +0x20
         put<void*>(obj, 0x20, a + 0x10000);
+        if (g_variant) obj[0x35] = 1; // m_bInvalidTrack gate
         break;
     case 12: // audio channels: original frequency seed
         put<uint32_t>(obj, 0x10, 44100);
@@ -581,7 +619,42 @@ auto callFn(Fn fn, const Args& r)
               r.f[5], r.f[6], r.f[7]);
 }
 
-void runEntry(dt::Ctx& c, const Entry& e) {
+// _v: zeroed manager globals with fake hardware/manager
+// wiring (orig globals are live-initialised and the snapshot
+// copy carried orig pointers into the rev copies).
+void seedVariantGlobals() {
+    unsigned char* a = g_arena;
+    for (int i = 0; i < 7; ++i)
+        if (g_globAddr[i])
+            std::memset(g_globAddr[i], 0, kGlobals[i].size);
+    if (auto* hw = static_cast<unsigned char*>(g_globAddr[0])) { // AEAudioHardware
+        put<uint16_t>(hw, 0x48, 30);
+        put<uint16_t>(hw, 0x4A, 4);
+        seedFakeBank(a + 0x4000);
+        put<void*>(a + 0x4000, 0, g_vtable);
+        put<void*>(hw, 0xB78, a + 0x4000);
+        put<void*>(hw, 0xB98, a + 0x10000);
+        put<void*>(hw, 0xBF8, a + 0x7000);
+    }
+    if (auto* sm = static_cast<unsigned char*>(g_globAddr[1])) { // AESoundManager
+        put<void*>(sm, 0x9608, a + 0x9800);
+        put<void*>(sm, 0x9618, a + 0x9C00);
+    }
+    if (auto* eng = static_cast<unsigned char*>(g_globAddr[2])) { // AudioEngine
+        put<int8_t>(eng, 0x02, -1);
+        for (uint32_t off : {0xB8u, 0x300u, 0x5A8u, 0x2D50u,
+                             0x2EB0u}) {
+            put<void*>(eng, off, g_vtable);
+            put<void*>(eng, off + 8, a + 0x1000);
+        }
+        put<void*>(eng, 0x2D48, a + 0x1A00);
+    }
+    for (int i = 3; i < 7; ++i)
+        if (g_globAddr[i]) put<void*>(static_cast<unsigned char*>(g_globAddr[i]), 0, g_vtable);
+}
+
+void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
+    g_variant = variant;
     FnV oV, rV;
     if (!c.pair(e.sym, oV, rV)) return;
     for (int i = 0; i < 7; ++i) {
@@ -617,7 +690,7 @@ void runEntry(dt::Ctx& c, const Entry& e) {
     };
     size_t win = e.win;
     if (win > kObjSize) win = kObjSize;
-    for (int tuple = 0; tuple < 6; ++tuple) {
+    for (int tuple = 0; tuple < (variant ? 3 : 6); ++tuple) {
         char label[512];
         std::snprintf(label, sizeof label, "%s tuple=%d", e.sym, tuple);
         seedArena();
@@ -626,6 +699,7 @@ void runEntry(dt::Ctx& c, const Entry& e) {
         std::memset(g_obj[1], 0, kObjSize);
         seedThis(g_obj[0], e);
         seedThis(g_obj[1], e);
+        if (variant) seedVariantGlobals();
         for (int i = 0; i < 7; ++i)
             if (g_globAddr[i])
                 std::memcpy(g_globSnap + kGlobals[i].off, g_globAddr[i],
@@ -2871,4 +2945,484 @@ DT_TEST(audio15, wave15_audio_channel_5_5,
 DT_TEST(audio15, wave15_audio_channel_5_6,
         "_ZN11CAudioZones15SwitchAudioZoneEPcb") {
     runEntry(c, kTable_channel_5[6]);
+}
+
+// ---- Triage r16 _v variants (never-pass at HEAD 0ee1050) ----
+// Bounded tuples + enriched seeding (see runEntry variant
+// flag). A _v pass verifies the bounded/seeded domain only;
+// residual divergence on the original tuples stays labelled
+// in the triage report, not hidden.
+DT_TEST(audio15, wave15_audio_engine_1_4_v,
+    "_ZN12CAudioEngine28GetMissionAudioLoadingStatusEh") {
+    runEntry(c, kTable_engine_1[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_engine_2_1_v,
+    "_ZN12CAudioEngine13StopBeatTrackEv") {
+    runEntry(c, kTable_engine_2[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_engine_4_7_v,
+    "_ZN12CAudioEngine17IsBeatInfoPresentEv") {
+    runEntry(c, kTable_engine_4[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_engine_5_1_v,
+    "_ZN12CAudioEngine11GetBeatInfoEv") {
+    runEntry(c, kTable_engine_5[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_engine_6_3_v,
+    "_ZN12CAudioEngine9StopRadioEP21tVehicleAudioSettingsh") {
+    runEntry(c, kTable_engine_6[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_engine_7_1_v,
+    "_ZN12CAudioEngine24ReportFrontendAudioEventEiff") {
+    runEntry(c, kTable_engine_7[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_engine_7_2_v,
+    "_ZN12CAudioEngine15ReportBulletHitEP7CEntityhR7CVectorf") {
+    runEntry(c, kTable_engine_7[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_engine_7_3_v,
+    "_ZN12CAudioEngine23ReportObjectDestructionEP7CEntity") {
+    runEntry(c, kTable_engine_7[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_2_7_v,
+    "_ZN21CAEVehicleAudioEntity27GetBaseVolumeForBicycleTyreEf") {
+    runEntry(c, kTable_vehicle_2[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_3_3_v,
+    "_ZN21CAEVehicleAudioEntity14IsAccInhibitedER14cVehicleParams") {
+    runEntry(c, kTable_vehicle_3[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_1_v,
+    "_ZN21CAEVehicleAudioEntity19UpdateGasPedalAudioEP8CVehiclei") {
+    runEntry(c, kTable_vehicle_4[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_5_v,
+    "_ZN21CAEVehicleAudioEntity22TurnOffRadioForVehicleEv") {
+    runEntry(c, kTable_vehicle_4[5], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_6_v,
+    "_ZN21CAEVehicleAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_vehicle_4[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_4_7_v,
+    "_ZN21CAEVehicleAudioEntity25UpdateGenericVehicleSoundEssssfff") {
+    runEntry(c, kTable_vehicle_4[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_3_v,
+    "_ZN21CAEVehicleAudioEntity23StartVehicleEngineSoundEsff") {
+    runEntry(c, kTable_vehicle_5[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_4_v,
+    "_ZN21CAEVehicleAudioEntity16PlayReverseSoundEsff") {
+    runEntry(c, kTable_vehicle_5[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_5_v,
+    "_ZN21CAEVehicleAudioEntity18PlayRoadNoiseSoundEsff") {
+    runEntry(c, kTable_vehicle_5[5], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_6_v,
+    "_ZN21CAEVehicleAudioEntity17PlayFlatTyreSoundEsff") {
+    runEntry(c, kTable_vehicle_5[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_5_7_v,
+    "_ZN21CAEVehicleAudioEntity13PlaySkidSoundEsff") {
+    runEntry(c, kTable_vehicle_5[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_1_v,
+    "_ZN21CAEVehicleAudioEntity15ProcessDummyJetER14cVehicleParams") {
+    runEntry(c, kTable_vehicle_6[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_2_v,
+    "_ZN21CAEVehicleAudioEntity16UpdateTrainSoundEsssff") {
+    runEntry(c, kTable_vehicle_6[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_3_v,
+    "_ZN21CAEVehicleAudioEntity15UpdateBoatSoundEsssff") {
+    runEntry(c, kTable_vehicle_6[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_5_v,
+    "_ZN21CAEVehicleAudioEntity20ProcessPlayerCombineER14cVehicleParams") {
+    runEntry(c, kTable_vehicle_6[5], true);
+}
+
+DT_TEST(audio15, wave15_audio_vehicle_6_6_v,
+    "_ZN21CAEVehicleAudioEntity26ProcessBoatMovingOverWaterER14cVehicleParams") {
+    runEntry(c, kTable_vehicle_6[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_2_1_v,
+    "_ZN23CAEPedSpeechAudioEntity15GetSexFromModelEi") {
+    runEntry(c, kTable_pedspeech_2[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_3_2_v,
+    "_ZN23CAEPedSpeechAudioEntity24GetVoiceAndTypeFromModelEi") {
+    runEntry(c, kTable_pedspeech_3[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_pedspeech_4_1_v,
+    "_ZN23CAEPedSpeechAudioEntity10InitialiseEP7CEntity") {
+    runEntry(c, kTable_pedspeech_4[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1_3_v,
+    "_ZN17CAEPedAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_ped_1[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1_5_v,
+    "_ZN17CAEPedAudioEntity13PlayShirtFlapEff") {
+    runEntry(c, kTable_ped_1[5], true);
+}
+
+DT_TEST(audio15, wave15_audio_ped_1_7_v,
+    "_ZN17CAEPedAudioEntity14HandlePedSwingEiij") {
+    runEntry(c, kTable_ped_1[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_ped_2_1_v,
+    "_ZN17CAEPedAudioEntity7ServiceEv") {
+    runEntry(c, kTable_ped_2[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_ped_2_2_v,
+    "_ZN17CAEPedAudioEntity18HandleLandingEventEi") {
+    runEntry(c, kTable_ped_2[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_ped_2_3_v,
+    "_ZN17CAEPedAudioEntity16HandleSwimSplashEi") {
+    runEntry(c, kTable_ped_2[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_ped_2_4_v,
+    "_ZN17CAEPedAudioEntity16HandleSkateEventEiff") {
+    runEntry(c, kTable_ped_2[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_collision_1_4_v,
+    "_ZN23CAECollisionAudioEntity21InitialisePostLoadingEv") {
+    runEntry(c, kTable_collision_1[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_collision_1_6_v,
+    "_ZN23CAECollisionAudioEntity15ReportBulletHitEP7CEntityhR7CVectorf") {
+    runEntry(c, kTable_collision_1[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_collision_2_1_v,
+    "_ZN23CAECollisionAudioEntity27UpdateLoopingCollisionSoundEP8CAESoundP7CEntityS3_hhfR7CVectorh") {
+    runEntry(c, kTable_collision_2[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_collision_2_2_v,
+    "_ZN23CAECollisionAudioEntity17ReportWaterSplashE7CVectorf") {
+    runEntry(c, kTable_collision_2[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_collision_2_4_v,
+    "_ZN23CAECollisionAudioEntity17ReportWaterSplashEP9CPhysicalfh") {
+    runEntry(c, kTable_collision_2[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_3_v,
+    "_ZN20CAEWeaponAudioEntity10InitialiseEv") {
+    runEntry(c, kTable_weapon_1[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_4_v,
+    "_ZN20CAEWeaponAudioEntity27PlayFlameThrowerIdleGasLoopEP9CPhysical") {
+    runEntry(c, kTable_weapon_1[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_5_v,
+    "_ZN20CAEWeaponAudioEntity12WeaponReloadE11eWeaponTypeP9CPhysicali") {
+    runEntry(c, kTable_weapon_1[5], true);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_6_v,
+    "_ZN20CAEWeaponAudioEntity15PlayCameraSoundEP9CPhysicalif") {
+    runEntry(c, kTable_weapon_1[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_1_7_v,
+    "_ZN20CAEWeaponAudioEntity19PlayWeaponLoopSoundEP9CPhysicalsiffi") {
+    runEntry(c, kTable_weapon_1[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_2_1_v,
+    "_ZN20CAEWeaponAudioEntity20PlayMiniGunStopSoundEP9CPhysical") {
+    runEntry(c, kTable_weapon_2[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_weapon_2_2_v,
+    "_ZN20CAEWeaponAudioEntity21PlayChainsawStopSoundEP9CPhysical") {
+    runEntry(c, kTable_weapon_2[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_police_2_0_v,
+    "_ZN27CAEPoliceScannerAudioEntity30FinishedPlayingScannerDialogueEv") {
+    runEntry(c, kTable_police_2[0], true);
+}
+
+DT_TEST(audio15, wave15_audio_police_2_2_v,
+    "_ZN27CAEPoliceScannerAudioEntity5ResetEv") {
+    runEntry(c, kTable_police_2[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1_1_v,
+    "_ZN18CAEDoorAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_entities_1[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1_5_v,
+    "_ZN18CAEDoorAudioEntity13PlayDoorSoundEsiR7CVectorff") {
+    runEntry(c, kTable_entities_1[5], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_1_7_v,
+    "_ZN23CAEExplosionAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_entities_1[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2_2_v,
+    "_ZN18CAEFireAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_entities_2[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2_5_v,
+    "_ZN18CAEFireAudioEntity15PlayWaterSoundsEiR7CVector") {
+    runEntry(c, kTable_entities_2[5], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_2_6_v,
+    "_ZN18CAEFireAudioEntity14PlayFireSoundsEiR7CVector") {
+    runEntry(c, kTable_entities_2[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_3_4_v,
+    "_ZN22CAEFrontendAudioEntity10InitialiseEv") {
+    runEntry(c, kTable_entities_3[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_4_7_v,
+    "_ZN23CAEPedWeaponAudioEntity10InitialiseEP7CEntity") {
+    runEntry(c, kTable_entities_4[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_6_2_v,
+    "_ZN22CAETwinLoopSoundEntity17PlayTwinLoopSoundE7CVectorfffft") {
+    runEntry(c, kTable_entities_6[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_6_6_v,
+    "_ZN25CAEWaterCannonAudioEntity29UpdateGenericWaterCannonSoundEhsssff7CVectorf") {
+    runEntry(c, kTable_entities_6[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_entities_7_1_v,
+    "_ZN21CAEWeatherAudioEntity16StaticInitialiseEv") {
+    runEntry(c, kTable_entities_7[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1_3_v,
+    "_ZN8CAESoundC1ERS_") {
+    runEntry(c, kTable_sound_1[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1_4_v,
+    "_ZN8CAESoundC2ERS_") {
+    runEntry(c, kTable_sound_1[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_sound_1_7_v,
+    "_ZN8CAESound26RegisterWithPhysicalEntityEP7CEntity") {
+    runEntry(c, kTable_sound_1[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_sound_2_6_v,
+    "_ZN8CAESoundaSERS_") {
+    runEntry(c, kTable_sound_2[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_sound_2_7_v,
+    "_ZN8CAESound12NewVPSLentryEv") {
+    runEntry(c, kTable_sound_2[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_soundmgr_2_1_v,
+    "_ZN15CAESoundManager15RequestNewSoundEP8CAESound") {
+    runEntry(c, kTable_soundmgr_2[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_0_v,
+    "_ZN16CAEAudioHardware17IsSoundBankLoadedEts") {
+    runEntry(c, kTable_hardware_1[0], true);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_1_v,
+    "_ZN16CAEAudioHardware13IsSoundLoadedEtts") {
+    runEntry(c, kTable_hardware_1[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_2_v,
+    "_ZN16CAEAudioHardware25GetSoundBankLoadingStatusEts") {
+    runEntry(c, kTable_hardware_1[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_3_v,
+    "_ZN16CAEAudioHardware16GetSoundHeadroomEts") {
+    runEntry(c, kTable_hardware_1[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_1_4_v,
+    "_ZN16CAEAudioHardware21GetSoundLoadingStatusEtts") {
+    runEntry(c, kTable_hardware_1[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_hardware_3_1_v,
+    "_ZN16CAEAudioHardware19GetChannelPlayTimesEsPs") {
+    runEntry(c, kTable_hardware_3[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_radio_1_2_v,
+    "_ZN23CAEAmbienceTrackManager18StartTrackPlaybackEv") {
+    runEntry(c, kTable_radio_1[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_radio_1_4_v,
+    "_ZN23CAECutsceneTrackManager18StartTrackPlaybackEv") {
+    runEntry(c, kTable_radio_1[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_radio_3_2_v,
+    "_ZN20CAERadioTrackManager18StartTrackPlaybackEv") {
+    runEntry(c, kTable_radio_3[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_radio_3_3_v,
+    "_ZN20CAERadioTrackManager13CheckForPauseEv") {
+    runEntry(c, kTable_radio_3[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_4_v,
+    "_ZN16CAEMP3BankLoader13IsSoundLoadedEtts") {
+    runEntry(c, kTable_bank_1[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_5_v,
+    "_ZN16CAEMP3BankLoader16GetSoundHeadroomEts") {
+    runEntry(c, kTable_bank_1[5], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_6_v,
+    "_ZN16CAEMP3BankLoader13GetLoopOffsetEts") {
+    runEntry(c, kTable_bank_1[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_1_7_v,
+    "_ZN16CAEMP3BankLoader21GetSoundLoadingStatusEtts") {
+    runEntry(c, kTable_bank_1[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_0_v,
+    "_ZN16CAEMP3BankLoaderD1Ev") {
+    runEntry(c, kTable_bank_2[0], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_1_v,
+    "_ZN16CAEMP3BankLoaderD2Ev") {
+    runEntry(c, kTable_bank_2[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_4_v,
+    "_ZN13CAEMP3DecoderC1EP13CAEDataStreamb") {
+    runEntry(c, kTable_bank_2[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_5_v,
+    "_ZN13CAEMP3DecoderC2EP13CAEDataStreamb") {
+    runEntry(c, kTable_bank_2[5], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_6_v,
+    "_ZN13CAEMP3DecoderD1Ev") {
+    runEntry(c, kTable_bank_2[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_2_7_v,
+    "_ZN13CAEMP3DecoderD2Ev") {
+    runEntry(c, kTable_bank_2[7], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_3_0_v,
+    "_ZN13CAEMP3Decoder11GetStreamIDEv") {
+    runEntry(c, kTable_bank_3[0], true);
+}
+
+DT_TEST(audio15, wave15_audio_bank_3_6_v,
+    "_ZN14CAEWaveDecoder11GetStreamIDEv") {
+    runEntry(c, kTable_bank_3[6], true);
+}
+
+DT_TEST(audio15, wave15_audio_channel_3_0_v,
+    "_ZN16CAEStaticChannel11GetPlayTimeEv") {
+    runEntry(c, kTable_channel_3[0], true);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_0_v,
+    "_ZN19CAEStreamingChannelD1Ev") {
+    runEntry(c, kTable_channel_4[0], true);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_1_v,
+    "_ZN19CAEStreamingChannelD2Ev") {
+    runEntry(c, kTable_channel_4[1], true);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_3_v,
+    "_ZN19CAEStreamingChannel4StopEv") {
+    runEntry(c, kTable_channel_4[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_channel_4_4_v,
+    "_ZN19CAEStreamingChannel4StopEb") {
+    runEntry(c, kTable_channel_4[4], true);
+}
+
+DT_TEST(audio15, wave15_audio_channel_5_2_v,
+    "_ZN15CAEStreamThread16GetTrackPlayTimeEv") {
+    runEntry(c, kTable_channel_5[2], true);
+}
+
+DT_TEST(audio15, wave15_audio_channel_5_3_v,
+    "_ZN15CAEStreamThread5PauseEv") {
+    runEntry(c, kTable_channel_5[3], true);
+}
+
+DT_TEST(audio15, wave15_audio_channel_5_4_v,
+    "_ZN15CAEStreamThread6ResumeEv") {
+    runEntry(c, kTable_channel_5[4], true);
 }

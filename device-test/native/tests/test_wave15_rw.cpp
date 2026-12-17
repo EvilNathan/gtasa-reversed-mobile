@@ -17,6 +17,29 @@
 // and attaches RpWorldPluginAttach as unclaimed prerequisite
 // (except kWorld, whose entry 0 claims it).
 //
+// Triage r16 (HEAD 0ee1050, 7/332 pass, 325 crash): only the
+// PluginAttach entries passed, i.e. every case that reached
+// pluginOpen/moduleOpens/seedFixture crashed, including
+// no-argument getters -- a common setup crash, not 325 entry
+// bugs (TERAMATI from the result pattern). Root cause found
+// statically: the module-offset table compressed the rw2
+// spacing, giving _rwImageOpen only 0x40 bytes before the
+// camera globals. Its registered size is 0x238 (RwDevice
+// module table) and it writes gamma/inv-gamma tables across
+// that whole block, so moduleOpens overwrote the camera/
+// raster/clump/geometry/material/mesh/light/world/sector
+// module globals (freelist pointers included) with gamma
+// bytes; the first seedFixture object creation then faulted
+// on both sides. Offsets below restore the proven rw2 spacing
+// (+0x2000) with pipe/world-object/im3d after it. Per-family
+// seeding was also enriched (real effect slots, registered
+// multitex platform, real skin/hierarchy/uv-anim on the
+// fixture objects, camera/light in the world, current
+// camera/world set) so getters/setters exercise live state
+// instead of null slots that several bodies dereference
+// unchecked (MatFX SlotChecked, RpSkinAtomicGetType pipeline,
+// MTEffect stream callbacks, multitex material slot).
+//
 // Why this slice: at HEAD 509dabf (verified 9,510/18,265) the
 // RenderWare subsystem has 2,341 ledger symbols, 628 verified and
 // exactly those 628 named in existing DT_TEST lists (working tree,
@@ -158,6 +181,17 @@ void* genericCb(void* a, void*) {
     ++g_cbCount;
     return a;
 }
+// MTEffect platform-0 callbacks registered as setup: the
+// stream-size/write bodies call them unchecked, so a null
+// registration crashes every effect stream entry.
+int32_t mtEffectSizeStub(const void*) { return 0; }
+const void* mtEffectWriteStub(const void* effect, void*) {
+    return effect;
+}
+void* mtEffectReadStub(void*, int32_t, uint32_t, uint32_t) {
+    return nullptr;
+}
+void mtEffectDestroyStub(void*) {}
 
 template <typename T> T& at(void* base, int off) {
     return *reinterpret_cast<T*>(static_cast<char*>(base) + off);
@@ -194,14 +228,19 @@ struct Side {
     }
 };
 struct Eng { Side o, r; };
+// Module-globals offsets: the rw2 spacing shifted by +0x2000.
+// Every gap is at least the module's registered size in the
+// RwDevice/RpWorldPluginAttach tables -- in particular image
+// gets its full 0x238 (gamma tables); compressing that gap
+// was the r16 all-crash root cause (see file header).
 enum ModOff {
-    kOffError = 0x2000, kOffVector = 0x2010, kOffMatrix = 0x2040,
-    kOffStream = 0x2070, kOffFrame = 0x2080, kOffTexture = 0x2090,
-    kOffImage = 0x20F0, kOffCamera = 0x2130, kOffRaster = 0x2140,
-    kOffClump = 0x21F0, kOffGeometry = 0x2200, kOffMaterial = 0x2210,
-    kOffMesh = 0x2220, kOffLight = 0x2260, kOffResources = 0x2270,
-    kOffWorld = 0x22C0, kOffSector = 0x22E0, kOffColor = 0x22F0,
-    kOffPipe = 0x2400, kOffWorldObj = 0x2500,
+    kOffError = 0x2400, kOffVector = 0x2410, kOffMatrix = 0x2440,
+    kOffStream = 0x2470, kOffFrame = 0x2480, kOffTexture = 0x2490,
+    kOffImage = 0x24F0, kOffCamera = 0x2730, kOffRaster = 0x2740,
+    kOffClump = 0x27F0, kOffGeometry = 0x2800, kOffMaterial = 0x2810,
+    kOffMesh = 0x2820, kOffLight = 0x2860, kOffResources = 0x2870,
+    kOffWorld = 0x28C0, kOffSector = 0x28E0, kOffColor = 0x28F0,
+    kOffPipe = 0x2900, kOffWorldObj = 0x29A0, kOffIm3D = 0x2A00,
 };
 using OpenFn = void* (*)(void*, int32_t, int32_t);
 void* openModule(const Side& s, const char* mangled, int off,
@@ -275,8 +314,10 @@ enum Fam { kMatFx, kMultiTex, kUvAnim, kSkin, kHAnim, kHandy,
 // w world-sector aux, R raster, m matrix, v vec3, o sphere,
 // b bbox, x im2d vertices, u index array, a aux view,
 // s string, y int out-array, z float out, P pointer lane,
-// C callback, S write stream, r read stream, I small int,
-// J plugin offset 0x40, F float.
+// C callback, S write stream, r read stream, I small int
+// (rotates 0,1,2,1 across iters), J plugin offset 0x40,
+// F float, digit = that fixed small int (registered platform
+// / scheme type / node count the entry must hit).
 struct Entry { const char* sym; const char* kinds; int ret; };
 
 struct Fixture {
@@ -291,6 +332,7 @@ struct Fixture {
     void* cam = nullptr;
     void* light = nullptr;
     void* world = nullptr;
+    void* sector = nullptr; // world root sector (real 'w')
     unsigned char* aux = nullptr; // malloc'd 0x4000, leaked
     alignas(16) unsigned char raster[0x48];
     alignas(16) float mat4[16];
@@ -361,7 +403,16 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
         poke<uint32_t>(v, 0x04, 1);           // numUsedBones
         poke<void*>(v, 0x08, v + 0x400);      // usedBoneList
         v[0x400] = 0; v[0x401] = 1;
-        poke<void*>(v, 0x10, fx.mat4);        // invBoneToSkinMat
+        // Two identity inverse matrices inside the view
+        // (numBones=2; the single fixture mat4 is overrun).
+        for (int i = 0; i < 2; ++i) {
+            unsigned char* m = v + 0x600 + i * 0x40;
+            poke<float>(m, 0x00, 1.0f);
+            poke<float>(m, 0x14, 1.0f);
+            poke<float>(m, 0x28, 1.0f);
+            poke<uint32_t>(m, 0x0C, 0x20003);
+        }
+        poke<void*>(v, 0x10, v + 0x600);      // invBoneToSkinMat
         poke<uint32_t>(v, 0x18, 1);           // maxWeights
         poke<void*>(v, 0x20, v + 0x440);      // matrixIndices
         poke<void*>(v, 0x28, v + 0x480);      // matrixWeights
@@ -398,7 +449,16 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
             poke<void*>(an, 0x18, v + 0x540); // pFrames
             poke<void*>(an, 0x20, v + 0x5C0); // customData
             std::memcpy(v + 0x5C0, "test", 5);
-            poke<int32_t>(v, 0x600, 2);
+            poke<int32_t>(v, 0x600, 2); // customData refCount
+            // Anim keyframes (2 nodes x 2 frames, stride 0x20):
+            // prev-frame pointer at +0x00, time at +0x08 --
+            // AddAnimTime/SetCurrentTime walk both unchecked.
+            for (int i = 0; i < 4; ++i) {
+                unsigned char* fr = v + 0x540 + i * 0x20;
+                poke<void*>(fr, 0x00,
+                            v + 0x540 + (i >= 2 ? i - 2 : i) * 0x20);
+                poke<float>(fr, 0x08, i >= 2 ? 1.0f : 0.0f);
+            }
             if (interp) {
                 poke<void*>(v, 0x00, an);     // currentAnim
                 poke<float>(v, 0x08, 0.0f);   // currentTime
@@ -418,11 +478,21 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
                 for (int i = 0; i < 4; ++i)
                     poke<void*>(v, 0x60 + 8 * i,
                                 (void*)&genericCb);
+                // Interpolated keyframes trail at +0x80, one
+                // per node: prev/next anim-frame pointers.
+                for (int i = 0; i < 2; ++i) {
+                    poke<void*>(v, 0x80 + i * 0x20,
+                                v + 0x540 + i * 0x20);
+                    poke<void*>(v, 0x88 + i * 0x20,
+                                v + 0x580 + i * 0x20);
+                }
             }
         } else if (fam == kHAnim) { // RpHAnimHierarchy
             poke<int32_t>(v, 0x00, 0);        // flags
             poke<int32_t>(v, 0x04, 2);        // numNodes
-            poke<void*>(v, 0x08, fx.mat4);    // pMatrixArray
+            // Matrix array inside the view (2 matrices), not
+            // the single fixture mat4 UpdateMatrices overruns.
+            poke<void*>(v, 0x08, v + 0x600);  // pMatrixArray
             poke<void*>(v, 0x10, nullptr);
             unsigned char* nodes = v + 0x400;
             for (int i = 0; i < 2; ++i) {
@@ -435,6 +505,25 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
             poke<void*>(v, 0x28, nullptr);    // parentHierarchy
             poke<int32_t>(v, 0x30, 0);
             poke<void*>(v, 0x38, v + 0x480);  // currentAnim
+            // currentAnim is an interpolator, not a bare
+            // buffer: UpdateMatrices calls its applyCB at
+            // +0x60 with stride at +0x44 and keyframes at
+            // +0x80, all unchecked.
+            unsigned char* interp = v + 0x480;
+            poke<int32_t>(interp, 0x40, 0x20);
+            poke<int32_t>(interp, 0x44, 0x20);
+            poke<int32_t>(interp, 0x48, 0x20);
+            poke<int32_t>(interp, 0x4C, 2);   // numNodes
+            poke<void*>(interp, 0x58, interp);
+            for (int i = 0; i < 4; ++i)
+                poke<void*>(interp, 0x60 + 8 * i,
+                            (void*)&genericCb);
+            for (int i = 0; i < 2; ++i) {
+                poke<void*>(interp, 0x80 + i * 0x20,
+                            interp + 0x80 + i * 0x20);
+                poke<void*>(interp, 0x88 + i * 0x20,
+                            interp + 0x80 + i * 0x20);
+            }
         }
         // UVAnim keyframe views keep the float pattern.
     } else if (fam == kWorld) {
@@ -600,15 +689,191 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
     fx.light = s.fn<void* (*)(int32_t)>("_Z13RpLightCreatei")(1);
     fx.world = s.fn<void* (*)(void*)>("_Z13RpWorldCreateP6RwBBox")(
         fx.bbox);
+    // Enriched live state (unclaimed setup): material texture,
+    // camera/light frames, camera+light in the world, current
+    // camera/world, and real pipelines on atomic/sector --
+    // several bodies dereference these unchecked (skin type
+    // query reads atomic->pipeline, frustum/light walks read
+    // the current world, render callbacks fall back through
+    // the pipe globals).
+    if (fx.mat && fx.tex)
+        s.fn<void* (*)(void*, void*)>(
+            "_Z20RpMaterialSetTextureP10RpMaterialP9RwTexture")(
+            fx.mat, fx.tex);
+    for (void* obj : {fx.cam, fx.light}) {
+        if (!obj || !fx.frame) continue;
+        void* objFrame = s.fn<void* (*)()>("_Z13RwFrameCreatev")();
+        if (!objFrame) continue;
+        s.fn<void* (*)(void*, void*)>(
+            "_Z15RwFrameAddChildP7RwFrameS0_")(fx.frame, objFrame);
+        s.fn<void (*)(void*, void*)>(
+            "_Z25_rwObjectHasFrameSetFramePvP7RwFrame")(obj,
+                                                        objFrame);
+    }
+    if (fx.world && fx.cam)
+        s.fn<void* (*)(void*, void*)>(
+            "_Z16RpWorldAddCameraP7RpWorldP8RwCamera")(fx.world,
+                                                       fx.cam);
+    if (fx.world && fx.light)
+        s.fn<void* (*)(void*, void*)>(
+            "_Z15RpWorldAddLightP7RpWorldP7RpLight")(fx.world,
+                                                     fx.light);
+    poke<void*>(s.eng, 0x00, fx.cam);   // curCamera
+    poke<void*>(s.eng, 0x08, fx.world); // curWorld
+    if (fx.world)
+        fx.sector = at<void*>(fx.world, 0x28); // rootSector
+    if (fx.atomic)
+        poke<void*>(fx.atomic, 0xA0,
+                    at<void*>(s.eng, kOffPipe + 0x50));
+    if (fx.sector)
+        poke<void*>(fx.sector, 0xD8,
+                    at<void*>(s.eng, kOffPipe + 0x58));
     if (fam == kMatFx && fx.mat) {
         // Getters dereference the effect data unchecked; ensure
         // it exists with the slot family the entry touches
-        // (dual checked-setters need a dual slot, the rest
-        // bump+env). Unclaimed setup call.
-        int32_t flags = contains(sym, "Dual") ? 4 : 3;
+        // (dual/uv-transform checked paths need their own
+        // slot, the rest bump+env), populated with the fixture
+        // texture/frame so getters return live values.
+        int32_t flags = contains(sym, "Dual")        ? 4
+                        : contains(sym, "UVTransform") ? 5
+                                                       : 3;
         s.fn<void* (*)(void*, int32_t)>(
             "_Z25RpMatFXMaterialSetEffectsP10RpMaterial20RpMatFXMaterialFlags")(
             fx.mat, flags);
+        if (flags == 3) {
+            s.fn<void* (*)(void*, void*)>(
+                "_Z32RpMatFXMaterialSetBumpMapTextureP10RpMaterialP9RwTexture")(
+                fx.mat, fx.tex);
+            s.fn<void* (*)(void*, void*)>(
+                "_Z30RpMatFXMaterialSetBumpMapFrameP10RpMaterialP7RwFrame")(
+                fx.mat, fx.frame);
+            s.fn<void* (*)(void*, float)>(
+                "_Z36RpMatFXMaterialSetBumpMapCoefficientP10RpMaterialf")(
+                fx.mat, 0.5f);
+            s.fn<void* (*)(void*, void*)>(
+                "_Z31RpMatFXMaterialSetEnvMapTextureP10RpMaterialP9RwTexture")(
+                fx.mat, fx.tex);
+            s.fn<void* (*)(void*, void*)>(
+                "_Z29RpMatFXMaterialSetEnvMapFrameP10RpMaterialP7RwFrame")(
+                fx.mat, fx.frame);
+            s.fn<void* (*)(void*, float)>(
+                "_Z35RpMatFXMaterialSetEnvMapCoefficientP10RpMaterialf")(
+                fx.mat, 0.25f);
+            s.fn<void* (*)(void*, int32_t)>(
+                "_Z40RpMatFXMaterialSetEnvMapFrameBufferAlphaP10RpMateriali")(
+                fx.mat, 1);
+        } else if (flags == 4) {
+            s.fn<void* (*)(void*, void*)>(
+                "_Z29RpMatFXMaterialSetDualTextureP10RpMaterialP9RwTexture")(
+                fx.mat, fx.tex);
+            s.fn<void* (*)(void*, int32_t, int32_t)>(
+                "_Z32RpMatFXMaterialSetDualBlendModesP10RpMaterial15RwBlendFunctionS1_")(
+                fx.mat, 5, 6);
+        } else {
+            s.fn<void* (*)(void*, void*, void*)>(
+                "_Z37RpMatFXMaterialSetUVTransformMatricesP10RpMaterialP11RwMatrixTagS2_")(
+                fx.mat, fx.mat4, fx.mat4);
+        }
+    }
+    if (fam == kMultiTex && fx.mat) {
+        // Platform 1 is registered in pluginOpen; without a
+        // registration the material slot offset is 0 and
+        // create/destroy dereference the object header.
+        s.fn<void* (*)(void*, int32_t, uint32_t)>(
+            "_Z28RpMaterialCreateMultiTextureP10RpMaterial12RwPlatformIDj")(
+            fx.mat, 1, 2);
+        void* mt = s.fn<void* (*)(const void*, int32_t)>(
+            "_Z25RpMaterialGetMultiTexturePK10RpMaterial12RwPlatformID")(
+            fx.mat, 1);
+        if (mt) {
+            s.fn<void* (*)(void*, uint32_t, void*)>(
+                "_Z24RpMultiTextureSetTextureP14RpMultiTexturejP9RwTexture")(
+                mt, 0, fx.tex);
+            s.fn<void* (*)(void*, uint32_t, void*)>(
+                "_Z24RpMultiTextureSetTextureP14RpMultiTexturejP9RwTexture")(
+                mt, 1, fx.tex);
+            s.fn<void* (*)(void*, uint32_t, uint32_t)>(
+                "_Z23RpMultiTextureSetCoordsP14RpMultiTexturejj")(
+                mt, 1, 1);
+            void* effect = s.fn<void* (*)()>(
+                "_Z21RpMTEffectCreateDummyv")();
+            if (effect)
+                s.fn<void* (*)(void*, void*)>(
+                    "_Z23RpMultiTextureSetEffectP14RpMultiTextureP10RpMTEffect")(
+                    mt, effect);
+        }
+    }
+    if (fam == kUvAnim && fx.mat) {
+        uint32_t map[1] = {0};
+        void* anim = s.fn<void* (*)(const char*, uint32_t, uint32_t,
+                                    float, uint32_t*, int32_t)>(
+            "_Z14RpUVAnimCreatePKcjjfPj20RpUVAnimKeyFrameType")(
+            "test", 1, 2, 1.0f, map, 0);
+        if (anim) {
+            // Initialise both keyframes; Create leaves them
+            // as malloc garbage the apply path would read.
+            char* frames = at<char*>(anim, 0x18);
+            auto init = s.fn<void (*)(const void*, void*, void*,
+                                      float, const void*)>(
+                "_Z20RpUVAnimKeyFrameInitPK15RtAnimAnimationP16RpUVAnimKeyFrameS3_fPK11RwMatrixTag");
+            if (frames) {
+                init(anim, frames, nullptr, 0.0f, fx.mat4);
+                init(anim, frames + 0x28, frames, 1.0f, fx.mat4);
+            }
+            s.fn<void* (*)(void*, void*, uint32_t)>(
+                "_Z19RpMaterialSetUVAnimP10RpMaterialP15RtAnimAnimationj")(
+                fx.mat, anim, 0);
+        }
+    }
+    void* hierarchy = nullptr;
+    if (fam == kHAnim || fam == kSkin || fam == kHandy) {
+        uint32_t nodeFlags[2] = {0, 0};
+        int32_t nodeIDs[2] = {0, 1};
+        hierarchy = s.fn<void* (*)(int32_t, uint32_t*, int32_t*,
+                                   int32_t, int32_t)>(
+            "_Z22RpHAnimHierarchyCreateiPjPi20RpHAnimHierarchyFlagi")(
+            2, nodeFlags, nodeIDs, 0, 0x30);
+        if (hierarchy && fx.frame && fx.child) {
+            s.fn<void* (*)(void*, int32_t)>(
+                "_Z17RpHAnimFrameSetIDP7RwFramei")(fx.frame, 0);
+            s.fn<void* (*)(void*, int32_t)>(
+                "_Z17RpHAnimFrameSetIDP7RwFramei")(fx.child, 1);
+            s.fn<void* (*)(void*, void*)>(
+                "_Z24RpHAnimFrameSetHierarchyP7RwFrameP16RpHAnimHierarchy")(
+                fx.frame, hierarchy);
+            s.fn<void* (*)(void*)>(
+                "_Z22RpHAnimHierarchyAttachP16RpHAnimHierarchy")(
+                hierarchy);
+        }
+    }
+    if ((fam == kSkin || fam == kHandy) && fx.geom && fx.atomic) {
+        float weights[16] = {};
+        uint32_t indices[4] = {0, 0, 0, 0};
+        float inv[32] = {};
+        for (int i = 0; i < 4; ++i) weights[i * 4] = 1.0f;
+        inv[0] = inv[5] = inv[10] = 1.0f;
+        inv[16] = inv[21] = inv[26] = 1.0f;
+        void* skin = s.fn<void* (*)(uint32_t, uint32_t, void*,
+                                    uint32_t*, void*)>("RpSkinCreate")(
+            4, 2, weights, indices, inv);
+        if (skin)
+            s.fn<void* (*)(void*, void*)>("RpSkinGeometrySetSkin")(
+                fx.geom, skin);
+        if (hierarchy)
+            s.fn<void* (*)(void*, void*)>(
+                "RpSkinAtomicSetHAnimHierarchy")(fx.atomic,
+                                                 hierarchy);
+        s.fn<void* (*)(void*, int32_t)>(
+            "_Z22_rpSkinPipelinesAttachP8RpAtomic10RpSkinType")(
+            fx.atomic, 1);
+    }
+    if (fam == kTxd && fx.dict) {
+        void* parent = s.fn<void* (*)()>(
+            "_Z21RwTexDictionaryCreatev")();
+        if (parent)
+            s.fn<void (*)(void*, void*)>(
+                "_ZN9CTxdStore12SetTxdParentEP15RwTexDictionaryS1_")(
+                fx.dict, parent);
     }
     for (int i = 0; i < 4; ++i)
         seedView(fx.aux + i * 0x800, fam, sym, fx);
@@ -618,7 +883,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
 
 struct Snap {
     std::vector<uint8_t> aux, mat, atomic, geom, clump, frame,
-        tex, dict, cam, light, world, streamBytes;
+        tex, dict, cam, light, world, sector, streamBytes;
     int32_t out[16];
     float fout[4];
     void* ptrLane[4];
@@ -644,6 +909,7 @@ long ptrClass(const Fixture& fx, const void* p) {
         {fx.child, 0x100, 0x70000}, {fx.tex, 0x100, 0x80000},
         {fx.dict, 0x100, 0x90000}, {fx.cam, 0x100, 0xA0000},
         {fx.light, 0x100, 0xB0000}, {fx.world, 0x100, 0xC0000},
+        {fx.sector, 0x100, 0x110000},
         {fx.stream, 0x100, 0xD0000}, {fx.str, sizeof fx.str, 0xE0000},
         {fx.mat4, sizeof fx.mat4, 0xF0000},
     };
@@ -712,7 +978,10 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
         case 'c': xa[xi++] = fx.cam; break;
         case 'l': xa[xi++] = fx.light; break;
         case 'W': xa[xi++] = fx.world ? fx.world : (void*)fx.aux; break;
-        case 'w': xa[xi++] = fx.aux + 0x1800; break;
+        case 'w':
+            xa[xi++] = fx.sector ? fx.sector
+                                 : (void*)(fx.aux + 0x1800);
+            break;
         case 'R': xa[xi++] = fx.raster; break;
         case 'm': xa[xi++] = fx.mat4; break;
         case 'v': xa[xi++] = fx.vec; break;
@@ -744,6 +1013,10 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
         case 'I':
             xa[xi++] = reinterpret_cast<void*>(
                 static_cast<uintptr_t>(kSmall[(iter + j) & 3]));
+            break;
+        case '0': case '1': case '2': case '3': case '4':
+            xa[xi++] = reinterpret_cast<void*>(
+                static_cast<uintptr_t>(k - '0'));
             break;
         case 'J': xa[xi++] = reinterpret_cast<void*>(
                       static_cast<uintptr_t>(0x40)); break;
@@ -799,6 +1072,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
     snap.cam = headBytes(fx.cam, 0x100);
     snap.light = headBytes(fx.light, 0x80);
     snap.world = headBytes(fx.world, 0x100);
+    snap.sector = headBytes(fx.sector, 0xE8);
     std::memcpy(snap.out, fx.out, sizeof snap.out);
     std::memcpy(snap.fout, fx.fout, sizeof snap.fout);
     std::memcpy(snap.ptrLane, fx.ptrLane, sizeof snap.ptrLane);
@@ -809,7 +1083,18 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
 void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
     // PluginAttach exactly once per side: a second registration
     // fails and overwrites the stored plugin offset with -1.
-    const int iters = contains(en.sym, "PluginAttach") ? 1 : 2;
+    // Destructive/global-mutating entries also run once: a
+    // second seed would build on destroyed pipelines/pool or
+    // on a material registry grown past its freelist entry
+    // size, which is setup corruption, not an entry variant.
+    const bool once = contains(en.sym, "PluginAttach") ||
+                      contains(en.sym, "PipelinesDestroy") ||
+                      contains(en.sym, "_rpMTEffectClose") ||
+                      contains(en.sym, "Shutdown") ||
+                      contains(en.sym, "BinaryWorldClose") ||
+                      contains(en.sym,
+                               "RegisterMultiTexturePlugin");
+    const int iters = once ? 1 : 2;
     for (int iter = 0; iter < iters; ++iter) {
         Snap o = runOne(c, e.o, en, fam, iter);
         Snap r = runOne(c, e.r, en, fam, iter);
@@ -831,6 +1116,7 @@ void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
         expectNorm(c, o.cam, r.cam, en.sym);
         expectNorm(c, o.light, r.light, en.sym);
         expectNorm(c, o.world, r.world, en.sym);
+        expectNorm(c, o.sector, r.sector, en.sym);
         c.expectMem(o.out, r.out, sizeof o.out, en.sym);
         c.expectMem(o.fout, r.fout, sizeof o.fout, en.sym);
         c.expectMem(o.str, r.str, sizeof o.str, en.sym);
@@ -878,10 +1164,26 @@ void pluginOpen(const Side& s, Fam fam, bool skipBinaryOpen) {
     // _rxPipelineOpen; calling _rxPipelineOpen directly (old
     // code) wrote pipe globals over Engine()+0. MatFX/Skin/
     // World pipeline creation all need this.
-    openModule(s, "_Z21_rwRenderPipelineOpenPvii", kOffPipe, 0x100);
+    openModule(s, "_Z21_rwRenderPipelineOpenPvii", kOffPipe, 0x98);
     switch (fam) {
     case kMatFx: callOpen("_ZL9MatFXOpenPvii"); break;
-    case kMultiTex: callOpen("_ZL16MultiTextureOpenPvii"); break;
+    case kMultiTex:
+        callOpen("_ZL16MultiTextureOpenPvii");
+        // Register platform 1 (material slot) and platform 0
+        // effect callbacks after the attach, which memsets
+        // both registration tables, and before moduleOpens
+        // sizes the material freelist. Unregistered, the
+        // material slot offset is 0 and the effect stream
+        // callbacks are null -- both dereferenced unchecked.
+        s.fn<int32_t (*)(int32_t, uint32_t, uint32_t)>(
+            "_Z37_rpMaterialRegisterMultiTexturePlugin12RwPlatformIDjj")(
+            1, 0x12C, 0x68);
+        s.fn<int32_t (*)(int32_t, void*, void*, void*, void*)>(
+            "_Z27_rpMTEffectRegisterPlatform12RwPlatformIDPFP10RpMTEffectP8RwStreamS_jjEPFPKS0_S7_S3_EPFiS7_EPFvS1_E")(
+            0, (void*)&mtEffectReadStub,
+            (void*)&mtEffectWriteStub, (void*)&mtEffectSizeStub,
+            (void*)&mtEffectDestroyStub);
+        break;
     case kUvAnim: callOpen("_ZL10UVAnimOpenPvii"); break;
     case kSkin: callOpen("_ZL8SkinOpenPvii"); break;
     case kHAnim:
@@ -904,7 +1206,7 @@ void pluginOpen(const Side& s, Fam fam, bool skipBinaryOpen) {
         open(s.eng, kOffWorldObj, 0x10);
     if (!skipBinaryOpen) callOpen("_Z18_rpBinaryWorldOpenPvii");
 }
-void moduleOpens(const Side& s) {
+void moduleOpens(const Side& s, Fam fam) {
     openModule(s, "_Z19_rwStreamModuleOpenPvii", kOffStream, 8);
     openModule(s, "_Z12_rwFrameOpenPvii", kOffFrame, 8);
     openModule(s, "_Z15_rpGeometryOpenPvii", kOffGeometry, 8);
@@ -916,8 +1218,15 @@ void moduleOpens(const Side& s) {
     openModule(s, "_Z13_rwRasterOpenPvii", kOffRaster, 0xA8);
     openModule(s, "_Z12_rpClumpOpenPvii", kOffClump, 0x10);
     openModule(s, "_Z13_rpSectorOpenPvii", kOffSector, 8);
-    openModule(s, "_Z12_rwImageOpenPvii", kOffImage, 8);
+    // Registered size 0x238: gamma tables fill the block.
+    openModule(s, "_Z12_rwImageOpenPvii", kOffImage, 0x238);
     openModule(s, "_Z16_rwResourcesOpenPvii", kOffResources, 0x48);
+    // Im3D globals/pipelines for the handy Im2D entries;
+    // creates platform pipelines, so after the pipe open.
+    // Handy only: no other family needs it, and a failure
+    // here must not take down every family again.
+    if (fam == kHandy)
+        openModule(s, "_Z11_rwIm3DOpenPvii", kOffIm3D, 0xE8);
 }
 
 // One claimed entry per case, fresh engine/fixture. The family
@@ -942,13 +1251,20 @@ void runEntryCase(dt::Ctx& c, const Entry* entries, int n, Fam fam,
     const bool skipBinaryOpen = (fam == kWorld && idx == 1);
     pluginOpen(e.o, fam, skipBinaryOpen);
     pluginOpen(e.r, fam, skipBinaryOpen);
-    moduleOpens(e.o);
-    moduleOpens(e.r);
+    moduleOpens(e.o, fam);
+    moduleOpens(e.r, fam);
     // TxdStore pool is prerequisite state for every txd entry
     // after Initialise itself (idx 1 claims it).
     if (fam == kTxd && idx > 1) {
-        for (Side* sp : {&e.o, &e.r})
+        for (Side* sp : {&e.o, &e.r}) {
             sp->fn<void (*)()>(entries[1].sym)();
+            // Live dictionaries in the special slots the
+            // rotating slot argument (0,1,2) addresses, so
+            // remove/setup/current paths see a real pTxd.
+            for (int32_t slot = 0; slot < 3; ++slot)
+                sp->fn<void (*)(int32_t)>(
+                    "_ZN9CTxdStore6CreateEi")(slot);
+        }
     }
     runEntry(c, e, entries[idx], fam);
 }
@@ -1016,7 +1332,7 @@ const Entry kEntries_multitex[] = {
     {"_Z17RpMTEffectGetNameP10RpMTEffect", "a", 0}, // RpMTEffectGetName(RpMTEffect*)
     {"_Z17RpMTEffectGetPathv", "", 0}, // RpMTEffectGetPath()
     {"_Z23RpMTEffectStreamGetSizePK10RpMTEffect", "a", 0}, // RpMTEffectStreamGetSize(RpMTEffect const*)
-    {"_Z25RpMaterialGetMultiTexturePK10RpMaterial12RwPlatformID", "MI", 0}, // RpMaterialGetMultiTexture(RpMaterial const*, RwPlatformID)
+    {"_Z25RpMaterialGetMultiTexturePK10RpMaterial12RwPlatformID", "M1", 0}, // RpMaterialGetMultiTexture(RpMaterial const*, RwPlatformID)
     {"_Z35RpMaterialQueryMultiTexturePlatform12RwPlatformID", "I", 0}, // RpMaterialQueryMultiTexturePlatform(RwPlatformID)
     {"_Z23RpMultiTextureGetCoordsPK14RpMultiTexturej", "aI", 0}, // RpMultiTextureGetCoords(RpMultiTexture const*, unsigned int)
     {"_Z23RpMultiTextureGetEffectPK14RpMultiTexture", "a", 0}, // RpMultiTextureGetEffect(RpMultiTexture const*)
@@ -1034,7 +1350,7 @@ const Entry kEntries_multitex[] = {
     {"_Z37_rpMaterialRegisterMultiTexturePlugin12RwPlatformIDjj", "III", 0}, // _rpMaterialRegisterMultiTexturePlugin(RwPlatformID, unsigned int, unsigned int)
     {"_Z21RpMTEffectCreateDummyv", "", 0}, // RpMTEffectCreateDummy()
     {"_Z20RpMTEffectDictCreatev", "", 0}, // RpMTEffectDictCreate()
-    {"_Z28RpMaterialCreateMultiTextureP10RpMaterial12RwPlatformIDj", "MII", 0}, // RpMaterialCreateMultiTexture(RpMaterial*, RwPlatformID, unsigned int)
+    {"_Z28RpMaterialCreateMultiTextureP10RpMaterial12RwPlatformIDj", "M12", 0}, // RpMaterialCreateMultiTexture(RpMaterial*, RwPlatformID, unsigned int)
     {"_Z23RpMTEffectDictAddEffectP14RpMTEffectDictP10RpMTEffect", "aa", 0}, // RpMTEffectDictAddEffect(RpMTEffectDict*, RpMTEffect*)
     {"_Z32RpMTEffectDictForAllDictionariesPFP14RpMTEffectDictS0_PvES1_", "Ca", 0}, // RpMTEffectDictForAllDictionaries(RpMTEffectDict* (*)(RpMTEffectDict*, void*), void*)
     {"_Z27RpMTEffectDictForAllEffectsPK14RpMTEffectDictPFP10RpMTEffectS3_PvES4_", "aCa", 0}, // RpMTEffectDictForAllEffects(RpMTEffectDict const*, RpMTEffect* (*)(RpMTEffect*, void*), void*)
@@ -1046,7 +1362,7 @@ const Entry kEntries_multitex[] = {
     {"_Z15RpMTEffectWritePK10RpMTEffect", "a", 0}, // RpMTEffectWrite(RpMTEffect const*)
     {"_Z17RpMTEffectDestroyP10RpMTEffect", "a", 2}, // RpMTEffectDestroy(RpMTEffect*)
     {"_Z21RpMTEffectDictDestroyP14RpMTEffectDict", "a", 2}, // RpMTEffectDictDestroy(RpMTEffectDict*)
-    {"_Z29RpMaterialDestroyMultiTextureP10RpMaterial12RwPlatformID", "MI", 0}, // RpMaterialDestroyMultiTexture(RpMaterial*, RwPlatformID)
+    {"_Z29RpMaterialDestroyMultiTextureP10RpMaterial12RwPlatformID", "M1", 0}, // RpMaterialDestroyMultiTexture(RpMaterial*, RwPlatformID)
     {"_Z16_rpMTEffectClosev", "", 0}, // _rpMTEffectClose()
 };
 
@@ -1066,7 +1382,7 @@ const Entry kEntries_uvanim[] = {
     {"_Z40RpUVAnimLinearKeyFrameDataInitFromMatrixP26RpUVAnimLinearKeyFrameDataPK11RwMatrixTag", "am", 0}, // RpUVAnimLinearKeyFrameDataInitFromMatrix(RpUVAnimLinearKeyFrameData*, RwMatrixTag const*)
     {"_Z39RpUVAnimParamKeyFrameDataInitFromMatrixP25RpUVAnimParamKeyFrameDataPK11RwMatrixTag", "am", 0}, // RpUVAnimParamKeyFrameDataInitFromMatrix(RpUVAnimParamKeyFrameData*, RwMatrixTag const*)
     {"_Z31RpUVAnimSetFreeListCreateParamsii", "II", 2}, // RpUVAnimSetFreeListCreateParams(int, int)
-    {"_Z14RpUVAnimCreatePKcjjfPj20RpUVAnimKeyFrameType", "sIIFyI", 0}, // RpUVAnimCreate(char const*, unsigned int, unsigned int, float, unsigned int*, RpUVAnimKeyFrameType)
+    {"_Z14RpUVAnimCreatePKcjjfPj20RpUVAnimKeyFrameType", "s22FyI", 0}, // RpUVAnimCreate(char const*, unsigned int, unsigned int, float, unsigned int*, RpUVAnimKeyFrameType)
     {"_Z27RpMaterialUVAnimAddAnimTimeP10RpMaterialf", "MF", 0}, // RpMaterialUVAnimAddAnimTime(RpMaterial*, float)
     {"_Z27RpMaterialUVAnimApplyUpdateP10RpMaterial", "M", 0}, // RpMaterialUVAnimApplyUpdate(RpMaterial*)
     {"_Z27RpMaterialUVAnimSubAnimTimeP10RpMaterialf", "MF", 0}, // RpMaterialUVAnimSubAnimTime(RpMaterial*, float)
@@ -1115,7 +1431,7 @@ const Entry kEntries_skin[] = {
     {"_Z27_rpSkinOpenGLPipelineCreate10RpSkinTypePFvP10RwResEntryPvhjE", "IC", 0}, // _rpSkinOpenGLPipelineCreate(RpSkinType, void (*)(RwResEntry*, void*, unsigned char, unsigned int))
     {"_Z32_rpSkinOpenGLPrepareAtomicMatrixP8RpAtomicP6RpSkinP16RpHAnimHierarchy", "Aaa", 0}, // _rpSkinOpenGLPrepareAtomicMatrix(RpAtomic*, RpSkin*, RpHAnimHierarchy*)
     {"_Z22_rpSkinPipelinesAttachP8RpAtomic10RpSkinType", "AI", 0}, // _rpSkinPipelinesAttach(RpAtomic*, RpSkinType)
-    {"RpSkinCreate", "IIaym", 0}, // RpSkinCreate
+    {"RpSkinCreate", "42aym", 0}, // RpSkinCreate
     {"_Z22_rpSkinPipelinesCreatej", "I", 0}, // _rpSkinPipelinesCreate(unsigned int)
     {"_rpSkinSplitDataCreate", "aIIII", 0}, // _rpSkinSplitDataCreate
     {"_rpSkinDeinitialize", "G", 0}, // _rpSkinDeinitialize
@@ -1142,7 +1458,7 @@ const Entry kEntries_hanim[] = {
     {"_Z28RpHAnimKeyFrameStreamGetSizePK15RtAnimAnimation", "a", 0}, // RpHAnimKeyFrameStreamGetSize(RtAnimAnimation const*)
     {"_Z26RtAnimAnimationGetNumNodesPK15RtAnimAnimation", "a", 0}, // RtAnimAnimationGetNumNodes(RtAnimAnimation const*)
     {"_Z28RtAnimAnimationStreamGetSizePK15RtAnimAnimation", "a", 0}, // RtAnimAnimationStreamGetSize(RtAnimAnimation const*)
-    {"_Z25RtAnimGetInterpolatorInfoi", "I", 0}, // RtAnimGetInterpolatorInfo(int)
+    {"_Z25RtAnimGetInterpolatorInfoi", "1", 0}, // RtAnimGetInterpolatorInfo(int)
     {"_Z24RpHAnimFrameSetHierarchyP7RwFrameP16RpHAnimHierarchy", "fa", 0}, // RpHAnimFrameSetHierarchy(RwFrame*, RpHAnimHierarchy*)
     {"_Z17RpHAnimFrameSetIDP7RwFramei", "fI", 0}, // RpHAnimFrameSetID(RwFrame*, int)
     {"_Z22RpHAnimHierarchyAttachP16RpHAnimHierarchy", "a", 0}, // RpHAnimHierarchyAttach(RpHAnimHierarchy*)
@@ -1155,14 +1471,14 @@ const Entry kEntries_hanim[] = {
     {"_Z37RtAnimInterpolatorSetAnimLoopCallBackP18RtAnimInterpolatorPFS0_S0_PvES1_", "aCa", 2}, // RtAnimInterpolatorSetAnimLoopCallBack(RtAnimInterpolator*, RtAnimInterpolator* (*)(RtAnimInterpolator*, void*), void*)
     {"_Z32RtAnimInterpolatorSetCurrentAnimP18RtAnimInterpolatorP15RtAnimAnimation", "aa", 0}, // RtAnimInterpolatorSetCurrentAnim(RtAnimInterpolator*, RtAnimAnimation*)
     {"_Z32RtAnimInterpolatorSetCurrentTimeP18RtAnimInterpolatorf", "aF", 0}, // RtAnimInterpolatorSetCurrentTime(RtAnimInterpolator*, float)
-    {"_Z38RtAnimInterpolatorSetKeyFrameCallBacksP18RtAnimInterpolatori", "aI", 0}, // RtAnimInterpolatorSetKeyFrameCallBacks(RtAnimInterpolator*, int)
+    {"_Z38RtAnimInterpolatorSetKeyFrameCallBacksP18RtAnimInterpolatori", "a1", 0}, // RtAnimInterpolatorSetKeyFrameCallBacks(RtAnimInterpolator*, int)
     {"_Z33RtAnimRegisterInterpolationSchemeP22RtAnimInterpolatorInfo", "a", 0}, // RtAnimRegisterInterpolationScheme(RtAnimInterpolatorInfo*)
     {"_Z16Set360UVAnimHackb", "I", 2}, // Set360UVAnimHack(bool)
-    {"_Z22RpHAnimHierarchyCreateiPjPi20RpHAnimHierarchyFlagi", "IyyII", 0}, // RpHAnimHierarchyCreate(int, unsigned int*, int*, RpHAnimHierarchyFlag, int)
+    {"_Z22RpHAnimHierarchyCreateiPjPi20RpHAnimHierarchyFlagi", "2yyII", 0}, // RpHAnimHierarchyCreate(int, unsigned int*, int*, RpHAnimHierarchyFlag, int)
     {"_Z35RpHAnimHierarchyCreateFromHierarchyP16RpHAnimHierarchy20RpHAnimHierarchyFlagi", "aII", 0}, // RpHAnimHierarchyCreateFromHierarchy(RpHAnimHierarchy*, RpHAnimHierarchyFlag, int)
     {"_Z34RpHAnimHierarchyCreateSubHierarchyP16RpHAnimHierarchyi20RpHAnimHierarchyFlagi", "aIII", 0}, // RpHAnimHierarchyCreateSubHierarchy(RpHAnimHierarchy*, int, RpHAnimHierarchyFlag, int)
-    {"_Z21RtAnimAnimationCreateiiif", "IIIF", 0}, // RtAnimAnimationCreate(int, int, int, float)
-    {"_Z24RtAnimInterpolatorCreateii", "II", 0}, // RtAnimInterpolatorCreate(int, int)
+    {"_Z21RtAnimAnimationCreateiiif", "12IF", 0}, // RtAnimAnimationCreate(int, int, int, float)
+    {"_Z24RtAnimInterpolatorCreateii", "22", 0}, // RtAnimInterpolatorCreate(int, int)
     {"_Z39RtAnimInterpolatorCreateSubInterpolatorP18RtAnimInterpolatoriii", "aIII", 0}, // RtAnimInterpolatorCreateSubInterpolator(RtAnimInterpolator*, int, int, int)
     {"_Z30RpHAnimHierarchyUpdateMatricesP16RpHAnimHierarchy", "a", 0}, // RpHAnimHierarchyUpdateMatrices(RpHAnimHierarchy*)
     {"_Z25RpHAnimKeyFrameStreamReadP8RwStreamP15RtAnimAnimation", "ra", 0}, // RpHAnimKeyFrameStreamRead(RwStream*, RtAnimAnimation*)

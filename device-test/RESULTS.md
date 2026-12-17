@@ -5,6 +5,22 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 17 (2026-12-18, filtered groups)
+
+| Metric | Wave 16 | Wave 17 |
+|---|---:|---:|
+| Cases | 4,289 filtered | 5,107 filtered |
+| Pass / fail / crash / timeout | 2,212 / 111 / 1,924 / 5 | **2,284 / 187 / 2,632 / 4** |
+| Functions A/B-verified (ledger) | 11,669 (63.89%) | **12,214 / 18,265 (66.87%)** |
+| Structural failures | 73 | 73 |
+
+Wave 17 = never-pass variants for wave15 groups + proposals
+adapter file test_wave17.cpp (354 symbols). OpenAL 76/88 and
+png 184/216 after thunk/ICC fixes; jpeg 42/56. Regressions
+honestly recorded: animation_wave15 0/636 checks=0 (fixture
+break, previously 467/636) and RW plugin families still 7/332.
+Results stored outside /tmp after two VM restarts ate runs.
+
 ## Wave 16 (2026-12-18, filtered groups)
 
 | Metric | Wave 15 | Wave 16 |

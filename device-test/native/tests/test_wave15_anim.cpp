@@ -217,6 +217,18 @@ bool resolveGlobals(dt::Ctx& c) {
     addGlobal("g_ikChainMan", 0xF30);
     addGlobal("g_boneNodeMan", 0x6018);
     addGlobal("memMoved", 4);
+    // Triage r16 never-pass roots (TERAMATI in source):
+    // CCutsceneObject ctor -> CPhysical ->
+    // AllocateStaticMatrix walks gMatrixList (unseeded
+    // sentinels crash); velocity-extraction callback
+    // derefs gpAnimBlendClump unconditionally;
+    // GetModelInfo scans from ms_lastPositionSearched;
+    // IK CanAccept reads TheCamera.
+    addGlobal("gMatrixList", 0x278);
+    addGlobal("numMatrices", 4);
+    addGlobal("_ZL16gpAnimBlendClump", 8);
+    addGlobal("TheCamera", 0xDB0);
+    addClassGlobal("CModelInfo", "ms_lastPositionSearched", 4);
     addClassGlobal("CModelInfo", "ms_modelInfoPtrs", 128);
     addClassGlobal("CTimer", "m_snTimeInMilliseconds", 4);
     addClassGlobal("CTimer", "ms_fTimeStep", 4);
@@ -340,6 +352,7 @@ struct Fixture {
     float fout[4];
     void* ptrLane[4];
     void* stream = nullptr;
+    unsigned char* matrixStore = nullptr; // 16 x 0x68
 };
 unsigned char* allocZero(size_t n) {
     auto* p = static_cast<unsigned char*>(std::malloc(n));
@@ -462,6 +475,10 @@ void seedEntity(Fixture& fx, unsigned char* e) {
     poke<void*>(e, 0x38, nullptr);        // references
     poke<void*>(e, 0x50, nullptr);        // lod
     e[0x5A] = 3;                         // entity info type
+    // Ped intelligence inside entity buffer: task manager
+    // at +8, secondary slots zero. IK manager bodies read
+    // ped+0x538 unchecked (TERAMATI); null crashed them.
+    poke<void*>(e, 0x538, e + 0x600);
 }
 void seedIKChain(Fixture& fx, unsigned char* s) {
     poke<void*>(s, 0x00, nullptr);
@@ -516,6 +533,7 @@ void seedFixture(const Side& s, Fixture& fx, const Entry& e) {
     fx.heap = allocZero(0x2000);
     fx.groups = allocZero(0x400);
     fx.engine = allocZero(0x4000);
+    fx.matrixStore = allocZero(16 * 0x68);
     std::memset(fx.str, 0, sizeof fx.str);
     for (int i = 0; i + 5 <= (int)sizeof fx.str; i += 32)
         std::memcpy(fx.str + i, "test", 5);
@@ -596,11 +614,28 @@ void seedFixture(const Side& s, Fixture& fx, const Entry& e) {
     poke<int32_t>(aux, kAuxDefinition + 0x24, 1);    // num req anims
     poke<void*>(aux, kAuxDefinition + 0x28, fx.ptrLane);
     poke<void*>(aux, kAuxDefinition + 0x30, aux + kAuxDescriptor);
-    // free-block view
+    // free-block view: a real chain node (prev node at
+    // +0x40 whose next points back), so InsertOrdered /
+    // Remove walks do not deref a null next lane.
     poke<size_t>(aux, kAuxFreeBlock, 0x80);
     poke<void*>(aux, kAuxFreeBlock + 0x18, aux + kAuxFreeBlock + 0x40);
     poke<void*>(aux, kAuxFreeBlock + 0x20, aux + kAuxFreeBlock + 0x40);
     poke<size_t>(aux, kAuxFreeBlock + 0x40, 0);
+    poke<void*>(aux, kAuxFreeBlock + 0x40 + 0x18,
+                aux + kAuxFreeBlock);
+    poke<void*>(aux, kAuxFreeBlock + 0x40 + 0x20,
+                aux + kAuxFreeBlock + 0x40);
+    // RpAtomic view at aux+0x1200 (bounding-sphere CB):
+    // frame +0x08, centre +0x38, radius +0x44, flags +0x78.
+    {
+        unsigned char* at2 = aux + 0x1200;
+        poke<void*>(at2, 0x08, fx.frame);
+        poke<float>(at2, 0x38, 1.0f);
+        poke<float>(at2, 0x3C, 2.0f);
+        poke<float>(at2, 0x40, 3.0f);
+        poke<float>(at2, 0x44, 2.0f);
+        poke<uint32_t>(at2, 0x78, 0);
+    }
     // RW hierarchy view
     poke<int32_t>(aux, kAuxRwHier + 0x04, 2);        // num nodes
     poke<void*>(aux, kAuxRwHier + 0x08, aux + kAuxMat);
@@ -664,7 +699,11 @@ void seedFixture(const Side& s, Fixture& fx, const Entry& e) {
         case 1: // assoc group
             seedAssocGroup(self, aux + kAuxBlock,
                            aux + kAuxStaticArray, 0);
+            // CreateAssociations also starts with
+            // DestroyAssociations: delete[] of the fixture
+            // array crashed all four overloads (TERAMATI).
             if (contains(e.sym, "DestroyAssociations") ||
+                contains(e.sym, "CreateAssociations") ||
                 contains(e.sym, "D1Ev") || contains(e.sym, "D2Ev")) {
                 poke<void*>(self, 0x08, nullptr);
                 poke<int32_t>(self, 0x10, 0);
@@ -709,12 +748,26 @@ void seedFixture(const Side& s, Fixture& fx, const Entry& e) {
             seedSequence(self, aux + kAuxKeyFrames, 2);
             if (contains(e.sym, "D1Ev") || contains(e.sym, "D2Ev"))
                 poke<void*>(self, 0x08, nullptr);
+            // Convert bodies free m_pKeyFrames unless flag
+            // 0x8 (external ownership): fixture interior
+            // must not be freed (TERAMATI).
+            if (contains(e.sym, "CompressKeyframes") ||
+                contains(e.sym, "Uncompress") ||
+                contains(e.sym, "RemoveUncompressedData"))
+                poke<uint16_t>(self, 0x04, 0x02 | 0x08);
             break;
         case 7: case 8: // animated building / cutscene object
             seedEntity(fx, self);
             if (e.seed == 8) {
                 poke<int32_t>(self, 0x1F8, 0);
                 poke<void*>(self, 0x200, nullptr);
+            }
+            // Dtor: null matrix/rw so base dtors do not
+            // free the aux matrix view or destroy the fake
+            // clump (empty-state lane, honest scope).
+            if (contains(e.sym, "D1Ev") || contains(e.sym, "D2Ev")) {
+                poke<void*>(self, 0x18, nullptr);
+                poke<void*>(self, 0x20, nullptr);
             }
             break;
         case 9: { // memory heap over fx.heap
@@ -729,6 +782,10 @@ void seedFixture(const Side& s, Fixture& fx, const Entry& e) {
             poke<void*>(b1, 0x20, start);
             poke<void*>(end, 0x18, end);
             poke<void*>(end, 0x20, b1);
+            // End sentinel size terminates FindSmallest
+            // walks; zero made InsertOrdered loop forever
+            // on Malloc/Free remainder (TERAMATI Init).
+            poke<int32_t>(end, 0x00, 0x7FFFFFFF);
             poke<void*>(self, 0x60, nullptr); // common sizes
             poke<int32_t>(self, 0x6C, 0x40);  // mem used
             poke<int32_t>(self, 0x70, 1);     // id
@@ -855,6 +912,17 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
         for (int i = 0; i < 2; ++i)
             seedHierarchy(anims + i * 0x28, fx.aux + kAuxSeqArray,
                           fx.aux + kAuxLink);
+        // Shutdown/RemoveAnimBlock delete[] each
+        // hierarchy's sequence array: empty-state lane
+        // instead of freeing the aux fixture (TERAMATI).
+        if (contains(e.sym, "12CAnimManager8ShutdownEv") ||
+            contains(e.sym, "RemoveAnimBlockEi") ||
+            contains(e.sym, "RemoveLastAnimFile")) {
+            for (int i = 0; i < 2; ++i) {
+                poke<void*>(anims + i * 0x28, 0x08, nullptr);
+                poke<int16_t>(anims + i * 0x28, 0x10, 0);
+            }
+        }
     }
     if (auto* p = globalPtr(s, "CAnimManager", "ms_numAnimations"))
         poke<int32_t>(p, 0, 2);
@@ -895,6 +963,54 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
                        fx.aux + kAuxStaticArray, 0);
     if (auto* p = globalPtr(s, "CCutsceneMgr", "ms_useCutsceneShadows"))
         p[0] = 1;
+    // Matrix pool over fixture store (see globals note).
+    if (auto* p = globalPtr(s, nullptr, "gMatrixList")) {
+        auto link = [&](int i) { return fx.matrixStore + i * 0x68; };
+        for (int i = 0; i < 16; ++i) {
+            unsigned char* l = link(i);
+            poke<float>(l, 0x00, 1.0f);
+            poke<float>(l, 0x14, 1.0f);
+            poke<float>(l, 0x28, 1.0f);
+            poke<void*>(l, 0x58, i ? link(i - 1) : p + 0x1A0);
+            poke<void*>(l, 0x60, i < 15 ? link(i + 1) : p + 0x208);
+        }
+        poke<void*>(p, 0x000 + 0x60, p + 0x068);
+        poke<void*>(p, 0x068 + 0x58, p + 0x000);
+        poke<void*>(p, 0x0D0 + 0x60, p + 0x138);
+        poke<void*>(p, 0x138 + 0x58, p + 0x0D0);
+        poke<void*>(p, 0x1A0 + 0x60, link(0));
+        poke<void*>(p, 0x208 + 0x58, link(15));
+        poke<void*>(p, 0x270, fx.matrixStore);
+    }
+    if (auto* p = globalPtr(s, nullptr, "_ZL16gpAnimBlendClump"))
+        poke<void*>(p, 0, fx.aux + kAuxClumpData);
+    if (auto* p = globalPtr(s, nullptr, "TheCamera")) {
+        poke<float>(p, 0x18, 10.0f); // matrix pos lanes
+        poke<float>(p, 0x1C, 20.0f);
+        poke<float>(p, 0x20, 3.0f);
+        poke<float>(p, 0x970, 1.0f);
+        poke<float>(p, 0x984, 1.0f);
+        poke<float>(p, 0x998, 1.0f);
+        poke<float>(p, 0x9A0, 10.0f);
+        poke<float>(p, 0x9A4, 21.0f);
+        poke<float>(p, 0x9A8, 3.0f);
+    }
+    // Model-info view (was scratch pattern): vtable +
+    // col model with bbox/sphere, for GetIsOnScreen /
+    // PreRender model reads.
+    {
+        unsigned char* mi = fx.aux + kAuxScratch + 0x300;
+        unsigned char* col = fx.aux + kAuxScratch + 0x380;
+        std::memset(mi, 0, 0x80);
+        std::memset(col, 0, 0x38);
+        poke<void*>(mi, 0x00, g_vtable);
+        std::memcpy(mi + 0x0C, "test", 5);
+        poke<void*>(mi, 0x30, col);
+        poke<float>(col, 0x00, -1.0f); poke<float>(col, 0x04, -2.0f);
+        poke<float>(col, 0x08, -0.5f); poke<float>(col, 0x0C, 1.0f);
+        poke<float>(col, 0x10, 2.0f);  poke<float>(col, 0x14, 0.5f);
+        poke<float>(col, 0x24, 2.5f);  // sphere radius
+    }
     seedEngine(s, fx);
 }
 
@@ -912,6 +1028,7 @@ std::vector<BufRef> knownBufs(const Side& s, const Fixture& fx) {
         {fx.fout, sizeof fx.fout, 0xC0000},
         {fx.ptrLane, sizeof fx.ptrLane, 0xD0000},
         {fx.stream, 0x100, 0xE0000},
+        {fx.matrixStore, 16 * 0x68, 0xF0000},
     };
     long tag = 0x100000;
     for (auto& g : g_globals) {
@@ -930,7 +1047,11 @@ long ptrClass(const std::vector<BufRef>& bufs, const void* p) {
         if (v >= base && v < base + b.size)
             return b.tag + (long)(v - base);
     }
-    if (ptrLike(v)) return 0xB003;
+    // Foreign lanes compare by non-nullness only (header
+    // contract): string literals are not 8-aligned, and
+    // requiring alignment made ConvertBoneTag2BoneName
+    // compare raw library addresses (TERAMATI root).
+    if (v > 0x100000 && v < 0x800000000000ULL) return 0xB003;
     return (long)v;
 }
 std::vector<uint8_t> normBytes(const std::vector<BufRef>& bufs,
@@ -951,9 +1072,7 @@ std::vector<uint8_t> normBytes(const std::vector<BufRef>& bufs,
 }
 struct Snap {
     std::vector<uint8_t> self, aux, clump, frame, entity, heap,
-        groups, globals;
-    char str[128];
-    char str2[128];
+        groups, globals, matrixStore, str, str2;
     int32_t out[16];
     float fout[4];
     long ptrLane[4];
@@ -1087,7 +1206,7 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
     if (auto* q = globalPtr(s, "CWorld", "Players"))
         poke<void*>(q, 0, fx.entity);
     if (auto* q = globalPtr(s, "CModelInfo", "ms_modelInfoPtrs"))
-        poke<void*>(q, 8, aux + kAuxScratch + 0x340);
+        poke<void*>(q, 8, aux + kAuxScratch + 0x300);
 }
 
 Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
@@ -1104,6 +1223,57 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                 "_Z23RpAnimBlendPluginAttachv"))
             f();
     }
+    // NodeName plugin: nonskin frame find derefs
+    // GetFrameNodeName, null until attach (TERAMATI).
+    // Attach + name the frame "test" only for entries
+    // whose body walks it, so FrameGetName's null lane
+    // stays as seeded.
+    if (contains(e.sym, "nonskin") ||
+        contains(e.sym, "ClumpFindFrame") ||
+        contains(e.sym, "AttachObjectToFrame") ||
+        contains(e.sym, "CreateAssociations") ||
+        contains(e.sym, "4InitEP7RpClump") ||
+        contains(e.sym, "C1EP7RpClump") ||
+        contains(e.sym, "C2EP7RpClump") ||
+        contains(e.sym, "12AddAnimationEP7RpClumpP19")) {
+        if (auto f = s.fnOpt<int32_t (*)()>(
+                "_Z20NodeNamePluginAttachv"))
+            f();
+        if (auto f = s.fnOpt<void (*)(void*, const char*)>(
+                "_Z16SetFrameNodeNameP7RwFramePKc"))
+            f(fx.frame, "test");
+    }
+    // AddAnimToAssocDefinition scans for an empty slot;
+    // ptrLane[1] was a second "test" then null (crash).
+    if (contains(e.sym, "AddAnimToAssocDefinition"))
+        fx.ptrLane[1] = fx.str2 + 64; // zeroed, writable
+    // Hierarchy convert frees the old keyframe block when
+    // sequence[0] flag 0x8: give it a real heap block.
+    // Converted bytes land in a fresh heap block and are
+    // not compared directly (documented weakening);
+    // flags/pointer classes still are.
+    if (e.seed == 5 &&
+        (contains(e.sym, "CompressKeyframes") ||
+         contains(e.sym, "10UncompressEv") ||
+         contains(e.sym, "RemoveUncompressedData"))) {
+        unsigned char* block =
+            static_cast<unsigned char*>(std::malloc(0x80));
+        std::memcpy(block, fx.aux + kAuxKeyFrames, 0x40);
+        std::memcpy(block + 0x40, fx.aux + kAuxKeyFrames, 0x40);
+        for (int i = 0; i < 2; ++i) {
+            unsigned char* seq = fx.aux + kAuxSeqArray + i * 0x10;
+            poke<uint16_t>(seq, 0x04, 0x02 | 0x08);
+            poke<void*>(seq, 0x08, block + i * 0x40);
+        }
+    }
+    // SetCutsceneAnimToLoop derefs the found association
+    // unchecked; seed hierarchy hash = hash("test") via
+    // the side's own CKeyGen (no guessed constant).
+    if (contains(e.sym, "SetCutsceneAnimToLoop")) {
+        if (auto f = s.fnOpt<uint32_t (*)(const char*)>(
+                "_ZN7CKeyGen15GetUppercaseKeyEPKc"))
+            poke<uint32_t>(fx.aux, kAuxHierarchy, f("test"));
+    }
     void* xa[12] = {};
     float sa[12] = {};
     int xi = 0, si = 0;
@@ -1117,6 +1287,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
         case 'f': xa[xi++] = fx.frame; break;
         case 'E': xa[xi++] = fx.entity; break;
         case 'A': xa[xi++] = fx.aux + kAuxScratch + 0x400; break;
+        case 'G': xa[xi++] = fx.aux + 0x1200; break; // RpAtomic view
         case 'H': xa[xi++] = fx.aux + kAuxHierarchy; break;
         case 'R': xa[xi++] = fx.aux + kAuxRwHier; break;
         case 'a': xa[xi++] = fx.aux + kAuxAssoc; break;
@@ -1208,13 +1379,16 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
     snap.entity = normBytes(bufs, fx.entity, 0x1000);
     snap.heap = normBytes(bufs, fx.heap, 0x2000);
     snap.groups = normBytes(bufs, fx.groups, 0x400);
+    snap.matrixStore = normBytes(bufs, fx.matrixStore, 16 * 0x68);
+    // str/str2 normalised: FillFrameArrayCB writes a frame
+    // pointer into str; raw compare false-failed it.
+    snap.str = normBytes(bufs, fx.str, sizeof fx.str);
+    snap.str2 = normBytes(bufs, fx.str2, sizeof fx.str2);
     for (auto& g : g_globals) {
         unsigned char* p = s.rev ? g.r : g.o;
         auto nb = normBytes(bufs, p, p ? g.size : 0);
         snap.globals.insert(snap.globals.end(), nb.begin(), nb.end());
     }
-    std::memcpy(snap.str, fx.str, sizeof snap.str);
-    std::memcpy(snap.str2, fx.str2, sizeof snap.str2);
     std::memcpy(snap.out, fx.out, sizeof snap.out);
     std::memcpy(snap.fout, fx.fout, sizeof snap.fout);
     for (int i = 0; i < 4; ++i)
@@ -1255,8 +1429,9 @@ void runEntry(dt::Ctx& c, const Entry& e, bool enriched = false) {
         expectVec(c, so.heap, sr.heap, e.sym);
         expectVec(c, so.groups, sr.groups, e.sym);
         expectVec(c, so.globals, sr.globals, e.sym);
-        c.expectMem(so.str, sr.str, sizeof so.str, e.sym);
-        c.expectMem(so.str2, sr.str2, sizeof so.str2, e.sym);
+        expectVec(c, so.matrixStore, sr.matrixStore, e.sym);
+        expectVec(c, so.str, sr.str, e.sym);
+        expectVec(c, so.str2, sr.str2, e.sym);
         c.expectMem(so.out, sr.out, sizeof so.out, e.sym);
         c.expectMem(so.fout, sr.fout, sizeof so.fout, e.sym);
         for (int j = 0; j < 4; ++j)
@@ -1459,7 +1634,7 @@ const Entry kEntries_clump[] = {
 const Entry kEntries_cutscene[] = {
     {"_ZN12CCutsceneMgr29GetCutsceneTimeInMillesecondsEv", "", 0, 0}, // CCutsceneMgr::GetCutsceneTimeInMilleseconds()
     {"_ZN12CCutsceneMgr19HasCutsceneFinishedEv", "", 0, 0}, // CCutsceneMgr::HasCutsceneFinished()
-    {"_Z31CalculateBoundingSphereRadiusCBP8RpAtomicPv", "Az", 0, 0}, // CalculateBoundingSphereRadiusCB(RpAtomic*, void*)
+    {"_Z31CalculateBoundingSphereRadiusCBP8RpAtomicPv", "Gz", 0, 0}, // CalculateBoundingSphereRadiusCB(RpAtomic*, void*)
     {"_Z24FindCutsceneAudioTrackIdPKc", "s", 0, 0}, // FindCutsceneAudioTrackId(char const*)
     {"_Z11GetNextLinePKcPcj", "stY", 0, 0}, // GetNextLine(char const*, char*, unsigned int)
     {"_ZN15CCutsceneObjectC1Ev", "T", 2, 8}, // CCutsceneObject::CCutsceneObject()

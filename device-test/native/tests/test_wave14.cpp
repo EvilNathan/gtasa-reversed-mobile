@@ -224,7 +224,8 @@ struct Side {
     FakePool<0x30> alloc;
     alignas(1024) unsigned char entBuf[0x1000]; // entity/model-info
     alignas(1024) unsigned char auxBuf[0x4000];
-    unsigned char globSnap[0x8000];
+    unsigned char globSnap[0x16000];
+    alignas(16) unsigned char matrixStore[16 * 0x68];
     alignas(1024) unsigned char matBuf[0x80];
     alignas(1024) unsigned char clumpBuf[0x400];
     alignas(16) unsigned char assocGroups[256 * 0x20];
@@ -334,6 +335,23 @@ const GlobDef kGlobs[] = {
     // CRopes::aRopes[8], stride 0x340; slot 0 registered for
     // self+1 so the winch family does not deref aRopes-0x340.
     {"_ZN6CRopes6aRopesE", 0x1A00, 16},
+    // Triage r16 never-pass roots (TERAMATI in source):
+    // CPhysical ctor -> AllocateStaticMatrix walks
+    // gMatrixList; uninitialised sentinels crash every
+    // vehicle ctor, and dtor frees m_pMat as a link.
+    {"gMatrixList", 0x278, 17},
+    {"numMatrices", 0x4, 0},
+    // Subclass ctors read handling from the manager, not
+    // the aux view; zeroed manager = zero mass/flags.
+    {"mod_HandlingManager", 0xC624, 18},
+    // GetFrameFromId reads frame+ms_framePluginOffset;
+    // -1 (unregistered) reads frame-1. Fixture offsets
+    // sit past each object size (frame 0xC8, clump 0x60,
+    // atomic 0xA8): a consistent fixture choice, not a
+    // claim about registration order in the real game.
+    {"_ZN18CVisibilityPlugins20ms_framePluginOffsetE", 0x4, 19},
+    {"_ZN18CVisibilityPlugins20ms_clumpPluginOffsetE", 0x4, 20},
+    {"_ZN18CVisibilityPlugins21ms_atomicPluginOffsetE", 0x4, 21},
 };
 
 // Per classKind (0 CVehicle, 1 CAutomobile, 2 CBike, 3 CBmx,
@@ -387,10 +405,10 @@ struct Guards {
     void* modelSavedR[kModelInfos];
     struct GlobSlot { unsigned char* po = nullptr;
                       unsigned char* pr = nullptr; int off = 0; };
-    GlobSlot globs[96];
+    GlobSlot globs[128];
     int globBytes = 0;
-    unsigned char globSavedO[0x8000];
-    unsigned char globSavedR[0x8000];
+    unsigned char globSavedO[0x16000];
+    unsigned char globSavedR[0x16000];
     void installGlobals(dt::Ctx& c) {
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             GlobSlot& g = globs[i];
@@ -491,6 +509,53 @@ struct Guards {
                 p[0x339] = 1; // RopeType: active slot
                 break;
             }
+            case 17: { // gMatrixList over fixture store
+                std::memset(s.matrixStore, 0, sizeof s.matrixStore);
+                auto link = [&](int i) {
+                    return s.matrixStore + i * 0x68;
+                };
+                for (int i = 0; i < 16; ++i) {
+                    unsigned char* l = link(i);
+                    put<float>(l, 0x00, 1.0f);
+                    put<float>(l, 0x14, 1.0f);
+                    put<float>(l, 0x28, 1.0f);
+                    put<void*>(l, 0x58, i ? link(i - 1) : p + 0x1A0);
+                    put<void*>(l, 0x60,
+                               i < 15 ? link(i + 1) : p + 0x208);
+                }
+                // sentinel pairs: list1/list2 empty, free full
+                put<void*>(p, 0x000 + 0x60, p + 0x068);
+                put<void*>(p, 0x068 + 0x58, p + 0x000);
+                put<void*>(p, 0x0D0 + 0x60, p + 0x138);
+                put<void*>(p, 0x138 + 0x58, p + 0x0D0);
+                put<void*>(p, 0x1A0 + 0x60, link(0));
+                put<void*>(p, 0x208 + 0x58, link(15));
+                put<void*>(p, 0x270, s.matrixStore);
+                break;
+            }
+            case 18: { // mod_HandlingManager from aux views
+                for (int j = 0; j < 4; ++j)
+                    std::memcpy(p + 0x14 + j * 0xE0,
+                                s.auxBuf + 0x1400, 0xE0);
+                for (int j = 0; j < 4; ++j)
+                    std::memcpy(p + 0xB7D4 + j * 0x40,
+                                s.auxBuf + 0x1400, 0x40);
+                for (int j = 0; j < 4; ++j)
+                    std::memcpy(p + 0xBB14 + j * 0x58,
+                                s.auxBuf + 0x1500, 0x58);
+                for (int j = 0; j < 4; ++j)
+                    std::memcpy(p + 0xC354 + j * 0x3C,
+                                s.auxBuf + 0x1400, 0x3C);
+                put<float>(p, 0x00, 0.1f);  // restitution
+                put<float>(p, 0x04, 0.9f);  // wheel friction
+                put<float>(p, 0x08, 1.0f);
+                put<float>(p, 0x0C, 0.8f);
+                put<float>(p, 0x10, 0.98f);
+                break;
+            }
+            case 19: put<int>(p, 0, 0xC8); break;
+            case 20: put<int>(p, 0, 0x60); break;
+            case 21: put<int>(p, 0, 0xA8); break;
             default: break;
             }
         }
@@ -696,24 +761,26 @@ struct Guards {
         // Remap texture (0x750) stays null, as plate above.
         seedTail(s, buf, iter, classKind);
     }
+    // RwFrame array at aux+0x1C00, stride 0xE0 (RwFrame is
+    // 0xC8; +0xC8 hierarchy id, +0xD0 name lane). The old
+    // 0x50 stride overlapped frames and put the matrix at
+    // offset 0 instead of modelling +0x20 (TERAMATI).
+    static unsigned char* nodeFrame(Side& s, int j) {
+        return s.auxBuf + 0x1C00 + (j % 25) * 0xE0;
+    }
     static void seedDoors(Side& s, unsigned char* buf, size_t off,
                           int count) {
         for (int j = 0; j < count; ++j) {
             unsigned char* d = buf + off + j * 0x18;
             put<float>(d, 0, 0.5f);          // open angle-ish
             put<float>(d, 0xC, 0.5f);        // m_fAngle
-            put<void*>(d, 0x10, s.auxBuf + 0x2000 +
-                       (j & 31) * 0x50); // distinct frame
+            put<void*>(d, 0x10, nodeFrame(s, j));
         }
     }
     static void seedNodes(Side& s, unsigned char* buf, size_t off,
                           int count) {
-        // Distinct frame per node (aux+0x2000 array seeded in
-        // seedSide): one shared frame made component-position
-        // and PreRender node writes indistinguishable.
         for (int j = 0; j < count; ++j)
-            put<void*>(buf, off + j * 8,
-                       s.auxBuf + 0x2000 + (j & 31) * 0x50);
+            put<void*>(buf, off + j * 8, nodeFrame(s, j));
     }
     static void seedWheelCols(Side& s, unsigned char* buf, size_t off,
                               int count, int iter) {
@@ -741,7 +808,7 @@ struct Guards {
         seedNodes(s, buf, 0x800, 25);
         for (int j = 0; j < 6; ++j) {        // bouncing panels
             unsigned char* bp = buf + 0x8C8 + j * 0x20;
-            put<void*>(bp, 0, s.auxBuf + 0x2000 + j * 0x50);
+            put<void*>(bp, 0, nodeFrame(s, j));
             put<float>(bp, 8, 0.1f);
             put<float>(bp, 0xC, 0.1f);
             put<float>(bp, 0x10, 0.1f);
@@ -953,7 +1020,7 @@ struct Guards {
         {
             unsigned char* cl = s.clumpBuf;
             cl[0] = 2;
-            put<void*>(cl, 8, s.auxBuf + 0x800);
+            put<void*>(cl, 8, s.auxBuf + 0x1C00); // clump frame = node 0
             for (int j = 0; j < 3; ++j) {
                 put<void*>(cl, 0x10 + j * 0x10, cl + 0x10 + j * 0x10);
                 put<void*>(cl, 0x18 + j * 0x10, cl + 0x10 + j * 0x10);
@@ -962,8 +1029,8 @@ struct Guards {
             put<void*>(cl, 0x30, cl + 0x180);
             put<int>(cl, 0x64, 1);
             unsigned char* ra = cl + 0x100;
-            put<void*>(ra, 8, s.auxBuf + 0x2000);
-            put<void*>(ra, 0x10, s.auxBuf + 0x2000);
+            put<void*>(ra, 8, s.auxBuf + 0x1C00);
+            put<void*>(ra, 0x10, s.auxBuf + 0x1C00);
             put<int>(ra, 0x18, 4); put<int>(ra, 0x1C, 4);
             put<int>(ra, 0x20, 32); put<int>(ra, 0x24, 16);
             ra[0x2C] = 4;
@@ -972,14 +1039,14 @@ struct Guards {
             put<int>(ge, 0x20, 1); put<int>(ge, 0x24, 1);
             put<void*>(ge, 0x28, s.auxBuf + 0x3500);
             put<int>(ge, 0x30, 1); put<int>(ge, 0x34, 1);
-            put<void*>(ge, 0x38, s.auxBuf + 0x2000);
-            put<void*>(ge, 0x48, s.auxBuf + 0x2000);
+            put<void*>(ge, 0x38, s.auxBuf + 0x1C00);
+            put<void*>(ge, 0x48, s.auxBuf + 0x1C00);
             put<void*>(ge, 0xA0, cl + 0x280);
             unsigned char* mo = cl + 0x280;
             put<void*>(mo, 0, ge);
             put<float>(mo, 0x14, 2.0f);
-            put<void*>(mo, 0x18, s.auxBuf + 0x2000);
-            put<void*>(mo, 0x20, s.auxBuf + 0x2000);
+            put<void*>(mo, 0x18, s.auxBuf + 0x1C00);
+            put<void*>(mo, 0x20, s.auxBuf + 0x1C00);
         }
         std::memset(s.assocGroups, 0, sizeof s.assocGroups);
         // Aux regions.
@@ -1022,18 +1089,29 @@ struct Guards {
         for (int j = 0; j < 8; ++j) {
             put<void*>(s.auxBuf, 0x600 + j * 8, s.ped.slot(0));
             put<void*>(s.auxBuf, 0x640 + j * 8, s.veh.slot(1));
-            put<void*>(s.auxBuf, 0x680 + j * 8, s.auxBuf + 0x2000);
+            put<void*>(s.auxBuf, 0x680 + j * 8, s.auxBuf + 0x1C00);
         }
         std::memcpy(s.auxBuf + 0x700, "test", 5);
-        // Frame at 0x800: identity modelling matrix + parent.
-        put<float>(s.auxBuf, 0x800, 1.0f);
-        put<float>(s.auxBuf, 0x814, 1.0f);
-        put<float>(s.auxBuf, 0x828, 1.0f);
-        put<float>(s.auxBuf, 0x830, p);
-        put<float>(s.auxBuf, 0x834, 20.0f);
-        put<float>(s.auxBuf, 0x838, 3.0f);
-        put<void*>(s.auxBuf, 0x840, s.auxBuf + 0x800); // parent
-        put<void*>(s.auxBuf, 0x848, s.clumpBuf);        // object-ish
+        // Frame arg at 0x800: real RwFrame layout --
+        // modelling +0x20, ltm +0x60, objectList +0xA0
+        // self-linked, root +0xC0, hierarchy id +0xC8.
+        {
+            unsigned char* fr = s.auxBuf + 0x800;
+            for (int m = 0; m < 2; ++m) {
+                unsigned char* mat = fr + 0x20 + m * 0x40;
+                put<float>(mat, 0x00, 1.0f);
+                put<float>(mat, 0x14, 1.0f);
+                put<float>(mat, 0x28, 1.0f);
+                put<float>(mat, 0x30, p);
+                put<float>(mat, 0x34, 20.0f);
+                put<float>(mat, 0x38, 3.0f);
+            }
+            put<void*>(fr, 0xA0, fr + 0xA0);
+            put<void*>(fr, 0xA8, fr + 0xA0);
+            put<void*>(fr, 0xC0, fr);
+            put<int>(fr, 0xC8, 0);
+            std::memcpy(fr + 0xD0, "test", 5);
+        }
         // Generic aux object / col model at 0xC00.
         put<void*>(s.auxBuf, 0xC00, g_genericVtable);
         put<float>(s.auxBuf, 0xC08, 2.0f);   // bound radius-ish
@@ -1098,24 +1176,69 @@ struct Guards {
         put<void*>(s.auxBuf, 0x1800, s.ped.slot(0));
         put<float>(s.auxBuf, 0x1800 + 0x168, 15.0f);
         put<float>(s.auxBuf, 0x1800 + 0x16C, 30.0f);
-        for (int i = 0; i < 0x1000; ++i)
-            s.auxBuf[0x2000 + i] =
-                static_cast<unsigned char>(i * 37 + iter);
         for (int j = 0; j < 8; ++j)
             put<void*>(s.auxBuf, 0x3500 + j * 8, s.clumpBuf);
-        // Distinct RwFrame per vehicle node at aux+0x2000
-        // (stride 0x50, identity + per-node offset position).
-        for (int j = 0; j < 32; ++j) {
-            unsigned char* fr = s.auxBuf + 0x2000 + j * 0x50;
-            std::memset(fr, 0, 0x50);
-            put<float>(fr, 0x00, 1.0f);
-            put<float>(fr, 0x14, 1.0f);
-            put<float>(fr, 0x28, 1.0f);
-            put<float>(fr, 0x30, p + 0.1f * j);
-            put<float>(fr, 0x34, 20.0f + 0.1f * j);
-            put<float>(fr, 0x38, 3.0f);
-            put<void*>(fr, 0x40, s.auxBuf + 0x800); // parent
-            put<void*>(fr, 0x48, s.clumpBuf);       // object
+        // Node RwFrames aux+0x1C00..0x31C0: frame 0 is the
+        // clump root, 1..24 its children (next chain), so
+        // RwFrameForAllChildren + hierarchy-id lookup find
+        // wheel ids 5/7/2/4 (TERAMATI GetWheelPosn path).
+        for (int j = 0; j < 25; ++j) {
+            unsigned char* fr = nodeFrame(s, j);
+            for (int m = 0; m < 2; ++m) {
+                unsigned char* mat = fr + 0x20 + m * 0x40;
+                put<float>(mat, 0x00, 1.0f);
+                put<float>(mat, 0x14, 1.0f);
+                put<float>(mat, 0x28, 1.0f);
+                put<float>(mat, 0x30, p + 0.1f * j);
+                put<float>(mat, 0x34, 20.0f + 0.1f * j);
+                put<float>(mat, 0x38, 3.0f);
+            }
+            put<void*>(fr, 0xA0, fr + 0xA0); // objectList
+            put<void*>(fr, 0xA8, fr + 0xA0);
+            if (j == 0) {
+                put<void*>(fr, 0xB0, nodeFrame(s, 1)); // child
+            } else {
+                put<void*>(fr, 0x08, nodeFrame(s, 0)); // parent
+                if (j < 24)
+                    put<void*>(fr, 0xB8, nodeFrame(s, j + 1));
+            }
+            put<void*>(fr, 0xC0, nodeFrame(s, 0)); // root
+            put<int>(fr, 0xC8, j);                 // hierarchy id
+            std::memcpy(fr + 0xD0, "test", 5);
+        }
+        // Collision data for the aux+0xC00 col model:
+        // m_pColData (+0x30) used to hold float bits from
+        // seedFloats (TERAMATI), crashing suspension/wheel
+        // col setup. Real CCollisionData + line/sphere/box
+        // arrays in free aux.
+        {
+            unsigned char* cd = s.auxBuf + 0x3200;
+            put<int16_t>(cd, 0x00, 4);  // spheres
+            put<int16_t>(cd, 0x02, 1);  // boxes
+            put<int16_t>(cd, 0x04, 0);  // triangles
+            cd[0x06] = 12;              // lines
+            put<void*>(cd, 0x08, s.auxBuf + 0x3400);
+            put<void*>(cd, 0x10, s.auxBuf + 0x3450);
+            put<void*>(cd, 0x18, s.auxBuf + 0x3280);
+            for (int j = 0; j < 12; ++j) { // CColLine 0x20
+                unsigned char* ln = s.auxBuf + 0x3280 + j * 0x20;
+                put<float>(ln, 0x00, -1.0f + 0.2f * j);
+                put<float>(ln, 0x04, -2.0f);
+                put<float>(ln, 0x08, 1.0f);
+                put<float>(ln, 0x10, -1.0f + 0.2f * j);
+                put<float>(ln, 0x14, 2.0f);
+                put<float>(ln, 0x18, -1.0f);
+            }
+            for (int j = 0; j < 4; ++j) { // CColSphere 0x14
+                unsigned char* sp = s.auxBuf + 0x3400 + j * 0x14;
+                put<float>(sp, 0x00, 0.5f * j);
+                put<float>(sp, 0x08, 0.5f);
+                put<float>(sp, 0x0C, 0.5f); // radius
+            }
+            unsigned char* bx = s.auxBuf + 0x3450; // CColBox
+            put<float>(bx, 0x00, -1.0f); put<float>(bx, 0x04, -2.0f);
+            put<float>(bx, 0x08, -0.5f); put<float>(bx, 0x0C, 1.0f);
+            put<float>(bx, 0x10, 2.0f);  put<float>(bx, 0x14, 0.5f);
         }
         // Col-model view at aux+0xC00: positive bbox so
         // height/sphere/wheel-col math sees a real box
@@ -1126,6 +1249,11 @@ struct Guards {
         put<float>(s.auxBuf, 0xC0C, 1.0f);
         put<float>(s.auxBuf, 0xC10, 2.0f);
         put<float>(s.auxBuf, 0xC14, 0.5f);
+        put<float>(s.auxBuf, 0xC18, 0.0f);   // sphere centre
+        put<float>(s.auxBuf, 0xC1C, 0.0f);
+        put<float>(s.auxBuf, 0xC20, 0.0f);
+        put<float>(s.auxBuf, 0xC24, 2.5f);   // sphere radius
+        put<void*>(s.auxBuf, 0xC30, s.auxBuf + 0x3200); // m_pColData
         // Entity / vehicle-model-info multi-view.
         std::memset(s.entBuf, 0, sizeof s.entBuf);
         put<void*>(s.entBuf, 0, g_genericVtable);
@@ -1141,8 +1269,11 @@ struct Guards {
         put<void*>(s.entBuf, 0x30, s.auxBuf + 0xC00); // col model
         put<float>(s.entBuf, 0x38, 100.0f);  // lod distance
         put<void*>(s.entBuf, 0x40, s.clumpBuf);
-        put<void*>(s.entBuf, 0x50, s.clumpBuf + 0x100); // plate mat
-        std::memcpy(s.entBuf + 0x58, "TEST", 5);
+        // Plate material/text stay null by default: seeded
+        // "TEST" made every SetModelIndex/ctor call
+        // CreatePlateTexture with no RW texture state
+        // (TERAMATI). Plate entries re-arm it targeted.
+        put<void*>(s.entBuf, 0x50, nullptr);
         put<int16_t>(s.entBuf, 0x32, 400);
         s.entBuf[0x5A] = 2;
         put<float>(s.entBuf, 0x68, 3.0f);
@@ -1303,6 +1434,8 @@ long ptrClass(Side& s, const void* p) {
     if (rel(v, s.matBuf, sizeof s.matBuf) >= 0) return 0x5000;
     long cl = rel(v, s.clumpBuf, sizeof s.clumpBuf);
     if (cl >= 0) return 0x7000 + cl;
+    long ms = rel(v, s.matrixStore, sizeof s.matrixStore);
+    if (ms >= 0) return 0x9000 + ms;
     long as = rel(v, s.assocGroups, sizeof s.assocGroups);
     if (as >= 0) return 0x8000 + as;
     return 0x7FFF;
@@ -1326,7 +1459,7 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
                 const unsigned char* rbuf, size_t n, Guards& g,
                 const void* fnO, const void* fnR, int patSeed,
                 const char* what) {
-    static unsigned char ob[0x14000], rb[0x14000];
+    static unsigned char ob[0x18000], rb[0x18000];
     std::memcpy(ob, obuf, n);
     std::memcpy(rb, rbuf, n);
     if (patSeed >= 0) {
@@ -1375,6 +1508,8 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
         tryBuf(g.o.matBuf, g.r.matBuf, sizeof g.o.matBuf, 0x70000);
         tryBuf(g.o.nodes, g.r.nodes, sizeof g.o.nodes, 0x80000);
         tryBuf(g.o.clumpBuf, g.r.clumpBuf, sizeof g.o.clumpBuf, 0xA0000);
+        tryBuf(g.o.matrixStore, g.r.matrixStore,
+               sizeof g.o.matrixStore, 0xC0000);
         tryBuf(g.o.assocGroups, g.r.assocGroups,
                sizeof g.o.assocGroups, 0xB0000);
         if (pa >= 0 && pa == pb) {
@@ -1435,6 +1570,9 @@ void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
                fnO, fnR, -1, tagged("clump"));
     expectNorm(c, g.o.assocGroups, g.r.assocGroups,
                sizeof g.o.assocGroups, g, fnO, fnR, -1, tagged("assoc"));
+    expectNorm(c, g.o.matrixStore, g.r.matrixStore,
+               sizeof g.o.matrixStore, g, fnO, fnR, -1,
+               tagged("matrix"));
     expectNorm(c, g.o.globSnap, g.r.globSnap, g.globBytes, g, fnO,
                fnR, -1, tagged("glob"));
     expectNorm(c, g.o.task.storage, g.r.task.storage,
@@ -1541,6 +1679,22 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g) {
                 if (has("AddDamagedVehicleParticles") ||
                     has("ExtinguishCarFire"))
                     put<float>(self, 0x634, 200.0f); // health < 250
+                // Ctor: m_pMat must be null so
+                // AllocateStaticMatrix takes a store link
+                // (matBuf is not a CMatrixLink; MoveToList2
+                // derefs its prev/next). Dtor/DeleteRwObject:
+                // null mat+rw so no fixture link/clump is
+                // freed/destroyed (empty-state lane, honest
+                // scope: live clump destroy not proven).
+                if ((e.flags & 2) || has("D1Ev") || has("D2Ev") ||
+                    has("DeleteRwObject")) {
+                    put<void*>(self, 0x18, nullptr);
+                    put<void*>(self, 0x20, nullptr);
+                }
+                if (has("CustomCarPlate")) {
+                    put<void*>(s.entBuf, 0x50, s.clumpBuf + 0x100);
+                    std::memcpy(s.entBuf + 0x58, "TEST", 5);
+                }
             }
             void* xa[12] = {};
             float sa[12] = {};
@@ -1573,7 +1727,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g) {
                 case 'm': xa[xi++] = s.matBuf; break;
                 case 'k': xa[xi++] = s.clumpBuf; break;
                 case 'f': xa[xi++] = s.auxBuf + 0x800; break;
-                case 'v': xa[xi++] = s.auxBuf + 0x3400; break;
+                case 'v': xa[xi++] = s.auxBuf + 0x3600; break;
                 case 'o': xa[xi++] = s.veh.slot(2); break;
                 case 'Z': xa[xi++] = reinterpret_cast<void*>(
                               static_cast<uintptr_t>(0xC68));
