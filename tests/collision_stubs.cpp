@@ -11716,3 +11716,5 @@ extern "C" __attribute__((weak)) void* stub_restore_bt_miscfree7_1(void*,void*,v
 // pulled transitively (Wave BT); defining TU not yet reversed.
 extern "C" __attribute__((weak)) char stub_bt_rx_exec_ctx_global[256]
     asm("_rxExecCtxGlobal") = {};
+
+// Weak externals for stub_wbu_nosourcefree_ batch (not yet reversed).
