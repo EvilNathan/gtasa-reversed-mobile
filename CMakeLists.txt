@@ -13,6 +13,18 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Renderer/ImplSkinning.cpp
+    source/game/Renderer/ImplShader.cpp
+    source/game/Renderer/EmuDebug.cpp
+    source/game/Renderer/BaNativeTexGl.cpp
+    source/game/Renderer/BaConvGl.cpp
+    source/game/Renderer/DataBlockCb.cpp
+    source/game/Renderer/CpuExt.cpp
+    source/game/Core/PadFree.cpp
+    source/game/Core/GameStateFree.cpp
+    source/game/Renderer/ClumpLoadFree.cpp
+    source/game/Renderer/RwImRaster.cpp
+    source/game/Renderer/RwBinCamera.cpp
     source/game/Renderer/RQES2StateFree.cpp
     source/game/Renderer/RQES2MiscFree.cpp
     source/game/Animation/UvAnimParam.cpp
@@ -1179,6 +1191,42 @@ else()
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_impl_skinning tests/test_impl_skinning.cpp)
+    target_link_libraries(test_impl_skinning PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_impl_skinning COMMAND test_impl_skinning)
+    add_executable(test_impl_shader tests/test_impl_shader.cpp)
+    target_link_libraries(test_impl_shader PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_impl_shader COMMAND test_impl_shader)
+    add_executable(test_emu_debug tests/test_emu_debug.cpp)
+    target_link_libraries(test_emu_debug PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_emu_debug COMMAND test_emu_debug)
+    add_executable(test_ba_native_tex_gl tests/test_ba_native_tex_gl.cpp)
+    target_link_libraries(test_ba_native_tex_gl PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ba_native_tex_gl COMMAND test_ba_native_tex_gl)
+    add_executable(test_ba_conv_gl tests/test_ba_conv_gl.cpp)
+    target_link_libraries(test_ba_conv_gl PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ba_conv_gl COMMAND test_ba_conv_gl)
+    add_executable(test_data_block_cb tests/test_data_block_cb.cpp)
+    target_link_libraries(test_data_block_cb PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_data_block_cb COMMAND test_data_block_cb)
+    add_executable(test_cpu_ext tests/test_cpu_ext.cpp)
+    target_link_libraries(test_cpu_ext PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_cpu_ext COMMAND test_cpu_ext)
+    add_executable(test_pad_free tests/test_pad_free.cpp)
+    target_link_libraries(test_pad_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_pad_free COMMAND test_pad_free)
+    add_executable(test_game_state_free tests/test_game_state_free.cpp)
+    target_link_libraries(test_game_state_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_game_state_free COMMAND test_game_state_free)
+    add_executable(test_clump_load_free tests/test_clump_load_free.cpp)
+    target_link_libraries(test_clump_load_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_clump_load_free COMMAND test_clump_load_free)
+    add_executable(test_rw_im_raster tests/test_rw_im_raster.cpp)
+    target_link_libraries(test_rw_im_raster PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_im_raster COMMAND test_rw_im_raster)
+    add_executable(test_rw_bin_camera tests/test_rw_bin_camera.cpp)
+    target_link_libraries(test_rw_bin_camera PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_bin_camera COMMAND test_rw_bin_camera)
     add_executable(test_rq_es2_state_free tests/test_rq_es2_state_free.cpp)
     target_link_libraries(test_rq_es2_state_free PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_rq_es2_state_free COMMAND test_rq_es2_state_free)
