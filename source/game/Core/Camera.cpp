@@ -2655,7 +2655,10 @@ void CCamera::Init() {
     m_bHeadBob = false;
     // Cams[0] zoom defaults (raw offsets TERAMATI).
     Cams[0].m_fTargetZoomGroundOne = -0.55f;   // 0x22C
-    Cams[0].m_fTargetZoomGroundTwo = 0.75f;    // 0x230
+    // r10 A/B: byte 0x232 orig 0xc0 vs rev 0x40 -- INFERENSI
+    // kuat nilai orig 1.5f (0x3FC00000), bukan 0.75f
+    // (0x3F400000); dua byte rendah sama-sama nol.
+    Cams[0].m_fTargetZoomGroundTwo = 1.5f;     // 0x230
     Cams[0].m_fTargetZoomGroundThree = 3.6f;   // 0x234
     Cams[0].m_fTargetZoomOneZExtra = 0.0f;     // 0x238
     Cams[0].m_fTargetZoomTwoZExtra = 0.0f;     // 0x23C

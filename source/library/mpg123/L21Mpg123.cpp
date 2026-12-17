@@ -559,7 +559,14 @@ int get_next_frame(Mpg123Handle *mh) {
             return MPG123_DONE;
         }
         ++mh->playnum;
-        decoder_change = mh->header_change <= 1 ? decoder_change + 1 : 0;
+        // TERAMATI disasm 0x2ddc24: cmp header_change,#1;
+        // csinc decoder_change, decoder_change, wzr, le --
+        // header_change>1 (frame pertama/resync) menghasilkan
+        // 0+1=1, bukan 0. Nilai 0 di sini membuat
+        // decode_update tak pernah jalan pada frame pertama:
+        // synth/hybrid_in tetap null dan decode crash
+        // (r10 lib2 mpg123_diag_rev_full/read).
+        decoder_change = mh->header_change <= 1 ? decoder_change + 1 : 1;
         if (mh->num >= mh->firstframe && mh->p.doublespeed != 0 &&
             mh->playnum % mh->p.doublespeed == 0) {
             // Lewati frame ini (doublespeed), kecuali masuk rentang ignore.

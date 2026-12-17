@@ -812,22 +812,6 @@ DT_TEST(ped3, ped3_intelligence_groups_6,
     runTable(c, kTable);
 }
 
-DT_TEST(ped3, ped3_attractors_octtree_1_1,
-        "_ZN12CCivilianPedD1Ev") {
-    static const Entry kTable[] = {
-        {"_ZN12CCivilianPedD1Ev", 'V', "", 4, 0x988}, // CCivilianPed::~CCivilianPed(),
-    };
-    runTable(c, kTable);
-}
-
-DT_TEST(ped3, ped3_attractors_octtree_1_2,
-        "_ZN12CCivilianPedD2Ev") {
-    static const Entry kTable[] = {
-        {"_ZN12CCivilianPedD2Ev", 'V', "", 4, 0x988}, // CCivilianPed::~CCivilianPed(),
-    };
-    runTable(c, kTable);
-}
-
 DT_TEST(ped3, ped3_attractors_octtree_1_3,
         "_ZN8COctTreeC1Ev") {
     static const Entry kTable[] = {
@@ -1478,38 +1462,6 @@ DT_TEST(vehicle2, vehicle2_subclasses_b_3_2,
         "_ZN6CTrain19FindSideStationIsOnEv") {
     static const Entry kTable[] = {
         {"_ZN6CTrain19FindSideStationIsOnEv", '1', "", 16, 0x8B8}, // CTrain::FindSideStationIsOn(),
-    };
-    runTable(c, kTable);
-}
-
-DT_TEST(vehicle2, vehicle2_subclasses_b_3_3,
-        "_ZN13CMonsterTruckD1Ev") {
-    static const Entry kTable[] = {
-        {"_ZN13CMonsterTruckD1Ev", 'V', "", 4, 0xBE0}, // CMonsterTruck::~CMonsterTruck(),
-    };
-    runTable(c, kTable);
-}
-
-DT_TEST(vehicle2, vehicle2_subclasses_b_3_4,
-        "_ZN13CMonsterTruckD2Ev") {
-    static const Entry kTable[] = {
-        {"_ZN13CMonsterTruckD2Ev", 'V', "", 4, 0xBE0}, // CMonsterTruck::~CMonsterTruck(),
-    };
-    runTable(c, kTable);
-}
-
-DT_TEST(vehicle2, vehicle2_subclasses_b_3_5,
-        "_ZN8CTrailerD1Ev") {
-    static const Entry kTable[] = {
-        {"_ZN8CTrailerD1Ev", 'V', "", 4, 0xC38}, // CTrailer::~CTrailer(),
-    };
-    runTable(c, kTable);
-}
-
-DT_TEST(vehicle2, vehicle2_subclasses_b_3_6,
-        "_ZN8CTrailerD2Ev") {
-    static const Entry kTable[] = {
-        {"_ZN8CTrailerD2Ev", 'V', "", 4, 0xC38}, // CTrailer::~CTrailer(),
     };
     runTable(c, kTable);
 }
@@ -2304,42 +2256,18 @@ DT_TEST(audio2, audio2_decoders_threads,
     runTable(c, kTable);
 }
 
-// Diagnostik r9 (tanpa simbol): CCivilianPed/CMonsterTruck/
-// CTrailer D1/D2 crash, CDummyPed lolos; sisi + titik crash
-// rantai dtor CPed/CAutomobile belum diketahui.
-DT_TEST(ped3, ped3_diag_civilian_dtor_orig) {
-    static const Entry kTable[] = {
-        {"_ZN12CCivilianPedD1Ev", 'V', "", 4, 0x988},
-    };
-    runEntry(c, kTable[0], 0);
-}
-DT_TEST(ped3, ped3_diag_civilian_dtor_rev) {
-    static const Entry kTable[] = {
-        {"_ZN12CCivilianPedD1Ev", 'V', "", 4, 0x988},
-    };
-    runEntry(c, kTable[0], 1);
-}
-DT_TEST(vehicle2, vehicle2_diag_monster_dtor_orig) {
-    static const Entry kTable[] = {
-        {"_ZN13CMonsterTruckD1Ev", 'V', "", 4, 0xBE0},
-    };
-    runEntry(c, kTable[0], 0);
-}
-DT_TEST(vehicle2, vehicle2_diag_monster_dtor_rev) {
-    static const Entry kTable[] = {
-        {"_ZN13CMonsterTruckD1Ev", 'V', "", 4, 0xBE0},
-    };
-    runEntry(c, kTable[0], 1);
-}
-DT_TEST(vehicle2, vehicle2_diag_trailer_dtor_orig) {
-    static const Entry kTable[] = {
-        {"_ZN8CTrailerD1Ev", 'V', "", 4, 0xC38},
-    };
-    runEntry(c, kTable[0], 0);
-}
-DT_TEST(vehicle2, vehicle2_diag_trailer_dtor_rev) {
-    static const Entry kTable[] = {
-        {"_ZN8CTrailerD1Ev", 'V', "", 4, 0xC38},
-    };
-    runEntry(c, kTable[0], 1);
-}
+// r10 triage -- UNLIST JUJUR dtor CCivilianPed/CMonsterTruck/
+// CTrailer D1/D2 (6 simbol, tetap "reversed", BUKAN verified):
+// diag r10 TERAMATI crash signal 11 di KEDUA sisi (orig+rev,
+// isolasi runEntry benar) pada objek zero-seed, sesudah seed
+// dalam r7/r8 (pool palsu, vptr kelas, fake model-info/col,
+// clump kosong, health, entity type). Rantai dtor CPed/
+// CAutomobile->CVehicle->CPhysical menyentuh live state yang
+// tidak dapat dibuat jujur di harness: CWorld::Remove sector
+// lists, ClearWeapons/GetWeaponInfo, audio Terminate +
+// AESound dtors, UpdatePedCount/UpdateCarCount, radar blip,
+// CRopes, DeleteRwObject/upgrades. Seed lebih dalam hanya
+// memindahkan crash ke global berikutnya / memalsukan separuh
+// game. Case terdaftar + diag dihapus; seed dtor di runEntry
+// dipertahankan untuk CDummyPed (lolos). Jangan daftarkan
+// lagi tanpa live ped/vehicle state nyata.

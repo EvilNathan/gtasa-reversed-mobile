@@ -314,33 +314,32 @@ const char* findDataMatch(const char* data, const char* needle) {
     return m;
 }
 const char* findDataString(const char* data, const char* needle, int length) {
-    std::size_t nlen = std::strlen(needle);
+    // TERAMATI disasm 0x331cb8 persis:
+    // - (int)strlen(needle) > length: null.
+    // - strstr dari search; null -> null. Match boleh jauh di
+    //   luar length (NVIDIA len=6 hit).
+    // - match diterima bila (m==data atau separator sebelum)
+    //   DAN separator sesudah.
+    // - match ditolak: lanjut dari m+nlen hanya bila
+    //   (int)(m+nlen-data)+nlen <= length; bila tidak, match
+    //   yang ditolak itu TETAP dikembalikan (x0=m di jalur
+    //   ret 0x331dd0). Ini menjelaskan r10 bounds: "abc"
+    //   len=4 (after='X', 3+3>4) dan "xyz" len=14 orig hit,
+    //   serta GL_ len=3/6/64 hit tapi len=1000 null
+    //   (lanjut -> strstr berikutnya null).
+    int nlen = (int)std::strlen(needle);
     if (nlen == 0) return nullptr; // needle kosong: search tak maju (loop)
-    // A/B r7-r9 (corpus vendor/NVIDIA/Tegra/core/GL_):
-    // - nlen > length: orig null (vendor len=3), walau match
-    //   di offset 0.
-    // - match boleh jauh di luar length (NVIDIA/Tegra/core
-    //   len=6 orig hit): length hanya membatasi awal
-    //   pencarian, bukan posisi match.
-    // - separator sesudah match hanya dicek bila after masih
-    //   di dalam length: GL_ (after='O') orig hit untuk
-    //   len=3/6/64, null untuk len=1000. Total pola ini
-    //   persis 7 fail r9 (4 valid len=3 + 3 GL_).
+    if (nlen > length) return nullptr;
     const char* search = data;
-    while (search + nlen <= data + length) {
+    for (;;) {
         const char* m = std::strstr(search, needle);
         if (!m) return nullptr;
         bool prevOk = (m == data) || charIsSeparator(m[-1]);
         const char* after = m + nlen;
-        // TERAMATI disasm 0x331cb8 (triase r6): wajib separator
-        // SEBELUM dan SESUDAH match ("version 3" orig null
-        // karena sesudahnya '.', bukan separator).
-        if (prevOk &&
-            (after >= data + length || charIsSeparator(*after)))
-            return m;
+        if (prevOk && charIsSeparator(*after)) return m;
+        if ((int)(after - data) + nlen > length) return m;
         search = after;
     }
-    return nullptr;
 }
 namespace {
 std::size_t lineLength(const char* s) { // sampai \0/\n/\r (mask 0x2401 TERAMATI)

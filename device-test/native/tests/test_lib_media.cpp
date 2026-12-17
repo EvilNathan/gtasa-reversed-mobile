@@ -13,13 +13,11 @@
 //
 // Layout notes (TERAMATI from the reversed headers):
 //  - mpg123_string { char* p; size_t size; size_t fill; } (0x18).
-//  - mpg123_handle: original layout 0xb820 (L21 offsets), reversed
-//    L25 layout 0xb390 with different field offsets. The header case
-//    therefore writes logical fields at BOTH offset sets in both
-//    buffers and compares each side at its own offsets; a whole-buffer
-//    memcmp would compare two different struct layouts, not behaviour.
-//    p.flags (MPG123_QUIET=0x20) is set at both offsets to keep the
-//    invalid-header path silent. do_layer (a function pointer into
+//  - mpg123_handle: layout 0xb820 byte-identical di kedua sisi
+//    (L25 diperbaiki r9; offset rev lama 0x9178 dst basi dan
+//    membuat stereo orig=2 rev=0 di r10). Field dibandingkan
+//    pada offset yang sama; p.flags (MPG123_QUIET=0x20) di
+//    +0xb580 agar jalur header invalid diam. do_layer (a function pointer into
 //    each side's own code) is intentionally not compared.
 //  - ALeffect 0xe0, ALCcontext LastError at +0x60 (fake zeroed
 //    context; SetError CASes that word, reset before every op).
@@ -201,7 +199,7 @@ DT_TEST(library, mpg123_tables,
     c.check(true, "check_decoders ran");
 
     expectStr(c, oCur(nullptr), rCur(nullptr), "current_decoder null");
-    // cpu_opts.type: orig +0x93d8, rev +0x9150 (write both, both sides).
+    // cpu_opts.type +0x93d8 kedua sisi (0x9150 = offset rev basi, ditulis juga tak berbahaya).
     static unsigned char bufO[0xc000], bufR[0xc000];
     for (int t = 0; t <= 15; ++t) {
         std::memset(bufO, 0, sizeof bufO);
@@ -237,37 +235,37 @@ DT_TEST(library, mpg123_header_parse,
         size_t origOff, revOff;
         const char* name;
     };
-    // orig: L21Mpg123.h offsets; rev: L25MpgParse.h struct offsets.
+    // Offset DWARF yang sama di kedua sisi (layout rev kini
+    // byte-identical, L25MpgParse.h static_assert).
     const HField fields[] = {
-        {0x9410, 0x9178, "stereo"},   {0x9424, 0x9184, "lsf"},
-        {0x9428, 0x9188, "mpeg25"},   {0x9434, 0x9194, "lay"},
-        {0x9440, 0x91a0, "error_protection"},
-        {0x9444, 0x91a4, "bitrate_index"},
-        {0x9448, 0x91a8, "sampling_frequency"},
-        {0x944c, 0x91ac, "padding"},  {0x9450, 0x91b0, "extension"},
-        {0x9454, 0x91b4, "mode"},     {0x9458, 0x91b8, "mode_ext"},
-        {0x945c, 0x91bc, "copyright"}, {0x9460, 0x91c0, "original"},
-        {0x9464, 0x91c4, "emphasis"}, {0x9468, 0x91c8, "framesize"},
-        {0x951c, 0x9254, "ssize"},    {0x94a0, 0x91f0, "freeformat"},
+        {0x9410, 0x9410, "stereo"},   {0x9424, 0x9424, "lsf"},
+        {0x9428, 0x9428, "mpeg25"},   {0x9434, 0x9434, "lay"},
+        {0x9440, 0x9440, "error_protection"},
+        {0x9444, 0x9444, "bitrate_index"},
+        {0x9448, 0x9448, "sampling_frequency"},
+        {0x944c, 0x944c, "padding"},  {0x9450, 0x9450, "extension"},
+        {0x9454, 0x9454, "mode"},     {0x9458, 0x9458, "mode_ext"},
+        {0x945c, 0x945c, "copyright"}, {0x9460, 0x9460, "original"},
+        {0x9464, 0x9464, "emphasis"}, {0x9468, 0x9468, "framesize"},
+        {0x951c, 0x951c, "ssize"},    {0x94a0, 0x94a0, "freeformat"},
     };
     static unsigned char bufO[0xc000], bufR[0xc000];
     auto setup = [&]() {
         std::memset(bufO, 0, sizeof bufO);
         std::memset(bufR, 0, sizeof bufR);
-        // p.flags |= MPG123_QUIET at orig +0xb580 / rev +0xb1e0.
+        // p.flags |= MPG123_QUIET di +0xb580 kedua sisi.
         for (unsigned char* b : {bufO, bufR}) {
             int64_t quiet = 0x20;
             std::memcpy(b + 0xb580, &quiet, 8);
-            std::memcpy(b + 0xb1e0, &quiet, 8);
         }
     };
     auto cmpFields = [&](const char* what) {
         for (const HField& f : fields)
             c.expectEq(readI32(bufO, f.origOff), readI32(bufR, f.revOff),
                        f.name);
-        int64_t oOld, rOld; // oldhead: orig +0xb440, rev +0xb178
+        int64_t oOld, rOld; // oldhead +0xb440 kedua sisi
         std::memcpy(&oOld, bufO + 0xb440, 8);
-        std::memcpy(&rOld, bufR + 0xb178, 8);
+        std::memcpy(&rOld, bufR + 0xb440, 8);
         c.expectEq(oOld, rOld, what);
     };
     auto oneHeader = [&](uint32_t head, const char* what) {

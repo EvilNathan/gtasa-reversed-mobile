@@ -421,6 +421,10 @@ void presetObj(unsigned char* obj, int size, int preset, int attribs,
 namespace {
 // onlySide>=0: diagnostik satu sisi (tanpa simbol
 // terdaftar), lewati compare; crash mengidentifikasi sisi.
+// r10 triage: loop sisi WAJIB melewati sisi lain -- versi
+// lama tetap menjalankan orig+rev lalu hanya melewati
+// compare, jadi 6 fx_diag_* r10 crash tanpa membuktikan
+// sisi mana pun (TERAMATI dari kode).
 void runMeth(dt::Ctx& c, const MethSym& s, int onlySide = -1) {
     void* oFn = c.origFn(s.sym);
     void* rFn = c.revFn(s.sym);
@@ -430,6 +434,7 @@ void runMeth(dt::Ctx& c, const MethSym& s, int onlySide = -1) {
         Buf objs[2];
         unsigned char argSnap[2][0x400];
         for (int side = 0; side < 2; ++side) {
+            if (onlySide >= 0 && side != onlySide) continue;
             g_glob.seed();
             alignas(16) unsigned char bpBuf[0x100];
             uint16_t times[3]; float keyStore[27]; float* keyPtrs[9];
@@ -2372,10 +2377,22 @@ DT_TEST(fx_wave5, fx_w5_meth_17,
     g_glob.restore();
 }
 
-// Diagnostik r9 (tanpa simbol): Fx_c::Exit + FxManager::Exit
-// crash bersama, CreateInstance + AttachToBone crash; sisi
-// belum diketahui. Fx_c::Exit tidak perlu diag terpisah
-// (jalurnya sama dengan FxManager::Exit).
+// Diagnostik r9/r10 (tanpa simbol): Fx_c::Exit +
+// FxManager::Exit, CreateInstance, AttachToBone crash;
+// sisi BELUM TERBUKTI karena diag r9/r10 menjalankan kedua
+// sisi (diperbaiki di runMeth r10). Fx_c::Exit kini diag
+// sendiri: jalurnya DrainEntityFxList + ExitStaticSystems
+// + FxManager::Exit, bukan identik manager saja.
+DT_TEST(fx_wave5, fx_diag_fx_exit_orig) {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[2], 0);
+    g_glob.restore();
+}
+DT_TEST(fx_wave5, fx_diag_fx_exit_rev) {
+    if (!g_glob.init(c)) return;
+    runMeth(c, kMeth[2], 1);
+    g_glob.restore();
+}
 DT_TEST(fx_wave5, fx_diag_manager_exit_orig) {
     if (!g_glob.init(c)) return;
     runMeth(c, kMeth[64], 0);

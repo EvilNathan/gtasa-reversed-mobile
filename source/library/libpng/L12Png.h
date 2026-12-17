@@ -547,7 +547,10 @@ void png_data_freer(png_struct_def* png_ptr, png_info_def* info_ptr,
 void* png_get_io_ptr(png_struct_def* png_ptr);                    // 0x28C0CC
 void png_init_io(png_struct_def* png_ptr, void* fp);              // 0x28C0D8
 void png_save_int_32(uint8* buf, int32 i);                        // 0x28C0E4
-int32 png_convert_to_rfc1123_buffer(png_struct_def* png_ptr, char* buffer,
+// TERAMATI disasm 0x28C0E8: hanya dua argumen (buffer, ptime);
+// tidak ada png_ptr. Wrapper 0x28C314 memanggilnya dengan
+// x0=png_ptr+0x3C4 (time_buffer), x1=ptime apa adanya.
+int32 png_convert_to_rfc1123_buffer(char* buffer,
                                     const png_time* ptime);       // 0x28C0E8
 const char* png_convert_to_rfc1123(png_struct_def* png_ptr,
                                    const png_time* ptime);        // 0x28C314

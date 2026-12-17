@@ -764,29 +764,58 @@ void run_pad_getters(dt::Ctx& c, int part) {
     // virtual) -- A/B tidak terisolasi. Nolkan kedua sisi:
     // domain no-touch/no-gamepad yang memang dipilih header
     // file ini (GetInputType=0, IsTouched=false deterministik).
+    // r10: state eksternal di-reseed tiap iterasi -- getter
+    // dapat memutasi settings/widgets/HID satu sisi dan
+    // mutasi itu terbawa ke iterasi/panggilan berikut
+    // (steering -128 vs +128, car-gun 1 vs 0 belum
+    // root-caused; isolasi dulu, diag deterministik di
+    // pad_diag_steering_cargun).
+    G extSettings, extWidgets, extHidInst, extHidIdx, extHidDead,
+        extPlayers, extCamera, extPause1, extPause2, extTime;
     {
-        G g;
         std::string hold;
-        if (gpairOpt(c, "_ZN14MobileSettings8settingsE", 0x5C8, g))
-            gsync(g);
-        if (gpairOpt(c, "_ZN15CTouchInterface10m_pWidgetsE", 0x5F0, g))
-            gzero(g);
-        if (gpairOpt(c, "_ZN4CHID11m_pInstanceE", 0x20, g)) gzero(g);
-        if (gpairOpt(c, "_ZN4CHID20currentInstanceIndexE", 4, g))
-            gzero(g);
-        if (gpairOpt(c, "_ZN4CHID13m_nDeadFramesE", 4, g)) gzero(g);
-        if (gpairStat(c, "CWorld", "Players", 0x3B0, g, hold))
-            gsync(g);
-        if (gpairOpt(c, "TheCamera", 0xDB0, g)) gsync(g);
-        if (gpairOpt(c, "_ZN6CTimer11m_UserPauseE", 1, g)) gsync(g);
-        if (gpairOpt(c, "_ZN6CTimer11m_CodePauseE", 1, g)) gsync(g);
-        if (gpairOpt(c, "_ZN6CTimer22m_snTimeInMillisecondsE", 4, g))
-            gsync(g);
+        gpairOpt(c, "_ZN14MobileSettings8settingsE", 0x5C8,
+                 extSettings);
+        gpairOpt(c, "_ZN15CTouchInterface10m_pWidgetsE", 0x5F0,
+                 extWidgets);
+        gpairOpt(c, "_ZN4CHID11m_pInstanceE", 0x20, extHidInst);
+        gpairOpt(c, "_ZN4CHID20currentInstanceIndexE", 4,
+                 extHidIdx);
+        gpairOpt(c, "_ZN4CHID13m_nDeadFramesE", 4, extHidDead);
+        gpairStat(c, "CWorld", "Players", 0x3B0, extPlayers, hold);
+        gpairOpt(c, "TheCamera", 0xDB0, extCamera);
+        gpairOpt(c, "_ZN6CTimer11m_UserPauseE", 1, extPause1);
+        gpairOpt(c, "_ZN6CTimer11m_CodePauseE", 1, extPause2);
+        gpairOpt(c, "_ZN6CTimer22m_snTimeInMillisecondsE", 4,
+                 extTime);
     }
+    // Snapshot awal sisi orig; reseed memulihkan KEDUA sisi
+    // ke snapshot (gsync berulang akan menyebarkan mutasi
+    // orig ke rev dan menyembunyikan drift).
+    struct ExtSnap { G* g; std::vector<uint8_t> bytes; };
+    ExtSnap extSnaps[] = {{&extSettings, {}}, {&extPlayers, {}},
+                          {&extCamera, {}},   {&extPause1, {}},
+                          {&extPause2, {}},   {&extTime, {}}};
+    for (auto& s : extSnaps)
+        if (s.g->ok())
+            s.bytes.assign(s.g->o, s.g->o + s.g->n);
+    auto reseedExternal = [&]() {
+        for (auto& s : extSnaps)
+            if (s.g->ok() && !s.bytes.empty()) {
+                std::memcpy(s.g->o, s.bytes.data(), s.g->n);
+                std::memcpy(s.g->r, s.bytes.data(), s.g->n);
+            }
+        if (extWidgets.ok()) gzero(extWidgets);
+        if (extHidInst.ok()) gzero(extHidInst);
+        if (extHidIdx.ok()) gzero(extHidIdx);
+        if (extHidDead.ok()) gzero(extHidDead);
+    };
+    reseedExternal();
 
     alignas(16) static uint8_t padO[0x158], padR[0x158];
     // r8 sub-cases: fewer iters, same pattern cycles covered.
     for (int iter = 0; iter < (part >= 100 ? 60 : 240); ++iter) {
+        reseedExternal();
         // random controller states, controlled flags/floats
         fillRand(c, padO, sizeof padO);
         // stick/button fields: keep in plausible int16 range already
@@ -819,6 +848,20 @@ void run_pad_getters(dt::Ctx& c, int part) {
             std::memcpy(pads.r, padO, 0x158);
         }
         bool jetpack = get<uint8_t>(padO, 0x145) != 0;
+        // Snapshot iterasi untuk panggilan tambahan di bawah
+        // (row loop sudah snapshot/restore per row, tetapi
+        // Pads[0] global dan panggilan arg-loop tidak).
+        alignas(16) uint8_t iterSnap[0x158];
+        std::memcpy(iterSnap, padO, sizeof iterSnap);
+        auto restorePad = [&]() {
+            std::memcpy(padO, iterSnap, sizeof iterSnap);
+            std::memcpy(padR, iterSnap, sizeof iterSnap);
+            if (pads.ok()) {
+                std::memcpy(pads.o, iterSnap, 0x158);
+                std::memcpy(pads.r, iterSnap, 0x158);
+            }
+            reseedExternal();
+        };
         for (auto& row : rows) {
             // Return widths differ (Pad.h): only GetSteeringMode is
             // int32; GetMeleeAttack/MeleeAttackJustDown int8; the
@@ -833,6 +876,7 @@ void run_pad_getters(dt::Ctx& c, int part) {
             alignas(16) uint8_t snapO[0x158], snapR[0x158];
             std::memcpy(snapO, padO, sizeof snapO);
             std::memcpy(snapR, padR, sizeof snapR);
+            restorePad(); // Pads[0] + state eksternal juga
             int32_t a = fo(padO);
             int32_t b = fr(padR);
             const char* s = row.sym;
@@ -858,6 +902,7 @@ void run_pad_getters(dt::Ctx& c, int part) {
         }
         for (bool arg : {false, true}) {
             if (arg && !jetpack) continue; // ped deref path, see header
+            restorePad();
             c.expectEq(oLookL(padO, arg), rLookL(padR, arg), "GetLookLeft");
             c.expectEq(oLookR(padO, arg), rLookR(padR, arg), "GetLookRight");
             c.expectEq(oHorn(padO, arg), rHorn(padR, arg), "GetHorn");
@@ -865,6 +910,7 @@ void run_pad_getters(dt::Ctx& c, int part) {
             c.expectEq(oGJF(padO, arg), rGJF(padR, arg), "GroupFwdJD");
             c.expectEq(oGJB(padO, arg), rGJB(padR, arg), "GroupBackJD");
             for (bool arg2 : {false, true}) {
+                restorePad();
                 c.expectEq(oGunLR(padO, arg, arg2), rGunLR(padR, arg, arg2),
                            "GetCarGunLeftRight");
                 c.expectEq(oGF(padO, arg, arg2), rGF(padR, arg, arg2),
@@ -910,7 +956,110 @@ void run_pad_getters(dt::Ctx& c, int part) {
         c.expectMem(padO, padR, sizeof padO, "pad getters state");
     }
 }
+
+// Diagnostik r10 (tanpa simbol): sweep deterministik
+// steering/car-gun, label membawa nilai input supaya
+// firstFail berikutnya menamai kombinasi persis (mode
+// setting 0x88, accelX, LeftStickX / rhythm/disable/a/b).
+void run_pad_diag(dt::Ctx& c) {
+    using I16Fn = int16_t (*)(void*);
+    using I16BB = int16_t (*)(void*, bool, bool);
+    I16Fn oSteer, rSteer;
+    I16BB oGun, rGun;
+    if (!c.pair("_ZN4CPad20GetSteeringLeftRightEv", oSteer, rSteer))
+        return;
+    if (!c.pair("_ZN4CPad18GetCarGunLeftRightEbb", oGun, rGun))
+        return;
+    G settings, widgets, hidInst, hidIdx, hidDead, players,
+        camera, pads;
+    std::string hold;
+    gpairOpt(c, "_ZN14MobileSettings8settingsE", 0x5C8, settings);
+    gpairOpt(c, "_ZN15CTouchInterface10m_pWidgetsE", 0x5F0,
+             widgets);
+    gpairOpt(c, "_ZN4CHID11m_pInstanceE", 0x20, hidInst);
+    gpairOpt(c, "_ZN4CHID20currentInstanceIndexE", 4, hidIdx);
+    gpairOpt(c, "_ZN4CHID13m_nDeadFramesE", 4, hidDead);
+    gpairStat(c, "CWorld", "Players", 0x3B0, players, hold);
+    gpairOpt(c, "TheCamera", 0xDB0, camera);
+    gpairNames(c, "Pads", "Pads", 2 * 0x158, pads);
+    std::vector<uint8_t> setSnap, playSnap, camSnap;
+    if (settings.ok())
+        setSnap.assign(settings.o, settings.o + settings.n);
+    if (players.ok())
+        playSnap.assign(players.o, players.o + players.n);
+    if (camera.ok())
+        camSnap.assign(camera.o, camera.o + camera.n);
+    auto reseed = [&](int mode) {
+        if (settings.ok() && !setSnap.empty()) {
+            std::memcpy(settings.o, setSnap.data(), settings.n);
+            std::memcpy(settings.r, setSnap.data(), settings.n);
+            put<int32_t>(settings.o, 0x88, mode);
+            put<int32_t>(settings.r, 0x88, mode);
+        }
+        if (players.ok() && !playSnap.empty()) {
+            std::memcpy(players.o, playSnap.data(), players.n);
+            std::memcpy(players.r, playSnap.data(), players.n);
+        }
+        if (camera.ok() && !camSnap.empty()) {
+            std::memcpy(camera.o, camSnap.data(), camera.n);
+            std::memcpy(camera.r, camSnap.data(), camera.n);
+        }
+        if (widgets.ok()) gzero(widgets);
+        if (hidInst.ok()) gzero(hidInst);
+        if (hidIdx.ok()) gzero(hidIdx);
+        if (hidDead.ok()) gzero(hidDead);
+    };
+    alignas(16) static uint8_t padO[0x158], padR[0x158];
+    char label[128];
+    for (int mode : {0, 1, 2})
+        for (float accel : {-2.f, -1.f, -0.5f, 0.f, 0.5f, 1.f,
+                            2.f})
+            for (int16_t stick : {(int16_t)0, (int16_t)100,
+                                  (int16_t)-100}) {
+                reseed(mode);
+                std::memset(padO, 0, sizeof padO);
+                put<int16_t>(padO, 0x00, stick); // LeftStickX
+                put<float>(padO, 0x14C, accel);  // m_fAccelX
+                std::memcpy(padR, padO, sizeof padO);
+                if (pads.ok()) {
+                    std::memcpy(pads.o, padO, 0x158);
+                    std::memcpy(pads.r, padO, 0x158);
+                }
+                std::snprintf(label, sizeof label,
+                              "steer diag mode=%d accel=%.2f "
+                              "stick=%d",
+                              mode, (double)accel, (int)stick);
+                c.expectEq((int)oSteer(padO), (int)rSteer(padR),
+                           label);
+            }
+    for (int rhythm : {0, 1})
+        for (int disable : {0, 1})
+            for (bool a : {false, true})
+                for (bool b : {false, true}) {
+                    reseed(1);
+                    std::memset(padO, 0, sizeof padO);
+                    put<int16_t>(padO, 0x04, 37); // RightStickX
+                    put<uint16_t>(padO, 0x110,
+                                  (uint16_t)disable);
+                    padO[0x118] = (uint8_t)rhythm; // bRhythm
+                    std::memcpy(padR, padO, sizeof padO);
+                    if (pads.ok()) {
+                        std::memcpy(pads.o, padO, 0x158);
+                        std::memcpy(pads.r, padO, 0x158);
+                    }
+                    std::snprintf(label, sizeof label,
+                                  "cargun diag rhythm=%d "
+                                  "disable=%d a=%d b=%d",
+                                  rhythm, disable, (int)a,
+                                  (int)b);
+                    c.expectEq((int)oGun(padO, a, b),
+                               (int)rGun(padR, a, b), label);
+                }
+}
 } // namespace
+DT_TEST(platform, pad_diag_steering_cargun) {
+    run_pad_diag(c);
+}
 DT_TEST(platform, pad_getters_1,
         "_ZN4CPad17IsFlyingRCVehicleEv", "_ZN4CPad15GetSteeringModeEv", "_ZN4CPad20GetSteeringLeftRightEv", "_ZN4CPad17GetSteeringUpDownEv", "_ZN4CPad15GetCarGunUpDownEbP11CAutomobilefb", "_ZN4CPad18GetCarGunLeftRightEbb", "_ZN4CPad15GetLeftAnalogueEP9CVector2D", "_ZN4CPad16GetRightAnalogueEP9CVector2D", "_ZN4CPad19GetPedWalkLeftRightEv") {
     run_pad_getters(c, 0);
@@ -8374,7 +8523,8 @@ DT_TEST(platform, osw_pad_event_path_3,
 // convert/remove-object paths excluded.
 // ------------------------------------------------------------------
 namespace {
-void run_streaming_statics(dt::Ctx& c, int part) {
+// onlySide>=0: diagnostik Init satu sisi (tanpa simbol).
+void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
     static const char* const kPwSyms[] = {
         "_ZN10CStreaming14GetModelCDNameEi",
         "_ZN10CStreaming13IsInitialisedEv",
@@ -8841,8 +8991,14 @@ void run_streaming_statics(dt::Ctx& c, int part) {
         // files (LoadCdDirectory skips), no model infos in
         // the first 512 slots (rest is BSS null both sides),
         // fake empty TXD pool (5000 entries, flags -1).
+        // r10: Init hanya iter 0 -- inisialisasi global sekali
+        // jalan (alokasi CDirectory/CLink/buffer, timpa pointer
+        // global), bukan idempoten di harness; 12x panggilan
+        // pada state pattern bukan domain realistis dan crash
+        // bisa dari pengulangan. Sisi crash BELUM TERBUKTI:
+        // diag streaming_diag_init_orig/rev di bawah.
         if (pwIsActive("_ZN10CStreaming4InitEv", part, kPwSyms,
-                       42, 7)) {
+                       42, 7) && iter == 0) {
             seedAll(iter);
             gzero(files);
             // Init2 walks ms_modelInfoPtrs[0..20000): nolkan
@@ -8888,6 +9044,12 @@ void run_streaming_statics(dt::Ctx& c, int part) {
                 std::memset(txdPool[side], 0, sizeof txdPool[side]);
                 put<void*>(txdPool[side], 0x00, txdEntries[side]);
                 put<void*>(txdPool[side], 0x08, txdFlags[side]);
+                // Pool lengkap (CTxdPool TxdStore.h): m_nSize
+                // 0x10, m_nFirstFree 0x14, m_bOwnsAllocations
+                // 0x18=0 (buffer statis adapter). Nilai
+                // firstFree pool kosong BELUM TERBUKTI.
+                put<int32_t>(txdPool[side], 0x10, 5000);
+                put<int32_t>(txdPool[side], 0x14, -1);
             }
             if (void** slot = c.orig<void**>(
                     "_ZN9CTxdStore11ms_pTxdPoolE"))
@@ -8895,14 +9057,21 @@ void run_streaming_statics(dt::Ctx& c, int part) {
             if (void** slot = c.rev<void**>(
                     "_ZN9CTxdStore11ms_pTxdPoolE"))
                 *slot = txdPool[1];
-            std::fprintf(stderr, "streaming Init iter%d orig\n",
-                         iter);
-            std::fflush(stderr);
-            reinterpret_cast<VoidFn>(fo[kInit])();
-            std::fprintf(stderr, "streaming Init iter%d rev\n",
-                         iter);
-            std::fflush(stderr);
-            reinterpret_cast<VoidFn>(fr[kInit])();
+            if (onlySide != 1) {
+                std::fprintf(stderr, "streaming Init iter%d orig\n",
+                             iter);
+                std::fflush(stderr);
+                reinterpret_cast<VoidFn>(fo[kInit])();
+            }
+            if (onlySide != 0) {
+                std::fprintf(stderr, "streaming Init iter%d rev\n",
+                             iter);
+                std::fflush(stderr);
+                reinterpret_cast<VoidFn>(fr[kInit])();
+            }
+            if (onlySide >= 0) {
+                // diag: tanpa compare dua sisi
+            } else {
             cmpInfo("CStreaming::Init info");
             gcmp(c, isInitialised, "Init isInitialised");
             gcmp(c, channel, "Init channel");
@@ -8916,9 +9085,12 @@ void run_streaming_statics(dt::Ctx& c, int part) {
             // List sentinel pointers are per-side bases: not
             // compared (entries themselves are, via cmpInfo
             // for the first 1024).
-        } else {
+            }
+        } else if (!pwIsActive("_ZN10CStreaming4InitEv", part,
+                                kPwSyms, 42, 7)) {
             callBoth(kInit); // stub in other slices
         }
+        // Init slice iter>0: sengaja tidak dipanggil lagi.
         callBoth(kUpdateMemory);
         callBoth(kRemoveUnusedLoaded);
         callBoth(kRemoveNotVisible);
@@ -8995,6 +9167,13 @@ DT_TEST(world2, streaming_statics_7_e,
 DT_TEST(world2, streaming_statics_7_f,
         "_ZN10CStreaming4InitEv") {
     run_streaming_statics(c, 201);
+}
+// Diagnostik r10 (tanpa simbol): sisi crash Init.
+DT_TEST(world2, streaming_diag_init_orig) {
+    run_streaming_statics(c, 201, 0);
+}
+DT_TEST(world2, streaming_diag_init_rev) {
+    run_streaming_statics(c, 201, 1);
 }
 
 
@@ -11164,7 +11343,13 @@ void run_interior_tiles(dt::Ctx& c, int part) {
         // List_c ctors + halfwords at 0x414/0x418), reversed
         // zero-inits via RwV3d default member initializers.
         // Unwritten bytes are not observable behaviour.
-        // (r9 diff C1/C2 @1052 = 0x41C m_exitPos.)
+        // (r9 diff C1/C2 @1052 = 0x41C m_exitPos; r10 diff
+        // @1084 = 0x43C m_gotoPts[0].pos.x -- RwV3d NSDMI yang
+        // sama di m_gotoPts[16] 0x438+4 stride 0x10,
+        // m_exitPts[8] 0x538+4 stride 0x10, dan
+        // m_interiorInfos[16] pos/dir 0x5B8+4 stride 0x28
+        // 24 byte. Byte tile/link/type/beingUsed + pointer
+        // pNoCollisionEntity tetap dibandingkan.)
         auto bothCtor = [&](int idx, const char* what) {
             reinterpret_cast<ThisFn>(fo[idx])(a);
             reinterpret_cast<ThisFn>(fr[idx])(b);
@@ -11176,6 +11361,16 @@ void run_interior_tiles(dt::Ctx& c, int part) {
                                 0x428}) {
                 std::memset(a2 + lane, 0, 12);
                 std::memset(b2 + lane, 0, 12);
+            }
+            for (int i = 0; i < 16; ++i) {
+                std::memset(a2 + 0x438 + i * 0x10 + 4, 0, 12);
+                std::memset(b2 + 0x438 + i * 0x10 + 4, 0, 12);
+                std::memset(a2 + 0x5B8 + i * 0x28 + 4, 0, 24);
+                std::memset(b2 + 0x5B8 + i * 0x28 + 4, 0, 24);
+            }
+            for (int i = 0; i < 8; ++i) {
+                std::memset(a2 + 0x538 + i * 0x10 + 4, 0, 12);
+                std::memset(b2 + 0x538 + i * 0x10 + 4, 0, 12);
             }
             c.expectMem(a2, b2, sizeof a, what);
         };

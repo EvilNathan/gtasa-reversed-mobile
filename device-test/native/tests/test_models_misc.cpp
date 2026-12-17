@@ -4429,6 +4429,15 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     auto cmpPhysMat = [&](const char* what) {
         physMatrix(po, pmatO);
         physMatrix(pr, pmatR);
+        // r10 entity: pad1..pad4 CMatrix (0xC/0x1C/0x2C/0x3C,
+        // 4 byte) tidak ditulis CMatrix::operator* -- orig
+        // membawa garbage stack, rev 0 (NSDMI). Bukan perilaku
+        // teramati; nolkan hanya lane pad di salinan compare
+        // (cmp() memask 8 byte, akan ikut menelan float sah).
+        for (Bytes* m : {&pmatO, &pmatR})
+            for (size_t off : {0x0Cu, 0x1Cu, 0x2Cu, 0x3Cu})
+                if (off + 4 <= m->size())
+                    std::memset(m->data() + off, 0, 4);
         cmp(c, pmatO, pmatR, what);
     };
     // Damaged piece record (building entity: RegisterReference no-op).

@@ -118,6 +118,35 @@
 //    zeroes them (diff @taskpool slot+0x44, pattern byte);
 //    fixed in TaskComplexWanderCop.h.
 //  - firstFail now tags which compared buffer differed.
+//
+// Triage round 2 (r10: 22 crash + 2 fail cases, 8 symbols
+// still unverified -- RunAnimLoopedMiddle/UseSequence Clone
+// already verified via their s variant):
+//  - TrackEntity/WalkAlongsidePed/WaitForPed Clone crashed
+//    every variant: their ctors RegisterReference the target
+//    unconditionally (quirk), but noNull was 0, so iter 2/3
+//    null lanes (e/v) and all s lanes dereferenced null.
+//    noNull=1 now; e/v run entity lanes on every iteration.
+//  - New lane variant a (aux lanes): lanes point at a curated
+//    aux buffer (aux+0 = fake entity, aux+0x10 = fake entity,
+//    aux+0x18 = door 1, rest zero), for bodies that deref a
+//    lane as a struct: CarGoToPointNearDoor Clone reads both
+//    subtasks unchecked (vehicle/door/target/moveState out of
+//    aux), GiveCPR/TreatAccident Serialize read
+//    m_pAccident->injuredPed unchecked (aux+0 = entity, so
+//    GetPedRef yields ref 1). e/s/v keep crashing on those
+//    three symbols (lane = entity/scalar/vtable is not an
+//    accident/subtask); a is the verifying variant, same
+//    precedent as r9's s-only passes.
+//  - GiveCPR/TreatAccident CreateTask fail @taskpool+0x168
+//    (slot 2 +0x18, m_pAccident): the heap accident lane was
+//    not normalised when the heap chunk sat within 128 MB of
+//    the original library but not of libdtrev (nearO xor
+//    nearR fell through both branches). A vtable/function
+//    lane is near BOTH libraries, so one-sided-near + mapped
+//    is heap. runCreate also sprays zeroed 0x10 heap chunks
+//    before each call so the accident's uninitialised tail
+//    (+0x0A.. , quirk) compares equal in the heap-head check.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -248,6 +277,7 @@ struct Side {
     FakePool<0x24> node;
     FakePool<0x1A4> patrol;
     alignas(16) unsigned char entBuf[0x1000];
+    alignas(16) unsigned char auxBuf[0x100]; // a-variant lanes
     alignas(16) unsigned char assocGroups[256 * 0x20];
     unsigned char entFlags[64];
     Pool pedPool{}, vehPool{}, objPool{};
@@ -266,6 +296,7 @@ struct Snap {
     int taskFree = 0, allocFree = 0, pointFree = 0, nodeFree = 0;
     int patrolFree = 0;
     unsigned char entBuf[0x1000];
+    unsigned char auxBuf[0x100];
     unsigned char entFlags[64];
     Side::RefNode nodes[64];
     unsigned char workBuf[0x1000];
@@ -479,6 +510,13 @@ struct Guards {
                                          : nullptr;
             s.nodes[i].ref = nullptr;
         }
+        // Aux (a-variant lane target): accident view injured
+        // ped +0x00, subtask view vehicle +0x10 / door +0x18,
+        // entity view pReferences +0x38 stays null.
+        std::memset(s.auxBuf, 0, sizeof s.auxBuf);
+        put<void*>(s.auxBuf, 0x00, s.entBuf);
+        put<void*>(s.auxBuf, 0x10, s.entBuf);
+        put<int>(s.auxBuf, 0x18, 1);
     }
     // Identical starting state for one call, either side.
     void reset(int iter, int entityType, unsigned char fenceVal) {
@@ -550,6 +588,7 @@ struct Guards {
         snap.nodeFree = s.node.pool.freeIndex;
         snap.patrolFree = s.patrol.pool.freeIndex;
         std::memcpy(snap.entBuf, s.entBuf, sizeof snap.entBuf);
+        std::memcpy(snap.auxBuf, s.auxBuf, sizeof snap.auxBuf);
         std::memcpy(snap.entFlags, s.entFlags, sizeof snap.entFlags);
         std::memcpy(snap.nodes, s.nodes, sizeof snap.nodes);
         std::memcpy(snap.workBuf, s.workBuf, sizeof snap.workBuf);
@@ -642,6 +681,7 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
                g.s.point.offsetOf(p) >= 0 || g.s.node.offsetOf(p) >= 0 ||
                g.s.patrol.offsetOf(p) >= 0 ||
                relOff(p, g.s.entBuf, sizeof g.s.entBuf) >= 0 ||
+               relOff(p, g.s.auxBuf, sizeof g.s.auxBuf) >= 0 ||
                relOff(p, g.s.nodes, sizeof g.s.nodes) >= 0;
     };
     for (size_t off = 0; off + 8 <= n; off += 8) {
@@ -669,7 +709,7 @@ void expectNorm(dt::Ctx& c, const unsigned char* obuf,
         if (nearO && nearR) { // vtable / function lane
             put<uint64_t>(ob, off, 0xB002);
             put<uint64_t>(rb, off, 0xB002);
-        } else if (!nearO && !nearR &&
+        } else if (!(nearO && nearR) &&
                    mapped(reinterpret_cast<const void*>(a), 0x1C) &&
                    mapped(reinterpret_cast<const void*>(b), 0x1C)) {
             // Heap clone (utility copy, string, subtask): compare
@@ -728,6 +768,8 @@ void expectSideState(dt::Ctx& c, Guards& g, const void* fnO,
     c.expectEq<int>(g.snap.patrolFree, g.s.patrol.pool.freeIndex, tagged("patrolfree"));
     expectNorm(c, g.snap.entBuf, g.s.entBuf, sizeof g.snap.entBuf, g,
                fnO, fnR, srcO, srcR, -1, tagged("ent"));
+    expectNorm(c, g.snap.auxBuf, g.s.auxBuf, sizeof g.snap.auxBuf, g,
+               fnO, fnR, srcO, srcR, -1, tagged("aux"));
     c.expectMem(g.snap.entFlags, g.s.entFlags,
                 sizeof g.snap.entFlags, tagged("entflags"));
     // Reference nodes as indices / offsets (shared addresses,
@@ -786,7 +828,8 @@ struct SerEntry { const char* sym; const char* vtable; };
 struct CreateEntry { const char* sym; const char* kinds; };
 
 // laneMode: 0 entity lanes, 1 scalar/null lanes,
-// 2 entity lanes + fake vtable at entBuf+0 (triage).
+// 2 entity lanes + fake vtable at entBuf+0 (triage),
+// 3 aux lanes (triage round 2, see header).
 void runClone(dt::Ctx& c, const CloneEntry& e, Guards& g,
               int laneMode = 0) {
     using Fn = void* (*)(const void*);
@@ -798,14 +841,18 @@ void runClone(dt::Ctx& c, const CloneEntry& e, Guards& g,
         g.reset(iter, 3, 0);
         if (laneMode == 2) put<void*>(g.s.entBuf, 0, g_fakeVtable);
         fillObj(objO, iter, nullLanes ? nullptr
-                                      : static_cast<void*>(g.s.entBuf));
+                            : laneMode == 3
+                                ? static_cast<void*>(g.s.auxBuf)
+                                : static_cast<void*>(g.s.entBuf));
         void* retO = o(objO);
         const long classO = retClass(g.s, retO);
         g.snapshot();
         g.reset(iter, 3, 0);
         if (laneMode == 2) put<void*>(g.s.entBuf, 0, g_fakeVtable);
         fillObj(objR, iter, nullLanes ? nullptr
-                                      : static_cast<void*>(g.s.entBuf));
+                            : laneMode == 3
+                                ? static_cast<void*>(g.s.auxBuf)
+                                : static_cast<void*>(g.s.entBuf));
         void* retR = r(objR);
         c.expectEq<long>(classO, retClass(g.s, retR), e.sym);
         expectNorm(c, objO, objR, 0xA8, g,
@@ -842,7 +889,9 @@ void runSer(dt::Ctx& c, const SerEntry& e, Guards& g,
         g.reset(iter, kTypes[iter], fenceVal);
         if (laneMode == 2) put<void*>(g.s.entBuf, 0, g_fakeVtable);
         fillObj(objO, iter, laneMode == 1 ? nullptr
-                                          : static_cast<void*>(g.s.entBuf));
+                            : laneMode == 3
+                                ? static_cast<void*>(g.s.auxBuf)
+                                : static_cast<void*>(g.s.entBuf));
         put<void*>(objO, 0, static_cast<unsigned char*>(ovt) + 0x10);
         o(objO);
         const uint32_t oPos = maxPos();
@@ -852,7 +901,9 @@ void runSer(dt::Ctx& c, const SerEntry& e, Guards& g,
         g.reset(iter, kTypes[iter], fenceVal);
         if (laneMode == 2) put<void*>(g.s.entBuf, 0, g_fakeVtable);
         fillObj(objR, iter, laneMode == 1 ? nullptr
-                                          : static_cast<void*>(g.s.entBuf));
+                            : laneMode == 3
+                                ? static_cast<void*>(g.s.auxBuf)
+                                : static_cast<void*>(g.s.entBuf));
         put<void*>(objR, 0, static_cast<unsigned char*>(rvt) + 0x10);
         r(objR);
         c.expectEq<uint32_t>(oPos, maxPos(), e.sym);
@@ -922,6 +973,19 @@ size_t buildStream(unsigned char* buf, const char* kinds, bool fence,
     return pos;
 }
 
+// Zeroed 0x10 heap chunks for the next allocations (triage
+// round 2): CreateTask bodies that operator-new a small
+// struct and leave its tail uninitialised then compare
+// equal in the heap-head check on both sides.
+void sprayHeap() {
+    void* chunks[64];
+    for (void*& ch : chunks) {
+        ch = std::malloc(0x10);
+        if (ch) std::memset(ch, 0, 0x10);
+    }
+    for (void* ch : chunks) std::free(ch);
+}
+
 void runCreate(dt::Ctx& c, const CreateEntry& e, Guards& g) {
     using Fn = void* (*)();
     Fn o, r;
@@ -941,6 +1005,7 @@ void runCreate(dt::Ctx& c, const CreateEntry& e, Guards& g) {
         const bool zeros = iter >= 2;
         g.reset(iter, 3, fenceVal);
         buildStream(g.s.workBuf, e.kinds, fenceVal != 0, zeros);
+        sprayHeap();
         void* retO = o();
         const long classO = retClass(g.s, retO);
         const uint32_t oPos = maxPos();
@@ -948,6 +1013,7 @@ void runCreate(dt::Ctx& c, const CreateEntry& e, Guards& g) {
         g.snapshot();
         g.reset(iter, 3, fenceVal);
         buildStream(g.s.workBuf, e.kinds, fenceVal != 0, zeros);
+        sprayHeap();
         void* retR = r();
         c.expectEq<uint32_t>(oPos, maxPos(), e.sym);
         c.expectEq<int32_t>(oTotal, maxTotal(), e.sym);
@@ -1100,7 +1166,7 @@ const CloneEntry kClone[] = {
     {"_ZNK27CTaskComplexSmartFleeEntity5CloneEv", 0}, // CTaskComplexSmartFleeEntity::Clone() const
     {"_ZNK24CTaskComplexFleeShooting5CloneEv", 0}, // CTaskComplexFleeShooting::Clone() const
     {"_ZNK24CTaskComplexFleeAnyMeans5CloneEv", 0}, // CTaskComplexFleeAnyMeans::Clone() const
-    {"_ZNK23CTaskComplexTrackEntity5CloneEv", 0}, // CTaskComplexTrackEntity::Clone() const
+    {"_ZNK23CTaskComplexTrackEntity5CloneEv", 1}, // CTaskComplexTrackEntity::Clone() const
     {"_ZNK22CTaskGangHassleVehicle5CloneEv", 0}, // CTaskGangHassleVehicle::Clone() const
     {"_ZNK22CTaskComplexStareAtPed5CloneEv", 0}, // CTaskComplexStareAtPed::Clone() const
     {"_ZNK18CTaskLeanOnVehicle5CloneEv", 0}, // CTaskLeanOnVehicle::Clone() const
@@ -1148,8 +1214,8 @@ const CloneEntry kClone[] = {
     {"_ZNK24CTaskComplexPartnerGreet5CloneEv", 0}, // CTaskComplexPartnerGreet::Clone() const
     {"_ZNK23CTaskComplexPartnerChat5CloneEv", 0}, // CTaskComplexPartnerChat::Clone() const
     {"_ZNK24CTaskComplexPartnerShove5CloneEv", 0}, // CTaskComplexPartnerShove::Clone() const
-    {"_ZNK28CTaskComplexWalkAlongsidePed5CloneEv", 0}, // CTaskComplexWalkAlongsidePed::Clone() const
-    {"_ZNK22CTaskComplexWaitForPed5CloneEv", 0}, // CTaskComplexWaitForPed::Clone() const
+    {"_ZNK28CTaskComplexWalkAlongsidePed5CloneEv", 1}, // CTaskComplexWalkAlongsidePed::Clone() const
+    {"_ZNK22CTaskComplexWaitForPed5CloneEv", 1}, // CTaskComplexWaitForPed::Clone() const
     {"_ZNK22CTaskComplexBeInCouple5CloneEv", 0}, // CTaskComplexBeInCouple::Clone() const
     {"_ZNK23CTaskSimplePlayerOnFoot5CloneEv", 0}, // CTaskSimplePlayerOnFoot::Clone() const
     {"_ZNK25CTaskComplexPolicePursuit5CloneEv", 0}, // CTaskComplexPolicePursuit::Clone() const
@@ -1931,6 +1997,13 @@ DT_TEST(tasks_wave8, tasks_w8_clone_12_v1,
     runClone(c, kClone[97], g, 2);
 }
 
+DT_TEST(tasks_wave8, tasks_w8_clone_12_a1,
+        "_ZNK48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[97], g, 3);
+}
+
 DT_TEST(tasks_wave8, tasks_w8_clone_12_e2,
         "_ZNK36CTaskComplexGoToCarDoorAndStandStill5CloneEv") {
     Guards g;
@@ -2220,6 +2293,13 @@ DT_TEST(tasks_wave8, tasks_w8_clone_17_v4,
     Guards g;
     if (!g.install(c)) return;
     runClone(c, kClone[140], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_17_a4,
+        "_ZNK23CTaskComplexTrackEntity5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[140], g, 3);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_clone_17_e5,
@@ -2618,6 +2698,13 @@ DT_TEST(tasks_wave8, tasks_w8_clone_23_v4,
     runClone(c, kClone[188], g, 2);
 }
 
+DT_TEST(tasks_wave8, tasks_w8_clone_23_a4,
+        "_ZNK28CTaskComplexWalkAlongsidePed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[188], g, 3);
+}
+
 DT_TEST(tasks_wave8, tasks_w8_clone_23_e5,
         "_ZNK22CTaskComplexWaitForPed5CloneEv") {
     Guards g;
@@ -2637,6 +2724,13 @@ DT_TEST(tasks_wave8, tasks_w8_clone_23_v5,
     Guards g;
     if (!g.install(c)) return;
     runClone(c, kClone[189], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_clone_23_a5,
+        "_ZNK22CTaskComplexWaitForPed5CloneEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runClone(c, kClone[189], g, 3);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_clone_23_e6,
@@ -2941,6 +3035,13 @@ DT_TEST(tasks_wave8, tasks_w8_ser_12_v1,
     runSer(c, kSer[97], g, 2);
 }
 
+DT_TEST(tasks_wave8, tasks_w8_ser_12_a1,
+        "_ZN18CTaskSimpleGiveCPR9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[97], g, 3);
+}
+
 DT_TEST(tasks_wave8, tasks_w8_ser_12_e2,
         "_ZN25CTaskComplexTreatAccident9SerializeEv") {
     Guards g;
@@ -2960,6 +3061,13 @@ DT_TEST(tasks_wave8, tasks_w8_ser_12_v2,
     Guards g;
     if (!g.install(c)) return;
     runSer(c, kSer[98], g, 2);
+}
+
+DT_TEST(tasks_wave8, tasks_w8_ser_12_a2,
+        "_ZN25CTaskComplexTreatAccident9SerializeEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runSer(c, kSer[98], g, 3);
 }
 
 DT_TEST(tasks_wave8, tasks_w8_ser_12_e3,

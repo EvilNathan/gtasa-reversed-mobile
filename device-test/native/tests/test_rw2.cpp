@@ -73,6 +73,60 @@ template <typename T> void poke(void* base, int off, T v) {
     at<T>(base, off) = v;
 }
 
+// Triase r10: label diff stream/rets/vals memuat ukuran +
+// offset/nilai beda pertama (sebelumnya hanya "stream bytes").
+void cmpBytes(dt::Ctx& c, const std::vector<uint8_t>& a,
+              const std::vector<uint8_t>& b, const char* what) {
+    if (a == b) { c.check(true, what); return; }
+    size_t i = 0, n = a.size() < b.size() ? a.size() : b.size();
+    while (i < n && a[i] == b[i]) ++i;
+    auto word = [](const std::vector<uint8_t>& v, size_t at) {
+        uint32_t w = 0;
+        for (int k = 0; k < 4 && at + k < v.size(); ++k)
+            w |= uint32_t(v[at + k]) << (8 * k);
+        return w;
+    };
+    char buf[256];
+    std::snprintf(buf, sizeof buf,
+                  "%s sizes %zu/%zu first diff @%zu orig=%02x "
+                  "rev=%02x word@diff orig=%08x rev=%08x",
+                  what, a.size(), b.size(), i,
+                  i < a.size() ? a[i] : 0, i < b.size() ? b[i] : 0,
+                  word(a, i & ~size_t(3)), word(b, i & ~size_t(3)));
+    c.check(false, buf);
+}
+void cmpRets(dt::Ctx& c, const std::vector<int32_t>& a,
+             const std::vector<int32_t>& b, const char* what) {
+    if (a == b) { c.check(true, what); return; }
+    size_t i = 0, n = a.size() < b.size() ? a.size() : b.size();
+    while (i < n && a[i] == b[i]) ++i;
+    char buf[256];
+    std::snprintf(buf, sizeof buf,
+                  "%s sizes %zu/%zu first diff @%zu orig=%d rev=%d",
+                  what, a.size(), b.size(), i,
+                  i < a.size() ? a[i] : 0, i < b.size() ? b[i] : 0);
+    c.check(false, buf);
+}
+void cmpVals(dt::Ctx& c, const std::vector<float>& a,
+             const std::vector<float>& b, const char* what) {
+    size_t n = a.size() < b.size() ? a.size() : b.size();
+    size_t i = 0;
+    while (i < n && dt::Ctx::NearF(a[i], b[i])) ++i;
+    if (i == n && a.size() == b.size()) {
+        if (a != b) ++c.nearMisses;
+        c.check(true, what);
+        return;
+    }
+    char buf[256];
+    std::snprintf(buf, sizeof buf,
+                  "%s sizes %zu/%zu first diff @%zu orig=%.9g "
+                  "rev=%.9g",
+                  what, a.size(), b.size(), i,
+                  i < a.size() ? (double)a[i] : 0,
+                  i < b.size() ? (double)b[i] : 0);
+    c.check(false, buf);
+}
+
 // ---- recording stubs (stdFunc / device dispatch) ------------------
 // One stub per slot id; args recorded raw, cases compare ids and
 // the scalar args they know are not pointers.
@@ -3592,7 +3646,7 @@ DT_TEST(rw2, raster,
         "_Z28RwIm2DRenderIndexedPrimitive15RwPrimitiveTypeP14RwOpenGLVertexiPti") { rw2_raster(c, 0); }
 
 // ---- clump / atomic ------------------------------------------------
-namespace { void rw2_clump(dt::Ctx& c, int upto) {
+namespace { void rw2_clump(dt::Ctx& c, int upto, int sideOnly = 0) {
     Eng e;
     if (!openEngine(c, e)) return;
     struct Out {
@@ -4084,12 +4138,22 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
                                     kOffClump, 0x10) != nullptr);
         return o;
     };
+    if (sideOnly) { // diag satu sisi: crash menentukan sisi
+        Out o = run(sideOnly == 1 ? e.o : e.r);
+        char buf[160];
+        std::snprintf(buf, sizeof buf,
+                      "clump diag %s upto=%d bytes=%zu rets=%zu "
+                      "vals=%zu lastRet=%d",
+                      sideOnly == 1 ? "orig" : "rev", upto,
+                      o.bytes.size(), o.rets.size(), o.vals.size(),
+                      o.rets.empty() ? 0 : o.rets.back());
+        c.check(true, buf);
+        return;
+    }
     Out oo = run(e.o), orr = run(e.r);
-    c.check(oo.bytes == orr.bytes, "clump stream bytes");
-    c.expectMem(oo.vals.data(), orr.vals.data(), oo.vals.size() * 4,
-                "clump vals");
-    c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
-                "clump rets");
+    cmpBytes(c, oo.bytes, orr.bytes, "clump stream bytes");
+    cmpVals(c, oo.vals, orr.vals, "clump vals");
+    cmpRets(c, oo.rets, orr.rets, "clump rets");
 } } // namespace
 DT_TEST(rw2, clump_s1) { rw2_clump(c, 1); }
 DT_TEST(rw2, clump_s2) { rw2_clump(c, 2); }
@@ -4153,6 +4217,11 @@ DT_TEST(rw2, clump_stream_read_only,
         "_Z17RpClumpStreamReadP8RwStream",
         "_Z21_rpClumpChunkInfoReadP8RwStreamP16RpClumpChunkInfoPi",
         "_Z14RpClumpDestroyP7RpClump") { rw2_clump(c, 44); }
+// Triase r10: clump stream read crash (44/41/4/clump),
+// write saja lolos rets/vals tapi bytes beda. Satu sisi
+// menentukan sisi crash.
+DT_TEST(rw2, clump_read_diag_orig) { rw2_clump(c, 44, 1); }
+DT_TEST(rw2, clump_read_diag_rev) { rw2_clump(c, 44, 2); }
 DT_TEST(rw2, clump_s4_noclone,
         "_Z13RpAtomicCloneP8RpAtomic",
         "_Z15RpAtomicDestroyP8RpAtomic",
@@ -4215,7 +4284,7 @@ DT_TEST(rw2, clump,
         "_Z22RpClumpValidatePluginsPK7RpClump") { rw2_clump(c, 0); }
 
 // ---- geometry / mesh ----------------------------------------------
-namespace { void rw2_geometry(dt::Ctx& c, int upto) {
+namespace { void rw2_geometry(dt::Ctx& c, int upto, int sideOnly = 0) {
     Eng e;
     if (!openEngine(c, e)) return;
     std::vector<V3> verts;
@@ -4646,12 +4715,22 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
                                     kOffGeometry, 8) != nullptr);
         return o;
     };
+    if (sideOnly) {
+        Out o = run(sideOnly == 1 ? e.o : e.r);
+        char buf[160];
+        std::snprintf(buf, sizeof buf,
+                      "geometry diag %s upto=%d bytes=%zu rets=%zu "
+                      "vals=%zu lastRet=%d",
+                      sideOnly == 1 ? "orig" : "rev", upto,
+                      o.bytes.size(), o.rets.size(), o.vals.size(),
+                      o.rets.empty() ? 0 : o.rets.back());
+        c.check(true, buf);
+        return;
+    }
     Out oo = run(e.o), orr = run(e.r);
-    c.check(oo.bytes == orr.bytes, "geometry stream bytes");
-    c.expectMem(oo.vals.data(), orr.vals.data(), oo.vals.size() * 4,
-                "geometry vals");
-    c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
-                "geometry rets");
+    cmpBytes(c, oo.bytes, orr.bytes, "geometry stream bytes");
+    cmpVals(c, oo.vals, orr.vals, "geometry vals");
+    cmpRets(c, oo.rets, orr.rets, "geometry rets");
 } } // namespace
 DT_TEST(rw2, geometry_s1a_create) { rw2_geometry(c, 11); }
 DT_TEST(rw2, geometry_s1b_fill) { rw2_geometry(c, 12); }
@@ -4671,6 +4750,10 @@ DT_TEST(rw2, geometry_s3a_stream,
         "_Z20RpGeometryStreamReadP8RwStream",
         "_Z24_rpGeometryChunkInfoReadP8RwStreamP19RpGeometryChunkInfoPi",
         "_Z17RpGeometryDestroyP10RpGeometry") { rw2_geometry(c, 31); }
+// Triase r10: geometry stream bytes+1 diff lain; satu sisi
+// untuk ukuran bytes/rets/vals tiap sisi.
+DT_TEST(rw2, geometry_stream_diag_orig) { rw2_geometry(c, 31, 1); }
+DT_TEST(rw2, geometry_stream_diag_rev) { rw2_geometry(c, 31, 2); }
 DT_TEST(rw2, geometry_s3b_space_destroy,
         "_Z21RpGeometryCreateSpacef",
         "_Z17RpGeometryDestroyP10RpGeometry") { rw2_geometry(c, 32); }

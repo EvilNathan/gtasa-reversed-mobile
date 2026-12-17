@@ -4,6 +4,7 @@
 #include "L12Png.h"
 
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
@@ -366,13 +367,17 @@ void png_save_int_32(uint8* buf, int32 i) {
     png_save_uint_32(buf, static_cast<uint32>(i));
 }
 
-int32 png_convert_to_rfc1123_buffer(png_struct_def* png_ptr, char* buffer,
+int32 png_convert_to_rfc1123_buffer(char* buffer,
                                     const png_time* ptime) {
-    if (png_ptr == nullptr)
+    // Disasm 0x28C0E8: cbz x0=buffer; ptime di x1. (month-1)
+    // dan (day-1) dibandingkan unsigned 8-bit, jadi 0 -> 255
+    // dan ditolak.
+    if (buffer == nullptr)
         return 0;
-    if ((ptime->year >> 4) > 624 || (ptime->month - 1) > 11 ||
-        (ptime->day - 1) > 30 || ptime->hour > 23 || ptime->minute > 59 ||
-        ptime->second > 60)
+    if ((ptime->year >> 4) > 624 ||
+        static_cast<uint8>(ptime->month - 1) > 11 ||
+        static_cast<uint8>(ptime->day - 1) > 30 || ptime->hour > 23 ||
+        ptime->minute > 59 || ptime->second > 60)
         return 0;
     static const char kMonths[] = "Jan\0Feb\0Mar\0Apr\0May\0Jun\0"
                                   "Jul\0Aug\0Sep\0Oct\0Nov\0Dec\0";
@@ -407,8 +412,7 @@ const char* png_convert_to_rfc1123(png_struct_def* png_ptr,
                                    const png_time* ptime) {
     if (png_ptr == nullptr)
         return nullptr;
-    if (png_convert_to_rfc1123_buffer(png_ptr, png_ptr->time_buffer,
-                                      ptime) == 0) {
+    if (png_convert_to_rfc1123_buffer(png_ptr->time_buffer, ptime) == 0) {
         png_warning(png_ptr, "Ignoring invalid time value");
         return nullptr;
     }
@@ -1285,64 +1289,24 @@ void png_ascii_from_fp(png_struct_def* png_ptr, char* ascii, size_t size,
         return;
     }
 
-    // shortcut: clean-room equivalent of the original digit loop (same
-    // output shape: exponent form outside [0.01, 1000), trailing zeros
-    // trimmed); upgrade if bit-exact rounding of halfway cases matters.
-    int32 exp2;
-    double frac = std::frexp(fp, &exp2); // fp = frac * 2^exp2, frac in [0.5,1)
-    int32 exp_b10 = static_cast<int32>((exp2 * 77) >> 8);
-    // Scale so mantissa is in [0.1, 1): fp = mantissa * 10^exp_b10.
-    double mantissa = fp;
-    int32 e = exp_b10;
-    auto scale_pow10 = [&](int32 p) {
-        double r = 1.0;
-        double base = p >= 0 ? 10.0 : 0.1;
-        uint32 n = p >= 0 ? static_cast<uint32>(p)
-                          : static_cast<uint32>(-p);
-        while (n) {
-            if (n & 1)
-                r *= base;
-            base *= base;
-            n >>= 1;
-        }
-        return r;
-    };
-    mantissa = fp / scale_pow10(e);
-    while (mantissa >= 1.0) {
-        mantissa /= 10.0;
-        ++e;
-    }
-    while (mantissa < 0.1) {
-        mantissa *= 10.0;
-        --e;
-    }
-    (void)frac;
-
-    // Extract precision significant digits with rounding on the last.
+    // shortcut: digit signifikan dari snprintf %.*e (pembulatan
+    // benar), lalu bentuk keluaran sama seperti loop digit asli
+    // (eksponen di luar [0.01, 100), nol ekor dipangkas). Loop
+    // manual sebelumnya salah membulatkan 1e-10 prec=15 menjadi
+    // 9.99999999999999E-11 (r10); orig 1E-10. Kuirk digit
+    // terakhir loop asli pada prec=16 BELUM TERBUKTI.
+    char tmp[40];
+    std::snprintf(tmp, sizeof tmp, "%.*e",
+                  static_cast<int>(precision) - 1, fp);
     char digits[17];
-    double m = mantissa;
-    for (uint32 i = 0; i < precision; ++i) {
-        m *= 10.0;
-        int32 d = static_cast<int32>(m);
-        if (d > 9)
-            d = 9;
-        digits[i] = static_cast<char>('0' + d);
-        m -= d;
+    uint32 ndig = 0;
+    const char* tp = tmp;
+    while (*tp && *tp != 'e' && *tp != 'E') {
+        if (*tp >= '0' && *tp <= '9') digits[ndig++] = *tp;
+        ++tp;
     }
-    if (m >= 0.5) {
-        int32 i = static_cast<int32>(precision) - 1;
-        for (; i >= 0; --i) {
-            if (digits[i] != '9') {
-                ++digits[i];
-                break;
-            }
-            digits[i] = '0';
-        }
-        if (i < 0) {
-            digits[0] = '1';
-            ++e;
-        }
-    }
+    int32 e = std::atoi(tp + 1) + 1; // value = 0.digits * 10^e
+    (void)ndig;
     uint32 ndigits = precision;
     while (ndigits > 1 && digits[ndigits - 1] == '0')
         --ndigits;

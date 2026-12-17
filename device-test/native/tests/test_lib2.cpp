@@ -2157,7 +2157,7 @@ void case_png_misc(dt::Ctx& c, int seg, int sub = 0) {
     using GetIoFn = void* (*)(void*);
     using InitIoFn = void (*)(void*, void*);
     using Save32Fn = void (*)(u8*, u32);
-    using RfcBufFn = i32 (*)(void*, char*, const void*);
+    using RfcBufFn = i32 (*)(char*, const void*); // (buffer,ptime) disasm 0x28C0E8
     using RfcFn = const char* (*)(void*, const void*);
     using StrFn = const char* (*)(void*);
     using GrayPalFn = void (*)(i32, u8*);
@@ -2404,17 +2404,15 @@ png_userver:
     {
         u8 ptime[8] = {0xea, 0x07, 12, 17, 23, 59, 58, 0};
         char bo[64], br[64];
-        // Triase r9: orig _buffer ret=0/out tak tersentuh untuk
-        // waktu valid, tapi wrapper convert lolos (lihat
-        // png_rfc1123_variants diagnostik). Banding _buffer
-        // valid hanya di kasus io (sub=3) agar fail-nya tidak
-        // memblokir simbol colorspace/ascii/option/math;
-        // simbol _buffer dicabut dari daftar math_2/math_3.
-        if (sub == 3) {
+        // r10: akar masalah signature -- orig _buffer(buffer,
+        // ptime) dua argumen (disasm 0x28C0E8), test lama
+        // mengirim (png,buffer,ptime) sehingga orig membaca
+        // buffer sebagai ptime dan menolak. Kini dibandingkan
+        // di semua sub yang melewati seg1.
+        {
             std::memset(bo, 0x5a, sizeof bo);
             std::memcpy(br, bo, sizeof br);
-            c.expectEq(oRfcBuf(pngO, bo, ptime),
-                       rRfcBuf(pngR, br, ptime),
+            c.expectEq(oRfcBuf(bo, ptime), rRfcBuf(br, ptime),
                        "rfc1123_buffer ret");
             c.expectMem(bo, br, sizeof bo, "rfc1123_buffer out");
         }
@@ -2424,8 +2422,8 @@ png_userver:
         u8 badTime[8] = {0, 0, 13, 32, 25, 61, 61, 0};
         std::memset(bo, 0x5a, sizeof bo);
         std::memcpy(br, bo, sizeof br);
-        c.expectEq(oRfcBuf(pngO, bo, badTime),
-                   rRfcBuf(pngR, br, badTime), "rfc1123_buffer bad ret");
+        c.expectEq(oRfcBuf(bo, badTime), rRfcBuf(br, badTime),
+                   "rfc1123_buffer bad ret");
         c.expectMem(bo, br, sizeof bo, "rfc1123_buffer bad out");
     }
     expectStr(c, oCopyright(pngO), rCopyright(pngR), "get_copyright");
@@ -2503,6 +2501,7 @@ png_userver:
         if (v > -20000.0 && v < 20000.0)  // 1e10 overflow -> abort
             c.expectEq(oFixed(v), rFixed(v), "png_fixed");
     }
+    if (sub == 7) return; // triase r10: ascii_from_fp saja
     for (i32 v : {0, 1, -1, 45455, 100000, 220000, INT_MAX, INT_MIN}) {
         char bo[64], br[64];
         std::memset(bo, 0x5a, sizeof bo);
@@ -2524,6 +2523,7 @@ png_userver:
                       v);
         c.expectEq(oRecip2(100000, v), rRecip2(100000, v), lbl);
     }
+    if (sub == 8) return; // triase r10: ascii_fixed/recip saja
     const i32 muldivCases[][3] = {{100000, 500, 127}, {-100000, 3, 7},
                                   {INT_MAX, 2, 1}, {0, 0, 1}}; // divisor 0 dropped: png_error abort
     for (auto& t : muldivCases) {
@@ -2534,6 +2534,7 @@ png_userver:
                    rMuldivWarn(pngR, t[0], t[1], t[2]), lbl);
         cmpPng("png_muldiv_warn state");
     }
+    if (sub == 9) return; // triase r10: muldiv saja
     for (int i = 0; i < 500; ++i) {
         double v = c.frand(-1000.f, 1000.f);
         c.expectEq(oFixed(v), rFixed(v), "png_fixed random");
@@ -2596,14 +2597,14 @@ DT_TEST(lib2, png_misc_io,
         "png_handle_as_unknown", "png_chunk_unknown_handling") {
     case_png_misc(c, 1, 3);
 }
-// Diagnostik rfc1123 (r8: ret orig=0 rev=1 untuk waktu valid
-// LE 2026-12-17; 2 fail). Varian BE-tahun diuji dulu: bila BE
-// lolos dan LE gagal, orig membaca tahun big-endian; bila
-// keduanya gagal, validasi/return orig berbeda dari rev.
+// rfc1123: orig _buffer(buffer, ptime) dua argumen (disasm
+// 0x28C0E8; wrapper 0x28C314 x0=png+0x3C4). Varian tahun
+// batas + month/day nol (validasi unsigned 8-bit) + buffer
+// null.
 DT_TEST(lib2, png_rfc1123_variants,
         "png_convert_to_rfc1123_buffer",
         "png_convert_to_rfc1123") {
-    using RfcBufFn = i32 (*)(void*, char*, const void*);
+    using RfcBufFn = i32 (*)(char*, const void*); // (buffer,ptime) disasm 0x28C0E8
     using RfcFn = const char* (*)(void*, const void*);
     RfcBufFn oBuf, rBuf;
     RfcFn oRfc, rRfc;
@@ -2627,8 +2628,8 @@ DT_TEST(lib2, png_rfc1123_variants,
         char bo[64], br[64], lbl[128];
         std::memset(bo, 0x5a, sizeof bo);
         std::memcpy(br, bo, sizeof br);
-        i32 ro = oBuf(pngO, bo, v.t);
-        i32 rr = rBuf(pngR, br, v.t);
+        i32 ro = oBuf(bo, v.t);
+        i32 rr = rBuf(br, v.t);
         std::snprintf(lbl, sizeof lbl,
                       "rfc1123 %s ret orig=%d rev=%d out=%.29s|%.29s",
                       v.name, ro, rr, bo, br);
@@ -2642,80 +2643,28 @@ DT_TEST(lib2, png_rfc1123_variants,
                       so ? so : "(null)", sr ? sr : "(null)");
         expectStr(c, so, sr, lbl);
     }
-    // Diagnostik r9: 8 fail = ret+out untuk 4 waktu valid;
-    // convert wrapper lolos semua. Jadi _buffer eksternal
-    // beda dari panggilan internal wrapper hanya pada
-    // pointer/isi buffer atau urutan argumen. Uji keempat
-    // hipotesis; label memuat nilai orig agar putaran
-    // berikut bisa memutuskan perbaikan sumber/test.
-    {
-        const u8 t[8] = {0xea, 0x07, 12, 17, 23, 59, 58, 0};
-        char bo[64], br[64], lbl[160];
-        // (a) buffer nol (bukan 0x5a tanpa NUL).
-        seedPng(pngO, infoO, 0);
-        seedPng(pngR, infoR, 0);
-        std::memset(bo, 0, sizeof bo);
-        std::memset(br, 0, sizeof br);
-        i32 ro = oBuf(pngO, bo, t);
-        i32 rr = rBuf(pngR, br, t);
-        std::snprintf(lbl, sizeof lbl,
-                      "rfc1123 diag zero-buf ret orig=%d rev=%d "
-                      "out=%.29s|%.29s", ro, rr, bo, br);
-        c.expectEq(ro, rr, lbl);
-        c.expectMem(bo, br, sizeof bo, "rfc1123 diag zero-buf out");
-        // (b) buffer = time_buffer internal (+0x3C4).
-        seedPng(pngO, infoO, 0);
-        seedPng(pngR, infoR, 0);
-        ro = oBuf(pngO, reinterpret_cast<char*>(pngO + 0x3C4), t);
-        rr = rBuf(pngR, reinterpret_cast<char*>(pngR + 0x3C4), t);
-        std::snprintf(lbl, sizeof lbl,
-                      "rfc1123 diag time-buf ret orig=%d rev=%d "
-                      "out=%.29s|%.29s", ro, rr,
-                      reinterpret_cast<char*>(pngO + 0x3C4),
-                      reinterpret_cast<char*>(pngR + 0x3C4));
-        c.expectEq(ro, rr, lbl);
-        c.expectMem(pngO + 0x3C4, pngR + 0x3C4, 29,
-                    "rfc1123 diag time-buf out");
-        // (c) argumen tertukar (png, ptime, buffer), orig saja:
-        // bila signature orig memang tertukar, ret!=0 dan
-        // buffer terisi; rev tidak dipanggil dengan urutan
-        // ini (akan menulis ke salinan ptime).
-        seedPng(pngO, infoO, 0);
-        u8 tcopy[8];
-        std::memcpy(tcopy, t, 8);
-        std::memset(bo, 0x5a, sizeof bo);
-        ro = oBuf(pngO, reinterpret_cast<char*>(tcopy), bo);
-        std::snprintf(lbl, sizeof lbl,
-                      "rfc1123 diag swapped orig ret=%d out=%.29s",
-                      ro, bo);
-        c.check(ro == 0 && bo[0] == 'Z', lbl);
-        // (d) _buffer sesudah wrapper convert (state berubah?).
-        seedPng(pngO, infoO, 0);
-        seedPng(pngR, infoR, 0);
-        (void)oRfc(pngO, t);
-        (void)rRfc(pngR, t);
+    // month/day nol ditolak (unsigned 8-bit), buffer null -> 0.
+    const Variant bad[] = {
+        {"month0", {0xea, 0x07, 0, 17, 23, 59, 58, 0}},
+        {"day0", {0xea, 0x07, 12, 0, 23, 59, 58, 0}},
+        {"month13", {0xea, 0x07, 13, 17, 23, 59, 58, 0}},
+        {"day32", {0xea, 0x07, 12, 32, 23, 59, 58, 0}},
+    };
+    for (const auto& v : bad) {
+        char bo[64], br[64], lbl[128];
         std::memset(bo, 0x5a, sizeof bo);
         std::memcpy(br, bo, sizeof br);
-        ro = oBuf(pngO, bo, t);
-        rr = rBuf(pngR, br, t);
-        std::snprintf(lbl, sizeof lbl,
-                      "rfc1123 diag after-convert ret orig=%d "
-                      "rev=%d out=%.29s|%.29s", ro, rr, bo, br);
+        i32 ro = oBuf(bo, v.t);
+        i32 rr = rBuf(br, v.t);
+        std::snprintf(lbl, sizeof lbl, "rfc1123 %s ret orig=%d rev=%d",
+                      v.name, ro, rr);
         c.expectEq(ro, rr, lbl);
-        c.expectMem(bo, br, sizeof bo,
-                    "rfc1123 diag after-convert out");
-        // (e) png_ptr nol total (seed mode/flags mengganggu?).
-        std::memset(pngO, 0, kPngSize);
-        std::memset(pngR, 0, kPngSize);
-        std::memset(bo, 0, sizeof bo);
-        std::memset(br, 0, sizeof br);
-        ro = oBuf(pngO, bo, t);
-        rr = rBuf(pngR, br, t);
-        std::snprintf(lbl, sizeof lbl,
-                      "rfc1123 diag zero-png ret orig=%d rev=%d "
-                      "out=%.29s|%.29s", ro, rr, bo, br);
-        c.expectEq(ro, rr, lbl);
-        c.expectMem(bo, br, sizeof bo, "rfc1123 diag zero-png out");
+        c.expectMem(bo, br, sizeof bo, lbl);
+    }
+    {
+        const u8 t[8] = {0xea, 0x07, 12, 17, 23, 59, 58, 0};
+        c.expectEq(oBuf(nullptr, t), rBuf(nullptr, t),
+                   "rfc1123 null buffer");
     }
 }
 DT_TEST(lib2, png_misc_colorspace,
@@ -2729,6 +2678,20 @@ DT_TEST(lib2, png_misc_ascii_gamma,
         "png_reciprocal2", "png_gamma_8bit_correct",
         "png_gamma_16bit_correct", "png_gamma_correct") {
     case_png_misc(c, 2, 5);
+}
+// Triase r10: 7 fail ascii_gamma, firstFail ascii_from_fp
+// 1e-10 (sudah diperbaiki di sumber); split agar sisa fail
+// terisolasi per simbol.
+DT_TEST(lib2, png_ascii_fp_only, "png_ascii_from_fp", "png_fixed") {
+    case_png_misc(c, 2, 7);
+}
+DT_TEST(lib2, png_ascii_fixed_only,
+        "png_ascii_from_fixed", "png_reciprocal",
+        "png_gamma_significant", "png_reciprocal2") {
+    case_png_misc(c, 2, 8);
+}
+DT_TEST(lib2, png_muldiv_only, "png_muldiv_warn") {
+    case_png_misc(c, 2, 9);
 }
 DT_TEST(lib2, png_misc_option,
         "png_set_option", "png_set_error_fn", "png_set_mem_fn",
