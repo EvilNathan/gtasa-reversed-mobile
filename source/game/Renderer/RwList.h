@@ -22,7 +22,7 @@
 // malloc block held; hint is only forwarded to the engine
 // malloc/realloc calls); initial capacity is 20 entries;
 // growth is numAllocated + numAllocated/4 (arithmetic shift,
-// +3 bias only for non-negative counts) and triggers on
+// no rounding bias; device A/B 20->25->31) and triggers on
 // numEntries >= numAllocated, so _rwSListGetNewEntries grows
 // even on an exact fit; allocation failure reports
 // _rwerror(0x80000013, byteSize) via RwErrorSet with

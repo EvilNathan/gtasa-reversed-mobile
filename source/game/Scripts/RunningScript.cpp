@@ -505,7 +505,10 @@ int32* CRunningScript::GetPointerToScriptVariable(uint8) {  // 0x3F2654
     case 13:
     case 19: {
         int32 index = ArrayIndexValue(this, pc, true);
-        uint32 offset = type == 19 ? ((index << 2) & 0xFFFF)
+        // TERAMATI 0x3F2750 ubfiz w9,w11,#2,#16: type19 offset
+        // is (index & 0xFFFF) << 2 (18 bits), NOT truncated to
+        // 16 bits (r4 orig-rev = 0x40000 at index 0x4001).
+        uint32 offset = type == 19 ? ((index & 0xFFFF) << 2)
                         : type == 13 ? ((index & 0xFFFF) << 1)
                                      : (index & 0xFFFF);
         PCPointer += 7;

@@ -47,6 +47,9 @@
 // Disabled, m_sAllTaxiLights, GenPlane_*, CAudioZones::Init),
 // yang butuh pool/model/anim/audio-device/file/timer/rand/game
 // state hidup, dan badan besar Process*/Update*/Control*.
+// Triase r4: case crash/fail residual dipecah per 1 entri
+// (suffix _N_M) agar satu fungsi crash/gagal hanya memblokir
+// dirinya; chunk lain tetap per 6 entri.
 // Triase r3 (2026-12-17): case crash/fail dipecah per 6 entri
 // (suffix _1.._N) agar satu fungsi crash/gagal hanya memblokir
 // chunk-nya; semua dtor dipaksa kZeroSeed (dtor rev menghancurkan
@@ -425,52 +428,130 @@ DT_TEST(ped3, ped3_cped_state_4,
     runTable(c, kTable);
 }
 
-DT_TEST(ped3, ped3_cped_state_5,
-        "_ZN10CPlayerPed34MovementDisabledBecauseOfTargetingEv",
-        "_ZN4CPed17GetPedStateStringEv",
-        "_ZN4CPed8ClearAllEv",
+DT_TEST(ped3, ped3_cped_state_5_1,
+        "_ZN10CPlayerPed34MovementDisabledBecauseOfTargetingEv") {
+    static const Entry kTable[] = {
+        {"_ZN10CPlayerPed34MovementDisabledBecauseOfTargetingEv", '1', "", 8, 0x998}, // CPlayerPed::MovementDisabledBecauseOfTargeting(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_cped_state_5_2,
+        "_ZN4CPed17GetPedStateStringEv") {
+    static const Entry kTable[] = {
+        {"_ZN4CPed17GetPedStateStringEv", 'S', "", 8, 0x988}, // CPed::GetPedStateString(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_cped_state_5_3,
+        "_ZN4CPed8ClearAllEv") {
+    static const Entry kTable[] = {
+        {"_ZN4CPed8ClearAllEv", 'V', "", 8, 0x988}, // CPed::ClearAll(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_cped_state_5_4,
         "_ZN10CPlayerPed14AnnoyPlayerPedEb") {
     static const Entry kTable[] = {
-        {"_ZN10CPlayerPed34MovementDisabledBecauseOfTargetingEv", '1', "", 8, 0x998}, // CPlayerPed::MovementDisabledBecauseOfTargeting()
-        {"_ZN4CPed17GetPedStateStringEv", 'S', "", 8, 0x988}, // CPed::GetPedStateString()
-        {"_ZN4CPed8ClearAllEv", 'V', "", 8, 0x988}, // CPed::ClearAll()
-        {"_ZN10CPlayerPed14AnnoyPlayerPedEb", 'V', "I", 8, 0x998}, // CPlayerPed::AnnoyPlayerPed(bool)
+        {"_ZN10CPlayerPed14AnnoyPlayerPedEb", 'V', "I", 8, 0x998}, // CPlayerPed::AnnoyPlayerPed(bool),
     };
     runTable(c, kTable);
 }
 
-DT_TEST(ped3, ped3_intelligence_groups_1,
-        "_ZN23CPedAcquaintanceScanner8SetTimerEi",
-        "_ZN9CPedGroupC1Ev",
-        "_ZN9CPedGroupC2Ev",
-        "_ZN21CPedGroupIntelligence25SetGroupDecisionMakerTypeEi",
-        "_ZN6CPedIKC2EP4CPed",
+DT_TEST(ped3, ped3_intelligence_groups_1_1,
+        "_ZN23CPedAcquaintanceScanner8SetTimerEi") {
+    static const Entry kTable[] = {
+        {"_ZN23CPedAcquaintanceScanner8SetTimerEi", 'V', "I", 0, 0x400}, // CPedAcquaintanceScanner::SetTimer(int),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_1_2,
+        "_ZN9CPedGroupC1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN9CPedGroupC1Ev", 'V', "", 0, 0x4A0}, // CPedGroup::CPedGroup(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_1_3,
+        "_ZN9CPedGroupC2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN9CPedGroupC2Ev", 'V', "", 0, 0x4A0}, // CPedGroup::CPedGroup(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_1_4,
+        "_ZN21CPedGroupIntelligence25SetGroupDecisionMakerTypeEi") {
+    static const Entry kTable[] = {
+        {"_ZN21CPedGroupIntelligence25SetGroupDecisionMakerTypeEi", 'V', "I", 0, 0x438}, // CPedGroupIntelligence::SetGroupDecisionMakerType(int),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_1_5,
+        "_ZN6CPedIKC2EP4CPed") {
+    static const Entry kTable[] = {
+        {"_ZN6CPedIKC2EP4CPed", 'V', "P", 0, 0x28}, // CPedIK::CPedIK(CPed*),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_1_6,
         "_ZN16CPedIntelligence30SetPedDecisionMakerTypeInGroupEi") {
     static const Entry kTable[] = {
-        {"_ZN23CPedAcquaintanceScanner8SetTimerEi", 'V', "I", 0, 0x400}, // CPedAcquaintanceScanner::SetTimer(int)
-        {"_ZN9CPedGroupC1Ev", 'V', "", 0, 0x4A0}, // CPedGroup::CPedGroup()
-        {"_ZN9CPedGroupC2Ev", 'V', "", 0, 0x4A0}, // CPedGroup::CPedGroup()
-        {"_ZN21CPedGroupIntelligence25SetGroupDecisionMakerTypeEi", 'V', "I", 0, 0x438}, // CPedGroupIntelligence::SetGroupDecisionMakerType(int)
-        {"_ZN6CPedIKC2EP4CPed", 'V', "P", 0, 0x28}, // CPedIK::CPedIK(CPed*)
-        {"_ZN16CPedIntelligence30SetPedDecisionMakerTypeInGroupEi", 'V', "I", 0, 0x440}, // CPedIntelligence::SetPedDecisionMakerTypeInGroup(int)
+        {"_ZN16CPedIntelligence30SetPedDecisionMakerTypeInGroupEi", 'V', "I", 0, 0x440}, // CPedIntelligence::SetPedDecisionMakerTypeInGroup(int),
     };
     runTable(c, kTable);
 }
 
-DT_TEST(ped3, ped3_intelligence_groups_2,
-        "_ZN16CPedIntelligence15SetHearingRangeEf",
-        "_ZN16CPedIntelligence14SetSeeingRangeEf",
-        "_ZNK16CPedIntelligence14GetEffectInUseEv",
-        "_ZN16CPedIntelligence14SetEffectInUseEP9C2dEffect",
-        "_ZN16CPedIntelligence27RestorePedDecisionMakerTypeEv",
+DT_TEST(ped3, ped3_intelligence_groups_2_1,
+        "_ZN16CPedIntelligence15SetHearingRangeEf") {
+    static const Entry kTable[] = {
+        {"_ZN16CPedIntelligence15SetHearingRangeEf", 'V', "F", 0, 0x440}, // CPedIntelligence::SetHearingRange(float),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_2_2,
+        "_ZN16CPedIntelligence14SetSeeingRangeEf") {
+    static const Entry kTable[] = {
+        {"_ZN16CPedIntelligence14SetSeeingRangeEf", 'V', "F", 0, 0x440}, // CPedIntelligence::SetSeeingRange(float),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_2_3,
+        "_ZNK16CPedIntelligence14GetEffectInUseEv") {
+    static const Entry kTable[] = {
+        {"_ZNK16CPedIntelligence14GetEffectInUseEv", 'P', "", 0, 0x440}, // CPedIntelligence::GetEffectInUse() const,
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_2_4,
+        "_ZN16CPedIntelligence14SetEffectInUseEP9C2dEffect") {
+    static const Entry kTable[] = {
+        {"_ZN16CPedIntelligence14SetEffectInUseEP9C2dEffect", 'V', "P", 0, 0x440}, // CPedIntelligence::SetEffectInUse(C2dEffect*),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_2_5,
+        "_ZN16CPedIntelligence27RestorePedDecisionMakerTypeEv") {
+    static const Entry kTable[] = {
+        {"_ZN16CPedIntelligence27RestorePedDecisionMakerTypeEv", 'V', "", 0, 0x440}, // CPedIntelligence::RestorePedDecisionMakerType(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_2_6,
         "_ZN16CPedIntelligence20RecordEventForScriptEii") {
     static const Entry kTable[] = {
-        {"_ZN16CPedIntelligence15SetHearingRangeEf", 'V', "F", 0, 0x440}, // CPedIntelligence::SetHearingRange(float)
-        {"_ZN16CPedIntelligence14SetSeeingRangeEf", 'V', "F", 0, 0x440}, // CPedIntelligence::SetSeeingRange(float)
-        {"_ZNK16CPedIntelligence14GetEffectInUseEv", 'P', "", 0, 0x440}, // CPedIntelligence::GetEffectInUse() const
-        {"_ZN16CPedIntelligence14SetEffectInUseEP9C2dEffect", 'V', "P", 0, 0x440}, // CPedIntelligence::SetEffectInUse(C2dEffect*)
-        {"_ZN16CPedIntelligence27RestorePedDecisionMakerTypeEv", 'V', "", 0, 0x440}, // CPedIntelligence::RestorePedDecisionMakerType()
-        {"_ZN16CPedIntelligence20RecordEventForScriptEii", 'V', "II", 0, 0x440}, // CPedIntelligence::RecordEventForScript(int, int)
+        {"_ZN16CPedIntelligence20RecordEventForScriptEii", 'V', "II", 0, 0x440}, // CPedIntelligence::RecordEventForScript(int, int),
     };
     runTable(c, kTable);
 }
@@ -493,20 +574,50 @@ DT_TEST(ped3, ped3_intelligence_groups_3,
     runTable(c, kTable);
 }
 
-DT_TEST(ped3, ped3_intelligence_groups_4,
-        "_ZNK21CPedGroupIntelligence17IsGroupRespondingEv",
-        "_ZN16CPedIntelligence21HasInterestingEntitesEv",
-        "_ZN16CPedIntelligence19IsInterestingEntityEP7CEntity",
-        "_ZN16CPedIntelligence23SetPedDecisionMakerTypeEi",
-        "_ZN17CMoveStateStrings18GetMoveStateStringEi",
+DT_TEST(ped3, ped3_intelligence_groups_4_1,
+        "_ZNK21CPedGroupIntelligence17IsGroupRespondingEv") {
+    static const Entry kTable[] = {
+        {"_ZNK21CPedGroupIntelligence17IsGroupRespondingEv", '1', "", 0, 0x438}, // CPedGroupIntelligence::IsGroupResponding() const,
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_4_2,
+        "_ZN16CPedIntelligence21HasInterestingEntitesEv") {
+    static const Entry kTable[] = {
+        {"_ZN16CPedIntelligence21HasInterestingEntitesEv", '1', "", 0, 0x440}, // CPedIntelligence::HasInterestingEntites(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_4_3,
+        "_ZN16CPedIntelligence19IsInterestingEntityEP7CEntity") {
+    static const Entry kTable[] = {
+        {"_ZN16CPedIntelligence19IsInterestingEntityEP7CEntity", '1', "P", 0, 0x440}, // CPedIntelligence::IsInterestingEntity(CEntity*),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_4_4,
+        "_ZN16CPedIntelligence23SetPedDecisionMakerTypeEi") {
+    static const Entry kTable[] = {
+        {"_ZN16CPedIntelligence23SetPedDecisionMakerTypeEi", 'V', "I", 0, 0x440}, // CPedIntelligence::SetPedDecisionMakerType(int),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_4_5,
+        "_ZN17CMoveStateStrings18GetMoveStateStringEi") {
+    static const Entry kTable[] = {
+        {"_ZN17CMoveStateStrings18GetMoveStateStringEi", 'P', "I", 0, 0x38}, // CMoveStateStrings::GetMoveStateString(int),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_intelligence_groups_4_6,
         "_ZN9CDecisionC1Ev") {
     static const Entry kTable[] = {
-        {"_ZNK21CPedGroupIntelligence17IsGroupRespondingEv", '1', "", 0, 0x438}, // CPedGroupIntelligence::IsGroupResponding() const
-        {"_ZN16CPedIntelligence21HasInterestingEntitesEv", '1', "", 0, 0x440}, // CPedIntelligence::HasInterestingEntites()
-        {"_ZN16CPedIntelligence19IsInterestingEntityEP7CEntity", '1', "P", 0, 0x440}, // CPedIntelligence::IsInterestingEntity(CEntity*)
-        {"_ZN16CPedIntelligence23SetPedDecisionMakerTypeEi", 'V', "I", 0, 0x440}, // CPedIntelligence::SetPedDecisionMakerType(int)
-        {"_ZN17CMoveStateStrings18GetMoveStateStringEi", 'P', "I", 0, 0x38}, // CMoveStateStrings::GetMoveStateString(int)
-        {"_ZN9CDecisionC1Ev", 'V', "", 0, 0x3C}, // CDecision::CDecision()
+        {"_ZN9CDecisionC1Ev", 'V', "", 0, 0x3C}, // CDecision::CDecision(),
     };
     runTable(c, kTable);
 }
@@ -547,20 +658,50 @@ DT_TEST(ped3, ped3_intelligence_groups_6,
     runTable(c, kTable);
 }
 
-DT_TEST(ped3, ped3_attractors_octtree_1,
-        "_ZN12CCivilianPedD1Ev",
-        "_ZN12CCivilianPedD2Ev",
-        "_ZN8COctTreeC1Ev",
-        "_ZN8COctTreeC2Ev",
-        "_ZN12COctTreeBaseC1Ev",
+DT_TEST(ped3, ped3_attractors_octtree_1_1,
+        "_ZN12CCivilianPedD1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN12CCivilianPedD1Ev", 'V', "", 12, 0x988}, // CCivilianPed::~CCivilianPed(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_1_2,
+        "_ZN12CCivilianPedD2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN12CCivilianPedD2Ev", 'V', "", 12, 0x988}, // CCivilianPed::~CCivilianPed(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_1_3,
+        "_ZN8COctTreeC1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN8COctTreeC1Ev", 'V', "", 0, 0x30}, // COctTree::COctTree(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_1_4,
+        "_ZN8COctTreeC2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN8COctTreeC2Ev", 'V', "", 0, 0x30}, // COctTree::COctTree(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_1_5,
+        "_ZN12COctTreeBaseC1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN12COctTreeBaseC1Ev", 'V', "", 0, 0x38}, // COctTreeBase::COctTreeBase(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_1_6,
         "_ZN12COctTreeBaseC2Ev") {
     static const Entry kTable[] = {
-        {"_ZN12CCivilianPedD1Ev", 'V', "", 12, 0x988}, // CCivilianPed::~CCivilianPed()
-        {"_ZN12CCivilianPedD2Ev", 'V', "", 12, 0x988}, // CCivilianPed::~CCivilianPed()
-        {"_ZN8COctTreeC1Ev", 'V', "", 0, 0x30}, // COctTree::COctTree()
-        {"_ZN8COctTreeC2Ev", 'V', "", 0, 0x30}, // COctTree::COctTree()
-        {"_ZN12COctTreeBaseC1Ev", 'V', "", 0, 0x38}, // COctTreeBase::COctTreeBase()
-        {"_ZN12COctTreeBaseC2Ev", 'V', "", 0, 0x38}, // COctTreeBase::COctTreeBase()
+        {"_ZN12COctTreeBaseC2Ev", 'V', "", 0, 0x38}, // COctTreeBase::COctTreeBase(),
     };
     runTable(c, kTable);
 }
@@ -619,38 +760,98 @@ DT_TEST(ped3, ped3_attractors_octtree_4,
     runTable(c, kTable);
 }
 
-DT_TEST(ped3, ped3_attractors_octtree_5,
-        "_ZN9CDummyPedC1Ev",
-        "_ZN9CDummyPedC2Ev",
-        "_ZN9CDummyPedD1Ev",
-        "_ZN9CDummyPedD2Ev",
-        "_ZN16CPedStuckCheckerC1Ev",
-        "_ZN16CPedStuckCheckerC2Ev") {
+DT_TEST(ped3, ped3_attractors_octtree_5_1,
+        "_ZN9CDummyPedC1Ev") {
     static const Entry kTable[] = {
-        {"_ZN9CDummyPedC1Ev", 'V', "", 8, 0x68}, // CDummyPed::CDummyPed()
-        {"_ZN9CDummyPedC2Ev", 'V', "", 8, 0x68}, // CDummyPed::CDummyPed()
-        {"_ZN9CDummyPedD1Ev", 'V', "", 12, 0x68}, // CDummyPed::~CDummyPed()
-        {"_ZN9CDummyPedD2Ev", 'V', "", 12, 0x68}, // CDummyPed::~CDummyPed()
-        {"_ZN16CPedStuckCheckerC1Ev", 'V', "", 0, 0x400}, // CPedStuckChecker::CPedStuckChecker()
-        {"_ZN16CPedStuckCheckerC2Ev", 'V', "", 0, 0x400}, // CPedStuckChecker::CPedStuckChecker()
+        {"_ZN9CDummyPedC1Ev", 'V', "", 8, 0x68}, // CDummyPed::CDummyPed(),
     };
     runTable(c, kTable);
 }
 
-DT_TEST(ped3, ped3_attractors_octtree_6,
-        "_ZN19CPedDebugVisualiser17CTextDisplayFlagsC1Ev",
-        "_ZN19CPedDebugVisualiser17CTextDisplayFlagsC2Ev",
-        "_ZN17CAttractorScannerC1Ev",
-        "_ZN17CAttractorScannerC2Ev",
-        "_ZN17CAttractorScannerD1Ev",
+DT_TEST(ped3, ped3_attractors_octtree_5_2,
+        "_ZN9CDummyPedC2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN9CDummyPedC2Ev", 'V', "", 8, 0x68}, // CDummyPed::CDummyPed(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_5_3,
+        "_ZN9CDummyPedD1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN9CDummyPedD1Ev", 'V', "", 12, 0x68}, // CDummyPed::~CDummyPed(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_5_4,
+        "_ZN9CDummyPedD2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN9CDummyPedD2Ev", 'V', "", 12, 0x68}, // CDummyPed::~CDummyPed(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_5_5,
+        "_ZN16CPedStuckCheckerC1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN16CPedStuckCheckerC1Ev", 'V', "", 0, 0x400}, // CPedStuckChecker::CPedStuckChecker(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_5_6,
+        "_ZN16CPedStuckCheckerC2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN16CPedStuckCheckerC2Ev", 'V', "", 0, 0x400}, // CPedStuckChecker::CPedStuckChecker(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_6_1,
+        "_ZN19CPedDebugVisualiser17CTextDisplayFlagsC1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN19CPedDebugVisualiser17CTextDisplayFlagsC1Ev", 'P', "", 0, 0x400}, // CPedDebugVisualiser::CTextDisplayFlags::CTextDisplayFlags(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_6_2,
+        "_ZN19CPedDebugVisualiser17CTextDisplayFlagsC2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN19CPedDebugVisualiser17CTextDisplayFlagsC2Ev", 'P', "", 0, 0x400}, // CPedDebugVisualiser::CTextDisplayFlags::CTextDisplayFlags(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_6_3,
+        "_ZN17CAttractorScannerC1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN17CAttractorScannerC1Ev", 'V', "", 0, 0xE8}, // CAttractorScanner::CAttractorScanner(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_6_4,
+        "_ZN17CAttractorScannerC2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN17CAttractorScannerC2Ev", 'V', "", 0, 0xE8}, // CAttractorScanner::CAttractorScanner(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_6_5,
+        "_ZN17CAttractorScannerD1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN17CAttractorScannerD1Ev", 'V', "", 4, 0xE8}, // CAttractorScanner::~CAttractorScanner(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(ped3, ped3_attractors_octtree_6_6,
         "_ZN17CAttractorScannerD2Ev") {
     static const Entry kTable[] = {
-        {"_ZN19CPedDebugVisualiser17CTextDisplayFlagsC1Ev", '4', "", 0, 0x400}, // CPedDebugVisualiser::CTextDisplayFlags::CTextDisplayFlags()
-        {"_ZN19CPedDebugVisualiser17CTextDisplayFlagsC2Ev", '4', "", 0, 0x400}, // CPedDebugVisualiser::CTextDisplayFlags::CTextDisplayFlags()
-        {"_ZN17CAttractorScannerC1Ev", 'V', "", 0, 0xE8}, // CAttractorScanner::CAttractorScanner()
-        {"_ZN17CAttractorScannerC2Ev", 'V', "", 0, 0xE8}, // CAttractorScanner::CAttractorScanner()
-        {"_ZN17CAttractorScannerD1Ev", 'V', "", 4, 0xE8}, // CAttractorScanner::~CAttractorScanner()
-        {"_ZN17CAttractorScannerD2Ev", 'V', "", 4, 0xE8}, // CAttractorScanner::~CAttractorScanner()
+        {"_ZN17CAttractorScannerD2Ev", 'V', "", 4, 0xE8}, // CAttractorScanner::~CAttractorScanner(),
     };
     runTable(c, kTable);
 }
@@ -757,34 +958,82 @@ DT_TEST(vehicle2, vehicle2_cvehicle_a_4,
     runTable(c, kTable);
 }
 
-DT_TEST(vehicle2, vehicle2_cvehicle_a_5,
-        "_ZNK8CVehicle17CanDoorsBeDamagedEv",
-        "_ZNK8CVehicle10CarHasRoofEv",
-        "_ZN8CVehicle23GetFiringRateMultiplierEv",
-        "_ZN8CVehicle25DoHeadLightReflectionTwinER7CMatrix",
-        "_ZN8CVehicle20ProcessWheelRotationE11tWheelStateRK7CVectorS3_f",
-        "_ZN8CVehicle19UpdatePassengerListEv") {
+DT_TEST(vehicle2, vehicle2_cvehicle_a_5_1,
+        "_ZNK8CVehicle17CanDoorsBeDamagedEv") {
     static const Entry kTable[] = {
-        {"_ZNK8CVehicle17CanDoorsBeDamagedEv", '1', "", 16, 0x758}, // CVehicle::CanDoorsBeDamaged() const
-        {"_ZNK8CVehicle10CarHasRoofEv", '1', "", 16, 0x758}, // CVehicle::CarHasRoof() const
-        {"_ZN8CVehicle23GetFiringRateMultiplierEv", 'F', "", 16, 0x758}, // CVehicle::GetFiringRateMultiplier()
-        {"_ZN8CVehicle25DoHeadLightReflectionTwinER7CMatrix", 'V', "P", 16, 0x758}, // CVehicle::DoHeadLightReflectionTwin(CMatrix&)
-        {"_ZN8CVehicle20ProcessWheelRotationE11tWheelStateRK7CVectorS3_f", 'F', "IPPF", 16, 0x758}, // CVehicle::ProcessWheelRotation(tWheelState, CVector const&, CVector const&, float)
-        {"_ZN8CVehicle19UpdatePassengerListEv", 'V', "", 16, 0x758}, // CVehicle::UpdatePassengerList()
+        {"_ZNK8CVehicle17CanDoorsBeDamagedEv", '1', "", 16, 0x758}, // CVehicle::CanDoorsBeDamaged() const,
     };
     runTable(c, kTable);
 }
 
-DT_TEST(vehicle2, vehicle2_cvehicle_a_6,
-        "_ZNK8CVehicle20GetVehicleAppearanceEv",
-        "_ZNK8CVehicle23IsLawEnforcementVehicleEv",
-        "_ZN8CVehicle24GetPlaneGunsAutoAimAngleEv",
+DT_TEST(vehicle2, vehicle2_cvehicle_a_5_2,
+        "_ZNK8CVehicle10CarHasRoofEv") {
+    static const Entry kTable[] = {
+        {"_ZNK8CVehicle10CarHasRoofEv", '1', "", 16, 0x758}, // CVehicle::CarHasRoof() const,
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_a_5_3,
+        "_ZN8CVehicle23GetFiringRateMultiplierEv") {
+    static const Entry kTable[] = {
+        {"_ZN8CVehicle23GetFiringRateMultiplierEv", 'F', "", 16, 0x758}, // CVehicle::GetFiringRateMultiplier(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_a_5_4,
+        "_ZN8CVehicle25DoHeadLightReflectionTwinER7CMatrix") {
+    static const Entry kTable[] = {
+        {"_ZN8CVehicle25DoHeadLightReflectionTwinER7CMatrix", 'V', "P", 16, 0x758}, // CVehicle::DoHeadLightReflectionTwin(CMatrix&),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_a_5_5,
+        "_ZN8CVehicle20ProcessWheelRotationE11tWheelStateRK7CVectorS3_f") {
+    static const Entry kTable[] = {
+        {"_ZN8CVehicle20ProcessWheelRotationE11tWheelStateRK7CVectorS3_f", 'F', "IPPF", 16, 0x758}, // CVehicle::ProcessWheelRotation(tWheelState, CVector const&, CVector const&, float),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_a_5_6,
+        "_ZN8CVehicle19UpdatePassengerListEv") {
+    static const Entry kTable[] = {
+        {"_ZN8CVehicle19UpdatePassengerListEv", 'V', "", 16, 0x758}, // CVehicle::UpdatePassengerList(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_a_6_1,
+        "_ZNK8CVehicle20GetVehicleAppearanceEv") {
+    static const Entry kTable[] = {
+        {"_ZNK8CVehicle20GetVehicleAppearanceEv", '4', "", 16, 0x758}, // CVehicle::GetVehicleAppearance() const,
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_a_6_2,
+        "_ZNK8CVehicle23IsLawEnforcementVehicleEv") {
+    static const Entry kTable[] = {
+        {"_ZNK8CVehicle23IsLawEnforcementVehicleEv", '1', "", 16, 0x758}, // CVehicle::IsLawEnforcementVehicle() const,
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_a_6_3,
+        "_ZN8CVehicle24GetPlaneGunsAutoAimAngleEv") {
+    static const Entry kTable[] = {
+        {"_ZN8CVehicle24GetPlaneGunsAutoAimAngleEv", 'F', "", 16, 0x758}, // CVehicle::GetPlaneGunsAutoAimAngle(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_a_6_4,
         "_ZN8CVehicle17SelectPlaneWeaponEb13eOrdnanceType") {
     static const Entry kTable[] = {
-        {"_ZNK8CVehicle20GetVehicleAppearanceEv", '4', "", 16, 0x758}, // CVehicle::GetVehicleAppearance() const
-        {"_ZNK8CVehicle23IsLawEnforcementVehicleEv", '1', "", 16, 0x758}, // CVehicle::IsLawEnforcementVehicle() const
-        {"_ZN8CVehicle24GetPlaneGunsAutoAimAngleEv", 'F', "", 16, 0x758}, // CVehicle::GetPlaneGunsAutoAimAngle()
-        {"_ZN8CVehicle17SelectPlaneWeaponEb13eOrdnanceType", 'V', "II", 16, 0x758}, // CVehicle::SelectPlaneWeapon(bool, eOrdnanceType)
+        {"_ZN8CVehicle17SelectPlaneWeaponEb13eOrdnanceType", 'V', "II", 16, 0x758}, // CVehicle::SelectPlaneWeapon(bool, eOrdnanceType),
     };
     runTable(c, kTable);
 }
@@ -861,20 +1110,50 @@ DT_TEST(vehicle2, vehicle2_cvehicle_b_4,
     runTable(c, kTable);
 }
 
-DT_TEST(vehicle2, vehicle2_cvehicle_b_5,
-        "_ZNK8CVehicle11IsOnItsSideEv",
-        "_ZN8CVehicle18HeightAboveCeilingEf12eFlightModel",
-        "_ZN8CVehicle20SetCollisionLightingEh",
-        "_ZN8CVehicle29UpdateLightingFromStoredPolysEv",
-        "_ZN8CVehicle19GetSpareHasslePosIdEv",
+DT_TEST(vehicle2, vehicle2_cvehicle_b_5_1,
+        "_ZNK8CVehicle11IsOnItsSideEv") {
+    static const Entry kTable[] = {
+        {"_ZNK8CVehicle11IsOnItsSideEv", '1', "", 16, 0x758}, // CVehicle::IsOnItsSide() const,
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_b_5_2,
+        "_ZN8CVehicle18HeightAboveCeilingEf12eFlightModel") {
+    static const Entry kTable[] = {
+        {"_ZN8CVehicle18HeightAboveCeilingEf12eFlightModel", 'F', "FI", 16, 0x758}, // CVehicle::HeightAboveCeiling(float, eFlightModel),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_b_5_3,
+        "_ZN8CVehicle20SetCollisionLightingEh") {
+    static const Entry kTable[] = {
+        {"_ZN8CVehicle20SetCollisionLightingEh", 'V', "I", 16, 0x758}, // CVehicle::SetCollisionLighting(unsigned char),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_b_5_4,
+        "_ZN8CVehicle29UpdateLightingFromStoredPolysEv") {
+    static const Entry kTable[] = {
+        {"_ZN8CVehicle29UpdateLightingFromStoredPolysEv", 'V', "", 16, 0x758}, // CVehicle::UpdateLightingFromStoredPolys(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_b_5_5,
+        "_ZN8CVehicle19GetSpareHasslePosIdEv") {
+    static const Entry kTable[] = {
+        {"_ZN8CVehicle19GetSpareHasslePosIdEv", '4', "", 16, 0x758}, // CVehicle::GetSpareHasslePosId(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_cvehicle_b_5_6,
         "_ZN8CVehicle15GetPlaneNumGunsEv") {
     static const Entry kTable[] = {
-        {"_ZNK8CVehicle11IsOnItsSideEv", '1', "", 16, 0x758}, // CVehicle::IsOnItsSide() const
-        {"_ZN8CVehicle18HeightAboveCeilingEf12eFlightModel", 'F', "FI", 16, 0x758}, // CVehicle::HeightAboveCeiling(float, eFlightModel)
-        {"_ZN8CVehicle20SetCollisionLightingEh", 'V', "I", 16, 0x758}, // CVehicle::SetCollisionLighting(unsigned char)
-        {"_ZN8CVehicle29UpdateLightingFromStoredPolysEv", 'V', "", 16, 0x758}, // CVehicle::UpdateLightingFromStoredPolys()
-        {"_ZN8CVehicle19GetSpareHasslePosIdEv", '4', "", 16, 0x758}, // CVehicle::GetSpareHasslePosId()
-        {"_ZN8CVehicle15GetPlaneNumGunsEv", '4', "", 16, 0x758}, // CVehicle::GetPlaneNumGuns()
+        {"_ZN8CVehicle15GetPlaneNumGunsEv", '4', "", 16, 0x758}, // CVehicle::GetPlaneNumGuns(),
     };
     runTable(c, kTable);
 }
@@ -1033,38 +1312,98 @@ DT_TEST(vehicle2, vehicle2_subclasses_b_2,
     runTable(c, kTable);
 }
 
-DT_TEST(vehicle2, vehicle2_subclasses_b_3,
-        "_ZN6CTrain22IsRoomForPedToLeaveCarEjP7CVector",
-        "_ZN6CTrain19FindSideStationIsOnEv",
-        "_ZN13CMonsterTruckD1Ev",
-        "_ZN13CMonsterTruckD2Ev",
-        "_ZN8CTrailerD1Ev",
-        "_ZN8CTrailerD2Ev") {
+DT_TEST(vehicle2, vehicle2_subclasses_b_3_1,
+        "_ZN6CTrain22IsRoomForPedToLeaveCarEjP7CVector") {
     static const Entry kTable[] = {
-        {"_ZN6CTrain22IsRoomForPedToLeaveCarEjP7CVector", '1', "IP", 16, 0x8B8}, // CTrain::IsRoomForPedToLeaveCar(unsigned int, CVector*)
-        {"_ZN6CTrain19FindSideStationIsOnEv", '1', "", 16, 0x8B8}, // CTrain::FindSideStationIsOn()
-        {"_ZN13CMonsterTruckD1Ev", 'V', "", 20, 0xBE0}, // CMonsterTruck::~CMonsterTruck()
-        {"_ZN13CMonsterTruckD2Ev", 'V', "", 20, 0xBE0}, // CMonsterTruck::~CMonsterTruck()
-        {"_ZN8CTrailerD1Ev", 'V', "", 20, 0xC38}, // CTrailer::~CTrailer()
-        {"_ZN8CTrailerD2Ev", 'V', "", 20, 0xC38}, // CTrailer::~CTrailer()
+        {"_ZN6CTrain22IsRoomForPedToLeaveCarEjP7CVector", '1', "IP", 16, 0x8B8}, // CTrain::IsRoomForPedToLeaveCar(unsigned int, CVector*),
     };
     runTable(c, kTable);
 }
 
-DT_TEST(vehicle2, vehicle2_misc_1,
-        "_Z10CranesLoadPhj",
-        "_Z25ProcessTrainAnnouncementsv",
-        "_Z16PlayAnnouncementhh",
-        "_Z14SetCompAlphaCBP10RpMaterialPv",
-        "_ZN13CCarGenerator9SwitchOffEv",
+DT_TEST(vehicle2, vehicle2_subclasses_b_3_2,
+        "_ZN6CTrain19FindSideStationIsOnEv") {
+    static const Entry kTable[] = {
+        {"_ZN6CTrain19FindSideStationIsOnEv", '1', "", 16, 0x8B8}, // CTrain::FindSideStationIsOn(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_subclasses_b_3_3,
+        "_ZN13CMonsterTruckD1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN13CMonsterTruckD1Ev", 'V', "", 20, 0xBE0}, // CMonsterTruck::~CMonsterTruck(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_subclasses_b_3_4,
+        "_ZN13CMonsterTruckD2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN13CMonsterTruckD2Ev", 'V', "", 20, 0xBE0}, // CMonsterTruck::~CMonsterTruck(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_subclasses_b_3_5,
+        "_ZN8CTrailerD1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN8CTrailerD1Ev", 'V', "", 20, 0xC38}, // CTrailer::~CTrailer(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_subclasses_b_3_6,
+        "_ZN8CTrailerD2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN8CTrailerD2Ev", 'V', "", 20, 0xC38}, // CTrailer::~CTrailer(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_1_1,
+        "_Z10CranesLoadPhj") {
+    static const Entry kTable[] = {
+        {"_Z10CranesLoadPhj", 'V', "PI", 1, 0x400}, // CranesLoad(unsigned char*, unsigned int),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_1_2,
+        "_Z25ProcessTrainAnnouncementsv") {
+    static const Entry kTable[] = {
+        {"_Z25ProcessTrainAnnouncementsv", 'V', "", 1, 0x400}, // ProcessTrainAnnouncements(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_1_3,
+        "_Z16PlayAnnouncementhh") {
+    static const Entry kTable[] = {
+        {"_Z16PlayAnnouncementhh", 'V', "II", 1, 0x400}, // PlayAnnouncement(unsigned char, unsigned char),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_1_4,
+        "_Z14SetCompAlphaCBP10RpMaterialPv") {
+    static const Entry kTable[] = {
+        {"_Z14SetCompAlphaCBP10RpMaterialPv", 'P', "PP", 1, 0x400}, // SetCompAlphaCB(RpMaterial*, void*),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_1_5,
+        "_ZN13CCarGenerator9SwitchOffEv") {
+    static const Entry kTable[] = {
+        {"_ZN13CCarGenerator9SwitchOffEv", 'V', "", 0, 0x400}, // CCarGenerator::SwitchOff(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_1_6,
         "_ZN7CCranes10InitCranesEv") {
     static const Entry kTable[] = {
-        {"_Z10CranesLoadPhj", 'V', "PI", 1, 0x400}, // CranesLoad(unsigned char*, unsigned int)
-        {"_Z25ProcessTrainAnnouncementsv", 'V', "", 1, 0x400}, // ProcessTrainAnnouncements()
-        {"_Z16PlayAnnouncementhh", 'V', "II", 1, 0x400}, // PlayAnnouncement(unsigned char, unsigned char)
-        {"_Z14SetCompAlphaCBP10RpMaterialPv", 'P', "PP", 1, 0x400}, // SetCompAlphaCB(RpMaterial*, void*)
-        {"_ZN13CCarGenerator9SwitchOffEv", 'V', "", 0, 0x400}, // CCarGenerator::SwitchOff()
-        {"_ZN7CCranes10InitCranesEv", 'V', "", 1, 0x400}, // CCranes::InitCranes()
+        {"_ZN7CCranes10InitCranesEv", 'V', "", 1, 0x400}, // CCranes::InitCranes(),
     };
     runTable(c, kTable);
 }
@@ -1105,20 +1444,50 @@ DT_TEST(vehicle2, vehicle2_misc_3,
     runTable(c, kTable);
 }
 
-DT_TEST(vehicle2, vehicle2_misc_4,
-        "_ZN22WaterCreatureManager_cD2Ev",
-        "_ZN22WaterCreatureManager_cC1Ev",
-        "_ZN22WaterCreatureManager_cC2Ev",
-        "_ZN13cTransmissionC2Ev",
-        "_Z24GetCurrentAtomicObjectCBP8RwObjectPv",
+DT_TEST(vehicle2, vehicle2_misc_4_1,
+        "_ZN22WaterCreatureManager_cD2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN22WaterCreatureManager_cD2Ev", 'V', "", 4, 0x2438}, // WaterCreatureManager_c::~WaterCreatureManager_c(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_4_2,
+        "_ZN22WaterCreatureManager_cC1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN22WaterCreatureManager_cC1Ev", 'V', "", 0, 0x2438}, // WaterCreatureManager_c::WaterCreatureManager_c(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_4_3,
+        "_ZN22WaterCreatureManager_cC2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN22WaterCreatureManager_cC2Ev", 'V', "", 0, 0x2438}, // WaterCreatureManager_c::WaterCreatureManager_c(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_4_4,
+        "_ZN13cTransmissionC2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN13cTransmissionC2Ev", 'V', "", 0, 0x400}, // cTransmission::cTransmission(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_4_5,
+        "_Z24GetCurrentAtomicObjectCBP8RwObjectPv") {
+    static const Entry kTable[] = {
+        {"_Z24GetCurrentAtomicObjectCBP8RwObjectPv", 'P', "PP", 1, 0x400}, // GetCurrentAtomicObjectCB(RwObject*, void*),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(vehicle2, vehicle2_misc_4_6,
         "_ZN20CSpecialPlateHandler4InitEv") {
     static const Entry kTable[] = {
-        {"_ZN22WaterCreatureManager_cD2Ev", 'V', "", 4, 0x2438}, // WaterCreatureManager_c::~WaterCreatureManager_c()
-        {"_ZN22WaterCreatureManager_cC1Ev", 'V', "", 0, 0x2438}, // WaterCreatureManager_c::WaterCreatureManager_c()
-        {"_ZN22WaterCreatureManager_cC2Ev", 'V', "", 0, 0x2438}, // WaterCreatureManager_c::WaterCreatureManager_c()
-        {"_ZN13cTransmissionC2Ev", 'V', "", 0, 0x400}, // cTransmission::cTransmission()
-        {"_Z24GetCurrentAtomicObjectCBP8RwObjectPv", 'P', "PP", 1, 0x400}, // GetCurrentAtomicObjectCB(RwObject*, void*)
-        {"_ZN20CSpecialPlateHandler4InitEv", 'V', "", 0, 0xF4}, // CSpecialPlateHandler::Init()
+        {"_ZN20CSpecialPlateHandler4InitEv", 'V', "", 0, 0xF4}, // CSpecialPlateHandler::Init(),
     };
     runTable(c, kTable);
 }
@@ -1285,106 +1654,274 @@ DT_TEST(audio2, audio2_ped_vehicle_entities_1,
     runTable(c, kTable);
 }
 
-DT_TEST(audio2, audio2_ped_vehicle_entities_2,
-        "_ZN23CAEPedSpeechAudioEntity30EnablePedSpeechForScriptSpeechEv",
-        "_ZN23CAEPedSpeechAudioEntity13GetPedTalkingEv",
-        "_ZN23CAEPedSpeechAudioEntity10GetPedTypeEv",
-        "_ZN23CAEPedSpeechAudioEntity19IsPedFemaleForAudioEv",
-        "_ZN23CAEPedSpeechAudioEntityC1Ev",
+DT_TEST(audio2, audio2_ped_vehicle_entities_2_1,
+        "_ZN23CAEPedSpeechAudioEntity30EnablePedSpeechForScriptSpeechEv") {
+    static const Entry kTable[] = {
+        {"_ZN23CAEPedSpeechAudioEntity30EnablePedSpeechForScriptSpeechEv", 'V', "", 0, 0x130}, // CAEPedSpeechAudioEntity::EnablePedSpeechForScriptSpeech(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_2_2,
+        "_ZN23CAEPedSpeechAudioEntity13GetPedTalkingEv") {
+    static const Entry kTable[] = {
+        {"_ZN23CAEPedSpeechAudioEntity13GetPedTalkingEv", '1', "", 0, 0x130}, // CAEPedSpeechAudioEntity::GetPedTalking(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_2_3,
+        "_ZN23CAEPedSpeechAudioEntity10GetPedTypeEv") {
+    static const Entry kTable[] = {
+        {"_ZN23CAEPedSpeechAudioEntity10GetPedTypeEv", '2', "", 0, 0x130}, // CAEPedSpeechAudioEntity::GetPedType(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_2_4,
+        "_ZN23CAEPedSpeechAudioEntity19IsPedFemaleForAudioEv") {
+    static const Entry kTable[] = {
+        {"_ZN23CAEPedSpeechAudioEntity19IsPedFemaleForAudioEv", '1', "", 0, 0x130}, // CAEPedSpeechAudioEntity::IsPedFemaleForAudio(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_2_5,
+        "_ZN23CAEPedSpeechAudioEntityC1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN23CAEPedSpeechAudioEntityC1Ev", 'V', "", 128, 0x130}, // CAEPedSpeechAudioEntity::CAEPedSpeechAudioEntity(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_2_6,
         "_ZN23CAEPedSpeechAudioEntityC2Ev") {
     static const Entry kTable[] = {
-        {"_ZN23CAEPedSpeechAudioEntity30EnablePedSpeechForScriptSpeechEv", 'V', "", 0, 0x130}, // CAEPedSpeechAudioEntity::EnablePedSpeechForScriptSpeech()
-        {"_ZN23CAEPedSpeechAudioEntity13GetPedTalkingEv", '1', "", 0, 0x130}, // CAEPedSpeechAudioEntity::GetPedTalking()
-        {"_ZN23CAEPedSpeechAudioEntity10GetPedTypeEv", '2', "", 0, 0x130}, // CAEPedSpeechAudioEntity::GetPedType()
-        {"_ZN23CAEPedSpeechAudioEntity19IsPedFemaleForAudioEv", '1', "", 0, 0x130}, // CAEPedSpeechAudioEntity::IsPedFemaleForAudio()
-        {"_ZN23CAEPedSpeechAudioEntityC1Ev", 'V', "", 0, 0x130}, // CAEPedSpeechAudioEntity::CAEPedSpeechAudioEntity()
-        {"_ZN23CAEPedSpeechAudioEntityC2Ev", 'V', "", 0, 0x130}, // CAEPedSpeechAudioEntity::CAEPedSpeechAudioEntity()
+        {"_ZN23CAEPedSpeechAudioEntityC2Ev", 'V', "", 128, 0x130}, // CAEPedSpeechAudioEntity::CAEPedSpeechAudioEntity(),
     };
     runTable(c, kTable);
 }
 
-DT_TEST(audio2, audio2_ped_vehicle_entities_3,
-        "_ZN27CAEPedlessSpeechAudioEntity17AddScriptSayEventEiihhh",
-        "_ZN27CAEPedlessSpeechAudioEntity17GetAllocatedVoiceEv",
-        "_ZN27CAEPedlessSpeechAudioEntity21WillPedChatAboutTopicEs",
-        "_ZN27CAEPedlessSpeechAudioEntity10GetPedTypeEv",
-        "_ZN27CAEPedlessSpeechAudioEntity19IsPedFemaleForAudioEv",
+DT_TEST(audio2, audio2_ped_vehicle_entities_3_1,
+        "_ZN27CAEPedlessSpeechAudioEntity17AddScriptSayEventEiihhh") {
+    static const Entry kTable[] = {
+        {"_ZN27CAEPedlessSpeechAudioEntity17AddScriptSayEventEiihhh", 'V', "IIIII", 0, 0x160}, // CAEPedlessSpeechAudioEntity::AddScriptSayEvent(int, int, unsigned char, unsigned char, unsigned char),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_3_2,
+        "_ZN27CAEPedlessSpeechAudioEntity17GetAllocatedVoiceEv") {
+    static const Entry kTable[] = {
+        {"_ZN27CAEPedlessSpeechAudioEntity17GetAllocatedVoiceEv", '2', "", 0, 0x160}, // CAEPedlessSpeechAudioEntity::GetAllocatedVoice(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_3_3,
+        "_ZN27CAEPedlessSpeechAudioEntity21WillPedChatAboutTopicEs") {
+    static const Entry kTable[] = {
+        {"_ZN27CAEPedlessSpeechAudioEntity21WillPedChatAboutTopicEs", '1', "I", 0, 0x160}, // CAEPedlessSpeechAudioEntity::WillPedChatAboutTopic(short),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_3_4,
+        "_ZN27CAEPedlessSpeechAudioEntity10GetPedTypeEv") {
+    static const Entry kTable[] = {
+        {"_ZN27CAEPedlessSpeechAudioEntity10GetPedTypeEv", '2', "", 0, 0x160}, // CAEPedlessSpeechAudioEntity::GetPedType(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_3_5,
+        "_ZN27CAEPedlessSpeechAudioEntity19IsPedFemaleForAudioEv") {
+    static const Entry kTable[] = {
+        {"_ZN27CAEPedlessSpeechAudioEntity19IsPedFemaleForAudioEv", '1', "", 0, 0x160}, // CAEPedlessSpeechAudioEntity::IsPedFemaleForAudio(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_3_6,
         "_ZN27CAEPedlessSpeechAudioEntityC1Ev") {
     static const Entry kTable[] = {
-        {"_ZN27CAEPedlessSpeechAudioEntity17AddScriptSayEventEiihhh", 'V', "IIIII", 0, 0x160}, // CAEPedlessSpeechAudioEntity::AddScriptSayEvent(int, int, unsigned char, unsigned char, unsigned char)
-        {"_ZN27CAEPedlessSpeechAudioEntity17GetAllocatedVoiceEv", '2', "", 0, 0x160}, // CAEPedlessSpeechAudioEntity::GetAllocatedVoice()
-        {"_ZN27CAEPedlessSpeechAudioEntity21WillPedChatAboutTopicEs", '1', "I", 0, 0x160}, // CAEPedlessSpeechAudioEntity::WillPedChatAboutTopic(short)
-        {"_ZN27CAEPedlessSpeechAudioEntity10GetPedTypeEv", '2', "", 0, 0x160}, // CAEPedlessSpeechAudioEntity::GetPedType()
-        {"_ZN27CAEPedlessSpeechAudioEntity19IsPedFemaleForAudioEv", '1', "", 0, 0x160}, // CAEPedlessSpeechAudioEntity::IsPedFemaleForAudio()
-        {"_ZN27CAEPedlessSpeechAudioEntityC1Ev", 'V', "", 0, 0x160}, // CAEPedlessSpeechAudioEntity::CAEPedlessSpeechAudioEntity()
+        {"_ZN27CAEPedlessSpeechAudioEntityC1Ev", 'V', "", 128, 0x160}, // CAEPedlessSpeechAudioEntity::CAEPedlessSpeechAudioEntity(),
     };
     runTable(c, kTable);
 }
 
-DT_TEST(audio2, audio2_ped_vehicle_entities_4,
-        "_ZN27CAEPedlessSpeechAudioEntityC2Ev",
-        "_ZN20CAEScriptAudioEntity13AddAudioEventEi",
-        "_ZN21CAEVehicleAudioEntity13StaticServiceEv",
-        "_ZN21CAEVehicleAudioEntity24ProcessPlayerTrainEngineER14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntity20ProcessPlayerRCPlaneER14cVehicleParams",
+DT_TEST(audio2, audio2_ped_vehicle_entities_4_1,
+        "_ZN27CAEPedlessSpeechAudioEntityC2Ev") {
+    static const Entry kTable[] = {
+        {"_ZN27CAEPedlessSpeechAudioEntityC2Ev", 'V', "", 128, 0x160}, // CAEPedlessSpeechAudioEntity::CAEPedlessSpeechAudioEntity(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_4_2,
+        "_ZN20CAEScriptAudioEntity13AddAudioEventEi") {
+    static const Entry kTable[] = {
+        {"_ZN20CAEScriptAudioEntity13AddAudioEventEi", 'V', "I", 0, 0x2A8}, // CAEScriptAudioEntity::AddAudioEvent(int),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_4_3,
+        "_ZN21CAEVehicleAudioEntity13StaticServiceEv") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity13StaticServiceEv", 'V', "", 1, 0x310}, // CAEVehicleAudioEntity::StaticService(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_4_4,
+        "_ZN21CAEVehicleAudioEntity24ProcessPlayerTrainEngineER14cVehicleParams") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity24ProcessPlayerTrainEngineER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerTrainEngine(cVehicleParams&),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_4_5,
+        "_ZN21CAEVehicleAudioEntity20ProcessPlayerRCPlaneER14cVehicleParams") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity20ProcessPlayerRCPlaneER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerRCPlane(cVehicleParams&),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_4_6,
         "_ZN21CAEVehicleAudioEntity19ProcessPlayerRCHeliER14cVehicleParams") {
     static const Entry kTable[] = {
-        {"_ZN27CAEPedlessSpeechAudioEntityC2Ev", 'V', "", 0, 0x160}, // CAEPedlessSpeechAudioEntity::CAEPedlessSpeechAudioEntity()
-        {"_ZN20CAEScriptAudioEntity13AddAudioEventEi", 'V', "I", 0, 0x2A8}, // CAEScriptAudioEntity::AddAudioEvent(int)
-        {"_ZN21CAEVehicleAudioEntity13StaticServiceEv", 'V', "", 1, 0x310}, // CAEVehicleAudioEntity::StaticService()
-        {"_ZN21CAEVehicleAudioEntity24ProcessPlayerTrainEngineER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerTrainEngine(cVehicleParams&)
-        {"_ZN21CAEVehicleAudioEntity20ProcessPlayerRCPlaneER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerRCPlane(cVehicleParams&)
-        {"_ZN21CAEVehicleAudioEntity19ProcessPlayerRCHeliER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerRCHeli(cVehicleParams&)
+        {"_ZN21CAEVehicleAudioEntity19ProcessPlayerRCHeliER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerRCHeli(cVehicleParams&),
     };
     runTable(c, kTable);
 }
 
-DT_TEST(audio2, audio2_ped_vehicle_entities_5,
-        "_ZN21CAEVehicleAudioEntity18ProcessPlayerRCCarER14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntity23ProcessPlayerHovercraftER14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntity21ProcessPlayerGolfCartER14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntity16EnableHelicoptorEv",
-        "_ZN21CAEVehicleAudioEntity17DisableHelicoptorEv",
+DT_TEST(audio2, audio2_ped_vehicle_entities_5_1,
+        "_ZN21CAEVehicleAudioEntity18ProcessPlayerRCCarER14cVehicleParams") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity18ProcessPlayerRCCarER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerRCCar(cVehicleParams&),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_5_2,
+        "_ZN21CAEVehicleAudioEntity23ProcessPlayerHovercraftER14cVehicleParams") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity23ProcessPlayerHovercraftER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerHovercraft(cVehicleParams&),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_5_3,
+        "_ZN21CAEVehicleAudioEntity21ProcessPlayerGolfCartER14cVehicleParams") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity21ProcessPlayerGolfCartER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerGolfCart(cVehicleParams&),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_5_4,
+        "_ZN21CAEVehicleAudioEntity16EnableHelicoptorEv") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity16EnableHelicoptorEv", 'V', "", 0, 0x310}, // CAEVehicleAudioEntity::EnableHelicoptor(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_5_5,
+        "_ZN21CAEVehicleAudioEntity17DisableHelicoptorEv") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity17DisableHelicoptorEv", 'V', "", 0, 0x310}, // CAEVehicleAudioEntity::DisableHelicoptor(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_5_6,
         "_ZN21CAEVehicleAudioEntity23IsAccInhibitedBackwardsER14cVehicleParams") {
     static const Entry kTable[] = {
-        {"_ZN21CAEVehicleAudioEntity18ProcessPlayerRCCarER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerRCCar(cVehicleParams&)
-        {"_ZN21CAEVehicleAudioEntity23ProcessPlayerHovercraftER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerHovercraft(cVehicleParams&)
-        {"_ZN21CAEVehicleAudioEntity21ProcessPlayerGolfCartER14cVehicleParams", 'V', "P", 0, 0x310}, // CAEVehicleAudioEntity::ProcessPlayerGolfCart(cVehicleParams&)
-        {"_ZN21CAEVehicleAudioEntity16EnableHelicoptorEv", 'V', "", 0, 0x310}, // CAEVehicleAudioEntity::EnableHelicoptor()
-        {"_ZN21CAEVehicleAudioEntity17DisableHelicoptorEv", 'V', "", 0, 0x310}, // CAEVehicleAudioEntity::DisableHelicoptor()
-        {"_ZN21CAEVehicleAudioEntity23IsAccInhibitedBackwardsER14cVehicleParams", '1', "P", 0, 0x310}, // CAEVehicleAudioEntity::IsAccInhibitedBackwards(cVehicleParams&)
+        {"_ZN21CAEVehicleAudioEntity23IsAccInhibitedBackwardsER14cVehicleParams", '1', "P", 0, 0x310}, // CAEVehicleAudioEntity::IsAccInhibitedBackwards(cVehicleParams&),
     };
     runTable(c, kTable);
 }
 
-DT_TEST(audio2, audio2_ped_vehicle_entities_6,
-        "_ZN21CAEVehicleAudioEntity25IsAccInhibitedForLowSpeedER14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntity22GetVehicleTypeForAudioEv",
-        "_ZN23CAECollisionAudioEntity28AddCollisionSoundIDToHistoryEhs",
-        "_ZN23CAECollisionAudioEntity23GetCollisionSoundStatusEP7CEntityS1_hhPi",
-        "_ZN23CAEPedSpeechAudioEntity16GetNextMoodToUseEs",
+DT_TEST(audio2, audio2_ped_vehicle_entities_6_1,
+        "_ZN21CAEVehicleAudioEntity25IsAccInhibitedForLowSpeedER14cVehicleParams") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity25IsAccInhibitedForLowSpeedER14cVehicleParams", '1', "P", 0, 0x310}, // CAEVehicleAudioEntity::IsAccInhibitedForLowSpeed(cVehicleParams&),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_6_2,
+        "_ZN21CAEVehicleAudioEntity22GetVehicleTypeForAudioEv") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity22GetVehicleTypeForAudioEv", '2', "", 0, 0x310}, // CAEVehicleAudioEntity::GetVehicleTypeForAudio(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_6_3,
+        "_ZN23CAECollisionAudioEntity28AddCollisionSoundIDToHistoryEhs") {
+    static const Entry kTable[] = {
+        {"_ZN23CAECollisionAudioEntity28AddCollisionSoundIDToHistoryEhs", 'V', "II", 2, 0x27A0}, // CAECollisionAudioEntity::AddCollisionSoundIDToHistory(unsigned char, short),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_6_4,
+        "_ZN23CAECollisionAudioEntity23GetCollisionSoundStatusEP7CEntityS1_hhPi") {
+    static const Entry kTable[] = {
+        {"_ZN23CAECollisionAudioEntity23GetCollisionSoundStatusEP7CEntityS1_hhPi", '1', "PPIIP", 0, 0x27A0}, // CAECollisionAudioEntity::GetCollisionSoundStatus(CEntity*, CEntity*, unsigned char, unsigned char, int*),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_6_5,
+        "_ZN23CAEPedSpeechAudioEntity16GetNextMoodToUseEs") {
+    static const Entry kTable[] = {
+        {"_ZN23CAEPedSpeechAudioEntity16GetNextMoodToUseEs", '2', "I", 0, 0x130}, // CAEPedSpeechAudioEntity::GetNextMoodToUse(short),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_6_6,
         "_ZN20CAEScriptAudioEntity20GetMissionAudioEventEh") {
     static const Entry kTable[] = {
-        {"_ZN21CAEVehicleAudioEntity25IsAccInhibitedForLowSpeedER14cVehicleParams", '1', "P", 0, 0x310}, // CAEVehicleAudioEntity::IsAccInhibitedForLowSpeed(cVehicleParams&)
-        {"_ZN21CAEVehicleAudioEntity22GetVehicleTypeForAudioEv", '2', "", 0, 0x310}, // CAEVehicleAudioEntity::GetVehicleTypeForAudio()
-        {"_ZN23CAECollisionAudioEntity28AddCollisionSoundIDToHistoryEhs", 'V', "II", 2, 0x27A0}, // CAECollisionAudioEntity::AddCollisionSoundIDToHistory(unsigned char, short)
-        {"_ZN23CAECollisionAudioEntity23GetCollisionSoundStatusEP7CEntityS1_hhPi", '1', "PPIIP", 0, 0x27A0}, // CAECollisionAudioEntity::GetCollisionSoundStatus(CEntity*, CEntity*, unsigned char, unsigned char, int*)
-        {"_ZN23CAEPedSpeechAudioEntity16GetNextMoodToUseEs", '2', "I", 0, 0x130}, // CAEPedSpeechAudioEntity::GetNextMoodToUse(short)
-        {"_ZN20CAEScriptAudioEntity20GetMissionAudioEventEh", '4', "I", 2, 0x2A8}, // CAEScriptAudioEntity::GetMissionAudioEvent(unsigned char)
+        {"_ZN20CAEScriptAudioEntity20GetMissionAudioEventEh", '4', "I", 2, 0x2A8}, // CAEScriptAudioEntity::GetMissionAudioEvent(unsigned char),
     };
     runTable(c, kTable);
 }
 
-DT_TEST(audio2, audio2_ped_vehicle_entities_7,
-        "_ZN20CAEScriptAudioEntity23SetMissionAudioPositionEhR7CVector",
-        "_ZN21CAEVehicleAudioEntity13GetSirenStateEPhS0_R14cVehicleParams",
-        "_ZN21CAEVehicleAudioEntityC1Ev",
+DT_TEST(audio2, audio2_ped_vehicle_entities_7_1,
+        "_ZN20CAEScriptAudioEntity23SetMissionAudioPositionEhR7CVector") {
+    static const Entry kTable[] = {
+        {"_ZN20CAEScriptAudioEntity23SetMissionAudioPositionEhR7CVector", 'V', "IP", 2, 0x2A8}, // CAEScriptAudioEntity::SetMissionAudioPosition(unsigned char, CVector&),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_7_2,
+        "_ZN21CAEVehicleAudioEntity13GetSirenStateEPhS0_R14cVehicleParams") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntity13GetSirenStateEPhS0_R14cVehicleParams", 'V', "PPP", 0, 0x310}, // CAEVehicleAudioEntity::GetSirenState(unsigned char*, unsigned char*, cVehicleParams&),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_7_3,
+        "_ZN21CAEVehicleAudioEntityC1Ev") {
+    static const Entry kTable[] = {
+        {"_ZN21CAEVehicleAudioEntityC1Ev", 'V', "", 0, 0x310}, // CAEVehicleAudioEntity::CAEVehicleAudioEntity(),
+    };
+    runTable(c, kTable);
+}
+
+DT_TEST(audio2, audio2_ped_vehicle_entities_7_4,
         "_ZN21CAEVehicleAudioEntityC2Ev") {
     static const Entry kTable[] = {
-        {"_ZN20CAEScriptAudioEntity23SetMissionAudioPositionEhR7CVector", 'V', "IP", 2, 0x2A8}, // CAEScriptAudioEntity::SetMissionAudioPosition(unsigned char, CVector&)
-        {"_ZN21CAEVehicleAudioEntity13GetSirenStateEPhS0_R14cVehicleParams", 'V', "PPP", 0, 0x310}, // CAEVehicleAudioEntity::GetSirenState(unsigned char*, unsigned char*, cVehicleParams&)
-        {"_ZN21CAEVehicleAudioEntityC1Ev", 'V', "", 0, 0x310}, // CAEVehicleAudioEntity::CAEVehicleAudioEntity()
-        {"_ZN21CAEVehicleAudioEntityC2Ev", 'V', "", 0, 0x310}, // CAEVehicleAudioEntity::CAEVehicleAudioEntity()
+        {"_ZN21CAEVehicleAudioEntityC2Ev", 'V', "", 0, 0x310}, // CAEVehicleAudioEntity::CAEVehicleAudioEntity(),
     };
     runTable(c, kTable);
 }

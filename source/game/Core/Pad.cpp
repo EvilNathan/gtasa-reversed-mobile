@@ -381,14 +381,17 @@ void CPad::Initialise() {
     m_bDebugCamPCOn = 0;
 }
 
-void CPad::Clear(bool clearDisableFlags, bool keepPhase) {
+// Arg2 TERAMATI (r4 pad_state_ops + disasm 0x4DA9F0): true clears
+// Phase but keeps the cheated/jetpack flag block; false keeps
+// Phase and clears that block. (Was inverted as keepPhase.)
+void CPad::Clear(bool clearDisableFlags, bool clearPhase) {
     NewState.Clear();
     OldState.Clear();
     PCTempKeyState.Clear();
     PCTempJoyState.Clear();
     PCTempMouseState.Clear();
     clearMouseStates();
-    if (!keepPhase)
+    if (clearPhase)
         Phase = 0;
     ShakeFreq = 0;
     ShakeDur = 0;
@@ -416,7 +419,7 @@ void CPad::Clear(bool clearDisableFlags, bool keepPhase) {
     bRhythm = 0;
     bWheelie = 0;
     bStoppie = 0;
-    if (!keepPhase) {
+    if (!clearPhase) {
         bHasCheated = 0;
         bDisableForbiddenTerr = 0;
         bDoorsLocked = 0;
@@ -858,11 +861,13 @@ int32 CPad::GetSteeringMode() {
 }
 
 // Analogue steering curve shared by GetSteeringLeftRight/UpDown.
-// Constants TERAMATI: 64 / 0.0078125 / 0.4.
+// Constants TERAMATI (r4 pad_getters -128 vs +128; disasm
+// 0x4DC664): touch vector is in -128..128, a = fabs(v)/128,
+// settings are percents (/100), help threshold fabs(v) > 64.
 static float steeringCurve(float v) {
-    float a = std::fabs(v) * 64.0f;
-    float s2 = static_cast<float>(setting(0x448)) * 0.0078125f;
-    float s3 = static_cast<float>(setting(0x470)) * 0.0078125f;
+    float a = std::fabs(v) * 0.0078125f;
+    float s2 = static_cast<float>(setting(0x448)) / 100.0f;
+    float s3 = static_cast<float>(setting(0x470)) / 100.0f;
     if (a < s2)
         return a * (s3 / s2);
     float ratio = (1.0f - s3) / (1.0f - s2);
@@ -887,13 +892,16 @@ int16 CPad::GetSteeringLeftRight() {
     if (mode == 0) {
         if (IsTouched(0xAC, &v, 1)) {
             result = static_cast<int>(v.x * steeringCurve(v.x) + acc);
-            if (std::fabs(v.x) > 0.4f)
+            if (std::fabs(v.x) > 64.0f)
                 HelpConditionSatisfied(4);
         }
     } else if (mode == 2) {
         if (setting(0x88) == 2 && g_widgets[173] &&
-            IsTouched(0xAD, &v, 1))
+            IsTouched(0xAD, &v, 1)) {
+            if (std::fabs(v.x) > 64.0f)
+                HelpConditionSatisfied(4);
             result = static_cast<int>(v.x + acc);
+        }
     } else if (mode == 1) {
         IsTouched(6, nullptr, 1); // results discarded (TERAMATI)
         IsTouched(5, nullptr, 1);
@@ -903,7 +911,9 @@ int16 CPad::GetSteeringLeftRight() {
         }
         if (IsTouched(6, nullptr, 1)) {
             HelpConditionSatisfied(4);
-            result = static_cast<uint16>(acc) + 128;
+            // TERAMATI disasm: (result & 0xFFFF) + 128, i.e. the
+            // left-touch result feeds the right-touch one.
+            result = static_cast<uint16>(result) + 128;
         }
     }
     // Quirk: gamepad with centred stick zeroes the result.
@@ -1067,7 +1077,7 @@ int16 CPad::GetPedWalkLeftRight() {
         return 0;
     CVector2D v;
     if (IsTouched(0xA7, &v, 1)) {
-        if (std::fabs(v.x) > 0.4f)
+        if (std::fabs(v.x) > 64.0f)
             HelpConditionSatisfied(4);
         return static_cast<int16>(static_cast<int>(v.x));
     }
@@ -1082,7 +1092,7 @@ int16 CPad::GetPedWalkUpDown() {
         return 0;
     CVector2D v;
     if (IsTouched(0xA7, &v, 1)) {
-        if (std::fabs(v.y) > 0.4f)
+        if (std::fabs(v.y) > 64.0f)
             HelpConditionSatisfied(4);
         return static_cast<int16>(static_cast<int>(v.y));
     }

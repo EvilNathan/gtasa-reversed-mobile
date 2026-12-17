@@ -559,6 +559,8 @@ int _tr_tally(DeflateState* s, unsigned dist, unsigned lc) {
     return (s->last_lit == s->lit_bufsize - 1) ? 1 : 0;
 }
 
+void send_tree(DeflateState* s, CtData* tree, int max_code)
+    asm("send_tree");
 void send_tree(DeflateState* s, CtData* tree, int max_code) {
     if (!s || !tree) return;
     // RLE panjang kode (16=ulang 3-6, 17=nol 3-10, 18=nol 11-138).

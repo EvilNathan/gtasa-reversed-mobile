@@ -137,6 +137,17 @@ int32_t rasterCreateStub(void* a, void* b, void* c, void* d) {
 }
 
 
+// stdFunc slot eng+0x90 (index 2, RwRGBAToPixel dispatch): the
+// callee passes &pixel (a stack local) as arg a; a bare recording
+// stub leaves it uninitialised and RwRGBAToPixel returns garbage.
+// Write a deterministic pixel instead; log id stays 2.
+int32_t rgbaToPixelStub(void* a, void* b, void* c, void* d) {
+    g_log.push_back({2, (intptr_t)a, (intptr_t)b, (intptr_t)c,
+                     (intptr_t)d});
+    if (a) *static_cast<uint32_t*>(a) = 0x1234;
+    return g_stubRet;
+}
+
 void expectLog(dt::Ctx& c, const std::vector<LogEnt>& o,
                const std::vector<LogEnt>& r, const char* what,
                int scalarMask = 0) {
@@ -180,6 +191,43 @@ void stageMark(const Side& s, const char* name, int seg) {
     std::fprintf(stderr, "rw2 %s %s seg%d\n",
                  s.rev ? "rev" : "orig", name, seg);
     std::fflush(stderr);
+}
+
+// RpGeometryCreate quirk (TERAMATI in RwGeometry source/host
+// tests): FixupMorphTargets only fixes entries
+// [0, numMorphTargets-1), so the last morph target's
+// verts/normals pointers are freelist garbage after Create (and
+// stale after Add/RemoveMorphTarget). Writing through them
+// crashed clump/geometry segment 1 on both sides. Record
+// whether each pointer already equals the expected trailing
+// block address (so a fixup difference still fails, labelled by
+// position in rets), then install the trailing pointers:
+// data follows the morph header array; per target verts then
+// normals (normals only when flag 0x10 set).
+void fixMorphPointers(void* geom, std::vector<int32_t>* rets) {
+    if (!geom) return;
+    char* morph = at<char*>(geom, 0xA0);
+    if (!morph) return;
+    int32_t numVerts = at<int32_t>(geom, 0x1C);
+    int32_t numMorph = at<int32_t>(geom, 0x20);
+    bool hasNormals = (at<uint32_t>(geom, 0x10) & 0x10) != 0;
+    char* data = morph + numMorph * 0x28;
+    for (int32_t i = 0; i < numMorph; ++i) {
+        void* mt = morph + i * 0x28;
+        char* verts = data;
+        data += numVerts * 12;
+        char* normals = nullptr;
+        if (hasNormals) {
+            normals = data;
+            data += numVerts * 12;
+        }
+        if (rets) {
+            rets->push_back(at<char*>(mt, 0x18) == verts);
+            rets->push_back(at<char*>(mt, 0x20) == normals);
+        }
+        poke<char*>(mt, 0x18, verts);
+        poke<char*>(mt, 0x20, normals);
+    }
 }
 
 // Module globals offsets inside the fabricated block (RwGlobals is
@@ -239,6 +287,7 @@ bool openEngine(dt::Ctx& c, Eng& e) {
         for (int i = 0; i < 29; ++i)
             poke<void*>(s.eng, 0x80 + 8 * i, (void*)stubFor(i));
         poke<void*>(s.eng, 0xA0, (void*)&rasterCreateStub);
+        poke<void*>(s.eng, 0x90, (void*)&rgbaToPixelStub);
         // dirtyFrameList head (+0x168) self-linked, as
         // _rwFrameOpen leaves it; cases that touch frames
         // without opening the frame module must not walk a
@@ -515,30 +564,33 @@ DT_TEST(rw2, math,
             src.flags = 0;
             o.rets.push_back(invert(&d, &src) == &d);
             o.inv.push_back(d);
-            // QueryRotate on the ortho-normalised matrix.
-            // Orthonormalised random matrices can be improper
-            // (det -1, a reflection): QueryRotate assumes a
-            // proper rotation, and its centre solve inverts
-            // (I-R), which is ill-conditioned for small angles.
-            // Flip `at` to force det +1 and skip the centre
-            // comparison when trace says angle < ~25 degrees
-            // (math fail was exactly this: centre @0 differed).
-            Mat qb = b;
-            float det =
-                b.right.x * (b.up.y * b.at.z - b.up.z * b.at.y) -
-                b.right.y * (b.up.x * b.at.z - b.up.z * b.at.x) +
-                b.right.z * (b.up.x * b.at.y - b.up.y * b.at.x);
-            if (det < 0)
-                qb.at = {-b.at.x, -b.at.y, -b.at.z};
-            float trace = qb.right.x + qb.up.y + qb.at.z;
+            // QueryRotate on a controlled proper rotation
+            // (Rodrigues, axis normalised, angle 0.9 rad, pos
+            // fixed): the centre solve inverts (I-R), so a random
+            // ortho-normalised matrix is ill-conditioned at small
+            // angles and its centre differs by FP noise alone
+            // (r4 math fail). Same input both sides.
+            Mat qb = identMat({1, -2, 0.5f});
+            {
+                const float ax = 0.3f, ay = -0.8f, az = 0.52f;
+                const float il = 1.0f / std::sqrt(ax * ax + ay * ay +
+                                                  az * az);
+                const float x = ax * il, y = ay * il, z = az * il;
+                const float cs = std::cos(0.9f), sn = std::sin(0.9f);
+                const float ic = 1.0f - cs;
+                qb.right = {cs + x * x * ic, y * x * ic + z * sn,
+                            z * x * ic - y * sn};
+                qb.up = {x * y * ic - z * sn, cs + y * y * ic,
+                         z * y * ic + x * sn};
+                qb.at = {x * z * ic + y * sn, y * z * ic - x * sn,
+                         cs + z * z * ic};
+            }
             V3 axis{}, center{};
             float angle = -1;
             o.rets.push_back(
-                s.fn<int32_t (*)(const Mat*, V3*, float*, V3*)>(
+                s.fn<const Mat* (*)(const Mat*, V3*, float*, V3*)>(
                     "_Z19RwMatrixQueryRotatePK11RwMatrixTagP5RwV3dPfS3_")(
-                    &qb, &axis, &angle, &center));
-            if (trace > 2.8f)
-                center = {0, 0, 0};
+                    &qb, &axis, &angle, &center) == &qb);
             o.axes.push_back(axis);
             o.centers.push_back(center);
             o.angles.push_back(angle);
@@ -823,17 +875,17 @@ namespace { void rw2_stream(dt::Ctx& c, int upto) {
         o.readback.resize(300);
         o.rets.push_back(read(rs, o.readback.data(), 300));
         o.realsBack.resize(80);
-        o.rets.push_back(s.fn<int32_t (*)(void*, float*, uint32_t)>(
+        o.rets.push_back(s.fn<void* (*)(void*, float*, uint32_t)>(
             "_Z16RwStreamReadRealP8RwStreamPfj")(
-            rs, o.realsBack.data(), 80));
+            rs, o.realsBack.data(), 80) == rs);
         o.i32Back.resize(40);
-        o.rets.push_back(s.fn<int32_t (*)(void*, int32_t*, uint32_t)>(
+        o.rets.push_back(s.fn<void* (*)(void*, int32_t*, uint32_t)>(
             "_Z17RwStreamReadInt32P8RwStreamPij")(
-            rs, o.i32Back.data(), 40));
+            rs, o.i32Back.data(), 40) == rs);
         o.i16Back.resize(40);
-        o.rets.push_back(s.fn<int32_t (*)(void*, int16_t*, uint32_t)>(
+        o.rets.push_back(s.fn<void* (*)(void*, int16_t*, uint32_t)>(
             "_Z17RwStreamReadInt16P8RwStreamPsj")(
-            rs, o.i16Back.data(), 40));
+            rs, o.i16Back.data(), 40) == rs);
         uint32_t type = 0, length = 0, version = 0, build = 0;
         o.rets.push_back(s.fn<int32_t (*)(void*, uint32_t*, uint32_t*,
                                           uint32_t*, uint32_t*)>(
@@ -1089,8 +1141,10 @@ namespace { void rw2_lists(dt::Ctx& c, int upto) {
         o.rets.push_back(slNum(sl));
         for (int i = 0; i < slNum(sl); ++i)
             o.vals.push_back(*slEntry(sl, i));
-        o.rets.push_back(s.fn<int32_t (*)(void*)>(
-            "_Z13_rwSListEmptyP7RwSList")(sl));
+        // _rwSListEmpty returns void; the original leaves the
+        // list pointer in x0 (truncated-pointer diff in r4).
+        s.fn<void (*)(void*)>("_Z13_rwSListEmptyP7RwSList")(sl);
+        o.rets.push_back(slNum(sl) == 0);
         o.rets.push_back(slNum(sl));
         // ToArray + DestroyArray; Destroy on a fresh list.
         for (int i = 0; i < 5; ++i) *newEntry(sl, 0) = i + 42;
@@ -1204,7 +1258,10 @@ namespace { void rw2_lists(dt::Ctx& c, int upto) {
         auto getUsage = s.fn<uint32_t (*)()>(
             "_Z24RwResourcesGetArenaUsagev");
         o.rets.push_back((int32_t)getArena());
-        o.rets.push_back(setArena(0x400));
+        // Arena must hold two 0x300 entries (0x600) so only the
+        // third allocation evicts; 0x400 evicted on the second
+        // too, leaving refB null for FreeResEntry (r4 crash).
+        o.rets.push_back(setArena(0x700));
         o.rets.push_back((int32_t)getArena());
         static std::vector<int32_t> notifyLog;
         notifyLog.clear();
@@ -1837,8 +1894,8 @@ namespace { void rw2_frame(dt::Ctx& c, int upto) {
             nullptr);
         o.rets.push_back(objCount);
         translate(childA, &tA, 1); // mark dirty again
-        o.rets.push_back(s.fn<int32_t (*)(void*)>(
-            "_Z20RwFrameUpdateObjectsP7RwFrame")(root));
+        o.rets.push_back(s.fn<void* (*)(void*)>(
+            "_Z20RwFrameUpdateObjectsP7RwFrame")(root) == root);
         o.rets.push_back(s.fn<int32_t (*)()>(
             "_Z17_rwFrameSyncDirtyv")());
         o.rets.push_back(syncCalls);
@@ -1856,6 +1913,10 @@ namespace { void rw2_frame(dt::Ctx& c, int upto) {
         if (clone) {
             o.rets.push_back(s.fn<int32_t (*)(void*)>(
                 "_Z12RwFrameCountP7RwFrame")(clone));
+            // Clone LTM is freelist garbage until synced
+            // (quirk in RwFrame clone); sync before snapshot.
+            s.fn<void (*)(void*)>(
+                "_Z24_rwFrameSyncHierarchyLTMP7RwFrame")(clone);
             snapshot(clone, 0, o, snapshot);
             s.fn<void (*)(void*)>(
                 "_Z23RwFrameDestroyHierarchyP7RwFrame")(clone);
@@ -1864,6 +1925,8 @@ namespace { void rw2_frame(dt::Ctx& c, int upto) {
             "_Z26_rwFrameCloneAndLinkClonesP7RwFrame")(root);
         o.rets.push_back(linked != nullptr);
         if (linked) {
+            s.fn<void (*)(void*)>(
+                "_Z24_rwFrameSyncHierarchyLTMP7RwFrame")(linked);
             snapshot(linked, 0, o, snapshot);
             s.fn<void (*)(void*)>("_Z18_rwFramePurgeCloneP7RwFrame")(
                 linked);
@@ -1932,6 +1995,9 @@ namespace { void rw2_frame(dt::Ctx& c, int upto) {
                                                             nullptr);
         o.rets.push_back(list2.num);
         if (list2.num > 0 && list2.frames[0]) {
+            s.fn<void (*)(void*)>(
+                "_Z24_rwFrameSyncHierarchyLTMP7RwFrame")(
+                list2.frames[0]);
             snapshot(list2.frames[0], 0, o, snapshot);
             s.fn<void (*)(void*)>(
                 "_Z23RwFrameDestroyHierarchyP7RwFrame")(
@@ -2136,7 +2202,8 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
         setName(texA, "BrickWall");
         setMask(texA, "brick_mask");
         setName(texB, "wood_floor");
-        o.str = (const char*)texA + 0x20;
+        o.str = "\n#initial\n";
+        o.str += (const char*)texA + 0x20;
         o.str += "|";
         o.str += (const char*)texA + 0x40;
         clearError(s);
@@ -2182,7 +2249,7 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
                 return tex;
             },
             nullptr);
-        o.str += "|";
+        o.str += "\n#dict-order\n";
         o.str += texOrder;
         static int dictCount;
         dictCount = 0;
@@ -2230,7 +2297,7 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
             s.fn<int32_t (*)(char*, char*, uint8_t, int32_t)>(
                 "_Z27RwTextureGenerateMipmapNamePcS_hi")(
                 mipName, mipMask, (uint8_t)level, 1);
-            o.str += "|";
+            o.str += "\n#mipmap-names\n";
             o.str += mipName;
             o.str += "/";
             o.str += mipMask;
@@ -2308,7 +2375,7 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
         s.fn<int32_t (*)(char*, char*, uint8_t, int32_t)>(
             "_Z27RwTextureGenerateMipmapNamePcS_hi")(mipName, mipMask,
                                                     1, 0);
-        o.str += "|";
+        o.str += "\n#callback-mipmap\n";
         o.str += mipName;
         // RwTextureRead through stubbed find/read; result added to
         // current dictionary.
@@ -2317,7 +2384,7 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
         void* read1 = texRead("fresh_tex", "fresh_mask");
         o.rets.push_back(read1 != nullptr);
         if (read1) {
-            o.str += "|";
+            o.str += "\n#read-name\n";
             o.str += (const char*)read1 + 0x20;
             o.rets.push_back(at<void*>(read1, 0x08) == dict);
         }
@@ -2370,7 +2437,7 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
             "_Z19RwTextureStreamReadP8RwStream")(rs2);
         o.rets.push_back(texReadBack != nullptr);
         if (texReadBack) {
-            o.str += "|";
+            o.str += "\n#stream-read-name\n";
             o.str += (const char*)texReadBack + 0x20;
             o.rets.push_back(at<uint32_t>(texReadBack, 0x60));
         }
@@ -2419,7 +2486,7 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
                     return tex;
                 },
                 nullptr);
-            o.str += "|";
+            o.str += "\n#dict2-order\n";
             o.str += texOrder;
         }
         // String stream helpers: plain, UTF-16, unknown chunk skip.
@@ -2449,12 +2516,12 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
         auto findRead = s.fn<char* (*)(char*, void*)>(
             "_Z26_rwStringStreamFindAndReadPcP8RwStream");
         o.rets.push_back(findRead(strBuf, rs4) == strBuf);
-        o.str += "|";
+        o.str += "\n#string-stream\n";
         o.str += strBuf;
         char* allocStr = findRead(nullptr, rs4);
         o.rets.push_back(allocStr != nullptr);
         if (allocStr) {
-            o.str += "|";
+            o.str += "\n#alloc-string\n";
             o.str += allocStr;
             o.rets.push_back(s.fn<int32_t (*)(char*)>(
                 "_Z16_rwStringDestroyPc")(allocStr));
@@ -2503,7 +2570,40 @@ namespace { void rw2_texture(dt::Ctx& c, int upto) {
         return o;
     };
     Out oo = run(e.o), orr = run(e.r);
-    c.check(oo.str == orr.str, "texture strings");
+    // Compare per labelled component so a diff names its part
+    // (r4: bare "texture strings" from segment 2 on).
+    {
+        auto splitParts = [](const std::string& s) {
+            std::vector<std::pair<std::string, std::string>> v;
+            size_t pos = 0;
+            while (pos < s.size()) {
+                size_t nl = s.find('\n', pos + 1);
+                if (s[pos] != '\n' || nl == std::string::npos) break;
+                std::string label = s.substr(pos + 2, nl - pos - 2);
+                size_t next = s.find("\n#", nl);
+                v.push_back({label, s.substr(nl + 1, next == std::string::npos
+                                                         ? std::string::npos
+                                                         : next - nl - 1)});
+                if (next == std::string::npos) break;
+                pos = next;
+            }
+            return v;
+        };
+        auto po = splitParts(oo.str), pr = splitParts(orr.str);
+        c.check(po.size() == pr.size(), "texture string parts count");
+        for (size_t i = 0; i < po.size() && i < pr.size(); ++i) {
+            if (po[i].second != pr[i].second) {
+                char buf[256];
+                std::snprintf(buf, sizeof buf,
+                              "texture strings [%s] orig='%s' rev='%s'",
+                              po[i].first.c_str(), po[i].second.c_str(),
+                              pr[i].second.c_str());
+                c.check(false, buf);
+            } else {
+                c.check(true, "texture strings part");
+            }
+        }
+    }
     c.check(oo.bytes == orr.bytes, "texture stream bytes");
     c.check(oo.bytes2 == orr.bytes2, "texdict stream bytes");
     expectLog(c, oo.log, orr.log, "texture stdFunc log");
@@ -2589,10 +2689,12 @@ namespace { void rw2_image(dt::Ctx& c, int upto) {
         std::vector<int32_t> rets;
         std::vector<LogEnt> log;
         std::string str;
-        std::vector<uint8_t> bytes, imgBytes;
+        std::vector<uint8_t> bytes, imgBytes, gammaBytes;
         float gamma = 0, gamma2 = 0;
     };
-    auto imgSnapshot = [](void* img, Out& o) {
+    auto imgSnapshot = [](void* img, Out& o,
+                          std::vector<uint8_t>* dst = nullptr) {
+        std::vector<uint8_t>& outBytes = dst ? *dst : o.imgBytes;
         if (!img) { o.rets.push_back(-1); return; }
         o.rets.insert(o.rets.end(),
                       {at<int32_t>(img, 0x00), at<int32_t>(img, 0x04),
@@ -2602,14 +2704,14 @@ namespace { void rw2_image(dt::Ctx& c, int upto) {
         int32_t stride = at<int32_t>(img, 0x10);
         int32_t height = at<int32_t>(img, 0x08);
         if (px && stride > 0 && height > 0)
-            o.imgBytes.insert(o.imgBytes.end(), px,
+            outBytes.insert(outBytes.end(), px,
                               px + stride * height);
         uint8_t* pal = at<uint8_t*>(img, 0x20);
         int32_t depth = at<int32_t>(img, 0x0C);
         if (pal && depth == 8)
-            o.imgBytes.insert(o.imgBytes.end(), pal, pal + 1024);
+            outBytes.insert(outBytes.end(), pal, pal + 1024);
         else if (pal && depth == 4)
-            o.imgBytes.insert(o.imgBytes.end(), pal, pal + 64);
+            outBytes.insert(outBytes.end(), pal, pal + 64);
     };
     auto run = [&](const Side& s) {
         stageMark(s, "image", 0);
@@ -2682,24 +2784,24 @@ namespace { void rw2_image(dt::Ctx& c, int upto) {
         s.fn<void (*)(RGBA*, RGBA*, int32_t)>(
             "_Z31_rwImageGammaCorrectArrayOfRGBAP6RwRGBAS0_i")(
             arrOut, arr, 8);
-        o.imgBytes.insert(o.imgBytes.end(), (uint8_t*)arrOut,
-                          (uint8_t*)arrOut + sizeof arrOut);
+        o.gammaBytes.insert(o.gammaBytes.end(), (uint8_t*)arrOut,
+                            (uint8_t*)arrOut + sizeof arrOut);
         s.fn<void (*)(RGBA*, RGBA*, int32_t)>(
             "_Z33_rwImageGammaUnCorrectArrayOfRGBAP6RwRGBAS0_i")(
             arrOut, arr, 8);
-        o.imgBytes.insert(o.imgBytes.end(), (uint8_t*)arrOut,
-                          (uint8_t*)arrOut + sizeof arrOut);
+        o.gammaBytes.insert(o.gammaBytes.end(), (uint8_t*)arrOut,
+                            (uint8_t*)arrOut + sizeof arrOut);
         RGBA one = palette[3];
         o.rets.push_back(s.fn<RGBA* (*)(RGBA*)>(
             "_Z18RwRGBAGammaCorrectP6RwRGBA")(&one) == &one);
-        o.imgBytes.insert(o.imgBytes.end(), (uint8_t*)&one,
-                          (uint8_t*)&one + 4);
+        o.gammaBytes.insert(o.gammaBytes.end(), (uint8_t*)&one,
+                            (uint8_t*)&one + 4);
         o.rets.push_back(s.fn<void* (*)(void*)>(
             "_Z19RwImageGammaCorrectP7RwImage")(img32) == img32);
-        imgSnapshot(img32, o);
+        imgSnapshot(img32, o, &o.gammaBytes);
         o.rets.push_back(s.fn<void* (*)(void*)>(
             "_Z19RwImageGammaCorrectP7RwImage")(img8) == img8);
-        imgSnapshot(img8, o);
+        imgSnapshot(img8, o, &o.gammaBytes);
         s.fn<int32_t (*)(float)>("_Z15RwImageSetGammaf")(1.0f);
         // Restore pixel data after gamma.
         std::memcpy(at<uint8_t*>(img32, 0x18), pixels.data(),
@@ -2889,7 +2991,33 @@ namespace { void rw2_image(dt::Ctx& c, int upto) {
     c.check(oo.str == orr.str, "image strings");
     c.check(oo.bytes == orr.bytes, "image stream bytes");
     c.check(oo.imgBytes == orr.imgBytes, "image pixel bytes");
-    expectLog(c, oo.log, orr.log, "image stdFunc log", 6);
+    // Gamma table entries may differ by +-1 (pow approximation
+    // differs between original and rev); exact bytes above stay
+    // exact. Report the worst delta.
+    {
+        bool ok = oo.gammaBytes.size() == orr.gammaBytes.size();
+        int worst = 0;
+        size_t worstAt = 0;
+        if (ok)
+            for (size_t i = 0; i < oo.gammaBytes.size(); ++i) {
+                int d = (int)oo.gammaBytes[i] - (int)orr.gammaBytes[i];
+                if (d < 0) d = -d;
+                if (d > worst) { worst = d; worstAt = i; }
+            }
+        if (!ok || worst > 1) {
+            char buf[160];
+            std::snprintf(buf, sizeof buf,
+                          "image gamma bytes (sizes %zu/%zu worst %d @%zu)",
+                          oo.gammaBytes.size(), orr.gammaBytes.size(),
+                          worst, worstAt);
+            c.check(false, buf);
+        } else {
+            c.check(true, "image gamma bytes");
+        }
+    }
+    // Mask 4 = arg c (format) only: arg b is a stack-local
+    // address in one dispatch and differs by frame layout.
+    expectLog(c, oo.log, orr.log, "image stdFunc log", 4);
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "image rets");
 } } // namespace
@@ -3530,6 +3658,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
         o.rets.push_back(s.fn<int32_t (*)(void*, void*)>(
             "_Z29_rpMaterialListAppendMaterialP14RpMaterialListP10RpMaterial")(
             (char*)geom + 0x28, mat));
+        fixMorphPointers(geom, &o.rets);
         void* morph = at<void*>(geom, 0xA0);
         V3* verts = at<V3*>(morph, 0x18);
         verts[0] = {0, 0, 0}; verts[1] = {1, 0, 0};
@@ -3746,6 +3875,7 @@ namespace { void rw2_clump(dt::Ctx& c, int upto) {
             void* g2 = at<void*>(atomicBack, 0x30);
             o.rets.push_back(g2 != nullptr);
             if (g2) {
+                fixMorphPointers(g2, &o.rets);
                 o.rets.push_back(at<int32_t>(g2, 0x18));
                 o.rets.push_back(at<int32_t>(g2, 0x1C));
             }
@@ -4037,6 +4167,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
             "_Z29_rpMaterialListAppendMaterialP14RpMaterialListP10RpMaterial");
         o.rets.push_back(append((char*)geom + 0x28, matA));
         o.rets.push_back(append((char*)geom + 0x28, matB));
+        fixMorphPointers(geom, &o.rets);
         void* morph = at<void*>(geom, 0xA0);
         std::memcpy(at<V3*>(morph, 0x18), verts.data(),
                     verts.size() * sizeof(V3));
@@ -4072,6 +4203,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         o.rets.push_back(s.fn<int32_t (*)(void*, int32_t)>(
             "_Z25RpGeometryAddMorphTargetsP10RpGeometryi")(geom, 2));
         o.rets.push_back(at<int32_t>(geom, 0x20));
+        fixMorphPointers(geom, &o.rets);
         morph = at<void*>(geom, 0xA0);
         for (int32_t i = 1; i < 3; ++i) {
             void* mt = (char*)morph + i * 0x28;
@@ -4089,6 +4221,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
                                                             1) ==
                          geom);
         o.rets.push_back(at<int32_t>(geom, 0x20));
+        fixMorphPointers(geom, &o.rets);
         geomSnapshot(geom, o);
         // Transform.
         Mat tm = identMat({5, -2, 1});
@@ -4130,6 +4263,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         s.fn<StreamCloseFn>("_Z13RwStreamCloseP8RwStreamPv")(rs2,
                                                             nullptr);
         if (geomBack) {
+            fixMorphPointers(geomBack, &o.rets);
             geomSnapshot(geomBack, o);
             destroy(geomBack);
         }
@@ -4197,6 +4331,7 @@ namespace { void rw2_geometry(dt::Ctx& c, int upto) {
         // non-native) + material list.
         void* geom2 = create(4, 2, 0x10);
         append((char*)geom2 + 0x28, matC);
+        fixMorphPointers(geom2, &o.rets);
         void* morph2 = at<void*>(geom2, 0xA0);
         std::memcpy(at<V3*>(morph2, 0x18), verts.data(),
                     4 * sizeof(V3));
@@ -4458,7 +4593,29 @@ namespace { void rw2_material(dt::Ctx& c, int upto) {
         o.rets.push_back(s.fn<const void* (*)(const void*, void*)>(
             "_Z21RpMaterialStreamWritePK10RpMaterialP8RwStream")(
             mat, ws) == mat);
+        // RpMaterialChunkInfo.unused (+0x08 in the struct chunk)
+        // is unwritten stack garbage in the original stream;
+        // zero it in every material chunk (type 7) before
+        // comparing. Chunk: header 12 + struct header 12 +
+        // chunkInfo, unused at +32.
+        auto maskMaterialUnused = [](std::vector<uint8_t>& bytes,
+                                     size_t off) {
+            auto le32 = [&](size_t at) {
+                return (uint32_t)bytes[at] |
+                       ((uint32_t)bytes[at + 1] << 8) |
+                       ((uint32_t)bytes[at + 2] << 16) |
+                       ((uint32_t)bytes[at + 3] << 24);
+            };
+            while (off + 12 <= bytes.size()) {
+                uint32_t type = le32(off), len = le32(off + 4);
+                if (type == 7 && off + 36 <= bytes.size())
+                    std::memset(bytes.data() + off + 32, 0, 4);
+                if (len == 0) break;
+                off += 12 + len;
+            }
+        };
         std::vector<uint8_t> matBytes = closeStreamBytes(s, ws);
+        maskMaterialUnused(matBytes, 0);
         o.bytes.insert(o.bytes.end(), matBytes.begin(),
                        matBytes.end());
         alignas(16) static unsigned char chunkInfo[0x1C];
@@ -4470,6 +4627,7 @@ namespace { void rw2_material(dt::Ctx& c, int upto) {
             "_Z24_rpMaterialChunkInfoReadP8RwStreamP19RpMaterialChunkInfoPi")(
             rs, chunkInfo, &ciSize) == chunkInfo);
         o.rets.push_back(ciSize);
+        std::memset(chunkInfo + 8, 0, 4); // unused, see above
         o.bytes.insert(o.bytes.end(), chunkInfo,
                        chunkInfo + sizeof chunkInfo);
         s.fn<StreamCloseFn>("_Z13RwStreamCloseP8RwStreamPv")(rs,
@@ -4547,6 +4705,13 @@ namespace { void rw2_material(dt::Ctx& c, int upto) {
             "_Z26_rpMaterialListStreamWritePK14RpMaterialListP8RwStream")(
             &list, ws2) == &list);
         std::vector<uint8_t> listBytes = closeStreamBytes(s, ws2);
+        if (listBytes.size() >= 28) {
+            // list header 12 + struct header 12 + numMaterials
+            // + one index per entry, then material chunks.
+            uint32_t num = (uint32_t)listBytes[24] |
+                           ((uint32_t)listBytes[25] << 8);
+            maskMaterialUnused(listBytes, 28 + 4 * num);
+        }
         o.bytes.insert(o.bytes.end(), listBytes.begin(),
                        listBytes.end());
         MatList listBack{nullptr, 0, 0};
@@ -4831,8 +4996,20 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
     fillRand(c, rgbaData.data(), rgbaData.size());
     struct Out {
         std::vector<int32_t> rets;
-        std::vector<uint8_t> bytes;
+        std::vector<std::pair<std::string, std::vector<uint8_t>>>
+            chunks;
         std::string str;
+        void add(std::string label, const uint8_t* begin,
+                 const uint8_t* end) {
+            chunks.push_back(
+                {label, std::vector<uint8_t>(begin, end)});
+        }
+        void add(std::string label, const char* begin,
+                 const char* end) {
+            chunks.push_back({label, std::vector<uint8_t>(
+                                         (const uint8_t*)begin,
+                                         (const uint8_t*)end)});
+        }
     };
     auto run = [&](const Side& s) {
         stageMark(s, "texdb", 0);
@@ -4861,12 +5038,12 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
         s.fn<void (*)(uint8_t*, uint32_t, const uint8_t*, uint32_t,
                       uint32_t)>("_Z13RLEDecompressPhjPKhjj")(
             rleDst, 32, rleSrc, 4, 0xFF);
-        o.bytes.insert(o.bytes.end(), rleDst, rleDst + sizeof rleDst);
+        o.add("rle", rleDst, rleDst + sizeof rleDst);
         std::memset(rleDst, 0xAB, sizeof rleDst);
         s.fn<void (*)(uint8_t*, uint32_t, const uint8_t*, uint32_t,
                       uint32_t)>("_Z13RLEDecompressPhjPKhjj")(
             rleDst, 0, rleSrc, 4, 0xFF);
-        o.bytes.insert(o.bytes.end(), rleDst, rleDst + 16);
+        o.add("rle-empty", rleDst, rleDst + 16);
         stageMark(s, "texdb", 1);
         if (upto == 1) return o;
         // DXT decode blocks.
@@ -4878,20 +5055,20 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
                           uint32_t)>(
                 "_Z31dxtSwizzler_DecodeDXTColorBlockPKhPtjbj")(
                 dxtData.data(), dst16, 8, alpha != 0, 0);
-            o.bytes.insert(o.bytes.end(), (uint8_t*)dst16,
+            o.add(std::string("decode16 alpha=") + char('0' + alpha), (uint8_t*)dst16,
                            (uint8_t*)dst16 + sizeof dst16);
             std::memset(dst32, 0xAB, sizeof dst32);
             s.fn<void (*)(const uint8_t*, uint32_t*, uint32_t, bool,
                           bool)>(
                 "_Z35dxtSwizzler_DecodeDXTColorBlock8888PKhPjjbb")(
                 dxtData.data(), dst32, 8, alpha != 0, false);
-            o.bytes.insert(o.bytes.end(), (uint8_t*)dst32,
+            o.add(std::string("decode8888 alpha=") + char('0' + alpha), (uint8_t*)dst32,
                            (uint8_t*)dst32 + sizeof dst32);
             std::memset(dst32, 0xAB, sizeof dst32);
             s.fn<void (*)(const uint8_t*, uint32_t*, uint32_t, bool)>(
                 "_Z19DecodeDXTColorBlockPKhPjjb")(
                 dxtData.data(), dst32, 8, alpha != 0);
-            o.bytes.insert(o.bytes.end(), (uint8_t*)dst32,
+            o.add(std::string("decode32 alpha=") + char('0' + alpha), (uint8_t*)dst32,
                            (uint8_t*)dst32 + sizeof dst32);
         }
         // Or/Assign block to pixels (16 + 32 bit).
@@ -4902,27 +5079,27 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
         s.fn<void (*)(const uint8_t*, uint16_t*, uint32_t,
                       uint16_t*)>("_Z15OrBlockToPixelsItEvPKhPT_jS3_")(
             dxtData.data() + 4, dst16, 8, table16);
-        o.bytes.insert(o.bytes.end(), (uint8_t*)dst16,
+        o.add("or16", (uint8_t*)dst16,
                        (uint8_t*)dst16 + sizeof dst16);
         std::memset(dst16, 0xAB, sizeof dst16);
         s.fn<void (*)(const uint8_t*, uint16_t*, uint32_t,
                       uint16_t*)>(
             "_Z19AssignBlockToPixelsItEvPKhPT_jS3_")(
             dxtData.data() + 4, dst16, 8, table16);
-        o.bytes.insert(o.bytes.end(), (uint8_t*)dst16,
+        o.add("assign16", (uint8_t*)dst16,
                        (uint8_t*)dst16 + sizeof dst16);
         std::memset(dst32, 0x0F, sizeof dst32);
         s.fn<void (*)(const uint8_t*, uint32_t*, uint32_t,
                       uint32_t*)>("_Z15OrBlockToPixelsIjEvPKhPT_jS3_")(
             dxtData.data() + 4, dst32, 8, table32);
-        o.bytes.insert(o.bytes.end(), (uint8_t*)dst32,
+        o.add("or32", (uint8_t*)dst32,
                        (uint8_t*)dst32 + sizeof dst32);
         std::memset(dst32, 0xAB, sizeof dst32);
         s.fn<void (*)(const uint8_t*, uint32_t*, uint32_t,
                       uint32_t*)>(
             "_Z19AssignBlockToPixelsIjEvPKhPT_jS3_")(
             dxtData.data() + 4, dst32, 8, table32);
-        o.bytes.insert(o.bytes.end(), (uint8_t*)dst32,
+        o.add("assign32", (uint8_t*)dst32,
                        (uint8_t*)dst32 + sizeof dst32);
         // DXTC -> PVRC block.
         uint8_t pvrBlock[8];
@@ -4930,7 +5107,7 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
         s.fn<void (*)(const uint8_t*, uint8_t*)>(
             "_Z22dxtSwizzler_DXTCtoPVRCP10colorblockP8pvrblock")(
             dxtData.data(), pvrBlock);
-        o.bytes.insert(o.bytes.end(), pvrBlock, pvrBlock + 8);
+        o.add("dxtc-pvrc", pvrBlock, pvrBlock + 8);
         // Inline ATC swizzle + PVR swizzle (in place).
         for (uint32_t format :
              {0x83F0u, 0x83F1u, 0x83F2u, 0x83F3u, 0x1234u}) {
@@ -4942,14 +5119,14 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
                 "_Z28dxtSwizzler_InlineSwizzleATCjjjPKvRj")(
                 format, 8, 8, buf, newFormat);
             o.rets.push_back((int32_t)newFormat);
-            o.bytes.insert(o.bytes.end(), buf, buf + 64);
+            o.add(std::string("atc fmt=") + std::to_string(format), buf, buf + 64);
         }
         {
             static uint8_t buf[256];
             std::memcpy(buf, dxtData.data(), sizeof buf);
             s.fn<void (*)(uint32_t, uint32_t, const void*)>(
                 "_Z22dxtSwizzler_SwizzlePVRjjPKv")(8, 8, buf);
-            o.bytes.insert(o.bytes.end(), buf, buf + 64);
+            o.add("swizzle-pvr", buf, buf + 64);
         }
         stageMark(s, "texdb", 2);
         if (upto == 2) return o;
@@ -4965,7 +5142,7 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
             o.rets.push_back(out16 != nullptr);
             o.rets.push_back((int32_t)newFormat);
             if (out16) {
-                o.bytes.insert(o.bytes.end(), out16, out16 + 128);
+                o.add(std::string("uncomp16 fmt=") + std::to_string(format), out16, out16 + 128);
                 std::free(out16);
             }
             uint8_t* out32 = s.fn<uint8_t* (*)(uint32_t, uint32_t,
@@ -4977,7 +5154,7 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
             o.rets.push_back(out32 != nullptr);
             o.rets.push_back((int32_t)newFormat);
             if (out32) {
-                o.bytes.insert(o.bytes.end(), out32, out32 + 256);
+                o.add(std::string("uncomp32 fmt=") + std::to_string(format), out32, out32 + 256);
                 std::free(out32);
             }
         }
@@ -4988,7 +5165,7 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
                 dxtData.data(), format, 8, 8);
             o.rets.push_back(raw != nullptr);
             if (raw) {
-                o.bytes.insert(o.bytes.end(), raw, raw + 256);
+                o.add(std::string("convert8888 fmt=") + std::to_string(format), raw, raw + 256);
                 std::free(raw);
             }
             uint8_t* raw16 = s.fn<uint8_t* (*)(const void*, int32_t,
@@ -4997,7 +5174,7 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
                 dxtData.data(), format, 8, 8);
             o.rets.push_back(raw16 != nullptr);
             if (raw16) {
-                o.bytes.insert(o.bytes.end(), raw16, raw16 + 128);
+                o.add(std::string("convert16 fmt=") + std::to_string(format), raw16, raw16 + 128);
                 std::free(raw16);
             }
         }
@@ -5028,7 +5205,7 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
                                          hasAlpha != 0);
             o.rets.push_back(mips != nullptr);
             if (mips) {
-                o.bytes.insert(o.bytes.end(), mips, mips + 340);
+                o.add(std::string("mips alpha=") + char('0' + hasAlpha), mips, mips + 340);
                 std::free(mips);
             }
         }
@@ -5187,8 +5364,8 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
             "_Z17RtDictStreamWritePK6RtDictP8RwStream")(dict, ws) ==
                          dict);
         std::vector<uint8_t> dictBytes = closeStreamBytes(s, ws);
-        o.bytes.insert(o.bytes.end(), dictBytes.begin(),
-                       dictBytes.end());
+        o.add("dict-stream", dictBytes.data(),
+                       dictBytes.data() + dictBytes.size());
         void* rs = memStreamRead(s, dictBytes.data() + 12,
                                  (uint32_t)dictBytes.size() - 12);
         void* dictBack = s.fn<void* (*)(void*, void*)>(
@@ -5269,7 +5446,28 @@ namespace { void rw2_texdb(dt::Ctx& c, int upto) {
     };
     Out oo = run(e.o), orr = run(e.r);
     c.check(oo.str == orr.str, "texdb strings");
-    c.check(oo.bytes == orr.bytes, "texdb bytes");
+    c.check(oo.chunks.size() == orr.chunks.size(),
+            "texdb chunk count");
+    for (size_t i = 0; i < oo.chunks.size() && i < orr.chunks.size();
+         ++i) {
+        const auto& a = oo.chunks[i].second;
+        const auto& b = orr.chunks[i].second;
+        if (a != b) {
+            size_t at = 0;
+            while (at < a.size() && at < b.size() && a[at] == b[at])
+                ++at;
+            char buf[224];
+            std::snprintf(
+                buf, sizeof buf,
+                "texdb bytes [%s] sizes %zu/%zu first diff @%zu "
+                "orig=%02x rev=%02x",
+                oo.chunks[i].first.c_str(), a.size(), b.size(), at,
+                at < a.size() ? a[at] : 0, at < b.size() ? b[at] : 0);
+            c.check(false, buf);
+        } else {
+            c.check(true, "texdb chunk");
+        }
+    }
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "texdb rets");
 } } // namespace

@@ -118,7 +118,16 @@ void CTheZones::InitZonesPopulationSettings() { // 0x5121EC
 }
 
 void CTheZones::Init() { // 0x512068
+    // TERAMATI (r4 the_zones Init @63 orig=01 rev=00; disasm
+    // 0x512084): the clear loops write bytes 0x00..0x1E only, so
+    // each zone's Level byte (0x1F) survives Init (nav[0]/map[0]
+    // Level is set explicitly below).
+    uint8 navLevels[380];
+    for (int32 i = 0; i < 380; i++)
+        navLevels[i] = NavigationZoneArray[i].Level;
     std::memset(NavigationZoneArray, 0, sizeof(NavigationZoneArray));
+    for (int32 i = 0; i < 380; i++)
+        NavigationZoneArray[i].Level = navLevels[i];
     InitZonesPopulationSettings(); // inlined in the original
     TotalNumberOfNavigationZones = 1;
     TotalNumberOfZoneInfos = 1;
@@ -137,8 +146,10 @@ void CTheZones::Init() { // 0x512068
     m_CurrLevel = LEVEL_GENERIC;
 
     for (int32 i = 0; i < 39; i++) {
+        uint8 level = MapZoneArray[i].Level; // survives, see above
         std::memset(&MapZoneArray[i], 0, sizeof(CZone));
         MapZoneArray[i].ZoneType = ZONE_MAP;
+        MapZoneArray[i].Level = level;
     }
     TotalNumberOfMapZones = 1;
 

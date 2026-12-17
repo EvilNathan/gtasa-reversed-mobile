@@ -957,10 +957,12 @@ void NvQuatFromEuler(float *quat, float a, float b, float c) {
 void NvQuatMult(float *dst, const float *a, const float *b) {
     float ax = a[0], ay = a[1], az = a[2], aw = a[3];
     float bx = b[0], by = b[1], bz = b[2], bw = b[3];
-    dst[0] = ax * bw + aw * bx + az * by - ay * bz;
-    dst[1] = ay * bw + aw * by + ax * bz - az * bx;
-    dst[2] = az * bw + aw * bz + ay * bx - ax * by;
-    dst[3] = aw * bw - ax * bx - ay * by - az * bz;
+    // TERAMATI 0x3312F4 fmsub/fnmsub signs: NOT Hamilton.  The
+    // cross terms are both subtracted and w is the negated dot.
+    dst[0] = ax * bw + aw * bx - ay * bz - az * by;
+    dst[1] = ay * bw + aw * by - ax * bz - az * bx;
+    dst[2] = az * bw + aw * bz - ay * bx - ax * by;
+    dst[3] = -(ax * bx + ay * by + az * bz + aw * bw);
 }
 
 void NvQuatFromEulerReverse(float *quat, float a, float b, float c) {
@@ -980,11 +982,12 @@ float NvQuatDot(const float *a, const float *b) {
 void NvQuatNLerp(float *dst, const float *a, const float *b, float t) {
     float u = 1.0f - t;
     if (NvQuatDot(a, b) < 0.0f) {
-        // QUIRK TERAMATI: komponen x tandanya terbalik dari y/z/w.
+        // QUIRK TERAMATI 0x331488: x = t*b-u*a, but y/z/w are
+        // -(u*a+t*b) (fnmsub), not u*a-t*b.
         dst[0] = t * b[0] - u * a[0];
-        dst[1] = u * a[1] - t * b[1];
-        dst[2] = u * a[2] - t * b[2];
-        dst[3] = u * a[3] - t * b[3];
+        dst[1] = -(u * a[1] + t * b[1]);
+        dst[2] = -(u * a[2] + t * b[2]);
+        dst[3] = -(u * a[3] + t * b[3]);
     } else {
         dst[0] = u * a[0] + t * b[0];
         dst[1] = u * a[1] + t * b[1];

@@ -52,12 +52,11 @@ void ReportAllocFailure(int32 byteSize) {
     RwErrorSet(&error);
 }
 
-// Growth step (TERAMATI): count + count/4 with the +3 rounding
-// bias applied only to non-negative counts (arithmetic shift).
+// Growth step: count + count/4 (arithmetic shift). Device A/B
+// (r4 lists): 20 -> 25 -> 31 after 30 entries; a +3 rounding
+// bias would give 32 at the second growth, so there is none.
 int32 GrownCapacity(int32 numAllocated, int32 extra) {
-    const int32 quarter =
-        (numAllocated < 0 ? numAllocated : numAllocated + 3) >> 2;
-    return numAllocated + extra + quarter;
+    return numAllocated + extra + (numAllocated >> 2);
 }
 
 } // namespace

@@ -443,7 +443,7 @@ struct Snapshot {
 } // namespace
 
 namespace {
-void case_running_script_params_upto(dt::Ctx& c, int upto) {
+void case_running_script_params_upto(dt::Ctx& c, int upto, int from = 1) {
     PtrLocalFn oPtrLocal, rPtrLocal;
     PtrLocalArrFn oPtrLocalArr, rPtrLocalArr;
     ReadArrInfoFn oArrInfo, rArrInfo;
@@ -515,6 +515,15 @@ void case_running_script_params_upto(dt::Ctx& c, int upto) {
         c.expectMem(snap[0].mission, snap[1].mission, sizeof snap[0].mission, what);
     };
 
+    // Segment-only mode (r4: params_7 crash isolated to label
+    // vs random; earlier segments already pass in own cases).
+    if (from == 2) goto seg2;
+    if (from == 3) goto seg3;
+    if (from == 4) goto seg4;
+    if (from == 5) goto seg5;
+    if (from == 6) goto seg6;
+    if (from == 7) goto seg7;
+    if (from == 8) goto seg8;
     if (upto < 1) return; // split checkpoint
     // GetPointerToLocalVariable / ArrayElement (pointer arithmetic
     // only; mission flag selects the shared mission locals).
@@ -560,6 +569,7 @@ void case_running_script_params_upto(dt::Ctx& c, int upto) {
         }
 
     // CollectNextParameterWithoutIncreasingPC: every operand type,
+  seg2:
     if (upto < 2) return; // split checkpoint
     // unknown types (-1, PC restored), float bit patterns, array
     // index sources and truncations.
@@ -609,6 +619,7 @@ void case_running_script_params_upto(dt::Ctx& c, int upto) {
         nextCase("CollectNext mission local arr");
     }
 
+  seg3:
     if (upto < 3) return; // split checkpoint
     // CollectParameters: mixed sequence, unknown operand leaves its
     // ScriptParams slot untouched, count 0, mission locals.
@@ -679,6 +690,7 @@ void case_running_script_params_upto(dt::Ctx& c, int upto) {
                 });
     }
 
+  seg4:
     if (upto < 4) return; // split checkpoint
     // ReadParametersForNewlyStartedScript: 0-terminated operands into
     // the target's Locals directly. Unknown types are avoided: the
@@ -731,6 +743,7 @@ void case_running_script_params_upto(dt::Ctx& c, int upto) {
         }
     }
 
+  seg5:
     if (upto < 5) return; // split checkpoint
     // GetPointerToScriptVariable: string/array type families and the
     // Locals[0] fallback; the argument is unused in the original.
@@ -771,7 +784,7 @@ void case_running_script_params_upto(dt::Ctx& c, int upto) {
             code.Reset(); code.U8(type); code.I32(0);
             ptrCase(type, "GetPointerToScriptVariable fallback");
         }
-        // Type 19 offset truncation: (index << 2) & 0xFFFF.
+        // Type 19 offset: (index & 0xFFFF) << 2 (ubfiz, 18 bits).
         seed = Seed();
         seed.locals[2] = 0x4001;
         code.Reset(); code.U8(19); code.U16(10); code.U16(2); code.U16(4);
@@ -782,6 +795,7 @@ void case_running_script_params_upto(dt::Ctx& c, int upto) {
         ptrCase(3, "GetPointerToScriptVariable mission local");
     }
 
+  seg6:
     if (upto < 6) return; // split checkpoint
     // ReadTextLabelFromScript: literal/global/local/array string
     // types, length clamping, zero padding, untouched default.
@@ -811,6 +825,21 @@ void case_running_script_params_upto(dt::Ctx& c, int upto) {
             code.Reset(); code.U8(15); code.Bytes("FIXED16LABEL\0\0\0\0", 16);
             labelCase(len, "ReadTextLabel fixed16");
         }
+    }
+  seg7:
+    if (upto < 7) return; // split checkpoint (label arrays)
+    {
+        seed = Seed();
+        seed.locals[2] = 2;
+        seed.Global(64, 1);
+        auto labelCase = [&](u8 length, const char* what) {
+            runBoth(what,
+                    [&](int side, ScriptBuf& s, ScriptBuf&, u8* out, u8*, u8*) -> i64 {
+                        (side ? rLabel : oLabel)(&s, reinterpret_cast<char*>(out), length);
+                        return 0;
+                    });
+        };
+        const u8 lengths[] = {0, 1, 8, 15, 16, 17, 32, 255};
         for (u8 len : lengths) {
             code.Reset(); code.U8(12); code.U16(3100); code.U16(2); code.U16(4);
             labelCase(len, "ReadTextLabel global arr8");
@@ -838,6 +867,8 @@ void case_running_script_params_upto(dt::Ctx& c, int upto) {
         labelCase(16, "ReadTextLabel mission local");
     }
 
+  seg8:
+    if (upto < 8) return; // split checkpoint (random operands)
     // Random operand sequences: Collect, Store (store-safe types
     // only, unknown as a single inserted byte) and CollectNext.
     for (int iter = 0; iter < 300; ++iter) {
@@ -908,29 +939,41 @@ DT_TEST(scripting, running_script_params_2,
 
 DT_TEST(scripting, running_script_params_3,
         "_ZN14CRunningScript39CollectNextParameterWithoutIncreasingPCEv") {
-    case_running_script_params_upto(c, 2);
+    case_running_script_params_upto(c, 2, 2);
 }
 
 DT_TEST(scripting, running_script_params_4,
         "_ZN14CRunningScript17CollectParametersEs",
         "_ZN14CRunningScript15StoreParametersEs") {
-    case_running_script_params_upto(c, 3);
+    case_running_script_params_upto(c, 3, 3);
 }
 
 DT_TEST(scripting, running_script_params_5,
         "_ZN14CRunningScript35ReadParametersForNewlyStartedScriptEPS_",
         "_ZN14CRunningScript24GetIndexOfGlobalVariableEv") {
-    case_running_script_params_upto(c, 4);
+    case_running_script_params_upto(c, 4, 4);
 }
 
 DT_TEST(scripting, running_script_params_6,
         "_ZN14CRunningScript26GetPointerToScriptVariableEh") {
-    case_running_script_params_upto(c, 5);
+    case_running_script_params_upto(c, 5, 5);
 }
 
 DT_TEST(scripting, running_script_params_7,
         "_ZN14CRunningScript23ReadTextLabelFromScriptEPch") {
-    case_running_script_params_upto(c, 6);
+    case_running_script_params_upto(c, 6, 6);
+}
+
+DT_TEST(scripting, running_script_params_8,
+        "_ZN14CRunningScript23ReadTextLabelFromScriptEPch") {
+    case_running_script_params_upto(c, 7, 7);
+}
+
+DT_TEST(scripting, running_script_params_9,
+        "_ZN14CRunningScript17CollectParametersEs",
+        "_ZN14CRunningScript15StoreParametersEs",
+        "_ZN14CRunningScript39CollectNextParameterWithoutIncreasingPCEv") {
+    case_running_script_params_upto(c, 8, 8);
 }
 
 // ------------------------------------------------------------------

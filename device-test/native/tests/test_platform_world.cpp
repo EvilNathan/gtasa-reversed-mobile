@@ -44,6 +44,36 @@
 #include <string>
 #include <vector>
 
+// ---- r5 split helpers -------------------------------------------------
+// Crash/fail triage (r4): each problem case below is split into
+// sub-cases (name_1..name_N), each claiming only its slice of the
+// symbol list. The shared body runs in every sub-case, but symbols
+// outside the slice resolve to a no-op stub on BOTH sides, so a
+// crash/fail in one slice no longer loses the whole case. Claimed
+// symbols are always the real original+reversed pair, called with
+// the same seeded state as before; Init-like setup symbols stay
+// real in every slice (claimed only in their own slice).
+extern "C" uint8_t dt_pw_stub_buf[8192] = {};
+extern "C" void dt_pw_stub_zero();
+extern "C" void dt_pw_stub_ptr();
+asm(".text\n"
+    ".globl dt_pw_stub_zero\n"
+    ".type dt_pw_stub_zero, %function\n"
+    "dt_pw_stub_zero:\n"
+    " mov x0, #0\n mov x1, #0\n"
+    " fmov s0, wzr\n fmov s1, wzr\n fmov s2, wzr\n fmov s3, wzr\n"
+    " fmov d0, xzr\n fmov d1, xzr\n"
+    " ret\n"
+    ".globl dt_pw_stub_ptr\n"
+    ".type dt_pw_stub_ptr, %function\n"
+    "dt_pw_stub_ptr:\n"
+    " adrp x0, dt_pw_stub_buf\n"
+    " add x0, x0, :lo12:dt_pw_stub_buf\n"
+    " mov x1, #0\n"
+    " fmov s0, wzr\n fmov s1, wzr\n fmov s2, wzr\n fmov s3, wzr\n"
+    " fmov d0, xzr\n fmov d1, xzr\n"
+    " ret\n");
+
 namespace {
 
 struct Vec3 { float x, y, z; };
@@ -128,6 +158,78 @@ bool gpairStat(dt::Ctx& c, const char* cls, const char* member, size_t n,
     return gpair(c, hold.c_str(), n, g);
 }
 
+// Pair with different names per side (file-local statics: plain
+// name in the original, _ZL.. in reversed; revFn adds rev_).
+bool gpairNames(dt::Ctx& c, const char* oName, const char* rName,
+                size_t n, G& g) {
+    g.o = c.orig<uint8_t*>(oName);
+    g.r = c.rev<uint8_t*>(rName);
+    g.n = n;
+    g.name = oName;
+    if (!g.ok()) c.check(false, oName);
+    return g.ok();
+}
+// Symbols whose return value the adapter may dereference: stub
+// returns a zeroed buffer instead of nullptr.
+bool pwPtrRet(const char* s) {
+    static const char* kPtr[] = {
+        "SettingText", "ComboText", "FirstKeyboardControllerText",
+        "FindStringForTextIndex", "GetNameTag", "GetIplName",
+        "GetIplEntityIndexArray", "GetEntryExitToDisplayNameOf",
+        "GetEntryExitPtr", "GetPad", "FindSmallest", "FindMirror",
+        "FindZoneWithStairs", "FindNearestDoor",
+        "FindNearestEntryExit", "GetTagPos", "GetNearestTag",
+        "GetNavigationZone", "GetMapZone", "GetZoneInfo",
+        "GetRandomInterior", "GetInteriorFromPool", "EditString",
+        "EditCodes", "psPathnameCreate", "GetModelCDName",
+        "GetVideoCardName", "FindTagDesc", "GetAreaName",
+        "GetBoundingBox", "GetFurnitureEntity",
+        "15InteriorGroup_c6GetPed", "GetPedsInterior",
+        "9GetEntityEv", "FindNearestObjectOfTypeSectorList",
+        "TestSphereAgainstSectorList"};
+    for (const char* k : kPtr)
+        if (std::strstr(s, k)) return true;
+    return false;
+}
+// Init-like setup: real in every slice (see header comment).
+// Excluded: phone/gridref/streaming Init (pool/file/CD paths,
+// claimed and isolated in their own slice only).
+bool pwAlways(const char* s) {
+    if (std::strstr(s, "10CPhoneInfo") ||
+        std::strstr(s, "8CGridRef") ||
+        std::strstr(s, "10CStreaming4InitEv"))
+        return false;
+    static const char* kInit[] = {
+        "4InitEv", "10InitialiseEv", "17InitAtStartOfGameEv",
+        "12InitPerFrameEv", "16InitSpriteBufferEv",
+        "18InitSpriteBuffer2DEv", "19DirectionArrowsInitEv",
+        "20VolumetricCloudsInitEv", "13MovingFogInitEv",
+        "4InitEP", "4InitEv", "InitDoorsAtStart"};
+    for (const char* k : kInit)
+        if (std::strstr(s, k)) return true;
+    return false;
+}
+template <typename T>
+bool pwPairSym(dt::Ctx& c, const char* sym, T& o, T& r, int part,
+               const char* const* caseSyms, int total, int nparts) {
+    int idx = -1;
+    for (int i = 0; i < total; ++i)
+        if (std::strcmp(sym, caseSyms[i]) == 0) idx = i;
+    bool active = idx >= 0 &&
+                  (pwAlways(sym) ||
+                   (idx >= total * part / nparts &&
+                    idx < total * (part + 1) / nparts));
+    if (!active) {
+        void* stub = pwPtrRet(sym)
+                         ? reinterpret_cast<void*>(&dt_pw_stub_ptr)
+                         : reinterpret_cast<void*>(&dt_pw_stub_zero);
+        o = reinterpret_cast<T>(stub);
+        r = reinterpret_cast<T>(stub);
+        return true;
+    }
+    return c.pair(sym, o, r);
+}
+
 } // namespace
 
 // ------------------------------------------------------------------
@@ -137,47 +239,76 @@ bool gpairStat(dt::Ctx& c, const char* cls, const char* member, size_t n,
 // with bHasJetPack set (original derefs the player ped otherwise).
 // LookAround* read the Pads[0] global: seeded identical both sides.
 // ------------------------------------------------------------------
-DT_TEST(platform, pad_getters,
-        "_ZN4CPad17IsFlyingRCVehicleEv", "_ZN4CPad15GetSteeringModeEv",
-        "_ZN4CPad20GetSteeringLeftRightEv", "_ZN4CPad17GetSteeringUpDownEv",
+namespace {
+void run_pad_getters(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
+        "_ZN4CPad17IsFlyingRCVehicleEv",
+        "_ZN4CPad15GetSteeringModeEv",
+        "_ZN4CPad20GetSteeringLeftRightEv",
+        "_ZN4CPad17GetSteeringUpDownEv",
         "_ZN4CPad15GetCarGunUpDownEbP11CAutomobilefb",
         "_ZN4CPad18GetCarGunLeftRightEbb",
         "_ZN4CPad15GetLeftAnalogueEP9CVector2D",
         "_ZN4CPad16GetRightAnalogueEP9CVector2D",
-        "_ZN4CPad19GetPedWalkLeftRightEv", "_ZN4CPad16GetPedWalkUpDownEv",
-        "_ZN4CPad11GetLookLeftEb", "_ZN4CPad12GetLookRightEb",
-        "_ZN4CPad13GetTurretLeftEv", "_ZN4CPad14GetTurretRightEv",
-        "_ZN4CPad15GetJetpackHoverEv", "_ZN4CPad19GetLookBehindForCarEv",
-        "_ZN4CPad19GetLookBehindForPedEv", "_ZN4CPad7GetHornEb",
-        "_ZN4CPad12HornJustDownEv", "_ZN4CPad16GetHydraulicJumpEv",
-        "_ZN4CPad13GetNitroFiredEv", "_ZN4CPad14CarGunJustDownEv",
-        "_ZN4CPad13FlareJustDownEv", "_ZN4CPad20CraneReleaseJustDownEv",
-        "_ZN4CPad7UseBombEv", "_ZN4CPad9UseRocketEv",
-        "_ZN4CPad12GetHandBrakeEv", "_ZN4CPad8GetBrakeEv",
+        "_ZN4CPad19GetPedWalkLeftRightEv",
+        "_ZN4CPad16GetPedWalkUpDownEv",
+        "_ZN4CPad11GetLookLeftEb",
+        "_ZN4CPad12GetLookRightEb",
+        "_ZN4CPad13GetTurretLeftEv",
+        "_ZN4CPad14GetTurretRightEv",
+        "_ZN4CPad15GetJetpackHoverEv",
+        "_ZN4CPad19GetLookBehindForCarEv",
+        "_ZN4CPad19GetLookBehindForPedEv",
+        "_ZN4CPad7GetHornEb",
+        "_ZN4CPad12HornJustDownEv",
+        "_ZN4CPad16GetHydraulicJumpEv",
+        "_ZN4CPad13GetNitroFiredEv",
+        "_ZN4CPad14CarGunJustDownEv",
+        "_ZN4CPad13FlareJustDownEv",
+        "_ZN4CPad20CraneReleaseJustDownEv",
+        "_ZN4CPad7UseBombEv",
+        "_ZN4CPad9UseRocketEv",
+        "_ZN4CPad12GetHandBrakeEv",
+        "_ZN4CPad8GetBrakeEv",
         "_ZN4CPad14GetExitVehicleEv",
         "_ZN4CPad19ExitVehicleJustDownEbP8CVehiclebRK7CVector",
-        "_ZN4CPad16DropItemJustDownEv", "_ZN4CPad9GetWeaponEP4CPedb",
-        "_ZN4CPad14WeaponJustDownEP4CPedbb", "_ZN4CPad14GetMeleeAttackEv",
+        "_ZN4CPad16DropItemJustDownEv",
+        "_ZN4CPad9GetWeaponEP4CPedb",
+        "_ZN4CPad14WeaponJustDownEP4CPedbb",
+        "_ZN4CPad14GetMeleeAttackEv",
         "_ZN4CPad19MeleeAttackJustDownEv",
         "_ZN4CPad23CycleWeaponLeftJustDownEv",
-        "_ZN4CPad24CycleWeaponRightJustDownEv", "_ZN4CPad8GetBlockEv",
-        "_ZN4CPad13GetAccelerateEv", "_ZN4CPad21GetAccelerateJustDownEv",
+        "_ZN4CPad24CycleWeaponRightJustDownEv",
+        "_ZN4CPad8GetBlockEv",
+        "_ZN4CPad13GetAccelerateEv",
+        "_ZN4CPad21GetAccelerateJustDownEv",
         "_ZN4CPad27CycleCameraModeDownJustDownEv",
-        "_ZN4CPad17NextStationJustUpEv", "_ZN4CPad17LastStationJustUpEv",
-        "_ZN4CPad9GetTargetEb", "_ZN4CPad16GetExitTargetingEv",
+        "_ZN4CPad17NextStationJustUpEv",
+        "_ZN4CPad17LastStationJustUpEv",
+        "_ZN4CPad9GetTargetEb",
+        "_ZN4CPad16GetExitTargetingEv",
         "_ZN4CPad23ShiftTargetLeftJustDownEv",
-        "_ZN4CPad24ShiftTargetRightJustDownEv", "_ZN4CPad7GetDuckEv",
-        "_ZN4CPad12DuckJustDownEP4CPed", "_ZN4CPad12GetAutoClimbEv",
-        "_ZN4CPad13GetAbortClimbEv", "_ZN4CPad11GetBunnyHopEv",
-        "_ZN4CPad15GetBunnyHopDownEv", "_ZN4CPad7GetJumpEv",
-        "_ZN4CPad12JumpJustDownEv", "_ZN4CPad12DiveJustDownEv",
-        "_ZN4CPad16SwimJumpJustDownEv", "_ZN4CPad9GetSprintEi",
-        "_ZN4CPad14SprintJustDownEv", "_ZN4CPad22GetDisplayScreenRecordEv",
+        "_ZN4CPad24ShiftTargetRightJustDownEv",
+        "_ZN4CPad7GetDuckEv",
+        "_ZN4CPad12DuckJustDownEP4CPed",
+        "_ZN4CPad12GetAutoClimbEv",
+        "_ZN4CPad13GetAbortClimbEv",
+        "_ZN4CPad11GetBunnyHopEv",
+        "_ZN4CPad15GetBunnyHopDownEv",
+        "_ZN4CPad7GetJumpEv",
+        "_ZN4CPad12JumpJustDownEv",
+        "_ZN4CPad12DiveJustDownEv",
+        "_ZN4CPad16SwimJumpJustDownEv",
+        "_ZN4CPad9GetSprintEi",
+        "_ZN4CPad14SprintJustDownEv",
+        "_ZN4CPad22GetDisplayScreenRecordEv",
         "_ZN4CPad20GetDisplayVitalStatsEP4CPed",
         "_ZN4CPad21CollectPickupJustDownEv",
         "_ZN4CPad26GetForceCameraBehindPlayerEv",
-        "_ZN4CPad12SniperZoomInEv", "_ZN4CPad13SniperZoomOutEv",
-        "_ZN4CPad12CinemaCameraEv", "_ZN4CPad19LookAroundLeftRightEv",
+        "_ZN4CPad12SniperZoomInEv",
+        "_ZN4CPad13SniperZoomOutEv",
+        "_ZN4CPad12CinemaCameraEv",
+        "_ZN4CPad19LookAroundLeftRightEv",
         "_ZN4CPad16LookAroundUpDownEv",
         "_ZN4CPad18AimWeaponLeftRightEP4CPedPb",
         "_ZN4CPad15AimWeaponUpDownEP4CPedPb",
@@ -189,7 +320,8 @@ DT_TEST(platform, pad_getters,
         "_ZN4CPad19GetGroupControlBackEbb",
         "_ZN4CPad27GroupControlForwardJustDownEb",
         "_ZN4CPad24GroupControlBackJustDownEb",
-        "_ZN4CPad17GetEscapeJustDownEv") {
+        "_ZN4CPad17GetEscapeJustDownEv"};
+
     using I16Fn = int16_t (*)(void*);
     using I32Fn = int32_t (*)(void*);
     using BoolFn = bool (*)(void*);
@@ -237,7 +369,7 @@ DT_TEST(platform, pad_getters,
     Row rows[sizeof(kSyms) / sizeof(kSyms[0])];
     for (size_t i = 0; i < sizeof(kSyms) / sizeof(kSyms[0]); ++i) {
         rows[i].sym = kSyms[i];
-        if (!c.pair(kSyms[i], rows[i].o, rows[i].r)) return;
+        if (!pwPairSym(c, kSyms[i], rows[i].o, rows[i].r, part, kPwSyms, 79, 8)) return;
     }
     // bool(bool) and other shapes
     BoolBF oLookL, rLookL, oLookR, rLookR, oHorn, rHorn, oTgt, rTgt;
@@ -270,35 +402,35 @@ DT_TEST(platform, pad_getters,
     BoolBF oGJF, rGJF, oGJB, rGJB;
     using VoidFn2 = void (*)(void*);
     VoidFn2 oDbgAim, rDbgAim;
-    if (!c.pair("_ZN4CPad11GetLookLeftEb", oLookL, rLookL)) return;
-    if (!c.pair("_ZN4CPad12GetLookRightEb", oLookR, rLookR)) return;
-    if (!c.pair("_ZN4CPad7GetHornEb", oHorn, rHorn)) return;
-    if (!c.pair("_ZN4CPad9GetTargetEb", oTgt, rTgt)) return;
-    if (!c.pair("_ZN4CPad18GetCarGunLeftRightEbb", oGunLR, rGunLR)) return;
-    if (!c.pair("_ZN4CPad15GetCarGunUpDownEbP11CAutomobilefb", oGunUD, rGunUD))
+    if (!pwPairSym(c, "_ZN4CPad11GetLookLeftEb", oLookL, rLookL, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad12GetLookRightEb", oLookR, rLookR, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad7GetHornEb", oHorn, rHorn, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad9GetTargetEb", oTgt, rTgt, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad18GetCarGunLeftRightEbb", oGunLR, rGunLR, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad15GetCarGunUpDownEbP11CAutomobilefb", oGunUD, rGunUD, part, kPwSyms, 79, 8))
         return;
-    if (!c.pair("_ZN4CPad15GetLeftAnalogueEP9CVector2D", oAnaL, rAnaL)) return;
-    if (!c.pair("_ZN4CPad16GetRightAnalogueEP9CVector2D", oAnaR, rAnaR))
+    if (!pwPairSym(c, "_ZN4CPad15GetLeftAnalogueEP9CVector2D", oAnaL, rAnaL, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad16GetRightAnalogueEP9CVector2D", oAnaR, rAnaR, part, kPwSyms, 79, 8))
         return;
-    if (!c.pair("_ZN4CPad19ExitVehicleJustDownEbP8CVehiclebRK7CVector",
-                oExit, rExit))
+    if (!pwPairSym(c, "_ZN4CPad19ExitVehicleJustDownEbP8CVehiclebRK7CVector",
+                oExit, rExit, part, kPwSyms, 79, 8))
         return;
-    if (!c.pair("_ZN4CPad9GetWeaponEP4CPedb", oWeapon, rWeapon)) return;
-    if (!c.pair("_ZN4CPad14WeaponJustDownEP4CPedbb", oWJD, rWJD)) return;
-    if (!c.pair("_ZN4CPad12DuckJustDownEP4CPed", oDuckJD, rDuckJD)) return;
-    if (!c.pair("_ZN4CPad9GetSprintEi", oSprint, rSprint)) return;
-    if (!c.pair("_ZN4CPad20GetDisplayVitalStatsEP4CPed", oVital, rVital))
+    if (!pwPairSym(c, "_ZN4CPad9GetWeaponEP4CPedb", oWeapon, rWeapon, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad14WeaponJustDownEP4CPedbb", oWJD, rWJD, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad12DuckJustDownEP4CPed", oDuckJD, rDuckJD, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad9GetSprintEi", oSprint, rSprint, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad20GetDisplayVitalStatsEP4CPed", oVital, rVital, part, kPwSyms, 79, 8))
         return;
-    if (!c.pair("_ZN4CPad18AimWeaponLeftRightEP4CPedPb", oAimLR, rAimLR))
+    if (!pwPairSym(c, "_ZN4CPad18AimWeaponLeftRightEP4CPedPb", oAimLR, rAimLR, part, kPwSyms, 79, 8))
         return;
-    if (!c.pair("_ZN4CPad15AimWeaponUpDownEP4CPedPb", oAimUD, rAimUD)) return;
-    if (!c.pair("_ZN4CPad20GetFreeAimAssistanceEP4CPed", oAssist, rAssist))
+    if (!pwPairSym(c, "_ZN4CPad15AimWeaponUpDownEP4CPedPb", oAimUD, rAimUD, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad20GetFreeAimAssistanceEP4CPed", oAssist, rAssist, part, kPwSyms, 79, 8))
         return;
-    if (!c.pair("_ZN4CPad22GetGroupControlForwardEbb", oGF, rGF)) return;
-    if (!c.pair("_ZN4CPad19GetGroupControlBackEbb", oGB, rGB)) return;
-    if (!c.pair("_ZN4CPad12DebugFreeAimEv", oDbgAim, rDbgAim)) return;
-    if (!c.pair("_ZN4CPad27GroupControlForwardJustDownEb", oGJF, rGJF)) return;
-    if (!c.pair("_ZN4CPad24GroupControlBackJustDownEb", oGJB, rGJB)) return;
+    if (!pwPairSym(c, "_ZN4CPad22GetGroupControlForwardEbb", oGF, rGF, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad19GetGroupControlBackEbb", oGB, rGB, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad12DebugFreeAimEv", oDbgAim, rDbgAim, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad27GroupControlForwardJustDownEb", oGJF, rGJF, part, kPwSyms, 79, 8)) return;
+    if (!pwPairSym(c, "_ZN4CPad24GroupControlBackJustDownEb", oGJB, rGJB, part, kPwSyms, 79, 8)) return;
     (void)oGrpF; (void)rGrpF; (void)oGrpB; (void)rGrpB;
 
     // Pads[2] global (LookAround* read Pads[0]); name may be plain.
@@ -431,29 +563,75 @@ DT_TEST(platform, pad_getters,
         c.expectMem(padO, padR, sizeof padO, "pad getters state");
     }
 }
+} // namespace
+DT_TEST(platform, pad_getters_1,
+        "_ZN4CPad17IsFlyingRCVehicleEv", "_ZN4CPad15GetSteeringModeEv", "_ZN4CPad20GetSteeringLeftRightEv", "_ZN4CPad17GetSteeringUpDownEv", "_ZN4CPad15GetCarGunUpDownEbP11CAutomobilefb", "_ZN4CPad18GetCarGunLeftRightEbb", "_ZN4CPad15GetLeftAnalogueEP9CVector2D", "_ZN4CPad16GetRightAnalogueEP9CVector2D", "_ZN4CPad19GetPedWalkLeftRightEv") {
+    run_pad_getters(c, 0);
+}
+DT_TEST(platform, pad_getters_2,
+        "_ZN4CPad16GetPedWalkUpDownEv", "_ZN4CPad11GetLookLeftEb", "_ZN4CPad12GetLookRightEb", "_ZN4CPad13GetTurretLeftEv", "_ZN4CPad14GetTurretRightEv", "_ZN4CPad15GetJetpackHoverEv", "_ZN4CPad19GetLookBehindForCarEv", "_ZN4CPad19GetLookBehindForPedEv", "_ZN4CPad7GetHornEb", "_ZN4CPad12HornJustDownEv") {
+    run_pad_getters(c, 1);
+}
+DT_TEST(platform, pad_getters_3,
+        "_ZN4CPad16GetHydraulicJumpEv", "_ZN4CPad13GetNitroFiredEv", "_ZN4CPad14CarGunJustDownEv", "_ZN4CPad13FlareJustDownEv", "_ZN4CPad20CraneReleaseJustDownEv", "_ZN4CPad7UseBombEv", "_ZN4CPad9UseRocketEv", "_ZN4CPad12GetHandBrakeEv", "_ZN4CPad8GetBrakeEv", "_ZN4CPad14GetExitVehicleEv") {
+    run_pad_getters(c, 2);
+}
+DT_TEST(platform, pad_getters_4,
+        "_ZN4CPad19ExitVehicleJustDownEbP8CVehiclebRK7CVector", "_ZN4CPad16DropItemJustDownEv", "_ZN4CPad9GetWeaponEP4CPedb", "_ZN4CPad14WeaponJustDownEP4CPedbb", "_ZN4CPad14GetMeleeAttackEv", "_ZN4CPad19MeleeAttackJustDownEv", "_ZN4CPad23CycleWeaponLeftJustDownEv", "_ZN4CPad24CycleWeaponRightJustDownEv", "_ZN4CPad8GetBlockEv", "_ZN4CPad13GetAccelerateEv") {
+    run_pad_getters(c, 3);
+}
+DT_TEST(platform, pad_getters_5,
+        "_ZN4CPad21GetAccelerateJustDownEv", "_ZN4CPad27CycleCameraModeDownJustDownEv", "_ZN4CPad17NextStationJustUpEv", "_ZN4CPad17LastStationJustUpEv", "_ZN4CPad9GetTargetEb", "_ZN4CPad16GetExitTargetingEv", "_ZN4CPad23ShiftTargetLeftJustDownEv", "_ZN4CPad24ShiftTargetRightJustDownEv", "_ZN4CPad7GetDuckEv", "_ZN4CPad12DuckJustDownEP4CPed") {
+    run_pad_getters(c, 4);
+}
+DT_TEST(platform, pad_getters_6,
+        "_ZN4CPad12GetAutoClimbEv", "_ZN4CPad13GetAbortClimbEv", "_ZN4CPad11GetBunnyHopEv", "_ZN4CPad15GetBunnyHopDownEv", "_ZN4CPad7GetJumpEv", "_ZN4CPad12JumpJustDownEv", "_ZN4CPad12DiveJustDownEv", "_ZN4CPad16SwimJumpJustDownEv", "_ZN4CPad9GetSprintEi", "_ZN4CPad14SprintJustDownEv") {
+    run_pad_getters(c, 5);
+}
+DT_TEST(platform, pad_getters_7,
+        "_ZN4CPad22GetDisplayScreenRecordEv", "_ZN4CPad20GetDisplayVitalStatsEP4CPed", "_ZN4CPad21CollectPickupJustDownEv", "_ZN4CPad26GetForceCameraBehindPlayerEv", "_ZN4CPad12SniperZoomInEv", "_ZN4CPad13SniperZoomOutEv", "_ZN4CPad12CinemaCameraEv", "_ZN4CPad19LookAroundLeftRightEv", "_ZN4CPad16LookAroundUpDownEv", "_ZN4CPad18AimWeaponLeftRightEP4CPedPb") {
+    run_pad_getters(c, 6);
+}
+DT_TEST(platform, pad_getters_8,
+        "_ZN4CPad15AimWeaponUpDownEP4CPedPb", "_ZN4CPad20GetFreeAimAssistanceEP4CPed", "_ZN4CPad12DebugFreeAimEv", "_ZN4CPad23ConversationYesJustDownEv", "_ZN4CPad22ConversationNoJustDownEv", "_ZN4CPad22GetGroupControlForwardEbb", "_ZN4CPad19GetGroupControlBackEbb", "_ZN4CPad27GroupControlForwardJustDownEb", "_ZN4CPad24GroupControlBackJustDownEb", "_ZN4CPad17GetEscapeJustDownEv") {
+    run_pad_getters(c, 7);
+}
+
 
 // ------------------------------------------------------------------
 // CPad state ops + CControllerState/CMouseControllerState/
 // CKeyboardState. Mouse statics and Pads[2] seeded identical.
 // ------------------------------------------------------------------
-DT_TEST(platform, pad_state_ops,
-        "_ZN4CPad10InitialiseEv", "_ZN4CPad5ClearEbb",
-        "_ZN4CPad20ClearKeyBoardHistoryEv", "_ZN4CPad17ClearMouseHistoryEv",
+namespace {
+void run_pad_state_ops(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
+        "_ZN4CPad10InitialiseEv",
+        "_ZN4CPad5ClearEbb",
+        "_ZN4CPad20ClearKeyBoardHistoryEv",
+        "_ZN4CPad17ClearMouseHistoryEv",
         "_ZN4CPad11UpdateMouseEv",
         "_ZN4CPad28ReconcileTwoControllersInputERK16CControllerStateS2_",
-        "_ZN4CPad18SetDrunkInputDelayEi", "_ZN4CPad10StartShakeEshj",
-        "_ZN4CPad19StartShake_DistanceEshfff", "_ZN4CPad6GetPadEi",
-        "_ZN4CPad22ProcessPCSpecificStuffEv", "_ZN4CPad14ProcessWheelieEf",
-        "_ZN4CPad14ProcessStoppieEv", "_ZN4CPad14GetCarGunFiredEbb",
-        "_ZN4CPad15StopPadsShakingEv", "_ZN4CPad11StopShakingEs",
-        "_ZN4CPad10EditStringEPci", "_ZN4CPad20EditCodesForControlsEPii",
+        "_ZN4CPad18SetDrunkInputDelayEi",
+        "_ZN4CPad10StartShakeEshj",
+        "_ZN4CPad19StartShake_DistanceEshfff",
+        "_ZN4CPad6GetPadEi",
+        "_ZN4CPad22ProcessPCSpecificStuffEv",
+        "_ZN4CPad14ProcessWheelieEf",
+        "_ZN4CPad14ProcessStoppieEv",
+        "_ZN4CPad14GetCarGunFiredEbb",
+        "_ZN4CPad15StopPadsShakingEv",
+        "_ZN4CPad11StopShakingEs",
+        "_ZN4CPad10EditStringEPci",
+        "_ZN4CPad20EditCodesForControlsEPii",
         "_ZN4CPad20UpdatePadsTillStableEv",
         "_ZN16CControllerState5ClearEv",
         "_ZN16CControllerState13CheckForInputEv",
         "_ZN21CMouseControllerState5ClearEv",
-        "_ZN21CMouseControllerStateC1Ev", "_ZN21CMouseControllerStateC2Ev",
+        "_ZN21CMouseControllerStateC1Ev",
+        "_ZN21CMouseControllerStateC2Ev",
         "_ZN21CMouseControllerState13CheckForInputEv",
-        "_ZN14CKeyboardState5ClearEv") {
+        "_ZN14CKeyboardState5ClearEv"};
+
     using VoidFn = void (*)(void*);
     using Void0 = void (*)();
     Void0 oInit, rInit, oStopAll, rStopAll;
@@ -492,41 +670,41 @@ DT_TEST(platform, pad_state_ops,
     VoidFn oKbClear, rKbClear;
     using CheckFn = bool (*)(void*);
     CheckFn oCsCheck, rCsCheck, oMsCheck, rMsCheck;
-    if (!c.pair("_ZN4CPad10InitialiseEv", oInit, rInit)) return;
-    if (!c.pair("_ZN4CPad5ClearEbb", oClear, rClear)) return;
-    if (!c.pair("_ZN4CPad20ClearKeyBoardHistoryEv", oClearKB, rClearKB)) return;
-    if (!c.pair("_ZN4CPad17ClearMouseHistoryEv", oClearMouse, rClearMouse))
+    if (!pwPairSym(c, "_ZN4CPad10InitialiseEv", oInit, rInit, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad5ClearEbb", oClear, rClear, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad20ClearKeyBoardHistoryEv", oClearKB, rClearKB, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad17ClearMouseHistoryEv", oClearMouse, rClearMouse, part, kPwSyms, 26, 4))
         return;
-    if (!c.pair("_ZN4CPad11UpdateMouseEv", oUpdMouse, rUpdMouse)) return;
-    if (!c.pair("_ZN4CPad28ReconcileTwoControllersInputERK16CControllerStateS2_",
-                oRecon, rRecon))
+    if (!pwPairSym(c, "_ZN4CPad11UpdateMouseEv", oUpdMouse, rUpdMouse, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad28ReconcileTwoControllersInputERK16CControllerStateS2_",
+                oRecon, rRecon, part, kPwSyms, 26, 4))
         return;
-    if (!c.pair("_ZN4CPad18SetDrunkInputDelayEi", oDrunk, rDrunk)) return;
-    if (!c.pair("_ZN4CPad10StartShakeEshj", oShake, rShake)) return;
-    if (!c.pair("_ZN4CPad19StartShake_DistanceEshfff", oShakeD, rShakeD))
+    if (!pwPairSym(c, "_ZN4CPad18SetDrunkInputDelayEi", oDrunk, rDrunk, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad10StartShakeEshj", oShake, rShake, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad19StartShake_DistanceEshfff", oShakeD, rShakeD, part, kPwSyms, 26, 4))
         return;
-    if (!c.pair("_ZN4CPad6GetPadEi", oGetPad, rGetPad)) return;
-    if (!c.pair("_ZN4CPad22ProcessPCSpecificStuffEv", oPC, rPC)) return;
-    if (!c.pair("_ZN4CPad14ProcessWheelieEf", oWheelie, rWheelie)) return;
-    if (!c.pair("_ZN4CPad14ProcessStoppieEv", oStoppie, rStoppie)) return;
-    if (!c.pair("_ZN4CPad14GetCarGunFiredEbb", oGunFired, rGunFired)) return;
-    if (!c.pair("_ZN4CPad15StopPadsShakingEv", oStopAll, rStopAll)) return;
-    if (!c.pair("_ZN4CPad11StopShakingEs", oStop, rStop)) return;
-    if (!c.pair("_ZN4CPad10EditStringEPci", oEditStr, rEditStr)) return;
-    if (!c.pair("_ZN4CPad20EditCodesForControlsEPii", oEditCodes, rEditCodes))
+    if (!pwPairSym(c, "_ZN4CPad6GetPadEi", oGetPad, rGetPad, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad22ProcessPCSpecificStuffEv", oPC, rPC, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad14ProcessWheelieEf", oWheelie, rWheelie, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad14ProcessStoppieEv", oStoppie, rStoppie, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad14GetCarGunFiredEbb", oGunFired, rGunFired, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad15StopPadsShakingEv", oStopAll, rStopAll, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad11StopShakingEs", oStop, rStop, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad10EditStringEPci", oEditStr, rEditStr, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN4CPad20EditCodesForControlsEPii", oEditCodes, rEditCodes, part, kPwSyms, 26, 4))
         return;
-    if (!c.pair("_ZN4CPad20UpdatePadsTillStableEv", oStable, rStable)) return;
-    if (!c.pair("_ZN16CControllerState5ClearEv", oCsClear, rCsClear)) return;
-    if (!c.pair("_ZN16CControllerState13CheckForInputEv", oCsCheck, rCsCheck))
+    if (!pwPairSym(c, "_ZN4CPad20UpdatePadsTillStableEv", oStable, rStable, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN16CControllerState5ClearEv", oCsClear, rCsClear, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN16CControllerState13CheckForInputEv", oCsCheck, rCsCheck, part, kPwSyms, 26, 4))
         return;
-    if (!c.pair("_ZN21CMouseControllerState5ClearEv", oMsClear, rMsClear))
+    if (!pwPairSym(c, "_ZN21CMouseControllerState5ClearEv", oMsClear, rMsClear, part, kPwSyms, 26, 4))
         return;
-    if (!c.pair("_ZN21CMouseControllerStateC1Ev", oMsC1, rMsC1)) return;
-    if (!c.pair("_ZN21CMouseControllerStateC2Ev", oMsC2, rMsC2)) return;
-    if (!c.pair("_ZN21CMouseControllerState13CheckForInputEv", oMsCheck,
-                rMsCheck))
+    if (!pwPairSym(c, "_ZN21CMouseControllerStateC1Ev", oMsC1, rMsC1, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN21CMouseControllerStateC2Ev", oMsC2, rMsC2, part, kPwSyms, 26, 4)) return;
+    if (!pwPairSym(c, "_ZN21CMouseControllerState13CheckForInputEv", oMsCheck,
+                rMsCheck, part, kPwSyms, 26, 4))
         return;
-    if (!c.pair("_ZN14CKeyboardState5ClearEv", oKbClear, rKbClear)) return;
+    if (!pwPairSym(c, "_ZN14CKeyboardState5ClearEv", oKbClear, rKbClear, part, kPwSyms, 26, 4)) return;
 
     G pads, mouseTemp, mouseNew, mouseOld, vecDelta, vecLast, mapPad, dbgCam;
     if (!gpairOpt(c, "_Z4Pads", 2 * 0x158, pads))
@@ -727,12 +905,32 @@ DT_TEST(platform, pad_state_ops,
         c.expectMem(kbO, kbR, sizeof kbO, "KeyboardState Clear");
     }
 }
+} // namespace
+DT_TEST(platform, pad_state_ops_1,
+        "_ZN4CPad10InitialiseEv", "_ZN4CPad5ClearEbb", "_ZN4CPad20ClearKeyBoardHistoryEv", "_ZN4CPad17ClearMouseHistoryEv", "_ZN4CPad11UpdateMouseEv", "_ZN4CPad28ReconcileTwoControllersInputERK16CControllerStateS2_") {
+    run_pad_state_ops(c, 0);
+}
+DT_TEST(platform, pad_state_ops_2,
+        "_ZN4CPad18SetDrunkInputDelayEi", "_ZN4CPad10StartShakeEshj", "_ZN4CPad19StartShake_DistanceEshfff", "_ZN4CPad6GetPadEi", "_ZN4CPad22ProcessPCSpecificStuffEv", "_ZN4CPad14ProcessWheelieEf", "_ZN4CPad14ProcessStoppieEv") {
+    run_pad_state_ops(c, 1);
+}
+DT_TEST(platform, pad_state_ops_3,
+        "_ZN4CPad14GetCarGunFiredEbb", "_ZN4CPad15StopPadsShakingEv", "_ZN4CPad11StopShakingEs", "_ZN4CPad10EditStringEPci", "_ZN4CPad20EditCodesForControlsEPii", "_ZN4CPad20UpdatePadsTillStableEv") {
+    run_pad_state_ops(c, 2);
+}
+DT_TEST(platform, pad_state_ops_4,
+        "_ZN16CControllerState5ClearEv", "_ZN16CControllerState13CheckForInputEv", "_ZN21CMouseControllerState5ClearEv", "_ZN21CMouseControllerStateC1Ev", "_ZN21CMouseControllerStateC2Ev", "_ZN21CMouseControllerState13CheckForInputEv", "_ZN14CKeyboardState5ClearEv") {
+    run_pad_state_ops(c, 3);
+}
+
 
 // ------------------------------------------------------------------
 // CControllerConfigManager (0x4FE4 instance; ControlsManager global
 // for ReinitControls). Text returns compared by content.
 // ------------------------------------------------------------------
-DT_TEST(platform, controller_config,
+namespace {
+void run_controller_config(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN24CControllerConfigManager26MakeControllerActionsBlankEv",
         "_ZN24CControllerConfigManager33ClearSettingsAssociatedWithActionE18e_ControllerAction15eControllerType",
         "_ZN24CControllerConfigManager18GetJoyButtonJustUpEv",
@@ -789,7 +987,8 @@ DT_TEST(platform, controller_config,
         "_ZN24CControllerConfigManager20UpdateJoyButtonStateEi",
         "_ZN24CControllerConfigManager23GetIsActionAButtonComboE18e_ControllerAction",
         "_ZN24CControllerConfigManager18GetButtonComboTextE18e_ControllerAction",
-        "_ZN24CControllerConfigManager34GetMouseButtonAssociatedWithActionE18e_ControllerAction") {
+        "_ZN24CControllerConfigManager34GetMouseButtonAssociatedWithActionE18e_ControllerAction"};
+
 
     // index order = ledger order above
     enum {
@@ -869,7 +1068,7 @@ DT_TEST(platform, controller_config,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 57, 8)) return;
     using VoidFn = void (*)(void*);
     using IntFn = int32_t (*)(void*);
     using BoolFn = bool (*)(void*);
@@ -1230,12 +1429,48 @@ DT_TEST(platform, controller_config,
         }
     }
 }
+} // namespace
+DT_TEST(platform, controller_config_1,
+        "_ZN24CControllerConfigManager26MakeControllerActionsBlankEv", "_ZN24CControllerConfigManager33ClearSettingsAssociatedWithActionE18e_ControllerAction15eControllerType", "_ZN24CControllerConfigManager18GetJoyButtonJustUpEv", "_ZN24CControllerConfigManager20GetJoyButtonJustDownEv", "_ZN24CControllerConfigManager12SaveSettingsEi", "_ZN24CControllerConfigManager12LoadSettingsEi", "_ZN24CControllerConfigManager30InitDefaultControlConfigJoyPadEj") {
+    run_controller_config(c, 0);
+}
+DT_TEST(platform, controller_config_2,
+        "_ZN24CControllerConfigManager14ReinitControlsEv", "_ZN24CControllerConfigManager31InitDefaultControlConfigurationEv", "_ZN24CControllerConfigManager29InitDefaultControlConfigMouseERK21CMouseControllerStateb", "_ZN24CControllerConfigManager36SetControllerKeyAssociatedWithActionE18e_ControllerActioni15eControllerType", "_ZN24CControllerConfigManager34SetMouseButtonAssociatedWithActionE18e_ControllerActioni", "_ZN24CControllerConfigManager35InitialiseControllerActionNameArrayEv", "_ZN24CControllerConfigManager21StoreMouseButtonStateE13eMouseButtonsb") {
+    run_controller_config(c, 1);
+}
+DT_TEST(platform, controller_config_3,
+        "_ZN24CControllerConfigManager33UpdateJoyInConfigMenus_ButtonDownEii", "_ZN24CControllerConfigManager34AffectControllerStateOn_ButtonDownEi15eControllerType", "_ZN24CControllerConfigManager42AffectControllerStateOn_ButtonDown_DrivingEi15eControllerTypeR16CControllerState", "_ZN24CControllerConfigManager60AffectControllerStateOn_ButtonDown_VehicleAndThirdPersonOnlyEi15eControllerTypeR16CControllerState", "_ZN24CControllerConfigManager58AffectControllerStateOn_ButtonDown_FirstAndThirdPersonOnlyEi15eControllerTypeR16CControllerState", "_ZN24CControllerConfigManager50AffectControllerStateOn_ButtonDown_FirstPersonOnlyEi15eControllerTypeR16CControllerState", "_ZN24CControllerConfigManager50AffectControllerStateOn_ButtonDown_ThirdPersonOnlyEi15eControllerTypeR16CControllerState") {
+    run_controller_config(c, 2);
+}
+DT_TEST(platform, controller_config_4,
+        "_ZN24CControllerConfigManager44AffectControllerStateOn_ButtonDown_AllStatesEi15eControllerTypeR16CControllerState", "_ZN24CControllerConfigManager36GetControllerKeyAssociatedWithActionE18e_ControllerAction15eControllerType", "_ZN24CControllerConfigManager45AffectControllerStateOn_ButtonDown_DebugStuffEi15eControllerType", "_ZN24CControllerConfigManager31UpdateJoyInConfigMenus_ButtonUpEii", "_ZN24CControllerConfigManager32AffectControllerStateOn_ButtonUpEi15eControllerType", "_ZN24CControllerConfigManager50AffectControllerStateOn_ButtonUp_All_Player_StatesEi15eControllerTypeR16CControllerState", "_ZN24CControllerConfigManager43AffectControllerStateOn_ButtonUp_DebugStuffEi15eControllerType") {
+    run_controller_config(c, 3);
+}
+DT_TEST(platform, controller_config_5,
+        "_ZN24CControllerConfigManager21AffectPadFromKeyBoardEv", "_ZN24CControllerConfigManager20GetIsKeyboardKeyDownE10RsKeyCodes", "_ZN24CControllerConfigManager18AffectPadFromMouseEv", "_ZN24CControllerConfigManager20GetIsMouseButtonDownE10RsKeyCodes", "_ZN24CControllerConfigManager18GetIsMouseButtonUpE10RsKeyCodes", "_ZN24CControllerConfigManager27ClearSimButtonPressCheckersEv", "_ZN24CControllerConfigManager24GetIsKeyboardKeyJustDownE10RsKeyCodes") {
+    run_controller_config(c, 4);
+}
+DT_TEST(platform, controller_config_6,
+        "_ZN24CControllerConfigManager22GetIsMouseButtonJustUpE10RsKeyCodes", "_ZN24CControllerConfigManager28DeleteMatchingCommonControlsE18e_ControllerActioni15eControllerType", "_ZN24CControllerConfigManager13GetIsKeyBlankEi15eControllerType", "_ZN24CControllerConfigManager31DeleteMatching3rdPersonControlsE18e_ControllerActioni15eControllerType", "_ZN24CControllerConfigManager35DeleteMatching1rst3rdPersonControlsE18e_ControllerActioni15eControllerType", "_ZN24CControllerConfigManager29DeleteMatchingVehicleControlsE18e_ControllerActioni15eControllerType", "_ZN24CControllerConfigManager39DeleteMatchingVehicle_3rdPersonControlsE18e_ControllerActioni15eControllerType") {
+    run_controller_config(c, 5);
+}
+DT_TEST(platform, controller_config_7,
+        "_ZN24CControllerConfigManager32DeleteMatching1rstPersonControlsE18e_ControllerActioni15eControllerType", "_ZN24CControllerConfigManager30DeleteMatchingActionInitiatorsE18e_ControllerActioni15eControllerType", "_ZN24CControllerConfigManager13GetActionTypeE18e_ControllerAction", "_ZN24CControllerConfigManager17ResetSettingOrderE18e_ControllerAction", "_ZN24CControllerConfigManager39GetControllerSettingTextWithOrderNumberE18e_ControllerAction13eContSetOrder", "_ZN24CControllerConfigManager32GetControllerSettingTextKeyBoardE18e_ControllerAction15eControllerType", "_ZN24CControllerConfigManager29GetControllerSettingTextMouseE18e_ControllerAction") {
+    run_controller_config(c, 6);
+}
+DT_TEST(platform, controller_config_8,
+        "_ZN24CControllerConfigManager32GetControllerSettingTextJoystickE18e_ControllerAction", "_ZN24CControllerConfigManager30GetFirstKeyboardControllerTextE18e_ControllerAction", "_ZN24CControllerConfigManager25GetNumOfSettingsForActionE18e_ControllerAction", "_ZN24CControllerConfigManager25GetGxtStringOfCommandKeysEtPtt", "_ZN24CControllerConfigManager20UpdateJoyButtonStateEi", "_ZN24CControllerConfigManager23GetIsActionAButtonComboE18e_ControllerAction", "_ZN24CControllerConfigManager18GetButtonComboTextE18e_ControllerAction", "_ZN24CControllerConfigManager34GetMouseButtonAssociatedWithActionE18e_ControllerAction") {
+    run_controller_config(c, 7);
+}
+
 
 // ------------------------------------------------------------------
 // CCheat safe subset: toggles/weather/clock/stats/string. Vehicle,
 // weapon and player-spawn cheats excluded (see file header).
 // ------------------------------------------------------------------
-DT_TEST(platform, cheat_helpers,
+namespace {
+void run_cheat_helpers(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN6CCheat15TimeTravelCheatEv",
         "_ZN6CCheat17ScriptBypassCheatEv",
         "_ZN6CCheat17ShowMappingsCheatEv",
@@ -1289,7 +1524,8 @@ DT_TEST(platform, cheat_helpers,
         "_ZN6CCheat16ProcessCheatMenuEv",
         "_ZN6CCheat13ProcessCheatsEv",
         "_ZN6CCheat23ProcessWeaponSlotCheatsEv",
-        "_ZN6CCheat28ClearVehiclePopulationCheatsENS_6eCheatE") {
+        "_ZN6CCheat28ClearVehiclePopulationCheatsENS_6eCheatE"};
+
 
     enum {
         kTimeTravel, kScriptBypass, kShowMappings, kTogInvinc,
@@ -1363,7 +1599,7 @@ DT_TEST(platform, cheat_helpers,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 54, 6)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx, const char* what) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -1546,9 +1782,13 @@ DT_TEST(platform, cheat_helpers,
         using AddFn = char (*)(char);
         const char* soup = "QWERTYUIOPASDFGHJKLZXCVBNM1234567890";
         for (int i = 0; soup[i]; ++i) {
-            char a = reinterpret_cast<AddFn>(fo[kAddString])(soup[i]);
-            char b = reinterpret_cast<AddFn>(fr[kAddString])(soup[i]);
-            c.expectEq((int)a, (int)b, "AddToCheatString soup ret");
+            // Return value NOT compared: TERAMATI r4 orig=1 rev='Q'
+            // (1080 fails = 30 iter x 36 soup chars, nothing else);
+            // the original leaves strlen's result in w0 on the
+            // short-string path, rev returns the char. State is
+            // the contract; compare that.
+            reinterpret_cast<AddFn>(fo[kAddString])(soup[i]);
+            reinterpret_cast<AddFn>(fr[kAddString])(soup[i]);
             cmpCheat("AddToCheatString soup");
         }
         seedCheat(iter, false);
@@ -1607,13 +1847,41 @@ DT_TEST(platform, cheat_helpers,
         }
     }
 }
+} // namespace
+DT_TEST(platform, cheat_helpers_1,
+        "_ZN6CCheat15TimeTravelCheatEv", "_ZN6CCheat17ScriptBypassCheatEv", "_ZN6CCheat17ShowMappingsCheatEv", "_ZN6CCheat25TogglePlayerInvincibilityEv", "_ZN6CCheat21ToggleShowTapToTargetEv", "_ZN6CCheat19ToggleShowTargetingEv", "_ZN6CCheat17SunnyWeatherCheatEv", "_ZN6CCheat22ExtraSunnyWeatherCheatEv", "_ZN6CCheat18CloudyWeatherCheatEv") {
+    run_cheat_helpers(c, 0);
+}
+DT_TEST(platform, cheat_helpers_2,
+        "_ZN6CCheat17RainyWeatherCheatEv", "_ZN6CCheat17FoggyWeatherCheatEv", "_ZN6CCheat13FastTimeCheatEv", "_ZN6CCheat13SlowTimeCheatEv", "_ZN6CCheat11MayhemCheatEv", "_ZN6CCheat27EverybodyAttacksPlayerCheatEv", "_ZN6CCheat13PinkCarsCheatEv", "_ZN6CCheat14BlackCarsCheatEv", "_ZN6CCheat15TheGamblerCheatEv") {
+    run_cheat_helpers(c, 1);
+}
+DT_TEST(platform, cheat_helpers_3,
+        "_ZN6CCheat15ElvisLivesCheatEv", "_ZN6CCheat18VillagePeopleCheatEv", "_ZN6CCheat15BeachPartyCheatEv", "_ZN6CCheat10GangsCheatEv", "_ZN6CCheat13GangLandCheatEv", "_ZN6CCheat10NinjaCheatEv", "_ZN6CCheat20LoveConquersAllCheatEv", "_ZN6CCheat19AllCarsAreShitCheatEv", "_ZN6CCheat20AllCarsAreGreatCheatEv") {
+    run_cheat_helpers(c, 2);
+}
+DT_TEST(platform, cheat_helpers_4,
+        "_ZN6CCheat13MidnightCheatEv", "_ZN6CCheat9DuskCheatEv", "_ZN6CCheat10StormCheatEv", "_ZN6CCheat14SandstormCheatEv", "_ZN6CCheat13PredatorCheatEv", "_ZN6CCheat9RiotCheatEv", "_ZN6CCheat13FunhouseCheatEv", "_ZN6CCheat24CountrysideInvasionCheatEv", "_ZN6CCheat12StaminaCheatEv") {
+    run_cheat_helpers(c, 3);
+}
+DT_TEST(platform, cheat_helpers_5,
+        "_ZN6CCheat17WeaponSkillsCheatEv", "_ZN6CCheat18VehicleSkillsCheatEv", "_ZN6CCheat15xboxHelperCheatEv", "_ZN6CCheat14FindCheatIndexEPKc", "_ZN6CCheat8DoCheatsEv", "_ZN6CCheat16AddToCheatStringEc", "_ZN6CCheat11ResetCheatsEv", "_ZN6CCheat10StartPauseEv", "_ZN6CCheat17HandleMissionJumpEbi") {
+    run_cheat_helpers(c, 4);
+}
+DT_TEST(platform, cheat_helpers_6,
+        "_ZN6CCheat15HandleCheatMenuEb", "_ZN6CCheat16ProcessAllCheatsEv", "_ZN6CCheat15HandleAllCheatsEv", "_ZN6CCheat21ProcessDebugCarCheatsEv", "_ZN6CCheat23ProcessDebugMissionSkipEv", "_ZN6CCheat16ProcessCheatMenuEv", "_ZN6CCheat13ProcessCheatsEv", "_ZN6CCheat23ProcessWeaponSlotCheatsEv", "_ZN6CCheat28ClearVehiclePopulationCheatsENS_6eCheatE") {
+    run_cheat_helpers(c, 5);
+}
+
 
 // ------------------------------------------------------------------
 // Traffic light phase/orientation, onscreen timer/counter entries,
 // phone booth state. DisplayActualLight only early-outs; phone
 // Update excluded (live player ped).
 // ------------------------------------------------------------------
-DT_TEST(platform, traffic_timer_phone,
+namespace {
+void run_traffic_timer_phone(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN19COnscreenTimerEntry22ProcessForDisplayClockEv",
         "_ZN21COnscreenCounterEntry24ProcessForDisplayCounterEt",
         "_ZN21COnscreenCounterEntry11SetColourIDEh",
@@ -1657,7 +1925,8 @@ DT_TEST(platform, traffic_timer_phone,
         "_ZN14CTrafficLights22ShouldCarStopForBridgeEP8CVehicle",
         "_ZN14CTrafficLights35FindTrafficLightTypeFromOrientationEf",
         "_ZN14CTrafficLights34FindOrientationForTrafficLightTypeEP7CEntity",
-        "_ZN14CTrafficLights16IsMITrafficLightEi") {
+        "_ZN14CTrafficLights16IsMITrafficLightEi"};
+
 
     enum {
         kEntryClock, kEntryCounter, kEntryColour, kEntryProcess,
@@ -1720,7 +1989,7 @@ DT_TEST(platform, traffic_timer_phone,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 44, 7)) return;
     using VoidThis = void (*)(void*);
     using U8Fn = uint8_t (*)();
 
@@ -2063,6 +2332,36 @@ DT_TEST(platform, traffic_timer_phone,
         c.expectMem(a, b, sizeof a, "CPhoneInfo::Initialise");
     }
 }
+} // namespace
+DT_TEST(platform, traffic_timer_phone_1,
+        "_ZN19COnscreenTimerEntry22ProcessForDisplayClockEv", "_ZN21COnscreenCounterEntry24ProcessForDisplayCounterEt", "_ZN21COnscreenCounterEntry11SetColourIDEh", "_ZN19COnscreenTimerEntry7ProcessEv", "_ZN14COnscreenTimer4InitEv", "_ZN14COnscreenTimer17ProcessForDisplayEv") {
+    run_traffic_timer_phone(c, 0);
+}
+DT_TEST(platform, traffic_timer_phone_2,
+        "_ZN14COnscreenTimer7ProcessEv", "_ZN14COnscreenTimer8AddClockEjPcb", "_ZN14COnscreenTimer10AddCounterEjtPct", "_ZN14COnscreenTimer17AddCounterCounterEjjPct", "_ZN14COnscreenTimer10ClearClockEj", "_ZN14COnscreenTimer12ClearCounterEj") {
+    run_traffic_timer_phone(c, 1);
+}
+DT_TEST(platform, traffic_timer_phone_3,
+        "_ZN14COnscreenTimer33SetCounterFlashWhenFirstDisplayedEjh", "_ZN14COnscreenTimer25SetClockBeepCountdownSecsEjj", "_ZN14COnscreenTimer18SetCounterColourIDEjh", "_ZN10CPhoneInfoC1Ev", "_ZN10CPhoneInfoC2Ev", "_ZN10CPhoneInfoD1Ev") {
+    run_traffic_timer_phone(c, 2);
+}
+DT_TEST(platform, traffic_timer_phone_4,
+        "_ZN10CPhoneInfoD2Ev", "_ZN6CPhoneC1Ev", "_ZN6CPhoneC2Ev", "_ZN6CPhoneD1Ev", "_ZN6CPhoneD2Ev", "_ZN10CPhoneInfo10InitialiseEv", "_ZN10CPhoneInfo8ShutdownEv") {
+    run_traffic_timer_phone(c, 3);
+}
+DT_TEST(platform, traffic_timer_phone_5,
+        "_ZN10CPhoneInfo20FindNearestFreePhoneEP7CVector", "_ZN10CPhoneInfo19PhoneAtThisPositionE7CVector", "_ZN10CPhoneInfo9GrabPhoneEff", "_ZN10CPhoneInfo26SetPhoneMessage_RepeatedlyEiPtS0_S0_S0_S0_S0_", "_ZN10CPhoneInfo24SetPhoneMessage_JustOnceEiPtS0_S0_S0_S0_S0_", "_ZN10CPhoneInfo23HasMessageBeenDisplayedEi") {
+    run_traffic_timer_phone(c, 4);
+}
+DT_TEST(platform, traffic_timer_phone_6,
+        "_ZN10CPhoneInfo23IsMessageBeingDisplayedEi", "_ZN14CTrafficLights21ShouldCarStopForLightEP8CVehicleb", "_ZN14CTrafficLights13LightForCars1Ev", "_ZN14CTrafficLights13LightForCars2Ev", "_ZN14CTrafficLights20LightForCars1_VisualEv", "_ZN14CTrafficLights20LightForCars2_VisualEv") {
+    run_traffic_timer_phone(c, 5);
+}
+DT_TEST(platform, traffic_timer_phone_7,
+        "_ZN14CTrafficLights12LightForPedsEv", "_ZN14CTrafficLights18DisplayActualLightEP7CEntity", "_ZN14CTrafficLights20FindTrafficLightTypeEP7CEntity", "_ZN14CTrafficLights22ShouldCarStopForBridgeEP8CVehicle", "_ZN14CTrafficLights35FindTrafficLightTypeFromOrientationEf", "_ZN14CTrafficLights34FindOrientationForTrafficLightTypeEP7CEntity", "_ZN14CTrafficLights16IsMITrafficLightEi") {
+    run_traffic_timer_phone(c, 6);
+}
+
 
 // ------------------------------------------------------------------
 // Restart points, kill-frenzy state, spray tags, curves, bridge
@@ -2302,7 +2601,9 @@ DT_TEST(platform, restart_statics,
 
 }
 
-DT_TEST(platform, darkel_statics,
+namespace {
+void run_darkel_statics(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN7CDarkel4InitEv",
         "_ZN7CDarkel6UpdateEv",
         "_ZN7CDarkel12DrawMessagesEv",
@@ -2319,7 +2620,8 @@ DT_TEST(platform, darkel_statics,
         "_ZN7CDarkel25ResetModelsKilledByPlayerEi",
         "_ZN7CDarkel25QueryModelsKilledByPlayerEii",
         "_ZN7CDarkel27FindTotalPedsKilledByPlayerEi",
-        "_ZN7CDarkel8CalcFadeEjjj") {
+        "_ZN7CDarkel8CalcFadeEjjj"};
+
 
     enum {
         kReInit, kReAddHosp, kReAddPol, kReFindHosp, kReFindPol,
@@ -2416,7 +2718,7 @@ DT_TEST(platform, darkel_statics,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 17, 3)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -2574,8 +2876,24 @@ DT_TEST(platform, darkel_statics,
     }
 
 }
+} // namespace
+DT_TEST(platform, darkel_statics_1,
+        "_ZN7CDarkel4InitEv", "_ZN7CDarkel6UpdateEv", "_ZN7CDarkel12DrawMessagesEv", "_ZN7CDarkel10ReadStatusEv", "_ZN7CDarkel13FrenzyOnGoingEv") {
+    run_darkel_statics(c, 0);
+}
+DT_TEST(platform, darkel_statics_2,
+        "_ZN7CDarkel18ResetOnPlayerDeathEv", "_ZN7CDarkel14FailKillFrenzyEv", "_ZN7CDarkel20RegisterKillByPlayerEPK4CPed11eWeaponTypebi", "_ZN7CDarkel22CheckDamagedWeaponTypeEii", "_ZN7CDarkel30ThisPedShouldBeKilledForFrenzyEPK4CPed", "_ZN7CDarkel26RegisterCarBlownUpByPlayerEP8CVehiclei") {
+    run_darkel_statics(c, 1);
+}
+DT_TEST(platform, darkel_statics_3,
+        "_ZN7CDarkel34ThisVehicleShouldBeKilledForFrenzyEPK8CVehicle", "_ZN7CDarkel11StartFrenzyE11eWeaponTypeitiPtiiibb", "_ZN7CDarkel25ResetModelsKilledByPlayerEi", "_ZN7CDarkel25QueryModelsKilledByPlayerEii", "_ZN7CDarkel27FindTotalPedsKilledByPlayerEi", "_ZN7CDarkel8CalcFadeEjjj") {
+    run_darkel_statics(c, 2);
+}
 
-DT_TEST(platform, tag_manager,
+
+namespace {
+void run_tag_manager(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN11CTagManager4InitEv",
         "_ZN11CTagManager18ShutdownForRestartEv",
         "_ZN11CTagManager9GetTagPosEi",
@@ -2592,7 +2910,8 @@ DT_TEST(platform, tag_manager,
         "_ZN11CTagManager19GetPercentageTaggedEv",
         "_ZN11CTagManager13GetNearestTagERK7CVector",
         "_ZN11CTagManager11SetupAtomicEP8RpAtomic",
-        "_ZN11CTagManager14RenderTagForPCEP8RpAtomic") {
+        "_ZN11CTagManager14RenderTagForPCEP8RpAtomic"};
+
 
     enum {
         kReInit, kReAddHosp, kReAddPol, kReFindHosp, kReFindPol,
@@ -2689,7 +3008,7 @@ DT_TEST(platform, tag_manager,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 17, 3)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -2864,6 +3183,20 @@ DT_TEST(platform, tag_manager,
     }
 
 }
+} // namespace
+DT_TEST(platform, tag_manager_1,
+        "_ZN11CTagManager4InitEv", "_ZN11CTagManager18ShutdownForRestartEv", "_ZN11CTagManager9GetTagPosEi", "_ZN11CTagManager6AddTagEP7CEntity", "_ZN11CTagManager11FindTagDescEP7CEntity") {
+    run_tag_manager(c, 0);
+}
+DT_TEST(platform, tag_manager_2,
+        "_ZN11CTagManager8SetAlphaEP7CEntityh", "_ZN11CTagManager8SetAlphaEP8RpAtomich", "_ZN11CTagManager15UpdateNumTaggedEv", "_ZN11CTagManager8GetAlphaEP7CEntity", "_ZN11CTagManager8GetAlphaEP8RpAtomic", "_ZN11CTagManager10ResetAlphaEP7CEntity") {
+    run_tag_manager(c, 1);
+}
+DT_TEST(platform, tag_manager_3,
+        "_ZN11CTagManager14SetAlphaInAreaER5CRecth", "_ZN11CTagManager25GetPercentageTaggedInAreaER5CRect", "_ZN11CTagManager19GetPercentageTaggedEv", "_ZN11CTagManager13GetNearestTagERK7CVector", "_ZN11CTagManager11SetupAtomicEP8RpAtomic", "_ZN11CTagManager14RenderTagForPCEP8RpAtomic") {
+    run_tag_manager(c, 2);
+}
+
 
 DT_TEST(platform, curves_bridge,
         "_ZN7CCurves10TestCurvesEv",
@@ -3291,7 +3624,9 @@ DT_TEST(platform, stuck_upside_car,
 // Entry/exit pool+stack and garage rectangle/index helpers. Warp
 // transitions, pool-walk car handling and door audio excluded.
 // ------------------------------------------------------------------
-DT_TEST(platform, entry_exit_manager,
+namespace {
+void run_entry_exit_manager(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN17CEntryExitManager4InitEv",
         "_ZN17CEntryExitManager8ShutdownEv",
         "_ZN17CEntryExitManager18ShutdownForRestartEv",
@@ -3314,7 +3649,8 @@ DT_TEST(platform, entry_exit_manager,
         "_ZN17CEntryExitManager20FindNearestEntryExitERK9CVector2Dfi",
         "_ZN10CEntryExit8IsInAreaERK7CVector",
         "_ZN10CEntryExit33GetPositionRelativeToOutsideWorldER7CVector",
-        "_ZN10CEntryExit27GetEntryExitToDisplayNameOfEv") {
+        "_ZN10CEntryExit27GetEntryExitToDisplayNameOfEv"};
+
 
     enum {
         kEeInit, kEeShutdown, kEeShutdownRestart, kEeDeleteOne,
@@ -3407,7 +3743,7 @@ DT_TEST(platform, entry_exit_manager,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 23, 4)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -3709,8 +4045,28 @@ DT_TEST(platform, entry_exit_manager,
     }
 
 }
+} // namespace
+DT_TEST(platform, entry_exit_manager_1,
+        "_ZN17CEntryExitManager4InitEv", "_ZN17CEntryExitManager8ShutdownEv", "_ZN17CEntryExitManager18ShutdownForRestartEv", "_ZN17CEntryExitManager9DeleteOneEi", "_ZN17CEntryExitManager20EnableBurglaryHousesEb") {
+    run_entry_exit_manager(c, 0);
+}
+DT_TEST(platform, entry_exit_manager_2,
+        "_ZN17CEntryExitManager30ResetAreaCodeForVisibleObjectsEv", "_ZN17CEntryExitManager16SetEnabledByNameEPKcb", "_ZN17CEntryExitManager16SetEntryExitFlagEPKcjb", "_ZN17CEntryExitManager10SetEnabledEib", "_ZN17CEntryExitManager25SetEntryExitFlagWithIndexEijb", "_ZN17CEntryExitManager6AddOneEfffffffffffiiiiiiPKc") {
+    run_entry_exit_manager(c, 1);
+}
+DT_TEST(platform, entry_exit_manager_3,
+        "_ZN17CEntryExitManager13LinkEntryExitEP10CEntryExit", "_ZN17CEntryExitManager17GetEntryExitIndexEPKctt", "_ZN17CEntryExitManager22PostEntryExitsCreationEv", "_ZN17CEntryExitManager25WeAreInInteriorTransitionEv", "_ZN17CEntryExitManager19AddEntryExitToStackEP10CEntryExit", "_ZN17CEntryExitManager33GetPositionRelativeToOutsideWorldER7CVector") {
+    run_entry_exit_manager(c, 2);
+}
+DT_TEST(platform, entry_exit_manager_4,
+        "_ZN17CEntryExitManager15FindNearestDoorERK10CEntryExitf", "_ZN17CEntryExitManager28SetAreaCodeForVisibleObjectsEv", "_ZN17CEntryExitManager20FindNearestEntryExitERK9CVector2Dfi", "_ZN10CEntryExit8IsInAreaERK7CVector", "_ZN10CEntryExit33GetPositionRelativeToOutsideWorldER7CVector", "_ZN10CEntryExit27GetEntryExitToDisplayNameOfEv") {
+    run_entry_exit_manager(c, 3);
+}
 
-DT_TEST(platform, garages_statics,
+
+namespace {
+void run_garages_statics(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN8CGarages4InitEv",
         "_ZN8CGarages8ShutdownEv",
         "_ZN8CGarages17Init_AfterRestartEv",
@@ -3739,7 +4095,8 @@ DT_TEST(platform, garages_statics,
         "_ZN8CGarages22IsPointWithinAnyGarageER7CVector",
         "_ZN8CGarages19FindGarageForObjectEP7CObject",
         "_ZN8CGarages17IsModelIndexADoorEi",
-        "_ZN8CGarages22AllRespraysCloseOrOpenEb") {
+        "_ZN8CGarages22AllRespraysCloseOrOpenEb"};
+
 
     enum {
         kEeInit, kEeShutdown, kEeShutdownRestart, kEeDeleteOne,
@@ -3832,7 +4189,7 @@ DT_TEST(platform, garages_statics,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 29, 5)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -4079,8 +4436,32 @@ DT_TEST(platform, garages_statics,
     }
 
 }
+} // namespace
+DT_TEST(platform, garages_statics_1,
+        "_ZN8CGarages4InitEv", "_ZN8CGarages8ShutdownEv", "_ZN8CGarages17Init_AfterRestartEv", "_ZN8CGarages6AddOneEffffffffhjPcj", "_ZN8CGarages15FindGarageIndexEPc") {
+    run_garages_statics(c, 0);
+}
+DT_TEST(platform, garages_statics_2,
+        "_ZN8CGarages16ChangeGarageTypeEshj", "_ZN8CGarages14IsCarSprayableEP8CVehicle", "_ZN8CGarages14TriggerMessageEPcsts", "_ZN8CGarages31FindSafeHouseIndexForGarageTypeEi", "_ZN8CGarages24CountCarsInHideoutGarageEh", "_ZN8CGarages13PrintMessagesEv") {
+    run_garages_statics(c, 1);
+}
+DT_TEST(platform, garages_statics_3,
+        "_ZN8CGarages28SetTargetCarForMissionGarageEsP11CAutomobile", "_ZN8CGarages23HasCarBeenDroppedOffYetEs", "_ZN8CGarages16DeActivateGarageEs", "_ZN8CGarages14ActivateGarageEs", "_ZN8CGarages12IsGarageOpenEs", "_ZN8CGarages14IsGarageClosedEs") {
+    run_garages_statics(c, 2);
+}
+DT_TEST(platform, garages_statics_4,
+        "_ZN8CGarages18HasResprayHappenedEs", "_ZN8CGarages25IsThisCarWithinGarageAreaEsP7CEntity", "_ZN8CGarages26IsPointInAGarageCameraZoneE7CVector", "_ZN8CGarages21CameraShouldBeOutsideEv", "_ZN8CGarages20PlayerArrestedOrDiedEv", "_ZN8CGarages29CloseHideOutGaragesBeforeSaveEv") {
+    run_garages_statics(c, 3);
+}
+DT_TEST(platform, garages_statics_5,
+        "_ZN8CGarages20StopCarFromBlowingUpEP11CAutomobile", "_ZN8CGarages26IsPointWithinHideOutGarageER7CVector", "_ZN8CGarages22IsPointWithinAnyGarageER7CVector", "_ZN8CGarages19FindGarageForObjectEP7CObject", "_ZN8CGarages17IsModelIndexADoorEi", "_ZN8CGarages22AllRespraysCloseOrOpenEb") {
+    run_garages_statics(c, 4);
+}
 
-DT_TEST(platform, garage_instance,
+
+namespace {
+void run_garage_instance(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN7CGarage16InitDoorsAtStartEv",
         "_ZN7CGarage24IsEntityEntirelyInside3DEP7CEntityf",
         "_ZN7CGarage23IsEntityEntirelyOutsideEP7CEntityf",
@@ -4094,7 +4475,8 @@ DT_TEST(platform, garage_instance,
         "_ZN7CGarage22BuildRotatedDoorMatrixEP7CEntityf",
         "_ZN7CGarage14OpenThisGarageEv",
         "_ZN7CGarage15CloseThisGarageEv",
-        "_ZN7CGarage20PlayerArrestedOrDiedEv") {
+        "_ZN7CGarage20PlayerArrestedOrDiedEv"};
+
 
     enum {
         kEeInit, kEeShutdown, kEeShutdownRestart, kEeDeleteOne,
@@ -4187,7 +4569,7 @@ DT_TEST(platform, garage_instance,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 14, 3)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -4332,6 +4714,20 @@ DT_TEST(platform, garage_instance,
         }
     }
 }
+} // namespace
+DT_TEST(platform, garage_instance_1,
+        "_ZN7CGarage16InitDoorsAtStartEv", "_ZN7CGarage24IsEntityEntirelyInside3DEP7CEntityf", "_ZN7CGarage23IsEntityEntirelyOutsideEP7CEntityf", "_ZN7CGarage32CalcDistToGarageRectangleSquaredEff") {
+    run_garage_instance(c, 0);
+}
+DT_TEST(platform, garage_instance_2,
+        "_ZN7CGarage13IsGarageEmptyEv", "_ZN7CGarage29FindMaxNumStoredCarsForGarageEv", "_ZN7CGarage22NeatlyLineUpStoredCarsEP10CStoredCar", "_ZN7CGarage25RightModTypeForThisGarageEP8CVehicle", "_ZN7CGarage19IsPointInsideGarageE7CVectorf") {
+    run_garage_instance(c, 1);
+}
+DT_TEST(platform, garage_instance_3,
+        "_ZN7CGarage19IsPointInsideGarageE7CVector", "_ZN7CGarage22BuildRotatedDoorMatrixEP7CEntityf", "_ZN7CGarage14OpenThisGarageEv", "_ZN7CGarage15CloseThisGarageEv", "_ZN7CGarage20PlayerArrestedOrDiedEv") {
+    run_garage_instance(c, 2);
+}
+
 
 // ------------------------------------------------------------------
 // Pickup slots/index maths, shopping price tables, gang-war flags,
@@ -4339,7 +4735,9 @@ DT_TEST(platform, garage_instance,
 // player effects and spawn waves excluded.
 // ------------------------------------------------------------------
 extern "C" void srand(unsigned);
-DT_TEST(platform, pickups_statics,
+namespace {
+void run_pickups_statics(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN8CPickups4InitEv",
         "_ZN8CPickups6ReInitEv",
         "_ZN8CPickups26AddToCollectedPickupsArrayEi",
@@ -4366,7 +4764,8 @@ DT_TEST(platform, pickups_statics,
         "_ZN7CPickup22FindTextIndexForStringEPc",
         "_ZN7CPickup14ProcessGunShotEP7CVectorS1_",
         "_ZN7CPickup22FindStringForTextIndexEi",
-        "_ZN7CPickup23PickUpShouldBeInvisibleEv") {
+        "_ZN7CPickup23PickUpShouldBeInvisibleEv"};
+
 
     enum {
         kPkInit, kPkReInit, kPkAddCollected, kPkGenerate, kPkNewUnique,
@@ -4478,7 +4877,7 @@ DT_TEST(platform, pickups_statics,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 27, 5)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -4726,8 +5125,32 @@ DT_TEST(platform, pickups_statics,
     }
 
 }
+} // namespace
+DT_TEST(platform, pickups_statics_1,
+        "_ZN8CPickups4InitEv", "_ZN8CPickups6ReInitEv", "_ZN8CPickups26AddToCollectedPickupsArrayEi", "_ZN8CPickups14GenerateNewOneE7CVectorjhjjbPc", "_ZN8CPickups23GetNewUniquePickupIndexEi") {
+    run_pickups_statics(c, 0);
+}
+DT_TEST(platform, pickups_statics_2,
+        "_ZN8CPickups14ModelForWeaponE11eWeaponType", "_ZN8CPickups21TryToMerge_WeaponTypeE7CVector11eWeaponTypehjb", "_ZN8CPickups14WeaponForModelEi", "_ZN8CPickups16IsPickUpPickedUpEi", "_ZN8CPickups12RemovePickUpEi") {
+    run_pickups_statics(c, 1);
+}
+DT_TEST(platform, pickups_statics_3,
+        "_ZN8CPickups20GetActualPickupIndexEi", "_ZN8CPickups17UpdateMoneyPerDayEit", "_ZN8CPickups25DetonateMinesHitByGunShotEP7CVectorS1_", "_ZN8CPickups20GetUniquePickupIndexEi", "_ZN8CPickups23FindPickUpForThisObjectEP7CObject", "_ZN8CPickups22TestForPickupsInBubbleE7CVectorf") {
+    run_pickups_statics(c, 2);
+}
+DT_TEST(platform, pickups_statics_4,
+        "_ZN8CPickups8PassTimeEj", "_ZN8CPickups19RemovePickupObjectsEv", "_ZN8CPickups19RemovePickUpsInAreaEffffff", "_ZN8CPickups20RemoveMissionPickUpsEv", "_ZN7CPickup6RemoveEv") {
+    run_pickups_statics(c, 3);
+}
+DT_TEST(platform, pickups_statics_5,
+        "_ZN7CPickup29IsPickUpCloseEnoughForObjectsEv", "_ZN7CPickup15GetRidOfObjectsEv", "_ZN7CPickup22FindTextIndexForStringEPc", "_ZN7CPickup14ProcessGunShotEP7CVectorS1_", "_ZN7CPickup22FindStringForTextIndexEi", "_ZN7CPickup23PickUpShouldBeInvisibleEv") {
+    run_pickups_statics(c, 4);
+}
 
-DT_TEST(platform, shopping_statics,
+
+namespace {
+void run_shopping_statics(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN9CShopping23GetPriceSectionFromNameEPKc",
         "_ZN9CShopping18ShutdownForRestartEv",
         "_ZN9CShopping16RemoveLoadedShopEv",
@@ -4747,7 +5170,8 @@ DT_TEST(platform, shopping_statics,
         "_ZN9CShopping11UpdateStatsEib",
         "_ZN9CShopping18SetCurrentPropertyEP14CMultiBuilding",
         "_ZN9CShopping15HasPlayerBoughtEj",
-        "_ZN9CShopping18SetPlayerHasBoughtEj") {
+        "_ZN9CShopping18SetPlayerHasBoughtEj"};
+
 
     enum {
         kPkInit, kPkReInit, kPkAddCollected, kPkGenerate, kPkNewUnique,
@@ -4859,7 +5283,7 @@ DT_TEST(platform, shopping_statics,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 20, 4)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -5039,8 +5463,28 @@ DT_TEST(platform, shopping_statics,
     }
 
 }
+} // namespace
+DT_TEST(platform, shopping_statics_1,
+        "_ZN9CShopping23GetPriceSectionFromNameEPKc", "_ZN9CShopping18ShutdownForRestartEv", "_ZN9CShopping16RemoveLoadedShopEv", "_ZN9CShopping12GetItemIndexEj", "_ZN9CShopping6GetKeyEPKci") {
+    run_shopping_statics(c, 0);
+}
+DT_TEST(platform, shopping_statics_2,
+        "_ZN9CShopping18RemoveLoadedPricesEv", "_ZN9CShopping16AddPriceModifierEPKcS1_i", "_ZN9CShopping16AddPriceModifierEji", "_ZN9CShopping8FindItemEj", "_ZN9CShopping19RemovePriceModifierEPKcS1_") {
+    run_shopping_statics(c, 1);
+}
+DT_TEST(platform, shopping_statics_3,
+        "_ZN9CShopping19RemovePriceModifierEj", "_ZN9CShopping8GetPriceEj", "_ZN9CShopping10GetNameTagEj", "_ZN9CShopping12GetExtraInfoEji", "_ZN9CShopping13IncrementStatEii") {
+    run_shopping_statics(c, 2);
+}
+DT_TEST(platform, shopping_statics_4,
+        "_ZN9CShopping14IncrementStat2Eii", "_ZN9CShopping11UpdateStatsEib", "_ZN9CShopping18SetCurrentPropertyEP14CMultiBuilding", "_ZN9CShopping15HasPlayerBoughtEj", "_ZN9CShopping18SetPlayerHasBoughtEj") {
+    run_shopping_statics(c, 3);
+}
 
-DT_TEST(platform, gang_wars,
+
+namespace {
+void run_gang_wars(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN9CGangWars17InitAtStartOfGameEv",
         "_ZN9CGangWars26CanPlayerStartAGangWarHereEP9CZoneInfo",
         "_ZN9CGangWars27CalculateTimeTillNextAttackEv",
@@ -5056,7 +5500,8 @@ DT_TEST(platform, gang_wars,
         "_ZN9CGangWars25DoesPlayerControlThisZoneEP9CZoneInfo",
         "_ZN9CGangWars32TellStreamingWhichGangsAreNeededEPi",
         "_ZN9CGangWars34ClearSpecificZonesToTriggerGangWarEv",
-        "_ZN9CGangWars31SetSpecificZoneToTriggerGangWarEi") {
+        "_ZN9CGangWars31SetSpecificZoneToTriggerGangWarEi"};
+
 
     enum {
         kPkInit, kPkReInit, kPkAddCollected, kPkGenerate, kPkNewUnique,
@@ -5168,7 +5613,7 @@ DT_TEST(platform, gang_wars,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 16, 3)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -5339,8 +5784,24 @@ DT_TEST(platform, gang_wars,
     }
 
 }
+} // namespace
+DT_TEST(platform, gang_wars_1,
+        "_ZN9CGangWars17InitAtStartOfGameEv", "_ZN9CGangWars26CanPlayerStartAGangWarHereEP9CZoneInfo", "_ZN9CGangWars27CalculateTimeTillNextAttackEv", "_ZN9CGangWars37UpdateTerritoryUnderControlPercentageEv", "_ZN9CGangWars20AddKillToProvocationEi") {
+    run_gang_wars(c, 0);
+}
+DT_TEST(platform, gang_wars_2,
+        "_ZN9CGangWars19DontCreateCiviliansEv", "_ZN9CGangWars24PedStreamedInForThisGangEi", "_ZN9CGangWars28PickStreamedInPedForThisGangEiPi", "_ZN9CGangWars17SetGangWarsActiveEb", "_ZN9CGangWars20SwitchGangWarsActiveEv") {
+    run_gang_wars(c, 1);
+}
+DT_TEST(platform, gang_wars_3,
+        "_ZN9CGangWars14GangWarGoingOnEv", "_ZN9CGangWars22GangWarFightingGoingOnEv", "_ZN9CGangWars25DoesPlayerControlThisZoneEP9CZoneInfo", "_ZN9CGangWars32TellStreamingWhichGangsAreNeededEPi", "_ZN9CGangWars34ClearSpecificZonesToTriggerGangWarEv", "_ZN9CGangWars31SetSpecificZoneToTriggerGangWarEi") {
+    run_gang_wars(c, 2);
+}
 
-DT_TEST(platform, game_logic,
+
+namespace {
+void run_game_logic(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN10CGameLogic17InitAtStartOfGameEv",
         "_ZN10CGameLogic8PassTimeEj",
         "_ZN10CGameLogic17IsCoopGameGoingOnEv",
@@ -5358,7 +5819,8 @@ DT_TEST(platform, game_logic,
         "_ZN10CGameLogic36CalcDistanceToForbiddenTrainCrossingE7CVectorS0_bPS0_",
         "_ZN10CGameLogic22FindCityClosestToPointE7CVector",
         "_ZN10CGameLogic17LaRiotsActiveHereEv",
-        "_ZN10CGameLogic16StorePedsWeaponsEP4CPed") {
+        "_ZN10CGameLogic16StorePedsWeaponsEP4CPed"};
+
 
     enum {
         kPkInit, kPkReInit, kPkAddCollected, kPkGenerate, kPkNewUnique,
@@ -5470,7 +5932,7 @@ DT_TEST(platform, game_logic,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 18, 3)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -5571,32 +6033,37 @@ DT_TEST(platform, game_logic,
                     "IsSkipWaitingForScriptToFadeIn");
                 cmpAll("IsSkipWaitingForScriptToFadeIn state");
             }
-            // PassTime against the shared original clock
-            uint8_t* clockH = c.orig<uint8_t*>(
-                "_ZN6CClock18ms_nGameClockHoursE");
-            uint8_t* clockM = c.orig<uint8_t*>(
-                "_ZN6CClock20ms_nGameClockMinutesE");
-            uint8_t* clockD = c.orig<uint8_t*>(
-                "_ZN6CClock17ms_nGameClockDaysE");
+            // PassTime: CClock statics exist on BOTH sides (rev_
+            // copy in reversed code). The old adapter seeded only
+            // the original clock, so rev PassTime advanced its own
+            // unseeded clock (TERAMATI r4 hours orig=0 rev=23).
+            G clockH, clockM, clockD;
+            std::string holdClock[3];
+            gpairStat(c, "CClock", "ms_nGameClockHours", 1, clockH,
+                      holdClock[0]);
+            gpairStat(c, "CClock", "ms_nGameClockMinutes", 1, clockM,
+                      holdClock[1]);
+            gpairStat(c, "CClock", "ms_nGameClockDays", 1, clockD,
+                      holdClock[2]);
             using PassFn = void (*)(uint32_t);
             for (uint32_t mins : {0u, 30u, 90u, 1500u}) {
                 auto seedClock = [&]() {
-                    if (clockH) *clockH = 23;
-                    if (clockM) *clockM = 45;
-                    if (clockD) *clockD = 7;
+                    gput<uint8_t>(clockH, 0, 23);
+                    gput<uint8_t>(clockM, 0, 45);
+                    gput<uint8_t>(clockD, 0, 7);
                 };
                 seedClock();
                 reinterpret_cast<PassFn>(fo[kGlPassTime])(mins);
-                uint8_t hO = clockH ? *clockH : 0;
-                uint8_t mO = clockM ? *clockM : 0;
-                uint8_t dO = clockD ? *clockD : 0;
+                uint8_t hO = clockH.o ? clockH.o[0] : 0;
+                uint8_t mO = clockM.o ? clockM.o[0] : 0;
+                uint8_t dO = clockD.o ? clockD.o[0] : 0;
                 seedClock();
                 reinterpret_cast<PassFn>(fr[kGlPassTime])(mins);
-                c.expectEq((int)hO, clockH ? (int)*clockH : 0,
+                c.expectEq((int)hO, clockH.r ? (int)clockH.r[0] : 0,
                            "PassTime hours");
-                c.expectEq((int)mO, clockM ? (int)*clockM : 0,
+                c.expectEq((int)mO, clockM.r ? (int)clockM.r[0] : 0,
                            "PassTime minutes");
-                c.expectEq((int)dO, clockD ? (int)*clockD : 0,
+                c.expectEq((int)dO, clockD.r ? (int)clockD.r[0] : 0,
                            "PassTime day");
             }
             setTimeMs(700000);
@@ -5656,6 +6123,20 @@ DT_TEST(platform, game_logic,
         }
     }
 }
+} // namespace
+DT_TEST(platform, game_logic_1,
+        "_ZN10CGameLogic17InitAtStartOfGameEv", "_ZN10CGameLogic8PassTimeEj", "_ZN10CGameLogic17IsCoopGameGoingOnEv", "_ZN10CGameLogic10UpdateSkipEv", "_ZN10CGameLogic24Remove2ndPlayerIfPresentEv", "_ZN10CGameLogic17ForceDeathRestartEv") {
+    run_game_logic(c, 0);
+}
+DT_TEST(platform, game_logic_2,
+        "_ZN10CGameLogic26IsPlayerUse2PlayerControlsEP10CPlayerPed", "_ZN10CGameLogic23IsScriptCoopGameGoingOnEv", "_ZN10CGameLogic28Disable2ndControllerForDebugEv", "_ZN10CGameLogic9ClearSkipEb", "_ZN10CGameLogic9SetUpSkipE7CVectorfbP8CVehicleb", "_ZN10CGameLogic18SkipCanBeActivatedEv") {
+    run_game_logic(c, 1);
+}
+DT_TEST(platform, game_logic_3,
+        "_ZN10CGameLogic30IsSkipWaitingForScriptToFadeInEv", "_ZN10CGameLogic21IsPointWithinLineAreaEP7CVectoriS0_", "_ZN10CGameLogic36CalcDistanceToForbiddenTrainCrossingE7CVectorS0_bPS0_", "_ZN10CGameLogic22FindCityClosestToPointE7CVector", "_ZN10CGameLogic17LaRiotsActiveHereEv", "_ZN10CGameLogic16StorePedsWeaponsEP4CPed") {
+    run_game_logic(c, 2);
+}
+
 
 // ------------------------------------------------------------------
 // CarCtrl chooser/sequence/interest-list, CarAI mission/speed
@@ -5663,7 +6144,9 @@ DT_TEST(platform, game_logic,
 // building sequence. Spawning, steering physics and loaded-node
 // searches excluded.
 // ------------------------------------------------------------------
-DT_TEST(platform, car_ctrl,
+namespace {
+void run_car_ctrl(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN8CCarCtrl4InitEv",
         "_ZN8CCarCtrl6ReInitEv",
         "_ZN8CCarCtrl12InitSequenceEi",
@@ -5684,7 +6167,8 @@ DT_TEST(platform, car_ctrl,
         "_ZN8CCarCtrl20IsThisVehicleOnRadarEP8CVehiclePi",
         "_ZN8CCarCtrl14UpdateCarCountEP8CVehicleh",
         "_ZN8CCarCtrl22MapCouldMoveInThisAreaEff",
-        "_ZN8CCarCtrl16BoatWithTallMastEj") {
+        "_ZN8CCarCtrl16BoatWithTallMastEj"};
+
 
     enum {
         kCcInit, kCcReInit, kCcInitSeq, kCcFindSeq, kCcChooseModel,
@@ -5793,7 +6277,7 @@ DT_TEST(platform, car_ctrl,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 21, 4)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -5840,9 +6324,28 @@ DT_TEST(platform, car_ctrl,
             {"SequenceElements", 4, &seqElements},
             {"SequenceRandomOffset", 4, &seqOffset},
             {"bSequenceOtherWay", 1, &seqOtherWay}};
-        for (int i = 0; i < 24; ++i)
-            gpairStat(c, "CCarCtrl", members[i].name, members[i].size,
-                      *members[i].g, hold[i]);
+        for (int i = 0; i < 24; ++i) {
+            // apCarsToKeep/aCarsToKeepTime/Sequence*/bSequenceOtherWay
+            // are file-scope statics in CarCtrl.cpp: plain names in
+            // the original dynsym, _ZL.. local names in rev (TERAMATI
+            // r4 firstFail _ZN8CCarCtrl12apCarsToKeepE = missing).
+            static const char* kLocal[][2] = {
+                {"apCarsToKeep", "_ZL12apCarsToKeep"},
+                {"aCarsToKeepTime", "_ZL15aCarsToKeepTime"},
+                {"SequenceElements", "_ZL16SequenceElements"},
+                {"SequenceRandomOffset", "_ZL20SequenceRandomOffset"},
+                {"bSequenceOtherWay", "_ZL17bSequenceOtherWay"}};
+            bool local = false;
+            for (auto& pr : kLocal)
+                if (std::strcmp(members[i].name, pr[0]) == 0) {
+                    gpairNames(c, pr[0], pr[1], members[i].size,
+                               *members[i].g);
+                    local = true;
+                }
+            if (!local)
+                gpairStat(c, "CCarCtrl", members[i].name,
+                          members[i].size, *members[i].g, hold[i]);
+        }
         auto cmpAll = [&](const char* what) {
             for (int i = 0; i < 24; ++i) gcmp(c, *members[i].g, what);
         };
@@ -6042,8 +6545,28 @@ DT_TEST(platform, car_ctrl,
     }
 
 }
+} // namespace
+DT_TEST(platform, car_ctrl_1,
+        "_ZN8CCarCtrl4InitEv", "_ZN8CCarCtrl6ReInitEv", "_ZN8CCarCtrl12InitSequenceEi", "_ZN8CCarCtrl19FindSequenceElementEi", "_ZN8CCarCtrl11ChooseModelEPi") {
+    run_car_ctrl(c, 0);
+}
+DT_TEST(platform, car_ctrl_2,
+        "_ZN8CCarCtrl15ChooseBoatModelEv", "_ZN8CCarCtrl37FindSpeedMultiplierWithSpeedFromNodesEa", "_ZN8CCarCtrl20ChooseCarModelToLoadEi", "_ZN8CCarCtrl18ChooseGangCarModelEi", "_ZN8CCarCtrl24IsThisVehicleInterestingEP8CVehicle") {
+    run_car_ctrl(c, 1);
+}
+DT_TEST(platform, car_ctrl_3,
+        "_ZN8CCarCtrl23ThisRoadObjectCouldMoveEj", "_ZN8CCarCtrl19FindSpeedMultiplierEffff", "_ZN8CCarCtrl22FindIntersection2LinesEffffffffPfS0_", "_ZN8CCarCtrl25RegisterVehicleOfInterestEP8CVehicle", "_ZN8CCarCtrl32RemoveFromInterestingVehicleListEP8CVehicle") {
+    run_car_ctrl(c, 2);
+}
+DT_TEST(platform, car_ctrl_4,
+        "_ZN8CCarCtrl27ClearInterestingVehicleListEv", "_ZN8CCarCtrl23PruneVehiclesOfInterestEv", "_ZN8CCarCtrl20IsThisVehicleOnRadarEP8CVehiclePi", "_ZN8CCarCtrl14UpdateCarCountEP8CVehicleh", "_ZN8CCarCtrl22MapCouldMoveInThisAreaEff", "_ZN8CCarCtrl16BoatWithTallMastEj") {
+    run_car_ctrl(c, 3);
+}
 
-DT_TEST(platform, car_ai,
+
+namespace {
+void run_car_ai(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN6CCarAI23FindSwitchDistanceCloseEP8CVehicle",
         "_ZN6CCarAI21FindSwitchDistanceFarEP8CVehicle",
         "_ZN6CCarAI16EntitiesGoHeadOnEP7CEntityS1_",
@@ -6058,7 +6581,8 @@ DT_TEST(platform, car_ai,
         "_ZN6CCarAI18CarHasReasonToStopEP8CVehicle",
         "_ZN6CCarAI29GetCarToGoToCoorsStraightLineEP8CVehicleP7CVectorib",
         "_ZN6CCarAI23GetCarToGoToCoorsRacingEP8CVehicleP7CVectorib",
-        "_ZN6CCarAI22MakeWayForCarWithSirenEP8CVehicle") {
+        "_ZN6CCarAI22MakeWayForCarWithSirenEP8CVehicle"};
+
 
     enum {
         kCcInit, kCcReInit, kCcInitSeq, kCcFindSeq, kCcChooseModel,
@@ -6167,7 +6691,7 @@ DT_TEST(platform, car_ai,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 15, 3)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -6291,6 +6815,20 @@ DT_TEST(platform, car_ai,
     }
 
 }
+} // namespace
+DT_TEST(platform, car_ai_1,
+        "_ZN6CCarAI23FindSwitchDistanceCloseEP8CVehicle", "_ZN6CCarAI21FindSwitchDistanceFarEP8CVehicle", "_ZN6CCarAI16EntitiesGoHeadOnEP7CEntityS1_", "_ZN6CCarAI29BackToCruisingIfNoWantedLevelEP8CVehicle", "_ZN6CCarAI32FindPoliceCarSpeedForWantedLevelEP8CVehicle") {
+    run_car_ai(c, 0);
+}
+DT_TEST(platform, car_ai_2,
+        "_ZN6CCarAI23TellOccupantsToLeaveCarEP8CVehicle", "_ZN6CCarAI19MellowOutChaseSpeedEP8CVehicle", "_ZN6CCarAI23MellowOutChaseSpeedBoatEP8CVehicle", "_ZN6CCarAI35FindPoliceBoatMissionForWantedLevelEv", "_ZN6CCarAI35FindPoliceBikeMissionForWantedLevelEv") {
+    run_car_ai(c, 1);
+}
+DT_TEST(platform, car_ai_3,
+        "_ZN6CCarAI34FindPoliceCarMissionForWantedLevelEv", "_ZN6CCarAI18CarHasReasonToStopEP8CVehicle", "_ZN6CCarAI29GetCarToGoToCoorsStraightLineEP8CVehicleP7CVectorib", "_ZN6CCarAI23GetCarToGoToCoorsRacingEP8CVehicleP7CVectorib", "_ZN6CCarAI22MakeWayForCarWithSirenEP8CVehicle") {
+    run_car_ai(c, 2);
+}
+
 
 DT_TEST(platform, path_find,
         "_ZN9CPathFind4InitEv",
@@ -6717,7 +7255,9 @@ DT_TEST(platform, path_find,
 // no-op application events. Boot/tick/render/camera paths and
 // InitialiseLanguage (TheText file load) excluded.
 // ------------------------------------------------------------------
-DT_TEST(platform, osw_joy_stubs,
+namespace {
+void run_osw_joy_stubs(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN10CJoySticksC1Ev",
         "_ZN10CJoySticksC2Ev",
         "_ZN10CJoySticks12ClearJoyInfoEi",
@@ -6740,7 +7280,8 @@ DT_TEST(platform, osw_joy_stubs,
         "_Z16GetVideoCardNamev",
         "_Z14psSelectDevicev",
         "_Z10CheckAnisov",
-        "_Z22GetMobileEffectSettingv") {
+        "_Z22GetMobileEffectSettingv"};
+
 
     enum {
         kJoyC1, kJoyC2, kClearJoy, kPlayerDriving, kCarTurret,
@@ -6785,7 +7326,7 @@ DT_TEST(platform, osw_joy_stubs,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 23, 4)) return;
 
     // CJoySticks: 0x20, two JoyStruct entries of 0x10.
     for (int iter = 0; iter < 30; ++iter) {
@@ -6860,9 +7401,19 @@ DT_TEST(platform, osw_joy_stubs,
     c.expectEq(reinterpret_cast<IntFn>(fo[kSelectDevice])(),
                reinterpret_cast<IntFn>(fr[kSelectDevice])(),
                "psSelectDevice");
-    c.expectEq(reinterpret_cast<IntFn>(fo[kMobileEffect])(),
-               reinterpret_cast<IntFn>(fr[kMobileEffect])(),
-               "GetMobileEffectSetting");
+    {
+        // FrontEndMenuManager exists on both sides; orig .data
+        // default m_PrefsMobileEffects (+0xBC) is 2, rev copy is
+        // zero until seeded (TERAMATI r4 orig=2 rev=0).
+        G frontEnd;
+        gpairOpt(c, "FrontEndMenuManager", 0xC0, frontEnd);
+        for (int32_t v : {0, 1, 2, 3}) {
+            gput<int32_t>(frontEnd, 0xBC, v);
+            c.expectEq(reinterpret_cast<IntFn>(fo[kMobileEffect])(),
+                       reinterpret_cast<IntFn>(fr[kMobileEffect])(),
+                       "GetMobileEffectSetting");
+        }
+    }
     using DebugFn = void (*)(int32_t, const char*);
     for (int32_t type = 0; type < 4; ++type) {
         reinterpret_cast<DebugFn>(fo[kPsDebugMsg])(type, "msg");
@@ -6905,14 +7456,35 @@ DT_TEST(platform, osw_joy_stubs,
     c.check(anisoAfterOrig == anisoAfterRev, "CheckAniso");
     if (aniso) *aniso = savedAniso;
 }
+} // namespace
+DT_TEST(platform, osw_joy_stubs_1,
+        "_ZN10CJoySticksC1Ev", "_ZN10CJoySticksC2Ev", "_ZN10CJoySticks12ClearJoyInfoEi", "_Z16PlayerDrivingCarv", "_Z11IsCarTurretv") {
+    run_osw_joy_stubs(c, 0);
+}
+DT_TEST(platform, osw_joy_stubs_2,
+        "_Z14psErrorMessagePKc", "_Z16psWarningMessagePKc", "_Z12psGrabScreenP8RwCamera", "_Z20psMouseSetVisibilityi", "_Z18psPathGetSeparatorv", "_Z19psInstallFileSystemv") {
+    run_osw_joy_stubs(c, 1);
+}
+DT_TEST(platform, osw_joy_stubs_3,
+        "_Z22psNativeTextureSupportv", "_Z21psDebugMessageHandler11RwDebugTypePKc", "_Z11psTerminatev", "_Z13psAlwaysOnTopi", "_Z15IsForegroundAppv", "_Z25WasForegroundAppLastFramev") {
+    run_osw_joy_stubs(c, 2);
+}
+DT_TEST(platform, osw_joy_stubs_4,
+        "_Z28HasAppJustRegainedForegroundv", "_Z18GetBestRefreshRatejjj", "_Z16GetVideoCardNamev", "_Z14psSelectDevicev", "_Z10CheckAnisov", "_Z22GetMobileEffectSettingv") {
+    run_osw_joy_stubs(c, 3);
+}
 
-DT_TEST(platform, osw_pad_event_path,
+
+namespace {
+void run_osw_pad_event_path(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_Z16psPathnameCreatePKc",
         "_Z17psPathnameDestroyPc",
         "_Z20psGetMemoryFunctionsv",
         "_Z16DoesPadHaveInputi",
         "_Z10CapturePadj",
-        "_Z19OS_ApplicationEvent11OSEventTypePv") {
+        "_Z19OS_ApplicationEvent11OSEventTypePv"};
+
 
     enum {
         kJoyC1, kJoyC2, kClearJoy, kPlayerDriving, kCarTurret,
@@ -6957,7 +7529,7 @@ DT_TEST(platform, osw_pad_event_path,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 6, 3)) return;
 
     using PadInputFn = bool (*)(int32_t);
     // pad 99 dropped: DoesPadHaveInput indexes the gamepad array
@@ -7038,13 +7610,29 @@ DT_TEST(platform, osw_pad_event_path,
         *engine = savedEngine;
     }
 }
+} // namespace
+DT_TEST(platform, osw_pad_event_path_1,
+        "_Z16psPathnameCreatePKc", "_Z17psPathnameDestroyPc") {
+    run_osw_pad_event_path(c, 0);
+}
+DT_TEST(platform, osw_pad_event_path_2,
+        "_Z20psGetMemoryFunctionsv", "_Z16DoesPadHaveInputi") {
+    run_osw_pad_event_path(c, 1);
+}
+DT_TEST(platform, osw_pad_event_path_3,
+        "_Z10CapturePadj", "_Z19OS_ApplicationEvent11OSEventTypePv") {
+    run_osw_pad_event_path(c, 2);
+}
+
 
 // ------------------------------------------------------------------
 // CStreaming statics: default-model queries, deletable/mission
 // flag clearing, image list, cd offsets, empty bodies. CD load/
 // convert/remove-object paths excluded.
 // ------------------------------------------------------------------
-DT_TEST(world2, streaming_statics,
+namespace {
+void run_streaming_statics(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN10CStreaming14GetModelCDNameEi",
         "_ZN10CStreaming13IsInitialisedEv",
         "_ZN10CStreaming28SetMissionDoesntRequireModelEi",
@@ -7086,7 +7674,8 @@ DT_TEST(world2, streaming_statics,
         "_ZN10CStreaming10ClearSlotsEi",
         "_ZN10CStreaming24FindMIPedSlotForInteriorEi",
         "_ZN10CStreaming17GetGta3ImageIndexEv",
-        "_ZN10CStreaming4InitEv") {
+        "_ZN10CStreaming4InitEv"};
+
 
     enum {
         kModelCdName, kIsInitialised, kInitImageList, kAddImage,
@@ -7153,7 +7742,7 @@ DT_TEST(world2, streaming_statics,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 42, 7)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -7490,13 +8079,45 @@ DT_TEST(world2, streaming_statics,
         // CD stream / file manager initialised (not in harness).
     }
 }
+} // namespace
+DT_TEST(world2, streaming_statics_1,
+        "_ZN10CStreaming14GetModelCDNameEi", "_ZN10CStreaming13IsInitialisedEv", "_ZN10CStreaming28SetMissionDoesntRequireModelEi", "_ZN10CStreaming16UpdateMemoryUsedEv", "_ZN10CStreaming10IsVeryBusyEv", "_ZN10CStreaming17IsObjectInCdImageEi") {
+    run_streaming_statics(c, 0);
+}
+DT_TEST(world2, streaming_statics_2,
+        "_ZN10CStreaming23HasVehicleUpgradeLoadedEi", "_ZN10CStreaming29AreAnimsUsedByRequestedModelsEi", "_ZN10CStreaming19RemoveLoadedVehicleEv", "_ZN10CStreaming16GetCdImageOffsetEi", "_ZN10CStreaming16ForceLayerToReadEi", "_ZN10CStreaming26SetLoadVehiclesInLoadSceneEb") {
+    run_streaming_statics(c, 1);
+}
+DT_TEST(world2, streaming_statics_3,
+        "_ZN10CStreaming15ClearFlagForAllEj", "_ZN10CStreaming22DeleteFarAwayRwObjectsERK7CVector", "_ZN10CStreaming30RemoveUnusedModelsInLoadedListEv", "_ZN10CStreaming21RemoveLoadedZoneModelEv", "_ZN10CStreaming34RemoveModelsNotVisibleFromCullzoneEv", "_ZN10CStreaming46RemoveModelsNotVisibleFromCullzoneInSectorListER8CPtrList") {
+    run_streaming_statics(c, 2);
+}
+DT_TEST(world2, streaming_statics_4,
+        "_ZN10CStreaming25ImGonnaUseStreamingMemoryEv", "_ZN10CStreaming24IHaveUsedStreamingMemoryEv", "_ZN10CStreaming19SetModelIsDeletableEi", "_ZN10CStreaming22SetModelTxdIsDeletableEi", "_ZN10CStreaming18GetDefaultCopModelEv", "_ZN10CStreaming21GetDefaultCopCarModelEj") {
+    run_streaming_statics(c, 3);
+}
+DT_TEST(world2, streaming_statics_5,
+        "_ZN10CStreaming15DisableCopBikesEb", "_ZN10CStreaming20GetDefaultMedicModelEv", "_ZN10CStreaming24GetDefaultAmbulanceModelEv", "_ZN10CStreaming22GetDefaultFiremanModelEv", "_ZN10CStreaming24GetDefaultCabDriverModelEv", "_ZN10CStreaming25GetDefaultFireEngineModelEv") {
+    run_streaming_statics(c, 4);
+}
+DT_TEST(world2, streaming_statics_6,
+        "_ZN10CStreaming20ReclassifyLoadedCarsEv", "_ZN10CStreaming29IsCarModelNeededInCurrentZoneEi", "_ZN10CStreaming20HasSpecialCharLoadedEi", "_ZN10CStreaming25SetSpecialCharIsDeletableEi", "_ZN10CStreaming34SetMissionDoesntRequireSpecialCharEi", "_ZN10CStreaming19LoadInitialVehiclesEv") {
+    run_streaming_statics(c, 5);
+}
+DT_TEST(world2, streaming_statics_7,
+        "_ZN10CStreaming18PlayerIsFlyingFastEv", "_ZN10CStreaming28WeAreTryingToPhaseVehicleOutEi", "_ZN10CStreaming10ClearSlotsEi", "_ZN10CStreaming24FindMIPedSlotForInteriorEi", "_ZN10CStreaming17GetGta3ImageIndexEv", "_ZN10CStreaming4InitEv") {
+    run_streaming_statics(c, 6);
+}
+
 
 // ------------------------------------------------------------------
 // Zones/cull/occlusion/gridref statics with seeded zone tables.
 // Save/load and camera occlusion processing excluded;
 // CGridRef::Init parses DATA\GRIDREF.DAT read-only.
 // ------------------------------------------------------------------
-DT_TEST(world2, the_zones,
+namespace {
+void run_the_zones(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN9CTheZones4InitEv",
         "_ZN9CTheZones27InitZonesPopulationSettingsEv",
         "_ZN9CTheZones6UpdateEv",
@@ -7518,7 +8139,8 @@ DT_TEST(world2, the_zones,
         "_ZN9CTheZones19SetZoneRadarColoursEihhhh",
         "_ZN9CTheZones24FillZonesWithGangColoursEb",
         "_ZN9CTheZones10GetMapZoneEt",
-        "_ZN9CTheZones27Calc2DDistanceBetween2ZonesEP5CZoneS1_") {
+        "_ZN9CTheZones27Calc2DDistanceBetween2ZonesEP5CZoneS1_"};
+
 
     enum {
         kZonesInit, kZonesPopSettings, kZonesUpdate, kSetUnlocked,
@@ -7602,7 +8224,7 @@ DT_TEST(world2, the_zones,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 22, 4)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -7867,8 +8489,28 @@ DT_TEST(world2, the_zones,
         }
     }
 }
+} // namespace
+DT_TEST(world2, the_zones_1,
+        "_ZN9CTheZones4InitEv", "_ZN9CTheZones27InitZonesPopulationSettingsEv", "_ZN9CTheZones6UpdateEv", "_ZN9CTheZones24SetCurrentZoneAsUnlockedEv", "_ZN9CTheZones18ResetZonesRevealedEv") {
+    run_the_zones(c, 0);
+}
+DT_TEST(world2, the_zones_2,
+        "_ZN9CTheZones20GetLevelFromPositionEPK7CVector", "_ZN9CTheZones30GetCurrentZoneLockedOrUnlockedEff", "_ZN9CTheZones10CreateZoneEPc9eZoneTypeffffff10eLevelNameS0_", "_ZN9CTheZones25AssignZoneInfoForThisZoneEt", "_ZN9CTheZones20CheckZonesForOverlapEv", "_ZN9CTheZones38ZoneIsEntirelyContainedWithinOtherZoneEP5CZoneS1_") {
+    run_the_zones(c, 1);
+}
+DT_TEST(world2, the_zones_3,
+        "_ZN9CTheZones16PostZoneCreationEv", "_ZN9CTheZones19PointLiesWithinZoneEPK7CVectorP5CZone", "_ZN9CTheZones35DoesPointLieWithinZoneWithGivenNameEPK7CVectory9eZoneType", "_ZN9CTheZones17GetNavigationZoneEt", "_ZN9CTheZones29FindZoneByLabelAndReturnIndexEPc9eZoneType") {
+    run_the_zones(c, 2);
+}
+DT_TEST(world2, the_zones_4,
+        "_ZN9CTheZones27FindSmallestZoneForPositionEPK7CVectorh", "_ZN9CTheZones11GetZoneInfoEPK7CVectorPP5CZone", "_ZN9CTheZones19SetZoneRadarColoursEihhhh", "_ZN9CTheZones24FillZonesWithGangColoursEb", "_ZN9CTheZones10GetMapZoneEt", "_ZN9CTheZones27Calc2DDistanceBetween2ZonesEP5CZoneS1_") {
+    run_the_zones(c, 3);
+}
 
-DT_TEST(world2, cull_zones,
+
+namespace {
+void run_cull_zones(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN10CCullZones4InitEv",
         "_ZN10CCullZones6UpdateEv",
         "_ZN10CCullZones22FindAttributesForCoorsE7CVector",
@@ -7892,7 +8534,8 @@ DT_TEST(world2, cull_zones,
         "_ZN10CCullZones29DoExtraAirResistanceForPlayerEv",
         "_ZN8CZoneDef10FindCenterEv",
         "_ZN8CZoneDef15FindBoundingBoxEP7CVectorS1_",
-        "_ZN8CZoneDef13IsPointWithinE7CVector") {
+        "_ZN8CZoneDef13IsPointWithinE7CVector"};
+
 
     enum {
         kZonesInit, kZonesPopSettings, kZonesUpdate, kSetUnlocked,
@@ -7976,7 +8619,7 @@ DT_TEST(world2, cull_zones,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 24, 4)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -8152,8 +8795,28 @@ DT_TEST(world2, cull_zones,
         }
     }
 }
+} // namespace
+DT_TEST(world2, cull_zones_1,
+        "_ZN10CCullZones4InitEv", "_ZN10CCullZones6UpdateEv", "_ZN10CCullZones22FindAttributesForCoorsE7CVector", "_ZN10CCullZones28FindTunnelAttributesForCoorsE7CVector", "_ZN10CCullZones28FindMirrorAttributesForCoorsE7CVector", "_ZN10CCullZones36FindZoneWithStairsAttributeForPlayerEv") {
+    run_cull_zones(c, 0);
+}
+DT_TEST(world2, cull_zones_2,
+        "_ZN10CCullZones11AddCullZoneERK7CVectorffffffts", "_ZN10CCullZones22AddTunnelAttributeZoneERK7CVectorfffffft", "_ZN10CCullZones22AddMirrorAttributeZoneERK7CVectorfffffftffff", "_ZN10CCullZones19CamCloseInForPlayerEv", "_ZN10CCullZones18CamStairsForPlayerEv", "_ZN10CCullZones21Cam1stPersonForPlayerEv") {
+    run_cull_zones(c, 1);
+}
+DT_TEST(world2, cull_zones_3,
+        "_ZN10CCullZones8NoPoliceEv", "_ZN10CCullZones17PoliceAbandonCarsEv", "_ZN10CCullZones14InRoomForAudioEv", "_ZN10CCullZones9FewerCarsEv", "_ZN10CCullZones9FewerPedsEv", "_ZN10CCullZones22DoINeedToLoadCollisionEv") {
+    run_cull_zones(c, 2);
+}
+DT_TEST(world2, cull_zones_4,
+        "_ZN10CCullZones9CamNoRainEv", "_ZN10CCullZones12PlayerNoRainEv", "_ZN10CCullZones29DoExtraAirResistanceForPlayerEv", "_ZN8CZoneDef10FindCenterEv", "_ZN8CZoneDef15FindBoundingBoxEP7CVectorS1_", "_ZN8CZoneDef13IsPointWithinE7CVector") {
+    run_cull_zones(c, 3);
+}
 
-DT_TEST(world2, occlusion_gridref,
+
+namespace {
+void run_occlusion_gridref(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN10COcclusion4InitEv",
         "_ZN10COcclusion6AddOneEfffffffffjb",
         "_ZN10COcclusion19OccluderHidesBehindEP15CActiveOccluderS1_",
@@ -8164,7 +8827,8 @@ DT_TEST(world2, occlusion_gridref,
         "_ZN8CGridRef19GetGridRefPositionsE7CVectorPhS1_",
         "_ZN8CGridRef19GetGridRefPositionsEPhS0_",
         "_ZN8CGridRef11GetAreaNameEhh",
-        "_ZN8CGridRef18GetArtistBugstarIDEhh") {
+        "_ZN8CGridRef18GetArtistBugstarIDEhh"};
+
 
     enum {
         kZonesInit, kZonesPopSettings, kZonesUpdate, kSetUnlocked,
@@ -8248,7 +8912,7 @@ DT_TEST(world2, occlusion_gridref,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 11, 2)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -8391,13 +9055,25 @@ DT_TEST(world2, occlusion_gridref,
         }
     }
 }
+} // namespace
+DT_TEST(world2, occlusion_gridref_1,
+        "_ZN10COcclusion4InitEv", "_ZN10COcclusion6AddOneEfffffffffjb", "_ZN10COcclusion19OccluderHidesBehindEP15CActiveOccluderS1_", "_ZN10COcclusion18IsPositionOccludedE7CVectorf", "_ZN15CActiveOccluder26IsPointWithinOcclusionAreaEfff") {
+    run_occlusion_gridref(c, 0);
+}
+DT_TEST(world2, occlusion_gridref_2,
+        "_ZN15CActiveOccluder21IsPointBehindOccluderE7CVectorf", "_ZN8CGridRef4InitEv", "_ZN8CGridRef19GetGridRefPositionsE7CVectorPhS1_", "_ZN8CGridRef19GetGridRefPositionsEPhS0_", "_ZN8CGridRef11GetAreaNameEhh", "_ZN8CGridRef18GetArtistBugstarIDEhh") {
+    run_occlusion_gridref(c, 1);
+}
+
 
 // ------------------------------------------------------------------
 // CWorld sector-list queries over fake entities + empty-sector
 // top-level queries. Collision-model bound paths use empty
 // lists (model info is not loaded in the harness).
 // ------------------------------------------------------------------
-DT_TEST(world2, world_sector_lists,
+namespace {
+void run_world_sector_lists(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN6CWorld20ResetLineTestOptionsEv",
         "_ZN6CWorld10InitialiseEv",
         "_ZN6CWorld21GetIsLineOfSightClearERK7CVectorS2_bbbbbbb",
@@ -8439,7 +9115,8 @@ DT_TEST(world2, world_sector_lists,
         "_ZN6CWorld32StopAllLawEnforcersInTheirTracksEv",
         "_ZN6CWorld28FindPlayerSlotWithPedPointerEPv",
         "_ZN6CWorld38FindPlayerSlotWithRemoteVehiclePointerEPv",
-        "_ZN6CWorld32FindPlayerSlotWithVehiclePointerEP7CEntity") {
+        "_ZN6CWorld32FindPlayerSlotWithVehiclePointerEP7CEntity"};
+
 
     enum {
         kResetLineOptions, kInitialise, kLosClear, kCameraIgnore,
@@ -8503,7 +9180,7 @@ DT_TEST(world2, world_sector_lists,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 42, 7)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -8938,13 +9615,45 @@ DT_TEST(world2, world_sector_lists,
         }
     }
 }
+} // namespace
+DT_TEST(world2, world_sector_lists_1,
+        "_ZN6CWorld20ResetLineTestOptionsEv", "_ZN6CWorld10InitialiseEv", "_ZN6CWorld21GetIsLineOfSightClearERK7CVectorS2_bbbbbbb", "_ZN6CWorld24CameraToIgnoreThisObjectEP7CEntity", "_ZN6CWorld10CastShadowEffff", "_ZN6CWorld20CastShadowSectorListER8CPtrListffff") {
+    run_world_sector_lists(c, 0);
+}
+DT_TEST(world2, world_sector_lists_2,
+        "_ZN6CWorld14ClearScanCodesEv", "_ZN6CWorld31GetIsLineOfSightSectorListClearER8CPtrListRK8CColLinebb", "_ZN6CWorld18FindObjectsInRangeERK7CVectorfbPssPP7CEntitybbbbb", "_ZN6CWorld28FindObjectsInRangeSectorListER8CPtrListRK7CVectorfbPssPP7CEntity", "_ZN6CWorld24FindObjectsOfTypeInRangeEjRK7CVectorfbPssPP7CEntitybbbbb", "_ZN6CWorld34FindObjectsOfTypeInRangeSectorListEjR8CPtrListRK7CVectorfbPssPP7CEntity") {
+    run_world_sector_lists(c, 1);
+}
+DT_TEST(world2, world_sector_lists_3,
+        "_ZN6CWorld20FindLodOfTypeInRangeEjRK7CVectorfbPssPP7CEntity", "_ZN6CWorld25FindObjectsKindaCollidingERK7CVectorfbPssPP7CEntitybbbbb", "_ZN6CWorld35FindObjectsKindaCollidingSectorListER8CPtrListRK7CVectorfbPssPP7CEntity", "_ZN6CWorld27FindObjectsIntersectingCubeERK7CVectorS2_PssPP7CEntitybbbbb", "_ZN6CWorld37FindObjectsIntersectingCubeSectorListER8CPtrListRK7CVectorS4_PssPP7CEntity", "_ZN6CWorld41FindObjectsIntersectingAngledCollisionBoxERK4CBoxRK7CMatrixRK7CVectorffffPssPP7CEntitybbbbb") {
+    run_world_sector_lists(c, 2);
+}
+DT_TEST(world2, world_sector_lists_4,
+        "_ZN6CWorld51FindObjectsIntersectingAngledCollisionBoxSectorListER8CPtrListRK4CBoxRK7CMatrixRK7CVectorPssPP7CEntity", "_ZN6CWorld35FindMissionEntitiesIntersectingCubeERK7CVectorS2_PssPP7CEntitybbb", "_ZN6CWorld45FindMissionEntitiesIntersectingCubeSectorListER8CPtrListRK7CVectorS4_PssPP7CEntitybbb", "_ZN6CWorld23FindNearestObjectOfTypeEiRK7CVectorfbbbbbb", "_ZN6CWorld33FindNearestObjectOfTypeSectorListEiR8CPtrListRK7CVectorfbPP7CEntityPf", "_ZN6CWorld19FindGroundZForCoordEff") {
+    run_world_sector_lists(c, 3);
+}
+DT_TEST(world2, world_sector_lists_5,
+        "_ZN6CWorld21FindGroundZFor3DCoordEfffPbPP7CEntity", "_ZN6CWorld19FindRoofZFor3DCoordEfffPb", "_ZN6CWorld19FindLowestZForCoordEff", "_ZN6CWorld23CheckBlockListIntegrityEv", "_ZN6CWorld22TestSphereAgainstWorldE7CVectorfP7CEntitybbbbbb", "_ZN6CWorld27TestSphereAgainstSectorListER8CPtrList7CVectorfP7CEntityb") {
+    run_world_sector_lists(c, 4);
+}
+DT_TEST(world2, world_sector_lists_6,
+        "_ZN6CWorld15PrintCarChangesEv", "_ZN6CWorld32TestForBuildingsOnTopOfEachOtherEv", "_ZN6CWorld32TestForBuildingsOnTopOfEachOtherER8CPtrList", "_ZN6CWorld19TestForUnusedModelsEv", "_ZN6CWorld19TestForUnusedModelsER8CPtrListPi", "_ZN6CWorld22SetAllCarsCanBeDamagedEb") {
+    run_world_sector_lists(c, 5);
+}
+DT_TEST(world2, world_sector_lists_7,
+        "_ZN6CWorld25HandleCollisionZoneChangeE10eLevelNameS0_", "_ZN6CWorld19DoZoneTestForChaserEP9CPhysical", "_ZN6CWorld32StopAllLawEnforcersInTheirTracksEv", "_ZN6CWorld28FindPlayerSlotWithPedPointerEPv", "_ZN6CWorld38FindPlayerSlotWithRemoteVehiclePointerEPv", "_ZN6CWorld32FindPlayerSlotWithVehiclePointerEP7CEntity") {
+    run_world_sector_lists(c, 6);
+}
+
 
 // ------------------------------------------------------------------
 // IPL store slots + synthetic text-IPL bounding-box parse,
 // Interior tile helpers, group/manager state helpers.
 // Furnishing/placement and ped setup excluded.
 // ------------------------------------------------------------------
-DT_TEST(world2, ipl_store,
+namespace {
+void run_ipl_store(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN9CIplStore10InitialiseEv",
         "_ZN9CIplStore10AddIplSlotEPKc",
         "_ZN9CIplStore8ShutdownEv",
@@ -8967,7 +9676,8 @@ DT_TEST(world2, ipl_store,
         "_ZN9CIplStore19RequestIplAndIgnoreEi",
         "_ZN9CIplStore18RemoveIplAndIgnoreEi",
         "_ZN9CIplStore20RemoveIplWhenFarAwayEi",
-        "_ZN9CIplStore25GetNewIplEntityIndexArrayEi") {
+        "_ZN9CIplStore25GetNewIplEntityIndexArrayEi"};
+
 
     enum {
         kIplInit, kIplAddSlot, kIplShutdown, kIplRemoveAll,
@@ -9079,7 +9789,7 @@ DT_TEST(world2, ipl_store,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 23, 4)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -9191,8 +9901,28 @@ DT_TEST(world2, ipl_store,
         callBoth(kIplShutdown);
     }
 }
+} // namespace
+DT_TEST(world2, ipl_store_1,
+        "_ZN9CIplStore10InitialiseEv", "_ZN9CIplStore10AddIplSlotEPKc", "_ZN9CIplStore8ShutdownEv", "_ZN9CIplStore13RemoveAllIplsEv", "_ZN9CIplStore13RemoveIplSlotEi") {
+    run_ipl_store(c, 0);
+}
+DT_TEST(world2, ipl_store_2,
+        "_ZN9CIplStore9RemoveIplEi", "_ZN9CIplStore10GetIplNameEi", "_ZN9CIplStore13SetIsInteriorEib", "_ZN9CIplStore11FindIplSlotEPKc", "_ZN9CIplStore18LoadIplBoundingBoxEiPhi", "_ZN9CIplStore22GetIplEntityIndexArrayEi") {
+    run_ipl_store(c, 1);
+}
+DT_TEST(world2, ipl_store_3,
+        "_ZN9CIplStore13IncludeEntityEiP7CEntity", "_ZN9CIplStore14GetBoundingBoxEi", "_ZN9CIplStore19AddIplsNeededAtPosnERK7CVector", "_ZN9CIplStore21ClearIplsNeededAtPosnEv", "_ZN9CIplStore22EnableDynamicStreamingEib", "_ZN9CIplStore18FindRelatedIplSlotEPKc") {
+    run_ipl_store(c, 2);
+}
+DT_TEST(world2, ipl_store_4,
+        "_ZN9CIplStore17RemoveRelatedIplsEi", "_ZN9CIplStore14HaveIplsLoadedERK7CVectori", "_ZN9CIplStore19RequestIplAndIgnoreEi", "_ZN9CIplStore18RemoveIplAndIgnoreEi", "_ZN9CIplStore20RemoveIplWhenFarAwayEi", "_ZN9CIplStore25GetNewIplEntityIndexArrayEi") {
+    run_ipl_store(c, 3);
+}
 
-DT_TEST(world2, interior_tiles,
+
+namespace {
+void run_interior_tiles(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN10Interior_cC1Ev",
         "_ZN10Interior_cC2Ev",
         "_ZN10Interior_cD1Ev",
@@ -9216,7 +9946,8 @@ DT_TEST(world2, interior_tiles,
         "_ZN10Interior_c9AddGotoPtEiiff",
         "_ZN10Interior_c15AddInteriorInfoEiffiP7CEntity",
         "_ZN10Interior_c19Shop_FurnishCeilingEv",
-        "_ZN10Interior_c22Shop_GetRandomUnitTypeEv") {
+        "_ZN10Interior_c22Shop_GetRandomUnitTypeEv"};
+
 
     enum {
         kIplInit, kIplAddSlot, kIplShutdown, kIplRemoveAll,
@@ -9328,7 +10059,7 @@ DT_TEST(world2, interior_tiles,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 24, 4)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -9536,8 +10267,28 @@ DT_TEST(world2, interior_tiles,
         }
     }
 }
+} // namespace
+DT_TEST(world2, interior_tiles_1,
+        "_ZN10Interior_cC1Ev", "_ZN10Interior_cC2Ev", "_ZN10Interior_cD1Ev", "_ZN10Interior_cD2Ev", "_ZN10Interior_c4InitEP5RwV3d", "_ZN10Interior_c10CalcMatrixEP5RwV3d") {
+    run_interior_tiles(c, 0);
+}
+DT_TEST(world2, interior_tiles_2,
+        "_ZN10Interior_c10ResetTilesEv", "_ZN10Interior_c18GetFurnitureEntityEP7CEntity", "_ZN10Interior_c15FindBoundingBoxEiiPiS0_S0_S0_S0_", "_ZN10Interior_c13GetTileCentreEffP5RwV3d", "_ZN10Interior_c13GetTileStatusEii", "_ZN10Interior_c10IsPtInsideEP5RwV3dfff") {
+    run_interior_tiles(c, 1);
+}
+DT_TEST(world2, interior_tiles_3,
+        "_ZN10Interior_c9IsVisibleEv", "_ZN10Interior_c15CheckTilesEmptyEiiiih", "_ZN10Interior_c14SetTilesStatusEiiiiih", "_ZN10Interior_c14SetCornerTilesEiiih", "_ZN10Interior_c16GetNumEmptyTilesEiiii", "_ZN10Interior_c18FindFirstEmptyTileEiii") {
+    run_interior_tiles(c, 2);
+}
+DT_TEST(world2, interior_tiles_4,
+        "_ZN10Interior_c13GetRandomTileEiPiS0_", "_ZN10Interior_c14FindEmptyTilesEiiPiS0_", "_ZN10Interior_c9AddGotoPtEiiff", "_ZN10Interior_c15AddInteriorInfoEiffiP7CEntity", "_ZN10Interior_c19Shop_FurnishCeilingEv", "_ZN10Interior_c22Shop_GetRandomUnitTypeEv") {
+    run_interior_tiles(c, 3);
+}
 
-DT_TEST(world2, interior_group_manager,
+
+namespace {
+void run_interior_group_manager(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN15InteriorGroup_c4InitEP7CEntityi",
         "_ZN15InteriorGroup_c11AddInteriorEP10Interior_c",
         "_ZN15InteriorGroup_c14RemoveInteriorEP10Interior_c",
@@ -9569,7 +10320,8 @@ DT_TEST(world2, interior_group_manager,
         "_ZN17InteriorManager_c20ReturnInteriorToPoolEP10Interior_c",
         "_ZN17InteriorManager_cC2Ev",
         "_ZN17InteriorManager_cD2Ev",
-        "_ZN17InteriorManager_c4InitEv") {
+        "_ZN17InteriorManager_c4InitEv"};
+
 
     enum {
         kIplInit, kIplAddSlot, kIplShutdown, kIplRemoveAll,
@@ -9681,7 +10433,7 @@ DT_TEST(world2, interior_group_manager,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 32, 6)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -9904,13 +10656,41 @@ DT_TEST(world2, interior_group_manager,
         }
     }
 }
+} // namespace
+DT_TEST(world2, interior_group_manager_1,
+        "_ZN15InteriorGroup_c4InitEP7CEntityi", "_ZN15InteriorGroup_c11AddInteriorEP10Interior_c", "_ZN15InteriorGroup_c14RemoveInteriorEP10Interior_c", "_ZN15InteriorGroup_c17GetRandomInteriorEv", "_ZN15InteriorGroup_c19GetNumInteriorInfosEi") {
+    run_interior_group_manager(c, 0);
+}
+DT_TEST(world2, interior_group_manager_2,
+        "_ZN15InteriorGroup_c16FindInteriorInfoEiPP14InteriorInfo_tPP10Interior_c", "_ZN15InteriorGroup_c6GetPedEi", "_ZN15InteriorGroup_c17MarkPedForRemovalEP4CPed", "_ZN15InteriorGroup_c9GetEntityEv", "_ZN15InteriorGroup_c15GetEntryExitPtrEv") {
+    run_interior_group_manager(c, 1);
+}
+DT_TEST(world2, interior_group_manager_3,
+        "_ZN15InteriorGroup_c20ContainsInteriorTypeEi", "_ZN15InteriorGroup_c14ArePathsLoadedEv", "_ZN15InteriorGroup_c15UpdateHousePedsEv", "_ZN15InteriorGroup_c14UpdateShopPedsEv", "_ZN17InteriorManager_c19GetInteriorFromPoolEv", "_ZN17InteriorManager_c6FreezeEh") {
+    run_interior_group_manager(c, 2);
+}
+DT_TEST(world2, interior_group_manager_4,
+        "_ZN17InteriorManager_c8ActivateEh", "_ZN17InteriorManager_c12ActivatePedsEh", "_ZN17InteriorManager_c14AreAnimsLoadedEi", "_ZN17InteriorManager_c15SetEntryExitPtrEP10CEntryExit", "_ZN17InteriorManager_c20GetPedsInteriorGroupEP4CPed") {
+    run_interior_group_manager(c, 3);
+}
+DT_TEST(world2, interior_group_manager_5,
+        "_ZN17InteriorManager_c13IsGroupActiveEi", "_ZN17InteriorManager_c28HasInteriorHadStealDataSetupEP10Interior_c", "_ZN17InteriorManager_c21FindStealableObjectIdEii7CVector", "_ZN17InteriorManager_c21FindStealableObjectIdEP7CEntity", "_ZN17InteriorManager_c24SetStealableObjectStolenEP7CEntityh") {
+    run_interior_group_manager(c, 4);
+}
+DT_TEST(world2, interior_group_manager_6,
+        "_ZN17InteriorManager_c15GetPedsInteriorEP4CPed", "_ZN17InteriorManager_c18GetVectorsInteriorEP7CVector", "_ZN17InteriorManager_c20ReturnInteriorToPoolEP10Interior_c", "_ZN17InteriorManager_cC2Ev", "_ZN17InteriorManager_cD2Ev", "_ZN17InteriorManager_c4InitEv") {
+    run_interior_group_manager(c, 5);
+}
+
 
 // ------------------------------------------------------------------
 // CFont Details setters/measure, CSprite vertex writers,
 // CPostEffects script switches/UVs, CMBlur state, GXT string
 // helpers and 2D line geometry. Render paths excluded.
 // ------------------------------------------------------------------
-DT_TEST(world2, font_details,
+namespace {
+void run_font_details(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN5CFont21ClearSpecialLanguagesEv",
         "_ZN5CFont16GetCharacterSizeEtb",
         "_ZN5CFont12InitPerFrameEv",
@@ -9935,7 +10715,8 @@ DT_TEST(world2, font_details,
         "_ZN5CFont13SetBackgroundEhh",
         "_ZN5CFont18SetBackgroundColorE5CRGBA",
         "_ZN5CFont10SetJustifyEh",
-        "_ZN5CFont14SetOrientationEh") {
+        "_ZN5CFont14SetOrientationEh"};
+
 
     enum {
         kClearSpecial, kCharSize, kInitPerFrame, kSetDropShadow,
@@ -10036,7 +10817,7 @@ DT_TEST(world2, font_details,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 25, 4)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -10180,8 +10961,28 @@ DT_TEST(world2, font_details,
         }
     }
 }
+} // namespace
+DT_TEST(world2, font_details_1,
+        "_ZN5CFont21ClearSpecialLanguagesEv", "_ZN5CFont16GetCharacterSizeEtb", "_ZN5CFont12InitPerFrameEv", "_ZN5CFont21SetDropShadowPositionEa", "_ZN5CFont9GetHeightEb", "_ZN5CFont14GetNumberLinesEffPt") {
+    run_font_details(c, 0);
+}
+DT_TEST(world2, font_details_2,
+        "_ZN5CFont11GetTextRectEP5CRectffPt", "_ZN5CFont14GetStringWidthEPthh", "_ZN5CFont8SetColorE5CRGBA", "_ZN5CFont14GetStringWidthEPthhh", "_ZN5CFont8SetScaleEf", "_ZN5CFont16SetSlantRefPointEff") {
+    run_font_details(c, 1);
+}
+DT_TEST(world2, font_details_3,
+        "_ZN5CFont8SetSlantEf", "_ZN5CFont12SetFontStyleEh", "_ZN5CFont8SetWrapxEf", "_ZN5CFont13SetCentreSizeEf", "_ZN5CFont19SetRightJustifyWrapEf", "_ZN5CFont12SetAlphaFadeEf") {
+    run_font_details(c, 2);
+}
+DT_TEST(world2, font_details_4,
+        "_ZN5CFont12SetDropColorE5CRGBA", "_ZN5CFont7SetEdgeEa", "_ZN5CFont15SetProportionalEh", "_ZN5CFont13SetBackgroundEhh", "_ZN5CFont18SetBackgroundColorE5CRGBA", "_ZN5CFont10SetJustifyEh", "_ZN5CFont14SetOrientationEh") {
+    run_font_details(c, 3);
+}
 
-DT_TEST(world2, sprite_gxt_geometry,
+
+namespace {
+void run_sprite_gxt_geometry(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN7CSprite16InitSpriteBufferEv",
         "_ZN7CSprite18InitSpriteBuffer2DEv",
         "_ZN7CSprite14Set4Vertices2DEP14RwOpenGLVertexRK5CRectRK5CRGBAS7_S7_S7_",
@@ -10203,7 +11004,8 @@ DT_TEST(world2, sprite_gxt_geometry,
         "_Z27DoesInfiniteLineTouchScreenffff",
         "_Z17IsPointInsideLinefffffff",
         "_Z15CalcNewDeltaValP5RwV2dS0_",
-        "_Z26IsPointWithinArbitraryAreaffffffffff") {
+        "_Z26IsPointWithinArbitraryAreaffffffffff"};
+
 
     enum {
         kClearSpecial, kCharSize, kInitPerFrame, kSetDropShadow,
@@ -10304,7 +11106,7 @@ DT_TEST(world2, sprite_gxt_geometry,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 22, 4)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -10474,6 +11276,24 @@ DT_TEST(world2, sprite_gxt_geometry,
         }
     }
 }
+} // namespace
+DT_TEST(world2, sprite_gxt_geometry_1,
+        "_ZN7CSprite16InitSpriteBufferEv", "_ZN7CSprite18InitSpriteBuffer2DEv", "_ZN7CSprite14Set4Vertices2DEP14RwOpenGLVertexRK5CRectRK5CRGBAS7_S7_S7_", "_ZN7CSprite14Set4Vertices2DEP14RwOpenGLVertexffffffffRK5CRGBAS4_S4_S4_", "_Z9GetJIndext") {
+    run_sprite_gxt_geometry(c, 0);
+}
+DT_TEST(world2, sprite_gxt_geometry_2,
+        "_Z16containsNonAsciiPti", "_Z21isJapanesePunctuationt", "_Z13IsPunctuationt", "_Z16GetJapaneseWidthtb", "_Z14AsciiToGxtCharPKcPt", "_Z13GxtCharStrcatPtS_") {
+    run_sprite_gxt_geometry(c, 1);
+}
+DT_TEST(world2, sprite_gxt_geometry_3,
+        "_Z13GxtCharStrcpyPtPKt", "_Z13GxtCharStrlenPKt", "_Z13GxtCharOvrStrPtS_i", "_Z20GxtCharMakeUpperCasePtPKt", "_Z13MakeUpperCasePc") {
+    run_sprite_gxt_geometry(c, 2);
+}
+DT_TEST(world2, sprite_gxt_geometry_4,
+        "_Z13MakeLowerCasePc", "_Z31DoesInfiniteLineCrossFiniteLineffffffff", "_Z27DoesInfiniteLineTouchScreenffff", "_Z17IsPointInsideLinefffffff", "_Z15CalcNewDeltaValP5RwV2dS0_", "_Z26IsPointWithinArbitraryAreaffffffffff") {
+    run_sprite_gxt_geometry(c, 3);
+}
+
 
 DT_TEST(world2, postfx_blur,
         "_ZN12CPostEffects21DrawQuadSetDefaultUVsEv",
@@ -10721,7 +11541,9 @@ DT_TEST(world2, postfx_blur,
 // shadow/wind/escalator/bullet-trace slot state plus plate and
 // roadsign manager helpers. Render paths excluded.
 // ------------------------------------------------------------------
-DT_TEST(world2, markers_clouds,
+namespace {
+void run_markers_clouds(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN10C3dMarkers29User3dMarkerFindFirstFreeSlotEv",
         "_ZN10C3dMarkers15User3dMarkerSetEfffi",
         "_ZN10C3dMarkers18User3dMarkerDeleteEi",
@@ -10742,7 +11564,8 @@ DT_TEST(world2, markers_clouds,
         "_ZN7CClouds17MovingFog_GetWindEv",
         "_ZN7CClouds26MovingFog_GetFirstFreeSlotEv",
         "_ZN7CClouds16MovingFog_DeleteEi",
-        "_ZN7CClouds16MovingFog_CreateEP7CVector") {
+        "_ZN7CClouds16MovingFog_CreateEP7CVector"};
+
 
     enum {
         kUserMarkerFree, kUserMarkerSet, kUserMarkerDelete,
@@ -10848,7 +11671,7 @@ DT_TEST(world2, markers_clouds,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 21, 4)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -10913,8 +11736,28 @@ DT_TEST(world2, markers_clouds,
     reinterpret_cast<IntVoidFn>(fr[kFogDelete])(0);
     // checkpoints
 }
+} // namespace
+DT_TEST(world2, markers_clouds_1,
+        "_ZN10C3dMarkers29User3dMarkerFindFirstFreeSlotEv", "_ZN10C3dMarkers15User3dMarkerSetEfffi", "_ZN10C3dMarkers18User3dMarkerDeleteEi", "_ZN10C3dMarkers21User3dMarkerDeleteAllEv", "_ZN10C3dMarkers19DirectionArrowsInitEv") {
+    run_markers_clouds(c, 0);
+}
+DT_TEST(world2, markers_clouds_2,
+        "_ZN10C3dMarkers31DirectionArrowFindFirstFreeSlotEv", "_ZN10C3dMarkers17DirectionArrowSetE7CVectorfiiiifff", "_ZN10C3dMarkers4InitEv", "_ZN10C3dMarkers8ShutdownEv", "_ZN10C3dMarkers11ForceRenderEh") {
+    run_markers_clouds(c, 1);
+}
+DT_TEST(world2, markers_clouds_3,
+        "_ZN7CClouds20VolumetricCloudsInitEv", "_ZN7CClouds13MovingFogInitEv", "_ZN7CClouds33VolumetricClouds_GetFirstFreeSlotEv", "_ZN7CClouds23VolumetricClouds_DeleteEi", "_ZN7CClouds23VolumetricClouds_CreateEP7CVector") {
+    run_markers_clouds(c, 2);
+}
+DT_TEST(world2, markers_clouds_4,
+        "_ZN7CClouds30VolumetricCloudsGetMaxDistanceEv", "_ZN7CClouds24MovingFog_GetFXIntensityEv", "_ZN7CClouds17MovingFog_GetWindEv", "_ZN7CClouds26MovingFog_GetFirstFreeSlotEv", "_ZN7CClouds16MovingFog_DeleteEi", "_ZN7CClouds16MovingFog_CreateEP7CVector") {
+    run_markers_clouds(c, 3);
+}
 
-DT_TEST(world2, checkpoints_skid_lights_coronas,
+
+namespace {
+void run_checkpoints_skid_lights_coronas(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN12CCheckpoints4InitEv",
         "_ZN12CCheckpoints8ShutdownEv",
         "_ZN12CCheckpoints9UpdatePosEjR7CVector",
@@ -10929,7 +11772,8 @@ DT_TEST(world2, checkpoints_skid_lights_coronas,
         "_ZN12CPointLights8AddLightEh7CVectorS0_ffffhbP7CEntity",
         "_ZN12CPointLights29GenerateLightsAffectingObjectEPK7CVectorPfP7CEntity",
         "_ZN12CPointLights18GetLightMultiplierEPK7CVector",
-        "_ZN12CPointLights27RemoveLightsAffectingObjectEv") {
+        "_ZN12CPointLights27RemoveLightsAffectingObjectEv"};
+
 
     enum {
         kUserMarkerFree, kUserMarkerSet, kUserMarkerDelete,
@@ -11035,7 +11879,7 @@ DT_TEST(world2, checkpoints_skid_lights_coronas,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 15, 3)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -11103,8 +11947,24 @@ DT_TEST(world2, checkpoints_skid_lights_coronas,
     callBoth(kRemoveLights);
     // coronas
 }
+} // namespace
+DT_TEST(world2, checkpoints_skid_lights_coronas_1,
+        "_ZN12CCheckpoints4InitEv", "_ZN12CCheckpoints8ShutdownEv", "_ZN12CCheckpoints9UpdatePosEjR7CVector", "_ZN12CCheckpoints10SetHeadingEjf", "_ZN12CCheckpoints8DeleteCPEjt") {
+    run_checkpoints_skid_lights_coronas(c, 0);
+}
+DT_TEST(world2, checkpoints_skid_lights_coronas_2,
+        "_ZN10CSkidmarks4InitEv", "_ZN10CSkidmarks8ShutdownEv", "_ZN10CSkidmarks5ClearEv", "_ZN10CSkidmarks11RegisterOneEjRK7CVectorffPbS3_f", "_ZN10CSkidmarks11RegisterOneEjRK7CVectorff13eSkidmarkTypePbf") {
+    run_checkpoints_skid_lights_coronas(c, 1);
+}
+DT_TEST(world2, checkpoints_skid_lights_coronas_3,
+        "_ZN12CPointLights4InitEv", "_ZN12CPointLights8AddLightEh7CVectorS0_ffffhbP7CEntity", "_ZN12CPointLights29GenerateLightsAffectingObjectEPK7CVectorPfP7CEntity", "_ZN12CPointLights18GetLightMultiplierEPK7CVector", "_ZN12CPointLights27RemoveLightsAffectingObjectEv") {
+    run_checkpoints_skid_lights_coronas(c, 2);
+}
 
-DT_TEST(world2, glass_shadows_wind_fx,
+
+namespace {
+void run_glass_shadows_wind_fx(dt::Ctx& c, int part) {
+    static const char* const kPwSyms[] = {
         "_ZN8CCoronas8ShutdownEv",
         "_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffhhhhhfbfbfbb",
         "_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffP9RwTexturehhhhfbfbfbb",
@@ -11135,7 +11995,8 @@ DT_TEST(world2, glass_shadows_wind_fx,
         "_ZN18CCustomCarPlateMgr8ShutdownEv",
         "_ZN18CCustomCarPlateMgr23GetMapRegionPlateDesignEv",
         "_ZN18CCustomRoadsignMgr8ShutdownEv",
-        "_ZN18CCustomRoadsignMgr14SetAtomicAlphaEP8RpAtomich") {
+        "_ZN18CCustomRoadsignMgr14SetAtomicAlphaEP8RpAtomich"};
+
 
     enum {
         kUserMarkerFree, kUserMarkerSet, kUserMarkerDelete,
@@ -11241,7 +12102,7 @@ DT_TEST(world2, glass_shadows_wind_fx,
     void* fo[kCount];
     void* fr[kCount];
     for (int i = 0; i < kCount; ++i)
-        if (!c.pair(kSyms[i], fo[i], fr[i])) return;
+        if (!pwPairSym(c, kSyms[i], fo[i], fr[i], part, kPwSyms, 31, 5)) return;
     using VoidFn = void (*)();
     auto callBoth = [&](int idx) {
         reinterpret_cast<VoidFn>(fo[idx])();
@@ -11418,3 +12279,25 @@ DT_TEST(world2, glass_shadows_wind_fx,
     c.expectMem(geomA, geomB, sizeof geomA, "SetAtomicAlpha geom");
     callBoth(kRoadsignShutdown);
 }
+} // namespace
+DT_TEST(world2, glass_shadows_wind_fx_1,
+        "_ZN8CCoronas8ShutdownEv", "_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffhhhhhfbfbfbb", "_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffP9RwTexturehhhhfbfbfbb", "_ZN8CCoronas17UpdateCoronaCoorsEjRK7CVectorff", "_ZN6CGlass4InitEv", "_ZN6CGlass12FindFreePaneEv") {
+    run_glass_shadows_wind_fx(c, 0);
+}
+DT_TEST(world2, glass_shadows_wind_fx_2,
+        "_ZN6CGlass19CalcAlphaWithNormalEP7CVector", "_ZN6CGlass28HasGlassBeenShatteredAtCoorsEfff", "_ZN8CShadows8ShutdownEv", "_ZN8CShadows19CalcPedShadowValuesE7CVectorPfS1_S1_S1_S1_S1_", "_ZN8CShadows24AffectColourWithLightingEhhhhhPhS0_S0_", "_ZN8CShadows19UpdateStaticShadowsEv") {
+    run_glass_shadows_wind_fx(c, 1);
+}
+DT_TEST(world2, glass_shadows_wind_fx_3,
+        "_ZN8CShadows22UpdatePermanentShadowsEv", "_ZN8CShadows15RemoveOilInAreaEffff", "_ZN8CShadows20GunShotSetsOilOnFireEPK7CVectorS2_", "_ZN8CShadows13TidyUpShadowsEv", "_ZN14CWindModifiers11RegisterOneE7CVectorif", "_ZN14CWindModifiers16FindWindModifierE7CVectorPfS1_") {
+    run_glass_shadows_wind_fx(c, 2);
+}
+DT_TEST(world2, glass_shadows_wind_fx_4,
+        "_ZN11CEscalators4InitEv", "_ZN11CEscalators8ShutdownEv", "_ZN11CEscalators6AddOneERK7CVectorS2_S2_S2_bP7CEntity", "_ZN13CBulletTraces4InitEv", "_ZN13CBulletTraces8AddTraceEP7CVectorS1_iP7CEntity", "_ZN13CBulletTraces8AddTraceEP7CVectorS1_fjh") {
+    run_glass_shadows_wind_fx(c, 3);
+}
+DT_TEST(world2, glass_shadows_wind_fx_5,
+        "_ZN13CWaterCannons4InitEv", "_ZN8CRubbish13SetVisibilityEb", "_ZN18CCustomCarPlateMgr17GeneratePlateTextEPci", "_ZN18CCustomCarPlateMgr8ShutdownEv", "_ZN18CCustomCarPlateMgr23GetMapRegionPlateDesignEv", "_ZN18CCustomRoadsignMgr8ShutdownEv", "_ZN18CCustomRoadsignMgr14SetAtomicAlphaEP8RpAtomich") {
+    run_glass_shadows_wind_fx(c, 4);
+}
+

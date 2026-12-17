@@ -460,13 +460,14 @@ uint32 png_get_iCCP(png_struct_def* png_ptr, png_info_def* info_ptr,
         return 0;
     *name = info_ptr->iccp_name;
     *profile = info_ptr->iccp_profile;
-    // TERAMATI disasm: raw little-endian word load from profile[0..3]
-    // (ldr w8,[x8]), no byte swap; dereferenced with no null check.
+    // TERAMATI r4: profile bytes 01 02 03 04 give proflen
+    // 0x01020304, i.e. big-endian png_get_uint_32 decode, not a
+    // raw little-endian load.  Dereferenced with no null check.
     const uint8* p = info_ptr->iccp_profile;
-    *proflen = static_cast<uint32>(p[0]) |
-               (static_cast<uint32>(p[1]) << 8) |
-               (static_cast<uint32>(p[2]) << 16) |
-               (static_cast<uint32>(p[3]) << 24);
+    *proflen = (static_cast<uint32>(p[0]) << 24) |
+               (static_cast<uint32>(p[1]) << 16) |
+               (static_cast<uint32>(p[2]) << 8) |
+               static_cast<uint32>(p[3]);
     *compression_type = 0;
     return kInfoIccp;
 }

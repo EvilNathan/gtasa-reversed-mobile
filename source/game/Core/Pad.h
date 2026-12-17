@@ -181,7 +181,7 @@ public:
     float m_fAccelZ;                    // 0x154
 
     static void Initialise();                    // 0x4DA88C
-    void Clear(bool clearDisableFlags, bool keepPhase); // 0x4DA9F0
+    void Clear(bool clearDisableFlags, bool clearPhase); // 0x4DA9F0
     void ClearKeyBoardHistory();                 // 0x4DAC28 (empty)
     void ClearMouseHistory();                    // 0x4DAC3C
     void UpdateMouse();                          // 0x4DAD60

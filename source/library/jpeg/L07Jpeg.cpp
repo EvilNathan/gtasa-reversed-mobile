@@ -467,7 +467,8 @@ static uint8 get_sof(jpeg_decompress_struct* cinfo, uint8 is_prog,
 
 // next_marker 0x56E9EC: scan to next marker, set unread_marker.
 // JWRN_HIT_MARKER = 116 (WARNMS2, level -1).
-static uint8 next_marker(jpeg_decompress_struct* cinfo) {
+static __attribute__((used, noinline)) uint8 next_marker(
+    jpeg_decompress_struct* cinfo) { // exact _ZL11next_marker... symbol; used/noinline stops inlining it away
     my_marker_reader* marker =
         reinterpret_cast<my_marker_reader*>(cinfo->marker);
     int32 c;

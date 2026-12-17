@@ -980,7 +980,11 @@ bool CCollision::ProcessLineOfSight(const CColLine& line,
 
 // 0x39EF6C. Start x/y must lie in the triangle's x/y bounds
 // (inclusive); t divides by nz*dir.z only, even for non-vertical
-// lines (TERAMATI), while hit still uses the full direction.
+// lines (TERAMATI).  The inside crosses use (start.x,start.y,hit.z)
+// -- only hit.z is interpolated before the switch -- while the
+// stored colPoint position uses the full direction (TERAMATI
+// 0x39F070 vs 0x39F1E0; r4 78 fails were rev using full hit x/y
+// for the crosses on non-vertical lines).
 bool CCollision::ProcessVerticalLineTriangle(
     const CColLine& line, const CVector* vertices,
     const CColTriangle& triangle, const CColTrianglePlane& plane,
@@ -998,7 +1002,8 @@ bool CCollision::ProcessVerticalLineTriangle(
     CVector hit;
     if (!LineTriangleT(line, plane, true, t, hit)) return false;
     float cross[3];
-    TriangleAxisCrosses(hit, a, b, c, plane.m_nPrincipalAxis, cross);
+    const CVector crossPoint(line.m_vecStart.x, line.m_vecStart.y, hit.z);
+    TriangleAxisCrosses(crossPoint, a, b, c, plane.m_nPrincipalAxis, cross);
     if (cross[0] < 0.0f || cross[1] > 0.0f || cross[2] < 0.0f)
         return false;
     if (t >= dist) return false;

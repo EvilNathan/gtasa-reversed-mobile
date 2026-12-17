@@ -2378,6 +2378,9 @@ void CPed::ClearAll() {
     m_nPedFlags.bKnockedOffBike = 0;
     m_nPedFlags.bUpdateAnimHeading = 1;
     m_nPedState = PED_NONE;
+    // TERAMATI 0x597FE0: str xzr,[this+0x54C] zeroes pedState
+    // AND moveState (r4 ClearAll diff @1360 orig=00 rev=ff).
+    m_eMoveState = PEDMOVE_NONE;
     m_pNOCollisionVehicle = nullptr;
 }
 

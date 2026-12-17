@@ -35,6 +35,13 @@
 //    MakeAbortable subtask/event bodies, SaveValue-only
 //    Serialize, anim finish/delete callbacks, and a clean
 //    CreateNext/Control/ProcessPed subset.
+//  - Wave 5 triage of the wave-4 clone/dtor/ctor/MakeAbortable
+//    failures: all were adapter bugs (pool restore inside the
+//    chunk loop, invalid bool/sequence-id ctor args, per-side
+//    event pointer compared raw, null intelligence/event
+//    derefs, no pool for allocating ctors); those families are
+//    now one entry per case so a residual crash blocks only
+//    its own symbols.
 //
 // NOT tested here (needs live CPed/CVehicle/entity/anim/audio/script
 // state or the save work buffer): ProcessPed/ControlSubTask/
@@ -152,6 +159,9 @@ void* fakeCreateNext(void* self, void* ped) {
 int fakeEventType(void* self) {
     return get<int>(static_cast<unsigned char*>(self), 0x10);
 }
+int fakeEventPriority(void* self) {
+    return get<int>(static_cast<unsigned char*>(self), 0x14);
+}
 // CTask vtable slots: 0 D1, 1 D0, 2 Clone, 3 GetSubTask, 4 IsSimple,
 // 5 GetTaskType, 6 StopTimer, 7 MakeAbortable, 8 Serialize,
 // 9 SetSubTask/ProcessPed, 10 CreateNextSubTask, 11 CreateFirstSubTask,
@@ -180,9 +190,19 @@ void* g_fakeEventVtable[8] = {
     reinterpret_cast<void*>(&fakeD1), reinterpret_cast<void*>(&fakeD1),
     reinterpret_cast<void*>(&fakeD1), reinterpret_cast<void*>(&fakeD1),
 };
+// runMa variant: slot 3 is GetEventPriority (Choking/InAir/Climb/
+// BeHit read it); the legacy table above keeps slot 3 inert so the
+// already-passing anim driver keeps its exact inputs.
+void* g_fakeEventVtablePrio[8] = {
+    reinterpret_cast<void*>(&fakeD1), reinterpret_cast<void*>(&fakeD0),
+    reinterpret_cast<void*>(&fakeEventType),
+    reinterpret_cast<void*>(&fakeEventPriority),
+    reinterpret_cast<void*>(&fakeD1), reinterpret_cast<void*>(&fakeD1),
+    reinterpret_cast<void*>(&fakeD1), reinterpret_cast<void*>(&fakeD1),
+};
 
 struct FakeTask {
-    alignas(16) unsigned char b[0x40];
+    alignas(16) unsigned char b[0x80];
     void init(int type = 0, void* sub = nullptr, int simple = 1,
               void* cloneRet = nullptr, int abortRet = 1) {
         std::memset(b, 0, sizeof b);
@@ -3364,16 +3384,30 @@ void expectAnim(dt::Ctx& c, unsigned char* oa, unsigned char* ra,
 }
 
 struct CtorCase { const char* name; const char* c1; const char* c2; const char* args; };
-struct CloneCase { const char* name; const char* sym; unsigned ptrMask; };
+struct CloneCase { const char* name; const char* sym; unsigned ptrMask;
+                   int entityOff = -1; };
 struct DtorCase { const char* name; const char* d0; const char* d1; const char* d2;
                   unsigned ptrMask; int animOff; int complex; };
-struct MaCase { const char* name; const char* sym; unsigned ptrMask; int animOff; int complex; };
+struct MaCase { const char* name; const char* sym; unsigned ptrMask; int animOff; int complex;
+                int eventRequired = 0; };
 struct SerCase { const char* name; const char* sym; const char* vtable; unsigned ptrMask; };
 struct CbCase { const char* name; const char* sym; unsigned ptrMask; int animOff; };
 struct CleanCase { const char* name; const char* sym; unsigned ptrMask; int boolRet; };
 
 using CtorFn = void (*)(void*, uint64_t, uint64_t, uint64_t, uint64_t,
                         uint64_t, float, float, float, float, float, float);
+
+// Fake entity whose RegisterReference returns immediately
+// (type 1 building, no 0x440 flag bits, m_iplIndex 0: Entity.cpp
+// early-out), for ctors/clones that register unguarded
+// (PresentIDToCop). Same address on both sides, so a stored
+// pointer compares equal.
+void* fakeEntity() {
+    static BigBuf ent;
+    std::memset(ent.b, 0, sizeof ent.b);
+    ent.b[0x5A] = 1; // CEntityInfo nType = building
+    return ent.b;
+}
 
 void runCtor(dt::Ctx& c, const CtorCase& tc) {
     static BigBuf sentinel;
@@ -3383,6 +3417,24 @@ void runCtor(dt::Ctx& c, const CtorCase& tc) {
     const float floatVals[] = {0.0f, -0.0f, 1.0f, -1.0f, 0.5f, -2.25f,
                                3.5f, 100.0f, -100.0f, 1e-5f, 6.2831855f,
                                0.1f, 2.0f, -0.5f, 45.0f, 1e30f};
+    // Some ctors allocate subtasks from the task pool
+    // (CarGoToPointNearDoorUntilDoorNotInUse: two `new`s); with
+    // no pool installed ms_pTaskPool is null and the ctor
+    // crashes on either side. Install identical fake pools and
+    // normalise stored pool pointers to slot indices.
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    auto normPoolPtrs = [](unsigned char* buf, FakePool& pool) {
+        for (int i = 0; i < 0xA8 / 8; ++i) {
+            void* v = get<void*>(buf, i * 8);
+            const uintptr_t addr = reinterpret_cast<uintptr_t>(v);
+            const uintptr_t base =
+                reinterpret_cast<uintptr_t>(pool.storage);
+            if (addr >= base && addr < base + sizeof pool.storage)
+                put<uint64_t>(buf, i * 8,
+                              (addr - base) / 0xA8 + 1);
+        }
+    };
     for (const char* sym : syms) {
         if (!sym) continue;
         CtorFn o, r;
@@ -3397,6 +3449,18 @@ void runCtor(dt::Ctx& c, const CtorCase& tc) {
                 switch (*a) {
                 case 'i': islot[ni] = static_cast<uint64_t>(static_cast<int64_t>(
                               intVals[(iter + ni * 5) % 16])); ++ni; break;
+                // Valid bool only: original normalises (and #1 /
+                // cmp), reversed stores the low byte of an
+                // assumed-valid bool; 7/-1/42 are out of domain
+                // (r4 InAirAndLand @0x19, Jump @0x34).
+                case 'b': islot[ni] = (iter >> (ni % 3)) & 1; ++ni; break;
+                // Task-sequence id: ctor does
+                // ++msTaskSequence[id].m_iRefCount with no range
+                // check (array is 64); keep id in domain.
+                case 'q': islot[ni] = static_cast<uint64_t>(
+                              (iter * 7 + ni * 13) % 64); ++ni; break;
+                case 'e': islot[ni++] = reinterpret_cast<uint64_t>(
+                              fakeEntity()); break;
                 case 'n': islot[ni++] = 0; break;
                 case 'p': islot[ni++] = reinterpret_cast<uint64_t>(sentinel.b); break;
                 case 's': islot[ni++] = reinterpret_cast<uint64_t>("Brain"); break;
@@ -3414,12 +3478,20 @@ void runCtor(dt::Ctx& c, const CtorCase& tc) {
             Buf ob, rb;
             fillPat(ob.b, 0xA8, iter * 7 + 3);
             std::memcpy(rb.b, ob.b, 0xA8);
+            unsigned char flagInit[16];
+            for (int i = 0; i < 8; ++i)
+                flagInit[i] = static_cast<unsigned char>(0x80 | (i * 11 & 0x7F));
+            op.reset(0xA8, 8, 0, flagInit, 0x44 + iter);
             o(ob.b, islot[0], islot[1], islot[2], islot[3], islot[4],
               fslot[0], fslot[1], fslot[2], fslot[3], fslot[4], fslot[5]);
             fillPat(sentinel.b, sizeof sentinel.b, 0x66);
             std::memcpy(sentinel.b, "TaskTest", 9);
+            if (std::strchr(tc.args, 'e')) fakeEntity();
+            rp.reset(0xA8, 8, 0, flagInit, 0x44 + iter);
             r(rb.b, islot[0], islot[1], islot[2], islot[3], islot[4],
               fslot[0], fslot[1], fslot[2], fslot[3], fslot[4], fslot[5]);
+            normPoolPtrs(ob.b, op);
+            normPoolPtrs(rb.b, rp);
             // Bytes orig left at the prefill pattern are
             // unwritten padding/uninit (r3 Facial @18); rev
             // zeroing them is not a behaviour difference.
@@ -3429,8 +3501,11 @@ void runCtor(dt::Ctx& c, const CtorCase& tc) {
                 if (ob.b[i] == pat) rb.b[i] = pat;
             }
             expectObj(c, ob.b, rb.b, 0xA8, sym);
+            expectPoolEq(c, op, rp, sym);
         }
     }
+    op.restore();
+    rp.restore();
 }
 
 void runClone(dt::Ctx& c, const CloneCase& tc, FakePool& op, FakePool& rp) {
@@ -3442,6 +3517,8 @@ void runClone(dt::Ctx& c, const CloneCase& tc, FakePool& op, FakePool& rp) {
         if (iter < 3) fillPat(src.b, 0xA8, iter * 0x55);
         else fillRand(c, src.b, 0xA8);
         zeroPtrs(src.b, tc.ptrMask);
+        if (tc.entityOff >= 0)
+            put<void*>(src.b, tc.entityOff, fakeEntity());
         src.b[0x20] = 0; // terminate any inline name[8] at +0x19
         const int n = 8;
         unsigned char flagInit[16];
@@ -3496,6 +3573,12 @@ void runDtor(dt::Ctx& c, const DtorCase& tc, FakePool& op, FakePool& rp) {
             std::memcpy(animPat, oa.b, 0x100);
             auto setup = [&](unsigned char* buf, unsigned char* anim) {
                 fillPat(buf, 0xA8, iter * 7 + 1);
+                // Tail fields are strings/flags gating global
+                // calls in some dtors (Partner m_animString
+                // +0x72 / m_animsReferenced +0x82 ->
+                // GetAnimationBlockIndex on pattern bytes);
+                // zero them: dtors do not read tail scalars.
+                std::memset(buf + 0x60, 0, 0xA8 - 0x60);
                 zeroPtrs(buf, tc.ptrMask);
                 if (tc.complex)
                     put<void*>(buf, 0x10, withSub ? sub.ptr() : nullptr);
@@ -3537,17 +3620,28 @@ void runMa(dt::Ctx& c, const MaCase& tc) {
     AbortFn o, r;
     if (!c.pair(tc.sym, o, r)) return;
     const int prios[] = {-1, 0, 1, 2, 3};
-    const int eventTypes[] = {9, 10, 32, 52, 58, 66, 999, 2, 3, 41, 64, 73};
-    const int subTypes[] = {202, 207, 915, 999, 1603, 912};
+    const int eventTypes[] = {9, 10, 32, 52, 58, 66, 999, 2,
+                              3, 41, 64, 73, 31, 33, 93};
+    const int eventPrios[] = {0, 56, 57, 62, 70, 71, 100};
+    const int subTypes[] = {202, 207, 915, 999, 1603, 912, 233};
+    const short animIds[] = {350, 348, 0, 127};
+    const int weapons[] = {54, 49, 50, 0};
     const float healths[] = {0.0f, 5.0f, 50.0f, 100.0f, -10.0f};
     for (int iter = 0; iter < 120; ++iter) {
         const int prio = prios[iter % 5];
         const bool withAnim = tc.animOff >= 0 && (iter % 3) != 0;
-        const bool withEvent = (iter % 7) != 0;
+        // GiveCPR dereferences the event unguarded at
+        // priority != 2 (r4 makeabortable_w3_b_3 crash).
+        const bool withEvent = tc.eventRequired || (iter % 7) != 0;
         FakeTask sub;
-        sub.init(subTypes[iter % 6], nullptr, 1, nullptr, iter & 1);
+        sub.init(subTypes[(iter * 3) % 7], nullptr, 1, nullptr,
+                 iter & 1);
+        // Inflictor entity type byte (EvasiveDive reads +0x5A
+        // of event+0x18, here the fake subtask).
+        sub.b[0x5A] = static_cast<unsigned char>(iter % 3 == 0 ? 2 : 3);
         static BigBuf ptrSentinel;
-        auto setup = [&](Buf& buf, BigBuf& ped, Buf& anim, Buf& event) {
+        auto setup = [&](Buf& buf, BigBuf& ped, BigBuf& intel,
+                         Buf& anim, Buf& event) {
             fillPat(buf.b, 0xA8, 0x30 + iter);
             zeroPtrs(buf.b, tc.ptrMask);
             // Non-anim/subtask pointer fields (target vehicle/ped)
@@ -3563,6 +3657,7 @@ void runMa(dt::Ctx& c, const MaCase& tc) {
             put<float>(anim.b, 0x34, 0.25f);
             put<unsigned short>(anim.b, 0x46,
                                 static_cast<unsigned short>(iter & 1 ? 0x14 : 0x04));
+            put<short>(anim.b, 0x44, animIds[iter % 4]);
             if (tc.animOff >= 0)
                 put<void*>(buf.b, tc.animOff,
                            withAnim ? static_cast<void*>(anim.b) : nullptr);
@@ -3571,23 +3666,33 @@ void runMa(dt::Ctx& c, const MaCase& tc) {
             ped.b[0x585] = static_cast<unsigned char>(iter & 1);
             ped.b[0x586] = static_cast<unsigned char>((iter >> 1) & 1);
             ped.b[0x587] = static_cast<unsigned char>((iter >> 2) & 1);
-            put<int>(ped.b, 0x54C, iter % 3 == 0 ? 6 : iter % 3 == 1 ? 22 : 0);
+            put<int>(ped.b, 0x54C,
+                     iter % 4 == 0 ? 6 : iter % 4 == 1 ? 22
+                     : iter % 4 == 2 ? 63 : 0);
+            ped.b[0x58C] =
+                static_cast<unsigned char>((iter >> 3) & 1 ? 0x40 : 0);
+            // Intelligence pointer: LieInBed writes through
+            // ped+0x538 unguarded (r4 makeabortable_w3_a_4
+            // crash with the zeroed ped).
+            std::memset(intel.b, 0, sizeof intel.b);
+            put<void*>(ped.b, 0x538, intel.b);
             put<float>(ped.b, 0x8, 10.0f);
             put<float>(ped.b, 0xC, 20.0f);
             put<float>(ped.b, 0x10, 30.0f);
             fillPat(event.b, 0x100, 0x52);
-            put<void*>(event.b, 0x00, g_fakeEventVtable);
-            put<int>(event.b, 0x10, eventTypes[iter % 12]);
+            put<void*>(event.b, 0x00, g_fakeEventVtablePrio);
+            put<int>(event.b, 0x10, eventTypes[iter % 15]);
+            put<int>(event.b, 0x14, eventPrios[iter % 7]);
             put<void*>(event.b, 0x18, sub.ptr());
             event.b[0x0D] = static_cast<unsigned char>(iter & 1);
             event.b[0x48] = static_cast<unsigned char>((iter >> 1) & 1);
             put<unsigned short>(event.b, 0x0E, 0x137);
-            put<int>(event.b, 0x24, 54);
+            put<int>(event.b, 0x24, weapons[iter % 4]);
         };
         Buf ob, rb, oa, ra, oe, re;
-        BigBuf op, rp;
-        setup(ob, op, oa, oe);
-        setup(rb, rp, ra, re);
+        BigBuf op, rp, oi, ri;
+        setup(ob, op, oi, oa, oe);
+        setup(rb, rp, ri, ra, re);
         unsigned char animPat[0x100];
         std::memcpy(animPat, oa.b, 0x100);
         std::memset(ptrSentinel.b, 0, sizeof ptrSentinel.b);
@@ -3601,6 +3706,12 @@ void runMa(dt::Ctx& c, const MaCase& tc) {
         int rret = r(rb.b, rp.b, prio, withEvent ? re.b : nullptr);
         c.expectMem(sentinelCap.b, ptrSentinel.b, sizeof sentinelCap.b, tc.sym);
         expectBool(c, oret, rret, tc.sym);
+        // Forwarded event pointer is per-side (oe vs re);
+        // remap the recorded original pointer to the reversed
+        // side's buffer before the strict record compare.
+        // (r4: every complex forwarder failed this check.)
+        if (orec.abortEvent == oe.b) orec.abortEvent = re.b;
+        if (orec.stopEvent == oe.b) orec.stopEvent = re.b;
         expectRecEq(c, orec, g_rec, tc.sym);
         if (tc.animOff >= 0) {
             c.check((get<void*>(ob.b, tc.animOff) == nullptr) ==
@@ -3609,7 +3720,10 @@ void runMa(dt::Ctx& c, const MaCase& tc) {
             put<void*>(rb.b, tc.animOff, nullptr);
         }
         c.expectMem(ob.b, rb.b, 0xA8, tc.sym);
+        put<void*>(op.b, 0x538, nullptr);
+        put<void*>(rp.b, 0x538, nullptr);
         c.expectMem(op.b, rp.b, sizeof op.b, tc.sym);
+        c.expectMem(oi.b, ri.b, sizeof oi.b, tc.sym);
         if (withAnim) expectAnim(c, oa.b, ra.b, animPat, tc.sym);
     }
 }
@@ -3797,51 +3911,51 @@ const CtorCase kCtor0[] = {
     {"CTaskSimpleDieInCar", "_ZN19CTaskSimpleDieInCarC1E12AssocGroupId11AnimationId", "_ZN19CTaskSimpleDieInCarC2E12AssocGroupId11AnimationId", "ii"},
     {"CTaskComplexSitDownThenIdleThenStandUp", "_ZN38CTaskComplexSitDownThenIdleThenStandUpC1Eihh", "_ZN38CTaskComplexSitDownThenIdleThenStandUpC2Eihh", "iii"},
     {"CTaskComplexCrossRoadLookAndAchieveHeading", "_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC1Eif", "_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC2Eif", "if"},
-    {"CTaskComplexInAirAndLand", "_ZN24CTaskComplexInAirAndLandC1Ebb", "_ZN24CTaskComplexInAirAndLandC2Ebb", "ii"},
-    {"CTaskComplexBeInGroup", "_ZN21CTaskComplexBeInGroupC1Eib", "_ZN21CTaskComplexBeInGroupC2Eib", "ii"},
-    {"CTaskSimplePlayHandSignalAnim", "_ZN29CTaskSimplePlayHandSignalAnimC1E11AnimationIdfhb", "_ZN29CTaskSimplePlayHandSignalAnimC2E11AnimationIdfhb", "ifii"},
+    {"CTaskComplexInAirAndLand", "_ZN24CTaskComplexInAirAndLandC1Ebb", "_ZN24CTaskComplexInAirAndLandC2Ebb", "bb"},
+    {"CTaskComplexBeInGroup", "_ZN21CTaskComplexBeInGroupC1Eib", "_ZN21CTaskComplexBeInGroupC2Eib", "ib"},
+    {"CTaskSimplePlayHandSignalAnim", "_ZN29CTaskSimplePlayHandSignalAnimC1E11AnimationIdfhb", "_ZN29CTaskSimplePlayHandSignalAnimC2E11AnimationIdfhb", "ifib"},
     {"CTaskSimpleAchieveHeading", "_ZN25CTaskSimpleAchieveHeadingC1Efff", "_ZN25CTaskSimpleAchieveHeadingC2Efff", "fff"},
     {"CTaskSimpleBeKickedOnGround", "_ZN27CTaskSimpleBeKickedOnGroundC1Ev", "_ZN27CTaskSimpleBeKickedOnGroundC2Ev", ""},
     {"CTaskComplexKillAllThreats", "_ZN26CTaskComplexKillAllThreatsC1Ejjj", "_ZN26CTaskComplexKillAllThreatsC2Ejjj", "iii"},
     {"CTaskSimpleDrown", "_ZN16CTaskSimpleDrownC1Ev", "_ZN16CTaskSimpleDrownC2Ev", ""},
-    {"CTaskComplexUseClosestFreeScriptedAttractor", "_ZN43CTaskComplexUseClosestFreeScriptedAttractorC1Eb", "_ZN43CTaskComplexUseClosestFreeScriptedAttractorC2Eb", "i"},
+    {"CTaskComplexUseClosestFreeScriptedAttractor", "_ZN43CTaskComplexUseClosestFreeScriptedAttractorC1Eb", "_ZN43CTaskComplexUseClosestFreeScriptedAttractorC2Eb", "b"},
     {"CTaskComplexWanderFlee", "_ZN22CTaskComplexWanderFleeC1Eih", "_ZN22CTaskComplexWanderFleeC2Eih", "ii"},
-    {"CTaskSimpleJump", "_ZN15CTaskSimpleJumpC1Eb", "_ZN15CTaskSimpleJumpC2Eb", "i"},
+    {"CTaskSimpleJump", "_ZN15CTaskSimpleJumpC1Eb", "_ZN15CTaskSimpleJumpC2Eb", "b"},
     {"CTaskComplexJump", "_ZN16CTaskComplexJumpC1Ei", "_ZN16CTaskComplexJumpC2Ei", "i"},
     {"CTaskSimpleBeHitWhileMoving", "_ZN27CTaskSimpleBeHitWhileMovingC1Eii", "_ZN27CTaskSimpleBeHitWhileMovingC2Eii", "ii"},
     {"CTaskSimpleSitDown", "_ZN18CTaskSimpleSitDownC1Eh", "_ZN18CTaskSimpleSitDownC2Eh", "i"},
     {"CTaskSimpleStandUp", "_ZN18CTaskSimpleStandUpC1Eh", "_ZN18CTaskSimpleStandUpC2Eh", "i"},
     {"CTaskSimpleHitHead", "_ZN18CTaskSimpleHitHeadC1Ev", "_ZN18CTaskSimpleHitHeadC2Ev", ""},
     {"CTaskSimpleFall", "_ZN15CTaskSimpleFallC1E11AnimationId12AssocGroupIdj", "_ZN15CTaskSimpleFallC2E11AnimationId12AssocGroupIdj", "iii"},
-    {"CTaskSimpleRunAnim", "_ZN18CTaskSimpleRunAnimC1E12AssocGroupId11AnimationIdfb", "_ZN18CTaskSimpleRunAnimC2E12AssocGroupId11AnimationIdfb", "iifi"},
+    {"CTaskSimpleRunAnim", "_ZN18CTaskSimpleRunAnimC1E12AssocGroupId11AnimationIdfb", "_ZN18CTaskSimpleRunAnimC2E12AssocGroupId11AnimationIdfb", "iifb"},
     {"CTaskSimpleDuck", "_ZN15CTaskSimpleDuckC1Ehts", "_ZN15CTaskSimpleDuckC2Ehts", "iii"},
     {"CTaskSimpleIKManager", "_ZN20CTaskSimpleIKManagerC1Ev", "_ZN20CTaskSimpleIKManagerC2Ev", ""},
-    {"CTaskComplexUseSequence", "_ZN23CTaskComplexUseSequenceC1Ei", "_ZN23CTaskComplexUseSequenceC2Ei", "i"},
+    {"CTaskComplexUseSequence", "_ZN23CTaskComplexUseSequenceC1Ei", "_ZN23CTaskComplexUseSequenceC2Ei", "q"},
     {"CTaskComplexObserveTrafficLightsAndAchieveHeading", "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingC1Eif", "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingC2Eif", "if"},
-    {"CTaskComplexWanderProstitute", "_ZN28CTaskComplexWanderProstituteC1Eihb", "_ZN28CTaskComplexWanderProstituteC2Eihb", "iii"},
+    {"CTaskComplexWanderProstitute", "_ZN28CTaskComplexWanderProstituteC1Eihb", "_ZN28CTaskComplexWanderProstituteC2Eihb", "iib"},
     {"CTaskComplexPlayHandSignalAnim", "_ZN30CTaskComplexPlayHandSignalAnimC1E11AnimationIdf", "_ZN30CTaskComplexPlayHandSignalAnimC2E11AnimationIdf", "if"},
     {"CTaskComplexDieInCar", "_ZN20CTaskComplexDieInCarC1E11eWeaponType", "_ZN20CTaskComplexDieInCarC2E11eWeaponType", "i"},
     {"CTaskComplexPolicePursuit", "_ZN25CTaskComplexPolicePursuitC1Ev", "_ZN25CTaskComplexPolicePursuitC2Ev", ""},
     {"CTaskSimpleLand", "_ZN15CTaskSimpleLandC1E11AnimationId", "_ZN15CTaskSimpleLandC2E11AnimationId", "i"},
-    {"CTaskSimpleAnim", "_ZN15CTaskSimpleAnimC2Eb", nullptr, "i"},
+    {"CTaskSimpleAnim", "_ZN15CTaskSimpleAnimC2Eb", nullptr, "b"},
 };
 const CtorCase kCtor1[] = {
     {"CTaskComplexFallAndGetUp", "_ZN24CTaskComplexFallAndGetUpC1E11AnimationId12AssocGroupIdi", "_ZN24CTaskComplexFallAndGetUpC2E11AnimationId12AssocGroupIdi", "iii"},
     {"CTaskComplexFallAndStayDown", "_ZN27CTaskComplexFallAndStayDownC1E11AnimationId12AssocGroupId", "_ZN27CTaskComplexFallAndStayDownC2E11AnimationId12AssocGroupId", "ii"},
     {"CTaskSimpleSitIdle", "_ZN18CTaskSimpleSitIdleC1Eih", "_ZN18CTaskSimpleSitIdleC2Eih", "ii"},
-    {"CTaskSimpleRunTimedAnim", "_ZN23CTaskSimpleRunTimedAnimC1E12AssocGroupId11AnimationIdffib", "_ZN23CTaskSimpleRunTimedAnimC2E12AssocGroupId11AnimationIdffib", "iiffii"},
+    {"CTaskSimpleRunTimedAnim", "_ZN23CTaskSimpleRunTimedAnimC1E12AssocGroupId11AnimationIdffib", "_ZN23CTaskSimpleRunTimedAnimC2E12AssocGroupId11AnimationIdffib", "iiffib"},
     {"CTaskSimplePlayerOnFire", "_ZN23CTaskSimplePlayerOnFireC1Ev", "_ZN23CTaskSimplePlayerOnFireC2Ev", ""},
     {"CTaskSimpleFacial", "_ZN17CTaskSimpleFacialC1Eii", "_ZN17CTaskSimpleFacialC2Eii", "ii"},
-    {"CTaskComplexWander", "_ZN18CTaskComplexWanderC2Eihbf", nullptr, "iiif"},
+    {"CTaskComplexWander", "_ZN18CTaskComplexWanderC2Eihbf", nullptr, "iibf"},
     {"CTaskComplexUseMobilePhone", "_ZN26CTaskComplexUseMobilePhoneC1Ei", "_ZN26CTaskComplexUseMobilePhoneC2Ei", "i"},
-    {"CTaskComplexWanderGang", "_ZN22CTaskComplexWanderGangC1Eihibf", "_ZN22CTaskComplexWanderGangC2Eihibf", "iiiif"},
-    {"CTaskSimpleInAir", "_ZN16CTaskSimpleInAirC1Ebbb", "_ZN16CTaskSimpleInAirC2Ebbb", "iii"},
+    {"CTaskComplexWanderGang", "_ZN22CTaskComplexWanderGangC1Eihibf", "_ZN22CTaskComplexWanderGangC2Eihibf", "iiibf"},
+    {"CTaskSimpleInAir", "_ZN16CTaskSimpleInAirC1Ebbb", "_ZN16CTaskSimpleInAirC2Ebbb", "bbb"},
     {"CTaskComplexTreatAccident", "_ZN25CTaskComplexTreatAccidentC1EP9CAccident", "_ZN25CTaskComplexTreatAccidentC2EP9CAccident", "n"},
     {"CTaskComplexCarDriveWander", "_ZN26CTaskComplexCarDriveWanderC1EP8CVehicleif", "_ZN26CTaskComplexCarDriveWanderC2EP8CVehicleif", "nif"},
     {"CTaskComplexWaitAtAttractor", "_ZN27CTaskComplexWaitAtAttractorC1EP13CPedAttractori", "_ZN27CTaskComplexWaitAtAttractorC2EP13CPedAttractori", "ni"},
     {"CTaskComplexUseAttractor", "_ZN24CTaskComplexUseAttractorC1EP13CPedAttractor", "_ZN24CTaskComplexUseAttractorC2EP13CPedAttractor", "n"},
     {"CTaskComplexUsePairedAttractor", "_ZN30CTaskComplexUsePairedAttractorC1EP13CPedAttractor", "_ZN30CTaskComplexUsePairedAttractorC2EP13CPedAttractor", "n"},
-    {"CTaskComplexUseAttractorPartner", "_ZN31CTaskComplexUseAttractorPartnerC1EbPK19CScriptedEffectPair", "_ZN31CTaskComplexUseAttractorPartnerC2EbPK19CScriptedEffectPair", "in"},
+    {"CTaskComplexUseAttractorPartner", "_ZN31CTaskComplexUseAttractorPartnerC1EbPK19CScriptedEffectPair", "_ZN31CTaskComplexUseAttractorPartnerC2EbPK19CScriptedEffectPair", "bn"},
     {"CTaskComplexEnterCarAsDriver", "_ZN28CTaskComplexEnterCarAsDriverC1EP8CVehicle", "_ZN28CTaskComplexEnterCarAsDriverC2EP8CVehicle", "n"},
     {"CTaskUtilityLineUpPedWithCar", "_ZN28CTaskUtilityLineUpPedWithCarC1ERK7CVectoriii", "_ZN28CTaskUtilityLineUpPedWithCarC2ERK7CVectoriii", "piii"},
     {"CTaskComplexUseWaterCannon", "_ZN26CTaskComplexUseWaterCannonC1EP5CFire", "_ZN26CTaskComplexUseWaterCannonC2EP5CFire", "n"},
@@ -3858,22 +3972,22 @@ const CtorCase kCtor1[] = {
     {"CTaskComplexUseScriptedBrain", "_ZN28CTaskComplexUseScriptedBrainC1EPKc", "_ZN28CTaskComplexUseScriptedBrainC2EPKc", "s"},
 };
 const CtorCase kCtor2[] = {
-    {"CTaskComplexEnterCarAsPassenger", "_ZN31CTaskComplexEnterCarAsPassengerC1EP8CVehicleib", "_ZN31CTaskComplexEnterCarAsPassengerC2EP8CVehicleib", "nii"},
+    {"CTaskComplexEnterCarAsPassenger", "_ZN31CTaskComplexEnterCarAsPassengerC1EP8CVehicleib", "_ZN31CTaskComplexEnterCarAsPassengerC2EP8CVehicleib", "nib"},
     {"CTaskComplexOpenPassengerDoor", "_ZN29CTaskComplexOpenPassengerDoorC1EP8CVehiclei", "_ZN29CTaskComplexOpenPassengerDoorC2EP8CVehiclei", "ni"},
     {"CTaskSimpleGoTo", "_ZN15CTaskSimpleGoToC2EiRK7CVectorf", nullptr, "ipf"},
     {"CTaskSimpleGiveCPR", "_ZN18CTaskSimpleGiveCPRC1EP9CAccident", "_ZN18CTaskSimpleGiveCPRC2EP9CAccident", "n"},
     {"CTaskSimpleCreateCarAndGetIn", "_ZN28CTaskSimpleCreateCarAndGetInC1ERK7CVectori", "_ZN28CTaskSimpleCreateCarAndGetInC2ERK7CVectori", "pi"},
     {"CTaskInteriorSitInChair", "_ZN23CTaskInteriorSitInChairC1EiP14InteriorInfo_th", "_ZN23CTaskInteriorSitInChairC2EiP14InteriorInfo_th", "ini"},
     {"CTaskInteriorLieInBed", "_ZN21CTaskInteriorLieInBedC1EiP14InteriorInfo_thh", "_ZN21CTaskInteriorLieInBedC2EiP14InteriorInfo_thh", "inii"},
-    {"CTaskComplexFallToDeath", "_ZN23CTaskComplexFallToDeathC1EiRK7CVectorbb", "_ZN23CTaskComplexFallToDeathC2EiRK7CVectorbb", "ipii"},
-    {"CTaskSimpleGoToPoint", "_ZN20CTaskSimpleGoToPointC1EiRK7CVectorfbb", "_ZN20CTaskSimpleGoToPointC2EiRK7CVectorfbb", "ipfii"},
+    {"CTaskComplexFallToDeath", "_ZN23CTaskComplexFallToDeathC1EiRK7CVectorbb", "_ZN23CTaskComplexFallToDeathC2EiRK7CVectorbb", "ipbb"},
+    {"CTaskSimpleGoToPoint", "_ZN20CTaskSimpleGoToPointC1EiRK7CVectorfbb", "_ZN20CTaskSimpleGoToPointC2EiRK7CVectorfbb", "ipfbb"},
     {"CTaskInteriorSitAtDesk", "_ZN22CTaskInteriorSitAtDeskC1EiP14InteriorInfo_th", "_ZN22CTaskInteriorSitAtDeskC2EiP14InteriorInfo_th", "ini"},
     {"CTaskSimpleSlideToCoord", "_ZN23CTaskSimpleSlideToCoordC1ERK7CVectorff", "_ZN23CTaskSimpleSlideToCoordC2ERK7CVectorff", "pff"},
     {"CTaskComplexGoToPointAndStandStillTimed", "_ZN39CTaskComplexGoToPointAndStandStillTimedC1EiRK7CVectorffi", "_ZN39CTaskComplexGoToPointAndStandStillTimedC2EiRK7CVectorffi", "ipffi"},
-    {"CTaskComplexFleePoint", "_ZN21CTaskComplexFleePointC1ERK7CVectorbfi", "_ZN21CTaskComplexFleePointC2ERK7CVectorbfi", "pifi"},
-    {"CTaskComplexSmartFleePoint", "_ZN26CTaskComplexSmartFleePointC1ERK7CVectorbfi", "_ZN26CTaskComplexSmartFleePointC2ERK7CVectorbfi", "pifi"},
+    {"CTaskComplexFleePoint", "_ZN21CTaskComplexFleePointC1ERK7CVectorbfi", "_ZN21CTaskComplexFleePointC2ERK7CVectorbfi", "pbfi"},
+    {"CTaskComplexSmartFleePoint", "_ZN26CTaskComplexSmartFleePointC1ERK7CVectorbfi", "_ZN26CTaskComplexSmartFleePointC2ERK7CVectorbfi", "pbfi"},
     {"CTaskComplexGangLeader", "_ZN22CTaskComplexGangLeaderC1EP9CPedGroup", "_ZN22CTaskComplexGangLeaderC2EP9CPedGroup", "n"},
-    {"CTaskComplexGoToPointAndStandStill", "_ZN34CTaskComplexGoToPointAndStandStillC1EiRK7CVectorffbb", "_ZN34CTaskComplexGoToPointAndStandStillC2EiRK7CVectorffbb", "ipffii"},
+    {"CTaskComplexGoToPointAndStandStill", "_ZN34CTaskComplexGoToPointAndStandStillC1EiRK7CVectorffbb", "_ZN34CTaskComplexGoToPointAndStandStillC2EiRK7CVectorffbb", "ipffbb"},
     {"CTaskComplexGoToPointShooting", "_ZN29CTaskComplexGoToPointShootingC1EiRK7CVectorP7CEntityS0_ff", "_ZN29CTaskComplexGoToPointShootingC2EiRK7CVectorP7CEntityS0_ff", "ipnvff"},
     {"CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUse", "_ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUseC1EP8CVehicleiRK7CVectori", "_ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUseC2EP8CVehicleiRK7CVectori", "nipi"},
     {"CTaskComplexGoToAttractor", "_ZN25CTaskComplexGoToAttractorC1EP13CPedAttractorRK7CVectorffii", "_ZN25CTaskComplexGoToAttractorC2EP13CPedAttractorRK7CVectorffii", "npffii"},
@@ -3884,7 +3998,7 @@ const CtorCase kCtor2[] = {
     {"CTaskComplexPartnerDeal", "_ZN23CTaskComplexPartnerDealC1EPcP4CPedhf7CVector", "_ZN23CTaskComplexPartnerDealC2EPcP4CPedhf7CVector", "snifv"},
     {"CTaskComplexPartnerGreet", "_ZN24CTaskComplexPartnerGreetC1EPcP4CPedhfi7CVector", "_ZN24CTaskComplexPartnerGreetC2EPcP4CPedhfi7CVector", "snifiv"},
     {"CTaskComplexUseSwatRope", "_ZN23CTaskComplexUseSwatRopeC1Ei", "_ZN23CTaskComplexUseSwatRopeC2Ei", "i"},
-    {"CTaskComplexPresentIDToCop", "_ZN26CTaskComplexPresentIDToCopC1EP4CPed", "_ZN26CTaskComplexPresentIDToCopC2EP4CPed", "n"},
+    {"CTaskComplexPresentIDToCop", "_ZN26CTaskComplexPresentIDToCopC1EP4CPed", "_ZN26CTaskComplexPresentIDToCopC2EP4CPed", "e"},
     {"CTaskSimpleKillPedWithCar", "_ZN25CTaskSimpleKillPedWithCarC1EP8CVehiclef", "_ZN25CTaskSimpleKillPedWithCarC2EP8CVehiclef", "nf"},
     {"CTaskSimpleHurtPedWithCar", "_ZN25CTaskSimpleHurtPedWithCarC1EP8CVehiclef", "_ZN25CTaskSimpleHurtPedWithCarC2EP8CVehiclef", "nf"},
     {"CTaskComplexHitPedWithCar", "_ZN25CTaskComplexHitPedWithCarC1EP8CVehiclef", "_ZN25CTaskComplexHitPedWithCarC2EP8CVehiclef", "nf"},
@@ -3920,7 +4034,7 @@ const CloneCase kClone0[] = {
     {"CTaskComplexInvestigateDeadPed", "_ZNK30CTaskComplexInvestigateDeadPed5CloneEv", 0xeu},
     {"CTaskComplexFallAndStayDown", "_ZNK27CTaskComplexFallAndStayDown5CloneEv", 0x6u},
     {"CTaskComplexDestroyCarMelee", "_ZNK27CTaskComplexDestroyCarMelee5CloneEv", 0x16u},
-    {"CTaskComplexPresentIDToCop", "_ZNK26CTaskComplexPresentIDToCop5CloneEv", 0xeu},
+    {"CTaskComplexPresentIDToCop", "_ZNK26CTaskComplexPresentIDToCop5CloneEv", 0xeu, 0x18},
     {"CTaskComplexArrestPed", "_ZNK21CTaskComplexArrestPed5CloneEv", 0x96u},
     {"CTaskComplexBeInGroup", "_ZNK21CTaskComplexBeInGroup5CloneEv", 0xb6u},
     {"CTaskComplexPlayHandSignalAnim", "_ZNK30CTaskComplexPlayHandSignalAnim5CloneEv", 0x6u},
@@ -4052,7 +4166,7 @@ const MaCase kMa1[] = {
     {"CTaskSimpleChoking", "_ZN18CTaskSimpleChoking13MakeAbortableEP4CPediPK6CEvent", 0xeu, 24, 0},
     {"CTaskSimpleInAir", "_ZN16CTaskSimpleInAir13MakeAbortableEP4CPediPK6CEvent", 0x222u, 40, 0},
     {"CTaskSimpleEvasiveDive", "_ZN22CTaskSimpleEvasiveDive13MakeAbortableEP4CPediPK6CEvent", 0x16u, 32, 0},
-    {"CTaskSimpleGiveCPR", "_ZN18CTaskSimpleGiveCPR13MakeAbortableEP4CPediPK6CEvent", 0x1au, 32, 0},
+    {"CTaskSimpleGiveCPR", "_ZN18CTaskSimpleGiveCPR13MakeAbortableEP4CPediPK6CEvent", 0x1au, 32, 0, 1},
     {"CTaskSimpleThrowProjectile", "_ZN26CTaskSimpleThrowProjectile13MakeAbortableEP4CPediPK6CEvent", 0x1au, 24, 0},
     {"CTaskSimpleStealthKill", "_ZN22CTaskSimpleStealthKill13MakeAbortableEP4CPediPK6CEvent", 0x2au, 40, 0},
 };
@@ -4168,22 +4282,43 @@ const CleanCase kClean[] = {
 };
 } // namespace
 
-DT_TEST(tasks, tasks_ctor_w3_a_1,
+DT_TEST(tasks, tasks_ctor_w3_a_1_0,
         "_ZN19CTaskSimpleDieInCarC1E12AssocGroupId11AnimationId",
-        "_ZN19CTaskSimpleDieInCarC2E12AssocGroupId11AnimationId",
+        "_ZN19CTaskSimpleDieInCarC2E12AssocGroupId11AnimationId") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[0]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_1_1,
         "_ZN38CTaskComplexSitDownThenIdleThenStandUpC1Eihh",
-        "_ZN38CTaskComplexSitDownThenIdleThenStandUpC2Eihh",
+        "_ZN38CTaskComplexSitDownThenIdleThenStandUpC2Eihh") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[1]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_1_2,
         "_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC1Eif",
-        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC2Eif",
+        "_ZN42CTaskComplexCrossRoadLookAndAchieveHeadingC2Eif") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[2]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_1_3,
         "_ZN24CTaskComplexInAirAndLandC1Ebb",
-        "_ZN24CTaskComplexInAirAndLandC2Ebb",
+        "_ZN24CTaskComplexInAirAndLandC2Ebb") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[3]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_1_4,
         "_ZN21CTaskComplexBeInGroupC1Eib",
-        "_ZN21CTaskComplexBeInGroupC2Eib",
+        "_ZN21CTaskComplexBeInGroupC2Eib") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[4]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_1_5,
         "_ZN29CTaskSimplePlayHandSignalAnimC1E11AnimationIdfhb",
         "_ZN29CTaskSimplePlayHandSignalAnimC2E11AnimationIdfhb") {
     TimerSeed timer(c);
-    for (int ti = 0; ti < 6; ++ti) { const auto& tc = kCtor0[ti]; runCtor(c, tc); }
+    runCtor(c, kCtor0[5]);
 }
+
 
 DT_TEST(tasks, tasks_ctor_w3_a_2,
         "_ZN25CTaskSimpleAchieveHeadingC1Efff",
@@ -4202,39 +4337,81 @@ DT_TEST(tasks, tasks_ctor_w3_a_2,
     for (int ti = 6; ti < 12; ++ti) { const auto& tc = kCtor0[ti]; runCtor(c, tc); }
 }
 
-DT_TEST(tasks, tasks_ctor_w3_a_3,
+DT_TEST(tasks, tasks_ctor_w3_a_3_0,
         "_ZN15CTaskSimpleJumpC1Eb",
-        "_ZN15CTaskSimpleJumpC2Eb",
+        "_ZN15CTaskSimpleJumpC2Eb") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[12]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_3_1,
         "_ZN16CTaskComplexJumpC1Ei",
-        "_ZN16CTaskComplexJumpC2Ei",
+        "_ZN16CTaskComplexJumpC2Ei") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[13]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_3_2,
         "_ZN27CTaskSimpleBeHitWhileMovingC1Eii",
-        "_ZN27CTaskSimpleBeHitWhileMovingC2Eii",
+        "_ZN27CTaskSimpleBeHitWhileMovingC2Eii") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[14]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_3_3,
         "_ZN18CTaskSimpleSitDownC1Eh",
-        "_ZN18CTaskSimpleSitDownC2Eh",
+        "_ZN18CTaskSimpleSitDownC2Eh") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[15]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_3_4,
         "_ZN18CTaskSimpleStandUpC1Eh",
-        "_ZN18CTaskSimpleStandUpC2Eh",
+        "_ZN18CTaskSimpleStandUpC2Eh") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[16]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_3_5,
         "_ZN18CTaskSimpleHitHeadC1Ev",
         "_ZN18CTaskSimpleHitHeadC2Ev") {
     TimerSeed timer(c);
-    for (int ti = 12; ti < 18; ++ti) { const auto& tc = kCtor0[ti]; runCtor(c, tc); }
+    runCtor(c, kCtor0[17]);
 }
 
-DT_TEST(tasks, tasks_ctor_w3_a_4,
+
+DT_TEST(tasks, tasks_ctor_w3_a_4_0,
         "_ZN15CTaskSimpleFallC1E11AnimationId12AssocGroupIdj",
-        "_ZN15CTaskSimpleFallC2E11AnimationId12AssocGroupIdj",
+        "_ZN15CTaskSimpleFallC2E11AnimationId12AssocGroupIdj") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[18]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_4_1,
         "_ZN18CTaskSimpleRunAnimC1E12AssocGroupId11AnimationIdfb",
-        "_ZN18CTaskSimpleRunAnimC2E12AssocGroupId11AnimationIdfb",
+        "_ZN18CTaskSimpleRunAnimC2E12AssocGroupId11AnimationIdfb") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[19]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_4_2,
         "_ZN15CTaskSimpleDuckC1Ehts",
-        "_ZN15CTaskSimpleDuckC2Ehts",
+        "_ZN15CTaskSimpleDuckC2Ehts") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[20]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_4_3,
         "_ZN20CTaskSimpleIKManagerC1Ev",
-        "_ZN20CTaskSimpleIKManagerC2Ev",
+        "_ZN20CTaskSimpleIKManagerC2Ev") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[21]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_4_4,
         "_ZN23CTaskComplexUseSequenceC1Ei",
-        "_ZN23CTaskComplexUseSequenceC2Ei",
+        "_ZN23CTaskComplexUseSequenceC2Ei") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor0[22]);
+}
+DT_TEST(tasks, tasks_ctor_w3_a_4_5,
         "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingC1Eif",
         "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingC2Eif") {
     TimerSeed timer(c);
-    for (int ti = 18; ti < 24; ++ti) { const auto& tc = kCtor0[ti]; runCtor(c, tc); }
+    runCtor(c, kCtor0[23]);
 }
+
 
 DT_TEST(tasks, tasks_ctor_w3_a_5,
         "_ZN28CTaskComplexWanderProstituteC1Eihb",
@@ -4284,22 +4461,43 @@ DT_TEST(tasks, tasks_ctor_w3_b_2,
     for (int ti = 6; ti < 12; ++ti) { const auto& tc = kCtor1[ti]; runCtor(c, tc); }
 }
 
-DT_TEST(tasks, tasks_ctor_w3_b_3,
+DT_TEST(tasks, tasks_ctor_w3_b_3_0,
         "_ZN27CTaskComplexWaitAtAttractorC1EP13CPedAttractori",
-        "_ZN27CTaskComplexWaitAtAttractorC2EP13CPedAttractori",
+        "_ZN27CTaskComplexWaitAtAttractorC2EP13CPedAttractori") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor1[12]);
+}
+DT_TEST(tasks, tasks_ctor_w3_b_3_1,
         "_ZN24CTaskComplexUseAttractorC1EP13CPedAttractor",
-        "_ZN24CTaskComplexUseAttractorC2EP13CPedAttractor",
+        "_ZN24CTaskComplexUseAttractorC2EP13CPedAttractor") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor1[13]);
+}
+DT_TEST(tasks, tasks_ctor_w3_b_3_2,
         "_ZN30CTaskComplexUsePairedAttractorC1EP13CPedAttractor",
-        "_ZN30CTaskComplexUsePairedAttractorC2EP13CPedAttractor",
+        "_ZN30CTaskComplexUsePairedAttractorC2EP13CPedAttractor") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor1[14]);
+}
+DT_TEST(tasks, tasks_ctor_w3_b_3_3,
         "_ZN31CTaskComplexUseAttractorPartnerC1EbPK19CScriptedEffectPair",
-        "_ZN31CTaskComplexUseAttractorPartnerC2EbPK19CScriptedEffectPair",
+        "_ZN31CTaskComplexUseAttractorPartnerC2EbPK19CScriptedEffectPair") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor1[15]);
+}
+DT_TEST(tasks, tasks_ctor_w3_b_3_4,
         "_ZN28CTaskComplexEnterCarAsDriverC1EP8CVehicle",
-        "_ZN28CTaskComplexEnterCarAsDriverC2EP8CVehicle",
+        "_ZN28CTaskComplexEnterCarAsDriverC2EP8CVehicle") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor1[16]);
+}
+DT_TEST(tasks, tasks_ctor_w3_b_3_5,
         "_ZN28CTaskUtilityLineUpPedWithCarC1ERK7CVectoriii",
         "_ZN28CTaskUtilityLineUpPedWithCarC2ERK7CVectoriii") {
     TimerSeed timer(c);
-    for (int ti = 12; ti < 18; ++ti) { const auto& tc = kCtor1[ti]; runCtor(c, tc); }
+    runCtor(c, kCtor1[17]);
 }
+
 
 DT_TEST(tasks, tasks_ctor_w3_b_4,
         "_ZN26CTaskComplexUseWaterCannonC1EP5CFire",
@@ -4350,39 +4548,81 @@ DT_TEST(tasks, tasks_ctor_w3_c_1,
     for (int ti = 0; ti < 6; ++ti) { const auto& tc = kCtor2[ti]; runCtor(c, tc); }
 }
 
-DT_TEST(tasks, tasks_ctor_w3_c_2,
+DT_TEST(tasks, tasks_ctor_w3_c_2_0,
         "_ZN21CTaskInteriorLieInBedC1EiP14InteriorInfo_thh",
-        "_ZN21CTaskInteriorLieInBedC2EiP14InteriorInfo_thh",
+        "_ZN21CTaskInteriorLieInBedC2EiP14InteriorInfo_thh") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[6]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_2_1,
         "_ZN23CTaskComplexFallToDeathC1EiRK7CVectorbb",
-        "_ZN23CTaskComplexFallToDeathC2EiRK7CVectorbb",
+        "_ZN23CTaskComplexFallToDeathC2EiRK7CVectorbb") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[7]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_2_2,
         "_ZN20CTaskSimpleGoToPointC1EiRK7CVectorfbb",
-        "_ZN20CTaskSimpleGoToPointC2EiRK7CVectorfbb",
+        "_ZN20CTaskSimpleGoToPointC2EiRK7CVectorfbb") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[8]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_2_3,
         "_ZN22CTaskInteriorSitAtDeskC1EiP14InteriorInfo_th",
-        "_ZN22CTaskInteriorSitAtDeskC2EiP14InteriorInfo_th",
+        "_ZN22CTaskInteriorSitAtDeskC2EiP14InteriorInfo_th") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[9]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_2_4,
         "_ZN23CTaskSimpleSlideToCoordC1ERK7CVectorff",
-        "_ZN23CTaskSimpleSlideToCoordC2ERK7CVectorff",
+        "_ZN23CTaskSimpleSlideToCoordC2ERK7CVectorff") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[10]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_2_5,
         "_ZN39CTaskComplexGoToPointAndStandStillTimedC1EiRK7CVectorffi",
         "_ZN39CTaskComplexGoToPointAndStandStillTimedC2EiRK7CVectorffi") {
     TimerSeed timer(c);
-    for (int ti = 6; ti < 12; ++ti) { const auto& tc = kCtor2[ti]; runCtor(c, tc); }
+    runCtor(c, kCtor2[11]);
 }
 
-DT_TEST(tasks, tasks_ctor_w3_c_3,
+
+DT_TEST(tasks, tasks_ctor_w3_c_3_0,
         "_ZN21CTaskComplexFleePointC1ERK7CVectorbfi",
-        "_ZN21CTaskComplexFleePointC2ERK7CVectorbfi",
+        "_ZN21CTaskComplexFleePointC2ERK7CVectorbfi") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[12]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_3_1,
         "_ZN26CTaskComplexSmartFleePointC1ERK7CVectorbfi",
-        "_ZN26CTaskComplexSmartFleePointC2ERK7CVectorbfi",
+        "_ZN26CTaskComplexSmartFleePointC2ERK7CVectorbfi") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[13]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_3_2,
         "_ZN22CTaskComplexGangLeaderC1EP9CPedGroup",
-        "_ZN22CTaskComplexGangLeaderC2EP9CPedGroup",
+        "_ZN22CTaskComplexGangLeaderC2EP9CPedGroup") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[14]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_3_3,
         "_ZN34CTaskComplexGoToPointAndStandStillC1EiRK7CVectorffbb",
-        "_ZN34CTaskComplexGoToPointAndStandStillC2EiRK7CVectorffbb",
+        "_ZN34CTaskComplexGoToPointAndStandStillC2EiRK7CVectorffbb") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[15]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_3_4,
         "_ZN29CTaskComplexGoToPointShootingC1EiRK7CVectorP7CEntityS0_ff",
-        "_ZN29CTaskComplexGoToPointShootingC2EiRK7CVectorP7CEntityS0_ff",
+        "_ZN29CTaskComplexGoToPointShootingC2EiRK7CVectorP7CEntityS0_ff") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[16]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_3_5,
         "_ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUseC1EP8CVehicleiRK7CVectori",
         "_ZN48CTaskSimpleCarGoToPointNearDoorUntilDoorNotInUseC2EP8CVehicleiRK7CVectori") {
     TimerSeed timer(c);
-    for (int ti = 12; ti < 18; ++ti) { const auto& tc = kCtor2[ti]; runCtor(c, tc); }
+    runCtor(c, kCtor2[17]);
 }
+
 
 DT_TEST(tasks, tasks_ctor_w3_c_4,
         "_ZN25CTaskComplexGoToAttractorC1EP13CPedAttractorRK7CVectorffii",
@@ -4401,447 +4641,1286 @@ DT_TEST(tasks, tasks_ctor_w3_c_4,
     for (int ti = 18; ti < 24; ++ti) { const auto& tc = kCtor2[ti]; runCtor(c, tc); }
 }
 
-DT_TEST(tasks, tasks_ctor_w3_c_5,
+DT_TEST(tasks, tasks_ctor_w3_c_5_0,
         "_ZN24CTaskComplexPartnerGreetC1EPcP4CPedhfi7CVector",
-        "_ZN24CTaskComplexPartnerGreetC2EPcP4CPedhfi7CVector",
+        "_ZN24CTaskComplexPartnerGreetC2EPcP4CPedhfi7CVector") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[24]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_5_1,
         "_ZN23CTaskComplexUseSwatRopeC1Ei",
-        "_ZN23CTaskComplexUseSwatRopeC2Ei",
+        "_ZN23CTaskComplexUseSwatRopeC2Ei") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[25]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_5_2,
         "_ZN26CTaskComplexPresentIDToCopC1EP4CPed",
-        "_ZN26CTaskComplexPresentIDToCopC2EP4CPed",
+        "_ZN26CTaskComplexPresentIDToCopC2EP4CPed") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[26]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_5_3,
         "_ZN25CTaskSimpleKillPedWithCarC1EP8CVehiclef",
-        "_ZN25CTaskSimpleKillPedWithCarC2EP8CVehiclef",
+        "_ZN25CTaskSimpleKillPedWithCarC2EP8CVehiclef") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[27]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_5_4,
         "_ZN25CTaskSimpleHurtPedWithCarC1EP8CVehiclef",
-        "_ZN25CTaskSimpleHurtPedWithCarC2EP8CVehiclef",
+        "_ZN25CTaskSimpleHurtPedWithCarC2EP8CVehiclef") {
+    TimerSeed timer(c);
+    runCtor(c, kCtor2[28]);
+}
+DT_TEST(tasks, tasks_ctor_w3_c_5_5,
         "_ZN25CTaskComplexHitPedWithCarC1EP8CVehiclef",
         "_ZN25CTaskComplexHitPedWithCarC2EP8CVehiclef") {
     TimerSeed timer(c);
-    for (int ti = 24; ti < 30; ++ti) { const auto& tc = kCtor2[ti]; runCtor(c, tc); }
+    runCtor(c, kCtor2[29]);
 }
-DT_TEST(tasks, tasks_clone_w3_a_1,
-        "_ZNK18CTaskSimpleHitHead5CloneEv",
-        "_ZNK28CTaskComplexUseScriptedBrain5CloneEv",
-        "_ZNK43CTaskComplexUseClosestFreeScriptedAttractor5CloneEv",
-        "_ZNK25CTaskComplexTreatAccident5CloneEv",
-        "_ZNK18CTaskSimpleSitDown5CloneEv",
+
+DT_TEST(tasks, tasks_clone_w3_a_e0,
+        "_ZNK18CTaskSimpleHitHead5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[0], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e1,
+        "_ZNK28CTaskComplexUseScriptedBrain5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[1], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e2,
+        "_ZNK43CTaskComplexUseClosestFreeScriptedAttractor5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[2], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e3,
+        "_ZNK25CTaskComplexTreatAccident5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[3], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e4,
+        "_ZNK18CTaskSimpleSitDown5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[4], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e5,
         "_ZNK18CTaskSimpleStandUp5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 0; ti < 6; ++ti) { const auto& tc = kClone0[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone0[5], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_clone_w3_a_2,
-        "_ZNK22CTaskSimpleEvasiveStep5CloneEv",
-        "_ZNK26CTaskComplexUseMobilePhone5CloneEv",
-        "_ZNK20CTaskComplexRoadRage5CloneEv",
-        "_ZNK29CTaskComplexProstituteSolicit5CloneEv",
-        "_ZNK35CTaskComplexLeaveCarAsPassengerWait5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_a_e6,
+        "_ZNK22CTaskSimpleEvasiveStep5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[6], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e7,
+        "_ZNK26CTaskComplexUseMobilePhone5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[7], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e8,
+        "_ZNK20CTaskComplexRoadRage5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[8], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e9,
+        "_ZNK29CTaskComplexProstituteSolicit5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[9], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e10,
+        "_ZNK35CTaskComplexLeaveCarAsPassengerWait5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[10], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e11,
         "_ZNK29CTaskComplexEnterBoatAsDriver5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 6; ti < 12; ++ti) { const auto& tc = kClone0[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone0[11], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_clone_w3_a_3,
-        "_ZNK20CTaskComplexStealCar5CloneEv",
-        "_ZNK24CTaskComplexShuffleSeats5CloneEv",
-        "_ZNK25CTaskComplexGetOnBoatSeat5CloneEv",
-        "_ZNK22CTaskInteriorBeInHouse5CloneEv",
-        "_ZNK23CTaskInteriorBeInOffice5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_a_e12,
+        "_ZNK20CTaskComplexStealCar5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[12], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e13,
+        "_ZNK24CTaskComplexShuffleSeats5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[13], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e14,
+        "_ZNK25CTaskComplexGetOnBoatSeat5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[14], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e15,
+        "_ZNK22CTaskInteriorBeInHouse5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[15], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e16,
+        "_ZNK23CTaskInteriorBeInOffice5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[16], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e17,
         "_ZNK30CTaskComplexKillPedOnFootMelee5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 12; ti < 18; ++ti) { const auto& tc = kClone0[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone0[17], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_clone_w3_a_4,
-        "_ZNK16CTaskSimpleDrown5CloneEv",
-        "_ZNK30CTaskSimpleWaitUntilPedIsInCar5CloneEv",
-        "_ZNK17CTaskSimpleFacial5CloneEv",
-        "_ZNK49CTaskComplexObserveTrafficLightsAndAchieveHeading5CloneEv",
-        "_ZNK23CTaskSimplePlayerOnFire5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_a_e18,
+        "_ZNK16CTaskSimpleDrown5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[18], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e19,
+        "_ZNK30CTaskSimpleWaitUntilPedIsInCar5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[19], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e20,
+        "_ZNK17CTaskSimpleFacial5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[20], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e21,
+        "_ZNK49CTaskComplexObserveTrafficLightsAndAchieveHeading5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[21], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e22,
+        "_ZNK23CTaskSimplePlayerOnFire5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[22], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e23,
         "_ZNK15CTaskSimpleLand5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 18; ti < 24; ++ti) { const auto& tc = kClone0[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone0[23], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_clone_w3_a_5,
-        "_ZNK27CTaskSimpleBeHitWhileMoving5CloneEv",
-        "_ZNK20CTaskComplexDieInCar5CloneEv",
-        "_ZNK21CTaskComplexUseEffect5CloneEv",
-        "_ZNK30CTaskComplexInvestigateDeadPed5CloneEv",
-        "_ZNK27CTaskComplexFallAndStayDown5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_a_e24,
+        "_ZNK27CTaskSimpleBeHitWhileMoving5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[24], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e25,
+        "_ZNK20CTaskComplexDieInCar5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[25], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e26,
+        "_ZNK21CTaskComplexUseEffect5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[26], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e27,
+        "_ZNK30CTaskComplexInvestigateDeadPed5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[27], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e28,
+        "_ZNK27CTaskComplexFallAndStayDown5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[28], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e29,
         "_ZNK27CTaskComplexDestroyCarMelee5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 24; ti < 30; ++ti) { const auto& tc = kClone0[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone0[29], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_clone_w3_a_6,
-        "_ZNK26CTaskComplexPresentIDToCop5CloneEv",
-        "_ZNK21CTaskComplexArrestPed5CloneEv",
-        "_ZNK21CTaskComplexBeInGroup5CloneEv",
-        "_ZNK30CTaskComplexPlayHandSignalAnim5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_a_e30,
+        "_ZNK26CTaskComplexPresentIDToCop5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[30], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e31,
+        "_ZNK21CTaskComplexArrestPed5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[31], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e32,
+        "_ZNK21CTaskComplexBeInGroup5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[32], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e33,
+        "_ZNK30CTaskComplexPlayHandSignalAnim5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone0[33], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_a_e34,
         "_ZNK27CTaskSimpleBeKickedOnGround5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 30; ti < 35; ++ti) { const auto& tc = kClone0[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone0[34], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-DT_TEST(tasks, tasks_clone_w3_b_1,
-        "_ZNK18CTaskSimpleSitIdle5CloneEv",
-        "_ZNK18CTaskSimpleGiveCPR5CloneEv",
-        "_ZNK29CTaskSimpleSetPedAsAutoDriver5CloneEv",
-        "_ZNK33CTaskComplexGoToBoatSteeringWheel5CloneEv",
-        "_ZNK23CTaskComplexEvasiveStep5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_b_e0,
+        "_ZNK18CTaskSimpleSitIdle5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[0], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e1,
+        "_ZNK18CTaskSimpleGiveCPR5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[1], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e2,
+        "_ZNK29CTaskSimpleSetPedAsAutoDriver5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[2], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e3,
+        "_ZNK33CTaskComplexGoToBoatSteeringWheel5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[3], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e4,
+        "_ZNK23CTaskComplexEvasiveStep5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[4], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e5,
         "_ZNK24CTaskComplexEvasiveCower5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 0; ti < 6; ++ti) { const auto& tc = kClone1[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone1[5], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_clone_w3_b_2,
-        "_ZNK34CTaskSimpleWaitUntilAreaCodesMatch5CloneEv",
-        "_ZNK42CTaskComplexCrossRoadLookAndAchieveHeading5CloneEv",
-        "_ZNK22CTaskComplexPassObject5CloneEv",
-        "_ZNK22CTaskComplexGangLeader5CloneEv",
-        "_ZNK34CTaskComplexInvestigateDisturbance5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_b_e6,
+        "_ZNK34CTaskSimpleWaitUntilAreaCodesMatch5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[6], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e7,
+        "_ZNK42CTaskComplexCrossRoadLookAndAchieveHeading5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[7], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e8,
+        "_ZNK22CTaskComplexPassObject5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[8], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e9,
+        "_ZNK22CTaskComplexGangLeader5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[9], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e10,
+        "_ZNK34CTaskComplexInvestigateDisturbance5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[10], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e11,
         "_ZNK32CTaskComplexScreamInCarThenLeave5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 6; ti < 12; ++ti) { const auto& tc = kClone1[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone1[11], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_clone_w3_b_3,
-        "_ZNK21CTaskComplexLeaveBoat5CloneEv",
-        "_ZNK26CTaskSimpleThrowProjectile5CloneEv",
-        "_ZNK41CTaskComplexCarSlowBeDraggedOutAndStandUp5CloneEv",
-        "_ZNK23CTaskSimpleThrowControl5CloneEv",
-        "_ZNK24CTaskComplexFallAndGetUp5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_b_e12,
+        "_ZNK21CTaskComplexLeaveBoat5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[12], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e13,
+        "_ZNK26CTaskSimpleThrowProjectile5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[13], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e14,
+        "_ZNK41CTaskComplexCarSlowBeDraggedOutAndStandUp5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[14], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e15,
+        "_ZNK23CTaskSimpleThrowControl5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[15], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e16,
+        "_ZNK24CTaskComplexFallAndGetUp5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[16], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e17,
         "_ZNK23CTaskComplexAvoidEntity5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 12; ti < 18; ++ti) { const auto& tc = kClone1[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone1[17], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_clone_w3_b_4,
-        "_ZNK26CTaskComplexDragPedFromCar5CloneEv",
-        "_ZNK27CTaskComplexKillPedFromBoat5CloneEv",
-        "_ZNK24CTaskComplexUseAttractor5CloneEv",
-        "_ZNK31CTaskSimpleWaitUntilPedIsOutCar5CloneEv",
-        "_ZNK15CTaskSimpleFall5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_b_e18,
+        "_ZNK26CTaskComplexDragPedFromCar5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[18], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e19,
+        "_ZNK27CTaskComplexKillPedFromBoat5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[19], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e20,
+        "_ZNK24CTaskComplexUseAttractor5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[20], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e21,
+        "_ZNK31CTaskSimpleWaitUntilPedIsOutCar5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[21], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e22,
+        "_ZNK15CTaskSimpleFall5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[22], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e23,
         "_ZNK22CTaskComplexWanderFlee5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 18; ti < 24; ++ti) { const auto& tc = kClone1[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone1[23], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_clone_w3_b_5,
-        "_ZNK32CTaskComplexMedicTreatInjuredPed5CloneEv",
-        "_ZNK28CTaskSimpleCarWaitToSlowDown5CloneEv",
-        "_ZNK28CTaskSimpleCreateCarAndGetIn5CloneEv",
-        "_ZNK15CTaskSimpleSwim5CloneEv",
-        "_ZNK20CTaskSimpleArrestPed5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_b_e24,
+        "_ZNK32CTaskComplexMedicTreatInjuredPed5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[24], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e25,
+        "_ZNK28CTaskSimpleCarWaitToSlowDown5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[25], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e26,
+        "_ZNK28CTaskSimpleCreateCarAndGetIn5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[26], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e27,
+        "_ZNK15CTaskSimpleSwim5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[27], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e28,
+        "_ZNK20CTaskSimpleArrestPed5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[28], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e29,
         "_ZNK19CTaskSimpleDieInCar5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 24; ti < 30; ++ti) { const auto& tc = kClone1[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone1[29], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_clone_w3_b_6,
-        "_ZNK30CTaskComplexUsePairedAttractor5CloneEv",
-        "_ZNK23CTaskGoToVehicleAndLean5CloneEv",
-        "_ZNK23CTaskInteriorSitInChair5CloneEv",
-        "_ZNK22CTaskInteriorSitAtDesk5CloneEv",
+DT_TEST(tasks, tasks_clone_w3_b_e30,
+        "_ZNK30CTaskComplexUsePairedAttractor5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[30], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e31,
+        "_ZNK23CTaskGoToVehicleAndLean5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[31], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e32,
+        "_ZNK23CTaskInteriorSitInChair5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[32], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e33,
+        "_ZNK22CTaskInteriorSitAtDesk5CloneEv") {
+    TimerSeed timer(c);
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runClone(c, kClone1[33], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_clone_w3_b_e34,
         "_ZNK21CTaskSimplePickUpBike5CloneEv") {
     TimerSeed timer(c);
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 30; ti < 35; ++ti) { const auto& tc = kClone1[ti]; runClone(c, tc, op, rp);
+    runClone(c, kClone1[34], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-DT_TEST(tasks, tasks_dtor_w3_a_1,
+
+// CTaskSimple D0 is the pure-virtual trap and runDtor
+// skips it; no case, so it cannot be marked verified
+// without being called.
+DT_TEST(tasks, tasks_dtor_w3_a_e1,
         "_ZN25CTaskComplexTreatAccidentD0Ev",
         "_ZN25CTaskComplexTreatAccidentD1Ev",
-        "_ZN25CTaskComplexTreatAccidentD2Ev",
+        "_ZN25CTaskComplexTreatAccidentD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[1], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e2,
         "_ZN24CTaskComplexFallAndGetUpD0Ev",
         "_ZN24CTaskComplexFallAndGetUpD1Ev",
-        "_ZN24CTaskComplexFallAndGetUpD2Ev",
+        "_ZN24CTaskComplexFallAndGetUpD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[2], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e3,
         "_ZN27CTaskComplexFallAndStayDownD0Ev",
         "_ZN27CTaskComplexFallAndStayDownD1Ev",
-        "_ZN27CTaskComplexFallAndStayDownD2Ev",
+        "_ZN27CTaskComplexFallAndStayDownD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[3], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e4,
         "_ZN19CTaskSimpleDieInCarD0Ev",
         "_ZN19CTaskSimpleDieInCarD1Ev",
-        "_ZN19CTaskSimpleDieInCarD2Ev",
+        "_ZN19CTaskSimpleDieInCarD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[4], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e5,
         "_ZN15CTaskComplexDieD0Ev",
         "_ZN15CTaskComplexDieD1Ev",
         "_ZN15CTaskComplexDieD2Ev") {
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 0; ti < 6; ++ti) { const auto& tc = kDtor0[ti]; runDtor(c, tc, op, rp);
+    runDtor(c, kDtor0[5], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_dtor_w3_a_2,
+DT_TEST(tasks, tasks_dtor_w3_a_e6,
         "_ZN18CTaskSimpleSitIdleD0Ev",
         "_ZN18CTaskSimpleSitIdleD1Ev",
-        "_ZN18CTaskSimpleSitIdleD2Ev",
+        "_ZN18CTaskSimpleSitIdleD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[6], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e7,
         "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingD0Ev",
         "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingD1Ev",
-        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingD2Ev",
+        "_ZN49CTaskComplexObserveTrafficLightsAndAchieveHeadingD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[7], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e8,
         "_ZN24CTaskComplexInAirAndLandD0Ev",
         "_ZN24CTaskComplexInAirAndLandD1Ev",
-        "_ZN24CTaskComplexInAirAndLandD2Ev",
+        "_ZN24CTaskComplexInAirAndLandD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[8], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e9,
         "_ZN21CTaskComplexBeInGroupD0Ev",
         "_ZN21CTaskComplexBeInGroupD1Ev",
-        "_ZN21CTaskComplexBeInGroupD2Ev",
+        "_ZN21CTaskComplexBeInGroupD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[9], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e10,
         "_ZN23CTaskComplexFallToDeathD0Ev",
         "_ZN23CTaskComplexFallToDeathD1Ev",
-        "_ZN23CTaskComplexFallToDeathD2Ev",
+        "_ZN23CTaskComplexFallToDeathD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[10], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e11,
         "_ZN25CTaskComplexWalkRoundFireD0Ev",
         "_ZN25CTaskComplexWalkRoundFireD1Ev",
         "_ZN25CTaskComplexWalkRoundFireD2Ev") {
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 6; ti < 12; ++ti) { const auto& tc = kDtor0[ti]; runDtor(c, tc, op, rp);
+    runDtor(c, kDtor0[11], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_dtor_w3_a_3,
+DT_TEST(tasks, tasks_dtor_w3_a_e12,
         "_ZN31CTaskComplexEnterCarAsPassengerD0Ev",
         "_ZN31CTaskComplexEnterCarAsPassengerD1Ev",
-        "_ZN31CTaskComplexEnterCarAsPassengerD2Ev",
+        "_ZN31CTaskComplexEnterCarAsPassengerD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[12], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e13,
         "_ZN29CTaskComplexOpenPassengerDoorD0Ev",
         "_ZN29CTaskComplexOpenPassengerDoorD1Ev",
-        "_ZN29CTaskComplexOpenPassengerDoorD2Ev",
+        "_ZN29CTaskComplexOpenPassengerDoorD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor0[13], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_a_e14,
         "_ZN21CTaskSimpleStandStillD0Ev") {
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 12; ti < 15; ++ti) { const auto& tc = kDtor0[ti]; runDtor(c, tc, op, rp);
+    runDtor(c, kDtor0[14], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-DT_TEST(tasks, tasks_dtor_w3_b_1,
-        "_ZN21CTaskSimpleDuckToggleD0Ev",
+DT_TEST(tasks, tasks_dtor_w3_b_e0,
+        "_ZN21CTaskSimpleDuckToggleD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[0], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e1,
         "_ZN20CTaskComplexDieInCarD0Ev",
         "_ZN20CTaskComplexDieInCarD1Ev",
-        "_ZN20CTaskComplexDieInCarD2Ev",
-        "_ZN16CTaskSimpleTiredD0Ev",
-        "_ZN32CTaskComplexObserveTrafficLightsD0Ev",
-        "_ZN18CTaskComplexOnFireD0Ev",
+        "_ZN20CTaskComplexDieInCarD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[1], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e2,
+        "_ZN16CTaskSimpleTiredD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[2], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e3,
+        "_ZN32CTaskComplexObserveTrafficLightsD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[3], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e4,
+        "_ZN18CTaskComplexOnFireD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[4], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e5,
         "_ZN19CTaskComplexInWaterD0Ev") {
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 0; ti < 6; ++ti) { const auto& tc = kDtor1[ti]; runDtor(c, tc, op, rp);
+    runDtor(c, kDtor1[5], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_dtor_w3_b_2,
+DT_TEST(tasks, tasks_dtor_w3_b_e6,
         "_ZN26CTaskComplexOpenDriverDoorD0Ev",
         "_ZN26CTaskComplexOpenDriverDoorD1Ev",
-        "_ZN26CTaskComplexOpenDriverDoorD2Ev",
+        "_ZN26CTaskComplexOpenDriverDoorD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[6], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e7,
         "_ZN28CTaskComplexEnterCarAsDriverD0Ev",
         "_ZN28CTaskComplexEnterCarAsDriverD1Ev",
-        "_ZN28CTaskComplexEnterCarAsDriverD2Ev",
-        "_ZN31CTaskComplexEnterAnyCarAsDriverD0Ev",
+        "_ZN28CTaskComplexEnterCarAsDriverD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[7], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e8,
+        "_ZN31CTaskComplexEnterAnyCarAsDriverD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[8], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e9,
         "_ZN28CTaskUtilityLineUpPedWithCarD1Ev",
-        "_ZN28CTaskUtilityLineUpPedWithCarD2Ev",
-        "_ZN23CTaskSimpleDoHandSignalD0Ev",
+        "_ZN28CTaskUtilityLineUpPedWithCarD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[9], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e10,
+        "_ZN23CTaskSimpleDoHandSignalD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[10], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e11,
         "_ZN23CTaskInteriorBeInOfficeD0Ev",
         "_ZN23CTaskInteriorBeInOfficeD1Ev",
         "_ZN23CTaskInteriorBeInOfficeD2Ev") {
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 6; ti < 12; ++ti) { const auto& tc = kDtor1[ti]; runDtor(c, tc, op, rp);
+    runDtor(c, kDtor1[11], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_dtor_w3_b_3,
-        "_ZN30CTaskComplexGetUpAndStandStillD0Ev",
+DT_TEST(tasks, tasks_dtor_w3_b_e12,
+        "_ZN30CTaskComplexGetUpAndStandStillD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[12], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e13,
         "_ZN16CTaskComplexJumpD0Ev",
         "_ZN16CTaskComplexJumpD1Ev",
-        "_ZN16CTaskComplexJumpD2Ev",
+        "_ZN16CTaskComplexJumpD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor1[13], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_b_e14,
         "_ZN23CTaskSimplePlayerOnFootD0Ev",
         "_ZN23CTaskSimplePlayerOnFootD1Ev",
         "_ZN23CTaskSimplePlayerOnFootD2Ev") {
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 12; ti < 15; ++ti) { const auto& tc = kDtor1[ti]; runDtor(c, tc, op, rp);
+    runDtor(c, kDtor1[14], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-DT_TEST(tasks, tasks_dtor_w3_c_1,
+DT_TEST(tasks, tasks_dtor_w3_c_e0,
         "_ZN24CTaskComplexPartnerGreetD0Ev",
         "_ZN24CTaskComplexPartnerGreetD1Ev",
-        "_ZN24CTaskComplexPartnerGreetD2Ev",
+        "_ZN24CTaskComplexPartnerGreetD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[0], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e1,
         "_ZN24CTaskComplexPartnerShoveD0Ev",
         "_ZN24CTaskComplexPartnerShoveD1Ev",
-        "_ZN24CTaskComplexPartnerShoveD2Ev",
+        "_ZN24CTaskComplexPartnerShoveD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[1], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e2,
         "_ZN23CTaskComplexPartnerDealD0Ev",
         "_ZN23CTaskComplexPartnerDealD1Ev",
-        "_ZN23CTaskComplexPartnerDealD2Ev",
+        "_ZN23CTaskComplexPartnerDealD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[2], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e3,
         "_ZN23CTaskInteriorShopKeeperD0Ev",
         "_ZN23CTaskInteriorShopKeeperD1Ev",
-        "_ZN23CTaskInteriorShopKeeperD2Ev",
+        "_ZN23CTaskInteriorShopKeeperD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[3], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e4,
         "_ZN20CTaskInteriorUseInfoD0Ev",
         "_ZN20CTaskInteriorUseInfoD1Ev",
-        "_ZN20CTaskInteriorUseInfoD2Ev",
+        "_ZN20CTaskInteriorUseInfoD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[4], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e5,
         "_ZN18CTaskSimpleGiveCPRD0Ev",
         "_ZN18CTaskSimpleGiveCPRD1Ev",
         "_ZN18CTaskSimpleGiveCPRD2Ev") {
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 0; ti < 6; ++ti) { const auto& tc = kDtor2[ti]; runDtor(c, tc, op, rp);
+    runDtor(c, kDtor2[5], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_dtor_w3_c_2,
+DT_TEST(tasks, tasks_dtor_w3_c_e6,
         "_ZN14CTaskSimpleDieD0Ev",
         "_ZN14CTaskSimpleDieD1Ev",
-        "_ZN14CTaskSimpleDieD2Ev",
-        "_ZN16CTaskSimpleGetUpD0Ev",
+        "_ZN14CTaskSimpleDieD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[6], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e7,
+        "_ZN16CTaskSimpleGetUpD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[7], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e8,
         "_ZN15CTaskSimpleLandD0Ev",
         "_ZN15CTaskSimpleLandD1Ev",
-        "_ZN15CTaskSimpleLandD2Ev",
+        "_ZN15CTaskSimpleLandD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[8], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e9,
         "_ZN15CTaskSimpleFallD0Ev",
         "_ZN15CTaskSimpleFallD1Ev",
-        "_ZN15CTaskSimpleFallD2Ev",
-        "_ZN20CTaskSimpleShakeFistD0Ev",
+        "_ZN15CTaskSimpleFallD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[9], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e10,
+        "_ZN20CTaskSimpleShakeFistD0Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[10], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e11,
         "_ZN22CTaskComplexBeInCoupleD0Ev",
         "_ZN22CTaskComplexBeInCoupleD1Ev",
         "_ZN22CTaskComplexBeInCoupleD2Ev") {
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 6; ti < 12; ++ti) { const auto& tc = kDtor2[ti]; runDtor(c, tc, op, rp);
+    runDtor(c, kDtor2[11], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-
-DT_TEST(tasks, tasks_dtor_w3_c_3,
+DT_TEST(tasks, tasks_dtor_w3_c_e12,
         "_ZN27CTaskComplexGotoDoorAndOpenD0Ev",
         "_ZN27CTaskComplexGotoDoorAndOpenD1Ev",
-        "_ZN27CTaskComplexGotoDoorAndOpenD2Ev",
+        "_ZN27CTaskComplexGotoDoorAndOpenD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[12], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e13,
         "_ZN22CTaskComplexPassObjectD0Ev",
         "_ZN22CTaskComplexPassObjectD1Ev",
-        "_ZN22CTaskComplexPassObjectD2Ev",
+        "_ZN22CTaskComplexPassObjectD2Ev") {
+    FakePool op, rp;
+    if (!installTaskPools(c, op, rp)) return;
+    runDtor(c, kDtor2[13], op, rp);
+    op.restore();
+    rp.restore();
+}
+DT_TEST(tasks, tasks_dtor_w3_c_e14,
         "_ZN22CTaskComplexWaitForPedD0Ev",
         "_ZN22CTaskComplexWaitForPedD1Ev",
         "_ZN22CTaskComplexWaitForPedD2Ev") {
     FakePool op, rp;
     if (!installTaskPools(c, op, rp)) return;
-    for (int ti = 12; ti < 15; ++ti) { const auto& tc = kDtor2[ti]; runDtor(c, tc, op, rp);
+    runDtor(c, kDtor2[14], op, rp);
     op.restore();
-    rp.restore(); }
+    rp.restore();
 }
-DT_TEST(tasks, tasks_makeabortable_w3_a_1,
-        "_ZN36CTaskComplexWalkRoundBuildingAttempt13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN21CTaskComplexFleePoint13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN26CTaskComplexSmartFleePoint13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN29CTaskComplexProstituteSolicit13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN22CTaskComplexGangLeader13MakeAbortableEP4CPediPK6CEvent",
+
+DT_TEST(tasks, tasks_makeabortable_w3_a_e0,
+        "_ZN36CTaskComplexWalkRoundBuildingAttempt13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[0]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e1,
+        "_ZN21CTaskComplexFleePoint13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[1]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e2,
+        "_ZN26CTaskComplexSmartFleePoint13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[2]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e3,
+        "_ZN29CTaskComplexProstituteSolicit13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[3]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e4,
+        "_ZN22CTaskComplexGangLeader13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[4]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e5,
         "_ZN38CTaskComplexSitDownThenIdleThenStandUp13MakeAbortableEP4CPediPK6CEvent") {
     TimerSeed timer(c);
-    for (int ti = 0; ti < 6; ++ti) { const auto& tc = kMa0[ti]; runMa(c, tc); }
+    runMa(c, kMa0[5]);
 }
-
-DT_TEST(tasks, tasks_makeabortable_w3_a_2,
-        "_ZN21CTaskSimpleStandStill13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN24CTaskComplexGangFollower13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN21CTaskSimplePickUpBike13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN25CTaskComplexReactToAttack13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN28CTaskSimpleCarWaitToSlowDown13MakeAbortableEP4CPediPK6CEvent",
+DT_TEST(tasks, tasks_makeabortable_w3_a_e6,
+        "_ZN21CTaskSimpleStandStill13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[6]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e7,
+        "_ZN24CTaskComplexGangFollower13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[7]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e8,
+        "_ZN21CTaskSimplePickUpBike13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[8]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e9,
+        "_ZN25CTaskComplexReactToAttack13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[9]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e10,
+        "_ZN28CTaskSimpleCarWaitToSlowDown13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[10]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e11,
         "_ZN22CTaskSimpleEvasiveStep13MakeAbortableEP4CPediPK6CEvent") {
     TimerSeed timer(c);
-    for (int ti = 6; ti < 12; ++ti) { const auto& tc = kMa0[ti]; runMa(c, tc); }
+    runMa(c, kMa0[11]);
 }
-
-DT_TEST(tasks, tasks_makeabortable_w3_a_3,
-        "_ZN36CTaskComplexGoToCarDoorAndStandStill13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN27CTaskComplexFallAndStayDown13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN20CTaskSimpleShakeFist13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN22CTaskInteriorSitAtDesk13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN16CTaskSimpleClimb13MakeAbortableEP4CPediPK6CEvent",
+DT_TEST(tasks, tasks_makeabortable_w3_a_e12,
+        "_ZN36CTaskComplexGoToCarDoorAndStandStill13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[12]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e13,
+        "_ZN27CTaskComplexFallAndStayDown13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[13]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e14,
+        "_ZN20CTaskSimpleShakeFist13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[14]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e15,
+        "_ZN22CTaskInteriorSitAtDesk13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[15]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e16,
+        "_ZN16CTaskSimpleClimb13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[16]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e17,
         "_ZN18CTaskLeanOnVehicle13MakeAbortableEP4CPediPK6CEvent") {
     TimerSeed timer(c);
-    for (int ti = 12; ti < 18; ++ti) { const auto& tc = kMa0[ti]; runMa(c, tc); }
+    runMa(c, kMa0[17]);
 }
-
-DT_TEST(tasks, tasks_makeabortable_w3_a_4,
-        "_ZN15CTaskSimpleLand13MakeAbortableEP4CPediPK6CEvent",
+DT_TEST(tasks, tasks_makeabortable_w3_a_e18,
+        "_ZN15CTaskSimpleLand13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa0[18]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_a_e19,
         "_ZN21CTaskInteriorLieInBed13MakeAbortableEP4CPediPK6CEvent") {
     TimerSeed timer(c);
-    for (int ti = 18; ti < 20; ++ti) { const auto& tc = kMa0[ti]; runMa(c, tc); }
+    runMa(c, kMa0[19]);
 }
-DT_TEST(tasks, tasks_makeabortable_w3_b_1,
-        "_ZN27CTaskSimpleBeKickedOnGround13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN27CTaskSimpleBeHitWhileMoving13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN18CTaskSimpleHitHead13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN24CTaskComplexFallAndGetUp13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN30CTaskComplexKillPedOnFootArmed13MakeAbortableEP4CPediPK6CEvent",
+DT_TEST(tasks, tasks_makeabortable_w3_b_e0,
+        "_ZN27CTaskSimpleBeKickedOnGround13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[0]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e1,
+        "_ZN27CTaskSimpleBeHitWhileMoving13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[1]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e2,
+        "_ZN18CTaskSimpleHitHead13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[2]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e3,
+        "_ZN24CTaskComplexFallAndGetUp13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[3]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e4,
+        "_ZN30CTaskComplexKillPedOnFootArmed13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[4]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e5,
         "_ZN20CTaskComplexSunbathe13MakeAbortableEP4CPediPK6CEvent") {
     TimerSeed timer(c);
-    for (int ti = 0; ti < 6; ++ti) { const auto& tc = kMa1[ti]; runMa(c, tc); }
+    runMa(c, kMa1[5]);
 }
-
-DT_TEST(tasks, tasks_makeabortable_w3_b_2,
-        "_ZN18CTaskSimpleSitDown13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN18CTaskSimpleStandUp13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN16CTaskSimpleBeHit13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN28CTaskComplexUseScriptedBrain13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN16CTaskComplexJump13MakeAbortableEP4CPediPK6CEvent",
+DT_TEST(tasks, tasks_makeabortable_w3_b_e6,
+        "_ZN18CTaskSimpleSitDown13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[6]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e7,
+        "_ZN18CTaskSimpleStandUp13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[7]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e8,
+        "_ZN16CTaskSimpleBeHit13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[8]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e9,
+        "_ZN28CTaskComplexUseScriptedBrain13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[9]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e10,
+        "_ZN16CTaskComplexJump13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[10]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e11,
         "_ZN21CTaskSimpleCarJumpOut13MakeAbortableEP4CPediPK6CEvent") {
     TimerSeed timer(c);
-    for (int ti = 6; ti < 12; ++ti) { const auto& tc = kMa1[ti]; runMa(c, tc); }
+    runMa(c, kMa1[11]);
 }
-
-DT_TEST(tasks, tasks_makeabortable_w3_b_3,
-        "_ZN18CTaskSimpleChoking13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN16CTaskSimpleInAir13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN22CTaskSimpleEvasiveDive13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN18CTaskSimpleGiveCPR13MakeAbortableEP4CPediPK6CEvent",
-        "_ZN26CTaskSimpleThrowProjectile13MakeAbortableEP4CPediPK6CEvent",
+DT_TEST(tasks, tasks_makeabortable_w3_b_e12,
+        "_ZN18CTaskSimpleChoking13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[12]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e13,
+        "_ZN16CTaskSimpleInAir13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[13]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e14,
+        "_ZN22CTaskSimpleEvasiveDive13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[14]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e15,
+        "_ZN18CTaskSimpleGiveCPR13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[15]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e16,
+        "_ZN26CTaskSimpleThrowProjectile13MakeAbortableEP4CPediPK6CEvent") {
+    TimerSeed timer(c);
+    runMa(c, kMa1[16]);
+}
+DT_TEST(tasks, tasks_makeabortable_w3_b_e17,
         "_ZN22CTaskSimpleStealthKill13MakeAbortableEP4CPediPK6CEvent") {
     TimerSeed timer(c);
-    for (int ti = 12; ti < 18; ++ti) { const auto& tc = kMa1[ti]; runMa(c, tc); }
+    runMa(c, kMa1[17]);
 }
+
 DT_TEST(tasks, tasks_serialize_w3_a,
         "_ZN23CTaskSimplePlayerOnFoot9SerializeEv",
         "_ZN29CTaskComplexWaitForDryWeather9SerializeEv",

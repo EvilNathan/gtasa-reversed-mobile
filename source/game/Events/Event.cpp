@@ -106,7 +106,10 @@ bool CEvent::CanBeInterruptedBySameEvent() const { return false; }
 // 0x441438
 float CEvent::GetSoundLevel(const CEntity* entity,
                             const CVector& pos) const {
-    if (entity && GetSourceEntity() == entity)
+    // TERAMATI 0x441438: cmp source,entity; b.ne -> 0.  A non-null
+    // entity that is NOT the source hears nothing; the source
+    // itself (and a null entity) falls through to the distance.
+    if (entity && GetSourceEntity() != entity)
         return 0.0f;
     if (GetLocalSoundLevel() == 0.0f)
         return 0.0f;
@@ -136,7 +139,9 @@ float CEvent::GetSoundLevel(const CEntity* entity,
         const float dz = pos.z - sourcePos.z;
         dist = std::sqrt(dx * dx + dy * dy + dz * dz);
     } else {
-        dist = 0.0f; // A/B r3: no source -> clamp to 1 (41.99=42-0.01)
+        // TERAMATI: no-source constant at 0x7338EC is 1000.0f, so
+        // local 42 gives 42-60-10=-28 (r4 orig), not the clamp.
+        dist = 1000.0f;
     }
     dist = std::fmax(dist, 1.0f); // fmaxnm: NaN dist yields 1.0f
 

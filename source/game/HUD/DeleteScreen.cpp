@@ -24,6 +24,8 @@
 //   screen, unlike LoadScreen's OkScreen).
 #include "DeleteScreen.h"
 
+#include <cstddef> // ::operator delete declaration
+
 // ---- external globals (asm-labelled to original symbols) ----
 extern uint8 audioEngineRaw[] asm("AudioEngine"); // 0xBB65F8
 extern int32 lastDevice asm("lastDevice");        // 0x8BE850
@@ -103,4 +105,20 @@ void DeleteScreen::DeleteScreenSelection::HandleInput(
     PushPending(new YesNoScreen("FES_DEL", "FESZ_QD",
                                 ConfirmDelete, this, nullptr,
                                 true));
+}
+
+// DeleteScreen::~DeleteScreen D0 (0x366810): only the deleting
+// destructor exists in the original; it calls
+// SelectScreen::~SelectScreen (D2, 0x366B5C) directly --
+// bypassing SaveSelectScreen -- then operator delete (TERAMATI,
+// see DeleteScreen.h). No TU emitted it before because the ctor
+// is only raw-built in StartGameScreen, so the vtable/D0 were
+// never instantiated. Explicit entry with the exact symbol.
+extern "C" void DeleteScreenSelectD2(void* self)
+    asm("_ZN12SelectScreenD2Ev");
+extern "C" void DeleteScreenDeletingDtor(void* self)
+    asm("_ZN12DeleteScreenD0Ev");
+extern "C" void DeleteScreenDeletingDtor(void* self) {
+    DeleteScreenSelectD2(self);
+    ::operator delete(self);
 }

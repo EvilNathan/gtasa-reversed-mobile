@@ -399,6 +399,7 @@ void CCam::Init() {
     m_iDoCollisionChecksOnFrameNum = 1;
     m_iDoCollisionCheckEveryNumOfFrames = 9;
     m_fCameraHeightMultiplier = 0.75f;
+    Beta = 0.0f; // device A/B r4: ctor leaves Beta zeroed
     BetaSpeed = 0.0f;
     Distance = 30.0f;
     Rotating = false;

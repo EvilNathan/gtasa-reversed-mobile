@@ -516,7 +516,9 @@ void CPedIntelligence::SetPedDecisionMakerType(int32 type) {
         m_iDecisionMakerType = type;
         if (type == 7) {
             m_iMaxNumFriendsToInform = 15;
-            m_fMaxInformFriendDistance = 15.0f;
+            // TERAMATI 0x5BA350: qword 0x40A00000_0000000F at
+            // +0x170 => friends=15, distance=5.0f (not 15).
+            m_fMaxInformFriendDistance = 5.0f;
         }
     }
 }
@@ -1293,7 +1295,7 @@ void CPedIntelligence::RecordEventForScript(int32 type, int32 priority) {
     if (type == 32)
         return;
     if (type != 0 &&
-        static_cast<int8>(m_iHighestPriorityEventPriority) >= priority)
+        static_cast<int32>(m_iHighestPriorityEventPriority) >= priority) // TERAMATI 0x5BE490: ldrb + signed cmp, no sign-extension
         return;
     m_iHighestPriorityEventType = static_cast<uint8>(type);
     m_iHighestPriorityEventPriority = static_cast<uint8>(priority);

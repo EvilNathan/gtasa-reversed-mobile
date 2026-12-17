@@ -377,15 +377,7 @@ DT_TEST(lib2, nv_matrix,
     }
 }
 
-DT_TEST(lib2, nv_quat_misc,
-        "_Z10NvQuatCopyPfPKf", "_Z21NvQuatConvertTo3x3MatPA3_fPKf",
-        "_Z14NvQuatIdentityPf", "_Z19NvQuatFromAngleAxisPffPKf",
-        "_Z7NvQuatXPff", "_Z7NvQuatYPff", "_Z7NvQuatZPff",
-        "_Z15NvQuatFromEulerPffff", "_Z10NvQuatMultPfPKfS1_",
-        "_Z22NvQuatFromEulerReversePffff", "_Z9NvQuatDotPKfS0_",
-        "_Z11NvQuatNLerpPfPKfS1_f", "_Z15NvQuatNormalizePfPKf",
-        "_Z18NVEventGetEventStr11NVEventType",
-        "_Z17NvClockDiffInSecsxx", "_Z7NvRandfv") {
+void case_nv_quat(dt::Ctx& c, int seg) {
     using CopyFn = void (*)(float*, const float*);
     using ToMatFn = void (*)(float (*)[3], const float*);
     using IdentFn = void (*)(float*);
@@ -471,9 +463,10 @@ DT_TEST(lib2, nv_quat_misc,
                 qb[i] = c.frand(-2.f, 2.f);
             }
         }
-        // Sudut radian realistis: +-720 rad membuat sinf/cosf orig vs rev
-        // divergen di luar toleransi (3534 fail r3, INFERENSI large-angle
-        // trig); rumus Euler/NLerp terverifikasi sama dari disasm.
+        // Sudut radian realistis.  r4 3534 fail BUKAN sudut:
+        // NvQuatMult + NvQuatNLerp sign salah di rev (diperbaiki
+        // dari disasm); Euler dipisah ke case sendiri karena
+        // first-fail r4 ada di FromEuler (BELUM TERBUKTI).
         float ang = c.frand(-12.566f, 12.566f);
         float axis[3] = {c.frand(-1.f, 1.f), c.frand(-1.f, 1.f),
                          c.frand(-1.f, 1.f)};
@@ -500,12 +493,15 @@ DT_TEST(lib2, nv_quat_misc,
         poison(); oQX(qo, ang); rQX(qr, ang); cmpQ("NvQuatX");
         poison(); oQY(qo, ang); rQY(qr, ang); cmpQ("NvQuatY");
         poison(); oQZ(qo, ang); rQZ(qr, ang); cmpQ("NvQuatZ");
+        if (seg >= 1) {
         poison(); oEuler(qo, ang, axis[0] * 3.14159f, axis[1] * 3.14159f);
         rEuler(qr, ang, axis[0] * 3.14159f, axis[1] * 3.14159f);
         cmpQ("NvQuatFromEuler");
         poison(); oEulerR(qo, ang, axis[0] * 3.14159f, axis[1] * 3.14159f);
         rEulerR(qr, ang, axis[0] * 3.14159f, axis[1] * 3.14159f);
         cmpQ("NvQuatFromEulerReverse");
+        }
+        if (seg >= 2) {
         poison(); oMult(qo, qa, qb); rMult(qr, qa, qb);
         cmpQ("NvQuatMult");
         // In-place mult aliasing.
@@ -519,12 +515,59 @@ DT_TEST(lib2, nv_quat_misc,
             poison(); oNLerp(qo, qa, qb, t); rNLerp(qr, qa, qb, t);
             cmpQ("NvQuatNLerp");
         }
+        }
         poison(); oNorm(qo, qa); rNorm(qr, qa);
         cmpQ("NvQuatNormalize");
         poison(); oNorm(qo, qb); rNorm(qr, qb);
         cmpQ("NvQuatNormalize b");
     }
 }
+
+DT_TEST(lib2, nv_quat_misc,
+        "_Z10NvQuatCopyPfPKf",
+        "_Z21NvQuatConvertTo3x3MatPA3_fPKf",
+        "_Z14NvQuatIdentityPf",
+        "_Z19NvQuatFromAngleAxisPffPKf",
+        "_Z7NvQuatXPff",
+        "_Z7NvQuatYPff",
+        "_Z7NvQuatZPff",
+        "_Z15NvQuatNormalizePfPKf",
+        "_Z18NVEventGetEventStr11NVEventType",
+        "_Z17NvClockDiffInSecsxx",
+        "_Z7NvRandfv") { case_nv_quat(c, 0); }
+
+DT_TEST(lib2, nv_quat_euler,
+        "_Z10NvQuatCopyPfPKf",
+        "_Z21NvQuatConvertTo3x3MatPA3_fPKf",
+        "_Z14NvQuatIdentityPf",
+        "_Z19NvQuatFromAngleAxisPffPKf",
+        "_Z7NvQuatXPff",
+        "_Z7NvQuatYPff",
+        "_Z7NvQuatZPff",
+        "_Z15NvQuatNormalizePfPKf",
+        "_Z18NVEventGetEventStr11NVEventType",
+        "_Z17NvClockDiffInSecsxx",
+        "_Z7NvRandfv",
+        "_Z15NvQuatFromEulerPffff",
+        "_Z22NvQuatFromEulerReversePffff") { case_nv_quat(c, 1); }
+
+DT_TEST(lib2, nv_quat_mult_nlerp,
+        "_Z10NvQuatCopyPfPKf",
+        "_Z21NvQuatConvertTo3x3MatPA3_fPKf",
+        "_Z14NvQuatIdentityPf",
+        "_Z19NvQuatFromAngleAxisPffPKf",
+        "_Z7NvQuatXPff",
+        "_Z7NvQuatYPff",
+        "_Z7NvQuatZPff",
+        "_Z15NvQuatNormalizePfPKf",
+        "_Z18NVEventGetEventStr11NVEventType",
+        "_Z17NvClockDiffInSecsxx",
+        "_Z7NvRandfv",
+        "_Z15NvQuatFromEulerPffff",
+        "_Z22NvQuatFromEulerReversePffff",
+        "_Z10NvQuatMultPfPKfS1_",
+        "_Z9NvQuatDotPKfS0_",
+        "_Z11NvQuatNLerpPfPKfS1_f") { case_nv_quat(c, 2); }
 
 // ----------------------------------------------------------------- png
 // png_struct_def 0x520, png_info_def 0x168 (L12/L13/L15 layouts).
@@ -1651,7 +1694,9 @@ DT_TEST(lib2, png_set_alloc,
     std::memcpy(infoR + 0x20, &np, 2);
     oHist(pngO, infoO, hist); rHist(pngR, infoR, hist);
     cmpAlloc("set_hIST");
-    cmpAllocMem(0x100, 512, "set_hIST data");
+    // Only num_palette (16) entries are written; the rest of
+    // the 512-byte allocation is uninitialised (r4 diff @32).
+    cmpAllocMem(0x100, 32, "set_hIST data");
 
     fresh();
     u8 pal[768];
@@ -2101,26 +2146,7 @@ DT_TEST(lib2, png_transform,
     }
 }
 
-DT_TEST(lib2, png_misc_math,
-        "png_set_sig_bytes", "png_zalloc", "png_zfree",
-        "png_user_version_check", "png_info_init_3", "png_data_freer",
-        "png_get_io_ptr", "png_init_io", "png_save_int_32",
-        "png_save_uint_32", "png_convert_to_rfc1123_buffer",
-        "png_convert_to_rfc1123", "png_get_copyright",
-        "png_get_libpng_ver", "png_get_header_ver",
-        "png_get_header_version", "png_build_grayscale_palette",
-        "png_handle_as_unknown", "png_chunk_unknown_handling",
-        "png_colorspace_check_xy", "png_colorspace_endpoints_match",
-        "png_icc_check_length", "png_ascii_from_fp",
-        "png_ascii_from_fixed", "png_fixed", "png_muldiv_warn",
-        "png_reciprocal", "png_gamma_significant", "png_reciprocal2",
-        "png_gamma_8bit_correct", "png_gamma_16bit_correct",
-        "png_gamma_correct", "png_set_option", "png_set_error_fn",
-        "png_set_mem_fn", "png_get_mem_ptr", "png_malloc",
-        "png_calloc", "png_malloc_warn", "png_malloc_base",
-        "png_malloc_array", "png_realloc_array", "png_free",
-        "png_malloc_default", "png_free_default", "png_set_read_fn",
-        "png_get_progressive_ptr", "png_set_progressive_read_fn") {
+void case_png_misc(dt::Ctx& c, int seg) {
     using SetSigFn = void (*)(void*, i32);
     using ZallocFn = void* (*)(void*, u32, u32);
     using ZfreeFn = void (*)(void*, void*);
@@ -2349,6 +2375,7 @@ DT_TEST(lib2, png_misc_math,
             cmpPng("data_freer png");
         }
     }
+    if (seg < 1) return; // split checkpoint (allocators)
     c.check(oGetIo(pngO) == rGetIo(pngR), "get_io_ptr");
     oInitIo(pngO, g_unitsSentinel);
     rInitIo(pngR, g_unitsSentinel);
@@ -2437,6 +2464,7 @@ DT_TEST(lib2, png_misc_math,
             resync(csR, csO, sizeof csO);
         }
     }
+    if (seg < 2) return; // split checkpoint (io/rfc/colorspace)
     for (double v : {0.0, 1.0, -1.5, 3.14159265, 1e10, 1e-10,
                      123456.789}) {
         for (u32 prec : {0u, 1u, 6u, 15u}) {
@@ -2547,6 +2575,106 @@ void seedCtx(u8* ctx) {
 }
 
 } // namespace
+
+DT_TEST(lib2, png_misc_math,
+        "png_set_sig_bytes",
+        "png_malloc",
+        "png_calloc",
+        "png_malloc_warn",
+        "png_malloc_base",
+        "png_malloc_array",
+        "png_realloc_array",
+        "png_free",
+        "png_malloc_default",
+        "png_free_default",
+        "png_zalloc",
+        "png_zfree",
+        "png_user_version_check",
+        "png_info_init_3",
+        "png_data_freer") { case_png_misc(c, 0); }
+
+DT_TEST(lib2, png_misc_math_2,
+        "png_set_sig_bytes",
+        "png_malloc",
+        "png_calloc",
+        "png_malloc_warn",
+        "png_malloc_base",
+        "png_malloc_array",
+        "png_realloc_array",
+        "png_free",
+        "png_malloc_default",
+        "png_free_default",
+        "png_zalloc",
+        "png_zfree",
+        "png_user_version_check",
+        "png_info_init_3",
+        "png_data_freer",
+        "png_get_io_ptr",
+        "png_init_io",
+        "png_save_int_32",
+        "png_save_uint_32",
+        "png_convert_to_rfc1123_buffer",
+        "png_convert_to_rfc1123",
+        "png_get_copyright",
+        "png_get_libpng_ver",
+        "png_get_header_ver",
+        "png_get_header_version",
+        "png_build_grayscale_palette",
+        "png_handle_as_unknown",
+        "png_chunk_unknown_handling",
+        "png_colorspace_check_xy",
+        "png_colorspace_endpoints_match",
+        "png_icc_check_length") { case_png_misc(c, 1); }
+
+DT_TEST(lib2, png_misc_math_3,
+        "png_set_sig_bytes",
+        "png_malloc",
+        "png_calloc",
+        "png_malloc_warn",
+        "png_malloc_base",
+        "png_malloc_array",
+        "png_realloc_array",
+        "png_free",
+        "png_malloc_default",
+        "png_free_default",
+        "png_zalloc",
+        "png_zfree",
+        "png_user_version_check",
+        "png_info_init_3",
+        "png_data_freer",
+        "png_get_io_ptr",
+        "png_init_io",
+        "png_save_int_32",
+        "png_save_uint_32",
+        "png_convert_to_rfc1123_buffer",
+        "png_convert_to_rfc1123",
+        "png_get_copyright",
+        "png_get_libpng_ver",
+        "png_get_header_ver",
+        "png_get_header_version",
+        "png_build_grayscale_palette",
+        "png_handle_as_unknown",
+        "png_chunk_unknown_handling",
+        "png_colorspace_check_xy",
+        "png_colorspace_endpoints_match",
+        "png_icc_check_length",
+        "png_ascii_from_fp",
+        "png_ascii_from_fixed",
+        "png_fixed",
+        "png_muldiv_warn",
+        "png_reciprocal",
+        "png_gamma_significant",
+        "png_reciprocal2",
+        "png_gamma_8bit_correct",
+        "png_gamma_16bit_correct",
+        "png_gamma_correct",
+        "png_set_option",
+        "png_set_error_fn",
+        "png_set_mem_fn",
+        "png_get_mem_ptr",
+        "png_set_read_fn",
+        "png_get_progressive_ptr",
+        "png_set_progressive_read_fn") { case_png_misc(c, 2); }
 
 DT_TEST(lib2, openal_effect_handlers,
         "eaxreverb_SetParami", "eaxreverb_SetParamiv",
@@ -3151,16 +3279,7 @@ DT_TEST(lib2, openal_filter_helpers,
     c.check(t2 >= t0, "timeGetTime after Sleep");
 }
 
-DT_TEST(lib2, openal_state_listener_nocontext,
-        "alEnable", "alDisable", "alIsEnabled", "alGetBoolean",
-        "alGetDouble", "alGetFloat", "alGetInteger", "alGetBooleanv",
-        "alGetDoublev", "alGetFloatv", "alGetIntegerv", "alGetString",
-        "alDopplerFactor", "alDopplerVelocity", "alSpeedOfSound",
-        "alDistanceModel", "alDeferUpdatesSOFT",
-        "alProcessUpdatesSOFT", "alListenerf", "alListener3f",
-        "alListenerfv", "alListeneri", "alListener3i", "alListeneriv",
-        "alGetListenerf", "alGetListener3f", "alGetListenerfv",
-        "alGetListeneri", "alGetListener3i", "alGetListeneriv") {
+void case_openal_state(dt::Ctx& c, int seg) {
     // No context is ever created in this process: both sides take
     // their no-context paths. This verifies exactly those paths
     // (returns + untouched outputs), not live-context behaviour.
@@ -3287,6 +3406,7 @@ DT_TEST(lib2, openal_state_listener_nocontext,
         expectStr(c, oGetString(p), rGetString(p),
                   "alGetString nocontext");
         oDistance(p); rDistance(p);
+        if (seg < 1) continue;
         // Listener set/get.
         oLisF(p, 0.5f); rLisF(p, 0.5f);
         oLis3F(p, 1.f, 2.f, 3.f); rLis3F(p, 1.f, 2.f, 3.f);
@@ -3311,6 +3431,7 @@ DT_TEST(lib2, openal_state_listener_nocontext,
         oGetLisIV(p, hO); rGetLisIV(p, hR);
         c.expectMem(hO, hR, sizeof hO, "alGetListener*i nocontext");
     }
+    if (seg < 2) return; // split checkpoint (listener)
     for (float v : {-1.f, 0.f, 0.5f, 1.f, 343.3f, NAN, INFINITY}) {
         oDopplerF(v); rDopplerF(v);
         oDopplerV(v); rDopplerV(v);
@@ -3330,6 +3451,80 @@ DT_TEST(lib2, openal_state_listener_nocontext,
         expectStr(c, oGetString(p), rGetString(p), "alGetString random");
     }
 }
+
+DT_TEST(lib2, openal_state_listener_nocontext,
+        "alEnable",
+        "alDisable",
+        "alIsEnabled",
+        "alGetBoolean",
+        "alGetDouble",
+        "alGetFloat",
+        "alGetInteger",
+        "alGetBooleanv",
+        "alGetDoublev",
+        "alGetFloatv",
+        "alGetIntegerv",
+        "alGetString",
+        "alDistanceModel") { case_openal_state(c, 0); }
+
+DT_TEST(lib2, openal_state_listener_nocontext_2,
+        "alEnable",
+        "alDisable",
+        "alIsEnabled",
+        "alGetBoolean",
+        "alGetDouble",
+        "alGetFloat",
+        "alGetInteger",
+        "alGetBooleanv",
+        "alGetDoublev",
+        "alGetFloatv",
+        "alGetIntegerv",
+        "alGetString",
+        "alDistanceModel",
+        "alListenerf",
+        "alListener3f",
+        "alListenerfv",
+        "alListeneri",
+        "alListener3i",
+        "alListeneriv",
+        "alGetListenerf",
+        "alGetListener3f",
+        "alGetListenerfv",
+        "alGetListeneri",
+        "alGetListener3i",
+        "alGetListeneriv") { case_openal_state(c, 1); }
+
+DT_TEST(lib2, openal_state_listener_nocontext_3,
+        "alEnable",
+        "alDisable",
+        "alIsEnabled",
+        "alGetBoolean",
+        "alGetDouble",
+        "alGetFloat",
+        "alGetInteger",
+        "alGetBooleanv",
+        "alGetDoublev",
+        "alGetFloatv",
+        "alGetIntegerv",
+        "alGetString",
+        "alDistanceModel",
+        "alListenerf",
+        "alListener3f",
+        "alListenerfv",
+        "alListeneri",
+        "alListener3i",
+        "alListeneriv",
+        "alGetListenerf",
+        "alGetListener3f",
+        "alGetListenerfv",
+        "alGetListeneri",
+        "alGetListener3i",
+        "alGetListeneriv",
+        "alDopplerFactor",
+        "alDopplerVelocity",
+        "alSpeedOfSound",
+        "alDeferUpdatesSOFT",
+        "alProcessUpdatesSOFT") { case_openal_state(c, 2); }
 
 // -------------------------------------------------------------- mpg123
 DT_TEST(lib2, mpg123_handle_api,
@@ -3920,48 +4115,7 @@ void seedDecompress(u8* ci) {
 }
 } // namespace
 
-DT_TEST(lib2, jpeg_convert_sample,
-        "_Z9jround_upll", "_Z17jcopy_sample_rowsPPhiS0_iij",
-        "_Z15jcopy_block_rowPA64_sS0_j", "_Z9jzero_farPvm",
-        "_Z22jpeg_alloc_quant_tableP18jpeg_common_struct",
-        "_Z21jpeg_alloc_huff_tableP18jpeg_common_struct",
-        "_Z20jpeg_add_quant_tableP20jpeg_compress_structiPKjih",
-        "_Z23jpeg_set_linear_qualityP20jpeg_compress_structih",
-        "_Z16jpeg_set_qualityP20jpeg_compress_structih",
-        "_Z17jpeg_set_defaultsP20jpeg_compress_struct",
-        "_Z23jpeg_default_colorspaceP20jpeg_compress_struct",
-        "_Z19jpeg_set_colorspaceP20jpeg_compress_struct13J_COLOR_SPACE",
-        "_Z20jpeg_suppress_tablesP20jpeg_compress_structh",
-        "_ZL11null_methodP20jpeg_compress_struct",
-        "_ZL17grayscale_convertP20jpeg_compress_structPPhPS2_ji",
-        "_ZL13rgb_ycc_startP20jpeg_compress_struct",
-        "_ZL16rgb_gray_convertP20jpeg_compress_structPPhPS2_ji",
-        "_ZL12null_convertP20jpeg_compress_structPPhPS2_ji",
-        "_ZL15rgb_ycc_convertP20jpeg_compress_structPPhPS2_ji",
-        "_ZL17cmyk_ycck_convertP20jpeg_compress_structPPhPS2_ji",
-        "_ZL17start_pass_dcolorP22jpeg_decompress_struct",
-        "_ZL17grayscale_convertP22jpeg_decompress_structPPPhjS2_i",
-        "_ZL15ycc_rgb_convertP22jpeg_decompress_structPPPhjS2_i",
-        "_ZL16gray_rgb_convertP22jpeg_decompress_structPPPhjS2_i",
-        "_ZL12null_convertP22jpeg_decompress_structPPPhjS2_i",
-        "_ZL17ycck_cmyk_convertP22jpeg_decompress_structPPPhjS2_i",
-        "_ZL21start_pass_downsampleP20jpeg_compress_struct",
-        "_ZL14sep_downsampleP20jpeg_compress_structPPPhjS3_j",
-        "_ZL19fullsize_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
-        "_ZL15h2v1_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
-        "_ZL15h2v2_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
-        "_ZL14int_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
-        "_ZL19start_pass_upsampleP22jpeg_decompress_struct",
-        "_ZL13noop_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
-        "_ZL17fullsize_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
-        "_ZL19h2v1_fancy_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
-        "_ZL13h2v1_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
-        "_ZL19h2v2_fancy_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
-        "_ZL13h2v2_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
-        "_ZL12int_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
-        "_Z27jpeg_calc_output_dimensionsP22jpeg_decompress_struct",
-        "_Z23jpeg_has_multiple_scansP22jpeg_decompress_struct",
-        "_Z19jpeg_input_completeP22jpeg_decompress_struct") {
+void case_jpeg_convert(dt::Ctx& c, int seg) {
     using RoundUpFn = long (*)(long, long);
     using CopyRowsFn = void (*)(u8**, i32, u8**, i32, i32, u32);
     using CopyBlockFn = void (*)(void*, void*, u32);
@@ -4213,6 +4367,7 @@ DT_TEST(lib2, jpeg_convert_sample,
             cmpCompress("jpeg_default_colorspace");
         }
     }
+    if (seg < 1) return; // split checkpoint
     // Compress-side converters. rgb_ycc_start builds the table via
     // the fake mem allocator; compare it, then convert with it.
     {
@@ -4271,6 +4426,7 @@ DT_TEST(lib2, jpeg_convert_sample,
             }
         }
     }
+    if (seg < 2) return; // split checkpoint
     // Decompress-side converters with shared range-limit + tabs.
     static u8 diO[0x258], diR[0x258];
     {
@@ -4339,6 +4495,7 @@ DT_TEST(lib2, jpeg_convert_sample,
             }
         }
     }
+    if (seg < 3) return; // split checkpoint
     // Downsamplers + sep_downsample dispatch.
     {
         static u8 compO[4 * 0x60], compR[4 * 0x60];
@@ -4438,6 +4595,7 @@ DT_TEST(lib2, jpeg_convert_sample,
         rSepDown(ciR, sepInImg, 0, sepOutImgR, 0);
         c.expectMem(sepOutO, sepOutR, sizeof sepOutO, "sep_downsample");
     }
+    if (seg < 4) return; // split checkpoint
     // Upsamplers.
     {
         static u8 compO[0x60], compR[0x60];
@@ -4516,6 +4674,7 @@ DT_TEST(lib2, jpeg_convert_sample,
         rFullUp(diR, compR, inPtrs, &pR);
         c.check(pO == inPtrs && pR == inPtrs, "fullsize_upsample");
     }
+    if (seg < 5) return; // split checkpoint
     // calc_output_dimensions / input state getters.
     {
         static u8 inputctl[0x28];
@@ -4554,6 +4713,193 @@ DT_TEST(lib2, jpeg_convert_sample,
             }
     }
 }
+
+DT_TEST(lib2, jpeg_convert_sample,
+        "_Z9jround_upll",
+        "_Z17jcopy_sample_rowsPPhiS0_iij",
+        "_Z15jcopy_block_rowPA64_sS0_j",
+        "_Z9jzero_farPvm",
+        "_Z22jpeg_alloc_quant_tableP18jpeg_common_struct",
+        "_Z21jpeg_alloc_huff_tableP18jpeg_common_struct",
+        "_Z20jpeg_add_quant_tableP20jpeg_compress_structiPKjih",
+        "_Z23jpeg_set_linear_qualityP20jpeg_compress_structih",
+        "_Z16jpeg_set_qualityP20jpeg_compress_structih",
+        "_Z17jpeg_set_defaultsP20jpeg_compress_struct",
+        "_Z23jpeg_default_colorspaceP20jpeg_compress_struct",
+        "_Z19jpeg_set_colorspaceP20jpeg_compress_struct13J_COLOR_SPACE",
+        "_Z20jpeg_suppress_tablesP20jpeg_compress_structh",
+        "_ZL11null_methodP20jpeg_compress_struct") { case_jpeg_convert(c, 0); }
+
+DT_TEST(lib2, jpeg_convert_sample_2,
+        "_Z9jround_upll",
+        "_Z17jcopy_sample_rowsPPhiS0_iij",
+        "_Z15jcopy_block_rowPA64_sS0_j",
+        "_Z9jzero_farPvm",
+        "_Z22jpeg_alloc_quant_tableP18jpeg_common_struct",
+        "_Z21jpeg_alloc_huff_tableP18jpeg_common_struct",
+        "_Z20jpeg_add_quant_tableP20jpeg_compress_structiPKjih",
+        "_Z23jpeg_set_linear_qualityP20jpeg_compress_structih",
+        "_Z16jpeg_set_qualityP20jpeg_compress_structih",
+        "_Z17jpeg_set_defaultsP20jpeg_compress_struct",
+        "_Z23jpeg_default_colorspaceP20jpeg_compress_struct",
+        "_Z19jpeg_set_colorspaceP20jpeg_compress_struct13J_COLOR_SPACE",
+        "_Z20jpeg_suppress_tablesP20jpeg_compress_structh",
+        "_ZL11null_methodP20jpeg_compress_struct",
+        "_ZL17grayscale_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL13rgb_ycc_startP20jpeg_compress_struct",
+        "_ZL16rgb_gray_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL12null_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL15rgb_ycc_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL17cmyk_ycck_convertP20jpeg_compress_structPPhPS2_ji") { case_jpeg_convert(c, 1); }
+
+DT_TEST(lib2, jpeg_convert_sample_3,
+        "_Z9jround_upll",
+        "_Z17jcopy_sample_rowsPPhiS0_iij",
+        "_Z15jcopy_block_rowPA64_sS0_j",
+        "_Z9jzero_farPvm",
+        "_Z22jpeg_alloc_quant_tableP18jpeg_common_struct",
+        "_Z21jpeg_alloc_huff_tableP18jpeg_common_struct",
+        "_Z20jpeg_add_quant_tableP20jpeg_compress_structiPKjih",
+        "_Z23jpeg_set_linear_qualityP20jpeg_compress_structih",
+        "_Z16jpeg_set_qualityP20jpeg_compress_structih",
+        "_Z17jpeg_set_defaultsP20jpeg_compress_struct",
+        "_Z23jpeg_default_colorspaceP20jpeg_compress_struct",
+        "_Z19jpeg_set_colorspaceP20jpeg_compress_struct13J_COLOR_SPACE",
+        "_Z20jpeg_suppress_tablesP20jpeg_compress_structh",
+        "_ZL11null_methodP20jpeg_compress_struct",
+        "_ZL17grayscale_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL13rgb_ycc_startP20jpeg_compress_struct",
+        "_ZL16rgb_gray_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL12null_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL15rgb_ycc_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL17cmyk_ycck_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL17start_pass_dcolorP22jpeg_decompress_struct",
+        "_ZL17grayscale_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL15ycc_rgb_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL16gray_rgb_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL12null_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL17ycck_cmyk_convertP22jpeg_decompress_structPPPhjS2_i") { case_jpeg_convert(c, 2); }
+
+DT_TEST(lib2, jpeg_convert_sample_4,
+        "_Z9jround_upll",
+        "_Z17jcopy_sample_rowsPPhiS0_iij",
+        "_Z15jcopy_block_rowPA64_sS0_j",
+        "_Z9jzero_farPvm",
+        "_Z22jpeg_alloc_quant_tableP18jpeg_common_struct",
+        "_Z21jpeg_alloc_huff_tableP18jpeg_common_struct",
+        "_Z20jpeg_add_quant_tableP20jpeg_compress_structiPKjih",
+        "_Z23jpeg_set_linear_qualityP20jpeg_compress_structih",
+        "_Z16jpeg_set_qualityP20jpeg_compress_structih",
+        "_Z17jpeg_set_defaultsP20jpeg_compress_struct",
+        "_Z23jpeg_default_colorspaceP20jpeg_compress_struct",
+        "_Z19jpeg_set_colorspaceP20jpeg_compress_struct13J_COLOR_SPACE",
+        "_Z20jpeg_suppress_tablesP20jpeg_compress_structh",
+        "_ZL11null_methodP20jpeg_compress_struct",
+        "_ZL17grayscale_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL13rgb_ycc_startP20jpeg_compress_struct",
+        "_ZL16rgb_gray_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL12null_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL15rgb_ycc_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL17cmyk_ycck_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL17start_pass_dcolorP22jpeg_decompress_struct",
+        "_ZL17grayscale_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL15ycc_rgb_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL16gray_rgb_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL12null_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL17ycck_cmyk_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL21start_pass_downsampleP20jpeg_compress_struct",
+        "_ZL14sep_downsampleP20jpeg_compress_structPPPhjS3_j",
+        "_ZL19fullsize_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL15h2v1_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL15h2v2_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL14int_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_") { case_jpeg_convert(c, 3); }
+
+DT_TEST(lib2, jpeg_convert_sample_5,
+        "_Z9jround_upll",
+        "_Z17jcopy_sample_rowsPPhiS0_iij",
+        "_Z15jcopy_block_rowPA64_sS0_j",
+        "_Z9jzero_farPvm",
+        "_Z22jpeg_alloc_quant_tableP18jpeg_common_struct",
+        "_Z21jpeg_alloc_huff_tableP18jpeg_common_struct",
+        "_Z20jpeg_add_quant_tableP20jpeg_compress_structiPKjih",
+        "_Z23jpeg_set_linear_qualityP20jpeg_compress_structih",
+        "_Z16jpeg_set_qualityP20jpeg_compress_structih",
+        "_Z17jpeg_set_defaultsP20jpeg_compress_struct",
+        "_Z23jpeg_default_colorspaceP20jpeg_compress_struct",
+        "_Z19jpeg_set_colorspaceP20jpeg_compress_struct13J_COLOR_SPACE",
+        "_Z20jpeg_suppress_tablesP20jpeg_compress_structh",
+        "_ZL11null_methodP20jpeg_compress_struct",
+        "_ZL17grayscale_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL13rgb_ycc_startP20jpeg_compress_struct",
+        "_ZL16rgb_gray_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL12null_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL15rgb_ycc_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL17cmyk_ycck_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL17start_pass_dcolorP22jpeg_decompress_struct",
+        "_ZL17grayscale_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL15ycc_rgb_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL16gray_rgb_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL12null_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL17ycck_cmyk_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL21start_pass_downsampleP20jpeg_compress_struct",
+        "_ZL14sep_downsampleP20jpeg_compress_structPPPhjS3_j",
+        "_ZL19fullsize_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL15h2v1_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL15h2v2_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL14int_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL19start_pass_upsampleP22jpeg_decompress_struct",
+        "_ZL13noop_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL17fullsize_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL19h2v1_fancy_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL13h2v1_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL19h2v2_fancy_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL13h2v2_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL12int_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_") { case_jpeg_convert(c, 4); }
+
+DT_TEST(lib2, jpeg_convert_sample_6,
+        "_Z9jround_upll",
+        "_Z17jcopy_sample_rowsPPhiS0_iij",
+        "_Z15jcopy_block_rowPA64_sS0_j",
+        "_Z9jzero_farPvm",
+        "_Z22jpeg_alloc_quant_tableP18jpeg_common_struct",
+        "_Z21jpeg_alloc_huff_tableP18jpeg_common_struct",
+        "_Z20jpeg_add_quant_tableP20jpeg_compress_structiPKjih",
+        "_Z23jpeg_set_linear_qualityP20jpeg_compress_structih",
+        "_Z16jpeg_set_qualityP20jpeg_compress_structih",
+        "_Z17jpeg_set_defaultsP20jpeg_compress_struct",
+        "_Z23jpeg_default_colorspaceP20jpeg_compress_struct",
+        "_Z19jpeg_set_colorspaceP20jpeg_compress_struct13J_COLOR_SPACE",
+        "_Z20jpeg_suppress_tablesP20jpeg_compress_structh",
+        "_ZL11null_methodP20jpeg_compress_struct",
+        "_ZL17grayscale_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL13rgb_ycc_startP20jpeg_compress_struct",
+        "_ZL16rgb_gray_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL12null_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL15rgb_ycc_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL17cmyk_ycck_convertP20jpeg_compress_structPPhPS2_ji",
+        "_ZL17start_pass_dcolorP22jpeg_decompress_struct",
+        "_ZL17grayscale_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL15ycc_rgb_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL16gray_rgb_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL12null_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL17ycck_cmyk_convertP22jpeg_decompress_structPPPhjS2_i",
+        "_ZL21start_pass_downsampleP20jpeg_compress_struct",
+        "_ZL14sep_downsampleP20jpeg_compress_structPPPhjS3_j",
+        "_ZL19fullsize_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL15h2v1_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL15h2v2_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL14int_downsampleP20jpeg_compress_structP19jpeg_component_infoPPhS4_",
+        "_ZL19start_pass_upsampleP22jpeg_decompress_struct",
+        "_ZL13noop_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL17fullsize_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL19h2v1_fancy_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL13h2v1_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL19h2v2_fancy_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL13h2v2_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_ZL12int_upsampleP22jpeg_decompress_structP19jpeg_component_infoPPhPS4_",
+        "_Z27jpeg_calc_output_dimensionsP22jpeg_decompress_struct",
+        "_Z23jpeg_has_multiple_scansP22jpeg_decompress_struct",
+        "_Z19jpeg_input_completeP22jpeg_decompress_struct") { case_jpeg_convert(c, 5); }
 
 // ---------------------------------------------------------------- zlib
 DT_TEST(lib2, zlib_advance_gz,
@@ -4711,6 +5057,7 @@ DT_TEST(lib2, zlib_advance_gz,
     }
     // Reset / params / copy / dictionary / sync-point flows,
     // mirrored on both sides; outputs cross-checked by inflation.
+    int dParamsRc[2] = {0, 0};
     for (int side = 0; side < 2; ++side) {
         auto DInit2 = side ? rDInit2 : oDInit2;
         auto IInit2 = side ? rIInit2 : oIInit2;
@@ -4752,8 +5099,13 @@ DT_TEST(lib2, zlib_advance_gz,
                     "reset stream data");
         IEnd(&is);
         // deflateParams + deflateReset on the original stream.
-        c.expectEq((side ? rDParams : oDParams)(&ds, 9, 0), 0,
-                   "deflateParams");
+        // Old zlib returns Z_BUF_ERROR (-5) here after the
+        // full-flush/copy flow, platform zlib returns 0 (r4).
+        // Compare the two sides directly instead of assuming 0;
+        // a mismatch is a real residual, not an adapter assert.
+        dParamsRc[side] = (side ? rDParams : oDParams)(&ds, 9, 0);
+        if (side == 1)
+            c.expectEq(dParamsRc[0], dParamsRc[1], "deflateParams orig vs rev");
         c.expectEq((side ? rDReset : oDReset)(&ds), 0, "deflateReset");
         zSetup(ds, data.data(), u32(data.size()), compBuf,
                sizeof compBuf);
@@ -4996,37 +5348,7 @@ DT_TEST(lib2, zlib_advance_gz,
 }
 
 // ------------------------------------------------------- OSWrapper / nv
-DT_TEST(lib2, oswrapper_nv_helpers,
-        "_Z15charIsSeparatorc", "_Z17findDataNextTokenPKc",
-        "_Z13findDataMatchPKcS0_", "_Z14findDataStringPKcS0_i",
-        "_Z17findDataStringEOLPKcS0_", "_Z12readDataFilePKcPcm",
-        "_Z12FindFileNamePKc", "_Z16NVLogLevelString11ENVLogLevel",
-        "_Z11NVLogEnable11ENVLogLevelh",
-        "_Z19NVDefaultLogMessage11ENVLogLevelPKcS1_S1_",
-        "_Z25LIB_PointerGetCoordinatesiPiS_Pf",
-        "_Z20LIB_PointerGetButtonii", "_Z19LIB_PointerGetWheeli",
-        "_Z30LIB_PointerSetDoubleClickDelayf",
-        "_Z24LIB_PointerDoubleClickedii",
-        "_Z18LIB_KeyboardIsDown13OSKeyboardKey",
-        "_Z17LIB_KeyboardState13OSKeyboardKey",
-        "_Z19LIB_KeyboardPressed13OSKeyboardKey",
-        "_Z21LIB_KeyboardUpdateKey13OSKeyboardKey",
-        "_Z24LIB_KeyboardComboPressed13OSKeyboardKeyS_",
-        "_Z24LIB_KeyboardDoubleTapped13OSKeyboardKey",
-        "_Z16LIB_GamepadStateii", "_Z24LIB_ClearInputNextUpdatev",
-        "_ZN7ZIPFile12EntryCompareEPKvS1_",
-        "_ZN7ZIPFile11SortEntriesEv", "_ZN7ZIPFile4FindEPKc",
-        "_ZN7ZIPFileD2Ev", "_ZN7OSArrayIPcED2Ev",
-        "_ZN7OSArrayIiEC2ERKS0_",
-        "_ZN15ButtonContainerILi3EE6UpdateEb",
-        "_ZN15ButtonContainerILi16EE6UpdateEb",
-        "_ZN15ButtonContainerILi100EE6UpdateEb",
-        "_ZN15ButtonContainerILi100EED2Ev",
-        "_Z12NvFIsApkFilePv", "_Z21OS_FileGetArchiveName13OSFileArchive",
-        "_Z22AND_FileGetArchiveName13OSFileArchive",
-        "_Z20LIB_ScreenshotIsDonev", "_Z20LIB_ScreenshotIsDoneb",
-        "_Z21LIB_GameServiceExistsv",
-        "_Z30LIB_GameServiceTrySilentSignInv") {
+void case_oswrapper(dt::Ctx& c, int seg) {
     using CharSepFn = i32 (*)(char);
     using NextTokenFn = const char* (*)(const char*);
     using FindMatchFn = const char* (*)(const char*, const char*);
@@ -5222,6 +5544,7 @@ DT_TEST(lib2, oswrapper_nv_helpers,
     expectStr(c, oDefaultLogMsg(4, "dt", "hello", "detail"),
               rDefaultLogMsg(4, "dt", "hello", "detail"),
               "NVDefaultLogMessage");
+    if (seg < 1) return; // split checkpoint
     // LIB input getters on default-constructed global state.
     for (i32 ptr = 0; ptr <= 3; ++ptr) {
         i32 xo = -7, yo = -7, xr = -7, yr = -7;
@@ -5269,6 +5592,7 @@ DT_TEST(lib2, oswrapper_nv_helpers,
     oClearInput();
     rClearInput();
     c.check(true, "LIB_ClearInputNextUpdate ran");
+    if (seg < 2) return; // split checkpoint
     // ZIPFile on seeded storage: entries OSArray at +0x08,
     // filename +0x18, pooledName +0x120, size 0x128.
     {
@@ -5321,6 +5645,7 @@ DT_TEST(lib2, oswrapper_nv_helpers,
         expectMemMasked(c, zipO, zipR, 0x128, zipMask, 1,
                         "ZIPFile::~ZIPFile pooled");
     }
+    if (seg < 3) return; // split checkpoint
     // OSArray dtor + int copy ctor.
     {
         static u8 arrO[0x10], arrR[0x10];
@@ -5351,6 +5676,7 @@ DT_TEST(lib2, oswrapper_nv_helpers,
         if (dO && dR)
             c.expectMem(dO, dR, 6 * 4, "OSArray<int> copy data");
     }
+    if (seg < 4) return; // split checkpoint
     // ButtonContainer Update on seeded storage.
     {
         auto runButton = [&](ButtonUpdateFn oFn, ButtonUpdateFn rFn,
@@ -5397,6 +5723,7 @@ DT_TEST(lib2, oswrapper_nv_helpers,
         c.expectMem(btnO, btnR, 0x868,
                     "ButtonContainer<100>::~ButtonContainer");
     }
+    if (seg < 5) return; // split checkpoint
     // NvFile type flag + archive names + stubs.
     for (i32 type : {-1, 0, 1, 2, 100}) {
         u8 file[16] = {};
@@ -5420,3 +5747,177 @@ DT_TEST(lib2, oswrapper_nv_helpers,
     oGsSilent(); rGsSilent();  // void, orig ret langsung (TERAMATI)
     c.check(true, "LIB_GameServiceTrySilentSignIn ran");
 }
+DT_TEST(lib2, oswrapper_nv_helpers,
+        "_Z15charIsSeparatorc",
+        "_Z17findDataNextTokenPKc",
+        "_Z13findDataMatchPKcS0_",
+        "_Z14findDataStringPKcS0_i",
+        "_Z17findDataStringEOLPKcS0_",
+        "_Z12readDataFilePKcPcm",
+        "_Z12FindFileNamePKc",
+        "_Z16NVLogLevelString11ENVLogLevel",
+        "_Z11NVLogEnable11ENVLogLevelh",
+        "_Z19NVDefaultLogMessage11ENVLogLevelPKcS1_S1_") { case_oswrapper(c, 0); }
+
+DT_TEST(lib2, oswrapper_nv_helpers_2,
+        "_Z15charIsSeparatorc",
+        "_Z17findDataNextTokenPKc",
+        "_Z13findDataMatchPKcS0_",
+        "_Z14findDataStringPKcS0_i",
+        "_Z17findDataStringEOLPKcS0_",
+        "_Z12readDataFilePKcPcm",
+        "_Z12FindFileNamePKc",
+        "_Z16NVLogLevelString11ENVLogLevel",
+        "_Z11NVLogEnable11ENVLogLevelh",
+        "_Z19NVDefaultLogMessage11ENVLogLevelPKcS1_S1_",
+        "_Z25LIB_PointerGetCoordinatesiPiS_Pf",
+        "_Z20LIB_PointerGetButtonii",
+        "_Z19LIB_PointerGetWheeli",
+        "_Z30LIB_PointerSetDoubleClickDelayf",
+        "_Z24LIB_PointerDoubleClickedii",
+        "_Z18LIB_KeyboardIsDown13OSKeyboardKey",
+        "_Z17LIB_KeyboardState13OSKeyboardKey",
+        "_Z19LIB_KeyboardPressed13OSKeyboardKey",
+        "_Z21LIB_KeyboardUpdateKey13OSKeyboardKey",
+        "_Z24LIB_KeyboardComboPressed13OSKeyboardKeyS_",
+        "_Z24LIB_KeyboardDoubleTapped13OSKeyboardKey",
+        "_Z16LIB_GamepadStateii",
+        "_Z24LIB_ClearInputNextUpdatev") { case_oswrapper(c, 1); }
+
+DT_TEST(lib2, oswrapper_nv_helpers_3,
+        "_Z15charIsSeparatorc",
+        "_Z17findDataNextTokenPKc",
+        "_Z13findDataMatchPKcS0_",
+        "_Z14findDataStringPKcS0_i",
+        "_Z17findDataStringEOLPKcS0_",
+        "_Z12readDataFilePKcPcm",
+        "_Z12FindFileNamePKc",
+        "_Z16NVLogLevelString11ENVLogLevel",
+        "_Z11NVLogEnable11ENVLogLevelh",
+        "_Z19NVDefaultLogMessage11ENVLogLevelPKcS1_S1_",
+        "_Z25LIB_PointerGetCoordinatesiPiS_Pf",
+        "_Z20LIB_PointerGetButtonii",
+        "_Z19LIB_PointerGetWheeli",
+        "_Z30LIB_PointerSetDoubleClickDelayf",
+        "_Z24LIB_PointerDoubleClickedii",
+        "_Z18LIB_KeyboardIsDown13OSKeyboardKey",
+        "_Z17LIB_KeyboardState13OSKeyboardKey",
+        "_Z19LIB_KeyboardPressed13OSKeyboardKey",
+        "_Z21LIB_KeyboardUpdateKey13OSKeyboardKey",
+        "_Z24LIB_KeyboardComboPressed13OSKeyboardKeyS_",
+        "_Z24LIB_KeyboardDoubleTapped13OSKeyboardKey",
+        "_Z16LIB_GamepadStateii",
+        "_Z24LIB_ClearInputNextUpdatev",
+        "_ZN7ZIPFile12EntryCompareEPKvS1_",
+        "_ZN7ZIPFile11SortEntriesEv",
+        "_ZN7ZIPFile4FindEPKc",
+        "_ZN7ZIPFileD2Ev") { case_oswrapper(c, 2); }
+
+DT_TEST(lib2, oswrapper_nv_helpers_4,
+        "_Z15charIsSeparatorc",
+        "_Z17findDataNextTokenPKc",
+        "_Z13findDataMatchPKcS0_",
+        "_Z14findDataStringPKcS0_i",
+        "_Z17findDataStringEOLPKcS0_",
+        "_Z12readDataFilePKcPcm",
+        "_Z12FindFileNamePKc",
+        "_Z16NVLogLevelString11ENVLogLevel",
+        "_Z11NVLogEnable11ENVLogLevelh",
+        "_Z19NVDefaultLogMessage11ENVLogLevelPKcS1_S1_",
+        "_Z25LIB_PointerGetCoordinatesiPiS_Pf",
+        "_Z20LIB_PointerGetButtonii",
+        "_Z19LIB_PointerGetWheeli",
+        "_Z30LIB_PointerSetDoubleClickDelayf",
+        "_Z24LIB_PointerDoubleClickedii",
+        "_Z18LIB_KeyboardIsDown13OSKeyboardKey",
+        "_Z17LIB_KeyboardState13OSKeyboardKey",
+        "_Z19LIB_KeyboardPressed13OSKeyboardKey",
+        "_Z21LIB_KeyboardUpdateKey13OSKeyboardKey",
+        "_Z24LIB_KeyboardComboPressed13OSKeyboardKeyS_",
+        "_Z24LIB_KeyboardDoubleTapped13OSKeyboardKey",
+        "_Z16LIB_GamepadStateii",
+        "_Z24LIB_ClearInputNextUpdatev",
+        "_ZN7ZIPFile12EntryCompareEPKvS1_",
+        "_ZN7ZIPFile11SortEntriesEv",
+        "_ZN7ZIPFile4FindEPKc",
+        "_ZN7ZIPFileD2Ev",
+        "_ZN7OSArrayIPcED2Ev",
+        "_ZN7OSArrayIiEC2ERKS0_") { case_oswrapper(c, 3); }
+
+DT_TEST(lib2, oswrapper_nv_helpers_5,
+        "_Z15charIsSeparatorc",
+        "_Z17findDataNextTokenPKc",
+        "_Z13findDataMatchPKcS0_",
+        "_Z14findDataStringPKcS0_i",
+        "_Z17findDataStringEOLPKcS0_",
+        "_Z12readDataFilePKcPcm",
+        "_Z12FindFileNamePKc",
+        "_Z16NVLogLevelString11ENVLogLevel",
+        "_Z11NVLogEnable11ENVLogLevelh",
+        "_Z19NVDefaultLogMessage11ENVLogLevelPKcS1_S1_",
+        "_Z25LIB_PointerGetCoordinatesiPiS_Pf",
+        "_Z20LIB_PointerGetButtonii",
+        "_Z19LIB_PointerGetWheeli",
+        "_Z30LIB_PointerSetDoubleClickDelayf",
+        "_Z24LIB_PointerDoubleClickedii",
+        "_Z18LIB_KeyboardIsDown13OSKeyboardKey",
+        "_Z17LIB_KeyboardState13OSKeyboardKey",
+        "_Z19LIB_KeyboardPressed13OSKeyboardKey",
+        "_Z21LIB_KeyboardUpdateKey13OSKeyboardKey",
+        "_Z24LIB_KeyboardComboPressed13OSKeyboardKeyS_",
+        "_Z24LIB_KeyboardDoubleTapped13OSKeyboardKey",
+        "_Z16LIB_GamepadStateii",
+        "_Z24LIB_ClearInputNextUpdatev",
+        "_ZN7ZIPFile12EntryCompareEPKvS1_",
+        "_ZN7ZIPFile11SortEntriesEv",
+        "_ZN7ZIPFile4FindEPKc",
+        "_ZN7ZIPFileD2Ev",
+        "_ZN7OSArrayIPcED2Ev",
+        "_ZN7OSArrayIiEC2ERKS0_",
+        "_ZN15ButtonContainerILi3EE6UpdateEb",
+        "_ZN15ButtonContainerILi16EE6UpdateEb",
+        "_ZN15ButtonContainerILi100EE6UpdateEb",
+        "_ZN15ButtonContainerILi100EED2Ev") { case_oswrapper(c, 4); }
+
+DT_TEST(lib2, oswrapper_nv_helpers_6,
+        "_Z15charIsSeparatorc",
+        "_Z17findDataNextTokenPKc",
+        "_Z13findDataMatchPKcS0_",
+        "_Z14findDataStringPKcS0_i",
+        "_Z17findDataStringEOLPKcS0_",
+        "_Z12readDataFilePKcPcm",
+        "_Z12FindFileNamePKc",
+        "_Z16NVLogLevelString11ENVLogLevel",
+        "_Z11NVLogEnable11ENVLogLevelh",
+        "_Z19NVDefaultLogMessage11ENVLogLevelPKcS1_S1_",
+        "_Z25LIB_PointerGetCoordinatesiPiS_Pf",
+        "_Z20LIB_PointerGetButtonii",
+        "_Z19LIB_PointerGetWheeli",
+        "_Z30LIB_PointerSetDoubleClickDelayf",
+        "_Z24LIB_PointerDoubleClickedii",
+        "_Z18LIB_KeyboardIsDown13OSKeyboardKey",
+        "_Z17LIB_KeyboardState13OSKeyboardKey",
+        "_Z19LIB_KeyboardPressed13OSKeyboardKey",
+        "_Z21LIB_KeyboardUpdateKey13OSKeyboardKey",
+        "_Z24LIB_KeyboardComboPressed13OSKeyboardKeyS_",
+        "_Z24LIB_KeyboardDoubleTapped13OSKeyboardKey",
+        "_Z16LIB_GamepadStateii",
+        "_Z24LIB_ClearInputNextUpdatev",
+        "_ZN7ZIPFile12EntryCompareEPKvS1_",
+        "_ZN7ZIPFile11SortEntriesEv",
+        "_ZN7ZIPFile4FindEPKc",
+        "_ZN7ZIPFileD2Ev",
+        "_ZN7OSArrayIPcED2Ev",
+        "_ZN7OSArrayIiEC2ERKS0_",
+        "_ZN15ButtonContainerILi3EE6UpdateEb",
+        "_ZN15ButtonContainerILi16EE6UpdateEb",
+        "_ZN15ButtonContainerILi100EE6UpdateEb",
+        "_ZN15ButtonContainerILi100EED2Ev",
+        "_Z12NvFIsApkFilePv",
+        "_Z21OS_FileGetArchiveName13OSFileArchive",
+        "_Z22AND_FileGetArchiveName13OSFileArchive",
+        "_Z20LIB_ScreenshotIsDonev",
+        "_Z20LIB_ScreenshotIsDoneb",
+        "_Z21LIB_GameServiceExistsv",
+        "_Z30LIB_GameServiceTrySilentSignInv") { case_oswrapper(c, 5); }
+

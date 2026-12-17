@@ -1,0 +1,1343 @@
+// Differential A/B wave 5: FX subsystem (largest coherent uncovered
+// group after Tasks/RenderWare/Library: 383 ledger symbols with no
+// DT_TEST coverage at HEAD d7ce0a7; this file calls 331 of them).
+//
+// Strategy (layouts from source/game/Fx/*.h VALIDATE pins; mangled
+// names verbatim from ledger/functions-arm64.csv, subsystem=FX):
+//  - ctor C1/C2 + dtor D1/D2 on sentinel buffers, D0 on heap
+//    buffers; object bytes compared excluding the vtable lane and
+//    with pool-arena pointers normalised to arena offsets.
+//  - Methods on zeroed/empty-list objects, FxSystem_c with a
+//    hand-built FxSystemBP_c (0 prim BPs), FxManager_c/Fx_c on the
+//    seeded globals (empty BP/system/entity lists, pool arena,
+//    wind pointers, temp-matrix pool), FxInfo*_c::GetValue on
+//    hand-built interp curves (same image as test_hud_fx).
+//    Many Add*/Trigger*/Create* bodies therefore exercise their
+//    empty-state / far-camera / not-found gate paths, not live
+//    particle emission -- documented, not hidden. rand() is
+//    reseeded identically before each side.
+//  - Cases are split to <=8 symbols so one crash blocks <=8
+//    symbols (wave-4 lesson).
+//
+// NOT covered here (52 symbols, stay `reversed`): the file-Load
+// family (FxInfo*/FxInterp*/FxSystemBP/FxEmitterBP/FxPrimBP/
+// FxInfoManager Load, LoadFxProject/LoadFxSystemBP/LoadTextures,
+// Fx_c::Init which loads models\effects.fxp, ReadLine/CloseFile
+// on a null handle), GL render paths (RenderBegin/RenderAddTri/
+// RenderEnd, FxEmitterBP Render/RenderHeatHaze), and
+// FxManager_c::FreeUpParticle (rand() % numSystems, division by
+// zero on an empty system list by design).
+#include "../framework.h"
+
+#include <cstdlib>
+#include <limits>
+
+namespace {
+
+struct Buf { alignas(16) unsigned char b[0x400]; };
+void fillPat(unsigned char* p, size_t n, unsigned seed) {
+    for (size_t i = 0; i < n; ++i)
+        p[i] = static_cast<unsigned char>(seed + i * 37 + (i >> 3));
+}
+template <typename T> void put(unsigned char* p, size_t off, T v) {
+    std::memcpy(p + off, &v, sizeof(T));
+}
+template <typename T> T get(const unsigned char* p, size_t off) {
+    T v; std::memcpy(&v, p + off, sizeof(T)); return v;
+}
+
+// Pool arenas (orig/rev separate, identical contents).
+alignas(16) unsigned char g_arenaO[0x10000];
+alignas(16) unsigned char g_arenaR[0x10000];
+// Adapter scratch shared by both sides (reset between calls).
+alignas(16) unsigned char g_scratch[0x1000];
+alignas(16) unsigned char g_scratch2[0x1000];
+float g_windDir[3] = {0.25f, -0.5f, 0.75f};
+float g_windStrength = 1.5f;
+alignas(16) unsigned char g_tempMat[8][0x40];
+
+struct FxGlobals {
+    unsigned char* manO = nullptr; // g_fxMan orig (base+0xA06380)
+    unsigned char* manR = nullptr; // rev_g_fxMan
+    unsigned char* fxO = nullptr;  // g_fx orig (base+0xA062A8)
+    unsigned char* fxR = nullptr;
+    unsigned char savedManO[0x118], savedManR[0x118];
+    unsigned char savedFxO[0xA8], savedFxR[0xA8];
+    bool ok = false;
+    bool init(dt::Ctx& c) {
+        if (ok) return true;
+        void* anchor = c.origFn("_ZN11FxManager_cC1Ev"); // ledger 0x43DBA4
+        if (!anchor) { c.check(false, "FxManager anchor"); return false; }
+        uintptr_t base = reinterpret_cast<uintptr_t>(anchor) - 0x43DBA4;
+        manO = reinterpret_cast<unsigned char*>(base + 0xA06380);
+        fxO = reinterpret_cast<unsigned char*>(base + 0xA062A8);
+        manR = static_cast<unsigned char*>(c.revFn("g_fxMan"));
+        fxR = static_cast<unsigned char*>(c.revFn("g_fx"));
+        if (!manR || !fxR) { c.check(false, "rev g_fxMan/g_fx"); return false; }
+        std::memcpy(savedManO, manO, 0x118);
+        std::memcpy(savedManR, manR, 0x118);
+        std::memcpy(savedFxO, fxO, 0xA8);
+        std::memcpy(savedFxR, fxR, 0xA8);
+        ok = true;
+        return true;
+    }
+    // Zero manager + fx, seed pool arena / wind / temp matrices.
+    void seed() {
+        for (int side = 0; side < 2; ++side) {
+            unsigned char* man = side ? manR : manO;
+            unsigned char* fx = side ? fxR : fxO;
+            unsigned char* arena = side ? g_arenaR : g_arenaO;
+            std::memset(man, 0, 0x118);
+            std::memset(fx, 0, 0xA8);
+            std::memset(arena, 0, 0x1000);
+            put<void*>(man, 0x58, g_windDir);
+            put<void*>(man, 0x60, &g_windStrength);
+            for (int i = 0; i < 8; ++i)
+                put<void*>(man, 0xC0 + i * 8, g_tempMat[i]);
+            put<void*>(man, 0x100, arena);      // pool m_pMem
+            put<uint32_t>(man, 0x108, 0x10000); // pool m_size
+            put<uint32_t>(man, 0x10C, 0);       // pool m_currByte
+        }
+    }
+    void restore() {
+        if (!ok) return;
+        std::memcpy(manO, savedManO, 0x118);
+        std::memcpy(manR, savedManR, 0x118);
+        std::memcpy(fxO, savedFxO, 0xA8);
+        std::memcpy(fxR, savedFxR, 0xA8);
+    }
+};
+FxGlobals g_glob;
+
+// Compare object bytes: mask vtable lane, normalise arena pointers
+// to offsets, float-lane tolerance via expectMem.
+void expectObj(dt::Ctx& c, const unsigned char* o,
+               const unsigned char* r, size_t n, const char* what) {
+    Buf ob, rb;
+    std::memcpy(ob.b, o, n);
+    std::memcpy(rb.b, r, n);
+    std::memset(ob.b, 0, 8);
+    std::memset(rb.b, 0, 8);
+    for (size_t off = 8; off + 8 <= n; off += 8) {
+        uintptr_t ov = get<uintptr_t>(ob.b, off);
+        uintptr_t rv = get<uintptr_t>(rb.b, off);
+        uintptr_t oa = reinterpret_cast<uintptr_t>(g_arenaO);
+        uintptr_t ra = reinterpret_cast<uintptr_t>(g_arenaR);
+        if (ov >= oa && ov < oa + 0x10000)
+            put<uintptr_t>(ob.b, off, ov - oa + 0x100000);
+        if (rv >= ra && rv < ra + 0x10000)
+            put<uintptr_t>(rb.b, off, rv - ra + 0x100000);
+    }
+    c.expectMem(ob.b, rb.b, n, what);
+}
+int64_t normRet(const void* p, const unsigned char* obj,
+                const unsigned char* arena) {
+    if (!p) return 0;
+    uintptr_t v = reinterpret_cast<uintptr_t>(p);
+    uintptr_t a = reinterpret_cast<uintptr_t>(arena);
+    if (v >= a && v < a + 0x10000) return int64_t(v - a) + 0x100000;
+    uintptr_t o = reinterpret_cast<uintptr_t>(obj);
+    if (v >= o && v < o + 0x400) return int64_t(v - o) + 0x200000;
+    uintptr_t s = reinterpret_cast<uintptr_t>(g_scratch);
+    if (v >= s && v < s + sizeof g_scratch) return int64_t(v - s) + 0x300000;
+    return -1; // foreign pointer: only non-nullness is compared
+}
+
+// ---- ctor/dtor driver ----
+struct CtorSym { const char* sym; int size; int kind; }; // 0 ctor,1 d1/d2,2 d0
+void runCtor(dt::Ctx& c, const CtorSym& s) {
+    using Fn = void (*)(void*);
+    Fn o, r;
+    if (!c.pair(s.sym, o, r)) return;
+    for (int iter = 0; iter < 24; ++iter) {
+        g_glob.seed();
+        if (s.kind == 2) { // D0 frees the buffer: heap, no post-compare
+            void* ob = std::malloc(s.size + 64);
+            void* rb = std::malloc(s.size + 64);
+            fillPat(static_cast<unsigned char*>(ob), s.size + 64, iter + 1);
+            std::memcpy(rb, ob, s.size + 64);
+            // Zero pointer lanes a dtor might chase (lists/items).
+            for (int off = 0; off < s.size; off += 8) {
+                put<void*>(static_cast<unsigned char*>(ob), off, nullptr);
+                put<void*>(static_cast<unsigned char*>(rb), off, nullptr);
+            }
+            std::srand(1234 + iter); o(ob);
+            std::srand(1234 + iter); r(rb);
+            c.expectEq<uint32_t>(get<uint32_t>(g_glob.manO, 0x10C),
+                                 get<uint32_t>(g_glob.manR, 0x10C), s.sym);
+            continue;
+        }
+        Buf ob, rb;
+        fillPat(ob.b, 0x400, iter * 3 + s.size);
+        if (s.kind == 1) // dtor: zero pointer lanes it might chase
+            for (int off = 8; off < s.size; off += 8)
+                put<void*>(ob.b, off, nullptr);
+        std::memcpy(rb.b, ob.b, 0x400);
+        std::srand(1234 + iter); o(ob.b);
+        uint32_t poolO = get<uint32_t>(g_glob.manO, 0x10C);
+        g_glob.seed();
+        std::srand(1234 + iter); r(rb.b);
+        c.expectEq<uint32_t>(poolO, get<uint32_t>(g_glob.manR, 0x10C), s.sym);
+        expectObj(c, ob.b, rb.b, s.size + 64, s.sym);
+    }
+}
+
+// ---- method driver ----
+struct MethSym {
+    const char* sym; int size; const char* pat; int preset;
+    int hasThis; int hasRet; int attribs;
+};
+struct Vec3 { float x, y, z; };
+
+void presetObj(unsigned char* obj, int size, int preset, int attribs,
+               unsigned char* bpBuf, uint16_t* times, float* keyStore,
+               float** keyPtrs) {
+    std::memset(obj, 0, 0x400);
+    if (preset == 1) { // FxSystem_c + hand-built BP (0 prims)
+        std::memset(bpBuf, 0, 0x100);
+        put<float>(bpBuf, 0x14, 2.0f);   // m_length
+        bpBuf[0x22] = 2;                 // m_playMode loop
+        bpBuf[0x23] = 0;                 // m_numFxPrimBPs
+        put<void*>(obj, 0x10, bpBuf);     // m_bpPtr
+        put<void*>(obj, 0x18, g_scratch2); // m_parentMat
+        put<void*>(obj, 0x90, g_scratch2 + 0x100); // m_boundingSphere
+        put<void*>(obj, 0x98, g_scratch2 + 0x200); // m_fxPrimPtrs
+        put<float>(obj, 0x7C, 0.5f);     // m_loopInterval
+    } else if (preset == 4) { // FxInfo*_c hand-built interp curve
+        obj[0x0A] = 0;                   // m_timeModeParticle
+        obj[0x18] = 0;                   // interp m_looped
+        obj[0x19] = 3;                   // m_numKeys
+        obj[0x1A] = static_cast<unsigned char>(attribs);
+        times[0] = 0; times[1] = 128; times[2] = 256;
+        for (int a = 0; a < attribs && a < 9; ++a) {
+            keyPtrs[a] = keyStore + a * 3;
+            keyStore[a * 3 + 0] = 0.5f + a;
+            keyStore[a * 3 + 1] = 1.5f + a;
+            keyStore[a * 3 + 2] = 2.5f + a;
+        }
+        put<void*>(obj, 0x20, times);
+        put<void*>(obj, 0x28, keyPtrs);
+    } else if (preset == 5) { // FxMemoryPool_c over arena (set per side)
+        put<uint32_t>(obj, 0x08, 0x10000);
+        put<uint32_t>(obj, 0x0C, 0);
+    }
+    (void)size;
+}
+
+} // namespace
+
+
+namespace {
+void runMeth(dt::Ctx& c, const MethSym& s) {
+    void* oFn = c.origFn(s.sym);
+    void* rFn = c.revFn(s.sym);
+    if (!oFn || !rFn) { c.check(false, s.sym); return; }
+    for (int iter = 0; iter < 16; ++iter) {
+        int64_t rets[2] = {0, 0};
+        Buf objs[2];
+        unsigned char argSnap[2][0x400];
+        for (int side = 0; side < 2; ++side) {
+            g_glob.seed();
+            alignas(16) unsigned char bpBuf[0x100];
+            uint16_t times[3]; float keyStore[27]; float* keyPtrs[9];
+            unsigned char* obj = objs[side].b;
+            presetObj(obj, s.size, s.preset, s.attribs, bpBuf, times,
+                      keyStore, keyPtrs);
+            if (s.preset == 5)
+                put<void*>(obj, 0, side ? g_arenaR : g_arenaO);
+            // Shared scratch: identity-ish matrix + far position +
+            // name string, identical for both sides.
+            std::memset(g_scratch, 0, sizeof g_scratch);
+            std::memset(g_scratch2, 0, sizeof g_scratch2);
+            float* mf = reinterpret_cast<float*>(g_scratch);
+            mf[0] = mf[1] = mf[2] = 1000.0f; // far position (camera gates)
+            mf[5] = mf[10] = 1.0f;
+            mf[12] = 1000.0f; mf[13] = 1000.0f; mf[14] = 1000.0f;
+            std::strcpy(reinterpret_cast<char*>(g_scratch + 0x200),
+                        "prt_wave5_missing");
+            std::strcpy(reinterpret_cast<char*>(g_scratch + 0x280), "a");
+            void* self = obj;
+            if (s.preset == 2) self = side ? g_glob.manR : g_glob.manO;
+            if (s.preset == 3) self = side ? g_glob.fxR : g_glob.fxO;
+            void* fn = side ? rFn : oFn;
+            float f = iter == 0 ? 0.0f : iter == 1 ? 1.0f : 0.25f * iter;
+            int64_t i = iter % 4;
+            void* p0 = g_scratch;
+            void* p1 = g_scratch + 0x200;
+            void* p2 = g_scratch + 0x280;
+            void* p3 = g_scratch + 0x300;
+            if (!std::strcmp(s.sym, "_Z8OpenFilePKcS0_")) {
+                p0 = g_scratch + 0x200; p1 = g_scratch + 0x280; // mode "a": rejected
+            }
+            Vec3 v{1000.0f + iter, 1000.0f, 1000.0f};
+            int64_t ret = 0;
+            std::srand(4321 + iter);
+        if (!std::strcmp(s.pat, "")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*)>(fn)(self);
+            else ret = reinterpret_cast<int64_t (*)()>(fn)();
+        } else
+        if (!std::strcmp(s.pat, "F")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, float)>(fn)(self, f);
+            else ret = reinterpret_cast<int64_t (* )(float)>(fn)(f);
+        } else
+        if (!std::strcmp(s.pat, "FF")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, float, float)>(fn)(self, f, f);
+            else ret = reinterpret_cast<int64_t (* )(float, float)>(fn)(f, f);
+        } else
+        if (!std::strcmp(s.pat, "FFFFFFF")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, float, float, float, float, float, float, float)>(fn)(self, f, f, f, f, f, f, f);
+            else ret = reinterpret_cast<int64_t (* )(float, float, float, float, float, float, float)>(fn)(f, f, f, f, f, f, f);
+        } else
+        if (!std::strcmp(s.pat, "FFFFIP")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, float, float, float, float, int64_t, void*)>(fn)(self, f, f, f, f, i, p0);
+            else ret = reinterpret_cast<int64_t (* )(float, float, float, float, int64_t, void*)>(fn)(f, f, f, f, i, p0);
+        } else
+        if (!std::strcmp(s.pat, "FFFIP")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, float, float, float, int64_t, void*)>(fn)(self, f, f, f, i, p0);
+            else ret = reinterpret_cast<int64_t (* )(float, float, float, int64_t, void*)>(fn)(f, f, f, i, p0);
+        } else
+        if (!std::strcmp(s.pat, "FP")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, float, void*)>(fn)(self, f, p0);
+            else ret = reinterpret_cast<int64_t (* )(float, void*)>(fn)(f, p0);
+        } else
+        if (!std::strcmp(s.pat, "I")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, int64_t)>(fn)(self, i);
+            else ret = reinterpret_cast<int64_t (* )(int64_t)>(fn)(i);
+        } else
+        if (!std::strcmp(s.pat, "IF")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, int64_t, float)>(fn)(self, i, f);
+            else ret = reinterpret_cast<int64_t (* )(int64_t, float)>(fn)(i, f);
+        } else
+        if (!std::strcmp(s.pat, "II")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, int64_t, int64_t)>(fn)(self, i, i);
+            else ret = reinterpret_cast<int64_t (* )(int64_t, int64_t)>(fn)(i, i);
+        } else
+        if (!std::strcmp(s.pat, "P")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*)>(fn)(self, p0);
+            else ret = reinterpret_cast<int64_t (* )(void*)>(fn)(p0);
+        } else
+        if (!std::strcmp(s.pat, "PF")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, float)>(fn)(self, p0, f);
+            else ret = reinterpret_cast<int64_t (* )(void*, float)>(fn)(p0, f);
+        } else
+        if (!std::strcmp(s.pat, "PFI")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, float, int64_t)>(fn)(self, p0, f, i);
+            else ret = reinterpret_cast<int64_t (* )(void*, float, int64_t)>(fn)(p0, f, i);
+        } else
+        if (!std::strcmp(s.pat, "PI")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, int64_t)>(fn)(self, p0, i);
+            else ret = reinterpret_cast<int64_t (* )(void*, int64_t)>(fn)(p0, i);
+        } else
+        if (!std::strcmp(s.pat, "PIP")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, int64_t, void*)>(fn)(self, p0, i, p1);
+            else ret = reinterpret_cast<int64_t (* )(void*, int64_t, void*)>(fn)(p0, i, p1);
+        } else
+        if (!std::strcmp(s.pat, "PP")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*)>(fn)(self, p0, p1);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*)>(fn)(p0, p1);
+        } else
+        if (!std::strcmp(s.pat, "PPFI")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, float, int64_t)>(fn)(self, p0, p1, f, i);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, float, int64_t)>(fn)(p0, p1, f, i);
+        } else
+        if (!std::strcmp(s.pat, "PPFIVIFF")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, float, int64_t, Vec3, int64_t, float, float)>(fn)(self, p0, p1, f, i, v, i, f, f);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, float, int64_t, Vec3, int64_t, float, float)>(fn)(p0, p1, f, i, v, i, f, f);
+        } else
+        if (!std::strcmp(s.pat, "PPFPFFFI")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, float, void*, float, float, float, int64_t)>(fn)(self, p0, p1, f, p2, f, f, f, i);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, float, void*, float, float, float, int64_t)>(fn)(p0, p1, f, p2, f, f, f, i);
+        } else
+        if (!std::strcmp(s.pat, "PPFPFFI")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, float, void*, float, float, int64_t)>(fn)(self, p0, p1, f, p2, f, f, i);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, float, void*, float, float, int64_t)>(fn)(p0, p1, f, p2, f, f, i);
+        } else
+        if (!std::strcmp(s.pat, "PPI")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, int64_t)>(fn)(self, p0, p1, i);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, int64_t)>(fn)(p0, p1, i);
+        } else
+        if (!std::strcmp(s.pat, "PPIF")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, int64_t, float)>(fn)(self, p0, p1, i, f);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, int64_t, float)>(fn)(p0, p1, i, f);
+        } else
+        if (!std::strcmp(s.pat, "PPIIF")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, int64_t, int64_t, float)>(fn)(self, p0, p1, i, i, f);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, int64_t, int64_t, float)>(fn)(p0, p1, i, i, f);
+        } else
+        if (!std::strcmp(s.pat, "PPP")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, void*)>(fn)(self, p0, p1, p2);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, void*)>(fn)(p0, p1, p2);
+        } else
+        if (!std::strcmp(s.pat, "PPPF")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, void*, float)>(fn)(self, p0, p1, p2, f);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, void*, float)>(fn)(p0, p1, p2, f);
+        } else
+        if (!std::strcmp(s.pat, "PPPFPFI")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, void*, float, void*, float, int64_t)>(fn)(self, p0, p1, p2, f, p3, f, i);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, void*, float, void*, float, int64_t)>(fn)(p0, p1, p2, f, p3, f, i);
+        } else
+        if (!std::strcmp(s.pat, "PPPI")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, void*, int64_t)>(fn)(self, p0, p1, p2, i);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, void*, int64_t)>(fn)(p0, p1, p2, i);
+        } else
+        if (!std::strcmp(s.pat, "PPPP")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, void*, void*, void*)>(fn)(self, p0, p1, p2, p3);
+            else ret = reinterpret_cast<int64_t (* )(void*, void*, void*, void*)>(fn)(p0, p1, p2, p3);
+        } else
+        if (!std::strcmp(s.pat, "PVIF")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, Vec3, int64_t, float)>(fn)(self, p0, v, i, f);
+            else ret = reinterpret_cast<int64_t (* )(void*, Vec3, int64_t, float)>(fn)(p0, v, i, f);
+        } else
+        if (!std::strcmp(s.pat, "PVIIF")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, void*, Vec3, int64_t, int64_t, float)>(fn)(self, p0, v, i, i, f);
+            else ret = reinterpret_cast<int64_t (* )(void*, Vec3, int64_t, int64_t, float)>(fn)(p0, v, i, i, f);
+        } else
+        if (!std::strcmp(s.pat, "V")) {
+            if (s.hasThis) ret = reinterpret_cast<int64_t (*)(void*, Vec3)>(fn)(self, v);
+            else ret = reinterpret_cast<int64_t (* )(Vec3)>(fn)(v);
+        } else
+            { c.check(false, s.sym); return; }
+            if (s.hasRet == 2)
+                rets[side] = normRet(reinterpret_cast<void*>(ret), obj,
+                                     side ? g_arenaR : g_arenaO);
+            else if (s.hasRet == 1)
+                rets[side] = static_cast<int32_t>(ret); // mask upper bits
+            else
+                rets[side] = 0;
+            if (s.preset == 2 || s.preset == 3)
+                std::memcpy(obj, self, s.size);
+            std::memcpy(argSnap[side], g_scratch, 0x400);
+        }
+        c.expectEq<int64_t>(rets[0], rets[1], s.sym);
+        expectObj(c, objs[0].b, objs[1].b, s.size + 64, s.sym);
+        c.expectMem(argSnap[0], argSnap[1], 0x400, s.sym);
+    }
+}
+} // namespace
+
+namespace {
+const CtorSym kCtor[] = {
+    {"_ZN4Fx_cC1Ev", 168, 0},
+    {"_ZN4Fx_cC2Ev", 168, 0},
+    {"_ZN4Fx_cD1Ev", 168, 1},
+    {"_ZN4Fx_cD2Ev", 168, 1},
+    {"_ZN13FxEmitterBP_cC1Ev", 120, 0},
+    {"_ZN13FxEmitterBP_cC2Ev", 120, 0},
+    {"_ZN13FxEmitterBP_cD1Ev", 120, 1},
+    {"_ZN13FxEmitterBP_cD2Ev", 120, 1},
+    {"_ZN13FxEmitterBP_cD0Ev", 120, 2},
+    {"_ZN11FxEmitter_cD0Ev", 32, 2},
+    {"_ZN8FxInfo_cD1Ev", 16, 1},
+    {"_ZN8FxInfo_cD2Ev", 16, 1},
+    {"_ZN8FxInfo_cD0Ev", 16, 2},
+    {"_ZN15FxInfoManager_cD1Ev", 24, 1},
+    {"_ZN15FxInfoManager_cD2Ev", 24, 1},
+    {"_ZN14FxInfoEmRate_cC1Ev", 48, 0},
+    {"_ZN14FxInfoEmRate_cC2Ev", 48, 0},
+    {"_ZN14FxInfoEmSize_cC1Ev", 48, 0},
+    {"_ZN14FxInfoEmSize_cC2Ev", 48, 0},
+    {"_ZN15FxInfoEmSpeed_cC1Ev", 48, 0},
+    {"_ZN15FxInfoEmSpeed_cC2Ev", 48, 0},
+    {"_ZN13FxInfoEmDir_cC1Ev", 48, 0},
+    {"_ZN13FxInfoEmDir_cC2Ev", 48, 0},
+    {"_ZN15FxInfoEmAngle_cC1Ev", 48, 0},
+    {"_ZN15FxInfoEmAngle_cC2Ev", 48, 0},
+    {"_ZN14FxInfoEmLife_cC1Ev", 48, 0},
+    {"_ZN14FxInfoEmLife_cC2Ev", 48, 0},
+    {"_ZN13FxInfoEmPos_cC1Ev", 48, 0},
+    {"_ZN13FxInfoEmPos_cC2Ev", 48, 0},
+    {"_ZN17FxInfoEmWeather_cC1Ev", 48, 0},
+    {"_ZN17FxInfoEmWeather_cC2Ev", 48, 0},
+    {"_ZN18FxInfoEmRotation_cC1Ev", 48, 0},
+    {"_ZN18FxInfoEmRotation_cC2Ev", 48, 0},
+    {"_ZN13FxInfoNoise_cC1Ev", 48, 0},
+    {"_ZN13FxInfoNoise_cC2Ev", 48, 0},
+    {"_ZN13FxInfoForce_cC1Ev", 48, 0},
+    {"_ZN13FxInfoForce_cC2Ev", 48, 0},
+    {"_ZN16FxInfoFriction_cC1Ev", 48, 0},
+    {"_ZN16FxInfoFriction_cC2Ev", 48, 0},
+    {"_ZN17FxInfoAttractPt_cC1Ev", 48, 0},
+    {"_ZN17FxInfoAttractPt_cC2Ev", 48, 0},
+    {"_ZN19FxInfoAttractLine_cC1Ev", 48, 0},
+    {"_ZN19FxInfoAttractLine_cC2Ev", 48, 0},
+    {"_ZN21FxInfoGroundCollide_cC1Ev", 48, 0},
+    {"_ZN21FxInfoGroundCollide_cC2Ev", 48, 0},
+    {"_ZN12FxInfoWind_cC1Ev", 48, 0},
+    {"_ZN12FxInfoWind_cC2Ev", 48, 0},
+    {"_ZN14FxInfoJitter_cC1Ev", 48, 0},
+    {"_ZN14FxInfoJitter_cC2Ev", 48, 0},
+    {"_ZN16FxInfoRotSpeed_cC1Ev", 48, 0},
+    {"_ZN16FxInfoRotSpeed_cC2Ev", 48, 0},
+    {"_ZN13FxInfoFloat_cC1Ev", 48, 0},
+    {"_ZN13FxInfoFloat_cC2Ev", 48, 0},
+    {"_ZN18FxInfoUnderwater_cC1Ev", 48, 0},
+    {"_ZN18FxInfoUnderwater_cC2Ev", 48, 0},
+    {"_ZN14FxInfoColour_cC1Ev", 48, 0},
+    {"_ZN14FxInfoColour_cC2Ev", 48, 0},
+    {"_ZN12FxInfoSize_cC1Ev", 48, 0},
+    {"_ZN12FxInfoSize_cC2Ev", 48, 0},
+    {"_ZN18FxInfoSpriteRect_cC1Ev", 48, 0},
+    {"_ZN18FxInfoSpriteRect_cC2Ev", 48, 0},
+    {"_ZN16FxInfoHeatHaze_cC1Ev", 48, 0},
+    {"_ZN16FxInfoHeatHaze_cC2Ev", 48, 0},
+    {"_ZN13FxInfoTrail_cC1Ev", 48, 0},
+    {"_ZN13FxInfoTrail_cC2Ev", 48, 0},
+    {"_ZN12FxInfoFlat_cC1Ev", 48, 0},
+    {"_ZN12FxInfoFlat_cC2Ev", 48, 0},
+    {"_ZN11FxInfoDir_cC1Ev", 48, 0},
+    {"_ZN11FxInfoDir_cC2Ev", 48, 0},
+    {"_ZN19FxInfoAnimTexture_cC1Ev", 48, 0},
+    {"_ZN19FxInfoAnimTexture_cC2Ev", 48, 0},
+    {"_ZN19FxInfoColourRange_cC1Ev", 48, 0},
+    {"_ZN19FxInfoColourRange_cC2Ev", 48, 0},
+    {"_ZN15FxInfoSelfLit_cC1Ev", 48, 0},
+    {"_ZN15FxInfoSelfLit_cC2Ev", 48, 0},
+    {"_ZN20FxInfoColourBright_cC1Ev", 48, 0},
+    {"_ZN20FxInfoColourBright_cC2Ev", 48, 0},
+    {"_ZN13FxInfoSmoke_cC1Ev", 48, 0},
+    {"_ZN13FxInfoSmoke_cC2Ev", 48, 0},
+    {"_ZN14FxInfoEmRate_cD2Ev", 48, 1},
+    {"_ZN14FxInfoEmRate_cD0Ev", 48, 2},
+    {"_ZN14FxInfoEmSize_cD2Ev", 48, 1},
+    {"_ZN14FxInfoEmSize_cD0Ev", 48, 2},
+    {"_ZN15FxInfoEmSpeed_cD2Ev", 48, 1},
+    {"_ZN15FxInfoEmSpeed_cD0Ev", 48, 2},
+    {"_ZN13FxInfoEmDir_cD2Ev", 48, 1},
+    {"_ZN13FxInfoEmDir_cD0Ev", 48, 2},
+    {"_ZN15FxInfoEmAngle_cD2Ev", 48, 1},
+    {"_ZN15FxInfoEmAngle_cD0Ev", 48, 2},
+    {"_ZN14FxInfoEmLife_cD2Ev", 48, 1},
+    {"_ZN14FxInfoEmLife_cD0Ev", 48, 2},
+    {"_ZN13FxInfoEmPos_cD2Ev", 48, 1},
+    {"_ZN13FxInfoEmPos_cD0Ev", 48, 2},
+    {"_ZN17FxInfoEmWeather_cD2Ev", 48, 1},
+    {"_ZN17FxInfoEmWeather_cD0Ev", 48, 2},
+    {"_ZN18FxInfoEmRotation_cD2Ev", 48, 1},
+    {"_ZN18FxInfoEmRotation_cD0Ev", 48, 2},
+    {"_ZN13FxInfoNoise_cD2Ev", 48, 1},
+    {"_ZN13FxInfoNoise_cD0Ev", 48, 2},
+    {"_ZN13FxInfoForce_cD2Ev", 48, 1},
+    {"_ZN13FxInfoForce_cD0Ev", 48, 2},
+    {"_ZN16FxInfoFriction_cD2Ev", 48, 1},
+    {"_ZN16FxInfoFriction_cD0Ev", 48, 2},
+    {"_ZN17FxInfoAttractPt_cD2Ev", 48, 1},
+    {"_ZN17FxInfoAttractPt_cD0Ev", 48, 2},
+    {"_ZN19FxInfoAttractLine_cD2Ev", 48, 1},
+    {"_ZN19FxInfoAttractLine_cD0Ev", 48, 2},
+    {"_ZN21FxInfoGroundCollide_cD2Ev", 48, 1},
+    {"_ZN21FxInfoGroundCollide_cD0Ev", 48, 2},
+    {"_ZN12FxInfoWind_cD2Ev", 48, 1},
+    {"_ZN12FxInfoWind_cD0Ev", 48, 2},
+    {"_ZN14FxInfoJitter_cD2Ev", 48, 1},
+    {"_ZN14FxInfoJitter_cD0Ev", 48, 2},
+    {"_ZN16FxInfoRotSpeed_cD2Ev", 48, 1},
+    {"_ZN16FxInfoRotSpeed_cD0Ev", 48, 2},
+    {"_ZN13FxInfoFloat_cD2Ev", 48, 1},
+    {"_ZN13FxInfoFloat_cD0Ev", 48, 2},
+    {"_ZN18FxInfoUnderwater_cD2Ev", 48, 1},
+    {"_ZN18FxInfoUnderwater_cD0Ev", 48, 2},
+    {"_ZN14FxInfoColour_cD2Ev", 48, 1},
+    {"_ZN14FxInfoColour_cD0Ev", 48, 2},
+    {"_ZN12FxInfoSize_cD2Ev", 48, 1},
+    {"_ZN12FxInfoSize_cD0Ev", 48, 2},
+    {"_ZN18FxInfoSpriteRect_cD2Ev", 48, 1},
+    {"_ZN18FxInfoSpriteRect_cD0Ev", 48, 2},
+    {"_ZN16FxInfoHeatHaze_cD2Ev", 48, 1},
+    {"_ZN16FxInfoHeatHaze_cD0Ev", 48, 2},
+    {"_ZN13FxInfoTrail_cD2Ev", 48, 1},
+    {"_ZN13FxInfoTrail_cD0Ev", 48, 2},
+    {"_ZN12FxInfoFlat_cD2Ev", 48, 1},
+    {"_ZN12FxInfoFlat_cD0Ev", 48, 2},
+    {"_ZN11FxInfoDir_cD2Ev", 48, 1},
+    {"_ZN11FxInfoDir_cD0Ev", 48, 2},
+    {"_ZN19FxInfoAnimTexture_cD2Ev", 48, 1},
+    {"_ZN19FxInfoAnimTexture_cD0Ev", 48, 2},
+    {"_ZN19FxInfoColourRange_cD2Ev", 48, 1},
+    {"_ZN19FxInfoColourRange_cD0Ev", 48, 2},
+    {"_ZN15FxInfoSelfLit_cD2Ev", 48, 1},
+    {"_ZN15FxInfoSelfLit_cD0Ev", 48, 2},
+    {"_ZN20FxInfoColourBright_cD2Ev", 48, 1},
+    {"_ZN20FxInfoColourBright_cD0Ev", 48, 2},
+    {"_ZN13FxInfoSmoke_cD2Ev", 48, 1},
+    {"_ZN13FxInfoSmoke_cD0Ev", 48, 2},
+    {"_ZN14FxInterpInfo_cC2Ev", 24, 0},
+    {"_ZN14FxInterpInfo_cD1Ev", 24, 1},
+    {"_ZN14FxInterpInfo_cD2Ev", 24, 1},
+    {"_ZN16FxInterpInfo32_cD1Ev", 32, 1},
+    {"_ZN16FxInterpInfo32_cD2Ev", 32, 1},
+    {"_ZN17FxInterpInfo255_cD1Ev", 32, 1},
+    {"_ZN17FxInterpInfo255_cD2Ev", 32, 1},
+    {"_ZN18FxInterpInfoU255_cD1Ev", 32, 1},
+    {"_ZN18FxInterpInfoU255_cD2Ev", 32, 1},
+    {"_ZN19FxInterpInfoFloat_cD1Ev", 32, 1},
+    {"_ZN19FxInterpInfoFloat_cD2Ev", 32, 1},
+    {"_ZN14FxInterpInfo_cD0Ev", 24, 2},
+    {"_ZN19FxInterpInfoFloat_cC1Ev", 32, 0},
+    {"_ZN19FxInterpInfoFloat_cC2Ev", 32, 0},
+    {"_ZN19FxInterpInfoFloat_cD0Ev", 32, 2},
+    {"_ZN18FxInterpInfoU255_cC1Ev", 32, 0},
+    {"_ZN18FxInterpInfoU255_cC2Ev", 32, 0},
+    {"_ZN18FxInterpInfoU255_cD0Ev", 32, 2},
+    {"_ZN16FxInterpInfo32_cC1Ev", 32, 0},
+    {"_ZN16FxInterpInfo32_cC2Ev", 32, 0},
+    {"_ZN16FxInterpInfo32_cD0Ev", 32, 2},
+    {"_ZN17FxInterpInfo255_cC1Ev", 32, 0},
+    {"_ZN17FxInterpInfo255_cC2Ev", 32, 0},
+    {"_ZN17FxInterpInfo255_cD0Ev", 32, 2},
+    {"_ZN11FxManager_cC1Ev", 280, 0},
+    {"_ZN11FxManager_cC2Ev", 280, 0},
+    {"_ZN11FxManager_cD1Ev", 280, 1},
+    {"_ZN11FxManager_cD2Ev", 280, 1},
+    {"_ZN14FxMemoryPool_cC1Ev", 16, 0},
+    {"_ZN14FxMemoryPool_cC2Ev", 16, 0},
+    {"_ZN14FxMemoryPool_cD1Ev", 16, 1},
+    {"_ZN14FxMemoryPool_cD2Ev", 16, 1},
+    {"_ZN10FxPrimBP_cC2Ev", 112, 0},
+    {"_ZN10FxPrimBP_cD1Ev", 112, 1},
+    {"_ZN10FxPrimBP_cD2Ev", 112, 1},
+    {"_ZN10FxPrimBP_cD0Ev", 112, 2},
+    {"_ZN8FxPrim_cC2Ev", 32, 0},
+    {"_ZN8FxPrim_cD1Ev", 32, 1},
+    {"_ZN8FxPrim_cD2Ev", 32, 1},
+    {"_ZN8FxPrim_cD0Ev", 32, 2},
+    {"_ZN12FxSystemBP_cC1Ev", 56, 0},
+    {"_ZN12FxSystemBP_cC2Ev", 56, 0},
+    {"_ZN12FxSystemBP_cD1Ev", 56, 1},
+    {"_ZN12FxSystemBP_cD2Ev", 56, 1},
+    {"_ZN10FxSystem_cC1Ev", 328, 0},
+    {"_ZN10FxSystem_cC2Ev", 328, 0},
+    {"_ZN10FxSystem_cD1Ev", 328, 1},
+    {"_ZN10FxSystem_cD2Ev", 328, 1},
+    {"_ZN11FxPrtMult_cC1Ev", 28, 0},
+    {"_ZN11FxPrtMult_cC2Ev", 28, 0},
+};
+const MethSym kMeth[] = {
+    {"_ZN4Fx_c17InitStaticSystemsEv", 168, "", 3, 1, 0, 0},
+    {"_ZN4Fx_c17InitEntitySystemsEv", 168, "", 3, 1, 0, 0},
+    {"_ZN4Fx_c4ExitEv", 168, "", 3, 1, 0, 0},
+    {"_ZN4Fx_c17ExitEntitySystemsEv", 168, "", 3, 1, 0, 0},
+    {"_ZN4Fx_c17ExitStaticSystemsEv", 168, "", 3, 1, 0, 0},
+    {"_ZN4Fx_c6UpdateEP8RwCameraf", 168, "PF", 3, 1, 0, 0},
+    {"_ZN4Fx_c6RenderEP8RwCamerah", 168, "PI", 3, 1, 0, 0},
+    {"_ZN4Fx_c5ResetEv", 168, "", 3, 1, 0, 0},
+    {"_ZN4Fx_c8AddBloodER7CVectorS1_if", 168, "PPIF", 3, 1, 0, 0},
+    {"_ZN4Fx_c7AddWoodER7CVectorS1_if", 168, "PPIF", 3, 1, 0, 0},
+    {"_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff", 168, "PPFIVIFF", 3, 1, 0, 0},
+    {"_ZN4Fx_c12AddTyreBurstER7CVectorS1_", 168, "PP", 3, 1, 0, 0},
+    {"_ZN4Fx_c15AddBulletImpactER7CVectorS1_iif", 168, "PPIIF", 3, 1, 0, 0},
+    {"_ZN4Fx_c14AddPunchImpactER7CVectorS1_i", 168, "PPI", 3, 1, 0, 0},
+    {"_ZN4Fx_c9AddDebrisER7CVectorR6RwRGBAfi", 168, "PPFI", 3, 1, 0, 0},
+    {"_ZN4Fx_c8AddGlassER7CVectorR6RwRGBAfi", 168, "PPFI", 3, 1, 0, 0},
+    {"_ZN4Fx_c13AddWheelSprayEP8CVehicle7CVectorhhf", 168, "PVIIF", 3, 1, 0, 0},
+    {"_ZN4Fx_c13AddWheelGrassEP8CVehicle7CVectorhf", 168, "PVIF", 3, 1, 0, 0},
+    {"_ZN4Fx_c14AddWheelGravelEP8CVehicle7CVectorhf", 168, "PVIF", 3, 1, 0, 0},
+    {"_ZN4Fx_c11AddWheelMudEP8CVehicle7CVectorhf", 168, "PVIF", 3, 1, 0, 0},
+    {"_ZN4Fx_c12AddWheelSandEP8CVehicle7CVectorhf", 168, "PVIF", 3, 1, 0, 0},
+    {"_ZN4Fx_c12GetFxQualityEv", 168, "", 3, 1, 1, 0},
+    {"_ZN4Fx_c12AddWheelDustEP8CVehicle7CVectorhf", 168, "PVIF", 3, 1, 0, 0},
+    {"_ZN4Fx_c19TriggerWaterHydrantER7CVector", 168, "P", 3, 1, 0, 0},
+    {"_ZN4Fx_c14TriggerGunshotEP7CEntityR7CVectorS3_b", 168, "PPPI", 3, 1, 0, 0},
+    {"_ZN4Fx_c16CreateMatFromVecEP11RwMatrixTagP7CVectorS3_", 168, "PPP", 3, 1, 0, 0},
+    {"_ZN4Fx_c15TriggerTankFireER7CVectorS1_", 168, "PP", 3, 1, 0, 0},
+    {"_ZN4Fx_c18TriggerWaterSplashER7CVector", 168, "P", 3, 1, 0, 0},
+    {"_ZN4Fx_c19TriggerBulletSplashER7CVector", 168, "P", 3, 1, 0, 0},
+    {"_ZN4Fx_c17TriggerFootSplashER7CVector", 168, "P", 3, 1, 0, 0},
+    {"_ZN4Fx_c12SetFxQualityE11FxQuality_e", 168, "I", 3, 1, 0, 0},
+    {"_ZN4Fx_c14CreateEntityFxEP7CEntityPcP5RwV3dP11RwMatrixTag", 168, "PPPP", 3, 1, 0, 0},
+    {"_ZN4Fx_c15DestroyEntityFxEP7CEntity", 168, "P", 3, 1, 0, 0},
+    {"_Z16RotateVecIntoVecP5RwV3dS0_S0_", 64, "PPP", 0, 0, 0, 0},
+    {"_Z17RotateVecAboutVecP5RwV3dS0_S0_f", 64, "PPPF", 0, 0, 0, 0},
+    {"_ZN14FxEmitterPrt_cnaEm", 72, "I", 0, 0, 0, 0},
+    {"_ZN13FxEmitterBP_cnwEm", 120, "I", 0, 0, 1, 0},
+    {"_ZN13FxEmitterBP_c14CreateInstanceEv", 120, "", 0, 1, 1, 0},
+    {"_ZN13FxEmitterBP_c6UpdateEf", 120, "F", 0, 1, 1, 0},
+    {"_ZN13FxEmitterBP_c14UpdateParticleEfP14FxEmitterPrt_c", 120, "FP", 0, 1, 0, 0},
+    {"_ZN13FxEmitterBP_c15IsFxInfoPresentEi", 120, "I", 0, 1, 1, 0},
+    {"_ZN13FxEmitterBP_c15FreePrtFromPrimEP10FxSystem_c", 120, "P", 0, 1, 1, 0},
+    {"_ZN11FxEmitter_c4InitEP10FxPrimBP_cP10FxSystem_c", 32, "PP", 0, 1, 1, 0},
+    {"_ZN11FxEmitter_c6UpdateEff", 32, "FF", 0, 1, 0, 0},
+    {"_ZN11FxEmitter_c15CreateParticlesEff", 32, "FF", 0, 1, 0, 0},
+    {"_ZN11FxEmitter_c5ResetEv", 32, "", 0, 1, 0, 0},
+    {"_ZN11FxEmitter_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cffh", 32, "PPFPFFI", 0, 1, 0, 0},
+    {"_ZN11FxEmitter_c14CreateParticleEP14EmissionInfo_tP11RwMatrixTagP5RwV3dfP11FxPrtMult_cfh", 32, "PPPFPFI", 0, 1, 0, 0},
+    {"_ZN11FxEmitter_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cffh", 32, "PPFPFFI", 0, 1, 0, 0},
+    {"_Z19FindClosestPtOnLineP5RwV3dS0_S0_S0_", 64, "PPPP", 0, 0, 0, 0},
+    {"_ZN15FxInfoManager_c9AddFxInfoEi", 24, "I", 0, 1, 1, 0},
+    {"_ZN15FxInfoManager_c19ProcessEmissionInfoEfffhP14EmissionInfo_t", 24, "FFFIP", 0, 1, 0, 0},
+    {"_ZN15FxInfoManager_c19ProcessMovementInfoEffffhP14MovementInfo_t", 24, "FFFFIP", 0, 1, 0, 0},
+    {"_ZN15FxInfoManager_c17ProcessRenderInfoEffffhP12RenderInfo_t", 24, "FFFFIP", 0, 1, 0, 0},
+    {"_ZN13FxInfoNoise_c8GetValueEffffhPv", 48, "FFFFIP", 4, 1, 0, 1},
+    {"_ZN17FxInfoAttractPt_c8GetValueEffffhPv", 48, "FFFFIP", 4, 1, 0, 4},
+    {"_ZN19FxInfoAttractLine_c8GetValueEffffhPv", 48, "FFFFIP", 4, 1, 0, 7},
+    {"_ZN21FxInfoGroundCollide_c8GetValueEffffhPv", 48, "FFFFIP", 4, 1, 0, 3},
+    {"_ZN12FxInfoWind_c8GetValueEffffhPv", 48, "FFFFIP", 4, 1, 0, 1},
+    {"_ZN14FxInfoJitter_c8GetValueEffffhPv", 48, "FFFFIP", 4, 1, 0, 1},
+    {"_ZN12FxInfoFlat_c8GetValueEffffhPv", 48, "FFFFIP", 4, 1, 0, 9},
+    {"_Z13LogTestMatrixPKcS0_i", 64, "PPI", 0, 0, 0, 0},
+    {"_Z10TestMatrixP11RwMatrixTag", 64, "P", 0, 0, 0, 0},
+    {"_ZN11FxManager_c4InitEv", 280, "", 2, 1, 1, 0},
+    {"_ZN11FxManager_c4ExitEv", 280, "", 2, 1, 0, 0},
+    {"_ZN11FxManager_c19DestroyAllFxSystemsEv", 280, "", 2, 1, 0, 0},
+    {"_ZN11FxManager_c14GetFrustumInfoEv", 280, "", 2, 1, 1, 0},
+    {"_ZN11FxManager_c15CalcFrustumInfoEP8RwCamera", 280, "P", 2, 1, 0, 0},
+    {"_ZN11FxManager_c6UpdateEP8RwCameraf", 280, "PF", 2, 1, 0, 0},
+    {"_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c", 280, "P", 2, 1, 0, 0},
+    {"_ZN11FxManager_c6RenderEP8RwCamerah", 280, "PI", 2, 1, 0, 0},
+    {"_ZN11FxManager_c15UnloadFxProjectEv", 280, "", 2, 1, 0, 0},
+    {"_ZN11FxManager_c14CreateFxSystemEPcP11RwMatrixTagS2_h", 280, "PPPI", 2, 1, 1, 0},
+    {"_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP11RwMatrixTagS3_h", 280, "PPPI", 2, 1, 1, 0},
+    {"_ZN11FxManager_c14FindFxSystemBPEPc", 280, "P", 2, 1, 1, 0},
+    {"_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh", 280, "PPPI", 2, 1, 1, 0},
+    {"_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP5RwV3dP11RwMatrixTagh", 280, "PPPI", 2, 1, 1, 0},
+    {"_ZN11FxManager_c12ShouldCreateEP12FxSystemBP_cP11RwMatrixTagS3_h", 280, "PPPI", 2, 1, 1, 0},
+    {"_ZN11FxManager_c16FxRwMatrixCreateEv", 280, "", 2, 1, 1, 0},
+    {"_ZN11FxManager_c17FxRwMatrixDestroyEP11RwMatrixTag", 280, "P", 2, 1, 0, 0},
+    {"_ZN11FxManager_c14ReturnParticleEP14FxEmitterPrt_c", 280, "P", 2, 1, 0, 0},
+    {"_ZN11FxManager_c11GetParticleEa", 280, "I", 2, 1, 1, 0},
+    {"_ZN11FxManager_c11SetWindDataEP5RwV3dPf", 280, "PP", 2, 1, 0, 0},
+    {"_ZN14FxMemoryPool_c4InitEv", 16, "", 5, 1, 1, 0},
+    {"_ZN14FxMemoryPool_c4ExitEv", 16, "", 5, 1, 0, 0},
+    {"_ZN14FxMemoryPool_c5ResetEv", 16, "", 5, 1, 0, 0},
+    {"_ZN14FxMemoryPool_c6GetMemEii", 16, "II", 5, 1, 1, 0},
+    {"_ZN14FxMemoryPool_c8OptimiseEv", 16, "", 5, 1, 0, 0},
+    {"_ZN10FxPrimBP_c11GetRWMatrixEP11RwMatrixTag", 112, "P", 0, 1, 1, 0},
+    {"_ZN8FxPrim_c6EnableEh", 32, "I", 0, 1, 0, 0},
+    {"_ZN10FxSphere_cnwEmi", 20, "II", 0, 0, 1, 0},
+    {"_ZN10FxSphere_cdlEPv", 20, "P", 0, 0, 0, 0},
+    {"_ZN15FxFrustumInfo_c11IsCollisionEP10FxSphere_c", 84, "P", 0, 1, 1, 0},
+    {"_ZN12FxSystemBP_cnwEm", 56, "I", 0, 0, 1, 0},
+    {"_ZN12FxSystemBP_c6UnloadEv", 56, "", 0, 1, 0, 0},
+    {"_ZN12FxSystemBP_c6UpdateEf", 56, "F", 0, 1, 1, 0},
+    {"_ZN12FxSystemBP_c6RenderEP8RwCamerafh", 56, "PFI", 0, 1, 0, 0},
+    {"_ZN12FxSystemBP_c17FreePrtFromSystemEP10FxSystem_c", 56, "P", 0, 1, 1, 0},
+    {"_ZN12FxSystemBP_c17GetBoundingSphereEv", 56, "", 0, 1, 1, 0},
+    {"_ZN12FxSystemBP_c17SetBoundingSphereEP5RwV3df", 56, "PF", 0, 1, 0, 0},
+    {"_ZN10FxSystem_c4PlayEv", 328, "", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c5PauseEv", 328, "", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c4StopEv", 328, "", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c11PlayAndKillEv", 328, "", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c4KillEv", 328, "", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c12AttachToBoneEP7CEntityi", 328, "PI", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cfffh", 328, "PPFPFFFI", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cfffh", 328, "PPFPFFFI", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c10EnablePrimEih", 328, "II", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c9SetMatrixEP11RwMatrixTag", 328, "P", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c12SetOffsetPosEP5RwV3d", 328, "P", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c12AddOffsetPosEP5RwV3d", 328, "P", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c12SetConstTimeEhf", 328, "IF", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c11SetRateMultEf", 328, "F", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c11SetTimeMultEf", 328, "F", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c9SetVelAddEP5RwV3d", 328, "P", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c4InitEP12FxSystemBP_cP11RwMatrixTagS3_", 328, "PPP", 1, 1, 1, 0},
+    {"_ZN10FxSystem_c4ExitEv", 328, "", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c9IsVisibleEv", 328, "", 1, 1, 1, 0},
+    {"_ZN10FxSystem_c20GetBoundingSphereWldEP10FxSphere_c", 328, "P", 1, 1, 1, 0},
+    {"_ZN10FxSystem_c6UpdateEP8RwCameraf", 328, "PF", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c18GetCompositeMatrixEP11RwMatrixTag", 328, "P", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c9DoFxAudioE7CVector", 328, "V", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c16CopyParentMatrixEv", 328, "", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c13GetPlayStatusEv", 328, "", 1, 1, 1, 0},
+    {"_ZN10FxSystem_c17SetLocalParticlesEh", 328, "I", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c15ForAllParticlesEPFvP10Particle_ciPPvES2_", 328, "PP", 1, 1, 1, 0},
+    {"_ZN10FxSystem_c19UpdateBoundingBoxCBEP10Particle_ciPPv", 328, "PIP", 1, 0, 0, 0},
+    {"_ZN10FxSystem_c14GetBoundingBoxEP7FxBox_c", 328, "P", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c20GetBoundingSphereLclEP10FxSphere_c", 328, "P", 1, 1, 1, 0},
+    {"_ZN10FxSystem_c17SetBoundingSphereEP10FxSphere_c", 328, "P", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c19ResetBoundingSphereEv", 328, "", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c14SetZTestEnableEh", 328, "I", 1, 1, 0, 0},
+    {"_ZN10FxSystem_c17SetMustCreatePrtsEh", 328, "I", 1, 1, 0, 0},
+    {"_Z8OpenFilePKcS0_", 64, "PP", 0, 0, 1, 0},
+    {"_ZN11FxPrtMult_cC1Efffffff", 28, "FFFFFFF", 0, 1, 0, 0},
+    {"_ZN11FxPrtMult_cC2Efffffff", 28, "FFFFFFF", 0, 1, 0, 0},
+    {"_ZN11FxPrtMult_c5SetUpEfffffff", 28, "FFFFFFF", 0, 1, 0, 0},
+};
+} // namespace
+
+DT_TEST(fx_wave5, fx_w5_ctor_0,
+        "_ZN4Fx_cC1Ev",
+        "_ZN4Fx_cC2Ev",
+        "_ZN4Fx_cD1Ev",
+        "_ZN4Fx_cD2Ev",
+        "_ZN13FxEmitterBP_cC1Ev",
+        "_ZN13FxEmitterBP_cC2Ev",
+        "_ZN13FxEmitterBP_cD1Ev",
+        "_ZN13FxEmitterBP_cD2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 0; k < 8; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_1,
+        "_ZN13FxEmitterBP_cD0Ev",
+        "_ZN11FxEmitter_cD0Ev",
+        "_ZN8FxInfo_cD1Ev",
+        "_ZN8FxInfo_cD2Ev",
+        "_ZN8FxInfo_cD0Ev",
+        "_ZN15FxInfoManager_cD1Ev",
+        "_ZN15FxInfoManager_cD2Ev",
+        "_ZN14FxInfoEmRate_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 8; k < 16; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_2,
+        "_ZN14FxInfoEmRate_cC2Ev",
+        "_ZN14FxInfoEmSize_cC1Ev",
+        "_ZN14FxInfoEmSize_cC2Ev",
+        "_ZN15FxInfoEmSpeed_cC1Ev",
+        "_ZN15FxInfoEmSpeed_cC2Ev",
+        "_ZN13FxInfoEmDir_cC1Ev",
+        "_ZN13FxInfoEmDir_cC2Ev",
+        "_ZN15FxInfoEmAngle_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 16; k < 24; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_3,
+        "_ZN15FxInfoEmAngle_cC2Ev",
+        "_ZN14FxInfoEmLife_cC1Ev",
+        "_ZN14FxInfoEmLife_cC2Ev",
+        "_ZN13FxInfoEmPos_cC1Ev",
+        "_ZN13FxInfoEmPos_cC2Ev",
+        "_ZN17FxInfoEmWeather_cC1Ev",
+        "_ZN17FxInfoEmWeather_cC2Ev",
+        "_ZN18FxInfoEmRotation_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 24; k < 32; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_4,
+        "_ZN18FxInfoEmRotation_cC2Ev",
+        "_ZN13FxInfoNoise_cC1Ev",
+        "_ZN13FxInfoNoise_cC2Ev",
+        "_ZN13FxInfoForce_cC1Ev",
+        "_ZN13FxInfoForce_cC2Ev",
+        "_ZN16FxInfoFriction_cC1Ev",
+        "_ZN16FxInfoFriction_cC2Ev",
+        "_ZN17FxInfoAttractPt_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 32; k < 40; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_5,
+        "_ZN17FxInfoAttractPt_cC2Ev",
+        "_ZN19FxInfoAttractLine_cC1Ev",
+        "_ZN19FxInfoAttractLine_cC2Ev",
+        "_ZN21FxInfoGroundCollide_cC1Ev",
+        "_ZN21FxInfoGroundCollide_cC2Ev",
+        "_ZN12FxInfoWind_cC1Ev",
+        "_ZN12FxInfoWind_cC2Ev",
+        "_ZN14FxInfoJitter_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 40; k < 48; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_6,
+        "_ZN14FxInfoJitter_cC2Ev",
+        "_ZN16FxInfoRotSpeed_cC1Ev",
+        "_ZN16FxInfoRotSpeed_cC2Ev",
+        "_ZN13FxInfoFloat_cC1Ev",
+        "_ZN13FxInfoFloat_cC2Ev",
+        "_ZN18FxInfoUnderwater_cC1Ev",
+        "_ZN18FxInfoUnderwater_cC2Ev",
+        "_ZN14FxInfoColour_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 48; k < 56; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_7,
+        "_ZN14FxInfoColour_cC2Ev",
+        "_ZN12FxInfoSize_cC1Ev",
+        "_ZN12FxInfoSize_cC2Ev",
+        "_ZN18FxInfoSpriteRect_cC1Ev",
+        "_ZN18FxInfoSpriteRect_cC2Ev",
+        "_ZN16FxInfoHeatHaze_cC1Ev",
+        "_ZN16FxInfoHeatHaze_cC2Ev",
+        "_ZN13FxInfoTrail_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 56; k < 64; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_8,
+        "_ZN13FxInfoTrail_cC2Ev",
+        "_ZN12FxInfoFlat_cC1Ev",
+        "_ZN12FxInfoFlat_cC2Ev",
+        "_ZN11FxInfoDir_cC1Ev",
+        "_ZN11FxInfoDir_cC2Ev",
+        "_ZN19FxInfoAnimTexture_cC1Ev",
+        "_ZN19FxInfoAnimTexture_cC2Ev",
+        "_ZN19FxInfoColourRange_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 64; k < 72; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_9,
+        "_ZN19FxInfoColourRange_cC2Ev",
+        "_ZN15FxInfoSelfLit_cC1Ev",
+        "_ZN15FxInfoSelfLit_cC2Ev",
+        "_ZN20FxInfoColourBright_cC1Ev",
+        "_ZN20FxInfoColourBright_cC2Ev",
+        "_ZN13FxInfoSmoke_cC1Ev",
+        "_ZN13FxInfoSmoke_cC2Ev",
+        "_ZN14FxInfoEmRate_cD2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 72; k < 80; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_10,
+        "_ZN14FxInfoEmRate_cD0Ev",
+        "_ZN14FxInfoEmSize_cD2Ev",
+        "_ZN14FxInfoEmSize_cD0Ev",
+        "_ZN15FxInfoEmSpeed_cD2Ev",
+        "_ZN15FxInfoEmSpeed_cD0Ev",
+        "_ZN13FxInfoEmDir_cD2Ev",
+        "_ZN13FxInfoEmDir_cD0Ev",
+        "_ZN15FxInfoEmAngle_cD2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 80; k < 88; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_11,
+        "_ZN15FxInfoEmAngle_cD0Ev",
+        "_ZN14FxInfoEmLife_cD2Ev",
+        "_ZN14FxInfoEmLife_cD0Ev",
+        "_ZN13FxInfoEmPos_cD2Ev",
+        "_ZN13FxInfoEmPos_cD0Ev",
+        "_ZN17FxInfoEmWeather_cD2Ev",
+        "_ZN17FxInfoEmWeather_cD0Ev",
+        "_ZN18FxInfoEmRotation_cD2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 88; k < 96; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_12,
+        "_ZN18FxInfoEmRotation_cD0Ev",
+        "_ZN13FxInfoNoise_cD2Ev",
+        "_ZN13FxInfoNoise_cD0Ev",
+        "_ZN13FxInfoForce_cD2Ev",
+        "_ZN13FxInfoForce_cD0Ev",
+        "_ZN16FxInfoFriction_cD2Ev",
+        "_ZN16FxInfoFriction_cD0Ev",
+        "_ZN17FxInfoAttractPt_cD2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 96; k < 104; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_13,
+        "_ZN17FxInfoAttractPt_cD0Ev",
+        "_ZN19FxInfoAttractLine_cD2Ev",
+        "_ZN19FxInfoAttractLine_cD0Ev",
+        "_ZN21FxInfoGroundCollide_cD2Ev",
+        "_ZN21FxInfoGroundCollide_cD0Ev",
+        "_ZN12FxInfoWind_cD2Ev",
+        "_ZN12FxInfoWind_cD0Ev",
+        "_ZN14FxInfoJitter_cD2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 104; k < 112; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_14,
+        "_ZN14FxInfoJitter_cD0Ev",
+        "_ZN16FxInfoRotSpeed_cD2Ev",
+        "_ZN16FxInfoRotSpeed_cD0Ev",
+        "_ZN13FxInfoFloat_cD2Ev",
+        "_ZN13FxInfoFloat_cD0Ev",
+        "_ZN18FxInfoUnderwater_cD2Ev",
+        "_ZN18FxInfoUnderwater_cD0Ev",
+        "_ZN14FxInfoColour_cD2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 112; k < 120; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_15,
+        "_ZN14FxInfoColour_cD0Ev",
+        "_ZN12FxInfoSize_cD2Ev",
+        "_ZN12FxInfoSize_cD0Ev",
+        "_ZN18FxInfoSpriteRect_cD2Ev",
+        "_ZN18FxInfoSpriteRect_cD0Ev",
+        "_ZN16FxInfoHeatHaze_cD2Ev",
+        "_ZN16FxInfoHeatHaze_cD0Ev",
+        "_ZN13FxInfoTrail_cD2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 120; k < 128; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_16,
+        "_ZN13FxInfoTrail_cD0Ev",
+        "_ZN12FxInfoFlat_cD2Ev",
+        "_ZN12FxInfoFlat_cD0Ev",
+        "_ZN11FxInfoDir_cD2Ev",
+        "_ZN11FxInfoDir_cD0Ev",
+        "_ZN19FxInfoAnimTexture_cD2Ev",
+        "_ZN19FxInfoAnimTexture_cD0Ev",
+        "_ZN19FxInfoColourRange_cD2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 128; k < 136; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_17,
+        "_ZN19FxInfoColourRange_cD0Ev",
+        "_ZN15FxInfoSelfLit_cD2Ev",
+        "_ZN15FxInfoSelfLit_cD0Ev",
+        "_ZN20FxInfoColourBright_cD2Ev",
+        "_ZN20FxInfoColourBright_cD0Ev",
+        "_ZN13FxInfoSmoke_cD2Ev",
+        "_ZN13FxInfoSmoke_cD0Ev",
+        "_ZN14FxInterpInfo_cC2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 136; k < 144; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_18,
+        "_ZN14FxInterpInfo_cD1Ev",
+        "_ZN14FxInterpInfo_cD2Ev",
+        "_ZN16FxInterpInfo32_cD1Ev",
+        "_ZN16FxInterpInfo32_cD2Ev",
+        "_ZN17FxInterpInfo255_cD1Ev",
+        "_ZN17FxInterpInfo255_cD2Ev",
+        "_ZN18FxInterpInfoU255_cD1Ev",
+        "_ZN18FxInterpInfoU255_cD2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 144; k < 152; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_19,
+        "_ZN19FxInterpInfoFloat_cD1Ev",
+        "_ZN19FxInterpInfoFloat_cD2Ev",
+        "_ZN14FxInterpInfo_cD0Ev",
+        "_ZN19FxInterpInfoFloat_cC1Ev",
+        "_ZN19FxInterpInfoFloat_cC2Ev",
+        "_ZN19FxInterpInfoFloat_cD0Ev",
+        "_ZN18FxInterpInfoU255_cC1Ev",
+        "_ZN18FxInterpInfoU255_cC2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 152; k < 160; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_20,
+        "_ZN18FxInterpInfoU255_cD0Ev",
+        "_ZN16FxInterpInfo32_cC1Ev",
+        "_ZN16FxInterpInfo32_cC2Ev",
+        "_ZN16FxInterpInfo32_cD0Ev",
+        "_ZN17FxInterpInfo255_cC1Ev",
+        "_ZN17FxInterpInfo255_cC2Ev",
+        "_ZN17FxInterpInfo255_cD0Ev",
+        "_ZN11FxManager_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 160; k < 168; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_21,
+        "_ZN11FxManager_cC2Ev",
+        "_ZN11FxManager_cD1Ev",
+        "_ZN11FxManager_cD2Ev",
+        "_ZN14FxMemoryPool_cC1Ev",
+        "_ZN14FxMemoryPool_cC2Ev",
+        "_ZN14FxMemoryPool_cD1Ev",
+        "_ZN14FxMemoryPool_cD2Ev",
+        "_ZN10FxPrimBP_cC2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 168; k < 176; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_22,
+        "_ZN10FxPrimBP_cD1Ev",
+        "_ZN10FxPrimBP_cD2Ev",
+        "_ZN10FxPrimBP_cD0Ev",
+        "_ZN8FxPrim_cC2Ev",
+        "_ZN8FxPrim_cD1Ev",
+        "_ZN8FxPrim_cD2Ev",
+        "_ZN8FxPrim_cD0Ev",
+        "_ZN12FxSystemBP_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 176; k < 184; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_23,
+        "_ZN12FxSystemBP_cC2Ev",
+        "_ZN12FxSystemBP_cD1Ev",
+        "_ZN12FxSystemBP_cD2Ev",
+        "_ZN10FxSystem_cC1Ev",
+        "_ZN10FxSystem_cC2Ev",
+        "_ZN10FxSystem_cD1Ev",
+        "_ZN10FxSystem_cD2Ev",
+        "_ZN11FxPrtMult_cC1Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 184; k < 192; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_ctor_24,
+        "_ZN11FxPrtMult_cC2Ev") {
+    if (!g_glob.init(c)) return;
+    for (int k = 192; k < 193; ++k) runCtor(c, kCtor[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_0,
+        "_ZN4Fx_c17InitStaticSystemsEv",
+        "_ZN4Fx_c17InitEntitySystemsEv",
+        "_ZN4Fx_c4ExitEv",
+        "_ZN4Fx_c17ExitEntitySystemsEv",
+        "_ZN4Fx_c17ExitStaticSystemsEv",
+        "_ZN4Fx_c6UpdateEP8RwCameraf",
+        "_ZN4Fx_c6RenderEP8RwCamerah",
+        "_ZN4Fx_c5ResetEv") {
+    if (!g_glob.init(c)) return;
+    for (int k = 0; k < 8; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_1,
+        "_ZN4Fx_c8AddBloodER7CVectorS1_if",
+        "_ZN4Fx_c7AddWoodER7CVectorS1_if",
+        "_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff",
+        "_ZN4Fx_c12AddTyreBurstER7CVectorS1_",
+        "_ZN4Fx_c15AddBulletImpactER7CVectorS1_iif",
+        "_ZN4Fx_c14AddPunchImpactER7CVectorS1_i",
+        "_ZN4Fx_c9AddDebrisER7CVectorR6RwRGBAfi",
+        "_ZN4Fx_c8AddGlassER7CVectorR6RwRGBAfi") {
+    if (!g_glob.init(c)) return;
+    for (int k = 8; k < 16; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_2,
+        "_ZN4Fx_c13AddWheelSprayEP8CVehicle7CVectorhhf",
+        "_ZN4Fx_c13AddWheelGrassEP8CVehicle7CVectorhf",
+        "_ZN4Fx_c14AddWheelGravelEP8CVehicle7CVectorhf",
+        "_ZN4Fx_c11AddWheelMudEP8CVehicle7CVectorhf",
+        "_ZN4Fx_c12AddWheelSandEP8CVehicle7CVectorhf",
+        "_ZN4Fx_c12GetFxQualityEv",
+        "_ZN4Fx_c12AddWheelDustEP8CVehicle7CVectorhf",
+        "_ZN4Fx_c19TriggerWaterHydrantER7CVector") {
+    if (!g_glob.init(c)) return;
+    for (int k = 16; k < 24; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_3,
+        "_ZN4Fx_c14TriggerGunshotEP7CEntityR7CVectorS3_b",
+        "_ZN4Fx_c16CreateMatFromVecEP11RwMatrixTagP7CVectorS3_",
+        "_ZN4Fx_c15TriggerTankFireER7CVectorS1_",
+        "_ZN4Fx_c18TriggerWaterSplashER7CVector",
+        "_ZN4Fx_c19TriggerBulletSplashER7CVector",
+        "_ZN4Fx_c17TriggerFootSplashER7CVector",
+        "_ZN4Fx_c12SetFxQualityE11FxQuality_e",
+        "_ZN4Fx_c14CreateEntityFxEP7CEntityPcP5RwV3dP11RwMatrixTag") {
+    if (!g_glob.init(c)) return;
+    for (int k = 24; k < 32; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_4,
+        "_ZN4Fx_c15DestroyEntityFxEP7CEntity",
+        "_Z16RotateVecIntoVecP5RwV3dS0_S0_",
+        "_Z17RotateVecAboutVecP5RwV3dS0_S0_f",
+        "_ZN14FxEmitterPrt_cnaEm",
+        "_ZN13FxEmitterBP_cnwEm",
+        "_ZN13FxEmitterBP_c14CreateInstanceEv",
+        "_ZN13FxEmitterBP_c6UpdateEf",
+        "_ZN13FxEmitterBP_c14UpdateParticleEfP14FxEmitterPrt_c") {
+    if (!g_glob.init(c)) return;
+    for (int k = 32; k < 40; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_5,
+        "_ZN13FxEmitterBP_c15IsFxInfoPresentEi",
+        "_ZN13FxEmitterBP_c15FreePrtFromPrimEP10FxSystem_c",
+        "_ZN11FxEmitter_c4InitEP10FxPrimBP_cP10FxSystem_c",
+        "_ZN11FxEmitter_c6UpdateEff",
+        "_ZN11FxEmitter_c15CreateParticlesEff",
+        "_ZN11FxEmitter_c5ResetEv",
+        "_ZN11FxEmitter_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cffh",
+        "_ZN11FxEmitter_c14CreateParticleEP14EmissionInfo_tP11RwMatrixTagP5RwV3dfP11FxPrtMult_cfh") {
+    if (!g_glob.init(c)) return;
+    for (int k = 40; k < 48; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_6,
+        "_ZN11FxEmitter_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cffh",
+        "_Z19FindClosestPtOnLineP5RwV3dS0_S0_S0_",
+        "_ZN15FxInfoManager_c9AddFxInfoEi",
+        "_ZN15FxInfoManager_c19ProcessEmissionInfoEfffhP14EmissionInfo_t",
+        "_ZN15FxInfoManager_c19ProcessMovementInfoEffffhP14MovementInfo_t",
+        "_ZN15FxInfoManager_c17ProcessRenderInfoEffffhP12RenderInfo_t",
+        "_ZN13FxInfoNoise_c8GetValueEffffhPv",
+        "_ZN17FxInfoAttractPt_c8GetValueEffffhPv") {
+    if (!g_glob.init(c)) return;
+    for (int k = 48; k < 56; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_7,
+        "_ZN19FxInfoAttractLine_c8GetValueEffffhPv",
+        "_ZN21FxInfoGroundCollide_c8GetValueEffffhPv",
+        "_ZN12FxInfoWind_c8GetValueEffffhPv",
+        "_ZN14FxInfoJitter_c8GetValueEffffhPv",
+        "_ZN12FxInfoFlat_c8GetValueEffffhPv",
+        "_Z13LogTestMatrixPKcS0_i",
+        "_Z10TestMatrixP11RwMatrixTag",
+        "_ZN11FxManager_c4InitEv") {
+    if (!g_glob.init(c)) return;
+    for (int k = 56; k < 64; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_8,
+        "_ZN11FxManager_c4ExitEv",
+        "_ZN11FxManager_c19DestroyAllFxSystemsEv",
+        "_ZN11FxManager_c14GetFrustumInfoEv",
+        "_ZN11FxManager_c15CalcFrustumInfoEP8RwCamera",
+        "_ZN11FxManager_c6UpdateEP8RwCameraf",
+        "_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c",
+        "_ZN11FxManager_c6RenderEP8RwCamerah",
+        "_ZN11FxManager_c15UnloadFxProjectEv") {
+    if (!g_glob.init(c)) return;
+    for (int k = 64; k < 72; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_9,
+        "_ZN11FxManager_c14CreateFxSystemEPcP11RwMatrixTagS2_h",
+        "_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP11RwMatrixTagS3_h",
+        "_ZN11FxManager_c14FindFxSystemBPEPc",
+        "_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh",
+        "_ZN11FxManager_c14CreateFxSystemEP12FxSystemBP_cP5RwV3dP11RwMatrixTagh",
+        "_ZN11FxManager_c12ShouldCreateEP12FxSystemBP_cP11RwMatrixTagS3_h",
+        "_ZN11FxManager_c16FxRwMatrixCreateEv",
+        "_ZN11FxManager_c17FxRwMatrixDestroyEP11RwMatrixTag") {
+    if (!g_glob.init(c)) return;
+    for (int k = 72; k < 80; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_10,
+        "_ZN11FxManager_c14ReturnParticleEP14FxEmitterPrt_c",
+        "_ZN11FxManager_c11GetParticleEa",
+        "_ZN11FxManager_c11SetWindDataEP5RwV3dPf",
+        "_ZN14FxMemoryPool_c4InitEv",
+        "_ZN14FxMemoryPool_c4ExitEv",
+        "_ZN14FxMemoryPool_c5ResetEv",
+        "_ZN14FxMemoryPool_c6GetMemEii",
+        "_ZN14FxMemoryPool_c8OptimiseEv") {
+    if (!g_glob.init(c)) return;
+    for (int k = 80; k < 88; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_11,
+        "_ZN10FxPrimBP_c11GetRWMatrixEP11RwMatrixTag",
+        "_ZN8FxPrim_c6EnableEh",
+        "_ZN10FxSphere_cnwEmi",
+        "_ZN10FxSphere_cdlEPv",
+        "_ZN15FxFrustumInfo_c11IsCollisionEP10FxSphere_c",
+        "_ZN12FxSystemBP_cnwEm",
+        "_ZN12FxSystemBP_c6UnloadEv",
+        "_ZN12FxSystemBP_c6UpdateEf") {
+    if (!g_glob.init(c)) return;
+    for (int k = 88; k < 96; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_12,
+        "_ZN12FxSystemBP_c6RenderEP8RwCamerafh",
+        "_ZN12FxSystemBP_c17FreePrtFromSystemEP10FxSystem_c",
+        "_ZN12FxSystemBP_c17GetBoundingSphereEv",
+        "_ZN12FxSystemBP_c17SetBoundingSphereEP5RwV3df",
+        "_ZN10FxSystem_c4PlayEv",
+        "_ZN10FxSystem_c5PauseEv",
+        "_ZN10FxSystem_c4StopEv",
+        "_ZN10FxSystem_c11PlayAndKillEv") {
+    if (!g_glob.init(c)) return;
+    for (int k = 96; k < 104; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_13,
+        "_ZN10FxSystem_c4KillEv",
+        "_ZN10FxSystem_c12AttachToBoneEP7CEntityi",
+        "_ZN10FxSystem_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cfffh",
+        "_ZN10FxSystem_c11AddParticleEP11RwMatrixTagP5RwV3dfP11FxPrtMult_cfffh",
+        "_ZN10FxSystem_c10EnablePrimEih",
+        "_ZN10FxSystem_c9SetMatrixEP11RwMatrixTag",
+        "_ZN10FxSystem_c12SetOffsetPosEP5RwV3d",
+        "_ZN10FxSystem_c12AddOffsetPosEP5RwV3d") {
+    if (!g_glob.init(c)) return;
+    for (int k = 104; k < 112; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_14,
+        "_ZN10FxSystem_c12SetConstTimeEhf",
+        "_ZN10FxSystem_c11SetRateMultEf",
+        "_ZN10FxSystem_c11SetTimeMultEf",
+        "_ZN10FxSystem_c9SetVelAddEP5RwV3d",
+        "_ZN10FxSystem_c4InitEP12FxSystemBP_cP11RwMatrixTagS3_",
+        "_ZN10FxSystem_c4ExitEv",
+        "_ZN10FxSystem_c9IsVisibleEv",
+        "_ZN10FxSystem_c20GetBoundingSphereWldEP10FxSphere_c") {
+    if (!g_glob.init(c)) return;
+    for (int k = 112; k < 120; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_15,
+        "_ZN10FxSystem_c6UpdateEP8RwCameraf",
+        "_ZN10FxSystem_c18GetCompositeMatrixEP11RwMatrixTag",
+        "_ZN10FxSystem_c9DoFxAudioE7CVector",
+        "_ZN10FxSystem_c16CopyParentMatrixEv",
+        "_ZN10FxSystem_c13GetPlayStatusEv",
+        "_ZN10FxSystem_c17SetLocalParticlesEh",
+        "_ZN10FxSystem_c15ForAllParticlesEPFvP10Particle_ciPPvES2_",
+        "_ZN10FxSystem_c19UpdateBoundingBoxCBEP10Particle_ciPPv") {
+    if (!g_glob.init(c)) return;
+    for (int k = 120; k < 128; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_16,
+        "_ZN10FxSystem_c14GetBoundingBoxEP7FxBox_c",
+        "_ZN10FxSystem_c20GetBoundingSphereLclEP10FxSphere_c",
+        "_ZN10FxSystem_c17SetBoundingSphereEP10FxSphere_c",
+        "_ZN10FxSystem_c19ResetBoundingSphereEv",
+        "_ZN10FxSystem_c14SetZTestEnableEh",
+        "_ZN10FxSystem_c17SetMustCreatePrtsEh",
+        "_Z8OpenFilePKcS0_",
+        "_ZN11FxPrtMult_cC1Efffffff") {
+    if (!g_glob.init(c)) return;
+    for (int k = 128; k < 136; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}
+
+DT_TEST(fx_wave5, fx_w5_meth_17,
+        "_ZN11FxPrtMult_cC2Efffffff",
+        "_ZN11FxPrtMult_c5SetUpEfffffff") {
+    if (!g_glob.init(c)) return;
+    for (int k = 136; k < 138; ++k) runMeth(c, kMeth[k]);
+    g_glob.restore();
+}

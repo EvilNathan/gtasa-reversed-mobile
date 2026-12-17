@@ -350,6 +350,28 @@ void craftEvent(void* b, int variant, Dummies& d,
         // 0x48 stays a valid pointer (KnockOffBike vehicle); the
         // Damage response bytes there are the pointer's low bytes.
     }
+    if (mangled && std::strstr(mangled, "CEventGunShot")) {
+        // Sane shot geometry for every variant (r4: variant 1
+        // left pointer bits as origin + silent byte, sending
+        // AffectsPed into LOS with a garbage origin: orig=1
+        // rev=0).  Ped dummy is at (10,20,1), forward (0,-1,0);
+        // origin (10,10,1) gives a positive dot and a clear LOS.
+        at<float>(b, 0x20) = 10.f; at<float>(b, 0x24) = 10.f;
+        at<float>(b, 0x28) = 1.f;  // shot origin
+        at<float>(b, 0x2C) = 10.f; at<float>(b, 0x30) = 20.f;
+        at<float>(b, 0x34) = 1.f;  // shot target
+        at<u8>(b, 0x38) = 0;       // not silent
+    }
+    if (mangled && (std::strstr(mangled, "CEventSoundLoud") ||
+                    std::strstr(mangled, "CEventSoundQuiet"))) {
+        // Keep the fake vtable consistent with the members:
+        // virtual GetSourceEntity/GetLocalSoundLevel must agree
+        // with m_pEntityMakingSound (+0x18) and m_Volume (+0x20)
+        // (r4 SoundQuiet AffectsPed orig=0 rev=1).
+        at<float>(b, 0x20) = 80.f;
+        ctrl(b).source = variant ? at<void*>(b, 0x18) : nullptr;
+        ctrl(b).localSound = 80.f;
+    }
     if (mangled && variant >= 2) {
         auto has = [&](const char* sub) {
             return std::strstr(mangled, sub) != nullptr;
@@ -954,7 +976,7 @@ void case_group(dt::Ctx& c) {
 
 
 // ---- case: CEventHandler (claimed subset) + CEventHandlerHistory ----
-void case_handler_upto(dt::Ctx& c, int upto) {
+void case_handler_upto(dt::Ctx& c, int upto, int from = 0) {
     Dummies d; d.init();
     RefGuard rg; if (!rg.install(c)) return;
     TimerGuard tg;
@@ -962,6 +984,7 @@ void case_handler_upto(dt::Ctx& c, int upto) {
     using VoidFn = void (*)(void*);
     // History: no ctor symbol; crafted zeroed buffer 0x30
     alignas(16) unsigned char ha[0x30], hb[0x30];
+    alignas(16) unsigned char hda[0x60], hdb[0x60];
     auto freshHist = [&]() { zero(ha, sizeof ha); zero(hb, sizeof hb); };
     auto expectHist = [&](const char* w) {
         // pointer slots hold distinct fake clones: compare shape only
@@ -980,6 +1003,11 @@ void case_handler_upto(dt::Ctx& c, int upto) {
         }
         freshHist();
     };
+    if (from == 1) goto hseg1;
+    if (from == 2) goto hseg2;
+    if (from == 3) goto hseg3;
+    if (from == 4) goto hseg4;
+    if (from == 5) goto hseg5;
     // D1/D2/Flush/ClearAllEvents with fake events in slots
     for (const char* m : {"_ZN20CEventHandlerHistoryD1Ev",
                           "_ZN20CEventHandlerHistoryD2Ev",
@@ -1041,6 +1069,7 @@ void case_handler_upto(dt::Ctx& c, int upto) {
         expectHist("RecordCurrentEvent replace");
         freeHist();
     }
+  hseg1:
     if (upto < 1) return; // split checkpoint
     // StoreActiveEvent / TickStoredEvent / getters / clear temp/non-temp
     {
@@ -1110,7 +1139,6 @@ void case_handler_upto(dt::Ctx& c, int upto) {
                         "TakesPriorityOverCurrentEvent empty");
     }
     // Handler ctor/dtor/GetCurrentEventType/Flush/FlushImmediately
-    alignas(16) unsigned char hda[0x60], hdb[0x60];
     {
         using CtorFn = void (*)(void*, void*);
         for (const char* m : {"_ZN13CEventHandlerC1EP4CPed",
@@ -1162,6 +1190,7 @@ void case_handler_upto(dt::Ctx& c, int upto) {
                                 atc<void*>(hdb, off) != nullptr, m);
         }
     }
+  hseg2:
     if (upto < 2) return; // split checkpoint
     // IsTemporaryEvent sweep
     {
@@ -1290,6 +1319,7 @@ void case_handler_upto(dt::Ctx& c, int upto) {
         zero(d.intel, sizeof d.intel);
         at<void*>(d.intel, 0x08) = g_task200;
     }
+  hseg3:
     if (upto < 3) return; // split checkpoint
     // HandleEvents: empty group, then unknown-type fake event
     {
@@ -1336,8 +1366,14 @@ void case_handler_upto(dt::Ctx& c, int upto) {
         zero(d.intel, sizeof d.intel);
         at<void*>(d.intel, 0x08) = g_task200;
     }
-    // IsKillTaskAppropriate / RegisterKill / ComputePersonality (early)
+  hseg4:
+    if (upto < 4) return; // split checkpoint
+    // IsKillTaskAppropriate / RegisterKill (early paths)
     {
+        using CtorFn = void (*)(void*, void*);
+        CtorFn oc, rc;
+        if (!c.pair("_ZN13CEventHandlerC1EP4CPed", oc, rc)) return;
+        oc(hda, d.ped); rc(hdb, d.ped);
         using Fn = bool (*)(void*, void*, void*, const void*);
         Fn o, r;
         if (!c.pair("_ZN13CEventHandler21IsKillTaskAppropriateEP4CPedS1_RK6CEvent", o, r)) return;
@@ -1362,6 +1398,15 @@ void case_handler_upto(dt::Ctx& c, int upto) {
         oreg(d.ped, nullptr, 0, false);
         rreg(d.ped, nullptr, 0, false);
         c.check(true, "RegisterKill early paths");
+    }
+  hseg5:
+    if (upto < 5) return; // split checkpoint
+    // ComputePersonalityResponseToDamage (early paths)
+    {
+        using CtorFn = void (*)(void*, void*);
+        CtorFn oc, rc;
+        if (!c.pair("_ZN13CEventHandlerC1EP4CPed", oc, rc)) return;
+        oc(hda, d.ped); rc(hdb, d.ped);
         using PersFn = void (*)(void*, void*, void*);
         PersFn op, rp;
         if (!c.pair("_ZN13CEventHandler34ComputePersonalityResponseToDamageEP12CEventDamageP7CEntity", op, rp)) return;
@@ -2445,6 +2490,13 @@ void runClone(dt::Ctx& c, const Row* rows, size_t n) {
         Fn o, r;
         if (!c.pair(row.mangled, o, r)) return;
         pg.po.init(16, 0); pg.pr.init(16, 0);
+        // Normalise allocator padding: orig ctors leave some
+        // padding bytes as the 0x5A pool pattern while rev
+        // zeroes them (r4 clone 8 fails, first diff @18
+        // orig=5a rev=00).  Zero storage on both sides so only
+        // fields a ctor actually writes are compared.
+        zero(pg.po.storage, sizeof pg.po.storage);
+        zero(pg.pr.storage, sizeof pg.pr.storage);
         for (int variant : {1, 0}) {
             if (variant == 0 && unguardedCtor(row.mangled)) continue;
             if (variant == 0 && isGroupEvent(row.mangled)) continue;
@@ -2792,7 +2844,7 @@ DT_TEST(events, events_handler_history_2,
         "_ZN13CEventHandlerD2Ev",
         "_ZNK13CEventHandler19GetCurrentEventTypeEv",
         "_ZN13CEventHandler5FlushEv",
-        "_ZN13CEventHandler16FlushImmediatelyEv") { case_handler_upto(c, 1); }
+        "_ZN13CEventHandler16FlushImmediatelyEv") { case_handler_upto(c, 1, 1); }
 
 DT_TEST(events, events_handler_history_3,
         "_ZN13CEventHandler16IsTemporaryEventERK6CEvent",
@@ -2802,13 +2854,17 @@ DT_TEST(events, events_handler_history_3,
         "_ZN13CEventHandler31ComputeVehicleHitAndRunResponseEP6CEventP5CTaskS3_",
         "_ZN13CEventHandler39ComputeBuildingCollisionPassiveResponseEP6CEventP5CTaskS3_",
         "_ZN13CEventHandler18RecordPassiveEventERK6CEvent",
-        "_ZN13CEventHandler17RecordActiveEventERK6CEvent") { case_handler_upto(c, 2); }
+        "_ZN13CEventHandler17RecordActiveEventERK6CEvent") { case_handler_upto(c, 2, 2); }
 
 DT_TEST(events, events_handler_history_4,
-        "_ZN13CEventHandler12HandleEventsEv",
+        "_ZN13CEventHandler12HandleEventsEv") { case_handler_upto(c, 3, 3); }
+
+DT_TEST(events, events_handler_history_5,
         "_ZN13CEventHandler21IsKillTaskAppropriateEP4CPedS1_RK6CEvent",
-        "_ZN13CEventHandler34ComputePersonalityResponseToDamageEP12CEventDamageP7CEntity",
-        "_ZN13CEventHandler12RegisterKillEPK4CPedPK7CEntity11eWeaponTypeb") { case_handler_upto(c, 3); }
+        "_ZN13CEventHandler12RegisterKillEPK4CPedPK7CEntity11eWeaponTypeb") { case_handler_upto(c, 4, 4); }
+
+DT_TEST(events, events_handler_history_6,
+        "_ZN13CEventHandler34ComputePersonalityResponseToDamageEP12CEventDamageP7CEntity") { case_handler_upto(c, 5, 5); }
 
 DT_TEST(events, events_global_inform_queues,
     "_ZN17CEventGlobalGroupD1Ev",
@@ -3300,26 +3356,46 @@ DT_TEST(events, events_affects_ped_group_1,
   runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
 }
 
-DT_TEST(events, events_affects_ped_group_2,
+DT_TEST(events, events_affects_ped_group_2_1,
         "_ZNK11CEventDeath10AffectsPedEP4CPed",
-        "_ZNK13CEventDeadPed10AffectsPedEP4CPed",
+        "_ZNK13CEventDeadPed10AffectsPedEP4CPed") {
+  static const Row kRows[] = {
+    {"_ZNK11CEventDeath10AffectsPedEP4CPed", 24, 0},
+    {"_ZNK13CEventDeadPed10AffectsPedEP4CPed", 40, 0}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_2_2,
         "_ZNK16CEventGroupEvent10AffectsPedEP4CPed",
-        "_ZNK16CEventGroupEvent15AffectsPedGroupEP9CPedGroup",
+        "_ZNK16CEventGroupEvent15AffectsPedGroupEP9CPedGroup") {
+  static const Row kRows[] = {
+    {"_ZNK16CEventGroupEvent10AffectsPedEP4CPed", 32, 0},
+    {"_ZNK16CEventGroupEvent15AffectsPedGroupEP9CPedGroup", 32, 1}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_2_3,
         "_ZNK25CEventPotentialGetRunOver10AffectsPedEP4CPed",
-        "_ZNK30CEventPotentialWalkIntoVehicle10AffectsPedEP4CPed",
+        "_ZNK30CEventPotentialWalkIntoVehicle10AffectsPedEP4CPed") {
+  static const Row kRows[] = {
+    {"_ZNK25CEventPotentialGetRunOver10AffectsPedEP4CPed", 32, 0},
+    {"_ZNK30CEventPotentialWalkIntoVehicle10AffectsPedEP4CPed", 40, 0}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_2_4,
         "_ZNK29CEventPotentialWalkIntoObject10AffectsPedEP4CPed",
-        "_ZNK26CEventPotentialWalkIntoPed10AffectsPedEP4CPed",
+        "_ZNK26CEventPotentialWalkIntoPed10AffectsPedEP4CPed") {
+  static const Row kRows[] = {
+    {"_ZNK29CEventPotentialWalkIntoObject10AffectsPedEP4CPed", 40, 0},
+    {"_ZNK26CEventPotentialWalkIntoPed10AffectsPedEP4CPed", 48, 0}};
+  runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_affects_ped_group_2_5,
         "_ZNK25CEventPedEnteredMyVehicle10AffectsPedEP4CPed",
         "_ZNK13CEventRevived10AffectsPedEP4CPed") {
   static const Row kRows[] = {
-    {"_ZNK11CEventDeath10AffectsPedEP4CPed", 24, 0},
-    {"_ZNK13CEventDeadPed10AffectsPedEP4CPed", 40, 0},
-    {"_ZNK16CEventGroupEvent10AffectsPedEP4CPed", 32, 0},
-    {"_ZNK16CEventGroupEvent15AffectsPedGroupEP9CPedGroup", 32, 1},
-    {"_ZNK25CEventPotentialGetRunOver10AffectsPedEP4CPed", 32, 0},
-    {"_ZNK30CEventPotentialWalkIntoVehicle10AffectsPedEP4CPed", 40, 0},
-    {"_ZNK29CEventPotentialWalkIntoObject10AffectsPedEP4CPed", 40, 0},
-    {"_ZNK26CEventPotentialWalkIntoPed10AffectsPedEP4CPed", 48, 0},
     {"_ZNK25CEventPedEnteredMyVehicle10AffectsPedEP4CPed", 48, 0},
     {"_ZNK13CEventRevived10AffectsPedEP4CPed", 16, 0}};
   runAffects(c, kRows, sizeof kRows / sizeof kRows[0]);
@@ -3500,26 +3576,46 @@ DT_TEST(events, events_misc_virtuals_1,
   runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
 }
 
-DT_TEST(events, events_misc_virtuals_2,
+DT_TEST(events, events_misc_virtuals_2_1,
         "_ZNK13CEventGunShot15IsCriminalEventEv",
-        "_ZNK13CEventGunShot19ReportCriminalEventEP4CPed",
+        "_ZNK13CEventGunShot19ReportCriminalEventEP4CPed") {
+  static const Row kRows[] = {
+    {"_ZNK13CEventGunShot15IsCriminalEventEv", 64, 4},
+    {"_ZNK13CEventGunShot19ReportCriminalEventEP4CPed", 64, 5}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_2_2,
         "_ZNK22CEventVehicleCollision17TakesPriorityOverERK6CEvent",
-        "_ZNK25CEventPedCollisionWithPed17TakesPriorityOverERK6CEvent",
+        "_ZNK25CEventPedCollisionWithPed17TakesPriorityOverERK6CEvent") {
+  static const Row kRows[] = {
+    {"_ZNK22CEventVehicleCollision17TakesPriorityOverERK6CEvent", 64, 0},
+    {"_ZNK25CEventPedCollisionWithPed17TakesPriorityOverERK6CEvent", 64, 0}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_2_3,
         "_ZNK21CEventObjectCollision17IsHeadOnCollisionERK4CPed",
-        "_ZNK21CEventObjectCollision17TakesPriorityOverERK6CEvent",
+        "_ZNK21CEventObjectCollision17TakesPriorityOverERK6CEvent") {
+  static const Row kRows[] = {
+    {"_ZNK21CEventObjectCollision17IsHeadOnCollisionERK4CPed", 56, 9},
+    {"_ZNK21CEventObjectCollision17TakesPriorityOverERK6CEvent", 56, 0}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_2_4,
         "_ZNK23CEventBuildingCollision17TakesPriorityOverERK6CEvent",
-        "_ZN23CEventBuildingCollision24CanTreatBuildingAsObjectERK9CBuilding",
+        "_ZN23CEventBuildingCollision24CanTreatBuildingAsObjectERK9CBuilding") {
+  static const Row kRows[] = {
+    {"_ZNK23CEventBuildingCollision17TakesPriorityOverERK6CEvent", 56, 0},
+    {"_ZN23CEventBuildingCollision24CanTreatBuildingAsObjectERK9CBuilding", 56, 10}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_2_5,
         "_ZNK23CEventBuildingCollision17IsHeadOnCollisionERK4CPed",
         "_ZN12CEventDamage4FromERKS_") {
   static const Row kRows[] = {
-    {"_ZNK13CEventGunShot15IsCriminalEventEv", 64, 4},
-    {"_ZNK13CEventGunShot19ReportCriminalEventEP4CPed", 64, 5},
-    {"_ZNK22CEventVehicleCollision17TakesPriorityOverERK6CEvent", 64, 0},
-    {"_ZNK25CEventPedCollisionWithPed17TakesPriorityOverERK6CEvent", 64, 0},
-    {"_ZNK21CEventObjectCollision17IsHeadOnCollisionERK4CPed", 56, 9},
-    {"_ZNK21CEventObjectCollision17TakesPriorityOverERK6CEvent", 56, 0},
-    {"_ZNK23CEventBuildingCollision17TakesPriorityOverERK6CEvent", 56, 0},
-    {"_ZN23CEventBuildingCollision24CanTreatBuildingAsObjectERK9CBuilding", 56, 10},
     {"_ZNK23CEventBuildingCollision17IsHeadOnCollisionERK4CPed", 56, 9},
     {"_ZN12CEventDamage4FromERKS_", 80, 16}};
   runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
@@ -3550,26 +3646,46 @@ DT_TEST(events, events_misc_virtuals_3,
   runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
 }
 
-DT_TEST(events, events_misc_virtuals_4,
+DT_TEST(events, events_misc_virtuals_4_1,
         "_ZNK16CEventGroupEvent35BaseEventTakesPriorityOverBaseEventERKS_",
-        "_ZNK30CEventPotentialWalkIntoVehicle17TakesPriorityOverERK6CEvent",
+        "_ZNK30CEventPotentialWalkIntoVehicle17TakesPriorityOverERK6CEvent") {
+  static const Row kRows[] = {
+    {"_ZNK16CEventGroupEvent35BaseEventTakesPriorityOverBaseEventERKS_", 32, 18},
+    {"_ZNK30CEventPotentialWalkIntoVehicle17TakesPriorityOverERK6CEvent", 40, 0}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_4_2,
         "_ZNK29CEventPotentialWalkIntoObject17TakesPriorityOverERK6CEvent",
-        "_ZNK26CEventPotentialWalkIntoPed17TakesPriorityOverERK6CEvent",
+        "_ZNK26CEventPotentialWalkIntoPed17TakesPriorityOverERK6CEvent") {
+  static const Row kRows[] = {
+    {"_ZNK29CEventPotentialWalkIntoObject17TakesPriorityOverERK6CEvent", 40, 0},
+    {"_ZNK26CEventPotentialWalkIntoPed17TakesPriorityOverERK6CEvent", 48, 0}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_4_3,
         "_ZN15CEventAttractor14IsEffectActiveEPK7CEntityPK9C2dEffect",
-        "_ZNK21CEventAcquaintancePed17TakesPriorityOverERK6CEvent",
+        "_ZNK21CEventAcquaintancePed17TakesPriorityOverERK6CEvent") {
+  static const Row kRows[] = {
+    {"_ZN15CEventAttractor14IsEffectActiveEPK7CEntityPK9C2dEffect", 48, 11},
+    {"_ZNK21CEventAcquaintancePed17TakesPriorityOverERK6CEvent", 32, 0}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_4_4,
         "_ZN18CEventKnockOffBike4FromERKS_",
-        "_ZN18CEventKnockOffBikeaSERKS_",
+        "_ZN18CEventKnockOffBikeaSERKS_") {
+  static const Row kRows[] = {
+    {"_ZN18CEventKnockOffBike4FromERKS_", 80, 16},
+    {"_ZN18CEventKnockOffBikeaSERKS_", 80, 17}};
+  runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
+}
+
+DT_TEST(events, events_misc_virtuals_4_5,
         "_ZNK18CEventKnockOffBike15IsCriminalEventEv",
         "_ZNK18CEventKnockOffBike19ReportCriminalEventEP4CPed") {
   static const Row kRows[] = {
-    {"_ZNK16CEventGroupEvent35BaseEventTakesPriorityOverBaseEventERKS_", 32, 18},
-    {"_ZNK30CEventPotentialWalkIntoVehicle17TakesPriorityOverERK6CEvent", 40, 0},
-    {"_ZNK29CEventPotentialWalkIntoObject17TakesPriorityOverERK6CEvent", 40, 0},
-    {"_ZNK26CEventPotentialWalkIntoPed17TakesPriorityOverERK6CEvent", 48, 0},
-    {"_ZN15CEventAttractor14IsEffectActiveEPK7CEntityPK9C2dEffect", 48, 11},
-    {"_ZNK21CEventAcquaintancePed17TakesPriorityOverERK6CEvent", 32, 0},
-    {"_ZN18CEventKnockOffBike4FromERKS_", 80, 16},
-    {"_ZN18CEventKnockOffBikeaSERKS_", 80, 17},
     {"_ZNK18CEventKnockOffBike15IsCriminalEventEv", 80, 4},
     {"_ZNK18CEventKnockOffBike19ReportCriminalEventEP4CPed", 80, 5}};
   runMisc(c, kRows, sizeof kRows / sizeof kRows[0]);
@@ -4346,6 +4462,11 @@ DT_TEST(events, events_d0_2,
   runD0(c, kRows, sizeof kRows / sizeof kRows[0]);
 }
 
+// Abstract/intermediate D0s are a bare brk #1 in the original
+// (TERAMATI: CEventAcquaintancePed 0x448160, CEventVehicleDamage
+// 0x44AE08, CEventPlayerCommandToGroup 0x44BDA4) and are NOT
+// tested/credited; they stay reversed.  They caused the r4
+// d0_3/d0_4/d0_5 crashes.
 DT_TEST(events, events_d0_3,
         "_ZN13CEventSexyPedD0Ev",
         "_ZN17CEventSexyVehicleD0Ev",
@@ -4353,7 +4474,6 @@ DT_TEST(events, events_d0_3,
         "_ZN15CEventPedToFleeD0Ev",
         "_ZN15CEventAttractorD0Ev",
         "_ZN20CEventVehicleToStealD0Ev",
-        "_ZN21CEventAcquaintancePedD0Ev",
         "_ZN19CEventVehicleThreatD0Ev",
         "_ZN18CEventKnockOffBikeD0Ev",
         "_ZN16CEventGunAimedAtD0Ev") {
@@ -4364,7 +4484,6 @@ DT_TEST(events, events_d0_3,
     {"_ZN15CEventPedToFleeD0Ev", 24, 0},
     {"_ZN15CEventAttractorD0Ev", 48, 0},
     {"_ZN20CEventVehicleToStealD0Ev", 24, 0},
-    {"_ZN21CEventAcquaintancePedD0Ev", 32, 0},
     {"_ZN19CEventVehicleThreatD0Ev", 32, 0},
     {"_ZN18CEventKnockOffBikeD0Ev", 80, 0},
     {"_ZN16CEventGunAimedAtD0Ev", 32, 0}};
@@ -4380,7 +4499,6 @@ DT_TEST(events, events_d0_4,
         "_ZN13CEventInWaterD0Ev",
         "_ZN16CEventStuckInAirD0Ev",
         "_ZN23CEventCopCarBeingStolenD0Ev",
-        "_ZN19CEventVehicleDamageD0Ev",
         "_ZN13CEventSpecialD0Ev") {
   static const Row kRows[] = {
     {"_ZN19CEventScriptCommandD0Ev", 40, 0},
@@ -4391,7 +4509,6 @@ DT_TEST(events, events_d0_4,
     {"_ZN13CEventInWaterD0Ev", 24, 0},
     {"_ZN16CEventStuckInAirD0Ev", 24, 0},
     {"_ZN23CEventCopCarBeingStolenD0Ev", 32, 0},
-    {"_ZN19CEventVehicleDamageD0Ev", 48, 0},
     {"_ZN13CEventSpecialD0Ev", 24, 0}};
   runD0(c, kRows, sizeof kRows / sizeof kRows[0]);
 }
@@ -4404,7 +4521,6 @@ DT_TEST(events, events_d0_5,
         "_ZN22CEventGunShotWhizzedByD0Ev",
         "_ZN21CEventSeenPanickedPedD0Ev",
         "_ZN15CEventAreaCodesD0Ev",
-        "_ZN26CEventPlayerCommandToGroupD0Ev",
         "_ZN12CEventDangerD0Ev",
         "_ZN13CEventSeenCopD0Ev") {
   static const Row kRows[] = {
@@ -4415,7 +4531,6 @@ DT_TEST(events, events_d0_5,
     {"_ZN22CEventGunShotWhizzedByD0Ev", 64, 0},
     {"_ZN21CEventSeenPanickedPedD0Ev", 32, 0},
     {"_ZN15CEventAreaCodesD0Ev", 24, 0},
-    {"_ZN26CEventPlayerCommandToGroupD0Ev", 32, 0},
     {"_ZN12CEventDangerD0Ev", 40, 0},
     {"_ZN13CEventSeenCopD0Ev", 32, 0}};
   runD0(c, kRows, sizeof kRows / sizeof kRows[0]);

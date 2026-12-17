@@ -1087,19 +1087,16 @@ uint8 CVehicle::SpecialEntityCalcCollisionSteps(
 
 // 0x6A65DC. Handling class nibble at pHandling+0xCF.
 eVehicleAppearance CVehicle::GetVehicleAppearance() const {
+    // TERAMATI 0x6A65DC jump table @0x7623E8: handling nibble
+    // 0->CAR(1), 1->BIKE(2), 2->HELI(3), 4->PLANE(5), 8->BOAT(4),
+    // 3/5/6/7 and >8 -> UNKNOWN(0).
     switch (At<uint8>(pHandling, 0xCF) & 0xF) {
-    case 0: case 1: case 2: case 3: case 4:
-        return APR_CAR;
-    case 5:
-        return APR_BIKE;
-    case 6:
-        return APR_HELI;
-    case 7:
-        return APR_BOAT;
-    case 8:
-        return APR_PLANE;
-    default:
-        return APR_UNKNOWN;
+    case 0: return APR_CAR;
+    case 1: return APR_BIKE;
+    case 2: return APR_HELI;
+    case 4: return APR_PLANE;
+    case 8: return APR_BOAT;
+    default: return APR_UNKNOWN;
     }
 }
 
@@ -2503,8 +2500,10 @@ void CVehicle::RemoveReplacementUpgrade(int32 frameId) {
 
 // 0x6B12A0
 int32 CVehicle::GetSpareHasslePosId() {
-    int32 positions = m_vehicleType == 9 || m_vehicleType == 10 ||
-                              m_vehicleType == 11
+    // TERAMATI 0x6B12A0: types 9..11 AND 2 get 2 positions,
+    // type 0 gets 6, anything else returns -1 immediately.
+    int32 positions = (m_vehicleType >= 9 && m_vehicleType <= 11) ||
+                              m_vehicleType == 2
                           ? 2
                       : m_vehicleType == 0 ? 6
                                            : 0;

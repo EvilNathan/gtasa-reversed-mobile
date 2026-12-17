@@ -405,7 +405,8 @@ RpTriStripPolygon* RpTriStripPolygonFollowStrip(
     return nullptr;
 }
 
-static RpTriStripEdge* _rpTriStripEdgeFindNext(
+static __attribute__((used, noinline)) RpTriStripEdge*
+_rpTriStripEdgeFindNext(
     RpTriStripEdge* edge, RpTriStripPolygon* polygon,
     uint16 otherIndex, uint32 testFrame) {
     for (int32 pass = 0; pass < 2; pass++) {

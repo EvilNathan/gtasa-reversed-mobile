@@ -97,7 +97,7 @@ void CQuaternion::Get(float* a, float* b, float* c) const {
     const float upY = 1.0f - (x * (x + x) + z * (z + z));
     const float upZ = y * (z + z) + (x + x) * w;
     const float atY = y * (z + z) - (x + x) * w;
-    const float rightZ = x * (z + z) - (y + y) * w;
+    const float atX = x * (z + z) + (y + y) * w;
 
     float angleC = std::atan2(rightY, upY);
     if (angleC < 0.0f) angleC += kTwoPi;
@@ -109,10 +109,12 @@ void CQuaternion::Get(float* a, float* b, float* c) const {
     if (angleA < 0.0f) angleA += kTwoPi;
     *a = angleA;
 
-    // atan2(rightZ*cosC + upZ*sinC, rightX*cosC - upX*sinC)
-    // (TERAMATI disasm + PLT sinf/cosf order; A/B r2 Get euler).
-    float angleB = std::atan2(rightZ * cosC + upZ * sinC,
-                              rightX * cosC - upX * sinC);
+    // TERAMATI 0x5389E8 tail: fnmadd/fnmsub give
+    // atan2(atX*cosC + upZ*sinC, -(rightX*cosC + upX*sinC)).
+    // (Earlier rightZ / rightX*cosC-upX*sinC reading was wrong;
+    // r4 maths 1993/6000 + animation 400/403 fails.)
+    float angleB = std::atan2(atX * cosC + upZ * sinC,
+                              -(rightX * cosC + upX * sinC));
     if (angleB < 0.0f) angleB += kTwoPi;
     *b = angleB;
 }

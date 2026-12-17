@@ -28,3 +28,14 @@ void CDebug::DebugDisplayTextBuffer() {
 
 // DebugLog (0x3C0654, weak) is defined inline in Debug.h,
 // matching its vague-linkage symbol in the original.
+
+// CDebug::DebugLog (0x3C0654, weak/inline in the original header):
+// every caller inlined the empty variadic body, so no symbol was
+// emitted. Explicit out-of-line entry with the exact ledger
+// symbol; observable behaviour is the same empty body (format and
+// arguments ignored, nothing printed or stored).
+extern "C" void CDebugDebugLogEntry(const char* format, ...)
+    asm("_ZN6CDebug8DebugLogEPKcz");
+extern "C" void CDebugDebugLogEntry(const char* format, ...) {
+    (void)format;
+}

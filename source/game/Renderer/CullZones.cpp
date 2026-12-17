@@ -151,7 +151,10 @@ void CCullZones::AddCullZone(const CVector& pos, float halfVec1X,
         CAttributeZone& zone = aTunnelAttributeZones[NumTunnelAttributeZones++];
         FillZoneDef(zone.ZoneDef, pos, halfVec1X, halfVec1Y, minZ, halfVec2X,
                     halfVec2Y, maxZ);
-        zone.Flags = static_cast<int16>(flags & 0xF77F);
+        // TERAMATI (r4 cull_zones @16 orig=82 rev=02; disasm
+        // 0x6F42A0): tunnel zone keeps the FULL flags; only the
+        // remainder for the normal zone is masked with 0xF77F.
+        zone.Flags = static_cast<int16>(flags);
         flags = static_cast<uint16>(flags & 0xF77F);
     }
     if (flags) {

@@ -1098,8 +1098,11 @@ void CRadar::SetCoordBlipAppearance(int32 id, uint8 appearance) {
 }
 
 void CRadar::SetBlipFriendly(int32 id, uint8 state) {
+    // TERAMATI 0x527F94 bfi w9,w1,#3,#1: only state bit0 lands
+    // in the friendly flag (even nonzero state clears it; r4
+    // radar op11 34 fails with state != 0).
     if (sRadarTrace* t = SetterTrace(id))
-        SetFlagBit(*t, 0x0008, state != 0);
+        SetFlagBit(*t, 0x0008, (state & 1) != 0);
 }
 
 void CRadar::SetBlipEntryExit(int32 id, CEntryExit* entryExit) {

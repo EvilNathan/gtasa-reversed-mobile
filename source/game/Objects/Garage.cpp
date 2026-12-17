@@ -305,7 +305,7 @@ void CGarage::InitDoorsAtStart() {
     if (Type > 45)
         return;
     // Type sets TERAMATI from the bit masks in the disassembly.
-    static const uint64 kClosedTypes = 0x00003FFFFFDFC2ull;
+    static const uint64 kClosedTypes = 0x00003FFFFFFFDFC2ull;
     if ((kClosedTypes >> Type) & 1) {
         State = 0;
         Openness = 0.0f;

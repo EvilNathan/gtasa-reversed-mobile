@@ -961,6 +961,7 @@ int mpg123_set_filesize(Mpg123Handle *mh, long size) {
     return MPG123_OK;
 }
 
+long mpg123_length(Mpg123Handle *mh) asm("mpg123_length");
 long mpg123_length(Mpg123Handle *mh) {
     if (!mh) return -1;
     int ret = ensure_frame(mh);
@@ -1176,6 +1177,8 @@ void mpg123_delete(Mpg123Handle *mh) {
     std::free(mh);
 }
 
+const char *mpg123_plain_strerror(int errcode)
+    asm("mpg123_plain_strerror");
 const char *mpg123_plain_strerror(int errcode) {
     // Tabel 43 string di 0x8223B0 -> rodata 0x71F073.. (TERAMATI isi persis).
     static const char *const kErrors[43] = {

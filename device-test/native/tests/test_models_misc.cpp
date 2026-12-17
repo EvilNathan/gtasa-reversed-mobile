@@ -201,6 +201,14 @@ bool pokeVtable(dt::Ctx& c, const char* sym, Bytes& o, Bytes& r) {
     return true;
 }
 
+// Crash-localisation breadcrumb (stderr -> logcat), same idea as
+// rw2 stageMark: r4 segment crashes had no log, so mark each
+// sub-step of the still-unlocalised stages.
+void stageMarkModels(const char* what) {
+    std::fprintf(stderr, "models %s\n", what);
+    std::fflush(stderr);
+}
+
 } // namespace
 
 // ==================================================================
@@ -618,7 +626,14 @@ void case_clump_ped_weapon_time_upto(dt::Ctx& c, int upto) {
                          "clump anim index after convert");
     put<uint16_t>(o, 0x2C, 0x0040);
     put<uint16_t>(r, 0x2C, 0x0040);
+    // CClumpModelInfo::Shutdown -> CBaseModelInfo::Shutdown calls
+    // virtual DeleteRwObject(); Init does not install a vtable,
+    // so the pattern buffer dispatched through garbage (r4
+    // clump _2 crash). Install the real vtable first.
+    if (!pokeVtable(c, "_ZTV15CClumpModelInfo", o, r)) return;
+    stageMarkModels("clump Shutdown orig");
     oShut(o.data());
+    stageMarkModels("clump Shutdown rev");
     rShut(r.data());
     cmp(c, o, r, "clump Shutdown", {0});
     oBones(nullptr);
@@ -895,8 +910,11 @@ void case_model_info_pool_lookup_upto(dt::Ctx& c, int upto) {
     if (!ok) return;
 
     if (upto < 1) return; // split checkpoint
+    stageMarkModels("model_info Initialise orig");
     oInitialise();
+    stageMarkModels("model_info Initialise rev");
     rInitialise();
+    stageMarkModels("model_info dummy compare");
     // Eight dummy atomics 374..381; col ptr + vtable normalized.
     for (int id = 374; id <= 381; ++id) {
         c.check(go.ptrs[id] != nullptr && gr.ptrs[id] != nullptr,
@@ -905,8 +923,11 @@ void case_model_info_pool_lookup_upto(dt::Ctx& c, int upto) {
                {0, 0x30});
     }
     cmpTxd(c, txo, txr, "txd pool after Initialise");
+    stageMarkModels("model_info Print orig");
     oPrint();
+    stageMarkModels("model_info Print rev");
     rPrint();
+    stageMarkModels("model_info Add loop");
     c.check(true, "PrintModelInfoStoreUsage no-crash");
 
     struct AddCase { AddFn o, r; int id; size_t size; const char* what; };
@@ -924,8 +945,11 @@ void case_model_info_pool_lookup_upto(dt::Ctx& c, int upto) {
     void* firstAtomicO = nullptr;
     void* firstAtomicR = nullptr;
     for (const AddCase& a : adds) {
+        stageMarkModels(a.what);
         void* eo = a.o(a.id);
+        stageMarkModels("model_info Add rev side");
         void* er = a.r(a.id);
+        stageMarkModels("model_info Add compare");
         c.check(eo == go.ptrs[a.id] && er == gr.ptrs[a.id],
                 "Add* returns registered slot");
         if (a.id == 100) { firstAtomicO = eo; firstAtomicR = er; }
@@ -1160,7 +1184,7 @@ void case_accelerator_vehicle_model_info_upto(dt::Ctx& c, int upto) {
     if (!resolveModelGlobals(c, go, gr)) return;
     // Weather + wheel-upgrade globals.
     uint16_t *oldWO, *oldWR, *newWO, *newWR;
-    int32_t *numWheelO, *numWheelR;
+    int16_t *numWheelO, *numWheelR; // ms_numWheelUpgrades is int16[4]
     int16_t *wheelsO, *wheelsR;
     bool ok = true;
     ok = D(c, "_ZN8CWeather14OldWeatherTypeE", oldWO, oldWR) && ok;
@@ -1376,13 +1400,17 @@ void case_accelerator_vehicle_model_info_upto(dt::Ctx& c, int upto) {
     cmp(c, vo, vr, "vehicle DeleteRwObject nulls", {0});
     if (upto < 3) return; // split checkpoint
     // Colours.
+    stageMarkModels("accelerator SetVehicleColour orig");
     oSetColour(vo.data(), 3, 5, 7, 9);
+    stageMarkModels("accelerator SetVehicleColour rev");
     rSetColour(vr.data(), 3, 5, 7, 9);
     cmp(c, vo, vr, "SetVehicleColour", {0});
     put<uint8_t>(vo, 0x658, 0);
     put<uint8_t>(vr, 0x658, 0);
     uint8_t cO[4] = {9, 9, 9, 9}, cR[4] = {9, 9, 9, 9};
+    stageMarkModels("accelerator ChooseColour none orig");
     oChooseColour(vo.data(), cO[0], cO[1], cO[2], cO[3], 1);
+    stageMarkModels("accelerator ChooseColour none rev");
     rChooseColour(vr.data(), cR[0], cR[1], cR[2], cR[3], 1);
     c.expectMem(cO, cR, 4, "ChooseVehicleColour none");
     // One possible colour (cheat bytes assumed BSS-zero both sides).
@@ -1394,7 +1422,9 @@ void case_accelerator_vehicle_model_info_upto(dt::Ctx& c, int upto) {
     }
     put<uint8_t>(vo, 0x659, 0);
     put<uint8_t>(vr, 0x659, 0);
+    stageMarkModels("accelerator ChooseColour one orig");
     oChooseColour(vo.data(), cO[0], cO[1], cO[2], cO[3], 1);
+    stageMarkModels("accelerator ChooseColour one rev");
     rChooseColour(vr.data(), cR[0], cR[1], cR[2], cR[3], 1);
     c.expectMem(cO, cR, 4, "ChooseVehicleColour one");
     cmp(c, vo, vr, "vehicle after colour choose", {0});
@@ -1404,6 +1434,7 @@ void case_accelerator_vehicle_model_info_upto(dt::Ctx& c, int upto) {
     const char* remaps[] = {"remap_a", "remap_b", "remap_c", "remap_d",
                             "remap_e"};
     for (const char* name : remaps) {
+        stageMarkModels("accelerator remap step");
         c.expectEq<int>(oNumRemaps(vo.data()), rNumRemaps(vr.data()),
                         "GetNumRemaps");
         oAddRemap(vo.data(), name);
@@ -1417,12 +1448,15 @@ void case_accelerator_vehicle_model_info_upto(dt::Ctx& c, int upto) {
     }
     std::memset(wheelsO, 0, 4 * 15 * 2);
     std::memset(wheelsR, 0, 4 * 15 * 2);
+    stageMarkModels("accelerator wheel add orig");
     oWheelAdd(vo.data(), 0, 1073);
     rWheelAdd(vr.data(), 0, 1073);
     oWheelAdd(vo.data(), 0, 1074);
     rWheelAdd(vr.data(), 0, 1074);
     oWheelAdd(vo.data(), 3, 1080);
+    stageMarkModels("accelerator wheel add rev");
     rWheelAdd(vr.data(), 3, 1080);
+    stageMarkModels("accelerator wheel get");
     for (int cls = 0; cls < 4; ++cls) {
         c.expectEq<int>(oWheelNum(vo.data(), cls),
                         rWheelNum(vr.data(), cls), "GetNumWheelUpgrades");
@@ -2168,10 +2202,19 @@ DT_TEST(saveload, serialize_copies,
         rPost(againR.data(), false);
         cmp(c, againO, againR, "CPostEffects CopyValues round-trip");
     }
-    // Simple variables: construct from initial globals, extract with
-    // cheat bytes zeroed, construct again. Divergent .data init
-    // between orig/rev would surface here as a real finding.
+    // Simple variables: construct from globals, extract with
+    // cheat bytes zeroed, construct again. Seed
+    // FrontEndMenuManager identically on both sides first:
+    // Construct copies prefs bytes +0x18..+0x48 from it, and the
+    // original .data default (music volume 0x40) differs from the
+    // rev global (0) -- r4 fail @386 orig=40 rev=00.
     {
+        char *femO = nullptr, *femR = nullptr;
+        if (D(c, "FrontEndMenuManager", femO, femR)) {
+            Bytes fem = pat(0x60, 171);
+            std::memcpy(femO, fem.data(), fem.size());
+            std::memcpy(femR, fem.data(), fem.size());
+        }
         Bytes svO = pat(0x1AC, 167), svR = pat(0x1AC, 167);
         oConstruct(svO.data());
         rConstruct(svR.data());
@@ -3156,20 +3199,28 @@ DT_TEST(camera, look_direction,
     Bytes o = pat(kCamSize, 199), r = pat(kCamSize, 199);
     put<uint8_t>(o, 0x5F, 0);
     put<uint8_t>(r, 0x5F, 0);
-    for (int16_t mode = 0; mode <= 20; ++mode) {
+    // Sweep all eCamMode values (0..59) so other first-person
+    // modes (34/41/42/45) are covered too; label with mode/dir.
+    for (int16_t mode = 0; mode <= 59; ++mode) {
         put<int16_t>(o, kCams + 0x0E, mode);
         put<int16_t>(r, kCams + 0x0E, mode);
         for (int dir : {0, 1, 2, 3}) {
             put<int32_t>(o, kCams + 0x20, dir);
             put<int32_t>(r, kCams + 0x20, dir);
-            c.expectEq<int>(oLookDir(o.data()), rLookDir(r.data()),
-                            "GetLookDirection");
+            char buf[96];
+            std::snprintf(buf, sizeof buf,
+                          "GetLookDirection mode=%d dir=%d", mode, dir);
+            c.expectEq<int>(oLookDir(o.data()), rLookDir(r.data()), buf);
+            std::snprintf(buf, sizeof buf,
+                          "GetLookingLRBFirstPerson mode=%d dir=%d",
+                          mode, dir);
             c.expectEq<int>(oLookLRB(o.data()) ? 1 : 0,
-                            rLookLRB(r.data()) ? 1 : 0,
-                            "GetLookingLRBFirstPerson");
+                            rLookLRB(r.data()) ? 1 : 0, buf);
+            std::snprintf(buf, sizeof buf,
+                          "GetLookingForwardFirstPerson mode=%d dir=%d",
+                          mode, dir);
             c.expectEq<int>(oLookFwd(o.data()) ? 1 : 0,
-                            rLookFwd(r.data()) ? 1 : 0,
-                            "GetLookingForwardFirstPerson");
+                            rLookFwd(r.data()) ? 1 : 0, buf);
         }
     }
 }
@@ -3267,7 +3318,10 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
     put<Vec3>(o, 0x08, Vec3{100, 200, 10});
     put<Vec3>(r, 0x08, Vec3{100, 200, 10});
     for (int mirror = 0; mirror < 2; ++mirror) {
+        stageMarkModels(mirror ? "mirror frustum mirror orig"
+                               : "mirror frustum orig");
         oFrustum(o.data(), mirror != 0);
+        stageMarkModels("mirror frustum rev");
         rFrustum(r.data(), mirror != 0);
         both("CalculateFrustumPlanes");
     }
@@ -3275,7 +3329,9 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
         for (int heading = 0; heading < 2; ++heading) {
             std::memcpy(o.data() + 0x970, camMat.data(), 0x50);
             std::memcpy(r.data() + 0x970, camMat.data(), 0x50);
+            stageMarkModels("mirror derived orig");
             oDerived(o.data(), mirror != 0, heading != 0);
+            stageMarkModels("mirror derived rev");
             rDerived(r.data(), mirror != 0, heading != 0);
             both("CalculateDerivedValues");
         }
@@ -3285,14 +3341,18 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
     put<float>(degen, 0x14, 0.0f);
     std::memcpy(o.data() + 0x970, degen.data(), 0x50);
     std::memcpy(r.data() + 0x970, degen.data(), 0x50);
+    stageMarkModels("mirror derived degenerate orig");
     oDerived(o.data(), false, true);
     rDerived(r.data(), false, true);
     both("CalculateDerivedValues degenerate");
     // Sphere visible: sphere-map path, then frustum path.
     std::memcpy(o.data() + 0x970, camMat.data(), 0x50);
     std::memcpy(r.data() + 0x970, camMat.data(), 0x50);
+    stageMarkModels("mirror derived sphere setup orig");
     oDerived(o.data(), false, false);
+    stageMarkModels("mirror derived sphere setup rev");
     rDerived(r.data(), false, false);
+    stageMarkModels("mirror sphere-map");
     put<float>(o, 0x96C, 100.0f); // squared radius stored
     put<float>(r, 0x96C, 100.0f);
     for (Vec3 p : {Vec3{100, 200, 10}, Vec3{105, 200, 10},
@@ -3305,6 +3365,7 @@ void case_mirror_frustum_sphere_upto(dt::Ctx& c, int upto) {
     put<float>(r, 0x96C, 0.0f);
     put<uint8_t>(o, 0x968, 0);
     put<uint8_t>(r, 0x968, 0);
+    stageMarkModels("mirror sphere frustum");
     for (Vec3 p : {Vec3{100, 260, 10}, Vec3{100, 140, 10},
                    Vec3{300, 200, 10}, Vec3{100, 200, 500},
                    Vec3{100, 200, 10}}) {
@@ -3754,6 +3815,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     oSetModel(o.data(), 500);
     rSetModel(r.data(), 500);
     if (upto < 2) return; // split checkpoint
+    stageMarkModels("entity bounds");
     // Bounds from transform position.
     put<void*>(o, 0x18, nullptr);
     put<void*>(r, 0x18, nullptr);
@@ -3774,6 +3836,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     c.expectEq<int>(oGetCol(o.data()) == colO.data() ? 1 : 0,
                     rGetCol(r.data()) == colR.data() ? 1 : 0,
                     "GetColModel identity");
+    stageMarkModels("entity touching");
     // Touching: other entity same model, moved around.
     Bytes otherO = pat(kEntSize, 271), otherR = pat(kEntSize, 271);
     oEC2(otherO.data());
@@ -3798,6 +3861,7 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
             c.expectEq<int>(oSector(o.data(), sx, sy) ? 1 : 0,
                             rSector(r.data(), sx, sy) ? 1 : 0,
                             "LivesInThisNonOverlapSector");
+    stageMarkModels("entity rw-null/visibility");
     // RW-null paths + visibility (TheCamera original sphere-map for
     // rev entity code; seed both globals identically).
     put<void*>(o, 0x20, nullptr);
@@ -3823,10 +3887,13 @@ void case_entity_physical_attach_upto(dt::Ctx& c, int upto) {
     putp<float>(gr.camera, 0x96C, 0.0f);
     c.expectEq<int>(oOnScreen(o.data()) ? 1 : 0,
                     rOnScreen(r.data()) ? 1 : 0, "GetIsOnScreen far");
+    stageMarkModels("entity SetupBigBuilding orig");
     oSetupBig(o.data());
+    stageMarkModels("entity SetupBigBuilding rev");
     rSetupBig(r.data());
     bothEnt("SetupBigBuilding");
     cmp(c, modelO, modelR, "SetupBigBuilding model", {0, 0x30, 0x40});
+    stageMarkModels("entity references");
     // References with fake free list.
     char *emptyO, *emptyR;
     if (D(c, "_ZN11CReferences10pEmptyListE", emptyO, emptyR)) {

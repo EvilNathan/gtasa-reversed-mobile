@@ -661,3 +661,16 @@ void TextureDatabaseRuntime::ListOverrun() {
         }
     }
 }
+
+// TextureDatabase::~TextureDatabase D1 (0x283808, same address as
+// D2 in the original): the inline virtual dtor in the header only
+// emitted the weak D2 symbol, so D1 was missing structurally.
+// Explicit D1 entry forwarding to D2 (identical body/address in
+// the original, TERAMATI ledger rows share 0x283808).
+extern "C" void TextureDatabaseBaseD2(void* self)
+    asm("_ZN15TextureDatabaseD2Ev");
+extern "C" void TextureDatabaseCompleteD1(void* self)
+    asm("_ZN15TextureDatabaseD1Ev");
+extern "C" void TextureDatabaseCompleteD1(void* self) {
+    TextureDatabaseBaseD2(self);
+}

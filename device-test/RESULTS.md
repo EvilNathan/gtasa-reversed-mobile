@@ -5,6 +5,23 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 5 (2026-12-17 night)
+
+| Metric | Wave 4 | Wave 5 |
+|---|---:|---:|
+| Cases | 439 | 886 |
+| Pass / fail / crash / timeout | 265 / 71 / 103 / 0 | **648 / 82 / 156 / 0** |
+| Checks | 1,590,378 | 3,427,815 |
+| Functions A/B-verified (ledger) | 3,666 (20.07%) | **4,940 / 18,265 (27.05%)** |
+| Structural failures | 104 | **73** (46 cxx_global_array_dtor duplicates + 27 `@` fragments) |
+
+Wave 5 = per-entry case splitting everywhere (tasks clone/dtor root
+cause: pool restore inside the loop), platform/world slice stubs,
+FX subsystem adapters (+331 symbols), structural source fixes
+(jpeg statics, bare C symbols, D0/D1/DebugLog emission).
+Crash count rose because splitting exposes each crashing entry
+separately; symbols blocked per crash fell to single digits.
+
 ## Wave 4 (2026-12-17 night)
 
 | Metric | Wave 3 | Wave 4 |

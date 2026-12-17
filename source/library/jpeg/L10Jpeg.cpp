@@ -3,6 +3,9 @@
 #include <cstdio>
 #include <cstring>
 
+// Asm-label declarations below bind the anonymous-namespace
+// bodies to their original file-static (_ZL...) ledger symbols;
+// without them the _GLOBAL__N_1 mangling never matches the ledger.
 // See L10Jpeg.h for status/labels/quirks. Error codes and
 // global_state values below are TERAMATI immediates; upstream
 // names (JERR_*/CSTATE_*/DSTATE_*) in comments are INFERENSI.
@@ -219,6 +222,7 @@ const double kAanscale[8] = {
     1.0, 0.785694958, 0.541196100, 0.275899379,
 };
 
+void start_pass_fdctmgr(jpeg_compress_struct*) asm("_ZL18start_pass_fdctmgrP20jpeg_compress_struct");
 void start_pass_fdctmgr(jpeg_compress_struct* cinfo) { // 0x5643A8
     auto* fdct = reinterpret_cast<my_fdct_mgr*>(cinfo->fdct);
     for (int32 ci = 0; ci < cinfo->num_components; ++ci) {
@@ -246,6 +250,10 @@ void start_pass_fdctmgr(jpeg_compress_struct* cinfo) { // 0x5643A8
     }
 }
 
+void forward_DCT_float(jpeg_compress_struct*, jpeg_component_info*,
+                       JSAMPARRAY, JBLOCKROW, JDIMENSION,
+                       JDIMENSION, JDIMENSION)
+    asm("_ZL17forward_DCT_floatP20jpeg_compress_structP19jpeg_component_infoPPhPA64_sjjj");
 void forward_DCT_float(jpeg_compress_struct* cinfo,
                        jpeg_component_info* compptr,
                        JSAMPARRAY sample_data,
@@ -306,6 +314,9 @@ struct my_c_main_controller {
 };
 VALIDATE_SIZE(my_c_main_controller, 64);
 
+void process_data_simple_main(jpeg_compress_struct*, JSAMPARRAY,
+                              JDIMENSION*, JDIMENSION)
+    asm("_ZL24process_data_simple_mainP20jpeg_compress_structPPhPjj");
 void process_data_simple_main(jpeg_compress_struct* cinfo,
                               JSAMPARRAY input_buf,
                               JDIMENSION* in_row_ctr,
@@ -337,6 +348,8 @@ void process_data_simple_main(jpeg_compress_struct* cinfo,
     }
 }
 
+void start_pass_main(jpeg_compress_struct*, J_BUF_MODE)
+    asm("_ZL15start_pass_mainP20jpeg_compress_struct10J_BUF_MODE");
 void start_pass_main(jpeg_compress_struct* cinfo,
                      J_BUF_MODE pass_mode) { // 0x565FD8
     if (cinfo->raw_data_in)
@@ -396,6 +409,10 @@ void expand_bottom_edge(JSAMPARRAY output_data,
 
 // Non-context-rows variant only (TERAMATI: jinit rejects
 // need_context_rows with error 48, so no context path here).
+void pre_process_data(jpeg_compress_struct*, JSAMPARRAY,
+                      JDIMENSION*, JDIMENSION, JSAMPIMAGE,
+                      JDIMENSION*, JDIMENSION)
+    asm("_ZL16pre_process_dataP20jpeg_compress_structPPhPjjPS2_S3_j");
 void pre_process_data(jpeg_compress_struct* cinfo,
                       JSAMPARRAY input_buf,
                       JDIMENSION* in_row_ctr,
@@ -445,6 +462,8 @@ void pre_process_data(jpeg_compress_struct* cinfo,
     }
 }
 
+void start_pass_prep(jpeg_compress_struct*, J_BUF_MODE)
+    asm("_ZL15start_pass_prepP20jpeg_compress_struct10J_BUF_MODE");
 void start_pass_prep(jpeg_compress_struct* cinfo,
                      J_BUF_MODE pass_mode) { // 0x569F84
     auto* prep = reinterpret_cast<my_c_prep_controller*>(
@@ -712,6 +731,7 @@ struct my_destination_mgr {
 VALIDATE_SIZE(my_destination_mgr, 56);
 constexpr std::size_t kOutputBufSize = 4096; // TERAMATI
 
+void init_destination(jpeg_compress_struct*) asm("_ZL16init_destinationP20jpeg_compress_struct");
 void init_destination(jpeg_compress_struct* cinfo) { // 0x56BAF8
     auto* dest = reinterpret_cast<my_destination_mgr*>(cinfo->dest);
     dest->buffer = static_cast<JOCTET*>(
@@ -720,6 +740,8 @@ void init_destination(jpeg_compress_struct* cinfo) { // 0x56BAF8
     dest->pub.free_in_buffer = kOutputBufSize;
 }
 
+boolean empty_output_buffer(jpeg_compress_struct*)
+    asm("_ZL19empty_output_bufferP20jpeg_compress_struct");
 boolean empty_output_buffer(jpeg_compress_struct* cinfo) { // 0x56BB34
     auto* dest = reinterpret_cast<my_destination_mgr*>(cinfo->dest);
     if (std::fwrite(dest->buffer, 1, kOutputBufSize, AsFile(dest->outfile)) !=
@@ -730,6 +752,7 @@ boolean empty_output_buffer(jpeg_compress_struct* cinfo) { // 0x56BB34
     return TRUE;
 }
 
+void term_destination(jpeg_compress_struct*) asm("_ZL16term_destinationP20jpeg_compress_struct");
 void term_destination(jpeg_compress_struct* cinfo) { // 0x56BB98
     auto* dest = reinterpret_cast<my_destination_mgr*>(cinfo->dest);
     std::size_t datacount = kOutputBufSize - dest->pub.free_in_buffer;
@@ -790,15 +813,21 @@ static void start_input_pass(jpeg_decompress_struct* cinfo) { // 0x56BFAC
 } // namespace l10_jdcoefct
 
 namespace {
+void start_output_pass(jpeg_decompress_struct*)
+    asm("_ZL17start_output_passP22jpeg_decompress_struct");
 void start_output_pass(jpeg_decompress_struct* cinfo) { // 0x56BFF0
     cinfo->output_iMCU_row = 0;
 }
+int32 dummy_consume_data(jpeg_decompress_struct*)
+    asm("_ZL18dummy_consume_dataP22jpeg_decompress_struct");
 int32 dummy_consume_data(jpeg_decompress_struct*) { // 0x56BFF8
     return 0; // JPEG_SUSPENDED
 }
 
 // Return codes TERAMATI: 0 suspended, 3 row completed,
 // 4 scan completed.
+int32 decompress_onepass(jpeg_decompress_struct*, JSAMPIMAGE)
+    asm("_ZL18decompress_onepassP22jpeg_decompress_structPPPh");
 int32 decompress_onepass(jpeg_decompress_struct* cinfo,
                          JSAMPIMAGE output_buf) { // 0x56C000
     auto* coef = reinterpret_cast<my_d_coef_controller*>(
@@ -1034,6 +1063,8 @@ void per_scan_setup(jpeg_decompress_struct* cinfo) {
 } // namespace
 
 namespace l10_jdinput {
+static void start_input_pass(jpeg_decompress_struct*)
+    asm("_ZL16start_input_passP22jpeg_decompress_struct");
 static void start_input_pass(jpeg_decompress_struct* cinfo) { // 0x56DC7C
     per_scan_setup(cinfo);
     for (int32 ci = 0; ci < cinfo->comps_in_scan; ++ci) {
@@ -1060,6 +1091,7 @@ static void start_input_pass(jpeg_decompress_struct* cinfo) { // 0x56DC7C
 
 namespace {
 // Return codes TERAMATI: 0 suspended, 1 SOS, 2 EOI.
+int32 consume_markers(jpeg_decompress_struct*) asm("_ZL15consume_markersP22jpeg_decompress_struct");
 int32 consume_markers(jpeg_decompress_struct* cinfo) { // 0x56D8DC
     auto* inputctl = reinterpret_cast<my_input_controller*>(
         cinfo->inputctl);
@@ -1095,6 +1127,8 @@ int32 consume_markers(jpeg_decompress_struct* cinfo) { // 0x56D8DC
     return 1;
 }
 
+void reset_input_controller(jpeg_decompress_struct*)
+    asm("_ZL22reset_input_controllerP22jpeg_decompress_struct");
 void reset_input_controller(jpeg_decompress_struct* cinfo) { // 0x56DC24
     auto* inputctl = reinterpret_cast<my_input_controller*>(
         cinfo->inputctl);
@@ -1108,6 +1142,8 @@ void reset_input_controller(jpeg_decompress_struct* cinfo) { // 0x56DC24
     cinfo->coef_bits = nullptr;
 }
 
+void finish_input_pass(jpeg_decompress_struct*)
+    asm("_ZL17finish_input_passP22jpeg_decompress_struct");
 void finish_input_pass(jpeg_decompress_struct* cinfo) { // 0x56DEFC
     cinfo->inputctl->consume_input = consume_markers;
 }
@@ -1174,6 +1210,9 @@ void set_xbuffer_pointers(jpeg_decompress_struct* cinfo) {
     }
 }
 
+void process_data_simple_main(jpeg_decompress_struct*, JSAMPARRAY,
+                              JDIMENSION*, JDIMENSION)
+    asm("_ZL24process_data_simple_mainP22jpeg_decompress_structPPhPjj");
 void process_data_simple_main(jpeg_decompress_struct* cinfo,
                               JSAMPARRAY output_buf,
                               JDIMENSION* out_row_ctr,
@@ -1209,6 +1248,9 @@ void process_data_simple_main(jpeg_decompress_struct* cinfo,
 
 // Context-row variant; state machine follows upstream
 // (INFERENSI where disassembly only confirms constants).
+void process_data_context_main(jpeg_decompress_struct*, JSAMPARRAY,
+                               JDIMENSION*, JDIMENSION)
+    asm("_ZL25process_data_context_mainP22jpeg_decompress_structPPhPjj");
 void process_data_context_main(jpeg_decompress_struct* cinfo,
                                JSAMPARRAY output_buf,
                                JDIMENSION* out_row_ctr,
@@ -1262,6 +1304,8 @@ void process_data_context_main(jpeg_decompress_struct* cinfo,
     }
 }
 
+void start_pass_main(jpeg_decompress_struct*, J_BUF_MODE)
+    asm("_ZL15start_pass_mainP22jpeg_decompress_struct10J_BUF_MODE");
 void start_pass_main(jpeg_decompress_struct* cinfo,
                      J_BUF_MODE pass_mode) { // 0x56E0F8
     if (pass_mode != JBUF_PASS_THRU)
@@ -1371,6 +1415,8 @@ void prepare_range_limit_table(jpeg_decompress_struct* cinfo) {
     cinfo->sample_range_limit = table + 256;
 }
 
+void prepare_for_output_pass(jpeg_decompress_struct*)
+    asm("_ZL23prepare_for_output_passP22jpeg_decompress_struct");
 void prepare_for_output_pass(jpeg_decompress_struct* cinfo) { // 0x5708C0
     auto* master = reinterpret_cast<my_decomp_master*>(
         cinfo->master);
@@ -1413,6 +1459,8 @@ void prepare_for_output_pass(jpeg_decompress_struct* cinfo) { // 0x5708C0
     }
 }
 
+void finish_output_pass(jpeg_decompress_struct*)
+    asm("_ZL18finish_output_passP22jpeg_decompress_struct");
 void finish_output_pass(jpeg_decompress_struct* cinfo) { // 0x570A7C
     auto* master = reinterpret_cast<my_decomp_master*>(
         cinfo->master);

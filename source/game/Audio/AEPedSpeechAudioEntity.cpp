@@ -1282,7 +1282,9 @@ void CAEPedSpeechAudioEntity::Terminate() {
 
 // 0x47890C
 uint8 CAEPedSpeechAudioEntity::GetPedTalking() {
-    return b_Initialised && m_bPlayingSpeech;
+    // TERAMATI 0x47890C: returns the raw m_bPlayingSpeech byte
+    // (r4 orig=54), not a normalised bool.
+    return b_Initialised ? m_bPlayingSpeech : 0;
 }
 
 // 0x478924

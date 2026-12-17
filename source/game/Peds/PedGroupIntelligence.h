@@ -42,7 +42,7 @@ public:
 
     CPedTaskPair()
         : m_pPed(nullptr), m_pTask(nullptr), m_iSlot(-1),
-          m_matchID(-1), m_bUsedTask(false) {}
+          m_matchID(0), m_bUsedTask(false) {} // TERAMATI 0x5AC8C0: mov w8,-1; str x8,[pair+0x10] => slot=-1, matchID=0
     void Flush(); // external, 0x59F838, not yet reversed
 };
 

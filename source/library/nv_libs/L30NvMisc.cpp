@@ -125,7 +125,8 @@ int NVThreadSleep(unsigned long ms) {
 }
 
 // 0x332234 (static)
-static void NvUtilGetStringValue(jmethodID mid, char* buf, int len,
+static __attribute__((used, noinline)) void NvUtilGetStringValue(
+    jmethodID mid, char* buf, int len,
                                  const char* name) {
     JNIEnv* env = NVThreadGetCurrentJNIEnv();
     jstring jname = env->NewStringUTF(name);
