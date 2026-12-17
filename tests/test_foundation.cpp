@@ -127,16 +127,17 @@ int main() {
         CHECK(Near(angle, std::acos(0.8f)));
         CHECK(Near(axis.z, 1.0f));
     }
-    // CQuaternion: Multiply sign convention — (0,0,0,1) flips w,
-    // (0,0,0,-1) negates the vector part (no plain identity).
+    // CQuaternion: Multiply — (0,0,0,1) is identity, (0,0,0,-1)
+    // negates everything (device A/B 2026-12-17).
     {
         const CQuaternion q(0.1f, 0.2f, 0.3f, 0.4f);
         CQuaternion r;
         r.Multiply(q, CQuaternion(0.0f, 0.0f, 0.0f, -1.0f));
         CHECK(Near(r.x, -q.x) && Near(r.y, -q.y) && Near(r.z, -q.z) &&
-              Near(r.w, q.w));
+              Near(r.w, -q.w));
         r.Multiply(q, CQuaternion(0.0f, 0.0f, 0.0f, 1.0f));
-        CHECK(Near(r.x, q.x) && Near(r.w, -q.w));
+        CHECK(Near(r.x, q.x) && Near(r.y, q.y) && Near(r.z, q.z) &&
+              Near(r.w, q.w));
     }
     // CQuaternion: Slerp endpoints (t=0 -> -a, t=1 -> b) and
     // zero-angle copy of b.

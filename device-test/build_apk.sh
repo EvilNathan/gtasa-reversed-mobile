@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Build the standalone differential-test APK (no Gradle).
+# Usage: GTASA_LIB_DIR=/path/to/jniLibs/arm64-v8a ./build_apk.sh
+# The original libGTASA.so (+ its deps) is copied into the LOCAL build
+# output only; nothing game-related is committed (see .gitignore).
+set -euo pipefail
+cd "$(dirname "$0")"
+ROOT="$(cd .. && pwd)"
+BUILD="$PWD/build"
+mkdir -p "$BUILD/lib/arm64-v8a" "$BUILD/classes" "$BUILD/dex"
+
+NDK="${NDK:-$HOME/Android/Sdk/ndk/26.2.11394342}"
+TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+CXX="$TC/aarch64-linux-android26-clang++"
+BT="${BUILD_TOOLS:-$HOME/Android/Sdk/build-tools/35.0.0}"
+PLATFORM="${PLATFORM:-$HOME/Android/Sdk/platforms/android-35/android.jar}"
+export JAVA_HOME="${JAVA_HOME:-$HOME/toolchain/jdk17}"
+export TMPDIR="${TMPDIR:-$HOME/tmp-big}"
+mkdir -p "$TMPDIR"
+
+GTASA_LIB_DIR="${GTASA_LIB_DIR:-$HOME/workspace/samptest/app/src/main/jniLibs/arm64-v8a}"
+for lib in libGTASA.so libSCAnd.so libOpenAL64.so; do
+    [ -f "$GTASA_LIB_DIR/$lib" ] || { echo "missing $GTASA_LIB_DIR/$lib"; exit 1; }
+    cp -f "$GTASA_LIB_DIR/$lib" "$BUILD/lib/arm64-v8a/$lib"
+done
+echo "libGTASA.so sha256: $(sha256sum "$BUILD/lib/arm64-v8a/libGTASA.so" | cut -d' ' -f1)"
+
+# 1. reversed code as static lib (arm64)
+cmake -S "$ROOT" -B "$ROOT/build-android" \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
+    -DCMAKE_BUILD_TYPE=Release >/dev/null
+cmake --build "$ROOT/build-android" --target gtarev -j"$(nproc)" >/dev/null
+echo "gtarev static lib built"
+
+# 2. prefix every defined symbol rev_ so reversed code can never
+#    interpose the original's internal calls
+"$TC/llvm-nm" --defined-only "$ROOT/build-android/libgtarev.a" \
+    | awk 'NF==3 && $2 ~ /^[TtDdBbRrWwVv]$/ && $3 !~ /@/ {print $3}' | sort -u > "$BUILD/defined.txt"
+awk '{print $1" rev_"$1}' "$BUILD/defined.txt" > "$BUILD/redefine.txt"
+cp -f "$ROOT/build-android/libgtarev.a" "$BUILD/libgtarev_prefixed.a"
+"$TC/llvm-nm" --defined-only "$ROOT/build-android/libgtarev.a" \
+    | awk 'NF==3 && $3 ~ /@/ {print "--strip-symbol="$3}' > "$BUILD/strip.txt"
+"$TC/llvm-objcopy" --redefine-syms="$BUILD/redefine.txt" \
+    $(cat "$BUILD/strip.txt") "$BUILD/libgtarev_prefixed.a"
+echo "prefixed $(wc -l < "$BUILD/redefine.txt") defined symbols"
+
+# 3. generated includes (cases + ledger)
+python3 tools/gen_includes.py
+
+# 4. libdtrev.so: adapters + prefixed reversed code
+cat > "$BUILD/exports.map" <<'EOF'
+{ global: rev_*; dtcase_*; dt_noop; local: *; };
+EOF
+# Link-time stub libGTASA.so (SONAME + every dynsym as a bare ret) so
+# libdtrev.so gets DT_NEEDED libGTASA.so; at runtime the real library
+# in the APK satisfies it. (Linking the real one fails: corrupt version
+# definitions; RTLD_GLOBAL alone does not expose symbols on Android.)
+mkdir -p "$BUILD/stublib"
+"$TC/llvm-nm" -D --defined-only "$BUILD/lib/arm64-v8a/libGTASA.so" \
+    | awk '{print $NF}' | sort -u \
+    | awk '{print "    .globl "$1"\n"$1":\n    ret"}' > "$BUILD/stublib/stub.S"
+"$CXX" -shared -nostdlib -Wl,-soname,libGTASA.so \
+    -o "$BUILD/stublib/libGTASA.so" "$BUILD/stublib/stub.S"
+
+DTREV_LINK=(-O2 -std=c++17 -fPIC -shared
+    -Wl,--whole-archive "$BUILD/libgtarev_prefixed.a" -Wl,--no-whole-archive
+    -Wl,--version-script="$BUILD/exports.map"
+    -Wl,--allow-shlib-undefined -Wl,--allow-multiple-definition
+    -Wl,--no-as-needed -L"$BUILD/stublib" -lGTASA
+    -llog -ldl -lm)
+"$CXX" "${DTREV_LINK[@]}" -o "$BUILD/lib/arm64-v8a/libdtrev.so" native/tests/*.cpp native/noop.cpp
+# stub symbols nothing provides (not exported by original/deps/system)
+python3 tools/gen_stubs.py "$BUILD/lib/arm64-v8a/libdtrev.so" \
+    "$BUILD/lib/arm64-v8a/libGTASA.so" "$BUILD/stubs.S" \
+    "$BUILD/lib/arm64-v8a/libGTASA.so" "$BUILD/lib/arm64-v8a/libSCAnd.so" \
+    "$BUILD/lib/arm64-v8a/libOpenAL64.so" \
+    "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+python3 tools/gen_aliases.py "$BUILD/defined.txt" "$ROOT/ledger/functions-arm64.csv" \
+    "$BUILD/aliases.S" "$ROOT/build-android/libgtarev.a"
+"$CXX" "${DTREV_LINK[@]}" -o "$BUILD/lib/arm64-v8a/libdtrev.so" \
+    native/tests/*.cpp native/noop.cpp "$BUILD/stubs.S" "$BUILD/aliases.S"
+python3 tools/neuter_init.py "$BUILD/lib/arm64-v8a/libdtrev.so"
+echo "libdtrev.so: $(du -h "$BUILD/lib/arm64-v8a/libdtrev.so" | cut -f1)"
+
+# 5. libdtloader.so: JNI + fork-per-case runner
+"$CXX" -O2 -std=c++17 -fPIC -shared -o "$BUILD/lib/arm64-v8a/libdtloader.so" \
+    native/loader.cpp -llog -ldl
+
+cp -f "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
+    "$BUILD/lib/arm64-v8a/libc++_shared.so"
+
+# 6. Java -> dex
+find src -name '*.java' > "$BUILD/sources.txt"
+"$JAVA_HOME/bin/javac" -source 17 -target 17 -cp "$PLATFORM" \
+    -d "$BUILD/classes" @"$BUILD/sources.txt"
+"$BT/d8" --lib "$PLATFORM" --output "$BUILD/dex" \
+    $(find "$BUILD/classes" -name '*.class')
+
+# 7. package + sign (debug keystore, local only)
+"$BT/aapt2" link -o "$BUILD/unsigned.apk" -I "$PLATFORM" \
+    --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35
+cp -f "$BUILD/dex/classes.dex" "$BUILD/classes.dex"
+(cd "$BUILD" && zip -q -r unsigned.apk classes.dex lib)
+"$BT/zipalign" -f -p 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
+KEYSTORE="${KEYSTORE:-$HOME/.android/debug.keystore}"
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android \
+    --key-pass pass:android --out "$BUILD/gtarev-test.apk" "$BUILD/aligned.apk"
+"$BT/apksigner" verify --print-certs "$BUILD/gtarev-test.apk" | head -3
+echo "APK: $BUILD/gtarev-test.apk ($(du -h "$BUILD/gtarev-test.apk" | cut -f1))"

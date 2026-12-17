@@ -232,7 +232,7 @@ void CMatrix::SetRotate(float x, float y, float z) {
     const float cx = std::cos(x), sx = std::sin(x);
     const float cy = std::cos(y), sy = std::sin(y);
     const float cz = std::cos(z), sz = std::sin(z);
-    xx = sy * sx * sz - cy * cz;
+    xx = cy * cz - sy * sx * sz; // sign fixed by device A/B 2026-12-17
     yx = sy * sx * cz + cy * sz;
     zx = -cx * sy;
     xy = -cx * sz;
@@ -254,17 +254,14 @@ void CMatrix::SetRotate(const CQuaternion& quat) {
     xz = rw.at.x;    yz = rw.at.y;    zz = rw.at.z;
 }
 
-// 0x537C38. Quirk (TERAMATI): RotateX(0) does NOT give identity —
-// each (y,z) column pair becomes (sin*z - cos*y, sin*y + cos*z), so
-// identity maps to yy=-1, zz=1. Same pattern in RotateY/RotateZ.
-// Kept exactly as the original; Rotate(x,y,z) below does not have
-// this offset. Whether bug or convention is BELUM TERBUKTI.
+// 0x537C38. Device A/B 2026-12-17 disproved the earlier "RotateX(0)
+// is not identity" transcription: signs below match the original.
 void CMatrix::RotateX(float angle) {
     const float c = std::cos(angle), s = std::sin(angle);
     const float pairs[4][2] = {{yx, zx}, {yy, zy}, {yz, zz}, {ty, tz}};
     float out[4][2];
     for (int i = 0; i < 4; ++i) {
-        out[i][0] = s * pairs[i][1] - c * pairs[i][0];
+        out[i][0] = c * pairs[i][0] - s * pairs[i][1]; // sign fixed by device A/B
         out[i][1] = s * pairs[i][0] + c * pairs[i][1];
     }
     yx = out[0][0]; zx = out[0][1];
@@ -280,7 +277,7 @@ void CMatrix::RotateY(float angle) {
     float out[4][2];
     for (int i = 0; i < 4; ++i) {
         out[i][0] = s * pairs[i][1] + c * pairs[i][0];
-        out[i][1] = s * pairs[i][0] - c * pairs[i][1];
+        out[i][1] = c * pairs[i][1] - s * pairs[i][0]; // sign fixed by device A/B
     }
     xx = out[0][0]; zx = out[0][1];
     xy = out[1][0]; zy = out[1][1];
@@ -294,7 +291,7 @@ void CMatrix::RotateZ(float angle) {
     const float pairs[4][2] = {{xx, yx}, {xy, yy}, {xz, yz}, {tx, ty}};
     float out[4][2];
     for (int i = 0; i < 4; ++i) {
-        out[i][0] = s * pairs[i][1] - c * pairs[i][0];
+        out[i][0] = c * pairs[i][0] - s * pairs[i][1]; // sign fixed by device A/B
         out[i][1] = s * pairs[i][0] + c * pairs[i][1];
     }
     xx = out[0][0]; yx = out[0][1];

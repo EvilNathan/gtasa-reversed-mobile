@@ -56,7 +56,7 @@ void CQuaternion::Set(float a, float b, float c) {
     const float ca = std::cos(a * 0.5f), sa = std::sin(a * 0.5f);
     const float cb = std::cos(b * 0.5f), sb = std::sin(b * 0.5f);
     const float cc = std::cos(c * 0.5f), sc = std::sin(c * 0.5f);
-    x = cc * sa * sb - sc * ca * cb;
+    x = sc * ca * cb - cc * sa * sb; // sign fixed by device A/B
     y = cc * cb * sa + sc * ca * sb;
     z = sc * cb * sa - cc * ca * sb;
     w = cc * ca * cb + sc * sa * sb;
@@ -127,10 +127,11 @@ void CQuaternion::Get(RwV3d* axis, float* angle) const {
 
 // 0x538B80. Original sign convention (see header): w term negated.
 void CQuaternion::Multiply(const CQuaternion& a, const CQuaternion& b) {
-    x = (a.z * b.y - a.y * b.z) + (a.x * b.w + a.w * b.x);
-    y = (a.x * b.z - a.z * b.x) + (a.y * b.w + a.w * b.y);
-    z = (a.y * b.x - a.x * b.y) + (a.z * b.w + a.w * b.z);
-    w = a.x * b.x + a.y * b.y + a.z * b.z - a.w * b.w;
+    // Signs fixed by device A/B 2026-12-17 (was overall sign-flipped).
+    x = (a.y * b.z - a.z * b.y) + (a.x * b.w + a.w * b.x);
+    y = (a.z * b.x - a.x * b.z) + (a.y * b.w + a.w * b.y);
+    z = (a.x * b.y - a.y * b.x) + (a.z * b.w + a.w * b.z);
+    w = a.w * b.w - (a.x * b.x + a.y * b.y + a.z * b.z);
 }
 
 // 0x538C44. angle == 0 copies b (not a) — original behaviour.

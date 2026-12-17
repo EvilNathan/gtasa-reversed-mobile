@@ -1,0 +1,246 @@
+// Runner: loads libGTASA.so (original) + libdtrev.so (reversed, rev_
+// prefixed), forks one child per test case, collects JSON results.
+#include <jni.h>
+#include <android/log.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "framework.h"
+#include "cases.inc"   // generated: kCases[]
+#include "ledger.inc"  // generated: kLedger[]
+
+#define LOG(...) __android_log_print(ANDROID_LOG_INFO, "gtarevtest", __VA_ARGS__)
+
+namespace {
+
+void* g_orig = nullptr; // libGTASA.so handle
+void* g_rev = nullptr;  // libdtrev.so handle
+uintptr_t g_origBase = 0;
+
+void* OrigSym(const char* mangled) {
+    if (void* p = dlsym(g_orig, mangled)) return p;
+    for (const auto& e : kLedger)
+        if (std::strcmp(e.mangled, mangled) == 0 && g_origBase)
+            return reinterpret_cast<void*>(g_origBase + e.addr);
+    return nullptr;
+}
+void* RevSym(const char* mangled) {
+    std::string name = std::string("rev_") + mangled;
+    return dlsym(g_rev, name.c_str());
+}
+
+std::string JsonEscape(const char* s) {
+    std::string out;
+    for (; *s; ++s) {
+        if (*s == '"' || *s == '\\') { out += '\\'; out += *s; }
+        else if ((unsigned char)*s < 0x20) { char b[8]; std::snprintf(b, sizeof b, "\\u%04x", *s); out += b; }
+        else out += *s;
+    }
+    return out;
+}
+
+struct Result {
+    std::string json;
+    int status = 0; // 0 pass, 1 fail, 2 crash, 3 timeout
+};
+
+// Runs fn in a forked child; child writes one JSON object to the pipe.
+template <typename F>
+Result RunForked(int timeoutSec, F&& fn) {
+    int pipefd[2];
+    if (pipe(pipefd) != 0) return {"{\"error\":\"pipe\"}", 2};
+    pid_t pid = fork();
+    if (pid == 0) {
+        close(pipefd[0]);
+        std::string out = fn();
+        const char* p = out.data();
+        size_t left = out.size();
+        while (left) {
+            ssize_t w = write(pipefd[1], p, left);
+            if (w <= 0) break;
+            p += w; left -= (size_t)w;
+        }
+        close(pipefd[1]);
+        _exit(0);
+    }
+    close(pipefd[1]);
+    fcntl(pipefd[0], F_SETFL, O_NONBLOCK);
+    std::string data;
+    int status = 0;
+    bool done = false, timedOut = false;
+    for (int waited = 0; !done; ++waited) {
+        char buf[8192];
+        ssize_t r;
+        while ((r = read(pipefd[0], buf, sizeof buf)) > 0) data.append(buf, (size_t)r);
+        pid_t w = waitpid(pid, &status, WNOHANG);
+        if (w == pid) done = true;
+        else if (waited >= timeoutSec * 20) {
+            kill(pid, SIGKILL);
+            waitpid(pid, &status, 0);
+            timedOut = true;
+            done = true;
+        } else {
+            usleep(50 * 1000);
+        }
+    }
+    char buf[8192];
+    ssize_t r;
+    while ((r = read(pipefd[0], buf, sizeof buf)) > 0) data.append(buf, (size_t)r);
+    close(pipefd[0]);
+    if (timedOut) return {data, 3};
+    if (WIFSIGNALED(status)) {
+        char b[64];
+        std::snprintf(b, sizeof b, "signal %d", WTERMSIG(status));
+        if (data.empty()) data = std::string("{\"crash\":\"") + b + "\"}";
+        return {data, 2};
+    }
+    return {data, -1}; // caller decides pass/fail from payload
+}
+
+std::string StructuralJson() {
+    long origFound = 0, revFound = 0, both = 0;
+    std::string missing;
+    int missingShown = 0;
+    for (const auto& e : kLedger) {
+        bool o = dlsym(g_orig, e.mangled) != nullptr;
+        bool r = RevSym(e.mangled) != nullptr;
+        origFound += o; revFound += r; both += (o && r);
+        if ((!o || !r) && missingShown < 30) {
+            if (missingShown++) missing += ",";
+            missing += "{\"mangled\":\"" + JsonEscape(e.mangled) +
+                       "\",\"subsystem\":\"" + JsonEscape(e.subsystem) +
+                       "\",\"orig\":" + (o ? "true" : "false") +
+                       ",\"rev\":" + (r ? "true" : "false") + "}";
+        }
+    }
+    char head[512];
+    long totalN = (long)(sizeof(kLedger) / sizeof(kLedger[0]));
+    std::snprintf(head, sizeof head,
+                  "{\"checks\":%ld,\"failures\":%ld,\"total\":%ld,\"origFound\":%ld,\"revFound\":%ld,\"both\":%ld,\"missing\":[",
+                  totalN, totalN - both, totalN, origFound, revFound, both);
+    return std::string(head) + missing + "]}";
+}
+
+} // namespace
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_evilnathan_gtasareversed_test_MainActivity_nativeRun(
+    JNIEnv* env, jobject, jstring outDirJ, jstring libDirJ, jstring filterJ) {
+    auto get = [&](jstring s) {
+        const char* c = env->GetStringUTFChars(s, nullptr);
+        std::string r = c ? c : "";
+        env->ReleaseStringUTFChars(s, c);
+        return r;
+    };
+    std::string outDir = get(outDirJ), libDir = get(libDirJ), filter = get(filterJ);
+    std::string resultsPath = outDir + "/results.jsonl";
+    std::string progressPath = outDir + "/progress.txt";
+    FILE* results = std::fopen(resultsPath.c_str(), "w");
+
+    auto emit = [&](const std::string& line) {
+        if (results) { std::fputs(line.c_str(), results); std::fputc('\n', results); std::fflush(results); }
+        LOG("%s", line.c_str());
+    };
+
+    std::string gtasaPath = libDir + "/libGTASA.so";
+    std::string dtrevPath = libDir + "/libdtrev.so";
+    dlerror();
+    g_orig = dlopen(gtasaPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (!g_orig) {
+        emit("{\"fatal\":\"dlopen libGTASA.so: " + JsonEscape(dlerror()) + "\"}");
+        if (results) std::fclose(results);
+        return env->NewStringUTF("FATAL dlopen libGTASA.so (see results.jsonl)");
+    }
+    Dl_info info{};
+    if (dladdr(dlsym(g_orig, "_ZN7CVector9NormaliseEv"), &info))
+        g_origBase = reinterpret_cast<uintptr_t>(info.dli_fbase);
+    dlerror();
+    g_rev = dlopen(dtrevPath.c_str(), RTLD_LAZY | RTLD_LOCAL);
+    if (!g_rev) {
+        emit("{\"fatal\":\"dlopen libdtrev.so: " + JsonEscape(dlerror()) + "\"}");
+        if (results) std::fclose(results);
+        return env->NewStringUTF("FATAL dlopen libdtrev.so (see results.jsonl)");
+    }
+    emit("{\"loaded\":true,\"origBase\":\"" + std::to_string(g_origBase) + "\"}");
+
+    int pass = 0, fail = 0, crash = 0, timeout = 0, total = 0;
+    long checks = 0, failures = 0;
+
+    auto runOne = [&](const std::string& group, const std::string& name,
+                      const std::string& symsJson, int timeoutSec, auto&& body) {
+        ++total;
+        if (FILE* pf = std::fopen(progressPath.c_str(), "w")) {
+            std::fprintf(pf, "%d cases done, running %s/%s\npass=%d fail=%d crash=%d timeout=%d\n",
+                         total - 1, group.c_str(), name.c_str(), pass, fail, crash, timeout);
+            std::fclose(pf);
+        }
+        Result r = RunForked(timeoutSec, body);
+        std::string status;
+        if (r.status == 2) { status = "crash"; ++crash; }
+        else if (r.status == 3) { status = "timeout"; ++timeout; }
+        else {
+            // payload contains "failures":N
+            long f = 0, ch = 0;
+            const char* fp = std::strstr(r.json.c_str(), "\"failures\":");
+            const char* cp = std::strstr(r.json.c_str(), "\"checks\":");
+            if (fp) f = std::strtol(fp + 11, nullptr, 10);
+            if (cp) ch = std::strtol(cp + 9, nullptr, 10);
+            checks += ch; failures += f;
+            if (f == 0 && ch > 0) { status = "pass"; ++pass; }
+            else { status = "fail"; ++fail; }
+        }
+        emit("{\"group\":\"" + JsonEscape(group.c_str()) + "\",\"case\":\"" +
+             JsonEscape(name.c_str()) + "\",\"status\":\"" + status +
+             "\",\"symbols\":" + symsJson + ",\"detail\":" +
+             (r.json.empty() ? "{}" : r.json) + "}");
+    };
+
+    if (filter.empty() || filter == "structural") {
+        runOne("structural", "ledger_symbols", "[]", 120, [] {
+            return StructuralJson();
+        });
+    }
+
+    for (const auto& cs : kCases) {
+        if (!filter.empty() && filter != cs.group && filter != cs.name) continue;
+        std::string syms = "[";
+        for (int i = 0; i < cs.nsyms; ++i) {
+            if (i) syms += ",";
+            syms += "\"" + JsonEscape(cs.syms[i]) + "\"";
+        }
+        syms += "]";
+        std::string fnName = std::string("dtcase_") + cs.name;
+        runOne(cs.group, cs.name, syms, 25, [&] {
+            auto fn = reinterpret_cast<void (*)(dt::Ctx&)>(dlsym(g_rev, fnName.c_str()));
+            if (!fn) return std::string("{\"checks\":0,\"failures\":1,\"firstFail\":\"case symbol missing\"}");
+            dt::Ctx c;
+            c.origFn = OrigSym;
+            c.revFn = RevSym;
+            fn(c);
+            char buf[1024];
+            std::snprintf(buf, sizeof buf, "{\"checks\":%d,\"failures\":%d,\"nearMisses\":%d,\"firstFail\":\"%s\"}",
+                          c.checks, c.failures, c.nearMisses, JsonEscape(c.firstFail).c_str());
+            return std::string(buf);
+        });
+    }
+
+    char summary[512];
+    std::snprintf(summary, sizeof summary,
+                  "DONE cases=%d pass=%d fail=%d crash=%d timeout=%d checks=%ld failures=%ld",
+                  total, pass, fail, crash, timeout, checks, failures);
+    emit(std::string("{\"summary\":\"") + summary + "\"}");
+    if (FILE* pf = std::fopen(progressPath.c_str(), "w")) {
+        std::fprintf(pf, "%s\n", summary);
+        std::fclose(pf);
+    }
+    if (results) std::fclose(results);
+    return env->NewStringUTF(summary);
+}

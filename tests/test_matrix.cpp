@@ -76,10 +76,9 @@ int main() {
         m.SetRotateZ(h);
         CHECK(Near(m.xx, 0) && Near(m.yx, 1) && Near(m.xy, -1) &&
               Near(m.yy, 0) && Near(m.zz, 1));
-        // Quirk (TERAMATI): SetRotate(0,0,0) is diag(-1,1,1), not
-        // identity — xx = sy*sx*sz - cy*cz.
+        // SetRotate(0,0,0) is identity (device A/B 2026-12-17).
         m.SetRotate(0, 0, 0);
-        CHECK(Near(m.xx, -1) && Near(m.yy, 1) && Near(m.zz, 1) &&
+        CHECK(Near(m.xx, 1) && Near(m.yy, 1) && Near(m.zz, 1) &&
               m.tx == 0);
     }
 
@@ -93,18 +92,18 @@ int main() {
         CHECK(m.tx == 4 && m.ty == 5 && m.tz == 6);
     }
 
-    // RotateX/Y/Z quirk: angle 0 is NOT identity (TERAMATI).
+    // RotateX/Y/Z angle 0 is identity (device A/B 2026-12-17).
     {
         CMatrix m;
         m.SetUnity();
         m.RotateX(0);
-        CHECK(Near(m.yy, -1) && Near(m.zz, 1) && Near(m.xx, 1));
+        CHECK(Near(m.yy, 1) && Near(m.zz, 1) && Near(m.xx, 1));
         m.SetUnity();
         m.RotateY(0);
-        CHECK(Near(m.xx, 1) && Near(m.zz, -1) && Near(m.yy, 1));
+        CHECK(Near(m.xx, 1) && Near(m.zz, 1) && Near(m.yy, 1));
         m.SetUnity();
         m.RotateZ(0);
-        CHECK(Near(m.xx, -1) && Near(m.yy, 1) && Near(m.zz, 1));
+        CHECK(Near(m.xx, 1) && Near(m.yy, 1) && Near(m.zz, 1));
         // Rotate(0,0,0) IS identity.
         m.SetTranslate(1, 2, 3);
         m.Rotate(0, 0, 0);
@@ -119,7 +118,7 @@ int main() {
         r.SetUnity();
         r.Rotate(0.3f, -0.2f, 0.5f);
         s.SetRotate(0.3f, -0.2f, 0.5f);
-        CHECK(Near(r.xx, -s.xx) && Near(r.yx, s.yx) && Near(r.zx, -s.zx));
+        CHECK(Near(r.xx, s.xx) && Near(r.yx, s.yx) && Near(r.zx, -s.zx));
         CHECK(Near(r.xy, -s.xy) && Near(r.yy, s.yy) && Near(r.zy, -s.zy));
         CHECK(Near(r.xz, s.xz) && Near(r.yz, s.yz) && Near(r.zz, s.zz));
     }
