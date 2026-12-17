@@ -1282,6 +1282,13 @@ add_library(gtarev STATIC
     source/game/Core/KeyGen.cpp
     source/game/Core/General.cpp
     source/game/Core/Range.cpp
+    source/library/game_service/L02WarGameService.cpp
+    source/library/global_ctors/L06GlobalCtors.cpp
+    source/library/libpng/L13PngGet.cpp
+    source/library/libpng/L15PngSet.cpp
+    source/library/nv_libs/L27NvMatrix.cpp
+    source/library/nv_libs/L30NvMisc.cpp
+    source/library/zlib/L47Zlib.cpp
 )
 target_include_directories(gtarev PUBLIC source)
 
@@ -5118,4 +5125,25 @@ else()
     add_executable(test_range tests/test_range.cpp)
     target_link_libraries(test_range PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_range COMMAND test_range)
+    add_executable(test_lib_l02_game_service tests/test_lib_l02_game_service.cpp)
+    target_link_libraries(test_lib_l02_game_service PRIVATE gtarev gtarev_test_stubs pthread)
+    add_test(NAME test_lib_l02_game_service COMMAND test_lib_l02_game_service)
+    add_executable(test_lib_l06_global_ctors tests/test_lib_l06_global_ctors.cpp)
+    target_link_libraries(test_lib_l06_global_ctors PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_lib_l06_global_ctors COMMAND test_lib_l06_global_ctors)
+    add_executable(test_lib_l13_libpng tests/test_lib_l13_libpng.cpp)
+    target_link_libraries(test_lib_l13_libpng PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_lib_l13_libpng COMMAND test_lib_l13_libpng)
+    add_executable(test_lib_l15_libpng tests/test_lib_l15_libpng.cpp)
+    target_link_libraries(test_lib_l15_libpng PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_lib_l15_libpng COMMAND test_lib_l15_libpng)
+    add_executable(test_lib_l27_nv_libs tests/test_lib_l27_nv_libs.cpp)
+    target_link_libraries(test_lib_l27_nv_libs PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_lib_l27_nv_libs COMMAND test_lib_l27_nv_libs)
+    add_executable(test_lib_l30_nv_libs tests/test_lib_l30_nv_libs.cpp)
+    target_link_libraries(test_lib_l30_nv_libs PRIVATE gtarev gtarev_test_stubs pthread)
+    add_test(NAME test_lib_l30_nv_libs COMMAND test_lib_l30_nv_libs)
+    add_executable(test_lib_l47_zlib tests/test_lib_l47_zlib.cpp)
+    target_link_libraries(test_lib_l47_zlib PRIVATE gtarev gtarev_test_stubs z)
+    add_test(NAME test_lib_l47_zlib COMMAND test_lib_l47_zlib)
 endif()
