@@ -13,6 +13,23 @@ add_library(gtarev STATIC
     source/hook/Sha256.cpp
     source/game/Core/Vector.cpp
     source/game/Maths/Quaternion.cpp
+    source/game/Core/TimerFree.cpp
+    source/game/Core/DebugFree.cpp
+    source/game/Fx/FxUtilsFree.cpp
+    source/game/Core/Script6Free.cpp
+    source/game/Core/Script3Free.cpp
+    source/game/Core/Script10Free.cpp
+    source/game/Core/CarCtrlFree.cpp
+    source/game/HUD/HIDTemplate.cpp
+    source/game/Renderer/RtBmp.cpp
+    source/game/Renderer/P2AltModel.cpp
+    source/game/Renderer/RwResample.cpp
+    source/game/Renderer/RwCameraValidate.cpp
+    source/game/Renderer/X86MatBl.cpp
+    source/game/Renderer/D3d8Tex.cpp
+    source/game/Renderer/PCPlantsMgrFree.cpp
+    source/game/Renderer/CustomCarPlateMgrFree.cpp
+    source/game/Peds/PedFightFree.cpp
     source/game/Peds/PedFree.cpp
     source/game/Renderer/RendererFree.cpp
     source/game/Core/GameFree.cpp
@@ -1213,12 +1230,70 @@ if(ANDROID)
 else()
     target_sources(gtarev PRIVATE source/hook/TargetHost.cpp)
     enable_testing()
+    # Host tests define strong recording shadows for externals;
+    # as more TUs reverse, transitive archive pulls increasingly
+    # bring the real definitions into the same link. First
+    # definition wins, which is the test's own shadow (test
+    # object precedes the archives). Host tests only; the
+    # Android build is a static library and unaffected.
+    add_link_options(-Wl,--allow-multiple-definition)
     # Weak stubs for not-yet-reversed externals (see file header);
     # linked into every host test, strong test definitions win.
     add_library(gtarev_test_stubs OBJECT tests/collision_stubs.cpp)
     add_executable(test_foundation tests/test_foundation.cpp)
     target_link_libraries(test_foundation PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME foundation COMMAND test_foundation)
+    add_executable(test_timer_free tests/test_timer_free.cpp)
+    target_link_libraries(test_timer_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_timer_free COMMAND test_timer_free)
+    add_executable(test_debug_free tests/test_debug_free.cpp)
+    target_link_libraries(test_debug_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_debug_free COMMAND test_debug_free)
+    add_executable(test_fx_utils_free tests/test_fx_utils_free.cpp)
+    target_link_libraries(test_fx_utils_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_fx_utils_free COMMAND test_fx_utils_free)
+    add_executable(test_script6_free tests/test_script6_free.cpp)
+    target_link_libraries(test_script6_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script6_free COMMAND test_script6_free)
+    add_executable(test_script3_free tests/test_script3_free.cpp)
+    target_link_libraries(test_script3_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script3_free COMMAND test_script3_free)
+    add_executable(test_script10_free tests/test_script10_free.cpp)
+    target_link_libraries(test_script10_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_script10_free COMMAND test_script10_free)
+    add_executable(test_car_ctrl_free tests/test_car_ctrl_free.cpp)
+    target_link_libraries(test_car_ctrl_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_car_ctrl_free COMMAND test_car_ctrl_free)
+    add_executable(test_hid_template tests/test_hid_template.cpp)
+    target_link_libraries(test_hid_template PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_hid_template COMMAND test_hid_template)
+    add_executable(test_rt_bmp tests/test_rt_bmp.cpp)
+    target_link_libraries(test_rt_bmp PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rt_bmp COMMAND test_rt_bmp)
+    add_executable(test_p2_alt_model tests/test_p2_alt_model.cpp)
+    target_link_libraries(test_p2_alt_model PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_p2_alt_model COMMAND test_p2_alt_model)
+    add_executable(test_rw_resample tests/test_rw_resample.cpp)
+    target_link_libraries(test_rw_resample PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_resample COMMAND test_rw_resample)
+    add_executable(test_rw_camera_validate tests/test_rw_camera_validate.cpp)
+    target_link_libraries(test_rw_camera_validate PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_rw_camera_validate COMMAND test_rw_camera_validate)
+    add_executable(test_x86_mat_bl tests/test_x86_mat_bl.cpp)
+    target_link_libraries(test_x86_mat_bl PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_x86_mat_bl COMMAND test_x86_mat_bl)
+    add_executable(test_d3d8_tex tests/test_d3d8_tex.cpp)
+    target_link_libraries(test_d3d8_tex PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_d3d8_tex COMMAND test_d3d8_tex)
+    add_executable(test_pc_plants_mgr_free tests/test_pc_plants_mgr_free.cpp)
+    target_link_libraries(test_pc_plants_mgr_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_pc_plants_mgr_free COMMAND test_pc_plants_mgr_free)
+    add_executable(test_custom_car_plate_mgr_free tests/test_custom_car_plate_mgr_free.cpp)
+    target_link_libraries(test_custom_car_plate_mgr_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_custom_car_plate_mgr_free COMMAND test_custom_car_plate_mgr_free)
+    add_executable(test_ped_fight_free tests/test_ped_fight_free.cpp)
+    target_link_libraries(test_ped_fight_free PRIVATE gtarev gtarev_test_stubs)
+    add_test(NAME test_ped_fight_free COMMAND test_ped_fight_free)
     add_executable(test_ped_free tests/test_ped_free.cpp)
     target_link_libraries(test_ped_free PRIVATE gtarev gtarev_test_stubs)
     add_test(NAME test_ped_free COMMAND test_ped_free)
@@ -4662,6 +4737,10 @@ else()
     add_test(NAME test_visibility_plugins COMMAND test_visibility_plugins)
     add_executable(test_file_loader tests/test_file_loader.cpp tests/file_loader_shadows.cpp)
     target_link_libraries(test_file_loader PRIVATE gtarev_test_stubs gtarev)
+    # Transitive pulls (Wave BP) bring real PedType/Pickups/KeyGen/
+    # TxdStore/HandlingDataMgr definitions colliding with this
+    # test's strong shadows; first definition (the shadow) wins.
+    target_link_options(test_file_loader PRIVATE -Wl,--allow-multiple-definition)
     add_test(NAME test_file_loader COMMAND test_file_loader)
     add_executable(test_interior tests/test_interior.cpp)
     target_link_libraries(test_interior PRIVATE gtarev gtarev_test_stubs)
