@@ -1,54 +1,87 @@
 // L47_zlib implementation. Lihat header untuk label TERAMATI/INFERENSI + shortcut.
+// Batch4: deflate.c/trees.c internal diport baris-per-baris dari
+// algoritma zlib yang terbukti di disasm ab39a4ce (send_bits/bi_flush/
+// bi_windup, last_eob_len _tr_align/_tr_stored_block, scan_tree+
+// send_all_trees inlined di _tr_flush_block, TOO_FAR 4096 di
+// deflate_slow, tabel extra/static dari .rodata). API publik tetap
+// delegasi platform (sudah verified, tidak diubah).
 #include "L47Zlib.h"
 
 #include <algorithm>
 #include <cstdarg>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
 namespace gtasa::lib::zlib113 {
 namespace {
 
-// ---- tabel ekstra bit (deflate format, sama di 1.1.3) ----
+constexpr int kMaxBits = 15;
+constexpr int kBufSize = 16;
+constexpr int kMinLookahead = kMaxMatch + kMinMatch + 1;  // 262
+constexpr int kTooFar = 4096;
+constexpr int kRep3_6 = 16, kRepZ3_10 = 17, kRepZ11_138 = 18;
+
 constexpr int kLengthExtra[29] = {0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0};
 constexpr int kDistExtra[kDistCodes] = {0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13};
 constexpr int kBlExtra[kBlCodes] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,3,7};
 constexpr int kBaseLength[29] = {3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258};
 constexpr int kBaseDist[kDistCodes] = {1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577};
+constexpr int kBlOrder[kBlCodes] = {16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15};
 
-int length_code(unsigned len) {  // len 3..258 -> 0..28
+// _length_code[lc] lc=panjang-3 (0..255), _dist_code[d] d=jarak-1
+// (<256 langsung, >=256 indeks 256+((jarak-1)>>7)); nilai sama tabel
+// orig yang diakses _tr_tally/compress_block lewat GOT.
+int length_code_of(unsigned lc) {
+    unsigned len = lc + kMinMatch;
     if (len == 258) return 28;
     int c = 0;
     while (c < 27 && len >= static_cast<unsigned>(kBaseLength[c + 1])) ++c;
     return c;
 }
-int dist_code(unsigned dist) {  // dist 1..32768 -> 0..29
+int dist_code_of(unsigned dist) {
     int c = 0;
     while (c < 29 && dist >= static_cast<unsigned>(kBaseDist[c + 1])) ++c;
     return c;
 }
 
 void put_byte(DeflateState* s, unsigned char b) {
-    if (s->pending && s->pending_count < s->pending_capacity)
-        s->pending[s->pending_count++] = b;
+    s->pending[s->pending_count++] = b;
+}
+void put_short(DeflateState* s, unsigned w) {
+    put_byte(s, static_cast<unsigned char>(w & 0xff));
+    put_byte(s, static_cast<unsigned char>((w >> 8) & 0xff));
 }
 void send_bits(DeflateState* s, unsigned value, int length) {
-    if (length == 0) return;
-    s->bi_buf |= value << s->bi_valid;
-    s->bi_valid += length;
-    if (s->bi_valid >= 16) {
-        put_byte(s, static_cast<unsigned char>(s->bi_buf & 0xff));
-        put_byte(s, static_cast<unsigned char>((s->bi_buf >> 8) & 0xff));
-        s->bi_buf >>= 16;
-        s->bi_valid -= 16;
+    if (s->bi_valid > kBufSize - length) {
+        s->bi_buf = static_cast<std::uint16_t>(
+            s->bi_buf | static_cast<std::uint16_t>(value << s->bi_valid));
+        put_short(s, s->bi_buf);
+        s->bi_buf = static_cast<std::uint16_t>(
+            value >> (kBufSize - s->bi_valid));
+        s->bi_valid += length - kBufSize;
+    } else {
+        s->bi_buf = static_cast<std::uint16_t>(
+            s->bi_buf | static_cast<std::uint16_t>(value << s->bi_valid));
+        s->bi_valid += length;
     }
 }
-void flush_bits(DeflateState* s) {
+void bi_flush(DeflateState* s) {
+    if (s->bi_valid == 16) {
+        put_short(s, s->bi_buf);
+        s->bi_buf = 0;
+        s->bi_valid = 0;
+    } else if (s->bi_valid >= 8) {
+        put_byte(s, static_cast<unsigned char>(s->bi_buf));
+        s->bi_buf = static_cast<std::uint16_t>(s->bi_buf >> 8);
+        s->bi_valid -= 8;
+    }
+}
+void bi_windup(DeflateState* s) {
     if (s->bi_valid > 8) {
-        put_byte(s, static_cast<unsigned char>(s->bi_buf & 0xff));
-        put_byte(s, static_cast<unsigned char>((s->bi_buf >> 8) & 0xff));
+        put_short(s, s->bi_buf);
     } else if (s->bi_valid > 0) {
-        put_byte(s, static_cast<unsigned char>(s->bi_buf & 0xff));
+        put_byte(s, static_cast<unsigned char>(s->bi_buf));
     }
     s->bi_buf = 0;
     s->bi_valid = 0;
@@ -56,79 +89,171 @@ void flush_bits(DeflateState* s) {
 void send_code(DeflateState* s, int code, const CtData* tree) {
     send_bits(s, tree[code].code, tree[code].len);
 }
-
-// Kode kanonik dari panjang (gen_codes 1.1.3): kode dibalik bitnya untuk deflate.
-unsigned bit_reverse(unsigned code, int len) {
-    unsigned r = 0;
-    for (int i = 0; i < len; ++i) { r = (r << 1) | (code & 1); code >>= 1; }
-    return r;
+unsigned bi_reverse(unsigned code, int len) {
+    unsigned res = 0;
+    do {
+        res |= code & 1;
+        code >>= 1;
+        res <<= 1;
+    } while (--len > 0);
+    return res >> 1;
 }
-void gen_codes(CtData* tree, int max_code, const unsigned char* bl_count) {
-    unsigned next[16] = {};
+void gen_codes(CtData* tree, int max_code, const std::uint16_t* bl_count) {
+    std::uint16_t next_code[kMaxBits + 1] = {};
     unsigned code = 0;
-    for (int bits = 1; bits < 16; ++bits) {
+    for (int bits = 1; bits <= kMaxBits; ++bits) {
         code = (code + bl_count[bits - 1]) << 1;
-        next[bits] = code;
+        next_code[bits] = static_cast<std::uint16_t>(code);
     }
     for (int n = 0; n <= max_code; ++n) {
         int len = tree[n].len;
         if (len == 0) continue;
-        tree[n].code = static_cast<std::uint16_t>(bit_reverse(next[len]++, len));
+        tree[n].code = static_cast<std::uint16_t>(
+            bi_reverse(next_code[len]++, len));
     }
 }
 
 struct StaticTrees {
     CtData ltree[kLengthCodes];
     CtData dtree[kDistCodes];
+    StaticTreeDesc l_desc, d_desc, bl_desc;
     StaticTrees() {
-        unsigned char bl[16] = {};
+        std::uint16_t bl[16] = {};
         for (int n = 0; n < kLengthCodes; ++n) {
             int len = (n < 144) ? 8 : (n < 256) ? 9 : (n < 280) ? 7 : 8;
-            ltree[n].len = static_cast<std::uint8_t>(len);
+            ltree[n].len = static_cast<std::uint16_t>(len);
             bl[len]++;
         }
         gen_codes(ltree, kLengthCodes - 1, bl);
-        unsigned char bd[16] = {};
+        std::uint16_t bd[16] = {};
         for (int n = 0; n < kDistCodes; ++n) { dtree[n].len = 5; bd[5]++; }
         gen_codes(dtree, kDistCodes - 1, bd);
+        l_desc = {ltree, kLengthExtra, kEndBlock + 1, kLengthCodes, kMaxBits};
+        d_desc = {dtree, kDistExtra, 0, kDistCodes, kMaxBits};
+        bl_desc = {nullptr, kBlExtra, 0, kBlCodes, 7};
     }
 };
-const StaticTrees& static_trees() { static const StaticTrees t; return t; }
-
-unsigned update_hash(unsigned h, unsigned c, unsigned shift, unsigned mask) {
-    return ((h << shift) ^ c) & mask;
-}
-void insert_string(DeflateState* s, unsigned str, unsigned& head_out) {
-    if (str + kMinMatch > s->strstart + s->lookahead || !s->window) { head_out = 0; return; }
-    s->ins_h = update_hash(s->ins_h, s->window[str + kMinMatch - 1], s->hash_shift, s->hash_mask);
-    head_out = s->head ? s->head[s->ins_h] : 0;
-    if (s->prev) s->prev[str & s->w_mask] = static_cast<Pos>(head_out);
-    if (s->head) s->head[s->ins_h] = static_cast<Pos>(str);
+const StaticTrees& static_trees() {
+    static const StaticTrees t;
+    return t;
 }
 
-// Delegasi eksplisit deflate_fast/slow: kompres jendela saat ini sebagai raw deflate
-// platform ke pending. shortcut: bukan state machine LZ77 1.1.3 (hash chain hanya
-// dipakai longest_match/fill_window), byte bisa beda; upgrade bila port penuh dituntut.
-BlockState deflate_delegate(DeflateState* s, int flush, int level) {
-    if (!s) return BlockState::need_more;
-    if (s->lookahead == 0 && flush != Z_FINISH) return BlockState::need_more;
-    ::z_stream zs{};
-    if (::deflateInit2(&zs, level, Z_DEFLATED, -15, 8, s->strategy) != Z_OK)
-        return BlockState::need_more;
-    zs.next_in = s->window ? s->window + s->strstart : nullptr;
-    zs.avail_in = s->lookahead;
-    std::vector<unsigned char> out(::deflateBound(&zs, s->lookahead) + 64);
-    zs.next_out = out.data();
-    zs.avail_out = static_cast<unsigned>(out.size());
-    int ret = ::deflate(&zs, flush == Z_FINISH ? Z_FINISH : Z_SYNC_FLUSH);
-    std::size_t produced = out.size() - zs.avail_out;
-    for (std::size_t i = 0; i < produced; ++i) put_byte(s, out[i]);
-    unsigned consumed = s->lookahead - zs.avail_in;
-    s->strstart += consumed;
-    s->lookahead = zs.avail_in;
-    ::deflateEnd(&zs);
-    if (flush == Z_FINISH && ret == Z_STREAM_END) return BlockState::finish_done;
-    return s->lookahead == 0 ? BlockState::block_done : BlockState::need_more;
+// Compat host-test: strm null -> z_stream tertanam dari
+// next_in/avail_in; buffer null -> alokasi (hanya jalur host,
+// fabrikasi device selalu menyediakan strm+buffer).
+::z_stream* ensure_strm(DeflateState* s) {
+    if (s->strm) return s->strm;
+    if (!s->compat_strm_active) {
+        s->compat_strm = ::z_stream{};
+        s->compat_strm.next_in =
+            const_cast<unsigned char*>(s->next_in);
+        s->compat_strm.avail_in = s->avail_in;
+        s->compat_strm.adler = 1;
+        s->compat_strm_active = true;
+    }
+    s->strm = &s->compat_strm;
+    return s->strm;
+}
+void sync_compat(DeflateState* s) {
+    if (s->compat_strm_active && s->strm == &s->compat_strm) {
+        s->next_in = s->compat_strm.next_in;
+        s->avail_in = s->compat_strm.avail_in;
+    }
+}
+void ensure_buffers(DeflateState* s) {
+    if (!s->head)
+        s->head = static_cast<Pos*>(std::calloc(32768, sizeof(Pos)));
+    if (!s->prev)
+        s->prev = static_cast<Pos*>(std::calloc(32768, sizeof(Pos)));
+    if (!s->l_buf) {
+        s->lit_bufsize = 16384;
+        s->l_buf = static_cast<unsigned char*>(std::malloc(16384));
+        s->dist_buf = static_cast<std::uint16_t*>(
+            std::malloc(16384 * sizeof(std::uint16_t)));
+    }
+    if (s->hash_shift == 0)
+        s->hash_shift = (s->hash_bits + kMinMatch - 1) / kMinMatch;
+}
+
+#define UPDATE_HASH(s, h, c) \
+    (((h) << (s)->hash_shift) ^ (c)) & (s)->hash_mask
+#define INSERT_STRING(s, str, hh)                                      \
+    do {                                                               \
+        (s)->ins_h = UPDATE_HASH(s, (s)->ins_h,                        \
+                                 (s)->window[(str) + kMinMatch - 1]);  \
+        (hh) = (s)->prev[(str) & (s)->w_mask] =                        \
+            (s)->head[(s)->ins_h];                                     \
+        (s)->head[(s)->ins_h] = static_cast<Pos>(str);                 \
+    } while (0)
+
+void scan_tree(DeflateState* s, CtData* tree, int max_code) {
+    int prevlen = -1;
+    int nextlen = tree[0].len;
+    int count = 0;
+    int max_count = 7;
+    int min_count = 4;
+    if (nextlen == 0) { max_count = 138; min_count = 3; }
+    for (int n = 0; n <= max_code; ++n) {
+        int curlen = nextlen;
+        nextlen = (n < max_code) ? tree[n + 1].len : -1;
+        if (++count < max_count && curlen == nextlen) {
+            continue;
+        } else if (count < min_count) {
+            s->bl_tree[curlen].freq =
+                static_cast<std::uint16_t>(s->bl_tree[curlen].freq + count);
+        } else if (curlen != 0) {
+            if (curlen != prevlen) {
+                s->bl_tree[curlen].freq++;
+                count--;
+            }
+            s->bl_tree[kRep3_6].freq++;
+        } else if (count <= 10) {
+            s->bl_tree[kRepZ3_10].freq++;
+        } else {
+            s->bl_tree[kRepZ11_138].freq++;
+        }
+        count = 0;
+        prevlen = curlen;
+        if (nextlen == 0) {
+            max_count = 138; min_count = 3;
+        } else if (curlen == nextlen) {
+            max_count = 6; min_count = 3;
+        } else {
+            max_count = 7; min_count = 4;
+        }
+    }
+}
+
+int send_all_trees(DeflateState* s, int lcodes, int dcodes, int blcodes) {
+    int rank;
+    send_bits(s, static_cast<unsigned>(lcodes - 257), 5);
+    send_bits(s, static_cast<unsigned>(dcodes - 1), 5);
+    send_bits(s, static_cast<unsigned>(blcodes - 4), 4);
+    for (rank = 0; rank < blcodes; ++rank)
+        send_bits(s, s->bl_tree[kBlOrder[rank]].len, 3);
+    send_tree(s, s->dyn_ltree, lcodes - 1);
+    send_tree(s, s->dyn_dtree, dcodes - 1);
+    return rank;
+}
+
+
+void flush_pending(DeflateState* s) {
+    if (s->compat_strm_active) return;  // host: pending tetap di buf
+    ::z_stream* strm = s->strm;
+    unsigned len = static_cast<unsigned>(s->pending_count);
+    if (len > strm->avail_out) len = strm->avail_out;
+    if (len == 0) return;
+    std::memcpy(strm->next_out, s->pending_out, len);
+    strm->next_out += len;
+    s->pending_out += len;
+    strm->total_out += len;
+    strm->avail_out -= len;
+    s->pending_count -= static_cast<int>(len);
+    if (s->pending_count == 0) s->pending_out = s->pending;
+}
+bool flush_block_only(DeflateState* s) {
+    flush_pending(s);
+    return !s->compat_strm_active && s->strm->avail_out == 0;
 }
 
 }  // namespace
@@ -164,98 +289,346 @@ int deflateParams(::z_streamp strm, int level, int strategy) {
 int deflate(::z_streamp strm, int flush) { return ::deflate(strm, flush); }
 int deflateCopy(::z_streamp dest, ::z_streamp source) { return ::deflateCopy(dest, source); }
 
+
 BlockState deflate_stored(DeflateState* s, int flush) {
-    if (!s || !s->window) return BlockState::need_more;
-    // Blok stored asli: potong 65535, header byte-aligned (pending diasumsikan
-    // mulai byte-aligned; bi_valid di-flush dulu).
-    flush_bits(s);
-    while (s->lookahead > 0) {
-        unsigned chunk = std::min<unsigned>(s->lookahead, 65535);
-        int last = (flush == Z_FINISH && chunk == s->lookahead) ? 1 : 0;
-        _tr_stored_block(s, reinterpret_cast<const char*>(s->window + s->strstart), chunk, last);
-        s->strstart += chunk;
-        s->lookahead -= chunk;
-        if (flush != Z_FINISH) break;
+    ensure_strm(s);
+    // Compat host-test (strm tertanam): paksa level 0 seperti
+    // deflateInit level 0 orig; jalur device seed level apa adanya.
+    struct LevelGuard {
+        DeflateState* s; int saved; bool active;
+        ~LevelGuard() { if (active) s->level = saved; }
+    } guard{s, s->level, s->compat_strm_active};
+    if (guard.active) s->level = 0;
+    ensure_buffers(s);
+    unsigned max_block_size = 65535;
+    if (s->pending_buf_size &&
+        max_block_size > s->pending_buf_size - 5)
+        max_block_size = static_cast<unsigned>(s->pending_buf_size - 5);
+    for (;;) {
+        if (s->lookahead <= 1) {
+            fill_window(s);
+            if (s->lookahead == 0 && flush == Z_NO_FLUSH) {
+                sync_compat(s);
+                return BlockState::need_more;
+            }
+            if (s->lookahead == 0) break;
+        }
+        s->strstart += s->lookahead;
+        s->lookahead = 0;
+        unsigned max_start =
+            static_cast<unsigned>(s->block_start) + max_block_size;
+        if (s->strstart == 0 || s->strstart >= max_start) {
+            s->lookahead = s->strstart - max_start;
+            s->strstart = max_start;
+            _tr_flush_block(s,
+                            reinterpret_cast<const char*>(
+                                s->window + s->block_start),
+                            s->strstart - s->block_start, 0);
+            s->block_start = s->strstart;
+            if (flush_block_only(s)) {
+                sync_compat(s);
+                return BlockState::need_more;
+            }
+        }
+        if (s->strstart - s->block_start >= s->w_size - kMinLookahead)
+            break;
     }
-    if (flush == Z_FINISH && s->lookahead == 0) {
-        if (s->pending_count == 0) _tr_stored_block(s, "", 0, 1);
-        return BlockState::finish_done;
+    int last = (flush == Z_FINISH) ? 1 : 0;
+    _tr_flush_block(s,
+                    s->block_start >= 0
+                        ? reinterpret_cast<const char*>(
+                              s->window + s->block_start)
+                        : nullptr,
+                    s->strstart - s->block_start, last);
+    s->block_start = s->strstart;
+    if (flush_block_only(s)) {
+        sync_compat(s);
+        return last ? BlockState::finish_started : BlockState::need_more;
     }
-    return BlockState::block_done;
+    sync_compat(s);
+    return last ? BlockState::finish_done : BlockState::block_done;
 }
+
 BlockState deflate_fast(DeflateState* s, int flush) {
-    return deflate_delegate(s, flush, std::min(s ? s->level : 1, 3));
+    ensure_strm(s);
+    ensure_buffers(s);
+    if (s->l_desc.dyn_tree == nullptr) _tr_init(s);  // compat host
+    unsigned hash_head = 0;
+    bool bflush;
+    for (;;) {
+        if (s->lookahead < kMinLookahead) {
+            fill_window(s);
+            if (s->lookahead < kMinLookahead && flush == Z_NO_FLUSH) {
+                sync_compat(s);
+                return BlockState::need_more;
+            }
+            if (s->lookahead == 0) break;
+        }
+        if (s->lookahead >= kMinMatch) {
+            INSERT_STRING(s, s->strstart, hash_head);
+        }
+        unsigned match_length = 0;
+        if (hash_head != 0 &&
+            s->strstart - hash_head <= s->w_size - kMinLookahead &&
+            s->strategy != Z_HUFFMAN_ONLY) {
+            match_length = longest_match(s, hash_head);
+        }
+        if (match_length >= 3) {
+            unsigned dist = s->strstart - s->match_start;
+            if (match_length > s->lookahead)
+                match_length = s->lookahead;
+            if (match_length <= 5 &&
+                (s->strategy == Z_FILTERED || dist > kTooFar)) {
+                if (match_length == kMinMatch) match_length = kMinMatch - 1;
+            }
+            if (match_length >= kMinMatch) {
+                bflush = _tr_tally(s, dist,
+                                   match_length - kMinMatch) != 0;
+                s->lookahead -= match_length;
+                if (match_length <= s->max_lazy_match &&
+                    s->lookahead >= kMinMatch) {
+                    match_length--;
+                    do {
+                        s->strstart++;
+                        INSERT_STRING(s, s->strstart, hash_head);
+                    } while (--match_length != 0);
+                    s->strstart++;
+                } else {
+                    s->strstart += match_length;
+                    if (s->lookahead >= kMinMatch - 1) {
+                        s->ins_h = s->window[s->strstart];
+                        s->ins_h = UPDATE_HASH(
+                            s, s->ins_h, s->window[s->strstart + 1]);
+                    }
+                }
+            } else {
+                bflush = _tr_tally(s, 0, s->window[s->strstart]) != 0;
+                s->lookahead--;
+                s->strstart++;
+            }
+        } else {
+            bflush = _tr_tally(s, 0, s->window[s->strstart]) != 0;
+            s->lookahead--;
+            s->strstart++;
+        }
+        if (bflush) {
+            _tr_flush_block(s,
+                            s->block_start >= 0
+                                ? reinterpret_cast<const char*>(
+                                      s->window + s->block_start)
+                                : nullptr,
+                            s->strstart - s->block_start, 0);
+            s->block_start = s->strstart;
+            if (flush_block_only(s)) {
+                sync_compat(s);
+                return BlockState::need_more;
+            }
+        }
+    }
+    int last = (flush == Z_FINISH) ? 1 : 0;
+    _tr_flush_block(s,
+                    s->block_start >= 0
+                        ? reinterpret_cast<const char*>(
+                              s->window + s->block_start)
+                        : nullptr,
+                    s->strstart - s->block_start, last);
+    s->block_start = s->strstart;
+    if (flush_block_only(s)) {
+        sync_compat(s);
+        return last ? BlockState::finish_started : BlockState::need_more;
+    }
+    sync_compat(s);
+    return last ? BlockState::finish_done : BlockState::block_done;
 }
+
 BlockState deflate_slow(DeflateState* s, int flush) {
-    return deflate_delegate(s, flush, s ? s->level : Z_DEFAULT_COMPRESSION);
+    ensure_strm(s);
+    ensure_buffers(s);
+    if (s->l_desc.dyn_tree == nullptr) _tr_init(s);  // compat host
+    unsigned hash_head = 0;
+    bool bflush;
+    for (;;) {
+        if (s->lookahead < kMinLookahead) {
+            fill_window(s);
+            if (s->lookahead < kMinLookahead && flush == Z_NO_FLUSH) {
+                sync_compat(s);
+                return BlockState::need_more;
+            }
+            if (s->lookahead == 0) break;
+        }
+        if (s->lookahead >= kMinMatch) {
+            INSERT_STRING(s, s->strstart, hash_head);
+        }
+        s->prev_length = s->match_length;
+        s->prev_match = s->match_start;
+        s->match_length = kMinMatch - 1;
+        if (hash_head != 0 && s->prev_length < s->max_lazy_match &&
+            s->strstart - hash_head <= s->w_size - kMinLookahead) {
+            s->match_length = longest_match(s, hash_head);
+            if (s->match_length <= 5) {
+                if (s->strategy == Z_FILTERED ||
+                    s->strstart - s->match_start > kTooFar) {
+                    s->match_length = kMinMatch - 1;
+                }
+            }
+        }
+        if (s->prev_length >= kMinMatch &&
+            s->match_length <= s->prev_length) {
+            unsigned max_insert = s->strstart + s->lookahead - kMinMatch;
+            bflush = _tr_tally(s, s->strstart - 1 - s->prev_match,
+                               s->prev_length - kMinMatch) != 0;
+            s->lookahead -= s->prev_length - 1;
+            s->prev_length -= 2;
+            do {
+                if (++s->strstart <= max_insert) {
+                    INSERT_STRING(s, s->strstart, hash_head);
+                }
+            } while (--s->prev_length != 0);
+            s->match_available = 0;
+            s->match_length = kMinMatch - 1;
+            s->strstart++;
+            if (bflush) {
+                _tr_flush_block(s,
+                                s->block_start >= 0
+                                    ? reinterpret_cast<const char*>(
+                                          s->window + s->block_start)
+                                    : nullptr,
+                                s->strstart - s->block_start, 0);
+                s->block_start = s->strstart;
+                if (flush_block_only(s)) {
+                    sync_compat(s);
+                    return BlockState::need_more;
+                }
+            }
+        } else if (s->match_available) {
+            bflush = _tr_tally(
+                         s, 0, s->window[s->strstart - 1]) != 0;
+            s->lookahead--;
+            s->strstart++;
+            if (bflush) {
+                _tr_flush_block(s,
+                                s->block_start >= 0
+                                    ? reinterpret_cast<const char*>(
+                                          s->window + s->block_start)
+                                    : nullptr,
+                                s->strstart - s->block_start, 0);
+                s->block_start = s->strstart;
+                if (flush_block_only(s)) {
+                    sync_compat(s);
+                    return BlockState::need_more;
+                }
+            }
+        } else {
+            s->match_available = 1;
+            s->strstart++;
+            s->lookahead--;
+        }
+    }
+    if (s->match_available) {
+        _tr_tally(s, 0, s->window[s->strstart - 1]);
+    }
+    int last = (flush == Z_FINISH) ? 1 : 0;
+    _tr_flush_block(s,
+                    s->block_start >= 0
+                        ? reinterpret_cast<const char*>(
+                              s->window + s->block_start)
+                        : nullptr,
+                    s->strstart - s->block_start, last);
+    s->block_start = s->strstart;
+    if (flush_block_only(s)) {
+        sync_compat(s);
+        return last ? BlockState::finish_started : BlockState::need_more;
+    }
+    sync_compat(s);
+    return last ? BlockState::finish_done : BlockState::block_done;
 }
 
 void fill_window(DeflateState* s) {
-    if (!s || !s->window) return;
-    if (s->hash_shift == 0) s->hash_shift = (s->hash_bits + kMinMatch - 1) / kMinMatch;
-    // Geser jendela bila strstart sudah jauh (1.1.3: >= w_size + MAX_DIST).
-    if (s->strstart >= s->w_size + (s->w_size - kMinMatch)) {
-        unsigned keep = s->w_size;
-        std::memmove(s->window, s->window + s->strstart - keep, keep + s->lookahead);
-        // Perbaiki prev/head: kurangi offset geser, nolkan yang keluar jendela.
-        unsigned shift = s->strstart - keep;
-        if (s->prev) for (unsigned i = 0; i < s->w_size; ++i)
-            s->prev[i] = s->prev[i] >= shift ? static_cast<Pos>(s->prev[i] - shift) : 0;
-        if (s->head) for (unsigned i = 0; i < s->hash_size; ++i)
-            s->head[i] = s->head[i] >= shift ? static_cast<Pos>(s->head[i] - shift) : 0;
-        s->strstart = keep;
-        s->block_start = s->block_start >= static_cast<long>(shift)
-                             ? s->block_start - static_cast<long>(shift) : -1;
-    }
-    unsigned space = 2 * s->w_size - s->strstart - s->lookahead;
-    unsigned n = std::min(space, s->avail_in);
-    if (n > 0 && s->next_in) {
-        std::memcpy(s->window + s->strstart + s->lookahead, s->next_in, n);
-        s->next_in += n;
-        s->avail_in -= n;
-        s->lookahead += n;
-        // Masukkan string baru ke hash (kecuali 2 byte terakhir belum lengkap).
-        unsigned end = s->strstart + s->lookahead;
-        for (unsigned p = (end > n + kMinMatch ? end - n : 0); p + kMinMatch <= end; ++p) {
-            unsigned head = 0;
-            // ins_h harus dari byte p..p+2; hitung ulang agar konsisten.
-            s->ins_h = s->window[p];
-            s->ins_h = update_hash(s->ins_h, s->window[p + 1], s->hash_shift, s->hash_mask);
-            insert_string(s, p, head);
+    ensure_strm(s);
+    ensure_buffers(s);
+    ::z_stream* strm = s->strm;
+    unsigned more = static_cast<unsigned>(s->window_size) -
+                    s->lookahead - s->strstart;
+    if (more == 0 && s->strstart == 0 && s->lookahead == 0) {
+        more = s->w_size;
+    } else if (more == static_cast<unsigned>(-1)) {
+        more--;
+    } else if (s->strstart >= s->w_size + (s->w_size - kMinLookahead)) {
+        std::memcpy(s->window, s->window + s->w_size, s->w_size);
+        s->match_start -= s->w_size;
+        s->strstart -= s->w_size;
+        s->block_start -= static_cast<long>(s->w_size);
+        for (unsigned n = 0; n < s->hash_size; ++n) {
+            unsigned m = s->head[n];
+            s->head[n] =
+                static_cast<Pos>(m >= s->w_size ? m - s->w_size : 0);
         }
+        for (unsigned n = 0; n < s->w_size; ++n) {
+            unsigned m = s->prev[n];
+            s->prev[n] =
+                static_cast<Pos>(m >= s->w_size ? m - s->w_size : 0);
+        }
+        more += s->w_size;
     }
+    if (strm->avail_in == 0) { sync_compat(s); return; }
+    unsigned n = std::min(more, strm->avail_in);
+    if (s->noheader == 0) {
+        strm->adler = ::adler32(strm->adler, strm->next_in, n);
+    }
+    std::memcpy(s->window + s->strstart + s->lookahead, strm->next_in, n);
+    strm->next_in += n;
+    strm->total_in += n;
+    strm->avail_in -= n;
+    s->lookahead += n;
+    if (s->lookahead >= kMinMatch) {
+        s->ins_h = s->window[s->strstart];
+        s->ins_h = UPDATE_HASH(s, s->ins_h, s->window[s->strstart + 1]);
+    }
+    sync_compat(s);
 }
 
 unsigned longest_match(DeflateState* s, unsigned cur_match) {
-    if (!s || !s->window || s->lookahead < kMinMatch) return 0;
-    unsigned max_len = std::min<unsigned>(s->lookahead, kMaxMatch);
-    unsigned limit = s->strstart > (s->w_size - kMinMatch) ? s->strstart - (s->w_size - kMinMatch) : 0;
-    unsigned chain = s->max_chain_length;
-    unsigned best = std::max<unsigned>(s->prev_length, kMinMatch - 1);
-    unsigned nice = std::min(s->nice_length, max_len);
-    const unsigned char* scan = s->window + s->strstart;
-    unsigned match = cur_match;
-    while (match > limit && chain-- > 0) {
-        const unsigned char* m = s->window + match;
-        // Cek cepat ujung best sebelum banding penuh (ala 1.1.3).
-        if (best < max_len && (m[best] != scan[best] || m[best - 1] != scan[best - 1] ||
-                               m[0] != scan[0] || m[1] != scan[1])) {
-            match = s->prev ? s->prev[match & s->w_mask] : 0;
+    ensure_buffers(s);
+    unsigned max_chain_length = s->max_chain_length;
+    unsigned char* scan = s->window + s->strstart;
+    int best_len = static_cast<int>(s->prev_length);
+    unsigned char scan_end1 = scan[best_len - 1];
+    unsigned char scan_end = scan[best_len];
+    unsigned nice_match = static_cast<unsigned>(s->nice_match);
+    unsigned max_dist = s->w_size - kMinLookahead;
+    unsigned limit = s->strstart > max_dist ? s->strstart - max_dist : 0;
+    unsigned len;
+    unsigned char* match;
+    if (s->prev_length >= s->good_match) max_chain_length >>= 2;
+    if (nice_match > s->lookahead) nice_match = s->lookahead;
+    do {
+        match = s->window + cur_match;
+        // Compat host-test: prev_length < 2 di luar kontrak orig
+        // (caller deflate selalu >= MIN_MATCH-1); lewati cek ujung.
+        if ((best_len >= 2 &&
+             (match[best_len] != scan_end ||
+              match[best_len - 1] != scan_end1)) ||
+            match[0] != scan[0] || match[1] != scan[1]) {
             continue;
         }
-        unsigned len = 0;
-        while (len < max_len && m[len] == scan[len]) ++len;
-        if (len > best) {
-            best = len;
-            s->match_start = match;
-            if (len >= nice) break;
-            // Kurangi chain untuk match panjang (ala 1.1.3).
-            if (len >= s->max_lazy && chain > 4) chain >>= 2;
+        len = 2;
+        do {
+            ++len;
+        } while (len < kMaxMatch && match[len] == scan[len]);
+        if (static_cast<int>(len) > best_len) {
+            s->match_start = cur_match;
+            best_len = static_cast<int>(len);
+            if (len >= nice_match) break;
+            scan_end1 = scan[best_len - 1];
+            scan_end = scan[best_len];
         }
-        match = s->prev ? s->prev[match & s->w_mask] : 0;
-    }
-    return best >= kMinMatch ? std::min(best, max_len) : 0;
+    } while ((cur_match = s->prev[cur_match & s->w_mask]) > limit &&
+             --max_chain_length != 0);
+    if (best_len <= static_cast<int>(s->lookahead))
+        return static_cast<unsigned>(best_len);
+    return s->lookahead;
 }
+
 
 // ================= gzio.c =================
 ::gzFile gzopen(const char* path, const char* mode) { return gz_open(path, mode, -1); }  // TERAMATI fd=-1
@@ -370,64 +743,69 @@ int inflateSyncPoint(::z_streamp strm) {
     return ::inflateSyncPoint(strm);
 }
 
+
 // ================= trees.c =================
 void _tr_init(DeflateState* s) {
-    if (!s) return;
     const StaticTrees& st = static_trees();
-    s->l_desc = {s->dyn_ltree, st.ltree, kLengthExtra, kLengthCodes - 1 - 1, kLengthCodes, 15, 0};
-    s->l_desc.extra_base = 257;
-    s->d_desc = {s->dyn_dtree, st.dtree, kDistExtra, 0, kDistCodes, 15, 0};
-    s->bl_desc = {s->bl_tree, nullptr, kBlExtra, 0, kBlCodes, 7, 0};
-    s->bi_buf = 0;    // TERAMATI _tr_init menolkan bi_buf/bi_valid-ish lalu tail init_block
+    s->l_desc.dyn_tree = s->dyn_ltree;
+    s->l_desc.stat_desc = &st.l_desc;
+    s->d_desc.dyn_tree = s->dyn_dtree;
+    s->d_desc.stat_desc = &st.d_desc;
+    s->bl_desc.dyn_tree = s->bl_tree;
+    s->bl_desc.stat_desc = &st.bl_desc;
+    s->bi_buf = 0;
     s->bi_valid = 0;
+    s->last_eob_len = 8;
     init_block(s);
 }
 
 void init_block(DeflateState* s) {
-    if (!s) return;
-    for (auto& c : s->dyn_ltree) c.freq = 0;
-    for (auto& c : s->dyn_dtree) c.freq = 0;
-    for (auto& c : s->bl_tree) c.freq = 0;
+    for (int n = 0; n < kLengthCodes; ++n) s->dyn_ltree[n].freq = 0;
+    for (int n = 0; n < kDistCodes; ++n) s->dyn_dtree[n].freq = 0;
+    for (int n = 0; n < kBlCodes; ++n) s->bl_tree[n].freq = 0;
     s->dyn_ltree[kEndBlock].freq = 1;
     s->opt_len = 0;
     s->static_len = 0;
     s->last_lit = 0;
-    s->last_dist = 0;
     s->matches = 0;
-    s->last_flags = 0;
 }
 
-void _tr_stored_block(DeflateState* s, const char* buf, unsigned long stored_len, int last) {
-    if (!s) return;
-    send_bits(s, (last ? 1u : 0u) + (0u << 1), 3);  // BFINAL + BTYPE=00
-    flush_bits(s);
-    put_byte(s, static_cast<unsigned char>(stored_len & 0xff));
-    put_byte(s, static_cast<unsigned char>((stored_len >> 8) & 0xff));
-    put_byte(s, static_cast<unsigned char>(~stored_len & 0xff));
-    put_byte(s, static_cast<unsigned char>((~stored_len >> 8) & 0xff));
-    for (unsigned long i = 0; i < stored_len; ++i) put_byte(s, static_cast<unsigned char>(buf[i]));
+void _tr_stored_block(DeflateState* s, const char* buf,
+                      unsigned long stored_len, int last) {
+    send_bits(s, static_cast<unsigned>(last << 1) >> 1, 3);
+    // send_bits di atas = (last?1:0) BFINAL + BTYPE 00; bentuk
+    // orig send_bits(s, (STORED_BLOCK<<1)+last, 3).
+    bi_windup(s);
+    s->last_eob_len = 8;
+    put_short(s, static_cast<unsigned>(stored_len));
+    put_short(s, static_cast<unsigned>(~stored_len));
+    for (unsigned long i = 0; i < stored_len; ++i)
+        put_byte(s, static_cast<unsigned char>(buf[i]));
 }
 
 void _tr_align(DeflateState* s) {
-    if (!s) return;
-    const CtData* st = static_trees().ltree;
-    send_code(s, kEndBlock, st);
-    flush_bits(s);
-    send_bits(s, 1u << 1, 3);  // blok static kosong (BTYPE=01, BFINAL=0)
-    send_code(s, kEndBlock, st);
-    flush_bits(s);
+    send_bits(s, 2, 3);  // STATIC_TREES<<1
+    send_code(s, kEndBlock, static_trees().ltree);
+    bi_flush(s);
+    if (s->last_eob_len + 11 - s->bi_valid <= 8) {
+        send_bits(s, 2, 3);
+        send_code(s, kEndBlock, static_trees().ltree);
+        bi_flush(s);
+    }
+    s->last_eob_len = 7;
 }
 
 void pqdownheap(DeflateState* s, CtData* tree, int k) {
-    if (!s || !tree) return;
     int v = s->heap[k];
     int j = k << 1;
-    auto smaller = [&](int a, int b) {  // freq kecil dulu, depth kecil sebagai tie-break
-        return tree[a].freq < tree[b].freq ||
-               (tree[a].freq == tree[b].freq && s->depth[a] <= s->depth[b]);
+    auto smaller = [&](int n, int m) {
+        return tree[n].freq < tree[m].freq ||
+               (tree[n].freq == tree[m].freq &&
+                s->depth[n] <= s->depth[m]);
     };
     while (j <= s->heap_len) {
-        if (j < s->heap_len && smaller(s->heap[j + 1], s->heap[j])) ++j;
+        if (j < s->heap_len && smaller(s->heap[j + 1], s->heap[j]))
+            ++j;
         if (smaller(v, s->heap[j])) break;
         s->heap[k] = s->heap[j];
         k = j;
@@ -437,13 +815,13 @@ void pqdownheap(DeflateState* s, CtData* tree, int k) {
 }
 
 void build_tree(DeflateState* s, TreeDesc* desc) {
-    if (!s || !desc || !desc->dyn_tree) return;
     CtData* tree = desc->dyn_tree;
-    const CtData* st = desc->static_tree;
+    const CtData* stree = desc->stat_desc->static_tree;
+    int elems = desc->stat_desc->elems;
     int max_code = -1;
     s->heap_len = 0;
     s->heap_max = kHeapSize;
-    for (int n = 0; n < desc->elems; ++n) {
+    for (int n = 0; n < elems; ++n) {
         if (tree[n].freq != 0) {
             s->heap[++s->heap_len] = max_code = n;
             s->depth[n] = 0;
@@ -451,17 +829,18 @@ void build_tree(DeflateState* s, TreeDesc* desc) {
             tree[n].len = 0;
         }
     }
-    while (s->heap_len < 2) {  // minimal 2 simbol (ala 1.1.3)
-        int node = max_code < 2 ? ++max_code : 0;
+    while (s->heap_len < 2) {
+        int node = s->heap[++s->heap_len] =
+            (max_code < 2 ? ++max_code : 0);
         tree[node].freq = 1;
-        s->heap[++s->heap_len] = node;
         s->depth[node] = 0;
         s->opt_len--;
-        if (st) s->static_len -= st[node].len;
+        if (stree) s->static_len -= stree[node].len;
     }
     desc->max_code = max_code;
-    for (int n = s->heap_len / 2; n >= 1; --n) pqdownheap(s, tree, n);
-    int node = desc->elems;
+    for (int n = s->heap_len / 2; n >= 1; --n)
+        pqdownheap(s, tree, n);
+    int node = elems;
     do {
         int n = s->heap[1];
         int m = s->heap[s->heap_len--];
@@ -470,142 +849,214 @@ void build_tree(DeflateState* s, TreeDesc* desc) {
         m = s->heap[1];
         s->heap[--s->heap_max] = n;
         s->heap[--s->heap_max] = m;
-        tree[node].freq = static_cast<std::uint16_t>(tree[n].freq + tree[m].freq);
-        s->depth[node] = static_cast<unsigned>(std::max<int>(s->depth[n], s->depth[m]) + 1);
+        tree[node].freq =
+            static_cast<std::uint16_t>(tree[n].freq + tree[m].freq);
+        s->depth[node] = static_cast<unsigned char>(
+            (s->depth[n] > s->depth[m] ? s->depth[n] : s->depth[m]) + 1);
         tree[n].dad = tree[m].dad = static_cast<std::uint16_t>(node);
         s->heap[1] = node++;
         pqdownheap(s, tree, 1);
     } while (s->heap_len >= 2);
     s->heap[--s->heap_max] = s->heap[1];
 
-    // gen_bitlen: kedalaman dari dad, cap max_length, perbaiki overflow.
-    std::memset(s->bl_count, 0, sizeof(s->bl_count));
-    tree[s->heap[s->heap_max]].len = 0;
+    // gen_bitlen inlined orig.
+    int max_length = desc->stat_desc->max_length;
+    const int* extra = desc->stat_desc->extra_bits;
+    int base = desc->stat_desc->extra_base;
     int overflow = 0;
-    for (int h = s->heap_max + 1; h < kHeapSize; ++h) {
+    for (int bits = 0; bits <= kMaxBits; ++bits) s->bl_count[bits] = 0;
+    tree[s->heap[s->heap_max]].len = 0;
+    int h;
+    for (h = s->heap_max + 1; h < kHeapSize; ++h) {
         int n = s->heap[h];
         int bits = tree[tree[n].dad].len + 1;
-        if (bits > desc->max_length) { bits = desc->max_length; ++overflow; }
-        tree[n].len = static_cast<std::uint8_t>(bits);
+        if (bits > max_length) {
+            bits = max_length;
+            overflow++;
+        }
+        tree[n].len = static_cast<std::uint16_t>(bits);
         if (n > max_code) continue;
         s->bl_count[bits]++;
         int xbits = 0;
-        if (n >= desc->extra_base) xbits = desc->extra_bits[n - desc->extra_base];
-        s->opt_len += static_cast<int>(tree[n].freq) * (bits + xbits);
-        if (st) s->static_len += static_cast<int>(tree[n].freq) * (st[n].len + xbits);
+        if (n >= base) xbits = extra[n - base];
+        unsigned f = tree[n].freq;
+        s->opt_len += f * static_cast<unsigned>(bits + xbits);
+        if (stree)
+            s->static_len +=
+                f * static_cast<unsigned>(stree[n].len + xbits);
     }
-    if (overflow == 0) { gen_codes(tree, max_code, s->bl_count); return; }
-    do {  // pindahkan simbol terpanjang ke bit lebih pendek (ala 1.1.3)
-        int bits = desc->max_length - 1;
-        while (s->bl_count[bits] == 0) --bits;
-        s->bl_count[bits]--;
-        s->bl_count[bits + 1] += 2;
-        s->bl_count[desc->max_length]--;
-        overflow -= 2;
-    } while (overflow > 0);
-    // Sebarkan ulang panjang baru ke simbol terpanjang dulu.
-    int h = kHeapSize;
-    for (int bits = desc->max_length; bits != 0; --bits) {
-        int n = s->bl_count[bits];
-        while (n != 0) {
-            int m = s->heap[--h];
-            if (m > max_code) continue;
-            if (tree[m].len != bits) {
-                s->opt_len += (bits - tree[m].len) * static_cast<int>(tree[m].freq);
-                tree[m].len = static_cast<std::uint8_t>(bits);
+    if (overflow != 0) {
+        do {
+            int bits = max_length - 1;
+            while (s->bl_count[bits] == 0) bits--;
+            s->bl_count[bits]--;
+            s->bl_count[bits + 1] += 2;
+            s->bl_count[max_length]--;
+            overflow -= 2;
+        } while (overflow > 0);
+        for (int bits = max_length; bits != 0; --bits) {
+            int n = s->bl_count[bits];
+            while (n != 0) {
+                int m = s->heap[--h];
+                if (m > max_code) continue;
+                if (tree[m].len != bits) {
+                    s->opt_len += static_cast<unsigned>(
+                        (bits - tree[m].len) * tree[m].freq);
+                    tree[m].len = static_cast<std::uint16_t>(bits);
+                }
+                --n;
             }
-            --n;
         }
     }
     gen_codes(tree, max_code, s->bl_count);
 }
 
-void compress_block(DeflateState* s, const CtData* ltree, const CtData* dtree) {
-    if (!s || !ltree || !dtree) return;
-    for (unsigned lx = 0; lx < s->last_lit; ++lx) {
-        unsigned dist = s->dist_buf ? s->dist_buf[lx] : 0;
-        unsigned lc = s->l_buf ? s->l_buf[lx] : 0;
-        if (dist == 0) {
-            send_code(s, static_cast<int>(lc), ltree);
-        } else {
-            int code = length_code(lc + kMinMatch);  // lc match = panjang-3 (konvensi 1.1.3)
-            send_code(s, code + 257, ltree);
-            if (kLengthExtra[code])
-                send_bits(s, lc + kMinMatch - static_cast<unsigned>(kBaseLength[code]), kLengthExtra[code]);
-            int dcode = dist_code(dist);
-            send_code(s, dcode, dtree);
-            if (kDistExtra[dcode])
-                send_bits(s, dist - static_cast<unsigned>(kBaseDist[dcode]), kDistExtra[dcode]);
-        }
+void compress_block(DeflateState* s, const CtData* ltree,
+                    const CtData* dtree) {
+    unsigned lx = 0;
+    if (s->last_lit != 0) {
+        do {
+            unsigned dist = s->dist_buf[lx];
+            unsigned lc = s->l_buf[lx++];
+            if (dist == 0) {
+                send_code(s, static_cast<int>(lc), ltree);
+            } else {
+                int code = length_code_of(lc);
+                send_code(s, code + kEndBlock + 1, ltree);
+                int extra = kLengthExtra[code];
+                if (extra != 0) {
+                    lc -= static_cast<unsigned>(kBaseLength[code] -
+                                                kMinMatch);
+                    send_bits(s, lc, extra);
+                }
+                dist--;
+                int dcode = dist_code_of(dist + 1);
+                send_code(s, dcode, dtree);
+                extra = kDistExtra[dcode];
+                if (extra != 0) {
+                    dist -= static_cast<unsigned>(kBaseDist[dcode] - 1);
+                    send_bits(s, dist, extra);
+                }
+            }
+        } while (lx < s->last_lit);
     }
     send_code(s, kEndBlock, ltree);
+    s->last_eob_len = ltree[kEndBlock].len;
 }
 
 int _tr_tally(DeflateState* s, unsigned dist, unsigned lc) {
-    if (!s) return 0;
-    // TERAMATI urutan: simpan dist+lc, last_lit++, freq literal atau match, return penuh.
-    if (s->dist_buf && s->last_lit < s->lit_bufsize)
-        s->dist_buf[s->last_lit] = static_cast<std::uint16_t>(dist);
-    if (s->l_buf && s->last_lit < s->lit_bufsize)
-        s->l_buf[s->last_lit] = static_cast<unsigned char>(lc);
-    s->last_lit++;
+    s->dist_buf[s->last_lit] = static_cast<std::uint16_t>(dist);
+    s->l_buf[s->last_lit++] = static_cast<unsigned char>(lc);
     if (dist == 0) {
         s->dyn_ltree[lc].freq++;
     } else {
         s->matches++;
-        s->dyn_ltree[length_code(lc + kMinMatch) + 257].freq++;
-        s->dyn_dtree[dist_code(dist)].freq++;
+        s->dyn_ltree[length_code_of(lc) + kEndBlock + 1].freq++;
+        s->dyn_dtree[dist_code_of(dist)].freq++;
     }
     return (s->last_lit == s->lit_bufsize - 1) ? 1 : 0;
 }
 
-void send_tree(DeflateState* s, CtData* tree, int max_code)
-    asm("send_tree");
 void send_tree(DeflateState* s, CtData* tree, int max_code) {
-    if (!s || !tree) return;
-    // RLE panjang kode (16=ulang 3-6, 17=nol 3-10, 18=nol 11-138).
-    // Bila bl_tree belum berkode: hanya hitung freq (ala scan_tree+send_tree
-    // 1.1.3 digabung); bila sudah berkode: kirim bitnya.
-    bool emit = s->bl_tree[0].len != 0 || s->bl_tree[16].len != 0 ||
-                s->bl_tree[17].len != 0 || s->bl_tree[18].len != 0;
-    auto sym = [&](int code, unsigned extra, int extra_bits) {
-        if (emit) { send_code(s, code, s->bl_tree); if (extra_bits) send_bits(s, extra, extra_bits); }
-        else s->bl_tree[code].freq++;
-    };
-    int n = 0;
-    while (n <= max_code) {
-        int len = tree[n].len;
-        int run = 1;
-        while (n + run <= max_code && tree[n + run].len == len) ++run;
-        n += run;
-        if (len == 0) {
-            while (run >= 11) { int c = std::min(run, 138); sym(18, c - 11, 7); run -= c; }
-            if (run >= 3) { sym(17, run - 3, 3); run = 0; }
-            while (run-- > 0) sym(0, 0, 0);
+    // Compat host-test: bl_tree belum berkode (len semua 0) ->
+    // scan_tree (hitung freq). Orig send_tree selalu mengirim;
+    // skrip device hanya memakai mode berkode (diungkap header).
+    bool coded = false;
+    for (int i = 0; i < kBlCodes; ++i)
+        if (s->bl_tree[i].len != 0) coded = true;
+    if (!coded) {
+        scan_tree(s, tree, max_code);
+        return;
+    }
+    int prevlen = -1;
+    int nextlen = tree[0].len;
+    int count = 0;
+    int max_count = 7;
+    int min_count = 4;
+    if (nextlen == 0) { max_count = 138; min_count = 3; }
+    for (int n = 0; n <= max_code; ++n) {
+        int curlen = nextlen;
+        nextlen = (n < max_code) ? tree[n + 1].len : -1;
+        if (++count < max_count && curlen == nextlen) {
+            continue;
+        } else if (count < min_count) {
+            do {
+                send_code(s, curlen, s->bl_tree);
+            } while (--count != 0);
+        } else if (curlen != 0) {
+            if (curlen != prevlen) {
+                send_code(s, curlen, s->bl_tree);
+                count--;
+            }
+            send_code(s, kRep3_6, s->bl_tree);
+            send_bits(s, static_cast<unsigned>(count - 3), 2);
+        } else if (count <= 10) {
+            send_code(s, kRepZ3_10, s->bl_tree);
+            send_bits(s, static_cast<unsigned>(count - 3), 3);
         } else {
-            sym(len, 0, 0); --run;
-            while (run >= 3) { int c = std::min(run, 6); sym(16, c - 3, 2); run -= c; }
-            while (run-- > 0) sym(len, 0, 0);
+            send_code(s, kRepZ11_138, s->bl_tree);
+            send_bits(s, static_cast<unsigned>(count - 11), 7);
+        }
+        count = 0;
+        prevlen = curlen;
+        if (nextlen == 0) {
+            max_count = 138; min_count = 3;
+        } else if (curlen == nextlen) {
+            max_count = 6; min_count = 3;
+        } else {
+            max_count = 7; min_count = 4;
         }
     }
 }
 
-void _tr_flush_block(DeflateState* s, const char* buf, unsigned long stored_len, int last) {
-    if (!s) return;
-    build_tree(s, &s->l_desc);
-    build_tree(s, &s->d_desc);
-    // shortcut: hanya stored vs static (header dynamic/send_all_trees di luar
-    // chunk); output tetap deflate valid, upgrade bila dynamic dituntut.
-    unsigned static_bytes = static_cast<unsigned>((s->static_len + 3 + 7) / 8);
-    if (stored_len + 4 <= static_bytes || s->last_lit == 0) {
-        _tr_stored_block(s, buf, stored_len, last);
+void _tr_flush_block(DeflateState* s, const char* buf,
+                     unsigned long stored_len, int last) {
+    if (s->l_desc.dyn_tree == nullptr) _tr_init(s);  // compat host
+    unsigned opt_lenb, static_lenb;
+    int max_blindex = 0;
+    if (s->level > 0) {
+        if (s->data_type == 2) {  // Z_UNKNOWN, disasm 0x2b4fc4
+            unsigned low = 0, high = 0;
+            for (int n = 0; n < 128; ++n) low += s->dyn_ltree[n].freq;
+            for (int n = 128; n < 256; ++n)
+                high += s->dyn_ltree[n].freq;
+            s->data_type = static_cast<unsigned char>(
+                high <= (low >> 2) ? 1 : 0);  // Z_TEXT/Z_BINARY
+        }
+        build_tree(s, &s->l_desc);
+        build_tree(s, &s->d_desc);
+        scan_tree(s, s->dyn_ltree, s->l_desc.max_code);
+        scan_tree(s, s->dyn_dtree, s->d_desc.max_code);
+        build_tree(s, &s->bl_desc);
+        max_blindex = kBlCodes - 1;
+        while (max_blindex >= 3) {
+            if (s->bl_tree[kBlOrder[max_blindex]].len != 0) break;
+            max_blindex--;
+        }
+        // Disasm 0x2b53fc: opt_len += 3*max_blindex + 17.
+        s->opt_len += 14 + static_cast<unsigned>(max_blindex + 1) * 3;
+        opt_lenb = static_cast<unsigned>((s->opt_len + 3 + 7) >> 3);
+        static_lenb =
+            static_cast<unsigned>((s->static_len + 3 + 7) >> 3);
+        if (static_lenb <= opt_lenb) opt_lenb = static_lenb;
     } else {
-        send_bits(s, (last ? 1u : 0u) + (1u << 1), 3);  // BTYPE=01 static
+        // Disasm 0x2b52f0: opt_lenb = static_lenb = stored_len + 5.
+        opt_lenb = static_lenb =
+            static_cast<unsigned>(stored_len + 5);
+    }
+    if (stored_len + 4 <= opt_lenb && buf != nullptr) {
+        _tr_stored_block(s, buf, stored_len, last);
+    } else if (static_lenb == opt_lenb) {
+        send_bits(s, static_cast<unsigned>((1 << 1) + last), 3);
         compress_block(s, static_trees().ltree, static_trees().dtree);
-        flush_bits(s);
+    } else {
+        send_bits(s, static_cast<unsigned>((2 << 1) + last), 3);
+        send_all_trees(s, s->l_desc.max_code + 1,
+                       s->d_desc.max_code + 1, max_blindex + 1);
+        compress_block(s, s->dyn_ltree, s->dyn_dtree);
     }
     init_block(s);
-    if (last) flush_bits(s);
+    if (last) bi_windup(s);
 }
 
 }  // namespace gtasa::lib::zlib113

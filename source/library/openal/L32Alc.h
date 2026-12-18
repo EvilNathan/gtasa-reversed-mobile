@@ -93,27 +93,33 @@ struct UIntMap {
 static_assert(sizeof(UIntMap) == 0x28, "UIntMap size");
 static_assert(offsetof(UIntMap, lock) == 0x14, "UIntMap.lock");
 
-// BackendFuncs: urutan slot INFERENSI dari offset blr TERAMATI
-// (Lock 0x58, Unlock 0x60, CaptureSamples 0x48, AvailableSamples 0x50,
-//  StartCapture 0x38, StopCapture 0x40, ResetPlayback 0x20, ResetCapture 0x28).
+// BackendFuncs: urutan slot DWARF BackendFuncs alMain.h:429 +
+// disasm ab39a4ce (OpenCapture Funcs+0x28 di alcCaptureOpen-
+// Device 0x2fec90; Lock 0x58, Unlock 0x60, CaptureSamples
+// 0x48, AvailableSamples 0x50, StartCapture 0x38,
+// StopCapture 0x40). Batch4: urutan lama rev salah
+// (OpenCapture 0x10, ResetPlayback 0x20, tanpa StopPlayback).
 struct BackendFuncs {
     // Open* return ALCenum: 0 sukses, nonzero kode error
     // (TERAMATI disasm ab39a4ce alcOpenDevice 0x2fd860).
-    ALCenum (*OpenPlayback)(ALCdevice *, const ALCchar *);
-    void (*ClosePlayback)(ALCdevice *);
-    ALCenum (*OpenCapture)(ALCdevice *, const ALCchar *);
-    void (*CloseCapture)(ALCdevice *);
-    ALCboolean (*ResetPlayback)(ALCdevice *);   // 0x20
-    ALCboolean (*ResetCapture)(ALCdevice *);    // 0x28
-    void (*StartPlayback)(ALCdevice *);         // 0x30
-    void (*StartCapture)(ALCdevice *);          // 0x38
-    void (*StopCapture)(ALCdevice *);           // 0x40
+    ALCenum (*OpenPlayback)(ALCdevice *, const ALCchar *);  // 0x00
+    void (*ClosePlayback)(ALCdevice *);                     // 0x08
+    ALCboolean (*ResetPlayback)(ALCdevice *);               // 0x10
+    void (*StartPlayback)(ALCdevice *);                     // 0x18
+    void (*StopPlayback)(ALCdevice *);                      // 0x20
+    ALCenum (*OpenCapture)(ALCdevice *, const ALCchar *);   // 0x28
+    void (*CloseCapture)(ALCdevice *);                      // 0x30
+    void (*StartCapture)(ALCdevice *);                      // 0x38
+    void (*StopCapture)(ALCdevice *);                       // 0x40
     void (*CaptureSamples)(ALCdevice *, ALCvoid *, ALCuint); // 0x48
-    ALCuint (*AvailableSamples)(ALCdevice *);   // 0x50
-    void (*Lock)(ALCdevice *);                  // 0x58
-    void (*Unlock)(ALCdevice *);                // 0x60
-    int64_t (*GetLatency)(ALCdevice *);         // 0x68 (INFERENSI)
+    ALCuint (*AvailableSamples)(ALCdevice *);               // 0x50
+    void (*Lock)(ALCdevice *);                              // 0x58
+    void (*Unlock)(ALCdevice *);                            // 0x60
+    int64_t (*GetLatency)(ALCdevice *);                     // 0x68
 };
+static_assert(offsetof(BackendFuncs, OpenCapture) == 0x28, "OpenCapture");
+static_assert(offsetof(BackendFuncs, ResetPlayback) == 0x10, "ResetPlayback");
+static_assert(sizeof(BackendFuncs) == 0x70, "BackendFuncs size DWARF");
 struct Backend {
     const char *name;
     BackendFuncs *funcs;

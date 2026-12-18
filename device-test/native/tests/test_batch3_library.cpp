@@ -2478,9 +2478,11 @@ void case_batch3_alc(dt::Ctx& c) {
                 at<void*>(funcs, 8) = (void*)rec_closePlayback;
             }
             if (capture) {
-                at<void*>(funcs, 0x10) =
+                // BackendFuncs DWARF (batch4 L32 reorder):
+                // OpenCapture 0x28, CloseCapture 0x30.
+                at<void*>(funcs, 0x28) =
                     (void*)rec_openPlayback;
-                at<void*>(funcs, 0x18) =
+                at<void*>(funcs, 0x30) =
                     (void*)rec_closePlayback;
             }
             unsigned char* backend =

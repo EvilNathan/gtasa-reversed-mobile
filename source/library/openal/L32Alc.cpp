@@ -414,7 +414,7 @@ ALCboolean loopback_reset_playback(ALCdevice *device) {
 // alcLoopbackOpenDeviceSOFT always null, TERAMATI r17). Define
 // the loopback backend; playback/capture stay null (no driver).
 // TERAMATI disasm ab39a4ce alcOpenDevice 0x2fd860 /
-// alcCaptureOpenDevice 0x2fefcc: OpenPlayback/OpenCapture
+// alcCaptureOpenDevice 0x2fec90: OpenPlayback/OpenCapture
 // mengembalikan ALCenum (0 = sukses, nonzero = kode error yang
 // disimpan ke LastNullDeviceError), BUKAN boolean.
 static ALCenum LoopbackOpenPlayback(ALCdevice *device, const ALCchar *) {
@@ -423,11 +423,16 @@ static ALCenum LoopbackOpenPlayback(ALCdevice *device, const ALCchar *) {
 }
 static void LoopbackClosePlayback(ALCdevice *) {}
 static void LoopbackStartPlayback(ALCdevice *) {}
+// Urutan slot orig (BackendFuncs DWARF): OpenPlayback,
+// ClosePlayback, ResetPlayback, StartPlayback, StopPlayback,
+// OpenCapture, CloseCapture, StartCapture, StopCapture,
+// CaptureSamples, AvailableSamples, Lock, Unlock, GetLatency.
 static BackendFuncs gLoopbackFuncs = {
-    &LoopbackOpenPlayback, &LoopbackClosePlayback, nullptr, nullptr,
-    &loopback_reset_playback, nullptr, &LoopbackStartPlayback, nullptr,
-    nullptr, nullptr, nullptr, &ALCdevice_LockDefault,
-    &ALCdevice_UnlockDefault, &ALCdevice_GetLatencyDefault};
+    &LoopbackOpenPlayback, &LoopbackClosePlayback,
+    &loopback_reset_playback, &LoopbackStartPlayback, nullptr,
+    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    &ALCdevice_LockDefault, &ALCdevice_UnlockDefault,
+    &ALCdevice_GetLatencyDefault};
 static Backend gLoopbackBackend = {"loopback", &gLoopbackFuncs, nullptr,
                                    nullptr};
 // Orig BackendList inline 4 backend 0x85d968 (0x240/0x90);
@@ -843,21 +848,25 @@ ALCboolean alcSetThreadContext(ALCcontext *context) {
 namespace {
 // DecomposeDevFormat inlined (alcCaptureOpenDevice): AL_FORMAT_* -> chans/type
 bool DecomposeFormat(ALCenum format, DevFmtChannels *chans, DevFmtType *type) {
+    // Tabel orig DecomposeFormat.list 0x726234 stride 12,
+    // 18 entri (disasm alcCaptureOpenDevice 0x2fec90 switch
+    // 0x1100-0x1103/0x1204-0x1212/0x10010/0x10011). Batch4:
+    // tabel lama rev salah (0x1200-0x120b + byte/ushort/int/
+    // uint yang tidak ada di orig).
     struct E { ALCenum fmt; DevFmtChannels c; DevFmtType t; };
     static const E table[] = {
         {0x1100, DevFmtMono, DevFmtUByte}, {0x1101, DevFmtMono, DevFmtShort},
+        {0x10010, DevFmtMono, DevFmtFloat},
         {0x1102, DevFmtStereo, DevFmtUByte}, {0x1103, DevFmtStereo, DevFmtShort},
-        {0x1200, DevFmtQuad, DevFmtUByte}, {0x1201, DevFmtQuad, DevFmtShort},
-        {0x1202, DevFmtQuad, DevFmtFloat}, {0x1203, DevFmtX51, DevFmtUByte},
-        {0x1204, DevFmtX51, DevFmtShort}, {0x1205, DevFmtX51, DevFmtFloat},
-        {0x1206, DevFmtX61, DevFmtUByte}, {0x1207, DevFmtX61, DevFmtShort},
-        {0x1208, DevFmtX61, DevFmtFloat}, {0x1209, DevFmtX71, DevFmtUByte},
-        {0x120A, DevFmtX71, DevFmtShort}, {0x120B, DevFmtX71, DevFmtFloat},
-        {0x10010, DevFmtMono, DevFmtFloat}, {0x10011, DevFmtStereo, DevFmtFloat},
-        {0x10012, DevFmtMono, DevFmtByte}, {0x10013, DevFmtStereo, DevFmtByte},
-        {0x10014, DevFmtMono, DevFmtUShort}, {0x10015, DevFmtStereo, DevFmtUShort},
-        {0x10016, DevFmtMono, DevFmtInt}, {0x10017, DevFmtStereo, DevFmtInt},
-        {0x10018, DevFmtMono, DevFmtUInt}, {0x10019, DevFmtStereo, DevFmtUInt},
+        {0x10011, DevFmtStereo, DevFmtFloat},
+        {0x1204, DevFmtQuad, DevFmtUByte}, {0x1205, DevFmtQuad, DevFmtShort},
+        {0x1206, DevFmtQuad, DevFmtFloat},
+        {0x120A, DevFmtX51, DevFmtUByte}, {0x120B, DevFmtX51, DevFmtShort},
+        {0x120C, DevFmtX51, DevFmtFloat},
+        {0x120D, DevFmtX61, DevFmtUByte}, {0x120E, DevFmtX61, DevFmtShort},
+        {0x120F, DevFmtX61, DevFmtFloat},
+        {0x1210, DevFmtX71, DevFmtUByte}, {0x1211, DevFmtX71, DevFmtShort},
+        {0x1212, DevFmtX71, DevFmtFloat},
     };
     for (const E &e : table)
         if (e.fmt == format) { *chans = e.c; *type = e.t; return true; }
@@ -1286,34 +1295,52 @@ ALCint alcGetDeviceReferenceCount(ALCdevice *device) {
 
 ALCdevice *alcCaptureOpenDevice(const ALCchar *deviceName, ALCuint frequency,
                                 ALCenum format, ALCsizei buffersize) {
+    // Urutan orig disasm 0x2fec90 (batch4): pthread_once;
+    // CaptureBackend.name null / buffersize<=0 ->
+    // ALC_INVALID_VALUE; nama null/kosong/"OpenAL Soft"/
+    // "openal-soft" dinormalisasi null; alokasi+memset;
+    // Flags|=0xe; Frequency apa adanya (0 diterima); format
+    // didekomposisi SESUDAH alokasi (invalid -> bebas device,
+    // ALC_INVALID_ENUM); UpdateSize=buffersize, NumUpdates=1;
+    // OpenCapture(Funcs+0x28) nonzero -> bebas device, error
+    // disimpan; DeviceName TIDAK diisi bila backend kosong;
+    // prepend DeviceList; log LogLevel>=3.
+    // Model rev Backend pointer (orig inline 0x90) diungkap
+    // di test batch4; field device layout orig.
     pthread_once(&alc_config_once, alc_initconfig);
-    DevFmtChannels chans; DevFmtType type;
-    if (!DecomposeFormat(format, &chans, &type)) {
-        SetNullError(ALC_INVALID_ENUM);
-        return nullptr;
-    }
-    if (frequency == 0 || buffersize <= 0) {
+    if (!CaptureBackend || !CaptureBackend->name ||
+        !CaptureBackend->funcs || buffersize <= 0) {
         SetNullError(ALC_INVALID_VALUE);
         return nullptr;
     }
-    if (!CaptureBackend || !CaptureBackend->funcs) {
-        SetNullError(ALC_INVALID_DEVICE);
-        return nullptr;
-    }
+    if (deviceName &&
+        (deviceName[0] == '\0' ||
+         strcmp(deviceName, "OpenAL Soft") == 0 ||
+         strcmp(deviceName, "openal-soft") == 0))
+        deviceName = nullptr;
     ALCdevice *dev = AllocDevice(Capture, CaptureBackend->funcs);
     if (!dev) { SetNullError(ALC_OUT_OF_MEMORY); return nullptr; }
-    InitDeviceDefaults(dev);
+    dev->BufferMap.limit = dev->EffectMap.limit =
+        dev->FilterMap.limit = -1;
+    dev->Flags |= 0xe;
     dev->Frequency = frequency;
-    dev->FmtChans = chans;
-    dev->FmtType = type;
-    dev->UpdateSize = (ALuint)buffersize;
-    dev->Flags = 0x1203; // TERAMATI
-    if (ALCenum err = dev->Funcs->OpenCapture(dev, deviceName)) {
-        SetNullError(err);
-        ALCdevice_DecRef(dev);
+    DevFmtChannels chans; DevFmtType type;
+    if (!DecomposeFormat(format, &chans, &type)) {
+        pthread_mutex_destroy(dev->MutexPtr());
+        free(dev);
+        SetNullError(ALC_INVALID_ENUM);
         return nullptr;
     }
-    if (!dev->DeviceName) dev->DeviceName = strdup("OpenAL Soft");
+    dev->UpdateSize = (ALuint)buffersize;
+    dev->NumUpdates = 1;
+    dev->FmtChans = chans;
+    dev->FmtType = type;
+    if (ALCenum err = dev->Funcs->OpenCapture(dev, deviceName)) {
+        pthread_mutex_destroy(dev->MutexPtr());
+        free(dev);
+        SetNullError(err);
+        return nullptr;
+    }
     LinkDevice(dev);
     if (LogLevel >= 3)
         al_print("(II)", "alcCaptureOpenDevice", "Created device %p, \"%s\"\n", dev,

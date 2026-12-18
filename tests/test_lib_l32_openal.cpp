@@ -55,8 +55,12 @@ static void fakeStartCapture(ALCdevice *) {}
 static void fakeStopCapture(ALCdevice *) {}
 static void fakeCaptureSamples(ALCdevice *, ALCvoid *buf, ALCuint n) { memset(buf, 0x5a, n); }
 static ALCuint fakeAvail(ALCdevice *) { return captureAvail; }
-static BackendFuncs fakeFuncs = {fakeOpen, fakeClose, fakeOpen, fakeClose, fakeReset,
-                                 fakeReset, fakeStart, fakeStartCapture, fakeStopCapture,
+static void fakeStop(ALCdevice *) {}
+// Urutan BackendFuncs DWARF: Open/Close/Reset/Start/StopPlayback,
+// Open/Close/Start/StopCapture, CaptureSamples, AvailableSamples,
+// Lock, Unlock, GetLatency.
+static BackendFuncs fakeFuncs = {fakeOpen, fakeClose, fakeReset, fakeStart, fakeStop,
+                                 fakeOpen, fakeClose, fakeStartCapture, fakeStopCapture,
                                  fakeCaptureSamples, fakeAvail, ALCdevice_LockDefault,
                                  ALCdevice_UnlockDefault, ALCdevice_GetLatencyDefault};
 static ALCboolean fakeProbe(int) {

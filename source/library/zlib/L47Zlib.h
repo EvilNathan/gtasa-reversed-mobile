@@ -12,9 +12,13 @@
 // shortcut: API publik didelegasikan ke zlib platform (1.3.x di host uji) alih-alih
 //   port 1.1.3 baris-per-baris; byte hasil kompresi bisa beda dari 1.1.3 walau format
 //   sama, upgrade bila byte-identical 1.1.3 dituntut.
-// shortcut: DeflateState di bawah layout-nya sendiri, TIDAK binary-compatible dengan
-//   deflate_state target (TERAMATI stride ct_data target 4 byte) dan tidak bisa
-//   dipertukarkan dengan state platform; upgrade bila interop biner dituntut.
+// Batch4: DeflateState di bawah layout deflate_state target persis
+//   (DWARF internal_state 0x1720, deflate.h:82; ct_data_s 4 byte
+//   fc{freq,code}/dl{dad,len} ush; tree_desc_s 0x18; static_tree_desc
+//   {static_tree,extra_bits,extra_base,elems,max_length} dari relokasi
+//   static_l/d/bl_desc 0x85bdc0/0x85bde0/0x85be00). Field sesudah
+//   0x1720 hanya compat host-test (pending_capacity/next_in/avail_in
+//   + z_stream tertanam bila strm null), tidak disentuh orig.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -35,81 +39,116 @@ inline constexpr int kMinMatch = 3;
 enum class BlockState { need_more, block_done, finish_started, finish_done };
 
 struct CtData {
-    std::uint16_t freq = 0;
-    std::uint16_t code = 0;  // union code/dad di 1.1.3
-    std::uint16_t dad = 0;
-    std::uint8_t len = 0;
-    std::uint8_t depth = 0;
+    union { std::uint16_t freq; std::uint16_t code; };
+    union { std::uint16_t dad; std::uint16_t len; };
 };
+static_assert(sizeof(CtData) == 4, "ct_data_s DWARF");
 
-struct TreeDesc {
-    CtData* dyn_tree = nullptr;
-    const CtData* static_tree = nullptr;
-    const int* extra_bits = nullptr;
-    int extra_base = 0;
-    int elems = 0;
-    int max_length = 0;
-    int max_code = 0;
+struct StaticTreeDesc {
+    const CtData* static_tree = nullptr;  // +0x00
+    const int* extra_bits = nullptr;      // +0x08
+    int extra_base = 0;                   // +0x10
+    int elems = 0;                        // +0x14
+    int max_length = 0;                   // +0x18
 };
+struct TreeDesc {
+    CtData* dyn_tree = nullptr;           // +0x00
+    int max_code = 0;                     // +0x08
+    const StaticTreeDesc* stat_desc = nullptr;  // +0x10
+};
+static_assert(sizeof(TreeDesc) == 0x18, "tree_desc_s DWARF");
 
 using Pos = std::uint16_t;
 
+// internal_state DWARF 0x1720. Nama pending/pending_count/dist_buf
+// dipertahankan untuk host test: pending=pending_buf+0x10,
+// pending_count=pending+0x28, dist_buf=d_buf+0x16f8.
 struct DeflateState {
-    ::z_stream* strm = nullptr;
-    int status = 0;
-    unsigned char* pending = nullptr;
+    ::z_stream* strm = nullptr;           // 0x00
+    int status = 0;                       // 0x08
+    char _pad0c[4];
+    unsigned char* pending = nullptr;     // 0x10 pending_buf
+    unsigned long pending_buf_size = 0;   // 0x18
+    unsigned char* pending_out = nullptr; // 0x20
+    int pending_count = 0;                // 0x28 pending
+    int noheader = 0;                     // 0x2c
+    unsigned char data_type = 0;          // 0x30
+    unsigned char method = 8;             // 0x31
+    char _pad32[2];
+    int last_flush = 0;                   // 0x34
+    unsigned w_size = 32768;              // 0x38
+    unsigned w_bits = 15;                 // 0x3c
+    unsigned w_mask = 32767;              // 0x40
+    char _pad44[4];
+    unsigned char* window = nullptr;      // 0x48
+    unsigned long window_size = 0;        // 0x50
+    Pos* prev = nullptr;                  // 0x58
+    Pos* head = nullptr;                  // 0x60
+    unsigned ins_h = 0;                   // 0x68
+    unsigned hash_size = 32768;           // 0x6c
+    unsigned hash_bits = 15;              // 0x70
+    unsigned hash_mask = 32767;           // 0x74
+    unsigned hash_shift = 0;              // 0x78
+    char _pad7c[4];
+    long block_start = 0;                 // 0x80
+    unsigned match_length = 0;            // 0x88
+    unsigned prev_match = 0;              // 0x8c
+    int match_available = 0;              // 0x90
+    unsigned strstart = 0;                // 0x94
+    unsigned match_start = 0;             // 0x98
+    unsigned lookahead = 0;               // 0x9c
+    unsigned prev_length = 0;             // 0xa0
+    unsigned max_chain_length = 4096;     // 0xa4
+    unsigned max_lazy_match = 258;        // 0xa8
+    int level = 6;                        // 0xac
+    int strategy = 0;                     // 0xb0
+    unsigned good_match = 0;              // 0xb4
+    int nice_match = 258;                 // 0xb8
+    CtData dyn_ltree[kHeapSize];          // 0xbc
+    CtData dyn_dtree[2 * kDistCodes + 1]; // 0x9b0
+    CtData bl_tree[2 * kBlCodes + 1];     // 0xaa4
+    TreeDesc l_desc;                      // 0xb40
+    TreeDesc d_desc;                      // 0xb58
+    TreeDesc bl_desc;                     // 0xb70
+    std::uint16_t bl_count[16] = {};      // 0xb88
+    int heap[kHeapSize];                  // 0xba8
+    int heap_len = 0;                     // 0x149c
+    int heap_max = 0;                     // 0x14a0
+    unsigned char depth[kHeapSize] = {};  // 0x14a4
+    char _pad16e5[3];
+    unsigned char* l_buf = nullptr;       // 0x16e8
+    unsigned lit_bufsize = 0;             // 0x16f0
+    unsigned last_lit = 0;                // 0x16f4
+    std::uint16_t* dist_buf = nullptr;    // 0x16f8 d_buf
+    unsigned long opt_len = 0;            // 0x1700
+    unsigned long static_len = 0;         // 0x1708
+    unsigned matches = 0;                 // 0x1710
+    int last_eob_len = 8;                 // 0x1714
+    std::uint16_t bi_buf = 0;             // 0x1718
+    char _pad171a[2];
+    int bi_valid = 0;                     // 0x171c
+    // --- compat host-test saja (di luar 0x1720 orig) ---
     std::size_t pending_capacity = 0;
-    std::size_t pending_count = 0;  // byte valid di pending
-    unsigned bi_buf = 0;
-    int bi_valid = 0;
-
-    unsigned char* window = nullptr;
-    unsigned w_size = 32768;
-    unsigned w_bits = 15;
-    unsigned w_mask = 32767;
-    Pos* prev = nullptr;   // ukuran w_size
-    Pos* head = nullptr;   // ukuran hash_size
-    unsigned hash_size = 32768;
-    unsigned hash_bits = 15;
-    unsigned hash_mask = 32767;
-    unsigned hash_shift = 0;
-    unsigned ins_h = 0;
-
-    unsigned prev_length = 0;
-    unsigned match_available = 0;
-    unsigned match_start = 0;
-    unsigned strstart = 0;
-    long block_start = 0;
-    unsigned lookahead = 0;
-    unsigned max_chain_length = 4096;
-    unsigned max_lazy = 258;
-    unsigned nice_length = 258;
-    int level = 6;
-    int strategy = 0;
-
     const unsigned char* next_in = nullptr;
     unsigned avail_in = 0;
-    unsigned long adler = 1;
-
-    CtData dyn_ltree[kHeapSize];
-    CtData dyn_dtree[2 * kDistCodes + 1];
-    CtData bl_tree[2 * kBlCodes + 1];
-    TreeDesc l_desc, d_desc, bl_desc;
-    int heap[kHeapSize];
-    int heap_len = 0;
-    int heap_max = 0;
-    unsigned depth[kHeapSize] = {};
-    unsigned char bl_count[16] = {};
-    int opt_len = 0;
-    int static_len = 0;
-    unsigned matches = 0;
-    unsigned last_lit = 0;
-    unsigned last_dist = 0;
-    unsigned last_flags = 0;
-    unsigned char* l_buf = nullptr;  // literal, atau panjang-3 untuk match (1.1.3)
-    std::uint16_t* dist_buf = nullptr;
-    unsigned lit_bufsize = 0;
+    ::z_stream compat_strm{};
+    bool compat_strm_active = false;
 };
+static_assert(offsetof(DeflateState, pending) == 0x10, "");
+static_assert(offsetof(DeflateState, pending_count) == 0x28, "");
+static_assert(offsetof(DeflateState, window) == 0x48, "");
+static_assert(offsetof(DeflateState, dyn_ltree) == 0xbc, "");
+static_assert(offsetof(DeflateState, dyn_dtree) == 0x9b0, "");
+static_assert(offsetof(DeflateState, bl_tree) == 0xaa4, "");
+static_assert(offsetof(DeflateState, l_desc) == 0xb40, "");
+static_assert(offsetof(DeflateState, bl_count) == 0xb88, "");
+static_assert(offsetof(DeflateState, heap) == 0xba8, "");
+static_assert(offsetof(DeflateState, depth) == 0x14a4, "");
+static_assert(offsetof(DeflateState, l_buf) == 0x16e8, "");
+static_assert(offsetof(DeflateState, dist_buf) == 0x16f8, "");
+static_assert(offsetof(DeflateState, opt_len) == 0x1700, "");
+static_assert(offsetof(DeflateState, bi_buf) == 0x1718, "");
+static_assert(offsetof(DeflateState, pending_capacity) == 0x1720, "");
 
 // gz_stream minimal untuk check_header (layout sendiri, bukan gz_stream 1.1.3).
 struct GzStream {
