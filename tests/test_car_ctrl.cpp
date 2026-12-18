@@ -397,16 +397,19 @@ int main() {
     CCarCtrl::RemoveFromInterestingVehicleList(veh);
     CHECK(CCarCtrl::IsThisVehicleInteresting(veh) == false);
 
-    // UpdateCarCount createdBy=1 (random), add/remove clamp
+    // UpdateCarCount createdBy=1 (random), add/remove clamp.
+    // AddOrSub: 0 = add, nonzero = subtract (TERAMATI disasm
+    // ab39a4ce 0x3BF8A0: cbz w9 -> tabel add 0x3BF8F8;
+    // nonzero -> tabel subtract 0x3BF8B8).
     CCarCtrl::NumRandomCars = 0;
     CCarCtrl::NumLawEnforcerCars = 0;
     *reinterpret_cast<uint8*>(vehStorage + 0x610) = 1;
     *reinterpret_cast<uint64*>(vehStorage + 0x568) = 0;
-    CCarCtrl::UpdateCarCount(veh, true);
+    CCarCtrl::UpdateCarCount(veh, 0);
     CHECK(CCarCtrl::NumRandomCars == 1);
-    CCarCtrl::UpdateCarCount(veh, false);
+    CCarCtrl::UpdateCarCount(veh, 1);
     CHECK(CCarCtrl::NumRandomCars == 0);
-    CCarCtrl::UpdateCarCount(veh, false);
+    CCarCtrl::UpdateCarCount(veh, 1);
     CHECK(CCarCtrl::NumRandomCars == 0); // clamped
 
     // SwitchBetweenPhysicsAndGhost gate createdBy (disasm
