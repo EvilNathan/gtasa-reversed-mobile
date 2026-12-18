@@ -140,27 +140,28 @@ int main() {
         CHECK_F(out.t.x, 2);
     }
 
-    // Add: convention w = dot - a.w*b.w; the stored identity
-    // (0,0,0,-1) on the left negates x/y/z, keeps w; t summed.
+    // Add: Hamilton product, w = a.w*b.w - dot(xyz) (fnmsub
+    // @0x256FD4); the stored identity (0,0,0,-1) on the left
+    // negates x/y/z and flips w's sign; t summed.
     {
         auto in1 = Interp({0, 0, 0, -1}, {1, 2, 3});
         auto in2 = Interp({0.1f, 0.2f, 0.3f, -0.9f}, {10, 20, 30});
         RpHAnimInterpFrame out{};
         RpHAnimKeyFrameAdd(&out, &in1, &in2);
         CHECK_F(out.q.x, -0.1f); CHECK_F(out.q.y, -0.2f);
-        CHECK_F(out.q.z, -0.3f); CHECK_F(out.q.w, -0.9f);
+        CHECK_F(out.q.z, -0.3f); CHECK_F(out.q.w, 0.9f);
         CHECK_F(out.t.x, 11); CHECK_F(out.t.z, 33);
     }
 
-    // MulRecip: out * recip(in) with in == out rotation gives
-    // identity (0,0,0,-1); t subtracted. Zero in.q -> zero q
+    // MulRecip: recip(in) * out with in == out rotation gives
+    // identity (0,0,0,1); t subtracted. Zero in.q -> zero q
     // (documented deviation from uninitialised registers).
     {
         auto out = Interp({0, 0, s, -s}, {5, 5, 5});
         auto in = Interp({0, 0, s, -s}, {1, 2, 3});
         RpHAnimKeyFrameMulRecip(&out, &in);
         CHECK_F(out.q.x, 0); CHECK_F(out.q.z, 0);
-        CHECK_F(out.q.w, -1);
+        CHECK_F(out.q.w, 1);
         CHECK_F(out.t.x, 4); CHECK_F(out.t.y, 3); CHECK_F(out.t.z, 2);
 
         auto out2 = Interp({0, 0, s, -s}, {0, 0, 0});

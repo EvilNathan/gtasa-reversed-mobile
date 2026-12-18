@@ -540,7 +540,8 @@ int main() {
     t = task->CreateSubTask(1001, Ped());
     assert(g_allocSizes.back() == 0x48);
     assert(Get<void*>(t, 0x18) == g_target.b);
-    assert(Get<int64>(t, 0x38) == -1);
+    assert(Get<int32>(t, 0x38) == -1); // attack point
+    assert(Get<uint32>(t, 0x3C) == 0); // last attack time
     assert(Get<int32>(t, 0x44) == -1);
     assert(Get<uint8>(t, 0x42) == 0xAB); // untouched
     std::free(t);

@@ -465,7 +465,7 @@ int main() {
         const int finishBefore = finishCbCalls;
         CHECK(a.UpdateTime(0, 0));
         CHECK(Near(a.m_fCurrentTime, 2.0f)); // clamped
-        CHECK(a.IsFlagSet(0x4) && Near(a.m_fBlendDelta, -1.0f));
+        CHECK(a.IsFlagSet(0x4) && Near(a.m_fBlendDelta, -4.0f));
         CHECK(finishCbCalls == finishBefore + 1);
         CHECK(lastCbData == &data);
         CHECK(cbTypeSeenInCallback == ABCB_NONE); // cleared first

@@ -196,16 +196,23 @@ float InterpFactor(const CAnimBlendNode& node, bool compressed) {
         : (delta - node.m_fTimeRemaining) / delta;
 }
 
-// Both paths interpolate prev + t*(cur - prev) (TERAMATI
-// fnmsub cur*scale - prev @0x463828 / @0x463D68; an earlier
-// transcription inverted the compressed direction, caught by
-// device A/B round 1).
+// Uncompressed interpolates prev + t*(cur - prev) (fsub
+// cur-prev, fmadd prev @0x4633E4). Compressed interpolates
+// prev + t*(prev - cur): fnmsub s4, s4, s7, s0 @0x463828 is
+// s0 - s4*s7 = prev - cur (fnmsub Rd,Rn,Rm,Ra = Ra - Rn*Rm),
+// then fmadd prev + t*that; same @0x463D68 in
+// GetCurrentTranslationCompressed. The inverted compressed
+// direction is an original quirk (TERAMATI).
 CVector InterpolateTranslation(const CAnimBlendNode& node,
                                bool compressed, float t) {
     const CVector prev =
         FrameTranslation(node, node.m_iPreviousFrame, compressed);
     const CVector cur =
         FrameTranslation(node, node.m_iCurrentFrame, compressed);
+    if (compressed)
+        return {prev.x + t * (prev.x - cur.x),
+                prev.y + t * (prev.y - cur.y),
+                prev.z + t * (prev.z - cur.z)};
     return {prev.x + t * (cur.x - prev.x),
             prev.y + t * (cur.y - prev.y),
             prev.z + t * (cur.z - prev.z)};

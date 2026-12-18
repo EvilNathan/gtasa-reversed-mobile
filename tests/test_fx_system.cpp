@@ -80,7 +80,6 @@ FxSystemBP_c::~FxSystemBP_c() {}
 FxPrimBP_c::FxPrimBP_c() {}
 FxPrimBP_c::~FxPrimBP_c() {}
 CAESound::~CAESound() {}
-FxFrustumInfo_c::FxFrustumInfo_c() {}
 FxPrim_c::FxPrim_c()
     : m_bpPtr(nullptr), m_fxSysPtr(nullptr), m_enabled(1) {}
 FxPrim_c::~FxPrim_c() {}

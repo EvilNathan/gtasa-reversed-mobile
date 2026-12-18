@@ -169,7 +169,6 @@ ListItem_c* List_GetItemOffsetStub(List_c* list, uint8,
     return item;
 }
 
-FxFrustumInfo_c::FxFrustumInfo_c() {}
 int32 FxFrustumInfo_c::IsCollision(FxSphere_c*) {
     return frustumCollision;
 }

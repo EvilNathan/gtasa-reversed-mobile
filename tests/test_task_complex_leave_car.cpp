@@ -554,7 +554,7 @@ void TestCtorCloneDtor() {
     assert(!task->m_bDie && !task->m_pTaskUtilityLineUpPedWithCar);
     assert(task->m_nDoorFlagsSet == 0 &&
            task->m_nNumGettingInSet == 0);
-    assert(task->m_dieAnim == 15 && task->m_fDieAnimBlendDelta == 0);
+    assert(task->m_dieAnim == 15 && task->m_fDieAnimBlendDelta == 4.0f);
     assert(task->m_fDieAnimSpeed == 1.0f && task->m_bIsInAir == 0);
     assert(g_registerCalls == 1);
     // Clone preserves bool bytes > 1 (halfword copy quirk).

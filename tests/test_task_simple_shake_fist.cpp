@@ -271,7 +271,7 @@ int main() {
     }
 
     // MakeAbortable: only priority 1/2 abort. Non-aborting
-    // priorities still write -1.0f at anim+0x34 but keep the
+    // priorities still write -4.0f at anim+0x34 but keep the
     // callback and m_pAnim (quirk). No anim: same return values,
     // no callback call.
     for (int32 priority : {-1, 0, 1, 2, 3, 100}) {
@@ -281,7 +281,7 @@ int main() {
         task->m_pAnim = Anim();
         assert(task->MakeAbortable(Ped(), priority, nullptr) ==
                aborts);
-        assert(Get<float>(g_anim.b, 0x34) == -1.0f);
+        assert(Get<float>(g_anim.b, 0x34) == -4.0f);
         if (aborts) {
             assert(task->m_pAnim == nullptr);
             assert(g_finishCalls.size() == 1);

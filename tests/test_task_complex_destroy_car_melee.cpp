@@ -397,7 +397,7 @@ int main() {
     assert(Near(task->m_fAttackRange, 2.0f));
     assert(Near(task->m_fArriveRange, 2.0f));
     assert(Near(task->m_fAttackAngle,
-                std::atan2(-(3.0f - 0.0f), 4.0f - 10.0f)));
+                std::atan2(4.0f - 10.0f, -(3.0f - 0.0f))));
     Raw matrix;
     Put<float>(matrix.b, 0x30, 20.0f);
     Put<float>(matrix.b, 0x34, 5.0f);

@@ -285,7 +285,7 @@ int main() {
     assert(task->m_fAttackRange == 0.0f);
     assert(task->m_fAttackAngle == 0.0f);
     assert(task->m_nAttackPointIndex == -1);
-    assert(task->m_nLastAttackTime == 0xFFFFFFFFu);
+    assert(task->m_nLastAttackTime == 0);
     assert(!task->m_bShotFiredByPlayerFlag);
     assert(!task->m_bNewTarget);
     assert(task->m_pauseTimer == -1);

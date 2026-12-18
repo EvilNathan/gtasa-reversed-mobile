@@ -100,10 +100,11 @@ int main() {
     CQuaternion rot;
     CHECK(!node.Update(trans, rot, 1.0f));
     CHECK_NEAR(trans.x, 2.5f);
-    // CQuaternion::Slerp coeffA = sin(t*theta - theta)/sin(theta)
-    // is negative (original sign convention), so w is not cos().
+    // CQuaternion::Slerp coeffA = sin(theta - t*theta)/sin(theta)
+    // (fmsub angle - t*angle @0x538CD8), coeffB = sin(t*theta)/
+    // sin(theta): the standard slerp weights.
     const float coeffA =
-        std::sin(0.25f * 0.78539816f - 0.78539816f) /
+        std::sin(0.78539816f - 0.25f * 0.78539816f) /
         std::sin(0.78539816f);
     const float coeffB =
         std::sin(0.25f * 0.78539816f) / std::sin(0.78539816f);

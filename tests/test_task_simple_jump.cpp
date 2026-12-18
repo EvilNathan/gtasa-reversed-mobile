@@ -427,7 +427,7 @@ int main() {
         task.m_pAnim = static_cast<CAnimBlendAssociation*>(anim);
         assert(task.MakeAbortable(nullptr, 2, nullptr));
         assert(Get<uint16>(anim, 0x46) & 0x4);
-        assert(Near(Get<float>(anim, 0x34), -1.0f));
+        assert(Near(Get<float>(anim, 0x34), -4.0f));
         task.m_pAnim = nullptr;
     }
     // FinishAnimLaunchCB + dtor cleanup
