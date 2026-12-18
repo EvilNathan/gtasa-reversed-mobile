@@ -270,9 +270,9 @@ struct PoolView {
 VALIDATE_OFFSET(PoolView, objects, 0x00);
 VALIDATE_OFFSET(PoolView, flags, 0x08);
 VALIDATE_OFFSET(PoolView, size, 0x10);
-extern PoolView* ext_pedPool asm("_ZN6CPools12ms_pPedPoolE");
-extern PoolView* ext_vehiclePool asm("_ZN6CPools16ms_pVehiclePoolE");
-extern PoolView* ext_objectPool asm("_ZN6CPools15ms_pObjectPoolE");
+extern PoolView* ext_pedPool asm("_ZN6CPools11ms_pPedPoolE");
+extern PoolView* ext_vehiclePool asm("_ZN6CPools15ms_pVehiclePoolE");
+extern PoolView* ext_objectPool asm("_ZN6CPools14ms_pObjectPoolE");
 extern PoolView* ext_entryExitPool
     asm("_ZN17CEntryExitManager17mp_poolEntryExitsE");
 
@@ -283,35 +283,35 @@ extern uint8 ext_bEnableCraneLower
 extern uint8 ext_bEnableCraneRelease
     asm("_ZN11CTheScripts19bEnableCraneReleaseE");
 extern uint8 ext_bCanTriggerGangWar
-    asm("_ZN9CGangWars33bCanTriggerGangWarWhenOnAMissionE");
+    asm("_ZN9CGangWars32bCanTriggerGangWarWhenOnAMissionE");
 extern uint8 ext_bTrainingMission asm("_ZN9CGangWars16bTrainingMissionE");
 extern int32 ext_zoneInfoForTraining
     asm("_ZN9CGangWars19ZoneInfoForTrainingE");
 extern float ext_territoryPercentage
-    asm("_ZN9CGangWars30TerritoryUnderControlPercentageE");
+    asm("_ZN9CGangWars31TerritoryUnderControlPercentageE");
 extern char ext_navigationZoneArray[]
     asm("_ZN9CTheZones19NavigationZoneArrayE"); // stride 0x20
 extern char ext_zoneInfoArray[] asm("_ZN9CTheZones13ZoneInfoArrayE");
 extern uint8 ext_bPenaltyForDeath
-    asm("_ZN10CGameLogic24bPenaltyForDeathAppliesE");
+    asm("_ZN10CGameLogic23bPenaltyForDeathAppliesE");
 extern uint8 ext_bPenaltyForArrest
-    asm("_ZN10CGameLogic25bPenaltyForArrestAppliesE");
+    asm("_ZN10CGameLogic24bPenaltyForArrestAppliesE");
 extern CVector ext_hospitalCoors
-    asm("_ZN8CRestart24ExtraHospitalRestartCoorsE");
+    asm("_ZN8CRestart25ExtraHospitalRestartCoorsE");
 extern float ext_hospitalHeading
-    asm("_ZN8CRestart26ExtraHospitalRestartHeadingE");
+    asm("_ZN8CRestart27ExtraHospitalRestartHeadingE");
 extern float ext_hospitalRadius
-    asm("_ZN8CRestart25ExtraHospitalRestartRadiusE");
+    asm("_ZN8CRestart26ExtraHospitalRestartRadiusE");
 extern CVector ext_policeCoors
-    asm("_ZN8CRestart29ExtraPoliceStationRestartCoorsE");
+    asm("_ZN8CRestart30ExtraPoliceStationRestartCoorsE");
 extern float ext_policeHeading
-    asm("_ZN8CRestart31ExtraPoliceStationRestartHeadingE");
+    asm("_ZN8CRestart32ExtraPoliceStationRestartHeadingE");
 extern float ext_policeRadius
-    asm("_ZN8CRestart30ExtraPoliceStationRestartRadiusE");
+    asm("_ZN8CRestart31ExtraPoliceStationRestartRadiusE");
 extern int32 ext_numTagged asm("_ZN11CTagManager12ms_numTaggedE");
-extern int32 ext_currentZoneType asm("_ZN9CPopCycle17m_nCurrentZoneTypeE");
+extern int32 ext_currentZoneType asm("_ZN9CPopCycle18m_nCurrentZoneTypeE");
 extern CVector ext_cutsceneOffset
-    asm("_ZN12CCutsceneMgr16ms_cutsceneOffsetE");
+    asm("_ZN12CCutsceneMgr17ms_cutsceneOffsetE");
 extern uint8 ext_entryExitDisabled
     asm("_ZN17CEntryExitManager12ms_bDisabledE");
 extern int32 ext_entryExitStackPosn
@@ -325,7 +325,7 @@ extern uint8 ext_dontCreateRandomGangMembers
 extern int32 ext_totalMissionPeds
     asm("_ZN11CPopulation20ms_nTotalMissionPedsE");
 extern char ext_missionCleanUp[]
-    asm("_ZN11CTheScripts13MissionCleanUpE");
+    asm("_ZN11CTheScripts14MissionCleanUpE");
 extern char ext_streamedScripts[]
     asm("_ZN11CTheScripts15StreamedScriptsE");
 extern CRunningScript* ext_pActiveScripts
@@ -1310,7 +1310,7 @@ extern char ext_TheCamera[] asm("TheCamera");
 extern CPathFind ext_ThePaths asm("ThePaths");
 extern CAudioEngine ext_AudioEngine asm("AudioEngine");
 extern uint32 ext_timerMs
-    asm("_ZN6CTimer25m_snTimeInMillisecondsE");
+    asm("_ZN6CTimer22m_snTimeInMillisecondsE");
 extern uint8 ext_bUseMessageFormatting
     asm("_ZN11CTheScripts21bUseMessageFormattingE");
 extern uint16 ext_messageCentre asm("_ZN11CTheScripts13MessageCentreE");
@@ -1322,7 +1322,7 @@ extern char ext_searchLightArray[]
 extern char ext_introRectangles[]
     asm("_ZN11CTheScripts15IntroRectanglesE"); // stride 0x3C
 extern uint16 ext_numIntroRectangles
-    asm("_ZN11CTheScripts34NumberOfIntroRectanglesThisFrameE");
+    asm("_ZN11CTheScripts32NumberOfIntroRectanglesThisFrameE");
 extern char ext_garages[] asm("_ZN8CGarages8aGaragesE"); // 0xF4
 extern uint16 ext_MI_PICKUP_CAMERA asm("MI_PICKUP_CAMERA");
 extern uint16 ext_MI_HORSESHOE asm("MI_HORSESHOE");
@@ -2077,7 +2077,7 @@ using RpAtomicCallBack = RpAtomic* (*)(RpAtomic*, void*);
 RpClump* RpClumpForAllAtomics(RpClump* clump,
                               RpAtomicCallBack callback, void* data);
 RpAtomic* ext_SetAtomicRendererCB(RpAtomic* atomic, void* data)
-    asm("_ZN15CClumpModelInfo20SetAtomicRendererCBEP8RpAtomicPv");
+    asm("_ZN15CClumpModelInfo19SetAtomicRendererCBEP8RpAtomicPv");
 RpAtomic* ext_RenderFadingClumpCB(RpAtomic* atomic)
     asm("_ZN18CVisibilityPlugins19RenderFadingClumpCBEP8RpAtomic");
 

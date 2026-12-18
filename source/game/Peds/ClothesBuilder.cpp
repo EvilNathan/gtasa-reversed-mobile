@@ -93,7 +93,10 @@ bool UseHiDetailPlayer();
 RpAtomic* GetFirstAtomic(RpClump* clump);
 char* GetFrameNodeName(RwFrame* frame);
 
-// RenderWare (C linkage names as in the binary).
+// RenderWare. RwTextureDestroy is C++-mangled in the target (ledger),
+// not a plain C symbol; the rest keep C linkage as declared.
+void RwTextureDestroy(RwTexture* texture)
+    asm("_Z16RwTextureDestroyP9RwTexture");
 extern "C" {
 RwRaster* RwRasterCreate(int32 width, int32 height, int32 depth,
                          int32 flags);
@@ -103,7 +106,6 @@ void RwRasterUnlock(RwRaster* raster);
 uint8* RwRasterLockPalette(RwRaster* raster, int32 mode);
 void RwRasterUnlockPalette(RwRaster* raster);
 RwTexture* RwTextureCreate(RwRaster* raster);
-void RwTextureDestroy(RwTexture* texture);
 void RwTextureSetName(RwTexture* texture, const char* name);
 RwTexture* RwTexDictionaryAddTexture(RwTexDictionary* dict,
                                      RwTexture* texture);

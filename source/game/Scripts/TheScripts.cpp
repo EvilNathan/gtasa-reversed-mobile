@@ -49,7 +49,7 @@ public:
     static void SetDirMyDocuments();
     static void* OpenFile(const char* name, const char* mode);
     static int32 ReadBytes(void* file, void* buf, int32 size);
-    static int32 CloseFile(void* file);
+    static int32 CloseFile(unsigned long long file); // _ZN8CFileMgr9CloseFileEy
 };
 class CText {
 public:
@@ -742,7 +742,7 @@ void CTheScripts::Init() { // 0x3F2AB0
                      static_cast<int32>(m_nMenuIndex));
         void* file = CFileMgr::OpenFile(gString, "rb");
         int32 read = CFileMgr::ReadBytes(file, ScriptSpace, 270000);
-        CFileMgr::CloseFile(file);
+        CFileMgr::CloseFile(reinterpret_cast<unsigned long long>(file));
         if (read >= 1) {
             TheText.Load(false);
             loadedMissionPack = true;
@@ -754,7 +754,7 @@ void CTheScripts::Init() { // 0x3F2AB0
         void* file = CFileMgr::OpenFile("mainV1.scm", "rb");
         // quirk: no null check on file in the original.
         CFileMgr::ReadBytes(file, ScriptSpace, 270000);
-        CFileMgr::CloseFile(file);
+        CFileMgr::CloseFile(reinterpret_cast<unsigned long long>(file));
         CFileMgr::SetDir("");
     }
     StoreVehicleIndex = -1;
@@ -1003,7 +1003,7 @@ void CTheScripts::Process() { // 0x3F3AD8
             // CEventGroup-ish RecordEventForScript(0, 0) via vtable-less
             // direct call in the original; declared here by asm label.
             extern void RecordEventForScript(void*, int32, int32)
-                asm("_ZN13CPedIntelligence21RecordEventForScriptEii");
+                asm("_ZN16CPedIntelligence20RecordEventForScriptEii");
             RecordEventForScript(intelligence, 0, 0);
         }
     }

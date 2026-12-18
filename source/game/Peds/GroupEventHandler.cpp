@@ -72,7 +72,7 @@
 
 // ---- external functions (not reversed, except SetTask) ----
 EXT(void, ext_SetTask,
-    "_ZN22CPedGroupIntelligence7SetTaskEP4CPedRK5CTaskP12CPedTaskPairib",
+    "_ZN21CPedGroupIntelligence7SetTaskEP4CPedRK5CTaskP12CPedTaskPairib",
     (void*, void*, const void*, void*, int32, bool));
 EXT(void*, ext_FindPlayerPed, "_Z13FindPlayerPedi", (int32));
 EXT(bool, ext_IsPlayer, "_ZNK4CPed8IsPlayerEv", (const void*));

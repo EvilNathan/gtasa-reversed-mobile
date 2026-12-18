@@ -45,16 +45,14 @@
 //   ConvertFromBytesToMS (AEMP3BankLoader.cpp declares
 //   uint32, DWARF says Int32).
 // - Audio/AudioEngine.cpp also asm-labels its m_sfLogLookup
-//   extern "_ZN14CAEAudioUtility13m_sfLogLookupE" — wrong
-//   length prefix (14 for the 15-char class name), so it
-//   does not bind to the real symbol — and duplicates
-//   StaticInitialise's body inline in CAudioEngine::
-//   Initialise. Both should be replaced by this class.
+//   extern (label fixed to the real 15-char-prefix mangling
+//   in batch10) and duplicates StaticInitialise's body
+//   inline in CAudioEngine::Initialise. Both should be
+//   replaced by this class.
 // - tests/collision_stubs.cpp weak-stubs 10 of the 11
-//   symbols below (all but StaticInitialise) plus the
-//   wrongly-named _ZN14...m_sfLogLookupE data symbol; the
-//   strong definitions in AEAudioUtility.cpp must replace
-//   those stubs.
+//   symbols below (all but StaticInitialise); the strong
+//   definitions in AEAudioUtility.cpp must replace those
+//   stubs.
 
 class CVehicle;
 

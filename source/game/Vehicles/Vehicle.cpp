@@ -2261,10 +2261,10 @@ float CVehicle::HeightAboveCeiling(float height,
 }
 
 // ---- flags/upgrades/winch ----
-void CRopesRegisterRope(uint64 id, int32 type, CVector pos,
-                        bool a, uint32 segments, uint32 b,
-                        CEntity* entity, uint32 time)
-    asm("_ZN6CRopes12RegisterRopeEyi7CVectorbjjP7CEntityj");
+void CRopesRegisterRope(uint64 id, uint32 type, CVector pos,
+                        bool a, uint8 segments, bool b,
+                        CPhysical* entity, int32 time)
+    asm("_ZN6CRopes12RegisterRopeEyj7CVectorbhbP9CPhysicali");
 typedef RpAtomic* (*AtomicCB)(RpAtomic*, void*);
 typedef RwObject* (*ObjectCB)(RwObject*, void*);
 typedef RwFrame* (*FrameCB)(RwFrame*, void*);
@@ -2551,7 +2551,7 @@ static CRope& RopeOf(CVehicle* v) {
         reinterpret_cast<char*>(CRopes::aRopes) + idx * 0x340)[0];
 }
 void RopeRelease(CRope* rope)
-    asm("_ZN5CRope22ReleasePickedUpObjectEv");
+    asm("_ZN5CRope21ReleasePickedUpObjectEv");
 void RopePickUp(CRope* rope, CEntity* entity)
     asm("_ZN5CRope12PickUpObjectEP7CEntity");
 void CVehicle::ReleasePickedUpEntityWithWinch() {
@@ -2591,7 +2591,8 @@ void CVehicle::UpdateWinch() {
     }
     CVector pos = *m_pMat * CVector(0.0f, 0.0f, pointZ);
     CRopesRegisterRope(reinterpret_cast<uint64>(this) + 1,
-                       WinchType, pos, false, segCount, 1, this,
+                       WinchType, pos, false,
+                       static_cast<uint8>(segCount), true, this,
                        20000);
 }
 

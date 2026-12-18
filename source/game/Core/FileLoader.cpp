@@ -126,9 +126,9 @@ extern void SetModelInfoIndex(RpAtomic* atomic, int32 index)
 // _ZN16CCollisionPlugin12SetModelInfoEP15CClumpModelInfo
 extern void CCollisionPlugin_SetModelInfo(CClumpModelInfo* info)
     asm("_ZN16CCollisionPlugin12SetModelInfoEP15CClumpModelInfo");
-// _ZN9CPlantMgr31SetPlantFriendlyFlagInAtomicMIEP16CAtomicModelInfo
+// _ZN9CPlantMgr30SetPlantFriendlyFlagInAtomicMIEP16CAtomicModelInfo
 extern void CPlantMgr_SetPlantFriendlyFlag(CAtomicModelInfo* info)
-    asm("_ZN9CPlantMgr31SetPlantFriendlyFlagInAtomicMIEP16CAtomicModelInfo");
+    asm("_ZN9CPlantMgr30SetPlantFriendlyFlagInAtomicMIEP16CAtomicModelInfo");
 
 char CFileLoader::ms_line[512];
 
@@ -1184,9 +1184,9 @@ void CFileLoader::LoadClumpFile(const char* name) {
 
 // External helpers for LoadScene (mangled TERAMATI).
 extern int32 CIplStore_GetNewIplEntityIndexArray(int32 count)
-    asm("_ZN9CIplStore24GetNewIplEntityIndexArrayEi");
+    asm("_ZN9CIplStore25GetNewIplEntityIndexArrayEi");
 extern CEntity** CIplStore_GetIplEntityIndexArray(int32 index)
-    asm("_ZN9CIplStore21GetIplEntityIndexArrayEi");
+    asm("_ZN9CIplStore22GetIplEntityIndexArrayEi");
 extern int32 CIplStore_SetupRelatedIpls(const char* name,
                                         int32 index,
                                         CEntity** entities)
@@ -1896,14 +1896,14 @@ extern int32 CPedType_FindPedType(char* name)
 extern int32 CPedStats_GetPedStatType(char* name)
     asm("_ZN9CPedStats14GetPedStatTypeEPc");
 extern int32 CAnimManager_ms_numAnimAssocDefinitions
-    asm("_ZN12CAnimManager27ms_numAnimAssocDefinitionsE");
+    asm("_ZN12CAnimManager26ms_numAnimAssocDefinitionsE");
 extern const char* CAnimManager_GetAnimGroupName(int32 group)
     asm("_ZN12CAnimManager16GetAnimGroupNameE12AssocGroupId");
 extern int16 CAEPedSpeechAudioEntity_GetAudioPedType(char* name)
-    asm("_ZN24CAEPedSpeechAudioEntity15GetAudioPedTypeEPc");
+    asm("_ZN23CAEPedSpeechAudioEntity15GetAudioPedTypeEPc");
 extern int16 CAEPedSpeechAudioEntity_GetVoice(char* name,
                                               int16 audioPedType)
-    asm("_ZN24CAEPedSpeechAudioEntity8GetVoiceEPcs");
+    asm("_ZN23CAEPedSpeechAudioEntity8GetVoiceEPcs");
 
 // 0x5553E4. The sscanf result is ignored (TERAMATI).
 int32 CFileLoader::LoadPedObject(const char* line) {

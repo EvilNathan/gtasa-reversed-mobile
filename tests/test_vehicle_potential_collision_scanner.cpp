@@ -64,7 +64,7 @@ stub_IsGoToTask(const void*) {
 }
 extern "C" __attribute__((weak)) void*
 stub_GetColModel(const void*)
-    asm("_ZNK7CEntity11GetColModelEv");
+    asm("_ZN7CEntity11GetColModelEv");
 extern "C" __attribute__((weak)) void*
 stub_GetColModel(const void*) {
     colModelCalls++;

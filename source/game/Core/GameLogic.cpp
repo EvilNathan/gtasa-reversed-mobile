@@ -133,10 +133,10 @@ public:
     static void RemoveReferencesToPlayer();
 };
 extern uint8 ext_CountDownToPedsAtStart
-    asm("_ZN11CPopulation23m_CountDownToPedsAtStartE");  // 0xC90AB0
+    asm("_ZN11CPopulation24m_CountDownToPedsAtStartE");  // 0xC90AB0
 extern bool ext_bInPoliceStation
     asm("_ZN11CPopulation16bInPoliceStationE");  // 0xC90ADD
-extern bool ext_bIsHospital asm("_ZN11CPopulation12m_bIsHospitalE");  // 0xC90AB1
+extern bool ext_bIsHospital asm("_ZN11CPopulation13m_bIsHospitalE");  // 0xC90AB1
 class CClock {
 public:
     static void SetGameClock(uint8 hours, uint8 minutes, uint8 day);
@@ -268,7 +268,7 @@ public:
     static void FindNearestWaterAndItsFlow();
 };
 extern int32 ext_entryExitStackPosn
-    asm("_ZN17CEntryExitManager20ms_entryExitStackPosnE");  // 0x9820B8
+    asm("_ZN17CEntryExitManager21ms_entryExitStackPosnE");  // 0x9820B8
 class CEntryExit {
 public:
     void GetPositionRelativeToOutsideWorld(CVector& pos);
@@ -313,7 +313,7 @@ public:
                                         float y2, float x3, float y3,
                                         float x4, float y4);
 };
-extern uint8 ext_CheatsActive[] asm("_ZN6CCheat14m_aCheatsActiveE");  // 0x9768E0
+extern uint8 ext_CheatsActive[] asm("_ZN6CCheat15m_aCheatsActiveE");  // 0x9768E0
 extern bool ext_gbLARiots asm("gbLARiots");                           // 0xBC24A8
 class CWeaponInfo {
 public:

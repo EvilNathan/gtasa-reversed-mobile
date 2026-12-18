@@ -32,8 +32,8 @@ void VPClearAtomicFlag(RpAtomic*, uint16)
     asm("_ZN18CVisibilityPlugins15ClearAtomicFlagEP8RpAtomict");
 uint32 VPGetAtomicId(RpAtomic*)
     asm("_ZN18CVisibilityPlugins11GetAtomicIdEP8RpAtomic");
-void VPClearClumpForAllAtomicsFlag(RpClump*, uint32)
-    asm("_ZN18CVisibilityPlugins27ClearClumpForAllAtomicsFlagEP7RpClumpj");
+void VPClearClumpForAllAtomicsFlag(RpClump*, int32)
+    asm("_ZN18CVisibilityPlugins27ClearClumpForAllAtomicsFlagEP7RpClumpi");
 RpAtomic* VPRenderVehicleHiDetailCB(RpAtomic*)
     asm("_ZN18CVisibilityPlugins23RenderVehicleHiDetailCBEP8RpAtomic");
 RpAtomic* VPRenderVehicleHiDetailAlphaCB(RpAtomic*)
@@ -82,8 +82,8 @@ void TxdLoadTxd(int32, const char*) asm("_ZN9CTxdStore7LoadTxdEiPKc");
 void TxdAddRef(int32) asm("_ZN9CTxdStore6AddRefEi");
 void TxdPushCurrentTxd() asm("_ZN9CTxdStore14PushCurrentTxdEv");
 void TxdPopCurrentTxd() asm("_ZN9CTxdStore13PopCurrentTxdEv");
-void TxdSetCurrentTxd(int32, void*)
-    asm("_ZN9CTxdStore13SetCurrentTxdEiPv");
+void TxdSetCurrentTxd(int32, const char*)
+    asm("_ZN9CTxdStore13SetCurrentTxdEiPKc");
 uint64 FileOpenFile(const char*, const char*)
     asm("_ZN8CFileMgr8OpenFileEPKcS1_");
 bool FileReadLine(uint64, char*, int32)
@@ -95,7 +95,7 @@ extern uint16 WeatherOldWeatherType
     asm("_ZN8CWeather14OldWeatherTypeE");
 extern uint16 WeatherNewWeatherType
     asm("_ZN8CWeather14NewWeatherTypeE");
-extern uint8 CheatActive[111] asm("_ZN6CCheat14m_aCheatsActiveE");
+extern uint8 CheatActive[111] asm("_ZN6CCheat15m_aCheatsActiveE");
 extern CBaseModelInfo* ModelInfoPtrs[]
     asm("_ZN10CModelInfo16ms_modelInfoPtrsE");
 CBaseModelInfo* ModelInfoGetModelInfo(const char*, int32*)

@@ -2011,9 +2011,9 @@ void CAutomobile::BlowUpCarsInPath() {
 
 namespace {
 extern float DumperColAngleMult
-    asm("_ZN13CMonsterTruck19DUMPER_COL_ANGLEMULTE");
+    asm("_ZN13CMonsterTruck20DUMPER_COL_ANGLEMULTE");
 extern float AndromColAngleMult
-    asm("_ZN6CPlane20ANDROM_COL_ANGLE_MULTE");
+    asm("_ZN6CPlane21ANDROM_COL_ANGLE_MULTE");
 extern char ThePathsRaw[] asm("ThePaths");
 } // namespace
 
@@ -2380,7 +2380,7 @@ void CameraCamShake(void* camera, float a, float b, float c, float d)
 void SetClumpForAllAtomicsFlag(RpClump* clump, int32 flag)
     asm("_ZN18CVisibilityPlugins25SetClumpForAllAtomicsFlagEP7RpClumpi");
 extern uint8 UseNewsHeli
-    asm("_ZN7CWanted33bUseNewsHeliInAdditionToPoliceE");
+    asm("_ZN7CWanted30bUseNewsHeliInAdditionToPoliceE");
 
 // Shared BlowUpCar / BlowUpCarCutSceneNoExtras body
 // (0x67D3AC / 0x67D804).
@@ -4680,7 +4680,7 @@ void EventVehicleDamageCtor(void* e, CVehicle* v, CEntity* damager,
 void EventVehicleDamageDtor(void* e)
     asm("_ZN19CEventVehicleDamageD1Ev");
 extern void* EventVehicleDamageCollisionVtable
-    asm("_ZTV30CEventVehicleDamageCollision");
+    asm("_ZTV28CEventVehicleDamageCollision");
 } // namespace
 
 // 0x671888
@@ -5045,7 +5045,7 @@ engineStatus:
 
 namespace {
 extern uint8 VehicleRecordingUseCarAI[]
-    asm("_ZN17CVehicleRecording10bUseCarAIE");
+    asm("_ZN17CVehicleRecording9bUseCarAIE");
 CVector FindPlayerSpeedRaw(int32 player) asm("_Z15FindPlayerSpeedi");
 CVector FindPlayerCoorsRaw(int32 player) asm("_Z15FindPlayerCoorsi");
 void TakeRemoteControlledCar(bool a)
@@ -5055,9 +5055,9 @@ int32 FindPlayerSlotRemote(void* vehicle)
 float FatMuscleModifier(int32 ability)
     asm("_ZN6CStats23GetFatAndMuscleModifierE17eStatModAbilities");
 extern uint8 DisableRemoteDetonation
-    asm("_ZN8CVehicle25bDisableRemoteDetonationE");
+    asm("_ZN8CVehicle24bDisableRemoteDetonationE");
 extern uint8 DisableRemoteDetonationOnContact
-    asm("_ZN8CVehicle34bDisableRemoteDetonationOnContactE");
+    asm("_ZN8CVehicle33bDisableRemoteDetonationOnContactE");
 bool CameraLookingForwardFirstPerson()
     asm("_ZN7CCamera28GetLookingForwardFirstPersonEv");
 } // namespace

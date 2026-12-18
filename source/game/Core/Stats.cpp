@@ -36,8 +36,8 @@ extern bool8 g_LoadingActive asm("_ZN14CLoadingScreen9m_bActiveE"); // 0xC20ED8
 extern float g_TerritoryPct asm("_ZN9CGangWars31TerritoryUnderControlPercentageE"); // 0x9825A0
 extern int32 g_GangRatings[] asm("_ZN9CGangWars11GangRatingsE");    // 0x982588
 extern int32 g_GangRatingStrength[] asm("_ZN9CGangWars18GangRatingStrengthE"); // 0x982594
-extern int32 g_NumTagged asm("_ZN11CTagManager13ms_numTaggedE");    // 0xA06234
-extern int32 g_NumTags asm("_ZN11CTagManager11ms_numTagsE");        // 0xA06230
+extern int32 g_NumTagged asm("_ZN11CTagManager12ms_numTaggedE");    // 0xA06234
+extern int32 g_NumTags asm("_ZN11CTagManager10ms_numTagsE");        // 0xA06230
 extern int32 g_NumStuntJumps asm("_ZN17CStuntJumpManager11m_iNumJumpsE"); // 0xA058C4
 extern void* g_ModelInfoPtrs[] asm("_ZN10CModelInfo16ms_modelInfoPtrsE"); // 0xB666E0
 extern char gString[] asm("gString");                               // 0xBC0CE8
@@ -66,9 +66,9 @@ Vec3 FindPlayerCoors(int32) asm("_Z15FindPlayerCoorsi");            // 0x3F9F50
 int8 PedGetWeaponSkill(void*, int32) asm("_ZN4CPed14GetWeaponSkillE11eWeaponType"); // 0x4E2EB4
 void EntityRegisterReference(void*, void**) asm("_ZN7CEntity17RegisterReferenceEPPS_"); // 0x40C1F8
 void AsciiToGxt(const char*, GxtChar*) asm("_Z14AsciiToGxtCharPKcPt"); // 0x47F3C8
-void GxtStrcpy(GxtChar*, const GxtChar*) asm("_Z12GxtCharStrcpyPtPKt"); // 0x47F350
-char* GxtToAscii(GxtChar*, uint16) asm("_Z14GxtCharToAsciiPtt");    // 0x47F3A8
-void FontFilterTokens(GxtChar*) asm("_ZN5CFont26FilterOutTokensFromStringEPt"); // 0x3FC3AC
+void GxtStrcpy(GxtChar*, const GxtChar*) asm("_Z13GxtCharStrcpyPtPKt"); // 0x47F350
+char* GxtToAscii(GxtChar*, uint8) asm("_Z14GxtCharToAsciiPth");    // 0x47F3A8
+void FontFilterTokens(GxtChar*) asm("_ZN5CFont25FilterOutTokensFromStringEPt"); // 0x3FC3AC
 int32 WeaponSkillStatIndex(int32) asm("_ZN11CWeaponInfo17GetSkillStatIndexE11eWeaponType"); // 0x4C2DCC
 bool8 CoopGameGoingOn() asm("_ZN10CGameLogic17IsCoopGameGoingOnEv"); // 0x3CE920
 void SaveToWorkBuffer(void*, int32) asm("_ZN19CGenericGameStorage21_SaveDataToWorkBufferEPvi"); // 0x56E8F0

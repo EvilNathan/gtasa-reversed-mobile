@@ -23,11 +23,9 @@
 //   until deduped.
 // - Vehicles/Vehicle.h keeps tHandlingData::Transmission as
 //   opaque bytes; Vehicles/Bike.cpp calls
-//   CalculateDriveAcceleration through an asm label
-//   _ZN13cTransmission29CalculateDriveAccelerationERKfRhRfS2_PfS3_hhb
-//   (name length 29 and a trailing bool) which does not exist
-//   in the original binary — the real symbol is the 26-char
-//   ...hh form declared below. Fix at integration.
+//   CalculateDriveAcceleration through an asm label (fixed
+//   in batch10 to the real 26-char ...hh symbol declared
+//   below; the cheat argument is the uint8 cheatType).
 // - The TRANSMISSION_* globals below are defined in
 //   Transmission.cpp (DWARF decl file Transmission.cpp,
 //   .data 0x88DCC0..0x88DCD4); they are data symbols, not

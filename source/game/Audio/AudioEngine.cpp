@@ -18,7 +18,7 @@ extern int32 g_postLoadingTimer asm("PostLoadingTimer"); // 0xBB954C
 extern char* g_pAudioEventVolumes
     asm("_ZN14CAEAudioEntity20m_pAudioEventVolumesE"); // 0xC55B70
 extern float g_sfLogLookup[]
-    asm("_ZN14CAEAudioUtility13m_sfLogLookupE"); // 0xBAADF8
+    asm("_ZN15CAEAudioUtility13m_sfLogLookupE"); // 0xBAADF8
 
 CPed* FindPlayerPed(int32 player);       // 0x4EFAE0
 void OS_ThreadSleep(int32 ms);           // 0x31FE08
@@ -31,9 +31,9 @@ tVehicleAudioSettings* StaticGetPlayerVehicleAudioSettingsForRadio()
 extern int16 g_dummyEngineSlots[20]
     asm("_ZN21CAEVehicleAudioEntity18s_DummyEngineSlotsE"); // 0xBB63F0
 extern void* g_pVehicleAudioSettingsForRadio
-    asm("_ZN21CAEVehicleAudioEntity32s_pVehicleAudioSettingsForRadioE");
+    asm("_ZN21CAEVehicleAudioEntity31s_pVehicleAudioSettingsForRadioE");
 extern void* g_pPlayerAttachedForRadio
-    asm("_ZN21CAEVehicleAudioEntity24s_pPlayerAttachedForRadioE");
+    asm("_ZN21CAEVehicleAudioEntity25s_pPlayerAttachedForRadioE");
 extern void* g_pPlayerDriver
     asm("_ZN21CAEVehicleAudioEntity15s_pPlayerDriverE");
 extern uint16 g_nextDummyEngineSlot
@@ -45,9 +45,9 @@ extern uint8 g_helicoptorsDisabled
 extern int32 g_scannerNextDialogueTime
     asm("_ZN27CAEPoliceScannerAudioEntity28s_NextNewScannerDialogueTimeE");
 extern uint8 g_scannerDisabled
-    asm("_ZN27CAEPoliceScannerAudioEntity17s_bScannerDisabledE");
+    asm("_ZN27CAEPoliceScannerAudioEntity18s_bScannerDisabledE");
 extern uint16 g_scannerPlaybackState
-    asm("_ZN27CAEPoliceScannerAudioEntity21s_nScannerPlaybackStateE");
+    asm("_ZN27CAEPoliceScannerAudioEntity23s_nScannerPlaybackStateE");
 extern void* g_scannerControlling
     asm("_ZN27CAEPoliceScannerAudioEntity16s_pPSControllingE");
 extern void* g_scannerCurrentSlots

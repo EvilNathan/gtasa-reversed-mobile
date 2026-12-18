@@ -282,7 +282,10 @@ extern char theText[] asm("TheText");
 extern char ikChainMan[] asm("g_ikChainMan");
 extern char players[] asm("_ZN6CWorld7PlayersE");
 extern uint8 playerInFocus asm("_ZN6CWorld13PlayerInFocusE");
-extern const float movementRates[] asm("_ZL14MOVEMENT_RATES");
+// File-static table in the original (0x75FB28); an extern to
+// a _ZL symbol can never bind, so define it locally.
+const float movementRates[3] asm("_ZL14MOVEMENT_RATES") = {
+    0.1f, 0.2f, 0.2f};
 } // extern "C"
 } // namespace
 // Outside extern "C"/anonymous namespace: returns CVector.

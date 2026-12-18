@@ -60,7 +60,7 @@ void AsciiToGxtChar(char const* ascii, uint16* gxt)
 int32 RwRenderStateSet(int32 state, void* value)
     asm("_Z16RwRenderStateSet13RwRenderStatePv");
 void* RwTextureRead(char const* name, char const* mask)
-    asm("RwTextureRead");
+    asm("_Z13RwTextureReadPKcS0_");
 void* TextureDatabaseGetDatabase(char const* name)
     asm("_ZN22TextureDatabaseRuntime11GetDatabaseEPKc");
 void TextureDatabaseRegister(void* db)

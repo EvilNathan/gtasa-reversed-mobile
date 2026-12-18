@@ -105,7 +105,7 @@ extern void* ModelInfoPtrs[20000]
     asm("_ZN10CModelInfo16ms_modelInfoPtrsE");
 // CVehicleModelInfo (ModelInfo/VehicleModelInfo.h).
 void SetCustomCarPlateText(void* modelInfo, char* text)
-    asm("_ZN21CVehicleModelInfo21SetCustomCarPlateTextEPc");
+    asm("_ZN17CVehicleModelInfo21SetCustomCarPlateTextEPc");
 // CVisibilityPlugins (Renderer/VisibilityPlugins.h).
 void SetClumpAlpha(void* clump, int32 alpha)
     asm("_ZN18CVisibilityPlugins13SetClumpAlphaEP7RpClumpi");

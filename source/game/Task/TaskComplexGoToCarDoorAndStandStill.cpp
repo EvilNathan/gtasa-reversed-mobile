@@ -51,11 +51,11 @@ void ExtStandStillCtor(void* self, int32 time, bool a, bool b,
                        float radius)
     asm("_ZN21CTaskSimpleStandStillC1Eibbf");
 void ExtFollowPointRouteCtor(void* self, int32 moveState,
-                             const CPointRoute& route, int32 a,
-                             int32 b, float radius, float slow,
-                             bool c, bool d, bool e)
+                             const CPointRoute& route, int32 mode,
+                             float radius, float slow, bool c,
+                             bool d, bool e)
     asm("_ZN28CTaskComplexFollowPointRouteC1EiRK11CPointRoute"
-        "iiffbbb");
+        "iffbbb");
 void ExtGoToPointNearDoorCtor(void* self, void* vehicle,
                               int32 door,
                               const CVector& target,
@@ -192,7 +192,7 @@ CTask* MakeGoToPoint(const Self* self, CPed* ped) {
 CTask* MakeFollowRoute(const Self* self) {
     void* task = ExtTaskNew(0x50);
     ExtFollowPointRouteCtor(task, self->m_iMoveState,
-                            *self->m_RouteToDoor, 0, 0,
+                            *self->m_RouteToDoor, 0,
                             followTargetRadius,
                             followSlowDownDistance, false, false,
                             false);

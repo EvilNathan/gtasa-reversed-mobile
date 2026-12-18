@@ -21,9 +21,12 @@
 // ------------------------------------------------------------------
 
 struct RwTexture;
+// Rw* are C++-mangled in the target (ledger), not plain C symbols.
+void RwTextureDestroy(RwTexture* texture)
+    asm("_Z16RwTextureDestroyP9RwTexture");
+void RwRenderStateSet(int32 state, void* value)
+    asm("_Z16RwRenderStateSet13RwRenderStatePv");
 extern "C" {
-void RwTextureDestroy(RwTexture* texture);
-void RwRenderStateSet(int32 state, void* value);
 void RwIm2DRenderIndexedPrimitive_BUGFIX(int32 type, void* vertices,
                                         int32 numVertices,
                                         uint16* indices, int32 numIndices);

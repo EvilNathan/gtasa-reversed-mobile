@@ -18,9 +18,9 @@
 // m_aCheatsActive[...]; }` declarations and Clock.cpp defines that
 // storage; including either next to this header is a redefinition
 // until the placeholders are removed. Stats.cpp/Streaming.cpp use
-// asm-labelled aliases of m_aCheatsActive/m_bHasPlayerCheated;
-// VehicleModelInfo.cpp's alias `_ZN6CCheat14m_aCheatsActiveE` has
-// the wrong length prefix (real mangling is 15, TERAMATI symtab).
+// asm-labelled aliases of m_aCheatsActive/m_bHasPlayerCheated
+// (VehicleModelInfo.cpp/GameLogic.cpp aliases fixed to the
+// real 15 length prefix in batch10).
 
 class CVehicle;
 

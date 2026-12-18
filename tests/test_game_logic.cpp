@@ -113,11 +113,11 @@ __attribute__((weak)) char stub_AudioEngine[0x100] asm("AudioEngine") = {};
 __attribute__((weak)) uint8 stub_CountDownCars
     asm("_ZN8CCarCtrl22CountDownToCarsAtStartE") = 0;
 __attribute__((weak)) uint8 stub_CountDownPeds
-    asm("_ZN11CPopulation23m_CountDownToPedsAtStartE") = 0;
+    asm("_ZN11CPopulation24m_CountDownToPedsAtStartE") = 0;
 __attribute__((weak)) bool stub_bInPoliceStation
     asm("_ZN11CPopulation16bInPoliceStationE") = false;
 __attribute__((weak)) bool stub_bIsHospital
-    asm("_ZN11CPopulation12m_bIsHospitalE") = false;
+    asm("_ZN11CPopulation13m_bIsHospitalE") = false;
 __attribute__((weak)) uint8 stub_clockHours
     asm("_ZN6CClock18ms_nGameClockHoursE") = 0;
 __attribute__((weak)) uint8 stub_clockMinutes
@@ -136,7 +136,7 @@ __attribute__((weak)) uint8 stub_cutscene
 __attribute__((weak)) bool stub_waterEnable
     asm("_ZN12CPostEffects13m_waterEnableE") = false;
 __attribute__((weak)) uint8 stub_cheats[0x100]
-    asm("_ZN6CCheat14m_aCheatsActiveE") = {};
+    asm("_ZN6CCheat15m_aCheatsActiveE") = {};
 // Strong: not yet reversed.
 extern char stub_TheText[0x100] asm("TheText");
 char stub_TheText[0x100] = {};
@@ -145,7 +145,7 @@ char stub_BigMessage[0x400] = {};
 extern int32 stub_currArea asm("_ZN5CGame8currAreaE");
 int32 stub_currArea = 0;
 extern int32 stub_entryExitPosn
-    asm("_ZN17CEntryExitManager20ms_entryExitStackPosnE");
+    asm("_ZN17CEntryExitManager21ms_entryExitStackPosnE");
 int32 stub_entryExitPosn = 0;
 extern bool stub_fadeDeath asm("_ZN8CRestart21bFadeInAfterNextDeathE");
 bool stub_fadeDeath = false;

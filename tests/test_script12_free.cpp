@@ -140,6 +140,10 @@ static int32 ctlPickUpId;
 static int32 ctlAngledId;
 
 // ---- generated data-symbol storage ----
+// 19 label asm kelas B Script12Free diperbaiki ke mangling
+// benar (audit batch10): storage salah dihapus, simbol benar
+// resolve ke definisi asli di libgtarev; variabel yang dipakai
+// test di bawah adalah extern ke storage asli itu.
 alignas(16) char g_audioEngine[4096] asm("AudioEngine");
 alignas(16) char g_hudColour[256] asm("HudColour");
 uint16 g_miHorseshoe asm("MI_HORSESHOE");
@@ -149,8 +153,6 @@ alignas(16) char g_rsGlobal[256] asm("RsGlobal");
 int32 g_scriptParams[64] asm("ScriptParams");
 alignas(16) char g_theCamera[8192] asm("TheCamera");
 alignas(16) char g_thePaths[4096] asm("ThePaths");
-alignas(16) char g_data9[131072] asm("_ZN10CGameLogic24bPenaltyForDeathAppliesE");
-alignas(16) char g_data10[131072] asm("_ZN10CGameLogic25bPenaltyForArrestAppliesE");
 void* g_modelInfoPtrs[4096] asm("_ZN10CModelInfo16ms_modelInfoPtrsE");
 alignas(16) char g_pedGroups[65536] asm("_ZN10CPedGroups9ms_groupsE");
 alignas(16) char g_infoForModel[131072] asm("_ZN10CStreaming16ms_aInfoForModelE");
@@ -163,7 +165,6 @@ alignas(16) char g_data19[131072] asm("_ZN11CTagManager12ms_numTaggedE");
 uint16 g_msgWidth asm("_ZN11CTheScripts12MessageWidthE");
 void* g_pIdleScripts asm("_ZN11CTheScripts12pIdleScriptsE");
 uint16 g_msgCentre asm("_ZN11CTheScripts13MessageCentreE");
-alignas(16) char g_missionCleanUp[4096] asm("_ZN11CTheScripts13MissionCleanUpE");
 int32 g_bDrawCrossHair asm("_ZN11CTheScripts14bDrawCrossHairE");
 void* g_pActiveScripts asm("_ZN11CTheScripts14pActiveScriptsE");
 alignas(16) char g_introRectangles[65536] asm("_ZN11CTheScripts15IntroRectanglesE");
@@ -184,9 +185,8 @@ alignas(16) char g_effectArray[65536] asm("_ZN11CTheScripts23ScriptEffectSystemA
 uint8 g_radarBlip asm("_ZN11CTheScripts24RadarShowBlipOnAllLevelsE");
 uint8 g_addNextBrief asm("_ZN11CTheScripts31bAddNextMessageToPreviousBriefsE");
 uint8 g_displayHelp asm("_ZN11CTheScripts31bDisplayNonMiniGameHelpMessagesE");
-uint16 g_numIntroRectangles asm("_ZN11CTheScripts34NumberOfIntroRectanglesThisFrameE");
+extern uint16 g_numIntroRectangles asm("_ZN11CTheScripts32NumberOfIntroRectanglesThisFrameE");
 uint8 g_dbgFlag asm("_ZN11CTheScripts7DbgFlagE");
-alignas(16) char g_data46[131072] asm("_ZN12CCutsceneMgr16ms_cutsceneOffsetE");
 uint8 g_nightVision asm("_ZN12CPostEffects14m_bNightVisionE");
 float g_gunShotRange asm("_ZN13CEventGunShot29ms_fGunShotSenseRangeForRiot2E");
 void* g_widgets[256] asm("_ZN15CTouchInterface10m_pWidgetsE");
@@ -196,25 +196,16 @@ alignas(16) char g_data52[131072] asm("_ZN17CEntryExitManager21ms_entryExitStack
 void* g_pPedDecisionTypes asm("_ZN19CDecisionMakerTypes19m_pPedDecisionTypesE");
 uint8 g_dontDisplayArea asm("_ZN4CHud26bScriptDontDisplayAreaNameE");
 uint8 g_dontDisplayVehicle asm("_ZN4CHud29bScriptDontDisplayVehicleNameE");
-void* g_pedPoolPtr asm("_ZN6CPools12ms_pPedPoolE");
-void* g_objectPoolPtr asm("_ZN6CPools15ms_pObjectPoolE");
-void* g_vehiclePoolPtr asm("_ZN6CPools16ms_pVehiclePoolE");
+extern void* g_pedPoolPtr asm("_ZN6CPools11ms_pPedPoolE");
+extern void* g_objectPoolPtr asm("_ZN6CPools14ms_pObjectPoolE");
+extern void* g_vehiclePoolPtr asm("_ZN6CPools15ms_pVehiclePoolE");
 alignas(16) char g_data59[131072] asm("_ZN6CStats16bShowUpdateStatsE");
-uint32 g_timerMs asm("_ZN6CTimer25m_snTimeInMillisecondsE");
+extern uint32 g_timerMs asm("_ZN6CTimer22m_snTimeInMillisecondsE");
 uint8 g_playerInFocus asm("_ZN6CWorld13PlayerInFocusE");
 alignas(16) char g_players[8192] asm("_ZN6CWorld7PlayersE");
 alignas(16) char g_garages[131072] asm("_ZN8CGarages8aGaragesE");
-alignas(16) char g_data64[131072] asm("_ZN8CRestart24ExtraHospitalRestartCoorsE");
-alignas(16) char g_data65[131072] asm("_ZN8CRestart25ExtraHospitalRestartRadiusE");
-alignas(16) char g_data66[131072] asm("_ZN8CRestart26ExtraHospitalRestartHeadingE");
-alignas(16) char g_data67[131072] asm("_ZN8CRestart29ExtraPoliceStationRestartCoorsE");
-alignas(16) char g_data68[131072] asm("_ZN8CRestart30ExtraPoliceStationRestartRadiusE");
-alignas(16) char g_data69[131072] asm("_ZN8CRestart31ExtraPoliceStationRestartHeadingE");
 alignas(16) char g_data70[131072] asm("_ZN9CGangWars16bTrainingMissionE");
 alignas(16) char g_data71[131072] asm("_ZN9CGangWars19ZoneInfoForTrainingE");
-alignas(16) char g_data72[131072] asm("_ZN9CGangWars30TerritoryUnderControlPercentageE");
-uint8 g_canTriggerGangWar asm("_ZN9CGangWars33bCanTriggerGangWarWhenOnAMissionE");
-alignas(16) char g_data74[131072] asm("_ZN9CPopCycle17m_nCurrentZoneTypeE");
 alignas(16) char g_zoneInfos[65536] asm("_ZN9CTheZones13ZoneInfoArrayE");
 alignas(16) char g_navZones[65536] asm("_ZN9CTheZones19NavigationZoneArrayE");
 alignas(16) char g_data77[131072] asm("gFireManager");
@@ -701,9 +692,6 @@ void* stubRpClumpForAll(void* clump, void*, void*) {
     Log("RpClumpForAllAtomics");
     return clump;
 }
-void* stubSetAtomicCB(void* atomic, void*)
-    asm("_ZN15CClumpModelInfo20SetAtomicRendererCBEP8RpAtomicPv");
-void* stubSetAtomicCB(void* atomic, void*) { return atomic; }
 void* stubRenderFadingCB(void* atomic)
     asm("_ZN18CVisibilityPlugins19RenderFadingClumpCBEP8RpAtomic");
 void* stubRenderFadingCB(void* atomic) { return atomic; }

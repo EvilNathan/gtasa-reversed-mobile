@@ -34,7 +34,7 @@ void* TaskManagerGetSimplestActiveTask(const void* taskManager)
 uint8 TaskIsGoToTask(const void* task)
     asm("_ZN5CTask10IsGoToTaskEPKS_");
 void* EntityGetColModel(const void* entity)
-    asm("_ZNK7CEntity11GetColModelEv");
+    asm("_ZN7CEntity11GetColModelEv");
 // CVector::FromMultiply(CMatrix const&, CVector const&):
 // this = matrix * v (translation included).
 void VectorFromMultiply(Vec3* self, const void* matrix,

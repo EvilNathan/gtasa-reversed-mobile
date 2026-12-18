@@ -80,7 +80,7 @@ public:
         return reinterpret_cast<void*>(1);
     }
     static int32 ReadBytes(void*, void*, int32);
-    static int32 CloseFile(void*);
+    static int32 CloseFile(unsigned long long);
 };
 char gString[256];
 class CText {
@@ -435,7 +435,7 @@ void* RpAnimBlendClumpGetAssociation(void*, int32) { return nullptr; }
 extern "C" void _ZN14CRunningScript7ProcessEv(CRunningScript*) {
     ++g_scriptProcessCalls;
 }
-extern "C" void _ZN13CPedIntelligence21RecordEventForScriptEii(void*, int32,
+extern "C" void _ZN16CPedIntelligence20RecordEventForScriptEii(void*, int32,
                                                                  int32) {}
 char _ZTV24CTaskComplexLeaveAnyCar[0x40];
 
@@ -466,7 +466,7 @@ __attribute__((weak)) float CVector::NormaliseAndMag() {
 int32 CTxdStore::FindTxdSlot(const char*) { return -1; }
 bool CMenuManager::CheckMissionPackValidMenu() { return true; }
 int32 CFileMgr::ReadBytes(void*, void*, int32) { return 0; }
-int32 CFileMgr::CloseFile(void*) { return 0; }
+int32 CFileMgr::CloseFile(unsigned long long) { return 0; }
 int32 CStreamedScripts::GetStreamedScriptWithThisStartAddress(uint8*) { return -1; }
 CRunningScript* CStreamedScripts::StartNewStreamedScript(int32) { return nullptr; }
 void* CPedGroups::GetPedsGroup(CPed*) { return nullptr; }

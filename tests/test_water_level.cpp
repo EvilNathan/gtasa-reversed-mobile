@@ -40,10 +40,10 @@ void* stub_OpenFile(const char*, const char*) {
     stub_lineIndex = 0;
     return reinterpret_cast<void*>(1);
 }
-void stub_CloseFile(void*) asm("_ZN8CFileMgr9CloseFileEPv");
-void stub_CloseFile(void*) {}
-char* stub_LoadLine(void*) asm("_ZN11CFileLoader8LoadLineEPv");
-char* stub_LoadLine(void*) {
+int32 stub_CloseFile(unsigned long long) asm("_ZN8CFileMgr9CloseFileEy");
+int32 stub_CloseFile(unsigned long long) { return 0; }
+char* stub_LoadLine(unsigned long long) asm("_ZN11CFileLoader8LoadLineEy");
+char* stub_LoadLine(unsigned long long) {
     if (stub_lineIndex >= stub_lineCount)
         return nullptr;
     return const_cast<char*>(stub_lines[stub_lineIndex++]);
@@ -54,39 +54,39 @@ void stub_PopTxd() asm("_ZN9CTxdStore13PopCurrentTxdEv");
 void stub_PopTxd() {}
 int32 stub_FindTxdSlot(const char*) asm("_ZN9CTxdStore11FindTxdSlotEPKc");
 int32 stub_FindTxdSlot(const char*) { return 0; }
-void stub_SetCurrentTxd(int32, void*) asm("_ZN9CTxdStore13SetCurrentTxdEiP14RwTexDictionary");
-void stub_SetCurrentTxd(int32, void*) {}
-void* stub_RwTextureRead(const char*, const char*) asm("RwTextureRead");
+void stub_SetCurrentTxd(int32, const char*) asm("_ZN9CTxdStore13SetCurrentTxdEiPKc");
+void stub_SetCurrentTxd(int32, const char*) {}
+void* stub_RwTextureRead(const char*, const char*) asm("_Z13RwTextureReadPKcS0_");
 void* stub_RwTextureRead(const char*, const char*) {
     static int dummy;
     return &dummy;
 }
-void stub_RwTextureDestroy(void*) asm("RwTextureDestroy");
+void stub_RwTextureDestroy(void*) asm("_Z16RwTextureDestroyP9RwTexture");
 void stub_RwTextureDestroy(void*) {}
-void stub_RwRenderStateSet(int32, void*) asm("RwRenderStateSet");
+void stub_RwRenderStateSet(int32, void*) asm("_Z16RwRenderStateSet13RwRenderStatePv");
 void stub_RwRenderStateSet(int32, void*) {}
 static int stub_littleCalls, stub_transformCalls, stub_indexedCalls,
     stub_endCalls;
 static uint32 stub_lastTransformCount;
 static int32 stub_lastIndexedCount;
-void* stub_RwIm3DTransform(void*, uint32, void*, uint32) asm("RwIm3DTransform");
+void* stub_RwIm3DTransform(void*, uint32, void*, uint32) asm("_Z15RwIm3DTransformP18RxObjSpace3DVertexjP11RwMatrixTagj");
 void* stub_RwIm3DTransform(void* v, uint32 count, void*, uint32) {
     stub_transformCalls++;
     stub_lastTransformCount = count;
     return v;
 }
 void stub_RwIm3DRenderIndexedPrimitive(int32, uint16*, int32)
-    asm("RwIm3DRenderIndexedPrimitive");
+    asm("_Z28RwIm3DRenderIndexedPrimitive15RwPrimitiveTypePti");
 void stub_RwIm3DRenderIndexedPrimitive(int32, uint16*, int32 count) {
     stub_indexedCalls++;
     stub_lastIndexedCount = count;
 }
-void stub_RwIm3DRenderPrimitive(int32) asm("RwIm3DRenderPrimitive");
+void stub_RwIm3DRenderPrimitive(int32) asm("_Z21RwIm3DRenderPrimitive15RwPrimitiveType");
 void stub_RwIm3DRenderPrimitive(int32) {}
-void stub_RwIm3DEnd() asm("RwIm3DEnd");
+void stub_RwIm3DEnd() asm("_Z9RwIm3DEndv");
 void stub_RwIm3DEnd() { stub_endCalls++; }
 void stub_RwV3dTransformPoints(CVector*, const CVector*, int32, const void*)
-    asm("RwV3dTransformPoints");
+    asm("_Z20RwV3dTransformPointsP5RwV3dPKS_iPK11RwMatrixTag");
 void stub_RwV3dTransformPoints(CVector*, const CVector*, int32, const void*) {}
 void stub_LittleTest() asm("_Z10LittleTestv");
 void stub_LittleTest() { stub_littleCalls++; }
@@ -96,9 +96,9 @@ void stub_emuSetWater(uint8) asm("_Z12emu_SetWaterh");
 void stub_emuSetWater(uint8) {}
 void stub_emuSetWaterTime(float) asm("_Z16emu_SetWaterTimef");
 void stub_emuSetWaterTime(float) {}
-void stub_ScanWorld(const CVector2D*, int32, void (*)(int32, int32))
-    asm("_ZN10CWorldScan9ScanWorldEPK9CVector2DiPFviiE");
-void stub_ScanWorld(const CVector2D*, int32, void (*)(int32, int32)) {}
+void stub_ScanWorld(CVector2D*, int32, void (*)(int32, int32))
+    asm("_ZN10CWorldScan9ScanWorldEP5RwV2diPFviiE");
+void stub_ScanWorld(CVector2D*, int32, void (*)(int32, int32)) {}
 static bool stub_groundHit = false;
 static float stub_groundZ = 0.0f;
 bool stub_ProcessVerticalLine(const CVector&, float, void* colPoint, void**,
@@ -118,11 +118,11 @@ void stub_WorldAdd(void*) asm("_ZN6CWorld3AddEP7CEntity");
 void stub_WorldAdd(void*) {}
 float stub_Wavyness asm("_ZN8CWeather8WavynessE") = 1.0f;
 float stub_SunGlare asm("_ZN8CWeather8SunGlareE") = 0.5f;
-float stub_UnderWaterness asm("_ZN8CWeather13UnderWaternessE") = 0.0f;
+float stub_UnderWaterness asm("_ZN8CWeather14UnderWaternessE") = 0.0f;
 float stub_WaterFogFXControl asm("_ZN8CWeather17WaterFogFXControlE") = 1.0f;
 float stub_WindClipped asm("_ZN8CWeather11WindClippedE") = 0.0f;
 char stub_CurrentColours[0x80] asm("_ZN10CTimeCycle16m_CurrentColoursE") = {};
-float stub_WaterFXStart asm("_ZN12CPostEffects28m_fWaterFXStartUnderWaternessE") = 1.0f;
+float stub_WaterFXStart asm("_ZN12CPostEffects29m_fWaterFXStartUnderWaternessE") = 1.0f;
 void stub_ImmStore() asm("_ZN12CPostEffects30ImmediateModeRenderStatesStoreEv");
 void stub_ImmStore() {}
 void stub_ImmSet() asm("_ZN12CPostEffects28ImmediateModeRenderStatesSetEv");
@@ -133,7 +133,7 @@ void stub_DrawQuad(float, float, float, float, uint8, uint8, uint8, uint8, void*
     asm("_ZN12CPostEffects8DrawQuadEffffhhhhP8RwRaster");
 void stub_DrawQuad(float, float, float, float, uint8, uint8, uint8, uint8, void*) {}
 char stub_RsGlobal[0x20] asm("RsGlobal") = {};
-alignas(8) char stub_TheCamera[0x1000] asm("_ZN7CCamera9TheCameraE") = {};
+alignas(8) char stub_TheCamera[0x1000] asm("TheCamera") = {};
 bool stub_IsSphereVisible(const void*, const CVector&, float)
     asm("_ZN7CCamera15IsSphereVisibleERK7CVectorf");
 bool stub_IsSphereVisible(const void*, const CVector&, float) { return true; }
@@ -150,7 +150,7 @@ CVector stub_FindPlayerCoors(int32) asm("_Z15FindPlayerCoorsi");
 CVector stub_FindPlayerCoors(int32) { return CVector(0.0f, 0.0f, 0.0f); }
 void stub_FillBoatList() asm("_ZN5CBoat12FillBoatListEv");
 void stub_FillBoatList() {}
-void* stub_Boats[4] asm("_ZN5CBoat27apFrameWakeGeneratingBoatsE") = {};
+void* stub_Boats[4] asm("_ZN5CBoat26apFrameWakeGeneratingBoatsE") = {};
 float stub_WakeLifetime asm("_ZN5CBoat13WAKE_LIFETIMEE") = 1000.0f;
 void* stub_GetColModel(const void*) asm("_ZN7CEntity11GetColModelEv");
 void* stub_GetColModel(const void*) {

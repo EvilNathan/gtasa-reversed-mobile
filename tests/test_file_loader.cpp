@@ -134,10 +134,10 @@ const char* GetAnimGroupNameStub(int32 group) {
     return group == 1 ? "man" : "null";
 }
 int16 GetAudioPedTypeStub(char*)
-    asm("_ZN24CAEPedSpeechAudioEntity15GetAudioPedTypeEPc");
+    asm("_ZN23CAEPedSpeechAudioEntity15GetAudioPedTypeEPc");
 int16 GetAudioPedTypeStub(char*) { return 3; }
 int16 GetVoiceStub(char*, int16)
-    asm("_ZN24CAEPedSpeechAudioEntity8GetVoiceEPcs");
+    asm("_ZN23CAEPedSpeechAudioEntity8GetVoiceEPcs");
 int16 GetVoiceStub(char*, int16) { return 4; }
 int32 FindTxdSlotStub(const char*) asm("_ZN9CTxdStore11FindTxdSlotEPKc");
 int32 FindTxdSlotStub(const char*) { return 5; }
@@ -167,8 +167,8 @@ void GenerateNewOneStub(FakeVector pos, uint32 modelId, uint8,
 } // extern "C"
 
 // Alias definitions (same storage as the stubs above).
-asm(".globl _ZN12CAnimManager27ms_numAnimAssocDefinitionsE\n"
-    ".set _ZN12CAnimManager27ms_numAnimAssocDefinitionsE, "
+asm(".globl _ZN12CAnimManager26ms_numAnimAssocDefinitionsE\n"
+    ".set _ZN12CAnimManager26ms_numAnimAssocDefinitionsE, "
     "ms_numAnimAssocDefinitionsStub");
 asm(".globl _ZN9CTxdStore11ms_pTxdPoolE\n"
     ".set _ZN9CTxdStore11ms_pTxdPoolE, ms_pTxdPoolStub");

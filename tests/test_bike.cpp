@@ -105,7 +105,7 @@ WEAK long stub_46() asm("_ZN13CRideAnimDataD1Ev");
 WEAK long stub_46() { return 0; }
 WEAK long stub_47() asm("_ZN13cTransmission25CalculateGearForSimpleCarEfRh");
 WEAK long stub_47() { return 0; }
-WEAK long stub_48() asm("_ZN13cTransmission29CalculateDriveAccelerationERKfRhRfS2_PfS3_hhb");
+WEAK long stub_48() asm("_ZN13cTransmission26CalculateDriveAccelerationERKfRhRfS1_PfS4_hh");
 WEAK long stub_48() { return 0; }
 WEAK long stub_49() asm("_ZN14SurfaceInfos_c12GetRoughnessEj");
 WEAK long stub_49() { return 0; }
@@ -378,8 +378,6 @@ WEAK long stub_186() asm("_ZNK16CSimpleTransform12UpdateMatrixEP7CMatrix");
 WEAK long stub_186() { return 0; }
 WEAK long stub_187() asm("_ZNK4CPed8IsPlayerEv");
 WEAK long stub_187() { return 0; }
-WEAK long stub_188() asm("_ZNK5CTask11GetTaskTypeEv");
-WEAK long stub_188() { return 0; }
 WEAK long stub_189() asm("_ZNK7CMatrix8UpdateRWEv");
 WEAK long stub_189() { return 0; }
 WEAK long stub_190() asm("_ZNK8CVehicle12IsOpenTopCarEv");
@@ -589,7 +587,7 @@ WEAK alignas(16) char vtable_stub_1[4096] asm("_ZTV21CAEScriptAudioEntity");
 WEAK alignas(16) char vtable_stub_2[4096] asm("_ZTV23CAEFrontendAudioEntity");
 WEAK alignas(16) char vtable_stub_3[4096] asm("_ZTV24CTaskComplexLeaveAnyCar");
 WEAK alignas(16) char vtable_stub_4[4096] asm("_ZTV27CEventAcquaintancePedHate");
-WEAK alignas(16) char vtable_stub_5[4096] asm("_ZTV30CEventVehicleDamageCollision");
+
 
 WEAK alignas(16) char vtable_stub_x0[4096] asm("_ZTI10CPlaceable");
 WEAK alignas(16) char vtable_stub_x1[4096] asm("_ZTI14CAEAudioEntity");

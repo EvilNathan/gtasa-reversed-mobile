@@ -300,21 +300,21 @@ __attribute__((weak)) int32 StubPassengerIndex(const void*, int32) {
 }
 __attribute__((weak)) void StubFollow(void*, int32 move,
                                       const CPointRoute& route,
-                                      int32 a, int32 b,
-                                      float radius, float slow,
-                                      bool c, bool d, bool e)
+                                      int32 a, float radius,
+                                      float slow, bool c, bool d,
+                                      bool e)
     asm("_ZN28CTaskComplexFollowPointRouteC1EiRK11CPointRoute"
-        "iiffbbb");
+        "iffbbb");
 __attribute__((weak)) void StubFollow(void*, int32 move,
                                       const CPointRoute& route,
-                                      int32 a, int32 b,
-                                      float radius, float slow,
-                                      bool c, bool d, bool e) {
+                                      int32 a, float radius,
+                                      float slow, bool c, bool d,
+                                      bool e) {
     ++g_followCalls;
     g_followMove = move;
     g_followRoute = &route;
     g_followA = a;
-    g_followB = b;
+    g_followB = 0;
     g_followRadius = radius;
     g_followSlow = slow;
     g_followFlags[0] = c;

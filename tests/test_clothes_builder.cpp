@@ -108,7 +108,6 @@ RwTexture* RwTextureCreate(RwRaster* raster) {
     return texture;
 }
 static int g_texDestroy;
-void RwTextureDestroy(RwTexture*) { ++g_texDestroy; }
 static std::map<RwTexture*, std::string> g_texName;
 void RwTextureSetName(RwTexture* texture, const char* name) {
     if (texture)
@@ -254,6 +253,8 @@ RwMatrixWeights* RpSkinGetVertexBoneWeights(RpSkin* s) {
     return ((FakeSkin*)s)->weights.data();
 }
 } // extern "C"
+void RwTextureDestroy(RwTexture*) asm("_Z16RwTextureDestroyP9RwTexture");
+void RwTextureDestroy(RwTexture*) { ++g_texDestroy; }
 
 RpAtomic* GetFirstAtomic(RpClump* clump) {
     return g_atomics[clump].front();

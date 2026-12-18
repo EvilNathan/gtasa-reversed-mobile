@@ -300,7 +300,7 @@ WEAK int32 RenderStateStub(int32, void*) {
     return 0;
 }
 WEAK void* TextureReadStub(char const*, char const*)
-    asm("RwTextureRead");
+    asm("_Z13RwTextureReadPKcS0_");
 WEAK void* TextureReadStub(char const*, char const*) {
     g_textureReadCount++;
     return g_texture;

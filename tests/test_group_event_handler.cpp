@@ -61,7 +61,7 @@ static uint8 setTaskBytes[32][0x70];
 static void* setTaskPairs[32];
 __attribute__((weak)) void stubSetTask(void*, void* ped, const void* task,
                                        void* pairs, int32, bool)
-    __asm__("_ZN22CPedGroupIntelligence7SetTaskEP4CPedRK5CTaskP12CPedTaskPairib");
+    __asm__("_ZN21CPedGroupIntelligence7SetTaskEP4CPedRK5CTaskP12CPedTaskPairib");
 __attribute__((weak)) void stubSetTask(void*, void* ped, const void* task,
                                        void* pairs, int32, bool) {
     int i = cnt[S_SET_TASK] < 32 ? cnt[S_SET_TASK] : 31;

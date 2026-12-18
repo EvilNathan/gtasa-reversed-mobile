@@ -50,7 +50,7 @@ void ExtReleaseCoverPoint(void* ped)
     asm("_ZN4CPed17ReleaseCoverPointEv");
 void* ExtFindAndReserveCoverPoint(void* ped, float* pos,
                                   bool flag)
-    asm("_ZN6CCover23FindAndReserveCoverPointEP4CPedR7CVectorb");
+    asm("_ZN6CCover24FindAndReserveCoverPointEP4CPedR7CVectorb");
 bool ExtFindCoordinatesCoverPoint(void* cover, void* ped,
                                   float* targetPos, float* out)
     asm("_ZN6CCover25FindCoordinatesCoverPointEP11CCoverPoint"
@@ -70,13 +70,13 @@ void ExtClearTaskDuckSecondary(void* intelligence)
 void* ExtGetTaskDuck(const void* intelligence, bool secondary)
     asm("_ZNK16CPedIntelligence11GetTaskDuckEb");
 void* ExtGetTaskUseGun(const void* intelligence)
-    asm("_ZNK16CPedIntelligence12GetTaskUseGunEv");
+    asm("_ZNK16CPedIntelligence13GetTaskUseGunEv");
 void* ExtGetTaskSecondary(const void* manager, int32 index)
     asm("_ZNK12CTaskManager16GetTaskSecondaryEi");
 void ExtGoToPointCtor(void* self, int32 moveState,
                       const float* pos, float radius, bool a,
                       bool b)
-    asm("_ZN21CTaskSimpleGoToPointC1EiRK7CVectorfbb");
+    asm("_ZN20CTaskSimpleGoToPointC1EiRK7CVectorfbb");
 void ExtGoToPointAndStandStillCtor(void* self, int32 moveState,
                                    const float* pos,
                                    float radius, float slowDown,

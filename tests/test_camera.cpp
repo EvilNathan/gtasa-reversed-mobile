@@ -130,7 +130,7 @@ WEAK long stub_fn_58(...) asm("_ZN12CAudioEngine26SetMusicFaderScalingFactorEf")
 WEAK long stub_fn_58(...) { return 0; }
 WEAK alignas(16) char stub_data_59[8192] asm("_ZN12CCutsceneMgr10ms_runningE");
 WEAK alignas(16) char stub_data_60[8192] asm("_ZN12CCutsceneMgr19ms_useLodMultiplierE");
-WEAK alignas(16) char stub_data_61[8192] asm("_ZN13CPedModelInfo31AnimatePedColModelSkinnedWorldEP8RpClump");
+WEAK alignas(16) char stub_data_61[8192] asm("_ZN13CPedModelInfo30AnimatePedColModelSkinnedWorldEP7RpClump");
 WEAK long stub_fn_62(...) asm("_ZN15CTouchInterface14IsPinchZoomingENS_9WidgetIDsEP9CVector2Di");
 WEAK long stub_fn_62(...) { return 0; }
 WEAK long stub_fn_63(...) asm("_ZN4CCam19KeepTrackOfTheSpeedERK7CVectorS2_S2_RKfS4_S4_");

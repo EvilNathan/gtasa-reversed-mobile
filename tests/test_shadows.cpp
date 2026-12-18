@@ -196,7 +196,7 @@ STUB_FN(void, stub_marker, "_ZN10C3dMarkers14PlaceMarkerSetEytR7CVectorfhhhhtfs"
     }
     g_markerCalls++;
 }
-STUB_FN(void, stub_copyRw, "_ZN7CMatrix12CopyToRwMatrixEP11RwMatrixTag",
+STUB_FN(void, stub_copyRw, "_ZNK7CMatrix14CopyToRwMatrixEP11RwMatrixTag",
         (const void*, void*)) {}
 STUB_FN(void, stub_rwInvert, "_Z14RwMatrixInvertP11RwMatrixTagPKS_",
         (void*, const void*)) {}

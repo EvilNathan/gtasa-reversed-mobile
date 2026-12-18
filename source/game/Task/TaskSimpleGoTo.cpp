@@ -62,9 +62,11 @@ extern char g_ikChainMan[] asm("g_ikChainMan"); // 0xC98340
 // File-static in the original TU (address 0xC9EC70, in BSS);
 // the name is INFERENSI from the identical accesses in
 // TaskComplexAvoidEntity/TaskComplexAvoidOtherPedWhile-
-// Wandering, and its runtime value is BELUM TERBUKTI (no
-// initializer read here).
-extern float pedIkDiffDot asm("_ZL14g_PedIkDiffDot");
+// Wandering. An extern to a _ZL (internal-linkage) symbol can
+// never bind to the original TU, so the storage is defined
+// here under that label; value bits 0x3f6c835e TERAMATI from
+// the global-ctor initialiser (L05GlobalCtors).
+float pedIkDiffDot asm("_ZL14g_PedIkDiffDot") = 0.9238795f;
 } // extern "C"
 
 const CVector& PedPos(const CPed* ped) {

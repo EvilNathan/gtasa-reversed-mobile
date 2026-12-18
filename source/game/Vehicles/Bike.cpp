@@ -126,8 +126,13 @@ void EventDamageCtor(void* e, CEntity* src, uint32 time,
 void EventDamageDtor(void* e) asm("_ZN12CEventDamageD1Ev");
 bool EventDamageAffectsPed(void* e, CPed* ped)
     asm("_ZNK12CEventDamage10AffectsPedEP4CPed");
-void* TaskGetTaskType(void* task)
-    asm("_ZNK5CTask11GetTaskTypeEv");
+// CTask::GetTaskType is pure virtual (slot 5); dispatch
+// through the vtable, there is no base definition to call.
+int32 TaskGetTaskType(const void* task) {
+    using TypeFn = int32 (*)(const void*);
+    void* const* vtable = At<void* const*>(task, 0);
+    return reinterpret_cast<TypeFn>(vtable[5])(task);
+}
 void CameraCamShake(void* camera, float a, float b, float c,
                     float d)
     asm("_ZN7CCamera8CamShakeEffff");
@@ -504,8 +509,7 @@ bool CBike::DamageKnockOffRider(CVehicle* vehicle, float impulse,
         // GetActiveTask called twice in the original (quirk).
         if (taskManager->GetActiveTask()) {
             CTask* task = taskManager->GetActiveTask();
-            int32 taskType = static_cast<int32>(
-                reinterpret_cast<intptr_t>(TaskGetTaskType(task)));
+            int32 taskType = TaskGetTaskType(task);
             if (taskType == 1022 && At<uint32>(driver, 0x720) != 6)
                 return false; // be-hit task, not a cop (type 6)
         }
@@ -1424,8 +1428,8 @@ void TransmissionCalculateGearForSimpleCar(void* transmission,
 float TransmissionCalculateDriveAcceleration(
     void* transmission, const float& gasPedal, uint8& gear,
     float& revs, const float& speed, float* a, float* b,
-    uint8 driveWheels, uint8 c, bool cheat)
-    asm("_ZN13cTransmission29CalculateDriveAccelerationERKfRhRfS2_PfS3_hhb");
+    uint8 driveWheels, uint8 cheatType)
+    asm("_ZN13cTransmission26CalculateDriveAccelerationERKfRhRfS1_PfS4_hh");
 
 // 0x6856B4
 bool CBike::ProcessAI(uint32& extraHandlingFlags) {
@@ -2832,8 +2836,8 @@ void CBike::ProcessControl() {
             driveAccel = TransmissionCalculateDriveAcceleration(
                 pHandling->Transmission, m_fGasPedal,
                 m_nCurrentGear, m_fGasPedalAudioRevs, fwdSpeed,
-                nullptr, nullptr, m_nDriveWheelsOnGround, 0,
-                CCheat::m_aCheatsActive[0x23]);
+                nullptr, nullptr, m_nDriveWheelsOnGround,
+                CCheat::m_aCheatsActive[0x23] ? 1 : 0);
         }
         float driveForce = driveAccel / m_fMassMultiplier;
         float brakeForce = m_fBrakePedal *

@@ -147,7 +147,7 @@ void ext_placeMarkerSet(uint64, uint16, CVector&, float, uint8, uint8,
                         uint8, uint8, uint16, float, int16)
     asm("_ZN10C3dMarkers14PlaceMarkerSetEytR7CVectorfhhhhtfs");
 void ext_copyToRwMatrix(const void*, void*)
-    asm("_ZN7CMatrix12CopyToRwMatrixEP11RwMatrixTag");
+    asm("_ZNK7CMatrix14CopyToRwMatrixEP11RwMatrixTag");
 void ext_rwMatrixInvert(void*, const void*)
     asm("_Z14RwMatrixInvertP11RwMatrixTagPKS_");
 void ext_rwMatrixScale(void*, const CVector*, int32)

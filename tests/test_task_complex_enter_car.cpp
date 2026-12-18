@@ -212,8 +212,6 @@ int32 skipStateStorage asm("_ZN10CGameLogic9SkipStateE");
 bool displayedQuitHelpStorage
     asm("_ZN10CPlayerPed39bHasDisplayedPlayerQuitEnterCarHelpTextE");
 int32 timerStorage asm("_ZN6CTimer22m_snTimeInMillisecondsE");
-extern const float movementRatesStorage[3] asm("_ZL14MOVEMENT_RATES") = {
-    0.1f, 0.2f, 0.2f};
 extern const float goToRadiusStorage
     asm("_ZN36CTaskComplexGoToCarDoorAndStandStill16ms_fTargetRadiusE") =
     0.5f;

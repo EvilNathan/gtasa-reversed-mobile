@@ -156,7 +156,6 @@ WEAK long stub_82() asm("_ZN13CLocalisation10ShootLimbsEv");
 WEAK long stub_82() { return 0; }
 WEAK long stub_83() asm("_ZN13CLocalisation5BloodEv");
 WEAK long stub_83() { return 0; }
-WEAK alignas(16) char stub_84[8192] asm("_ZN13CMonsterTruck19DUMPER_COL_ANGLEMULTE");
 WEAK long stub_85() asm("_ZN13CWaterCannons9UpdateOneEjP7CVectorS1_");
 WEAK long stub_85() { return 0; }
 WEAK long stub_86() asm("_ZN13cTransmission25CalculateGearForSimpleCarEfRh");
@@ -220,7 +219,6 @@ WEAK long stub_114() { return 0; }
 WEAK alignas(16) char stub_115[8192] asm("_ZN17CVehicleModelInfo21ms_vehicleColourTableE");
 WEAK long stub_116() asm("_ZN17CVehicleModelInfo25HideAllComponentsAtomicCBEP8RpAtomicPv");
 WEAK long stub_116() { return 0; }
-WEAK alignas(16) char stub_117[8192] asm("_ZN17CVehicleRecording10bUseCarAIE");
 WEAK long stub_118() asm("_ZN18CEventKnockOffBikeC1EP8CVehicleRK7CVectorS4_ff11eWeaponTypeaiP4CPedbb");
 WEAK long stub_118() { return 0; }
 WEAK long stub_119() asm("_ZN18CEventKnockOffBikeD1Ev");
@@ -325,7 +323,6 @@ WEAK long stub_173() asm("_ZN6CCrime11ReportCrimeE10eCrimeTypeP7CEntityP4CPed");
 WEAK long stub_173() { return 0; }
 WEAK long stub_174() asm("_ZN6CGlass21CarWindscreenShattersEP8CVehicleb");
 WEAK long stub_174() { return 0; }
-WEAK alignas(16) char stub_175[8192] asm("_ZN6CPlane20ANDROM_COL_ANGLE_MULTE");
 WEAK alignas(16) char stub_176[8192] asm("_ZN6CPools11ms_pPedPoolE");
 WEAK alignas(16) char stub_177[8192] asm("_ZN6CPools14ms_pObjectPoolE");
 WEAK long stub_178() asm("_ZN6CStats13IncrementStatEtf");
@@ -423,7 +420,6 @@ WEAK long stub_231() asm("_ZN7CVector15NormaliseAndMagEv");
 WEAK long stub_231() { return 0; }
 WEAK long stub_232() asm("_ZN7CVector9NormaliseEv");
 WEAK long stub_232() { return 0; }
-WEAK alignas(16) char stub_233[8192] asm("_ZN7CWanted33bUseNewsHeliInAdditionToPoliceE");
 WEAK long stub_234() asm("_ZN7CWeapon11AddGunshellEP7CEntityRK7CVectorRK9CVector2Df");
 WEAK long stub_234() { return 0; }
 WEAK long stub_235() asm("_ZN7CWeapon14FireInstantHitEP7CEntityP7CVectorS3_S1_S3_S3_bb");
@@ -530,7 +526,6 @@ WEAK alignas(16) char stub_288[8192] asm("_ZN8CVehicle23m_aSpecialHydraulicDataE
 WEAK alignas(16) char stub_289[8192] asm("_ZN8CVehicle23ms_fRailTrackResistanceE");
 WEAK long stub_290() asm("_ZN8CVehicle24KillPedsGettingInVehicleEv");
 WEAK long stub_290() { return 0; }
-WEAK alignas(16) char stub_291[8192] asm("_ZN8CVehicle25bDisableRemoteDetonationE");
 WEAK long stub_292() asm("_ZN8CVehicle26AddDamagedVehicleParticlesEv");
 WEAK long stub_292() { return 0; }
 WEAK alignas(16) char stub_293[8192] asm("_ZN8CVehicle27WHEELSPIN_INAIR_TARGET_RATEE");
@@ -540,7 +535,6 @@ WEAK long stub_295() asm("_ZN8CVehicle30SpecialEntityPreCollisionStuffEP9CPhysic
 WEAK long stub_295() { return 0; }
 WEAK long stub_296() asm("_ZN8CVehicle31SpecialEntityCalcCollisionStepsERbS0_");
 WEAK long stub_296() { return 0; }
-WEAK alignas(16) char stub_297[8192] asm("_ZN8CVehicle34bDisableRemoteDetonationOnContactE");
 WEAK long stub_298() asm("_ZN8CVehicle4LoadEv");
 WEAK long stub_298() { return 0; }
 WEAK long stub_299() asm("_ZN8CVehicle4SaveEv");
@@ -647,7 +641,6 @@ WEAK long stub_353() asm("_ZNK9CPhysical12GetBoundRectEv");
 WEAK long stub_353() { return 0; }
 WEAK alignas(16) char stub_354[8192] asm("_ZTI8CVehicle");
 WEAK alignas(16) char stub_355[8192] asm("_ZTV16CEventSoundQuiet");
-WEAK alignas(16) char stub_356[8192] asm("_ZTV30CEventVehicleDamageCollision");
 WEAK alignas(16) char stub_357[8192] asm("_ZTVN10__cxxabiv120__si_class_type_infoE");
 WEAK long stub_358() asm("_ZmlRK7CMatrixRK7CVector");
 WEAK long stub_358() { return 0; }

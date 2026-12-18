@@ -84,13 +84,13 @@ uint8 g_theCamera[0x100] asm("TheCamera");
 uint8 g_isPostLoading asm("isPostLoading");
 int32 g_postLoadingTimer asm("PostLoadingTimer");
 char* g_pAudioEventVolumes asm("_ZN14CAEAudioEntity20m_pAudioEventVolumesE");
-float g_sfLogLookup[128] asm("_ZN14CAEAudioUtility13m_sfLogLookupE");
+float g_sfLogLookup[128] asm("_ZN15CAEAudioUtility13m_sfLogLookupE");
 int16 g_dummyEngineSlots[20]
     asm("_ZN21CAEVehicleAudioEntity18s_DummyEngineSlotsE");
 void* g_pVehicleAudioSettingsForRadio
-    asm("_ZN21CAEVehicleAudioEntity32s_pVehicleAudioSettingsForRadioE");
+    asm("_ZN21CAEVehicleAudioEntity31s_pVehicleAudioSettingsForRadioE");
 void* g_pPlayerAttachedForRadio
-    asm("_ZN21CAEVehicleAudioEntity24s_pPlayerAttachedForRadioE");
+    asm("_ZN21CAEVehicleAudioEntity25s_pPlayerAttachedForRadioE");
 void* g_pPlayerDriver asm("_ZN21CAEVehicleAudioEntity15s_pPlayerDriverE");
 uint16 g_nextDummyEngineSlot
     asm("_ZN21CAEVehicleAudioEntity21s_NextDummyEngineSlotE");
@@ -99,9 +99,9 @@ uint8 g_helicoptorsDisabled
 int32 g_scannerNextDialogueTime
     asm("_ZN27CAEPoliceScannerAudioEntity28s_NextNewScannerDialogueTimeE");
 uint8 g_scannerDisabled
-    asm("_ZN27CAEPoliceScannerAudioEntity17s_bScannerDisabledE");
+    asm("_ZN27CAEPoliceScannerAudioEntity18s_bScannerDisabledE");
 uint16 g_scannerPlaybackState
-    asm("_ZN27CAEPoliceScannerAudioEntity21s_nScannerPlaybackStateE");
+    asm("_ZN27CAEPoliceScannerAudioEntity23s_nScannerPlaybackStateE");
 void* g_scannerControlling
     asm("_ZN27CAEPoliceScannerAudioEntity16s_pPSControllingE");
 void* g_scannerCurrentSlots

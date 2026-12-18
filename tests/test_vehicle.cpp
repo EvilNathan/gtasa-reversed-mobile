@@ -342,7 +342,7 @@ extern "C" __attribute__((weak)) void stub_fn_151() asm("_ZN5CFire10ExtinguishEv
 void stub_fn_151() {}
 extern "C" __attribute__((weak)) void stub_fn_152() asm("_ZN5CRope12PickUpObjectEP7CEntity");
 void stub_fn_152() {}
-alignas(16) __attribute__((weak)) char stub_data_153[0x10000] asm("_ZN5CRope22ReleasePickedUpObjectEv");
+alignas(16) __attribute__((weak)) char stub_data_153[0x10000] asm("_ZN5CRope21ReleasePickedUpObjectEv");
 extern "C" __attribute__((weak)) void stub_fn_154() asm("_ZN5CRope6RemoveEv");
 void stub_fn_154() {}
 alignas(16) __attribute__((weak)) char stub_data_155[0x10000] asm("_ZN6CClock18ms_nGameClockHoursE");
@@ -353,7 +353,7 @@ alignas(16) __attribute__((weak)) char stub_data_158[0x10000] asm("_ZN6CPools11m
 alignas(16) __attribute__((weak)) char stub_data_159[0x10000] asm("_ZN6CPools15ms_pVehiclePoolE");
 extern "C" __attribute__((weak)) void stub_fn_160() asm("_ZN6CRadar18ClearBlipForEntityE9eBlipTypei");
 void stub_fn_160() {}
-extern "C" __attribute__((weak)) void stub_fn_161() asm("_ZN6CRopes12RegisterRopeEyi7CVectorbjjP7CEntityj");
+extern "C" __attribute__((weak)) void stub_fn_161() asm("_ZN6CRopes12RegisterRopeEyj7CVectorbhbP9CPhysicali");
 void stub_fn_161() {}
 alignas(16) __attribute__((weak)) char stub_data_162[0x10000] asm("_ZN6CRopes6aRopesE");
 extern "C" __attribute__((weak)) void stub_fn_163() asm("_ZN6CRopes8FindRopeEm");

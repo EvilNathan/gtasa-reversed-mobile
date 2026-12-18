@@ -228,7 +228,7 @@ __attribute__((weak)) void StubReleaseCover(void*) {
 }
 __attribute__((weak)) void* StubFindReserve(void*, float*,
                                             bool flag)
-    asm("_ZN6CCover23FindAndReserveCoverPointEP4CPedR7CVectorb");
+    asm("_ZN6CCover24FindAndReserveCoverPointEP4CPedR7CVectorb");
 __attribute__((weak)) void* StubFindReserve(void*, float*,
                                             bool flag) {
     ++g_findReserveCalls;
@@ -282,7 +282,7 @@ __attribute__((weak)) void* StubGetDuck(const void*, bool) {
     return g_duckPtr;
 }
 __attribute__((weak)) void* StubGetUseGun(const void*)
-    asm("_ZNK16CPedIntelligence12GetTaskUseGunEv");
+    asm("_ZNK16CPedIntelligence13GetTaskUseGunEv");
 __attribute__((weak)) void* StubGetUseGun(const void*) {
     return g_useGunPtr;
 }
@@ -414,7 +414,7 @@ bool StubStandProcess(void*, void*) {
 }
 void StubGoToCtor(void*, int32, const float* pos, float, bool,
                   bool)
-    asm("_ZN21CTaskSimpleGoToPointC1EiRK7CVectorfbb");
+    asm("_ZN20CTaskSimpleGoToPointC1EiRK7CVectorfbb");
 void StubGoToCtor(void*, int32, const float* pos, float, bool,
                   bool) {
     ++g_goToCalls;

@@ -25,9 +25,12 @@ struct RwTexture {
     uint8 pad[0x5C];
     int32 refCount;
 };
-extern "C" {
+void RwTextureDestroy(RwTexture*) asm("_Z16RwTextureDestroyP9RwTexture");
 void RwTextureDestroy(RwTexture*) {}
+void RwRenderStateSet(int32, void*)
+    asm("_Z16RwRenderStateSet13RwRenderStatePv");
 void RwRenderStateSet(int32, void*) {}
+extern "C" {
 void RwIm2DRenderIndexedPrimitive_BUGFIX(int32, void*, int32, uint16*,
                                         int32) {}
 void RwIm2DRenderPrimitive_BUGFIX(int32, void*, int32) {}

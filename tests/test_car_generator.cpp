@@ -171,7 +171,7 @@ WEAK uint8 StubIsBoatModel(int32)
 WEAK uint8 StubIsBoatModel(int32) { return g_isBoat; }
 static int g_plateTextCalls;
 WEAK void StubSetCustomCarPlateText(void*, char*)
-    asm("_ZN21CVehicleModelInfo21SetCustomCarPlateTextEPc");
+    asm("_ZN17CVehicleModelInfo21SetCustomCarPlateTextEPc");
 WEAK void StubSetCustomCarPlateText(void*, char* text) {
     g_plateTextCalls++;
     CHECK(std::strcmp(text, "TESTPL8") == 0);

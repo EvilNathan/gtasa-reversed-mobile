@@ -33,8 +33,8 @@ uint8 stubLoading asm("_ZN14CLoadingScreen9m_bActiveE");
 float stubTerritory asm("_ZN9CGangWars30TerritoryUnderControlPercentageE");
 int32 stubGangRatings[3] asm("_ZN9CGangWars11GangRatingsE");
 int32 stubGangStrength[3] asm("_ZN9CGangWars18GangRatingStrengthE");
-int32 stubNumTagged asm("_ZN11CTagManager13ms_numTaggedE");
-int32 stubNumTags asm("_ZN11CTagManager11ms_numTagsE");
+int32 stubNumTagged asm("_ZN11CTagManager12ms_numTaggedE");
+int32 stubNumTags asm("_ZN11CTagManager10ms_numTagsE");
 int32 stubStuntJumps asm("_ZN17CStuntJumpManager11m_iNumJumpsE");
 void* stubModelPtrs[4] asm("_ZN10CModelInfo16ms_modelInfoPtrsE");
 char gString[256] asm("gString");
@@ -132,7 +132,7 @@ void stubAscii(const char* in, GxtChar* out) {
         out[i] = static_cast<uint8>(in[i]);
     out[i] = 0;
 }
-void stubGxtCpy(GxtChar* dst, const GxtChar* src) asm("_Z12GxtCharStrcpyPtPKt");
+void stubGxtCpy(GxtChar* dst, const GxtChar* src) asm("_Z13GxtCharStrcpyPtPKt");
 void stubGxtCpy(GxtChar* dst, const GxtChar* src) {
     size_t i = 0;
     for (; src[i]; i++)
@@ -140,15 +140,15 @@ void stubGxtCpy(GxtChar* dst, const GxtChar* src) {
     dst[i] = 0;
 }
 static char asciiBuffer[256];
-char* stubToAscii(GxtChar* in, uint16) asm("_Z14GxtCharToAsciiPtt");
-char* stubToAscii(GxtChar* in, uint16) {
+char* stubToAscii(GxtChar* in, uint8) asm("_Z14GxtCharToAsciiPth");
+char* stubToAscii(GxtChar* in, uint8) {
     size_t i = 0;
     for (; in[i]; i++)
         asciiBuffer[i] = static_cast<char>(in[i]);
     asciiBuffer[i] = 0;
     return asciiBuffer;
 }
-void stubFilter(GxtChar*) asm("_ZN5CFont26FilterOutTokensFromStringEPt");
+void stubFilter(GxtChar*) asm("_ZN5CFont25FilterOutTokensFromStringEPt");
 void stubFilter(GxtChar*) {}
 int32 stubSkillIndex(int32) asm("_ZN11CWeaponInfo17GetSkillStatIndexE11eWeaponType");
 int32 stubSkillIndex(int32) { return skillStatIndex; }

@@ -340,7 +340,7 @@ void* CPedIntelligence_GetTaskJetPack(const void* intel)
     asm("_ZNK16CPedIntelligence14GetTaskJetPackEv");
 void CPedModelInfo_AnimatePedColModelSkinnedWorld(void* modelInfo,
                                                   void* clump)
-    asm("_ZN13CPedModelInfo31AnimatePedColModelSkinnedWorldEP8RpClump");
+    asm("_ZN13CPedModelInfo30AnimatePedColModelSkinnedWorldEP7RpClump");
 void* CEntity_GetColModel(void* entity) asm("_ZN7CEntity11GetColModelEv");
 void CPlaceable_AllocateMatrix(void* placeable)
     asm("_ZN10CPlaceable14AllocateMatrixEv");

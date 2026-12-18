@@ -33,34 +33,42 @@ extern int32 CGame_currArea asm("_ZN5CGame8currAreaE");
 // CFileMgr / CFileLoader / CTxdStore
 void* CFileMgr_OpenFile(const char* name, const char* mode)
     asm("_ZN8CFileMgr8OpenFileEPKcS1_");
-void CFileMgr_CloseFile(void* file) asm("_ZN8CFileMgr9CloseFileEPv");
-char* CFileLoader_LoadLine(void* file) asm("_ZN11CFileLoader8LoadLineEPv");
+int32 CFileMgr_CloseFile(unsigned long long file)
+    asm("_ZN8CFileMgr9CloseFileEy");
+char* CFileLoader_LoadLine(unsigned long long file)
+    asm("_ZN11CFileLoader8LoadLineEy");
 void CTxdStore_PushCurrentTxd() asm("_ZN9CTxdStore14PushCurrentTxdEv");
 void CTxdStore_PopCurrentTxd() asm("_ZN9CTxdStore13PopCurrentTxdEv");
 int32 CTxdStore_FindTxdSlot(const char* name) asm("_ZN9CTxdStore11FindTxdSlotEPKc");
-void CTxdStore_SetCurrentTxd(int32 slot, void* txd)
-    asm("_ZN9CTxdStore13SetCurrentTxdEiP14RwTexDictionary");
-// RenderWare / emu layer (C symbols)
-void* RwTextureRead(const char* name, const char* mask) asm("RwTextureRead");
-void RwTextureDestroy(void* texture) asm("RwTextureDestroy");
-void RwRenderStateSet(int32 state, void* value) asm("RwRenderStateSet");
+void CTxdStore_SetCurrentTxd(int32 slot, const char* dbname)
+    asm("_ZN9CTxdStore13SetCurrentTxdEiPKc");
+// RenderWare / emu layer (C++ mangled in the target, not C symbols)
+void* RwTextureRead(const char* name, const char* mask)
+    asm("_Z13RwTextureReadPKcS0_");
+void RwTextureDestroy(void* texture) asm("_Z16RwTextureDestroyP9RwTexture");
+void RwRenderStateSet(int32 state, void* value)
+    asm("_Z16RwRenderStateSet13RwRenderStatePv");
 void* RwIm3DTransform(void* vertices, uint32 numVertices, void* matrix,
-                      uint32 flags) asm("RwIm3DTransform");
+                      uint32 flags)
+    asm("_Z15RwIm3DTransformP18RxObjSpace3DVertexjP11RwMatrixTagj");
 void RwIm3DRenderIndexedPrimitive(int32 primType, uint16* indices,
                                   int32 numIndices)
-    asm("RwIm3DRenderIndexedPrimitive");
-void RwIm3DRenderPrimitive(int32 primType) asm("RwIm3DRenderPrimitive");
-void RwIm3DEnd() asm("RwIm3DEnd");
+    asm("_Z28RwIm3DRenderIndexedPrimitive15RwPrimitiveTypePti");
+void RwIm3DRenderPrimitive(int32 primType)
+    asm("_Z21RwIm3DRenderPrimitive15RwPrimitiveType");
+void RwIm3DEnd() asm("_Z9RwIm3DEndv");
 void RwV3dTransformPoints(CVector* out, const CVector* in, int32 count,
-                          const void* matrix) asm("RwV3dTransformPoints");
+                          const void* matrix)
+    asm("_Z20RwV3dTransformPointsP5RwV3dPKS_iPK11RwMatrixTag");
 void LittleTest() asm("_Z10LittleTestv");
 void DefinedState() asm("_Z12DefinedStatev");
 void emu_SetWater(uint8 on) asm("_Z12emu_SetWaterh");
 void emu_SetWaterTime(float time) asm("_Z16emu_SetWaterTimef");
 // CWorldScan / CWorld
-void CWorldScan_ScanWorld(const CVector2D* points, int32 count,
+// Ledger type is RwV2d* (non-const); CVector2D has the same layout.
+void CWorldScan_ScanWorld(CVector2D* points, int32 count,
                           void (*callback)(int32, int32))
-    asm("_ZN10CWorldScan9ScanWorldEPK9CVector2DiPFviiE");
+    asm("_ZN10CWorldScan9ScanWorldEP5RwV2diPFviiE");
 // CColPoint layout is only touched at +0x8 (z) and +0x23/+0x24
 // (surface/piece bytes) here; the buffer is opaque.
 bool CWorld_ProcessVerticalLine(const CVector& pos, float range,
@@ -73,13 +81,13 @@ void CWorld_Add(void* entity) asm("_ZN6CWorld3AddEP7CEntity");
 // CWeather / CTimeCycle / CPostEffects globals
 extern float CWeather_Wavyness asm("_ZN8CWeather8WavynessE");
 extern float CWeather_SunGlare asm("_ZN8CWeather8SunGlareE");
-extern float CWeather_UnderWaterness asm("_ZN8CWeather13UnderWaternessE");
+extern float CWeather_UnderWaterness asm("_ZN8CWeather14UnderWaternessE");
 extern float CWeather_WaterFogFXControl asm("_ZN8CWeather17WaterFogFXControlE");
 extern float CWeather_WindClipped asm("_ZN8CWeather11WindClippedE");
 extern char CTimeCycle_m_CurrentColours[]
     asm("_ZN10CTimeCycle16m_CurrentColoursE");
 extern float CPostEffects_m_fWaterFXStartUnderWaterness
-    asm("_ZN12CPostEffects28m_fWaterFXStartUnderWaternessE");
+    asm("_ZN12CPostEffects29m_fWaterFXStartUnderWaternessE");
 void CPostEffects_ImmediateModeRenderStatesStore()
     asm("_ZN12CPostEffects30ImmediateModeRenderStatesStoreEv");
 void CPostEffects_ImmediateModeRenderStatesSet()
@@ -94,7 +102,7 @@ extern char RsGlobal[] asm("RsGlobal");
 // TheCamera: matrix ptr +0x18 (null -> pos at +0x8, else matrix pos
 // +0x30), m_pRwCamera +0x930, DistanceToWater +0xE8 and the nearest
 // water height +0xEC (name INFERENSI).
-extern char TheCamera[] asm("_ZN7CCamera9TheCameraE");
+extern char TheCamera[] asm("TheCamera");
 bool CCamera_IsSphereVisible(const void* camera, const CVector& centre,
                              float radius)
     asm("_ZN7CCamera15IsSphereVisibleERK7CVectorf");
@@ -114,7 +122,7 @@ void* FindPlayerPed(int32 player) asm("_Z13FindPlayerPedi");
 CVector FindPlayerCoors(int32 player) asm("_Z15FindPlayerCoorsi");
 void CBoat_FillBoatList() asm("_ZN5CBoat12FillBoatListEv");
 extern void* CBoat_apFrameWakeGeneratingBoats[]
-    asm("_ZN5CBoat27apFrameWakeGeneratingBoatsE");
+    asm("_ZN5CBoat26apFrameWakeGeneratingBoatsE");
 extern float CBoat_WAKE_LIFETIME asm("_ZN5CBoat13WAKE_LIFETIMEE");
 void* CEntity_GetColModel(const void* entity) asm("_ZN7CEntity11GetColModelEv");
 extern uint16 CObject_nNoTempObjects asm("_ZN7CObject14nNoTempObjectsE");
@@ -402,7 +410,8 @@ void CWaterLevel::WaterLevelInitialise() {
     m_nNumOfWaterVertices = 0;
 
     char* line;
-    while ((line = CFileLoader_LoadLine(file)) != nullptr) {
+    while ((line = CFileLoader_LoadLine(
+                reinterpret_cast<unsigned long long>(file))) != nullptr) {
         if (line[0] == '\0' || line[0] == '*' || line[0] == ';' ||
             line[0] == 'p')
             continue;
@@ -476,7 +485,7 @@ void CWaterLevel::WaterLevelInitialise() {
                 static_cast<uint32>(flags));
         }
     }
-    CFileMgr_CloseFile(file);
+    CFileMgr_CloseFile(reinterpret_cast<unsigned long long>(file));
     FillQuadsAndTrianglesList();
 
     CTxdStore_PushCurrentTxd();

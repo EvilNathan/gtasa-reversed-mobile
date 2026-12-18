@@ -274,9 +274,9 @@ uint32 StubGetAtomicId(RpAtomic* atomic)
 uint32 StubGetAtomicId(RpAtomic* atomic) {
     return g_atomicIds[atomic];
 }
-void StubClearClumpFlag(RpClump*, uint32)
-    asm("_ZN18CVisibilityPlugins27ClearClumpForAllAtomicsFlagEP7RpClumpj");
-void StubClearClumpFlag(RpClump*, uint32) {}
+void StubClearClumpFlag(RpClump*, int32)
+    asm("_ZN18CVisibilityPlugins27ClearClumpForAllAtomicsFlagEP7RpClumpi");
+void StubClearClumpFlag(RpClump*, int32) {}
 // Corrected callback labels are declaration-only: they bind
 // the real VisibilityPlugins definitions in gtarev, so the
 // recorded callback compares equal to the definition address.
@@ -388,7 +388,7 @@ void StubInitScratchPad() asm("_ZN10CMemoryMgr14InitScratchPadEv");
 void StubInitScratchPad() {}
 uint16 StubOldWeather asm("_ZN8CWeather14OldWeatherTypeE") = 0;
 uint16 StubNewWeather asm("_ZN8CWeather14NewWeatherTypeE") = 0;
-uint8 StubCheats[111] asm("_ZN6CCheat14m_aCheatsActiveE") = {};
+uint8 StubCheats[111] asm("_ZN6CCheat15m_aCheatsActiveE") = {};
 CBaseModelInfo* StubModelPtrs[700]
     asm("_ZN10CModelInfo16ms_modelInfoPtrsE") = {};
 static std::map<std::string, CBaseModelInfo*> g_modelsByName;
