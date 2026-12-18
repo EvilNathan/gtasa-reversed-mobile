@@ -1,7 +1,7 @@
 #include "RwTexDbTemplate.h"
 
 // Bodies from the arm64 disassembly (see the header for the
-// DWARF lines, quirks and the staticOffsets deviation).
+// DWARF lines, quirks and the staticOffsets fold).
 // Reversed, NOT verified on device.
 
 // 0x263144 (52 B, weak D2 only; batexdb.h:101, emitted in
@@ -13,8 +13,10 @@
 template TDBArray<RQCompiledShader>::~TDBArray();
 
 // batexdb_runtime.cpp:811. Never assigned in the original
-// (folded to null there); extern here, see the header.
-TDBArray<uint32>* staticOffsets = nullptr;
+// and folded to null there (no symbol in the target);
+// file-static const null here so this body folds identically
+// (batch5 fix, see the header).
+static TDBArray<uint32>* const staticOffsets = nullptr;
 
 // 0x286338 (40 B, batexdb_runtime.cpp:812-813). Unsigned
 // comparison, never returns 0 (equal -> 1): quirk kept.

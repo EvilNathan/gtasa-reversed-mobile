@@ -81,9 +81,13 @@ uint32 MaxS(uint32 a, int32 b) {
 RQTexture* RQTexture::selected[4];
 
 // 0x26B2C0. Empty. The original deleting destructor (D0,
-// 0x26B2C4) is a bare brk #1 trap; the compiler-generated D0
-// here calls operator delete instead (deviation, noted: the
-// class is abstract, so D0 is unreachable in practice).
+// 0x26B2C4) is a bare brk #1 trap. Batch5 correction
+// (TERAMATI, NDK clang -O2 TU compile): because the class
+// is abstract (UploadMip/Select pure), the compiler-
+// generated D0 here is likewise a bare brk #1, not an
+// operator-delete tail as an earlier comment claimed; the
+// trap equivalence is A/B-tested on device
+// (test_batch5_renderware.cpp).
 RQTexture::~RQTexture() {}
 
 // 0x265438. Allocates an ES2Texture and enqueues command 19;

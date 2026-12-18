@@ -58,18 +58,18 @@
 //   returns 0, equal values return 1, so it is not a valid
 //   qsort comparator for equal keys (quirk kept).
 //
-// Deviation (documented, for testability): staticOffsets is
-// declared extern here instead of file-static, so the
-// comparator logic can be exercised and a future caller can
-// assign it; the asm label keeps the original linkage name.
-// It is still defined null and never assigned by this TU,
-// matching the original's state. Parameter names are
-// INFERENSI (DWARF has no parameter DIEs for textureCompare).
-
-// batexdb_runtime.cpp:811; defined (null) in
-// RwTexDbTemplate.cpp.
-extern TDBArray<uint32>* staticOffsets
-    asm("_ZL13staticOffsets");
+// Fix batch5 (TERAMATI disasm ab39a4ce): the earlier extern
+// deviation (assignable staticOffsets for host testability)
+// made the reversed body diverge from the shipped original,
+// which has no staticOffsets symbol and folds it to null.
+// staticOffsets is now file-static const null in
+// RwTexDbTemplate.cpp, so the reversed body folds the same
+// way and faults loading dataPtr from 0x8 exactly as shipped;
+// the comparator return values are dead code in both. The
+// fault equivalence is A/B-tested on device
+// (test_batch5_renderware.cpp); host tests no longer exercise
+// the comparator logic. Parameter names are INFERENSI (DWARF
+// has no parameter DIEs for textureCompare).
 
 // 0x286338, batexdb_runtime.cpp:812-813. See header notes:
 // unsigned >= ? 1 : -1, never 0, indices unchecked.

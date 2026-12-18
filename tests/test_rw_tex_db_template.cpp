@@ -1,12 +1,14 @@
 // Host tests for RwTexDbTemplate (reversed, not
 // device-verified): TDBArray<RQCompiledShader>::~TDBArray
-// and textureCompare. No external symbols to stub: the TU
-// only needs libc free/malloc/qsort for real. No
-// libc/libm/std::/new/delete/vtable/typeinfo stubs. The
-// shipped textureCompare would fault on the folded-null
-// staticOffsets; that path is documented in the header and
-// deliberately not exercised — the tests assign
-// staticOffsets (the documented extern deviation) instead.
+// layout/dtor only. No external symbols to stub: the TU
+// only needs libc free/malloc for real. No
+// libc/libm/std::/new/delete/vtable/typeinfo stubs.
+// textureCompare faults on the folded-null staticOffsets
+// exactly as shipped (batch5 fix: file-static const null,
+// no assignable extern deviation); that fault path is
+// A/B-tested on device (test_batch5_renderware.cpp), not
+// exercised on host, and the comparator return logic is
+// dead code in both bodies.
 
 #undef NDEBUG
 #include "../source/game/Renderer/RwTexDbTemplate.h"
@@ -32,41 +34,6 @@ int main() {
     CHECK(offsetof(TDBArray<RQCompiledShader>, numEntries) == 0x4);
     CHECK(offsetof(TDBArray<RQCompiledShader>, dataPtr) == 0x8);
     CHECK(sizeof(RQCompiledShader) == 0x8);
-
-    // ---- textureCompare -------------------------------------
-    // Original state: never assigned.
-    CHECK(staticOffsets == nullptr);
-
-    TDBArray<uint32> offsets;
-    uint32 values[] = {10, 20, 20, 0xFFFFFFFFu, 0};
-    offsets.numAlloced = offsets.numEntries = 5;
-    offsets.dataPtr = values;
-    staticOffsets = &offsets;
-
-    uint32 i0 = 0, i1 = 1, i2 = 2, i3 = 3, i4 = 4;
-    CHECK(textureCompare(&i0, &i1) == -1); // 10 < 20
-    CHECK(textureCompare(&i1, &i0) == 1);  // 20 >= 10
-    // Never 0: equal values (and even the same index) -> 1.
-    CHECK(textureCompare(&i1, &i2) == 1);
-    CHECK(textureCompare(&i2, &i1) == 1);
-    CHECK(textureCompare(&i0, &i0) == 1);
-    // Unsigned comparison: 0xFFFFFFFF is the largest, not -1.
-    CHECK(textureCompare(&i3, &i0) == 1);
-    CHECK(textureCompare(&i0, &i3) == -1);
-    CHECK(textureCompare(&i3, &i4) == 1);
-    CHECK(textureCompare(&i4, &i3) == -1);
-    CHECK(textureCompare(&i4, &i0) == -1);
-
-    // As a qsort comparator over distinct values it orders
-    // indices ascending by offset value.
-    uint32 order[] = {1, 4, 0, 3};
-    std::qsort(order, 4, sizeof(uint32), textureCompare);
-    CHECK(order[0] == 4 && order[1] == 0 && order[2] == 1 &&
-          order[3] == 3);
-
-    staticOffsets = nullptr;
-    offsets.dataPtr = nullptr; // stack storage, do not free
-    offsets.numAlloced = offsets.numEntries = 0;
 
     // ---- ~TDBArray<RQCompiledShader> ------------------------
     // The dtor body is exactly Dealloc() (canonical header +
