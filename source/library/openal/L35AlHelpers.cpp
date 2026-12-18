@@ -678,14 +678,17 @@ void InitializeCriticalSection(CRITICAL_SECTION* cs) {
 void EnterCriticalSection(CRITICAL_SECTION* cs) {
     int ret = pthread_mutex_lock(cs);
     assert(ret == 0);
+    (void)ret; // assert mati di NDEBUG
 }
 void LeaveCriticalSection(CRITICAL_SECTION* cs) {
     int ret = pthread_mutex_unlock(cs);
     assert(ret == 0);
+    (void)ret; // assert mati di NDEBUG
 }
 void DeleteCriticalSection(CRITICAL_SECTION* cs) {
     int ret = pthread_mutex_destroy(cs);
     assert(ret == 0);
+    (void)ret; // assert mati di NDEBUG
 }
 
 // --- helpers.c: waktu/tidur/prioritas/CPU ---

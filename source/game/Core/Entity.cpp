@@ -135,10 +135,15 @@ public:
 };
 class Fx_c {
 public:
+    // Padded to the canonical size (Fx/Fx.h VALIDATE_SIZE
+    // 0xA8, TERAMATI); extern-only here, defined in
+    // Fx.cpp (batch18 stub consistency).
+    char m_pad0[0xA8];
     void CreateEntityFx(CEntity* entity, char* particleAttr,
                         RwV3d* pos, RwMatrixTag* matrix); // 0x436B4C
     void DestroyEntityFx(CEntity* entity);                // 0x436BD0
 };
+VALIDATE_SIZE(Fx_c, 0xA8);
 extern Fx_c g_fx; // 0xA062A8
 class CScriptsForBrains {
 public:

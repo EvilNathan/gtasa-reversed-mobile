@@ -104,6 +104,10 @@ extern uint8 ext_PlayerInFocus asm("_ZN6CWorld13PlayerInFocusE");  // 0xBDCAE8
 
 class CCamera {
 public:
+    // Padded to the canonical size (Core/Camera.h VALIDATE_SIZE
+    // 0xDB0, TERAMATI); extern-only here, defined in
+    // Camera.cpp (batch18 stub consistency).
+    char m_pad0[0xDB0];
     void SetFadeColour(uint8 r, uint8 g, uint8 b);
     void Fade(float duration, int16 direction);
     void SetMotionBlur(int32 a, int32 b, int32 c, int32 d, int32 e);
@@ -111,6 +115,7 @@ public:
     void RestoreWithJumpCut();
     CVector GetGameCamPosition();
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 extern char ext_TheCamera[] asm("TheCamera");  // 0xBBA8D0
 class CPad {
 public:

@@ -1850,6 +1850,7 @@ void CBike::PreRender() {
         float speed = Magnitude(m_vecMoveSpeed);
         for (int32 wheel = 0; wheel < 2; ++wheel) {
             int32 a = wheel * 2;
+            (void)a; // dummy nol-codegen
             int32 index;
             if (wheel == 0) {
                 index = (m_aRatioHistory[0] >= 1.0f &&

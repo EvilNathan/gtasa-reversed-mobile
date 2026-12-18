@@ -271,8 +271,13 @@ public:
 extern CPathFind ThePaths;  // 0x9869C0
 class CCamera {
 public:
+    // Padded to the canonical size (Core/Camera.h VALIDATE_SIZE
+    // 0xDB0, TERAMATI); extern-only here, defined in
+    // Camera.cpp (batch18 stub consistency).
+    char m_pad0[0xDB0];
     bool IsSphereVisible(const CVector& centre, float radius);
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 extern CCamera TheCamera;  // 0xBBA8D0
 class CMatrix {
 public:

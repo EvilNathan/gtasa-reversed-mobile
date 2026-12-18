@@ -1518,6 +1518,7 @@ bool CPed::PositionPedOutOfCollision(int32 door, CVehicle* vehicle,
     float colMaxX = fieldAt<float>(colModel, 0xC);
     float colMaxY = fieldAt<float>(colModel, 0x10);
     float colMaxZ = fieldAt<float>(colModel, 0x14);
+    (void)colMaxX; // dibaca asli, tak dipakai (dummy nol-codegen)
     float sideA = colMinX - 0.35499998927116394f +
                   std::fmax(colMaxZ, -colMinZ) * std::fabs(vehMat.zx);
     float sideB = colMaxY + 0.35499998927116394f;

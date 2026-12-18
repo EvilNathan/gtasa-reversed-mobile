@@ -830,14 +830,18 @@ extern "C" void EchoProcess(L38EffectState *state, unsigned samples,
 // ------------------------------------------------------------- modulator
 extern "C" L38EffectState *ModulatorCreate() {
     // TERAMATI 0x2edfa8: malloc(0x58), index=0, step=1, lp=0.
-    auto *s = static_cast<L38EffectState *>(malloc(0x58));
+    // Exact-size L38ModulatorState (0x58); allocation unchanged, cast
+    // to the generic state type only at the return boundary.
+    auto *s = static_cast<L38ModulatorState *>(malloc(0x58));
     if (!s) return nullptr;
     s->destroy = ModulatorDestroy; s->deviceUpdate = ModulatorDeviceUpdate;
     s->update = ModulatorUpdate; s->process = ModulatorProcess;
-    s->mod.index = 0; s->mod.step = 1; s->mod.lp = 0;
-    return s;
+    s->index = 0; s->step = 1; s->lp = 0;
+    return reinterpret_cast<L38EffectState *>(s);
 }
-extern "C" void ModulatorDestroy(L38EffectState *state) { free(state); }
+extern "C" void ModulatorDestroy(L38EffectState *state) {
+    free(reinterpret_cast<L38ModulatorState *>(state));
+}
 extern "C" int ModulatorDeviceUpdate(L38EffectState *, L38Device *) {
     return 1; // TERAMATI 0x3037f4
 }
@@ -845,39 +849,41 @@ extern "C" void ModulatorUpdate(L38EffectState *state, L38Device *device,
                                 const L38EffectProps *props) {
     // TERAMATI 0x3037fc: waveform >2 keeps old value (quirk);
     // step = int(rate*65536/freq)+1; highpass coeff from cos.
+    auto *s = reinterpret_cast<L38ModulatorState *>(state);
     if ((unsigned)props->modWaveform <= 2)
-        state->mod.waveform = props->modWaveform;
+        s->waveform = props->modWaveform;
     float freq = (float)device->frequency;
-    state->mod.step = (unsigned)(int)(props->modRate * 65536.0f / freq) + 1;
+    s->step = (unsigned)(int)(props->modRate * 65536.0f / freq) + 1;
     float c = 2.0f - cosf(props->modHighpass * kTwoPi / freq);
-    state->mod.lpCoeff = c - sqrtf(c * c - 1.0f);
-    memset(state->mod.gains, 0, sizeof(state->mod.gains));
+    s->lpCoeff = c - sqrtf(c * c - 1.0f);
+    memset(s->gains, 0, sizeof(s->gains));
     if (device->numChan != 0) {
         float g = props->gain / sqrtf((float)device->numChan);
         for (int i = 0; i < device->numChan; ++i)
-            state->mod.gains[device->chanMap[i]] = g;
+            s->gains[device->chanMap[i]] = g;
     }
 }
 extern "C" void ModulatorProcess(L38EffectState *state, unsigned samples,
                                  const float *in, float *out) {
     // TERAMATI 0x3038f8: waveform 0 sine, 1 triangle(saw 1-idx*2/65536),
     // 2 square; other values: no output, index untouched.
-    if (state->mod.waveform < 0 || state->mod.waveform > 2) return;
+    auto *s = reinterpret_cast<L38ModulatorState *>(state);
+    if (s->waveform < 0 || s->waveform > 2) return;
     for (unsigned i = 0; i < samples; ++i) {
-        state->mod.index = (state->mod.index + state->mod.step) & 0xffff;
+        s->index = (s->index + s->step) & 0xffff;
         float mod;
-        if (state->mod.waveform == 0)
-            mod = in[i] * sinf((float)state->mod.index *
+        if (s->waveform == 0)
+            mod = in[i] * sinf((float)s->index *
                                9.58738019107841e-05f); // 2pi/65536
-        else if (state->mod.waveform == 1)
-            mod = -in[i] * (1.0f - (float)state->mod.index *
+        else if (s->waveform == 1)
+            mod = -in[i] * (1.0f - (float)s->index *
                                       3.0517578125e-05f); // 2/65536
         else
-            mod = (state->mod.index & 0x8000) ? in[i] : -in[i]; // fnmsub sign
-        state->mod.lp = state->mod.lpCoeff * (state->mod.lp - mod) + mod;
-        float sample = mod - state->mod.lp;
+            mod = (s->index & 0x8000) ? in[i] : -in[i]; // fnmsub sign
+        s->lp = s->lpCoeff * (s->lp - mod) + mod;
+        float sample = mod - s->lp;
         for (int ch = 0; ch < kMaxChannels; ++ch)
-            out[ch * kMixChunk + i] += state->mod.gains[ch] * sample;
+            out[ch * kMixChunk + i] += s->gains[ch] * sample;
     }
 }
 

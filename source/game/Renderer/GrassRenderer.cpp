@@ -26,8 +26,13 @@ RpMaterial* RpMaterialSetTexture(RpMaterial* material,
 // FxQuality_e enum there; int32 here, return type is not mangled).
 class Fx_c {
 public:
+    // Padded to the canonical size (Fx/Fx.h VALIDATE_SIZE
+    // 0xA8, TERAMATI); extern-only here, defined in
+    // Fx.cpp (batch18 stub consistency).
+    char m_pad0[0xA8];
     int32 GetFxQuality(); // 0x436160
 };
+VALIDATE_SIZE(Fx_c, 0xA8);
 extern Fx_c g_fx; // 0xA062A8
 
 // Layouts touched here (TERAMATI offsets; RpAtomic/RwFrame sizes

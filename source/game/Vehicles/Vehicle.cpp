@@ -709,8 +709,13 @@ public:
 };
 class Fx_c {
 public:
+    // Padded to the canonical size (Fx/Fx.h VALIDATE_SIZE
+    // 0xA8, TERAMATI); extern-only here, defined in
+    // Fx.cpp (batch18 stub consistency).
+    char m_pad0[0xA8];
     int32 GetFxQuality();
 };
+VALIDATE_SIZE(Fx_c, 0xA8);
 extern Fx_c g_fx;
 void CarFXRemapDirt(CVehicleModelInfo* modelInfo, uint32 dirt)
     asm("_ZN14CCarFXRenderer9RemapDirtEP17CVehicleModelInfoj");

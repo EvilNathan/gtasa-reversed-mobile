@@ -211,11 +211,16 @@ public:
 };
 class CCamera {
 public:
+    // Padded to the canonical size (Core/Camera.h VALIDATE_SIZE
+    // 0xDB0, TERAMATI); extern-only here, defined in
+    // Camera.cpp (batch18 stub consistency).
+    char m_pad0[0xDB0];
     void SetZoomValueFollowPedScript(int16 zoom);
     void SetZoomValueCamStringScript(int16 zoom);
     void SetCameraDirectlyBehindForFollowPed_CamOnAString();
     void SetCameraDirectlyInFrontForFollowPed_CamOnAString();
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 class CCarCtrl {
 public:
     static void SwitchVehicleToRealPhysics(CVehicle* vehicle);

@@ -315,8 +315,13 @@ public:
 
 class Fx_c {
 public:
+    // Padded to the canonical size (Fx/Fx.h VALIDATE_SIZE
+    // 0xA8, TERAMATI); extern-only here, defined in
+    // Fx.cpp (batch18 stub consistency).
+    char m_pad0[0xA8];
     void Render(RwCamera* camera, uint8 flush);
 };
+VALIDATE_SIZE(Fx_c, 0xA8);
 extern Fx_c g_fx asm("g_fx");
 
 class BreakManager_c {

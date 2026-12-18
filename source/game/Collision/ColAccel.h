@@ -223,7 +223,12 @@ class CCamera {
 public:
     char m_pad0[0xF4];
     float LODDistMultiplier;  // 0xF4
+    // Padded to the canonical size (Core/Camera.h VALIDATE_SIZE
+    // 0xDB0, TERAMATI); extern-only in source/, defined in
+    // Camera.cpp (batch18 stub consistency).
+    char m_padF8[0xDB0 - 0xF8];
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 
 VALIDATE_OFFSET(CCamera, LODDistMultiplier, 0xF4);
 

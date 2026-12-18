@@ -76,8 +76,13 @@ public:
 };
 class CCamera {
 public:
+    // Padded to the canonical size (Core/Camera.h VALIDATE_SIZE
+    // 0xDB0, TERAMATI); extern-only here, defined in
+    // Camera.cpp (batch18 stub consistency).
+    char m_pad0[0xDB0];
     int32 GetLookDirection();
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 class CMatrix;
 class CModelInfo {
 public:

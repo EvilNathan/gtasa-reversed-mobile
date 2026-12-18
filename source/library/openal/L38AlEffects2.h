@@ -78,6 +78,44 @@ struct L38EffectState {
 };
 static_assert(sizeof(L38EffectState) == 0x90, "echo state size TERAMATI");
 
+// Modulator state exactly as allocated: ModulatorCreate mallocs 0x58
+// (TERAMATI 0x2edfa8), not the 0x90 echo-sized L38EffectState above.
+// Accessing the allocation through L38EffectState made GCC emit
+// -Warray-bounds (object partly outside 'unsigned char [88]') and left
+// room to write echo.* fields past the end of the heap block. The
+// common 0x20 function-pointer prefix and every modulator field keep
+// their observed offsets; the extern "C" Modulator* signatures still
+// take/return the generic L38EffectState* (the type callers store),
+// and the cast to this exact-size type happens at the boundary of
+// ModulatorCreate/Destroy/Update/Process. The union `mod` member
+// above is retained only as the generic/test view of the same bytes;
+// new code must use this type. Allocation size is unchanged.
+struct L38ModulatorState {
+    EffectDestroyFn destroy = nullptr;          // +0x00
+    EffectDeviceUpdateFn deviceUpdate = nullptr;// +0x08
+    EffectUpdateFn update = nullptr;            // +0x10
+    EffectProcessFn process = nullptr;          // +0x18
+    int waveform;                               // +0x20
+    unsigned index;                             // +0x24
+    unsigned step;                              // +0x28
+    float gains[kMaxChannels];                  // +0x2c..0x50
+    float lpCoeff;                              // +0x50
+    float lp;                                   // +0x54..0x58
+};
+static_assert(sizeof(L38ModulatorState) == 0x58,
+              "modulator state size TERAMATI (malloc 0x58)");
+static_assert(alignof(L38ModulatorState) == alignof(L38EffectState), "");
+static_assert(offsetof(L38ModulatorState, destroy) == 0x00, "");
+static_assert(offsetof(L38ModulatorState, deviceUpdate) == 0x08, "");
+static_assert(offsetof(L38ModulatorState, update) == 0x10, "");
+static_assert(offsetof(L38ModulatorState, process) == 0x18, "");
+static_assert(offsetof(L38ModulatorState, waveform) == 0x20, "");
+static_assert(offsetof(L38ModulatorState, index) == 0x24, "");
+static_assert(offsetof(L38ModulatorState, step) == 0x28, "");
+static_assert(offsetof(L38ModulatorState, gains) == 0x2c, "");
+static_assert(offsetof(L38ModulatorState, lpCoeff) == 0x50, "");
+static_assert(offsetof(L38ModulatorState, lp) == 0x54, "");
+
 struct L38AuxEffect {
     L38EffectState *state = nullptr;
     float *input = nullptr; // send buffer (2048 floats)

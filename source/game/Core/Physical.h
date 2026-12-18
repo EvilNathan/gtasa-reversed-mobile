@@ -173,11 +173,16 @@ extern CAudioEngine AudioEngine; // 0xBB65F8
 
 class Fx_c {
 public:
+    // Padded to the canonical size (Fx/Fx.h VALIDATE_SIZE
+    // 0xA8, TERAMATI); extern-only here, defined in
+    // Fx.cpp (batch18 stub consistency).
+    char m_pad0[0xA8];
     void AddSparks(CVector& position, CVector& direction,
                    float power, int32 count, CVector velocity,
                    uint8 a, float b, float c);      // 0x434614
     void TriggerWaterHydrant(CVector& position);    // 0x436504
 };
+VALIDATE_SIZE(Fx_c, 0xA8);
 extern Fx_c g_fx; // 0xA062A8
 
 class CCarCtrl {

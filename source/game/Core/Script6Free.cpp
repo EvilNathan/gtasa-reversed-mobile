@@ -167,10 +167,15 @@ public:
 };
 class CCamera {
 public:
+    // Padded to the canonical size (Core/Camera.h VALIDATE_SIZE
+    // 0xDB0, TERAMATI); extern-only here, defined in
+    // Camera.cpp (batch18 stub consistency).
+    char m_pad0[0xDB0];
     void SetNearClipScript(float clip);
     void SetParametersForScriptInterpolation(float a, float b,
                                              uint32 time);
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 class CStats {
 public:
     static void SetStatValue(uint16 stat, float value);

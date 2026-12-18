@@ -346,10 +346,15 @@ public:
 };
 class CCamera {
 public:
+    // Padded to the canonical size (Core/Camera.h VALIDATE_SIZE
+    // 0xDB0, TERAMATI); extern-only here, defined in
+    // Camera.cpp (batch18 stub consistency).
+    char m_pad0[0xDB0];
     void TakeControlAttachToEntity(CEntity*, CEntity*, CVector&,
                                    CVector&, float, int16, int32);
     void StartCooperativeCamMode();
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 class IKChainManager_c {
 public:
     void LookAt(char*, CPed*, CEntity*, int32, int32, RwV3d*,
@@ -372,8 +377,13 @@ public:
 };
 class Fx_c {
 public:
+    // Padded to the canonical size (Fx/Fx.h VALIDATE_SIZE
+    // 0xA8, TERAMATI); extern-only here, defined in
+    // Fx.cpp (batch18 stub consistency).
+    char m_pad0[0xA8];
     void CreateMatFromVec(RwMatrixTag*, CVector*, CVector*);
 };
+VALIDATE_SIZE(Fx_c, 0xA8);
 class CWeaponInfo {
 public:
     static CWeaponInfo* GetWeaponInfo(eWeaponType, int8);

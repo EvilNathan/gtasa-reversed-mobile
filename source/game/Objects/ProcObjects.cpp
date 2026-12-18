@@ -109,10 +109,15 @@ public:
     // the rest is BELUM TERBUKTI from this batch.
     uint8 pad00[0x48];
     FxSystem_c* m_dustSystem; // 0x48
+    // Padded to the canonical size (Fx/Fx.h VALIDATE_SIZE
+    // 0xA8, TERAMATI); extern-only here, defined in Fx.cpp
+    // (batch18 stub consistency).
+    char m_pad50[0xA8 - 0x50];
     void AddSparks(CVector& pos, CVector& dir, float power,
                    int32 count, CVector velocity, uint8 a,
                    float b, float c); // 0x434614
 };
+VALIDATE_SIZE(Fx_c, 0xA8);
 extern Fx_c g_fx; // 0xA062A8
 
 extern float AmbientLightColourForFrame[3]; // 0xD282DC

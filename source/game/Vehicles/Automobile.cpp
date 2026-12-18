@@ -2138,6 +2138,7 @@ bool CAutomobile::HasCarStoppedBecauseOfLight() const {
     };
     uint32 oldNode = At<uint32>(&AutoPilot, 0x00);
     uint32 newNode = At<uint32>(&AutoPilot, 0x04);
+    (void)newNode; // dummy nol-codegen
     if (!At<void*>(ThePathsRaw, 0x1008 + (oldNode & 0xFFFF) * 8))
         return false;
     if (!At<void*>(ThePathsRaw,
@@ -2686,6 +2687,7 @@ void CAutomobile::DoHeliDustEffect(float timeConstMult,
     bool hitGround = CWorld::ProcessVerticalLine(
         pos, -1000.0f, groundPoint, hitEntity, true, false, false,
         false, false, false, nullptr);
+    (void)hitGround; // hasil asli tak dipakai (dummy nol-codegen)
     bool groundSand =
         g_surfaceInfos.IsSand(groundPoint.m_dataB.m_nSurfaceType);
     float waterLevel = -1000.0f;

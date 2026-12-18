@@ -30,8 +30,8 @@ alignas(16) unsigned char DefaultEffect[0xe0] = {}; // 0x8b4108 .bss
 
 namespace {
 // CRITICAL_SECTION helpers (helpers.c inlined di mana-mana, TERAMATI)
-void EnterCS(pthread_mutex_t *m) { int ret = pthread_mutex_lock(m); assert(ret == 0); }
-void LeaveCS(pthread_mutex_t *m) { int ret = pthread_mutex_unlock(m); assert(ret == 0); }
+void EnterCS(pthread_mutex_t *m) { int ret = pthread_mutex_lock(m); assert(ret == 0); (void)ret; }
+void LeaveCS(pthread_mutex_t *m) { int ret = pthread_mutex_unlock(m); assert(ret == 0); (void)ret; }
 void LockLists() { EnterCS(&ListLock); }
 
 // SetError inlined: TrapALError -> raise(5) dulu, lalu LastError/LastNullDeviceError
@@ -211,6 +211,7 @@ void ALCdevice_DecRef(ALCdevice *device) {
     free(device->Bs2b);
     int ret = pthread_mutex_destroy(device->MutexPtr());
     assert(ret == 0);
+    (void)ret; // assert mati di NDEBUG
     free(device);
 }
 
@@ -349,6 +350,7 @@ void alc_deinit() {
     ThunkExit();
     int ret = pthread_mutex_destroy(&ListLock);
     assert(ret == 0);
+    (void)ret; // assert mati di NDEBUG
     pthread_key_delete(LocalContext);
     if (LogFile && LogFile != stderr) fclose(LogFile);
     LogFile = nullptr;

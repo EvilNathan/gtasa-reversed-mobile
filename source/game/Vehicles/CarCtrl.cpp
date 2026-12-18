@@ -740,10 +740,14 @@ extern CPathFind ThePaths;
 
 class CCamera {
 public:
-    uint8 m_pad[0x1000]; // size BELUM TERBUKTI, opaque here
+    // Canonical size (Core/Camera.h VALIDATE_SIZE 0xDB0,
+    // TERAMATI; was an unproven 0x1000); extern-only here,
+    // defined in Camera.cpp (batch18 stub consistency).
+    uint8 m_pad[0xDB0];
     bool IsSphereVisible(const CVector& pos, float radius);
     int32 GetLookDirection();
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 extern CCamera TheCamera;
 
 class CCarAI {

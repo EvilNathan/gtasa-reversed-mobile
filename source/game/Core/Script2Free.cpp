@@ -81,6 +81,10 @@ public:
 };
 class CCamera {
 public:
+    // Padded to the canonical size (Core/Camera.h VALIDATE_SIZE
+    // 0xDB0, TERAMATI); extern-only here, defined in
+    // Camera.cpp (batch18 stub consistency).
+    char m_pad0[0xDB0];
     void Restore();
     void TakeControl(CEntity* entity, int16 a, int16 b, int32 c);
     void TakeControlNoEntity(const CVector& pos, int16 a, int32 b);
@@ -90,6 +94,7 @@ public:
     void Fade(float time, int16 direction);
     uint8 GetFading();
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 class CCutsceneMgr {
 public:
     static uint8 IntroTextIsActiveHack; // 0xBA892A

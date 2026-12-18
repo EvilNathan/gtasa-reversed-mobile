@@ -78,6 +78,10 @@ public:
 };
 class CCamera {
 public:
+    // Padded to the canonical size (Core/Camera.h VALIDATE_SIZE
+    // 0xDB0, TERAMATI); extern-only here, defined in
+    // Camera.cpp (batch18 stub consistency).
+    char m_pad0[0xDB0];
     float CalculateGroundHeight(uint32 arg);
     bool IsTargetingActive(CPlayerPed* ped);
     void SetFadeColour(uint8 r, uint8 g, uint8 b);
@@ -85,6 +89,7 @@ public:
     void RestoreWithJumpCut();
     void Process();
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 extern char ext_TheCamera[] asm("TheCamera"); // 0xBBA8D0
 class CStats {
 public:

@@ -249,10 +249,15 @@ public:
 };
 class Fx_c {
 public:
+    // Padded to the canonical size (Fx/Fx.h VALIDATE_SIZE
+    // 0xA8, TERAMATI); extern-only here, defined in
+    // Fx.cpp (batch18 stub consistency).
+    char m_pad0[0xA8];
     void AddBlood(CVector& pos, CVector& dir, int32 a, float b);
     void AddSparks(CVector& pos, CVector& dir, float speed, int32 a,
                    CVector b, uint8 c, float d, float e);
 };
+VALIDATE_SIZE(Fx_c, 0xA8);
 CPed* FindPlayerPed(int32 player);
 const CVector& FindPlayerCentreOfWorld(int32 player);
 
@@ -1205,6 +1210,10 @@ public:
 };
 class CCamera {
 public:
+    // Padded to the canonical size (Core/Camera.h VALIDATE_SIZE
+    // 0xDB0, TERAMATI); extern-only here, defined in
+    // Camera.cpp (batch18 stub consistency).
+    char m_pad0[0xDB0];
     void AddShakeSimple(float a, int32 b, float c);
     void InitialiseScriptableComponents();
     void LerpFOV(float from, float to, float time, bool a);
@@ -1215,6 +1224,7 @@ public:
     void VectorTrackLinear(CVector* from, CVector* to, float time,
                            bool a);
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 class CWaterLevel {
 public:
     static bool GetWaterLevel(float x, float y, float z, float* out,

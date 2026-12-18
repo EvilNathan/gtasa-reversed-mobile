@@ -1,0 +1,818 @@
+#!/usr/bin/env python3
+"""Draft generator tabel perekam GL/EGL (batch18) — BELUM dipakai case.
+
+Basis: proposals/batch14/infra-cd.md §5. Inventarisasi TERAMATI
+2026-12-19 di host (HEAD 39de363):
+  llvm-nm -D -u libGTASA.so (samptest arm64, sha256 ab39a4ce...)
+  llvm-nm -D -u device-test/build/lib/arm64-v8a/libdtrev.so
+Keduanya tepat 74 import gl*/egl* dan daftarnya IDENTIK; readelf
+menunjukkan 74 relokasi GOT per DSO. Tiga entry point lagi hanya
+dicapai lewat eglGetProcAddress (string di kedua DSO + source rev):
+glAlphaFuncQCOM, eglGetSystemTimeNV, eglGetSystemTimeFrequencyNV.
+Total permukaan perekam = 77.
+
+Signature di bawah mengikuti prototipe NDK GLES2/gl2.h + EGL/egl.h
+(ketujuh puluh empat nama terverifikasi ada di header itu); tipe
+ditulis ulang dengan typedef lokal agar draft .cpp bisa
+syntax-check di host tanpa header GLES. Ukuran tipe sama dengan
+GLES2: GLenum/GLuint/GLbitfield=u32, GLint/GLsizei=i32,
+GLboolean=u8, GLfloat=f32, GLsizeiptr/GLintptr=intptr_t.
+
+Pemakaian:
+  gl_recorder_gen.py --check-orig <file daftar undef orig> \
+                     --check-rev  <file daftar undef rev>
+      Gagal (exit 1) bila tabel != import gl*/egl* salah satu DSO.
+      Ini penjaga kelengkapan: import GL baru di build berikutnya
+      tidak boleh lolos tanpa klasifikasi.
+  gl_recorder_gen.py --emit-cpp gl-recorder-draft.cpp
+  gl_recorder_gen.py --md-table   (tabel klasifikasi untuk .md)
+"""
+import argparse
+import sys
+from collections import Counter
+
+# fmt argumen: u=u32 hex, i=i32 des, f=f32 bit-pattern,
+# h:<kind>=handle (dinormalisasi ordinal alokasi), s=string C,
+# p=pointer mentah (token null/offset; isi tidak dibaca)
+# Kategori pola argumen utama (satu per fungsi; tumpang tindih
+# dicatat di kolom catatan tabel .md, bukan di sini).
+# (nama, kategori, return, [(tipe, arg, fmt), ...])
+E = [
+    # --- EGL (3) ---
+    ("eglGetDisplay", "EGL", "void*", [("int32_t", "display_id", "i")]),
+    ("eglGetProcAddress", "EGL", "void*", [("const char*", "procname", "s")]),
+    ("eglQueryString", "EGL", "const char*",
+     [("void*", "dpy", "p"), ("int32_t", "name", "i")]),
+    # --- skalar murni, void (24) ---
+    ("glActiveTexture", "SKALAR", "void", [("uint32_t", "texture", "u")]),
+    ("glBlendFunc", "SKALAR", "void",
+     [("uint32_t", "sfactor", "u"), ("uint32_t", "dfactor", "u")]),
+    ("glBlendFuncSeparate", "SKALAR", "void",
+     [("uint32_t", "srcRGB", "u"), ("uint32_t", "dstRGB", "u"),
+      ("uint32_t", "srcAlpha", "u"), ("uint32_t", "dstAlpha", "u")]),
+    ("glClear", "SKALAR", "void", [("uint32_t", "mask", "u")]),
+    ("glClearColor", "SKALAR", "void",
+     [("float", "red", "f"), ("float", "green", "f"),
+      ("float", "blue", "f"), ("float", "alpha", "f")]),
+    ("glClearDepthf", "SKALAR", "void", [("float", "d", "f")]),
+    ("glClearStencil", "SKALAR", "void", [("int32_t", "s", "i")]),
+    ("glCullFace", "SKALAR", "void", [("uint32_t", "mode", "u")]),
+    ("glDepthFunc", "SKALAR", "void", [("uint32_t", "func", "u")]),
+    ("glDepthMask", "SKALAR", "void", [("unsigned char", "flag", "u")]),
+    ("glDisable", "SKALAR", "void", [("uint32_t", "cap", "u")]),
+    ("glDisableVertexAttribArray", "SKALAR", "void",
+     [("uint32_t", "index", "u")]),
+    ("glDrawArrays", "SKALAR", "void",
+     [("uint32_t", "mode", "u"), ("int32_t", "first", "i"),
+      ("int32_t", "count", "i")]),
+    ("glEnable", "SKALAR", "void", [("uint32_t", "cap", "u")]),
+    ("glEnableVertexAttribArray", "SKALAR", "void",
+     [("uint32_t", "index", "u")]),
+    ("glFrontFace", "SKALAR", "void", [("uint32_t", "mode", "u")]),
+    ("glHint", "SKALAR", "void",
+     [("uint32_t", "target", "u"), ("uint32_t", "mode", "u")]),
+    ("glPolygonOffset", "SKALAR", "void",
+     [("float", "factor", "f"), ("float", "units", "f")]),
+    ("glRenderbufferStorage", "SKALAR", "void",
+     [("uint32_t", "target", "u"), ("uint32_t", "internalformat", "u"),
+      ("int32_t", "width", "i"), ("int32_t", "height", "i")]),
+    ("glScissor", "SKALAR", "void",
+     [("int32_t", "x", "i"), ("int32_t", "y", "i"),
+      ("int32_t", "width", "i"), ("int32_t", "height", "i")]),
+    ("glTexParameterf", "SKALAR", "void",
+     [("uint32_t", "target", "u"), ("uint32_t", "pname", "u"),
+      ("float", "param", "f")]),
+    ("glTexParameteri", "SKALAR", "void",
+     [("uint32_t", "target", "u"), ("uint32_t", "pname", "u"),
+      ("int32_t", "param", "i")]),
+    ("glUniform1i", "SKALAR", "void",
+     [("int32_t", "location", "i"), ("int32_t", "v0", "i")]),
+    ("glViewport", "SKALAR", "void",
+     [("int32_t", "x", "i"), ("int32_t", "y", "i"),
+      ("int32_t", "width", "i"), ("int32_t", "height", "i")]),
+    # --- handle masuk, void (12) ---
+    ("glAttachShader", "HANDLE_IN", "void",
+     [("uint32_t", "program", "h:program"),
+      ("uint32_t", "shader", "h:shader")]),
+    ("glBindBuffer", "HANDLE_IN", "void",
+     [("uint32_t", "target", "u"), ("uint32_t", "buffer", "h:buffer")]),
+    ("glBindFramebuffer", "HANDLE_IN", "void",
+     [("uint32_t", "target", "u"),
+      ("uint32_t", "framebuffer", "h:framebuffer")]),
+    ("glBindRenderbuffer", "HANDLE_IN", "void",
+     [("uint32_t", "target", "u"),
+      ("uint32_t", "renderbuffer", "h:renderbuffer")]),
+    ("glBindTexture", "HANDLE_IN", "void",
+     [("uint32_t", "target", "u"), ("uint32_t", "texture", "h:texture")]),
+    ("glCompileShader", "HANDLE_IN", "void",
+     [("uint32_t", "shader", "h:shader")]),
+    ("glDeleteProgram", "HANDLE_IN", "void",
+     [("uint32_t", "program", "h:program")]),
+    ("glDeleteShader", "HANDLE_IN", "void",
+     [("uint32_t", "shader", "h:shader")]),
+    ("glFramebufferRenderbuffer", "HANDLE_IN", "void",
+     [("uint32_t", "target", "u"), ("uint32_t", "attachment", "u"),
+      ("uint32_t", "renderbuffertarget", "u"),
+      ("uint32_t", "renderbuffer", "h:renderbuffer")]),
+    ("glFramebufferTexture2D", "HANDLE_IN", "void",
+     [("uint32_t", "target", "u"), ("uint32_t", "attachment", "u"),
+      ("uint32_t", "textarget", "u"), ("uint32_t", "texture", "h:texture"),
+      ("int32_t", "level", "i")]),
+    ("glLinkProgram", "HANDLE_IN", "void",
+     [("uint32_t", "program", "h:program")]),
+    ("glUseProgram", "HANDLE_IN", "void",
+     [("uint32_t", "program", "h:program")]),
+    # --- handle keluar (6): Gen* menulis array, Create* return ---
+    ("glCreateProgram", "HANDLE_OUT", "uint32_t", []),
+    ("glCreateShader", "HANDLE_OUT", "uint32_t",
+     [("uint32_t", "type", "u")]),
+    ("glGenBuffers", "HANDLE_OUT", "void",
+     [("int32_t", "n", "i"), ("uint32_t*", "buffers", "out:buffer")]),
+    ("glGenFramebuffers", "HANDLE_OUT", "void",
+     [("int32_t", "n", "i"),
+      ("uint32_t*", "framebuffers", "out:framebuffer")]),
+    ("glGenRenderbuffers", "HANDLE_OUT", "void",
+     [("int32_t", "n", "i"),
+      ("uint32_t*", "renderbuffers", "out:renderbuffer")]),
+    ("glGenTextures", "HANDLE_OUT", "void",
+     [("int32_t", "n", "i"), ("uint32_t*", "textures", "out:texture")]),
+    # --- hapus handle array (4) ---
+    ("glDeleteBuffers", "HANDLE_DELARR", "void",
+     [("int32_t", "n", "i"),
+      ("const uint32_t*", "buffers", "del:buffer")]),
+    ("glDeleteFramebuffers", "HANDLE_DELARR", "void",
+     [("int32_t", "n", "i"),
+      ("const uint32_t*", "framebuffers", "del:framebuffer")]),
+    ("glDeleteRenderbuffers", "HANDLE_DELARR", "void",
+     [("int32_t", "n", "i"),
+      ("const uint32_t*", "renderbuffers", "del:renderbuffer")]),
+    ("glDeleteTextures", "HANDLE_DELARR", "void",
+     [("int32_t", "n", "i"),
+      ("const uint32_t*", "textures", "del:texture")]),
+    # --- buffer masuk: isi di-hash, panjang dari argumen (10) ---
+    ("glBufferData", "BUFFER_IN", "void",
+     [("uint32_t", "target", "u"), ("intptr_t", "size", "i"),
+      ("const void*", "data", "buf:size"), ("uint32_t", "usage", "u")]),
+    ("glCompressedTexImage2D", "BUFFER_IN", "void",
+     [("uint32_t", "target", "u"), ("int32_t", "level", "i"),
+      ("uint32_t", "internalformat", "u"), ("int32_t", "width", "i"),
+      ("int32_t", "height", "i"), ("int32_t", "border", "i"),
+      ("int32_t", "imageSize", "i"),
+      ("const void*", "data", "buf:imageSize")]),
+    ("glTexImage2D", "BUFFER_IN", "void",
+     [("uint32_t", "target", "u"), ("int32_t", "level", "i"),
+      ("int32_t", "internalformat", "i"), ("int32_t", "width", "i"),
+      ("int32_t", "height", "i"), ("int32_t", "border", "i"),
+      ("uint32_t", "format", "u"), ("uint32_t", "type", "u"),
+      ("const void*", "pixels", "texbuf")]),
+    ("glUniform1fv", "BUFFER_IN", "void",
+     [("int32_t", "location", "i"), ("int32_t", "count", "i"),
+      ("const float*", "value", "buf:count*4")]),
+    ("glUniform2fv", "BUFFER_IN", "void",
+     [("int32_t", "location", "i"), ("int32_t", "count", "i"),
+      ("const float*", "value", "buf:count*8")]),
+    ("glUniform3fv", "BUFFER_IN", "void",
+     [("int32_t", "location", "i"), ("int32_t", "count", "i"),
+      ("const float*", "value", "buf:count*12")]),
+    ("glUniform4fv", "BUFFER_IN", "void",
+     [("int32_t", "location", "i"), ("int32_t", "count", "i"),
+      ("const float*", "value", "buf:count*16")]),
+    ("glUniformMatrix3fv", "BUFFER_IN", "void",
+     [("int32_t", "location", "i"), ("int32_t", "count", "i"),
+      ("unsigned char", "transpose", "u"),
+      ("const float*", "value", "buf:count*36")]),
+    ("glUniformMatrix4fv", "BUFFER_IN", "void",
+     [("int32_t", "location", "i"), ("int32_t", "count", "i"),
+      ("unsigned char", "transpose", "u"),
+      ("const float*", "value", "buf:count*64")]),
+    ("glVertexAttrib4fv", "BUFFER_IN", "void",
+     [("uint32_t", "index", "u"), ("const float*", "v", "buf:16")]),
+    # --- string masuk (2) ---
+    ("glBindAttribLocation", "STRING_IN", "void",
+     [("uint32_t", "program", "h:program"), ("uint32_t", "index", "u"),
+      ("const char*", "name", "s")]),
+    ("glShaderSource", "STRING_IN", "void",
+     [("uint32_t", "shader", "h:shader"), ("int32_t", "count", "i"),
+      ("const char* const*", "string", "strarr"),
+      ("const int32_t*", "length", "p")]),
+    # --- query: nilai kembali / out dari tabel skrip (8) ---
+    ("glCheckFramebufferStatus", "QUERY", "uint32_t",
+     [("uint32_t", "target", "u")]),
+    ("glGetAttribLocation", "QUERY", "int32_t",
+     [("uint32_t", "program", "h:program"), ("const char*", "name", "s")]),
+    ("glGetError", "QUERY", "uint32_t", []),
+    ("glGetIntegerv", "QUERY", "void",
+     [("uint32_t", "pname", "u"), ("int32_t*", "data", "p")]),
+    ("glGetProgramiv", "QUERY", "void",
+     [("uint32_t", "program", "h:program"), ("uint32_t", "pname", "u"),
+      ("int32_t*", "params", "p")]),
+    ("glGetShaderiv", "QUERY", "void",
+     [("uint32_t", "shader", "h:shader"), ("uint32_t", "pname", "u"),
+      ("int32_t*", "params", "p")]),
+    ("glGetString", "QUERY", "const unsigned char*",
+     [("uint32_t", "name", "u")]),
+    ("glGetUniformLocation", "QUERY", "int32_t",
+     [("uint32_t", "program", "h:program"), ("const char*", "name", "s")]),
+    # --- pointer-atau-offset (2): jangan deref membabi buta ---
+    ("glDrawElements", "PTR_OFF", "void",
+     [("uint32_t", "mode", "u"), ("int32_t", "count", "i"),
+      ("uint32_t", "type", "u"), ("const void*", "indices", "ptroff")]),
+    ("glVertexAttribPointer", "PTR_OFF", "void",
+     [("uint32_t", "index", "u"), ("int32_t", "size", "i"),
+      ("uint32_t", "type", "u"), ("unsigned char", "normalized", "u"),
+      ("int32_t", "stride", "i"), ("const void*", "pointer", "ptroff")]),
+    # --- buffer keluar: perekam mengisi pola/skrip (3) ---
+    ("glGetProgramInfoLog", "BUFFER_OUT", "void",
+     [("uint32_t", "program", "h:program"), ("int32_t", "bufSize", "i"),
+      ("int32_t*", "length", "p"), ("char*", "infoLog", "p")]),
+    ("glGetShaderInfoLog", "BUFFER_OUT", "void",
+     [("uint32_t", "shader", "h:shader"), ("int32_t", "bufSize", "i"),
+      ("int32_t*", "length", "p"), ("char*", "infoLog", "p")]),
+    ("glReadPixels", "BUFFER_OUT", "void",
+     [("int32_t", "x", "i"), ("int32_t", "y", "i"),
+      ("int32_t", "width", "i"), ("int32_t", "height", "i"),
+      ("uint32_t", "format", "u"), ("uint32_t", "type", "u"),
+      ("void*", "pixels", "p")]),
+]
+
+# Hanya lewat eglGetProcAddress; TIDAK ada slot GOT. Perekam
+# eglGetProcAddress mengembalikan perekam ini (atau nullptr pada
+# skenario gagal), nama tak dikenal -> nullptr + flag.
+DYNAMIC = [
+    ("glAlphaFuncQCOM", "SKALAR", "void",
+     [("uint32_t", "func", "u"), ("float", "ref", "f")]),
+    ("eglGetSystemTimeNV", "QUERY", "uint64_t", []),
+    ("eglGetSystemTimeFrequencyNV", "QUERY", "uint64_t", []),
+]
+
+NOTES = {
+    "eglGetDisplay": "return token display palsu tetap",
+    "eglGetProcAddress": "string masuk; return perekam dinamis/nullptr skrip",
+    "eglQueryString": "query string skrip per name",
+    "glBindAttribLocation": "handle+string",
+    "glBufferData": "data boleh nullptr (alokasi saja) — token beda dari hash kosong",
+    "glCheckFramebufferStatus": "skrip: COMPLETE / INCOMPLETE_*",
+    "glCreateProgram": "return handle; 0 pada skenario gagal",
+    "glCreateShader": "return handle; 0 pada skenario gagal",
+    "glDeleteProgram": "lifecycle: tandai mati, pakai-lagi = flag",
+    "glDeleteShader": "lifecycle: tandai mati, pakai-lagi = flag",
+    "glDrawElements": "indices offset bila ELEMENT_ARRAY_BUFFER terikat / nilai kecil",
+    "glGetAttribLocation": "string masuk; lokasi sekuensial per program / -1 skrip",
+    "glGetError": "antrean skrip, default NO_ERROR",
+    "glGetIntegerv": "out 1..4 int tergantung pname (VIEWPORT=4)",
+    "glGetProgramInfoLog": "isi string skrip + length out",
+    "glGetProgramiv": "pname: LINK_STATUS/INFO_LOG_LENGTH/...",
+    "glGetShaderInfoLog": "isi string skrip + length out",
+    "glGetShaderiv": "pname: COMPILE_STATUS/INFO_LOG_LENGTH/...",
+    "glGetString": "EXTENSIONS menggerakkan cabang — varian skenario wajib",
+    "glGetUniformLocation": "string masuk; lokasi sekuensial per program / -1 skrip",
+    "glReadPixels": "isi pola byte deterministik; ukuran dari w*h*bpp",
+    "glShaderSource": "array string + length opsional; hash isi gabungan",
+    "glTexImage2D": "pixels boleh nullptr; ukuran w*h*bpp(format,type), UNPACK_ALIGNMENT=1 diasumsikan",
+    "glVertexAttribPointer": "pointer offset bila ARRAY_BUFFER terikat / nilai kecil",
+    "glAlphaFuncQCOM": "dinamis via eglGetProcAddress, tanpa slot GOT",
+    "eglGetSystemTimeNV": "dinamis; jam skrip, ikat ke perekam waktu §3",
+    "eglGetSystemTimeFrequencyNV": "dinamis; konstanta skrip",
+}
+
+
+def check(path, label):
+    names = set()
+    for line in open(path):
+        for tok in line.split():
+            if tok.startswith(("gl", "egl")) and len(tok) > 2 \
+                    and tok[2:3].isupper() or tok.startswith("egl"):
+                names.add(tok.split("@")[0])
+    want = {n for n, *_ in E}
+    got = {n for n in names if n in want or n.startswith(("gl", "egl"))}
+    got = {n for n in got if n[2:3].isupper() or n.startswith("egl")}
+    if got != want:
+        print(f"{label}: BEDA  kurang={sorted(want-got)} "
+              f"lebih={sorted(got-want)}", file=sys.stderr)
+        return False
+    print(f"{label}: OK {len(want)} entry point cocok tabel")
+    return True
+
+
+def md_table():
+    print("| Entry point | Kategori | Return | Catatan normalisasi/skrip |")
+    print("|---|---|---|---|")
+    for name, cat, ret, _ in E + DYNAMIC:
+        dyn = " *(dinamis)*" if (name, cat, ret, _) in DYNAMIC else ""
+        print(f"| `{name}`{dyn} | {cat} | `{ret}` | "
+              f"{NOTES.get(name, '—')} |")
+    c = Counter(cat for _, cat, _, _ in E)
+    print()
+    print("Hitungan kategori (74 slot GOT): " +
+          ", ".join(f"{k}={v}" for k, v in sorted(c.items())) +
+          f"; total={sum(c.values())}. Dinamis +3.")
+
+
+def arg_fmt(fmt, arg):
+    if fmt == "u":
+        return f'fmtU({arg})'
+    if fmt == "i":
+        return f'fmtI((int64_t){arg})'
+    if fmt == "f":
+        return f'fmtF({arg})'
+    if fmt == "s":
+        return f'fmtStr({arg})'
+    if fmt == "p":
+        return f'fmtPtr((const void*){arg})'
+    if fmt.startswith("h:"):
+        return f'fmtHandle("{fmt[2:]}", {arg})'
+    raise ValueError(fmt)
+
+
+CUSTOM = {}  # diisi di bawah: nama -> badan C++ (tanpa logCall awal)
+
+
+def emit_cpp(path):
+    out = [CPP_HEAD]
+    for name, cat, ret, args in E + DYNAMIC:
+        sig = ", ".join(f"{t} {a}" for t, a, _ in args) or "void"
+        out.append(f"// {name} [{cat}]")
+        out.append(f'static {ret} rec_{name}({sig}) {{')
+        if name in CUSTOM:
+            out.append(CUSTOM[name])
+        else:
+            parts = [arg_fmt(f, a) for _, a, f in args]
+            joined = ' + "," + '.join(parts) if parts else '""'
+            out.append(f'    logCall("{name}", {joined});')
+            if ret != "void":
+                out.append("    return {};" if ret.endswith("*")
+                           else "    return 0;")
+        out.append("}")
+        out.append("")
+    out.append("struct EntryPoint { const char* name; void* fn;"
+               " const char* category; bool dynamic; };")
+    out.append("static const EntryPoint kEntryPoints[] = {")
+    for name, cat, _, _ in E:
+        out.append(f'    {{"{name}", (void*)&rec_{name}, "{cat}", false}},')
+    for name, cat, _, _ in DYNAMIC:
+        out.append(f'    {{"{name}", (void*)&rec_{name}, "{cat}", true}},')
+    out.append("};")
+    out.append(CPP_TAIL)
+    open(path, "w").write("\n".join(out) + "\n")
+    print(f"emit {path}: {len(E)} GOT + {len(DYNAMIC)} dinamis")
+
+
+CPP_HEAD = r'''// DRAFT batch18 — perekam GL/EGL hasil gl_recorder_gen.py.
+// JANGAN DAFTARKAN: tanpa DT_TEST, di luar native/tests/,
+// tidak di-glob build. Desain+risiko: gl-recording-prep.md.
+// Basis infra-cd.md §5. Perekam bernama rec_* (bukan gl*) agar
+// draft ini sendiri tidak mengintersep apa pun; installer GOT
+// (pola wave26/37, lihat batch17) memasang rec_* ke 74 slot
+// kedua DSO. eglGetProcAddress perekam mengembalikan rec_*
+// dinamis untuk 3 nama dikenal, nullptr+flag untuk sisanya —
+// TIDAK PERNAH meneruskan ke EGL asli (jalur tak terekam =
+// klaim batal).
+//
+// Aturan klaim (ringkas; lengkap di .md): log kedua sisi sama
+// persis + flags==0 kedua sisi + >=2 skenario (sukses + satu
+// gagal relevan) + efek non-GL dibandingkan. Urutan panggilan
+// sama BUKAN bukti hasil render sama.
+#include <algorithm>
+#include <cstdio>
+#include <cstdint>
+#include <cstddef>
+#include <cstring>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace glrec_draft {
+
+enum Flag : uint32_t {
+    kFlagNone = 0,
+    kFlagUnregHandle = 1u << 0,  // handle asing tak terdaftar seed
+    kFlagDeletedUse = 1u << 1,   // pakai sesudah delete
+    kFlagDoubleDelete = 1u << 2,
+    kFlagUnknownProc = 1u << 3,  // eglGetProcAddress nama asing
+    kFlagScriptExhaust = 1u << 4,
+    kFlagNoHash = 1u << 5,       // format/type tak dikenal: isi tak di-hash
+    kFlagStray = 1u << 6,        // panggilan di luar jendela sisi
+    kFlagOversize = 1u << 7,     // buffer > cap hash
+};
+
+struct HandleInfo { int ordinal; bool alive; std::string seedName; };
+
+struct State {
+    bool inWindow = false;
+    uint32_t flags = kFlagNone;
+    std::vector<std::string> log;
+    // (kind,id) -> info; ordinal = urutan alokasi/seed per kind.
+    std::map<std::pair<std::string, uint32_t>, HandleInfo> handles;
+    std::map<std::string, int> nextOrdinal;
+    std::map<std::string, uint32_t> nextId;  // mulai 0x1000 (wave42)
+    // Skrip query: antrean per kunci; habis -> flag + nilai default.
+    std::vector<uint32_t> errorQueue;
+    std::map<uint64_t, std::vector<int32_t>> intQueue;  // fn<<32|pname
+    std::map<uint32_t, std::string> stringTable;        // glGetString
+    std::map<int32_t, std::string> eglStringTable;
+    std::string infoLog = "";       // isi glGet*InfoLog
+    bool compileOk = true, linkOk = true;
+    uint32_t fbStatus = 0x8CD5;     // GL_FRAMEBUFFER_COMPLETE
+    bool procNull = false;          // eglGetProcAddress -> nullptr
+    bool createFail = false;        // Create* -> 0
+    std::map<std::pair<uint32_t, std::string>, int32_t> locations;
+    int32_t nextLocation = 0;
+    std::vector<std::string> missingLocations;  // -> -1
+    uint64_t timeNV = 0, freqNV = 1000000000ull;
+    uint32_t boundArrayBuffer = 0, boundElementBuffer = 0;
+    static constexpr size_t kHashCap = 64u << 20;
+};
+
+inline State& S() { static State s; return s; }
+
+// Skenario siap pakai; klaim wajib >=2, satu di antaranya gagal
+// yang relevan dengan cabang fungsi target.
+enum class Scenario { kOk, kCompileFail, kLinkFail, kFbIncomplete,
+                      kProcNull, kCreateFail, kErrorOnce };
+inline void ApplyScenario(State& s, Scenario sc) {
+    s.compileOk = sc != Scenario::kCompileFail;
+    s.linkOk = sc != Scenario::kLinkFail;
+    s.fbStatus = sc == Scenario::kFbIncomplete ? 0x8CD6u : 0x8CD5u;
+    s.procNull = sc == Scenario::kProcNull;
+    s.createFail = sc == Scenario::kCreateFail;
+    if (sc == Scenario::kErrorOnce) s.errorQueue = {0x0502};  // INVALID_OPERATION
+    if (!s.compileOk || !s.linkOk) s.infoLog = "scripted failure\n";
+}
+
+inline uint64_t fnv(const unsigned char* p, size_t n) {
+    uint64_t h = 1469598103934665603ull;
+    for (size_t i = 0; i < n; ++i) { h ^= p[i]; h *= 1099511628211ull; }
+    return h;
+}
+inline std::string hex64(uint64_t v) {
+    char b[19]; std::snprintf(b, sizeof b, "0x%016llx",
+                              (unsigned long long)v); return b;
+}
+inline std::string fmtU(uint32_t v) {
+    char b[16]; std::snprintf(b, sizeof b, "0x%x", v); return b;
+}
+inline std::string fmtI(int64_t v) { return std::to_string(v); }
+inline std::string fmtF(float v) {  // bit-pattern: NaN/-0.0 ikut beda
+    uint32_t bits; std::memcpy(&bits, &v, 4); return "f" + fmtU(bits);
+}
+inline std::string fmtPtr(const void* p) {
+    if (!p) return "null";
+    uintptr_t v = (uintptr_t)p;
+    // Nilai kecil = offset GPU, bukan alamat CPU: jangan deref.
+    if (v < 0x10000) return "off:" + std::to_string(v);
+    return "ptr";  // alamat mentah TIDAK dibandingkan
+}
+inline std::string fmtStr(const char* s) {
+    if (!s) return "null";
+    size_t n = std::strlen(s);
+    return "\"" + std::string(s, n > 64 ? 64 : n) + "\"#" +
+           hex64(fnv((const unsigned char*)s, n)) + "/" +
+           std::to_string(n);
+}
+inline std::string fmtBuf(const void* p, int64_t len) {
+    if (!p) return "null/" + std::to_string(len);
+    if (len < 0) { S().flags |= kFlagNoHash; return "badlen"; }
+    if ((uint64_t)len > State::kHashCap) {
+        S().flags |= kFlagOversize;
+        return "oversize/" + std::to_string(len);
+    }
+    return "buf[" + std::to_string(len) + "]#" +
+           hex64(fnv((const unsigned char*)p, (size_t)len));
+}
+// Byte-per-piksel format/type GLES2 yang dikenal; 0 = tak dikenal
+// (perekam menolak menebak ukuran -> kFlagNoHash, klaim turun).
+inline int bpp(uint32_t format, uint32_t type) {
+    int comp = format == 0x1908 ? 4 : format == 0x1907 ? 3
+             : (format == 0x1906 || format == 0x1909) ? 2
+             : (format == 0x1903 || format == 0x1902 ||
+                format == 0x1901) ? 1 : 0;
+    int sz = type == 0x1401 || type == 0x1400 ? 1
+           : type == 0x1403 || type == 0x1402 ? 2
+           : type == 0x1405 || type == 0x1404 || type == 0x1406 ? 4
+           : (type == 0x8033 || type == 0x8034 || type == 0x8363) ? 2
+           : 0;
+    if (!comp || !sz) return 0;
+    if (type == 0x8033 || type == 0x8034 || type == 0x8363) return 2;
+    return comp * sz;
+}
+inline std::string fmtHandle(const char* kind, uint32_t id) {
+    if (id == 0) return std::string(kind) + "#0";
+    auto it = S().handles.find({kind, id});
+    if (it == S().handles.end()) {
+        // Handle asing: JANGAN samakan diam-diam sebagai
+        // "pertama terlihat" — itu menyembunyikan handle salah.
+        // Adapter wajib RegisterSeed() sebelum jendela sisi.
+        S().flags |= kFlagUnregHandle;
+        return std::string(kind) + "#UNREG(" + fmtU(id) + ")";
+    }
+    if (!it->second.alive) S().flags |= kFlagDeletedUse;
+    if (!it->second.seedName.empty())
+        return std::string(kind) + "@" + it->second.seedName;
+    return std::string(kind) + "#" + std::to_string(it->second.ordinal);
+}
+inline uint32_t allocHandle(const char* kind) {
+    uint32_t& next = S().nextId[kind];
+    if (!next) next = 0x1000;
+    uint32_t id = next++;
+    int ord = S().nextOrdinal[kind]++;
+    S().handles[{kind, id}] = {ord, true, ""};
+    return id;
+}
+inline void RegisterSeed(const char* kind, uint32_t id,
+                         const char* name) {
+    S().handles[{kind, id}] = {-1, true, name};
+}
+inline std::string deleteOne(const char* kind, uint32_t id) {
+    std::string s = fmtHandle(kind, id);
+    if (id == 0) return s;  // delete 0 = no-op sah di GL
+    auto it = S().handles.find({kind, id});
+    if (it != S().handles.end()) {
+        if (!it->second.alive) S().flags |= kFlagDoubleDelete;
+        it->second.alive = false;
+    }
+    return s;
+}
+inline void logCall(const char* name, const std::string& args) {
+    if (!S().inWindow) S().flags |= kFlagStray;
+    S().log.push_back(std::string(name) + "(" + args + ")");
+}
+inline int32_t scriptInt(uint32_t fnTag, uint32_t pname, int32_t def) {
+    auto& q = S().intQueue[((uint64_t)fnTag << 32) | pname];
+    if (q.empty()) return def;
+    int32_t v = q.front(); q.erase(q.begin());
+    return v;
+}
+inline int32_t location(uint32_t program, const char* name) {
+    std::string n = name ? name : "";
+    for (auto& m : S().missingLocations) if (m == n) return -1;
+    auto key = std::make_pair(program, n);
+    auto it = S().locations.find(key);
+    if (it != S().locations.end()) return it->second;
+    int32_t loc = S().nextLocation++;
+    S().locations[key] = loc;
+    return loc;
+}
+static void rec_glAlphaFuncQCOM(uint32_t, float);
+static uint64_t rec_eglGetSystemTimeNV(void);
+static uint64_t rec_eglGetSystemTimeFrequencyNV(void);
+inline void writeInfoLog(int32_t bufSize, int32_t* length, char* buf) {
+    const std::string& src = S().infoLog;
+    int32_t n = 0;
+    if (buf && bufSize > 0) {
+        n = (int32_t)std::min(src.size(), (size_t)bufSize - 1);
+        std::memcpy(buf, src.data(), n); buf[n] = 0;
+    }
+    if (length) *length = n;
+}
+'''
+
+CPP_TAIL = r'''
+// Installer: pola GotPatch wave26/37 + batch17 GotSet.
+// Fail-closed: satu slot dari 74 absen di salah satu DSO =
+// Install gagal total, patch parsial dipulihkan. Slot dinamis
+// tidak punya GOT; dicapai hanya lewat rec_eglGetProcAddress.
+// (Badan installer tidak digenerate di draft ini; pakai
+// GotSet batch17 dengan tabel kEntryPoints di atas.)
+//
+// Banding: log sama persis, flags==0 kedua sisi, jumlah per
+// fungsi otomatis ikut dari log. Beda pertama dilaporkan.
+inline bool Compare(const State& a, const State& b, std::string* why) {
+    if (a.flags || b.flags) {
+        *why = "flags orig=" + fmtU(a.flags) + " rev=" + fmtU(b.flags);
+        return false;
+    }
+    if (a.log.size() != b.log.size()) {
+        *why = "jumlah panggilan " + std::to_string(a.log.size()) +
+               " vs " + std::to_string(b.log.size());
+        return false;
+    }
+    for (size_t i = 0; i < a.log.size(); ++i)
+        if (a.log[i] != b.log[i]) {
+            *why = "beda di #" + std::to_string(i) + ": " + a.log[i] +
+                   " vs " + b.log[i];
+            return false;
+        }
+    return true;
+}
+}  // namespace glrec_draft
+'''
+
+# Badan khusus: query/handle-out/buffer-out/pointer-offset/EGL.
+CUSTOM.update({
+    "eglGetDisplay": """
+    logCall("eglGetDisplay", fmtI(display_id));
+    return (void*)(uintptr_t)0xE61;  // token tetap, bukan display asli""",
+    "eglGetProcAddress": """
+    logCall("eglGetProcAddress", fmtStr(procname));
+    if (S().procNull || !procname) return nullptr;
+    std::string n = procname;
+    if (n == "glAlphaFuncQCOM") return (void*)&rec_glAlphaFuncQCOM;
+    if (n == "eglGetSystemTimeNV") return (void*)&rec_eglGetSystemTimeNV;
+    if (n == "eglGetSystemTimeFrequencyNV")
+        return (void*)&rec_eglGetSystemTimeFrequencyNV;
+    S().flags |= kFlagUnknownProc;  // jangan teruskan ke EGL asli
+    return nullptr;""",
+    "eglQueryString": """
+    logCall("eglQueryString", fmtPtr(dpy) + "," + fmtI(name));
+    auto it = S().eglStringTable.find(name);
+    return it == S().eglStringTable.end() ? "" : it->second.c_str();""",
+    "glCreateProgram": """
+    uint32_t id = S().createFail ? 0 : allocHandle("program");
+    logCall("glCreateProgram", "->" + fmtHandle("program", id));
+    return id;""",
+    "glCreateShader": """
+    uint32_t id = S().createFail ? 0 : allocHandle("shader");
+    logCall("glCreateShader", fmtU(type) + "->" + fmtHandle("shader", id));
+    return id;""",
+    "glCheckFramebufferStatus": """
+    logCall("glCheckFramebufferStatus", fmtU(target) + "->" + fmtU(S().fbStatus));
+    return S().fbStatus;""",
+    "glGetError": """
+    uint32_t e = 0;
+    if (!S().errorQueue.empty()) {
+        e = S().errorQueue.front();
+        S().errorQueue.erase(S().errorQueue.begin());
+    }
+    logCall("glGetError", "->" + fmtU(e));
+    return e;""",
+    "glGetIntegerv": """
+    // Jumlah int per pname: VIEWPORT/SCISSOR_BOX=4,
+    // MAX_VIEWPORT_DIMS/ALIASED_*_RANGE=2, sisanya 1.
+    int cnt = (pname == 0x0BA2 || pname == 0x0C10) ? 4
+            : (pname == 0x0D3A || pname == 0x846D || pname == 0x846E) ? 2 : 1;
+    std::string vals;
+    for (int i = 0; i < cnt; ++i) {
+        int32_t v = scriptInt(1, pname, 0);
+        if (data) data[i] = v;
+        vals += (i ? "," : "") + fmtI(v);
+    }
+    logCall("glGetIntegerv", fmtU(pname) + "->[" + vals + "]");""",
+    "glGetProgramiv": """
+    int32_t def = pname == 0x8B82 ? (S().linkOk ? 1 : 0)          // LINK_STATUS
+                : pname == 0x8B84 ? (int32_t)S().infoLog.size() + 1
+                : pname == 0x8B83 ? 1 : 0;  // VALIDATE_STATUS
+    int32_t v = scriptInt(2, pname, def);
+    if (params) *params = v;
+    logCall("glGetProgramiv", fmtHandle("program", program) + "," +
+            fmtU(pname) + "->" + fmtI(v));""",
+    "glGetShaderiv": """
+    int32_t def = pname == 0x8B81 ? (S().compileOk ? 1 : 0)       // COMPILE_STATUS
+                : pname == 0x8B84 ? (int32_t)S().infoLog.size() + 1
+                : pname == 0x8B4F ? 1 : 0;  // SHADER_TYPE kasar; skrip bila dibaca
+    int32_t v = scriptInt(3, pname, def);
+    if (params) *params = v;
+    logCall("glGetShaderiv", fmtHandle("shader", shader) + "," +
+            fmtU(pname) + "->" + fmtI(v));""",
+    "glGetProgramInfoLog": """
+    writeInfoLog(bufSize, length, infoLog);
+    logCall("glGetProgramInfoLog", fmtHandle("program", program) + "," +
+            fmtI(bufSize) + "->" + fmtStr(infoLog));""",
+    "glGetShaderInfoLog": """
+    writeInfoLog(bufSize, length, infoLog);
+    logCall("glGetShaderInfoLog", fmtHandle("shader", shader) + "," +
+            fmtI(bufSize) + "->" + fmtStr(infoLog));""",
+    "glGetString": """
+    auto it = S().stringTable.find(name);
+    const char* s = it == S().stringTable.end() ? "" : it->second.c_str();
+    logCall("glGetString", fmtU(name) + "->" + fmtStr(s));
+    return (const unsigned char*)s;""",
+    "glGetAttribLocation": """
+    int32_t loc = location(program, name);
+    logCall("glGetAttribLocation", fmtHandle("program", program) + "," +
+            fmtStr(name) + "->" + fmtI(loc));
+    return loc;""",
+    "glGetUniformLocation": """
+    int32_t loc = location(program, name);
+    logCall("glGetUniformLocation", fmtHandle("program", program) + "," +
+            fmtStr(name) + "->" + fmtI(loc));
+    return loc;""",
+    "glShaderSource": """
+    std::string all;
+    for (int32_t i = 0; i < count; ++i) {
+        const char* s = string ? string[i] : nullptr;
+        int64_t len = !s ? 0 : (length && length[i] >= 0
+                                 ? length[i] : (int64_t)std::strlen(s));
+        all += fmtBuf(s, len) + ";";
+    }
+    logCall("glShaderSource", fmtHandle("shader", shader) + "," +
+            fmtI(count) + "," + all);""",
+    "glTexImage2D": """
+    int b = bpp(format, type);
+    std::string px = !pixels ? "null"
+        : b == 0 ? (S().flags |= kFlagNoHash, std::string("nohash"))
+        : fmtBuf(pixels, (int64_t)width * height * b);
+    logCall("glTexImage2D", fmtU(target) + "," + fmtI(level) + "," +
+            fmtI(internalformat) + "," + fmtI(width) + "x" + fmtI(height) +
+            "," + fmtI(border) + "," + fmtU(format) + "," + fmtU(type) +
+            "," + px);""",
+    "glDrawElements": """
+    // indices = offset bila ELEMENT_ARRAY_BUFFER terikat;
+    // selain itu pointer CPU: hash count*ukuran indeks.
+    std::string idx;
+    if (S().boundElementBuffer || (uintptr_t)indices < 0x10000)
+        idx = fmtPtr(indices);
+    else {
+        int sz = type == 0x1401 ? 1 : type == 0x1403 ? 2 : 4;
+        idx = fmtBuf(indices, (int64_t)count * sz);
+    }
+    logCall("glDrawElements", fmtU(mode) + "," + fmtI(count) + "," +
+            fmtU(type) + "," + idx);""",
+    "glVertexAttribPointer": """
+    std::string p = (S().boundArrayBuffer ||
+                     (uintptr_t)pointer < 0x10000)
+        ? fmtPtr(pointer) : "cpu-ptr";  // isi vertex tak di-hash di sini:
+    // panjangnya tak diketahui dari argumen (stride*count draw
+    // berikutnya) — lihat risiko gelembung di .md.
+    logCall("glVertexAttribPointer", fmtU(index) + "," + fmtI(size) +
+            "," + fmtU(type) + "," + fmtU(normalized) + "," +
+            fmtI(stride) + "," + p);""",
+    "glReadPixels": """
+    int b = bpp(format, type);
+    int64_t n = b ? (int64_t)width * height * b : 0;
+    if (!b) S().flags |= kFlagNoHash;
+    if (pixels && n > 0 && n <= (int64_t)State::kHashCap)
+        for (int64_t i = 0; i < n; ++i)
+            ((unsigned char*)pixels)[i] = (unsigned char)(i * 31 + 7);
+    logCall("glReadPixels", fmtI(x) + "," + fmtI(y) + "," +
+            fmtI(width) + "x" + fmtI(height) + "," + fmtU(format) +
+            "," + fmtU(type) + "->pattern[" + fmtI(n) + "]");""",
+    "glBindBuffer": """
+    if (target == 0x8892) S().boundArrayBuffer = buffer;       // ARRAY_BUFFER
+    if (target == 0x8893) S().boundElementBuffer = buffer;     // ELEMENT_ARRAY_BUFFER
+    logCall("glBindBuffer", fmtU(target) + "," + fmtHandle("buffer", buffer));""",
+    "glDeleteProgram": """
+    logCall("glDeleteProgram", deleteOne("program", program));""",
+    "glDeleteShader": """
+    logCall("glDeleteShader", deleteOne("shader", shader));""",
+    "eglGetSystemTimeNV": """
+    uint64_t t = S().timeNV;
+    logCall("eglGetSystemTimeNV", "->" + std::to_string(t));
+    return t;""",
+    "eglGetSystemTimeFrequencyNV": """
+    logCall("eglGetSystemTimeFrequencyNV",
+            "->" + std::to_string(S().freqNV));
+    return S().freqNV;""",
+})
+
+# Gen*/Delete* array + BUFFER_IN generik dari fmt khusus.
+for _name, _cat, _ret, _args in E:
+    if _name in CUSTOM:
+        continue
+    for _t, _a, _f in _args:
+        if _f.startswith("out:"):
+            _kind = _f[4:]
+            CUSTOM[_name] = f"""
+    std::string ids;
+    for (int32_t i = 0; i < n; ++i) {{
+        uint32_t id = allocHandle("{_kind}");
+        if ({_a}) {_a}[i] = id;
+        ids += (i ? "," : "") + fmtHandle("{_kind}", id);
+    }}
+    logCall("{_name}", fmtI(n) + "->[" + ids + "]");"""
+        elif _f.startswith("del:"):
+            _kind = _f[4:]
+            CUSTOM[_name] = f"""
+    std::string ids;
+    for (int32_t i = 0; i < n; ++i)
+        ids += (i ? "," : "") +
+               deleteOne("{_kind}", {_a} ? {_a}[i] : 0);
+    logCall("{_name}", fmtI(n) + ",[" + ids + "]");"""
+        elif _f.startswith("buf:"):
+            _expr = _f[4:]
+            _pre = [arg_fmt(f2, a2) for _, a2, f2 in _args
+                    if not f2.startswith("buf:")]
+            _parts = []
+            for _, a2, f2 in _args:
+                _parts.append(f'fmtBuf((const void*){a2}, (int64_t)({_expr}))'
+                              if f2.startswith("buf:")
+                              else arg_fmt(f2, a2))
+            CUSTOM[_name] = (f'\n    logCall("{_name}", ' +
+                             ' + "," + '.join(_parts) + ');')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check-orig")
+    ap.add_argument("--check-rev")
+    ap.add_argument("--emit-cpp")
+    ap.add_argument("--md-table", action="store_true")
+    a = ap.parse_args()
+    ok = True
+    if a.check_orig:
+        ok &= check(a.check_orig, "orig libGTASA.so")
+    if a.check_rev:
+        ok &= check(a.check_rev, "rev libdtrev.so")
+    if a.emit_cpp:
+        emit_cpp(a.emit_cpp)
+    if a.md_table:
+        md_table()
+    if not (a.check_orig or a.check_rev or a.emit_cpp or a.md_table):
+        c = Counter(cat for _, cat, _, _ in E)
+        print(f"{len(E)} slot GOT + {len(DYNAMIC)} dinamis = "
+              f"{len(E)+len(DYNAMIC)} entry point; kategori: {dict(c)}")
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()

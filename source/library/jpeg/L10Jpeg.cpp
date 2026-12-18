@@ -453,6 +453,7 @@ void pre_process_data(jpeg_compress_struct* cinfo,
             for (int32 ci = 0; ci < cinfo->num_components; ++ci) {
                 jpeg_component_info* compptr =
                     &cinfo->comp_info[ci];
+                (void)compptr; // dummy nol-codegen
                 // TERAMATI disasm: lebar expand = image_width
                 // ([cinfo+0x30]), bukan width_in_blocks*...
                 expand_bottom_edge(
