@@ -64,7 +64,7 @@ int32 OS_FileSize(void* handle);  // _Z11OS_FileSizePv @ 0x31C680
 int32 OS_FileDelete(OSFileDataArea area,
                     const char* name); // _Z13OS_FileDelete14OSFileDataAreaPKc @ 0x31C590
 bool IsCloudSlot(int32 slot);          // _Z11IsCloudSloti @ 0x355B4C
-extern "C" char* GetRockstarID();      // imported (U, C linkage)
+extern "C" char* GetRockstarID();      // import libSCAnd.so (UND, C linkage)
 bool IsSCCloudAvailable();             // _Z18IsSCCloudAvailablev @ 0x341C1C
 void SaveGameToSCCloud(int32 slot, const char* data,
                        int32 size); // _Z17SaveGameToSCCloudiPKci @ 0x341FDC

@@ -32,11 +32,10 @@
 //   object event) get their vtable pointers from weak extern
 //   references to the original vtable symbols, so host tests
 //   link without stubbing them.
-// - The static data members below are declared only (values
-//   TERAMATI in .rodata: 8, 64, 5, 25, 9, 8); their
-//   definitions live with the original data, not in the
-//   ledger function set, so defining them here would add
-//   symbols beyond the 13 ledger rows.
+// - The static const data members below are defined in
+//   TaskComplexGangFollower.cpp (values TERAMATI in .rodata
+//   0x760848..0x76085F: 8, 64, 5, 25, 9, 8). ms_nUseClimbing
+//   storage is provided by InitOverlay.cpp (revstor).
 
 class CPed;
 class CPedGroup;

@@ -1734,22 +1734,20 @@ void CCarCtrl::DragCarToPoint(CVehicle* pVehicle,
     // Rear point candidate (negated in the original math).
     CVector rearNeg(0.5f * length * forward.x - pos.x,
                     0.5f * length * forward.y - pos.y, 0.0f);
-    struct {
-        CVector start, end;
-    } line{{rearNeg.x, rearNeg.y, 0.0f},
-           {pPoint->x, pPoint->y, 0.0f}};
-    struct {
-        CVector centre;
-        float radius;
-    } sphere{{pPoint->x, pPoint->y, 0.0f}, length};
-    char colPointBuf[0x40];
+    // Real types: CColLine::m_vecEnd sits at +0x10 behind m_pad,
+    // not +0x0C, so an anonymous {start,end} struct fed
+    // ProcessLineSphere a shifted end point (batch11 triage).
+    CColLine line(CVector(rearNeg.x, rearNeg.y, 0.0f),
+                  CVector(pPoint->x, pPoint->y, 0.0f));
+    CColSphere sphere;
+    sphere.m_vecCentre = CVector(pPoint->x, pPoint->y, 0.0f);
+    sphere.m_fRadius = length;
+    CColPoint colPoint;
     float dist = 1.0f;
     CVector rear;
     if (CCollision::ProcessLineSphere(
-            reinterpret_cast<const CColLine&>(line),
-            reinterpret_cast<const CColSphere&>(sphere),
-            *reinterpret_cast<CColPoint*>(colPointBuf), dist)) {
-        rear = At<CVector>(colPointBuf, 0);
+            line, sphere, colPoint, dist)) {
+        rear = colPoint.m_vecPosition;
     } else {
         float dx = pPoint->x - rearNeg.x;
         float dy = pPoint->y - rearNeg.y;
@@ -1763,21 +1761,21 @@ void CCarCtrl::DragCarToPoint(CVehicle* pVehicle,
         At<uint8>(pVehicle, 0x511)++;
         if (CCollision::IsStoredPolyStillValidVerticalLine(
                 probe, centreZ - range,
-                *reinterpret_cast<CColPoint*>(colPointBuf),
+                colPoint,
                 reinterpret_cast<CStoredCollPoly*>(polys)))
-            return At<float>(colPointBuf, 0x8);
+            return colPoint.m_vecPosition.z;
         CEntity* hit = nullptr;
         probe.z = centreZ + 1.5f;
         bool ok = CWorld::ProcessVerticalLine(
             probe, centreZ - 2.0f,
-            *reinterpret_cast<CColPoint*>(colPointBuf), hit, true,
+            colPoint, hit, true,
             false, false, false, false, false,
             reinterpret_cast<CStoredCollPoly*>(polys));
         if (!ok) {
             probe.z = centreZ + range;
             ok = CWorld::ProcessVerticalLine(
                 probe, centreZ - range,
-                *reinterpret_cast<CColPoint*>(colPointBuf), hit,
+                colPoint, hit,
                 true, false, false, false, false, false,
                 reinterpret_cast<CStoredCollPoly*>(polys));
         }
@@ -1792,7 +1790,7 @@ void CCarCtrl::DragCarToPoint(CVehicle* pVehicle,
                 (hitFlags & (1ULL << 31));
         At<uint64>(pVehicle, 0x28) = flags;
         At<uint8>(pVehicle, 0x511) = 0;
-        return At<float>(colPointBuf, 0x8);
+        return colPoint.m_vecPosition.z;
     };
     float frontCentreZ =
         pos.z + 0.5f * length * pVehicle->m_pMat->zy;

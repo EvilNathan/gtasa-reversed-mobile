@@ -60,7 +60,7 @@ EXTV(bool, bGangWarsActive, "_ZN9CGangWars15bGangWarsActiveE");
 EXTV(bool, bTrainingMission, "_ZN9CGangWars16bTrainingMissionE");
 
 EXT(bool, IsCloudSlot, (int32), "_Z11IsCloudSloti");
-EXT(char*, GetRockstarID, (), "GetRockstarID"); // imported (U in locked lib)
+EXT(char*, GetRockstarID, (), "GetRockstarID"); // import libSCAnd.so (UND in libGTASA)
 EXT(void, ResetFenceCount, (), "_Z15ResetFenceCountv");
 EXT(void, AddDataFence, (), "_Z12AddDataFencev");
 EXT(void, ReadDataFence, (), "_Z13ReadDataFencev");

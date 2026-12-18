@@ -582,6 +582,8 @@ WEAK alignas(16) char stub_434[65536] asm("CVehicleScanner");
 
 // Weak zero storage for vtables of not-yet-reversed classes
 // (same pattern as test_automobile.cpp; never dereferenced).
+WEAK alignas(16) char vtable_stub_x13[4096] asm("_ZTV11CPedScanner");
+WEAK alignas(16) char vtable_stub_x21[4096] asm("_ZTV15CVehicleScanner");
 WEAK alignas(16) char vtable_stub_0[4096] asm("_ZTV13CAEAudioEntity");
 WEAK alignas(16) char vtable_stub_1[4096] asm("_ZTV21CAEScriptAudioEntity");
 WEAK alignas(16) char vtable_stub_2[4096] asm("_ZTV23CAEFrontendAudioEntity");
@@ -600,14 +602,12 @@ WEAK alignas(16) char vtable_stub_x9[4096] asm("_ZTI7CEntity");
 WEAK alignas(16) char vtable_stub_x10[4096] asm("_ZTI7CObject");
 WEAK alignas(16) char vtable_stub_x11[4096] asm("_ZTI8CVehicle");
 WEAK alignas(16) char vtable_stub_x12[4096] asm("_ZTI9CPhysical");
-WEAK alignas(16) char vtable_stub_x13[4096] asm("_ZTV11CPedScanner");
 WEAK alignas(16) char vtable_stub_x15[4096] asm("_ZTV13CPedModelInfo");
 WEAK alignas(16) char vtable_stub_x16[4096] asm("_ZTV14CAEAudioEntity");
 WEAK alignas(16) char vtable_stub_x17[4096] asm("_ZTV14CEntityScanner");
 WEAK alignas(16) char vtable_stub_x18[4096] asm("_ZTV14CTaskSimpleSay");
 WEAK alignas(16) char vtable_stub_x19[4096] asm("_ZTV14CTimeModelInfo");
 WEAK alignas(16) char vtable_stub_x20[4096] asm("_ZTV15CClumpModelInfo");
-WEAK alignas(16) char vtable_stub_x21[4096] asm("_ZTV15CVehicleScanner");
 WEAK alignas(16) char vtable_stub_x22[4096] asm("_ZTV16CAtomicModelInfo");
 WEAK alignas(16) char vtable_stub_x23[4096] asm("_ZTV16CEventSoundQuiet");
 WEAK alignas(16) char vtable_stub_x24[4096] asm("_ZTV16CTaskSimpleCower");
@@ -624,7 +624,6 @@ WEAK alignas(16) char vtable_stub_x35[4096] asm("_ZTV22CAETwinLoopSoundEntity");
 WEAK alignas(16) char vtable_stub_x36[4096] asm("_ZTV22CDamageAtomicModelInfo");
 WEAK alignas(16) char vtable_stub_x37[4096] asm("_ZTV22CTaskComplexSeekEntityI32CEntitySeekPosCalculatorStandardE");
 WEAK alignas(16) char vtable_stub_x38[4096] asm("_ZTV22CTaskSimpleOnEscalator");
-WEAK alignas(16) char vtable_stub_x40[4096] asm("_ZTV23CAEPedWeaponAudioEntity");
 WEAK alignas(16) char vtable_stub_x41[4096] asm("_ZTV23CTaskComplexLeaveAnyCar");
 WEAK alignas(16) char vtable_stub_x43[4096] asm("_ZTV24CTaskSimpleCarDriveTimed");
 WEAK alignas(16) char vtable_stub_x44[4096] asm("_ZTV25CEventAcquaintancePedHate");

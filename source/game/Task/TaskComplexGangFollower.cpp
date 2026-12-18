@@ -4,6 +4,23 @@
 #include <cstddef>
 #include <cstdlib>
 
+// Static const data (TERAMATI .rodata 0x760848..0x76085F,
+// in this order). ms_nUseClimbing storage lives in
+// InitOverlay.cpp (revstor), not here.
+const float CTaskComplexGangFollower::ms_fDistFromLeaderCanStop =
+    8.0f;
+const float
+    CTaskComplexGangFollower::ms_fDistFromLeaderCanStopSqr =
+    64.0f;
+const float CTaskComplexGangFollower::ms_fTargetSlowDownDist =
+    5.0f;
+const float
+    CTaskComplexGangFollower::ms_fTargetSlowDownDistSqr = 25.0f;
+const float
+    CTaskComplexGangFollower::ms_fLeaderIsMovingDeltaDistSqr =
+    9.0f;
+const int32 CTaskComplexGangFollower::ms_iMaxStaticCounter = 8;
+
 // See header. All offsets/addresses TERAMATI from the arm64
 // disassembly unless marked otherwise. Ped/entity field
 // offsets: +0x08 position (when no matrix), +0x18 matrix ptr

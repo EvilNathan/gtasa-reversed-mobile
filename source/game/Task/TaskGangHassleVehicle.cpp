@@ -551,7 +551,7 @@ CTask* CTaskGangHassleVehicle::ControlSubTask(CPed* ped) {
         // Hit the vehicle: turn force along the hassle
         // direction, then a stack fight task for the collision.
         void* vehicleMatrix = At<void*>(m_pVehicle, 0x18);
-        float dirX, dirY, dirZ; // unset for posId > 5 (quirk)
+        float dirX = 0.0f, dirY = 0.0f, dirZ = 0.0f; // original leaves unset for posId > 5 (unreachable quirk)
         switch (m_posId) {
         case 0:
         case 2:

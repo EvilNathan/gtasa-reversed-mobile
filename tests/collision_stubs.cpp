@@ -1579,14 +1579,11 @@ WEAK alignas(16) char stub_gdata_0[0x1000] asm("AEAudioHardware");
 WEAK alignas(16) char stub_gdata_1[0x1000] asm("AllValidWinJoys");
 WEAK alignas(16) char stub_gdata_2[0x1000] asm("AllowMissionReplay");
 WEAK alignas(16) char stub_gdata_3[0x1000] asm("AmbientLightColourForFrame");
-WEAK alignas(16) char stub_gdata_4[0x1000] asm("AvoidTheWallsFraction");
-WEAK alignas(16) char stub_gdata_5[0x1000] asm("AvoidTheWallsFractionSpeed");
 WEAK alignas(16) char stub_gdata_6[0x1000] asm("BannerWindTabel");
 WEAK alignas(16) char stub_gdata_7[0x1000] asm("CINCAM");
 WEAK alignas(16) char stub_gdata_8[0x1000] asm("DAMPING_LIMIT_IN_FRAME");
 WEAK alignas(16) char stub_gdata_9[0x1000] asm("DAMPING_LIMIT_OF_SPRING_FORCE");
 WEAK alignas(16) char stub_gdata_10[0x1000] asm("DoMissionCleanup");
-WEAK alignas(16) char stub_gdata_11[0x1000] asm("DrunkRotation");
 WEAK alignas(16) char stub_gdata_12[0x1000] asm("FadeDistMult");
 WEAK alignas(16) char stub_gdata_13[0x1000] asm("FilledColPointIndex");
 WEAK alignas(16) char stub_gdata_14[0x1000] asm("HIGHSPEED_ELASTICITY_MULT_COPCAR");
@@ -5522,6 +5519,13 @@ extern "C" __attribute__((weak)) void* stub_pchat__1(void*,void*,void*,void*,voi
 
 // Weak externals for stub_pchat2_ batch (transitive archive pulls via
 // CTaskComplexPartnerChat test; not yet reversed).
+// Ped/Vehicle scanner vtable anchors reverted (batch11): the real
+// vtable pulls CEntityScanner::ScanForEntitiesInRange, which
+// crashes the scanner host tests' fake ped; weak stubs stay.
+extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,void*,void*) asm("_ZTV11CPedScanner");
+extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,void*,void*) { return nullptr; }
+extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) asm("_ZTV15CVehicleScanner");
+extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__0(void*,void*,void*,void*,void*,void*) asm("AmmoForWeapon_OnStreet");
 extern "C" __attribute__((weak)) void* stub_pchat2__0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__1(void*,void*,void*,void*,void*,void*) asm("AudioSetHRTF");
@@ -5715,14 +5719,7 @@ extern "C" __attribute__((weak)) void* stub_pchat2__97(void*,void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_pchat2__97(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__98(void*,void*,void*,void*,void*,void*) asm("tempTimeOffset");
 extern "C" __attribute__((weak)) void* stub_pchat2__98(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__106(void*,void*,void*,void*,void*,void*) asm("_ZTV23CAEPedWeaponAudioEntity");
-extern "C" __attribute__((weak)) void* stub_pchat2__106(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,void*,void*) asm("_ZTV11CPedScanner");
-extern "C" __attribute__((weak)) void* stub_pchat2__117(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) asm("_ZTV15CVehicleScanner");
-extern "C" __attribute__((weak)) void* stub_pchat2__153(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
-// Weak externals for stub_pchat3_ batch (not yet reversed).
 
 // Weak stub: CMenuManager::DrawWindow(CRect const&, char*, unsigned char,
 // CRGBA, unsigned char, unsigned char) — prevents Font.o pulling
@@ -7504,8 +7501,6 @@ extern "C" __attribute__((weak)) char stub_wv_vt_seek_entity[512] asm("_ZTV22CTa
 extern "C" __attribute__((weak)) char stub_wv_vt_seek_entity[512] = {};
 extern "C" __attribute__((weak)) char stub_wv_vt_seek_calc[256] asm("_ZTV32CEntitySeekPosCalculatorXYOffset");
 extern "C" __attribute__((weak)) char stub_wv_vt_seek_calc[256] = {};
-extern "C" __attribute__((weak)) char stub_wv_vt_save_screen[256] asm("_ZTV10SaveScreen");
-extern "C" __attribute__((weak)) char stub_wv_vt_save_screen[256] = {};
 extern "C" __attribute__((weak)) char stub_wv_mi_telly[64] asm("MI_TELLY");
 extern "C" __attribute__((weak)) char stub_wv_mi_telly[64] = {};
 extern "C" __attribute__((weak)) void* stub_wv_event_vehicle_steal_c(void*,void*,void*,void*,void*,void*) asm("_ZN19CEventVehicleToStealC1EP8CVehicle");
@@ -7682,6 +7677,8 @@ extern "C" __attribute__((weak)) char stub_wy_ti_event_acq_ped[64] asm("_ZTI21CE
 extern "C" __attribute__((weak)) char stub_wy_ti_event_acq_ped[64] = {};
 extern "C" __attribute__((weak)) void* stub_wy_event_acq_lifetime(void*,void*,void*,void*,void*,void*) asm("_ZNK21CEventAcquaintancePed11GetLifeTimeEv");
 extern "C" __attribute__((weak)) void* stub_wy_event_acq_lifetime(void*,void*,void*,void*,void*,void*) { return nullptr; }
+// DeleteScreen vtable anchor conflicts with the strong asm D0 in
+// DeleteScreen.cpp (batch11), so this weak stub stays for now.
 extern "C" __attribute__((weak)) char stub_wy_vt_delete_screen[256] asm("_ZTV12DeleteScreen");
 extern "C" __attribute__((weak)) char stub_wy_vt_delete_screen[256] = {};
 extern "C" __attribute__((weak)) char stub_wy_ti_task_simple_none[64] asm("_ZTI15CTaskSimpleNone");

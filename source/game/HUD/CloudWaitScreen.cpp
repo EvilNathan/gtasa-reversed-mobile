@@ -37,7 +37,7 @@ namespace {
 extern "C" {
 GxtChar* CTextGet(void* self, const char* tag)
     asm("_ZN5CText3GetEPKc");
-// Undefined import in the locked build (TERAMATI, nm U);
+// Import from libSCAnd.so (UND in libGTASA, TERAMATI);
 // return semantics beyond ==0 / ==1 / other are BELUM
 // TERBUKTI.
 int32 GetCloudUploadResult() asm("GetCloudUploadResult");

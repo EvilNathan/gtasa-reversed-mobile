@@ -47,6 +47,8 @@ bool IsSCCloudAvailable() asm("_Z18IsSCCloudAvailablev");
 void AddMenuStat(int32 stat, int32 value)
     asm("_Z11AddMenuStat8MenuStati");
 void SetAndroidPaused(int32 paused) asm("_Z16SetAndroidPausedi");
+// Import from libSCAnd.so (UND in libGTASA; spelling CLub
+// is the original dynsym name in both libraries).
 void EnterSocialCLub() asm("_Z15EnterSocialCLubv");
 void MenuApplyAudioSettings() asm("_Z23Menu_ApplyAudioSettingsv");
 int32 OSScreenGetHeight() asm("_Z18OS_ScreenGetHeightv");
@@ -102,7 +104,7 @@ extern uint8 AEAudioHardware[] asm("AEAudioHardware");
 extern uint8 TheText[] asm("TheText");              // 0xCA0888
 extern RwOpenGLVertex maVertices[8] asm("maVertices"); // 0x8BE868
 extern bool bInputDialogActive asm("_ZL18bInputDialogActive");
-extern bool SigningOutfromApp asm("SigningOutfromApp"); // undefined
+extern bool SigningOutfromApp asm("SigningOutfromApp"); // import libSCAnd.so (1 B)
 
 namespace {
 

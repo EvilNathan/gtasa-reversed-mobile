@@ -254,7 +254,11 @@ int32 CFormation::FindNearestAvailableDestination(CVector pos,
 }
 
 void CFormation::DistributeDestinations(CPedList* pedList) {
-    CPointList pedPositions{};
+    // RawPoint/SetRawPoint index past the 24-point cap by ped
+    // index (quirk); pad so i <= 31 stays inside the allocation.
+    struct PaddedPointList { CPointList list; float pad[18]; };
+    PaddedPointList pedPositionsBuf{};
+    CPointList& pedPositions = pedPositionsBuf.list;
     EmptyPointList(pedPositions);
     std::memcpy(&m_Peds, pedList, sizeof(CPedList));
     const int32 nPeds = m_Peds.m_nMembers;

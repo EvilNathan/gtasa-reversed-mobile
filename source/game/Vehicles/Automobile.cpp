@@ -3468,10 +3468,10 @@ void CAutomobile::ProcessHarvester() {
         bodyPartModel = MI_HARVESTERBODYPART2;
         break;
     case 2:
-        bodyPartModel = At<int32>(&MI_HARVESTERBODYPART1, 8);
+        bodyPartModel = MI_HARVESTERBODYPART3;
         break;
     case 5:
-        bodyPartModel = At<int32>(&MI_HARVESTERBODYPART1, 12);
+        bodyPartModel = MI_HARVESTERBODYPART4;
         break;
     default:
         break;

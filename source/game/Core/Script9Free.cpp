@@ -1820,7 +1820,7 @@ int8 CRunningScript::ProcessCommands1700To1799(int32 commandId) {
         // initializers; type > 9 leaves the colour registers
         // unset in the original (quirk kept, BELUM TERBUKTI
         // values on that path).
-        uint8 r, g, b, a;
+        uint8 r = 0, g = 0, b = 0, a = 0; // original leaves colour regs unset for type outside 0..9 (quirk, batch11)
         if (static_cast<uint32>(type - 3) <= 6) {
             r = 255; g = 0; b = 0; a = 0x60; // COLMISSIONTORUS
         } else if (static_cast<uint32>(type) <= 2) {

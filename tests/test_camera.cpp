@@ -38,10 +38,7 @@ WEAK void stub_Normalise(void* p) {
 
 WEAK alignas(16) char stub_data_1[8192] asm("AEAudioHardware");
 WEAK alignas(16) char stub_data_2[8192] asm("AudioEngine");
-WEAK alignas(16) char stub_data_3[8192] asm("AvoidTheWallsFraction");
-WEAK alignas(16) char stub_data_4[8192] asm("AvoidTheWallsFractionSpeed");
 WEAK alignas(16) char stub_data_5[8192] asm("CINCAM");
-WEAK alignas(16) char stub_data_6[8192] asm("DrunkRotation");
 WEAK alignas(16) char stub_data_7[8192] asm("RsGlobal");
 WEAK alignas(16) char stub_data_8[8192] asm("Scene");
 WEAK alignas(16) char stub_data_9[8192] asm("SequenceOfBoatCams");

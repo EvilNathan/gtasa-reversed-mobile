@@ -295,8 +295,13 @@ void CPlaceable_SetMatrix(void* placeable, const CMatrix& matrix)
 // thread/atomics semantics BELUM TERBUKTI.
 extern void* renderQueue asm("renderQueue");
 extern uint8 AEAudioHardware[] asm("AEAudioHardware");
-extern float AvoidTheWallsFraction asm("AvoidTheWallsFraction");
-extern float DrunkRotation asm("DrunkRotation");
+// File-static in the original Camera.cpp (LOCAL OBJECT 4 B
+// .bss, DWARF decl lines 376/377/272); asm labels keep the
+// _ZL mangling with global binding (Cam.cpp pattern) so the
+// two-sided adapter can reach rev__ZL... .
+float AvoidTheWallsFraction
+    asm("_ZL21AvoidTheWallsFraction"); // 0xBBB8EC
+float DrunkRotation asm("_ZL13DrunkRotation"); // 0xBBB950
 void CCam_KeepTrackOfTheSpeed(void* cam, const CVector& source,
                               const CVector& target, const CVector& up,
                               const float& alpha, const float& beta,
@@ -329,8 +334,8 @@ extern uint8 gMobileMenu[] asm("gMobileMenu");
 extern bool gPlayerPedVisible asm("gPlayerPedVisible");
 void CCam_Get_TwoPlayer_AimVector(void* cam, CVector& out)
     asm("_ZN4CCam23Get_TwoPlayer_AimVectorER7CVector");
-extern float AvoidTheWallsFractionSpeed
-    asm("AvoidTheWallsFractionSpeed");
+float AvoidTheWallsFractionSpeed
+    asm("_ZL26AvoidTheWallsFractionSpeed"); // 0xBBB8F0
 extern CColPoint gaTempSphereColPoints[] asm("gaTempSphereColPoints");
 bool CPedIntelligence_GetUsingParachuteBool(const void* intel)
     asm("_ZNK16CPedIntelligence17GetUsingParachuteEv");

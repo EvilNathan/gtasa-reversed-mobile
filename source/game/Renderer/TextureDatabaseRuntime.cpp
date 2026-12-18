@@ -401,7 +401,7 @@ void TextureDatabaseRuntime::RenderingTextureEntry(
     TextureDatabaseEntry* entry) {
     if (pumpHack)
         return;
-    uint32 index;
+    uint32 index = 0; // unset only when db == nullptr (already a null deref)
     TextureDatabaseRuntime* db = GetDatabaseFor(entry, &index);
     if (entry->status == 1) {
         entry->status = 2;
@@ -412,7 +412,7 @@ void TextureDatabaseRuntime::RenderingTextureEntry(
 // 0x286AC4.
 void TextureDatabaseRuntime::CanUnloadTextureEntry(
     TextureDatabaseEntry* entry) {
-    uint32 index;
+    uint32 index = 0; // unset only when db == nullptr (already a null deref)
     TextureDatabaseRuntime* db = GetDatabaseFor(entry, &index);
     if (entry->status == 1 || entry->status == 2) {
         entry->status = 4;

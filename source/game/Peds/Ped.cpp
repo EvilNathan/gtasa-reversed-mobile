@@ -5534,7 +5534,10 @@ int32 CPed::ProcessEntityCollision(CEntity* entity,
     bool simplePath =
         (fieldAt<uint32>(this, 0x64) & 0x19000) ||
         m_pAttachToEntity || entityType == 3;
-    uint8 groundPoint[0x2C];
+    // Two per-disc points: ProcessColModels writes aColPoints2[i]
+    // per line/disc (up to 2 here) and the head check reads
+    // point[1].m_vecPosition.z at +0x34 (batch11 triage).
+    uint8 groundPoint[2 * 0x2C];
     std::memset(groundPoint, 0, sizeof(groundPoint));
     int32 count = 0;
     bool secondPass = false;

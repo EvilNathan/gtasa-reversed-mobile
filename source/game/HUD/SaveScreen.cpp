@@ -151,3 +151,19 @@ void SaveScreen::SaveScreenSelection::Save() {
                                  nullptr));
     }
 }
+
+// SaveScreen has no key function (no own virtual override,
+// inline ctor, implicit dtor), so its vtable is weak and
+// only emitted where the class is instantiated -- and no TU
+// instantiates it (MobileMenu raw-builds it and stamps the
+// vptr from an asm external). This never-called anchor
+// forces the weak vtable emission here, in the owning TU,
+// matching the original weak _ZTV10SaveScreen (0x826880,
+// 184 bytes). Slot order/targets match the original
+// relocations except the D1 slot (our declared intermediate
+// destructors, see SaveScreen.h) and the host RTTI slot.
+namespace {
+__attribute__((used)) SaveScreen* EmitSaveScreenVTable() {
+    return new SaveScreen;
+}
+} // namespace

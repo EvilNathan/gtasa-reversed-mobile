@@ -113,3 +113,19 @@ void CAEPedWeaponAudioEntity::Service() {
     else
         StopFlameThrowerIdleGasLoop();
 }
+
+// CAEPedWeaponAudioEntity has no key function (no
+// UpdateParameters override, inline ctor, defaulted dtor),
+// so its vtable is weak and only emitted where the class
+// is instantiated -- and no TU instantiates it (embedded
+// opaque in CPed, vptr stamped from an asm external). This
+// never-called anchor forces the weak vtable emission
+// here, matching the original weak
+// _ZTV23CAEPedWeaponAudioEntity (0x8322B8, 24 bytes, single
+// inherited CAEWeaponAudioEntity::UpdateParameters slot).
+namespace {
+__attribute__((used)) CAEPedWeaponAudioEntity*
+EmitPedWeaponAudioVTable() {
+    return new CAEPedWeaponAudioEntity;
+}
+} // namespace
