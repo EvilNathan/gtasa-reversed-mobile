@@ -1,4 +1,4 @@
-# AUDIT-BATCH — klaim batch1–batch5 (1.207 simbol), HEAD `d9fc4e2`
+# AUDIT-BATCH — klaim batch1–batch9 (1.249 simbol) + batch10 host, HEAD `39a0939`
 
 Audit read-only atas `device-test/native/tests/test_batch*.cpp` (35 file:
 batch1 9 + batch2 7 + batch3 7 + batch4 7 + batch5 5),
@@ -6,12 +6,16 @@ batch1 9 + batch2 7 + batch3 7 + batch4 7 + batch5 5),
 `tools/gen_includes.py`, dan `RUN-PLAN-BATCH.md`. Ditulis di HEAD
 `33c6557` untuk batch1+2, diperbarui di HEAD `e5fcd87` (batch4
 library) untuk batch3+4, **diperbarui lagi di HEAD `d9fc4e2`**
-(host triage cluster 1) untuk batch5 + host suite. Batch6 sedang
-diport atas Calc/Mix/aluMix 4 + `opensl_callback` (§7) dan belum
-masuk audit ini. Konteks: cases total **16.036**, verified tetap
-**12.636/18.265 (69,18%)**, ADB offline — tidak ada build/run
-perangkat di audit ini. Label: TERAMATI = hasil parse/hitung
-langsung; INFERENSI = penilaian; BELUM TERBUKTI di §10.
+(host triage cluster 1) untuk batch5 + host suite, §11 untuk
+batch6–batch8, dan **§12 di HEAD `39a0939`** untuk batch9 +
+batch10 host (berdasarkan `proposals/batch10/*.md`). §1–§10 di
+bawah adalah keadaan HEAD `d9fc4e2` apa adanya (batch1–5);
+angka terkini ada di §11–§12. Konteks terkini: cases total
+**16.077**, klaim unik **18.228**, sisa belum terklaim **37
+baris**, verified tetap **12.636/18.265 (69,18%)**, ADB offline —
+tidak ada run perangkat di audit ini. Label: TERAMATI = hasil
+parse/hitung langsung; INFERENSI = penilaian; BELUM TERBUKTI
+di §10/§12.
 
 ## 1. Ringkasan (TERAMATI)
 
@@ -516,3 +520,135 @@ TERAMATI `and w8,w5,#1`/`and w9,w6,#1`, test host
 `test_ae_audio_hardware` hijau). Verified tetap **12.636** —
 tidak ada run perangkat gelombang ini (ADB proxy closed),
 semua klaim batch6–8 BELUM TERBUKTI.
+
+## 12. Pembaruan batch9 + batch10 host (2026-12-19, HEAD `39a0939`)
+
+Berdasarkan `proposals/batch10/*.md` (8 dokumen: `runplan-update`,
+`unclaimed37`, `host-suite`, `hostfix-killthreats`, `hostfix-l29`,
+`apply-verified-audit`, `proposals-audit`, `unintegrated17`),
+semuanya kerja host dengan ADB offline. Verified tetap
+**12.636/18.265 (69,18%)** — tidak ada run perangkat, semua klaim
+batch9 BELUM TERBUKTI, hijau host bukan verified.
+
+### Batch9 (`a2fd7ef`) + build (`7ede7ab`)
+
+- Batch9: 1 file (`test_batch9_rasterfast.cpp`), grup
+  `batch9(1/1)`, case `b9_rasterfast` mengklaim
+  `_rwOpenGLRasterRenderFast` @0x2423DC — 1 baris terakhir yang
+  masih bisa di-adapter jujur dari sisa 38 sesudah batch8
+  (pola fixture sprite batch2, konstanta scaled=0/opaque=1
+  dibedakan teramati). Batch1–9 total: **40 file, 695 case,
+  1.249 klaim**; plafon batch1–9 **13.885 (76,02%)**, batch6–9
+  saja 5 file/37 case/42 klaim → 12.678 (69,41%).
+- `tools/gen_includes.py` diperbaiki (separator komentar `//` +
+  konkatenasi string): 4 case yatim yang dulu tak ter-parse (§5)
+  kini masuk `kCases` — `lib/jpeg_huffman_dct_helpers`,
+  `coremath8/wanted_crimes`, `skin_hanim/generic_matrix_blend`,
+  `wave77/w77_nv_texture`. Klaimnya semua sudah terklaim case
+  lain, jadi klaim unik tak bertambah; yang berubah jumlah case
+  grupnya (`coremath8` 3/5, `skin_hanim` 3/3, `wave77` 8/8;
+  `lib` di luar pending).
+- `library/openal_efx_livecontext` (17 klaim) dibuat fail-closed:
+  probe device/context/current gagal di sisi mana pun = case
+  fail, bukan pass netral yang menaikkan 17 simbol tak terpanggil.
+- Build APK penuh `7ede7ab`: `device-test/build/gtarev-test.apk`
+  **60.384.240 byte**, cases 16.077, 0 error link (TERAMATI).
+
+### Inventaris terkini (TERAMATI, parse ulang batch10)
+
+236 file test, 295 grup filter, **16.077 case**, 26.446 instans
+klaim, **18.228 klaim unik** (49 qualified; semua ter-resolve
+tepat 1 baris ledger, 0 tak ter-resolve, 0 bare duplikat),
+5.592 klaim unik belum verified. Plafon inventaris
+**18.228/18.265 (99,80%)**. Pending RUN-PLAN-BATCH: **250 grup /
+11.038 case / 5.368 klaim** belum-verified unik, plafon pending
+**18.004/18.265 (98,57%)**; 224 klaim belum-verified unik hanya
+terjangkau grup non-pending. Penempatan batch6–9 di daftar kecil
+B2–B9c (220 grup/1.716 case/3.406 klaim per-grup) diterapkan di
+RUN-PLAN-BATCH §6: `batch8_gate(29/29)` B3, `batch7(5/6)` +
+`batch6(1/5)` B7, `batch8(1/1)` + `batch9(1/1)` B9c (4 grup —
+mengoreksi catatan lama "B9c 1 grup"); 15 grup lama bergeser
+batch, B0/B1/B2/B10–B20 tak berubah.
+
+### Sisa 37 belum terklaim (`unclaimed37.md`)
+
+**37 baris/728 byte**, semuanya `reversed`: 27 fragmen
+`e843419@` (216 byte) + 7 `__cxx_global_array_dtor` duplikat
+tanpa badan rev callable (152 byte: 128 + 6×4) + 1 parsial
+`HandleBeachToysStuff` (72 byte) + 2 mustahil
+(`RenderFrontendSkinEdit` 284 byte, `IdleThread` 4 byte) +
+0 bisa diadapter. INFERENSI audit: tidak ada adapter jujur
+tersisa dalam keadaan source sekarang; plafon inventaris tetap
+18.228 sampai ada perubahan source/kebijakan, bukan pekerjaan
+adapter. Keluarga gdtor: 46 baris ledger, 39 terklaim
+(termasuk qualified batch8 `__cxx_global_array_dtor.42@0x2324E4`),
+7 sisa nama polos yang klaim polosnya ditolak `gen_includes.py`.
+
+### Host suite batch10: 1.309 → 1.313/1.313 terbukti
+
+- Run suite penuh pertama yang tercatat (`host-suite.md`,
+  2026-12-19 ±01:14–01:32 WIB di HEAD `7ede7ab`, build
+  inkremental + build ulang paksa target fokus): **1.309/1.313**,
+  4 merah deterministik — klaim 1.313/1.313 di §11 (`11f1e1d`)
+  ternyata inferensi dari fix `l32`/`l47`, bukan run penuh, dan
+  tidak ter-reproduksi. `l32`/`l47` sendiri keduanya hijau.
+  Empat merah: 3× keluarga `CTaskAllocatorKillThreats*`
+  (2 segfault + 1 abort assert) + `test_lib_l29_nv_libs`
+  (abort assert `findDataString`). INFERENSI dari diff: keempatnya
+  kemungkinan sudah merah sebelum batch6, bukan regresi batch6–9.
+- Fix killthreats (`hostfix-killthreats.md`): bug test, bukan bug
+  reversed/UB — 7 simbol vtable shell tak ter-stub menarik
+  `Task.cpp.o` asli dari `libgtarev.a`, definisi strong asli
+  menimpa recording fake weak. Sesudah stub dilengkapi: 3/3 hijau
+  berulang (5× serial, ctest 3/3, ASan bersih).
+- Fix l29 (`hostfix-l29.md`): test yang salah, source benar —
+  assert lama tidak memodelkan quirk batas `length` perilaku asli
+  (disasm `_Z14findDataStringPKcS0_i` @0x331cb8 di lib
+  `ab39a4ce…`; perilaku di hash terkunci `12527bfd…` BELUM
+  TERBUKTI). Test kini mengunci kedua sisi aturan
+  (`length=6` → `xneon+1`, `length=9` → `nullptr`); source tak
+  disentuh, hijau berulang.
+- Sesudah kedua fix (`39a0939`): **host suite 1.313/1.313 terbukti run penuh
+  2026-12-19**. Hijau host tidak menaikkan
+  verified dan tidak membuktikan pass-rate perangkat.
+
+### Audit apply + proposals (batch10)
+
+- `apply-verified-audit.md`: `apply_verified.py` **SIAP** untuk
+  run B0–B20 dengan prosedur RUN-PLAN §8 apa adanya (uji sintetis
+  di `/tmp`, ledger repo tak disentuh; propagasi qualified sudah
+  jalan di `generate_ledger.py`, docstring apply yang bilang
+  sebaliknya sudah basi). Lima risiko yang wajib disadari
+  koordinator: (1) klaim parsial ikut naik — apply menaikkan
+  seluruh `symbols[]` case pass tanpa melihat `detail`, penjaganya
+  hanya kejujuran klaim adapter; (2) tidak ada veto regresi
+  pass-lalu-fail; (3) loop §8 melewati file `.partial` — hasil
+  parsial sah harus di-apply eksplisit per file; (4) satu baris
+  JSON rusak/terpotong membatalkan seluruh file (fail-closed,
+  overrides utuh); (5) `verified_total` output apply ≠ angka
+  verified ledger — angka resmi dari `docs/PROGRESS.md` sesudah
+  regen. Juga: tanggal argumen wajib eksplisit (default
+  `2026-12-17` basi), REFUSED tidak mengubah exit code.
+- `proposals-audit.md` + `unintegrated17.md`: draft proposal
+  679 case/3.449 klaim unik, 3.432 (99,5%) sudah terklaim adapter
+  tracked. Sisa 17 klaim draft yang string-nya tak ada di tests
+  ternyata **bukan simbol terlewat**: 13 typo panjang prefix
+  mangled di klaim+`c.pair()`, 2 typo klaim saja, 1 typo +
+  placeholder vakum, 1 nama bare duplikat (`start_input_pass`);
+  dengan ejaan benar 17 klaim = 18 baris ledger yang semuanya
+  sudah terklaim (10 `verified` + 8 `reversed` menunggu run).
+  Integrasi baru: **0**, tolak 17/17 string draft apa adanya.
+  Rekomendasi arsip dijalankan di `39a0939`: 124 file `.md`
+  proposals ter-commit sebagai dokumentasi keputusan, draft
+  `.cpp` slice dihapus (0 tersisa di tree).
+
+### BELUM TERBUKTI (batch9/batch10)
+
+- Pass-rate/setup-fail semua klaim batch6–9 (37 case/42 klaim,
+  termasuk `batch6` all-or-nothing 5 klaim/1 case dan oracle
+  PlayTrack `batch8_gate`) — ADB offline, belum ada run perangkat.
+- Realisasi plafon pending 18.004 dan plafon batch1–9 13.885
+  adalah aritmetika klaim, bukan janji.
+- Kesetaraan slot/global/alamat terhadap target terkunci
+  `12527bfd…` tetap belum terbukti (audit berbasis `ab39a4ce…`),
+  termasuk quirk `findDataString` fix l29.
