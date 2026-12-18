@@ -126,12 +126,12 @@ struct FakeAtomic {
     alignas(16) uint8 atomic[0xA8] = {};
     alignas(16) uint8 geometry[0xA8] = {};
     alignas(16) uint8 material[0x28] = {};
-    void* materials[1] = {};
+    void* materials[2] = {}; // source memakai materials[1] (disasm 0x4312DC)
     static int callbackCalls;
     static void* callbackAtomic;
     FakeAtomic() {
         F<void*>(atomic, 0x30) = geometry;
-        materials[0] = material;
+        materials[1] = material;
         F<void*>(geometry, 0x28) = materials;
         F<void*>(atomic, 0x70) = reinterpret_cast<void*>(&RenderCB);
     }

@@ -197,15 +197,23 @@ void TestDownsampler() {
     comps[2].h_samp_factor = 1;
     comps[2].v_samp_factor = 2;
     comps[2].downsampled_width = 3;
+    // Fork ini menulis width_in_blocks*8 kolom (disasm
+    // 0x56A46C.., triase r6), bukan downsampled_width; tanpa
+    // width_in_blocks cols=0 dan expand tepi kanan menulis
+    // keluar buffer input sempit.
+    comps[0].width_in_blocks = 1;
+    comps[1].width_in_blocks = 1;
+    comps[2].width_in_blocks = 1;
     jinit_downsampler(&c);
     c.downsample->start_pass(&c);
     // Input rows.
-    JSAMPLE in0[2][8] = {{10, 20, 30, 40, 50, 0, 0, 0},
-                         {11, 21, 31, 41, 51, 0, 0, 0}};
-    JSAMPLE in1[2][8] = {{0, 10, 20, 30, 40, 50, 0, 0},
-                         {10, 20, 30, 40, 50, 60, 0, 0}};
-    JSAMPLE in2[2][8] = {{0, 10, 20, 30, 40, 0, 0, 0},
-                         {0, 0, 0, 0, 0, 0, 0, 0}};
+    // Baris input selebar width_in_blocks*16: expand tepi
+    // kanan h2v1/h2v2 memset sampai lebar itu.
+    JSAMPLE in0[2][16] = {{10, 20, 30, 40, 50},
+                          {11, 21, 31, 41, 51}};
+    JSAMPLE in1[2][16] = {{0, 10, 20, 30, 40, 50},
+                          {10, 20, 30, 40, 50, 60}};
+    JSAMPLE in2[2][16] = {{0, 10, 20, 30, 40}, {0}};
     JSAMPROW rows0[2] = {in0[0], in0[1]};
     JSAMPROW rows1[2] = {in1[0], in1[1]};
     JSAMPROW rows2[2] = {in2[0], in2[1]};
@@ -217,7 +225,9 @@ void TestDownsampler() {
     JSAMPARRAY out[3] = {orows0, orows1, orows2};
     c.downsample->downsample(&c, in, 0, out, 0);
     CHECK(out0[0][0] == 10 && out0[1][4] == 51); // fullsize copy
-    // h2v2: (0+10+10+20+2)>>2 = 10; odd last: (40+50+1)>>1 = 45
+    // h2v2 bias dither 1,2,1: (1+0+10+10+20)>>2 = 10;
+    // expand tepi (image_width=5) menimpa sampel ke-6 dgn
+    // sampel terakhir: kolom2 (1+40+40+50+50)>>2 = 45
     CHECK(out1[0][0] == 10);
     CHECK(out1[0][2] == 45);
     // h2v1: (0+10+1)>>1 = 5; odd last = 40
@@ -231,16 +241,17 @@ void TestDownsampler() {
     comp.h_samp_factor = 1;
     comp.v_samp_factor = 1;
     comp.downsampled_width = 2;
+    comp.width_in_blocks = 1; // cols=8, expand ke 3*8=24
     c2.comp_info = &comp;
     c2.num_components = 1;
     c2.image_width = 6;
     c2.max_h_samp_factor = 3;
     c2.max_v_samp_factor = 1;
     jinit_downsampler(&c2);
-    JSAMPLE inr[1][6] = {{0, 30, 60, 90, 120, 150}};
+    JSAMPLE inr[1][24] = {{0, 30, 60, 90, 120, 150}};
     JSAMPROW irows[1] = {inr[0]};
     JSAMPARRAY inb[1] = {irows};
-    JSAMPLE outr[1][4]{};
+    JSAMPLE outr[1][8]{};
     JSAMPROW orow[1] = {outr[0]};
     JSAMPARRAY outb[1] = {orow};
     c2.downsample->downsample(&c2, inb, 0, outb, 0);

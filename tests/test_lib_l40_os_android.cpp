@@ -3,10 +3,24 @@
 
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <queue>
 #include <string>
 #include <vector>
+
+// Triase host-suite: side-effect di dalam assert() hilang saat
+// -DNDEBUG (Release) -> global tak terinisialisasi -> SEGV.
+// Paksa assert selalu dievaluasi.
+#undef assert
+#define assert(cond)                                                     \
+    do {                                                                 \
+        if (!(cond)) {                                                   \
+            std::fprintf(stderr, "ASSERT FAIL %s:%d: %s\n", __FILE__,    \
+                         __LINE__, #cond);                               \
+            std::abort();                                                \
+        }                                                                \
+    } while (0)
 
 // --- fake JNI -------------------------------------------------
 static _JNIEnv g_env;

@@ -220,6 +220,7 @@ int main() {
     // JCMAINCT/JCPREPCT init + start_pass
     cinfo.raw_data_in = FALSE;
     cinfo.comp_info[0].width_in_blocks = 2;
+    cinfo.comp_info[0].h_samp_factor = 1; // jinit_c_prep membagi lebar dgn ini (disasm 0x569F4C)
     cinfo.comp_info[0].v_samp_factor = 1;
     cinfo.max_h_samp_factor = 1;
     cinfo.max_v_samp_factor = 1;

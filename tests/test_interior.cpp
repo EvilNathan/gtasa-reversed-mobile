@@ -417,12 +417,15 @@ float CPedGeometryAnalyser::ms_fPedNominalRadius = 0.35f;
 
 static uint8 g_modelInfoBuffers[64][0x60];
 static uint8 g_colBuffers[64][0x20];
-static void* g_modelInfoPtrs[64];
+// Asli: array ms_modelInfoPtrs[20000], bukan pointer-ke-array
+// (source Interior.cpp mendeklarasikan array); stub pointer
+// membuat PlaceObject membaca di luar stub -> SEGV.
 class CModelInfo {
 public:
-    static void** ms_modelInfoPtrs;
+    static void* ms_modelInfoPtrs[64];
 };
-void** CModelInfo::ms_modelInfoPtrs = g_modelInfoPtrs;
+void* CModelInfo::ms_modelInfoPtrs[64];
+static void* (&g_modelInfoPtrs)[64] = CModelInfo::ms_modelInfoPtrs;
 static void InitModelInfos() {
     for (int32 i = 0; i < 64; i++) {
         std::memset(g_modelInfoBuffers[i], 0, 0x60);

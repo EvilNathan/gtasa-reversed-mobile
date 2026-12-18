@@ -968,7 +968,6 @@ int mpg123_set_filesize(Mpg123Handle *mh, long size) {
     return MPG123_OK;
 }
 
-long mpg123_length(Mpg123Handle *mh) asm("mpg123_length");
 long mpg123_length(Mpg123Handle *mh) {
     if (!mh) return -1;
     int ret = ensure_frame(mh);
@@ -1184,8 +1183,6 @@ void mpg123_delete(Mpg123Handle *mh) {
     std::free(mh);
 }
 
-const char *mpg123_plain_strerror(int errcode)
-    asm("mpg123_plain_strerror");
 const char *mpg123_plain_strerror(int errcode) {
     // Tabel 43 string di 0x8223B0 -> rodata 0x71F073.. (TERAMATI isi persis).
     static const char *const kErrors[43] = {
@@ -1264,6 +1261,8 @@ extern "C" void mpg123_exit() __attribute__((alias("_ZN9l21mpg12311mpg123_exitEv
 extern "C" void mpg123_feed() __attribute__((alias("_ZN9l21mpg12311mpg123_feedEPNS_12Mpg123HandleEPKhm")));
 extern "C" void mpg123_feedseek() __attribute__((alias("_ZN9l21mpg12315mpg123_feedseekEPNS_12Mpg123HandleEliPl")));
 extern "C" void mpg123_getformat() __attribute__((alias("_ZN9l21mpg12316mpg123_getformatEPNS_12Mpg123HandleEPlPiS3_")));
+extern "C" void mpg123_length() __attribute__((alias("_ZN9l21mpg12313mpg123_lengthEPNS_12Mpg123HandleE")));
+extern "C" void mpg123_plain_strerror() __attribute__((alias("_ZN9l21mpg12321mpg123_plain_strerrorEi")));
 extern "C" void mpg123_init() __attribute__((alias("_ZN9l21mpg12311mpg123_initEv")));
 extern "C" void mpg123_new() __attribute__((alias("_ZN9l21mpg12310mpg123_newEPKcPi")));
 extern "C" void mpg123_open_feed() __attribute__((alias("_ZN9l21mpg12316mpg123_open_feedEPNS_12Mpg123HandleE")));

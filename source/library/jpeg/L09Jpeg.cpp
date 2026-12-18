@@ -260,20 +260,15 @@ void sep_downsample(jpeg_compress_struct* cinfo,
         reinterpret_cast<my_downsampler*>(cinfo->downsample);
     for (int ci = 0; ci < cinfo->num_components; ++ci) {
         jpeg_component_info* comp = &cinfo->comp_info[ci];
-        // Prep buffers a whole iMCU row (max_v*DCTSIZE color
-        // rows) and calls downsample once; each method call
-        // consumes max_v input rows and writes v_samp output
-        // rows, so loop over the DCTSIZE row groups. The
-        // single-call form encoded only the first max_v input
-        // rows per iMCU row (TERAMATI host repro: decoded
-        // rows 2..7 black, r19 jpeg compress).
-        for (int g = 0; g < DCTSIZE; ++g)
-            (*downsample->methods[ci])(
-                cinfo, comp,
-                input_data[ci] + in_row +
-                    g * cinfo->max_v_samp_factor,
-                output_data[ci] +
-                    (out_row + g) * comp->v_samp_factor);
+        // TERAMATI disasm 0x56A3CC (triase host-suite): method
+        // dipanggil SEKALI per komponen; x2=input[ci]+in_row,
+        // x3=output[ci]+out_row*v_samp_factor. Loop DCTSIZE
+        // r19 menyimpang (kompensasi prep controller yg salah,
+        // lihat L10 pre_process_data) dan SEGV di test unit
+        // yg menyediakan max_v baris sesuai kontrak asli.
+        (*downsample->methods[ci])(
+            cinfo, comp, input_data[ci] + in_row,
+            output_data[ci] + out_row * comp->v_samp_factor);
     }
 }
 

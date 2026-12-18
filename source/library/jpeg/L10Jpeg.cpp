@@ -428,7 +428,11 @@ void pre_process_data(jpeg_compress_struct* cinfo,
                       JDIMENSION out_rows_avail) { // 0x569FCC
     auto* prep = reinterpret_cast<my_c_prep_controller*>(
         cinfo->prep);
-    JDIMENSION numrows = cinfo->max_v_samp_factor * DCTSIZE;
+    // TERAMATI disasm 0x569FCC: numrows = max_v_samp_factor
+    // ([cinfo+0x12c]) langsung, BUKAN *DCTSIZE; out_row_ctr
+    // naik 1 per panggilan downsample (add #1 @0x56A150).
+    JDIMENSION numrows =
+        static_cast<JDIMENSION>(cinfo->max_v_samp_factor);
     while (*in_row_ctr < in_rows_avail &&
            *out_row_ctr < out_rows_avail) {
         JDIMENSION in_rows = in_rows_avail - *in_row_ctr;
@@ -449,10 +453,10 @@ void pre_process_data(jpeg_compress_struct* cinfo,
             for (int32 ci = 0; ci < cinfo->num_components; ++ci) {
                 jpeg_component_info* compptr =
                     &cinfo->comp_info[ci];
+                // TERAMATI disasm: lebar expand = image_width
+                // ([cinfo+0x30]), bukan width_in_blocks*...
                 expand_bottom_edge(
-                    prep->color_buf[ci],
-                    compptr->width_in_blocks *
-                        cinfo->max_h_samp_factor * DCTSIZE,
+                    prep->color_buf[ci], cinfo->image_width,
                     numrows,
                     static_cast<JDIMENSION>(prep->next_buf_row));
             }
@@ -462,7 +466,7 @@ void pre_process_data(jpeg_compress_struct* cinfo,
             cinfo->downsample->downsample(
                 cinfo, prep->color_buf, 0, output_buf,
                 *out_row_ctr);
-            *out_row_ctr += DCTSIZE;
+            *out_row_ctr += 1;
             prep->next_buf_row = 0;
         }
     }
@@ -495,14 +499,18 @@ void jinit_c_prep_controller(jpeg_compress_struct* cinfo,
     prep->pub.pre_process_data = pre_process_data;
     for (int32 ci = 0; ci < cinfo->num_components; ++ci) {
         jpeg_component_info* compptr = &cinfo->comp_info[ci];
+        // TERAMATI disasm 0x569E70: lebar =
+        // width_in_blocks*max_h*8/h_samp_factor, tinggi =
+        // max_v_samp_factor (w3=[cinfo+0x12c]).
         prep->color_buf[ci] = cinfo->mem->alloc_sarray(
             reinterpret_cast<jpeg_common_struct*>(cinfo),
             JPOOL_IMAGE,
             compptr->width_in_blocks *
-                static_cast<JDIMENSION>(cinfo->max_h_samp_factor) *
-                DCTSIZE,
-            static_cast<JDIMENSION>(cinfo->max_v_samp_factor *
-                                    DCTSIZE));
+                    static_cast<JDIMENSION>(
+                        cinfo->max_h_samp_factor) *
+                    DCTSIZE /
+                static_cast<JDIMENSION>(compptr->h_samp_factor),
+            static_cast<JDIMENSION>(cinfo->max_v_samp_factor));
     }
 }
 

@@ -153,7 +153,10 @@ RpHAnimHierarchy* RpHAnimFrameGetHierarchy(RwFrame* frame) {
     auto it = g_frameHierarchy.find(frame);
     return it == g_frameHierarchy.end() ? nullptr : it->second;
 }
-RpHAnimHierarchy* RpSkinAtomicGetHAnimHierarchy(RpAtomic*) {
+// Source Handy.cpp mendeklarasikan extern "C" (nama polos
+// dynsym asli); stub mangled C++ tak pernah terpakai dan
+// versi lib membaca plugin atomic -> hierarchy null -> SEGV.
+extern "C" RpHAnimHierarchy* RpSkinAtomicGetHAnimHierarchy(RpAtomic*) {
     return g_skinHierarchy;
 }
 RwMatrixTag* RpHAnimHierarchyGetMatrixArray(RpHAnimHierarchy*) {

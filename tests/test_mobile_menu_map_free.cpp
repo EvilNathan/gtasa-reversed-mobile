@@ -100,9 +100,12 @@ WFN(bool, StubIsPressed, "_ZN4CHID9IsPressedE10HIDMappingPf",
     })
 WFN(bool, StubImplements, "_ZN4CHID10ImplementsE10HIDMapping",
     (int32 m), { return m == 30 ? implements30 : implements31; })
+// Asli (in, out): baca [x0], tulis [x1] (disasm 0x527900);
+// stub (out,in) menyalin vRadar tak terinisialisasi ke
+// MAP_AREA -> clamp zoom while tak pernah konvergen (timeout).
 WFN(void, StubScreenToRadar,
     "_ZN6CRadar32TransformScreenSpaceToRadarPointER9CVector2DS1_",
-    (CVector2D& o, CVector2D& i), { o = i; })
+    (CVector2D& i, CVector2D& o), { o = i; })
 WFN(void, StubRadarToReal,
     "_ZN6CRadar35TransformRadarPointToRealWorldSpaceER9CVector2DRKS0_",
     (CVector2D& o, const CVector2D& i), { o = i; })

@@ -821,10 +821,12 @@ int main() {
     CHECK(g_chunkHeaders.size() == 2);
     CHECK(g_chunkHeaders[0][0] == 0xF);
     CHECK(g_chunkHeaders[0][1] == expected);
-    CHECK(g_chunkHeaders[0][2] == 0x360003);
+    CHECK(g_chunkHeaders[0][2] == 0x36003); // disasm 0x2BD154 mov w3,#0x6003+movk 3
     CHECK(g_chunkHeaders[0][3] == 0xFFFF);
     CHECK(g_chunkHeaders[1][0] == 0x1);
-    CHECK(g_chunkHeaders[1][1] == 80);
+    // Struct chunk ikut menghitung morph (disasm loop
+    // 0x2BD1C0..): total - matlist - plugin - 0x24.
+    CHECK(g_chunkHeaders[1][1] == expected - 50 - 100 - 0x24);
     // chunkInfo at start of written bytes.
     int32 writtenFormat;
     std::memcpy(&writtenFormat, g_written.data(), 4);
@@ -877,9 +879,10 @@ int main() {
     AppendValue<uint32>(1);
     float vertsNormals[12] = {10, 11, 12, 13, 14, 15,
                               16, 17, 18, 19, 20, 21};
+    // hasVerts+hasNormals: SATU baca nv*24 ke verts, normals
+    // adalah paruh kedua buffer itu (disasm 0x2BD76C lompat
+    // melewati baca normals terpisah).
     AppendBytes(vertsNormals, sizeof(vertsNormals)); // nv*24
-    float normalsAgain[6] = {30, 31, 32, 33, 34, 35};
-    AppendBytes(normalsAgain, sizeof(normalsAgain)); // nv*12
     // morph 1: sphere only.
     float sphere1[4] = {5, 6, 7, 8};
     AppendBytes(sphere1, 16);
@@ -897,11 +900,10 @@ int main() {
     CHECK(read->triangles[0].matIndex == 0);
     CHECK_F(read->morphTarget[0].boundingSphere.radius, 4.0f);
     CHECK_F(read->morphTarget[0].verts[0].x, 10.0f);
-    CHECK_F(read->morphTarget[0].normals[0].x, 30.0f);
+    CHECK_F(read->morphTarget[0].normals[0].x, 16.0f);
     CHECK_F(read->morphTarget[1].boundingSphere.radius, 8.0f);
-    CHECK(g_readRealCalls.size() == 3); // tex, verts24, normals
+    CHECK(g_readRealCalls.size() == 2); // tex, verts+normals
     CHECK(g_readRealCalls[1].second == 2 * 24);
-    CHECK(g_readRealCalls[2].second == 2 * 12);
     CHECK(Calls("MatListStreamRead") == 1);
     CHECK(Calls("RegistryReadChunks") == 1);
     CHECK(read->mesh != nullptr); // Unlock at the end

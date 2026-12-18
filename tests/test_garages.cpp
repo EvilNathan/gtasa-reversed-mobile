@@ -46,7 +46,6 @@ static int g_insertCalls = 0;
 static std::vector<uint8> g_saveBuffer;
 static std::vector<uint8> g_loadBuffer;
 static std::size_t g_loadPos = 0;
-static void* g_modelInfoPtrs[1024] = {};
 static int g_storeCarCalls = 0;
 static void* g_storeCarThis = nullptr;
 static void* g_storeCarVehicle = nullptr;
@@ -144,8 +143,12 @@ STUBV(uint8, stub_RsGlobal[0x20], "RsGlobal");
 STUBV(uint8, stub_TheText[0x1000], "TheText");
 STUBV(uint8, stub_HudColour[0x100], "HudColour");
 STUBV(uint16*, stub_gGxtString, "gGxtString") = g_gxtBuffer;
-STUBV(void**, stub_modelInfoPtrs, "_ZN10CModelInfo16ms_modelInfoPtrsE") =
-    g_modelInfoPtrs;
+// Asli: CBaseModelInfo* ms_modelInfoPtrs[20000] (array di
+// 0xB666E0), BUKAN pointer-ke-array; stub pointer membuat
+// source membaca memori sesudah variabel stub -> SEGV.
+STUBV(void*, stub_modelInfoPtrs[1024],
+      "_ZN10CModelInfo16ms_modelInfoPtrsE");
+static void* (&g_modelInfoPtrs)[1024] = stub_modelInfoPtrs;
 STUBV(void*, stub_pOldGarage, "pOldToGarageWeAreIn") = nullptr;
 
 // ---- weak stubs for already-reversed symbols ----
