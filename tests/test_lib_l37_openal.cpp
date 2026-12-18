@@ -46,8 +46,8 @@ void* GetJavaVM() { return gFakeVM; }
 void ALCdevice_LockDefault(L37AlcDevice*) {}
 void ALCdevice_UnlockDefault(L37AlcDevice*) {}
 int64_t ALCdevice_GetLatencyDefault(L37AlcDevice*) { return 0; }
-int L37NullResetPlayback(L37AlcDevice*) { return 0; }
-int L37LoopbackResetPlayback(L37AlcDevice*) { return 0; }
+int null_reset_playback(L37AlcDevice*) { return 0; }
+int loopback_reset_playback(L37AlcDevice*) { return 0; }
 }
 const uint8_t L37DefaultAzCount[19] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
 const uint16_t L37DefaultEvOffset[19] = {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18};
@@ -142,6 +142,8 @@ int main() {
         L37BackendFuncs backend{};
         assert(alc_null_init(&backend) == 1);
         assert(backend.fn[0] == reinterpret_cast<void*>(&null_open_playback));
+        assert(backend.fn[2] ==
+               reinterpret_cast<void*>(&null_reset_playback));
         assert(backend.fn[5] == nullptr && backend.fn[11] != nullptr);
         alc_null_deinit();
         alc_null_probe(1); // capture: no-op
@@ -163,6 +165,8 @@ int main() {
         std::free(d);
 
         assert(alc_loopback_init(&backend) == 1);
+        assert(backend.fn[2] ==
+               reinterpret_cast<void*>(&loopback_reset_playback));
         alc_loopback_deinit();
         alc_loopback_probe(0);
         d = makeDevice(48000);

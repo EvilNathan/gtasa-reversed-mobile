@@ -2392,8 +2392,11 @@ DT_TEST(libalc, alc1_backend_tables,
         "alc_audiotrack_init", "null_open_playback",
         "null_close_playback", "loopback_close_playback",
         "loopback_start_playback", "loopback_stop_playback",
-        "android_close_playback", "opensl_close_playback",
-        "opensl_stop_playback") {
+        "android_close_playback", "opensl_stop_playback") {
+    // opensl_close_playback TIDAK diklaim di sini (batch20): dulu
+    // hanya di-resolve + (void), tidak pernah dipanggil, jadi pass
+    // case ini menaikkannya tanpa bukti. Klaimnya pindah ke
+    // alc1_opensl_close (objek OpenSL palsu, Destroy terekam).
     using InitFn = u8 (*)(void**);
     using VoidFn = void (*)();
     using OpenFn = i32 (*)(void*, const char*);
@@ -2404,7 +2407,7 @@ DT_TEST(libalc, alc1_backend_tables,
     VoidFn oNullDe, rNullDe, oLbDe, rLbDe, oSlDe, rSlDe;
     OpenFn oNullOpen, rNullOpen;
     CloseFn oNullClose, rNullClose, oLbClose, rLbClose, oLbStop, rLbStop,
-        oAndClose, rAndClose, oSlClose, rSlClose, oSlStop, rSlStop;
+        oAndClose, rAndClose, oSlStop, rSlStop;
     StartFn oLbStart, rLbStart;
     if (!c.pair("alc_null_init", oNullInit, rNullInit)) return;
     if (!c.pair("alc_null_deinit", oNullDe, rNullDe)) return;
@@ -2419,19 +2422,31 @@ DT_TEST(libalc, alc1_backend_tables,
     if (!c.pair("loopback_start_playback", oLbStart, rLbStart)) return;
     if (!c.pair("loopback_stop_playback", oLbStop, rLbStop)) return;
     if (!c.pair("android_close_playback", oAndClose, rAndClose)) return;
-    if (!c.pair("opensl_close_playback", oSlClose, rSlClose)) return;
     if (!c.pair("opensl_stop_playback", oSlStop, rSlStop)) return;
 
     // BackendFuncs 0x70 = 14 slot: open/close/reset/start/stop,
     // 6 slot capture NULL, lock/unlock/getlatency.
-    auto tableCase = [&](InitFn o, InitFn r, const char* what) {
+    // Identitas slot, bukan hanya nullness (batch20): init yang
+    // mengisi slot playback dengan fungsi salah/stub tetap lolos
+    // cek nullness lama. Terbukti nyata: rev alc_null_init/
+    // alc_loopback_init mengisi ResetPlayback dengan alamat stub
+    // .bss L37*ResetPlayback (bukan fungsi) sebelum fix source
+    // batch20. Nama slot = nama ledger backend masing-masing.
+    auto tableCase = [&](InitFn o, InitFn r, const char* what,
+                         const char* const slots[5]) {
         void* tO[14];
         void* tR[14];
         for (int i = 0; i < 14; ++i)
             tO[i] = tR[i] = reinterpret_cast<void*>(uintptr_t(0xAA));
         c.expectEq(o(tO), r(tR), what);
-        for (int i = 0; i < 14; ++i)
-            c.check((tO[i] == nullptr) == (tR[i] == nullptr), what);
+        for (int i = 0; i < 5; ++i) {
+            c.check(tO[i] != nullptr && tO[i] == c.origFn(slots[i]),
+                    slots[i]);
+            c.check(tR[i] != nullptr && tR[i] == c.revFn(slots[i]),
+                    slots[i]);
+        }
+        for (int i = 5; i < 11; ++i)
+            c.check(tO[i] == nullptr && tR[i] == nullptr, what);
         // Slot lock/unlock/latency = fungsi Default sisi masing-masing.
         c.check(tO[11] == c.origFn("ALCdevice_LockDefault"), what);
         c.check(tR[11] == c.revFn("ALCdevice_LockDefault"), what);
@@ -2440,10 +2455,26 @@ DT_TEST(libalc, alc1_backend_tables,
         c.check(tO[13] == c.origFn("ALCdevice_GetLatencyDefault"), what);
         c.check(tR[13] == c.revFn("ALCdevice_GetLatencyDefault"), what);
     };
-    tableCase(oNullInit, rNullInit, "alc_null_init table");
-    tableCase(oLbInit, rLbInit, "alc_loopback_init table");
-    tableCase(oSlInit, rSlInit, "alc_opensl_init table");
-    tableCase(oAtInit, rAtInit, "alc_audiotrack_init table");
+    static const char* const kNullSlots[5] = {
+        "null_open_playback", "null_close_playback",
+        "null_reset_playback", "null_start_playback",
+        "null_stop_playback"};
+    static const char* const kLbSlots[5] = {
+        "loopback_open_playback", "loopback_close_playback",
+        "loopback_reset_playback", "loopback_start_playback",
+        "loopback_stop_playback"};
+    static const char* const kSlSlots[5] = {
+        "opensl_open_playback", "opensl_close_playback",
+        "opensl_reset_playback", "opensl_start_playback",
+        "opensl_stop_playback"};
+    static const char* const kAtSlots[5] = {
+        "android_open_playback", "android_close_playback",
+        "android_reset_playback", "android_start_playback",
+        "android_stop_playback"};
+    tableCase(oNullInit, rNullInit, "alc_null_init table", kNullSlots);
+    tableCase(oLbInit, rLbInit, "alc_loopback_init table", kLbSlots);
+    tableCase(oSlInit, rSlInit, "alc_opensl_init table", kSlSlots);
+    tableCase(oAtInit, rAtInit, "alc_audiotrack_init table", kAtSlots);
     oNullDe(); rNullDe(); oLbDe(); rLbDe(); oSlDe(); rSlDe();
     c.check(true, "backend deinit bare ran");
     // alc_audiotrack_deinit TIDAK dipanggil: butuh JavaVM/env.
@@ -2514,9 +2545,7 @@ DT_TEST(libalc, alc1_backend_tables,
         }
         std::free(dO); std::free(dR);
     }
-    // opensl_close dengan objek OpenSL palsu (vtable Destroy pencatat)
-    // ada di alc1_opensl_fake_vtable.
-    (void)oSlClose; (void)rSlClose;
+    // opensl_close: lihat alc1_opensl_close di bawah (klaim di sana).
 }
 
 // loopback_open_playback nama valid: bisa; nama nullptr DIPERKIRAKAN
@@ -2701,7 +2730,58 @@ DT_TEST(libalc, alc1_pause_opensles,
     run(1, 0, 1, "PauseOpenSLES SetPlayState fail");
 }
 
-// opensl_close/reset/start + opensl_open junk: parsial (objek palsu /
+// opensl_close_playback (batch20, klaim dipindah dari
+// alc1_backend_tables yang tidak pernah memanggilnya): badan penuh
+// = Destroy player (bila ada) + Destroy outputMix + Destroy
+// engineObject + free(ExtraData) + ExtraData=nullptr. Objek palsu
+// vtable Destroy pencatat membuat semua efek itu teramati; varian
+// player null menyapu satu-satunya cabang. Buffer (+0x20) sengaja
+// null: free buffer tidak teramati sesudah ExtraData di-free, jadi
+// tidak diklaim/dinilai di sini.
+DT_TEST(libalc, alc1_opensl_close, "opensl_close_playback") {
+    using CloseFn = void (*)(void*);
+    CloseFn oClose, rClose;
+    if (!c.pair("opensl_close_playback", oClose, rClose)) return;
+    for (bool withPlayer : {true, false}) {
+        // Per objek recorder sendiri: Destroy tepat 1x per objek.
+        SlRec recEngO, recMixO, recPlayO, recEngR, recMixR, recPlayR;
+        SlRec* recs[2][3] = {{&recEngO, &recMixO, &recPlayO},
+                             {&recEngR, &recMixR, &recPlayR}};
+        unsigned char* devs[2];
+        FakeSlObj* objs[2][3];
+        for (int s = 0; s < 2; ++s) {
+            devs[s] = fakeDevice();
+            void* extra = std::calloc(1, 0x30);
+            for (int i = 0; i < 3; ++i)
+                objs[s][i] = new FakeSlObj{g_fakeVt, recs[s][i], nullptr};
+            at<void*>(extra, 0x00) = objs[s][0]; // engineObject
+            at<void*>(extra, 0x10) = objs[s][1]; // outputMix
+            at<void*>(extra, 0x18) =
+                withPlayer ? static_cast<void*>(objs[s][2]) : nullptr;
+            at<void*>(devs[s], 0x16200) = extra;
+        }
+        oClose(devs[0]);
+        rClose(devs[1]);
+        const int wantPlay = withPlayer ? 1 : 0;
+        c.expectEq(recEngO.destroyCalls, 1, "opensl_close engine Destroy");
+        c.expectEq(recEngR.destroyCalls, 1, "opensl_close engine Destroy");
+        c.expectEq(recMixO.destroyCalls, 1, "opensl_close mix Destroy");
+        c.expectEq(recMixR.destroyCalls, 1, "opensl_close mix Destroy");
+        c.expectEq(recPlayO.destroyCalls, wantPlay,
+                   "opensl_close player Destroy");
+        c.expectEq(recPlayR.destroyCalls, wantPlay,
+                   "opensl_close player Destroy");
+        c.check(atc<void*>(devs[0], 0x16200) == nullptr &&
+                    atc<void*>(devs[1], 0x16200) == nullptr,
+                "opensl_close ExtraData cleared");
+        for (int s = 0; s < 2; ++s) {
+            for (int i = 0; i < 3; ++i) delete objs[s][i];
+            std::free(devs[s]);
+        }
+    }
+}
+
+// opensl_reset/start + opensl_open junk: parsial (objek palsu /
 // tanpa engine nyata) -> tanpa simbol.
 
 

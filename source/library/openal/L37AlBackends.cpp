@@ -230,7 +230,7 @@ struct NullData { int32_t killNow; int32_t pad; void* thread; }; // +0x00,+0x08
 extern "C" int alc_null_init(L37BackendFuncs* backend) {
     fillBackend(backend, reinterpret_cast<void*>(&null_open_playback),
                 reinterpret_cast<void*>(&null_close_playback),
-                reinterpret_cast<void*>(&L37NullResetPlayback),
+                reinterpret_cast<void*>(&null_reset_playback),
                 reinterpret_cast<void*>(&null_start_playback),
                 reinterpret_cast<void*>(&null_stop_playback));
     return 1;
@@ -313,7 +313,7 @@ extern "C" void null_stop_playback(L37AlcDevice* device) {
 extern "C" int alc_loopback_init(L37BackendFuncs* backend) {
     fillBackend(backend, reinterpret_cast<void*>(&loopback_open_playback),
                 reinterpret_cast<void*>(&loopback_close_playback),
-                reinterpret_cast<void*>(&L37LoopbackResetPlayback),
+                reinterpret_cast<void*>(&loopback_reset_playback),
                 reinterpret_cast<void*>(&loopback_start_playback),
                 reinterpret_cast<void*>(&loopback_stop_playback));
     return 1;

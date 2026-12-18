@@ -3415,26 +3415,22 @@ struct Glob {
         std::memset(po, 0, size);
         std::memset(pr, 0, size);
     }
+    // Seed pola deterministik yang sama ke kedua salinan.
+    void seedPat(unsigned seed) {
+        fillPat(po, size, seed);
+        fillPat(pr, size, seed);
+    }
     void expectSame(dt::Ctx& c, const char* what) const {
         c.expectMem(po, pr, size, what);
     }
 };
 
-// Global bersama (hanya original): snapshot sesudah orig,
-// seed ulang, snapshot sesudah rev, bandingkan snapshot.
-struct SharedGlob {
-    unsigned char* p = nullptr;
-    size_t size = 0;
-    bool resolve(dt::Ctx& c, const char* sym, size_t n) {
-        p = c.orig<unsigned char*>(sym);
-        size = n;
-        if (!p) {
-            c.check(false, sym);
-            return false;
-        }
-        return true;
-    }
-};
+// Global bersama satu salinan (extern tanpa definisi
+// reversed) tidak memakai struct khusus: seed sekali,
+// pulihkan sesudahnya, hanya untuk global yang dibaca
+// fungsi yang diuji (currArea/WindClipped/Players).
+// Buffer render yang dulu dikira bersama ternyata dua
+// salinan; lihat RenderShared di bawah.
 
 // TheCamera dua ejaan (lihat header draft).
 bool resolveCamera(dt::Ctx& c, unsigned char*& po,
@@ -3546,22 +3542,38 @@ struct WaveGlobals {
     }
 };
 
-// Buffer render bersama + global render bersama.
+// Buffer render + global render: DUA salinan (batch20).
+// Dulu struct ini SharedGlob orig-saja dengan pola
+// seed->orig->snapshot->seed ulang->rev, berdasar asumsi rev
+// mengikat salinan original. Asumsi itu basi: source
+// WaterLevel.cpp kini mendefinisikan storage asm-label untuk
+// semua global ini, jadi libdtrev punya rev_<nama> sendiri
+// (TERAMATI nm libdtrev.so: rev_TempVertexBuffer dkk) dan
+// panggilan rev tidak pernah menyentuh buffer original --
+// snapshot orig sesudah rev hanya mengukur seed. Pola benar
+// sama seperti Glob lain: seed kedua salinan identik, orig
+// menulis salinan orig, rev menulis salinan rev, bandingkan
+// kedua salinan langsung. Global yang BENAR-BENAR bersama
+// (extern tanpa definisi reversed: gpWaterTex/gpSeaBedTex/
+// gpWaterWakeTex, CGame::currArea, CWeather::WindClipped,
+// CWorld::Players/PlayerInFocus) hanya dibaca fungsi yang
+// diuji di sini (flush render tidak terpicu: counter dijaga
+// jauh di bawah ambang), jadi di-seed sekali + dipulihkan.
 struct RenderShared {
-    SharedGlob tempVerts, tempIndices, vertsStored, indicesStored;
-    SharedGlob colourR, colourG, colourB, colourIndex;
-    SharedGlob waterColor, waterColorDebug, alphaMain;
-    SharedGlob shiftU, shiftV, shiftSecondU, shiftSecondV;
-    SharedGlob shiftHighU, shiftHighV, splitBigPolys;
-    SharedGlob detailedDist, cameraRange; // 4 int berurutan? TIDAK:
-    // CameraRangeMinX/MaxX/MinY/MaxY adalah 4 simbol terpisah;
-    // resolve satu-satu di bawah, cameraRange tidak dipakai.
-    SharedGlob rangeMinX, rangeMaxX, rangeMinY, rangeMaxY;
-    SharedGlob vecNormal;
+    Glob tempVerts, tempIndices, vertsStored, indicesStored;
+    Glob colourR, colourG, colourB, colourIndex;
+    Glob waterColor, waterColorDebug, alphaMain;
+    Glob shiftU, shiftV, shiftSecondU, shiftSecondV;
+    Glob shiftHighU, shiftHighV, splitBigPolys;
+    Glob curShiftU, curShiftV, curShiftSecondU, curShiftSecondV;
+    Glob detailedDist;
+    // CameraRangeMinX/MaxX/MinY/MaxY adalah 4 simbol terpisah.
+    Glob rangeMinX, rangeMaxX, rangeMinY, rangeMaxY;
+    Glob vecNormal;
     bool resolve(dt::Ctx& c) {
         bool ok = true;
         // Kapasitas buffer: counter flush di 0x7FC/0xFF9, jadi
-        // snapshot 0x800 vertex / 0x1000 index cukup untuk
+        // banding 0x800 vertex / 0x1000 index cukup untuk
         // semua input draft (dijaga kecil).
         ok = tempVerts.resolve(c, "TempVertexBuffer", 0x800 * 0x24) && ok;
         ok = tempIndices.resolve(c, "TempBufferRenderIndexList", 0x1000 * 2) && ok;
@@ -3580,6 +3592,10 @@ struct RenderShared {
         ok = shiftSecondV.resolve(c, "TextureShiftSecondV", 4) && ok;
         ok = shiftHighU.resolve(c, "TextureShiftHighLightU", 4) && ok;
         ok = shiftHighV.resolve(c, "TextureShiftHighLightV", 4) && ok;
+        ok = curShiftU.resolve(c, "CurrentTextureShiftU", 4) && ok;
+        ok = curShiftV.resolve(c, "CurrentTextureShiftV", 4) && ok;
+        ok = curShiftSecondU.resolve(c, "CurrentTextureShiftSecondU", 4) && ok;
+        ok = curShiftSecondV.resolve(c, "CurrentTextureShiftSecondV", 4) && ok;
         ok = splitBigPolys.resolve(c, "bSplitBigPolys", 1) && ok;
         ok = detailedDist.resolve(c, "DETAILEDWATERDIST", 4) && ok;
         ok = rangeMinX.resolve(c, "CameraRangeMinX", 4) && ok;
@@ -3589,63 +3605,77 @@ struct RenderShared {
         ok = vecNormal.resolve(c, "VecForWaterNormalCalculation", 12) && ok;
         return ok;
     }
-    // Seed deterministik; normal stale di TempVertex ikut pola
-    // (TU tidak pernah menulis normal, jadi pola harus sama).
+    // Seed deterministik kedua salinan; normal stale di
+    // TempVertex ikut pola (TU tidak pernah menulis normal,
+    // jadi pola harus sama di kedua salinan).
     void seed(int32_t rangeMin, int32_t rangeMax, bool splitBig) {
-        fillPat(tempVerts.p, tempVerts.size, 0x23);
-        fillPat(tempIndices.p, tempIndices.size, 0x45);
-        put<int32_t>(vertsStored.p, 0, 0);
-        put<int32_t>(indicesStored.p, 0, 0);
-        fillPat(colourR.p, colourR.size, 0x11);
-        fillPat(colourG.p, colourG.size, 0x22);
-        fillPat(colourB.p, colourB.size, 0x33);
-        put<int32_t>(colourIndex.p, 0, 0);
-        put<uint32_t>(waterColor.p, 0, 0xFF804020u);
-        put<uint32_t>(waterColorDebug.p, 0, 0xFF102030u);
-        put<int32_t>(alphaMain.p, 0, 160);
-        put<float>(shiftU.p, 0, 0.125f);
-        put<float>(shiftV.p, 0, 0.25f);
-        put<float>(shiftSecondU.p, 0, 0.375f);
-        put<float>(shiftSecondV.p, 0, 0.5f);
-        put<float>(shiftHighU.p, 0, 0.625f);
-        put<float>(shiftHighV.p, 0, 0.75f);
-        splitBigPolys.p[0] = splitBig ? 1 : 0;
-        put<int32_t>(detailedDist.p, 0, 48);
-        put<int32_t>(rangeMinX.p, 0, rangeMin);
-        put<int32_t>(rangeMaxX.p, 0, rangeMax);
-        put<int32_t>(rangeMinY.p, 0, rangeMin);
-        put<int32_t>(rangeMaxY.p, 0, rangeMax);
-        put<Vec3>(vecNormal.p, 0, Vec3{9.f, 9.f, 9.f});
+        tempVerts.seedPat(0x23);
+        tempIndices.seedPat(0x45);
+        const int32_t zero = 0;
+        vertsStored.seed(&zero);
+        indicesStored.seed(&zero);
+        colourR.seedPat(0x11);
+        colourG.seedPat(0x22);
+        colourB.seedPat(0x33);
+        colourIndex.seed(&zero);
+        const uint32_t wc = 0xFF804020u, wcd = 0xFF102030u;
+        waterColor.seed(&wc);
+        waterColorDebug.seed(&wcd);
+        const int32_t alpha = 160;
+        alphaMain.seed(&alpha);
+        const float shifts[8] = {0.125f, 0.25f, 0.375f, 0.5f,
+                                 0.625f, 0.75f, 0.5f, 0.5f};
+        shiftU.seed(&shifts[0]);
+        shiftV.seed(&shifts[1]);
+        shiftSecondU.seed(&shifts[2]);
+        shiftSecondV.seed(&shifts[3]);
+        shiftHighU.seed(&shifts[4]);
+        shiftHighV.seed(&shifts[5]);
+        // Current* init .data 0.5 di kedua salinan; di-seed
+        // eksplisit agar skenario berurutan tidak basi.
+        curShiftU.seed(&shifts[6]);
+        curShiftV.seed(&shifts[6]);
+        curShiftSecondU.seed(&shifts[7]);
+        curShiftSecondV.seed(&shifts[7]);
+        const uint8_t split = splitBig ? 1 : 0;
+        splitBigPolys.seed(&split);
+        const int32_t dist = 48;
+        detailedDist.seed(&dist);
+        rangeMinX.seed(&rangeMin);
+        rangeMaxX.seed(&rangeMax);
+        rangeMinY.seed(&rangeMin);
+        rangeMaxY.seed(&rangeMax);
+        const Vec3 vn{9.f, 9.f, 9.f};
+        vecNormal.seed(&vn);
     }
-    struct Snap {
-        unsigned char verts[0x800 * 0x24];
-        unsigned char indices[0x1000 * 2];
-        unsigned char colours[3 * 0x800];
-        int32_t vertsStored, indicesStored, colourIndex;
-        Vec3 vecNormal;
-    };
-    void snap(Snap& s) const {
-        std::memcpy(s.verts, tempVerts.p, sizeof s.verts);
-        std::memcpy(s.indices, tempIndices.p, sizeof s.indices);
-        std::memcpy(s.colours, colourR.p, 0x800);
-        std::memcpy(s.colours + 0x800, colourG.p, 0x800);
-        std::memcpy(s.colours + 0x1000, colourB.p, 0x800);
-        s.vertsStored = get<int32_t>(vertsStored.p, 0);
-        s.indicesStored = get<int32_t>(indicesStored.p, 0);
-        s.colourIndex = get<int32_t>(colourIndex.p, 0);
-        s.vecNormal = get<Vec3>(vecNormal.p, 0);
-    }
-    void expectSnap(dt::Ctx& c, const Snap& a, const Snap& b,
-                    const char* what) const {
-        c.expectEq(a.vertsStored, b.vertsStored, what);
-        c.expectEq(a.indicesStored, b.indicesStored, what);
-        c.expectEq(a.colourIndex, b.colourIndex, what);
-        // Hanya wilayah terpakai: ekor pola tidak boleh berubah,
-        // tapi membandingkannya penuh juga sah (seed sama).
-        c.expectMem(a.verts, b.verts, sizeof a.verts, what);
-        c.expectMem(a.indices, b.indices, sizeof a.indices, what);
-        c.expectMem(a.colours, b.colours, sizeof a.colours, what);
-        c.expectMem(&a.vecNormal, &b.vecNormal, sizeof(Vec3), what);
+    void expectSame(dt::Ctx& c, const char* what) const {
+        tempVerts.expectSame(c, what);
+        tempIndices.expectSame(c, what);
+        vertsStored.expectSame(c, what);
+        indicesStored.expectSame(c, what);
+        colourR.expectSame(c, what);
+        colourG.expectSame(c, what);
+        colourB.expectSame(c, what);
+        colourIndex.expectSame(c, what);
+        waterColor.expectSame(c, what);
+        alphaMain.expectSame(c, what);
+        shiftU.expectSame(c, what);
+        shiftV.expectSame(c, what);
+        shiftSecondU.expectSame(c, what);
+        shiftSecondV.expectSame(c, what);
+        shiftHighU.expectSame(c, what);
+        shiftHighV.expectSame(c, what);
+        curShiftU.expectSame(c, what);
+        curShiftV.expectSame(c, what);
+        curShiftSecondU.expectSame(c, what);
+        curShiftSecondV.expectSame(c, what);
+        splitBigPolys.expectSame(c, what);
+        detailedDist.expectSame(c, what);
+        rangeMinX.expectSame(c, what);
+        rangeMaxX.expectSame(c, what);
+        rangeMinY.expectSame(c, what);
+        rangeMaxY.expectSame(c, what);
+        vecNormal.expectSame(c, what);
     }
 };
 
@@ -3659,143 +3689,361 @@ RenPar rp(float z, float big, float small, int flowX = 0,
 } // namespace
 
 // ----------------------------------------------------------------
-// CTrainDoor: murni self 0x18, tanpa global. Edge wajib:
-// tie |max|==|min|, NaN limit, ratio negatif/0/0.5/1/>1/NaN,
+// Batch20 split (antrean7 next-queue batch19, a2 §3 langkah
+// 1-2): 7 case berkelompok pedvehicle_water_train (39 klaim)
+// dipecah jadi 39 case per-simbol, klaim yang sama persis,
+// seed/orakel yang sama per fungsi. Satu crash kini hanya
+// menggagalkan simbolnya sendiri (tiap case fork terpisah),
+// dan pass tidak lagi menaikkan simbol yang tidak dipanggil
+// case itu. Ketergantungan antar-fungsi klaim dihilangkan:
+// Fill/Mark/BlockHit tidak lagi dibangun lewat AddVertex/
+// Quad/Triangle/AddToList, melainkan seed tabel langsung
+// (seedPolyTables/seedMarkBlocks) yang meniru keadaan hasil
+// urutan lama termasuk entri manual AddToList untuk Fill.
+// Panggilan internal fungsi yang diuji (Quad->AddVertex,
+// BlockHit->Mark, dispatch->high-detail/flat/split,
+// GetWaterLevel->NoWaves/gelombang) tetap bagian fungsi itu.
+// Global dua-salinan di-seed identik kedua sisi; global
+// bersama satu salinan (currArea/WindClipped/Players) hanya
+// dibaca di sini: seed sekali, pulihkan sesudahnya.
+// ----------------------------------------------------------------
+namespace {
+
+// Tabel poli sintetis langsung: quad0 normal z0..3, quad1
+// interior z1000, quad2 invisible, quad3 limited-depth;
+// tri0 normal, tri1 interior, tri2 invisible.
+void seedPolyTables(WaterSide& w) {
+    w.seedEmpty();
+    const WaterVertex verts[12] = {
+        {-1000, -1000, rp(0.f, 1.f, 0.5f)},
+        {-500, -1000, rp(1.f, 1.f, 0.5f)},
+        {-1000, -500, rp(2.f, 1.f, 0.5f)},
+        {-500, -500, rp(3.f, 1.f, 0.5f)},
+        {0, 0, rp(0.f, 2.f, 1.f)},
+        {400, 0, rp(1.f, 2.f, 1.f)},
+        {0, 400, rp(2.f, 2.f, 1.f)},
+        {-2500, 2000, rp(1000.f, 1.f, 1.f)},
+        {-2000, 2000, rp(1000.f, 1.f, 1.f)},
+        {-2500, 2500, rp(1000.f, 1.f, 1.f)},
+        {-2000, 2500, rp(1000.f, 1.f, 1.f)},
+        {500, 500, rp(0.f, 1.f, 1.f)},
+    };
+    std::memcpy(w.vertices.po, verts, sizeof verts);
+    std::memcpy(w.vertices.pr, verts, sizeof verts);
+    const WaterQuad quads[4] = {
+        {{0, 1, 2, 3}, 0x0},
+        {{7, 8, 9, 10}, 0x0},
+        {{0, 1, 2, 3}, 0x2}, // invisible
+        {{4, 5, 6, 11}, 0x4}, // limited-depth
+    };
+    std::memcpy(w.quads.po, quads, sizeof quads);
+    std::memcpy(w.quads.pr, quads, sizeof quads);
+    const WaterTriangle tris[3] = {
+        {{4, 5, 6}, 0x0},
+        {{7, 8, 9}, 0x0},
+        {{4, 5, 6}, 0x2}, // invisible
+    };
+    std::memcpy(w.triangles.po, tris, sizeof tris);
+    std::memcpy(w.triangles.pr, tris, sizeof tris);
+    const int32_t nq = 4, nt = 3, nv = 12;
+    w.numQuad.seed(&nq);
+    w.numTri.seed(&nt);
+    w.numVert.seed(&nv);
+}
+
+void setBlockBoth(WaterSide& w, int bx, int by, uint16_t v) {
+    put<uint16_t>(w.blocks.po, (bx * 12 + by) * 2, v);
+    put<uint16_t>(w.blocks.pr, (bx * 12 + by) * 2, v);
+}
+
+// Keadaan blok untuk Mark/BlockHit: tag3 list campuran
+// quad/tri normal+interior, tag1 invisible, tag2 invisible,
+// tag1 interior.
+void seedMarkBlocks(WaterSide& w) {
+    seedPolyTables(w);
+    setBlockBoth(w, 6, 6, 0xC000); // tag3 list @0
+    const uint16_t list[5] = {0x4000, 0x8000, 0x4001, 0x8001, 0};
+    std::memcpy(w.blockList.po, list, sizeof list);
+    std::memcpy(w.blockList.pr, list, sizeof list);
+    const int32_t elems = 5;
+    w.listElems.seed(&elems);
+    setBlockBoth(w, 4, 4, 0x4002); // tag1 quad2 invisible
+    setBlockBoth(w, 0, 0, 0x8002); // tag2 tri2 invisible
+    setBlockBoth(w, 11, 11, 0x4001); // tag1 quad1 interior
+}
+
+// Keadaan sebelum Fill pada urutan lama: entri manual hasil
+// AddToList A(6,6,0,1) A(6,6,1,2) A(6,6,2,1) A(0,0,3,2),
+// ditiru langsung agar Fill tetap menguji append ke
+// tag1/tag3 yang sudah ada tanpa memanggil AddToList.
+void seedFillPreState(WaterSide& w) {
+    seedPolyTables(w);
+    setBlockBoth(w, 6, 6, 0xC000);
+    const uint16_t list[4] = {0x4000, 0x8001, 0x4002, 0};
+    std::memcpy(w.blockList.po, list, sizeof list);
+    std::memcpy(w.blockList.pr, list, sizeof list);
+    const int32_t elems = 4;
+    w.listElems.seed(&elems);
+    setBlockBoth(w, 0, 0, 0x8003);
+}
+
+// Tabel query lama persis: 1 quad + 1 triangle, blok
+// (4,4)=quad0, (6,6)=triangle0, (5,5)=list[quad0,tri0].
+void seedQueryTables(WaterSide& w, WaveGlobals& g) {
+    w.seedEmpty();
+    const WaterVertex verts[7] = {
+        {-1000, -1000, rp(0.f, 1.f, 0.5f)},
+        {-500, -1000, rp(1.f, 1.f, 0.5f)},
+        {-1000, -500, rp(2.f, 1.f, 0.5f)},
+        {-500, -500, rp(3.f, 1.f, 0.5f)},
+        {0, 0, rp(0.f, 2.f, 1.f)},
+        {400, 0, rp(1.f, 2.f, 1.f)},
+        {0, 400, rp(2.f, 2.f, 1.f)},
+    };
+    std::memcpy(w.vertices.po, verts, sizeof verts);
+    std::memcpy(w.vertices.pr, verts, sizeof verts);
+    const WaterQuad quad{{0, 1, 2, 3}, 0x4};
+    const WaterTriangle tri{{4, 5, 6}, 0x0};
+    std::memcpy(w.quads.po, &quad, sizeof quad);
+    std::memcpy(w.quads.pr, &quad, sizeof quad);
+    std::memcpy(w.triangles.po, &tri, sizeof tri);
+    std::memcpy(w.triangles.pr, &tri, sizeof tri);
+    const int32_t one = 1, seven = 7;
+    w.numQuad.seed(&one);
+    w.numTri.seed(&one);
+    w.numVert.seed(&seven);
+    setBlockBoth(w, 4, 4, 0x4000);
+    setBlockBoth(w, 6, 6, 0x8000);
+    setBlockBoth(w, 5, 5, 0xC000);
+    const uint16_t list[3] = {0x4000, 0x8000, 0};
+    std::memcpy(w.blockList.po, list, sizeof list);
+    std::memcpy(w.blockList.pr, list, sizeof list);
+    const int32_t elems = 3;
+    w.listElems.seed(&elems);
+    g.seed(12345, 1.0f, 0.5f);
+}
+
+const float kQueryPts[][3] = {
+    {-750.f, -750.f, 0.f}, {-1000.f, -1000.f, 0.f},
+    {-500.f, -500.f, 0.f}, {-499.f, -750.f, 0.f},
+    {-750.f, -750.f, 100.f}, {-750.f, -750.f, -100.f},
+    {100.f, 100.f, 0.f}, {300.f, 300.f, 0.f},
+    {0.f, 0.f, 0.f}, {400.f, 0.f, 0.f},
+    {4000.f, 0.f, 0.f}, {-4000.f, -4000.f, 0.f},
+    {250.f, -250.f, 0.f}, // blok list (5,5), di luar poly
+};
+
+// Sapuan gelombang lama: waktu/wavyness sama, urutan frand
+// sama per case (rng per case mulai dari seed yang sama),
+// hanya panggilan fungsi yang diklaim yang dijalankan.
+template <typename F>
+void waveSweep(dt::Ctx& c, WaterSide& w, WaveGlobals& g, F&& fn) {
+    const uint32_t times[] = {0, 1, 2999, 3000, 4999, 5000,
+                              123456, 0xFFFFFFFFu};
+    for (uint32_t t : times) {
+        for (float wavy : {0.f, 0.5f, 1.f, 2.5f}) {
+            w.seedEmpty();
+            const uint32_t offset = t / 3;
+            w.timeOffset.seed(&offset);
+            g.seed(t, wavy, 0.75f);
+            for (int i = 0; i < 40; ++i) {
+                const float x = c.frand(-3000.f, 3000.f);
+                const float y = c.frand(-3000.f, 3000.f);
+                const float big = c.frand(0.f, 2.f);
+                const float small = c.frand(0.f, 2.f);
+                fn(x, y, big, small, i);
+            }
+        }
+    }
+}
+
+} // namespace
+
+// ----------------------------------------------------------------
+// CTrainDoor per-simbol: murni self 0x18, tanpa global.
+// Edge wajib sama seperti case gabungan lama: tie
+// |max|==|min|, NaN limit, ratio negatif/0/0.5/1/>1/NaN,
 // IsInUse tepat di ambang 0.002f, state=1 bertahan sesudah
 // Open(0) (quirk TrainDoor.cpp).
 // ----------------------------------------------------------------
-DT_TEST(pedvehicle_water_train, train_door,
-        "_ZNK10CTrainDoor8IsClosedEv",
-        "_ZNK10CTrainDoor24RetTranslationWhenClosedEv",
-        "_ZNK10CTrainDoor11IsFullyOpenEv",
-        "_ZNK10CTrainDoor22RetTranslationWhenOpenEv",
-        "_ZN10CTrainDoor7IsInUseEv",
-        "_ZN10CTrainDoor4OpenEf") {
-    using BoolFn = bool (*)(const TrainDoor*);
-    using FloatFn = float (*)(const TrainDoor*);
-    using InUseFn = bool (*)(TrainDoor*);
-    using OpenFn = void (*)(TrainDoor*, float);
-    BoolFn oClosed, rClosed, oFull, rFull;
-    FloatFn oRetC, rRetC, oRetO, rRetO;
-    InUseFn oInUse, rInUse;
-    OpenFn oOpen, rOpen;
-    if (!c.pair("_ZNK10CTrainDoor8IsClosedEv", oClosed, rClosed)) return;
-    if (!c.pair("_ZNK10CTrainDoor24RetTranslationWhenClosedEv", oRetC, rRetC)) return;
-    if (!c.pair("_ZNK10CTrainDoor11IsFullyOpenEv", oFull, rFull)) return;
-    if (!c.pair("_ZNK10CTrainDoor22RetTranslationWhenOpenEv", oRetO, rRetO)) return;
-    if (!c.pair("_ZN10CTrainDoor7IsInUseEv", oInUse, rInUse)) return;
-    if (!c.pair("_ZN10CTrainDoor4OpenEf", oOpen, rOpen)) return;
-
+namespace {
+const float kDoorLimits[][2] = {
+    {1.25f, 0.0f}, {-1.25f, 0.25f}, {0.25f, -1.25f},
+    {0.5f, -0.5f}, {0.0f, 0.0f}, {0.3f, 0.1f},
+    // NaN diisi di badan case (bukan konstanta statis).
+    {1.0f, 0.25f}, {1.0f, 1.0f}, {-0.0f, 0.0f},
+};
+template <typename F>
+void doorSweep(F&& fn) {
     const float nan = std::nanf("");
-    const float limits[][2] = {
-        {1.25f, 0.0f}, {-1.25f, 0.25f}, {0.25f, -1.25f},
-        {0.5f, -0.5f}, {0.0f, 0.0f}, {0.3f, 0.1f},
-        {nan, 0.25f}, {1.0f, nan}, {-0.0f, 0.0f},
-    };
-    const float ratios[] = {-1.f, -0.0f, 0.f, 0.25f, 0.5f,
-                            0.999f, 1.f, 2.f, nan};
+    float limits[9][2];
+    std::memcpy(limits, kDoorLimits, sizeof limits);
+    limits[6][0] = nan;
+    limits[7][1] = nan;
     for (auto& lim : limits) {
         for (float trans : {-1.25f, -0.5f, 0.f, 0.25f, 0.75f,
                             1.25f, nan}) {
             TrainDoor a{lim[0], lim[1], 1, 0, 2, 0xA5,
                         trans, trans - 0.002f, 0.125f};
             TrainDoor b = a;
-            c.expectEq(oClosed(&a), rClosed(&b), "IsClosed");
-            c.expectF32(oRetC(&a), rRetC(&b), "RetClosed");
-            c.expectEq(oFull(&a), rFull(&b), "IsFullyOpen");
-            c.expectF32(oRetO(&a), rRetO(&b), "RetOpen");
-            c.expectEq(oInUse(&a), rInUse(&b), "IsInUse");
-            c.expectMem(&a, &b, sizeof a, "door self");
-            for (float ratio : ratios) {
-                TrainDoor x = a, y = a;
-                x.doorState = 1; // uji state bertahan
-                y.doorState = 1;
-                oOpen(&x, ratio);
-                rOpen(&y, ratio);
-                c.expectMem(&x, &y, sizeof x, "Open");
-            }
+            fn(a, b);
         }
     }
+}
+} // namespace
+
+DT_TEST(pedvehicle_water_train, train_door_is_closed,
+        "_ZNK10CTrainDoor8IsClosedEv") {
+    using Fn = bool (*)(const TrainDoor*);
+    Fn o, r;
+    if (!c.pair("_ZNK10CTrainDoor8IsClosedEv", o, r)) return;
+    doorSweep([&](TrainDoor& a, TrainDoor& b) {
+        c.expectEq(o(&a), r(&b), "IsClosed");
+        c.expectMem(&a, &b, sizeof a, "door self");
+    });
+}
+
+DT_TEST(pedvehicle_water_train, train_door_ret_closed,
+        "_ZNK10CTrainDoor24RetTranslationWhenClosedEv") {
+    using Fn = float (*)(const TrainDoor*);
+    Fn o, r;
+    if (!c.pair("_ZNK10CTrainDoor24RetTranslationWhenClosedEv", o, r))
+        return;
+    doorSweep([&](TrainDoor& a, TrainDoor& b) {
+        c.expectF32(o(&a), r(&b), "RetClosed");
+        c.expectMem(&a, &b, sizeof a, "door self");
+    });
+}
+
+DT_TEST(pedvehicle_water_train, train_door_is_fully_open,
+        "_ZNK10CTrainDoor11IsFullyOpenEv") {
+    using Fn = bool (*)(const TrainDoor*);
+    Fn o, r;
+    if (!c.pair("_ZNK10CTrainDoor11IsFullyOpenEv", o, r)) return;
+    doorSweep([&](TrainDoor& a, TrainDoor& b) {
+        c.expectEq(o(&a), r(&b), "IsFullyOpen");
+        c.expectMem(&a, &b, sizeof a, "door self");
+    });
+}
+
+DT_TEST(pedvehicle_water_train, train_door_ret_open,
+        "_ZNK10CTrainDoor22RetTranslationWhenOpenEv") {
+    using Fn = float (*)(const TrainDoor*);
+    Fn o, r;
+    if (!c.pair("_ZNK10CTrainDoor22RetTranslationWhenOpenEv", o, r))
+        return;
+    doorSweep([&](TrainDoor& a, TrainDoor& b) {
+        c.expectF32(o(&a), r(&b), "RetOpen");
+        c.expectMem(&a, &b, sizeof a, "door self");
+    });
+}
+
+DT_TEST(pedvehicle_water_train, train_door_is_in_use,
+        "_ZN10CTrainDoor7IsInUseEv") {
+    using Fn = bool (*)(TrainDoor*);
+    Fn o, r;
+    if (!c.pair("_ZN10CTrainDoor7IsInUseEv", o, r)) return;
+    doorSweep([&](TrainDoor& a, TrainDoor& b) {
+        c.expectEq(o(&a), r(&b), "IsInUse");
+        c.expectMem(&a, &b, sizeof a, "door self");
+    });
     for (int i = 0; i < 2000; ++i) {
         TrainDoor a{c.frand(-2.f, 2.f), c.frand(-2.f, 2.f), 0, 0,
                     0, 0x3C, c.frand(-2.f, 2.f),
                     c.frand(-2.f, 2.f), c.frand(-1.f, 1.f)};
         TrainDoor b = a;
-        float ratio = c.frand(-0.5f, 1.5f);
-        oOpen(&a, ratio);
-        rOpen(&b, ratio);
-        c.expectMem(&a, &b, sizeof a, "Open random");
-        c.expectEq(oInUse(&a), rInUse(&b), "IsInUse random");
+        (void)c.frand(-0.5f, 1.5f); // jaga urutan rng lama
+        c.expectEq(o(&a), r(&b), "IsInUse random");
         c.expectMem(&a, &b, sizeof a, "door random self");
     }
 }
 
-// ----------------------------------------------------------------
-// CWaterLevel bangun tabel: vertex/quad/triangle/list/mark/
-// BlockHit. Seed tabel kosong kedua sisi, jalankan urutan
-// panggilan yang sama di kedua sisi, bandingkan seluruh
-// statik tabel. BlockHit membaca CGame::currArea salinan
-// ORIGINAL untuk kedua sisi (asm-label) -> seed sekali.
-// ----------------------------------------------------------------
-DT_TEST(pedvehicle_water_train, water_build,
-        "_ZN11CWaterLevel19AddWaterLevelVertexEii7CRenPar",
-        "_ZN11CWaterLevel17AddWaterLevelQuadEii7CRenPariiS0_iiS0_iiS0_j",
-        "_ZN11CWaterLevel21AddWaterLevelTriangleEii7CRenPariiS0_iiS0_j",
-        "_ZN11CWaterLevel26AddToQuadsAndTrianglesListEiiij",
-        "_ZN11CWaterLevel25FillQuadsAndTrianglesListEv",
-        "_ZN11CWaterLevel29MarkQuadsAndPolysToBeRenderedEiib",
-        "_ZN11CWaterLevel8BlockHitEii") {
-    using VertFn = int32_t (*)(int32_t, int32_t, RenPar);
-    using QuadFn = void (*)(int32_t, int32_t, RenPar, int32_t,
-                            int32_t, RenPar, int32_t, int32_t,
-                            RenPar, int32_t, int32_t, RenPar,
-                            uint32_t);
-    using TriFn = void (*)(int32_t, int32_t, RenPar, int32_t,
-                           int32_t, RenPar, int32_t, int32_t,
-                           RenPar, uint32_t);
-    using AddListFn = void (*)(int32_t, int32_t, int32_t, uint32_t);
-    using VoidFn = void (*)();
-    using MarkFn = void (*)(int32_t, int32_t, bool);
-    using BlockHitFn = void (*)(int32_t, int32_t);
-    VertFn oV, rV; QuadFn oQ, rQ; TriFn oT, rT;
-    AddListFn oA, rA; VoidFn oF, rF; MarkFn oM, rM;
-    BlockHitFn oB, rB;
-    if (!c.pair("_ZN11CWaterLevel19AddWaterLevelVertexEii7CRenPar", oV, rV)) return;
-    if (!c.pair("_ZN11CWaterLevel17AddWaterLevelQuadEii7CRenPariiS0_iiS0_iiS0_j", oQ, rQ)) return;
-    if (!c.pair("_ZN11CWaterLevel21AddWaterLevelTriangleEii7CRenPariiS0_iiS0_j", oT, rT)) return;
-    if (!c.pair("_ZN11CWaterLevel26AddToQuadsAndTrianglesListEiiij", oA, rA)) return;
-    if (!c.pair("_ZN11CWaterLevel25FillQuadsAndTrianglesListEv", oF, rF)) return;
-    if (!c.pair("_ZN11CWaterLevel29MarkQuadsAndPolysToBeRenderedEiib", oM, rM)) return;
-    if (!c.pair("_ZN11CWaterLevel8BlockHitEii", oB, rB)) return;
+DT_TEST(pedvehicle_water_train, train_door_open,
+        "_ZN10CTrainDoor4OpenEf") {
+    using Fn = void (*)(TrainDoor*, float);
+    Fn o, r;
+    if (!c.pair("_ZN10CTrainDoor4OpenEf", o, r)) return;
+    const float nan = std::nanf("");
+    const float ratios[] = {-1.f, -0.0f, 0.f, 0.25f, 0.5f,
+                            0.999f, 1.f, 2.f, nan};
+    doorSweep([&](TrainDoor& a, TrainDoor& b) {
+        for (float ratio : ratios) {
+            TrainDoor x = a, y = b;
+            x.doorState = 1; // uji state bertahan
+            y.doorState = 1;
+            o(&x, ratio);
+            r(&y, ratio);
+            c.expectMem(&x, &y, sizeof x, "Open");
+        }
+    });
+    for (int i = 0; i < 2000; ++i) {
+        TrainDoor a{c.frand(-2.f, 2.f), c.frand(-2.f, 2.f), 0, 0,
+                    0, 0x3C, c.frand(-2.f, 2.f),
+                    c.frand(-2.f, 2.f), c.frand(-1.f, 1.f)};
+        TrainDoor b = a;
+        const float ratio = c.frand(-0.5f, 1.5f);
+        o(&a, ratio);
+        r(&b, ratio);
+        c.expectMem(&a, &b, sizeof a, "Open random");
+    }
+}
 
+// ----------------------------------------------------------------
+// CWaterLevel bangun tabel per-simbol. Statik tabel dua
+// salinan: seed identik, urutan panggilan fungsi itu saja
+// di sisi orig lalu sisi rev, bandingkan seluruh statik.
+// ----------------------------------------------------------------
+DT_TEST(pedvehicle_water_train, water_build_add_vertex,
+        "_ZN11CWaterLevel19AddWaterLevelVertexEii7CRenPar") {
+    using Fn = int32_t (*)(int32_t, int32_t, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel19AddWaterLevelVertexEii7CRenPar",
+                o, r))
+        return;
     WaterSide w;
     if (!w.resolve(c)) return;
-    // currArea bersama: 0 = AREA_MAIN_MAP (bukan interior).
-    int32_t* currArea = c.orig<int32_t*>("_ZN5CGame8currAreaE");
-    if (!currArea) { c.check(false, "currArea"); return; }
-    const int32_t savedArea = *currArea;
-
-    auto runSeq = [&](bool origSide) {
-        VertFn V = origSide ? oV : rV;
-        QuadFn Q = origSide ? oQ : rQ;
-        TriFn T = origSide ? oT : rT;
-        AddListFn A = origSide ? oA : rA;
-        VoidFn F = origSide ? oF : rF;
-        MarkFn M = origSide ? oM : rM;
-        BlockHitFn B = origSide ? oB : rB;
-        int32_t rets[16];
+    auto seq = [](Fn V, int32_t* rets) {
         int n = 0;
-        (void)rets;
-        // Vertex: normal, duplikat (x,y,z sama), beda z,
-        // tepi dunia +-2999/3000/lebih (clamp+flatten).
+        // Normal, duplikat (x,y,z sama), beda z, tepi dunia
+        // +-2999/3000/lebih (clamp+flatten).
         rets[n++] = V(-1000, -1000, rp(0.f, 1.f, 0.5f, 8, -8));
         rets[n++] = V(-1000, -1000, rp(0.f, 2.f, 2.f));
         rets[n++] = V(-1000, -1000, rp(3.f, 1.f, 0.5f));
         rets[n++] = V(2999, -2999, rp(1.f, 1.f, 1.f));
         rets[n++] = V(3000, 3000, rp(1.f, 1.f, 1.f));
         rets[n++] = V(5000, -5000, rp(9.f, 9.f, 9.f, 64, 64));
-        // Quad normal, terbalik urutan, degenerat (X sama /
-        // Y sama -> return), flag 0/1/2/3.
+        return n;
+    };
+    w.seedEmpty();
+    int32_t retsO[8], retsR[8];
+    const int nO = seq(o, retsO);
+    const int nR = seq(r, retsR);
+    c.expectEq(nO, nR, "AddVertex count");
+    c.expectMem(retsO, retsR, sizeof(int32_t) * nO, "AddVertex rets");
+    w.expectSame(c, "water_build vertex statics");
+    // Return eksplisit pada tabel segar (urutan lama).
+    w.seedEmpty();
+    c.expectEq(o(10, 20, rp(1.f, 1.f, 1.f)),
+               r(10, 20, rp(1.f, 1.f, 1.f)), "AddVertex ret");
+    c.expectEq(o(10, 20, rp(1.f, 2.f, 2.f)),
+               r(10, 20, rp(1.f, 2.f, 2.f)), "AddVertex dup ret");
+    w.expectSame(c, "water_build vertex");
+}
+
+DT_TEST(pedvehicle_water_train, water_build_add_quad,
+        "_ZN11CWaterLevel17AddWaterLevelQuadEii7CRenPariiS0_iiS0_iiS0_j") {
+    using Fn = void (*)(int32_t, int32_t, RenPar, int32_t, int32_t,
+                        RenPar, int32_t, int32_t, RenPar, int32_t,
+                        int32_t, RenPar, uint32_t);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel17AddWaterLevelQuadEii7CRenPariiS0_iiS0_iiS0_j",
+                o, r))
+        return;
+    WaterSide w;
+    if (!w.resolve(c)) return;
+    auto seq = [](Fn Q) {
+        // Normal, terbalik urutan, degenerat (X sama / Y sama
+        // -> return), flag 0/1/2/3, interior z1000.
         Q(-1000, -1000, rp(0.f, 1.f, .5f), -500, -1000, rp(1.f, 1.f, .5f),
           -1000, -500, rp(2.f, 1.f, .5f), -500, -500, rp(3.f, 1.f, .5f), 1);
         Q(500, 500, rp(0.f, 0.f, 0.f), 0, 500, rp(0.f, 0.f, 0.f),
@@ -3806,255 +4054,351 @@ DT_TEST(pedvehicle_water_train, water_build,
           200, 100, rp(0.f, 1.f, 1.f), 300, 100, rp(0.f, 1.f, 1.f), 2);
         Q(-2500, 2000, rp(1000.f, 1.f, 1.f), -2000, 2000, rp(1000.f, 1.f, 1.f),
           -2500, 2500, rp(1000.f, 1.f, 1.f), -2000, 2500, rp(1000.f, 1.f, 1.f), 1);
-        // Triangle: pasangan Y sama di tiap posisi + degenerat.
+    };
+    w.seedEmpty();
+    seq(o);
+    seq(r);
+    w.expectSame(c, "water_build quad statics");
+}
+
+DT_TEST(pedvehicle_water_train, water_build_add_triangle,
+        "_ZN11CWaterLevel21AddWaterLevelTriangleEii7CRenPariiS0_iiS0_j") {
+    using Fn = void (*)(int32_t, int32_t, RenPar, int32_t, int32_t,
+                        RenPar, int32_t, int32_t, RenPar, uint32_t);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel21AddWaterLevelTriangleEii7CRenPariiS0_iiS0_j",
+                o, r))
+        return;
+    WaterSide w;
+    if (!w.resolve(c)) return;
+    auto seq = [](Fn T) {
+        // Pasangan Y sama di tiap posisi + degenerat.
         T(0, 0, rp(0.f, 1.f, .5f), 400, 0, rp(1.f, 1.f, .5f),
           0, 400, rp(2.f, 1.f, .5f), 1);
         T(400, 400, rp(0.f, 1.f, .5f), 800, 800, rp(1.f, 1.f, .5f),
           400, 800, rp(2.f, 1.f, .5f), 2);
         T(0, 0, rp(0.f, 1.f, .5f), 0, 400, rp(1.f, 1.f, .5f),
           0, 800, rp(2.f, 1.f, .5f), 1);
-        // List manual: tag 0 -> 1 -> list -> append.
+    };
+    w.seedEmpty();
+    seq(o);
+    seq(r);
+    w.expectSame(c, "water_build triangle statics");
+}
+
+DT_TEST(pedvehicle_water_train, water_build_add_to_list,
+        "_ZN11CWaterLevel26AddToQuadsAndTrianglesListEiiij") {
+    using Fn = void (*)(int32_t, int32_t, int32_t, uint32_t);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel26AddToQuadsAndTrianglesListEiiij",
+                o, r))
+        return;
+    WaterSide w;
+    if (!w.resolve(c)) return;
+    auto seq = [](Fn A) {
+        // Tag 0 -> 1 -> list -> append (urutan lama persis).
         A(6, 6, 0, 1);
         A(6, 6, 1, 2);
         A(6, 6, 2, 1);
         A(0, 0, 3, 2);
-        F(); // FillQuadsAndTrianglesList di atas tabel ini
+    };
+    w.seedEmpty();
+    seq(o);
+    seq(r);
+    w.expectSame(c, "water_build add-to-list statics");
+}
+
+DT_TEST(pedvehicle_water_train, water_build_fill_list,
+        "_ZN11CWaterLevel25FillQuadsAndTrianglesListEv") {
+    using Fn = void (*)();
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel25FillQuadsAndTrianglesListEv", o, r))
+        return;
+    WaterSide w;
+    if (!w.resolve(c)) return;
+    // Tabel poli + entri manual langsung (seedFillPreState),
+    // bukan dibangun lewat fungsi klaim lain.
+    seedFillPreState(w);
+    o();
+    r();
+    w.expectSame(c, "water_build fill statics");
+}
+
+DT_TEST(pedvehicle_water_train, water_build_mark,
+        "_ZN11CWaterLevel29MarkQuadsAndPolysToBeRenderedEiib") {
+    using Fn = void (*)(int32_t, int32_t, bool);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel29MarkQuadsAndPolysToBeRenderedEiib",
+                o, r))
+        return;
+    WaterSide w;
+    if (!w.resolve(c)) return;
+    auto seq = [](Fn M) {
         M(6, 6, false);
         M(6, 6, true);
         M(0, 0, false);
         M(11, 11, false);
-        // BlockHit dalam + luar dunia (cap 70 tidak diuji di
-        // sini: butuh 71 panggilan, tambahkan bila mau).
+        M(4, 4, true);
+        M(5, 5, false); // blok kosong tag0
+    };
+    seedMarkBlocks(w);
+    seq(o);
+    seq(r);
+    w.expectSame(c, "water_build mark statics");
+}
+
+DT_TEST(pedvehicle_water_train, water_build_block_hit,
+        "_ZN11CWaterLevel8BlockHitEii") {
+    using Fn = void (*)(int32_t, int32_t);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel8BlockHitEii", o, r)) return;
+    WaterSide w;
+    if (!w.resolve(c)) return;
+    // currArea bersama satu salinan, hanya dibaca BlockHit:
+    // seed sekali per area, pulihkan sesudahnya.
+    int32_t* currArea = c.orig<int32_t*>("_ZN5CGame8currAreaE");
+    if (!currArea) { c.check(false, "currArea"); return; }
+    const int32_t savedArea = *currArea;
+    auto seq = [](Fn B) {
         B(6, 6);
         B(-1, 6);
         B(12, 12);
         B(0, -3);
-        return n;
+        B(11, 11);
     };
-    // Urutan sama, statik terpisah per sisi: jalankan orig
-    // pada salinan orig, rev pada salinan rev. Karena seed
-    // menulis kedua salinan, cukup seed sekali lalu panggil
-    // bergantian -- panggilan orig tidak menyentuh statik rev.
     for (int32_t area : {0, 1}) {
-        w.seedEmpty();
+        seedMarkBlocks(w);
         *currArea = area;
-        // Return vertex dicek eksplisit di bawah; di sini
-        // yang dibandingkan statik tabel kedua sisi.
-        runSeq(true);
-        runSeq(false);
-        w.expectSame(c, "water_build statics");
+        seq(o);
+        seq(r);
+        w.expectSame(c, "water_build block-hit statics");
     }
-    // Return AddWaterLevelVertex eksplisit.
-    w.seedEmpty();
-    c.expectEq(oV(10, 20, rp(1.f, 1.f, 1.f)),
-               rV(10, 20, rp(1.f, 1.f, 1.f)), "AddVertex ret");
-    c.expectEq(oV(10, 20, rp(1.f, 2.f, 2.f)),
-               rV(10, 20, rp(1.f, 2.f, 2.f)), "AddVertex dup ret");
-    w.expectSame(c, "water_build vertex");
     *currArea = savedArea;
 }
 
 // ----------------------------------------------------------------
-// Gelombang: CTimer/CWeather/m_nWaterTimeOffset dua salinan.
-// Waktu dibekukan identik; *pfResult terakumulasi (seed awal
-// bukan nol), normal null + non-null.
+// Gelombang per-simbol: CTimer/CWeather/m_nWaterTimeOffset
+// dua salinan, waktu dibekukan identik, *pfResult
+// terakumulasi (seed awal bukan nol), normal null+non-null.
 // ----------------------------------------------------------------
-DT_TEST(pedvehicle_water_train, water_waves,
-        "_ZN11CWaterLevel15AddWaveToResultEffPfffP7CVector",
-        "_ZN11CWaterLevel31CalculateWavesOnlyForCoordinateEiiffPf",
-        "_ZN11CWaterLevel15AddWaveToResultEiiPfff",
-        "_ZN11CWaterLevel27CalculateWavesForCoordinateEiiffPfS0_S0_P7CVector") {
-    using AddFloatFn = void (*)(float, float, float*, float, float, Vec3*);
-    using CalcOnlyFn = void (*)(int32_t, int32_t, float, float, float*);
-    using AddIntFn = void (*)(int32_t, int32_t, float*, float, float);
-    using CalcFn = void (*)(int32_t, int32_t, float, float, float*,
-                            float*, float*, Vec3*);
-    AddFloatFn oAF, rAF; CalcOnlyFn oCO, rCO;
-    AddIntFn oAI, rAI; CalcFn oC, rC;
-    if (!c.pair("_ZN11CWaterLevel15AddWaveToResultEffPfffP7CVector", oAF, rAF)) return;
-    if (!c.pair("_ZN11CWaterLevel31CalculateWavesOnlyForCoordinateEiiffPf", oCO, rCO)) return;
-    if (!c.pair("_ZN11CWaterLevel15AddWaveToResultEiiPfff", oAI, rAI)) return;
-    if (!c.pair("_ZN11CWaterLevel27CalculateWavesForCoordinateEiiffPfS0_S0_P7CVector", oC, rC)) return;
-
+DT_TEST(pedvehicle_water_train, water_waves_add_float,
+        "_ZN11CWaterLevel15AddWaveToResultEffPfffP7CVector") {
+    using Fn = void (*)(float, float, float*, float, float, Vec3*);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel15AddWaveToResultEffPfffP7CVector",
+                o, r))
+        return;
     WaterSide w;
     WaveGlobals g;
     if (!w.resolve(c) || !g.resolve(c)) return;
-    const uint32_t times[] = {0, 1, 2999, 3000, 4999, 5000,
-                              123456, 0xFFFFFFFFu};
-    for (uint32_t t : times) {
-        for (float wavy : {0.f, 0.5f, 1.f, 2.5f}) {
-            w.seedEmpty();
-            const uint32_t offset = t / 3;
-            w.timeOffset.seed(&offset);
-            g.seed(t, wavy, 0.75f);
-            for (int i = 0; i < 40; ++i) {
-                float x = c.frand(-3000.f, 3000.f);
-                float y = c.frand(-3000.f, 3000.f);
-                float big = c.frand(0.f, 2.f);
-                float small = c.frand(0.f, 2.f);
-                float ra = 1.25f, rb = 1.25f;
-                Vec3 na{9.f, 9.f, 9.f}, nb = na;
-                oAF(x, y, &ra, big, small, (i & 1) ? &na : nullptr);
-                rAF(x, y, &rb, big, small, (i & 1) ? &nb : nullptr);
-                c.expectF32(ra, rb, "AddWave float");
-                c.expectMem(&na, &nb, sizeof na, "AddWave normal");
-                int32_t ix = static_cast<int32_t>(x);
-                int32_t iy = static_cast<int32_t>(y);
-                ra = rb = -0.5f;
-                oCO(ix, iy, big, small, &ra);
-                rCO(ix, iy, big, small, &rb);
-                c.expectF32(ra, rb, "CalcOnly");
-                ra = rb = 2.5f;
-                oAI(ix, iy, &ra, big, small);
-                rAI(ix, iy, &rb, big, small);
-                c.expectF32(ra, rb, "AddWave int");
-                ra = rb = 0.f;
-                float aa = 9.f, ab = 9.f, ba = 9.f, bb = 9.f;
-                na = nb = Vec3{9.f, 9.f, 9.f};
-                oC(ix, iy, big, small, &ra, &aa, &ba, &na);
-                rC(ix, iy, big, small, &rb, &ab, &bb, &nb);
-                c.expectF32(ra, rb, "Calc result");
-                c.expectF32(aa, ab, "Calc pfA");
-                c.expectF32(ba, bb, "Calc pfB");
-                c.expectMem(&na, &nb, sizeof na, "Calc normal");
-            }
-        }
-    }
+    waveSweep(c, w, g, [&](float x, float y, float big, float small,
+                           int i) {
+        float ra = 1.25f, rb = 1.25f;
+        Vec3 na{9.f, 9.f, 9.f}, nb = na;
+        o(x, y, &ra, big, small, (i & 1) ? &na : nullptr);
+        r(x, y, &rb, big, small, (i & 1) ? &nb : nullptr);
+        c.expectF32(ra, rb, "AddWave float");
+        c.expectMem(&na, &nb, sizeof na, "AddWave normal");
+    });
+}
+
+DT_TEST(pedvehicle_water_train, water_waves_calc_only,
+        "_ZN11CWaterLevel31CalculateWavesOnlyForCoordinateEiiffPf") {
+    using Fn = void (*)(int32_t, int32_t, float, float, float*);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel31CalculateWavesOnlyForCoordinateEiiffPf",
+                o, r))
+        return;
+    WaterSide w;
+    WaveGlobals g;
+    if (!w.resolve(c) || !g.resolve(c)) return;
+    waveSweep(c, w, g, [&](float x, float y, float big, float small,
+                           int) {
+        float ra = -0.5f, rb = -0.5f;
+        o(static_cast<int32_t>(x), static_cast<int32_t>(y), big,
+          small, &ra);
+        r(static_cast<int32_t>(x), static_cast<int32_t>(y), big,
+          small, &rb);
+        c.expectF32(ra, rb, "CalcOnly");
+    });
+}
+
+DT_TEST(pedvehicle_water_train, water_waves_add_int,
+        "_ZN11CWaterLevel15AddWaveToResultEiiPfff") {
+    using Fn = void (*)(int32_t, int32_t, float*, float, float);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel15AddWaveToResultEiiPfff", o, r))
+        return;
+    WaterSide w;
+    WaveGlobals g;
+    if (!w.resolve(c) || !g.resolve(c)) return;
+    waveSweep(c, w, g, [&](float x, float y, float big, float small,
+                           int) {
+        float ra = 2.5f, rb = 2.5f;
+        o(static_cast<int32_t>(x), static_cast<int32_t>(y), &ra, big,
+          small);
+        r(static_cast<int32_t>(x), static_cast<int32_t>(y), &rb, big,
+          small);
+        c.expectF32(ra, rb, "AddWave int");
+    });
+}
+
+DT_TEST(pedvehicle_water_train, water_waves_calc,
+        "_ZN11CWaterLevel27CalculateWavesForCoordinateEiiffPfS0_S0_P7CVector") {
+    using Fn = void (*)(int32_t, int32_t, float, float, float*,
+                        float*, float*, Vec3*);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel27CalculateWavesForCoordinateEiiffPfS0_S0_P7CVector",
+                o, r))
+        return;
+    WaterSide w;
+    WaveGlobals g;
+    if (!w.resolve(c) || !g.resolve(c)) return;
+    waveSweep(c, w, g, [&](float x, float y, float big, float small,
+                           int) {
+        float ra = 0.f, rb = 0.f;
+        float aa = 9.f, ab = 9.f, ba = 9.f, bb = 9.f;
+        Vec3 na{9.f, 9.f, 9.f}, nb = na;
+        o(static_cast<int32_t>(x), static_cast<int32_t>(y), big,
+          small, &ra, &aa, &ba, &na);
+        r(static_cast<int32_t>(x), static_cast<int32_t>(y), big,
+          small, &rb, &ab, &bb, &nb);
+        c.expectF32(ra, rb, "Calc result");
+        c.expectF32(aa, ab, "Calc pfA");
+        c.expectF32(ba, bb, "Calc pfB");
+        c.expectMem(&na, &nb, sizeof na, "Calc normal");
+    });
 }
 
 // ----------------------------------------------------------------
-// Query level: tabel sintetis identik kedua sisi (1 quad +
-// 1 triangle lewat jalur bangun di atas, atau seed langsung
-// array-nya). Titik di dalam/luar/tepi, z di atas +20, di
-// bawah -6 dengan/sedang flag limited-depth, pfBigWaves null
+// Query level per-simbol: tabel sintetis identik kedua sisi
+// (seedQueryTables). Titik di dalam/luar/tepi, z di atas
+// +20, di bawah -6 flag limited-depth, pfBigWaves null
 // (quirk TestQuad return dini), blok luar dunia.
 // ----------------------------------------------------------------
-DT_TEST(pedvehicle_water_train, water_query,
-        "_ZN11CWaterLevel23TestQuadToGetWaterLevelEP10CWaterQuadfffPfS2_S2_",
-        "_ZN11CWaterLevel27TestTriangleToGetWaterLevelEP14CWaterTrianglefffPfS2_S2_",
-        "_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_",
-        "_ZN11CWaterLevel13GetWaterLevelEfffPfbP7CVector",
-        "_ZN11CWaterLevel20TestLineAgainstWaterE7CVectorS0_PS0_") {
-    using TestQuadFn = bool (*)(WaterQuad*, float, float, float,
-                                float*, float*, float*);
-    using TestTriFn = bool (*)(WaterTriangle*, float, float, float,
-                               float*, float*, float*);
-    using NoWavesFn = bool (*)(float, float, float, float*, float*, float*);
-    using LevelFn = bool (*)(float, float, float, float*, bool, Vec3*);
-    using LineFn = bool (*)(Vec3, Vec3, Vec3*);
-    TestQuadFn oTQ, rTQ; TestTriFn oTT, rTT;
-    NoWavesFn oNW, rNW; LevelFn oL, rL; LineFn oLine, rLine;
-    if (!c.pair("_ZN11CWaterLevel23TestQuadToGetWaterLevelEP10CWaterQuadfffPfS2_S2_", oTQ, rTQ)) return;
-    if (!c.pair("_ZN11CWaterLevel27TestTriangleToGetWaterLevelEP14CWaterTrianglefffPfS2_S2_", oTT, rTT)) return;
-    if (!c.pair("_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_", oNW, rNW)) return;
-    if (!c.pair("_ZN11CWaterLevel13GetWaterLevelEfffPfbP7CVector", oL, rL)) return;
-    if (!c.pair("_ZN11CWaterLevel20TestLineAgainstWaterE7CVectorS0_PS0_", oLine, rLine)) return;
-
+DT_TEST(pedvehicle_water_train, water_query_test_quad,
+        "_ZN11CWaterLevel23TestQuadToGetWaterLevelEP10CWaterQuadfffPfS2_S2_") {
+    using Fn = bool (*)(WaterQuad*, float, float, float, float*,
+                        float*, float*);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel23TestQuadToGetWaterLevelEP10CWaterQuadfffPfS2_S2_",
+                o, r))
+        return;
     WaterSide w;
     WaveGlobals g;
     if (!w.resolve(c) || !g.resolve(c)) return;
-
-    // Seed langsung: vertex 0..3 quad (-1000..-500)^2 z 0..3,
-    // vertex 4..6 triangle (0,0)(400,0)(0,400); quad[0] flag
-    // limited-depth, triangle[0] flag 0; blok (4,4)=quad0,
-    // blok (6,6)=triangle0, blok (5,5)=list[quad0,tri0].
-    auto seedTables = [&]() {
-        w.seedEmpty();
-        WaterVertex verts[7] = {
-            {-1000, -1000, rp(0.f, 1.f, 0.5f)},
-            {-500, -1000, rp(1.f, 1.f, 0.5f)},
-            {-1000, -500, rp(2.f, 1.f, 0.5f)},
-            {-500, -500, rp(3.f, 1.f, 0.5f)},
-            {0, 0, rp(0.f, 2.f, 1.f)},
-            {400, 0, rp(1.f, 2.f, 1.f)},
-            {0, 400, rp(2.f, 2.f, 1.f)},
-        };
-        // Tulis ke kedua salinan array vertex.
-        std::memcpy(w.vertices.po, verts, sizeof verts);
-        std::memcpy(w.vertices.pr, verts, sizeof verts);
-        WaterQuad quad{{0, 1, 2, 3}, 0x4};
-        WaterTriangle tri{{4, 5, 6}, 0x0};
-        std::memcpy(w.quads.po, &quad, sizeof quad);
-        std::memcpy(w.quads.pr, &quad, sizeof quad);
-        std::memcpy(w.triangles.po, &tri, sizeof tri);
-        std::memcpy(w.triangles.pr, &tri, sizeof tri);
-        const int32_t one = 1;
-        w.numQuad.seed(&one);
-        w.numTri.seed(&one);
-        const int32_t seven = 7;
-        w.numVert.seed(&seven);
-        auto setBlock = [&](int bx, int by, uint16_t v) {
-            put<uint16_t>(w.blocks.po, (bx * 12 + by) * 2, v);
-            put<uint16_t>(w.blocks.pr, (bx * 12 + by) * 2, v);
-        };
-        setBlock(4, 4, 0x4000); // tag1 quad 0
-        setBlock(6, 6, 0x8000); // tag2 triangle 0
-        setBlock(5, 5, 0xC000); // tag3 list @0
-        uint16_t list[3] = {0x4000, 0x8000, 0};
-        std::memcpy(w.blockList.po, list, sizeof list);
-        std::memcpy(w.blockList.pr, list, sizeof list);
-        const int32_t elems = 3;
-        w.listElems.seed(&elems);
-        g.seed(12345, 1.0f, 0.5f);
-    };
-
-    seedTables();
-    const float pts[][3] = {
-        {-750.f, -750.f, 0.f}, {-1000.f, -1000.f, 0.f},
-        {-500.f, -500.f, 0.f}, {-499.f, -750.f, 0.f},
-        {-750.f, -750.f, 100.f}, {-750.f, -750.f, -100.f},
-        {100.f, 100.f, 0.f}, {300.f, 300.f, 0.f},
-        {0.f, 0.f, 0.f}, {400.f, 0.f, 0.f},
-        {4000.f, 0.f, 0.f}, {-4000.f, -4000.f, 0.f},
-        {250.f, -250.f, 0.f}, // blok list (5,5), di luar poly
-    };
-    for (auto& p : pts) {
-        // TestQuad/TestTriangle menerima pointer ke quad di
-        // tabel sisi masing-masing.
-        float la = 9.f, lb = 9.f, ba = 9.f, bb = 9.f,
-              sa = 9.f, sb = 9.f;
-        bool ra = oTQ(reinterpret_cast<WaterQuad*>(w.quads.po),
-                      p[0], p[1], p[2], &la, &ba, &sa);
-        bool rb = rTQ(reinterpret_cast<WaterQuad*>(w.quads.pr),
-                      p[0], p[1], p[2], &lb, &bb, &sb);
+    seedQueryTables(w, g);
+    for (auto& p : kQueryPts) {
+        float la = 9.f, lb = 9.f, ba = 9.f, bb = 9.f, sa = 9.f,
+              sb = 9.f;
+        const bool ra = o(reinterpret_cast<WaterQuad*>(w.quads.po),
+                          p[0], p[1], p[2], &la, &ba, &sa);
+        const bool rb = r(reinterpret_cast<WaterQuad*>(w.quads.pr),
+                          p[0], p[1], p[2], &lb, &bb, &sb);
         c.expectEq(ra, rb, "TestQuad ret");
         c.expectF32(la, lb, "TestQuad level");
         c.expectF32(ba, bb, "TestQuad big");
         c.expectF32(sa, sb, "TestQuad small");
-        la = lb = ba = bb = sa = sb = 9.f;
-        ra = oTT(reinterpret_cast<WaterTriangle*>(w.triangles.po),
-                 p[0], p[1], p[2], &la, &ba, &sa);
-        rb = rTT(reinterpret_cast<WaterTriangle*>(w.triangles.pr),
-                 p[0], p[1], p[2], &lb, &bb, &sb);
+        la = lb = 9.f;
+        const bool na = o(reinterpret_cast<WaterQuad*>(w.quads.po),
+                          p[0], p[1], p[2], &la, nullptr, nullptr);
+        const bool nb = r(reinterpret_cast<WaterQuad*>(w.quads.pr),
+                          p[0], p[1], p[2], &lb, nullptr, nullptr);
+        c.expectEq(na, nb, "TestQuad null ret");
+        c.expectF32(la, lb, "TestQuad null level");
+    }
+    w.expectSame(c, "water_query test-quad statics untouched");
+}
+
+DT_TEST(pedvehicle_water_train, water_query_test_triangle,
+        "_ZN11CWaterLevel27TestTriangleToGetWaterLevelEP14CWaterTrianglefffPfS2_S2_") {
+    using Fn = bool (*)(WaterTriangle*, float, float, float, float*,
+                        float*, float*);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel27TestTriangleToGetWaterLevelEP14CWaterTrianglefffPfS2_S2_",
+                o, r))
+        return;
+    WaterSide w;
+    WaveGlobals g;
+    if (!w.resolve(c) || !g.resolve(c)) return;
+    seedQueryTables(w, g);
+    for (auto& p : kQueryPts) {
+        float la = 9.f, lb = 9.f, ba = 9.f, bb = 9.f, sa = 9.f,
+              sb = 9.f;
+        const bool ra =
+            o(reinterpret_cast<WaterTriangle*>(w.triangles.po), p[0],
+              p[1], p[2], &la, &ba, &sa);
+        const bool rb =
+            r(reinterpret_cast<WaterTriangle*>(w.triangles.pr), p[0],
+              p[1], p[2], &lb, &bb, &sb);
         c.expectEq(ra, rb, "TestTri ret");
         c.expectF32(la, lb, "TestTri level");
         c.expectF32(ba, bb, "TestTri big");
         c.expectF32(sa, sb, "TestTri small");
-        // pfBigWaves null (quirk TestQuad) + keduanya null.
-        la = lb = 9.f;
-        ra = oTQ(reinterpret_cast<WaterQuad*>(w.quads.po),
-                 p[0], p[1], p[2], &la, nullptr, nullptr);
-        rb = rTQ(reinterpret_cast<WaterQuad*>(w.quads.pr),
-                 p[0], p[1], p[2], &lb, nullptr, nullptr);
-        c.expectEq(ra, rb, "TestQuad null ret");
-        c.expectF32(la, lb, "TestQuad null level");
-        la = lb = ba = bb = sa = sb = 9.f;
-        ra = oNW(p[0], p[1], p[2], &la, &ba, &sa);
-        rb = rNW(p[0], p[1], p[2], &lb, &bb, &sb);
+    }
+    w.expectSame(c, "water_query test-tri statics untouched");
+}
+
+DT_TEST(pedvehicle_water_train, water_query_no_waves,
+        "_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_") {
+    using Fn = bool (*)(float, float, float, float*, float*, float*);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_",
+                o, r))
+        return;
+    WaterSide w;
+    WaveGlobals g;
+    if (!w.resolve(c) || !g.resolve(c)) return;
+    seedQueryTables(w, g);
+    for (auto& p : kQueryPts) {
+        float la = 9.f, lb = 9.f, ba = 9.f, bb = 9.f, sa = 9.f,
+              sb = 9.f;
+        const bool ra = o(p[0], p[1], p[2], &la, &ba, &sa);
+        const bool rb = r(p[0], p[1], p[2], &lb, &bb, &sb);
         c.expectEq(ra, rb, "NoWaves ret");
         c.expectF32(la, lb, "NoWaves level");
         c.expectF32(ba, bb, "NoWaves big");
         c.expectF32(sa, sb, "NoWaves small");
+    }
+    w.expectSame(c, "water_query no-waves statics untouched");
+}
+
+DT_TEST(pedvehicle_water_train, water_query_get_level,
+        "_ZN11CWaterLevel13GetWaterLevelEfffPfbP7CVector") {
+    using Fn = bool (*)(float, float, float, float*, bool, Vec3*);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel13GetWaterLevelEfffPfbP7CVector",
+                o, r))
+        return;
+    WaterSide w;
+    WaveGlobals g;
+    if (!w.resolve(c) || !g.resolve(c)) return;
+    seedQueryTables(w, g);
+    for (auto& p : kQueryPts) {
         for (bool touching : {false, true}) {
-            la = lb = 9.f;
+            float la = 9.f, lb = 9.f;
             Vec3 na{9.f, 9.f, 9.f}, nb = na;
-            ra = oL(p[0], p[1], p[2], &la, touching, &na);
-            rb = rL(p[0], p[1], p[2], &lb, touching, &nb);
+            const bool ra = o(p[0], p[1], p[2], &la, touching, &na);
+            const bool rb = r(p[0], p[1], p[2], &lb, touching, &nb);
             c.expectEq(ra, rb, "GetWaterLevel ret");
             c.expectF32(la, lb, "GetWaterLevel level");
             c.expectMem(&na, &nb, sizeof na, "GetWaterLevel normal");
         }
     }
+    w.expectSame(c, "water_query get-level statics untouched");
+}
+
+DT_TEST(pedvehicle_water_train, water_query_test_line,
+        "_ZN11CWaterLevel20TestLineAgainstWaterE7CVectorS0_PS0_") {
+    using Fn = bool (*)(Vec3, Vec3, Vec3*);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel20TestLineAgainstWaterE7CVectorS0_PS0_",
+                o, r))
+        return;
+    WaterSide w;
+    WaveGlobals g;
+    if (!w.resolve(c) || !g.resolve(c)) return;
+    seedQueryTables(w, g);
     // Garis: menembus quad, di atas saja, di bawah saja,
     // luar dunia, horizontal z sama (t = |a.z|/0).
     const Vec3 lines[][2] = {
@@ -4067,133 +4411,44 @@ DT_TEST(pedvehicle_water_train, water_query,
     };
     for (auto& ln : lines) {
         Vec3 oa{9.f, 9.f, 9.f}, ob = oa;
-        bool ra = oLine(ln[0], ln[1], &oa);
-        bool rb = rLine(ln[0], ln[1], &ob);
+        const bool ra = o(ln[0], ln[1], &oa);
+        const bool rb = r(ln[0], ln[1], &ob);
         c.expectEq(ra, rb, "TestLine ret");
         c.expectMem(&oa, &ob, sizeof oa, "TestLine out");
     }
-    w.expectSame(c, "water_query statics untouched");
+    w.expectSame(c, "water_query test-line statics untouched");
 }
 
 // ----------------------------------------------------------------
-// Render ke buffer bersama: seed -> orig -> snapshot ->
-// seed ulang identik -> rev -> snapshot -> bandingkan.
-// Input kecil, counter jauh dari ambang flush.
+// Render per-simbol: buffer/global render dua salinan
+// (RenderShared), seed identik, panggilan fungsi itu saja
+// sisi orig lalu rev, bandingkan kedua salinan. Input
+// kecil, counter jauh dari ambang flush (gpWaterTex bersama
+// tidak disentuh). WindClipped/Players bersama hanya dibaca.
 // ----------------------------------------------------------------
-DT_TEST(pedvehicle_water_train, water_render_buffer,
-        "_ZN11CWaterLevel19RenderSeaBedSegmentEiiffff",
-        "_ZN11CWaterLevel27RenderDetailedSeaBedSegmentEiiffff",
-        "_ZN11CWaterLevel32RenderFlatWaterTriangle_OneLayerEii7CRenPariiS0_iiS0_i",
-        "_ZN11CWaterLevel33RenderFlatWaterRectangle_OneLayerEiiii7CRenParS0_S0_S0_i",
-        "_ZN11CWaterLevel17RenderWakeSegmentER9CVector2DS1_S1_S1_RfS2_S2_S2_S2_") {
-    using SeaBedFn = void (*)(int32_t, int32_t, float, float, float, float);
-    using FlatTriFn = void (*)(int32_t, int32_t, RenPar, int32_t,
-                               int32_t, RenPar, int32_t, int32_t,
-                               RenPar, int32_t);
-    using FlatRectFn = void (*)(int32_t, int32_t, int32_t, int32_t,
-                                RenPar, RenPar, RenPar, RenPar, int32_t);
-    using WakeFn = void (*)(Vec2*, Vec2*, Vec2*, Vec2*, float*,
-                            float*, float*, float*, float*);
-    SeaBedFn oSB, rSB, oDSB, rDSB;
-    FlatTriFn oFT, rFT;
-    FlatRectFn oFR, rFR;
-    WakeFn oW, rW;
-    if (!c.pair("_ZN11CWaterLevel19RenderSeaBedSegmentEiiffff", oSB, rSB)) return;
-    if (!c.pair("_ZN11CWaterLevel27RenderDetailedSeaBedSegmentEiiffff", oDSB, rDSB)) return;
-    if (!c.pair("_ZN11CWaterLevel32RenderFlatWaterTriangle_OneLayerEii7CRenPariiS0_iiS0_i", oFT, rFT)) return;
-    if (!c.pair("_ZN11CWaterLevel33RenderFlatWaterRectangle_OneLayerEiiii7CRenParS0_S0_S0_i", oFR, rFR)) return;
-    if (!c.pair("_ZN11CWaterLevel17RenderWakeSegmentER9CVector2DS1_S1_S1_RfS2_S2_S2_S2_", oW, rW)) return;
+namespace {
 
+template <typename F>
+void renderBufferRun(dt::Ctx& c, F&& run, const char* what) {
     RenderShared rs;
     WaveGlobals g;
     WaterSide w;
     if (!rs.resolve(c) || !g.resolve(c) || !w.resolve(c)) return;
-    // WindClipped dibaca lewat asm-label = salinan original
-    // bersama; CTimer dua salinan.
     float* wind = c.orig<float*>("_ZN8CWeather11WindClippedE");
     if (!wind) { c.check(false, "WindClipped"); return; }
     const float savedWind = *wind;
     *wind = 0.5f;
     w.seedEmpty();
     g.seed(777, 1.0f, 0.5f);
-
-    auto runAll = [&](bool origSide) {
-        SeaBedFn SB = origSide ? oSB : rSB;
-        SeaBedFn DSB = origSide ? oDSB : rDSB;
-        FlatTriFn FT = origSide ? oFT : rFT;
-        FlatRectFn FR = origSide ? oFR : rFR;
-        WakeFn W = origSide ? oW : rW;
-        SB(0, 0, 0.f, 1.f, 0.f, 1.f);
-        SB(11, 3, 0.04f, 0.5f, 0.25f, 1.f);
-        SB(-2, 14, 0.f, 1.f, 0.f, 1.f); // blok luar dunia
-        DSB(6, 6, 0.f, 0.2f, 0.f, 0.2f); // nx/ny kecil
-        DSB(6, 6, 0.f, 1.f, 0.f, 0.04f);
-        FT(0, 0, rp(0.f, 1.f, .5f), 100, 0, rp(1.f, 1.f, .5f),
-           0, 100, rp(2.f, 1.f, .5f), 0);
-        FT(0, 100, rp(0.f, 1.f, .5f), 100, 100, rp(1.f, 1.f, .5f),
-           0, 0, rp(2.f, 1.f, .5f), 1);
-        // Layer selain 0/1: scale/shift nol di reversed,
-        // uninitialised di original (quirk header) -- JANGAN
-        // uji layer 2 di sini, itu UB, bukan perilaku.
-        FR(-100, 100, -100, 100, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f), 0);
-        FR(-100, 100, 100, -100, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f), 1);
-        Vec2 a{0.f, 0.f}, b{10.f, 0.f}, cc{10.f, 20.f}, d{0.f, 20.f};
-        float unused1 = 9.f, unused2 = 9.f;
-        float alphaPrev = 80.f, alpha = 120.f, zBase = 0.25f;
-        W(&a, &b, &cc, &d, &unused1, &unused2, &alphaPrev,
-          &alpha, &zBase);
-        // Argumen by-ref tidak boleh berubah (selain buffer).
-        c.check(a.x == 0.f && alpha == 120.f && zBase == 0.25f,
-                "wake args untouched");
-    };
     rs.seed(-10000, 10000, true);
-    runAll(true);
-    RenderShared::Snap snapO, snapR;
-    rs.snap(snapO);
-    rs.seed(-10000, 10000, true);
-    runAll(false);
-    rs.snap(snapR);
-    rs.expectSnap(c, snapO, snapR, "water_render_buffer");
+    run(true);
+    run(false);
+    rs.expectSame(c, what);
     *wind = savedWind;
 }
 
-// Dispatch + split: CameraRange bersama menentukan cabang
-// (di dalam rentang -> high-detail, terpotong tepi -> split,
-// di luar -> flat). High-detail butuh TheCamera kedua sisi
-// (IsSphereVisible + DetailedFade) dan gelombang.
-DT_TEST(pedvehicle_water_train, water_render_dispatch,
-        "_ZN11CWaterLevel19RenderWaterTriangleEii7CRenPariiS0_iiS0_",
-        "_ZN11CWaterLevel20RenderWaterRectangleEiiii7CRenParS0_S0_S0_",
-        "_ZN11CWaterLevel28SplitWaterTriangleAlongXLineEiii7CRenPariiS0_iiS0_",
-        "_ZN11CWaterLevel28SplitWaterTriangleAlongYLineEiii7CRenPariiS0_iiS0_",
-        "_ZN11CWaterLevel29SplitWaterRectangleAlongXLineEiiiii7CRenParS0_S0_S0_",
-        "_ZN11CWaterLevel29SplitWaterRectangleAlongYLineEiiiii7CRenParS0_S0_S0_",
-        "_ZN11CWaterLevel23RenderFlatWaterTriangleEii7CRenPariiS0_iiS0_",
-        "_ZN11CWaterLevel24RenderFlatWaterRectangleEiiii7CRenParS0_S0_S0_") {
-    using TriFn = void (*)(int32_t, int32_t, RenPar, int32_t,
-                           int32_t, RenPar, int32_t, int32_t, RenPar);
-    using RectFn = void (*)(int32_t, int32_t, int32_t, int32_t,
-                            RenPar, RenPar, RenPar, RenPar);
-    using SplitTriFn = void (*)(int32_t, int32_t, int32_t, RenPar,
-                                int32_t, int32_t, RenPar, int32_t,
-                                int32_t, RenPar);
-    using SplitRectFn = void (*)(int32_t, int32_t, int32_t, int32_t,
-                                 int32_t, RenPar, RenPar, RenPar, RenPar);
-    TriFn oRT, rRT, oFT, rFT;
-    RectFn oRR, rRR, oFR, rFR;
-    SplitTriFn oSX, rSX, oSY, rSY;
-    SplitRectFn oSRX, rSRX, oSRY, rSRY;
-    if (!c.pair("_ZN11CWaterLevel19RenderWaterTriangleEii7CRenPariiS0_iiS0_", oRT, rRT)) return;
-    if (!c.pair("_ZN11CWaterLevel20RenderWaterRectangleEiiii7CRenParS0_S0_S0_", oRR, rRR)) return;
-    if (!c.pair("_ZN11CWaterLevel28SplitWaterTriangleAlongXLineEiii7CRenPariiS0_iiS0_", oSX, rSX)) return;
-    if (!c.pair("_ZN11CWaterLevel28SplitWaterTriangleAlongYLineEiii7CRenPariiS0_iiS0_", oSY, rSY)) return;
-    if (!c.pair("_ZN11CWaterLevel29SplitWaterRectangleAlongXLineEiiiii7CRenParS0_S0_S0_", oSRX, rSRX)) return;
-    if (!c.pair("_ZN11CWaterLevel29SplitWaterRectangleAlongYLineEiiiii7CRenParS0_S0_S0_", oSRY, rSRY)) return;
-    if (!c.pair("_ZN11CWaterLevel23RenderFlatWaterTriangleEii7CRenPariiS0_iiS0_", oFT, rFT)) return;
-    if (!c.pair("_ZN11CWaterLevel24RenderFlatWaterRectangleEiiii7CRenParS0_S0_S0_", oFR, rFR)) return;
-
+template <typename F>
+void renderDispatchRun(dt::Ctx& c, F&& run, const char* what) {
     RenderShared rs;
     WaveGlobals g;
     WaterSide w;
@@ -4211,108 +4466,31 @@ DT_TEST(pedvehicle_water_train, water_render_dispatch,
     const unsigned char savedFocus = *focus;
     std::memset(players, 0, sizeof savedPlayers);
     *focus = 0;
-
     w.seedEmpty();
     g.seed(4242, 1.0f, 0.5f);
     // Kamera di origin, sphere radius besar = selalu visible.
     seedCamera(camO, 0.f, 0.f, 10.f, 1e9f);
     seedCamera(camR, 0.f, 0.f, 10.f, 1e9f);
-
-    auto runAll = [&](bool origSide) {
-        TriFn RT = origSide ? oRT : rRT;
-        RectFn RR = origSide ? oRR : rRR;
-        SplitTriFn SX = origSide ? oSX : rSX;
-        SplitTriFn SY = origSide ? oSY : rSY;
-        SplitRectFn SRX = origSide ? oSRX : rSRX;
-        SplitRectFn SRY = origSide ? oSRY : rSRY;
-        TriFn FT = origSide ? oFT : rFT;
-        RectFn FR = origSide ? oFR : rFR;
-        // Kecil: di dalam CameraRange -> high-detail.
-        RT(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
-           0, 40, rp(2.f, 1.f, .5f));
-        RR(0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
-        // Split langsung, kedua orientasi apex.
-        SX(20, 0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
-           0, 40, rp(2.f, 1.f, .5f));
-        SX(20, 0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
-           40, 40, rp(2.f, 1.f, .5f));
-        SY(20, 0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
-           0, 40, rp(2.f, 1.f, .5f));
-        SY(20, 0, 40, rp(0.f, 1.f, .5f), 40, 40, rp(1.f, 1.f, .5f),
-           0, 0, rp(2.f, 1.f, .5f));
-        SY(20, 0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
-           40, 40, rp(2.f, 1.f, .5f));
-        SRX(20, 0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-            rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
-        SRY(20, 0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-            rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
-        // Flat: kecil (tanpa split) + lebar >=169 (split X).
-        FT(0, 0, rp(0.f, 1.f, .5f), 100, 0, rp(1.f, 1.f, .5f),
-           0, 100, rp(2.f, 1.f, .5f));
-        FT(0, 0, rp(0.f, 1.f, .5f), 400, 0, rp(1.f, 1.f, .5f),
-           0, 100, rp(2.f, 1.f, .5f));
-        FR(0, 100, 0, 100, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
-        FR(0, 400, 0, 100, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
-        FR(0, 100, 0, 400, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
-    };
-    // Skenario rentang: lebar (semua high-detail/flat di atas)
-    // dan sempit (dispatch terpotong tepi + luar -> flat/fog).
+    // Skenario rentang: lebar (high-detail/flat) dan sempit
+    // (dispatch terpotong tepi + luar -> flat/fog).
     for (int scenario = 0; scenario < 2; ++scenario) {
         const int32_t lo = scenario ? -10 : -10000;
         const int32_t hi = scenario ? 30 : 10000;
-        // ms_WaterFog + gWaterFogIndex: index file-local tidak
-        // bisa di-reset; kedua sisi maju seiring karena urutan
-        // panggilan sama, slot yang ditulis dibandingkan.
+        // ms_WaterFog dua salinan; gWaterFogIndex file-local
+        // tiap sisi maju seiring karena urutan panggilan sama.
         w.msWaterFog.seedZero();
         rs.seed(lo, hi, true);
-        runAll(true);
-        RenderShared::Snap snapO, snapR;
-        rs.snap(snapO);
-        unsigned char fogO[0x348];
-        std::memcpy(fogO, w.msWaterFog.po, sizeof fogO);
-        rs.seed(lo, hi, true);
-        runAll(false);
-        rs.snap(snapR);
-        rs.expectSnap(c, snapO, snapR, "water_render_dispatch");
-        c.expectMem(fogO, w.msWaterFog.pr, sizeof fogO,
-                    "dispatch ms_WaterFog");
+        run(true);
+        run(false);
+        rs.expectSame(c, what);
+        w.msWaterFog.expectSame(c, "dispatch ms_WaterFog");
     }
     std::memcpy(players, savedPlayers, sizeof savedPlayers);
     *focus = savedFocus;
 }
 
-// High-detail langsung: visible/invisible (sphere radius),
-// layer 0/1/2 segitiga, layer 0/1 rectangle, n kecil,
-// terlalu besar -> split (lebar yang memicu tooBig tapi
-// hasil split tetap kecil; jaga counter buffer).
-DT_TEST(pedvehicle_water_train, water_render_detail,
-        "_ZN11CWaterLevel29RenderHighDetailWaterTriangleEii7CRenPariiS0_iiS0_",
-        "_ZN11CWaterLevel30RenderHighDetailWaterRectangleEiiii7CRenParS0_S0_S0_",
-        "_ZN11CWaterLevel38RenderHighDetailWaterTriangle_OneLayerEii7CRenPariiS0_iiS0_iiii",
-        "_ZN11CWaterLevel39RenderHighDetailWaterRectangle_OneLayerEiiii7CRenParS0_S0_S0_iiiii") {
-    using TriFn = void (*)(int32_t, int32_t, RenPar, int32_t,
-                           int32_t, RenPar, int32_t, int32_t, RenPar);
-    using RectFn = void (*)(int32_t, int32_t, int32_t, int32_t,
-                            RenPar, RenPar, RenPar, RenPar);
-    using TriLayerFn = void (*)(int32_t, int32_t, RenPar, int32_t,
-                                int32_t, RenPar, int32_t, int32_t,
-                                RenPar, int32_t, int32_t, int32_t,
-                                int32_t);
-    using RectLayerFn = void (*)(int32_t, int32_t, int32_t, int32_t,
-                                 RenPar, RenPar, RenPar, RenPar,
-                                 int32_t, int32_t, int32_t, int32_t,
-                                 int32_t);
-    TriFn oT, rT; RectFn oR, rR;
-    TriLayerFn oTL, rTL; RectLayerFn oRL, rRL;
-    if (!c.pair("_ZN11CWaterLevel29RenderHighDetailWaterTriangleEii7CRenPariiS0_iiS0_", oT, rT)) return;
-    if (!c.pair("_ZN11CWaterLevel30RenderHighDetailWaterRectangleEiiii7CRenParS0_S0_S0_", oR, rR)) return;
-    if (!c.pair("_ZN11CWaterLevel38RenderHighDetailWaterTriangle_OneLayerEii7CRenPariiS0_iiS0_iiii", oTL, rTL)) return;
-    if (!c.pair("_ZN11CWaterLevel39RenderHighDetailWaterRectangle_OneLayerEiiii7CRenParS0_S0_S0_iiiii", oRL, rRL)) return;
-
+template <typename F>
+void renderDetailRun(dt::Ctx& c, F&& run, const char* what) {
     RenderShared rs;
     WaveGlobals g;
     WaterSide w;
@@ -4321,36 +4499,6 @@ DT_TEST(pedvehicle_water_train, water_render_detail,
     if (!resolveCamera(c, camO, camR)) return;
     w.seedEmpty();
     g.seed(999, 1.0f, 0.5f);
-
-    auto runAll = [&](bool origSide) {
-        TriFn T = origSide ? oT : rT;
-        RectFn R = origSide ? oR : rR;
-        TriLayerFn TL = origSide ? oTL : rTL;
-        RectLayerFn RL = origSide ? oRL : rRL;
-        T(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
-          0, 40, rp(2.f, 1.f, .5f));
-        T(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
-          40, 40, rp(2.f, 1.f, .5f));
-        R(0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-          rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
-        R(0, 40, 40, 0, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-          rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
-        for (int32_t layer : {0, 1, 2}) {
-            TL(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
-               0, 40, rp(2.f, 1.f, .5f), layer, 0, 0, 4);
-        }
-        TL(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
-           0, 40, rp(2.f, 1.f, .5f), 0, 0, 0, 0); // n=0
-        TL(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
-           0, 40, rp(2.f, 1.f, .5f), 0, 0, 0, -1); // n<0 return
-        for (int32_t layer : {0, 1}) {
-            RL(0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-               rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f), layer, 0, 0,
-               4, 3);
-        }
-        RL(0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
-           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f), 0, 0, 0, 0, 0);
-    };
     // Visible (radius raksasa, kamera dekat -> fade penuh),
     // invisible (radius kecil, kamera jauh), fade parsial
     // (kamera di 0.9*DETAILEDWATERDIST dari origin).
@@ -4364,18 +4512,314 @@ DT_TEST(pedvehicle_water_train, water_render_detail,
         seedCamera(camR, cam[0], cam[1], cam[2], cam[3]);
         w.msWaterFog.seedZero();
         rs.seed(-10000, 10000, true);
-        runAll(true);
-        RenderShared::Snap snapO, snapR;
-        rs.snap(snapO);
-        unsigned char fogO[0x348];
-        std::memcpy(fogO, w.msWaterFog.po, sizeof fogO);
-        rs.seed(-10000, 10000, true);
-        runAll(false);
-        rs.snap(snapR);
-        rs.expectSnap(c, snapO, snapR, "water_render_detail");
-        c.expectMem(fogO, w.msWaterFog.pr, sizeof fogO,
-                    "detail ms_WaterFog");
+        run(true);
+        run(false);
+        rs.expectSame(c, what);
+        w.msWaterFog.expectSame(c, "detail ms_WaterFog");
     }
+}
+
+} // namespace
+
+DT_TEST(pedvehicle_water_train, water_render_buffer_seabed,
+        "_ZN11CWaterLevel19RenderSeaBedSegmentEiiffff") {
+    using Fn = void (*)(int32_t, int32_t, float, float, float, float);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel19RenderSeaBedSegmentEiiffff", o, r))
+        return;
+    renderBufferRun(c, [&](bool origSide) {
+        Fn SB = origSide ? o : r;
+        SB(0, 0, 0.f, 1.f, 0.f, 1.f);
+        SB(11, 3, 0.04f, 0.5f, 0.25f, 1.f);
+        SB(-2, 14, 0.f, 1.f, 0.f, 1.f); // blok luar dunia
+    }, "water_render_buffer seabed");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_buffer_detailed_seabed,
+        "_ZN11CWaterLevel27RenderDetailedSeaBedSegmentEiiffff") {
+    using Fn = void (*)(int32_t, int32_t, float, float, float, float);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel27RenderDetailedSeaBedSegmentEiiffff",
+                o, r))
+        return;
+    renderBufferRun(c, [&](bool origSide) {
+        Fn DSB = origSide ? o : r;
+        DSB(6, 6, 0.f, 0.2f, 0.f, 0.2f); // nx/ny kecil
+        DSB(6, 6, 0.f, 1.f, 0.f, 0.04f);
+    }, "water_render_buffer detailed-seabed");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_buffer_flat_tri,
+        "_ZN11CWaterLevel32RenderFlatWaterTriangle_OneLayerEii7CRenPariiS0_iiS0_i") {
+    using Fn = void (*)(int32_t, int32_t, RenPar, int32_t, int32_t,
+                        RenPar, int32_t, int32_t, RenPar, int32_t);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel32RenderFlatWaterTriangle_OneLayerEii7CRenPariiS0_iiS0_i",
+                o, r))
+        return;
+    renderBufferRun(c, [&](bool origSide) {
+        Fn FT = origSide ? o : r;
+        FT(0, 0, rp(0.f, 1.f, .5f), 100, 0, rp(1.f, 1.f, .5f),
+           0, 100, rp(2.f, 1.f, .5f), 0);
+        FT(0, 100, rp(0.f, 1.f, .5f), 100, 100, rp(1.f, 1.f, .5f),
+           0, 0, rp(2.f, 1.f, .5f), 1);
+        // Layer selain 0/1 tidak diuji: scale/shift nol di
+        // reversed, uninitialised di original (UB).
+    }, "water_render_buffer flat-tri");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_buffer_flat_rect,
+        "_ZN11CWaterLevel33RenderFlatWaterRectangle_OneLayerEiiii7CRenParS0_S0_S0_i") {
+    using Fn = void (*)(int32_t, int32_t, int32_t, int32_t, RenPar,
+                        RenPar, RenPar, RenPar, int32_t);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel33RenderFlatWaterRectangle_OneLayerEiiii7CRenParS0_S0_S0_i",
+                o, r))
+        return;
+    renderBufferRun(c, [&](bool origSide) {
+        Fn FR = origSide ? o : r;
+        FR(-100, 100, -100, 100, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f), 0);
+        FR(-100, 100, 100, -100, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f), 1);
+    }, "water_render_buffer flat-rect");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_buffer_wake,
+        "_ZN11CWaterLevel17RenderWakeSegmentER9CVector2DS1_S1_S1_RfS2_S2_S2_S2_") {
+    using Fn = void (*)(Vec2*, Vec2*, Vec2*, Vec2*, float*, float*,
+                        float*, float*, float*);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel17RenderWakeSegmentER9CVector2DS1_S1_S1_RfS2_S2_S2_S2_",
+                o, r))
+        return;
+    renderBufferRun(c, [&](bool origSide) {
+        Fn W = origSide ? o : r;
+        Vec2 a{0.f, 0.f}, b{10.f, 0.f}, cc{10.f, 20.f}, d{0.f, 20.f};
+        float unused1 = 9.f, unused2 = 9.f;
+        float alphaPrev = 80.f, alpha = 120.f, zBase = 0.25f;
+        W(&a, &b, &cc, &d, &unused1, &unused2, &alphaPrev, &alpha,
+          &zBase);
+        // Argumen by-ref tidak boleh berubah (selain buffer).
+        c.check(a.x == 0.f && alpha == 120.f && zBase == 0.25f,
+                "wake args untouched");
+    }, "water_render_buffer wake");
+}
+
+// Dispatch + split per-simbol: CameraRange dua salinan
+// menentukan cabang (di dalam rentang -> high-detail,
+// terpotong tepi -> split, di luar -> flat).
+DT_TEST(pedvehicle_water_train, water_render_dispatch_triangle,
+        "_ZN11CWaterLevel19RenderWaterTriangleEii7CRenPariiS0_iiS0_") {
+    using Fn = void (*)(int32_t, int32_t, RenPar, int32_t, int32_t,
+                        RenPar, int32_t, int32_t, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel19RenderWaterTriangleEii7CRenPariiS0_iiS0_",
+                o, r))
+        return;
+    renderDispatchRun(c, [&](bool origSide) {
+        Fn RT = origSide ? o : r;
+        RT(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
+           0, 40, rp(2.f, 1.f, .5f));
+    }, "water_render_dispatch triangle");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_dispatch_rectangle,
+        "_ZN11CWaterLevel20RenderWaterRectangleEiiii7CRenParS0_S0_S0_") {
+    using Fn = void (*)(int32_t, int32_t, int32_t, int32_t, RenPar,
+                        RenPar, RenPar, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel20RenderWaterRectangleEiiii7CRenParS0_S0_S0_",
+                o, r))
+        return;
+    renderDispatchRun(c, [&](bool origSide) {
+        Fn RR = origSide ? o : r;
+        RR(0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
+    }, "water_render_dispatch rectangle");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_dispatch_split_tri_x,
+        "_ZN11CWaterLevel28SplitWaterTriangleAlongXLineEiii7CRenPariiS0_iiS0_") {
+    using Fn = void (*)(int32_t, int32_t, int32_t, RenPar, int32_t,
+                        int32_t, RenPar, int32_t, int32_t, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel28SplitWaterTriangleAlongXLineEiii7CRenPariiS0_iiS0_",
+                o, r))
+        return;
+    renderDispatchRun(c, [&](bool origSide) {
+        Fn SX = origSide ? o : r;
+        SX(20, 0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
+           0, 40, rp(2.f, 1.f, .5f));
+        SX(20, 0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
+           40, 40, rp(2.f, 1.f, .5f));
+    }, "water_render_dispatch split-tri-x");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_dispatch_split_tri_y,
+        "_ZN11CWaterLevel28SplitWaterTriangleAlongYLineEiii7CRenPariiS0_iiS0_") {
+    using Fn = void (*)(int32_t, int32_t, int32_t, RenPar, int32_t,
+                        int32_t, RenPar, int32_t, int32_t, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel28SplitWaterTriangleAlongYLineEiii7CRenPariiS0_iiS0_",
+                o, r))
+        return;
+    renderDispatchRun(c, [&](bool origSide) {
+        Fn SY = origSide ? o : r;
+        SY(20, 0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
+           0, 40, rp(2.f, 1.f, .5f));
+        SY(20, 0, 40, rp(0.f, 1.f, .5f), 40, 40, rp(1.f, 1.f, .5f),
+           0, 0, rp(2.f, 1.f, .5f));
+        SY(20, 0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
+           40, 40, rp(2.f, 1.f, .5f));
+    }, "water_render_dispatch split-tri-y");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_dispatch_split_rect_x,
+        "_ZN11CWaterLevel29SplitWaterRectangleAlongXLineEiiiii7CRenParS0_S0_S0_") {
+    using Fn = void (*)(int32_t, int32_t, int32_t, int32_t, int32_t,
+                        RenPar, RenPar, RenPar, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel29SplitWaterRectangleAlongXLineEiiiii7CRenParS0_S0_S0_",
+                o, r))
+        return;
+    renderDispatchRun(c, [&](bool origSide) {
+        Fn SRX = origSide ? o : r;
+        SRX(20, 0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+            rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
+    }, "water_render_dispatch split-rect-x");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_dispatch_split_rect_y,
+        "_ZN11CWaterLevel29SplitWaterRectangleAlongYLineEiiiii7CRenParS0_S0_S0_") {
+    using Fn = void (*)(int32_t, int32_t, int32_t, int32_t, int32_t,
+                        RenPar, RenPar, RenPar, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel29SplitWaterRectangleAlongYLineEiiiii7CRenParS0_S0_S0_",
+                o, r))
+        return;
+    renderDispatchRun(c, [&](bool origSide) {
+        Fn SRY = origSide ? o : r;
+        SRY(20, 0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+            rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
+    }, "water_render_dispatch split-rect-y");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_dispatch_flat_tri,
+        "_ZN11CWaterLevel23RenderFlatWaterTriangleEii7CRenPariiS0_iiS0_") {
+    using Fn = void (*)(int32_t, int32_t, RenPar, int32_t, int32_t,
+                        RenPar, int32_t, int32_t, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel23RenderFlatWaterTriangleEii7CRenPariiS0_iiS0_",
+                o, r))
+        return;
+    renderDispatchRun(c, [&](bool origSide) {
+        Fn FT = origSide ? o : r;
+        // Kecil (tanpa split) + lebar >=169 (split X).
+        FT(0, 0, rp(0.f, 1.f, .5f), 100, 0, rp(1.f, 1.f, .5f),
+           0, 100, rp(2.f, 1.f, .5f));
+        FT(0, 0, rp(0.f, 1.f, .5f), 400, 0, rp(1.f, 1.f, .5f),
+           0, 100, rp(2.f, 1.f, .5f));
+    }, "water_render_dispatch flat-tri");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_dispatch_flat_rect,
+        "_ZN11CWaterLevel24RenderFlatWaterRectangleEiiii7CRenParS0_S0_S0_") {
+    using Fn = void (*)(int32_t, int32_t, int32_t, int32_t, RenPar,
+                        RenPar, RenPar, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel24RenderFlatWaterRectangleEiiii7CRenParS0_S0_S0_",
+                o, r))
+        return;
+    renderDispatchRun(c, [&](bool origSide) {
+        Fn FR = origSide ? o : r;
+        FR(0, 100, 0, 100, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
+        FR(0, 400, 0, 100, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
+        FR(0, 100, 0, 400, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
+    }, "water_render_dispatch flat-rect");
+}
+
+// High-detail langsung per-simbol: visible/invisible
+// (sphere radius), layer 0/1/2 segitiga, layer 0/1
+// rectangle, n kecil/0/negatif.
+DT_TEST(pedvehicle_water_train, water_render_detail_triangle,
+        "_ZN11CWaterLevel29RenderHighDetailWaterTriangleEii7CRenPariiS0_iiS0_") {
+    using Fn = void (*)(int32_t, int32_t, RenPar, int32_t, int32_t,
+                        RenPar, int32_t, int32_t, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel29RenderHighDetailWaterTriangleEii7CRenPariiS0_iiS0_",
+                o, r))
+        return;
+    renderDetailRun(c, [&](bool origSide) {
+        Fn T = origSide ? o : r;
+        T(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
+          0, 40, rp(2.f, 1.f, .5f));
+        T(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
+          40, 40, rp(2.f, 1.f, .5f));
+    }, "water_render_detail triangle");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_detail_rectangle,
+        "_ZN11CWaterLevel30RenderHighDetailWaterRectangleEiiii7CRenParS0_S0_S0_") {
+    using Fn = void (*)(int32_t, int32_t, int32_t, int32_t, RenPar,
+                        RenPar, RenPar, RenPar);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel30RenderHighDetailWaterRectangleEiiii7CRenParS0_S0_S0_",
+                o, r))
+        return;
+    renderDetailRun(c, [&](bool origSide) {
+        Fn R = origSide ? o : r;
+        R(0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+          rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
+        R(0, 40, 40, 0, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+          rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f));
+    }, "water_render_detail rectangle");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_detail_tri_layer,
+        "_ZN11CWaterLevel38RenderHighDetailWaterTriangle_OneLayerEii7CRenPariiS0_iiS0_iiii") {
+    using Fn = void (*)(int32_t, int32_t, RenPar, int32_t, int32_t,
+                        RenPar, int32_t, int32_t, RenPar, int32_t,
+                        int32_t, int32_t, int32_t);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel38RenderHighDetailWaterTriangle_OneLayerEii7CRenPariiS0_iiS0_iiii",
+                o, r))
+        return;
+    renderDetailRun(c, [&](bool origSide) {
+        Fn TL = origSide ? o : r;
+        for (int32_t layer : {0, 1, 2}) {
+            TL(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
+               0, 40, rp(2.f, 1.f, .5f), layer, 0, 0, 4);
+        }
+        TL(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
+           0, 40, rp(2.f, 1.f, .5f), 0, 0, 0, 0); // n=0
+        TL(0, 0, rp(0.f, 1.f, .5f), 40, 0, rp(1.f, 1.f, .5f),
+           0, 40, rp(2.f, 1.f, .5f), 0, 0, 0, -1); // n<0 return
+    }, "water_render_detail tri-layer");
+}
+
+DT_TEST(pedvehicle_water_train, water_render_detail_rect_layer,
+        "_ZN11CWaterLevel39RenderHighDetailWaterRectangle_OneLayerEiiii7CRenParS0_S0_S0_iiiii") {
+    using Fn = void (*)(int32_t, int32_t, int32_t, int32_t, RenPar,
+                        RenPar, RenPar, RenPar, int32_t, int32_t,
+                        int32_t, int32_t, int32_t);
+    Fn o, r;
+    if (!c.pair("_ZN11CWaterLevel39RenderHighDetailWaterRectangle_OneLayerEiiii7CRenParS0_S0_S0_iiiii",
+                o, r))
+        return;
+    renderDetailRun(c, [&](bool origSide) {
+        Fn RL = origSide ? o : r;
+        for (int32_t layer : {0, 1}) {
+            RL(0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+               rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f), layer, 0, 0,
+               4, 3);
+        }
+        RL(0, 40, 0, 40, rp(0.f, 1.f, .5f), rp(1.f, 1.f, .5f),
+           rp(2.f, 1.f, .5f), rp(3.f, 1.f, .5f), 0, 0, 0, 0, 0);
+    }, "water_render_detail rect-layer");
 }
 
 // ----------------------------------------------------------------

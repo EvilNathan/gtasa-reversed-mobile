@@ -91,7 +91,14 @@ struct Side {
         return f;
     }
     void* sym(const char* m) const {
-        return rev ? c->revFn(m) : c->origFn(m);
+        // Fail-closed seperti fn()/data() (batch20): dulu sym()
+        // opsional diam-diam -- slot/vtable yang dibandingkan ke
+        // nullptr bisa lolos kesetaraan null==null, dan cek
+        // `if (vt)` melewati identitas vtable tanpa catatan.
+        // Semua pemakai sym() mengharapkan simbol ada.
+        void* f = rev ? c->revFn(m) : c->origFn(m);
+        if (!f) c->check(false, m);
+        return f;
     }
     template <typename T> T* data(const char* m) const {
         T* p = rev ? c->rev<T*>(m) : c->orig<T*>(m);
@@ -665,6 +672,12 @@ DT_TEST(wave29, w29_openal_effects, "EchoCreate", "ModulatorCreate",
                     "effect process slot");
         }
     }
+    // Create gagal sudah tercatat check(false) di atas; berhenti
+    // di sini agar DeviceUpdate/Update/Destroy tidak dipanggil
+    // dengan state null dan crash sekunder menutupi sebabnya.
+    // Klaim tidak naik: failures>0.
+    for (int e = 0; e < 3; ++e)
+        if (!states[0][e] || !states[1][e]) return;
     // Written fields at create (uninitialised fields excluded:
     // echo gains/feedback, modulator waveform/gains/lpCoeff).
     if (states[0][0] && states[1][0]) {
@@ -888,10 +901,19 @@ DT_TEST(wave29, w29_openal_misc, "ReadUnlock", "StarterFunc",
     auto* pairsO = p.o.data<const char* [30][2]>("g_ex_configPairs");
     auto* pairsR = p.r.data<const char* [30][2]>("g_ex_configPairs");
     if (mobO && mobR && pairsO && pairsR) {
+        int hits = 0;
         for (int i = 0; i < 30; ++i) {
             const char* block = (*pairsO)[i][0];
             const char* key = (*pairsO)[i][1];
+            // Nullness tabel harus simetris (batch20): entri orig
+            // null tapi rev terisi dulu dilewati diam-diam.
+            c.check((block == nullptr) ==
+                        ((*pairsR)[i][0] == nullptr),
+                    "g_ex_configPairs block nullness");
+            c.check((key == nullptr) == ((*pairsR)[i][1] == nullptr),
+                    "g_ex_configPairs key nullness");
             if (!block || !key) continue;
+            ++hits;
             c.check((*pairsR)[i][0] && (*pairsR)[i][1] &&
                         std::strcmp((*pairsR)[i][0], block) == 0 &&
                         std::strcmp((*pairsR)[i][1], key) == 0,
@@ -901,6 +923,10 @@ DT_TEST(wave29, w29_openal_misc, "ReadUnlock", "StarterFunc",
             c.expectEq<int32_t>(mobO(nullptr, key), mobR(nullptr, key),
                                 "MOB_ConfigGetEnumByName null block");
         }
+        // Jalur hit wajib benar-benar tersapu (batch20): bila semua
+        // entri tabel null, case dulu tetap pass dari jalur miss
+        // saja dan klaim MOB_ConfigGetEnumByName naik tanpa hit.
+        c.check(hits > 0, "MOB_ConfigGetEnumByName hit path swept");
         for (auto miss : {std::pair<const char*, const char*>{"root", "nope"},
                           {"nope", "nope"}, {"", ""},
                           {nullptr, "nope"}})

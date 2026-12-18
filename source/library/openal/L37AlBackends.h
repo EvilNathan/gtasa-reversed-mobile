@@ -57,10 +57,15 @@ void* GetJavaVM();
 void ALCdevice_LockDefault(L37AlcDevice* device);
 void ALCdevice_UnlockDefault(L37AlcDevice* device);
 int64_t ALCdevice_GetLatencyDefault(L37AlcDevice* device);
-// Reset entry points are outside this chunk (0x319ce8 / 0x31a82c);
-// shortcut: declared here, stubbed in tests. BELUM TERBUKTI in this chunk.
-int L37NullResetPlayback(L37AlcDevice* device);
-int L37LoopbackResetPlayback(L37AlcDevice* device);
+// Reset entry points live in the L32 chunk (null_reset_playback
+// 0x319ce8 / loopback_reset_playback 0x31a82c, ledger names).
+// Declared with this chunk's device type; the table slot must hold
+// the real function, not a chunk-local stub (batch20 audit: the
+// previous L37* declarations resolved to .bss stubs in libdtrev, so
+// alc_null_init/alc_loopback_init filled ResetPlayback with a
+// non-function address while the adapter only checked non-null).
+int null_reset_playback(L37AlcDevice* device);
+int loopback_reset_playback(L37AlcDevice* device);
 }
 
 // Globals that were file-scope in the original (config/log/android hooks).
