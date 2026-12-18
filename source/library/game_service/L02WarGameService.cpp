@@ -574,3 +574,82 @@ void WarGameService_notifyLeaderboardQuery(
     CheckJniException(env, 696);
     CheckJniException(env, 700);
 }
+
+// ---- audit storage rev tak terdefinisi (undefined-only arsip rev,
+// 636 objek global symtab asli; sisa sesudah wave32/33) ----
+// Definisi storage 34 simbol yang sebelumnya hanya extern di
+// semua TU: referensi rev mengikat objek libGTASA.so asli dan
+// rev_<nama> adapter tidak ada. Ukuran/alamat/init persis
+// symtab+.data/.rodata asli (TERAMATI dari ELF target); .bss
+// nol. Objek .data berrelokasi pointer diisi string literal /
+// alamat callback yang sama dengan target relokasi aslinya.
+// Storage byte (bukan tipe canonical) agar layout header tidak
+// berubah; alignas(16) >= alignment alamat asli mana pun.
+// s_CancelLeaderboardQueryMethod 0x8bdcf8 B 8 B (source-only)
+alignas(16) unsigned char revstor_322_s_CancelLeaderboardQueryMethod[8] asm("s_CancelLeaderboardQueryMethod");
+// s_GameServiceExists 0x8bdcc0 B 8 B (source-only)
+alignas(16) unsigned char revstor_323_s_GameServiceExists[8] asm("s_GameServiceExists");
+// s_SubmitLeaderboardQueryMethod 0x8bdcf0 B 8 B (source-only)
+alignas(16) unsigned char revstor_324_s_SubmitLeaderboardQueryMethod[8] asm("s_SubmitLeaderboardQueryMethod");
+// s_deleteAllSnapshots 0x8bdd50 B 8 B (source-only)
+alignas(16) unsigned char revstor_325_s_deleteAllSnapshots[8] asm("s_deleteAllSnapshots");
+// s_deleteSnapshot 0x8bdd48 B 8 B (source-only)
+alignas(16) unsigned char revstor_326_s_deleteSnapshot[8] asm("s_deleteSnapshot");
+// s_getConnectionStatus 0x8bdcb8 B 8 B (source-only)
+alignas(16) unsigned char revstor_327_s_getConnectionStatus[8] asm("s_getConnectionStatus");
+// s_getPlayerName 0x8bdd60 B 8 B (source-only)
+alignas(16) unsigned char revstor_328_s_getPlayerName[8] asm("s_getPlayerName");
+// s_incrementAchievement 0x8bdcd0 B 8 B (source-only)
+alignas(16) unsigned char revstor_329_s_incrementAchievement[8] asm("s_incrementAchievement");
+// s_invitePlayers 0x8bdd78 B 8 B (source-only)
+alignas(16) unsigned char revstor_330_s_invitePlayers[8] asm("s_invitePlayers");
+// s_leaveRoom 0x8bdd88 B 8 B (source-only)
+alignas(16) unsigned char revstor_331_s_leaveRoom[8] asm("s_leaveRoom");
+// s_loadFromCloud 0x8bdd20 B 8 B (source-only)
+alignas(16) unsigned char revstor_332_s_loadFromCloud[8] asm("s_loadFromCloud");
+// s_loadSnapshot 0x8bdd30 B 8 B (source-only)
+alignas(16) unsigned char revstor_333_s_loadSnapshot[8] asm("s_loadSnapshot");
+// s_loadSnapshotCount 0x8bdd38 B 8 B (source-only)
+alignas(16) unsigned char revstor_334_s_loadSnapshotCount[8] asm("s_loadSnapshotCount");
+// s_refreshData 0x8bdd00 B 8 B (source-only)
+alignas(16) unsigned char revstor_335_s_refreshData[8] asm("s_refreshData");
+// s_resolveState 0x8bdd10 B 8 B (source-only)
+alignas(16) unsigned char revstor_336_s_resolveState[8] asm("s_resolveState");
+// s_saveScreenshot 0x8bdd58 B 8 B (source-only)
+alignas(16) unsigned char revstor_337_s_saveScreenshot[8] asm("s_saveScreenshot");
+// s_saveSnapshot 0x8bdd40 B 8 B (source-only)
+alignas(16) unsigned char revstor_338_s_saveSnapshot[8] asm("s_saveSnapshot");
+// s_saveToCloud 0x8bdd18 B 8 B (source-only)
+alignas(16) unsigned char revstor_339_s_saveToCloud[8] asm("s_saveToCloud");
+// s_sendData 0x8bdd80 B 8 B (source-only)
+alignas(16) unsigned char revstor_340_s_sendData[8] asm("s_sendData");
+// s_setPopupView 0x8bdd98 B 8 B (source-only)
+alignas(16) unsigned char revstor_341_s_setPopupView[8] asm("s_setPopupView");
+// s_showAchievementList 0x8bdcb0 B 8 B (source-only)
+alignas(16) unsigned char revstor_342_s_showAchievementList[8] asm("s_showAchievementList");
+// s_showLeaderboard 0x8bdce0 B 8 B (source-only)
+alignas(16) unsigned char revstor_343_s_showLeaderboard[8] asm("s_showLeaderboard");
+// s_showLeaderboards 0x8bdcd8 B 8 B (source-only)
+alignas(16) unsigned char revstor_344_s_showLeaderboards[8] asm("s_showLeaderboards");
+// s_showSignInUI 0x8bdca0 B 8 B (source-only)
+alignas(16) unsigned char revstor_345_s_showSignInUI[8] asm("s_showSignInUI");
+// s_showSnapshotList 0x8bdd28 B 8 B (source-only)
+alignas(16) unsigned char revstor_346_s_showSnapshotList[8] asm("s_showSnapshotList");
+// s_signOut 0x8bdca8 B 8 B (source-only)
+alignas(16) unsigned char revstor_347_s_signOut[8] asm("s_signOut");
+// s_startInvitedGame 0x8bdd70 B 8 B (source-only)
+alignas(16) unsigned char revstor_348_s_startInvitedGame[8] asm("s_startInvitedGame");
+// s_startQuickGame 0x8bdd68 B 8 B (source-only)
+alignas(16) unsigned char revstor_349_s_startQuickGame[8] asm("s_startQuickGame");
+// s_submitScore 0x8bdce8 B 8 B (source-only)
+alignas(16) unsigned char revstor_350_s_submitScore[8] asm("s_submitScore");
+// s_unlockAchievement 0x8bdcc8 B 8 B (source-only)
+alignas(16) unsigned char revstor_351_s_unlockAchievement[8] asm("s_unlockAchievement");
+// s_updateMuliplayer 0x8bdd90 B 8 B (source-only)
+alignas(16) unsigned char revstor_352_s_updateMuliplayer[8] asm("s_updateMuliplayer");
+// s_warGameService 0x8bdc90 B 8 B (source-only)
+alignas(16) unsigned char revstor_353_s_warGameService[8] asm("s_warGameService");
+// s_warGameService_class 0x8bdc98 B 8 B (source-only)
+alignas(16) unsigned char revstor_354_s_warGameService_class[8] asm("s_warGameService_class");
+// s_warGameService_ctor 0x8bdd08 B 8 B (source-only)
+alignas(16) unsigned char revstor_355_s_warGameService_ctor[8] asm("s_warGameService_ctor");

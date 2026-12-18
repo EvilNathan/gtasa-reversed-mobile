@@ -1925,3 +1925,31 @@ int32 CopyCameraRasterScanlineToTexture(RwRaster* raster,
     }
     return 1;
 }
+
+// ---- audit storage rev tak terdefinisi (undefined-only arsip rev,
+// 636 objek global symtab asli; sisa sesudah wave32/33) ----
+// Definisi storage 5 simbol yang sebelumnya hanya extern di
+// semua TU: referensi rev mengikat objek libGTASA.so asli dan
+// rev_<nama> adapter tidak ada. Ukuran/alamat/init persis
+// symtab+.data/.rodata asli (TERAMATI dari ELF target); .bss
+// nol. Objek .data berrelokasi pointer diisi string literal /
+// alamat callback yang sama dengan target relokasi aslinya.
+// Storage byte (bukan tipe canonical) agar layout header tidak
+// berubah; alignas(16) >= alignment alamat asli mana pun.
+// g_tmp_buffer 0xc55b90 B 8 B (adapter)
+alignas(16) unsigned char revstor_259_g_tmp_buffer[8] asm("g_tmp_buffer");
+// g_tmp_buffer_offset 0xc55b9c B 4 B (adapter)
+alignas(16) unsigned char revstor_260_g_tmp_buffer_offset[4] asm("g_tmp_buffer_offset");
+// g_tmp_buffer_size 0xc55b98 B 4 B (adapter)
+alignas(16) unsigned char revstor_261_g_tmp_buffer_size[4] asm("g_tmp_buffer_size");
+// jpeg_natural_order 0x75ad40 R 320 B (source-only)
+alignas(16) char revstor_290_jpeg_natural_order[320] asm("jpeg_natural_order") =
+    "\000\000\000\000\001\000\000\000\010\000\000\000\020\000\000\000\011\000\000\000\002\000\000\000\003\000\000\000\012\000\000\000\021\000\000\000\030\000\000\000 \000\000\000\031\000\000\000"
+    "\022\000\000\000\013\000\000\000\004\000\000\000\005\000\000\000\014\000\000\000\023\000\000\000\032\000\000\000!\000\000\000(\000\000\0000\000\000\000)\000\000\000\"\000\000\000"
+    "\033\000\000\000\024\000\000\000\015\000\000\000\006\000\000\000\007\000\000\000\016\000\000\000\025\000\000\000\034\000\000\000#\000\000\000*\000\000\0001\000\000\0008\000\000\000"
+    "9\000\000\0002\000\000\000+\000\000\000$\000\000\000\035\000\000\000\026\000\000\000\017\000\000\000\027\000\000\000\036\000\000\000%\000\000\000,\000\000\0003\000\000\000"
+    ":\000\000\000;\000\000\0004\000\000\000-\000\000\000&\000\000\000\037\000\000\000'\000\000\000.\000\000\0005\000\000\000<\000\000\000=\000\000\0006\000\000\000"
+    "/\000\000\0007\000\000\000>\000\000\000?\000\000\000?\000\000\000?\000\000\000?\000\000\000?\000\000\000?\000\000\000?\000\000\000?\000\000\000?\000\000\000"
+    "?\000\000\000?\000\000\000?\000\000\000?\000\000\000?\000\000\000?\000\000\000?\000\000\000?";
+// pDst 0xc55ba0 B 8 B (source-only)
+alignas(16) unsigned char revstor_308_pDst[8] asm("pDst");

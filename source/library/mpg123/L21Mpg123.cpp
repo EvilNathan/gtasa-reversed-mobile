@@ -1252,3 +1252,22 @@ const char *mpg123_strerror(Mpg123Handle *mh) {
 }
 
 } // namespace l21mpg123
+
+// Alias nama polos asli (audit undefined-only arsip rev): impl
+// reversed ada di namespace chunk ini, tetapi referensi TU lain
+// + adapter mengacu nama polos dynsym asli; tanpa alias simbol
+// itu undefined di arsip rev dan mengikat libGTASA.so asli,
+// rev_<nama> adapter tidak ada. Badan = impl namespace persis
+// (alias, bukan salinan).
+extern "C" void mpg123_delete() __attribute__((alias("_ZN9l21mpg12313mpg123_deleteEPNS_12Mpg123HandleE")));
+extern "C" void mpg123_exit() __attribute__((alias("_ZN9l21mpg12311mpg123_exitEv")));
+extern "C" void mpg123_feed() __attribute__((alias("_ZN9l21mpg12311mpg123_feedEPNS_12Mpg123HandleEPKhm")));
+extern "C" void mpg123_feedseek() __attribute__((alias("_ZN9l21mpg12315mpg123_feedseekEPNS_12Mpg123HandleEliPl")));
+extern "C" void mpg123_getformat() __attribute__((alias("_ZN9l21mpg12316mpg123_getformatEPNS_12Mpg123HandleEPlPiS3_")));
+extern "C" void mpg123_init() __attribute__((alias("_ZN9l21mpg12311mpg123_initEv")));
+extern "C" void mpg123_new() __attribute__((alias("_ZN9l21mpg12310mpg123_newEPKcPi")));
+extern "C" void mpg123_open_feed() __attribute__((alias("_ZN9l21mpg12316mpg123_open_feedEPNS_12Mpg123HandleE")));
+extern "C" void mpg123_outblock() __attribute__((alias("_ZN9l21mpg12315mpg123_outblockEPNS_12Mpg123HandleE")));
+extern "C" void mpg123_param() __attribute__((alias("_ZN9l21mpg12312mpg123_paramEPNS_12Mpg123HandleEild")));
+extern "C" void mpg123_read() __attribute__((alias("_ZN9l21mpg12311mpg123_readEPNS_12Mpg123HandleEPhmPm")));
+extern "C" void mpg123_set_filesize() __attribute__((alias("_ZN9l21mpg12319mpg123_set_filesizeEPNS_12Mpg123HandleEl")));

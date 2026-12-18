@@ -41,13 +41,13 @@ int32 RpGeometry2dEffectStreamGetSize(const void*, int32, int32)
 // Plugin byte offset inside RpGeometry; written only here,
 // read by BaseModelInfo/ClumpModelInfo (TERAMATI GOT
 // 0x84BE90 -> 0xCC0A00).
-extern int32 g2dEffectPluginOffset;
+extern int32 g2dEffectPluginOffset asm("g2dEffectPluginOffset");
 // Definisi storage TU ini (audit adapter dua-sisi):
 // sebelumnya hanya extern di semua TU, sehingga referensi
 // rev mengikat objek libGTASA.so asli dan rev_<nama>
 // adapter tidak ada. Ukuran/alamat/init symtab+.data asli
 // persis (TERAMATI); .bss nol.
-int32 g2dEffectPluginOffset; // 0xCC0A00 .bss
+int32 g2dEffectPluginOffset asm("g2dEffectPluginOffset"); // 0xCC0A00 .bss
 
 // 0x6C0C68. Quirks kept (TERAMATI): no pre-reset of the
 // offset to -1, the stream registration runs even when the

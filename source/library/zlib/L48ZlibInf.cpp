@@ -1320,3 +1320,12 @@ blocks_leave:
 }
 
 }  // namespace gtasa::lib::zlib113
+
+// Alias nama polos asli (audit undefined-only arsip rev): impl
+// reversed ada di namespace chunk ini, tetapi referensi TU lain
+// + adapter mengacu nama polos dynsym asli; tanpa alias simbol
+// itu undefined di arsip rev dan mengikat libGTASA.so asli,
+// rev_<nama> adapter tidak ada. Badan = impl namespace persis
+// (alias, bukan salinan).
+extern "C" void adler32() __attribute__((alias("_ZN5gtasa3lib7zlib1137adler32EmPKhj")));
+extern "C" void crc32() __attribute__((alias("_ZN5gtasa3lib7zlib1135crc32EmPKhj")));

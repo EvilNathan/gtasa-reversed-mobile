@@ -30,7 +30,7 @@ GlobalScene Scene;
 // rev mengikat objek libGTASA.so asli dan rev_<nama>
 // adapter tidak ada. Ukuran/alamat/init symtab+.data asli
 // persis (TERAMATI); .bss nol.
-uint32 gGameState; // 0xD3D640 .bss
+uint32 gGameState asm("gGameState"); // 0xD3D640 .bss
 
 // --- Local mirrors of types whose canonical headers cannot be
 // included here (see Osw.h). Layouts/values DWARF TERAMATI. ---

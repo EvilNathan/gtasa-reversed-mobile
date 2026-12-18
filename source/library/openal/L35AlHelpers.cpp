@@ -1049,3 +1049,16 @@ void* RemoveUIntMapKey(gtasa::lib::openal::UIntMap* map,
     return gtasa::lib::openal::RemoveUIntMapKey(map, key);
 }
 } // extern "C"
+
+// Alias nama polos asli (audit undefined-only arsip rev): impl
+// reversed ada di namespace chunk ini, tetapi referensi TU lain
+// + adapter mengacu nama polos dynsym asli; tanpa alias simbol
+// itu undefined di arsip rev dan mengikat libGTASA.so asli,
+// rev_<nama> adapter tidak ada. Badan = impl namespace persis
+// (alias, bukan salinan).
+extern "C" void InitializeCriticalSection() __attribute__((alias("_ZN5gtasa3lib6openal25InitializeCriticalSectionEP15pthread_mutex_t")));
+extern "C" void InitializeEffect() __attribute__((alias("_ZN5gtasa3lib6openal16InitializeEffectEPNS1_9ALCdeviceEPNS1_12ALeffectslotEPKNS1_8ALeffectE")));
+extern "C" void ReleaseALAuxiliaryEffectSlots() __attribute__((alias("_ZN5gtasa3lib6openal29ReleaseALAuxiliaryEffectSlotsEPNS1_10ALCcontextE")));
+extern "C" void alDistanceModel() __attribute__((alias("_ZN5gtasa3lib6openal15alDistanceModelEi")));
+extern "C" void al_print() __attribute__((alias("_ZN5gtasa3lib6openal8al_printEPKcS3_S3_z")));
+extern "C" void timeGetTime() __attribute__((alias("_ZN5gtasa3lib6openal11timeGetTimeEv")));

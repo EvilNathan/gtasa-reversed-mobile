@@ -1517,3 +1517,62 @@ void alc_initconfig() {
 }
 
 } // extern "C"
+
+// ---- audit storage rev tak terdefinisi (undefined-only arsip rev,
+// 636 objek global symtab asli; sisa sesudah wave32/33) ----
+// Definisi storage 12 simbol yang sebelumnya hanya extern di
+// semua TU: referensi rev mengikat objek libGTASA.so asli dan
+// rev_<nama> adapter tidak ada. Ukuran/alamat/init persis
+// symtab+.data/.rodata asli (TERAMATI dari ELF target); .bss
+// nol. Objek .data berrelokasi pointer diisi string literal /
+// alamat callback yang sama dengan target relokasi aslinya.
+// Storage byte (bukan tipe canonical) agar layout header tidak
+// berubah; alignas(16) >= alignment alamat asli mana pun.
+// CPUCapFlags 0x8b4104 B 4 B (adapter)
+alignas(16) unsigned char revstor_13_CPUCapFlags[4] asm("CPUCapFlags");
+// ConeScale 0x85d95c D 4 B (adapter)
+alignas(16) unsigned char revstor_16_ConeScale[4] asm("ConeScale") = {
+    0,0,128,63,
+};
+// DefaultResampler 0x85dc3c D 4 B (adapter)
+alignas(16) char revstor_22_DefaultResampler[4] asm("DefaultResampler") =
+    "\001";
+// DisabledEffects 0xd3de80 B 15 B (adapter)
+alignas(16) unsigned char revstor_23_DisabledEffects[15] asm("DisabledEffects");
+// EmulateEAXReverb 0x8b45fc B 1 B (adapter)
+alignas(16) unsigned char revstor_28_EmulateEAXReverb[1] asm("EmulateEAXReverb");
+// LogFile 0xd3de70 B 8 B (adapter)
+alignas(16) unsigned char revstor_60_LogFile[8] asm("LogFile");
+// LogLevel 0x85d958 D 4 B (adapter)
+alignas(16) char revstor_61_LogLevel[4] asm("LogLevel") =
+    "\001";
+// ReverbBoost 0x85dc38 D 4 B (adapter)
+alignas(16) unsigned char revstor_80_ReverbBoost[4] asm("ReverbBoost") = {
+    0,0,128,63,
+};
+// ZScale 0x85d960 D 4 B (adapter)
+alignas(16) unsigned char revstor_125_ZScale[4] asm("ZScale") = {
+    0,0,128,63,
+};
+// apportableOpenALFuncs 0xd3de58 B 24 B (source-only)
+alignas(16) unsigned char revstor_152_apportableOpenALFuncs[24] asm("apportableOpenALFuncs");
+// g_ex_configPairs 0x824810 D 480 B (adapter)
+alignas(16) unsigned long long revstor_255_g_ex_configPairs[60] asm("g_ex_configPairs") = {
+    reinterpret_cast<unsigned long long>(""), 0x0ULL, reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("disable_cpu_exts"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("rt_prio"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("resampler"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("trap_al_error"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("trap_alc_error"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("drivers"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("default_reverb"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("sends"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("frequency"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("hrtf"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("wide_stereo"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("channels"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("sample_type"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("periods"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("period_size"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("sources"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("slots"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("cf_level"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("hrtf_tables"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("layout"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("layout_stereo"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("layout_quad"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("layout_surround51"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("layout_side51"), reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("layout_surround61"),
+    reinterpret_cast<unsigned long long>("root"), reinterpret_cast<unsigned long long>("layout_surround71"), reinterpret_cast<unsigned long long>("reverb"), reinterpret_cast<unsigned long long>("boost"),
+    reinterpret_cast<unsigned long long>("reverb"), reinterpret_cast<unsigned long long>("emulate_eax"), reinterpret_cast<unsigned long long>("wave"), reinterpret_cast<unsigned long long>("file"),
+};
+// g_mob_configGlobals 0xd3de50 B 8 B (adapter)
+alignas(16) unsigned char revstor_256_g_mob_configGlobals[8] asm("g_mob_configGlobals");

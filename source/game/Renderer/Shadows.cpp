@@ -18,8 +18,10 @@ CPermanentShadow CShadows::aPermanentShadows[48];
 
 // File-scope statics in the original TU.
 static uint16 ShadowIndexList[24]; // 0xCF76B0, filled by Init
-static float MAX_DISTANCE_PED_SHADOWS;     // 0xCF76E0
-static float MAX_DISTANCE_PED_SHADOWS_SQR; // 0xCF76E4
+// Bukan static: symtab asli global (dynsym), TU lain mengacu
+// nama polosnya; salinan static memisahkan state rev.
+float MAX_DISTANCE_PED_SHADOWS asm("MAX_DISTANCE_PED_SHADOWS");         // 0xCF76E0
+float MAX_DISTANCE_PED_SHADOWS_SQR asm("MAX_DISTANCE_PED_SHADOWS_SQR"); // 0xCF76E4
 // COLMISSIONMARKER (0xCEB1B0); initial value BELUM TERBUKTI.
 static uint8 COLMISSIONMARKER[4];
 

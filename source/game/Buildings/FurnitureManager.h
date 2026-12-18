@@ -166,5 +166,5 @@ VALIDATE_OFFSET(FurnitureManager_c, m_furnitureEntityPool,
 
 extern FurnitureManager_c g_furnitureMan; // 0xC24888, not
                                           // defined here
-extern uint16 g_currSubGroupId;  // 0xC28978, zeroed by Init
-extern uint16 g_currFurnitureId; // 0xC2A580, zeroed by Init
+extern uint16 g_currSubGroupId asm("g_currSubGroupId");   // 0xC28978, zeroed by Init
+extern uint16 g_currFurnitureId asm("g_currFurnitureId"); // 0xC2A580, zeroed by Init
