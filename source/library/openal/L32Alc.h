@@ -97,9 +97,11 @@ static_assert(offsetof(UIntMap, lock) == 0x14, "UIntMap.lock");
 // (Lock 0x58, Unlock 0x60, CaptureSamples 0x48, AvailableSamples 0x50,
 //  StartCapture 0x38, StopCapture 0x40, ResetPlayback 0x20, ResetCapture 0x28).
 struct BackendFuncs {
-    ALCboolean (*OpenPlayback)(ALCdevice *, const ALCchar *);
+    // Open* return ALCenum: 0 sukses, nonzero kode error
+    // (TERAMATI disasm ab39a4ce alcOpenDevice 0x2fd860).
+    ALCenum (*OpenPlayback)(ALCdevice *, const ALCchar *);
     void (*ClosePlayback)(ALCdevice *);
-    ALCboolean (*OpenCapture)(ALCdevice *, const ALCchar *);
+    ALCenum (*OpenCapture)(ALCdevice *, const ALCchar *);
     void (*CloseCapture)(ALCdevice *);
     ALCboolean (*ResetPlayback)(ALCdevice *);   // 0x20
     ALCboolean (*ResetCapture)(ALCdevice *);    // 0x28

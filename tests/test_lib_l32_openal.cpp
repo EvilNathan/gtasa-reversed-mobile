@@ -42,9 +42,11 @@ const AlcFuncEntry alcFunctions[] = {{"alcGetString", (void *)alcGetString}, {nu
 
 // backend palsu
 static int startPlaybackCalls = 0, resetCalls = 0, captureAvail = 4;
-static ALCboolean fakeOpen(ALCdevice *dev, const ALCchar *) {
+// Open* return ALCenum (0 sukses), TERAMATI disasm ab39a4ce
+// alcOpenDevice 0x2fd860.
+static ALCenum fakeOpen(ALCdevice *dev, const ALCchar *) {
     dev->DeviceName = strdup("Fake Device");
-    return ALC_TRUE;
+    return ALC_NO_ERROR;
 }
 static void fakeClose(ALCdevice *) {}
 static ALCboolean fakeReset(ALCdevice *dev) { resetCalls++; return null_reset_playback(dev); }
@@ -64,13 +66,18 @@ static ALCboolean fakeProbe(int) {
 }
 static Backend fakeBackend = {"fake", &fakeFuncs, nullptr, fakeProbe};
 extern "C" {
-Backend *BackendList[] = {&fakeBackend, nullptr};
-Backend *PlaybackBackend = &fakeBackend;
-Backend *CaptureBackend = &fakeBackend;
-Backend *BackendLoopback = &fakeBackend;
+extern Backend *BackendList[8];
+extern Backend *PlaybackBackend;
+extern Backend *CaptureBackend;
+extern Backend *BackendLoopback;
 }
 
 int main() {
+    BackendList[0] = &fakeBackend;
+    BackendList[1] = nullptr;
+    PlaybackBackend = &fakeBackend;
+    CaptureBackend = &fakeBackend;
+    BackendLoopback = &fakeBackend;
     alc_init();
     // format helpers
     assert(strcmp(DevFmtTypeString(DevFmtFloat), "Float") == 0);

@@ -413,9 +413,13 @@ ALCboolean loopback_reset_playback(ALCdevice *device) {
 // Backend registry was declared but never defined (zero stubs:
 // alcLoopbackOpenDeviceSOFT always null, TERAMATI r17). Define
 // the loopback backend; playback/capture stay null (no driver).
-static ALCboolean LoopbackOpenPlayback(ALCdevice *device, const ALCchar *) {
+// TERAMATI disasm ab39a4ce alcOpenDevice 0x2fd860 /
+// alcCaptureOpenDevice 0x2fefcc: OpenPlayback/OpenCapture
+// mengembalikan ALCenum (0 = sukses, nonzero = kode error yang
+// disimpan ke LastNullDeviceError), BUKAN boolean.
+static ALCenum LoopbackOpenPlayback(ALCdevice *device, const ALCchar *) {
     if (!device->DeviceName) device->DeviceName = strdup("OpenAL Soft");
-    return ALC_TRUE;
+    return ALC_NO_ERROR;
 }
 static void LoopbackClosePlayback(ALCdevice *) {}
 static void LoopbackStartPlayback(ALCdevice *) {}
@@ -426,7 +430,11 @@ static BackendFuncs gLoopbackFuncs = {
     &ALCdevice_UnlockDefault, &ALCdevice_GetLatencyDefault};
 static Backend gLoopbackBackend = {"loopback", &gLoopbackFuncs, nullptr,
                                    nullptr};
-Backend *BackendList[] = {nullptr};
+// Orig BackendList inline 4 backend 0x85d968 (0x240/0x90);
+// model rev array pointer butuh slot terminator sesudah
+// entri terakhir agar loop alc_initconfig/alc_cleanup tidak
+// membaca keluar storage (dulu 1 slot {nullptr}).
+Backend *BackendList[8] = {nullptr};
 Backend *PlaybackBackend = nullptr;
 Backend *CaptureBackend = nullptr;
 Backend *BackendLoopback = &gLoopbackBackend;
@@ -1206,8 +1214,8 @@ ALCdevice *alcOpenDevice(const ALCchar *deviceName) {
         long v = strtol(cfg, nullptr, 0);
         if (v >= 1 && v <= 16) dev->NumAuxSends = (ALuint)v;
     }
-    if (!dev->Funcs->OpenPlayback(dev, deviceName)) {
-        SetNullError(ALC_INVALID_DEVICE);
+    if (ALCenum err = dev->Funcs->OpenPlayback(dev, deviceName)) {
+        SetNullError(err);
         ALCdevice_DecRef(dev);
         return nullptr;
     }
@@ -1300,8 +1308,8 @@ ALCdevice *alcCaptureOpenDevice(const ALCchar *deviceName, ALCuint frequency,
     dev->FmtType = type;
     dev->UpdateSize = (ALuint)buffersize;
     dev->Flags = 0x1203; // TERAMATI
-    if (!dev->Funcs->OpenCapture(dev, deviceName)) {
-        SetNullError(ALC_INVALID_DEVICE);
+    if (ALCenum err = dev->Funcs->OpenCapture(dev, deviceName)) {
+        SetNullError(err);
         ALCdevice_DecRef(dev);
         return nullptr;
     }
@@ -1397,7 +1405,8 @@ ALCdevice *alcLoopbackOpenDeviceSOFT(const ALCchar *deviceName) {
     ALCdevice *dev = AllocDevice(Loopback, BackendLoopback->funcs);
     if (!dev) { SetNullError(ALC_OUT_OF_MEMORY); return nullptr; }
     InitDeviceDefaults(dev);
-    if (dev->Funcs->OpenPlayback && !dev->Funcs->OpenPlayback(dev, deviceName)) {
+    if (dev->Funcs->OpenPlayback &&
+        dev->Funcs->OpenPlayback(dev, deviceName) != ALC_NO_ERROR) {
         SetNullError(ALC_INVALID_DEVICE);
         ALCdevice_DecRef(dev);
         return nullptr;
