@@ -723,7 +723,9 @@ int main() {
     car->nNoOfContactWheels = 3;
     CHECK(car->GetNumContactWheels() == 3);
     CHECK(car->GetJackedCounter() == 500);
-    CHECK(!car->IsRoomForPedToLeaveCar(0, nullptr));
+    // CAutomobile override bare true (disasm ab39a4ce 0x67E570:
+    // orr w0,wzr,#1; ret), unlike CVehicle base false.
+    CHECK(car->IsRoomForPedToLeaveCar(0, nullptr));
     CHECK(car->KnockPedOutCar(static_cast<eWeaponType>(0), 0, nullptr) == nullptr);
 
     // Bus door timer minimum duration.
