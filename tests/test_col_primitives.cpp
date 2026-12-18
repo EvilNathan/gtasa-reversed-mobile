@@ -29,11 +29,12 @@ int main() {
         box.Recalc();
         CHECK(VecNear(box.m_vecMin, 1.0f, -1.0f, 3.0f));
         CHECK(VecNear(box.m_vecMax, 5.0f, 2.0f, 3.0f));
-        // NaN quirk: component swaps (b.le not taken).
+        // NaN quirk: no swap; b.le is taken for unordered
+        // (Z=0, N=0, V=1; TERAMATI 0x39C1D0).
         const float nan = std::numeric_limits<float>::quiet_NaN();
         box.Set(CVector(nan, 0.0f, 0.0f), CVector(7.0f, 0.0f, 0.0f));
         box.Recalc();
-        CHECK(box.m_vecMin.x == 7.0f && std::isnan(box.m_vecMax.x));
+        CHECK(std::isnan(box.m_vecMin.x) && box.m_vecMax.x == 7.0f);
     }
 
     // CColBox::Set + operator= (data bytes copied, return *this).

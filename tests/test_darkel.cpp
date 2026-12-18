@@ -437,10 +437,10 @@ int main() {
     CHECK(CDarkel::CalcFade(999, 1000, 3000) == 0);
     CHECK(CDarkel::CalcFade(3001, 1000, 3000) == 0);
     CHECK(CDarkel::CalcFade(1000, 1000, 3000) == 0);
-    CHECK(CDarkel::CalcFade(1250, 1000, 3000) == 63);
+    CHECK(CDarkel::CalcFade(1250, 1000, 3000) == 127); // 250*255/500
     CHECK(CDarkel::CalcFade(1500, 1000, 3000) == 255);
     CHECK(CDarkel::CalcFade(2500, 1000, 3000) == 255);
-    CHECK(CDarkel::CalcFade(2750, 1000, 3000) == 63);
+    CHECK(CDarkel::CalcFade(2750, 1000, 3000) == 127);
     CHECK(CDarkel::CalcFade(3000, 1000, 3000) == 0);
 
     // CheckDamagedWeaponType

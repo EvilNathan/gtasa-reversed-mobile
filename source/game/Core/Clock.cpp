@@ -33,8 +33,9 @@ namespace {
 // division-by-constant formulas are only equivalent to plain
 // /60, %60, /24, %24 inside the ranges the game actually feeds
 // them, and the out-of-range behaviour is preserved verbatim.
-// Notably hours >= 48 does NOT fully normalise (days += 1,
-// hours -= 24, still >= 24), and the day limit here is a fixed 31,
+// Notably hours 24..46 take the t = 23 - hours path while
+// hours >= 47 add q = (hours - 24) / 24 extra days, and the
+// day limit here is a fixed 31,
 // not daysInMonth (unlike Update/OffsetClockByADay).
 void NormaliseMinutesHoursDays(uint32 minutes, uint32 hours) {
     if ((minutes & 0xFF) >= 60) {

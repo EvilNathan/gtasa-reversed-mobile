@@ -128,10 +128,10 @@ int main() {
     CHECK(interpLoadCalls == 2);
     CHECK(interpLoadFile == 0x5678);
 
-    // m_timeModeParticle == 0: interp time is b (a/d ignored).
+    // m_timeModeParticle != 0: interp time is b (a/d ignored).
     // v0 -> smokeType truncating/wrapping (300.9 -> 44),
     // v1..v7 copied raw to smokeRed..smokeTime; rest untouched.
-    smoke->m_timeModeParticle = 0;
+    smoke->m_timeModeParticle = 1;
     const float vals1[8] = {300.9f, 0.1f, 0.2f, 0.3f,
                             0.4f, 1.5f, 2.5f, 3.5f};
     std::memcpy(stubValues, vals1, sizeof(vals1));
@@ -156,9 +156,9 @@ int main() {
     }
     CHECK(restUntouched);
 
-    // m_timeModeParticle != 0 (any nonzero): interp time is
+    // m_timeModeParticle == 0: interp time is
     // a / d, b/c/flag ignored. fcvtzs: 128.9 -> -128 (wrap).
-    smoke->m_timeModeParticle = 7;
+    smoke->m_timeModeParticle = 0;
     const float vals2[8] = {128.9f, -1.0f, 0.0f, 255.0f,
                             0.5f, -0.5f, 10.0f, 20.0f};
     std::memcpy(stubValues, vals2, sizeof(vals2));

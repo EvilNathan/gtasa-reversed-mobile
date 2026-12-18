@@ -232,14 +232,14 @@ int main() {
               "widget_vehicle_steer_left widget_ped_move_right",
               HID_MAPPING_ATTACK, 3, 5);
     // Non-null name with no match: col increments, row kept.
-    CheckCell(*pad, "", HID_MAPPING_ATTACK, 2, 1);
-    CheckCell(*pad, "widget_something_else", HID_MAPPING_ATTACK, 2, 1);
-    CheckCell(*pad, "widget_ped_move", HID_MAPPING_UNKNOWN, 1, 0);
+    CheckCell(*pad, "", HID_MAPPING_ATTACK, 1, 1);
+    CheckCell(*pad, "widget_something_else", HID_MAPPING_ATTACK, 1, 1);
+    CheckCell(*pad, "widget_ped_move", HID_MAPPING_UNKNOWN, 0, 0);
 
     // Hand-built list quirks.
     pad->m_Mappings.numEntries = 0;
     CheckCell(*pad, nullptr, HID_MAPPING_ATTACK, 0, 0); // empty
-    CheckCell(*pad, "nope", HID_MAPPING_ATTACK, 1, 0);  // col++
+    CheckCell(*pad, "nope", HID_MAPPING_ATTACK, 0, 0); // non-match keeps cell
     pad->AddMapping(7, HID_MAPPING_ATTACK);
     pad->AddMapping(14, HID_MAPPING_ATTACK); // default: no update
     pad->AddMapping(70, HID_MAPPING_ATTACK); // >69: no update

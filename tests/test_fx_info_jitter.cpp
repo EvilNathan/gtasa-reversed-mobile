@@ -137,7 +137,7 @@ int main() {
     info->Load(0x5678, 99);
     CHECK(interpLoadCalls == 2 && interpLoadFile == 0x5678);
 
-    // GetValue, m_timeModeParticle == 0: interp time is b;
+    // GetValue, m_timeModeParticle != 0: interp time is b;
     // three seeded rand() draws map x/y/z in order, are
     // normalised in place, scaled by values[0] * c and
     // accumulated into pos only (vel/rot/flags untouched).
@@ -149,7 +149,7 @@ int main() {
 
     std::srand(12345);
     const int r0 = std::rand(), r1 = std::rand(), r2 = std::rand();
-    info->m_timeModeParticle = 0;
+    info->m_timeModeParticle = 1;
     std::srand(12345);
     // a=8, b=0.5, c=2, d=4, flag=1: time=b=0.5,
     // values[0]=0.5*10+1=6, scale=6*2=12.
@@ -166,7 +166,7 @@ int main() {
           movement.vel.z == 3.0f);
     CHECK(movement.hasFloatInfo == 0x5A);
 
-    // m_timeModeParticle != 0: interp time is a / d; flag is
+    // m_timeModeParticle == 0: interp time is a / d; flag is
     // ignored. GetVal runs before the rand() draws: making
     // the stub consume one rand() shifts the vector to the
     // 2nd..4th draws.
@@ -174,7 +174,7 @@ int main() {
     const int s0 = std::rand(), s1 = std::rand(), s2 = std::rand(),
               s3 = std::rand();
     (void)s0;
-    info->m_timeModeParticle = 1;
+    info->m_timeModeParticle = 0;
     consumeRandInGetVal = true;
     movement.pos = {0.0f, 0.0f, 0.0f};
     std::srand(999);

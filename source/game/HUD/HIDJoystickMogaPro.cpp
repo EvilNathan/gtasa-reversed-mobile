@@ -209,7 +209,8 @@ CRect CHIDJoystickMogaPro::FindUVsFromMapping(const char* name,
             col = 4;
             row = 5;
         } else if (std::strstr(name, "widget_ped_move_down")) {
-            row = 5; // column keeps the scanned value
+            col = 1; row = 5; // csinc w21,w21,wzr,eq:
+            // match (ne) -> col 1 (TERAMATI 0x34A8CC)
         }
         // No else: a non-matching name keeps the scanned cell
         // (r17 hud _w, name "test": orig col 3, rev col 1).

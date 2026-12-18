@@ -409,13 +409,15 @@ int main() {
     CHECK(gaBulletInfo[0].m_nBulletDamage == 25);
     CHECK_F(gaBulletInfo[0].m_fBulletTimeExpires, 2000.0f);
 
-    // Slot 7 quirk: slots 0..6 usable, the 8th add fails
-    // even though slot 7 is free.
+    // All 8 slots usable: the 0x1F8 check fires only
+    // after slot 7 was also active (TERAMATI 0x6FC5C0).
     for (int i = 0; i < 6; i++)
         AddOne(nullptr, WEAPONTYPE_PISTOL, CVector(), CVector());
+    CHECK(CBulletInfo::AddBullet(nullptr, WEAPONTYPE_PISTOL,
+                                 CVector(), CVector()));
+    CHECK(gaBulletInfo[7].m_bBulletActive);
     CHECK(!CBulletInfo::AddBullet(nullptr, WEAPONTYPE_PISTOL,
                                   CVector(), CVector()));
-    CHECK(!gaBulletInfo[7].m_bBulletActive);
     gaBulletInfo[3].m_bBulletActive = false;
     AddOne(nullptr, WEAPONTYPE_M4, CVector(), CVector());
     CHECK(gaBulletInfo[3].m_eBulletType == WEAPONTYPE_M4);

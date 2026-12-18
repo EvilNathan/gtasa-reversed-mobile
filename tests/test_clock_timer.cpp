@@ -205,9 +205,10 @@ int main() {
     CClock::SetGameClock(24, 0, 0);  // days 31, not > 31: stays Feb 31
     CHECK(CClock::ms_nGameClockMonths == 2 &&
           CClock::ms_nGameClockDays == 31);
-    // Hours >= 48 quirk: only one day subtracted.
+    // Hours >= 47: q = (hours - 24) / 24 extra days
+    // (csel hi at 0x4C1E68), so 50 -> 2 next-next day.
     CClock::SetGameClock(50, 0, 0);
-    CHECK(CClock::ms_nGameClockHours == 26);
+    CHECK(CClock::ms_nGameClockHours == 2);
 
     // NormaliseGameClock from raw globals incl. seconds.
     CClock::ms_nGameClockMonths = 12;

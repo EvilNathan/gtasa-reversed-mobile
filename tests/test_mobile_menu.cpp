@@ -296,8 +296,8 @@ int main() {
         TestMenu menu;
         CHECK(menu.pointerMode);
         CHECK(!menu.WantsToLoad && !menu.isMapMode);
-        CHECK_F(menu.NEW_MAP_SCALE, 320.0f);
-        CHECK_F(menu.MAP_OFFSET_X, 550.0f);
+        CHECK_F(menu.NEW_MAP_SCALE, 1100.0f); // pair store +0x78
+        CHECK_F(menu.MAP_OFFSET_X, 320.0f);   // (TERAMATI 0x355DD8)
         CHECK_F(menu.MAP_OFFSET_Y, 224.0f);
         CHECK(menu.waypoint_blip == 0 && menu.m_WantsToRestartGame == 0);
         CHECK(menu.screenStack.numEntries == 0);
@@ -319,8 +319,12 @@ int main() {
         menu.ClampBGCoords(low); // lower edge not clamped
         CHECK_F(low.x, -1.0f);
         menu.Initialize();
-        CHECK_F(menu.bgTargetCoords.x, 0.0f); // quirk: left at origin
-        CHECK_F(menu.bgTargetCoords.y, 0.0f);
+        // bgTargetCoords is the accepted random candidate
+        // (str d0, [x19, #8] at 0x355CA8), within the UV box.
+        CHECK(menu.bgTargetCoords.x >= 0.0f &&
+              menu.bgTargetCoords.x <= 1.0f);
+        CHECK(menu.bgTargetCoords.y >= 0.0f &&
+              menu.bgTargetCoords.y <= 1.0f);
         CHECK(menu.bgStartCoords.x >= 0.0f && menu.bgStartCoords.x <= 1.0f);
     }
     // Screen stack: add / pending / remove / pop-all.

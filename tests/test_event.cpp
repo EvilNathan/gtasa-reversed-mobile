@@ -91,11 +91,16 @@ int main() {
     CHECK(Near(CEvent::CalcSoundLevelIncrement(50.0f, 50.0f),
                3.0103f));
 
-    // GetSoundLevel: source == entity -> 0; local 0 -> 0.
+    // GetSoundLevel: entity != source -> 0 (cmp/b.ne at
+    // 0x44146C); source == entity falls through to the
+    // distance path (dist 0 clamps to 1: 50 - 0.01).
     alignas(8) char entityBuf[0x20] = {};
     CEntity* entity = reinterpret_cast<CEntity*>(entityBuf);
-    e.source = entity;
+    e.source = nullptr;
     CHECK(e.GetSoundLevel(entity, CVector(0, 0, 0)) == 0.0f);
+    e.source = entity;
+    CHECK(Near(e.GetSoundLevel(entity, CVector(0, 0, 0)),
+               50.0f - 0.01f));
     e.source = nullptr;
     e.local = 0.0f;
     CHECK(e.GetSoundLevel(nullptr, CVector(0, 0, 0)) == 0.0f);

@@ -107,7 +107,7 @@ int main() {
     info->Load(0x5678, 99);
     CHECK(interpLoadCalls == 2 && interpLoadFile == 0x5678);
 
-    // GetValue, m_timeModeParticle == 0: interp time is b
+    // GetValue, m_timeModeParticle != 0: interp time is b
     // (a/d ignored), vel accumulates values * c; flag and the
     // rest of MovementInfo_t are untouched.
     MovementInfo_t movement;
@@ -119,7 +119,7 @@ int main() {
     movement.vel.z = 3.0f;
     movement.rot[0] = 5.0f;
     movement.hasFloatInfo = 7;
-    info->m_timeModeParticle = 0;
+    info->m_timeModeParticle = 1;
     info->GetValue(100.0f, 0.5f, 2.0f, 4.0f, 1, &movement);
     CHECK(interpGetValCalls == 1 && interpGetValTime == 0.5f);
     // values = {6, 7, 8}; vel += values * 2
@@ -128,17 +128,17 @@ int main() {
     CHECK(movement.pos.x == 11.0f && movement.rot[0] == 5.0f &&
           movement.hasFloatInfo == 7);
 
-    // GetValue, m_timeModeParticle != 0: interp time is a / d
+    // GetValue, m_timeModeParticle == 0: interp time is a / d
     // (b ignored); accumulation continues from current vel.
-    info->m_timeModeParticle = 1;
+    info->m_timeModeParticle = 0;
     info->GetValue(3.0f, 100.0f, 0.5f, 2.0f, 0, &movement);
     CHECK(interpGetValCalls == 2 && interpGetValTime == 1.5f);
     // values = {16, 17, 18}; vel += values * 0.5
     CHECK(movement.vel.x == 21.0f && movement.vel.y == 24.5f &&
           movement.vel.z == 28.0f);
 
-    // Any nonzero m_timeModeParticle takes the a / d branch.
-    info->m_timeModeParticle = 0xAB;
+    // m_timeModeParticle == 0 takes the a / d branch.
+    info->m_timeModeParticle = 0;
     info->GetValue(1.0f, 9.0f, 0.0f, 4.0f, 0, &movement);
     CHECK(interpGetValTime == 0.25f);
     CHECK(movement.vel.x == 21.0f && movement.vel.y == 24.5f &&

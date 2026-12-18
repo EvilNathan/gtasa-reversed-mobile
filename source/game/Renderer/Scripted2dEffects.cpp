@@ -139,7 +139,8 @@ const CScriptedEffectPairs& CScripted2dEffects::GetEffectPairs(
         sizeof(CScriptedEffectPairs));
 }
 
-// 0x6C0C18: 0 when not scripted, not -1 (quirk, see header).
+// 0x6C0C18: -1 when not scripted (csinc ne -> -1,
+// TERAMATI 0x6C0C48).
 int32 CScripted2dEffects::GetIndex(const C2dEffect* effect) {
     const std::uintptr_t offset = EffectOffset(effect);
     for (int32 i = 0; i < MAX_NUM_SCRIPTED_EFFECTS; ++i) {

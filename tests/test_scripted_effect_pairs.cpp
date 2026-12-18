@@ -27,8 +27,10 @@ const int32* Ints(const CScriptedEffectPair& pair) {
 }
 
 bool PairIsFlushed(const CScriptedEffectPair& pair) {
+    // Index 6 (m_iPartnerTask2, +0x18) is never stored by
+    // ctor/Flush (TERAMATI 0x6C09F8/0x6C0A14).
     for (int i = 0; i < 8; ++i)
-        if (Ints(pair)[i] != -1)
+        if (i != 6 && Ints(pair)[i] != -1)
             return false;
     return !pair.m_bUsePartnerImmediately;
 }

@@ -41,7 +41,7 @@ int main() {
     CHECK(s.m_numAttempts58 == 8);
     CHECK(s.m_counterMax60 == 60 && s.m_counter64 == 60);
     CHECK(s.m_fDistZoomStart == 100.0f && s.m_fDistZoomEnd == 110.0f);
-    CHECK(s.m_fZoomAmount == 0.0f && s.m_fMinDist == 5.0f);
+    CHECK(s.m_fZoomAmount == 10.0f && s.m_fMinDist == 5.0f); // stp @0x68 (0x4C0B34)
     CHECK(s.m_field78 == 12.0f && s.m_field7C == 48.0f);
     CHECK(s.m_fZoomThreshold == 0.75f && s.m_zoomDuration == 4000);
 

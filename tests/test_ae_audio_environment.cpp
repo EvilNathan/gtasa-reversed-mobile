@@ -190,10 +190,12 @@ int main() {
                1.0f);
     CHECK(S.justSwitchedCalls == callsBefore + 1);
     S.justSwitched = 0;
-    // NaN velocity clamps through fmin to 35 (quirk).
+    // NaN velocity: fabs>=340 and >=0 b.ge both not taken
+    // (unordered), fmaxnm(NaN, -35) = -35 (TERAMATI
+    // 0x46C29C/0x46C2A4).
     CHECK_NEAR(Env::GetDopplerRelativeFrequency(nan, 11, 0, 1000,
                                                 1.0f),
-               340.0f / 375.0f);
+               340.0f / 305.0f);
 
     // --- GetPositionRelativeToCamera (CVector*) ---
     Reset();

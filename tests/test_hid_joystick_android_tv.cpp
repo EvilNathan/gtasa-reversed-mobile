@@ -217,9 +217,9 @@ int main() {
     CheckCell(*tv, "widget_vehicle_steer_left", HID_MAPPING_ATTACK, 2, 5);
     CheckCell(*tv, "widget_vehicle_steer_right", HID_MAPPING_ATTACK, 3, 5);
     CheckCell(*tv, "widget_ped_move_up", HID_MAPPING_ATTACK, 4, 5);
-    CheckCell(*tv, "widget_ped_move_down", HID_MAPPING_BRAKE, 0, 5);
-    CheckCell(*tv, "widget_other", HID_MAPPING_BRAKE, 1, 2);
-    CheckCell(*tv, "", HID_MAPPING_BRAKE, 1, 2);
+    CheckCell(*tv, "widget_ped_move_down", HID_MAPPING_BRAKE, 1, 5);
+    CheckCell(*tv, "widget_other", HID_MAPPING_BRAKE, 0, 2);
+    CheckCell(*tv, "", HID_MAPPING_BRAKE, 0, 2);
     // Check order: ped right beats steer left; up beats down.
     CheckCell(*tv, "widget_vehicle_steer_left widget_ped_move_right",
               HID_MAPPING_ATTACK, 3, 5);
@@ -242,8 +242,8 @@ int main() {
     tv->m_Mappings.numEntries = 0;
     CheckCell(*tv, nullptr, HID_MAPPING_ATTACK, 0, 0); // empty
     CheckCell(*tv, "widget_ped_move_left", HID_MAPPING_ATTACK, 2, 5);
-    CheckCell(*tv, "widget_ped_move_down", HID_MAPPING_ATTACK, 0, 5);
-    CheckCell(*tv, "widget_other", HID_MAPPING_ATTACK, 1, 0);
+    CheckCell(*tv, "widget_ped_move_down", HID_MAPPING_ATTACK, 1, 5);
+    CheckCell(*tv, "widget_other", HID_MAPPING_ATTACK, 0, 0);
     tv->AddMapping(1, HID_MAPPING_ATTACK);
     tv->AddMapping(2, HID_MAPPING_ATTACK);
     CheckCell(*tv, nullptr, HID_MAPPING_ATTACK, 2, 1); // last wins

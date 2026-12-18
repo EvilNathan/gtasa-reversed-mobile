@@ -129,10 +129,10 @@ int main() {
     CHECK(interpLoadCalls == 2);
     CHECK(interpLoadFile == 0x5678);
 
-    // m_timeModeParticle == 0: interp time is b, whatever
+    // m_timeModeParticle != 0: interp time is b, whatever
     // a/c/d/flag say. Channels truncate toward zero and wrap
     // modulo 256; only colour (out+0..3) is written.
-    colour->m_timeModeParticle = 0;
+    colour->m_timeModeParticle = 1;
     interpValues[0] = 10.9f;
     interpValues[1] = 255.9f;
     interpValues[2] = 300.9f;  // 300 -> 44
@@ -155,10 +155,10 @@ int main() {
     }
     CHECK(restUntouched);
 
-    // m_timeModeParticle != 0: interp time is a / d; b/c/flag
+    // m_timeModeParticle == 0: interp time is a / d; b/c/flag
     // are ignored. NaN -> 0 and +inf saturates (fcvtzs), whose
     // low byte is 0xFF.
-    colour->m_timeModeParticle = 1;
+    colour->m_timeModeParticle = 0;
     interpValues[0] = std::nanf("");
     interpValues[1] = INFINITY;
     interpValues[2] = -INFINITY; // INT32_MIN low byte 0x00
@@ -171,8 +171,8 @@ int main() {
     CHECK(info.colour.b == 0);
     CHECK(info.colour.a == 128);
 
-    // Any nonzero m_timeModeParticle takes the a / d branch.
-    colour->m_timeModeParticle = 0xAB;
+    // m_timeModeParticle == 0 takes the a / d branch.
+    colour->m_timeModeParticle = 0;
     colour->GetValue(1.0f, 0.5f, 0.0f, 2.0f, 1, &info);
     CHECK(interpGetValTime == 0.5f);
 

@@ -452,7 +452,7 @@ int main() {
     ToGxt(buf, "abc def");
     CHECK(CFont::GetNextSpace(buf) == buf + 3);
     ToGxt(buf, "ab~R~cd ef");
-    CHECK(CFont::GetNextSpace(buf) == buf + 7);
+    CHECK(CFont::GetNextSpace(buf) == buf + 2); // plain path stops at ~ (0x6CEDD8)
     ToGxt(buf, "abc");
     CHECK(CFont::GetNextSpace(buf) == buf + 3);
 

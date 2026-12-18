@@ -169,12 +169,13 @@ int main() {
         FxSphere_c nearS = MakeSphere(0.5f, 0, 0, 2.0f);
         CHECK(neg.IsCollision(&nearS) == 1);
 
-        // NaN centre/radius -> 0 (fcmp lt false).
+        // NaN centre/radius -> 1: cset lt is true for
+        // unordered (N != V, TERAMATI 0x43EC84).
         const float nan = std::numeric_limits<float>::quiet_NaN();
         FxSphere_c nanS = MakeSphere(nan, 0, 0, 100.0f);
-        CHECK(a.IsCollision(&nanS) == 0);
+        CHECK(a.IsCollision(&nanS) == 1);
         FxSphere_c nanR = MakeSphere(0, 0, 0, nan);
-        CHECK(a.IsCollision(&nanR) == 0);
+        CHECK(a.IsCollision(&nanR) == 1);
     }
 
     // GetDistToPlane: dot(normal, centre) - m_dist; radius

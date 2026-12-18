@@ -325,9 +325,9 @@ int main() {
     cam.m_fFloatingFade = 0.0f;
     CHECK(cam.GetScreenFadeStatus() == 0);
     cam.m_fFloatingFade = 255.0f;
-    CHECK(cam.GetScreenFadeStatus() == 1);
+    CHECK(cam.GetScreenFadeStatus() == 2); // csinc eq (0x4B9D6C)
     cam.m_fFloatingFade = 100.0f;
-    CHECK(cam.GetScreenFadeStatus() == 2);
+    CHECK(cam.GetScreenFadeStatus() == 1);
 
     // ShouldPedControlsBeRelative: always 1 (quirk).
     CHECK(cam.ShouldPedControlsBeRelative() == 1);

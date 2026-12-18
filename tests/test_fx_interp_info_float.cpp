@@ -117,7 +117,10 @@ int main() {
     CHECK_NEAR(out[0], -10.0f);
     CHECK_NEAR(out[1], 200.0f);
     info.GetVal(out, std::numeric_limits<float>::quiet_NaN());
-    CHECK_NEAR(out[0], 20.0f); // NaN falls to past-the-end
+    // NaN time: fcmp/b.lt is taken for unordered, so
+    // interpolation runs and the value is NaN (TERAMATI
+    // FxInterpInfoFloat_c::GetVal 0x43CF18).
+    CHECK(std::isnan(out[0]));
 
     // Looped wrap by last key time (2.0), truncating quotient.
     info.m_looped = 1;

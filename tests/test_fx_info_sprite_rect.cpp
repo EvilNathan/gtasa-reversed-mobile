@@ -126,13 +126,13 @@ int main() {
         CHECK(interpLoadFile == 7ULL);
     }
 
-    // GetValue, m_timeModeParticle == 0: interp time is b,
+    // GetValue, m_timeModeParticle != 0: interp time is b,
     // a/d is computed but discarded; c and flag ignored. The
     // 4 values land in spriteRect x/y/z/w, nothing else in
     // RenderInfo_t is touched.
     {
         FxInfoSpriteRect_c obj;
-        obj.m_timeModeParticle = 0;
+        obj.m_timeModeParticle = 1;
         RenderInfo_t info;
         std::memset(static_cast<void*>(&info), 0xAB, sizeof(info));
         obj.GetValue(10.0f, 2.5f, 100.0f, 4.0f, 1, &info);
@@ -154,11 +154,11 @@ int main() {
         CHECK(interpGetValTime == 0.75f);
     }
 
-    // GetValue, m_timeModeParticle != 0: interp time is a / d,
+    // GetValue, m_timeModeParticle == 0: interp time is a / d,
     // b ignored (any nonzero byte counts, not just 1).
     {
         FxInfoSpriteRect_c obj;
-        obj.m_timeModeParticle = 2;
+        obj.m_timeModeParticle = 0;
         RenderInfo_t info;
         std::memset(static_cast<void*>(&info), 0, sizeof(info));
         obj.GetValue(10.0f, 999.0f, 100.0f, 4.0f, 1, &info);
@@ -166,7 +166,7 @@ int main() {
         CHECK(interpGetValTime == 2.5f);
         CHECK(info.spriteRect.x == 1.0f);
         CHECK(info.spriteRect.w == 4.0f);
-        obj.m_timeModeParticle = 0xAB;
+        obj.m_timeModeParticle = 0;
         obj.GetValue(3.0f, 999.0f, 0.0f, 2.0f, 0, &info);
         CHECK(interpGetValCalls == 4);
         CHECK(interpGetValTime == 1.5f);

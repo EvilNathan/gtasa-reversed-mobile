@@ -89,8 +89,10 @@ int main() {
     // gang: first, second, third (22 pistol, 28 micro-uzi,
     // 24 desert eagle, 30 AK47, 0 unarmed)
     const int32 expect[10][3] = {
-        {22, 28, 0}, {22, 99, 0}, {22, 0, 0}, {77, 0, 0},
-        {22, 28, 0}, {24, 88, 0}, {22, 30, 0}, {22, 28, 0},
+        {22, 28, 0}, {22, 0, 0}, {22, 0, 0}, {77, 0, 0},
+        {22, 28, 0}, {24, 0, 0}, {22, 30, 0}, {22, 28, 0},
+        // 64-bit First/Second store resets Second for
+        // gangs 1/2/5 (TERAMATI 0x594B40).
         {0, 0, 66},  {0, 0, 0},
     };
     for (int32 i = 0; i < 10; ++i) {

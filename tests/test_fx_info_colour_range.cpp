@@ -128,11 +128,11 @@ int main() {
     CHECK(interpLoadCalls == 2);
     CHECK(interpLoadFile == 0x5678);
 
-    // m_timeModeParticle == 0: interp time is b (a/d ignored).
+    // m_timeModeParticle != 0: interp time is b (a/d ignored).
     // Values interleave colour {v0,v2,v4,v6} / colour2
     // {v1,v3,v5}; colour2.a untouched; colId = 1; conversion
     // truncates and wraps modulo 256 (300.9 -> 44, 256 -> 0).
-    range->m_timeModeParticle = 0;
+    range->m_timeModeParticle = 1;
     const float vals1[7] = {10.9f, 20.1f, 30.0f, 40.99f,
                             255.9f, 300.9f, 256.0f};
     std::memcpy(stubValues, vals1, sizeof(vals1));
@@ -156,10 +156,10 @@ int main() {
     }
     CHECK(restUntouched);
 
-    // m_timeModeParticle != 0 (any nonzero): interp time is
+    // m_timeModeParticle == 0: interp time is
     // a / d, b/c/flag ignored. fcvtzu saturation: negative and
     // NaN -> 0, huge -> 0xFF.
-    range->m_timeModeParticle = 7;
+    range->m_timeModeParticle = 0;
     const float vals2[7] = {-1.0f, 1.0e30f, __builtin_nanf(""),
                             12.5f, 0.5f, -0.5f, 511.9f};
     std::memcpy(stubValues, vals2, sizeof(vals2));

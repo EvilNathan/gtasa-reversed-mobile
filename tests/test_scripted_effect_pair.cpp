@@ -24,8 +24,11 @@ void Check(bool ok, const char* expr, int line) {
 
 bool IsFlushed(const CScriptedEffectPair& pair) {
     const int32* ints = &pair.m_iEffect1;
+    // m_iPartnerTask2 (index 6, +0x18) is never stored by
+    // ctor/Flush (TERAMATI 0x6C09F8/0x6C0A14), so it is
+    // excluded here.
     for (int i = 0; i < 8; ++i)
-        if (ints[i] != -1)
+        if (i != 6 && ints[i] != -1)
             return false;
     uint8 byte;
     std::memcpy(&byte, &pair.m_bUsePartnerImmediately, 1);

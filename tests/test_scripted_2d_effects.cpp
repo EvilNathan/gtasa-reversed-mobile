@@ -111,7 +111,8 @@ bool PairsFlushed(const CScriptedEffectPairs& pairs) {
             pair.m_iPartnerTask1 != -1 ||
             pair.m_iPartnerUseMode1 != -1 ||
             pair.m_iEffect2 != -1 || pair.m_iWaitingTask2 != -1 ||
-            pair.m_iPartnerTask2 != -1 ||
+            // m_iPartnerTask2 (+0x18) untouched by Flush
+            // (TERAMATI 0x6C0A14).
             pair.m_iPartnerUseMode2 != -1 ||
             pair.m_bUsePartnerImmediately)
             return false;
@@ -218,14 +219,15 @@ void TestGetIndexAndPairs() {
     CHECK(S::GetIndex(&S::ms_effects[1]) == 1);
     CHECK(S::GetIndex(&S::ms_effects[62]) == 62);
     CHECK(S::GetIndex(&S::ms_effects[63]) == 63);
-    // Quirk: not-found returns 0, not -1.
+    // Not-found returns -1 (csinc w0,w8,w10,ne with
+    // w8 = -1, TERAMATI 0x6C0C48).
     C2dEffect foreign;
-    CHECK(S::GetIndex(&foreign) == 0);
-    CHECK(S::GetIndex(nullptr) == 0);
-    CHECK(S::GetIndex(&S::ms_effects[64]) == 0);
+    CHECK(S::GetIndex(&foreign) == -1);
+    CHECK(S::GetIndex(nullptr) == -1);
+    CHECK(S::GetIndex(&S::ms_effects[64]) == -1);
     const C2dEffect* misaligned = reinterpret_cast<const C2dEffect*>(
         reinterpret_cast<const char*>(S::ms_effects) + 1);
-    CHECK(S::GetIndex(misaligned) == 0);
+    CHECK(S::GetIndex(misaligned) == -1);
 
     CHECK(&S::GetEffectPairs(&S::ms_effects[0]) ==
           &S::ms_effectPairs[0]);

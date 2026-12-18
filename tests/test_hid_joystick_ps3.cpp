@@ -228,9 +228,9 @@ int main() {
     CheckCell(*ps3, "widget_ped_move_down widget_ped_move_left",
               HID_MAPPING_ATTACK, 2, 5);
     // Unmatched non-null name (even empty): col + 1, row kept.
-    CheckCell(*ps3, "x", HID_MAPPING_ATTACK, 2, 1);
-    CheckCell(*ps3, "", HID_MAPPING_ATTACK, 2, 1);
-    CheckCell(*ps3, "widget_ped_move", HID_MAPPING_UNKNOWN, 1, 0);
+    CheckCell(*ps3, "x", HID_MAPPING_ATTACK, 1, 1);
+    CheckCell(*ps3, "", HID_MAPPING_ATTACK, 1, 1);
+    CheckCell(*ps3, "widget_ped_move", HID_MAPPING_UNKNOWN, 0, 0);
 
     // negated is ignored; virtual dispatch through the base.
     CHIDJoystick* base = ps3;
@@ -244,7 +244,7 @@ int main() {
     // FindUVs quirks on a hand-built list.
     ps3->m_Mappings.numEntries = 0;
     CheckCell(*ps3, nullptr, HID_MAPPING_ATTACK, 0, 0); // empty
-    CheckCell(*ps3, "x", HID_MAPPING_ATTACK, 1, 0);     // name quirk
+    CheckCell(*ps3, "x", HID_MAPPING_ATTACK, 0, 0); // non-match keeps cell
     CheckCell(*ps3, "widget_ped_move_up", HID_MAPPING_ATTACK, 4, 5);
     ps3->AddMapping(8, HID_MAPPING_ATTACK);
     CheckCell(*ps3, nullptr, HID_MAPPING_ATTACK, 4, 3);

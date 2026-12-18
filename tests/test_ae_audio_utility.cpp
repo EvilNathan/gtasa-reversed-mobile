@@ -108,8 +108,10 @@ int main() {
     CHECK(CAEAudioUtility::ResolveProbability(2.5f) == 1);
     CHECK(CAEAudioUtility::ResolveProbability(0.0f) == 0);
     CHECK(CAEAudioUtility::ResolveProbability(-1.0f) == 0);
+    // NaN probability: fcmp/b.ge not taken, cset lt after
+    // fcmp roll vs NaN gives 1 (TERAMATI 0x46DC74/0x46DC94).
     CHECK(CAEAudioUtility::ResolveProbability(
-              std::nanf("")) == 0);
+              std::nanf("")) == 1);
     std::srand(7);
     const float roll =
         static_cast<float>(std::rand()) / 2147483648.0f;
@@ -180,7 +182,8 @@ int main() {
                20.0f);
     CHECK_NEAR(CAEAudioUtility::GetPiecewiseLinear(
                    std::nanf(""), 4, points),
-               0.0f); // NaN returns first y
+               20.0f); // NaN x: first fcmp/b.ge not taken,
+                       // returns last y (TERAMATI 0x46DD74)
     float single[][2] = {{2.0f, 42.0f}};
     CHECK_NEAR(CAEAudioUtility::GetPiecewiseLinear(0.0f, 1, single),
                42.0f);
@@ -223,7 +226,9 @@ int main() {
     CHECK_NEAR(CAEAudioUtility::AudioLog10(1.0e-5f), -5.0f);
     CHECK_NEAR(CAEAudioUtility::AudioLog10(1.0f), 0.0f);
     CHECK_NEAR(CAEAudioUtility::AudioLog10(100.0f), 2.0f);
-    CHECK(std::isnan(CAEAudioUtility::AudioLog10(std::nanf(""))));
+    // NaN: fcmp/b.ge to log10f not taken, returns -5
+    // (TERAMATI 0x46DE6C).
+    CHECK(CAEAudioUtility::AudioLog10(std::nanf("")) == -5.0f);
 
     // GetCurrentTimeInMilliseconds: 32-bit zero-extension.
     S.timeMs = 0xDEADBEEFu;

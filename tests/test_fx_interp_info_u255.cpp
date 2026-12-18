@@ -117,7 +117,9 @@ int main() {
     CHECK_NEAR(out[0], 10.0f);
     CHECK_NEAR(out[1], 0.0f);
     info.GetVal(out, std::numeric_limits<float>::quiet_NaN());
-    CHECK_NEAR(out[0], 20.0f);
+    // NaN time: fcmp/b.lt taken for unordered (0x43D2F4),
+    // interpolation runs and the value is NaN.
+    CHECK(std::isnan(out[0]));
 
     info.m_looped = 1;
     info.GetVal(out, 2.5f);

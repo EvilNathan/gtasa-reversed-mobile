@@ -241,13 +241,13 @@ int main() {
     // an unmatched name keeps the scanned row (row 1).
     CheckCell(*pad, "widget_ped_move_down", HID_MAPPING_ATTACK, 1, 5);
     CheckCell(*pad, "something_else", HID_MAPPING_ATTACK, 1, 1);
-    CheckCell(*pad, "", HID_MAPPING_CROUCH, 1, 5); // row 5 kept
+    CheckCell(*pad, "", HID_MAPPING_CROUCH, 0, 5); // cell kept
 
     // Hand-built list: scan quirks.
     pad->m_Mappings.numEntries = 0;
     CheckCell(*pad, nullptr, HID_MAPPING_ATTACK, 0, 0); // empty
-    CheckCell(*pad, "widget_ped_move_down", HID_MAPPING_ATTACK, 0, 5);
-    CheckCell(*pad, "nope", HID_MAPPING_ATTACK, 1, 0);
+    CheckCell(*pad, "widget_ped_move_down", HID_MAPPING_ATTACK, 1, 5);
+    CheckCell(*pad, "nope", HID_MAPPING_ATTACK, 0, 0);
     pad->AddMapping(8, HID_MAPPING_ATTACK);
     pad->AddMapping(20, HID_MAPPING_ATTACK);  // 14..63: no update
     pad->AddMapping(70, HID_MAPPING_ATTACK);  // above 69: no update
@@ -258,8 +258,8 @@ int main() {
     pad->AddMapping(13, HID_MAPPING_ATTACK);  // last valid wins
     CheckCell(*pad, nullptr, HID_MAPPING_ATTACK, 0, 6);
     // Down/unmatched keep scanned col/row respectively.
-    CheckCell(*pad, "widget_ped_move_down", HID_MAPPING_ATTACK, 0, 5);
-    CheckCell(*pad, "nope", HID_MAPPING_ATTACK, 1, 6);
+    CheckCell(*pad, "widget_ped_move_down", HID_MAPPING_ATTACK, 1, 5);
+    CheckCell(*pad, "nope", HID_MAPPING_ATTACK, 0, 6);
     // negated is ignored; virtual dispatch agrees.
     CHIDJoystick* base = pad;
     CRect a = pad->FindUVsFromMapping(nullptr, HID_MAPPING_ATTACK,

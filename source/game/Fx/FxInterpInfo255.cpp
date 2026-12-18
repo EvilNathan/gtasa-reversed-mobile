@@ -53,9 +53,12 @@ void FxInterpInfo255_c::GetVal(float* values, float time) {
                 for (int32 attrib = 0; attrib < m_numAttribs; ++attrib) {
                     const float prev = m_keys[attrib][key - 1] * kValueScale;
                     const float cur = m_keys[attrib][key] * kValueScale;
-                    // fnmsub s3,s3,s2,s1 = cur*scale - prev
-                    // (cur - prev); fmadd adds ratio * that.
-                    values[attrib] = prev + ratio * (cur - prev);
+                    // fnmsub s3,s3,s2,s1 = s1 - cur*scale
+                    // (prev - cur; FNMSUB Sd,Sn,Sm,Sa =
+                    // Sa - Sn*Sm, TERAMATI 0x43D798);
+                    // fmadd adds ratio * that: reversed
+                    // slope quirk.
+                    values[attrib] = prev + ratio * (prev - cur);
                 }
                 return;
             }

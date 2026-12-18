@@ -107,7 +107,7 @@ int main() {
     info->Load(0x5678, 99);
     CHECK(interpLoadCalls == 2 && interpLoadFile == 0x5678);
 
-    // GetValue with m_timeModeParticle == 0 evaluates at b
+    // GetValue with m_timeModeParticle != 0 evaluates at b
     // (a/d computed but discarded, even a/0) and writes only
     // rot[0..3]; c/flag and the rest of MovementInfo_t are
     // untouched.
@@ -116,7 +116,7 @@ int main() {
     movement.pos.x = 7.0f;
     movement.vel.z = 3.0f;
     movement.hasFloatInfo = 1;
-    info->m_timeModeParticle = 0;
+    info->m_timeModeParticle = 1;
     info->GetValue(100.0f, 0.5f, -2.0f, 0.0f, 1, &movement);
     CHECK(interpGetValCalls == 1 && interpGetValTime == 0.5f);
     CHECK(movement.rot[0] == 6.0f && movement.rot[1] == 7.0f &&
@@ -124,13 +124,13 @@ int main() {
     CHECK(movement.pos.x == 7.0f && movement.vel.z == 3.0f &&
           movement.hasFloatInfo == 1);
 
-    // Any nonzero m_timeModeParticle byte evaluates at a / d.
-    info->m_timeModeParticle = 0xAB;
+    // m_timeModeParticle == 0 evaluates at a / d.
+    info->m_timeModeParticle = 0;
     info->GetValue(1.0f, 100.0f, 5.0f, 4.0f, 0, &movement);
     CHECK(interpGetValCalls == 2 && interpGetValTime == 0.25f);
     CHECK(movement.rot[0] == 3.5f && movement.rot[1] == 4.5f &&
           movement.rot[2] == 5.5f && movement.rot[3] == 6.5f);
-    info->m_timeModeParticle = 1;
+    info->m_timeModeParticle = 0;
     info->GetValue(3.0f, -1.0f, 0.0f, 2.0f, 0, &movement);
     CHECK(interpGetValCalls == 3 && interpGetValTime == 1.5f);
     CHECK(movement.rot[0] == 16.0f && movement.rot[3] == 19.0f);

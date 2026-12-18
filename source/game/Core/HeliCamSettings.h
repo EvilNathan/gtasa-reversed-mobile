@@ -61,7 +61,7 @@ public:
     int32 m_counter64;       // 0x64 default/reset from 0x60
     float m_fDistZoomStart;  // 0x68 default 100 (INFERENSI)
     float m_fDistZoomEnd;    // 0x6C default 110 (INFERENSI)
-    float m_fZoomAmount;     // 0x70 default 0 (INFERENSI)
+    float m_fZoomAmount;     // 0x70 default 10 (TERAMATI 0x4C0B34)
     float m_fMinDist;        // 0x74 default 5 (INFERENSI)
     float m_field78;         // 0x78 default 12
     float m_field7C;         // 0x7C default 48, reset 0x2C-0x30

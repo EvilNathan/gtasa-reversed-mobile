@@ -105,7 +105,8 @@ int main() {
     CHECK(CWeaponInfo::FindWeaponType("NOPE") ==
           WEAPONTYPE_UNARMED);
 
-    // FindWeaponFireType: strcmp; USE -> 6 quirk.
+    // FindWeaponFireType: strcmp; USE -> 5, unknown -> 1
+    // (csinc w0,w8,wzr,eq, TERAMATI 0x561644).
     CHECK(CWeaponInfo::FindWeaponFireType("MELEE") ==
           FIRETYPE_MELEE);
     CHECK(CWeaponInfo::FindWeaponFireType("INSTANT_HIT") ==
@@ -117,11 +118,11 @@ int main() {
     CHECK(CWeaponInfo::FindWeaponFireType("CAMERA") ==
           FIRETYPE_CAMERA);
     CHECK(CWeaponInfo::FindWeaponFireType("USE") ==
-          FIRETYPE_LAST_FIRETYPE);
+          FIRETYPE_USE);
     CHECK(CWeaponInfo::FindWeaponFireType("instant_hit") ==
-          FIRETYPE_MELEE);
+          FIRETYPE_INSTANT_HIT);
     CHECK(CWeaponInfo::FindWeaponFireType("NOPE") ==
-          FIRETYPE_MELEE);
+          FIRETYPE_INSTANT_HIT);
 
     // GetWeaponInfo blocks + quirks.
     CHECK(CWeaponInfo::GetWeaponInfo(WEAPONTYPE_PISTOL,
@@ -308,7 +309,7 @@ int main() {
     CHECK(aWeaponInfo[4].m_SkillLevel ==
           static_cast<eWeaponSkill>(9));
     CHECK(aWeaponInfo[40].m_eFireType ==
-          FIRETYPE_LAST_FIRETYPE); // USE quirk via data
+          FIRETYPE_USE); // USE via data
     // Only the forced-STD KNIFE line stored; skill 0/2/3/9
     // and DETONATOR lines did not.
     CHECK(ModelWeaponType() == WEAPONTYPE_KNIFE);
