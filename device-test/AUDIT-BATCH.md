@@ -1,42 +1,55 @@
-# AUDIT-BATCH — klaim batch1–batch4 (1.121 simbol), HEAD `e5fcd87`
+# AUDIT-BATCH — klaim batch1–batch5 (1.207 simbol), HEAD `d9fc4e2`
 
-Audit read-only atas `device-test/native/tests/test_batch*.cpp` (30 file:
-batch1 9 + batch2 7 + batch3 7 + batch4 7), `ledger/functions-arm64.csv`,
-regex `DT_TEST` persis `tools/gen_includes.py`, dan `RUN-PLAN-BATCH.md`.
-Ditulis di HEAD `33c6557` untuk batch1+2, **diperbarui di HEAD `e5fcd87`**
-(batch4 library) untuk batch3+4; batch5 sedang dikerjakan worker paralel
-dan belum masuk audit ini. Konteks: cases total **15.991**, verified
-**12.636/18.265 (69,18%)**, ADB offline — tidak ada build/run di audit ini.
-Label: TERAMATI = hasil parse/hitung langsung; INFERENSI = penilaian;
-BELUM TERBUKTI di §10.
+Audit read-only atas `device-test/native/tests/test_batch*.cpp` (35 file:
+batch1 9 + batch2 7 + batch3 7 + batch4 7 + batch5 5),
+`ledger/functions-arm64.csv`, regex `DT_TEST` persis
+`tools/gen_includes.py`, dan `RUN-PLAN-BATCH.md`. Ditulis di HEAD
+`33c6557` untuk batch1+2, diperbarui di HEAD `e5fcd87` (batch4
+library) untuk batch3+4, **diperbarui lagi di HEAD `d9fc4e2`**
+(host triage cluster 1) untuk batch5 + host suite. Batch6 sedang
+diport atas Calc/Mix/aluMix 4 + `opensl_callback` (§7) dan belum
+masuk audit ini. Konteks: cases total **16.036**, verified tetap
+**12.636/18.265 (69,18%)**, ADB offline — tidak ada build/run
+perangkat di audit ini. Label: TERAMATI = hasil parse/hitung
+langsung; INFERENSI = penilaian; BELUM TERBUKTI di §10.
 
 ## 1. Ringkasan (TERAMATI)
 
-- Batch1–batch4: **613 case, 1.121 klaim, 1.121 unik, 840.996 byte**
+- Batch1–batch5: **658 case, 1.207 klaim, 1.207 unik, 862.444 byte**
   baris ledger terklaim. Batch1 187 case/347 klaim; batch2 179/306;
   batch3 126/241 (gameplatform 17, renderware 53, world 39, coremath
   60, audioweap 48, library 23, small 1); batch4 121/227
   (gameplatform 8, renderware 24, world 66, coremath 77, audioweap
-  29, library 19, small 4).
+  29, library 19, small 4); batch5 **45 case/86 klaim/21.448 byte**
+  (small 16 `f763ae6`, world 9 `ee3b273`, coremath 17 `ecbf800`,
+  renderware 4 `ca98680`, library 40 `4d3c4d9`).
 - **Duplikat antar file: 0.** Tidak ada string klaim yang muncul dua
-  kali di dalam batch1–4, dan 0 tumpang tindih dengan klaim non-batch
-  (18.100 klaim unik global). Nama case batch 613 unik.
-- Semua 1.121 klaim ter-resolve ke **tepat 1 baris ledger**, semuanya
+  kali di dalam batch1–5, dan 0 tumpang tindih dengan klaim non-batch
+  (**18.186 klaim unik global** = 18.100 batch4 + 86 batch5, persis).
+  Nama case batch 658 unik.
+- Semua 1.207 klaim ter-resolve ke **tepat 1 baris ledger**, semuanya
   status `reversed` (belum verified), 0 klaim bare bernama duplikat
   di ledger (yang ditolak `gen_includes.py`), 0 klaim tak ter-resolve.
-- **29 klaim qualified** `mangled@0xADDR` di batch1–4 (§4): 25
+- **29 klaim qualified** `mangled@0xADDR` di batch1–5 (§4): 25
   `__cxx_global_array_dtor` + 4 alias C1/C2 batch4 audioweap.
-  Sisanya 1.092 bare. Batch3: 0 qualified; batch4: 12.
-- **Case tak-terlihat regex di batch: 0** (613 token `DT_TEST(` = 613
+  Sisanya 1.178 bare. Batch3: 0 qualified; batch4: 12; batch5: 0.
+- **Case tak-terlihat regex di batch: 0** (658 token `DT_TEST(` = 658
   ter-match regex). Global masih ada 4 case nyata tak-terlihat (§5).
-- Plafon verified bila semua 613 case batch lulus: **13.757/18.265
-  (75,32%)** = 12.636 + 1.121 (§8). Plafon seluruh inventaris
-  18.100 (99,10%); plafon run pending RUN-PLAN 17.876 (97,87%).
-- Sisa benar-benar belum terklaim **165 baris/43.176 byte** per
-  hitung ulang di HEAD ini (§7) — **tidak cocok** angka koordinator
-  204 baris/49.612 byte (selisih 39 baris/6.436 byte); batch5
-  dikerjakan atas sisa itu, jadi cakupan batch5 perlu dicek terhadap
-  165 ini, bukan 204.
+- Plafon verified bila semua 658 case batch lulus: **13.843/18.265
+  (75,79%)** = 12.636 + 1.207 (§8). Plafon seluruh inventaris
+  18.186 (99,57%); plafon run pending RUN-PLAN 17.962 (98,34%).
+- Sisa benar-benar belum terklaim **79 baris/21.728 byte** per
+  hitung ulang di HEAD ini (§7) = 165 sisa batch4 − 86 klaim
+  batch5, persis. Komposisi: 27 fragmen `e843419@`, 36
+  gate/tail/skeleton, 8 `__cxx_global_array_dtor` duplikat,
+  Calc/Mix/aluMix 4 + `opensl_callback` (sedang diport batch6),
+  `NVEventAppMain`/`NVEventMainLoopThreadFunc`, `load_file`.
+- **Host suite: 1.311/1.313 target hijau** (fakta koordinator;
+  1.224 awal + 87 triase = 32 `4978909` + 12 cluster 4 `d9a51ac`
+  + 20 cluster 3 `7249dac` + 12 cluster 2 `62f1b83` + 11 cluster 1
+  `d9fc4e2`; sisa 2 target `l32`/`l47` sedang ditriase). Hijau
+  host tidak menaikkan verified — verified tetap 12.636 dan wajib
+  bukti A/B perangkat.
 
 ## 2. Inventaris per file (TERAMATI)
 
@@ -72,20 +85,28 @@ BELUM TERBUKTI di §10.
 | test_batch4_renderware.cpp | renderware | 7 | 24 | — | 0 |
 | test_batch4_small.cpp | batch4_small | 4 | 4 | — | 0 |
 | test_batch4_world.cpp | batch4world | 66 | 66 | — | 0 |
+| test_batch5_small.cpp | batch5_small | 16 | 16 | 92 | 0 |
+| test_batch5_world.cpp | batch5world | 9 | 9 | 1.248 | 0 |
+| test_batch5_coremath.cpp | batch5_coremath | 6 | 17 | 1.848 | 0 |
+| test_batch5_renderware.cpp | renderware | 4 | 4 | 444 | 0 |
+| test_batch5_library.cpp | batch5 | 10 | 40 | 17.816 | 0 |
 
-Klaim per subsystem batch1–4: Core/Math 212, RenderWare 191,
-World/Streaming 163, Library/CRT 140, Platform/Input 99, Audio 96,
-Game/Other 60, Weapons 34, Entity/Physics 32, Vehicle 23, Models 20,
-Collision 15, Tasks 11, HUD/UI 7, Ped 6, Events 5, FX 4, Animation 3.
+Klaim per subsystem batch1–5: Core/Math 229, RenderWare 195,
+World/Streaming 171, Library/CRT 180, Platform/Input 102, Audio 98,
+Game/Other 71, Weapons 34, Entity/Physics 32, Vehicle 23, Models 20,
+Collision 15, Tasks 11, HUD/UI 7, Ped 6, Events 5, FX 5, Animation 3.
+Batch5 per subsystem: Library/CRT 40, Core/Math 17, Game/Other 11,
+World/Streaming 8, RenderWare 4, Platform/Input 3, Audio 2, FX 1.
 Batch3 per subsystem: Core/Math 60, RenderWare 53, World/Streaming
 39, Library/CRT 23, Audio 19, Weapons 15, Entity/Physics 11,
 Game/Other 9, Platform/Input 8, Vehicle 3, Collision 1 (281.392
 byte). Batch4: Core/Math 77, World/Streaming 66, RenderWare 24,
 Library/CRT 19, Audio 14, Game/Other 8, Weapons 7, Vehicle 4,
 Entity/Physics 4, Tasks 3, FX 1 (284.312 byte). Tidak ada case batch
-tanpa klaim. Parse global: 226 file, 15.991 case, 286 grup, 18.100
+tanpa klaim. Parse global: 231 file, 16.036 case, 290 grup, 18.186
 klaim unik, 0 klaim tak ter-resolve (audit tidak menjalankan
-`gen_includes.py`).
+`gen_includes.py`; angka cases 16.036 cocok cases ter-gen
+koordinator).
 
 Catatan kecil: header `test_batch2_audioweap.cpp` menulis "mengklaim 48
 simbol (Audio 26, Entity/Physics 11, Vehicle 7, Weapons 5)" — jumlah
@@ -93,12 +114,13 @@ rinciannya 49 dan klaim aktualnya 49. Typo header, bukan selisih klaim.
 
 ## 3. Duplikat (TERAMATI)
 
-- String klaim duplikat di dalam batch1–batch4: **0** (1.121
-  kemunculan = 1.121 unik). Antar angkatan (1↔2↔3↔4): 0 — batch3 dan
-  batch4 masing-masing 0 tumpang tindih string dengan seluruh sisa
-  inventaris. Batch↔non-batch: 0, baik per string maupun per baris
-  ledger. Jadi tidak ada klaim batch yang "sudah terwakili" case
-  lama; 1.121-nya semua kenaikan potensial baru.
+- String klaim duplikat di dalam batch1–batch5: **0** (1.207
+  kemunculan = 1.207 unik). Antar angkatan (1↔2↔3↔4↔5): 0 —
+  batch3, batch4, dan batch5 masing-masing 0 tumpang tindih string
+  dengan seluruh sisa inventaris (klaim unik global naik tepat
+  18.100 → 18.186). Batch↔non-batch: 0, baik per string maupun per
+  baris ledger. Jadi tidak ada klaim batch yang "sudah terwakili"
+  case lama; 1.207-nya semua kenaikan potensial baru.
 - Pengecualian semantik, bukan duplikat: **11 pasang alias C1/C2 atau
   D1/D2 sealamat** diklaim dua-duanya (mis. `_ZN7CObjectC1Eib` +
   `_ZN7CObjectC2Eib` di 0x53BC64; EmuShader C1/C2 + D1/D2; OALBuffer
@@ -111,7 +133,7 @@ rinciannya 49 dan klaim aktualnya 49. Typo header, bukan selisih klaim.
 
 ## 4. Klaim qualified (TERAMATI)
 
-29 dari 1.121 klaim batch1–4 qualified `mangled@0xADDR`, semuanya
+29 dari 1.207 klaim batch1–5 qualified `mangled@0xADDR`, semuanya
 status `reversed`:
 
 - Batch1 `test_batch_gameother.cpp`: 15 `__cxx_global_array_dtor`
@@ -127,6 +149,8 @@ status `reversed`:
   `_ZN7CObjectC1Ev@0x53B828` + `C2Ev@0x53B828`,
   `_ZN11CProjectileC1Ei@0x54093C` + `C2Ei@0x54093C` (nama bare-nya
   duplikat di ledger, jadi wajib qualified).
+- Batch5: **0 qualified** (86 klaim semuanya bare, masing-masing
+  tepat 1 baris ledger).
 
 Global ada 48 klaim qualified unik (29 batch + 19 wave30/jpeg).
 Semua pasangan (mangled, alamat) cocok tepat 1 baris ledger, tidak
@@ -144,8 +168,8 @@ qualified dan **8 masih belum terklaim** (§7).
 
 ## 5. Case tak-terlihat regex tersisa (TERAMATI)
 
-Di 30 file batch: **0** — semua 613 `DT_TEST` ter-match regex
-`gen_includes.py`. Global (226 file, 15.991 case ter-match, 15.995
+Di 35 file batch: **0** — semua 658 `DT_TEST` ter-match regex
+`gen_includes.py`. Global (231 file, 16.036 case ter-match, 16.040
 token `DT_TEST(`) masih ada **4 case nyata tak-terlihat**:
 
 | Case | File | Penyebab | Klaim di dalamnya |
@@ -165,107 +189,147 @@ sendiri, bukan klaimnya.
 
 ## 6. Grup filter baru + penyisipan ke B2–B9b RUN-PLAN-BATCH
 
-Grup filter batch1/2 (12 baru + `gameother` membengkak) sudah
-disisipkan pada audit sebelumnya; batch3/4 menambah 10 grup baru dan
-membengkakkan `renderware`. Format `grup(case/klaim-belum-verified)`;
-semua klaim batch belum verified, jadi angka kedua = jumlah klaim:
+Grup filter batch1/2 (12 baru + `gameother` membengkak) disisipkan
+pada audit sebelumnya; batch3/4 menambah 10 grup baru, batch5
+menambah 4 grup baru dan membengkakkan `renderware`. Format
+`grup(case/klaim-belum-verified)`; semua klaim batch belum
+verified, jadi angka kedua = jumlah klaim:
 
 | Grup | Case/klaim | Sumber |
 |---|---:|---|
-| renderware | 47/191 | batch 19 + batch2 12 + batch3 9 + batch4 7 |
+| renderware | 51/195 | batch 19 + batch2 12 + batch3 9 + batch4 7 + batch5 4 |
 | batch3 | 53/71 | batch3_audioweap 47 + batch3_library 6 |
 | batch4world | 66/66 | batch4_world |
 | batch3_coremath | 7/60 | batch3_coremath |
 | batch4 | 34/48 | batch4_audioweap 29 + batch4_library 5 |
+| batch5 | 10/40 | batch5_library |
 | batch3world | 39/39 | batch3_world |
 | batch3_gameplatform | 17/17 | batch3_gameplatform |
+| batch5_coremath | 6/17 | batch5_coremath |
+| batch5_small | 16/16 | batch5_small |
 | batch4_coremath | 8/77 | batch4_coremath |
+| batch5world | 9/9 | batch5_world |
 | batch4_gameplatform | 2/8 | batch4_gameplatform |
 | batch4_small | 4/4 | batch4_small |
 | batch3_small | 1/1 | batch3_small |
 
-(`batch4_coremath` 8/77 dan `batch3` 53/71 diurut menurut klaim,
-bukan case, di tabel run.) Penyisipan mengikuti aturan rencana
-§1/§6 (urut klaim belum-verified menurun, 24 grup/batch, urutan
-relatif grup lama tidak diubah) dan sudah diterapkan di
-RUN-PLAN-BATCH §6: urutan kecil menjadi **211 grup, 1.631 case,
-3.276 klaim belum-verified** (semula 188 grup/1.017 case sebelum
-batch; 200 grup/1.383 case sesudah batch1/2), B2 membengkak jadi
-533 case/1.765 klaim dengan titik pecah B2a/B2b sesudah 12 grup
-pertama, dan B9b kini 19 grup 1-case (termasuk `batch3_small` +
-`wave172`). Total pending rencana: **241 grup, 10.953 case**,
-plafon kenaikan 5.240 klaim → 17.876.
+Penyisipan mengikuti aturan rencana §1/§6 (urut klaim
+belum-verified menurun, 24 grup/batch, urutan relatif grup lama
+tidak diubah, grup baru sesudah grup lama berklaim sama) dan sudah
+diterapkan di RUN-PLAN-BATCH §6: `batch5(10/40)` masuk B3 sesudah
+`wave32(7/40)`, `batch5_coremath(6/17)` di akhir B3 sesudah
+`batch3_gameplatform(17/17)`, `batch5_small(16/16)` di B4 sesudah
+`hudui(4/16)`, `batch5world(9/9)` di B5 sesudah `pedvehicle(2/9)`,
+4 case renderware batch5 ikut `renderware(51/195)` di depan B2;
+grup sesudah titik sisip bergeser antar-batch mengikuti batas 24.
+Urutan kecil menjadi **215 grup, 1.676 case, 3.362 klaim
+belum-verified** (211 grup/1.631 case/3.276 klaim sesudah
+batch1–4), B2 menjadi 537 case/1.769 klaim dengan titik pecah
+B2a 306/1.157 + B2b 231/612 sesudah 12 grup pertama, B3 323/681,
+B4 237/278, B5 178/196, dan B9b kini 23 grup/24 case. Total
+pending rencana: **245 grup, 10.998 case**, plafon kenaikan
+5.326 klaim → 17.962.
 
-Catatan filter: `renderware` menggabungkan batch1+2+3+4 dalam satu
-grup; `batch3`/`batch4` menggabungkan audioweap+library
-seangkatan. Filter loader hanya cocok nama grup/case persis, jadi
+Catatan filter: `renderware` menggabungkan batch1+2+3+4+5 dalam
+satu grup; `batch3`/`batch4` menggabungkan audioweap+library
+seangkatan, sedangkan batch5 library berdiri sendiri sebagai
+`batch5`. Filter loader hanya cocok nama grup/case persis, jadi
 bagian per angkatan/file tidak bisa di-run terpisah kecuali per
-nama case. Itu tidak merugikan hasil per case, tapi kegagalan setup
-khas satu angkatan (mis. BackendFuncs batch3/4, §9) akan muncul di
-run yang sama dengan case angkatan lain grup itu.
+nama case. Itu tidak merugikan hasil per case, tapi kegagalan
+setup khas satu angkatan (mis. BackendFuncs batch3/4/5, §9) akan
+muncul di run yang sama dengan case angkatan lain grup itu.
 
-## 7. Sisa belum terklaim (TERAMATI, HEAD `e5fcd87`)
+## 7. Sisa belum terklaim (TERAMATI, HEAD `d9fc4e2`)
 
-18.265 baris ledger − 18.100 klaim unik ter-resolve = **165 baris,
-43.176 byte** benar-benar belum terklaim case mana pun, semuanya
-status `reversed`. Rekonsiliasi dari audit batch1/2: 633 − 241
-(batch3) − 227 (batch4) = 165, persis. **Angka koordinator 204
-baris/49.612 byte tidak cocok hitung ulang ini** (selisih 39
-baris/6.436 byte); tidak ditemukan metode hitung di repo yang
-menghasilkan 204 di HEAD ini, jadi batch5 yang dikerjakan atas
-"sisa 204" perlu dicek cakupannya terhadap 165 ini sebelum
-dianggap menutup sisa.
+18.265 baris ledger − 18.186 klaim unik ter-resolve = **79 baris,
+21.728 byte** benar-benar belum terklaim case mana pun, semuanya
+status `reversed`. Rekonsiliasi dari audit batch1–4: 165 − 86
+(batch5) = 79, persis (angka koordinator lama 204 baris tidak
+pernah cocok hitung ulang; batch5 ternyata dikerjakan atas 165
+yang benar, terbukti dari selisihnya yang persis 86).
 
 | Subsystem | Baris | Byte |
 |---|---:|---:|
-| Library/CRT | 50 | 37.484 |
-| Game/Other | 38 | 288 |
-| World/Streaming | 22 | 1.852 |
-| Core/Math | 18 | 1.852 |
-| RenderWare | 13 | 684 |
-| Audio | 6 | 104 |
-| Platform/Input | 4 | 16 |
+| Library/CRT | 10 | 19.668 |
+| Game/Other | 27 | 216 |
+| World/Streaming | 14 | 704 |
+| RenderWare | 9 | 240 |
 | Vehicle | 4 | 112 |
 | Collision | 4 | 664 |
+| Audio | 4 | 96 |
 | HUD/UI | 2 | 8 |
 | Ped | 2 | 8 |
+| Platform/Input | 1 | 4 |
+| Core/Math | 1 | 4 |
 | Entity/Physics | 1 | 4 |
-| FX | 1 | 100 |
-| **Total** | **165** | **43.176** |
+| **Total** | **79** | **21.728** |
 
-Komposisi khusus: 27 fragmen `e843419@` (216 byte, Game/Other),
-8 baris `__cxx_global_array_dtor` duplikat yang hanya bisa diklaim
-qualified (280 byte; 38 dari 46 baris gdtor sudah terklaim), 31
-baris 4 byte (gate/trap). Per ukuran: ≤16 byte 66 baris, 17–64: 32,
-65–256: 37, 257–1.024: 21, 1.025–4.096: 7, >4.096: 2. Terbesar
-semuanya Library/CRT: `aluMixData` 7.108, `CalcSourceParams`
-4.864, `MixSource` 3.580, `read_markers` 3.528,
-`nvGetSystemCapabilities` 3.100 byte — sisa byte terkonsentrasi di
-Library/CRT (37.484/43.176 = 87%), sisa baris di fragmen/gate
-kecil. Sembilan subsystem sudah nol sisa: SaveLoad, Models, Mobile
-UI, Scripting, Animation, Events, Camera, AI/Population, Weapons.
+Komposisi persis (kategori saling lepas, jumlah = 79):
+
+- **27 fragmen `e843419@`** (216 byte, Game/Other, masing-masing
+  8 byte) — bukan badan fungsi utuh yang bisa di-A/B jujur.
+- **36 gate/tail/skeleton** (1.820 byte; World/Streaming 14,
+  RenderWare 9, Collision 4, Audio 4, Vehicle 3, Core/Math 1,
+  Entity/Physics 1) — ditolak berulang di header batch tanpa
+  alasan baru: forwarding/tail PLT, dispatcher, gate dua flag,
+  `IdleThread` 4 byte `b .` tak pernah kembali, `CObject::
+  CreateRwObject` tail PLT, `CPlayerSkin::RenderFrontendSkinEdit`
+  284 byte yang selalu deref `[0x8]`, dst. Terbesar di kelompok
+  ini `CTempColModels::Shutdown` 332 byte.
+- **8 baris `__cxx_global_array_dtor` duplikat** (280 byte; 2×128
+  Library/CRT + 6×4) yang hanya bisa diklaim qualified — 38 dari
+  46 baris gdtor sudah terklaim (§4).
+- **Calc/Mix/aluMix 4 + `opensl_callback`** (17.532 byte,
+  Library/CRT): `aluMixData` 7.108, `CalcSourceParams` 4.864,
+  `MixSource` 3.580, `CalcNonAttnSourceParams` 1.792,
+  `opensl_callback` 188 — **sedang diport batch6** (fakta
+  koordinator; header batch5 library menolaknya karena badan rev
+  L38 model karangan/signature beda, fabrikasi state penuh belum
+  ada tanpa port mixer). Ini 81% byte sisa.
+- **`NVEventAppMain` 1.472 + `NVEventMainLoopThreadFunc` 88**
+  (1.560 byte, Library/CRT) — loop utama, keluar hanya lewat
+  antrean QUIT + callee sebagian UNCHECKED (header batch5).
+- **`load_file`** 320 byte (Library/CRT) — state global NvFOpen
+  fabrikasi penuh belum terbukti, argumen direct-bl tanpa GOT
+  tidak teramati sink (header batch5).
+
+Per ukuran: 4 byte 14 baris, 5–16: 33, 17–64: 17, 65–256: 6,
+257–1.024: 4, 1.025–4.096: 3, >4.096: 2. Sisa byte terkonsentrasi
+di Library/CRT (19.668/21.728 = 91%), sisa baris di fragmen/gate
+kecil. Sembilan subsystem tetap nol sisa: SaveLoad, Models,
+Mobile UI, Scripting, Animation, Events, Camera, AI/Population,
+Weapons.
 
 ## 8. Plafon verified (TERAMATI sebagai aritmetika; lulusnya BELUM TERBUKTI)
 
-- **Batch1–4 saja, semua 613 case lulus: 12.636 + 1.121 =
-  13.757/18.265 (75,32%)**. Batch3+4 saja: +468 = 13.104 (71,75%).
-  Tidak ada potongan duplikat/qualified: 1.121-nya semua baris
+- **Batch1–5 saja, semua 658 case lulus: 12.636 + 1.207 =
+  13.843/18.265 (75,79%)**. Batch5 saja: +86 = 12.722 (69,65%).
+  Tidak ada potongan duplikat/qualified: 1.207-nya semua baris
   `reversed` yang belum terklaim pihak lain, dan jalur qualified
   terpropagasi (§4).
-- Konsentrasi risiko realisasi batch3/4: batch3 23 case multi-klaim
-  memegang 138/241 klaim (terbesar 14/case); batch4 19 case
-  multi-klaim memegang 125/227 (terbesar 14/case). Satu case
-  setup-gagal/crash menahan seluruh klaimnya sekaligus — pola sama
-  batch1/2 (88 case multi-klaim, 375/653 klaim).
-- Plafon run pending RUN-PLAN (241 grup/10.953 case semua lulus):
-  12.636 + 5.240 = **17.876/18.265 (97,87%)**.
-- Plafon seluruh inventaris saat ini (semua 15.991 case lulus):
-  12.636 + 5.464 klaim belum-verified = **18.100/18.265 (99,10%)**;
-  sisa 165 baris §7 tidak terjangkau case mana pun.
+- Konsentrasi risiko realisasi batch5: 12 case multi-klaim
+  memegang 53/86 klaim (library 8 case/38 klaim, terbesar
+  `case_batch5_osnv` 12 klaim; coremath 4 case/15 klaim, terbesar
+  5/case); 33 case lain 1 klaim/case. Satu case setup-gagal/crash
+  library menahan sampai 12 klaim sekaligus — pola sama batch1–4
+  (batch3 23 case multi-klaim 138/241; batch4 19 case 125/227).
+- Plafon run pending RUN-PLAN (245 grup/10.998 case semua lulus):
+  12.636 + 5.326 = **17.962/18.265 (98,34%)**. Catatan: fix
+  source batch5 + host triage sejak `e5fcd87` belum diinventaris
+  ulang sebagai grup fix-only baru, jadi plafon ini = plafon
+  rencana batch1–4 (17.876) + 86 batch5; grup lama di luar
+  pending yang menyentuh TU ter-fix hanya menambah nilai regresi
+  (dan klaim belum-verified-nya, bila ada, belum terhitung).
+- Plafon seluruh inventaris saat ini (semua 16.036 case lulus):
+  12.636 + 5.550 klaim belum-verified = **18.186/18.265
+  (99,57%)**; sisa 79 baris §7 tidak terjangkau case mana pun.
+  Bila batch6 mengklaim Calc/Mix/aluMix 4 + `opensl_callback`
+  tanpa tumpang tindih, plafon inventaris naik ke 18.191 dan sisa
+  turun ke 74 baris — belum terjadi di HEAD ini.
 
 ## 9. Risiko setup-gagal eksplisit paling mungkin (dari header batch)
 
-Semua 30 header batch1–4 menyatakan pola yang sama: setup gagal eksplisit
+Semua 35 header batch1–5 menyatakan pola yang sama: setup gagal eksplisit
 (check false, bukan crash) bila fn orig bukan base+alamat ledger persis,
 slot GOT sink/global hilang atau menunjuk storage selain yang di-seed,
 global rev hilang, atau rentang global tumpang-tindih. Urutan
@@ -340,6 +404,59 @@ header sendiri akui):
    menahan dampaknya ke case itu saja). Preseden batch_small
    18 case D0 sama.
 
+8. **Oracle trap/fault batch5 (D0/SIGTRAP/SIGSEGV)** — pola §9.7
+   membesar dan berubah bentuk: 7 D0 `brk #1` di
+   `test_batch5_small.cpp` (CHID/CHIDJoystick/CHIDKeyboard/
+   CWidgetList/CAEAudioChannel/CAEStreamingDecoder/
+   CBugstarInterface, opcode kedua sisi wajib `0xD4200020`,
+   `si_addr` == alamat fn, bentuk vtable slot D2/D0/pure per
+   sisi), D0 RQTexture + jalur `brk` sesudah OS_DebugBreak di
+   RQ_CheckError + jalur trap rqBuildShader di
+   `test_batch5_renderware.cpp`, dan OS_DebugBreak di
+   `test_batch5_library.cpp` — semuanya bergantung handler
+   SIGTRAP/siglongjmp terpasang dan `si_addr` di dalam badan
+   klaim. Ditambah oracle **SIGSEGV** `textureCompare`: badan
+   terlipat kedua sisi wajib fault `si_addr=0x8` (a=nullptr → 0,
+   a=0x1000 → 0x1000 membedakan urutan baca), hasil fix source
+   menghapus deviasi `staticOffsets` yang bisa di-assign.
+   Kegagalan khasnya: build APK dengan flag/kompiler berbeda
+   membuat D0 rev bukan bare `brk #1` atau badan textureCompare
+   tidak terlipat sama (setup-gagal eksplisit/fail), handler
+   SIGTRAP/SIGSEGV tertelan runtime mengubah trap/fault jadi
+   crash case (fork-per-case menahan ke case itu; klaimnya tidak
+   naik), dan kasus unchecked yang dinyatakan header (b invalid
+   dengan a valid — urutan baca rev hasil jadwal clang bisa
+   memberi alamat fault beda) tidak dibuktikan case ini.
+9. **BackendFuncs + model backend batch5 library** — kelanjutan
+   §9.5: case alc (`alc_cleanup`/`alc_deinit`/`ReleaseContext`/
+   `VerifyContext`) memfabrikasi device/context list layout DWARF
+   dengan callback Funcs Lock/Unlock perekam, dan header
+   mengakui divergensi model Backend rev pointer `0x20` vs orig
+   inline `0x90` (ukuran memset backend dinormalisasi oracle,
+   snapshot hanya `0x20` pertama). Fix source batch5 menyentuh
+   L32Alc/L37AlBackends; bila urutan/offset Funcs atau layout
+   backend di perangkat beda dari model DWARF `ab39a4ce`, case
+   alc gagal setup/fail — dan karena `batch5` satu grup, 38/40
+   klaim grup itu ikut tertahan di run yang sama (hasil per case
+   tetap terpisah). Jalur UNCHECKED terkait: shortcut null-check
+   rev nvGetSystemCapabilities (string GL/file skrip non-null
+   semua).
+10. **GzStream DWARF batch5 library** — case gz
+    (`check_header`/`destroy`) berdiri di atas fix source
+    L47Zlib: layout GzStream DWARF `0xb8` (dulu model karangan),
+    `check_header` port get_byte fread `0x4000`, `destroy` port
+    (dulu delegasi gzclose), fabrikasi gz_stream + FILE* palsu,
+    GOT fread/ferror/__errno/free/fclose/deflateEnd/inflateEnd
+    direkam; host `test_lib_l47_zlib` OK menurut header. Risiko
+    perangkatnya: offset field GzStream/FILE yang meleset dari
+    DWARF, atau perilaku fread/errno Bionic beda dari perekam,
+    menggagalkan setup/fail 2 klaim itu; dan host hijau tidak
+    membuktikan A/B perangkat. Serupa: jpeg batch5 membandingkan
+    hash byte hasil compress — header menyatakan bila encoder
+    float beda ULP antar DSO, hash akan menunjukkan (tidak
+    diklaim byte-identik di muka), jadi fail jpeg bisa jadi
+    divergensi float nyata, bukan setup.
+
 Di luar setup: header batch2_gameplatform mengakui banyak badan CCarCtrl
 berstatus INFERENSI (steering gains, PickNextNode*, DealWithBend) —
 skrip sensitifnya bisa fail A/B sungguhan; itu temuan perilaku, bukan
@@ -353,18 +470,31 @@ prev_length<2) — lulus case tidak membuktikan jalur itu.
 
 ## 10. BELUM TERBUKTI
 
-- Belum ada satu pun dari 613 case batch1–4 yang dibangun/dijalankan
-  di perangkat (semua header menyatakannya; ADB offline). Pass-rate,
-  setup-fail rate §9, dan realisasi plafon 13.757 semuanya belum
-  terukur — angka §8 aritmetika klaim, bukan janji kenaikan.
+- Belum ada satu pun dari 658 case batch1–5 yang dibangun/
+  dijalankan di perangkat (semua header menyatakannya; ADB
+  offline). Pass-rate, setup-fail rate §9 (termasuk oracle
+  SIGTRAP/SIGSEGV, BackendFuncs, GzStream DWARF batch5), dan
+  realisasi plafon 13.843 semuanya belum terukur — angka §8
+  aritmetika klaim, bukan janji kenaikan.
 - Kesetaraan rincian slot/global/alamat terhadap target terkunci
   `12527bfd` belum terbukti; audit header berbasis `ab39a4ce`.
-- Estimasi durasi B2/B3 hasil penyisipan (533/325 case) belum
-  terukur; titik pecah B2a/B2b RUN-PLAN §6 usulan, menunggu
+- Estimasi durasi B2/B3 hasil penyisipan batch5 (537/323 case)
+  belum terukur; titik pecah B2a/B2b RUN-PLAN §6 usulan, menunggu
   kalibrasi run nyata.
 - 4 case tak-terlihat regex §5 belum pernah jalan sebagai case;
   simbolnya terwakili case lain, tapi bukti A/B case itu sendiri
   tidak ada.
-- Selisih sisa belum terklaim 165 (hitung ulang) vs 204
-  (koordinator) belum terjelaskan; cakupan batch5 terhadap 165
-  baris §7 belum diaudit di sini.
+- Host suite 1.311/1.313 hijau adalah fakta koordinator di HEAD
+  ini (audit tidak menjalankan ulang suite-nya); sisa 2 target
+  `l32`/`l47` sedang ditriase dan hasilnya belum masuk dokumen
+  ini. Hijau host tidak menaikkan verified (tetap 12.636) dan
+  tidak membuktikan pass-rate perangkat.
+- Batch6 (port Calc/Mix/aluMix 4 + `opensl_callback`) belum
+  ter-commit di HEAD ini; klaim/grup/case-nya belum diaudit dan
+  belum disisipkan ke RUN-PLAN — inventaris ulang wajib sebelum
+  build bila sudah masuk. Sisa 79 baris §7 adalah keadaan HEAD
+  `d9fc4e2`, bukan sesudah batch6.
+- Fix source batch5 + host triage sejak `e5fcd87` (27 file
+  `source/`) belum diinventaris ulang sebagai grup fix-only di
+  luar 245 grup pending; plafon pending 17.962 karenanya plafon
+  rencana lama + batch5, bukan hasil inventaris fix-only baru.
