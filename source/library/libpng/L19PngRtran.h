@@ -168,7 +168,9 @@ VALIDATE_OFFSET(Png, colorspace, 0x4d0);
 // Externals (other libpng chunks / libc); declared, not defined here.
 extern "C" {
 void png_warning(l19::Png*, const char*);
-void png_error(l19::Png*, const char*);
+// TERAMATI: callers fall through into the next block, so the
+// original assumes png_error never returns (longjmp/abort).
+[[noreturn]] void png_error(l19::Png*, const char*);
 void png_app_warning(l19::Png*, const char*);
 void png_app_error(l19::Png*, const char*);
 int32_t png_fixed(l19::Png*, double, const char*);

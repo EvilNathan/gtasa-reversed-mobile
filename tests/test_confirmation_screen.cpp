@@ -8,9 +8,8 @@
 // Stubs for already-reversed symbols (MenuScreen,
 // SelectScreen, CharSelectScreen, CRGBA, CText::Get,
 // MenuScreen::DrawTextDirect) are weak, out-of-line and
-// come first; ~ConfirmationScreen (implicit in the
-// original, no ledger symbol, declared in the minimal
-// LoadScreen.h definition) is a strong inert double. No
+// come first; ~ConfirmationScreen is the empty definition
+// in ConfirmationScreen.cpp (batch23). No
 // libc/libm/std::/new/delete/vtable/typeinfo stubs, and no
 // vptr assertions.
 #undef NDEBUG
@@ -183,12 +182,10 @@ WEXT(CVector2D, MenuScreenDrawTextDirect,
 // ---- globals (strong data) -------------------------------------------------
 alignas(16) uint8 stubTheText[16] asm("TheText");
 
-// ---- strong inert double ---------------------------------------------------
-// Implicit in the original (no symbol); declared in the
-// minimal LoadScreen.h definition, so the probe below
-// needs a definition. The reversed TU deliberately does
-// not provide one (it would emit the vtable).
-ConfirmationScreen::~ConfirmationScreen() {}
+// ~ConfirmationScreen (implicit in the original, no ledger
+// symbol) is defined empty in ConfirmationScreen.cpp since
+// batch23 (key function: emits vtable/typeinfo); no test
+// double needed here any more (batch24 cleanup).
 
 // ---- probe -----------------------------------------------------------------
 // ConfirmationScreen's ctor is protected (only derived

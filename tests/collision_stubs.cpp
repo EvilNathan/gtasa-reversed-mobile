@@ -6466,8 +6466,9 @@ extern "C" __attribute__((weak)) void* stub_restore_e_oalbuffer_0(void*,void*,vo
 extern "C" __attribute__((weak)) void* stub_restore_e_oalbuffer_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_we_loadscreen_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_we_loadscreen__6(void*,void*,void*,void*,void*,void*) asm("_ZN18ConfirmationScreenD2Ev");
-extern "C" __attribute__((weak)) void* stub_we_loadscreen__6(void*,void*,void*,void*,void*,void*) { return nullptr; }
+// (ConfirmationScreen D2 weak stub removed batch24: the empty
+// ~ConfirmationScreen in ConfirmationScreen.cpp, batch23,
+// now satisfies it and emits vtable/typeinfo.)
 
 // Weak externals for stub_we_mobilesettings_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_we_mobilesettings__0(void*,void*,void*,void*,void*,void*) asm("_Z13OS_SystemChipv");
@@ -7666,9 +7667,9 @@ extern "C" __attribute__((weak)) void* stub_wy_tasksimplefinishbrain__0(void*,vo
 // Weak externals for stub_wy_tasksimplehandsup_ batch (not yet reversed).
 
 // Weak typeinfo storage for bases of Wave Y classes pulled
-// transitively (ConfirmationScreen, CEventAcquaintancePed).
-extern "C" __attribute__((weak)) char stub_wy_ti_confirmation[64] asm("_ZTI18ConfirmationScreen");
-extern "C" __attribute__((weak)) char stub_wy_ti_confirmation[64] = {};
+// transitively (CEventAcquaintancePed; ConfirmationScreen
+// typeinfo weak stub removed batch24, real typeinfo now
+// emitted by ConfirmationScreen.cpp since batch23).
 extern "C" __attribute__((weak)) char stub_wy_ti_event_acq_ped[64] asm("_ZTI21CEventAcquaintancePed");
 extern "C" __attribute__((weak)) char stub_wy_ti_event_acq_ped[64] = {};
 extern "C" __attribute__((weak)) void* stub_wy_event_acq_lifetime(void*,void*,void*,void*,void*,void*) asm("_ZNK21CEventAcquaintancePed11GetLifeTimeEv");

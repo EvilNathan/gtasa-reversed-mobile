@@ -1,5 +1,6 @@
 // Host tests for the L12_libpng chunk. Reversed != verified: these check
 // the decoded behaviour on the host only, not on device.
+// png_error throws to model its noreturn contract (as in L15/L16/L20).
 
 #undef NDEBUG
 #include <cassert>
@@ -23,7 +24,9 @@ static int g_checks = 0;
     } while (0)
 
 // --- Stubs for callee from other chunks ------------------------------------
-static std::string g_last_error;
+struct PngError {
+    std::string message;
+};
 static std::string g_last_warning;
 static std::string g_last_report;
 static int g_last_report_level = -1;
@@ -32,7 +35,9 @@ static int g_destroy_read_count = 0;
 static int g_destroy_write_count = 0;
 
 extern "C" {
-void png_error(png_struct_def*, const char* msg) { g_last_error = msg; }
+[[noreturn]] void png_error(png_struct_def*, const char* msg) {
+    throw PngError{msg};
+}
 void png_warning(png_struct_def*, const char* msg) { g_last_warning = msg; }
 void png_benign_error(png_struct_def*, const char* msg) {
     g_last_warning = msg;
@@ -152,9 +157,13 @@ int main() {
         CHECK(p.sig_bytes == 8);
         png_set_sig_bytes(&p, INT32_MIN);
         CHECK(p.sig_bytes == 0); // quirk
-        g_last_error.clear();
-        png_set_sig_bytes(&p, 9);
-        CHECK(g_last_error == "Too many bytes for PNG signature");
+        bool threw = false;
+        try {
+            png_set_sig_bytes(&p, 9);
+        } catch (const PngError& e) {
+            threw = e.message == "Too many bytes for PNG signature";
+        }
+        CHECK(threw);
         const uint8 sig[8] = {137, 80, 78, 71, 13, 10, 26, 10};
         CHECK(png_sig_cmp(sig, 0, 8) == 0);
         CHECK(png_sig_cmp(sig, 0, 0) == -1);
@@ -317,14 +326,26 @@ int main() {
     // IHDR validation
     {
         png_struct_def p = MakePng();
-        g_last_error.clear();
-        png_check_IHDR(&p, 64, 64, 8, 2, 0, 0, 0);
-        CHECK(g_last_error.empty());
-        png_check_IHDR(&p, 0, 64, 8, 2, 0, 0, 0);
-        CHECK(g_last_error == "Invalid IHDR data");
-        g_last_error.clear();
-        png_check_IHDR(&p, 64, 64, 3, 2, 0, 0, 0);
-        CHECK(g_last_error == "Invalid IHDR data");
+        bool threw = false;
+        try {
+            png_check_IHDR(&p, 64, 64, 8, 2, 0, 0, 0);
+        } catch (const PngError&) {
+            threw = true;
+        }
+        CHECK(!threw);
+        try {
+            png_check_IHDR(&p, 0, 64, 8, 2, 0, 0, 0);
+        } catch (const PngError& e) {
+            threw = e.message == "Invalid IHDR data";
+        }
+        CHECK(threw);
+        threw = false;
+        try {
+            png_check_IHDR(&p, 64, 64, 3, 2, 0, 0, 0);
+        } catch (const PngError& e) {
+            threw = e.message == "Invalid IHDR data";
+        }
+        CHECK(threw);
     }
 
     // fp number/string
@@ -398,9 +419,13 @@ int main() {
         png_free_data(&p, &info, 0xffff, -1);
         CHECK(info.palette == nullptr && info.num_palette == 0);
         CHECK(g_free_count > before);
-        g_last_error.clear();
-        png_data_freer(&p, &info, 7, 0);
-        CHECK(g_last_error == "Unknown freer parameter in png_data_freer");
+        bool threw = false;
+        try {
+            png_data_freer(&p, &info, 7, 0);
+        } catch (const PngError& e) {
+            threw = e.message == "Unknown freer parameter in png_data_freer";
+        }
+        CHECK(threw);
     }
 
     // set_option (low-byte truncation quirk)

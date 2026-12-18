@@ -3,6 +3,8 @@
 //   g++ -std=c++17 -Wall -Wextra -O2 -Isource
 //       tests/test_load_screen.cpp
 //       source/game/HUD/LoadScreen.cpp
+//       source/game/HUD/ConfirmationScreen.cpp
+//       -Wl,--allow-multiple-definition
 //       -o /tmp/test_load_screen
 // Stubs for already-reversed symbols (MenuScreen, SelectScreen,
 // CHID, MobileMenu::Unload/ProcessPending,
@@ -148,6 +150,18 @@ WEAK void SelectScreen::ActionSelection::HandleInput(SelectScreen*,
 WEAK void MobileMenu::Unload() { log_ += "unload;"; }
 
 // ---- globals (strong data) -------------------------------------------------
+// Inert weak doubles for ConfirmationScreen.cpp's Render
+// references (batch24: that TU is now linked for
+// ~ConfirmationScreen/vtable/typeinfo; its Render is
+// shadowed by the strong double in this file, never runs).
+WEXT(GxtChar*, CTextGet, "_ZN5CText3GetEPKc",
+     (void*, const char*)) { return nullptr; }
+WEXT(CVector2D, MenuScreenDrawTextDirect,
+     "_ZN10MenuScreen14DrawTextDirectEPt9TextAligni5CRGBAb"
+     "9CVector2DS3_bPi",
+     (void*, GxtChar*, int32, int32, CRGBA, bool, CVector2D,
+      CVector2D, bool, int32*)) { return CVector2D(); }
+alignas(16) uint8 stubTheText[16] asm("TheText");
 alignas(16) uint8 stubMobileMenu[0xD0] asm("gMobileMenu");
 alignas(16) uint8 stubAudioEngine[16] asm("AudioEngine");
 int32 stubLastDevice asm("lastDevice");
@@ -181,7 +195,6 @@ GxtChar* SaveSelectScreen::SaveSelection::GetTitle() {
 }
 
 // ConfirmationScreen / YesNoScreen / OkScreen.
-ConfirmationScreen::~ConfirmationScreen() {}
 void ConfirmationScreen::Render(int) {}
 float ConfirmationScreen::GetStartY() { return 0.0f; }
 YesNoScreen::~YesNoScreen() {}

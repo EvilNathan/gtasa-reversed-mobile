@@ -1,5 +1,7 @@
 // Host tests for L19_libpng (pngrtran.c + pngtrans.c).
 // Externals from other libpng chunks are stubbed here only.
+// png_error throws to model its noreturn contract (as in L15/L16/L20);
+// the errors vector now only records png_fixed_error.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -24,13 +26,16 @@ static int failures = 0;
 
 // ---- stub state ----
 static std::vector<std::string> warnings, errors, app_warnings, app_errors;
+struct PngError {
+    std::string message;
+};
 static uint8_t gamma_identity[256];
 static uint16_t* gamma16_storage[256];
 static uint16_t gamma16_rows[256][256];
 
 extern "C" {
 void png_warning(Png*, const char* m) { warnings.emplace_back(m); }
-void png_error(Png*, const char* m) { errors.emplace_back(m); }
+[[noreturn]] void png_error(Png*, const char* m) { throw PngError{m}; }
 void png_app_warning(Png*, const char* m) { app_warnings.emplace_back(m); }
 void png_app_error(Png*, const char* m) { app_errors.emplace_back(m); }
 int32_t png_fixed(Png*, double d, const char*) {
@@ -151,8 +156,13 @@ int main() {
         CHECK(q->screen_gamma == 220000);
         CHECK(!(q->transformations & 0x80));
         auto r = make_png();
-        png_set_alpha_mode_fixed(r.get(), 9, 100000);
-        CHECK(!errors.empty());
+        bool threw = false;
+        try {
+            png_set_alpha_mode_fixed(r.get(), 9, 100000);
+        } catch (const PngError& e) {
+            threw = e.message == "invalid alpha mode";
+        }
+        CHECK(threw);
     }
     // gamma
     {
@@ -165,8 +175,13 @@ int main() {
         png_set_gamma(q.get(), 2.2, 0.45455);
         CHECK(q->screen_gamma == 220000 && q->colorspace.gamma == 45455);
         auto r = make_png();
-        png_set_gamma_fixed(r.get(), 100000, 0);
-        CHECK(errors.back().find("invalid file gamma") == 0);
+        bool threw = false;
+        try {
+            png_set_gamma_fixed(r.get(), 100000, 0);
+        } catch (const PngError& e) {
+            threw = e.message == "invalid file gamma in png_set_gamma";
+        }
+        CHECK(threw);
     }
     // rgb to gray coefficients
     {
@@ -470,14 +485,23 @@ int main() {
     {
         auto p = make_png();
         RowInfo r = make_row(1, 1, 0, 8, 1);
-        std::size_t before = errors.size();
-        png_do_read_transformations(p.get(), &r);
-        CHECK(errors.size() == before + 1);
+        bool threw = false;
+        try {
+            png_do_read_transformations(p.get(), &r);
+        } catch (const PngError& e) {
+            threw = e.message == "NULL row buffer";
+        }
+        CHECK(threw);
         uint8_t buf[4] = {0};
         p->row_buf = buf;
         p->flags = 0x4000;
-        png_do_read_transformations(p.get(), &r);
-        CHECK(errors.size() == before + 2);
+        threw = false;
+        try {
+            png_do_read_transformations(p.get(), &r);
+        } catch (const PngError& e) {
+            threw = e.message == "Uninitialized row";
+        }
+        CHECK(threw);
     }
 
     if (failures == 0)

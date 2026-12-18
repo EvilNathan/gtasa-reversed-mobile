@@ -3,14 +3,15 @@
 //   g++ -std=c++17 -Wall -Wextra -O2 -Isource
 //       tests/test_ok_screen.cpp
 //       source/game/HUD/OkScreen.cpp
+//       source/game/HUD/ConfirmationScreen.cpp
+//       -Wl,--allow-multiple-definition
 //       -o /tmp/test_ok_screen
 // Stubs for already-reversed symbols (MenuScreen,
-// SelectScreen, CharSelectScreen, ConfirmationScreen
-// Render/GetStartY, CRGBA, MobileMenu::RemoveTopScreen)
-// are weak, out-of-line and come first;
-// ~ConfirmationScreen (implicit in the original, no ledger
-// symbol, declared in the minimal LoadScreen.h definition)
-// is a strong inert double. No
+// SelectScreen, CharSelectScreen, CRGBA,
+// MobileMenu::RemoveTopScreen) are weak, out-of-line and
+// come first; ConfirmationScreen Render/GetStartY are
+// strong doubles and ~ConfirmationScreen comes from
+// ConfirmationScreen.cpp (batch23/24). No
 // libc/libm/std::/new/delete/vtable/typeinfo stubs, and no
 // vptr assertions.
 #undef NDEBUG
@@ -126,11 +127,16 @@ WEAK void CharSelectScreen::Update(float) {}
 WEAK void CharSelectScreen::Render(int) {}
 WEAK float CharSelectScreen::GetMenuLeft() { return 0.0f; }
 
-// ConfirmationScreen base (reversed): weak definitions.
-WEAK void ConfirmationScreen::Render(int) {
+// ConfirmationScreen base Render/GetStartY: strong doubles
+// (log/140.0f). Strong, not weak: since batch24 the lib
+// ConfirmationScreen.cpp TU is pulled in for
+// ~ConfirmationScreen/vtable/typeinfo, and its strong
+// Render would override a weak double and break the log
+// check below (same pattern as test_yes_no_screen).
+void ConfirmationScreen::Render(int) {
     log_ += "confirmRender;";
 }
-WEAK float ConfirmationScreen::GetStartY() { return 140.0f; }
+float ConfirmationScreen::GetStartY() { return 140.0f; }
 
 #define WEXT(ret, name, sym, args)                                         \
     extern "C" WEAK ret name args asm(sym);                                \
@@ -143,13 +149,22 @@ WEXT(void, MobileMenuRemoveTopScreen,
 }
 
 // ---- globals (strong data) -------------------------------------------------
+// Inert weak doubles for ConfirmationScreen.cpp's Render
+// references (batch24: that TU is now linked for
+// ~ConfirmationScreen/vtable/typeinfo; its Render is
+// shadowed by the strong double in this file, never runs).
+WEXT(GxtChar*, CTextGet, "_ZN5CText3GetEPKc",
+     (void*, const char*)) { return nullptr; }
+WEXT(CVector2D, MenuScreenDrawTextDirect,
+     "_ZN10MenuScreen14DrawTextDirectEPt9TextAligni5CRGBAb"
+     "9CVector2DS3_bPi",
+     (void*, GxtChar*, int32, int32, CRGBA, bool, CVector2D,
+      CVector2D, bool, int32*)) { return CVector2D(); }
+alignas(16) uint8 stubTheText[16] asm("TheText");
 alignas(16) uint8 stubMobileMenu[0xD0] asm("gMobileMenu");
 
-// ---- strong inert double ---------------------------------------------------
-// Implicit in the original (no symbol); declared in the
-// minimal LoadScreen.h definition, so ~OkScreen needs a
-// definition to call.
-ConfirmationScreen::~ConfirmationScreen() {}
+// ~ConfirmationScreen comes from ConfirmationScreen.cpp
+// (empty definition since batch23, batch24 cleanup).
 
 // ---- probes / helpers ------------------------------------------------------
 // OkFunc/okFunc/okData are protected in the reused

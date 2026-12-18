@@ -484,7 +484,9 @@ VALIDATE_OFFSET(png_image, message, 0x24);
 // known from the disassembly PLT targets).
 // ---------------------------------------------------------------------------
 extern "C" {
-void png_error(png_struct_def* png_ptr, const char* msg);        // 0x290434
+// TERAMATI: callers fall through into the next block, so the
+// original assumes png_error never returns (longjmp/abort).
+[[noreturn]] void png_error(png_struct_def* png_ptr, const char* msg); // 0x290434
 void png_warning(png_struct_def* png_ptr, const char* msg);      // 0x223EE0
 void png_benign_error(png_struct_def* png_ptr, const char* msg);
 void png_chunk_report(png_struct_def* png_ptr, const char* msg, int32 level);

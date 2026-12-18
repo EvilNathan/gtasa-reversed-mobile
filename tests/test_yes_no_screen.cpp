@@ -4,6 +4,8 @@
 //   g++ -std=c++17 -Wall -Wextra -O2 -Isource
 //       tests/test_yes_no_screen.cpp
 //       source/game/HUD/YesNoScreen.cpp
+//       source/game/HUD/ConfirmationScreen.cpp
+//       -Wl,--allow-multiple-definition
 //       -o /tmp/test_yes_no_screen
 // Stubs for already-reversed symbols (MenuScreen,
 // SelectScreen, CharSelectScreen, CRGBA, CText::Get, CHID,
@@ -244,8 +246,9 @@ alignas(16) uint8 stubTheText[16] asm("TheText");
 alignas(16) uint8 stubRsGlobal[0x20] asm("RsGlobal");
 
 // ---- strong doubles for not-yet-reversed symbols ---------------------------
-// ConfirmationScreen base (GetStartY/Render unmapped).
-ConfirmationScreen::~ConfirmationScreen() {}
+// ConfirmationScreen base Render/GetStartY doubles
+// (log/140.0f; ~ConfirmationScreen/vtable/typeinfo come
+// from ConfirmationScreen.cpp since batch23/24).
 void ConfirmationScreen::Render(int) { log_ += "confirmRender;"; }
 float ConfirmationScreen::GetStartY() { return 140.0f; }
 

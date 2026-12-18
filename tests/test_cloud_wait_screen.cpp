@@ -4,6 +4,8 @@
 //   g++ -std=c++17 -Wall -Wextra -O2 -Isource
 //       tests/test_cloud_wait_screen.cpp
 //       source/game/HUD/CloudWaitScreen.cpp
+//       source/game/HUD/ConfirmationScreen.cpp
+//       -Wl,--allow-multiple-definition
 //       -o /tmp/test_cloud_wait_screen
 // Stubs for already-reversed symbols (MenuScreen,
 // SelectScreen, CharSelectScreen, CRGBA, CText::Get,
@@ -208,8 +210,9 @@ alignas(16) uint8 stubTheText[16] asm("TheText");
 int32 stubGameToSKip asm("GameToSKip");
 
 // ---- strong doubles for not-yet-reversed symbols ---------------------------
-// ConfirmationScreen/OkScreen bases (ledger unmapped).
-ConfirmationScreen::~ConfirmationScreen() {}
+// ConfirmationScreen Render/GetStartY + OkScreen base
+// doubles (~ConfirmationScreen/vtable/typeinfo come from
+// ConfirmationScreen.cpp since batch23/24).
 void ConfirmationScreen::Render(int) { log_ += "confirmRender;"; }
 float ConfirmationScreen::GetStartY() { return 140.0f; }
 OkScreen::~OkScreen() {}

@@ -1,16 +1,23 @@
 # RUN-PLAN-BATCH — eksekusi run perangkat wave20–sekarang, per grup terfilter
 
 Pengganti `RUN-PLAN.md` (wave32, basi). Ditulis saat HEAD `19e95df`
-(wave171), **diinventaris ulang penuh di HEAD `06d105c`** (batch19
-host; antrean1 `proposals/batch19/next-queue.md`): parse `DT_TEST`
+(wave171), **diinventaris ulang penuh di HEAD `0fb8b60`** (batch24
+host, `proposals/batch24/inventory-refresh.md`; inventaris
+sebelumnya HEAD `06d105c` batch19/20): parse `DT_TEST`
 di `device-test/native/tests/*.cpp` (regex persis
-`gen_includes.py`) × `ledger/functions-arm64.csv` = **236 file
-test, 295 grup, 16.078 case, 26.453 instans klaim (`symbols=`),
-18.235 klaim unik** (0 tak ter-resolve, 0 bare ambigu), **30 baris
-belum terklaim/576 byte**, verified tetap **12.636/18.265
-(69,18%)**, klaim belum-verified terklaim **5.599**, plafon
-inventaris **18.235/18.265 (99,84%)**. Batch1–9 kini **696
-case/1.250 klaim** (batch16 menambah 1 case/1 klaim
+`gen_includes.py`) × `ledger/functions-arm64.csv` = **237 file
+test, 296 grup, 16.112 case, 26.454 instans klaim (`symbols=`),
+18.236 klaim unik** (0 tak ter-resolve, 0 bare ambigu), **29 baris
+belum terklaim/504 byte**, verified tetap **12.636/18.265
+(69,18%)**, klaim belum-verified terklaim **5.600**, plafon
+inventaris **18.236/18.265 (99,84%)**. Drift dari `06d105c`
+(16.078/26.453, 30 tak terklaim): +34 case/+1 instans klaim =
+split `pedvehicle_water_train` 7→39 case batch20 (klaim sama
+39, di B21), +1 case `libalc/alc1_opensl_close` batch20 (klaim
+`opensl_close_playback` pindah case, grup tetap 68 klaim), dan
+grup baru **`batch23(1/1)`** `beach_toys` batch23 (klaim baru
+`HandleBeachToysStuff`, tak terklaim 30→29; posisi run B9c, §6).
+Batch1–9 tetap **696 case/1.250 klaim** (batch16 menambah 1 case/1 klaim
 `batch8/b_gdtor_pointers` + 6 klaim di case lama `wave30`, total
 +7 klaim menutup 7 `__cxx_global_array_dtor` terakhir: 37 → 30
 tak terklaim). ADB offline sejak wave19 (proxy closed saat CONNECT
@@ -20,12 +27,12 @@ ke cloud phone SM-A5560 `100.103.107.67:5555`, tunnel lokal
 Rencana ini siap dijalankan **seketika ADB pulih**, tanpa riset
 ulang; APK di disk build lama (`7ede7ab`, 60.384.240 byte, 16.077
 case) **wajib rebuild** (§4). **B21** (batch17, audit
-`proposals/batch16/outside-pending224.md`): 25 run/90 case grup
+`proposals/batch16/outside-pending224.md`): 25 run/122 case grup
 non-pending sesudah checkpoint B9c sebelum B10 (§6). **B22**:
 regresi opsional grup fix-only batch11–19 di luar pending/B21
 (§6, sesudah B20, plafon tak berubah; batch11–14 dipetakan
 batch23, `proposals/batch23/b22-mapping.md`). Semua angka di bawah
-TERAMATI dari inventaris HEAD `06d105c`, bukan dari run perangkat.
+TERAMATI dari inventaris HEAD `0fb8b60`, bukan dari run perangkat.
 Riwayat pembaruan batch6–9 ada di git log `5fa58a9`/`a2fd7ef` dan
 `proposals/batch10/runplan-update.md`.
 
@@ -37,51 +44,61 @@ yang belum jalan (RESULTS.md), atau (c) file adapter lama yang
 berubah sesudah `c9a8b13` tanpa case baru (fix logika/varian —
 grupnya wajib run ulang utuh).
 
-- Inventaris total HEAD `06d105c` (inventaris ulang batch20):
-  **236 file test, 295 grup filter, 16.078 case, 26.453 instans
+- Inventaris total HEAD `0fb8b60` (inventaris ulang batch24,
+  `proposals/batch24/inventory-refresh.md`):
+  **237 file test, 296 grup filter, 16.112 case, 26.454 instans
   klaim** (`symbols=`; gen yang diharapkan
-  `cases=16078 symbols=26453 ledger=18265`), **18.235 klaim unik**
+  `cases=16112 symbols=26454 ledger=18265`, terverifikasi jalan),
+  **18.236 klaim unik**
   (semua ter-resolve tepat 1 baris ledger, 0 tak ter-resolve, 0
-  bare ambigu), **5.599 klaim unik belum verified** (12.636 sudah
+  bare ambigu), **5.600 klaim unik belum verified** (12.636 sudah
   verified, semuanya terklaim). Sisa benar-benar belum terklaim
-  **30 baris/576 byte**: 27 fragmen `e843419@` (216 byte),
-  `HandleBeachToysStuff` 72 byte, `RenderFrontendSkinEdit` 284
-  byte, `IdleThread` 4 byte. Tujuh `__cxx_global_array_dtor`
+  **29 baris/504 byte**: 27 fragmen `e843419@` (216 byte),
+  `RenderFrontendSkinEdit` 284 byte, `IdleThread` 4 byte.
+  `HandleBeachToysStuff` (72 byte, satu-satunya baris yang keluar
+  dari daftar sejak `06d105c`) kini terklaim `batch23/beach_toys`
+  (batch23, `0fb8b60`; BELUM TERBUKTI sampai A/B perangkat).
+  Tujuh `__cxx_global_array_dtor`
   terakhir tertutup batch16 (`cf875b9`: badan source L03/L05/L44 +
   klaim qualified `batch8/b_gdtor_pointers` 1 + `wave30` +6).
-  Tidak ada adapter rutin jujur tersisa atas 30 ini
+  Tidak ada adapter rutin jujur tersisa atas 29 ini
   (`proposals/batch19/next-queue.md` §37-baris: fragmen+IdleThread
-  hanya jalur reklasifikasi kebijakan, Beach butuh source
-  teramati, RenderFrontendSkinEdit crash `0x8` sebelum sink). APK
+  hanya jalur reklasifikasi kebijakan, RenderFrontendSkinEdit
+  crash `0x8` sebelum sink). APK
   terbangun di disk build lama `7ede7ab` (60.384.240 byte, 16.077
-  case) — wajib rebuild untuk inventaris 16.078 case (§4).
+  case) — wajib rebuild untuk inventaris 16.112 case (§4).
 - Sejak `c9a8b13` (snapshot `e5fcd87`): 1.785 case baru di 209
   grup; 152 file test baru; 12 file test lama berubah; 52 file
   `source/` berubah (fix). Batch5 menambah 45 case/5 file test
   baru/4 grup filter baru di atas snapshot itu; fix source batch5
   + host triage sesudahnya belum diinventaris ulang per grup
   fix-only (catatan pending di bawah).
-- **Pending rencana ini: 250 grup, 11.039 case** yang akan jalan
-  (11.038 + 1 case batch16 `batch8`; grup lama jalan utuh, case
+- **Pending rencana ini: 251 grup, 11.041 case** yang akan jalan
+  (11.039 inventaris `06d105c` + 1 case `libalc` batch20 +
+  1 case/grup baru `batch23` batch23 di B9c; grup lama jalan utuh, case
   lama ikut lagi — tidak berbahaya, `apply_verified.py` hanya
   menaikkan yang belum verified). Klaim belum-verified unik di
-  cakupan ini **5.375** (= 5.368 rencana lama + 7 batch16, terverifikasi
-  parse ulang: tumpang-tindih B21 = 0) — plafon verified bila
-  semua case pending lulus: **18.011/18.265 (98,61%)** (plafon,
+  cakupan ini **5.376** (= 5.375 inventaris `06d105c` + 1 klaim
+  `batch23`; case `libalc` baru tidak menambah klaim unik, split
+  `pedvehicle_water_train` di luar pending; tumpang-tindih B21 = 0)
+  — plafon verified bila
+  semua case pending lulus: **18.012/18.265 (98,61%)** (plafon,
   bukan janji; yang naik hanya `status=pass`). Plafon batch1–9
   saja: 12.636 + 1.250 = **13.886 (76,03%)**; plafon seluruh
-  inventaris: **18.235 (99,84%)**, sisa 30 baris tidak terjangkau
+  inventaris: **18.236 (99,84%)**, sisa 29 baris tidak terjangkau
   case mana pun saat ini. Di luar pending ada 224 klaim
   belum-verified unik yang hanya terjangkau grup non-pending
-  (5.599 − 5.375) — di-cover **B21: 25 run/90 case** (§6, sesudah
-  checkpoint B9c sebelum B10), sehingga cakupan rencana
-  keseluruhan 5.375 + 224 = **5.599 klaim** (seluruh klaim
+  (5.600 − 5.376) — di-cover **B21: 25 run/122 case** (§6, sesudah
+  checkpoint B9c sebelum B10; 90→122 semata split
+  `pedvehicle_water_train` 7→39 case, klaim tetap 224), sehingga
+  cakupan rencana
+  keseluruhan 5.376 + 224 = **5.600 klaim** (seluruh klaim
   belum-verified terklaim, 0 tak ter-cover) dan **plafon rencana
-  18.235/18.265 (99,84%)** = plafon inventaris. Ekspektasi jujur
+  18.236/18.265 (99,84%)** = plafon inventaris. Ekspektasi jujur
   B21: hanya 65 dari 224 klaim yang TU source-nya berubah sejak
   run terakhir (peluang berbalik); **159 klaim source + adapter
   utuh diekspektasikan deterministik gagal** (hasil sama seperti
-  run wave ≤19) — plafon 18.235 bukan janji realisasi.
+  run wave ≤19) — plafon 18.236 bukan janji realisasi.
 - **Fix-only batch15–19** (`30e4cf4`/`cf875b9`/`39de363`/`4cdb8f4`/
   `06d105c`; inventaris batch20): 61 file `source/` berubah,
   1.938 baris ledger ber-TU di file itu (peta `source/...` di
@@ -115,12 +132,17 @@ grupnya wajib run ulang utuh).
   B22 gabungan batch11–19: **23 grup, 4.896 case, 790 baris
   verified tersentuh, 0 klaim baru** (§6).
 - Sisa wave19 (belum pernah jalan): `emuimm gl2 libalc library
-  rwstuff worldaudio` — 83 case.
+  rwstuff worldaudio` — 84 case (`libalc` 11→12 batch20:
+  `alc1_opensl_close`, klaim `opensl_close_playback` dipindah dari
+  case gabungan, grup tetap 68 klaim belum-verified).
 - Fix-only (tanpa case baru): `animation_wave15 audio15 ped_wave12
   wave15png wave15jpg wave15mpg` — 2.029 case.
 - `test_batch*.cpp` batch1–9: **40 file, 696 case, 1.250 klaim**
   (696/1.250 sesudah +1 case batch16 di `test_batch8_gdtor.cpp`;
   +6 klaim batch16 lain di `test_wave30.cpp`, bukan file batch),
+  ditambah batch23: 1 file `test_batch23_beachtoys.cpp`, grup
+  `batch23(1/1)` — total `test_batch*.cpp` **41 file, 697 case,
+  1.251 klaim**. Semuanya
   sudah disisipkan ke B2–B9c (§6, urut klaim belum-verified
   menurun, 24 grup/batch; rincian AUDIT-BATCH §2/§6/§11/§12).
   Grup batch baru: `renderware batch batch2 batch2_coremath
@@ -135,7 +157,8 @@ grupnya wajib run ulang utuh).
   (batch3 9 case/53 klaim + batch4 7/24 + batch5 4/4 ikut grup
   yang sama), `gameother` 5/8 → 15/43. Posisi sisip batch6–9:
   `batch8_gate(29/29)` di B3, `batch7(5/6)` + `batch6(1/5)` di B7,
-  `batch8(2/2)` + `batch9(1/1)` di B9c (§6; `batch8` 1→2 case
+  `batch8(2/2)` + `batch9(1/1)` + `batch23(1/1)` di B9c (§6;
+  `batch8` 1→2 case
   batch16, `wave30` 7/19 → 7/25 klaim di B3). Empat case yatim
   kini masuk `kCases` sesudah fix `gen_includes.py` (`a2fd7ef`;
   klaimnya semua sudah terklaim case lain, klaim unik tak
@@ -145,10 +168,13 @@ grupnya wajib run ulang utuh).
   `wave77/w77_nv_texture` (`wave77` kini 8/8). Karena itu pending
   +40 case = 37 batch6–9 + 3 yatim grup pending, dan klaim unik
   pending +42 persis klaim batch6–9; batch16 kemudian +1 case/
-  +7 klaim unik pending (11.039 case/5.375 klaim, di atas).
-- Di luar cakupan pending: 45 grup/5.039 case (inventaris ulang
-  HEAD `06d105c` — angka sama persis; batch16 tidak menambah grup).
-  Dari 45 itu, 14 grup asal masuk B21 (90 case jalan; grup raksasa
+  +7 klaim unik pending (saat itu 11.039 case/5.375 klaim;
+  batch20/23 kemudian +2 case pending/+1 klaim = 11.041/5.376).
+- Di luar cakupan pending: 45 grup/5.071 case (inventaris ulang
+  HEAD `0fb8b60`: 5.039 di `06d105c` + 32 split
+  `pedvehicle_water_train` batch20; grup baru `batch23` masuk
+  pending, jadi jumlah grup luar tetap 45).
+  Dari 45 itu, 14 grup asal masuk B21 (122 case jalan; grup raksasa
   per nama case, §6) dan 23 grup masuk B22 regresi opsional
   fix-only batch11–19 (4.896 case, §6; 3 di antaranya juga asal
   B21, raksasa `tasks_wave9`/`tasks_wave10`/`tasks` kini di B22
@@ -195,7 +221,7 @@ cd ~/workspace/gtasa-reversed-mobile
 git log --oneline -1; git status --short
 grep -rhoE 'DT_TEST\(\s*[A-Za-z0-9_]+' device-test/native/tests/*.cpp \
   | sed -E 's/DT_TEST\(\s*//' | sort | uniq -c | sort -rn | head -30
-ls device-test/native/tests/test_batch*.cpp 2>/dev/null    # batch1-9: 40 file, 696 case
+ls device-test/native/tests/test_batch*.cpp 2>/dev/null    # batch1-9+23: 41 file, 697 case
 
 # 1. tunnel + perangkat
 adb devices                       # harus ada 127.0.0.1:15022  device
@@ -248,8 +274,8 @@ GTASA_LIB_DIR=$HOME/workspace/samptest/app/src/main/jniLibs/arm64-v8a ./build_ap
 - `build_apk.sh` menjalankan `tools/gen_includes.py` (menolak nama
   case duplikat + klaim bare-name duplikat; klaim duplikat wajib
   `mangled@0xADDR`), mencetak `libGTASA.so sha256:`, lalu
-  `cases=... symbols=... ledger=18265`. Di HEAD `06d105c` yang
-  diharapkan persis **`cases=16078 symbols=26453 ledger=18265`**
+  `cases=... symbols=... ledger=18265`. Di HEAD `0fb8b60` yang
+  diharapkan persis **`cases=16112 symbols=26454 ledger=18265`**
   (APK lama `7ede7ab`: 16077/26446, 60.384.240 byte; ukuran APK
   rebuild belum diketahui). Sejak batch19 build juga berhenti
   bila header perekam GL stale (`gl_recorder_gen.py --check-header`
@@ -326,7 +352,7 @@ sudah DONE ter-pull, catat pilihan di `run-log.tsv`.
 
 Label B21 dipertahankan agar penomoran B10–B20 tidak bergeser,
 tetapi eksekusinya sesudah checkpoint apply B9c (§8) dan sebelum
-B10: densitas 224 klaim/90 case jauh di atas medium B10–B14, dan
+B10: densitas 224 klaim/122 case jauh di atas medium B10–B14, dan
 hasilnya ter-pull sebelum grup raksasa B15–B20 yang paling
 berisiko tunnel mati. B22 (regresi fix-only batch11–19, 0 klaim
 baru) paling akhir sesudah B20 dan boleh dilewati bila waktu/
@@ -345,12 +371,12 @@ Kalibrasi dari B1+B2: catat detik nyata per grup dari
 pecah batch itu di batas grup sebelum mulai (jangan pecah grup,
 kecuali catatan hud di B20).
 
-### B1 sisa wave19 — 6 grup, 83 case
-`emuimm(9/84) gl2(11/63) libalc(11/68) library(22/55) rwstuff(4/27)
+### B1 sisa wave19 — 6 grup, 84 case
+`emuimm(9/84) gl2(11/63) libalc(12/68) library(22/55) rwstuff(4/27)
 worldaudio(26/48)`
 
-### B2–B9c grup kecil — 220 grup, 1.717 case, 3.413 klaim belum-verified
-Diurut klaim belum-verified menurun (grup batch1–9 + `wave172`
+### B2–B9c grup kecil — 221 grup, 1.718 case, 3.414 klaim belum-verified
+Diurut klaim belum-verified menurun (grup batch1–9 + `batch23` + `wave172`
 disisipkan; urutan relatif grup lama dipertahankan, grup baru
 ditaruh sesudah grup lama berklaim sama, `renderware` tetap
 di depan sesudah membengkak jadi 51/195). Posisi sisip batch5:
@@ -364,11 +390,16 @@ batch6–9: `batch8_gate(29/29)` di B3 posisi 13/24 sesudah
 `batch7(5/6)` di B7 posisi 10/24 sesudah `w22skin(2/6)`, sebelum
 `wave91(5/5)`; `batch6(1/5)` di B7 posisi 20/24 sesudah
 `ai_small(1/5)`, sebelum `wave108(4/4)`; `batch8(2/2)` +
-`batch9(1/1)` di B9c posisi 3–4/4 sesudah
-`batch3_small(1/1)` + `wave172(1/1)` yang tergeser dari B9b.
+`batch9(1/1)` di B9c posisi 3–4/5 sesudah
+`batch3_small(1/1)` + `wave172(1/1)` yang tergeser dari B9b;
+**`batch23(1/1)` (`beach_toys`, klaim `HandleBeachToysStuff`)
+di B9c posisi 5/5 paling akhir** (batch24: grup 1 klaim sekelas
+`batch9`, ditaruh sesudah grup lama berklaim sama agar urutan
+menurun + batas 24 grup tak bergeser; checkpoint apply sesudah
+B9c ikut menilai klaim beachtoys ini).
 Grup sesudah titik sisip bergeser antar-batch mengikuti batas
-24 grup (daftar kecil 220 grup = 9×24 + 4; B9b kini 24 grup,
-B9c 4 grup/5 case/5 klaim sesudah batch16; `wave30` naik
+24 grup (daftar kecil 221 grup = 9×24 + 5; B9b kini 24 grup,
+B9c 5 grup/6 case/6 klaim sesudah batch23; `wave30` naik
 7/19 → 7/25 klaim dan digeser di dalam B3 sesudah `batch8_gate`
 agar urutan klaim menurun tetap sah, tanpa pindah batch). Lima belas grup lama bergeser batch:
 `batch5_coremath` B3→B4, `wave100` B4→B5, `wave72` B5→B6,
@@ -379,8 +410,8 @@ agar urutan klaim menurun tetap sah, tanpa pindah batch). Lima belas grup lama b
 berubah isinya; `ai_small` tetap di B7 (catatan smoke §5 tetap
 sah). Angka grup lama di daftar bawah sudah termasuk 3 case
 yatim grup pending (`wave77` 8/8, `coremath8` 3/5, `skin_hanim`
-3/3). Klaim per-grup B2–B9c 3.413 adalah jumlah per grup, bukan
-unik (unik pending keseluruhan 5.375; selisihnya
+3/3). Klaim per-grup B2–B9c 3.414 adalah jumlah per grup, bukan
+unik (unik pending keseluruhan 5.376; selisihnya
 tumpang-tindih antar-grup, mis. klaim `skin_hanim` juga di
 `wave15`). Banyak grup batch ber-case >20 (`batch2_gameplatform`
 68, `batch4world` 66, `batch3` 53, `renderware` 51, `batch_small`
@@ -457,8 +488,13 @@ seimbang sesudah 12 grup pertama (`batch2_gameplatform`) = B2a
   wave132(1/1) wave135(1/1) wave142(1/1) wave143(1/1)
   wave144(1/1) wave145(1/1) wave146(1/1) wave147(1/1)
   wave148(1/1) wave149(1/1)`
-- **B9c** (4 grup, 5 case, 5 klaim): `batch3_small(1/1)
-  wave172(1/1) batch8(2/2) batch9(1/1)` — case kedua `batch8`
+- **B9c** (5 grup, 6 case, 6 klaim): `batch3_small(1/1)
+  wave172(1/1) batch8(2/2) batch9(1/1) batch23(1/1)` — case
+  `batch23/beach_toys` menilai fix `HandleBeachToysStuff`
+  (sink `FindPlayerPed(-1)` sebelum guard statik; risiko khas:
+  guard rev `rev__ZGVZ…prevBeachBallCreatedPos` wajib ter-globalize
+  unik oleh `build_apk.sh`, setup fail-closed bila tidak ada —
+  rincian `proposals/batch23/beachtoys-apply.md`); case kedua `batch8`
   adalah `b_gdtor_pointers` batch16 (klaim qualified
   `__cxx_global_array_dtor@0x232464`, pola GOT-free-patch sama
   dengan case `.42`; risiko §batch6–9 di bawah berlaku untuk
@@ -504,10 +540,10 @@ perangkat beda dari model DWARF `ab39a4ce`, case gz/alc gagal
 setup eksplisit atau fail, dan 8 case multi-klaim library
 memegang 38/40 klaim grup itu.
 
-### B21 luar-pending224 — 25 run, 90 case, +224 klaim (sesudah checkpoint B9c, sebelum B10)
+### B21 luar-pending224 — 25 run, 122 case, +224 klaim (sesudah checkpoint B9c, sebelum B10)
 
-Satu-satunya rute dari plafon pending 18.011 ke plafon inventaris
-**18.235/18.265 (99,84%)**; sisa sesudahnya hanya 30 baris tak
+Satu-satunya rute dari plafon pending 18.012 ke plafon inventaris
+**18.236/18.265 (99,84%)**; sisa sesudahnya hanya 29 baris tak
 terklaim. Audit: `proposals/batch16/outside-pending224.md`
 (14 grup asal, tanpa tumpang-tindih klaim antar-grup; grup raksasa
 di-run per nama case). Urutan TU-berubah dulu: 7 run pertama +
@@ -522,8 +558,8 @@ per-grup). Cocokkan `cases=` summary: grup utuh sesuai komentar,
 run per-case `cases=1`.
 
 ```sh
-# B21 — 25 run, 90 case, plafon +224 klaim (TU-berubah dulu)
-run_group pedvehicle_water_train          # 39 case (split batch20, dulu 7/35; klaim hitung ulang inventaris berikut)
+# B21 — 25 run, 122 case, plafon +224 klaim (TU-berubah dulu)
+run_group pedvehicle_water_train          # 39 case, 35 klaim belum-verified (split batch20 dari 7 case/39 klaim unik, 4 sudah verified; hitung ulang batch24)
 run_group rqtexdb                         # 6 case, 32 klaim (16)
 run_group ws01                            # 7 case, 19 klaim (10)
 run_group gameanim8                       # 10 case, 9 klaim (4)
@@ -563,7 +599,7 @@ yang dulu sebagian pass (mis. `collision` 63/92 klaim sudah
 verified) dilaporkan sebagai regresi eksplisit per §9. B21b
 opsional sesudah B20: `run_group tasks_wave10` (1.632 case,
 8 varian sisa × 11 klaim) hanya bila ada varian-e B21 yang
-pass/near-miss atau waktu longgar; plafon tetap 18.235.
+pass/near-miss atau waktu longgar; plafon tetap 18.236.
 
 ### B10–B14 medium (21–500 case) — 18 grup, 3.094 case
 - **B10** (637 case): `wave15(492/325) globalctor(145/145)` —
@@ -622,13 +658,13 @@ hanya jalan 1 case — B22 menjalankan grup utuhnya. Potong di
 batas grup bila tunnel/waktu terbatas (raksasa dulu yang
 dikorbankan); jangan mengorbankan B0–B21 demi B22.
 
-Total: B0 smoke/oracle + B1–B20 = **250 grup, 11.039 case**
-(+4 run B0), plafon kenaikan 5.375 klaim → 18.011; **dengan B21
-(25 run/90 case, dieksekusi sesudah B9c sebelum B10) total jalan
-11.129 case, plafon kenaikan 5.599 klaim → 18.235/18.265
+Total: B0 smoke/oracle + B1–B20 = **251 grup, 11.041 case**
+(+4 run B0), plafon kenaikan 5.376 klaim → 18.012; **dengan B21
+(25 run/122 case, dieksekusi sesudah B9c sebelum B10) total jalan
+11.163 case, plafon kenaikan 5.600 klaim → 18.236/18.265
 (99,84%)**; B22 opsional +4.896 case regresi (inti 775),
 plafon sama. Risiko run
-penuh tanpa filter (jangan lakukan): satu file hasil untuk 16.078
+penuh tanpa filter (jangan lakukan): satu file hasil untuk 16.112
 case, mati di tengah = semua hasil
 belum ter-pull hilang/tertimpa, tanpa titik simpan per grup —
 persis kegagalan wave14 (full run mati dua kali).
@@ -742,7 +778,8 @@ timeout dan detik nyata, lalu kelompokkan:
 - Commit hash tiap checkpoint + push terverifikasi, atau status
   parsial §7.4 dengan daftar grup tersisa persis.
 - BELUM TERBUKTI sampai run benar-benar jalan: estimasi
-  ≤15 menit/batch, laju detik-per-case, pass-rate klaim wave20–172 + batch1–9 (696 case/1.250 klaim),
+  ≤15 menit/batch, laju detik-per-case, pass-rate klaim wave20–172 + batch1–9 (696 case/1.250 klaim)
+  + `batch23/beach_toys` (1 case/1 klaim),
   dan apakah tunnel/pairing pulih tanpa port baru dari Farhan.
   Host suite 1.313/1.313 terbukti run penuh 2026-12-19 tidak
   mengubah verified dan tidak membuktikan pass-rate perangkat.

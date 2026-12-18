@@ -4,6 +4,8 @@
 //   g++ -std=c++17 -Wall -Wextra -O2 -Isource
 //       tests/test_download_screen.cpp
 //       source/game/HUD/DownloadScreen.cpp
+//       source/game/HUD/ConfirmationScreen.cpp
+//       -Wl,--allow-multiple-definition
 //       -o /tmp/test_download_screen
 // Stubs for already-reversed symbols (MenuScreen, SelectScreen,
 // MobileMenu::ProcessPending, MenuScreen::DrawTextDirect /
@@ -239,7 +241,6 @@ GxtChar* SaveSelectScreen::SaveSelection::GetTitle() {
 }
 
 // ConfirmationScreen / YesNoScreen / OkScreen (via LoadScreen.h).
-ConfirmationScreen::~ConfirmationScreen() {}
 void ConfirmationScreen::Render(int) {}
 float ConfirmationScreen::GetStartY() { return 0.0f; }
 YesNoScreen::~YesNoScreen() {}
