@@ -46,6 +46,13 @@ extern CBaseModelInfo* ext_modelInfoPtrs[20000]
 // original, hence uint16 here.
 extern uint16 ext_miEscalatorStep asm("MI_ESCALATORSTEP");   // 0x886290
 extern uint16 ext_miEscalatorStep8 asm("MI_ESCALATORSTEP8"); // 0x886292
+// Definisi storage pasangan ini (2 B .data tiap, symtab
+// asli): inisial 0xFFFF TERAMATI dari byte .data asli
+// (model index belum terdaftar). Sebelumnya hanya extern
+// di semua TU sehingga rev_MI_ESCALATORSTEP adapter tidak
+// ada dan referensi rev mengikat objek libGTASA.so asli.
+uint16 MI_ESCALATORSTEP asm("MI_ESCALATORSTEP") = 0xFFFF;
+uint16 MI_ESCALATORSTEP8 asm("MI_ESCALATORSTEP8") = 0xFFFF;
 
 namespace {
 

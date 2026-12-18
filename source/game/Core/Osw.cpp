@@ -20,6 +20,12 @@
 #include "Text.h"                     // CText, TheText
 #include "Timer.h"                    // CTimer
 
+// Definisi storage TU ini (Scene @ 0xC9B370, 16 B .bss
+// {RpWorld* world; RwCamera* camera}): sebelumnya hanya
+// extern di semua TU, sehingga referensi rev mengikat objek
+// libGTASA.so asli dan rev_Scene adapter tidak ada.
+GlobalScene Scene;
+
 // --- Local mirrors of types whose canonical headers cannot be
 // included here (see Osw.h). Layouts/values DWARF TERAMATI. ---
 

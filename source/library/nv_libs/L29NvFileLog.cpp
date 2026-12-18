@@ -10,7 +10,12 @@
 namespace {
 // assetsFiles: {int capacity; int count; const char** names} @0x8b6098 (TERAMATI)
 struct AssetsFiles { int capacity = 0; int count = 0; const char** names = nullptr; };
-AssetsFiles assetsFiles;
+// asm label = nama lokal asli: chunk L44 (OSWrapperInt ctor)
+// dan adapter wave26 (rev__ZL11assetsFiles) mengikat storage
+// yang sama ini; tanpa label definisi anonymous-namespace
+// terpecah compiler jadi .0/.1/.2 dan referensi L44 menjadi
+// stub .comm terpisah.
+AssetsFiles assetsFiles asm("_ZL11assetsFiles");
 AAssetManager* s_manager = nullptr; // @0x8b60b0
 bool ReadApkAsZip = false;         // static lokal NvFOpen @0x8b8280
 char baseRoot[128] = {};           // static lokal NvFOpen @0x8b8200 (128B s.d. ReadApkAsZip)

@@ -22,6 +22,15 @@ CRGBA COLMISSIONMARKER_ProjectileInfo, COLMISSIONARROW_ProjectileInfo,
 CRGBA COLMISSIONMARKER_Weapon, COLMISSIONARROW_Weapon,
     COLMISSIONTUBE_Weapon, COLMISSIONTORUS_Weapon;
 
+// Storage osw.cpp yang definisinya tidak ada di TU game mana
+// pun (TERAMATI: simbol undefined di libgtarev.a, sehingga
+// referensi chunk mengikat objek libGTASA.so asli dan
+// rev_AllValidWinJoys/rev_MarketingCamBaseRotation adapter
+// wave26 tidak ada). Ukuran symtab asli persis (0x20/0x50),
+// inisial .bss nol seperti aslinya.
+WinJoyEntryStorage AllValidWinJoys[2];       // 0xD3D644
+CMatrixStorage MarketingCamBaseRotation;     // 0xD3D6B8
+
 namespace {
 void ConstructMissionColours(CRGBA& marker, CRGBA& arrow, CRGBA& tube,
                              CRGBA& torus) {

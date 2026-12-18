@@ -192,7 +192,13 @@ extern float _ZN5CBoat13WAKE_LIFETIMEE;
 extern float fTimeMult;
 extern unsigned char mod_HandlingManager[50724];         // 0xc624
 extern unsigned char _ZN11CAutomobile15vecHunterGunPosE[12];
-extern unsigned char vecRCBaronGunPos[12];
+// vecRCBaronGunPos @ 0xCB2FDC adalah objek yang sama dengan
+// copy lokal Planes L05VecRCBaronGunPos_Planes (adapter wave26
+// memetakan alamat itu ke simbol lokal tersebut); asm label
+// mengikat deklarasi ini ke storage itu, bukan storage kedua
+// yang tak terdefinisi.
+extern unsigned char vecRCBaronGunPos[12]
+    asm("_ZN13gtasa_lib_l0526L05VecRCBaronGunPos_PlanesE");
 extern unsigned char _ZN8CVehicle18m_aSpecialColModelE[224];  // 4 x 56
 extern unsigned char
     _ZN21CVehicleAnimGroupData19m_vehicleAnimGroupsE[4440];   // 30x148

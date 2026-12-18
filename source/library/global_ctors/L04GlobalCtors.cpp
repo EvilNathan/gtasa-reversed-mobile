@@ -65,6 +65,18 @@ Storage<7168> g_subGroupStore;
 Storage<8192> g_furnitureStore;
 Storage<21312> g_interiorMan;
 Storage<31776> g_procObjMan;
+// Sisa kelas yang sama (audit storage rev tak terdefinisi):
+// direferensi chunk ini + adapter wave26 (rev_HudColour,
+// rev_g_breakMan) tetapi belum terdefinisi di TU mana pun.
+// Ukuran/alamat symtab asli: CloudColor 0xC1DE38/4,
+// HudColour 0xC20E91/64 (asli tak sejajar; storage rev
+// alignas(8) dari Storage<>), LookatOffset 0xBBB808/12,
+// StoreMatrixForMirror 0xBBB9B8/80, g_breakMan 0xC31CF0/2560.
+Storage<4> CloudColor;
+Storage<64> HudColour;
+Storage<12> LookatOffset;
+Storage<80> StoreMatrixForMirror;
+Storage<2560> g_breakMan;
 
 namespace {
 

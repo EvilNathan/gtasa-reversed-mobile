@@ -702,4 +702,27 @@ unsigned char
     _ZN30CPedGroupDefaultTaskAllocators26ms_followAnyMeansAllocatorE[8];
 unsigned char
     _ZN30CPedGroupDefaultTaskAllocators25ms_followLimitedAllocatorE[8];
+// Sisa kelas yang sama (audit storage rev tak terdefinisi):
+// direferensi chunk ini + adapter wave26, belum terdefinisi
+// di TU mana pun. Ukuran symtab asli persis, .bss nol;
+// alignas(8) agar akses CVector/float TU game sejajar
+// seperti alamat aslinya.
+alignas(8) unsigned char DOZER_COL_PIVOT[12];   // 0xCA1E28
+alignas(8) unsigned char PACKER_COL_PIVOT[12];  // 0xCA1E1C
+alignas(8) unsigned char TIGER_GUN_POS[12];     // 0xCA20D4
+alignas(8) unsigned char vecTestResistance[12]; // 0xCA20F0
+alignas(8) unsigned char vecBmxHandleBarPos[12];     // 0xCA2698
+alignas(8) unsigned char vecMtbHandleBarPos[12];     // 0xCA26A4
+alignas(8) unsigned char vecChopperHandleBarPos[12]; // 0xCA26B0
+alignas(8) unsigned char vecTweakHandleBarPos[12];   // 0xCA26BC
+alignas(8) unsigned char vecTweakHandleBarPos2[12];  // 0xCA26C8
+alignas(8) unsigned char vecTestTemp[12];            // 0xC88D8C
+alignas(8) unsigned char aStdBonePosisions[3636];    // 0xC88D98
+alignas(8) unsigned char g_realTimeShadowMan[368];   // 0xCEB040
+alignas(8) unsigned char
+    _ZN11CAutomobile15vecHunterGunPosE[12];          // 0xCB2FB4
+alignas(8) unsigned char
+    _ZN21CVehicleAnimGroupData19m_vehicleAnimGroupsE[4440]; // 0xCB33E8
+alignas(8) unsigned char
+    _ZN35CTaskComplexFollowLeaderInFormation10ms_offsetsE[132]; // 0xC9F594
 }

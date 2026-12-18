@@ -151,7 +151,11 @@ extern void* GraphicsFinishSemaphore
 extern bool KillGraphicsThread asm("KillGraphicsThread");
 } // namespace rqext
 
-extern RenderQueue* renderQueue asm("renderQueue"); // 0x89A238
+// Definisi storage TU ini (0x89A238, 8 B .bss): sebelumnya
+// hanya extern di semua TU, sehingga referensi rev mengikat
+// objek libGTASA.so asli dan rev_renderQueue adapter tidak
+// ada. rqInit mengalokasikannya.
+RenderQueue* renderQueue asm("renderQueue"); // 0x89A238
 
 namespace {
 // Command table TERAMATI from the ctor: handler, payload

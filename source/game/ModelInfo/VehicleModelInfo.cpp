@@ -147,7 +147,11 @@ const char* TextureName(RwTexture* texture) {
 }
 
 // File statics (addresses TERAMATI).
-RwTextureFindCallBack gDefaultFindCB; // 0xB8DB48
+// asm label nama polos: adapter mengacu rev_gDefaultFindCB;
+// tanpa label simbol anonymous-namespace ini
+// (_ZN12_GLOBAL__N_114gDefaultFindCBE) tidak terjangkau
+// nama itu. Asli lokal _ZL14gDefaultFindCB, 8 B .bss.
+RwTextureFindCallBack gDefaultFindCB asm("gDefaultFindCB"); // 0xB8DB48
 RwFrame* pMatFxIdentityFrame;         // 0xB8EB68
 int32 maxNumMat1, maxNumMat2, maxNumMat3, maxNumMat4, maxNumDirt;
 

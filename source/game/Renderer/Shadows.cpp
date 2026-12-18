@@ -24,18 +24,23 @@ static float MAX_DISTANCE_PED_SHADOWS_SQR; // 0xCF76E4
 static uint8 COLMISSIONMARKER[4];
 
 // ---- externals (asm-label = original mangled name) -----------------
-extern RwTexture* gpShadowCarTex asm("gpShadowCarTex");
-extern RwTexture* gpShadowPedTex asm("gpShadowPedTex");
-extern RwTexture* gpShadowHeliTex asm("gpShadowHeliTex");
-extern RwTexture* gpShadowBikeTex asm("gpShadowBikeTex");
-extern RwTexture* gpShadowBaronTex asm("gpShadowBaronTex");
-extern RwTexture* gpShadowExplosionTex asm("gpShadowExplosionTex");
-extern RwTexture* gpShadowHeadLightsTex asm("gpShadowHeadLightsTex");
-extern RwTexture* gpShadowHeadLightsTex2 asm("gpShadowHeadLightsTex2");
-extern RwTexture* gpBloodPoolTex asm("gpBloodPoolTex");
-extern RwTexture* gpHandManTex asm("gpHandManTex");
-extern RwTexture* gpCrackedGlassTex asm("gpCrackedGlassTex");
-extern RwTexture* gpPostShadowTex asm("gpPostShadowTex");
+// Definisi storage TU ini: 12 pointer tekstur bayangan
+// berurutan 0xCEB1C0..0xCEB218 (8 B .bss tiap, symtab
+// asli); sebelumnya hanya extern di semua TU sehingga
+// referensi rev mengikat objek libGTASA.so asli dan
+// rev_gpShadowHeadLightsTex adapter tidak ada.
+RwTexture* gpShadowCarTex asm("gpShadowCarTex");
+RwTexture* gpShadowPedTex asm("gpShadowPedTex");
+RwTexture* gpShadowHeliTex asm("gpShadowHeliTex");
+RwTexture* gpShadowBikeTex asm("gpShadowBikeTex");
+RwTexture* gpShadowBaronTex asm("gpShadowBaronTex");
+RwTexture* gpShadowExplosionTex asm("gpShadowExplosionTex");
+RwTexture* gpShadowHeadLightsTex asm("gpShadowHeadLightsTex");
+RwTexture* gpShadowHeadLightsTex2 asm("gpShadowHeadLightsTex2");
+RwTexture* gpBloodPoolTex asm("gpBloodPoolTex");
+RwTexture* gpHandManTex asm("gpHandManTex");
+RwTexture* gpCrackedGlassTex asm("gpCrackedGlassTex");
+RwTexture* gpPostShadowTex asm("gpPostShadowTex");
 
 extern char TheCamera[] asm("TheCamera");
 extern bool ext_ms_running asm("_ZN12CCutsceneMgr10ms_runningE");

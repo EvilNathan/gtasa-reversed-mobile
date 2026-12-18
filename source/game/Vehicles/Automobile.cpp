@@ -939,8 +939,12 @@ void CAutomobile::DebugCode() {
 }
 
 namespace {
-// pOldMatTexture @ 0xCA1E40 (TERAMATI).
-extern RwTexture* pOldMatTexture asm("pOldMatTexture");
+// pOldMatTexture @ 0xCA1E40 (TERAMATI, 8 B .bss, lokal
+// _ZL14pOldMatTexture di asli). Definisi storage TU ini:
+// sebelumnya hanya extern sehingga rev_pOldMatTexture
+// adapter tidak ada dan referensi rev mengikat stub/objek
+// asli.
+RwTexture* pOldMatTexture asm("pOldMatTexture");
 } // namespace
 
 // 0x67C5A4 / 0x67C5D4: plate material at modelInfo+0x50,

@@ -16,6 +16,49 @@
 void cTransmission_ctor(cTransmission* self)
     asm("_ZN13cTransmissionC1Ev");
 
+// Definisi storage VehicleNames (0x88D090, 210 x char[14]
+// .data, symtab asli): sebelumnya hanya extern sehingga
+// rev_VehicleNames adapter tidak ada dan GetHandlingId rev
+// membaca tabel libGTASA.so asli. Isi awal persis tabel
+// .data asli (nama model, nol-pad ke 14 byte), TERAMATI.
+extern "C" char VehicleNames[210][14] = {
+    "LANDSTAL", "BRAVURA", "BUFFALO", "LINERUN", "PEREN", "SENTINEL",
+    "DUMPER", "FIRETRUK", "TRASH", "STRETCH", "MANANA", "INFERNUS",
+    "VOODOO", "PONY", "MULE", "CHEETAH", "AMBULAN", "MOONBEAM",
+    "ESPERANT", "TAXI", "WASHING", "BOBCAT", "MRWHOOP", "BFINJECT",
+    "PREMIER", "ENFORCER", "SECURICA", "BANSHEE", "BUS", "RHINO",
+    "BARRACKS", "HOTKNIFE", "ARTICT1", "PREVION", "COACH", "CABBIE",
+    "STALLION", "RUMPO", "RCBANDIT", "ROMERO", "PACKER", "MONSTER",
+    "ADMIRAL", "TRAM", "AIRTRAIN", "ARTICT2", "TURISMO", "FLATBED",
+    "YANKEE", "GOLFCART", "SOLAIR", "TOPFUN", "GLENDALE", "OCEANIC",
+    "PATRIOT", "HERMES", "SABRE", "ZR350", "WALTON", "REGINA",
+    "COMET", "BURRITO", "CAMPER", "BAGGAGE", "DOZER", "RANCHER",
+    "FBIRANCH", "VIRGO", "GREENWOO", "HOTRING", "SANDKING", "BLISTAC",
+    "BOXVILLE", "BENSON", "MESA", "BLOODRA", "BLOODRB", "SUPERGT",
+    "ELEGANT", "JOURNEY", "PETROL", "RDTRAIN", "NEBULA", "MAJESTIC",
+    "BUCCANEE", "CEMENT", "TOWTRUCK", "FORTUNE", "CADRONA", "FBITRUCK",
+    "WILLARD", "FORKLIFT", "TRACTOR", "COMBINE", "FELTZER", "REMINGTN",
+    "SLAMVAN", "BLADE", "FREIGHT", "STREAK", "VINCENT", "BULLET",
+    "CLOVER", "SADLER", "RANGER", "HUSTLER", "INTRUDER", "PRIMO",
+    "TAMPA", "SUNRISE", "MERIT", "UTILITY", "YOSEMITE", "WINDSOR",
+    "MTRUCK_A", "MTRUCK_B", "URANUS", "JESTER", "SULTAN", "STRATUM",
+    "ELEGY", "RCTIGER", "FLASH", "TAHOMA", "SAVANNA", "BANDITO",
+    "FREIFLAT", "CSTREAK", "KART", "MOWER", "DUNE", "SWEEPER",
+    "BROADWAY", "TORNADO", "DFT30", "HUNTLEY", "STAFFORD", "NEWSVAN",
+    "TUG", "PETROTR", "EMPEROR", "FLOAT", "EUROS", "HOTDOG",
+    "CLUB", "ARTICT3", "RCCAM", "POLICE_LA", "POLICE_SF", "POLICE_VG",
+    "POLRANGER", "PICADOR", "SWATVAN", "ALPHA", "PHOENIX", "BAGBOXA",
+    "BAGBOXB", "STAIRS", "BOXBURG", "FARM_TR1", "UTIL_TR1", "ROLLER",
+    "BIKE", "MOPED", "DIRTBIKE", "FCR900", "NRG500", "HPV1000",
+    "BF400", "WAYFARER", "QUADBIKE", "BMX", "CHOPPERB", "MTB",
+    "FREEWAY", "PREDATOR", "SPEEDER", "REEFER", "RIO", "SQUALO",
+    "TROPIC", "COASTGRD", "DINGHY", "MARQUIS", "CUPBOAT", "LAUNCH",
+    "SEAPLANE", "VORTEX", "RUSTLER", "BEAGLE", "CROPDUST", "STUNT",
+    "SHAMAL", "HYDRA", "NEVADA", "AT400", "ANDROM", "DODO",
+    "SPARROW", "SEASPAR", "MAVERICK", "COASTMAV", "POLMAV", "HUNTER",
+    "LEVIATHN", "CARGOBOB", "RAINDANC", "RCBARON", "RCGOBLIN", "RCRAIDER",
+};
+
 // 0x69332C. Quirk TERAMATI: constructs all 210 transmissions
 // first, then memsets the whole manager to zero, wiping them
 // (the original cTransmission ctor is a bare ret, 4 bytes).
