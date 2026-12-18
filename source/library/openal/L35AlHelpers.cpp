@@ -1058,6 +1058,7 @@ void* RemoveUIntMapKey(gtasa::lib::openal::UIntMap* map,
 // (alias, bukan salinan).
 extern "C" void InitializeCriticalSection(gtasa::lib::openal::CRITICAL_SECTION*) __attribute__((alias("_ZN5gtasa3lib6openal25InitializeCriticalSectionEP15pthread_mutex_t")));
 extern "C" gtasa::lib::openal::ALenum InitializeEffect(gtasa::lib::openal::ALCdevice*, gtasa::lib::openal::ALeffectslot*, const gtasa::lib::openal::ALeffect*) __attribute__((alias("_ZN5gtasa3lib6openal16InitializeEffectEPNS1_9ALCdeviceEPNS1_12ALeffectslotEPKNS1_8ALeffectE")));
+extern "C" gtasa::lib::openal::ALenum InitEffectSlot(gtasa::lib::openal::ALeffectslot*) __attribute__((alias("_ZN5gtasa3lib6openal14InitEffectSlotEPNS1_12ALeffectslotE")));
 extern "C" void ReleaseALAuxiliaryEffectSlots(gtasa::lib::openal::ALCcontext*) __attribute__((alias("_ZN5gtasa3lib6openal29ReleaseALAuxiliaryEffectSlotsEPNS1_10ALCcontextE")));
 extern "C" void alDistanceModel(gtasa::lib::openal::ALenum) __attribute__((alias("_ZN5gtasa3lib6openal15alDistanceModelEi")));
 extern "C" void al_print(const char*, const char*, const char*, ...) __attribute__((alias("_ZN5gtasa3lib6openal8al_printEPKcS3_S3_z")));

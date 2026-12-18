@@ -286,11 +286,14 @@ void ReleaseALAuxiliaryEffectSlots(ALCcontext *context);
 void ReleaseALBuffers(ALCdevice *device);
 void ReleaseALEffects(ALCdevice *device);
 void ReleaseALFilters(ALCdevice *device);
-ALboolean InitializeEffect(void *effect, ALenum type);
+ALenum InitEffect(void *effect); // 0x305678 alEffect.c
+ALenum InitEffectSlot(ALeffectslot *slot); // 0x2ec070, alias nama polos di L35
+ALenum InitializeEffect(ALCdevice *device, ALeffectslot *slot, const void *effect); // 0x2ed3f8
+extern unsigned char DefaultEffect[0xe0]; // 0x8b4108 ALeffect, type @+0
 const char *GetConfigValue(const char *section, const char *key, const char *def);
 void aluInitPanning(ALCdevice *device);
 void aluMixData(ALCdevice *device, ALvoid *buffer, ALsizei samples);
-void LoadReverbPreset(ALenum type);
+void LoadReverbPreset(const char *name, void *effect); // 0x3065cc
 extern unsigned int CPUCapFlags;
 extern float ConeScale, ZScale;
 extern int DefaultResampler, EmulateEAXReverb, RTPrioLevel;

@@ -49,7 +49,20 @@ void ReleaseALAuxiliaryEffectSlots(ALCcontext *) {}
 void ReleaseALBuffers(ALCdevice *) {}
 void ReleaseALEffects(ALCdevice *) {}
 void ReleaseALFilters(ALCdevice *) {}
-ALboolean InitializeEffect(void *, ALenum) { return 1; }
+static int initEffectCalls = 0, initSlotCalls = 0, initializeCalls = 0, loadPresetCalls = 0;
+static ALenum initSlotRet = 0, initializeRet = 0;
+static void fakeStateDestroy(void *s) { free(s); }
+ALenum InitEffect(void *effect) { initEffectCalls++; *(ALenum *)effect = 0; return 0; }
+ALenum InitEffectSlot(ALeffectslot *slot) {
+    initSlotCalls++;
+    if (initSlotRet) { *(void **)((char *)slot + 0xf0) = nullptr; return initSlotRet; }
+    void *state = calloc(1, 0x20);
+    *(void **)state = (void *)fakeStateDestroy;
+    *(void **)((char *)slot + 0xf0) = state;
+    return 0;
+}
+ALenum InitializeEffect(ALCdevice *, ALeffectslot *, const void *) { initializeCalls++; return initializeRet; }
+void LoadReverbPreset(const char *, void *) { loadPresetCalls++; }
 const char *GetConfigValue(const char *, const char *, const char *def) { return def; }
 void aluInitPanning(ALCdevice *) {}
 static int mixCalls = 0;
@@ -57,7 +70,6 @@ void aluMixData(ALCdevice *, ALvoid *buffer, ALsizei samples) {
     mixCalls++;
     memset(buffer, 0, samples);
 }
-void LoadReverbPreset(ALenum) {}
 // Tabel alcFunctions L32 menunjuk alGenBuffers (milik L34). Tanpa
 // stub ini, link melawan libgtarev.a menarik L34 dan cascade-nya
 // sampai global ctor game (CMenuManager -> Fx_c::SetFxQuality
@@ -120,6 +132,23 @@ int main() {
     // channel order
     ALCdevice *dev = alcOpenDevice(nullptr);
     assert(dev && strcmp(dev->DeviceName, "Fake Device") == 0);
+    // DefaultEffect.type==0: asli melewati default slot sama sekali
+    assert(dev->DefaultSlot == nullptr && initSlotCalls == 0 && initializeCalls == 0);
+    *(ALenum *)DefaultEffect = 1;
+    ALCdevice *dev2 = alcOpenDevice(nullptr);
+    assert(dev2 && dev2->DefaultSlot ==
+           (ALeffectslot *)((char *)dev2 + sizeof(ALCdevice)));
+    assert(initSlotCalls == 1 && initializeCalls == 1);
+    assert(alcCloseDevice(dev2) == ALC_TRUE); // DecRef: Destroy state
+    initializeRet = 0xa005;
+    ALCdevice *dev3 = alcOpenDevice(nullptr);
+    assert(dev3 && dev3->DefaultSlot == nullptr); // gagal effect: device tetap buka
+    assert(alcCloseDevice(dev3) == ALC_TRUE);
+    initializeRet = 0; initSlotRet = 0xa005;
+    ALCdevice *dev4 = alcOpenDevice(nullptr);
+    assert(dev4 && dev4->DefaultSlot == nullptr && initializeCalls == 2);
+    assert(alcCloseDevice(dev4) == ALC_TRUE);
+    initSlotRet = 0; *(ALenum *)DefaultEffect = 0;
     assert(alcGetDeviceReferenceCount(dev) == 1);
     dev->FmtChans = DevFmtX51;
     for (int i = 0; i < 9; i++) dev->ChannelOffsets[i] = (ALuint)-1;

@@ -25,6 +25,7 @@ ALCsizei alcCaptureDeviceListSize = 0;
 ALCchar *alcDefaultAllDevicesSpecifier = nullptr;
 ALCchar *alcCaptureDefaultDeviceSpecifier = nullptr;
 pthread_once_t alc_config_once = PTHREAD_ONCE_INIT;
+alignas(16) unsigned char DefaultEffect[0xe0] = {}; // 0x8b4108 .bss
 }
 
 namespace {
@@ -90,8 +91,11 @@ bool MobConfigValue(int key, int *out) {
     return false;
 }
 
-ALCdevice *AllocDevice(DeviceType type, BackendFuncs *funcs) {
-    ALCdevice *dev = (ALCdevice *)calloc(1, sizeof(ALCdevice));
+ALCdevice *AllocDevice(DeviceType type, BackendFuncs *funcs, bool withDefaultSlot = false) {
+    // Playback asli al_calloc(16, 0x1833f): ALCdevice 0x16220 +
+    // ALeffectslot embedded 0x2110 + 0xf align (0x2fd064).
+    std::size_t size = sizeof(ALCdevice) + (withDefaultSlot ? 0x2110 + 0xf : 0);
+    ALCdevice *dev = (ALCdevice *)calloc(1, size);
     if (!dev) return nullptr;
     dev->ref = 1;
     dev->Connected = ALC_TRUE;
@@ -175,6 +179,13 @@ void ALCdevice_DecRef(ALCdevice *device) {
         al_print("(--)", "ALCdevice_DecRef", "%p decreasing refcount to %u\n", device, ref);
     if (ref != 0) return;
     if (LogLevel >= 3) al_print("(II)", "FreeDevice", "%p\n", device);
+    // TERAMATI 0x2f9f44: DefaultSlot -> EffectState->Destroy, lalu
+    // EffectState=NULL; slot embedded, tidak di-free terpisah.
+    if (device->DefaultSlot) {
+        void *state = *(void **)((char *)device->DefaultSlot + 0xf0);
+        ((void (*)(void *))*(void **)state)(state);
+        *(void **)((char *)device->DefaultSlot + 0xf0) = nullptr;
+    }
     if (device->BufferMap.size >= 1) {
         if (LogLevel >= 2)
             al_print("(WW)", "FreeDevice", "(%p) Deleting %d Buffer(s)\n", device,
@@ -198,7 +209,6 @@ void ALCdevice_DecRef(ALCdevice *device) {
     UIntMapDeinit(&device->FilterMap);
     free(device->DeviceName);
     free(device->Bs2b);
-    // DefaultSlot/effect slot default dibebaskan lewat EffectSlotMap konteks (shortcut)
     int ret = pthread_mutex_destroy(device->MutexPtr());
     assert(ret == 0);
     free(device);
@@ -1157,7 +1167,7 @@ ALCdevice *alcOpenDevice(const ALCchar *deviceName) {
         SetNullError(ALC_INVALID_DEVICE);
         return nullptr;
     }
-    ALCdevice *dev = AllocDevice(Playback, PlaybackBackend->funcs);
+    ALCdevice *dev = AllocDevice(Playback, PlaybackBackend->funcs, true);
     if (!dev) { SetNullError(ALC_OUT_OF_MEMORY); return nullptr; }
     InitDeviceDefaults(dev);
     // config "openal-soft": channels/sample-type/format/frequency/dll (GetConfigValue)
@@ -1251,27 +1261,26 @@ ALCdevice *alcOpenDevice(const ALCchar *deviceName) {
         return nullptr;
     }
     if (!dev->DeviceName) dev->DeviceName = strdup("OpenAL Soft");
-    // default effect slot + effect (InitializeEffect TERAMATI)
-    dev->DefaultSlot = (ALeffectslot *)calloc(1, 0x165);
-    if (!dev->DefaultSlot) {
-        if (LogLevel >= 1)
-            al_print("(EE)", "alcOpenDevice", "Failed to initialize the default effect slot\n");
-        dev->Funcs->ClosePlayback(dev);
-        SetNullError(ALC_OUT_OF_MEMORY);
-        ALCdevice_DecRef(dev);
-        return nullptr;
+    // Default slot hanya bila DefaultEffect.type != 0 (TERAMATI
+    // 0x2fd8b4 cbz -> LinkDevice). Slot embedded sesudah ALCdevice;
+    // InitEffectSlot ter-inline asli 0x2fd8d8-0x2fd938, lalu
+    // InitializeEffect(dev, slot, &DefaultEffect) 0x2fd94c return
+    // ALenum: 0 sukses; nonzero -> Destroy EffectState,
+    // DefaultSlot=NULL, log, device TETAP dibuka (0x2fd950 cbz).
+    if (*(ALenum *)DefaultEffect != 0) {
+        dev->DefaultSlot = (ALeffectslot *)(((std::uintptr_t)dev + sizeof(ALCdevice) + 0xf) & ~(std::uintptr_t)0xf);
+        if (InitEffectSlot(dev->DefaultSlot) != 0) {
+            dev->DefaultSlot = nullptr;
+            if (LogLevel != 0)
+                al_print("(EE)", "alcOpenDevice", "Failed to initialize the default effect slot\n");
+        } else if (InitializeEffect(dev, dev->DefaultSlot, DefaultEffect) != 0) {
+            void *state = *(void **)((char *)dev->DefaultSlot + 0xf0);
+            ((void (*)(void *))*(void **)state)(state);
+            dev->DefaultSlot = nullptr;
+            if (LogLevel != 0)
+                al_print("(EE)", "alcOpenDevice", "Failed to initialize the default effect\n");
+        }
     }
-    void *effect = calloc(1, 0x200c);
-    if (!effect || !InitializeEffect(effect, 0)) {
-        if (LogLevel >= 1)
-            al_print("(EE)", "alcOpenDevice", "Failed to initialize the default effect\n");
-        free(effect);
-        dev->Funcs->ClosePlayback(dev);
-        SetNullError(ALC_OUT_OF_MEMORY);
-        ALCdevice_DecRef(dev);
-        return nullptr;
-    }
-    *(void **)dev->DefaultSlot = effect; // slot->effect INFERENSI offset 0
     LinkDevice(dev);
     if (LogLevel >= 3)
         al_print("(II)", "alcOpenDevice", "Created device %p, \"%s\"\n", dev, dev->DeviceName);
@@ -1554,8 +1563,9 @@ void alc_initconfig() {
         EmulateEAXReverb = (strcasecmp(cfg, "true") == 0);
     if ((cfg = GetConfigValue("openal-soft", "rt-prio", nullptr)) != nullptr)
         RTPrioLevel = (int)strtol(cfg, nullptr, 0);
+    InitEffect(DefaultEffect); // ter-inline asli 0x2fe680, type=0
     env = getenv("ALSOFT_DEFAULT_REVERB");
-    if (env) LoadReverbPreset((ALenum)strtol(env, nullptr, 0));
+    if (env && env[0]) LoadReverbPreset(env, DefaultEffect);
     // backend selection: ALSOFT_DRIVERS / config drivers; BackendList diisi eksternal
     const char *drivers = getenv("ALSOFT_DRIVERS");
     if (!drivers) drivers = GetConfigValue("openal-soft", "drivers", nullptr);
