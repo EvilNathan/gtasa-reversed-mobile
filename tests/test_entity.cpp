@@ -81,6 +81,12 @@ static int g_hanimCalls = 0;
 static int g_clumpRenderCalls = 0;
 static int g_atomicRenderCalls = 0;
 static int g_roadsignRenderCalls = 0;
+static int g_get2dCalls = 0;
+static int32 g_get2dIdx[16] = {};
+static int g_get2dMutateCount = -1; // >=0: set on first call
+static void* g_roadsignLastAtomic = nullptr;
+static const void* g_roadsignCamPtr = nullptr;
+static float g_roadsignCamVal[3] = {};
 static int g_materialAlphaCalls = 0;
 static void* g_skin = nullptr;
 static CAnimBlendAssociation* g_firstAssoc = nullptr;
@@ -117,6 +123,10 @@ u_native CBaseModelInfo::GetAnimFileIndex() {
 void CBaseModelInfo::AddRef() { ++m_numRefs; }
 void CBaseModelInfo::RemoveRef() { --m_numRefs; }
 C2dEffect* CBaseModelInfo::Get2dEffect(int32 index) {
+    if (g_get2dCalls < 16) g_get2dIdx[g_get2dCalls] = index;
+    ++g_get2dCalls;
+    if (g_get2dMutateCount >= 0 && g_get2dCalls == 1)
+        m_num2dEffects = static_cast<uint8>(g_get2dMutateCount);
     return &static_cast<FakeModel*>(this)->effects[index];
 }
 CAtomicModelInfo* CAtomicModelInfo::AsAtomicModelInfoPtr() { return this; }
@@ -285,9 +295,17 @@ STUB(stub_shadow_pole, "_ZN8CShadows18StoreShadowForPoleEP7CEntityfffffj") {
 STUB(stub_streak, "_ZN18CMotionBlurStreaks14RegisterStreakEmhhhh7CVectorS0_") {
     ++g_streakCalls;
 }
-STUB(stub_roadsign_render,
-     "_ZN18CCustomRoadsignMgr20RenderRoadsignAtomicEP8RpAtomicRK7CVector") {
+extern "C" void stub_roadsign_render(void* atomic,
+                                     const float* cameraPos)
+    asm("_ZN18CCustomRoadsignMgr20RenderRoadsignAtomicEP8RpAtomicRK7CVector");
+extern "C" void stub_roadsign_render(void* atomic,
+                                     const float* cameraPos) {
     ++g_roadsignRenderCalls;
+    g_roadsignLastAtomic = atomic;
+    g_roadsignCamPtr = cameraPos;
+    g_roadsignCamVal[0] = cameraPos[0];
+    g_roadsignCamVal[1] = cameraPos[1];
+    g_roadsignCamVal[2] = cameraPos[2];
 }
 STUB(stub_physical_moving, "_ZN9CPhysical15AddToMovingListEv") {}
 STUB(stub_stream_remove, "_ZN10CStreaming12RemoveEntityEP5CLinkIP7CEntityE") {
@@ -589,6 +607,10 @@ static void ResetGlobals() {
     g_brainRequestCalls = g_brainReleaseCalls = 0;
     g_animUpdateCalls = g_hanimCalls = g_clumpRenderCalls = 0;
     g_roadsignRenderCalls = g_materialAlphaCalls = 0;
+    g_get2dCalls = 0;
+    g_get2dMutateCount = -1;
+    g_roadsignLastAtomic = nullptr;
+    g_roadsignCamPtr = nullptr;
     g_sphereVisible = true;
     g_riots = false;
     g_hasEmptySlot = true;
@@ -1106,6 +1128,74 @@ int main() {
         e.UpdateRpHAnim();
         CHECK(g_hanimCalls == 1);
         e.m_pRwObject = nullptr;
+    }
+
+    // RenderEffects (wave157): flag gate, count cached before
+    // the loop (orig ldrb model+0x27 once), type-7 filter, and
+    // the camera position passed by reference straight into
+    // camera storage (orig csel matrix+0x30 / camera+0x8, no
+    // copy) -- a sink mutating m_num2dEffects must not change
+    // the trip count.
+    ResetGlobals();
+    {
+        static C2dEffect fx[5];
+        for (int i = 0; i < 5; ++i) {
+            fx[i].m_type = 1;
+            At<void*>(&fx[i], 0x30) =
+                reinterpret_cast<void*>(0xA000 + i);
+        }
+        fx[0].m_type = 7;
+        fx[2].m_type = 7;
+        g_model.effects = fx;
+        g_model.m_num2dEffects = 3;
+        CEntity e;
+        e.m_nModelIndex = 100;
+        // Flag off: no Get2dEffect at all.
+        e.RenderEffects();
+        CHECK(g_get2dCalls == 0 && g_roadsignRenderCalls == 0);
+        // Flag on, camera matrix null: pos ref = camera+0x8.
+        e.m_nFlags.bHasRoadsignText = true;
+        At<float>(Camera(), 0x8) = 11.0f;
+        At<float>(Camera(), 0xC) = 22.0f;
+        At<float>(Camera(), 0x10) = 33.0f;
+        e.RenderEffects();
+        CHECK(g_get2dCalls == 3);
+        CHECK(g_get2dIdx[0] == 0 && g_get2dIdx[1] == 1 &&
+              g_get2dIdx[2] == 2);
+        CHECK(g_roadsignRenderCalls == 2);
+        CHECK(g_roadsignLastAtomic ==
+              reinterpret_cast<void*>(0xA002));
+        CHECK(g_roadsignCamPtr == Camera() + 0x8);
+        CHECK(g_roadsignCamVal[0] == 11.0f &&
+              g_roadsignCamVal[1] == 22.0f &&
+              g_roadsignCamVal[2] == 33.0f);
+        // Count shrinks inside first Get2dEffect: still 3.
+        g_get2dCalls = g_roadsignRenderCalls = 0;
+        g_model.m_num2dEffects = 3;
+        g_get2dMutateCount = 1;
+        e.RenderEffects();
+        CHECK(g_get2dCalls == 3 && g_roadsignRenderCalls == 2);
+        // Count grows inside first Get2dEffect: still 1.
+        g_get2dCalls = g_roadsignRenderCalls = 0;
+        g_model.m_num2dEffects = 1;
+        g_get2dMutateCount = 5;
+        e.RenderEffects();
+        CHECK(g_get2dCalls == 1 && g_roadsignRenderCalls == 1);
+        g_get2dMutateCount = -1;
+        // Camera matrix present: pos ref = matrix+0x30.
+        alignas(16) static char matrixStorage[0x40] = {};
+        At<void*>(Camera(), 0x18) = matrixStorage;
+        At<float>(matrixStorage, 0x30) = 44.0f;
+        At<float>(matrixStorage, 0x34) = 55.0f;
+        At<float>(matrixStorage, 0x38) = 66.0f;
+        g_get2dCalls = g_roadsignRenderCalls = 0;
+        g_model.m_num2dEffects = 1;
+        e.RenderEffects();
+        CHECK(g_roadsignRenderCalls == 1);
+        CHECK(g_roadsignCamPtr == matrixStorage + 0x30);
+        CHECK(g_roadsignCamVal[0] == 44.0f &&
+              g_roadsignCamVal[2] == 66.0f);
+        At<void*>(Camera(), 0x18) = nullptr;
     }
 
     if (g_failures == 0)

@@ -416,15 +416,19 @@ const CVector& PositionRef(const CPlaceable& placeable) {
                : placeable.m_transform.m_translate;
 }
 // Camera is a CPlaceable in the original; its matrix/transform
-// sit at the same offsets (TERAMATI).
-CVector CameraPosition() {
+// sit at the same offsets (TERAMATI). RenderEffects passes
+// this reference straight to RenderRoadsignAtomic in the
+// original (csel matrix+0x30 / camera+0x8, no copy), so the
+// ref form is kept beside the by-value form.
+const CVector& CameraPositionRef() {
     const char* camera = reinterpret_cast<const char*>(&TheCamera);
     const CMatrix* matrix =
         *reinterpret_cast<CMatrix* const*>(camera + 0x18);
     if (matrix)
-        return CVector(matrix->tx, matrix->ty, matrix->tz);
+        return *reinterpret_cast<const CVector*>(&matrix->tx);
     return *reinterpret_cast<const CVector*>(camera + 0x8);
 }
+CVector CameraPosition() { return CameraPositionRef(); }
 template <typename T>
 T CameraField(std::size_t offset) {
     return *reinterpret_cast<const T*>(
@@ -1385,11 +1389,16 @@ void CEntity::RenderEffects() {
     if (!m_nFlags.bHasRoadsignText)
         return;
     CBaseModelInfo* model = ModelOf(*this);
-    for (int32 i = 0; i < model->m_num2dEffects; ++i) {
+    // Count cached before the loop in the original (ldrb
+    // model+0x27 once, cmp/b.ne against the register); a sink
+    // mutating m_num2dEffects does not change the trip count.
+    const int32 numEffects = model->m_num2dEffects;
+    for (int32 i = 0; i < numEffects; ++i) {
         C2dEffect* effect = model->Get2dEffect(i);
         if (effect->m_type == 7)
             CCustomRoadsignMgr::RenderRoadsignAtomic(
-                FieldAt<RpAtomic*>(effect, 0x30), CameraPosition());
+                FieldAt<RpAtomic*>(effect, 0x30),
+                CameraPositionRef());
     }
 }
 
