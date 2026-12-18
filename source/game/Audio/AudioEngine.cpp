@@ -16,7 +16,7 @@ extern uint8 g_theCamera[] asm("TheCamera"); // 0xBBA8D0, +0x43 read
 extern uint8 g_isPostLoading asm("isPostLoading");       // 0xBB9548
 extern int32 g_postLoadingTimer asm("PostLoadingTimer"); // 0xBB954C
 extern char* g_pAudioEventVolumes
-    asm("_ZN13CAEAudioEntity20m_pAudioEventVolumesE"); // 0xC55B70
+    asm("_ZN14CAEAudioEntity20m_pAudioEventVolumesE"); // 0xC55B70
 extern float g_sfLogLookup[]
     asm("_ZN14CAEAudioUtility13m_sfLogLookupE"); // 0xBAADF8
 
@@ -80,12 +80,12 @@ extern "C" void CPhysical_Ctor(void*) asm("_ZN9CPhysicalC2Ev");
 // Shutdown (TERAMATI 0x49B25C..0x49B2A4, 0x49BB2C..0x49BBDC).
 extern "C" void CAESound_Dtor(void*) asm("_ZN8CAESoundD2Ev");
 extern "C" void CAETwinLoopSoundEntity_Dtor(void*)
-    asm("_ZN23CAETwinLoopSoundEntityD2Ev");
-extern void* g_vtableCAEAudioEntity[] asm("_ZTV13CAEAudioEntity");
+    asm("_ZN22CAETwinLoopSoundEntityD2Ev");
+extern void* g_vtableCAEAudioEntity[] asm("_ZTV14CAEAudioEntity");
 extern void* g_vtableCAEScriptAudioEntity[]
-    asm("_ZTV21CAEScriptAudioEntity");
+    asm("_ZTV20CAEScriptAudioEntity");
 extern void* g_vtableCAEFrontendAudioEntity[]
-    asm("_ZTV23CAEFrontendAudioEntity");
+    asm("_ZTV22CAEFrontendAudioEntity");
 extern void* g_vtableCAEGlobalWeaponAudioEntity[]
     asm("_ZTV26CAEGlobalWeaponAudioEntity");
 
