@@ -682,8 +682,115 @@ Globals g_glob;
 struct Vec3 { float x, y, z; };
 struct Vec4 { float x, y, z, w; };
 
+// r19 variant zero-globals: manager statics the never-pass
+// bodies dereference (orig live vs rev BSS). Saved, zeroed
+// before each side, restored after the entry. Missing names
+// are skipped silently (shared/renamed copies).
+struct ZeroGlob { const char* sym; size_t n; };
+const ZeroGlob kZeroGlobs[] = {
+    {"_Z8ThePaths", 0x4CA8},
+    {"_ZN8CPickups8aPickUpsE", 620 * 0x24},
+    {"_ZN14CConversations8m_aNodesE", 50 * 0x18},
+    {"_ZN14CConversations12m_aTempNodesE", 12 * 0x2C},
+    {"_ZN14CConversations15m_aConversationsE", 14 * 0x40},
+    {"_ZN9CShopping9ms_pricesE", 300 * 0x18},
+    {"_ZN9CShopping15ms_shopContentsE", 300 * 4},
+    {"_ZN9CShopping7ms_keysE", 560 * 4},
+    {"_ZN9CShopping16ms_statModifiersE", 560 * 0x10},
+    {"_ZN9CShopping12ms_bHasBoughtE", 560},
+    {"_ZN9CShopping13ms_shopLoadedE", 24},
+    {"_ZN9CShopping18ms_priceModifiersE", 20 * 0x10},
+    {"_ZN11CWeaponInfo11aWeaponInfoE", 80 * 0x70},
+    {"_ZN11CWeaponInfo20ms_aWeaponAimOffsetsE", 21 * 0x18},
+    {"_ZN8CGangWars16bGangWarsActiveE", 1},
+    {"_ZN8CGangWars5StateE", 4},
+    {"_ZN8CGangWars11ProvocationE", 4},
+    {"_ZN8CGangWars17pZoneInfoToFightOverE", 8},
+    {"_ZN8CGangWars13pZoneToFightOverE", 8},
+    {"_ZN8CGangWars5Gang1E", 4},
+    {"_ZN8CGangWars5Gang2E", 4},
+    {"_ZN17CEntryExitManager11mp_QuadTreeE", 8},
+    {"_ZN17CEntryExitManager9mp_ActiveE", 8},
+    {"_ZN17CEntryExitManager15mp_poolEntryExitsE", 8},
+    {"_ZN17CEntryExitManager20ms_numVisibleEntitiesE", 4},
+    {"_ZN17CEntryExitManager17ms_entryExitStackE", 4 * 8},
+    {"_ZN17CEntryExitManager20ms_entryExitStackPosnE", 4},
+};
+
 void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
     g_variant = variant;
+    struct SavedGlob { unsigned char* p[2]; unsigned char* saved[2];
+                       size_t n; };
+    SavedGlob savedGlobs[sizeof kZeroGlobs / sizeof kZeroGlobs[0]] = {};
+    void** svcMutex[2] = {};
+    void* savedSvcMutex[2] = {};
+    void** pEmpty[2] = {};
+    void* savedEmpty = nullptr;
+    void** modelPtrs[2] = {};
+    void* savedModel[17] = {};
+    static unsigned char svcMutexStorage[64];
+    if (variant) {
+        for (size_t i = 0; i < sizeof kZeroGlobs / sizeof kZeroGlobs[0];
+             ++i) {
+            SavedGlob& g = savedGlobs[i];
+            g.n = kZeroGlobs[i].n;
+            g.p[0] = c.orig<unsigned char*>(kZeroGlobs[i].sym);
+            g.p[1] = c.rev<unsigned char*>(kZeroGlobs[i].sym);
+            if (!g.p[0]) g.p[0] = g.p[1];
+            if (!g.p[1]) g.p[1] = g.p[0];
+            for (int side = 0; side < 2; ++side) {
+                if (!g.p[side]) continue;
+                g.saved[side] =
+                    static_cast<unsigned char*>(std::malloc(g.n));
+                std::memcpy(g.saved[side], g.p[side], g.n);
+            }
+        }
+        svcMutex[0] = c.orig<void**>("gameServiceMutex");
+        svcMutex[1] = c.rev<void**>("gameServiceMutex");
+        if (!svcMutex[0]) svcMutex[0] = svcMutex[1];
+        if (!svcMutex[1]) svcMutex[1] = svcMutex[0];
+        if (svcMutex[0]) savedSvcMutex[0] = *svcMutex[0];
+        if (svcMutex[1]) savedSvcMutex[1] = *svcMutex[1];
+        pEmpty[0] = c.orig<void**>("_ZN11CReferences10pEmptyListE");
+        pEmpty[1] = c.rev<void**>("_ZN11CReferences10pEmptyListE");
+        if (pEmpty[0]) savedEmpty = *pEmpty[0];
+        modelPtrs[0] =
+            c.orig<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE");
+        modelPtrs[1] =
+            c.rev<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE");
+        if (modelPtrs[0]) {
+            for (int i = 0; i < 16; ++i)
+                savedModel[i] = modelPtrs[0][i];
+            savedModel[16] = modelPtrs[0][400];
+        }
+    }
+    auto seedVariantGlobals = [&](int side) {
+        if (!variant) return;
+        for (auto& g : savedGlobs)
+            if (g.p[side]) std::memset(g.p[side], 0, g.n);
+        // AND_OnSignIn* lock gameServiceMutex (null until JNI
+        // init): point both copies at a zeroed pthread mutex.
+        std::memset(svcMutexStorage, 0, sizeof svcMutexStorage);
+        if (svcMutex[side]) *svcMutex[side] = svcMutexStorage;
+        unsigned char* scratch = g_scratch[side];
+        for (int i = 0; i < 32; ++i) {
+            put<void*>(scratch, 0x3000 + i * 0x10,
+                       i < 31 ? (void*)(scratch + 0x3000 +
+                                        (i + 1) * 0x10)
+                              : nullptr);
+            put<void*>(scratch, 0x3000 + i * 0x10 + 8, nullptr);
+        }
+        if (pEmpty[side]) *pEmpty[side] = scratch + 0x3000;
+        unsigned char* mi = scratch + 0x3400;
+        put<void*>(mi, 0, g_vtable);
+        put<int32_t>(mi, 0x54, 5);
+        put<uint16_t>(mi, 0x6C, 1);
+        put<int16_t>(mi, 0x72, 3);
+        if (modelPtrs[side]) {
+            for (int i = 0; i < 16; ++i) modelPtrs[side][i] = mi;
+            modelPtrs[side][400] = mi;
+        }
+    };
     void* oFn = c.origFn(e.sym);
     void* rFn = c.revFn(e.sym);
     if (!oFn || !rFn) {
@@ -747,6 +854,7 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
             }
             g_rec = Rec{};
             g_cb = CbRec{};
+            seedVariantGlobals(side);
             g_glob.install(c, side, iter);
             std::srand(1234 + iter);
             void* fn = side ? rFn : oFn;
@@ -855,6 +963,24 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
             c.expectEq<uint64_t>(cbs[0].b[i], cbs[1].b[i], e.sym);
         }
     }
+    if (variant) {
+        for (auto& g : savedGlobs) {
+            for (int side = 0; side < 2; ++side) {
+                if (g.p[side] && g.saved[side])
+                    std::memcpy(g.p[side], g.saved[side], g.n);
+                std::free(g.saved[side]);
+            }
+        }
+        if (svcMutex[0]) *svcMutex[0] = savedSvcMutex[0];
+        if (svcMutex[1] && svcMutex[1] != svcMutex[0])
+            *svcMutex[1] = savedSvcMutex[1];
+        if (pEmpty[0]) *pEmpty[0] = savedEmpty;
+        if (modelPtrs[0]) {
+            for (int i = 0; i < 16; ++i)
+                modelPtrs[0][i] = savedModel[i];
+            modelPtrs[0][400] = savedModel[16];
+        }
+    }
 }
 
 const Entry kEntries[] = {
@@ -881,7 +1007,7 @@ const Entry kEntries[] = {
     {"_ZN12CHIDJoystick18MappingHasButtonIDEi", "I", 1, 1, 5, 4}, // CHIDJoystick::MappingHasButtonID(int)
     {"_ZN12CHIDJoystickD2Ev", "", 1, 0, 5, 4}, // CHIDJoystick::~CHIDJoystick()
     {"_ZN12CHIDKeyboard17DoDefaultMappingsEv", "", 1, 0, 5, 4}, // CHIDKeyboard::DoDefaultMappings()
-    {"_ZN12CHIDKeyboard16GetMappingStringE10HIDMappingb", "Ii", 0, 2, 5, 4}, // CHIDKeyboard::GetMappingString(HIDMapping, bool)
+    {"_ZN12CHIDKeyboard16GetMappingStringE10HIDMappingb", "Ii", 1, 2, 5, 4}, // CHIDKeyboard::GetMappingString(HIDMapping, bool)
     {"_ZN12CHIDKeyboard16GetMappingStringE13OSKeyboardKey", "I", 0, 2, 5, 4}, // CHIDKeyboard::GetMappingString(OSKeyboardKey)
     {"_ZN12CHIDKeyboard10GetTagNameE13OSKeyboardKey", "I", 1, 7, 5, 4}, // CHIDKeyboard::GetTagName(OSKeyboardKey)
     {"_ZN12CHIDKeyboard20InternalGetInputTypeEv", "", 1, 1, 5, 4}, // CHIDKeyboard::InternalGetInputType()

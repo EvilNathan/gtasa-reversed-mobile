@@ -70,9 +70,19 @@ void DeviceUnlock(ALCdevice* device) { device->Funcs->Unlock(device); }
 ALenum AddEffectSlotArray(ALCcontext* context, ALsizei n, const ALuint* ids) {
     DeviceLock(context->Device);
     if (context->MaxActiveEffectSlots - context->ActiveEffectSlotCount < n) {
+        // r19: grow until n fits -- a single doubling overflows
+        // ActiveEffectSlots when n > MaxActiveEffectSlots (e.g.
+        // gen 4 with cap 2: realloc 4, writes at 2..5).
         ALsizei newcap = context->MaxActiveEffectSlots
-                             ? context->MaxActiveEffectSlots * 2
+                             ? context->MaxActiveEffectSlots
                              : 1;
+        while (newcap - context->ActiveEffectSlotCount < n) {
+            if (newcap > (1 << 28)) {
+                DeviceUnlock(context->Device);
+                return 0xa005;
+            }
+            newcap *= 2;
+        }
         if (newcap <= context->MaxActiveEffectSlots) {
             DeviceUnlock(context->Device);
             return 0xa005; // AL_OUT_OF_MEMORY

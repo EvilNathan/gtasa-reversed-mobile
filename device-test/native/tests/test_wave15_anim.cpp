@@ -234,6 +234,14 @@ bool resolveGlobals(dt::Ctx& c) {
     addGlobal("gMatrixList", 0x278);
     addGlobal("numMatrices", 4);
     addGlobal("TheCamera", 0xDB0);
+    // r19: RegisterReference (IK UpdateEntity) walks
+    // CReferences::pEmptyList; CFileMgr dir state drives the
+    // AnimManager/Cutscene file loads. Both were unseeded
+    // (orig .data vs rev BSS divergence / null walk).
+    addClassGlobal("CReferences", "pEmptyList", 8);
+    addClassGlobal("CFileMgr", "ms_dirName", 128);
+    addGlobal("pAmbient", 8);
+    addGlobal("pDirect", 8);
     addClassGlobal("CModelInfo", "ms_lastPositionSearched", 4);
     addClassGlobal("CModelInfo", "ms_modelInfoPtrs", 128);
     addClassGlobal("CTimer", "m_snTimeInMilliseconds", 4);
@@ -1019,6 +1027,16 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
         poke<float>(col, 0x10, 2.0f);  poke<float>(col, 0x14, 0.5f);
         poke<float>(col, 0x24, 2.5f);  // sphere radius
     }
+    if (auto* p = globalPtr(s, "CReferences", "pEmptyList")) {
+        unsigned char* nodes = fx.aux + 0x1400;
+        for (int i = 0; i < 16; ++i) {
+            poke<void*>(nodes, i * 0x10,
+                        i < 15 ? (void*)(nodes + (i + 1) * 0x10)
+                               : nullptr);
+            poke<void*>(nodes, i * 0x10 + 8, nullptr);
+        }
+        poke<void*>(p, 0, nodes);
+    }
     seedEngine(s, fx);
 }
 
@@ -1215,6 +1233,65 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
         poke<void*>(q, 0, fx.entity);
     if (auto* q = globalPtr(s, "CModelInfo", "ms_modelInfoPtrs"))
         poke<void*>(q, 8, aux + kAuxScratch + 0x300);
+    // ---- r19 never-pass _v seeding ----
+    // IK ped alive + rendered, IK manager secondary slot seeded
+    // (Abort* deref GetTaskAtSlot(IKManagerOf(ped)) unchecked;
+    // CanAccept gates on IsAlive/GetIsOnScreen).
+    poke<float>(fx.entity, 0x6AC, 100.0f); // health
+    fx.entity[0x58F] |= 0x20;               // bHasBeenRendered
+    {
+        unsigned char* mgr = fx.entity + 0x800; // zeroed IK mgr
+        poke<void*>(mgr, 0x00, g_vtable);
+        // intelligence e+0x600, task mgr +8, secondary[5] +0x50
+        poke<void*>(fx.entity, 0x600 + 8 + 0x50, mgr);
+    }
+    if (contains(e.sym, "9IKChain_c4ExitEv")) {
+        // Exit delete[]s m_ppBoneNodes: give it a heap array
+        // (fixture interior free crashed both sides).
+        void** arr = static_cast<void**>(std::malloc(2 * sizeof(void*)));
+        arr[0] = aux + kAuxBoneNodes;
+        arr[1] = aux + kAuxBoneNodes + 0xC0;
+        poke<void*>(fx.self, 0x20, arr);
+    }
+    if (contains(e.sym, "ParseHeap")) {
+        // Empty heap range: ParseHeap still opens heap.txt and
+        // Stop/Update timers, but emits no block chars (the
+        // seeded range walked into the end sentinel).
+        poke<void*>(fx.self, 0x08, fx.heap);
+    }
+    // Cutscene live-state entries: empty state in _v (enrich
+    // above seeded 1 object / playing, which drove Finish/
+    // Skip/Load* into world removal on a fake entity).
+    if (contains(e.sym, "FinishCutscene") ||
+        contains(e.sym, "SkipCutscene") ||
+        contains(e.sym, "BuildCutscenePlayer") ||
+        contains(e.sym, "LoadCutsceneData") ||
+        contains(e.sym, "LoadEverythingBecause") ||
+        contains(e.sym, "RemoveEverythingBecause") ||
+        contains(e.sym, "CreateCutsceneObject") ||
+        contains(e.sym, "AttachObjectToBone")) {
+        if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_numCutsceneObjs"))
+            poke<int32_t>(q, 0, 0);
+        if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_cutscenePlayStatus"))
+            poke<int32_t>(q, 0, 0);
+        if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_iNumHiddenEntities"))
+            poke<int32_t>(q, 0, 0);
+        if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_pCutsceneObjects"))
+            poke<void*>(q, 0, nullptr);
+    }
+    if (contains(e.sym, "SetupLighting")) {
+        // Fake RW lights for ActivateDirectional (null
+        // pAmbient/pDirect crashed the lighting path).
+        for (const char* nm : {"pAmbient", "pDirect"}) {
+            if (auto* q = globalPtr(s, nullptr, nm)) {
+                unsigned char* fake = aux + kAuxScratch + 0x700 +
+                                      (nm[1] == 'A' ? 0 : 0x80);
+                std::memset(fake, 0, 0x80);
+                poke<void*>(fake, 0, g_vtable);
+                poke<void*>(q, 0, fake);
+            }
+        }
+    }
 }
 
 Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
@@ -1296,7 +1373,8 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
     // SetCutsceneAnimToLoop derefs the found association
     // unchecked; seed hierarchy hash = hash("test") via
     // the side's own CKeyGen (no guessed constant).
-    if (contains(e.sym, "SetCutsceneAnimToLoop")) {
+    if (contains(e.sym, "SetCutsceneAnimToLoop") ||
+        contains(e.sym, "CreateAssociations")) {
         if (auto f = s.fnOpt<uint32_t (*)(const char*)>(
                 "_ZN7CKeyGen15GetUppercaseKeyEPKc"))
             poke<uint32_t>(fx.aux, kAuxHierarchy, f("test"));
@@ -1328,7 +1406,19 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
             unsigned char* chain = fx.aux + kAuxScratch + 0x500;
             std::memset(chain, 0, 0x78);
             seedIKChain(fx, chain);
-            xa[xi++] = chain;
+            if (enriched && contains(e.sym, "RemoveIKChain")) {
+                // Remove the chain actually in the active list
+                // (self, seeded by enrich) with a heap bone
+                // array for its Exit delete[].
+                void** arr = static_cast<void**>(
+                    std::malloc(2 * sizeof(void*)));
+                arr[0] = fx.aux + kAuxBoneNodes;
+                arr[1] = fx.aux + kAuxBoneNodes + 0xC0;
+                poke<void*>(fx.self, 0x20, arr);
+                xa[xi++] = fx.self;
+            } else {
+                xa[xi++] = chain;
+            }
             break;
         }
         case 'q': xa[xi++] = fx.aux + kAuxInterp; break;
@@ -1342,7 +1432,14 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
         case 'z': xa[xi++] = fx.fout; break;
         case 'C': xa[xi++] = (void*)&genericCb; break;
         case 'h': xa[xi++] = fx.heap; break;
-        case 'x': xa[xi++] = fx.aux + kAuxFreeBlock; break;
+        case 'x':
+            // r19 MoveHeapBlock: free block must be the heap's
+            // own b1, not the aux chain node (Remove/Free then
+            // operated outside the heap).
+            xa[xi++] = (enriched && contains(e.sym, "MoveHeapBlock"))
+                           ? (void*)(fx.heap + 0x58)
+                           : (void*)(fx.aux + kAuxFreeBlock);
+            break;
         case 'w': xa[xi++] = fx.heap; break; // block desc
         case 'o': xa[xi++] = fx.aux + kAuxDescriptor; break;
         case 'O': xa[xi++] = reinterpret_cast<void*>(0x60); break;

@@ -5,6 +5,25 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 19 (2026-12-18, filtered groups, partial)
+
+| Metric | Wave 18 | Wave 19 |
+|---|---:|---:|
+| Cases | 5,619 filtered | 6,203 filtered (16 groups) |
+| Pass / fail / crash / timeout | 2,874 / 134 / 2,606 / 5 | **3,078 / 145 / 2,973 / 7** |
+| Functions A/B-verified (ledger) | 12,476 (68.31%) | **12,636 / 18,265 (69.18%)** |
+| Structural failures | 73 | 73 |
+
+Wave 19 = never-pass variants for hud (mode-4, 260), vehicle
+(mode-2, 192), anim/audio/save/platform/core/lib, RW diag s6-s18
+seed checkpoints, proposals adapter test_wave19.cpp (424 claims;
+emuimm/gl2/libalc/library/rwstuff/worldaudio groups not yet run -
+ADB tunnel proxy closed mid-batch, results pending). Source fixes:
+CVehicle ctor TimeToGetToNextLink=1000, CanPedStepOutCar branch,
+ApplyBoatWaterResistance vecMoveResistance offset, OpenAL
+AddEffectSlotArray heap overflow. HUD still crash-heavy
+(712/2206), RW plugin 111/484, vehicle 218/803.
+
 ## Wave 18 (2026-12-18, filtered groups)
 
 | Metric | Wave 17 | Wave 18 |

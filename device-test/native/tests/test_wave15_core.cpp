@@ -131,6 +131,13 @@ alignas(16) unsigned char g_this[2][0x2000];
 alignas(16) unsigned char g_args[2][8][0x1000];
 alignas(16) unsigned char g_scratch[2][0x4000];
 alignas(16) unsigned char g_norm[2][0x4000];
+// r19 CWeaponInfo::Initialise writes aWeaponInfo[80] (0x70
+// each) + ms_aWeaponAimOffsets[21] (0x18 each); neither was
+// compared, so a pass proved nothing and padding residue
+// could false-fail. Zero both sides pre-call, snapshot+compare.
+alignas(16) unsigned char g_weaponSnap[2][80 * 0x70 + 21 * 0x18];
+unsigned char* g_weaponPtr[2] = {};
+unsigned char* g_aimPtr[2] = {};
 
 void fillPat(unsigned char* p, size_t n, unsigned seed) {
     for (size_t i = 0; i < n; ++i)
@@ -204,6 +211,7 @@ CbRec g_cb;
 // Triage r16 _v variant: bounded tuples + enriched seeding
 // (see runEntry). Set only while a _v case runs.
 bool g_variant = false;
+const char* g_curSym = ""; // r19 never-pass per-symbol seeding
 void recordCallback(const void* a, void* b) {
     if (g_cb.n < 16) {
         g_cb.a[g_cb.n] = normValue(reinterpret_cast<uint64_t>(a));
@@ -290,6 +298,11 @@ void seedArg(unsigned char* buf, char kind, unsigned char* scratch,
     switch (kind) {
     case 'E':
         seedEntity(buf, scratch);
+        // r19: RemoveVehiclePedLights gates on byte+0x67&0x20
+        // (TERAMATI Renderer.cpp); clear bit calls the unseeded
+        // CPointLights::RemoveLightsAffectingObject both sides.
+        if (g_variant && std::strstr(g_curSym, "RemoveVehiclePedLights"))
+            buf[0x67] |= 0x20;
         break;
     case 'T': // CSimpleTransform: pos + heading
         put<float>(buf, 0, 10.0f);
@@ -436,6 +449,16 @@ void seedThis(unsigned char* t, int preset, unsigned char* scratch,
             std::memset(scratch + 0x2000, 0, 0x400);
             put<void*>(scratch + 0x2000, 0, g_vtable);
             put<void*>(t, 0x20, scratch + 0x2000); // m_pRwObject
+            // r19 CDummy D1/D2: m_pMat must be null -- the
+            // seeded scratch matrix is not a CMatrixLink in
+            // gMatrixList, so CPlaceable dtor MoveToFreeList
+            // walks null links (TERAMATI Placeable.cpp); a
+            // fake RwObject likewise enters DeleteRwObject's
+            // model/streaming teardown. Null both: empty state.
+            if (std::strstr(sym, "CDummyD")) {
+                put<void*>(t, 0x18, nullptr);
+                put<void*>(t, 0x20, nullptr);
+            }
         }
         break;
     case 3: { // CMatrixLinkList sentinels + 2 free links
@@ -665,6 +688,7 @@ struct Globals {
         pools[1].sym = "_ZN6CPools15ms_pVehiclePoolE";
         pools[2].sym = "_ZN6CPools14ms_pObjectPoolE";
         pools[3].sym = "_ZN6CPools13ms_pDummyPoolE";
+        ptrNodePool.sym = "_ZN6CPools25ms_pPtrNodeSingleLinkPoolE";
         lod[0].sym = "_ZN9CRenderer17ms_pLodRenderListE";
         lod[1].sym = "_ZN9CRenderer21ms_pLodDontRenderListE";
         players.sym = "_ZN6CWorld7PlayersE";
@@ -677,6 +701,13 @@ struct Globals {
     alignas(16) unsigned char nodes[2][16 * 0x10];
     Pool poolObj[2][4];
     unsigned char poolFlags[2][64];
+    // r19 QuadTree AddItem: Prepend allocates from
+    // ms_pPtrNodeSingleLinkPool, never seeded (null pool
+    // crash both sides, TERAMATI QuadTree.cpp Prepend).
+    PtrSlot ptrNodePool{};
+    Pool ptrNodeObj[2];
+    alignas(16) unsigned char ptrNodeStorage[2][64 * 0x10];
+    unsigned char ptrNodeFlags[2][64];
 
     bool resolve(dt::Ctx& c, PtrSlot& s) {
         if (!s.sym) { c.check(false, "null PtrSlot sym"); return false; }
@@ -785,12 +816,33 @@ struct Globals {
             if (!resolve(c, lod[i])) continue;
             *lod[i].ptr[side] = g_scratch[side] + 0x3000 + i * 0x800;
         }
+        if (g_variant && std::strstr(g_curSym, "CQuadTreeNode7AddItem") &&
+            resolve(c, ptrNodePool)) {
+            std::memset(ptrNodeStorage[side], 0,
+                        sizeof ptrNodeStorage[side]);
+            std::memset(ptrNodeFlags[side], 0x80, 64);
+            ptrNodeObj[side].storage = ptrNodeStorage[side];
+            ptrNodeObj[side].flags = ptrNodeFlags[side];
+            ptrNodeObj[side].size = 64;
+            ptrNodeObj[side].freeIndex = 0;
+            ptrNodeObj[side].owns = 0;
+            ptrNodeObj[side].deal = 0;
+            std::memset(ptrNodeObj[side].pad, 0, 6);
+            *ptrNodePool.ptr[side] = &ptrNodeObj[side];
+        }
         if (resolveBlock(c, players)) {
             std::memset(players.ptr[side], 0, players.n);
             seedEntity(playerPed[side], playerScratch[side]);
             put<void*>(players.ptr[side], 0, playerPed[side]);
             players.ptr[side][0x18B] = 100; // MaxHealth
-            if (g_variant) {
+            if (g_variant &&
+                std::strstr(g_curSym, "RemoveReferencesToPlayer")) {
+                // r19: seeded ped drives CPedGroups::ms_groups
+                // SetLeader/Process on unseeded groups
+                // (TERAMATI References.cpp); null ped = the
+                // honest empty-state early return.
+                put<void*>(players.ptr[side], 0, nullptr);
+            } else if (g_variant) {
                 // Both slots seeded (FindPlayer* raw-index and
                 // slot-1 iters dereferenced a null ped).
                 put<void*>(players.ptr[side], 0x1D8,
@@ -860,6 +912,7 @@ struct Globals {
                     reinterpret_cast<uintptr_t>(carsCam.saved[1]));
         }
         for (PtrSlot& s : pools) restorePtr(s);
+        restorePtr(ptrNodePool);
         for (PtrSlot& s : lod) restorePtr(s);
         for (Block* b : {&players, &pads, &theCamera}) {
             if (b->ptr[0]) std::memcpy(b->ptr[0], b->saved[0], b->n);
@@ -874,6 +927,7 @@ struct Ret20 { uint64_t a, b; uint32_t c; };
 
 void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
     g_variant = variant;
+    g_curSym = e.sym;
     void* oFn = c.origFn(e.sym);
     void* rFn = c.revFn(e.sym);
     if (!oFn || !rFn) {
@@ -914,6 +968,11 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
                     if (std::strstr(e.sym, "FindPlayer") &&
                         argIdx == 0)
                         v = variant ? (iter % 2) : (iter - 1);
+                    // r19: GetHitSound _v probes indices 1..4
+                    // (0/1 both never passed; default lane may
+                    // diverge, TERAMATI switch 1..8 + default).
+                    if (variant && std::strstr(e.sym, "GetHitSound"))
+                        v = iter + 1;
                     if (std::strstr(e.sym, "IntToStr")) {
                         const int64_t vals[4] = {-12345, 0, 42,
                                                  1000000};
@@ -949,6 +1008,26 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
             g_rec = Rec{};
             g_cb = CbRec{};
             g_glob.install(c, side, iter);
+            const bool weaponInit =
+                std::strstr(e.sym, "CWeaponInfo10Initialise") != nullptr;
+            if (weaponInit) {
+                if (!g_weaponPtr[0]) {
+                    g_weaponPtr[0] = c.orig<unsigned char*>("aWeaponInfo");
+                    g_weaponPtr[1] = c.rev<unsigned char*>("aWeaponInfo");
+                    g_aimPtr[0] = c.orig<unsigned char*>(
+                        "_ZN11CWeaponInfo20ms_aWeaponAimOffsetsE");
+                    g_aimPtr[1] = c.rev<unsigned char*>(
+                        "_ZN11CWeaponInfo20ms_aWeaponAimOffsetsE");
+                    if (!g_weaponPtr[0]) g_weaponPtr[0] = g_weaponPtr[1];
+                    if (!g_weaponPtr[1]) g_weaponPtr[1] = g_weaponPtr[0];
+                    if (!g_aimPtr[0]) g_aimPtr[0] = g_aimPtr[1];
+                    if (!g_aimPtr[1]) g_aimPtr[1] = g_aimPtr[0];
+                }
+                if (g_weaponPtr[side])
+                    std::memset(g_weaponPtr[side], 0, 80 * 0x70);
+                if (g_aimPtr[side])
+                    std::memset(g_aimPtr[side], 0, 21 * 0x18);
+            }
             std::srand(1234 + iter);
             void* fn = side ? rFn : oFn;
             // One prototype per return kind; integer args in
@@ -1000,6 +1079,16 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
                     fargs[6], fargs[7]);
             }
             g_glob.restore();
+            if (weaponInit) {
+                std::memset(g_weaponSnap[side], 0,
+                            sizeof g_weaponSnap[side]);
+                if (g_weaponPtr[side])
+                    std::memcpy(g_weaponSnap[side], g_weaponPtr[side],
+                                80 * 0x70);
+                if (g_aimPtr[side])
+                    std::memcpy(g_weaponSnap[side] + 80 * 0x70,
+                                g_aimPtr[side], 21 * 0x18);
+            }
             recs[side] = g_rec;
             cbs[side] = g_cb;
         }
@@ -1059,6 +1148,9 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
                 c.check(same, e.sym);
             }
         }
+        if (std::strstr(e.sym, "CWeaponInfo10Initialise"))
+            c.expectMem(g_weaponSnap[0], g_weaponSnap[1],
+                        sizeof g_weaponSnap[0], e.sym);
         expectNorm(c, g_this[0], g_this[1], 0x1000, e.sym);
         int argIdx = 0;
         for (const char* p = e.pat; *p; ++p, ++argIdx) {
@@ -1098,7 +1190,7 @@ const Entry kEntries[] = {
     {"_Z15FindPlayerTraini", "I", 0, 2, 0}, // FindPlayerTrain(int)
     {"_Z17FindPlayerVehicleib", "Ii", 0, 2, 0}, // FindPlayerVehicle(int, bool)
     {"_Z16FindPlayerWantedi", "I", 0, 2, 0}, // FindPlayerWanted(int)
-    {"_Z27FindSplinePathPositionFloatPfS_fRj", "YoFu", 0, 0, 0}, // FindSplinePathPositionFloat(float*, float*, float, unsigned int&)
+    {"_Z27FindSplinePathPositionFloatPfS_fRj", "oYFu", 0, 0, 0}, // FindSplinePathPositionFloat(float*, float*, float, unsigned int&)
     {"_Z18GetAccidentManagerv", "", 0, 2, 0}, // GetAccidentManager()
     {"_Z11GetBufferIDP7CEntity", "E", 0, 12, 0}, // GetBufferID(CEntity*)
     {"_Z19GetCurrentCameraPadv", "", 0, 2, 0}, // GetCurrentCameraPad()

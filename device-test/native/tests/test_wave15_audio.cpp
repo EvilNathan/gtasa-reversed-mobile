@@ -185,6 +185,11 @@ struct Rec {
 Rec g_rec;
 // Triage r16 _v variant: bounded tuples + fake-manager globals.
 bool g_variant = false;
+const char* g_curSym = "";
+void* (*g_mutexCreate)(const char*) = nullptr;
+bool symHas(const char* sub) {
+    return std::strstr(g_curSym, sub) != nullptr;
+}
 template <int N> int64_t fakeSlot(void*) {
     if (g_rec.n < 16) g_rec.slot[g_rec.n] = N;
     ++g_rec.n;
@@ -345,6 +350,21 @@ void seedArena() {
         put<void*>(a, 0x1A08, a + 0x1000);
         for (int i = 0; i < 8; ++i)
             put<void*>(a, 0x7100 + i * 0x40, g_vtable);
+        // r19: stream ID, reference-node pool, fake ped model
+        // info (RegisterReference walks CReferences::pEmptyList
+        // whose rev copy is null; GetSex/VoiceFromModel index
+        // ms_modelInfoPtrs whose rev copy is null).
+        put<int32_t>(a, 0x9000 + 0x28, 7); // stream m_ID
+        for (int i = 0; i < 32; ++i) {
+            put<void*>(a, 0xA800 + i * 0x10,
+                       i < 31 ? (void*)(a + 0xA800 + (i + 1) * 0x10)
+                              : nullptr);
+            put<void*>(a, 0xA800 + i * 0x10 + 8, nullptr);
+        }
+        put<void*>(a, 0xB000, g_vtable);       // model info
+        put<int32_t>(a, 0xB000 + 0x54, 5);     // pedType female
+        put<uint16_t>(a, 0xB000 + 0x6C, 1);    // audioPedType
+        put<int16_t>(a, 0xB000 + 0x72, 3);     // voiceID
         // Entity vehicle fields: driver/intelligence already
         // seeded; handling + vehicle type lanes.
         put<int32_t>(a, 0x1000 + 0x734, 0); // baseVehicleType
@@ -398,6 +418,9 @@ void seedThis(unsigned char* obj, const Entry& e) {
     case 3: // CAEAudioHardware
         put<uint16_t>(obj, 0x48, 30);  // m_nAvailableChannels
         put<uint16_t>(obj, 0x4A, 4);   // m_nNumAudioChannels
+        if (g_variant)
+            for (int i = 0; i < 4; ++i)
+                put<uint16_t>(obj, 0x4C + i * 2, 2); // allocation
         seedFakeBank(a + 0x4000);
         put<void*>(obj, 0xB78, a + 0x4000);   // m_pBankLoader
         put<void*>(obj, 0xB98, a + 0x10000);  // m_pStreamingChannel
@@ -413,7 +436,13 @@ void seedThis(unsigned char* obj, const Entry& e) {
         seedFakeBank(obj);
         break;
     case 7: // decoder: m_pStream +0x08 -> fake data stream
-        put<void*>(obj, 0x08, a + 0x9000);
+        // r19: base ~CAEStreamingDecoder delete()s m_pStream;
+        // the arena interior pointer crashed both dtors.
+        if (g_variant && (symHas("DecoderD1Ev") ||
+                          symHas("DecoderD2Ev")))
+            put<void*>(obj, 0x08, nullptr);
+        else
+            put<void*>(obj, 0x08, a + 0x9000);
         break;
     case 8: // CAESound field seeds (mirror arena sound)
         std::memcpy(obj, a + 0x2000, 0x80);
@@ -424,7 +453,14 @@ void seedThis(unsigned char* obj, const Entry& e) {
         break;
     case 10: // CAEStreamThread: m_pStreamingChannel +0x20
         put<void*>(obj, 0x20, a + 0x10000);
-        if (g_variant) obj[0x35] = 1; // m_bInvalidTrack gate
+        if (g_variant) {
+            obj[0x35] = 1; // m_bInvalidTrack gate
+            // Pause/Resume obtain/release m_pauseMutex (+0x18);
+            // a null handle crashed both. Fresh real mutex per
+            // object/tuple (Pause leaves it locked).
+            if (g_mutexCreate)
+                put<void*>(obj, 0x18, g_mutexCreate("dtpause"));
+        }
         break;
     case 12: // audio channels: original frequency seed
         put<uint32_t>(obj, 0x10, 44100);
@@ -568,6 +604,13 @@ Args buildArgs(const Entry& e, unsigned char* obj, int tuple) {
     unsigned char* ar = g_arena;
     Args r{};
     r.self = obj;
+    if (g_variant && symHas("GetBaseVolumeForBicycleTyre")) {
+        // Interior ratios (endpoint 1.0 sat on the last table
+        // segment edge); orig/rev values print on mismatch.
+        static const float kRatio[3] = {0.05f, 0.15f, 0.35f};
+        r.f[0] = kRatio[tuple % 3];
+        return r;
+    }
     for (int i = 0; i < 8; ++i) { r.a[i] = 0; r.f[i] = 0.f; }
     int ni = (e.flags & 1) ? -1 : 0; // static: first int arg -> self
     int nf = 0, pos = 0;
@@ -631,6 +674,8 @@ void seedVariantGlobals() {
     if (auto* hw = static_cast<unsigned char*>(g_globAddr[0])) { // AEAudioHardware
         put<uint16_t>(hw, 0x48, 30);
         put<uint16_t>(hw, 0x4A, 4);
+        for (int i = 0; i < 4; ++i)
+            put<uint16_t>(hw, 0x4C + i * 2, 2);
         seedFakeBank(a + 0x4000);
         put<void*>(a + 0x4000, 0, g_vtable);
         put<void*>(hw, 0xB78, a + 0x4000);
@@ -656,6 +701,53 @@ void seedVariantGlobals() {
 
 void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
     g_variant = variant;
+    g_curSym = e.sym;
+    g_mutexCreate = c.orig<void* (*)(const char*)>("OS_MutexCreate");
+    // r19 variant global seeding: reference pool, model-info
+    // table, bank-loader handles (orig live vs rev null).
+    void** pEmptyO = c.orig<void**>("_ZN11CReferences10pEmptyListE");
+    void** pEmptyR = c.rev<void**>("_ZN11CReferences10pEmptyListE");
+    void* savedEmpty = pEmptyO ? *pEmptyO : nullptr;
+    void** modelPtrsO =
+        c.orig<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE");
+    void** modelPtrsR =
+        c.rev<void**>("_ZN10CModelInfo16ms_modelInfoPtrsE");
+    void* savedModel[17] = {};
+    if (variant && modelPtrsO) {
+        for (int i = 0; i < 16; ++i) savedModel[i] = modelPtrsO[i];
+        savedModel[16] = modelPtrsO[400];
+    }
+    const char* kLoaderGlobals[] = {"loaderThread", "loaderSemaphore",
+                                    "loaderMutex", "soundInfoFile",
+                                    "killLoaderThread"};
+    void** loaderO[5] = {};
+    void** loaderR[5] = {};
+    void* savedLoader[5] = {};
+    if (variant) {
+        for (int i = 0; i < 5; ++i) {
+            loaderO[i] = c.orig<void**>(kLoaderGlobals[i]);
+            loaderR[i] = c.rev<void**>(kLoaderGlobals[i]);
+            if (loaderO[i]) savedLoader[i] = *loaderO[i];
+        }
+    }
+    auto seedVariantPtrGlobals = [&]() {
+        if (!variant) return;
+        if (pEmptyO) *pEmptyO = g_arena + 0xA800;
+        if (pEmptyR && pEmptyR != pEmptyO) *pEmptyR = g_arena + 0xA800;
+        for (int i = 0; i < 16; ++i) {
+            if (modelPtrsO) modelPtrsO[i] = g_arena + 0xB000;
+            if (modelPtrsR && modelPtrsR != modelPtrsO)
+                modelPtrsR[i] = g_arena + 0xB000;
+        }
+        if (modelPtrsO) modelPtrsO[400] = g_arena + 0xB000;
+        if (modelPtrsR && modelPtrsR != modelPtrsO)
+            modelPtrsR[400] = g_arena + 0xB000;
+        for (int i = 0; i < 5; ++i) {
+            if (loaderO[i]) *loaderO[i] = nullptr;
+            if (loaderR[i] && loaderR[i] != loaderO[i])
+                *loaderR[i] = nullptr;
+        }
+    };
     FnV oV, rV;
     if (!c.pair(e.sym, oV, rV)) return;
     for (int i = 0; i < 7; ++i) {
@@ -724,6 +816,7 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
         };
         g_rec = Rec{};
         seedTimer();
+        seedVariantPtrGlobals();
         std::srand(0xC0FFEEu + tuple);
         invoke(oV, ra, retI, retF, retVec);
         Rec recAfter = g_rec;
@@ -749,6 +842,7 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
         }
         g_rec = Rec{};
         seedTimer();
+        seedVariantPtrGlobals();
         std::srand(0xC0FFEEu + tuple);
         invoke(rV, rb, retI2, retF2, retVec2);
 
@@ -802,6 +896,15 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
             c.expectMem(g_globNorm[0], g_globNorm[1], kGlobals[i].size,
                         label);
         }
+    }
+    if (variant) {
+        if (pEmptyO) *pEmptyO = savedEmpty;
+        if (modelPtrsO) {
+            for (int i = 0; i < 16; ++i) modelPtrsO[i] = savedModel[i];
+            modelPtrsO[400] = savedModel[16];
+        }
+        for (int i = 0; i < 5; ++i)
+            if (loaderO[i]) *loaderO[i] = savedLoader[i];
     }
     if (timerMs) *timerMs = savedMs;
     if (timerStep) *timerStep = savedStep;

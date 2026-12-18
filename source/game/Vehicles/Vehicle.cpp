@@ -293,9 +293,10 @@ CVehicle::CVehicle(uint8 createdBy) {
     AutoPilot.pTargetEntity = nullptr;
     AutoPilot.pObstructingEntity = nullptr;
     // 0x4CC: TimeToLeaveLink/TimeToGetToNextLink packed store
-    // 0x3E800000000 = both 0 (TERAMATI).
+    // 0x3E800000000: low dword 0, high dword 0x3E8 = 1000
+    // (r18 ctor self diff @1232 orig=0xe8 rev=0x00).
     AutoPilot.TimeToLeaveLink = 0;
-    AutoPilot.TimeToGetToNextLink = 0;
+    AutoPilot.TimeToGetToNextLink = 1000;
     // 0x4E5: InvertDir* / lanes byte pack 0x0101 at +0x25..
     At<uint16>(&AutoPilot, 0x25) = 0x0101;
     AutoPilot.TempAction = 0;                    // 0x4EB
@@ -2091,7 +2092,9 @@ bool CVehicle::CanPedStepOutCar(bool bIgnoreSpeedUpright) const {
     if (m_baseVehicleType == 5) // boat
         return true;
     if (bIgnoreSpeedUpright)
-        return turnSq > 0.0004f;
+        // r18: base turnSq 0.01 orig=0 rev=1, _v turnSq
+        // <=0.0001 orig=1 rev=0 -- comparison was inverted.
+        return turnSq <= 0.0004f;
     return horSq <= 0.0001f &&
            std::fabs(m_vecMoveSpeed.z) <= 0.05f &&
            turnSq <= 0.0004f;
@@ -3864,7 +3867,10 @@ void CVehicle::ApplyBoatWaterResistance(
     mult *= dot * dot + 0.05f;
     mult = 1.0f / std::fabs(mult + 1.0f);
     float ts = CTimer::ms_fTimeStep * 0.5f;
-    CVector res = At<CVector>(boat, 0x0);
+    // vecMoveResistance at boat+0x24 (tBoatHandlingData
+    // layout); +0 read nVehicleID/thrust lanes and zeroed
+    // speed x (r18 self diff @104 orig nonzero rev=0x00).
+    CVector res = At<CVector>(boat, 0x24);
     CVector speedMult(std::pow(res.x * mult, ts),
                       std::pow(res.y * mult, ts),
                       std::pow(res.z * mult, ts));

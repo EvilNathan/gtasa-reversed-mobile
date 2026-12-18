@@ -231,6 +231,32 @@ const GlobDef kGlobs[] = {
     {"_ZN19CGenericGameStorage11ms_FileSizeE", 4, 0, true},
     {"_ZN19CGenericGameStorage10ms_bFailedE", 1, 0, true},
     {"_ZN19CGenericGameStorage11ms_bLoadingE", 1, 0, true},
+    // r19 variant-only (seed >= 100): live-state globals the
+    // Save/Load/script bodies dereference (orig populated vs
+    // rev null). Seeded/snapshotted only in _v cases so base
+    // cases never wipe live pools/ThePaths.
+    {"_ZN6CPools25ms_pPtrNodeSingleLinkPoolE", 8, 100, true},
+    {"_ZN6CPools25ms_pPtrNodeDoubleLinkPoolE", 8, 101, true},
+    {"_ZN6CPools20ms_pEntryInfoNodePoolE", 8, 102, true},
+    {"_ZN6CPools11ms_pPedPoolE", 8, 103, true},
+    {"_ZN6CPools15ms_pVehiclePoolE", 8, 104, true},
+    {"_ZN6CPools16ms_pBuildingPoolE", 8, 105, true},
+    {"_ZN6CPools12ms_pObjectPoolE", 8, 106, true},
+    {"_ZN6CPools11ms_pDummyPoolE", 8, 107, true},
+    {"_ZN6CPools14ms_pColModelPoolE", 8, 108, true},
+    {"_ZN6CPools10ms_pTaskPoolE", 8, 109, true},
+    {"_ZN6CPools11ms_pEventPoolE", 8, 110, true},
+    {"_ZN6CPools16ms_pPointRoutePoolE", 8, 111, true},
+    {"_ZN6CPools17ms_pPatrolRoutePoolE", 8, 112, true},
+    {"_ZN6CPools15ms_pNodeRoutePoolE", 8, 113, true},
+    {"_ZN6CPools19ms_pTaskAllocatorPoolE", 8, 114, true},
+    {"_ZN6CPools21ms_pPedIntelligencePoolE", 8, 115, true},
+    {"_ZN17CEntryExitManager15mp_poolEntryExitsE", 8, 116, true},
+    {"_ZN9CIplStore8ms_pPoolE", 8, 117, true},
+    {"_Z8ThePaths", 0x4CA8, 118, true},
+    {"_Z12ScriptParams", 0x200, 118, true},
+    {"_ZN11CReferences10pEmptyListE", 8, 119, true},
+    {"_ZN10CModelInfo16ms_modelInfoPtrsE", 8, 120, true},
 };
 
 struct Guards {
@@ -253,9 +279,22 @@ struct Guards {
             globBytes += (kGlobs[i].size + 7) & ~7;
             if (g.po) std::memcpy(globSavedO + g.off, g.po, kGlobs[i].size);
             if (g.pr) std::memcpy(globSavedR + g.off, g.pr, kGlobs[i].size);
+            if (kGlobs[i].seed == 120 && g.po) {
+                void** arr = reinterpret_cast<void**>(g.po);
+                for (int j = 0; j < 16; ++j) savedModelPtrs[j] = arr[j];
+                savedModelPtrs[16] = arr[400];
+            }
         }
     }
+    void* savedModelPtrs[17] = {};
     void restoreGlobals() {
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+            if (kGlobs[i].seed == 120 && globs[i].po) {
+                void** arr = reinterpret_cast<void**>(globs[i].po);
+                for (int j = 0; j < 16; ++j) arr[j] = savedModelPtrs[j];
+                arr[400] = savedModelPtrs[16];
+            }
+        }
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             if (!kGlobs[i].snap) continue;
             if (globs[i].po)
@@ -268,9 +307,53 @@ struct Guards {
     }
     void seedGlobals(bool origSide) {
         Side& s = origSide ? o : r;
+        if (g_variant) {
+            // Empty pools in aux: objects +0x8000, flags
+            // +0x8800 (0x80=free), shared zero storage +0x9000,
+            // reference nodes +0x8A00, fake model info +0x8C00.
+            for (int i = 0; i < 18; ++i) {
+                unsigned char* pool = s.auxBuf + 0x8000 + i * 0x20;
+                std::memset(pool, 0, 0x20);
+                put<void*>(pool, 0x00, s.auxBuf + 0x9000);
+                put<void*>(pool, 0x08, s.auxBuf + 0x8800 + i * 0x10);
+                put<int32_t>(pool, 0x10, 2); // m_nSize
+                put<int32_t>(pool, 0x14, 0); // m_nFreeIndex
+                std::memset(s.auxBuf + 0x8800 + i * 0x10, 0x80, 0x10);
+            }
+            for (int i = 0; i < 32; ++i) {
+                put<void*>(s.auxBuf, 0x8A00 + i * 0x10,
+                           i < 31 ? (void*)(s.auxBuf + 0x8A00 +
+                                            (i + 1) * 0x10)
+                                  : nullptr);
+                put<void*>(s.auxBuf, 0x8A00 + i * 0x10 + 8, nullptr);
+            }
+            unsigned char* mi = s.auxBuf + 0x8C00;
+            put<void*>(mi, 0, static_cast<void*>(g_genericVtable));
+            put<int32_t>(mi, 0x54, 5);
+            put<uint16_t>(mi, 0x6C, 1);
+            put<int16_t>(mi, 0x72, 3);
+        }
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             unsigned char* p = origSide ? globs[i].po : globs[i].pr;
             if (!p) continue;
+            if (kGlobs[i].seed >= 100) {
+                if (!g_variant) continue;
+                if (kGlobs[i].seed <= 117) {
+                    put<void*>(p, 0,
+                               s.auxBuf + 0x8000 +
+                                   (kGlobs[i].seed - 100) * 0x20);
+                } else if (kGlobs[i].seed == 118) {
+                    std::memset(p, 0, kGlobs[i].size);
+                } else if (kGlobs[i].seed == 119) {
+                    put<void*>(p, 0, s.auxBuf + 0x8A00);
+                } else if (kGlobs[i].seed == 120) {
+                    void** arr = reinterpret_cast<void**>(p);
+                    for (int j = 0; j < 16; ++j)
+                        arr[j] = s.auxBuf + 0x8C00;
+                    arr[400] = s.auxBuf + 0x8C00;
+                }
+                continue;
+            }
             std::memset(p, 0, kGlobs[i].size);
             switch (kGlobs[i].seed) {
             case 1:
@@ -295,8 +378,9 @@ struct Guards {
         std::memset(s.globSnap, 0, sizeof s.globSnap);
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             if (!kGlobs[i].snap) continue;
+            if (kGlobs[i].seed >= 100 && !g_variant) continue;
             unsigned char* p = origSide ? globs[i].po : globs[i].pr;
-            if (p)
+            if (p && kGlobs[i].seed != 120)
                 std::memcpy(s.globSnap + globs[i].off, p, kGlobs[i].size);
         }
     }

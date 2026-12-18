@@ -72,6 +72,29 @@
 // here: the world snapshot read 0x100 bytes from a
 // 0xA8-byte RpWorld allocation (heap overread); now 0xA8.
 //
+// Triage r18 (HEAD ce52838, wave15 39/380 incl. diag):
+// rw15diag_* s0-s3 pass in all eight families and s4
+// crashes in all eight (TERAMATI, r18-wave15.jsonl).
+// Attach, pluginOpen, moduleOpens and seedFixture on the
+// ORIGINAL side are therefore clean; the fault is inside
+// seedFixture on the REVERSED side, or in shared state
+// the original seed left behind (heap/stubs/undefined-
+// in-rev globals) that only the rev seed then touches.
+// checks=1/failures=0 on s0-s3 also proves every _ZL
+// open resolved on both sides and the attach return
+// matched, so this is not a missing-open/ext-offset -1
+// setup gap (INFERENSI from the recorded checks). Which
+// seed step faults is BELUM TERBUKTI: the jsonl carries
+// no logcat, so the wave15crumb line naming the step
+// was not captured. This revision encodes the step in
+// the case name instead: s6 seeds rev only (no orig
+// seed first; pass = orig seed corrupts shared state,
+// crash = rev seed body), s7-s18 seed rev only and stop
+// after frame/material/texture/dict/geometry/atomic/
+// clump/camera/light/world/enrich-common/enrich-family.
+// First crashing sub-stage per family names the object;
+// s6 pass + s4 crash names the orig-seed side effect.
+//
 // Why this slice: at HEAD 509dabf (verified 9,510/18,265) the
 // RenderWare subsystem has 2,341 ledger symbols, 628 verified and
 // exactly those 628 named in existing DT_TEST lists (working tree,
@@ -626,8 +649,13 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
 // Recreate the real objects + reseed aux for one entry/side.
 // Objects are leaked (forked child); destroy entries therefore
 // never invalidate a later entry's fixture.
+// stopAfter (diag only, -1 = full seed): return right
+// after checkpoint 0 frame / 1 material / 2 texture /
+// 3 dict / 4 geometry / 5 atomic / 6 clump / 7 camera /
+// 8 light / 9 world / 10 enrich-common / 11 enrich-family.
 void seedFixture(const Side& s, Fixture& fx, Fam fam,
-                 const char* sym, bool bare = false) {
+                 const char* sym, bool bare = false,
+                 int stopAfter = -1) {
     std::memset(fx.raster, 0, sizeof fx.raster);
     poke<int32_t>(fx.raster, 0x18, 4);  // width
     poke<int32_t>(fx.raster, 0x1C, 4);  // height
@@ -668,20 +696,24 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
     if (fx.frame && fx.child)
         s.fn<void* (*)(void*, void*)>(
             "_Z15RwFrameAddChildP7RwFrameS0_")(fx.frame, fx.child);
+    if (stopAfter == 0) return;
     crumb(s, "seed-material");
     fx.mat = s.fn<void* (*)()>("_Z16RpMaterialCreatev")();
+    if (stopAfter == 1) return;
     crumb(s, "seed-texture");
     fx.tex = s.fn<void* (*)(void*)>("_Z15RwTextureCreateP8RwRaster")(
         fx.raster);
     if (fx.tex)
         s.fn<void* (*)(void*, const char*)>(
             "_Z16RwTextureSetNameP9RwTexturePKc")(fx.tex, "test");
+    if (stopAfter == 2) return;
     crumb(s, "seed-dict");
     fx.dict = s.fn<void* (*)()>("_Z21RwTexDictionaryCreatev")();
     if (fx.dict && fx.tex)
         s.fn<void* (*)(void*, void*)>(
             "_Z25RwTexDictionaryAddTextureP15RwTexDictionaryP9RwTexture")(
             fx.dict, fx.tex);
+    if (stopAfter == 3) return;
     crumb(s, "seed-geometry");
     fx.geom = s.fn<void* (*)(int32_t, int32_t, uint32_t)>(
         "_Z16RpGeometryCreateiij")(4, 2, 0x10);
@@ -717,6 +749,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
         s.fn<void* (*)(void*)>("_Z16RpGeometryUnlockP10RpGeometry")(
             fx.geom);
     }
+    if (stopAfter == 4) return;
     crumb(s, "seed-atomic");
     fx.atomic = s.fn<void* (*)()>("_Z14RpAtomicCreatev")();
     if (fx.atomic && fx.child)
@@ -727,6 +760,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
         s.fn<void* (*)(void*, void*, uint32_t)>(
             "_Z19RpAtomicSetGeometryP8RpAtomicP10RpGeometryj")(
             fx.atomic, fx.geom, 0);
+    if (stopAfter == 5) return;
     crumb(s, "seed-clump");
     fx.clump = s.fn<void* (*)()>("_Z13RpClumpCreatev")();
     if (fx.clump) {
@@ -736,13 +770,17 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
                 "_Z16RpClumpAddAtomicP7RpClumpP8RpAtomic")(fx.clump,
                                                           fx.atomic);
     }
+    if (stopAfter == 6) return;
     crumb(s, "seed-camera");
     fx.cam = s.fn<void* (*)()>("_Z14RwCameraCreatev")();
+    if (stopAfter == 7) return;
     crumb(s, "seed-light");
     fx.light = s.fn<void* (*)(int32_t)>("_Z13RpLightCreatei")(1);
+    if (stopAfter == 8) return;
     crumb(s, "seed-world");
     fx.world = s.fn<void* (*)(void*)>("_Z13RpWorldCreateP6RwBBox")(
         fx.bbox);
+    if (stopAfter == 9) return;
     // Enriched live state (unclaimed setup): material texture,
     // camera/light frames, camera+light in the world, current
     // camera/world, and real pipelines on atomic/sector --
@@ -783,6 +821,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
     if (fx.sector)
         poke<void*>(fx.sector, 0xD8,
                     at<void*>(s.eng, kOffPipe + 0x58));
+    if (stopAfter == 10) return;
     crumb(s, "seed-enrich-matfx");
     if (fam == kMatFx && fx.mat) {
         // Getters dereference the effect data unchecked; ensure
@@ -936,6 +975,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
                 "_ZN9CTxdStore12SetTxdParentEP15RwTexDictionaryS1_")(
                 fx.dict, parent);
     }
+    if (stopAfter == 11) return;
     crumb(s, "seed-views");
     for (int i = 0; i < 4; ++i)
         seedView(fx.aux + i * 0x800, fam, sym, fx);
@@ -1388,6 +1428,20 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
     if (stage == 2) { c.check(true, "diag"); return; }
     const char* seedSym =
         entries[fam == kHandy ? 0 : 1].sym;
+    if (stage >= 6) {
+        // Rev-only seed (r18 triage): s6 full, s7-s18 stop
+        // after seed checkpoint stage-7. No orig seed runs
+        // first, so a pass here with an s4 crash indicts
+        // shared state the orig seed left behind, while a
+        // crash indicts the rev seed step itself.
+        Fixture fxrOnly;
+        crumb(e.r, "diag-seed-rev-only");
+        seedFixture(e.r, fxrOnly, fam, seedSym, false,
+                    stage == 6 ? -1 : stage - 7);
+        crumb(e.r, "diag-seed-rev-only-done");
+        c.check(true, "diag");
+        return;
+    }
     Fixture fxo;
     crumb(e.o, "diag-seed-orig");
     seedFixture(e.o, fxo, fam, seedSym);
@@ -2914,4 +2968,316 @@ DT_TEST(wave15, rw15diag_world_s4) {
 }
 DT_TEST(wave15, rw15diag_world_s5) {
     runDiagCase(c, kEntries_world, kWorld, 5);
+}
+DT_TEST(wave15, rw15diag_matfx_s6) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 6);
+}
+DT_TEST(wave15, rw15diag_matfx_s7) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 7);
+}
+DT_TEST(wave15, rw15diag_matfx_s8) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 8);
+}
+DT_TEST(wave15, rw15diag_matfx_s9) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 9);
+}
+DT_TEST(wave15, rw15diag_matfx_s10) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 10);
+}
+DT_TEST(wave15, rw15diag_matfx_s11) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 11);
+}
+DT_TEST(wave15, rw15diag_matfx_s12) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 12);
+}
+DT_TEST(wave15, rw15diag_matfx_s13) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 13);
+}
+DT_TEST(wave15, rw15diag_matfx_s14) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 14);
+}
+DT_TEST(wave15, rw15diag_matfx_s15) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 15);
+}
+DT_TEST(wave15, rw15diag_matfx_s16) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 16);
+}
+DT_TEST(wave15, rw15diag_matfx_s17) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 17);
+}
+DT_TEST(wave15, rw15diag_matfx_s18) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 18);
+}
+DT_TEST(wave15, rw15diag_multitex_s6) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 6);
+}
+DT_TEST(wave15, rw15diag_multitex_s7) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 7);
+}
+DT_TEST(wave15, rw15diag_multitex_s8) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 8);
+}
+DT_TEST(wave15, rw15diag_multitex_s9) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 9);
+}
+DT_TEST(wave15, rw15diag_multitex_s10) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 10);
+}
+DT_TEST(wave15, rw15diag_multitex_s11) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 11);
+}
+DT_TEST(wave15, rw15diag_multitex_s12) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 12);
+}
+DT_TEST(wave15, rw15diag_multitex_s13) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 13);
+}
+DT_TEST(wave15, rw15diag_multitex_s14) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 14);
+}
+DT_TEST(wave15, rw15diag_multitex_s15) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 15);
+}
+DT_TEST(wave15, rw15diag_multitex_s16) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 16);
+}
+DT_TEST(wave15, rw15diag_multitex_s17) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 17);
+}
+DT_TEST(wave15, rw15diag_multitex_s18) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 18);
+}
+DT_TEST(wave15, rw15diag_uvanim_s6) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 6);
+}
+DT_TEST(wave15, rw15diag_uvanim_s7) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 7);
+}
+DT_TEST(wave15, rw15diag_uvanim_s8) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 8);
+}
+DT_TEST(wave15, rw15diag_uvanim_s9) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 9);
+}
+DT_TEST(wave15, rw15diag_uvanim_s10) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 10);
+}
+DT_TEST(wave15, rw15diag_uvanim_s11) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 11);
+}
+DT_TEST(wave15, rw15diag_uvanim_s12) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 12);
+}
+DT_TEST(wave15, rw15diag_uvanim_s13) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 13);
+}
+DT_TEST(wave15, rw15diag_uvanim_s14) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 14);
+}
+DT_TEST(wave15, rw15diag_uvanim_s15) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 15);
+}
+DT_TEST(wave15, rw15diag_uvanim_s16) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 16);
+}
+DT_TEST(wave15, rw15diag_uvanim_s17) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 17);
+}
+DT_TEST(wave15, rw15diag_uvanim_s18) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 18);
+}
+DT_TEST(wave15, rw15diag_skin_s6) {
+    runDiagCase(c, kEntries_skin, kSkin, 6);
+}
+DT_TEST(wave15, rw15diag_skin_s7) {
+    runDiagCase(c, kEntries_skin, kSkin, 7);
+}
+DT_TEST(wave15, rw15diag_skin_s8) {
+    runDiagCase(c, kEntries_skin, kSkin, 8);
+}
+DT_TEST(wave15, rw15diag_skin_s9) {
+    runDiagCase(c, kEntries_skin, kSkin, 9);
+}
+DT_TEST(wave15, rw15diag_skin_s10) {
+    runDiagCase(c, kEntries_skin, kSkin, 10);
+}
+DT_TEST(wave15, rw15diag_skin_s11) {
+    runDiagCase(c, kEntries_skin, kSkin, 11);
+}
+DT_TEST(wave15, rw15diag_skin_s12) {
+    runDiagCase(c, kEntries_skin, kSkin, 12);
+}
+DT_TEST(wave15, rw15diag_skin_s13) {
+    runDiagCase(c, kEntries_skin, kSkin, 13);
+}
+DT_TEST(wave15, rw15diag_skin_s14) {
+    runDiagCase(c, kEntries_skin, kSkin, 14);
+}
+DT_TEST(wave15, rw15diag_skin_s15) {
+    runDiagCase(c, kEntries_skin, kSkin, 15);
+}
+DT_TEST(wave15, rw15diag_skin_s16) {
+    runDiagCase(c, kEntries_skin, kSkin, 16);
+}
+DT_TEST(wave15, rw15diag_skin_s17) {
+    runDiagCase(c, kEntries_skin, kSkin, 17);
+}
+DT_TEST(wave15, rw15diag_skin_s18) {
+    runDiagCase(c, kEntries_skin, kSkin, 18);
+}
+DT_TEST(wave15, rw15diag_hanim_s6) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 6);
+}
+DT_TEST(wave15, rw15diag_hanim_s7) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 7);
+}
+DT_TEST(wave15, rw15diag_hanim_s8) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 8);
+}
+DT_TEST(wave15, rw15diag_hanim_s9) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 9);
+}
+DT_TEST(wave15, rw15diag_hanim_s10) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 10);
+}
+DT_TEST(wave15, rw15diag_hanim_s11) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 11);
+}
+DT_TEST(wave15, rw15diag_hanim_s12) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 12);
+}
+DT_TEST(wave15, rw15diag_hanim_s13) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 13);
+}
+DT_TEST(wave15, rw15diag_hanim_s14) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 14);
+}
+DT_TEST(wave15, rw15diag_hanim_s15) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 15);
+}
+DT_TEST(wave15, rw15diag_hanim_s16) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 16);
+}
+DT_TEST(wave15, rw15diag_hanim_s17) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 17);
+}
+DT_TEST(wave15, rw15diag_hanim_s18) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 18);
+}
+DT_TEST(wave15, rw15diag_handy_s6) {
+    runDiagCase(c, kEntries_handy, kHandy, 6);
+}
+DT_TEST(wave15, rw15diag_handy_s7) {
+    runDiagCase(c, kEntries_handy, kHandy, 7);
+}
+DT_TEST(wave15, rw15diag_handy_s8) {
+    runDiagCase(c, kEntries_handy, kHandy, 8);
+}
+DT_TEST(wave15, rw15diag_handy_s9) {
+    runDiagCase(c, kEntries_handy, kHandy, 9);
+}
+DT_TEST(wave15, rw15diag_handy_s10) {
+    runDiagCase(c, kEntries_handy, kHandy, 10);
+}
+DT_TEST(wave15, rw15diag_handy_s11) {
+    runDiagCase(c, kEntries_handy, kHandy, 11);
+}
+DT_TEST(wave15, rw15diag_handy_s12) {
+    runDiagCase(c, kEntries_handy, kHandy, 12);
+}
+DT_TEST(wave15, rw15diag_handy_s13) {
+    runDiagCase(c, kEntries_handy, kHandy, 13);
+}
+DT_TEST(wave15, rw15diag_handy_s14) {
+    runDiagCase(c, kEntries_handy, kHandy, 14);
+}
+DT_TEST(wave15, rw15diag_handy_s15) {
+    runDiagCase(c, kEntries_handy, kHandy, 15);
+}
+DT_TEST(wave15, rw15diag_handy_s16) {
+    runDiagCase(c, kEntries_handy, kHandy, 16);
+}
+DT_TEST(wave15, rw15diag_handy_s17) {
+    runDiagCase(c, kEntries_handy, kHandy, 17);
+}
+DT_TEST(wave15, rw15diag_handy_s18) {
+    runDiagCase(c, kEntries_handy, kHandy, 18);
+}
+DT_TEST(wave15, rw15diag_txd_s6) {
+    runDiagCase(c, kEntries_txd, kTxd, 6);
+}
+DT_TEST(wave15, rw15diag_txd_s7) {
+    runDiagCase(c, kEntries_txd, kTxd, 7);
+}
+DT_TEST(wave15, rw15diag_txd_s8) {
+    runDiagCase(c, kEntries_txd, kTxd, 8);
+}
+DT_TEST(wave15, rw15diag_txd_s9) {
+    runDiagCase(c, kEntries_txd, kTxd, 9);
+}
+DT_TEST(wave15, rw15diag_txd_s10) {
+    runDiagCase(c, kEntries_txd, kTxd, 10);
+}
+DT_TEST(wave15, rw15diag_txd_s11) {
+    runDiagCase(c, kEntries_txd, kTxd, 11);
+}
+DT_TEST(wave15, rw15diag_txd_s12) {
+    runDiagCase(c, kEntries_txd, kTxd, 12);
+}
+DT_TEST(wave15, rw15diag_txd_s13) {
+    runDiagCase(c, kEntries_txd, kTxd, 13);
+}
+DT_TEST(wave15, rw15diag_txd_s14) {
+    runDiagCase(c, kEntries_txd, kTxd, 14);
+}
+DT_TEST(wave15, rw15diag_txd_s15) {
+    runDiagCase(c, kEntries_txd, kTxd, 15);
+}
+DT_TEST(wave15, rw15diag_txd_s16) {
+    runDiagCase(c, kEntries_txd, kTxd, 16);
+}
+DT_TEST(wave15, rw15diag_txd_s17) {
+    runDiagCase(c, kEntries_txd, kTxd, 17);
+}
+DT_TEST(wave15, rw15diag_txd_s18) {
+    runDiagCase(c, kEntries_txd, kTxd, 18);
+}
+DT_TEST(wave15, rw15diag_world_s6) {
+    runDiagCase(c, kEntries_world, kWorld, 6);
+}
+DT_TEST(wave15, rw15diag_world_s7) {
+    runDiagCase(c, kEntries_world, kWorld, 7);
+}
+DT_TEST(wave15, rw15diag_world_s8) {
+    runDiagCase(c, kEntries_world, kWorld, 8);
+}
+DT_TEST(wave15, rw15diag_world_s9) {
+    runDiagCase(c, kEntries_world, kWorld, 9);
+}
+DT_TEST(wave15, rw15diag_world_s10) {
+    runDiagCase(c, kEntries_world, kWorld, 10);
+}
+DT_TEST(wave15, rw15diag_world_s11) {
+    runDiagCase(c, kEntries_world, kWorld, 11);
+}
+DT_TEST(wave15, rw15diag_world_s12) {
+    runDiagCase(c, kEntries_world, kWorld, 12);
+}
+DT_TEST(wave15, rw15diag_world_s13) {
+    runDiagCase(c, kEntries_world, kWorld, 13);
+}
+DT_TEST(wave15, rw15diag_world_s14) {
+    runDiagCase(c, kEntries_world, kWorld, 14);
+}
+DT_TEST(wave15, rw15diag_world_s15) {
+    runDiagCase(c, kEntries_world, kWorld, 15);
+}
+DT_TEST(wave15, rw15diag_world_s16) {
+    runDiagCase(c, kEntries_world, kWorld, 16);
+}
+DT_TEST(wave15, rw15diag_world_s17) {
+    runDiagCase(c, kEntries_world, kWorld, 17);
+}
+DT_TEST(wave15, rw15diag_world_s18) {
+    runDiagCase(c, kEntries_world, kWorld, 18);
 }
