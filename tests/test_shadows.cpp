@@ -26,6 +26,7 @@ static int g_renderStates[64];
 static int g_renderStateCount;
 static int g_markerCalls;
 static float g_markerSizes[3];
+static unsigned char g_markerColour[3][4];
 static int g_fireCalls;
 static float g_distToLine = 100.0f;
 
@@ -184,10 +185,15 @@ STUB_FN(void, stub_startFire, "_ZN12CFireManager9StartFireE7CVectorfhP7CEntityja
 }
 STUB_FN(void, stub_marker, "_ZN10C3dMarkers14PlaceMarkerSetEytR7CVectorfhhhhtfs",
         (unsigned long long, unsigned short, CVector&, float size,
-         unsigned char, unsigned char, unsigned char, unsigned char,
-         unsigned short, float, short)) {
-    if (g_markerCalls < 3)
+         unsigned char r, unsigned char g, unsigned char b,
+         unsigned char a, unsigned short, float, short)) {
+    if (g_markerCalls < 3) {
         g_markerSizes[g_markerCalls] = size;
+        g_markerColour[g_markerCalls][0] = r;
+        g_markerColour[g_markerCalls][1] = g;
+        g_markerColour[g_markerCalls][2] = b;
+        g_markerColour[g_markerCalls][3] = a;
+    }
     g_markerCalls++;
 }
 STUB_FN(void, stub_copyRw, "_ZN7CMatrix12CopyToRwMatrixEP11RwMatrixTag",
@@ -334,6 +340,12 @@ int main() {
     CHECK(g_markerCalls == 3);
     CHECK_F(g_markerSizes[0], 1.6f);
     CHECK_F(g_markerSizes[2], 2.0f);
+    // COLMISSIONMARKER awal TU asli (255,0,0,255).
+    for (int i = 0; i < 3; ++i)
+        CHECK(g_markerColour[i][0] == 255 &&
+              g_markerColour[i][1] == 0 &&
+              g_markerColour[i][2] == 0 &&
+              g_markerColour[i][3] == 255);
 
     // Empty functions must not crash.
     CShadows::StoreShadowForTree(nullptr);

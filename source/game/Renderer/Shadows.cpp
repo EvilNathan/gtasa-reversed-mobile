@@ -22,8 +22,18 @@ static uint16 ShadowIndexList[24]; // 0xCF76B0, filled by Init
 // nama polosnya; salinan static memisahkan state rev.
 float MAX_DISTANCE_PED_SHADOWS asm("MAX_DISTANCE_PED_SHADOWS");         // 0xCF76E0
 float MAX_DISTANCE_PED_SHADOWS_SQR asm("MAX_DISTANCE_PED_SHADOWS_SQR"); // 0xCF76E4
-// COLMISSIONMARKER (0xCEB1B0); initial value BELUM TERBUKTI.
-static uint8 COLMISSIONMARKER[4];
+// COLMISSIONMARKER (0xCEB1B0): TU initializer asli
+// (_GLOBAL__sub_I_Shadows.cpp 0x23979C, disasm ab39a4ce)
+// memanggil CRGBA ctor (255,0,0,255) pada alamat ini.
+// Nama internal _SHADOWS: static COLMISSIONMARKER lain
+// ada di Script4Free.cpp; nama duplikat tidak
+// diekspor rev_ oleh device-test (globalize count==1),
+// jadi seed adapter tidak bisa menunjuk salinan ini.
+// volatile: objek asli dynamic-init dan dibaca dari
+// memori tiap panggilan; tanpa itu compiler melipat
+// {255,0,0} jadi konstanta dan membuang storage-nya.
+static volatile uint8 COLMISSIONMARKER_SHADOWS[4] = {255, 0, 0,
+                                                     255};
 
 // ---- externals (asm-label = original mangled name) -----------------
 // Definisi storage TU ini: 12 pointer tekstur bayangan
@@ -1763,8 +1773,10 @@ void CShadows::RenderIndicatorShadow(unsigned long long id, uint8, RwTexture*,
     const float size = std::fmax(forwardX, -sideY);
     for (float scale : {0.8f, 0.9f, 1.0f}) {
         ext_placeMarkerSet(id, 1, coors, size * scale,
-                           COLMISSIONMARKER[0], COLMISSIONMARKER[1],
-                           COLMISSIONMARKER[2], 255, 0x800, 0.2f, 0);
+                           COLMISSIONMARKER_SHADOWS[0],
+                           COLMISSIONMARKER_SHADOWS[1],
+                           COLMISSIONMARKER_SHADOWS[2], 255, 0x800,
+                           0.2f, 0);
     }
 }
 
