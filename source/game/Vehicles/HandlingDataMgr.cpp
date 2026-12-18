@@ -21,7 +21,7 @@ void cTransmission_ctor(cTransmission* self)
 // rev_VehicleNames adapter tidak ada dan GetHandlingId rev
 // membaca tabel libGTASA.so asli. Isi awal persis tabel
 // .data asli (nama model, nol-pad ke 14 byte), TERAMATI.
-extern "C" char VehicleNames[210][14] = {
+extern "C" { char VehicleNames[210][14] = {
     "LANDSTAL", "BRAVURA", "BUFFALO", "LINERUN", "PEREN", "SENTINEL",
     "DUMPER", "FIRETRUK", "TRASH", "STRETCH", "MANANA", "INFERNUS",
     "VOODOO", "PONY", "MULE", "CHEETAH", "AMBULAN", "MOONBEAM",
@@ -57,7 +57,7 @@ extern "C" char VehicleNames[210][14] = {
     "SHAMAL", "HYDRA", "NEVADA", "AT400", "ANDROM", "DODO",
     "SPARROW", "SEASPAR", "MAVERICK", "COASTMAV", "POLMAV", "HUNTER",
     "LEVIATHN", "CARGOBOB", "RAINDANC", "RCBARON", "RCGOBLIN", "RCRAIDER",
-};
+}; }
 
 // 0x69332C. Quirk TERAMATI: constructs all 210 transmissions
 // first, then memsets the whole manager to zero, wiping them

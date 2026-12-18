@@ -1505,4 +1505,4 @@ int8 CRunningScript::ProcessCommands1300To1399(int32 commandId) {
 
 // Anchor: pulls this TU into its host test despite weak
 // ProcessCommands stubs in collision_stubs.cpp.
-extern "C" int wave_br_script7free_anchor = 1;
+extern "C" { int wave_br_script7free_anchor = 1; }

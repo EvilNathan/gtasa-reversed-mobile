@@ -37,4 +37,4 @@ void SaveScreenDeletingDestructor(SaveScreen* self) {
 
 // Wave AO: anchor so host test pulls this TU (implicit weak D0 in
 // test TU would otherwise satisfy the reference locally).
-extern "C" int wave_ao_save_screen_dtor_anchor = 1;
+extern "C" { int wave_ao_save_screen_dtor_anchor = 1; }

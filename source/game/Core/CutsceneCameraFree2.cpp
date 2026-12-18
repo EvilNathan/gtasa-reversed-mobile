@@ -6,7 +6,7 @@
 // rev mengikat objek libGTASA.so asli dan rev_<nama>
 // adapter tidak ada. Ukuran/alamat/init symtab+.data asli
 // persis (TERAMATI); .bss nol.
-extern "C" float MAX_CUTJUMP_TIME = 32.0f; // 0x88B7A8 .data
+extern "C" { float MAX_CUTJUMP_TIME = 32.0f; } // 0x88B7A8 .data
 
 // Bodies from the arm64 disassembly (see the header for the
 // path layout, marker rules and quirks). Reversed, NOT

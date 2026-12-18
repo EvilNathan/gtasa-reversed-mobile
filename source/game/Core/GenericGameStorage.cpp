@@ -726,10 +726,16 @@ void CGenericGameStorage::MakeValidSaveName(int32 slot) {
     char tmp[260];
     tmp[0] = '\0';
     if (IsCloudSlot(slot)) {
-        std::sprintf(tmp, "%s%i_%s", DefaultPCSaveFileName, slot + 1,
-                     GetRockstarID());
+        if (std::snprintf(tmp, sizeof(tmp), "%s%i_%s", DefaultPCSaveFileName,
+                          slot + 1, GetRockstarID())
+            >= static_cast<int32>(sizeof(tmp))) {
+            tmp[0x101] = '\0'; // cap asli: 257 + ".b" = 259 + NUL
+        }
     } else {
-        std::sprintf(tmp, "%s%i", DefaultPCSaveFileName, slot + 1);
+        if (std::snprintf(tmp, sizeof(tmp), "%s%i", DefaultPCSaveFileName,
+                          slot + 1)
+            >= static_cast<int32>(sizeof(tmp)))
+            tmp[0x101] = '\0';
     }
     if (std::strlen(tmp) >= 0x101)
         tmp[0x101] = '\0';
