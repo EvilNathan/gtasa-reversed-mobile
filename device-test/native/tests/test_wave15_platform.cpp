@@ -148,7 +148,7 @@ struct Entry {
     const char* pat; // per-arg kinds, see header
     int hasThis;
     int ret;    // 0 void 1 i32 2 ptr 3 f32 4 vec3 7 cstr
-                // 8 vec3& 12 i64 13 f64
+                // 8 vec3& 12 i64 13 f64 14 vec4/CRect
     int preset; // this-buffer preset, see seedThis
     int iters;
 };
@@ -254,6 +254,10 @@ uint64_t normValue(uint64_t v) {
             if (v >= base && v < base + 0x1000)
                 return (uint64_t(2 + i) << 20) | (v - base);
         }
+    // Untag MTE heap pointers (0xb400007c... TERAMATI in
+    // GetAccidentManager/OS_MutexCreate returns): the tagged
+    // form exceeds the canonical range and compared raw.
+    v &= 0x00FFFFFFFFFFFFFFULL;
     if ((v & 7) == 0 && v > 0x100000 && v < 0x800000000000ULL)
         return 0xF000000000000000ULL; // foreign pointer
     return v;
@@ -441,7 +445,7 @@ struct Globals {
         uint64_t saved[2] = {};
         bool resolved = false;
     };
-    Slot slots[15] = {
+    Slot slots[16] = {
         {"_ZN6CTimer22m_snTimeInMillisecondsE", false, 100000},
         {"_ZN6CTimer30m_snPreviousTimeInMillisecondsE", false, 99000},
         {"_ZN6CTimer14m_FrameCounterE", false, 1000},
@@ -457,6 +461,7 @@ struct Globals {
         {"_ZN6CClock17ms_nGameClockDaysE", false, 5, 1},
         {"_ZN6CClock19ms_nGameClockMonthsE", false, 6, 1},
         {"_ZN6CWorld13PlayerInFocusE", false, 0, 1},
+        {"IsAndroidPaused", false, 0, 4},
     };
     struct PtrSlot {
         const char* sym;
@@ -495,7 +500,7 @@ struct Globals {
         defsInited = true;
         struct SlotDef { const char* sym; bool isFloat;
                          double value; int bytes; };
-        const SlotDef defs[15] = {
+        const SlotDef defs[16] = {
             {"_ZN6CTimer22m_snTimeInMillisecondsE", false, 100000, 4},
             {"_ZN6CTimer30m_snPreviousTimeInMillisecondsE", false, 99000, 4},
             {"_ZN6CTimer14m_FrameCounterE", false, 1000, 4},
@@ -511,8 +516,9 @@ struct Globals {
             {"_ZN6CClock17ms_nGameClockDaysE", false, 5, 1},
             {"_ZN6CClock19ms_nGameClockMonthsE", false, 6, 1},
             {"_ZN6CWorld13PlayerInFocusE", false, 0, 1},
+            {"IsAndroidPaused", false, 0, 4},
         };
-        for (int i = 0; i < 15; ++i) {
+        for (int i = 0; i < 16; ++i) {
             slots[i].sym = defs[i].sym;
             slots[i].isFloat = defs[i].isFloat;
             slots[i].value = defs[i].value;
@@ -550,6 +556,13 @@ struct Globals {
         s.ptr[0] = c.orig<void**>(s.sym);
         s.ptr[1] = c.rev<void**>(s.sym);
         s.resolved = true;
+        // Shared global (no rev copy defined, e.g. AudioEngine):
+        // alias both sides to the one storage instead of a
+        // recorded failure (TERAMATI _v firstFail=AudioEngine
+        // was the only failure in 6 cases). Install seeds it
+        // before each side and restore() puts it back.
+        if (!s.ptr[0]) s.ptr[0] = s.ptr[1];
+        if (!s.ptr[1]) s.ptr[1] = s.ptr[0];
         if (!s.ptr[0] || !s.ptr[1]) {
             c.check(false, s.sym);
             return false;
@@ -567,6 +580,8 @@ struct Globals {
         b.ptr[0] = c.orig<unsigned char*>(b.sym);
         b.ptr[1] = c.rev<unsigned char*>(b.sym);
         b.resolved = true;
+        if (!b.ptr[0]) b.ptr[0] = b.ptr[1]; // shared, see resolve()
+        if (!b.ptr[1]) b.ptr[1] = b.ptr[0];
         if (!b.ptr[0] || !b.ptr[1]) {
             c.check(false, b.sym);
             return false;
@@ -583,6 +598,8 @@ struct Globals {
                 s.ptr[0] = c.origFn(s.sym);
                 s.ptr[1] = c.revFn(s.sym);
                 s.resolved = true;
+                if (!s.ptr[0]) s.ptr[0] = s.ptr[1]; // shared
+                if (!s.ptr[1]) s.ptr[1] = s.ptr[0];
                 if (!s.ptr[0] || !s.ptr[1]) {
                     c.check(false, s.sym);
                     continue;
@@ -663,6 +680,7 @@ struct Globals {
 Globals g_glob;
 
 struct Vec3 { float x, y, z; };
+struct Vec4 { float x, y, z, w; };
 
 void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
     g_variant = variant;
@@ -678,6 +696,7 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
         float fret[2] = {0, 0};
         double dret[2] = {0, 0};
         Vec3 vret[2] = {};
+        Vec4 qret[2] = {};
         Rec recs[2];
         CbRec cbs[2];
         for (int side = 0; side < 2; ++side) {
@@ -743,6 +762,10 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
                 uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                 uint64_t, float, float, float, float, float, float,
                 float, float);
+            using Vec4Fn = Vec4 (*)(uint64_t, uint64_t, uint64_t,
+                uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                uint64_t, float, float, float, float, float, float,
+                float, float);
             if (e.ret == 3 || e.ret == 13) {
                 double d = reinterpret_cast<FltFn>(fn)(
                     iargs[0], iargs[1], iargs[2], iargs[3], iargs[4],
@@ -754,6 +777,12 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
                 std::memcpy(&bits, &d, 8);
                 uint32_t lo = static_cast<uint32_t>(bits);
                 std::memcpy(&fret[side], &lo, 4);
+            } else if (e.ret == 14) {
+                qret[side] = reinterpret_cast<Vec4Fn>(fn)(
+                    iargs[0], iargs[1], iargs[2], iargs[3], iargs[4],
+                    iargs[5], iargs[6], iargs[7], iargs[8], fargs[0],
+                    fargs[1], fargs[2], fargs[3], fargs[4], fargs[5],
+                    fargs[6], fargs[7]);
             } else if (e.ret == 4) {
                 vret[side] = reinterpret_cast<VecFn>(fn)(
                     iargs[0], iargs[1], iargs[2], iargs[3], iargs[4],
@@ -784,6 +813,8 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
             c.expectF32(fret[0], fret[1], e.sym);
         } else if (e.ret == 13) {
             c.expectF64(dret[0], dret[1], e.sym);
+        } else if (e.ret == 14) {
+            c.expectMem(&qret[0], &qret[1], sizeof(Vec4), e.sym);
         } else if (e.ret == 4) {
             c.expectMem(&vret[0], &vret[1], sizeof(Vec3), e.sym);
         } else if (e.ret == 7) {
@@ -858,10 +889,10 @@ const Entry kEntries[] = {
     {"_ZN12CHIDKeyboard18InternalImplementsE10HIDMapping", "I", 1, 1, 5, 4}, // CHIDKeyboard::InternalImplements(HIDMapping)
     {"_ZN12CHIDKeyboard14ReplaceMappingE10HIDMapping13OSKeyboardKeyb12MouseButtons", "IIiI", 1, 0, 5, 4}, // CHIDKeyboard::ReplaceMapping(HIDMapping, OSKeyboardKey, bool, MouseButtons)
     {"_ZN12CHIDKeyboardD2Ev", "", 1, 0, 5, 4}, // CHIDKeyboard::~CHIDKeyboard()
-    {"_ZN23CHIDJoystickIOSExtended18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 1, 5, 4}, // CHIDJoystickIOSExtended::FindUVsFromMapping(char const*, HIDMapping, bool)
-    {"_ZN21CHIDJoystickIOSSimple18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 1, 5, 4}, // CHIDJoystickIOSSimple::FindUVsFromMapping(char const*, HIDMapping, bool)
-    {"_ZN22CHIDJoystickMogaPocket18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 1, 5, 4}, // CHIDJoystickMogaPocket::FindUVsFromMapping(char const*, HIDMapping, bool)
-    {"_ZN14CHIDKeyboardPC18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 1, 5, 4}, // CHIDKeyboardPC::FindUVsFromMapping(char const*, HIDMapping, bool)
+    {"_ZN23CHIDJoystickIOSExtended18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 14, 5, 4}, // CHIDJoystickIOSExtended::FindUVsFromMapping(char const*, HIDMapping, bool)
+    {"_ZN21CHIDJoystickIOSSimple18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 14, 5, 4}, // CHIDJoystickIOSSimple::FindUVsFromMapping(char const*, HIDMapping, bool)
+    {"_ZN22CHIDJoystickMogaPocket18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 14, 5, 4}, // CHIDJoystickMogaPocket::FindUVsFromMapping(char const*, HIDMapping, bool)
+    {"_ZN14CHIDKeyboardPC18FindUVsFromMappingEPKc10HIDMappingb", "SIi", 1, 14, 5, 4}, // CHIDKeyboardPC::FindUVsFromMapping(char const*, HIDMapping, bool)
     {"_ZN9CPathFind27AddDynamicLinkBetween2NodesE12CNodeAddressS0_", "II", 1, 0, 0, 4}, // CPathFind::AddDynamicLinkBetween2Nodes(CNodeAddress, CNodeAddress)
     {"_ZN9CPathFind28CalcDistToAnyConnectingLinksEP9CPathNode7CVector", "PV", 1, 3, 0, 4}, // CPathFind::CalcDistToAnyConnectingLinks(CPathNode*, CVector)
     {"_ZN9CPathFind19CompleteNewInteriorEP12CNodeAddress", "P", 1, 0, 0, 4}, // CPathFind::CompleteNewInterior(CNodeAddress*)
@@ -1116,11 +1147,11 @@ const Entry kEntries[] = {
     {"_Z11NVImeClosedv", "", 0, 0, 0, 4}, // NVImeClosed()
     {"_Z11OS_DebugOutPKc", "S", 0, 0, 0, 4}, // OS_DebugOut(char const*)
     {"_Z23OS_GamepadAccelerometerPfS_S_", "ooo", 0, 0, 0, 4}, // OS_GamepadAccelerometer(float*, float*, float*)
-    {"_Z14OS_MutexCreatePKc", "S", 0, 1, 0, 4}, // OS_MutexCreate(char const*)
+    {"_Z14OS_MutexCreatePKc", "S", 0, 2, 0, 4}, // OS_MutexCreate(char const*)
     {"_Z14OS_PointerLockb", "i", 0, 0, 0, 4}, // OS_PointerLock(bool)
     {"_Z19OS_ScreenSetRefreshj", "I", 0, 0, 0, 4}, // OS_ScreenSetRefresh(unsigned int)
     {"_Z22OS_ScreenSetResolutionjj", "II", 0, 0, 0, 4}, // OS_ScreenSetResolution(unsigned int, unsigned int)
-    {"_Z18OS_SemaphoreCreatev", "", 0, 1, 0, 4}, // OS_SemaphoreCreate()
+    {"_Z18OS_SemaphoreCreatev", "", 0, 2, 0, 4}, // OS_SemaphoreCreate()
     {"_Z19OS_SetIsMultiplayeri", "I", 0, 0, 0, 4}, // OS_SetIsMultiplayer(int)
     {"_Z20OS_SystemAcceptFilesv", "", 0, 0, 0, 4}, // OS_SystemAcceptFiles()
     {"_Z12OS_SystemSet12OSDeviceChip12OSDeviceForm15OSDefinedDevice", "III", 0, 0, 0, 4}, // OS_SystemSet(OSDeviceChip, OSDeviceForm, OSDefinedDevice)

@@ -21,7 +21,7 @@ void FlushPairs(CScriptedEffectPairs& pairs) {
         pair.m_iPartnerUseMode1 = -1;
         pair.m_iEffect2 = -1;
         pair.m_iWaitingTask2 = -1;
-        pair.m_iPartnerTask2 = -1;
+        pair.m_iPartnerTask2 = 0; // INFERENSI r17 diff @28 orig=00
         pair.m_iPartnerUseMode2 = -1;
         pair.m_bUsePartnerImmediately = false;
     }

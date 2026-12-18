@@ -5,6 +5,23 @@ Standalone test APK (`com.evilnathan.gtasareversed.test`), original
 fork-per-case isolation, edge + random inputs, float tolerance rel 2e-5
 (original uses approximate math; near-miss checks recorded separately).
 
+## Wave 18 (2026-12-18, filtered groups)
+
+| Metric | Wave 17 | Wave 18 |
+|---|---:|---:|
+| Cases | 5,107 filtered | 5,619 filtered |
+| Pass / fail / crash / timeout | 2,284 / 187 / 2,632 / 4 | **2,874 / 134 / 2,606 / 5** |
+| Functions A/B-verified (ledger) | 12,214 (66.87%) | **12,476 / 18,265 (68.31%)** |
+| Structural failures | 73 | 73 |
+
+Wave 18 = anim regression fix (TU-static global restore crash,
+541/636 recovered), RW diag cases (39/380 incl diag), hud/vehicle
+variants, audio/save/platform/core/lib never-pass fixes, proposals
+adapter test_wave18.cpp (310 symbols). Source fixes: HID
+FindUVs else, MenuScreen DrawText sign, WidgetList tail,
+CVehicle collision flag, OpenAL tables/backend, png safe_execute,
+sortLODs equal, Scripted2dEffects GetIndex.
+
 ## Wave 17 (2026-12-18, filtered groups)
 
 | Metric | Wave 16 | Wave 17 |

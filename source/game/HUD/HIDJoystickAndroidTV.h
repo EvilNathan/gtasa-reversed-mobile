@@ -40,8 +40,9 @@
 //   widget_vehicle_steer_left -> (2, 5);
 //   widget_vehicle_steer_right -> (3, 5); widget_ped_move_up
 //   -> (4, 5); widget_ped_move_down -> row 5 only, keeping
-//   the column from the mapping scan; no substring match ->
-//   column 1 only, keeping the scanned row. The name check
+//   the column from the mapping scan; no substring match
+//   keeps the scanned cell (r17 hud _w: orig col 3, rev 1).
+//   The name check
 //   runs even when the mapping list is empty.
 
 class CHIDJoystickAndroidTV : public CHIDJoystick {

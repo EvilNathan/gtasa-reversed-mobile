@@ -40,6 +40,38 @@
 // unchecked (MatFX SlotChecked, RpSkinAtomicGetType pipeline,
 // MTEffect stream callbacks, multitex material slot).
 //
+// Triage r17 (HEAD bb628c4, still 7/332, 324 crash + 1
+// timeout): only the seven PluginAttach entries pass; handy
+// (no attach entry) crashes 39/39. TERAMATI: every case that
+// proceeds past attach into pluginOpen/moduleOpens/
+// seedFixture/entry crashes, in all eight families, so the
+// fault is in the shared setup path (or in each family's
+// enrich step independently, INFERENSI unlikely), not in
+// 324 entry bodies. Static audit at bb628c4 found no second
+// offset overlap: every module gap now fits its registered
+// globals size (image 0x238, texture 0x60, raster 0xA8,
+// mesh 0x38, resources 0x48, pipe 0x98, world 0x18,
+// world-object 0x10, im3d 0xE8), and the opens/creates in
+// the shared path read as benign in the reversed source
+// (WorldOpen -> platform pipeline creation + emu_glIsEnabled
+// global reads, no GL context deref found). Which shared
+// step faults, and on which side, is BELUM TERBUKTI: the
+// only pre-existing breadcrumb printed in runOne after
+// seedFixture, and stderr was not captured in the r17
+// result file. This revision therefore adds a flushed
+// stderr breadcrumb before every setup step (openEngine,
+// prereq/family attach, each plugin/module open, each
+// seedFixture object creation + family enrich, entry call
+// and return) plus rw15diag_<fam>_s<stage> cases that run
+// the identical setup and stop after stage 0 attach /
+// 1 pluginOpen / 2 moduleOpens / 3 seed orig / 4 seed rev /
+// 5 second seed both sides (the iter-2 hazard), claiming
+// no symbols. The first crashing diag stage per family
+// localises the fault; the last wave15crumb line in logcat
+// names the exact step and side. One real defect fixed
+// here: the world snapshot read 0x100 bytes from a
+// 0xA8-byte RpWorld allocation (heap overread); now 0xA8.
+//
 // Why this slice: at HEAD 509dabf (verified 9,510/18,265) the
 // RenderWare subsystem has 2,341 ledger symbols, 628 verified and
 // exactly those 628 named in existing DT_TEST lists (working tree,
@@ -228,6 +260,14 @@ struct Side {
     }
 };
 struct Eng { Side o, r; };
+// Crash-localisation breadcrumb (stderr -> logcat), flushed
+// before every setup step: r17 crashes left no log, so the
+// last wave15crumb line names the faulting step and side.
+void crumb(const Side& s, const char* stage) {
+    std::fprintf(stderr, "wave15crumb %s %s\n",
+                 s.rev ? "rev" : "orig", stage);
+    std::fflush(stderr);
+}
 // Module-globals offsets: the rw2 spacing shifted by +0x2000.
 // Every gap is at least the module's registered size in the
 // RwDevice/RpWorldPluginAttach tables -- in particular image
@@ -245,6 +285,7 @@ enum ModOff {
 using OpenFn = void* (*)(void*, int32_t, int32_t);
 void* openModule(const Side& s, const char* mangled, int off,
                  int size) {
+    crumb(s, mangled);
     return s.fn<OpenFn>(mangled)(s.eng, off, size);
 }
 bool openEngine(dt::Ctx& c, Eng& e) {
@@ -257,6 +298,7 @@ bool openEngine(dt::Ctx& c, Eng& e) {
     e.r = {&c, true, rBlock};
     for (Side* sp : {&e.o, &e.r}) {
         Side& s = *sp;
+        crumb(s, "openEngine-begin");
         std::memset(s.eng, 0, 0x4000);
         poke<void*>(s.eng, 0x248, (void*)&std::malloc);
         poke<void*>(s.eng, 0x250, (void*)&std::free);
@@ -300,7 +342,9 @@ bool openEngine(dt::Ctx& c, Eng& e) {
         poke<void*>(s.eng, 0x1B8, (void*)&std::fseek);
         poke<void*>(s.eng, 0x1C0, (void*)&std::fflush);
         poke<void*>(s.eng, 0x1C8, (void*)&std::ftell);
+        crumb(s, "_Z21_rwPluginRegistryOpenv");
         s.fn<int32_t (*)()>("_Z21_rwPluginRegistryOpenv")();
+        crumb(s, "openEngine-done");
     }
     return true;
 }
@@ -618,22 +662,27 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
         fx.streamWrite = false;
         return;
     }
+    crumb(s, "seed-frame");
     fx.frame = s.fn<void* (*)()>("_Z13RwFrameCreatev")();
     fx.child = s.fn<void* (*)()>("_Z13RwFrameCreatev")();
     if (fx.frame && fx.child)
         s.fn<void* (*)(void*, void*)>(
             "_Z15RwFrameAddChildP7RwFrameS0_")(fx.frame, fx.child);
+    crumb(s, "seed-material");
     fx.mat = s.fn<void* (*)()>("_Z16RpMaterialCreatev")();
+    crumb(s, "seed-texture");
     fx.tex = s.fn<void* (*)(void*)>("_Z15RwTextureCreateP8RwRaster")(
         fx.raster);
     if (fx.tex)
         s.fn<void* (*)(void*, const char*)>(
             "_Z16RwTextureSetNameP9RwTexturePKc")(fx.tex, "test");
+    crumb(s, "seed-dict");
     fx.dict = s.fn<void* (*)()>("_Z21RwTexDictionaryCreatev")();
     if (fx.dict && fx.tex)
         s.fn<void* (*)(void*, void*)>(
             "_Z25RwTexDictionaryAddTextureP15RwTexDictionaryP9RwTexture")(
             fx.dict, fx.tex);
+    crumb(s, "seed-geometry");
     fx.geom = s.fn<void* (*)(int32_t, int32_t, uint32_t)>(
         "_Z16RpGeometryCreateiij")(4, 2, 0x10);
     if (fx.geom && fx.mat) {
@@ -668,6 +717,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
         s.fn<void* (*)(void*)>("_Z16RpGeometryUnlockP10RpGeometry")(
             fx.geom);
     }
+    crumb(s, "seed-atomic");
     fx.atomic = s.fn<void* (*)()>("_Z14RpAtomicCreatev")();
     if (fx.atomic && fx.child)
         s.fn<void* (*)(void*, void*)>(
@@ -677,6 +727,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
         s.fn<void* (*)(void*, void*, uint32_t)>(
             "_Z19RpAtomicSetGeometryP8RpAtomicP10RpGeometryj")(
             fx.atomic, fx.geom, 0);
+    crumb(s, "seed-clump");
     fx.clump = s.fn<void* (*)()>("_Z13RpClumpCreatev")();
     if (fx.clump) {
         poke<void*>(fx.clump, 0x08, fx.frame); // object.parent
@@ -685,8 +736,11 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
                 "_Z16RpClumpAddAtomicP7RpClumpP8RpAtomic")(fx.clump,
                                                           fx.atomic);
     }
+    crumb(s, "seed-camera");
     fx.cam = s.fn<void* (*)()>("_Z14RwCameraCreatev")();
+    crumb(s, "seed-light");
     fx.light = s.fn<void* (*)(int32_t)>("_Z13RpLightCreatei")(1);
+    crumb(s, "seed-world");
     fx.world = s.fn<void* (*)(void*)>("_Z13RpWorldCreateP6RwBBox")(
         fx.bbox);
     // Enriched live state (unclaimed setup): material texture,
@@ -696,6 +750,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
     // query reads atomic->pipeline, frustum/light walks read
     // the current world, render callbacks fall back through
     // the pipe globals).
+    crumb(s, "seed-enrich-common");
     if (fx.mat && fx.tex)
         s.fn<void* (*)(void*, void*)>(
             "_Z20RpMaterialSetTextureP10RpMaterialP9RwTexture")(
@@ -728,6 +783,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
     if (fx.sector)
         poke<void*>(fx.sector, 0xD8,
                     at<void*>(s.eng, kOffPipe + 0x58));
+    crumb(s, "seed-enrich-matfx");
     if (fam == kMatFx && fx.mat) {
         // Getters dereference the effect data unchecked; ensure
         // it exists with the slot family the entry touches
@@ -775,6 +831,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
                 fx.mat, fx.mat4, fx.mat4);
         }
     }
+    crumb(s, "seed-enrich-multitex");
     if (fam == kMultiTex && fx.mat) {
         // Platform 1 is registered in pluginOpen; without a
         // registration the material slot offset is 0 and
@@ -803,6 +860,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
                     mt, effect);
         }
     }
+    crumb(s, "seed-enrich-uvanim");
     if (fam == kUvAnim && fx.mat) {
         uint32_t map[1] = {0};
         void* anim = s.fn<void* (*)(const char*, uint32_t, uint32_t,
@@ -825,6 +883,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
                 fx.mat, anim, 0);
         }
     }
+    crumb(s, "seed-enrich-hierarchy");
     void* hierarchy = nullptr;
     if (fam == kHAnim || fam == kSkin || fam == kHandy) {
         uint32_t nodeFlags[2] = {0, 0};
@@ -846,6 +905,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
                 hierarchy);
         }
     }
+    crumb(s, "seed-enrich-skin");
     if ((fam == kSkin || fam == kHandy) && fx.geom && fx.atomic) {
         float weights[16] = {};
         uint32_t indices[4] = {0, 0, 0, 0};
@@ -867,6 +927,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
             "_Z22_rpSkinPipelinesAttachP8RpAtomic10RpSkinType")(
             fx.atomic, 1);
     }
+    crumb(s, "seed-enrich-txd");
     if (fam == kTxd && fx.dict) {
         void* parent = s.fn<void* (*)()>(
             "_Z21RwTexDictionaryCreatev")();
@@ -875,10 +936,12 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
                 "_ZN9CTxdStore12SetTxdParentEP15RwTexDictionaryS1_")(
                 fx.dict, parent);
     }
+    crumb(s, "seed-views");
     for (int i = 0; i < 4; ++i)
         seedView(fx.aux + i * 0x800, fam, sym, fx);
     fx.stream = nullptr;
     fx.streamWrite = false;
+    crumb(s, "seed-done");
 }
 
 struct Snap {
@@ -1047,6 +1110,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
             xa[8], xa[9], xa[10], xa[11], sa[0], sa[1], sa[2], sa[3],
             sa[4], sa[5], sa[6], sa[7], sa[8], sa[9], sa[10], sa[11]);
     }
+    crumb(s, "entry-done");
     snap.cbCount = g_cbCount;
     snap.retClass = ptrClass(fx, ret);
     if (fx.stream) {
@@ -1071,7 +1135,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
     snap.dict = headBytes(fx.dict, 0x20);
     snap.cam = headBytes(fx.cam, 0x100);
     snap.light = headBytes(fx.light, 0x80);
-    snap.world = headBytes(fx.world, 0x100);
+    snap.world = headBytes(fx.world, 0xA8); // RpWorld size; was 0x100 (heap overread)
     snap.sector = headBytes(fx.sector, 0xE8);
     std::memcpy(snap.out, fx.out, sizeof snap.out);
     std::memcpy(snap.fout, fx.fout, sizeof snap.fout);
@@ -1136,27 +1200,34 @@ void attachPrereqs(const Side& s, Fam fam) {
     // plugin (material/mesh/geometry/clump/light/sector/world
     // registrations) is a prerequisite everywhere except kWorld,
     // whose entry 0 claims RpWorldPluginAttach itself.
-    if (fam != kWorld)
+    if (fam != kWorld) {
+        crumb(s, "attach-world-prereq");
         s.fn<AttachFn>("_Z19RpWorldPluginAttachv")();
+    }
     if (fam == kUvAnim) {
+        crumb(s, "attach-uvanim-prereq");
         s.fn<AttachFn>("_Z16RtAnimInitializev")();
         if (auto open = s.fnOpt<OpenFn>("_ZL8AnimOpenPvii"))
             open(s.eng, 0, 0);
     }
     if (fam == kSkin || fam == kHandy) {
+        crumb(s, "attach-hanim-prereq");
         s.fn<AttachFn>("_Z19RpHAnimPluginAttachv")();
         if (auto open = s.fnOpt<OpenFn>("_ZL8AnimOpenPvii"))
             open(s.eng, 0, 0);
         if (auto open = s.fnOpt<OpenFn>("_ZL9HAnimOpenPvii"))
             open(s.eng, 0, 0);
     }
-    if (fam == kHandy)
+    if (fam == kHandy) {
+        crumb(s, "attach-skin-prereq");
         s.fn<AttachFn>("RpSkinPluginAttach")();
+    }
 }
 // skipBinaryOpen: kWorld entry 1 claims _rpBinaryWorldOpen, so
 // setup must not pre-run it in that one case.
 void pluginOpen(const Side& s, Fam fam, bool skipBinaryOpen) {
     auto callOpen = [&](const char* m) {
+        crumb(s, m);
         if (auto open = s.fnOpt<OpenFn>(m)) open(s.eng, 0, 0);
     };
     // Render-pipeline globals first, at a real offset:
@@ -1175,9 +1246,11 @@ void pluginOpen(const Side& s, Fam fam, bool skipBinaryOpen) {
         // sizes the material freelist. Unregistered, the
         // material slot offset is 0 and the effect stream
         // callbacks are null -- both dereferenced unchecked.
+        crumb(s, "multitex-register-platform1");
         s.fn<int32_t (*)(int32_t, uint32_t, uint32_t)>(
             "_Z37_rpMaterialRegisterMultiTexturePlugin12RwPlatformIDjj")(
             1, 0x12C, 0x68);
+        crumb(s, "multitex-register-effect-platform0");
         s.fn<int32_t (*)(int32_t, void*, void*, void*, void*)>(
             "_Z27_rpMTEffectRegisterPlatform12RwPlatformIDPFP10RpMTEffectP8RwStreamS_jjEPFPKS0_S7_S3_EPFiS7_EPFvS1_E")(
             0, (void*)&mtEffectReadStub,
@@ -1200,8 +1273,10 @@ void pluginOpen(const Side& s, Fam fam, bool skipBinaryOpen) {
     // head of RwGlobals, and never opening them (old code for
     // the other families) left globalsOffset == 0 so
     // RpWorldCreate read its freelist from Engine()+0.
+    crumb(s, "_ZL9WorldOpenPvii");
     if (auto open = s.fnOpt<OpenFn>("_ZL9WorldOpenPvii"))
         open(s.eng, kOffWorld, 0x18);
+    crumb(s, "_ZL15WorldObjectOpenPvii");
     if (auto open = s.fnOpt<OpenFn>("_ZL15WorldObjectOpenPvii"))
         open(s.eng, kOffWorldObj, 0x10);
     if (!skipBinaryOpen) callOpen("_Z18_rpBinaryWorldOpenPvii");
@@ -1245,8 +1320,10 @@ void runEntryCase(dt::Ctx& c, const Entry* entries, int n, Fam fam,
         return;
     }
     if (fam != kHandy) {
-        for (Side* sp : {&e.o, &e.r})
+        for (Side* sp : {&e.o, &e.r}) {
+            crumb(*sp, "attach-family");
             sp->fn<int32_t (*)()>(entries[0].sym)();
+        }
     }
     const bool skipBinaryOpen = (fam == kWorld && idx == 1);
     pluginOpen(e.o, fam, skipBinaryOpen);
@@ -1257,6 +1334,7 @@ void runEntryCase(dt::Ctx& c, const Entry* entries, int n, Fam fam,
     // after Initialise itself (idx 1 claims it).
     if (fam == kTxd && idx > 1) {
         for (Side* sp : {&e.o, &e.r}) {
+            crumb(*sp, "txd-initialise");
             sp->fn<void (*)()>(entries[1].sym)();
             // Live dictionaries in the special slots the
             // rotating slot argument (0,1,2) addresses, so
@@ -1269,6 +1347,65 @@ void runEntryCase(dt::Ctx& c, const Entry* entries, int n, Fam fam,
     runEntry(c, e, entries[idx], fam);
 }
 
+
+// Diag staging (r17 triage): identical setup to
+// runEntryCase, stopping after the named stage, claiming
+// no symbols. Stage 0 attach, 1 pluginOpen, 2 moduleOpens
+// (+ txd pool), 3 seedFixture orig, 4 seedFixture rev,
+// 5 second seedFixture both sides (iter-2 hazard). The
+// first crashing stage per family localises the shared
+// setup fault; wave15crumb lines name the exact step.
+void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
+                 int stage) {
+    Eng e;
+    if (!openEngine(c, e)) return;
+    attachPrereqs(e.o, fam);
+    attachPrereqs(e.r, fam);
+    if (fam != kHandy) {
+        for (Side* sp : {&e.o, &e.r}) {
+            crumb(*sp, "attach-family");
+            sp->fn<int32_t (*)()>(entries[0].sym)();
+        }
+    }
+    crumb(e.o, "diag-stage0-done");
+    if (stage == 0) { c.check(true, "diag"); return; }
+    pluginOpen(e.o, fam, false);
+    pluginOpen(e.r, fam, false);
+    crumb(e.o, "diag-stage1-done");
+    if (stage == 1) { c.check(true, "diag"); return; }
+    moduleOpens(e.o, fam);
+    moduleOpens(e.r, fam);
+    if (fam == kTxd) {
+        for (Side* sp : {&e.o, &e.r}) {
+            crumb(*sp, "txd-initialise");
+            sp->fn<void (*)()>(entries[1].sym)();
+            for (int32_t slot = 0; slot < 3; ++slot)
+                sp->fn<void (*)(int32_t)>(
+                    "_ZN9CTxdStore6CreateEi")(slot);
+        }
+    }
+    crumb(e.o, "diag-stage2-done");
+    if (stage == 2) { c.check(true, "diag"); return; }
+    const char* seedSym =
+        entries[fam == kHandy ? 0 : 1].sym;
+    Fixture fxo;
+    crumb(e.o, "diag-seed-orig");
+    seedFixture(e.o, fxo, fam, seedSym);
+    crumb(e.o, "diag-stage3-done");
+    if (stage == 3) { c.check(true, "diag"); return; }
+    Fixture fxr;
+    crumb(e.r, "diag-seed-rev");
+    seedFixture(e.r, fxr, fam, seedSym);
+    crumb(e.o, "diag-stage4-done");
+    if (stage == 4) { c.check(true, "diag"); return; }
+    Fixture fxo2, fxr2;
+    crumb(e.o, "diag-seed2-orig");
+    seedFixture(e.o, fxo2, fam, seedSym);
+    crumb(e.r, "diag-seed2-rev");
+    seedFixture(e.r, fxr2, fam, seedSym);
+    crumb(e.o, "diag-stage5-done");
+    c.check(true, "diag");
+}
 
 // ---- matfx entries ----
 const Entry kEntries_matfx[] = {
@@ -2631,4 +2768,150 @@ DT_TEST(wave15, rw15_world_38, "_Z18_rpLightTieDestroyP10RpLightTie") {
 }
 DT_TEST(wave15, rw15_world_39, "_Z13_rpTieDestroyP5RpTie") {
     runEntryCase(c, kEntries_world, 40, kWorld, 39);
+}
+
+// ---- diag staging cases (r17 triage, claim no symbols) ----
+DT_TEST(wave15, rw15diag_matfx_s0) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 0);
+}
+DT_TEST(wave15, rw15diag_matfx_s1) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 1);
+}
+DT_TEST(wave15, rw15diag_matfx_s2) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 2);
+}
+DT_TEST(wave15, rw15diag_matfx_s3) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 3);
+}
+DT_TEST(wave15, rw15diag_matfx_s4) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 4);
+}
+DT_TEST(wave15, rw15diag_matfx_s5) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 5);
+}
+DT_TEST(wave15, rw15diag_multitex_s0) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 0);
+}
+DT_TEST(wave15, rw15diag_multitex_s1) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 1);
+}
+DT_TEST(wave15, rw15diag_multitex_s2) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 2);
+}
+DT_TEST(wave15, rw15diag_multitex_s3) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 3);
+}
+DT_TEST(wave15, rw15diag_multitex_s4) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 4);
+}
+DT_TEST(wave15, rw15diag_multitex_s5) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 5);
+}
+DT_TEST(wave15, rw15diag_uvanim_s0) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 0);
+}
+DT_TEST(wave15, rw15diag_uvanim_s1) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 1);
+}
+DT_TEST(wave15, rw15diag_uvanim_s2) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 2);
+}
+DT_TEST(wave15, rw15diag_uvanim_s3) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 3);
+}
+DT_TEST(wave15, rw15diag_uvanim_s4) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 4);
+}
+DT_TEST(wave15, rw15diag_uvanim_s5) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 5);
+}
+DT_TEST(wave15, rw15diag_skin_s0) {
+    runDiagCase(c, kEntries_skin, kSkin, 0);
+}
+DT_TEST(wave15, rw15diag_skin_s1) {
+    runDiagCase(c, kEntries_skin, kSkin, 1);
+}
+DT_TEST(wave15, rw15diag_skin_s2) {
+    runDiagCase(c, kEntries_skin, kSkin, 2);
+}
+DT_TEST(wave15, rw15diag_skin_s3) {
+    runDiagCase(c, kEntries_skin, kSkin, 3);
+}
+DT_TEST(wave15, rw15diag_skin_s4) {
+    runDiagCase(c, kEntries_skin, kSkin, 4);
+}
+DT_TEST(wave15, rw15diag_skin_s5) {
+    runDiagCase(c, kEntries_skin, kSkin, 5);
+}
+DT_TEST(wave15, rw15diag_hanim_s0) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 0);
+}
+DT_TEST(wave15, rw15diag_hanim_s1) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 1);
+}
+DT_TEST(wave15, rw15diag_hanim_s2) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 2);
+}
+DT_TEST(wave15, rw15diag_hanim_s3) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 3);
+}
+DT_TEST(wave15, rw15diag_hanim_s4) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 4);
+}
+DT_TEST(wave15, rw15diag_hanim_s5) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 5);
+}
+DT_TEST(wave15, rw15diag_handy_s0) {
+    runDiagCase(c, kEntries_handy, kHandy, 0);
+}
+DT_TEST(wave15, rw15diag_handy_s1) {
+    runDiagCase(c, kEntries_handy, kHandy, 1);
+}
+DT_TEST(wave15, rw15diag_handy_s2) {
+    runDiagCase(c, kEntries_handy, kHandy, 2);
+}
+DT_TEST(wave15, rw15diag_handy_s3) {
+    runDiagCase(c, kEntries_handy, kHandy, 3);
+}
+DT_TEST(wave15, rw15diag_handy_s4) {
+    runDiagCase(c, kEntries_handy, kHandy, 4);
+}
+DT_TEST(wave15, rw15diag_handy_s5) {
+    runDiagCase(c, kEntries_handy, kHandy, 5);
+}
+DT_TEST(wave15, rw15diag_txd_s0) {
+    runDiagCase(c, kEntries_txd, kTxd, 0);
+}
+DT_TEST(wave15, rw15diag_txd_s1) {
+    runDiagCase(c, kEntries_txd, kTxd, 1);
+}
+DT_TEST(wave15, rw15diag_txd_s2) {
+    runDiagCase(c, kEntries_txd, kTxd, 2);
+}
+DT_TEST(wave15, rw15diag_txd_s3) {
+    runDiagCase(c, kEntries_txd, kTxd, 3);
+}
+DT_TEST(wave15, rw15diag_txd_s4) {
+    runDiagCase(c, kEntries_txd, kTxd, 4);
+}
+DT_TEST(wave15, rw15diag_txd_s5) {
+    runDiagCase(c, kEntries_txd, kTxd, 5);
+}
+DT_TEST(wave15, rw15diag_world_s0) {
+    runDiagCase(c, kEntries_world, kWorld, 0);
+}
+DT_TEST(wave15, rw15diag_world_s1) {
+    runDiagCase(c, kEntries_world, kWorld, 1);
+}
+DT_TEST(wave15, rw15diag_world_s2) {
+    runDiagCase(c, kEntries_world, kWorld, 2);
+}
+DT_TEST(wave15, rw15diag_world_s3) {
+    runDiagCase(c, kEntries_world, kWorld, 3);
+}
+DT_TEST(wave15, rw15diag_world_s4) {
+    runDiagCase(c, kEntries_world, kWorld, 4);
+}
+DT_TEST(wave15, rw15diag_world_s5) {
+    runDiagCase(c, kEntries_world, kWorld, 5);
 }

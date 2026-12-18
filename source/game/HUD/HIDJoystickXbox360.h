@@ -45,9 +45,8 @@
 //   widget_vehicle_steer_left -> (2,5), widget_ped_move_
 //   right / widget_vehicle_steer_right -> (3,5),
 //   widget_ped_move_up -> (4,5), widget_ped_move_down ->
-//   (1,5). If none of the six substrings matches, col is
-//   incremented by one (row unchanged) instead of keeping
-//   the scanned cell.
+//   (1,5). If none of the six substrings matches, the
+//   scanned cell is kept (r17 hud _w: orig col 3, rev 4).
 
 class CHIDJoystickXbox360 : public CHIDJoystick {
 public:

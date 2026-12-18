@@ -360,8 +360,12 @@ CVector2D MenuScreen::DrawTextDirect(uint16* text, TextAlign align,
     if (colour.a != 0)
         CFontPrintString(x, y, text);
     float w = ScreenWidth();
-    return CVector2D((w * 240.0f - x * 480.0f) / h + 320.0f,
-                     (w * 240.0f - (width + x) * 480.0f) / h + 320.0f);
+    // Menu-coord left/right of the printed text. The sign was
+    // mirrored (r17 hud: orig 120.889, rev 519.111 = 640-orig
+    // at 1920x1080, centre x 512, width 896).
+    return CVector2D((x * 480.0f - w * 240.0f) / h + 320.0f,
+                     ((width + x) * 480.0f - w * 240.0f) / h +
+                         320.0f);
 }
 
 // 0x35417C

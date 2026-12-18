@@ -220,13 +220,19 @@ bool resolveGlobals(dt::Ctx& c) {
     // Triage r16 never-pass roots (TERAMATI in source):
     // CCutsceneObject ctor -> CPhysical ->
     // AllocateStaticMatrix walks gMatrixList (unseeded
-    // sentinels crash); velocity-extraction callback
-    // derefs gpAnimBlendClump unconditionally;
-    // GetModelInfo scans from ms_lastPositionSearched;
-    // IK CanAccept reads TheCamera.
+    // sentinels crash); GetModelInfo scans from
+    // ms_lastPositionSearched; IK CanAccept reads
+    // TheCamera. gpAnimBlendClump is NOT registered here:
+    // it is TU-static (_ZL16gpAnimBlendClump), globalized
+    // on the reversed side but unresolvable on the
+    // original (not in dynsym, not a ledger row), so
+    // registering it left savedR empty and
+    // restoreGlobals memcpy'd from a null source --
+    // crash before any check in all 636 r17 cases
+    // (TERAMATI root of the r17 regression). It is primed
+    // per side in runOne instead.
     addGlobal("gMatrixList", 0x278);
     addGlobal("numMatrices", 4);
-    addGlobal("_ZL16gpAnimBlendClump", 8);
     addGlobal("TheCamera", 0xDB0);
     addClassGlobal("CModelInfo", "ms_lastPositionSearched", 4);
     addClassGlobal("CModelInfo", "ms_modelInfoPtrs", 128);
@@ -291,16 +297,18 @@ bool resolveGlobals(dt::Ctx& c) {
         g.o = static_cast<unsigned char*>(c.origFn(g.name));
         g.r = static_cast<unsigned char*>(c.revFn(g.name));
         if (!g.r && g.o) g.r = g.o; // shared extern-asm global
-        if (!g.o) {
+        if (!g.o || !g.r) {
             std::fprintf(stderr, "wave15 anim: global %s missing o=%p r=%p\n",
                          g.name, (void*)g.o, (void*)g.r);
             if (contains(g.name, "ClumpOffset") ||
                 contains(g.name, "RwEngineInstance"))
                 ok = false;
-            continue;
         }
-        g.savedO.assign(g.o, g.o + g.size);
-        g.savedR.assign(g.r, g.r + g.size);
+        // Save whichever side resolved: a one-sided global
+        // must still restore cleanly (see gpAnimBlendClump
+        // note above -- skipping the save crashed r17).
+        if (g.o) g.savedO.assign(g.o, g.o + g.size);
+        if (g.r) g.savedR.assign(g.r, g.r + g.size);
     }
     return ok;
 }
@@ -313,8 +321,10 @@ unsigned char* globalPtr(const Side& s, const char* cls,
 }
 void restoreGlobals() {
     for (auto& g : g_globals) {
-        if (g.o) std::memcpy(g.o, g.savedO.data(), g.size);
-        if (g.r) std::memcpy(g.r, g.savedR.data(), g.size);
+        if (g.o && g.savedO.size() == g.size)
+            std::memcpy(g.o, g.savedO.data(), g.size);
+        if (g.r && g.savedR.size() == g.size)
+            std::memcpy(g.r, g.savedR.data(), g.size);
     }
 }
 
@@ -982,8 +992,6 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
         poke<void*>(p, 0x208 + 0x58, link(15));
         poke<void*>(p, 0x270, fx.matrixStore);
     }
-    if (auto* p = globalPtr(s, nullptr, "_ZL16gpAnimBlendClump"))
-        poke<void*>(p, 0, fx.aux + kAuxClumpData);
     if (auto* p = globalPtr(s, nullptr, "TheCamera")) {
         poke<float>(p, 0x18, 10.0f); // matrix pos lanes
         poke<float>(p, 0x1C, 20.0f);
@@ -1216,6 +1224,25 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
     restoreGlobals();
     seedGlobals(s, fx, e);
     if (enriched) enrich(s, fx, e);
+    // Prime gpAnimBlendClump on this side: the velocity
+    // callbacks deref it unchecked (TERAMATI), and it
+    // cannot be seeded directly on the original side
+    // (TU-static, see resolveGlobals note).
+    // RpAnimBlendClumpUpdateAnimations stores
+    // ClumpData(clump) into it before the empty-list
+    // check, so one call with the association list
+    // temporarily emptied installs it with no other
+    // effect. Skipped when the fixture clump has no
+    // AnimBlend data (AnimBlendClumpDestroy lane).
+    if (at<void*>(fx.clump, 0x60)) {
+        unsigned char* cd = fx.aux + kAuxClumpData;
+        void* head = at<void*>(cd, 0x00);
+        poke<void*>(cd, 0x00, nullptr);
+        if (auto f = s.fnOpt<void (*)(void*, float, bool)>(
+                "_Z32RpAnimBlendClumpUpdateAnimationsP7RpClumpfb"))
+            f(fx.clump, 0.0f, false);
+        poke<void*>(cd, 0x00, head);
+    }
     // Unclaimed setup: animation creation needs the scheme that
     // PluginAttach registers (claimed in its own entry).
     if (contains(e.sym, "CreateAnimationForHierarchy")) {
@@ -1385,8 +1412,12 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
     snap.str = normBytes(bufs, fx.str, sizeof fx.str);
     snap.str2 = normBytes(bufs, fx.str2, sizeof fx.str2);
     for (auto& g : g_globals) {
+        // One-sided globals contribute nothing on either
+        // side, else the snapshots differ in size and every
+        // entry false-fails (r17 gpAnimBlendClump lesson).
+        if (!g.o || !g.r) continue;
         unsigned char* p = s.rev ? g.r : g.o;
-        auto nb = normBytes(bufs, p, p ? g.size : 0);
+        auto nb = normBytes(bufs, p, g.size);
         snap.globals.insert(snap.globals.end(), nb.begin(), nb.end());
     }
     std::memcpy(snap.out, fx.out, sizeof snap.out);

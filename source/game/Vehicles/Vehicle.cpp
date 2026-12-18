@@ -400,6 +400,9 @@ CVehicle::CVehicle(uint8 createdBy) {
     m_nVehicleFlags.bUseCarCheats = false;
     m_nVehicleFlags.bDontSetColourWhenRemapping = false;
     m_nFlags.bHasPreRenderEffects = true; // 0x28 |= 0x200000
+    // r17 vehicle: ctor self diff @0x67 orig=0x10 rev=0x00
+    // (only diff, 4/4 iters) = physical flag bit 28.
+    m_nPhysicalFlags.bUsesCollisionRecords = true;
     SetType(2);                           // vehicle
     VehicleCreatedBy = createdBy;
     ForcedRandomSeed = 0;

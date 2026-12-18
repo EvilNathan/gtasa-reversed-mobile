@@ -210,9 +210,9 @@ CRect CHIDJoystickMogaPro::FindUVsFromMapping(const char* name,
             row = 5;
         } else if (std::strstr(name, "widget_ped_move_down")) {
             row = 5; // column keeps the scanned value
-        } else {
-            col = 1; // row keeps the scanned value
         }
+        // No else: a non-matching name keeps the scanned cell
+        // (r17 hud _w, name "test": orig col 3, rev col 1).
     }
     const float cell = 0.125f;
     return CRect(col * cell, (row + 1) * cell, (col + 1) * cell,

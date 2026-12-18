@@ -120,7 +120,7 @@ CHIDJoystickXbox360::CHIDJoystickXbox360(const char* name)
 // 64/65 -> (0,3), 66/67 -> (0,4), 68 -> (0,2), 69 -> (1,2);
 // every other id leaves the cell untouched and the scan
 // does not break. A non-null name overrides by strstr (see
-// header); no substring match increments col. negated is
+// header); no substring match keeps the cell (r17). negated is
 // unused.
 CRect CHIDJoystickXbox360::FindUVsFromMapping(const char* name,
                                               HIDMapping mapping,
@@ -171,9 +171,9 @@ CRect CHIDJoystickXbox360::FindUVsFromMapping(const char* name,
             col = 4; row = 5;
         } else if (std::strstr(name, "widget_ped_move_down")) {
             col = 1; row = 5;
-        } else {
-            col += 1;
         }
+        // No else: a non-matching name keeps the scanned cell
+        // (r17 hud _w, name "test": orig col 3, rev col 4).
     }
     const float cell = 0.125f;
     return CRect(col * cell, (row + 1) * cell, (col + 1) * cell,

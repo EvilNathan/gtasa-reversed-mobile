@@ -233,6 +233,10 @@ uint64_t normValue(uint64_t v) {
             if (v >= base && v < base + 0x1000)
                 return (uint64_t(2 + i) << 20) | (v - base);
         }
+    // Untag MTE heap pointers (0xb400007c... TERAMATI in
+    // GetAccidentManager/OS_MutexCreate returns): the tagged
+    // form exceeds the canonical range and compared raw.
+    v &= 0x00FFFFFFFFFFFFFFULL;
     if ((v & 7) == 0 && v > 0x100000 && v < 0x800000000000ULL)
         return 0xF000000000000000ULL; // foreign pointer
     return v;
@@ -605,6 +609,13 @@ struct Globals {
         bool resolved = false;
     };
     PtrSlot lights[2] = {{"pAmbient"}, {"pDirect"}};
+    // CTimeCycle grade tables: orig copies carry .data values,
+    // rev copies are BSS (filled by the timecyc loader, never
+    // run here) -- CColourSet ctor diff @0xBF orig=f0 rev=00.
+    // Copy orig->rev before the rev call, restore after.
+    PtrSlot grades[3] = {};
+    unsigned char gradeSaved[3][8 * 23 * 16] = {};
+    bool gradeSavedValid[3] = {};
     PtrSlot carsCam{"_ZN8CCarCtrl26bCarsGeneratedAroundCameraE"};
     Block players{"_ZN6CWorld7PlayersE", 2 * 0x1D8};
     Block pads{"Pads", 2 * 0x158};
@@ -646,6 +657,9 @@ struct Globals {
         refList.sym = "_ZN11CReferences10pEmptyListE";
         lights[0].sym = "pAmbient";
         lights[1].sym = "pDirect";
+        grades[0].sym = "_ZN10CTimeCycle11m_vRedGradeE";
+        grades[1].sym = "_ZN10CTimeCycle13m_vGreenGradeE";
+        grades[2].sym = "_ZN10CTimeCycle12m_vBlueGradeE";
         carsCam.sym = "_ZN8CCarCtrl26bCarsGeneratedAroundCameraE";
         pools[0].sym = "_ZN6CPools11ms_pPedPoolE";
         pools[1].sym = "_ZN6CPools15ms_pVehiclePoolE";
@@ -670,6 +684,8 @@ struct Globals {
         s.ptr[0] = c.orig<void**>(s.sym);
         s.ptr[1] = c.rev<void**>(s.sym);
         s.resolved = true;
+        if (!s.ptr[0]) s.ptr[0] = s.ptr[1]; // shared global
+        if (!s.ptr[1]) s.ptr[1] = s.ptr[0];
         if (!s.ptr[0] || !s.ptr[1]) {
             c.check(false, s.sym);
             return false;
@@ -687,6 +703,8 @@ struct Globals {
         b.ptr[0] = c.orig<unsigned char*>(b.sym);
         b.ptr[1] = c.rev<unsigned char*>(b.sym);
         b.resolved = true;
+        if (!b.ptr[0]) b.ptr[0] = b.ptr[1]; // shared global
+        if (!b.ptr[1]) b.ptr[1] = b.ptr[0];
         if (!b.ptr[0] || !b.ptr[1]) {
             c.check(false, b.sym);
             return false;
@@ -706,12 +724,26 @@ struct Globals {
     }
     void install(dt::Ctx& c, int side, int iter) {
         initDefs();
+        if (side == 1) {
+            for (int i = 0; i < 3; ++i) {
+                if (!resolveOpt(c, grades[i])) continue;
+                if (!gradeSavedValid[i]) {
+                    std::memcpy(gradeSaved[i], grades[i].ptr[1],
+                                sizeof gradeSaved[i]);
+                    gradeSavedValid[i] = true;
+                }
+                std::memcpy(grades[i].ptr[1], grades[i].ptr[0],
+                            sizeof gradeSaved[i]);
+            }
+        }
         for (Slot& s : slots) {
             if (!s.sym) { c.check(false, "null Slot sym"); continue; }
             if (!s.resolved) {
                 s.ptr[0] = c.origFn(s.sym);
                 s.ptr[1] = c.revFn(s.sym);
                 s.resolved = true;
+                if (!s.ptr[0]) s.ptr[0] = s.ptr[1]; // shared
+                if (!s.ptr[1]) s.ptr[1] = s.ptr[0];
                 if (!s.ptr[0] || !s.ptr[1]) {
                     c.check(false, s.sym);
                     continue;
@@ -813,6 +845,10 @@ struct Globals {
             if (s.ptr[1])
                 std::memcpy(s.ptr[1], &s.saved[1], s.bytes);
         }
+        for (int i = 0; i < 3; ++i)
+            if (gradeSavedValid[i] && grades[i].ptr[1])
+                    std::memcpy(grades[i].ptr[1], gradeSaved[i],
+                                sizeof gradeSaved[i]);
         restorePtr(refList);
         for (PtrSlot& s : lights) restorePtr(s);
         if (carsCam.ptr[0] && carsCam.ptr[1]) {
@@ -969,9 +1005,12 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
         }
         // Return comparison.
         if (e.ret == 1) {
+            char label[512];
+            std::snprintf(label, sizeof label, "%s iter=%d",
+                          e.sym, iter);
             c.expectEq<uint32_t>(static_cast<uint32_t>(rets[0]),
                                  static_cast<uint32_t>(rets[1]),
-                                 e.sym);
+                                 label);
         } else if (e.ret == 2) {
             c.expectEq<uint64_t>(normValue(rets[0]),
                                  normValue(rets[1]), e.sym);

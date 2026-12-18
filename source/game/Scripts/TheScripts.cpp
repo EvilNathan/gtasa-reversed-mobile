@@ -1379,8 +1379,8 @@ void CTheScripts::UndoBuildingSwaps() { // 0x4163DC
         if (e.building)
             e.building->ReplaceWithNewModel(e.oldModel);
         e.building = nullptr;
-        e.newModel = -1;
-        e.oldModel = -1;
+        e.newModel = 0; // INFERENSI r17 diff orig=00 rev=ff
+        e.oldModel = 0;
     }
 }
 

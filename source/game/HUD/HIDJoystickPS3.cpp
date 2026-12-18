@@ -112,7 +112,7 @@ CHIDJoystickPS3::CHIDJoystickPS3(const char* name)
 // button id leaves the cell unchanged and the scan does not
 // break, so the last cell-bearing match wins. negated is
 // unused. A non-null name then overrides via strstr (see
-// header); matching none of the six names increments col.
+// header); matching none of the six names keeps the cell (r17).
 CRect CHIDJoystickPS3::FindUVsFromMapping(const char* name,
                                           HIDMapping mapping,
                                           bool /*negated*/) {
@@ -211,9 +211,9 @@ CRect CHIDJoystickPS3::FindUVsFromMapping(const char* name,
         } else if (std::strstr(name, "widget_ped_move_down")) {
             col = 1;
             row = 5;
-        } else {
-            col++;
         }
+        // No else: a non-matching name keeps the scanned cell
+        // (r17 hud _w, name "test": orig col 3, rev col 4).
     }
     const float cell = 0.125f;
     return CRect(col * cell, (row + 1) * cell, (col + 1) * cell,

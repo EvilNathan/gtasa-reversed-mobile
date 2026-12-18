@@ -486,16 +486,38 @@ void png_safe_warning(png_structp png_ptr, png_const_charp message) {
 
 int png_safe_execute(png_imagep image, int (*function)(png_voidp),
                      png_voidp arg) {
-    std::jmp_buf local;
-    png_voidp saved = image->opaque->error_buf;
-    int result = setjmp(local) == 0;
-    if (result != 0) {
-        image->opaque->error_buf = &local;
-        result = function(arg);
+    // error_buf is heap-allocated (png_image_free_function
+    // png_free()s it); the old stack-local jmp_buf was freed
+    // as a heap pointer -> abort (TERAMATI r17 wave15png
+    // image_api/longjmp_safe signal 6). Nested call (error_buf
+    // already set) runs the function directly.
+    if (image->opaque->error_buf != nullptr)
+        return function(arg);
+    auto* buffer = static_cast<std::jmp_buf*>(
+        png_malloc_warn(image->opaque->png_ptr,
+                        sizeof(std::jmp_buf)));
+    if (buffer == nullptr)
+        return png_image_error(image, "out of memory");
+    image->opaque->error_buf = buffer;
+    if (setjmp(*buffer) == 0) {
+        int result = function(arg);
+        // Clear before freeing: png_image_free only runs when
+        // error_buf is null, and free_function frees the
+        // buffer safe_execute allocated for it.
+        if (image->opaque != nullptr &&
+            image->opaque->error_buf == buffer) {
+            image->opaque->error_buf = nullptr;
+            png_free(image->opaque->png_ptr, buffer);
+        }
+        return result;
     }
-    image->opaque->error_buf = saved;
-    if (result == 0) png_image_free(image);
-    return result;
+    if (image->opaque != nullptr &&
+        image->opaque->error_buf == buffer) {
+        image->opaque->error_buf = nullptr;
+        png_free(image->opaque->png_ptr, buffer);
+    }
+    png_image_free(image);
+    return 0;
 }
 
 // ================= pngread.c: struktur dasar =================

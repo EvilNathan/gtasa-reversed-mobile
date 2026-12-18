@@ -318,7 +318,7 @@ void* alFakeRevDevice(dt::Ctx& c) {
     wrU32(dev, 0x3C, 4);         // NumUpdates
     wr32(dev, 0x40, kAlcStereoSoft); // FmtChans
     wr32(dev, 0x44, kAlcFloatSoft);  // FmtType default (InitDeviceDefaults)
-    wrPtr(dev, 0x48, strdup("Loopback")); // DeviceName (freed on DecRef)
+    wrPtr(dev, 0x48, strdup("OpenAL Soft")); // DeviceName = orig loopback specifier (TERAMATI alcGetString)
     wrU32(dev, 0x54, 256);       // MaxNoOfSources
     wrU32(dev, 0x58, 64);        // AuxiliaryEffectSlotMax
     wrU32(dev, 0x5C, 255);       // NumMonoSources
@@ -924,10 +924,11 @@ void body_w15_al_buffer_get(dt::Ctx& c, int entry) {
                        2, 64);
                 break;
             }
-            case 5: { // alSetError: set then read back via alGetError
-                s.fn<void (*)(int)>("alSetError")(0xA001); // INVALID_NAME
+            case 5: { // alSetError(ctx,error) internal signature
+                // (TERAMATI L38; 1-arg call crashed on 0xA001 as ctx)
+                s.fn<void (*)(void*, int)>("alSetError")(s.ctx, 0xA001);
                 iv[side][0] = s.err();
-                s.fn<void (*)(int)>("alSetError")(0);
+                s.fn<void (*)(void*, int)>("alSetError")(s.ctx, 0);
                 iv[side][1] = s.err();
                 break;
             }
@@ -4436,6 +4437,12 @@ struct JpegErrSnap {
         std::memcpy(err[side], s.err, sizeof err[side]);
         errN[side] = s.errCount;
         msgCode[side] = rd32(s.errMgr, 0x28); // msg_code
+        // Name the code in the compared text: the trimmed
+        // message table formats every error as "No errors",
+        // so firstFail alone did not identify the rev error.
+        if (s.errCount)
+            std::snprintf(err[side], sizeof err[side],
+                          "msg_code=%d %s", msgCode[side], s.err);
     }
     void expect(dt::Ctx& c, const char* what) {
         expectStr(c, err[0], err[1], what);

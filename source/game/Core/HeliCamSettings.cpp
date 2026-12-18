@@ -72,7 +72,7 @@ void CHeliCamSettings::SetDefault() {
     m_counter64 = 60;
     m_fDistZoomStart = 100.0f;
     m_fDistZoomEnd = 110.0f;
-    m_fZoomAmount = 0.0f;
+    m_fZoomAmount = 10.0f; // INFERENSI r17: diff @0x72 orig=20 rev=00 (10.0f byte2)
     m_fMinDist = 5.0f;
     m_field78 = 12.0f;
     m_field7C = 48.0f;

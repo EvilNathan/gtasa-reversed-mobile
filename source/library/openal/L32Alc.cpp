@@ -410,6 +410,27 @@ ALCboolean loopback_reset_playback(ALCdevice *device) {
     return ALC_TRUE;
 }
 
+// Backend registry was declared but never defined (zero stubs:
+// alcLoopbackOpenDeviceSOFT always null, TERAMATI r17). Define
+// the loopback backend; playback/capture stay null (no driver).
+static ALCboolean LoopbackOpenPlayback(ALCdevice *device, const ALCchar *) {
+    if (!device->DeviceName) device->DeviceName = strdup("OpenAL Soft");
+    return ALC_TRUE;
+}
+static void LoopbackClosePlayback(ALCdevice *) {}
+static void LoopbackStartPlayback(ALCdevice *) {}
+static BackendFuncs gLoopbackFuncs = {
+    &LoopbackOpenPlayback, &LoopbackClosePlayback, nullptr, nullptr,
+    &loopback_reset_playback, nullptr, &LoopbackStartPlayback, nullptr,
+    nullptr, nullptr, nullptr, &ALCdevice_LockDefault,
+    &ALCdevice_UnlockDefault, &ALCdevice_GetLatencyDefault};
+static Backend gLoopbackBackend = {"loopback", &gLoopbackFuncs, nullptr,
+                                   nullptr};
+Backend *BackendList[] = {nullptr};
+Backend *PlaybackBackend = nullptr;
+Backend *CaptureBackend = nullptr;
+Backend *BackendLoopback = &gLoopbackBackend;
+
 ALCenum alcGetError(ALCdevice *device) {
     ALCdevice *dev = VerifyDevice(device);
     if (!dev) { // termasuk device NULL TERAMATI
@@ -623,6 +644,61 @@ done:
     if (dev) ALCdevice_DecRef(dev);
 }
 
+// alcFunctions/enumeration were declared but never defined in
+// reversed source (zero stub at runtime: alcGetProcAddress /
+// alcGetEnumValue always failed, TERAMATI r17 wave15al).
+// Define the ALC proc table + enum table (standard values).
+void alGenBuffers(int, unsigned int*);
+const AlcFuncEntry alcFunctions[] = {
+    {"alcCreateContext", (void *)&alcCreateContext},
+    {"alcMakeContextCurrent", (void *)&alcMakeContextCurrent},
+    {"alcProcessContext", (void *)&alcProcessContext},
+    {"alcSuspendContext", (void *)&alcSuspendContext},
+    {"alcDestroyContext", (void *)&alcDestroyContext},
+    {"alcGetCurrentContext", (void *)&alcGetCurrentContext},
+    {"alcGetContextsDevice", (void *)&alcGetContextsDevice},
+    {"alcOpenDevice", (void *)&alcOpenDevice},
+    {"alcCloseDevice", (void *)&alcCloseDevice},
+    {"alcGetError", (void *)&alcGetError},
+    {"alcIsExtensionPresent", (void *)&alcIsExtensionPresent},
+    {"alcGetProcAddress", (void *)&alcGetProcAddress},
+    {"alcGetEnumValue", (void *)&alcGetEnumValue},
+    {"alcGetString", (void *)&alcGetString},
+    {"alcGetIntegerv", (void *)&alcGetIntegerv},
+    {"alcCaptureOpenDevice", (void *)&alcCaptureOpenDevice},
+    {"alcCaptureCloseDevice", (void *)&alcCaptureCloseDevice},
+    {"alcCaptureStart", (void *)&alcCaptureStart},
+    {"alcCaptureStop", (void *)&alcCaptureStop},
+    {"alcCaptureSamples", (void *)&alcCaptureSamples},
+    {"alcSetThreadContext", (void *)&alcSetThreadContext},
+    {"alcGetThreadContext", (void *)&alcGetThreadContext},
+    {"alcLoopbackOpenDeviceSOFT", (void *)&alcLoopbackOpenDeviceSOFT},
+    {"alcIsRenderFormatSupportedSOFT",
+     (void *)&alcIsRenderFormatSupportedSOFT},
+    {"alcRenderSamplesSOFT", (void *)&alcRenderSamplesSOFT},
+    {"alGenBuffers", (void *)&alGenBuffers},
+    {nullptr, nullptr},
+};
+const AlcEnumEntry enumeration[] = {
+    {"ALC_FALSE", 0}, {"ALC_TRUE", 1},
+    {"ALC_FREQUENCY", 0x1007}, {"ALC_REFRESH", 0x1008},
+    {"ALC_SYNC", 0x1009}, {"ALC_MONO_SOURCES", 0x1010},
+    {"ALC_STEREO_SOURCES", 0x1011}, {"ALC_ATTRIBUTES_SIZE", 0x1002},
+    {"ALC_ALL_ATTRIBUTES", 0x1003},
+    {"ALC_DEFAULT_DEVICE_SPECIFIER", 0x1004},
+    {"ALC_DEVICE_SPECIFIER", 0x1005}, {"ALC_EXTENSIONS", 0x1006},
+    {"ALC_MAJOR_VERSION", 0x1000}, {"ALC_MINOR_VERSION", 0x1001},
+    {"ALC_CAPTURE_DEVICE_SPECIFIER", 0x310},
+    {"ALC_CAPTURE_DEFAULT_DEVICE_SPECIFIER", 0x311},
+    {"ALC_CAPTURE_SAMPLES", 0x312},
+    {"AL_GAIN", 0x100A}, {"AL_POSITION", 0x1004},
+    {"AL_VELOCITY", 0x1006}, {"AL_ORIENTATION", 0x100F},
+    {"AL_BUFFER", 0x1009}, {"AL_SOURCE_STATE", 0x1010},
+    {"AL_FORMAT_MONO8", 0x1100}, {"AL_FORMAT_MONO16", 0x1101},
+    {"AL_FORMAT_STEREO8", 0x1102}, {"AL_FORMAT_STEREO16", 0x1103},
+    {nullptr, 0},
+};
+
 ALCboolean alcIsExtensionPresent(ALCdevice *device, const ALCchar *extName) {
     const ALCchar *exts = alcGetString(device, ALC_EXTENSIONS);
     if (!extName || !exts) {
@@ -632,6 +708,7 @@ ALCboolean alcIsExtensionPresent(ALCdevice *device, const ALCchar *extName) {
         return ALC_FALSE;
     }
     size_t len = strlen(extName);
+    if (len == 0) return ALC_FALSE; // orig: "" is not present
     const char *p = exts;
     while ((p = strchr(p, extName[0])) != nullptr) {
         if ((p == exts || isspace((unsigned char)p[-1])) &&

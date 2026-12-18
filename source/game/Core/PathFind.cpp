@@ -877,7 +877,7 @@ float CPathFind::CalcRoadDensity(float x, float y) { // 0x3DD9BC
 
 float CPathFind::CalcDistToAnyConnectingLinks(CPathNode* node,
                                               CVector coors) { // 0x3DDB48
-    float best = kInf;
+    float best = 1000.0f; // TERAMATI r17 orig empty=999.999939
     CVector nodeCoors(NodeX(*node), NodeY(*node), NodeZ(*node));
     int32 region = node->Address.Region;
     for (int32 i = 0; i < node->NumberAdjNodes; i++) {
@@ -891,8 +891,8 @@ float CPathFind::CalcDistToAnyConnectingLinks(CPathNode* node,
         if (d < best)
             best = d;
     }
-    if (best == kInf)
-        return kInf;
+    if (best == 1000.0f)
+        return 1000.0f;
     return std::sqrt(best);
 }
 
@@ -1146,7 +1146,7 @@ CNodeAddress CPathFind::FindNodeClosestToCoorsFavourDirection( // 0x3DE940
         dirX /= len;
         dirY /= len;
     }
-    CNodeAddress result(0xFFFF, 0);
+    CNodeAddress result(0xFFFF, 1); // INFERENSI r17 orig empty=0x1FFFF
     float best = 10000.0f;
     for (int32 region = 0; region < 72; region++) {
         if (!pNodes[region])

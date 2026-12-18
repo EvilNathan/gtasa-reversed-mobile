@@ -45,8 +45,8 @@
 //   widget_ped_move_right and widget_vehicle_steer_right
 //   give (3, 5), widget_ped_move_up gives (4, 5), but
 //   widget_ped_move_down only sets row 5 and keeps the
-//   scanned column, and a name matching none of them only
-//   sets column 1 and keeps the scanned row.
+//   scanned column, and a name matching none of them keeps
+//   the scanned cell (r17 hud _w: orig col 3, rev col 1).
 
 class CHIDJoystickMogaPro : public CHIDJoystick {
 public:

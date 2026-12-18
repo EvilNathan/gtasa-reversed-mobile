@@ -39,9 +39,8 @@
 //   widget_vehicle_steer_right, widget_ped_move_up and
 //   widget_ped_move_down; a hit overrides the scanned cell
 //   with (2,5), (3,5), (2,5), (3,5), (4,5) or (1,5). If the
-//   name matches none of them, col is incremented by 1
-//   (row kept) — so any other non-null name, even "",
-//   shifts the cell one column right versus a null name.
+//   name matches none of them, the scanned cell is kept
+//   (r17 hud _w: orig col 3, rev col 4).
 
 class CHIDJoystickPS3 : public CHIDJoystick {
 public:

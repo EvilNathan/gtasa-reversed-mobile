@@ -413,8 +413,7 @@ ALboolean alIsEffect(ALuint effect) {
     ALCcontext* context = GetContextRef();
     if (!context)
         return 0;
-    // Quirk TERAMATI: id 0 -> AL_TRUE.
-    ALboolean ret = (!effect || LookupEffect(context, effect)) ? 1 : 0;
+    ALboolean ret = LookupEffect(context, effect) ? 1 : 0; // 0=false r17
     ALCcontext_DecRef(context);
     return ret;
 }

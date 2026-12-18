@@ -46,7 +46,7 @@ void FlushEffectPairs(CScriptedEffectPairs& pairs) {
         pair.m_iPartnerUseMode1 = -1;
         pair.m_iEffect2 = -1;
         pair.m_iWaitingTask2 = -1;
-        pair.m_iPartnerTask2 = -1;
+        pair.m_iPartnerTask2 = 0; // INFERENSI r17 diff @28 orig=00
         pair.m_iPartnerUseMode2 = -1;
         pair.m_bUsePartnerImmediately = false;
     }
@@ -147,5 +147,5 @@ int32 CScripted2dEffects::GetIndex(const C2dEffect* effect) {
                           sizeof(C2dEffect))
             return i;
     }
-    return 0;
+    return -1; // not scripted (TERAMATI r17 orig=-1)
 }

@@ -461,6 +461,7 @@ void* g_globAddr[7] = {};
 void* g_globAddrRev[7] = {}; // rev copies (may alias orig)
 
 bool ptrLike(uint64_t v) {
+    v &= 0x00FFFFFFFFFFFFFFull; // untag MTE heap pointers
     return v >= 0x100000000ull && v < 0x800000000000ull;
 }
 // Normalise pointer lanes in dst (copy of src): known
@@ -694,12 +695,17 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
         char label[512];
         std::snprintf(label, sizeof label, "%s tuple=%d", e.sym, tuple);
         seedArena();
-        std::memcpy(g_arenaSnap, g_arena, kArenaSize);
         std::memset(g_obj[0], 0, kObjSize);
         std::memset(g_obj[1], 0, kObjSize);
         seedThis(g_obj[0], e);
         seedThis(g_obj[1], e);
         if (variant) seedVariantGlobals();
+        // Snapshot AFTER seedThis/seedVariantGlobals: they seed
+        // arena objects (fake bank at +0x4000, variant vtables);
+        // the old pre-seed snapshot wiped them on the restore
+        // before the rev call (TERAMATI IsSoundBankLoaded
+        // orig=1 rev=0, GetSoundHeadroom orig=-0.03 rev=0).
+        std::memcpy(g_arenaSnap, g_arena, kArenaSize);
         for (int i = 0; i < 7; ++i)
             if (g_globAddr[i])
                 std::memcpy(g_globSnap + kGlobals[i].off, g_globAddr[i],

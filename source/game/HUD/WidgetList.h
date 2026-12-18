@@ -44,12 +44,19 @@ struct ItemData {
     ItemData()
         : m_RectUVs(0.0f, 1.0f, 1.0f, 0.0f),
           m_Color(255, 255, 255, 255), m_bBorder(false) {
+        // Zero the tails: the temporary copy in the list ctor
+        // otherwise writes uninitialised bytes (r17 hud
+        // CWidgetList ctor diff @176 orig=00 rev=c0).
+        std::memset(m_szItemName, 0, sizeof(m_szItemName));
+        std::memset(m_szItemPrice, 0, sizeof(m_szItemPrice));
         std::strcpy(m_szItemName, "0");
         std::strcpy(m_szItemPrice, "0");
     }
     ItemData(char const* name, char const* price, CRect const& rect,
              CRGBA const& colour, bool border)
         : m_RectUVs(rect), m_Color(colour), m_bBorder(border) {
+        std::memset(m_szItemName, 0, sizeof(m_szItemName));
+        std::memset(m_szItemPrice, 0, sizeof(m_szItemPrice));
         std::strcpy(m_szItemName, name ? name : "0");
         std::strcpy(m_szItemPrice, price ? price : "0");
     }
