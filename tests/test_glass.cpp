@@ -35,6 +35,7 @@ static uint32 g_lastIm3dCount;
 static int32 g_lastIndexedCount;
 static const char* g_lastIm3dVerts;
 static bool g_im3dOk = true;
+static bool g_swapTexOnState10;
 static uint32 g_timeMs = 10000;
 static bool g_groundFound = true;
 static float g_groundZ = 4.5f;
@@ -50,9 +51,14 @@ alignas(16) static char g_surfaceInfos[0x100];
 static CBaseModelInfo* g_modelPtrs[64];
 static char g_tempVerts[0x2000 * 0x24];
 static char g_rasterA, g_rasterB, g_rasterC;
-static void* g_texA = &g_rasterA;
-static void* g_texB = &g_rasterB;
-static void* g_texC = &g_rasterC;
+// Texture objects: first word is the raster pointer the render
+// passes hand to RwRenderStateSet(1, ...).
+static void* g_texObjA = &g_rasterA;
+static void* g_texObjB = &g_rasterB;
+static void* g_texObjC = &g_rasterC;
+static void* g_texA = &g_texObjA;
+static void* g_texB = &g_texObjB;
+static void* g_texC = &g_texObjC;
 
 // ---- weak stubs (already reversed elsewhere) --------------------------
 __attribute__((weak)) CVector CrossProduct(const CVector& a,
@@ -149,9 +155,15 @@ bool stub_testSphere(const CColSphere&, const CVector*,
                             const CColTrianglePlane&) {
     return g_sphereHit;
 }
+extern void* stub_texA asm("gpShadowExplosionTex");
+static void* g_texBPtr;
 void stub_renderState(int32 state, void* value)
     asm("_Z16RwRenderStateSet13RwRenderStatePv");
 void stub_renderState(int32 state, void* value) {
+    if (g_swapTexOnState10 && state == 10) {
+        g_swapTexOnState10 = false;
+        stub_texA = g_texBPtr;
+    }
     if (g_renderStateCalls < 64) {
         g_lastStates[g_renderStateCalls] = state;
         g_lastStateValues[g_renderStateCalls] =
@@ -191,7 +203,6 @@ extern uint32 stub_timeMs asm("_ZN6CTimer22m_snTimeInMillisecondsE");
 uint32 stub_timeMs;
 extern void* stub_pool asm("_ZN6CPools14ms_pObjectPoolE");
 void* stub_pool;
-extern void* stub_texA asm("gpShadowExplosionTex");
 void* stub_texA;
 extern void* stub_texB asm("gpCrackedGlassTex");
 void* stub_texB;
@@ -265,6 +276,7 @@ static void clearPanes() {
 
 int main() {
     stub_texA = g_texA;
+    g_texBPtr = g_texB;
     stub_texB = g_texB;
     stub_texC = g_texC;
     stub_timeMs = g_timeMs;
@@ -364,6 +376,21 @@ int main() {
     int before = g_im3dCalls;
     CGlass::RenderReflectionPolys();
     CHECK(g_im3dCalls == before); // empty at base
+    // RenderHiLightPolys loads gpShadowExplosionTex only after
+    // the two leading render states (orig 0x6D0D14): swapping
+    // the global inside RwRenderStateSet(10, 2) must change the
+    // raster passed to RwRenderStateSet(1, ...).
+    stub_texA = g_texA;
+    TempBufferVerticesStoredHiLight = 3;
+    TempBufferIndicesStoredHiLight = 3;
+    g_renderStateCalls = 0;
+    g_swapTexOnState10 = true;
+    CGlass::RenderHiLightPolys();
+    CHECK(g_renderStateCalls == 3);
+    CHECK(g_lastStates[2] == 1 &&
+          g_lastStateValues[2] ==
+              reinterpret_cast<uintptr_t>(&g_rasterB));
+    stub_texA = g_texA;
     // Full Render: counters reset, pane fills, passes flush.
     fieldAt<uint16>(stub_colours, 0x2A) = 0x11;
     fieldAt<uint16>(stub_colours, 0x2C) = 0x22;

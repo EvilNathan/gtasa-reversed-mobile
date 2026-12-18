@@ -65,20 +65,31 @@ void stub_RwTextureDestroy(void*) asm("RwTextureDestroy");
 void stub_RwTextureDestroy(void*) {}
 void stub_RwRenderStateSet(int32, void*) asm("RwRenderStateSet");
 void stub_RwRenderStateSet(int32, void*) {}
+static int stub_littleCalls, stub_transformCalls, stub_indexedCalls,
+    stub_endCalls;
+static uint32 stub_lastTransformCount;
+static int32 stub_lastIndexedCount;
 void* stub_RwIm3DTransform(void*, uint32, void*, uint32) asm("RwIm3DTransform");
-void* stub_RwIm3DTransform(void* v, uint32, void*, uint32) { return v; }
+void* stub_RwIm3DTransform(void* v, uint32 count, void*, uint32) {
+    stub_transformCalls++;
+    stub_lastTransformCount = count;
+    return v;
+}
 void stub_RwIm3DRenderIndexedPrimitive(int32, uint16*, int32)
     asm("RwIm3DRenderIndexedPrimitive");
-void stub_RwIm3DRenderIndexedPrimitive(int32, uint16*, int32) {}
+void stub_RwIm3DRenderIndexedPrimitive(int32, uint16*, int32 count) {
+    stub_indexedCalls++;
+    stub_lastIndexedCount = count;
+}
 void stub_RwIm3DRenderPrimitive(int32) asm("RwIm3DRenderPrimitive");
 void stub_RwIm3DRenderPrimitive(int32) {}
 void stub_RwIm3DEnd() asm("RwIm3DEnd");
-void stub_RwIm3DEnd() {}
+void stub_RwIm3DEnd() { stub_endCalls++; }
 void stub_RwV3dTransformPoints(CVector*, const CVector*, int32, const void*)
     asm("RwV3dTransformPoints");
 void stub_RwV3dTransformPoints(CVector*, const CVector*, int32, const void*) {}
 void stub_LittleTest() asm("_Z10LittleTestv");
-void stub_LittleTest() {}
+void stub_LittleTest() { stub_littleCalls++; }
 void stub_DefinedState() asm("_Z12DefinedStatev");
 void stub_DefinedState() {}
 void stub_emuSetWater(uint8) asm("_Z12emu_SetWaterh");
@@ -178,36 +189,37 @@ int16 stub_MI_BEACHTOWEL03 asm("MI_BEACHTOWEL03") = 107;
 int16 stub_MI_BEACHTOWEL04 asm("MI_BEACHTOWEL04") = 108;
 float stub_aAlphaFade[8] asm("aAlphaFade") = {1, 1, 1, 1, 1, 1, 1, 1};
 
-// Shared TU globals.
+// Shared TU globals: storage is defined in WaterLevel.cpp itself
+// (adapter two-sided audit), so these are extern views of it.
 struct StubVertex { float x, y, z, nx, ny, nz; uint32 colour; float u, v; };
-StubVertex stub_TempVertexBuffer[4096] asm("TempVertexBuffer") = {};
-uint16 stub_TempIndexList[8192] asm("TempBufferRenderIndexList") = {};
-int32 stub_VertsStored asm("TempBufferVerticesStored") = 0;
-int32 stub_IndicesStored asm("TempBufferIndicesStored") = 0;
-uint8 stub_ColourR[2048] asm("TempColourBufferR") = {};
-uint8 stub_ColourG[2048] asm("TempColourBufferG") = {};
-uint8 stub_ColourB[2048] asm("TempColourBufferB") = {};
-int32 stub_ColourIndex asm("TempColourBufferIndex") = 0;
-int32 stub_DetailedDist asm("DETAILEDWATERDIST") = 48;
-bool stub_bSplitBigPolys asm("bSplitBigPolys") = true;
-CRGBA stub_WaterColor asm("WaterColor") = {100, 100, 100, 255};
-CRGBA stub_WaterColorDebug asm("WaterColorDebug") = {100, 100, 100, 255};
-int32 stub_AlphaMain asm("AlphaMain") = 160;
-float stub_TextureShiftU asm("TextureShiftU") = 0.0f;
-float stub_TextureShiftV asm("TextureShiftV") = 0.0f;
-float stub_TextureShiftSecondU asm("TextureShiftSecondU") = 0.0f;
-float stub_TextureShiftSecondV asm("TextureShiftSecondV") = 0.0f;
-float stub_HighLightU asm("TextureShiftHighLightU") = 0.0f;
-float stub_HighLightV asm("TextureShiftHighLightV") = 0.0f;
-float stub_CurrentU asm("CurrentTextureShiftU") = 0.5f;
-float stub_CurrentV asm("CurrentTextureShiftV") = 0.5f;
-float stub_CurrentSecondU asm("CurrentTextureShiftSecondU") = 0.5f;
-float stub_CurrentSecondV asm("CurrentTextureShiftSecondV") = 0.5f;
-CVector stub_VecNormal asm("VecForWaterNormalCalculation") ;
-int32 stub_CamMinX asm("CameraRangeMinX") = 0;
-int32 stub_CamMaxX asm("CameraRangeMaxX") = 0;
-int32 stub_CamMinY asm("CameraRangeMinY") = 0;
-int32 stub_CamMaxY asm("CameraRangeMaxY") = 0;
+extern StubVertex stub_TempVertexBuffer[] asm("TempVertexBuffer");
+extern uint16 stub_TempIndexList[] asm("TempBufferRenderIndexList");
+extern int32 stub_VertsStored asm("TempBufferVerticesStored");
+extern int32 stub_IndicesStored asm("TempBufferIndicesStored");
+extern uint8 stub_ColourR[] asm("TempColourBufferR");
+extern uint8 stub_ColourG[] asm("TempColourBufferG");
+extern uint8 stub_ColourB[] asm("TempColourBufferB");
+extern int32 stub_ColourIndex asm("TempColourBufferIndex");
+extern int32 stub_DetailedDist asm("DETAILEDWATERDIST");
+extern bool stub_bSplitBigPolys asm("bSplitBigPolys");
+extern CRGBA stub_WaterColor asm("WaterColor");
+extern CRGBA stub_WaterColorDebug asm("WaterColorDebug");
+extern int32 stub_AlphaMain asm("AlphaMain");
+extern float stub_TextureShiftU asm("TextureShiftU");
+extern float stub_TextureShiftV asm("TextureShiftV");
+extern float stub_TextureShiftSecondU asm("TextureShiftSecondU");
+extern float stub_TextureShiftSecondV asm("TextureShiftSecondV");
+extern float stub_HighLightU asm("TextureShiftHighLightU");
+extern float stub_HighLightV asm("TextureShiftHighLightV");
+extern float stub_CurrentU asm("CurrentTextureShiftU");
+extern float stub_CurrentV asm("CurrentTextureShiftV");
+extern float stub_CurrentSecondU asm("CurrentTextureShiftSecondU");
+extern float stub_CurrentSecondV asm("CurrentTextureShiftSecondV");
+extern CVector stub_VecNormal asm("VecForWaterNormalCalculation");
+extern int32 stub_CamMinX asm("CameraRangeMinX");
+extern int32 stub_CamMaxX asm("CameraRangeMaxX");
+extern int32 stub_CamMinY asm("CameraRangeMinY");
+extern int32 stub_CamMaxY asm("CameraRangeMaxY");
 void* stub_gpWaterTex asm("gpWaterTex") = nullptr;
 void* stub_gpSeaBedTex asm("gpSeaBedTex") = nullptr;
 void* stub_gpWaterWakeTex asm("gpWaterWakeTex") = nullptr;
@@ -455,6 +467,27 @@ int main() {
     CWaterLevel::m_nWaterConfiguration = 0;
     CWaterLevel::ChangeWaterConfiguration(0); // no re-init
     CHECK(CWaterLevel::m_nWaterConfiguration == 0);
+
+    // RenderAndEmptyRenderBuffer: guard is != 0 (cbz in all 9
+    // inlined FlushTempBuffer copies), so a negative vertex
+    // counter still flushes with the counter as uint32 count;
+    // zero skips the sinks but still resets both counters.
+    ResetWater();
+    stub_littleCalls = stub_transformCalls = stub_indexedCalls =
+        stub_endCalls = 0;
+    stub_VertsStored = -1;
+    stub_IndicesStored = -2;
+    CWaterLevel::RenderAndEmptyRenderBuffer();
+    CHECK(stub_littleCalls == 1 && stub_transformCalls == 1 &&
+          stub_indexedCalls == 1 && stub_endCalls == 1);
+    CHECK(stub_lastTransformCount == 0xFFFFFFFFu);
+    CHECK(stub_lastIndexedCount == -2);
+    CHECK(stub_VertsStored == 0 && stub_IndicesStored == 0);
+    stub_VertsStored = 0;
+    stub_IndicesStored = 9;
+    CWaterLevel::RenderAndEmptyRenderBuffer();
+    CHECK(stub_littleCalls == 1 && stub_transformCalls == 1);
+    CHECK(stub_VertsStored == 0 && stub_IndicesStored == 0);
 
     if (failures == 0)
         std::printf("all water level tests passed\n");

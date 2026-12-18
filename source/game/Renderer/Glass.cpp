@@ -222,7 +222,12 @@ namespace {
 
 // One temp-buffer pass. baseVerts/baseIndices are the segment
 // bases the counters were reset to; empty means counter == base.
-void renderPolys(void* texture, int32& verticesStored,
+// textureSlot is the address of the gp*Tex global: the original
+// RenderHiLightPolys loads the global only after the two leading
+// render states (TERAMATI ab39a4ce 0x6D0D14), so the texture
+// pointer must be reloaded at the point of use, not cached by the
+// caller. Shattered/Reflection load it before any sink either way.
+void renderPolys(void* const* textureSlot, int32& verticesStored,
                  int32& indicesStored, int32 baseVerts,
                  int32 baseIndices, bool hiLightStates) {
     if (verticesStored == baseVerts)
@@ -231,7 +236,7 @@ void renderPolys(void* texture, int32& verticesStored,
         renderState(10, 2);
         renderState(11, 2);
     }
-    renderState(1, *reinterpret_cast<uintptr_t*>(texture));
+    renderState(1, *reinterpret_cast<uintptr_t*>(*textureSlot));
     if (!hiLightStates) {
         renderState(10, 5);
         renderState(11, 6);
@@ -252,20 +257,20 @@ void renderPolys(void* texture, int32& verticesStored,
 } // namespace
 
 void CGlass::RenderHiLightPolys() {
-    renderPolys(ext_shadowExplosionTex,
+    renderPolys(&ext_shadowExplosionTex,
                 TempBufferVerticesStoredHiLight,
                 TempBufferIndicesStoredHiLight, 0, 0, true);
 }
 
 void CGlass::RenderShatteredPolys() {
-    renderPolys(ext_crackedGlassTex,
+    renderPolys(&ext_crackedGlassTex,
                 TempBufferVerticesStoredShattered,
                 TempBufferIndicesStoredShattered, 0x400, 0x800,
                 false);
 }
 
 void CGlass::RenderReflectionPolys() {
-    renderPolys(ext_shadowHeadLightsTex,
+    renderPolys(&ext_shadowHeadLightsTex,
                 TempBufferVerticesStoredReflection,
                 TempBufferIndicesStoredReflection, 0x600, 0xC00,
                 false);

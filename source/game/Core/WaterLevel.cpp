@@ -250,9 +250,13 @@ const CVector& CameraPos() {
 }
 
 // Flush the shared temp buffer exactly like the inlined copies in the
-// original (RenderAndEmptyRenderBuffer body).
+// original (RenderAndEmptyRenderBuffer body). Guard is != 0, not > 0:
+// all 9 inlined copies in this TU (RenderWater x2, RenderAndEmpty-
+// RenderBuffer, RenderBoatWakes, the four OneLayer renderers,
+// RenderWakeSegment) test the counter with cbz (TERAMATI ab39a4ce),
+// so a negative counter still flushes.
 void FlushTempBuffer() {
-    if (TempBufferVerticesStored > 0) {
+    if (TempBufferVerticesStored != 0) {
         LittleTest();
         if (RwIm3DTransform(TempVertexBuffer,
                             static_cast<uint32>(TempBufferVerticesStored),
