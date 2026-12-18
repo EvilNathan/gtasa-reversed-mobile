@@ -1445,10 +1445,12 @@ void CVehicleModelInfo::GetWheelPosn(int32 index, CVector& posn,
              parent = FrameParent(parent))
             RwMatrixTransform(matrix, &parent->modelling,
                           static_cast<RwOpCombineType>(2));
-        posn = *reinterpret_cast<CVector*>(&matrix->pos);
+        std::memcpy(static_cast<void*>(&posn), &matrix->pos,
+                    sizeof(posn));
         RwMatrixDestroy(matrix);
     } else {
-        posn = *reinterpret_cast<CVector*>(&frame->modelling.pos);
+        std::memcpy(static_cast<void*>(&posn),
+                    &frame->modelling.pos, sizeof(posn));
     }
 }
 

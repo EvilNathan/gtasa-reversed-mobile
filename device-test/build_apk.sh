@@ -18,12 +18,22 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/toolchain/jdk17}"
 export TMPDIR="${TMPDIR:-$HOME/tmp-big}"
 mkdir -p "$TMPDIR"
 
+# Perekam GL (batch19): header wajib identik hasil generator;
+# stale/edit tangan = build berhenti sebelum kerja mahal.
+# Belum ada case yang meng-include header ini (prasyarat wave26).
+python3 tools/gl_recorder_gen.py --check-header native/gl_recorder.h
+
 GTASA_LIB_DIR="${GTASA_LIB_DIR:-$HOME/workspace/samptest/app/src/main/jniLibs/arm64-v8a}"
 for lib in libGTASA.so libSCAnd.so libOpenAL64.so; do
     [ -f "$GTASA_LIB_DIR/$lib" ] || { echo "missing $GTASA_LIB_DIR/$lib"; exit 1; }
     cp -f "$GTASA_LIB_DIR/$lib" "$BUILD/lib/arm64-v8a/$lib"
 done
 echo "libGTASA.so sha256: $(sha256sum "$BUILD/lib/arm64-v8a/libGTASA.so" | cut -d' ' -f1)"
+# Tabel perekam wajib menutup semua import gl*/egl* orig (74 slot
+# GOT batch18); import GL baru tanpa klasifikasi = build gagal.
+"$TC/llvm-nm" -D -u "$BUILD/lib/arm64-v8a/libGTASA.so" \
+    > "$BUILD/gl-undef-orig.txt"
+python3 tools/gl_recorder_gen.py --check-orig "$BUILD/gl-undef-orig.txt"
 
 # 1. reversed code as static lib (arm64)
 cmake -S "$ROOT" -B "$ROOT/build-android" \
@@ -96,6 +106,8 @@ for src in native/tests/*.cpp native/noop.cpp; do
     DTREV_OBJS+=("$obj")
     if [ ! -f "$obj" ] || [ "$src" -nt "$obj" ] \
        || [ native/framework.h -nt "$obj" ] \
+       || [ native/time_rand.h -nt "$obj" ] \
+       || [ native/gl_recorder.h -nt "$obj" ] \
        || [ native/cases.inc -nt "$obj" ] \
        || [ native/ledger.inc -nt "$obj" ]; then
         echo "$src $obj"
@@ -118,6 +130,10 @@ python3 tools/gen_aliases.py "$BUILD/defined.txt" "$ROOT/ledger/functions-arm64.
     "${DTREV_OBJS[@]}" "$BUILD/stubs.S" "$BUILD/aliases.S"
 python3 tools/neuter_init.py "$BUILD/lib/arm64-v8a/libdtrev.so"
 echo "libdtrev.so: $(du -h "$BUILD/lib/arm64-v8a/libdtrev.so" | cut -f1)"
+# Sisi rev juga wajib tertutup tabel perekam yang sama.
+"$TC/llvm-nm" -D -u "$BUILD/lib/arm64-v8a/libdtrev.so" \
+    > "$BUILD/gl-undef-rev.txt"
+python3 tools/gl_recorder_gen.py --check-rev "$BUILD/gl-undef-rev.txt"
 
 # 5. libdtloader.so: JNI + fork-per-case runner
 "$CXX" -O2 -std=c++17 -fPIC -shared -o "$BUILD/lib/arm64-v8a/libdtloader.so" \

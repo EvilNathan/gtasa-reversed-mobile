@@ -344,8 +344,9 @@ void CAttractorScanner::ScanForAttractorsInPtrList(CPtrList& list,
             objectFlag = (objectFlags >> 24) & 1;
             if (objectFlags & (1u << 6))
                 continue;
-            const uint64 entityFlags =
-                *reinterpret_cast<uint64*>(&entity->m_nFlags);
+            uint64 entityFlags;
+            std::memcpy(&entityFlags, &entity->m_nFlags,
+                        sizeof(entityFlags));
             if (!(entityFlags & 0x40004))
                 continue;
         }

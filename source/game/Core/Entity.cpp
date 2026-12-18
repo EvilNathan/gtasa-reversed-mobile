@@ -2042,7 +2042,8 @@ void CEntity::ProcessLightsForEntity() {
     else
         night = 1.0f + (1260.0f - minutes) / -60.0f;
 
-    const uint64 flags = *reinterpret_cast<uint64*>(&m_nFlags);
+    uint64 flags;
+    std::memcpy(&flags, &m_nFlags, sizeof(flags));
     if ((flags & 0x280) != 0x80) // visible and not distance-fade
         return;
     if (GetType() == 2) {
