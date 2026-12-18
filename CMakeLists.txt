@@ -1341,6 +1341,18 @@ if(ANDROID)
 else()
     target_sources(gtarev PRIVATE source/hook/TargetHost.cpp)
     enable_testing()
+    # Host-only warning hygiene (warnings-triage, batch10):
+    # -Wall surfaces unused/sign regressions in host tests, while
+    # -Wno-invalid-offsetof silences the intentional VALIDATE_OFFSET
+    # checks on polymorphic/non-standard-layout types (87% of the
+    # previous warning noise). Android/device-test flags unchanged.
+    # gtarev is defined above this branch, so it needs an explicit
+    # target option; add_compile_options covers the test targets
+    # defined below.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(gtarev PRIVATE -Wall -Wno-invalid-offsetof)
+        add_compile_options(-Wall -Wno-invalid-offsetof)
+    endif()
     # Host tests define strong recording shadows for externals;
     # as more TUs reverse, transitive archive pulls increasingly
     # bring the real definitions into the same link. First
