@@ -4575,6 +4575,12 @@ void CAEVehicleAudioEntity::AddAudioEvent(int32 event,
 void CAEVehicleAudioEntity::AddAudioEvent(int32 event, float value) {
     CAESound scratch;
     scratch.m_pPhysicalEntity = nullptr;
+    // Entry gates TERAMATI disasm ab39a4ce 0x487734: tiga bank
+    // wajib termuat sebelum switch event 0x4E..0x7A.
+    if (!AEAudioHardware.IsSoundBankLoaded(0x8A, 0x13) ||
+        !AEAudioHardware.IsSoundBankLoaded(0x27, 2) ||
+        !AEAudioHardware.IsSoundBankLoaded(0x1B, 3))
+        return;
     auto play = [&](int16 slot, int16 sound, float volume,
                     float rollOff, float frequencyVariance,
                     uint16 environment, int32 audioEvent,

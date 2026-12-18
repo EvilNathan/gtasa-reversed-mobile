@@ -104,12 +104,22 @@ uint8 SoundManagerAreSoundsOfThisEvent(void*, int16, void*) {
 
 static int loadedBank = -1;
 static int loadedSlot = -1;
+static int bankCheckMask = -1; // -1: perilaku lama
+static int bankChecks[8][2] = {};
+static int bankCheckCount = 0;
 void CAEAudioHardware::LoadSoundBank(uint16 bank, int16 slot) {
     loadedBank = bank;
     loadedSlot = slot;
 }
 uint8 CAEAudioHardware::IsSoundBankLoaded(uint16 bank,
                                           int16 slot) {
+    if (bankCheckCount < 8) {
+        bankChecks[bankCheckCount][0] = bank;
+        bankChecks[bankCheckCount][1] = slot;
+    }
+    ++bankCheckCount;
+    if (bankCheckMask >= 0)
+        return (bankCheckMask >> (bankCheckCount - 1)) & 1;
     return bank == loadedBank && slot == loadedSlot;
 }
 
@@ -280,6 +290,30 @@ int main() {
     At<int16>(vehicleStorage, 0x32) = 0x1C9;
     CHECK_NEAR(entity->GetVolumeForDummyIdle(0.5f, 0.5f), -33.0f);
     CHECK_NEAR(entity->GetFrequencyForDummyIdle(0.5f, 0.5f), 1.0f);
+
+    // AddAudioEvent(int,float) entry gates (disasm 0x487734):
+    // bank (0x8A,0x13), (0x27,2), (0x1B,3) berurutan, gagal
+    // pertama berhenti; lulus semua lanjut ke switch event.
+    bankCheckMask = 0;
+    bankCheckCount = 0;
+    entity->AddAudioEvent(0x5A, 0.0f);
+    CHECK(bankCheckCount == 1);
+    CHECK(bankChecks[0][0] == 0x8A && bankChecks[0][1] == 0x13);
+    bankCheckMask = 1;
+    bankCheckCount = 0;
+    entity->AddAudioEvent(0x5A, 0.0f);
+    CHECK(bankCheckCount == 2);
+    CHECK(bankChecks[1][0] == 0x27 && bankChecks[1][1] == 2);
+    bankCheckMask = 3;
+    bankCheckCount = 0;
+    entity->AddAudioEvent(0x5A, 0.0f);
+    CHECK(bankCheckCount == 3);
+    CHECK(bankChecks[2][0] == 0x1B && bankChecks[2][1] == 3);
+    bankCheckMask = 7;
+    bankCheckCount = 0;
+    entity->AddAudioEvent(0x4D, 0.0f); // di luar switch: tetap gate
+    CHECK(bankCheckCount == 3);
+    bankCheckMask = -1;
 
     // Helicopter disable/enable statics.
     CAEVehicleAudioEntity::DisableHelicoptors();
