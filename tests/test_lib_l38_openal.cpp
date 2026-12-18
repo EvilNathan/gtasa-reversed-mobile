@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <vector>
 using namespace l38;
 
@@ -18,6 +19,7 @@ extern "C" {
 bool TrapALError = false;
 int LogLevel = 0;
 float ZScale = 1.0f;
+float ConeScale = 1.0f;
 L38Context *GetContextRef() {
     if (gCtx) gCtx->refCount.fetch_add(1);
     return gCtx;
@@ -29,13 +31,69 @@ void InitializeCriticalSection(void *m) {
 void al_print(const char *, const char *, const char *, ...) {}
 static const char *gLayout = nullptr;
 const char *L38ConfigLayoutValue(const char *) { return gLayout; }
-void GetLerpedHrtfCoeffs(L38Device *, float, float, float, float *cl,
-                         float *cr, int *dl, int *dr) {
-    cl[0] = 0.5f; cr[0] = 0.25f; *dl = 0; *dr = 0;
+void GetLerpedHrtfCoeffs(const MixHrtf *, float, float, float gain,
+                         float (*coeffs)[2], unsigned *delays) {
+    coeffs[0][0] = 0.5f * gain; coeffs[0][1] = 0.25f * gain;
+    delays[0] = delays[1] = 0;
 }
-void GetMovingHrtfCoeffs(L38Device *, float, float, float, float *cl,
-                         float *cr, int *dl, int *dr) {
-    cl[0] = 0.5f; cr[0] = 0.25f; *dl = 0; *dr = 0;
+int GetMovingHrtfCoeffs(const MixHrtf *, float, float, float gain, float,
+                        int, float (*coeffs)[2], unsigned *delays,
+                        float (*coeffStep)[2], int *delayStep) {
+    coeffs[0][0] = 0.5f * gain; coeffs[0][1] = 0.25f * gain;
+    coeffStep[0][0] = coeffStep[0][1] = 0;
+    delays[0] = delays[1] = 0; delayStep[0] = delayStep[1] = 0;
+    return 7;
+}
+void Resample_copy32_C(const float *in, unsigned, unsigned, float *out,
+                       unsigned samples) {
+    memcpy(out, in, (samples + 1) * sizeof(float));
+}
+void Resample_point32_C(const float *in, unsigned frac, unsigned inc,
+                        float *out, unsigned samples) {
+    unsigned idx = 0;
+    for (unsigned i = 0; i <= samples; ++i) {
+        out[i] = in[idx]; unsigned sum = frac + inc;
+        idx += sum >> 14; frac = sum & 0x3fff;
+    }
+}
+void Resample_lerp32_C(const float *in, unsigned frac, unsigned inc,
+                       float *out, unsigned samples) {
+    unsigned idx = 0;
+    for (unsigned i = 0; i <= samples; ++i) {
+        float mu = (float)frac / 16384.0f;
+        out[i] = in[idx] + mu * (in[idx + 1] - in[idx]);
+        unsigned sum = frac + inc; idx += sum >> 14; frac = sum & 0x3fff;
+    }
+}
+void Resample_cubic32_C(const float *in, unsigned frac, unsigned inc,
+                        float *out, unsigned samples) {
+    Resample_lerp32_C(in, frac, inc, out, samples);
+}
+void MixDirect_C(const MixDirectParams *params, const float *in, unsigned chan,
+                 unsigned outPos, unsigned bufferSize, unsigned samples) {
+    for (int c = 0; c < 9; ++c) {
+        float gain = params->gains[chan][c];
+        if (gain < 1e-5f) continue;
+        if (outPos == 0) params->clickRemoval[c] -= gain * in[0];
+        for (unsigned i = 0; i < samples; ++i)
+            params->outBuffer[c][outPos + i] += gain * in[i];
+        if (outPos + samples == bufferSize)
+            params->pendingClicks[c] += gain * in[samples];
+    }
+}
+void MixSend_C(const MixSendParams *params, const float *in, unsigned outPos,
+               unsigned bufferSize, unsigned samples) {
+    if (params->gain < 1e-5f) return;
+    float *wet = reinterpret_cast<float *>(
+        reinterpret_cast<char *>(params->slot) + 0x100);
+    float *click = reinterpret_cast<float *>(
+        reinterpret_cast<char *>(params->slot) + 0x2100);
+    float *pending = reinterpret_cast<float *>(
+        reinterpret_cast<char *>(params->slot) + 0x2104);
+    if (outPos == 0) *click -= params->gain * in[0];
+    for (unsigned i = 0; i < samples; ++i)
+        wet[outPos + i] += params->gain * in[i];
+    if (outPos + samples == bufferSize) *pending += params->gain * in[samples];
 }
 } // extern "C"
 
@@ -101,10 +159,10 @@ int main() {
     aluInitPanning(&dev);
     CHECK(dev.numChan == 2 && dev.chanMap[0] == 0 && dev.chanMap[1] == 1);
     float gains[9] = {};
-    ComputeAngleGains(&dev, gains, 0.0f, 0.0f, 1.0f);
+    ComputeAngleGains(&dev, 0.0f, 0.0f, 1.0f, gains);
     CHECK(NEAR(gains[0], 0.7071f) && NEAR(gains[1], 0.7071f));
     memset(gains, 0, sizeof(gains));
-    ComputeAngleGains(&dev, gains, 3.1415927f, 3.1415927f, 0.5f);
+    ComputeAngleGains(&dev, 3.1415927f, 3.1415927f, 0.5f, gains);
     CHECK(NEAR(gains[0], 0.5f) && NEAR(gains[1], 0.5f)); // elevation>=pi
     L38Device mono; mono.fmtChannels = 0x1500;
     aluInitPanning(&mono);
@@ -161,72 +219,110 @@ int main() {
     CHECK(NEAR(dout[0], 0.0f)); // overwritten, not accumulated
     DedicatedDestroy(ded);
 
-    // disconnect
-    L38Device ddev; L38Context dctx; L38Source src;
-    src.state = 0x1012; src.position = 123; src.fracOffset = 5;
-    L38Source *srcs[] = {&src};
-    dctx.sources = srcs; dctx.numSources = 1; ddev.contexts = &dctx;
-    aluHandleDisconnect(&ddev);
-    CHECK(ddev.connected == 0 && src.state == 0x1014);
-    CHECK(src.positionSaved == 123 && src.fracOffset == 0);
-    CHECK(dctx.numSources == 0);
-
-    // calc params + mix + aluMixData
-    L38Device mdev; mdev.fmtChannels = 0x1501; mdev.frequency = 48000;
-    aluInitPanning(&mdev);
-    std::vector<float> bufs[9];
-    for (int ch = 0; ch < 9; ++ch) {
-        bufs[ch].assign(2048, 0);
-        mdev.mixBuffers[ch] = bufs[ch].data();
+    // disconnect (DWARF layout)
+    {
+        auto ddev = std::make_unique<MixDevice>();
+        auto dctx = std::make_unique<MixContext>();
+        auto src = std::make_unique<MixSourceState>();
+        memset(ddev.get(), 0, sizeof(MixDevice));
+        memset(dctx.get(), 0, sizeof(MixContext));
+        memset(src.get(), 0, sizeof(MixSourceState));
+        ddev->connected = 1;
+        src->state = 0x1012; src->buffersInQueue = 3;
+        src->positionSamples = 123; src->positionFraction = 5;
+        MixSourceState *srcs[] = {src.get()};
+        dctx->activeSources = srcs; dctx->activeSourceCount = 1;
+        ddev->contextList = dctx.get();
+        aluHandleDisconnect(ddev.get());
+        CHECK(ddev->connected == 0 && src->state == 0x1014);
+        CHECK(src->buffersPlayed == 3 && src->positionSamples == 0);
+        CHECK(src->positionFraction == 0 && dctx->activeSourceCount == 0);
     }
-    mdev.outChannels = 2;
-    L38Context mctx; mctx.device = &mdev; mctx.distanceModel = 2;
-    L38Source msrc; msrc.context = &mctx; msrc.state = 0x1012;
-    msrc.pos[2] = -2.0f; // 2m ahead, inverse clamped -> gain 0.5
-    std::vector<float> data(4800, 0.5f);
-    msrc.data = data.data(); msrc.dataLength = (int)data.size();
-    L38Source voice;
-    CalcSourceParams(&voice, &msrc);
-    CHECK(voice.directGains[0] > 0.3f && voice.directGains[0] < 0.4f);
-    msrc.directGains[0] = voice.directGains[0];
-    msrc.directGains[1] = voice.directGains[1];
-    L38Source *msrcs[] = {&msrc};
-    mctx.sources = msrcs; mctx.numSources = 1;
-    mdev.contexts = &mctx;
-    std::vector<float> outbuf(256 * 2, 0);
-    aluMixData(&mdev, outbuf.data(), 256);
-    CHECK(outbuf[0] > 0.1f && NEAR(outbuf[0], outbuf[1]));
-    CHECK(msrc.position == 256);
-    // non-attenuated: no distance falloff
-    L38Source voice2;
-    CalcNonAttnSourceParams(&voice2, &msrc);
-    CHECK(voice2.directGains[0] > voice.directGains[0]);
-    // MixSource stops at end
-    msrc.position = 4790; msrc.looping = false;
-    MixSource(&msrc, &mdev, 256);
-    CHECK(msrc.state == 0x1014);
 
-    // HRTF direct (both symbols)
+    // calc params + mix + aluMixData (DWARF mixer)
+    {
+        auto mdev = std::make_unique<MixDevice>();
+        auto mctx = std::make_unique<MixContext>();
+        auto lis = std::make_unique<MixListener>();
+        auto msrc = std::make_unique<MixSourceState>();
+        memset(mdev.get(), 0, sizeof(MixDevice));
+        memset(mctx.get(), 0, sizeof(MixContext));
+        memset(lis.get(), 0, sizeof(MixListener));
+        memset(msrc.get(), 0, sizeof(MixSourceState));
+        mdev->frequency = 48000; mdev->fmtChans = 0x1501;
+        mdev->fmtType = 0x1406; mdev->numChan = 2;
+        mdev->speaker2Chan[0] = 0; mdev->speaker2Chan[1] = 1;
+        mdev->speakerAngle[0] = -1.57079637f;
+        mdev->speakerAngle[1] = 1.57079637f;
+        mdev->channelOffsets[0] = 0; mdev->channelOffsets[1] = 1;
+        for (int i = 2; i < 9; ++i) mdev->channelOffsets[i] = -1;
+        MixBackendFuncs funcs{};
+        funcs.lock = [](MixDevice *) {};
+        funcs.unlock = [](MixDevice *) {};
+        mdev->funcs = &funcs;
+        lis->gain = 1; lis->metersPerUnit = 1;
+        lis->forward[2] = -1; lis->up[1] = 1;
+        lis->params.matrix[0] = lis->params.matrix[5] =
+            lis->params.matrix[10] = lis->params.matrix[15] = 1;
+        mctx->listener = lis.get(); mctx->device = mdev.get();
+        mctx->distanceModel = 0xd002; mctx->dopplerFactor = 1;
+        mctx->dopplerVelocity = 1; mctx->speedOfSound = 343.3f;
+        std::vector<float> data(4800, 0.5f);
+        MixBuffer buffer{}; memset(&buffer, 0, sizeof(buffer));
+        buffer.data = data.data(); buffer.frequency = 48000;
+        buffer.sampleLen = 4800; buffer.fmtChannels = 0x1500;
+        buffer.fmtType = 0x1406; buffer.loopEnd = 4800;
+        MixBufferItem item{&buffer, nullptr, nullptr};
+        msrc->pitch = 1; msrc->gain = 1; msrc->maxGain = 1;
+        msrc->innerAngle = 360; msrc->outerAngle = 360;
+        msrc->refDistance = 1; msrc->maxDistance = 1e9f;
+        msrc->rollOffFactor = 1; msrc->position[2] = -2;
+        msrc->orientation[2] = -1; msrc->dopplerFactor = 1;
+        msrc->resampler = 1; msrc->sourceType = 0x1028;
+        msrc->state = 0x1012; msrc->queue = &item;
+        msrc->buffersInQueue = 1; msrc->numChannels = 1;
+        msrc->sampleSize = 4; msrc->directGain = 1; msrc->directGainHF = 1;
+        CalcSourceParams(msrc.get(), mctx.get());
+        CHECK(msrc->params.step == 0x4000);
+        CHECK(msrc->params.direct.gains[0][0] > 0.3f &&
+              msrc->params.direct.gains[0][0] < 0.4f);
+        float calcGain = msrc->params.direct.gains[0][0];
+        MixSourceState *msrcs[] = {msrc.get()};
+        mctx->activeSources = msrcs; mctx->activeSourceCount = 1;
+        mdev->contextList = mctx.get();
+        std::vector<float> outbuf(256 * 2, 0);
+        aluMixData(mdev.get(), outbuf.data(), 256);
+        CHECK(outbuf[0] > 0.1f && NEAR(outbuf[0], outbuf[1]));
+        CHECK(msrc->positionSamples == 256);
+        CalcNonAttnSourceParams(msrc.get(), mctx.get());
+        CHECK(msrc->params.direct.gains[0][0] > calcGain);
+        msrc->positionSamples = 4790; msrc->looping = 0;
+        MixSource(msrc.get(), mdev.get(), 256);
+        CHECK(msrc->state == 0x1014);
+    }
+
+    // HRTF direct (both symbols), DirectParams layout
     for (int variant = 0; variant < 2; ++variant) {
-        L38HrtfVoice hv{}; L38HrtfDevice hd{};
-        memset(&hv, 0, sizeof(hv)); memset(&hd, 0, sizeof(hd));
-        std::vector<float> outL(2048, 0), outR(2048, 0), tail(2, 0);
-        auto setPtr = [&](size_t off, void *p) {
-            memcpy(hv.raw + off, &p, sizeof(p));
-        };
-        setPtr(0x00, outL.data()); setPtr(0x08, outR.data());
-        setPtr(0x10, tail.data()); setPtr(0x2890, &hd);
-        unsigned ir = 4;
-        memcpy(hv.raw + 0x2880, &ir, 4);
-        memcpy(hd.raw + 0x04, &ir, 4);
-        float coeff = 0.5f;
-        memcpy(hv.raw + 0x30, &coeff, 4); // chan0 tap0 L
-        memcpy(hv.raw + 0x34, &coeff, 4); // chan0 tap0 R
-        float hin[16] = {1.0f};
-        if (variant == 0) MixDirect_Hrtf_C(&hv, hin, 0, 0, 16, 16);
-        else MixDirect_Hrtf_SUFFIX(&hv, hin, 0, 0, 16, 16);
+        auto voice = std::make_unique<MixDirectParams>();
+        auto state = std::make_unique<MixHrtfState>();
+        memset(voice.get(), 0, sizeof(MixDirectParams));
+        memset(state.get(), 0, sizeof(MixHrtfState));
+        static float dry[9][2048];
+        static float click[9], pending[9];
+        memset(dry, 0, sizeof(dry)); memset(click, 0, sizeof(click));
+        memset(pending, 0, sizeof(pending));
+        voice->outBuffer = dry;
+        voice->clickRemoval = click;
+        voice->pendingClicks = pending;
+        voice->hrtf.state = state.get();
+        voice->hrtf.params.irSize = 4;
+        voice->hrtf.params.coeffs[0][0][0] = 0.5f;
+        voice->hrtf.params.coeffs[0][0][1] = 0.5f;
+        float hin[17] = {1.0f};
+        if (variant == 0) MixDirect_Hrtf_C(voice.get(), hin, 0, 0, 16, 16);
+        else MixDirect_Hrtf_SUFFIX(voice.get(), hin, 0, 0, 16, 16);
         float p = 0;
-        for (float v : outL) p = std::max(p, fabsf(v));
+        for (float v : dry[0]) p = std::max(p, fabsf(v));
         CHECK(p > 0.0f);
     }
 

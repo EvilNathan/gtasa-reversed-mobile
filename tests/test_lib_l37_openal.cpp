@@ -37,9 +37,9 @@ uint32_t timeGetTime() {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return static_cast<uint32_t>(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
 }
-void aluMixData(L37AlcDevice*, void*) { ++gMixCount; }
-void ComputeAngleGains(L37AlcDevice*, float* gains, float, float,
-                       float gain) {
+void aluMixData(L37AlcDevice*, void*, int) { ++gMixCount; }
+void ComputeAngleGains(const L37AlcDevice*, float, float, float gain,
+                       float* gains) {
     gains[0] = gain;
 }
 void* GetJavaVM() { return gFakeVM; }
@@ -185,15 +185,18 @@ int main() {
         assert(GetHrtfIrSize(&h) == 128);
         std::vector<float> out(256, 0);
         int32_t delays[2] = {0, 0};
-        GetLerpedHrtfCoeffs(&h, out.data(), delays, 0.0f, 0.0f, 1.0f);
+        GetLerpedHrtfCoeffs(&h, 0.0f, 0.0f, 1.0f, reinterpret_cast<float(*)[2]>(out.data()), reinterpret_cast<uint32_t*>(delays));
         assert(delays[0] == (10 << 20) && delays[1] == (10 << 20));
         assert(near(out[0], 0.5f, 1e-3f));
-        GetLerpedHrtfCoeffs(&h, out.data(), delays, 0.0f, 0.0f, 0.0f);
+        GetLerpedHrtfCoeffs(&h, 0.0f, 0.0f, 0.0f, reinterpret_cast<float(*)[2]>(out.data()), reinterpret_cast<uint32_t*>(delays));
         assert(out[0] == 0.0f);
         std::vector<float> delta(256, 0);
         int32_t delayDelta[2] = {0, 0};
-        int steps = GetMovingHrtfCoeffs(&h, 0, out.data(), delays, delta.data(),
-                                        delayDelta, 0.0f, 0.0f, 1.0f, 0.1f);
+        int steps = GetMovingHrtfCoeffs(&h, 0.0f, 0.0f, 1.0f, 0.1f, 0,
+                                        reinterpret_cast<float(*)[2]>(out.data()),
+                                        reinterpret_cast<uint32_t*>(delays),
+                                        reinterpret_cast<float(*)[2]>(delta.data()),
+                                        delayDelta);
         assert(steps > 1 && near(out[0], 0.5f, 1e-3f));
         float d0[3] = {1, 0, 0}, d1[3] = {1, 0, 0}, d2[3] = {0, 1, 0};
         assert(near(CalcHrtfDelta(d0, d1, 1.0f, 1.0f), 0.0f));

@@ -3,15 +3,13 @@
 // from libGTASA.so arm64 SHA-256 ab39a4ce... (see assignment L38).
 // Status: reversed (host tests only, NOT verified on device).
 //
-// Layout notes (TERAMATI from disassembly): effect states start with 4
-// function pointers (Destroy/DeviceUpdate/Update/Process); output is 9
-// channels with stride 2048 floats (0x2000 bytes). Device fields used by
-// panning: +0x34 Frequency, +0x40 FmtChannels, +0x11c ChanMap[9],
-// +0x140 ChanAngles[9], +0x164 NumChan. Context error at +0x60,
-// extension string at +0xa8. Other large structs (device/source/voice)
-// are modelled with named fields after the observed offsets; the full
-// original layouts (device >0x161f8 bytes, source >0x59c8) are NOT
-// reproduced -- shortcut, see .cpp comments.
+// Layout notes: effect/panning structs below retain the older modelled
+// fields used by non-mixer functions. Mixer structs (Mix*) reproduce the
+// DWARF layouts from libGTASA.so ab39a4ce OpenAL CU exactly (sizes and
+// offsets static_asserted): ALsource 0x59e0, ALCcontext 0xb8,
+// ALCdevice 0x16220, ALlistener 0x84, ALbuffer 0x50, ALeffectslot
+// 0x2110. There is no separate ALvoice in this build; voice state is
+// ALsource.Hrtf + ALsource.Params.
 #pragma once
 #include <atomic>
 #include <cstddef>
@@ -200,6 +198,171 @@ struct L38Thread {
 struct L38HrtfVoice { alignas(8) char raw[0x2898]; };
 struct L38HrtfDevice { alignas(8) char raw[0x2d18]; };
 
+
+// ---- DWARF mixer layouts (batch6 port) ----
+struct MixHrtf;
+struct MixEffectSlot;
+struct MixContext;
+struct MixDevice;
+struct MixSourceState;
+struct MixBuffer {
+    void* data; int frequency; int format; int sampleLen;
+    int fmtChannels; int fmtType; int originalChannels; int originalType;
+    int originalSize; int loopStart; int loopEnd; int ref; char lock[0x14];
+    int id; char pad4c_[4];
+};
+static_assert(sizeof(MixBuffer)==0x50,"");
+static_assert(offsetof(MixBuffer,sampleLen)==0x10,"");
+static_assert(offsetof(MixBuffer,loopStart)==0x28,"");
+struct MixBufferItem { MixBuffer* buffer; MixBufferItem* next; MixBufferItem* prev; };
+static_assert(sizeof(MixBufferItem)==0x18,"");
+struct MixHrtf {
+    unsigned sampleRate; unsigned irSize; unsigned char evCount; char pad09_[7];
+    const unsigned char* azCount; const unsigned short* evOffset;
+    const short* coeffs; const unsigned char* delays; MixHrtf* next;
+};
+static_assert(sizeof(MixHrtf)==0x38,"");
+struct MixBs2b {
+    int level; int srate; double a0_lo; double b1_lo; double a0_hi;
+    double a1_hi; double b1_hi; float gain; char pad34_[4];
+    double asis[2]; double lo[2]; double hi[2];
+};
+static_assert(sizeof(MixBs2b)==104,"");
+struct MixHrtfState {
+    unsigned char moving; char pad01_[3]; int counter; char pad08_[8];
+    float history[9][64]; float values[9][128][2]; int offset; char pad_[12];
+};
+static_assert(sizeof(MixHrtfState)==0x2d20,"");
+static_assert(offsetof(MixHrtfState,offset)==0x2d10,"");
+struct MixHrtfParams {
+    float gain; float dir[3]; float coeffs[9][128][2];
+    float coeffStep[128][2]; unsigned delay[9][2]; int delayStep[2];
+    unsigned irSize; char pad_[12];
+};
+static_assert(sizeof(MixHrtfParams)==0x2870,"");
+struct MixDirectParams {
+    float (*outBuffer)[2048]; float* clickRemoval; float* pendingClicks;
+    char pad18_[8];
+    struct { MixHrtfParams params; MixHrtfState* state; char pad_[8]; } hrtf;
+    float gains[9][9]; float iirCoeff; float history[18];
+};
+static_assert(sizeof(MixDirectParams)==0x2a30,"");
+static_assert(offsetof(MixDirectParams,gains)==0x28a0,"");
+static_assert(offsetof(MixDirectParams,iirCoeff)==0x29e4,"");
+struct MixSendParams {
+    MixEffectSlot* slot; float gain; float iirCoeff; float history[18];
+};
+static_assert(sizeof(MixSendParams)==0x58,"");
+using MixResampleFn = void (*)(const float*, unsigned, unsigned, float*, unsigned);
+using MixDryFn = void (*)(const MixDirectParams*, const float*, unsigned, unsigned, unsigned, unsigned);
+using MixWetFn = void (*)(const MixSendParams*, const float*, unsigned, unsigned, unsigned);
+struct MixSourceParams {
+    MixResampleFn resample; MixDryFn dryMix; MixWetFn wetMix; int step;
+    char pad1c_[4]; MixDirectParams direct; MixSendParams send[4];
+};
+static_assert(sizeof(MixSourceParams)==0x2bb0,"");
+static_assert(offsetof(MixSourceParams,direct)==0x20,"");
+static_assert(offsetof(MixSourceParams,send)==0x2a50,"");
+struct MixSourceSend { MixEffectSlot* slot; float gain; float gainHF; };
+struct MixSourceState {
+    float pitch; float gain; float outerGain; float minGain; float maxGain;
+    float innerAngle; float outerAngle; float refDistance; float maxDistance;
+    float rollOffFactor; float position[3]; float velocity[3]; float orientation[3];
+    unsigned char headRelative; unsigned char looping; char pad4e_[2];
+    int distanceModel; unsigned char directChannels; unsigned char dryGainHFAuto;
+    unsigned char wetGainAuto; unsigned char wetGainHFAuto;
+    float outerGainHF; float airAbsorptionFactor; float roomRolloffFactor;
+    float dopplerFactor; int resampler; char pad6c_[4]; double offset;
+    int offsetType; int sourceType; int state; int newState;
+    unsigned positionSamples; unsigned positionFraction;
+    MixBufferItem* queue; unsigned buffersInQueue; unsigned buffersPlayed;
+    unsigned numChannels; unsigned sampleSize; float directGain; float directGainHF;
+    MixSourceSend send[4]; MixHrtfState hrtf; MixSourceParams params;
+    int needsUpdate; char pad59c4_[4];
+    void (*update)(MixSourceState*, const MixContext*); unsigned id; char pad59d4_[12];
+};
+static_assert(sizeof(MixSourceState)==0x59e0,"");
+static_assert(offsetof(MixSourceState,state)==0x80,"");
+static_assert(offsetof(MixSourceState,queue)==0x90,"");
+static_assert(offsetof(MixSourceState,hrtf)==0xf0,"");
+static_assert(offsetof(MixSourceState,params)==0x2e10,"");
+static_assert(offsetof(MixSourceState,needsUpdate)==0x59c0,"");
+static_assert(offsetof(MixSourceState,update)==0x59c8,"");
+struct MixListener {
+    float position[3]; float velocity[3]; float forward[3]; float up[3];
+    float gain; float metersPerUnit;
+    struct { float matrix[16]; float velocity[3]; } params;
+};
+static_assert(sizeof(MixListener)==0x84,"");
+struct MixContext {
+    int ref; char pad04_[4]; MixListener* listener; char maps[0x50];
+    int lastError; int updateSources; int distanceModel;
+    unsigned char sourceDistanceModel; char pad6d_[3];
+    float dopplerFactor; float dopplerVelocity; float speedOfSound;
+    int deferUpdates; MixSourceState** activeSources; int activeSourceCount;
+    int maxActiveSources; MixEffectSlot** activeEffectSlots;
+    int activeEffectSlotCount; int maxActiveEffectSlots; MixDevice* device;
+    const char* extensionList; MixContext* next;
+};
+static_assert(sizeof(MixContext)==0xb8,"");
+static_assert(offsetof(MixContext,updateSources)==0x64,"");
+static_assert(offsetof(MixContext,activeSources)==0x80,"");
+static_assert(offsetof(MixContext,device)==0xa0,"");
+struct MixEffectState {
+    void (*destroy)(MixEffectState*);
+    int (*deviceUpdate)(MixEffectState*, MixDevice*);
+    void (*update)(MixEffectState*, MixDevice*, const void*);
+    void (*process)(MixEffectState*, unsigned, const float*, float*);
+};
+static_assert(sizeof(MixEffectState)==0x20,"");
+struct MixEffectSlot {
+    char effect[0xe0]; float gain; unsigned char auxSendAuto; char pade5_[3];
+    int needsUpdate; char padec_[4];
+};
+
+static_assert(offsetof(MixEffectSlot,gain)==0xe0,"");
+static_assert(offsetof(MixEffectSlot,needsUpdate)==0xe8,"");
+// Full slot accessed by raw offsets in mixer (WetBuffer +0x100,
+// ClickRemoval +0x2100, PendingClicks +0x2104, EffectState +0xf0).
+struct MixBackendFuncs {
+    void* openPlayback; void* closePlayback; void* resetPlayback;
+    void* startPlayback; void* stopPlayback; void* openCapture;
+    void* closeCapture; void* startCapture; void* stopCapture;
+    void* captureSamples; void* availableSamples;
+    void (*lock)(MixDevice*); void (*unlock)(MixDevice*); void* getLatency;
+};
+static_assert(sizeof(MixBackendFuncs)==0x70,"");
+struct MixDevice {
+    int ref; unsigned char connected; char pad05_[3]; int type;
+    char mutex[0x28]; unsigned frequency; unsigned updateSize; unsigned numUpdates;
+    int fmtChans; int fmtType; char* deviceName; int lastError;
+    int maxNoOfSources; int auxiliaryEffectSlotMax; int numMonoSources;
+    int numStereoSources; unsigned numAuxSends; char maps[0x78];
+    const MixHrtf* hrtf; MixBs2b* bs2b; int bs2bLevel; unsigned flags;
+    int channelOffsets[9]; int speaker2Chan[9]; float speakerAngle[9];
+    unsigned numChan; char pad168_[8];
+    float sampleData1[2049]; char pad2174_[12];
+    float sampleData2[2049]; char pad4184_[12];
+    float dryBuffer[9][2048]; float clickRemoval[9]; char pad161b4_[12];
+    float pendingClicks[9]; char pad161e4_[4]; MixEffectSlot* defaultSlot; MixContext* contextList;
+    MixBackendFuncs* funcs; void* extraData;
+    struct { unsigned char enableHrtf; char pad_[7]; } ex;
+    MixDevice* next; char pad16218_[8];
+};
+static_assert(sizeof(MixDevice)==0x16220,"");
+static_assert(offsetof(MixDevice,frequency)==0x34,"");
+static_assert(offsetof(MixDevice,fmtChans)==0x40,"");
+static_assert(offsetof(MixDevice,hrtf)==0xe0,"");
+static_assert(offsetof(MixDevice,channelOffsets)==0xf8,"");
+static_assert(offsetof(MixDevice,speaker2Chan)==0x11c,"");
+static_assert(offsetof(MixDevice,numChan)==0x164,"");
+static_assert(offsetof(MixDevice,sampleData1)==0x170,"");
+static_assert(offsetof(MixDevice,dryBuffer)==0x4190,"");
+static_assert(offsetof(MixDevice,clickRemoval)==0x16190,"");
+static_assert(offsetof(MixDevice,defaultSlot)==0x161e8,"");
+static_assert(offsetof(MixDevice,funcs)==0x161f8,"");
+static_assert(offsetof(MixDevice,ex)==0x16208,"");
+
 } // namespace l38
 
 // ---- externals provided by other chunks / test stubs ----
@@ -211,15 +374,30 @@ void al_print(const char *file, const char *func, const char *fmt, ...);
 extern bool TrapALError;
 extern int LogLevel;
 extern float ZScale;
+extern float ConeScale;
 // Returns config string for a layout key or nullptr (mob config lookup
 // inlined in original; shortcut).
 const char *L38ConfigLayoutValue(const char *key);
-void GetLerpedHrtfCoeffs(l38::L38Device *, float azimuth, float elevation,
-                         float spread, float *coeffsL, float *coeffsR,
-                         int *delayL, int *delayR);
-void GetMovingHrtfCoeffs(l38::L38Device *, float azimuth, float elevation,
-                         float spread, float *coeffsL, float *coeffsR,
-                         int *delayL, int *delayR);
+void GetLerpedHrtfCoeffs(const l38::MixHrtf *hrtf, float elevation,
+                         float azimuth, float gain, float (*coeffs)[2],
+                         unsigned *delays);
+int GetMovingHrtfCoeffs(const l38::MixHrtf *hrtf, float elevation,
+                        float azimuth, float gain, float delta, int counter,
+                        float (*coeffs)[2], unsigned *delays,
+                        float (*coeffStep)[2], int *delayStep);
+void Resample_copy32_C(const float *in, unsigned frac, unsigned increment,
+                       float *out, unsigned samples);
+void Resample_point32_C(const float *in, unsigned frac, unsigned increment,
+                        float *out, unsigned samples);
+void Resample_lerp32_C(const float *in, unsigned frac, unsigned increment,
+                       float *out, unsigned samples);
+void Resample_cubic32_C(const float *in, unsigned frac, unsigned increment,
+                        float *out, unsigned samples);
+void MixDirect_C(const l38::MixDirectParams *params, const float *in,
+                 unsigned chan, unsigned outPos, unsigned bufferSize,
+                 unsigned samples);
+void MixSend_C(const l38::MixSendParams *params, const float *in,
+               unsigned outPos, unsigned bufferSize, unsigned samples);
 }
 
 // ---- the 42 functions (names exactly as in binary) ----
@@ -232,8 +410,8 @@ l38::L38EffectState *ModulatorCreate();
 l38::L38EffectState *DedicatedCreate();
 void ReadUnlock(l38::L38RWLock *lock);
 void ThunkInit();
-void aluHandleDisconnect(l38::L38Device *device);
-void aluMixData(l38::L38Device *device, void *out, int samples);
+void aluHandleDisconnect(l38::MixDevice *device);
+void aluMixData(l38::MixDevice *device, void *out, int samples);
 void EchoDestroy(l38::L38EffectState *state);
 int EchoDeviceUpdate(l38::L38EffectState *state, l38::L38Device *device);
 void EchoUpdate(l38::L38EffectState *state, l38::L38Device *device,
@@ -258,12 +436,12 @@ int alGetError();
 int alIsExtensionPresent(const char *name);
 void *alGetProcAddress(const char *name);
 int alGetEnumValue(const char *name);
-void CalcSourceParams(l38::L38Source *voice, l38::L38Source *source);
-void CalcNonAttnSourceParams(l38::L38Source *voice, l38::L38Source *source);
+void CalcSourceParams(l38::MixSourceState *source, const l38::MixContext *context);
+void CalcNonAttnSourceParams(l38::MixSourceState *source, const l38::MixContext *context);
 void ThunkExit();
-void ComputeAngleGains(l38::L38Device *device, float *gains, float angle,
-                       float elevation, float gain);
-void MixSource(l38::L38Source *source, l38::L38Device *device, int samples);
+void ComputeAngleGains(const l38::L38Device *device, float angle,
+                       float hwidth, float ingain, float *gains);
+void MixSource(l38::MixSourceState *source, l38::MixDevice *device, unsigned samples);
 void aluInitPanning(l38::L38Device *device);
 void DedicatedDestroy(l38::L38EffectState *state);
 int DedicatedDeviceUpdate(l38::L38EffectState *state, l38::L38Device *device);
@@ -271,10 +449,10 @@ void DedicatedUpdate(l38::L38EffectState *state, l38::L38Device *device,
                      const l38::L38EffectProps *props);
 void DedicatedProcess(l38::L38EffectState *state, unsigned samples,
                       const float *in, float *out);
-void MixDirect_Hrtf_C(l38::L38HrtfVoice *voice, const float *data,
+void MixDirect_Hrtf_C(const l38::MixDirectParams *voice, const float *data,
                       unsigned chan, unsigned offset, unsigned total,
                       unsigned samples);
-void MixDirect_Hrtf_SUFFIX(l38::L38HrtfVoice *voice, const float *data,
+void MixDirect_Hrtf_SUFFIX(const l38::MixDirectParams *voice, const float *data,
                            unsigned chan, unsigned offset, unsigned total,
                            unsigned samples);
 }

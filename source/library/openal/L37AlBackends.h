@@ -50,9 +50,9 @@ extern "C" {
 void al_print(const char* level, const char* func, const char* fmt, ...);
 void* StartThread(void* (*fn)(void*), void* arg);
 uint32_t timeGetTime();
-void aluMixData(L37AlcDevice* device, void* samples);
-void ComputeAngleGains(L37AlcDevice* device, float* gains, float angle,
-                       float elevation, float gain);
+void aluMixData(L37AlcDevice* device, void* samples, int frames);
+void ComputeAngleGains(const L37AlcDevice* device, float angle,
+                       float hwidth, float ingain, float* gains);
 void* GetJavaVM();
 void ALCdevice_LockDefault(L37AlcDevice* device);
 void ALCdevice_UnlockDefault(L37AlcDevice* device);
@@ -93,13 +93,14 @@ void EAXVerbProcess(L37ReverbState* state, uint32_t samples, const float* in, fl
 void LateReverb(L37ReverbState* state, const float* in, float* out);
 // hrtf.c
 const L37Hrtf* GetHrtf(L37AlcDevice* device);
-void GetLerpedHrtfCoeffs(const L37Hrtf* hrtf, float* coeffs, int32_t* delays,
-                         float elevation, float azimuth, float gain);
+void GetLerpedHrtfCoeffs(const L37Hrtf* hrtf, float elevation, float azimuth,
+                         float gain, float (*coeffs)[2], uint32_t* delays);
 uint32_t GetHrtfIrSize(const L37Hrtf* hrtf);
 float CalcHrtfDelta(const float* oldDir, const float* newDir, float oldGain, float newGain);
-int GetMovingHrtfCoeffs(const L37Hrtf* hrtf, int updates, float* coeffs, int32_t* delays,
-                        float* coeffDelta, int32_t* delayDelta,
-                        float elevation, float azimuth, float gain, float delta);
+int GetMovingHrtfCoeffs(const L37Hrtf* hrtf, float elevation, float azimuth,
+                        float gain, float delta, int counter,
+                        float (*coeffs)[2], uint32_t* delays,
+                        float (*coeffStep)[2], int32_t* delayStep);
 void FreeHrtfs();
 // bs2b.c
 void bs2b_cross_feed(L37Bs2b* bs2b, float* sample);

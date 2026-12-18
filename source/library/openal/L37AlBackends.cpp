@@ -280,7 +280,7 @@ extern "C" int NullProc(void* arg) {
             if (samples < done) samples += freq; // timer wrap guard (TERAMATI)
             if (samples - done >= updateSize) {
                 do {
-                    aluMixData(device, nullptr);
+                    aluMixData(device, nullptr, static_cast<int>(updateSize));
                     done += updateSize;
                 } while (samples - done >= updateSize);
             } else {
@@ -389,19 +389,21 @@ float hrtfCoeff(const L37Hrtf* h, const HrtfWeights& w, uint32_t i, bool right) 
 } // namespace
 
 extern "C" uint32_t GetHrtfIrSize(const L37Hrtf* hrtf) { return hrtf->irSize; }
-extern "C" void GetLerpedHrtfCoeffs(const L37Hrtf* h, float* coeffs,
-                                    int32_t* delays, float elevation,
-                                    float azimuth, float gain) {
+extern "C" void GetLerpedHrtfCoeffs(const L37Hrtf* h, float elevation,
+                                    float azimuth, float gain,
+                                    float (*coeffs)[2], uint32_t* delays) {
+    float* coeffsFlat = &coeffs[0][0];
+    int32_t* delaysI = reinterpret_cast<int32_t*>(delays);
     HrtfWeights w = hrtfWeights(h, elevation, azimuth);
-    hrtfDelays(h, w, delays);
+    hrtfDelays(h, w, delaysI);
     if (gain > 1e-4f) {
         float scale = gain * 3.0518509447574615e-05f; // 1/32768
         for (uint32_t i = 0; i < h->irSize; ++i) {
-            coeffs[i * 2] = scale * hrtfCoeff(h, w, i, false);
-            coeffs[i * 2 + 1] = scale * hrtfCoeff(h, w, i, true);
+            coeffsFlat[i * 2] = scale * hrtfCoeff(h, w, i, false);
+            coeffsFlat[i * 2 + 1] = scale * hrtfCoeff(h, w, i, true);
         }
     } else {
-        for (uint32_t i = 0; i < h->irSize; ++i) coeffs[i * 2] = coeffs[i * 2 + 1] = 0.0f;
+        for (uint32_t i = 0; i < h->irSize; ++i) coeffsFlat[i * 2] = coeffsFlat[i * 2 + 1] = 0.0f;
     }
 }
 extern "C" float CalcHrtfDelta(const float* oldDir, const float* newDir,
@@ -422,20 +424,24 @@ extern "C" float CalcHrtfDelta(const float* oldDir, const float* newDir,
     }
     return std::fmin(2.0f * std::fmax(angleDelta, gainDelta), 1.0f);
 }
-extern "C" int GetMovingHrtfCoeffs(const L37Hrtf* h, int updates, float* coeffs,
-                                   int32_t* delays, float* coeffDelta,
-                                   int32_t* delayDelta, float elevation,
-                                   float azimuth, float gain, float delta) {
+extern "C" int GetMovingHrtfCoeffs(const L37Hrtf* h, float elevation,
+                                   float azimuth, float gain, float delta,
+                                   int updates, float (*coeffs)[2],
+                                   uint32_t* delays, float (*coeffStep)[2],
+                                   int32_t* delayDelta) {
+    float* coeffsFlat = &coeffs[0][0];
+    float* coeffDelta = &coeffStep[0][0];
+    int32_t* delaysI = reinterpret_cast<int32_t*>(delays);
     HrtfWeights w = hrtfWeights(h, elevation, azimuth);
-    int32_t oldDelay[2] = {delays[0], delays[1]};
+    int32_t oldDelay[2] = {delaysI[0], delaysI[1]};
     int32_t oldDelta[2] = {delayDelta[0], delayDelta[1]};
-    hrtfDelays(h, w, delays);
+    hrtfDelays(h, w, delaysI);
     float steps = std::fmax(
         std::floor(static_cast<float>(h->sampleRate) * 0.015f * delta + 0.5f), 1.0f);
     float invSteps = 1.0f / steps;
     for (int k = 0; k < 2; ++k)
         delayDelta[k] = static_cast<int32_t>(
-            (static_cast<float>(delays[k]) -
+            (static_cast<float>(delaysI[k]) -
              static_cast<float>(oldDelay[k] - oldDelta[k] * updates)) * invSteps);
     // Quirk: exactly 128 coefficient pairs regardless of irSize (TERAMATI).
     if (gain > 1e-4f) {
@@ -443,19 +449,19 @@ extern "C" int GetMovingHrtfCoeffs(const L37Hrtf* h, int updates, float* coeffs,
         for (uint32_t i = 0; i < 128; ++i) {
             for (int k = 0; k < 2; ++k) {
                 float nw = scale * hrtfCoeff(h, w, i, k == 1);
-                float old = coeffs[i * 2 + k] -
+                float old = coeffsFlat[i * 2 + k] -
                             coeffDelta[i * 2 + k] * static_cast<float>(updates);
                 coeffDelta[i * 2 + k] = (nw - old) * invSteps;
-                coeffs[i * 2 + k] = nw;
+                coeffsFlat[i * 2 + k] = nw;
             }
         }
     } else {
         for (uint32_t i = 0; i < 128; ++i) {
             for (int k = 0; k < 2; ++k) {
-                float old = coeffs[i * 2 + k] -
+                float old = coeffsFlat[i * 2 + k] -
                             coeffDelta[i * 2 + k] * static_cast<float>(updates);
                 coeffDelta[i * 2 + k] = -invSteps * old;
-                coeffs[i * 2 + k] = 0.0f;
+                coeffsFlat[i * 2 + k] = 0.0f;
             }
         }
     }
@@ -1084,8 +1090,8 @@ extern "C" void ReverbUpdate(L37ReverbState* s, L37AlcDevice* device,
             float angle = ::atan2f(px, pz);
             float elevation =
                 kPi * (1.0f - std::sqrt(px * px + pz * pz));
-            ComputeAngleGains(device, reinterpret_cast<float*>(s->bytes + gainOff[k]),
-                              angle, elevation, gain);
+            ComputeAngleGains(device, angle, elevation, gain,
+                              reinterpret_cast<float*>(s->bytes + gainOff[k]));
         }
     } else {
         float* gains = FP(s, 0x298);
