@@ -23,8 +23,12 @@ int baseRootIndex = -1;            // static lokal NvFOpen, init -1 (.data TERAM
 char foundToken[128] = {};         // @0x8bc4a0, sebelum findStringTempData
 char findStringTempData[4096] = {};// @0x8bc520 INFERENSI ukuran
 const char separators[] = " \t\n\r\0:"; // 6 char termasuk NUL+':' (TERAMATI .data)
-unsigned char* s_tempStorage = nullptr;
-int s_tempStorageSize = 0;
+// asm label = nama lokal asli (@0x8b8488/@0x8b8490); volatile pada
+// size agar store s_tempStorageSize=0 di NVCompressFlush (orig 52B,
+// str wzr sesudah delete[]) tidak tereliminasi compiler -- tanpa
+// volatile rev hanya 44B dan size lama tertinggal (wave137).
+unsigned char* s_tempStorage asm("_ZL13s_tempStorage");
+volatile int s_tempStorageSize asm("_ZL17s_tempStorageSize");
 int s_srcFormat = 0, s_srcType = 0;
 
 const char* canonicalAssetName(const char* name) {
