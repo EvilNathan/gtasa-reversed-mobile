@@ -332,7 +332,8 @@ bool FakeIsSimple(const void*) { return false; }
 } // extern "C"
 
 int main() {
-    // Statics + ctor quirk: timer durations untouched.
+    // Statics + ctor: timer durations zeroed (TERAMATI Clone
+    // 0x63E648 stp xzr, xzr at +0x38/+0x58 covers +0x44/+0x64).
     CHECK(CTaskComplexWanderCop::ms_iScanPeriod == 50);
     CHECK(CTaskComplexWanderCop::ms_fCriminalRange == 30.0f);
     CHECK(CTaskComplexWanderCop::ms_fHasslePedRange == 10.0f);
@@ -350,10 +351,8 @@ int main() {
     CHECK(cop->m_pTaskToPerform == nullptr);
     CHECK(cop->m_timer.m_iStartTime == 0);
     CHECK(cop->m_timer.m_bIsActive == 0);
-    CHECK(cop->m_timer.m_iDuration ==
-          static_cast<int32>(0xABABABAB)); // quirk
-    CHECK(cop->m_pursuitWaitTimer.m_iDuration ==
-          static_cast<int32>(0xABABABAB)); // quirk
+    CHECK(cop->m_timer.m_iDuration == 0);
+    CHECK(cop->m_pursuitWaitTimer.m_iDuration == 0);
     CHECK(cop->m_iMinNextCriminalScanTime == 0);
     CHECK(cop->m_iMinNextCrimeScanTime == 0);
     CHECK(cop->m_pLastPed == nullptr);

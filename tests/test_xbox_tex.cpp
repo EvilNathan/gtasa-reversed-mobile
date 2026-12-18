@@ -234,8 +234,11 @@ int main() {
         DecodeDXTColorBlock(block, px, 4, false);
         CHECK(px[0] == 0xFF0000F8);
         CHECK(px[1] == 0xFFF80000);
-        CHECK(px[2] == 0xFF2900A5); // half-strength blue interp
-        CHECK(px[3] == 0xFF520052);
+        // Green/blue interp uses the 0xAAAAAAAB magic with
+        // lsr #32 (floor(2N/3) of the pre-shifted numerator),
+        // red lsr #33 (exact /3) -- TERAMATI 0x247BF4.
+        CHECK(px[2] == 0xFF5200A5);
+        CHECK(px[3] == 0xFFA50052);
         // Expanded table0 (0xF8) <= table1 (0xF80000): 1-bit
         // alpha path when doColorCompare.
         DecodeDXTColorBlock(block, px, 4, true);
@@ -243,14 +246,14 @@ int main() {
         CHECK(px[1] == 0xFFF80000);
         CHECK(px[2] == 0xFF7C007C); // averaged, opaque
         CHECK(px[3] == 0x007C007C); // averaged, alpha 0
-        // Green interp is half strength too.
+        // Green interp is the same 2N/3 magic.
         uint8 green[8] = {0xE0, 0x07, 0, 0, 0xE4, 0, 0, 0};
         for (auto& p : px)
             p = 0xFF000000;
         DecodeDXTColorBlock(green, px, 4, true);
         CHECK(px[0] == 0xFF00FC00);
-        CHECK(px[2] == 0xFF005400);
-        CHECK(px[3] == 0xFF002A00);
+        CHECK(px[2] == 0xFF00A800);
+        CHECK(px[3] == 0xFF005400);
         // Pitch is honoured.
         uint32 wide[8] = {};
         uint8 solid[8] = {0x00, 0xF8, 0x00, 0xF8, 0, 0, 0, 0};
@@ -263,7 +266,7 @@ int main() {
     {
         uint8 dxt1[8] = {0x00, 0xF8, 0x1F, 0x00, 0xE4, 0, 0, 0};
         uint32* img = CreateUncompressedImage(dxt1, 1, 4, 4, 0);
-        CHECK(img[0] == 0xFF0000F8 && img[3] == 0xFF520052);
+        CHECK(img[0] == 0xFF0000F8 && img[3] == 0xFFA50052);
         std::free(img);
         img = CreateUncompressedImage(dxt1, 1, 4, 4, 1);
         CHECK(img[3] == 0x007C007C); // hasAlpha -> compare

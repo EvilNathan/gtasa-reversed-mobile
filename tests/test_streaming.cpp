@@ -144,16 +144,26 @@ int main() {
     CHECK(CStreaming::ms_memoryUsed == 0);
     CHECK(!loaded.InList());
 
-    // SetModelIsDeletable: game-required bit gates the action.
+    // SetModelIsDeletable: clears the game-required bit; the
+    // early return is gated on the MISSION bit (TERAMATI
+    // 0x3990B0 tbnz flags, #2), so a loaded model joins the
+    // loaded list on the first call.
     ResetStreaming();
     auto& del = CStreaming::ms_aInfoForModel[100];
     del.m_status = STREAMING_STATUS_LOADED;
     del.m_flags = STREAMING_GAME_REQUIRED;
     CStreaming::SetModelIsDeletable(100);
     CHECK(!(del.m_flags & STREAMING_GAME_REQUIRED));
-    CHECK(!del.InList()); // old bit set: early return
+    CHECK(del.InList());
     CStreaming::SetModelIsDeletable(100);
-    CHECK(del.InList()); // now joins the loaded list
+    CHECK(del.InList()); // idempotent while loaded
+    ResetStreaming();
+    del.m_status = STREAMING_STATUS_LOADED;
+    del.m_flags = STREAMING_GAME_REQUIRED |
+                  STREAMING_MISSION_REQUIRED;
+    CStreaming::SetModelIsDeletable(100);
+    CHECK(!(del.m_flags & STREAMING_GAME_REQUIRED));
+    CHECK(!del.InList()); // mission bit set: early return
 
     // ClearFlagForAll + ClearSlots.
     ResetStreaming();

@@ -183,7 +183,7 @@ RwImage* RwImageGammaCorrect(RwImage* image) {
 }
 const char* RwImageFindFileType(const char* name) {
     Log(std::string("findFileType:") + name);
-    return std::strncmp(name, "texm", 4) == 0 ? ".bmp" : nullptr;
+    return std::strncmp(name, "tex", 3) == 0 ? ".bmp" : nullptr;
 }
 static int32 g_readImageW = 64, g_readImageH = 64, g_readImageD = 32;
 static bool g_readImageNull = false;
@@ -466,12 +466,15 @@ int main() {
     std::strcpy(nameBuf, "tex");
     RwTextureGenerateMipmapName(nameBuf, nullptr, 15, 0);
     CHECK(std::strcmp(nameBuf, "texmf") == 0);
+    // Level 0 and >= 16 skip both strcat calls entirely
+    // (TERAMATI 0x2756D0: cmp (level-1)&0xff, #0xf; b.hs past
+    // the appends), so the name is left untouched.
     std::strcpy(nameBuf, "tex");
     RwTextureGenerateMipmapName(nameBuf, nullptr, 16, 0);
-    CHECK(std::strcmp(nameBuf, "texm") == 0);
+    CHECK(std::strcmp(nameBuf, "tex") == 0);
     std::strcpy(nameBuf, "tex");
     RwTextureGenerateMipmapName(nameBuf, nullptr, 0, 0);
-    CHECK(std::strcmp(nameBuf, "texm") == 0);
+    CHECK(std::strcmp(nameBuf, "tex") == 0);
     RwTextureCallBackMipmapName savedNameCb =
         RwTextureGetMipmapNameCallBack();
     RwTextureSetMipmapNameCallBack(nullptr);
@@ -517,7 +520,7 @@ int main() {
     g_rasterCFormat = 0;
     RwTexture* readTex = RwTextureGetReadCallBack()("tex", nullptr);
     CHECK(readTex != nullptr);
-    CHECK(Logged("readMasked:texm.bmp|")); // level-0 "m" suffix + ext
+    CHECK(Logged("readMasked:tex.bmp|")); // level 0: no suffix, + ext
     CHECK(Logged("findRasterFormat:4"));
     CHECK(std::strcmp(readTex->name, "tex") == 0);
     CHECK(std::strcmp(readTex->mask, "") == 0);

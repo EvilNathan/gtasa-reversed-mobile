@@ -52,11 +52,15 @@ void ReportAllocFailure(int32 byteSize) {
     RwErrorSet(&error);
 }
 
-// Growth step: count + count/4 (arithmetic shift). Device A/B
-// (r4 lists): 20 -> 25 -> 31 after 30 entries; a +3 rounding
-// bias would give 32 at the second growth, so there is none.
+// Growth step (TERAMATI 0x27D820: add w10, w9, #3; cmp w9, #0;
+// csel w10, w10, w9, lt; add w9, w9, w10, asr #2): alloc +
+// extra + ((alloc >= 0 ? alloc + 3 : alloc) >> 2), i.e. a
+// ceil(alloc/4) step for positive alloc -- 20 -> 25 -> 32,
+// not the 31 an alloc>>2 or truncating alloc/4 would give.
 int32 GrownCapacity(int32 numAllocated, int32 extra) {
-    return numAllocated + extra + (numAllocated >> 2);
+    const int32 biased =
+        numAllocated >= 0 ? numAllocated + 3 : numAllocated;
+    return numAllocated + extra + (biased >> 2);
 }
 
 } // namespace

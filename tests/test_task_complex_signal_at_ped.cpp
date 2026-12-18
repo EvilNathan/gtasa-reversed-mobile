@@ -343,7 +343,7 @@ int main() {
         CHECK(task->m_playAnimAtEnd == 7);
         CHECK(task->m_animsReferenced == 0);
         CHECK(task->m_pad26[0] == 0xAB && task->m_pad26[1] == 0xAB);
-        CHECK(task->GetTaskType() == 1218);
+        CHECK(task->GetTaskType() == 1210); // 0x4BA, TERAMATI 0x6312CC
         CHECK(g_registerCalls == 1);
         CHECK(g_registerEntity == g_target.b);
         CHECK(g_registerRef ==

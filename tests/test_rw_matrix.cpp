@@ -346,7 +346,9 @@ int main() {
     CHECK(NearV(scaledReplace.up, 0, 3, 0));
     CHECK(NearV(scaledReplace.at, 0, 0, 4));
     CHECK(scaledReplace.flags == 0);
-    CHECK(scaledReplace.pad1 == 0 &&
+    // REPLACE identity init never stores to pad1/pad2/pad3
+    // (TERAMATI 0x27EA9C store set skips 0x1C/0x2C/0x3C).
+    CHECK(scaledReplace.pad1 == 0xABABABAB &&
           scaledReplace.pad2 == 0xABABABAB &&
           scaledReplace.pad3 == 0xABABABAB);
     RwMatrixTag scaledPre = general;
@@ -368,7 +370,7 @@ int main() {
     CHECK(IsIdentity(translated) == false);
     CHECK(NearV(translated.pos, 1, 2, 3));
     CHECK(translated.flags == 0x3);
-    CHECK(translated.pad1 == 0 &&
+    CHECK(translated.pad1 == 0xABABABAB &&
           translated.pad2 == 0xABABABAB);
     RwMatrixTranslate(&translated, &offset, rwCOMBINEPOSTCONCAT);
     CHECK(NearV(translated.pos, 2, 4, 6));

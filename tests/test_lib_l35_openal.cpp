@@ -25,6 +25,14 @@ static int g_setSourceState = 0;
 static std::string g_logTag;
 static std::string g_logMsg;
 
+// Thunk globals: single extern "C" definition lives in L38 in
+// the original; this TU stubs them here (same pattern as L33).
+extern "C" {
+o::RWLock ThunkLock;
+o::ALuint ThunkArraySize = 0;
+std::atomic<o::ALuint>* ThunkArray = nullptr;
+} // extern "C"
+
 namespace gtasa::lib::openal {
 ALCcontext* GetContextRef() { return g_context; }
 void ALCcontext_DecRef(ALCcontext*) { ++g_decRef; }
@@ -39,6 +47,11 @@ ALenum NewThunkEntry(ALuint* entry) {
     }
     ThunkArray[*entry - 1].store(1);
     return 0;
+}
+void FreeThunkEntry(ALuint id) {
+    // Mirrors the single L38 definition (0x2ec6f8).
+    if (id - 1 < ThunkArraySize)
+        ThunkArray[id - 1].store(0);
 }
 ALeffectState* ReverbCreate() {
     auto* s = static_cast<ALeffectState*>(std::calloc(1, 0x40));

@@ -663,9 +663,12 @@ int main() {
     char animName[] = "ped";
     CTheScripts::AddToListOfSpecialAnimGroupsAttachedToCharModels(7,
                                                                   animName);
-    CHECK(CTheScripts::ScriptAttachedAnimGroups[0].model == 7);
-    CHECK(std::strcmp(CTheScripts::ScriptAttachedAnimGroups[0].name,
+    // Last-empty-slot quirk (TERAMATI 0x4048B8 csel chain):
+    // an all-empty table takes slot 7, not slot 0.
+    CHECK(CTheScripts::ScriptAttachedAnimGroups[7].model == 7);
+    CHECK(std::strcmp(CTheScripts::ScriptAttachedAnimGroups[7].name,
                       "ped") == 0);
+    CHECK(CTheScripts::ScriptAttachedAnimGroups[0].model == -1);
 
     // highlight + debug circle recording
     g_shadowCalls = 0;

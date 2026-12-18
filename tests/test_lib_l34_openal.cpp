@@ -21,7 +21,7 @@ extern "C" {
 ALCcontext *GetContextRef() { return g_hasContext ? &g_context : nullptr; }
 void ALCcontext_DecRef(ALCcontext *) {}
 ALenum NewThunkEntry(ALuint *id) { *id = g_nextId++; g_thunks[*id] = nullptr; return 0; }
-void DeleteThunkEntry(ALuint id) { g_thunks.erase(id); }
+void FreeThunkEntry(ALuint id) { g_thunks.erase(id); } // 0x2ec6f8; no DeleteThunkEntry symbol in the original
 static std::map<L34UIntMap *, std::map<ALuint, void *>> g_maps;
 static void SyncMap(L34UIntMap *m) {
     static std::map<L34UIntMap *, std::vector<L34UIntMapEntry>> storage;

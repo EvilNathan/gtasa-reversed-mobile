@@ -475,7 +475,10 @@ int main() {
     CHECK(script.GetPointerToScriptVariable(0) == &script.Locals[5]);
     uint8 badType = 1;
     script.PCPointer = &badType;
-    CHECK(script.GetPointerToScriptVariable(0) == &script.Locals[0]);
+    // Unknown type: original returns nullptr (x8 = xzr at entry,
+    // b.hi to the mov x0, x8 epilogue, TERAMATI 0x3F2654).
+    CHECK(script.GetPointerToScriptVariable(0) == nullptr);
+    CHECK(script.PCPointer == &badType + 1);
 
     // ReadParametersForNewlyStartedScript.
     CRunningScript fresh;

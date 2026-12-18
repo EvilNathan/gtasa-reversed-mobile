@@ -83,6 +83,12 @@ ALenum NewThunkEntry(ALuint* id) {
     gtasa_lib_l33::ThunkArray[*id - 1] = *id;
     return 0;
 }
+void FreeThunkEntry(ALuint id) {
+    // Mirrors the single L38 definition (0x2ec6f8): clear the
+    // entry only when id-1 is in range.
+    if (id - 1 < gtasa_lib_l33::ThunkArraySize)
+        gtasa_lib_l33::ThunkArray[id - 1] = 0;
+}
 void al_print(const char*, const char*, const char*, ...) {}
 void CalcSourceParams(ALsource*, const ALCcontext*) {}
 void CalcNonAttnSourceParams(ALsource*, const ALCcontext*) {}
