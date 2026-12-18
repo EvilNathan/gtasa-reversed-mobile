@@ -703,6 +703,9 @@ int main() {
     // Spawned at player pos + (radius 3 + 2) * forward (+Y).
     CHECK(At<float>(g_mat, 0x34) == 25.0f);
     CHECK(At<int32>(veh, 0x684) == 1);
+    // Flag byte +0x5A is written on the matrix path too
+    // (disasm ab39a4ce 0x3C3DF8, after the branches merge).
+    CHECK(At<uint8>(veh, 0x5A) == 0x20);
     // Blocked while ped flag +0x4B set.
     At<uint8>(g_ped, 0x4B) = 1;
     CHECK(CCheat::VehicleCheat(0x1B0) == nullptr);
@@ -736,8 +739,9 @@ int main() {
     CHECK(g_ctorCount == ctor0 + 1);
     CHECK(g_lastAllocSize == 0x90);
     Reset();
-    CCheat::DrivebyCheat();  // quirk: grants on toggle OFF path
-    CHECK(g_active[81] == 1 && g_delayedCount == 0);
+    CCheat::DrivebyCheat();  // grants on toggle ON path (disasm
+                             // ab39a4ce 0x3C2D28: old != 0 returns)
+    CHECK(g_active[81] == 1 && g_delayedCount == 1);
     CCheat::DrivebyCheat();
     CHECK(g_active[81] == 0 && g_delayedCount == 1);
     CHECK(g_lastWeapon == 0x1C && g_currentWeapon == 0x1C);

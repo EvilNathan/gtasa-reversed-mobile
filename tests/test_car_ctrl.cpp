@@ -10,6 +10,7 @@
 #include "../source/game/Vehicles/CarCtrl.h"
 
 static int failures = 0;
+static int g_hasCollisionCalls = 0;
 #define CHECK(cond)                                                     \
     do {                                                                \
         if (!(cond)) {                                                  \
@@ -259,7 +260,10 @@ void stub_fn_135() {}
 extern "C" void stub_fn_136() asm("_ZN8CVehiclenwEm");
 void stub_fn_136() {}
 extern "C" void stub_fn_137() asm("_ZN9CColStore18HasCollisionLoadedERK7CVectori");
-void stub_fn_137() {}
+void stub_fn_137() {
+    ++g_hasCollisionCalls;
+    __asm__ volatile("mov $1, %%eax" ::: "eax");  // return true
+}
 extern "C" void stub_fn_138() asm("_ZN9CGangWars19DontCreateCiviliansEv");
 void stub_fn_138() {}
 extern "C" void stub_fn_139() asm("_ZN9CGangWars22GangWarFightingGoingOnEv");
@@ -404,6 +408,28 @@ int main() {
     CHECK(CCarCtrl::NumRandomCars == 0);
     CCarCtrl::UpdateCarCount(veh, false);
     CHECK(CCarCtrl::NumRandomCars == 0); // clamped
+
+    // SwitchBetweenPhysicsAndGhost gate createdBy (disasm
+    // ab39a4ce 0x3B5B60 cmp #2 / b.ne ret): hanya ==2 lanjut.
+    std::memset(vehStorage, 0, sizeof(vehStorage));
+    *reinterpret_cast<void**>(vehStorage + 0x18) =
+        vehStorage + 0x800;  // matrix
+    *reinterpret_cast<uint8*>(vehStorage + 0x65) = 0x40;
+    *reinterpret_cast<uint8*>(vehStorage + 0x610) = 2;
+    *reinterpret_cast<uint8*>(vehStorage + 0x5A) =
+        static_cast<uint8>(3 | (12 << 3));  // status 12
+    g_hasCollisionCalls = 0;
+    CCarCtrl::SwitchBetweenPhysicsAndGhost(veh);
+    CHECK(g_hasCollisionCalls == 1);
+    CHECK((*reinterpret_cast<uint8*>(vehStorage + 0x5A) >> 3) ==
+          3);
+    *reinterpret_cast<uint8*>(vehStorage + 0x610) = 1;
+    *reinterpret_cast<uint8*>(vehStorage + 0x5A) =
+        static_cast<uint8>(3 | (12 << 3));
+    CCarCtrl::SwitchBetweenPhysicsAndGhost(veh);
+    CHECK(g_hasCollisionCalls == 1);  // tidak lanjut
+    CHECK((*reinterpret_cast<uint8*>(vehStorage + 0x5A) >> 3) ==
+          12);
 
     // Init statics (TERAMATI initial values)
     CCarCtrl::Init();

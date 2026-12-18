@@ -2179,8 +2179,9 @@ bool CCarCtrl::IsPoliceVehicleInPursuit(int32 dist) {
 void CCarCtrl::SwitchBetweenPhysicsAndGhost(CVehicle* pVehicle) {
     if (!(At<uint8>(pVehicle, 0x65) & 0x40))
         return; // physical flag byte1 bit6
-    if (At<uint8>(pVehicle, 0x610) == 2)
-        return; // mission cars stay physical
+    if (At<uint8>(pVehicle, 0x610) != 2)
+        return; // disasm ab39a4ce 0x3B5B60: cmp #2, b.ne ret
+                // (hanya createdBy==2 yang lanjut)
     int32 type = At<int32>(pVehicle, 0x738);
     if (type >= 3 && type <= 5)
         return;

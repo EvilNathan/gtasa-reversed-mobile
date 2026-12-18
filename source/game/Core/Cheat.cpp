@@ -1076,10 +1076,11 @@ void CCheat::AdrenalineCheat() {
     }
 }
 
-// 0x3C2D08. Only grants the weapon when turning off and the
-// int at player+0x7B0 is zero (TERAMATI).
+// 0x3C2D08. Only grants the weapon when turning ON (previous
+// flag zero; TERAMATI disasm ab39a4ce 0x3C2D28 cbnz old -> ret)
+// and the int at player+0x7B0 is zero.
 void CCheat::DrivebyCheat() {
-    if (!Toggle(m_aCheatsActive[DRIVEBY_CHEAT]))
+    if (Toggle(m_aCheatsActive[DRIVEBY_CHEAT]))
         return;
     if (At<int32>(FindPlayerPed(-1), 0x7B0) != 0)
         return;
@@ -1126,9 +1127,10 @@ void CCheat::QuadCheat() { VehicleCheat(0x1D7); }    // 0x3C2F84
 namespace {
 // Set heading around Z, preserving position the way the original
 // does: save pos, SetRotate (which rewrites the matrix), add the
-// saved pos back. Without a matrix: heading float at +0x14 and
-// flag byte at +0x5A = (old & 7) | 0x20 (TERAMATI, Tanker +
-// VehicleCheat).
+// saved pos back. Without a matrix: heading float at +0x14. The
+// flag byte at +0x5A = (old & 7) | 0x20 is written on BOTH paths
+// (TERAMATI disasm ab39a4ce VehicleCheat 0x3C3DF8 and TankerCheat
+// 0x3C30A0, after the matrix/no-matrix branches merge).
 void SetHeading(CVehicle* vehicle, float heading) {
     if (vehicle->m_pMat) {
         const CVector pos = PosOf(vehicle);
@@ -1138,9 +1140,9 @@ void SetHeading(CVehicle* vehicle, float heading) {
         PosOf(vehicle).z = pos.z + PosOf(vehicle).z;
     } else {
         At<float>(vehicle, 0x14) = heading;
-        At<uint8>(vehicle, 0x5A) =
-            static_cast<uint8>((At<uint8>(vehicle, 0x5A) & 7) | 0x20);
     }
+    At<uint8>(vehicle, 0x5A) =
+        static_cast<uint8>((At<uint8>(vehicle, 0x5A) & 7) | 0x20);
 }
 }  // namespace
 
