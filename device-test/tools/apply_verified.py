@@ -3,8 +3,28 @@
 
 Usage: apply_verified.py [--dry-run] [--veto] [--require-summary]
                          [--backup] [--root DIR]
-                         [--wave15-tiers PATH|none]
-                         results.jsonl [date]
+                         [--wave15-tiers PATH|none] [--date YYYY-MM-DD]
+                         results.jsonl [more-results.jsonl ...] [date]
+
+Multi-file (batch25, closing the cross-file veto hole admitted in
+batch20/22): several results files are aggregated BEFORE anything
+is applied -- every file is parsed and validated first (summary
+checked per file; --require-summary applies per file), pass vs
+non-pass evidence is pooled across all files, and the overrides
+file is written at most once, at the end. A pass in file A against
+a fail/crash/timeout in file B is therefore a VETO-CANDIDATE (and
+blocked by --veto) exactly as within one file, and --dry-run with
+several files is the combined dry-run. Any invalid file aborts the
+whole aggregate with exit 2 and no write (fail closed); naming the
+same file twice is likewise an error, never double-counted. The
+trailing positional date keeps working: a last positional that
+looks like YYYY-MM-DD is the date, anything else is another
+results file (use --date to be explicit, e.g. if a results file
+were ever named like a date). Single-file output is unchanged; in
+multi-file mode log labels are qualified with the source file
+(f1:, f2:, ... with a FILE header line per input) while ledger
+notes keep the plain group/case form, and the summary line gains
+a trailing files=N.
 
 Only symbols listed in a case with status=pass are raised; notes get
 "device A/B pass <date> SM-A5560 case <group>/<case> (device-test)"
@@ -32,7 +52,8 @@ and proposals/batch19/next-queue.md item 4):
 
 - --dry-run: full validation + report, overrides file untouched.
 - Pass-vs-fail veto report: a symbol that passes in one case but
-  fails/crashes/times out in another case of the same file is
+  fails/crashes/times out in another case of the same aggregate
+  (one file, or across files in multi-file mode) is
   reported as VETO-CANDIDATE (exact claim match, or name-only match
   between a bare and a qualified claim of the same mangled name).
   Reporting only by default -- the coordinator decides. With --veto
@@ -86,6 +107,7 @@ SUMMARY = re.compile(
     r"^DONE cases=(\d+) pass=(\d+) fail=(\d+) crash=(\d+) "
     r"timeout=(\d+) checks=(\d+) failures=(\d+)$")
 STATUSES = ("pass", "fail", "crash", "timeout")
+DATE_LIKE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 WAVE15_TIERS = ("L", "S", "S+")
 DEFAULT_WAVE15_TIERS = (pathlib.Path(__file__).resolve().parent.parent
                         / "proposals/batch21/wave15-tiers.csv")
@@ -136,8 +158,8 @@ def parse_results(path):
             raise InputError(f"line {lineno}: record is not a JSON object")
         if summary is not None:
             raise InputError(f"line {lineno}: record after summary; "
-                             "concatenated files must be applied "
-                             "one file per run")
+                             "concatenated files must be passed as "
+                             "separate arguments, not concatenated")
         if "fatal" in rec:
             raise InputError(f"line {lineno}: fatal record "
                              f"{rec['fatal']!r}; not a valid run")
@@ -281,10 +303,15 @@ def load_wave15_tiers(arg):
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="Raise verified status from device A/B results.")
-    ap.add_argument("results", help="results.jsonl from one loader run")
-    ap.add_argument("date", nargs="?",
-                    default=datetime.date.today().isoformat(),
-                    help="YYYY-MM-DD for notes (default: today)")
+    ap.add_argument("results", nargs="+", metavar="results.jsonl",
+                    help="results file(s), one per loader run; several "
+                         "files are aggregated (cross-file veto) and "
+                         "applied together or not at all. A trailing "
+                         "YYYY-MM-DD positional is the notes date, "
+                         "not a file")
+    ap.add_argument("--date", default=None, metavar="YYYY-MM-DD",
+                    help="date for notes (default: trailing "
+                         "positional date, else today)")
     ap.add_argument("--dry-run", action="store_true",
                     help="validate and report only; write nothing")
     ap.add_argument("--veto", action="store_true",
@@ -305,6 +332,21 @@ def main(argv=None):
                          "wave15-tiers.csv; 'none' disables)")
     args = ap.parse_args(argv)
 
+    # Split positionals into results files + optional trailing date.
+    # One positional is always a file (old CLI); with several, a
+    # date-shaped last positional is the date (old two-positional
+    # CLI), unless --date was given, in which case every positional
+    # is a file. A date-shaped but impossible date (2026-99-99)
+    # still errors as a bad date, exactly as before.
+    files = list(args.results)
+    date = args.date
+    if date is None and len(files) > 1 and DATE_LIKE.match(files[-1]):
+        date = files.pop()
+    if date is None:
+        date = datetime.date.today().isoformat()
+    args.date = date
+    multi = len(files) > 1
+
     try:
         datetime.date.fromisoformat(args.date)
     except ValueError:
@@ -312,14 +354,62 @@ def main(argv=None):
               file=sys.stderr)
         return 2
 
+    # The same file named twice would double-count its evidence;
+    # refuse rather than guess which copy was meant.
+    seen_paths = {}
+    for path in files:
+        resolved = str(pathlib.Path(path).resolve())
+        if resolved in seen_paths:
+            print(f"ERROR: results file {path} given twice "
+                  f"(also as {seen_paths[resolved]}); refusing to "
+                  "double-count it", file=sys.stderr)
+            return 2
+        seen_paths[resolved] = path
+
     try:
-        cases, summary, warnings = parse_results(args.results)
-        if summary is None:
-            if args.require_summary:
-                raise InputError("no summary line (partial file) and "
-                                 "--require-summary given")
-            warnings.append("no summary line: partial file, applying "
-                            "the case records present")
+        # Parse and validate EVERY file before anything is applied:
+        # one invalid file aborts the whole aggregate, no write.
+        cases, warnings, file_stats = [], [], []
+        for idx, path in enumerate(files, 1):
+            try:
+                file_cases, summary, file_warnings = \
+                    parse_results(path)
+                if summary is None:
+                    if args.require_summary:
+                        raise InputError(
+                            "no summary line (partial file) and "
+                            "--require-summary given")
+                    file_warnings.append(
+                        "no summary line: partial file, applying "
+                        "the case records present")
+            except InputError as e:
+                # Single-file errors keep their exact old wording;
+                # multi-file errors name the offending file.
+                raise InputError(f"{path}: {e}" if multi else str(e))
+            for c in file_cases:
+                c["file_index"] = idx
+            cases.extend(file_cases)
+            warnings.extend(f"{path}: {w}" if multi else w
+                            for w in file_warnings)
+            counted = Counter(c["status"] for c in file_cases)
+            file_stats.append((idx, path, len(file_cases), counted,
+                               summary is not None))
+        if multi:
+            # Same group/case label in different files (rerun of a
+            # group split across files?): evidence still pools, so
+            # a pass in one and a fail in the other vetoes as usual,
+            # but say so -- the raising case named in notes is the
+            # first pass in argument order.
+            label_files = defaultdict(set)
+            for c in cases:
+                label_files[f"{c['group']}/{c['case']}"] \
+                    .add(c["file_index"])
+            for label, idxs in sorted(label_files.items()):
+                if len(idxs) > 1:
+                    warnings.append(
+                        f"duplicate case label {label} in files "
+                        f"{','.join(f'f{i}' for i in sorted(idxs))} "
+                        "(rerun across files?)")
         wave15_tiers, tier_warnings = load_wave15_tiers(
             args.wave15_tiers)
         warnings.extend(tier_warnings)
@@ -332,6 +422,13 @@ def main(argv=None):
         return 2
     for w in warnings:
         print(f"WARNING {w}")
+    if multi:
+        for idx, path, n, counted, has_summary in file_stats:
+            print(f"FILE f{idx} {path} cases={n} "
+                  f"pass={counted['pass']} fail={counted['fail']} "
+                  f"crash={counted['crash']} "
+                  f"timeout={counted['timeout']} "
+                  f"summary={'yes' if has_summary else 'no'}")
 
     ledger_counts = Counter(r["mangled"] for r in ledger)
     ledger_rows = Counter()
@@ -348,22 +445,29 @@ def main(argv=None):
     for row in rows:
         by_key[row["mangled"]].append(row)
 
-    # Per-symbol pass vs non-pass evidence within this file.
-    passing = {}              # canonical -> (group, case, label) of
-                              # first passing case (the raising case
-                              # named in notes; tier keys off it)
+    # Per-symbol pass vs non-pass evidence pooled over the whole
+    # aggregate (all files, in argument order). Log labels are
+    # qualified with the source file in multi-file mode so a
+    # cross-file conflict is visible in the veto line itself;
+    # single-file labels (and ledger notes, always) stay plain.
+    passing = {}              # canonical -> (group, case, label,
+                              # shown label) of first passing case
+                              # (the raising case named in notes;
+                              # tier keys off it)
     pass_cases = defaultdict(list)
     nonpass = defaultdict(list)   # canonical -> ["fail:group/case"]
     for c in cases:
         label = f"{c['group']}/{c['case']}"
+        shown = f"f{c['file_index']}:{label}" if multi else label
         for sym in c["symbols"]:
             key = canonical(sym)
             if c["status"] == "pass":
-                passing.setdefault(key, (c["group"], c["case"], label))
-                if label not in pass_cases[key]:
-                    pass_cases[key].append(label)
+                passing.setdefault(
+                    key, (c["group"], c["case"], label, shown))
+                if shown not in pass_cases[key]:
+                    pass_cases[key].append(shown)
             else:
-                entry = f"{c['status']}:{label}"
+                entry = f"{c['status']}:{shown}"
                 if entry not in nonpass[key]:
                     nonpass[key].append(entry)
     nonpass_by_name = defaultdict(list)  # mangled name -> canonicals
@@ -398,7 +502,7 @@ def main(argv=None):
         print(f"VETO-CANDIDATE {key} "
               f"pass={','.join(pass_cases[key])} "
               f"nonpass={','.join(exact + name_only)} action={action}")
-    # Already-verified symbols failing now, with no pass in this file.
+    # Already-verified symbols failing now, with no pass in the aggregate.
     for key in sorted(nonpass):
         if key in passing:
             continue
@@ -410,12 +514,12 @@ def main(argv=None):
                   "(no auto-downgrade)")
 
     # Resolve claims to override keys, refusing anything ambiguous.
-    claims = {}  # override key -> (group, case, label)
+    claims = {}  # override key -> provenance tuple (see passing)
     refused = unresolved = 0
     for key, prov in passing.items():
         if key in vetoed:
             continue
-        case = prov[2]
+        case = prov[3]  # shown label (file-qualified in multi mode)
         m = QUALIFIED.match(key)
         if m:
             name, addr = m.group(1), int(m.group(2), 16)
@@ -448,7 +552,7 @@ def main(argv=None):
         raises identically either way (L is NOT held back). Matched
         on the raising case AND its CSV mangled, so a stale CSV can
         never stick another symbol's tier on this row."""
-        group, case, _label = prov
+        group, case = prov[0], prov[1]
         if group != "wave15" or not wave15_tiers:
             return None
         entry = wave15_tiers.get(case)
@@ -467,7 +571,7 @@ def main(argv=None):
     raised = already_verified = 0
     tier_counts = Counter()
     for key, prov in claims.items():
-        case = prov[2]
+        case, shown = prov[2], prov[3]  # notes plain, log qualified
         targets = by_key.get(key)
         if targets and all(r["status"] == "verified"
                            for r in targets):
@@ -491,7 +595,7 @@ def main(argv=None):
             by_key[key] = [row]
             raised += 1
             print(f"{'DRY-RUN would raise' if args.dry_run else 'RAISED'} "
-                  f"{key} case {case}{tier_tag} "
+                  f"{key} case {shown}{tier_tag} "
                   "(new qualified override row)")
             continue
         if len(targets) > 1:
@@ -504,7 +608,7 @@ def main(argv=None):
                     if row["notes"] else note
                 raised += 1
         print(f"{'DRY-RUN would raise' if args.dry_run else 'RAISED'} "
-              f"{key} case {case}{tier_tag}")
+              f"{key} case {shown}{tier_tag}")
 
     if raised and not args.dry_run:
         if args.backup:
@@ -539,7 +643,8 @@ def main(argv=None):
           f"wave15_tier_L={tier_counts['L']} "
           f"wave15_tier_S={tier_counts['S']} "
           f"wave15_tier_Splus={tier_counts['S+']} "
-          f"dry_run={1 if args.dry_run else 0}")
+          f"dry_run={1 if args.dry_run else 0}"
+          + (f" files={len(files)}" if multi else ""))
     return 3 if (refused or unresolved or veto_candidates) else 0
 
 

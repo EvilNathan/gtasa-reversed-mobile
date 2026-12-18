@@ -4523,9 +4523,8 @@ namespace wave19_rwstuff_rest {
 //
 // PERINGATAN urutan: tiap DT_TEST jalan di fork child sendiri
 // dengan global segar (pola framework.h). Case
-// nodename_pre_attach dan memory_tracking mengasumsikan itu:
-// jangan gabung ke child yang sudah menjalankan
-// NodeNamePluginAttach / InitMemoryTracking lain.
+// memory_tracking mengasumsikan itu: jangan gabung ke child
+// yang sudah menjalankan InitMemoryTracking lain.
 
 
 namespace {
@@ -4816,29 +4815,13 @@ DT_TEST(rwstuff, memory_tracking,
 // (hanya return + tidak crash); dicatat apa adanya di .md.
 
 
-// NodeName sebelum attach: gPluginOffset .bss = 0, jadi Get
-// mengembalikan null dan Set no-op (TERAMATI). HARUS jalan di
-// child yang belum pernah NodeNamePluginAttach (fork per case).
-// Jalur sesudah attach ada di rencana .md (butuh openEngine).
-DT_TEST(rwstuff, nodename_pre_attach,
-        "_Z16GetFrameNodeNameP7RwFrame", "_Z16SetFrameNodeNameP7RwFramePKc") {
-    using GetFn = char* (*)(void*);
-    using SetFn = void (*)(void*, const char*);
-    GetFn oGet, rGet;
-    SetFn oSet, rSet;
-    if (!c.pair("_Z16GetFrameNodeNameP7RwFrame", oGet, rGet)) return;
-    if (!c.pair("_Z16SetFrameNodeNameP7RwFramePKc", oSet, rSet)) return;
-    alignas(16) static unsigned char frameA[0x100];
-    alignas(16) static unsigned char frameB[0x100];
-    std::memset(frameA, 0x77, sizeof frameA);
-    std::memset(frameB, 0x77, sizeof frameB);
-    c.expectEq(oGet(frameA) == nullptr, rGet(frameB) == nullptr,
-               "GetFrameNodeName pre-attach null");
-    oSet(frameA, "wheel_lf");
-    rSet(frameB, "wheel_lf");
-    c.expectMem(frameA, frameB, sizeof frameA,
-                "SetFrameNodeName pre-attach no-op");
-}
+// GetFrameNodeName/SetFrameNodeName TIDAK diklaim di sini lagi
+// (batch25 S8): case lama nodename_pre_attach hanya melatih
+// jalur pra-attach (lemah, spot-audit batch21). Klaim 2 simbol
+// dipindah ke wave24/w24_nodename_get_set yang melatih pra-
+// attach DAN pasca-attach (openEngine + NodeNamePluginAttach
+// per sisi) dalam satu case, jadi tidak ada pass lemah yang
+// bisa menaikkan keduanya tanpa jalur attach lulus.
 
 } // namespace wave19_rwstuff_rest
 

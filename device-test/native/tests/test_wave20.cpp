@@ -9453,13 +9453,19 @@ DT_TEST(libjpegd, jpegd_mem_mgr,
         using TermFn = void (*)(void*);
         GetFn oGS, rGS, oGL, rGL; FreeFn oFS, rFS, oFL, rFL;
         AvailFn oAv, rAv; InitFn oMi, rMi; TermFn oMt, rMt;
-        c.pair("_Z14jpeg_get_smallP18jpeg_common_structm", oGS, rGS);
-        c.pair("_Z15jpeg_free_smallP18jpeg_common_structPvm", oFS, rFS);
-        c.pair("_Z14jpeg_get_largeP18jpeg_common_structm", oGL, rGL);
-        c.pair("_Z15jpeg_free_largeP18jpeg_common_structPvm", oFL, rFL);
-        c.pair("_Z18jpeg_mem_availableP18jpeg_common_structlll", oAv, rAv);
-        c.pair("_Z13jpeg_mem_initP18jpeg_common_struct", oMi, rMi);
-        c.pair("_Z13jpeg_mem_termP18jpeg_common_struct", oMt, rMt);
+        // pair gagal sudah check(false) (fail-closed); bail pola
+        // wave29 agar panggilan null sesudahnya tidak crash
+        // sekunder menutupi sebabnya. Semua pair tetap
+        // dievaluasi agar simbol hilang tercatat lengkap.
+        bool pairsOk = true;
+        pairsOk = c.pair("_Z14jpeg_get_smallP18jpeg_common_structm", oGS, rGS) && pairsOk;
+        pairsOk = c.pair("_Z15jpeg_free_smallP18jpeg_common_structPvm", oFS, rFS) && pairsOk;
+        pairsOk = c.pair("_Z14jpeg_get_largeP18jpeg_common_structm", oGL, rGL) && pairsOk;
+        pairsOk = c.pair("_Z15jpeg_free_largeP18jpeg_common_structPvm", oFL, rFL) && pairsOk;
+        pairsOk = c.pair("_Z18jpeg_mem_availableP18jpeg_common_structlll", oAv, rAv) && pairsOk;
+        pairsOk = c.pair("_Z13jpeg_mem_initP18jpeg_common_struct", oMi, rMi) && pairsOk;
+        pairsOk = c.pair("_Z13jpeg_mem_termP18jpeg_common_struct", oMt, rMt) && pairsOk;
+        if (!pairsOk) return;
         for (size_t sz : {1u, 16u, 4096u, 100000u}) {
             void* a = oGS(nullptr, sz); void* b = rGS(nullptr, sz);
             c.check(a && b, "jpeg_get_small nonnull");

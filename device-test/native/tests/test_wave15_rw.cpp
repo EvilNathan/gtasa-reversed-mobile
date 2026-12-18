@@ -244,6 +244,32 @@
 // getter as unclaimed setup; UVTransform matrix contents
 // and the UVAnim material interpolator head are snapshotted
 // through their getters for the same reason.
+//
+// Batch25 tier-L fixture subset (proposals/batch25/
+// tierl-fixture.md; S4 items (3) + (2-subset) only, no new
+// claims): (a) the txd pool setup seeds a named slot
+// AddTxdSlot("test","other",false) after Initialise +
+// Create(0..2), so FindTxdSlot("test") is a hit instead of
+// a lookup miss, and every txd entry except PluginAttach
+// (pool not yet created) and Shutdown (pool freed) is
+// probed after the call through GetNumRefs(0..3),
+// GetSpecialTxdSlot(0..3), FindTxdSlot("*"/"test") and the
+// ref counts of the found slots -- AddRef/RemoveRef/
+// RemoveTxdSlot/Initialise/AddTxdSlot effects on the pool
+// were previously unobserved. (b) Ten create entries whose
+// heap result is fully written or memset-zeroed in the
+// reversed source (MTEffect dummy/dict, material
+// multi-texture, UVAnim animation, skin, hierarchy x3,
+// interpolator x2) snapshot the created object head (plus
+// hierarchy interpolator/node-info and skin
+// matrix/index/weight contents) with pointer lanes
+// normalised ret-relative/fixture/heap; known unwritten
+// pad/garbage words (interpolator +0x0C/+0x2C, animation
+// +0x14, node-info +0x0C, hierarchy rootParentOffset lane
+// except sub-hierarchy) are masked to zero on both sides
+// instead of comparing malloc/freelist garbage. Pipeline/
+// global creates and mesh-header generates stay
+// return-class only (see the proposal for why).
 #include "../framework.h"
 
 #include <cstdlib>
@@ -1161,6 +1187,10 @@ struct Snap {
     long probeClass = 0;
     float probeFloat = 0.0f;
     std::vector<uint8_t> probeHead; // interp head / UV matrices
+    // Batch25: CTxdStore pool probe (refs/special/find) and
+    // created-heap snapshot; empty when not applicable.
+    std::vector<int32_t> txdProbe;
+    std::vector<uint8_t> heapHead;
     uint32_t streamPos = 0;
     int cbCount = 0;
     long retClass = 0;
@@ -1241,6 +1271,47 @@ std::vector<uint8_t> normBytes(const Fixture& fx,
         }
     }
     return b;
+}
+
+// Batch25 heap-create snapshot: append one created-object
+// segment with lanes normalised ret-relative (self-links and
+// trailing extension stay exact), fixture-exact via ptrClass,
+// other heap/function one class. maskWords lists 4-byte
+// offsets of unwritten pad/garbage words zeroed on both
+// sides (see file header); everything else compares exact.
+void appendHeap(std::vector<uint8_t>& dst, const Fixture& fx,
+                const void* base, size_t n,
+                const int* maskWords = nullptr, int nMask = 0) {
+    if (!base) return;
+    std::vector<uint8_t> b = headBytes(base, n);
+    for (int i = 0; i < nMask; ++i)
+        if (maskWords[i] >= 0 &&
+            (size_t)maskWords[i] + 4 <= b.size())
+            std::memset(b.data() + maskWords[i], 0, 4);
+    uintptr_t lo = untag((uintptr_t)base);
+    for (size_t off = 0; off + 8 <= b.size(); off += 8) {
+        uint64_t x;
+        std::memcpy(&x, b.data() + off, 8);
+        if (!ptrLike(x)) continue;
+        uintptr_t v = untag(x);
+        uint64_t tag = (v >= lo && v < lo + n)
+                           ? 0x210000 + (v - lo)
+                           : (uint64_t)ptrClass(fx, (const void*)x);
+        std::memcpy(b.data() + off, &tag, 8);
+    }
+    dst.insert(dst.end(), b.begin(), b.end());
+}
+// The ten create entries snapshotted in batch25 (fully
+// written / memset-zeroed heap result in the reversed
+// source). Pipeline/global creates are deliberately absent.
+bool isHeapCreate(const char* sym) {
+    return contains(sym, "RpMTEffectCreateDummy") ||
+           contains(sym, "RpMTEffectDictCreate") ||
+           contains(sym, "RpMaterialCreateMultiTexture") ||
+           contains(sym, "RpUVAnimCreate") ||
+           contains(sym, "RpSkinCreate") ||
+           contains(sym, "RpHAnimHierarchyCreate") ||
+           contains(sym, "RtAnimInterpolatorCreate");
 }
 
 using FnI = void* (*)(void*, void*, void*, void*, void*, void*,
@@ -1425,6 +1496,118 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
         snap.probeClass = ptrClass(fx, interp);
         snap.probeHead = normBytes(fx, headBytes(interp, 0x60));
     }
+    // Batch25 (3): CTxdStore pool probe (unclaimed). The
+    // pool exists for every txd entry except PluginAttach
+    // (setup has not run Initialise) and is freed by
+    // Shutdown, so those two are not probed. FindTxdSlot
+    // updates ms_lastSlotFound; both sides run the identical
+    // probe sequence, so the next iteration sees the same
+    // search origin on both sides.
+    if (fam == kTxd &&
+        !contains(e.sym, "CTxdStore12PluginAttach") &&
+        !contains(e.sym, "CTxdStore8Shutdown")) {
+        crumb(s, "probe-txd-pool");
+        auto getRefs = s.fn<int32_t (*)(int32_t)>(
+            "_ZN9CTxdStore10GetNumRefsEi");
+        auto getSpecial = s.fn<int32_t (*)(int32_t)>(
+            "_ZN9CTxdStore17GetSpecialTxdSlotEi");
+        auto findSlot = s.fn<int32_t (*)(const char*)>(
+            "_ZN9CTxdStore11FindTxdSlotEPKc");
+        for (int32_t i = 0; i < 4; ++i)
+            snap.txdProbe.push_back(getRefs(i));
+        for (int32_t i = 0; i < 4; ++i)
+            snap.txdProbe.push_back(getSpecial(i));
+        int32_t findStar = findSlot("*");
+        int32_t findTest = findSlot("test");
+        snap.txdProbe.push_back(findStar);
+        snap.txdProbe.push_back(findTest);
+        snap.txdProbe.push_back(findStar >= 0
+                                    ? getRefs(findStar)
+                                    : -999);
+        snap.txdProbe.push_back(findTest >= 0
+                                    ? getRefs(findTest)
+                                    : -999);
+    }
+    // Batch25 (2-subset): snapshot the created heap object
+    // for the fully-written/memset-zeroed create subset.
+    // Sizes/layouts from the reversed headers (see proposal);
+    // unwritten pad words masked in appendHeap calls below.
+    if (isHeapCreate(e.sym) && ret) {
+        crumb(s, "probe-heap-create");
+        static const int kInterpMask[] = {0x0C, 0x2C};
+        if (contains(e.sym, "RpMTEffectCreateDummy")) {
+            appendHeap(snap.heapHead, fx, ret, 0x38);
+        } else if (contains(e.sym, "RpMTEffectDictCreate")) {
+            appendHeap(snap.heapHead, fx, ret, 0x20);
+        } else if (contains(e.sym,
+                             "RpMaterialCreateMultiTexture")) {
+            // Return is the material; the created
+            // multi-texture (0x68 struct + 0x68 zeroed
+            // extension, platform 1 registration) is read
+            // back through its getter, unclaimed.
+            void* mt = s.fn<void* (*)(const void*, int32_t)>(
+                "_Z25RpMaterialGetMultiTexturePK10RpMaterial12RwPlatformID")(
+                fx.mat, 1);
+            appendHeap(snap.heapHead, fx, mt, 0xD0);
+        } else if (contains(e.sym, "RpUVAnimCreate")) {
+            static const int kAnimMask[] = {0x14};
+            appendHeap(snap.heapHead, fx, ret, 0x28, kAnimMask,
+                       1);
+            // customData (freelist): name[0x20] strncpy-
+            // padded, first numNodes=2 map entries and
+            // refCount at +0x40 are written; the remaining
+            // map entries are freelist garbage, excluded.
+            void* custom = at<void*>(ret, 0x20);
+            if (custom) {
+                appendHeap(snap.heapHead, fx, custom, 0x28);
+                int32_t ref = at<int32_t>(custom, 0x40);
+                const uint8_t* rb =
+                    reinterpret_cast<const uint8_t*>(&ref);
+                snap.heapHead.insert(snap.heapHead.end(), rb,
+                                     rb + 4);
+            }
+        } else if (contains(e.sym, "RpSkinCreate")) {
+            // Head memset-zeroed (0x68); contents behind the
+            // lanes: inverse matrices (numBones=2), vertex
+            // indices/weights (numVertices=4). The used-bone
+            // list bytes sit at the unaligned block head,
+            // whose alignment offset varies, so they are
+            // compared through the head lanes' class only.
+            appendHeap(snap.heapHead, fx, ret, 0x68);
+            appendHeap(snap.heapHead, fx, at<void*>(ret, 0x10),
+                       2 * 0x40);
+            appendHeap(snap.heapHead, fx, at<void*>(ret, 0x20),
+                       4 * 4);
+            appendHeap(snap.heapHead, fx, at<void*>(ret, 0x28),
+                       4 * 0x10);
+        } else if (contains(e.sym, "RpHAnimHierarchyCreate")) {
+            // Head 0x40 freelist; rootParentOffset (+0x30)
+            // is untouched garbage except in the sub-
+            // hierarchy body, which writes it.
+            static const int kHierMask[] = {0x30, 0x34};
+            bool sub = contains(e.sym, "SubHierarchy");
+            appendHeap(snap.heapHead, fx, ret, 0x40,
+                       sub ? nullptr : kHierMask, sub ? 0 : 2);
+            appendHeap(snap.heapHead, fx, at<void*>(ret, 0x38),
+                       0x80, kInterpMask, 2);
+            // Node-info array (numNodes from head +0x04,
+            // capped at the fixture's 2): pad word +0x0C
+            // per node is unwritten.
+            int32_t numNodes = at<int32_t>(ret, 0x04);
+            if (numNodes > 2) numNodes = 2;
+            if (numNodes > 0 && at<void*>(ret, 0x18)) {
+                static const int kNodeMask[] = {0x0C, 0x24};
+                appendHeap(snap.heapHead, fx,
+                           at<void*>(ret, 0x18),
+                           (size_t)numNodes * 0x18, kNodeMask,
+                           numNodes > 1 ? 2 : 1);
+            }
+        } else if (contains(e.sym,
+                             "RtAnimInterpolatorCreate")) {
+            appendHeap(snap.heapHead, fx, ret, 0x80,
+                       kInterpMask, 2);
+        }
+    }
     snap.cbCount = g_cbCount;
     snap.retClass = ptrClass(fx, ret);
     if (fx.stream) {
@@ -1561,6 +1744,33 @@ void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
         if (o.probeKind == 2)
             c.expectF32(o.probeFloat, r.probeFloat, en.sym);
         expectNorm(c, o.probeHead, r.probeHead, en.sym);
+        // Batch25: pool probe + created-heap snapshot.
+        c.expectEq<size_t>(o.txdProbe.size(), r.txdProbe.size(),
+                           en.sym);
+        for (size_t i = 0;
+             i < o.txdProbe.size() && i < r.txdProbe.size(); ++i)
+            c.expectEq<int32_t>(o.txdProbe[i], r.txdProbe[i],
+                                en.sym);
+        expectNorm(c, o.heapHead, r.heapHead, en.sym);
+        // Anti-vacuum (batch25): the seeded named slot must
+        // actually be found (except after GameShutdown frees
+        // every ref-0 slot, and in the Initialise case where
+        // only the special "*" slots exist), and a non-null
+        // heap-create return must have produced a snapshot.
+        if (fam == kTxd && o.txdProbe.size() == 12 &&
+            !contains(en.sym, "GameShutdown")) {
+            int findIdx = contains(en.sym, "CTxdStore10Initialise")
+                              ? 8   // findStar
+                              : 9;  // findTest
+            c.check(o.txdProbe[findIdx] >= 0, en.sym);
+            c.check(r.txdProbe[findIdx] >= 0, en.sym);
+        }
+        if (isHeapCreate(en.sym) &&
+            (o.retClass == 0xB003 ||
+             contains(en.sym, "RpMaterialCreateMultiTexture"))) {
+            c.check(!o.heapHead.empty(), en.sym);
+            c.check(!r.heapHead.empty(), en.sym);
+        }
         // Anti-vacuum models (batch21): seeded state must
         // actually be exercised, on both sides.
         if (contains(en.sym, "MTEffectDictForAllEffects")) {
@@ -1726,6 +1936,25 @@ void moduleOpens(const Side& s, Fam fam) {
         openModule(s, "_Z11_rwIm3DOpenPvii", kOffIm3D, 0xE8);
 }
 
+// TxdStore pool prerequisite (unclaimed setup, identical in
+// entry and diag cases): Initialise (four special "*"
+// slots), live dictionaries in slots 0..2, and batch25 a
+// named slot AddTxdSlot("test","other",false) so
+// FindTxdSlot("test") hits and the pool probe has a named
+// slot to observe. The named slot is index 4 on a fresh
+// pool; the AddTxdSlot entry itself then allocates the
+// next index, still observed exactly via its return value.
+void setupTxdPool(const Side& s, const Entry* entries) {
+    crumb(s, "txd-initialise");
+    s.fn<void (*)()>(entries[1].sym)();
+    for (int32_t slot = 0; slot < 3; ++slot)
+        s.fn<void (*)(int32_t)>("_ZN9CTxdStore6CreateEi")(slot);
+    crumb(s, "txd-seed-named-slot");
+    s.fn<int32_t (*)(const char*, const char*, bool)>(
+        "_ZN9CTxdStore10AddTxdSlotEPKcS1_b")("test", "other",
+                                             false);
+}
+
 // One claimed entry per case, fresh engine/fixture. The family
 // attach (entry 0, except handy which has none) runs as
 // unclaimed setup for idx > 0; the idx == 0 case claims it and
@@ -1755,16 +1984,7 @@ void runEntryCase(dt::Ctx& c, const Entry* entries, int n, Fam fam,
     // TxdStore pool is prerequisite state for every txd entry
     // after Initialise itself (idx 1 claims it).
     if (fam == kTxd && idx > 1) {
-        for (Side* sp : {&e.o, &e.r}) {
-            crumb(*sp, "txd-initialise");
-            sp->fn<void (*)()>(entries[1].sym)();
-            // Live dictionaries in the special slots the
-            // rotating slot argument (0,1,2) addresses, so
-            // remove/setup/current paths see a real pTxd.
-            for (int32_t slot = 0; slot < 3; ++slot)
-                sp->fn<void (*)(int32_t)>(
-                    "_ZN9CTxdStore6CreateEi")(slot);
-        }
+        for (Side* sp : {&e.o, &e.r}) setupTxdPool(*sp, entries);
     }
     runEntry(c, e, entries[idx], fam);
 }
@@ -1798,13 +2018,7 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
     moduleOpens(e.o, fam);
     moduleOpens(e.r, fam);
     if (fam == kTxd) {
-        for (Side* sp : {&e.o, &e.r}) {
-            crumb(*sp, "txd-initialise");
-            sp->fn<void (*)()>(entries[1].sym)();
-            for (int32_t slot = 0; slot < 3; ++slot)
-                sp->fn<void (*)(int32_t)>(
-                    "_ZN9CTxdStore6CreateEi")(slot);
-        }
+        for (Side* sp : {&e.o, &e.r}) setupTxdPool(*sp, entries);
     }
     crumb(e.o, "diag-stage2-done");
     if (stage == 2) { c.check(true, "diag"); return; }

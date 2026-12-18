@@ -260,7 +260,8 @@ NOTES = {
     "glCreateShader": "return handle; 0 pada skenario gagal",
     "glDeleteProgram": "lifecycle: tandai mati, pakai-lagi = flag",
     "glDeleteShader": "lifecycle: tandai mati, pakai-lagi = flag",
-    "glDrawElements": "indices offset bila ELEMENT_ARRAY_BUFFER terikat / nilai kecil",
+    "glDrawElements": "indices CPU di-hash + hash tertunda vertex-attrib CPU per indeks; indices offset/buffer: attrib CPU tak ter-hash -> flag (batch25)",
+    "glDrawArrays": "hash tertunda vertex-attrib CPU rentang first..first+count (batch25)",
     "glGetAttribLocation": "string masuk; lokasi sekuensial per program / -1 skrip",
     "glGetError": "antrean skrip, default NO_ERROR",
     "glGetIntegerv": "out 1..4 int tergantung pname (VIEWPORT=4)",
@@ -273,7 +274,7 @@ NOTES = {
     "glReadPixels": "isi pola byte deterministik; ukuran dari w*h*bpp",
     "glShaderSource": "array string + length opsional; hash isi gabungan",
     "glTexImage2D": "pixels boleh nullptr; ukuran w*h*bpp(format,type), UNPACK_ALIGNMENT=1 diasumsikan",
-    "glVertexAttribPointer": "pointer offset bila ARRAY_BUFFER terikat / nilai kecil",
+    "glVertexAttribPointer": "offset bila ARRAY_BUFFER terikat / nilai kecil; pointer CPU = cpu-deferred, isi di-hash saat draw berikutnya (batch25)",
     "glAlphaFuncQCOM": "dinamis via eglGetProcAddress, tanpa slot GOT",
     "eglGetSystemTimeNV": "dinamis; jam skrip, ikat ke perekam waktu §3",
     "eglGetSystemTimeFrequencyNV": "dinamis; konstanta skrip",
@@ -392,13 +393,23 @@ CPP_HEAD = r'''// GENERATED — JANGAN EDIT TANGAN.
 // import dynsym kedua DSO; header ini juga masuk stale-check
 // objek adapter. Desain+risiko:
 // proposals/batch18/gl-recording-prep.md; integrasi:
-// proposals/batch19/gl-recorder-integrate.md. Basis
+// proposals/batch19/gl-recorder-integrate.md; installer +
+// hash tertunda: proposals/batch25/gl-installer.md. Basis
 // infra-cd.md §5.
-// Header-only, TANPA DT_TEST/case/klaim: belum di-include
-// adapter mana pun (prasyarat run wave26). Perekam bernama
+// Header-only, TANPA DT_TEST/klaim di header ini; satu-satunya
+// pemakai adapter adalah case diagnostik batch25
+// (gl_installer_diag, 0 simbol/klaim). Perekam bernama
 // rec_* (bukan gl*) agar header ini sendiri tidak
-// mengintersep apa pun; installer GOT (pola wave26/37, lihat
-// batch17) memasang rec_* ke 74 slot kedua DSO.
+// mengintersep apa pun; installer GOT di native/gl_installer.h
+// (pola wave26/37 + batch17 GotSet) memasang rec_* ke
+// 74 slot x 2 DSO = 148, fail-closed.
+// Hash tertunda vertex-attrib (batch25, risiko 4 prep):
+// pointer CPU glVertexAttribPointer dicatat cpu-deferred dan
+// isinya di-hash saat glDrawArrays/glDrawElements berikutnya
+// (token va[...] di baris draw). Attrib CPU enabled yang
+// belum ter-hash saat EndWindow, draw elements ber-indices
+// offset/buffer, dan size/type/stride tak dikenal =
+// kFlagNoHash (klaim gugur), bukan token diam.
 // eglGetProcAddress perekam mengembalikan rec_* dinamis untuk
 // 3 nama dikenal, nullptr+flag untuk sisanya — TIDAK PERNAH
 // meneruskan ke EGL asli (jalur tak terekam = klaim batal).
@@ -437,6 +448,25 @@ enum Flag : uint32_t {
 
 struct HandleInfo { int ordinal; bool alive; std::string seedName; };
 
+// State satu vertex-attrib untuk hash tertunda (batch25).
+// cpu=true: ptr menunjuk array CPU, isi di-hash saat draw.
+// cpu=false: offset di boundBuffer (0 = tak ada buffer).
+// hashedSinceSet di-reset BeginWindow + Enable + Pointer;
+// EndWindow men-flag attrib CPU enabled yang belum ter-hash.
+struct AttribState {
+    bool set = false;
+    bool enabled = false;
+    bool cpu = false;
+    bool normalized = false;
+    bool hashedSinceSet = false;
+    int32_t size = 0;
+    uint32_t type = 0;
+    int32_t stride = 0;
+    const unsigned char* ptr = nullptr;  // cpu saja
+    uint32_t boundBuffer = 0;            // !cpu saja
+    uintptr_t offset = 0;                // !cpu saja
+};
+
 struct State {
     bool inWindow = false;
     std::thread::id ownerThread{};  // thread panggilan pertama
@@ -462,6 +492,7 @@ struct State {
     std::vector<std::string> missingLocations;  // -> -1
     uint64_t timeNV = 0, freqNV = 1000000000ull;
     uint32_t boundArrayBuffer = 0, boundElementBuffer = 0;
+    std::map<uint32_t, AttribState> attribs;  // per index
     static constexpr size_t kHashCap = 64u << 20;
 };
 
@@ -497,9 +528,19 @@ inline void Reset(Scenario sc = Scenario::kOk) {
 inline void BeginWindow() {
     std::lock_guard<std::mutex> lock(Mutex());
     S().inWindow = true;
+    // Hash jendela sebelumnya tidak menutup mutasi array CPU
+    // di jendela ini: tiap jendela wajib draw untuk meng-hash.
+    for (auto& kv : S().attribs) kv.second.hashedSinceSet = false;
 }
 inline void EndWindow() {
     std::lock_guard<std::mutex> lock(Mutex());
+    // Attrib CPU enabled yang tak pernah ter-hash di jendela
+    // ini = isi array tak teramati (fungsi pengisi vertex
+    // tanpa draw tidak boleh lolos dari perekam ini).
+    for (auto& kv : S().attribs)
+        if (kv.second.enabled && kv.second.set && kv.second.cpu &&
+            !kv.second.hashedSinceSet)
+            S().flags |= kFlagNoHash;
     S().inWindow = false;
 }
 inline State Snapshot() {
@@ -591,6 +632,39 @@ inline void RegisterSeed(const char* kind, uint32_t id,
     std::lock_guard<std::mutex> lock(Mutex());
     S().handles[{kind, id}] = {-1, true, name};
 }
+// Seed state attrib/buffer sebelum BeginWindow tanpa log/stray
+// (adapter yang targetnya mengandalkan state terikat warisan).
+// Buffer seed tetap wajib RegisterSeed agar token draw
+// ternormalisasi @nama, bukan id mentah beda sisi.
+inline void SeedVertexAttribCpu(uint32_t index, int32_t size,
+                                uint32_t type, bool normalized,
+                                int32_t stride, const void* ptr,
+                                bool enabled) {
+    std::lock_guard<std::mutex> lock(Mutex());
+    AttribState a;
+    a.set = true; a.enabled = enabled; a.cpu = true;
+    a.normalized = normalized; a.size = size; a.type = type;
+    a.stride = stride;
+    a.ptr = static_cast<const unsigned char*>(ptr);
+    S().attribs[index] = a;
+}
+inline void SeedVertexAttribBuffer(uint32_t index, int32_t size,
+                                   uint32_t type, bool normalized,
+                                   int32_t stride, uint32_t buffer,
+                                   uintptr_t offset, bool enabled) {
+    std::lock_guard<std::mutex> lock(Mutex());
+    AttribState a;
+    a.set = true; a.enabled = enabled; a.cpu = false;
+    a.normalized = normalized; a.size = size; a.type = type;
+    a.stride = stride; a.boundBuffer = buffer; a.offset = offset;
+    S().attribs[index] = a;
+}
+inline void SeedBoundBuffers(uint32_t arrayBuffer,
+                             uint32_t elementBuffer) {
+    std::lock_guard<std::mutex> lock(Mutex());
+    S().boundArrayBuffer = arrayBuffer;
+    S().boundElementBuffer = elementBuffer;
+}
 inline std::string deleteOne(const char* kind, uint32_t id) {
     std::string s = fmtHandle(kind, id);
     if (id == 0) return s;  // delete 0 = no-op sah di GL
@@ -612,6 +686,105 @@ inline void logCall(const char* name, const std::string& args) {
     }
     if (!S().inWindow) S().flags |= kFlagStray;
     S().log.push_back(std::string(name) + "(" + args + ")");
+}
+// --- Hash tertunda vertex-attrib (batch25) -------------------
+// Byte per komponen type attrib GLES2; 0 = tak dikenal
+// (termasuk size di luar 1..4, mis. GL_BGRA): menolak menebak.
+inline int attribTypeSize(uint32_t type) {
+    return (type == 0x1400 || type == 0x1401) ? 1   // BYTE/UBYTE
+         : (type == 0x1402 || type == 0x1403) ? 2   // SHORT/USHORT
+         : (type == 0x1406 || type == 0x140C) ? 4   // FLOAT/FIXED
+         : 0;
+}
+inline int64_t attribElemBytes(const AttribState& a) {
+    int ts = attribTypeSize(a.type);
+    if (!ts || a.size < 1 || a.size > 4) return 0;
+    return (int64_t)a.size * ts;
+}
+// Token va[...] untuk satu draw: semua attrib enabled urut
+// index. indexed=false: vertex first..first+count-1.
+// indexed=true: vertex indices[0..count-1] urutan indeks
+// (multiplisitas ikut). rangeKnown=false (indices offset/
+// buffer, argumen draw invalid): attrib CPU = kFlagNoHash.
+// Span + byte ter-hash dibatasi kHashCap SEBELUM deref;
+// count==0 meng-hash kosong dan TIDAK menandai hashedSinceSet
+// (isi tak dikonsumsi draw kosong).
+inline std::string fmtDrawAttribs(const uint32_t* indices,
+                                  int64_t first, int64_t count,
+                                  bool indexed, bool rangeKnown) {
+    std::string out = "va[";
+    bool firstPart = true;
+    for (auto& kv : S().attribs) {
+        AttribState& a = kv.second;
+        if (!a.enabled) continue;
+        out += firstPart ? "" : ",";
+        firstPart = false;
+        out += std::to_string(kv.first) + ":";
+        if (!a.set) {
+            S().flags |= kFlagNoHash;
+            out += "unset";
+            continue;
+        }
+        if (!a.cpu) {
+            out += "gpu(" + fmtHandle("buffer", a.boundBuffer) +
+                   ",off:" + std::to_string((uint64_t)a.offset) + ")";
+            continue;
+        }
+        if (!rangeKnown) {
+            S().flags |= kFlagNoHash;
+            out += "cpu-unhashed";
+            continue;
+        }
+        int64_t elem = attribElemBytes(a);
+        if (!elem || a.stride < 0 || !a.ptr) {
+            S().flags |= kFlagNoHash;
+            out += "cpu-badfmt";
+            continue;
+        }
+        int64_t effStride = a.stride ? a.stride : elem;
+        int64_t hashedBytes = count * elem;
+        int64_t spanVerts = 0;
+        if (count > 0) {
+            if (indexed) {
+                uint32_t mx = 0;
+                for (int64_t i = 0; i < count; ++i)
+                    if (indices[i] > mx) mx = indices[i];
+                spanVerts = (int64_t)mx + 1;
+            } else {
+                spanVerts = first + count;
+            }
+        }
+        // Cek overflow/cap sebelum deref: faktor dibatasi dulu.
+        if (hashedBytes < 0 ||
+            hashedBytes > (int64_t)State::kHashCap ||
+            effStride > (int64_t)State::kHashCap ||
+            (spanVerts > 0 &&
+             spanVerts - 1 >
+                 ((int64_t)State::kHashCap - elem) / effStride)) {
+            S().flags |= kFlagOversize;
+            out += "oversize";
+            continue;
+        }
+        uint64_t h = 1469598103934665603ull;
+        for (int64_t i = 0; i < count; ++i) {
+            int64_t v = indexed ? (int64_t)indices[i] : first + i;
+            const unsigned char* seg = a.ptr + v * effStride;
+            for (int64_t b = 0; b < elem; ++b) {
+                h ^= seg[b];
+                h *= 1099511628211ull;
+            }
+        }
+        if (count > 0) a.hashedSinceSet = true;
+        out += "buf[" + std::to_string(hashedBytes) + "]#" + hex64(h);
+    }
+    return out + "]";
+}
+inline bool hasUnhashedCpuAttrib(const State& s) {
+    for (auto& kv : s.attribs)
+        if (kv.second.enabled && kv.second.set && kv.second.cpu &&
+            !kv.second.hashedSinceSet)
+            return true;
+    return false;
 }
 inline int32_t scriptInt(uint32_t fnTag, uint32_t pname, int32_t def) {
     auto& q = S().intQueue[((uint64_t)fnTag << 32) | pname];
@@ -652,18 +825,25 @@ static_assert(kEntryPointCount ==
                   kGotEntryPointCount + kDynamicEntryPointCount,
               "tabel berubah: perbarui hitungan + dokumen batch19");
 
-// Installer: pola GotPatch wave26/37 + batch17 GotSet.
-// Fail-closed: satu slot dari 74 absen di salah satu DSO =
-// Install gagal total, patch parsial dipulihkan. Slot dinamis
-// tidak punya GOT; dicapai hanya lewat rec_eglGetProcAddress.
-// (Badan installer BELUM ada di header ini — langkah wave26
-// berikutnya, fail-closed 148 slot dengan tabel kEntryPoints
-// di atas. Sebelum installer terbukti di perangkat: tidak ada
-// case yang boleh mengklaim dari perekam ini.)
+// Installer: native/gl_installer.h (batch25, pola GotPatch
+// wave26/37 + batch17 GotSet, tabel kEntryPoints di atas).
+// Fail-closed: preflight 74 slot x 2 DSO = 148 sebelum patch
+// apa pun; satu slot absen/duplikat/ekstra gl*|egl* = gagal
+// total tanpa patch, mprotect gagal di tengah = patch parsial
+// dipulihkan. Slot dinamis tidak punya GOT; dicapai hanya
+// lewat rec_eglGetProcAddress. BELUM TERBUKTI di perangkat:
+// sebelum case diagnostik gl_installer_diag lulus di perangkat
+// nyata, tidak ada case yang boleh mengklaim dari perekam ini.
 //
 // Banding: log sama persis, flags==0 kedua sisi, jumlah per
 // fungsi otomatis ikut dari log. Beda pertama dilaporkan.
 inline bool Compare(const State& a, const State& b, std::string* why) {
+    // Snapshot tanpa EndWindow pun tidak boleh menyembunyikan
+    // attrib CPU enabled yang belum ter-hash.
+    if (hasUnhashedCpuAttrib(a) || hasUnhashedCpuAttrib(b)) {
+        *why = "vertex-attrib CPU enabled belum ter-hash";
+        return false;
+    }
     if (a.flags || b.flags) {
         *why = "flags orig=" + fmtU(a.flags) + " rev=" + fmtU(b.flags);
         return false;
@@ -792,24 +972,84 @@ CUSTOM.update({
             fmtI(internalformat) + "," + fmtI(width) + "x" + fmtI(height) +
             "," + fmtI(border) + "," + fmtU(format) + "," + fmtU(type) +
             "," + px);""",
+    "glDrawArrays": """
+    bool okRange = first >= 0 && count >= 0;
+    if (!okRange) S().flags |= kFlagNoHash;
+    std::string va = fmtDrawAttribs(nullptr, first, count,
+                                    false, okRange);
+    logCall("glDrawArrays", fmtU(mode) + "," + fmtI(first) + "," +
+            fmtI(count) + "|" + va);""",
+    "glEnableVertexAttribArray": """
+    AttribState& a = S().attribs[index];
+    if (!a.enabled) a.hashedSinceSet = false;
+    a.enabled = true;
+    logCall("glEnableVertexAttribArray", fmtU(index));""",
+    "glDisableVertexAttribArray": """
+    S().attribs[index].enabled = false;
+    logCall("glDisableVertexAttribArray", fmtU(index));""",
     "glDrawElements": """
-    // indices = offset bila ELEMENT_ARRAY_BUFFER terikat;
-    // selain itu pointer CPU: hash count*ukuran indeks.
+    // indices = offset bila ELEMENT_ARRAY_BUFFER terikat/nilai
+    // kecil: rentang vertex tak diketahui -> attrib CPU
+    // cpu-unhashed + flag. Pointer CPU: hash indeks + hash
+    // tertunda attrib per indeks. Type indeks tak dikenal
+    // (selain UBYTE/USHORT/UINT) = flag, bukan tebakan 4B.
     std::string idx;
-    if (S().boundElementBuffer || (uintptr_t)indices < 0x10000)
+    std::string va;
+    int sz = type == 0x1401 ? 1 : type == 0x1403 ? 2
+           : type == 0x1405 ? 4 : 0;
+    if (count < 0 || !sz) {
+        S().flags |= kFlagNoHash;
+        idx = "badargs";
+        va = fmtDrawAttribs(nullptr, 0, 0, true, false);
+    } else if (S().boundElementBuffer ||
+               (uintptr_t)indices < 0x10000) {
         idx = fmtPtr(indices);
-    else {
-        int sz = type == 0x1401 ? 1 : type == 0x1403 ? 2 : 4;
+        va = fmtDrawAttribs(nullptr, 0, count, true, false);
+    } else if ((int64_t)count * sz >
+               (int64_t)State::kHashCap) {
+        S().flags |= kFlagOversize;
+        idx = "oversize/" + std::to_string(count);
+        va = fmtDrawAttribs(nullptr, 0, count, true, false);
+    } else {
         idx = fmtBuf(indices, (int64_t)count * sz);
+        std::vector<uint32_t> norm;
+        norm.reserve((size_t)count);
+        const unsigned char* raw =
+            static_cast<const unsigned char*>(indices);
+        for (int32_t i = 0; i < count; ++i) {
+            uint32_t v = 0;
+            std::memcpy(&v, raw + (size_t)i * sz, (size_t)sz);
+            norm.push_back(v);
+        }
+        va = fmtDrawAttribs(norm.data(), 0, count, true, true);
     }
     logCall("glDrawElements", fmtU(mode) + "," + fmtI(count) + "," +
-            fmtU(type) + "," + idx);""",
+            fmtU(type) + "," + idx + "|" + va);""",
     "glVertexAttribPointer": """
-    std::string p = (S().boundArrayBuffer ||
-                     (uintptr_t)pointer < 0x10000)
-        ? fmtPtr(pointer) : "cpu-ptr";  // isi vertex tak di-hash di sini:
-    // panjangnya tak diketahui dari argumen (stride*count draw
-    // berikutnya) — lihat risiko gelembung di .md.
+    // Isi array CPU tidak di-hash di sini (panjang belum
+    // diketahui): state dicatat, hash tertunda saat draw
+    // berikutnya (fmtDrawAttribs). size/type/stride invalid
+    // langsung flag agar tak menunggu draw yang mungkin absen.
+    AttribState& a = S().attribs[index];
+    bool wasEnabled = a.enabled;
+    a = AttribState{};
+    a.enabled = wasEnabled;
+    a.set = true;
+    a.size = size; a.type = type;
+    a.normalized = normalized != 0; a.stride = stride;
+    if (!attribElemBytes(a) || stride < 0)
+        S().flags |= kFlagNoHash;
+    std::string p;
+    if (S().boundArrayBuffer || (uintptr_t)pointer < 0x10000) {
+        a.cpu = false;
+        a.boundBuffer = S().boundArrayBuffer;
+        a.offset = (uintptr_t)pointer;
+        p = fmtPtr(pointer);
+    } else {
+        a.cpu = true;
+        a.ptr = static_cast<const unsigned char*>(pointer);
+        p = "cpu-deferred";
+    }
     logCall("glVertexAttribPointer", fmtU(index) + "," + fmtI(size) +
             "," + fmtU(type) + "," + fmtU(normalized) + "," +
             fmtI(stride) + "," + p);""",

@@ -8121,8 +8121,10 @@ extern "C" __attribute__((weak)) char stub_waf_ti_kill_threats_basic[64] = {};
 // Weak externals for stub_wag_zonedef_ batch (not yet reversed).
 
 // Weak externals for stub_wag_confirmationscreen_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_restore_ag_confirmationscreen_0(void*,void*,void*,void*,void*,void*) asm("_ZN18ConfirmationScreen9GetStartYEv");
-extern "C" __attribute__((weak)) void* stub_restore_ag_confirmationscreen_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
+// (ConfirmationScreen::GetStartY weak stub removed batch25:
+// the strong definition in ConfirmationScreen.cpp, batch23,
+// now satisfies it; see
+// device-test/proposals/batch25/getstarty-stub.md.)
 
 // Weak externals for stub_wag_displayscreen_ batch (not yet reversed).
 

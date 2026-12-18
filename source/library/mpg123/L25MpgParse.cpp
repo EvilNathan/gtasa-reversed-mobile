@@ -151,7 +151,10 @@ extern "C" int mpg123_copy_string(mpg123_string* from, mpg123_string* to) {
         text = from->p;
     }
     if (mpg123_resize_string(to, fill)) {
-        std::memcpy(to->p, text, fill);
+        // fill==0 (from==nullptr or empty): text and to->p are
+        // both nullptr after resize(0); memcpy(nullptr,
+        // nullptr, 0) is formal UB (UBSan nonnull), so skip.
+        if (fill != 0) std::memcpy(to->p, text, fill);
         to->fill = fill;
         return 1;
     }

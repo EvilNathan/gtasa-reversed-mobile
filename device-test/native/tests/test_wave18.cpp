@@ -274,78 +274,92 @@ DT_TEST(rqtexdb, atc_dxt_convert,
 }
 
 // ---- 2. Texture size/mip arithmetic + texdb listing --------------
-DT_TEST(rqtexdb, texture_sizes,
-        "_ZN9RQTexture14GetTextureSizeEjj15RQTextureFormat",
-        "_ZN9RQTexture12GetMipOffsetEjj15RQTextureFormatj",
-        "_ZNK9RQTexture16GetMipDimensionsEjRiS0_",
-        "_ZNK9RQTexture10GetMipSizeEj",
-        "_ZNK9RQTexture16GetNumComponentsEv",
-        "_ZNK14TextureListing12GetTotalSizeEv",
-        "_ZNK14TextureListing11GetMipCountEv",
-        "_ZNK14TextureListing10GetMipSizeEj",
-        "_ZNK14TextureListing13GetRLESegSizeEv",
-        "_ZNK14TextureListing11GetRQFormatEv",
-        "_ZN10EntryIndex4sortEPKvS1_") {
+// Batch25 S5 split: 11 per-symbol cases (was texture_sizes, 11
+// claims). Same input sweeps/order per function as the grouped
+// case; each case resolves and calls only its claimed symbol.
+void textureSizesCase(dt::Ctx& c, int which) {
     using SizeFn = uint32_t (*)(uint32_t, uint32_t, int32_t);
     using OffFn = uint32_t (*)(uint32_t, uint32_t, int32_t, uint32_t);
     using DimFn = void (*)(const RQTex*, uint32_t, int32_t&, int32_t&);
     using MipFn = uint32_t (*)(const RQTex*, uint32_t);
+    using CompFn = uint32_t (*)(const RQTex*);
     using ListFn = uint32_t (*)(const Listing*);
     using ListMipFn = uint32_t (*)(const Listing*, uint32_t);
-    using SortFn = int32_t (*)(const void*, const void*);
-    SizeFn oSize, rSize; OffFn oOff, rOff; DimFn oDim, rDim;
-    MipFn oMip, rMip;
-    using CompFn = uint32_t (*)(const RQTex*);
-    CompFn oComp, rComp;
-    ListFn oTot, rTot, oCnt, rCnt, oRle, rRle;
-    ListMipFn oLMip, rLMip;
     using FmtFn = int32_t (*)(const Listing*);
-    FmtFn oFmt, rFmt; SortFn oSort, rSort;
-    if (!c.pair("_ZN9RQTexture14GetTextureSizeEjj15RQTextureFormat", oSize, rSize)) return;
-    if (!c.pair("_ZN9RQTexture12GetMipOffsetEjj15RQTextureFormatj", oOff, rOff)) return;
-    if (!c.pair("_ZNK9RQTexture16GetMipDimensionsEjRiS0_", oDim, rDim)) return;
-    if (!c.pair("_ZNK9RQTexture10GetMipSizeEj", oMip, rMip)) return;
-    if (!c.pair("_ZNK9RQTexture16GetNumComponentsEv", oComp, rComp)) return;
-    if (!c.pair("_ZNK14TextureListing12GetTotalSizeEv", oTot, rTot)) return;
-    if (!c.pair("_ZNK14TextureListing11GetMipCountEv", oCnt, rCnt)) return;
-    if (!c.pair("_ZNK14TextureListing10GetMipSizeEj", oLMip, rLMip)) return;
-    if (!c.pair("_ZNK14TextureListing13GetRLESegSizeEv", oRle, rRle)) return;
-    if (!c.pair("_ZNK14TextureListing11GetRQFormatEv", oFmt, rFmt)) return;
-    if (!c.pair("_ZN10EntryIndex4sortEPKvS1_", oSort, rSort)) return;
-
+    using SortFn = int32_t (*)(const void*, const void*);
+    SizeFn oSize = nullptr, rSize = nullptr;
+    OffFn oOff = nullptr, rOff = nullptr;
+    DimFn oDim = nullptr, rDim = nullptr;
+    MipFn oMip = nullptr, rMip = nullptr;
+    CompFn oComp = nullptr, rComp = nullptr;
+    ListFn oList = nullptr, rList = nullptr;
+    ListMipFn oLMip = nullptr, rLMip = nullptr;
+    FmtFn oFmt = nullptr, rFmt = nullptr;
+    SortFn oSort = nullptr, rSort = nullptr;
+    switch (which) {
+    case 0: if (!c.pair("_ZN9RQTexture14GetTextureSizeEjj15RQTextureFormat", oSize, rSize)) return; break;
+    case 1: if (!c.pair("_ZN9RQTexture12GetMipOffsetEjj15RQTextureFormatj", oOff, rOff)) return; break;
+    case 2: if (!c.pair("_ZNK9RQTexture16GetMipDimensionsEjRiS0_", oDim, rDim)) return; break;
+    case 3: if (!c.pair("_ZNK9RQTexture10GetMipSizeEj", oMip, rMip)) return; break;
+    case 4: if (!c.pair("_ZNK9RQTexture16GetNumComponentsEv", oComp, rComp)) return; break;
+    case 5: if (!c.pair("_ZNK14TextureListing12GetTotalSizeEv", oList, rList)) return; break;
+    case 6: if (!c.pair("_ZNK14TextureListing11GetMipCountEv", oList, rList)) return; break;
+    case 7: if (!c.pair("_ZNK14TextureListing10GetMipSizeEj", oLMip, rLMip)) return; break;
+    case 8: if (!c.pair("_ZNK14TextureListing13GetRLESegSizeEv", oList, rList)) return; break;
+    case 9: if (!c.pair("_ZNK14TextureListing11GetRQFormatEv", oFmt, rFmt)) return; break;
+    default: if (!c.pair("_ZN10EntryIndex4sortEPKvS1_", oSort, rSort)) return; break;
+    }
     const uint32_t dims[] = {0, 1, 2, 3, 4, 5, 8, 16, 17, 64, 255, 1024,
                              0x80000000u, 0xFFFFFFFFu};
-    for (int32_t fmt = -2; fmt <= 21; ++fmt)
-        for (uint32_t w : dims) for (uint32_t h : dims) {
-            c.expectEq(oSize(w, h, fmt), rSize(w, h, fmt), "GetTextureSize");
-            RQTex t = makeTex(w, h, fmt, true);
-            c.expectEq(oComp(&t), rComp(&t), "GetNumComponents");
-            for (uint32_t mip : {0u, 1u, 5u, 31u, 32u, 63u}) {
-                c.expectEq(oOff(w, h, fmt, mip), rOff(w, h, fmt, mip), "GetMipOffset");
-                c.expectEq(oMip(&t, mip), rMip(&t, mip), "RQ GetMipSize");
-                int32_t ow, oh, rw, rh;
-                oDim(&t, mip, ow, oh); rDim(&t, mip, rw, rh);
-                c.expectEq(ow, rw, "GetMipDimensions w");
-                c.expectEq(oh, rh, "GetMipDimensions h");
+    if (which <= 4) {
+        for (int32_t fmt = -2; fmt <= 21; ++fmt)
+            for (uint32_t w : dims) for (uint32_t h : dims) {
+                if (which == 0)
+                    c.expectEq(oSize(w, h, fmt), rSize(w, h, fmt), "GetTextureSize");
+                RQTex tex = makeTex(w, h, fmt, true);
+                if (which == 4)
+                    c.expectEq(oComp(&tex), rComp(&tex), "GetNumComponents");
+                if (which >= 1 && which <= 3)
+                    for (uint32_t mip : {0u, 1u, 5u, 31u, 32u, 63u}) {
+                        if (which == 1)
+                            c.expectEq(oOff(w, h, fmt, mip), rOff(w, h, fmt, mip), "GetMipOffset");
+                        if (which == 3)
+                            c.expectEq(oMip(&tex, mip), rMip(&tex, mip), "RQ GetMipSize");
+                        if (which == 2) {
+                            int32_t ow, oh, rw, rh;
+                            oDim(&tex, mip, ow, oh); rDim(&tex, mip, rw, rh);
+                            c.expectEq(ow, rw, "GetMipDimensions w");
+                            c.expectEq(oh, rh, "GetMipDimensions h");
+                        }
+                    }
             }
-        }
-    const uint16_t glFmts[] = {0, 0x1401, 0x1909, 0x190A, 0x8032, 0x8033,
-        0x8034, 0x8363, 0x83F0, 0x83F1, 0x83F2, 0x83F3, 0x8C00, 0x8C01,
-        0x8C02, 0x8C03, 0x8D64, 0xFFFF};
-    for (uint16_t f : glFmts)
-        for (uint32_t w : dims) for (uint32_t h : dims) {
-            if (w > 0xFFFF || h > 0x7FFF) continue;
-            for (int mipChain = 0; mipChain <= 1; ++mipChain) {
-                Listing l{0x1234, f, (uint16_t)w,
-                          (uint16_t)(h | (mipChain ? 0x8000 : 0))};
-                c.expectEq(oTot(&l), rTot(&l), "Listing GetTotalSize");
-                c.expectEq(oCnt(&l), rCnt(&l), "Listing GetMipCount");
-                c.expectEq(oRle(&l), rRle(&l), "Listing GetRLESegSize");
-                c.expectEq(oFmt(&l), rFmt(&l), "Listing GetRQFormat");
-                for (uint32_t lvl : {0u, 1u, 4u, 31u, 32u})
-                    c.expectEq(oLMip(&l, lvl), rLMip(&l, lvl), "Listing GetMipSize");
+        return;
+    }
+    if (which <= 9) {
+        const uint16_t glFmts[] = {0, 0x1401, 0x1909, 0x190A, 0x8032, 0x8033,
+            0x8034, 0x8363, 0x83F0, 0x83F1, 0x83F2, 0x83F3, 0x8C00, 0x8C01,
+            0x8C02, 0x8C03, 0x8D64, 0xFFFF};
+        const char* what = which == 5 ? "Listing GetTotalSize"
+                         : which == 6 ? "Listing GetMipCount"
+                         : which == 8 ? "Listing GetRLESegSize"
+                                      : "Listing GetMipSize";
+        for (uint16_t f : glFmts)
+            for (uint32_t w : dims) for (uint32_t h : dims) {
+                if (w > 0xFFFF || h > 0x7FFF) continue;
+                for (int mipChain = 0; mipChain <= 1; ++mipChain) {
+                    Listing l{0x1234, f, (uint16_t)w,
+                              (uint16_t)(h | (mipChain ? 0x8000 : 0))};
+                    if (which == 9)
+                        c.expectEq(oFmt(&l), rFmt(&l), "Listing GetRQFormat");
+                    else if (which == 7)
+                        for (uint32_t lvl : {0u, 1u, 4u, 31u, 32u})
+                            c.expectEq(oLMip(&l, lvl), rLMip(&l, lvl), what);
+                    else
+                        c.expectEq(oList(&l), rList(&l), what);
+                }
             }
-        }
+        return;
+    }
     // EntryIndex::sort: wrapping subtraction incl. extremes.
     struct EI { uint32_t index; int32_t hash; };
     for (int32_t ha : {0, 1, -1, INT32_MAX, INT32_MIN, 123456})
@@ -354,83 +368,119 @@ DT_TEST(rqtexdb, texture_sizes,
             c.expectEq(oSort(&a, &b), rSort(&a, &b), "EntryIndex::sort");
         }
 }
+DT_TEST(rqtexdb, texture_sizes_get_texture_size,
+        "_ZN9RQTexture14GetTextureSizeEjj15RQTextureFormat") { textureSizesCase(c, 0); }
+DT_TEST(rqtexdb, texture_sizes_get_mip_offset,
+        "_ZN9RQTexture12GetMipOffsetEjj15RQTextureFormatj") { textureSizesCase(c, 1); }
+DT_TEST(rqtexdb, texture_sizes_get_mip_dimensions,
+        "_ZNK9RQTexture16GetMipDimensionsEjRiS0_") { textureSizesCase(c, 2); }
+DT_TEST(rqtexdb, texture_sizes_get_mip_size,
+        "_ZNK9RQTexture10GetMipSizeEj") { textureSizesCase(c, 3); }
+DT_TEST(rqtexdb, texture_sizes_get_num_components,
+        "_ZNK9RQTexture16GetNumComponentsEv") { textureSizesCase(c, 4); }
+DT_TEST(rqtexdb, texture_sizes_listing_total_size,
+        "_ZNK14TextureListing12GetTotalSizeEv") { textureSizesCase(c, 5); }
+DT_TEST(rqtexdb, texture_sizes_listing_mip_count,
+        "_ZNK14TextureListing11GetMipCountEv") { textureSizesCase(c, 6); }
+DT_TEST(rqtexdb, texture_sizes_listing_mip_size,
+        "_ZNK14TextureListing10GetMipSizeEj") { textureSizesCase(c, 7); }
+DT_TEST(rqtexdb, texture_sizes_listing_rle_seg_size,
+        "_ZNK14TextureListing13GetRLESegSizeEv") { textureSizesCase(c, 8); }
+DT_TEST(rqtexdb, texture_sizes_listing_rq_format,
+        "_ZNK14TextureListing11GetRQFormatEv") { textureSizesCase(c, 9); }
+DT_TEST(rqtexdb, texture_sizes_entry_index_sort,
+        "_ZN10EntryIndex4sortEPKvS1_") { textureSizesCase(c, 10); }
 
 // ---- 3. Producer stream: texture setters / upload / draw ---------
-DT_TEST(rqtexdb, producer_stream,
-        "_ZN9RQTexture7SetWrapE10RQWrapModeS0_",
-        "_ZN9RQTexture10SetMipModeE9RQMipMode",
-        "_ZN9RQTexture8SetAnisoE11RQAnisoMode",
-        "_ZN10ES2Texture9UploadMipEjPKv",
-        "_ZN10ES2Texture6SelectEj",
-        "_Z16RQDrawNonIndexedP8RQShader10RQDrawModejj") {
+// Batch25 S5 split: 6 per-symbol cases (was producer_stream).
+// Setter loop keeps the grouped case's rng draw order
+// (wx, wy, mm, am per iteration) and queue/field oracle; only
+// the claimed setter is called.
+void producerStreamCase(dt::Ctx& c, int which) {
     using SetWrapFn = void (*)(RQTex*, int32_t, int32_t);
     using SetModeFn = void (*)(RQTex*, int32_t);
     using UploadFn = void (*)(RQTex*, uint32_t, const void*);
     using SelectFn = void (*)(RQTex*, uint32_t);
     using DrawFn = void (*)(void*, int32_t, uint32_t, uint32_t);
-    SetWrapFn oWrap, rWrap; SetModeFn oMipM, rMipM, oAniso, rAniso;
-    UploadFn oUp, rUp; SelectFn oSel, rSel; DrawFn oDraw, rDraw;
-    if (!c.pair("_ZN9RQTexture7SetWrapE10RQWrapModeS0_", oWrap, rWrap)) return;
-    if (!c.pair("_ZN9RQTexture10SetMipModeE9RQMipMode", oMipM, rMipM)) return;
-    if (!c.pair("_ZN9RQTexture8SetAnisoE11RQAnisoMode", oAniso, rAniso)) return;
-    if (!c.pair("_ZN10ES2Texture9UploadMipEjPKv", oUp, rUp)) return;
-    if (!c.pair("_ZN10ES2Texture6SelectEj", oSel, rSel)) return;
-    if (!c.pair("_Z16RQDrawNonIndexedP8RQShader10RQDrawModejj", oDraw, rDraw)) return;
-
-    // RQCaps[7] gates the aniso command: seed both sides.
-    uint8_t* oCaps = c.orig<uint8_t*>("RQCaps");
-    uint8_t* rCaps = c.rev<uint8_t*>("RQCaps");
-    if (!oCaps || !rCaps) { c.check(false, "RQCaps global missing"); return; }
-
-    for (int iter = 0; iter < 200; ++iter) {
-        SideQueue qa, qb;
-        if (!qa.install(c, false) || !qb.install(c, true)) return;
-        RQTex ta = makeTex(64, 32, 0, iter & 1), tb = ta;
-        oCaps[7] = rCaps[7] = (iter & 2) ? 1 : 0;
-        int32_t wx = c.irand(0, 2), wy = c.irand(0, 2);
-        oWrap(&ta, wx, wy);
-        // replay on rev side with its queue installed
-        // (install() already pointed each global at its own queue;
-        //  orig call used orig global, rev call uses rev global)
-        rWrap(&tb, wx, wy);
-        int32_t mm = c.irand(0, 3);
-        oMipM(&ta, mm); rMipM(&tb, mm);
-        int32_t am = c.irand(0, 2);
-        oAniso(&ta, am); rAniso(&tb, am);
-        c.expectMem(&ta.xWrap, &tb.xWrap, 0x14, "tex fields after setters");
-        expectStream(c, qa, qb, &ta, &tb, "setter stream");
-        qa.uninstall(); qb.uninstall();
+    SetWrapFn oWrap = nullptr, rWrap = nullptr;
+    SetModeFn oMode = nullptr, rMode = nullptr;
+    UploadFn oUp = nullptr, rUp = nullptr;
+    SelectFn oSel = nullptr, rSel = nullptr;
+    DrawFn oDraw = nullptr, rDraw = nullptr;
+    switch (which) {
+    case 0: if (!c.pair("_ZN9RQTexture7SetWrapE10RQWrapModeS0_", oWrap, rWrap)) return; break;
+    case 1: if (!c.pair("_ZN9RQTexture10SetMipModeE9RQMipMode", oMode, rMode)) return; break;
+    case 2: if (!c.pair("_ZN9RQTexture8SetAnisoE11RQAnisoMode", oMode, rMode)) return; break;
+    case 3: if (!c.pair("_ZN10ES2Texture9UploadMipEjPKv", oUp, rUp)) return; break;
+    case 4: if (!c.pair("_ZN10ES2Texture6SelectEj", oSel, rSel)) return; break;
+    default: if (!c.pair("_Z16RQDrawNonIndexedP8RQShader10RQDrawModejj", oDraw, rDraw)) return; break;
     }
-    // UploadMip inline-copy path + Select (stage < 4: selected[4]).
-    {
+    if (which <= 2) {
+        // RQCaps[7] gates the aniso command: seed both sides.
+        uint8_t* oCaps = c.orig<uint8_t*>("RQCaps");
+        uint8_t* rCaps = c.rev<uint8_t*>("RQCaps");
+        if (!oCaps || !rCaps) { c.check(false, "RQCaps global missing"); return; }
+        for (int iter = 0; iter < 200; ++iter) {
+            SideQueue qa, qb;
+            if (!qa.install(c, false) || !qb.install(c, true)) return;
+            RQTex ta = makeTex(64, 32, 0, iter & 1), tb = ta;
+            oCaps[7] = rCaps[7] = (iter & 2) ? 1 : 0;
+            int32_t wx = c.irand(0, 2), wy = c.irand(0, 2);
+            int32_t mm = c.irand(0, 3);
+            int32_t am = c.irand(0, 2);
+            if (which == 0) { oWrap(&ta, wx, wy); rWrap(&tb, wx, wy); }
+            if (which == 1) { oMode(&ta, mm); rMode(&tb, mm); }
+            if (which == 2) { oMode(&ta, am); rMode(&tb, am); }
+            c.expectMem(&ta.xWrap, &tb.xWrap, 0x14, "tex fields after setter");
+            expectStream(c, qa, qb, &ta, &tb, "setter stream");
+            qa.uninstall(); qb.uninstall();
+        }
+        return;
+    }
+    if (which <= 4) {
         SideQueue qa, qb;
         if (!qa.install(c, false) || !qb.install(c, true)) return;
         RQTex ta = makeTex(16, 16, 7, true), tb = ta; // DXT1
-        std::vector<uint8_t> data(4096);
-        for (auto& x : data) x = (uint8_t)c.irand(0, 255);
-        for (uint32_t mip = 0; mip <= 3; ++mip) {
-            oUp(&ta, mip, data.data()); rUp(&tb, mip, data.data());
+        if (which == 3) {
+            std::vector<uint8_t> data(4096);
+            for (auto& x : data) x = (uint8_t)c.irand(0, 255);
+            for (uint32_t mip = 0; mip <= 3; ++mip) {
+                oUp(&ta, mip, data.data()); rUp(&tb, mip, data.data());
+            }
+            expectStream(c, qa, qb, &ta, &tb, "UploadMip stream");
+        } else {
+            oSel(&ta, 2); rSel(&tb, 2);
+            expectStream(c, qa, qb, &ta, &tb, "Select stream");
         }
-        oSel(&ta, 2); rSel(&tb, 2);
-        expectStream(c, qa, qb, &ta, &tb, "UploadMip/Select stream");
         qa.uninstall(); qb.uninstall();
+        return;
     }
     // RQDrawNonIndexed with a fake shader: vtable slot 6 = Select.
-    {
-        static int selectCalls = 0;
-        static void* vtbl[8];
-        for (auto& s : vtbl) s = (void*)+[](void*) { ++selectCalls; };
-        struct FakeShader { void** vt; } sh{vtbl};
-        SideQueue qa, qb;
-        if (!qa.install(c, false) || !qb.install(c, true)) return;
-        selectCalls = 0; oDraw(&sh, 0, 3, 36);
-        int origCalls = selectCalls;
-        selectCalls = 0; rDraw(&sh, 0, 3, 36);
-        c.expectEq(origCalls, selectCalls, "draw Select dispatch count");
-        expectStream(c, qa, qb, &sh, &sh, "RQDrawNonIndexed stream");
-        qa.uninstall(); qb.uninstall();
-    }
+    static int selectCalls = 0;
+    static void* vtbl[8];
+    for (auto& s : vtbl) s = (void*)+[](void*) { ++selectCalls; };
+    struct FakeShader { void** vt; } sh{vtbl};
+    SideQueue qa, qb;
+    if (!qa.install(c, false) || !qb.install(c, true)) return;
+    selectCalls = 0; oDraw(&sh, 0, 3, 36);
+    int origCalls = selectCalls;
+    selectCalls = 0; rDraw(&sh, 0, 3, 36);
+    c.expectEq(origCalls, selectCalls, "draw Select dispatch count");
+    expectStream(c, qa, qb, &sh, &sh, "RQDrawNonIndexed stream");
+    qa.uninstall(); qb.uninstall();
 }
+DT_TEST(rqtexdb, producer_stream_set_wrap,
+        "_ZN9RQTexture7SetWrapE10RQWrapModeS0_") { producerStreamCase(c, 0); }
+DT_TEST(rqtexdb, producer_stream_set_mip_mode,
+        "_ZN9RQTexture10SetMipModeE9RQMipMode") { producerStreamCase(c, 1); }
+DT_TEST(rqtexdb, producer_stream_set_aniso,
+        "_ZN9RQTexture8SetAnisoE11RQAnisoMode") { producerStreamCase(c, 2); }
+DT_TEST(rqtexdb, producer_stream_upload_mip,
+        "_ZN10ES2Texture9UploadMipEjPKv") { producerStreamCase(c, 3); }
+DT_TEST(rqtexdb, producer_stream_select,
+        "_ZN10ES2Texture6SelectEj") { producerStreamCase(c, 4); }
+DT_TEST(rqtexdb, producer_stream_draw_non_indexed,
+        "_Z16RQDrawNonIndexedP8RQShader10RQDrawModejj") { producerStreamCase(c, 5); }
 
 // ---- 4. RenderQueue core with recording stub handlers -------------
 namespace {
@@ -528,128 +578,209 @@ DT_TEST(rqtexdb, renderqueue_core,
 }
 
 // ---- 5. Texdb lookup + streaming queues (fabricated db) ----------
-DT_TEST(rqtexdb, texdb_lookup_queue,
-        "_ZN22TextureDatabaseRuntime8GetEntryEPKcRb",
-        "_ZN22TextureDatabaseRuntime17StreamFullTextureEj",
-        "_ZN22TextureDatabaseRuntime14CancelDeletionEj",
-        "_ZN22TextureDatabaseRuntime24MarkTexturesAsUnrenderedEv",
-        "_ZN22TextureDatabaseRuntime13SetAsRenderedEj",
-        "_ZN22TextureDatabaseRuntime13StopStreamingEj",
-        "_ZN22TextureDatabaseRuntime16QueueForDeletionEj",
-        "_ZN22TextureDatabaseRuntime11SortEntriesEb") {
+// Batch25 S5 split: 8 per-symbol cases (was texdb_lookup_queue).
+// Queue-op cases seed the exact pre-state the grouped sequence
+// had reached (queues + entry status packed words, derived from
+// the grouped call order) directly, instead of calling the
+// other claimed queue functions as setup; the claimed call and
+// the queue/packed oracle are the grouped ones. Seeded queues
+// carry capacity 16 in adapter backing so Add/AddArray never
+// realloc/free adapter memory; contents are the grouped ones.
+// SortEntries seeds hashOffsets capacity 9 (its exact post-sort
+// size) for the same reason: Preallocate(9)/Shrink would
+// otherwise free() the adapter vector buffer. Contents and
+// numEntries are unchanged.
+void texdbLookupQueueCase(dt::Ctx& c, int which) {
     using GetEntryFn = int32_t (*)(void*, const char*, bool&);
     using IdxFn = void (*)(void*, uint32_t);
     using VoidDbFn = void (*)(void*);
     using SortFn = void (*)(void*, bool);
     using HashFn = uint32_t (*)(const char*);
-    GetEntryFn oGet, rGet; IdxFn oStream, rStream, oCancel, rCancel;
-    IdxFn oSetR, rSetR, oStop, rStop, oQueueDel, rQueueDel;
-    VoidDbFn oMark, rMark; SortFn oSort, rSort; HashFn oHash, rHash;
-    if (!c.pair("_ZN22TextureDatabaseRuntime8GetEntryEPKcRb", oGet, rGet)) return;
-    if (!c.pair("_ZN22TextureDatabaseRuntime17StreamFullTextureEj", oStream, rStream)) return;
-    if (!c.pair("_ZN22TextureDatabaseRuntime14CancelDeletionEj", oCancel, rCancel)) return;
-    if (!c.pair("_ZN22TextureDatabaseRuntime24MarkTexturesAsUnrenderedEv", oMark, rMark)) return;
-    if (!c.pair("_ZN22TextureDatabaseRuntime13SetAsRenderedEj", oSetR, rSetR)) return;
-    if (!c.pair("_ZN22TextureDatabaseRuntime13StopStreamingEj", oStop, rStop)) return;
-    if (!c.pair("_ZN22TextureDatabaseRuntime16QueueForDeletionEj", oQueueDel, rQueueDel)) return;
-    if (!c.pair("_ZN22TextureDatabaseRuntime11SortEntriesEb", oSort, rSort)) return;
+    GetEntryFn oGet = nullptr, rGet = nullptr;
+    IdxFn oIdx = nullptr, rIdx = nullptr;
+    VoidDbFn oMark = nullptr, rMark = nullptr;
+    SortFn oSort = nullptr, rSort = nullptr;
+    HashFn oHash = nullptr, rHash = nullptr;
+    switch (which) {
+    case 0: if (!c.pair("_ZN22TextureDatabaseRuntime8GetEntryEPKcRb", oGet, rGet)) return; break;
+    case 1: if (!c.pair("_ZN22TextureDatabaseRuntime17StreamFullTextureEj", oIdx, rIdx)) return; break;
+    case 2: if (!c.pair("_ZN22TextureDatabaseRuntime14CancelDeletionEj", oIdx, rIdx)) return; break;
+    case 3: if (!c.pair("_ZN22TextureDatabaseRuntime24MarkTexturesAsUnrenderedEv", oMark, rMark)) return; break;
+    case 4: if (!c.pair("_ZN22TextureDatabaseRuntime13SetAsRenderedEj", oIdx, rIdx)) return; break;
+    case 5: if (!c.pair("_ZN22TextureDatabaseRuntime13StopStreamingEj", oIdx, rIdx)) return; break;
+    case 6: if (!c.pair("_ZN22TextureDatabaseRuntime16QueueForDeletionEj", oIdx, rIdx)) return; break;
+    default: if (!c.pair("_ZN22TextureDatabaseRuntime11SortEntriesEb", oSort, rSort)) return; break;
+    }
     if (!c.pair("_Z10HashStringPKc", oHash, rHash)) return; // outside slice, input gen only
 
     // Entries: alpha(streamMode2), beta(affiliate->alpha), gamma(parent flag)
     const char* names[3] = {"alpha", "beta", "gamma"};
-    auto makeDb = [&](std::vector<char>& mem, std::vector<char>& entries,
-                      std::vector<uint32_t>& hashOff) {
-        mem.assign(kDbSize, 0);
-        entries.assign(kEntrySize * 3, 0);
+    // Grouped-sequence pre-state per case. Queue order:
+    // priority, rendered, unrendered, deletion.
+    struct Pre {
+        uint16_t status[3];
+        std::vector<uint32_t> q[4];
+        bool seedQueues;
+    };
+    Pre pre{{0, 0, 0}, {{}, {}, {}, {}}, false};
+    switch (which) {
+    case 2: pre = {{2, 0, 1}, {{0}, {}, {2, 2}, {0, 2}}, true}; break;  // CancelDeletion
+    case 3: pre = {{2, 0, 1}, {{0}, {2}, {2}, {}}, true}; break;      // MarkUnrendered
+    case 4: pre = {{2, 0, 1}, {{0}, {}, {2, 2}, {}}, true}; break;    // SetAsRendered
+    case 5: pre = {{2, 0, 1}, {{0}, {}, {2, 2}, {2}}, true}; break;   // StopStreaming
+    case 6: pre = {{2, 0, 1}, {{0}, {}, {2, 2}, {}}, true}; break;    // QueueForDeletion
+    case 7: pre = {{2, 0, 1}, {{}, {}, {}, {}}, false}; break;         // SortEntries
+    default: break;                                                    // GetEntry/Stream
+    }
+    struct Side {
+        std::vector<char> mem, entries;
+        std::vector<uint32_t> hashOff;
+        uint32_t qbuf[4][16] = {};
+        void* db = nullptr;
+    };
+    auto makeSide = [&](Side& s) {
+        s.mem.assign(kDbSize, 0);
+        s.entries.assign(kEntrySize * 3, 0);
         for (int i = 0; i < 3; ++i) {
-            char* e = entries.data() + i * kEntrySize;
+            char* e = s.entries.data() + i * kEntrySize;
             at<const char*>(e, kEntryName) = names[i];
             at<uint32_t>(e, kEntryHash) = oHash(names[i]);
             // packed: format2 | streamMode<<8 | status<<12
-            uint16_t packed = 2 | ((i == 0 ? 2 : 1) << 8);
+            uint16_t packed = 2 | ((i == 0 ? 2 : 1) << 8) |
+                              (uint16_t)(pre.status[i] << 12);
             at<uint16_t>(e, kEntryPacked) = packed;
             at<uint16_t>(e, kEntryFlags) = (i == 1) ? 4 : (i == 2 ? 2 : 0);
             if (i == 1) at<const char*>(e, kEntryInstance) = "alpha";
         }
-        TDBArray& ent = at<TDBArray>(mem.data(), kDbEntries);
-        ent = {3, 3, entries.data()};
-        hashOff = {0, 3}; // numHashes=1: single bucket
-        TDBArray& ho = at<TDBArray>(mem.data(), kDbHashOffsets);
-        ho = {2, 2, hashOff.data()};
-        at<uint32_t>(mem.data(), kDbNumHashes) = 1;
-        at<int32_t>(mem.data(), kDbLoadedFormat) = 1; // DF_DXT
-        return mem.data();
-    };
-    std::vector<char> ma, mb, ea, eb;
-    std::vector<uint32_t> ha, hb;
-    void* da = makeDb(ma, ea, ha);
-    void* db = makeDb(mb, eb, hb);
-    for (const char* probe : {"alpha", "beta", "gamma", "missing", ""}) {
-        bool pa = false, pb = false;
-        int32_t ia = oGet(da, probe, pa), ib = rGet(db, probe, pb);
-        c.expectEq(ia, ib, "GetEntry index (hash-only, affiliate restart)");
-        c.expectEq(pa, pb, "GetEntry hasParent");
-    }
-    // Queue ops replayed identically; compare queue arrays + status.
-    auto queueState = [&](void* d, std::vector<uint32_t>& out) {
-        for (int off : {kDbPriorityQ, kDbRenderedQ, kDbUnrenderedQ, kDbDeletionQ}) {
-            TDBArray& q = at<TDBArray>(d, off);
-            out.push_back(q.numEntries);
-            for (uint32_t i = 0; i < q.numEntries; ++i)
-                out.push_back(((uint32_t*)q.dataPtr)[i]);
+        TDBArray& ent = at<TDBArray>(s.mem.data(), kDbEntries);
+        ent = {3, 3, s.entries.data()};
+        uint32_t hashAlloc = which == 7 ? 9 : 2;
+        s.hashOff.assign(hashAlloc, 0);
+        s.hashOff[0] = 0; s.hashOff[1] = 3; // numHashes=1: single bucket
+        TDBArray& ho = at<TDBArray>(s.mem.data(), kDbHashOffsets);
+        ho = {hashAlloc, 2, s.hashOff.data()};
+        at<uint32_t>(s.mem.data(), kDbNumHashes) = 1;
+        at<int32_t>(s.mem.data(), kDbLoadedFormat) = 1; // DF_DXT
+        const int qOff[4] = {kDbPriorityQ, kDbRenderedQ,
+                             kDbUnrenderedQ, kDbDeletionQ};
+        for (int i = 0; i < 4; ++i) {
+            TDBArray& q = at<TDBArray>(s.mem.data(), qOff[i]);
+            if (pre.seedQueues) {
+                for (size_t k = 0; k < pre.q[i].size(); ++k)
+                    s.qbuf[i][k] = pre.q[i][k];
+                q = {16, (uint32_t)pre.q[i].size(), s.qbuf[i]};
+            } else {
+                q = {0, 0, nullptr};
+            }
         }
+        s.db = s.mem.data();
     };
+    Side sa, sb;
+    makeSide(sa); makeSide(sb);
+    void* da = sa.db;
+    void* db = sb.db;
     auto compareQueues = [&](const char* what) {
-        std::vector<uint32_t> sa, sb;
-        queueState(da, sa); queueState(db, sb);
-        c.expectEq((int64_t)sa.size(), (int64_t)sb.size(), what);
-        if (sa.size() == sb.size())
-            c.expectMem(sa.data(), sb.data(), sa.size() * 4, what);
-        // entry packed words (status/streamMode) must match too
+        auto queueState = [&](void* d, std::vector<uint32_t>& out) {
+            for (int off : {kDbPriorityQ, kDbRenderedQ, kDbUnrenderedQ, kDbDeletionQ}) {
+                TDBArray& q = at<TDBArray>(d, off);
+                out.push_back(q.numEntries);
+                for (uint32_t i = 0; i < q.numEntries; ++i)
+                    out.push_back(((uint32_t*)q.dataPtr)[i]);
+            }
+        };
+        std::vector<uint32_t> qa, qb;
+        queueState(da, qa); queueState(db, qb);
+        c.expectEq((int64_t)qa.size(), (int64_t)qb.size(), what);
+        if (qa.size() == qb.size())
+            c.expectMem(qa.data(), qb.data(), qa.size() * 4, what);
         for (int i = 0; i < 3; ++i)
-            c.expectEq(at<uint16_t>(ea.data() + i * kEntrySize, kEntryPacked),
-                       at<uint16_t>(eb.data() + i * kEntrySize, kEntryPacked), what);
+            c.expectEq(at<uint16_t>(sa.entries.data() + i * kEntrySize, kEntryPacked),
+                       at<uint16_t>(sb.entries.data() + i * kEntrySize, kEntryPacked), what);
     };
-    oStream(da, 0); rStream(db, 0);           // priority (mode 2)
-    oStream(da, 2); rStream(db, 2);           // unrendered
-    oStream(da, 2); rStream(db, 2);           // duplicate: no dedupe quirk
-    compareQueues("StreamFullTexture queues");
-    oSetR(da, 2); rSetR(db, 2);
-    compareQueues("SetAsRendered");
-    oMark(da); rMark(db);
-    compareQueues("MarkTexturesAsUnrendered");
-    oQueueDel(da, 0); rQueueDel(db, 0);
-    oQueueDel(da, 2); rQueueDel(db, 2);
-    oCancel(da, 0); rCancel(db, 0);
-    compareQueues("QueueForDeletion/CancelDeletion");
-    oStop(da, 2); rStop(db, 2);
-    compareQueues("StopStreaming");
-    // SortEntries(entriesOnly=true): bucket contiguity + hashOffsets.
-    // NOTE qsort is not stable: with distinct buckets the order is
-    // determined; compare names order + hashOffsets, not raw bytes.
-    oSort(da, true); rSort(db, true);
-    c.expectEq(at<uint32_t>(da, kDbNumHashes), at<uint32_t>(db, kDbNumHashes),
-               "SortEntries numHashes");
-    TDBArray& hoa = at<TDBArray>(da, kDbHashOffsets);
-    TDBArray& hob = at<TDBArray>(db, kDbHashOffsets);
-    c.expectEq(hoa.numEntries, hob.numEntries, "SortEntries hashOffsets n");
-    c.expectMem(hoa.dataPtr, hob.dataPtr, hoa.numEntries * 4,
-                "SortEntries hashOffsets");
-    for (int i = 0; i < 3; ++i)
-        c.check(std::strcmp(at<const char*>(ea.data() + i * kEntrySize, kEntryName),
-                            at<const char*>(eb.data() + i * kEntrySize, kEntryName)) == 0,
-                "SortEntries entry order");
+    switch (which) {
+    case 0:
+        for (const char* probe : {"alpha", "beta", "gamma", "missing", ""}) {
+            bool pa = false, pb = false;
+            int32_t ia = oGet(da, probe, pa), ib = rGet(db, probe, pb);
+            c.expectEq(ia, ib, "GetEntry index (hash-only, affiliate restart)");
+            c.expectEq(pa, pb, "GetEntry hasParent");
+        }
+        break;
+    case 1:
+        oIdx(da, 0); rIdx(db, 0);           // priority (mode 2)
+        oIdx(da, 2); rIdx(db, 2);           // unrendered
+        oIdx(da, 2); rIdx(db, 2);           // duplicate: no dedupe quirk
+        compareQueues("StreamFullTexture queues");
+        break;
+    case 2:
+        oIdx(da, 0); rIdx(db, 0);
+        compareQueues("CancelDeletion");
+        break;
+    case 3:
+        oMark(da); rMark(db);
+        compareQueues("MarkTexturesAsUnrendered");
+        break;
+    case 4:
+        oIdx(da, 2); rIdx(db, 2);
+        compareQueues("SetAsRendered");
+        break;
+    case 5:
+        oIdx(da, 2); rIdx(db, 2);
+        compareQueues("StopStreaming");
+        break;
+    case 6:
+        oIdx(da, 0); rIdx(db, 0);
+        oIdx(da, 2); rIdx(db, 2);
+        compareQueues("QueueForDeletion");
+        break;
+    default:
+        // SortEntries(entriesOnly=true): bucket contiguity + hashOffsets.
+        // NOTE qsort is not stable: with distinct buckets the order is
+        // determined; compare names order + hashOffsets, not raw bytes.
+        oSort(da, true); rSort(db, true);
+        c.expectEq(at<uint32_t>(da, kDbNumHashes), at<uint32_t>(db, kDbNumHashes),
+                   "SortEntries numHashes");
+        {
+            TDBArray& hoa = at<TDBArray>(da, kDbHashOffsets);
+            TDBArray& hob = at<TDBArray>(db, kDbHashOffsets);
+            c.expectEq(hoa.numEntries, hob.numEntries, "SortEntries hashOffsets n");
+            c.expectMem(hoa.dataPtr, hob.dataPtr, hoa.numEntries * 4,
+                        "SortEntries hashOffsets");
+        }
+        for (int i = 0; i < 3; ++i)
+            c.check(std::strcmp(at<const char*>(sa.entries.data() + i * kEntrySize, kEntryName),
+                                at<const char*>(sb.entries.data() + i * kEntrySize, kEntryName)) == 0,
+                    "SortEntries entry order");
+        break;
+    }
 }
+DT_TEST(rqtexdb, texdb_lookup_queue_get_entry,
+        "_ZN22TextureDatabaseRuntime8GetEntryEPKcRb") { texdbLookupQueueCase(c, 0); }
+DT_TEST(rqtexdb, texdb_lookup_queue_stream_full_texture,
+        "_ZN22TextureDatabaseRuntime17StreamFullTextureEj") { texdbLookupQueueCase(c, 1); }
+DT_TEST(rqtexdb, texdb_lookup_queue_cancel_deletion,
+        "_ZN22TextureDatabaseRuntime14CancelDeletionEj") { texdbLookupQueueCase(c, 2); }
+DT_TEST(rqtexdb, texdb_lookup_queue_mark_unrendered,
+        "_ZN22TextureDatabaseRuntime24MarkTexturesAsUnrenderedEv") { texdbLookupQueueCase(c, 3); }
+DT_TEST(rqtexdb, texdb_lookup_queue_set_as_rendered,
+        "_ZN22TextureDatabaseRuntime13SetAsRenderedEj") { texdbLookupQueueCase(c, 4); }
+DT_TEST(rqtexdb, texdb_lookup_queue_stop_streaming,
+        "_ZN22TextureDatabaseRuntime13StopStreamingEj") { texdbLookupQueueCase(c, 5); }
+DT_TEST(rqtexdb, texdb_lookup_queue_queue_for_deletion,
+        "_ZN22TextureDatabaseRuntime16QueueForDeletionEj") { texdbLookupQueueCase(c, 6); }
+DT_TEST(rqtexdb, texdb_lookup_queue_sort_entries,
+        "_ZN22TextureDatabaseRuntime11SortEntriesEb") { texdbLookupQueueCase(c, 7); }
 
 // ---- 6. Shader source generation + binding setters ---------------
-DT_TEST(rqtexdb, shader_source_bindings,
-        "_ZN8RQShader11BuildSourceEjPPKcS2_",
-        "_Z10strreplacePcPKcS1_",
-        "_Z25GetCompiledShaderWithCodePKcR8TDBArrayI16RQCompiledShaderE",
-        "_ZN9ES2Shader17SetVectorConstantE24RQShaderVectorConstantIDPKfi",
-        "_ZN9ES2Shader17SetMatrixConstantE24RQShaderMatrixConstantIDPKf",
-        "_ZN9ES2Shader17SetColorAttributeEPKf",
-        "_ZN9ES2ShaderC2Ev") {
+// Batch25 S5 split: 7 per-symbol cases (was
+// shader_source_bindings). Setter cases seed the ES2Shader
+// binding region directly to the ctor state (vBindings:
+// uniformID -2, isDirty, value (1,1,1,1), numVals 4;
+// mBindings: uniformID -2, isDirty, identity, dirty) over the
+// grouped case's 0xA5 fill, instead of calling the claimed
+// ctor as setup. The 500-iteration loop keeps the grouped rng
+// draw order (v, id, n, m, mid); only the claimed setter runs.
+void shaderSourceBindingsCase(dt::Ctx& c, int which) {
     using BuildSrcFn = bool (*)(uint32_t, const char**, const char**);
     using StrRepFn = void (*)(char*, const char*, const char*);
     using GetCompFn = void* (*)(const char*, TDBArray&);
@@ -657,54 +788,64 @@ DT_TEST(rqtexdb, shader_source_bindings,
     using SetMatFn = void (*)(void*, int32_t, const float*);
     using SetColFn = void (*)(void*, const float*);
     using CtorFn = void (*)(void*);
-    BuildSrcFn oBS, rBS; StrRepFn oSR, rSR; GetCompFn oGC, rGC;
-    SetVecFn oSV, rSV; SetMatFn oSM, rSM; SetColFn oSC, rSC; CtorFn oCtor, rCtor;
-    if (!c.pair("_ZN8RQShader11BuildSourceEjPPKcS2_", oBS, rBS)) return;
-    if (!c.pair("_Z10strreplacePcPKcS1_", oSR, rSR)) return;
-    if (!c.pair("_Z25GetCompiledShaderWithCodePKcR8TDBArrayI16RQCompiledShaderE", oGC, rGC)) return;
-    if (!c.pair("_ZN9ES2Shader17SetVectorConstantE24RQShaderVectorConstantIDPKfi", oSV, rSV)) return;
-    if (!c.pair("_ZN9ES2Shader17SetMatrixConstantE24RQShaderMatrixConstantIDPKf", oSM, rSM)) return;
-    if (!c.pair("_ZN9ES2Shader17SetColorAttributeEPKf", oSC, rSC)) return;
-    if (!c.pair("_ZN9ES2ShaderC2Ev", oCtor, rCtor)) return;
-
-    // Flag sweep: every single bit + combos + random. RQCaps/RQMaxBones
-    // seeded identically first (builders read caps[8,13,14]).
-    uint8_t* oCaps = c.orig<uint8_t*>("RQCaps");
-    uint8_t* rCaps = c.rev<uint8_t*>("RQCaps");
-    int32_t* oBones = c.orig<int32_t*>("RQMaxBones");
-    int32_t* rBones = c.rev<int32_t*>("RQMaxBones");
-    if (!oCaps || !rCaps || !oBones || !rBones) {
-        c.check(false, "RQCaps/RQMaxBones global missing"); return;
+    BuildSrcFn oBS = nullptr, rBS = nullptr;
+    StrRepFn oSR = nullptr, rSR = nullptr;
+    GetCompFn oGC = nullptr, rGC = nullptr;
+    SetVecFn oSV = nullptr, rSV = nullptr;
+    SetMatFn oSM = nullptr, rSM = nullptr;
+    SetColFn oSC = nullptr, rSC = nullptr;
+    CtorFn oCtor = nullptr, rCtor = nullptr;
+    switch (which) {
+    case 0: if (!c.pair("_ZN8RQShader11BuildSourceEjPPKcS2_", oBS, rBS)) return; break;
+    case 1: if (!c.pair("_Z10strreplacePcPKcS1_", oSR, rSR)) return; break;
+    case 2: if (!c.pair("_Z25GetCompiledShaderWithCodePKcR8TDBArrayI16RQCompiledShaderE", oGC, rGC)) return; break;
+    case 3: if (!c.pair("_ZN9ES2Shader17SetVectorConstantE24RQShaderVectorConstantIDPKfi", oSV, rSV)) return; break;
+    case 4: if (!c.pair("_ZN9ES2Shader17SetMatrixConstantE24RQShaderMatrixConstantIDPKf", oSM, rSM)) return; break;
+    case 5: if (!c.pair("_ZN9ES2Shader17SetColorAttributeEPKf", oSC, rSC)) return; break;
+    default: if (!c.pair("_ZN9ES2ShaderC2Ev", oCtor, rCtor)) return; break;
     }
-    std::vector<uint32_t> flagSets = {0, 0xFFFFFFFFu};
-    for (int i = 0; i < 32; ++i) flagSets.push_back(1u << i);
-    for (int i = 0; i < 300; ++i) flagSets.push_back((uint32_t)c.irand(0, INT32_MAX));
-    for (int capsTrial = 0; capsTrial < 2; ++capsTrial) {
-        std::memset(oCaps, capsTrial, 16); std::memset(rCaps, capsTrial, 16);
-        *oBones = *rBones = 64;
-        for (uint32_t flags : flagSets) {
-            const char *op, *ov, *rp, *rv;
-            bool ra = oBS(flags, &op, &ov), rb = rBS(flags, &rp, &rv);
-            c.expectEq(ra, rb, "BuildSource ret");
-            c.check(std::strcmp(op, rp) == 0, "BuildSource pixel src");
-            c.check(std::strcmp(ov, rv) == 0, "BuildSource vertex src");
+    if (which == 0) {
+        // Flag sweep: every single bit + combos + random. RQCaps/RQMaxBones
+        // seeded identically first (builders read caps[8,13,14]).
+        uint8_t* oCaps = c.orig<uint8_t*>("RQCaps");
+        uint8_t* rCaps = c.rev<uint8_t*>("RQCaps");
+        int32_t* oBones = c.orig<int32_t*>("RQMaxBones");
+        int32_t* rBones = c.rev<int32_t*>("RQMaxBones");
+        if (!oCaps || !rCaps || !oBones || !rBones) {
+            c.check(false, "RQCaps/RQMaxBones global missing"); return;
         }
+        std::vector<uint32_t> flagSets = {0, 0xFFFFFFFFu};
+        for (int i = 0; i < 32; ++i) flagSets.push_back(1u << i);
+        for (int i = 0; i < 300; ++i) flagSets.push_back((uint32_t)c.irand(0, INT32_MAX));
+        for (int capsTrial = 0; capsTrial < 2; ++capsTrial) {
+            std::memset(oCaps, capsTrial, 16); std::memset(rCaps, capsTrial, 16);
+            *oBones = *rBones = 64;
+            for (uint32_t flags : flagSets) {
+                const char *op, *ov, *rp, *rv;
+                bool ra = oBS(flags, &op, &ov), rb = rBS(flags, &rp, &rv);
+                c.expectEq(ra, rb, "BuildSource ret");
+                c.check(std::strcmp(op, rp) == 0, "BuildSource pixel src");
+                c.check(std::strcmp(ov, rv) == 0, "BuildSource vertex src");
+            }
+        }
+        return;
     }
-    // strreplace: same-length replacement only is safe (memcpy of
-    // strlen(replace) over the match, rescan from same spot).
-    for (const char* s : {"/*ATBEGIN*/ x /*ATBEGIN*/", "aaaa", "xyz", ""}) {
-        char a[64], b[64];
-        std::strcpy(a, s); std::strcpy(b, s);
-        oSR(a, "/*ATBEGIN*/", "/*ATBEGIN  ");
-        rSR(b, "/*ATBEGIN*/", "/*ATBEGIN  ");
-        c.check(std::strcmp(a, b) == 0, "strreplace");
+    if (which == 1) {
+        // strreplace: same-length replacement only is safe (memcpy of
+        // strlen(replace) over the match, rescan from same spot).
+        for (const char* s : {"/*ATBEGIN*/ x /*ATBEGIN*/", "aaaa", "xyz", ""}) {
+            char a[64], b[64];
+            std::strcpy(a, s); std::strcpy(b, s);
+            oSR(a, "/*ATBEGIN*/", "/*ATBEGIN  ");
+            rSR(b, "/*ATBEGIN*/", "/*ATBEGIN  ");
+            c.check(std::strcmp(a, b) == 0, "strreplace");
+        }
+        return;
     }
-    // GetCompiledShaderWithCode over a fabricated cache.
-    {
+    if (which == 2) {
         struct Entry { uint32_t hash, shader; };
-        // hash values filled via the same HashString the callee uses
         using HashFn = uint32_t (*)(const char*);
-        HashFn oHash; HashFn rHash;
+        HashFn oHash, rHash;
         if (!c.pair("_Z10HashStringPKc", oHash, rHash)) return;
         Entry entries[3] = {{oHash("aaa"), 11}, {oHash("bbb"), 22}, {oHash("aaa"), 33}};
         TDBArray cache{3, 3, entries};
@@ -717,38 +858,79 @@ DT_TEST(rqtexdb, shader_source_bindings,
                            (int64_t)((char*)pb - (char*)entries),
                            "GetCompiled offset (first match)");
         }
+        return;
     }
-    // ES2Shader ctor + binding setters on raw 0x3F8 objects.
+    // ES2Shader ctor / binding setters on raw 0x3F8 objects.
     // Compare defined fields only: owns*/flags/pads are uninitialised
     // by the ctor (quirk), so mask 0x3E0..0x3F8 except bones/pixel/
     // vertex/fullProgram words.
     alignas(8) static char sa[0x3F8], sb[0x3F8];
     std::memset(sa, 0xA5, sizeof sa); std::memset(sb, 0xA5, sizeof sb);
-    oCtor(sa); rCtor(sb);
-    c.expectMem(sa + 8, sb + 8, 0x3D8 - 8, "ES2Shader ctor bindings");
-    c.expectEq(at<int32_t>(sa, 0x3D8), at<int32_t>(sb, 0x3D8), "ctor bonesLocation");
-    c.expectEq(at<uint32_t>(sa, 0x3DC), at<uint32_t>(sb, 0x3DC), "ctor pixelShader");
-    c.expectEq(at<uint32_t>(sa, 0x3E4), at<uint32_t>(sb, 0x3E4), "ctor vertexShader");
-    c.expectEq(at<uint32_t>(sa, 0x3EC), at<uint32_t>(sb, 0x3EC), "ctor fullProgram");
+    if (which == 6) {
+        oCtor(sa); rCtor(sb);
+        c.expectMem(sa + 8, sb + 8, 0x3D8 - 8, "ES2Shader ctor bindings");
+        c.expectEq(at<int32_t>(sa, 0x3D8), at<int32_t>(sb, 0x3D8), "ctor bonesLocation");
+        c.expectEq(at<uint32_t>(sa, 0x3DC), at<uint32_t>(sb, 0x3DC), "ctor pixelShader");
+        c.expectEq(at<uint32_t>(sa, 0x3E4), at<uint32_t>(sb, 0x3E4), "ctor vertexShader");
+        c.expectEq(at<uint32_t>(sa, 0x3EC), at<uint32_t>(sb, 0x3EC), "ctor fullProgram");
+        return;
+    }
+    auto seedBindings = [](char* s) {
+        for (int i = 0; i < 24; ++i) { // vBindings @0x008, stride 0x1C
+            char* b = s + 0x008 + i * 0x1C;
+            at<int32_t>(b, 0x00) = -2;
+            b[0x04] = 1; // isDirty
+            for (int k = 0; k < 4; ++k) at<float>(b, 0x08 + 4 * k) = 1.0f;
+            at<uint32_t>(b, 0x18) = 4; // numVals
+        }
+        for (int i = 0; i < 4; ++i) { // mBindings @0x2A8, stride 0x4C
+            char* b = s + 0x2A8 + i * 0x4C;
+            at<int32_t>(b, 0x00) = -2;
+            b[0x04] = 1; // isDirty
+            for (int k = 0; k < 16; ++k)
+                at<float>(b, 0x08 + 4 * k) = (k % 5 == 0) ? 1.0f : 0.0f;
+            b[0x08 + 0x40] = 1; // matrix dirty
+        }
+    };
+    seedBindings(sa); seedBindings(sb);
+    uint8_t* oAB = nullptr;
+    uint8_t* rAB = nullptr;
+    if (which == 5) {
+        // SetColorAttribute writes the shared static aBindings[0].
+        oAB = c.orig<uint8_t*>("_ZN9ES2Shader9aBindingsE");
+        rAB = c.rev<uint8_t*>("_ZN9ES2Shader9aBindingsE");
+        if (!oAB || !rAB) { c.check(false, "aBindings global missing"); return; }
+    }
     for (int i = 0; i < 500; ++i) {
         float v[4] = {c.frand(-2, 2), c.frand(-2, 2), c.frand(-2, 2), c.frand(-2, 2)};
         int32_t id = c.irand(0, 23), n = c.irand(0, 5);
-        oSV(sa, id, v, n); rSV(sb, id, v, n);
         float m[16]; for (auto& x : m) x = c.frand(-2, 2);
         int32_t mid = c.irand(0, 3);
-        oSM(sa, mid, m); rSM(sb, mid, m);
-        // SetColorAttribute writes the shared static aBindings[0]:
-        // seed/compare via the mangled static on each side.
-        oSC(sa, v); rSC(sb, v);
-        uint8_t* oAB = c.orig<uint8_t*>("_ZN9ES2Shader9aBindingsE");
-        uint8_t* rAB = c.rev<uint8_t*>("_ZN9ES2Shader9aBindingsE");
-        if (oAB && rAB) {
+        if (which == 3) { oSV(sa, id, v, n); rSV(sb, id, v, n); }
+        if (which == 4) { oSM(sa, mid, m); rSM(sb, mid, m); }
+        if (which == 5) {
+            oSC(sa, v); rSC(sb, v);
             c.expectEq(oAB[0], rAB[0], "aBindings isDirty");
             c.expectMem(oAB + 4, rAB + 4, 16, "aBindings value");
         }
     }
-    c.expectMem(sa + 8, sb + 8, 0x3D8 - 8, "bindings after setters");
+    if (which == 3 || which == 4)
+        c.expectMem(sa + 8, sb + 8, 0x3D8 - 8, "bindings after setter");
 }
+DT_TEST(rqtexdb, shader_source_bindings_build_source,
+        "_ZN8RQShader11BuildSourceEjPPKcS2_") { shaderSourceBindingsCase(c, 0); }
+DT_TEST(rqtexdb, shader_source_bindings_strreplace,
+        "_Z10strreplacePcPKcS1_") { shaderSourceBindingsCase(c, 1); }
+DT_TEST(rqtexdb, shader_source_bindings_get_compiled,
+        "_Z25GetCompiledShaderWithCodePKcR8TDBArrayI16RQCompiledShaderE") { shaderSourceBindingsCase(c, 2); }
+DT_TEST(rqtexdb, shader_source_bindings_set_vector,
+        "_ZN9ES2Shader17SetVectorConstantE24RQShaderVectorConstantIDPKfi") { shaderSourceBindingsCase(c, 3); }
+DT_TEST(rqtexdb, shader_source_bindings_set_matrix,
+        "_ZN9ES2Shader17SetMatrixConstantE24RQShaderMatrixConstantIDPKf") { shaderSourceBindingsCase(c, 4); }
+DT_TEST(rqtexdb, shader_source_bindings_set_color,
+        "_ZN9ES2Shader17SetColorAttributeEPKf") { shaderSourceBindingsCase(c, 5); }
+DT_TEST(rqtexdb, shader_source_bindings_es2_ctor,
+        "_ZN9ES2ShaderC2Ev") { shaderSourceBindingsCase(c, 6); }
 
 } // namespace wave18_rqtexdb
 #undef PAIR
@@ -2076,35 +2258,17 @@ void recordingRenderFn(void* obj, float dist) {
 } // namespace
 
 // ---- plugin slots, accessors, camera math -------------------------
-DT_TEST(rwstuff_vis, plugin_accessors,
-        "_ZN18CVisibilityPlugins17AtomicConstructorEPvii",
-        "_ZN18CVisibilityPlugins21AtomicCopyConstructorEPvPKvii",
-        "_ZN18CVisibilityPlugins16AtomicDestructorEPvii",
-        "_ZN18CVisibilityPlugins16FrameConstructorEPvii",
-        "_ZN18CVisibilityPlugins20FrameCopyConstructorEPvPKvii",
-        "_ZN18CVisibilityPlugins15FrameDestructorEPvii",
-        "_ZN18CVisibilityPlugins16ClumpConstructorEPvii",
-        "_ZN18CVisibilityPlugins19DefaultVisibilityCBEP7RpClump",
-        "_ZN18CVisibilityPlugins20ClumpCopyConstructorEPvPKvii",
-        "_ZN18CVisibilityPlugins15ClumpDestructorEPvii",
-        "_ZN18CVisibilityPlugins17SetModelInfoIndexEP8RpAtomici",
-        "_ZN18CVisibilityPlugins17GetModelInfoIndexEP8RpAtomic",
-        "_ZN18CVisibilityPlugins12GetModelInfoEP8RpAtomic",
-        "_ZN18CVisibilityPlugins11SetAtomicIdEP8RpAtomici",
-        "_ZN18CVisibilityPlugins13SetAtomicFlagEP8RpAtomict",
-        "_ZN18CVisibilityPlugins15ClearAtomicFlagEP8RpAtomict",
-        "_ZN18CVisibilityPlugins11GetAtomicIdEP8RpAtomic",
-        "_ZN18CVisibilityPlugins12SetUserValueEP8RpAtomict",
-        "_ZN18CVisibilityPlugins12GetUserValueEP8RpAtomic",
-        "_ZN18CVisibilityPlugins19SetFrameHierarchyIdEP7RwFramey",
-        "_ZN18CVisibilityPlugins19GetFrameHierarchyIdEP7RwFrame",
-        "_ZN18CVisibilityPlugins17GetClumpModelInfoEP7RpClump",
-        "_ZN18CVisibilityPlugins13GetClumpAlphaEP7RpClump",
-        "_ZN18CVisibilityPlugins13SetClumpAlphaEP7RpClumpi",
-        "_ZN18CVisibilityPlugins23SetAtomicRenderCallbackEP8RpAtomicPFS1_S1_E",
-        "_Z10SetAlphaCBP10RpMaterialPv",
-        "_ZN18CVisibilityPlugins29GetDotProductWithCameraVectorEP11RwMatrixTagS1_j",
-        "_ZN18CVisibilityPlugins28GetDistanceSquaredFromCameraEP5RwV3d") {
+// Batch25 S5 split: 28 per-symbol cases (was plugin_accessors).
+// Same buffers/offsets/inputs/oracle values as the grouped case;
+// dependencies on other claimed functions are replaced by
+// direct seeding of the state they had produced (ctor slot
+// values, setter results read back from memory instead of via
+// the claimed getters). One correction: the grouped dot loop
+// drew c.irand inside the per-side loop, so orig and rev got
+// different random flag sequences; the split pre-draws the 200
+// flags once (the grouped orig side's sequence) and replays
+// them identically on both sides.
+void pluginAccessorsCase(dt::Ctx& c, int which) {
     Side sides[2] = {{&c, false}, {&c, true}};
     struct Out {
         std::vector<int32_t> rets;
@@ -2113,19 +2277,24 @@ DT_TEST(rwstuff_vis, plugin_accessors,
     };
     Out outs[2];
     V3 camPos = {3.0f, -2.0f, 5.0f};
-    // Deterministic matrix pair for the dot product (generated
-    // once, replayed identically on both sides).
+    // Deterministic matrix pair + random flags for the dot
+    // product (generated once, replayed identically both sides).
     Mat mats[2];
-    for (Mat& m : mats) {
-        float* f = reinterpret_cast<float*>(&m);
-        for (int i = 0; i < 16; ++i) f[i] = c.frand(-4, 4);
-        m.flags = 0;
-        m.pad1 = 0x40490FDBu; m.pad2 = 0xC0490FDBu;
-        m.pad3 = 0x42F60000u; // large-magnitude pad sentinels
-    }
     const uint32_t flagSets[] = {0, 0x30, 0x0C, 0x24, 0x8000,
                                  0x300, 0x100, 0x200, 0xFFFF,
                                  0x8B3C, 0x0420, 0x8001};
+    std::vector<uint32_t> randFlags;
+    if (which == 26) {
+        for (Mat& m : mats) {
+            float* f = reinterpret_cast<float*>(&m);
+            for (int i = 0; i < 16; ++i) f[i] = c.frand(-4, 4);
+            m.flags = 0;
+            m.pad1 = 0x40490FDBu; m.pad2 = 0xC0490FDBu;
+            m.pad3 = 0x42F60000u; // large-magnitude pad sentinels
+        }
+        for (int i = 0; i < 200; ++i)
+            randFlags.push_back((uint32_t)c.irand(0, 0xFFFF));
+    }
 
     for (int si = 0; si < 2; ++si) {
         const Side& s = sides[si];
@@ -2138,242 +2307,449 @@ DT_TEST(rwstuff_vis, plugin_accessors,
         s.atomicOff() = kAtomicOff;
         s.frameOff() = kFrameOff;
         s.clumpOff() = kClumpOff;
-
+        bool ok = true;
+        auto need = [&](const void* fn, const char* what) {
+            if (!fn) { c.check(false, what); ok = false; }
+            return fn != nullptr;
+        };
         using CtorFn = void* (*)(void*, int32_t, int32_t);
         using CopyFn = void* (*)(void*, const void*, int32_t, int32_t);
-        auto atomicCtor = s.fn<CtorFn>(
-            "_ZN18CVisibilityPlugins17AtomicConstructorEPvii");
-        auto atomicCopy = s.fn<CopyFn>(
-            "_ZN18CVisibilityPlugins21AtomicCopyConstructorEPvPKvii");
-        auto atomicDtor = s.fn<CtorFn>(
-            "_ZN18CVisibilityPlugins16AtomicDestructorEPvii");
-        auto frameCtor = s.fn<CtorFn>(
-            "_ZN18CVisibilityPlugins16FrameConstructorEPvii");
-        auto frameCopy = s.fn<CopyFn>(
-            "_ZN18CVisibilityPlugins20FrameCopyConstructorEPvPKvii");
-        auto frameDtor = s.fn<CtorFn>(
-            "_ZN18CVisibilityPlugins15FrameDestructorEPvii");
-        auto clumpCtor = s.fn<CtorFn>(
-            "_ZN18CVisibilityPlugins16ClumpConstructorEPvii");
-        auto clumpCopy = s.fn<CopyFn>(
-            "_ZN18CVisibilityPlugins20ClumpCopyConstructorEPvPKvii");
-        auto clumpDtor = s.fn<CtorFn>(
-            "_ZN18CVisibilityPlugins15ClumpDestructorEPvii");
-        if (!atomicCtor || !clumpCtor || !frameCtor) {
-            c.check(false, "plugin ctor symbols");
-            return;
-        }
-        o.rets.push_back(atomicCtor(o.atomic, 8, 0) == o.atomic);
-        o.rets.push_back(frameCtor(o.frame, 8, 0) == o.frame);
-        o.rets.push_back(clumpCtor(o.clump, 0x10, 0) == o.clump);
-        // ClumpConstructor: alpha=0xFF overwrites the callback
-        // pointer high half (quirk). Compare alpha + callback
-        // low32 against this side's DefaultVisibilityCB; never
-        // call through the corrupted pointer (IsClumpVisible
-        // is category P for exactly this reason).
-        void* defCb = s.sym(
-            "_ZN18CVisibilityPlugins19DefaultVisibilityCBEP7RpClump");
-        o.rets.push_back(at<uint32_t>(o.clump, kClumpOff) ==
-                         (uint32_t)(uintptr_t)defCb);
-        o.rets.push_back(at<int32_t>(o.clump, kClumpOff + 4));
-        using BoolFn = int32_t (*)(void*);
-        o.rets.push_back(s.fn<BoolFn>(
-            "_ZN18CVisibilityPlugins19DefaultVisibilityCBEP7RpClump")(
-            o.clump));
-
-        // Copy constructors into sentinel-filled destinations;
-        // only the defined plugin bytes may change.
-        uint8_t atomic2[0x100], frame2[0x100], clump2[0x100];
-        std::memset(atomic2, 0x5A, sizeof atomic2);
-        std::memset(frame2, 0x5A, sizeof frame2);
-        std::memset(clump2, 0x5A, sizeof clump2);
-        poke<uint64_t>(o.frame, kFrameOff, 0x1122334455667788ull);
-        o.rets.push_back(atomicCopy(atomic2, o.atomic, 8, 0) ==
-                         atomic2);
-        o.rets.push_back(frameCopy(frame2, o.frame, 8, 0) == frame2);
-        o.rets.push_back(clumpCopy(clump2, o.clump, 0x10, 0) ==
-                         clump2);
-        o.rets.push_back(std::memcmp(atomic2, o.atomic, 0x100) != 0);
-        // Defined plugin bytes of the copies (atomic 4 of 8,
-        // frame 8, clump 8 of 0x10; the rest stays sentinel).
-        o.rets.push_back(at<int16_t>(atomic2, kAtomicOff));
-        o.rets.push_back(at<uint16_t>(atomic2, kAtomicOff + 2));
-        o.rets.push_back(at<uint32_t>(atomic2, kAtomicOff + 4) ==
-                         0x5A5A5A5Au);
-        o.rets.push_back(at<uint64_t>(frame2, kFrameOff) ==
-                         0x1122334455667788ull);
-        o.rets.push_back(at<int32_t>(clump2, kClumpOff + 4));
-        o.rets.push_back(at<uint32_t>(clump2, kClumpOff + 8) ==
-                         0x5A5A5A5Au);
-        o.rets.push_back(atomicDtor(o.atomic, 8, 0) == o.atomic);
-        o.rets.push_back(frameDtor(o.frame, 8, 0) == o.frame);
-        o.rets.push_back(clumpDtor(o.clump, 0x10, 0) == o.clump);
-
-        // Atomic plugin accessors: index/id/flags/userValue
-        // share one 4-byte slot (index int16 +0, id uint16 +2).
         using SetIdxFn = void (*)(void*, int32_t);
         using GetIdxFn = int32_t (*)(void*);
-        auto setIdx = s.fn<SetIdxFn>(
-            "_ZN18CVisibilityPlugins17SetModelInfoIndexEP8RpAtomici");
-        auto getIdx = s.fn<GetIdxFn>(
-            "_ZN18CVisibilityPlugins17GetModelInfoIndexEP8RpAtomic");
-        for (int32_t v : {-1, 0, 5, 32767, 0x12345, -32769}) {
-            setIdx(o.atomic, v);
-            o.rets.push_back(getIdx(o.atomic));
-        }
-        // GetModelInfo: -1 -> nullptr, else ms_modelInfoPtrs[i]
-        // (no bounds check; poke one entry, restore after).
-        void** modelPtrs = static_cast<void**>(
-            s.sym("_ZN10CModelInfo16ms_modelInfoPtrsE"));
-        void* savedPtr = modelPtrs[5];
-        modelPtrs[5] = o.frame; // sentinel, never dereferenced
         using GetModelFn = void* (*)(void*);
-        auto getModel = s.fn<GetModelFn>(
-            "_ZN18CVisibilityPlugins12GetModelInfoEP8RpAtomic");
-        setIdx(o.atomic, -1);
-        o.rets.push_back(getModel(o.atomic) == nullptr);
-        setIdx(o.atomic, 5);
-        o.rets.push_back(getModel(o.atomic) == o.frame);
-        modelPtrs[5] = savedPtr;
-
-        using SetIdFn = void (*)(void*, int32_t);
         using SetFlagFn = void (*)(void*, uint16_t);
-        using GetIdFn = int32_t (*)(void*);
-        auto setId = s.fn<SetIdFn>(
-            "_ZN18CVisibilityPlugins11SetAtomicIdEP8RpAtomici");
-        auto setFlag = s.fn<SetFlagFn>(
-            "_ZN18CVisibilityPlugins13SetAtomicFlagEP8RpAtomict");
-        auto clearFlag = s.fn<SetFlagFn>(
-            "_ZN18CVisibilityPlugins15ClearAtomicFlagEP8RpAtomict");
-        auto getId = s.fn<GetIdFn>(
-            "_ZN18CVisibilityPlugins11GetAtomicIdEP8RpAtomic");
-        auto setUser = s.fn<SetFlagFn>(
-            "_ZN18CVisibilityPlugins12SetUserValueEP8RpAtomict");
-        auto getUser = s.fn<GetIdFn>(
-            "_ZN18CVisibilityPlugins12GetUserValueEP8RpAtomic");
-        setId(o.atomic, 0x12345); // truncates to uint16
-        o.rets.push_back(getId(o.atomic));
-        setFlag(o.atomic, 0x8000);
-        o.rets.push_back(getId(o.atomic));
-        clearFlag(o.atomic, 0x00F0);
-        o.rets.push_back(getId(o.atomic));
-        setUser(o.atomic, 0xBEEF); // overwrites the id field
-        o.rets.push_back(getUser(o.atomic));
-        o.rets.push_back(getId(o.atomic));
-
-        // Frame hierarchy id + clump model info share the frame
-        // slot; clump frame pointer at clump+0x08.
         using SetHierFn = void (*)(void*, uint64_t);
         using GetHierFn = uint64_t (*)(void*);
-        auto setHier = s.fn<SetHierFn>(
-            "_ZN18CVisibilityPlugins19SetFrameHierarchyIdEP7RwFramey");
-        auto getHier = s.fn<GetHierFn>(
-            "_ZN18CVisibilityPlugins19GetFrameHierarchyIdEP7RwFrame");
-        setHier(o.frame, 0xDEADBEEFCAFEBABEull);
-        o.rets.push_back(getHier(o.frame) ==
-                         0xDEADBEEFCAFEBABEull);
-        poke<void*>(o.clump, 0x08, o.frame);
-        o.rets.push_back(
-            s.fn<GetModelFn>(
-                "_ZN18CVisibilityPlugins17GetClumpModelInfoEP7RpClump")(
-                o.clump) ==
-            reinterpret_cast<void*>(0xDEADBEEFCAFEBABEull));
 
-        // Clump alpha (the overlapping int32 at slot+4).
-        using SetAlphaFn = void (*)(void*, int32_t);
-        using GetAlphaFn = int32_t (*)(void*);
-        auto setAlpha = s.fn<SetAlphaFn>(
-            "_ZN18CVisibilityPlugins13SetClumpAlphaEP7RpClumpi");
-        auto getAlpha = s.fn<GetAlphaFn>(
-            "_ZN18CVisibilityPlugins13GetClumpAlphaEP7RpClump");
-        for (int32_t v : {0, 1, 127, 255, 256, -1}) {
-            setAlpha(o.clump, v);
-            o.rets.push_back(getAlpha(o.clump));
+        switch (which) {
+        case 0: { // AtomicConstructor
+            auto fn = s.fn<CtorFn>(
+                "_ZN18CVisibilityPlugins17AtomicConstructorEPvii");
+            if (need((const void*)fn, "AtomicConstructor symbol")) {
+                o.rets.push_back(fn(o.atomic, 8, 0) == o.atomic);
+                o.rets.push_back(at<int16_t>(o.atomic, kAtomicOff));
+                o.rets.push_back(at<uint16_t>(o.atomic, kAtomicOff + 2));
+                o.rets.push_back(at<uint32_t>(o.atomic, kAtomicOff + 4) ==
+                                 0xA5A5A5A5u);
+            }
+            break;
         }
-
-        // SetAtomicRenderCallback: nullptr -> this side's
-        // AtomicDefaultRenderCallBack, else stored verbatim.
-        using SetCbFn = void (*)(void*, void*);
-        auto setCb = s.fn<SetCbFn>(
-            "_ZN18CVisibilityPlugins23SetAtomicRenderCallbackEP8RpAtomicPFS1_S1_E");
-        setCb(o.atomic, nullptr);
-        o.rets.push_back(at<void*>(o.atomic, 0x70) ==
-                         s.sym("_Z27AtomicDefaultRenderCallBackP8RpAtomic"));
-        setCb(o.atomic, (void*)&adapterRenderCb);
-        o.rets.push_back(at<void*>(o.atomic, 0x70) ==
-                         (void*)&adapterRenderCb);
-
-        // SetAlphaCB: material colour alpha byte at +0x0B,
-        // low byte of the data slot only.
-        uint8_t material[0x40];
-        std::memset(material, 0xA5, sizeof material);
-        using MatCbFn = void* (*)(void*, void*);
-        auto setAlphaCb = s.fn<MatCbFn>("_Z10SetAlphaCBP10RpMaterialPv");
-        o.rets.push_back(setAlphaCb(material,
+        case 1: { // AtomicCopyConstructor (src = ctor state -1/0)
+            auto fn = s.fn<CopyFn>(
+                "_ZN18CVisibilityPlugins21AtomicCopyConstructorEPvPKvii");
+            if (need((const void*)fn, "AtomicCopyConstructor symbol")) {
+                poke<int16_t>(o.atomic, kAtomicOff, -1);
+                poke<uint16_t>(o.atomic, kAtomicOff + 2, 0);
+                uint8_t dst[0x100];
+                std::memset(dst, 0x5A, sizeof dst);
+                o.rets.push_back(fn(dst, o.atomic, 8, 0) == dst);
+                o.rets.push_back(std::memcmp(dst, o.atomic, 0x100) != 0);
+                o.rets.push_back(at<int16_t>(dst, kAtomicOff));
+                o.rets.push_back(at<uint16_t>(dst, kAtomicOff + 2));
+                o.rets.push_back(at<uint32_t>(dst, kAtomicOff + 4) ==
+                                 0x5A5A5A5Au);
+            }
+            break;
+        }
+        case 2: { // AtomicDestructor
+            auto fn = s.fn<CtorFn>(
+                "_ZN18CVisibilityPlugins16AtomicDestructorEPvii");
+            if (need((const void*)fn, "AtomicDestructor symbol")) {
+                o.rets.push_back(fn(o.atomic, 8, 0) == o.atomic);
+                o.rets.push_back(at<uint32_t>(o.atomic, kAtomicOff) ==
+                                 0xA5A5A5A5u);
+            }
+            break;
+        }
+        case 3: { // FrameConstructor
+            auto fn = s.fn<CtorFn>(
+                "_ZN18CVisibilityPlugins16FrameConstructorEPvii");
+            if (need((const void*)fn, "FrameConstructor symbol")) {
+                o.rets.push_back(fn(o.frame, 8, 0) == o.frame);
+                o.rets.push_back(at<uint64_t>(o.frame, kFrameOff) == 0);
+            }
+            break;
+        }
+        case 4: { // FrameCopyConstructor
+            auto fn = s.fn<CopyFn>(
+                "_ZN18CVisibilityPlugins20FrameCopyConstructorEPvPKvii");
+            if (need((const void*)fn, "FrameCopyConstructor symbol")) {
+                uint8_t dst[0x100];
+                std::memset(dst, 0x5A, sizeof dst);
+                poke<uint64_t>(o.frame, kFrameOff, 0x1122334455667788ull);
+                o.rets.push_back(fn(dst, o.frame, 8, 0) == dst);
+                o.rets.push_back(at<uint64_t>(dst, kFrameOff) ==
+                                 0x1122334455667788ull);
+                o.rets.push_back(at<uint32_t>(dst, kFrameOff + 8) ==
+                                 0x5A5A5A5Au);
+            }
+            break;
+        }
+        case 5: { // FrameDestructor
+            auto fn = s.fn<CtorFn>(
+                "_ZN18CVisibilityPlugins15FrameDestructorEPvii");
+            if (need((const void*)fn, "FrameDestructor symbol")) {
+                o.rets.push_back(fn(o.frame, 8, 0) == o.frame);
+                o.rets.push_back(at<uint32_t>(o.frame, kFrameOff) ==
+                                 0xA5A5A5A5u);
+            }
+            break;
+        }
+        case 6: { // ClumpConstructor
+            auto fn = s.fn<CtorFn>(
+                "_ZN18CVisibilityPlugins16ClumpConstructorEPvii");
+            if (need((const void*)fn, "ClumpConstructor symbol")) {
+                o.rets.push_back(fn(o.clump, 0x10, 0) == o.clump);
+                // Alpha=0xFF overwrites the callback pointer high
+                // half (quirk). Compare alpha + callback low32
+                // against this side's DefaultVisibilityCB; never
+                // call through the corrupted pointer.
+                void* defCb = s.sym(
+                    "_ZN18CVisibilityPlugins19DefaultVisibilityCBEP7RpClump");
+                o.rets.push_back(at<uint32_t>(o.clump, kClumpOff) ==
+                                 (uint32_t)(uintptr_t)defCb);
+                o.rets.push_back(at<int32_t>(o.clump, kClumpOff + 4));
+            }
+            break;
+        }
+        case 7: { // DefaultVisibilityCB (argument ignored)
+            using BoolFn = int32_t (*)(void*);
+            auto fn = s.fn<BoolFn>(
+                "_ZN18CVisibilityPlugins19DefaultVisibilityCBEP7RpClump");
+            if (need((const void*)fn, "DefaultVisibilityCB symbol"))
+                o.rets.push_back(fn(o.clump));
+            break;
+        }
+        case 8: { // ClumpCopyConstructor (src = ctor state, with
+                  // an adapter callback so both sides seed the
+                  // identical slot bytes)
+            auto fn = s.fn<CopyFn>(
+                "_ZN18CVisibilityPlugins20ClumpCopyConstructorEPvPKvii");
+            if (need((const void*)fn, "ClumpCopyConstructor symbol")) {
+                poke<void*>(o.clump, kClumpOff, (void*)&adapterRenderCb);
+                poke<int32_t>(o.clump, kClumpOff + 4, 0xFF);
+                uint8_t dst[0x100];
+                std::memset(dst, 0x5A, sizeof dst);
+                o.rets.push_back(fn(dst, o.clump, 0x10, 0) == dst);
+                o.rets.push_back(at<uint32_t>(dst, kClumpOff) ==
+                                 (uint32_t)(uintptr_t)&adapterRenderCb);
+                o.rets.push_back(at<int32_t>(dst, kClumpOff + 4));
+                o.rets.push_back(at<uint32_t>(dst, kClumpOff + 8) ==
+                                 0x5A5A5A5Au);
+            }
+            break;
+        }
+        case 9: { // ClumpDestructor
+            auto fn = s.fn<CtorFn>(
+                "_ZN18CVisibilityPlugins15ClumpDestructorEPvii");
+            if (need((const void*)fn, "ClumpDestructor symbol")) {
+                o.rets.push_back(fn(o.clump, 0x10, 0) == o.clump);
+                o.rets.push_back(at<uint32_t>(o.clump, kClumpOff) ==
+                                 0xA5A5A5A5u);
+            }
+            break;
+        }
+        case 10: { // SetModelInfoIndex (read back from memory)
+            auto fn = s.fn<SetIdxFn>(
+                "_ZN18CVisibilityPlugins17SetModelInfoIndexEP8RpAtomici");
+            if (need((const void*)fn, "SetModelInfoIndex symbol"))
+                for (int32_t v : {-1, 0, 5, 32767, 0x12345, -32769}) {
+                    fn(o.atomic, v);
+                    o.rets.push_back(at<int16_t>(o.atomic, kAtomicOff));
+                }
+            break;
+        }
+        case 11: { // GetModelInfoIndex (seed truncated index)
+            auto fn = s.fn<GetIdxFn>(
+                "_ZN18CVisibilityPlugins17GetModelInfoIndexEP8RpAtomic");
+            if (need((const void*)fn, "GetModelInfoIndex symbol"))
+                for (int32_t v : {-1, 0, 5, 32767, 0x12345, -32769}) {
+                    poke<int16_t>(o.atomic, kAtomicOff, (int16_t)v);
+                    o.rets.push_back(fn(o.atomic));
+                }
+            break;
+        }
+        case 12: { // GetModelInfo: -1 -> nullptr, else ptrs[i]
+            auto fn = s.fn<GetModelFn>(
+                "_ZN18CVisibilityPlugins12GetModelInfoEP8RpAtomic");
+            if (need((const void*)fn, "GetModelInfo symbol")) {
+                void** modelPtrs = static_cast<void**>(
+                    s.sym("_ZN10CModelInfo16ms_modelInfoPtrsE"));
+                void* savedPtr = modelPtrs[5];
+                modelPtrs[5] = o.frame; // sentinel, never dereferenced
+                poke<int16_t>(o.atomic, kAtomicOff, -1);
+                o.rets.push_back(fn(o.atomic) == nullptr);
+                poke<int16_t>(o.atomic, kAtomicOff, 5);
+                o.rets.push_back(fn(o.atomic) == o.frame);
+                modelPtrs[5] = savedPtr;
+            }
+            break;
+        }
+        case 13: { // SetAtomicId (truncates to uint16)
+            auto fn = s.fn<SetIdxFn>(
+                "_ZN18CVisibilityPlugins11SetAtomicIdEP8RpAtomici");
+            if (need((const void*)fn, "SetAtomicId symbol")) {
+                poke<uint16_t>(o.atomic, kAtomicOff + 2, 0);
+                fn(o.atomic, 0x12345);
+                o.rets.push_back(at<uint16_t>(o.atomic, kAtomicOff + 2));
+            }
+            break;
+        }
+        case 14: { // SetAtomicFlag (seed id = SetAtomicId result)
+            auto fn = s.fn<SetFlagFn>(
+                "_ZN18CVisibilityPlugins13SetAtomicFlagEP8RpAtomict");
+            if (need((const void*)fn, "SetAtomicFlag symbol")) {
+                poke<uint16_t>(o.atomic, kAtomicOff + 2, 0x2345);
+                fn(o.atomic, 0x8000);
+                o.rets.push_back(at<uint16_t>(o.atomic, kAtomicOff + 2));
+            }
+            break;
+        }
+        case 15: { // ClearAtomicFlag (seed id after SetAtomicFlag)
+            auto fn = s.fn<SetFlagFn>(
+                "_ZN18CVisibilityPlugins15ClearAtomicFlagEP8RpAtomict");
+            if (need((const void*)fn, "ClearAtomicFlag symbol")) {
+                poke<uint16_t>(o.atomic, kAtomicOff + 2, 0xA345);
+                fn(o.atomic, 0x00F0);
+                o.rets.push_back(at<uint16_t>(o.atomic, kAtomicOff + 2));
+            }
+            break;
+        }
+        case 16: { // GetAtomicId (seed each grouped observation)
+            auto fn = s.fn<GetIdxFn>(
+                "_ZN18CVisibilityPlugins11GetAtomicIdEP8RpAtomic");
+            if (need((const void*)fn, "GetAtomicId symbol"))
+                for (uint16_t v : {(uint16_t)0x2345, (uint16_t)0xA345,
+                                   (uint16_t)0xA305, (uint16_t)0xBEEF}) {
+                    poke<uint16_t>(o.atomic, kAtomicOff + 2, v);
+                    o.rets.push_back(fn(o.atomic));
+                }
+            break;
+        }
+        case 17: { // SetUserValue (overwrites the id field)
+            auto fn = s.fn<SetFlagFn>(
+                "_ZN18CVisibilityPlugins12SetUserValueEP8RpAtomict");
+            if (need((const void*)fn, "SetUserValue symbol")) {
+                poke<uint16_t>(o.atomic, kAtomicOff + 2, 0xA305);
+                fn(o.atomic, 0xBEEF);
+                o.rets.push_back(at<uint16_t>(o.atomic, kAtomicOff + 2));
+            }
+            break;
+        }
+        case 18: { // GetUserValue
+            auto fn = s.fn<GetIdxFn>(
+                "_ZN18CVisibilityPlugins12GetUserValueEP8RpAtomic");
+            if (need((const void*)fn, "GetUserValue symbol")) {
+                poke<uint16_t>(o.atomic, kAtomicOff + 2, 0xBEEF);
+                o.rets.push_back(fn(o.atomic));
+            }
+            break;
+        }
+        case 19: { // SetFrameHierarchyId
+            auto fn = s.fn<SetHierFn>(
+                "_ZN18CVisibilityPlugins19SetFrameHierarchyIdEP7RwFramey");
+            if (need((const void*)fn, "SetFrameHierarchyId symbol")) {
+                fn(o.frame, 0xDEADBEEFCAFEBABEull);
+                o.rets.push_back(at<uint64_t>(o.frame, kFrameOff) ==
+                                 0xDEADBEEFCAFEBABEull);
+            }
+            break;
+        }
+        case 20: { // GetFrameHierarchyId
+            auto fn = s.fn<GetHierFn>(
+                "_ZN18CVisibilityPlugins19GetFrameHierarchyIdEP7RwFrame");
+            if (need((const void*)fn, "GetFrameHierarchyId symbol")) {
+                poke<uint64_t>(o.frame, kFrameOff, 0xDEADBEEFCAFEBABEull);
+                o.rets.push_back(fn(o.frame) == 0xDEADBEEFCAFEBABEull);
+            }
+            break;
+        }
+        case 21: { // GetClumpModelInfo (frame slot via clump+0x08)
+            auto fn = s.fn<GetModelFn>(
+                "_ZN18CVisibilityPlugins17GetClumpModelInfoEP7RpClump");
+            if (need((const void*)fn, "GetClumpModelInfo symbol")) {
+                poke<uint64_t>(o.frame, kFrameOff, 0xDEADBEEFCAFEBABEull);
+                poke<void*>(o.clump, 0x08, o.frame);
+                o.rets.push_back(fn(o.clump) ==
+                    reinterpret_cast<void*>(0xDEADBEEFCAFEBABEull));
+            }
+            break;
+        }
+        case 22: { // GetClumpAlpha (seed alpha sweep)
+            auto fn = s.fn<GetIdxFn>(
+                "_ZN18CVisibilityPlugins13GetClumpAlphaEP7RpClump");
+            if (need((const void*)fn, "GetClumpAlpha symbol"))
+                for (int32_t v : {0, 1, 127, 255, 256, -1}) {
+                    poke<int32_t>(o.clump, kClumpOff + 4, v);
+                    o.rets.push_back(fn(o.clump));
+                }
+            break;
+        }
+        case 23: { // SetClumpAlpha (read back from memory)
+            auto fn = s.fn<SetIdxFn>(
+                "_ZN18CVisibilityPlugins13SetClumpAlphaEP7RpClumpi");
+            if (need((const void*)fn, "SetClumpAlpha symbol"))
+                for (int32_t v : {0, 1, 127, 255, 256, -1}) {
+                    fn(o.clump, v);
+                    o.rets.push_back(at<int32_t>(o.clump, kClumpOff + 4));
+                }
+            break;
+        }
+        case 24: { // SetAtomicRenderCallback: nullptr -> this
+                   // side's AtomicDefaultRenderCallBack
+            using SetCbFn = void (*)(void*, void*);
+            auto fn = s.fn<SetCbFn>(
+                "_ZN18CVisibilityPlugins23SetAtomicRenderCallbackEP8RpAtomicPFS1_S1_E");
+            if (need((const void*)fn, "SetAtomicRenderCallback symbol")) {
+                fn(o.atomic, nullptr);
+                o.rets.push_back(at<void*>(o.atomic, 0x70) ==
+                    s.sym("_Z27AtomicDefaultRenderCallBackP8RpAtomic"));
+                fn(o.atomic, (void*)&adapterRenderCb);
+                o.rets.push_back(at<void*>(o.atomic, 0x70) ==
+                                 (void*)&adapterRenderCb);
+            }
+            break;
+        }
+        case 25: { // SetAlphaCB: material colour alpha at +0x0B
+            uint8_t material[0x40];
+            std::memset(material, 0xA5, sizeof material);
+            using MatCbFn = void* (*)(void*, void*);
+            auto fn = s.fn<MatCbFn>("_Z10SetAlphaCBP10RpMaterialPv");
+            if (need((const void*)fn, "SetAlphaCB symbol")) {
+                o.rets.push_back(fn(material,
                                     reinterpret_cast<void*>(
-                                        (uintptr_t)0x123)) ==
-                         material);
-        o.rets.push_back(material[0x0B]);
-        o.rets.push_back(material[0x0A] == 0xA5 &&
-                         material[0x0C] == 0xA5);
-
-        // Camera math: poke ms_pCameraPosn at the adapter V3.
-        V3** camPosn = static_cast<V3**>(
-            s.sym("_ZN18CVisibilityPlugins14ms_pCameraPosnE"));
-        V3* savedCam = *camPosn;
-        *camPosn = &camPos;
-        using DotFn = float (*)(Mat*, Mat*, uint32_t);
-        auto dot = s.fn<DotFn>(
-            "_ZN18CVisibilityPlugins29GetDotProductWithCameraVectorEP11RwMatrixTagS1_j");
-        for (uint32_t fl : flagSets)
-            o.vals.push_back(dot(&mats[0], &mats[1], fl));
-        for (int i = 0; i < 200; ++i)
-            o.vals.push_back(dot(&mats[0], &mats[1],
-                                 (uint32_t)c.irand(0, 0xFFFF)));
-        using DistFn = float (*)(V3*);
-        auto distSq = s.fn<DistFn>(
-            "_ZN18CVisibilityPlugins28GetDistanceSquaredFromCameraEP5RwV3d");
-        for (V3 p : {V3{3, -2, 5}, V3{0, 0, 0}, V3{-10, 20, -30},
-                     V3{1e20f, 0, 0}})
-            o.vals.push_back(distSq(&p));
-        *camPosn = savedCam;
-
+                                        (uintptr_t)0x123)) == material);
+                o.rets.push_back(material[0x0B]);
+                o.rets.push_back(material[0x0A] == 0xA5 &&
+                                 material[0x0C] == 0xA5);
+            }
+            break;
+        }
+        case 26: { // GetDotProductWithCameraVector
+            V3** camPosn = static_cast<V3**>(
+                s.sym("_ZN18CVisibilityPlugins14ms_pCameraPosnE"));
+            V3* savedCam = *camPosn;
+            *camPosn = &camPos;
+            using DotFn = float (*)(Mat*, Mat*, uint32_t);
+            auto fn = s.fn<DotFn>(
+                "_ZN18CVisibilityPlugins29GetDotProductWithCameraVectorEP11RwMatrixTagS1_j");
+            if (need((const void*)fn, "GetDotProductWithCameraVector symbol")) {
+                for (uint32_t fl : flagSets)
+                    o.vals.push_back(fn(&mats[0], &mats[1], fl));
+                for (uint32_t fl : randFlags)
+                    o.vals.push_back(fn(&mats[0], &mats[1], fl));
+            }
+            *camPosn = savedCam;
+            break;
+        }
+        default: { // GetDistanceSquaredFromCamera
+            V3** camPosn = static_cast<V3**>(
+                s.sym("_ZN18CVisibilityPlugins14ms_pCameraPosnE"));
+            V3* savedCam = *camPosn;
+            *camPosn = &camPos;
+            using DistFn = float (*)(V3*);
+            auto fn = s.fn<DistFn>(
+                "_ZN18CVisibilityPlugins28GetDistanceSquaredFromCameraEP5RwV3d");
+            if (need((const void*)fn, "GetDistanceSquaredFromCamera symbol"))
+                for (V3 pt : {V3{3, -2, 5}, V3{0, 0, 0}, V3{-10, 20, -30},
+                              V3{1e20f, 0, 0}})
+                    o.vals.push_back(fn(&pt));
+            *camPosn = savedCam;
+            break;
+        }
+        }
         s.atomicOff() = savedOff[0];
         s.frameOff() = savedOff[1];
         s.clumpOff() = savedOff[2];
+        if (!ok) return;
     }
     c.expectMem(outs[0].rets.data(), outs[1].rets.data(),
                 outs[0].rets.size() * sizeof(int32_t),
                 "plugin accessor rets");
-    for (size_t i = 0; i < outs[0].vals.size(); ++i)
-        c.expectF32(outs[0].vals[i], outs[1].vals[i],
-                    "dot/dist vals");
+    c.expectEq((int64_t)outs[0].vals.size(),
+               (int64_t)outs[1].vals.size(), "dot/dist count");
+    for (size_t i = 0; i < outs[0].vals.size() &&
+                        i < outs[1].vals.size(); ++i)
+        c.expectF32(outs[0].vals[i], outs[1].vals[i], "dot/dist vals");
 }
+DT_TEST(rwstuff_vis, plugin_accessors_atomic_ctor,
+        "_ZN18CVisibilityPlugins17AtomicConstructorEPvii") { pluginAccessorsCase(c, 0); }
+DT_TEST(rwstuff_vis, plugin_accessors_atomic_copy_ctor,
+        "_ZN18CVisibilityPlugins21AtomicCopyConstructorEPvPKvii") { pluginAccessorsCase(c, 1); }
+DT_TEST(rwstuff_vis, plugin_accessors_atomic_dtor,
+        "_ZN18CVisibilityPlugins16AtomicDestructorEPvii") { pluginAccessorsCase(c, 2); }
+DT_TEST(rwstuff_vis, plugin_accessors_frame_ctor,
+        "_ZN18CVisibilityPlugins16FrameConstructorEPvii") { pluginAccessorsCase(c, 3); }
+DT_TEST(rwstuff_vis, plugin_accessors_frame_copy_ctor,
+        "_ZN18CVisibilityPlugins20FrameCopyConstructorEPvPKvii") { pluginAccessorsCase(c, 4); }
+DT_TEST(rwstuff_vis, plugin_accessors_frame_dtor,
+        "_ZN18CVisibilityPlugins15FrameDestructorEPvii") { pluginAccessorsCase(c, 5); }
+DT_TEST(rwstuff_vis, plugin_accessors_clump_ctor,
+        "_ZN18CVisibilityPlugins16ClumpConstructorEPvii") { pluginAccessorsCase(c, 6); }
+DT_TEST(rwstuff_vis, plugin_accessors_default_visibility_cb,
+        "_ZN18CVisibilityPlugins19DefaultVisibilityCBEP7RpClump") { pluginAccessorsCase(c, 7); }
+DT_TEST(rwstuff_vis, plugin_accessors_clump_copy_ctor,
+        "_ZN18CVisibilityPlugins20ClumpCopyConstructorEPvPKvii") { pluginAccessorsCase(c, 8); }
+DT_TEST(rwstuff_vis, plugin_accessors_clump_dtor,
+        "_ZN18CVisibilityPlugins15ClumpDestructorEPvii") { pluginAccessorsCase(c, 9); }
+DT_TEST(rwstuff_vis, plugin_accessors_set_model_info_index,
+        "_ZN18CVisibilityPlugins17SetModelInfoIndexEP8RpAtomici") { pluginAccessorsCase(c, 10); }
+DT_TEST(rwstuff_vis, plugin_accessors_get_model_info_index,
+        "_ZN18CVisibilityPlugins17GetModelInfoIndexEP8RpAtomic") { pluginAccessorsCase(c, 11); }
+DT_TEST(rwstuff_vis, plugin_accessors_get_model_info,
+        "_ZN18CVisibilityPlugins12GetModelInfoEP8RpAtomic") { pluginAccessorsCase(c, 12); }
+DT_TEST(rwstuff_vis, plugin_accessors_set_atomic_id,
+        "_ZN18CVisibilityPlugins11SetAtomicIdEP8RpAtomici") { pluginAccessorsCase(c, 13); }
+DT_TEST(rwstuff_vis, plugin_accessors_set_atomic_flag,
+        "_ZN18CVisibilityPlugins13SetAtomicFlagEP8RpAtomict") { pluginAccessorsCase(c, 14); }
+DT_TEST(rwstuff_vis, plugin_accessors_clear_atomic_flag,
+        "_ZN18CVisibilityPlugins15ClearAtomicFlagEP8RpAtomict") { pluginAccessorsCase(c, 15); }
+DT_TEST(rwstuff_vis, plugin_accessors_get_atomic_id,
+        "_ZN18CVisibilityPlugins11GetAtomicIdEP8RpAtomic") { pluginAccessorsCase(c, 16); }
+DT_TEST(rwstuff_vis, plugin_accessors_set_user_value,
+        "_ZN18CVisibilityPlugins12SetUserValueEP8RpAtomict") { pluginAccessorsCase(c, 17); }
+DT_TEST(rwstuff_vis, plugin_accessors_get_user_value,
+        "_ZN18CVisibilityPlugins12GetUserValueEP8RpAtomic") { pluginAccessorsCase(c, 18); }
+DT_TEST(rwstuff_vis, plugin_accessors_set_frame_hierarchy_id,
+        "_ZN18CVisibilityPlugins19SetFrameHierarchyIdEP7RwFramey") { pluginAccessorsCase(c, 19); }
+DT_TEST(rwstuff_vis, plugin_accessors_get_frame_hierarchy_id,
+        "_ZN18CVisibilityPlugins19GetFrameHierarchyIdEP7RwFrame") { pluginAccessorsCase(c, 20); }
+DT_TEST(rwstuff_vis, plugin_accessors_get_clump_model_info,
+        "_ZN18CVisibilityPlugins17GetClumpModelInfoEP7RpClump") { pluginAccessorsCase(c, 21); }
+DT_TEST(rwstuff_vis, plugin_accessors_get_clump_alpha,
+        "_ZN18CVisibilityPlugins13GetClumpAlphaEP7RpClump") { pluginAccessorsCase(c, 22); }
+DT_TEST(rwstuff_vis, plugin_accessors_set_clump_alpha,
+        "_ZN18CVisibilityPlugins13SetClumpAlphaEP7RpClumpi") { pluginAccessorsCase(c, 23); }
+DT_TEST(rwstuff_vis, plugin_accessors_set_atomic_render_callback,
+        "_ZN18CVisibilityPlugins23SetAtomicRenderCallbackEP8RpAtomicPFS1_S1_E") { pluginAccessorsCase(c, 24); }
+DT_TEST(rwstuff_vis, plugin_accessors_set_alpha_cb,
+        "_Z10SetAlphaCBP10RpMaterialPv") { pluginAccessorsCase(c, 25); }
+DT_TEST(rwstuff_vis, plugin_accessors_dot_camera,
+        "_ZN18CVisibilityPlugins29GetDotProductWithCameraVectorEP11RwMatrixTagS1_j") { pluginAccessorsCase(c, 26); }
+DT_TEST(rwstuff_vis, plugin_accessors_dist_sq_camera,
+        "_ZN18CVisibilityPlugins28GetDistanceSquaredFromCameraEP5RwV3d") { pluginAccessorsCase(c, 27); }
 
 // ---- alpha lists: initialise, sorted insert, clear, order ---------
 // CLinkList<AlphaObjectInfo> layout (VisibilityPlugins.h):
 // size 0xA8, sentinels first 0x00 / last 0x28 / firstFree 0x50 /
 // lastFree 0x78, store 0xA0. CLink size 0x28: item{pObj 0x00,
 // RenderFn 0x08, dist 0x10}, prev 0x18, next 0x20.
-DT_TEST(rwstuff_vis, alpha_lists,
-        "_ZN18CVisibilityPlugins10InitialiseEv",
-        "_ZN18CVisibilityPlugins8ShutdownEv",
-        "_ZN18CVisibilityPlugins26InsertAtomicIntoSortedListEP8RpAtomicf",
-        "_ZN18CVisibilityPlugins30InsertAtomicIntoBoatSortedListEP8RpAtomicf",
-        "_ZN18CVisibilityPlugins34InsertAtomicIntoReallyDrawLastListEP8RpAtomicf",
-        "_ZN18CVisibilityPlugins34InsertEntityIntoReallyDrawLastListEP7CEntityf",
-        "_ZN18CVisibilityPlugins30InsertEntityIntoUnderwaterListEP7CEntityf",
-        "_ZN18CVisibilityPlugins26InsertObjectIntoSortedListEPvfPFvS0_fE",
-        "_ZN18CVisibilityPlugins26InsertEntityIntoSortedListEP7CEntityf",
-        "_ZN18CVisibilityPlugins19InitAlphaAtomicListEv",
-        "_ZN18CVisibilityPlugins19InitAlphaEntityListEv",
-        "_ZN18CVisibilityPlugins17RenderOrderedListER9CLinkListINS_15AlphaObjectInfoEE") {
+//
+// Batch25 S5 split: 12 per-symbol cases (was alpha_lists).
+// Insert/clear cases fabricate the global list directly to the
+// state Initialise + the grouped inserts had produced (same
+// capacities 20/20/200/100/50, sentinel dists 0/1e8, free links
+// in store order, used links sorted-inserted in grouped order
+// by adapter code) instead of calling Initialise/other claimed
+// inserts as setup. Global list structs are saved/restored per
+// side. Clear cases compare the free list directly instead of
+// the grouped reinsert probe (which called a claimed insert).
+void alphaListsCase(dt::Ctx& c, int which) {
     Side sides[2] = {{&c, false}, {&c, true}};
-    // Adapter objects whose identity is compared by index.
     static uint8_t objects[64][0x60];
-    auto objIndex = [](const void* p) -> int32_t {
+    auto objIndex = [](const void* ptr) -> int32_t {
         for (int i = 0; i < 64; ++i)
-            if (objects[i] == p) return i;
+            if (objects[i] == ptr) return i;
         return -1;
     };
     struct Out {
@@ -2381,89 +2757,95 @@ DT_TEST(rwstuff_vis, alpha_lists,
         std::vector<float> dists;
     };
     Out outs[2];
+    // Global alpha lists: name, Initialise capacity.
+    struct ListDef { const char* sym; int capacity; };
+    const ListDef kAlpha{"_ZN18CVisibilityPlugins11m_alphaListE", 20};
+    const ListDef kEntity{"_ZN18CVisibilityPlugins17m_alphaEntityListE", 200};
+    const ListDef kUnderwater{"_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE", 100};
+    const ListDef kBoat{"_ZN18CVisibilityPlugins21m_alphaBoatAtomicListE", 20};
+    const ListDef kDrawLast{"_ZN18CVisibilityPlugins25m_alphaReallyDrawLastListE", 50};
+    const char* kWeaponSym = "_ZN18CVisibilityPlugins18ms_weaponPedsForPCE";
 
     for (int si = 0; si < 2; ++si) {
         const Side& s = sides[si];
         Out& o = outs[si];
         std::memset(objects, 0, sizeof objects);
-        // MI_GRASSHOUSE / MI_GASSTATION diversion in
-        // InsertEntityIntoSortedList (unmangled uint16 globals).
-        uint16_t* miGrass = static_cast<uint16_t*>(
-            s.sym("MI_GRASSHOUSE"));
-        uint16_t* miGas = static_cast<uint16_t*>(s.sym("MI_GASSTATION"));
-        const uint16_t savedMi[2] = {*miGrass, *miGas};
-        *miGrass = 1234;
-        *miGas = 1235;
-
-        s.fn<void (*)()>("_ZN18CVisibilityPlugins10InitialiseEv")();
-        auto listOf = [&](const char* m) {
-            return static_cast<uint8_t*>(s.sym(m));
-        };
-        uint8_t* alphaList = listOf(
-            "_ZN18CVisibilityPlugins11m_alphaListE");
-        uint8_t* entityList = listOf(
-            "_ZN18CVisibilityPlugins17m_alphaEntityListE");
-        uint8_t* underwaterList = listOf(
-            "_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE");
-        uint8_t* boatList = listOf(
-            "_ZN18CVisibilityPlugins21m_alphaBoatAtomicListE");
-        uint8_t* drawLastList = listOf(
-            "_ZN18CVisibilityPlugins25m_alphaReallyDrawLastListE");
-        // Sentinel dists written by Initialise: head 0, tail 1e8.
-        o.dists.push_back(at<float>(alphaList, 0x10));
-        o.dists.push_back(at<float>(alphaList, 0x28 + 0x10));
-
-        using InsertFn = bool (*)(void*, float);
-        auto insAtomic = s.fn<InsertFn>(
-            "_ZN18CVisibilityPlugins26InsertAtomicIntoSortedListEP8RpAtomicf");
-        auto insBoat = s.fn<InsertFn>(
-            "_ZN18CVisibilityPlugins30InsertAtomicIntoBoatSortedListEP8RpAtomicf");
-        auto insAtomicLast = s.fn<InsertFn>(
-            "_ZN18CVisibilityPlugins34InsertAtomicIntoReallyDrawLastListEP8RpAtomicf");
-        auto insEntityLast = s.fn<InsertFn>(
-            "_ZN18CVisibilityPlugins34InsertEntityIntoReallyDrawLastListEP7CEntityf");
-        auto insUnderwater = s.fn<InsertFn>(
-            "_ZN18CVisibilityPlugins30InsertEntityIntoUnderwaterListEP7CEntityf");
-        auto insEntity = s.fn<InsertFn>(
-            "_ZN18CVisibilityPlugins26InsertEntityIntoSortedListEP7CEntityf");
-        using InsertObjFn = bool (*)(void*, float,
-                                     void (*)(void*, float));
-        auto insObject = s.fn<InsertObjFn>(
-            "_ZN18CVisibilityPlugins26InsertObjectIntoSortedListEPvfPFvS0_fE");
-
-        // Unsorted + equal dists (equal goes after existing:
-        // insert before first link with dist >= new... verify
-        // against both sides, do not assume).
-        const float dists[] = {5, 1, 9, 1, 5, -3, 0, 1e8f, -0.0f};
-        for (int i = 0; i < 9; ++i)
-            o.rets.push_back(insAtomic(objects[i], dists[i]));
-        o.rets.push_back(insBoat(objects[10], 2.5f));
-        o.rets.push_back(insAtomicLast(objects[11], 3.5f));
-        o.rets.push_back(insEntityLast(objects[12], 4.5f));
-        o.rets.push_back(insUnderwater(objects[13], 6.5f));
-        o.rets.push_back(insObject(objects[14], 7.5f,
-                                   &recordingRenderFn));
-        // Entity routing: plain -> entity list, bUnderwater
-        // (flags bit20, byte +0x2A bit4) -> underwater list,
-        // grasshouse/gasstation model -> really-draw-last.
-        poke<int16_t>(objects[15], 0x32, 100);
-        o.rets.push_back(insEntity(objects[15], 1.5f));
-        poke<int16_t>(objects[16], 0x32, 100);
-        objects[16][0x2A] |= 0x10;
-        o.rets.push_back(insEntity(objects[16], 2.5f));
-        poke<int16_t>(objects[17], 0x32, 1234);
-        o.rets.push_back(insEntity(objects[17], 3.5f));
-        poke<int16_t>(objects[18], 0x32, 1235);
-        o.rets.push_back(insEntity(objects[18], 4.5f));
-
-        // Walk a used list head->tail, normalising pObj to the
-        // adapter-object index and RenderFn to a kind code
-        // (0 = this side's RenderAtomic, 1 = RenderEntity,
-        // 2 = adapter recording fn, 3 = other).
         void* renderAtomic = s.sym(
             "_ZN18CVisibilityPlugins12RenderAtomicEPvf");
         void* renderEntity = s.sym(
             "_ZN18CVisibilityPlugins12RenderEntityEPvf");
+        // Saved global list structs, restored at side end.
+        struct Saved { uint8_t* ptr; uint8_t bytes[0xA8]; int size; };
+        std::vector<Saved> saved;
+        auto saveList = [&](uint8_t* ptr, int size) {
+            Saved sv; sv.ptr = ptr; sv.size = size;
+            std::memcpy(sv.bytes, ptr, size);
+            saved.push_back(sv);
+        };
+        // Fabricated stores (adapter-owned, never freed by SUT).
+        struct Fab { std::vector<uint8_t> store; };
+        std::vector<Fab> fabs;
+        struct SeedEntry { int obj; float dist; int kind; }; // kind 0/1/2
+        auto seedList = [&](const ListDef& def,
+                            const std::vector<SeedEntry>& used) {
+            uint8_t* list = static_cast<uint8_t*>(s.sym(def.sym));
+            saveList(list, 0xA8);
+            fabs.push_back(Fab{});
+            std::vector<uint8_t>& store = fabs.back().store;
+            store.assign((size_t)def.capacity * 0x28, 0);
+            std::memset(list, 0, 0xA8);
+            uint8_t* first = list;
+            uint8_t* last = list + 0x28;
+            uint8_t* firstFree = list + 0x50;
+            uint8_t* lastFree = list + 0x78;
+            at<float>(first, 0x10) = 0.0f;
+            at<float>(last, 0x10) = 100000000.0f;
+            poke<uint8_t*>(first, 0x20, last);
+            poke<uint8_t*>(last, 0x18, first);
+            poke<uint8_t*>(firstFree, 0x20, lastFree);
+            poke<uint8_t*>(lastFree, 0x18, firstFree);
+            // Free links in store order (Initialise result).
+            for (int i = 0; i < def.capacity; ++i) {
+                uint8_t* link = store.data() + (size_t)i * 0x28;
+                poke<uint8_t*>(link, 0x18,
+                               i == 0 ? firstFree
+                                      : store.data() + (size_t)(i - 1) * 0x28);
+                poke<uint8_t*>(link, 0x20,
+                               i == def.capacity - 1
+                                   ? lastFree
+                                   : store.data() + (size_t)(i + 1) * 0x28);
+            }
+            if (def.capacity > 0) {
+                poke<uint8_t*>(firstFree, 0x20, store.data());
+                poke<uint8_t*>(lastFree, 0x18,
+                               store.data() + (size_t)(def.capacity - 1) * 0x28);
+            }
+            at<void*>(list, 0xA0) = store.data();
+            // Sorted-insert the used entries in grouped order,
+            // taking free links head-first (InsertIntoList).
+            for (const SeedEntry& e : used) {
+                uint8_t* link = at<uint8_t*>(firstFree, 0x20);
+                // unlink from free list
+                uint8_t* fp = at<uint8_t*>(link, 0x18);
+                uint8_t* fn = at<uint8_t*>(link, 0x20);
+                poke<uint8_t*>(fp, 0x20, fn);
+                poke<uint8_t*>(fn, 0x18, fp);
+                poke<void*>(link, 0x00, objects[e.obj]);
+                poke<void*>(link, 0x08,
+                            e.kind == 0 ? renderAtomic
+                            : e.kind == 1 ? renderEntity
+                                          : (void*)&recordingRenderFn);
+                poke<float>(link, 0x10, e.dist);
+                uint8_t* pos = at<uint8_t*>(first, 0x20);
+                while (pos != last && at<float>(pos, 0x10) < e.dist)
+                    pos = at<uint8_t*>(pos, 0x20);
+                poke<uint8_t*>(link, 0x18, at<uint8_t*>(pos, 0x18));
+                poke<uint8_t*>(link, 0x20, pos);
+                poke<uint8_t*>(at<uint8_t*>(pos, 0x18), 0x20, link);
+                poke<uint8_t*>(pos, 0x18, link);
+            }
+            return list;
+        };
         auto walk = [&](uint8_t* list) {
             uint8_t* last = list + 0x28;
             int guard = 0;
@@ -2481,75 +2863,277 @@ DT_TEST(rwstuff_vis, alpha_lists,
             }
             o.rets.push_back(-99); // list terminator marker
         };
-        walk(alphaList);
-        walk(entityList);
-        walk(underwaterList);
-        walk(boatList);
-        walk(drawLastList);
+        auto walkFree = [&](uint8_t* list) {
+            uint8_t* lastFree = list + 0x78;
+            int guard = 0;
+            for (uint8_t* link = at<uint8_t*>(list + 0x50, 0x20);
+                 link != lastFree && guard++ < 512;
+                 link = at<uint8_t*>(link, 0x20)) {
+                o.rets.push_back(objIndex(at<void*>(link, 0x00)));
+                o.dists.push_back(at<float>(link, 0x10));
+            }
+            o.rets.push_back(-98); // free-list terminator marker
+        };
+        auto freeCount = [&](uint8_t* list, int linkSize,
+                             int firstFreeOff, int nextOff) {
+            uint8_t* lastFree = list + firstFreeOff + linkSize;
+            int n = 0, guard = 0;
+            for (uint8_t* link = at<uint8_t*>(list + firstFreeOff, nextOff);
+                 link != lastFree && guard++ < 1024;
+                 link = at<uint8_t*>(link, nextOff))
+                ++n;
+            return n;
+        };
+        bool ok = true;
+        auto need = [&](const void* fn, const char* what) {
+            if (!fn) { c.check(false, what); ok = false; }
+            return fn != nullptr;
+        };
+        using InsertFn = bool (*)(void*, float);
+        using VoidFn = void (*)();
 
-        // Fill the alpha list to its Initialise capacity (20):
-        // 9 used, so 11 more fit and the 21st insert fails.
-        for (int i = 20; i < 32; ++i)
-            o.rets.push_back(insAtomic(objects[i], (float)i));
-        // Clear paths, then reinsert (free links recycled).
-        s.fn<void (*)()>(
-            "_ZN18CVisibilityPlugins19InitAlphaAtomicListEv")();
-        walk(alphaList);
-        o.rets.push_back(insAtomic(objects[40], 42.0f));
-        walk(alphaList);
-        s.fn<void (*)()>(
-            "_ZN18CVisibilityPlugins19InitAlphaEntityListEv")();
-        walk(entityList);
-        walk(boatList);
-        walk(drawLastList);
-        walk(underwaterList);
-
-        // RenderOrderedList on a hand-built adapter list:
-        // tail-to-head order, adapter RenderFn records.
-        alignas(16) static uint8_t listBuf[0xA8];
-        alignas(16) static uint8_t links[4][0x28];
-        std::memset(listBuf, 0, sizeof listBuf);
-        std::memset(links, 0, sizeof links);
-        uint8_t* first = listBuf;
-        uint8_t* last = listBuf + 0x28;
-        poke<uint8_t*>(first, 0x20, links[0]);
-        poke<uint8_t*>(last, 0x18, links[3]);
-        for (int i = 0; i < 4; ++i) {
-            poke<void*>(links[i], 0x00, objects[50 + i]);
-            poke<void*>(links[i], 0x08, (void*)&recordingRenderFn);
-            poke<float>(links[i], 0x10, (float)(i + 1));
-            poke<uint8_t*>(links[i], 0x18,
-                           i == 0 ? first : links[i - 1]);
-            poke<uint8_t*>(links[i], 0x20,
-                           i == 3 ? last : links[i + 1]);
+        switch (which) {
+        case 0: { // Initialise
+            auto fn = s.fn<VoidFn>(
+                "_ZN18CVisibilityPlugins10InitialiseEv");
+            if (need((const void*)fn, "Initialise symbol")) {
+                const ListDef defs[5] = {kAlpha, kBoat, kEntity,
+                                         kUnderwater, kDrawLast};
+                uint8_t* lists[5];
+                for (int i = 0; i < 5; ++i) {
+                    lists[i] = static_cast<uint8_t*>(s.sym(defs[i].sym));
+                    saveList(lists[i], 0xA8);
+                }
+                uint8_t* weapon = static_cast<uint8_t*>(s.sym(kWeaponSym));
+                saveList(weapon, 0x68);
+                fn(); // stores leak; structs restored below
+                for (int i = 0; i < 5; ++i) {
+                    o.dists.push_back(at<float>(lists[i], 0x10));
+                    o.dists.push_back(at<float>(lists[i] + 0x28, 0x10));
+                    o.rets.push_back(at<void*>(lists[i], 0xA0) != nullptr);
+                    o.rets.push_back(at<uint8_t*>(lists[i], 0x20) ==
+                                     lists[i] + 0x28); // used empty
+                    o.rets.push_back(freeCount(lists[i], 0x28, 0x50, 0x20));
+                }
+                o.rets.push_back(at<void*>(weapon, 0x60) != nullptr);
+                o.rets.push_back(freeCount(weapon, 0x18, 0x30, 0x10));
+            }
+            break;
         }
-        g_renderLog.clear();
-        s.fn<void (*)(void*)>(
-            "_ZN18CVisibilityPlugins17RenderOrderedListER9CLinkListINS_15AlphaObjectInfoEE")(
-            listBuf);
-        for (const RenderLog& e : g_renderLog) {
-            o.rets.push_back(objIndex(e.obj));
-            o.dists.push_back(e.dist);
+        case 1: { // Shutdown (seed heap stores; second is no-op)
+            auto fn = s.fn<VoidFn>(
+                "_ZN18CVisibilityPlugins8ShutdownEv");
+            if (need((const void*)fn, "Shutdown symbol")) {
+                const ListDef defs[5] = {kAlpha, kBoat, kEntity,
+                                         kUnderwater, kDrawLast};
+                uint8_t* lists[5];
+                for (int i = 0; i < 5; ++i) {
+                    lists[i] = static_cast<uint8_t*>(s.sym(defs[i].sym));
+                    saveList(lists[i], 0xA8);
+                    std::memset(lists[i], 0xA5, 0xA8);
+                    at<void*>(lists[i], 0xA0) =
+                        new uint8_t[(size_t)defs[i].capacity * 0x28];
+                }
+                uint8_t* weapon = static_cast<uint8_t*>(s.sym(kWeaponSym));
+                saveList(weapon, 0x68);
+                std::memset(weapon, 0xA5, 0x68);
+                at<void*>(weapon, 0x60) = new uint8_t[100 * 0x18];
+                fn();
+                for (int i = 0; i < 5; ++i)
+                    o.rets.push_back(at<void*>(lists[i], 0xA0) == nullptr);
+                o.rets.push_back(at<void*>(weapon, 0x60) == nullptr);
+                fn(); // null store skipped
+                for (int i = 0; i < 5; ++i)
+                    o.rets.push_back(at<void*>(lists[i], 0xA0) == nullptr);
+                o.rets.push_back(at<void*>(weapon, 0x60) == nullptr);
+            }
+            break;
         }
-        // Empty list renders nothing.
-        poke<uint8_t*>(first, 0x20, last);
-        poke<uint8_t*>(last, 0x18, first);
-        g_renderLog.clear();
-        s.fn<void (*)(void*)>(
-            "_ZN18CVisibilityPlugins17RenderOrderedListER9CLinkListINS_15AlphaObjectInfoEE")(
-            listBuf);
-        o.rets.push_back((int32_t)g_renderLog.size());
-
-        // Shutdown frees the stores and nulls them; a second
-        // Shutdown is a no-op (null store skipped).
-        auto shutdown = s.fn<void (*)()>(
-            "_ZN18CVisibilityPlugins8ShutdownEv");
-        shutdown();
-        o.rets.push_back(at<void*>(alphaList, 0xA0) == nullptr);
-        o.rets.push_back(at<void*>(entityList, 0xA0) == nullptr);
-        shutdown();
-        *miGrass = savedMi[0];
-        *miGas = savedMi[1];
+        case 2: { // InsertAtomicIntoSortedList (+ fill to capacity)
+            auto fn = s.fn<InsertFn>(
+                "_ZN18CVisibilityPlugins26InsertAtomicIntoSortedListEP8RpAtomicf");
+            if (need((const void*)fn, "InsertAtomicIntoSortedList symbol")) {
+                uint8_t* list = seedList(kAlpha, {});
+                o.dists.push_back(at<float>(list, 0x10));
+                o.dists.push_back(at<float>(list + 0x28, 0x10));
+                const float dists[] = {5, 1, 9, 1, 5, -3, 0, 1e8f, -0.0f};
+                for (int i = 0; i < 9; ++i)
+                    o.rets.push_back(fn(objects[i], dists[i]));
+                walk(list);
+                // Fill to capacity 20: 9 used, 11 more fit,
+                // the 21st insert fails.
+                for (int i = 20; i < 32; ++i)
+                    o.rets.push_back(fn(objects[i], (float)i));
+                walk(list);
+            }
+            break;
+        }
+        case 3: { // InsertAtomicIntoBoatSortedList
+            auto fn = s.fn<InsertFn>(
+                "_ZN18CVisibilityPlugins30InsertAtomicIntoBoatSortedListEP8RpAtomicf");
+            if (need((const void*)fn, "InsertAtomicIntoBoatSortedList symbol")) {
+                uint8_t* list = seedList(kBoat, {});
+                o.rets.push_back(fn(objects[10], 2.5f));
+                walk(list);
+            }
+            break;
+        }
+        case 4: { // InsertAtomicIntoReallyDrawLastList
+            auto fn = s.fn<InsertFn>(
+                "_ZN18CVisibilityPlugins34InsertAtomicIntoReallyDrawLastListEP8RpAtomicf");
+            if (need((const void*)fn, "InsertAtomicIntoReallyDrawLastList symbol")) {
+                uint8_t* list = seedList(kDrawLast, {});
+                o.rets.push_back(fn(objects[11], 3.5f));
+                walk(list);
+            }
+            break;
+        }
+        case 5: { // InsertEntityIntoReallyDrawLastList
+            auto fn = s.fn<InsertFn>(
+                "_ZN18CVisibilityPlugins34InsertEntityIntoReallyDrawLastListEP7CEntityf");
+            if (need((const void*)fn, "InsertEntityIntoReallyDrawLastList symbol")) {
+                uint8_t* list = seedList(kDrawLast, {});
+                o.rets.push_back(fn(objects[12], 4.5f));
+                walk(list);
+            }
+            break;
+        }
+        case 6: { // InsertEntityIntoUnderwaterList
+            auto fn = s.fn<InsertFn>(
+                "_ZN18CVisibilityPlugins30InsertEntityIntoUnderwaterListEP7CEntityf");
+            if (need((const void*)fn, "InsertEntityIntoUnderwaterList symbol")) {
+                uint8_t* list = seedList(kUnderwater, {});
+                o.rets.push_back(fn(objects[13], 6.5f));
+                walk(list);
+            }
+            break;
+        }
+        case 7: { // InsertObjectIntoSortedList
+            using InsertObjFn = bool (*)(void*, float,
+                                         void (*)(void*, float));
+            auto fn = s.fn<InsertObjFn>(
+                "_ZN18CVisibilityPlugins26InsertObjectIntoSortedListEPvfPFvS0_fE");
+            if (need((const void*)fn, "InsertObjectIntoSortedList symbol")) {
+                uint8_t* list = seedList(kEntity, {});
+                o.rets.push_back(fn(objects[14], 7.5f,
+                                    &recordingRenderFn));
+                walk(list);
+            }
+            break;
+        }
+        case 8: { // InsertEntityIntoSortedList (routing)
+            auto fn = s.fn<InsertFn>(
+                "_ZN18CVisibilityPlugins26InsertEntityIntoSortedListEP7CEntityf");
+            if (need((const void*)fn, "InsertEntityIntoSortedList symbol")) {
+                uint8_t* entityList = seedList(kEntity, {});
+                uint8_t* underwaterList = seedList(kUnderwater, {});
+                uint8_t* drawLastList = seedList(kDrawLast, {});
+                uint16_t* miGrass = static_cast<uint16_t*>(
+                    s.sym("MI_GRASSHOUSE"));
+                uint16_t* miGas = static_cast<uint16_t*>(
+                    s.sym("MI_GASSTATION"));
+                const uint16_t savedMi[2] = {*miGrass, *miGas};
+                *miGrass = 1234;
+                *miGas = 1235;
+                // plain -> entity, bUnderwater -> underwater,
+                // grasshouse/gasstation -> really-draw-last.
+                poke<int16_t>(objects[15], 0x32, 100);
+                o.rets.push_back(fn(objects[15], 1.5f));
+                poke<int16_t>(objects[16], 0x32, 100);
+                objects[16][0x2A] |= 0x10;
+                o.rets.push_back(fn(objects[16], 2.5f));
+                poke<int16_t>(objects[17], 0x32, 1234);
+                o.rets.push_back(fn(objects[17], 3.5f));
+                poke<int16_t>(objects[18], 0x32, 1235);
+                o.rets.push_back(fn(objects[18], 4.5f));
+                walk(entityList);
+                walk(underwaterList);
+                walk(drawLastList);
+                *miGrass = savedMi[0];
+                *miGas = savedMi[1];
+            }
+            break;
+        }
+        case 9: { // InitAlphaAtomicList (seed full grouped list)
+            auto fn = s.fn<VoidFn>(
+                "_ZN18CVisibilityPlugins19InitAlphaAtomicListEv");
+            if (need((const void*)fn, "InitAlphaAtomicList symbol")) {
+                std::vector<SeedEntry> used;
+                const float dists[] = {5, 1, 9, 1, 5, -3, 0, 1e8f, -0.0f};
+                for (int i = 0; i < 9; ++i)
+                    used.push_back({i, dists[i], 0});
+                for (int i = 20; i < 31; ++i)
+                    used.push_back({i, (float)i, 0});
+                uint8_t* list = seedList(kAlpha, used);
+                fn();
+                walk(list);
+                walkFree(list);
+            }
+            break;
+        }
+        case 10: { // InitAlphaEntityList (seed grouped end state)
+            auto fn = s.fn<VoidFn>(
+                "_ZN18CVisibilityPlugins19InitAlphaEntityListEv");
+            if (need((const void*)fn, "InitAlphaEntityList symbol")) {
+                uint8_t* entityList = seedList(kEntity, {{15, 1.5f, 1}});
+                uint8_t* boatList = seedList(kBoat, {{10, 2.5f, 0}});
+                uint8_t* underwaterList = seedList(
+                    kUnderwater, {{13, 6.5f, 1}, {16, 2.5f, 1}});
+                uint8_t* drawLastList = seedList(
+                    kDrawLast, {{11, 3.5f, 0}, {12, 4.5f, 1},
+                                {17, 3.5f, 1}, {18, 4.5f, 1}});
+                fn();
+                walk(entityList);
+                walk(boatList);
+                walk(drawLastList);
+                walk(underwaterList);
+                o.rets.push_back(freeCount(entityList, 0x28, 0x50, 0x20));
+                o.rets.push_back(freeCount(boatList, 0x28, 0x50, 0x20));
+                o.rets.push_back(freeCount(drawLastList, 0x28, 0x50, 0x20));
+                o.rets.push_back(freeCount(underwaterList, 0x28, 0x50, 0x20));
+            }
+            break;
+        }
+        default: { // RenderOrderedList (hand-built adapter list)
+            auto fn = s.fn<void (*)(void*)>(
+                "_ZN18CVisibilityPlugins17RenderOrderedListER9CLinkListINS_15AlphaObjectInfoEE");
+            if (need((const void*)fn, "RenderOrderedList symbol")) {
+                alignas(16) static uint8_t listBuf[0xA8];
+                alignas(16) static uint8_t links[4][0x28];
+                std::memset(listBuf, 0, sizeof listBuf);
+                std::memset(links, 0, sizeof links);
+                uint8_t* first = listBuf;
+                uint8_t* last = listBuf + 0x28;
+                poke<uint8_t*>(first, 0x20, links[0]);
+                poke<uint8_t*>(last, 0x18, links[3]);
+                for (int i = 0; i < 4; ++i) {
+                    poke<void*>(links[i], 0x00, objects[50 + i]);
+                    poke<void*>(links[i], 0x08, (void*)&recordingRenderFn);
+                    poke<float>(links[i], 0x10, (float)(i + 1));
+                    poke<uint8_t*>(links[i], 0x18,
+                                   i == 0 ? first : links[i - 1]);
+                    poke<uint8_t*>(links[i], 0x20,
+                                   i == 3 ? last : links[i + 1]);
+                }
+                g_renderLog.clear();
+                fn(listBuf); // tail-to-head order
+                for (const RenderLog& e : g_renderLog) {
+                    o.rets.push_back(objIndex(e.obj));
+                    o.dists.push_back(e.dist);
+                }
+                // Empty list renders nothing.
+                poke<uint8_t*>(first, 0x20, last);
+                poke<uint8_t*>(last, 0x18, first);
+                g_renderLog.clear();
+                fn(listBuf);
+                o.rets.push_back((int32_t)g_renderLog.size());
+            }
+            break;
+        }
+        }
+        for (auto it = saved.rbegin(); it != saved.rend(); ++it)
+            std::memcpy(it->ptr, it->bytes, it->size);
+        if (!ok) return;
     }
     c.expectMem(outs[0].rets.data(), outs[1].rets.data(),
                 outs[0].rets.size() * sizeof(int32_t),
@@ -2557,11 +3141,34 @@ DT_TEST(rwstuff_vis, alpha_lists,
     c.expectEq((int64_t)outs[0].dists.size(),
                (int64_t)outs[1].dists.size(), "alpha list dist count");
     for (size_t i = 0; i < outs[0].dists.size() &&
-                        i < outs[1].dists.size();
-         ++i)
+                        i < outs[1].dists.size(); ++i)
         c.expectF32(outs[0].dists[i], outs[1].dists[i],
                     "alpha list dists");
 }
+DT_TEST(rwstuff_vis, alpha_lists_initialise,
+        "_ZN18CVisibilityPlugins10InitialiseEv") { alphaListsCase(c, 0); }
+DT_TEST(rwstuff_vis, alpha_lists_shutdown,
+        "_ZN18CVisibilityPlugins8ShutdownEv") { alphaListsCase(c, 1); }
+DT_TEST(rwstuff_vis, alpha_lists_insert_atomic,
+        "_ZN18CVisibilityPlugins26InsertAtomicIntoSortedListEP8RpAtomicf") { alphaListsCase(c, 2); }
+DT_TEST(rwstuff_vis, alpha_lists_insert_boat,
+        "_ZN18CVisibilityPlugins30InsertAtomicIntoBoatSortedListEP8RpAtomicf") { alphaListsCase(c, 3); }
+DT_TEST(rwstuff_vis, alpha_lists_insert_atomic_draw_last,
+        "_ZN18CVisibilityPlugins34InsertAtomicIntoReallyDrawLastListEP8RpAtomicf") { alphaListsCase(c, 4); }
+DT_TEST(rwstuff_vis, alpha_lists_insert_entity_draw_last,
+        "_ZN18CVisibilityPlugins34InsertEntityIntoReallyDrawLastListEP7CEntityf") { alphaListsCase(c, 5); }
+DT_TEST(rwstuff_vis, alpha_lists_insert_entity_underwater,
+        "_ZN18CVisibilityPlugins30InsertEntityIntoUnderwaterListEP7CEntityf") { alphaListsCase(c, 6); }
+DT_TEST(rwstuff_vis, alpha_lists_insert_object,
+        "_ZN18CVisibilityPlugins26InsertObjectIntoSortedListEPvfPFvS0_fE") { alphaListsCase(c, 7); }
+DT_TEST(rwstuff_vis, alpha_lists_insert_entity,
+        "_ZN18CVisibilityPlugins26InsertEntityIntoSortedListEP7CEntityf") { alphaListsCase(c, 8); }
+DT_TEST(rwstuff_vis, alpha_lists_init_alpha_atomic,
+        "_ZN18CVisibilityPlugins19InitAlphaAtomicListEv") { alphaListsCase(c, 9); }
+DT_TEST(rwstuff_vis, alpha_lists_init_alpha_entity,
+        "_ZN18CVisibilityPlugins19InitAlphaEntityListEv") { alphaListsCase(c, 10); }
+DT_TEST(rwstuff_vis, alpha_lists_render_ordered,
+        "_ZN18CVisibilityPlugins17RenderOrderedListER9CLinkListINS_15AlphaObjectInfoEE") { alphaListsCase(c, 11); }
 
 } // namespace wave18_rwvis
 #undef PAIR

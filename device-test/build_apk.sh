@@ -20,7 +20,8 @@ mkdir -p "$TMPDIR"
 
 # Perekam GL (batch19): header wajib identik hasil generator;
 # stale/edit tangan = build berhenti sebelum kerja mahal.
-# Belum ada case yang meng-include header ini (prasyarat wave26).
+# Pemakai adapter: case diagnostik batch25 gl_installer_diag
+# (0 klaim) lewat native/gl_installer.h.
 python3 tools/gl_recorder_gen.py --check-header native/gl_recorder.h
 
 GTASA_LIB_DIR="${GTASA_LIB_DIR:-$HOME/workspace/samptest/app/src/main/jniLibs/arm64-v8a}"
@@ -108,6 +109,7 @@ for src in native/tests/*.cpp native/noop.cpp; do
        || [ native/framework.h -nt "$obj" ] \
        || [ native/time_rand.h -nt "$obj" ] \
        || [ native/gl_recorder.h -nt "$obj" ] \
+       || [ native/gl_installer.h -nt "$obj" ] \
        || [ native/cases.inc -nt "$obj" ] \
        || [ native/ledger.inc -nt "$obj" ]; then
         echo "$src $obj"

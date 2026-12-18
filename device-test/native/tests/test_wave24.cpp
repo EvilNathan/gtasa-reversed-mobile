@@ -900,6 +900,77 @@ DT_TEST(wave24, w24_nodename,
     cmpOut(c, run(e.o), run(e.r), "w24_nodename");
 }
 
+// Get/SetFrameNodeName (batch25 S8): klaim dipindah dari
+// wave19/nodename_pre_attach yang hanya melatih jalur
+// pra-attach (lemah, spot-audit batch21). Case ini melatih
+// pra-attach (offset .bss 0: Get null, Set no-op) DAN
+// pasca-attach per sisi (openEngine + setupWorld dengan
+// NodeNamePluginAttach, pola w24_nodename di atas; attach
+// sendiri prasyarat tak diklaim di sini). Offset plugin
+// tidak diasumsikan nilainya: dicatat relatif ke frame dan
+// dibandingkan antar sisi, di luar rentang buffer = gagal
+// eksplisit (fail-closed), bukan dilewati diam-diam.
+// Fork per case menjamin offset segar; run(o) meng-attach
+// sisi orig saja, run(r) mulai dari offset rev yang masih 0.
+DT_TEST(wave24, w24_nodename_get_set,
+        "_Z16GetFrameNodeNameP7RwFrame", "_Z16SetFrameNodeNameP7RwFramePKc") {
+    Eng e;
+    if (!openEngine(c, e)) return;
+    auto run = [&](const Side& s) {
+        Out o;
+        g_log.clear();
+        using GetFn = char* (*)(void*);
+        using SetFn = void (*)(void*, const char*);
+        auto get = s.fn<GetFn>("_Z16GetFrameNodeNameP7RwFrame");
+        auto set = s.fn<SetFn>("_Z16SetFrameNodeNameP7RwFramePKc");
+        if (!get || !set) return o;  // check(false) sudah tercatat
+        alignas(16) static unsigned char frame[0x2000];
+        alignas(16) static unsigned char frame2[0x2000];
+        std::memset(frame, 0x77, sizeof frame);
+        std::memset(frame2, 0x77, sizeof frame2);
+        // Pra-attach: Get null, Set no-op atas sentinel utuh.
+        o.retPtr(get(frame));
+        set(frame, "wheel_lf");
+        o.mem(frame, 0x100);
+        // Attach per sisi, lalu jalur pasca-attach.
+        setupWorld(s, "_Z20NodeNamePluginAttachv", nullptr);
+        char* slot = get(frame);
+        o.retPtr(slot);
+        int32_t off = slot ? (int32_t)(slot - (char*)frame) : -1;
+        o.ret(off);
+        bool offOk = off >= 1 && off + 0x19 <= (int32_t)sizeof frame;
+        c.check(offOk, "nodename plugin offset in frame");
+        if (!offOk) return o;
+        o.ret(get(frame) == slot);          // identitas stabil
+        o.ret(get(nullptr) == (char*)(uintptr_t)off);
+        // Tiap Set: isi slot 0x18 persis (strncpy 0x17 +
+        // terminator slot[0x17]) + tetangga sentinel utuh.
+        auto exercise = [&](const char* name) {
+            set(frame, name);
+            o.ret(get(frame) == slot);
+            o.mem(slot - 1, 0x1A);
+        };
+        exercise("wheel_lf");
+        exercise("");                        // slot ter-nol penuh
+        exercise("12345678901234567890123"); // tepat 0x17 char
+        exercise("123456789012345678901234"); // 0x18: terpotong
+        exercise("a_very_long_node_name_that_exceeds_slot");
+        exercise("x");
+        // Frame kedua independen: slot-nya sendiri, frame
+        // pertama tidak berubah.
+        char* slot2 = get(frame2);
+        o.ret(slot2 ? (int32_t)(slot2 - (char*)frame2) : -1);
+        c.check(slot2 != nullptr, "nodename second frame slot");
+        if (!slot2) return o;
+        set(frame2, "door_dam");
+        o.mem(slot2 - 1, 0x1A);
+        o.mem(slot - 1, 0x1A);
+        o.log = g_log;
+        return o;
+    };
+    cmpOut(c, run(e.o), run(e.r), "w24_nodename_get_set");
+}
+
 DT_TEST(wave24, w24_pipeline,
         "_ZL19PipelineConstructorPvii", "_ZL12PipelineCopyPvPKvii",
         "_ZL18PipelineStreamReadP8RwStreamiPvii", "_ZL19PipelineStreamWriteP8RwStreamiPKvii",

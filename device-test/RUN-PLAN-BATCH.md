@@ -1,5 +1,16 @@
 # RUN-PLAN-BATCH — eksekusi run perangkat wave20–sekarang, per grup terfilter
 
+> **Update batch25 (HEAD sesudah 828ef6c):** inventaris kini
+> `cases=16181 symbols=26454 ledger=18265` (TERAMATI gen_includes):
+> +69 case/0 klaim dari 16.112 = split wave18 +66 (rwstuff_vis/
+> rqtexdb per-simbol), 3 case diagnostik grup `batch25` tanpa klaim
+> (timerand_diag_slots, timerand_diag_telemetry, gl_installer_diag —
+> jalankan grup batch25 SEBELUM case berklaim bergantung GOT),
+> nodename pindah wave19->wave24 net 0. Grup filter 297. Angka
+> 16.112 di bawah = inventaris batch24. Checkpoint apply: pakai
+> SATU invokasi multi-file apply_verified per grup (veto lintas
+> file batch25), --dry-run dulu, baca VETO-CANDIDATE/exit 3.
+
 Pengganti `RUN-PLAN.md` (wave32, basi). Ditulis saat HEAD `19e95df`
 (wave171), **diinventaris ulang penuh di HEAD `0fb8b60`** (batch24
 host, `proposals/batch24/inventory-refresh.md`; inventaris

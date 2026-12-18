@@ -511,6 +511,14 @@ const T& Field(const void* base, std::size_t off) {
     return *reinterpret_cast<const T*>(
         static_cast<const uint8*>(base) + off);
 }
+// Zero an 8-byte slot at a 4-mod-8 offset (0x44/0x34): the
+// original zeroing store spans two 32-bit fields, so a
+// Field<uint64> reference there is misaligned (formal UB,
+// UBSan alignment). memcpy writes the same 8 zero bytes.
+void ZeroField64(void* base, std::size_t off) {
+    const uint64 zero = 0;
+    std::memcpy(static_cast<uint8*>(base) + off, &zero, 8);
+}
 
 // Position reference: matrix translation (+0x30) when m_pMat
 // (+0x18) exists, else transform translation (+0x08). No null
@@ -1421,7 +1429,7 @@ int8 CRunningScript::ProcessCommands1700To1799(int32 commandId) {
         Field<float>(task, 0x34) = 2.0f;
         Field<uint64>(task, 0x38) = 0;
         Field<uint16>(task, 0x40) = 0;
-        Field<uint64>(task, 0x44) = 0;
+        ZeroField64(task, 0x44);
         Field<uint16>(task, 0x4C) = 0;
         Field<void*>(task, 0x50) = ext_seekCalcRadiusVtable + 0x10;
         Field<int32>(task, 0x58) = P(3);
@@ -1620,7 +1628,7 @@ int8 CRunningScript::ProcessCommands1700To1799(int32 commandId) {
         Field<float>(entry, 0x28) = F(1);
         Field<float>(entry, 0x2C) = F(2);
         Field<float>(entry, 0x30) = F(3);
-        Field<uint64>(entry, 0x34) = 0;
+        ZeroField64(entry, 0x34);
         Field<uint32>(entry, 0x3C) = 0;
         Field<uint8>(entry, 0x03) = 0x84;
         Field<int32>(entry, 0x40) = P(4);
@@ -1948,7 +1956,7 @@ int8 CRunningScript::ProcessCommands1700To1799(int32 commandId) {
         Field<float>(task, 0x34) = 2.0f;
         Field<uint64>(task, 0x38) = 0;
         Field<uint16>(task, 0x40) = 0;
-        Field<uint64>(task, 0x44) = 0;
+        ZeroField64(task, 0x44);
         Field<uint16>(task, 0x4C) = 0;
         Field<void*>(task, 0x50) =
             ext_seekCalcStandardVtable + 0x10;
