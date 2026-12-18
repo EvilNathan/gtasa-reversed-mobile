@@ -3357,10 +3357,20 @@ public:
                         CVector* end);
     void AddGunshell(CEntity* owner, CVector pos, float a,
                      float b);
+    void Update(CPed* ped); // 0x707730, direct-bl in DoDriveBy
+    void FireFromCar(CVehicle* vehicle, bool left, bool right);
+    static void DoTankDoomAiming(CEntity* owner, CEntity* target,
+                                 CVector* start, CVector* end);
 };
-void AudioReportWeaponEvent(int32 event, eWeaponType weapon,
-                            CEntity* entity)
-    asm("_ZN12CAudioEngine17ReportWeaponEventEiiP7CEntity");
+// Orig PLT (FireFixedMachineGuns 0x708640): this=&AudioEngine,
+// mangled ...Ei11eWeaponTypeP9CPhysical. The previous free
+// declaration dropped `this` and used a non-existent mangled
+// name (EiiP7CEntity); fixed with the stub bodies below.
+void AudioReportWeaponEvent(void* self, int32 event,
+                            eWeaponType weapon, CEntity* entity)
+    asm("_ZN12CAudioEngine17ReportWeaponEventEi11eWeaponTypeP9CPhysical");
+void FireOneInstantHitRound(CVector* start, CVector* end,
+                            int32 weapon); // 0x707C9C direct-bl
 
 // 0x6B33CC
 int32 CVehicle::GetPlaneNumGuns() {
@@ -3580,8 +3590,9 @@ void CVehicle::FirePlaneGuns() {
     else if (pDriver && pDriver->IsPlayer())
         CPad::GetPad(0)->StartShake(240, freq, 0);
     AudioReportWeaponEvent(
-        0, weaponType == 38 ? static_cast<eWeaponType>(31)
-                            : weaponType,
+        &AudioEngine, 0,
+        weaponType == 38 ? static_cast<eWeaponType>(31)
+                         : weaponType,
         this);
     m_LastTimePrimaryFired =
         static_cast<int32>(CTimer::m_snTimeInMilliseconds);
@@ -4127,18 +4138,219 @@ void CVehicle::DoVehicleLights(CMatrix& matrix, uint32 flags) {
     DoHeadLightReflection(matrix, flags, 0, 0);
 }
 
-// 0x70801C / 0x708394 / 0x708448 (core gates)
+// ---- drive-by / fixed machine guns (batch4 stub fix) ----
+// Previous bodies were gate-only stubs (DoDriveBy checked
+// IsPlayer, DoFixed checked model 564, FireFixed used
+// m_LastTimeGunFired+100); none of that is in the orig.
+// Bodies below are from the ab39a4ce disassembly at
+// 0x70801C (888 B) / 0x708394 (180 B) / 0x708448 (596 B),
+// quirks kept and marked TERAMATI. The locked-target hash
+// 12527bfd (docs/TARGET.md) is BELUM TERBUKTI for these
+// offsets; ledger addresses/sizes match ab39a4ce.
+void* PlayerInfoForPed(CPed* ped)
+    asm("_ZN10CPlayerPed29GetPlayerInfoForThisPlayerPedEv");
+CPad* PadFromPlayer(CPed* ped)
+    asm("_ZN10CPlayerPed16GetPadFromPlayerEv");
+void* WeaponInfoOf(int32 type, int8 skill)
+    asm("_ZN11CWeaponInfo13GetWeaponInfoE11eWeaponTypea");
+void PedDoGunFlash(CPed* ped, int32 frames, bool a)
+    asm("_ZN4CPed10DoGunFlashEib");
+
+// 0x70801C
 void CVehicle::DoDriveByShootings() {
-    if (!pDriver || !pDriver->IsPlayer())
+    CPed* driver = pDriver; // +0x5A0
+    if (!driver)
         return;
-}
-void CVehicle::DoFixedMachineGuns() {
-    if (m_nModelIndex == 564)
-        FireFixedMachineGuns();
-}
-void CVehicle::FireFixedMachineGuns() {
+    void* info = PlayerInfoForPed(driver);
+    if (!info || !At<uint8>(info, 0x18F))
+        return;
+    CPad* pad = PadFromPlayer(driver);
+    if (!pad)
+        return;
+    const int32 slot = At<int8>(driver, 0x8DC);
+    char* weapon = static_cast<char*>(static_cast<void*>(driver)) +
+                   slot * 0x20 + 0x730;
+    void* weaponInfo = WeaponInfoOf(At<int32>(weapon, 0), 1);
+    if (At<int32>(weaponInfo, 0x14) != 4) // m_nWeaponSlot
+        return;
+    int32 animGroup, animLeft, animRight, animBack;
+    bool rideData;
+    if (GetRideAnimData()) { // vtable+0x180, called twice (TERAMATI)
+        animGroup = GetRideAnimData()->m_animGroup;
+        rideData = true;
+        animLeft = 0xCA;
+        animRight = 0xCB;
+        animBack = 0xCC;
+    } else {
+        animGroup = 0;
+        rideData = false;
+        const int32 off =
+            static_cast<int32>((At<uint32>(this, 0x568) >> 10) & 2);
+        animLeft = off + 0x4A;
+        animRight = off + 0x4B;
+        animBack = 0xBF;
+    }
+    const int32 vehicleType = m_vehicleType; // +0x738
+    const uint32 gunFired =
+        static_cast<uint16>(pad->GetCarGunFired(rideData, false));
+    // Boat (type 10) needs exactly 1, others any nonzero.
+    const bool firing = vehicleType == 10 ? gunFired == 1
+                                          : gunFired != 0;
+    reinterpret_cast<CWeapon*>(weapon)->Update(nullptr);
+    int32 lookLeft, lookRight;
+    char* camera = static_cast<char*>(static_cast<void*>(&TheCamera));
+    if (At<uint8>(camera, 0x35)) { // m_bObbeCinematicCarCamOn
+        lookLeft = pad->GetLookLeft(true);
+        lookRight = pad->GetLookRight(true);
+    } else {
+        char* cam = camera + At<uint8>(camera, 0x5F) * 0x228;
+        const int16 mode = At<int16>(cam, 0x186); // Cams[].Mode
+        if (mode == 0x31 || mode == 1) {
+            lookLeft = pad->GetLookLeft(true);
+            lookRight = pad->GetLookRight(true);
+        } else {
+            lookLeft = At<uint8>(cam, 0x180) != 0;  // LookingLeft
+            lookRight = At<uint8>(cam, 0x181) != 0; // LookingRight
+        }
+    }
+    const int32 ammoTotal = At<int32>(weapon, 0xC);
+    const int32 lookOrFire =
+        rideData ? static_cast<int32>(firing) : (lookLeft | lookRight);
+    RpClump* clump = reinterpret_cast<RpClump*>(driver->m_pRwObject);
+    void* assoc = nullptr;
+    if (!(lookOrFire & 1) || ammoTotal < 1) {
+        if (ammoTotal != 0) {
+            void* wi = WeaponInfoOf(At<int32>(weapon, 0), 1);
+            const int32 cap = At<int16>(wi, 0x20); // m_nAmmo
+            // Unsigned min (TERAMATI csel lo).
+            At<int32>(weapon, 0xC) =
+                static_cast<uint32>(ammoTotal) <
+                        static_cast<uint32>(cap)
+                    ? ammoTotal
+                    : cap;
+        }
+        assoc = RpAnimBlendClumpGetAssociation(
+            clump, static_cast<uint32>(animLeft));
+        if (assoc)
+            At<float>(assoc, 0x34) = -8.0f;
+        assoc = RpAnimBlendClumpGetAssociation(
+            clump, static_cast<uint32>(animRight));
+        if (assoc)
+            At<float>(assoc, 0x34) = -8.0f;
+        if (rideData)
+            assoc = RpAnimBlendClumpGetAssociation(
+                clump, static_cast<uint32>(animBack));
+        // Quirk: without ride data the right assoc is
+        // re-tested/re-written; null there returns early.
+        if (assoc)
+            At<float>(assoc, 0x34) = -8.0f;
+        return;
+    }
+    int32 anim = animLeft;
+    bool blend = false;
+    if (lookLeft & 1) {
+        assoc = RpAnimBlendClumpGetAssociation(
+            clump, static_cast<uint32>(animLeft));
+        if (!assoc || At<float>(assoc, 0x34) < 0.0f)
+            blend = true;
+    } else if (lookRight & 1) {
+        anim = animRight;
+        assoc = RpAnimBlendClumpGetAssociation(
+            clump, static_cast<uint32>(animRight));
+        if (!assoc || At<float>(assoc, 0x34) < 0.0f)
+            blend = true;
+    } else if (rideData) {
+        anim = animBack;
+        assoc = RpAnimBlendClumpGetAssociation(
+            clump, static_cast<uint32>(animBack));
+        if (!assoc || At<float>(assoc, 0x34) < 0.0f)
+            blend = true;
+    }
+    if (blend) {
+        assoc = AnimManagerBlend(clump, animGroup,
+                                 static_cast<uint32>(anim), 16.0f);
+        if (!assoc) {
+            if (!firing)
+                return;
+        }
+    }
+    if (assoc) {
+        if (At<uint8>(assoc, 0x46) & 1)
+            return;
+        // Fire only once blended in (>0.99) and firing;
+        // a null assoc (blend failed) falls through to fire
+        // when firing (TERAMATI).
+        if (At<float>(assoc, 0x30) <= 0.99f || !firing)
+            return;
+    } else if (!firing) {
+        return;
+    }
     if (CTimer::m_snTimeInMilliseconds <=
-        m_LastTimeGunFired + 100)
+        static_cast<uint32>(At<int32>(weapon, 0x10)))
         return;
-    m_LastTimeGunFired = CTimer::m_snTimeInMilliseconds;
+    reinterpret_cast<CWeapon*>(weapon)->FireFromCar(
+        this, (lookLeft & 1) != 0, (lookRight & 1) != 0);
+    const uint32 now = CTimer::m_snTimeInMilliseconds;
+    At<int32>(weapon, 0x10) = static_cast<int32>(now + 0x46);
+    PedDoGunFlash(driver, 0xFA, false); // tail call in orig
+}
+
+// 0x708394
+void CVehicle::DoFixedMachineGuns() {
+    char* camera = static_cast<char*>(static_cast<void*>(&TheCamera));
+    char* cam = camera + At<uint8>(camera, 0x5F) * 0x228;
+    if (At<int32>(cam, 0x198) != 3) // DirectionWasLooking
+        return;
+    CPad* pad = CPad::GetPad(0);
+    if (pDriver && At<int32>(pDriver, 0x720) == 1)
+        pad = CPad::GetPad(1);
+    if (static_cast<uint16>(pad->GetCarGunFired(false, false)) &&
+        !m_nVehicleFlags.bGunSwitchedOff) {
+        FireFixedMachineGuns(); // tail call in orig
+        return;
+    }
+    if (CTimer::m_snTimeInMilliseconds > TimeOfLastShotFired + 0x578)
+        AmmoInClip = 0x14;
+}
+
+// 0x708448
+void CVehicle::FireFixedMachineGuns() {
+    if (CTimer::m_snTimeInMilliseconds <= TimeOfLastShotFired + 0x96)
+        return;
+    const float upX = At<float>(m_pMat, 0x10);
+    const float upY = At<float>(m_pMat, 0x14);
+    float len = std::sqrt(upX * upX + upY * upY);
+    if (len < 0.1f)
+        len = 0.1f; // fmaxnm(len, 0.1)
+    TimeOfLastShotFired = CTimer::m_snTimeInMilliseconds;
+    const float dirX = upX / len * 60.0f;
+    const float dirY = upY / len * 60.0f;
+    auto spread = []() {
+        return static_cast<float>((std::rand() & 0xFF) - 0x80);
+    };
+    CVector start = *m_pMat * CVector(2.0f, 2.5f, 1.0f);
+    const float endBaseX = dirX + start.x;
+    CVector end(endBaseX, dirY + start.y, start.z);
+    end.x += spread() * 0.015f;
+    end.y += spread() * 0.015f;
+    end.z += spread() * 0.02f;
+    CWeapon::DoTankDoomAiming(this, pDriver, &start, &end);
+    FireOneInstantHitRound(&start, &end, 0xF);
+    CVector start2 = *m_pMat * CVector(-2.0f, 2.5f, 1.0f);
+    CVector end2(dirX + start2.x, dirY + start2.y, start2.z);
+    end2.x += spread() * 0.015f;
+    end2.y += spread() * 0.015f;
+    // Quirk (TERAMATI fmadd s0,s1,s13,s0): second z spread
+    // scales by the first endBaseX, not 0.02.
+    end2.z += spread() * endBaseX;
+    CWeapon::DoTankDoomAiming(this, pDriver, &start2, &end2);
+    FireOneInstantHitRound(&start2, &end2, 0xF);
+    AudioReportWeaponEvent(&AudioEngine, 0x95,
+                           static_cast<eWeaponType>(0x1F), this);
+    FindPlayerVehicle(-1, false); // result discarded
+    if (--AmmoInClip == 0) {
+        AmmoInClip = 0x14;
+        TimeOfLastShotFired =
+            CTimer::m_snTimeInMilliseconds + 0x578;
+    }
 }

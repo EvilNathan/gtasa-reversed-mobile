@@ -66,8 +66,10 @@ extern "C" __attribute__((weak)) void stub_fn_27() asm("_Z16RwRenderStateSet13Rw
 void stub_fn_27() {}
 extern "C" __attribute__((weak)) void stub_fn_28() asm("_Z16RwTextureDestroyP9RwTexture");
 void stub_fn_28() {}
-extern "C" __attribute__((weak)) void stub_fn_29() asm("_Z17FindPlayerVehicleib");
-void stub_fn_29() {}
+static int g_findPlayerVehicleCalls = 0;
+extern "C" __attribute__((weak)) void* stub_fn_29(int, bool)
+    asm("_Z17FindPlayerVehicleib");
+void* stub_fn_29(int, bool) { ++g_findPlayerVehicleCalls; return nullptr; }
 extern "C" __attribute__((weak)) void stub_fn_30() asm("_Z17SetAmbientColoursv");
 void stub_fn_30() {}
 extern "C" __attribute__((weak)) void stub_fn_31() asm("_Z19ActivateDirectionalv");
@@ -90,8 +92,16 @@ extern "C" __attribute__((weak)) void stub_fn_39() asm("_Z28SetVehicleAtomicVisi
 void stub_fn_39() {}
 extern "C" __attribute__((weak)) void stub_fn_40() asm("_Z28SetVehicleAtomicVisibilityCBP8RwObjectPv");
 void stub_fn_40() {}
-extern "C" __attribute__((weak)) void stub_fn_41() asm("_Z30RpAnimBlendClumpGetAssociationP7RpClumpj");
-void stub_fn_41() {}
+static void* g_assocResult = nullptr;
+static unsigned g_assocAnims[8] = {};
+static int g_assocCalls = 0;
+extern "C" __attribute__((weak)) void* stub_fn_41(void*, unsigned)
+    asm("_Z30RpAnimBlendClumpGetAssociationP7RpClumpj");
+void* stub_fn_41(void*, unsigned anim) {
+    if (g_assocCalls < 8) g_assocAnims[g_assocCalls] = anim;
+    ++g_assocCalls;
+    return g_assocResult;
+}
 extern "C" __attribute__((weak)) void stub_fn_42() asm("_Z36SetLightColoursForPedsCarsAndObjectsf");
 void stub_fn_42() {}
 extern "C" __attribute__((weak)) void stub_fn_43() asm("_Z36WorldReplaceNormalLightsWithScorchedP7RpWorldf");
@@ -141,10 +151,26 @@ extern "C" __attribute__((weak)) void stub_fn_66() asm("_ZN11FxManager_c14Create
 void stub_fn_66() {}
 extern "C" __attribute__((weak)) void stub_fn_67() asm("_ZN11FxManager_c15DestroyFxSystemEP10FxSystem_c");
 void stub_fn_67() {}
-extern "C" __attribute__((weak)) void stub_fn_68() asm("_ZN12CAnimManager14BlendAnimationEP7RpClump12AssocGroupId11AnimationIdf");
-void stub_fn_68() {}
-extern "C" __attribute__((weak)) void stub_fn_69() asm("_ZN12CAudioEngine17ReportWeaponEventEiiP7CEntity");
-void stub_fn_69() {}
+static void* g_blendResult = nullptr;
+static int g_blendCalls = 0;
+static int g_blendGroup = -1;
+static unsigned g_blendAnim = 0;
+extern "C" __attribute__((weak)) void* stub_fn_68(void*, int, unsigned, float)
+    asm("_ZN12CAnimManager14BlendAnimationEP7RpClump12AssocGroupId11AnimationIdf");
+void* stub_fn_68(void*, int group, unsigned anim, float) {
+    ++g_blendCalls; g_blendGroup = group; g_blendAnim = anim;
+    return g_blendResult;
+}
+static int g_reportWeaponCalls = 0;
+static void* g_reportSelf = nullptr;
+static int g_reportEvent = -1;
+static int g_reportType = -1;
+extern "C" __attribute__((weak)) void stub_fn_69(void*, int, int, void*)
+    asm("_ZN12CAudioEngine17ReportWeaponEventEi11eWeaponTypeP9CPhysical");
+void stub_fn_69(void* self, int event, int type, void*) {
+    ++g_reportWeaponCalls; g_reportSelf = self;
+    g_reportEvent = event; g_reportType = type;
+}
 extern "C" __attribute__((weak)) void stub_fn_70() asm("_ZN12CAudioEngine19SetRadioBassSettingEa");
 void stub_fn_70() {}
 extern "C" __attribute__((weak)) void stub_fn_71() asm("_ZN12CEventDamageC1EP7CEntityj11eWeaponType14ePedPieceTypeshbb");
@@ -275,10 +301,21 @@ extern "C" __attribute__((weak)) void stub_fn_136() asm("_ZN4CPad12HornJustDownE
 void stub_fn_136() {}
 extern "C" __attribute__((weak)) void stub_fn_137() asm("_ZN4CPad14CarGunJustDownEv");
 void stub_fn_137() {}
-extern "C" __attribute__((weak)) void stub_fn_138() asm("_ZN4CPad14GetCarGunFiredEbb");
-void stub_fn_138() {}
-extern "C" __attribute__((weak)) void stub_fn_139() asm("_ZN4CPad6GetPadEi");
-void stub_fn_139() {}
+static short g_carGunFired = 0;
+static int g_carGunFiredCalls = 0;
+extern "C" __attribute__((weak)) short stub_fn_138(void*, bool, bool)
+    asm("_ZN4CPad14GetCarGunFiredEbb");
+short stub_fn_138(void*, bool, bool) {
+    ++g_carGunFiredCalls; return g_carGunFired;
+}
+static void* g_padResult = nullptr;
+static int g_getPadCalls = 0;
+static int g_getPadLast = -1;
+extern "C" __attribute__((weak)) void* stub_fn_139(int)
+    asm("_ZN4CPad6GetPadEi");
+void* stub_fn_139(int pad) {
+    ++g_getPadCalls; g_getPadLast = pad; return g_padResult;
+}
 extern "C" __attribute__((weak)) void stub_fn_140() asm("_ZN4CPad7GetHornEb");
 void stub_fn_140() {}
 extern "C" __attribute__((weak)) void stub_fn_141() asm("_ZN4CPed10GiveWeaponE11eWeaponTypejb");
@@ -472,8 +509,14 @@ extern "C" __attribute__((weak)) void stub_fn_237() asm("_ZNK9CPhysical18GetLigh
 void stub_fn_237() {}
 alignas(16) __attribute__((weak)) char stub_data_238[0x10000] asm("_ZTI9CPhysical");
 alignas(16) __attribute__((weak)) char stub_data_239[0x10000] asm("_ZTVN10__cxxabiv120__si_class_type_infoE");
-extern "C" __attribute__((weak)) void stub_fn_240() asm("_ZmlRK7CMatrixRK7CVector");
-void stub_fn_240() {}
+extern "C" __attribute__((weak)) CVector stub_fn_240(const CMatrix&,
+                                                      const CVector&)
+    asm("_ZmlRK7CMatrixRK7CVector");
+CVector stub_fn_240(const CMatrix& m, const CVector& v) {
+    return CVector(m.xx * v.x + m.xy * v.y + m.xz * v.z + m.tx,
+                   m.yx * v.x + m.yy * v.y + m.yz * v.z + m.ty,
+                   m.zx * v.x + m.zy * v.y + m.zz * v.z + m.tz);
+}
 alignas(16) __attribute__((weak)) char stub_data_241[0x10000] asm("carLodLerp");
 alignas(16) __attribute__((weak)) char stub_data_242[0x10000] asm("fBurstBikeSpeedMax");
 alignas(16) __attribute__((weak)) char stub_data_243[0x10000] asm("fBurstBikeTyreMod");
@@ -488,6 +531,80 @@ alignas(16) __attribute__((weak)) char stub_data_251[0x10000] asm("mod_HandlingM
 
 alignas(16) __attribute__((weak)) char stub_extra_0[0x100] asm("_ZN8CWeather8SunGlareE");
 alignas(16) __attribute__((weak)) char stub_extra_1[0x100] asm("_ZN6CTimer14m_FrameCounterE");
+
+// --- batch4 drive-by / fixed-gun recording stubs ---
+static void* g_playerInfoResult = nullptr;
+extern "C" __attribute__((weak)) void* stub_b4_info(void*)
+    asm("_ZN10CPlayerPed29GetPlayerInfoForThisPlayerPedEv");
+void* stub_b4_info(void*) { return g_playerInfoResult; }
+static void* g_padFromPlayerResult = nullptr;
+extern "C" __attribute__((weak)) void* stub_b4_pad(void*)
+    asm("_ZN10CPlayerPed16GetPadFromPlayerEv");
+void* stub_b4_pad(void*) { return g_padFromPlayerResult; }
+alignas(16) static char g_weaponInfoBuf[0x40] = {};
+extern "C" __attribute__((weak)) void* stub_b4_winfo(int, signed char)
+    asm("_ZN11CWeaponInfo13GetWeaponInfoE11eWeaponTypea");
+void* stub_b4_winfo(int, signed char) { return g_weaponInfoBuf; }
+static int g_lookLeft = 0, g_lookRight = 0;
+extern "C" __attribute__((weak)) bool stub_b4_ll(void*, bool)
+    asm("_ZN4CPad11GetLookLeftEb");
+bool stub_b4_ll(void*, bool) { return g_lookLeft != 0; }
+extern "C" __attribute__((weak)) bool stub_b4_lr(void*, bool)
+    asm("_ZN4CPad12GetLookRightEb");
+bool stub_b4_lr(void*, bool) { return g_lookRight != 0; }
+static int g_weaponUpdateCalls = 0;
+extern "C" __attribute__((weak)) void stub_b4_wupd(void*, void*)
+    asm("_ZN7CWeapon6UpdateEP4CPed");
+void stub_b4_wupd(void*, void*) { ++g_weaponUpdateCalls; }
+static int g_fireFromCarCalls = 0;
+static bool g_fireLeft = false, g_fireRight = false;
+extern "C" __attribute__((weak)) void stub_b4_ffc(void*, void*, bool, bool)
+    asm("_ZN7CWeapon11FireFromCarEP8CVehiclebb");
+void stub_b4_ffc(void*, void*, bool l, bool r) {
+    ++g_fireFromCarCalls; g_fireLeft = l; g_fireRight = r;
+}
+static int g_gunFlashCalls = 0, g_gunFlashFrames = -1;
+extern "C" __attribute__((weak)) void stub_b4_flash(void*, int, bool)
+    asm("_ZN4CPed10DoGunFlashEib");
+void stub_b4_flash(void*, int frames, bool) {
+    ++g_gunFlashCalls; g_gunFlashFrames = frames;
+}
+static int g_tankCalls = 0;
+static float g_tankStart[2][3] = {}, g_tankEnd[2][3] = {};
+extern "C" __attribute__((weak)) void stub_b4_tank(void*, void*, float*,
+                                                   float*)
+    asm("_ZN7CWeapon16DoTankDoomAimingEP7CEntityS1_P7CVectorS3_");
+void stub_b4_tank(void*, void*, float* s, float* e) {
+    if (g_tankCalls < 2) {
+        for (int i = 0; i < 3; ++i) {
+            g_tankStart[g_tankCalls][i] = s[i];
+            g_tankEnd[g_tankCalls][i] = e[i];
+        }
+    }
+    ++g_tankCalls;
+}
+static int g_fireOneCalls = 0, g_fireOneType = -1;
+extern "C" __attribute__((weak)) void stub_b4_fireone(float*, float*, int)
+    asm("_Z22FireOneInstantHitRoundP7CVectorS0_i");
+void stub_b4_fireone(float*, float*, int type) {
+    ++g_fireOneCalls; g_fireOneType = type;
+}
+
+extern "C" __attribute__((weak)) void stub_b4_savec(void*, void*)
+    asm("_ZN21CVehicleSaveStructure9ConstructEP8CVehicle");
+void stub_b4_savec(void*, void*) {}
+extern "C" __attribute__((weak)) void stub_b4_savee(void*, void*)
+    asm("_ZN21CVehicleSaveStructure7ExtractEP8CVehicle");
+void stub_b4_savee(void*, void*) {}
+extern "C" __attribute__((weak)) void stub_b4_shadow()
+    asm("_ZN8CShadows19StoreCarLightShadowEP8CVehicleiP9RwTextureP7CVectorffffhhhf");
+void stub_b4_shadow() {}
+alignas(16) __attribute__((weak)) char stub_b4_tex[0x100]
+    asm("gpShadowHeadLightsTex");
+extern unsigned int g_timerMs asm("_ZN6CTimer22m_snTimeInMillisecondsE");
+extern char g_theCamera[] asm("TheCamera");
+extern char g_audioEngine[] asm("AudioEngine");
+
 
 int main() {
     alignas(16) static char buf[sizeof(CVehicle)];
@@ -605,6 +722,140 @@ int main() {
           g_updateCarCountAddOrSub[0] == 1);
     CHECK(g_updateCarCountCreatedBy[1] == 1 &&
           g_updateCarCountAddOrSub[1] == 0);
+
+    // batch4 stub fix (disasm ab39a4ce 0x70801C/0x708394/
+    // 0x708448): FireFixed gate is TimeOfLastShotFired+150,
+    // not m_LastTimeGunFired+100.
+    {
+        alignas(16) static char matBuf[0x60];
+        std::memset(matBuf, 0, sizeof(matBuf));
+        CMatrix* mat = reinterpret_cast<CMatrix*>(matBuf);
+        mat->xx = mat->yy = mat->zz = 1.0f;
+        v->m_pMat = mat;
+        v->pDriver = nullptr;
+        v->TimeOfLastShotFired = 1000;
+        v->AmmoInClip = 1;
+        g_timerMs = 1150;
+        g_tankCalls = g_fireOneCalls = g_reportWeaponCalls = 0;
+        v->FireFixedMachineGuns();
+        CHECK(g_tankCalls == 0 && v->AmmoInClip == 1);
+        // Full fire: identity matrix, up=(0,1) -> dir (0,60);
+        // starts (+-2,2.5,1), ends base (2,62.5,1)/(-2,62.5,1);
+        // second z spread scales by first endBaseX=2 (quirk),
+        // not 0.02. Ammo 1 -> reload 20, timer +1400.
+        float spreadExp[6];
+        std::srand(42);
+        for (float& s : spreadExp)
+            s = static_cast<float>((std::rand() & 0xFF) - 0x80);
+        std::srand(42);
+        g_timerMs = 1151;
+        g_findPlayerVehicleCalls = 0;
+        v->FireFixedMachineGuns();
+        CHECK(g_tankCalls == 2 && g_fireOneCalls == 2);
+        CHECK(g_fireOneType == 0xF);
+        CHECK(g_tankStart[0][0] == 2.0f &&
+              g_tankStart[0][1] == 2.5f &&
+              g_tankStart[1][0] == -2.0f);
+        CHECK(std::fabs(g_tankEnd[0][0] -
+                        (2.0f + spreadExp[0] * 0.015f)) < 1e-4f);
+        CHECK(std::fabs(g_tankEnd[0][2] -
+                        (1.0f + spreadExp[2] * 0.02f)) < 1e-4f);
+        CHECK(std::fabs(g_tankEnd[1][2] -
+                        (1.0f + spreadExp[5] * 2.0f)) < 1e-4f);
+        CHECK(g_reportWeaponCalls == 1 &&
+              g_reportSelf == static_cast<void*>(g_audioEngine) &&
+              g_reportEvent == 0x95 && g_reportType == 0x1F);
+        CHECK(g_findPlayerVehicleCalls == 1);
+        CHECK(v->AmmoInClip == 20);
+        CHECK(v->TimeOfLastShotFired == 1151u + 1400u);
+        // DoFixed: DirectionWasLooking (cam+0x198) must be 3;
+        // no gun -> AmmoInClip reloads to 20 after +1400.
+        std::memset(g_theCamera, 0, 0x400);
+        g_padResult = matBuf; // any non-null pad
+        g_carGunFired = 0;
+        v->AmmoInClip = 3;
+        v->TimeOfLastShotFired = 0;
+        g_timerMs = 2000;
+        v->DoFixedMachineGuns();
+        CHECK(v->AmmoInClip == 3); // direction != 3: early out
+        *reinterpret_cast<int*>(g_theCamera + 0x198) = 3;
+        g_getPadCalls = 0;
+        v->DoFixedMachineGuns();
+        CHECK(g_getPadCalls == 1 && g_getPadLast == 0);
+        CHECK(v->AmmoInClip == 20);
+        // Gun fired + not switched off -> FireFixed tail.
+        g_carGunFired = 1;
+        v->m_nVehicleFlags.bGunSwitchedOff = 0;
+        v->TimeOfLastShotFired = 0;
+        v->AmmoInClip = 5;
+        g_tankCalls = 0;
+        v->DoFixedMachineGuns();
+        CHECK(g_tankCalls == 2 && v->AmmoInClip == 4);
+        // Switched off -> no fire, reload path instead.
+        v->m_nVehicleFlags.bGunSwitchedOff = 1;
+        v->TimeOfLastShotFired = 0;
+        v->AmmoInClip = 5;
+        g_tankCalls = 0;
+        v->DoFixedMachineGuns();
+        CHECK(g_tankCalls == 0 && v->AmmoInClip == 20);
+        v->m_nVehicleFlags.bGunSwitchedOff = 0;
+    }
+    // DoDriveByShootings: fabricated driver/info/pad/weapon.
+    {
+        alignas(16) static char driverBuf[0x1000];
+        alignas(16) static char infoBuf[0x200];
+        alignas(16) static char assocBuf[0x60];
+        std::memset(driverBuf, 0, sizeof(driverBuf));
+        std::memset(infoBuf, 0, sizeof(infoBuf));
+        std::memset(assocBuf, 0, sizeof(assocBuf));
+        std::memset(g_weaponInfoBuf, 0, sizeof(g_weaponInfoBuf));
+        infoBuf[0x18F] = 1;
+        g_playerInfoResult = infoBuf;
+        g_padFromPlayerResult = infoBuf; // any non-null pad
+        *reinterpret_cast<int*>(g_weaponInfoBuf + 0x14) = 4;
+        *reinterpret_cast<short*>(g_weaponInfoBuf + 0x20) = 5;
+        char* weapon = driverBuf + 0x730; // slot 0
+        *reinterpret_cast<int*>(weapon) = 22;
+        *reinterpret_cast<int*>(weapon + 0xC) = 10;
+        *reinterpret_cast<int*>(weapon + 0x10) = 0;
+        v->pDriver = reinterpret_cast<CPed*>(driverBuf);
+        v->m_vehicleType = 0;
+        std::memset(g_theCamera, 0, 0x400);
+        *reinterpret_cast<short*>(g_theCamera + 0x186) = 0x31;
+        g_assocResult = assocBuf;
+        *reinterpret_cast<float*>(assocBuf + 0x30) = 1.0f;
+        *reinterpret_cast<float*>(assocBuf + 0x34) = 0.0f;
+        // Look left + firing + blended assoc -> FireFromCar,
+        // weapon timer = now+70, DoGunFlash(250).
+        g_lookLeft = 1; g_lookRight = 0; g_carGunFired = 1;
+        g_timerMs = 5000;
+        g_fireFromCarCalls = g_gunFlashCalls = 0;
+        g_weaponUpdateCalls = 0;
+        v->DoDriveByShootings();
+        CHECK(g_weaponUpdateCalls == 1);
+        CHECK(g_fireFromCarCalls == 1 && g_fireLeft &&
+              !g_fireRight);
+        CHECK(*reinterpret_cast<int*>(weapon + 0x10) == 5070);
+        CHECK(g_gunFlashCalls == 1 && g_gunFlashFrames == 250);
+        // No look/fire -> ammo capped at m_nAmmo=5, assoc
+        // blend delta set to -8 for left/right anims
+        // (0x4A/0x4B without ride data or van flag).
+        g_lookLeft = 0; g_carGunFired = 0;
+        *reinterpret_cast<float*>(assocBuf + 0x34) = 0.0f;
+        g_assocCalls = 0;
+        v->DoDriveByShootings();
+        CHECK(*reinterpret_cast<int*>(weapon + 0xC) == 5);
+        CHECK(g_assocCalls >= 2 && g_assocAnims[0] == 0x4A &&
+              g_assocAnims[1] == 0x4B);
+        CHECK(*reinterpret_cast<float*>(assocBuf + 0x34) ==
+              -8.0f);
+        // Weapon slot != 4 -> early out, no Update.
+        *reinterpret_cast<int*>(g_weaponInfoBuf + 0x14) = 3;
+        g_weaponUpdateCalls = 0;
+        v->DoDriveByShootings();
+        CHECK(g_weaponUpdateCalls == 0);
+        v->pDriver = nullptr;
+    }
     v->~CVehicle();
     if (failures == 0)
         std::printf("test_vehicle: all checks passed\n");
