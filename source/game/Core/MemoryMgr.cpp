@@ -16,6 +16,12 @@
 // Scratch backing store, owned by another TU (0xD2D638); only
 // the first 0x4000 bytes are handed to the scratch heap.
 extern char ext_PC_Scratch[] asm("PC_Scratch");
+// Definisi storage TU ini (audit adapter dua-sisi):
+// sebelumnya hanya extern di semua TU, sehingga referensi
+// rev mengikat objek libGTASA.so asli dan rev_<nama>
+// adapter tidak ada. Ukuran/alamat/init symtab+.data asli
+// persis (TERAMATI); .bss nol.
+int32 memMoved asm("memMoved"); // 0xD28368 .bss
 
 namespace {
 

@@ -426,6 +426,13 @@ extern int32 ext_SHOTGUN_NUM_PELLETS __asm__("SHOTGUN_NUM_PELLETS"); // 15
 extern int32 ext_SPAS_NUM_PELLETS __asm__("SPAS_NUM_PELLETS");       // 8
 extern float ext_PELLET_COL_SCALE_RATIO_MULT
     __asm__("PELLET_COL_SCALE_RATIO_MULT"); // 1.3f
+// Definisi storage TU ini (audit adapter dua-sisi):
+// sebelumnya hanya extern di semua TU, sehingga referensi
+// rev mengikat objek libGTASA.so asli dan rev_<nama>
+// adapter tidak ada. Ukuran/alamat/init symtab+.data asli
+// persis (TERAMATI); .bss nol.
+float PELLET_COL_SCALE_RATIO_MULTStorage
+    __asm__("PELLET_COL_SCALE_RATIO_MULT") = 1.3f; // 0x88F6AC .data
 extern float ext_fPlayerAimScale __asm__("fPlayerAimScale");         // 0.75f
 extern float ext_fPlayerAimScaleDist __asm__("fPlayerAimScaleDist"); // 5.0f
 extern float ext_fPlayerAimRotRate __asm__("fPlayerAimRotRate");

@@ -57,6 +57,12 @@ void CheckForPump() asm("_Z12CheckForPumpv");
 extern int32 ClumpOffset asm("ClumpOffset");
 extern CAnimManager::AnimDescriptor aStdAnimDescs[] asm("aStdAnimDescs");
 } // extern "C"
+// Definisi storage TU ini (audit adapter dua-sisi):
+// sebelumnya hanya extern di semua TU, sehingga referensi
+// rev mengikat objek libGTASA.so asli dan rev_<nama>
+// adapter tidak ada. Ukuran/alamat/init symtab+.data asli
+// persis (TERAMATI); .bss nol.
+extern "C" int32 ClumpOffset; // 0xBA962C .bss
 
 namespace {
 // Layout mirrors for members that are protected in the reused

@@ -107,6 +107,14 @@ inline float& LODDistMultiplier() {
 
 extern char PC_Scratch[0x10000]; // 0xD2D638
 extern char gString[0x160];      // 0xBC0CE8
+// Definisi storage TU ini (audit adapter dua-sisi):
+// sebelumnya hanya extern di semua TU, sehingga referensi
+// rev mengikat objek libGTASA.so asli dan rev_<nama>
+// adapter tidak ada. Ukuran/alamat/init symtab+.data asli
+// persis (TERAMATI); .bss nol.
+alignas(16) char PC_ScratchStorage[0x10000]
+    asm("PC_Scratch"); // 0xD2D638 .bss
+char gStringStorage[0x160] asm("gString"); // 0xBC0CE8 .bss
 extern uint16 MI_TRAINCROSSING;  // 0x8862B0
 
 // Asm-label externals whose placeholder classes would collide

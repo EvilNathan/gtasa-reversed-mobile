@@ -8,6 +8,13 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+// Definisi storage TU ini (audit adapter dua-sisi):
+// sebelumnya hanya extern di semua TU, sehingga referensi
+// rev mengikat objek libGTASA.so asli dan rev_<nama>
+// adapter tidak ada. Ukuran/alamat/init symtab+.data asli
+// persis (TERAMATI); .bss nol.
+int32 curMS asm("curMS");             // 0xBC2870 .bss
+int32 msCollected[40] asm("msCollected"); // 0xBC27D0 .bss 160 B
 
 namespace {
 

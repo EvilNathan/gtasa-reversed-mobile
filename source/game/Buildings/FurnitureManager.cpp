@@ -28,6 +28,13 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+// Definisi storage TU ini (audit adapter dua-sisi):
+// sebelumnya hanya extern di semua TU, sehingga referensi
+// rev mengikat objek libGTASA.so asli dan rev_<nama>
+// adapter tidak ada. Ukuran/alamat/init symtab+.data asli
+// persis (TERAMATI); .bss nol.
+uint16 g_currSubGroupId;  // 0xC28978 .bss
+uint16 g_currFurnitureId; // 0xC2A580 .bss
 
 // ---- external declarations (original mangled names) ----
 // Classes owned by other batches; only what this TU calls.

@@ -175,6 +175,55 @@ extern int32 CameraRangeMinX asm("CameraRangeMinX");
 extern int32 CameraRangeMaxX asm("CameraRangeMaxX");
 extern int32 CameraRangeMinY asm("CameraRangeMinY");
 extern int32 CameraRangeMaxY asm("CameraRangeMaxY");
+// Definisi storage TU ini (audit adapter dua-sisi):
+// sebelumnya hanya extern di semua TU, sehingga referensi
+// rev mengikat objek libGTASA.so asli dan rev_<nama>
+// adapter tidak ada. Ukuran/alamat/init symtab+.data asli
+// persis (TERAMATI); .bss nol.
+alignas(16) unsigned char TempVertexBufferStorage[131072]
+    asm("TempVertexBuffer"); // 0xCFE6F8 .bss
+uint16 TempBufferRenderIndexList[4096]
+    asm("TempBufferRenderIndexList"); // 0xD1E6F8 .bss
+int32 TempBufferVerticesStored
+    asm("TempBufferVerticesStored"); // 0xD206FC .bss
+int32 TempBufferIndicesStored
+    asm("TempBufferIndicesStored"); // 0xD206F8 .bss
+uint8 TempColourBufferR[2048] asm("TempColourBufferR"); // 0xCBD0A0
+uint8 TempColourBufferG[2048] asm("TempColourBufferG"); // 0xCBD8A0
+uint8 TempColourBufferB[2048] asm("TempColourBufferB"); // 0xCBE0A0
+int32 TempColourBufferIndex asm("TempColourBufferIndex"); // 0xCBE8A0
+int32 DETAILEDWATERDIST asm("DETAILEDWATERDIST") = 48; // 0x88DF70 .data
+bool bSplitBigPolys asm("bSplitBigPolys") = true;      // 0x88DF8C .data
+alignas(4) unsigned char WaterColorStorage[4]
+    asm("WaterColor"); // 0xCBD098 .bss (CRGBA)
+alignas(4) unsigned char WaterColorDebugStorage[4]
+    asm("WaterColorDebug"); // 0xCBD09C .bss (CRGBA)
+// AlphaMain asli lokal _ZL9AlphaMain 0x88DFBC .data init 160;
+// adapter dua-sisi mengacu nama polos.
+int32 AlphaMain asm("AlphaMain") = 160;
+float TextureShiftU asm("TextureShiftU");             // 0xCBD080 .bss
+float TextureShiftV asm("TextureShiftV");             // 0xCBD084 .bss
+float TextureShiftSecondU asm("TextureShiftSecondU"); // 0xCBD088 .bss
+float TextureShiftSecondV asm("TextureShiftSecondV"); // 0xCBD08C .bss
+float TextureShiftHighLightU
+    asm("TextureShiftHighLightU"); // 0xCBD090 .bss
+float TextureShiftHighLightV
+    asm("TextureShiftHighLightV"); // 0xCBD094 .bss
+// Pasangan Current* (.data init 0.5f persis, TERAMATI):
+// direferensi rev TU ini, kelas yang sama.
+float CurrentTextureShiftU asm("CurrentTextureShiftU") = 0.5f;
+float CurrentTextureShiftV asm("CurrentTextureShiftV") = 0.5f;
+float CurrentTextureShiftSecondU
+    asm("CurrentTextureShiftSecondU") = 0.5f;
+float CurrentTextureShiftSecondV
+    asm("CurrentTextureShiftSecondV") = 0.5f;
+alignas(8) unsigned char VecForWaterNormalCalculationStorage[12]
+    asm("VecForWaterNormalCalculation"); // 0xCBD05C .bss (CVector)
+int32 CameraRangeMinX asm("CameraRangeMinX"); // 0xCBE8A4 .bss
+int32 CameraRangeMaxX asm("CameraRangeMaxX"); // 0xCBE8A8 .bss
+int32 CameraRangeMinY asm("CameraRangeMinY"); // 0xCBE8AC .bss
+int32 CameraRangeMaxY asm("CameraRangeMaxY"); // 0xCBE8B0 .bss
+
 extern void* gpWaterTex asm("gpWaterTex");
 extern void* gpSeaBedTex asm("gpSeaBedTex");
 extern void* gpWaterWakeTex asm("gpWaterWakeTex");

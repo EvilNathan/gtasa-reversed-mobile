@@ -77,19 +77,23 @@ public:
 };
 
 // --- File-scope globals from streaming.cpp (TERAMATI nm) ---
-int32 gGta3ImageIndex;              // 0x972E24
+// asm label _ZL asli: adapter dua-sisi mengacu
+// rev__ZL15gGta3ImageIndex; tanpa label simbol polos ini
+// tidak terjangkau nama itu (kelas gDefaultFindCB wave32).
+int32 gGta3ImageIndex asm("_ZL15gGta3ImageIndex"); // 0x972E24
 bool gGenerateCopsOnBikes;          // 0x972E28
-bool gDisableCopsOnBikes;           // 0x972E2C
+bool gDisableCopsOnBikes asm("_ZL19gDisableCopsOnBikes"); // 0x972E2C
 int32 gTimeBeforeChangeVehicles;    // 0x972E30
 void* gStreamingStream;             // 0x972E40 (RwStream*)
-bool gbForceLayerRead;              // 0x972E80
+bool gbForceLayerRead asm("_ZL16gbForceLayerRead"); // 0x972E80
 CLink<CEntity*>* pCurrentRenderLink; // 0x972E98
 int32 timeBeforeNextLoad;           // 0x972EA4 (file-scope; the
                                     // StreamVehiclesAndPeds static
                                     // of the same name is separate)
 int32 timeBeforeNextGangLoad;       // 0x972EA8
 int32 CurrentGangMemberToLoad;      // 0x972EAC
-bool bLoadVehiclesWhenLoadingScene = true; // 0x85EBE0, .data init 1
+bool bLoadVehiclesWhenLoadingScene
+    asm("_ZL29bLoadVehiclesWhenLoadingScene") = true; // 0x85EBE0
 CStreamingInfo** sorted;            // 0x972E88
 int32 numberOfEntries;              // 0x972E90
 bool hasSortError;                  // 0x972E94
@@ -206,6 +210,12 @@ extern int32 MI_HARVESTERBODYPART3 asm("MI_HARVESTERBODYPART3");
 extern int32 MI_HARVESTERBODYPART4 asm("MI_HARVESTERBODYPART4");
 extern uint8 gModelInfoAccelerator[] asm("gModelInfoAccelerator");
 } // extern "C"
+// Definisi storage TU ini (audit adapter dua-sisi):
+// sebelumnya hanya extern di semua TU, sehingga referensi
+// rev mengikat objek libGTASA.so asli dan rev_<nama>
+// adapter tidak ada. Ukuran/alamat/init symtab+.data asli
+// persis (TERAMATI); .bss nol.
+extern "C" bool bLoadingScene; // 0x972DE0 .bss
 
 // --- External functions (asm labels; addresses TERAMATI) ---
 extern "C" {

@@ -946,6 +946,12 @@ namespace {
 // asli.
 RwTexture* pOldMatTexture asm("pOldMatTexture");
 } // namespace
+// Definisi storage TU ini (audit adapter dua-sisi):
+// sebelumnya hanya extern di semua TU, sehingga referensi
+// rev mengikat objek libGTASA.so asli dan rev_<nama>
+// adapter tidak ada. Ukuran/alamat/init symtab+.data asli
+// persis (TERAMATI); .bss nol.
+uint8 CAutomobile::m_sAllTaxiLights; // 0xCA1E18 .bss
 
 // 0x67C5A4 / 0x67C5D4: plate material at modelInfo+0x50,
 // texture refcount at texture+0x64 (TERAMATI offsets).

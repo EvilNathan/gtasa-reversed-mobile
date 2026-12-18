@@ -181,6 +181,13 @@ EXT(void, PlayerPedSetWantedLevel, (void*, int32), "_ZN10CPlayerPed14SetWantedLe
 #undef EXTV
 } // namespace ggs_ext
 using namespace ggs_ext;
+// Definisi storage TU ini (audit adapter dua-sisi):
+// sebelumnya hanya extern di semua TU, sehingga referensi
+// rev mengikat objek libGTASA.so asli dan rev_<nama>
+// adapter tidak ada. Ukuran/alamat/init symtab+.data asli
+// persis (TERAMATI); .bss nol.
+int32 TotalLoadSizeStorage asm("TotalLoadSize"); // 0xC885D4 .bss
+bool IsMissionSaveStorage asm("IsMissionSave");  // 0xC885F5 .bss
 
 int32 CGenericGameStorage::m_currentSlotVersionNumber;
 uint32 CGenericGameStorage::ms_CheckSum;
