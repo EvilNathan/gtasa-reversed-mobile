@@ -1258,12 +1258,14 @@ void CWaterLevel::ScanThroughBlocks() {
     const float viewWindowY =
         *reinterpret_cast<float*>(rwCamera + 0x94);
     const float farPlane = *reinterpret_cast<float*>(rwCamera + 0xAC);
+    // Point order TERAMATI disasm ab39a4ce 0x6BB4CC: four far
+    // corners first, origin last (batch_wepentveh audit).
     CVector points[5] = {
-        CVector(0.0f, 0.0f, 0.0f),
-        CVector(farPlane * viewWindowX, farPlane * viewWindowY, farPlane),
         CVector(-farPlane * viewWindowX, farPlane * viewWindowY, farPlane),
-        CVector(-farPlane * viewWindowX, -farPlane * viewWindowY, farPlane),
+        CVector(farPlane * viewWindowX, farPlane * viewWindowY, farPlane),
         CVector(farPlane * viewWindowX, -farPlane * viewWindowY, farPlane),
+        CVector(-farPlane * viewWindowX, -farPlane * viewWindowY, farPlane),
+        CVector(0.0f, 0.0f, 0.0f),
     };
     const void* matrix =
         *reinterpret_cast<void**>(*reinterpret_cast<char**>(rwCamera + 8) +

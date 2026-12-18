@@ -2681,11 +2681,12 @@ bool CWeapon::LaserScopeDot(CVector* pos, float* size) {
         return false;
     *pos = screen;
     *size = depth / 20.0f;
-    // Trailing RegisterCorona args INFERENSI from stack bytes.
+    // Trailing RegisterCorona args TERAMATI disasm ab39a4ce
+    // 0x706EBC: float regs s2=0, s3=1.5, s4=15 (batch audit).
     ext_RegisterCorona(
         reinterpret_cast<uint64>(this) + 7, nullptr, 0x80, 0, 0,
         0xFF, colPoint.m_vecPosition, 1.2f, 50.0f, 0, 0, 1, 0, 1,
-        0.0f, false, 0.0f, false, 0.0f, false, false);
+        0.0f, false, 1.5f, false, 15.0f, false, false);
     return true;
 }
 

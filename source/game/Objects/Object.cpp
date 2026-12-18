@@ -83,6 +83,7 @@ EXT(void, ext_FxPlayAndKill, "_ZN10FxSystem_c11PlayAndKillEv", (FxSystem_c*)); /
 EXT(void, ext_FxAddParticle, "_ZN10FxSystem_c11AddParticleEP5RwV3dS1_fP11FxPrtMult_cfffh",
     (FxSystem_c*, CVector*, CVector*, float, FxPrtMult_c*, float, float, float, uint8)); // 0x43F3C0
 EXT(void, ext_FxPrtMultCtor, "_ZN11FxPrtMult_cC2Efffffff", (FxPrtMult_c*, float, float, float, float, float, float, float)); // 0x440764
+EXT(void, ext_FxPrtMultDefaultCtor, "_ZN11FxPrtMult_cC1Ev", (FxPrtMult_c*));
 EXT(void, ext_AddExplosion, "_ZN10CExplosion12AddExplosionEP7CEntityS1_14eExplosionType7CVectorjhfh",
     (CEntity*, CEntity*, int32, CVector, uint32, uint8, float, uint8)); // 0x6FCFAC
 EXT(void, ext_StoreShadow, "_ZN8CShadows23StoreShadowToBeRenderedEhP9RwTextureP7CVectorffffshhhfbfP15CRealTimeShadowb",
@@ -954,6 +955,9 @@ void CObject::DoBurnEffect() {
                       min.z + (max.z - min.z) * rnd()};
         CVector world = *m_pMat * local; // no null check (quirk)
         FxPrtMult_c mult;
+        // Orig calls the default ctor first, then the 7-float
+        // ctor (TERAMATI disasm ab39a4ce 0x53DD40/0x53DD64).
+        ext_FxPrtMultDefaultCtor(&mult);
         ext_FxPrtMultCtor(&mult, 0, 0, 0, 1, 1, 1, 0.4f);
         CVector velocity{0, 0, 0.01f};
         FxSystem_c* system = *reinterpret_cast<FxSystem_c**>(ext_g_fx + 0x48);
