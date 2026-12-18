@@ -406,10 +406,15 @@ void RenderQueue::Kill() { // 0x267CD4
         rqext::OS_ThreadClose(rqext::GraphicsThreadHandle);
         rqext::GraphicsThreadHandle = nullptr;
     }
-    if (renderQueue) {
+    // The original reloads renderQueue once here (after
+    // OS_ThreadClose) and caches it across free: a free
+    // that swaps the global does not change the pointer
+    // handed to operator delete (TERAMATI 0x267D20..44).
+    RenderQueue* queue = renderQueue;
+    if (queue) {
         // No destructor call, renderQueue not nulled
         // (quirks); the mutex and semaphores leak.
-        std::free(renderQueue->queueStart);
-        operator delete(renderQueue);
+        std::free(queue->queueStart);
+        operator delete(queue);
     }
 }
