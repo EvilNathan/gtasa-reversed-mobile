@@ -1585,9 +1585,14 @@ bool CWeapon::FireInstantHitFromCar(CVehicle* vehicle, bool left,
     return true;
 }
 
-// 0x704988. weaponType/ignoreEntity ignored (TERAMATI, see
-// header note); bool order forwarded with hard-coded
-// false/true inserted before the tail call.
+// 0x704988. weaponType/ignoreEntity/seeThrough ignored
+// (TERAMATI disasm ab39a4ce wave162: incoming stack bools
+// peds/objects/dummies/shootThrough are loaded before the
+// first sink, seeThrough's slot is never loaded, and
+// shootThrough&1 is stored into the outgoing shootThrough
+// slot; every forwarded bool is masked with and #1, with
+// hard-coded false/true for seeThrough/extra; the masking
+// is unobservable for in-domain bool 0/1).
 bool CWeapon::ProcessLineOfSight(const CVector& start,
                                  const CVector& end,
                                  CColPoint& colPoint,
@@ -1596,15 +1601,14 @@ bool CWeapon::ProcessLineOfSight(const CVector& start,
                                  CEntity* /*ignoreEntity*/,
                                  bool buildings, bool vehicles,
                                  bool peds, bool objects,
-                                 bool dummies, bool seeThrough,
+                                 bool dummies, bool /*seeThrough*/,
                                  bool shootThrough) {
     ext_HandleGunShot(&start, &end);
     ext_GunShotSetsOilOnFire(&start, &end);
     return CWorld::ProcessLineOfSight(start, end, colPoint, entity,
                                       buildings, vehicles, peds,
                                       objects, dummies, false,
-                                      seeThrough, true);
-    (void)shootThrough;
+                                      shootThrough, true);
 }
 
 // 0x704A34

@@ -170,9 +170,11 @@ public:
                      bool right);                  // 0x7042D4
     bool FireInstantHitFromCar(CVehicle* vehicle, bool left,
                                bool right);        // 0x704418
-    // weaponType / ignoreEntity are ignored by this build
-    // (TERAMATI 0x704988: only the 7 bools are forwarded, with
-    // a hard-coded false/true inserted before the tail call).
+    // weaponType / ignoreEntity / seeThrough are ignored by
+    // this build (TERAMATI 0x704988 wave162: shootThrough&1
+    // is forwarded into the outgoing shootThrough slot,
+    // seeThrough's incoming slot is never loaded, and
+    // hard-coded false/true fill seeThrough/extra).
     static bool ProcessLineOfSight(const CVector& start,
                                    const CVector& end,
                                    CColPoint& colPoint,

@@ -427,17 +427,27 @@ int main() {
     CHECK(!noAmmo.Fire(owner, &origin, &muzzle, nullptr, nullptr,
                        nullptr));
 
-    // ProcessLineOfSight forwarding: weaponType/ignore ignored,
-    // bool order with hard-coded false/true (TERAMATI).
+    // ProcessLineOfSight forwarding: weaponType/ignore/
+    // seeThrough ignored, shootThrough forwarded into the
+    // outgoing shootThrough slot, hard-coded false/true for
+    // seeThrough/extra (TERAMATI disasm wave162: incoming
+    // seeThrough slot never loaded, shootThrough&1 stored
+    // outgoing). Both see/shoot combinations prove the swap.
     CColPoint colPoint;
     CEntity* hit = nullptr;
     g_lineHit = true;
     CHECK(CWeapon::ProcessLineOfSight(
         origin, muzzle, colPoint, hit, WEAPONTYPE_PISTOL, owner,
-        true, false, true, false, true, true, false));
+        true, false, true, false, true, false, true));
     CHECK(g_lineBools[0] && !g_lineBools[1] && g_lineBools[2] &&
           !g_lineBools[3] && g_lineBools[4] && !g_lineBools[5] &&
           g_lineBools[6] && g_lineBools[7]);
+    CHECK(CWeapon::ProcessLineOfSight(
+        origin, muzzle, colPoint, hit, WEAPONTYPE_PISTOL, nullptr,
+        false, true, false, true, false, true, false));
+    CHECK(!g_lineBools[0] && g_lineBools[1] && !g_lineBools[2] &&
+          g_lineBools[3] && !g_lineBools[4] && !g_lineBools[5] &&
+          !g_lineBools[6] && g_lineBools[7]);
     g_lineHit = false;
 
     // TargetWeaponRangeMultiplier null cases.
