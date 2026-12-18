@@ -191,8 +191,14 @@ extern cBuoyancy mod_Buoyancy; // 0xCA6760
 
 class cHandlingDataMgr {
 public:
+    // Padded to the canonical size (HandlingDataMgr.h
+    // VALIDATE_SIZE 0xC624, TERAMATI): Bike.cpp overlays
+    // m_aHandlingData at +0x14 + id * 0xE0. Extern-only here;
+    // no definition TU in source/.
+    char m_pad0[0xC624];
     tFlyingHandlingData* GetFlyingPointer(uint8 id);
 };
+VALIDATE_SIZE(cHandlingDataMgr, 0xC624);
 extern cHandlingDataMgr mod_HandlingManager; // 0xCA6844
 
 class CGameLogic {

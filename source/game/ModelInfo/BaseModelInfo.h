@@ -73,15 +73,20 @@ class C2dEffect;  // Renderer/2DEffect.h, size 0x40 (DWARF)
 // u_native in the original (arch64define.h:25).
 using u_native = unsigned long long;
 
-// Only LODDistMultiplier is touched (GetLodDistance /
-// GetAtomicFromDistance, TERAMATI TheCamera + 0xF4). Same partial
-// declaration as Collision/ColAccel.h; dedupe when CCamera is
-// reversed.
+// Only LODDistMultiplier is touched by name (GetLodDistance /
+// GetAtomicFromDistance, TERAMATI TheCamera + 0xF4); other TUs
+// including this header overlay fields up to +0xB80. Padded to
+// the canonical size (Core/Camera.h VALIDATE_SIZE 0xDB0,
+// TERAMATI) so those overlays stay in bounds; extern-only here,
+// the definition is Camera.cpp's. Same partial declaration as
+// Collision/ColAccel.h.
 class CCamera {
 public:
     char m_pad0[0xF4];
     float LODDistMultiplier; // 0xF4
+    char m_padF8[0xDB0 - 0xF8];
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 VALIDATE_OFFSET(CCamera, LODDistMultiplier, 0xF4);
 extern CCamera TheCamera; // 0xBBA8D0
 

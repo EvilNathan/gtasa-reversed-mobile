@@ -392,8 +392,14 @@ public:
 };
 class CCamera {
 public:
+    // Padded to the canonical size (Core/Camera.h
+    // VALIDATE_SIZE 0xDB0, TERAMATI): Collision.cpp overlays
+    // the camera position at +0x9A0. Extern-only here, the
+    // definition is Camera.cpp's.
+    char m_pad0[0xDB0];
     bool IsExtraEntityToIgnore(CEntity* entity);  // 0x4BF8B0
 };
+VALIDATE_SIZE(CCamera, 0xDB0);
 extern CCamera TheCamera;  // 0xBBA8D0
 
 // Sector lists (layout TERAMATI from the Check* functions; type

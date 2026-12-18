@@ -14,7 +14,14 @@ APK 60.384.240 byte. Host suite: **1.313/1.313 terbukti run penuh
 1.313/1.313 lama di `11f1e1d` adalah inferensi dan sempat tidak
 ter-reproduksi, 1.309/1.313) — hijau host **bukan** verified;
 verified tetap wajib bukti A/B perangkat. Rencana ini siap
-dijalankan **seketika ADB pulih**, tanpa riset ulang. Semua angka
+dijalankan **seketika ADB pulih**, tanpa riset ulang. **B21
+disisipkan batch17 host di HEAD `cf875b9`** (audit
+`proposals/batch16/outside-pending224.md`): 25 run/90 case grup
+non-pending, dieksekusi sesudah checkpoint B9c sebelum B10 (§6),
+plafon rencana naik 18.004 → **18.228/18.265 (99,80%)**. Angka
+`cases`/`symbols` disesuaikan sesudah batch16 menjadi **16.078
+case/26.453 symbols** (ditandai di §1/§4); klaim unik/plafon tidak
+diinventaris ulang pada sisipan ini. Semua angka
 di bawah hasil inventaris `DT_TEST` di
 `device-test/native/tests/*.cpp` + `ledger/functions-arm64.csv`
 pada HEAD `39a0939` (TERAMATI dari grep/parse regex
@@ -30,11 +37,15 @@ yang belum jalan (RESULTS.md), atau (c) file adapter lama yang
 berubah sesudah `c9a8b13` tanpa case baru (fix logika/varian —
 grupnya wajib run ulang utuh).
 
-- Inventaris total HEAD `39a0939`: **236 file test, 295 grup filter,
-  16.077 case**, **26.446 instans klaim** (`symbols=`; gen yang
-  diharapkan `cases=16077 symbols=26446 ledger=18265`),
+- Inventaris total HEAD `39a0939`, **disesuaikan sesudah batch16
+  (HEAD `cf875b9`) hanya pada `cases`/`symbols`**: **236 file test,
+  295 grup filter** (angka `39a0939`, belum diinventaris ulang),
+  **16.078 case** (16.077 + 1 batch16), **26.453 instans klaim**
+  (26.446 + 7; `symbols=`; gen yang diharapkan
+  `cases=16078 symbols=26453 ledger=18265`),
   **18.228 klaim unik** (semua ter-resolve tepat 1 baris ledger,
-  0 tak ter-resolve, 0 bare duplikat), 5.592 klaim unik belum
+  0 tak ter-resolve, 0 bare duplikat; tidak diinventaris ulang
+  sesudah batch16), 5.592 klaim unik belum
   verified (12.636 sudah verified, semuanya terklaim). Sisa
   benar-benar belum terklaim **37 baris/728 byte**: 27 fragmen
   `e843419@` (216 byte), 7 `__cxx_global_array_dtor` duplikat tanpa
@@ -43,7 +54,8 @@ grupnya wajib run ulang utuh).
   Tidak ada adapter rutin jujur tersisa atas 37 ini
   (`proposals/batch10/unclaimed37.md`). APK terbangun:
   `device-test/build/gtarev-test.apk` 60.384.240 byte (build
-  `7ede7ab`, cases 16.077, 0 error link).
+  `7ede7ab`, cases 16.077, 0 error link) — APK lama, wajib rebuild
+  untuk inventaris 16.078 case sesudah batch16 (§4).
 - Sejak `c9a8b13` (snapshot `e5fcd87`): 1.785 case baru di 209
   grup; 152 file test baru; 12 file test lama berubah; 52 file
   `source/` berubah (fix). Batch5 menambah 45 case/5 file test
@@ -60,9 +72,16 @@ grupnya wajib run ulang utuh).
   12.636 + 1.249 = **13.885 (76,02%)**; batch6–9 saja +42 =
   12.678 (69,41%); plafon seluruh inventaris: **18.228 (99,80%)**,
   sisa 37 baris tidak terjangkau case mana pun saat ini. Di luar
-  pending masih ada 224 klaim belum-verified unik yang hanya
-  terjangkau grup non-pending (5.592 − 5.368) — plafon pending
-  18.004 bukan plafon inventaris 18.228. Catatan: fix source
+  pending ada 224 klaim belum-verified unik yang hanya
+  terjangkau grup non-pending (5.592 − 5.368) — kini di-cover
+  **B21: 25 run/90 case** (§6, sesudah checkpoint B9c sebelum
+  B10), sehingga cakupan rencana keseluruhan 5.368 + 224 =
+  **5.592 klaim** dan **plafon rencana baru 18.228/18.265
+  (99,80%)** = plafon inventaris. Ekspektasi jujur B21: hanya 65
+  dari 224 klaim yang TU source-nya berubah sejak run terakhir
+  (peluang berbalik); **159 klaim source + adapter utuh
+  diekspektasikan deterministik gagal** (hasil sama seperti run
+  wave ≤19) — plafon 18.228 bukan janji realisasi. Catatan: fix source
   batch5 + host triage sejak `e5fcd87` (27 file `source/`) belum
   diinventaris ulang sebagai grup fix-only baru; grup lama yang
   menyentuh TU ter-fix bisa saja layak run regresi di luar
@@ -102,10 +121,13 @@ grupnya wajib run ulang utuh).
   `wave77/w77_nv_texture` (`wave77` kini 8/8). Karena itu pending
   +40 case = 37 batch6–9 + 3 yatim grup pending, dan klaim unik
   pending +42 persis klaim batch6–9.
-- Di luar cakupan: 45 grup/5.039 case tanpa case baru/fix sejak `c9a8b13`
-  (termasuk raksasa `tasks_wave9` 1.821 case/0 klaim belum verified,
-  `tasks_wave10`, `tasks`, `rw2`) — tidak di-run; verified mereka
-  sudah tercatat. `structural` tetap di-run sebagai smoke (§5).
+- Di luar cakupan pending: 45 grup/5.039 case tanpa case baru/fix
+  sejak `c9a8b13` (angka inventaris `39a0939`). Dari 45 itu, 14
+  grup masuk B21 (90 case jalan; grup raksasa per nama case, §6);
+  31 grup sisanya memuat 0 klaim belum-verified di luar pending
+  (termasuk raksasa `tasks_wave9` 1.821 case, `tasks`, `rw2`) —
+  tidak di-run, regresi murni; verified mereka sudah tercatat.
+  `structural` tetap di-run sebagai smoke (§5).
 
 Filter loader hanya cocok **persis nama grup atau nama case**
 (`loader.cpp`: `filter != cs.group && filter != cs.name`), satu
@@ -198,9 +220,10 @@ GTASA_LIB_DIR=$HOME/workspace/samptest/app/src/main/jniLibs/arm64-v8a ./build_ap
 - `build_apk.sh` menjalankan `tools/gen_includes.py` (menolak nama
   case duplikat + klaim bare-name duplikat; klaim duplikat wajib
   `mangled@0xADDR`), mencetak `libGTASA.so sha256:`, lalu
-  `cases=... symbols=... ledger=18265`. Di HEAD `39a0939` yang
-  diharapkan `cases=16077 symbols=26446 ledger=18265`, APK
-  60.384.240 byte. Cocokkan `cases=` dengan inventaris ulang
+  `cases=... symbols=... ledger=18265`. Sesudah batch16 (HEAD
+  `cf875b9`) yang diharapkan `cases=16078 symbols=26453
+  ledger=18265` (di `39a0939`: 16077/26446, APK 60.384.240 byte;
+  ukuran APK rebuild belum diketahui). Cocokkan `cases=` dengan inventaris ulang
   §3.0; beda = ada file test yang tidak ter-parse, berhenti dan
   periksa.
 - Sha256 yang diharapkan dari RESULTS.md: `ab39a4ce…073355`. Catat
@@ -268,7 +291,13 @@ lagi di batch kecilnya (B5/B8) — duplikasi tidak berbahaya.
 `ai_small` juga muncul di B7; boleh dilewati di sana bila smoke
 sudah DONE ter-pull, catat pilihan di `run-log.tsv`.
 
-## 6. Batch (urutan eksekusi B0 → B20)
+## 6. Batch (urutan eksekusi B0 → B9c → B21 → B10 → B20)
+
+Label B21 dipertahankan agar penomoran B10–B20 tidak bergeser,
+tetapi eksekusinya sesudah checkpoint apply B9c (§8) dan sebelum
+B10: densitas 224 klaim/90 case jauh di atas medium B10–B14, dan
+hasilnya ter-pull sebelum grup raksasa B15–B20 yang paling
+berisiko tunnel mati.
 
 Prinsip urutan: sisa wave19 + grup kecil/klaim baru terbanyak dulu
 (kenaikan verified terbesar ter-pull paling awal bila tunnel mati
@@ -433,6 +462,67 @@ perangkat beda dari model DWARF `ab39a4ce`, case gz/alc gagal
 setup eksplisit atau fail, dan 8 case multi-klaim library
 memegang 38/40 klaim grup itu.
 
+### B21 luar-pending224 — 25 run, 90 case, +224 klaim (sesudah checkpoint B9c, sebelum B10)
+
+Satu-satunya rute dari plafon pending 18.004 ke plafon inventaris
+**18.228/18.265 (99,80%)**; sisa sesudahnya hanya 37 baris tak
+terklaim. Audit: `proposals/batch16/outside-pending224.md`
+(14 grup asal, tanpa tumpang-tindih klaim antar-grup; grup raksasa
+di-run per nama case). Urutan TU-berubah dulu: 7 run pertama +
+`tasks_w10_e374` memuat 65 klaim yang TU source-nya berubah sejak
+run terakhir `c9a8b13` (satu-satunya subset dengan alasan mekanis
+hasil bisa berbalik); sisanya **159 klaim source + adapter utuh
+diekspektasikan deterministik gagal** (hasil sama; tetap di-run
+karena murah dan membuktikan statusnya di APK yang sama, bukan
+asumsi). Aturan main §2/§5 berlaku utuh (force-stop + poll DONE +
+pull + rename per run; hasil per-case di-apply sama seperti
+per-grup). Cocokkan `cases=` summary: grup utuh sesuai komentar,
+run per-case `cases=1`.
+
+```sh
+# B21 — 25 run, 90 case, plafon +224 klaim (TU-berubah dulu)
+run_group pedvehicle_water_train          # 7 case, 35 klaim (29 TU berubah)
+run_group rqtexdb                         # 6 case, 32 klaim (16)
+run_group ws01                            # 7 case, 19 klaim (10)
+run_group gameanim8                       # 10 case, 9 klaim (4)
+run_group zlib_inflate_trees_internal     # case lib2, 3 klaim all-or-nothing (3)
+run_group corepipe_conv                   # 1 case, 3 klaim (1)
+run_group streaming_statics_7_f           # case world2, CStreaming::Init (1)
+run_group rwstuff_vis                     # 6 case, 40 klaim (0, utuh)
+run_group collision                       # 21 case, 29 klaim (0)
+run_group entity_break_proc               # 9 case, 24 klaim (0)
+run_group collision_core                  # 7 case, 15 klaim (0)
+run_group tasks_w8_create_0_1             # CTaskComplexTreatAccident::CreateTask
+run_group tasks_w8_create_0_2             # CTaskSimpleGiveCPR::CreateTask
+run_group fx_w5_meth_4_5                  # FxEmitterBP_c::CreateInstance
+# tasks_wave10 varian-e, 1 run/klaim (11 klaim):
+run_group tasks_w10_e24                   # CTaskSimpleCarSetPedInAsDriver::ProcessPed
+run_group tasks_w10_e25                   # CTaskSimpleCarSetPedInAsPassenger::ProcessPed
+run_group tasks_w10_e26                   # CTaskSimpleCarSetPedOut::ProcessPed
+run_group tasks_w10_e41                   # CTaskSimpleDoHandSignal::ProcessPed
+run_group tasks_w10_e67                   # CTaskSimpleKillPedWithCar::ProcessPed
+run_group tasks_w10_e194                  # CTaskSimplePlayHandSignalAnim::StartAnim
+run_group tasks_w10_e234                  # CTaskSimpleUseGun::AimGun
+run_group tasks_w10_e237                  # CTaskSimpleSwim::ApplyRollAndPitch
+run_group tasks_w10_e286                  # CTaskSimpleGangDriveBy::FireGun
+run_group tasks_w10_e369                  # CTaskComplexLeaveCarAsPassengerWait::SetPedInZerothPassengerSeat
+run_group tasks_w10_e374                  # CTaskSimpleGoTo::SetUpIK (TU berubah)
+```
+
+Catatan apply/triase B21: file hasil `<nama>.jsonl` per run;
+apply §8 idempoten — gabungkan ke checkpoint B14, atau apply
+sendiri sesudah B21 bila mau angka cepat. `zlib_inflate_trees_internal`
+all-or-nothing 3 klaim; `streaming_statics_7_f` gagal tapi
+penasaran: fallback `streaming_statics_7` (6 klaim, 5 sudah
+verified) satu run tambahan, plafon tak berubah. Fail/crash di
+159 klaim utuh = konfirmasi status lama, antrean triase
+adapter/source wave berikut, bukan regresi B21; fail baru di grup
+yang dulu sebagian pass (mis. `collision` 63/92 klaim sudah
+verified) dilaporkan sebagai regresi eksplisit per §9. B21b
+opsional sesudah B20: `run_group tasks_wave10` (1.632 case,
+8 varian sisa × 11 klaim) hanya bila ada varian-e B21 yang
+pass/near-miss atau waktu longgar; plafon tetap 18.228.
+
 ### B10–B14 medium (21–500 case) — 18 grup, 3.094 case
 - **B10** (637 case): `wave15(492/325) globalctor(145/145)` —
   `globalctor` klaim qualified `mangled@0xADDR`; lihat §8.
@@ -462,8 +552,11 @@ memegang 38/40 klaim grup itu.
   catat `cases done` terakhir, dan grup dinyatakan belum tuntas.
 
 Total: B0 smoke/oracle + B1–B20 = **250 grup, 11.038 case**
-(+4 run B0), plafon kenaikan 5.368 klaim → 18.004. Risiko run
-penuh tanpa filter (jangan lakukan): satu file hasil untuk 16.077
+(+4 run B0), plafon kenaikan 5.368 klaim → 18.004; **dengan B21
+(25 run/90 case, dieksekusi sesudah B9c sebelum B10) total jalan
+11.128 case, plafon kenaikan 5.592 klaim → 18.228/18.265
+(99,80%)**. Risiko run
+penuh tanpa filter (jangan lakukan): satu file hasil untuk 16.078
 case, mati di tengah = semua hasil
 belum ter-pull hilang/tertimpa, tanpa titik simpan per grup —
 persis kegagalan wave14 (full run mati dua kali).
@@ -489,7 +582,9 @@ Run di HP **tetap jalan** (thread aplikasi, bukan sesi adb).
 
 Apply bersifat idempoten (baris verified tidak diubah lagi), jadi
 aman diulang; lakukan per tahap agar kenaikan terkunci walau
-tunnel mati lagi: sesudah **B9c** (kecil), sesudah **B14** (medium),
+tunnel mati lagi: sesudah **B9c** (kecil; checkpoint ini yang
+mendahului B21), sesudah **B14** (medium; hasil B21 digabung di
+sini, atau apply sendiri sesudah B21 bila mau angka cepat),
 sesudah **B20** (final). Commit+push di tiap checkpoint oleh
 koordinator tunggal.
 

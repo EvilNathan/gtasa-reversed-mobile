@@ -111,9 +111,13 @@ EXT(void, ext_CarSetPedOutDtor,
 EXT(void, ext_TaskSimpleCtor, "_ZN11CTaskSimpleC2Ev", (void*));
 EXT(void, ext_TaskSimpleDtor, "_ZN11CTaskSimpleD2Ev", (void*));
 
-EXTV(char, ext_AttackVtable,
+// Sized to the proven minimum vtable extent: offset-to-top
+// (+0x00), RTTI pointer (+0x08) and the first virtual slot at
+// the +0x10 address point this file installs as vptr. The full
+// vtable sizes are BELUM TERBUKTI here; extern-only either way.
+EXTV(char, ext_AttackVtable[0x18],
      "_ZTV32CEventPlayerCommandToGroupAttack");
-EXTV(char, ext_NoneVtable, "_ZTV15CTaskSimpleNone");
+EXTV(char, ext_NoneVtable[0x18], "_ZTV15CTaskSimpleNone");
 // CVector2D[7] formation offsets, stride 8 bytes (TERAMATI).
 extern float ext_msOffsets[]
     __asm__("_ZN35CTaskComplexFollowLeaderInFormation10ms_offsetsE");
@@ -247,7 +251,7 @@ void CPedGroup::PlayerGaveCommand_Attack(CPed* player,
                                          CPed* target) {
     void* event = ext_EventNew(0x20);
     ext_PlayerCommandToGroupCtor(event, 0, target);
-    at<void*>(event, 0) = &ext_AttackVtable + 0x10;
+    at<void*>(event, 0) = ext_AttackVtable + 0x10;
     alignas(8) char groupEvent[0x20];
     ext_EventGroupEventCtor(groupEvent, player, event);
     const bool added =
@@ -288,7 +292,7 @@ void CPedGroup::PlayerGaveCommand_Gather(CPed* player) {
         // Unused CTaskSimpleNone temp (quirk, see header).
         alignas(8) char noneTask[0x10];
         ext_TaskSimpleCtor(noneTask);
-        at<void*>(noneTask, 0) = &ext_NoneVtable + 0x10;
+        at<void*>(noneTask, 0) = ext_NoneVtable + 0x10;
         m_intelligence.SetTask(
             ped, *reinterpret_cast<const CTask*>(task),
             m_intelligence.m_pedTaskPairs, -1, false);

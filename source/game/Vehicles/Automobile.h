@@ -388,12 +388,17 @@ extern FxManager_c g_fxMan; // 0xA06380
 
 class Fx_c {
 public:
+    // Padded to the canonical size (Fx/Fx.h VALIDATE_SIZE
+    // 0xA8, TERAMATI): Automobile.cpp overlays m_fxSysBubble
+    // at +0x10. Extern-only here, defined in Fx.cpp.
+    char m_pad0[0xA8];
     void AddSparks(CVector& pos, CVector& dir, float power,
                    int32 count, CVector velocity, uint8 a,
                    float b, float c);
     void AddDebris(CVector& pos, RwRGBA& colour, float a, int32 b);
     void TriggerTankFire(CVector& pos, CVector& dir);
 };
+VALIDATE_SIZE(Fx_c, 0xA8);
 extern Fx_c g_fx; // 0xA062A8
 
 class CEventGroup {
@@ -423,9 +428,15 @@ extern cBuoyancy mod_Buoyancy; // 0xCA6760
 
 class cHandlingDataMgr {
 public:
+    // Padded to the canonical size (HandlingDataMgr.h
+    // VALIDATE_SIZE 0xC624, TERAMATI): callers overlay
+    // m_aHandlingData at +0x14 + id * 0xE0. Extern-only here;
+    // no definition TU in source/.
+    char m_pad0[0xC624];
     tFlyingHandlingData* GetFlyingPointer(uint8 id);
     tBoatHandlingData* GetBoatPointer(uint8 id);
 };
+VALIDATE_SIZE(cHandlingDataMgr, 0xC624);
 extern cHandlingDataMgr mod_HandlingManager; // 0xCA6844
 
 class CGame {
@@ -523,9 +534,15 @@ public:
 
 class CInterestingEvents {
 public:
+    // Padded to the canonical size (Peds/InterestingEvents.h
+    // VALIDATE_SIZE 0x178, TERAMATI): Heli.cpp overlays the
+    // m_bIsActive byte at +0x14C. Extern-only here, defined
+    // in InterestingEvents.cpp.
+    char m_pad0[0x178];
     enum EType : int32;
     void Add(EType type, CEntity* entity);
 };
+VALIDATE_SIZE(CInterestingEvents, 0x178);
 extern CInterestingEvents g_InterestingEvents; // 0xC8C180
 
 enum eCrimeType : int32;
