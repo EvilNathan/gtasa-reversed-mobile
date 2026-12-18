@@ -50,11 +50,17 @@ void StubMutexRelease(void* m) {
 
 // ---- weak recording fakes for reversed externals -----------
 static std::vector<uint32> g_ctorFlags, g_deletedFlags;
+static std::vector<void*> g_deletedShaders;
 static std::vector<std::pair<uint32, bool>> g_selects;
 __attribute__((weak)) EmuShader::EmuShader(uint32 flags)
-    : shader(nullptr), ownsShader(false), programFlags(flags),
-      pCodeHash(0), vCodeHash(0), nextShader(nullptr) {
+    : shader(reinterpret_cast<RQShader*>(
+          static_cast<uintptr_t>(flags))),
+      ownsShader(false), programFlags(flags), pCodeHash(0),
+      vCodeHash(0), nextShader(nullptr) {
     g_ctorFlags.push_back(flags);
+}
+__attribute__((weak)) void RQDeleteShader(RQShader* shader) {
+    g_deletedShaders.push_back(shader);
 }
 __attribute__((weak)) EmuShader::~EmuShader() {
     g_deletedFlags.push_back(programFlags);
@@ -126,6 +132,7 @@ static void Reset() {
     emu_InternalBlendEnabled = false;
     g_ctorFlags.clear();
     g_deletedFlags.clear();
+    g_deletedShaders.clear();
     g_selects.clear();
     g_gl.clear();
     g_initCache = g_buildCalls = 0;
@@ -309,14 +316,22 @@ int main() {
     EmuShader* head = EmuShader::ShaderCloset[1];
     curAssignedShader = head;
     g_deletedFlags.clear();
+    g_deletedShaders.clear();
     emu_ShutdownShaders();
     CHECK(EmuShader::ShaderCloset[1] == nullptr);
     CHECK(EmuShader::ShaderCloset[2] == nullptr);
-    CHECK(g_deletedFlags.size() == 3);
+    // Original inlines the destructor: RQDeleteShader
+    // for each node, then operator delete. The
+    // out-of-line EmuShader destructor is not called.
+    CHECK(g_deletedFlags.empty());
+    CHECK(g_deletedShaders.size() == 3);
     // Bucket 1 head-first (0x101 then 0x301), then bucket 2.
-    CHECK(g_deletedFlags[0] == 0x101 &&
-          g_deletedFlags[1] == 0x301 &&
-          g_deletedFlags[2] == 0x102);
+    CHECK(g_deletedShaders[0] ==
+              reinterpret_cast<void*>(static_cast<uintptr_t>(0x101)) &&
+          g_deletedShaders[1] ==
+              reinterpret_cast<void*>(static_cast<uintptr_t>(0x301)) &&
+          g_deletedShaders[2] ==
+              reinterpret_cast<void*>(static_cast<uintptr_t>(0x102)));
     CHECK(curAssignedShader == head); // dangling: quirk
     CHECK(ShaderClosetInitialized);
 
@@ -324,6 +339,7 @@ int main() {
     Reset();
     emu_ShutdownShaders();
     CHECK(g_deletedFlags.empty());
+    CHECK(g_deletedShaders.empty());
 
     if (failures == 0)
         std::printf("test_impl_shader: all OK\n");

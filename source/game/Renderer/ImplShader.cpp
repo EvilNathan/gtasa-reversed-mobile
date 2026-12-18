@@ -22,6 +22,8 @@ extern bool emu_InternalBlendEnabled
 extern RenderQueue* renderQueue asm("renderQueue"); // 0x89A238
 void OS_MutexObtain(void*) asm("_Z14OS_MutexObtainPv");
 void OS_MutexRelease(void*) asm("_Z15OS_MutexReleasePv");
+void RQDeleteShader(RQShader*)
+    asm("_Z14RQDeleteShaderP8RQShader");
 } // namespace ext
 
 namespace {
@@ -198,7 +200,12 @@ void emu_ShutdownShaders() {
         EmuShader* curShader = EmuShader::ShaderCloset[i];
         while (curShader) {
             EmuShader* nextShader = curShader->nextShader;
-            delete curShader;
+            // Match the inlined original destructor
+            // exactly: delete the RQShader, then free
+            // the EmuShader storage. Do not call the
+            // out-of-line EmuShader destructor here.
+            ext::RQDeleteShader(curShader->shader);
+            operator delete(curShader);
             curShader = nextShader;
         }
         EmuShader::ShaderCloset[i] = nullptr;

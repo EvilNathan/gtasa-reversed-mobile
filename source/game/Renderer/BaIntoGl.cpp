@@ -258,8 +258,10 @@ RwBool _rwOpenGLCameraBeginUpdate(void* /*out*/, void* in,
 // 0x23F008. Arguments ignored.
 RwBool _rwOpenGLCameraEndUpdate(void* /*out*/, void* /*in*/,
                                 int32 /*numIn*/) {
-    RQRenderTarget::Select(oldTarget, false);
+    // Original order (disasm ab39a4ce): curCamera is
+    // cleared before Select(oldTarget, false).
     dgGGlobals.curCamera = nullptr;
+    RQRenderTarget::Select(oldTarget, false);
     return 1;
 }
 

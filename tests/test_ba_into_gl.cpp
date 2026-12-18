@@ -165,9 +165,11 @@ __attribute__((weak)) void RQRenderTarget::Delete(RQRenderTarget* t) {
         g_fakeTarget = nullptr;
     }
 }
+static bool g_selectSawNullCamera = false;
 __attribute__((weak)) void RQRenderTarget::Select(RQRenderTarget* t,
                                                   bool) {
     Log(t ? "RTSelect" : "RTSelectNull");
+    g_selectSawNullCamera = dgGGlobals.curCamera == nullptr;
     selected = t;
 }
 __attribute__((weak)) void RQRenderTarget::Viewport(int32, int32,
@@ -474,7 +476,9 @@ int main() {
         CHECK(*(uint32*)(queueBuffer + 12) == 0);
         renderQueue = nullptr;
 
+        g_selectSawNullCamera = false;
         CHECK(_rwOpenGLCameraEndUpdate(nullptr, camStorage, 0) == 1);
+        CHECK(g_selectSawNullCamera);
         CHECK(dgGGlobals.curCamera == nullptr);
         CHECK(_rwOpenGLRasterDestroy(nullptr, fb.r, 0) == 1);
     }
