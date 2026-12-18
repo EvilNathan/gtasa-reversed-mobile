@@ -393,8 +393,21 @@ extern "C" __attribute__((weak)) void stub_fn_200() asm("_ZN7CWeaponD1Ev");
 void stub_fn_200() {}
 extern "C" __attribute__((weak)) void stub_fn_201() asm("_ZN8CAESoundD1Ev");
 void stub_fn_201() {}
-extern "C" __attribute__((weak)) void stub_fn_202() asm("_ZN8CCarCtrl14UpdateCarCountEP8CVehicleh");
-void stub_fn_202() {}
+// Counting stub: records (VehicleCreatedBy at call time,
+// AddOrSub) so SetVehicleCreatedBy sequencing is observable.
+static int g_updateCarCountCalls = 0;
+static int g_updateCarCountCreatedBy[4] = {};
+static int g_updateCarCountAddOrSub[4] = {};
+extern "C" __attribute__((weak)) void stub_fn_202(void*, unsigned char)
+    asm("_ZN8CCarCtrl14UpdateCarCountEP8CVehicleh");
+void stub_fn_202(void* veh, unsigned char addOrSub) {
+    if (g_updateCarCountCalls < 4) {
+        g_updateCarCountCreatedBy[g_updateCarCountCalls] =
+            static_cast<const unsigned char*>(veh)[0x610];
+        g_updateCarCountAddOrSub[g_updateCarCountCalls] = addOrSub;
+    }
+    ++g_updateCarCountCalls;
+}
 alignas(16) __attribute__((weak)) char stub_data_203[0x10000] asm("_ZN8CCarCtrl18NumLawEnforcerCarsE");
 alignas(16) __attribute__((weak)) char stub_data_204[0x10000] asm("_ZN8CCarCtrl19NumAmbulancesOnDutyE");
 alignas(16) __attribute__((weak)) char stub_data_205[0x10000] asm("_ZN8CCarCtrl19NumFireTrucksOnDutyE");
@@ -568,6 +581,25 @@ int main() {
     v->CarAlarmState = 0;
     v->ProcessCarAlarm();
     CHECK(v->CarAlarmState == 0);
+    // SetVehicleCreatedBy (0x6B5DD4, TERAMATI disasm tbz w2,#0):
+    // bool true stores directly, no UpdateCarCount; bool false
+    // + different value subtracts old then adds new; bool false
+    // + same value is a no-op.
+    v->VehicleCreatedBy = 1;
+    g_updateCarCountCalls = 0;
+    v->SetVehicleCreatedBy(2, true);
+    CHECK(v->VehicleCreatedBy == 2);
+    CHECK(g_updateCarCountCalls == 0);
+    v->SetVehicleCreatedBy(2, false);
+    CHECK(v->VehicleCreatedBy == 2);
+    CHECK(g_updateCarCountCalls == 0);
+    v->SetVehicleCreatedBy(1, false);
+    CHECK(v->VehicleCreatedBy == 1);
+    CHECK(g_updateCarCountCalls == 2);
+    CHECK(g_updateCarCountCreatedBy[0] == 2 &&
+          g_updateCarCountAddOrSub[0] == 1);
+    CHECK(g_updateCarCountCreatedBy[1] == 1 &&
+          g_updateCarCountAddOrSub[1] == 0);
     v->~CVehicle();
     if (failures == 0)
         std::printf("test_vehicle: all checks passed\n");

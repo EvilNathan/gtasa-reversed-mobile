@@ -3077,8 +3077,16 @@ bool CVehicle::GetVehicleLightsStatus() {
            CCullZones::CamNoRain();
 }
 
-// 0x6B5DD4
-void CVehicle::SetVehicleCreatedBy(int32 createdBy, bool) {
+// 0x6B5DD4. TERAMATI disasm: tbz w2,#0 — bool true stores
+// VehicleCreatedBy (0x610) directly and returns, no
+// UpdateCarCount; bool false + different value subtracts the
+// old count (UpdateCarCount(this, 1)), stores, then adds the
+// new count (UpdateCarCount(this, 0)).
+void CVehicle::SetVehicleCreatedBy(int32 createdBy, bool a) {
+    if (a) {
+        VehicleCreatedBy = static_cast<uint8>(createdBy);
+        return;
+    }
     if (VehicleCreatedBy != createdBy) {
         CCarCtrl::UpdateCarCount(this, true);
         VehicleCreatedBy = static_cast<uint8>(createdBy);

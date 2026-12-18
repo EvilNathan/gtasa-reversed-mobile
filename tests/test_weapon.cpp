@@ -372,17 +372,25 @@ int main() {
     CHECK(CWeapon::m_nTakePhotoFrames == 0);
     CHECK(!CWeapon::ms_bTakePhoto);
 
-    // StopWeaponEffect: teargas fx is never killed (quirk).
-    CWeapon teargas(WEAPONTYPE_TEARGAS, 10);
-    teargas.m_pWeaponFxSys =
+    // StopWeaponEffect (0x707C18, TERAMATI disasm cmp w8,#0x12):
+    // type 18's fx is never killed here. 18 is WEAPONTYPE_MOLOTOV
+    // (teargas is 17), so molotov keeps its fx and teargas is
+    // killed like any other type.
+    CWeapon molotov(WEAPONTYPE_MOLOTOV, 10);
+    molotov.m_pWeaponFxSys =
         reinterpret_cast<FxSystem_c*>(static_cast<uintptr_t>(0x1234));
     g_fxKills = 0;
-    teargas.StopWeaponEffect();
+    molotov.StopWeaponEffect();
     CHECK(g_fxKills == 0);
-    CHECK(teargas.m_pWeaponFxSys != nullptr);
-    pistol.m_pWeaponFxSys = teargas.m_pWeaponFxSys;
-    pistol.StopWeaponEffect();
+    CHECK(molotov.m_pWeaponFxSys != nullptr);
+    CWeapon teargas(WEAPONTYPE_TEARGAS, 10);
+    teargas.m_pWeaponFxSys = molotov.m_pWeaponFxSys;
+    teargas.StopWeaponEffect();
     CHECK(g_fxKills == 1);
+    CHECK(teargas.m_pWeaponFxSys == nullptr);
+    pistol.m_pWeaponFxSys = molotov.m_pWeaponFxSys;
+    pistol.StopWeaponEffect();
+    CHECK(g_fxKills == 2);
     CHECK(pistol.m_pWeaponFxSys == nullptr);
 
     // Update: FIRING -> READY / OUT_OF_AMMO after timer.
