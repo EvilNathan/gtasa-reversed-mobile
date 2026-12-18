@@ -599,6 +599,14 @@ void dumpState() {
         " opdel=" + num(g_opDelCount) + " " + snap());
 }
 void invokeClaim() {
+    // Perbaikan wave169: flag disimpan/dipulihkan
+    // (seperti wave168) -- sebelumnya invokeClaim
+    // mengosongkan g_inClaim tanpa simpan/pulih,
+    // sehingga sink luar sesudah reentransi mode
+    // 13/26/27 tidak terekam dan model-check
+    // counts(2,2)/counts(2,2,4,2) gagal di
+    // perangkat walau log kedua sisi sama.
+    bool saved = g_inClaim;
     g_inClaim = true;
     if (g_curClaim == kEmu) {
         using Fn = void (*)(float, float, float);
@@ -611,7 +619,7 @@ void invokeClaim() {
         reinterpret_cast<Fn>(g_claimFn[kRq][g_side])(
             *g_cursorSlot);
     }
-    g_inClaim = false;
+    g_inClaim = saved;
 }
 void invokeRq(int pay, int slotOff) {
     char* cursor = reinterpret_cast<char*>(g_pay[g_side][pay]) +
