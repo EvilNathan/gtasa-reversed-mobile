@@ -149,11 +149,61 @@ void fillGenericVtable() {
 }
 // Triage r16 _v variant: bounded tuples + enriched seeding.
 bool g_variant = false;
+// Triage r19 save/platform: mode 0 base, 1 _v, 2 _w.
+// _w adds only source-observed seeding (pool slot 0
+// occupied, sentinel tables, heap work-buffer, fence /
+// mission flags zero, player-data wanted/clothes,
+// colModel, mission-audio empty slots) plus identical
+// stack/heap poison so untouched padding bytes in
+// Save structures compare deterministically instead of
+// masking them. Base/_v cases are unchanged.
+int g_mode = 0;
+void poisonStackHeap() {
+    volatile unsigned char buf[0x4000];
+    std::memset(const_cast<unsigned char*>(buf), 0xA5, sizeof buf);
+    for (size_t n : {4u, 0x28u, 0x34u, 0x88u, 0x15Cu, 0x1A4u,
+                     0x400u}) {
+        void* q = std::malloc(n);
+        if (q) { std::memset(q, 0xA5, n); std::free(q); }
+    }
+}
+// One real path region (36: x=4,y=4 for coors 10,20) with
+// 8 nodes; layout CPathFind/CPathNode from PathFind.h.
+void seedPathFind(unsigned char* pf, unsigned char* aux) {
+    unsigned char* nodes = aux + 0x3000;
+    unsigned char* adj = aux + 0x3200;
+    unsigned char* adjFlags = aux + 0x3240;
+    unsigned char* adjDist = aux + 0x3280;
+    for (int i = 0; i < 8; ++i) {
+        unsigned char* nd = nodes + i * 0x28;
+        put<int16_t>(nd, 0x10, static_cast<int16_t>(80 + i * 8));
+        put<int16_t>(nd, 0x12, 160);
+        put<int16_t>(nd, 0x14, 24);
+        put<int16_t>(nd, 0x18, static_cast<int16_t>(i));
+        put<uint32_t>(nd, 0x1A, 36u | (uint32_t(i) << 16));
+        nd[0x1E] = 8;    // Width
+        nd[0x20] = 1;    // NumberAdjNodes
+        nd[0x22] = 15;   // Density
+        put<uint32_t>(adj, i * 4,
+                      36u | (uint32_t((i + 1) % 8) << 16));
+        adjFlags[i] = 0;
+        put<uint16_t>(adjDist, i * 2, 100);
+    }
+    put<void*>(pf, 0x1008 + 36 * 8, nodes);
+    put<void*>(pf, 0x1488 + 36 * 8, adj);
+    put<void*>(pf, 0x16C8 + 36 * 8, adjDist);
+    put<void*>(pf, 0x1908 + 36 * 8, adjFlags);
+    put<int32_t>(pf, 0x1FC8 + 36 * 4, 8);
+    put<int32_t>(pf, 0x20E8 + 36 * 4, 4);
+    put<int32_t>(pf, 0x2208 + 36 * 4, 4);
+    put<int32_t>(pf, 0x2448 + 36 * 4, 8);
+}
 
 struct Side {
     alignas(1024) unsigned char selfBuf[0x10000];
     alignas(1024) unsigned char auxBuf[0x10000];
-    unsigned char globSnap[0x20000];
+    unsigned char globSnap[0x40000];
+    unsigned char* workBuf = nullptr; // _w heap work-buffer
 };
 
 // Reset-and-snapshot globals. seed: 0 zero, 1 RsGlobal
@@ -257,6 +307,36 @@ const GlobDef kGlobs[] = {
     {"_Z12ScriptParams", 0x200, 118, true},
     {"_ZN11CReferences10pEmptyListE", 8, 119, true},
     {"_ZN10CModelInfo16ms_modelInfoPtrsE", 8, 120, true},
+    // _w only (seed >= 200): fence/mission flags and the
+    // manager statics Save/Load dereference. Seeded and
+    // snapshot-compared only in mode 2.
+    {"UseDataFence", 1, 200, true},
+    {"currentSaveFenceCount", 4, 200, true},
+    {"DataFence", 2, 200, true},
+    {"IsMissionSave", 1, 200, true},
+    {"IsMissionLoad", 1, 200, true},
+    {"DoingCheckpointLoad", 1, 200, true},
+    {"SaveGameStateType", 4, 200, true},
+    {"_ZN11CTheScripts7DbgFlagE", 1, 200, true},
+    {"_ZN19CDecisionMakerTypes11m_bIsActiveE", 20, 200, true},
+    {"_ZN19CDecisionMakerTypes20ScriptReferenceIndexE", 40, 200, true},
+    {"_ZN19CDecisionMakerTypes7m_typesE", 20, 200, true},
+    {"_ZN19CDecisionMakerTypes19m_pPedDecisionTypesE", 8, 201, true},
+    {"_ZN8CPedType13ms_apPedTypesE", 8, 202, true},
+    {"_ZN17CStuntJumpManager17mp_poolStuntJumpsE", 8, 203, true},
+    {"_ZN17CStuntJumpManager9mp_ActiveE", 8, 200, true},
+    {"_ZN17CStuntJumpManager9m_bActiveE", 1, 200, true},
+    {"_ZN17CStuntJumpManager12m_bHitRewardE", 1, 200, true},
+    {"_ZN17CStuntJumpManager8m_iTimerE", 4, 200, true},
+    {"_ZN17CStuntJumpManager11m_jumpStateE", 4, 200, true},
+    {"_ZN17CStuntJumpManager11m_iNumJumpsE", 4, 200, true},
+    {"_ZN17CStuntJumpManager15m_iNumCompletedE", 4, 200, true},
+    {"_ZN17CEntryExitManager17ms_entryExitStackE", 32, 200, true},
+    {"_ZN17CEntryExitManager21ms_entryExitStackPosnE", 4, 200, true},
+    {"_ZN14CTaskSequences12ms_bIsOpenedE", 64, 200, true},
+    {"_ZN14CTaskSequences15ms_taskSequenceE", 64 * 0x70, 200, true},
+    {"_ZN14CTaskSequences18ms_iActiveSequenceE", 4, 204, true},
+    {"_ZN22CPedScriptedTaskRecord15ms_scriptedTasksE", 5120, 200, true},
 };
 
 struct Guards {
@@ -265,8 +345,9 @@ struct Guards {
                       unsigned char* pr = nullptr; int off = 0; };
     GlobSlot globs[sizeof kGlobs / sizeof kGlobs[0]];
     int globBytes = 0;
-    unsigned char globSavedO[0x20000];
-    unsigned char globSavedR[0x20000];
+    unsigned char globSavedO[0x40000];
+    unsigned char globSavedR[0x40000];
+    alignas(16) unsigned char decisionBuf[2][0xF200];
     void installGlobals(dt::Ctx& c) {
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             GlobSlot& g = globs[i];
@@ -332,10 +413,75 @@ struct Guards {
             put<int32_t>(mi, 0x54, 5);
             put<uint16_t>(mi, 0x6C, 1);
             put<int16_t>(mi, 0x72, 3);
+            if (g_mode >= 2) {
+                // Handle 0 must resolve: ped/vehicle/object
+                // pool slot 0 occupied, generation 0 (pool
+                // order 100..117: ped=3, vehicle=4, object=6).
+                // Object storage is the aux entity itself so
+                // ObjectHandle(aux) == 0, not a negative index.
+                for (int poolIdx : {3, 4, 6})
+                    s.auxBuf[0x8800 + poolIdx * 0x10] = 0;
+                put<void*>(s.auxBuf + 0x8000 + 6 * 0x20, 0,
+                           s.auxBuf + 0xA00);
+                // Pool entity image at +0x9000 (ped/vehicle
+                // storage): matrix/model/type/ped-type/health.
+                unsigned char* pe = s.auxBuf + 0x9000;
+                put<void*>(pe, 0, static_cast<void*>(g_genericVtable));
+                put<float>(pe, 0x08, 10.0f);
+                put<float>(pe, 0x0C, 20.0f);
+                put<float>(pe, 0x10, 30.0f);
+                put<void*>(pe, 0x18, s.auxBuf + 0xB00);
+                put<int16_t>(pe, 0x32, 400);
+                pe[0x5A] = 2;
+                pe[0x5EF] = 0xFF; // no special col model
+                put<void*>(pe, 0x538, s.auxBuf + 0xC00);
+                put<void*>(pe, 0x540, s.auxBuf + 0xD00);
+                put<float>(pe, 0x6AC, 100.0f);
+                put<int32_t>(pe, 0x720, 2); // ped type: not player
+                // Aux entity: not a player ped; player-data
+                // wanted/clothes buffers.
+                unsigned char* e = s.auxBuf + 0xA00;
+                e[0x5EF] = 0xFF;
+                put<int32_t>(e, 0x720, 2);
+                put<void*>(s.auxBuf + 0xD00, 0, s.auxBuf + 0xF00);
+                put<void*>(s.auxBuf + 0xD00, 8, s.auxBuf + 0xF80);
+                // Fake model info colModel + one sphere.
+                unsigned char* cm = s.auxBuf + 0x8E00;
+                put<float>(cm, 0x24, 1.0f);
+                put<void*>(cm, 0x30, s.auxBuf + 0x8E40);
+                put<int16_t>(s.auxBuf + 0x8E40, 0, 1);
+                put<void*>(s.auxBuf + 0x8E40, 8, s.auxBuf + 0x8E60);
+                put<float>(s.auxBuf + 0x8E60, 0, 10.0f);
+                put<float>(s.auxBuf + 0x8E60, 4, 20.0f);
+                put<float>(s.auxBuf + 0x8E60, 8, 30.0f);
+                put<float>(s.auxBuf + 0x8E60, 0xC, 1.0f);
+                put<void*>(mi, 0x30, cm);
+            }
         }
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             unsigned char* p = origSide ? globs[i].po : globs[i].pr;
             if (!p) continue;
+            if (kGlobs[i].seed >= 200) {
+                if (g_mode < 2) continue;
+                std::memset(p, 0, kGlobs[i].size);
+                if (kGlobs[i].seed == 201) {
+                    unsigned char* db = decisionBuf[origSide ? 0 : 1];
+                    std::memset(db, 0, 0xF200);
+                    put<void*>(p, 0, db);
+                } else if (kGlobs[i].seed == 202) {
+                    put<void*>(p, 0, s.auxBuf + 0x2000);
+                } else if (kGlobs[i].seed == 203) {
+                    unsigned char* pool = s.auxBuf + 0x2400;
+                    std::memset(s.auxBuf + 0x2900, 0x80, 256);
+                    put<void*>(pool, 0, s.auxBuf + 0x2800);
+                    put<void*>(pool, 8, s.auxBuf + 0x2900);
+                    put<int32_t>(pool, 0x10, 256);
+                    put<void*>(p, 0, pool);
+                } else if (kGlobs[i].seed == 204) {
+                    put<int32_t>(p, 0, -1);
+                }
+                continue;
+            }
             if (kGlobs[i].seed >= 100) {
                 if (!g_variant) continue;
                 if (kGlobs[i].seed <= 117) {
@@ -364,13 +510,65 @@ struct Guards {
             case 3: put<int32_t>(p, 0, 1000); break;
             case 4: std::memcpy(p, "BLOCK", 6); break;
             case 5:
-                put<void*>(p, 0, s.auxBuf + 0x4000);
-                put<uint64_t>(p, 8, 0x8000);
+                // _w: real heap work-buffer (0x20000) so
+                // DecisionMaker/Pools/TheScripts Save do not
+                // overflow the aux scratch and CloseFile's
+                // delete[] frees a heap pointer, not fixture.
+                put<void*>(p, 0, g_mode >= 2 ? (void*)s.workBuf
+                                             : (void*)(s.auxBuf + 0x4000));
+                put<uint64_t>(p, 8, g_mode >= 2 ? 0x20000 : 0x8000);
                 break;
-            case 6: put<void*>(p, 0, s.auxBuf + 0x4000); break;
-            case 7: put<int32_t>(p, 0, 65000); break;
+            case 6:
+                put<void*>(p, 0, g_mode >= 2 ? (void*)s.workBuf
+                                             : (void*)(s.auxBuf + 0x4000));
+                break;
+            case 7:
+                put<int32_t>(p, 0, g_mode >= 2 ? 0x20000 : 65000);
+                break;
             default: break;
             }
+        }
+        if (g_mode >= 2) {
+            // Sentinel tables (source-observed empty markers):
+            // connect-LOD handleA=-1, anim-group model=-1,
+            // waiting-brain index=-1, brain index=-1,
+            // streamed-script memory -> empty bytecode,
+            // idle list -> ScriptsArray[0], ThePaths region.
+            unsigned char* scriptsArray = nullptr;
+            unsigned char* idle = nullptr;
+            for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0];
+                 ++i) {
+                unsigned char* p = origSide ? globs[i].po : globs[i].pr;
+                if (!p) continue;
+                const char* sym = kGlobs[i].sym;
+                if (std::strcmp(sym, "_ZN11CTheScripts24ScriptConnectLodsObjectsE") == 0) {
+                    for (int j = 0; j < 10; ++j)
+                        put<int32_t>(p, j * 8, -1);
+                } else if (std::strcmp(sym, "_ZN11CTheScripts24ScriptAttachedAnimGroupsE") == 0) {
+                    for (int j = 0; j < 8; ++j)
+                        put<int32_t>(p, j * 20, -1);
+                } else if (std::strcmp(sym, "_ZN11CTheScripts29EntitiesWaitingForScriptBrainE") == 0) {
+                    for (int j = 0; j < 150; ++j)
+                        put<int16_t>(p, j * 16 + 8, -1);
+                } else if (std::strcmp(sym, "_ZN11CTheScripts16ScriptsForBrainsE") == 0) {
+                    for (int j = 0; j < 70; ++j)
+                        put<int16_t>(p, j * 0x14, -1);
+                } else if (std::strcmp(sym, "_ZN11CTheScripts15StreamedScriptsE") == 0) {
+                    for (int j = 0; j < 82; ++j) {
+                        put<void*>(p, j * 0x28, s.auxBuf + 0x600);
+                        put<int16_t>(p, j * 0x28 + 0xA,
+                                   static_cast<int16_t>(j));
+                    }
+                } else if (std::strcmp(sym, "_ZN11CTheScripts12ScriptsArrayE") == 0) {
+                    scriptsArray = p;
+                } else if (std::strcmp(sym, "_ZN11CTheScripts12pIdleScriptsE") == 0) {
+                    idle = p;
+                } else if (std::strcmp(sym, "_Z8ThePaths") == 0) {
+                    seedPathFind(p, s.auxBuf);
+                }
+            }
+            if (idle && scriptsArray)
+                put<void*>(idle, 0, scriptsArray);
         }
     }
     void snapshotGlobals(bool origSide) {
@@ -379,6 +577,7 @@ struct Guards {
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             if (!kGlobs[i].snap) continue;
             if (kGlobs[i].seed >= 100 && !g_variant) continue;
+            if (kGlobs[i].seed >= 200 && g_mode < 2) continue;
             unsigned char* p = origSide ? globs[i].po : globs[i].pr;
             if (p && kGlobs[i].seed != 120)
                 std::memcpy(s.globSnap + globs[i].off, p, kGlobs[i].size);
@@ -433,6 +632,13 @@ struct Guards {
             put<int16_t>(s.auxBuf, 0x32, 400);
             s.auxBuf[0x5A] = 2;
         }
+        if (g_mode >= 2) {
+            // Fresh heap buffer per side/iter; intentionally
+            // leaked (CloseFile delete[]s it; forked child).
+            s.workBuf = static_cast<unsigned char*>(
+                std::malloc(0x20000));
+            std::memset(s.workBuf, 0, 0x20000);
+        }
         seedGlobals(origSide);
         if (g_variant) {
             // Fake player ped in both Players slots (null ped
@@ -478,6 +684,11 @@ long ptrClass(Guards& g, bool origSide, const void* p) {
     const uint64_t aux = reinterpret_cast<uint64_t>(s.auxBuf);
     if (v >= aux && v < aux + sizeof s.auxBuf)
         return 0x200000 + static_cast<long>(v - aux);
+    if (s.workBuf) {
+        const uint64_t wb = reinterpret_cast<uint64_t>(s.workBuf);
+        if (v >= wb && v < wb + 0x20000)
+            return 0x500000 + static_cast<long>(v - wb);
+    }
     for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
         unsigned char* gp = origSide ? g.globs[i].po : g.globs[i].pr;
         if (!gp) continue;
@@ -492,7 +703,7 @@ long ptrClass(Guards& g, bool origSide, const void* p) {
 
 void expectNorm(dt::Ctx& c, Guards& g, const unsigned char* a,
                 const unsigned char* b, size_t n, const char* what) {
-    static unsigned char x[0x20000], y[0x20000];
+    static unsigned char x[0x40000], y[0x40000];
     if (n > sizeof x) { c.check(false, "expectNorm too big"); return; }
     std::memcpy(x, a, n);
     std::memcpy(y, b, n);
@@ -541,8 +752,10 @@ using FnV = Vec3 (*)(void*, void*, void*, void*, void*, void*,
                      float, float, float, float, float, float);
 
 void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
-              bool variant = false) {
-    g_variant = variant;
+              int mode = 0) {
+    g_mode = mode;
+    g_variant = mode >= 1;
+    const bool variant = g_variant;
     fillGenericVtable();
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
@@ -566,6 +779,71 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 put<float>(s.selfBuf, 0x08, 10.0f);
                 put<float>(s.selfBuf, 0x0C, 20.0f);
                 put<float>(s.selfBuf, 0x10, 30.0f);
+            }
+            if (g_mode >= 2) {
+                auto has = [&](const char* sub) {
+                    return std::strstr(e.sym, sub) != nullptr;
+                };
+                if (has("CPedIntelligence") || has("CEventHandler") ||
+                    has("CStreamedScripts") ||
+                    has("CScriptsForBrains") ||
+                    has("CAEScriptAudioEntity") ||
+                    has("CFireManager") || has("COnscreenTimer") ||
+                    has("CPathFind") ||
+                    has("CDecisionMakerTypes") ||
+                    has("CPlayerPedDataSaveStructure") ||
+                    has("CPedSaveStructure") ||
+                    has("CVehicleSaveStructure")) {
+                    // Non-entity self: entity-head vtable/floats
+                    // pollute field 0 (task slots, streamed
+                    // memory pointer, brain array, ...).
+                    std::memset(s.selfBuf, 0, 0x1000);
+                    if (has("CAEScriptAudioEntity")) {
+                        for (int j = 0; j < 4; ++j) {
+                            put<int32_t>(s.selfBuf,
+                                         0xA8 + j * 0x30 + 0x24, -1);
+                            put<int32_t>(s.selfBuf,
+                                         0xA8 + j * 0x30 + 0x28, -1);
+                        }
+                    } else if (has("CFireManager")) {
+                        // All fires script+first-generation:
+                        // GetNextFreeFire(steal) returns null.
+                        for (int j = 0; j < 60; ++j)
+                            s.selfBuf[j * 0x38] = 0x13;
+                    } else if (has("CEventHandler")) {
+                        put<void*>(s.selfBuf, 0, s.auxBuf + 0xA00);
+                    } else if (has("CScriptsForBrains")) {
+                        for (int j = 0; j < 70; ++j)
+                            put<int16_t>(s.selfBuf, j * 0x14, -1);
+                    } else if (has("FindNodeCoorsForScript")) {
+                        seedPathFind(s.selfBuf, s.auxBuf);
+                    }
+                } else {
+                    put<void*>(s.selfBuf, 0x538, s.auxBuf + 0xC00);
+                    put<void*>(s.selfBuf, 0x540, s.auxBuf + 0xD00);
+                    s.selfBuf[0x5EF] = 0xFF;
+                }
+                if (has("CPlayerPedDataSaveStructure")) {
+                    // Arg is CPlayerPedData*: wanted/clothes.
+                    put<void*>(s.auxBuf + 0xA00, 0, s.auxBuf + 0xF00);
+                    put<void*>(s.auxBuf + 0xA00, 8, s.auxBuf + 0xF80);
+                }
+                if (has("CEntryExitManager4Load")) {
+                    // Input stream: stackPosn=0, next=0xFFFF.
+                    put<uint16_t>(s.workBuf, 4, 0xFFFF);
+                }
+                if (has("CPools4Save") ||
+                    has("CPools14SaveObjectPool")) {
+                    // Empty-pool domain: slot 0 free again so
+                    // Save does not serialise the fake entity.
+                    for (int poolIdx : {3, 4, 6})
+                        s.auxBuf[0x8800 + poolIdx * 0x10] = 0x80;
+                }
+                if (has("SetCoordsOfScriptCar")) {
+                    // Vehicle arg must be pool slot 0.
+                    put<void*>(s.auxBuf + 0x8000 + 4 * 0x20, 0,
+                               s.auxBuf + 0xA00);
+                }
             }
             if (e.preset == 1) {
                 // CRunningScript: Base +0x18, PC +0x20 ->
@@ -607,7 +885,21 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
             // Same libc rand sequence per side (entity ctors
             // store rand() into RandomSeed; sequence drift
             // false-fails snapshot compares, cf. anim r19).
+            if (g_mode >= 2) {
+                if (std::strstr(e.sym, "ScriptConnectLodsFunction")) {
+                    xa[0] = reinterpret_cast<void*>(
+                        static_cast<uintptr_t>(-1));
+                    xa[1] = xa[0];
+                } else if (std::strstr(e.sym,
+                                       "FindNodeCoorsForScript")) {
+                    xa[1] = reinterpret_cast<void*>(
+                        static_cast<uintptr_t>(36));
+                    xa[2] = reinterpret_cast<void*>(
+                        static_cast<uintptr_t>(36 | (1 << 16)));
+                }
+            }
             std::srand(1234 + iter);
+            if (g_mode >= 2) poisonStackHeap();
             const int retKind = (e.flags >> 2) & 3;
             if (e.flags & 16) {
                 reinterpret_cast<FnI>(fn)(
@@ -680,6 +972,12 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
             expectNorm(c, g, g.o.selfBuf, g.r.selfBuf,
                        static_cast<size_t>(e.win), e.sym);
         expectNorm(c, g, g.o.auxBuf, g.r.auxBuf, 0xC000, e.sym);
+        if (g_mode >= 2) {
+            expectNorm(c, g, g.o.workBuf, g.r.workBuf, 0x20000,
+                       e.sym);
+            expectNorm(c, g, g.decisionBuf[0], g.decisionBuf[1],
+                       0xF200, e.sym);
+        }
         expectNorm(c, g, g.o.globSnap, g.r.globSnap,
                    static_cast<size_t>(g.globBytes), e.sym);
     }
@@ -709,7 +1007,7 @@ const Entry kEntries[] = {
     {"_ZN20CAEScriptAudioEntity28IsMissionAudioSampleFinishedEh", "I", 0, 1024, 0}, // CAEScriptAudioEntity::IsMissionAudioSampleFinished(unsigned char)
     {"_ZN19CGenericGameStorage9CloseFileEv", "", 1, 0, 0}, // CGenericGameStorage::CloseFile()
     {"_ZN15CMissionCleanup8FindFreeEv", "", 0, 1024, 0}, // CMissionCleanup::FindFree()
-    {"_ZN9CPathFind22FindNodeCoorsForScriptE12CNodeAddressS0_PfPb", "IIyy", 9, 0, 0}, // CPathFind::FindNodeCoorsForScript(CNodeAddress, CNodeAddress, float*, bool*)
+    {"_ZN9CPathFind22FindNodeCoorsForScriptE12CNodeAddressS0_PfPb", "IIyy", 8, 1024, 0}, // CPathFind::FindNodeCoorsForScript(CNodeAddress, CNodeAddress, float*, bool*)
     {"_ZN11CRoadBlocks23RegisterScriptRoadBlockE7CVectorS0_b", "VVB", 17, 0, 0}, // CRoadBlocks::RegisterScriptRoadBlock(CVector, CVector, bool)
     {"_ZN14CRunningScript11GetPadStateEtt", "II", 0, 1024, 1}, // CRunningScript::GetPadState(unsigned short, unsigned short)
     {"_ZN14CRunningScript22ScriptTaskPickUpObjectEi", "I", 16, 1024, 1}, // CRunningScript::ScriptTaskPickUpObject(int)
@@ -751,12 +1049,12 @@ const Entry kEntries[] = {
     {"_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh", "IVI", 1, 0, 0}, // CCarCtrl::CreateCarForScript(int, CVector, unsigned char)
     {"_ZN8CCarCtrl37ScriptGenerateOneEmergencyServicesCarEj7CVector", "IV", 1, 0, 0}, // CCarCtrl::ScriptGenerateOneEmergencyServicesCar(unsigned int, CVector)
     {"_ZN8CCarCtrl20SetCoordsOfScriptCarEP8CVehiclefffhh", "aFFFII", 17, 0, 0}, // CCarCtrl::SetCoordsOfScriptCar(CVehicle*, float, float, float, unsigned char, unsigned char)
-    {"_ZN19CDecisionMakerTypes4LoadEv", "", 17, 0, 0}, // CDecisionMakerTypes::Load()
-    {"_ZN19CDecisionMakerTypes4SaveEv", "", 17, 0, 0}, // CDecisionMakerTypes::Save()
+    {"_ZN19CDecisionMakerTypes4LoadEv", "", 16, 1024, 0}, // CDecisionMakerTypes::Load()
+    {"_ZN19CDecisionMakerTypes4SaveEv", "", 16, 1024, 0}, // CDecisionMakerTypes::Save()
     {"_ZN17CEntryExitManager4LoadEv", "", 1, 0, 0}, // CEntryExitManager::Load()
     {"_ZN17CEntryExitManager4SaveEv", "", 1, 0, 0}, // CEntryExitManager::Save()
     {"_ZN13CEventHandler28ComputeScriptCommandResponseEP6CEventP5CTaskS3_", "aaa", 16, 1024, 0}, // CEventHandler::ComputeScriptCommandResponse(CEvent*, CTask*, CTask*)
-    {"_ZN12CFireManager15StartScriptFireERK7CVectorP7CEntityfhai", "aaFIII", 1, 0, 0}, // CFireManager::StartScriptFire(CVector const&, CEntity*, float, unsigned char, signed char, int)
+    {"_ZN12CFireManager15StartScriptFireERK7CVectorP7CEntityfhai", "aaFIII", 0, 1024, 0}, // CFireManager::StartScriptFire(CVector const&, CEntity*, float, unsigned char, signed char, int)
     {"_ZN10CGameLogic4LoadEv", "", 1, 0, 0}, // CGameLogic::Load()
     {"_ZN10CGameLogic4SaveEv", "", 1, 0, 0}, // CGameLogic::Save()
     {"_ZN9CGangWars4LoadEv", "", 1, 0, 0}, // CGangWars::Load()
@@ -782,12 +1080,12 @@ const Entry kEntries[] = {
     {"_ZN7CObject4SaveEv", "", 0, 1024, 0}, // CObject::Save()
     {"_ZN20CObjectSaveStructure9ConstructEP7CObject", "a", 16, 1024, 0}, // CObjectSaveStructure::Construct(CObject*)
     {"_ZN20CObjectSaveStructure7ExtractEP7CObject", "a", 16, 1024, 0}, // CObjectSaveStructure::Extract(CObject*)
-    {"_ZN14COnscreenTimer4LoadEv", "", 17, 0, 0}, // COnscreenTimer::Load()
-    {"_ZN14COnscreenTimer4SaveEv", "", 17, 0, 0}, // COnscreenTimer::Save()
+    {"_ZN14COnscreenTimer4LoadEv", "", 16, 1024, 0}, // COnscreenTimer::Load()
+    {"_ZN14COnscreenTimer4SaveEv", "", 16, 1024, 0}, // COnscreenTimer::Save()
     {"_ZN4CPad14CheckPointSaveEv", "", 16, 1024, 0}, // CPad::CheckPointSave()
     {"_ZN4CPad16FixPadsAfterSaveEv", "", 16, 1024, 0}, // CPad::FixPadsAfterSave()
-    {"_ZN9CPathFind4LoadEv", "", 1, 0, 0}, // CPathFind::Load()
-    {"_ZN9CPathFind4SaveEv", "", 1, 0, 0}, // CPathFind::Save()
+    {"_ZN9CPathFind4LoadEv", "", 0, 1024, 0}, // CPathFind::Load()
+    {"_ZN9CPathFind4SaveEv", "", 0, 1024, 0}, // CPathFind::Save()
     {"_ZN4CPed4LoadEv", "", 0, 1024, 0}, // CPed::Load()
     {"_ZN4CPed4SaveEv", "", 0, 1024, 0}, // CPed::Save()
     {"_ZN10CPedGroups4LoadEv", "", 17, 0, 0}, // CPedGroups::Load()
@@ -994,12 +1292,12 @@ const Entry kEntries[] = {
 };
 
 void runCase(dt::Ctx& c, int first, int count,
-             bool variant = false) {
+             int mode = 0) {
     static Guards g;
     fillGenericVtable();
     g.installGlobals(c);
     for (int i = 0; i < count; ++i)
-        runEntry(c, kEntries[first + i], g, variant);
+        runEntry(c, kEntries[first + i], g, mode);
     g.restoreGlobals();
 }
 
@@ -3139,4 +3437,304 @@ DT_TEST(save_wave15, save_w15_37_6_v,
 DT_TEST(save_wave15, save_w15_37_7_v,
     "_ZN8C_PcSave8SaveSlotEab") {
     runCase(c, 303, 1, true);
+}
+
+// Triage r19 _w (mode 2): source-observed seeding only;
+// see g_mode comment. Domains are bounded (empty pools /
+// sentinel tables / handle 0 / empty mission-audio slots /
+// all-fires-protected) and labelled as such in the report.
+
+DT_TEST(save_wave15, save_w15_2_2_w,
+    "_ZN20CAEScriptAudioEntity28GetMissionAudioLoadingStatusEh") {
+    runCase(c, 18, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_2_5_w,
+    "_ZN19CGenericGameStorage9CloseFileEv") {
+    runCase(c, 21, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_2_7_w,
+    "_ZN9CPathFind22FindNodeCoorsForScriptE12CNodeAddressS0_PfPb") {
+    runCase(c, 23, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_3_2_w,
+    "_ZN14CRunningScript22ScriptTaskPickUpObjectEi") {
+    runCase(c, 26, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_4_2_w,
+    "_ZN11CTheScripts12IsPedStoppedEP4CPed") {
+    runCase(c, 34, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_5_0_w,
+    "_ZN11CTheScripts25ScriptConnectLodsFunctionEii") {
+    runCase(c, 40, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_7_4_w,
+    "_ZN11CAutomobile4LoadEv") {
+    runCase(c, 60, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_7_5_w,
+    "_ZN11CAutomobile4SaveEv") {
+    runCase(c, 61, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_8_0_w,
+    "_ZN8CCarCtrl20SetCoordsOfScriptCarEP8CVehiclefffhh") {
+    runCase(c, 64, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_8_1_w,
+    "_ZN19CDecisionMakerTypes4LoadEv") {
+    runCase(c, 65, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_8_2_w,
+    "_ZN19CDecisionMakerTypes4SaveEv") {
+    runCase(c, 66, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_8_3_w,
+    "_ZN17CEntryExitManager4LoadEv") {
+    runCase(c, 67, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_8_4_w,
+    "_ZN17CEntryExitManager4SaveEv") {
+    runCase(c, 68, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_8_5_w,
+    "_ZN13CEventHandler28ComputeScriptCommandResponseEP6CEventP5CTaskS3_") {
+    runCase(c, 69, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_8_6_w,
+    "_ZN12CFireManager15StartScriptFireERK7CVectorP7CEntityfhai") {
+    runCase(c, 70, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_11_5_w,
+    "_ZN7CObject4SaveEv") {
+    runCase(c, 93, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_12_0_w,
+    "_ZN14COnscreenTimer4LoadEv") {
+    runCase(c, 96, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_12_1_w,
+    "_ZN14COnscreenTimer4SaveEv") {
+    runCase(c, 97, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_12_4_w,
+    "_ZN9CPathFind4LoadEv") {
+    runCase(c, 100, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_12_5_w,
+    "_ZN9CPathFind4SaveEv") {
+    runCase(c, 101, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_12_7_w,
+    "_ZN4CPed4SaveEv") {
+    runCase(c, 103, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_13_3_w,
+    "_ZN16CPedIntelligence4SaveEv") {
+    runCase(c, 107, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_14_0_w,
+    "_ZN8CPedType4LoadEv") {
+    runCase(c, 112, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_14_1_w,
+    "_ZN8CPedType4SaveEv") {
+    runCase(c, 113, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_15_1_w,
+    "_ZN6CPools4SaveEv") {
+    runCase(c, 121, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_15_2_w,
+    "_ZN6CPools14SaveObjectPoolEv") {
+    runCase(c, 122, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_15_7_w,
+    "_ZN12CPostEffects4SaveEv") {
+    runCase(c, 127, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_16_5_w,
+    "_ZN14CRunningScript21CarInAreaCheckCommandEi") {
+    runCase(c, 133, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_16_6_w,
+    "_ZN14CRunningScript28CharInAngledAreaCheckCommandEi") {
+    runCase(c, 134, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_16_7_w,
+    "_ZN14CRunningScript22CharInAreaCheckCommandEi") {
+    runCase(c, 135, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_17_2_w,
+    "_ZN14CRunningScript19GivePedScriptedTaskEiP5CTaski") {
+    runCase(c, 138, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_17_3_w,
+    "_ZN14CRunningScript16LocateCarCommandEi") {
+    runCase(c, 139, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_17_4_w,
+    "_ZN14CRunningScript20LocateCharCarCommandEi") {
+    runCase(c, 140, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_17_5_w,
+    "_ZN14CRunningScript21LocateCharCharCommandEi") {
+    runCase(c, 141, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_17_6_w,
+    "_ZN14CRunningScript17LocateCharCommandEi") {
+    runCase(c, 142, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_17_7_w,
+    "_ZN14CRunningScript23LocateCharObjectCommandEi") {
+    runCase(c, 143, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_18_0_w,
+    "_ZN14CRunningScript19LocateObjectCommandEi") {
+    runCase(c, 144, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_18_1_w,
+    "_ZN14CRunningScript30ObjectInAngledAreaCheckCommandEi") {
+    runCase(c, 145, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_18_2_w,
+    "_ZN14CRunningScript24ObjectInAreaCheckCommandEi") {
+    runCase(c, 146, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_18_4_w,
+    "_ZN14CRunningScript18SetCharCoordinatesEP4CPedfffbb") {
+    runCase(c, 148, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_21_0_w,
+    "_ZN17CScriptsForBrains27StartNewStreamedScriptBrainEhP7CEntityh") {
+    runCase(c, 168, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_22_2_w,
+    "_ZN16CStreamedScripts30RemoveStreamedScriptFromMemoryEi") {
+    runCase(c, 178, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_22_3_w,
+    "_ZN16CStreamedScripts22StartNewStreamedScriptEi") {
+    runCase(c, 179, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_22_7_w,
+    "_ZN17CStuntJumpManager4SaveEv") {
+    runCase(c, 183, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_24_0_w,
+    "_ZN11CTheScripts30AddToListOfConnectedLodObjectsEP7CObjectS1_") {
+    runCase(c, 192, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_24_6_w,
+    "_ZN11CTheScripts26ClearSpaceForMissionEntityERK7CVectorP7CEntity") {
+    runCase(c, 198, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_24_7_w,
+    "_ZN11CTheScripts33DoScriptSetupAfterPoolsHaveLoadedEv") {
+    runCase(c, 199, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_27_1_w,
+    "_ZN11CTheScripts4SaveEv") {
+    runCase(c, 217, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_28_0_w,
+    "_ZN8CVehicle4LoadEv") {
+    runCase(c, 224, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_28_1_w,
+    "_ZN8CVehicle4SaveEv") {
+    runCase(c, 225, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_30_3_w,
+    "_ZN20CAEScriptAudioEntity22PlayLoadedMissionAudioEh") {
+    runCase(c, 243, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_31_7_w,
+    "_ZN11CPlayerInfo4SaveEv") {
+    runCase(c, 255, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_32_2_w,
+    "_ZN10CPlayerPed4LoadEv") {
+    runCase(c, 258, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_32_3_w,
+    "_ZN10CPlayerPed4SaveEv") {
+    runCase(c, 259, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_32_4_w,
+    "_ZN27CPlayerPedDataSaveStructure9ConstructEP14CPlayerPedData") {
+    runCase(c, 260, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_32_5_w,
+    "_ZN27CPlayerPedDataSaveStructure7ExtractEP14CPlayerPedData") {
+    runCase(c, 261, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_32_6_w,
+    "_ZN14CRunningScript21PlayAnimScriptCommandEi") {
+    runCase(c, 262, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_37_2_w,
+    "_ZN11CTheScripts14StartNewScriptEPh") {
+    runCase(c, 298, 1, 2);
+}
+
+DT_TEST(save_wave15, save_w15_37_4_w,
+    "_ZN11CTheScripts15StartTestScriptEv") {
+    runCase(c, 300, 1, 2);
 }

@@ -3118,32 +3118,42 @@ public:
     static void _SaveDataToWorkBuffer(void* data, int32 size);
     static void _LoadDataFromWorkBuffer(void* data, int32 size);
 };
-struct VehicleSaveData {
-    uint8 matrix[0x30]; // CMatrixSerialize (INFERENSI layout)
-    uint8 rest[0x100];
-};
+void ext_VehicleSaveConstruct(void*, CVehicle*)
+    asm("_ZN21CVehicleSaveStructure9ConstructEP8CVehicle"); // 0x576AF8
+void ext_VehicleSaveExtract(void*, CVehicle*)
+    asm("_ZN21CVehicleSaveStructure7ExtractEP8CVehicle"); // 0x576BA8
 
-// 0x5791F0 / 0x5792FC. Save structure is opaque here;
-// size/fields BELUM TERBUKTI beyond matrix + created-by.
+// 0x5791F0 / 0x5792FC. Triage r19 TERAMATI: the saved size
+// word is 0x80 (orig first work-buffer byte), matching
+// sizeof(CVehicleSaveStructure) in VehicleSaveStructure.h,
+// whose Construct/Extract already pass device A/B
+// (save_w15_28_3_v / 28_4_v). The previous opaque 0x130
+// buffer here was a stub: it wrote size 0x130 and never
+// restored the matrix/fields on Load (orig Load zeroes the
+// fixture matrix from the zeroed save data, rev did not).
+// Same shape as CPed::Save/Load: stack structure, malloc'd
+// size word and structure copy on Save; size read and
+// ignored on Load (quirk kept from the stub, consistent
+// with CPed/CObject Load).
 bool CVehicle::Save() {
-    uint32 size = sizeof(VehicleSaveData);
-    void* buf = std::malloc(size);
-    std::memset(buf, 0, size);
-    At<uint32>(buf, 0x30) = m_nModelIndex;
-    At<uint8>(buf, 0x34) = VehicleCreatedBy;
-    CGenericGameStorage::_SaveDataToWorkBuffer(&size, 4);
-    CGenericGameStorage::_SaveDataToWorkBuffer(buf,
-                                               static_cast<int32>(size));
-    std::free(buf);
+    alignas(8) uint8 structure[0x80];
+    ext_VehicleSaveConstruct(structure, this);
+    int32* size = static_cast<int32*>(std::malloc(4));
+    *size = 0x80;
+    CGenericGameStorage::_SaveDataToWorkBuffer(size, 4);
+    std::free(size);
+    uint8* buffer = static_cast<uint8*>(std::malloc(0x80));
+    std::memcpy(buffer, structure, 0x80);
+    CGenericGameStorage::_SaveDataToWorkBuffer(buffer, 0x80);
+    std::free(buffer);
     return true;
 }
 bool CVehicle::Load() {
-    uint32 size = 0;
+    int32 size;
     CGenericGameStorage::_LoadDataFromWorkBuffer(&size, 4);
-    VehicleSaveData data;
-    CGenericGameStorage::_LoadDataFromWorkBuffer(
-        &data, static_cast<int32>(sizeof(data)));
-    SetVehicleCreatedBy(At<uint8>(&data, 0x34), false);
+    alignas(8) uint8 structure[0x80];
+    CGenericGameStorage::_LoadDataFromWorkBuffer(structure, 0x80);
+    ext_VehicleSaveExtract(structure, this);
     return true;
 }
 

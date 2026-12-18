@@ -934,12 +934,20 @@ struct PlayerInfoSave {
 static_assert(sizeof(PlayerInfoSave) == 0x28, "save struct size");
 } // namespace
 
-// 0x580504. Original mallocs both buffers (TERAMATI); stack
-// buffers here, same bytes written.
+// 0x580504. Original mallocs both buffers (TERAMATI).
+// Triage r19: the padding byte at save+0x07 is written from
+// the malloc'd buffer's previous contents in the original
+// (orig=0x31 vs rev stack 0x00, save_w15_31_7), so the
+// buffers are malloc'd here too instead of stack, matching
+// the original allocation shape; field writes unchanged.
 bool CPlayerInfo::Save() {
-    int32 size = 0x28;
-    CGenericGameStorage::_SaveDataToWorkBuffer(&size, 4);
-    PlayerInfoSave save;
+    int32* size = static_cast<int32*>(std::malloc(4));
+    *size = 0x28;
+    CGenericGameStorage::_SaveDataToWorkBuffer(size, 4);
+    std::free(size);
+    PlayerInfoSave* savePtr =
+        static_cast<PlayerInfoSave*>(std::malloc(0x28));
+    PlayerInfoSave& save = *savePtr;
     save.m_Score = Score;
     save.m_CarDensityForCurrentZone = CarDensityForCurrentZone;
     save.m_PlayerState = PlayerState;
@@ -958,7 +966,8 @@ bool CPlayerInfo::Save() {
     save.m_bCanDoDriveBy = bCanDoDriveBy;
     save.m_nBustedAudioStatus = m_nBustedAudioStatus;
     save.m_nLastBustMessageNumber = m_nLastBustMessageNumber;
-    CGenericGameStorage::_SaveDataToWorkBuffer(&save, 0x28);
+    CGenericGameStorage::_SaveDataToWorkBuffer(savePtr, 0x28);
+    std::free(savePtr);
     return true;
 }
 
