@@ -277,22 +277,25 @@ uint32 StubGetAtomicId(RpAtomic* atomic) {
 void StubClearClumpFlag(RpClump*, uint32)
     asm("_ZN18CVisibilityPlugins27ClearClumpForAllAtomicsFlagEP7RpClumpj");
 void StubClearClumpFlag(RpClump*, uint32) {}
+// Corrected callback labels are declaration-only: they bind
+// the real VisibilityPlugins definitions in gtarev, so the
+// recorded callback compares equal to the definition address.
 #define RENDER_STUB(name, mangled)                                     \
     RpAtomic* name(RpAtomic* atomic) asm(mangled);                     \
     RpAtomic* name(RpAtomic* atomic) { return atomic; }
-RENDER_STUB(RenderHi, "_ZN18CVisibilityPlugins25RenderVehicleHiDetailCBEP8RpAtomic")
-RENDER_STUB(RenderHiAlpha, "_ZN18CVisibilityPlugins30RenderVehicleHiDetailAlphaCBEP8RpAtomic")
-RENDER_STUB(RenderVlo, "_ZN18CVisibilityPlugins31RenderVehicleReallyLowDetailCBEP8RpAtomic")
-RENDER_STUB(RenderHiBig, "_ZN18CVisibilityPlugins36RenderVehicleHiDetailCB_BigVehicleEP8RpAtomic")
-RENDER_STUB(RenderHiAlphaBig, "_ZN18CVisibilityPlugins41RenderVehicleHiDetailAlphaCB_BigVehicleEP8RpAtomic")
-RENDER_STUB(RenderVloBig, "_ZN18CVisibilityPlugins42RenderVehicleReallyLowDetailCB_BigVehicleEP8RpAtomic")
-RENDER_STUB(RenderHiBoat, "_ZN18CVisibilityPlugins31RenderVehicleHiDetailCB_BoatEP8RpAtomic")
-RENDER_STUB(RenderHiAlphaBoat, "_ZN18CVisibilityPlugins36RenderVehicleHiDetailAlphaCB_BoatEP8RpAtomic")
-RENDER_STUB(RenderLoBoat, "_ZN18CVisibilityPlugins31RenderVehicleLoDetailCB_BoatEP8RpAtomic")
+RpAtomic* RenderHi(RpAtomic*) asm("_ZN18CVisibilityPlugins23RenderVehicleHiDetailCBEP8RpAtomic");
+RpAtomic* RenderHiAlpha(RpAtomic*) asm("_ZN18CVisibilityPlugins28RenderVehicleHiDetailAlphaCBEP8RpAtomic");
+RpAtomic* RenderVlo(RpAtomic*) asm("_ZN18CVisibilityPlugins30RenderVehicleReallyLowDetailCBEP8RpAtomic");
+RpAtomic* RenderHiBig(RpAtomic*) asm("_ZN18CVisibilityPlugins34RenderVehicleHiDetailCB_BigVehicleEP8RpAtomic");
+RpAtomic* RenderHiAlphaBig(RpAtomic*) asm("_ZN18CVisibilityPlugins39RenderVehicleHiDetailAlphaCB_BigVehicleEP8RpAtomic");
+RpAtomic* RenderVloBig(RpAtomic*) asm("_ZN18CVisibilityPlugins41RenderVehicleReallyLowDetailCB_BigVehicleEP8RpAtomic");
+RpAtomic* RenderHiBoat(RpAtomic*) asm("_ZN18CVisibilityPlugins28RenderVehicleHiDetailCB_BoatEP8RpAtomic");
+RpAtomic* RenderHiAlphaBoat(RpAtomic*) asm("_ZN18CVisibilityPlugins33RenderVehicleHiDetailAlphaCB_BoatEP8RpAtomic");
+RpAtomic* RenderLoBoat(RpAtomic*) asm("_ZN18CVisibilityPlugins28RenderVehicleLoDetailCB_BoatEP8RpAtomic");
 RENDER_STUB(RenderRotor, "_ZN18CVisibilityPlugins22RenderHeliRotorAlphaCBEP8RpAtomic")
 RENDER_STUB(RenderTailRotor, "_ZN18CVisibilityPlugins26RenderHeliTailRotorAlphaCBEP8RpAtomic")
-RENDER_STUB(RenderTrain, "_ZN18CVisibilityPlugins24RenderTrainHiDetailCBEP8RpAtomic")
-RENDER_STUB(RenderTrainAlpha, "_ZN18CVisibilityPlugins29RenderTrainHiDetailAlphaCBEP8RpAtomic")
+RpAtomic* RenderTrain(RpAtomic*) asm("_ZN18CVisibilityPlugins21RenderTrainHiDetailCBEP8RpAtomic");
+RpAtomic* RenderTrainAlpha(RpAtomic*) asm("_ZN18CVisibilityPlugins26RenderTrainHiDetailAlphaCBEP8RpAtomic");
 RENDER_STUB(RenderWheel, "_ZN18CVisibilityPlugins19RenderWheelAtomicCBEP8RpAtomic")
 RENDER_STUB(RenderDefault, "_Z27AtomicDefaultRenderCallBackP8RpAtomic")
 void StubSetRenderCallback(RpAtomic*,

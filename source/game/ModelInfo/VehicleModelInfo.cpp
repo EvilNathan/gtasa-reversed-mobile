@@ -35,11 +35,11 @@ uint32 VPGetAtomicId(RpAtomic*)
 void VPClearClumpForAllAtomicsFlag(RpClump*, uint32)
     asm("_ZN18CVisibilityPlugins27ClearClumpForAllAtomicsFlagEP7RpClumpj");
 RpAtomic* VPRenderVehicleHiDetailCB(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins25RenderVehicleHiDetailCBEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins23RenderVehicleHiDetailCBEP8RpAtomic");
 RpAtomic* VPRenderVehicleHiDetailAlphaCB(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins30RenderVehicleHiDetailAlphaCBEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins28RenderVehicleHiDetailAlphaCBEP8RpAtomic");
 RpAtomic* VPRenderVehicleReallyLowDetailCB(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins31RenderVehicleReallyLowDetailCBEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins30RenderVehicleReallyLowDetailCBEP8RpAtomic");
 RpAtomic* VPRenderVehicleHiDetailCB_BigVehicle(RpAtomic*)
     asm("_ZN18CVisibilityPlugins34RenderVehicleHiDetailCB_BigVehicleEP8RpAtomic");
 RpAtomic* VPRenderVehicleHiDetailAlphaCB_BigVehicle(RpAtomic*)
@@ -47,11 +47,11 @@ RpAtomic* VPRenderVehicleHiDetailAlphaCB_BigVehicle(RpAtomic*)
 RpAtomic* VPRenderVehicleReallyLowDetailCB_BigVehicle(RpAtomic*)
     asm("_ZN18CVisibilityPlugins41RenderVehicleReallyLowDetailCB_BigVehicleEP8RpAtomic");
 RpAtomic* VPRenderVehicleHiDetailCB_Boat(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins31RenderVehicleHiDetailCB_BoatEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins28RenderVehicleHiDetailCB_BoatEP8RpAtomic");
 RpAtomic* VPRenderVehicleHiDetailAlphaCB_Boat(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins36RenderVehicleHiDetailAlphaCB_BoatEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins33RenderVehicleHiDetailAlphaCB_BoatEP8RpAtomic");
 RpAtomic* VPRenderVehicleLoDetailCB_Boat(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins31RenderVehicleLoDetailCB_BoatEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins28RenderVehicleLoDetailCB_BoatEP8RpAtomic");
 RpAtomic* VPRenderHeliRotorAlphaCB(RpAtomic*)
     asm("_ZN18CVisibilityPlugins22RenderHeliRotorAlphaCBEP8RpAtomic");
 RpAtomic* VPRenderHeliTailRotorAlphaCB(RpAtomic*)
@@ -1303,11 +1303,12 @@ RpAtomic* CVehicleModelInfo::SetAtomicRendererCB_BigVehicle(
     return atomic;
 }
 
-// 0x45F710: alpha probed before the name checks (TERAMATI).
+// 0x45F710: name fetched before the alpha probe, alpha
+// byte read after the boat_hi/_vlo checks (TERAMATI).
 RpAtomic* CVehicleModelInfo::SetAtomicRendererCB_Boat(
     RpAtomic* atomic, void*) {
-    bool alpha = HasAlpha(atomic);
     const char* name = GetFrameNodeName(AtomicFrame(atomic));
+    bool alpha = HasAlpha(atomic);
     RenderCallback callback;
     if (std::strcmp(name, "boat_hi") == 0)
         callback = &VPRenderVehicleHiDetailCB_Boat;
