@@ -2387,10 +2387,54 @@ uint8 Interior_c::Shop_Place3PieceUnit(int32 unitType, int32 x, int32 y,
 }
 
 void Interior_c::Shop_FurnishAisles() {
+    // Badan penuh dari disassembly orig 0x536314 (848 byte);
+    // versi sebelumnya hanya AddGotoPt pertama. Switch
+    // i % 4 terverifikasi dari jump table 0x754BD4
+    // (case 0/1/2/3 -> 0x53645C/0x5364A8/0x5364E8/0x536574),
+    // GetRandomUnitType dan AddShelfInfo ter-inline di orig
+    // (static lastPlacement yang sama, 0x889CD4).
     if (m_box->m_width < 7 || m_box->m_depth < 8) {
         return;
     }
     AddGotoPt(2, 3, -0.5f, -0.5f);
+    AddGotoPt(2, m_box->m_depth - 3, -0.5f, 0.5f);
+    for (int32 i = 0; i != m_box->m_width - 6; i++) {
+        int32 type = Shop_GetRandomUnitType();
+        int32 x = i + 3;
+        switch (i % 4) {
+        case 0:
+            if (i == m_box->m_width - 7) {
+                break;
+            }
+            {
+                int32 y = 4;
+                for (int32 n = 0; n < m_box->m_depth - 7; n++) {
+                    y += Shop_PlaceEdgeUnits(type, x, y, 3);
+                }
+            }
+            break;
+        case 1: {
+            int32 y = 4;
+            for (int32 n = 0; n < m_box->m_depth - 7; n++) {
+                y += Shop_PlaceEdgeUnits(type, x, y, 1);
+            }
+            break;
+        }
+        case 2:
+            for (int32 j = 0; j < m_box->m_depth - 7; j++) {
+                Shop_AddShelfInfo(x, j + 4, 3);
+            }
+            break;
+        case 3:
+            SetTilesStatus(x, 4, 1, m_box->m_depth - 7, 3, 0);
+            AddGotoPt(x, 3, -0.5f, -0.5f);
+            AddGotoPt(x, m_box->m_depth - 3, -0.5f, 0.5f);
+            break;
+        }
+    }
+    AddGotoPt(m_box->m_width - 3, 3, 0.5f, -0.5f);
+    AddGotoPt(m_box->m_width - 3, m_box->m_depth - 3, 0.5f,
+              0.5f);
 }
 
 void Interior_c::Shop_FurnishCeiling() {}
