@@ -59,22 +59,12 @@
 //
 // Integration conflicts (do not edit those files from here;
 // dedupe when integrating):
-// - TaskAttack.h declares Clone/GetTaskType/MakeAbortable
-//   (on CTask) and ProcessPed (on CTaskSimple) non-pure, and
-//   ~CTask/~CTaskSimple non-pure. Defining the ctor/dtor
-//   against that definition therefore emits a C1, a real
-//   deleting D0 (calling CTask::operator delete) instead of
-//   the locked trap, a vptr reset in the dtor, RTTI, and
-//   vtable references to CTask::Clone/GetTaskType/
-//   MakeAbortable and CTaskSimple::ProcessPed, none of which
-//   have bodies in the locked build. This is a known,
-//   documented mismatch of the canonical header, not of the
-//   bodies below; it resolves when TaskAttack.h's CTask block
-//   is replaced by the pure-virtual form (see Task.h, which
-//   already carries that form for CTask — including Task.h
-//   together with TaskAttack.h is a class redefinition).
-//   BELUM TERBUKTI: whether any TU relies on CTaskSimple
-//   being instantiable through the TaskAttack.h definition.
+// - TaskAttack.h now declares Clone/GetTaskType/
+//   MakeAbortable (on CTask) and ProcessPed (on CTaskSimple)
+//   pure, matching the ab39a4ce vtable relocations, so this
+//   TU emits no C1 and D0 is the brk #1 trap. Including
+//   Task.h together with TaskAttack.h is still a class
+//   redefinition (duplicate CTask definition, same shape).
 // - Task.h (CTask, pure-virtual form) and TaskComplex.h
 //   already document the same dedupe from their side.
 // - Other TUs forward-declare CTaskSimple or construct

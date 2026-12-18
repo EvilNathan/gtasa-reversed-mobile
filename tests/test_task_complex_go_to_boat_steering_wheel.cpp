@@ -45,7 +45,12 @@ struct FakeSubTask : CTask {
     int32 type = 0;
     CTask* subSub = nullptr;
     mutable int getSubCalls = 0;
+    CTask* Clone() const override { return nullptr; }
+    bool IsSimpleTask() const override { return false; }
     int32 GetTaskType() const override { return type; }
+    bool MakeAbortable(CPed*, int32, const CEvent*) override {
+        return false;
+    }
     CTask* GetSubTask() const override {
         ++getSubCalls;
         return subSub;

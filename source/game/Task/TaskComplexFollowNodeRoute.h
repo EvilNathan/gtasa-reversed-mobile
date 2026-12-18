@@ -54,9 +54,11 @@ public:
     bool MakeAbortable(CPed* ped, int32 priority,
                        const CEvent* event) override;
     virtual void SetSubTask(CTask* subTask);
-    virtual CTask* CreateNextSubTask(CPed* ped);
-    virtual CTask* CreateFirstSubTask(CPed* ped);
-    virtual CTask* ControlSubTask(CPed* ped);
+    // Slots 10/11/12 are __cxa_pure_virtual in _ZTV12CTaskComplex
+    // of ab39a4ce (TERAMATI), as are Clone/GetTaskType.
+    virtual CTask* CreateNextSubTask(CPed* ped) = 0;
+    virtual CTask* CreateFirstSubTask(CPed* ped) = 0;
+    virtual CTask* ControlSubTask(CPed* ped) = 0;
 };
 VALIDATE_SIZE(CTaskComplex, 0x18);
 #pragma GCC diagnostic push

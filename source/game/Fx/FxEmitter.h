@@ -325,7 +325,10 @@ VALIDATE_OFFSET(FxPrim_c, m_enabled, 0x18);
 // FxPrimBP_c — Effects/fxPrim.h:64, size 0x70 (DWARF).
 // Vtable slots TERAMATI: 0/1 ~D1/~D0, 2 Load, 3 LoadTextures,
 // 4 CreateInstance, 5 Update, 6 Render, 7 FreePrtFromPrim.
-// Ctor/dtor/Load/GetRWMatrix external (not reversed). The
+// All 8 slots are __cxa_pure_virtual in the _ZTV10FxPrimBP_c
+// relocations of libGTASA.so ab39a4ce (TERAMATI), so every
+// virtual below is pure; the dtor/Load pure bodies still live
+// in FxPrimBP.cpp and D0 0x43EA70 is a brk #1 trap. The
 // base ctor constructs m_particleList and nulls m_texturePtr
 // ..m_texturePtr4; the base dtor destroys textures 1-3 only
 // (not 4), then m_fxInfoMan and m_particleList (TERAMATI).
@@ -346,16 +349,17 @@ public:
     List_c m_particleList;    // 0x40
     FxInfoManager_c m_fxInfoMan; // 0x58
 
-    FxPrimBP_c(); // 0x43E9C8, external
-    virtual ~FxPrimBP_c(); // D1/D2 0x43EA08, external
+    FxPrimBP_c(); // 0x43E9C8 (C2 only)
+    virtual ~FxPrimBP_c() = 0; // D1/D2 0x43EA08, D0 trap
     virtual uint8 Load(unsigned long long file, int32 version,
-                       FxName32_t* names);
-    virtual uint8 LoadTextures(FxName32_t* names, int32 version);
-    virtual FxPrim_c* CreateInstance();
-    virtual int32 Update(float deltaTime);
+                       FxName32_t* names) = 0;
+    virtual uint8 LoadTextures(FxName32_t* names,
+                               int32 version) = 0;
+    virtual FxPrim_c* CreateInstance() = 0;
+    virtual int32 Update(float deltaTime) = 0;
     virtual void Render(RwCamera* camera, uint32 unknown,
-                        float alpha, uint8 heatHaze);
-    virtual uint8 FreePrtFromPrim(FxSystem_c* system);
+                        float alpha, uint8 heatHaze) = 0;
+    virtual uint8 FreePrtFromPrim(FxSystem_c* system) = 0;
     RwMatrixTag* GetRWMatrix(RwMatrixTag* matrix); // 0x43EA74
 };
 VALIDATE_SIZE(FxPrimBP_c, 0x70);

@@ -46,6 +46,19 @@ const float* PedPos(const void* ped) {
 void SetVTable(void* obj, char* vtable) {
     *reinterpret_cast<void**>(obj) = vtable + 0x10;
 }
+
+// Stack CTaskSimpleNone is built as CTaskSimple with the
+// vtable overwritten (quirk TERAMATI); CTaskSimple is
+// abstract, so a same-size concrete shell stands in — its
+// vptr is overwritten before any use, dtor is the base's.
+struct NoneTaskShell : CTaskSimple {
+    CTask* Clone() const override { return nullptr; }
+    int32 GetTaskType() const override { return 200; }
+    bool MakeAbortable(CPed*, int32, const CEvent*) override {
+        return false;
+    }
+    bool ProcessPed(CPed*) override { return false; }
+};
 } // namespace
 
 // 0x669A78 (C1/C2)
@@ -221,7 +234,7 @@ void CTaskAllocatorKillThreatsBasic::AllocateTasks(
                 continue;
             CTaskComplexKillPedGroupOnFoot killTask(groupId,
                                                     closestPeds[i]);
-            CTaskSimple noneTask;
+            NoneTaskShell noneTask;
             SetVTable(&noneTask, vtSimpleNone);
             intel->SetEventResponseTask(member, true, killTask,
                                         false, noneTask, -1);
@@ -253,7 +266,7 @@ void CTaskAllocatorKillThreatsBasic::AllocateTasks(
                     duration, 422, "LookAbout", false);
             SetVTable(lookAbout, vtSimpleLookAbout);
             sequence.AddTask(lookAbout);
-            CTaskSimple noneTask;
+            NoneTaskShell noneTask;
             SetVTable(&noneTask, vtSimpleNone);
             intel->SetEventResponseTask(member, true, sequence,
                                         false, noneTask, -1);

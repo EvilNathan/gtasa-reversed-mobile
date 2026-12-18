@@ -2,11 +2,11 @@
 // elsewhere (List_c, FxInfoManager_c dtor/Load,
 // FxMemoryPool_c::GetMem, g_fxMan) are stubbed weak at the
 // front, out of line; unreversed externals (RwTextureDestroy,
-// ReadLine) and the pure-virtual slots FxEmitter.h spells
-// non-pure (LoadTextures/CreateInstance/Update/Render/
-// FreePrtFromPrim — no bodies exist in the original) are
-// stubbed strong and inert. No libc/std::/new/delete or
-// vtable/typeinfo stubs; vptr is never asserted.
+// ReadLine) are stubbed strong and inert. The class is
+// abstract (all 8 vtable slots pure in the original, D0
+// brk #1 trap), so tests construct a concrete TestPrimBP.
+// No libc/std::/new/delete or vtable/typeinfo stubs; vptr
+// is never asserted.
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -96,17 +96,23 @@ uint8 ReadLineStub(unsigned long long file, char* buf,
     return 1;
 }
 
-// Inert: pure virtual in the original (no symbol exists);
-// only needed because FxEmitter.h declares them non-pure
-// and the FxPrimBP_c vtable therefore references them.
-uint8 FxPrimBP_c::LoadTextures(FxName32_t*, int32) { return 0; }
-FxPrim_c* FxPrimBP_c::CreateInstance() { return nullptr; }
-int32 FxPrimBP_c::Update(float) { return 0; }
-void FxPrimBP_c::Render(RwCamera*, uint32, float, uint8) {}
-uint8 FxPrimBP_c::FreePrtFromPrim(FxSystem_c*) { return 0; }
-
 // Concrete derived class to instantiate the abstract base.
-class TestPrimBP : public FxPrimBP_c {};
+// Load forwards to the pure base body under test; the rest
+// are inert (pure in the original, no bodies exist there).
+class TestPrimBP : public FxPrimBP_c {
+public:
+    uint8 Load(unsigned long long file, int32 version,
+               FxName32_t* names) override {
+        return FxPrimBP_c::Load(file, version, names);
+    }
+    uint8 LoadTextures(FxName32_t*, int32) override {
+        return 0;
+    }
+    FxPrim_c* CreateInstance() override { return nullptr; }
+    int32 Update(float) override { return 0; }
+    void Render(RwCamera*, uint32, float, uint8) override {}
+    uint8 FreePrtFromPrim(FxSystem_c*) override { return 0; }
+};
 
 static void ResetFile(std::vector<std::string> lines) {
     fileLines = lines;

@@ -58,6 +58,19 @@ void SetVTable(void* obj, char* vtable) {
     *reinterpret_cast<void**>(obj) = vtable + 0x10;
 }
 
+// Stack CTaskSimpleNone is built as CTaskSimple with the
+// vtable overwritten (quirk TERAMATI); CTaskSimple is
+// abstract, so a same-size concrete shell stands in — its
+// vptr is overwritten before any use, dtor is the base's.
+struct NoneTaskShell : CTaskSimple {
+    CTask* Clone() const override { return nullptr; }
+    int32 GetTaskType() const override { return 200; }
+    bool MakeAbortable(CPed*, int32, const CEvent*) override {
+        return false;
+    }
+    bool ProcessPed(CPed*) override { return false; }
+};
+
 // In a vehicle and not its driver (no vehicle null check,
 // quirk TERAMATI). Returns false for on-foot members and for
 // drivers, who are skipped by the caller only in the second
@@ -77,7 +90,7 @@ void GiveDriveBy(CPedGroupIntelligence* intel, CPed* member,
     CTaskSimpleGangDriveBy driveBy(
         static_cast<CEntity*>(target), nullptr, 60.0f, 90, 8,
         false);
-    CTaskSimple noneTask;
+    NoneTaskShell noneTask;
     SetVTable(&noneTask, vtSimpleNone);
     intel->SetEventResponseTask(member, true, driveBy, false,
                                 noneTask, -1);
@@ -190,7 +203,7 @@ void CTaskAllocatorKillThreatsDriveby::AllocateTasks(
             if (!InVehicle(member)) {
                 CTaskComplexKillPedGroupOnFoot killTask(
                     groupId, closestPeds[i]);
-                CTaskSimple noneTask;
+                NoneTaskShell noneTask;
                 SetVTable(&noneTask, vtSimpleNone);
                 intel->SetEventResponseTask(
                     member, true, killTask, false, noneTask, -1);
@@ -231,7 +244,7 @@ void CTaskAllocatorKillThreatsDriveby::AllocateTasks(
                     static_cast<CTaskSimpleRunTimedAnim*>(mem);
                 SetVTable(lookAbout, vtSimpleLookAbout);
                 sequence.AddTask(lookAbout);
-                CTaskSimple noneTask;
+                NoneTaskShell noneTask;
                 SetVTable(&noneTask, vtSimpleNone);
                 intel->SetEventResponseTask(
                     member, true, sequence, false, noneTask, -1);

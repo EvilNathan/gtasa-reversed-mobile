@@ -170,7 +170,16 @@ void Reset() {
     Put<CVector>(g_pedMatrix.b, 0x30, CVector(1, 0, 0));
 }
 
-using Self = CTaskComplexEnterCar;
+// Concrete subclass: CTaskComplexEnterCar is abstract in
+// the original (pure Clone/GetTaskType, D0 brk #1 trap);
+// same size/layout, ctor forwarded.
+class TestEnterCar : public CTaskComplexEnterCar {
+public:
+    using CTaskComplexEnterCar::CTaskComplexEnterCar;
+    CTask* Clone() const override { return nullptr; }
+    int32 GetTaskType() const override { return 0; }
+};
+using Self = TestEnterCar;
 CPed* Ped() { return reinterpret_cast<CPed*>(g_ped.b); }
 CVehicle* Vehicle() {
     return reinterpret_cast<CVehicle*>(g_vehicle.b);
@@ -244,10 +253,6 @@ void StubSetSubTask(void* self, void* sub) {
 }
 void StubSimpleCtor(void*) asm("_ZN11CTaskSimpleC2Ev");
 void StubSimpleCtor(void*) {}
-void* StubClone(const void*) asm("_ZNK5CTask5CloneEv");
-void* StubClone(const void*) { return nullptr; }
-int32 StubTaskType(const void*) asm("_ZNK5CTask11GetTaskTypeEv");
-int32 StubTaskType(const void*) { return 0; }
 void StubSerialize(void*) asm("_ZN5CTask9SerializeEv");
 void StubSerialize(void*) {}
 void StubStopTimer(void*, const void*)

@@ -41,7 +41,13 @@ T Get(const void* p, int offset) {
 struct FakeSubTask : CTask {
     char pad[0x30]; // 0x10..0x3F, byte +0x30 is pad[0x20]
     int32 type = 0;
+    CTask* Clone() const override { return nullptr; }
+    CTask* GetSubTask() const override { return nullptr; }
+    bool IsSimpleTask() const override { return false; }
     int32 GetTaskType() const override { return type; }
+    bool MakeAbortable(CPed*, int32, const CEvent*) override {
+        return false;
+    }
 };
 
 Raw g_ped, g_vehicle, g_other;

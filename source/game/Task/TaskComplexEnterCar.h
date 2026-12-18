@@ -12,13 +12,14 @@
 // NOT yet verified on device. Claims are TERAMATI (read from
 // the binary/DWARF) unless marked INFERENSI / BELUM TERBUKTI.
 //
-// Abstract-ish base of the AsDriver/AsPassenger family: the
+// Abstract base of the AsDriver/AsPassenger family: the
 // deleting destructor D0 (0x5FD8E8) is a bare `brk #1` trap
 // and there is no C1 symbol (only the C2 base ctor, inlined
 // into the derived ctors), so this class is never constructed
-// or deleted directly in the original. The compiler-generated
-// C1/D0 here are a known deviation. Clone/GetTaskType/
-// Serialize are inherited (derived classes override them);
+// or deleted directly in the original. Clone/GetTaskType
+// stay pure in the ab39a4ce vtable (slots 2/5), which the
+// canonical TaskAttack.h/TaskComplex copies now spell, so
+// this TU emits no C1 and D0 traps. Serialize is inherited;
 // CreateNextSubTask_AfterSimpleCarAlign is the one new
 // virtual (vtable slot 13).
 //

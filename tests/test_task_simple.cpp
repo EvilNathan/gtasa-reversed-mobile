@@ -5,20 +5,16 @@
 // ctor nulls m_pParent, GetSubTask is always nullptr,
 // IsSimpleTask is always true, SetPedPosition is always
 // false and writes nothing, the destructor leaves
-// m_pParent untouched. No vptr value is asserted (the
-// canonical TaskAttack.h definition is non-pure where the
-// locked class is abstract — see TaskSimple.h — so the
-// emitted vtable/D0/C1 differ from the locked build by
-// documented conflict, and the locked D0 trap is not
-// exercised here).
+// m_pParent untouched. No vptr value is asserted. The class
+// is abstract (Clone/GetTaskType/MakeAbortable/ProcessPed
+// pure, D0 brk #1 trap in the original), so the tests
+// construct a concrete TestSimple subclass; the D0 trap
+// itself is A/B-tested on device, not exercised here.
 //
 // Stubs: already-reversed CTask base symbols are weak
 // (attribute in front, out-of-line) inert replicas, so the
-// real Task.cpp bodies win when linked; the pure slots
-// that TaskAttack.h declares non-pure (CTask::Clone /
-// GetTaskType / MakeAbortable, CTaskSimple::ProcessPed)
-// have no body in the locked build at all, so their inert
-// stand-ins are strong. Only the base typeinfo storage is
+// real Task.cpp bodies win when linked. Only the base
+// typeinfo storage is
 // provided strong, like the other task tests. No libc/
 // libm/std:: or global new/delete stubs, and no stub for
 // CTaskSimple's own vtable/typeinfo. Reversed != verified:
@@ -53,11 +49,23 @@ __attribute__((noinline)) T Get(const volatile void* p, int offset) {
     return value;
 }
 
-alignas(8) char g_storage[sizeof(CTaskSimple)] = {};
+// Concrete subclass: CTaskSimple is abstract in the
+// original (pure Clone/GetTaskType/MakeAbortable/ProcessPed).
+class TestSimple : public CTaskSimple {
+public:
+    CTask* Clone() const override { return nullptr; }
+    int32 GetTaskType() const override { return 0; }
+    bool MakeAbortable(CPed*, int32, const CEvent*) override {
+        return false;
+    }
+    bool ProcessPed(CPed*) override { return false; }
+};
+
+alignas(8) char g_storage[sizeof(TestSimple)] = {};
 
 CTaskSimple* Construct() {
     std::memset(g_storage, 0xAB, sizeof(g_storage));
-    return ::new (g_storage) CTaskSimple();
+    return ::new (g_storage) TestSimple();
 }
 
 } // namespace
@@ -90,29 +98,6 @@ __attribute__((weak)) void StubTaskSerialize(void*) {}
 __attribute__((weak)) void StubTaskDelete(void*)
     asm("_ZN5CTaskdlEPv");
 __attribute__((weak)) void StubTaskDelete(void*) {}
-} // extern "C"
-
-// --- strong inert stand-ins for the pure slots -------------------
-// Clone/GetTaskType/MakeAbortable/ProcessPed are
-// __cxa_pure_virtual in the locked vtable and have no body
-// anywhere; these exist only because the canonical
-// TaskAttack.h definition declares them non-pure, so the
-// vtable emitted by TaskSimple.cpp references them. They
-// are never called by the tests below.
-extern "C" {
-void* StubTaskClone(const void*) asm("_ZNK5CTask5CloneEv");
-void* StubTaskClone(const void*) { return nullptr; }
-int StubTaskGetTaskType(const void*)
-    asm("_ZNK5CTask11GetTaskTypeEv");
-int StubTaskGetTaskType(const void*) { return 0; }
-bool StubTaskMakeAbortable(void*, void*, int, const void*)
-    asm("_ZN5CTask13MakeAbortableEP4CPediPK6CEvent");
-bool StubTaskMakeAbortable(void*, void*, int, const void*) {
-    return false;
-}
-bool StubSimpleProcessPed(void*, void*)
-    asm("_ZN11CTaskSimple10ProcessPedEP4CPed");
-bool StubSimpleProcessPed(void*, void*) { return false; }
 } // extern "C"
 
 int main() {

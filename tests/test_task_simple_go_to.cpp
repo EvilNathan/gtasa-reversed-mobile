@@ -91,7 +91,20 @@ std::vector<std::size_t> g_allocSizes;
 int g_deleteCalls = 0;
 
 CPed* Ped() { return reinterpret_cast<CPed*>(g_ped.b); }
-using Task = CTaskSimpleGoTo;
+// Concrete subclass: CTaskSimpleGoTo is abstract in the
+// original (pure Clone/GetTaskType/MakeAbortable/ProcessPed,
+// D0 brk #1 trap); same size/layout, ctor forwarded.
+class TestGoTo : public CTaskSimpleGoTo {
+public:
+    using CTaskSimpleGoTo::CTaskSimpleGoTo;
+    CTask* Clone() const override { return nullptr; }
+    int32 GetTaskType() const override { return 0; }
+    bool MakeAbortable(CPed*, int32, const CEvent*) override {
+        return false;
+    }
+    bool ProcessPed(CPed*) override { return false; }
+};
+using Task = TestGoTo;
 
 void SetupPed(CVector pos, bool withMatrix = true) {
     std::memset(g_ped.b, 0, sizeof(g_ped.b));
@@ -258,18 +271,6 @@ void* StubFindPlayerPed(int32 id) {
     g_findPlayerId = id;
     return g_player;
 }
-void* StubClone(const void*) asm("_ZNK5CTask5CloneEv");
-void* StubClone(const void*) { return nullptr; }
-int32 StubGetTaskType(const void*) asm("_ZNK5CTask11GetTaskTypeEv");
-int32 StubGetTaskType(const void*) { return 0; }
-bool StubMakeAbortable(void*, void*, int32, const void*)
-    asm("_ZN5CTask13MakeAbortableEP4CPediPK6CEvent");
-bool StubMakeAbortable(void*, void*, int32, const void*) {
-    return false;
-}
-bool StubProcessPed(void*, void*)
-    asm("_ZN11CTaskSimple10ProcessPedEP4CPed");
-bool StubProcessPed(void*, void*) { return false; }
 } // extern "C"
 
 } // namespace

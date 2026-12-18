@@ -79,6 +79,10 @@ public:
                          float radius, bool a, bool b);
     // 0x6319C4 (C1/C2), external
     ~CTaskSimpleGoToPoint() override; // external
+    CTask* Clone() const override;    // external, 0x63ED40
+    int32 GetTaskType() const override; // external, 900
+    bool MakeAbortable(CPed* ped, int32 priority,
+                       const CEvent* event) override; // external
     bool ProcessPed(CPed* ped) override; // external
 };
 VALIDATE_SIZE(CTaskSimpleGoToPoint, 0x38);

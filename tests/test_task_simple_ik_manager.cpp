@@ -44,6 +44,10 @@ struct FakeChain : CTaskSimpleIKChain {
         g_lastPed = ped;
         return finish;
     }
+    int32 GetTaskType() const override { return 0; }
+    bool MakeAbortable(CPed*, int32, const CEvent*) override {
+        return false;
+    }
 };
 
 void Reset() {

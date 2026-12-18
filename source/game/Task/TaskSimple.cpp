@@ -5,11 +5,9 @@
 //
 // The class definition is the canonical one in TaskAttack.h
 // (included via TaskSimple.h); it is not redefined here, and
-// TaskManager.h is not included in this TU. Because that
-// definition declares the pure slots non-pure, this TU also
-// emits C1, a real deleting D0, RTTI, and vtable references
-// to the bodiless pure slots — documented in TaskSimple.h as
-// an integration conflict, not hidden here.
+// TaskManager.h is not included in this TU. That definition
+// declares the pure slots pure (ab39a4ce vtable), so this TU
+// emits no C1 and D0 is the brk #1 trap.
 
 #include "TaskSimple.h"
 
@@ -24,10 +22,9 @@ CTaskSimple::CTaskSimple() {}
 // left as-is. The empty body below plus the base dtor call
 // is the closest expressible form against the canonical
 // definition (the compiler-generated vptr reset differs;
-// see TaskSimple.h). D0 in the locked build is a `brk #1`
-// trap (0x5D74FC, abstract class); the D0 emitted here is
-// a real deleting destructor for the same documented
-// reason.
+// see TaskSimple.h). D0 is a `brk #1` trap (0x5D74FC,
+// abstract class), emitted here too now that the canonical
+// header declares the pure slots pure.
 CTaskSimple::~CTaskSimple() {}
 
 // 0x3CCF1C (weak in the locked build, inline in the

@@ -110,8 +110,12 @@ VALIDATE_OFFSET(tMeleeComboSet, nFlags, 0x84);
 // CTask (DWARF Task.h, size 0x10). Virtual order TERAMATI from
 // DWARF vtable_elem_location: ~CTask 0/1, Clone 2, GetSubTask 3,
 // IsSimpleTask 4, GetTaskType 5, StopTimer 6, MakeAbortable 7,
-// Serialize 8. Bodies live in Task.cpp (not reversed here);
-// declared only so the vtable/ABI match.
+// Serialize 8. Slots 2/3/4/5/7 are __cxa_pure_virtual in the
+// _ZTV5CTask relocations of libGTASA.so ab39a4ce (TERAMATI;
+// slot 0/1 are D2/D0, so the destructor itself is not pure and
+// the abstract class's D0 is the compiler's brk #1 trap).
+// Bodies live in Task.cpp (not reversed here); declared only
+// so the vtable/ABI match.
 class CTask {
 public:
     CTask* m_pParent; // 0x08
@@ -120,13 +124,13 @@ public:
     virtual ~CTask();
     static void* operator new(std::size_t size);
     static void operator delete(void* ptr);
-    virtual CTask* Clone() const;
-    virtual CTask* GetSubTask() const;
-    virtual bool IsSimpleTask() const;
-    virtual int32 GetTaskType() const;
+    virtual CTask* Clone() const = 0;
+    virtual CTask* GetSubTask() const = 0;
+    virtual bool IsSimpleTask() const = 0;
+    virtual int32 GetTaskType() const = 0;
     virtual void StopTimer(const CEvent* event);
     virtual bool MakeAbortable(CPed* ped, int32 priority,
-                               const CEvent* event);
+                               const CEvent* event) = 0;
     virtual void Serialize();
 };
 VALIDATE_SIZE(CTask, 0x10);
@@ -136,14 +140,16 @@ VALIDATE_OFFSET(CTask, m_pParent, 0x8);
 #pragma GCC diagnostic pop
 
 // CTaskSimple (DWARF size 0x10, no extra members): adds
-// ProcessPed (vtable 9) and SetPedPosition (vtable 10).
+// ProcessPed (vtable 9, __cxa_pure_virtual in _ZTV11CTaskSimple
+// of ab39a4ce, as are Clone/GetTaskType/MakeAbortable) and
+// SetPedPosition (vtable 10). Abstract: D0 0x5D74FC traps.
 class CTaskSimple : public CTask {
 public:
     CTaskSimple();
     ~CTaskSimple() override;
     CTask* GetSubTask() const override;
     bool IsSimpleTask() const override;
-    virtual bool ProcessPed(CPed* ped);
+    virtual bool ProcessPed(CPed* ped) = 0;
     virtual bool SetPedPosition(CPed* ped);
 };
 VALIDATE_SIZE(CTaskSimple, 0x10);

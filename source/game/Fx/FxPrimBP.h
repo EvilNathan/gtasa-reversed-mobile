@@ -31,9 +31,8 @@
 //   only the C2 (base) symbol exists, D0 is a bare
 //   `brk #1` trap. Load and the dtor are pure virtuals
 //   with out-of-line bodies (called qualified / from
-//   derived dtors). See CONFLICTS: FxEmitter.h spells the
-//   virtuals non-pure, so this build also emits a C1 alias
-//   and a deleting D0 the original does not have.
+//   derived dtors). FxEmitter.h now spells all 8 virtuals
+//   pure, so this build emits no C1 and D0 traps.
 // - Ctor only constructs m_particleList and nulls the 4
 //   texture pointers; m_type/blend/alpha, m_matVals_i16,
 //   m_txdIndex and m_fxInfoMan are left uninitialised.
@@ -64,11 +63,12 @@
 //   sscanf temporaries, in that file order.
 //
 // CONFLICTS / DEDUPE for the coordinator (do not include
-// together): Fx/FxEmitter.h (included here) declares the
-// FxPrimBP_c virtuals non-pure and GetRWMatrix as
-// returning RwMatrixTag* and FxInfoManager_c::Load as
-// returning uint8; the original has them pure / void /
-// void (TERAMATI above). Fx/FxSystem.h and Fx/FxSystemBP.h
+// together): Fx/FxEmitter.h (included here) declares
+// GetRWMatrix as returning RwMatrixTag* and
+// FxInfoManager_c::Load as returning uint8; the original
+// has them void / void (TERAMATI above); its FxPrimBP_c
+// virtuals are now pure like the original. Fx/FxSystem.h
+// and Fx/FxSystemBP.h
 // carry their own abstract FxPrimBP_c stand-ins
 // (m_fxInfoMan as uint8[0x18] / void* textures), and
 // Fx/FxEmitter_c.h carries a minimal one. FxPrim_c pad

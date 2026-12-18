@@ -50,6 +50,19 @@ void SetVTable(void* obj, char* vtable) {
     *reinterpret_cast<void**>(obj) = vtable + 0x10;
 }
 
+// Stack CTaskSimpleNone is built as CTaskSimple with the
+// vtable overwritten (quirk TERAMATI); CTaskSimple is
+// abstract, so a same-size concrete shell stands in — its
+// vptr is overwritten before any use, dtor is the base's.
+struct NoneTaskShell : CTaskSimple {
+    CTask* Clone() const override { return nullptr; }
+    int32 GetTaskType() const override { return 200; }
+    bool MakeAbortable(CPed*, int32, const CEvent*) override {
+        return false;
+    }
+    bool ProcessPed(CPed*) override { return false; }
+};
+
 // Inlined CPed::GetWeapon (TERAMATI): signed-byte weapon
 // index at ped+0x8DC into the 0x20-stride weapon array at
 // ped+0x730, no range check.
@@ -64,7 +77,7 @@ bool WeaponIsMelee(const void* ped) {
 // TERAMATI).
 void GiveTask(CPedGroupIntelligence* intel, CPed* member,
               const CTask& primary) {
-    CTaskSimple noneTask;
+    NoneTaskShell noneTask;
     SetVTable(&noneTask, vtSimpleNone);
     intel->SetEventResponseTask(member, true, primary, false,
                                 noneTask, -1);

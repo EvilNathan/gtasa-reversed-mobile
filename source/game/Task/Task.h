@@ -19,29 +19,24 @@
 // (0x5D734C, a bare `brk #1` trap), 2 Clone, 3 GetSubTask,
 // 4 IsSimpleTask, 5 GetTaskType, 6 StopTimer (0x3CCF34),
 // 7 MakeAbortable, 8 Serialize (0x582960). Slots 2..5 and 7 are
-// __cxa_pure_virtual in the locked build, and the deleting
-// destructor trap is what clang emits for a pure-virtual
-// destructor, so Clone/GetSubTask/IsSimpleTask/GetTaskType/
-// MakeAbortable and the destructor are declared pure virtual
-// here (pure-ness of the destructor INFERENSI from the trap,
-// same pattern as CEvent). Declaration order below reproduces
-// the slot order; layout is vptr at 0x00, m_pParent at 0x08.
+// __cxa_pure_virtual in libGTASA.so ab39a4ce (TERAMATI from
+// relocations), so Clone/GetSubTask/IsSimpleTask/GetTaskType/
+// MakeAbortable are declared pure virtual here; slots 0/1 are
+// D2/D0, so the destructor itself is not pure — the D0 trap
+// is what clang emits for the deleting destructor of an
+// abstract class. Declaration order below reproduces the
+// slot order; layout is vptr at 0x00, m_pParent at 0x08.
 //
 // Integration conflicts (do not edit those files from here;
 // dedupe when integrating):
 // - Task/TaskAttack.h carries the minimal canonical CTask/
-//   CTaskSimple used by ~123 TUs. Its CTask layout and vtable
-//   slot order match this header exactly, but it declares
-//   ~CTask, Clone, GetSubTask, IsSimpleTask, GetTaskType and
-//   MakeAbortable non-pure and lacks CreateTask/IsTaskPtr/
-//   IsGoToTask. Including both headers is a class redefinition.
-//   Dedupe: replace the CTask block in TaskAttack.h with an
-//   include of this header; CTaskSimple's GetSubTask/
-//   IsSimpleTask/~CTaskSimple `override` declarations stay
-//   valid against the pure-virtual base. Until then Task.cpp
-//   defines the CTask bodies against this header, not the
-//   TaskAttack.h copy, because only the pure-virtual form
-//   reproduces the locked vtable (pure slots + D0 trap).
+//   CTaskSimple used by many TUs. Its CTask layout, vtable
+//   slot order and pure slots now match this header exactly;
+//   it lacks CreateTask/IsTaskPtr/IsGoToTask. Including both
+//   headers is still a class redefinition. Dedupe: replace
+//   the CTask block in TaskAttack.h with an include of this
+//   header. Until then Task.cpp defines the CTask bodies
+//   against this header, not the TaskAttack.h copy.
 // - Other TUs forward-declare CTask or carry local stand-ins;
 //   replace those with this header at dedupe.
 
@@ -53,7 +48,7 @@ public:
     CTask* m_pParent; // 0x08
 
     CTask();                  // C2 0x5D7334 (no C1 in locked build)
-    virtual ~CTask() = 0;     // D1/D2 0x5D7348, D0 trap 0x5D734C
+    virtual ~CTask();         // D1/D2 0x5D7348, D0 trap 0x5D734C
 
     // Pool allocation from CPools::ms_pTaskPool, slot stride
     // 0xA8 (Pools.h CTaskPool = CPool<CTask, char[168]>). The

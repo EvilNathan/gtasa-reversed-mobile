@@ -41,11 +41,9 @@
 //   ms_fTargetRadius definition now lives in
 //   TaskSimpleGoTo.cpp (0x760A10, value 0.5f TERAMATI); test
 //   TUs that define it strong will collide at dedupe.
-// - CTask/CTaskSimple come from TaskAttack.h, which declares
-//   the pure slots non-pure, so this TU emits a real deleting
-//   D0 and vtable references to the bodiless slots instead of
-//   the original trap/pure slots (same documented conflict
-//   as TaskSimple.cpp).
+// - CTask/CTaskSimple come from TaskAttack.h, which now
+//   declares the pure slots pure (ab39a4ce vtable), so this
+//   TU emits the D0 brk #1 trap and pure vtable slots.
 // - CPed/CEntity stay forward-declared; the .cpp reaches
 //   their fields by raw offset (each offset noted there).
 
