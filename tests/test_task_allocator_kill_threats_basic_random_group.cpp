@@ -336,6 +336,42 @@ __attribute__((weak)) void StubSimpleCtor(void*) { g_order += 'N'; }
 __attribute__((weak)) void StubSimpleDtor(void*)
     asm("_ZN11CTaskSimpleD1Ev");
 __attribute__((weak)) void StubSimpleDtor(void*) { g_order += 'n'; }
+// The NoneTaskShell vtable in the .cpp references the
+// CTaskSimple base ctor/dtor (C2/D2, the ones actually called
+// for the shell) and the inherited CTask/CTaskSimple
+// virtuals. Without stubs for them the linker pulls
+// Task.cpp.o out of gtarev, whose dependency cascade
+// eventually pulls the real CPedGroupIntelligence/... objects,
+// and their strong definitions override every weak fake above
+// (real FlushTasks then runs on the fake intel and no flush
+// is recorded). The virtuals are never called (the shell
+// vptr is overwritten with the CTaskSimpleNone vtable before
+// use).
+__attribute__((weak)) void StubSimpleCtor2(void*)
+    asm("_ZN11CTaskSimpleC2Ev");
+__attribute__((weak)) void StubSimpleCtor2(void*) { g_order += 'N'; }
+__attribute__((weak)) void StubSimpleDtor2(void*)
+    asm("_ZN11CTaskSimpleD2Ev");
+__attribute__((weak)) void StubSimpleDtor2(void*) { g_order += 'n'; }
+__attribute__((weak)) void StubSetPedPosition(void*, void*)
+    asm("_ZN11CTaskSimple14SetPedPositionEP4CPed");
+__attribute__((weak)) void StubSetPedPosition(void*, void*) {}
+__attribute__((weak)) void* StubGetSubTask(const void*)
+    asm("_ZNK11CTaskSimple10GetSubTaskEv");
+__attribute__((weak)) void* StubGetSubTask(const void*) {
+    return nullptr;
+}
+__attribute__((weak)) bool StubIsSimpleTask(const void*)
+    asm("_ZNK11CTaskSimple12IsSimpleTaskEv");
+__attribute__((weak)) bool StubIsSimpleTask(const void*) {
+    return true;
+}
+__attribute__((weak)) void StubTaskSerialize(void*)
+    asm("_ZN5CTask9SerializeEv");
+__attribute__((weak)) void StubTaskSerialize(void*) {}
+__attribute__((weak)) void StubTaskStopTimer(void*, const void*)
+    asm("_ZN5CTask9StopTimerEPK6CEvent");
+__attribute__((weak)) void StubTaskStopTimer(void*, const void*) {}
 __attribute__((weak)) void* StubTaskNew(std::size_t size)
     asm("_ZN5CTasknwEm");
 __attribute__((weak)) void* StubTaskNew(std::size_t size) {

@@ -277,6 +277,44 @@ __attribute__((weak)) void StubTaskDelete(void* p) {
     g_taskDeletes.push_back(p);
     std::free(p);
 }
+// The NoneTaskShell vtable in the .cpp references the
+// CTaskSimple base ctor/dtor (C2/D2, not the C1/D1 stubbed
+// below) and the inherited CTask/CTaskSimple virtuals.
+// Without stubs for them the linker pulls Task.cpp.o out of
+// gtarev, whose dependency cascade eventually pulls the real
+// CEntity/CPedGroupIntelligence/... objects, and their strong
+// definitions override every weak fake above (real
+// RegisterReference/FlushTasks then run on the fake peds:
+// segfault / no flush recorded). These inert weak stubs keep
+// the cascade out; none is called (the shell vptr is
+// overwritten with the CTaskSimpleNone vtable before use).
+__attribute__((weak)) void StubSimpleCtor2(void* self)
+    asm("_ZN11CTaskSimpleC2Ev");
+__attribute__((weak)) void StubSimpleCtor2(void* self) {
+    Put<void*>(self, 0x8, nullptr);
+}
+__attribute__((weak)) void StubSimpleDtor2(void*)
+    asm("_ZN11CTaskSimpleD2Ev");
+__attribute__((weak)) void StubSimpleDtor2(void*) {}
+__attribute__((weak)) void StubSetPedPosition(void*, void*)
+    asm("_ZN11CTaskSimple14SetPedPositionEP4CPed");
+__attribute__((weak)) void StubSetPedPosition(void*, void*) {}
+__attribute__((weak)) void* StubGetSubTask(const void*)
+    asm("_ZNK11CTaskSimple10GetSubTaskEv");
+__attribute__((weak)) void* StubGetSubTask(const void*) {
+    return nullptr;
+}
+__attribute__((weak)) bool StubIsSimpleTask(const void*)
+    asm("_ZNK11CTaskSimple12IsSimpleTaskEv");
+__attribute__((weak)) bool StubIsSimpleTask(const void*) {
+    return true;
+}
+__attribute__((weak)) void StubTaskSerialize(void*)
+    asm("_ZN5CTask9SerializeEv");
+__attribute__((weak)) void StubTaskSerialize(void*) {}
+__attribute__((weak)) void StubTaskStopTimer(void*, const void*)
+    asm("_ZN5CTask9StopTimerEPK6CEvent");
+__attribute__((weak)) void StubTaskStopTimer(void*, const void*) {}
 } // extern "C"
 
 // --- strong stubs (base / not yet reversed) -----------------

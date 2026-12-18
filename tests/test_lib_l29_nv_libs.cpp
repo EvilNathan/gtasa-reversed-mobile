@@ -177,7 +177,14 @@ int main() {
     const char* cpuinfo = "Features : neon vfpv4\nCPU architecture: 8\n";
     assert(findDataString(cpuinfo, "Features", (int)std::strlen(cpuinfo)) == cpuinfo);
     assert(findDataString(cpuinfo, "neon", (int)std::strlen(cpuinfo)) != nullptr);
-    assert(findDataString("xneon ", "neon", 6) == nullptr); // prev bukan separator
+    // prev bukan separator, tapi quirk batas asli (disasm 0x331cb8):
+    // match ditolak hanya dilanjutkan bila (after-data)+nlen <= length;
+    // di sini (5)+4=9 > 6, jadi match yang ditolak tetap dikembalikan.
+    const char* xneon = "xneon ";
+    assert(findDataString(xneon, "neon", 6) == xneon + 1);
+    // length cukup (9): pencarian lanjut, strstr berikutnya null ->
+    // prev bukan separator benar-benar ditolak.
+    assert(findDataString(xneon, "neon", 9) == nullptr);
     assert(findDataStringEOL(cpuinfo, "vfpv4") != nullptr);
     assert(findDataStringEOL(cpuinfo, "architecture") == nullptr);
     { char rb[64]; assert(readDataFile("/tmp/l29test/plain.txt", rb, 64) == 9);
