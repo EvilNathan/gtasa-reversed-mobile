@@ -505,12 +505,14 @@ int main() {
     CHECK(v->AutoPilot.RecordingNumber == -1);
     CHECK(v->m_upgrades[0] == -1 && v->m_upgrades[14] == -1);
     CHECK(v->m_wheelScale == 1.0f);
-    // trivial virtuals
-    CHECK(v->IsDoorClosed(FRONT_LEFT_DOOR));
+    // trivial virtuals (TERAMATI disasm ab39a4ce:
+    // IsDoorClosed 0x68F1DC mov w0,wzr -> false;
+    // GetNumContactWheels 0x68F25C orr w0,wzr,#4 -> 4)
+    CHECK(!v->IsDoorClosed(FRONT_LEFT_DOOR));
     CHECK(!v->IsDoorMissing(FRONT_LEFT_DOOR));
     CHECK(v->GetDooorAngleOpenRatio(FRONT_LEFT_DOOR) == 0.0f);
     CHECK(!v->IsOpenTopCar());
-    CHECK(v->GetNumContactWheels() == 0);
+    CHECK(v->GetNumContactWheels() == 4);
     // lighting
     v->StoredCollPolys[0].lighting = 0xAB;
     v->StoredCollPolys[1].lighting = 0xCD;
@@ -547,11 +549,14 @@ int main() {
     v->m_eDoorLockState = static_cast<eCarLockState>(2);
     CHECK(!v->CanDoorsBeDamaged());
     v->m_eDoorLockState = static_cast<eCarLockState>(1);
-    // wheel rotation quirk: z subtracted
+    // wheel rotation (TERAMATI disasm ab39a4ce 0x6A6994:
+    // fmadd x/y terms then fnmadd negates the WHOLE dot
+    // product, incl. z; not z-only subtraction):
+    // -(0*0 + 1*1 + 1*1) / 0.5 = -4
     CVector fwd(0, 1, 1), right(0, 1, 1);
     float rot = v->ProcessWheelRotation(WS_ROLLING, fwd, right,
                                         0.5f);
-    CHECK(rot == 0.0f);
+    CHECK(rot == -4.0f);
     CHECK(v->ProcessWheelRotation(WS_SPINNING, fwd, right, 1) ==
           -1.1f);
     CHECK(v->ProcessWheelRotation(WS_LOCKED, fwd, right, 1) ==
