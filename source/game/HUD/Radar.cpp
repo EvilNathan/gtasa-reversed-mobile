@@ -63,7 +63,7 @@ public:
 
 class CPlayerPed {
 public:
-    uint8 IsHidden();
+    uint8 IsHidden() const;
 };
 class CPlayerInfo {
 public:
@@ -116,19 +116,22 @@ public:
     static uint8* NavigationZoneArray;
     static uint8* ZoneInfoArray;
 };
+class CZoneInfo;
 class CGangWars {
 public:
     static uint8 bGangWarsActive;
-    static uint8 CanPlayerStartAGangWarHere(void* zoneInfo);
+    static uint8 CanPlayerStartAGangWarHere(CZoneInfo* zoneInfo);
 };
 class C3dMarkers {
 public:
-    static void PlaceMarkerSet(uint64 id, uint16 type, CVector& position,
-                               float size, uint8 r, uint8 g, uint8 b,
+    static void PlaceMarkerSet(unsigned long long id, uint16 type,
+                               CVector& position, float size, uint8 r,
+                               uint8 g, uint8 b,
                                uint8 a, uint16 period, float pulse,
                                int16 extra);
-    static void PlaceMarkerCone(uint64 id, CVector& position, float size,
-                                uint8 r, uint8 g, uint8 b, uint8 a,
+    static void PlaceMarkerCone(unsigned long long id, CVector& position,
+                                float size, uint8 r, uint8 g, uint8 b,
+                                uint8 a,
                                 uint16 period, float pulse, int16 extra,
                                 uint8 flag);
     static uint32 COLMISSIONMARKER;
@@ -2167,7 +2170,8 @@ void CRadar::DrawRadarGangOverlay(bool flag) {
         uint8* info = CTheZones::ZoneInfoArray + infoIndex * 17;
         if ((info[0xF] & 0x60) == 0)
             continue;
-        if (!CGangWars::CanPlayerStartAGangWarHere(info))
+        if (!CGangWars::CanPlayerStartAGangWarHere(
+                reinterpret_cast<CZoneInfo*>(info)))
             continue;
         int16* z = reinterpret_cast<int16*>(zone);
         rect.left = static_cast<float>(z[0x10 / 2]);

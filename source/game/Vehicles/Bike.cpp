@@ -1930,7 +1930,7 @@ void CBike::PreRender() {
 
     DoVehicleLights(m_LeanMatrix, 4);
     CShadows::StoreShadowForVehicle(
-        this, static_cast<eVehShdType>(1));
+        this, static_cast<VEH_SHD_TYPE>(1));
 
     CVector steerRight = Multiply3x3(
         *m_pMat, CVector(-std::sin(m_fSteerAngle),

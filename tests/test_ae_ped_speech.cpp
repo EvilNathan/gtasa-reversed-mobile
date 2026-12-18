@@ -189,12 +189,12 @@ int32 CTheScripts::LastMissionPassedTime = -1;
 class CPedGroupMembership {
 public:
     int32 CountMembersExcludingLeader() const;
-    CPed* GetMember(int32 index);
+    CPed* GetMember(int32 index) const;
 };
 int32 CPedGroupMembership::CountMembersExcludingLeader() const {
     return g_memberCount;
 }
-CPed* CPedGroupMembership::GetMember(int32) {
+CPed* CPedGroupMembership::GetMember(int32) const {
     return static_cast<CPed*>(g_member);
 }
 class CPedGroups {

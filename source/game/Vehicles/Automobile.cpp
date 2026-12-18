@@ -6295,7 +6295,7 @@ void CAutomobile::PreRender() {
     }
     if (this != FindPlayerVehicle(-1, false) ||
         !CameraLookingForwardFirstPerson())
-        CShadows::StoreShadowForVehicle(this, 0);
+        CShadows::StoreShadowForVehicle(this, static_cast<VEH_SHD_TYPE>(0));
     // Wheels.
     UpdateWheelMatrix(2, 1);
     UpdateWheelMatrix(4, 0);

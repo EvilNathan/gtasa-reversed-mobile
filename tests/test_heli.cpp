@@ -230,7 +230,7 @@ WEAK long heli_stub_100() { return 0; }
 WEAK alignas(16) char heli_stub_101[16384] asm("_ZN5CGame8currAreaE");
 WEAK long heli_stub_102() asm("_ZN6CClock16GetIsTimeInRangeEhh");
 WEAK long heli_stub_102() { return 0; }
-WEAK long heli_stub_103() asm("_ZN6CRopes12RegisterRopeEmj7CVectorbhbP9CPhysicali");
+WEAK long heli_stub_103() asm("_ZN6CRopes12RegisterRopeEyj7CVectorbhbP9CPhysicali");
 WEAK long heli_stub_103() { return 0; }
 WEAK long heli_stub_104() asm("_ZN6CRopes17SetSpeedOfTopNodeEj7CVector");
 WEAK long heli_stub_104() { return 0; }
@@ -290,7 +290,7 @@ WEAK long heli_stub_133() { return 0; }
 WEAK alignas(16) char heli_stub_134[16384] asm("_ZN7CWanted30bUseNewsHeliInAdditionToPoliceE");
 WEAK alignas(16) char heli_stub_135[16384] asm("_ZN8CCarCtrl19NumAmbulancesOnDutyE");
 WEAK alignas(16) char heli_stub_136[16384] asm("_ZN8CCarCtrl19NumFireTrucksOnDutyE");
-WEAK long heli_stub_137() asm("_ZN8CCoronas14RegisterCoronaEmP7CEntityhhhhRK7CVectorffhhhhhfbfbfbb");
+WEAK long heli_stub_137() asm("_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffhhhhhfbfbfbb");
 WEAK long heli_stub_137() { return 0; }
 WEAK long heli_stub_138() asm("_ZN8CShadows21StoreShadowForVehicleEP8CVehicle12VEH_SHD_TYPE");
 WEAK long heli_stub_138() { return 0; }

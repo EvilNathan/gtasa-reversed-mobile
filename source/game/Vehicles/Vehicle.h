@@ -51,11 +51,9 @@
 // - Collision/Collision.h defines stub CVehicle : CEntity;
 //   Core/Entity.cpp, Core/World.cpp, Core/Cheat.cpp and
 //   Vehicles/CarCtrl.cpp carry their own minimal CVehicle
-//   declarations (CarCtrl.cpp: pad layout + a few methods,
-//   SetUpDriver declared with bool args there — the real
-//   signature is (int32, bool, bool), same mangling differs:
-//   CarCtrl.cpp's _ZN8CVehicle11SetUpDriverEbbb does NOT match
-//   the original _ZN8CVehicle11SetUpDriverEibb; fix at dedupe).
+//   declarations (CarCtrl.cpp: pad layout + a few methods;
+//   SetUpDriver there now matches (int32, bool, bool) =
+//   _ZN8CVehicle11SetUpDriverEibb).
 // - CAutoPilot / tHandlingData / tFlyingHandlingData /
 //   tBoatHandlingData / tHydraulicData / CStoredCollPoly /
 //   CRideAnimData below are DWARF-layout definitions for types

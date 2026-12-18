@@ -173,7 +173,7 @@ public:
 class CGlass {
 public:
     static void WindowRespondsToExplosion(CEntity* entity,
-                                          const CVector& pos); // 0x6D1970
+                                          CVector pos); // 0x6D1970
 };
 
 class Fx_c {
@@ -215,10 +215,11 @@ public:
     void Add(CEvent& event, bool flag); // 0x4409A4
     void Flush(bool flag);              // 0x440830
 };
+class CPedGroup;
 class CEventGlobalGroup : public CEventGroup {
 public:
-    void AddEventsToPed(CPed* ped);        // 0x441140
-    void AddEventsToGroup(void* group);    // 0x4411CC (CPedGroup*)
+    void AddEventsToPed(CPed* ped);          // 0x441140
+    void AddEventsToGroup(CPedGroup* group); // 0x4411CC
 };
 CEventGlobalGroup* GetEventGlobalGroup();  // 0x441028
 
@@ -247,10 +248,11 @@ public:
 };
 class CEventKnockOffBike : public CEvent {
 public:
-    CEventKnockOffBike(CVehicle* vehicle, CVector moveSpeed,
-                       CVector dir, float a, float b,
-                       eWeaponType weapon, float c, float d,
-                       void* ptr, bool flagA, bool flagB); // 0x448640
+    CEventKnockOffBike(CVehicle* vehicle, const CVector& colSpeed,
+                       const CVector& colNormal, float collisionImpulse,
+                       float pedDamage, eWeaponType weaponUsed,
+                       int8 dirn, int32 downTime, CPed* draggingPed,
+                       bool wasDriver, bool force); // 0x448640
     ~CEventKnockOffBike(); // address from PLT in disasm
 };
 class CTask {
@@ -366,15 +368,16 @@ public:
     static uint8 GetAlpha(CEntity* entity);        // 0x430F88
     static void SetAlpha(CEntity* entity, uint8 alpha); // 0x430DCC
 };
+struct RpClump;
 class CPedModelInfo {
 public:
-    // Returns the model info (TERAMATI: caller reads +0x30).
-    static void* AnimatePedColModelSkinned(void* modelInfo,
-                                           void* rwObject); // 0x45D8D0
+    // Returns the hit col model (m_pHitColModel).
+    CColModel* AnimatePedColModelSkinned(RpClump* clump); // 0x45D8D0
 };
+class CCopPed;
 class CWanted {
 public:
-    void RemovePursuitCop(CPed* ped); // 0x506A80 (CCopPed*)
+    void RemovePursuitCop(CCopPed* cop); // 0x506A80
 };
 CPed* FindPlayerPed(int32 player);                 // 0x4EFAE0
 CVehicle* FindPlayerVehicle(int32 player, bool flag); // 0x4EFDEC
@@ -909,9 +912,9 @@ bool CWorld::ProcessLineOfSightSectorList(CPtrList& list,
                 if (!deadOk && !bikerOk)
                     goto tyreCheck;
             }
-            void* modelInfo = CPedModelInfo::AnimatePedColModelSkinned(
-                ModelInfo(e), e->m_pRwObject);
-            colModel = Field<CColModel*>(modelInfo, 0x30);
+            colModel = reinterpret_cast<CPedModelInfo*>(ModelInfo(e))
+                           ->AnimatePedColModelSkinned(
+                               reinterpret_cast<RpClump*>(e->m_pRwObject));
             if (!colModel)
                 goto tyreCheck;
         } else {
@@ -1462,7 +1465,7 @@ void CWorld::TriggerExplosionSectorList(CPtrList& list,
                 CEventKnockOffBike event(
                     reinterpret_cast<CVehicle*>(e),
                     Field<CVector>(e, 0x68), dir, 0.0f, 0.0f,
-                    static_cast<eWeaponType>(51), 0.0f, 0.0f, nullptr,
+                    static_cast<eWeaponType>(51), int8(0), 0, nullptr,
                     true, false);
                 auto* intelligence = Field<void*>(driver, 0x538);
                 reinterpret_cast<CEventGroup*>(
@@ -1668,7 +1671,8 @@ void CWorld::Process() {
     for (int32 i = 0; i < 8; ++i)
         if (CPedGroups::ms_activeGroups[i])
             GetEventGlobalGroup()->AddEventsToGroup(
-                CPedGroups::ms_groups + i * 0x4A0);
+                reinterpret_cast<CPedGroup*>(CPedGroups::ms_groups +
+                                             i * 0x4A0));
     CInformFriendsEventQueue::Process();
     CInformGroupEventQueue::Process();
     GetEventGlobalGroup()->Flush(false);
@@ -2894,7 +2898,7 @@ void CWorld::CallOffChaseForAreaSectorListPeds(
             return;
         if (Field<int32>(e, 0x720) == 6)
             FindPlayerWanted(-1)->RemovePursuitCop(
-                reinterpret_cast<CPed*>(e));
+                reinterpret_cast<CCopPed*>(e));
         auto* task = new CTaskSimpleStandStill(0, true, false, 8.0f);
         CEventScriptCommand event(3, task, false);
         auto* intelligence = Field<void*>(e, 0x538);

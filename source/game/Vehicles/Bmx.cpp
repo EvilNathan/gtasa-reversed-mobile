@@ -1010,7 +1010,7 @@ void CBmx::PreRender() {
     m_bLeanMatrix = false;
     CalculateLeanMatrix();
     CShadows::StoreShadowForVehicle(
-        this, static_cast<eVehShdType>(1));
+        this, static_cast<VEH_SHD_TYPE>(1));
 
     CVector steerRight = Multiply3x3(
         *m_pMat, CVector(-std::sin(m_fSteerAngle),

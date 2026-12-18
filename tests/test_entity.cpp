@@ -292,7 +292,7 @@ STUB(stub_escalator_add,
 STUB(stub_shadow_pole, "_ZN8CShadows18StoreShadowForPoleEP7CEntityfffffj") {
     ++g_poleShadowCalls;
 }
-STUB(stub_streak, "_ZN18CMotionBlurStreaks14RegisterStreakEmhhhh7CVectorS0_") {
+STUB(stub_streak, "_ZN18CMotionBlurStreaks14RegisterStreakEyhhhh7CVectorS0_") {
     ++g_streakCalls;
 }
 extern "C" void stub_roadsign_render(void* atomic,
@@ -404,7 +404,7 @@ extern "C" void stub_corona(uint64, void*, uint8 r, uint8, uint8, uint8 a,
                             const CVector&, float, float, void*, uint8, uint8,
                             uint8, uint8, float, bool, float, bool, float,
                             bool, bool)
-    asm("_ZN8CCoronas14RegisterCoronaEmP7CEntityhhhhRK7CVectorffP9RwTexturehhhhfbfbfbb");
+    asm("_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffP9RwTexturehhhhfbfbfbb");
 extern "C" void stub_corona(uint64, void*, uint8 r, uint8, uint8, uint8 a,
                             const CVector&, float, float, void*, uint8, uint8,
                             uint8, uint8, float, bool, float, bool, float,
@@ -460,11 +460,11 @@ extern "C" int32 stub_entry_find(const CVector2D&, float, int32)
     asm("_ZN17CEntryExitManager20FindNearestEntryExitERK9CVector2Dfi");
 extern "C" int32 stub_entry_find(const CVector2D&, float, int32) { return -1; }
 extern "C" void* stub_roadsign_create(float, float, int32, char*, char*, char*,
-                                      char*, int32, uint16)
-    asm("_ZN18CCustomRoadsignMgr20CreateRoadsignAtomicEffiPcS0_S0_S0_it");
+                                      char*, int32, uint8)
+    asm("_ZN18CCustomRoadsignMgr20CreateRoadsignAtomicEffiPcS0_S0_S0_ih");
 static char g_roadsignAtomic[0xC0] = {};
 extern "C" void* stub_roadsign_create(float, float, int32, char*, char*, char*,
-                                      char*, int32, uint16) {
+                                      char*, int32, uint8) {
     return g_roadsignAtomic;
 }
 struct CRoadsignAttrFlags {

@@ -100,12 +100,13 @@ public:
     void ClearTasks(bool a, bool b);
     void* GetTaskSwim() const;
 };
+enum eWeaponType : int32;
 class CPed : public CPhysical {
 public:
     uint8 m_pad4[0x988 - 0x198];
-    void GiveDelayedWeapon(int32 weaponType, uint32 ammo);
+    void GiveDelayedWeapon(eWeaponType weaponType, uint32 ammo);
     void AttachPedToEntity(CEntity* pEntity, CVector offset, uint16 a,
-                           float heading, int32 weaponType);
+                           float heading, eWeaponType weaponType);
     void SetCurrentWeapon(int32 weaponType);
 };
 VALIDATE_SIZE(CPed, 0x988);
@@ -189,9 +190,11 @@ class CTaskComplexDriveFireTruck : public CTask {
 public:
     CTaskComplexDriveFireTruck(CVehicle* pVehicle, CPed* pPed, bool a);
 };
+class CTaskUtilityLineUpPedWithCar;
 class CTaskSimpleCarDrive : public CTask {
 public:
-    CTaskSimpleCarDrive(CVehicle* pVehicle, void* pLineUp, bool a);
+    CTaskSimpleCarDrive(CVehicle* pVehicle,
+                        CTaskUtilityLineUpPedWithCar* pLineUp, bool a);
 };
 class CTaskComplexKillPedFromBoat : public CTask {
 public:
@@ -571,8 +574,9 @@ void CCarAI::AddPoliceCarOccupants(CVehicle* pVehicle,
             CPed* driver = pVehicle->SetUpDriver(-1, false, false);
             CTaskSimpleCarSetPedOut setPedOut(pVehicle, 10, true);
             setPedOut.ProcessPed(driver);
-            driver->AttachPedToEntity(pVehicle, CVector(0.0f, 3.0f, 2.0f),
-                                      0, 6.2831854820251465f, 22);
+            driver->AttachPedToEntity(
+                pVehicle, CVector(0.0f, 3.0f, 2.0f), 0,
+                6.2831854820251465f, static_cast<eWeaponType>(22));
             At<uint64>(driver, 0x584) |= 0x200000ULL;
             CTask* task = new CTaskComplexKillPedFromBoat(FindPlayerPed(-1));
             SetTask(driver, task, 3, false);
@@ -586,9 +590,9 @@ void CCarAI::AddPoliceCarOccupants(CVehicle* pVehicle,
             CPed* passenger = pVehicle->SetupPassenger(0, -1, false, false);
             if (WantedLevelViaPed() >= 3) {
                 if (RandomFloatInRange(0.0f, 1.0f) < 0.25f)
-                    driver->GiveDelayedWeapon(25, 1000);
+                    driver->GiveDelayedWeapon(static_cast<eWeaponType>(25), 1000);
                 if (RandomFloatInRange(0.0f, 1.0f) < 0.25f)
-                    passenger->GiveDelayedWeapon(25, 1000);
+                    passenger->GiveDelayedWeapon(static_cast<eWeaponType>(25), 1000);
             }
             At<CPedIntelligence*>(driver, 0x538)->ClearTasks(true, true);
             SetTask(driver,

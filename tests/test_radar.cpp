@@ -61,7 +61,7 @@ public:
 };
 class CPlayerPed {
 public:
-    uint8 IsHidden();
+    uint8 IsHidden() const;
 };
 class CPlayerInfo {
 public:
@@ -128,21 +128,24 @@ uint8 CTheZones::ZonesRevealed;
 uint16 CTheZones::TotalNumberOfNavigationZones;
 uint8* CTheZones::NavigationZoneArray;
 uint8* CTheZones::ZoneInfoArray;
+class CZoneInfo;
 class CGangWars {
 public:
     static uint8 bGangWarsActive;
-    static uint8 CanPlayerStartAGangWarHere(void*);
+    static uint8 CanPlayerStartAGangWarHere(CZoneInfo*);
 };
 uint8 CGangWars::bGangWarsActive;
 class C3dMarkers {
 public:
     static int32 coneCount;
     static int32 setCount;
-    static void PlaceMarkerSet(uint64, uint16, CVector&, float, uint8,
-                               uint8, uint8, uint8, uint16, float,
+    static void PlaceMarkerSet(unsigned long long, uint16, CVector&,
+                               float, uint8, uint8, uint8, uint8, uint16,
+                               float,
                                int16);
-    static void PlaceMarkerCone(uint64, CVector&, float, uint8, uint8,
-                                uint8, uint8, uint16, float, int16,
+    static void PlaceMarkerCone(unsigned long long, CVector&, float,
+                                uint8, uint8, uint8, uint8, uint16,
+                                float, int16,
                                 uint8);
     static uint32 COLMISSIONMARKER;
 };
@@ -282,7 +285,7 @@ int32 CTxdStore::FindTxdSlot(char const*) { return 0; }
 void CTxdStore::SetCurrentTxd(int32, char const*) {}
 int32 CHID::GetInputType() { return 0; }
 void CEntryExit::GetPositionRelativeToOutsideWorld(CVector&) {}
-uint8 CPlayerPed::IsHidden() { return 0; }
+uint8 CPlayerPed::IsHidden() const { return 0; }
 uint8 CPlayerInfo::IsPlayerInRemoteMode() { return 0; }
 uint8 CGameLogic::IsCoopGameGoingOn() { return 0; }
 int32 CCamera::GetLookDirection() { return 3; }
@@ -290,19 +293,19 @@ int32 CPickups::GetActualPickupIndex(int32) { return -1; }
 uint8 CTheScripts::IsPlayerOnAMission() { return 0; }
 int32 CTheScripts::GetActualScriptThingIndex(int32, uint8) { return -1; }
 int32 CTheZones::GetCurrentZoneLockedOrUnlocked(float, float) { return 1; }
-uint8 CGangWars::CanPlayerStartAGangWarHere(void*) { return 0; }
+uint8 CGangWars::CanPlayerStartAGangWarHere(CZoneInfo*) { return 0; }
 uint32 CHudColours::GetIntColour(uint8 index) {
     return (static_cast<uint32>(index) << 24) |
            (static_cast<uint32>(index + 1) << 16) |
            (static_cast<uint32>(index + 2) << 8) | 0xAB;
 }
 void CTheScripts::ScriptDebugLine3D(float, float, float, float, float, float, uint32, uint32) {}
-void C3dMarkers::PlaceMarkerSet(uint64, uint16, CVector&, float, uint8,
+void C3dMarkers::PlaceMarkerSet(unsigned long long, uint16, CVector&, float, uint8,
                                 uint8, uint8, uint8, uint16, float,
                                 int16) {
     setCount++;
 }
-void C3dMarkers::PlaceMarkerCone(uint64, CVector&, float, uint8, uint8,
+void C3dMarkers::PlaceMarkerCone(unsigned long long, CVector&, float, uint8, uint8,
                                  uint8, uint8, uint16, float, int16,
                                  uint8) {
     coneCount++;

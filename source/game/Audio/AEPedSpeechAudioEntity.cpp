@@ -168,7 +168,7 @@ public:
 class CPedGroupMembership {
 public:
     int32 CountMembersExcludingLeader() const;
-    CPed* GetMember(int32 index);
+    CPed* GetMember(int32 index) const;
 };
 
 class CPedGroups {

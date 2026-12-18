@@ -265,7 +265,7 @@ WEAK void stub_steer_ai(void*)
     asm("_ZN8CCarCtrl21SteerAICarWithPhysicsEP8CVehicle");
 WEAK void stub_steer_ai(void*) {}
 WEAK void stub_shadow(void*, int32)
-    asm("_ZN8CShadows21StoreShadowForVehicleEP8CVehicle11eVehShdType");
+    asm("_ZN8CShadows21StoreShadowForVehicleEP8CVehicle12VEH_SHD_TYPE");
 WEAK void stub_shadow(void*, int32) { ++cntShadow; }
 WEAK void stub_bomb(void*) asm("_ZN8CVehicle12ActivateBombEv");
 WEAK void stub_bomb(void*) {}

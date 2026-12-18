@@ -186,13 +186,13 @@ long stub_f92(...) __asm__("_ZN4CPed16SetCurrentWeaponEi");
 long stub_f92(...) { return 0; }
 long stub_f93(...) __asm__("_ZN4CPed17GiveDelayedWeaponE11eWeaponTypej");
 long stub_f93(...) { return 0; }
-void stub_del94(void* p, unsigned long) __asm__("_ZN4CPeddlEPvm");
-void stub_del94(void* p, unsigned long) { std::free(p); }
+void stub_del94(void* p) __asm__("_ZN4CPeddlEPv");
+void stub_del94(void* p) { std::free(p); }
 void* stub_new95(unsigned long size) __asm__("_ZN4CPednwEm");
 void* stub_new95(unsigned long size) { return std::malloc(size); }
 char stub_g96[65536] __asm__("_ZN5CGame8currAreaE");
-void stub_del97(void* p, unsigned long) __asm__("_ZN5CTaskdlEPvm");
-void stub_del97(void* p, unsigned long) { std::free(p); }
+void stub_del97(void* p) __asm__("_ZN5CTaskdlEPv");
+void stub_del97(void* p) { std::free(p); }
 void* stub_new98(unsigned long size) __asm__("_ZN5CTasknwEm");
 void* stub_new98(unsigned long size) { return std::malloc(size); }
 char stub_g99[65536] __asm__("_ZN6CCheat15m_aCheatsActiveE");
@@ -253,8 +253,8 @@ long stub_f132(...) __asm__("_ZN7CObject15SetRelatedDummyEP12CDummyObject");
 long stub_f132(...) { return 0; }
 long stub_f133(...) __asm__("_ZN7CObjectC1Eib");
 long stub_f133(...) { return 0; }
-void stub_del134(void* p, unsigned long) __asm__("_ZN7CObjectdlEPvm");
-void stub_del134(void* p, unsigned long) { std::free(p); }
+void stub_del134(void* p) __asm__("_ZN7CObjectdlEPv");
+void stub_del134(void* p) { std::free(p); }
 void* stub_new135(unsigned long size) __asm__("_ZN7CObjectnwEm");
 void* stub_new135(unsigned long size) { return std::malloc(size); }
 long stub_f136(...) __asm__("_ZN7CVector9NormaliseEv") __attribute__((weak));
@@ -277,8 +277,8 @@ long stub_f148(...) __asm__("_ZN8CFileMgr9ChangeDirEPKc");
 long stub_f148(...) { return 0; }
 long stub_f149(...) __asm__("_ZN8CFileMgr9CloseFileEy");
 long stub_f149(...) { return 0; }
-void stub_del150(void* p, unsigned long) __asm__("_ZN8CVehicledlEPvm");
-void stub_del150(void* p, unsigned long) { std::free(p); }
+void stub_del150(void* p) __asm__("_ZN8CVehicledlEPv");
+void stub_del150(void* p) { std::free(p); }
 void* stub_new151(unsigned long size) __asm__("_ZN8CVehiclenwEm");
 void* stub_new151(unsigned long size) { return std::malloc(size); }
 char stub_g152[65536] __asm__("_ZN8CWeather13WeatherRegionE");

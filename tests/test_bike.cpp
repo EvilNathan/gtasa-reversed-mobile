@@ -246,9 +246,9 @@ WEAK long stub_119() asm("_ZN8CCarCtrl22MapCouldMoveInThisAreaEff");
 WEAK long stub_119() { return 0; }
 WEAK long stub_120() asm("_ZN8CCarCtrl26SwitchVehicleToRealPhysicsEP8CVehicle");
 WEAK long stub_120() { return 0; }
-WEAK long stub_121() asm("_ZN8CCoronas14RegisterCoronaEmP7CEntityhhhhRK7CVectorffhhhhhfbfbfbb");
+WEAK long stub_121() asm("_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVectorffhhhhhfbfbfbb");
 WEAK long stub_121() { return 0; }
-WEAK long stub_122() asm("_ZN8CShadows21StoreShadowForVehicleEP8CVehicle11eVehShdType");
+WEAK long stub_122() asm("_ZN8CShadows21StoreShadowForVehicleEP8CVehicle12VEH_SHD_TYPE");
 WEAK long stub_122() { return 0; }
 WEAK long stub_123() asm("_ZN8CVehicle10SetTowLinkEPS_b");
 WEAK long stub_123() { return 0; }

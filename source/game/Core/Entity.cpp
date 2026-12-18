@@ -173,7 +173,7 @@ public:
                                           int32 numLines, char* line1,
                                           char* line2, char* line3,
                                           char* line4, int32 numLetters,
-                                          uint16 palette); // 0x6C9B48
+                                          uint8 palette); // 0x6C9B48
     static void RenderRoadsignAtomic(RpAtomic* atomic,
                                      const CVector& cameraPos); // 0x6C9BC0
 };
@@ -241,7 +241,8 @@ public:
     // The 4th uint8 after the texture is not stored by
     // ProcessLightsForEntity (uninitialised stack byte in the
     // original, TERAMATI); 0 is passed here (deviation noted).
-    static void RegisterCorona(uint64 id, CEntity* entity, uint8 r,
+    static void RegisterCorona(unsigned long long id, CEntity* entity,
+                               uint8 r,
                                uint8 g, uint8 b, uint8 a,
                                const CVector& pos, float size, float range,
                                RwTexture* texture, uint8 type, uint8 flare,
@@ -253,7 +254,8 @@ public:
 };
 class CMotionBlurStreaks {
 public:
-    static void RegisterStreak(uint64 id, uint8 r, uint8 g, uint8 b,
+    static void RegisterStreak(unsigned long long id, uint8 r, uint8 g,
+                               uint8 b,
                                uint8 a, CVector from, CVector to); // 0x6E4978
 };
 class CWaterLevel {

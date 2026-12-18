@@ -182,7 +182,7 @@ public:
     uint8 b; // 0x02
     uint8 a; // 0x03
 
-    CRGBA(); // external (inlined in the original)
+    CRGBA() = default; // inlined empty in the original (no symbol)
     CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_); // external
     ~CRGBA() {} // inlined empty in the original (TERAMATI: no call
                 // in ~CWidget)

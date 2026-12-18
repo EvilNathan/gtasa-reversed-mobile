@@ -135,7 +135,7 @@ public:
 };
 
 const char* AND_FileGetArchiveName(OSFileArchive archive);
-void* NVThreadSpawnProc(void* spawn);  // forwards spawn->handle to ANDRunThread
+void* NVThreadSpawnProc(void* spawn) asm("_ZL17NVThreadSpawnProcPv"); // static in original 0x332040
 
 // Minimal JNI surface, offsets TERAMATI: NewStringUTF vtable+0x538
 // (index 167), DeleteLocalRef vtable+0xb8 (index 23).

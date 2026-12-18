@@ -42,7 +42,7 @@ extern "C" __attribute__((weak)) void stub_fn_15() asm("_Z13RwTextureReadPKcS0_"
 void stub_fn_15() {}
 extern "C" __attribute__((weak)) void stub_fn_16() asm("_Z14RwFrameDestroyP7RwFrame");
 void stub_fn_16() {}
-extern "C" __attribute__((weak)) void stub_fn_17() asm("_Z14RwMatrixUpdatePv");
+extern "C" __attribute__((weak)) void stub_fn_17() asm("_Z14RwMatrixUpdateP11RwMatrixTag");
 void stub_fn_17() {}
 extern "C" __attribute__((weak)) void stub_fn_18() asm("_Z14SetCompAlphaCBP10RpMaterialPv");
 void stub_fn_18() {}
@@ -122,13 +122,13 @@ void stub_fn_50() {}
 alignas(16) __attribute__((weak)) char stub_data_51[0x10000] asm("_ZN10CStreaming16ms_aInfoForModelE");
 extern "C" __attribute__((weak)) void stub_fn_52() asm("_ZN10CStreaming19SetModelIsDeletableEi");
 void stub_fn_52() {}
-extern "C" __attribute__((weak)) void stub_fn_53() asm("_ZN10FxSystem_c12SetConstTimeEbf");
+extern "C" __attribute__((weak)) void stub_fn_53() asm("_ZN10FxSystem_c12SetConstTimeEhf");
 void stub_fn_53() {}
 extern "C" __attribute__((weak)) void stub_fn_54() asm("_ZN10FxSystem_c4KillEv");
 void stub_fn_54() {}
 extern "C" __attribute__((weak)) void stub_fn_55() asm("_ZN10FxSystem_c4PlayEv");
 void stub_fn_55() {}
-extern "C" __attribute__((weak)) void stub_fn_56() asm("_ZN10FxSystem_c9SetVelAddE7CVector");
+extern "C" __attribute__((weak)) void stub_fn_56() asm("_ZN10FxSystem_c9SetVelAddEP5RwV3d");
 void stub_fn_56() {}
 extern "C" __attribute__((weak)) void stub_fn_57() asm("_ZN11CAutomobile14NitrousControlEa");
 void stub_fn_57() {}
@@ -142,7 +142,7 @@ extern "C" __attribute__((weak)) void stub_fn_61() asm("_ZN11CPlayerInfo9AddHeal
 void stub_fn_61() {}
 extern "C" __attribute__((weak)) void stub_fn_62() asm("_ZN11CPopulation11AddPedInCarEP8CVehiclebiibb");
 void stub_fn_62() {}
-extern "C" __attribute__((weak)) void stub_fn_63() asm("_ZN11CPopulation6AddPedEijRK7CVectorb");
+extern "C" __attribute__((weak)) void stub_fn_63() asm("_ZN11CPopulation6AddPedE8ePedTypejRK7CVectorb");
 void stub_fn_63() {}
 extern "C" __attribute__((weak)) void stub_fn_64() asm("_ZN11CPopulation9RemovePedEP4CPed");
 void stub_fn_64() {}
@@ -216,7 +216,7 @@ extern "C" __attribute__((weak)) void stub_fn_91() asm("_ZN14SurfaceInfos_c7IsWa
 void stub_fn_91() {}
 extern "C" __attribute__((weak)) void stub_fn_92() asm("_ZN15CClumpModelInfo14GetFrameFromIdEP7RpClumpi");
 void stub_fn_92() {}
-extern "C" __attribute__((weak)) void stub_fn_93() asm("_ZN16IKChainManager_c6LookAtEPcP4CPedP7CEntityiiPvhfiih");
+extern "C" __attribute__((weak)) void stub_fn_93() asm("_ZN16IKChainManager_c6LookAtEPcP4CPedP7CEntityiiP5RwV3dhfiih");
 void stub_fn_93() {}
 extern "C" __attribute__((weak)) void stub_fn_94() asm("_ZN17CEventVehicleDiedC1EP8CVehicle");
 void stub_fn_94() {}
@@ -251,7 +251,7 @@ extern "C" __attribute__((weak)) void stub_fn_110() asm("_ZN17CVehicleModelInfo2
 void stub_fn_110() {}
 extern "C" __attribute__((weak)) void stub_fn_111() asm("_ZN17CVehicleModelInfo45GetMaximumNumberOfPassengersFromNumberOfDoorsEi");
 void stub_fn_111() {}
-extern "C" __attribute__((weak)) void stub_fn_112() asm("_ZN18CCustomCarPlateMgr18CreatePlateTextureEPca");
+extern "C" __attribute__((weak)) void stub_fn_112() asm("_ZN18CCustomCarPlateMgr18CreatePlateTextureEPch");
 void stub_fn_112() {}
 extern "C" __attribute__((weak)) void stub_fn_113() asm("_ZN18CVisibilityPlugins11SetAtomicIdEP8RpAtomici");
 void stub_fn_113() {}
@@ -347,7 +347,7 @@ extern "C" __attribute__((weak)) void stub_fn_154() asm("_ZN5CRope6RemoveEv");
 void stub_fn_154() {}
 alignas(16) __attribute__((weak)) char stub_data_155[0x10000] asm("_ZN6CClock18ms_nGameClockHoursE");
 alignas(16) __attribute__((weak)) char stub_data_156[0x10000] asm("_ZN6CClock20ms_nGameClockMinutesE");
-extern "C" __attribute__((weak)) void stub_fn_157() asm("_ZN6CCrime11ReportCrimeEiP7CEntityP4CPed");
+extern "C" __attribute__((weak)) void stub_fn_157() asm("_ZN6CCrime11ReportCrimeE10eCrimeTypeP7CEntityP4CPed");
 void stub_fn_157() {}
 alignas(16) __attribute__((weak)) char stub_data_158[0x10000] asm("_ZN6CPools11ms_pPedPoolE");
 alignas(16) __attribute__((weak)) char stub_data_159[0x10000] asm("_ZN6CPools15ms_pVehiclePoolE");
@@ -356,13 +356,13 @@ void stub_fn_160() {}
 extern "C" __attribute__((weak)) void stub_fn_161() asm("_ZN6CRopes12RegisterRopeEyj7CVectorbhbP9CPhysicali");
 void stub_fn_161() {}
 alignas(16) __attribute__((weak)) char stub_data_162[0x10000] asm("_ZN6CRopes6aRopesE");
-extern "C" __attribute__((weak)) void stub_fn_163() asm("_ZN6CRopes8FindRopeEm");
+extern "C" __attribute__((weak)) void stub_fn_163() asm("_ZN6CRopes8FindRopeEy");
 void stub_fn_163() {}
 extern "C" __attribute__((weak)) void stub_fn_164() asm("_ZN6CStats12GetStatValueEt");
 void stub_fn_164() {}
 extern "C" __attribute__((weak)) void stub_fn_165() asm("_ZN6CStats12SetStatValueEtf");
 void stub_fn_165() {}
-extern "C" __attribute__((weak)) void stub_fn_166() asm("_ZN6CStats13IncrementStatEif");
+extern "C" __attribute__((weak)) void stub_fn_166() asm("_ZN6CStats13IncrementStatEtf");
 void stub_fn_166() {}
 extern "C" __attribute__((weak)) void stub_fn_167() asm("_ZN6CStats21GetPercentageProgressEv");
 void stub_fn_167() {}
@@ -420,11 +420,11 @@ extern "C" __attribute__((weak)) void stub_fn_195() asm("_ZN7CMatrixD1Ev");
 void stub_fn_195() {}
 extern "C" __attribute__((weak)) void stub_fn_196() asm("_ZN7CVector15NormaliseAndMagEv");
 void stub_fn_196() {}
-extern "C" __attribute__((weak)) void stub_fn_197() asm("_ZN7CWeapon11AddGunshellEP7CEntity7CVectorff");
+extern "C" __attribute__((weak)) void stub_fn_197() asm("_ZN7CWeapon11AddGunshellEP7CEntityRK7CVectorRK9CVector2Df");
 void stub_fn_197() {}
-extern "C" __attribute__((weak)) void stub_fn_198() asm("_ZN7CWeapon14FireInstantHitEP7CEntityP7CVectorS3_");
+extern "C" __attribute__((weak)) void stub_fn_198() asm("_ZN7CWeapon14FireInstantHitEP7CEntityP7CVectorS3_S1_S3_S3_bb");
 void stub_fn_198() {}
-extern "C" __attribute__((weak)) void stub_fn_199() asm("_ZN7CWeaponC1E11eWeaponTypej");
+extern "C" __attribute__((weak)) void stub_fn_199() asm("_ZN7CWeaponC1E11eWeaponTypei");
 void stub_fn_199() {}
 extern "C" __attribute__((weak)) void stub_fn_200() asm("_ZN7CWeaponD1Ev");
 void stub_fn_200() {}
@@ -450,7 +450,7 @@ alignas(16) __attribute__((weak)) char stub_data_204[0x10000] asm("_ZN8CCarCtrl1
 alignas(16) __attribute__((weak)) char stub_data_205[0x10000] asm("_ZN8CCarCtrl19NumFireTrucksOnDutyE");
 extern "C" __attribute__((weak)) void stub_fn_206() asm("_ZN8CClothes13RebuildPlayerEP10CPlayerPedb");
 void stub_fn_206() {}
-extern "C" __attribute__((weak)) void stub_fn_207() asm("_ZN8CGarages14TriggerMessageEPKcij");
+extern "C" __attribute__((weak)) void stub_fn_207() asm("_ZN8CGarages14TriggerMessageEPcsts");
 void stub_fn_207() {}
 alignas(16) __attribute__((weak)) char stub_data_208[0x10000] asm("_ZN8CMirrors12TypeOfMirrorE");
 alignas(16) __attribute__((weak)) char stub_data_209[0x10000] asm("_ZN8CWeather4RainE");

@@ -29,7 +29,7 @@ public:
     virtual ~CPed();
     char _pad[0x988 - 8];
     static void* operator new(std::size_t size);
-    static void operator delete(void* ptr, std::size_t size);
+    static void operator delete(void* ptr);
     bool CanBeDeleted();
     bool IsPlayer() const;
     void GiveWeapon(eWeaponType weapon, uint32 ammo, bool flag);
@@ -58,7 +58,7 @@ public:
     virtual ~CVehicle();
     char _pad[0xBC8 - 8];
     static void* operator new(std::size_t size);
-    static void operator delete(void* ptr, std::size_t size);
+    static void operator delete(void* ptr);
     bool UsesSiren() const;
 };
 class CAutomobile : public CVehicle {
@@ -72,7 +72,7 @@ public:
     virtual ~CObject();
     char _pad[0x1F8 - 8];
     static void* operator new(std::size_t size);
-    static void operator delete(void* ptr, std::size_t size);
+    static void operator delete(void* ptr);
     CObject(int32 model, bool flag);
     bool CanBeDeleted();
     void SetRelatedDummy(CDummyObject* dummy);
@@ -92,7 +92,7 @@ class CTask {
 public:
     virtual ~CTask();
     static void* operator new(std::size_t size);
-    static void operator delete(void* ptr, std::size_t size);
+    static void operator delete(void* ptr);
 };
 class CTaskComplexWander : public CTask {
 public:

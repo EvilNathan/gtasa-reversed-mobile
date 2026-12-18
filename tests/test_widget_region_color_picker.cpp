@@ -36,7 +36,6 @@ static int32 g_touchPosIndex[4];
 static CVector2D g_touchPosQueue[4];
 
 // ---- weak stubs: already reversed ---------------------------------
-WEAK CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 WEAK CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
 WEAK CSprite2d::CSprite2d() : m_pTexture(nullptr) {}

@@ -64,7 +64,8 @@ public:
 
 class CRopes {
 public:
-    static int32 RegisterRope(uint64 id, uint32 type, CVector pos,
+    static int32 RegisterRope(unsigned long long id, uint32 type,
+        CVector pos, // 0x4F96D8 (y, not uint64=m)
         bool a, uint8 b, bool c, CPhysical* physical,
         int32 time); // 0x4F96D8
     static void SetSpeedOfTopNode(uint32 id, CVector speed); // 0x4F9FC4

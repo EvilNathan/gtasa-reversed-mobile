@@ -73,7 +73,7 @@ public:
     CPed* PickRandomPassenger();
     void AddVehicleUpgrade(int32 upgrade);
     CPed* SetupPassenger(int32 seat, int32 rating, bool a, bool b);
-    void SetUpDriver(bool a, bool b, bool c);
+    CPed* SetUpDriver(int32 rating, bool a, bool b); // 0x6A8578
     void FireFixedMachineGuns();
     void UpdateLightingFromStoredPolys();
 };
@@ -1308,7 +1308,7 @@ class CRoadBlocks {
 public:
     static void GenerateRoadBlockPedsForCar(CVehicle* veh,
                                             int32 position,
-                                            int32 pedType);
+                                            ePedType pedType); // 0x3EEAF0
 };
 class CCranes {
 public:
@@ -1323,9 +1323,10 @@ class CGarages {
 public:
     static bool IsPointWithinHideOutGarage(CVector& pos);
 };
+struct RpClump;
 class CVisibilityPlugins {
 public:
-    static int32 GetClumpAlpha(void* clump);
+    static int32 GetClumpAlpha(RpClump* clump); // 0x6FA290
 };
 class CDebug {
 public:
@@ -1360,7 +1361,8 @@ void CCarCtrl::RemoveDistantCars() {
             continue;
         CRoadBlocks::GenerateRoadBlockPedsForCar(
             veh, At<uint8>(veh, 0x61F),
-            veh->IsLawEnforcementVehicle() ? 6 : 7);
+            static_cast<ePedType>(
+                veh->IsLawEnforcementVehicle() ? 6 : 7));
         VehicleFlags(veh) &= ~(1ULL << 20);
     }
 }
@@ -1380,7 +1382,8 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle* pVehicle) {
         !CCranes::IsThisCarBeingTargettedByAnyCrane(pVehicle)) {
         if (At<uint8>(pVehicle, 0x56A) & 0x4) { // bFadeOut
             if (CVisibilityPlugins::GetClumpAlpha(
-                    pVehicle->m_pRwObject) == 0) {
+                    reinterpret_cast<RpClump*>(
+                        pVehicle->m_pRwObject)) == 0) {
                 DeleteFromWorld(pVehicle);
                 return;
             }
@@ -1554,14 +1557,17 @@ public:
                                float perc, int32 time,
                                CVector& point, CVector& tangent);
 };
+class CColLine;
+class CColSphere;
 class CCollision {
 public:
-    static bool ProcessLineSphere(const void* line,
-                                  const void* sphere,
-                                  void* colPoint, float& dist);
+    static bool ProcessLineSphere(const CColLine& line,
+                                  const CColSphere& sphere,
+                                  CColPoint& colPoint,
+                                  float& dist); // 0x39D8E8
     static bool IsStoredPolyStillValidVerticalLine(
-        const CVector& pos, float distZ, void* colPoint,
-        void* storedPoly);
+        const CVector& pos, float distZ, CColPoint& colPoint,
+        CStoredCollPoly* storedPoly); // 0x39F5C0
 };
 static CAutoPilot& AutoPilot(CVehicle* veh) {
     return At<CAutoPilot>(veh, 0x4C0);
@@ -1739,8 +1745,10 @@ void CCarCtrl::DragCarToPoint(CVehicle* pVehicle,
     char colPointBuf[0x40];
     float dist = 1.0f;
     CVector rear;
-    if (CCollision::ProcessLineSphere(&line, &sphere, colPointBuf,
-                                      dist)) {
+    if (CCollision::ProcessLineSphere(
+            reinterpret_cast<const CColLine&>(line),
+            reinterpret_cast<const CColSphere&>(sphere),
+            *reinterpret_cast<CColPoint*>(colPointBuf), dist)) {
         rear = At<CVector>(colPointBuf, 0);
     } else {
         float dx = pPoint->x - rearNeg.x;
@@ -1754,7 +1762,9 @@ void CCarCtrl::DragCarToPoint(CVehicle* pVehicle,
         CVector probe(x, y, centreZ + range);
         At<uint8>(pVehicle, 0x511)++;
         if (CCollision::IsStoredPolyStillValidVerticalLine(
-                probe, centreZ - range, colPointBuf, polys))
+                probe, centreZ - range,
+                *reinterpret_cast<CColPoint*>(colPointBuf),
+                reinterpret_cast<CStoredCollPoly*>(polys)))
             return At<float>(colPointBuf, 0x8);
         CEntity* hit = nullptr;
         probe.z = centreZ + 1.5f;

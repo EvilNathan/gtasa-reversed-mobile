@@ -109,10 +109,10 @@ WEAK void stub_RegisterRef(void*, void**) asm("_ZN7CEntity17RegisterReferenceEPP
 WEAK void stub_RegisterRef(void*, void**) { ++g_registerRefCalls; }
 WEAK bool stub_GetCollided(void*, void*) asm("_ZN9CPhysical18GetHasCollidedWithEP7CEntity");
 WEAK bool stub_GetCollided(void*, void*) { return g_collided != 0; }
-WEAK void stub_GiveWeapon(void*, int, unsigned) asm("_ZN4CPed17GiveDelayedWeaponEij");
+WEAK void stub_GiveWeapon(void*, int, unsigned) asm("_ZN4CPed17GiveDelayedWeaponE11eWeaponTypej");
 WEAK void stub_GiveWeapon(void*, int, unsigned) { ++g_weaponCalls; }
 WEAK void stub_Attach(void*, void*, Vec3, unsigned short, float, int)
-    asm("_ZN4CPed17AttachPedToEntityEP7CEntity7CVectortfi");
+    asm("_ZN4CPed17AttachPedToEntityEP7CEntity7CVectortf11eWeaponType");
 WEAK void stub_Attach(void*, void*, Vec3, unsigned short, float, int) {
     ++g_attachCalls;
 }
@@ -151,7 +151,7 @@ WEAK void stub_Medic(void*, ...) asm("_ZN32CTaskComplexMedicTreatInjuredPedC1EP8
 WEAK void stub_Medic(void*, ...) {}
 WEAK void stub_FireTruck(void*, ...) asm("_ZN26CTaskComplexDriveFireTruckC1EP8CVehicleP4CPedb");
 WEAK void stub_FireTruck(void*, ...) {}
-WEAK void stub_CarDrive(void*, ...) asm("_ZN19CTaskSimpleCarDriveC1EP8CVehiclePvb");
+WEAK void stub_CarDrive(void*, ...) asm("_ZN19CTaskSimpleCarDriveC1EP8CVehicleP28CTaskUtilityLineUpPedWithCarb");
 WEAK void stub_CarDrive(void*, ...) {}
 WEAK void stub_KillBoat(void*, ...) asm("_ZN27CTaskComplexKillPedFromBoatC1EP4CPed");
 WEAK void stub_KillBoat(void*, ...) {}

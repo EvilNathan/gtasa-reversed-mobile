@@ -220,7 +220,8 @@ public:
 
 class CCoronas {
 public:
-    static void RegisterCorona(uint64 id, CEntity* entity, uint8 r,
+    static void RegisterCorona(unsigned long long id, // 0x6C7174 (y)
+        CEntity* entity, uint8 r,
         uint8 g, uint8 b, uint8 a, const CVector& pos, float radius,
         float range, uint8 c, uint8 d, uint8 e, uint8 f, uint8 g2,
         float h, bool i, float j, bool k, float l, bool m, bool n);
@@ -233,11 +234,11 @@ public:
                          uint8 a, bool b2, CEntity* entity);
 };
 
-enum eVehShdType : int32;
+enum VEH_SHD_TYPE : int32;
 class CShadows {
 public:
     static void StoreShadowForVehicle(CVehicle* vehicle,
-                                      eVehShdType type);
+                                      VEH_SHD_TYPE type); // 0x6DDE2C
 };
 
 class CDarkel {

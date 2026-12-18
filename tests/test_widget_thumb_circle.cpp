@@ -52,7 +52,6 @@ static DrawCall g_draws[16];
 static int g_drawCount;
 
 // ---- strong stubs: not yet reversed --------------------------------
-CRGBA::CRGBA() : r(0), g(0), b(0), a(0) {}
 CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
 

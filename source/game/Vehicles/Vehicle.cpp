@@ -159,7 +159,7 @@ public:
 class CRopes {
 public:
     static CRope aRopes[]; // stride 0x340 TERAMATI
-    static int32 FindRope(uint64 id);
+    static int32 FindRope(unsigned long long id); // 0x4FA410 (y, not uint64=m)
 };
 
 class FxPrtMult_c {
@@ -176,9 +176,9 @@ public:
     void SetMatrix(RwMatrixTag* matrix); // name INFERENSI
     void Play();                         // name INFERENSI
     void Stop();                         // name INFERENSI
-    void SetConstTime(bool a, float b);  // name INFERENSI
+    void SetConstTime(uint8 a, float b); // 0x43F6D8
     void Kill();
-    void SetVelAdd(CVector vel);
+    void SetVelAdd(RwV3d* vel); // 0x43F718
 };
 class FxManager_c {
 public:
@@ -925,7 +925,7 @@ void CVehicle::RemoveLighting(bool) {
 // ---- collision/model externals ----
 class CCustomCarPlateMgr {
 public:
-    static RwTexture* CreatePlateTexture(char* text, int8 type);
+    static RwTexture* CreatePlateTexture(char* text, uint8 type); // 0x6C8B14
 };
 
 // 0x6A60B0. Mobile logic read from disassembly; field names
@@ -1112,7 +1112,7 @@ bool CVehicle::CustomCarPlate_TextureCreate(
         return false;
     if (char* text = modelInfo->GetCustomCarPlateText()) {
         pCustomPlateTexture = CCustomCarPlateMgr::CreatePlateTexture(
-            text, At<int8>(modelInfo, 0x61));
+            text, static_cast<uint8>(At<int8>(modelInfo, 0x61)));
         modelInfo->SetCustomCarPlateText(nullptr);
         At<uint8>(modelInfo, 0x61) = 0xFF;
     } else {
@@ -1459,19 +1459,20 @@ public:
 class CStats {
 public:
     static float GetPercentageProgress();
-    static void IncrementStat(int32 stat, float value);
+    static void IncrementStat(uint16 stat, float value); // 0x4FAED0
     static void SetStatValue(uint16 stat, float value);
     static float GetStatValue(uint16 stat);
 };
+enum eCrimeType : int32;
 class CCrime {
 public:
-    static void ReportCrime(int32 crime, CEntity* entity,
-                            CPed* ped);
+    static void ReportCrime(eCrimeType crime, CEntity* entity,
+                            CPed* ped); // 0x4C9E00
 };
 class IKChainManager_c {
 public:
     void LookAt(char* name, CPed* ped, CEntity* entity, int32 time,
-                int32 bone, void* offset, uint8 useTorso,
+                int32 bone, RwV3d* offset, uint8 useTorso, // 0x5D3884
                 float speed, int32 blendTime, int32 priority,
                 uint8 inVehicle);
 };
@@ -1641,7 +1642,7 @@ void CVehicle::InflictDamage(CEntity* damager, eWeaponType weapon,
                               : m_vehicleType == 4 ? 0x13
                                                    : 0x11;
                 CCrime::ReportCrime(
-                    crime, this,
+                    static_cast<eCrimeType>(crime), this,
                     reinterpret_cast<CPed*>(damager));
             }
             if (weapon == 51) { // explosion
@@ -1711,14 +1712,15 @@ void CVehicle::ReactToVehicleDamage(CPed* dmgCauser) {
 }
 
 // ---- driver/passengers ----
+enum ePedType : int32;
 class CPopulation {
 public:
     static CPed* AddPedInCar(CVehicle* vehicle, bool driver,
                              int32 pedType, int32 seat, bool male,
                              bool criminal);
     static void RemovePed(CPed* ped);
-    static CPed* AddPed(int32 pedType, uint32 model,
-                        const CVector& pos, bool a);
+    static CPed* AddPed(ePedType pedType, uint32 model,
+                        const CVector& pos, bool a); // 0x5CEB40
 };
 class CGameLogic {
 public:
@@ -2016,8 +2018,8 @@ bool CVehicle::CanPedLeanOut(CPed* ped) const {
 // ---- queries/state ----
 class CGarages {
 public:
-    static void TriggerMessage(const char* text, int32 a,
-                               uint32 time);
+    static void TriggerMessage(char* text, int16 a, uint16 time,
+                               int16 b); // 0x3D795C
 };
 
 // 0x6A8B3C (model list TERAMATI from bit masks)
@@ -2219,7 +2221,9 @@ void CVehicle::ActivateBomb() {
     default:
         return;
     }
-    CGarages::TriggerMessage("GA_12", -1, 3000);
+    // 4th arg -1 INFERENSI (pola TagManager/Pickups).
+    CGarages::TriggerMessage(const_cast<char*>("GA_12"), -1, 3000,
+                            -1);
 }
 
 // 0x6A9598
@@ -2636,7 +2640,7 @@ extern bool g_createDamagedVersion
     asm("_ZN22CDamageAtomicModelInfo23m_bCreateDamagedVersionE");
 RwFrame* RpAtomicGetFrame(RpAtomic* atomic);
 void* RwFrameGetMatrix(RwFrame* frame);
-void RwMatrixUpdate(void* matrix);
+RwMatrixTag* RwMatrixUpdate(RwMatrixTag* matrix); // 0x27E218
 class CCustomCarPlateMgr2 {
 public:
     static void SetupClumpAfterVehicleUpgrade(RpClump* clump,
@@ -2658,7 +2662,7 @@ RpAtomic* CVehicle::CreateUpgradeAtomic(
     At<CQuaternion>(posn, 0).Get(
         reinterpret_cast<RwMatrixTag*>(matrix));
     At<CVector>(matrix, 0x30) = At<CVector>(posn, 0x10);
-    RwMatrixUpdate(matrix);
+    RwMatrixUpdate(reinterpret_cast<RwMatrixTag*>(matrix));
     RpClumpAddAtomic(ClumpOf(this), atomic);
     RwFrameAddChild(parent, frame);
     modelInfo->AddRef();
@@ -2686,7 +2690,7 @@ RpAtomic* CVehicle::CreateReplacementAtomic(
         for (int32 i = 0; i < 16; ++i)
             At<float>(matrix, i * 4) = (i % 5 == 0) ? 1.0f : 0.0f;
         At<uint32>(matrix, 0x40) |= 0x20003;
-        RwMatrixUpdate(matrix);
+        RwMatrixUpdate(reinterpret_cast<RwMatrixTag*>(matrix));
         CVisibilityPlugins::SetFrameHierarchyId(frame, 0ULL);
         RwFrameAddChild(parent, frame);
     } else {
@@ -2729,7 +2733,7 @@ void CVehicle::AddReplacementUpgrade(int32 upgrade, int32 nodeId) {
                 RpAtomicGetFrame(repl));
             At<float>(matrix, 0x30) =
                 At<float>(RwFrameGetMatrix(frame), 0x30) * -2.0f;
-            RwMatrixUpdate(matrix);
+            RwMatrixUpdate(reinterpret_cast<RwMatrixTag*>(matrix));
         }
     } else if (nodeId == 16 || nodeId == 17) { // bumpers
         CCustomCarPlateMgr2::SetupClumpAfterVehicleUpgrade(
@@ -3212,7 +3216,8 @@ void CVehicle::FillVehicleWithPeds(bool setClothes) {
         if (seat >= 0 && pPassengers[seat])
             continue;
         CVector pos = GetPosition();
-        CPed* ped = CPopulation::AddPed(4, 0, pos, false);
+        CPed* ped = CPopulation::AddPed(
+            static_cast<ePedType>(4), 0, pos, false);
         if (!ped)
             continue;
         int32 door = seat < 0
@@ -3352,12 +3357,14 @@ void CVehicle::ProcessOpenDoor(CPed* ped, uint32 component,
 class CWeapon {
 public:
     char pad[0x40];
-    CWeapon(eWeaponType type, uint32 ammo);
+    CWeapon(eWeaponType type, int32 ammo); // 0x7009C0
     ~CWeapon();
-    bool FireInstantHit(CEntity* owner, CVector* start,
-                        CVector* end);
-    void AddGunshell(CEntity* owner, CVector pos, float a,
-                     float b);
+    bool FireInstantHit(CEntity* owner, CVector* origin,
+                        CVector* muzzle, CEntity* target,
+                        CVector* targetPos, CVector* altPos,
+                        bool arg7, bool arg8); // 0x701494
+    void AddGunshell(CEntity* owner, const CVector& pos,
+                     const CVector2D& dir, float size); // 0x70572C
     void Update(CPed* ped); // 0x707730, direct-bl in DoDriveBy
     void FireFromCar(CVehicle* vehicle, bool left, bool right);
     static void DoTankDoomAiming(CEntity* owner, CEntity* target,
@@ -3534,7 +3541,10 @@ void CVehicle::DoPlaneGunFireFX(CWeapon* weapon,
                                 CVector& gunshellPos, int32 fxIdx) {
     (void)fxIdx;
     if (s_bPlaneGunsEjectShellCasings)
-        weapon->AddGunshell(this, gunshellPos, 0.1f, 0.5f);
+        // dir/size mapping INFERENSI, konstanta lama
+        // dipertahankan; nilai asli BELUM TERBUKTI.
+        weapon->AddGunshell(this, gunshellPos,
+                            CVector2D{0.0f, 0.1f}, 0.5f);
     (void)particlePos;
 }
 
@@ -3578,7 +3588,10 @@ void CVehicle::FirePlaneGuns() {
         *m_pMat * gunPos);
     auto fire = [&](int32 gunId) {
         DoPlaneGunFireFX(&weapon, gunPos, shellPos, gunId);
-        weapon.FireInstantHit(this, &shellPos, &shellPos);
+        // arg ekstra INFERENSI dari pola TankControl/
+        // Script7 hunter (nullptr x3, false, true).
+        weapon.FireInstantHit(this, &shellPos, &shellPos, nullptr,
+                              nullptr, nullptr, false, true);
     };
     if (doubleGun) {
         fire(m_GunsCycleIndex * 2);
@@ -3646,7 +3659,9 @@ void CVehicle::AddDamagedVehicleParticles() {
     if (m_fxSysEngOverheat) {
         m_fxSysEngOverheat->SetConstTime(
             1, 1.0f - (m_nHealth - 250.0f) / 400.0f);
-        m_fxSysEngOverheat->SetVelAdd(Scale(m_vecMoveSpeed, 50.0f));
+        CVector velAdd = Scale(m_vecMoveSpeed, 50.0f);
+        m_fxSysEngOverheat->SetVelAdd(
+            reinterpret_cast<RwV3d*>(&velAdd));
     }
 }
 

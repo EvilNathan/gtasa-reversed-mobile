@@ -38,9 +38,8 @@
 //   BMX_PEDAL_LEANSTART is .bss (0.0f at load, TERAMATI).
 //   Their owning header in the original is BELUM TERBUKTI.
 // - CShadows::StoreShadowForVehicle is called through the
-//   Bike.h declaration (eVehShdType); the original mangled
-//   name takes VEH_SHD_TYPE, so that symbol will not match
-//   until Bike.h dedupes the enum name.
+//   Bike.h declaration (VEH_SHD_TYPE, mangling matches
+//   0x6DDE2C).
 // - DWARF Bool8/bool8 parameter types are spelled uint8 here
 //   (same ABI, matches the mangled 'h').
 

@@ -42,6 +42,15 @@ static int g_replaceCalls = 0;
 static int32 g_replaceModel = 0;
 
 // ---- minimal external declarations (mirror TheScripts.cpp) ----------
+class RwOpenGLVertex;
+class RwMatrixTag;
+class RwTexture;
+class RpClump;
+class CColModel;
+class CColPoint;
+class CStoredCollPoly;
+class CEvent;
+class CMatrix;
 class CRGBA {
 public:
     uint8 r, g, b, a;
@@ -67,8 +76,8 @@ public:
 void* CTxdStore::ms_pTxdPool = nullptr;
 class CMenuManager {
 public:
-    __attribute__((used)) void DrawWindowedText(float, float, float, char*, char*, int32) {}
-    __attribute__((used)) void DrawWindow(const CRect&, char*, int32, CRGBA, int32, bool) {}
+    __attribute__((used)) void DrawWindowedText(float, float, float, char*, char*, uint8) {}
+    __attribute__((used)) void DrawWindow(const CRect&, char*, uint8, CRGBA, uint8, uint8) {}
     bool CheckMissionPackValidMenu();
 };
 CMenuManager FrontEndMenuManager;
@@ -79,13 +88,13 @@ public:
     __attribute__((used)) static void* OpenFile(const char*, const char*) {
         return reinterpret_cast<void*>(1);
     }
-    static int32 ReadBytes(void*, void*, int32);
+    static int32 ReadBytes(unsigned long long, char*, int32);
     static int32 CloseFile(unsigned long long);
 };
 char gString[256];
 class CText {
 public:
-    __attribute__((used)) void Load(bool) {}
+    __attribute__((used)) void Load(uint8) {}
     __attribute__((used)) void GetNameOfLoadedMissionText(char* out) {
         std::memset(out, 0, 8);
         std::memcpy(out, "TEST", 4);
@@ -101,7 +110,7 @@ bool CGame::bMissionPackGame = false;
 class CScriptsForBrains {
 public:
     __attribute__((used)) void Init() {}
-    __attribute__((used)) void StartNewStreamedScriptBrain(uint8, CEntity*, int32) {}
+    __attribute__((used)) void StartNewStreamedScriptBrain(uint8, CEntity*, uint8) {}
 };
 class CScriptResourceManager {
 public:
@@ -130,7 +139,7 @@ public:
 class CPedGroups {
 public:
     __attribute__((used)) static void Init() {}
-    static void* GetPedsGroup(CPed*);
+    static void* GetPedsGroup(const CPed*);
     static uint16 ScriptReferenceIndex[8];
     static uint8 ms_activeGroups[8];
 };
@@ -225,17 +234,17 @@ public:
 int32 CObject::nNoTempObjects = 0;
 class CPed : public CEntity {
 public:
-    bool IsPlayer();
+    bool IsPlayer() const;
     bool CanBeDeleted();
-    __attribute__((used)) void SetCharCreatedBy(int32) {}
+    __attribute__((used)) void SetCharCreatedBy(uint8) {}
 };
 class CVehicle : public CEntity {
 public:
-    bool CanBeDeleted();
+    bool CanBeDeleted() const;
     __attribute__((used)) void RemovePassenger(CPed*) {}
     __attribute__((used)) void RemoveDriver(bool) {}
-    bool IsLawEnforcementVehicle();
-    __attribute__((used)) void ChangeLawEnforcerState(int32) {}
+    bool IsLawEnforcementVehicle() const;
+    __attribute__((used)) void ChangeLawEnforcerState(uint8) {}
     __attribute__((used)) void SetVehicleCreatedBy(int32, bool) {}
 };
 class CPlaceable {
@@ -244,14 +253,14 @@ public:
 };
 class CSimpleTransform {
 public:
-    __attribute__((used)) void UpdateMatrix(void*) {}
-    __attribute__((used)) void UpdateRwMatrix(void*) {}
+    __attribute__((used)) void UpdateMatrix(CMatrix*) const {}
+    __attribute__((used)) void UpdateRwMatrix(RwMatrixTag*) const {}
 };
 class CMatrix {
 public:
     __attribute__((used)) void SetRotateX(float) {}
     __attribute__((used)) void RotateZ(float) {}
-    __attribute__((used)) void UpdateRwMatrix(void*) {}
+    __attribute__((used)) void UpdateRwMatrix(RwMatrixTag*) const {}
 };
 alignas(16) static uint8 g_players[0x4B8 * 2];
 class CWorld {
@@ -262,9 +271,9 @@ public:
     __attribute__((used)) static void Add(CEntity*) {}
     __attribute__((used)) static void RemoveReferencesToDeletedObject(CEntity*) {}
     static float FindGroundZForCoord(float, float);
-    __attribute__((used)) static bool ProcessVerticalLine(const CVector&, float, void*, CEntity**,
-                                    bool, bool, bool, bool, bool, bool,
-                                    void*) {
+    __attribute__((used)) static bool ProcessVerticalLine(const CVector&, float, CColPoint&,
+                                    CEntity*&, bool, bool, bool, bool,
+                                    bool, bool, CStoredCollPoly*) {
         return false;
     }
     __attribute__((used)) static void FindObjectsKindaColliding(const CVector&, float, bool,
@@ -277,8 +286,9 @@ int32 CWorld::PlayerInFocus = 0;
 uint8 CWorld::Players[sizeof(g_players)];
 class CCollision {
 public:
-    __attribute__((used)) static int32 ProcessColModels(void*, void*, void*, void*, void*, void*,
-                                  void*, bool) {
+    __attribute__((used)) static int32 ProcessColModels(const CMatrix&, CColModel&,
+                                  const CMatrix&, CColModel&, CColPoint*,
+                                  CColPoint*, float*, bool) {
         return 0;
     }
 };
@@ -319,15 +329,17 @@ public:
 uint8 CStreaming::ms_aInfoForModel[sizeof(g_streamInfo)];
 class C3dMarkers {
 public:
-    __attribute__((used)) static void PlaceMarkerSet(uint32, uint16, const CVector&, float, uint8,
-                               uint8, uint8, uint8, uint16, float, int32) {
+    __attribute__((used)) static void PlaceMarkerSet(unsigned long long, uint16, CVector&,
+                               float, uint8, uint8, uint8, uint8, uint16,
+                               float, int16) {
         ++g_markerCalls;
     }
 };
 class CShadows {
 public:
-    __attribute__((used)) static void RenderIndicatorShadow(unsigned long long, uint8, void*, CVector* pos,
-                                      float, float, float, float, float) {
+    __attribute__((used)) static void RenderIndicatorShadow(unsigned long long, uint8,
+                                      RwTexture*, CVector* pos, float,
+                                      float, float, float, int16) {
         ++g_shadowCalls;
         g_shadowZ = pos->z;
     }
@@ -347,9 +359,9 @@ public:
 alignas(16) static uint8 g_checkpointObj[16];
 class CCheckpoints {
 public:
-    __attribute__((used)) static void* PlaceMarker(uint32, uint16, CVector*, CVector*, float,
-                             uint8, uint8, uint8, uint8, uint16, float,
-                             int32) {
+    __attribute__((used)) static void* PlaceMarker(uint32, uint16, CVector&, CVector&,
+                             float, uint8, uint8, uint8, uint8, uint16,
+                             float, int16) {
         ++g_placeMarkerCalls;
         return g_checkpointObj;
     }
@@ -369,12 +381,12 @@ public:
 };
 class CEventGroup {
 public:
-    void* GetEventOfType(int32);
-    __attribute__((used)) void Add(void*, bool) {}
+    void* GetEventOfType(int32) const;
+    __attribute__((used)) void Add(CEvent&, bool) {}
 };
 class CPedGroupMembership {
 public:
-    bool IsFollower();
+    bool IsFollower(const CPed*) const;
     __attribute__((used)) void RemoveMember(CPed*) {}
 };
 class CTask {
@@ -390,15 +402,15 @@ public:
 class CTaskComplexSequence {
 public:
     __attribute__((used)) CTaskComplexSequence() {}
-    __attribute__((used)) void AddTask(void*) {}
+    __attribute__((used)) void AddTask(CTask*) {}
 };
 class CTaskComplexWander {
 public:
-    static void* GetWanderTaskByPedType(CPed*);
+    static void* GetWanderTaskByPedType(const CPed&);
 };
 class CEventScriptCommand {
 public:
-    __attribute__((used)) CEventScriptCommand(int32, void*, bool) {}
+    __attribute__((used)) CEventScriptCommand(int32, CTask*, bool) {}
     __attribute__((used)) ~CEventScriptCommand() {}
 };
 
@@ -429,11 +441,11 @@ CVector* FindPlayerCentreOfWorld(int32) { return &g_centre; }
 void RwRenderStateSet(int32, void*)
     asm("_Z16RwRenderStateSet13RwRenderStatePv");
 void RwRenderStateSet(int32, void*) {}
-void RwIm2DRenderLine_BUGFIX(void*, int32, int32, int32) { ++g_lineCalls; }
-void Multiply3x3(CVector* out, const void*, const CVector* vec) {
-    *out = *vec;
+void RwIm2DRenderLine_BUGFIX(RwOpenGLVertex*, int32, int32, int32) {
+    ++g_lineCalls;
 }
-void* RpAnimBlendClumpGetAssociation(void*, int32) { return nullptr; }
+CVector Multiply3x3(const CMatrix&, const CVector& vec) { return vec; }
+void* RpAnimBlendClumpGetAssociation(RpClump*, uint32) { return nullptr; }
 extern "C" void _ZN14CRunningScript7ProcessEv(CRunningScript*) {
     ++g_scriptProcessCalls;
 }
@@ -467,11 +479,11 @@ __attribute__((weak)) float CVector::NormaliseAndMag() {
 
 int32 CTxdStore::FindTxdSlot(const char*) { return -1; }
 bool CMenuManager::CheckMissionPackValidMenu() { return true; }
-int32 CFileMgr::ReadBytes(void*, void*, int32) { return 0; }
+int32 CFileMgr::ReadBytes(unsigned long long, char*, int32) { return 0; }
 int32 CFileMgr::CloseFile(unsigned long long) { return 0; }
 int32 CStreamedScripts::GetStreamedScriptWithThisStartAddress(uint8*) { return -1; }
 CRunningScript* CStreamedScripts::StartNewStreamedScript(int32) { return nullptr; }
-void* CPedGroups::GetPedsGroup(CPed*) { return nullptr; }
+void* CPedGroups::GetPedsGroup(const CPed*) { return nullptr; }
 CDecisionMakerTypes::CDecisionMakerTypes() { std::memset(m_bIsActive, 0, sizeof(m_bIsActive)); }
 int32 CPools::GetPedRef(CPed*) { return 7; }
 int32 CPools::GetVehicleRef(CVehicle*) { return 8; }
@@ -482,16 +494,18 @@ CObject* CPools::GetObject(int32) { return nullptr; }
 void CEntity::RegisterReference(CEntity**) { ++g_registerCalls; }
 void CEntity::CleanUpOldReference(CEntity**) { ++g_cleanRefCalls; }
 void* CEntity::GetColModel() { return nullptr; }
-bool CPed::IsPlayer() { return false; }
+bool CPed::IsPlayer() const { return false; }
 bool CPed::CanBeDeleted() { return true; }
-bool CVehicle::CanBeDeleted() { return true; }
-bool CVehicle::IsLawEnforcementVehicle() { return false; }
+bool CVehicle::CanBeDeleted() const { return true; }
+bool CVehicle::IsLawEnforcementVehicle() const { return false; }
 float CWorld::FindGroundZForCoord(float, float) { return 10.0f; }
 int32 CAnimManager::GetAnimationBlockIndex(const char*) { return 3; }
 void CCheckpoints::DeleteCP(uint32, uint16) { ++g_deleteCpCalls; }
-void* CEventGroup::GetEventOfType(int32) { return nullptr; }
-bool CPedGroupMembership::IsFollower() { return false; }
-void* CTaskComplexWander::GetWanderTaskByPedType(CPed*) { return nullptr; }
+void* CEventGroup::GetEventOfType(int32) const { return nullptr; }
+bool CPedGroupMembership::IsFollower(const CPed*) const { return false; }
+void* CTaskComplexWander::GetWanderTaskByPedType(const CPed&) {
+    return nullptr;
+}
 
 // ---- fake objects ---------------------------------------------------
 alignas(16) static uint8 g_entity[0x1000];

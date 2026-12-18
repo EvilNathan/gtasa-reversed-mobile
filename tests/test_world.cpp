@@ -341,9 +341,9 @@ STUB(void, stub_event_damage_ctor,
      void*, void*, uint32, int32, int32, uint8, bool, bool) {}
 STUB(void, stub_event_damage_dtor, "_ZN12CEventDamageD1Ev", void*) {}
 STUB(void, stub_knock_ctor,
-     "_ZN18CEventKnockOffBikeC1EP8CVehicle7CVectorS2_ff11eWeaponTypeffPvbb",
-     void*, void*, CVector, CVector, float, float, int32, float, float,
-     void*, bool, bool) {}
+     "_ZN18CEventKnockOffBikeC1EP8CVehicleRK7CVectorS4_ff11eWeaponTypeaiP4CPedbb",
+     void*, void*, const CVector&, const CVector&, float, float, int32,
+     int8, int32, void*, bool, bool) {}
 STUB(void, stub_knock_dtor, "_ZN18CEventKnockOffBikeD1Ev", void*) {}
 STUB(void, stub_script_ctor, "_ZN19CEventScriptCommandC1EiP5CTaskb",
      void*, int32, void*, bool) {}
@@ -394,8 +394,8 @@ void stub_22146298(...) asm("_ZN12CLoadMonitor10StartTimerE9ELoadType");
 void stub_22146298(...) {  }
 void stub_46119377(...) asm("_ZN12CLoadMonitor8EndTimerE9ELoadType");
 void stub_46119377(...) {  }
-void stub_95533176(...) asm("_ZN13CPedModelInfo25AnimatePedColModelSkinnedEPvS0_");
-void stub_95533176(...) {  }
+void* stub_95533176(...) asm("_ZN13CPedModelInfo25AnimatePedColModelSkinnedEP7RpClump");
+void* stub_95533176(...) { return nullptr; }
 void stub_59296007(...) asm("_ZN14CPlayerPedData14DeAllocateDataEv");
 void stub_59296007(...) {  }
 void stub_40063654(...) asm("_ZN15CProjectileInfo20RemoveAllProjectilesEv");
@@ -410,7 +410,7 @@ void stub_98665032(...) asm("_ZN16IKChainManager_c6UpdateEf");
 void stub_98665032(...) {  }
 void stub_40378921(...) asm("_ZN17CEventGlobalGroup14AddEventsToPedEP4CPed");
 void stub_40378921(...) {  }
-void stub_89093074(...) asm("_ZN17CEventGlobalGroup16AddEventsToGroupEPv");
+void stub_89093074(...) asm("_ZN17CEventGlobalGroup16AddEventsToGroupEP9CPedGroup");
 void stub_89093074(...) {  }
 void stub_52740096(...) asm("_ZN17CVehicleRecording30SaveOrRetrieveDataForThisFrameEv");
 void stub_52740096(...) {  }
@@ -426,7 +426,7 @@ void stub_53828463(...) asm("_ZN4Fx_c19TriggerWaterHydrantER7CVector");
 void stub_53828463(...) {  }
 void stub_57755087(...) asm("_ZN6CCrime11ReportCrimeE10eCrimeTypeP7CEntityP4CPed");
 void stub_57755087(...) {  }
-void stub_47949918(...) asm("_ZN6CGlass25WindowRespondsToExplosionEP7CEntityRK7CVector");
+void stub_47949918(...) asm("_ZN6CGlass25WindowRespondsToExplosionEP7CEntity7CVector");
 void stub_47949918(...) {  }
 void stub_24203265(...) asm("_ZN6CPools15CheckPoolsEmptyEv");
 void stub_24203265(...) {  }
@@ -441,7 +441,7 @@ void stub_77637192(...) asm("_ZN7CObject23DeleteAllMissionObjectsEv");
 void stub_77637192(...) {  }
 void stub_29965872(...) asm("_ZN7CObject26DeleteAllTempObjectsInAreaE7CVectorf");
 void stub_29965872(...) {  }
-void stub_88738414(...) asm("_ZN7CWanted16RemovePursuitCopEP4CPed");
+void stub_88738414(...) asm("_ZN7CWanted16RemovePursuitCopEP7CCopPed");
 void stub_88738414(...) {  }
 void stub_77039442(...) asm("_ZN7CWeapon19GenerateDamageEventEP4CPedP7CEntity11eWeaponTypei14ePedPieceTypesi");
 void stub_77039442(...) {  }

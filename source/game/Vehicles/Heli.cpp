@@ -102,6 +102,15 @@ bool HIDIsPressed(int32 mapping, float* value)
     asm("_ZN4CHID9IsPressedE10HIDMappingPf");
 void StoreShadowForVehicle(CVehicle* vehicle, int32 type)
     asm("_ZN8CShadows21StoreShadowForVehicleEP8CVehicle12VEH_SHD_TYPE");
+// Automobile.h CCoronas::RegisterCorona takes uint64 (=m);
+// original id is unsigned long long (=y, 0x6C7174).
+void RegisterCorona(unsigned long long id, CEntity* entity,
+    uint8 r, uint8 g, uint8 b, uint8 a, const CVector& pos,
+    float radius, float range, uint8 c, uint8 d, uint8 e,
+    uint8 f, uint8 g2, float h, bool i, float j, bool k,
+    float l, bool m, bool n)
+    asm("_ZN8CCoronas14RegisterCoronaEyP7CEntityhhhhRK7CVector"
+        "ffhhhhhfbfbfbb");
 void StoreShadowToBeRendered(uint8 type, RwTexture* tex,
     CVector* pos, float forwardX, float forwardY, float sideX,
     float sideY, int16 brightness, uint8 red, uint8 green,
@@ -1212,8 +1221,9 @@ void CHeli::SearchLightCone(int32 uniqueId, CVector source,
     CVector coronaPos(source.x + camDir.x * 15.0f,
                       source.y + camDir.y * 15.0f,
                       source.z + camDir.z * 15.0f);
-    CCoronas::RegisterCorona(
-        static_cast<uint64>(uniqueId), nullptr, 200, 200, 255,
+    RegisterCorona(
+        static_cast<unsigned long long>(uniqueId), nullptr, 200,
+        200, 255,
         static_cast<uint8>(static_cast<int32>(pow6 * 255.0f)),
         coronaPos, pow6 * 20.0f, 100.0f, 0, 0, 1, 0, 0, 0.0f,
         false, 1.5f, false, 15.0f, false, false);

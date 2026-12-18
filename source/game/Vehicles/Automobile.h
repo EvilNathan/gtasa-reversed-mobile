@@ -500,9 +500,11 @@ public:
                          uint8 a, bool b2, CEntity* entity);
 };
 
+enum VEH_SHD_TYPE : int32;
 class CShadows {
 public:
-    static void StoreShadowForVehicle(CVehicle* vehicle, int32 type);
+    static void StoreShadowForVehicle(CVehicle* vehicle,
+                                      VEH_SHD_TYPE type);
 };
 
 // CVisibilityPlugins comes from ModelInfo/ClumpModelInfo.h;

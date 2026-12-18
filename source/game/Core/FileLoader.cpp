@@ -46,11 +46,11 @@ RwTexDictionary* RwTexDictionaryCreate();
 RwTexDictionary* RwTexDictionaryGetCurrent();
 RwTexDictionary* RwTexDictionarySetCurrent(RwTexDictionary* dict);
 RwTexDictionary* RwTexDictionaryGtaStreamRead(RwStream* stream);
-int32 RwTexDictionaryStreamWrite(RwTexDictionary* dict,
+int32 RwTexDictionaryStreamWrite(const RwTexDictionary* dict,
                                  RwStream* stream);
 int32 RwTexDictionaryDestroy(RwTexDictionary* dict);
 RwTexDictionary* RwTexDictionaryForAllTextures(
-    RwTexDictionary* dict,
+    const RwTexDictionary* dict,
     RwTexture* (*callback)(RwTexture*, void*), void* data);
 
 inline RwStream* RwStreamOpenFile(const char* name, int32 access) {

@@ -66,7 +66,8 @@ void RwImageDestroy(RwImage* image);                 // 0x270A50
 uint8* RwRasterLock(RwRaster* raster, uint8 level,
                     int32 lock_mode);                // 0x272F18
 void RwRasterUnlock(RwRaster* raster);               // 0x272954
-uint32 RwRGBAToPixel(CRGBA* rgba, int32 format);     // 0x271F94
+struct RwRGBA;
+uint32 RwRGBAToPixel(RwRGBA* rgba, int32 format);    // 0x271F94
 // Gallery globals (jpeg.cpp / FrontEnd, addresses TERAMATI).
 extern char** g_tmp_buffer;      // 0xC55B90
 extern int32 g_tmp_buffer_size;  // 0xC55B98
@@ -1829,7 +1830,7 @@ int32 JPegDecompressToRaster(RwRaster* raster,
             int32 format =
                 reinterpret_cast<uint8*>(raster)[0x2E] << 8;
             *reinterpret_cast<uint32*>(pDst) =
-                RwRGBAToPixel(&rgba, format);
+                RwRGBAToPixel(reinterpret_cast<RwRGBA*>(&rgba), format);
             pDst += 4;
         }
         if (cinfo.output_scanline >= cinfo.output_height) {
@@ -1920,7 +1921,7 @@ int32 CopyCameraRasterScanlineToTexture(RwRaster* raster,
                    jpegScanlineBuffer[4 * i + 2], 0xFF);
         int32 format = reinterpret_cast<uint8*>(raster)[0x2E] << 8;
         *reinterpret_cast<uint32*>(pDst) =
-            RwRGBAToPixel(&rgba, format);
+            RwRGBAToPixel(reinterpret_cast<RwRGBA*>(&rgba), format);
         pDst += 4;
     }
     return 1;

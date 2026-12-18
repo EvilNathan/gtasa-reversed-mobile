@@ -125,6 +125,7 @@ int ZIPFile::FindFromStorage(const char*, ZIPFile** out) {
 const char* AND_FileGetArchiveName(OSFileArchive) { return "archive-name"; }
 
 // ---- NVThreadSpawnProc stub ----
+void* NVThreadSpawnProc(void* spawnPtr) asm("_ZL17NVThreadSpawnProcPv");
 void* NVThreadSpawnProc(void* spawnPtr) {
     struct Spawn {
         void* handle;

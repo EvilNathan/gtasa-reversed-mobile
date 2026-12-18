@@ -14,6 +14,15 @@
 // ------------------------------------------------------------------
 // Minimal external declarations (not yet reversed classes).
 // ------------------------------------------------------------------
+class RwOpenGLVertex;
+class RwMatrixTag;
+class RwTexture;
+class CMatrix;
+class RpClump;
+class CColModel;
+class CColPoint;
+class CStoredCollPoly;
+class CEvent;
 class CRGBA {
 public:
     uint8 r, g, b, a;
@@ -39,8 +48,8 @@ public:
 };
 class CMenuManager {
 public:
-    void DrawWindowedText(float, float, float, char*, char*, int32);
-    void DrawWindow(const CRect&, char*, int32, CRGBA, int32, bool);
+    void DrawWindowedText(float, float, float, char*, char*, uint8);
+    void DrawWindow(const CRect&, char*, uint8, CRGBA, uint8, uint8);
     bool CheckMissionPackValidMenu();
 };
 class CFileMgr {
@@ -48,12 +57,12 @@ public:
     static void SetDir(const char* dir);
     static void SetDirMyDocuments();
     static void* OpenFile(const char* name, const char* mode);
-    static int32 ReadBytes(void* file, void* buf, int32 size);
+    static int32 ReadBytes(unsigned long long file, char* buf, int32 size);
     static int32 CloseFile(unsigned long long file); // _ZN8CFileMgr9CloseFileEy
 };
 class CText {
 public:
-    void Load(bool);
+    void Load(uint8);
     void GetNameOfLoadedMissionText(char* out);
 };
 class CGame {
@@ -63,7 +72,7 @@ public:
 class CScriptsForBrains {
 public:
     void Init();
-    void StartNewStreamedScriptBrain(uint8 index, CEntity* entity, int32);
+    void StartNewStreamedScriptBrain(uint8 index, CEntity* entity, uint8);
 };
 class CScriptResourceManager {
 public:
@@ -90,7 +99,7 @@ public:
 class CPedGroups {
 public:
     static void Init();
-    static void* GetPedsGroup(CPed* ped);
+    static void* GetPedsGroup(const CPed* ped);
     static uint16 ScriptReferenceIndex[8];
     static uint8 ms_activeGroups[8];
 };
@@ -163,17 +172,17 @@ public:
 };
 class CPed : public CEntity {
 public:
-    bool IsPlayer();
+    bool IsPlayer() const;
     bool CanBeDeleted();
-    void SetCharCreatedBy(int32 by);
+    void SetCharCreatedBy(uint8 by);
 };
 class CVehicle : public CEntity {
 public:
-    bool CanBeDeleted();
+    bool CanBeDeleted() const;
     void RemovePassenger(CPed* ped);
     void RemoveDriver(bool);
-    bool IsLawEnforcementVehicle();
-    void ChangeLawEnforcerState(int32 state);
+    bool IsLawEnforcementVehicle() const;
+    void ChangeLawEnforcerState(uint8 state);
     void SetVehicleCreatedBy(int32 by, bool);
 };
 class CPlaceable {
@@ -182,14 +191,14 @@ public:
 };
 class CSimpleTransform {
 public:
-    void UpdateMatrix(void* matrix);
-    void UpdateRwMatrix(void* rwObject);
+    void UpdateMatrix(CMatrix* matrix) const;
+    void UpdateRwMatrix(RwMatrixTag* rwMatrix) const;
 };
 class CMatrix {
 public:
     void SetRotateX(float angle);
     void RotateZ(float angle);
-    void UpdateRwMatrix(void* rwMatrix);
+    void UpdateRwMatrix(RwMatrixTag* rwMatrix) const;
 };
 class CWorld {
 public:
@@ -200,9 +209,9 @@ public:
     static void RemoveReferencesToDeletedObject(CEntity* entity);
     static float FindGroundZForCoord(float x, float y);
     static bool ProcessVerticalLine(const CVector& origin, float distance,
-                                    void* colPoint, CEntity** entity,
+                                    CColPoint& colPoint, CEntity*& entity,
                                     bool, bool, bool, bool, bool, bool,
-                                    void*);
+                                    CStoredCollPoly*);
     static void FindObjectsKindaColliding(const CVector& pos, float radius,
                                           bool, int16* count, int16 max,
                                           CEntity** entities, bool, bool,
@@ -210,9 +219,10 @@ public:
 };
 class CCollision {
 public:
-    static int32 ProcessColModels(void* matA, void* colA, void* matB,
-                                  void* colB, void* colPoints, void*,
-                                  void*, bool);
+    static int32 ProcessColModels(const CMatrix& matA, CColModel& colA,
+                                  const CMatrix& matB, CColModel& colB,
+                                  CColPoint* colPoints, CColPoint*,
+                                  float*, bool);
 };
 class CPopulation {
 public:
@@ -244,15 +254,15 @@ public:
 };
 class C3dMarkers {
 public:
-    static void PlaceMarkerSet(uint32 id, uint16 type, const CVector& pos,
-                               float radius, uint8 r, uint8 g, uint8 b,
-                               uint8 a, uint16, float, int32);
+    static void PlaceMarkerSet(unsigned long long id, uint16 type,
+                               CVector& pos, float radius, uint8 r, uint8 g,
+                               uint8 b, uint8 a, uint16, float, int16);
 };
 class CShadows {
 public:
-    static void RenderIndicatorShadow(unsigned long long id, uint8 type, void* texture,
-                                      CVector* pos, float, float, float,
-                                      float, float);
+    static void RenderIndicatorShadow(unsigned long long id, uint8 type,
+                                      RwTexture* texture, CVector* pos,
+                                      float, float, float, float, int16);
 };
 class CHeli {
 public:
@@ -264,10 +274,10 @@ public:
 };
 class CCheckpoints {
 public:
-    static void* PlaceMarker(uint32 id, uint16 type, CVector* at,
-                             CVector* pointTo, float radius, uint8 r,
+    static void* PlaceMarker(uint32 id, uint16 type, CVector& at,
+                             CVector& pointTo, float radius, uint8 r,
                              uint8 g, uint8 b, uint8 a, uint16, float,
-                             int32);
+                             int16);
     static void DeleteCP(uint32 id, uint16 type);
 };
 class CGenericGameStorage {
@@ -277,12 +287,12 @@ public:
 };
 class CEventGroup {
 public:
-    void* GetEventOfType(int32 type);
-    void Add(void* event, bool);
+    void* GetEventOfType(int32 type) const;
+    void Add(CEvent& event, bool);
 };
 class CPedGroupMembership {
 public:
-    bool IsFollower();
+    bool IsFollower(const CPed* ped) const;
     void RemoveMember(CPed* ped);
 };
 class CTask {
@@ -296,15 +306,15 @@ public:
 class CTaskComplexSequence {
 public:
     CTaskComplexSequence();
-    void AddTask(void* task);
+    void AddTask(CTask* task);
 };
 class CTaskComplexWander {
 public:
-    static void* GetWanderTaskByPedType(CPed* ped);
+    static void* GetWanderTaskByPedType(const CPed& ped);
 };
 class CEventScriptCommand {
 public:
-    CEventScriptCommand(int32 type, void* task, bool);
+    CEventScriptCommand(int32 type, CTask* task, bool);
     ~CEventScriptCommand();
 };
 
@@ -338,9 +348,9 @@ CPed* FindPlayerPed(int32 player);
 CVector* FindPlayerCentreOfWorld(int32 player);
 void RwRenderStateSet(int32 state, void* value)
     asm("_Z16RwRenderStateSet13RwRenderStatePv");
-void RwIm2DRenderLine_BUGFIX(void* verts, int32 count, int32, int32);
-void Multiply3x3(CVector* out, const void* matrix, const CVector* vec);
-void* RpAnimBlendClumpGetAssociation(void* clump, int32 id);
+void RwIm2DRenderLine_BUGFIX(RwOpenGLVertex* verts, int32 count, int32, int32);
+CVector Multiply3x3(const CMatrix& matrix, const CVector& vec);
+void* RpAnimBlendClumpGetAssociation(RpClump* clump, uint32 id);
 void RunningScriptProcess(CRunningScript* script)
     asm("_ZN14CRunningScript7ProcessEv");
 extern char _ZTV23CTaskComplexLeaveAnyCar[]; // vtable, +0x10 used
@@ -742,10 +752,12 @@ void CTheScripts::Init() { // 0x3F2AB0
         std::sprintf(gString, "MPACK//MPACK%d//SCR.SCM",
                      static_cast<int32>(m_nMenuIndex));
         void* file = CFileMgr::OpenFile(gString, "rb");
-        int32 read = CFileMgr::ReadBytes(file, ScriptSpace, 270000);
+        int32 read = CFileMgr::ReadBytes(
+            reinterpret_cast<unsigned long long>(file),
+            reinterpret_cast<char*>(ScriptSpace), 270000);
         CFileMgr::CloseFile(reinterpret_cast<unsigned long long>(file));
         if (read >= 1) {
-            TheText.Load(false);
+            TheText.Load(0);
             loadedMissionPack = true;
         }
         CFileMgr::SetDir("");
@@ -754,7 +766,8 @@ void CTheScripts::Init() { // 0x3F2AB0
         CFileMgr::SetDir("data\\script");
         void* file = CFileMgr::OpenFile("mainV1.scm", "rb");
         // quirk: no null check on file in the original.
-        CFileMgr::ReadBytes(file, ScriptSpace, 270000);
+        CFileMgr::ReadBytes(reinterpret_cast<unsigned long long>(file),
+                            reinterpret_cast<char*>(ScriptSpace), 270000);
         CFileMgr::CloseFile(reinterpret_cast<unsigned long long>(file));
         CFileMgr::SetDir("");
     }
@@ -1562,10 +1575,14 @@ bool CTheScripts::IsPedStopped(CPed* ped) { // 0x416974
     }
     if (ped->IsPlayer()) {
         void* clump = At<void*>(ped, 0x20);
-        if (RpAnimBlendClumpGetAssociation(clump, 6) ||
-            RpAnimBlendClumpGetAssociation(clump, 7) ||
-            RpAnimBlendClumpGetAssociation(clump, 0x74) ||
-            RpAnimBlendClumpGetAssociation(clump, 0x76))
+        if (RpAnimBlendClumpGetAssociation(
+                reinterpret_cast<RpClump*>(clump), 6) ||
+            RpAnimBlendClumpGetAssociation(
+                reinterpret_cast<RpClump*>(clump), 7) ||
+            RpAnimBlendClumpGetAssociation(
+                reinterpret_cast<RpClump*>(clump), 0x74) ||
+            RpAnimBlendClumpGetAssociation(
+                reinterpret_cast<RpClump*>(clump), 0x76))
             return false;
     }
     if (At<int32>(ped, 0x550) > 3)
@@ -1588,7 +1605,7 @@ void CTheScripts::HighlightImportantArea(unsigned long long id, float x1, float 
                    : CWorld::FindGroundZForCoord(centre.x, centre.y) + 2.0f;
     CShadows::RenderIndicatorShadow(id, 2, nullptr, &centre,
                                     maxX - centre.x, 0.0f, 0.0f,
-                                    centre.y - maxY, 0.0f);
+                                    centre.y - maxY, 0);
 }
 
 void CTheScripts::HighlightImportantAngledArea(
@@ -1614,7 +1631,7 @@ void CTheScripts::HighlightImportantAngledArea(
                    : CWorld::FindGroundZForCoord(centre.x, centre.y);
     CShadows::RenderIndicatorShadow(id, 2, nullptr, &centre,
                                     maxX - centre.x, 0.0f, 0.0f,
-                                    centre.y - maxY, 0.0f);
+                                    centre.y - maxY, 0);
 }
 
 void CTheScripts::DrawDebugCube(float, float, float, float, float,
@@ -1636,8 +1653,9 @@ void ProbeGround(float x, float y) {
     uint8 colPoint[0x30];
     CEntity* entity = nullptr;
     CVector origin(x, y, -1000.0f);
-    CWorld::ProcessVerticalLine(origin, 1000.0f, colPoint, &entity, true,
-                                false, false, false, true, false, nullptr);
+    CWorld::ProcessVerticalLine(
+        origin, 1000.0f, *reinterpret_cast<CColPoint*>(colPoint), entity,
+        true, false, false, false, true, false, nullptr);
 }
 } // namespace
 
@@ -1692,7 +1710,8 @@ void CTheScripts::ScriptDebugCircle2D(float x, float y, float width,
                 verts[v].color[c] = dim
                     ? static_cast<uint8>(3 * base[c] >> 2)
                     : base[c];
-        RwIm2DRenderLine_BUGFIX(verts, 2, 0, 1);
+        RwIm2DRenderLine_BUGFIX(
+            reinterpret_cast<RwOpenGLVertex*>(verts), 2, 0, 1);
     }
     RwRenderStateSet(12, reinterpret_cast<void*>(0));
     RwRenderStateSet(6, reinterpret_cast<void*>(1));
@@ -1736,13 +1755,17 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector& pos,
                 matrix = At<void*>(e, 0x18);
                 reinterpret_cast<CSimpleTransform*>(
                     static_cast<uint8*>(static_cast<void*>(e)) + 8)
-                    ->UpdateMatrix(matrix);
+                    ->UpdateMatrix(reinterpret_cast<CMatrix*>(matrix));
             }
             return matrix;
         };
         int32 hits = CCollision::ProcessColModels(
-            matrixOf(entity), ourCol, matrixOf(other), otherCol,
-            aTempColPoints, nullptr, nullptr, false);
+            *reinterpret_cast<const CMatrix*>(matrixOf(entity)),
+            *reinterpret_cast<CColModel*>(ourCol),
+            *reinterpret_cast<const CMatrix*>(matrixOf(other)),
+            *reinterpret_cast<CColModel*>(otherCol),
+            reinterpret_cast<CColPoint*>(aTempColPoints), nullptr, nullptr,
+            false);
         if (savedFlag >= 1)
             At<int8>(bounds, 6) = savedFlag;
         if (hits < 1)
@@ -1862,7 +1885,7 @@ void CTheScripts::CleanUpThisPed(CPed* ped) { // 0x419FCC
     if (group) {
         auto* membership = reinterpret_cast<CPedGroupMembership*>(
             static_cast<uint8*>(group) + 0x10);
-        if (membership->IsFollower())
+        if (membership->IsFollower(ped))
             membership->RemoveMember(ped);
     }
     if (wander) {
@@ -1890,7 +1913,8 @@ void CTheScripts::CleanUpThisPed(CPed* ped) { // 0x419FCC
             }
         }
         if (!hasScriptTask) {
-            void* wanderTask = CTaskComplexWander::GetWanderTaskByPedType(ped);
+            void* wanderTask =
+                CTaskComplexWander::GetWanderTaskByPedType(*ped);
             void* taskToRun = wanderTask;
             if (inVehicle) {
                 void* seqMem = CTask::operator new(0x70);
@@ -1901,15 +1925,16 @@ void CTheScripts::CleanUpThisPed(CPed* ped) { // 0x419FCC
                 At<void*>(leave, 0) = _ZTV23CTaskComplexLeaveAnyCar + 0x10;
                 At<int32>(leave, 0x18) = 0;
                 At<int16>(leave, 0x1C) = 1;
-                sequence->AddTask(leave);
-                sequence->AddTask(wanderTask);
+                sequence->AddTask(reinterpret_cast<CTask*>(leave));
+                sequence->AddTask(reinterpret_cast<CTask*>(wanderTask));
                 taskToRun = sequence;
             }
             alignas(16) uint8 eventMem[0x40];
             auto* scriptEvent =
-                new (eventMem) CEventScriptCommand(3, taskToRun, false);
-            reinterpret_cast<CEventGroup*>(eventGroup)->Add(scriptEvent,
-                                                            false);
+                new (eventMem) CEventScriptCommand(
+                    3, reinterpret_cast<CTask*>(taskToRun), false);
+            reinterpret_cast<CEventGroup*>(eventGroup)->Add(
+                *reinterpret_cast<CEvent*>(scriptEvent), false);
             scriptEvent->~CEventScriptCommand();
         }
     }
@@ -2151,11 +2176,11 @@ void RotateSearchlightPart(CObject* object, float yaw, float pitch) {
         void* frame = At<void*>(rwObject, 8);
         void* rwMatrix = frame ? At<void*>(frame, 0x20) : nullptr;
         if (rwMatrix)
-            mat->UpdateRwMatrix(rwMatrix);
+            mat->UpdateRwMatrix(reinterpret_cast<RwMatrixTag*>(rwMatrix));
         else
             reinterpret_cast<CSimpleTransform*>(
                 static_cast<uint8*>(static_cast<void*>(object)) + 8)
-                ->UpdateRwMatrix(rwObject);
+                ->UpdateRwMatrix(reinterpret_cast<RwMatrixTag*>(rwObject));
     }
     object->UpdateRwFrame();
 }
@@ -2228,10 +2253,10 @@ void CTheScripts::RenderAllSearchLights() { // 0x425F78
                     matrix = At<void*>(anchor, 0x18);
                     reinterpret_cast<CSimpleTransform*>(
                         static_cast<uint8*>(static_cast<void*>(anchor)) + 8)
-                        ->UpdateMatrix(matrix);
+                        ->UpdateMatrix(reinterpret_cast<CMatrix*>(matrix));
                 }
-                CVector rotated;
-                Multiply3x3(&rotated, matrix, &light.origin);
+                CVector rotated = Multiply3x3(
+                    *reinterpret_cast<const CMatrix*>(matrix), light.origin);
                 CVector pos = EntityPos(anchor);
                 origin = CVector(pos.x + rotated.x, pos.y + rotated.y,
                                  pos.z + rotated.z);
@@ -2272,7 +2297,7 @@ uint32 CTheScripts::AddScriptCheckpoint(float x, float y, float z, float px,
     CVector at(x, y, z);
     CVector pointTo(px, py, pz);
     ScriptCheckpointArray[index].checkpoint = CCheckpoints::PlaceMarker(
-        static_cast<uint32>(ref), static_cast<uint16>(type), &at, &pointTo,
+        static_cast<uint32>(ref), static_cast<uint16>(type), at, pointTo,
         radius, r, g, b, a, 0x400, 0.075f, 0);
     ++NumberOfScriptCheckpoints;
     return static_cast<uint32>(ref);

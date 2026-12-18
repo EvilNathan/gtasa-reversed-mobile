@@ -442,7 +442,7 @@ WEAK long stub_244() asm("_ZN8CCarCtrl26SwitchVehicleToRealPhysicsEP8CVehicle");
 WEAK long stub_244() { return 0; }
 WEAK long stub_245() asm("_ZN8CGeneral11GetATanOfXYEff");
 WEAK long stub_245() { return 0; }
-WEAK long stub_246() asm("_ZN8CShadows21StoreShadowForVehicleEP8CVehiclei");
+WEAK long stub_246() asm("_ZN8CShadows21StoreShadowForVehicleEP8CVehicle12VEH_SHD_TYPE");
 WEAK long stub_246() { return 0; }
 WEAK long stub_247() asm("_ZN8CVehicle12ActivateBombEv");
 WEAK long stub_247() { return 0; }

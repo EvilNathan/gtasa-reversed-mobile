@@ -139,7 +139,8 @@ uint8* RwRasterLock(RwRaster*, uint8, int32) {
 void RwRasterUnlock(RwRaster*) { g_log.push_back("unlock"); }
 CRGBA::CRGBA(uint8 red, uint8 green, uint8 blue, uint8 alpha)
     : r(red), g(green), b(blue), a(alpha) {}
-uint32 RwRGBAToPixel(CRGBA* rgba, int32 format) {
+struct RwRGBA { uint8 r, g, b, a; };
+uint32 RwRGBAToPixel(RwRGBA* rgba, int32 format) {
     return (static_cast<uint32>(format) << 24) |
            (rgba->r << 16) | (rgba->g << 8) | rgba->b;
 }

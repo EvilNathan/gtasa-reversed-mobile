@@ -54,9 +54,9 @@ extern "C" void stub_fn_19() asm("_ZN10CCollision10DistToLineEPK7CVectorS2_S2_")
 void stub_fn_19() {}
 extern "C" void stub_fn_20() asm("_ZN10CCollision15DistAlongLine2DEffffff");
 void stub_fn_20() {}
-extern "C" void stub_fn_21() asm("_ZN10CCollision17ProcessLineSphereEPKvS1_PvRf");
+extern "C" __attribute__((weak)) void stub_fn_21() asm("_ZN10CCollision17ProcessLineSphereERK8CColLineRK10CColSphereR9CColPointRf");
 void stub_fn_21() {}
-extern "C" void stub_fn_22() asm("_ZN10CCollision34IsStoredPolyStillValidVerticalLineERK7CVectorfPvS3_");
+extern "C" __attribute__((weak)) void stub_fn_22() asm("_ZN10CCollision34IsStoredPolyStillValidVerticalLineERK7CVectorfR9CColPointP15CStoredCollPoly");
 void stub_fn_22() {}
 extern "C" void stub_fn_23() asm("_ZN10CGameLogic17LaRiotsActiveHereEv");
 void stub_fn_23() {}
@@ -98,7 +98,7 @@ extern "C" void stub_fn_45() asm("_ZN11CPopulation25FindCarMultiplierMotorwayEv"
 void stub_fn_45() {}
 alignas(16) char stub_data_46[0x10000] asm("_ZN11CPopulation25m_InAppropriateLoadedCarsE");
 alignas(16) char stub_data_47[0x10000] asm("_ZN11CPopulation30m_bDontCreateRandomGangMembersE");
-extern "C" void stub_fn_48() asm("_ZN11CRoadBlocks27GenerateRoadBlockPedsForCarEP8CVehicleii");
+extern "C" __attribute__((weak)) void stub_fn_48() asm("_ZN11CRoadBlocks27GenerateRoadBlockPedsForCarEP8CVehiclei8ePedType");
 void stub_fn_48() {}
 alignas(16) char stub_data_49[0x10000] asm("_ZN11CTheScripts14MissionCleanUpE");
 alignas(16) char stub_data_50[0x10000] asm("_ZN11CTheScripts19ForceRandomCarModelE");
@@ -137,7 +137,7 @@ void stub_fn_67() {}
 extern "C" void stub_fn_68() asm("_ZN16CAccidentManager22GetNearestFreeAccidentERK7CVectorb");
 void stub_fn_68() {}
 alignas(16) char stub_data_69[0x10000] asm("_ZN17CTheCarGenerators34GenerateEvenIfPlayerIsCloseCounterE");
-extern "C" void stub_fn_70() asm("_ZN18CVisibilityPlugins13GetClumpAlphaEPv");
+extern "C" __attribute__((weak)) void stub_fn_70() asm("_ZN18CVisibilityPlugins13GetClumpAlphaEP7RpClump");
 void stub_fn_70() {}
 extern "C" void stub_fn_71() asm("_ZN21CEventAcquaintancePedC1EP4CPed");
 void stub_fn_71() {}
@@ -285,7 +285,7 @@ extern "C" void stub_fn_128() asm("_ZN8CGeneral11GetATanOfXYEff");
 void stub_fn_128() {}
 extern "C" void stub_fn_129() asm("_ZN8CTrailerC1Eih");
 void stub_fn_129() {}
-extern "C" void stub_fn_130() asm("_ZN8CVehicle11SetUpDriverEbbb");
+extern "C" __attribute__((weak)) void stub_fn_130() asm("_ZN8CVehicle11SetUpDriverEibb");
 void stub_fn_130() {}
 extern "C" void stub_fn_131() asm("_ZN8CVehicle14SetupPassengerEiibb");
 void stub_fn_131() {}
