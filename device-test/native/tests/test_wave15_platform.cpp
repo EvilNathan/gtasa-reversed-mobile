@@ -728,6 +728,9 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
     void* savedEmpty = nullptr;
     void** modelPtrs[2] = {};
     void* savedModel[17] = {};
+    void** widgets[2] = {};
+    void* savedWidget[2] = {};
+    static unsigned char fakeWidget[0x12108];
     static unsigned char svcMutexStorage[64];
     if (variant) {
         for (size_t i = 0; i < sizeof kZeroGlobs / sizeof kZeroGlobs[0];
@@ -763,6 +766,14 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
                 savedModel[i] = modelPtrs[0][i];
             savedModel[16] = modelPtrs[0][400];
         }
+        widgets[0] = c.orig<void**>(
+            "_ZN15CTouchInterface10m_pWidgetsE");
+        widgets[1] =
+            c.rev<void**>("_ZN15CTouchInterface10m_pWidgetsE");
+        if (!widgets[0]) widgets[0] = widgets[1];
+        if (!widgets[1]) widgets[1] = widgets[0];
+        if (widgets[0]) savedWidget[0] = widgets[0][151];
+        if (widgets[1]) savedWidget[1] = widgets[1][151];
     }
     auto seedVariantGlobals = [&](int side) {
         if (!variant) return;
@@ -790,6 +801,13 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
             for (int i = 0; i < 16; ++i) modelPtrs[side][i] = mi;
             modelPtrs[side][400] = mi;
         }
+        // HandleSlot* read widget 151 GetSelectedEntry with no
+        // null check (quirk TERAMATI rev); null widget crashed
+        // all ten r19. Fake CWidgetList, m_nSelectedItem=-1
+        // @0x120D8: empty-selection early-return lane.
+        std::memset(fakeWidget, 0, sizeof fakeWidget);
+        put<int32_t>(fakeWidget, 0x120D8, -1);
+        if (widgets[side]) widgets[side][151] = fakeWidget;
     };
     void* oFn = c.origFn(e.sym);
     void* rFn = c.revFn(e.sym);
@@ -980,6 +998,9 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
                 modelPtrs[0][i] = savedModel[i];
             modelPtrs[0][400] = savedModel[16];
         }
+        if (widgets[0]) widgets[0][151] = savedWidget[0];
+        if (widgets[1] && widgets[1] != widgets[0])
+            widgets[1][151] = savedWidget[1];
     }
 }
 

@@ -484,8 +484,8 @@ uint8 CTaskSimpleFight::GetHitLevel(const char* name) {
 // 0x561CA4
 int16 CTaskSimpleFight::GetHitSound(int32 index) {
     switch (index) {
-    case 1: return 0x3E;
-    case 2: return 0x3D;
+    case 1: return 0x3D;
+    case 2: return 0x3E;
     case 3: return 0x3F;
     case 4: return 0x40;
     case 5: return 0x41;

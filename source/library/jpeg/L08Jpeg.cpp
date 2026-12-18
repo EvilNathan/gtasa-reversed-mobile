@@ -583,7 +583,11 @@ bool EmitBits(jpeg_compress_struct* cinfo, HuffBitState& st,
     put_buffer <<= 24 - put_bits;
     put_buffer |= st.put_buffer;
     while (put_bits >= 8) {
-        int c = (int)(put_buffer >> 16);
+        // Mask: after the <<=8 below, the already-emitted byte
+        // sits above bit 24, so an unmasked >>16 yields c > 255
+        // and the 0xFF stuffing check never fires (TERAMATI host
+        // repro: unstuffed FF in scan data, decoder desync).
+        int c = (int)((put_buffer >> 16) & 0xFF);
         if (!EmitByte(cinfo, st, c))
             return false;
         if (c == 0xFF) {
@@ -593,7 +597,7 @@ bool EmitBits(jpeg_compress_struct* cinfo, HuffBitState& st,
         put_buffer <<= 8;
         put_bits -= 8;
     }
-    st.put_buffer = put_buffer;
+    st.put_buffer = put_buffer & 0xFFFFFF;
     st.put_bits = put_bits;
     return true;
 }
@@ -607,7 +611,7 @@ bool FlushBits(jpeg_compress_struct* cinfo, HuffBitState& st) {
             (unsigned int)(0x7F << (17 - st.put_bits));
         int put_bits = st.put_bits + 15;
         while (put_bits > 15) {
-            int c = (int)(put_buffer >> 16);
+            int c = (int)((put_buffer >> 16) & 0xFF);
             if (!EmitByte(cinfo, st, c))
                 return false;
             if (c == 0xFF) {

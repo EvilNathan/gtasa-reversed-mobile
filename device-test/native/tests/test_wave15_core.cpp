@@ -925,7 +925,11 @@ Globals g_glob;
 struct Vec3 { float x, y, z; };
 struct Ret20 { uint64_t a, b; uint32_t c; };
 
-void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
+// mode: 0 base, 1 _v enriched/bounded, 2 _w (r19: extra
+// fixture for entries whose root is missing live state, e.g.
+// CWeaponInfo::Initialise needs DATA\\WEAPON.DAT on disk).
+void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
+    const bool variant = mode >= 1;
     g_variant = variant;
     g_curSym = e.sym;
     void* oFn = c.origFn(e.sym);
@@ -935,6 +939,36 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
         return;
     }
     const float fvals[4] = {0.0f, 0.5f, 1.0f, -1.5f};
+    // _w WeaponInfo: LoadWeaponData opens DATA\\WEAPON.DAT via
+    // CFileMgr (ms_dirName prefix + OS_FileOpen); with no file
+    // OpenFile returns 0 and LoadLine(0) crashes both sides
+    // (r19 base+_v crash, INFERENSI root). Provide a minimal
+    // comment-only file under both separator spellings and
+    // clear ms_dirName on both sides; restore/remove after.
+    // BELUM TERBUKTI: test-app cwd / OS_FileOpen path mapping.
+    char savedDir[2][128] = {};
+    char* dirPtr[2] = {nullptr, nullptr};
+    const bool weaponFile =
+        mode == 2 &&
+        std::strstr(e.sym, "CWeaponInfo10Initialise") != nullptr;
+    if (weaponFile) {
+        for (const char* path : {"DATA\\WEAPON.DAT",
+                                 "DATA/WEAPON.DAT"}) {
+            if (std::FILE* f = std::fopen(path, "wb")) {
+                std::fputs("# wave15\n", f);
+                std::fclose(f);
+            }
+        }
+        dirPtr[0] = static_cast<char*>(
+            c.origFn("_ZN8CFileMgr10ms_dirNameE"));
+        dirPtr[1] =
+            static_cast<char*>(c.revFn("_ZN8CFileMgr10ms_dirNameE"));
+        for (int side = 0; side < 2; ++side)
+            if (dirPtr[side]) {
+                std::memcpy(savedDir[side], dirPtr[side], 128);
+                dirPtr[side][0] = '\0';
+            }
+    }
     for (int iter = 0; iter < 4; ++iter) {
         uint64_t rets[2] = {0, 0};
         float fret[2] = {0, 0};
@@ -1170,6 +1204,13 @@ void runEntry(dt::Ctx& c, const Entry& e, bool variant = false) {
             c.expectEq<uint64_t>(cbs[0].a[i], cbs[1].a[i], e.sym);
             c.expectEq<uint64_t>(cbs[0].b[i], cbs[1].b[i], e.sym);
         }
+    }
+    if (weaponFile) {
+        for (int side = 0; side < 2; ++side)
+            if (dirPtr[side])
+                std::memcpy(dirPtr[side], savedDir[side], 128);
+        std::remove("DATA\\WEAPON.DAT");
+        std::remove("DATA/WEAPON.DAT");
     }
 }
 
@@ -3177,4 +3218,9 @@ DT_TEST(core15, core15_core_42_0_v,
 DT_TEST(core15, core15_core_42_1_v,
     "_ZN11CWeaponInfo10InitialiseEv") {
     runEntry(c, kEntries[303], true); // CWeaponInfo::Initialise()
+}
+
+DT_TEST(core15, core15_core_42_1_w,
+    "_ZN11CWeaponInfo10InitialiseEv") {
+    runEntry(c, kEntries[303], 2); // _w: WEAPON.DAT fixture
 }

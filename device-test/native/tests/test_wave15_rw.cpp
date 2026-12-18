@@ -95,6 +95,49 @@
 // First crashing sub-stage per family names the object;
 // s6 pass + s4 crash names the orig-seed side effect.
 //
+// Triage r19 (HEAD c9a8b13, wave15 484 case: 111 pass /
+// 0 fail / 372 crash / 1 timeout, r19-wave15.jsonl): the
+// diag pattern is identical in all eight families
+// (TERAMATI): s0-s3 pass, s4/s5 crash, s6 (rev-only full
+// seed) crash, s7-s15 pass (frame..light checkpoints),
+// s16-s18 crash. s6 crashing rules out orig-seed shared
+// state; s15 pass + s16 crash localises the fault to the
+// one step between those checkpoints: RpWorldCreate on
+// the REVERSED side (seed-world). Non-diag: only the
+// seven PluginAttach entries pass, handy 0/39, one
+// timeout (rw15_hanim_34 RtAnimAnimationMakeDelta).
+// Static audit: RpWorldCreate rev itself is verified
+// (rw2/world, fabricated world globals at engine+0, no
+// WorldOpen/pipeline-open), and its unlock/init-object
+// paths are benign for an empty sector, so the prime
+// suspect (INFERENSI) is _rpWorldRegisterWorld reading
+// Module()->worldListFreeList/worldList that rev
+// WorldOpen never initialised: WorldOpen returns
+// nullptr early when _rpWorldPipelineOpen fails (or the
+// world-list freelist create fails), pluginOpen ignored
+// that return, and _rwFreeListAllocReal(nullptr)
+// dereferences the freelist. Which of those two early
+// returns fires rev-side, and why the pipeline open
+// would fail rev-only, is BELUM TERBUKTI (no logcat in
+// the jsonl; every extern in the chain is defined rev
+// except _rxPipelineGlobalsOffset/_rxExecCtxGlobal,
+// whose rev references bind the original globals --
+// same offset value both sides, so not the crash by
+// itself, INFERENSI). This revision: pluginOpen records
+// the raw WorldOpen return, breadcrumbs it, and when
+// the world globals are uninitialised (null freelist
+// or null list links) fabricates them exactly like
+// rw2/world (RwFreeListCreate(0x20,8,4) + self-linked
+// empty list at eng+kOffWorld), so a silent rev
+// WorldOpen failure no longer blocks every entry; diag
+// s19 checks the raw WorldOpen returns, both current
+// pipeline slots and the world globals per side, so
+// the next run encodes whether rev WorldOpen really
+// failed and whether platform pipelines exist. Diag
+// seed stages that create the world also check it
+// non-null, so a null return is a recorded failure,
+// not a silent pass.
+//
 // Why this slice: at HEAD 509dabf (verified 9,510/18,265) the
 // RenderWare subsystem has 2,341 ledger symbols, 628 verified and
 // exactly those 628 named in existing DT_TEST lists (working tree,
@@ -1263,6 +1306,32 @@ void attachPrereqs(const Side& s, Fam fam) {
         s.fn<AttachFn>("RpSkinPluginAttach")();
     }
 }
+// Raw WorldOpen return per side (diag s19): nullptr means
+// the open failed early (pipeline open or world-list
+// freelist create) and left the world globals
+// uninitialised -- see the r19 triage in the file header.
+void* g_worldOpenRet[2] = {nullptr, nullptr};
+// Fabricate the world module globals (rw2/world pattern)
+// when WorldOpen left them uninitialised: RpWorldCreate
+// registers the world through this freelist/list
+// unchecked, so a silent open failure otherwise crashes
+// every seed at seed-world. Runs once per case before any
+// seed, when the list is still empty, so resetting it
+// orphans nothing.
+void ensureWorldGlobals(const Side& s) {
+    void* freeList = at<void*>(s.eng, kOffWorld);
+    void* next = at<void*>(s.eng, kOffWorld + 8);
+    void* prev = at<void*>(s.eng, kOffWorld + 0x10);
+    if (freeList && next && prev) return;
+    crumb(s, "world-globals-fabricated");
+    if (!freeList) {
+        freeList = s.fn<void* (*)(int32_t, int32_t, int32_t)>(
+            "_Z16RwFreeListCreateiii")(0x20, 8, 4);
+        poke<void*>(s.eng, kOffWorld, freeList);
+    }
+    poke<void*>(s.eng, kOffWorld + 8, s.eng + kOffWorld + 8);
+    poke<void*>(s.eng, kOffWorld + 0x10, s.eng + kOffWorld + 8);
+}
 // skipBinaryOpen: kWorld entry 1 claims _rpBinaryWorldOpen, so
 // setup must not pre-run it in that one case.
 void pluginOpen(const Side& s, Fam fam, bool skipBinaryOpen) {
@@ -1315,11 +1384,17 @@ void pluginOpen(const Side& s, Fam fam, bool skipBinaryOpen) {
     // RpWorldCreate read its freelist from Engine()+0.
     crumb(s, "_ZL9WorldOpenPvii");
     if (auto open = s.fnOpt<OpenFn>("_ZL9WorldOpenPvii"))
-        open(s.eng, kOffWorld, 0x18);
+        g_worldOpenRet[s.rev ? 1 : 0] =
+            open(s.eng, kOffWorld, 0x18);
+    std::fprintf(stderr, "wave15crumb %s WorldOpen-ret %p\n",
+                 s.rev ? "rev" : "orig",
+                 g_worldOpenRet[s.rev ? 1 : 0]);
+    std::fflush(stderr);
     crumb(s, "_ZL15WorldObjectOpenPvii");
     if (auto open = s.fnOpt<OpenFn>("_ZL15WorldObjectOpenPvii"))
         open(s.eng, kOffWorldObj, 0x10);
     if (!skipBinaryOpen) callOpen("_Z18_rpBinaryWorldOpenPvii");
+    ensureWorldGlobals(s);
 }
 void moduleOpens(const Side& s, Fam fam) {
     openModule(s, "_Z19_rwStreamModuleOpenPvii", kOffStream, 8);
@@ -1426,6 +1501,39 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
     }
     crumb(e.o, "diag-stage2-done");
     if (stage == 2) { c.check(true, "diag"); return; }
+    if (stage == 19) {
+        // r19 triage: encode the raw WorldOpen outcome and
+        // the state RpWorldCreate/enrich depend on, per
+        // side, as recorded checks (no seed, no crash).
+        c.check(g_worldOpenRet[0] != nullptr,
+                "diag-worldopen-ret-orig");
+        c.check(g_worldOpenRet[1] != nullptr,
+                "diag-worldopen-ret-rev");
+        for (Side* sp : {&e.o, &e.r}) {
+            const char* side = sp->rev ? "rev" : "orig";
+            char name[64];
+            std::snprintf(name, sizeof name,
+                          "diag-world-freelist-%s", side);
+            c.check(at<void*>(sp->eng, kOffWorld) != nullptr,
+                    name);
+            std::snprintf(name, sizeof name,
+                          "diag-world-list-%s", side);
+            c.check(at<void*>(sp->eng, kOffWorld + 8) &&
+                        at<void*>(sp->eng, kOffWorld + 0x10),
+                    name);
+            std::snprintf(name, sizeof name,
+                          "diag-pipe-atomic-%s", side);
+            c.check(at<void*>(sp->eng, kOffPipe + 0x50) !=
+                        nullptr,
+                    name);
+            std::snprintf(name, sizeof name,
+                          "diag-pipe-sector-%s", side);
+            c.check(at<void*>(sp->eng, kOffPipe + 0x58) !=
+                        nullptr,
+                    name);
+        }
+        return;
+    }
     const char* seedSym =
         entries[fam == kHandy ? 0 : 1].sym;
     if (stage >= 6) {
@@ -1439,6 +1547,11 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
         seedFixture(e.r, fxrOnly, fam, seedSym, false,
                     stage == 6 ? -1 : stage - 7);
         crumb(e.r, "diag-seed-rev-only-done");
+        // Stages that reach seed-world (s6 full, s16+)
+        // must produce a world; a null return is a
+        // recorded failure, not a silent pass.
+        if (stage == 6 || stage >= 16)
+            c.check(fxrOnly.world != nullptr, "diag-world-rev");
         c.check(true, "diag");
         return;
     }
@@ -1446,11 +1559,13 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
     crumb(e.o, "diag-seed-orig");
     seedFixture(e.o, fxo, fam, seedSym);
     crumb(e.o, "diag-stage3-done");
+    c.check(fxo.world != nullptr, "diag-world-orig");
     if (stage == 3) { c.check(true, "diag"); return; }
     Fixture fxr;
     crumb(e.r, "diag-seed-rev");
     seedFixture(e.r, fxr, fam, seedSym);
     crumb(e.o, "diag-stage4-done");
+    c.check(fxr.world != nullptr, "diag-world-rev");
     if (stage == 4) { c.check(true, "diag"); return; }
     Fixture fxo2, fxr2;
     crumb(e.o, "diag-seed2-orig");
@@ -3008,6 +3123,9 @@ DT_TEST(wave15, rw15diag_matfx_s17) {
 DT_TEST(wave15, rw15diag_matfx_s18) {
     runDiagCase(c, kEntries_matfx, kMatFx, 18);
 }
+DT_TEST(wave15, rw15diag_matfx_s19) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 19);
+}
 DT_TEST(wave15, rw15diag_multitex_s6) {
     runDiagCase(c, kEntries_multitex, kMultiTex, 6);
 }
@@ -3046,6 +3164,9 @@ DT_TEST(wave15, rw15diag_multitex_s17) {
 }
 DT_TEST(wave15, rw15diag_multitex_s18) {
     runDiagCase(c, kEntries_multitex, kMultiTex, 18);
+}
+DT_TEST(wave15, rw15diag_multitex_s19) {
+    runDiagCase(c, kEntries_multitex, kMultiTex, 19);
 }
 DT_TEST(wave15, rw15diag_uvanim_s6) {
     runDiagCase(c, kEntries_uvanim, kUvAnim, 6);
@@ -3086,6 +3207,9 @@ DT_TEST(wave15, rw15diag_uvanim_s17) {
 DT_TEST(wave15, rw15diag_uvanim_s18) {
     runDiagCase(c, kEntries_uvanim, kUvAnim, 18);
 }
+DT_TEST(wave15, rw15diag_uvanim_s19) {
+    runDiagCase(c, kEntries_uvanim, kUvAnim, 19);
+}
 DT_TEST(wave15, rw15diag_skin_s6) {
     runDiagCase(c, kEntries_skin, kSkin, 6);
 }
@@ -3124,6 +3248,9 @@ DT_TEST(wave15, rw15diag_skin_s17) {
 }
 DT_TEST(wave15, rw15diag_skin_s18) {
     runDiagCase(c, kEntries_skin, kSkin, 18);
+}
+DT_TEST(wave15, rw15diag_skin_s19) {
+    runDiagCase(c, kEntries_skin, kSkin, 19);
 }
 DT_TEST(wave15, rw15diag_hanim_s6) {
     runDiagCase(c, kEntries_hanim, kHAnim, 6);
@@ -3164,6 +3291,9 @@ DT_TEST(wave15, rw15diag_hanim_s17) {
 DT_TEST(wave15, rw15diag_hanim_s18) {
     runDiagCase(c, kEntries_hanim, kHAnim, 18);
 }
+DT_TEST(wave15, rw15diag_hanim_s19) {
+    runDiagCase(c, kEntries_hanim, kHAnim, 19);
+}
 DT_TEST(wave15, rw15diag_handy_s6) {
     runDiagCase(c, kEntries_handy, kHandy, 6);
 }
@@ -3202,6 +3332,9 @@ DT_TEST(wave15, rw15diag_handy_s17) {
 }
 DT_TEST(wave15, rw15diag_handy_s18) {
     runDiagCase(c, kEntries_handy, kHandy, 18);
+}
+DT_TEST(wave15, rw15diag_handy_s19) {
+    runDiagCase(c, kEntries_handy, kHandy, 19);
 }
 DT_TEST(wave15, rw15diag_txd_s6) {
     runDiagCase(c, kEntries_txd, kTxd, 6);
@@ -3242,6 +3375,9 @@ DT_TEST(wave15, rw15diag_txd_s17) {
 DT_TEST(wave15, rw15diag_txd_s18) {
     runDiagCase(c, kEntries_txd, kTxd, 18);
 }
+DT_TEST(wave15, rw15diag_txd_s19) {
+    runDiagCase(c, kEntries_txd, kTxd, 19);
+}
 DT_TEST(wave15, rw15diag_world_s6) {
     runDiagCase(c, kEntries_world, kWorld, 6);
 }
@@ -3280,4 +3416,7 @@ DT_TEST(wave15, rw15diag_world_s17) {
 }
 DT_TEST(wave15, rw15diag_world_s18) {
     runDiagCase(c, kEntries_world, kWorld, 18);
+}
+DT_TEST(wave15, rw15diag_world_s19) {
+    runDiagCase(c, kEntries_world, kWorld, 19);
 }

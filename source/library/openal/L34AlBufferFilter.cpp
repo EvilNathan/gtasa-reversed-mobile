@@ -466,7 +466,9 @@ void alDeleteBuffers(ALsizei n, const ALuint *buffers) {
 ALboolean alIsBuffer(ALuint buffer) {
     ALCcontext *ctx = GetContextRef();
     if (!ctx) return 0;
-    ALboolean ret = LookupBuffer(ctx, buffer) ? 1 : 0; // 0 = false (TERAMATI r17)
+    // r19: orig alIsBuffer(0) is true (null buffer quirk);
+    // rev lookup-only returned false.
+    ALboolean ret = buffer == 0 || LookupBuffer(ctx, buffer) ? 1 : 0;
     ALCcontext_DecRef(ctx);
     return ret;
 }
@@ -880,7 +882,9 @@ void alDeleteFilters(ALsizei n, const ALuint *filters) {
 ALboolean alIsFilter(ALuint filter) {
     ALCcontext *ctx = GetContextRef();
     if (!ctx) return 0;
-    ALboolean ret = LookupFilter(ctx, filter) ? 1 : 0; // 0 = false (r17)
+    // r19: orig alIsFilter(0) is true (AL_FILTER_NULL);
+    // rev lookup-only returned false.
+    ALboolean ret = filter == 0 || LookupFilter(ctx, filter) ? 1 : 0;
     ALCcontext_DecRef(ctx);
     return ret;
 }

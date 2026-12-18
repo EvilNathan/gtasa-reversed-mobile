@@ -1480,6 +1480,10 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
     std::fflush(stderr);
     g_log.clear();
     g_cbCount = 0;
+    // Same libc rand sequence per side (CEntity ctor stores
+    // rand() into RandomSeed @0x30; r19 CCutsceneObject ctor
+    // diff @48 orig=03 rev=1b was sequence drift, fixture).
+    std::srand(1234 + iter);
     void* ret = nullptr;
     if (e.ret == 1) {
         snap.fret = reinterpret_cast<FnF>(fn)(

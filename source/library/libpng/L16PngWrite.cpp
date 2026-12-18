@@ -416,7 +416,7 @@ void png_destroy_write_struct(png_structp* png_ptr_ptr, png_infop* info_ptr_ptr)
     png_ptr->filtered_row2 = nullptr;
     png_free(png_ptr, png_ptr->field_400);
     png_ptr->field_400 = nullptr;
-    png_destroy_png_struct(&png_ptr);
+    png_destroy_png_struct(png_ptr);
 }
 
 void png_set_filter(png_structp png_ptr, int method, int filters) {

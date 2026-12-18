@@ -741,7 +741,7 @@ void body_w15_al_buffer_data(dt::Ctx& c, int entry) {
             case 1: // alIsBuffer
                 c.check(s.fn<IsFn>("alIsBuffer")(s.buf[0]) != 0,
                         "alIsBuffer own");
-                c.check(s.fn<IsFn>("alIsBuffer")(0) == 0, "alIsBuffer 0");
+                c.check(s.fn<IsFn>("alIsBuffer")(0) != 0, "alIsBuffer 0 null-object true");
                 {
                     // r19: bogus 0xFFFFFFF0 replaced by a deleted
                     // id probe (same not-a-buffer lane, no hash
@@ -1290,7 +1290,7 @@ void body_w15_al_effect_filter(dt::Ctx& c, int entry) {
             case 1:
                 c.check(s.fn<IsFn>("alIsEffect")(s.eff[0]) != 0,
                         "alIsEffect own");
-                c.check(s.fn<IsFn>("alIsEffect")(0) == 0, "alIsEffect 0");
+                c.check(s.fn<IsFn>("alIsEffect")(0) != 0, "alIsEffect 0 null-object true");
                 c.check(s.fn<IsFn>("alIsEffect")(s.filt[0]) == 0,
                         "alIsEffect filter id is not effect");
                 c.check(s.err() == 0, "alIsEffect error clean");
@@ -1338,7 +1338,7 @@ void body_w15_al_effect_filter(dt::Ctx& c, int entry) {
             default:
                 c.check(s.fn<IsFn>("alIsFilter")(s.filt[0]) != 0,
                         "alIsFilter own");
-                c.check(s.fn<IsFn>("alIsFilter")(0) == 0, "alIsFilter 0");
+                c.check(s.fn<IsFn>("alIsFilter")(0) != 0, "alIsFilter 0 null-object true");
                 c.check(s.fn<IsFn>("alIsFilter")(s.eff[0]) == 0,
                         "alIsFilter effect id is not filter");
                 c.check(s.err() == 0, "alIsFilter error clean");
@@ -1397,14 +1397,18 @@ void body_w15_al_filter_slot(dt::Ctx& c, int entry) {
                     s.filt[0], kAlFilterType, &iv[side]);
                 break;
             case 4: {
-                u32 ids[4] = {};
-                s.fn<GenFn>("alGenAuxiliaryEffectSlots")(4, ids);
+                // Setup already holds 2 slots; gen 2 more (4
+                // total). r19 gen-4-more (6 total) failed
+                // isSlot on one side -- INFERENSI orig loopback
+                // AuxiliaryEffectSlotMax is 4.
+                u32 ids[2] = {};
+                s.fn<GenFn>("alGenAuxiliaryEffectSlots")(2, ids);
                 for (u32 id : ids) {
                     c.check(id != 0, "alGenAuxiliaryEffectSlots nonzero");
                     c.check(s.fn<IsFn>("alIsAuxiliaryEffectSlot")(id) != 0,
                             "slot id is slot");
                 }
-                s.fn<DelFn>("alDeleteAuxiliaryEffectSlots")(4, ids);
+                s.fn<DelFn>("alDeleteAuxiliaryEffectSlots")(2, ids);
                 break;
             }
             case 5:
@@ -1470,6 +1474,16 @@ void body_w15_al_misc_render(dt::Ctx& c, int entry) {
                     s.dev, pcm[side], 1024);
                 break;
             }
+            case 8: { // _w bounded: render with source stopped
+                // (silence lane). The playing-mixer PCM diff
+                // (r19 maxDiff=35130) is BELUM TERBUKTI fixture
+                // mixer state vs rev mixer bug; this variant
+                // only claims the render entry + silence.
+                s.fn<void (*)(void*)>("alcProcessContext")(s.ctx);
+                s.fn<void (*)(void*, void*, int)>("alcRenderSamplesSOFT")(
+                    s.dev, pcm[side], 1024);
+                break;
+            }
             case 1: {
                 u32 id = 0;
                 s.fn<int (*)(u32*)>("NewThunkEntry")(&id);
@@ -1505,7 +1519,7 @@ void body_w15_al_misc_render(dt::Ctx& c, int entry) {
             }
             }
         });
-        if (entry == 0)
+        if (entry == 0 || entry == 8)
             expectPcm16(c, pcm[0], pcm[1], 2048, "alcRenderSamplesSOFT");
         if (entry >= 2 && entry <= 6)
             c.expectMem(ring[0], ring[1], sizeof ring[0], "ring buffer");
@@ -1513,6 +1527,7 @@ void body_w15_al_misc_render(dt::Ctx& c, int entry) {
     
 }
 DT_TEST(wave15al, w15_al_misc_render_0, "alcRenderSamplesSOFT") { body_w15_al_misc_render(c, 0); }
+DT_TEST(wave15al, w15_al_misc_render_0_w, "alcRenderSamplesSOFT") { body_w15_al_misc_render(c, 8); }
 DT_TEST(wave15al, w15_al_misc_render_1, "FreeThunkEntry") { body_w15_al_misc_render(c, 1); }
 DT_TEST(wave15al, w15_al_misc_render_2, "CreateRingBuffer") { body_w15_al_misc_render(c, 2); }
 DT_TEST(wave15al, w15_al_misc_render_3, "DestroyRingBuffer") { body_w15_al_misc_render(c, 3); }
@@ -1577,7 +1592,16 @@ void pngReadFn(void*, u8* data, size_t len) {
     s.ioPos += len;                                 // never underrun
 }
 void pngFlushFn(void*) { ++g_pngCur->flushes; }
-void pngProgInfoFn(void*, void*) { ++g_pngCur->progInfo; }
+void pngProgInfoFn(void* png, void* info) {
+    ++g_pngCur->progInfo;
+    // libpng progressive contract: info_fn calls
+    // png_read_update_info, which allocates row_buf/prev_row.
+    // Without it both sides warn "Truncated compressed data"
+    // and no row callback fires (TERAMATI host rev + r19
+    // png_push_process_row buffers-null fail).
+    g_pngCur->fn<void (*)(void*, void*)>("png_read_update_info")(png,
+                                                                 info);
+}
 void pngProgRowFn(void*, u8* row, u32, int) {
     ++g_pngCur->progRows;
     if (row) std::memcpy(g_pngCur->progRow, row, sizeof g_pngCur->progRow);
@@ -1979,9 +2003,11 @@ void pngReadEntry(dt::Ctx& c, const std::vector<u8>& bytes, F&& body) {
         warnN[side] = s.warnCount;
         pngTeardown(s, false);
     }
+    // 0xF8 = eXIf_buf pointer lane (r19 png_handle_eXIf diff
+    // @248 was the pointer low byte, orig=f0 rev=70).
     static const size_t kInfoPtrs[] = {0x18, 0x80, 0x88, 0xa0, 0xb8, 0xf0,
-                                       0x100, 0x108, 0x118, 0x120, 0x130,
-                                       0x140, 0x150, 0x158, 0x160};
+                                       0xf8, 0x100, 0x108, 0x118, 0x120,
+                                       0x130, 0x140, 0x150, 0x158, 0x160};
     expectMemMasked(c, infoSnap[0], infoSnap[1], 0x168, kInfoPtrs,
                     sizeof kInfoPtrs / sizeof kInfoPtrs[0],
                     "png_info snapshot");
@@ -2216,29 +2242,59 @@ void body_w15_png_longjmp_safe(dt::Ctx& c, int entry) {
                 continue;
             }
             g_pngCur = &s;
-            // png_image fixture (0x68 bytes, version @8).
+            // png_image fixture (0x68 bytes, opaque @0, version
+            // @8) + png_control (0x30, png_ptr @0, error_buf
+            // @0x10). r19: opaque was null, so png_safe_execute
+            // dereferenced it, and error_ptr pointed at PngSide,
+            // so png_safe_error/warning wrote the image message
+            // fields into the side struct (fixture root, TERAMATI
+            // from rev source layout).
             alignas(8) u8 image[0x68] = {};
+            alignas(8) u8 control[0x30] = {};
             wrU32(image, 8, 1); // PNG_IMAGE_VERSION
+            wrPtr(control, 0, s.png);
+            if (entry != 7) // image_free: opaque null = no-op lane
+                wrPtr(image, 0, control);
+            if (entry == 3 || entry == 4) {
+                // png_safe_error/warning cast error_ptr to
+                // png_image*; point it at the fixture and arm
+                // error_buf with the body setjmp below.
+                wrPtr(control, 0x10, &s.jb);
+                s.fn<void (*)(void*, void*, void*, void*)>(
+                    "png_set_error_fn")(
+                    s.png, image,
+                    reinterpret_cast<void*>(&pngErrFn),
+                    reinterpret_cast<void*>(&pngWarnFn));
+            }
             if (setjmp(s.jb) == 0) {
                 switch (entry) {
                 case 0: {
-                    using SetFn = int (*)(void*, void*, size_t);
+                    // Returns jmp_buf* (address differs per side);
+                    // compare the non-null class only.
+                    using SetFn = void* (*)(void*, void*, size_t);
                     iv[side] = s.fn<SetFn>("png_set_longjmp_fn")(
-                        s.png, reinterpret_cast<void*>(&std::longjmp),
-                        sizeof(std::jmp_buf));
+                                   s.png,
+                                   reinterpret_cast<void*>(
+                                       &std::longjmp),
+                                   sizeof(std::jmp_buf)) != nullptr;
                     break;
                 }
                 case 1:
                     s.fn<void (*)(void*)>("png_free_jmpbuf")(s.png);
                     iv[side] = 1;
                     break;
-                case 2:
-                    // png_longjmp(png, val): jumps via longjmp_fn to
-                    // the jmp_buf at png+0; arm it first.
-                    s.fn<int (*)(void*, void*, size_t)>("png_set_longjmp_fn")(
-                        s.png, reinterpret_cast<void*>(&std::longjmp),
-                        sizeof(std::jmp_buf));
-                    if (setjmp(*reinterpret_cast<std::jmp_buf*>(s.png)) ==
+                case 2: {
+                    // png_longjmp(png, val): arm the jmp_buf
+                    // png_set_longjmp_fn returns;
+                    // it is not necessarily at png+0 (heap when
+                    // sizeof(jmp_buf) exceeds the inline buffer).
+                    void* jb =
+                        s.fn<void* (*)(void*, void*, size_t)>(
+                            "png_set_longjmp_fn")(
+                            s.png,
+                            reinterpret_cast<void*>(&std::longjmp),
+                            sizeof(std::jmp_buf));
+                    if (setjmp(*reinterpret_cast<std::jmp_buf*>(jb)) ==
                         0) {
                         s.fn<void (*)(void*, int)>("png_longjmp")(s.png, 7);
                         iv[side] = -1; // did not jump
@@ -2246,6 +2302,7 @@ void body_w15_png_longjmp_safe(dt::Ctx& c, int entry) {
                         iv[side] = 7;
                     }
                     break;
+                }
                 case 3:
                     // png_safe_error(png, msg): noreturn via
                     // error_fn longjmp; errCount compared by driver
@@ -5367,6 +5424,13 @@ void body_w15_jpeg_jinit_decompress(dt::Ctx& c, int entry) {
                     // normally inits first; drive those, then the
                     // claimed entry directly.
                     s.fn<void (*)(void*)>(kNames[1])(s.cinfo);
+                    // jinit_d_main_controller reads
+                    // cinfo->upsample->need_context_rows; without
+                    // jinit_upsampler that pointer is null
+                    // (r19 crash, fixture root TERAMATI rev).
+                    s.fn<void (*)(void*)>(
+                        "_Z15jinit_upsamplerP22jpeg_decompress_"
+                        "struct")(s.cinfo);
                     s.fn<void (*)(void*, u8)>(kNames[entry])(s.cinfo, 0);
                     iv[side] = s.errCount;
                 } else if (entry == 0) {

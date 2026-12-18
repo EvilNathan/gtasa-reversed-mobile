@@ -443,6 +443,12 @@ void seedThis(unsigned char* obj, const Entry& e) {
             put<void*>(obj, 0x08, nullptr);
         else
             put<void*>(obj, 0x08, a + 0x9000);
+        // r19 GetStreamID crash: CAEMP3/WaveDecoder hide the
+        // base m_pStream with their own at +0x18 (TERAMATI
+        // headers); only +0x08 was seeded, so GetStreamID
+        // dereferenced null. Seed both in _v.
+        if (g_variant)
+            put<void*>(obj, 0x18, a + 0x9000);
         break;
     case 8: // CAESound field seeds (mirror arena sound)
         std::memcpy(obj, a + 0x2000, 0x80);

@@ -413,7 +413,9 @@ ALboolean alIsEffect(ALuint effect) {
     ALCcontext* context = GetContextRef();
     if (!context)
         return 0;
-    ALboolean ret = LookupEffect(context, effect) ? 1 : 0; // 0=false r17
+    // r19: orig alIsEffect(0) is true (AL_EFFECT_NULL is a
+    // valid null effect); rev lookup-only returned false.
+    ALboolean ret = effect == 0 || LookupEffect(context, effect) ? 1 : 0;
     ALCcontext_DecRef(context);
     return ret;
 }

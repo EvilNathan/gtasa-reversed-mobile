@@ -499,22 +499,24 @@ int png_safe_execute(png_imagep image, int (*function)(png_voidp),
     if (buffer == nullptr)
         return png_image_error(image, "out of memory");
     image->opaque->error_buf = buffer;
+    // png_image_free_function replaces image->opaque with a
+    // stack copy and frees error_buf itself; reading
+    // image->opaque after function() returns is then a
+    // stack-use-after-return (TERAMATI host ASAN, r19
+    // png_image_write_*/write_init crash). Only clear/free
+    // when the opaque we armed is still the live one.
+    png_control* armed = image->opaque;
     if (setjmp(*buffer) == 0) {
         int result = function(arg);
-        // Clear before freeing: png_image_free only runs when
-        // error_buf is null, and free_function frees the
-        // buffer safe_execute allocated for it.
-        if (image->opaque != nullptr &&
-            image->opaque->error_buf == buffer) {
-            image->opaque->error_buf = nullptr;
-            png_free(image->opaque->png_ptr, buffer);
+        if (image->opaque == armed && armed->error_buf == buffer) {
+            armed->error_buf = nullptr;
+            png_free(armed->png_ptr, buffer);
         }
         return result;
     }
-    if (image->opaque != nullptr &&
-        image->opaque->error_buf == buffer) {
-        image->opaque->error_buf = nullptr;
-        png_free(image->opaque->png_ptr, buffer);
+    if (image->opaque == armed && armed->error_buf == buffer) {
+        armed->error_buf = nullptr;
+        png_free(armed->png_ptr, buffer);
     }
     png_image_free(image);
     return 0;

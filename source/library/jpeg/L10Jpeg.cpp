@@ -276,9 +276,15 @@ void forward_DCT_float(jpeg_compress_struct* cinfo,
         // truncation is TERAMATI (0x46800000 constant).
         for (int32 i = 0; i < 64; ++i) {
             float temp = workspace[i] * fdtbl[i];
-            temp += (temp >= 0.0f) ? 16384.5f : -16384.5f;
+            // Bias sign must flip with temp: the old form
+            // subtracted 16384 unconditionally, wrapping every
+            // negative coefficient by -32768 in int16 (TERAMATI
+            // host repro: DC -313 became 32455, JERR_BAD_DCT_COEF
+            // on every encode; r19 wave15jpg msg_code=6).
             coef_blocks[blkn][i] = static_cast<JCOEF>(
-                static_cast<int32>(temp) - 16384);
+                temp >= 0.0f
+                    ? static_cast<int32>(temp + 16384.5f) - 16384
+                    : static_cast<int32>(temp - 16384.5f) + 16384);
         }
         start_col += DCTSIZE;
     }
@@ -1204,9 +1210,19 @@ void set_xbuffer_pointers(jpeg_decompress_struct* cinfo) {
             main->xbuffer[0][ci][rgroup * min_dct + i] =
                 main->buffer[ci][rgroup * (min_dct - 2) + i];
         }
-        for (int32 i = 0; i < rgroup; ++i)
+        for (int32 i = 0; i < rgroup; ++i) {
+            // Top context rows alias the first rows themselves
+            // (jcopy duplicate in process_data_context_main is
+            // then a self-copy). Aliasing every context row to
+            // buffer[0] made that copy overwrite Y row 0 with
+            // row 1 for rgroup=2 (TERAMATI host: decode row 0
+            // off by ~+17, r19 decompress maxDiff=20).
+            // xbuffer[1] top rows were left uninitialised.
             main->xbuffer[0][ci][-rgroup + i] =
-                main->buffer[ci][0];
+                main->buffer[ci][i];
+            main->xbuffer[1][ci][-rgroup + i] =
+                main->buffer[ci][rgroup * (min_dct - 2) + i];
+        }
     }
 }
 

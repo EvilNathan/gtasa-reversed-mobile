@@ -334,7 +334,7 @@ void png_destroy_info_struct(png_structp, png_infop*);
 int deflateEnd(void*);
 void png_free_buffer_list(png_structp, png_voidp*);
 void png_free(png_structp, png_voidp);
-void png_destroy_png_struct(png_structp*);
+void png_destroy_png_struct(png_structp); // struct*, not ** (r19: &local corrupted stack)
 png_voidp png_malloc(png_structp, std::size_t);
 png_voidp png_malloc_warn(png_structp, std::size_t);
 void png_set_invert_mono(png_structp);

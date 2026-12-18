@@ -604,6 +604,10 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 }
             }
             void* fn = origSide ? fnO : fnR;
+            // Same libc rand sequence per side (entity ctors
+            // store rand() into RandomSeed; sequence drift
+            // false-fails snapshot compares, cf. anim r19).
+            std::srand(1234 + iter);
             const int retKind = (e.flags >> 2) & 3;
             if (e.flags & 16) {
                 reinterpret_cast<FnI>(fn)(
