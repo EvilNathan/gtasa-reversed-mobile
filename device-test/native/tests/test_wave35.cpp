@@ -7,7 +7,7 @@
 //
 // Hitungan TERAMATI saat ditulis (ledger + DT_TEST seluruh
 // native/tests/*.cpp): kelima TU punya 39 simbol `reversed`
-// belum diklaim. File ini mengklaim 38 dalam 9 case, semua
+// belum diklaim. File ini mengklaim 39 dalam 9 case, semua
 // dipanggil literal di body case-nya pada cabang pembentuk
 // badannya:
 //   w35_movie_play          OS_MoviePlay/PlayinWindow     2
@@ -25,7 +25,8 @@
 //   w35_billing_submit_update SubmitPurchaseIDs/
 //                           AND_BillingUpdate/OS_Billing-
 //                           Update/AND_ConnectionChange/
-//                           OS_BillingConnectionStatus    5
+//                           OS_BillingConnectionStatus/
+//                           WarBilling_changeConnection   6
 //   w35_billing_request_price OS_BillingSetKey/Purchase-
 //                           Request/PurchasePrice         3
 //   w35_warbilling_forward  WarBilling_AddSku/InitBilling/
@@ -36,19 +37,20 @@
 // OS_Billing* berbadan sendiri di atas slot methodID yang
 // sama dengan WarBilling_*).
 //
-// Dikecualikan jujur (1 dari 39, tetap reversed):
-// WarBilling_changeConnection. Di orig, appDenied satu
-// storage _ZL9appDenied (symtab 0x8b4f80, satu-satunya
-// salinan) yang ditulis war_billing dan dibaca
-// OS_BillingConnectionStatus, jadi efeknya teramati lewat
-// probe status. Di rev storage-nya terbelah: L41 menulis
-// L41_appDenied, L40 membaca appDenied anon-namespace
-// sendiri, jadi probe yang sama tidak akan bergerak di
-// sisi rev. Mengklaimnya sekarang = case yang diketahui
-// gagal karena storage rev belum disatukan, bukan bukti
-// A/B; integrator: satukan appDenied rev dulu, lalu
-// fungsi ini tinggal ditambah ke w35_billing_submit_update
-// (probe status sesudah changeConnection(0/1/2/255)).
+// WarBilling_changeConnection ikut diklaim: di orig
+// appDenied satu storage _ZL9appDenied (symtab 0x8b4f80,
+// satu-satunya salinan) yang ditulis war_billing dan
+// dibaca OS_BillingConnectionStatus. Storage rev yang
+// tadinya terbelah (L41 menulis L41_appDenied, L40 membaca
+// appDenied anon-namespace sendiri) sudah disatukan:
+// definisi kuat L41_appDenied di L41, weak def simbol yang
+// sama di L40 (agar host test L40 standalone tetap link;
+// link bersama = definisi kuat menang, satu storage), dan
+// semua penulis/pembaca L40 memakai L41_appDenied.
+// Efeknya diprobe lewat status sesudah
+// changeConnection(0/1/2/255) di w35_billing_submit_update
+// (appUsesBilling sudah true di titik itu, jadi status
+// 0 vs 2 membedakan; 2/255 = denied karena quirk !=1).
 // Simbol kelima TU yang sudah diklaim case lain tapi
 // never-pass (jniWarService/jniWarAdMob/WarBillingInit/
 // notifyChange/WarHttpInit, wave25) tidak diklaim ulang;
@@ -112,6 +114,8 @@
 //   terverifikasi llvm-nm untuk semua slot methodID,
 //   windowSize, currentLoops, priceBuffer, items,
 //   numItems, billingMutex, s_warHttp*, storageFiles).
+//   Pengecualian: appDenied rev sudah satu storage
+//   (L41_appDenied, lihat di atas), tidak di-seed adapter.
 // - s_event_globalThiz orig adalah _ZL lokal (bukan
 //   dynsym, tak bisa di-seed; sama seperti wave34):
 //   sisi rev di-seed nullptr meniru harness segar
@@ -123,11 +127,12 @@
 //   ter-seed sungguhan lewat jni init kedua sisi
 //   (clazz sentinel -> NewGlobalRef), termasuk cabang
 //   guard AdMobInitialized=false sebelum init.
-// - State billing file-local (appUsesBilling/appDenied/
+// - State billing lokal (appUsesBilling/appDenied/
 //   appControlledUpdates) tidak di-seed langsung di sisi
 //   mana pun; ia digerakkan lewat fungsi publiknya
 //   sendiri (SubmitPurchaseIDs, AND_SkuChange verified,
-//   AND_ConnectionChange) dalam skrip per sisi, dan
+//   AND_ConnectionChange, WarBilling_changeConnection)
+//   dalam skrip per sisi, dan
 //   dibaca lewat probe items/status. Dispatch
 //   OSET_BillingChange di AND_BillingUpdate jatuh ke
 //   default no-op OS_ApplicationEvent kedua sisi
@@ -1450,17 +1455,20 @@ DT_TEST(wave35, w35_billing_submit_update,
         "_Z27OS_BillingSubmitPurchaseIDsP20OS_BillingPurchaseIDi",
         "_Z17AND_BillingUpdateb", "_Z16OS_BillingUpdatev",
         "_Z20AND_ConnectionChangeb",
-        "_Z26OS_BillingConnectionStatusv") {
+        "_Z26OS_BillingConnectionStatusv",
+        "_Z27WarBilling_changeConnectionP7_JNIEnvP8_jobjecth") {
     Sides s;
     if (!setup(c, s)) return;
     using SubmitFn = void (*)(PurchaseID*, int);
     using UpdateFn = void (*)(bool);
     using VoidFn = void (*)();
     using StatusFn = int (*)();
+    using WarConnFn = void (*)(void*, void*, unsigned char);
     SubmitFn submit[2];
     UpdateFn andUpdate[2], connChange[2];
     VoidFn osUpdate[2];
     StatusFn status[2];
+    WarConnFn warConn[2];
     PAIR("_Z27OS_BillingSubmitPurchaseIDsP20OS_Billing"
          "PurchaseIDi",
          submit[0], submit[1]);
@@ -1471,6 +1479,9 @@ DT_TEST(wave35, w35_billing_submit_update,
          connChange[1]);
     PAIR("_Z26OS_BillingConnectionStatusv", status[0],
          status[1]);
+    PAIR("_Z27WarBilling_changeConnectionP7_JNIEnvP8_"
+         "jobjecth",
+         warConn[0], warConn[1]);
     static PurchaseID ids3[3] = {{"sku_a"}, {"sku_b"},
                                  {"sku_c"}};
     static PurchaseID ids1[1] = {{"sku_z"}};
@@ -1516,6 +1527,19 @@ DT_TEST(wave35, w35_billing_submit_update,
                  connChange[side](false);
                  out += " denied2=" +
                         retInt(status[side]());
+                 // WarBilling_changeConnection menulis
+                 // appDenied yang sama dengan yang dibaca
+                 // status (appUsesBilling sudah true):
+                 // 0/2/255 = denied (quirk !=1), 1 = ok.
+                 // env/thiz tidak dipakai kedua sisi.
+                 for (int v : {0, 1, 2, 255}) {
+                     warConn[side](
+                         &FakeVmEnv::instance().envPtr,
+                         &g_clazzSentinel,
+                         static_cast<unsigned char>(v));
+                     out += " warConn" + std::to_string(v) +
+                            "=" + retInt(status[side]());
+                 }
                  submit[side](ids1, 0);
                  out += " submit0=" + itemsProbe(s, side);
                  submit[side](ids1, 1);

@@ -59,6 +59,15 @@ double l40_last_current_time
     asm("_ZZ15OS_TimeAccuratevE17last_current_time") = 0;
 double l40_lastPrint asm("_ZZ15OS_TimeAccuratevE9lastPrint") = 0;
 
+// appDenied: satu storage _ZL9appDenied di orig, ditulis
+// WarBilling_changeConnection (L41) dan AND_ConnectionChange
+// di bawah, dibaca OS_Billing*. Definisi kuatnya
+// L41_appDenied di L41; definisi weak simbol yang sama di
+// sini agar TU ini tetap link standalone (host test L40).
+// Bila L40+L41 link bersama, definisi kuat L41 menang,
+// jadi tetap satu storage.
+__attribute__((weak)) unsigned char L41_appDenied = 0;
+
 namespace {
 // File-local statics (names TERAMATI from symbol table).
 bool AdMobInitialized;
@@ -70,7 +79,7 @@ jmethodID s_LocalPushNotification;
 jmethodID s_LocalPushNotificationCancel;
 bool appControlledUpdates;
 bool appUsesBilling;
-bool appDenied;
+// appDenied = L41_appDenied di atas (storage tunggal).
 void* s_conflictHandler;  // only zeroed in NVEventAppMain
 
 ANDMutex* CreateRecursiveMutex() {
@@ -588,7 +597,7 @@ ANDBillingItem* AND_BillingGetItem(const char* byId) {
 
 void AND_ConnectionChange(bool isConnected) {
     pthread_mutex_lock(&billingMutex->mutex);
-    appDenied = !isConnected;
+    L41_appDenied = !isConnected;
     pthread_mutex_unlock(&billingMutex->mutex);
 }
 
@@ -642,7 +651,7 @@ void OS_BillingRestorePurchases() {}
 bool OS_BillingPurchaseRequest(const char* identifier) {
     ANDBillingItem* item = FindItem(identifier);
     if (item && item->purchased) return false;
-    if (!appUsesBilling || appDenied) return false;
+    if (!appUsesBilling || L41_appDenied) return false;
     JNIEnv* env = NVThreadGetCurrentJNIEnv();
     jstring jid = env->NewStringUTF(identifier);
     bool ok = env->CallBooleanMethod(s_event_globalThiz,
@@ -657,7 +666,7 @@ bool OS_BillingIsPurchased(const char* identifier) {
 }
 
 const char* OS_BillingPurchasePrice(const char* identifier) {
-    if (!appUsesBilling || appDenied) return nullptr;
+    if (!appUsesBilling || L41_appDenied) return nullptr;
     if (!FindItem(identifier)) return nullptr;
     JNIEnv* env = NVThreadGetCurrentJNIEnv();
     jstring jid = env->NewStringUTF(identifier);
@@ -674,6 +683,6 @@ const char* OS_BillingPurchasePrice(const char* identifier) {
 
 OSBillingConnection OS_BillingConnectionStatus() {
     if (!appUsesBilling) return OSBillingConnection_1;
-    return appDenied ? OSBillingConnection_2
+    return L41_appDenied ? OSBillingConnection_2
                      : OSBillingConnection_0;
 }

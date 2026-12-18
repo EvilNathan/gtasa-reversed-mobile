@@ -27,7 +27,8 @@ int numItems = 0;
 void* billingMutex = nullptr;
 _jobject* L41_s_event_globalThiz = nullptr;
 int L41_KeyboardWasVisible = 0;
-unsigned char L41_appDenied = 0;
+unsigned char L41_appDenied = 0; // _ZL9appDenied (definisi kuat;
+// L40 weak def simbol sama, dibaca OS_Billing* di sana)
 _jobject* WarKeyboard_class = nullptr;
 jmethodID s_getGamepadType = nullptr, s_getGamepadButtons = nullptr,
     s_getGamepadAxis = nullptr, s_getGamepadTrack = nullptr,

@@ -115,7 +115,8 @@ extern int numItems;
 extern void* billingMutex;          // pthread_mutex_t* aslinya
 extern _jobject* L41_s_event_globalThiz; // _ZL18s_event_globalThiz
 extern int L41_KeyboardWasVisible;       // _ZL18KeyboardWasVisible
-extern unsigned char L41_appDenied;      // _ZL9appDenied
+extern unsigned char L41_appDenied;      // _ZL9appDenied, storage
+// tunggal: definisi kuat di sini, L40 weak def simbol sama
 extern _jobject* WarKeyboard_class;
 extern jmethodID s_getGamepadType, s_getGamepadButtons, s_getGamepadAxis,
     s_getGamepadTrack, s_ShowKeyboard, s_IsKeyboardShown, s_PlayMovieInWindow,
