@@ -1860,10 +1860,16 @@ void CVehicleModelInfo::LoadVehicleColours() {
             char name[64];
             int32 values[32];
             int32 count;
+            // Hardening vs the original (which trusts CARCOLS.DAT):
+            // bounded %63s into name[64], unknown model names are
+            // skipped instead of dereferencing a null info, and the
+            // colour count is clamped to m_possibleColours[4][8].
+            // Identical results for well-formed data; this also
+            // silences the -Wstringop-overflow at the store below.
             if (state == 3) {
                 count = std::sscanf(
                     line,
-                    "%s %d %d %d %d %d %d %d %d %d %d %d %d %d %d "
+                    "%63s %d %d %d %d %d %d %d %d %d %d %d %d %d %d "
                     "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d "
                     "%d %d %d",
                     name, &values[0], &values[1], &values[2],
@@ -1879,7 +1885,7 @@ void CVehicleModelInfo::LoadVehicleColours() {
             } else {
                 count = std::sscanf(
                     line,
-                    "%s %d %d %d %d %d %d %d %d %d %d %d %d %d %d "
+                    "%63s %d %d %d %d %d %d %d %d %d %d %d %d %d %d "
                     "%d %d",
                     name, &values[0], &values[1], &values[2],
                     &values[3], &values[4], &values[5], &values[6],
@@ -1889,10 +1895,15 @@ void CVehicleModelInfo::LoadVehicleColours() {
             }
             auto* info = static_cast<CVehicleModelInfo*>(
                 ModelInfoGetModelInfo(name, nullptr));
+            if (!info || count < 1)
+                continue;
             int32 perColour = state == 3 ? 4 : 2;
+            int32 numColours = (count - 1) / perColour;
+            if (numColours > 8)
+                numColours = 8;
             info->m_numPossibleColours =
-                static_cast<uint8>((count - 1) / perColour);
-            for (int32 i = 0; i < info->m_numPossibleColours; ++i) {
+                static_cast<uint8>(numColours);
+            for (int32 i = 0; i < numColours; ++i) {
                 for (int32 c = 0; c < 4; ++c)
                     info->m_possibleColours[c][i] =
                         c < perColour
