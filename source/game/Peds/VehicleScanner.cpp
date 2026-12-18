@@ -57,3 +57,19 @@ void CVehicleScanner::ScanForVehiclesInRange(const CPed& ped) {
 CVehicle* CVehicleScanner::GetClosestVehicleInRange() const {
     return reinterpret_cast<CVehicle*>(m_pClosestEntity);
 }
+
+// CVehicleScanner has no key function (no virtual override,
+// implicit ctor/dtor), so its vtable is weak and only
+// emitted where the class is instantiated -- and no TU
+// instantiates it (it lives as an opaque block inside
+// CPedIntelligence, vptr stamped from an asm external).
+// This never-called anchor forces the weak vtable emission
+// here, matching the original weak _ZTV15CVehicleScanner
+// (0x8330B8, 24 bytes, single inherited
+// ScanForEntitiesInRange slot).
+namespace {
+__attribute__((used)) CVehicleScanner*
+EmitVehicleScannerVTable() {
+    return new CVehicleScanner;
+}
+} // namespace

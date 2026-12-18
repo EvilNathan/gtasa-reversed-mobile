@@ -761,6 +761,7 @@ public:
 class CTask {
 public:
     static void* operator new(std::size_t size);
+    static void operator delete(void* ptr); // 0x5D7498
 };
 class CTaskComplexCarDriveWander : public CTask {
 public:

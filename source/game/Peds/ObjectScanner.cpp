@@ -43,3 +43,17 @@ void CObjectScanner::ScanForObjectsInRange(const CPed& ped) {
 CObject* CObjectScanner::GetClosestObjectInRange() const {
     return reinterpret_cast<CObject*>(m_pClosestEntity);
 }
+
+// CObjectScanner has no key function (no virtual override,
+// implicit ctor/dtor), so its vtable is weak and only
+// emitted where the class is instantiated -- and no TU
+// instantiates it. This never-called anchor forces the
+// weak vtable emission here, matching the original weak
+// _ZTV14CObjectScanner (0x832F70, 24 bytes, single
+// inherited ScanForEntitiesInRange slot).
+namespace {
+__attribute__((used)) CObjectScanner*
+EmitObjectScannerVTable() {
+    return new CObjectScanner;
+}
+} // namespace

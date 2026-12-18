@@ -22,3 +22,17 @@ void CPedScanner::ScanForPedsInRange(const CPed& ped) {
 CPed* CPedScanner::GetClosestPedInRange() const {
     return reinterpret_cast<CPed*>(m_pClosestEntity);
 }
+
+// CPedScanner has no key function (no virtual override,
+// implicit ctor/dtor), so its vtable is weak and only
+// emitted where the class is instantiated -- and no TU
+// instantiates it (opaque block inside CPedIntelligence,
+// vptr stamped from an asm external). This never-called
+// anchor forces the weak vtable emission here, matching
+// the original weak _ZTV11CPedScanner (0x8330D0, 24 bytes,
+// single inherited ScanForEntitiesInRange slot).
+namespace {
+__attribute__((used)) CPedScanner* EmitPedScannerVTable() {
+    return new CPedScanner;
+}
+} // namespace

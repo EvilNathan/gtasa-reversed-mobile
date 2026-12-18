@@ -81,6 +81,7 @@ public:
 class CTask {
 public:
     static void* operator new(std::size_t size); // 0x5D7414
+    static void operator delete(void* ptr); // 0x5D7498
     static void* operator new(std::size_t, void* ptr) {
         return ptr;
     }

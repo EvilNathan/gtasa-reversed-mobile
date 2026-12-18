@@ -1256,17 +1256,17 @@ const char *mpg123_strerror(Mpg123Handle *mh) {
 // itu undefined di arsip rev dan mengikat libGTASA.so asli,
 // rev_<nama> adapter tidak ada. Badan = impl namespace persis
 // (alias, bukan salinan).
-extern "C" void mpg123_delete() __attribute__((alias("_ZN9l21mpg12313mpg123_deleteEPNS_12Mpg123HandleE")));
+extern "C" void mpg123_delete(l21mpg123::Mpg123Handle*) __attribute__((alias("_ZN9l21mpg12313mpg123_deleteEPNS_12Mpg123HandleE")));
 extern "C" void mpg123_exit() __attribute__((alias("_ZN9l21mpg12311mpg123_exitEv")));
-extern "C" void mpg123_feed() __attribute__((alias("_ZN9l21mpg12311mpg123_feedEPNS_12Mpg123HandleEPKhm")));
-extern "C" void mpg123_feedseek() __attribute__((alias("_ZN9l21mpg12315mpg123_feedseekEPNS_12Mpg123HandleEliPl")));
-extern "C" void mpg123_getformat() __attribute__((alias("_ZN9l21mpg12316mpg123_getformatEPNS_12Mpg123HandleEPlPiS3_")));
-extern "C" void mpg123_length() __attribute__((alias("_ZN9l21mpg12313mpg123_lengthEPNS_12Mpg123HandleE")));
-extern "C" void mpg123_plain_strerror() __attribute__((alias("_ZN9l21mpg12321mpg123_plain_strerrorEi")));
-extern "C" void mpg123_init() __attribute__((alias("_ZN9l21mpg12311mpg123_initEv")));
-extern "C" void mpg123_new() __attribute__((alias("_ZN9l21mpg12310mpg123_newEPKcPi")));
-extern "C" void mpg123_open_feed() __attribute__((alias("_ZN9l21mpg12316mpg123_open_feedEPNS_12Mpg123HandleE")));
-extern "C" void mpg123_outblock() __attribute__((alias("_ZN9l21mpg12315mpg123_outblockEPNS_12Mpg123HandleE")));
-extern "C" void mpg123_param() __attribute__((alias("_ZN9l21mpg12312mpg123_paramEPNS_12Mpg123HandleEild")));
-extern "C" void mpg123_read() __attribute__((alias("_ZN9l21mpg12311mpg123_readEPNS_12Mpg123HandleEPhmPm")));
-extern "C" void mpg123_set_filesize() __attribute__((alias("_ZN9l21mpg12319mpg123_set_filesizeEPNS_12Mpg123HandleEl")));
+extern "C" int mpg123_feed(l21mpg123::Mpg123Handle*, const unsigned char*, std::size_t) __attribute__((alias("_ZN9l21mpg12311mpg123_feedEPNS_12Mpg123HandleEPKhm")));
+extern "C" long mpg123_feedseek(l21mpg123::Mpg123Handle*, long, int, long*) __attribute__((alias("_ZN9l21mpg12315mpg123_feedseekEPNS_12Mpg123HandleEliPl")));
+extern "C" int mpg123_getformat(l21mpg123::Mpg123Handle*, long*, int*, int*) __attribute__((alias("_ZN9l21mpg12316mpg123_getformatEPNS_12Mpg123HandleEPlPiS3_")));
+extern "C" long mpg123_length(l21mpg123::Mpg123Handle*) __attribute__((alias("_ZN9l21mpg12313mpg123_lengthEPNS_12Mpg123HandleE")));
+extern "C" const char* mpg123_plain_strerror(int) __attribute__((alias("_ZN9l21mpg12321mpg123_plain_strerrorEi")));
+extern "C" int mpg123_init() __attribute__((alias("_ZN9l21mpg12311mpg123_initEv")));
+extern "C" l21mpg123::Mpg123Handle* mpg123_new(const char*, int*) __attribute__((alias("_ZN9l21mpg12310mpg123_newEPKcPi")));
+extern "C" int mpg123_open_feed(l21mpg123::Mpg123Handle*) __attribute__((alias("_ZN9l21mpg12316mpg123_open_feedEPNS_12Mpg123HandleE")));
+extern "C" std::size_t mpg123_outblock(l21mpg123::Mpg123Handle*) __attribute__((alias("_ZN9l21mpg12315mpg123_outblockEPNS_12Mpg123HandleE")));
+extern "C" int mpg123_param(l21mpg123::Mpg123Handle*, int, long, double) __attribute__((alias("_ZN9l21mpg12312mpg123_paramEPNS_12Mpg123HandleEild")));
+extern "C" int mpg123_read(l21mpg123::Mpg123Handle*, unsigned char*, std::size_t, std::size_t*) __attribute__((alias("_ZN9l21mpg12311mpg123_readEPNS_12Mpg123HandleEPhmPm")));
+extern "C" int mpg123_set_filesize(l21mpg123::Mpg123Handle*, long) __attribute__((alias("_ZN9l21mpg12319mpg123_set_filesizeEPNS_12Mpg123HandleEl")));

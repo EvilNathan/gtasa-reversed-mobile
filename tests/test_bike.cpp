@@ -582,8 +582,6 @@ WEAK alignas(16) char stub_434[65536] asm("CVehicleScanner");
 
 // Weak zero storage for vtables of not-yet-reversed classes
 // (same pattern as test_automobile.cpp; never dereferenced).
-WEAK alignas(16) char vtable_stub_x13[4096] asm("_ZTV11CPedScanner");
-WEAK alignas(16) char vtable_stub_x21[4096] asm("_ZTV15CVehicleScanner");
 WEAK alignas(16) char vtable_stub_0[4096] asm("_ZTV13CAEAudioEntity");
 WEAK alignas(16) char vtable_stub_1[4096] asm("_ZTV21CAEScriptAudioEntity");
 WEAK alignas(16) char vtable_stub_2[4096] asm("_ZTV23CAEFrontendAudioEntity");

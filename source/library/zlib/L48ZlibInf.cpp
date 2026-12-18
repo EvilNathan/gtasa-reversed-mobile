@@ -1327,5 +1327,5 @@ blocks_leave:
 // itu undefined di arsip rev dan mengikat libGTASA.so asli,
 // rev_<nama> adapter tidak ada. Badan = impl namespace persis
 // (alias, bukan salinan).
-extern "C" void adler32() __attribute__((alias("_ZN5gtasa3lib7zlib1137adler32EmPKhj")));
-extern "C" void crc32() __attribute__((alias("_ZN5gtasa3lib7zlib1135crc32EmPKhj")));
+extern "C" gtasa::lib::zlib113::uLong adler32(gtasa::lib::zlib113::uLong, const gtasa::lib::zlib113::Byte*, gtasa::lib::zlib113::uInt) __attribute__((alias("_ZN5gtasa3lib7zlib1137adler32EmPKhj")));
+extern "C" gtasa::lib::zlib113::uLong crc32(gtasa::lib::zlib113::uLong, const gtasa::lib::zlib113::Byte*, gtasa::lib::zlib113::uInt) __attribute__((alias("_ZN5gtasa3lib7zlib1135crc32EmPKhj")));

@@ -34,10 +34,10 @@ extern "C" __attribute__((weak)) bool stub_IsAlive(const void* ped) {
     return stubAlive;
 }
 
-extern "C" __attribute__((weak)) void
+extern "C" /* strong recording shadow, batch12 */ void
 stub_ScanForEntitiesInRange(void*, int32, const void*)
     asm("_ZN14CEntityScanner22ScanForEntitiesInRangeEiRK4CPed");
-extern "C" __attribute__((weak)) void
+extern "C" /* strong recording shadow, batch12 */ void
 stub_ScanForEntitiesInRange(void* self, int32 type,
                            const void* ped) {
     scanCalls++;
