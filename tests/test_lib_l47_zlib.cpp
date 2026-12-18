@@ -109,7 +109,7 @@ int main() {
     while (z::gzread(rf, buf, sizeof(buf)) > 0) {}
     assert(z::gzeof(rf) == 1);
     assert(z::gzeof(nullptr) == 0);
-    assert(z::destroy(rf) == Z_OK);
+    assert(z::gzclose(rf) == Z_OK);
 
     // z::gzdopen
     std::FILE* f = std::fopen(path, "rb");
@@ -120,15 +120,21 @@ int main() {
 
     // check_header: gzip asli + transparan
     std::FILE* hf = std::fopen(path, "rb");
-    z::GzStream gs{hf, 0, 'r', 0};
+    z::GzStream gs;
+    gs.file = hf;
+    gs.inbuf = static_cast<unsigned char*>(std::malloc(0x4000));
     assert(z::check_header(&gs) == 0 && gs.transparent == 0);
+    std::free(gs.inbuf);
     std::fclose(hf);
     hf = std::tmpfile();
     std::fputs("plain", hf);
     std::rewind(hf);
-    z::GzStream gs2{hf, 0, 'r', 0};
+    z::GzStream gs2;
+    gs2.file = hf;
+    gs2.inbuf = static_cast<unsigned char*>(std::malloc(0x4000));
     assert(z::check_header(&gs2) == 0 && gs2.transparent == 1);
-    assert(std::fgetc(hf) == 'p');
+    assert(gs2.stream.avail_in == 5 && gs2.stream.next_in[0] == 'p');
+    std::free(gs2.inbuf);
     std::fclose(hf);
 
     // Internal: trees tally/build/send/compress/flush/align/stored

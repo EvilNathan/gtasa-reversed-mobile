@@ -150,13 +150,32 @@ static_assert(offsetof(DeflateState, opt_len) == 0x1700, "");
 static_assert(offsetof(DeflateState, bi_buf) == 0x1718, "");
 static_assert(offsetof(DeflateState, pending_capacity) == 0x1720, "");
 
-// gz_stream minimal untuk check_header (layout sendiri, bukan gz_stream 1.1.3).
+// gz_stream 1.1.3 layout DWARF (0xb8): stream@0, z_err@0x70,
+// z_eof@0x74, file@0x78, inbuf@0x80, outbuf@0x88, crc@0x90,
+// msg@0x98, path@0xa0, transparent@0xa8, mode@0xac,
+// startpos@0xb0. TERAMATI disasm check_header/destroy ab39a4ce.
 struct GzStream {
+    ::z_stream stream{};
+    int z_err = 0;
+    int z_eof = 0;
     std::FILE* file = nullptr;
+    unsigned char* inbuf = nullptr;
+    unsigned char* outbuf = nullptr;
+    unsigned long crc = 0;
+    char* msg = nullptr;
+    char* path = nullptr;
     int transparent = 0;
-    int mode = 'r';
-    int eof = 0;
+    char mode = 'r';
+    char pad_[3]{};
+    ::z_off_t startpos = 0;
 };
+static_assert(sizeof(GzStream) == 0xb8, "gz_stream DWARF");
+static_assert(offsetof(GzStream, z_err) == 0x70, "");
+static_assert(offsetof(GzStream, file) == 0x78, "");
+static_assert(offsetof(GzStream, inbuf) == 0x80, "");
+static_assert(offsetof(GzStream, msg) == 0x98, "");
+static_assert(offsetof(GzStream, transparent) == 0xa8, "");
+static_assert(offsetof(GzStream, mode) == 0xac, "");
 
 // --- deflate.c ---
 int deflateInit_(::z_streamp strm, int level, const char* version, int stream_size);
@@ -193,7 +212,7 @@ int gzrewind(::gzFile file);
 ::z_off_t gztell(::gzFile file);
 int gzeof(::gzFile file);
 int gzclose(::gzFile file);
-int destroy(::gzFile file);
+int destroy(GzStream* s);
 const char* gzerror(::gzFile file, int* errnum);
 
 // --- inflate.c ---

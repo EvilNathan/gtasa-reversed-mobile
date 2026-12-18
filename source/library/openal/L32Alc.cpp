@@ -284,42 +284,64 @@ void alc_init() {
 }
 
 void alc_cleanup() {
-    unsigned int count = 0;
-    for (ALCdevice *d = DeviceList; d; d = d->next) count++;
-    if (count && LogLevel >= 1)
-        al_print("(EE)", "alc_cleanup", "%u device%s not closed\n", count,
-                 count == 1 ? "" : "s");
+    // Urutan orig 0x2f9750 (disasm ab39a4ce): free empat
+    // daftar + nolkan size pasangan pertama, exchange
+    // DeviceList -> null, hitung, log terakhir.
     free(alcAllDevicesList); alcAllDevicesList = nullptr; alcAllDevicesListSize = 0;
     free(alcCaptureDeviceList); alcCaptureDeviceList = nullptr; alcCaptureDeviceListSize = 0;
     free(alcDefaultAllDevicesSpecifier); alcDefaultAllDevicesSpecifier = nullptr;
     free(alcCaptureDefaultDeviceSpecifier); alcCaptureDefaultDeviceSpecifier = nullptr;
+    ALCdevice *list = __sync_lock_test_and_set(&DeviceList, nullptr);
+    unsigned int count = 0;
+    for (ALCdevice *d = list; d; d = d->next) count++;
+    if (count && LogLevel >= 1)
+        al_print("(EE)", "alc_cleanup", "%u device%s not closed\n", count,
+                 count == 1 ? "" : "s");
 }
 
 void alc_deinit() {
+    // Urutan orig 0x2f9618 (disasm ab39a4ce) dalam model
+    // pointer Backend rev: cleanup, memset Capture/Playback
+    // backend, deinit BackendList sampai deinit null,
+    // deinit loopback, cleanup lagi, LoadedHrtfs list,
+    // ThunkExit, mutex_destroy, key_delete, fclose LogFile,
+    // LogFile=null. Orig memset struct inline 0x90; rev
+    // Backend 0x20 (divergensi model, diungkap di tes A/B).
+    // Pointer deinit disimpan sebelum memset karena model
+    // rev Playback/Capture menunjuk entri BackendList yang
+    // sama (orig salinan inline terpisah).
+    void (*deinits[8])() = {};
+    int nDeinit = 0;
+    for (int i = 0; i < 8 && BackendList[i]; ++i) {
+        if (!BackendList[i]->deinit) break;
+        deinits[nDeinit++] = BackendList[i]->deinit;
+    }
+    void (*loopbackDeinit)() =
+        BackendLoopback ? BackendLoopback->deinit : nullptr;
     alc_cleanup();
-    // backend deinit: Playback/Capture/Loopback + BackendList (TERAMATI GOT deinit ptr)
-    if (PlaybackBackend && PlaybackBackend->deinit) PlaybackBackend->deinit();
-    if (CaptureBackend && CaptureBackend->deinit) CaptureBackend->deinit();
-    if (BackendLoopback && BackendLoopback->deinit) BackendLoopback->deinit();
-    if (BackendList[0])
-        for (Backend **b = BackendList; *b; b++)
-            if ((*b)->deinit && *b != PlaybackBackend && *b != CaptureBackend &&
-                *b != BackendLoopback)
-                (*b)->deinit();
-    pthread_key_delete(LocalContext);
+    if (CaptureBackend) memset(CaptureBackend, 0, sizeof(Backend));
+    if (PlaybackBackend) memset(PlaybackBackend, 0, sizeof(Backend));
+    for (int i = 0; i < nDeinit; ++i) deinits[i]();
+    if (loopbackDeinit) loopbackDeinit();
+    alc_cleanup();
+    // LoadedHrtfs: node {..; free +0x10/+0x18/+0x20/+0x28;
+    // next +0x30} TERAMATI disasm.
+    for (unsigned char *node = (unsigned char *)LoadedHrtfs; node;) {
+        unsigned char *next = *(unsigned char **)(node + 0x30);
+        free(*(void **)(node + 0x10));
+        free(*(void **)(node + 0x18));
+        free(*(void **)(node + 0x20));
+        free(*(void **)(node + 0x28));
+        free(node);
+        node = next;
+    }
+    LoadedHrtfs = nullptr;
+    ThunkExit();
     int ret = pthread_mutex_destroy(&ListLock);
     assert(ret == 0);
-    // LoadedHrtfs + ThunkArray free, LogFile fclose bila bukan stderr (shortcut)
-    free(LoadedHrtfs); LoadedHrtfs = nullptr;
-    ThunkExit();
+    pthread_key_delete(LocalContext);
     if (LogFile && LogFile != stderr) fclose(LogFile);
-    LogFile = stderr;
-    // ListLock dipakai lagi sesudah deinit di tes: re-init recursive (penyimpangan dicatat)
-    pthread_mutexattr_t attr;
-    pthread_mutexattr_init(&attr);
-    pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
-    pthread_mutex_init(&ListLock, &attr);
-    pthread_mutexattr_destroy(&attr);
+    LogFile = nullptr;
 }
 
 void AppendAllDevicesList(const ALCchar *name) {

@@ -8,6 +8,7 @@
 #include "L47Zlib.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
@@ -641,32 +642,76 @@ unsigned longest_match(DeflateState* s, unsigned cur_match) {
 int gzsetparams(::gzFile file, int level, int strategy) { return ::gzsetparams(file, level, strategy); }
 int gzread(::gzFile file, void* buf, unsigned len) { return ::gzread(file, buf, len); }
 
+namespace {
+// get_byte gzio.c 1.1.3, TERAMATI disasm check_header: buffer
+// inbuf 0x4000 via fread, z_eof/z_err persis orig.
+int gz_get_byte(GzStream* s) {
+    if (s->z_eof) return EOF;
+    if (s->stream.avail_in == 0) {
+        errno = 0;
+        s->stream.avail_in = static_cast<unsigned>(
+            std::fread(s->inbuf, 1, 0x4000, s->file));
+        if (s->stream.avail_in == 0) {
+            s->z_eof = 1;
+            if (std::ferror(s->file)) s->z_err = Z_ERRNO;
+            return EOF;
+        }
+        s->stream.next_in = s->inbuf;
+    }
+    --s->stream.avail_in;
+    return *s->stream.next_in++;
+}
+}  // namespace
+
 int check_header(GzStream* s) {
-    // Parser header gzip asli atas FILE* (1.1.3 check_header atas gz_stream).
-    // Return 0 = header ok / transparan, -1 = rusak. INFERENSI dari format gzip.
-    if (!s || !s->file) return -1;
-    auto get = [&]() { return std::fgetc(s->file); };
-    int c0 = get(), c1 = get();
-    if (c0 == EOF || c1 == EOF) { s->eof = 1; return -1; }
-    if (c0 != 0x1f || c1 != 0x8b) {  // bukan gzip: transparan, mundur 2 byte
-        std::ungetc(c1, s->file);
-        std::ungetc(c0, s->file);
-        s->transparent = 1;
-        return 0;
+    // Port check_header 0x2b0c44 (disasm ab39a4ce): magic
+    // mismatch -> transparent + mundur byte yang terbaca,
+    // z_err = (avail_in == 0); method/flags rusak -> -3;
+    // akhir z_err = z_eof ? -3 : 0. transparent tidak
+    // dinolkan di jalur sukses (tidak ada store orig).
+    static constexpr int kGzMagic[2] = {0x1f, 0x8b};
+    for (int len = 0; len < 2; ++len) {
+        int c = gz_get_byte(s);
+        if (c != kGzMagic[len]) {
+            if (len != 0) {
+                ++s->stream.avail_in;
+                --s->stream.next_in;
+            }
+            if (c != EOF) {
+                s->transparent = 1;
+                ++s->stream.avail_in;
+                --s->stream.next_in;
+            }
+            s->z_err = s->stream.avail_in == 0 ? 1 : 0;
+            return s->z_err;
+        }
     }
-    int method = get(), flags = get();
-    if (method != Z_DEFLATED || flags < 0 || (flags & 0xe0)) return -1;
-    for (int i = 0; i < 6; ++i) if (get() == EOF) return -1;  // mtime(4)+xfl+os
+    int method = gz_get_byte(s);
+    int flags = gz_get_byte(s);
+    if (method != Z_DEFLATED || (flags & 0xe0) != 0) {
+        s->z_err = Z_DATA_ERROR;
+        return s->z_err;
+    }
+    for (int len = 6; len > 0; --len) gz_get_byte(s);
     if (flags & 0x04) {  // FEXTRA
-        int lo = get(), hi = get();
-        if (lo == EOF || hi == EOF) return -1;
-        for (int n = lo | (hi << 8); n > 0; --n) if (get() == EOF) return -1;
+        int len = gz_get_byte(s);
+        len += gz_get_byte(s) << 8;
+        while (len-- > 0) gz_get_byte(s);
     }
-    if (flags & 0x08) { int c; do { c = get(); if (c == EOF) return -1; } while (c != 0); }  // FNAME
-    if (flags & 0x10) { int c; do { c = get(); if (c == EOF) return -1; } while (c != 0); }  // FCOMMENT
-    if (flags & 0x02) { if (get() == EOF || get() == EOF) return -1; }  // FHCRC
-    s->transparent = 0;
-    return 0;
+    if (flags & 0x08) {  // FNAME
+        int c;
+        do { c = gz_get_byte(s); } while (c != 0 && c != EOF);
+    }
+    if (flags & 0x10) {  // FCOMMENT
+        int c;
+        do { c = gz_get_byte(s); } while (c != 0 && c != EOF);
+    }
+    if (flags & 0x02) {  // FHCRC
+        gz_get_byte(s);
+        gz_get_byte(s);
+    }
+    s->z_err = s->z_eof ? Z_DATA_ERROR : Z_OK;
+    return s->z_err;
 }
 
 int gzgetc(::gzFile file) {  // TERAMATI: gzread 1 byte, -1 bila bukan 1
@@ -709,12 +754,30 @@ int gzeof(::gzFile file) {
     return ::gzeof(file);
 }
 int gzclose(::gzFile file) { return ::gzclose(file); }
-int destroy(::gzFile file) {
-    // shortcut: 1.1.3 destroy hanya membebaskan state (fd ditutup gzclose);
-    // di sini delegasi gzclose ikut menutup fd, upgrade bila pemisahan itu dituntut.
-    if (!file) return Z_OK;
-    return ::gzclose(file);
+int destroy(GzStream* s) {
+    // Port destroy 0x2b1a00 (disasm ab39a4ce): null -> -2;
+    // free msg; state+mode r/w -> inflateEnd/deflateEnd;
+    // fclose gagal dan errno != ESPIPE(29) -> -1; z_err<0
+    // menang; free inbuf/outbuf/path/s.
+    if (!s) return Z_STREAM_ERROR;
+    if (s->msg) std::free(s->msg);
+    int err = Z_OK;
+    if (s->stream.state) {
+        if (s->mode == 'r')
+            err = ::inflateEnd(&s->stream);
+        else if (s->mode == 'w')
+            err = ::deflateEnd(&s->stream);
+    }
+    if (s->file && std::fclose(s->file) != 0 && errno != 29)
+        err = -1;
+    if (s->z_err < 0) err = s->z_err;
+    if (s->inbuf) std::free(s->inbuf);
+    if (s->outbuf) std::free(s->outbuf);
+    if (s->path) std::free(s->path);
+    std::free(s);
+    return err;
 }
+
 const char* gzerror(::gzFile file, int* errnum) { return ::gzerror(file, errnum); }
 
 // ================= inflate.c (wrapper platform) =================

@@ -45,8 +45,19 @@ jmethodID s_getGamepadType = nullptr, s_getGamepadButtons = nullptr,
 
 L41HostHooks& L41Host() { static L41HostHooks h; return h; }
 
+// Callee direct-bl asli (terklaim): NVThreadGetCurrentJNIEnv +
+// nvGetSystemCapabilities(_NvSysCaps 0x32c, bool).
+_JNIEnv* NVThreadGetCurrentJNIEnv();
+struct _NvSysCaps { unsigned char bytes[0x32c]; };
+void nvGetSystemCapabilities(_NvSysCaps* caps, bool queryGL);
+
 namespace {
-_JNIEnv* Env() { return L41Host().currentEnv ? L41Host().currentEnv() : nullptr; }
+_JNIEnv* Env() {
+    // Hook host hanya untuk tes host; tanpa hook jalur asli
+    // direct NVThreadGetCurrentJNIEnv (disasm ab39a4ce).
+    return L41Host().currentEnv ? L41Host().currentEnv()
+                                : NVThreadGetCurrentJNIEnv();
+}
 void LibEvent(int t, void* p) { if (L41Host().libInputEvent) L41Host().libInputEvent(t, p); }
 void AppEvent(int t, void* p) { if (L41Host().osApplicationEvent) L41Host().osApplicationEvent(t, p); }
 int CallInt(jmethodID m, L41CallArgs a = {}) {
@@ -289,7 +300,12 @@ namespace {
 void FetchBuildinfo(int i) {
     _JNIEnv* env = Env();
     L41CallArgs a{}; a.i[0] = i;
-    _jstring* js = (_jstring*)CallObj(s_GetAndroidBuildinfo, a);
+    _jstring* js = L41Host().callObject
+        ? (_jstring*)CallObj(s_GetAndroidBuildinfo, a)
+        : (_jstring*)(env ? env->CallObjectMethod(
+                                L41_s_event_globalThiz,
+                                s_GetAndroidBuildinfo, i)
+                          : nullptr);
     unsigned char isCopy = 0;
     const char* chars = GetStringUTFChars(env, js, &isCopy);
     if (chars) std::strcpy(staticBuildinfo[i], chars); // null: shortcut host
@@ -298,12 +314,32 @@ void FetchBuildinfo(int i) {
 }
 } // namespace
 void AND_SystemInitialize() {
-    L41NvSysCaps caps{};
-    if (L41Host().nvGetSystemCapabilities) L41Host().nvGetSystemCapabilities(&caps, true);
-    if (!caps.flag325) deviceChip = 19;
-    else if (!caps.flag326) deviceChip = 12;
-    else deviceChip = 13 + (caps.flag327 != 0 ? 1 : 0);
-    deviceForm = CallInt(s_GetDeviceType) & 1;
+    // Orig 0x31f5f0: nvGetSystemCapabilities(&caps,true)
+    // direct, CallIntMethod(s_GetDeviceType)&1, FetchBuildinfo
+    // 0/1/2. Hook caps/callInt hanya shortcut tes host.
+    unsigned char flag325 = 0, flag326 = 0, flag327 = 0;
+    if (L41Host().nvGetSystemCapabilities) {
+        L41NvSysCaps caps{};
+        L41Host().nvGetSystemCapabilities(&caps, true);
+        flag325 = caps.flag325; flag326 = caps.flag326;
+        flag327 = caps.flag327;
+    } else {
+        _NvSysCaps caps{};
+        nvGetSystemCapabilities(&caps, true);
+        flag325 = caps.bytes[0x325]; flag326 = caps.bytes[0x326];
+        flag327 = caps.bytes[0x327];
+    }
+    if (!flag325) deviceChip = 19;
+    else if (!flag326) deviceChip = 12;
+    else deviceChip = 13 + (flag327 != 0 ? 1 : 0);
+    if (L41Host().callInt) {
+        deviceForm = CallInt(s_GetDeviceType) & 1;
+    } else {
+        _JNIEnv* env = Env();
+        deviceForm = env ? (env->CallIntMethod(L41_s_event_globalThiz,
+                                               s_GetDeviceType) & 1)
+                         : 0;
+    }
     FetchBuildinfo(0); FetchBuildinfo(1); FetchBuildinfo(2);
     // Klasifikasi perangkat (TERAMATI string/konstanta).
     if (strcasecmp(staticBuildinfo[0], "Amazon") == 0 &&

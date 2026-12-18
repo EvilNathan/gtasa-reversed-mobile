@@ -29,6 +29,10 @@ struct L41JNINativeInterface {
 };
 struct _JNIEnv {
     const L41JNINativeInterface* functions = nullptr;
+    // Wrapper JNI C++ asli (PLT _ZN7_JNIEnv13CallIntMethod... /
+    // CallObjectMethod... TERAMATI di AND_SystemInitialize).
+    int CallIntMethod(_jobject* obj, jmethodID method, ...);
+    _jobject* CallObjectMethod(_jobject* obj, jmethodID method, ...);
 };
 enum : int {
     kJniFindClass = 6,          // 0x30

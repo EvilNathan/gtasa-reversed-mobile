@@ -293,11 +293,10 @@ extern "C" int NullProc(void* arg) {
 }
 extern "C" int null_start_playback(L37AlcDevice* device) {
     NullData* data = static_cast<NullData*>(P(device, 0x16200));
-    // Original passes NullProc directly; wrapper avoids cast warning.
+    // Orig meneruskan NullProc langsung ke StartThread
+    // (disasm null_start_playback ab39a4ce).
     void* thread = StartThread(
-        [](void* a) -> void* {
-            return reinterpret_cast<void*>(static_cast<intptr_t>(NullProc(a)));
-        }, device);
+        reinterpret_cast<void* (*)(void*)>(&NullProc), device);
     data->thread = thread;
     return thread != nullptr ? 1 : 0;
 }
