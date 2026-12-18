@@ -51,11 +51,36 @@
 // tanpa ctor eksternal kelas game): 64 klaim tambahan di akhir
 // file (L03 20, os_base 4, L04 9, L05 29, L06 2), termasuk
 // registrasi ganda (container16 L03/L05, array-dtor) yang kini
-// didukung Spec::exps. Total klaim file ini 96 dari 147.
-// Sisa 51 tidak diklaim: ctor eksternal (sprite/colmodel/list/
-// menu/dll), store vtable, baca state mutable (boat/Widget/
-// LoadMonitor/PostEffects/Shadows), alloc (AEStreamingChannel),
-// dan campuran ketiganya — lihat laporan worker.
+// didukung Spec::exps.
+//
+// Tier ctor-eksternal/vtable/mutable-read (49 klaim lagi, total
+// 145 dari 147): panggilan eksternal kedua sisi di-patch slot GOT
+// PLT-nya (asli: nama mangled; rev: rev_<nama>, atau hook L03)
+// ke trampolin perekam yang mencatat urutan panggilan (indeks +
+// alamat objek ternormalisasi ke vaddr asli + argumen) sebagai
+// hash+jumlah, lalu memanggil fungsi ASLI yang sama pada objek
+// sisi itu — dependensi eksternal ditahan konstan persis, yang
+// diuji badan chunk-nya (pola CRGBA, digeneralisasi). Store
+// vtable chunk dinormalisasi PtrCheck (asli = base+vtable+0x10
+// dari disasm, rev = rev__ZTV...+0x10, lalu byte di-nol-kan
+// sebelum banding); pointer-ke-objek-sendiri (PedGroup) dicek
+// identitasnya per sisi. Baca state mutable chunk (Widget/
+// LoadMonitor/boat/PostEffects/Shadows) di-seed: byte input
+// disalin dari alamat asli ke storage rev sebelum sisi rev.
+// malloc (AEStreamingChannel) di-patch ke perekam yang
+// mengembalikan sentinel yang sama kedua sisi + mencatat ukuran.
+// Ctor eksternal yang read-modify-write byte objeknya
+// (CColModel/CCollisionData/CPlayerInfo/CInterestingEvents, dan
+// chunk Fire) memakai run ketiga seed 0 (keadaan BSS awal) untuk
+// byte efektif. Snapshot segmen RW kini kedua DSO tiap run,
+// jadi store eksternal ke global DSO lain ikut tertangkap diff.
+// Syarat per ctor (bukti disasm asli + badan eksternal + source
+// rev): eksternal hanya menulis di dalam objek terpetakan
+// (atau membaca global yang ditahan konstan oleh trampolin),
+// tanpa alloc/thread/rand/global-write. Sisa 2 tidak diklaim:
+// Camera (CCam::Init menulis gIdleCam/currentPad/global lain +
+// rand + GetPad) dan Frontend (CMenuManager ctor menulis
+// global audio/camera/vehicle + GetRandomNumberInRange).
 //
 // BELUM TERBUKTI: belum di-build APK/dijalankan di perangkat.
 // mprotect GOT RELRO, parse ELF in-memory, dan snapshot segmen
@@ -86,6 +111,25 @@ struct CrgbaCall {
     void* obj = nullptr;
     int r = 0, g = 0, b = 0, a = 0;
 };
+// Perekam panggilan eksternal (tier ctor-eksternal): trampolin
+// per indeks mencatat hash urutan panggilan lalu memanggil
+// fungsi asli yang sama. maps = rentang objek sisi yang sedang
+// jalan, untuk normalisasi alamat objek ke vaddr asli.
+struct ExtState {
+    void* target[8] = {};
+    int kind[8] = {}; // 0=void(void*), 1=malloc, 2=void(void*,float)
+    int count = 0;
+    int per[8] = {};
+    uint64_t hash = 1469598103934665603ull;
+    struct Map {
+        uintptr_t lo = 0;
+        unsigned vaddr = 0;
+        size_t size = 0;
+    };
+    Map maps[24];
+    int nmaps = 0;
+    uintptr_t base = 0;
+};
 // Satu-satunya state adapter yang ditulis selama panggilan ctor;
 // rentangnya dikecualikan dari diff segmen rev.
 struct Recorder {
@@ -93,8 +137,69 @@ struct Recorder {
     int nregs = 0;
     CrgbaCall crgba[64];
     int ncrgba = 0;
+    ExtState ext;
 };
 Recorder g_rec;
+
+void RecordExt(int idx, void* obj, uint64_t arg) {
+    ExtState& e = g_rec.ext;
+    uint64_t norm = 0;
+    if (obj) {
+        uintptr_t p = reinterpret_cast<uintptr_t>(obj);
+        norm = 0x8000000000000000ull | (p - e.base);
+        for (int i = 0; i < e.nmaps; ++i)
+            if (p >= e.maps[i].lo && p < e.maps[i].lo + e.maps[i].size)
+                norm = e.maps[i].vaddr + (p - e.maps[i].lo);
+    }
+    uint64_t mix = norm ^ (arg + 0x9E3779B97F4A7C15ull) ^
+                   (uint64_t)(idx + 1) * 0xBF58476D1CE4E5B9ull;
+    for (int i = 0; i < 8; ++i) {
+        e.hash ^= (mix >> (i * 8)) & 0xFF;
+        e.hash *= 1099511628211ull;
+    }
+    ++e.count;
+    if (idx >= 0 && idx < 8) ++e.per[idx];
+}
+template <int N>
+void ExtTramp(void* obj) {
+    RecordExt(N, obj, 0);
+    auto fn = reinterpret_cast<void (*)(void*)>(g_rec.ext.target[N]);
+    if (fn) fn(obj);
+}
+template <int N>
+void ExtTrampF(void* obj, float f) {
+    uint32_t bits = 0;
+    std::memcpy(&bits, &f, 4);
+    RecordExt(N, obj, bits);
+    auto fn = reinterpret_cast<void (*)(void*, float)>(g_rec.ext.target[N]);
+    if (fn) fn(obj, f);
+}
+template <int N>
+void* ExtTrampMalloc(size_t n) {
+    RecordExt(N, nullptr, n);
+    alignas(16) static char sentinel[64];
+    return sentinel;
+}
+void* ExtTrampPtr(int idx, int kind) {
+    switch (idx) {
+    case 0: return kind == 1 ? (void*)&ExtTrampMalloc<0>
+                  : kind == 2 ? (void*)&ExtTrampF<0> : (void*)&ExtTramp<0>;
+    case 1: return kind == 1 ? (void*)&ExtTrampMalloc<1>
+                  : kind == 2 ? (void*)&ExtTrampF<1> : (void*)&ExtTramp<1>;
+    case 2: return kind == 1 ? (void*)&ExtTrampMalloc<2>
+                  : kind == 2 ? (void*)&ExtTrampF<2> : (void*)&ExtTramp<2>;
+    case 3: return kind == 1 ? (void*)&ExtTrampMalloc<3>
+                  : kind == 2 ? (void*)&ExtTrampF<3> : (void*)&ExtTramp<3>;
+    case 4: return kind == 1 ? (void*)&ExtTrampMalloc<4>
+                  : kind == 2 ? (void*)&ExtTrampF<4> : (void*)&ExtTramp<4>;
+    case 5: return kind == 1 ? (void*)&ExtTrampMalloc<5>
+                  : kind == 2 ? (void*)&ExtTrampF<5> : (void*)&ExtTramp<5>;
+    case 6: return kind == 1 ? (void*)&ExtTrampMalloc<6>
+                  : kind == 2 ? (void*)&ExtTrampF<6> : (void*)&ExtTramp<6>;
+    default: return kind == 1 ? (void*)&ExtTrampMalloc<7>
+                  : kind == 2 ? (void*)&ExtTrampF<7> : (void*)&ExtTramp<7>;
+    }
+}
 
 extern "C" int RecCxaAtexit(void (*fn)(void*), void* arg, void* dso) {
     if (g_rec.nregs < 64) {
@@ -138,6 +243,13 @@ struct Dso {
     // menulis slot saat panggilan pertama; itu bookkeeping loader,
     // bukan store ctor, jadi dikecualikan dari diff segmen.
     std::vector<Range> jmpSlots;
+    // Slot GOT per nama simbol JMPREL (patch perekam eksternal).
+    std::vector<std::pair<std::string, void**>> jmpByName;
+    void** Slot(const char* name) const {
+        for (const auto& kv : jmpByName)
+            if (kv.first == name) return kv.second;
+        return nullptr;
+    }
 };
 
 // Parse ELF in-memory dari base dladdr: segmen RW + slot GOT
@@ -177,6 +289,8 @@ bool ParseDso(void* fnPtr, Dso& out) {
         const char* name = reinterpret_cast<const char*>(strtab + s->st_name);
         out.jmpSlots.push_back({out.base + rel->r_offset,
                                 out.base + rel->r_offset + sizeof(void*)});
+        out.jmpByName.push_back(
+            {name, reinterpret_cast<void**>(out.base + rel->r_offset)});
         if (std::strcmp(name, "__cxa_atexit") == 0)
             out.cxaSlot = reinterpret_cast<void**>(out.base + rel->r_offset);
     }
@@ -252,10 +366,52 @@ struct ExpReg {
     int l03DtorId = -1;                // >=0: sisi rev lewat hook L03
     const char* l05DtorName = nullptr; // !=nullptr: sisi rev lewat L05
 };
+// Panggilan eksternal yang di-patch ke trampolin perekam.
+// Sisi asli: slot GOT origName; sisi rev: slot GOT
+// revName (nullptr = "rev_"+origName) atau hook L03 pada
+// offset l03Hook (>=0). Trampolin memanggil fungsi asli di
+// origAddr (0 untuk malloc: sentinel + catat ukuran).
+struct ExtSpec {
+    const char* origName;
+    unsigned origAddr;
+    const char* revName = nullptr;
+    int kind = 0; // 0=void(void*), 1=malloc, 2=void(void*,float)
+    int l03Hook = -1;
+};
+// Store pointer yang nilainya beda base antar sisi: vtable
+// (origVtable != 0: asli base+origVtable+0x10, rev
+// revVtable+0x10) atau pointer ke objek sendiri
+// (selfObj >= 0: nilai = base objek selfObj + i*stride).
+// Dicek identitasnya lalu byte di-nol-kan sebelum banding.
+struct PtrCheck {
+    int obj;
+    size_t offset;
+    size_t stride = 0;
+    int count = 1;
+    unsigned origVtable = 0;
+    const char* revVtable = nullptr;
+    int selfObj = -1;
+};
+// Input mutable-read: salin size byte dari alamat asli ke
+// storage rev sebelum sisi rev (dipulihkan sesudahnya).
+struct SeedSpec {
+    unsigned origAddr;
+    const char* revName;
+    size_t revOffset = 0;
+    size_t size = 4;
+};
 struct Spec {
     const char* ctor; // mangled _GLOBAL__sub_I_*
     std::vector<ObjSpec> objs;
     ExpReg exp;
+    std::vector<ExtSpec> exts;
+    std::vector<PtrCheck> ptrs;
+    std::vector<SeedSpec> seeds;
+    // Hook vtable L03: (offset di Hooks, vaddr vtable asli).
+    std::vector<std::pair<int, unsigned>> l03Vtables;
+    // Run ketiga seed 0; byte efektif = final seed 0 (keadaan
+    // BSS awal) untuk ctor read-modify-write byte objeknya.
+    bool zeroSeed = false;
     // Registrasi ganda (tier container/array): bila tidak kosong,
     // daftar ini yang dipakai dan exp diabaikan. Urutan = urutan
     // registrasi di disassembly asli = urutan hook/source rev.
@@ -279,13 +435,21 @@ struct SideResult {
     std::vector<std::vector<uint8_t>> effective; // per objek
     std::vector<Reg> regs;
     std::vector<CrgbaCall> crgba;
+    int extCount = 0;
+    uint64_t extHash = 0;
+    int extPer[8] = {};
     bool ok = false;
 };
 
-// Jalankan ctor satu sisi dua seed. objPtrs = alamat runtime objek
-// sisi ini. Mengembalikan byte efektif + registrasi seed pertama.
+// Jalankan ctor satu sisi dua seed poison (+ seed 0 bila
+// zeroSeed). objPtrs = alamat runtime objek sisi ini.
+// Snapshot segmen RW kedua DSO: store ke global DSO lain
+// (mis. ctor eksternal asli yang menulis global asli saat
+// sisi rev) ikut tertangkap diff. Mengembalikan byte efektif
+// + registrasi/panggilan eksternal seed pertama.
 SideResult RunSide(dt::Ctx& c, const Spec& spec, void (*ctor)(),
-                   const Dso& dso, const std::vector<uint8_t*>& objPtrs,
+                   const Dso& dso, const Dso& otherDso, bool isRev,
+                   const std::vector<uint8_t*>& objPtrs,
                    const char* sideName) {
     SideResult res;
     // Simpan keadaan warisan fork objek+guard untuk dipulihkan.
@@ -295,38 +459,90 @@ SideResult RunSide(dt::Ctx& c, const Spec& spec, void (*ctor)(),
         std::memcpy(s.data(), objPtrs[i], s.size());
         saved.push_back(std::move(s));
     }
-    std::vector<std::vector<uint8_t>> finals[2];
-    for (int seedIdx = 0; seedIdx < 2; ++seedIdx) {
-        uint8_t seed = seedIdx == 0 ? 0xA5 : 0x5A;
+    const int nruns = spec.zeroSeed ? 3 : 2;
+    std::vector<std::vector<uint8_t>> finals[3];
+    for (int seedIdx = 0; seedIdx < nruns; ++seedIdx) {
+        uint8_t seed = seedIdx == 0 ? 0xA5 : seedIdx == 1 ? 0x5A : 0x00;
         for (size_t i = 0; i < spec.objs.size(); ++i)
             std::memset(objPtrs[i], seed, spec.objs[i].size + kGuard);
         g_rec.nregs = 0;
         g_rec.ncrgba = 0;
-        GotPatch patch;
-        if (!patch.Apply(dso.cxaSlot)) {
-            c.check(false, "GOT patch __cxa_atexit gagal (mprotect/slot)");
+        g_rec.ext.count = 0;
+        g_rec.ext.hash = 1469598103934665603ull;
+        for (int i = 0; i < 8; ++i) g_rec.ext.per[i] = 0;
+        g_rec.ext.base = dso.base;
+        g_rec.ext.nmaps = 0;
+        for (size_t i = 0; i < spec.objs.size() && g_rec.ext.nmaps < 24;
+             ++i) {
+            auto& m = g_rec.ext.maps[g_rec.ext.nmaps++];
+            m.lo = reinterpret_cast<uintptr_t>(objPtrs[i]);
+            m.vaddr = spec.objs[i].origVaddr;
+            m.size = spec.objs[i].size;
+        }
+        std::vector<GotPatch> patches;
+        bool patchOk = true;
+        patches.emplace_back();
+        if (!patches.back().Apply(dso.cxaSlot)) patchOk = false;
+        for (size_t ei = 0; patchOk && ei < spec.exts.size(); ++ei) {
+            const ExtSpec& e = spec.exts[ei];
+            if (isRev && e.l03Hook >= 0) continue; // hook L03 = trampolin
+            std::string slotName =
+                isRev ? (e.revName ? e.revName
+                                   : std::string("rev_") + e.origName)
+                      : e.origName;
+            void** slot = dso.Slot(slotName.c_str());
+            if (!slot) {
+                char buf[256];
+                std::snprintf(buf, sizeof buf,
+                              "%s: slot GOT eksternal tak ditemukan: %s",
+                              sideName, slotName.c_str());
+                c.check(false, buf);
+                patchOk = false;
+                break;
+            }
+            patches.emplace_back();
+            GotPatch& p = patches.back();
+            if (!p.Apply(slot)) {
+                patchOk = false;
+                break;
+            }
+            *slot = ExtTrampPtr((int)ei, e.kind);
+        }
+        if (!patchOk) {
+            for (auto& p : patches) p.Restore();
+            c.check(false, "GOT patch gagal (mprotect/slot)");
             return res;
         }
-        Snapshot snap;
+        Snapshot snap, snapOther;
         snap.Take(dso.rw);
+        snapOther.Take(otherDso.rw);
         ctor();
         std::vector<Range> excl;
         for (size_t i = 0; i < spec.objs.size(); ++i)
             excl.push_back({reinterpret_cast<uintptr_t>(objPtrs[i]),
                             reinterpret_cast<uintptr_t>(objPtrs[i]) +
                                 spec.objs[i].size});
-        excl.push_back({reinterpret_cast<uintptr_t>(dso.cxaSlot),
-                        reinterpret_cast<uintptr_t>(dso.cxaSlot) + sizeof(void*)});
         excl.insert(excl.end(), dso.jmpSlots.begin(), dso.jmpSlots.end());
         excl.push_back({reinterpret_cast<uintptr_t>(&g_rec),
                         reinterpret_cast<uintptr_t>(&g_rec) + sizeof(g_rec)});
         intptr_t diff = snap.FirstDiffOutside(excl);
-        patch.Restore();
-        if (diff >= 0) {
+        std::vector<Range> exclOther = otherDso.jmpSlots;
+        exclOther.push_back({reinterpret_cast<uintptr_t>(&g_rec),
+                             reinterpret_cast<uintptr_t>(&g_rec) +
+                                 sizeof(g_rec)});
+        intptr_t diffOther = snapOther.FirstDiffOutside(exclOther);
+        for (auto& p : patches) p.Restore();
+        if (diff >= 0 || diffOther >= 0) {
             char buf[256];
-            std::snprintf(buf, sizeof buf,
-                          "%s: store tak-terpetakan di segmen RW @base+%#zx",
-                          sideName, (size_t)(diff - (intptr_t)dso.base));
+            if (diff >= 0)
+                std::snprintf(buf, sizeof buf,
+                              "%s: store tak-terpetakan di segmen RW @base+%#zx",
+                              sideName, (size_t)(diff - (intptr_t)dso.base));
+            else
+                std::snprintf(buf, sizeof buf,
+                              "%s: store tak-terpetakan di segmen RW DSO lain @base+%#zx",
+                              sideName,
+                              (size_t)(diffOther - (intptr_t)otherDso.base));
             c.check(false, buf);
             return res;
         }
@@ -337,18 +553,28 @@ SideResult RunSide(dt::Ctx& c, const Spec& spec, void (*ctor)(),
         if (seedIdx == 0) {
             res.regs.assign(g_rec.regs, g_rec.regs + g_rec.nregs);
             res.crgba.assign(g_rec.crgba, g_rec.crgba + g_rec.ncrgba);
+            res.extCount = g_rec.ext.count;
+            res.extHash = g_rec.ext.hash;
+            for (int i = 0; i < 8; ++i) res.extPer[i] = g_rec.ext.per[i];
         } else {
             c.check(g_rec.nregs == (int)res.regs.size(),
                     "jumlah registrasi beda antar seed");
+            c.check(g_rec.ext.count == res.extCount &&
+                        g_rec.ext.hash == res.extHash,
+                    "panggilan eksternal beda antar seed");
         }
     }
     for (size_t i = 0; i < spec.objs.size(); ++i) {
         std::memcpy(objPtrs[i], saved[i].data(), saved[i].size());
         std::vector<uint8_t> eff(spec.objs[i].size);
-        for (size_t j = 0; j < eff.size(); ++j)
-            eff[j] = finals[0][i][j] == finals[1][i][j]
-                         ? finals[0][i][j]
-                         : 0; // tak ditulis ctor: inisial BSS
+        if (spec.zeroSeed) {
+            eff = finals[2][i];
+        } else {
+            for (size_t j = 0; j < eff.size(); ++j)
+                eff[j] = finals[0][i][j] == finals[1][i][j]
+                             ? finals[0][i][j]
+                             : 0; // tak ditulis ctor: inisial BSS
+        }
         res.effective.push_back(std::move(eff));
     }
     res.ok = true;
@@ -391,12 +617,96 @@ void RunCase(dt::Ctx& c, const Spec& spec) {
         void* atexit = reinterpret_cast<void*>(&RecL03Atexit);
         std::memcpy(hooks + 0, &crgba, sizeof crgba);
         std::memcpy(hooks + 48, &atexit, sizeof atexit);
+        for (size_t ei = 0; ei < spec.exts.size(); ++ei)
+            if (spec.exts[ei].l03Hook >= 0) {
+                void* tramp = ExtTrampPtr((int)ei, spec.exts[ei].kind);
+                std::memcpy(hooks + spec.exts[ei].l03Hook, &tramp,
+                            sizeof tramp);
+            }
+        for (const auto& vt : spec.l03Vtables) {
+            void* vtable =
+                reinterpret_cast<void*>(origDso.base + vt.second);
+            std::memcpy(hooks + vt.first, &vtable, sizeof vtable);
+        }
     }
 
-    SideResult orig = RunSide(c, spec, origCtor, origDso, origObjs, "orig");
-    SideResult rev = RunSide(c, spec, revCtor, revDso, revObjs, "rev");
+    // Target trampolin eksternal = fungsi asli yang sama.
+    c.check(spec.exts.size() <= 8, "jumlah eksternal <= 8");
+    for (size_t ei = 0; ei < spec.exts.size() && ei < 8; ++ei) {
+        g_rec.ext.target[ei] =
+            spec.exts[ei].origAddr
+                ? reinterpret_cast<void*>(origDso.base +
+                                          spec.exts[ei].origAddr)
+                : nullptr;
+        g_rec.ext.kind[ei] = spec.exts[ei].kind;
+    }
+
+    SideResult orig =
+        RunSide(c, spec, origCtor, origDso, revDso, false, origObjs, "orig");
+    // Seed input mutable-read ke storage rev sebelum sisi rev.
+    struct SeedState {
+        uint8_t* dst;
+        std::vector<uint8_t> saved;
+    };
+    std::vector<SeedState> seedStates;
+    for (const SeedSpec& sd : spec.seeds) {
+        void* p = c.revNamedFn(sd.revName);
+        c.check(p != nullptr, sd.revName);
+        if (!p) continue;
+        uint8_t* dst = static_cast<uint8_t*>(p) + sd.revOffset;
+        seedStates.push_back(
+            {dst, std::vector<uint8_t>(dst, dst + sd.size)});
+        std::memcpy(dst,
+                    reinterpret_cast<const void*>(origDso.base + sd.origAddr),
+                    sd.size);
+    }
+    SideResult rev =
+        RunSide(c, spec, revCtor, revDso, origDso, true, revObjs, "rev");
+    for (size_t i = 0; i < seedStates.size(); ++i)
+        std::memcpy(seedStates[i].dst, seedStates[i].saved.data(),
+                    seedStates[i].saved.size());
     if (hooks) std::memcpy(hooks, savedHooks, sizeof savedHooks);
     if (!orig.ok || !rev.ok) return;
+
+    // Panggilan eksternal: urutan/jumlah/argumen kedua sisi sama.
+    c.check(orig.extCount == rev.extCount && orig.extHash == rev.extHash,
+            "urutan panggilan eksternal orig vs rev");
+    for (size_t ei = 0; ei < spec.exts.size() && ei < 8; ++ei)
+        c.check(orig.extPer[ei] == rev.extPer[ei],
+                "jumlah panggilan per eksternal orig vs rev");
+
+    // Normalisasi store pointer (vtable/self) sebelum banding byte.
+    for (const PtrCheck& pc : spec.ptrs) {
+        c.check(pc.obj >= 0 && pc.obj < (int)spec.objs.size(),
+                "PtrCheck objek valid");
+        if (pc.obj < 0 || pc.obj >= (int)spec.objs.size()) continue;
+        void* revVtable = pc.revVtable ? c.revNamedFn(pc.revVtable) : nullptr;
+        if (pc.origVtable) c.check(revVtable != nullptr, pc.revVtable);
+        for (int i = 0; i < pc.count; ++i) {
+            size_t off = pc.offset + (size_t)i * pc.stride;
+            if (off + 8 > spec.objs[pc.obj].size) {
+                c.check(false, "PtrCheck di dalam objek");
+                break;
+            }
+            uint64_t ov = 0, rv = 0;
+            std::memcpy(&ov, orig.effective[pc.obj].data() + off, 8);
+            std::memcpy(&rv, rev.effective[pc.obj].data() + off, 8);
+            uint64_t expO, expR;
+            if (pc.origVtable) {
+                expO = origDso.base + pc.origVtable + 0x10;
+                expR = reinterpret_cast<uintptr_t>(revVtable) + 0x10;
+            } else {
+                expO = reinterpret_cast<uintptr_t>(origObjs[pc.selfObj]) +
+                       (size_t)i * pc.stride;
+                expR = reinterpret_cast<uintptr_t>(revObjs[pc.selfObj]) +
+                       (size_t)i * pc.stride;
+            }
+            c.check(ov == expO, "orig store pointer (vtable/self)");
+            c.check(rv == expR, "rev store pointer (vtable/self)");
+            std::memset(orig.effective[pc.obj].data() + off, 0, 8);
+            std::memset(rev.effective[pc.obj].data() + off, 0, 8);
+        }
+    }
 
     for (size_t i = 0; i < spec.objs.size(); ++i)
         c.expectMem(orig.effective[i].data(), rev.effective[i].data(),
@@ -549,6 +859,55 @@ ExpReg L05Reg(unsigned origDtor, unsigned origArg,
     e.revArgName = revArg;
     e.l05DtorName = dtorName;
     return e;
+}
+// Eksternal via GOT kedua sisi (rev slot rev_<nama>).
+ExtSpec Ext(const char* name, unsigned origAddr) {
+    ExtSpec e;
+    e.origName = name;
+    e.origAddr = origAddr;
+    return e;
+}
+// Eksternal L03: sisi rev lewat hook pada offset Hooks
+// (colModelCtor+8, sprite2dCtor+16, pedClothesDescCtor+24,
+// scriptsForBrainsCtor+32, mobileMenuInitGameVars+40).
+ExtSpec L03Ext(const char* name, unsigned origAddr, int hookOffset) {
+    ExtSpec e = Ext(name, origAddr);
+    e.l03Hook = hookOffset;
+    return e;
+}
+PtrCheck VPtr(int obj, size_t offset, unsigned origVtable,
+              const char* revVtable) {
+    PtrCheck p;
+    p.obj = obj;
+    p.offset = offset;
+    p.origVtable = origVtable;
+    p.revVtable = revVtable;
+    return p;
+}
+PtrCheck VPtrPat(int obj, size_t offset, size_t stride, int count,
+                 unsigned origVtable, const char* revVtable) {
+    PtrCheck p = VPtr(obj, offset, origVtable, revVtable);
+    p.stride = stride;
+    p.count = count;
+    return p;
+}
+PtrCheck SelfPtrPat(int obj, size_t offset, size_t stride, int count) {
+    PtrCheck p;
+    p.obj = obj;
+    p.offset = offset;
+    p.stride = stride;
+    p.count = count;
+    p.selfObj = obj;
+    return p;
+}
+SeedSpec Seed(unsigned origAddr, const char* revName, size_t revOffset,
+              size_t size) {
+    SeedSpec s;
+    s.origAddr = origAddr;
+    s.revName = revName;
+    s.revOffset = revOffset;
+    s.size = size;
+    return s;
 }
 
 } // namespace w26
@@ -1013,7 +1372,7 @@ DT_TEST(globalctor, w26_oswrapperint_containers,
     w26::Spec s;
     s.ctor = "_GLOBAL__sub_I_OSWrapperInt.cpp";
     s.objs = {{0x8B4EBC, "rev_Points", 0, 56}, {0x8B4FF8, "rev_queries", 0, 16}, {0x8B5010, "rev__ZN7ZIPFile12storageFilesE", 0, 16}, {0x8B5028, "rev_pointers", 0, 480}, {0x8B5208, "rev_keys", 0, 2152}, {0x8B5A70, "rev_gamepads", 0, 1568}, {0x8B6098, "rev__ZL11assetsFiles", 0, 16}};
-    s.exps = {w26::RevReg(0x33682C, 0x8B4FF8, "rev__ZN7OSArrayIP18LeaderboardQueryStED2Ev", "rev_queries"), w26::RevReg(0x336860, 0x8B5010, "rev__ZN7OSArrayIP7ZIPFileED2Ev", "rev__ZN7ZIPFile12storageFilesE"), w26::RevReg(0x232464, 0x0, "rev__ZN13gtasa_lib_l4424GlobalArrayDtor_pointersE", nullptr), w26::RevReg(0x336894, 0x8B5208, "rev__ZN15ButtonContainerILi100EED2Ev", "rev_keys"), w26::RevReg(0x2324E4, 0x0, "rev__ZN13gtasa_lib_l4428GlobalArrayDtor_OSWrapperIntE", nullptr), w26::RevReg(0x336FC4, 0x8B6098, "rev__ZN7OSArrayIPcED2Ev", "rev__ZL11assetsFiles")};
+    s.exps = {w26::RevReg(0x33682C, 0x8B4FF8, "rev__ZN7OSArrayIP18LeaderboardQueryStED2Ev", "rev_queries"), w26::RevReg(0x336860, 0x8B5010, "rev__ZN7OSArrayIP7ZIPFileED2Ev", "rev__ZN7ZIPFile12storageFilesE"), w26::RevReg(0x232464, 0x0, "rev__ZN13gtasa_lib_l4424GlobalArrayDtor_pointersEv", nullptr), w26::RevReg(0x336894, 0x8B5208, "rev__ZN15ButtonContainerILi100EED2Ev", "rev_keys"), w26::RevReg(0x2324E4, 0x0, "rev__ZN13gtasa_lib_l4428GlobalArrayDtor_OSWrapperIntEv", nullptr), w26::RevReg(0x336FC4, 0x8B6098, "rev__ZN7OSArrayIPcED2Ev", "rev__ZL11assetsFiles")};
     w26::RunCase(c, s);
 }
 DT_TEST(globalctor, w26_events_queues,
@@ -1021,7 +1380,7 @@ DT_TEST(globalctor, w26_events_queues,
     w26::Spec s;
     s.ctor = "_GLOBAL__sub_I_Events.cpp";
     s.objs = {{0xA064A0, "rev__ZN24CInformFriendsEventQueue22ms_informFriendsEventsE", 0, 192}, {0xA06560, "rev__ZN22CInformGroupEventQueue20ms_informGroupEventsE", 0, 256}};
-    s.exps = {w26::RevReg(0x233CD4, 0x0, "rev__ZN13gtasa_lib_l0430GlobalArrayDtor_Events_friendsE", nullptr), w26::RevReg(0x233E94, 0x0, "rev__ZN13gtasa_lib_l0428GlobalArrayDtor_Events_groupE", nullptr)};
+    s.exps = {w26::RevReg(0x233CD4, 0x0, "rev__ZN13gtasa_lib_l0430GlobalArrayDtor_Events_friendsEv", nullptr), w26::RevReg(0x233E94, 0x0, "rev__ZN13gtasa_lib_l0428GlobalArrayDtor_Events_groupEv", nullptr)};
     w26::RunCase(c, s);
 }
 DT_TEST(globalctor, w26_modelinfoaccel_scalar,
@@ -1044,7 +1403,7 @@ DT_TEST(globalctor, w26_pad_states,
     w26::Spec s;
     s.ctor = "_GLOBAL__sub_I_Pad.cpp";
     s.objs = {{0xBC2994, "rev__ZN4CPad13vecMouseDeltaE", 0, 8}, {0xBC299C, "rev__ZN4CPad12vecLastMouseE", 0, 8}, {0xBC29A4, "rev__ZN4CPad26PCTempMouseControllerStateE", 0, 20}, {0xBC29B8, "rev__ZN4CPad23NewMouseControllerStateE", 0, 20}, {0xBC29CC, "rev__ZN4CPad23OldMouseControllerStateE", 0, 20}, {0xBC29E0, "rev_Pads", 0, 688}, {0xBC2CEC, "rev__ZN13gtasa_lib_l048vecDebugE", 0, 8}};
-    s.exps = {w26::RevReg(0x234F80, 0x0, "rev__ZN13gtasa_lib_l0419GlobalArrayDtor_PadE", nullptr)};
+    s.exps = {w26::RevReg(0x234F80, 0x0, "rev__ZN13gtasa_lib_l0419GlobalArrayDtor_PadEv", nullptr)};
     w26::RunCase(c, s);
 }
 DT_TEST(globalctor, w26_player_colours_nullvec,
@@ -1303,7 +1662,7 @@ DT_TEST(globalctor, w26_specialfx_markers,
     w26::Spec s;
     s.ctor = "_GLOBAL__sub_I_specialfx.cpp";
     s.objs = {{0xCFA4F0, "rev__ZN13gtasa_lib_l0626COLMISSIONMARKER_specialfxE", 0, 4}, {0xCFA4F4, "rev__ZN13gtasa_lib_l0625COLMISSIONARROW_specialfxE", 0, 4}, {0xCFA4F8, "rev__ZN13gtasa_lib_l0624COLMISSIONTUBE_specialfxE", 0, 4}, {0xCFA4FC, "rev__ZN13gtasa_lib_l0625COLMISSIONTORUS_specialfxE", 0, 4}, {0xCFBB60, "rev__ZN10C3dMarkers14m_aMarkerArrayE", 0, 5888}, {0xCFD264, "rev__ZN10C3dMarkers12m_colDiamondE", 0, 4}};
-    s.exps = {w26::RevReg(0x2398D4, 0x0, "rev__ZN13gtasa_lib_l0625GlobalArrayDtor_specialfxE", nullptr)};
+    s.exps = {w26::RevReg(0x2398D4, 0x0, "rev__ZN13gtasa_lib_l0625GlobalArrayDtor_specialfxEv", nullptr)};
     w26::RunCase(c, s);
 }
 DT_TEST(globalctor, w26_osw_scalar,
@@ -1312,5 +1671,774 @@ DT_TEST(globalctor, w26_osw_scalar,
     s.ctor = "_GLOBAL__sub_I_osw.cpp";
     s.objs = {{0xD3D644, "rev_AllValidWinJoys", 0, 32}, {0xD3D6B8, "rev_MarketingCamBaseRotation", 0, 80}};
     s.exps = {w26::RevReg(0x537438, 0xD3D6B8, "rev__ZN7CMatrixD1Ev", "rev_MarketingCamBaseRotation")};
+    w26::RunCase(c, s);
+}
+// --- Tier ctor-eksternal/vtable/mutable-read (49 klaim) --------------
+// Bukti per ctor: disassembly asli (objek/atexit/panggilan PLT),
+// disassembly badan eksternal (hanya tulis di dalam objek ini;
+// baca global ditahan konstan trampolin), source rev chunk.
+// Alamat objek/dtor/vtable dari symtab ab39a4ce; offset L03 dari
+// layout Globals. Perekam eksternal: lihat header file.
+
+// L03: vtable hook di-bind ke vtable asli, jadi store vptr rev
+// sama persis byte-nya dengan asli; identitas vtable dari disasm.
+DT_TEST(globalctor, w26_rqes2texture_vtable,
+        "_GLOBAL__sub_I_RQES2Texture.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_RQES2Texture.cpp";
+    s.bindL03Hooks = true;
+    s.l03Vtables = {{56, 0x8221B0}}; // _ZTV19ES2TextureContainer
+    s.objs = {w26::L03Obj(0x89A1C0, 3848, 32),
+              w26::L03Obj(0x89A200, 3880, 16)};
+    s.exps = {w26::L03Reg(0x266998, 0x89A1C0, 2, 3848)};
+    w26::RunCase(c, s);
+}
+// InitGameVars asli 0x367A34: str wzr +0x68, strb wzr +0x6C saja.
+DT_TEST(globalctor, w26_mobilemenu_ext,
+        "_GLOBAL__sub_I_MobileMenu.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_MobileMenu.cpp";
+    s.bindL03Hooks = true;
+    s.exts = {w26::L03Ext("_ZN10MobileMenu12InitGameVarsEv", 0x367A34, 40)};
+    s.objs = {w26::L03Obj(0x8BE780, 4024, 208)};
+    s.exps = {w26::L03Reg(0x357C60, 0x8BE780, 9, 4024)};
+    w26::RunCase(c, s);
+}
+// Baca RsGlobal+8 (int) -> SWIPE_DISTANCE; input di-seed ke rev.
+DT_TEST(globalctor, w26_widget_mutable, "_GLOBAL__sub_I_Widget.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_Widget.cpp";
+    s.objs = {w26::L03Obj(0x8D8E68, 6504, 32),
+              w26::L03Obj(0x8D8E88, 6536, 4)};
+    s.seeds = {w26::Seed(0xC9B328, "rev__ZN13gtasa_lib_l039g_globalsE",
+                         6540, 4)};
+    w26::RunCase(c, s);
+}
+// CSprite2d ctor asli: str xzr [x0] saja.
+DT_TEST(globalctor, w26_widgetbutton_sprite,
+        "_GLOBAL__sub_I_WidgetButton.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_WidgetButton.cpp";
+    s.bindL03Hooks = true;
+    s.exts = {w26::L03Ext("_ZN9CSprite2dC1Ev", 0x6ECC84, 16)};
+    s.objs = {w26::L03Obj(0x8D8E90, 6544, 8)};
+    s.exps = {w26::L03Reg(0x6ECC8C, 0x8D8E90, 11, 6544)};
+    w26::RunCase(c, s);
+}
+// CColModel ctor x32; RMW byte +0x29 -> zeroSeed.
+DT_TEST(globalctor, w26_tempcolmodels_ext,
+        "_GLOBAL__sub_I_TempColModels.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_TempColModels.cpp";
+    s.bindL03Hooks = true;
+    s.zeroSeed = true;
+    s.exts = {w26::L03Ext("_ZN9CColModelC1Ev", 0x3A45A4, 8)};
+    s.objs = {w26::L03Obj(0x9760C8, 80560, 56),
+              w26::L03Obj(0x976100, 80616, 1120),
+              w26::L03Obj(0x976560, 81736, 56),
+              w26::L03Obj(0x976598, 81792, 56),
+              w26::L03Obj(0x9765D0, 81848, 56),
+              w26::L03Obj(0x976608, 81904, 56),
+              w26::L03Obj(0x976640, 81960, 56),
+              w26::L03Obj(0x976678, 82016, 56),
+              w26::L03Obj(0x9766B0, 82072, 56),
+              w26::L03Obj(0x9766E8, 82128, 56),
+              w26::L03Obj(0x976720, 82184, 56),
+              w26::L03Obj(0x976758, 82240, 56),
+              w26::L03Obj(0x976790, 82296, 56)};
+    s.exps = {w26::L03Reg(0x3A45D4, 0x9760C8, 15, 80560),
+              w26::L03RegNull(0x232E84, 16),
+              w26::L03Reg(0x3A45D4, 0x976560, 15, 81736),
+              w26::L03Reg(0x3A45D4, 0x976598, 15, 81792),
+              w26::L03Reg(0x3A45D4, 0x9765D0, 15, 81848),
+              w26::L03Reg(0x3A45D4, 0x976608, 15, 81904),
+              w26::L03Reg(0x3A45D4, 0x976640, 15, 81960),
+              w26::L03Reg(0x3A45D4, 0x976678, 15, 82016),
+              w26::L03Reg(0x3A45D4, 0x9766B0, 15, 82072),
+              w26::L03Reg(0x3A45D4, 0x9766E8, 15, 82128),
+              w26::L03Reg(0x3A45D4, 0x976720, 15, 82184),
+              w26::L03Reg(0x3A45D4, 0x976758, 15, 82240),
+              w26::L03Reg(0x3A45D4, 0x976790, 15, 82296)};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_garages_vtable, "_GLOBAL__sub_I_garages.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_garages.cpp";
+    s.bindL03Hooks = true;
+    s.l03Vtables = {{64, 0x82F5B0}}; // _ZTV18CAEDoorAudioEntity
+    s.objs = {w26::L03Obj(0x9825B8, 82996, 12200)};
+    s.exps = {w26::L03RegNull(0x2333EC, 18)};
+    w26::RunCase(c, s);
+}
+// Colours + MissionCleanUp + CScriptsForBrains ctor (store
+// konstanta loop 0x578) + CSprite2d x128.
+DT_TEST(globalctor, w26_script_ext, "_GLOBAL__sub_I_script.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_script.cpp";
+    s.bindL03Hooks = true;
+    s.expColMissionSeq = true;
+    s.exts = {w26::L03Ext("_ZN17CScriptsForBrainsC1Ev", 0x3F91C8, 32),
+              w26::L03Ext("_ZN9CSprite2dC1Ev", 0x6ECC84, 16)};
+    s.objs = {w26::L03Obj(0x99AE0C, 77032, 16),
+              w26::L03Obj(0x9F5C70, 120668, 604),
+              w26::L03Obj(0x9F613C, 121272, 1400),
+              w26::L03Obj(0x9FE848, 122672, 1024)};
+    s.exps = {w26::L03RegNull(0x233650, 20),
+              w26::L03RegNull(0x233654, 21),
+              w26::L03RegNull(0x233658, 22)};
+    w26::RunCase(c, s);
+}
+// CPedClothesDesc ctor asli: tail memset(obj,0,0x78).
+DT_TEST(globalctor, w26_shopping_ext, "_GLOBAL__sub_I_shopping.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_shopping.cpp";
+    s.bindL03Hooks = true;
+    s.exts = {w26::L03Ext("_ZN15CPedClothesDescC1Ev", 0x5409FC, 24)};
+    s.objs = {w26::L03Obj(0xA057E8, 130416, 120)};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_watercannon_vtable,
+        "_GLOBAL__sub_I_watercannon.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_watercannon.cpp";
+    s.bindL03Hooks = true;
+    s.l03Vtables = {{72, 0x82F860}}; // _ZTV25CAEWaterCannonAudioEntity
+    s.objs = {w26::L03Obj(0xD20880, 136160, 3048)};
+    s.exps = {w26::L03RegNull(0x239BCC, 25)};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_explosion_vtable,
+        "_GLOBAL__sub_I_Explosion.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_Explosion.cpp";
+    s.bindL03Hooks = true;
+    s.l03Vtables = {{80, 0x82F5C8}}; // _ZTV23CAEExplosionAudioEntity
+    s.objs = {w26::L03Obj(0xD28BE0, 139208, 152)};
+    s.exps = {w26::L03Reg(0x6F2FA4, 0xD28BE0, 26, 139208)};
+    w26::RunCase(c, s);
+}
+// L04: eksternal via GOT kedua sisi, trampolin memanggil asli.
+// List_c ctor: stp xzr,xzr + str xzr +0x10. ListItem_c: stp 0.
+DT_TEST(globalctor, w26_fx_list, "_GLOBAL__sub_I_fx.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_fx.cpp";
+    s.exts = {w26::Ext("_ZN6List_cC1Ev", 0x43D7C4)};
+    s.objs = {{0xA062A8, "rev_g_fx", 0, 168}};
+    s.exps = {w26::RevReg(0x433AAC, 0xA062A8, "rev__ZN4Fx_cD2Ev",
+                          "rev_g_fx")};
+    w26::RunCase(c, s);
+}
+// FxSphere_c: str xzr +0x10. FxMemoryPool_c: bare ret.
+DT_TEST(globalctor, w26_fxmanager_ext, "_GLOBAL__sub_I_fxManager.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_fxManager.cpp";
+    s.exts = {w26::Ext("_ZN6List_cC1Ev", 0x43D7C4),
+              w26::Ext("_ZN10FxSphere_cC1Ev", 0x43EC18),
+              w26::Ext("_ZN14FxMemoryPool_cC1Ev", 0x43E928)};
+    s.objs = {{0xA06380, "rev_g_fxMan", 0, 280}};
+    s.exps = {w26::RevReg(0x43DBE8, 0xA06380, "rev__ZN11FxManager_cD2Ev",
+                          "rev_g_fxMan")};
+    w26::RunCase(c, s);
+}
+// CBaseModelInfo ctor (vptr base + word +0x22) x14662 lalu chunk
+// menimpa vptr turunan (PtrCheck pola); CVehicleModelInfo ctor
+// x212 (vptr asli kedua sisi via trampolin, internal base ctor
+// ikut terekam lewat slot GOT yang sama).
+DT_TEST(globalctor, w26_modelinfo_stores, "_GLOBAL__sub_I_ModelInfo.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_ModelInfo.cpp";
+    s.exts = {w26::Ext("_ZN14CBaseModelInfoC2Ev", 0x45B3BC),
+              w26::Ext("_ZN17CVehicleModelInfoC1Ev", 0x45DF50)};
+    s.objs = {
+        {0xA06668, "rev__ZN13gtasa_lib_l0419ms_atomicModelStoreE", 0, 1008008},
+        {0xAFC7F0, "rev__ZN13gtasa_lib_l0425ms_damageAtomicModelStoreE", 0, 5608},
+        {0xAFDDD8, "rev__ZN13gtasa_lib_l0416ms_lodModelStoreE", 0, 88},
+        {0xAFDE30, "rev__ZN13gtasa_lib_l0417ms_timeModelStoreE", 0, 13528},
+        {0xB01308, "rev__ZN13gtasa_lib_l0420ms_lodTimeModelStoreE", 0, 88},
+        {0xB01360, "rev__ZN13gtasa_lib_l0419ms_weaponModelStoreE", 0, 4496},
+        {0xB024F0, "rev__ZN13gtasa_lib_l0418ms_clumpModelStoreE", 0, 7368},
+        {0xB041B8, "rev__ZN13gtasa_lib_l0420ms_vehicleModelStoreE", 0, 362952},
+        {0xB5CB80, "rev__ZN13gtasa_lib_l0416ms_pedModelStoreE", 0, 33368},
+        {0xB64DD8, "rev__ZN13gtasa_lib_l0416ms_2dEffectStoreE", 0, 6408},
+    };
+    s.ptrs = {
+        w26::VPtrPat(0, 8, 0x48, 14000, 0x82EED8, "rev__ZTV16CAtomicModelInfo"),
+        w26::VPtrPat(1, 8, 0x50, 70, 0x82EF70, "rev__ZTV22CDamageAtomicModelInfo"),
+        w26::VPtrPat(2, 8, 0x50, 1, 0x82F138, "rev__ZTV19CLodAtomicModelInfo"),
+        w26::VPtrPat(3, 8, 0x50, 169, 0x82F1D0, "rev__ZTV14CTimeModelInfo"),
+        w26::VPtrPat(4, 8, 0x50, 1, 0x82F268, "rev__ZTV17CLodTimeModelInfo"),
+        w26::VPtrPat(5, 8, 0x58, 51, 0x82F440, "rev__ZTV16CWeaponModelInfo"),
+        w26::VPtrPat(6, 8, 0x50, 92, 0x82F098, "rev__ZTV15CClumpModelInfo"),
+        w26::VPtrPat(8, 8, 0x78, 278, 0x82F300, "rev__ZTV13CPedModelInfo"),
+    };
+    s.exps = {
+        w26::RevReg(0x45D124, 0xA06668, "rev__ZN6CStoreI16CAtomicModelInfoLi14000EED2Ev", "rev__ZN13gtasa_lib_l0419ms_atomicModelStoreE"),
+        w26::RevReg(0x45D128, 0xAFC7F0, "rev__ZN6CStoreI22CDamageAtomicModelInfoLi70EED2Ev", "rev__ZN13gtasa_lib_l0425ms_damageAtomicModelStoreE"),
+        w26::RevReg(0x45D12C, 0xAFDDD8, "rev__ZN6CStoreI19CLodAtomicModelInfoLi1EED2Ev", "rev__ZN13gtasa_lib_l0416ms_lodModelStoreE"),
+        w26::RevReg(0x45D130, 0xAFDE30, "rev__ZN6CStoreI14CTimeModelInfoLi169EED2Ev", "rev__ZN13gtasa_lib_l0417ms_timeModelStoreE"),
+        w26::RevReg(0x45D134, 0xB01308, "rev__ZN6CStoreI17CLodTimeModelInfoLi1EED2Ev", "rev__ZN13gtasa_lib_l0420ms_lodTimeModelStoreE"),
+        w26::RevReg(0x45D138, 0xB01360, "rev__ZN6CStoreI16CWeaponModelInfoLi51EED2Ev", "rev__ZN13gtasa_lib_l0419ms_weaponModelStoreE"),
+        w26::RevReg(0x45D13C, 0xB024F0, "rev__ZN6CStoreI15CClumpModelInfoLi92EED2Ev", "rev__ZN13gtasa_lib_l0418ms_clumpModelStoreE"),
+        w26::RevReg(0x45D140, 0xB041B8, "rev__ZN6CStoreI17CVehicleModelInfoLi212EED2Ev", "rev__ZN13gtasa_lib_l0420ms_vehicleModelStoreE"),
+        w26::RevReg(0x45D144, 0xB5CB80, "rev__ZN6CStoreI13CPedModelInfoLi278EED2Ev", "rev__ZN13gtasa_lib_l0416ms_pedModelStoreE"),
+    };
+    w26::RunCase(c, s);
+}
+// CAnimBlendHierarchy ctor x2500: store konstanta di dalam elemen.
+DT_TEST(globalctor, w26_animmanager_ext,
+        "_GLOBAL__sub_I_AnimManager.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_AnimManager.cpp";
+    s.exts = {w26::Ext("_ZN19CAnimBlendHierarchyC1Ev", 0x462210)};
+    s.objs = {{0xB8EB80, "rev__ZN12CAnimManager14ms_aAnimationsE", 0, 100000},
+              {0xBA7220, "rev__ZN12CAnimManager14ms_aAnimBlocksE", 0, 5760},
+              {0xBA88B0, "rev__ZN12CAnimManager12ms_animCacheE", 0, 104}};
+    s.exps = {w26::RevReg(0x23445C, 0,
+                          "rev__ZN13gtasa_lib_l0427GlobalArrayDtor_AnimManagerEv",
+                          nullptr)};
+    w26::RunCase(c, s);
+}
+// CAEStreamThread ctor bare ret; CAESmoothFadeThread store 0.
+DT_TEST(globalctor, w26_aeaudiohardware_ext,
+        "_GLOBAL__sub_I_AEAudioHardwarePC.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_AEAudioHardwarePC.cpp";
+    s.exts = {w26::Ext("_ZN15CAEStreamThreadC1Ev", 0x486A54),
+              w26::Ext("_ZN19CAESmoothFadeThreadC1Ev", 0x482C74)};
+    s.objs = {{0xBA9640, "rev_AEAudioHardware", 0, 3480},
+              {0xBAA3D8, "rev_AESmoothFadeThread", 0, 2592}};
+    s.exps = {w26::RevReg(0x46DBC8, 0xBA9640,
+                          "rev__ZN16CAEAudioHardwareD2Ev",
+                          "rev_AEAudioHardware"),
+              w26::RevReg(0x482C8C, 0xBAA3D8,
+                          "rev__ZN19CAESmoothFadeThreadD1Ev",
+                          "rev_AESmoothFadeThread")};
+    w26::RunCase(c, s);
+}
+// Initialise: ldr q0 .rodata, str q0 [x0] (16B).
+DT_TEST(globalctor, w26_aedatastream_ext,
+        "_GLOBAL__sub_I_AEDataStream.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_AEDataStream.cpp";
+    s.exts = {w26::Ext("_ZN20CAEStreamTransformer10InitialiseEv", 0x4870F8)};
+    s.objs = {{0xBAAF88, "rev_AEStreamTransformer", 0, 16}};
+    w26::RunCase(c, s);
+}
+// writeBuf = malloc(0x90000): perekam sentinel + ukuran tercatat.
+DT_TEST(globalctor, w26_aestreamingchannel_malloc,
+        "_GLOBAL__sub_I_AEStreamingChannel.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_AEStreamingChannel.cpp";
+    w26::ExtSpec mallocExt;
+    mallocExt.origName = "malloc";
+    mallocExt.origAddr = 0;
+    mallocExt.revName = "malloc";
+    mallocExt.kind = 1;
+    s.exts = {mallocExt};
+    s.objs = {{0xBB63E0, "rev__ZN13gtasa_lib_l048writeBufE", 0, 8}};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_aeweather_vtable,
+        "_GLOBAL__sub_I_AEWeatherAudioEntity.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_AEWeatherAudioEntity.cpp";
+    s.objs = {{0xBB6448, "rev__ZN21CAEWeatherAudioEntity13m_sRainSoundLE", 0, 200},
+              {0xBB6510, "rev__ZN21CAEWeatherAudioEntity13m_sRainSoundRE", 0, 200}};
+    s.ptrs = {w26::VPtr(0, 0, 0x82F830, "rev__ZTV22CAETwinLoopSoundEntity"),
+              w26::VPtr(1, 0, 0x82F830, "rev__ZTV22CAETwinLoopSoundEntity")};
+    s.exps = {w26::RevReg(0x487184, 0xBB6448,
+                          "rev__ZN22CAETwinLoopSoundEntityD1Ev",
+                          "rev__ZN21CAEWeatherAudioEntity13m_sRainSoundLE"),
+              w26::RevReg(0x487184, 0xBB6510,
+                          "rev__ZN22CAETwinLoopSoundEntityD1Ev",
+                          "rev__ZN21CAEWeatherAudioEntity13m_sRainSoundRE")};
+    w26::RunCase(c, s);
+}
+// Vtable subobjek chunk (PtrCheck) + CAEPedlessSpeech ctor
+// trampolin (vptr asli kedua sisi di +0x2D50).
+DT_TEST(globalctor, w26_audioengine_vtable_ext,
+        "_GLOBAL__sub_I_AudioEngine.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_AudioEngine.cpp";
+    s.exts = {w26::Ext("_ZN27CAEPedlessSpeechAudioEntityC1Ev", 0x47907C)};
+    s.objs = {{0xBB65F8, "rev_AudioEngine", 0, 12112}};
+    s.ptrs = {w26::VPtr(0, 0xB8, 0x82F5F8, "rev__ZTV22CAEFrontendAudioEntity"),
+              w26::VPtr(0, 0x170, 0x82F830, "rev__ZTV22CAETwinLoopSoundEntity"),
+              w26::VPtr(0, 0x238, 0x82F830, "rev__ZTV22CAETwinLoopSoundEntity"),
+              w26::VPtr(0, 0x300, 0x82F6F8, "rev__ZTV20CAEScriptAudioEntity"),
+              w26::VPtr(0, 0x470, 0x82F5B0, "rev__ZTV18CAEDoorAudioEntity"),
+              w26::VPtr(0, 0x510, 0x82F5C8, "rev__ZTV23CAEExplosionAudioEntity"),
+              w26::VPtr(0, 0x5A8, 0x82F598, "rev__ZTV23CAECollisionAudioEntity"),
+              w26::VPtr(0, 0x2EB0, 0x82F5B0, "rev__ZTV18CAEDoorAudioEntity")};
+    s.exps = {w26::RevReg(0x49BB2C, 0xBB65F8, "rev__ZN12CAudioEngineD2Ev",
+                          "rev_AudioEngine")};
+    w26::RunCase(c, s);
+}
+// Tiga metode trampolin asli: hanya tulis di dalam ControlsManager
+// (InitDefault baca FrontEndMenuManager+0x44, ditahan konstan;
+// NameArray AsciiToGxtChar/GxtStringCopy internal asli).
+DT_TEST(globalctor, w26_controllerconfig_ext,
+        "_GLOBAL__sub_I_ControllerConfig.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_ControllerConfig.cpp";
+    s.exts = {
+        w26::Ext("_ZN24CControllerConfigManager26MakeControllerActionsBlankEv", 0x4C241C),
+        w26::Ext("_ZN24CControllerConfigManager31InitDefaultControlConfigurationEv", 0x4C3EF0),
+        w26::Ext("_ZN24CControllerConfigManager35InitialiseControllerActionNameArrayEv", 0x4C5D6C)};
+    s.objs = {{0xBBBC28, "rev_ControlsManager", 0, 20452}};
+    w26::RunCase(c, s);
+}
+// Chunk RMW byte0 tiap CFire (loop ganda) -> zeroSeed.
+DT_TEST(globalctor, w26_fire_rmw, "_GLOBAL__sub_I_Fire.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_Fire.cpp";
+    s.zeroSeed = true;
+    s.objs = {{0xBC12D8, "rev_gFireManager", 0, 3368}};
+    s.exps = {w26::RevReg(0x4D313C, 0xBC12D8, "rev__ZN12CFireManagerD2Ev",
+                          "rev_gFireManager")};
+    w26::RunCase(c, s);
+}
+// Baca m_snTimeInMilliseconds -> +0x20; input di-seed ke rev.
+DT_TEST(globalctor, w26_loadmonitor_mutable,
+        "_GLOBAL__sub_I_LoadMonitor.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_LoadMonitor.cpp";
+    s.objs = {{0xBC24B0, "rev_g_LoadMonitor", 0, 688}};
+    s.seeds = {w26::Seed(0xBDC558,
+                         "rev__ZN6CTimer22m_snTimeInMillisecondsE", 0, 4)};
+    w26::RunCase(c, s);
+}
+// CMatrix::SetScale(this,1.0f) trampolin + argumen float tercatat.
+DT_TEST(globalctor, w26_placeable_setscale,
+        "_GLOBAL__sub_I_Placeable.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_Placeable.cpp";
+    w26::ExtSpec setScale =
+        w26::Ext("_ZN7CMatrix8SetScaleEf", 0x537818);
+    setScale.kind = 2;
+    s.exts = {setScale};
+    s.objs = {{0xBC3808, "rev_gDummyMatrix", 0, 80},
+              {0xBC3858, "rev_gMatrixList", 0, 632}};
+    s.exps = {w26::RevReg(0x537438, 0xBC3808, "rev__ZN7CMatrixD1Ev",
+                          "rev_gDummyMatrix"),
+              w26::RevReg(0x4ED504, 0xBC3858,
+                          "rev__ZN15CMatrixLinkListD2Ev", "rev_gMatrixList")};
+    w26::RunCase(c, s);
+}
+// CPlayerInfo ctor x2 trampolin (RMW halfword +0x50 -> zeroSeed;
+// GetFatAndMuscleModifier internal asli baca stats asli kedua
+// sisi) + memset sektor/list.
+DT_TEST(globalctor, w26_world_ext, "_GLOBAL__sub_I_World.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_World.cpp";
+    s.zeroSeed = true;
+    s.exts = {w26::Ext("_ZN11CPlayerInfoC1Ev", 0x4ED54C)};
+    s.objs = {{0xBDC738, "rev__ZN6CWorld7PlayersE", 0, 944},
+              {0xBDCB08, "rev__ZN6CWorld15SnookerTableMaxE", 0, 12},
+              {0xBDCB14, "rev__ZN6CWorld15SnookerTableMinE", 0, 12},
+              {0xBDCB20, "rev__ZN6CWorld11ms_aSectorsE", 0, 230400},
+              {0xC14F20, "rev__ZN6CWorld17ms_aRepeatSectorsE", 0, 6144},
+              {0xC16720, "rev__ZN6CWorld15ms_aLodPtrListsE", 0, 7200},
+              {0xC18340, "rev__ZN6CWorld23ms_listMovingEntityPtrsE", 0, 8},
+              {0xC18348, "rev__ZN6CWorld29ms_listObjectsWithControlCodeE", 0, 8}};
+    s.exps = {
+        w26::RevReg(0x235AA8, 0, "rev__ZN13gtasa_lib_l0429GlobalArrayDtor_World_playersEv", nullptr),
+        w26::RevReg(0x235AD4, 0, "rev__ZN13gtasa_lib_l0429GlobalArrayDtor_World_sectorsEv", nullptr),
+        w26::RevReg(0x235B24, 0, "rev__ZN13gtasa_lib_l0435GlobalArrayDtor_World_repeatSectorsEv", nullptr),
+        w26::RevReg(0x235B74, 0, "rev__ZN13gtasa_lib_l0433GlobalArrayDtor_World_lodPtrListsEv", nullptr),
+        w26::RevReg(0x512054, 0xC18340, "rev__ZN18CPtrListDoubleLinkD2Ev",
+                    "rev__ZN6CWorld23ms_listMovingEntityPtrsE"),
+        w26::RevReg(0x512054, 0xC18348, "rev__ZN18CPtrListDoubleLinkD2Ev",
+                    "rev__ZN6CWorld29ms_listObjectsWithControlCodeE")};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_hud_sprite, "_GLOBAL__sub_I_hud.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_hud.cpp";
+    s.exts = {w26::Ext("_ZN9CSprite2dC1Ev", 0x6ECC84)};
+    s.objs = {{0xC1FA18, "rev__ZN4CHud7SpritesE", 0, 48}};
+    s.exps = {w26::RevReg(0x235D58, 0,
+                          "rev__ZN13gtasa_lib_l0419GlobalArrayDtor_hudEv",
+                          nullptr)};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_loadingscreen_sprite,
+        "_GLOBAL__sub_I_loadingscreen.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_loadingscreen.cpp";
+    s.exts = {w26::Ext("_ZN9CSprite2dC1Ev", 0x6ECC84)};
+    s.objs = {{0xC20EE0, "rev__ZN14CLoadingScreen11m_aSplashesE", 0, 16}};
+    s.exps = {w26::RevReg(0x235EC4, 0,
+                          "rev__ZN13gtasa_lib_l0429GlobalArrayDtor_loadingscreenEv",
+                          nullptr)};
+    w26::RunCase(c, s);
+}
+// Colours + CSprite2d circleTex/blips x64.
+DT_TEST(globalctor, w26_radar_sprite, "_GLOBAL__sub_I_Radar.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_Radar.cpp";
+    s.exts = {w26::Ext("_ZN9CSprite2dC1Ev", 0x6ECC84)};
+    s.objs = {
+        {0xC21080, "rev__ZN13gtasa_lib_l0422COLMISSIONMARKER_RadarE", 0, 4},
+        {0xC21084, "rev__ZN13gtasa_lib_l0421COLMISSIONARROW_RadarE", 0, 4},
+        {0xC21088, "rev__ZN13gtasa_lib_l0420COLMISSIONTUBE_RadarE", 0, 4},
+        {0xC2108C, "rev__ZN13gtasa_lib_l0421COLMISSIONTORUS_RadarE", 0, 4},
+        {0xC21510, "rev_circleTex", 0, 8},
+        {0xC24614, "rev__ZN6CRadar11m_radarRectE", 0, 16},
+        {0xC24630, "rev__ZN6CRadar16RadarBlipSpritesE", 0, 512}};
+    s.exps = {w26::RevReg(0x6ECC8C, 0xC21510, "rev__ZN9CSprite2dD1Ev",
+                          "rev_circleTex"),
+              w26::RevReg(0x235F34, 0,
+                          "rev__ZN13gtasa_lib_l0429GlobalArrayDtor_Radar_trivialEv",
+                          nullptr),
+              w26::RevReg(0x235F38, 0,
+                          "rev__ZN13gtasa_lib_l0427GlobalArrayDtor_Radar_blipsEv",
+                          nullptr)};
+    w26::RunCase(c, s);
+}
+// FurnitureManager_c ctor trampolin (internal List/ListItem ikut
+// terekam slot yang sama) + loop ListItem/List chunk.
+DT_TEST(globalctor, w26_furnituremanager_ext,
+        "_GLOBAL__sub_I_FurnitureManager.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_FurnitureManager.cpp";
+    s.exts = {w26::Ext("_ZN18FurnitureManager_cC2Ev", 0x52ACC4),
+              w26::Ext("_ZN10ListItem_cC2Ev", 0x43D7B8),
+              w26::Ext("_ZN6List_cC1Ev", 0x43D7C4)};
+    s.objs = {{0xC24888, "rev_g_furnitureMan", 0, 16624},
+              {0xC28980, "rev_g_subGroupStore", 0, 7168},
+              {0xC2A588, "rev_g_furnitureStore", 0, 8192}};
+    s.exps = {w26::RevReg(0x52AD50, 0xC24888,
+                          "rev__ZN18FurnitureManager_cD2Ev",
+                          "rev_g_furnitureMan"),
+              w26::RevReg(0x236448, 0,
+                          "rev__ZN13gtasa_lib_l0434GlobalArrayDtor_Furniture_subGroupEv",
+                          nullptr),
+              w26::RevReg(0x236490, 0,
+                          "rev__ZN13gtasa_lib_l0431GlobalArrayDtor_Furniture_storeEv",
+                          nullptr)};
+    w26::RunCase(c, s);
+}
+// InteriorManager_c ctor trampolin (internal Interior_c/List/
+// ListItem asli, hanya tulis di dalam g_interiorMan).
+DT_TEST(globalctor, w26_interiormanager_ext,
+        "_GLOBAL__sub_I_InteriorManager.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_InteriorManager.cpp";
+    s.exts = {w26::Ext("_ZN17InteriorManager_cC2Ev", 0x534CF0)};
+    s.objs = {{0xC2C588, "rev_g_interiorMan", 0, 21312}};
+    s.exps = {w26::RevReg(0x534DF4, 0xC2C588,
+                          "rev__ZN17InteriorManager_cD2Ev",
+                          "rev_g_interiorMan")};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_procobjects_list,
+        "_GLOBAL__sub_I_ProcObjects.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_ProcObjects.cpp";
+    s.exts = {w26::Ext("_ZN6List_cC1Ev", 0x43D7C4),
+              w26::Ext("_ZN10ListItem_cC2Ev", 0x43D7B8)};
+    s.objs = {{0xC36618, "rev_g_procObjMan", 0, 31776}};
+    s.exps = {w26::RevReg(0x5403C8, 0xC36618,
+                          "rev__ZN15ProcObjectMan_cD2Ev", "rev_g_procObjMan")};
+    w26::RunCase(c, s);
+}
+// COctTreeBase ctor trampolin (vptr asli kedua sisi) + CDirectory.
+DT_TEST(globalctor, w26_clothesbuilder_ext,
+        "_GLOBAL__sub_I_ClothesBuilder.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_ClothesBuilder.cpp";
+    s.exts = {w26::Ext("_ZN12COctTreeBaseC1Ev", 0x5472EC),
+              w26::Ext("_ZN10CDirectoryC1Ev", 0x4CA0B8)};
+    s.objs = {{0xC3EC18, "rev__ZN13gtasa_lib_l048gOctTreeE", 0, 56},
+              {0xC3EC50, "rev__ZN13gtasa_lib_l0415gPlayerImageDirE", 0, 24}};
+    s.exps = {w26::RevReg(0x54660C, 0xC3EC18, "rev__ZN8COctTreeD2Ev",
+                          "rev__ZN13gtasa_lib_l048gOctTreeE"),
+              w26::RevReg(0x4CA108, 0xC3EC50, "rev__ZN10CDirectoryD1Ev",
+                          "rev__ZN13gtasa_lib_l0415gPlayerImageDirE")};
+    w26::RunCase(c, s);
+}
+// L05: registrasi via L05RegisterAtexit (perekam existing),
+// eksternal via GOT kedua sisi seperti L04.
+DT_TEST(globalctor, w26_cutscenemgr_ext,
+        "_GLOBAL__sub_I_CutsceneMgr_overlay.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_CutsceneMgr_overlay.cpp";
+    s.exts = {w26::Ext("_ZN20CAnimBlendAssocGroupC1Ev", 0x460C28)};
+    s.objs = {{0xC43688, "rev__ZN12CCutsceneMgr23ms_cutsceneAssociationsE", 0, 32}};
+    s.exps = {w26::L05Reg(0x460C3C, 0xC43688,
+                          "_ZN20CAnimBlendAssocGroupD1Ev",
+                          "rev__ZN12CCutsceneMgr23ms_cutsceneAssociationsE")};
+    w26::RunCase(c, s);
+}
+// Vtable allocator chunk (PtrCheck) + CPedGroupIntelligence ctor
+// x8 trampolin (store ptr standStillAllocator asli kedua sisi)
+// + pointer-ke-grup-sendiri +0x10/+0x60 (SelfPtrPat).
+DT_TEST(globalctor, w26_pedgroup_vtable_ext,
+        "_GLOBAL__sub_I_PedGroup.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_PedGroup.cpp";
+    s.exts = {w26::Ext("_ZN21CPedGroupIntelligenceC2Ev", 0x5AC824)};
+    s.objs = {
+        {0xC8C120, "rev__ZN30CPedGroupDefaultTaskAllocators26ms_followAnyMeansAllocatorE", 0, 8},
+        {0xC8C128, "rev__ZN30CPedGroupDefaultTaskAllocators25ms_followLimitedAllocatorE", 0, 8},
+        {0xC8C130, "rev__ZN30CPedGroupDefaultTaskAllocators22ms_standStillAllocatorE", 0, 8},
+        {0xC8C138, "rev__ZN30CPedGroupDefaultTaskAllocators16ms_chatAllocatorE", 0, 8},
+        {0xC8C140, "rev__ZN30CPedGroupDefaultTaskAllocators18ms_randomAllocatorE", 0, 8},
+        {0xC8C148, "rev__ZN30CPedGroupDefaultTaskAllocators26ms_sitInLeaderCarAllocatorE", 0, 8},
+        {0xC89C20, "rev__ZN10CPedGroups9ms_groupsE", 0, 9472}};
+    s.ptrs = {
+        w26::VPtr(0, 0, 0x832730, "rev__ZTV43CPedGroupDefaultTaskAllocatorFollowAnyMeans"),
+        w26::VPtr(1, 0, 0x832750, "rev__ZTV42CPedGroupDefaultTaskAllocatorFollowLimited"),
+        w26::VPtr(2, 0, 0x832770, "rev__ZTV39CPedGroupDefaultTaskAllocatorStandStill"),
+        w26::VPtr(3, 0, 0x832790, "rev__ZTV33CPedGroupDefaultTaskAllocatorChat"),
+        w26::VPtr(4, 0, 0x8327B0, "rev__ZTV35CPedGroupDefaultTaskAllocatorRandom"),
+        w26::VPtr(5, 0, 0x8327D0, "rev__ZTV43CPedGroupDefaultTaskAllocatorSitInLeaderCar"),
+        w26::SelfPtrPat(6, 0x10, 0x4A0, 8),
+        w26::SelfPtrPat(6, 0x60, 0x4A0, 8)};
+    s.exps = {w26::L05Reg(0x236ED8, 0, "__cxx_global_array_dtor@0x236ed8",
+                          nullptr)};
+    w26::RunCase(c, s);
+}
+// CInterestingEvents ctor trampolin: RMW byte +0x14c (zeroSeed),
+// baca m_FrameCounter asli kedua sisi (ditahan konstan).
+DT_TEST(globalctor, w26_pedintelligence_ext,
+        "_GLOBAL__sub_I_PedIntelligence.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_PedIntelligence.cpp";
+    s.zeroSeed = true;
+    s.exts = {w26::Ext("_ZN18CInterestingEventsC2Ev", 0x5BE93C)};
+    s.objs = {{0xC8C180, "rev_g_InterestingEvents", 0, 376}};
+    s.exps = {w26::L05Reg(0x5BEA5C, 0xC8C180,
+                          "_ZN18CInterestingEventsD2Ev",
+                          "rev_g_InterestingEvents")};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_bonenode_list, "_GLOBAL__sub_I_BoneNode.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_BoneNode.cpp";
+    s.exts = {w26::Ext("_ZN10ListItem_cC2Ev", 0x43D7B8),
+              w26::Ext("_ZN6List_cC1Ev", 0x43D7C4)};
+    s.objs = {{0xC92328, "rev_g_boneNodeMan", 0, 24600}};
+    s.exps = {w26::L05Reg(0x5D237C, 0xC92328, "_ZN17BoneNodeManager_cD2Ev",
+                          "rev_g_boneNodeMan")};
+    w26::RunCase(c, s);
+}
+// IKChainManager_c ctor trampolin (internal ListItem/List asli).
+DT_TEST(globalctor, w26_ikchain_ext, "_GLOBAL__sub_I_IKChain.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_IKChain.cpp";
+    s.exts = {w26::Ext("_ZN16IKChainManager_cC2Ev", 0x5D2FAC)};
+    s.objs = {{0xC98340, "rev_g_ikChainMan", 0, 3888}};
+    s.exps = {w26::L05Reg(0x5D30D0, 0xC98340, "_ZN16IKChainManager_cD2Ev",
+                          "rev_g_ikChainMan")};
+    w26::RunCase(c, s);
+}
+// CColModel + CCollisionData (RMW byte) -> zeroSeed.
+DT_TEST(globalctor, w26_taskattack_ext, "_GLOBAL__sub_I_TaskAttack.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_TaskAttack.cpp";
+    s.zeroSeed = true;
+    s.exts = {w26::Ext("_ZN9CColModelC1Ev", 0x3A45A4),
+              w26::Ext("_ZN14CCollisionDataC1Ev", 0x3A3DDC)};
+    s.objs = {{0xC9C358, "rev__ZN13gtasa_lib_l0517L05Col_TaskAttackE", 0, 16},
+              {0xC9CAA8, "rev__ZN16CTaskSimpleFight17m_sStrikeColModelE", 0, 56},
+              {0xC9CAE0, "rev__ZN16CTaskSimpleFight16m_sStrikeColDataE", 0, 88}};
+    s.exps = {w26::L05Reg(0x3A45D4, 0xC9CAA8, "_ZN9CColModelD1Ev",
+                          "rev__ZN16CTaskSimpleFight17m_sStrikeColModelE")};
+    w26::RunCase(c, s);
+}
+// CTaskComplex ctor x64 trampolin (vptr base asli) lalu chunk
+// menimpa vptr CTaskComplexSequence (PtrCheck pola).
+DT_TEST(globalctor, w26_taskbasic_vtable_ext,
+        "_GLOBAL__sub_I_TaskBasic.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_TaskBasic.cpp";
+    s.exts = {w26::Ext("_ZN12CTaskComplexC2Ev", 0x5D7500)};
+    s.objs = {{0xC9CB90, "rev__ZN14CTaskSequences15ms_taskSequenceE", 0, 7168},
+              {0xC9E790, "rev__ZN23CScriptedBrainTaskStore10ms_entriesE", 0, 1152}};
+    s.ptrs = {w26::VPtrPat(0, 0, 0x70, 64, 0x835108,
+                           "rev__ZTV20CTaskComplexSequence")};
+    s.exps = {w26::L05Reg(0x23755C, 0, "__cxx_global_array_dtor@0x23755c",
+                          nullptr),
+              w26::L05Reg(0x2375C0, 0, "__cxx_global_array_dtor.16@0x2375c0",
+                          nullptr)};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_taskjumpfall_ext,
+        "_GLOBAL__sub_I_TaskJumpFall.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_TaskJumpFall.cpp";
+    s.zeroSeed = true;
+    s.exts = {w26::Ext("_ZN9CColModelC1Ev", 0x3A45A4)};
+    s.objs = {{0xC9F410, "rev__ZN16CTaskSimpleClimb16ms_ClimbColModelE", 0, 56},
+              {0xC9F448, "rev__ZN16CTaskSimpleClimb18ms_StandupColModelE", 0, 56},
+              {0xC9F480, "rev__ZN16CTaskSimpleClimb16ms_VaultColModelE", 0, 56},
+              {0xC9F4B8, "rev__ZN16CTaskSimpleClimb19ms_FindEdgeColModelE", 0, 56}};
+    s.exps = {w26::L05Reg(0x3A45D4, 0xC9F410, "_ZN9CColModelD1Ev",
+                          "rev__ZN16CTaskSimpleClimb16ms_ClimbColModelE"),
+              w26::L05Reg(0x3A45D4, 0xC9F448, "_ZN9CColModelD1Ev",
+                          "rev__ZN16CTaskSimpleClimb18ms_StandupColModelE"),
+              w26::L05Reg(0x3A45D4, 0xC9F480, "_ZN9CColModelD1Ev",
+                          "rev__ZN16CTaskSimpleClimb16ms_VaultColModelE"),
+              w26::L05Reg(0x3A45D4, 0xC9F4B8, "_ZN9CColModelD1Ev",
+                          "rev__ZN16CTaskSimpleClimb19ms_FindEdgeColModelE")};
+    w26::RunCase(c, s);
+}
+// fTimeMult = 1.2f / WAKE_LIFETIME (.data); input di-seed ke rev.
+DT_TEST(globalctor, w26_boat_mutable, "_GLOBAL__sub_I_boat.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_boat.cpp";
+    s.objs = {{0xCA279C, "rev_fTimeMult", 0, 4}};
+    s.seeds = {w26::Seed(0x88CF78, "rev__ZN5CBoat13WAKE_LIFETIMEE", 0, 4)};
+    w26::RunCase(c, s);
+}
+// cTransmission ctor (bare ret) x210 terekam, lalu memset seluruh
+// manager: panggilan tidak vakum karena urutan/jumlah terekam.
+DT_TEST(globalctor, w26_handlingmgr_ext,
+        "_GLOBAL__sub_I_handlingMgr.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_handlingMgr.cpp";
+    s.exts = {w26::Ext("_ZN13cTransmissionC1Ev", 0x6A4BAC)};
+    s.objs = {{0xCA6844, "rev_mod_HandlingManager", 0, 50724}};
+    w26::RunCase(c, s);
+}
+// Colours + CColModel x5 + CCollisionData + vec statis.
+DT_TEST(globalctor, w26_vehicle_ext, "_GLOBAL__sub_I_Vehicle.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_Vehicle.cpp";
+    s.zeroSeed = true;
+    s.exts = {w26::Ext("_ZN9CColModelC1Ev", 0x3A45A4),
+              w26::Ext("_ZN14CCollisionDataC1Ev", 0x3A3DDC)};
+    s.objs = {
+        {0xCB3080, "rev__ZN13gtasa_lib_l0514L05Col_VehicleE", 0, 16},
+        {0xCB3098, "rev__ZN8CVehicle18m_aSpecialColModelE", 0, 224},
+        {0xCB3250, "rev__ZN13gtasa_lib_l0515L05TestBladeColE", 0, 56},
+        {0xCB3288, "rev__ZN13gtasa_lib_l0519L05TestBladeColDataE", 0, 88},
+        {0xCB3310, "rev__ZN13gtasa_lib_l0517L05S_HunterGunPosE", 0, 12},
+        {0xCB331C, "rev__ZN13gtasa_lib_l0519L05S_MaverickGunPosE", 0, 12},
+        {0xCB3328, "rev__ZN13gtasa_lib_l0525L05S_PoliceMaverickGunPosE", 0, 12},
+        {0xCB3334, "rev__ZN13gtasa_lib_l0521L05S_SeaSparrowGunPosE", 0, 12},
+        {0xCB3340, "rev__ZN13gtasa_lib_l0519L05S_CargoBobGunPosE", 0, 12},
+        {0xCB334C, "rev__ZN13gtasa_lib_l0519L05S_MustangGunPos1E", 0, 12},
+        {0xCB3358, "rev__ZN13gtasa_lib_l0521L05S_MustangGunOffsetE", 0, 12},
+        {0xCB3364, "rev__ZN13gtasa_lib_l0518L05S_HarrierGunPosE", 0, 12},
+        {0xCB3370, "rev__ZN13gtasa_lib_l0518L05S_TornadoGunPosE", 0, 12},
+        {0xCB337C, "rev__ZN13gtasa_lib_l0518L05S_RCBaronGunPosE", 0, 12},
+        {0xCB3388, "rev__ZN13gtasa_lib_l0522L05S_HunterOrdnancePosE", 0, 12},
+        {0xCB3394, "rev__ZN13gtasa_lib_l0526L05S_SeaSparrowOrdnancePosE", 0, 12},
+        {0xCB33A0, "rev__ZN13gtasa_lib_l0523L05S_MustangOrdnancePosE", 0, 12},
+        {0xCB33AC, "rev__ZN13gtasa_lib_l0524L05S_HarrierOrdnancePos1E", 0, 12},
+        {0xCB33B8, "rev__ZN13gtasa_lib_l0524L05S_HarrierOrdnancePos2E", 0, 12},
+        {0xCB33C4, "rev__ZN13gtasa_lib_l0523L05S_TornadoOrdnancePosE", 0, 12},
+        {0xCB33D0, "rev__ZN13gtasa_lib_l0523L05S_RCBaronOrdnancePosE", 0, 12}};
+    s.exps = {w26::L05Reg(0x237F7C, 0, "__cxx_global_array_dtor@0x237f7c",
+                          nullptr),
+              w26::L05Reg(0x3A45D4, 0xCB3250, "_ZN9CColModelD1Ev",
+                          "rev__ZN13gtasa_lib_l0515L05TestBladeColE")};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_watercreatures_list,
+        "_GLOBAL__sub_I_WaterCreatures.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_WaterCreatures.cpp";
+    s.exts = {w26::Ext("_ZN10ListItem_cC2Ev", 0x43D7B8),
+              w26::Ext("_ZN6List_cC1Ev", 0x43D7C4)};
+    s.objs = {{0xCB4540, "rev_g_waterCreatureMan", 0, 9272}};
+    s.exps = {w26::L05Reg(0x6B7F44, 0xCB4540,
+                          "_ZN22WaterCreatureManager_cD2Ev",
+                          "rev_g_waterCreatureMan")};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_font_sprite, "_GLOBAL__sub_I_font.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_font.cpp";
+    s.exts = {w26::Ext("_ZN9CSprite2dC1Ev", 0x6ECC84)};
+    s.objs = {{0xCCC398, "rev__ZN5CFont6SpriteE", 0, 24},
+              {0xCCC3B0, "rev__ZN5CFont9PS2SpriteE", 0, 120}};
+    s.exps = {w26::L05Reg(0x239094, 0, "__cxx_global_array_dtor@0x239094",
+                          nullptr),
+              w26::L05Reg(0x2390C8, 0, "__cxx_global_array_dtor.4@0x2390c8",
+                          nullptr)};
+    w26::RunCase(c, s);
+}
+// Baca FXTime/DarknessDefault (.data) + RsGlobal+8/+0xC; semua
+// input di-seed ke rev, output dibandingkan byte per byte.
+DT_TEST(globalctor, w26_posteffects_mutable,
+        "_GLOBAL__sub_I_PostEffects.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_PostEffects.cpp";
+    s.objs = {
+        {0xCEA528, "rev__ZN13gtasa_lib_l0518L05Col_PostEffectsE", 0, 16},
+        {0xCEA6A5, "rev__ZN12CPostEffects20m_NightVisionMainColE", 0, 4},
+        {0xCEA6AC, "rev__ZN12CPostEffects29m_fNightVisionSwitchOnFXCountE", 0, 4},
+        {0xCEA6B0, "rev__ZN12CPostEffects32m_fInfraredVisionSwitchOnFXCountE", 0, 4},
+        {0xCEA6B5, "rev__ZN12CPostEffects19m_InfraredVisionColE", 0, 4},
+        {0xCEA6B9, "rev__ZN12CPostEffects23m_InfraredVisionMainColE", 0, 4},
+        {0xCEA6C8, "rev__ZN12CPostEffects21m_HeatHazeFXScanSizeXE", 0, 4},
+        {0xCEA6CC, "rev__ZN12CPostEffects21m_HeatHazeFXScanSizeYE", 0, 4},
+        {0xCEA6D0, "rev__ZN12CPostEffects23m_HeatHazeFXRenderSizeXE", 0, 4},
+        {0xCEA6D4, "rev__ZN12CPostEffects23m_HeatHazeFXRenderSizeYE", 0, 4},
+        {0xCEA6DC, "rev__ZN12CPostEffects21m_DarknessFilterAlphaE", 0, 4},
+        {0xCEA6E1, "rev__ZN12CPostEffects9m_CCTVcolE", 0, 4},
+        {0xCEA6F0, "rev__ZN12CPostEffects18m_RadiosityPixelsXE", 0, 4},
+        {0xCEA6F4, "rev__ZN12CPostEffects18m_RadiosityPixelsYE", 0, 4},
+        {0xCEA6FF, "rev__ZN12CPostEffects10m_waterColE", 0, 4}};
+    s.seeds = {
+        w26::Seed(0x88EB98, "rev__ZN12CPostEffects28m_fNightVisionSwitchOnFXTimeE", 0, 4),
+        w26::Seed(0x88EBD4, "rev__ZN12CPostEffects28m_DarknessFilterAlphaDefaultE", 0, 4),
+        w26::Seed(0xC9B328, "rev_RsGlobal", 8, 8)};
+    w26::RunCase(c, s);
+}
+// Baca MobileSettings::settings+0xD8; input di-seed ke rev.
+DT_TEST(globalctor, w26_shadows_mutable, "_GLOBAL__sub_I_Shadows.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_Shadows.cpp";
+    s.objs = {{0xCEB1B0, "rev__ZN13gtasa_lib_l0514L05Col_ShadowsE", 0, 16},
+              {0xCF76E0, "rev__ZL24MAX_DISTANCE_PED_SHADOWS", 0, 4},
+              {0xCF76E4, "rev__ZL28MAX_DISTANCE_PED_SHADOWS_SQR", 0, 4}};
+    s.seeds = {w26::Seed(0x8BEC10, "rev__ZN14MobileSettings8settingsE",
+                         0xD8, 4)};
+    w26::RunCase(c, s);
+}
+// L06.
+DT_TEST(globalctor, w26_weather_vtable, "_GLOBAL__sub_I_weather.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_weather.cpp";
+    s.objs = {
+        {0xD21648, "rev__ZN13gtasa_lib_l0624COLMISSIONMARKER_weatherE", 0, 4},
+        {0xD2164C, "rev__ZN13gtasa_lib_l0623COLMISSIONARROW_weatherE", 0, 4},
+        {0xD21650, "rev__ZN13gtasa_lib_l0622COLMISSIONTUBE_weatherE", 0, 4},
+        {0xD21654, "rev__ZN13gtasa_lib_l0623COLMISSIONTORUS_weatherE", 0, 4},
+        {0xD21658, "rev__ZN8CWeather20m_WeatherAudioEntityE", 0, 152}};
+    s.ptrs = {w26::VPtr(4, 0, 0x82F8F0, "rev__ZTV21CAEWeatherAudioEntity")};
+    s.exps = {w26::RevReg(0x6F2FA4, 0xD21658, "rev__ZN14CAEAudioEntityD2Ev",
+                          "rev__ZN8CWeather20m_WeatherAudioEntityE")};
+    w26::RunCase(c, s);
+}
+// CMemoryHeap ctor: str xzr [x0] saja, x3.
+DT_TEST(globalctor, w26_memorymgr_ext, "_GLOBAL__sub_I_MemoryMgr.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_MemoryMgr.cpp";
+    s.exts = {w26::Ext("_ZN11CMemoryHeapC1Ev", 0x6F6B2C)};
+    s.objs = {{0xD28370, "rev__ZN12_GLOBAL__N_19gMainHeapE", 0, 120},
+              {0xD283E8, "rev__ZN12_GLOBAL__N_110gSmallHeapE", 0, 120},
+              {0xD28460, "rev__ZN12_GLOBAL__N_115gScratchPadHeapE", 0, 120},
+              {0xD284E8, "rev__ZN10CMemoryMgr9m_idStackE", 0, 68}};
+    w26::RunCase(c, s);
+}
+DT_TEST(globalctor, w26_weapon_ext, "_GLOBAL__sub_I_Weapon.cpp") {
+    w26::Spec s;
+    s.ctor = "_GLOBAL__sub_I_Weapon.cpp";
+    s.zeroSeed = true;
+    s.exts = {w26::Ext("_ZN9CColModelC1Ev", 0x3A45A4)};
+    s.objs = {
+        {0xD2B018, "rev__ZN13gtasa_lib_l0623COLMISSIONMARKER_WeaponE", 0, 4},
+        {0xD2B01C, "rev__ZN13gtasa_lib_l0622COLMISSIONARROW_WeaponE", 0, 4},
+        {0xD2B020, "rev__ZN13gtasa_lib_l0621COLMISSIONTUBE_WeaponE", 0, 4},
+        {0xD2B024, "rev__ZN13gtasa_lib_l0622COLMISSIONTORUS_WeaponE", 0, 4},
+        {0xD2B030, "rev__ZN7CWeapon16ms_PelletTestColE", 0, 56}};
+    s.exps = {w26::RevReg(0x3A45D4, 0xD2B030, "rev__ZN9CColModelD1Ev",
+                          "rev__ZN7CWeapon16ms_PelletTestColE")};
     w26::RunCase(c, s);
 }

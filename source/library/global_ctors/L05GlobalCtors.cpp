@@ -684,3 +684,22 @@ void L05Init_skidmarks() {
 }
 
 }  // namespace gtasa_lib_l05
+
+// Storage global game yang definisinya tidak ada di TU game
+// mana pun (TERAMATI: simbol undefined di libgtarev.a, sehingga
+// referensi chunk mengikat objek libGTASA.so asli saat link
+// libdtrev). Didefinisikan di sini dengan ukuran symtab persis;
+// inisial .bss nol seperti aslinya. Dua allocator follow juga
+// belum terdefinisi di PedGroupDefaultTaskAllocators.cpp
+// (konflik header di sana); vptr-nya dipasang ctor PedGroup.
+extern "C" {
+unsigned char g_boneNodeMan[24600];
+unsigned char g_ikChainMan[3888];
+float fTimeMult;
+unsigned char mod_HandlingManager[50724];
+unsigned char g_waterCreatureMan[9272];
+unsigned char
+    _ZN30CPedGroupDefaultTaskAllocators26ms_followAnyMeansAllocatorE[8];
+unsigned char
+    _ZN30CPedGroupDefaultTaskAllocators25ms_followLimitedAllocatorE[8];
+}

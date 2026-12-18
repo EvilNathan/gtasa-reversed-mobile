@@ -225,8 +225,12 @@ extern unsigned char _ZN12CPostEffects18m_RadiosityPixelsYE[4];
 extern unsigned char RsGlobal[64];  // int di +8/+0xc dibaca (TERAMATI)
 extern unsigned char g_realTimeShadowMan[368];
 extern unsigned char _ZN14MobileSettings8settingsE[256];  // int di +0xd8
-extern float MAX_DISTANCE_PED_SHADOWS;
-extern float MAX_DISTANCE_PED_SHADOWS_SQR;
+// Definisi rev-nya static di Shadows.cpp (_ZL24.../_ZL28...);
+// asm label mengikat referensi chunk ke storage itu, bukan ke
+// simbol tak-terdefinisi yang mengikat objek libGTASA.so asli.
+extern float MAX_DISTANCE_PED_SHADOWS asm("_ZL24MAX_DISTANCE_PED_SHADOWS");
+extern float MAX_DISTANCE_PED_SHADOWS_SQR
+    asm("_ZL28MAX_DISTANCE_PED_SHADOWS_SQR");
 extern unsigned char SKID_COLOR_DEFAULT[4];
 extern unsigned char SKID_COLOR_SAND[4];
 extern unsigned char SKID_COLOR_MUD[4];

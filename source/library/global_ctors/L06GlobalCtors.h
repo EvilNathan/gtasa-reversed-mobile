@@ -113,10 +113,16 @@ void CAEAudioEntity_dtor(void* self) asm("_ZN14CAEAudioEntityD2Ev");
 struct CMemoryHeapStorage {
     char bytes[0x78];
 };
-extern CMemoryHeapStorage gMainHeap asm("_ZL9gMainHeap");       // 0xD28370
-extern CMemoryHeapStorage gSmallHeap asm("_ZL10gSmallHeap");    // 0xD283E8
+// Definisi rev-nya di anonymous namespace MemoryMgr.cpp
+// (_ZN12_GLOBAL__N_1...); asm label mengikat referensi chunk
+// ke storage itu. Label _ZL* lama tidak terdefinisi di
+// libgtarev.a sehingga chunk mengikat objek libGTASA.so asli.
+extern CMemoryHeapStorage gMainHeap
+    asm("_ZN12_GLOBAL__N_19gMainHeapE");                        // 0xD28370
+extern CMemoryHeapStorage gSmallHeap
+    asm("_ZN12_GLOBAL__N_110gSmallHeapE");                      // 0xD283E8
 extern CMemoryHeapStorage gScratchPadHeap
-    asm("_ZL15gScratchPadHeap");                                // 0xD28460
+    asm("_ZN12_GLOBAL__N_115gScratchPadHeapE");                 // 0xD28460
 void CMemoryHeap_ctor(CMemoryHeapStorage* self)
     asm("_ZN11CMemoryHeapC1Ev");
 // CMemoryMgr::m_idStack @ 0xD284E8, size 0x44 (CStack<int,16>);

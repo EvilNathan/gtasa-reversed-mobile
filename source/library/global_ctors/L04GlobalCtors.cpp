@@ -52,6 +52,19 @@ Storage<120> gOldClothesState;
 Storage<56> gOctTree;
 Storage<24> gPlayerImageDir;
 Storage<32> gOctTreePool;
+// Storage global game yang definisinya tidak ada di TU game
+// mana pun (TERAMATI: simbol undefined di libgtarev.a, sehingga
+// referensi chunk mengikat objek libGTASA.so asli saat link
+// libdtrev). Didefinisikan di sini dengan ukuran symtab persis;
+// inisial .bss nol seperti aslinya.
+Storage<12112> AudioEngine;
+Storage<8> circleTex;
+Storage<3368> gFireManager;
+Storage<16624> g_furnitureMan;
+Storage<7168> g_subGroupStore;
+Storage<8192> g_furnitureStore;
+Storage<21312> g_interiorMan;
+Storage<31776> g_procObjMan;
 
 namespace {
 

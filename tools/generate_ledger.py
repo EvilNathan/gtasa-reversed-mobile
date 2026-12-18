@@ -237,7 +237,10 @@ def main():
             status, ref = "wrapper-known", wrapper_offsets[addr]
         if name in hooked_names:
             status, ref = "hooked-in-samptest", hooked_names[name]
-        if name in overrides:
+        qkey = f"{name}@0x{addr:X}"
+        if qkey in overrides:
+            status, notes = overrides[qkey]
+        elif name in overrides:
             status, notes = overrides[name]
         rows.append({
             "address_arm64": f"0x{addr:X}",
