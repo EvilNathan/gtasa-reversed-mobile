@@ -135,6 +135,24 @@ extern unsigned char L05TestBladeColData[88];
 // _ZL14g_PedIkDiffDot (float, bit 0x3f6c835e).
 extern float L05GPedIkDiffDot;
 
+// __cxx_global_array_dtor bodies registered by the ctors above
+// (batch4: implemented from disasm ab39a4ce; leaf PLT-sink
+// sequences over the real mangled globals, reverse order).
+// 0x236ED8 PedGroup: ms_groups[7..0] stride 0x4A0, per group
+// CPedGroupIntelligence::Flush(+0x60) then
+// CPedGroupMembership::Flush(+0x10).
+void GlobalArrayDtor_PedGroup();
+// 0x23755C TaskBasic: ms_taskSequence[63..0] stride 0x70, per
+// element store CTaskComplexSequence vtable+0x10 at +0,
+// Flush(elem), CTaskComplex D2(elem).
+void GlobalArrayDtor_TaskBasic();
+// 0x237F7C Vehicle: CColModel D1 on m_aSpecialColModel[3..0],
+// stride 0x38.
+void GlobalArrayDtor_Vehicle();
+// 0x238EB4 fluff: CMatrix D1 on CEscalators::aArray[31..0]
+// +0x30, stride 0x208.
+void GlobalArrayDtor_Fluff();
+
 }  // namespace gtasa_lib_l05
 
 // ---- Storage global game (extern, nama mangled persis) ----
@@ -273,6 +291,12 @@ void _ZN22CRealTimeShadowManagerD2Ev(void*);
 void _ZN5CTextD2Ev(void*);
 void _ZN6SArrayIPK5CTaskED2Ev(void*);
 void _ZN6SArrayI7CVectorED2Ev(void*);
+
+void _ZN21CPedGroupIntelligence5FlushEv(void*);
+void _ZN19CPedGroupMembership5FlushEv(void*);
+void _ZN20CTaskComplexSequence5FlushEv(void*);
+void _ZN12CTaskComplexD2Ev(void*);
+void _ZN7CMatrixD1Ev(void*);
 
 // Vtable (alamat+0x10 disimpan sebagai vptr, TERAMATI).
 extern unsigned char _ZTV43CPedGroupDefaultTaskAllocatorFollowAnyMeans[];

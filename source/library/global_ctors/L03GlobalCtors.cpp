@@ -7,6 +7,21 @@
 // other bytes keep whatever static (.data/.bss) initialisation
 // gave them, exactly as in the original.
 
+// Externals for the array-dtor bodies below: real mangled
+// globals/sinks/vtables (definitions in source/game).
+extern "C" {
+extern unsigned char _ZN14CTempColModels17ms_colModelCutObjE[];
+extern unsigned char _ZN8CGarages8aGaragesE[];
+extern unsigned char _ZN6CGlass11aGlassPanesE[];
+extern unsigned char _ZN13CWaterCannons8aCannonsE[];
+extern unsigned char _ZTV14CAEAudioEntity[];
+extern unsigned char _ZTV25CAEWaterCannonAudioEntity[];
+void _ZN9CColModelD1Ev(void*);
+void _ZN8CAESoundD1Ev(void*);
+void _ZN7CMatrixD1Ev(void*);
+void _ZN25CAEWaterCannonAudioEntity9TerminateEv(void*);
+} // extern "C"
+
 namespace gtasa_lib_l03 {
 
 Hooks g_hooks;
@@ -370,6 +385,53 @@ void Init_Explosion() {
             g_hooks.vtableCAEExplosionAudioEntity);
     PutU8(g_globals.explosionAudioEntity, 0x90, 0);
     Atexit(DtorId::CAEAudioEntity, g_globals.explosionAudioEntity);
+}
+
+
+// __cxx_global_array_dtor 0x232E84 (TempColModels.cpp):
+// CColModel::~CColModel on ms_colModelCutObj[19..0], stride
+// 0x38, unrolled reverse (TERAMATI disasm ab39a4ce).
+void GlobalArrayDtor_TempColModels() {
+    for (int i = 19; i >= 0; --i)
+        _ZN9CColModelD1Ev(_ZN14CTempColModels17ms_colModelCutObjE +
+                          i * 0x38);
+}
+
+// __cxx_global_array_dtor 0x2333EC (garages.cpp): loop
+// aGarages[49..0], stride 0xF4; per element store
+// CAEAudioEntity vtable+0x10 at element+0, then
+// CAESound::~CAESound(element+0x10) (TERAMATI).
+void GlobalArrayDtor_Garages() {
+    for (int i = 49; i >= 0; --i) {
+        unsigned char* elem = _ZN8CGarages8aGaragesE + i * 0xF4;
+        PutVptr(elem, 0, _ZTV14CAEAudioEntity);
+        _ZN8CAESoundD1Ev(elem + 0x10);
+    }
+}
+
+// __cxx_global_array_dtor 0x239240 (glass.cpp):
+// CMatrix::~CMatrix on aGlassPanes[44..0] (matrix at +0),
+// stride 0x78, unrolled reverse (TERAMATI).
+void GlobalArrayDtor_Glass() {
+    for (int i = 44; i >= 0; --i)
+        _ZN7CMatrixD1Ev(_ZN6CGlass11aGlassPanesE + i * 0x78);
+}
+
+// __cxx_global_array_dtor 0x239BCC (watercannon.cpp):
+// aCannons[2..0], stride 0x3F8, audio subobject +0x330; per
+// cannon store CAEWaterCannonAudioEntity vtable+0x10 at
+// sub+0, Terminate(sub), store CAEAudioEntity vtable+0x10 at
+// sub+0, CAESound::~CAESound(sub+0x10) (TERAMATI; vtable
+// pointers loaded once in the original, same values).
+void GlobalArrayDtor_WaterCannon() {
+    for (int i = 2; i >= 0; --i) {
+        unsigned char* sub = _ZN13CWaterCannons8aCannonsE +
+                             i * 0x3F8 + 0x330;
+        PutVptr(sub, 0, _ZTV25CAEWaterCannonAudioEntity);
+        _ZN25CAEWaterCannonAudioEntity9TerminateEv(sub);
+        PutVptr(sub, 0, _ZTV14CAEAudioEntity);
+        _ZN8CAESoundD1Ev(sub + 0x10);
+    }
 }
 
 } // namespace gtasa_lib_l03

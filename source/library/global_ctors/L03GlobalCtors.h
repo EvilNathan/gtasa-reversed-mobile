@@ -235,4 +235,23 @@ void Init_Glass() asm("_GLOBAL__sub_I_glass.cpp");                  // _GLOBAL__
 void Init_WaterCannon() asm("_GLOBAL__sub_I_watercannon.cpp");            // _GLOBAL__sub_I_watercannon.cpp 0x239C50
 void Init_Explosion() asm("_GLOBAL__sub_I_Explosion.cpp");              // _GLOBAL__sub_I_Explosion.cpp 0x239D90
 
+// __cxx_global_array_dtor bodies registered by the ctors above
+// (batch4: implemented from disasm ab39a4ce; leaf PLT-sink
+// sequences over the real mangled globals, reverse order).
+// 0x232E84 TempColModels: CColModel D1 on ms_colModelCutObj
+// [19..0], stride 0x38.
+void GlobalArrayDtor_TempColModels();
+// 0x2333EC garages: per aGarages[49..0] (stride 0xF4) store
+// CAEAudioEntity vtable+0x10 at element+0, CAESound D1 on
+// element+0x10.
+void GlobalArrayDtor_Garages();
+// 0x239240 glass: CMatrix D1 on aGlassPanes[44..0]+0,
+// stride 0x78.
+void GlobalArrayDtor_Glass();
+// 0x239BCC watercannon: aCannons[2..0] (stride 0x3F8), audio
+// subobject +0x330: store CAEWaterCannonAudioEntity vtable+0x10,
+// Terminate(sub), store CAEAudioEntity vtable+0x10,
+// CAESound D1(sub+0x10).
+void GlobalArrayDtor_WaterCannon();
+
 } // namespace gtasa_lib_l03

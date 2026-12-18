@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 using namespace gtasa_lib_l03;
@@ -16,6 +17,43 @@ static int g_crgbaCalls = 0, g_colCalls = 0, g_spriteCalls = 0;
 static int g_clothesCalls = 0, g_brainsCalls = 0, g_menuCalls = 0;
 static std::vector<std::pair<DtorId, void*>> g_atexit;
 static uint8_t g_lastCrgb[4];
+
+// Stubs for the batch4 array-dtor bodies: storage + sinks
+// recording (label, offset from array base).
+static std::vector<std::string> g_dtorLog;
+extern "C" {
+alignas(8) unsigned char _ZN14CTempColModels17ms_colModelCutObjE[20 * 0x38];
+alignas(8) unsigned char _ZN8CGarages8aGaragesE[50 * 0xF4];
+alignas(8) unsigned char _ZN6CGlass11aGlassPanesE[45 * 0x78];
+alignas(8) unsigned char _ZN13CWaterCannons8aCannonsE[3 * 0x3F8];
+alignas(8) unsigned char _ZTV14CAEAudioEntity[64];
+alignas(8) unsigned char _ZTV25CAEWaterCannonAudioEntity[64];
+static void logDtor(const char* n, const unsigned char* base, void* o) {
+    g_dtorLog.push_back(std::string(n) + "@" +
+        std::to_string((long long)(static_cast<unsigned char*>(o) - base)));
+}
+void _ZN9CColModelD1Ev(void* o) {
+    logDtor("CColModelD1", _ZN14CTempColModels17ms_colModelCutObjE, o);
+}
+void _ZN8CAESoundD1Ev(void* o) {
+    // garages (elem+0x10) vs watercannon (sub+0x10): log both
+    // bases; checks below use the matching one.
+    logDtor("CAESoundD1G", _ZN8CGarages8aGaragesE, o);
+    logDtor("CAESoundD1W", _ZN13CWaterCannons8aCannonsE, o);
+}
+void _ZN7CMatrixD1Ev(void* o) {
+    logDtor("CMatrixD1", _ZN6CGlass11aGlassPanesE, o);
+}
+void _ZN25CAEWaterCannonAudioEntity9TerminateEv(void* o) {
+    // vptr must already be the watercannon vtable+0x10 here.
+    const void* v;
+    std::memcpy(&v, o, sizeof(v));
+    logDtor(v == _ZTV25CAEWaterCannonAudioEntity + 0x10
+                ? "TerminateW"
+                : "TerminateBAD",
+            _ZN13CWaterCannons8aCannonsE, o);
+}
+} // extern "C"
 
 int main() {
     // Poison storage so zero-writes are observable.
@@ -142,6 +180,40 @@ int main() {
     int nullObj = 0;
     for (auto& e : g_atexit) if (!e.second) nullObj++;
     CHECK(nullObj == 12); // array-dtor wrappers (x1 = xzr)
+
+
+    // Batch4 array dtors (disasm ab39a4ce): reverse order,
+    // exact offsets, vptr stores.
+    g_dtorLog.clear();
+    GlobalArrayDtor_TempColModels();
+    CHECK(g_dtorLog.size() == 20u);
+    CHECK(g_dtorLog.front() == "CColModelD1@" + std::to_string(19 * 0x38));
+    CHECK(g_dtorLog.back() == "CColModelD1@0");
+    g_dtorLog.clear();
+    GlobalArrayDtor_Garages();
+    CHECK(g_dtorLog.size() == 100u); // 2 log lines per call
+    CHECK(g_dtorLog.front() ==
+          "CAESoundD1G@" + std::to_string(49 * 0xF4 + 0x10));
+    std::memcpy(&vptr, _ZN8CGarages8aGaragesE, sizeof(vptr));
+    CHECK(vptr == _ZTV14CAEAudioEntity + 0x10);
+    std::memcpy(&vptr, _ZN8CGarages8aGaragesE + 49 * 0xF4, sizeof(vptr));
+    CHECK(vptr == _ZTV14CAEAudioEntity + 0x10);
+    g_dtorLog.clear();
+    GlobalArrayDtor_Glass();
+    CHECK(g_dtorLog.size() == 45u);
+    CHECK(g_dtorLog.front() == "CMatrixD1@" + std::to_string(44 * 0x78));
+    CHECK(g_dtorLog.back() == "CMatrixD1@0");
+    g_dtorLog.clear();
+    GlobalArrayDtor_WaterCannon();
+    // per cannon: TerminateW, CAESoundD1G, CAESoundD1W
+    CHECK(g_dtorLog.size() == 9u);
+    CHECK(g_dtorLog[0] ==
+          "TerminateW@" + std::to_string(2 * 0x3F8 + 0x330));
+    CHECK(g_dtorLog[2] ==
+          "CAESoundD1W@" + std::to_string(2 * 0x3F8 + 0x340));
+    CHECK(g_dtorLog[6] == "TerminateW@" + std::to_string(0x330));
+    std::memcpy(&vptr, _ZN13CWaterCannons8aCannonsE + 0x330, sizeof(vptr));
+    CHECK(vptr == _ZTV14CAEAudioEntity + 0x10); // final store
 
     if (g_fail == 0) std::printf("test_lib_l03_global_ctors: ALL PASS\n");
     return g_fail ? 1 : 0;

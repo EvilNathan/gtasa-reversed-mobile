@@ -683,7 +683,55 @@ void L05Init_skidmarks() {
     _ZN5CRGBAC1Ehhhh(SKID_COLOR_BLOOD, 0x20, 0, 0, 0xff);
 }
 
+
+// __cxx_global_array_dtor 0x236ED8 (PedGroup.cpp):
+// ms_groups[7..0], stride 0x4A0; per group
+// CPedGroupIntelligence::Flush(group+0x60) then
+// CPedGroupMembership::Flush(group+0x10), unrolled reverse
+// (TERAMATI disasm ab39a4ce).
+void GlobalArrayDtor_PedGroup() {
+    for (int i = 7; i >= 0; --i) {
+        unsigned char* g = _ZN10CPedGroups9ms_groupsE + i * 0x4A0;
+        _ZN21CPedGroupIntelligence5FlushEv(g + 0x60);
+        _ZN19CPedGroupMembership5FlushEv(g + 0x10);
+    }
+}
+
+// __cxx_global_array_dtor 0x23755C (TaskBasic.cpp): loop
+// ms_taskSequence[63..0], stride 0x70; per element store
+// CTaskComplexSequence vtable+0x10 at element+0, then
+// CTaskComplexSequence::Flush(element), then
+// CTaskComplex::~CTaskComplex(element) (TERAMATI).
+void GlobalArrayDtor_TaskBasic() {
+    for (int i = 63; i >= 0; --i) {
+        unsigned char* e =
+            _ZN14CTaskSequences15ms_taskSequenceE + i * 0x70;
+        putPtr(e, 0, _ZTV20CTaskComplexSequence + 0x10);
+        _ZN20CTaskComplexSequence5FlushEv(e);
+        _ZN12CTaskComplexD2Ev(e);
+    }
+}
+
+// __cxx_global_array_dtor 0x237F7C (Vehicle.cpp):
+// CColModel::~CColModel on m_aSpecialColModel[3..0], stride
+// 0x38, unrolled reverse (TERAMATI).
+void GlobalArrayDtor_Vehicle() {
+    for (int i = 3; i >= 0; --i)
+        _ZN9CColModelD1Ev(_ZN8CVehicle18m_aSpecialColModelE +
+                          i * 0x38);
+}
+
+// __cxx_global_array_dtor 0x238EB4 (fluff.cpp):
+// CMatrix::~CMatrix on CEscalators::aArray[31..0]+0x30,
+// stride 0x208, unrolled reverse (TERAMATI).
+void GlobalArrayDtor_Fluff() {
+    for (int i = 31; i >= 0; --i)
+        _ZN7CMatrixD1Ev(_ZN11CEscalators6aArrayE + i * 0x208 +
+                        0x30);
+}
+
 }  // namespace gtasa_lib_l05
+
 
 // Storage global game yang definisinya tidak ada di TU game
 // mana pun (TERAMATI: simbol undefined di libgtarev.a, sehingga

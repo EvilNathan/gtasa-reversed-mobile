@@ -138,6 +138,11 @@ STUB(_ZN9CColModelC1Ev)
 STUB(_ZN9CColModelD1Ev)
 STUB(_ZN14CCollisionDataC1Ev)
 STUB(_ZN12CTaskComplexC2Ev)
+STUB(_ZN21CPedGroupIntelligence5FlushEv)
+STUB(_ZN19CPedGroupMembership5FlushEv)
+STUB(_ZN20CTaskComplexSequence5FlushEv)
+STUB(_ZN12CTaskComplexD2Ev)
+STUB(_ZN7CMatrixD1Ev)
 STUB(_ZN12CPatrolRouteD2Ev)
 STUB(_ZN13cTransmissionC1Ev)
 STUB(_ZN22WaterCreatureManager_cD2Ev)
@@ -301,6 +306,42 @@ int main() {
         if (s.find("__cxx_global_array_dtor") != std::string::npos)
             arrayDtors++;
     CHECK(arrayDtors == 12);
+
+    // Batch4 array dtors (disasm ab39a4ce): counts + marker
+    // positions (stub note() writes 0xA5 at obj[0]).
+    g_calls.clear();
+    for (int i = 0; i < 8; ++i) {
+        unsigned char* g = _ZN10CPedGroups9ms_groupsE + i * 0x4a0;
+        g[0x10] = 0; g[0x60] = 0;
+    }
+    GlobalArrayDtor_PedGroup();
+    CHECK(g_calls["_ZN21CPedGroupIntelligence5FlushEv"] == 8);
+    CHECK(g_calls["_ZN19CPedGroupMembership5FlushEv"] == 8);
+    CHECK(_ZN10CPedGroups9ms_groupsE[0x60] == 0xA5);
+    CHECK(_ZN10CPedGroups9ms_groupsE[7 * 0x4a0 + 0x10] == 0xA5);
+    g_calls.clear();
+    GlobalArrayDtor_TaskBasic();
+    CHECK(g_calls["_ZN20CTaskComplexSequence5FlushEv"] == 64);
+    CHECK(g_calls["_ZN12CTaskComplexD2Ev"] == 64);
+    // vptr stored before Flush/D2 markers: bytes 1..7 remain
+    // CTaskComplexSequence vtable+0x10.
+    {
+        std::uintptr_t want = reinterpret_cast<std::uintptr_t>(
+            _ZTV20CTaskComplexSequence + 0x10);
+        std::uintptr_t got = get64(_ZN14CTaskSequences15ms_taskSequenceE, 0);
+        CHECK((got & ~std::uintptr_t{0xFF}) ==
+              (want & ~std::uintptr_t{0xFF}));
+        CHECK((got & 0xFF) == 0xA5);
+    }
+    g_calls.clear();
+    GlobalArrayDtor_Vehicle();
+    CHECK(g_calls["_ZN9CColModelD1Ev"] == 4);
+    CHECK(_ZN8CVehicle18m_aSpecialColModelE[3 * 0x38] == 0xA5);
+    g_calls.clear();
+    GlobalArrayDtor_Fluff();
+    CHECK(g_calls["_ZN7CMatrixD1Ev"] == 32);
+    CHECK(_ZN11CEscalators6aArrayE[0x30] == 0xA5);
+    CHECK(_ZN11CEscalators6aArrayE[31 * 0x208 + 0x30] == 0xA5);
     std::printf("atexit=%zu array=%d failures=%d\n", g_atexit.size(),
                 arrayDtors, failures);
     return failures ? 1 : 0;
