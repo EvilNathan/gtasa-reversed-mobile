@@ -541,7 +541,7 @@ void alListenerfv(ALenum param, const ALfloat* values) {
     ALCcontext_DecRef(context);
 }
 
-void alListeneri(ALenum param, ALint /*value*/) {
+void alListeneri(ALenum /*param*/, ALint /*value*/) {
     // No integer listener params exist (TERAMATI: always invalid enum).
     ALCcontext* context = GetContextRef();
     if (!context)

@@ -434,4 +434,27 @@ void GlobalArrayDtor_WaterCannon() {
     }
 }
 
+// Bare-ret __cxx_global_array_dtor bodies (batch16): compiler-
+// generated array dtors whose element dtors are empty; each is
+// a plain `ret`, size 4 (TERAMATI, wave30/batch15). Which array
+// each belongs to is BELUM TERBUKTI; observable behaviour is
+// empty. Asm-label TU suffixes (pattern PCPlantsMgrFree/
+// Effect2dFree) give each ledger row its own callable rev
+// symbol; `used` keeps the local symbols, as in the original.
+// The __cxa_atexit registrations above still report the DtorId
+// identity through Hooks (unchanged); these bodies exist so
+// device A/B can pairAt each row qualified by address.
+// 0x2329C4, FrontEnd/TouchInterface.cpp (DWARF TU).
+__attribute__((used)) static void CxxGlobalArrayDtorTouchInterface()
+    asm("__cxx_global_array_dtor.TouchInterface");
+static void CxxGlobalArrayDtorTouchInterface() {}
+// 0x232C34, FrontEnd/WidgetListShop.cpp (DWARF TU).
+__attribute__((used)) static void CxxGlobalArrayDtorWidgetListShop()
+    asm("__cxx_global_array_dtor.WidgetListShop");
+static void CxxGlobalArrayDtorWidgetListShop() {}
+// 0x2332A0, Control/gamelogic.cpp (DWARF TU).
+__attribute__((used)) static void CxxGlobalArrayDtorGameLogic()
+    asm("__cxx_global_array_dtor.GameLogic");
+static void CxxGlobalArrayDtorGameLogic() {}
+
 } // namespace gtasa_lib_l03

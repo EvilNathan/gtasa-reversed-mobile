@@ -80,6 +80,47 @@ int OS_ConvertUTF16toUTF8(unsigned short* src, unsigned char* dst,
     }
 }
 
+// __cxx_global_array_dtor @ 0x232464: pointers[3..0], OSArray
+// member at element+0x28 (int32@+0x28, int32@+0x2C, ptr@+0x30).
+// Same shape as GlobalArrayDtor_OSWrapperInt below (element
+// 0x78, leaf free only; TERAMATI disasm, batch8). The
+// interleaved store schedule is mirrored from that body
+// (INFERENSI identical scheduling; the batch8-pattern device
+// case compares the zero-mask at each free orig vs rev, so a
+// different schedule fails closed rather than passing).
+void GlobalArrayDtor_pointers() {
+    char* base = reinterpret_cast<char*>(pointers);
+    void* p;
+    p = ReadPtr(base, 0x198);          // pointers[3] data
+    Write32(base, 0x194, 0);
+    if (p != nullptr) {
+        std::free(p);
+        WritePtr(base, 0x198, nullptr);
+    }
+    p = ReadPtr(base, 0x120);          // pointers[2] data
+    Write32(base, 0x190, 0);
+    Write32(base, 0x11C, 0);
+    if (p != nullptr) {
+        std::free(p);
+        WritePtr(base, 0x120, nullptr);
+    }
+    p = ReadPtr(base, 0xA8);           // pointers[1] data
+    Write32(base, 0x118, 0);
+    Write32(base, 0xA4, 0);
+    if (p != nullptr) {
+        std::free(p);
+        WritePtr(base, 0xA8, nullptr);
+    }
+    p = ReadPtr(base, 0x30);           // pointers[0] data
+    Write32(base, 0xA0, 0);
+    Write32(base, 0x2C, 0);
+    if (p != nullptr) {
+        std::free(p);
+        WritePtr(base, 0x30, nullptr);
+    }
+    Write32(base, 0x28, 0);
+}
+
 // __cxx_global_array_dtor.42 @ 0x2324E4: gamepads[3..0], OSArray
 // member at element+0x58 (int32@+0x58, int32@+0x5C, ptr@+0x60).
 // Store order is the original's interleaved schedule (TERAMATI):

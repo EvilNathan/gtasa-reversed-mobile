@@ -20,18 +20,16 @@
 //
 // __cxx_global_array_dtor: 46 baris, 19 bare-ret 4B (TERAMATI: byte
 // c0035fd6 = ret di libGTASA.so ab39a4ce pada alamat ledger ke-19
-// baris itu). Dari 19, 13 punya badan rev callable bernama ekspor
-// unik (asm-label bersufiks TU / GlobalArrayDtor_* chunk L04/L06,
-// tepat 1 definisi di libgtarev.a menurut llvm-nm) -> diklaim di
-// bawah. 6 sisanya TIDAK diklaim dan tidak dipanggil: badan rev-nya
-// tidak ada sebagai fungsi callable (hanya DtorId L03 / string nama
-// atexit L05; salinan compiler lokal bernama plain tidak
-// ter-globalize karena 14 definisi): 0x2329C4 TouchInterface,
-// 0x232C34 WidgetListShop, 0x2332A0 gamelogic (L03 DtorId),
+// baris itu). Ke-19-nya diklaim di bawah: 13 badan rev callable
+// lama (asm-label bersufiks TU / GlobalArrayDtor_* chunk L04/L06)
+// + 6 badan batch16 (asm-label bersufiks TU di
+// L03GlobalCtors.cpp: 0x2329C4 TouchInterface, 0x232C34
+// WidgetListShop, 0x2332A0 gamelogic; L05GlobalCtors.cpp:
 // 0x236B80 Gangs, 0x237320 PedTaskRecord, 0x238280
-// VehicleAnimGroupData (L05 string). Menaikkannya butuh badan rev
-// sungguhan di source/ (di luar cakupan file ini); mendefinisikan
-// fungsi kosong di adapter lalu memanggilnya vakum/tidak jujur.
+// VehicleAnimGroupData). Sebelum batch16 ke-6 itu hanya DtorId
+// L03 / string nama atexit L05 tanpa badan callable, jadi tidak
+// diklaim; badan kosongnya sekarang sungguhan di source/, bukan
+// didefinisikan di adapter (itu vakum/tidak jujur).
 // 27 baris non-bare-ret juga tidak disentuh (destruktor array atas
 // global hidup; lihat GLOBAL-CTOR.md).
 // Metode bare-ret: pairAt(alamat ledger, rev_ penuh), cek opcode
@@ -341,17 +339,23 @@ void CmpFields(dt::Ctx& c, const u8* a, const u8* b,
 
 } // namespace w30
 
-// ================= array_dtor bare-ret (13 klaim) =================
+// ================= array_dtor bare-ret (19 klaim) =================
 DT_TEST(wave30, w30_array_dtor_bare_ret,
+        "__cxx_global_array_dtor@0x2329C4",
+        "__cxx_global_array_dtor@0x232C34",
         "__cxx_global_array_dtor@0x232E00",
         "__cxx_global_array_dtor.3@0x232E04",
+        "__cxx_global_array_dtor@0x2332A0",
         "__cxx_global_array_dtor@0x233650",
         "__cxx_global_array_dtor.10@0x233654",
         "__cxx_global_array_dtor@0x234678",
         "__cxx_global_array_dtor.24@0x2348D0",
         "__cxx_global_array_dtor@0x234F80",
         "__cxx_global_array_dtor@0x235F34",
+        "__cxx_global_array_dtor@0x236B80",
+        "__cxx_global_array_dtor@0x237320",
         "__cxx_global_array_dtor.16@0x2375C0",
+        "__cxx_global_array_dtor@0x238280",
         "__cxx_global_array_dtor@0x2385E8",
         "__cxx_global_array_dtor.3@0x2385EC",
         "__cxx_global_array_dtor@0x239EEC",
@@ -361,15 +365,21 @@ DT_TEST(wave30, w30_array_dtor_bare_ret,
     // Alamat = ledger; revName = ekspor unik libdtrev (llvm-nm:
     // tepat 1 definisi; t unik ter-globalize build_apk.sh).
     static const Row kRows[] = {
+        {0x2329C4, "rev___cxx_global_array_dtor.TouchInterface"},
+        {0x232C34, "rev___cxx_global_array_dtor.WidgetListShop"},
         {0x232E00, "rev___cxx_global_array_dtor.PCPlantsMgrFree"},
         {0x232E04, "rev___cxx_global_array_dtor.3.PCPlantsMgrFree"},
+        {0x2332A0, "rev___cxx_global_array_dtor.GameLogic"},
         {0x233650, "rev___cxx_global_array_dtor.ScriptFree"},
         {0x233654, "rev___cxx_global_array_dtor.10.ScriptFree"},
         {0x234678, "rev__ZN13gtasa_lib_l0427GlobalArrayDtor_AEPedSpeechEv"},
         {0x2348D0, "rev___cxx_global_array_dtor.24.CameraFree"},
         {0x234F80, "rev___cxx_global_array_dtor.PadFree"},
         {0x235F34, "rev___cxx_global_array_dtor.RadarFree"},
+        {0x236B80, "rev___cxx_global_array_dtor.Gangs"},
+        {0x237320, "rev___cxx_global_array_dtor.PedTaskRecord"},
         {0x2375C0, "rev___cxx_global_array_dtor.16.MiscFree7"},
+        {0x238280, "rev___cxx_global_array_dtor.VehicleAnimGroupData"},
         {0x2385E8, "rev___cxx_global_array_dtor.Effect2dFree"},
         {0x2385EC, "rev___cxx_global_array_dtor.3.Effect2dFree"},
         {0x239EEC, "rev__ZN13gtasa_lib_l0629GlobalArrayDtor_WeaponEffectsEv"},

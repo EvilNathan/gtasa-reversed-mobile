@@ -1350,8 +1350,8 @@ else()
     # target option; add_compile_options covers the test targets
     # defined below.
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-        target_compile_options(gtarev PRIVATE -Wall -Wno-invalid-offsetof)
-        add_compile_options(-Wall -Wno-invalid-offsetof)
+        target_compile_options(gtarev PRIVATE -Wall -Wextra -Wno-invalid-offsetof)
+        add_compile_options(-Wall -Wextra -Wno-invalid-offsetof)
     endif()
     # Host tests define strong recording shadows for externals;
     # as more TUs reverse, transitive archive pulls increasingly

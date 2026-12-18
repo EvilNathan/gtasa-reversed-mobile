@@ -1,7 +1,7 @@
 #pragma once
 
 // L44_os_base (1 function, LIBStringUtils.cpp) + L45_oswrapper
-// (2 functions, OSWrapperInt.cpp) — reimplementation from the
+// (3 functions, OSWrapperInt.cpp) — reimplementation from the
 // arm64 disassembly/DWARF of libGTASA.so (SHA-256
 // ab39a4ce9f3e83ef8a54e7772b42fd86772ab720e30eb4f50ce38fb79a073355).
 // Status: reversed, NOT verified on device. Claims are TERAMATI
@@ -10,6 +10,9 @@
 //
 //   OS_ConvertUTF16toUTF8          0x3271F8 (260 B)
 //     _Z21OS_ConvertUTF16toUTF8PtPhi
+//   GlobalArrayDtor_pointers       0x232464 (128 B)
+//     __cxx_global_array_dtor (pointers[4]; batch16, was
+//     declaration-only)
 //   GlobalArrayDtor_OSWrapperInt   0x2324E4 (128 B)
 //     __cxx_global_array_dtor.42
 //   GlobalSubI_OSWrapperInt_cpp    0x232564 (748 B)
@@ -79,8 +82,8 @@ extern OSArrayStorage assetsFiles asm("_ZL11assetsFiles");
 
 // ButtonContainer<3>[4] pointers @ 0x8B5028, size 480 = 4*0x78
 // (DWARF type + nm size). Its OSArray member sits at +0x28
-// (INFERENSI from __cxx_global_array_dtor @ 0x232464, which is
-// outside this chunk).
+// (TERAMATI from __cxx_global_array_dtor @ 0x232464 disasm,
+// batch8; body defined below since batch16).
 struct ButtonContainer3Storage {
     char bytes[0x78];
 };
@@ -116,12 +119,14 @@ void ButtonContainer100_dtor(void* self)
     asm("_ZN15ButtonContainerILi100EED2Ev");
 // _ZN7OSArrayIPcED2Ev @ 0x336FC4.
 void OSArrayCharPtr_dtor(void* self) asm("_ZN7OSArrayIPcED2Ev");
-// __cxx_global_array_dtor @ 0x232464: array dtor for pointers[4]
-// (destroys elements 3..0). Outside this chunk; declared here
-// only so the atexit registration can reference it.
+// ---- the 3 OSWrapperInt functions ----------------------------------
+// __cxx_global_array_dtor @ 0x232464: destroys pointers[3..0];
+// per element only the OSArray member at +0x28 is torn down
+// (int32@+0x28/+0x2C zeroed, free(ptr@+0x30) if non-null, ptr
+// zeroed), mirroring GlobalArrayDtor_OSWrapperInt below
+// (batch16; was declaration-only, so no callable rev body
+// existed for this ledger row).
 void GlobalArrayDtor_pointers();
-
-// ---- the 2 OSWrapperInt functions ----------------------------------
 // __cxx_global_array_dtor.42 @ 0x2324E4: destroys gamepads[3..0];
 // per element only the OSArray member at +0x58 is torn down
 // (int32@+0x58/+0x5C zeroed, free(ptr@+0x60) if non-null, ptr

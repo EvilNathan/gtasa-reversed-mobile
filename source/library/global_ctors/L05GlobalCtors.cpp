@@ -730,6 +730,31 @@ void GlobalArrayDtor_Fluff() {
                         0x30);
 }
 
+// Bare-ret __cxx_global_array_dtor bodies (batch16): compiler-
+// generated array dtors whose element dtors are empty; each is
+// a plain `ret`, size 4 (TERAMATI, wave30/batch15). Which array
+// each belongs to is BELUM TERBUKTI; observable behaviour is
+// empty. Asm-label TU suffixes (pattern PCPlantsMgrFree/
+// Effect2dFree) give each ledger row its own callable rev
+// symbol; `used` keeps the local symbols, as in the original.
+// The __cxa_atexit registrations above still report the
+// "__cxx_global_array_dtor@0xADDR" name string (unchanged);
+// these bodies exist so device A/B can pairAt each row
+// qualified by address.
+// 0x236B80, Peds/Gangs.cpp (DWARF TU).
+__attribute__((used)) static void CxxGlobalArrayDtorGangs()
+    asm("__cxx_global_array_dtor.Gangs");
+static void CxxGlobalArrayDtorGangs() {}
+// 0x237320, Peds/PedTaskRecord.cpp (DWARF TU).
+__attribute__((used)) static void CxxGlobalArrayDtorPedTaskRecord()
+    asm("__cxx_global_array_dtor.PedTaskRecord");
+static void CxxGlobalArrayDtorPedTaskRecord() {}
+// 0x238280, Vehicles/VehicleAnimGroupData.cpp (DWARF TU).
+__attribute__((used)) static void
+CxxGlobalArrayDtorVehicleAnimGroupData()
+    asm("__cxx_global_array_dtor.VehicleAnimGroupData");
+static void CxxGlobalArrayDtorVehicleAnimGroupData() {}
+
 }  // namespace gtasa_lib_l05
 
 

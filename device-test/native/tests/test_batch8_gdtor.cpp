@@ -4,6 +4,12 @@
 // B-gdtor-fragmen.md untuk bukti 34 baris lain TIDAK diklaim
 // (6 bare-ret tanpa badan rev callable, 0x232464 pointers badan
 // rev undefined/.comm stub, 27 fragmen e843419@ bukan fungsi).
+// UPDATE batch16: badan rev pointers kini terdefinisi di source
+// (gtasa_lib_l44::GlobalArrayDtor_pointers) dan 6 bare-ret
+// berbadan asm-sufiks, jadi file ini menambah case pointers
+// __cxx_global_array_dtor@0x232464 pola yang sama persis di
+// bawah (klaim .42 tidak diubah); 6 bare-ret diklaim di
+// wave30/w30_array_dtor_bare_ret (19 klaim).
 //
 // Integrator: pindahkan ke device-test/native/tests/ (include
 // "../framework.h" sudah sesuai posisi itu), regen
@@ -153,6 +159,10 @@ FreeLog* g_log = nullptr;
 unsigned char* g_base = nullptr; // gamepads sisi aktif
 void* g_tokens[4] = {};
 bool g_mutate = false;
+// Geometri array aktif untuk perekam (batch16: case pointers
+// memakai perekam yang sama dengan elemen/offset-nya sendiri;
+// default = gamepads, perilaku case .42 tidak berubah).
+size_t g_recElem = kElem, g_recOffA = kOffA, g_recOffB = kOffB;
 
 uint32_t Get32(const unsigned char* p, size_t off) {
     uint32_t v;
@@ -173,8 +183,9 @@ extern "C" void RecFree(void* ptr) {
         if (ptr == g_tokens[i]) idx = i;
     unsigned mask = 0;
     for (int i = 0; i < 4; ++i) {
-        if (Get32(g_base, i * kElem + kOffA) == 0) mask |= 1u << (i * 2);
-        if (Get32(g_base, i * kElem + kOffB) == 0)
+        if (Get32(g_base, i * g_recElem + g_recOffA) == 0)
+            mask |= 1u << (i * 2);
+        if (Get32(g_base, i * g_recElem + g_recOffB) == 0)
             mask |= 1u << (i * 2 + 1);
     }
     g_log->elem[g_log->n] = idx; // -1 = argumen asing -> gagal banding
@@ -182,7 +193,7 @@ extern "C" void RecFree(void* ptr) {
     ++g_log->n;
     if (g_mutate && g_log->n == 1) {
         g_base[0x10] = 0xEE; // byte non-OSArray: wajib tak disentuh badan
-        Put32(g_base, kOffA, 0xDEADBEEFu); // a[0]: wajib di-nol-kan terakhir
+        Put32(g_base, g_recOffA, 0xDEADBEEFu); // a[0]: wajib di-nol-kan terakhir
     }
 }
 
@@ -338,6 +349,131 @@ DT_TEST(batch8, b_gdtor_oswrapperint,
 
     std::memcpy(oPad, savedO, kSize);
     std::memcpy(rPad, savedR, kSize);
+    oPatch.Restore();
+    rPatch.Restore();
+}
+
+// batch16: pointers[4] array dtor 0x232464 (128B), pola sama
+// persis case .42 di atas (seed identik, GOT free dipatch
+// perekam, mask jadwal store, segment-diff di luar pointers).
+// Badan rev gtasa_lib_l44::GlobalArrayDtor_pointers baru
+// terdefinisi di source batch16 (sebelumnya deklarasi saja ->
+// stub .comm, tidak bisa diklaim). Elemen 0x78, OSArray
+// +0x28/+0x2C/+0x30, pointers @0x8B5028 (TERAMATI disasm,
+// B-gdtor-fragmen.md). Jadwal store rev dicerminkan dari badan
+// .42 (INFERENSI); mask orig==rev + ExpectedMask di bawah yang
+// membuktikannya di perangkat, gagal tertutup bila beda.
+DT_TEST(batch8, b_gdtor_pointers,
+        "__cxx_global_array_dtor@0x232464") {
+    using namespace batch8b;
+    constexpr size_t kPElem = 0x78;
+    constexpr size_t kPSize = 4 * kPElem; // 480, pointers @0x8B5028
+    constexpr size_t kPOffA = 0x28, kPOffB = 0x2C, kPOffP = 0x30;
+    using Fn = void (*)();
+    Fn o = nullptr, r = nullptr;
+    if (!c.pairAt<Fn>(0x232464,
+                      "rev__ZN13gtasa_lib_l4424GlobalArrayDtor_"
+                      "pointersEv",
+                      o, r))
+        return;
+    auto* oPtr = c.orig<unsigned char*>("pointers");
+    auto* rPtr = c.rev<unsigned char*>("pointers");
+    c.check(oPtr && rPtr, "pointers resolvable both sides");
+    if (!oPtr || !rPtr) return;
+
+    Dso oDso, rDso;
+    bool parsed = ParseDso((void*)o, oDso) && ParseDso((void*)r, rDso);
+    c.check(parsed, "ParseDso + GOT free slot both sides");
+    if (!parsed) return;
+    GotPatch oPatch, rPatch;
+    bool patched = oPatch.Apply(oDso.freeSlot) &&
+                   rPatch.Apply(rDso.freeSlot);
+    c.check(patched, "GOT free patch both sides (fail closed)");
+    if (!patched) {
+        oPatch.Restore();
+        rPatch.Restore();
+        return;
+    }
+    g_recElem = kPElem;
+    g_recOffA = kPOffA;
+    g_recOffB = kPOffB;
+
+    unsigned char savedO[kPSize], savedR[kPSize];
+    std::memcpy(savedO, oPtr, kPSize);
+    std::memcpy(savedR, rPtr, kPSize);
+
+    const int kScenarios[] = {0xF, 0x0, 0xA, 0x5, 0x8, 0x1, 0x6};
+    for (int present : kScenarios) {
+        for (int mutate = 0; mutate < 2; ++mutate) {
+            if (mutate && present == 0) continue;
+            unsigned char finalBuf[2][kPSize];
+            FreeLog logs[2];
+            for (int side = 0; side < 2; ++side) {
+                unsigned char* ptr = side ? rPtr : oPtr;
+                for (size_t i = 0; i < kPSize; ++i)
+                    ptr[i] = (unsigned char)(0x5A + i * 37);
+                void* tokens[4];
+                for (int i = 0; i < 4; ++i) {
+                    Put32(ptr, i * kPElem + kPOffA, 0xA0000000u + i);
+                    Put32(ptr, i * kPElem + kPOffB, 0xB0000000u + i);
+                    tokens[i] = reinterpret_cast<void*>(
+                        (uintptr_t)(0xB80000 + i * 0x100));
+                    PutPtr(ptr, i * kPElem + kPOffP,
+                           ((present >> i) & 1) ? tokens[i] : nullptr);
+                }
+                FreeLog log{};
+                g_log = &log;
+                g_base = ptr;
+                for (int i = 0; i < 4; ++i) g_tokens[i] = tokens[i];
+                g_mutate = mutate != 0;
+                Snapshot snap;
+                snap.Take(side ? rDso.rw : oDso.rw);
+                (side ? r : o)();
+                std::vector<Range> excl =
+                    side ? rDso.jmpSlots : oDso.jmpSlots;
+                excl.push_back({reinterpret_cast<uintptr_t>(ptr),
+                                reinterpret_cast<uintptr_t>(ptr) + kPSize});
+                c.check(snap.CleanOutside(excl),
+                        "no stores outside pointers");
+                logs[side] = log;
+                std::memcpy(finalBuf[side], ptr, kPSize);
+            }
+            g_log = nullptr;
+            g_mutate = false;
+            c.expectEq(logs[0].n, logs[1].n, "free count orig==rev");
+            int expectN = 0;
+            for (int i = 3; i >= 0; --i)
+                if ((present >> i) & 1) ++expectN;
+            c.expectEq(logs[0].n, expectN, "free count == present ptrs");
+            for (int k = 0; k < logs[0].n && k < 4; ++k) {
+                c.expectEq(logs[0].elem[k], logs[1].elem[k],
+                           "free order orig==rev");
+                c.expectEq(logs[0].zeroMask[k], logs[1].zeroMask[k],
+                           "zero-mask at free orig==rev");
+                if (logs[0].elem[k] >= 0)
+                    c.expectEq(logs[0].zeroMask[k],
+                               ExpectedMask(present, logs[0].elem[k]),
+                               "zero-mask == disasm schedule");
+            }
+            c.expectMem(finalBuf[0], finalBuf[1], kPSize,
+                        "pointers final orig==rev");
+            for (int i = 0; i < 4; ++i) {
+                c.check(Get32(finalBuf[0], i * kPElem + kPOffA) == 0 &&
+                            Get32(finalBuf[0], i * kPElem + kPOffB) == 0,
+                        "OSArray fields zeroed");
+                void* p;
+                std::memcpy(&p, finalBuf[0] + i * kPElem + kPOffP,
+                            sizeof p);
+                c.check(p == nullptr, "OSArray ptr zeroed");
+            }
+        }
+    }
+
+    std::memcpy(oPtr, savedO, kPSize);
+    std::memcpy(rPtr, savedR, kPSize);
+    g_recElem = kElem;
+    g_recOffA = kOffA;
+    g_recOffB = kOffB;
     oPatch.Restore();
     rPatch.Restore();
 }

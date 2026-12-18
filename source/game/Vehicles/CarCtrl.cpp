@@ -3306,7 +3306,7 @@ static void AdvanceNode(CVehicle* veh, CNodeAddress candidate) {
 // 0x3B47E0 (INFERENSI detail)
 bool CCarCtrl::IsThisAnAppropriateNode(CVehicle* pVehicle,
                                         CNodeAddress VeryOldNode,
-                                        CNodeAddress OldNode,
+                                        CNodeAddress /*OldNode*/,
                                         CNodeAddress CandidateNode,
                                         bool bGoingAgainstTraffic,
                                         bool bGoingDownOneWayStreet) {
