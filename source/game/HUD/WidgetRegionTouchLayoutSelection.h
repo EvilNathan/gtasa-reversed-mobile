@@ -54,7 +54,9 @@ public:
         return "Touch Layout Selection";
     }
     // Inline in the original, no symbol; body INFERENSI.
-    const int32 GetCurrentSelection() {
+    // DWARF return type is const int32; top-level const
+    // dropped (ignored-qualifier, no ABI/codegen effect).
+    int32 GetCurrentSelection() {
         return m_nCurrentSelection;
     }
     bool IsReleased(CVector2D* coords) override; // 0x3870B0

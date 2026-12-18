@@ -91,7 +91,7 @@ static int32 PipelineStreamGetSize(const void* object, int32, int32) {
 }
 
 // 0x574380
-const uint32 GetPipelineID(RpAtomic* atomic) {
+uint32 GetPipelineID(RpAtomic* atomic) { // DWARF: const uint32
     return *IdSlot(atomic);
 }
 

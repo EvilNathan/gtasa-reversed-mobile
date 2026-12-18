@@ -36,8 +36,8 @@
 //   CustomCarEnvMapPipeline.cpp declare SetPipelineID as
 //   returning void (same manglings _Z13GetPipelineIDP8RpAtomic /
 //   _Z13SetPipelineIDP8RpAtomicj, cannot be declared next to the
-//   DWARF forms below: const uint32 / uint32). Pick the DWARF
-//   spelling at integration.
+//   DWARF forms below: const uint32 / uint32; the top-level
+//   const on GetPipelineID is dropped here, see its decl).
 // - tests/collision_stubs.cpp weak-stubs PipelinePluginAttach,
 //   GetPipelineID and SetPipelineID; the strong definitions
 //   here win.
@@ -61,7 +61,9 @@ RwBool PipelinePluginAttach(); // 0x574230 (DWARF line 96)
 // *(uint32*)(atomic + gPluginOffset); no offset guard, so
 // before Attach (offset -1) it reads one byte before the
 // atomic (quirk, TERAMATI).
-const uint32 GetPipelineID(RpAtomic* atomic); // 0x574380 (line 120)
+// DWARF return type is const uint32; top-level const dropped
+// (ignored-qualifier, no ABI/codegen effect).
+uint32 GetPipelineID(RpAtomic* atomic); // 0x574380 (line 120)
 // Stores id at atomic + gPluginOffset (no guard, same quirk)
 // and returns id itself (DWARF uint32, not void).
 uint32 SetPipelineID(RpAtomic* atomic, uint32 id); // 0x574390 (line 132)

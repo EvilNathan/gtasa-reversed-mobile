@@ -1165,12 +1165,16 @@ bool CWaterLevel::TestLineAgainstWater(CVector a, CVector b, CVector* pOut) {
 // Per-frame setup
 // ------------------------------------------------------------------
 
-// 0x6BB94C — in the mobile build the body beyond the player lookup
-// and the static guard was optimised away (TERAMATI).
+// 0x6BB94C — mobile body is only FindPlayerPed(-1) (result
+// discarded) followed by the dynamic-init guard of the
+// optimised-away static prevBeachBallCreatedPos: no storage
+// symbol, no init stores between guard acquire/release
+// (TERAMATI disasm). The 3-arg ctor keeps the guard emitted;
+// NSDMI/defaulted ctor would elide it entirely.
 void CWaterLevel::HandleBeachToysStuff() {
-    static CVector prevBeachBallCreatedPos;
-    (void)prevBeachBallCreatedPos;
     FindPlayerPed(-1);
+    static CVector prevBeachBallCreatedPos(0.0f, 0.0f, 0.0f);
+    (void)prevBeachBallCreatedPos;
 }
 
 // 0x6BB5F8

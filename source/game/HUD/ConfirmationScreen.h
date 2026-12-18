@@ -45,10 +45,16 @@
 //   call sites and the destructor is implicit, so the
 //   class is never instantiated directly — only through
 //   YesNoScreen/OkScreen/CloudWaitScreen. This TU defines
-//   Render/GetStartY out-of-line (strong) and does not
-//   define ~ConfirmationScreen, so it emits no vtable.
-//   LoadScreen.h's "~ConfirmationScreen external, D0 only"
-//   comment is stale: no such symbol exists (TERAMATI).
+//   Render/GetStartY out-of-line (strong) and, since batch23,
+//   an empty ~ConfirmationScreen: LoadScreen.h's declaration
+//   makes the destructor the key function, so without a
+//   definition no TU emitted the vtable/typeinfo and UBSan
+//   vptr builds failed to link (batch22 ASan audit). The
+//   vtable/typeinfo/D1/D2/D0 this TU now emits have no
+//   counterpart symbol in the original (same accepted
+//   pattern as CharSelectScreen/YesNoScreen/OkScreen);
+//   destruction still nets out to
+//   SelectScreen::~SelectScreen, as in the original.
 // - Member access in the reused definition is widened to
 //   protected; the original accessibility of subtitle is
 //   BELUM TERBUKTI (limited DWARF: the class DIE at

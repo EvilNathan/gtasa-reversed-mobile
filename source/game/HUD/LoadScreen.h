@@ -107,7 +107,9 @@ protected:
         : CharSelectScreen(title, withBack), subtitle(subtitle_) {}
 
 public:
-    ~ConfirmationScreen() override; // external, D0 only
+    ~ConfirmationScreen() override; // implicit in the
+    // original (no symbol); empty definition in
+    // ConfirmationScreen.cpp -- key function, see there
     void Render(int) override;      // external 0x367544
     float GetStartY() override;     // external 0x367538
 };

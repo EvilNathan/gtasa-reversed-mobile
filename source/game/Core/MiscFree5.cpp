@@ -69,7 +69,8 @@ CPedAttractorManager* GetPedAttractorManager() { // 0x5A0D64
         // No ctor call in the original: raw zeroed storage.
         p = static_cast<CPedAttractorManager*>(
             ::operator new(sizeof(CPedAttractorManager)));
-        std::memset(p, 0, sizeof(CPedAttractorManager));
+        std::memset(static_cast<void*>(p), 0,
+                    sizeof(CPedAttractorManager));
     }
     return p;
 }

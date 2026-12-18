@@ -21,9 +21,10 @@ Rencana ini siap dijalankan **seketika ADB pulih**, tanpa riset
 ulang; APK di disk build lama (`7ede7ab`, 60.384.240 byte, 16.077
 case) **wajib rebuild** (§4). **B21** (batch17, audit
 `proposals/batch16/outside-pending224.md`): 25 run/90 case grup
-non-pending sesudah checkpoint B9c sebelum B10 (§6). **B22 baru**:
-regresi opsional grup fix-only batch15–19 di luar pending/B21
-(§6, sesudah B20, plafon tak berubah). Semua angka di bawah
+non-pending sesudah checkpoint B9c sebelum B10 (§6). **B22**:
+regresi opsional grup fix-only batch11–19 di luar pending/B21
+(§6, sesudah B20, plafon tak berubah; batch11–14 dipetakan
+batch23, `proposals/batch23/b22-mapping.md`). Semua angka di bawah
 TERAMATI dari inventaris HEAD `06d105c`, bukan dari run perangkat.
 Riwayat pembaruan batch6–9 ada di git log `5fa58a9`/`a2fd7ef` dan
 `proposals/batch10/runplan-update.md`.
@@ -98,10 +99,21 @@ grupnya wajib run ulang utuh).
   berubah, 0 klaim belum-verified baru di luar pending+B21,
   plafon tak berubah). Header `.h` berubah bisa menyentuh TU
   peng-include di luar peta notes — B22 adalah lantai regresi,
-  bukan bukti tak ada regresi lain. Catatan celah jujur: diff
-  source batch11–14 (81 file sejak `39a0939`) belum dipetakan
-  fix-only seperti ini; plafon tak terpengaruh (cakupan klaim
-  terbukti penuh di atas), hanya nilai regresinya belum terdaftar.
+  bukan bukti tak ada regresi lain.
+- **Fix-only batch11–14** (batch23, `proposals/batch23/
+  b22-mapping.md`; rentang persis `39a0939..6715210` = ekor
+  batch10 + audit label asm + batch11–14): 81 file `source/`
+  berubah, 2.321 baris ledger ber-TU di file itu (1.418
+  verified), disentuh 123 grup klaim. Sifat diff fix nyata
+  (label asm/mangling, CarCtrl/Ped/Automobile, vtable
+  DeleteScreen/scanner, semantik alcOpenDevice), bukan
+  kosmetik seperti batch15–19. Dari 123 grup: 100 sudah di
+  pending, 3 utuh di B21, 9 sudah di B22 lama, dan **11 grup
+  tambahan** masuk B22 (inti `camera core2 scripting
+  tasks_wave6 saveload world` 143 case; raksasa `tasks_wave9
+  tasks_wave10 tasks tasks_wave8 tasks_wave7` 4.121 case).
+  B22 gabungan batch11–19: **23 grup, 4.896 case, 790 baris
+  verified tersentuh, 0 klaim baru** (§6).
 - Sisa wave19 (belum pernah jalan): `emuimm gl2 libalc library
   rwstuff worldaudio` — 83 case.
 - Fix-only (tanpa case baru): `animation_wave15 audio15 ped_wave12
@@ -137,11 +149,12 @@ grupnya wajib run ulang utuh).
 - Di luar cakupan pending: 45 grup/5.039 case (inventaris ulang
   HEAD `06d105c` — angka sama persis; batch16 tidak menambah grup).
   Dari 45 itu, 14 grup asal masuk B21 (90 case jalan; grup raksasa
-  per nama case, §6) dan 12 grup masuk B22 regresi opsional
-  fix-only batch15–19 (632 case, §6; 3 di antaranya juga asal
-  B21); grup sisanya memuat 0 klaim belum-verified di luar
-  pending+B21 (termasuk raksasa `tasks_wave9` 1.821 case, `tasks`)
-  — tidak di-run, regresi murni; verified mereka sudah tercatat.
+  per nama case, §6) dan 23 grup masuk B22 regresi opsional
+  fix-only batch11–19 (4.896 case, §6; 3 di antaranya juga asal
+  B21, raksasa `tasks_wave9`/`tasks_wave10`/`tasks` kini di B22
+  raksasa); 11 grup sisanya memuat 0 klaim belum-verified di luar
+  pending+B21 dan tidak tersentuh diff fix-only — tidak di-run;
+  verified mereka sudah tercatat.
   `structural` tetap di-run sebagai smoke (§5).
 
 Filter loader hanya cocok **persis nama grup atau nama case**
@@ -315,7 +328,7 @@ Label B21 dipertahankan agar penomoran B10–B20 tidak bergeser,
 tetapi eksekusinya sesudah checkpoint apply B9c (§8) dan sebelum
 B10: densitas 224 klaim/90 case jauh di atas medium B10–B14, dan
 hasilnya ter-pull sebelum grup raksasa B15–B20 yang paling
-berisiko tunnel mati. B22 (regresi fix-only batch15–19, 0 klaim
+berisiko tunnel mati. B22 (regresi fix-only batch11–19, 0 klaim
 baru) paling akhir sesudah B20 dan boleh dilewati bila waktu/
 tunnel terbatas — catat pilihan di `run-log.tsv`.
 
@@ -510,7 +523,7 @@ run per-case `cases=1`.
 
 ```sh
 # B21 — 25 run, 90 case, plafon +224 klaim (TU-berubah dulu)
-run_group pedvehicle_water_train          # 7 case, 35 klaim (29 TU berubah)
+run_group pedvehicle_water_train          # 39 case (split batch20, dulu 7/35; klaim hitung ulang inventaris berikut)
 run_group rqtexdb                         # 6 case, 32 klaim (16)
 run_group ws01                            # 7 case, 19 klaim (10)
 run_group gameanim8                       # 10 case, 9 klaim (4)
@@ -580,30 +593,41 @@ pass/near-miss atau waktu longgar; plafon tetap 18.235.
   Farhan mengambil HP kembali — saat itu pull parsial terakhir,
   catat `cases done` terakhir, dan grup dinyatakan belum tuntas.
 
-### B22 regresi fix-only batch15–19 — 12 grup, 632 case, opsional (sesudah B20)
+### B22 regresi fix-only batch11–19 — 23 grup, 4.896 case, opsional (sesudah B20)
 
 Grup di luar pending yang klaimnya menyentuh TU `source/` berubah
-batch15–19 (§1; format `nama[case/baris-verified-tersentuh]` —
-kurung siku agar tak tercampur token pending `nama(case/klaim)`
-B1–B20, diurut tersentuh menurun): `rw2[77/125] lib2[79/65]
-world2[131/42] ped3[49/39] fx_wave5[156/38] hud2[9/28]
-vehicle[4/24] hud3[64/17] audio2[50/15] rwcore[5/10] pipes[3/5]
-lib[5/0]` — total 632 case,
-408 baris verified tersentuh, **0 klaim belum-verified baru**
-(semua klaim belum-verified grup ini sudah ter-cover pending+B21;
-`lib` 1 baris belum-verified tersentuh juga terklaim grup pending).
-Nilai run ini murni regresi atas diff kosmetik/stub/memcpy
-batch15–19: pass = tak ada regresi teramati di grup ini, fail/
-crash baru = regresi eksplisit (§9), bukan kenaikan verified.
-`lib2`/`world2`/`fx_wave5` di B21 hanya jalan 1 case — B22
-menjalankan grup utuhnya. Boleh dilewati/dipotong di batas grup
-bila tunnel/waktu terbatas; jangan mengorbankan B0–B21 demi B22.
+batch11–19 (§1; batch11–14 dipetakan
+`proposals/batch23/b22-mapping.md`; format
+`nama[case/baris-verified-tersentuh-gabungan]` — kurung siku agar
+tak tercampur token pending `nama(case/klaim)` B1–B20, diurut
+tersentuh menurun). Inti (18 grup, 775 case, 738 verified
+tersentuh): `lib2[79/130] rw2[77/125] camera[9/91] world2[131/50]
+core2[25/46] hud3[64/41] ped3[49/40] fx_wave5[156/38]
+scripting[12/34] vehicle[4/31] hud2[9/28] audio2[50/27]
+tasks_wave6[86/16] saveload[3/13] rwcore[5/10] lib[5/8]
+pipes[3/5] world[8/5]`. Raksasa (5 grup, 4.121 case, 52 verified
+tersentuh — opsional terakhir): `tasks_wave9[1821/18]
+tasks[223/13] tasks_wave10[1632/11] tasks_wave8[276/5]
+tasks_wave7[169/5]`; `tasks_wave10` adalah run yang sama dengan
+B21b opsional di atas — jangan jalan dua kali. Total 4.896 case,
+790 baris verified tersentuh, **0 klaim belum-verified baru**
+(semua klaim belum-verified grup ini sudah ter-cover pending+B21).
+Nilai run ini murni regresi: batch15–19 kosmetik/stub/memcpy,
+batch11–14 fix nyata label asm/logika/vtable (§1) — pass = tak
+ada regresi teramati di grup ini, fail/crash baru = regresi
+eksplisit (§9), bukan kenaikan verified; fail di TU batch11–14
+belum tentu regresi fix (baris verified-nya lulus sebelum fix,
+jalur adapter bisa baru). `lib2`/`world2`/`fx_wave5` di B21
+hanya jalan 1 case — B22 menjalankan grup utuhnya. Potong di
+batas grup bila tunnel/waktu terbatas (raksasa dulu yang
+dikorbankan); jangan mengorbankan B0–B21 demi B22.
 
 Total: B0 smoke/oracle + B1–B20 = **250 grup, 11.039 case**
 (+4 run B0), plafon kenaikan 5.375 klaim → 18.011; **dengan B21
 (25 run/90 case, dieksekusi sesudah B9c sebelum B10) total jalan
 11.129 case, plafon kenaikan 5.599 klaim → 18.235/18.265
-(99,84%)**; B22 opsional +632 case regresi, plafon sama. Risiko run
+(99,84%)**; B22 opsional +4.896 case regresi (inti 775),
+plafon sama. Risiko run
 penuh tanpa filter (jangan lakukan): satu file hasil untuk 16.078
 case, mati di tengah = semua hasil
 belum ter-pull hilang/tertimpa, tanpa titik simpan per grup —

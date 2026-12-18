@@ -2,6 +2,7 @@
 // libGTASA.so ab39a4ce... (TERAMATI unless noted). Shortcuts are commented.
 #include "L37AlBackends.h"
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -294,9 +295,13 @@ extern "C" int NullProc(void* arg) {
 extern "C" int null_start_playback(L37AlcDevice* device) {
     NullData* data = static_cast<NullData*>(P(device, 0x16200));
     // Orig meneruskan NullProc langsung ke StartThread
-    // (disasm null_start_playback ab39a4ce).
+    // (disasm null_start_playback ab39a4ce); NullProc returns
+    // int, StartThread wants void* (*)(void*) — cast via
+    // uintptr_t to keep the mismatch explicit, not hidden.
     void* thread = StartThread(
-        reinterpret_cast<void* (*)(void*)>(&NullProc), device);
+        reinterpret_cast<void* (*)(void*)>(
+            reinterpret_cast<std::uintptr_t>(&NullProc)),
+        device);
     data->thread = thread;
     return thread != nullptr ? 1 : 0;
 }

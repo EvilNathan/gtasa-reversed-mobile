@@ -12,6 +12,7 @@
 
 #include "RpUvAnim.h"
 
+#include <cstdint>
 #include <cstring>
 
 enum RwOpCombineType : int32; // bamatrix.h, Renderer/RwFrame.h
@@ -120,8 +121,13 @@ RtDictSchema _rpUVAnimDictSchema = {
     reinterpret_cast<RtDictEntryStreamReadCallBack>(
         &RtAnimAnimationStreamRead),
     nullptr, // streamReadCompatibilityCB
+    // Original table stores RtAnimAnimationStreamWrite
+    // (RwBool(const RtAnimAnimation*, RwStream*)) in the
+    // const void* (*)(const void*, RwStream*) slot; cast via
+    // uintptr_t to keep the mismatch explicit, not hidden.
     reinterpret_cast<RtDictEntryStreamWriteCallBack>(
-        &RtAnimAnimationStreamWrite),
+        reinterpret_cast<std::uintptr_t>(
+            &RtAnimAnimationStreamWrite)),
 };
 // Initial values TERAMATI from .data + relocations at
 // 0x852250 / 0x8522A8 (typeID, interp/anim keyframe sizes,

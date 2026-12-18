@@ -123,15 +123,15 @@ unsigned long long emu_ArraysStore(GLboolean skipGPU,
 // 0x250370. Whole-object copy over staticState, whatever
 // it previously owned is leaked (quirk kept).
 void* emu_ArraysLock(unsigned long long arrays) {
-    __builtin_memcpy(&staticState, FromHandle(arrays),
-                sizeof(staticState));
+    __builtin_memcpy(static_cast<void*>(&staticState),
+                     FromHandle(arrays), sizeof(staticState));
     return staticState.vertexPtr;
 }
 
 // 0x2503A8.
 void emu_ArraysUnlock(unsigned long long arrays) {
-    __builtin_memcpy(FromHandle(arrays), &staticState,
-                sizeof(staticState));
+    __builtin_memcpy(static_cast<void*>(FromHandle(arrays)),
+                     &staticState, sizeof(staticState));
 }
 
 // 0x2503B8.

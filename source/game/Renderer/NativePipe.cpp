@@ -42,7 +42,7 @@ void RegisterStream(RQVertexAttributeType type, uint32 count,
                     bool normalized, uint32 stride,
                     void* buffer, bool ownsBuffer) {
     _rpGeometryStreamBuilder builder;
-    std::memset(&builder, 0, sizeof(builder));
+    std::memset(static_cast<void*>(&builder), 0, sizeof(builder));
     builder.type = type;
     builder.desc.count = count;
     builder.desc.format = format;

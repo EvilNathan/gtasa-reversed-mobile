@@ -41,6 +41,20 @@ CVector2D MenuScreenDrawTextDirect(void* screen, GxtChar* text,
 
 } // namespace
 
+// Implicit in the original (no ctor/dtor/vtable/typeinfo
+// symbol, TERAMATI): the derived D0s call
+// SelectScreen::~SelectScreen directly. Defined empty here
+// (same pattern as CharSelectScreen/YesNoScreen/OkScreen)
+// because LoadScreen.h declares it, which makes it the key
+// function: without a definition no TU emits the vtable or
+// typeinfo, and UBSan vptr instrumentation of the inline
+// ctor then fails to link (batch22 ASan audit, 29 tests).
+// The generated body only chains to
+// CharSelectScreen::~CharSelectScreen (empty) and thus
+// SelectScreen::~SelectScreen -- the same net destruction
+// as the original derived D0s, no behaviour change.
+ConfirmationScreen::~ConfirmationScreen() {}
+
 // 0x367538
 float ConfirmationScreen::GetStartY() { return 140.0f; }
 
