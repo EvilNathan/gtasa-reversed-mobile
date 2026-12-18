@@ -85,7 +85,27 @@ DTREV_LINK=(-O2 -std=c++17 -fPIC -shared
     -Wl,--allow-shlib-undefined -Wl,--allow-multiple-definition
     -Wl,--no-as-needed -L"$BUILD/stublib" -lGTASA
     -llog -ldl -lm)
-"$CXX" "${DTREV_LINK[@]}" -o "$BUILD/lib/arm64-v8a/libdtrev.so" native/tests/*.cpp native/noop.cpp
+# Compile adapters once, in parallel, to cached .o (the old form
+# recompiled all ~236 test files serially in EACH of the two links
+# below -- ~1h on this VM). An .o is stale when its source or any
+# shared native header/generated include is newer.
+mkdir -p "$BUILD/obj"
+DTREV_OBJS=()
+for src in native/tests/*.cpp native/noop.cpp; do
+    obj="$BUILD/obj/$(basename "$src" .cpp).o"
+    DTREV_OBJS+=("$obj")
+    if [ ! -f "$obj" ] || [ "$src" -nt "$obj" ] \
+       || [ native/framework.h -nt "$obj" ] \
+       || [ native/cases.inc -nt "$obj" ] \
+       || [ native/ledger.inc -nt "$obj" ]; then
+        echo "$src $obj"
+    fi
+done > "$BUILD/obj/stale.txt"
+echo "adapter objects: ${#DTREV_OBJS[@]} total, $(wc -l < "$BUILD/obj/stale.txt") to compile"
+xargs -r -P"$(nproc)" -L1 sh -c \
+    '"$0" -O2 -std=c++17 -fPIC -c "$1" -o "$2"' "$CXX" \
+    < "$BUILD/obj/stale.txt"
+"$CXX" "${DTREV_LINK[@]}" -o "$BUILD/lib/arm64-v8a/libdtrev.so" "${DTREV_OBJS[@]}"
 # stub symbols nothing provides (not exported by original/deps/system)
 python3 tools/gen_stubs.py "$BUILD/lib/arm64-v8a/libdtrev.so" \
     "$BUILD/lib/arm64-v8a/libGTASA.so" "$BUILD/stubs.S" \
@@ -95,7 +115,7 @@ python3 tools/gen_stubs.py "$BUILD/lib/arm64-v8a/libdtrev.so" \
 python3 tools/gen_aliases.py "$BUILD/defined.txt" "$ROOT/ledger/functions-arm64.csv" \
     "$BUILD/aliases.S" "$ROOT/build-android/libgtarev.a"
 "$CXX" "${DTREV_LINK[@]}" -o "$BUILD/lib/arm64-v8a/libdtrev.so" \
-    native/tests/*.cpp native/noop.cpp "$BUILD/stubs.S" "$BUILD/aliases.S"
+    "${DTREV_OBJS[@]}" "$BUILD/stubs.S" "$BUILD/aliases.S"
 python3 tools/neuter_init.py "$BUILD/lib/arm64-v8a/libdtrev.so"
 echo "libdtrev.so: $(du -h "$BUILD/lib/arm64-v8a/libdtrev.so" | cut -f1)"
 
