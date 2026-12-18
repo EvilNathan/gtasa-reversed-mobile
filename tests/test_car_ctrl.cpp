@@ -231,8 +231,48 @@ extern "C" void stub_fn_121() asm("_ZN7CEntity40GetDistanceFromCentreOfMassToBas
 void stub_fn_121() {}
 extern "C" void stub_fn_122() asm("_ZN7CMatrixaSERKS_");
 void stub_fn_122() {}
-extern "C" void stub_fn_123() asm("_ZN7CVector9NormaliseEv");
-void stub_fn_123() {}
+extern "C" void stub_fn_123(CVector* self)
+    asm("_ZN7CVector9NormaliseEv");
+void stub_fn_123(CVector* self) {
+    float m = std::sqrt(self->x * self->x + self->y * self->y +
+                        self->z * self->z);
+    if (m > 0.0f) {
+        self->x /= m;
+        self->y /= m;
+        self->z /= m;
+    }
+}
+// Capture AddProjectile + DistToMathematicalLine untuk fix
+// PossiblyFireHSMissile/FireHeliRocketsAtTarget (disasm
+// ab39a4ce 0x3BDD08/0x3BEAE8).
+static int g_projCalls = 0;
+static int g_projWeapon = -1;
+static float g_projSpawn[3] = {0, 0, 0};
+static float g_projSpeed = 0.0f;
+static const void* g_projTarget = nullptr;
+extern "C" void stub_add_projectile(void*, int weapon, CVector spawn,
+                                    float speed, CVector*,
+                                    void* target)
+    asm("_ZN15CProjectileInfo13AddProjectileEP7CEntity11eWeaponType"
+        "7CVectorfPS3_S1_");
+void stub_add_projectile(void*, int weapon, CVector spawn,
+                         float speed, CVector*, void* target) {
+    ++g_projCalls;
+    g_projWeapon = weapon;
+    g_projSpawn[0] = spawn.x;
+    g_projSpawn[1] = spawn.y;
+    g_projSpawn[2] = spawn.z;
+    g_projSpeed = speed;
+    g_projTarget = target;
+}
+static float g_distLineResult = 0.0f;
+extern "C" float stub_dist_line(const CVector*, const CVector*,
+                                const CVector*)
+    asm("_ZN10CCollision22DistToMathematicalLineEPK7CVectorS2_S2_");
+float stub_dist_line(const CVector*, const CVector*,
+                     const CVector*) {
+    return g_distLineResult;
+}
 extern "C" void stub_fn_124() asm("_ZN7CWanted14AreFbiRequiredEv");
 void stub_fn_124() {}
 extern "C" void stub_fn_125() asm("_ZN7CWanted15AreArmyRequiredEv");
@@ -433,6 +473,86 @@ int main() {
     CHECK(g_hasCollisionCalls == 1);  // tidak lanjut
     CHECK((*reinterpret_cast<uint8*>(vehStorage + 0x5A) >> 3) ==
           12);
+
+    // PossiblyFireHSMissile/FireHeliRocketsAtTarget (fix disasm
+    // ab39a4ce): bucket timer, dist, dot, spawn, weapon.
+    {
+        alignas(16) static char tgtStorage[0x800];
+        std::memset(vehStorage, 0, sizeof(vehStorage));
+        std::memset(tgtStorage, 0, sizeof(tgtStorage));
+        char* mat = vehStorage + 0x800;
+        *reinterpret_cast<void**>(vehStorage + 0x18) = mat;
+        // right (1,0,0), forward (0,1,0), up (0,0,1), pos 10,20,30
+        *reinterpret_cast<float*>(mat + 0x00) = 1.0f;
+        *reinterpret_cast<float*>(mat + 0x14) = 1.0f;
+        *reinterpret_cast<float*>(mat + 0x28) = 1.0f;
+        *reinterpret_cast<float*>(mat + 0x30) = 10.0f;
+        *reinterpret_cast<float*>(mat + 0x34) = 20.0f;
+        *reinterpret_cast<float*>(mat + 0x38) = 30.0f;
+        *reinterpret_cast<float*>(vehStorage + 0x08) = 10.0f;
+        *reinterpret_cast<float*>(vehStorage + 0x0C) = 20.0f;
+        *reinterpret_cast<float*>(vehStorage + 0x10) = 30.0f;
+        // target 100 di depan
+        *reinterpret_cast<float*>(tgtStorage + 0x08) = 10.0f;
+        *reinterpret_cast<float*>(tgtStorage + 0x0C) = 120.0f;
+        *reinterpret_cast<float*>(tgtStorage + 0x10) = 30.0f;
+        uint32* timerNow =
+            reinterpret_cast<uint32*>(stub_data_100);
+        uint32* timerPrev =
+            reinterpret_cast<uint32*>(stub_data_101);
+        *timerNow = 10000;
+        *timerPrev = 0;
+        g_projCalls = 0;
+        CCarCtrl::PossiblyFireHSMissile(
+            veh, reinterpret_cast<CEntity*>(tgtStorage));
+        CHECK(g_projCalls == 1);
+        CHECK(g_projWeapon == 20);
+        CHECK(std::fabs(g_projSpawn[0] - 10.0f) < 1e-6f);
+        CHECK(std::fabs(g_projSpawn[1] - 24.0f) < 1e-6f);
+        CHECK(std::fabs(g_projSpawn[2] - 27.0f) < 1e-6f);
+        CHECK(g_projSpeed == 1.0f);
+        CHECK(g_projTarget == tgtStorage);
+        // bucket sama -> tidak menembak
+        *timerPrev = 10500;
+        CCarCtrl::PossiblyFireHSMissile(
+            veh, reinterpret_cast<CEntity*>(tgtStorage));
+        CHECK(g_projCalls == 1);
+        // terlalu dekat (dist 20 <= 30)
+        *timerPrev = 0;
+        *reinterpret_cast<float*>(tgtStorage + 0x0C) = 40.0f;
+        CCarCtrl::PossiblyFireHSMissile(
+            veh, reinterpret_cast<CEntity*>(tgtStorage));
+        CHECK(g_projCalls == 1);
+        // FireHeli: byte +0x6A3, bucket 250, garis < 7
+        *reinterpret_cast<float*>(tgtStorage + 0x0C) = 70.0f;
+        g_distLineResult = 3.0f;
+        *reinterpret_cast<uint8*>(vehStorage + 0x6A3) = 0;
+        CCarCtrl::FireHeliRocketsAtTarget(
+            reinterpret_cast<CAutomobile*>(veh),
+            reinterpret_cast<CEntity*>(tgtStorage));
+        CHECK(g_projCalls == 2);
+        CHECK(g_projWeapon == 19);
+        CHECK(g_projTarget == nullptr);
+        float side = (((static_cast<uint64>(10000) *
+                        0x10624DD3ull) >>
+                       36) &
+                      1)
+                         ? -1.5f
+                         : 1.5f;
+        CHECK(std::fabs(g_projSpawn[0] - (10.0f + side)) < 1e-6f);
+        CHECK(std::fabs(g_projSpawn[1] - 24.0f) < 1e-6f);
+        *reinterpret_cast<uint8*>(vehStorage + 0x6A3) = 1;
+        CCarCtrl::FireHeliRocketsAtTarget(
+            reinterpret_cast<CAutomobile*>(veh),
+            reinterpret_cast<CEntity*>(tgtStorage));
+        CHECK(g_projCalls == 2);  // byte gate
+        *reinterpret_cast<uint8*>(vehStorage + 0x6A3) = 4;
+        g_distLineResult = 7.0f;
+        CCarCtrl::FireHeliRocketsAtTarget(
+            reinterpret_cast<CAutomobile*>(veh),
+            reinterpret_cast<CEntity*>(tgtStorage));
+        CHECK(g_projCalls == 2);  // garis >= 7
+    }
 
     // Init statics (TERAMATI initial values)
     CCarCtrl::Init();

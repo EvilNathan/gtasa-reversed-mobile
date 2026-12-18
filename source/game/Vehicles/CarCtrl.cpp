@@ -4079,10 +4079,14 @@ void CCarCtrl::GetAIHeliToAttackPlayer(CAutomobile* pVeh) {
         CGeneral::GetATanOfXY(player.x - pos.x, player.y - pos.y);
     float dist = sqrtf((player.x - pos.x) * (player.x - pos.x) +
                        (player.y - pos.y) * (player.y - pos.y));
+    // bSlowDownAtTarget=false (TERAMATI disasm ab39a4ce
+    // 0x3BAAA4 mov w1,wzr); tail-call FireHeliRocketsAtTarget
+    // (0x3BAAE0 b) sesudah TestWhetherToFirePlaneGuns.
     FlyAIHeliInCertainDirection(static_cast<CHeli*>(pVeh), angle,
                                 dist > 50.0f ? dist - 50.0f : 0.0f,
-                                true);
+                                false);
     TestWhetherToFirePlaneGuns(veh, FindPlayerEntity(-1));
+    FireHeliRocketsAtTarget(pVeh, FindPlayerEntity(-1));
 }
 
 // 0x3BAAF8
@@ -4176,6 +4180,8 @@ void CCarCtrl::GetAIPlaneToDoDogFight(CAutomobile* pVeh) {
     At<float>(veh, 0xBF4) = angle + jitter;
     FlyAIPlaneInCertainDirection(static_cast<CPlane*>(pVeh));
     TestWhetherToFirePlaneGuns(veh, target);
+    // Tail-call (TERAMATI disasm ab39a4ce 0x3BBAC4 b).
+    PossiblyFireHSMissile(veh, target);
 }
 
 // 0x3BBAC8
@@ -4224,48 +4230,86 @@ void CCarCtrl::TestWhetherToFirePlaneGuns(CVehicle* pPlane,
         pPlane->FireFixedMachineGuns();
 }
 
-// 0x3BDD08
+// AddProjectile/DistToMathematicalLine di luar slice ini;
+// deklarasi alias ke mangled asli (sink, bukan klaim isi).
+// 0x6FE51C / 0x39D830.
+void AddProjectileAlias(CEntity*, int32, CVector, float, CVector*,
+                        CEntity*)
+    asm("_ZN15CProjectileInfo13AddProjectileEP7CEntity11eWeaponType"
+        "7CVectorfPS3_S1_");
+float DistToMathematicalLineAlias(const CVector*, const CVector*,
+                                  const CVector*)
+    asm("_ZN10CCollision22DistToMathematicalLineEPK7CVectorS2_S2_");
+
+// 0x3BDD08. Gerbang timer = bucket 2000 ms berubah (disasm
+// ab39a4ce: now/2000 == prev/2000 -> return; magic 0x10624dd3
+// lsr 39), dist di (30,160), dot(rel normal, forward) > 0.8,
+// spawn = pos + forward*4 - up*3, weapon 20, speed 1.0,
+// direction = &mat.xy, target = pTargetEntity (TERAMATI).
 void CCarCtrl::PossiblyFireHSMissile(CVehicle* pPlane,
                                      CEntity* pTargetEntity) {
     if (!pTargetEntity)
         return;
+    if (CTimer::m_snTimeInMilliseconds / 2000 ==
+        CTimer::m_snPreviousTimeInMilliseconds / 2000)
+        return;
     CVector pos = EntityPos(pPlane);
     CVector tp = EntityPos(pTargetEntity);
-    float dist = sqrtf((tp.x - pos.x) * (tp.x - pos.x) +
-                       (tp.y - pos.y) * (tp.y - pos.y) +
-                       (tp.z - pos.z) * (tp.z - pos.z));
-    if (dist > 160.0f)
+    CVector rel(tp.x - pos.x, tp.y - pos.y, tp.z - pos.z);
+    float dist = sqrtf(rel.x * rel.x + rel.y * rel.y +
+                       rel.z * rel.z);
+    if (dist >= 160.0f || dist <= 30.0f)
         return;
-    uint32 now = CTimer::m_snTimeInMilliseconds;
-    if (now < At<uint32>(pPlane, 0x688) + 2000)
+    rel.Normalise();
+    CMatrix* mat = pPlane->m_pMat;  // orig deref tanpa cek null
+    CVector forward(mat->xy, mat->yy, mat->zy);
+    if (rel.x * forward.x + rel.y * forward.y +
+            rel.z * forward.z <=
+        0.8f)
         return;
-    At<uint32>(pPlane, 0x688) = now;
-    class CProjectileInfoAdd {
-    public:
-        static void AddProjectile(CEntity*, int32, CVector, float,
-                                  CVector*, CEntity*);
-    };
-    void (*add)(CEntity*, int32, CVector, float, CVector*,
-                CEntity*) = nullptr;
-    (void)add;
+    CVector spawn(pos.x + forward.x * 4.0f - mat->xz * 3.0f,
+                  pos.y + forward.y * 4.0f - mat->yz * 3.0f,
+                  pos.z + forward.z * 4.0f - mat->zz * 3.0f);
+    AddProjectileAlias(pPlane, 20, spawn, 1.0f, &forward,
+                       pTargetEntity);
 }
 
-// 0x3BEAE8
+// 0x3BEAE8. Byte +0x6A3 harus 0 atau 4 ((b|4)==4), bucket
+// 250 ms berubah, dist 3D < 80, jarak ke garis forward < 7,
+// spawn = pos + forward*4 +- right*1.5 (tanda dari bit36
+// now*0x10624dd3), weapon 19, speed 1.0, target nullptr
+// (TERAMATI disasm ab39a4ce). Orig tanpa cek null target;
+// cek dipertahankan (divergensi hanya kasus crash orig).
 void CCarCtrl::FireHeliRocketsAtTarget(CAutomobile* pVeh,
                                        CEntity* pTarget) {
+    CVehicle* veh = static_cast<CVehicle*>(pVeh);
+    if ((At<uint8>(veh, 0x6A3) | 4) != 4)
+        return;
+    uint32 now = CTimer::m_snTimeInMilliseconds;
+    if (now / 250 ==
+        CTimer::m_snPreviousTimeInMilliseconds / 250)
+        return;
     if (!pTarget)
         return;
-    CVehicle* veh = static_cast<CVehicle*>(pVeh);
     CVector pos = EntityPos(veh);
     CVector tp = EntityPos(pTarget);
     float dist = sqrtf((tp.x - pos.x) * (tp.x - pos.x) +
-                       (tp.y - pos.y) * (tp.y - pos.y));
-    if (dist > 80.0f)
+                       (tp.y - pos.y) * (tp.y - pos.y) +
+                       (tp.z - pos.z) * (tp.z - pos.z));
+    if (dist >= 80.0f)
         return;
-    uint32 now = CTimer::m_snTimeInMilliseconds;
-    if (now < At<uint32>(veh, 0x68C) + 1000)
+    CMatrix* mat = veh->m_pMat;
+    CVector forward(mat->xy, mat->yy, mat->zy);
+    CVector ahead(pos.x + forward.x, pos.y + forward.y,
+                  pos.z + forward.z);
+    if (DistToMathematicalLineAlias(&pos, &ahead, &tp) >= 7.0f)
         return;
-    At<uint32>(veh, 0x68C) = now;
+    uint64 prod = static_cast<uint64>(now) * 0x10624DD3ull;
+    float side = ((prod >> 36) & 1) ? -1.5f : 1.5f;
+    CVector spawn(pos.x + forward.x * 4.0f + mat->xx * side,
+                  pos.y + forward.y * 4.0f + mat->yx * side,
+                  pos.z + forward.z * 4.0f + mat->zx * side);
+    AddProjectileAlias(veh, 19, spawn, 1.0f, &forward, nullptr);
 }
 
 // 0x3AAFCC (INFERENSI walk detail; statics TERAMATI)
