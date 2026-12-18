@@ -928,7 +928,7 @@ bool setup(dt::Ctx& c, Sides& s) {
 
     // billingMutex: buffer adapter, mutex di offset 0
     // (layout ANDMutex L40 / pthread_mutex_t orig).
-    static alignas(8) char mutexBuf[0x30];
+    alignas(8) static char mutexBuf[0x30];
     static bool mutexInit = false;
     if (!mutexInit) {
         std::memset(mutexBuf, 0, sizeof mutexBuf);
@@ -1232,9 +1232,9 @@ DT_TEST(wave35, w35_service_link,
     std::string longId(600, 'a');
     const char* names[] = {"", "com.example.app",
                            "a b&c=%s%n", longId.c_str()};
-    for (int retBool : {0, 1, 2, 255}) {
+    for (int rb : {0, 1, 2, 255}) {
         Preset p;
-        p.retBool = retBool;
+        p.retBool = rb;
         for (const char* n : names)
             compare2(c, s, p, "ServiceIsAppInstalled",
                      [&](int side) {

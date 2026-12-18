@@ -1417,7 +1417,7 @@ DT_TEST(wave36, w36_egl_screen, "_Z20OS_ThreadMakeCurrentv",
 
     // Mutex EGL adapter: layout ANDMutex/pthread_mutex_t
     // offset 0 (preseden wave35 billingMutex).
-    static alignas(8) char mutexBuf[0x30];
+    alignas(8) static char mutexBuf[0x30];
     static bool mutexInit = false;
     if (!mutexInit) {
         std::memset(mutexBuf, 0, sizeof mutexBuf);
