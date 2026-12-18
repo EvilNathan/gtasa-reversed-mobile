@@ -15535,15 +15535,48 @@ DT_TEST(library, openal_efx_livecontext,
     void* devR = rOpen(nullptr);
     c.check((devO != nullptr) == (devR != nullptr),
             "alcOpenDevice nullness (probe)");
-    if (!devO || !devR) return; // probe result, not adapter failure
+    // Fail-closed (audit hostaudit-library, "Risiko inflasi" #1): case
+    // ini mengklaim 17 simbol EFX yang hanya teruji bila device+context
+    // hidup di KEDUA sisi. Probe gagal -- termasuk null di kedua sisi,
+    // yang lolos cek nullness di atas -- harus menggagalkan case, bukan
+    // return netral: loader menghitung pass = failures==0 && checks>0,
+    // jadi return sesudah cek nullness tetap pass dan menaikkan 17
+    // klaim tanpa satu pun simbol EFX dipanggil.
+    if (!devO || !devR) {
+        char probeMsg[192];
+        std::snprintf(probeMsg, sizeof probeMsg,
+                      "alcOpenDevice probe failed (orig=%s rev=%s): "
+                      "live-context EFX sweep not run, claims must not rise",
+                      devO ? "ok" : "null", devR ? "ok" : "null");
+        c.check(false, probeMsg);
+        return;
+    }
     const i32 attrs[] = {0x20003, 4, 0}; // ALC_MAX_AUXILIARY_SENDS=4
     void* ctxO = oCreate(devO, attrs);
     void* ctxR = rCreate(devR, attrs);
     c.check((ctxO != nullptr) == (ctxR != nullptr),
             "alcCreateContext nullness (probe)");
-    if (!ctxO || !ctxR) return;
+    if (!ctxO || !ctxR) {
+        char probeMsg[192];
+        std::snprintf(probeMsg, sizeof probeMsg,
+                      "alcCreateContext probe failed (orig=%s rev=%s): "
+                      "live-context EFX sweep not run, claims must not rise",
+                      ctxO ? "ok" : "null", ctxR ? "ok" : "null");
+        c.check(false, probeMsg);
+        return;
+    }
     // Separate LocalContext keys/globals per lib: both can be current.
-    c.expectEq(oMake(ctxO), rMake(ctxR), "alcMakeContextCurrent");
+    const u8 curO = oMake(ctxO), curR = rMake(ctxR);
+    c.expectEq(curO, curR, "alcMakeContextCurrent");
+    if (!curO || !curR) {
+        char probeMsg[192];
+        std::snprintf(probeMsg, sizeof probeMsg,
+                      "alcMakeContextCurrent failed (orig=%d rev=%d): "
+                      "live-context EFX sweep not run, claims must not rise",
+                      int(curO), int(curR));
+        c.check(false, probeMsg);
+        return;
+    }
     auto cmpErr = [&](const char* what) {
         c.expectEq(oErr(), rErr(), what);
     };

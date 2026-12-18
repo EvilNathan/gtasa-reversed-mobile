@@ -7,10 +7,19 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 DT = ROOT / "device-test"
 
 cases = []
+# Separator allows // comments between claims and C++ string
+# concatenation ("..." "...") inside one claim; without this, 4 cases
+# (jpeg_huffman_dct_helpers, wanted_crimes, generic_matrix_blend,
+# w77_nv_texture) silently never entered kCases.
+S = r"(?:\s|//[^\n]*\n)*"
 for f in sorted((DT / "native/tests").glob("*.cpp")):
     text = f.read_text()
-    for m in re.finditer(r"DT_TEST\(\s*(\w+)\s*,\s*(\w+)\s*((?:\s*,\s*\"[^\"]*\")*)\s*\)", text):
-        syms = re.findall(r'"([^"]*)"', m.group(3))
+    for m in re.finditer(r"DT_TEST\(" + S + r"(\w+)" + S + "," + S +
+                         r"(\w+)((?:" + S + "," + S +
+                         r'"(?:[^"]*)"(?:\s*"[^"]*")*)*)' + S + r"\)", text):
+        syms = ["".join(re.findall(r'"([^"]*)"', c))
+                for c in re.findall(r',\s*("(?:[^"]*)"(?:\s*"[^"]*")*)',
+                                    m.group(3))]
         cases.append((m.group(1), m.group(2), syms, f.name))
 
 names = [c[1] for c in cases]

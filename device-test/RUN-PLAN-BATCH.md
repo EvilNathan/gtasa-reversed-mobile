@@ -561,3 +561,44 @@ Farhan (§3). Build APK host: `cases=16042` teramati pada build
 compile-check arm64 per file hijau, build APK penuh batch8
 belum selesai saat catatan ini ditulis. Semua klaim batch6–8
 BELUM TERBUKTI sampai run perangkat.
+
+## 12. Pembaruan batch9 + audit host (koordinator pengganti 2026-12-19 00:00 WIB)
+
+ADB masih mati persis seperti §11 (`proxy closed during CONNECT`
+ke `100.103.107.67:5555`, `127.0.0.1:15022` offline berulang
+sesudah reconnect; foreground tidak bisa dicek). Run perangkat
+tertunda sampai Farhan memberi port wireless-debug + kode pairing
+baru (§3); verified tetap **12.636/18.265 (69,18%)**.
+
+Kerja host gelombang ini (6 worker: 4 audit + 2 fix, laporan audit
+di `proposals/hostaudit-*.md`, untracked):
+
+- Inventaris §11 terkonfirmasi persis oleh hitung ulang independen
+  (selisih 0 semua angka). Temuan sampingan: 4 case yatim tak
+  ter-parse regex lama (konkatenasi string/komentar antar-klaim:
+  `lib/jpeg_huffman_dct_helpers`, `coremath8/wanted_crimes`,
+  `skin_hanim/generic_matrix_blend`, `wave77/w77_nv_texture`).
+  `tools/gen_includes.py` diperbaiki (separator komentar +
+  konkatenasi); keempatnya kini masuk `kCases`.
+- Audit 38 belum terklaim: 37 memang tak terjangkau adapter jujur,
+  1 terlewat — `_rwOpenGLRasterRenderFast` @0x2423DC kini
+  di-adapter `batch9/b9_rasterfast` (1 case/1 klaim, pola fixture
+  sprite batch2, konstanta scaled=0/opaque=1 dibedakan teramati).
+  Sisa belum terklaim **37 baris**; plafon inventaris
+  **18.228/18.265 (99,80%)**, plafon pending 18.004.
+- `library/openal_efx_livecontext` (17 klaim) dibuat fail-closed:
+  probe device/context/current gagal di sisi mana pun = case fail,
+  bukan pass netral yang menaikkan 17 simbol tak terpanggil.
+- Spot-audit kualitas: library sampel 17 kuat/12 sedang/1 lemah;
+  RenderWare wave15 driver generik ±56% lemah menurut sampel
+  (325 simbol) — sebelum run besar, perkuat entry wave15 lemah
+  atau catat tier bukti di notes ledger saat apply; audit sampel
+  batch renderware + wave19 belum dilakukan. Risiko lain tercatat:
+  resolusi opsional wave29, klaim massal orakel parsial,
+  globalctor tier eksternal 49 klaim paling mungkin crash/fail
+  (jalankan terfilter `globalctor` terpisah).
+- Angka baru terhitung gen: **236 file test, 295 grup, 16.077
+  case, 18.228 klaim unik**; pending **250 grup/11.038 case**
+  (batch9 +1/+1, 3 case yatim grup pending +3). Build APK penuh
+  dari state ini wajib hijau sebelum install/run (§4; build lama
+  pra-batch8 yang tabrakan output dimatikan koordinator).
