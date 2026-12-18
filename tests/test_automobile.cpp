@@ -259,11 +259,6 @@ WEAK long stub_135() asm("_ZN22CEventEditableResponseC2Ev");
 WEAK long stub_135() { return 0; }
 WEAK long stub_136() asm("_ZN22CEventEditableResponseD2Ev");
 WEAK long stub_136() { return 0; }
-WEAK alignas(16) char stub_137[8192] asm("_ZN30CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR19CPedDamageResponseb");
-WEAK long stub_138() asm("_ZN30CPedDamageResponseCalculatorC1EPK7CEntityf11eWeaponType14ePedPieceTypesb");
-WEAK long stub_138() { return 0; }
-WEAK long stub_139() asm("_ZN30CPedDamageResponseCalculatorD1Ev");
-WEAK long stub_139() { return 0; }
 WEAK long stub_140() asm("_ZN4CPad10StartShakeEshj");
 WEAK long stub_140() { return 0; }
 WEAK long stub_141() asm("_ZN4CPad11GetLookLeftEb");
@@ -312,7 +307,6 @@ WEAK long stub_162() asm("_ZN4Fx_c9AddDebrisER7CVectorR6RwRGBAfi");
 WEAK long stub_162() { return 0; }
 WEAK long stub_163() asm("_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff");
 WEAK long stub_163() { return 0; }
-WEAK alignas(16) char stub_164[8192] asm("_ZN5CBike20DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS6_");
 WEAK long stub_165() asm("_ZN5CDoor13ProcessImpactEP8CVehicleR7CVectorS3_S3_");
 WEAK long stub_165() { return 0; }
 WEAK long stub_166() asm("_ZN5CDoor4OpenEf");
@@ -336,8 +330,6 @@ WEAK alignas(16) char stub_176[8192] asm("_ZN6CPools11ms_pPedPoolE");
 WEAK alignas(16) char stub_177[8192] asm("_ZN6CPools14ms_pObjectPoolE");
 WEAK long stub_178() asm("_ZN6CStats13IncrementStatEtf");
 WEAK long stub_178() { return 0; }
-WEAK long stub_179() asm("_ZN6CStats23GetFatAndMuscleModifierE16eStatModAbilities");
-WEAK long stub_179() { return 0; }
 WEAK alignas(16) char stub_180[8192] asm("_ZN6CTimer12ms_fTimeStepE");
 WEAK alignas(16) char stub_181[8192] asm("_ZN6CTimer14m_FrameCounterE");
 WEAK alignas(16) char stub_182[8192] asm("_ZN6CTimer22m_snTimeInMillisecondsE");
@@ -427,7 +419,6 @@ WEAK long stub_228() asm("_ZN7CObjectC1Ev");
 WEAK long stub_228() { return 0; }
 WEAK long stub_229() asm("_ZN7CObjectnwEm");
 WEAK long stub_229() { return 0; }
-WEAK alignas(16) char stub_230[8192] asm("_ZN7CRemote32TakeRemoteControlledCarFromPlayerEb");
 WEAK long stub_231() asm("_ZN7CVector15NormaliseAndMagEv");
 WEAK long stub_231() { return 0; }
 WEAK long stub_232() asm("_ZN7CVector9NormaliseEv");
@@ -588,7 +579,6 @@ WEAK long stub_316() asm("_ZN9CPhysical14CheckCollisionEv");
 WEAK long stub_316() { return 0; }
 WEAK long stub_317() asm("_ZN9CPhysical14ProcessControlEv");
 WEAK long stub_317() { return 0; }
-WEAK alignas(16) char stub_318[8192] asm("_ZN9CPhysical16AddToMovingListEv");
 WEAK long stub_319() asm("_ZN9CPhysical16ProcessCollisionEv");
 WEAK long stub_319() { return 0; }
 WEAK long stub_320() asm("_ZN9CPhysical18AddCollisionRecordEP7CEntity");
@@ -635,10 +625,6 @@ WEAK long stub_340() asm("_ZNK5CDoor17GetAngleOpenRatioEv");
 WEAK long stub_340() { return 0; }
 WEAK long stub_341() asm("_ZNK5CDoor8IsClosedEv");
 WEAK long stub_341() { return 0; }
-WEAK long stub_342() asm("_ZNK5CPoolI4CPedE5GetAtEi");
-WEAK long stub_342() { return 0; }
-WEAK long stub_343() asm("_ZNK5CPoolI7CObjectE5GetAtEi");
-WEAK long stub_343() { return 0; }
 WEAK long stub_344() asm("_ZNK7CMatrix8UpdateRWEv");
 WEAK long stub_344() { return 0; }
 WEAK long stub_345() asm("_ZNK8CVehicle12IsUpsideDownEv");

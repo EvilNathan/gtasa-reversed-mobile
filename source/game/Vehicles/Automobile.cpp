@@ -1837,7 +1837,7 @@ namespace {
 void PhysicalRemoveFromMovingList(void* physical)
     asm("_ZN9CPhysical20RemoveFromMovingListEv");
 void PhysicalAddToMovingList(void* physical)
-    asm("_ZN9CPhysical16AddToMovingListEv");
+    asm("_ZN9CPhysical15AddToMovingListEv");
 } // namespace
 
 // 0x67F474
@@ -2755,12 +2755,12 @@ void ObjectCtorModel(void* object, int32 model, bool a)
     asm("_ZN7CObjectC1Eib");
 void PedDamageCalcCtor(void* c, const CEntity* e, float d,
                        int32 weapon, int32 piece, bool a)
-    asm("_ZN30CPedDamageResponseCalculatorC1EPK7CEntityf11eWeaponType14ePedPieceTypesb");
+    asm("_ZN28CPedDamageResponseCalculatorC1EPK7CEntityf11eWeaponType14ePedPieceTypesb");
 void PedDamageCalcDtor(void* c)
-    asm("_ZN30CPedDamageResponseCalculatorD1Ev");
+    asm("_ZN28CPedDamageResponseCalculatorD1Ev");
 void PedDamageCalcCompute(void* c, CPed* ped, void* response,
                           bool a)
-    asm("_ZN30CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR19CPedDamageResponseb");
+    asm("_ZN28CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR18CPedDamageResponseb");
 void EventDamageCtor(void* e, CEntity* src, uint32 time,
                      int32 weapon, int32 piece, uint8 dir, bool a,
                      bool b)
@@ -2778,8 +2778,28 @@ void EventKnockOffBikeDtor(void* e)
     asm("_ZN18CEventKnockOffBikeD1Ev");
 void EventGroupAdd(void* group, void* event, bool a)
     asm("_ZN11CEventGroup3AddER6CEventb");
-CPed* PedPoolGetAt(int32 i) asm("_ZNK5CPoolI4CPedE5GetAtEi");
-CObject* ObjectPoolGetAt(int32 i) asm("_ZNK5CPoolI7CObjectE5GetAtEi");
+// CPool<T,U>::GetAt is inlined in the original (no out-of-line
+// symbol in the ledger; the real pools are CPool<CPed,CCopPed>
+// and CPool<CObject,CCutsceneObject>), so define it locally
+// from the pool layout (TERAMATI, Core/Pools.h + Rope.cpp /
+// Streaming.cpp pool scans): storage +0x00, flag bytes +0x08
+// (bit 7 / signed < 0 = free slot), size +0x10. Stride is
+// sizeof(U): ped 0x9C8 (CCopPed), object 0x220
+// (CCutsceneObject). No bounds check, as in the other pool
+// scans; the caller bounds i by the pool size. Returns
+// nullptr for a free slot.
+CPed* PedPoolGetAt(int32 i) {
+    if (At<int8*>(PedPool, 0x8)[i] < 0)
+        return nullptr;
+    return reinterpret_cast<CPed*>(At<char*>(PedPool, 0x0) +
+                                   i * 0x9C8);
+}
+CObject* ObjectPoolGetAt(int32 i) {
+    if (At<int8*>(ObjectPool, 0x8)[i] < 0)
+        return nullptr;
+    return reinterpret_cast<CObject*>(At<char*>(ObjectPool, 0x0) +
+                                      i * 0x220);
+}
 void WeaponCtor(void* w, int32 type, int32 ammo)
     asm("_ZN7CWeaponC1E11eWeaponTypei");
 void WeaponFireInstantHit(void* w, CEntity* a, CVector* b,
@@ -3400,7 +3420,7 @@ void CAutomobile::ProcessHarvester() {
     };
     if (speed2d > 0.01f) {
         if (CTimer::m_FrameCounter & 1) {
-            int32 poolSize = At<int32>(PedPool, 0x8);
+            int32 poolSize = At<int32>(PedPool, 0x10);
             for (int32 i = poolSize - 1; i >= 0; --i) {
                 CPed* ped = PedPoolGetAt(i);
                 if (!ped || ped->IsPlayer())
@@ -3412,7 +3432,7 @@ void CAutomobile::ProcessHarvester() {
                 }
             }
         } else {
-            int32 poolSize = At<int32>(ObjectPool, 0x8);
+            int32 poolSize = At<int32>(ObjectPool, 0x10);
             for (int32 i = poolSize - 1; i >= 0; --i) {
                 CObject* object = ObjectPoolGetAt(i);
                 if (!object)
@@ -4653,7 +4673,7 @@ namespace {
 bool BikeDamageKnockOffRider(CVehicle* v, float intensity,
                              uint16 piece, CEntity* damager,
                              CVector& pos, CVector& dir)
-    asm("_ZN5CBike20DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS6_");
+    asm("_ZN5CBike19DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS5_");
 void EventVehicleDamageCtor(void* e, CVehicle* v, CEntity* damager,
                             int32 weapon)
     asm("_ZN19CEventVehicleDamageC1EP8CVehicleP7CEntity11eWeaponType");
@@ -5029,11 +5049,11 @@ extern uint8 VehicleRecordingUseCarAI[]
 CVector FindPlayerSpeedRaw(int32 player) asm("_Z15FindPlayerSpeedi");
 CVector FindPlayerCoorsRaw(int32 player) asm("_Z15FindPlayerCoorsi");
 void TakeRemoteControlledCar(bool a)
-    asm("_ZN7CRemote32TakeRemoteControlledCarFromPlayerEb");
+    asm("_ZN7CRemote33TakeRemoteControlledCarFromPlayerEb");
 int32 FindPlayerSlotRemote(void* vehicle)
     asm("_ZN6CWorld38FindPlayerSlotWithRemoteVehiclePointerEPv");
 float FatMuscleModifier(int32 ability)
-    asm("_ZN6CStats23GetFatAndMuscleModifierE16eStatModAbilities");
+    asm("_ZN6CStats23GetFatAndMuscleModifierE17eStatModAbilities");
 extern uint8 DisableRemoteDetonation
     asm("_ZN8CVehicle25bDisableRemoteDetonationE");
 extern uint8 DisableRemoteDetonationOnContact

@@ -738,8 +738,6 @@ WEAK void* stub_obj_47(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysi
 WEAK void* stub_obj_47(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_obj_48(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical14ApplyTurnForceE7CVectorS0_"); // CPhysical::ApplyTurnForce(CVector, CVector)
 WEAK void* stub_obj_48(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_obj_49(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical15AddToMovingListEv"); // CPhysical::AddToMovingList()
-WEAK void* stub_obj_49(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_obj_50(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical20AttachEntityToEntityEP7CEntityP7CVectorP6RtQuat"); // CPhysical::AttachEntityToEntity(CEntity*, CVector*, RtQuat*)
 WEAK void* stub_obj_50(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_obj_51(void*, void*, void*, void*, void*, void*) asm("_ZN9CPhysical20CanPhysicalBeDamagedE11eWeaponTypePh"); // CPhysical::CanPhysicalBeDamaged(eWeaponType, unsigned char*)
@@ -1058,12 +1056,6 @@ WEAK void* stub_world_40(void*, void*, void*, void*, void*, void*) asm("_ZN19CEv
 WEAK void* stub_world_40(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_world_41(void*, void*, void*, void*, void*, void*) asm("_ZN19CEventScriptCommandD1Ev"); // CEventScriptCommand::~CEventScriptCommand()
 WEAK void* stub_world_41(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_world_46(void*, void*, void*, void*, void*, void*) asm("_ZN28CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR18CPedDamageResponseb"); // CPedDamageResponseCalculator::ComputeDamageResponse(CPed*, CPedDamageResponse&, bool)
-WEAK void* stub_world_46(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_world_47(void*, void*, void*, void*, void*, void*) asm("_ZN28CPedDamageResponseCalculatorC1EPK7CEntityf11eWeaponType14ePedPieceTypesb"); // CPedDamageResponseCalculator::CPedDamageResponseCalculator(CEntity const*, float, eWeaponType, ePedPieceTypes, bool)
-WEAK void* stub_world_47(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_world_48(void*, void*, void*, void*, void*, void*) asm("_ZN28CPedDamageResponseCalculatorD1Ev"); // CPedDamageResponseCalculator::~CPedDamageResponseCalculator()
-WEAK void* stub_world_48(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_world_49(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed12CanBeDeletedEv"); // CPed::CanBeDeleted()
 WEAK void* stub_world_49(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_world_50(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed17GetLocalDirectionERK9CVector2D"); // CPed::GetLocalDirection(CVector2D const&)
@@ -2125,18 +2117,12 @@ WEAK void* stub_auto_54(void*, void*, void*, void*, void*, void*) asm("_ZN22CEve
 WEAK void* stub_auto_54(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_55(void*, void*, void*, void*, void*, void*) asm("_ZN22CEventEditableResponseD2Ev"); // CEventEditableResponse::~CEventEditableResponse()
 WEAK void* stub_auto_55(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK alignas(16) char stub_auto_data_56[0x1000] asm("_ZN30CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR19CPedDamageResponseb"); // _ZN30CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR19CPedDamageResponseb
-WEAK void* stub_auto_57(void*, void*, void*, void*, void*, void*) asm("_ZN30CPedDamageResponseCalculatorC1EPK7CEntityf11eWeaponType14ePedPieceTypesb"); // CPedDamageResponseCalculatorC1(CEntity const*, float, eWeaponType, ePedPieceTypes, bool)
-WEAK void* stub_auto_57(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_58(void*, void*, void*, void*, void*, void*) asm("_ZN30CPedDamageResponseCalculatorD1Ev"); // CPedDamageResponseCalculatorD1()
-WEAK void* stub_auto_58(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_59(void*, void*, void*, void*, void*, void*) asm("_ZN4CPed3SayEtjfhhh"); // CPed::Say(unsigned short, unsigned int, float, unsigned char, unsigned char, unsigned char)
 WEAK void* stub_auto_59(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_60(void*, void*, void*, void*, void*, void*) asm("_ZN4Fx_c15TriggerTankFireER7CVectorS1_"); // Fx_c::TriggerTankFire(CVector&, CVector&)
 WEAK void* stub_auto_60(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_61(void*, void*, void*, void*, void*, void*) asm("_ZN4Fx_c9AddDebrisER7CVectorR6RwRGBAfi"); // Fx_c::AddDebris(CVector&, RwRGBA&, float, int)
 WEAK void* stub_auto_61(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK alignas(16) char stub_auto_data_62[0x1000] asm("_ZN5CBike20DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS6_"); // _ZN5CBike20DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS6_
 WEAK void* stub_auto_66(void*, void*, void*, void*, void*, void*) asm("_ZN6CCarAI11UpdateCarAIEP8CVehicle"); // CCarAI::UpdateCarAI(CVehicle*)
 WEAK void* stub_auto_66(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_67(void*, void*, void*, void*, void*, void*) asm("_ZN6CCarAI19GetCarToParkAtCoorsEP8CVehicleP7CVector"); // CCarAI::GetCarToParkAtCoors(CVehicle*, CVector*)
@@ -2146,10 +2132,7 @@ WEAK void* stub_auto_68(void*, void*, void*, void*, void*, void*) { return nullp
 WEAK void* stub_auto_69(void*, void*, void*, void*, void*, void*) asm("_ZN6CGlass21CarWindscreenShattersEP8CVehicleb"); // CGlass::CarWindscreenShatters(CVehicle*, bool)
 WEAK void* stub_auto_69(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_auto_data_70[0x1000] asm("_ZN6CPlane20ANDROM_COL_ANGLE_MULTE"); // _ZN6CPlane20ANDROM_COL_ANGLE_MULTE
-WEAK void* stub_auto_71(void*, void*, void*, void*, void*, void*) asm("_ZN6CStats23GetFatAndMuscleModifierE16eStatModAbilities"); // CStats::GetFatAndMuscleModifier(eStatModAbilitie, short)
-WEAK void* stub_auto_71(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK alignas(16) char stub_auto_data_72[0x1000] asm("_ZN6CWorld20bForceProcessControlE"); // CWorld::bForceProcessControl
-WEAK alignas(16) char stub_auto_data_73[0x1000] asm("_ZN7CRemote32TakeRemoteControlledCarFromPlayerEb"); // _ZN7CRemote32TakeRemoteControlledCarFromPlayerEb
 WEAK alignas(16) char stub_auto_data_74[0x1000] asm("_ZN7CWanted33bUseNewsHeliInAdditionToPoliceE"); // _ZN7CWanted33bUseNewsHeliInAdditionToPoliceE
 WEAK void* stub_auto_75(void*, void*, void*, void*, void*, void*) asm("_ZN7CWeapon11AddGunshellEP7CEntityRK7CVectorRK9CVector2Df"); // CWeapon::AddGunshell(CEntity*, CVector const&, CVector2D const&, float)
 WEAK void* stub_auto_75(void*, void*, void*, void*, void*, void*) { return nullptr; }
@@ -2170,7 +2153,6 @@ WEAK alignas(16) char stub_auto_data_85[0x1000] asm("_ZN8CVehicle25bDisableRemot
 WEAK alignas(16) char stub_auto_data_86[0x1000] asm("_ZN8CVehicle27WHEELSPIN_INAIR_TARGET_RATEE"); // CVehicle::WHEELSPIN_INAIR_TARGET_RATE
 WEAK alignas(16) char stub_auto_data_87[0x1000] asm("_ZN8CVehicle34bDisableRemoteDetonationOnContactE"); // _ZN8CVehicle34bDisableRemoteDetonationOnContactE
 WEAK alignas(16) char stub_auto_data_88[0x1000] asm("_ZN8CWeather10EarthquakeE"); // CWeather::Earthquake
-WEAK alignas(16) char stub_auto_data_89[0x1000] asm("_ZN9CPhysical16AddToMovingListEv"); // _ZN9CPhysical16AddToMovingListEv
 WEAK void* stub_auto_90(void*, void*, void*, void*, void*, void*) asm("_ZNK14CDamageManager13GetDoorStatusE6eDoors"); // CDamageManager::GetDoorStatus(eDoors) const
 WEAK void* stub_auto_90(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_91(void*, void*, void*, void*, void*, void*) asm("_ZNK14CDamageManager14GetLightStatusE7eLights"); // CDamageManager::GetLightStatus(eLights) const
@@ -2179,10 +2161,6 @@ WEAK void* stub_auto_92(void*, void*, void*, void*, void*, void*) asm("_ZNK14CDa
 WEAK void* stub_auto_92(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_93(void*, void*, void*, void*, void*, void*) asm("_ZNK14CDamageManager14GetWheelStatusEi"); // CDamageManager::GetWheelStatus(int) const
 WEAK void* stub_auto_93(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_97(void*, void*, void*, void*, void*, void*) asm("_ZNK5CPoolI4CPedE5GetAtEi"); // CPool<CPed>::GetAt(int) const
-WEAK void* stub_auto_97(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_98(void*, void*, void*, void*, void*, void*) asm("_ZNK5CPoolI7CObjectE5GetAtEi"); // CPool<CObject>::GetAt(int) const
-WEAK void* stub_auto_98(void*, void*, void*, void*, void*, void*) { return nullptr; }
 
 // Weak externals added with CPed batch.
 WEAK void* stub_ped_1(void*, void*, void*, void*, void*, void*) asm("_ZN10CPedGroups16IsInPlayersGroupEPK4CPed"); // CPedGroups::IsInPlayersGroup(CPed const*)
@@ -8092,8 +8070,6 @@ extern "C" __attribute__((weak)) void* stub_restore_ad_handshaker_0(void*,void*,
 // Weak externals for stub_wad_helicamsettings_ batch (not yet reversed).
 
 // Weak externals for stub_wad_remote_ batch (not yet reversed).
-extern "C" __attribute__((weak)) void* stub_restore_ad_remote_0(void*,void*,void*,void*,void*,void*) asm("_ZN7CRemote33TakeRemoteControlledCarFromPlayerEb");
-extern "C" __attribute__((weak)) void* stub_restore_ad_remote_0(void*,void*,void*,void*,void*,void*) { return nullptr; }
 
 // Weak externals for stub_wad_conversationforped_ batch (not yet reversed).
 extern "C" __attribute__((weak)) void* stub_wad_conversationforped__0(void*,void*,void*,void*,void*,void*) asm("_ZN14CConversations18m_AwkwardSayStatusE");

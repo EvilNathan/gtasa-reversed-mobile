@@ -113,12 +113,12 @@ void EventVehicleOnFireDtor(void* event)
     asm("_ZN19CEventVehicleOnFireD1Ev");
 void PedDamageCalcCtor(void* c, const CEntity* e, float d,
                        int32 weapon, int32 piece, bool a)
-    asm("_ZN30CPedDamageResponseCalculatorC1EPK7CEntityf11eWeaponType14ePedPieceTypesb");
+    asm("_ZN28CPedDamageResponseCalculatorC1EPK7CEntityf11eWeaponType14ePedPieceTypesb");
 void PedDamageCalcDtor(void* c)
-    asm("_ZN30CPedDamageResponseCalculatorD1Ev");
+    asm("_ZN28CPedDamageResponseCalculatorD1Ev");
 void PedDamageCalcCompute(void* c, CPed* ped, void* response,
                           bool a)
-    asm("_ZN30CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR19CPedDamageResponseb");
+    asm("_ZN28CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR18CPedDamageResponseb");
 void EventDamageCtor(void* e, CEntity* src, uint32 time,
                      int32 weapon, int32 piece, uint8 dir, bool a,
                      bool b)

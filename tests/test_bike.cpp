@@ -144,11 +144,16 @@ WEAK long stub_66() asm("_ZN21CAEVehicleAudioEntity9TerminateEv");
 WEAK long stub_66() { return 0; }
 WEAK long stub_67() asm("_ZN21CAnimBlendAssociation14SetCurrentTimeEf");
 WEAK long stub_67() { return 0; }
-WEAK long stub_68() asm("_ZN30CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR19CPedDamageResponseb");
+// Correct-symbol weak stubs kept ONLY in this test: pulling the real
+// PedDamageResponseCalculator TU (and its dependency chain) into the
+// test_bike fixture segfaults in an exit handler after main passes
+// (TERAMATI 2026-12-19; which dependency TU is BELUM TERBUKTI).
+// test_automobile links the real definitions (nm T) and exits clean.
+WEAK long stub_68() asm("_ZN28CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR18CPedDamageResponseb");
 WEAK long stub_68() { return 0; }
-WEAK long stub_69() asm("_ZN30CPedDamageResponseCalculatorC1EPK7CEntityf11eWeaponType14ePedPieceTypesb");
+WEAK long stub_69() asm("_ZN28CPedDamageResponseCalculatorC1EPK7CEntityf11eWeaponType14ePedPieceTypesb");
 WEAK long stub_69() { return 0; }
-WEAK long stub_70() asm("_ZN30CPedDamageResponseCalculatorD1Ev");
+WEAK long stub_70() asm("_ZN28CPedDamageResponseCalculatorD1Ev");
 WEAK long stub_70() { return 0; }
 WEAK long stub_71() asm("_ZN4CPad10StartShakeEshj");
 WEAK long stub_71() { return 0; }
@@ -179,8 +184,6 @@ WEAK long stub_83() { return 0; }
 WEAK alignas(16) char stub_84[65536] asm("_ZN6CCheat15m_aCheatsActiveE");
 WEAK alignas(16) char stub_85[65536] asm("_ZN6CPedIK7XaxisIKE");
 WEAK alignas(16) char stub_86[65536] asm("_ZN6CPedIK7YaxisIKE");
-WEAK long stub_87() asm("_ZN6CStats23GetFatAndMuscleModifierE17eStatModAbilities");
-WEAK long stub_87() { return 0; }
 WEAK alignas(16) char stub_88[65536] asm("_ZN6CTimer12ms_fTimeStepE");
 WEAK alignas(16) char stub_89[65536] asm("_ZN6CTimer22m_snTimeInMillisecondsE");
 WEAK alignas(16) char stub_90[65536] asm("_ZN6CTimer22ms_fTimeStepNonClippedE");
