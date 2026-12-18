@@ -138,13 +138,17 @@ int main() {
     CHECK(g_calls.size() == 6);
     CHECK(g_calls[4].kind == "atexit");
     CHECK(g_calls[5].kind == "CRGBA" && g_calls[5].self == &m_colDiamond);
-    // Array dtor: CMatrix dtor on elements 31..0.
+    // Array dtor: CMatrix dtor on the matrix subobject
+    // (+0x40) of elements 31..0 (orig disasm 0x2398D4:
+    // first arg base+0x1648 = 31*0xB8+0x40).
     Reset();
     GlobalArrayDtor_specialfx();
     CHECK(g_calls.size() == 32);
     for (int i = 0; i < 32 && i < (int)g_calls.size(); ++i) {
         CHECK(g_calls[i].kind == "CMatrixDtor");
-        CHECK(g_calls[i].self == &m_aMarkerArray[31 - i]);
+        CHECK(g_calls[i].self ==
+              reinterpret_cast<char*>(&m_aMarkerArray[31 - i]) +
+                  0x40);
     }
 
     // ---- weather ----

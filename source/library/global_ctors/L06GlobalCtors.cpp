@@ -42,11 +42,15 @@ void ConstructMissionColours(CRGBA& marker, CRGBA& arrow, CRGBA& tube,
 } // namespace
 
 // __cxx_global_array_dtor @ 0x2398D4 (specialfx.cpp): CMatrix
-// dtor on m_aMarkerArray[31] down to [0], fully unrolled in the
-// original (TERAMATI).
+// dtor on the matrix subobject (+0x40) of m_aMarkerArray[31]
+// down to [0], fully unrolled in the original (TERAMATI
+// disasm ab39a4ce: first call arg = base+0x1648 =
+// 31*0xB8+0x40, stride -0xB8; batch_gameother audit fix --
+// the element base itself was passed before).
 void GlobalArrayDtor_specialfx() {
     for (int i = 31; i >= 0; --i)
-        CMatrix_dtor(&m_aMarkerArray[i]);
+        CMatrix_dtor(reinterpret_cast<char*>(&m_aMarkerArray[i]) +
+                     0x40);
 }
 
 // _GLOBAL__sub_I_specialfx.cpp @ 0x239A14.
