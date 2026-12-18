@@ -1978,10 +1978,18 @@ void CEntity::RemoveEscalatorsForEntity() {
         if (FieldAt<CEntity*>(escalator, 0xB0) != this)
             continue;
         if (FieldAt<uint8>(escalator, 0x81)) {
-            const int32 count = FieldAt<int32>(escalator, 0x84) +
-                                FieldAt<int32>(escalator, 0x88) +
-                                FieldAt<int32>(escalator, 0x8C);
-            for (int32 j = 0; j < count; ++j) {
+            // The original reloads the step count after
+            // every step and compares j against the fresh
+            // sum (TERAMATI 0x6CA988); a count mutated by
+            // CWorld::Remove/the virtual destructor ends
+            // or extends the loop.
+            for (int32 j = 0;; ++j) {
+                const int32 count =
+                    FieldAt<int32>(escalator, 0x84) +
+                    FieldAt<int32>(escalator, 0x88) +
+                    FieldAt<int32>(escalator, 0x8C);
+                if (j >= count)
+                    break;
                 CEntity* step =
                     FieldAt<CEntity*>(escalator, 0xB8 + j * 8);
                 if (!step)
