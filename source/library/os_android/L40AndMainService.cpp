@@ -340,8 +340,10 @@ int32_t NVEventAppMain(int32_t argc, char** argv) {
     int val = env->CallIntMethod(s_event_globalThiz, s_GetDeviceType);
     int mem = (1 & ~(val >> 1)) | ((val >> 6) < 250 ? 1 : 0);
     isLowMemoryDevice = mem != 0;
-    gameServiceMutex = CreateRecursiveMutex();
+    // TERAMATI disasm 0x31F1D4/0x31F220: billingMutex dibuat
+    // lebih dulu, gameServiceMutex kedua (yang bocor).
     billingMutex = CreateRecursiveMutex();
+    gameServiceMutex = CreateRecursiveMutex();
     s_conflictHandler = nullptr;
     if (!OS_ApplicationInitialize(
             argc, const_cast<const char**>(argv)))
@@ -369,14 +371,13 @@ int32_t NVEventAppMain(int32_t argc, char** argv) {
     AND_AppStarted = true;
     gettimeofday(&tv, nullptr);
     if (!OSQuit) {
+        // QUIRK TERAMATI disasm 0x31F360/0x31F408: prev awal
+        // adalah tv absolut (bukan tv-base_time), sedangkan
+        // elapsed = now-base_time, jadi DeltaTime pertama =
+        // now-tv-base_time (sangat negatif); iterasi berikut
+        // prev=elapsed sehingga delta normal.
         double prev = static_cast<double>(tv.tv_sec) +
-                      static_cast<double>(tv.tv_usec) / 1000000.0 -
-                      base_time;
-        // NOTE: original keeps prev absolute then subtracts
-        // base_time via DeltaTime chain; net delta identical.
-        // (d8 = tv-base initially through d12-d8 with d8=tv abs
-        // and d12=now-base: first delta = now-tv. Replicated
-        // by prev = tv-base, delta = (now-base)-prev.)
+                      static_cast<double>(tv.tv_usec) / 1000000.0;
         for (;;) {
             bool quit = ProcessEvents(false);
             while (!quit && IsAndroidPaused &&
