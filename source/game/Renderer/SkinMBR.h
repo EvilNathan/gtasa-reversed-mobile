@@ -118,14 +118,8 @@ RwMatrixTag* _rpSkinOpenGLPrepareAtomicMatrix(
 uint32 _rpSkinOpenGLSkinPlatformGetMaxWeights(const RpSkin* skin);
                                               // 0x25C970
 
-// File-static in the original (declared here so the callback
-// signatures are pinned; defined in SkinMBR.cpp).
-static RwBool openglSkinAllInOneAtomicInstanceCB(
-    void* object, RxOpenGLMeshInstanceData* instancedMesh,
-    int32 instanceDLandVA, int32 reinstance); // 0x25BFE8
-static RwBool openglSkinAllInOneAtomicReinstanceCB(
-    void* object, RwResEntry* resEntry,
-    const RpMeshHeader* meshHeader, int32 instanceDLandVA,
-    RxOpenGLAllInOneInstanceCallBack instanceCB); // 0x25C690
-static void SetBones(const RpHAnimHierarchy* hierarchy,
-                     const RwMatrixTag* matrices); // 0x25C978
+// File-static in the original; declared and defined in
+// SkinMBR.cpp only:
+// openglSkinAllInOneAtomicInstanceCB (0x25BFE8): file-static in SkinMBR.cpp.
+// openglSkinAllInOneAtomicReinstanceCB (0x25C690): file-static in SkinMBR.cpp.
+// SetBones (0x25C978): file-static in SkinMBR.cpp.

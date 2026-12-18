@@ -4,6 +4,29 @@
 
 #include "RwClump.h"
 
+// File-static forward declarations (moved from RwClump.h;
+// definitions below in this TU).
+static void ClumpTidyDestroyClump(void* clump, void* data);  // 0x2B9E28
+static void ClumpTidyDestroyAtomic(void* atomic, void* data); // 0x2B9E2C
+static void* ClumpInitCameraExt(void* object, int32 offset,
+                                int32 size);            // 0x2B9FC8
+static void* ClumpDeInitCameraExt(void* object, int32 offset,
+                                  int32 size);          // 0x2B9FE0
+static void* ClumpInitLightExt(void* object, int32 offset,
+                               int32 size);             // 0x2B9FE4
+static void* ClumpDeInitLightExt(void* object, int32 offset,
+                                 int32 size);           // 0x2B9FFC
+static RwObjectHasFrame* AtomicSync(RwObjectHasFrame* object);
+                                                        // 0x2BA710
+static RpClump* ClumpCallBack(RpClump* clump, void* data); // 0x2BAC78
+static rpGeometryList* GeometryListInitialize(
+    rpGeometryList* geometryList, RpClump* clump);      // 0x2BAF5C
+static RpAtomic* ClumpAtomicStreamWrite(RpAtomic* atomic,
+                                        void* data);    // 0x2BB0C4
+static RpAtomic* ClumpAtomicStreamRead(
+    RwStream* stream, rwFrameList* frameList,
+    rpGeometryList* geometryList);                      // 0x2BB6E8
+
 #if defined(__GNUC__) && !defined(__clang__)
 #define RWCLUMP_NOINLINE __attribute__((noinline, noclone))
 #else

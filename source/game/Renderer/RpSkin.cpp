@@ -6,6 +6,59 @@
 
 #include <cstring>
 
+// File-static forward declarations (moved from RpSkin.h;
+// definitions below in this TU).
+static void* SkinOpen(void* instance, int32 offset,
+                      int32 size);                      // 0x25D4F0
+static void* SkinClose(void* instance, int32 offset,
+                       int32 size);                     // 0x25D5C0
+static void* SkinAtomicConstructor(void* object, int32 offset,
+                                   int32 size);         // 0x25D624
+static void* SkinAtomicDestructor(void* object, int32 offset,
+                                  int32 size);          // 0x25D638
+static void* SkinAtomicCopy(void* dst, const void* src,
+                            int32 offset, int32 size);  // 0x25D654
+static RwStream* SkinAtomicRead(RwStream* stream,
+                                int32 binaryLength, void* object,
+                                int32 offsetInObject,
+                                int32 sizeInObject);    // 0x25D66C
+static RwStream* SkinAtomicWrite(RwStream* stream,
+                                 int32 binaryLength,
+                                 const void* object,
+                                 int32 offsetInObject,
+                                 int32 sizeInObject);   // 0x25D8A0
+static int32 SkinAtomicGetSize(const void* object,
+                               int32 offsetInObject,
+                               int32 sizeInObject);     // 0x25D8A4
+static int32 SkinAtomicAlways(void* object, int32 offset,
+                              int32 size);              // 0x25D8AC
+static int32 SkinAtomicRights(void* object, int32 offset,
+                              int32 size,
+                              uint32 extraData);        // 0x25D944
+static void* SkinGeometryConstructor(void* object, int32 offset,
+                                     int32 size);       // 0x25D9C0
+static void* SkinGeometryDestructor(void* object, int32 offset,
+                                    int32 size);        // 0x25D9D4
+static void* SkinGeometryCopy(void* dst, const void* src,
+                              int32 offset, int32 size); // 0x25DA58
+static RwStream* SkinGeometryRead(RwStream* stream,
+                                  int32 binaryLength, void* object,
+                                  int32 offsetInObject,
+                                  int32 sizeInObject);  // 0x25DA5C
+static RwStream* SkinGeometryWrite(RwStream* stream,
+                                   int32 binaryLength,
+                                   const void* object,
+                                   int32 offsetInObject,
+                                   int32 sizeInObject); // 0x25DD1C
+static int32 SkinGeometrySize(const void* object,
+                              int32 offsetInObject,
+                              int32 sizeInObject);      // 0x25DE10
+static RpSkin* SkinCreate(uint32 numVertices, uint32 numBones,
+                          uint32 numBonesUsed, uint32 maxWeights,
+                          RwMatrixWeights* vertexWeights,
+                          uint32* vertexIndices,
+                          RwMatrixTag* inverseMatrices); // 0x25DF44
+
 // --- externals (not yet reversed; exact original mangling) ---
 extern "C" void* RwEngineInstance; // 0x89A358
 extern "C" RwBool _rpSkinInitialize(RpGeometry* geometry);

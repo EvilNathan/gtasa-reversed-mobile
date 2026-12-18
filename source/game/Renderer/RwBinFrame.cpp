@@ -4,6 +4,11 @@
 
 #include "RwBinFrame.h"
 
+// File-static forward declarations (moved from RwBinFrame.h;
+// definitions below in this TU).
+static void rwFrameListMakeBreadthFirst(RwFrame*** frameList,
+                                        RwFrame* frame); // 0x26B97C
+
 #if defined(__GNUC__) && !defined(__clang__)
 #define RWBINFRAME_NOINLINE __attribute__((noinline, noclone))
 #else

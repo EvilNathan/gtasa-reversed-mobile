@@ -56,17 +56,15 @@ public:
 
 // CAESoundManager methods beyond AudioEngine.h's declaration.
 // (Class/global themselves come from AudioEngine.h.)
-namespace {
-CAESound* RequestNewSound(void* self, CAESound* sound)
+extern CAESound* RequestNewSound(void* self, CAESound* sound)
     asm("_ZN15CAESoundManager15RequestNewSoundEP8CAESound");
-void CancelSoundsInBankSlot(void* self, int16 slot, uint8 a)
+extern void CancelSoundsInBankSlot(void* self, int16 slot, uint8 a)
     asm("_ZN15CAESoundManager22CancelSoundsInBankSlotEsh");
-uint8 AreSoundsPlayingInBankSlot(void* self, int16 slot)
+extern uint8 AreSoundsPlayingInBankSlot(void* self, int16 slot)
     asm("_ZN15CAESoundManager26AreSoundsPlayingInBankSlotEs");
-uint8 AreSoundsOfThisEventPlayingForThisEntity(
+extern uint8 AreSoundsOfThisEventPlayingForThisEntity(
     void* self, int16 event, CAEAudioEntity* entity)
     asm("_ZN15CAESoundManager40AreSoundsOfThisEventPlayingForThisEntityEsP14CAEAudioEntity");
-} // namespace
 
 class CAEBankLoader {
 public:
@@ -98,16 +96,14 @@ extern float g_sfRainVolume
 // CVehicle::UsesSiren and CPed::IsAlive/IsPlayer are reversed
 // in other batches but their headers are not includable here
 // without conflicts, so asm-labelled declarations are used).
-namespace {
-uint8 PedIsAlive(const CPed* ped) asm("_ZNK4CPed7IsAliveEv");
-uint8 PedIsPlayer(const CPed* ped) asm("_ZNK4CPed8IsPlayerEv");
-CPad* GetPadFromPlayer(CPlayerPed* ped)
+extern uint8 PedIsAlive(const CPed* ped) asm("_ZNK4CPed7IsAliveEv");
+extern uint8 PedIsPlayer(const CPed* ped) asm("_ZNK4CPed8IsPlayerEv");
+extern CPad* GetPadFromPlayer(CPlayerPed* ped)
     asm("_ZN10CPlayerPed16GetPadFromPlayerEv");
-uint8 VehicleUsesSiren(const CVehicle* vehicle)
+extern uint8 VehicleUsesSiren(const CVehicle* vehicle)
     asm("_ZNK8CVehicle9UsesSirenEv");
-int32 GetWheelStatus(const void* damageManager, int32 wheel)
+extern int32 GetWheelStatus(const void* damageManager, int32 wheel)
     asm("_ZNK14CDamageManager14GetWheelStatusEi");
-} // namespace
 
 extern void* loaderMutex;
 extern void* loaderTasks; // type BELUM TERBUKTI; only passed

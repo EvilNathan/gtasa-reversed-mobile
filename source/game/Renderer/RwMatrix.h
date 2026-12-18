@@ -91,12 +91,9 @@ using RwMatrixMultFn = void (*)(RwMatrixTag* dst,
                                 const RwMatrixTag* src2);
 
 // File-static in the original TU (mangled _ZL...); declared
-// static here so the mangling matches exactly.
-static void MatrixMultiply(RwMatrixTag* dst,
-                           const RwMatrixTag* src1,
-                           const RwMatrixTag* src2); // 0x27DBD4
-static void MatrixInvertGeneric(RwMatrixTag* dst,
-                                const RwMatrixTag* src); // 0x27E8FC
+// and defined in RwMatrix.cpp only:
+// MatrixMultiply (0x27DBD4): file-static in RwMatrix.cpp.
+// MatrixInvertGeneric (0x27E8FC): file-static in RwMatrix.cpp.
 
 RwBool _rwMatrixSetMultFn(RwMatrixMultFn multFn); // 0x27DBA0
 RwBool _rwMatrixSetOptimizations(int32 optimizations); // 0x27DDA0

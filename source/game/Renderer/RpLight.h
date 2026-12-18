@@ -148,12 +148,10 @@ RpLightChunkInfo* _rpLightChunkInfoRead(
     RwStream* stream, RpLightChunkInfo* chunkInfo,
     int32* bytesRead);                                  // 0x2BE140
 RwBool RpLightDestroy(RpLight* light);                  // 0x2BE210
-static RwObjectHasFrame* LightSync(RwObjectHasFrame* object);
-                                                        // 0x2BE26C
+// LightSync (0x2BE26C): file-static in RpLight.cpp.
 void* _rpLightClose(void* instance, int32 offset,
                     int32 size);                        // 0x2BE270
-static void LightTidyDestroyLight(void* light, void* data);
-                                                        // 0x2BE2F0
+// LightTidyDestroyLight (0x2BE2F0): file-static in RpLight.cpp.
 void RpLightSetFreeListCreateParams(
     int32 blockSize, int32 numBlocksToPrealloc);        // 0x2BE344
 void* _rpLightOpen(void* instance, int32 offset,

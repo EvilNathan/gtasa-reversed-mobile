@@ -497,8 +497,12 @@ bool CAutomobile::IsOpenTopCar() const {
     return false;
 }
 
-namespace {
+extern void EventEditableResponseCtor(void* event)
+    asm("_ZN22CEventEditableResponseC2Ev");
+extern void EventEditableResponseDtor(void* event)
+    asm("_ZN22CEventEditableResponseD2Ev");
 
+namespace {
 // CEventSoundQuiet, constructed inline in the original (no ctor
 // symbol): CEventEditableResponse base + vtable + fields
 // ped 0x18, volume 0x20, time 0x24 (-1 = fill in), pos 0x28
@@ -506,10 +510,6 @@ namespace {
 struct EventSoundQuiet {
     alignas(8) uint8 m_pad[0x38];
 };
-void EventEditableResponseCtor(void* event)
-    asm("_ZN22CEventEditableResponseC2Ev");
-void EventEditableResponseDtor(void* event)
-    asm("_ZN22CEventEditableResponseD2Ev");
 extern char EventSoundQuietVtable[]
     asm("_ZTV16CEventSoundQuiet");
 
@@ -1099,17 +1099,15 @@ bool CAutomobile::RcbanditCheckHitWheels() const {
     return false;
 }
 
-namespace {
 // CPhysical methods not declared in Vehicle.h's stand-in.
-void PhysicalSkipPhysics(void* physical)
+extern void PhysicalSkipPhysics(void* physical)
     asm("_ZN9CPhysical11SkipPhysicsEv");
-void PhysicalApplyMoveSpeed(void* physical)
+extern void PhysicalApplyMoveSpeed(void* physical)
     asm("_ZN9CPhysical14ApplyMoveSpeedEv");
-void PhysicalApplyTurnSpeed(void* physical)
+extern void PhysicalApplyTurnSpeed(void* physical)
     asm("_ZN9CPhysical14ApplyTurnSpeedEv");
-bool PhysicalCheckCollision(void* physical)
+extern bool PhysicalCheckCollision(void* physical)
     asm("_ZN9CPhysical14CheckCollisionEv");
-} // namespace
 
 // 0x67974C: entity flag bit 4 cleared, physicalFlags bits
 // 12/15 cleared, m_fMovingSpeed (0x120) zeroed, ratios reset;
@@ -1833,12 +1831,10 @@ bool CAutomobile::GetTowBarPos(CVector& pos, bool ignoreModelType,
     return GetTowHitchPos(pos, ignoreModelType, attachTo);
 }
 
-namespace {
-void PhysicalRemoveFromMovingList(void* physical)
+extern void PhysicalRemoveFromMovingList(void* physical)
     asm("_ZN9CPhysical20RemoveFromMovingListEv");
-void PhysicalAddToMovingList(void* physical)
+extern void PhysicalAddToMovingList(void* physical)
     asm("_ZN9CPhysical15AddToMovingListEv");
-} // namespace
 
 // 0x67F474
 bool CAutomobile::SetTowLink(CVehicle* tractor,
@@ -2374,11 +2370,12 @@ bool CAutomobile::RcbanditCheck1CarWheels(CPtrList& list) const {
     return false;
 }
 
-namespace {
-void CameraCamShake(void* camera, float a, float b, float c, float d)
+extern void CameraCamShake(void* camera, float a, float b, float c, float d)
     asm("_ZN7CCamera8CamShakeEffff");
-void SetClumpForAllAtomicsFlag(RpClump* clump, int32 flag)
+extern void SetClumpForAllAtomicsFlag(RpClump* clump, int32 flag)
     asm("_ZN18CVisibilityPlugins25SetClumpForAllAtomicsFlagEP7RpClumpi");
+
+namespace {
 extern uint8 UseNewsHeli
     asm("_ZN7CWanted30bUseNewsHeliInAdditionToPoliceE");
 
@@ -2513,20 +2510,21 @@ void CAutomobile::BlowUpCarCutSceneNoExtras(bool dontShakeCam,
                   noExplosion, false, true, makeSound);
 }
 
+extern void EventVehicleOnFireCtor(void* event, CVehicle* vehicle)
+    asm("_ZN19CEventVehicleOnFireC1EP8CVehicle");
+extern void EventVehicleOnFireDtor(void* event)
+    asm("_ZN19CEventVehicleOnFireD1Ev");
+extern void EventDangerCtor(void* event, CEntity* entity, float radius)
+    asm("_ZN12CEventDangerC1EP7CEntityf");
+extern void EventDangerDtor(void* event) asm("_ZN12CEventDangerD1Ev");
+
 namespace {
 struct EventVehicleOnFire {
     alignas(8) uint8 m_pad[0x20];
 };
-void EventVehicleOnFireCtor(void* event, CVehicle* vehicle)
-    asm("_ZN19CEventVehicleOnFireC1EP8CVehicle");
-void EventVehicleOnFireDtor(void* event)
-    asm("_ZN19CEventVehicleOnFireD1Ev");
 struct EventDanger {
     alignas(8) uint8 m_pad[0x28];
 };
-void EventDangerCtor(void* event, CEntity* entity, float radius)
-    asm("_ZN12CEventDangerC1EP7CEntityf");
-void EventDangerDtor(void* event) asm("_ZN12CEventDangerD1Ev");
 } // namespace
 
 // 0x6711C0
@@ -2745,39 +2743,56 @@ void CAutomobile::DoHeliDustEffect(float timeConstMult,
     m_fxSysHeliDust->EnablePrim(2, underWater);
 }
 
-namespace {
-extern void* ObjectPool asm("_ZN6CPools14ms_pObjectPoolE");
-extern void* PedPool asm("_ZN6CPools11ms_pPedPoolE");
-void* ObjectOperatorNew(std::size_t size)
+extern void* ObjectOperatorNew(std::size_t size)
     asm("_ZN7CObjectnwEm");
-void ObjectCtor(void* object) asm("_ZN7CObjectC1Ev");
-void ObjectCtorModel(void* object, int32 model, bool a)
+extern void ObjectCtor(void* object) asm("_ZN7CObjectC1Ev");
+extern void ObjectCtorModel(void* object, int32 model, bool a)
     asm("_ZN7CObjectC1Eib");
-void PedDamageCalcCtor(void* c, const CEntity* e, float d,
+extern void PedDamageCalcCtor(void* c, const CEntity* e, float d,
                        int32 weapon, int32 piece, bool a)
     asm("_ZN28CPedDamageResponseCalculatorC1EPK7CEntityf11eWeaponType14ePedPieceTypesb");
-void PedDamageCalcDtor(void* c)
+extern void PedDamageCalcDtor(void* c)
     asm("_ZN28CPedDamageResponseCalculatorD1Ev");
-void PedDamageCalcCompute(void* c, CPed* ped, void* response,
+extern void PedDamageCalcCompute(void* c, CPed* ped, void* response,
                           bool a)
     asm("_ZN28CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR18CPedDamageResponseb");
-void EventDamageCtor(void* e, CEntity* src, uint32 time,
+extern void EventDamageCtor(void* e, CEntity* src, uint32 time,
                      int32 weapon, int32 piece, uint8 dir, bool a,
                      bool b)
     asm("_ZN12CEventDamageC1EP7CEntityj11eWeaponType14ePedPieceTypeshbb");
-void EventDamageDtor(void* e) asm("_ZN12CEventDamageD1Ev");
-bool EventDamageAffectsPed(void* e, CPed* ped)
+extern void EventDamageDtor(void* e) asm("_ZN12CEventDamageD1Ev");
+extern bool EventDamageAffectsPed(void* e, CPed* ped)
     asm("_ZNK12CEventDamage10AffectsPedEP4CPed");
-void EventKnockOffBikeCtor(void* e, CVehicle* v,
+extern void EventKnockOffBikeCtor(void* e, CVehicle* v,
                            const CVector& a, const CVector& b,
                            float intensity, float c, int32 weapon,
                            int8 d, int32 f, CPed* ped, bool g,
                            bool h)
     asm("_ZN18CEventKnockOffBikeC1EP8CVehicleRK7CVectorS4_ff11eWeaponTypeaiP4CPedbb");
-void EventKnockOffBikeDtor(void* e)
+extern void EventKnockOffBikeDtor(void* e)
     asm("_ZN18CEventKnockOffBikeD1Ev");
-void EventGroupAdd(void* group, void* event, bool a)
+extern void EventGroupAdd(void* group, void* event, bool a)
     asm("_ZN11CEventGroup3AddER6CEventb");
+extern void WeaponCtor(void* w, int32 type, int32 ammo)
+    asm("_ZN7CWeaponC1E11eWeaponTypei");
+extern void WeaponFireInstantHit(void* w, CEntity* a, CVector* b,
+                          CVector* c, CEntity* d, CVector* e,
+                          CVector* f, bool g, bool h)
+    asm("_ZN7CWeapon14FireInstantHitEP7CEntityP7CVectorS3_S1_S3_S3_bb");
+extern void WeaponAddGunshell(void* w, CEntity* e, const CVector& pos,
+                       const float* dir, float size)
+    asm("_ZN7CWeapon11AddGunshellEP7CEntityRK7CVectorRK9CVector2Df");
+extern void WeaponDoTankDoomAiming(CEntity* a, CEntity* b, CVector* c,
+                            CVector* d)
+    asm("_ZN7CWeapon16DoTankDoomAimingEP7CEntityS1_P7CVectorS3_");
+extern void* TaskManagerFindActive(void* tm, int32 type)
+    asm("_ZNK12CTaskManager20FindActiveTaskByTypeEi");
+extern void* TaskManagerSimplest(void* tm)
+    asm("_ZNK12CTaskManager21GetSimplestActiveTaskEv");
+
+namespace {
+extern void* ObjectPool asm("_ZN6CPools14ms_pObjectPoolE");
+extern void* PedPool asm("_ZN6CPools11ms_pPedPoolE");
 // CPool<T,U>::GetAt is inlined in the original (no out-of-line
 // symbol in the ledger; the real pools are CPool<CPed,CCopPed>
 // and CPool<CObject,CCutsceneObject>), so define it locally
@@ -2800,22 +2815,6 @@ CObject* ObjectPoolGetAt(int32 i) {
     return reinterpret_cast<CObject*>(At<char*>(ObjectPool, 0x0) +
                                       i * 0x220);
 }
-void WeaponCtor(void* w, int32 type, int32 ammo)
-    asm("_ZN7CWeaponC1E11eWeaponTypei");
-void WeaponFireInstantHit(void* w, CEntity* a, CVector* b,
-                          CVector* c, CEntity* d, CVector* e,
-                          CVector* f, bool g, bool h)
-    asm("_ZN7CWeapon14FireInstantHitEP7CEntityP7CVectorS3_S1_S3_S3_bb");
-void WeaponAddGunshell(void* w, CEntity* e, const CVector& pos,
-                       const float* dir, float size)
-    asm("_ZN7CWeapon11AddGunshellEP7CEntityRK7CVectorRK9CVector2Df");
-void WeaponDoTankDoomAiming(CEntity* a, CEntity* b, CVector* c,
-                            CVector* d)
-    asm("_ZN7CWeapon16DoTankDoomAimingEP7CEntityS1_P7CVectorS3_");
-void* TaskManagerFindActive(void* tm, int32 type)
-    asm("_ZNK12CTaskManager20FindActiveTaskByTypeEi");
-void* TaskManagerSimplest(void* tm)
-    asm("_ZNK12CTaskManager21GetSimplestActiveTaskEv");
 } // namespace
 
 // 0x672B74
@@ -4669,16 +4668,17 @@ int32 CAutomobile::ProcessEntityCollision(CEntity* entity,
     return numColPoints;
 }
 
-namespace {
-bool BikeDamageKnockOffRider(CVehicle* v, float intensity,
+extern bool BikeDamageKnockOffRider(CVehicle* v, float intensity,
                              uint16 piece, CEntity* damager,
                              CVector& pos, CVector& dir)
     asm("_ZN5CBike19DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS5_");
-void EventVehicleDamageCtor(void* e, CVehicle* v, CEntity* damager,
+extern void EventVehicleDamageCtor(void* e, CVehicle* v, CEntity* damager,
                             int32 weapon)
     asm("_ZN19CEventVehicleDamageC1EP8CVehicleP7CEntity11eWeaponType");
-void EventVehicleDamageDtor(void* e)
+extern void EventVehicleDamageDtor(void* e)
     asm("_ZN19CEventVehicleDamageD1Ev");
+
+namespace {
 extern void* EventVehicleDamageCollisionVtable
     asm("_ZTV28CEventVehicleDamageCollision");
 } // namespace
@@ -5043,23 +5043,24 @@ engineStatus:
     }
 }
 
+extern CVector FindPlayerSpeedRaw(int32 player) asm("_Z15FindPlayerSpeedi");
+extern CVector FindPlayerCoorsRaw(int32 player) asm("_Z15FindPlayerCoorsi");
+extern void TakeRemoteControlledCar(bool a)
+    asm("_ZN7CRemote33TakeRemoteControlledCarFromPlayerEb");
+extern int32 FindPlayerSlotRemote(void* vehicle)
+    asm("_ZN6CWorld38FindPlayerSlotWithRemoteVehiclePointerEPv");
+extern float FatMuscleModifier(int32 ability)
+    asm("_ZN6CStats23GetFatAndMuscleModifierE17eStatModAbilities");
+extern bool CameraLookingForwardFirstPerson()
+    asm("_ZN7CCamera28GetLookingForwardFirstPersonEv");
+
 namespace {
 extern uint8 VehicleRecordingUseCarAI[]
     asm("_ZN17CVehicleRecording9bUseCarAIE");
-CVector FindPlayerSpeedRaw(int32 player) asm("_Z15FindPlayerSpeedi");
-CVector FindPlayerCoorsRaw(int32 player) asm("_Z15FindPlayerCoorsi");
-void TakeRemoteControlledCar(bool a)
-    asm("_ZN7CRemote33TakeRemoteControlledCarFromPlayerEb");
-int32 FindPlayerSlotRemote(void* vehicle)
-    asm("_ZN6CWorld38FindPlayerSlotWithRemoteVehiclePointerEPv");
-float FatMuscleModifier(int32 ability)
-    asm("_ZN6CStats23GetFatAndMuscleModifierE17eStatModAbilities");
 extern uint8 DisableRemoteDetonation
     asm("_ZN8CVehicle24bDisableRemoteDetonationE");
 extern uint8 DisableRemoteDetonationOnContact
     asm("_ZN8CVehicle33bDisableRemoteDetonationOnContactE");
-bool CameraLookingForwardFirstPerson()
-    asm("_ZN7CCamera28GetLookingForwardFirstPersonEv");
 } // namespace
 
 // 0x678274

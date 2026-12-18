@@ -50,6 +50,14 @@ extern uint16 RopeIndices[]; // 0x886370, 0,1,1,2,...,30,31
 
 namespace {
 
+// Asm-labelled external declarations. They depend on the local
+// types declared in this block (RwRenderState, RwPrimitiveType,
+// RxObjSpace3DVertex), so unlike other TUs they cannot move to
+// namespace scope; GCC still warns "declared 'static' but never
+// defined" for anonymous-namespace declarations even though
+// every one has a call site below.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
 bool IsSphereVisible(void* camera, const CVector& centre,
                      float radius)
     asm("_ZN7CCamera15IsSphereVisibleERK7CVectorf");
@@ -97,6 +105,7 @@ void ReportMissionAudioEvent(void* engine, uint16 event,
                              CPhysical* physical, float a, float b)
     asm("_ZN12CAudioEngine23ReportMissionAudioEventEtP9CPhysicalff");
 bool PedIsPlayer(void* ped) asm("_ZNK4CPed8IsPlayerEv");
+#pragma GCC diagnostic pop
 extern uint8 bEnableCraneRaise
     asm("_ZN11CTheScripts17bEnableCraneRaiseE");
 extern uint8 bEnableCraneLower

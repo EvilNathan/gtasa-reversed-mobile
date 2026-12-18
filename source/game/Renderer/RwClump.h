@@ -167,8 +167,8 @@ void _rpAtomicResyncInterpolatedSphere(RpAtomic* atomic); // 0x2B9B60
 RwSphere* RpAtomicGetWorldBoundingSphere(RpAtomic* atomic); // 0x2B9C80
 void* _rpClumpClose(void* instance, int32 offset,
                     int32 size);                        // 0x2B9D68
-static void ClumpTidyDestroyClump(void* clump, void* data);  // 0x2B9E28
-static void ClumpTidyDestroyAtomic(void* atomic, void* data); // 0x2B9E2C
+// ClumpTidyDestroyClump (0x2B9E28): file-static in RwClump.cpp.
+// ClumpTidyDestroyAtomic (0x2B9E2C): file-static in RwClump.cpp.
 void RpAtomicSetFreeListCreateParams(int32 blockSize,
                                      int32 numBlocksToPrealloc);
                                                         // 0x2B9E30
@@ -178,14 +178,10 @@ void RpClumpSetFreeListCreateParams(int32 blockSize,
 void* _rpClumpOpen(void* instance, int32 offset,
                    int32 size);                         // 0x2B9E58
 RwBool _rpClumpRegisterExtensions();                    // 0x2B9F50
-static void* ClumpInitCameraExt(void* object, int32 offset,
-                                int32 size);            // 0x2B9FC8
-static void* ClumpDeInitCameraExt(void* object, int32 offset,
-                                  int32 size);          // 0x2B9FE0
-static void* ClumpInitLightExt(void* object, int32 offset,
-                               int32 size);             // 0x2B9FE4
-static void* ClumpDeInitLightExt(void* object, int32 offset,
-                                 int32 size);           // 0x2B9FFC
+// ClumpInitCameraExt (0x2B9FC8): file-static in RwClump.cpp.
+// ClumpDeInitCameraExt (0x2B9FE0): file-static in RwClump.cpp.
+// ClumpInitLightExt (0x2B9FE4): file-static in RwClump.cpp.
+// ClumpDeInitLightExt (0x2B9FFC): file-static in RwClump.cpp.
 int32 RpClumpGetNumAtomics(RpClump* clump);             // 0x2BA000
 RpClump* RpClumpForAllAtomics(RpClump* clump,
                               RpAtomicCallBack callBack,
@@ -211,8 +207,7 @@ RpAtomic* RpAtomicSetGeometry(RpAtomic* atomic,
 RpClump* RpClumpAddAtomic(RpClump* clump,
                           RpAtomic* atomic);            // 0x2BA680
 RpClump* RpClumpRender(RpClump* clump);                 // 0x2BA6A4
-static RwObjectHasFrame* AtomicSync(RwObjectHasFrame* object);
-                                                        // 0x2BA710
+// AtomicSync (0x2BA710): file-static in RwClump.cpp.
 RpClump* RpLightGetClump(const RpLight* light);         // 0x2BA74C
 RpClump* RwCameraGetClump(const RwCamera* camera);      // 0x2BA75C
 RpAtomic* RpAtomicClone(RpAtomic* atomic);              // 0x2BA76C
@@ -220,7 +215,7 @@ RpClump* RpClumpClone(RpClump* clump);                  // 0x2BA92C
 RwBool RpClumpDestroy(RpClump* clump);                  // 0x2BAAB0
 RpClump* RpClumpSetCallBack(RpClump* clump,
                             RpClumpCallBack callBack);  // 0x2BAC60
-static RpClump* ClumpCallBack(RpClump* clump, void* data); // 0x2BAC78
+// ClumpCallBack (0x2BAC78): file-static in RwClump.cpp.
 RpClumpCallBack RpClumpGetCallBack(const RpClump* clump); // 0x2BAC7C
 RpClump* RpClumpRemoveAtomic(RpClump* clump,
                              RpAtomic* atomic);         // 0x2BAC94
@@ -233,18 +228,14 @@ RpClump* RpClumpRemoveCamera(RpClump* clump,
                              RwCamera* camera);         // 0x2BAD3C
 int32 RpAtomicStreamGetSize(RpAtomic* atomic);          // 0x2BAD64
 int32 RpClumpStreamGetSize(RpClump* clump);             // 0x2BADA4
-static rpGeometryList* GeometryListInitialize(
-    rpGeometryList* geometryList, RpClump* clump);      // 0x2BAF5C
+// GeometryListInitialize (0x2BAF5C): file-static in RwClump.cpp.
 RpAtomic* RpAtomicStreamWrite(RpAtomic* atomic,
                               RwStream* stream);        // 0x2BB090
-static RpAtomic* ClumpAtomicStreamWrite(RpAtomic* atomic,
-                                        void* data);    // 0x2BB0C4
+// ClumpAtomicStreamWrite (0x2BB0C4): file-static in RwClump.cpp.
 RpClump* RpClumpStreamWrite(RpClump* clump,
                             RwStream* stream);          // 0x2BB23C
 RpAtomic* RpAtomicStreamRead(RwStream* stream);         // 0x2BB6BC
-static RpAtomic* ClumpAtomicStreamRead(
-    RwStream* stream, rwFrameList* frameList,
-    rpGeometryList* geometryList);                      // 0x2BB6E8
+// ClumpAtomicStreamRead (0x2BB6E8): file-static in RwClump.cpp.
 RpClump* RpClumpStreamRead(RwStream* stream);           // 0x2BBA10
 RpClumpChunkInfo* _rpClumpChunkInfoRead(
     RwStream* stream, RpClumpChunkInfo* clumpChunkInfo,

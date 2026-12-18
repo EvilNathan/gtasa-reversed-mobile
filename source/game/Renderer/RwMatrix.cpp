@@ -8,6 +8,14 @@
 #include <cmath>
 #include <cstring>
 
+// File-static forward declarations (moved from RwMatrix.h;
+// definitions below in this TU).
+static void MatrixMultiply(RwMatrixTag* dst,
+                           const RwMatrixTag* src1,
+                           const RwMatrixTag* src2); // 0x27DBD4
+static void MatrixInvertGeneric(RwMatrixTag* dst,
+                                const RwMatrixTag* src); // 0x27E8FC
+
 // --- externals (not yet reversed; exact original mangling) ---
 extern "C" void* RwEngineInstance; // 0x89A358
 

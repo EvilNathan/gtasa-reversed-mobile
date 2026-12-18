@@ -196,8 +196,9 @@ void INT123_synth_1to1_8bit_wrap_mono(double* band,
 void INT123_synth_1to1_8bit_wrap_m2s(double* band,
                                      l26mpg::Mpg123Handle* fr);          // 0x2E1BC4
 
-// External global used by dct64/prepare_decode_tables (defined elsewhere
-// in the original; the test provides it). TERAMATI: double* pnts[5].
+// External global used by dct64/prepare_decode_tables (defined in
+// L26MpgMisc.cpp, pre-initialised to pnts_storage). TERAMATI:
+// double* pnts[5].
 extern double* INT123_pnts[5];
 
 } // extern "C"

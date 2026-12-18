@@ -93,12 +93,10 @@ void* _rwFrameOpen(void* instance, int32 offset,
 void* _rwFrameClose(void* instance, int32 offset,
                     int32 size);                        // 0x26F5A4
 RwFrame* _rwFrameCloneAndLinkClones(RwFrame* frame);    // 0x26F60C
-static RwFrame* rwFrameCloneRecurse(RwFrame* frame,
-                                    RwFrame* root);     // 0x26F698
+// rwFrameCloneRecurse (0x26F698): file-static in RwFrame.cpp.
 RwFrame* RwFrameUpdateObjects(RwFrame* frame);          // 0x26F7B4
 RwFrame* _rwFramePurgeClone(RwFrame* frame);            // 0x26F81C
-static void rwSetHierarchyRoot(RwFrame* frame,
-                               RwFrame* root);          // 0x26F85C
+// rwSetHierarchyRoot (0x26F85C): file-static in RwFrame.cpp.
 RwFrame* RwFrameCloneHierarchy(RwFrame* frame);         // 0x26F898
 int32 RwFrameDirty(const RwFrame* frame);               // 0x26F958
 RwFrame* _rwFrameInit(RwFrame* frame);                  // 0x26F968
@@ -109,7 +107,7 @@ RwFrame* RwFrameRemoveChild(RwFrame* child);            // 0x26FC48
 RwBool RwFrameDestroy(RwFrame* frame);                  // 0x26FD08
 RwBool RwFrameDeInit(RwFrame* frame);                   // 0x26FD50
 RwBool RwFrameDestroyHierarchy(RwFrame* frame);         // 0x26FD68
-static void rwFrameDestroyRecurse(RwFrame* frame);      // 0x26FD80
+// rwFrameDestroyRecurse (0x26FD80): file-static in RwFrame.cpp.
 RwMatrixTag* RwFrameGetLTM(RwFrame* frame);             // 0x26FE10
 RwFrame* RwFrameGetRoot(const RwFrame* frame);          // 0x26FE40
 RwFrame* RwFrameAddChild(RwFrame* parent,

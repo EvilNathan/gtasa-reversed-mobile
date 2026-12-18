@@ -6,6 +6,13 @@
 
 #include <cmath>
 
+// File-static forward declarations (moved from RpLight.h;
+// definitions below in this TU).
+static RwObjectHasFrame* LightSync(RwObjectHasFrame* object);
+                                                        // 0x2BE26C
+static void LightTidyDestroyLight(void* light, void* data);
+                                                        // 0x2BE2F0
+
 // --- externals (not yet reversed unless noted; exact
 // original mangling, TERAMATI via PLT/GOT relocations) ---
 extern "C" void* RwEngineInstance; // 0x89A358, RwTexture.cpp

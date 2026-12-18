@@ -9,6 +9,18 @@
 #include <cstdlib>
 #include <cstring>
 
+// File-static forward declarations (moved from SkinMBR.h;
+// definitions below in this TU).
+static RwBool openglSkinAllInOneAtomicInstanceCB(
+    void* object, RxOpenGLMeshInstanceData* instancedMesh,
+    int32 instanceDLandVA, int32 reinstance); // 0x25BFE8
+static RwBool openglSkinAllInOneAtomicReinstanceCB(
+    void* object, RwResEntry* resEntry,
+    const RpMeshHeader* meshHeader, int32 instanceDLandVA,
+    RxOpenGLAllInOneInstanceCallBack instanceCB); // 0x25C690
+static void SetBones(const RpHAnimHierarchy* hierarchy,
+                     const RwMatrixTag* matrices); // 0x25C978
+
 // --- externals (exact original mangling) ---
 extern "C" void* RwEngineInstance; // 0x89A358
 struct RwError; // baerr.h, size 0x08 (Renderer/RwTexture.h)

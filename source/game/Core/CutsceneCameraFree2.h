@@ -64,7 +64,8 @@
 //   after interpolation; Float adds nothing.
 
 // 0x88B7A8, .data initial value 32.0f (TERAMATI). Defined
-// in another TU of the original; only externed here.
+// in CutsceneCameraFree2.cpp (rev storage, batch14 audit);
+// declared extern here.
 extern "C" float MAX_CUTJUMP_TIME;
 
 // 0x54DDFC, cutscenecamera.cpp:109. See header notes.

@@ -4,6 +4,14 @@
 
 #include "RwFrame.h"
 
+// File-static forward declarations (moved from RwFrame.h;
+// definitions below in this TU).
+static RwFrame* rwFrameCloneRecurse(RwFrame* frame,
+                                    RwFrame* root);     // 0x26F698
+static void rwSetHierarchyRoot(RwFrame* frame,
+                               RwFrame* root);          // 0x26F85C
+static void rwFrameDestroyRecurse(RwFrame* frame);      // 0x26FD80
+
 #if defined(__GNUC__) && !defined(__clang__)
 #define RWFRAME_NOINLINE __attribute__((noinline, noclone))
 #else

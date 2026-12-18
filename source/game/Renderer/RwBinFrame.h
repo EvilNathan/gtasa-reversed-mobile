@@ -113,8 +113,7 @@ RwBool RwFrameSetStreamAlwaysCallBack(
 // 0x80000013 on malloc failure, frameList untouched then.
 rwFrameList* _rwFrameListInitialize(rwFrameList* frameList,
                                     RwFrame* frame); // 0x26B8D8
-static void rwFrameListMakeBreadthFirst(RwFrame*** frameList,
-                                        RwFrame* frame); // 0x26B97C
+// rwFrameListMakeBreadthFirst (0x26B97C): file-static in RwBinFrame.cpp.
 // 1 and *index set when found; 0 with *index untouched otherwise.
 RwBool _rwFrameListFindFrame(const rwFrameList* frameList,
                              const RwFrame* frame,

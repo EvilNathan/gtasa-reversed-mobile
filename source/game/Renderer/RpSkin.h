@@ -244,55 +244,22 @@ RpSkinType RpSkinAtomicGetType(RpAtomic* atomic);       // 0x25E2D4
 
 RwMatrixTag* _rpSkinGetAlignedMatrixCache();            // 0x25D3EC
 
-// File-static in the original (declared here like RwClump.h so
-// the callback signatures are pinned; defined in RpSkin.cpp).
-static void* SkinOpen(void* instance, int32 offset,
-                      int32 size);                      // 0x25D4F0
-static void* SkinClose(void* instance, int32 offset,
-                       int32 size);                     // 0x25D5C0
-static void* SkinAtomicConstructor(void* object, int32 offset,
-                                   int32 size);         // 0x25D624
-static void* SkinAtomicDestructor(void* object, int32 offset,
-                                  int32 size);          // 0x25D638
-static void* SkinAtomicCopy(void* dst, const void* src,
-                            int32 offset, int32 size);  // 0x25D654
-static RwStream* SkinAtomicRead(RwStream* stream,
-                                int32 binaryLength, void* object,
-                                int32 offsetInObject,
-                                int32 sizeInObject);    // 0x25D66C
-static RwStream* SkinAtomicWrite(RwStream* stream,
-                                 int32 binaryLength,
-                                 const void* object,
-                                 int32 offsetInObject,
-                                 int32 sizeInObject);   // 0x25D8A0
-static int32 SkinAtomicGetSize(const void* object,
-                               int32 offsetInObject,
-                               int32 sizeInObject);     // 0x25D8A4
-static int32 SkinAtomicAlways(void* object, int32 offset,
-                              int32 size);              // 0x25D8AC
-static int32 SkinAtomicRights(void* object, int32 offset,
-                              int32 size,
-                              uint32 extraData);        // 0x25D944
-static void* SkinGeometryConstructor(void* object, int32 offset,
-                                     int32 size);       // 0x25D9C0
-static void* SkinGeometryDestructor(void* object, int32 offset,
-                                    int32 size);        // 0x25D9D4
-static void* SkinGeometryCopy(void* dst, const void* src,
-                              int32 offset, int32 size); // 0x25DA58
-static RwStream* SkinGeometryRead(RwStream* stream,
-                                  int32 binaryLength, void* object,
-                                  int32 offsetInObject,
-                                  int32 sizeInObject);  // 0x25DA5C
-static RwStream* SkinGeometryWrite(RwStream* stream,
-                                   int32 binaryLength,
-                                   const void* object,
-                                   int32 offsetInObject,
-                                   int32 sizeInObject); // 0x25DD1C
-static int32 SkinGeometrySize(const void* object,
-                              int32 offsetInObject,
-                              int32 sizeInObject);      // 0x25DE10
-static RpSkin* SkinCreate(uint32 numVertices, uint32 numBones,
-                          uint32 numBonesUsed, uint32 maxWeights,
-                          RwMatrixWeights* vertexWeights,
-                          uint32* vertexIndices,
-                          RwMatrixTag* inverseMatrices); // 0x25DF44
+// File-static in the original; declared and defined in
+// RpSkin.cpp only:
+// SkinOpen (0x25D4F0): file-static in RpSkin.cpp.
+// SkinClose (0x25D5C0): file-static in RpSkin.cpp.
+// SkinAtomicConstructor (0x25D624): file-static in RpSkin.cpp.
+// SkinAtomicDestructor (0x25D638): file-static in RpSkin.cpp.
+// SkinAtomicCopy (0x25D654): file-static in RpSkin.cpp.
+// SkinAtomicRead (0x25D66C): file-static in RpSkin.cpp.
+// SkinAtomicWrite (0x25D8A0): file-static in RpSkin.cpp.
+// SkinAtomicGetSize (0x25D8A4): file-static in RpSkin.cpp.
+// SkinAtomicAlways (0x25D8AC): file-static in RpSkin.cpp.
+// SkinAtomicRights (0x25D944): file-static in RpSkin.cpp.
+// SkinGeometryConstructor (0x25D9C0): file-static in RpSkin.cpp.
+// SkinGeometryDestructor (0x25D9D4): file-static in RpSkin.cpp.
+// SkinGeometryCopy (0x25DA58): file-static in RpSkin.cpp.
+// SkinGeometryRead (0x25DA5C): file-static in RpSkin.cpp.
+// SkinGeometryWrite (0x25DD1C): file-static in RpSkin.cpp.
+// SkinGeometrySize (0x25DE10): file-static in RpSkin.cpp.
+// SkinCreate (0x25DF44): file-static in RpSkin.cpp.
