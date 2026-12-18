@@ -2,21 +2,43 @@
 #include "../source/library/openal/L32Alc.h"
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 extern "C" {
-int LogLevel = 0;
-FILE *LogFile = stderr;
+// LogLevel/LogFile/CPUCapFlags/ConeScale/ZScale/DefaultResampler/
+// EmulateEAXReverb/ReverbBoost/DisabledEffects/g_mob_configGlobals
+// dan tabel enumeration/alcFunctions kini didefinisikan di
+// L32Alc.cpp sendiri (revstor + tabel alc). Stub duplikat di sini
+// membuat link CMake gagal multiple-definition, dan dengan
+// --allow-multiple-definition jadi split-global: -O3 di L32Alc
+// mengasumsikan isi tabel definisinya sendiri
+// (alcFunctions[0]="alcCreateContext") padahal yang terikat stub
+// tes, sehingga alcGetProcAddress/alcGetEnumValue gagal.
+// Jangan stub ulang simbol-simbol itu.
 unsigned char TrapALError = 0;
-unsigned int CPUCapFlags = 0;
-float ConeScale = 1.0f, ZScale = 1.0f;
-int DefaultResampler = 1, EmulateEAXReverb = 0, RTPrioLevel = 0;
-float ReverbBoost = 1.0f;
-unsigned int DisabledEffects = 0;
+int RTPrioLevel = 0;
 void *LoadedHrtfs = nullptr;
+// ThunkInit/ThunkExit milik L38; target CMake tes ini hanya
+// test+L32Alc.cpp, jadi stub di sini dengan semantik orig
+// ThunkInit 0x2f95cc (disasm ab39a4ce): nolkan ThunkLock 0x14,
+// ThunkArraySize=1, ThunkArray=calloc(1,4). Tanpa stub, alc_init
+// memanggil simbol tak ter-resolve yang diabaikan linker
+// (--unresolved-symbols=ignore-in-object-files) -> lompat ke
+// alamat 0, segfault di alc_init.
+unsigned char ThunkLock[0x14] = {};
+unsigned int ThunkArraySize = 0;
 void *ThunkArray = nullptr;
-pthread_mutex_t ThunkLock = PTHREAD_MUTEX_INITIALIZER;
-void *g_mob_configGlobals = nullptr;
+void ThunkInit() {
+    memset(ThunkLock, 0, sizeof(ThunkLock));
+    ThunkArraySize = 1;
+    ThunkArray = calloc(1, sizeof(int));
+}
+void ThunkExit() {
+    free(ThunkArray);
+    ThunkArray = nullptr;
+    ThunkArraySize = 0;
+}
 static int slIidPlay = 0;
 const void *SL_IID_PLAY = &slIidPlay;
 void al_print(const char *, const char *, const char *, ...) {}
@@ -36,8 +58,12 @@ void aluMixData(ALCdevice *, ALvoid *buffer, ALsizei samples) {
     memset(buffer, 0, samples);
 }
 void LoadReverbPreset(ALenum) {}
-const AlcEnumEntry enumeration[] = {{"ALC_FREQUENCY", 0x1007}, {nullptr, 0}};
-const AlcFuncEntry alcFunctions[] = {{"alcGetString", (void *)alcGetString}, {nullptr, nullptr}};
+// Tabel alcFunctions L32 menunjuk alGenBuffers (milik L34). Tanpa
+// stub ini, link melawan libgtarev.a menarik L34 dan cascade-nya
+// sampai global ctor game (CMenuManager -> Fx_c::SetFxQuality
+// menulis [null+0xa4]) yang segfault sebelum main. Stub cukup:
+// tes ini tidak memanggil alGenBuffers.
+void alGenBuffers(int, unsigned int *) {}
 }
 
 // backend palsu
