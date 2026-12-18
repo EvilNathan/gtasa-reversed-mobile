@@ -526,3 +526,38 @@ timeout dan detik nyata, lalu kelompokkan:
   dan apakah tunnel/pairing pulih tanpa port baru dari Farhan.
   Host suite 1.311/1.313 hijau (sisa `l32`/`l47` ditriase) tidak
   mengubah verified dan tidak membuktikan pass-rate perangkat.
+
+## 11. Pembaruan batch6–batch8 (koordinator keeper 2026-12-18 23:40 WIB)
+
+Sesudah dokumen ini terakhir diperbarui (`a888fb8`, berlabel HEAD
+`d9fc4e2`): host suite **1.313/1.313** (`11f1e1d`), batch6
+`a34a7d9` (grup `batch6`, 1 case, 5 klaim mixer/opensl), batch7
+`54b569f` (grup `batch7`, 5 case, 6 klaim sisa), batch8 gelombang
+ini (grup `batch8_gate` 29 case/29 klaim gate-tail termasuk
+`CAEAudioHardware::PlayTrack` sesudah fix AND bool di source +
+grup `batch8` 1 case/1 klaim qualified
+`__cxx_global_array_dtor.42@0x2324E4`). Angka terhitung ulang
+(TERAMATI, regex `DT_TEST` = `gen_includes.py` + gen nyata):
+**235 file test, 294 grup, 16.072 case, 18.227 klaim unik,
+5.591 klaim belum-verified unik, sisa belum terklaim 38 baris**
+(27 fragmen `e843419@` + 7 gdtor duplikat tanpa badan rev
+callable + 2 parsial `_rwOpenGLRasterRenderFast`/
+`HandleBeachToysStuff` + 2 mustahil `IdleThread`/
+`RenderFrontendSkinEdit` — tidak ada adapter rutin jujur
+tersisa atas 38 ini). Pending menjadi **249 grup/11.034 case,
+5.367 klaim belum-verified, plafon pending 18.003/18.265
+(98,57%)**; plafon seluruh inventaris **18.227 (99,79%)**.
+Sisipan urutan kecil: `batch7(5/6)` + `batch6(1/5)` di B7
+(draft rinci B7–B9c di proposals batch8 slice D, untracked),
+`batch8_gate(29/29)` + `batch8(1/1)` menyusul urutan klaim
+menurun yang sama; batas 24 grup/batch dipertahankan dengan
+B9c 1 grup. Verified tetap **12.636/18.265 (69,18%)**: ADB ke
+SM-A5560 `100.103.107.67:5555` masih `proxy closed during
+CONNECT` sesudah tunnel 15022 dinyalakan ulang + 4× reconnect
+(2026-12-18 23:41 WIB) — kemungkinan tcpip 5555 mati sesudah
+reboot, butuh port wireless-debug + kode pairing baru dari
+Farhan (§3). Build APK host: `cases=16042` teramati pada build
+`54b569f` yang masih berjalan dari sesi sebelumnya; batch8
+compile-check arm64 per file hijau, build APK penuh batch8
+belum selesai saat catatan ini ditulis. Semua klaim batch6–8
+BELUM TERBUKTI sampai run perangkat.

@@ -498,3 +498,21 @@ prev_length<2) — lulus case tidak membuktikan jalur itu.
   `source/`) belum diinventaris ulang sebagai grup fix-only di
   luar 245 grup pending; plafon pending 17.962 karenanya plafon
   rencana lama + batch5, bukan hasil inventaris fix-only baru.
+
+## 11. Pembaruan batch6–batch8 (2026-12-18 23:40 WIB)
+
+Batch6 `a34a7d9` +5 klaim, batch7 `54b569f` +6 klaim, batch8
+gelombang ini +30 klaim (29 `batch8_gate` + 1 qualified gdtor
+`batch8`), 0 duplikat antar-batch maupun dengan inventaris lama
+(parse ulang: klaim unik 18.186 → 18.197 → **18.227**, tiap
+klaim tepat 1 baris ledger `reversed`). Batch1–8: **39 file,
+694 case, 1.248 klaim**; plafon batch1–8 **13.884 (76,01%)**,
+plafon inventaris **18.227/18.265 (99,79%)**, sisa belum
+terklaim **38 baris** (27 fragmen `e843419@`, 7 gdtor duplikat,
+2 parsial, 2 mustahil — rincian RUN-PLAN-BATCH §11). Host suite
+1.313/1.313 (`11f1e1d`); fix source batch8: AND bool
+`CAEAudioHardware::PlayTrack` (inline asm, disasm arm64 host
+TERAMATI `and w8,w5,#1`/`and w9,w6,#1`, test host
+`test_ae_audio_hardware` hijau). Verified tetap **12.636** —
+tidak ada run perangkat gelombang ini (ADB proxy closed),
+semua klaim batch6–8 BELUM TERBUKTI.

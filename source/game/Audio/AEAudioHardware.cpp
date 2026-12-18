@@ -536,15 +536,27 @@ uint8 CAEAudioHardware::GetSoundLoadingStatus(uint16 bank,
                                                 slot);
 }
 
-// 0x46D38C
+// 0x46D38C. Original ANDs both bool args with 1 before the tail
+// call (w5/w6 #1, TERAMATI disasm); a plain bool pass-through
+// compiles without the AND, diverging for bool values > 1.
 void CAEAudioHardware::PlayTrack(uint32 trackID, int nextTrackID,
                                  uint32 startOffsetMs,
                                  char trackFlags, bool userTrack,
                                  bool userNextTrack) {
     m_cTrackFlags = (int8)trackFlags;
+    // Inline asm: the compiler otherwise proves bool is 0/1 and
+    // drops the AND the original performs.
+    unsigned ut = reinterpret_cast<unsigned char&>(userTrack);
+    unsigned unt = reinterpret_cast<unsigned char&>(userNextTrack);
+#if defined(__aarch64__)
+    asm volatile("and %w0, %w0, #1" : "+r"(ut));
+    asm volatile("and %w0, %w0, #1" : "+r"(unt));
+#else
+    ut &= 1;
+    unt &= 1;
+#endif
     m_streamThread.PlayTrack(trackID, nextTrackID, startOffsetMs,
-                             trackFlags, userTrack,
-                             userNextTrack);
+                             trackFlags, ut != 0, unt != 0);
 }
 
 // 0x46D3A4. No null check on the streaming channel.
