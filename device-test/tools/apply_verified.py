@@ -2,13 +2,30 @@
 """Raise ledger status to `verified` for symbols in passing A/B cases.
 
 Usage: apply_verified.py [--dry-run] [--veto] [--require-summary]
-                         [--backup] [--root DIR] results.jsonl [date]
+                         [--backup] [--root DIR]
+                         [--wave15-tiers PATH|none]
+                         results.jsonl [date]
 
 Only symbols listed in a case with status=pass are raised; notes get
 "device A/B pass <date> SM-A5560 case <group>/<case> (device-test)"
 appended once. Existing verified rows are left alone (never
 downgraded). Default date is today; give it explicitly at a
 checkpoint so notes match the run date.
+
+Wave15 evidence tiers (batch22, from
+proposals/batch21/wave15-rw-strengthen.md): when the raising case
+named in the note is a group=wave15 case listed in
+proposals/batch21/wave15-tiers.csv (case,mangled,tier,pattern;
+tier L|S|S+), the note also gets "; wave15 tier=<tier> (batch21)".
+This is a label only -- every tier, L included, is raised exactly
+as before; nothing is held back. The tier is matched on BOTH case
+and mangled name: a wave15 case absent from the CSV, or whose CSV
+mangled differs from the claimed symbol, raises without a tier and
+prints a WARNING (never a guessed/misapplied label). Already-
+verified rows are not retro-labelled. --wave15-tiers PATH overrides
+the CSV (a missing/malformed explicit file aborts, exit 2, nothing
+written; a missing default file only warns and raises unlabelled);
+--wave15-tiers none disables labelling.
 
 Hardening (batch20, from proposals/batch10/apply-verified-audit.md
 and proposals/batch19/next-queue.md item 4):
@@ -69,6 +86,9 @@ SUMMARY = re.compile(
     r"^DONE cases=(\d+) pass=(\d+) fail=(\d+) crash=(\d+) "
     r"timeout=(\d+) checks=(\d+) failures=(\d+)$")
 STATUSES = ("pass", "fail", "crash", "timeout")
+WAVE15_TIERS = ("L", "S", "S+")
+DEFAULT_WAVE15_TIERS = (pathlib.Path(__file__).resolve().parent.parent
+                        / "proposals/batch21/wave15-tiers.csv")
 
 
 class InputError(Exception):
@@ -222,6 +242,42 @@ def read_csv(path, required):
         raise InputError(f"cannot read {path}: {e}")
 
 
+def load_wave15_tiers(arg):
+    """Return ({case: (mangled, tier)}, warnings).
+
+    arg None = default CSV beside this script's proposals tree;
+    "none" disables labelling; anything else is an explicit path.
+    A malformed CSV (bad columns, unknown tier, duplicate case,
+    empty field) is an InputError: a corrupt tier table must not
+    silently mislabel or drop labels. Only a missing DEFAULT file
+    degrades to warn-and-raise-unlabelled, so a copied script still
+    applies results; an explicitly named missing file aborts.
+    """
+    if arg == "none":
+        return {}, []
+    explicit = arg is not None
+    path = pathlib.Path(arg) if explicit else DEFAULT_WAVE15_TIERS
+    if not path.is_file():
+        if explicit:
+            raise InputError(f"wave15 tiers file {path} not found")
+        return {}, [f"wave15 tiers file {path} missing; wave15 "
+                    "raises will carry no tier label"]
+    tiers = {}
+    for row in read_csv(path, ("case", "mangled", "tier")):
+        case, mangled, tier = row["case"], row["mangled"], row["tier"]
+        if not (case and mangled):
+            raise InputError(f"{path}: tier row with empty "
+                             f"case/mangled {row!r}")
+        if tier not in WAVE15_TIERS:
+            raise InputError(f"{path}: case {case} tier {tier!r} "
+                             f"not one of {WAVE15_TIERS}")
+        if case in tiers:
+            raise InputError(f"{path}: duplicate tier row for "
+                             f"case {case}")
+        tiers[case] = (mangled, tier)
+    return tiers, []
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="Raise verified status from device A/B results.")
@@ -242,6 +298,11 @@ def main(argv=None):
                     default=pathlib.Path(__file__).resolve().parents[2],
                     help="repo root holding ledger/ (default: this "
                          "script's repo; for synthetic fixtures)")
+    ap.add_argument("--wave15-tiers", metavar="PATH|none",
+                    default=None,
+                    help="wave15 tier CSV for notes labelling "
+                         "(default: proposals/batch21/"
+                         "wave15-tiers.csv; 'none' disables)")
     args = ap.parse_args(argv)
 
     try:
@@ -259,6 +320,9 @@ def main(argv=None):
                                  "--require-summary given")
             warnings.append("no summary line: partial file, applying "
                             "the case records present")
+        wave15_tiers, tier_warnings = load_wave15_tiers(
+            args.wave15_tiers)
+        warnings.extend(tier_warnings)
         ledger = read_csv(args.root / "ledger/functions-arm64.csv",
                           ("mangled", "address_arm64"))
         overrides_path = args.root / "ledger/status-overrides.csv"
@@ -285,7 +349,9 @@ def main(argv=None):
         by_key[row["mangled"]].append(row)
 
     # Per-symbol pass vs non-pass evidence within this file.
-    passing = {}              # canonical -> first passing case label
+    passing = {}              # canonical -> (group, case, label) of
+                              # first passing case (the raising case
+                              # named in notes; tier keys off it)
     pass_cases = defaultdict(list)
     nonpass = defaultdict(list)   # canonical -> ["fail:group/case"]
     for c in cases:
@@ -293,7 +359,7 @@ def main(argv=None):
         for sym in c["symbols"]:
             key = canonical(sym)
             if c["status"] == "pass":
-                passing.setdefault(key, label)
+                passing.setdefault(key, (c["group"], c["case"], label))
                 if label not in pass_cases[key]:
                     pass_cases[key].append(label)
             else:
@@ -344,11 +410,12 @@ def main(argv=None):
                   "(no auto-downgrade)")
 
     # Resolve claims to override keys, refusing anything ambiguous.
-    claims = {}  # override key -> case label
+    claims = {}  # override key -> (group, case, label)
     refused = unresolved = 0
-    for key, case in passing.items():
+    for key, prov in passing.items():
         if key in vetoed:
             continue
+        case = prov[2]
         m = QUALIFIED.match(key)
         if m:
             name, addr = m.group(1), int(m.group(2), 16)
@@ -358,7 +425,7 @@ def main(argv=None):
                 print(f"REFUSED qualified claim {key} from {case}: "
                       f"(mangled,address) matches {n} ledger rows")
                 continue
-            claims.setdefault(key, case)
+            claims.setdefault(key, prov)
         elif ledger_counts.get(key, 0) > 1:
             refused += 1
             print(f"REFUSED bare claim {key} from {case}: name "
@@ -374,13 +441,47 @@ def main(argv=None):
                   "ledger but no status-overrides row; not created "
                   "here, coordinator to check")
         else:
-            claims.setdefault(key, case)
+            claims.setdefault(key, prov)
+
+    def wave15_tier(key, prov):
+        """Tier label for a raise, or None. Label only: the caller
+        raises identically either way (L is NOT held back). Matched
+        on the raising case AND its CSV mangled, so a stale CSV can
+        never stick another symbol's tier on this row."""
+        group, case, _label = prov
+        if group != "wave15" or not wave15_tiers:
+            return None
+        entry = wave15_tiers.get(case)
+        if entry is None:
+            print(f"WARNING wave15 case {case} raising {key} has "
+                  "no row in wave15-tiers.csv; raised without "
+                  "tier label")
+            return None
+        if entry[0] != name_part(key):
+            print(f"WARNING wave15 case {case} tiers.csv mangled "
+                  f"{entry[0]} != claimed {name_part(key)}; raised "
+                  "without tier label")
+            return None
+        return entry[1]
 
     raised = already_verified = 0
-    for key, case in claims.items():
+    tier_counts = Counter()
+    for key, prov in claims.items():
+        case = prov[2]
+        targets = by_key.get(key)
+        if targets and all(r["status"] == "verified"
+                           for r in targets):
+            # Left alone, and not retro-labelled with a tier.
+            already_verified += 1
+            continue
+        tier = wave15_tier(key, prov)
+        if tier:
+            tier_counts[tier] += 1
         note = (f"device A/B pass {args.date} SM-A5560 case {case} "
                 "(device-test)")
-        targets = by_key.get(key)
+        if tier:
+            note += f"; wave15 tier={tier} (batch21)"
+        tier_tag = f" tier={tier}" if tier else ""
         if not targets:
             # Only qualified claims reach here without a row (bare
             # no-row claims were UNRESOLVED above): create exactly
@@ -390,14 +491,12 @@ def main(argv=None):
             by_key[key] = [row]
             raised += 1
             print(f"{'DRY-RUN would raise' if args.dry_run else 'RAISED'} "
-                  f"{key} case {case} (new qualified override row)")
+                  f"{key} case {case}{tier_tag} "
+                  "(new qualified override row)")
             continue
         if len(targets) > 1:
             print(f"WARNING duplicate override key {key} "
                   f"x{len(targets)}; all rows raised together")
-        if all(r["status"] == "verified" for r in targets):
-            already_verified += 1
-            continue
         for row in targets:
             if row["status"] != "verified":
                 row["status"] = "verified"
@@ -405,7 +504,7 @@ def main(argv=None):
                     if row["notes"] else note
                 raised += 1
         print(f"{'DRY-RUN would raise' if args.dry_run else 'RAISED'} "
-              f"{key} case {case}")
+              f"{key} case {case}{tier_tag}")
 
     if raised and not args.dry_run:
         if args.backup:
@@ -437,6 +536,9 @@ def main(argv=None):
           f"already_verified={already_verified} refused={refused} "
           f"unresolved={unresolved} "
           f"veto_candidates={veto_candidates} vetoed={len(vetoed)} "
+          f"wave15_tier_L={tier_counts['L']} "
+          f"wave15_tier_S={tier_counts['S']} "
+          f"wave15_tier_Splus={tier_counts['S+']} "
           f"dry_run={1 if args.dry_run else 0}")
     return 3 if (refused or unresolved or veto_candidates) else 0
 

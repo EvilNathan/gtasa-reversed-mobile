@@ -1,0 +1,65 @@
+# Suppression quirk asli untuk run host ASan/UBSan (batch22, antrean 11).
+# Basis: device-test/proposals/batch22/asan-ubsan.md. Setiap entri menunjuk
+# dokumentasi quirk yang sudah ada; jangan tambah entri tanpa bukti setia-asli.
+#
+# CARA PAKAI (GCC 13, terverifikasi batch22):
+#   Build : -O1 -g -fsanitize=address,undefined -fno-sanitize=vptr
+#           -fno-sanitize-recover=all -fno-omit-frame-pointer
+#           (-fno-sanitize=vptr WAJIB: idiom fake-object/fake-vtable repo ini
+#           membuat cek vptr meledak/SEGV di runtime ubsan dan 29/106 target
+#           subset gagal link "undefined reference to vtable for
+#           ConfirmationScreen" — lihat asan-ubsan.md §2.)
+#   Run   : ASAN_OPTIONS=detect_leaks=0:detect_odr_violation=0
+#           UBSAN_OPTIONS=print_stacktrace=1
+#   CATATAN: file suppression runtime UBSan (format di bawah) TIDAK efektif
+#   di libubsan GCC 13 (teruji: entri null:*ClampLimits* tidak membungkam
+#   test_ik_chain). Format di bawah untuk clang; di GCC pembungkaman lewat
+#   flag compile di atas + ASAN_OPTIONS. LSan membaca format leak: di bawah
+#   bila detect_leaks=1 dipakai.
+#
+# --- Quirk OOB-read asli: EmuLighting (batch11 warn-arraybounds-entity §2,
+#     batch16 warnings-next §1b). emu_glMaterialf meneruskan &param (1 float)
+#     ke emu_glMaterialfv; SetVec4 membaca params[1..3]. Terbukti ASan
+#     stack-buffer-overflow EmuLighting.cpp:51 via :307 (probe batch22).
+#     ASan tidak punya suppression per-fungsi runtime; jalur *f dengan pname
+#     vektor memang tidak diuji test_emu_lighting (hanya pname skalar
+#     0x1601). Bila suatu saat diuji: clang ignorelist / -fno-sanitize=
+#     address khusus TU EmuLighting.cpp, BUKAN "fix" padding param.
+# fun:SetVec4
+# fun:emu_glMaterialf
+# fun:emu_glLightf
+#
+# --- ODR alias disengaja (asm-label/storage alias, --allow-multiple-
+#     definition): PELLET_COL_SCALE_RATIO_MULTStorage vs var_PELLET
+#     (Weapon.cpp:434), VehicleNames (HandlingDataMgr.cpp:24). Dibungkam
+#     detect_odr_violation=0; kedua test lulus penuh sesudahnya (batch22).
+#
+# --- UB formal setia-asli / idiom test (UBSan, format clang):
+# Script9Free Field<uint64> offset 0x44/0x34 (4 mod 8): zeroing 64-bit asli
+#   di atas dua field 32-bit; arm64/x86 jalan, C++ formal misaligned.
+alignment:*Field*
+# IKChain_c::ClampLimits meneruskan null this ke shadow BoneNode_c yang
+#   tidak men-deref (test_ik_chain.cpp:346, komentar "null this forwarded";
+#   FindNode null = perilaku asli, IKChain.cpp komentar FindNode).
+null:*ClampLimits*
+null:*GetLimits*
+# mpg123_copy_string: memcpy(dst, nullptr, 0) saat from==nullptr
+#   (L25MpgParse.cpp:154), pola upstream mpg123.
+null:*mpg123_copy_string*
+#
+# --- Laten terdokumentasi, TIDAK terpicu ASan/UBSan di subset batch22
+#     (batch12 warn-stringop, batch16 §2, batch18 warnings-apply):
+# szKeyword[20] HandlingDataMgr.cpp:96 — len<=13 dari VehicleNames[210][14]
+#   untuk data well-formed; test_handling_data_mgr bersih sesudah ODR off.
+# version_name[64] InitOverlay.cpp:127 — bisa tanpa NUL, tak ada pembaca
+#   in-tree; test_init_overlay tidak ter-link di build vptr (lihat md §2),
+#   jadi BELUM teramati di bawah sanitizer.
+# spawn->name[31] L39AndFileThread.cpp:644 — byte tak terinisialisasi,
+#   tak dibaca in-tree; kelas MSan, bukan ASan/UBSan. test_lib_l39 lulus.
+# L38 modulator — sudah exact-size L38ModulatorState (batch18), tidak
+#   perlu suppression.
+#
+# --- LSan (hanya bila detect_leaks=1; default rekomendasi detect_leaks=0
+#     karena alokasi global/setia-asli memang bocor; sampel batch22:
+#     test_lib_l39_os_android bocor 56 byte/1 alokasi):
+# leak:*NVThread*
