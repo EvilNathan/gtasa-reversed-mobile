@@ -338,7 +338,7 @@ int main() {
         png_struct_def p = MakePng();
         char buf[64];
         png_ascii_from_fixed(&p, buf, sizeof(buf), 45455);
-        CHECK(std::strcmp(buf, "0.45455") == 0);
+        CHECK(std::strcmp(buf, ".45455") == 0); // no leading zero (quirk)
         png_ascii_from_fixed(&p, buf, sizeof(buf), 100000);
         CHECK(std::strcmp(buf, "1") == 0);
         png_ascii_from_fixed(&p, buf, sizeof(buf), -110000);
@@ -346,7 +346,7 @@ int main() {
         png_ascii_from_fp(&p, buf, sizeof(buf), 1.5, 0);
         CHECK(std::strcmp(buf, "1.5") == 0);
         png_ascii_from_fp(&p, buf, sizeof(buf), 100.0, 0);
-        CHECK(std::strcmp(buf, "1E2") == 0);
+        CHECK(std::strcmp(buf, "100") == 0); // fixed form, e-ndigits<=2
         png_ascii_from_fp(&p, buf, sizeof(buf), 0.01, 0);
         CHECK(std::strcmp(buf, "0.01") == 0);
         png_ascii_from_fp(&p, buf, sizeof(buf), 0.0, 0);

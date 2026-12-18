@@ -104,19 +104,20 @@ int main() {
     CHECK(z.MinZ == -2 && z.MaxZ == 30);
     CHECK(CCullZones::aAttributeZones[0].Flags == 5);
 
-    // Tunnel bits 0x880 split off; remainder stays attribute.
+    // Tunnel bits 0x880 split off; tunnel keeps full flags,
+    // remainder stays attribute.
     Reset();
     AddBox(0.0f, 0.0f, 0x0885);
     CHECK(CCullZones::NumTunnelAttributeZones == 1);
     CHECK(CCullZones::NumAttributeZones == 1);
-    CHECK(CCullZones::aTunnelAttributeZones[0].Flags == 0x0005);
+    CHECK(CCullZones::aTunnelAttributeZones[0].Flags == 0x0885);
     CHECK(CCullZones::aAttributeZones[0].Flags == 0x0005);
     // Only tunnel bits: no attribute zone. Zero flags: nothing.
     Reset();
     AddBox(0.0f, 0.0f, 0x0880);
     CHECK(CCullZones::NumTunnelAttributeZones == 1);
     CHECK(CCullZones::NumAttributeZones == 0);
-    CHECK(CCullZones::aTunnelAttributeZones[0].Flags == 0);
+    CHECK(CCullZones::aTunnelAttributeZones[0].Flags == 0x0880);
     AddBox(0.0f, 0.0f, 0x0000);
     CHECK(CCullZones::NumTunnelAttributeZones == 1);
     CHECK(CCullZones::NumAttributeZones == 0);

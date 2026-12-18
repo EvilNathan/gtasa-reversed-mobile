@@ -347,13 +347,13 @@ int main() {
     CHECK(r.LeftStickY == 0);
     CHECK(r.DPadUp == 0);
 
-    // Clear: keepPhase preserves Phase + quirk fields.
+    // Clear: clearPhase clears Phase, keeps cheated block.
     resetStubs();
     Pads[0].Phase = 3;
     Pads[0].bHasCheated = 1;
     Pads[0].DisablePlayerControls = 2;
     Pads[0].Clear(true, true);
-    CHECK(Pads[0].Phase == 3);
+    CHECK(Pads[0].Phase == 0);
     CHECK(Pads[0].bHasCheated == 1);
     CHECK(Pads[0].DisablePlayerControls == 0);
     Pads[0].Clear(false, false);
@@ -383,9 +383,11 @@ int main() {
     stub_touched[5] = true;
     CHECK(Pads[0].GetSteeringLeftRight() == -128);
     stub_inputType = 0;
-    CHECK(Pads[0].GetSteeringLeftRight() == 0); // stick centred
-    Pads[0].NewState.LeftStickX = 10;
+    // Centred stick keeps the touch result; non-centred
+    // LeftStickX (zero-extended) overrides it.
     CHECK(Pads[0].GetSteeringLeftRight() == -128);
+    Pads[0].NewState.LeftStickX = 10;
+    CHECK(Pads[0].GetSteeringLeftRight() == 10);
     Pads[0].DisablePlayerControls = 1;
     CHECK(Pads[0].GetSteeringLeftRight() == 0);
 

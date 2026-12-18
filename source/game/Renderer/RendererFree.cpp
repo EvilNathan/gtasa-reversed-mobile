@@ -84,15 +84,14 @@ int sortLODs(const void* a, const void* b) {
         GetBufferID(*reinterpret_cast<CEntity* const*>(a));
     const unsigned long long idB =
         GetBufferID(*reinterpret_cast<CEntity* const*>(b));
-    // cmp + cset lo + csinv ls, literally: -2 / -1 / 0,
-    // never positive (quirk), unsigned comparison.
-    // TERAMATI r17 A/B: equal ids return 0 in the original
-    // (orig=0 rev=-1), so the equal arm is 0, not -1.
+    // cmp x19,x0 + cset w8,lo + csinv w0,w8,wzr,ls
+    // (TERAMATI 0x4F5198): ls (idA<=idB) -> w8 (1 if idA<idB,
+    // 0 if equal); idA>idB -> ~wzr = -1. Unsigned comparison.
     if (idA < idB)
-        return -2;
+        return 1;
     if (idA == idB)
         return 0;
-    return 0;
+    return -1;
 }
 
 // 0x4F5DFC

@@ -83,7 +83,7 @@ uint8 g_cutsceneRunning asm("_ZN12CCutsceneMgr10ms_runningE");
 uint8 g_theCamera[0x100] asm("TheCamera");
 uint8 g_isPostLoading asm("isPostLoading");
 int32 g_postLoadingTimer asm("PostLoadingTimer");
-char* g_pAudioEventVolumes asm("_ZN13CAEAudioEntity20m_pAudioEventVolumesE");
+char* g_pAudioEventVolumes asm("_ZN14CAEAudioEntity20m_pAudioEventVolumesE");
 float g_sfLogLookup[128] asm("_ZN14CAEAudioUtility13m_sfLogLookupE");
 int16 g_dummyEngineSlots[20]
     asm("_ZN21CAEVehicleAudioEntity18s_DummyEngineSlotsE");
@@ -111,9 +111,9 @@ float g_scannerVolumeOffset
 uint8 g_useDataFence asm("UseDataFence");
 uint16 g_dataFence asm("DataFence");
 int32 g_currentSaveFenceCount asm("currentSaveFenceCount");
-void* g_vtableCAEAudioEntity[4] asm("_ZTV13CAEAudioEntity");
-void* g_vtableCAEScriptAudioEntity[4] asm("_ZTV21CAEScriptAudioEntity");
-void* g_vtableCAEFrontendAudioEntity[4] asm("_ZTV23CAEFrontendAudioEntity");
+void* g_vtableCAEAudioEntity[4] asm("_ZTV14CAEAudioEntity");
+void* g_vtableCAEScriptAudioEntity[4] asm("_ZTV20CAEScriptAudioEntity");
+void* g_vtableCAEFrontendAudioEntity[4] asm("_ZTV22CAEFrontendAudioEntity");
 void* g_vtableCAEGlobalWeaponAudioEntity[4]
     asm("_ZTV26CAEGlobalWeaponAudioEntity");
 

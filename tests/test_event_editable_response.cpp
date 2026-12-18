@@ -452,7 +452,7 @@ int main() {
         int clones = 0;
         ev.cloneCalls = &clones;
         S.groupForPed = nullptr;
-        CHECK(ev.InformGroup(pedPtr)); // true even with no group
+        CHECK(!ev.InformGroup(pedPtr)); // false with no group
         CHECK(clones == 0 && S.informGroupCalls == 0);
 
         char* group = fakeObj(0x100);

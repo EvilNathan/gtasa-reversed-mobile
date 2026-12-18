@@ -140,27 +140,27 @@ static void TestSortLODs() {
     // ids are ref + 1000 via the stub.
     a.Reset(1, 10);
     b.Reset(1, 20);
-    CHECK(sortLODs(&pa, &pb) == -2); // idA < idB
-    CHECK(sortLODs(&pb, &pa) == 0);  // idA > idB, never > 0
+    CHECK(sortLODs(&pa, &pb) == 1);  // idA < idB
+    CHECK(sortLODs(&pb, &pa) == -1); // idA > idB
     b.Reset(1, 10);
-    CHECK(sortLODs(&pa, &pb) == -1); // equal: still "a first"
+    CHECK(sortLODs(&pa, &pb) == 0); // equal
 
     // Unsigned comparison: a huge id is greater, not negative.
     a.Reset(1, ~0ULL - 1000); // id wraps to ~0ULL
     b.Reset(1, 0);            // id 1000
-    CHECK(sortLODs(&pa, &pb) == 0);
-    CHECK(sortLODs(&pb, &pa) == -2);
+    CHECK(sortLODs(&pa, &pb) == -1);
+    CHECK(sortLODs(&pb, &pa) == 1);
 
-    // Both without RwObject: 0 == 0 -> -1.
+    // Both without RwObject: 0 == 0 -> 0.
     a.Reset(1, 5);
     b.Reset(1, 5);
     At<void*>(a.entity, 0x20) = nullptr;
     At<void*>(b.entity, 0x20) = nullptr;
-    CHECK(sortLODs(&pa, &pb) == -1);
-    // One without: 0 < 1005 -> -2, reversed -> 0.
+    CHECK(sortLODs(&pa, &pb) == 0);
+    // One without: 0 < 1005 -> 1, reversed -> -1.
     b.Reset(1, 5);
-    CHECK(sortLODs(&pa, &pb) == -2);
-    CHECK(sortLODs(&pb, &pa) == 0);
+    CHECK(sortLODs(&pa, &pb) == 1);
+    CHECK(sortLODs(&pb, &pa) == -1);
 }
 
 static void TestCalcNewDelta() {

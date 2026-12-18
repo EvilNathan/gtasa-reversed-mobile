@@ -194,22 +194,22 @@ int main() {
     CHECK(bkgd == &info.background);
     double wx, wy, rxr, ryr, gx, gy, bx, by;
     CHECK(png_get_cHRM(&png, &info, &wx, &wy, &rxr, &ryr, &gx, &gy, &bx,
-                       &by) == 0x2);
+                       &by) == 0x4); // cHRM family returns 4
     CHECK(Near(wx, 0.3127) && Near(by, 0.06));
     double xyz[9] = {};
     CHECK(png_get_cHRM_XYZ(&png, &info, &xyz[0], &xyz[1], &xyz[2], &xyz[3],
                            &xyz[4], &xyz[5], &xyz[6], &xyz[7],
-                           &xyz[8]) == 0x2);
+                           &xyz[8]) == 0x4); // cHRM family returns 4
     CHECK(Near(xyz[0], 0.4124) && Near(xyz[8], 0.9505));
     int32 ixyz[9] = {};
     CHECK(png_get_cHRM_XYZ_fixed(&png, &info, &ixyz[0], &ixyz[1], &ixyz[2],
                                  &ixyz[3], &ixyz[4], &ixyz[5], &ixyz[6],
-                                 &ixyz[7], &ixyz[8]) == 0x2);
+                                 &ixyz[7], &ixyz[8]) == 0x4); // cHRM family returns 4
     CHECK(ixyz[0] == 41240 && ixyz[8] == 95050);
     int32 ichrm[8] = {};
     CHECK(png_get_cHRM_fixed(&png, &info, &ichrm[0], &ichrm[1], &ichrm[2],
                              &ichrm[3], &ichrm[4], &ichrm[5], &ichrm[6],
-                             &ichrm[7]) == 0x2);
+                             &ichrm[7]) == 0x4); // cHRM family returns 4
     CHECK(ichrm[0] == 31270 && ichrm[7] == 6000);
     int32 gamma_fixed = 0;
     double gamma = 0;

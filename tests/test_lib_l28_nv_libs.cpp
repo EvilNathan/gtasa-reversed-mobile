@@ -227,8 +227,8 @@ int main() {
     NvQuatFromEuler(q, 0.3f, -0.5f, 1.2f);
     CHECK_F(NvQuatDot(q, q), 1.0f);
     NvQuatFromEulerReverse(r, 0.3f, -0.5f, 1.2f);
-    // QUIRK TERAMATI: hasil Reverse tidak unit-norm untuk sudut ini.
-    CHECK_F(r[2], -0.57145985f);
+    // Reverse unit-norm (komposisi Qx*Qy*Qz).
+    CHECK_F(r[2], 0.51043195f);
     CHECK_F(r[3], 0.81157414f);
     CHECK(std::fabs(q[2] - r[2]) > 1e-4f);  // Euler != Reverse
     float a[4] = {0, 0, 0, 1}, b[4] = {1, 0, 0, 0};

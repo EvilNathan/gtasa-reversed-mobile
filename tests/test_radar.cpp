@@ -489,8 +489,8 @@ int main() {
     CVector2D hit;
     int32 code = LineRadarBoxCollision(hit, CVector2D(-2, 0),
                                        CVector2D(2, 0));
-    CHECK(code == 1); // x=1 edge overwrites x=-1 (original order)
-    CHECK_F(hit.x, 1.0f);
+    CHECK(code == 3); // nearest hit x=-1 wins
+    CHECK_F(hit.x, -1.0f);
     CVector2D quad[4] = {{-0.5f, -0.5f}, {0.5f, -0.5f},
                          {0.5f, 0.5f}, {-0.5f, 0.5f}};
     CVector2D clipped[8];

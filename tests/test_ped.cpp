@@ -538,7 +538,7 @@ int main() {
         CHECK(f.ped->CanBeDeleted() == 0);
         CHECK(f.ped->CanBeDeletedEvenInVehicle() == 0);
         f.ped->CharCreatedBy = 1;
-        f.ped->m_nPedFlags.bIsTalking = 1;
+        f.ped->m_nPedFlags.bInVehicle = 1; // gate bit, not talking
         CHECK(f.ped->CanBeDeleted() == 0);
     }
     {   // weapons: slot, give, grant, set ammo, clear
@@ -655,7 +655,7 @@ int main() {
         CHECK(!f.ped->CanUseTorsoWhenLooking());
         f.ped->m_nPedFlags.bIsDucking = 0;
         CHECK(f.ped->IsPedInControl());
-        f.ped->m_nPedFlags.bIsLooking = 1;
+        f.ped->m_nPedFlags.bIsInTheAir = 1; // byte 0x585 & 6
         CHECK(!f.ped->IsPedInControl());
     }
     {   // SpecialEntityCalcCollisionSteps: attached -> 1

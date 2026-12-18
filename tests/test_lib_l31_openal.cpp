@@ -157,11 +157,12 @@ int main() {
     alEffectf(ids[0], 99, 0.5f);
     CHECK(LastError() == 0xa001);
     ClearError();
-    // NaN lolos range (quirk fcmp).
+    // NaN ditolak range (fcmp+b.lt: unordered ambil error).
     alEffectf(ids[0], 3, NAN);
-    CHECK(LastError() == 0);
+    CHECK(LastError() == 0xa003);
+    ClearError();
     alGetEffectf(ids[0], 3, &f);
-    CHECK(std::isnan(f));
+    CHECK(f == 0.5f); // nilai lama bertahan
     alEffecti(ids[0], 13, 0); // DecayHFLimit
     ALint iv = -1;
     alGetEffecti(ids[0], 13, &iv);
@@ -287,8 +288,8 @@ int main() {
     LoadReverbPreset("none", &eff);
     CHECK(eff.type == 0);
     LoadReverbPreset("generic", &eff);
-    CHECK(eff.type == 0x8000 && eff.Reverb.Density == 0.5f &&
-          eff.Reverb.ReflectionsPan[2] == 3.0f &&
+    CHECK(eff.type == 0x8000 && eff.Reverb.Density == 1.0f &&
+          eff.Reverb.ReflectionsPan[2] == 0.0f &&
           eff.Reverb.HFReference == 5000.0f);
     LogLevel = 3;
     LoadReverbPreset("GENERIC", &eff);
@@ -298,7 +299,7 @@ int main() {
     LogLevel = 0;
     DisabledEffects[0] = DisabledEffects[1] = 1;
     LoadReverbPreset("GENERIC", &eff);
-    CHECK(eff.type == 0 && eff.Reverb.Density == 0.5f); // quirk salin
+    CHECK(eff.type == 0 && eff.Reverb.Density == 1.0f); // quirk salin
     DisabledEffects[0] = DisabledEffects[1] = 0;
 
     // Null handler langsung.

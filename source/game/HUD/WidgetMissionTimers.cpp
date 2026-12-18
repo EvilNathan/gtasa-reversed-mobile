@@ -69,7 +69,8 @@ CWidgetMissionTimers::CWidgetMissionTimers(
 // overlaps this widget's right edge. Position id 124 (mission
 // timers, INFERENSI name) is re-read every frame.
 // TERAMATI disasm 0x37C2AC: outputs a/b/c/d (sp+0xC/8/4/0)
-// store straight to originX/originY/scaleX/scaleY; the
+// store to originX/originY (+0x18/+0x1C = a/b) but scale
+// pair swapped (+0x20/+0x24 = d/c, stp w10,w11); the
 // gym-script +10 shift overwrites a/b with c/d + 10 first.
 void CWidgetMissionTimers::Update() {
     if (ext::bDrawingVitalStats)
@@ -92,8 +93,8 @@ void CWidgetMissionTimers::Update() {
     }
     m_fOriginX = a;
     m_fOriginY = b;
-    m_fScaleX = c;
-    m_fScaleY = d;
+    m_fScaleX = d; // swapped scale pair (TERAMATI store order)
+    m_fScaleY = c;
     CWidget::Update();
     ManageAlpha();
 }

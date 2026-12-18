@@ -294,13 +294,13 @@ int main() {
     CHECK(sizeof(CWidgetMissionTimers) == 0xA8);
     CHECK(std::strcmp(w.GetName(), "Timers") == 0);
 
-    // Update: swapped position store (quirk), base + alpha.
+    // Update: origin straight, scale pair swapped (quirk).
     w.m_RectScreen = CRect(100.0f, 200.0f, 300.0f, 100.0f);
     ResetLog();
     w.Update();
     CHECK(g_posId == 124);
-    CHECK_F(w.m_fOriginX, 2.0f);
-    CHECK_F(w.m_fOriginY, 1.0f);
+    CHECK_F(w.m_fOriginX, 1.0f);
+    CHECK_F(w.m_fOriginY, 2.0f);
     CHECK_F(w.m_fScaleX, 4.0f);
     CHECK_F(w.m_fScaleY, 3.0f);
     CHECK(g_baseUpdateCount == 1 && g_manageAlphaCount == 1);
@@ -337,13 +337,13 @@ int main() {
     std::strcpy(script + 0x10, "GymBike");
     g_activeScripts = script;
     w.Update();
-    CHECK_F(w.m_fOriginX, 14.0f); // d + 10
-    CHECK_F(w.m_fOriginY, 13.0f); // c + 10
+    CHECK_F(w.m_fOriginX, 13.0f); // c + 10
+    CHECK_F(w.m_fOriginY, 14.0f); // d + 10
     CHECK_F(w.m_fScaleX, 4.0f);
     CHECK_F(w.m_fScaleY, 3.0f);
     std::strcpy(script + 0x10, "other");
     w.Update();
-    CHECK_F(w.m_fOriginX, 2.0f);
+    CHECK_F(w.m_fOriginX, 1.0f);
     g_activeScripts = nullptr;
 
     // Draw alpha 0: no-op.

@@ -309,8 +309,8 @@ int main() {
         uint8_t row3[] = {1, 2, 3, 9, 4, 5, 6, 8};
         RowInfo r3 = make_row(2, 8, 6, 8, 4);
         png_do_strip_channel(&r3, row3, 0);
-        // TERAMATI quirk: second pixel comes from bytes 5,6,7.
-        CHECK(row3[0] == 1 && row3[3] == 5 && row3[4] == 6 && row3[5] == 8);
+        // Strip-last: second pixel from bytes 4,5,6 (csinc decode).
+        CHECK(row3[0] == 1 && row3[3] == 4 && row3[4] == 5 && row3[5] == 6);
         CHECK(r3.rowbytes == 6);
     }
     // check palette indexes (row_buf[0] is filter byte)
@@ -349,7 +349,7 @@ int main() {
         CHECK(row[0] == 10 && row[1] == 10 && row[2] == 10 && row[3] == 200);
         CHECK(row[4] == 20 && row[7] == 100);
     }
-    // read_transform_info channels quirk (TERAMATI)
+    // read_transform_info channels: color type 2 -> 3 channels
     {
         auto p = make_png();
         Info info{};
@@ -357,9 +357,9 @@ int main() {
         info.color_type = 2;
         info.bit_depth = 8;
         png_read_transform_info(p.get(), &info);
-        CHECK(info.channels == 4); // quirk, not 3
-        CHECK(info.pixel_depth == 32);
-        CHECK(info.rowbytes == 40);
+        CHECK(info.channels == 3);
+        CHECK(info.pixel_depth == 24);
+        CHECK(info.rowbytes == 30);
         Info info2{};
         info2.width = 10;
         info2.color_type = 3;

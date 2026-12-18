@@ -135,10 +135,10 @@ bool IsPointInsideLine(float LineBaseX, float LineBaseY,
                        float TestPointX, float TestPointY,
                        float Radius) {
     // cset ge: NaN on either side returns false.
-    // fnmsub (TERAMATI 0x6D3274): (TestX-BaseX)*DeltaY -
-    // (TestY-BaseY)*DeltaX >= Radius.
-    return std::fma(TestPointX - LineBaseX, LineDeltaY,
-                    -(TestPointY - LineBaseY) * LineDeltaX) >= Radius;
+    // fnmsub (TERAMATI 0x6D3274): s1=(TestY-BaseY)*DeltaX,
+    // fnmsub s0,s0,s3,s1 = s1 - (TestX-BaseX)*DeltaY >= Radius.
+    return std::fma(TestPointY - LineBaseY, LineDeltaX,
+                    -(TestPointX - LineBaseX) * LineDeltaY) >= Radius;
 }
 
 // 0x6D4A78

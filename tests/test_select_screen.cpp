@@ -281,10 +281,10 @@ int main() {
         CHECK(screen.items.numEntries == 4);
         CHECK(screen.selected.numEntries == 4);
         CHECK(screen.items.numAlloced == 4);
-        CHECK_F(screen.GetYSize(0), 90.0f);
+        CHECK_F(screen.GetYSize(0), 40.0f); // count clamped to min 9
         for (int i = 0; i < 16; i++)
             screen.AddItem(new FakeItem("X"));
-        CHECK_F(screen.GetYSize(3), 40.0f); // capped at 9 rows
+        CHECK_F(screen.GetYSize(3), 18.0f); // 360/20
     }
 
     // Update: down/up wrap, selected decay, opacity, HandleInput.
@@ -340,13 +340,13 @@ int main() {
         screen.AddItem(b);
         gMobileMenu.pointerMode = true;
         gMobileMenu.pointerState[0] = OSPointerState_0;
-        // Rows: y 70..250, 250..430; x 80..560.
-        gMobileMenu.pointerCoords[0] = CVector2D(100, 300);
+        // Rows (itemH 40): y 70..110, 110..150; x 80..560.
+        gMobileMenu.pointerCoords[0] = CVector2D(100, 130);
         screen.Update(0.0f);
         CHECK(screen.selectedItem == 1);
         CHECK(a->deselected == 1);
         CHECK(gMobileMenu.pointerState[0] == OSPointerState_1);
-        gMobileMenu.pointerCoords[0] = CVector2D(100, 100);
+        gMobileMenu.pointerCoords[0] = CVector2D(100, 90);
         screen.Update(0.0f);
         CHECK(screen.selectedItem == 0);
         CHECK(b->deselected == 1);

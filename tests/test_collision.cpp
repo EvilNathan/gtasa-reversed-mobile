@@ -129,9 +129,11 @@ int main() {
                             CVector(0, 2, 0)};
         CColTriangle tri{0, 1, 2, 9, 3};
         CColTrianglePlane plane;
-        plane.m_compressedNormal = CVector(0, 0, 1);
+        // Plane normal is Cross(v3-v1, v2-v1): -z for this
+        // CCW triangle, principal axis 5.
+        plane.m_compressedNormal = CVector(0, 0, -1);
         plane.m_compressedNormalOffset = 0;
-        plane.m_nPrincipalAxis = 4;
+        plane.m_nPrincipalAxis = 5;
         CCollision collision;
         CHECK(collision.PointInTriangle(CVector(0.5f, 0.5f, 0), verts));
         CHECK(!collision.PointInTriangle(CVector(1.5f, 1.5f, 0), verts));
@@ -244,8 +246,9 @@ int main() {
         CHECK(Near(rayPoint.z, 0));
         CVector startA(0, 0, 0), endA(2, 0, 0), startB(1, 3, 0),
             dirB(0, 0, 2);
+        // Param order is (startB, startA, endA, dirB, dirBSqr).
         CHECK(Near(ClosestSquaredDistanceBetweenFiniteLines(
-                       &startA, &endA, &startB, &dirB, 4.0f),
+                       &startB, &startA, &endA, &dirB, 4.0f),
                    9.0f));
     }
     // Sphere cast helpers + bounding box quirk (radius of A only).

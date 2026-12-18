@@ -308,7 +308,7 @@ int main() {
     CHECK_F(lastPrintY, 540.0f);
     CHECK(lastEdge == 1 && lastDropColor.a == 200);
     CHECK_F(r.x, 320.0f);
-    CHECK_F(r.y, 320.0f - 100.0f * 480.0f / 1080.0f);
+    CHECK_F(r.y, 320.0f + 100.0f * 480.0f / 1080.0f); // right edge
     a.DrawTextDirect(stubGxt, TA_Center, 0, CRGBA(255, 0, 0, 200), false,
                      CVector2D(0, 240), CVector2D(120, 27), false, nullptr);
     CHECK_F(lastPrintX, (1920.0f - 100.0f) * 0.5f); // pos.x ignored

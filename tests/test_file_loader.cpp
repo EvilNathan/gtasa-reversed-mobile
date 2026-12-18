@@ -248,13 +248,13 @@ int main() {
     CHECK(line[0] == '\0');
     fakeReadResult = 0;
 
-    // ---- LoadLine(buffer): comma kept, control -> space ----
+    // ---- LoadLine(buffer): comma + control -> space ----
     {
         uint8 src[] = "  a,b\tc\nnext";
         uint8* p = src;
         int32 size = 100;
         char* result = CFileLoader::LoadLine(&p, size);
-        CHECK(result && std::strcmp(result, "a,b c") == 0);
+        CHECK(result && std::strcmp(result, "a b c") == 0);
         CHECK(p == src + 8);
     }
     // Size runs out exactly: one extra source char is skipped.

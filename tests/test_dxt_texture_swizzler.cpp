@@ -184,19 +184,19 @@ int main() {
         CHECK(dst.d_c_b_a == 0x9C);
     }
 
-    // ---- SwizzlePVR: 8x8, block (1,0) -> Morton 1,
-    // block (0,1) -> Morton 2, block (1,1) -> Morton 3 ----
+    // ---- SwizzlePVR: 8x8, Morton bit0=y, bit1=x:
+    // block (0,1) -> 1, block (1,0) -> 2, block (1,1) -> 3 ----
     {
         uint8 data[32];
         for (int i = 0; i < 4; i++)
             MakeDXT1(data + i * 8, uint16(0x0800 * (i + 1)), 0);
         dxtSwizzler_SwizzlePVR(8, 8, data);
-        // dest block1 = source block1 (x=1,y=0)
+        // dest block1 = source block2 (x=0,y=1)
         CHECK(Get16(data + 8 + 4) ==
-              uint16((((0x1000 >> 1) & 0x7FE0) | 0) | 0x8000));
-        // dest block2 = source block2 (x=0,y=1)
-        CHECK(Get16(data + 16 + 4) ==
               uint16((((0x1800 >> 1) & 0x7FE0) | 0) | 0x8000));
+        // dest block2 = source block1 (x=1,y=0)
+        CHECK(Get16(data + 16 + 4) ==
+              uint16((((0x1000 >> 1) & 0x7FE0) | 0) | 0x8000));
         CHECK(data[0] == 0x9C); // remapped indices at +0
     }
 
