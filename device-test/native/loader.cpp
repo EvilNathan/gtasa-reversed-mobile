@@ -27,14 +27,46 @@ uintptr_t g_origBase = 0;
 
 void* OrigSym(const char* mangled) {
     if (void* p = dlsym(g_orig, mangled)) return p;
+    // TU-static (_ZL...) and other locals are absent from .dynsym but
+    // present in .symtab at exactly the ledger address (verified
+    // offline 2026-12-18: all 440 _ZL ledger rows match symtab, first
+    // LOAD segment has vaddr 0, so base+addr is the function).
+    // Fail closed when the mangled name maps to several ledger rows
+    // at different addresses (3 jpeg _ZL names x2, __cxx_global_array
+    // _dtor family): first-match would silently A/B the wrong TU body.
+    // Those rows must use OrigSymAt() with their ledger address.
+    unsigned addr = 0;
+    bool found = false;
+    for (const auto& e : kLedger) {
+        if (std::strcmp(e.mangled, mangled) != 0) continue;
+        if (found && e.addr != addr) return nullptr; // ambiguous name
+        found = true;
+        addr = e.addr;
+    }
+    if (found && g_origBase)
+        return reinterpret_cast<void*>(g_origBase + addr);
+    return nullptr;
+}
+// Original function by ledger address (duplicate-name rows). The
+// address must be a ledger row address -- never a guessed offset.
+void* OrigSymAt(unsigned addr) {
+    if (!g_origBase) return nullptr;
     for (const auto& e : kLedger)
-        if (std::strcmp(e.mangled, mangled) == 0 && g_origBase)
-            return reinterpret_cast<void*>(g_origBase + e.addr);
+        if (e.addr == addr)
+            return reinterpret_cast<void*>(g_origBase + addr);
     return nullptr;
 }
 void* RevSym(const char* mangled) {
     std::string name = std::string("rev_") + mangled;
     return dlsym(g_rev, name.c_str());
+}
+// Reversed function by full exported name ("rev_..." as in libdtrev.so
+// dynsym). For duplicate-name rows whose rev body lives under a
+// different mangling (anon-namespace / named-namespace copy); see
+// proposals/ZL-ALIAS.md for the jpeg mapping table.
+void* RevSymNamed(const char* revName) {
+    if (std::strncmp(revName, "rev_", 4) != 0) return nullptr;
+    return dlsym(g_rev, revName);
 }
 
 std::string JsonEscape(const char* s) {
@@ -227,6 +259,8 @@ Java_com_evilnathan_gtasareversed_test_MainActivity_nativeRun(
             dt::Ctx c;
             c.origFn = OrigSym;
             c.revFn = RevSym;
+            c.origAtFn = OrigSymAt;
+            c.revNamedFn = RevSymNamed;
             fn(c);
             char buf[1024];
             std::snprintf(buf, sizeof buf, "{\"checks\":%d,\"failures\":%d,\"nearMisses\":%d,\"firstFail\":\"%s\"}",

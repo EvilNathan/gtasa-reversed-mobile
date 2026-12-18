@@ -44,9 +44,18 @@ cp -f "$ROOT/build-android/libgtarev.a" "$BUILD/libgtarev_prefixed.a"
 "$TC/llvm-objcopy" --redefine-syms="$BUILD/redefine.txt" \
     $(cat "$BUILD/strip.txt") "$BUILD/libgtarev_prefixed.a"
 # Globalize local rev_* symbols (static/hidden in original too) so the
-# structural case can dlsym them; duplicate names stay local.
+# structural case can dlsym them. Only names with exactly ONE defined
+# occurrence in the whole archive (any binding): a local copy next to a
+# global asm-label copy of the same _ZL name (e.g. BMPImageSetSpan in
+# RtBmp.cpp.o t + MiscFree2.cpp.o T) must stay local, otherwise the
+# link has two global rev_ definitions and --allow-multiple-definition
+# silently picks one by archive order. With this rule rev_<name>
+# deterministically resolves to the single global copy, and a pure
+# TU-static (single local def) becomes the unique global.
 "$TC/llvm-nm" --defined-only "$ROOT/build-android/libgtarev.a" \
-    | awk 'NF==3 && $2 ~ /^[tdb]$/ {print "rev_"$3}' | sort | uniq -u > "$BUILD/globalize.txt"
+    | awk 'NF==3 {count[$3]++; if ($2 ~ /^[tdb]$/) local[$3]=1}
+           END {for (n in local) if (count[n]==1) print "rev_"n}' \
+    | sort > "$BUILD/globalize.txt"
 "$TC/llvm-objcopy" --globalize-symbols="$BUILD/globalize.txt" \
     "$BUILD/libgtarev_prefixed.a"
 echo "globalized $(wc -l < "$BUILD/globalize.txt") local symbols"

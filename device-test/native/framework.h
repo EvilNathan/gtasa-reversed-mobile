@@ -20,6 +20,16 @@ namespace dt {
 struct Ctx {
     void* (*origFn)(const char* mangled) = nullptr; // in libGTASA.so
     void* (*revFn)(const char* mangled) = nullptr;  // rev_<mangled> in libdtrev.so
+    // Address-qualified pair for ledger rows whose mangled name is
+    // duplicated across TUs (origFn fails closed on those): orig by
+    // ledger address, rev by full exported "rev_..." name. Mapping
+    // table + proof: proposals/ZL-ALIAS.md. A case using pairAt must
+    // NOT list the duplicated mangled name in DT_TEST (gen_includes.py
+    // rejects it: apply_verified.py would raise every row with that
+    // name); claim nothing and let the coordinator raise the single
+    // override row by hand until overrides are keyed by address.
+    void* (*origAtFn)(unsigned addr) = nullptr;        // ledger addr in libGTASA.so
+    void* (*revNamedFn)(const char* revName) = nullptr; // full rev_ name in libdtrev.so
     int checks = 0;
     int failures = 0;
     int nearMisses = 0; // float outputs within tolerance but not bitwise
@@ -38,6 +48,23 @@ struct Ctx {
         r = rev<T>(mangled);
         if (!o || !r) {
             check(false, mangled);
+            return false;
+        }
+        return true;
+    }
+    template <typename T> T origAt(unsigned addr) {
+        return reinterpret_cast<T>(origAtFn(addr));
+    }
+    template <typename T> T revNamed(const char* revName) {
+        return reinterpret_cast<T>(revNamedFn(revName));
+    }
+    // pair() for duplicate-name rows: orig at ledger address, rev by
+    // full exported name (see origAtFn comment above).
+    template <typename T> bool pairAt(unsigned addr, const char* revName, T& o, T& r) {
+        o = origAt<T>(addr);
+        r = revNamed<T>(revName);
+        if (!o || !r) {
+            check(false, revName);
             return false;
         }
         return true;
