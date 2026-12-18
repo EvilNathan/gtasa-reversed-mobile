@@ -1436,9 +1436,13 @@ void prepare_for_output_pass(jpeg_decompress_struct*)
 void prepare_for_output_pass(jpeg_decompress_struct* cinfo) { // 0x5708C0
     auto* master = reinterpret_cast<my_decomp_master*>(
         cinfo->master);
-    if (master->pub.is_dummy_pass)
+    const boolean was_dummy = master->pub.is_dummy_pass;
+    if (was_dummy) {
+        // TERAMATI 0x5708c0: sesudah Errexit(48) badan asli langsung ke
+        // blok progress (0x5709b4) dan return; start_pass idct/coef/
+        // cconvert/upsample/cquantize/post/main TIDAK dijalankan.
         Errexit(cinfo, 48); // dummy/quantize pass not compiled
-    if (cinfo->quantize_colors && !cinfo->colormap) {
+    } else if (cinfo->quantize_colors && !cinfo->colormap) {
         if (cinfo->two_pass_quantize &&
             cinfo->enable_2pass_quant) {
             cinfo->cquantize = master->quantizer_2pass;
@@ -1449,6 +1453,7 @@ void prepare_for_output_pass(jpeg_decompress_struct* cinfo) { // 0x5708C0
             Errexit(cinfo, 46); // JERR_NO_QUANT_TABLE
         }
     }
+    if (!was_dummy) {
     cinfo->idct->start_pass(cinfo);
     cinfo->coef->start_output_pass(cinfo);
     if (!cinfo->raw_data_out) {
@@ -1463,6 +1468,7 @@ void prepare_for_output_pass(jpeg_decompress_struct* cinfo) { // 0x5708C0
                        ? static_cast<J_BUF_MODE>(3)
                        : JBUF_PASS_THRU);
         cinfo->main->start_pass(cinfo, JBUF_PASS_THRU);
+    }
     }
     if (cinfo->progress) {
         cinfo->progress->completed_passes = master->pass_number;

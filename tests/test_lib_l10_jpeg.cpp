@@ -426,6 +426,30 @@ int main() {
     d2.master->prepare_for_output_pass(&d2);
     d2.master->finish_output_pass(&d2);
 
+    // prepare_for_output_pass dummy pass (TERAMATI 0x5708c0): sesudah
+    // Errexit(48) yang kembali, badan asli hanya mengupdate progress;
+    // start_pass idct/coef/main tidak dijalankan.
+    {
+        static int idct_calls = 0;
+        jpeg_progress_mgr prog{};
+        d2.progress = &prog;
+        d2.master->is_dummy_pass = TRUE;
+        d2.idct->start_pass = [](jpeg_decompress_struct*) {
+            ++idct_calls;
+        };
+        g_err.error_exit = [](jpeg_common_struct* c) {
+            g_last_error = c->err->msg_code; // kembali, tidak throw
+        };
+        d2.master->prepare_for_output_pass(&d2);
+        CHECK(g_last_error == 48);
+        CHECK(idct_calls == 0);
+        CHECK(prog.completed_passes == 1); // pass_number sesudah finish
+        CHECK(prog.total_passes == 3);     // pass_number + 2 (dummy)
+        d2.progress = nullptr;
+        d2.master->is_dummy_pass = FALSE;
+        g_err.error_exit = FakeErrorExit;
+    }
+
     // jpeg_destroy
     jpeg_destroy(reinterpret_cast<jpeg_common_struct*>(&d2));
     CHECK(d2.mem == nullptr && d2.global_state == 0);
