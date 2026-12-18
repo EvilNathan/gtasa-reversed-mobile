@@ -4591,10 +4591,22 @@ DT_TEST(rwstuff, memory_libc,
     if (!c.pair("_ZN10CMemoryMgr16PrintFrequenciesEv", oPrint, rPrint))
         return;
 
-    // Kosong di build ini (plain ret, TERAMATI): panggil saja.
-    oInit(); rInit(); oLock(); rLock(); oRel(); rRel();
-    oPrint(); rPrint(); oShut(); rShut();
-    c.check(true, "memory empty fns returned");
+    // Kosong di build ini (plain ret 4 B, TERAMATI + ukuran
+    // ledger 4): opcode ret kedua sisi + panggilan, bukan
+    // check(true) vakum (pola w30_array_dtor_bare_ret).
+    {
+        VoidFn empties[][2] = {{oInit, rInit}, {oShut, rShut},
+                               {oLock, rLock}, {oRel, rRel},
+                               {oPrint, rPrint}};
+        for (auto& e : empties)
+            for (int side = 0; side < 2; ++side) {
+                uint32_t word;
+                std::memcpy(&word, (const void*)e[side], 4);
+                c.expectEq(word, 0xD65F03C0u,
+                           "memory empty fn bare ret opcode");
+                e[side]();
+            }
+    }
 
     const size_t sizes[] = {0, 1, 7, 16, 100, 4096, 65536};
     for (size_t n : sizes) {

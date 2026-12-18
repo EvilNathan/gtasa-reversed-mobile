@@ -172,10 +172,20 @@ DT_TEST(lib2os, oswrapper_stubs_sync,
     PAIR("_Z13OS_ThreadWaitPv", oThreadWait, rThreadWait);
     PAIR("_Z18WarBillingShutdownv", oShutdown, rShutdown);
 
-    oCancel(); rCancel();
-    oAsk(); rAsk();
-    oShutdown(); rShutdown();
-    c.check(true, "stub bare-ret kedua sisi");
+    // Stub 4 B (ukuran ledger): opcode ret kedua sisi +
+    // panggilan, bukan check(true) vakum.
+    {
+        VoidFn stubs[][2] = {{oCancel, rCancel}, {oAsk, rAsk},
+                             {oShutdown, rShutdown}};
+        for (auto& e : stubs)
+            for (int side = 0; side < 2; ++side) {
+                uint32_t word;
+                std::memcpy(&word, (const void*)e[side], 4);
+                c.expectEq(word, 0xD65F03C0u,
+                           "stub bare-ret opcode");
+                e[side]();
+            }
+    }
 
     // Destroy = free(p); blok malloc terpisah per sisi.
     oDestroy(std::malloc(0x18));

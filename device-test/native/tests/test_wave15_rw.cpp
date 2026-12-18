@@ -213,6 +213,37 @@
 // the identical sequence, so a divergence is a recorded
 // failure for triage, not hidden. Null-pointer branches are
 // not exercised.
+//
+// Batch21 host hardening (proposals/batch21/
+// wave15-rw-strengthen.md): oracle/seed only, no new claims.
+// (1) Snapshot now also compares the scalar fixture buffers
+// (mat4/mat4b/vec/vec2/sphere/bbox/verts/indices/raster),
+// second-object heads (mat2/tex2/dict2), ptrLane by ptrClass
+// offset instead of nullness, and the recording-stub log
+// (ids + normalised args) -- previously out-params written
+// into those buffers and every stub/GL-state call were
+// unobserved. (2) Repeated argument kinds get distinct
+// objects (second M/T/D/f/m/s/v = mat2/tex2/dict2/child/
+// mat4b/str2/vec2) instead of the identical pointer, and
+// aux views 1/2 carry distinct float/name/keyframe payload
+// instead of three identical copies, so copy/blend/add/
+// setter entries can no longer pass on identical inputs.
+// (3) MTEffectDict views for ForAllEffects/FindNamedEffect/
+// stream-size/stream-write carry two linked effects (first
+// named "test") instead of an empty list, with anti-vacuum
+// checks on cbCount and the named-lookup hit. Destroy-path
+// dict entries keep the empty list (linked effects live
+// inside the aux block; destroying them would free an
+// interior pointer). (4) Pointer lanes in aux/object heads
+// are normalised to ptrClass tags at capture (fixture
+// identity/offset exact, heap one class) instead of masked
+// whenever both sides are pointer-like, so a setter storing
+// the wrong fixture object no longer passes. (5) MatFX
+// material setters (effect data lives in a heap extension
+// outside the material head) are probed through their
+// getter as unclaimed setup; UVTransform matrix contents
+// and the UVAnim material interpolator head are snapshotted
+// through their getters for the same reason.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -432,6 +463,9 @@ struct Entry { const char* sym; const char* kinds; int ret; };
 
 struct Fixture {
     void* mat = nullptr;
+    void* mat2 = nullptr;
+    void* tex2 = nullptr;
+    void* dict2 = nullptr;
     void* atomic = nullptr;
     void* geom = nullptr;
     void* clump = nullptr;
@@ -446,12 +480,15 @@ struct Fixture {
     unsigned char* aux = nullptr; // malloc'd 0x4000, leaked
     alignas(16) unsigned char raster[0x48];
     alignas(16) float mat4[16];
+    alignas(16) float mat4b[16];
     alignas(16) float vec[4];
+    alignas(16) float vec2[4];
     alignas(16) float sphere[4];
     alignas(16) float bbox[6];
     alignas(16) float verts[64];
     uint16_t indices[16];
     char str[64];
+    char str2[64];
     int32_t out[16];
     float fout[4];
     void* ptrLane[4];
@@ -470,19 +507,54 @@ void selfLink(unsigned char* base, int off) {
 // entry's first aux argument denotes. Layouts per reversed
 // headers (see file header); sub-objects live at +0x400.. .
 void seedView(unsigned char* v, Fam fam, const char* sym,
-              Fixture& fx) {
+              Fixture& fx, int idx = 0) {
     // Common: small ints, float pattern, name, empty lists.
+    // Views 1/2 differ from view 0 in float pattern and name
+    // (batch21): counts/lists/layout invariants stay identical
+    // so no entry's structural assumptions change, but copy/
+    // blend/add/interpolate over two aux args no longer sees
+    // identical inputs whose formula errors cancel out.
     poke<int32_t>(v, 0x00, 2);
     poke<int32_t>(v, 0x04, 2);
     for (int i = 0; i < 16; ++i)
-        poke<float>(v, 0x40 + 4 * i, 0.25f * (i + 1));
-    std::memcpy(v + 0x60, "test", 5);
-    std::memcpy(v + 0x08, "test", 5);
+        poke<float>(v, 0x40 + 4 * i,
+                    (0.25f + 0.5f * idx) * (i + 1) *
+                        (idx == 2 ? -1.0f : 1.0f));
+    std::memcpy(v + 0x60, idx ? "other" : "test", 6);
+    std::memcpy(v + 0x08, idx ? "other" : "test", 6);
     selfLink(v, 0x28);
     if (fam == kMultiTex) {
         if (contains(sym, "MTEffectDict")) {
             selfLink(v, 0x00); // effectList
             selfLink(v, 0x10); // dictListLink
+            // Batch21: read/iterate paths get two linked
+            // effects (first named "test", so FindNamedEffect
+            // must hit and ForAllEffects must call back
+            // twice) instead of an empty list. Destroy/add/
+            // remove paths keep the empty list: the effects
+            // live inside the aux block and a destroy would
+            // free an interior pointer.
+            if (contains(sym, "ForAllEffects") ||
+                contains(sym, "FindNamedEffect") ||
+                contains(sym, "DictStreamGetSize") ||
+                contains(sym, "DictStreamWrite")) {
+                unsigned char* e1 = v + 0x400;
+                unsigned char* e2 = v + 0x480;
+                for (unsigned char* e : {e1, e2}) {
+                    poke<int32_t>(e, 0x00, 0); // platformID
+                    poke<uint32_t>(e, 0x04, 2); // refCount
+                }
+                std::memcpy(e1 + 0x08, "test", 5);
+                std::memcpy(e2 + 0x08, "other", 6);
+                // RwLinkList head at v+0x00, dictLink at
+                // effect+0x28 (MultiTexEffect.h layout).
+                poke<void*>(v, 0x00, e1 + 0x28);
+                poke<void*>(v, 0x08, e2 + 0x28);
+                poke<void*>(e1, 0x28, e2 + 0x28);
+                poke<void*>(e1, 0x30, v);
+                poke<void*>(e2, 0x28, v);
+                poke<void*>(e2, 0x30, e1 + 0x28);
+            }
         } else if (contains(sym, "MultiTexture") &&
                    !contains(sym, "Material")) {
             unsigned char* reg = v + 0x400;
@@ -568,6 +640,14 @@ void seedView(unsigned char* v, Fam fam, const char* sym,
                 poke<void*>(fr, 0x00,
                             v + 0x540 + (i >= 2 ? i - 2 : i) * 0x20);
                 poke<float>(fr, 0x08, i >= 2 ? 1.0f : 0.0f);
+                // Batch21: keyframe payload was all-zero, so
+                // interpolation/blend of any formula gave
+                // zero on both sides. Distinct non-zero
+                // payload per frame and per view.
+                for (int j = 0; j < 4; ++j)
+                    poke<float>(fr, 0x10 + 4 * j,
+                                (idx + 1) * (i + 1) * (j + 1) *
+                                    0.125f);
             }
             if (interp) {
                 poke<void*>(v, 0x00, an);     // currentAnim
@@ -708,8 +788,20 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
     for (int i = 0; i < 16; ++i) fx.mat4[i] = 0.0f;
     fx.mat4[0] = fx.mat4[5] = fx.mat4[10] = 1.0f;
     poke<uint32_t>(fx.mat4, 0x0C, 0x20003); // matrix flags
+    // Second matrix: distinct non-identity (batch21), so a
+    // two-matrix setter cannot pass by storing the same
+    // identity twice.
+    for (int i = 0; i < 16; ++i) fx.mat4b[i] = 0.0f;
+    fx.mat4b[0] = 0.5f; fx.mat4b[1] = 0.25f;
+    fx.mat4b[4] = -0.25f; fx.mat4b[5] = 2.0f;
+    fx.mat4b[10] = 0.75f;
+    fx.mat4b[12] = 1.5f; fx.mat4b[13] = -2.5f;
+    fx.mat4b[14] = 3.5f;
+    poke<uint32_t>(fx.mat4b, 0x0C, 0x20003);
     fx.vec[0] = 1.0f; fx.vec[1] = 2.0f; fx.vec[2] = 3.0f;
     fx.vec[3] = 0.0f;
+    fx.vec2[0] = -4.0f; fx.vec2[1] = 0.5f; fx.vec2[2] = 7.0f;
+    fx.vec2[3] = 0.0f;
     fx.sphere[0] = fx.sphere[1] = fx.sphere[2] = 0.0f;
     fx.sphere[3] = 2.0f;
     fx.bbox[0] = fx.bbox[1] = fx.bbox[2] = 10.0f;   // sup
@@ -718,6 +810,8 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
     for (int i = 0; i < 16; ++i) fx.indices[i] = (uint16_t)(i % 4);
     std::memset(fx.str, 0, sizeof fx.str);
     std::memcpy(fx.str, "test", 5);
+    std::memset(fx.str2, 0, sizeof fx.str2);
+    std::memcpy(fx.str2, "other", 6);
     for (int i = 0; i < 16; ++i) fx.out[i] = i;
     for (int i = 0; i < 4; ++i) {
         fx.fout[i] = 0.5f;
@@ -728,7 +822,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
 
     if (bare) { // PluginAttach entry: modules not open yet
         for (int i = 0; i < 4; ++i)
-            seedView(fx.aux + i * 0x800, fam, sym, fx);
+            seedView(fx.aux + i * 0x800, fam, sym, fx, i);
         fx.stream = nullptr;
         fx.streamWrite = false;
         return;
@@ -757,6 +851,21 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
             "_Z25RwTexDictionaryAddTextureP15RwTexDictionaryP9RwTexture")(
             fx.dict, fx.tex);
     if (stopAfter == 3) return;
+    // Batch21 second objects for repeated argument kinds
+    // (TT/MM/DD): distinct material/texture/dict instead of
+    // the identical pointer on both sides of the call.
+    crumb(s, "seed-second-objects");
+    fx.mat2 = s.fn<void* (*)()>("_Z16RpMaterialCreatev")();
+    fx.tex2 = s.fn<void* (*)(void*)>("_Z15RwTextureCreateP8RwRaster")(
+        fx.raster);
+    if (fx.tex2)
+        s.fn<void* (*)(void*, const char*)>(
+            "_Z16RwTextureSetNameP9RwTexturePKc")(fx.tex2, "other");
+    fx.dict2 = s.fn<void* (*)()>("_Z21RwTexDictionaryCreatev")();
+    if (fx.dict2 && fx.tex2)
+        s.fn<void* (*)(void*, void*)>(
+            "_Z25RwTexDictionaryAddTextureP15RwTexDictionaryP9RwTexture")(
+            fx.dict2, fx.tex2);
     crumb(s, "seed-geometry");
     fx.geom = s.fn<void* (*)(int32_t, int32_t, uint32_t)>(
         "_Z16RpGeometryCreateiij")(4, 2, 0x10);
@@ -1021,7 +1130,7 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
     if (stopAfter == 11) return;
     crumb(s, "seed-views");
     for (int i = 0; i < 4; ++i)
-        seedView(fx.aux + i * 0x800, fam, sym, fx);
+        seedView(fx.aux + i * 0x800, fam, sym, fx, i);
     fx.stream = nullptr;
     fx.streamWrite = false;
     crumb(s, "seed-done");
@@ -1030,10 +1139,28 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
 struct Snap {
     std::vector<uint8_t> aux, mat, atomic, geom, clump, frame,
         tex, dict, cam, light, world, sector, streamBytes;
+    std::vector<uint8_t> mat2, tex2, dict2;
+    // Scalar fixture buffers (batch21): out-params written
+    // here (bounding sphere, bone table, matrix/vec outs)
+    // were previously unobserved.
+    float mat4[16], mat4b[16], vec[4], vec2[4], sphere[4],
+        bbox[6], verts[64];
+    uint16_t indices[16];
+    unsigned char raster[0x48];
     int32_t out[16];
     float fout[4];
-    void* ptrLane[4];
+    long ptrLaneClass[4];
     char str[64];
+    char str2[64];
+    // Recording-stub log, args normalised (batch21).
+    struct LogSnap { int id; long a, b, c, d; };
+    std::vector<LogSnap> log;
+    // Getter probe (batch21): heap-extension state the
+    // object heads cannot see.
+    int probeKind = 0; // 1 class, 2 float
+    long probeClass = 0;
+    float probeFloat = 0.0f;
+    std::vector<uint8_t> probeHead; // interp head / UV matrices
     uint32_t streamPos = 0;
     int cbCount = 0;
     long retClass = 0;
@@ -1058,6 +1185,12 @@ long ptrClass(const Fixture& fx, const void* p) {
         {fx.sector, 0x100, 0x110000},
         {fx.stream, 0x100, 0xD0000}, {fx.str, sizeof fx.str, 0xE0000},
         {fx.mat4, sizeof fx.mat4, 0xF0000},
+        {fx.mat2, 0x100, 0x120000}, {fx.tex2, 0x100, 0x130000},
+        {fx.dict2, 0x100, 0x140000},
+        {fx.mat4b, sizeof fx.mat4b, 0x150000},
+        {fx.str2, sizeof fx.str2, 0x160000},
+        {fx.vec, sizeof fx.vec, 0x170000},
+        {fx.vec2, sizeof fx.vec2, 0x180000},
     };
     for (const Buf& b : bufs) {
         if (!b.base) continue;
@@ -1091,6 +1224,25 @@ void expectNorm(dt::Ctx& c, std::vector<uint8_t> a,
     if (!a.empty()) c.expectMem(a.data(), b.data(), a.size(), what);
 }
 
+// Normalise pointer lanes to ptrClass tags at capture
+// (batch21): fixture identity/offset stays exact, heap and
+// function lanes collapse to one class. Previously
+// expectNorm masked every lane that was pointer-like on
+// both sides, so storing fixture object A where B belonged
+// (or an aux view where a heap object belonged) passed.
+std::vector<uint8_t> normBytes(const Fixture& fx,
+                               std::vector<uint8_t> b) {
+    for (size_t off = 0; off + 8 <= b.size(); off += 8) {
+        uint64_t x;
+        std::memcpy(&x, b.data() + off, 8);
+        if (ptrLike(x)) {
+            uint64_t tag = (uint64_t)ptrClass(fx, (const void*)x);
+            std::memcpy(b.data() + off, &tag, 8);
+        }
+    }
+    return b;
+}
+
 using FnI = void* (*)(void*, void*, void*, void*, void*, void*,
                       void*, void*, void*, void*, void*, void*,
                       float, float, float, float, float, float,
@@ -1109,18 +1261,19 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
     void* xa[12] = {};
     float sa[12] = {};
     int xi = 0, si = 0, auxIdx = 0;
+    int seen[256] = {}; // batch21: nth use of each kind
     static uint8_t readData[512] = {};
     struct RwMemoryA { uint8_t* start; uint32_t length; uint32_t pad; };
     for (int j = 0; e.kinds[j]; ++j) {
         const char k = e.kinds[j];
         switch (k) {
-        case 'M': xa[xi++] = fx.mat; break;
+        case 'M': xa[xi++] = seen[(int)'M']++ ? fx.mat2 : fx.mat; break;
         case 'A': xa[xi++] = fx.atomic; break;
         case 'G': xa[xi++] = fx.geom; break;
         case 'K': xa[xi++] = fx.clump; break;
-        case 'T': xa[xi++] = fx.tex; break;
-        case 'D': xa[xi++] = fx.dict; break;
-        case 'f': xa[xi++] = fx.frame; break;
+        case 'T': xa[xi++] = seen[(int)'T']++ ? fx.tex2 : fx.tex; break;
+        case 'D': xa[xi++] = seen[(int)'D']++ ? fx.dict2 : fx.dict; break;
+        case 'f': xa[xi++] = seen[(int)'f']++ ? fx.child : fx.frame; break;
         case 'c': xa[xi++] = fx.cam; break;
         case 'l': xa[xi++] = fx.light; break;
         case 'W': xa[xi++] = fx.world ? fx.world : (void*)fx.aux; break;
@@ -1129,14 +1282,14 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
                                  : (void*)(fx.aux + 0x1800);
             break;
         case 'R': xa[xi++] = fx.raster; break;
-        case 'm': xa[xi++] = fx.mat4; break;
-        case 'v': xa[xi++] = fx.vec; break;
+        case 'm': xa[xi++] = seen[(int)'m']++ ? fx.mat4b : fx.mat4; break;
+        case 'v': xa[xi++] = seen[(int)'v']++ ? fx.vec2 : fx.vec; break;
         case 'o': xa[xi++] = fx.sphere; break;
         case 'b': xa[xi++] = fx.bbox; break;
         case 'x': xa[xi++] = fx.verts; break;
         case 'u': xa[xi++] = fx.indices; break;
         case 'a': xa[xi++] = fx.aux + (auxIdx++ % 3) * 0x800; break;
-        case 's': xa[xi++] = fx.str; break;
+        case 's': xa[xi++] = seen[(int)'s']++ ? fx.str2 : fx.str; break;
         case 'y': xa[xi++] = fx.out + (j & 3) * 4; break;
         case 'z': xa[xi++] = fx.fout; break;
         case 'P': xa[xi++] = &fx.ptrLane[j & 3]; break;
@@ -1194,6 +1347,84 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
             sa[4], sa[5], sa[6], sa[7], sa[8], sa[9], sa[10], sa[11]);
     }
     crumb(s, "entry-done");
+    // Getter probes (batch21, unclaimed): MatFX effect data
+    // and the UVAnim interpolator live in heap extensions
+    // outside every snapshotted head, so material setters
+    // were compared on return class alone. Probe through
+    // the matching getter; both sides run the same probe.
+    if (fam == kMatFx && fx.mat &&
+        (contains(e.sym, "Set") || contains(e.sym, "Setup"))) {
+        auto probePtr = [&](const char* getter) {
+            void* v = s.fn<void* (*)(const void*)>(getter)(fx.mat);
+            snap.probeKind = 1;
+            snap.probeClass = ptrClass(fx, v);
+        };
+        auto probeFlt = [&](const char* getter) {
+            snap.probeKind = 2;
+            snap.probeFloat =
+                s.fn<float (*)(const void*)>(getter)(fx.mat);
+        };
+        if (contains(e.sym, "SetBumpMapCoefficient"))
+            probeFlt("_Z36RpMatFXMaterialGetBumpMapCoefficientPK10RpMaterial");
+        else if (contains(e.sym, "SetEnvMapCoefficient"))
+            probeFlt("_Z35RpMatFXMaterialGetEnvMapCoefficientPK10RpMaterial");
+        else if (contains(e.sym, "SetBumpMapFrame"))
+            probePtr("_Z30RpMatFXMaterialGetBumpMapFramePK10RpMaterial");
+        else if (contains(e.sym, "SetEnvMapFrameBufferAlpha") ||
+                 contains(e.sym, "SetEffects"))
+            probePtr(contains(e.sym, "SetEffects")
+                         ? "_Z25RpMatFXMaterialGetEffectsPK10RpMaterial"
+                         : "_Z40RpMatFXMaterialGetEnvMapFrameBufferAlphaPK10RpMaterial");
+        else if (contains(e.sym, "SetEnvMapFrame"))
+            probePtr("_Z29RpMatFXMaterialGetEnvMapFramePK10RpMaterial");
+        else if (contains(e.sym, "SetDualBlendModes")) {
+            int32_t modes[2] = {-1, -1};
+            s.fn<void* (*)(const void*, int32_t*, int32_t*)>(
+                "_Z32RpMatFXMaterialGetDualBlendModesPK10RpMaterialP15RwBlendFunctionS3_")(
+                fx.mat, &modes[0], &modes[1]);
+            snap.probeKind = 1;
+            snap.probeClass = modes[0] * 100L + modes[1];
+        } else if (contains(e.sym, "Dual"))
+            probePtr("_Z29RpMatFXMaterialGetDualTexturePK10RpMaterial");
+        else if (contains(e.sym, "EnvMap"))
+            probePtr("_Z31RpMatFXMaterialGetEnvMapTexturePK10RpMaterial");
+        else if (contains(e.sym, "BumpMap"))
+            probePtr("_Z32RpMatFXMaterialGetBumpMapTexturePK10RpMaterial");
+    }
+    if (contains(e.sym, "UVTransformMatrices") && fx.mat) {
+        // Matrix contents, not just non-null lanes: setter
+        // probes through the getter, getter entry reads its
+        // own out-lanes.
+        void* mats[2] = {nullptr, nullptr};
+        if (contains(e.sym, "SetUVTransformMatrices"))
+            s.fn<void* (*)(const void*, void**, void**)>(
+                "_Z37RpMatFXMaterialGetUVTransformMatricesPK10RpMaterialPP11RwMatrixTagS4_")(
+                fx.mat, &mats[0], &mats[1]);
+        else {
+            mats[0] = fx.ptrLane[0];
+            mats[1] = fx.ptrLane[1];
+        }
+        snap.probeHead.assign(0x80, 0);
+        for (int i = 0; i < 2; ++i)
+            if (mats[i])
+                std::memcpy(snap.probeHead.data() + i * 0x40,
+                            mats[i], 0x40);
+        snap.probeKind = 1;
+        snap.probeClass = (mats[0] ? 1 : 0) + (mats[1] ? 2 : 0);
+    }
+    if (fam == kUvAnim && fx.mat &&
+        (contains(e.sym, "RpMaterialSetUVAnim") ||
+         contains(e.sym, "UVAnimSet") ||
+         contains(e.sym, "UVAnimAddAnimTime") ||
+         contains(e.sym, "UVAnimSubAnimTime") ||
+         contains(e.sym, "UVAnimApplyUpdate"))) {
+        void* interp = s.fn<void* (*)(void*, uint32_t)>(
+            "_Z31RpMaterialUVAnimGetInterpolatorP10RpMaterialj")(
+            fx.mat, 0);
+        snap.probeKind = 1;
+        snap.probeClass = ptrClass(fx, interp);
+        snap.probeHead = normBytes(fx, headBytes(interp, 0x60));
+    }
     snap.cbCount = g_cbCount;
     snap.retClass = ptrClass(fx, ret);
     if (fx.stream) {
@@ -1208,22 +1439,46 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
             std::free(mem.start);
         }
     }
-    snap.aux = headBytes(fx.aux, 0x2000);
-    snap.mat = headBytes(fx.mat, 0x60);
-    snap.atomic = headBytes(fx.atomic, 0xB0);
-    snap.geom = headBytes(fx.geom, 0xA8);
-    snap.clump = headBytes(fx.clump, 0x48);
-    snap.frame = headBytes(fx.frame, 0xC0);
-    snap.tex = headBytes(fx.tex, 0x80);
-    snap.dict = headBytes(fx.dict, 0x20);
-    snap.cam = headBytes(fx.cam, 0x100);
-    snap.light = headBytes(fx.light, 0x80);
-    snap.world = headBytes(fx.world, 0xA8); // RpWorld size; was 0x100 (heap overread)
-    snap.sector = headBytes(fx.sector, 0xE8);
+    snap.aux = normBytes(fx, headBytes(fx.aux, 0x2000));
+    snap.mat = normBytes(fx, headBytes(fx.mat, 0x60));
+    snap.atomic = normBytes(fx, headBytes(fx.atomic, 0xB0));
+    snap.geom = normBytes(fx, headBytes(fx.geom, 0xA8));
+    snap.clump = normBytes(fx, headBytes(fx.clump, 0x48));
+    snap.frame = normBytes(fx, headBytes(fx.frame, 0xC0));
+    snap.tex = normBytes(fx, headBytes(fx.tex, 0x80));
+    snap.dict = normBytes(fx, headBytes(fx.dict, 0x20));
+    snap.cam = normBytes(fx, headBytes(fx.cam, 0x100));
+    snap.light = normBytes(fx, headBytes(fx.light, 0x80));
+    snap.world = normBytes(fx, headBytes(fx.world, 0xA8)); // RpWorld size; was 0x100 (heap overread)
+    snap.sector = normBytes(fx, headBytes(fx.sector, 0xE8));
+    snap.mat2 = normBytes(fx, headBytes(fx.mat2, 0x60));
+    snap.tex2 = normBytes(fx, headBytes(fx.tex2, 0x80));
+    snap.dict2 = normBytes(fx, headBytes(fx.dict2, 0x20));
+    std::memcpy(snap.mat4, fx.mat4, sizeof snap.mat4);
+    std::memcpy(snap.mat4b, fx.mat4b, sizeof snap.mat4b);
+    std::memcpy(snap.vec, fx.vec, sizeof snap.vec);
+    std::memcpy(snap.vec2, fx.vec2, sizeof snap.vec2);
+    std::memcpy(snap.sphere, fx.sphere, sizeof snap.sphere);
+    std::memcpy(snap.bbox, fx.bbox, sizeof snap.bbox);
+    std::memcpy(snap.verts, fx.verts, sizeof snap.verts);
+    std::memcpy(snap.indices, fx.indices, sizeof snap.indices);
+    std::memcpy(snap.raster, fx.raster, sizeof snap.raster);
     std::memcpy(snap.out, fx.out, sizeof snap.out);
     std::memcpy(snap.fout, fx.fout, sizeof snap.fout);
-    std::memcpy(snap.ptrLane, fx.ptrLane, sizeof snap.ptrLane);
+    for (int i = 0; i < 4; ++i)
+        snap.ptrLaneClass[i] = ptrClass(fx, fx.ptrLane[i]);
     std::memcpy(snap.str, fx.str, sizeof snap.str);
+    std::memcpy(snap.str2, fx.str2, sizeof snap.str2);
+    for (const LogEnt& le : g_log) {
+        auto norm = [&fx](intptr_t v) -> long {
+            return ptrLike((uint64_t)v)
+                       ? ptrClass(fx, (const void*)v)
+                       : (long)v;
+        };
+        snap.log.push_back(
+            {le.id, norm(le.a), norm(le.b), norm(le.c),
+             norm(le.d)});
+    }
     return snap;
 }
 
@@ -1264,13 +1519,65 @@ void runEntry(dt::Ctx& c, Eng& e, const Entry& en, Fam fam) {
         expectNorm(c, o.light, r.light, en.sym);
         expectNorm(c, o.world, r.world, en.sym);
         expectNorm(c, o.sector, r.sector, en.sym);
+        expectNorm(c, o.mat2, r.mat2, en.sym);
+        expectNorm(c, o.tex2, r.tex2, en.sym);
+        expectNorm(c, o.dict2, r.dict2, en.sym);
+        c.expectMem(o.mat4, r.mat4, sizeof o.mat4, en.sym);
+        c.expectMem(o.mat4b, r.mat4b, sizeof o.mat4b, en.sym);
+        c.expectMem(o.vec, r.vec, sizeof o.vec, en.sym);
+        c.expectMem(o.vec2, r.vec2, sizeof o.vec2, en.sym);
+        c.expectMem(o.sphere, r.sphere, sizeof o.sphere, en.sym);
+        c.expectMem(o.bbox, r.bbox, sizeof o.bbox, en.sym);
+        c.expectMem(o.verts, r.verts, sizeof o.verts, en.sym);
+        c.expectMem(o.indices, r.indices, sizeof o.indices,
+                    en.sym);
+        expectNorm(c, std::vector<uint8_t>(o.raster,
+                                           o.raster + 0x48),
+                   std::vector<uint8_t>(r.raster,
+                                        r.raster + 0x48),
+                   en.sym);
         c.expectMem(o.out, r.out, sizeof o.out, en.sym);
         c.expectMem(o.fout, r.fout, sizeof o.fout, en.sym);
         c.expectMem(o.str, r.str, sizeof o.str, en.sym);
+        c.expectMem(o.str2, r.str2, sizeof o.str2, en.sym);
         for (int i = 0; i < 4; ++i)
-            c.check((o.ptrLane[i] == nullptr) ==
-                        (r.ptrLane[i] == nullptr),
-                    en.sym);
+            c.expectEq<long>(o.ptrLaneClass[i],
+                             r.ptrLaneClass[i], en.sym);
+        // Recording-stub log: same calls, same normalised
+        // args (batch21; render/defined-state entries were
+        // previously compared on return class alone).
+        c.expectEq<size_t>(o.log.size(), r.log.size(), en.sym);
+        for (size_t i = 0;
+             i < o.log.size() && i < r.log.size(); ++i) {
+            c.expectEq<int>(o.log[i].id, r.log[i].id, en.sym);
+            c.expectEq<long>(o.log[i].a, r.log[i].a, en.sym);
+            c.expectEq<long>(o.log[i].b, r.log[i].b, en.sym);
+            c.expectEq<long>(o.log[i].c, r.log[i].c, en.sym);
+            c.expectEq<long>(o.log[i].d, r.log[i].d, en.sym);
+        }
+        c.expectEq<int>(o.probeKind, r.probeKind, en.sym);
+        if (o.probeKind == 1)
+            c.expectEq<long>(o.probeClass, r.probeClass, en.sym);
+        if (o.probeKind == 2)
+            c.expectF32(o.probeFloat, r.probeFloat, en.sym);
+        expectNorm(c, o.probeHead, r.probeHead, en.sym);
+        // Anti-vacuum models (batch21): seeded state must
+        // actually be exercised, on both sides.
+        if (contains(en.sym, "MTEffectDictForAllEffects")) {
+            c.expectEq<int>(o.cbCount, 2, en.sym);
+            c.expectEq<int>(r.cbCount, 2, en.sym);
+        }
+        if (contains(en.sym, "MTEffectDictFindNamedEffect")) {
+            // Hit = first linked effect at aux+0x400.
+            c.expectEq<long>(o.retClass, 0x10000 + 0x400,
+                             en.sym);
+            c.expectEq<long>(r.retClass, 0x10000 + 0x400,
+                             en.sym);
+        }
+        if (contains(en.sym, "MTEffectDictForAllDictionaries")) {
+            c.check(o.cbCount >= 1, en.sym);
+            c.check(r.cbCount >= 1, en.sym);
+        }
     }
 }
 
