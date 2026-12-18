@@ -2508,7 +2508,13 @@ void InteriorGroup_c::Setup() {
 void InteriorGroup_c::CalcIsVisible() {
     m_lastIsVisible = m_isVisible;
     m_isVisible = 0;
-    for (int32 i = 0; i < m_numInteriors; i++) {
+    // Orig 0x52FC34 reloads m_numInteriors (ldrsb +0x1B) after
+    // every IsVisible call and compares i against the fresh
+    // value; a plain loop lets the optimiser hoist it into a
+    // countdown, so read it volatile per iteration (wave140).
+    for (int32 i = 0;
+         i < *reinterpret_cast<volatile int8*>(&m_numInteriors);
+         i++) {
         // Null slot dereferences (quirk).
         if (m_pInteriors[i]->IsVisible()) {
             m_isVisible = 1;
