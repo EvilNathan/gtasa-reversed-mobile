@@ -37,13 +37,13 @@
 //     se-build, jangan definisikan lagi di adapter lain.
 //  4. Objek+guard dipulihkan ke keadaan warisan fork sesudahnya.
 //
-// Klaim DT_TEST: tepat 8 _GLOBAL__sub_I_* di bawah, semuanya
+// Klaim DT_TEST: 32 _GLOBAL__sub_I_* di bawah (8 awal + ekspansi
+// colours-only COLMISSION* 23 + VehicleModelInfo), semuanya
 // status `reversed`, nama unik di ledger, dipanggil kedua sisi.
-// Case vehicle_model_info_diag TANPA klaim: rev Put64 di +0x78
-// menulis 4B melewati objek 0x7C (asli str wzr di +0x78), jadi
-// guard-diff diprediksi GAGAL dari pembacaan source/disassembly;
-// itu temuan divergensi, bukan bukti verified. Klaim sesudah
-// source diperbaiki ke Put32 dan case ini lulus.
+// VehicleModelInfo: asli str wzr di ms_linkedUpgrades+0x78 (objek
+// 0x7C); rev L04 semula Put64 (4B melewati objek), diperbaiki ke
+// Put32 di source/library/global_ctors/L04GlobalCtors.cpp, jadi
+// case-nya kini berklaim seperti yang lain.
 //
 // BELUM TERBUKTI: belum di-build APK/dijalankan di perangkat.
 // mprotect GOT RELRO, parse ELF in-memory, dan snapshot segmen
@@ -247,6 +247,10 @@ struct Spec {
     bool bindL03Hooks = false;
     int expCrgbaCalls = -1; // -1 = jangan periksa; selain itu jumlah+argumen di bawah
     int crgbaArgs[4] = {0, 0, 0, 0};
+    // true: hook CRGBA rev harus persis urutan COLMISSION*
+    // (255,0,0,255),(255,255,0,255),(255,0,0,100),(255,0,0,255)
+    // ke revObjs[0]+0/+4/+8/+12 (pola InitColMission L03).
+    bool expColMissionSeq = false;
 };
 
 constexpr size_t kGuard = 16;
@@ -430,6 +434,50 @@ void RunCase(dt::Ctx& c, const Spec& spec) {
                     "objek CRGBA hook rev");
         }
     }
+    if (spec.expColMissionSeq) {
+        static const int kSeq[4][4] = {{255, 0, 0, 255},
+                                       {255, 255, 0, 255},
+                                       {255, 0, 0, 100},
+                                       {255, 0, 0, 255}};
+        c.check(rev.crgba.size() == 4, "jumlah panggilan CRGBA hook rev (4)");
+        for (size_t i = 0; i < rev.crgba.size() && i < 4; ++i) {
+            const CrgbaCall& call = rev.crgba[i];
+            c.check(call.r == kSeq[i][0] && call.g == kSeq[i][1] &&
+                        call.b == kSeq[i][2] && call.a == kSeq[i][3],
+                    "argumen urutan COLMISSION hook rev");
+            c.check(!revObjs.empty() && call.obj == revObjs[0] + 4 * i,
+                    "objek urutan COLMISSION hook rev");
+        }
+    }
+}
+
+// Colours-only COLMISSION* (bukti disasm: 23 ctor 124B berbentuk
+// identik — 4x CRGBA ctor PLT 0x227980->GOT 0x844D70->_ZN5CRGBAC1Ehhhh
+// 0x6C5998, argumen urutan di atas, objek _ZL16COLMISSIONMARKER
+// kontigu 16B di .bss, 3 bl + tail b, tanpa store/registrasi lain).
+// L03: satu objek 16B di g_globals + hook CRGBA direkam.
+// L04: 4 objek CRGBA bernama TU-suffix (urutan link tak dijamin
+// kontigu di sisi rev, jadi 4 ObjSpec 4B), CRGBA ctor rev_ langsung.
+void RunColMissionL03(dt::Ctx& c, const char* ctor, unsigned origAddr,
+                      size_t globalsOffset) {
+    Spec s;
+    s.ctor = ctor;
+    s.bindL03Hooks = true;
+    s.objs = {{origAddr, "rev__ZN13gtasa_lib_l039g_globalsE",
+               globalsOffset, 16}};
+    s.expColMissionSeq = true;
+    RunCase(c, s);
+}
+void RunColMissionL04(dt::Ctx& c, const char* ctor, unsigned origAddr,
+                      const char* marker, const char* arrow,
+                      const char* tube, const char* torus) {
+    Spec s;
+    s.ctor = ctor;
+    s.objs = {{origAddr, marker, 0, 4},
+              {origAddr + 4, arrow, 0, 4},
+              {origAddr + 8, tube, 0, 4},
+              {origAddr + 12, torus, 0, 4}};
+    RunCase(c, s);
 }
 
 } // namespace w26
@@ -535,12 +583,150 @@ DT_TEST(globalctor, w26_mblur_colour, "_GLOBAL__sub_I_mblur.cpp") {
     w26::RunCase(c, s);
 }
 
-// --- Diagnostik tanpa klaim ------------------------------------------
-// Asli: str wzr, [ms_linkedUpgrades 0xB8DAB8 + 0x78] (4B, objek
-// 0x7C). Rev L04: Put64 di +0x78 = 4B melewati objek. Guard-diff
-// segmen diprediksi menangkapnya; case ini sengaja tanpa simbol
-// klaim sampai source diperbaiki (Put32) dan case lulus.
-DT_TEST(globalctor, w26_vehicle_model_info_diag) {
+// --- Ekspansi colours-only COLMISSION* (23) ---------------------------
+// Alamat objek asli dari target adrp/add disassembly tiap ctor
+// (nama _ZL* ganda antar-TU); offset g_globals L03 dari offsetof
+// Globals (tervalidasi: drunkColor 80556, gPhoneInfo 115360 cocok
+// case di atas). Tanpa registrasi atexit kedua sisi (exp kosong;
+// GOT patch membuktikan nol registrasi).
+DT_TEST(globalctor, w26_custombuildingdn_colours,
+        "_GLOBAL__sub_I_CustomBuildingDNPipeline.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_CustomBuildingDNPipeline.cpp", 0x8EABC8, 76952);
+}
+DT_TEST(globalctor, w26_customcarenvmap_colours,
+        "_GLOBAL__sub_I_CustomCarEnvMapPipeline.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_CustomCarEnvMapPipeline.cpp", 0x8EABF8, 76968);
+}
+DT_TEST(globalctor, w26_carctrl_colours,
+        "_GLOBAL__sub_I_carctrl.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_carctrl.cpp", 0x976800, 76984);
+}
+DT_TEST(globalctor, w26_entryexits_colours,
+        "_GLOBAL__sub_I_entryexits.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_entryexits.cpp", 0x981F48, 77000);
+}
+DT_TEST(globalctor, w26_pickups_colours,
+        "_GLOBAL__sub_I_pickups.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_pickups.cpp", 0x991AA8, 77016);
+}
+DT_TEST(globalctor, w26_script11_colours,
+        "_GLOBAL__sub_I_script11.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_script11.cpp", 0xA00231, 77048);
+}
+DT_TEST(globalctor, w26_script12_colours,
+        "_GLOBAL__sub_I_script12.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_script12.cpp", 0xA00241, 77064);
+}
+DT_TEST(globalctor, w26_script13_colours,
+        "_GLOBAL__sub_I_script13.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_script13.cpp", 0xA00254, 77080);
+}
+DT_TEST(globalctor, w26_script4_colours,
+        "_GLOBAL__sub_I_script4.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_script4.cpp", 0xA00274, 77096);
+}
+DT_TEST(globalctor, w26_script6_colours,
+        "_GLOBAL__sub_I_script6.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_script6.cpp", 0xA00810, 77112);
+}
+DT_TEST(globalctor, w26_script7_colours,
+        "_GLOBAL__sub_I_script7.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_script7.cpp", 0xA00820, 77128);
+}
+DT_TEST(globalctor, w26_script8_colours,
+        "_GLOBAL__sub_I_script8.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_script8.cpp", 0xA00830, 77144);
+}
+DT_TEST(globalctor, w26_script9_colours,
+        "_GLOBAL__sub_I_script9.cpp") {
+    w26::RunColMissionL03(c, "_GLOBAL__sub_I_script9.cpp", 0xA00840, 77160);
+}
+DT_TEST(globalctor, w26_trafficlights_colours,
+        "_GLOBAL__sub_I_trafficlights.cpp") {
+    w26::RunColMissionL04(c, "_GLOBAL__sub_I_trafficlights.cpp", 0xA06238,
+                          "rev__ZN13gtasa_lib_l0430COLMISSIONMARKER_trafficlightsE",
+                          "rev__ZN13gtasa_lib_l0429COLMISSIONARROW_trafficlightsE",
+                          "rev__ZN13gtasa_lib_l0428COLMISSIONTUBE_trafficlightsE",
+                          "rev__ZN13gtasa_lib_l0429COLMISSIONTORUS_trafficlightsE");
+}
+DT_TEST(globalctor, w26_entity_colours,
+        "_GLOBAL__sub_I_Entity.cpp") {
+    w26::RunColMissionL04(c, "_GLOBAL__sub_I_Entity.cpp", 0xBC0FAC,
+                          "rev__ZN13gtasa_lib_l0423COLMISSIONMARKER_EntityE",
+                          "rev__ZN13gtasa_lib_l0422COLMISSIONARROW_EntityE",
+                          "rev__ZN13gtasa_lib_l0421COLMISSIONTUBE_EntityE",
+                          "rev__ZN13gtasa_lib_l0422COLMISSIONTORUS_EntityE");
+}
+DT_TEST(globalctor, w26_game_colours,
+        "_GLOBAL__sub_I_Game.cpp") {
+    w26::RunColMissionL04(c, "_GLOBAL__sub_I_Game.cpp", 0xBC2400,
+                          "rev__ZN13gtasa_lib_l0421COLMISSIONMARKER_GameE",
+                          "rev__ZN13gtasa_lib_l0420COLMISSIONARROW_GameE",
+                          "rev__ZN13gtasa_lib_l0419COLMISSIONTUBE_GameE",
+                          "rev__ZN13gtasa_lib_l0420COLMISSIONTORUS_GameE");
+}
+DT_TEST(globalctor, w26_main_colours,
+        "_GLOBAL__sub_I_Main.cpp") {
+    w26::RunColMissionL04(c, "_GLOBAL__sub_I_Main.cpp", 0xBC2764,
+                          "rev__ZN13gtasa_lib_l0421COLMISSIONMARKER_MainE",
+                          "rev__ZN13gtasa_lib_l0420COLMISSIONARROW_MainE",
+                          "rev__ZN13gtasa_lib_l0419COLMISSIONTUBE_MainE",
+                          "rev__ZN13gtasa_lib_l0420COLMISSIONTORUS_MainE");
+}
+DT_TEST(globalctor, w26_renderer_colours,
+        "_GLOBAL__sub_I_Renderer.cpp") {
+    w26::RunColMissionL04(c, "_GLOBAL__sub_I_Renderer.cpp", 0xBCF8C0,
+                          "rev__ZN13gtasa_lib_l0425COLMISSIONMARKER_RendererE",
+                          "rev__ZN13gtasa_lib_l0424COLMISSIONARROW_RendererE",
+                          "rev__ZN13gtasa_lib_l0423COLMISSIONTUBE_RendererE",
+                          "rev__ZN13gtasa_lib_l0424COLMISSIONTORUS_RendererE");
+}
+DT_TEST(globalctor, w26_timer_colours,
+        "_GLOBAL__sub_I_Timer.cpp") {
+    w26::RunColMissionL04(c, "_GLOBAL__sub_I_Timer.cpp", 0xBDC548,
+                          "rev__ZN13gtasa_lib_l0422COLMISSIONMARKER_TimerE",
+                          "rev__ZN13gtasa_lib_l0421COLMISSIONARROW_TimerE",
+                          "rev__ZN13gtasa_lib_l0420COLMISSIONTUBE_TimerE",
+                          "rev__ZN13gtasa_lib_l0421COLMISSIONTORUS_TimerE");
+}
+DT_TEST(globalctor, w26_netmessages_colours,
+        "_GLOBAL__sub_I_NetMessages.cpp") {
+    w26::RunColMissionL04(c, "_GLOBAL__sub_I_NetMessages.cpp", 0xC31CCC,
+                          "rev__ZN13gtasa_lib_l0428COLMISSIONMARKER_NetMessagesE",
+                          "rev__ZN13gtasa_lib_l0427COLMISSIONARROW_NetMessagesE",
+                          "rev__ZN13gtasa_lib_l0426COLMISSIONTUBE_NetMessagesE",
+                          "rev__ZN13gtasa_lib_l0427COLMISSIONTORUS_NetMessagesE");
+}
+DT_TEST(globalctor, w26_network_colours,
+        "_GLOBAL__sub_I_network.cpp") {
+    w26::RunColMissionL04(c, "_GLOBAL__sub_I_network.cpp", 0xC31CDC,
+                          "rev__ZN13gtasa_lib_l0424COLMISSIONMARKER_networkE",
+                          "rev__ZN13gtasa_lib_l0423COLMISSIONARROW_networkE",
+                          "rev__ZN13gtasa_lib_l0422COLMISSIONTUBE_networkE",
+                          "rev__ZN13gtasa_lib_l0423COLMISSIONTORUS_networkE");
+}
+DT_TEST(globalctor, w26_handobject_colours,
+        "_GLOBAL__sub_I_HandObject.cpp") {
+    w26::RunColMissionL04(c, "_GLOBAL__sub_I_HandObject.cpp", 0xC326F4,
+                          "rev__ZN13gtasa_lib_l0427COLMISSIONMARKER_HandObjectE",
+                          "rev__ZN13gtasa_lib_l0426COLMISSIONARROW_HandObjectE",
+                          "rev__ZN13gtasa_lib_l0425COLMISSIONTUBE_HandObjectE",
+                          "rev__ZN13gtasa_lib_l0426COLMISSIONTORUS_HandObjectE");
+}
+DT_TEST(globalctor, w26_object_colours,
+        "_GLOBAL__sub_I_Object.cpp") {
+    w26::RunColMissionL04(c, "_GLOBAL__sub_I_Object.cpp", 0xC32704,
+                          "rev__ZN13gtasa_lib_l0423COLMISSIONMARKER_ObjectE",
+                          "rev__ZN13gtasa_lib_l0422COLMISSIONARROW_ObjectE",
+                          "rev__ZN13gtasa_lib_l0421COLMISSIONTUBE_ObjectE",
+                          "rev__ZN13gtasa_lib_l0422COLMISSIONTORUS_ObjectE");
+}
+// --- VehicleModelInfo (fix Put32, berklaim) ---------------------------
+// Asli 0x23444C: ldr x8 GOT 0x84CDC8 (GLOB_DAT ms_linkedUpgrades
+// 0xB8DAB8, ukuran symtab 124=0x7C), str wzr [x8+0x78], ret.
+// Rev L04: Put32 di +0x78 sesudah fix (semula Put64 OOB 4B).
+DT_TEST(globalctor, w26_vehicle_model_info,
+        "_GLOBAL__sub_I_VehicleModelInfo.cpp") {
     w26::Spec s;
     s.ctor = "_GLOBAL__sub_I_VehicleModelInfo.cpp";
     s.objs = {{0xB8DAB8, "rev__ZN17CVehicleModelInfo17ms_linkedUpgradesE", 0, 0x7C}};

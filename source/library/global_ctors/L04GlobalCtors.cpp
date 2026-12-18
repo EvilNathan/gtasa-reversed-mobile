@@ -281,9 +281,10 @@ void GlobalSubI_ModelInfoAccel_cpp() {
 }
 
 // _GLOBAL__sub_I_VehicleModelInfo.cpp @ 0x23444C: only the
-// qword at ms_linkedUpgrades+0x78 is zeroed. No atexit.
+// dword at ms_linkedUpgrades+0x78 is zeroed (str wzr; object is
+// 0x7C bytes, so a qword store would write 4B past it). No atexit.
 void GlobalSubI_VehicleModelInfo_cpp() {
-    Put64(B(ms_linkedUpgrades), 0x78, 0);
+    Put32(B(ms_linkedUpgrades), 0x78, 0);
 }
 
 // AnimManager array dtor @ 0x23445C: CAnimBlendHierarchy D1 on
