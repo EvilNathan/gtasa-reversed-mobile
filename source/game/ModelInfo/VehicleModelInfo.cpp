@@ -714,11 +714,13 @@ void CVehicleModelInfo::SetAtomicRenderCallbacks() {
     }
 }
 
-// 0x45E334
+// 0x45E334. TERAMATI disasm ab39a4ce: no
+// RpClumpForAllAtomics call in this body (124 B ends after
+// the identity-frame block); SetRenderPipelinesCB is a bare
+// ret and is not invoked from here in this build.
 void CVehicleModelInfo::SetRenderPipelines() {
     CarFXCustomCarPipeClumpSetup(GetClump());
     EnsureMatFxIdentityFrame();
-    RpClumpForAllAtomics(GetClump(), &SetRenderPipelinesCB, nullptr);
 }
 
 // 0x460900: bare ret.
