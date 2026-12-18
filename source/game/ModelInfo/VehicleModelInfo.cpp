@@ -209,6 +209,29 @@ bool HasAlpha(RpAtomic* atomic) {
     return hasAlpha != 0;
 }
 
+// Plain renderer-callback selection on an already-fetched
+// frame name. TERAMATI orig SetAtomicRendererCB_RealHeli
+// 0x45F50C inlines this logic reusing the name from its
+// moving_rotor/moving_rotor2 probes (x20): no second
+// GetFrameNodeName and no frame-lane reload on the
+// fallthrough path. SetAtomicRendererCB fetches the name
+// first, then shares this body.
+__attribute__((always_inline)) inline RpAtomic*
+SetAtomicRendererCBWithName(RpAtomic* atomic, const char* name) {
+    RenderCallback callback;
+    if (std::strstr(name, "_vlo"))
+        callback = &VPRenderVehicleReallyLowDetailCB;
+    else if (HasAlpha(atomic))
+        callback = &VPRenderVehicleHiDetailAlphaCB;
+    else if (std::strncmp(name, "windscreen", 10) == 0)
+        callback = &VPRenderVehicleHiDetailAlphaCB;
+    else
+        callback = &VPRenderVehicleHiDetailCB;
+    CVisibilityPlugins::SetAtomicRenderCallback(atomic, callback);
+    HideDamaged(atomic);
+    return atomic;
+}
+
 // Append every mesh material of a geometry to an RpMaterialList
 // (TERAMATI in ReduceMaterialsInVehicle/UseReducedMaterialListCB:
 // mesh = *(geometry+0x90), numMeshes uint16 at mesh+4, entries
@@ -1253,24 +1276,14 @@ RpMaterial* CVehicleModelInfo::HasAlphaMaterialCB(
 // 0x45F41C
 RpAtomic* CVehicleModelInfo::SetAtomicRendererCB(RpAtomic* atomic,
                                                  void*) {
-    const char* name = GetFrameNodeName(AtomicFrame(atomic));
-    RenderCallback callback;
-    if (std::strstr(name, "_vlo"))
-        callback = &VPRenderVehicleReallyLowDetailCB;
-    else if (HasAlpha(atomic))
-        callback = &VPRenderVehicleHiDetailAlphaCB;
-    else if (std::strncmp(name, "windscreen", 10) == 0)
-        callback = &VPRenderVehicleHiDetailAlphaCB;
-    else
-        callback = &VPRenderVehicleHiDetailCB;
-    CVisibilityPlugins::SetAtomicRenderCallback(atomic, callback);
-    HideDamaged(atomic);
-    return atomic;
+    return SetAtomicRendererCBWithName(
+        atomic, GetFrameNodeName(AtomicFrame(atomic)));
 }
 
-// 0x45F50C
+// 0x45F50C: fallthrough reuses the probed name (TERAMATI
+// orig inlines the plain logic on x20, no refetch).
 RpAtomic* CVehicleModelInfo::SetAtomicRendererCB_RealHeli(
-    RpAtomic* atomic, void* data) {
+    RpAtomic* atomic, void*) {
     const char* name = GetFrameNodeName(AtomicFrame(atomic));
     if (std::strcmp(name, "moving_rotor") == 0) {
         CVisibilityPlugins::SetAtomicRenderCallback(
@@ -1284,7 +1297,7 @@ RpAtomic* CVehicleModelInfo::SetAtomicRendererCB_RealHeli(
         HideDamaged(atomic);
         return atomic;
     }
-    return SetAtomicRendererCB(atomic, data);
+    return SetAtomicRendererCBWithName(atomic, name);
 }
 
 // 0x45F63C
