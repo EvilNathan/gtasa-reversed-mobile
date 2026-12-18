@@ -1316,7 +1316,13 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 put<void*>(s.objBuf, 0,
                            vt ? static_cast<unsigned char*>(vt) + 0x10
                               : static_cast<void*>(g_genericVtable));
-            put<void*>(s.subBuf, 0x08, s.subBuf); // parent chain
+            // Parent chain: self-loop in base mode only;
+            // mode >= 2 enrichSide nulled it and that must
+            // survive (triage r19: it was replanted here,
+            // so the _w variants never actually broke the
+            // parent self-chain; same fix in wave 13).
+            if (mode < 2)
+                put<void*>(s.subBuf, 0x08, s.subBuf);
             void* xa[9] = {};
             float sa[8] = {};
             int xi = 0, si = 0;

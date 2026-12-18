@@ -9,6 +9,32 @@
 // bad (37 crash, 1 fail, 1 timeout), only 40/351 symbols
 // passed any variant; bad groups split per entry +
 // mode-2 variant _v (627 cases), 5 pass groups kept.
+// Triage r19 (never-pass Ped 227 = 245 reversed - 18
+// excluded D0/global; ped/tasks groups were filtered out
+// of the r19 run, so roots below are TERAMATI from the
+// fixture code + reversed bodies, BELUM TERBUKTI on
+// device): mode-3 variant _x for the clusters whose
+// fixture root is observed -- CPedGeometryAnalyser (20:
+// ColModelOf reads ms_modelInfoPtrs[idx]+0x30, fixture
+// model-info was entBuf so the lane was 0x10000, a wild
+// col-model pointer), CPedAttractor/CPedAttractorManager
+// (7+13: one selfKind-4 seeding served two layouts and
+// corrupted both -- manager SArray dataPtrs overwritten
+// by effect/entity/maxPeds lanes, attractor
+// m_attractPeds.dataPtr == 8), CPedGroupMembership
+// copy/From/RemoveMember/SetLeader (5: empty member
+// slots reach IsPlayer(nullptr) / RegisterReference
+// (nullptr), TERAMATI quirks in PedGroupMembership.cpp)
+// and CEntityScanner::Clear (entities[0]/closest were
+// the C2dEffect buffer, whose +0x38 "test" bytes became
+// a wild CReference node). Mode 3 also fixes the mode-2
+// parent-chain break being overwritten in runEntry
+// (subBuf+0x08 was replanted as a self-loop after
+// enrichSide nulled it; same fix in test_wave12.cpp).
+// Clothes/RW/file, CPed/CPlayerPed ProcessControl/
+// render/weapon, Population, IK, decision/ped-type file
+// loaders and group-placer clusters have no observed
+// fixture root of this shape and get no new variant.
 //
 // Why this group: at HEAD 0c5342e (verified 9,075/18,265)
 // 9,034 ledger symbols have no DT_TEST coverage. Ped (369)
@@ -1311,7 +1337,7 @@ struct Guards {
 // in the base fixture (same clusters as wave 11). Aux
 // enrich region is aux+0x1400.. (base seeds end at 0x1100).
 void enrichSide(Side& s, int iter, int mode = 1,
-                int selfKind = 0) {
+                int selfKind = 0, int win = 0) {
     unsigned char* aux = s.auxBuf;
     unsigned char* handling = aux + 0x1400;
     std::memset(handling, 0, 0x100);
@@ -1391,6 +1417,104 @@ void enrichSide(Side& s, int iter, int mode = 1,
         put<int>(cl, 0x64, 1); // texture refCount
         if (selfKind == 5) { // scanner: timer gate + 1 entity
             put<int>(s.objBuf, 8, 1);
+            for (int j = 1; j < 16; ++j)
+                put<void*>(s.objBuf, 0x10 + j * 8, nullptr);
+            put<void*>(s.objBuf, 0x90, s.entBuf);
+        }
+    }
+    if (mode >= 3) {
+        // Triage r19 mode 3 (variant _x): see header note.
+        // Dedicated model-info / col-model stand-ins in
+        // the aux tail (0x3C80..; oct-tree slots end at
+        // 0x3B10, seedGlobals lane at 0x3C00). runEntry
+        // points every ms_modelInfoPtrs entry here.
+        unsigned char* model = aux + 0x3C80;
+        std::memset(model, 0, 0xC0);
+        put<void*>(model, 0, g_genericVtable);
+        std::memcpy(model + 0x0C, "w13model", 9);
+        put<int16_t>(model, 0x22, 1); // m_numRefs view
+        model[0x7D] = 1;
+        unsigned char* col = aux + 0x3D40; // CColModel
+        std::memset(col, 0, 0x40);
+        put<float>(col, 0x00, -2.0f); // box min
+        put<float>(col, 0x04, -1.0f);
+        put<float>(col, 0x08, 0.0f);
+        put<float>(col, 0x0C, 2.0f); // box max
+        put<float>(col, 0x10, 1.0f);
+        put<float>(col, 0x14, 2.0f);
+        put<float>(col, 0x24, 2.5f); // sphere radius
+        unsigned char* colData = aux + 0x3D80;
+        std::memset(colData, 0, 0x60);
+        put<int16_t>(colData, 0, 1); // spheres
+        put<int16_t>(colData, 2, 1); // boxes
+        put<void*>(colData, 8, aux + 0x3DE0);
+        put<void*>(colData, 0x10, aux + 0x3E00);
+        std::memset(aux + 0x3DE0, 0, 0x40);
+        put<float>(aux + 0x3DE0, 0x0C, 0.5f); // sphere r
+        put<float>(aux + 0x3E00, 0x0C, 1.0f); // box max x
+        put<float>(aux + 0x3E00, 0x10, 1.0f);
+        put<float>(aux + 0x3E00, 0x14, 2.0f);
+        put<void*>(col, 0x30, colData);
+        put<void*>(model, 0x30, col);
+        put<void*>(model, 0x40, s.clumpBuf);
+        put<void*>(model, 0x90, aux + 0x1500); // structure
+        if (selfKind == 4 && win == 0xa0) {
+            // CPedAttractorManager: 10 SArrays, nothing
+            // else. Entry 0 of each array is the aux
+            // attractor fixture (effect/entity match the
+            // 'a'/'e' args); rest of the array is peds,
+            // only entry 0 is counted.
+            std::memset(s.objBuf, 0, 0xa0);
+            for (int j = 0; j < 10; ++j) {
+                unsigned char* sa = s.objBuf + j * 0x10;
+                put<int>(sa, 0, 8);
+                put<int>(sa, 4, 1);
+                put<void*>(sa, 8, aux + 0x3080);
+            }
+        } else if (selfKind == 4) {
+            // CPedAttractor (win 0xd0): effect/entity +
+            // attract/arrived/pair SArrays at their real
+            // offsets, dedicated data arrays in aux tail.
+            unsigned char* peds = aux + 0x3E20;
+            for (int j = 0; j < 8; ++j)
+                put<void*>(peds, j * 8, s.pedBuf);
+            unsigned char* pairs = aux + 0x3E60;
+            std::memset(pairs, 0, 0x80);
+            put<void*>(pairs, 0, s.pedBuf);
+            put<void*>(pairs, 8, s.subBuf); // pair task
+            pairs[0x18] = 1;                // used
+            std::memset(s.objBuf, 0, 0xd0);
+            put<void*>(s.objBuf, 8, aux + 0xC00);  // effect
+            put<void*>(s.objBuf, 0x10, s.entBuf);  // entity
+            for (int j = 0; j < 3; ++j) {
+                unsigned char* sa = s.objBuf + 0x18 + j * 0x10;
+                put<int>(sa, 0, 8);
+                put<int>(sa, 4, 1);
+                put<void*>(sa, 8, j == 2 ? pairs : peds);
+            }
+            put<int>(s.objBuf, 0x48, 4); // max peds
+            put<float>(s.objBuf, 0x4C, 1.0f);
+            put<float>(s.objBuf, 0x50, 30000.0f);
+            put<float>(s.objBuf, 0x58, 0.5f);
+            put<float>(s.objBuf, 0x68, 10.0f + iter);
+            put<float>(s.objBuf, 0x6C, 20.0f + iter);
+            put<float>(s.objBuf, 0x70, 3.0f);
+            put<float>(s.objBuf, 0x74, 1.0f);
+            std::memcpy(s.objBuf + 0x90, "test", 5);
+        } else if (selfKind == 6) {
+            // Membership: every slot occupied (empty slots
+            // reach IsPlayer(nullptr)); group flag set so
+            // SetLeader skips the gang-object handout.
+            for (int j = 0; j < 8; ++j) {
+                put<void*>(s.objBuf, 8 + j * 8, s.pedBuf);
+                put<void*>(aux + 0x3200, 8 + j * 8, s.pedBuf);
+            }
+            s.groupBuf[0x498] = 1;
+        } else if (selfKind == 5) {
+            // Scanner: entities are the entity fixture
+            // (pReferences lane +0x38 is null there) or
+            // empty; never the C2dEffect buffer.
+            put<void*>(s.objBuf, 0x10, s.entBuf);
             for (int j = 1; j < 16; ++j)
                 put<void*>(s.objBuf, 0x10 + j * 8, nullptr);
             put<void*>(s.objBuf, 0x90, s.entBuf);
@@ -1692,13 +1816,25 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
             const bool origSide = side == 0;
             Side& s = origSide ? g.o : g.r;
             g.resetSide(origSide, iter, e.selfKind);
-            if (mode >= 1) enrichSide(s, iter, mode, e.selfKind);
+            if (mode >= 1)
+                enrichSide(s, iter, mode, e.selfKind, e.win);
+            if (mode >= 3) {
+                // Model-info stand-in seeded by enrichSide.
+                void** mi = origSide ? g.modelO : g.modelR;
+                if (mi)
+                    for (int i = 0; i < Guards::kModelInfos; ++i)
+                        mi[i] = s.auxBuf + 0x3C80;
+            }
             void* vt = origSide ? ovt : rvt;
             if (e.vtable[0]) // polymorphic self: real vtable
                 put<void*>(s.objBuf, 0,
                            vt ? static_cast<unsigned char*>(vt) + 0x10
                               : static_cast<void*>(g_genericVtable));
-            put<void*>(s.subBuf, 0x08, s.subBuf); // parent chain
+            // Parent chain: self-loop in base mode only;
+            // mode >= 2 enrichSide nulled it and that must
+            // survive (triage r19: it was replanted here).
+            if (mode < 2)
+                put<void*>(s.subBuf, 0x08, s.subBuf);
             void* xa[12] = {};
             float sa[12] = {};
             int xi = 0, si = 0;
@@ -5540,4 +5676,243 @@ DT_TEST(ped_wave13, ped_w13_43_6_v, "_ZNK19CPedDebugVisualiser13VisualiseTextERK
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[350], g, 2);
+}
+
+// Triage r19: mode-3 variant _x for the observed-root
+// clusters only (see header note): geometry analyser,
+// attractor/manager, group membership, scanner Clear.
+DT_TEST(ped_wave13, ped_w13_x55, "_ZN14CEntityScanner5ClearEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[55], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x93, "_ZN13CPedAttractor13AbortPedTasksEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[93], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x95, "_ZNK13CPedAttractor13GetTaskForPedEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[95], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x96, "_ZN13CPedAttractor13SetTaskForPedEP4CPedP5CTask") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[96], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x99, "_ZN13CPedAttractorD2Ev") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[99], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x105, "_ZN20CPedAttractorManager17GetPedUsingEffectEPK9C2dEffectPK7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[105], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x107, "_ZNK20CPedAttractorManager20GetRelevantAttractorEPK4CPedPK9C2dEffectPK7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[107], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x109, "_ZNK20CPedAttractorManager12HasEmptySlotEPK9C2dEffectPK7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[109], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x110, "_ZN20CPedAttractorManager25HasQueueTailArrivedAtSlotEPK9C2dEffectPK7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[110], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x113, "_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[113], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x114, "_ZNK20CPedAttractorManager25IsPedRegisteredWithEffectEP4CPedPK9C2dEffectPK7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[114], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x116, "_ZNK20CPedAttractorManager12RemoveEffectEPK9C2dEffect") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[116], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x125, "_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK4CPedR7CEntityR7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[125], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x126, "_ZN20CPedGeometryAnalyser26ComputeClosestSurfacePointERK7CVectorR7CEntityRS0_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[126], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x128, "_ZN20CPedGeometryAnalyser30ComputeEntityBoundingBoxCentreEfR7CEntityR7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[128], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x130, "_ZN20CPedGeometryAnalyser41ComputeEntityBoundingBoxCentreUncachedAllEfR7CEntityR7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[130], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x131, "_ZN20CPedGeometryAnalyser31ComputeEntityBoundingBoxCornersEfR7CEntityP7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[131], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x132, "_ZN20CPedGeometryAnalyser39ComputeEntityBoundingBoxCornersUncachedEfR7CEntityP7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[132], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x133, "_ZN20CPedGeometryAnalyser30ComputeEntityBoundingBoxPlanesEfR7CEntityP7CVectorPf") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[133], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x135, "_ZN20CPedGeometryAnalyser41ComputeEntityBoundingBoxPlanesUncachedAllEfR7CEntityP7CVectorPf") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[135], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x136, "_ZN20CPedGeometryAnalyser37ComputeEntityBoundingBoxSegmentPlanesEfR7CEntityP7CVectorPf") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[136], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x138, "_ZN20CPedGeometryAnalyser48ComputeEntityBoundingBoxSegmentPlanesUncachedAllEfR7CEntityP7CVectorPf") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[138], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x139, "_ZN20CPedGeometryAnalyser27ComputeEntityBoundingSphereERK4CPedR7CEntityR10CColSphere") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[139], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x141, "_ZN20CPedGeometryAnalyser20ComputeEntityHitSideERK4CPedR7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[141], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x142, "_ZN20CPedGeometryAnalyser20ComputeEntityHitSideERK7CVectorR7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[142], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x144, "_ZN20CPedGeometryAnalyser27ComputeMoveDirToAvoidEntityERK4CPedR7CEntityR7CVector") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[144], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x148, "_ZN20CPedGeometryAnalyser34ComputeRouteRoundEntityBoundingBoxERK4CPedR7CEntityRK7CVectorR11CPointRoutei") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[148], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x149, "_ZN20CPedGeometryAnalyser34ComputeRouteRoundEntityBoundingBoxERK4CPedRK7CVectorR7CEntityS5_R11CPointRoutei") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[149], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x151, "_ZN20CPedGeometryAnalyser21GetIsLineOfSightClearERK4CPedRK7CVectorR7CEntityRf") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[151], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x152, "_ZN20CPedGeometryAnalyser21GetIsLineOfSightClearERK7CVectorS2_R7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[152], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x154, "_ZN20CPedGeometryAnalyser22IsEntityBlockingTargetEP7CEntityRK7CVectorf") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[154], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x157, "_ZN20CPedGeometryAnalyser21LiesInsideBoundingBoxERK4CPedRK7CVectorR7CEntity") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[157], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x183, "_ZN19CPedGroupMembershipC1ERKS_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[183], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x184, "_ZN19CPedGroupMembershipC2ERKS_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[184], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x186, "_ZN19CPedGroupMembership4FromERKS_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[186], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x189, "_ZN19CPedGroupMembership12RemoveMemberEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[189], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x191, "_ZN19CPedGroupMembership9SetLeaderEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[191], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x246, "_ZN13CPedAttractor16BroadcastArrivalEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[246], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x247, "_ZN13CPedAttractor18BroadcastDepartureEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[247], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x248, "_ZN13CPedAttractor13DeRegisterPedEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[248], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x249, "_ZN13CPedAttractor11RegisterPedEP4CPed") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[249], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x250, "_ZN20CPedAttractorManager16BroadcastArrivalEP4CPedP13CPedAttractor") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[250], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x251, "_ZN20CPedAttractorManager16BroadcastArrivalEP4CPedP13CPedAttractorR6SArrayIS3_E") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[251], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x252, "_ZN20CPedAttractorManager18BroadcastDepartureEP4CPedP13CPedAttractor") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[252], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x254, "_ZN20CPedAttractorManager13DeRegisterPedEP4CPedP13CPedAttractor") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[254], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x256, "_ZN20CPedAttractorManager11RegisterPedEP4CPedP9C2dEffectP7CEntityiR6SArrayIP13CPedAttractorE") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[256], g, 3);
+}
+DT_TEST(ped_wave13, ped_w13_x257, "_ZN20CPedAttractorManager24RegisterPedWithAttractorEP4CPedP9C2dEffectP7CEntityi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[257], g, 3);
 }

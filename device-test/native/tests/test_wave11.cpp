@@ -116,6 +116,29 @@
 // lanes and heap-head pool links (wave 10 precedent).
 // Entries without a specific gate rely on the curated
 // fixture alone. BELUM TERBUKTI until next device run.
+// Triage r19 (Tasks sisa 51 reversed = 14 excluded
+// D0/global + 37 with adapters; tasks groups filtered
+// out of the r19 run, roots TERAMATI from fixture code
+// + reversed bodies, BELUM TERBUKTI on device):
+// laneMode 5 (_x) = w fixture + xSeed gates for the
+// observed-root entries only -- Interior GetInfo x2
+// (m_pInteriorGroup was the entity buffer, so
+// FindInteriorInfo walked clump bytes as interiors;
+// xSeed plants a real InteriorGroup/Interior with
+// info types 1/3/4/5/6/7 in the unused animBuf
+// interior region), HoldEntity Drop/Release
+// (m_pHoldEntity was subBuf; CleanUpOldReference
+// walked its entity lanes as a CReference list),
+// CPedList::RemovePedsAttackingPedType (m_nMembers
+// was the planted vtable's low half), CTaskManager::
+// ManageTasks (simplest task ProcessPed slot returns
+// true and overwrites its subtask lane with the ped,
+// so the loop never settles; xSeed takes the
+// non-simple-leaf delete branch), CTaskSequences::Load
+// (reads 0x940 work-buffer bytes, fixture size was
+// 0x800). Car-enter/player-control/jetpack/swim-fx/
+// route/anim-callback clusters get no new variant:
+// no single observed fixture root.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -1282,6 +1305,69 @@ void wSeed(dt::Ctx& c, Guards& g, Side& s, bool origSide,
     (void)interior; (void)str;
 }
 
+// Triage r19 x fixture (laneMode 5): wSeed plus the
+// per-entry gates in the header note. Runs after wSeed.
+void xSeed(dt::Ctx& c, Guards& g, Side& s, bool origSide,
+           int iter, int entry) {
+    unsigned char* obj = s.objBuf;
+    unsigned char* ped = s.pedBuf;
+    unsigned char* ent = s.entBuf;
+    switch (entry) {
+    case 47: // TaskSequences Load: 0x940 bytes of -1 slots
+        std::memset(s.workBuf, 0xFF, sizeof s.workBuf);
+        if (uint32_t* sz = origSide ? g.workSizeO
+                                    : g.workSizeR)
+            *sz = sizeof s.workBuf;
+        break;
+    case 223: case 224: { // Interior GetInfoForPedToUse
+        unsigned char* group = s.animBuf + 0x5200;
+        unsigned char* interior = group + 0x180;
+        std::memset(group, 0, 0x180);
+        std::memset(interior, 0, 0x860);
+        put<void*>(group, 0x10, ent);        // m_pEntity
+        put<void*>(group, 0x20, interior);   // m_pInteriors[0]
+        put<void*>(interior, 0x18, group);
+        interior[0x435] = 6; // m_numInteriorInfos
+        static const unsigned char kTypes[6] = {1, 3, 4, 5, 6, 7};
+        for (int j = 0; j < 6; ++j) {
+            unsigned char* info = interior + 0x5B8 + j * 0x28;
+            info[0] = kTypes[j]; // type, beingUsed = 0
+            put<float>(info, 0x04, 10.0f + j);
+            put<float>(info, 0x08, 20.0f);
+            put<float>(info, 0x0C, 3.0f);
+            put<float>(info, 0x14, 1.0f); // dir y
+        }
+        put<void*>(obj, 0x18, group);    // m_pInteriorGroup
+        put<void*>(obj, 0x20, interior); // m_pCurrInterior
+        // House clears the info lane itself; office needs
+        // a type-6 info to take its first branch.
+        put<void*>(obj, 0x28,
+                   entry == 224
+                       ? static_cast<void*>(interior + 0x5B8 +
+                                            4 * 0x28)
+                       : nullptr);
+        break;
+    }
+    case 249: // ManageTasks: non-simple leaf, delete+return
+        put<int>(s.fakeTask, 0x1C, 0); // IsSimpleTask false
+        break;
+    case 279: case 280: // HoldEntity Drop/Release
+        put<void*>(obj, 0x10, ent); // m_pHoldEntity
+        put<void*>(ent, 0x38, nullptr); // pReferences empty
+        break;
+    case 300: // PedList RemovePedsAttackingPedType
+        put<int>(obj, 0, 2); // m_nMembers (vtable lane)
+        put<void*>(obj, 8, ped);
+        put<void*>(obj, 0x10, ped);
+        for (int j = 2; j < 30; ++j)
+            put<void*>(obj, 8 + j * 8, nullptr);
+        break;
+    default:
+        break;
+    }
+    (void)c; (void)iter;
+}
+
 // Classify a pointer against one side's fixtures.
 long ptrClass(Side& s, const void* p) {
     if (!p) return -1;
@@ -1573,7 +1659,7 @@ using FnV = Vec (*)(void*, void*, void*, void*, void*, void*,
 // (enrichSide: vehicle/assoc/group/route state).
 void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
               int laneMode = 0, int entryIdx = -1) {
-    g.wMode = laneMode == 4;
+    g.wMode = laneMode >= 4;
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -1606,13 +1692,15 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     put<void*>(s.eventBuf, off, lane);
                 put<int>(s.eventBuf, 0x08, 1 + iter);
             }
-            if (laneMode == 3 || laneMode == 4)
+            if (laneMode >= 3)
                 enrichSide(s, iter);
             put<void*>(s.objBuf, 0x08, s.subBuf); // m_pParent
             put<void*>(s.objBuf, 0x10, s.subBuf); // m_pSubTask
             put<void*>(s.subBuf, 0x08, s.objBuf);
-            if (laneMode == 4)
+            if (laneMode >= 4)
                 wSeed(c, g, s, origSide, iter, entryIdx);
+            if (laneMode == 5)
+                xSeed(c, g, s, origSide, iter, entryIdx);
             void* xa[9] = {};
             float sa[8] = {};
             int xi = 0, si = 0;
@@ -6476,4 +6564,42 @@ DT_TEST(tasks_wave11, tasks_w11_w325, "_ZN32CTaskAllocatorKillThreatsDriveby13Al
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[325], g, 4, 325);
+}
+
+// Triage r19: laneMode-5 variant _x for the observed-root
+// entries only (see header note).
+DT_TEST(tasks_wave11, tasks_w11_x47, "_ZN14CTaskSequences4LoadEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[47], g, 5, 47);
+}
+DT_TEST(tasks_wave11, tasks_w11_x223, "_ZN22CTaskInteriorBeInHouse18GetInfoForPedToUseEP4CPedPi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[223], g, 5, 223);
+}
+DT_TEST(tasks_wave11, tasks_w11_x224, "_ZN23CTaskInteriorBeInOffice18GetInfoForPedToUseEPi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[224], g, 5, 224);
+}
+DT_TEST(tasks_wave11, tasks_w11_x249, "_ZN12CTaskManager11ManageTasksEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[249], g, 5, 249);
+}
+DT_TEST(tasks_wave11, tasks_w11_x279, "_ZN21CTaskSimpleHoldEntity10DropEntityEP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[279], g, 5, 279);
+}
+DT_TEST(tasks_wave11, tasks_w11_x280, "_ZN21CTaskSimpleHoldEntity13ReleaseEntityEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[280], g, 5, 280);
+}
+DT_TEST(tasks_wave11, tasks_w11_x300, "_ZN8CPedList26RemovePedsAttackingPedTypeEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[300], g, 5, 300);
 }
