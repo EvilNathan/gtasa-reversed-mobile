@@ -25,7 +25,8 @@ uint32_t timeGetTime() {
     return static_cast<uint32_t>(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
 }
 void aluMixData(L37AlcDevice*, void*) { ++gMixCount; }
-void ComputeAngleGains(L37AlcDevice*, float* gains, float gain, float) {
+void ComputeAngleGains(L37AlcDevice*, float* gains, float, float,
+                       float gain) {
     gains[0] = gain;
 }
 void* GetJavaVM() { return gFakeVM; }

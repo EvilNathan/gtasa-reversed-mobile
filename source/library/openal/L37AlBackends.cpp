@@ -1078,9 +1078,15 @@ extern "C" void ReverbUpdate(L37ReverbState* s, L37AlcDevice* device,
             float gain = baseGain * (chanScale + (1.0f - chanScale) *
                                      std::sqrt(px * px + pz * pz));
             std::memset(s->bytes + gainOff[k], 0, 9 * sizeof(float));
-            float angle = kPi - ::atan2f(px, pz);
+            // TERAMATI disasm ab39a4ce 0x3049c8..0x304a5c: s0 =
+            // atan2f(px, pz), s1 = pi * (1 - sqrt(px*px + pz*pz))
+            // sesudah normalisasi, s2 = gain. Deklarasi lama 4-arg
+            // (gain, angle) menggeser ketiganya.
+            float angle = ::atan2f(px, pz);
+            float elevation =
+                kPi * (1.0f - std::sqrt(px * px + pz * pz));
             ComputeAngleGains(device, reinterpret_cast<float*>(s->bytes + gainOff[k]),
-                              gain, angle);
+                              angle, elevation, gain);
         }
     } else {
         float* gains = FP(s, 0x298);

@@ -51,7 +51,8 @@ void al_print(const char* level, const char* func, const char* fmt, ...);
 void* StartThread(void* (*fn)(void*), void* arg);
 uint32_t timeGetTime();
 void aluMixData(L37AlcDevice* device, void* samples);
-void ComputeAngleGains(L37AlcDevice* device, float* gains, float gain, float angle);
+void ComputeAngleGains(L37AlcDevice* device, float* gains, float angle,
+                       float elevation, float gain);
 void* GetJavaVM();
 void ALCdevice_LockDefault(L37AlcDevice* device);
 void ALCdevice_UnlockDefault(L37AlcDevice* device);

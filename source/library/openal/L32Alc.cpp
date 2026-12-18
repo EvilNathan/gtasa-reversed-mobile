@@ -1314,15 +1314,23 @@ ALCdevice *alcCaptureOpenDevice(const ALCchar *deviceName, ALCuint frequency,
 }
 
 ALCboolean alcCaptureCloseDevice(ALCdevice *device) {
-    ALCdevice *dev = VerifyDevice(device);
+    // TERAMATI disasm ab39a4ce 0x2ff0c0: cari di DeviceList di
+    // bawah ListLock TANPA IncRef, unlink di lock yang sama,
+    // unlock, ALCdevice_DecRef SEKALI, return 1. CloseCapture
+    // tidak dipanggil. Tidak ketemu -> LastNullDeviceError
+    // A001; ketemu tapi Type != Capture -> dev->LastError A001.
+    LockLists();
+    ALCdevice **pp = (ALCdevice **)&DeviceList;
+    while (*pp && *pp != device)
+        pp = (ALCdevice **)&(*pp)->next;
+    ALCdevice *dev = *pp;
     if (!dev || dev->Type != Capture) {
         SetDeviceError(dev, ALC_INVALID_DEVICE);
-        if (dev) ALCdevice_DecRef(dev);
+        UnlockLists();
         return ALC_FALSE;
     }
-    UnlinkDevice(dev);
-    if (dev->Funcs->CloseCapture) dev->Funcs->CloseCapture(dev);
-    ALCdevice_DecRef(dev);
+    *pp = dev->next;
+    UnlockLists();
     ALCdevice_DecRef(dev);
     return ALC_TRUE;
 }
