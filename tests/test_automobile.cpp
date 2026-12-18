@@ -47,15 +47,15 @@ WEAK long stub_25() asm("_Z15FindPlayerSpeedi");
 WEAK long stub_25() { return 0; }
 WEAK long stub_26() asm("_Z16RpAtomicSetFrameP8RpAtomicP7RwFrame");
 WEAK long stub_26() { return 0; }
-WEAK long stub_27() asm("_Z16RwRenderStateGetiPv");
+WEAK long stub_27() asm("_Z16RwRenderStateGet13RwRenderStatePv");
 WEAK long stub_27() { return 0; }
-WEAK long stub_28() asm("_Z16RwRenderStateSetiPv");
+WEAK long stub_28() asm("_Z16RwRenderStateSet13RwRenderStatePv");
 WEAK long stub_28() { return 0; }
 WEAK long stub_29() asm("_Z16RwTextureDestroyP9RwTexture");
 WEAK long stub_29() { return 0; }
 WEAK long stub_30() asm("_Z17FindPlayerVehicleib");
 WEAK long stub_30() { return 0; }
-WEAK long stub_31() asm("_Z17RwMatrixTranslateP11RwMatrixTagPK5RwV3di");
+WEAK long stub_31() asm("_Z17RwMatrixTranslateP11RwMatrixTagPK5RwV3d15RwOpCombineType");
 WEAK long stub_31() { return 0; }
 WEAK long stub_32() asm("_Z19GetEventGlobalGroupv");
 WEAK long stub_32() { return 0; }

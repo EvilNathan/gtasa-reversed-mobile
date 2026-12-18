@@ -92,10 +92,13 @@ struct RwCamera;
 // CFileMgr static methods used by jpeg.cpp (addresses in .cpp).
 struct CFileMgr {
     static uint64 OpenFile(const char* filename, const char* mode);
-    static int32 Read_old(uint64 file, char* buf, int32 len);
-    static int32 Write(uint64 file, char* buf, int32 len);
-    static int32 Seek(uint64 file, long offset, int32 whence);
-    static int32 CloseFile(uint64 file);
+    static int32 Read_old(uint64 file, char* buf, int32 len)
+        asm("_ZN8CFileMgr8Read_oldEyPci");
+    static int32 Write(uint64 file, char* buf, int32 len)
+        asm("_ZN8CFileMgr5WriteEyPci");
+    static int32 Seek(uint64 file, long offset, int32 whence)
+        asm("_ZN8CFileMgr4SeekEyii");
+    static int32 CloseFile(uint64 file) asm("_ZN8CFileMgr9CloseFileEy");
 };
 struct RwRaster;
 

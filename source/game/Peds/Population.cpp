@@ -1616,8 +1616,8 @@ CPed* CPopulation::AddPed(ePedType type, uint32 model,          // 0x5CEB40
         }
         alignas(8) char eventBuf[sizeof(CEventAcquaintancePed)];
         AcquaintanceC2(eventBuf, closest);
-        extern char _ZTV27CEventAcquaintancePedHate[];
-        At<void*>(eventBuf, 0) = _ZTV27CEventAcquaintancePedHate + 0x10;
+        extern char _ZTV25CEventAcquaintancePedHate[];
+        At<void*>(eventBuf, 0) = _ZTV25CEventAcquaintancePedHate + 0x10;
         At<uint16>(eventBuf, 0xE) = 1000;
         EventGrp(ped)->Add(*reinterpret_cast<CEvent*>(eventBuf), false);
         AcquaintanceD2(eventBuf); // not Hate dtor: TERAMATI

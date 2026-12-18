@@ -336,13 +336,14 @@ extern const uint8 COLMISSIONTUBE[4];
 void Menu_ShowMissionRetry();
 CPed* FindPlayerPed(int32 player);
 CVector* FindPlayerCentreOfWorld(int32 player);
-void RwRenderStateSet(int32 state, void* value);
+void RwRenderStateSet(int32 state, void* value)
+    asm("_Z16RwRenderStateSet13RwRenderStatePv");
 void RwIm2DRenderLine_BUGFIX(void* verts, int32 count, int32, int32);
 void Multiply3x3(CVector* out, const void* matrix, const CVector* vec);
 void* RpAnimBlendClumpGetAssociation(void* clump, int32 id);
 void RunningScriptProcess(CRunningScript* script)
     asm("_ZN14CRunningScript7ProcessEv");
-extern char _ZTV24CTaskComplexLeaveAnyCar[]; // vtable, +0x10 used
+extern char _ZTV23CTaskComplexLeaveAnyCar[]; // vtable, +0x10 used
 
 // ------------------------------------------------------------------
 // Statics owned by this TU.
@@ -1897,7 +1898,7 @@ void CTheScripts::CleanUpThisPed(CPed* ped) { // 0x419FCC
                 void* leaveMem = CTask::operator new(0x20);
                 auto* leave = new (leaveMem) CTaskComplex();
                 // manual vtable + fields (TERAMATI)
-                At<void*>(leave, 0) = _ZTV24CTaskComplexLeaveAnyCar + 0x10;
+                At<void*>(leave, 0) = _ZTV23CTaskComplexLeaveAnyCar + 0x10;
                 At<int32>(leave, 0x18) = 0;
                 At<int16>(leave, 0x1C) = 1;
                 sequence->AddTask(leave);

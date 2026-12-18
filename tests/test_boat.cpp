@@ -40,7 +40,7 @@ static int32 renderStates[32];
 static intptr_t renderValues[32];
 static int32 renderStateCount = 0;
 WEAK long boat_stub_render_state(int32 state, void* value)
-    asm("_Z16RwRenderStateSetiPv");
+    asm("_Z16RwRenderStateSet13RwRenderStatePv");
 WEAK long boat_stub_render_state(int32 state, void* value) {
     if (renderStateCount < 32) {
         renderStates[renderStateCount] = state;

@@ -63,8 +63,9 @@ public:
 class CFileMgr {
 public:
     static uint64 OpenFile(const char* path, const char* mode);
-    static int32 ReadBytes(uint64 file, char* buffer, int32 size);
-    static void CloseFile(uint64 file);
+    static int32 ReadBytes(uint64 file, char* buffer, int32 size)
+        asm("_ZN8CFileMgr9ReadBytesEyPci");
+    static void CloseFile(uint64 file) asm("_ZN8CFileMgr9CloseFileEy");
 };
 class CAEAudioUtility {
 public:

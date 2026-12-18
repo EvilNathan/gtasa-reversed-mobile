@@ -325,7 +325,7 @@ long stub_f175(...) __asm__("_ZNK8CVehicle9UsesSirenEv");
 long stub_f175(...) { return 0; }
 char stub_g176[65536] __asm__("_ZTV21CTaskComplexWanderCop");
 char stub_g177[65536] __asm__("_ZTV26CTaskComplexWanderCriminal");
-char stub_g178[65536] __asm__("_ZTV27CEventAcquaintancePedHate");
+char stub_g178[65536] __asm__("_ZTV25CEventAcquaintancePedHate");
 long stub_f179(...) __asm__("_ZmlRK7CMatrixRK7CVector");
 long stub_f179(...) { return 0; }
 char stub_g181[65536] __asm__("g_surfaceInfos");

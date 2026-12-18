@@ -630,10 +630,13 @@ RwFrame* RwFrameForAllObjects(RwFrame* frame,
     RwObject* (*callback)(RwObject*, void*), void* data);
 RpClump* RpClumpForAllAtomics(RpClump* clump,
     RpAtomic* (*callback)(RpAtomic*, void*), void* data);
-int32 RwRenderStateSet(int32 state, void* value);
-int32 RwRenderStateGet(int32 state, void* value);
+int32 RwRenderStateSet(int32 state, void* value)
+    asm("_Z16RwRenderStateSet13RwRenderStatePv");
+int32 RwRenderStateGet(int32 state, void* value)
+    asm("_Z16RwRenderStateGet13RwRenderStatePv");
 RwMatrixTag* RwMatrixTranslate(RwMatrixTag* matrix,
-                               const RwV3d* translation, int32 combine);
+                               const RwV3d* translation, int32 combine)
+    asm("_Z17RwMatrixTranslateP11RwMatrixTagPK5RwV3d15RwOpCombineType");
 RpMaterial* RpMaterialSetTexture(RpMaterial* material,
                                  RwTexture* texture);
 RwObject* GetCurrentAtomicObjectCB(RwObject* object, void* data);

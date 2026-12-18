@@ -45,8 +45,7 @@
 // hand construction in Core/Cheat.cpp, Peds/Ped.cpp,
 // Peds/PedAcquaintanceScanner.cpp and
 // Task/TaskComplexKillCriminal.cpp, the local shell class in
-// Peds/Population.cpp (which also references a mis-mangled
-// _ZTV27CEventAcquaintancePedHate), and the weak vtable stub
+// Peds/Population.cpp, and the weak vtable stub
 // in tests/collision_stubs.cpp must be dropped in favour of
 // this header and the real constructor.
 

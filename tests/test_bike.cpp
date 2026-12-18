@@ -585,8 +585,6 @@ WEAK alignas(16) char stub_434[65536] asm("CVehicleScanner");
 WEAK alignas(16) char vtable_stub_0[4096] asm("_ZTV13CAEAudioEntity");
 WEAK alignas(16) char vtable_stub_1[4096] asm("_ZTV21CAEScriptAudioEntity");
 WEAK alignas(16) char vtable_stub_2[4096] asm("_ZTV23CAEFrontendAudioEntity");
-WEAK alignas(16) char vtable_stub_3[4096] asm("_ZTV24CTaskComplexLeaveAnyCar");
-WEAK alignas(16) char vtable_stub_4[4096] asm("_ZTV27CEventAcquaintancePedHate");
 
 
 WEAK alignas(16) char vtable_stub_x0[4096] asm("_ZTI10CPlaceable");

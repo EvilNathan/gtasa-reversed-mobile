@@ -2024,12 +2024,8 @@ WEAK void* stub_vehicle_73(void*, void*, void*, void*, void*, void*) asm("_ZNK14
 WEAK void* stub_vehicle_73(void*, void*, void*, void*, void*, void*) { return nullptr; }
 
 // Weak externals added with CAutomobile batch.
-WEAK void* stub_auto_0(void*, void*, void*, void*, void*, void*) asm("_Z16RwRenderStateGetiPv"); // RwRenderStateGet(int, void*)
+WEAK void* stub_auto_0(void*, void*, void*, void*, void*, void*) asm("_Z16RwRenderStateGet13RwRenderStatePv"); // RwRenderStateGet(RwRenderState, void*)
 WEAK void* stub_auto_0(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_1(void*, void*, void*, void*, void*, void*) asm("_Z16RwRenderStateSetiPv"); // RwRenderStateSet(int, void*)
-WEAK void* stub_auto_1(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_auto_2(void*, void*, void*, void*, void*, void*) asm("_Z17RwMatrixTranslateP11RwMatrixTagPK5RwV3di"); // RwMatrixTranslate(RwMatrixTag*, RwV3d const*, int)
-WEAK void* stub_auto_2(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_4(void*, void*, void*, void*, void*, void*) asm("_ZN10CCullZones12PlayerNoRainEv"); // CCullZones::PlayerNoRain()
 WEAK void* stub_auto_4(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_auto_5(void*, void*, void*, void*, void*, void*) asm("_ZN10CGameLogic34IsPlayerAllowedToGoInThisDirectionEP10CPlayerPed7CVectorf"); // CGameLogic::IsPlayerAllowedToGoInThisDirection(CPlayerPed*, CVector, float)
@@ -2516,10 +2512,6 @@ WEAK void* stub_aeeng_118(void*, void*, void*, void*, void*, void*) asm("_ZN27CA
 WEAK void* stub_aeeng_118(void*, void*, void*, void*, void*, void*) { return nullptr; }
 WEAK void* stub_aeeng_119(void*, void*, void*, void*, void*, void*) asm("_ZN8CAESoundD2Ev"); // CAESound::~CAESound()
 WEAK void* stub_aeeng_119(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_aeeng_120(void*, void*, void*, void*, void*, void*) asm("_ZN8CFileMgr9CloseFileEm"); // CFileMgr::CloseFile(unsigned long)
-WEAK void* stub_aeeng_120(void*, void*, void*, void*, void*, void*) { return nullptr; }
-WEAK void* stub_aeeng_121(void*, void*, void*, void*, void*, void*) asm("_ZN8CFileMgr9ReadBytesEmPci"); // CFileMgr::ReadBytes(unsigned long, char*, int)
-WEAK void* stub_aeeng_121(void*, void*, void*, void*, void*, void*) { return nullptr; }
 
 // Weak externals added with CEventHandler batch.
 WEAK void* stub_evh_0(void*, void*, void*, void*, void*, void*) asm("_ZN10CPlayerPed14AnnoyPlayerPedEb"); // CPlayerPed::AnnoyPlayerPed(bool)
@@ -5690,8 +5682,6 @@ extern "C" __attribute__((weak)) void* stub_pchat2__45(void*,void*,void*,void*,v
 extern "C" __attribute__((weak)) void* stub_pchat2__45(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__46(void*,void*,void*,void*,void*,void*) asm("_ZTV23CAEFrontendAudioEntity");
 extern "C" __attribute__((weak)) void* stub_pchat2__46(void*,void*,void*,void*,void*,void*) { return nullptr; }
-extern "C" __attribute__((weak)) void* stub_pchat2__47(void*,void*,void*,void*,void*,void*) asm("_ZTV24CTaskComplexLeaveAnyCar");
-extern "C" __attribute__((weak)) void* stub_pchat2__47(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__48(void*,void*,void*,void*,void*,void*) { return nullptr; }
 extern "C" __attribute__((weak)) void* stub_pchat2__49(void*,void*,void*,void*,void*,void*) asm("_rpGeometryAddRef");
 extern "C" __attribute__((weak)) void* stub_pchat2__49(void*,void*,void*,void*,void*,void*) { return nullptr; }
@@ -7584,8 +7574,6 @@ extern "C" __attribute__((weak)) char stub_wv_vt_seek_calc[256] asm("_ZTV32CEnti
 extern "C" __attribute__((weak)) char stub_wv_vt_seek_calc[256] = {};
 extern "C" __attribute__((weak)) char stub_wv_vt_save_screen[256] asm("_ZTV10SaveScreen");
 extern "C" __attribute__((weak)) char stub_wv_vt_save_screen[256] = {};
-extern "C" __attribute__((weak)) char stub_wv_vt_event_hate[256] asm("_ZTV27CEventAcquaintancePedHate");
-extern "C" __attribute__((weak)) char stub_wv_vt_event_hate[256] = {};
 extern "C" __attribute__((weak)) char stub_wv_mi_telly[64] asm("MI_TELLY");
 extern "C" __attribute__((weak)) char stub_wv_mi_telly[64] = {};
 extern "C" __attribute__((weak)) void* stub_wv_event_vehicle_steal_c(void*,void*,void*,void*,void*,void*) asm("_ZN19CEventVehicleToStealC1EP8CVehicle");

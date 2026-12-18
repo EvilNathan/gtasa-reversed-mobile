@@ -164,8 +164,9 @@ void CLoadingScreen::Continue() {}
 class CFileMgr {
 public:
     static uint64 OpenFile(const char*, const char*);
-    static int32 ReadBytes(uint64, char*, int32);
-    static void CloseFile(uint64);
+    static int32 ReadBytes(uint64, char*, int32)
+        asm("_ZN8CFileMgr9ReadBytesEyPci");
+    static void CloseFile(uint64) asm("_ZN8CFileMgr9CloseFileEy");
 };
 uint64 CFileMgr::OpenFile(const char*, const char*) { return 1; }
 int32 CFileMgr::ReadBytes(uint64, char*, int32 size) { return size; }

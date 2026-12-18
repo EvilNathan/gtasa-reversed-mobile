@@ -426,6 +426,8 @@ void Menu_ShowMissionRetry() {}
 CPed* FindPlayerPed(int32) { return nullptr; }
 static CVector g_centre(0.0f, 0.0f, 0.0f);
 CVector* FindPlayerCentreOfWorld(int32) { return &g_centre; }
+void RwRenderStateSet(int32, void*)
+    asm("_Z16RwRenderStateSet13RwRenderStatePv");
 void RwRenderStateSet(int32, void*) {}
 void RwIm2DRenderLine_BUGFIX(void*, int32, int32, int32) { ++g_lineCalls; }
 void Multiply3x3(CVector* out, const void*, const CVector* vec) {
@@ -437,7 +439,7 @@ extern "C" void _ZN14CRunningScript7ProcessEv(CRunningScript*) {
 }
 extern "C" void _ZN16CPedIntelligence20RecordEventForScriptEii(void*, int32,
                                                                  int32) {}
-char _ZTV24CTaskComplexLeaveAnyCar[0x40];
+char _ZTV23CTaskComplexLeaveAnyCar[0x40];
 
 // Weak stubs for already-reversed CVector functions.
 __attribute__((weak)) void CVector::Normalise() {
