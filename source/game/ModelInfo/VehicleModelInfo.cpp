@@ -41,11 +41,11 @@ RpAtomic* VPRenderVehicleHiDetailAlphaCB(RpAtomic*)
 RpAtomic* VPRenderVehicleReallyLowDetailCB(RpAtomic*)
     asm("_ZN18CVisibilityPlugins31RenderVehicleReallyLowDetailCBEP8RpAtomic");
 RpAtomic* VPRenderVehicleHiDetailCB_BigVehicle(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins36RenderVehicleHiDetailCB_BigVehicleEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins34RenderVehicleHiDetailCB_BigVehicleEP8RpAtomic");
 RpAtomic* VPRenderVehicleHiDetailAlphaCB_BigVehicle(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins41RenderVehicleHiDetailAlphaCB_BigVehicleEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins39RenderVehicleHiDetailAlphaCB_BigVehicleEP8RpAtomic");
 RpAtomic* VPRenderVehicleReallyLowDetailCB_BigVehicle(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins42RenderVehicleReallyLowDetailCB_BigVehicleEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins41RenderVehicleReallyLowDetailCB_BigVehicleEP8RpAtomic");
 RpAtomic* VPRenderVehicleHiDetailCB_Boat(RpAtomic*)
     asm("_ZN18CVisibilityPlugins31RenderVehicleHiDetailCB_BoatEP8RpAtomic");
 RpAtomic* VPRenderVehicleHiDetailAlphaCB_Boat(RpAtomic*)
@@ -57,9 +57,9 @@ RpAtomic* VPRenderHeliRotorAlphaCB(RpAtomic*)
 RpAtomic* VPRenderHeliTailRotorAlphaCB(RpAtomic*)
     asm("_ZN18CVisibilityPlugins26RenderHeliTailRotorAlphaCBEP8RpAtomic");
 RpAtomic* VPRenderTrainHiDetailCB(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins24RenderTrainHiDetailCBEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins21RenderTrainHiDetailCBEP8RpAtomic");
 RpAtomic* VPRenderTrainHiDetailAlphaCB(RpAtomic*)
-    asm("_ZN18CVisibilityPlugins29RenderTrainHiDetailAlphaCBEP8RpAtomic");
+    asm("_ZN18CVisibilityPlugins26RenderTrainHiDetailAlphaCBEP8RpAtomic");
 RpAtomic* VPRenderWheelAtomicCB(RpAtomic*)
     asm("_ZN18CVisibilityPlugins19RenderWheelAtomicCBEP8RpAtomic");
 void CarFXCustomCarPipeClumpSetup(RpClump*)
@@ -186,13 +186,17 @@ void EnsureMatFxIdentityFrame() {
 }
 
 // _dam/_ok tail shared by the SetAtomicRendererCB variants
-// (TERAMATI; same logic as HideDamagedAtomicCB).
+// (TERAMATI; same logic as HideDamagedAtomicCB). The frame is
+// loaded once and kept, but GetFrameNodeName is called again
+// for the _ok probe on the non-_dam path (TERAMATI orig
+// 0x45F390/0x45F6D8/0x45F920: frame in x20, second call
+// before strstr(name, "_ok")).
 void HideDamaged(RpAtomic* atomic) {
-    const char* name = GetFrameNodeName(AtomicFrame(atomic));
-    if (std::strstr(name, "_dam")) {
+    RwFrame* frame = AtomicFrame(atomic);
+    if (std::strstr(GetFrameNodeName(frame), "_dam")) {
         AtomicObjectFlags(atomic) = 0;
         VPSetAtomicFlag(atomic, 2);
-    } else if (std::strstr(name, "_ok")) {
+    } else if (std::strstr(GetFrameNodeName(frame), "_ok")) {
         VPSetAtomicFlag(atomic, 1);
     }
 }
