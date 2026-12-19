@@ -20,9 +20,13 @@
 # compile-only. Verifikasi pola ini pada build clang pertama.
 #
 # JANGAN tambah entri tanpa bukti setia-asli (disassembly/DWARF).
-# Kandidat belum diaudit (batch25 asan-full.md §3b sisa: rp_uv_anim,
-# lib_l35_openal, lib_l41, handy, vehicle_recording, xbox_tex,
-# script10_free) dan artefak harness/shadow SENGAJA tidak ada di sini.
+# 7 artefak harness batch27 (rp_uv_anim, lib_l35_openal, lib_l41,
+# xbox_tex, script10_free, rq_index_buffer, task_simple_hold_entity
+# — fixture/stub ketujuhnya diperbaiki batch28) dan artefak
+# harness/shadow lain SENGAJA tidak ada di sini: perbaiki fixture,
+# jangan bungkam.
+# 3 quirk asli batch27 (handy, vehicle_recording, text_free) ada
+# di bawah, bukti batch27 asan-rest.md §4/§5/§8.
 
 # --- test_anim_manager: heap-buffer-overflow READ AnimBlendHierarchy
 # .cpp:36 (SeqFlags). Quirk asli: Shutdown/dtor asli (0x462380/
@@ -57,6 +61,28 @@ fun:*AssignBlockToPixels*
 # fun:*IKChain_c*GetLimits*
 # fun:*IKChain_c*SetLimits*
 fun:*IKChain_c*ClampLimits*
+
+# --- test_handy: stack-buffer-overflow WRITE 8B Handy.cpp:640
+# (materials[-1]). Quirk asli: RpGeometryReplaceOldMaterialWithNew
+# Material asli (0x6F5CDC) memakai index hasil find apa adanya
+# tanpa cek -1, find diulang per mesh. Bukti batch27 asan-rest.md
+# §4.
+fun:*RpGeometryReplaceOldMaterialWithNewMaterial*
+
+# --- test_vehicle_recording: heap-buffer-overflow READ 4B
+# Record.cpp:384. Quirk asli: waktu frame-berikut dibaca dan
+# dibandingkan sebelum bounds check mana pun (0x3EBDD8). Bukti
+# batch27 asan-rest.md §5. FrameAt helper anonim diharapkan
+# ter-inline ke fungsi ini; bila log clang pertama menunjukkan
+# FrameAt tidak ter-inline, nilai ulang — pola *FrameAt* saja
+# terlalu lebar (dipakai semua jalur recording).
+fun:*CVehicleRecording*SaveOrRetrieveDataForThisFrame*
+
+# --- test_text_free: global-buffer-overflow WRITE 1B
+# TextFree.cpp:106. Quirk asli: GxtCharToAsciiForSaveLoad menulis
+# NUL di indeks 256 buffer char[256] untuk input >=256 char
+# (0x66D528/0x66D590). Bukti batch27 asan-rest.md §8.
+fun:*GxtCharToAsciiForSaveLoad*
 
 # --- LATEN, tidak aktif: EmuLighting OOB-read asli. emu_glMaterialf
 # meneruskan &param (1 float) ke emu_glMaterialfv; SetVec4 membaca

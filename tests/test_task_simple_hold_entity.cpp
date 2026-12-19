@@ -51,7 +51,7 @@ int g_addMoving = 0, g_removeMoving = 0, g_updateFrame = 0;
 int g_entitySlot5 = 0, g_entitySlot14 = 0;
 bool g_slot5Arg = false, g_slot14Result = false;
 int g_eventAdd = 0;
-char g_eventCopy[0x40];
+char g_eventCopy[0x38]; // sizeof(CEventSoundQuiet), batch27 §10
 void* g_eventGroup = nullptr;
 int g_scriptEvent = 0;
 void* g_scriptTask = nullptr;

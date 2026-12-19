@@ -199,8 +199,12 @@ int main() {
     ES2IndexBuffer::safeCPUSize = 0;
     RQIndexBuffer::SetSafe(); // no current CPU buffer: no-op
     CHECK(ES2IndexBuffer::safeCPUBuffer == nullptr);
-    uint8 cpuData[30];
-    for (int i = 0; i < 30; i++)
+    // 31 bytes: curCPUSize is raised to 31 below, and
+    // SetSafe memcpy's exactly curCPUSize bytes from
+    // curCPUBuffer, so the seed buffer must really hold
+    // that many (batch27 asan-rest.md section 9).
+    uint8 cpuData[31];
+    for (int i = 0; i < 31; i++)
         cpuData[i] = (uint8)(i + 1);
     ES2IndexBuffer::curCPUBuffer = cpuData;
     ES2IndexBuffer::curCPUSize = 30;
@@ -224,7 +228,7 @@ int main() {
     RQIndexBuffer::SetSafe();
     CHECK(ES2IndexBuffer::safeCPUSize == 41);
     CHECK(std::memcmp(ES2IndexBuffer::safeCPUBuffer, cpuData,
-                      30) == 0);
+                      31) == 0);
     std::free(ES2IndexBuffer::safeCPUBuffer);
     ES2IndexBuffer::safeCPUBuffer = nullptr;
     ES2IndexBuffer::curCPUBuffer = nullptr;

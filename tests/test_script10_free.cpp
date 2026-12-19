@@ -813,13 +813,20 @@ extern "C" { alignas(16) char stub_data_871505[256] asm("ScriptParams"); }
 extern "C" { alignas(16) char stub_data_873478[8192] asm("_ZN10CModelInfo16ms_modelInfoPtrsE"); }
 extern "C" { alignas(16) char stub_data_859273[9472] asm("_ZN10CPedGroups9ms_groupsE"); }
 extern "C" { alignas(16) char stub_data_938574[64] asm("_ZN11CPopulation20ms_nTotalMissionPedsE"); }
-extern "C" { alignas(16) char stub_data_979584[64] asm("_ZN11CTheScripts14MissionCleanUpE"); }
+// Sizes below must match the real definitions in
+// TheScripts.cpp (MissionCleanUp 604, IntroRectangles
+// 128*0x3C, UsedObjectArray 395*28, StuckCars 576): the
+// real TU is pulled in for other symbols and its ASan
+// global registration uses the real size, so an undersized
+// stub lets the registration redzone poison neighbours
+// (batch27 asan-rest.md section 7).
+extern "C" { alignas(16) char stub_data_979584[604] asm("_ZN11CTheScripts14MissionCleanUpE"); }
 extern "C" { alignas(16) char stub_data_192676[64] asm("_ZN11CTheScripts14RadarZoomValueE"); }
-extern "C" { alignas(16) char stub_data_702771[960] asm("_ZN11CTheScripts15IntroRectanglesE"); }
-extern "C" { alignas(16) char stub_data_648460[1792] asm("_ZN11CTheScripts15UsedObjectArrayE"); }
+extern "C" { alignas(16) char stub_data_702771[7680] asm("_ZN11CTheScripts15IntroRectanglesE"); }
+extern "C" { alignas(16) char stub_data_648460[11060] asm("_ZN11CTheScripts15UsedObjectArrayE"); }
 extern "C" { alignas(16) char stub_data_327669[224] asm("_ZN11CTheScripts23SuppressedVehicleModelsE"); }
 extern "C" { alignas(16) char stub_data_392465[960] asm("_ZN11CTheScripts32NumberOfIntroRectanglesThisFrameE"); }
-extern "C" { alignas(16) char stub_data_448494[64] asm("_ZN11CTheScripts9StuckCarsE"); }
+extern "C" { alignas(16) char stub_data_448494[576] asm("_ZN11CTheScripts9StuckCarsE"); }
 extern "C" { alignas(16) char stub_data_621920[64] asm("_ZN11CWaterLevel17m_bWaterFogScriptE"); }
 extern "C" { alignas(16) char stub_data_537023[64] asm("_ZN16CPedIntelligence20ms_iDesiredMoveStateE"); }
 extern "C" { alignas(16) char stub_data_210903[4096] asm("_ZN18CScripted2dEffects10ms_effectsE"); }

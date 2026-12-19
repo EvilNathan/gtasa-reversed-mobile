@@ -234,11 +234,11 @@ int main() {
     assert(o::alIsAuxiliaryEffectSlot(slots[0]) == 0);
     assert(o::ThunkArray[slots[0] - 1].load() == 0);
 
-    // Release
-    o::alGenAuxiliaryEffectSlots(1, slots);
-    o::ReleaseALAuxiliaryEffectSlots(ctx);
-    assert(ctx->EffectSlotMap.array[0].value == nullptr);
-    o::ResetUIntMap(&ctx->EffectSlotMap);
+    // Release diuji di akhir main: itu jalur teardown konteks dan
+    // aslinya tidak membersihkan ActiveEffectSlots (batch27), jadi
+    // ctx tidak boleh dipakai lagi sesudahnya. CHECK State/Defer di
+    // bawah menguji ctx yang masih hidup, bukan perilaku
+    // sesudah-release.
 
     // State
     o::alEnable(0x200);
@@ -360,6 +360,13 @@ int main() {
     o::ALuint t1 = o::timeGetTime();
     assert(t1 >= t0);
     o::Sleep(0);
+
+    // Release (teardown): sesudah ini ctx tidak dipakai lagi.
+    o::alGenAuxiliaryEffectSlots(1, slots);
+    assert(ctx->ActiveEffectSlotCount == 1);
+    o::ReleaseALAuxiliaryEffectSlots(ctx);
+    assert(ctx->EffectSlotMap.array[0].value == nullptr);
+    o::ResetUIntMap(&ctx->EffectSlotMap);
 
     std::printf("L35 OK decRef=%d\n", g_decRef);
     return 0;

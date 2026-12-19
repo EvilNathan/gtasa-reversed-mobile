@@ -254,8 +254,10 @@ int main() {
         CHECK(px[0] == 0xFF00FC00);
         CHECK(px[2] == 0xFF00A800);
         CHECK(px[3] == 0xFF005400);
-        // Pitch is honoured.
-        uint32 wide[8] = {};
+        // Pitch is honoured. The decoder always ORs a 4x4
+        // block at row*pitch+col, so pitch 2 spans indices
+        // 0..9; wide[8] overflowed (batch27 asan-rest.md §6).
+        uint32 wide[16] = {};
         uint8 solid[8] = {0x00, 0xF8, 0x00, 0xF8, 0, 0, 0, 0};
         DecodeDXTColorBlock(solid, wide, 2, false);
         CHECK(wide[0] == 0xF8 && wide[2] == 0xF8 &&

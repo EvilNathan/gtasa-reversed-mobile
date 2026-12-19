@@ -705,6 +705,11 @@ int main() {
         frame1[0] = 1; frame1[1] = 0; frame1[2] = 0;
         frame1[3] = 1; frame1[4] = 10; frame1[5] = 20;
         mat.ext.interp[0] = interp;
+        // Manual install must AddRef like RpMaterialSetUVAnim
+        // does, else the destructor drops refCount 1 -> 0 and
+        // frees the anim, and the Destroy below is a UAF
+        // (batch27 asan-rest.md §1).
+        RpUVAnimAddRef(anim);
         mat.ext.uv[0] = RwMatrixCreate();
         mat.ext.uv[0]->flags = 0x10;
         mat.ext.uv[0]->pos = {100, 100, 100};
@@ -785,6 +790,11 @@ int main() {
         RtAnimAnimation* anim = MakeAnim("written", 1, map0);
         mat.ext.interp[1] = MakeInterp(anim, 1);
         mat.ext.interp[4] = MakeInterp(anim, 1);
+        // Same manual-install accounting as ApplyUpdate above:
+        // one AddRef per interp, else the destructor frees the
+        // anim on the first interp and UAFs on the second.
+        RpUVAnimAddRef(anim);
+        RpUVAnimAddRef(anim);
         CHECK(g_sizeCB(&mat, 0, 0) == 0x10 + 0x40);
         RwStream out2;
         g_log.clear();

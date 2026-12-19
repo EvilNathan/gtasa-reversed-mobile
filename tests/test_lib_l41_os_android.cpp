@@ -69,11 +69,23 @@ int main() {
         return 0;
     };
     std::vector<std::vector<int>> libEv, appEv;
+    // Ukuran payload per tipe event (batch27): keyboard lib 1/2 =
+    // 2 int {kk,ch} (tidak ada int ketiga di asli), tombol gamepad
+    // lib 6/7 dan koneksi gamepad app 5 = 3 int, visibilitas
+    // keyboard app 10 = 1 int. Membaca v[2] untuk semua event
+    // over-read stack event keyboard/visibilitas. Elemen di luar
+    // payload diisi 0 (bukan dibaca dari event) agar indeks CHECK
+    // tetap sama.
+    auto record = [](std::vector<std::vector<int>>& out, int t, void* p,
+                     int n) {
+        int* v = (int*)p;
+        out.push_back({t, v[0], n > 1 ? v[1] : 0, n > 2 ? v[2] : 0});
+    };
     H.libInputEvent = [&](int t, void* p) {
-        int* v = (int*)p; libEv.push_back({t, v[0], v[1], v[2]});
+        record(libEv, t, p, (t == 6 || t == 7) ? 3 : (t == 1 || t == 2) ? 2 : 1);
     };
     H.osApplicationEvent = [&](int t, void* p) {
-        int* v = (int*)p; appEv.push_back({t, v[0], v[1], v[2]});
+        record(appEv, t, p, t == 5 ? 3 : 1);
     };
 
     // JNI init: kelas/metode/native persis string rodata.
