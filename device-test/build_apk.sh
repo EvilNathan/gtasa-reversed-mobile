@@ -110,6 +110,9 @@ for src in native/tests/*.cpp native/noop.cpp; do
        || [ native/time_rand.h -nt "$obj" ] \
        || [ native/gl_recorder.h -nt "$obj" ] \
        || [ native/gl_installer.h -nt "$obj" ] \
+       || [ native/fake_jnienv.h -nt "$obj" ] \
+       || [ native/fake_jni_adapter.h -nt "$obj" ] \
+       || [ native/fake_jnienv_static_fields.inc -nt "$obj" ] \
        || [ native/cases.inc -nt "$obj" ] \
        || [ native/ledger.inc -nt "$obj" ]; then
         echo "$src $obj"

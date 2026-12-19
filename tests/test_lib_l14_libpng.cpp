@@ -26,7 +26,9 @@ void Check(bool ok, const char* expr, int line) {
 // Stub state
 std::vector<uint8> g_input;
 std::size_t g_input_pos = 0;
-std::string g_last_error;
+struct PngError {
+    std::string message;
+};
 std::string g_last_benign;
 std::string g_last_warning;
 int g_set_ihdr_calls = 0;
@@ -66,9 +68,11 @@ uint32 Name(const char* n) {
 
 extern "C" {
 
-void png_error(L14PngStruct*, const char* m) { g_last_error = m ? m : ""; }
-void png_chunk_error(L14PngStruct*, const char* m) {
-    g_last_error = m ? m : "";
+[[noreturn]] void png_error(L14PngStruct*, const char* m) {
+    throw PngError{m ? m : ""};
+}
+[[noreturn]] void png_chunk_error(L14PngStruct*, const char* m) {
+    throw PngError{m ? m : ""};
 }
 void png_chunk_benign_error(L14PngStruct*, const char* m) {
     g_last_benign = m ? m : "";
@@ -211,22 +215,41 @@ int main() {
         const uint8 minv[4] = {0x80, 0, 0, 0};
         CHECK(png_get_int_32(minv) == 0); // quirk, not INT32_MIN
         Fixture f;
-        g_last_error.clear();
-        CHECK(png_get_uint_31(&f.png, minv) == 0x80000000u);
-        CHECK(g_last_error == "PNG unsigned integer out of range");
+        bool threw = false;
+        try {
+            png_get_uint_31(&f.png, minv);
+        } catch (const PngError& e) {
+            threw = true;
+            CHECK(e.message == "PNG unsigned integer out of range");
+        }
+        CHECK(threw);
     }
     // Chunk name / length checks.
     {
         Fixture f;
-        g_last_error.clear();
-        png_check_chunk_name(&f.png, Name("IHDR"));
-        CHECK(g_last_error.empty());
-        png_check_chunk_name(&f.png, Name("I1DR"));
-        CHECK(g_last_error == "invalid chunk type");
+        bool threw = false;
+        try {
+            png_check_chunk_name(&f.png, Name("IHDR"));
+        } catch (const PngError&) {
+            threw = true;
+        }
+        CHECK(!threw);
+        try {
+            png_check_chunk_name(&f.png, Name("I1DR"));
+        } catch (const PngError& e) {
+            threw = true;
+            CHECK(e.message == "invalid chunk type");
+        }
+        CHECK(threw);
         f.png.user_chunk_malloc_max = 10;
-        g_last_error.clear();
-        png_check_chunk_length(&f.png, 11);
-        CHECK(g_last_error == "chunk data is too large");
+        threw = false;
+        try {
+            png_check_chunk_length(&f.png, 11);
+        } catch (const PngError& e) {
+            threw = true;
+            CHECK(e.message == "chunk data is too large");
+        }
+        CHECK(threw);
     }
     // CRC error/finish with stub crc = rolling hash.
     {
@@ -253,9 +276,14 @@ int main() {
         Fixture g;
         g.png.sig_bytes = 0;
         Feed({1, 2, 3, 4, 5, 6, 7, 8});
-        g_last_error.clear();
-        png_read_sig(&g.png, &g.info);
-        CHECK(g_last_error == "Not a PNG file");
+        bool threw = false;
+        try {
+            png_read_sig(&g.png, &g.info);
+        } catch (const PngError& e) {
+            threw = true;
+            CHECK(e.message == "Not a PNG file");
+        }
+        CHECK(threw);
     }
     // IHDR handler.
     {
@@ -271,9 +299,14 @@ int main() {
         CHECK(f.png.channels == 3 && f.png.pixel_depth == 24);
         CHECK(f.png.rowbytes == 48);
         CHECK(g_set_ihdr_calls == 1);
-        g_last_error.clear();
-        png_handle_IHDR(&f.png, &f.info, 13);
-        CHECK(g_last_error == "out of place");
+        bool threw = false;
+        try {
+            png_handle_IHDR(&f.png, &f.info, 13);
+        } catch (const PngError& e) {
+            threw = true;
+            CHECK(e.message == "out of place");
+        }
+        CHECK(threw);
     }
     // gAMA.
     {

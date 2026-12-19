@@ -336,14 +336,16 @@ VALIDATE_OFFSET(L14PngInfo, row_pointers, 0x160);
 
 // ---------------------------------------------------------------------------
 // Externals (other libpng/zlib chunks). Signatures INFERENSI from call sites.
-// png_error/png_chunk_error are assumed noreturn (longjmp) in the original;
-// declarations here stay plain so host tests can stub them returning.
+// TERAMATI: png_error/png_chunk_error never return in the original
+// (definitions in L18PngRead.cpp: png_error 0x290434 ends in png_longjmp,
+// png_chunk_error 0x290e48 ends in png_error); callers here fall through
+// or `return` only as unreachable guard. Host tests stub them throwing.
 // ---------------------------------------------------------------------------
 
 extern "C" {
 
-void png_error(L14PngStruct* png_ptr, const char* message);
-void png_chunk_error(L14PngStruct* png_ptr, const char* message);
+[[noreturn]] void png_error(L14PngStruct* png_ptr, const char* message);
+[[noreturn]] void png_chunk_error(L14PngStruct* png_ptr, const char* message);
 void png_chunk_benign_error(L14PngStruct* png_ptr, const char* message);
 void png_chunk_warning(L14PngStruct* png_ptr, const char* message);
 void png_warning(L14PngStruct* png_ptr, const char* message);

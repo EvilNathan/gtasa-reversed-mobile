@@ -770,8 +770,11 @@ void CVehicleModelInfo::PreprocessHierarchy() {
             if (entry->flags & 0x8) {
                 CVector& pos =
                     m_pStructure->m_positions[entry->hierId];
-                pos = *reinterpret_cast<CVector*>(
-                    &frame->modelling.pos);
+                // RwV3d/CVector sama-sama 3x float (0xC);
+                // bit_cast menghindari type-punned read
+                // (std::bit_cast butuh C++20, proyek gnu++17).
+                pos = __builtin_bit_cast(CVector,
+                                         frame->modelling.pos);
                 for (RwFrame* parent = FrameParent(frame); parent;
                      parent = FrameParent(parent)) {
                     RwV3dTransformPoints(
@@ -783,8 +786,8 @@ void CVehicleModelInfo::PreprocessHierarchy() {
             } else if (entry->flags & 0x20000) {
                 UpgradePosnDesc& upgrade =
                     m_pStructure->m_upgrades[entry->hierId];
-                upgrade.posn = *reinterpret_cast<CVector*>(
-                    &frame->modelling.pos);
+                upgrade.posn = __builtin_bit_cast(
+                    CVector, frame->modelling.pos);
                 upgrade.quat.Set(frame->modelling);
                 upgrade.parentCompId = static_cast<int32>(
                     CVisibilityPlugins::GetFrameHierarchyId(

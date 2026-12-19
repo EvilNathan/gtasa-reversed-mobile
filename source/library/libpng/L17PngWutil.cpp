@@ -17,7 +17,8 @@ void png_reset_crc(png_struct* png_ptr);                 // 0x28B7EC
 void png_calculate_crc(png_struct* png_ptr,
                        const std::uint8_t* data,
                        std::size_t length);              // 0x28B81C
-void png_error(png_struct* png_ptr, const char* msg);    // 0x290434
+// TERAMATI: png_error never returns (longjmp; definition L18PngRead.cpp).
+[[noreturn]] void png_error(png_struct* png_ptr, const char* msg);  // 0x290434
 void png_warning(png_struct* png_ptr, const char* msg);  // 0x290610
 void png_app_warning(png_struct* png_ptr,
                      const char* msg);                   // 0x290E88

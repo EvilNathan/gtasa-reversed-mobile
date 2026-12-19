@@ -21,7 +21,9 @@ static int failures = 0;
     } while (0)
 
 static std::vector<std::uint8_t> g_out;
-static std::vector<std::string> g_errors;
+struct PngError {
+    std::string message;
+};
 static std::vector<std::string> g_warnings;
 static int g_flushes = 0;
 static int g_deflate_init_window = -999;
@@ -43,7 +45,9 @@ void png_calculate_crc(png_struct* p, const std::uint8_t* data,
     }
     p->crc = crc ^ 0xffffffffu;
 }
-void png_error(png_struct*, const char* msg) { g_errors.emplace_back(msg); }
+[[noreturn]] void png_error(png_struct*, const char* msg) {
+    throw PngError{msg ? msg : ""};
+}
 void png_warning(png_struct*, const char* msg) {
     g_warnings.emplace_back(msg);
 }
@@ -115,7 +119,6 @@ static png_struct* NewPng() {
 }
 static void Reset() {
     g_out.clear();
-    g_errors.clear();
     g_warnings.clear();
 }
 static bool OutContains(const char* s) {
@@ -158,13 +161,19 @@ int main() {
         png_struct* p = NewPng();
         Reset();
         png_write_IHDR(p, 4, 2, 8, 2, 0, 0, 0);
-        CHECK(g_errors.empty() && OutContains("IHDR"));
+        CHECK(OutContains("IHDR"));
         CHECK(p->channels == 3 && p->pixel_depth == 24 &&
               p->rowbytes == 12 && p->do_filter == 0xf8 && p->mode == 1);
         CHECK(OutU32(8) == 4 && OutU32(12) == 2 && g_out[16] == 8);
         Reset();
-        png_write_IHDR(p, 4, 2, 4, 2, 0, 0, 0);
-        CHECK(g_errors.size() == 1);
+        bool threw = false;
+        try {
+            png_write_IHDR(p, 4, 2, 4, 2, 0, 0, 0);
+        } catch (const PngError& e) {
+            threw = true;
+            CHECK(e.message == "Invalid bit depth for RGB image");
+        }
+        CHECK(threw);
         Reset();
         p->do_filter = 0;
         png_write_IHDR(p, 4, 2, 8, 3, 1, 5, 9);
@@ -182,8 +191,14 @@ int main() {
         CHECK(OutContains("PLTE") && p->num_palette == 2 &&
               (p->mode & 2u) != 0);
         Reset();
-        png_write_PLTE(p, pal, 300);
-        CHECK(g_errors.size() == 1);
+        bool threw = false;
+        try {
+            png_write_PLTE(p, pal, 300);
+        } catch (const PngError& e) {
+            threw = true;
+            CHECK(e.message == "Invalid number of colors in palette");
+        }
+        CHECK(threw);
         p->pixel_depth = 8;
         std::size_t expect = 0;
         const int xs[7] = {0, 4, 0, 2, 0, 1, 0};
@@ -264,8 +279,14 @@ int main() {
         png_write_iTXt(p, 2, "Title", nullptr, nullptr, "halo");
         CHECK(OutContains("iTXt"));
         Reset();
-        png_write_iTXt(p, 3, "Title", nullptr, nullptr, "halo");
-        CHECK(g_errors.size() == 1);
+        bool threw = false;
+        try {
+            png_write_iTXt(p, 3, "Title", nullptr, nullptr, "halo");
+        } catch (const PngError& e) {
+            threw = true;
+            CHECK(e.message == "iTXt: invalid compression");
+        }
+        CHECK(threw);
         png_sPLT_entry entries[1] = {{0x1234, 2, 3, 4, 5}};
         png_sPLT_t splt = {};
         splt.name = "pal";
@@ -297,10 +318,16 @@ int main() {
         profile[8] = 2;
         Reset();
         png_write_iCCP(p, "icc", profile.data(), 9999);
-        CHECK(OutContains("iCCP") && g_errors.empty());
+        CHECK(OutContains("iCCP"));
         Reset();
-        png_write_iCCP(p, "icc", nullptr, 0);
-        CHECK(g_errors.size() == 1);
+        bool threw = false;
+        try {
+            png_write_iCCP(p, "icc", nullptr, 0);
+        } catch (const PngError& e) {
+            threw = true;
+            CHECK(e.message == "No profile for iCCP chunk");
+        }
+        CHECK(threw);
         // Klaim saat IDAT pemilik: -2 + pesan.
         p->zowner = 0x49444154u;
         Reset();
