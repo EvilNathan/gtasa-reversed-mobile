@@ -486,8 +486,9 @@ int main() {
           uploads[0].c == 4 && uploads[0].d == 2);
     CHECK(uploads[1].b == 1 && uploads[1].c == 3 && uploads[1].d == 2);
     CHECK(params.size() == 4);
-    // TERAMATI quirk: params go to GL_TEXTURE_CUBE_MAP for 2D
-    CHECK(params[0].a == 0x8513 && params[0].b == 0x2801 &&
+    // TERAMATI disasm orig 0x32BD94: paramTarget 2D stays 2D,
+    // non-2D becomes GL_TEXTURE_CUBE_MAP (batch37 correction)
+    CHECK(params[0].a == 0x0DE1 && params[0].b == 0x2801 &&
           params[0].f == 9985.0f);
     CHECK(params[1].f == 9729.0f && params[2].f == 33071.0f);
     // non-pow2: single level, linear filter

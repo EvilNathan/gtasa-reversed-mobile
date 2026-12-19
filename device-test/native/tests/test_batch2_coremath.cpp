@@ -3111,7 +3111,7 @@ DT_TEST(batch2_coremath, batch2_coremath_fallen,
 // Lulus = crash lama di script; crash = setup/teardown.
 DT_TEST(batch2_coremath, batch2_coremath_diag_setup) {
     static Claim claims[] = {
-        {"_ZN6CRope6RenderEv", 0x4F93B8},
+        {"_ZN5CRope6RenderEv", 0x4F93B8}, // batch37: 6CRope typo batch36, simbol asli 5CRope
         {"_ZN6CRopes6RenderEv", 0x4F92F0},
         {"_Z22CreateCarColourTexturehhh", 0x5585FC},
         {"_Z6DoFadev", 0x4D7E98},

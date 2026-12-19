@@ -100,7 +100,7 @@ int main() {
     // dxtSwizzler_GetNativeFormat truth table.
     std::memset(RQCaps, 0, sizeof(RQCaps));
     dxtSwizzler_GetNativeFormat();
-    CHECK(NativeFormat == 4);
+    CHECK(NativeFormat == 3); // STF_UNC, orig 0x243B10
     RQCaps[4] = true;
     dxtSwizzler_GetNativeFormat();
     CHECK(NativeFormat == 1);

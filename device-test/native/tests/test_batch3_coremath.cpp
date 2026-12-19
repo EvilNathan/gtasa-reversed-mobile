@@ -2416,6 +2416,27 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
         for (const char* e : exclude)
             if (std::strcmp(g_sinks[s].mangled, e) == 0)
                 excluded = true;
+        // batch37: 6 sink ini tidak punya slot GOT rev
+        // (direct/inline di libdtrev; TERAMATI reloc audit
+        // orig JUMP_SLOT 1 / rev 0), hanya case loaders
+        // yang meng-exclude-nya sehingga 6 case lain pasti
+        // fail setup "slot sink ... rev=0" sesudah fix
+        // RO/filter batch35. Exclude simetris pola batch36
+        // batch2: kedua sisi badan asli, bukan perekam
+        // satu sisi. Header file sudah menyatakan callee
+        // ini tidak dipatch; tidak ada want untuknya.
+        static const char* const kNoRevSlot[] = {
+            "_ZN14CStreamingInfo16GetCdPosnAndSizeERjS0_",
+            "_ZN14CStreamingInfo16SetCdPosnAndSizeEjj",
+            "_ZN17CVehicleModelInfo15AddWheelUpgradeEii",
+            "_ZN17CVehicleModelInfo18CLinkedUpgradeList"
+            "14AddUpgradeLinkEss",
+            "_ZN17CVehicleModelInfo19LoadEnvironmentMapsEv",
+            "_ZN17CVehicleModelInfo8AddRemapEPKc",
+        };
+        for (const char* e : kNoRevSlot)
+            if (std::strcmp(g_sinks[s].mangled, e) == 0)
+                excluded = true;
         if (excluded) continue;
         int found[2] = {0, 0};
         for (int side = 0; side < 2; ++side) {
@@ -3427,4 +3448,23 @@ DT_TEST(batch3_coremath, batch3_coremath_playercam,
           "CALL CCamera::CalculateGroundHeight"}, {}},
     };
     runScripts(c, claims, 5, scripts, "playercam");
+}
+
+// Diag batch37 (0 klaim): setupCase penuh (semua sink,
+// exclude simetris 6 sink tanpa slot rev) + resetScript +
+// destruktor GlobalRestore/PatchSet, tanpa script klaim.
+// Lulus = crash lama di script; crash/fail = setup/teardown.
+DT_TEST(batch3_coremath, batch3_coremath_diag_setup) {
+    static Claim claims[] = {
+        {"_ZN9CRenderer9ScanWorldEv", 0x4F43BC},
+    };
+    PatchSet patches;
+    GlobalRestore grestore;
+    c.check(true, "b3cm diag checkpoint sebelum setupCase");
+    if (!setupCase(c, claims, 1, patches, grestore, {},
+                   "diag"))
+        return;
+    c.check(true, "b3cm diag checkpoint sesudah setupCase");
+    resetScript();
+    c.check(true, "b3cm diag checkpoint sesudah resetScript");
 }

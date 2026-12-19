@@ -1513,6 +1513,15 @@ bool setupCase(Case& c, const char* mangled, u32 origAddr,
         auto slots1r = findGotSlots(c.base[1], revName.c_str());
         slots1.insert(slots1.end(), slots1r.begin(),
                       slots1r.end());
+        // batch37: sink tanpa slot GOT rev (direct/inline
+        // di libdtrev; TERAMATI reloc audit orig 1 / rev 0:
+        // 7 sink: StopPlaybackWithIndex, WeaveForObject, FindX/YCoorsForRegion, FindLinkBetweenNodes, ThisNodeWillLeadIntoADeadEnd, isprint) sebelumnya hanya orig yang direkam
+        // sedangkan rev menjalankan badan asli = asimetri
+        // log/preset (preset FindX/Y/Link dkk hanya
+        // berlaku orig). Skip patch kedua sisi: badan
+        // asli simetris, sink seberangnya tetap direkam.
+        // Tidak ada want untuk label sink ini.
+        if (slots1.empty() && !slots0.empty()) continue;
         if (def.origAddr && slots0.empty()) {
             // Sink mungkin tidak dirujuk orig claim ini; hanya
             // gagal bila dirujuk rev tapi tidak orig? Tetap

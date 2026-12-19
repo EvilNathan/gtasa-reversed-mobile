@@ -1967,6 +1967,38 @@ void expectDevList(dt::Ctx& c, const char* o, const char* r, const char* what) {
 unsigned char* fakeDevice() {
     return static_cast<unsigned char*>(std::calloc(1, kDevSize));
 }
+// Batch37: device yang akan di-DecRef sampai 0 harus dialokasi
+// pola al_calloc (penanda 0 + padding 0x55): ekor
+// ALCdevice_DecRef orig 0x2fa2a8 mundur melewati 0x55 lalu
+// free basisnya; calloc polos di-free dari alamat salah.
+// Funcs juga wajib ada: DecRef orig 0x2f9f18 memanggil
+// Funcs[1] ClosePlayback / Funcs[6] CloseCapture (Type==1)
+// tanpa cek null — fixture lama Funcs null = crash signal 11
+// alc1_refcount_lock. Close pencatat per sisi membuktikan
+// panggilan itu terjadi sama di kedua sisi.
+unsigned char* fakeDevicePoison() {
+    unsigned char* raw =
+        static_cast<unsigned char*>(std::malloc(kDevSize + 16));
+    if (!raw) return nullptr;
+    *raw++ = 0;
+    while (reinterpret_cast<uintptr_t>(raw) & 0xf) *raw++ = 0x55;
+    std::memset(raw, 0, kDevSize);
+    return raw;
+}
+int g_closePlay[2] = {0, 0};
+int g_closeCap[2] = {0, 0};
+void closePlay0(void*) { ++g_closePlay[0]; }
+void closePlay1(void*) { ++g_closePlay[1]; }
+void closeCap0(void*) { ++g_closeCap[0]; }
+void closeCap1(void*) { ++g_closeCap[1]; }
+void* g_closeFuncs[2][14] = {};
+void seedCloseFuncs(unsigned char* d, int side) {
+    g_closeFuncs[side][1] =
+        reinterpret_cast<void*>(side ? &closePlay1 : &closePlay0);
+    g_closeFuncs[side][6] =
+        reinterpret_cast<void*>(side ? &closeCap1 : &closeCap0);
+    at<void*>(d, 0x161f8) = g_closeFuncs[side]; // Funcs
+}
 void initDevMutex(void* dev) {
     pthread_mutex_init(reinterpret_cast<pthread_mutex_t*>(
                            static_cast<unsigned char*>(dev) + 0x0c),
@@ -2028,6 +2060,15 @@ DT_TEST(libalc, alc1_config_parse,
     // beda antar sisi: kedua sisi membaca path yang sama persis,
     // jadi sebenarnya aman, tapi kosongkan agar deterministik.
     unsetenv("ALSOFT_CONF");
+    // Batch37: LogLevel asal 1 (orig .data) membuat baris
+    // malformed memanggil al_print; LogFile orig masih null
+    // (alc_init belum jalan di parent) -> fputs(buf, NULL)
+    // abort signal 6, akar crash alc1_config_parse. Log bukan
+    // yang dibandingkan case ini; matikan selama case, pulihkan
+    // sesudah. LogLevel plain mengikat orig dan dibaca kedua
+    // sisi (rev L36/L32 extern plain).
+    const int savedLogLevel = LogLevel;
+    LogLevel = 0;
     oRead();
     rRead();
 
@@ -2132,6 +2173,7 @@ DT_TEST(libalc, alc1_config_parse,
               rGet(nullptr, "frequency", "DEF"), "GetConfigValue after free");
     c.expectEq(oExists(nullptr, "frequency"), rExists(nullptr, "frequency"),
                "ConfigValueExists after free");
+    LogLevel = savedLogLevel;
 }
 
 // =====================================================================
@@ -2213,7 +2255,14 @@ DT_TEST(libalc, alc1_mob_config,
             c.expectEq(oFind(key, &po), rFind(key, &pr), what);
             c.check(po == pr, "MOB_Local_FindConfigValue ptr");
             c.expectEq(oExists(key), rExists(key), what);
-            expectStr(c, oGet(key, "DEF"), rGet(key, "DEF"), what);
+            // Batch37: GetConfigValue mengembalikan union value
+            // apa adanya; untuk key bernilai int (2=-42 dst)
+            // itu bukan pointer string. expectStr lama strcmp
+            // pointer sampah -> crash signal 11 alc1_mob_config.
+            // Tabel sama dua sisi, jadi kesamaan pointer persis
+            // adalah oracle yang sah dan lebih kuat.
+            c.check(oGet(key, "DEF") == rGet(key, "DEF"),
+                    "MOB_Local_GetConfigValue ptr");
             for (i32 def : {0, 1, -1})
                 c.expectEq(oBool(key, def), rBool(key, def), what);
         }
@@ -2310,18 +2359,23 @@ DT_TEST(libalc, alc1_refcount_lock,
     if (!c.pair("alcSuspendContext", oSusp, rSusp)) return;
     if (!c.pair("alcProcessContext", oProc, rProc)) return;
 
-    // Device: ref di +0x00, mutex +0x0c, DeviceName +0x48, Bs2b +0xe8.
-    auto mkDev = [&](u32 ref) {
-        unsigned char* d = fakeDevice();
+    // Device: ref di +0x00, Type +0x08, mutex +0x0c,
+    // DeviceName +0x48, Bs2b +0xe8, Funcs +0x161f8 (batch37:
+    // poison alloc + Funcs pencatat, lihat fakeDevicePoison).
+    g_closePlay[0] = g_closePlay[1] = g_closeCap[0] = g_closeCap[1] = 0;
+    auto mkDev = [&](u32 ref, int side, i32 type = 0) {
+        unsigned char* d = fakeDevicePoison();
         at<u32>(d, 0x00) = ref;
+        at<i32>(d, 0x08) = type;
         initDevMutex(d);
         at<char*>(d, 0x48) = strdup("DtDevice");
         at<void*>(d, 0xe8) = std::calloc(1, 0x68);
+        seedCloseFuncs(d, side);
         return d;
     };
     for (u32 start : {1u, 2u, 100u}) {
-        unsigned char* dO = mkDev(start);
-        unsigned char* dR = mkDev(start);
+        unsigned char* dO = mkDev(start, 0);
+        unsigned char* dR = mkDev(start, 1);
         oDevInc(dO); rDevInc(dR);
         c.expectEq(atc<u32>(dO, 0), atc<u32>(dR, 0), "ALCdevice_IncRef");
         oDevDec(dO); rDevDec(dR); // kembali ke start, belum free
@@ -2339,9 +2393,21 @@ DT_TEST(libalc, alc1_refcount_lock,
         lockCase(dO, oLock, oUnlock, "ALCdevice_LockDefault orig");
         lockCase(dR, rLock, rUnlock, "ALCdevice_LockDefault rev");
         c.expectEq(oLat(dO), rLat(dR), "ALCdevice_GetLatencyDefault");
-        // Turunkan ke 0: device+name+bs2b di-free fungsi.
+        // Turunkan ke 0: ClosePlayback + device+name+bs2b di-free.
         at<u32>(dO, 0) = 1; at<u32>(dR, 0) = 1;
         oDevDec(dO); rDevDec(dR);
+        c.expectEq(g_closePlay[0], g_closePlay[1],
+                   "ALCdevice_DecRef ClosePlayback calls");
+        c.expectEq(g_closeCap[0], g_closeCap[1],
+                   "ALCdevice_DecRef CloseCapture calls (playback)");
+    }
+    // Type==Capture(1): DecRef ke 0 memanggil CloseCapture.
+    {
+        unsigned char* dO = mkDev(1, 0, 1);
+        unsigned char* dR = mkDev(1, 1, 1);
+        oDevDec(dO); rDevDec(dR);
+        c.expectEq(g_closeCap[0], 1, "DecRef capture CloseCapture orig");
+        c.expectEq(g_closeCap[1], 1, "DecRef capture CloseCapture rev");
     }
 
     // Context: ref +0x00, Listener +0x08, Device +0xa0.
@@ -2358,8 +2424,8 @@ DT_TEST(libalc, alc1_refcount_lock,
         return x;
     };
     {
-        unsigned char* dO = mkDev(10);
-        unsigned char* dR = mkDev(10);
+        unsigned char* dO = mkDev(10, 0);
+        unsigned char* dR = mkDev(10, 1);
         void *lisO, *lisR;
         unsigned char* xO = mkCtx(2, dO, &lisO);
         unsigned char* xR = mkCtx(2, dR, &lisR);

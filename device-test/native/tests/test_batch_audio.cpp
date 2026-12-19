@@ -682,23 +682,28 @@ uint64_t hashRegion(const unsigned char* p, size_t n, uint64_t h) {
 size_t g_thisHashSize = 0x400;
 bool g_thisHashTail = false;
 std::string snap() {
-    uint64_t h = 1469598103934665603ull;
+    // batch37: hash per region (this/obj/glob/alloc) agar
+    // diff state terlokalisasi dari firstFail, bukan satu
+    // hash gabungan (oal_buffer ctor/dtor @0).
+    const uint64_t seed = 1469598103934665603ull;
+    uint64_t ht = seed, ho = seed, hg = seed, ha = seed;
     if (g_thisHashTail) {
-        h = hashRegion(g_this[g_side], 0x100, h);
-        h = hashRegion(g_this[g_side] + 0x24000, 0x90, h);
+        ht = hashRegion(g_this[g_side], 0x100, ht);
+        ht = hashRegion(g_this[g_side] + 0x24000, 0x90, ht);
     } else {
-        h = hashRegion(g_this[g_side], g_thisHashSize, h);
+        ht = hashRegion(g_this[g_side], g_thisHashSize, ht);
     }
     for (int i = 0; i < kNumObj; ++i)
-        h = hashRegion(g_obj[g_side][i], kObjSize, h);
+        ho = hashRegion(g_obj[g_side][i], kObjSize, ho);
     for (int i = 0; i < kNumGlobals; ++i) {
         if (!g_globals[i].active) continue;
-        h = hashRegion((const unsigned char*)g_globals[i].storage[g_side],
-                       kGlobals[i].size, h);
+        hg = hashRegion((const unsigned char*)g_globals[i].storage[g_side],
+                        kGlobals[i].size, hg);
     }
     for (auto& a : g_allocs)
-        h = hashRegion(g_arena[g_side] + a.off, a.size, h);
-    return hex64(h);
+        ha = hashRegion(g_arena[g_side] + a.off, a.size, ha);
+    return hex64(ht) + "/" + hex64(ho) + "/" + hex64(hg) +
+           "/" + hex64(ha);
 }
 std::string strTag(const char* s) {
     if (!s) return "NULL";
@@ -783,7 +788,14 @@ std::string logArgs(const SinkDef& sd, const Args& a) {
         void* v = a.x[xi];
         long long iv = (long long)(intptr_t)v;
         switch (*c) {
-        case 'p': s += ptrTag(v); break;
+        case 'p':
+            // batch37: alListenerfv vec ptr -- orig salinan
+            // stack (disasm 0x46CA74 x1=sp), rev static;
+            // isi vec ter-log terpisah (vec=...).
+            s += sd.action == A_LISTENERFV && xi == 1
+                     ? std::string("VEC")
+                     : ptrTag(v);
+            break;
         case 's': s += strTag((const char*)v); break;
         case 'u': s += num((long long)(uint32_t)iv); break;
         case 'l': s += num(iv); break;
@@ -1465,28 +1477,46 @@ bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
                  claim.mangled).c_str());
     if (!ok) return false;
     for (int i = 0; i < kNumGlobals; ++i) g_globals[i].active = false;
+    std::string setupDetail; // batch37: lokalisasi gerbang setup
     for (const std::string& key : splitWords(claim.globals)) {
         int gi = globalIndex(key.c_str());
-        if (gi < 0) { ok = false; continue; }
+        if (gi < 0) {
+            ok = false;
+            setupDetail += " key?:" + key;
+            continue;
+        }
         GlobalState& g = g_globals[gi];
         g.active = true;
         g.storage[0] = reinterpret_cast<void*>(g_base[0] + kGlobals[gi].addr);
         std::string revName = std::string("rev_") + kGlobals[gi].name;
         g.storage[1] = c.revNamedFn(revName.c_str());
-        if (!g.storage[1]) ok = false;
+        if (!g.storage[1]) {
+            ok = false;
+            setupDetail += " revStorage?:" + key;
+        }
         int foundOrig = 0, foundRev = 0;
         for (void** slot : findGotSlots(g_claimFn[0], kGlobals[gi].name)) {
             ++foundOrig;
-            if (*slot != g.storage[0]) ok = false;
+            if (*slot != g.storage[0]) {
+                ok = false;
+                setupDetail += " slotOrigBeda:" + key;
+            }
         }
         for (const std::string& n :
              {revName, std::string(kGlobals[gi].name)}) {
             for (void** slot : findGotSlots(g_claimFn[1], n.c_str())) {
                 ++foundRev;
-                if (*slot != g.storage[1]) ok = false;
+                if (*slot != g.storage[1]) {
+                    ok = false;
+                    setupDetail += " slotRevBeda:" + key;
+                }
             }
         }
-        if (foundOrig < 1 || foundRev < 1) ok = false;
+        if (foundOrig < 1 || foundRev < 1) {
+            ok = false;
+            setupDetail += " got:" + key + "=" +
+                           num(foundOrig) + "/" + num(foundRev);
+        }
         for (int side = 0; side < 2; ++side) {
             if (!g.storage[side]) continue;
             g.saved[side].assign(
@@ -1552,7 +1582,10 @@ bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
                     : sd.require == 2 ? found[1] >= 1
                                       : (found[0] + found[1] >= 1);
         c.check(good, (std::string("batch_audio slot GOT sink ") +
-                       sd.name).c_str());
+                       sd.name + " found=" + num(found[0]) + "/" +
+                       num(found[1]) + " require=" +
+                       num(sd.require))
+                          .c_str());
         if (!good) ok = false;
     }
     c.check(ok, (std::string("batch_audio GOT patch ") +
@@ -1742,9 +1775,19 @@ void runClaim(dt::Ctx& c, int claimId) {
             while (i < logs[0].size() && i < logs[1].size() &&
                    logs[0][i] == logs[1][i])
                 ++i;
+            std::string lo = i < logs[0].size() ? logs[0][i] : "<habis>";
+            std::string lr = i < logs[1].size() ? logs[1][i] : "<habis>";
+            size_t j = 0;
+            while (j < lo.size() && j < lr.size() && lo[j] == lr[j])
+                ++j;
+            auto ctx = [](const std::string& t, size_t at) {
+                size_t b = at > 24 ? at - 24 : 0;
+                return t.substr(b, 72);
+            };
             std::string msg = what + " log beda @" + num((long long)i) +
-                " orig=" + (i < logs[0].size() ? logs[0][i] : "<habis>") +
-                " rev=" + (i < logs[1].size() ? logs[1][i] : "<habis>");
+                " char" + num((long long)j) +
+                " orig~" + ctx(lo, j) + " rev~" + ctx(lr, j) +
+                " | orig=" + lo + " rev=" + lr;
             c.check(false, msg.c_str());
             continue;
         }
@@ -1753,12 +1796,18 @@ void runClaim(dt::Ctx& c, int claimId) {
         bool modelOk = true;
         for (auto& w : g_want)
             if (joined.find(w) == std::string::npos) {
-                c.check(false, (what + " model hilang: " + w).c_str());
+                c.check(false, (what + " model hilang: " + w +
+                                " | log~" + joined.substr(0, 220))
+                                   .c_str());
                 modelOk = false;
             }
         for (auto& w : g_absent)
             if (joined.find(w) != std::string::npos) {
-                c.check(false, (what + " model absen dilanggar: " + w).c_str());
+                size_t at = joined.find(w);
+                size_t b = at > 40 ? at - 40 : 0;
+                c.check(false, (what + " model absen dilanggar: " + w +
+                                " | log~" + joined.substr(b, 160))
+                                   .c_str());
                 modelOk = false;
             }
         if (modelOk) c.check(true, what.c_str());
@@ -2800,8 +2849,10 @@ bool seedClaim(int claimId, int script) {
             setV(T, 0x24058, 3, -7);
             mutateAt("_ZN15CAEAudioChannel20SetOriginalFrequencyEj",
                      {MP(T, 0x24058, 3, -5)});
-            g_want = {"mutasi", "OALSource4Play"};
-            g_absent = {"CancelFade"};
+            // batch37: status dibaca sesudah
+            // SetOriginalFrequency (disasm 0x486158),
+            // mutasi -7->-5 memicu CancelFade dua sisi.
+            g_want = {"mutasi", "CancelFade", "OALSource4Play"};
         } else if (script == 5) {
             reenterAt("_ZN9OALSource9SetVolumeEf");
             g_want = {"reentransi", "OALSource4Play"};

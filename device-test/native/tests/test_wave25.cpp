@@ -375,11 +375,19 @@ DT_TEST(lib2os, oswrapper_file_tmpfile,
         oSub(a.b, 4, 8);
         rSub(b.b, 4, 8);
         c.expectMem(a.b + 0x30, b.b + 0x30, 8, "subSize/subOffset");
-        std::memset(bufA, 0, sizeof bufA);
-        std::memset(bufB, 0, sizeof bufB);
-        c.expectEq<i32>(oRead(a.b, bufA, 100), rRead(b.b, bufB, 100),
-                        "OS_FileRead sub EOF");
-        c.expectMem(bufA, bufB, sizeof bufA, "sub isi");
+        // batch37: Read jalur subSize>=0 deref nv tanpa cek
+        // null di KEDUA sisi (orig 0x31C1E8 ldr x8,[x19];
+        // ldr w9,[x8]) -- sub-handle hanya sah untuk handle
+        // nv (apk), fp-langsung crash orig juga. Baca sub
+        // hanya useNv; field sub tetap dibandingkan dua-dua.
+        if (useNv) {
+            std::memset(bufA, 0, sizeof bufA);
+            std::memset(bufB, 0, sizeof bufB);
+            c.expectEq<i32>(oRead(a.b, bufA, 100),
+                            rRead(b.b, bufB, 100),
+                            "OS_FileRead sub EOF");
+            c.expectMem(bufA, bufB, sizeof bufA, "sub isi");
+        }
         // FileClose men-delete handle + free nv + fclose: sesudah
         // ini a.b/b.b/a.nv/b.nv tidak boleh disentuh lagi.
         c.expectEq<i32>(oClose(a.b), rClose(b.b), "OS_FileClose");
@@ -403,6 +411,63 @@ DT_TEST(lib2os, oswrapper_file_tmpfile,
         std::free(a.b); std::free(b.b);
         std::free(a.nv); std::free(b.nv);
     }
+}
+
+// Diag batch37 (0 klaim): belah oswrapper_file_tmpfile per
+// tahap. CreateDirectory (8 B tail ret 0) + SetNoBackup
+// (4 B ret) tidak menyentuh BasePath/StorageRootBuffer/JNI
+// (TERAMATI ukuran+disasm), jadi seed storage root tidak
+// diperlukan untuk 12 simbol case ini.
+DT_TEST(lib2os, oswrapper_diag_dir_nobackup) {
+    using CreateDirFn = i32 (*)(i32, const char*);
+    using NoBackupFn = void (*)(const char*);
+    using IntFn = i32 (*)(void*);
+    CreateDirFn oCreateDir, rCreateDir;
+    NoBackupFn oNoBackup, rNoBackup;
+    IntFn oClose, rClose;
+    PAIR("_Z22OS_FileCreateDirectory14OSFileDataAreaPKc",
+         oCreateDir, rCreateDir);
+    PAIR("_Z18OS_FileSetNoBackupPKc", oNoBackup, rNoBackup);
+    PAIR("_Z12OS_FileClosePv", oClose, rClose);
+    c.check(true, "w25 diag checkpoint sebelum CreateDir");
+    for (i32 area : {0, 1, 2, 99})
+        c.expectEq<i32>(oCreateDir(area, "x"),
+                        rCreateDir(area, "x"),
+                        "diag CreateDirectory");
+    c.check(true, "w25 diag checkpoint sesudah CreateDir");
+    oNoBackup("x");
+    rNoBackup("x");
+    c.expectEq<i32>(oClose(nullptr), rClose(nullptr),
+                    "diag FileClose null");
+    c.check(true, "w25 diag checkpoint sesudah NoBackup");
+}
+DT_TEST(lib2os, oswrapper_diag_tmpfile_fp) {
+    using FromApkFn = bool (*)(void**);
+    using IntFn = i32 (*)(void*);
+    FromApkFn oFromApk, rFromApk;
+    IntFn oState, rState, oSize, rSize, oClose, rClose;
+    PAIR("_Z14OS_FileFromApkPPv", oFromApk, rFromApk);
+    PAIR("_Z15OS_FileGetStatePv", oState, rState);
+    PAIR("_Z11OS_FileSizePv", oSize, rSize);
+    PAIR("_Z12OS_FileClosePv", oClose, rClose);
+    const char kData[] = "0123456789ABCDEFGHIJ";
+    AndroidFileBuf a, b;
+    FILE* fpA = makeTmp(kData, sizeof kData - 1);
+    FILE* fpB = makeTmp(kData, sizeof kData - 1);
+    if (!fpA || !fpB) { c.check(false, "diag tmpfile"); return; }
+    a.init(fpA, false); // fp langsung, nv=nullptr
+    b.init(fpB, false);
+    void* ha = a.b;
+    void* hb = b.b;
+    c.check(true, "w25 diag checkpoint sebelum FromApk fp");
+    c.check(oFromApk(&ha) == rFromApk(&hb), "diag FromApk fp");
+    c.check(true, "w25 diag checkpoint sesudah FromApk fp");
+    c.expectEq<i32>(oState(a.b), rState(b.b), "diag GetState");
+    c.expectEq<i32>(oSize(a.b), rSize(b.b), "diag FileSize");
+    c.expectEq<i32>(oClose(a.b), rClose(b.b), "diag FileClose");
+    std::free(a.nv);
+    std::free(b.nv);
+    c.check(true, "w25 diag checkpoint sesudah Close fp");
 }
 
 // OSArray dtor x4 + ZIPFile dtor: array {numAlloced,numEntries,

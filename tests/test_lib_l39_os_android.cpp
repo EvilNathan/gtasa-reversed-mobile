@@ -318,7 +318,9 @@ int main() {
     g_nvMode = NV_FILE;
     g_nvFilePath = bigPath;
     CHECK(OS_FileOpen(OSFDA_Game, &handle, "big.bin", OSFAT_Read) == 0);
-    CHECK(!OS_FileFromApk(&handle));
+    // QUIRK orig 0x31B7A8: low32 pointer nv != 1, bukan
+    // nv->type -- nv type=1 pun true (batch37).
+    CHECK(OS_FileFromApk(&handle));
     OS_FileSubHandle(handle, 10, 5);
     auto* sub = static_cast<AndroidFile*>(handle);
     CHECK(sub->subSize == 5);

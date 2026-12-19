@@ -188,7 +188,7 @@ int main() {
         CHECK(!std::strcmp(wheel.name, "wheel"));
         CHECK(wheel.nameHash == ExpectedHash("wheel"));
         CHECK(wheel.format == 6);     // category default
-        CHECK(wheel.streamMode == 1); // forced, non-detail
+        CHECK(wheel.streamMode == 2); // category default, not forced
         CHECK(wheel.flags == 1);      // mipmode default on
         CHECK(wheel.width == 64 && wheel.height == 32);
         CHECK(wheel.detailTiling == 80);
@@ -200,7 +200,7 @@ int main() {
                      "noalphatest=1 detailtile=7");
         const TextureDatabaseEntry& detail = db->entries[1];
         CHECK(detail.format == 7 && detail.alphaFormat == 5);
-        CHECK(detail.streamMode == 2); // detail: not forced
+        CHECK(detail.streamMode == 1); // detail: forced (0x284124)
         CHECK(detail.flags ==
               (2 | 8 | 0x10 | 0x40 | 0x80 | 0x100 | 0x200));
         CHECK(detail.detailTexture == 3);

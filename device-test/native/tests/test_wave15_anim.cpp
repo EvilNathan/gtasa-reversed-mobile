@@ -1088,7 +1088,23 @@ std::vector<uint8_t> normBytes(const std::vector<BufRef>& bufs,
     for (size_t off = 0; off + 8 <= n; off += 8) {
         uint64_t x;
         std::memcpy(&x, out.data() + off, 8);
-        if (ptrLike(x)) {
+        // batch37: a lane pointing into a known buffer is a
+        // pointer even when the target is not 8-aligned
+        // (rev g_ikChainMan sits at +4 mod 8, so its pool
+        // next-pointer failed ptrLike and compared raw
+        // against the orig normalised tag: _v diff @140
+        // orig=f0 rev=b4 in 273 cases).
+        bool known = false;
+        uintptr_t v = untag((uintptr_t)x);
+        for (const auto& bf : bufs) {
+            if (!bf.base) continue;
+            uintptr_t base = untag((uintptr_t)bf.base);
+            if (v >= base && v < base + bf.size) {
+                known = true;
+                break;
+            }
+        }
+        if (known || ptrLike(x)) {
             uint64_t cls = (uint64_t)ptrClass(
                 bufs, reinterpret_cast<const void*>(untag(x)));
             std::memcpy(out.data() + off, &cls, 8);

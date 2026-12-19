@@ -86,7 +86,8 @@ static ALCenum fakeOpen(ALCdevice *dev, const ALCchar *) {
     dev->DeviceName = strdup("Fake Device");
     return ALC_NO_ERROR;
 }
-static void fakeClose(ALCdevice *) {}
+static int closeCalls = 0;
+static void fakeClose(ALCdevice *) { closeCalls++; }
 static ALCboolean fakeReset(ALCdevice *dev) { resetCalls++; return null_reset_playback(dev); }
 static void fakeStart(ALCdevice *) { startPlaybackCalls++; }
 static void fakeStartCapture(ALCdevice *) {}
@@ -140,6 +141,9 @@ int main() {
            (ALeffectslot *)((char *)dev2 + sizeof(ALCdevice)));
     assert(initSlotCalls == 1 && initializeCalls == 1);
     assert(alcCloseDevice(dev2) == ALC_TRUE); // DecRef: Destroy state
+    // Batch37: DecRef ref->0 memanggil ClosePlayback backend
+    // (orig 0x2f9f18); rev lama melewatkannya.
+    assert(closeCalls == 1);
     initializeRet = 0xa005;
     ALCdevice *dev3 = alcOpenDevice(nullptr);
     assert(dev3 && dev3->DefaultSlot == nullptr); // gagal effect: device tetap buka
@@ -158,6 +162,21 @@ int main() {
     for (int i = 0; i < 9; i++) dev->ChannelOffsets[i] = (ALuint)-1;
     SetDefaultWFXChannelOrder(dev);
     assert(dev->ChannelOffsets[FrontCenter] == 2 && dev->ChannelOffsets[BackLeft] == 4);
+    dev->FmtChans = DevFmtStereo;
+    // Batch37: kedua SetDefault*ChannelOrder preset SEMUA 9
+    // offset ke -1 dulu (orig 0x2f9bf0/0x2f9cf0), bukan hanya
+    // slot yang diisi formatnya.
+    for (int i = 0; i < 9; i++) dev->ChannelOffsets[i] = 0xDEAD0000u + i;
+    SetDefaultWFXChannelOrder(dev);
+    assert(dev->ChannelOffsets[FrontLeft] == 0 &&
+           dev->ChannelOffsets[FrontRight] == 1);
+    for (int i = 2; i < 9; i++)
+        assert(dev->ChannelOffsets[i] == (ALuint)-1);
+    dev->FmtChans = (DevFmtChannels)0x9999;
+    for (int i = 0; i < 9; i++) dev->ChannelOffsets[i] = 0xDEAD0000u + i;
+    SetDefaultChannelOrder(dev);
+    for (int i = 0; i < 9; i++)
+        assert(dev->ChannelOffsets[i] == (ALuint)-1);
     dev->FmtChans = DevFmtStereo;
 
     // HRTF MOB

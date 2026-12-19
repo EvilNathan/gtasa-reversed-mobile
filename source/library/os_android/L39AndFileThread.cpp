@@ -170,7 +170,15 @@ const char* OS_FileGetArchiveName(OSFileArchive archive) {
 
 bool OS_FileFromApk(void** handle) {
     auto* file = static_cast<AndroidFile*>(*handle);
-    return file->nv->type != 1;
+    // QUIRK TERAMATI disasm orig 0x31B7A8 (20 B): ldr x8,[x0];
+    // ldr w8,[x8]; cmp w8,#1 -- yang dibandingkan low32
+    // pointer nv di AndroidFile+0, BUKAN nv->type (satu deref
+    // lebih sedikit dari NvFIsApkFile 0x31B7BC). nv=nullptr
+    // (fp langsung) -> true, nv!=nullptr -> hampir selalu
+    // true. Rev lama file->nv->type crash signal 11 pada
+    // handle fp-langsung (oswrapper_file_tmpfile batch37).
+    return static_cast<uint32_t>(
+               reinterpret_cast<uintptr_t>(file->nv)) != 1;
 }
 
 int OS_FileOpen(OSFileDataArea area, void** out, const char* name,

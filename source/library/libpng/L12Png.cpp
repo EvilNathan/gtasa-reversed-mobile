@@ -1686,7 +1686,12 @@ int32 png_image_free_function(png_image* image) {
     }
     png_control copy = *control;
     image->opaque = &copy;
-    png_free(copy.png_ptr, copy.error_buf);
+    // TERAMATI disasm orig 0x290004-0x29002c: png_free(png_ptr,
+    // control) frees the png_control itself, not error_buf
+    // (a stack jmp_buf owned by png_safe_execute). The former
+    // rev freed error_buf, which forced the heap-jmp_buf
+    // workaround in png_safe_execute and leaked control.
+    png_free(copy.png_ptr, control);
     if (copy.flags & 1) // for_write
         png_destroy_write_struct(&copy.png_ptr, &copy.info_ptr);
     else

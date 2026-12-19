@@ -3855,6 +3855,41 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
     grestore.active = true;
     for (int si = 0; si < nSinkIds; ++si) {
         int s = sinkIds[si];
+        // batch37: 16 sink tanpa slot GOT rev (TERAMATI
+        // reloc audit orig 1 / rev 0; daftar sama batch5)
+        // masuk subset cam/camdw/camera/loaders sehingga
+        // 4/8 case pasti fail setup "slot sink rev=0"
+        // sesudah fix RO/filter batch35 (batch5 subset-nya
+        // bersih, batch4 tidak). Skip simetris pola
+        // batch36: kedua sisi badan asli. Tidak ada
+        // want/preset untuk label sink ini di file ini.
+        static const char* const kNoRevSlot[] = {
+            "_ZN12CAudioEngine28SetEffectsFaderScalingFactorEf",
+            "_ZN14CStreamingInfo16GetCdPosnAndSizeERjS0_",
+            "_ZN14CStreamingInfo16SetCdPosnAndSizeEjj",
+            "_ZN14CStreamingInfo4InitEv",
+            "_ZN16CTaskSimpleClimb22GetCameraStickModifier"
+            "EP4CPedRfS2_S2_S2_",
+            "_ZN16cHandlingDataMgr13FindExactWordEPcS0_ii",
+            "_ZN16cHandlingDataMgr26ConvertBikeDataToGameUnits"
+            "EP17tBikeHandlingData",
+            "_ZN17CVehicleModelInfo15AddWheelUpgradeEii",
+            "_ZN17CVehicleModelInfo18CLinkedUpgradeList"
+            "14AddUpgradeLinkEss",
+            "_ZN17CVehicleModelInfo19LoadEnvironmentMapsEv",
+            "_ZN17CVehicleModelInfo8AddRemapEPKc",
+            "_ZN20CTaskComplexEnterCar22GetCameraStickModifier"
+            "EP4CPedfRfS2_S2_S2_",
+            "_ZN4CPad16GetExitTargetingEv",
+            "_ZN4CPad27CycleCameraModeDownJustDownEv",
+            "_ZN4CPed25CanWeRunAndFireWithWeaponEv",
+            "_ZN8CZoneDef10FindCenterEv",
+        };
+        bool noRevSlot = false;
+        for (const char* e : kNoRevSlot)
+            if (std::strcmp(g_sinks[s].mangled, e) == 0)
+                noRevSlot = true;
+        if (noRevSlot) continue;
         int found[2] = {0, 0};
         for (int side = 0; side < 2; ++side) {
             std::string names[4] = {
@@ -4929,3 +4964,22 @@ DT_TEST(batch4_coremath, batch4_coremath_render,
     runScripts(c, claims, 10, scripts2, "render");
 }
 
+
+// Diag batch37 (0 klaim): setupCase subset cam (memuat
+// sink tanpa slot rev 239/271) + resetScript + destruktor,
+// tanpa script klaim.
+DT_TEST(batch4_coremath, batch4_coremath_diag_setup) {
+    static Claim claims[] = {
+        {"_ZN4CCam7ProcessEv", 0x49EEBC},
+    };
+    static const int sinkIds[] = {239, 271, 3, 4, 5};
+    PatchSet patches;
+    GlobalRestore grestore;
+    c.check(true, "b4cm diag checkpoint sebelum setupCase");
+    if (!setupCase(c, claims, 1, patches, grestore, sinkIds,
+                   5, "diag"))
+        return;
+    c.check(true, "b4cm diag checkpoint sesudah setupCase");
+    resetScript();
+    c.check(true, "b4cm diag checkpoint sesudah resetScript");
+}

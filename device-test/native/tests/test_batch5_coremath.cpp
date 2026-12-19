@@ -4758,3 +4758,80 @@ DT_TEST(batch5_coremath, batch5_coremath_diag_setup) {
         return;
     c.check(true, "b5cm diag checkpoint sesudah setupCase");
 }
+
+// Diag batch37 (0 klaim): setupCase per case sisa crash
+// (subset sink sama persis case-nya) + resetScript +
+// destruktor, tanpa script. Diag entity batch36 sudah ada.
+DT_TEST(batch5_coremath, batch5_coremath_diag_fileplugin) {
+    static Claim claims[] = {{"_ZN8CFileMgr9CloseFileEy", 0x4D2F4C},
+        {"_Z12PluginAttachv", 0x4D80A0},
+        {"_ZN11CFileLoader18AddTexDictionariesEP15RwTexDictionaryS1_", 0x5522C0},};
+    static const int sinkIds[] = {0, 35, 51, 52, 53, 59, 60, 62, 65, 74, 87, 204, 233, 264, 285, 511, 566, 612};
+    PatchSet patches;
+    GlobalRestore grestore;
+    c.check(true, "b5cm diag fileplugin checkpoint sebelum setupCase");
+    if (!setupCase(c, claims, 3, patches, grestore,
+                   sinkIds, 18, "diag-fileplugin"))
+        return;
+    c.check(true, "b5cm diag fileplugin checkpoint sesudah setupCase");
+    resetScript();
+    c.check(true, "b5cm diag fileplugin checkpoint sesudah resetScript");
+}
+DT_TEST(batch5_coremath, batch5_coremath_diag_maininit) {
+    static Claim claims[] = {{"_Z19DoRWStuffEndOfFrameb", 0x4D8058},
+        {"_Z7TheGamev", 0x4D85CC},
+        {"_Z11RenderMenusv", 0x4D8ABC},
+        {"_Z14InitialiseGamev", 0x4D93F4},
+        {"_ZN19CDecisionMakerTypes16LoadEventIndicesEPiPKc", 0x560BA4},};
+    static const int sinkIds[] = {31, 45, 48, 68, 78, 149, 209, 386, 482, 483, 484, 486, 613, 614, 615, 617, 618};
+    PatchSet patches;
+    GlobalRestore grestore;
+    c.check(true, "b5cm diag maininit checkpoint sebelum setupCase");
+    if (!setupCase(c, claims, 5, patches, grestore,
+                   sinkIds, 17, "diag-maininit"))
+        return;
+    c.check(true, "b5cm diag maininit checkpoint sesudah setupCase");
+    resetScript();
+    c.check(true, "b5cm diag maininit checkpoint sesudah resetScript");
+}
+DT_TEST(batch5_coremath, batch5_coremath_diag_render2d) {
+    static Claim claims[] = {{"_Z13Render2dStuffv", 0x4D8994},
+        {"_ZN9CRenderer22RenderFadingInEntitiesEv", 0x4F506C},
+        {"_ZN9CRenderer32RenderFadingInUnderwaterEntitiesEv", 0x4F50A8},};
+    static const int sinkIds[] = {12, 14, 37, 68, 78, 129, 131, 134, 179, 211, 230, 304, 367, 431, 437, 488, 500, 533, 549, 619, 620, 621, 622};
+    PatchSet patches;
+    GlobalRestore grestore;
+    c.check(true, "b5cm diag render2d checkpoint sebelum setupCase");
+    if (!setupCase(c, claims, 3, patches, grestore,
+                   sinkIds, 23, "diag-render2d"))
+        return;
+    c.check(true, "b5cm diag render2d checkpoint sesudah setupCase");
+    resetScript();
+    c.check(true, "b5cm diag render2d checkpoint sesudah resetScript");
+}
+DT_TEST(batch5_coremath, batch5_coremath_diag_pump) {
+    static Claim claims[] = {{"_Z16Pump_SwapBuffersv", 0x4D926C},};
+    static const int sinkIds[] = {1, 8, 12, 14, 18, 22, 27, 31, 37, 42, 45, 47, 48, 55, 56, 68, 69, 72, 75, 76, 77, 78, 83, 85, 91, 129, 131, 133, 134, 135, 148, 149, 167, 168, 179, 184, 188, 190, 193, 194, 196, 197, 203, 211, 217, 218, 229, 230, 231, 258, 259, 265, 266, 267, 279, 298, 300, 302, 304, 338, 353, 356, 358, 359, 360, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 377, 378, 379, 380, 381, 384, 386, 389, 390, 403, 414, 421, 422, 423, 424, 427, 428, 431, 432, 433, 434, 435, 437, 455, 477, 478, 479, 480, 481, 488, 493, 494, 495, 496, 500, 502, 503, 504, 509, 533, 548, 549, 550, 551, 552, 554, 555, 556, 557, 558, 560, 572, 588};
+    PatchSet patches;
+    GlobalRestore grestore;
+    c.check(true, "b5cm diag pump checkpoint sebelum setupCase");
+    if (!setupCase(c, claims, 1, patches, grestore,
+                   sinkIds, 130, "diag-pump"))
+        return;
+    c.check(true, "b5cm diag pump checkpoint sesudah setupCase");
+    resetScript();
+    c.check(true, "b5cm diag pump checkpoint sesudah resetScript");
+}
+DT_TEST(batch5_coremath, batch5_coremath_diag_frontend) {
+    static Claim claims[] = {{"_Z12FrontendIdlev", 0x4D92C4},};
+    static const int sinkIds[] = {1, 8, 12, 18, 22, 24, 27, 31, 45, 48, 50, 55, 57, 149, 150, 184, 265, 302, 356, 359, 360, 362, 363, 364, 365, 366, 367, 369, 370, 371, 372, 373, 381, 386, 403, 421, 422, 423, 432, 480, 533, 558, 559, 560, 616};
+    PatchSet patches;
+    GlobalRestore grestore;
+    c.check(true, "b5cm diag frontend checkpoint sebelum setupCase");
+    if (!setupCase(c, claims, 1, patches, grestore,
+                   sinkIds, 45, "diag-frontend"))
+        return;
+    c.check(true, "b5cm diag frontend checkpoint sesudah setupCase");
+    resetScript();
+    c.check(true, "b5cm diag frontend checkpoint sesudah resetScript");
+}

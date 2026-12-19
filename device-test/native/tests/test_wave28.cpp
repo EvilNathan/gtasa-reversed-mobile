@@ -1562,7 +1562,15 @@ DT_TEST(wave28, w28_camera,
         o.retPtr(camera); o.retPtr(frame); o.retPtr(fb);
         o.retPtr(zb); o.retPtr(parent);
         if (!camera || !fb || !zb || !parent) return o;
-        poke<void*>(camera, 8, frame);
+        // batch37: link via SetFrame, not a bare poke at +8.
+        // CameraDestroy (orig 0x6F80E8) calls
+        // _rwObjectHasFrameSetFrame(camera,nullptr), whose
+        // release walks lFrame+0x10; a poked frame leaves
+        // lFrame zero -> store through null (same pattern
+        // as w28_lights, batch36).
+        s.fn<void* (*)(void*, void*)>(
+            "_Z25_rwObjectHasFrameSetFramePvP7RwFrame")(camera,
+                                                       frame);
         poke<void*>(camera, 0x80, fb);
         poke<void*>(camera, 0x88, zb);
         poke<void*>(fb, 0, parent);

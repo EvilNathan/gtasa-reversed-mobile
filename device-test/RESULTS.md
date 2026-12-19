@@ -385,3 +385,33 @@ ctest 1313/1313, APK build OK signer 4027eaca. Rerun prioritas
 sesudah ADB pulih: batch2-5 library/world/gameplatform,
 batch4/batch_audio, append_w19, libalc, wave47, w22/w24/w28,
 batch_platform/coremath diag, vehicle_wave14.
+
+## 2026-12-19 batch37 lapis4 fixture+rev fixes (host, rerun menunggu ADB)
+
+ADB 127.0.0.1:15022 offline sepanjang batch (tunnel dinyalakan
+ulang, proxy closed CONNECT, adbd mati); verified tetap
+14.098/18.265 (77,19%), tidak ada klaim naik dari kerja host.
+6 worker slice disjoint (proposals/batch37/): library-deep,
+openal-libalc, save-wave15, rw-render, platform-coremath,
+world-hud-etc. Fix rev terbukti disasm: png_safe_execute
+jmp_buf stack + png_image_free_function + validasi akhir
+direct, OpenAL MobConfigValue e[2]/DecRef close-by-Type/
+channel preset 9x-1, dxtSwizzler format 3, TextureDatabase
+streamMode csel, OS_FileFromApk low32 nv, AERadioTrackManager
+rantai stat, Radar range 2990, HIDJoystick memset entry,
+nv paramTarget csel (integrator), CObject DoBurnEffect vel
+z 0.02 (integrator). Fixture: save workBuf heap (signal-6
+CloseFile) + 68 diag save, wave15al loopback reset asli,
+alc1 mob/config/refcount, jpeg JDCT_FLOAT+fill, w24 mangled
+typo x4, CurrRasterTarget anon, camera lFrame, ES2 fclose,
+coremath/gameplatform sink simetris, oswrapper guard,
+wave47 cap DoGameState, CrossProduct recorder, anim _v
+normBytes lane, want salah x3, alListenerfv tag. Diag baru
+0 klaim: save 68, platform 16, w22 heap/pipe 4.
+cases=16296 symbols=26460, ctest 1313/1313, APK build OK
+signer 4027eaca. Rerun prioritas sesudah ADB pulih: diag
+dulu per grup (save/platform/w22), libalc utuh, wave15al,
+batch3 png+jpeg, batch2 trio, save_wave15 normal,
+batchworld/batch2world/batch3world/batch_audio, wave22/24/
+28/34/36, batch3/4_coremath+gameplatform, wave47,
+oswrapper_file_tmpfile, hud/animation subset fail.

@@ -720,21 +720,33 @@ int8 CAERadioTrackManager::ChooseTalkRadioShow() { // 0x4800B4
         shows[count++] = 1;
     else if (stat(0x146))
         shows[count++] = 2;
-    // First unset stat in the chain picks the show; if all are
-    // set, stat 0xB5 == 4 decides between 26 and 25.
-    static const uint16 chain[] = {0x12E, 0x12F, 0x143, 0x130,
-                                   0x131, 0x132, 0x133, 0x134,
-                                   0x135};
-    int8 chainShow = -1;
-    for (int i = 0; i < 9; ++i) {
-        if (!stat(chain[i])) {
-            chainShow = static_cast<int8>(16 + i);
-            break;
-        }
-    }
-    if (chainShow < 0)
-        chainShow = CStats::GetStatValue(0xB5) == 4.0f ? 26 : 25;
-    shows[count++] = chainShow;
+    // Chain as in the original (disasm 0x4803B0..0x480564,
+    // batch37): each stat is queried twice -- once as the
+    // "unset" test of its own show and once as the "set"
+    // guard of the next -- and the tail can append nothing
+    // at all when the repeated 0xB5 query disagrees.
+    if (!stat(0x12E))
+        shows[count++] = 16;
+    else if (stat(0x12E) && !stat(0x12F))
+        shows[count++] = 17;
+    else if (stat(0x12F) && !stat(0x143))
+        shows[count++] = 18;
+    else if (stat(0x143) && !stat(0x130))
+        shows[count++] = 19;
+    else if (stat(0x130) && !stat(0x131))
+        shows[count++] = 20;
+    else if (stat(0x131) && !stat(0x132))
+        shows[count++] = 21;
+    else if (stat(0x132) && !stat(0x133))
+        shows[count++] = 22;
+    else if (stat(0x133) && !stat(0x134))
+        shows[count++] = 23;
+    else if (stat(0x134) && !stat(0x135))
+        shows[count++] = 24;
+    else if (stat(0x135) && CStats::GetStatValue(0xB5) != 4.0f)
+        shows[count++] = 25;
+    else if (CStats::GetStatValue(0xB5) == 4.0f)
+        shows[count++] = 26;
 
     int attempts = 0;
     for (;;) {

@@ -377,9 +377,10 @@ void nv_set_attrib_by_index(int index, int size, unsigned int type,
 static void LoadTextureFromDDSData(unsigned int target, int faceIndex,
                                    const NVHHDDSImage* image,
                                    unsigned char genMips) {
-    // TERAMATI quirk: tex-parameter target swaps 2D <-> cube map.
+    // TERAMATI disasm orig 0x32BD94: csel w19,w21,w8,eq ->
+    // paramTarget = target==0xDE1 ? 0xDE1 : 0x8513 (batch37).
     unsigned int paramTarget =
-        (target == 0x0DE1) ? 0x8513 : target; // GL_TEXTURE_2D/CUBE_MAP
+        (target == 0x0DE1) ? 0x0DE1 : 0x8513; // GL_TEXTURE_2D/CUBE_MAP
     if (!image)
         return;
     int width = image->width;

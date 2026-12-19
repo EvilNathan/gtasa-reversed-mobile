@@ -1850,12 +1850,22 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         while (i < logs[0].size() && i < logs[1].size() &&
                logs[0][i] == logs[1][i])
             ++i;
+        // batch37: konteks char pertama beda di depan --
+        // firstFail terpotong loader sebelum rev= tampil.
+        std::string lo = i < logs[0].size() ? logs[0][i] : "<habis>";
+        std::string lr = i < logs[1].size() ? logs[1][i] : "<habis>";
+        size_t j = 0;
+        while (j < lo.size() && j < lr.size() && lo[j] == lr[j])
+            ++j;
+        auto ctx = [](const std::string& s, size_t at) {
+            size_t b = at > 24 ? at - 24 : 0;
+            return s.substr(b, 72);
+        };
         std::string msg =
             std::string(what) + " log beda @" +
-            num((long long)i) + " orig=" +
-            (i < logs[0].size() ? logs[0][i] : "<habis>") +
-            " rev=" +
-            (i < logs[1].size() ? logs[1][i] : "<habis>");
+            num((long long)i) + " char" + num((long long)j) +
+            " orig~" + ctx(lo, j) + " rev~" + ctx(lr, j) +
+            " | orig=" + lo + " rev=" + lr;
         c.check(false, msg.c_str());
         return;
     }
@@ -1864,15 +1874,19 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
     for (const std::string& w : want) {
         if (joined.find(w) == std::string::npos) {
             c.check(false, (std::string(what) +
-                            " model hilang: " + w)
+                            " model hilang: " + w +
+                            " | log~" + joined.substr(0, 220))
                                .c_str());
             return;
         }
     }
     for (const std::string& w : absent) {
         if (joined.find(w) != std::string::npos) {
+            size_t at = joined.find(w);
+            size_t b = at > 40 ? at - 40 : 0;
             c.check(false, (std::string(what) +
-                            " model absen dilanggar: " + w)
+                            " model absen dilanggar: " + w +
+                            " | log~" + joined.substr(b, 160))
                                .c_str());
             return;
         }

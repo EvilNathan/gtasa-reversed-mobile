@@ -159,6 +159,11 @@ bool g_variant = false;
 // Save structures compare deterministically instead of
 // masking them. Base/_v cases are unchanged.
 int g_mode = 0;
+// Batch37 diag split: -1 = both sides + compares (normal
+// case); 0/1 = run only orig/rev side of runEntry, no
+// compares, no claim. Localises a crash to one side in a
+// single rerun (payload carries no checkpoint).
+int g_diagSide = -1;
 void poisonStackHeap() {
     volatile unsigned char buf[0x4000];
     std::memset(const_cast<unsigned char*>(buf), 0xA5, sizeof buf);
@@ -535,17 +540,15 @@ struct Guards {
             case 3: put<int32_t>(p, 0, 1000); break;
             case 4: std::memcpy(p, "BLOCK", 6); break;
             case 5:
-                // _w: real heap work-buffer (0x20000) so
-                // DecisionMaker/Pools/TheScripts Save do not
-                // overflow the aux scratch and CloseFile's
+                // Heap work-buffer (0x20000) in every mode
+                // (batch37, see resetSide): Save bodies do not
+                // overflow aux scratch and CloseFile's
                 // delete[] frees a heap pointer, not fixture.
-                put<void*>(p, 0, g_mode >= 2 ? (void*)s.workBuf
-                                             : (void*)(s.auxBuf + 0x4000));
-                put<uint64_t>(p, 8, g_mode >= 2 ? 0x20000 : 0x8000);
+                put<void*>(p, 0, (void*)s.workBuf);
+                put<uint64_t>(p, 8, 0x20000);
                 break;
             case 6:
-                put<void*>(p, 0, g_mode >= 2 ? (void*)s.workBuf
-                                             : (void*)(s.auxBuf + 0x4000));
+                put<void*>(p, 0, (void*)s.workBuf);
                 break;
             case 7:
                 put<int32_t>(p, 0, g_mode >= 2 ? 0x20000 : 65000);
@@ -607,6 +610,24 @@ struct Guards {
                 std::memcpy(s.globSnap + globs[i].off, p, kGlobs[i].size);
         }
     }
+    // True while the body's _ms_WorkBuffer still points at
+    // the fixture heap buffer; DeleteWorkBuffer nulls it
+    // after delete[], and comparing freed bytes would be
+    // UAF/allocator-metadata noise, not oracle.
+    bool workBufferAlive(bool origSide) {
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0];
+             ++i) {
+            if (std::strcmp(kGlobs[i].sym,
+                            "_ZN19CGenericGameStorage14_ms_WorkBufferE") != 0)
+                continue;
+            unsigned char* p = origSide ? globs[i].po : globs[i].pr;
+            if (!p) return false;
+            void* v = nullptr;
+            std::memcpy(&v, p, sizeof v);
+            return v != nullptr;
+        }
+        return false;
+    }
     void resetSide(bool origSide, int iter) {
         Side& s = origSide ? o : r;
         std::memset(s.selfBuf, 0, sizeof s.selfBuf);
@@ -656,13 +677,19 @@ struct Guards {
             put<int16_t>(s.auxBuf, 0x32, 400);
             s.auxBuf[0x5A] = 2;
         }
-        if (g_mode >= 2) {
-            // Fresh heap buffer per side/iter; intentionally
-            // leaked (CloseFile delete[]s it; forked child).
-            s.workBuf = static_cast<unsigned char*>(
-                std::malloc(0x20000));
-            std::memset(s.workBuf, 0, 0x20000);
-        }
+        // Fresh heap work-buffer per side/iter in EVERY mode
+        // (batch37): base/_v used to seed _ms_WorkBuffer =
+        // aux+0x4000, and CloseFile/DeleteWorkBuffer delete[]s
+        // it -- free of a non-heap fixture pointer, abort
+        // signal 6 in base+_v (TERAMATI rerun batch34: 4
+        // simbol storage/streamed; rev DeleteWorkBuffer
+        // GenericGameStorage.cpp:229-235). Intentionally
+        // leaked when the body does not free it (forked
+        // child); oracle unchanged -- workBuf bytes are
+        // compared in runEntry instead of via aux scratch.
+        s.workBuf = static_cast<unsigned char*>(
+            std::malloc(0x20000));
+        std::memset(s.workBuf, 0, 0x20000);
         seedGlobals(origSide);
         if (g_variant) {
             // Fake player ped in both Players slots (null ped
@@ -791,6 +818,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
         float fretO = 0, fretR = 0;
         Vec3 vretO{}, vretR{};
         for (int side = 0; side < 2; ++side) {
+            if (g_diagSide >= 0 && side != g_diagSide) continue;
             const bool origSide = side == 0;
             Side& s = origSide ? g.o : g.r;
             g.resetSide(origSide, iter);
@@ -959,6 +987,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
             }
             g.snapshotGlobals(origSide);
         }
+        if (g_diagSide >= 0) continue;
         if (!(e.flags & 16)) {
             const int retKind = (e.flags >> 2) & 3;
             if (retKind == 1) {
@@ -996,9 +1025,14 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
             expectNorm(c, g, g.o.selfBuf, g.r.selfBuf,
                        static_cast<size_t>(e.win), e.sym);
         expectNorm(c, g, g.o.auxBuf, g.r.auxBuf, 0xC000, e.sym);
-        if (g_mode >= 2) {
+        // Work-buffer oracle in every mode (batch37 heap
+        // buffer); skipped only when a body freed it
+        // (DeleteWorkBuffer nulls _ms_WorkBuffer -- the
+        // bytes no longer exist to compare).
+        if (g.workBufferAlive(true) && g.workBufferAlive(false))
             expectNorm(c, g, g.o.workBuf, g.r.workBuf, 0x20000,
                        e.sym);
+        if (g_mode >= 2) {
             expectNorm(c, g, g.decisionBuf[0], g.decisionBuf[1],
                        0xF200, e.sym);
         }
@@ -1440,6 +1474,20 @@ void runDiagKGlobsResolve(dt::Ctx& c) {
         c.check(po && pr, kGlobs[i].sym);
     }
     c.check(total > 0, "diag kGlobs seed>=100 total");
+}
+
+// Batch37 diag split per simbol (proposals/batch37/
+// save-wave15.md): cluster crash terbesar rerun batch34 =
+// CRunningScript (46 case-crash) + CTheScripts (43) +
+// 4 simbol signal 6; 34 simbol crash di semua mode yang
+// ada. Mode _v (seeding live-state terkaya di luar _w yang
+// masih tersangka fixture, diag batch35 belum rerun).
+// Tanpa klaim: crash case _o/_r melokalisasi sisi; pass
+// dua-duanya = crash ada di compare/restore, bukan badan.
+void runCaseDiag(dt::Ctx& c, int entryIdx, int side) {
+    g_diagSide = side;
+    runCase(c, entryIdx, 1, 1);
+    g_diagSide = -1;
 }
 
 } // namespace
@@ -3895,4 +3943,347 @@ DT_TEST(save_wave15, save_w15_37_2_w,
 DT_TEST(save_wave15, save_w15_37_4_w,
     "_ZN11CTheScripts15StartTestScriptEv") {
     runCase(c, 300, 1, 2);
+}
+
+// Diag batch37 tanpa klaim: split orig/rev per simbol
+// cluster script + signal 6 (lihat runCaseDiag).
+
+// CGenericGameStorage::CloseFile()
+
+DT_TEST(save_wave15, save_w15_diag_e21_o) {
+    runCaseDiag(c, 21, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e21_r) {
+    runCaseDiag(c, 21, 1);
+}
+
+// CRunningScript::ScriptTaskPickUpObject(int)
+
+DT_TEST(save_wave15, save_w15_diag_e26_o) {
+    runCaseDiag(c, 26, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e26_r) {
+    runCaseDiag(c, 26, 1);
+}
+
+// CTheScripts::IsPedStopped(CPed*)
+
+DT_TEST(save_wave15, save_w15_diag_e34_o) {
+    runCaseDiag(c, 34, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e34_r) {
+    runCaseDiag(c, 34, 1);
+}
+
+// CTheScripts::ScriptConnectLodsFunction(int, int)
+
+DT_TEST(save_wave15, save_w15_diag_e40_o) {
+    runCaseDiag(c, 40, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e40_r) {
+    runCaseDiag(c, 40, 1);
+}
+
+// CTheScripts::ScriptDebugCircle2D(float, float, float, float, int)
+
+DT_TEST(save_wave15, save_w15_diag_e41_o) {
+    runCaseDiag(c, 41, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e41_r) {
+    runCaseDiag(c, 41, 1);
+}
+
+// CRunningScript::CarInAreaCheckCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e133_o) {
+    runCaseDiag(c, 133, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e133_r) {
+    runCaseDiag(c, 133, 1);
+}
+
+// CRunningScript::CharInAngledAreaCheckCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e134_o) {
+    runCaseDiag(c, 134, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e134_r) {
+    runCaseDiag(c, 134, 1);
+}
+
+// CRunningScript::CharInAreaCheckCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e135_o) {
+    runCaseDiag(c, 135, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e135_r) {
+    runCaseDiag(c, 135, 1);
+}
+
+// CRunningScript::GivePedScriptedTask(int, CTask*, int)
+
+DT_TEST(save_wave15, save_w15_diag_e138_o) {
+    runCaseDiag(c, 138, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e138_r) {
+    runCaseDiag(c, 138, 1);
+}
+
+// CRunningScript::LocateCarCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e139_o) {
+    runCaseDiag(c, 139, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e139_r) {
+    runCaseDiag(c, 139, 1);
+}
+
+// CRunningScript::LocateCharCarCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e140_o) {
+    runCaseDiag(c, 140, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e140_r) {
+    runCaseDiag(c, 140, 1);
+}
+
+// CRunningScript::LocateCharCharCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e141_o) {
+    runCaseDiag(c, 141, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e141_r) {
+    runCaseDiag(c, 141, 1);
+}
+
+// CRunningScript::LocateCharCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e142_o) {
+    runCaseDiag(c, 142, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e142_r) {
+    runCaseDiag(c, 142, 1);
+}
+
+// CRunningScript::LocateCharObjectCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e143_o) {
+    runCaseDiag(c, 143, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e143_r) {
+    runCaseDiag(c, 143, 1);
+}
+
+// CRunningScript::LocateObjectCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e144_o) {
+    runCaseDiag(c, 144, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e144_r) {
+    runCaseDiag(c, 144, 1);
+}
+
+// CRunningScript::ObjectInAngledAreaCheckCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e145_o) {
+    runCaseDiag(c, 145, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e145_r) {
+    runCaseDiag(c, 145, 1);
+}
+
+// CRunningScript::ObjectInAreaCheckCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e146_o) {
+    runCaseDiag(c, 146, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e146_r) {
+    runCaseDiag(c, 146, 1);
+}
+
+// CRunningScript::SetCharCoordinates(CPed*, float, float, float, bool, bool)
+
+DT_TEST(save_wave15, save_w15_diag_e148_o) {
+    runCaseDiag(c, 148, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e148_r) {
+    runCaseDiag(c, 148, 1);
+}
+
+// CStreamedScripts::RemoveStreamedScriptFromMemory(int)
+
+DT_TEST(save_wave15, save_w15_diag_e178_o) {
+    runCaseDiag(c, 178, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e178_r) {
+    runCaseDiag(c, 178, 1);
+}
+
+// CTheScripts::AddToListOfConnectedLodObjects(CObject*, CObject*)
+
+DT_TEST(save_wave15, save_w15_diag_e192_o) {
+    runCaseDiag(c, 192, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e192_r) {
+    runCaseDiag(c, 192, 1);
+}
+
+// CTheScripts::ClearSpaceForMissionEntity(CVector const&, CEntity*)
+
+DT_TEST(save_wave15, save_w15_diag_e198_o) {
+    runCaseDiag(c, 198, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e198_r) {
+    runCaseDiag(c, 198, 1);
+}
+
+// CTheScripts::DoScriptSetupAfterPoolsHaveLoaded()
+
+DT_TEST(save_wave15, save_w15_diag_e199_o) {
+    runCaseDiag(c, 199, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e199_r) {
+    runCaseDiag(c, 199, 1);
+}
+
+// CTheScripts::HighlightImportantAngledArea(unsigned long long, float, float, float, float, float, float, float, float, float)
+
+DT_TEST(save_wave15, save_w15_diag_e200_o) {
+    runCaseDiag(c, 200, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e200_r) {
+    runCaseDiag(c, 200, 1);
+}
+
+// CTheScripts::HighlightImportantArea(unsigned long long, float, float, float, float, float)
+
+DT_TEST(save_wave15, save_w15_diag_e201_o) {
+    runCaseDiag(c, 201, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e201_r) {
+    runCaseDiag(c, 201, 1);
+}
+
+// CTheScripts::Init()
+
+DT_TEST(save_wave15, save_w15_diag_e202_o) {
+    runCaseDiag(c, 202, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e202_r) {
+    runCaseDiag(c, 202, 1);
+}
+
+// CTheScripts::Load()
+
+DT_TEST(save_wave15, save_w15_diag_e203_o) {
+    runCaseDiag(c, 203, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e203_r) {
+    runCaseDiag(c, 203, 1);
+}
+
+// CTheScripts::RemoveScriptTextureDictionary()
+
+DT_TEST(save_wave15, save_w15_diag_e215_o) {
+    runCaseDiag(c, 215, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e215_r) {
+    runCaseDiag(c, 215, 1);
+}
+
+// CTheScripts::RemoveThisPed(CPed*)
+
+DT_TEST(save_wave15, save_w15_diag_e216_o) {
+    runCaseDiag(c, 216, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e216_r) {
+    runCaseDiag(c, 216, 1);
+}
+
+// CTheScripts::Save()
+
+DT_TEST(save_wave15, save_w15_diag_e217_o) {
+    runCaseDiag(c, 217, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e217_r) {
+    runCaseDiag(c, 217, 1);
+}
+
+// CGenericGameStorage::CheckDataNotCorrupt(int, char*)
+
+DT_TEST(save_wave15, save_w15_diag_e248_o) {
+    runCaseDiag(c, 248, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e248_r) {
+    runCaseDiag(c, 248, 1);
+}
+
+// CGenericGameStorage::GenericLoad(bool&)
+
+DT_TEST(save_wave15, save_w15_diag_e250_o) {
+    runCaseDiag(c, 250, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e250_r) {
+    runCaseDiag(c, 250, 1);
+}
+
+// CRunningScript::PlayAnimScriptCommand(int)
+
+DT_TEST(save_wave15, save_w15_diag_e262_o) {
+    runCaseDiag(c, 262, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e262_r) {
+    runCaseDiag(c, 262, 1);
+}
+
+// CTheScripts::StartNewScript(unsigned char*)
+
+DT_TEST(save_wave15, save_w15_diag_e298_o) {
+    runCaseDiag(c, 298, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e298_r) {
+    runCaseDiag(c, 298, 1);
+}
+
+// CTheScripts::StartTestScript()
+
+DT_TEST(save_wave15, save_w15_diag_e300_o) {
+    runCaseDiag(c, 300, 0);
+}
+
+DT_TEST(save_wave15, save_w15_diag_e300_r) {
+    runCaseDiag(c, 300, 1);
 }

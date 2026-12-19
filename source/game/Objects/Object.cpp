@@ -959,7 +959,7 @@ void CObject::DoBurnEffect() {
         // ctor (TERAMATI disasm ab39a4ce 0x53DD40/0x53DD64).
         ext_FxPrtMultDefaultCtor(&mult);
         ext_FxPrtMultCtor(&mult, 0, 0, 0, 1, 1, 1, 0.4f);
-        CVector velocity{0, 0, 0.01f};
+        CVector velocity{0, 0, 0.02f}; // orig w21=0x3CA3D70A (0x53DCD4)
         FxSystem_c* system = *reinterpret_cast<FxSystem_c**>(ext_g_fx + 0x48);
         ext_FxAddParticle(system, &world, &velocity, 0.0f, &mult,
                           -1.0f, 1.2f, 0.6f, 0);

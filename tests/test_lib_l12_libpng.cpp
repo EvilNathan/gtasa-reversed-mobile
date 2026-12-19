@@ -442,11 +442,15 @@ int main() {
     {
         png_image image;
         std::memset(&image, 0, sizeof(image));
-        png_control control;
-        std::memset(&control, 0, sizeof(control));
+        // Orig png_image_free_function png_free()s the
+        // png_control itself (disasm 0x290028), so it must be
+        // heap-allocated like png_image_read_init does; a
+        // stack control aborts in free().
+        png_control* control = static_cast<png_control*>(
+            std::calloc(1, sizeof(png_control)));
         png_struct_def p = MakePng();
-        control.png_ptr = &p;
-        image.opaque = &control;
+        control->png_ptr = &p;
+        image.opaque = control;
         int before = g_destroy_read_count;
         CHECK(png_image_error(&image, "boom") == 0);
         CHECK(std::strcmp(image.message, "boom") == 0);

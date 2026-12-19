@@ -1389,12 +1389,22 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         while (i < logs[0].size() && i < logs[1].size() &&
                logs[0][i] == logs[1][i])
             ++i;
+        // batch37: konteks char pertama beda di depan --
+        // firstFail terpotong loader sebelum rev= tampil.
+        std::string lo = i < logs[0].size() ? logs[0][i] : "<habis>";
+        std::string lr = i < logs[1].size() ? logs[1][i] : "<habis>";
+        size_t j = 0;
+        while (j < lo.size() && j < lr.size() && lo[j] == lr[j])
+            ++j;
+        auto ctx = [](const std::string& s, size_t at) {
+            size_t b = at > 24 ? at - 24 : 0;
+            return s.substr(b, 72);
+        };
         std::string msg =
             std::string(what) + " log beda @" +
-            num((long long)i) + " orig=" +
-            (i < logs[0].size() ? logs[0][i] : "<habis>") +
-            " rev=" +
-            (i < logs[1].size() ? logs[1][i] : "<habis>");
+            num((long long)i) + " char" + num((long long)j) +
+            " orig~" + ctx(lo, j) + " rev~" + ctx(lr, j) +
+            " | orig=" + lo + " rev=" + lr;
         c.check(false, msg.c_str());
         return;
     }
@@ -1403,15 +1413,19 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
     for (const std::string& w : want) {
         if (joined.find(w) == std::string::npos) {
             c.check(false, (std::string(what) +
-                            " model hilang: " + w)
+                            " model hilang: " + w +
+                            " | log~" + joined.substr(0, 220))
                                .c_str());
             return;
         }
     }
     for (const std::string& w : absent) {
         if (joined.find(w) != std::string::npos) {
+            size_t at = joined.find(w);
+            size_t b = at > 40 ? at - 40 : 0;
             c.check(false, (std::string(what) +
-                            " model absen dilanggar: " + w)
+                            " model absen dilanggar: " + w +
+                            " | log~" + joined.substr(b, 160))
                                .c_str());
             return;
         }
@@ -1635,13 +1649,16 @@ void runGlassUpdate(dt::Ctx& c, const char* mangled) {
         {"AudioEngine", 0xBB65F8, 8, "rev_AudioEngine",
          false, 0},
         {"g_fx", 0xA062A8, 8, "rev_g_fx", false, 0}};
+    // batch37: CrossProduct keluar recorder (rev inline/
+    // direct-bl di FallingGlassPane::Update, orig PLT);
+    // hasil spin dibandingkan snapshot aGlassPanes.
     static const char* sinks[] = {
-        "CrossProduct", "ReportGlassCollision", "FxAddGlass",
+        "ReportGlassCollision", "FxAddGlass",
         "CRGBACtor", "rand"};
     Sides s;
     SavedGlobals saved;
     if (!setup(c, s, saved, mangled, 0x6D032C, nullptr, 0,
-               callees, 1, gd, 5, sinks, 5, nullptr, 0,
+               callees, 1, gd, 5, sinks, 4, nullptr, 0,
                "b2 glass update setup"))
         return;
     g_invokeFn = [] {
@@ -1678,7 +1695,7 @@ void runGlassUpdate(dt::Ctx& c, const char* mangled) {
                invokeClaim();
                dumpState();
            });
-    script(c, {"state CrossProduct=3 "},
+    script(c, {"state "},
            {"asing", "ReportGlassCollision[sink]"},
            "b2 glass update satu pane udara",
            [&](int side) {
@@ -1689,7 +1706,7 @@ void runGlassUpdate(dt::Ctx& c, const char* mangled) {
            });
     script(c,
            {"ReportGlassCollision[sink](x0=G3+0x0,x1=127,",
-            "state CrossProduct=6 ReportGlassCollision=1 "},
+            "state ReportGlassCollision=1 "},
            {"asing"}, "b2 glass update dua pane satu jatuh",
            [&](int side) {
                seed(side);
@@ -1698,25 +1715,30 @@ void runGlassUpdate(dt::Ctx& c, const char* mangled) {
                invokeClaim();
                dumpState();
            });
-    script(c, {"mutasi(mode=1)", "CrossProduct=6 "},
+    // Reentransi di rand pertama pane jatuh: klaim
+    // dalam memproses semua pane lagi.
+    script(c, {"mutasi(mode=1)", "ReportGlassCollision=2 "},
            {"asing"}, "b2 glass update reentransi",
            [&](int side) {
                seed(side);
-               seedPane(side, 1, 0.0f);
-               setMutate("CrossProduct", 1, 1,
+               seedPane(side, 1, 20.0f);
+               for (int i = 8; i < 16; ++i)
+                   setPreInt("rand", i, 0x40000000 + i);
+               setMutate("rand", 1, 1,
                          [](int) { invokeClaim(); });
                invokeClaim();
                dumpState();
            });
+    // Mutasi bWindScreen pane jatuh di report:
+    // AddGlass dilewati.
     script(c, {"mutasi(mode=2)", "ReportGlassCollision[sink]"},
-           {"asing"}, "b2 glass update mutasi groundz",
+           {"asing", "FxAddGlass[sink]"},
+           "b2 glass update mutasi windscreen",
            [&](int side) {
                seed(side);
-               seedPane(side, 3, 0.0f);
-               setMutate("CrossProduct", 1, 2, [](int) {
-                   *reinterpret_cast<float*>(
-                       glob(g_side, 0) + 3 * 0x78 + 0x6C) =
-                       100.0f;
+               seedPane(side, 3, 20.0f);
+               setMutate("ReportGlassCollision", 1, 2, [](int) {
+                   glob(g_side, 0)[3 * 0x78 + 0x77] = 1;
                });
                invokeClaim();
                dumpState();

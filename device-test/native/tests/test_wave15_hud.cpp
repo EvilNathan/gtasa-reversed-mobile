@@ -11376,7 +11376,7 @@ DT_TEST(hud_wave15, hudui06_radar_init_frontend,
         for (int i = 0; i < 5; ++i)
             c.expectMem(kGlobs[i].o, kGlobs[i].r, kGlobs[i].size,
                         kGlobs[i].sym);
-        c.expectF32(get<float>(kGlobs[1].o, 0), 3000.0f,
+        c.expectF32(get<float>(kGlobs[1].o, 0), 2990.0f,
                     "InitFrontEndMap range");
         Vec2 origin = get<Vec2>(kGlobs[0].o, 0);
         c.check(origin.x == 0.0f && origin.y == 0.0f,

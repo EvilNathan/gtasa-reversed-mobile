@@ -486,40 +486,32 @@ void png_safe_warning(png_structp png_ptr, png_const_charp message) {
 
 int png_safe_execute(png_imagep image, int (*function)(png_voidp),
                      png_voidp arg) {
-    // error_buf is heap-allocated (png_image_free_function
-    // png_free()s it); the old stack-local jmp_buf was freed
-    // as a heap pointer -> abort (TERAMATI r17 wave15png
-    // image_api/longjmp_safe signal 6). Nested call (error_buf
-    // already set) runs the function directly.
-    if (image->opaque->error_buf != nullptr)
-        return function(arg);
-    auto* buffer = static_cast<std::jmp_buf*>(
-        png_malloc_warn(image->opaque->png_ptr,
-                        sizeof(std::jmp_buf)));
-    if (buffer == nullptr)
-        return png_image_error(image, "out of memory");
-    image->opaque->error_buf = buffer;
-    // png_image_free_function replaces image->opaque with a
-    // stack copy and frees error_buf itself; reading
-    // image->opaque after function() returns is then a
-    // stack-use-after-return (TERAMATI host ASAN, r19
-    // png_image_write_*/write_init crash). Only clear/free
-    // when the opaque we armed is still the live one.
-    png_control* armed = image->opaque;
-    if (setjmp(*buffer) == 0) {
-        int result = function(arg);
-        if (image->opaque == armed && armed->error_buf == buffer) {
-            armed->error_buf = nullptr;
-            png_free(armed->png_ptr, buffer);
-        }
-        return result;
+    // TERAMATI disasm orig 0x291508: jmp_buf is stack-local
+    // (sp+8, frame 0x150), no malloc. The previous error_buf
+    // is saved and restored (nested calls re-arm with the new
+    // buffer, not a direct-call bypass); on a zero result
+    // png_image_free runs after the restore, so it only acts
+    // when the restored error_buf is null. The former rev
+    // heap-allocated the jmp_buf (malloc 256 on arm64) to
+    // survive png_image_free_function freeing error_buf;
+    // that function actually png_free()s the png_control
+    // itself (orig 0x290028), fixed in L12Png.cpp. The heap
+    // allocation was the first claim-log divergence in
+    // case_batch3_png (rev malloc(256) vs orig malloc(90)
+    // keep-unknown list).
+    std::jmp_buf buffer;
+    png_voidp saved_error_buf = image->opaque->error_buf;
+    volatile int result;
+    if (setjmp(buffer) == 0) {
+        image->opaque->error_buf = &buffer;
+        result = function(arg);
+    } else {
+        result = 0;
     }
-    if (image->opaque == armed && armed->error_buf == buffer) {
-        armed->error_buf = nullptr;
-        png_free(armed->png_ptr, buffer);
-    }
-    png_image_free(image);
-    return 0;
+    image->opaque->error_buf = saved_error_buf;
+    if (result == 0)
+        png_image_free(image);
+    return result;
 }
 
 // ================= pngread.c: struktur dasar =================
@@ -1311,17 +1303,47 @@ int png_image_read_direct(png_voidp arg) {
         passes = png_set_interlace_handling(png_ptr);
     StartRowOrAppError(png_ptr, info_ptr);
 
-    // Validasi format hasil transformasi (disederhanakan dari
-    // perhitungan bit di binary; shortcut).
-    if ((info_ptr->color_type & 4) == 0 && background_needed != 0)
+    // Validasi format hasil transformasi, persis disasm orig
+    // 0x2976c8-0x297784 (sebelumnya shortcut rev yang salah:
+    // background_needed justru menambah bit alpha sehingga
+    // RGBA->RGB tanpa background selalu "invalid
+    // transformations"). Orig juga membersihkan bit BGR dari
+    // format bila tak ada warna (0x2976a0) dan AFIRST bila
+    // tak ada alpha (0x2976b0) sebelum membandingkan.
+    png_uint_32 actual = 0;
+    if ((info_ptr->color_type & 2) != 0)
+        actual |= 2;
+    if ((info_ptr->color_type & 4) != 0) {
+        if (background_needed == 0 &&
+            (compose != 2 || (format & 1) != 0))
+            actual |= 1;
+    } else if (background_needed != 0) {
         png_error(png_ptr, "png_image_read: alpha channel lost");
-    png_uint_32 actual = format & (8 | 0x10 | 0x20);
-    if ((info_ptr->color_type & 4) != 0 || compose != 0 ||
-        background_needed != 0)
-        actual |= 1;
-    if ((info_ptr->color_type & 2) != 0) actual |= 2;
-    if (info_ptr->bit_depth == 16) actual |= 4;
-    if (actual != format)
+    }
+    actual |= format & 0x40u;
+    if (info_ptr->bit_depth == 16)
+        actual |= 4;
+    actual |= (png_ptr->transformations & 1u) << 4; // BGR
+    if (compose == 2 && (format & 0x20) != 0)
+        actual |= 0x20;
+    if ((png_ptr->transformations & 0x20000u) != 0) {
+        actual |= 0x20; // swap-alpha
+        if (compose == 2)
+            png_error(png_ptr,
+                      "png_read_image: invalid transformations");
+    } else if ((png_ptr->transformations & 0x1000000u) != 0) {
+        if ((png_ptr->flags & 0x80u) == 0)
+            actual |= 0x20;
+        if (compose == 2 && (png_ptr->flags & 0x80u) == 0)
+            png_error(png_ptr,
+                      "png_read_image: invalid transformations");
+    }
+    png_uint_32 expected = format;
+    if ((format & 2) == 0)
+        expected &= ~0x10u;
+    if ((format & 1) == 0)
+        expected &= ~0x20u;
+    if (actual != expected)
         png_error(png_ptr, "png_read_image: invalid transformations");
 
     SetFirstRow(display);

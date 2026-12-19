@@ -964,7 +964,23 @@ DT_TEST(w22core, w22_core_render_state,
         // SetRasterContext: CurrRasterTarget = in; return 1.
         using SetCtxFn = int32_t (*)(void*, void*, int32_t);
         auto setCtx = s.fn<SetCtxFn>("_Z25_rwOpenGLSetRasterContextPvS_i");
-        void** curr = s.data<void*>("CurrRasterTarget");
+        // CurrRasterTarget is TU-static both sides (batch37):
+        // orig _ZL16CurrRasterTarget at 0x8901B8 (not dynsym,
+        // not a ledger row) via TheCamera anchor 0xBBA8D0;
+        // rev anon-namespace copy in BaSpriteGl.cpp, the one
+        // rev SetRasterContext stores to (libdtrev disasm
+        // 0xd7671c -> 0x3d8e9e8). Plain data() resolved on
+        // neither side (firstFail CurrRasterTarget x2).
+        void** curr = nullptr;
+        if (s.rev) {
+            curr = c.revNamed<void**>(
+                "rev__ZN12_GLOBAL__N_116CurrRasterTargetE");
+        } else if (unsigned char* anchor =
+                       c.orig<unsigned char*>("TheCamera")) {
+            curr = reinterpret_cast<void**>(anchor - 0xBBA8D0 +
+                                            0x8901B8);
+        }
+        if (!curr) c.check(false, "CurrRasterTarget slot");
         if (curr) {
             void* saved = *curr;
             alignas(8) unsigned char rasterA[0x48] = {};
@@ -7192,3 +7208,106 @@ DT_TEST(w22vis, w22_vis_render_lists_fading,
 }
 
 } // namespace wave22_vis
+
+// Diag batch37 (0 klaim): membelah crash cluster pipe
+// (heap/build/clone/node_ops/cluster_*/packet, lifecycle
+// pass) dan fail w28_worldpipe createSector /
+// w28_module_opens WorldOpen, yang sama-sama bermuara ke
+// RxPipelineCreate+Lock+AddFragment(nodeDef sector)+
+// Unlock. Satu sisi per case, checkpoint sebelum/sesudah
+// tiap langkah; crash menunjuk langkah+sisi persis.
+// Integrator: regen cases.inc.
+namespace wave22_diag {
+using namespace wave22;
+void diagHeap(dt::Ctx& c, bool revSide) {
+    Eng e;
+    if (!openEngine(c, e)) return;
+    const Side& s = revSide ? e.r : e.o;
+    using CreateFn = void* (*)(uint32_t);
+    using AllocFn = void* (*)(void*, uint32_t);
+    using FreeFn = void (*)(void*, void*);
+    using DestroyFn = void (*)(void*);
+    auto create = s.fn<CreateFn>("_Z12RxHeapCreatej");
+    auto alloc = s.fn<AllocFn>("_Z11RxHeapAllocP6RxHeapj");
+    auto freeFn = s.fn<FreeFn>("_Z10RxHeapFreeP6RxHeapPv");
+    auto destroy = s.fn<DestroyFn>("_Z13RxHeapDestroyP6RxHeap");
+    if (!create || !alloc || !freeFn || !destroy) return;
+    for (uint32_t heapSize : {0u, 4096u, 65536u}) {
+        c.check(true, "w22 diag heap sebelum create");
+        void* heap = create(heapSize);
+        c.check(heap != nullptr, "w22 diag heap create non-null");
+        if (!heap) continue;
+        c.check(true, "w22 diag heap sebelum alloc");
+        void* block = alloc(heap, 512);
+        c.check(block != nullptr, "w22 diag heap alloc non-null");
+        if (block) freeFn(heap, block);
+        c.check(true, "w22 diag heap sebelum destroy");
+        destroy(heap);
+        c.check(true, "w22 diag heap sesudah destroy");
+    }
+}
+void diagPipe(dt::Ctx& c, bool revSide) {
+    Eng e;
+    if (!openEngine(c, e)) return;
+    const Side& s = revSide ? e.r : e.o;
+    int32_t* offsetSlot = s.data<int32_t>("_rxPipelineGlobalsOffset");
+    if (!offsetSlot) return;
+    int32_t savedOffset = *offsetSlot;
+    *offsetSlot = kOffPipeGlobals;
+    std::memset(s.eng + kOffPipeGlobals, 0, 0x98);
+    using BoolFn = int32_t (*)();
+    c.check(true, "w22 diag pipe sebelum _rxPipelineOpen");
+    int32_t ok = s.fn<BoolFn>("_Z15_rxPipelineOpenv")();
+    c.check(ok != 0, "w22 diag _rxPipelineOpen ok");
+    void** heapGlobal = s.data<void*>("_rxHeapGlobal");
+    c.check(heapGlobal && *heapGlobal != nullptr,
+            "w22 diag _rxHeapGlobal non-null");
+    using GetDefFn = void* (*)();
+    auto getSector = s.fn<GetDefFn>(
+        "_Z44RxNodeDefinitionGetOpenGLWorldSectorAllInOnev");
+    auto getAtomic = s.fn<GetDefFn>(
+        "_Z39RxNodeDefinitionGetOpenGLAtomicAllInOnev");
+    c.check(true, "w22 diag sebelum nodeDef sector");
+    void* sectorDef = getSector ? getSector() : nullptr;
+    c.check(sectorDef != nullptr, "w22 diag nodeDef sector non-null");
+    c.check(true, "w22 diag sebelum nodeDef atomic");
+    void* atomicDef = getAtomic ? getAtomic() : nullptr;
+    c.check(atomicDef != nullptr, "w22 diag nodeDef atomic non-null");
+    using CreateFn = void* (*)();
+    using LockFn = void* (*)(void*);
+    using AddFn = void* (*)(void*, void*, void*, void*);
+    auto create = s.fn<CreateFn>("_Z16RxPipelineCreatev");
+    auto lock = s.fn<LockFn>("_Z14RxPipelineLockP10RxPipeline");
+    auto add = s.fn<AddFn>(
+        "_Z23RxLockedPipeAddFragmentP10RxPipelinePjP16RxNodeDefinitionz");
+    auto unlock = s.fn<LockFn>("_Z18RxLockedPipeUnlockP10RxPipeline");
+    auto destroy = s.fn<void (*)(void*)>(
+        "_Z18_rxPipelineDestroyP10RxPipeline");
+    if (create && lock && add && unlock && sectorDef) {
+        c.check(true, "w22 diag sebelum RxPipelineCreate");
+        void* pipe = create();
+        c.check(pipe != nullptr, "w22 diag RxPipelineCreate non-null");
+        if (pipe) {
+            c.check(true, "w22 diag sebelum RxPipelineLock");
+            void* locked = lock(pipe);
+            c.check(locked != nullptr, "w22 diag RxPipelineLock non-null");
+            if (locked) {
+                c.check(true, "w22 diag sebelum AddFragment sector");
+                void* added = add(locked, nullptr, sectorDef, nullptr);
+                c.check(added != nullptr,
+                        "w22 diag AddFragment sector non-null");
+                c.check(true, "w22 diag sebelum Unlock");
+                void* unlocked = unlock(added ? added : locked);
+                c.check(unlocked != nullptr, "w22 diag Unlock non-null");
+            }
+            if (destroy) destroy(pipe);
+        }
+    }
+    s.fn<BoolFn>("_Z16_rxPipelineClosev")();
+    *offsetSlot = savedOffset;
+}
+DT_TEST(w22pipe, w22_diag_heap_orig) { diagHeap(c, false); }
+DT_TEST(w22pipe, w22_diag_heap_rev) { diagHeap(c, true); }
+DT_TEST(w22pipe, w22_diag_pipe_orig) { diagPipe(c, false); }
+DT_TEST(w22pipe, w22_diag_pipe_rev) { diagPipe(c, true); }
+} // namespace wave22_diag

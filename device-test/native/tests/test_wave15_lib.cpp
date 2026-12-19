@@ -32,14 +32,19 @@
 //
 // Strategy notes / risks for triage:
 //  - OpenAL: orig side uses a real loopback device
-//    (alcLoopbackOpenDeviceSOFT + stereo16 44.1k context). The
-//    rev backend registry (BackendLoopback/alcFunctions/
-//    enumeration) is not defined in reversed source yet, so rev
-//    alcLoopbackOpenDeviceSOFT always returns null (that entry
-//    stays a recorded fail, not hidden); for the other entries
-//    the rev side uses a malloc'd fake loopback device seeded
-//    with InitDeviceDefaults values, linked into rev DeviceList,
+//    (alcLoopbackOpenDeviceSOFT + stereo16 44.1k context).
+//    Batch34 rerun: 87 pass / 2 fail (render PCM), the old
+//    87-crash cluster was this fixture's BackendFuncs order
+//    (ResetPlayback in the wrong slot, funcs[2] null). Rev
+//    alcLoopbackOpenDeviceSOFT itself passes now; the other
+//    entries still use a fake loopback device seeded with
+//    InitDeviceDefaults values, linked into rev DeviceList,
 //    with a context created by rev alcCreateContext itself.
+//    Batch37: the fake ResetPlayback is rev's real
+//    loopback_reset_playback (a no-op fake left ChannelOffsets
+//    all -1, so alcRenderSamplesSOFT wrote nothing: PCM diff
+//    exactly the 0x5A5A prefill), and the fake device uses
+//    al_calloc poison allocation (DecRef al_free walk).
 //    alcGetProcAddress/alcGetEnumValue may likewise fail alone
 //    on the stub tables. Wave15al triage (7/88): thunk state was
 //    split per chunk (L38 statics vs L35 namespace copies vs
@@ -308,8 +313,14 @@ void* alFakeRevDevice(dt::Ctx& c) {
         inited = true;
         c.rev<void (*)()>("alc_init")();
     }
-    u8* dev = static_cast<u8*>(std::calloc(1, 0x16220));
-    if (!dev) return nullptr;
+    // al_calloc pattern (marker 0 + 0x55 padding): teardown
+    // alcCloseDevice -> ALCdevice_DecRef frees via poison walk.
+    u8* raw = static_cast<u8*>(std::malloc(0x16220 + 16));
+    if (!raw) return nullptr;
+    *raw++ = 0;
+    while (reinterpret_cast<uintptr_t>(raw) & 0xf) *raw++ = 0x55;
+    std::memset(raw, 0, 0x16220);
+    u8* dev = raw;
     wr32(dev, 0x00, 1);          // ref (AllocDevice)
     wr32(dev, 0x04, 1);          // Connected
     wr32(dev, 0x08, 2);          // Type = Loopback
@@ -352,7 +363,14 @@ void* alFakeRevDevice(dt::Ctx& c) {
     static void* funcs[14] = {};
     funcs[0] = reinterpret_cast<void*>(&alFakeTrue);    // OpenPlayback
     funcs[1] = reinterpret_cast<void*>(&alFakeNoop);    // ClosePlayback
-    funcs[2] = reinterpret_cast<void*>(&alFakeReset);   // ResetPlayback
+    // Batch37: reset asli rev, bukan fake no-op. Orig loopback
+    // reset mengisi ChannelOffsets dari FmtChans; fake lama
+    // membiarkan semua -1 sehingga mixer rev tidak menulis
+    // output sama sekali (render PCM diff = pola prefill).
+    funcs[2] = c.revFn("loopback_reset_playback");
+    c.check(funcs[2] != nullptr, "rev loopback_reset_playback");
+    if (!funcs[2])
+        funcs[2] = reinterpret_cast<void*>(&alFakeReset);
     funcs[3] = reinterpret_cast<void*>(&alFakeNoop);    // StartPlayback
     funcs[4] = reinterpret_cast<void*>(&alFakeNoop);    // StopPlayback
     funcs[5] = reinterpret_cast<void*>(&alFakeEnumOk);  // OpenCapture

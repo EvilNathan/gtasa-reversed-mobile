@@ -92,16 +92,39 @@ bool MobConfigValue(int key, int *out) {
     if (!g_mob_configGlobals) return false;
     const int *entries = *(const int *const *)g_mob_configGlobals;
     if (!entries) return false;
+    // Entry {int key; int pad; union value} stride 16 (TERAMATI
+    // MOB_Local_FindConfigValue 0x3159dc: value di +8 = e[2],
+    // bukan e[1] yang pad).
     for (const int *e = entries; *e; e += 4)
-        if (*e == key) { *out = e[1]; return true; }
+        if (*e == key) { *out = e[2]; return true; }
     return false;
+}
+
+// al_calloc/al_free pola helpers.c (TERAMATI L35 + ekor
+// ALCdevice_DecRef orig 0x2fa2a8: mundur melewati padding
+// 0x55 sampai byte penanda, lalu free basisnya). Device yang
+// dialokasi calloc polos akan di-free dari alamat salah.
+void *AllocDeviceMem(std::size_t size) {
+    unsigned char *raw = (unsigned char *)malloc(size + 16);
+    if (!raw) return nullptr;
+    *raw++ = 0;
+    while ((std::uintptr_t)raw & 0xf) *raw++ = 0x55;
+    memset(raw, 0, size);
+    return raw;
+}
+void FreeDeviceMem(void *ptr) {
+    if (!ptr) return;
+    unsigned char *p = (unsigned char *)ptr;
+    while (*--p == 0x55) {
+    }
+    free(p);
 }
 
 ALCdevice *AllocDevice(DeviceType type, BackendFuncs *funcs, bool withDefaultSlot = false) {
     // Playback asli al_calloc(16, 0x1833f): ALCdevice 0x16220 +
     // ALeffectslot embedded 0x2110 + 0xf align (0x2fd064).
     std::size_t size = sizeof(ALCdevice) + (withDefaultSlot ? 0x2110 + 0xf : 0);
-    ALCdevice *dev = (ALCdevice *)calloc(1, size);
+    ALCdevice *dev = (ALCdevice *)AllocDeviceMem(size);
     if (!dev) return nullptr;
     dev->ref = 1;
     dev->Connected = ALC_TRUE;
@@ -185,6 +208,14 @@ void ALCdevice_DecRef(ALCdevice *device) {
         al_print("(--)", "ALCdevice_DecRef", "%p decreasing refcount to %u\n", device, ref);
     if (ref != 0) return;
     if (LogLevel >= 3) al_print("(II)", "FreeDevice", "%p\n", device);
+    // TERAMATI orig 0x2f9f18-0x2f9f40: backend ditutup dulu —
+    // Type==Capture(1) -> Funcs[6] CloseCapture, selain itu
+    // Funcs[1] ClosePlayback, dipanggil dengan device. Rev lama
+    // melewatkan ini (dan fixture tanpa Funcs crash di orig).
+    if (device->Type == Capture)
+        device->Funcs->CloseCapture(device);
+    else
+        device->Funcs->ClosePlayback(device);
     // TERAMATI 0x2f9f44: DefaultSlot -> EffectState->Destroy, lalu
     // EffectState=NULL; slot embedded, tidak di-free terpisah.
     if (device->DefaultSlot) {
@@ -218,7 +249,7 @@ void ALCdevice_DecRef(ALCdevice *device) {
     int ret = pthread_mutex_destroy(device->MutexPtr());
     assert(ret == 0);
     (void)ret; // assert mati di NDEBUG
-    free(device);
+    FreeDeviceMem(device); // al_free poison-walk, bukan free polos
 }
 
 ALCboolean alcDeviceEnableHrtfMOB(ALCdevice *device, ALCboolean enable) {
@@ -411,9 +442,12 @@ void ALCdevice_UnlockDefault(ALCdevice *device) { LeaveCS(device->MutexPtr()); }
 int64_t ALCdevice_GetLatencyDefault(ALCdevice *) { return 0; }
 
 void SetDefaultWFXChannelOrder(ALCdevice *device) {
-    // TERAMATI: hanya ChannelOffsets[8] di-preset -1; sisanya diasumsikan -1 caller
-    device->ChannelOffsets[8] = (ALuint)-1;
+    // TERAMATI disasm orig 0x2f9bf0: SEMUA 9 ChannelOffsets
+    // di-preset -1 dulu (str [0x118] + stp x10 [0x108] +
+    // stp x10 [0xf8]), baru slot format diisi. Rev lama hanya
+    // [8] -> alc1_channel_order_reset fail 28.
     ALuint *o = device->ChannelOffsets;
+    for (int i = 0; i < 9; i++) o[i] = (ALuint)-1;
     switch (device->FmtChans) {
     case DevFmtMono: o[FrontCenter] = 0; break;
     case DevFmtStereo: o[FrontLeft] = 0; o[FrontRight] = 1; break;
@@ -426,8 +460,9 @@ void SetDefaultWFXChannelOrder(ALCdevice *device) {
     }
 }
 void SetDefaultChannelOrder(ALCdevice *device) {
+    // TERAMATI disasm orig 0x2f9cf0: sama, semua 9 preset -1.
     ALuint *o = device->ChannelOffsets;
-    o[FrontLeft] = o[FrontRight] = o[FrontCenter] = o[LFE] = o[BackCenter] = (ALuint)-1;
+    for (int i = 0; i < 9; i++) o[i] = (ALuint)-1;
     switch (device->FmtChans) {
     case DevFmtMono: o[FrontCenter] = 0; break;
     case DevFmtStereo: o[FrontLeft] = 0; o[FrontRight] = 1; break;
@@ -1309,11 +1344,13 @@ ALCboolean alcCloseDevice(ALCdevice *device) {
         if (LogLevel >= 2) al_print("(WW)", "alcCloseDevice", "Releasing context %p\n", ctx);
         ReleaseContext(ctx, dev);
     }
-    if (dev->Type == Loopback) {
-        if (dev->Funcs->ClosePlayback) dev->Funcs->ClosePlayback(dev);
-    } else if (dev->Funcs->ClosePlayback) {
-        dev->Funcs->ClosePlayback(dev);
-    }
+    // TERAMATI orig 0x2feab0: hanya StopPlayback (Funcs[4])
+    // bila Flags bit31 running, lalu flag dibersihkan;
+    // ClosePlayback terjadi sekali di ALCdevice_DecRef ref->0.
+    // Rev lama memanggil ClosePlayback eksplisit di sini juga
+    // (double-close sesudah DecRef diperbaiki batch37).
+    if (dev->Flags & 0x80000000u)
+        dev->Funcs->StopPlayback(dev);
     dev->Flags &= ~0x80000000u;
     ALCdevice_DecRef(dev); // ref VerifyDevice
     ALCdevice_DecRef(dev); // ref pemilik
@@ -1366,7 +1403,7 @@ ALCdevice *alcCaptureOpenDevice(const ALCchar *deviceName, ALCuint frequency,
     DevFmtChannels chans; DevFmtType type;
     if (!DecomposeFormat(format, &chans, &type)) {
         pthread_mutex_destroy(dev->MutexPtr());
-        free(dev);
+        FreeDeviceMem(dev);
         SetNullError(ALC_INVALID_ENUM);
         return nullptr;
     }
@@ -1376,7 +1413,7 @@ ALCdevice *alcCaptureOpenDevice(const ALCchar *deviceName, ALCuint frequency,
     dev->FmtType = type;
     if (ALCenum err = dev->Funcs->OpenCapture(dev, deviceName)) {
         pthread_mutex_destroy(dev->MutexPtr());
-        free(dev);
+        FreeDeviceMem(dev);
         SetNullError(err);
         return nullptr;
     }

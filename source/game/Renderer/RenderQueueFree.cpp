@@ -75,7 +75,7 @@ void dxtSwizzler_GetNativeFormat() {
     if (RQCaps[3])
         NativeFormat = 0;
     else
-        NativeFormat = RQCaps[4] ? 1 : 4;
+        NativeFormat = RQCaps[4] ? 1 : 3; // STF_UNC (0x243B10)
 }
 
 void RQ_Command_rqVertexBufferSelect(char*& p) {

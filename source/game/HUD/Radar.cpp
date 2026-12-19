@@ -611,7 +611,7 @@ void CRadar::DrawRadarMap() {
 void CRadar::InitFrontEndMap() {
     CalculateCachedSinCos();
     vec2DRadarOrigin = CVector2D(0.0f, 0.0f);
-    m_radarRange = 3000.0f;
+    m_radarRange = 2990.0f; // bits 0x453AE000 (disasm 0x523D54)
     std::memset(MapLegendList, 0, 500);
     MapLegendCounter = 0;
     for (int32 i = 0; i < 6; i++)

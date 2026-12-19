@@ -3610,7 +3610,12 @@ void case_batch3_jpeg(dt::Ctx& c) {
         g_jpegStreamLen = len;
         g_jpegFillCount = 0;
         at<const unsigned char*>(src, 0) = copy;
-        at<size_t>(src, 8) = len;
+        // Buffer awal kosong: fill_input_buffer menyediakan
+        // stream sekali (model source mgr yang benar). Preset
+        // penuh + fill replay membuat header terpotong
+        // mem-parse ulang dari awal -> error_exit abort
+        // (batch37 host repro rev).
+        at<size_t>(src, 8) = 0;
         at<void*>(src, 0x10) = (void*)jpegInitSource;
         at<void*>(src, 0x18) = (void*)jpegFillInput;
         at<void*>(src, 0x20) = (void*)jpegSkipInput;
@@ -3661,7 +3666,10 @@ void case_batch3_jpeg(dt::Ctx& c) {
             Fab fab{side};
             g_jpegFab = &fab;
             size_t len = sizeof kJpeg16x8;
-            if (kind == 1) len = len * 3 / 4; // insufficient data
+            // SOS berakhir di 623 dari 672; 640 = header utuh,
+            // scan data kurang. 3/4 lama memotong di tengah
+            // header DHT -> setup gagal sebelum decode_mcu.
+            if (kind == 1) len = 640;
             unsigned char* src = makeSrc(fab, kJpeg16x8, len);
             unsigned char* cinfo =
                 (unsigned char*)fab.zeroObj(0x258);
@@ -3671,6 +3679,13 @@ void case_batch3_jpeg(dt::Ctx& c) {
             create[side](cinfo, 62, 0x258);
             at<void*>(cinfo, 0x28) = src;
             int hrc = readHdr[side](cinfo, 1);
+            // Hanya IDCT float yang ter-compile (start_pass
+            // idct orig 0x56CA10 error 48 untuk metode lain);
+            // default sesudah header JDCT_ISLOW, jadi
+            // JPegDecompressToRaster memasang JDCT_FLOAT
+            // sebelum start. Tanpa ini error_exit std abort
+            // signal 6 di setup (akar crash case ini).
+            at<int>(cinfo, 0x5c) = 2; // dct_method JDCT_FLOAT
             int src2 = hrc == 1 ? start[side](cinfo) : -1;
             out("mcu setup hdr=" + num(hrc) + " start=" + num(src2) +
                 " w=" + num(atc<unsigned>(cinfo, 0x74)) +

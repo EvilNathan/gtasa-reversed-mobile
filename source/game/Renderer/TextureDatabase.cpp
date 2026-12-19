@@ -218,8 +218,10 @@ void TextureDatabase_LoadEntry(TextureDatabase* self, char* line,
                                 .defaultStreamMode &
                             0xF)
                            << 8));
-    // Non-detail entries are forced to streamMode 1 (TERAMATI).
-    if (!(flags & 0x10))
+    // Detail entries (flags&0x10) are forced to streamMode 1:
+    // orig 0x284114-24 csel picks the forced value on ne
+    // (tst flags,0x10), the unforced packed on eq.
+    if (flags & 0x10)
         packed = (uint16)((packed & ~0xF00u) | 0x100u);
 
     TextureDatabaseEntry entry{};

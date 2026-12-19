@@ -1771,4 +1771,239 @@ DT_TEST(wave35, w35_diag_billing_submit_rev) {
     c.check(!o.ret.empty(), "w35 diag submit rev selesai");
 }
 
+// Diag batch37 (0 klaim): tahap sesudah submit pertama
+// (skuChange/andUpdate/osUpdate/connChange/warConn/
+// submit0/1) per sisi, checkpoint tiap tahap. State
+// file-local tidak di-reset: diag ini jalan sebagai case
+// tersendiri (fork per case), urutan sama script utama.
+DT_TEST(wave35, w35_diag_billing_script_orig) {
+    Sides s;
+    if (!setup(c, s)) return;
+    using SubmitFn = void (*)(PurchaseID*, int);
+    using UpdateFn = void (*)(bool);
+    using VoidFn = void (*)();
+    using StatusFn = int (*)();
+    using WarConnFn = void (*)(void*, void*, unsigned char);
+    SubmitFn submit[2];
+    UpdateFn andUpdate[2], connChange[2];
+    VoidFn osUpdate[2];
+    StatusFn status[2];
+    WarConnFn warConn[2];
+    PAIR("_Z27OS_BillingSubmitPurchaseIDsP20OS_Billing"
+         "PurchaseIDi", submit[0], submit[1]);
+    PAIR("_Z17AND_BillingUpdateb", andUpdate[0], andUpdate[1]);
+    PAIR("_Z16OS_BillingUpdatev", osUpdate[0], osUpdate[1]);
+    PAIR("_Z20AND_ConnectionChangeb", connChange[0],
+         connChange[1]);
+    PAIR("_Z26OS_BillingConnectionStatusv", status[0],
+         status[1]);
+    PAIR("_Z27WarBilling_changeConnectionP7_JNIEnvP8_"
+         "jobjecth", warConn[0], warConn[1]);
+    static PurchaseID ids3[3] = {{"sku_a"}, {"sku_b"},
+                                 {"sku_c"}};
+    static PurchaseID ids1[1] = {{"sku_z"}};
+    Preset p;
+    p.retBool = 1;
+    const int side = 0;
+    Outcome o = runSide(s, side, p, [&](int sd) {
+        std::string out;
+        c.check(true, "w35 diag checkpoint status0 orig");
+        out += retInt(status[sd]());
+        andUpdate[sd](false);
+        c.check(true, "w35 diag checkpoint submit3 orig");
+        submit[sd](ids3, 3);
+        out += itemsProbe(s, sd);
+        c.check(true, "w35 diag checkpoint skuChange orig");
+        s.skuChange[sd]("sku_a", 0);
+        s.skuChange[sd]("sku_b", 1);
+        s.skuChange[sd]("sku_c", 2);
+        s.skuChange[sd]("sku_missing", 0);
+        c.check(true, "w35 diag checkpoint andUpdate orig");
+        andUpdate[sd](false);
+        out += itemsProbe(s, sd);
+        s.skuChange[sd]("sku_a", 3);
+        s.skuChange[sd]("sku_b", 4);
+        s.skuChange[sd]("sku_c", 0);
+        c.check(true, "w35 diag checkpoint osUpdate orig");
+        osUpdate[sd]();
+        out += itemsProbe(s, sd);
+        c.check(true, "w35 diag checkpoint connChange orig");
+        connChange[sd](false);
+        out += retInt(status[sd]());
+        connChange[sd](true);
+        out += retInt(status[sd]());
+        c.check(true, "w35 diag checkpoint warConn orig");
+        for (int v : {0, 1, 2, 255}) {
+            warConn[sd](&FakeVmEnv::instance().envPtr,
+                        &g_clazzSentinel,
+                        static_cast<unsigned char>(v));
+            out += retInt(status[sd]());
+        }
+        c.check(true, "w35 diag checkpoint submit0/1 orig");
+        submit[sd](ids1, 0);
+        out += itemsProbe(s, sd);
+        submit[sd](ids1, 1);
+        out += itemsProbe(s, sd);
+        c.check(true, "w35 diag checkpoint selesai orig");
+        return out;
+    });
+    c.check(!o.ret.empty(), "w35 diag billing script orig");
+}
+DT_TEST(wave35, w35_diag_billing_script_rev) {
+    Sides s;
+    if (!setup(c, s)) return;
+    using SubmitFn = void (*)(PurchaseID*, int);
+    using UpdateFn = void (*)(bool);
+    using VoidFn = void (*)();
+    using StatusFn = int (*)();
+    using WarConnFn = void (*)(void*, void*, unsigned char);
+    SubmitFn submit[2];
+    UpdateFn andUpdate[2], connChange[2];
+    VoidFn osUpdate[2];
+    StatusFn status[2];
+    WarConnFn warConn[2];
+    PAIR("_Z27OS_BillingSubmitPurchaseIDsP20OS_Billing"
+         "PurchaseIDi", submit[0], submit[1]);
+    PAIR("_Z17AND_BillingUpdateb", andUpdate[0], andUpdate[1]);
+    PAIR("_Z16OS_BillingUpdatev", osUpdate[0], osUpdate[1]);
+    PAIR("_Z20AND_ConnectionChangeb", connChange[0],
+         connChange[1]);
+    PAIR("_Z26OS_BillingConnectionStatusv", status[0],
+         status[1]);
+    PAIR("_Z27WarBilling_changeConnectionP7_JNIEnvP8_"
+         "jobjecth", warConn[0], warConn[1]);
+    static PurchaseID ids3[3] = {{"sku_a"}, {"sku_b"},
+                                 {"sku_c"}};
+    static PurchaseID ids1[1] = {{"sku_z"}};
+    Preset p;
+    p.retBool = 1;
+    const int side = 1;
+    Outcome o = runSide(s, side, p, [&](int sd) {
+        std::string out;
+        c.check(true, "w35 diag checkpoint status0 rev");
+        out += retInt(status[sd]());
+        andUpdate[sd](false);
+        c.check(true, "w35 diag checkpoint submit3 rev");
+        submit[sd](ids3, 3);
+        out += itemsProbe(s, sd);
+        c.check(true, "w35 diag checkpoint skuChange rev");
+        s.skuChange[sd]("sku_a", 0);
+        s.skuChange[sd]("sku_b", 1);
+        s.skuChange[sd]("sku_c", 2);
+        s.skuChange[sd]("sku_missing", 0);
+        c.check(true, "w35 diag checkpoint andUpdate rev");
+        andUpdate[sd](false);
+        out += itemsProbe(s, sd);
+        s.skuChange[sd]("sku_a", 3);
+        s.skuChange[sd]("sku_b", 4);
+        s.skuChange[sd]("sku_c", 0);
+        c.check(true, "w35 diag checkpoint osUpdate rev");
+        osUpdate[sd]();
+        out += itemsProbe(s, sd);
+        c.check(true, "w35 diag checkpoint connChange rev");
+        connChange[sd](false);
+        out += retInt(status[sd]());
+        connChange[sd](true);
+        out += retInt(status[sd]());
+        c.check(true, "w35 diag checkpoint warConn rev");
+        for (int v : {0, 1, 2, 255}) {
+            warConn[sd](&FakeVmEnv::instance().envPtr,
+                        &g_clazzSentinel,
+                        static_cast<unsigned char>(v));
+            out += retInt(status[sd]());
+        }
+        c.check(true, "w35 diag checkpoint submit0/1 rev");
+        submit[sd](ids1, 0);
+        out += itemsProbe(s, sd);
+        submit[sd](ids1, 1);
+        out += itemsProbe(s, sd);
+        c.check(true, "w35 diag checkpoint selesai rev");
+        return out;
+    });
+    c.check(!o.ret.empty(), "w35 diag billing script rev");
+}
+// Diag batch37 (0 klaim): request_price per sisi.
+DT_TEST(wave35, w35_diag_billing_request_orig) {
+    Sides s;
+    if (!setup(c, s)) return;
+    using VoidStrFn = void (*)(const char*);
+    using BoolStrFn = bool (*)(const char*);
+    using PriceFn = const char* (*)(const char*);
+    using SubmitFn = void (*)(PurchaseID*, int);
+    VoidStrFn setKey[2];
+    BoolStrFn request[2];
+    PriceFn price[2];
+    SubmitFn submit[2];
+    PAIR("_Z16OS_BillingSetKeyPKc", setKey[0], setKey[1]);
+    PAIR("_Z25OS_BillingPurchaseRequestPKc", request[0],
+         request[1]);
+    PAIR("_Z23OS_BillingPurchasePricePKc", price[0], price[1]);
+    PAIR("_Z27OS_BillingSubmitPurchaseIDsP20OS_Billing"
+         "PurchaseIDi", submit[0], submit[1]);
+    static PurchaseID ids2[2] = {{"sku_a"}, {"sku_b"}};
+    Preset p;
+    Outcome o = runSide(s, 0, p, [&](int sd) {
+        std::string out;
+        c.check(true, "w35 diag checkpoint reqPre orig");
+        out += retBool(request[sd]("sku_a"));
+        out += retStr(price[sd]("sku_a"));
+        c.check(true, "w35 diag checkpoint setKey orig");
+        setKey[sd]("kunci-rahasia");
+        presetState().retBool = 1;
+        c.check(true, "w35 diag checkpoint submit orig");
+        submit[sd](ids2, 2);
+        c.check(true, "w35 diag checkpoint request orig");
+        out += retBool(request[sd]("sku_b"));
+        c.check(true, "w35 diag checkpoint price orig");
+        presetState().retString = "Rp1.000";
+        const char* r = price[sd]("sku_b");
+        out += retStr(r);
+        std::free(const_cast<char*>(r));
+        c.check(true, "w35 diag checkpoint selesai orig");
+        return out;
+    });
+    c.check(!o.ret.empty(), "w35 diag billing request orig");
+}
+DT_TEST(wave35, w35_diag_billing_request_rev) {
+    Sides s;
+    if (!setup(c, s)) return;
+    using VoidStrFn = void (*)(const char*);
+    using BoolStrFn = bool (*)(const char*);
+    using PriceFn = const char* (*)(const char*);
+    using SubmitFn = void (*)(PurchaseID*, int);
+    VoidStrFn setKey[2];
+    BoolStrFn request[2];
+    PriceFn price[2];
+    SubmitFn submit[2];
+    PAIR("_Z16OS_BillingSetKeyPKc", setKey[0], setKey[1]);
+    PAIR("_Z25OS_BillingPurchaseRequestPKc", request[0],
+         request[1]);
+    PAIR("_Z23OS_BillingPurchasePricePKc", price[0], price[1]);
+    PAIR("_Z27OS_BillingSubmitPurchaseIDsP20OS_Billing"
+         "PurchaseIDi", submit[0], submit[1]);
+    static PurchaseID ids2[2] = {{"sku_a"}, {"sku_b"}};
+    Preset p;
+    Outcome o = runSide(s, 1, p, [&](int sd) {
+        std::string out;
+        c.check(true, "w35 diag checkpoint reqPre rev");
+        out += retBool(request[sd]("sku_a"));
+        out += retStr(price[sd]("sku_a"));
+        c.check(true, "w35 diag checkpoint setKey rev");
+        setKey[sd]("kunci-rahasia");
+        presetState().retBool = 1;
+        c.check(true, "w35 diag checkpoint submit rev");
+        submit[sd](ids2, 2);
+        c.check(true, "w35 diag checkpoint request rev");
+        out += retBool(request[sd]("sku_b"));
+        c.check(true, "w35 diag checkpoint price rev");
+        presetState().retString = "Rp1.000";
+        const char* r = price[sd]("sku_b");
+        out += retStr(r);
+        std::free(const_cast<char*>(r));
+        c.check(true, "w35 diag checkpoint selesai rev");
+        return out;
+    });
+    c.check(!o.ret.empty(), "w35 diag billing request rev");
+}
+
 } // namespace wave35

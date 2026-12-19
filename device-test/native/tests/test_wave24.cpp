@@ -721,7 +721,11 @@ DT_TEST(wave24, w24_pure_misc,
         auto rwES2fopen = s.fn<Es2OpenFn>("_ZL10rwES2fopenPKcS0_");
         void* fh = rwES2fopen("/dev/null", "rb");
         o.retPtr(fh);
-        if (fh) std::fclose((FILE*)fh);
+        // batch37: handle is an OS_FileOpen handle, not a
+        // FILE* (Es2BaFsys.cpp rwES2fopen); fclose on it is
+        // a fixture crash. Close via _rwES2fclose.
+        if (fh)
+            s.fn<int32_t (*)(void*)>("_Z12_rwES2fclosePv")(fh);
         o.retPtr(rwES2fopen("/nonexistent-w24/nope", "rb"));
 
         // AnimClose: module close callback (engine instance arg).
@@ -1023,7 +1027,7 @@ DT_TEST(wave24, w24_opengl_lights,
     auto run = [&](const Side& s) {
         Out o;
         g_log.clear();
-        setupWorld(s, "_Z25_rpOpenGLLightPluginAttachv", nullptr);
+        setupWorld(s, "_Z26_rpOpenGLLightPluginAttachv", nullptr);
         auto ctor = s.fn<CtorFn>("_ZL22openglLightConstructorPvii");
         auto dtor = s.fn<CtorFn>("_ZL21openglLightDestructorPvii");
         auto copy = s.fn<CopyFn>("_ZL15openglLightCopyPvPKvii");
@@ -2448,7 +2452,7 @@ DT_TEST(wave24, w24_clump,
         Out o;
         g_log.clear();
         setupWorld(s, nullptr, nullptr);
-        s.fn<int32_t (*)()>("_Z24_rpClumpRegisterExtensionsv")();
+        s.fn<int32_t (*)()>("_Z26_rpClumpRegisterExtensionsv")();
         using TidyFn = void (*)(void*, void*);
         using CtorFn = void* (*)(void*, int32_t, int32_t);
         auto tidyClump = s.fn<TidyFn>("_ZL21ClumpTidyDestroyClumpPvS_");
@@ -2698,7 +2702,7 @@ DT_TEST(wave24, w24_worldobj,
         o.ret(initClump(clump, 0, 0) == clump);
         o.ret(initLight(light, 0, 0) == light);
         o.retPtr(s.fn<void* (*)(void*)>(
-            "_Z14RpClumpGetWorldPK7RpClump")(clump));
+            "_Z15RpClumpGetWorldPK7RpClump")(clump));
         o.retPtr(s.fn<void* (*)(void*)>(
             "_Z15RpLightGetWorldPK7RpLight")(light));
         // Sync with no world: oldSync paths.
@@ -2761,7 +2765,7 @@ DT_TEST(wave24, w24_worldobj,
             // Src clump has no world: copy is no-op.
             o.ret(copyClump(clump2, clump, 0, 0) == clump2);
             o.retPtr(s.fn<void* (*)(void*)>(
-                "_Z14RpClumpGetWorldPK7RpClump")(clump2));
+                "_Z15RpClumpGetWorldPK7RpClump")(clump2));
         }
         // Remove callbacks.
         o.ret(remAtom(atomic, world) == atomic);

@@ -382,8 +382,13 @@ void CHIDJoystick::AddMapping(int32 buttonID,
                               HIDMapping mapping) {
     // OSArray<T>::Add as inlined here (TERAMATI): grow to
     // (needed * 4) / 3 + 3 when full, whole-struct copy.
-    JoystickButtonMapping entry{buttonID, mapping, false, false,
-                                0.0f, 0.0f};
+    // Padding +0x0A..0x0B is zero in the original (batch37:
+    // entries diff @370 rev=0f); aggregate init leaves it
+    // indeterminate, so clear the whole entry first.
+    JoystickButtonMapping entry;
+    std::memset(&entry, 0, sizeof entry);
+    entry.nButtonID = buttonID;
+    entry.mapping = mapping;
     uint32 needed = m_Mappings.numEntries + 1;
     if (m_Mappings.numAlloced < needed) {
         uint32 newAlloced = (needed * 4) / 3 + 3;

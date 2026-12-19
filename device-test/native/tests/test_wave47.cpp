@@ -777,6 +777,16 @@ void recPointerCoords(int32_t pointer, int32_t* x, int32_t* y,
 void recDoGameState() {
     ++g_doGameCalls;
     out("DoGameState(#" + num(g_doGameCalls) + ")");
+    // Cap anti-macet batch37: loop MainGameFunc hanya
+    // keluar lewat RsGlobal.quit; preset quitAfterDoGame=0
+    // (tidak pernah) = hang tanpa record. Sesudah 64
+    // panggilan paksa quit, log CAP jadi bukti fail.
+    if (g_doGameCalls > 64 && g_seed) {
+        out("DoGameState(CAP)->quit");
+        int32_t* rs32 =
+            reinterpret_cast<int32_t*>(g_seed->rs[g_side]);
+        rs32[5] = 1;
+    }
     if (g_doGameCalls == 1 && g_gameStateAfterFirstDo >= 0 &&
         g_seed)
         *g_seed->gameState[g_side] =
@@ -1828,4 +1838,58 @@ DT_TEST(wave47, w47_rs_key, "_Z13RsKeyToOSWKey10RsKeyCodes") {
             (std::string("w47 RsKeyToOSWKey exhaustif bad=") +
              num(bad) + " first=" + num(firstBad))
                 .c_str());
+}
+
+// Diag batch37 (0 klaim): app_tick launch per sisi +
+// rs_key sampel, checkpoint sebelum/sesudah. Cap
+// IsRunning batch36 (>16 -> true+log CAP) + cap
+// DoGameState batch37 (>64 -> quit+log CAP) membuat
+// macet berubah fail berlog, bukan hang tanpa record.
+DT_TEST(wave47, w47_diag_tick_orig) {
+    using namespace wave47;
+    Sides s;
+    Fns f;
+    if (!setup(c, s, f)) return;
+    g_side = 0;
+    resetRun();
+    s.seed.seedBase(0);
+    g_threadRunningQueue = {0, 1};
+    c.check(true, "w47 diag checkpoint sebelum tick orig");
+    bool ret = f.appTick[0](0.0f);
+    c.check(true, "w47 diag checkpoint sesudah tick orig");
+    c.check(ret, "w47 diag tick orig ret=1");
+    for (const std::string& line : g_out)
+        c.check(true, line.c_str());
+}
+DT_TEST(wave47, w47_diag_tick_rev) {
+    using namespace wave47;
+    Sides s;
+    Fns f;
+    if (!setup(c, s, f)) return;
+    g_side = 1;
+    resetRun();
+    s.seed.seedBase(1);
+    g_threadRunningQueue = {0, 1};
+    c.check(true, "w47 diag checkpoint sebelum tick rev");
+    bool ret = f.appTick[1](0.0f);
+    c.check(true, "w47 diag checkpoint sesudah tick rev");
+    c.check(ret, "w47 diag tick rev ret=1");
+    for (const std::string& line : g_out)
+        c.check(true, line.c_str());
+}
+DT_TEST(wave47, w47_diag_rs_key) {
+    using namespace wave47;
+    Sides s;
+    Fns f;
+    if (!setup(c, s, f)) return;
+    c.check(true, "w47 diag checkpoint sebelum rs_key");
+    for (int32_t key : {-5, 0, 48, 81, 96, 1000, 1023, 1100}) {
+        int32_t o = f.rsKey[0](key);
+        int32_t r = f.rsKey[1](key);
+        c.check(o == r,
+                (std::string("w47 diag rs_key ") + num(key) +
+                 " orig=" + num(o) + " rev=" + num(r))
+                    .c_str());
+    }
+    c.check(true, "w47 diag checkpoint sesudah rs_key");
 }
