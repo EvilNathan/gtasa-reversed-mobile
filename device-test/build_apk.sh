@@ -38,7 +38,9 @@ echo "libGTASA.so sha256: $(sha256sum "$BUILD/lib/arm64-v8a/libGTASA.so" | cut -
 python3 tools/gl_recorder_gen.py --check-orig "$BUILD/gl-undef-orig.txt"
 
 # 1. reversed code as static lib (arm64)
-cmake -S "$ROOT" -B "$ROOT/build-android" \
+GEN_ARGS=()
+[ -n "${CMAKE_GENERATOR:-}" ] && GEN_ARGS=(-G "$CMAKE_GENERATOR")
+cmake -S "$ROOT" -B "$ROOT/build-android" "${GEN_ARGS[@]}" \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
     -DCMAKE_BUILD_TYPE=Release >/dev/null
@@ -149,10 +151,13 @@ cp -f "$TC/../sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
     "$BUILD/lib/arm64-v8a/libc++_shared.so"
 
 # 6. Java -> dex
+# Windows build-tools only ship d8.bat/apksigner.bat: fall back to PATH shim.
+D8="$BT/d8"; [ -x "$D8" ] || D8=d8
+APKSIGNER="$BT/apksigner"; [ -x "$APKSIGNER" ] || APKSIGNER=apksigner
 find src -name '*.java' > "$BUILD/sources.txt"
 "$JAVA_HOME/bin/javac" -source 17 -target 17 -cp "$PLATFORM" \
     -d "$BUILD/classes" @"$BUILD/sources.txt"
-"$BT/d8" --lib "$PLATFORM" --output "$BUILD/dex" \
+"$D8" --lib "$PLATFORM" --output "$BUILD/dex" \
     $(find "$BUILD/classes" -name '*.class')
 
 # 7. package + sign (debug keystore, local only)
@@ -162,7 +167,7 @@ cp -f "$BUILD/dex/classes.dex" "$BUILD/classes.dex"
 (cd "$BUILD" && zip -q -r unsigned.apk classes.dex lib)
 "$BT/zipalign" -f -p 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
 KEYSTORE="${KEYSTORE:-$HOME/.android/debug.keystore}"
-"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android \
+"$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android \
     --key-pass pass:android --out "$BUILD/gtarev-test.apk" "$BUILD/aligned.apk"
-"$BT/apksigner" verify --print-certs "$BUILD/gtarev-test.apk" | head -3
+"$APKSIGNER" verify --print-certs "$BUILD/gtarev-test.apk" | head -3
 echo "APK: $BUILD/gtarev-test.apk ($(du -h "$BUILD/gtarev-test.apk" | cut -f1))"
