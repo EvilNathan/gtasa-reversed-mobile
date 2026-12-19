@@ -80,7 +80,13 @@ namespace b4 {
 std::vector<std::string> g_out;
 bool g_inClaim = false;
 bool g_inRec = false;
-std::map<std::string, int> g_count;
+// Meyers (batch34 cluster B): .init_array libdtrev dineuter,
+// jadi global std::map ter-nol tidak valid (rb-tree header
+// harus menunjuk dirinya); function-local static guard-init jalan.
+auto& countMap() {
+    static std::map<std::string, int> m;
+    return m;
+}
 std::string g_hookSink;
 int g_hookOcc = 0;
 std::function<void()> g_hook;
@@ -121,7 +127,7 @@ void logSink(const std::string& s) {
     out(s);
     g_inRec = false;
 }
-int nextCount(const std::string& name) { return ++g_count[name]; }
+int nextCount(const std::string& name) { return ++countMap()[name]; }
 void maybeHook(const std::string& name, int occ) {
     if (g_hookDone || name != g_hookSink || occ != g_hookOcc || !g_hook)
         return;
@@ -142,7 +148,7 @@ void setHook(const std::string& sink, int occ,
 }
 void resetScript() {
     g_out.clear();
-    g_count.clear();
+    countMap().clear();
     g_fabs.clear();
     g_hook = nullptr;
     g_hookDone = true;
@@ -512,10 +518,10 @@ DT_TEST(batch4_gameplatform, batch4_gdtor_l03,
                "batch4_gdtor_l03"))
         return;
     auto snap = [&](int side) {
-        out("state l03 col=" + num(g_count["CColModelD1"]) +
-            ",sound=" + num(g_count["CAESoundD1"]) +
-            ",matrix=" + num(g_count["CMatrixD1"]) +
-            ",term=" + num(g_count["Terminate"]));
+        out("state l03 col=" + num(countMap()["CColModelD1"]) +
+            ",sound=" + num(countMap()["CAESoundD1"]) +
+            ",matrix=" + num(countMap()["CMatrixD1"]) +
+            ",term=" + num(countMap()["Terminate"]));
         // vptr akhir: garages elem0/49 + water sub0 = audio.
         const void* v0 = atc<const void*>(globs[1].storage[side], 0);
         const void* v49 =
@@ -673,12 +679,12 @@ DT_TEST(batch4_gameplatform, batch4_gdtor_l05,
         return;
     auto snap = [&](int side) {
         (void)side;
-        out("state l05 intel=" + num(g_count["IntelFlush"]) +
-            ",member=" + num(g_count["MemberFlush"]) +
-            ",flush=" + num(g_count["TaskSeqFlush"]) +
-            ",taskd2=" + num(g_count["TaskComplexD2"]) +
-            ",col=" + num(g_count["CColModelD1"]) +
-            ",matrix=" + num(g_count["CMatrixD1"]));
+        out("state l05 intel=" + num(countMap()["IntelFlush"]) +
+            ",member=" + num(countMap()["MemberFlush"]) +
+            ",flush=" + num(countMap()["TaskSeqFlush"]) +
+            ",taskd2=" + num(countMap()["TaskComplexD2"]) +
+            ",col=" + num(countMap()["CColModelD1"]) +
+            ",matrix=" + num(countMap()["CMatrixD1"]));
     };
     script(c,
            {"IntelFlush[sink](ms_groups+8384)",

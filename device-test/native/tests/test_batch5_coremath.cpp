@@ -192,6 +192,16 @@ alignas(16) unsigned char g_fab[kFabCount][kFabSize];
 std::vector<std::string> g_out;
 bool g_inClaim = false;
 bool g_inRecorder = false;
+// Guard perekam (fix cluster A crash-massal batch34): dipasang
+// SEBELUM string log dibangun dan dilepas sesudah lokal string
+// hancur, agar alokasi/dealokasi perekam sendiri passthrough ke
+// allocator asli, bukan tercatat sebagai sink klaim / arena /
+// nullptr. Dideklarasikan sebelum lokal lain di perekam.
+struct RecGuard {
+    bool saved;
+    RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
+    ~RecGuard() { g_inRecorder = saved; }
+};
 int g_side = 0;
 std::vector<void*> g_curFns;
 
@@ -203,7 +213,12 @@ std::string fbits(float f) {
     std::snprintf(buf, sizeof buf, "%08x", u);
     return buf;
 }
-void out(const std::string& s) { g_out.push_back(s); }
+void out(const std::string& s) {
+    bool saved = g_inRecorder;
+    g_inRecorder = true;
+    g_out.push_back(s);
+    g_inRecorder = saved;
+}
 unsigned char* fab(int i) { return g_fab[i]; }
 template <typename T> T& at(void* base, size_t off) {
     return *reinterpret_cast<T*>(
@@ -1766,11 +1781,76 @@ void setRetFloat(Capture& cap, int sidx, float f) {
     uint64_t bits = u;
     std::memcpy(&cap.retD[sidx], &bits, 8);
 }
+// Implementasi asli allocator/libc per DSO: nilai slot GOT lama
+// saat patch (GotPatch.old di setupCase), bukan dlsym RTLD_NEXT
+// (urutan interposisi tidak deterministik di sini). Passthrough
+// memakai old sisi rev bila ada: kode adapter hidup di DSO rev,
+// jadi pasangan alloc/free adapter harus memakai allocator yang
+// sama walau g_side sedang menunjuk sisi orig; panggilan
+// allocator badan orig hanya terjadi di dalam claim (log+arena
+// preset / bocor), bukan passthrough.
+void* g_realFn[kNumSinks][2] = {};
+bool passthroughAllocLibc(int id, Capture& cap) {
+    const char* n = g_sinks[id].mangled;
+    void* real = g_realFn[id][1] ? g_realFn[id][1] : g_realFn[id][0];
+    if (!real) return false;
+    if (!std::strcmp(n, "_Znwm") || !std::strcmp(n, "_Znam") ||
+        !std::strcmp(n, "malloc")) {
+        using Fn = void* (*)(size_t);
+        cap.retX = (uint64_t)(uintptr_t)reinterpret_cast<Fn>(real)(
+            (size_t)cap.x[0]);
+    } else if (!std::strcmp(n, "_ZdlPv") ||
+               !std::strcmp(n, "_ZdaPv") ||
+               !std::strcmp(n, "free")) {
+        using Fn = void (*)(void*);
+        reinterpret_cast<Fn>(real)((void*)(uintptr_t)cap.x[0]);
+    } else if (!std::strcmp(n, "rand")) {
+        using Fn = int (*)();
+        cap.retX = (uint64_t)(uint32_t)reinterpret_cast<Fn>(real)();
+    } else if (!std::strcmp(n, "srand")) {
+        using Fn = void (*)(unsigned);
+        reinterpret_cast<Fn>(real)((unsigned)cap.x[0]);
+    } else if (!std::strcmp(n, "qsort")) {
+        using Fn = void (*)(void*, size_t, size_t,
+                            int (*)(const void*, const void*));
+        reinterpret_cast<Fn>(real)(
+            (void*)(uintptr_t)cap.x[0], (size_t)cap.x[1],
+            (size_t)cap.x[2],
+            reinterpret_cast<int (*)(const void*, const void*)>(
+                (uintptr_t)cap.x[3]));
+    } else if (!std::strcmp(n, "strncmp")) {
+        using Fn = int (*)(const char*, const char*, size_t);
+        cap.retX = (uint64_t)(uint32_t)reinterpret_cast<Fn>(real)(
+            (const char*)(uintptr_t)cap.x[0],
+            (const char*)(uintptr_t)cap.x[1], (size_t)cap.x[2]);
+    } else if (!std::strcmp(n, "strtok")) {
+        using Fn = char* (*)(char*, const char*);
+        cap.retX = (uint64_t)(uintptr_t)reinterpret_cast<Fn>(real)(
+            (char*)(uintptr_t)cap.x[0],
+            (const char*)(uintptr_t)cap.x[1]);
+    } else if (!std::strcmp(n, "strcasecmp")) {
+        using Fn = int (*)(const char*, const char*);
+        cap.retX = (uint64_t)(uint32_t)reinterpret_cast<Fn>(real)(
+            (const char*)(uintptr_t)cap.x[0],
+            (const char*)(uintptr_t)cap.x[1]);
+    } else {
+        return false;
+    }
+    return true;
+}
 extern "C" void b5cm_handler(int id, Capture* capPtr) {
     Capture& cap = *capPtr;
     cap.retX = 0;
     cap.retD[0] = cap.retD[1] = cap.retD[2] = 0.0;
-    if (!g_inClaim || g_inRecorder) return;
+    if (!g_inClaim || g_inRecorder) {
+        // Di luar claim / di dalam perekam: allocator/libc wajib
+        // passthrough implementasi asli (alokasi adapter sendiri
+        // sesudah setup, string log, g_out); sink lain tetap
+        // no-op dengan retX=0 seperti sebelumnya.
+        passthroughAllocLibc(id, cap);
+        return;
+    }
+    RecGuard recGuard;
     const Sink& sink = g_sinks[id];
     int idx = g_sinkCount[id]++;
     Preset preset = presetAt(id, idx);
@@ -2233,9 +2313,7 @@ extern "C" void b5cm_handler(int id, Capture* capPtr) {
         line += ",ret=" + num((long long)(int32_t)preset.i);
     }
     line += ")";
-    g_inRecorder = true;
     out(line);
-    g_inRecorder = false;
     if (sem == "scanworld" && argsX[2]) {
         auto cb = (void (*)(int, int))(uintptr_t)argsX[2];
         for (auto& coord : g_scanCoords) {
@@ -2245,6 +2323,7 @@ extern "C" void b5cm_handler(int id, Capture* capPtr) {
             g_inRecorder = false;
             cb(coord.first, coord.second);
         }
+        g_inRecorder = true;  // pulihkan guard perekam
     }
     if (g_hook && !g_hookDone && g_hookLabel &&
         (std::strcmp(sink.label, g_hookLabel) == 0 ||
@@ -2252,10 +2331,9 @@ extern "C" void b5cm_handler(int id, Capture* capPtr) {
         idx + 1 == g_hookAt) {
         g_hookDone = true;
         bool savedClaim = g_inClaim, savedRec = g_inRecorder;
-        g_inRecorder = true;
         out(std::string("mutasi/reentransi@") + sink.label);
-        g_inRecorder = false;
         auto hook = g_hook;
+        g_inRecorder = false;
         hook();
         g_inClaim = savedClaim;
         g_inRecorder = savedRec;
@@ -3560,6 +3638,7 @@ template <int N>
 int64_t virtStub(int64_t x0, int64_t x1, int64_t x2, float s0,
                  float s1, float s2) {
     if (!g_inClaim || g_inRecorder) return 0;
+    RecGuard recGuard;
     int idx = g_virtCount[N]++;
     Preset preset;
     if (!g_virtPreset[N].empty())
@@ -3592,9 +3671,7 @@ int64_t virtStub(int64_t x0, int64_t x1, int64_t x2, float s0,
                  ? ptrTag((const void*)(uintptr_t)ret)
                  : num((long long)ret)) +
             ")";
-    g_inRecorder = true;
     out(line);
-    g_inRecorder = false;
     uint32_t fb[4];
     float fv[4] = {preset.vec[0], preset.vec[1], preset.vec[2],
                    preset.f};
@@ -3814,6 +3891,14 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
                     if (!patches.patches.back().apply(slot,
                                                       g_recFn[s]))
                         ok = false;
+                    // Simpan implementasi asli per DSO untuk
+                    // passthrough allocator/libc di handler.
+                    // Nama polos menang atas rev_/alias: slot
+                    // polos DSO rev dipakai adapter sendiri.
+                    if (patches.patches.back().old &&
+                        (n == 0 || !g_realFn[s][side]))
+                        g_realFn[s][side] =
+                            patches.patches.back().old;
                 }
             }
         }

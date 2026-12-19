@@ -111,7 +111,15 @@ bool gCheckIplPosn = false;
 int32 numEntityIndexArrays = 0;
 CEntity** ppEntityArrayToUpdate = nullptr;
 CEntity** ppEntityIndexArray[40];
-int32 entityAreaCode = 0;
+// Asm label unik: ColStore.cpp punya entityAreaCode
+// anon-namespace bermangled sama (_ZN12_GLOBAL__N_114...),
+// sehingga aturan globalize device-test (hanya nama
+// berdefinisi tepat 1x) tidak mengekspor keduanya. Label
+// Ipl ini membuatnya terdefinisi tepat 1x dan ter-globalize
+// sebagai rev__ZN12_GLOBAL__N_117entityAreaCodeIplE untuk
+// adapter batch4 gd2; salinan ColStore ikut jadi unik
+// dengan nama lamanya (cluster B fail-massal batch34).
+int32 entityAreaCode asm("_ZN12_GLOBAL__N_117entityAreaCodeIplE") = 0;
 
 // CEntity fields this TU touches, by DWARF offset (Entity.h).
 // m_pLod holds the LOD index (as an integer) until LoadIpl /

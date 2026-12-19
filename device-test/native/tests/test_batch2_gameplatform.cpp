@@ -171,6 +171,13 @@ std::vector<void**> findGotSlots(uintptr_t base,
         for (size_t i = 0; i < n; ++i) {
             const auto* r =
                 reinterpret_cast<const Elf64_Rela*>(tab) + i;
+            // Hanya slot GOT asli; ABS64 .data.rel.ro (mis.
+            // RsGlobal+addend) bukan slot GOT. Pola
+            // test_batch4_world.cpp:1507.
+            unsigned type = ELF64_R_TYPE(r->r_info);
+            if (type != R_AARCH64_JUMP_SLOT &&
+                type != R_AARCH64_GLOB_DAT)
+                continue;
             uint32_t sym = ELF64_R_SYM(r->r_info);
             const auto* s =
                 reinterpret_cast<const Elf64_Sym*>(symtab) + sym;

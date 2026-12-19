@@ -197,8 +197,17 @@ const std::map<std::string, std::string>& shapes() {
 
 std::vector<std::string> g_log;
 std::vector<std::unique_ptr<FakeObj>> g_pool;
-std::map<std::string, std::unique_ptr<Method>> g_methods;
-Preset g_preset;
+// Meyers (batch34 cluster B): .init_array libdtrev dineuter,
+// jadi global std::map ter-nol tidak valid dan default member
+// Preset hilang; function-local static guard-init tetap jalan.
+auto& methods() {
+    static std::map<std::string, std::unique_ptr<Method>> m;
+    return m;
+}
+auto& presetState() {
+    static Preset p;
+    return p;
+}
 int g_nextId = 1;
 int g_serviceSentinel = 0;
 int g_classSentinel = 0;
@@ -246,11 +255,11 @@ void resetFake() {
     g_nextId = 1;
 }
 Method* methodSentinel(const std::string& name) {
-    auto it = g_methods.find(name);
-    if (it == g_methods.end()) {
+    auto it = methods().find(name);
+    if (it == methods().end()) {
         auto m = std::make_unique<Method>();
         m->name = name;
-        it = g_methods.emplace(name, std::move(m)).first;
+        it = methods().emplace(name, std::move(m)).first;
     }
     return it->second.get();
 }
@@ -326,17 +335,17 @@ void fvCallVoidMethodV(void*, void* thiz, void* mid, va_list ap) {
 unsigned char fvCallBooleanMethodV(void*, void* thiz, void* mid,
                                    va_list ap) {
     std::string s = logCall("CallBoolean", thiz, mid, ap);
-    s += " ret=" + std::to_string(g_preset.retBool);
+    s += " ret=" + std::to_string(presetState().retBool);
     g_log.push_back(s);
-    return static_cast<unsigned char>(g_preset.retBool);
+    return static_cast<unsigned char>(presetState().retBool);
 }
 void* fvCallObjectMethodV(void*, void* thiz, void* mid, va_list ap) {
     std::string s = logCall("CallObject", thiz, mid, ap);
-    if (g_preset.retNull) {
+    if (presetState().retNull) {
         g_log.push_back(s + " ret=null");
         return nullptr;
     }
-    FakeObj* o = newObj(true, g_preset.retString);
+    FakeObj* o = newObj(true, presetState().retString);
     g_log.push_back(s + " ret=#" + std::to_string(o->id) + ":" +
                     esc(o->utf));
     return o;
@@ -346,7 +355,7 @@ void* fvNewObjectV(void*, void* cls, void* mid, va_list ap) {
     std::string s = "NewObject class=" + refDesc(cls) +
                     " ctor=" + methodDesc(mid) +
                     " arg=" + refDesc(arg);
-    if (g_preset.nullNewObject) {
+    if (presetState().nullNewObject) {
         g_log.push_back(s + " ret=null");
         return nullptr;
     }
@@ -370,8 +379,8 @@ void fvExceptionDescribe(void*) {
 }
 unsigned char fvExceptionCheck(void*) {
     g_log.push_back(std::string("ExceptionCheck -> ") +
-                    (g_preset.exception ? "1" : "0"));
-    return g_preset.exception ? 1 : 0;
+                    (presetState().exception ? "1" : "0"));
+    return presetState().exception ? 1 : 0;
 }
 void* fvNewStringUTF(void*, const char* s) {
     FakeObj* o = newObj(true, s ? s : "");
@@ -582,10 +591,10 @@ void conflictHandler(unsigned char* localData, int localSize,
                            : 0);
     g_log.push_back("handler local=" + esc(local) +
                     " server=" + esc(server));
-    size_t n = g_preset.resolved.size();
+    size_t n = presetState().resolved.size();
     unsigned char* buf =
         static_cast<unsigned char*>(std::malloc(n ? n : 1));
-    if (n) std::memcpy(buf, g_preset.resolved.data(), n);
+    if (n) std::memcpy(buf, presetState().resolved.data(), n);
     *resolvedData = buf;
     *resolvedSize = static_cast<int>(n);
 }
@@ -737,7 +746,7 @@ struct Outcome {
 template <typename F>
 Outcome runSide(Sides& s, int side, const Preset& preset, F&& f) {
     resetFake();
-    g_preset = preset;
+    presetState() = preset;
     *s.service = preset.startNull
                      ? nullptr
                      : static_cast<void*>(&g_serviceSentinel);

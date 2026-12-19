@@ -184,8 +184,17 @@ std::vector<std::string> g_log;
 std::vector<std::string> g_events;  // hook event rev saja
 std::vector<std::string> g_revOnly; // hook logPrint rev saja
 std::vector<std::unique_ptr<FakeObj>> g_pool;
-std::map<std::string, std::unique_ptr<Method>> g_methods;
-Preset g_preset;
+// Meyers (batch34 cluster B): .init_array libdtrev dineuter,
+// jadi global std::map ter-nol tidak valid dan default member
+// Preset hilang; function-local static guard-init tetap jalan.
+auto& methods() {
+    static std::map<std::string, std::unique_ptr<Method>> m;
+    return m;
+}
+auto& presetState() {
+    static Preset p;
+    return p;
+}
 size_t g_iIdx = 0, g_bIdx = 0, g_fIdx = 0, g_sIdx = 0;
 int g_nextId = 1;
 int g_thizSentinel = 0;
@@ -220,18 +229,18 @@ FakeObj* findObj(void* p) {
     return nullptr;
 }
 Method* findMethod(void* p) {
-    for (auto& kv : g_methods)
+    for (auto& kv : methods())
         if (kv.second.get() == p) return kv.second.get();
     return nullptr;
 }
 Method* methodSentinel(const char* name, const char* sig) {
     std::string key = std::string(name) + "|" + sig;
-    auto it = g_methods.find(key);
-    if (it == g_methods.end()) {
+    auto it = methods().find(key);
+    if (it == methods().end()) {
         auto m = std::make_unique<Method>();
         m->name = name;
         m->sig = sig;
-        it = g_methods.emplace(key, std::move(m)).first;
+        it = methods().emplace(key, std::move(m)).first;
     }
     return it->second.get();
 }
@@ -254,19 +263,19 @@ void resetFake() {
     g_iIdx = g_bIdx = g_fIdx = g_sIdx = 0;
 }
 int nextInt() {
-    return g_iIdx < g_preset.ints.size()
-               ? g_preset.ints[g_iIdx++]
-               : g_preset.retInt;
+    return g_iIdx < presetState().ints.size()
+               ? presetState().ints[g_iIdx++]
+               : presetState().retInt;
 }
 int nextBool() {
-    return g_bIdx < g_preset.bools.size()
-               ? g_preset.bools[g_bIdx++]
-               : g_preset.retBool;
+    return g_bIdx < presetState().bools.size()
+               ? presetState().bools[g_bIdx++]
+               : presetState().retBool;
 }
 float nextFloat() {
-    return g_fIdx < g_preset.floats.size()
-               ? g_preset.floats[g_fIdx++]
-               : g_preset.retFloat;
+    return g_fIdx < presetState().floats.size()
+               ? presetState().floats[g_fIdx++]
+               : presetState().retFloat;
 }
 std::string f32bits(float v) {
     uint32_t bits;
@@ -279,7 +288,7 @@ std::string f32bits(float v) {
 void* fvFindClass(void*, const char* name) {
     std::string s = std::string("FindClass ") +
                     esc(name ? name : "(null)");
-    if (g_preset.findClassNull) {
+    if (presetState().findClassNull) {
         g_log.push_back(s + " ret=null");
         return nullptr;
     }
@@ -291,7 +300,7 @@ void* fvGetMethodID(void*, void* cls, const char* name,
     std::string s = "GetMethodID " + refDesc(cls) + " " +
                     (name ? name : "(null)") + " " +
                     (sig ? sig : "(null)");
-    if (g_preset.getMethodIdNull) {
+    if (presetState().getMethodIdNull) {
         g_log.push_back(s + " ret=null");
         return nullptr;
     }
@@ -329,8 +338,8 @@ void fvReleaseStringUTFChars(void*, void* str,
 }
 unsigned char fvExceptionCheck(void*) {
     g_log.push_back(std::string("ExceptionCheck ret=") +
-                    (g_preset.exception ? "1" : "0"));
-    return g_preset.exception ? 1 : 0;
+                    (presetState().exception ? "1" : "0"));
+    return presetState().exception ? 1 : 0;
 }
 void fvExceptionDescribe(void*) {
     g_log.push_back("ExceptionDescribe");
@@ -400,13 +409,13 @@ std::string logCall(const char* kind, void* thiz, void* mid,
     return s;
 }
 void* callObjectResult(const std::string& s) {
-    if (g_preset.retNull) {
+    if (presetState().retNull) {
         g_log.push_back(s + " ret=null");
         return nullptr;
     }
-    std::string utf = g_sIdx < g_preset.strings.size()
-                          ? g_preset.strings[g_sIdx++]
-                          : g_preset.retString;
+    std::string utf = g_sIdx < presetState().strings.size()
+                          ? presetState().strings[g_sIdx++]
+                          : presetState().retString;
     FakeObj* o = newObj(utf);
     g_log.push_back(s + " ret=" + refDesc(o));
     return o;
@@ -500,11 +509,11 @@ struct FakeVmEnv {
     }
     static int attach(void*, void** env, void*) {
         g_log.push_back("AttachCurrentThread rc=" +
-                        std::to_string(g_preset.attachRc));
-        *env = g_preset.attachRc == 0
+                        std::to_string(presetState().attachRc));
+        *env = presetState().attachRc == 0
                    ? static_cast<void*>(&instance().envPtr)
                    : nullptr;
-        return g_preset.attachRc;
+        return presetState().attachRc;
     }
     static int detach(void*) {
         g_log.push_back("DetachCurrentThread");
@@ -890,7 +899,7 @@ bool setup(dt::Ctx& c, Sides& s) {
     installHooks(rHost());
 
     resetFake();
-    g_preset = Preset{};
+    presetState() = Preset{};
     void* eo = oEnv();
     resetFake();
     void* er = rEnv();
@@ -909,7 +918,7 @@ struct Outcome {
 template <typename F>
 Outcome runSide(const Preset& preset, F&& f) {
     resetFake();
-    g_preset = preset;
+    presetState() = preset;
     std::string ret = f();
     return {g_log, g_events, g_revOnly, ret};
 }

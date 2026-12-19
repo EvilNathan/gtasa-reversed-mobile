@@ -11,25 +11,39 @@
 // bank.md memberi kedelapannya parsial (global radio/engine/
 // hardware/kamera/timer hidup, rand/probabilitas, CFont,
 // file/settings). Alasan itu gugur dengan perekam GOT pola
-// wave37-64: 53 sink wajib + 2 sink opsional (ctor CRGBA
+// wave37-64: 52 sink wajib + 2 sink opsional (ctor CRGBA
 // C1/C2, senyap) diganti perekam preset/queue lewat slot GOT
 // di kedua DSO (kandidat nama mangled ledger + awalan "rev_"
-// untuk sisi rev; semua slot yang ditemukan dipatch), dan 22
+// untuk sisi rev; semua slot yang ditemukan dipatch), dan 23
 // global data (CTimer pause/time, CClock + daysInMonth,
 // TheCamera, AEAudioHardware, AudioEngine, s_bForceAudible,
 // FrontEndMenuManager, RsGlobal, HudColour,
 // MobileSettings::settings, 4 history radio, special DJ
-// banter pending/index) dialihkan lewat slot GOT-nya ke
-// storage fabrikasi per sisi. Setup per case hanya mematch
+// banter pending/index, CGame::currArea) dialihkan lewat
+// slot GOT-nya ke storage fabrikasi per sisi. Setup per case hanya mematch
 // sink/global mask case itu, jadi slot yang hilang hanya
 // menggagalkan case terkait. Helper se-class yang bukan
 // klaim file ini (IsRadioOn, IsVehicleRadioActive,
 // GetRadioStationName, StartRadio 4-arg saat dipanggil dari
-// case lain, StopRadio, QueueUpTracksForStation,
-// ChooseIdentIndex, TrackRadioStation, ChooseTracksForStation,
-// ResetStatistics) juga sink perekam, bukan dijalankan asli,
-// supaya yang teruji murni badan simbol yang diklaim case
-// itu. Tidak ada engine/hardware/kamera/pad/font/vehicle
+// case lain, StopRadio, ResetStatistics) juga sink perekam,
+// bukan dijalankan asli. PENGECUALIAN batch34 cluster D:
+// QueueUpTracksForStation, ChooseIdentIndex,
+// TrackRadioStation, ChooseTracksForStation slot GOT-nya
+// absen di orig (direct-bl se-TU; TERAMATI relokasi ELF,
+// dua yang terakhir di luar daftar fail-massal) --
+// keempatnya BUKAN sink lagi, kedua sisi menjalankan
+// aslinya atas radio fabrikasi + history/special/currArea
+// ter-redirect, dengan sub-sink perekam
+// GetRandomNumberInRange, ResolveProbability,
+// LaRiotsActiveHere, ForecastWeather, GetStatValue untuk
+// men-steer jalur Choose*Index secara deterministik
+// (preset random wajib in-range tabel). Konsekuensi
+// dinyatakan: tabel gRadio* tiap DSO ikut teruji;
+// station 12 Queue type4 membaca tabel di luar dimensi
+// [12] (numTracks/music/intro/outro row 12) dan adjacency
+// .data orig vs rev berbeda TERAMATI, jadi skrip
+// station12 diperkirakan log-beda pada rerun -- itu
+// temuan rev (dimensi tabel), bukan ditutupi adapter. Tidak ada engine/hardware/kamera/pad/font/vehicle
 // hidup: semua yang disentuh badan adalah log perekam +
 // storage fabrikasi (radio 0x370, requested+0x88/active+0xC4
 // tRadioSettings 0x3C, tracking+0x100 stride 0x2C,
@@ -37,8 +51,7 @@
 // vehicle type+0x738, TheCamera wide+0x43/speed+0x128,
 // RsGlobal w+0x8/h+0xC, FrontEndMenuManager+0x80,
 // MobileSettings+0x218). Semantik perekam yang memutasi
-// dinyatakan eksplisit: QueueUpTracksForStation perekam
-// menaikkan *index sesudah mencatatnya (mengisi antrean),
+// dinyatakan eksplisit:
 // GetPositionRelativeToCamera perekam menulis vektor preset
 // ke out, CHudColours::GetRGBA perekam menulis byte preset
 // ke out-param, ctor CRGBA perekam menulis 4 byte argumennya
@@ -355,6 +368,7 @@ struct Fixture {
     uint8_t forceAudible = 0;
     int8_t specialPending = 0;
     int8_t specialIndex = 0;
+    int32_t currArea = 0;
 };
 Fixture g_fix[2];
 int g_side = 0;
@@ -428,7 +442,6 @@ struct Preset {
     Queue isRadioOn;
     Queue ambActive;
     Queue ambOverride;
-    Queue trackRadio;
     Queue random;
     Queue slowMo;
     Queue effectsBits;
@@ -443,8 +456,9 @@ struct Preset {
     Queue lastStation;
     Queue activeTrack;
     Queue resolveProb;
-    Queue queueRet;
-    Queue chooseIdent;
+    Queue laRiots;
+    Queue forecast;
+    Queue statValue;
     Queue vehPick;          // 0=null, 1=VEHICLE
     Queue vehActive;
     Queue fontHeightBits;
@@ -500,18 +514,6 @@ uint8_t rec_AmbOverride(void* self) {
     out("CAudioEngine::DoesAmbienceTrackOverrideRadio(" +
         tagPtr(self) + ")->" + num(ret) + mark);
     return (uint8_t)ret;
-}
-uint8_t rec_TrackRadio(void* self, int8_t station, uint8_t flag) {
-    std::string mark;
-    long long ret = qnext(g_pre.trackRadio, 0, mark);
-    out("CAERadioTrackManager::TrackRadioStation(" + tagPtr(self) +
-        "," + num(station) + "," + num(flag) + ")->" + num(ret) +
-        mark);
-    return (uint8_t)ret;
-}
-void rec_ChooseTracks(void* self, int8_t station) {
-    out("CAERadioTrackManager::ChooseTracksForStation(" +
-        tagPtr(self) + "," + num(station) + ")");
 }
 int32_t rec_GetRandom(int32_t lo, int32_t hi) {
     std::string mark;
@@ -644,23 +646,25 @@ uint8_t rec_ResolveProb(float p) {
         ")->" + num(ret) + mark);
     return (uint8_t)ret;
 }
-uint8_t rec_QueueUp(void* self, int8_t station, int8_t* index,
-                    int8_t trackType, void* settings) {
+uint8_t rec_LaRiots() {
     std::string mark;
-    long long ret = qnext(g_pre.queueRet, 1, mark);
-    out("CAERadioTrackManager::QueueUpTracksForStation(" +
-        tagPtr(self) + "," + num(station) + ",index=" +
-        num(index ? *index : -99) + "," + num(trackType) + "," +
-        tagPtr(settings) + ")->" + num(ret) + mark);
-    if (index) *index = (int8_t)(*index + 1);
+    long long ret = qnext(g_pre.laRiots, 0, mark);
+    out("CGameLogic::LaRiotsActiveHere()->" + num(ret) + mark);
     return (uint8_t)ret;
 }
-int32_t rec_ChooseIdent(void* self, int8_t station) {
+uint8_t rec_Forecast(int32_t weather, int32_t hours) {
     std::string mark;
-    long long ret = qnext(g_pre.chooseIdent, -1, mark);
-    out("CAERadioTrackManager::ChooseIdentIndex(" + tagPtr(self) +
-        "," + num(station) + ")->" + num(ret) + mark);
-    return (int32_t)ret;
+    long long ret = qnext(g_pre.forecast, 0, mark);
+    out("CWeather::ForecastWeather(" + num(weather) + "," +
+        num(hours) + ")->" + num(ret) + mark);
+    return (uint8_t)ret;
+}
+float rec_StatValue(uint16_t id) {
+    std::string mark;
+    long long ret = qnext(g_pre.statValue, 0, mark);
+    out("CStats::GetStatValue(" + num(id) + ")->" + num(ret) +
+        mark);
+    return (float)ret;
 }
 void rec_PlayTrackHW(void* self, uint32_t track, int32_t next,
                      uint32_t playTime, int8_t flags, bool userA,
@@ -874,6 +878,7 @@ void seedBase(int side) {
     F.forceAudible = 0;
     F.specialPending = 9;
     F.specialIndex = 9;
+    F.currArea = 0;
     for (int i = 0; i < 16; ++i) F.name[i] = (uint16_t)('A' + i);
 }
 
@@ -1086,13 +1091,9 @@ const Sink kSinks[] = {
      reinterpret_cast<void*>(&rec_StopAmb), kM_start4, false},
     {"_ZN12CAudioEngine30DoesAmbienceTrackOverrideRadioEv",
      reinterpret_cast<void*>(&rec_AmbOverride), kM_start4, false},
-    {"_ZN20CAERadioTrackManager17TrackRadioStationEah",
-     reinterpret_cast<void*>(&rec_TrackRadio), kM_start4, false},
-    {"_ZN20CAERadioTrackManager22ChooseTracksForStationEa",
-     reinterpret_cast<void*>(&rec_ChooseTracks), kM_start4, false},
     {"_ZN15CAEAudioUtility22GetRandomNumberInRangeEii",
      reinterpret_cast<void*>(&rec_GetRandom),
-     kM_start4 | kM_reset, false},
+     kM_start4 | kM_concat | kM_reset, false},
     {"_ZN6CTimer21GetIsSlowMotionActiveEv",
      reinterpret_cast<void*>(&rec_SlowMo), kM_vol, false},
     {"_ZN16CAEAudioHardware29GetEffectsMasterScalingFactorEv",
@@ -1111,7 +1112,7 @@ const Sink kSinks[] = {
      reinterpret_cast<void*>(&rec_AmbRadio), kM_vol, false},
     {"_ZN16CAEAudioHardware16SetChannelVolumeEstfh",
      reinterpret_cast<void*>(&rec_SetChannelVolume), kM_vol, false},
-    {"_ZN12CAudioEngine20GetCutsceneTrackStatusEv",
+    {"_ZN12CAudioEngine22GetCutsceneTrackStatusEv",
      reinterpret_cast<void*>(&rec_CutsceneStatus), kM_retune, false},
     {"_ZN21CAEVehicleAudioEntity43StaticGetPlayerVehicleAudioSettingsForRadioEv",
      reinterpret_cast<void*>(&rec_StaticSettings), kM_retune, false},
@@ -1129,11 +1130,17 @@ const Sink kSinks[] = {
      reinterpret_cast<void*>(&rec_GetActiveTrackID), kM_concat,
      false},
     {"_ZN15CAEAudioUtility18ResolveProbabilityEf",
-     reinterpret_cast<void*>(&rec_ResolveProb), kM_concat, false},
-    {"_ZN20CAERadioTrackManager23QueueUpTracksForStationEaPaaP14tRadioSettings",
-     reinterpret_cast<void*>(&rec_QueueUp), kM_concat, false},
-    {"_ZN20CAERadioTrackManager16ChooseIdentIndexEa",
-     reinterpret_cast<void*>(&rec_ChooseIdent), kM_concat, false},
+     reinterpret_cast<void*>(&rec_ResolveProb),
+     kM_start4 | kM_concat, false},
+    {"_ZN10CGameLogic17LaRiotsActiveHereEv",
+     reinterpret_cast<void*>(&rec_LaRiots),
+     kM_start4 | kM_concat, false},
+    {"_ZN8CWeather15ForecastWeatherEii",
+     reinterpret_cast<void*>(&rec_Forecast),
+     kM_start4 | kM_concat, false},
+    {"_ZN6CStats12GetStatValueEt",
+     reinterpret_cast<void*>(&rec_StatValue),
+     kM_start4 | kM_concat, false},
     {"_ZN16CAEAudioHardware9PlayTrackEjijcbb",
      reinterpret_cast<void*>(&rec_PlayTrackHW), kM_concat, false},
     {"_Z17FindPlayerVehicleib",
@@ -1160,7 +1167,7 @@ const Sink kSinks[] = {
     {"_ZN5CFont14SetOrientationEh",
      reinterpret_cast<void*>(&rec_FontOrientation), kM_display,
      false},
-    {"_ZN5CFont17SetRightJustifyWrapEf",
+    {"_ZN5CFont19SetRightJustifyWrapEf",
      reinterpret_cast<void*>(&rec_FontRightJustifyWrap), kM_display,
      false},
     {"_ZN5CFont7SetEdgeEa",
@@ -1206,18 +1213,22 @@ const DataSlot kData[] = {
      kM_during | kM_start4 | kM_vol | kM_display},
     {"_ZN6CTimer22m_snTimeInMillisecondsE", nullptr,
      {&g_fix[0].timeMs, &g_fix[1].timeMs},
-     kM_startSet | kM_retune | kM_display},
+     kM_startSet | kM_start4 | kM_retune | kM_display},
     {"_ZN6CTimer31m_snTimeInMillisecondsPauseModeE", nullptr,
      {&g_fix[0].timePauseMs, &g_fix[1].timePauseMs},
      kM_during | kM_start4},
     {"_ZN6CClock19ms_nGameClockMonthsE", nullptr,
-     {&g_fix[0].clockMonths, &g_fix[1].clockMonths}, kM_startSet},
+     {&g_fix[0].clockMonths, &g_fix[1].clockMonths},
+     kM_startSet | kM_start4},
     {"_ZN6CClock17ms_nGameClockDaysE", nullptr,
-     {&g_fix[0].clockDays, &g_fix[1].clockDays}, kM_startSet},
+     {&g_fix[0].clockDays, &g_fix[1].clockDays},
+     kM_startSet | kM_start4},
     {"_ZN6CClock18ms_nGameClockHoursE", nullptr,
-     {&g_fix[0].clockHours, &g_fix[1].clockHours}, kM_startSet},
+     {&g_fix[0].clockHours, &g_fix[1].clockHours},
+     kM_startSet | kM_start4},
     {"_ZN6CClock11daysInMonthE", nullptr,
-     {g_fix[0].daysInMonth, g_fix[1].daysInMonth}, kM_startSet},
+     {g_fix[0].daysInMonth, g_fix[1].daysInMonth},
+     kM_startSet | kM_start4},
     {"TheCamera", nullptr, {g_fix[0].camera, g_fix[1].camera},
      kM_vol | kM_retune | kM_display},
     {"AEAudioHardware", nullptr,
@@ -1227,7 +1238,8 @@ const DataSlot kData[] = {
     {"_ZN23CAEPedSpeechAudioEntity15s_bForceAudibleE", nullptr,
      {&g_fix[0].forceAudible, &g_fix[1].forceAudible}, kM_vol},
     {"FrontEndMenuManager", nullptr,
-     {g_fix[0].frontEnd, g_fix[1].frontEnd}, kM_concat},
+     {g_fix[0].frontEnd, g_fix[1].frontEnd},
+     kM_start4 | kM_concat},
     {"RsGlobal", nullptr, {g_fix[0].rsGlobal, g_fix[1].rsGlobal},
      kM_display},
     {"HudColour", nullptr, {g_fix[0].hudColour, g_fix[1].hudColour},
@@ -1235,19 +1247,28 @@ const DataSlot kData[] = {
     {"_ZN14MobileSettings8settingsE", nullptr,
      {g_fix[0].mobile, g_fix[1].mobile}, kM_reset},
     {"_ZN20CAERadioTrackManager25m_nMusicTrackIndexHistoryE",
-     nullptr, {g_fix[0].musicHist, g_fix[1].musicHist}, kM_reset},
+     nullptr, {g_fix[0].musicHist, g_fix[1].musicHist},
+     kM_start4 | kM_concat | kM_reset},
     {"_ZN20CAERadioTrackManager20m_nIdentIndexHistoryE", nullptr,
-     {g_fix[0].identHist, g_fix[1].identHist}, kM_reset},
+     {g_fix[0].identHist, g_fix[1].identHist},
+     kM_start4 | kM_concat | kM_reset},
     {"_ZN20CAERadioTrackManager21m_nAdvertIndexHistoryE", nullptr,
-     {g_fix[0].advertHist, g_fix[1].advertHist}, kM_reset},
+     {g_fix[0].advertHist, g_fix[1].advertHist},
+     kM_start4 | kM_concat | kM_reset},
     {"_ZN20CAERadioTrackManager23m_nDJBanterIndexHistoryE", nullptr,
-     {g_fix[0].djHist, g_fix[1].djHist}, kM_reset},
+     {g_fix[0].djHist, g_fix[1].djHist},
+     kM_start4 | kM_concat | kM_reset},
     {"_ZN20CAERadioTrackManager25m_nSpecialDJBanterPendingE",
      "_ZN20CAERadioTrackManager24m_nSpecialDJBanterPendingE",
-     {&g_fix[0].specialPending, &g_fix[1].specialPending}, kM_reset},
+     {&g_fix[0].specialPending, &g_fix[1].specialPending},
+     kM_start4 | kM_concat | kM_reset},
     {"_ZN20CAERadioTrackManager23m_nSpecialDJBanterIndexE",
      nullptr,
-     {&g_fix[0].specialIndex, &g_fix[1].specialIndex}, kM_reset},
+     {&g_fix[0].specialIndex, &g_fix[1].specialIndex},
+     kM_start4 | kM_concat | kM_reset},
+    {"_ZN5CGame8currAreaE", nullptr,
+     {&g_fix[0].currArea, &g_fix[1].currArea},
+     kM_start4 | kM_concat},
 };
 
 using VoidSelfFn = void (*)(void*);
@@ -1611,7 +1632,7 @@ DT_TEST(wave65, w65_radio_start4,
     script(c,
            {"IsRadioOn(RADIO)->1", "playPause=1", "pending=0",
             "5:30000/-1"},
-           {"ChooseTracks", "IsAmbienceTrackActive"},
+           {"ResolveProbability", "IsAmbienceTrackActive"},
            "w65 start4 pause radio-on sama",
            run(5, 2, 0.5f, 0, [](int side) {
                g_fix[side].userPause = 1;
@@ -1620,18 +1641,22 @@ DT_TEST(wave65, w65_radio_start4,
     // pause + radio-on tapi active beda: lanjut normal.
     script(c,
            {"IsRadioOn(RADIO)->1", "playPause=1", "pending=1",
-            "ChooseTracksForStation(RADIO,6)"},
+            "time=4242", "ids=1112,1111,1115,-1,-1"},
            {},
            "w65 start4 pause radio-on beda station",
            run(6, 2, 0.5f, 0, [](int side) {
                g_fix[side].userPause = 1;
                g_pre.isRadioOn.set({1});
                g_pre.ambActive.set({0});
-               g_pre.random.set({4242});
+               // ChooseTracks asli: prob 0,95+0,9 lolos ->
+               // Queue type3 (music0/intro/outro), lalu
+               // PlayTime random.
+               g_pre.resolveProb.set({1, 1});
+               g_pre.random.set({0, 1112, 1115, 4242});
            }));
     // station 13 pause radio-on active 13 (clamped).
     script(c, {"playPause=1", "pending=0", "13:30000/-1"},
-           {"ChooseTracks"},
+           {"ResolveProbability"},
            "w65 start4 pause station13",
            run(13, 0, 1.0f, 0, [](int side) {
                g_fix[side].radio[kActive + kSetStation] = 13;
@@ -1644,62 +1669,76 @@ DT_TEST(wave65, w65_radio_start4,
            {"pending=1", "status=3", "station=13", "bass=2",
             "factor=" + fbits(0.25f), "13:-1/-1",
             "requested=set(ids=-1,-1,-1,-1,-1"},
-           {"ChooseTracks", "IsAmbienceTrackActive", "GetRandom"},
+           {"ResolveProbability", "IsAmbienceTrackActive",
+            "GetRandom"},
            "w65 start4 station20 off",
            run(20, 2, 0.25f, 1, [](int) {}));
     // station 12, ambience mati, tracking stopped -1:
     // ChooseTracks + PlayTime random.
     script(c,
            {"IsAmbienceTrackActive(ENGINE)->0",
-            "ChooseTracksForStation(RADIO,12)",
             "GetRandomNumberInRange(0,300000)->12345",
             "time=12345", "pending=1", "status=3", "12:-1/-1"},
-           {"TrackRadioStation"},
+           {},
            "w65 start4 station12 choose",
            run(12, 1, 2.0f, 0, [](int) {
                g_pre.ambActive.set({0});
-               g_pre.random.set({12345});
+               // ChooseTracks asli station12: prob 0,95
+               // lolos, 0,17 advert gagal -> Queue type4
+               // (outro preset aman), lalu PlayTime.
+               // Row12 tabel OOB: log-beda diperkirakan,
+               // lihat header.
+               g_pre.resolveProb.set({1, 0});
+               g_pre.random.set({0, 900, 0, 901, 12345});
            }));
     // tracking stopped >=0 + TrackRadioStation 1: tanpa
     // choose/random, PlayTime utuh.
     script(c,
-           {"TrackRadioStation(RADIO,5,1)->1", "time=1234",
-            "pending=1"},
-           {"ChooseTracks", "GetRandom"},
+           {"time=6965", "pending=1",
+            "ids=981,900,-1,-1,-1"},
+           {"GetRandomNumberInRange(0,300000)"},
            "w65 start4 track-radio sukses",
            run(5, 1, 1.5f, 1, [](int side) {
                unsigned char* trk = g_fix[side].radio + kTracking +
                                     5 * kTrackingStride;
                wr<int32_t>(trk, kTrkStopped, 8000);
+               // Game-clock tracking dibuat negatif supaya
+               // GameClockHoursSince tidak >5; elapsed
+               // 12000 di jendela p2+7000.. -> Queue
+               // type4 asli, PlayTime 12000-35-5000.
+               trk[kTrkClockDays] = (uint8_t)-1;
                g_pre.ambActive.set({0});
-               g_pre.trackRadio.set({1});
+               g_pre.random.set({0, 900});
            }));
     // TrackRadioStation 0: choose + random.
     script(c,
-           {"TrackRadioStation(RADIO,5,0)->0",
-            "ChooseTracksForStation(RADIO,5)", "time=777"},
+           {"time=777", "ids=982,981,984,-1,-1"},
            {},
            "w65 start4 track-radio gagal choose",
            run(5, 1, 1.5f, 0, [](int side) {
                unsigned char* trk = g_fix[side].radio + kTracking +
                                     5 * kTrackingStride;
                wr<int32_t>(trk, kTrkStopped, 8000);
+               // Clock tracking seed (9/10 vs 10/12) =
+               // 26 jam >5 -> Track asli return 0,
+               // ChooseTracks type3 + PlayTime.
                g_pre.ambActive.set({0});
-               g_pre.trackRadio.set({0});
-               g_pre.random.set({777});
+               g_pre.resolveProb.set({1, 1});
+               g_pre.random.set({0, 982, 984, 777});
            }));
     // ambience aktif + pause: StopAmbienceTrack(0), lanjut.
     script(c,
            {"IsAmbienceTrackActive(ENGINE)->1",
             "StopAmbienceTrack(ENGINE,0)", "pending=1",
-            "ChooseTracksForStation(RADIO,5)"},
+            "time=111"},
            {"DoesAmbienceTrackOverrideRadio", "ReportFrontend"},
            "w65 start4 ambience pause stop",
            run(5, 1, 1.5f, 0, [](int side) {
                g_fix[side].userPause = 1;
                g_pre.isRadioOn.set({0});
                g_pre.ambActive.set({1});
-               g_pre.random.set({111});
+               g_pre.resolveProb.set({1, 1});
+               g_pre.random.set({0, 982, 984, 111});
            }));
     // ambience aktif + override: event 0x23, return, requested
     // dan pending utuh.
@@ -1707,7 +1746,7 @@ DT_TEST(wave65, w65_radio_start4,
            {"DoesAmbienceTrackOverrideRadio(ENGINE)->1",
             "ReportFrontendAudioEvent(ENGINE,35", "pending=0",
             "requested=set(ids=100,101,102,103,104"},
-           {"ChooseTracks", "GetRandom"},
+           {"ResolveProbability", "GetRandom"},
            "w65 start4 ambience override return",
            run(6, 2, 0.5f, 0, [](int) {
                g_pre.ambActive.set({1});
@@ -1717,23 +1756,24 @@ DT_TEST(wave65, w65_radio_start4,
     // utuh (uint32 > 2).
     script(c,
            {"DoesAmbienceTrackOverrideRadio(ENGINE)->0",
-            "pending=1", "status=-1",
-            "ChooseTracksForStation(RADIO,6)"},
+            "pending=1", "status=-1", "time=222"},
            {"ReportFrontend"},
            "w65 start4 ambience override mati status-negatif",
            run(6, 2, 0.5f, 0, [](int side) {
                wr<int32_t>(g_fix[side].radio, kRadioStatus, -1);
                g_pre.ambActive.set({1});
                g_pre.ambOverride.set({0});
-               g_pre.random.set({222});
+               g_pre.resolveProb.set({1, 1});
+               g_pre.random.set({0, 1112, 1115, 222});
            }));
     // status 7 utuh.
-    script(c, {"pending=1", "status=7"}, {},
+    script(c, {"pending=1", "status=7", "time=333"}, {},
            "w65 start4 status7 utuh",
            run(5, 1, 1.5f, 0, [](int side) {
                wr<int32_t>(g_fix[side].radio, kRadioStatus, 7);
                g_pre.ambActive.set({0});
-               g_pre.random.set({333});
+               g_pre.resolveProb.set({1, 1});
+               g_pre.random.set({0, 982, 984, 333});
            }));
 }
 
@@ -2187,11 +2227,11 @@ DT_TEST(wave65, w65_radio_concat,
     };
     script(c, {"GetActiveTrackID(HARDWARE)->999",
                "active=set(ids=100,101,102,103,104"},
-           {"QueueUpTracks", "PlayTrack"},
+           {"GetRandomNumberInRange", "PlayTrack"},
            "w65 concat active beda return",
            run([](int) { g_pre.activeTrack.set({999}); }));
     script(c, {"GetActiveTrackID(HARDWARE)->-1"},
-           {"QueueUpTracks", "PlayTrack"},
+           {"GetRandomNumberInRange", "PlayTrack"},
            "w65 concat track1 negatif return",
            run([](int side) {
                wr<int32_t>(g_fix[side].radio,
@@ -2203,15 +2243,13 @@ DT_TEST(wave65, w65_radio_concat,
            {"active=set(ids=101,102,103,104,-1", "prev=100",
             "prevType=0", "prevMusic=10",
             "PlayTrack(HARDWARE,101,102,0,2,0,0)"},
-           {"QueueUpTracks", "ResolveProbability"},
+           {"GetRandomNumberInRange", "ResolveProbability"},
            "w65 concat antrean ada next",
            run([](int) { g_pre.activeTrack.set({101}); }));
-    // station 12, frontend menyala: Queue type4 x2, index
-    // naik 1->2->3 oleh perekam.
+    // station 12, frontend menyala: Queue type4 asli x2.
     script(c,
-           {"QueueUpTracksForStation(RADIO,12,index=1,4,RADIO+0xc4)->1",
-            "QueueUpTracksForStation(RADIO,12,index=2,4,RADIO+0xc4)->1",
-            "PlayTrack(HARDWARE,101,-1,0,2,0,0)"},
+           {"GetRandomNumberInRange(0,900)->901",
+            "PlayTrack(HARDWARE,101,"},
            {"ResolveProbability"},
            "w65 concat station12 frontend",
            run([&](int side) {
@@ -2220,13 +2258,15 @@ DT_TEST(wave65, w65_radio_concat,
                            kActive + kSetTrackIDs + 8, -1);
                g_fix[side].frontEnd[kFrontEndByte] = 1;
                g_pre.activeTrack.set({101});
-               g_pre.queueRet.set({1, 1});
+               // Queue type4 asli x2; row12 OOB, lihat
+               // header (log-beda diperkirakan).
+               g_pre.random.set({0, 900, 0, 901});
            }));
     // station 12, probabilitas 0,17 lolos: type1+4+4.
     script(c,
            {"ResolveProbability(" + fbits(0.17f) + ")->1",
-            "QueueUpTracksForStation(RADIO,12,index=1,1,RADIO+0xc4)",
-            "QueueUpTracksForStation(RADIO,12,index=3,4,RADIO+0xc4)"},
+            "active=set(ids=101,100,",
+            "GetRandomNumberInRange(0,900)->901"},
            {},
            "w65 concat station12 probabilitas lolos",
            run([&](int side) {
@@ -2235,13 +2275,16 @@ DT_TEST(wave65, w65_radio_concat,
                            kActive + kSetTrackIDs + 8, -1);
                g_pre.activeTrack.set({101});
                g_pre.resolveProb.set({1});
-               g_pre.queueRet.set({1, 1, 1});
+               // Queue type1 advert + type4 x2 asli;
+               // type4 terakhir menulis ids[5]
+               // (PlayingID fabrikasi), row12 OOB.
+               g_pre.random.set({100, 0, 900, 0, 901});
            }));
     // station 12, probabilitas gagal: type4 x2.
     script(c,
            {"ResolveProbability(" + fbits(0.17f) + ")->0",
-            "QueueUpTracksForStation(RADIO,12,index=1,4,RADIO+0xc4)"},
-           {"index=1,1,RADIO"},
+            "GetRandomNumberInRange(0,900)->901"},
+           {"GetRandomNumberInRange(66,134)"},
            "w65 concat station12 probabilitas gagal",
            run([&](int side) {
                setActiveStation(side, 12);
@@ -2249,12 +2292,14 @@ DT_TEST(wave65, w65_radio_concat,
                            kActive + kSetTrackIDs + 8, -1);
                g_pre.activeTrack.set({101});
                g_pre.resolveProb.set({0});
-               g_pre.queueRet.set({1, 1});
+               g_pre.random.set({0, 900, 0, 901});
            }));
     // station 0, type sesudah geser 4: Queue type2.
     script(c,
-           {"QueueUpTracksForStation(RADIO,0,index=1,2,RADIO+0xc4)"},
-           {"ResolveProbability", "ChooseIdent"},
+           {"CGameLogic::LaRiotsActiveHere()->0",
+            "active=set(ids=101,5,103,104,-1",
+            "PlayTrack(HARDWARE,101,5,0,2,0,0)"},
+           {"ResolveProbability"},
            "w65 concat station0 queue2",
            run([&](int side) {
                setActiveStation(side, 0);
@@ -2262,32 +2307,35 @@ DT_TEST(wave65, w65_radio_concat,
                wr<int32_t>(g_fix[side].radio,
                            kActive + kSetTrackIDs + 8, -1);
                g_pre.activeTrack.set({101});
-               g_pre.queueRet.set({1});
+               // Queue type2 asli: DJ generic GN
+               // [0,38] lewat LaRiots perekam 0.
+               g_pre.random.set({5});
            }));
     // tracksSince<=1, prob lolos x2, ident valid: ids[1]
     // diganti ident, Queue type3 index 2.
     script(c,
            {"ResolveProbability(" + fbits(0.5f) + ")->1",
-            "ChooseIdentIndex(RADIO,5)->777",
-            "active=set(ids=101,777,103,104,-1",
-            "QueueUpTracksForStation(RADIO,5,index=2,3,RADIO+0xc4)",
-            "PlayTrack(HARDWARE,101,777,0,2,0,0)"},
+            "active=set(ids=101,1106,1112,1111,1115",
+            "PlayTrack(HARDWARE,101,1106,0,2,0,0)"},
            {},
            "w65 concat ident valid queue3",
            run([&](int side) {
+               // Station6: ident asli [1100,1110],
+               // 1106 di luar bad-range; station5
+               // ident 0x782 selalu -1.
+               setActiveStation(side, 6);
                setActiveType(side, 1, 4);
-               g_fix[side].radio[kTracksSince + 5] = 1;
+               g_fix[side].radio[kTracksSince + 6] = 1;
                wr<int32_t>(g_fix[side].radio,
                            kActive + kSetTrackIDs + 8, -1);
                g_pre.activeTrack.set({101});
                g_pre.resolveProb.set({1, 1});
-               g_pre.chooseIdent.set({777});
-               g_pre.queueRet.set({1});
+               g_pre.random.set({1106, 0, 1112, 1115});
            }));
     // ident -1: index tetap 1, Queue type3.
     script(c,
-           {"ChooseIdentIndex(RADIO,5)->-1",
-            "QueueUpTracksForStation(RADIO,5,index=1,3,RADIO+0xc4)"},
+           {"active=set(ids=101,982,981,984,-1",
+            "PlayTrack(HARDWARE,101,982,0,2,0,0)"},
            {},
            "w65 concat ident -1 queue3",
            run([&](int side) {
@@ -2296,14 +2344,15 @@ DT_TEST(wave65, w65_radio_concat,
                wr<int32_t>(g_fix[side].radio,
                            kActive + kSetTrackIDs + 8, -1);
                g_pre.activeTrack.set({101});
+               // Ident station5 asli selalu -1
+               // (0x782), tanpa random ident.
                g_pre.resolveProb.set({1, 1});
-               g_pre.chooseIdent.set({-1});
-               g_pre.queueRet.set({1});
+               g_pre.random.set({0, 982, 984});
            }));
     // prob kedua gagal: tanpa ident, Queue type3.
     script(c,
-           {"QueueUpTracksForStation(RADIO,5,index=1,3,RADIO+0xc4)"},
-           {"ChooseIdent"},
+           {"active=set(ids=101,982,981,984,-1"},
+           {"GetRandomNumberInRange(1922,1922)"},
            "w65 concat prob kedua gagal",
            run([&](int side) {
                setActiveType(side, 1, 5);
@@ -2312,30 +2361,33 @@ DT_TEST(wave65, w65_radio_concat,
                            kActive + kSetTrackIDs + 8, -1);
                g_pre.activeTrack.set({101});
                g_pre.resolveProb.set({1, 0});
-               g_pre.queueRet.set({1});
+               g_pre.random.set({0, 982, 984});
            }));
     // tracksSince>1: satu prob, ident valid, Queue type2
     // sukses -> tanpa type1.
     script(c,
-           {"ChooseIdentIndex(RADIO,5)->888",
-            "QueueUpTracksForStation(RADIO,5,index=2,2,RADIO+0xc4)->1"},
-           {"index=3,1,RADIO"},
+           {"active=set(ids=101,1106,1061,104,-1",
+            "PlayTrack(HARDWARE,101,1106,0,2,0,0)"},
+           {"GetRandomNumberInRange(66,134)"},
            "w65 concat since>1 queue2 sukses",
            run([&](int side) {
+               setActiveStation(side, 6);
                setActiveType(side, 1, 4);
-               g_fix[side].radio[kTracksSince + 5] = 5;
+               g_fix[side].radio[kTracksSince + 6] = 5;
                wr<int32_t>(g_fix[side].radio,
                            kActive + kSetTrackIDs + 8, -1);
                g_pre.activeTrack.set({101});
                g_pre.resolveProb.set({1});
-               g_pre.chooseIdent.set({888});
-               g_pre.queueRet.set({1});
+               // DJ station6: specialPending 0 -> BC
+               // 1061 langsung.
+               g_fix[side].specialPending = 0;
+               g_pre.random.set({1106});
            }));
     // Queue type2 gagal -> Queue type1.
     script(c,
-           {"QueueUpTracksForStation(RADIO,5,index=1,2,RADIO+0xc4)->0",
-            "QueueUpTracksForStation(RADIO,5,index=2,1,RADIO+0xc4)->1"},
-           {"ChooseIdent"},
+           {"active=set(ids=101,100,103,104,-1",
+            "PlayTrack(HARDWARE,101,100,0,2,0,0)"},
+           {},
            "w65 concat queue2 gagal queue1",
            run([&](int side) {
                setActiveType(side, 1, 4);
@@ -2343,14 +2395,18 @@ DT_TEST(wave65, w65_radio_concat,
                wr<int32_t>(g_fix[side].radio,
                            kActive + kSetTrackIDs + 8, -1);
                g_pre.activeTrack.set({101});
-               g_pre.resolveProb.set({0});
-               g_pre.queueRet.set({0, 1});
+               // Prob concat 0,5 gagal; Queue type2
+               // asli gagal (pending 9 + prob DJ
+               // generic 0,6 gagal, ids[1]=-1, index
+               // tetap), lalu Queue type1 advert.
+               g_pre.resolveProb.set({0, 0});
+               g_pre.random.set({100});
            }));
     // type sesudah geser di luar 3..5 (2): Queue type3;
     // PlayTrack user flags dari type 7.
     script(c,
-           {"QueueUpTracksForStation(RADIO,5,index=1,3,RADIO+0xc4)",
-            "PlayTrack(HARDWARE,101,-1,0,2,0,0)"},
+           {"active=set(ids=101,982,981,984,-1",
+            "PlayTrack(HARDWARE,101,982,0,2,0,0)"},
            {"ResolveProbability"},
            "w65 concat type2 queue3",
            run([&](int side) {
@@ -2358,11 +2414,11 @@ DT_TEST(wave65, w65_radio_concat,
                wr<int32_t>(g_fix[side].radio,
                            kActive + kSetTrackIDs + 8, -1);
                g_pre.activeTrack.set({101});
-               g_pre.queueRet.set({1});
+               g_pre.random.set({0, 982, 984});
            }));
     // type0==7 dan type1==7 sesudah geser: user flags 1,1.
     script(c, {"PlayTrack(HARDWARE,101,102,0,7,1,1)"},
-           {"QueueUpTracks"},
+           {"GetRandomNumberInRange"},
            "w65 concat playtrack user flags",
            run([&](int side) {
                setActiveType(side, 1, 7);

@@ -191,9 +191,18 @@ VALIDATE_OFFSET(StreakVertex, u, 0x1C);
 VALIDATE_OFFSET(StreakVertex, v, 0x20);
 
 StreakVertex StreakVertices[4];   // 0xCFE38C
-uint16 StreakIndexList[12];       // 0xCFE5B0
 
 } // namespace
+
+// 0xCFE5B0. static di luar anon-namespace agar simbolnya
+// _ZL15StreakIndexList: satu storage yang sama dengan yang
+// direferensi SpecialFxFree.cpp (extern asm label itu).
+// Di dalam anon-namespace simbolnya _ZN12_GLOBAL__N_1... dan
+// referensi SpecialFxFree tidak terdefinisi (cluster B
+// fail-massal batch34). used: TU ini hanya menulisnya
+// (Init), pembacanya TU lain; tanpa itu gcc -O3
+// mengeliminasi storage-nya sebagai dead store.
+static uint16 StreakIndexList[12] __attribute__((used));
 
 // Original TU global (0xCFE420); no other TU defines it.
 RwTexture* gpFinishFlagTex = nullptr;

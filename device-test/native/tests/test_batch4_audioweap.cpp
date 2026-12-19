@@ -1027,7 +1027,13 @@ struct Preset {
     long long argI[8] = {};
     float argF[8] = {};
 };
-Preset g_pre;
+// Meyers (batch34 cluster B): .init_array libdtrev dineuter,
+// jadi global std::map ter-nol tidak valid dan default member
+// Preset hilang; function-local static guard-init tetap jalan.
+auto& presetState() {
+    static Preset p;
+    return p;
+}
 unsigned char* basePtr(int base) {
     if (base == -1) return g_this[g_side];
     if (base >= 100) {
@@ -1080,25 +1086,25 @@ void setVtable(int base, uint32_t off = 0) {
     std::memcpy(basePtr(base) + off, &v, 8);
 }
 void R(const char* sink, std::initializer_list<long long> v) {
-    g_pre.retSeq[sinkIndex(sink)] = v;
+    presetState().retSeq[sinkIndex(sink)] = v;
 }
 void P(const char* sink, std::initializer_list<int> v) {
-    g_pre.ptrSeq[sinkIndex(sink)] = v;
+    presetState().ptrSeq[sinkIndex(sink)] = v;
 }
 void argObj(int i, int obj, int32_t off = 0) {
-    g_pre.argPtr[i] = g_obj[g_side][obj] + off;
+    presetState().argPtr[i] = g_obj[g_side][obj] + off;
 }
 void argThis(int i, int32_t off = 0) {
-    g_pre.argPtr[i] = g_this[g_side] + off;
+    presetState().argPtr[i] = g_this[g_side] + off;
 }
 void mutateAt(const char* sink, std::initializer_list<Patch> patches,
               int count = 1) {
-    g_pre.mutateSink = sink; g_pre.mutateCount = count;
-    g_pre.mutatePatches = patches;
+    presetState().mutateSink = sink; presetState().mutateCount = count;
+    presetState().mutatePatches = patches;
 }
 void reenterAt(const char* sink, int count = 1) {
-    g_pre.mutateSink = sink; g_pre.mutateCount = count;
-    g_pre.mutateReenter = true;
+    presetState().mutateSink = sink; presetState().mutateCount = count;
+    presetState().mutateReenter = true;
 }
 Patch MP(int base, uint32_t off, int kind, long long v) {
     return {base, off, kind, v, -2, 0};
@@ -1221,23 +1227,23 @@ void* ptrFromCode(int code, void* fallbackThis) {
     return g_obj[g_side][code];
 }
 long long nextRet(int id, long long def) {
-    auto it = g_pre.retSeq.find(id);
-    if (it == g_pre.retSeq.end() || it->second.empty()) return def;
+    auto it = presetState().retSeq.find(id);
+    if (it == presetState().retSeq.end() || it->second.empty()) return def;
     int idx = g_sinkCount[id] - 1;
     if (idx >= (int)it->second.size()) idx = (int)it->second.size() - 1;
     return it->second[idx];
 }
 void* nextPtr(int id, int def, void* fallbackThis) {
-    auto it = g_pre.ptrSeq.find(id);
-    if (it == g_pre.ptrSeq.end() || it->second.empty())
+    auto it = presetState().ptrSeq.find(id);
+    if (it == presetState().ptrSeq.end() || it->second.empty())
         return ptrFromCode(def, fallbackThis);
     int idx = g_sinkCount[id] - 1;
     if (idx >= (int)it->second.size()) idx = (int)it->second.size() - 1;
     return ptrFromCode(it->second[idx], fallbackThis);
 }
 float nextFloat(int id, float def) {
-    auto it = g_pre.floatSeq.find(id);
-    if (it == g_pre.floatSeq.end() || it->second.empty()) return def;
+    auto it = presetState().floatSeq.find(id);
+    if (it == presetState().floatSeq.end() || it->second.empty()) return def;
     int idx = g_sinkCount[id] - 1;
     if (idx >= (int)it->second.size()) idx = (int)it->second.size() - 1;
     return it->second[idx];
@@ -1250,17 +1256,17 @@ int sinkId(const char* name) {
     return -1;
 }
 void maybeMutate(const std::string& sinkName, int count) {
-    if (g_pre.mutated || g_pre.mutateSink != sinkName ||
-        count != g_pre.mutateCount)
+    if (presetState().mutated || presetState().mutateSink != sinkName ||
+        count != presetState().mutateCount)
         return;
-    g_pre.mutated = true;
+    presetState().mutated = true;
     bool saved = g_inRecorder;
     g_inRecorder = true;
-    out(std::string(g_pre.mutateReenter ? "reentransi(" : "mutasi(") +
+    out(std::string(presetState().mutateReenter ? "reentransi(" : "mutasi(") +
         sinkName + ")");
     g_inRecorder = saved;
-    for (auto& p : g_pre.mutatePatches) applyPatch(p);
-    if (g_pre.mutateReenter && g_depth == 0) {
+    for (auto& p : presetState().mutatePatches) applyPatch(p);
+    if (presetState().mutateReenter && g_depth == 0) {
         ++g_depth;
         invokeClaim();
         --g_depth;
@@ -1367,17 +1373,17 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
         int n = (int)(intptr_t)a.x[0];
         uint32_t* outIds = (uint32_t*)a.x[1];
         for (int i = 0; i < n; ++i)
-            outIds[i] = (uint32_t)(g_pre.alIdBase + (count - 1) * 10 + i);
+            outIds[i] = (uint32_t)(presetState().alIdBase + (count - 1) * 10 + i);
         if (n > 0) extra = ",id0=" + num(outIds[0]);
         break;
     }
     case A_ALGETSRC: {
         int v = 0;
-        if (!g_pre.processedSeq.empty()) {
+        if (!presetState().processedSeq.empty()) {
             int idx = count - 1;
-            if (idx >= (int)g_pre.processedSeq.size())
-                idx = (int)g_pre.processedSeq.size() - 1;
-            v = g_pre.processedSeq[idx];
+            if (idx >= (int)presetState().processedSeq.size())
+                idx = (int)presetState().processedSeq.size() - 1;
+            v = presetState().processedSeq[idx];
         }
         *(int32_t*)a.x[2] = v;
         extra = ",nilai=" + num(v);
@@ -1385,11 +1391,11 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     }
     case A_ALUNQUEUE: {
         uint32_t v = 0;
-        if (!g_pre.unqueueSeq.empty()) {
+        if (!presetState().unqueueSeq.empty()) {
             int idx = count - 1;
-            if (idx >= (int)g_pre.unqueueSeq.size())
-                idx = (int)g_pre.unqueueSeq.size() - 1;
-            v = g_pre.unqueueSeq[idx];
+            if (idx >= (int)presetState().unqueueSeq.size())
+                idx = (int)presetState().unqueueSeq.size() - 1;
+            v = presetState().unqueueSeq[idx];
         }
         *(uint32_t*)a.x[2] = v;
         extra = ",bufferId=" + num(v);
@@ -1411,8 +1417,8 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     case A_EXP2F: retFloat = std::exp2(a.f[0]); break;
     case A_STAT: {
         int key = (int)(uint32_t)(intptr_t)a.x[0];
-        auto it = g_pre.statMap.find(key);
-        retFloat = it == g_pre.statMap.end() ? g_pre.statDefault
+        auto it = presetState().statMap.find(key);
+        retFloat = it == presetState().statMap.end() ? presetState().statDefault
                                             : it->second;
         break;
     }
@@ -1438,10 +1444,10 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
         //    CEntity** found, bools...
         int16_t* numPtr = (int16_t*)a.x[2];
         void** found = (void**)a.x[4];
-        int n = g_pre.findObjCount;
+        int n = presetState().findObjCount;
         if (n > 16) n = 16;
         for (int i = 0; i < n; ++i)
-            found[i] = g_obj[g_side][(g_pre.findObjBase + i) % kNumObj];
+            found[i] = g_obj[g_side][(presetState().findObjBase + i) % kNumObj];
         *numPtr = (int16_t)n;
         extra = ",num=" + num(n);
         break;
@@ -1450,21 +1456,21 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
         // x: start*, end*, colPoint*, CEntity** hit, bools
         if (a.x[2]) fillPattern((unsigned char*)a.x[2], 0x30, 77);
         if (a.x[3])
-            *(void**)a.x[3] = g_pre.losHit ? (void*)g_obj[g_side][5]
+            *(void**)a.x[3] = presetState().losHit ? (void*)g_obj[g_side][5]
                                            : nullptr;
-        retInt = g_pre.losHit ? 1 : 0;
+        retInt = presetState().losHit ? 1 : 0;
         break;
     }
     case A_VERTLINE: {
         // x: pos*, dist f, colPoint*, CEntity** hit, bools, poly*
         if (a.x[1]) {
             float* col = (float*)a.x[1];
-            col[0] = 1.0f; col[1] = 2.0f; col[2] = g_pre.vertGround;
+            col[0] = 1.0f; col[1] = 2.0f; col[2] = presetState().vertGround;
         }
         if (a.x[2])
-            *(void**)a.x[2] = g_pre.vertHit ? (void*)g_obj[g_side][5]
+            *(void**)a.x[2] = presetState().vertHit ? (void*)g_obj[g_side][5]
                                             : nullptr;
-        retInt = g_pre.vertHit ? 1 : 0;
+        retInt = presetState().vertHit ? 1 : 0;
         break;
     }
     case A_CALCSCREEN: {
@@ -1489,7 +1495,7 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
         break;
     case A_MISSIONNAME: {
         static char buf[64];
-        std::strncpy(buf, g_pre.mission.c_str(), sizeof buf - 1);
+        std::strncpy(buf, presetState().mission.c_str(), sizeof buf - 1);
         buf[sizeof buf - 1] = 0;
         retPtr = buf;
         extra = ",nama=" + strTag(buf);
@@ -1515,7 +1521,7 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     case A_OUT16: {
         int16_t* dst = (int16_t*)(std::strstr(sd.name, "GetChannelPlayTimes") ? a.x[2] : a.x[1]);
         if (dst) for (int i = 0; i < 300; ++i)
-            dst[i] = (int16_t)(i < (int)g_pre.out16.size() ? g_pre.out16[i] : 1000 + i);
+            dst[i] = (int16_t)(i < (int)presetState().out16.size() ? presetState().out16[i] : 1000 + i);
         extra = ",out16=" + num(dst ? dst[0] : -9999);
         break; }
     case A_STRLEN: retInt = (long long)std::strlen((const char*)a.x[0]); break;
@@ -1530,9 +1536,9 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     case A_LOADLINE: {
         static char buf[512];
         int idx=count-1;
-        if (g_pre.lines.empty()) { retPtr=nullptr; break; }
-        if (idx>=(int)g_pre.lines.size()) idx=(int)g_pre.lines.size()-1;
-        std::strncpy(buf,g_pre.lines[idx].c_str(),sizeof buf-1); buf[sizeof buf-1]=0;
+        if (presetState().lines.empty()) { retPtr=nullptr; break; }
+        if (idx>=(int)presetState().lines.size()) idx=(int)presetState().lines.size()-1;
+        std::strncpy(buf,presetState().lines[idx].c_str(),sizeof buf-1); buf[sizeof buf-1]=0;
         retPtr=buf; extra=",baris="+strTag(buf); break; }
     case A_OPENFILE: retPtr=nextPtr(id,sd.defPtr,a.x[0]); if(!retPtr) retPtr=(void*)(intptr_t)12345; break;
     case A_VECOP: {
@@ -1547,7 +1553,7 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
             for(int i=0;i<3;++i) r[i]=m[i]*v[0]+m[4+i]*v[1]+m[8+i]*v[2];
             if (std::strstr(sd.name,"_Zml")) for(int i=0;i<3;++i) r[i]+=m[12+i];
         }
-        g_pre.coors[0]=r[0]; g_pre.coors[1]=r[1]; g_pre.coors[2]=r[2];
+        presetState().coors[0]=r[0]; presetState().coors[1]=r[1]; presetState().coors[2]=r[2];
         break; }
     case A_NORMALISE: {
         float* v=(float*)a.x[0];
@@ -1569,7 +1575,7 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
         std::memcpy((char*)a.x[0]+0x18,&m,8); break; }
     case A_EVENTCTOR:
         std::memset(a.x[0],0,0x80);
-        *(int32_t*)((char*)a.x[0]+0x34)=g_pre.eventAnimId;
+        *(int32_t*)((char*)a.x[0]+0x34)=presetState().eventAnimId;
         *(float*)((char*)a.x[0]+0x38)=1.0f;
         retPtr=a.x[0]; break;
     case A_CALCCTOR: std::memset(a.x[0],0,0x40); retPtr=a.x[0]; break;
@@ -1635,18 +1641,18 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     else if (sd.ret == 2) line += "=" + ptrTag(retPtr);
     else if (sd.ret == 3) line += "=f" + hex32(fbits(retFloat));
     else if (sd.ret == 4)
-        line += "=vec(" + hex32(fbits(g_pre.coors[0])) + "," +
-                hex32(fbits(g_pre.coors[1])) + "," +
-                hex32(fbits(g_pre.coors[2])) + ")";
+        line += "=vec(" + hex32(fbits(presetState().coors[0])) + "," +
+                hex32(fbits(presetState().coors[1])) + "," +
+                hex32(fbits(presetState().coors[2])) + ")";
     g_inRecorder = true;
     out(line);
     g_inRecorder = false;
     maybeMutate(sd.name, count);
     if (floatRet) {
-        floatRet[0] = sd.ret == 4 ? g_pre.coors[0] : retFloat;
+        floatRet[0] = sd.ret == 4 ? presetState().coors[0] : retFloat;
         if (sd.ret == 4) {
-            floatRet[1] = g_pre.coors[1];
-            floatRet[2] = g_pre.coors[2];
+            floatRet[1] = presetState().coors[1];
+            floatRet[2] = presetState().coors[2];
         }
     }
     if (sd.ret == 2) return retPtr;
@@ -1841,18 +1847,18 @@ void* virtStub(void* a0, void* a1, void* a2, void* a3, void* a4,
     (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7;
     (void)f2; (void)f3; (void)f4; (void)f5; (void)f6; (void)f7;
     if (!recActive()) return nullptr;
-    ++g_pre.virtCount;
-    int idx = g_pre.virtCount - 1;
+    ++presetState().virtCount;
+    int idx = presetState().virtCount - 1;
     long long ri = 0;
     int pi = -1;
-    if (!g_pre.virtRet.empty())
-        ri = g_pre.virtRet[idx < (int)g_pre.virtRet.size()
+    if (!presetState().virtRet.empty())
+        ri = presetState().virtRet[idx < (int)presetState().virtRet.size()
                                ? idx
-                               : (int)g_pre.virtRet.size() - 1];
-    if (!g_pre.virtPtr.empty())
-        pi = g_pre.virtPtr[idx < (int)g_pre.virtPtr.size()
+                               : (int)presetState().virtRet.size() - 1];
+    if (!presetState().virtPtr.empty())
+        pi = presetState().virtPtr[idx < (int)presetState().virtPtr.size()
                                ? idx
-                               : (int)g_pre.virtPtr.size() - 1];
+                               : (int)presetState().virtPtr.size() - 1];
     void* rp = pi == -2 ? a0 : ptrFromCode(pi, a0);
     std::string line = "virt" + num(SLOT) + "(" + ptrTag(a0) + "," +
                        ptrTag(a1) + ",f" + hex32(fbits(f0)) + ",f" +
@@ -1863,7 +1869,7 @@ void* virtStub(void* a0, void* a1, void* a2, void* a3, void* a4,
     g_inRecorder = false;
     maybeMutate("virt" + num(SLOT), 1);
     // Return gabungan: ptr bila preset ptr, else int.
-    if (!g_pre.virtPtr.empty()) return rp;
+    if (!presetState().virtPtr.empty()) return rp;
     return (void*)(intptr_t)ri;
 }
 template <int... Is>
@@ -1961,7 +1967,13 @@ struct Sides {
 
 struct ClaimDef { const char* mangled; uintptr_t addr; bool alias = false; };
 std::vector<ClaimDef> g_extraClaims;
-std::map<std::string, void*> g_claimByName[2];
+// Meyers (batch34 cluster B): .init_array libdtrev dineuter,
+// jadi global std::map ter-nol tidak valid dan default member
+// Preset hilang; function-local static guard-init tetap jalan.
+auto& claimByName() {
+    static std::map<std::string, void*> m[2];
+    return m;
+}
 bool setup(dt::Ctx& c, Sides& sides, const ClaimDef& claim) {
     fillStubs(std::make_integer_sequence<int, kNumSinks>{});
     fillRealStubs(std::make_integer_sequence<int, kNumReal>{});
@@ -2084,8 +2096,8 @@ bool setup(dt::Ctx& c, Sides& sides, const ClaimDef& claim) {
         patchAll(kRealRun[i], nullptr, g_realStub[i], found);
     }
     c.check(ok, "batch4 GOT patch sink+real-run");
-    g_claimByName[0][claim.mangled] = g_claimFn[0];
-    g_claimByName[1][claim.mangled] = g_claimFn[1];
+    claimByName()[0][claim.mangled] = g_claimFn[0];
+    claimByName()[1][claim.mangled] = g_claimFn[1];
     for (const ClaimDef& e : g_extraClaims) {
         void* of = e.alias ? c.origAtFn((unsigned)e.addr)
                            : c.origFn(e.mangled);
@@ -2097,8 +2109,8 @@ bool setup(dt::Ctx& c, Sides& sides, const ClaimDef& claim) {
         c.check(good, (std::string("batch4 klaim ekstra ") + e.mangled)
                           .c_str());
         if (!good) ok = false;
-        g_claimByName[0][e.mangled] = of;
-        g_claimByName[1][e.mangled] = rf;
+        claimByName()[0][e.mangled] = of;
+        claimByName()[1][e.mangled] = rf;
     }
     g_extraClaims.clear();
     return ok;
@@ -2132,11 +2144,11 @@ void invokeClaim() {
     g_inClaim = true;
     g_inRecorder = false;
     void* r = reinterpret_cast<ClaimFn>(g_claimFn[g_side])(
-        g_pre.argPtr[0], g_pre.argPtr[1], g_pre.argPtr[2],
-        g_pre.argPtr[3], g_pre.argPtr[4], g_pre.argPtr[5],
-        (void*)(intptr_t)g_pre.argI[6], (void*)(intptr_t)g_pre.argI[7],
-        g_pre.argF[0], g_pre.argF[1], g_pre.argF[2], g_pre.argF[3],
-        g_pre.argF[4], g_pre.argF[5], g_pre.argF[6], g_pre.argF[7]);
+        presetState().argPtr[0], presetState().argPtr[1], presetState().argPtr[2],
+        presetState().argPtr[3], presetState().argPtr[4], presetState().argPtr[5],
+        (void*)(intptr_t)presetState().argI[6], (void*)(intptr_t)presetState().argI[7],
+        presetState().argF[0], presetState().argF[1], presetState().argF[2], presetState().argF[3],
+        presetState().argF[4], presetState().argF[5], presetState().argF[6], presetState().argF[7]);
     g_inClaim = savedClaim;
     g_inRecorder = savedRec;
     g_inRecorder = true;
@@ -2150,7 +2162,7 @@ void script(dt::Ctx& c, const char* what, Fn&& fn) {
     for (int side = 0; side < 2; ++side) {
         g_side = side;
         g_out.clear();
-        g_pre = Preset{};
+        presetState() = Preset{};
         std::memset(g_sinkCount, 0, sizeof g_sinkCount);
         std::memset(g_realCount, 0, sizeof g_realCount);
         g_inClaim = false;
@@ -2194,8 +2206,8 @@ void script(dt::Ctx& c, const char* what, Fn&& fn) {
     c.check(true, what);
 }
 void claimTag(const char* mangled, uintptr_t addr) {
-    auto it = g_claimByName[g_side].find(mangled);
-    if (it != g_claimByName[g_side].end())
+    auto it = claimByName()[g_side].find(mangled);
+    if (it != claimByName()[g_side].end())
         g_claimFn[g_side] = it->second;
     out(std::string("klaim:") + mangled + "@" + hex32((uint32_t)addr));
 }
@@ -2289,10 +2301,10 @@ void seedOALSource() {
 }
 // ------------------------------------------------ seed batch3 (dipakai ulang batch4)
 void argVal(int i, long long v) {
-    if (i < 6) g_pre.argPtr[i] = (void*)(intptr_t)v;
-    else g_pre.argI[i] = v;
+    if (i < 6) presetState().argPtr[i] = (void*)(intptr_t)v;
+    else presetState().argI[i] = v;
 }
-void argFlt(int i, float v) { g_pre.argF[i] = v; }
+void argFlt(int i, float v) { presetState().argF[i] = v; }
 void setVec(int base, uint32_t off, float x, float y, float z) {
     setF(base, off, x); setF(base, off + 4, y); setF(base, off + 8, z);
 }
@@ -2348,7 +2360,7 @@ void seedCommon() {
     setV(GB("objectInfo"), 0x20, 3, 0);
     setVec(GB("objectInfo"), 0x24, -999.0f, 0.0f, 0.0f);
     setV(GB("noTempObjects"), 0, 1, 3);
-    g_pre.virtRet = {1, 1, 1, 1, 1, 1, 1, 1};
+    presetState().virtRet = {1, 1, 1, 1, 1, 1, 1, 1};
 }
 void seedWeaponInfo(int type = 22) {
     // OBJ9 weapon info
@@ -2486,8 +2498,8 @@ void seedStreamChannel(int status = -3) {
     setP(-1, 0x24050, 1);
     setV(-1, 0x24058, 3, status);
     setV(-1, 0x24078, 3, 0);
-    g_pre.processedSeq = {0x1012, 0x1012, 4096, 0x1012};
-    g_pre.virtRet = {44100, 44100, 44100, 44100};
+    presetState().processedSeq = {0x1012, 0x1012, 4096, 0x1012};
+    presetState().virtRet = {44100, 44100, 44100, 44100};
     argThis(0);
 }
 void seedTrackLoader() {
@@ -2511,7 +2523,7 @@ void seedTrackLoader() {
         setP(1, i * 32 + 8, 5);
     }
     setVtable(5);
-    g_pre.virtRet = {0, 0, 0};
+    presetState().virtRet = {0, 0, 0};
     argThis(0);
 }
 void seedObjectThis() {
@@ -2652,7 +2664,7 @@ void seedHWService() {
     setArray(GB("finishedTasks"), 0, 4, 0, 6, 0xC0);
     setP(GB("loaderMutex"), 0, 6, 0x100);
     setP(GB("loaderSem"), 0, 6, 0x140);
-    g_pre.virtRet = {1,1,1,1,1,1,1,1,1,1,1,1};
+    presetState().virtRet = {1,1,1,1,1,1,1,1,1,1,1,1};
     argThis(0);
 }
 void seedSwimWake() {
@@ -2737,9 +2749,9 @@ void seedSoundManager() {
     setArray(GB("finishedTasks"), 0, 4, 0, 9, 0xC0);
     setP(GB("loaderMutex"), 0, 9, 0x100);
     setP(GB("loaderSem"), 0, 9, 0x140);
-    g_pre.out16.assign(300, 1000);
-    g_pre.out16[0] = 1000; g_pre.out16[1] = 1000; g_pre.out16[2] = 1000;
-    g_pre.virtRet = {1,1,1,1,1,1,1,1};
+    presetState().out16.assign(300, 1000);
+    presetState().out16[0] = 1000; presetState().out16[1] = 1000; presetState().out16[2] = 1000;
+    presetState().virtRet = {1,1,1,1,1,1,1,1};
     argThis(0);
 }
 void seedStaticChannel() {
@@ -2794,7 +2806,7 @@ void seedVehicleGuns() {
     R("_ZN4CPad12GetLookRightEb", {0});
     P("_Z30RpAnimBlendClumpGetAssociationP7RpClumpj", {7});
     P("_ZN12CAnimManager12BlendAnimationEP7RpClump12AssocGroupId11AnimationIdf", {7});
-    g_pre.virtPtr = {-1, -1, -1, -1};
+    presetState().virtPtr = {-1, -1, -1, -1};
     argThis(0);
 }
 void seedObjectCtor() {

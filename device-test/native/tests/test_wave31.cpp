@@ -59,18 +59,27 @@
 //    varian yang bekerja per sisi; varian yang membuka file
 //    lain/kosong ditolak, bukan diterima sebagai pass.
 //
-// BELUM TERBUKTI (belum di-build/dijalankan di perangkat; tugas
-// worker: tulis saja, jangan build/run/commit):
-// - Apakah OS_FileOpen original mau membuka file sintetis di
-//   external-files-dir APK tes lewat salah satu varian path
-//   (absolut + ms_dirName="", relatif + ms_dirName=dir+"/",
-//   relatif + ms_dirName=dir+"\"). Kalau tidak ada yang bekerja,
-//   case probe gagal eksplisit dan semua case Load berhenti di
-//   check fixture yang sama — tidak ada pass diam-diam dan tidak
-//   ada penurunan klaim ke jalur numAttribs=0. Klasifikasi 42 ini
-//   lalu kembali parsial sampai ada jalur file (salin subset
-//   effects.fxp asli / inisialisasi OS file layer di loader;
-//   keputusan koordinator, file bersama).
+// BELUM TERBUKTI (belum dijalankan di perangkat sesudah
+// perubahan ini):
+// - Jalur file fixture: run 2026-12-19-58cd5be crash signal 11
+//   di semua 9 case termasuk probe tanpa klaim -- OpenFile orig
+//   deref state OS file layer yang belum terinisialisasi di APK
+//   tes (batch34 crash-massal.md cluster C). Perbaikan cluster
+//   C opsi (a): GOT-patch sink OS_FileOpen/Read/Close/Size di
+//   kedua DSO ke recorder berbasis fopen/fread/fclose libc
+//   (handle = FILE*), ditambah OS_FileGetPosition/SetPosition
+//   karena CFileMgr::ReadLine (helper fixture + jalur Load)
+//   memanggil keduanya pada handle yang sama -- tanpa itu
+//   handle FILE* masuk ke OS layer asli. Parsing Load tetap
+//   badan asli kedua sisi; yang diganti hanya lapisan OS di
+//   luar klaim. Slot GOT terverifikasi offline (readelf
+//   libGTASA/libdtrev build 2026-12-19: orig nama mangled
+//   polos, rev rev_-prefixed, keenamnya JUMP_SLOT); perilaku
+//   di perangkat BELUM TERBUKTI. Varian path probe (absolut +
+//   ms_dirName="", relatif + ms_dirName=dir+"/" atau dir+"\")
+//   tetap divalidasi isi sentinelnya; gagal = check eksplisit,
+//   tidak ada pass diam-diam dan tidak ada penurunan klaim ke
+//   jalur numAttribs=0.
 // - FxSystemBP_c::Load dengan prim >=1 selalu memanggil
 //   LoadTextures -> RwTextureRead("NULL",...) eksternal original
 //   untuk kedua sisi. Kalau itu crash tanpa RW/TXD hidup, case
@@ -93,8 +102,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <dlfcn.h>
+#include <elf.h>
 #include <string>
+#include <sys/mman.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 namespace {
@@ -153,6 +166,202 @@ struct Seed {
     u32 poolUsed(int s) const { return getAt<u32>(man[s], 0x10C); }
 };
 Seed g_seed;
+
+// ---- recorder OS file layer (cluster C) -----------------------------
+// Return-code semantics mirror the reversed OS_File* bodies
+// (source/library/os_android/L39AndFileThread.cpp, TERAMATI):
+// Open 0=ok/1=fail with *out=nullptr, Read 0=full/2=short-at-EOF/
+// 3=error, Close 0 (1 only for null handle), Size/GetPosition
+// byte counts, SetPosition 0/3. Access: 0=Read, 1=Write,
+// 2=ReadWrite, 3=AsyncRead (served synchronously here).
+// The data-area argument is ignored: CFileMgr has already
+// prepended the seeded ms_dirName, and the fixture path is in
+// the test APK's own external-files dir -- exactly the storage
+// state the real OS layer cannot reach uninitialised.
+i32 recOsFileOpen(i32 /*area*/, void** out, const char* name,
+                  i32 access) {
+    if (!out || !name) return 1;
+    *out = nullptr;
+    char path[512];
+    if (std::strncmp(name, ".\\", 2) == 0) name += 2;
+    if (std::strncmp(name, "./", 2) == 0) name += 2;
+    std::snprintf(path, sizeof path, "%s", name);
+    for (char* p = path; *p; ++p)
+        if (*p == '\\') *p = '/';
+    std::FILE* f = nullptr;
+    switch (access) {
+    case 0: case 3: f = std::fopen(path, "rb"); break;
+    case 1: f = std::fopen(path, "wb"); break;
+    case 2:
+        f = std::fopen(path, "rb+");
+        if (!f) f = std::fopen(path, "wb+");
+        break;
+    default: return 1; // access > 3 opens nothing (TERAMATI)
+    }
+    if (!f) return 1;
+    *out = f;
+    return 0;
+}
+i32 recOsFileRead(void* handle, void* buf, i32 size) {
+    if (size == 0) return 0;
+    if (!handle || !buf || size < 0) return 3;
+    std::FILE* f = static_cast<std::FILE*>(handle);
+    size_t got = std::fread(buf, 1, (size_t)size, f);
+    if (got == (size_t)size) return 0;
+    return std::feof(f) ? 2 : 3;
+}
+i32 recOsFileClose(void* handle) {
+    if (!handle) return 1;
+    std::fclose(static_cast<std::FILE*>(handle));
+    return 0;
+}
+i32 recOsFileSize(void* handle) {
+    if (!handle) return -1;
+    std::FILE* f = static_cast<std::FILE*>(handle);
+    long pos = std::ftell(f);
+    std::fseek(f, 0, SEEK_END);
+    long size = std::ftell(f);
+    std::fseek(f, pos, SEEK_SET);
+    return (i32)size;
+}
+i32 recOsFileGetPosition(void* handle) {
+    if (!handle) return -1;
+    return (i32)std::ftell(static_cast<std::FILE*>(handle));
+}
+i32 recOsFileSetPosition(void* handle, i32 pos) {
+    if (!handle) return 3;
+    return std::fseek(static_cast<std::FILE*>(handle), pos,
+                      SEEK_SET) != 0 ? 3 : 0;
+}
+
+// GOT slot lookup + patch (pola wave50): scan PT_DYNAMIC
+// relocations of the anchor's DSO for the symbol name.
+std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
+    std::vector<void**> slots;
+    Dl_info info{};
+    if (!fnPtr || !dladdr(fnPtr, &info) || !info.dli_fbase)
+        return slots;
+    uintptr_t base = reinterpret_cast<uintptr_t>(info.dli_fbase);
+    const auto* eh = reinterpret_cast<const Elf64_Ehdr*>(base);
+    if (std::memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0)
+        return slots;
+    const Elf64_Dyn* dyn = nullptr;
+    for (int i = 0; i < eh->e_phnum; ++i) {
+        const auto* ph = reinterpret_cast<const Elf64_Phdr*>(
+            base + eh->e_phoff + i * eh->e_phentsize);
+        if (ph->p_type == PT_DYNAMIC)
+            dyn = reinterpret_cast<const Elf64_Dyn*>(base +
+                                                     ph->p_vaddr);
+    }
+    if (!dyn) return slots;
+    uintptr_t ranges[2] = {0, 0};
+    size_t sizes[2] = {0, 0};
+    uintptr_t symtab = 0, strtab = 0;
+    for (const Elf64_Dyn* d = dyn; d->d_tag != DT_NULL; ++d) {
+        if (d->d_tag == DT_JMPREL) ranges[0] = base + d->d_un.d_ptr;
+        if (d->d_tag == DT_PLTRELSZ) sizes[0] = d->d_un.d_val;
+        if (d->d_tag == DT_RELA) ranges[1] = base + d->d_un.d_ptr;
+        if (d->d_tag == DT_RELASZ) sizes[1] = d->d_un.d_val;
+        if (d->d_tag == DT_SYMTAB) symtab = base + d->d_un.d_ptr;
+        if (d->d_tag == DT_STRTAB) strtab = base + d->d_un.d_ptr;
+    }
+    if (!symtab || !strtab) return slots;
+    for (int r = 0; r < 2; ++r) {
+        if (!ranges[r]) continue;
+        for (size_t off = 0; off + sizeof(Elf64_Rela) <= sizes[r];
+             off += sizeof(Elf64_Rela)) {
+            const auto* rel = reinterpret_cast<const Elf64_Rela*>(
+                ranges[r] + off);
+            unsigned sym = ELF64_R_SYM(rel->r_info);
+            if (!sym) continue;
+            const auto* s = reinterpret_cast<const Elf64_Sym*>(
+                symtab + sym * sizeof(Elf64_Sym));
+            const char* symName =
+                reinterpret_cast<const char*>(strtab + s->st_name);
+            if (std::strcmp(symName, name) == 0)
+                slots.push_back(reinterpret_cast<void**>(
+                    base + rel->r_offset));
+        }
+    }
+    return slots;
+}
+
+struct GotPatch {
+    void** slot = nullptr;
+    void* old = nullptr;
+    bool apply(void** s, void* value) {
+        slot = s;
+        long ps = sysconf(_SC_PAGESIZE);
+        if (!slot || ps <= 0) return false;
+        uintptr_t page = reinterpret_cast<uintptr_t>(slot) &
+                         ~(uintptr_t)(ps - 1);
+        size_t len = (size_t)ps + sizeof(void*);
+        if (mprotect(reinterpret_cast<void*>(page), len,
+                     PROT_READ | PROT_WRITE) != 0)
+            return false;
+        old = *slot;
+        *slot = value;
+        return true;
+    }
+};
+// Patches live for the whole forked case (openPair/Load/close
+// all run after ensureFixture); the child exits with the case.
+std::vector<GotPatch> g_osPatches;
+bool g_osPatched = false;
+
+bool ensureOsFilePatch(dt::Ctx& c) {
+    if (g_osPatched) return true;
+    struct Sink { const char* mangled; void* fn; };
+    const Sink sinks[] = {
+        {"_Z11OS_FileOpen14OSFileDataAreaPPvPKc16OSFileAccessType",
+         reinterpret_cast<void*>(&recOsFileOpen)},
+        {"_Z11OS_FileReadPvS_i",
+         reinterpret_cast<void*>(&recOsFileRead)},
+        {"_Z12OS_FileClosePv",
+         reinterpret_cast<void*>(&recOsFileClose)},
+        {"_Z11OS_FileSizePv",
+         reinterpret_cast<void*>(&recOsFileSize)},
+        {"_Z18OS_FileGetPositionPv",
+         reinterpret_cast<void*>(&recOsFileGetPosition)},
+        {"_Z18OS_FileSetPositionPvi",
+         reinterpret_cast<void*>(&recOsFileSetPosition)},
+    };
+    void* anchor[2] = {c.origFn("_ZN11FxManager_cC1Ev"),
+                       c.revFn("_ZN11FxManager_cC1Ev")};
+    bool ok = true;
+    for (int side = 0; side < 2; ++side) {
+        for (const Sink& sink : sinks) {
+            bool found = false;
+            // Orig DSO: plain mangled; rev DSO: rev_-prefixed
+            // (readelf TERAMATI). Search both names both sides
+            // so a build change fails the check below instead
+            // of silently calling the real OS layer.
+            const std::string names[2] = {
+                sink.mangled, std::string("rev_") + sink.mangled};
+            for (const std::string& name : names) {
+                for (void** slot :
+                     findGotSlots(anchor[side], name.c_str())) {
+                    found = true;
+                    bool dup = false;
+                    for (const GotPatch& p : g_osPatches)
+                        if (p.slot == slot) dup = true;
+                    if (dup) continue;
+                    g_osPatches.emplace_back();
+                    if (!g_osPatches.back().apply(slot, sink.fn))
+                        ok = false;
+                }
+            }
+            c.check(found,
+                    (std::string("w31 GOT OS file slot ") +
+                     (side ? "rev " : "orig ") + sink.mangled)
+                        .c_str());
+            if (!found) ok = false;
+        }
+    }
+    c.check(ok, "w31 GOT patch OS file layer kedua DSO");
+    g_osPatched = ok;
+    return ok;
+}
 
 // ---- fixture file sintetis -----------------------------------------
 constexpr const char* kFixDir =
@@ -235,6 +444,7 @@ void closeHandle(dt::Ctx& c, unsigned long long h) {
 // (isi sentinel terbaca), per sisi. Gagal = check eksplisit.
 bool ensureFixture(dt::Ctx& c) {
     if (!g_seed.init(c)) return false;
+    if (!ensureOsFilePatch(c)) return false;
     mkdirs();
     if (!writeFix(kProbeName, "FX31PROBE\nsecond\n")) {
         c.check(false, "w31 fixture write probe");
@@ -248,6 +458,10 @@ bool ensureFixture(dt::Ctx& c) {
     }
     for (int side = 0; side < 2; ++side) {
         if (g_seed.variant[side] >= 0) continue;
+        // Checkpoint per sisi (cluster C): membedakan crash
+        // orig vs rev pada probe berikutnya.
+        c.check(true, side ? "w31 checkpoint sebelum openVariant rev"
+                           : "w31 checkpoint sebelum openVariant orig");
         for (int v = 0; v < 3; ++v) {
             unsigned long long h = openVariant(c, side, v, kProbeName);
             if (!h) continue;
@@ -259,6 +473,8 @@ bool ensureFixture(dt::Ctx& c) {
                 break;
             }
         }
+        c.check(true, side ? "w31 checkpoint sesudah openVariant rev"
+                           : "w31 checkpoint sesudah openVariant orig");
         c.check(g_seed.variant[side] >= 0,
                 side ? "w31 fixture probe rev (OS_FileOpen path)"
                      : "w31 fixture probe orig (OS_FileOpen path)");

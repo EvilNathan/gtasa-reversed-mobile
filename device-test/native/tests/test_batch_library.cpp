@@ -102,7 +102,17 @@
 // android_stop_playback return register jalur
 // !running tidak dilog (orig sisa ptr, rev 0).
 // __assert2 file/line/func string tidak
-// dilog (path build), hanya expr.
+// dilog (path build), hanya expr. Batch34
+// cluster D: slot GOT __assert2 hanya ada di
+// orig (rev ter-build NDEBUG, assert LeaveCS
+// ter-compile-out, TERAMATI relokasi ELF), jadi
+// sink ini TIDAK bisa dikeluarkan kedua-asli
+// (orig abort, rev diam). Perekam dipasang
+// orig-saja; skrip A/B UnlockLists memakai
+// ret==0 (+reentransi), jalur assert gagal
+// dicek eksplisit per sisi di luar script()
+// sebagai divergensi flag build yang dinyatakan,
+// bukan bukti A/B.
 //
 // Ditolak/tidak diklaim gelombang ini: trio
 // tak-terlihat di atas; per simbol lama
@@ -3310,9 +3320,11 @@ DT_TEST(batch, batch_openal_thread_backend, "UnlockLists",
                     {"pthread_mutex_unlock"},
                     reinterpret_cast<void*>(&rec_mutex_unlock),
                     true, true, "batch mutex_unlock GOT");
+    // Orig-saja: rev tidak punya slot __assert2
+    // (NDEBUG); requireRev=false dinyatakan eksplisit.
     ok &= patchSink(c, sides, oUnlock, rUnlock, {"__assert2"},
                     reinterpret_cast<void*>(&rec_assert2), true,
-                    true, "batch assert2 GOT");
+                    false, "batch assert2 GOT orig-saja");
     ok &= patchSink(c, sides, oGetCtx, rGetCtx,
                     {"pthread_getspecific"},
                     reinterpret_cast<void*>(&rec_getspecific),
@@ -3335,17 +3347,14 @@ DT_TEST(batch, batch_openal_thread_backend, "UnlockLists",
     void* fnAndStop[2] = {oAndStop, rAndStop};
     void* fnFreeH[2] = {oFreeH, rFreeH};
 
+    // A/B UnlockLists hanya jalur ret==0: jalur assert
+    // gagal tidak sebanding (orig __assert2/abort vs
+    // rev NDEBUG diam), dicek per sisi sesudah loop ini.
     for (int mode = 0; mode < 3; ++mode) {
-        script(c,
-               mode == 0 ? std::vector<std::string>{
-                               "pthread_mutex_unlock(fn:ListLock)=0"}
-                         : std::vector<std::string>{
-                               "__assert2(expr=\"ret == 0\")"},
-               mode == 0 ? std::vector<std::string>{"__assert2"}
-                         : std::vector<std::string>{},
-               "UnlockLists", [&, mode](int side) {
-                   g_pre.mutexUnlockRet = mode == 0 ? 0 : 5;
-                   if (mode == 2) {
+        script(c, {"pthread_mutex_unlock(fn:ListLock)=0"},
+               {"__assert2"}, "UnlockLists", [&, mode](int side) {
+                   g_pre.mutexUnlockRet = 0;
+                   if (mode == 1) {
                        g_pre.mutateMode = 980;
                        g_mutateHook = [&](int) {
                            callClaimVoid([&] {
@@ -3358,8 +3367,39 @@ DT_TEST(batch, batch_openal_thread_backend, "UnlockLists",
                        reinterpret_cast<void (*)()>(
                            fnUnlock[side])();
                    });
+                   if (mode == 2)
+                       callClaimVoid([&] {
+                           reinterpret_cast<void (*)()>(
+                               fnUnlock[side])();
+                       });
                    out("call UnlockLists");
                });
+    }
+    // Jalur assert gagal, per sisi, dinyatakan eksplisit:
+    // orig memanggil __assert2 (direkam, expr saja),
+    // rev tidak (assert ter-compile-out). Ini divergensi
+    // flag build, bukan klaim A/B UnlockLists.
+    for (int side = 0; side < 2; ++side) {
+        g_side = side;
+        g_out.clear();
+        g_pre = Preset{};
+        g_cnt = Counts{};
+        g_mutateHook = nullptr;
+        g_inClaim = false;
+        g_inRecorder = false;
+        resetSide(side);
+        g_pre.mutexUnlockRet = 5;
+        callClaimVoid([&] {
+            reinterpret_cast<void (*)()>(fnUnlock[side])();
+        });
+        bool sawAssert = false;
+        for (const std::string& line : g_out)
+            if (line.find("__assert2") != std::string::npos)
+                sawAssert = true;
+        c.check(side == 0 ? sawAssert : !sawAssert,
+                side == 0
+                    ? "UnlockLists assert orig __assert2"
+                    : "UnlockLists assert rev NDEBUG diam");
     }
     for (int mode = 0; mode < 3; ++mode) {
         script(c, {"pthread_getspecific(key=4242)"}, {},

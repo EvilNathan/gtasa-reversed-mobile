@@ -229,8 +229,17 @@ struct Preset {
 
 std::vector<std::string> g_log;
 std::vector<std::unique_ptr<FakeObj>> g_pool;
-std::map<std::string, std::unique_ptr<Method>> g_methods;
-Preset g_preset;
+// Meyers (batch34 cluster B): .init_array libdtrev dineuter,
+// jadi global std::map ter-nol tidak valid dan default member
+// Preset hilang; function-local static guard-init tetap jalan.
+auto& methods() {
+    static std::map<std::string, std::unique_ptr<Method>> m;
+    return m;
+}
+auto& presetState() {
+    static Preset p;
+    return p;
+}
 int g_nextId = 1;
 int g_classSentinel = 0;
 int g_clazzSentinel = 0;
@@ -264,18 +273,18 @@ FakeObj* findObj(void* p) {
     return nullptr;
 }
 Method* findMethod(void* p) {
-    for (auto& kv : g_methods)
+    for (auto& kv : methods())
         if (kv.second.get() == p) return kv.second.get();
     return nullptr;
 }
 Method* methodSentinel(const char* name, const char* sig) {
     std::string key = std::string(name) + "|" + sig;
-    auto it = g_methods.find(key);
-    if (it == g_methods.end()) {
+    auto it = methods().find(key);
+    if (it == methods().end()) {
         auto m = std::make_unique<Method>();
         m->name = name;
         m->sig = sig;
-        it = g_methods.emplace(key, std::move(m)).first;
+        it = methods().emplace(key, std::move(m)).first;
     }
     return it->second.get();
 }
@@ -375,8 +384,8 @@ void fvReleaseByteArrayElements(void*, void* array,
 }
 unsigned char fvExceptionCheck(void*) {
     g_log.push_back(std::string("ExceptionCheck ret=") +
-                    (g_preset.exception ? "1" : "0"));
-    return g_preset.exception ? 1 : 0;
+                    (presetState().exception ? "1" : "0"));
+    return presetState().exception ? 1 : 0;
 }
 void fvExceptionDescribe(void*) {
     g_log.push_back("ExceptionDescribe");
@@ -445,18 +454,18 @@ std::string logCall(const char* kind, void* thiz, void* mid,
     return s;
 }
 void* callObjectResult(const std::string& s) {
-    if (g_preset.retNull) {
+    if (presetState().retNull) {
         g_log.push_back(s + " ret=null");
         return nullptr;
     }
     FakeObj* o;
-    if (g_preset.retBytesMode) {
+    if (presetState().retBytesMode) {
         o = newObj(false, "");
         o->isBytes = true;
-        o->bytes.assign(g_preset.retBytes.begin(),
-                        g_preset.retBytes.end());
+        o->bytes.assign(presetState().retBytes.begin(),
+                        presetState().retBytes.end());
     } else {
-        o = newObj(true, g_preset.retString);
+        o = newObj(true, presetState().retString);
     }
     g_log.push_back(s + " ret=" + refDesc(o));
     return o;
@@ -468,16 +477,16 @@ void fvCallVoidMethodV(void*, void* thiz, void* mid,
 unsigned char fvCallBooleanMethodV(void*, void* thiz,
                                    void* mid, va_list ap) {
     std::string s = logCall("CallBoolean", thiz, mid, ap);
-    s += " ret=" + std::to_string(g_preset.retBool);
+    s += " ret=" + std::to_string(presetState().retBool);
     g_log.push_back(s);
-    return static_cast<unsigned char>(g_preset.retBool);
+    return static_cast<unsigned char>(presetState().retBool);
 }
 int fvCallIntMethodV(void*, void* thiz, void* mid,
                      va_list ap) {
     std::string s = logCall("CallInt", thiz, mid, ap);
-    s += " ret=" + std::to_string(g_preset.retInt);
+    s += " ret=" + std::to_string(presetState().retInt);
     g_log.push_back(s);
-    return g_preset.retInt;
+    return presetState().retInt;
 }
 void* fvCallObjectMethodV(void*, void* thiz, void* mid,
                           va_list ap) {
@@ -492,7 +501,7 @@ void* fvNewObjectV(void*, void* cls, void* ctor, va_list ap) {
                        : std::string("null")) +
                     " args=[" + refDesc(va_arg(ap, void*)) +
                     "]";
-    if (g_preset.nullNewObject) {
+    if (presetState().nullNewObject) {
         g_log.push_back(s + " ret=null");
         return nullptr;
     }
@@ -712,9 +721,9 @@ void installHooks(HostHooks& h) {
     h.callInt = [](void*, void* thiz, void* mid,
                    const CallArgs& a) {
         std::string s = hookLog("CallInt", thiz, mid, a);
-        s += " ret=" + std::to_string(g_preset.retInt);
+        s += " ret=" + std::to_string(presetState().retInt);
         g_log.push_back(s);
-        return g_preset.retInt;
+        return presetState().retInt;
     };
     h.callFloat = [](void*, void* thiz, void* mid,
                       const CallArgs& a) {
@@ -724,9 +733,9 @@ void installHooks(HostHooks& h) {
     h.callBoolean = [](void*, void* thiz, void* mid,
                        const CallArgs& a) {
         std::string s = hookLog("CallBoolean", thiz, mid, a);
-        s += " ret=" + std::to_string(g_preset.retBool);
+        s += " ret=" + std::to_string(presetState().retBool);
         g_log.push_back(s);
-        return static_cast<unsigned char>(g_preset.retBool);
+        return static_cast<unsigned char>(presetState().retBool);
     };
     h.callObject = [](void*, void* thiz, void* mid,
                       const CallArgs& a) -> void* {
@@ -1003,7 +1012,7 @@ template <typename F>
 Outcome runSide(Sides& s, int side, const Preset& preset,
                 F&& f) {
     resetFake();
-    g_preset = preset;
+    presetState() = preset;
     *s.warHttp[side] =
         preset.startNullHttp
             ? nullptr
@@ -1300,7 +1309,7 @@ DT_TEST(wave35, w35_service_ad_notif, "_Z16OS_ServiceShowAdv",
                      &g_clazzSentinel);
                  showAd[side]();
                  for (int arg : {-1, 0, 7}) {
-                     g_preset.retInt = arg * 10 + 1;
+                     presetState().retInt = arg * 10 + 1;
                      out += " state" +
                             std::to_string(arg) + "=" +
                             retInt(adState[side](arg));
@@ -1591,10 +1600,10 @@ DT_TEST(wave35, w35_billing_request_price,
                  out += " pricePre=" + retStr(pr);
                  setKey[side]("kunci-rahasia");
                  setKey[side]("");
-                 g_preset.retBool = 1;
+                 presetState().retBool = 1;
                  submit[side](ids2, 2);
                  for (int rb : {0, 1, 2, 255}) {
-                     g_preset.retBool = rb;
+                     presetState().retBool = rb;
                      out += " reqMiss" +
                             std::to_string(rb) + "=" +
                             retBool(
@@ -1604,7 +1613,7 @@ DT_TEST(wave35, w35_billing_request_price,
                  // tanpa JNI.
                  s.skuChange[side]("sku_a", 0);
                  andUpdate[side](false);
-                 g_preset.retBool = 1;
+                 presetState().retBool = 1;
                  out += " reqPurchased=" +
                         retBool(request[side]("sku_a"));
                  out += " reqHit=" +
@@ -1614,7 +1623,7 @@ DT_TEST(wave35, w35_billing_request_price,
                  for (const std::string& body :
                       {std::string(""), std::string("Rp1.000"),
                        longPrice}) {
-                     g_preset.retString = body;
+                     presetState().retString = body;
                      const char* r = price[side]("sku_b");
                      out += " price=" + retStr(r) +
                             " buf=" +
@@ -1627,7 +1636,7 @@ DT_TEST(wave35, w35_billing_request_price,
                  const char* denied = price[side]("sku_b");
                  out += " priceDenied=" + retStr(denied);
                  connChange[side](true);
-                 g_preset.retBool = 1;
+                 presetState().retBool = 1;
                  out += " reqBack=" +
                         retBool(request[side]("sku_b"));
                  return out;

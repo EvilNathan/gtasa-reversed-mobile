@@ -804,8 +804,12 @@ void script(dt::Ctx& c, std::initializer_list<const char*> want,
     for (const auto& line : logs[0]) joined += line + "\n";
     for (const char* w : want) {
         if (joined.find(w) == std::string::npos) {
+            // Diagnostik batch34 cluster E: log aktual ikut
+            // dilaporkan (dipotong) agar model-hilang bisa
+            // dibedakan dari divergensi tanpa rerun buta.
             c.check(false,
-                    (std::string(what) + " model hilang: " + w)
+                    (std::string(what) + " model hilang: " + w +
+                     " log=[" + joined.substr(0, 2000) + "]")
                         .c_str());
             return;
         }
@@ -884,10 +888,13 @@ DT_TEST(wave45, w45_end, "_Z9RwIm3DEndv") {
             "stash(flags=0,", "trans=P_TRANS"},
            "w45 end active", [&](int side) {
                int before = (int)g_out.size();
-               out("ret1=" + num(f.end[side]()));
-               out("ret2=" + num(f.end[side]()));
-               out("sinks=" +
-                   num((long long)g_out.size() - before));
+               int ret1 = f.end[side]();
+               int ret2 = f.end[side]();
+               long long nsinks =
+                   (long long)g_out.size() - before;
+               out("ret1=" + num(ret1));
+               out("ret2=" + num(ret2));
+               out("sinks=" + num(nsinks));
                out(s.seed.stateLog(side));
            });
     script(c,
@@ -896,9 +903,11 @@ DT_TEST(wave45, w45_end, "_Z9RwIm3DEndv") {
            "w45 end inactive", [&](int side) {
                cur(side)->curPool.elements = nullptr;
                int before = (int)g_out.size();
-               out("ret=" + num(f.end[side]()));
-               out("sinks=" +
-                   num((long long)g_out.size() - before));
+               int ret = f.end[side]();
+               long long nsinks =
+                   (long long)g_out.size() - before;
+               out("ret=" + num(ret));
+               out("sinks=" + num(nsinks));
                out(s.seed.stateLog(side));
            });
 }
@@ -964,10 +973,11 @@ DT_TEST(wave45, w45_render_indexed,
            "w45 indexed no-transform", [&](int side) {
                cur(side)->curPool.elements = nullptr;
                int before = (int)g_out.size();
-               out("ret=" +
-                   num(f.renderIndexed[side](3, g_idx, 6)));
-               out("sinks=" +
-                   num((long long)g_out.size() - before));
+               int ret = f.renderIndexed[side](3, g_idx, 6);
+               long long nsinks =
+                   (long long)g_out.size() - before;
+               out("ret=" + num(ret));
+               out("sinks=" + num(nsinks));
                out(s.seed.stateLog(side));
            });
 }
@@ -1022,9 +1032,11 @@ DT_TEST(wave45, w45_render_prim,
            "w45 prim no-transform", [&](int side) {
                cur(side)->curPool.elements = nullptr;
                int before = (int)g_out.size();
-               out("ret=" + num(f.renderPrim[side](3)));
-               out("sinks=" +
-                   num((long long)g_out.size() - before));
+               int ret = f.renderPrim[side](3);
+               long long nsinks =
+                   (long long)g_out.size() - before;
+               out("ret=" + num(ret));
+               out("sinks=" + num(nsinks));
                out(s.seed.stateLog(side));
            });
 }
@@ -1065,10 +1077,11 @@ DT_TEST(wave45, w45_render_triangle,
            "w45 triangle no-transform", [&](int side) {
                cur(side)->curPool.elements = nullptr;
                int before = (int)g_out.size();
-               out("ret=" +
-                   num(f.renderTriangle[side](1, 2, 3)));
-               out("sinks=" +
-                   num((long long)g_out.size() - before));
+               int ret = f.renderTriangle[side](1, 2, 3);
+               long long nsinks =
+                   (long long)g_out.size() - before;
+               out("ret=" + num(ret));
+               out("sinks=" + num(nsinks));
                out(s.seed.stateLog(side));
            });
 }
@@ -1107,9 +1120,11 @@ DT_TEST(wave45, w45_render_line, "_Z16RwIm3DRenderLineii") {
            "w45 line no-transform", [&](int side) {
                cur(side)->curPool.elements = nullptr;
                int before = (int)g_out.size();
-               out("ret=" + num(f.renderLine[side](1, 2)));
-               out("sinks=" +
-                   num((long long)g_out.size() - before));
+               int ret = f.renderLine[side](1, 2);
+               long long nsinks =
+                   (long long)g_out.size() - before;
+               out("ret=" + num(ret));
+               out("sinks=" + num(nsinks));
                out(s.seed.stateLog(side));
            });
 }

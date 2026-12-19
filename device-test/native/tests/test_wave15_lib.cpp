@@ -291,6 +291,8 @@ std::vector<i16> alPcm() {
 // next 0x16210). alcCloseDevice/alcDestroyContext free the
 // device/context, hence malloc/calloc, never stack/static.
 unsigned char alFakeTrue(void*, const char*) { return 1; }
+// OpenCapture balik ALCenum: 0 = sukses (bukan boolean 1).
+int alFakeEnumOk(void*, const char*) { return 0; }
 unsigned char alFakeReset(void*) { return 1; }
 void alFakeNoop(void*) {}
 unsigned alFakeAvail(void*) { return 0; }
@@ -343,14 +345,24 @@ void* alFakeRevDevice(dt::Ctx& c) {
     if (auto initSlot = c.rev<int (*)(void*)>(
             "_ZN5gtasa3lib6openal14InitEffectSlotEPNS1_12ALeffectslotE"))
         initSlot(rdPtr(dev, 0x161E8));
+    // Urutan BackendFuncs rev saat ini (L32Alc.h, batch34
+    // cluster D): semua 14 slot non-null; urutan lama menaruh
+    // ResetPlayback di [4] sehingga alcCreateContext memanggil
+    // funcs[2] = nullptr.
     static void* funcs[14] = {};
-    funcs[0] = reinterpret_cast<void*>(&alFakeTrue);   // OpenPlayback
-    funcs[1] = reinterpret_cast<void*>(&alFakeNoop);   // ClosePlayback
-    funcs[4] = reinterpret_cast<void*>(&alFakeReset);  // ResetPlayback
-    funcs[6] = reinterpret_cast<void*>(&alFakeNoop);   // StartPlayback
-    funcs[10] = reinterpret_cast<void*>(&alFakeAvail); // AvailableSamples
-    funcs[11] = reinterpret_cast<void*>(&alFakeNoop);  // Lock
-    funcs[12] = reinterpret_cast<void*>(&alFakeNoop);  // Unlock
+    funcs[0] = reinterpret_cast<void*>(&alFakeTrue);    // OpenPlayback
+    funcs[1] = reinterpret_cast<void*>(&alFakeNoop);    // ClosePlayback
+    funcs[2] = reinterpret_cast<void*>(&alFakeReset);   // ResetPlayback
+    funcs[3] = reinterpret_cast<void*>(&alFakeNoop);    // StartPlayback
+    funcs[4] = reinterpret_cast<void*>(&alFakeNoop);    // StopPlayback
+    funcs[5] = reinterpret_cast<void*>(&alFakeEnumOk);  // OpenCapture
+    funcs[6] = reinterpret_cast<void*>(&alFakeNoop);    // CloseCapture
+    funcs[7] = reinterpret_cast<void*>(&alFakeNoop);    // StartCapture
+    funcs[8] = reinterpret_cast<void*>(&alFakeNoop);    // StopCapture
+    funcs[9] = reinterpret_cast<void*>(&alFakeNoop);    // CaptureSamples
+    funcs[10] = reinterpret_cast<void*>(&alFakeAvail);  // AvailableSamples
+    funcs[11] = reinterpret_cast<void*>(&alFakeNoop);   // Lock
+    funcs[12] = reinterpret_cast<void*>(&alFakeNoop);   // Unlock
     funcs[13] = reinterpret_cast<void*>(&alFakeLatency); // GetLatency
     wrPtr(dev, 0x161F8, funcs); // Funcs
     // Link into rev DeviceList (prepend, LinkDevice pattern).

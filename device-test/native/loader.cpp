@@ -5,10 +5,13 @@
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #include <cerrno>
 #include <cstdio>
+#include <ctime>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -115,16 +118,43 @@ std::string JsonEscape(const char* s) {
 struct Result {
     std::string json;
     int status = 0; // 0 pass, 1 fail, 2 crash, 3 timeout
+    long long elapsedMs = 0;
+    // Child could not be reaped within the bounded reap window
+    // after SIGKILL (D-state): caller must fail fast (emit +
+    // _exit) instead of forking on top of a leaked child.
+    bool unreaped = false;
 };
 
+long long NowMs() {
+    timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
 // Runs fn in a forked child; child writes one JSON object to the pipe.
-template <typename F>
-Result RunForked(int timeoutSec, F&& fn) {
+// Hang hardening (proposals/batch34/hang-timeout.md §4.1): the
+// deadline is wall-clock (CLOCK_MONOTONIC), pipe draining is
+// bounded per iteration and in total (a rogue writer inheriting
+// the pipe fd cannot starve the deadline or grow memory without
+// bound), the child gets its own session + PDEATHSIG so the
+// whole process group can be SIGKILLed, and the reap after
+// SIGKILL is bounded -- a D-state child used to hang the parent
+// forever in a blocking waitpid. onChild(pid) runs in the parent
+// right after fork (progress.txt pid/since for the runner).
+template <typename F, typename OnChild>
+Result RunForked(int timeoutSec, F&& fn, OnChild&& onChild) {
+    constexpr size_t kMaxData = 1u << 20; // 1 MiB payload cap
     int pipefd[2];
-    if (pipe(pipefd) != 0) return {"{\"error\":\"pipe\"}", 2};
+    if (pipe(pipefd) != 0) return {"{\"error\":\"pipe\"}", 2, 0, false};
+    const pid_t parentPid = getpid();
+    const long long startMs = NowMs();
+    const long long deadlineMs = startMs + (long long)timeoutSec * 1000;
     pid_t pid = fork();
     if (pid == 0) {
         close(pipefd[0]);
+        setsid();
+        prctl(PR_SET_PDEATHSIG, SIGKILL);
+        if (getppid() != parentPid) _exit(127); // parent already gone
         std::string out = fn();
         const char* p = out.data();
         size_t left = out.size();
@@ -136,38 +166,82 @@ Result RunForked(int timeoutSec, F&& fn) {
         close(pipefd[1]);
         _exit(0);
     }
+    if (pid < 0) {
+        close(pipefd[0]);
+        close(pipefd[1]);
+        return {"{\"error\":\"fork\"}", 2, NowMs() - startMs, false};
+    }
+    onChild(pid);
     close(pipefd[1]);
     fcntl(pipefd[0], F_SETFL, O_NONBLOCK);
     std::string data;
-    int status = 0;
-    bool done = false, timedOut = false;
-    for (int waited = 0; !done; ++waited) {
+    bool truncated = false;
+    auto drain = [&] {
         char buf[8192];
-        ssize_t r;
-        while ((r = read(pipefd[0], buf, sizeof buf)) > 0) data.append(buf, (size_t)r);
+        for (int i = 0; i < 16; ++i) { // bounded per iteration
+            ssize_t r = read(pipefd[0], buf, sizeof buf);
+            if (r <= 0) break;
+            if (data.size() < kMaxData) {
+                size_t take = kMaxData - data.size();
+                if ((size_t)r > take) truncated = true;
+                data.append(buf, (size_t)r < take ? (size_t)r : take);
+            } else {
+                truncated = true; // keep draining, discard
+            }
+        }
+    };
+    int status = 0;
+    bool done = false, timedOut = false, unreaped = false;
+    while (!done) {
+        drain();
         pid_t w = waitpid(pid, &status, WNOHANG);
-        if (w == pid) done = true;
-        else if (waited >= timeoutSec * 20) {
-            kill(pid, SIGKILL);
-            waitpid(pid, &status, 0);
+        if (w == pid) {
+            done = true;
+        } else if (w < 0 && errno == ECHILD) {
+            done = true; // nothing left to wait for; payload decides
+        } else if (NowMs() >= deadlineMs) {
             timedOut = true;
+            if (kill(-pid, SIGKILL) != 0) kill(pid, SIGKILL);
+            // Bounded reap (5 s): SIGKILL stays pending while the
+            // child is in uninterruptible sleep (D-state).
+            const long long reapDeadlineMs = NowMs() + 5000;
+            for (;;) {
+                drain();
+                w = waitpid(pid, &status, WNOHANG);
+                if (w == pid || (w < 0 && errno == ECHILD)) break;
+                if (NowMs() >= reapDeadlineMs) {
+                    unreaped = true;
+                    break;
+                }
+                usleep(50 * 1000);
+            }
             done = true;
         } else {
             usleep(50 * 1000);
         }
     }
-    char buf[8192];
-    ssize_t r;
-    while ((r = read(pipefd[0], buf, sizeof buf)) > 0) data.append(buf, (size_t)r);
+    drain();
     close(pipefd[0]);
-    if (timedOut) return {data, 3};
+    const long long elapsedMs = NowMs() - startMs;
+    if (timedOut) {
+        if (unreaped)
+            data = "{\"timeout\":\"dstate-unreaped\"}";
+        else if (data.empty() || truncated) {
+            char b[64];
+            std::snprintf(b, sizeof b, "{\"timeout\":\"%ds\"}",
+                          timeoutSec);
+            data = b;
+        }
+        return {data, 3, elapsedMs, unreaped};
+    }
+    if (truncated) data = "{\"error\":\"output-truncated\"}";
     if (WIFSIGNALED(status)) {
         char b[64];
         std::snprintf(b, sizeof b, "signal %d", WTERMSIG(status));
         if (data.empty()) data = std::string("{\"crash\":\"") + b + "\"}";
-        return {data, 2};
+        return {data, 2, elapsedMs, false};
     }
-    return {data, -1}; // caller decides pass/fail from payload
+    return {data, -1, elapsedMs, false}; // caller decides pass/fail
 }
 
 std::string StructuralJson() {
@@ -245,12 +319,18 @@ Java_com_evilnathan_gtasareversed_test_MainActivity_nativeRun(
     auto runOne = [&](const std::string& group, const std::string& name,
                       const std::string& symsJson, int timeoutSec, auto&& body) {
         ++total;
-        if (FILE* pf = std::fopen(progressPath.c_str(), "w")) {
-            std::fprintf(pf, "%d cases done, running %s/%s\npass=%d fail=%d crash=%d timeout=%d\n",
-                         total - 1, group.c_str(), name.c_str(), pass, fail, crash, timeout);
-            std::fclose(pf);
-        }
-        Result r = RunForked(timeoutSec, body);
+        auto writeProgress = [&](pid_t childPid) {
+            if (FILE* pf = std::fopen(progressPath.c_str(), "w")) {
+                std::fprintf(pf, "%d cases done, running %s/%s pid=%d since=%lld\npass=%d fail=%d crash=%d timeout=%d\n",
+                             total - 1, group.c_str(), name.c_str(),
+                             (int)childPid, (long long)std::time(nullptr),
+                             pass, fail, crash, timeout);
+                std::fclose(pf);
+            }
+        };
+        writeProgress(0);
+        Result r = RunForked(timeoutSec, body,
+                             [&](pid_t childPid) { writeProgress(childPid); });
         std::string status;
         if (r.status == 2) { status = "crash"; ++crash; }
         else if (r.status == 3) { status = "timeout"; ++timeout; }
@@ -267,8 +347,28 @@ Java_com_evilnathan_gtasareversed_test_MainActivity_nativeRun(
         }
         emit("{\"group\":\"" + JsonEscape(group.c_str()) + "\",\"case\":\"" +
              JsonEscape(name.c_str()) + "\",\"status\":\"" + status +
-             "\",\"symbols\":" + symsJson + ",\"detail\":" +
+             "\",\"elapsedMs\":" + std::to_string(r.elapsedMs) +
+             ",\"symbols\":" + symsJson + ",\"detail\":" +
              (r.json.empty() ? "{}" : r.json) + "}");
+        if (r.unreaped) {
+            // Fail fast (hang-timeout.md §4.1.4): the child is
+            // stuck in D-state and cannot be reaped; do not fork
+            // further cases on top of it. Emit a partial summary
+            // so the runner pulls results and force-stop/starts
+            // the next group from a clean process.
+            char summary[512];
+            std::snprintf(summary, sizeof summary,
+                          "DONE cases=%d pass=%d fail=%d crash=%d timeout=%d checks=%ld failures=%ld",
+                          total, pass, fail, crash, timeout, checks, failures);
+            emit(std::string("{\"summary\":\"") + summary +
+                 "\",\"partial\":\"dstate-unreaped\"}");
+            if (FILE* pf = std::fopen(progressPath.c_str(), "w")) {
+                std::fprintf(pf, "%s\n", summary);
+                std::fclose(pf);
+            }
+            if (results) std::fflush(results);
+            _exit(3);
+        }
     };
 
     if (filter.empty() || filter == "structural") {
@@ -286,7 +386,19 @@ Java_com_evilnathan_gtasareversed_test_MainActivity_nativeRun(
         }
         syms += "]";
         std::string fnName = std::string("dtcase_") + cs.name;
-        runOne(cs.group, cs.name, syms, 25, [&] {
+        // Per-case timeout 10 s (was 25; hang-timeout.md §4.3.1).
+        // Data check, run 2026-12-19-58cd5be run-log.tsv (no
+        // per-case timing in that run; elapsedMs above now
+        // records it): 267/301 groups finished in 9-10 s total
+        // including ~4-5 s startup + 5 s runner poll, and the 12
+        // groups whose residual (duration - 25 s x timeouts)
+        // exceeds 19 s are all many-case groups averaging
+        // <=0.76 s/case (worst: globalctor 110 s/145 cases) --
+        // no legitimately slow pass case anywhere near 10 s.
+        // Structural keeps its 120 s above. If elapsedMs ever
+        // shows a real case approaching 10 s, give that case an
+        // explicit override instead of raising this for all.
+        runOne(cs.group, cs.name, syms, 10, [&] {
             auto fn = reinterpret_cast<void (*)(dt::Ctx&)>(dlsym(g_rev, fnName.c_str()));
             if (!fn) return std::string("{\"checks\":0,\"failures\":1,\"firstFail\":\"case symbol missing\"}");
             dt::Ctx c;

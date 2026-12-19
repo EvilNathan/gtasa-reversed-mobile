@@ -349,3 +349,17 @@ B21+B10-B14: raised=298 -> 14.031. B15-B20 raksasa
 verified. Verified akhir 14.039/18.265 (76,86%); game 12.605,
 library 1.434. Vetoed total tahap ini 195 klaim pass-vs-fail.
 Hasil mentah ~/workspace/gtasa-results/2026-12-19-58cd5be/.
+
+## 2026-12-19 batch34 fix fixture + rerun grup terdampak
+
+Fix adapter/harness dari triase batch34 (allocator-GOT passthrough,
+Meyers map, wave15al Funcs, RsGlobal reloc filter, rename/typo,
+sink GOT-absen, loader deadline/reap/timeout 10s, wave31 OS-file
+recorder, save_wave15 ukuran/gating). Rerun 26 grup: wave15al
+87/89 pass, wave49 21/24, save_wave15 217 pass/234 crash,
+wave34/35/36 crash hilang sebagian. Apply veto raised=59,
+verified 14.039 -> 14.098 (77,19%). libalc macet lagi
+(parent mati, progress kosong), ADB offline sesudahnya;
+wave47 belum rerun. Sisa cluster lapis berikutnya: batch_platform/
+coremath crash, gameplatform fail, batch2/3 crash naik.
+Hasil mentah ~/workspace/gtasa-results/2026-12-19-batch34/.

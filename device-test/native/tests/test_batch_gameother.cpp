@@ -135,10 +135,29 @@ std::vector<std::string> g_out;
 int g_side = 0;
 bool g_inClaim = false;
 bool g_inRec = false;
-std::map<std::string, int> g_count;
-std::map<std::string, std::vector<long long>> g_retI;
-std::map<std::string, std::vector<void*>> g_retP;
-std::map<std::string, size_t> g_retIdxI, g_retIdxP;
+// Meyers (batch34 cluster B): .init_array libdtrev dineuter,
+// jadi global std::map ter-nol tidak valid (rb-tree header
+// harus menunjuk dirinya); function-local static guard-init jalan.
+auto& countMap() {
+    static std::map<std::string, int> m;
+    return m;
+}
+auto& retIMap() {
+    static std::map<std::string, std::vector<long long>> m;
+    return m;
+}
+auto& retPMap() {
+    static std::map<std::string, std::vector<void*>> m;
+    return m;
+}
+auto& retIdxIMap() {
+    static std::map<std::string, size_t> m;
+    return m;
+}
+auto& retIdxPMap() {
+    static std::map<std::string, size_t> m;
+    return m;
+}
 std::string g_hookSink;
 int g_hookOcc = 0;
 std::function<void()> g_hook;
@@ -170,14 +189,17 @@ struct Fab {
     std::string tag;
 };
 std::vector<Fab> g_fabs;
-std::map<const void*, std::string> g_fnTags;
+auto& fnTagsMap() { // Meyers, lihat countMap di atas
+    static std::map<const void*, std::string> m;
+    return m;
+}
 void regFab(const void* p, size_t n, const std::string& tag) {
     g_fabs.push_back({static_cast<const unsigned char*>(p), n, tag});
 }
 std::string ptrTag(const void* p) {
     if (!p) return "NULL";
-    auto it = g_fnTags.find(p);
-    if (it != g_fnTags.end()) return it->second;
+    auto it = fnTagsMap().find(p);
+    if (it != fnTagsMap().end()) return it->second;
     const unsigned char* q = static_cast<const unsigned char*>(p);
     for (const Fab& f : g_fabs)
         if (q >= f.base && q < f.base + f.size)
@@ -209,19 +231,19 @@ void logSink(const std::string& s) {
     out(s);
     g_inRec = false;
 }
-int nextCount(const std::string& name) { return ++g_count[name]; }
+int nextCount(const std::string& name) { return ++countMap()[name]; }
 long long presetI(const std::string& name, long long def = 0) {
-    auto it = g_retI.find(name);
-    if (it == g_retI.end() || it->second.empty()) return def;
-    size_t& i = g_retIdxI[name];
+    auto it = retIMap().find(name);
+    if (it == retIMap().end() || it->second.empty()) return def;
+    size_t& i = retIdxIMap()[name];
     long long v = it->second[i < it->second.size() ? i : it->second.size() - 1];
     ++i;
     return v;
 }
 void* presetP(const std::string& name) {
-    auto it = g_retP.find(name);
-    if (it == g_retP.end() || it->second.empty()) return nullptr;
-    size_t& i = g_retIdxP[name];
+    auto it = retPMap().find(name);
+    if (it == retPMap().end() || it->second.empty()) return nullptr;
+    size_t& i = retIdxPMap()[name];
     void* v = it->second[i < it->second.size() ? i : it->second.size() - 1];
     ++i;
     return v;
@@ -245,13 +267,13 @@ void setHook(const std::string& sink, int occ, std::function<void()> fn) {
 }
 void resetScript() {
     g_out.clear();
-    g_count.clear();
-    g_retI.clear();
-    g_retP.clear();
-    g_retIdxI.clear();
-    g_retIdxP.clear();
+    countMap().clear();
+    retIMap().clear();
+    retPMap().clear();
+    retIdxIMap().clear();
+    retIdxPMap().clear();
     g_fabs.clear();
-    g_fnTags.clear();
+    fnTagsMap().clear();
     g_hook = nullptr;
     g_hookDone = true;
     g_inClaim = false;
@@ -972,8 +994,8 @@ Glob rsGlobalGlob() {
 void seedRsGlobal(void* g, int side) {
     fillPattern(static_cast<unsigned char*>(g), 0x50, 55);
     at<void*>(g, 24) = g_fab[side][9]; // ps: tak disentuh Initialize
-    g_fnTags[reinterpret_cast<void*>(&recHandler)] = "handler";
-    g_fnTags[reinterpret_cast<void*>(&recHandler2)] = "handler2";
+    fnTagsMap()[reinterpret_cast<void*>(&recHandler)] = "handler";
+    fnTagsMap()[reinterpret_cast<void*>(&recHandler2)] = "handler2";
 }
 
 } // namespace bgo
@@ -1126,7 +1148,7 @@ DT_TEST(gameother, bgo_rs_init_term, "_Z12RsInitializev",
     auto seed = [&](int side) {
         seedFab(side);
         seedRsGlobal(globs[0].storage[side], side);
-        g_retP["psGetMemoryFunctions"] = {g_fab[side][0]};
+        retPMap()["psGetMemoryFunctions"] = {g_fab[side][0]};
     };
     auto snap = [&](int side) {
         out(rsGlobalSnap(globs[0].storage[side]));
@@ -1143,7 +1165,7 @@ DT_TEST(gameother, bgo_rs_init_term, "_Z12RsInitializev",
            {"asing"}, "bgo rs_initialize+terminate",
            [&](int side) {
                seed(side);
-               g_retI["psInitialize"] = {5};
+               retIMap()["psInitialize"] = {5};
            },
            [&](int side) {
                ClaimScope sc;
@@ -1173,11 +1195,11 @@ DT_TEST(gameother, bgo_rs_init_term, "_Z12RsInitializev",
            "bgo rs_rwinit penuh",
            [&](int side) {
                seed(side);
-               g_retI["RwEngineInit"] = {1};
-               g_retI["AppEventHandler"] = {1, 1, 1, 2, 1};
-               g_retI["RwEngineOpen"] = {1};
-               g_retI["psSelectDevice"] = {1};
-               g_retI["RwEngineStart"] = {1};
+               retIMap()["RwEngineInit"] = {1};
+               retIMap()["AppEventHandler"] = {1, 1, 1, 2, 1};
+               retIMap()["RwEngineOpen"] = {1};
+               retIMap()["psSelectDevice"] = {1};
+               retIMap()["RwEngineStart"] = {1};
            },
            [&](int side) {
                ClaimScope sc;
@@ -1193,10 +1215,10 @@ DT_TEST(gameother, bgo_rs_init_term, "_Z12RsInitializev",
            "bgo rs_rwinit gagal-gerbang",
            [&](int side) {
                seed(side);
-               g_retI["RwEngineInit"] = {0, 1, 1, 1, 1};
-               g_retI["AppEventHandler"] = {1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1};
-               g_retI["RwEngineOpen"] = {0, 1, 1};
-               g_retI["RwEngineStart"] = {0};
+               retIMap()["RwEngineInit"] = {0, 1, 1, 1, 1};
+               retIMap()["AppEventHandler"] = {1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1};
+               retIMap()["RwEngineOpen"] = {0, 1, 1};
+               retIMap()["RwEngineStart"] = {0};
            },
            [&](int side) {
                ClaimScope sc;
@@ -1215,11 +1237,11 @@ DT_TEST(gameother, bgo_rs_init_term, "_Z12RsInitializev",
            {"asing"}, "bgo rs_rwinit mutasi+reentransi",
            [&](int side) {
                seed(side);
-               g_retI["RwEngineInit"] = {1, 1};
-               g_retI["AppEventHandler"] = {1, 1, 1, 2, 1, 1, 1, 1, 1, 1};
-               g_retI["RwEngineOpen"] = {1, 1};
-               g_retI["psSelectDevice"] = {1};
-               g_retI["RwEngineStart"] = {1, 1};
+               retIMap()["RwEngineInit"] = {1, 1};
+               retIMap()["AppEventHandler"] = {1, 1, 1, 2, 1, 1, 1, 1, 1, 1};
+               retIMap()["RwEngineOpen"] = {1, 1};
+               retIMap()["psSelectDevice"] = {1};
+               retIMap()["RwEngineStart"] = {1, 1};
                setHook("psInstallFileSystem", 1, [&, side] {
                    ClaimScope sc;
                    (side ? rTerm : oTerm)();
@@ -1480,11 +1502,11 @@ void seedEngine(std::vector<Glob>& globs, size_t idx, int side) {
     at<void*>(t, 0x220) = reinterpret_cast<void*>(&engStrlen);
     at<void*>(t, 0x240) = reinterpret_cast<void*>(&engSscanf);
     at<void*>(globs[idx].storage[side], 0) = t;
-    g_fnTags[reinterpret_cast<void*>(&engSprintf)] = "engSprintf";
-    g_fnTags[reinterpret_cast<void*>(&engStrcpy)] = "engStrcpy";
-    g_fnTags[reinterpret_cast<void*>(&engStrcat)] = "engStrcat";
-    g_fnTags[reinterpret_cast<void*>(&engStrlen)] = "engStrlen";
-    g_fnTags[reinterpret_cast<void*>(&engSscanf)] = "engSscanf";
+    fnTagsMap()[reinterpret_cast<void*>(&engSprintf)] = "engSprintf";
+    fnTagsMap()[reinterpret_cast<void*>(&engStrcpy)] = "engStrcpy";
+    fnTagsMap()[reinterpret_cast<void*>(&engStrcat)] = "engStrcat";
+    fnTagsMap()[reinterpret_cast<void*>(&engStrlen)] = "engStrlen";
+    fnTagsMap()[reinterpret_cast<void*>(&engSscanf)] = "engSscanf";
 }
 } // namespace bgo
 
@@ -1532,9 +1554,9 @@ DT_TEST(gameother, bgo_rs_load_preset, "_Z17RsLoadPresetViewsv") {
         at<void*>(fi, 0x30) = reinterpret_cast<void*>(&fileFputs);
         std::strcpy(reinterpret_cast<char*>(g_fab[side][1]),
                     "./views.txt");
-        g_retP["RwOsGetFileInterface"] = {fi};
-        g_retP["psPathnameCreate"] = {g_fab[side][1]};
-        g_retP["fopen"] = {g_fab[side][0]};
+        retPMap()["RwOsGetFileInterface"] = {fi};
+        retPMap()["psPathnameCreate"] = {g_fab[side][1]};
+        retPMap()["fopen"] = {g_fab[side][0]};
         g_filePos = 0;
     };
     auto snap = [&](int side) {
@@ -1575,7 +1597,7 @@ DT_TEST(gameother, bgo_rs_load_preset, "_Z17RsLoadPresetViewsv") {
                               "1 2 3 short",
                               std::string("bad\x01\x7f line")};
                // Malloc: node,desc,node,desc (T3/T6,T4/T7).
-               g_retP["CMemoryMgrMalloc"] = {
+               retPMap()["CMemoryMgrMalloc"] = {
                    g_fab[side][3], g_fab[side][6], g_fab[side][4],
                    g_fab[side][7]};
            },
@@ -1590,9 +1612,9 @@ DT_TEST(gameother, bgo_rs_load_preset, "_Z17RsLoadPresetViewsv") {
            {"fclose[sink]", "asing"}, "bgo rs_load_preset tanpa-file",
            [&](int side) {
                seed(side);
-               g_retP["RwOsGetFileInterface"] = {nullptr,
+               retPMap()["RwOsGetFileInterface"] = {nullptr,
                                                 g_fab[side][9]};
-               g_retP["fopen"] = {nullptr};
+               retPMap()["fopen"] = {nullptr};
                g_fileLines = {};
            },
            [&](int side) {
@@ -1612,7 +1634,7 @@ DT_TEST(gameother, bgo_rs_load_preset, "_Z17RsLoadPresetViewsv") {
            [&](int side) {
                seed(side);
                g_fileLines = {"1 2 3 4 5 6 7 first"};
-               g_retP["CMemoryMgrMalloc"] = {nullptr};
+               retPMap()["CMemoryMgrMalloc"] = {nullptr};
            },
            [&](int side) {
                ClaimScope sc;
@@ -1624,7 +1646,7 @@ DT_TEST(gameother, bgo_rs_load_preset, "_Z17RsLoadPresetViewsv") {
            [&](int side) {
                seed(side);
                g_fileLines = {"1 2 3 4 5 6 7 first"};
-               g_retP["CMemoryMgrMalloc"] = {g_fab[side][3], nullptr};
+               retPMap()["CMemoryMgrMalloc"] = {g_fab[side][3], nullptr};
            },
            [&](int side) {
                ClaimScope sc;
@@ -1640,7 +1662,7 @@ DT_TEST(gameother, bgo_rs_load_preset, "_Z17RsLoadPresetViewsv") {
                seed(side);
                g_fileLines = {"1 2 3 4 5 6 7 first",
                               "0 0 0 0 0 0 0 orig"};
-               g_retP["CMemoryMgrMalloc"] = {
+               retPMap()["CMemoryMgrMalloc"] = {
                    g_fab[side][3], g_fab[side][6], g_fab[side][4],
                    g_fab[side][7]};
                setHook("fgets", 1, [&] {
@@ -1661,7 +1683,7 @@ DT_TEST(gameother, bgo_rs_load_preset, "_Z17RsLoadPresetViewsv") {
                at<void*>(globs[5].storage[side], 0x28) =
                    reinterpret_cast<void*>(&recHandler);
                g_fileLines = {"1 2 3 4 5 6 7 first"};
-               g_retP["CMemoryMgrMalloc"] = {nullptr};
+               retPMap()["CMemoryMgrMalloc"] = {nullptr};
            },
            [&](int side) {
                ClaimScope sc;
@@ -1707,7 +1729,7 @@ DT_TEST(gameother, bgo_rs_model_texture_path,
            {}, "bgo rs_model_path dasar",
            [&](int side) {
                seed(side);
-               g_retI["psPathGetSeparator"] = {'/'};
+               retIMap()["psPathGetSeparator"] = {'/'};
            },
            [&](int side) {
                ClaimScope sc;
@@ -1723,7 +1745,7 @@ DT_TEST(gameother, bgo_rs_model_texture_path,
            {}, "bgo rs_model_path separator-lain",
            [&](int side) {
                seed(side);
-               g_retI["psPathGetSeparator"] = {'\\'};
+               retIMap()["psPathGetSeparator"] = {'\\'};
            },
            [&](int side) {
                ClaimScope sc;
@@ -1740,7 +1762,7 @@ DT_TEST(gameother, bgo_rs_model_texture_path,
            {}, "bgo rs_model_path reentransi",
            [&](int side) {
                seed(side);
-               g_retI["psPathGetSeparator"] = {'/'};
+               retIMap()["psPathGetSeparator"] = {'/'};
                setHook("RwImageSetPath", 1, [&, side] {
                    ClaimScope sc;
                    out("ret Path=" +
@@ -1809,7 +1831,7 @@ DT_TEST(gameother, bgo_cdstream, "_Z13CdStreamClosei",
     c.check(threadFn[0] && threadFn[1], "bgo cdstream thread fn");
     auto seed = [&](int side, int32_t channels) {
         seedFab(side);
-        g_fnTags[threadFn[side]] = "CdStreamThread";
+        fnTagsMap()[threadFn[side]] = "CdStreamThread";
         std::memset(globs[0].storage[side], 0, 2048);
         std::memset(globs[1].storage[side], 0, 256);
         at<int32_t>(globs[2].storage[side], 0) = channels;
@@ -1912,13 +1934,13 @@ DT_TEST(gameother, bgo_cdstream, "_Z13CdStreamClosei",
            {"asing"}, "bgo cdstream initthread penuh",
            [&](int side) {
                seed(side, 2);
-               g_retP["OS_SemaphoreCreate"] = {g_fab[side][5],
+               retPMap()["OS_SemaphoreCreate"] = {g_fab[side][5],
                                                g_fab[side][5],
                                                g_fab[side][5]};
-               g_retP["OS_MutexCreate"] = {g_fab[side][6],
+               retPMap()["OS_MutexCreate"] = {g_fab[side][6],
                                            g_fab[side][6]};
-               g_retP["malloc"] = {g_fab[side][4]};
-               g_retP["OS_ThreadLaunch"] = {g_fab[side][7]};
+               retPMap()["malloc"] = {g_fab[side][4]};
+               retPMap()["OS_ThreadLaunch"] = {g_fab[side][7]};
            },
            [&](int side) {
                ClaimScope sc;
@@ -1933,17 +1955,17 @@ DT_TEST(gameother, bgo_cdstream, "_Z13CdStreamClosei",
            {"asing"}, "bgo cdstream initthread gagal",
            [&](int side) {
                seed(side, 1);
-               g_retP["OS_SemaphoreCreate"] = {g_fab[side][5], nullptr,
+               retPMap()["OS_SemaphoreCreate"] = {g_fab[side][5], nullptr,
                                                g_fab[side][5],
                                                nullptr,
                                                g_fab[side][5]};
-               g_retP["OS_MutexCreate"] = {nullptr, g_fab[side][6],
+               retPMap()["OS_MutexCreate"] = {nullptr, g_fab[side][6],
                                            g_fab[side][6],
                                            g_fab[side][6],
                                            g_fab[side][6]};
-               g_retP["malloc"] = {g_fab[side][4], g_fab[side][4],
+               retPMap()["malloc"] = {g_fab[side][4], g_fab[side][4],
                                    g_fab[side][4]};
-               g_retP["OS_ThreadLaunch"] = {nullptr, g_fab[side][7]};
+               retPMap()["OS_ThreadLaunch"] = {nullptr, g_fab[side][7]};
            },
            [&](int side) {
                ClaimScope sc;
@@ -1969,13 +1991,13 @@ DT_TEST(gameother, bgo_cdstream, "_Z13CdStreamClosei",
            [&](int side) {
                seed(side, 2);
                at<void*>(globs[1].storage[side], 0) = g_fab[side][5];
-               g_retP["OS_SemaphoreCreate"] = {g_fab[side][5],
+               retPMap()["OS_SemaphoreCreate"] = {g_fab[side][5],
                                                g_fab[side][5],
                                                g_fab[side][5]};
-               g_retP["OS_MutexCreate"] = {g_fab[side][6],
+               retPMap()["OS_MutexCreate"] = {g_fab[side][6],
                                            g_fab[side][6]};
-               g_retP["malloc"] = {g_fab[side][4]};
-               g_retP["OS_ThreadLaunch"] = {g_fab[side][7]};
+               retPMap()["malloc"] = {g_fab[side][4]};
+               retPMap()["OS_ThreadLaunch"] = {g_fab[side][7]};
                setHook("OS_MutexCreate", 1, [&, side] {
                    at<void*>(globs[3].storage[side], 0) =
                        g_fab[side][8];
@@ -1996,9 +2018,9 @@ DT_TEST(gameother, bgo_cdstream, "_Z13CdStreamClosei",
            [&](int side) {
                seed(side, 0);
                at<void*>(globs[1].storage[side], 0) = g_fab[side][5];
-               g_retP["OS_SemaphoreCreate"] = {g_fab[side][5]};
-               g_retP["malloc"] = {g_fab[side][4]};
-               g_retP["OS_ThreadLaunch"] = {g_fab[side][7]};
+               retPMap()["OS_SemaphoreCreate"] = {g_fab[side][5]};
+               retPMap()["malloc"] = {g_fab[side][4]};
+               retPMap()["OS_ThreadLaunch"] = {g_fab[side][7]};
                setHook("StartTexdbThread", 1, [&, side] {
                    ClaimScope sc;
                    out("ret Close=" +
@@ -2119,7 +2141,7 @@ DT_TEST(gameother, bgo_d0_deleters, "_ZN10CBugstarPCD0Ev",
            [&](int side) {
                ClaimScope sc;
                (side ? r[5] : o[5])(g_big[side]);
-               out("spriteCalls=" + num(g_count["CSprite2dD1"]));
+               out("spriteCalls=" + num(countMap()["CSprite2dD1"]));
            },
            snap);
     // Mutasi di CWidgetD2: vptr ditukar (delete tetap BIG).
@@ -2257,12 +2279,12 @@ DT_TEST(gameother, bgo_gdtor_a,
         return;
     auto snap = [&](int side) {
         (void)side;
-        out("state gdtor_a sprite=" + num(g_count["CSprite2dD1"]) +
-            ",player=" + num(g_count["CPlayerPedDataD1"]) +
-            ",dbl=" + num(g_count["CPtrListDoubleLinkFlush"]) +
-            ",sgl=" + num(g_count["CPtrListSingleLinkFlush"]) +
-            ",list=" + num(g_count["List_cD1"]) +
-            ",item=" + num(g_count["ListItem_cD2"]));
+        out("state gdtor_a sprite=" + num(countMap()["CSprite2dD1"]) +
+            ",player=" + num(countMap()["CPlayerPedDataD1"]) +
+            ",dbl=" + num(countMap()["CPtrListDoubleLinkFlush"]) +
+            ",sgl=" + num(countMap()["CPtrListSingleLinkFlush"]) +
+            ",list=" + num(countMap()["List_cD1"]) +
+            ",item=" + num(countMap()["ListItem_cD2"]));
     };
     // Tiap gdtor sekali; offset pertama/terakhir + hitungan
     // membedakan badan (urutan penuh dibandingkan antar sisi).
@@ -2408,9 +2430,9 @@ DT_TEST(gameother, bgo_gdtor_b, "__cxx_global_array_dtor@0x239094",
         return;
     auto snap = [&](int side) {
         (void)side;
-        out("state gdtor_b sprite=" + num(g_count["CSprite2dD1"]) +
-            ",anim=" + num(g_count["CAnimBlendHierarchyD1"]) +
-            ",matrix=" + num(g_count["CMatrixD1"]));
+        out("state gdtor_b sprite=" + num(countMap()["CSprite2dD1"]) +
+            ",anim=" + num(countMap()["CAnimBlendHierarchyD1"]) +
+            ",matrix=" + num(countMap()["CMatrixD1"]));
     };
     script(c,
            {"CSprite2dD1[sink](Sprite+16)",
@@ -2552,7 +2574,7 @@ DT_TEST(gameother, bgo_securom_pad, "_Z19SecuromStateDisplayv",
             0x38EC;
         for (int i = 0; i < 34; ++i) state[i] = (i % 3 == 0) ? 1 : 0;
         at<uint32_t>(globs[3].storage[side], 0) = 0;
-        g_retP["CPadGetPad"] = {g_fab[side][0]};
+        retPMap()["CPadGetPad"] = {g_fab[side][0]};
     };
     auto snap = [&](int side) {
         std::string s = "state securom trigger=";

@@ -5039,6 +5039,21 @@ struct Fix {
             gpair(ctx, o, r, name, n, p.g);
             pgs.push_back(p);
         };
+        // Orig static tidak ter-ekspor: sisi orig by-address
+        // base+addr, sisi rev tetap dlsym rev_<name>. Base
+        // diturunkan dari anchor TheCamera (dynsym 0xBBA8D0);
+        // ctx.origAtFn tidak bisa dipakai karena loader hanya
+        // menerima alamat baris ledger fungsi, bukan data.
+        auto addAt = [&](const char* name, unsigned addr,
+                         size_t n) {
+            PG p{name, n, {}};
+            uint8_t* anchor = o.sym("TheCamera");
+            p.g.o = anchor ? anchor - 0xBBA8D0 + addr : nullptr;
+            p.g.r = r.sym(name);
+            p.g.n = n;
+            if (!p.g.o || !p.g.r) ctx.check(false, name);
+            pgs.push_back(p);
+        };
         add("_ZN10CStreaming16ms_aInfoForModelE", kTotal * kInfoSz);
         add("_ZN10CStreaming8ms_filesE", 8 * 0x30);
         add("_ZN10CStreaming21ms_numModelsRequestedE", 4);
@@ -5083,16 +5098,18 @@ struct Fix {
         add("_ZN6CClock20ms_nGameClockMinutesE", 1);
         add("TheCamera", 0xA60);
         add("_ZN9CRenderer16ms_fFarClipPlaneE", 4);
-        add("_ZL12gpEntityList", 8);
+        // gpEntityList 0xBD3E48 (Renderer.cpp:278); orig
+        // _ZL12gpEntityList tidak ter-ekspor libGTASA.so.
+        addAt("_ZL12gpEntityList", 0xBD3E48, 8);
         add("PC_Scratch", 0x100);
         add("_ZN6CPools16ms_pBuildingPoolE", 8);
         add("_ZN6CPools13ms_pDummyPoolE", 8);
         add("_ZN6CPools15ms_pVehiclePoolE", 8);
         add("_ZN9CIplStore8ms_pPoolE", 8);
-        add("_ZN9CIplStore11ms_pQuadTreeE", 8);
+        add("_ZN9CIplStore12ms_pQuadTreeE", 8);
         add("_ZN17CVehicleModelInfo17ms_linkedUpgradesE", 0x7C);
-        add("_ZN11COcclusion16aActiveOccludersE", 28 * 0xAC);
-        add("_ZN11COcclusion18NumActiveOccludersE", 4);
+        add("_ZN10COcclusion16aActiveOccludersE", 28 * 0xAC);
+        add("_ZN10COcclusion18NumActiveOccludersE", 4);
         add("gOccluderCoors", 8 * 12);
         add("gCenterOnScreen", 12);
         add("gOccluderCoorsOnScreen", 8 * 12);
@@ -5422,7 +5439,7 @@ struct Fix {
         put<int16_t>(lu, 0x3E, 1003);
         put<int32_t>(lu, 0x78, 2);
         // occlusion
-        uint8_t* act = S("_ZN11COcclusion16aActiveOccludersE");
+        uint8_t* act = S("_ZN10COcclusion16aActiveOccludersE");
         std::memset(act, 0, 28 * 0xAC);
         put<int16_t>(act, 0x78, cfg.actDist);
         put<int8_t>(act, 0x7A, cfg.actLines);
@@ -5436,7 +5453,7 @@ struct Fix {
                            cfg.actNormal[i][j]);
             put<float>(act, 0xA0 + i * 4, cfg.actOffset[i]);
         }
-        put<int32_t>(S("_ZN11COcclusion18NumActiveOccludersE"), 0,
+        put<int32_t>(S("_ZN10COcclusion18NumActiveOccludersE"), 0,
                      cfg.numActiveOcc);
         for (const char* n : {"gOccluderCoors", "gCenterOnScreen",
                               "gOccluderCoorsOnScreen",
@@ -5548,7 +5565,7 @@ struct Fix {
         std::memset(treeBuf[side], 0, 0x40);
         float rect[4] = {-3000.f, 3000.f, 3000.f, -3000.f};
         if (ctor) ctor(treeBuf[side], rect, 3);
-        put<void*>(pg("_ZN9CIplStore11ms_pQuadTreeE").side(side), 0,
+        put<void*>(pg("_ZN9CIplStore12ms_pQuadTreeE").side(side), 0,
                    treeBuf[side]);
         if (add)
             for (int i = 0; i < cfg.nIpls; ++i) {

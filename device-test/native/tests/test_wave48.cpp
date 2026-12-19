@@ -12,13 +12,14 @@
 // lists), Init (mengembalikan interior ke pool GLOBAL
 // g_interiorMan + g_furnitureMan.Init -> LoadFurniture file
 // IO). Alasan-alasan itu gugur dengan perekam GOT pola
-// wave37-47: 22 sink diganti perekam model lewat slot GOT
+// wave37-47: 24 sink diganti perekam model lewat slot GOT
 // di kedua DSO (slot rev "rev_<mangled>", fallback nama
 // polos, keduanya dipatch bila dua-duanya ada):
 // List_c::AddItem/RemoveItem/RemoveHead/RemoveAll (model
 // setia FxList.cpp: AddItem prepend + return count lama,
 // RemoveItem tanpa cek membership + link item dibiarkan,
-// RemoveHead, RemoveAll), FurnitureManager_c::Init/Exit,
+// RemoveHead, RemoveAll), FurnitureManager_c::Exit,
+
 // InteriorManager_c::ReturnInteriorToPool,
 // InteriorGroup_c::Init/Exit/Update/AddInterior/Setup
 // (Init/AddInterior model setia Interior.cpp: Init
@@ -51,6 +52,17 @@
 // tidak diklaim; semantik perekam dinyatakan eksplisit di
 // atas dan model-check per skrip memastikan kedua sisi yang
 // sama-sama no-op/gagal seeding tidak lulus diam-diam.
+// FurnitureManager_c::Init BUKAN sink (batch34 cluster
+// D): slot GOT-nya absen di orig (direct-bl se-TU dari
+// InteriorManager_c::Init), jadi kedua sisi menjalankan
+// Init asli atas g_furnitureMan yang di-seed nol per
+// skrip (512 AddItem pool + 9 group Init teramati lewat
+// perekam List); hanya lapisan file LoadFurniture yang
+// direkam (CFileMgr::OpenFile -> 0, CFileLoader::
+// LoadLine -> null, CFileMgr::CloseFile; slot GOT
+// ketiganya ada di kedua DSO, TERAMATI relokasi ELF)
+// agar tidak ada IO file sungguhan / ketergantungan
+// ms_dirName per DSO. Isi furnitur.dat tidak diklaim.
 // Satu pengecualian slot wajib: ReturnInteriorToPool
 // (12 byte, se-TU rev dengan Init) boleh ter-inline di
 // salah satu DSO, jadi slotnya opsional -- perekamnya
@@ -132,8 +144,10 @@
 // - Init: freeze/active/activePeds di-reset, 8 interior
 //   kembali ke pool global (urutan prepend INT7..INT0),
 //   m_id grup 0..7 + AddItem pool grup (G7..G0, juga di
-//   atas isi pool lama), g_furnitureMan.Init preset 1/0
-//   (return diabaikan), pEntryExit null, steal count 0,
+//   atas isi pool lama), g_furnitureMan.Init asli
+//   (return 1 diabaikan; pool furnitur 512 entity,
+//   file kosong lewat perekam lapisan file),
+//   pEntryExit null, steal count 0,
 //   pedsAlive 1 semua, timeLast -180000, daftar
 //   interiorPool/groupList tak disentuh, ret 1.
 // - GetBoundingBox: traversal grup/interior (slot null
@@ -187,7 +201,7 @@
 //
 // BELUM TERBUKTI: belum di-build/dijalankan di perangkat
 // (tugas worker: tulis saja, jangan build/run/commit);
-// keberadaan slot GOT ke-22 sink di kedua DSO, nama slot
+// keberadaan slot GOT ke-24 sink di kedua DSO, nama slot
 // rev-nya, resolusi global seeding di orig/rev, dan
 // apakah ReturnInteriorToPool ter-inline di salah satu
 // DSO belum terverifikasi tanpa run (model log AddItem
@@ -310,6 +324,9 @@ struct Seed {
     uint32_t savedTimer[2] = {};
     void* savedModelPtrs[2][8] = {};
     unsigned char savedGPool[2][0x18] = {};
+    // g_furnitureMan utuh (0x40F0): Init asli memutasi
+    // pool/entity-nya, wajib dipulihkan sesudah case.
+    unsigned char savedFurnMan[2][0x40F0] = {};
     bool resolved = false;
 
     template <typename T>
@@ -346,6 +363,8 @@ struct Seed {
                     modelPtrs[side][100 + i];
             std::memcpy(savedGPool[side],
                         gIntMan[side] + kPoolInt, 0x18);
+            std::memcpy(savedFurnMan[side], gFurnMan[side],
+                        0x40F0);
         }
         resolved = true;
         return true;
@@ -361,6 +380,8 @@ struct Seed {
                     savedModelPtrs[side][i];
             std::memcpy(gIntMan[side] + kPoolInt,
                         savedGPool[side], 0x18);
+            std::memcpy(gFurnMan[side], savedFurnMan[side],
+                        0x40F0);
         }
         resolved = false;
     }
@@ -531,6 +552,10 @@ void seedBase(int side) {
     for (int i = 0; i < 8; ++i)
         s.modelPtrs[side][100 + i] = modelP(side, i);
     setListRaw(s.gIntMan[side] + kPoolInt, {});
+    // g_furnitureMan di-nol-kan: FurnitureManager::Init
+    // asli (bukan sink) prepend 512 entity ke pool-nya
+    // dari keadaan dikenal yang sama di kedua sisi.
+    std::memset(s.gFurnMan[side], 0, 0x40F0);
 }
 
 std::string tagPtr(const void* p) {
@@ -540,15 +565,25 @@ std::string tagPtr(const void* p) {
     int side = g_side;
     Fixture& F = g_fix[side];
     Seed& s = *g_seed;
-    if (p == s.gIntMan[side]) return "GINTMAN";
-    if (p == s.gIntMan[side] + kPoolInt) return "GPOOL";
-    if (p == s.gFurnMan[side]) return "GFURNMAN";
-    if (p == s.camera[side]) return "THECAMERA";
     const unsigned char* q =
         static_cast<const unsigned char*>(p);
     auto inRange = [&](const unsigned char* base, size_t n) {
         return q >= base && q < base + n;
     };
+    if (p == s.gIntMan[side]) return "GINTMAN";
+    if (p == s.gIntMan[side] + kPoolInt) return "GPOOL";
+    if (p == s.gFurnMan[side]) return "GFURNMAN";
+    if (inRange(s.gFurnMan[side], 0x40F0)) {
+        size_t off = q - s.gFurnMan[side];
+        if (off == 0x40D8) return "FURNPOOL";
+        if (off >= 0xD8 && off < 0x40D8 &&
+            (off - 0xD8) % 0x20 == 0)
+            return "FURNENT" + num((off - 0xD8) / 0x20);
+        if (off < 0xD8 && off % 0x18 == 0)
+            return "FURNGROUP" + num(off / 0x18);
+        return "GFURNMAN+" + hexOff(off);
+    }
+    if (p == s.camera[side]) return "THECAMERA";
     if (inRange(F.mgr, kMgrSize)) {
         size_t off = q - F.mgr;
         if (off == kPoolInt) return "POOL_INT";
@@ -632,6 +667,8 @@ std::string stateLog(int side) {
         walkLog("POOL_GRP", m + kPoolGrp) + "," +
         walkLog("POOL_INT", m + kPoolInt) + "," +
         walkLog("GPOOL", g_seed->gIntMan[side] + kPoolInt) +
+        "," +
+        walkLog("FURNPOOL", g_seed->gFurnMan[side] + 0x40D8) +
         "},groups[";
     for (int i = 0; i < 8; ++i) {
         unsigned char* g = grpP(side, i);
@@ -702,7 +739,6 @@ int g_presetPlayer[3]; // arg -1,0,1 -> ped idx / -1 null
 std::vector<int> g_taskQueue; // 0 null, 1 task
 size_t g_taskIdx = 0;
 int32_t g_taskType = 0x123;
-int32_t g_furnInitRet = 1;
 int32_t g_intInitRet = 1;
 std::vector<int> g_furnQueue; // -1 null, 0 FURN
 size_t g_furnIdx = 0;
@@ -722,7 +758,6 @@ void resetRun() {
     g_taskQueue.clear();
     g_taskIdx = 0;
     g_taskType = 0x123;
-    g_furnInitRet = 1;
     g_intInitRet = 1;
     g_furnQueue.clear();
     g_furnIdx = 0;
@@ -810,10 +845,21 @@ int32_t recRemoveAll(void* list) {
     out("List::RemoveAll(" + tagPtr(list) + ")->0");
     return 0;
 }
-int32_t recFurnInit(void* self) {
-    out("FurnitureManager::Init(" + tagPtr(self) + ")->" +
-        num(g_furnInitRet));
-    return g_furnInitRet;
+// Lapisan file LoadFurniture: file kosong deterministik.
+uint64_t recOpenFile(const char* name, const char* mode) {
+    out(std::string("CFileMgr::OpenFile(") +
+        (name ? name : "null") + "," + (mode ? mode : "null") +
+        ")->0");
+    return 0;
+}
+char* recLoadLine(uint64_t file) {
+    out("CFileLoader::LoadLine(" + num((long long)file) +
+        ")->null");
+    return nullptr;
+}
+int32_t recCloseFile(uint64_t file) {
+    out("CFileMgr::CloseFile(" + num((long long)file) + ")");
+    return 0;
 }
 void recFurnExit(void* self) {
     out("FurnitureManager::Exit(" + tagPtr(self) + ")");
@@ -1118,8 +1164,12 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
          reinterpret_cast<void*>(&recRemoveHead), true},
         {"_ZN6List_c9RemoveAllEv",
          reinterpret_cast<void*>(&recRemoveAll), true},
-        {"_ZN18FurnitureManager_c4InitEv",
-         reinterpret_cast<void*>(&recFurnInit), true},
+        {"_ZN8CFileMgr8OpenFileEPKcS1_",
+         reinterpret_cast<void*>(&recOpenFile), true},
+        {"_ZN11CFileLoader8LoadLineEy",
+         reinterpret_cast<void*>(&recLoadLine), true},
+        {"_ZN8CFileMgr9CloseFileEy",
+         reinterpret_cast<void*>(&recCloseFile), true},
         {"_ZN18FurnitureManager_c4ExitEv",
          reinterpret_cast<void*>(&recFurnExit), true},
         {"_ZN17InteriorManager_c20ReturnInteriorToPool"
@@ -1291,7 +1341,12 @@ DT_TEST(wave48, w48_init, "_ZN17InteriorManager_c4InitEv") {
             "List::AddItem(GPOOL,INT7)->7",
             "List::AddItem(POOL_GRP,G0)->0",
             "List::AddItem(POOL_GRP,G7)->7",
-            "FurnitureManager::Init(GFURNMAN)->1",
+            "List::AddItem(FURNPOOL,FURNENT0)->0",
+            "List::AddItem(FURNPOOL,FURNENT511)->511",
+            "CFileMgr::OpenFile(data\\furnitur.dat,rb)->0",
+            "CFileLoader::LoadLine(0)->null",
+            "CFileMgr::CloseFile(0)",
+            "FURNPOOL[FURNENT511>FURNENT510",
             "ret=1",
             "state(freeze=0,active=1,activePeds=1,entry=null,"
             "stealIds=0,stealable=0,"
@@ -1314,7 +1369,8 @@ DT_TEST(wave48, w48_init, "_ZN17InteriorManager_c4InitEv") {
                out(stateLog(side));
            });
     script(c,
-           {"FurnitureManager::Init(GFURNMAN)->0", "ret=1",
+           {"List::AddItem(FURNPOOL,FURNENT511)->511",
+            "CFileMgr::CloseFile(0)", "ret=1",
             "POOL_INT[DUMMY0]n=1tail=DUMMY0",
             "LIST_GRP[DUMMY1]n=1tail=DUMMY1",
             "POOL_GRP[G7>G6>G5>G4>G3>G2>G1>G0>DUMMY0]n=9"
@@ -1326,7 +1382,6 @@ DT_TEST(wave48, w48_init, "_ZN17InteriorManager_c4InitEv") {
                           {g_fix[side].dummy[1]});
                setListRaw(mgrP(side) + kPoolGrp,
                           {g_fix[side].dummy[0]});
-               g_furnInitRet = 0;
                uint8_t ret = f.init[side](mgrP(side));
                out("ret=" + num(ret));
                out(stateLog(side));

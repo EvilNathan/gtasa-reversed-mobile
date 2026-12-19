@@ -568,7 +568,13 @@ struct Preset {
     long long argI[8] = {};
     float argF[8] = {};
 };
-Preset g_pre;
+// Meyers (batch34 cluster B): .init_array libdtrev dineuter,
+// jadi global std::map ter-nol tidak valid dan default member
+// Preset hilang; function-local static guard-init tetap jalan.
+auto& presetState() {
+    static Preset p;
+    return p;
+}
 unsigned char* basePtr(int base) {
     if (base == -1) return g_this[g_side];
     if (base >= 100) {
@@ -621,25 +627,25 @@ void setVtable(int base, uint32_t off = 0) {
     std::memcpy(basePtr(base) + off, &v, 8);
 }
 void R(const char* sink, std::initializer_list<long long> v) {
-    g_pre.retSeq[sinkIndex(sink)] = v;
+    presetState().retSeq[sinkIndex(sink)] = v;
 }
 void P(const char* sink, std::initializer_list<int> v) {
-    g_pre.ptrSeq[sinkIndex(sink)] = v;
+    presetState().ptrSeq[sinkIndex(sink)] = v;
 }
 void argObj(int i, int obj, int32_t off = 0) {
-    g_pre.argPtr[i] = g_obj[g_side][obj] + off;
+    presetState().argPtr[i] = g_obj[g_side][obj] + off;
 }
 void argThis(int i, int32_t off = 0) {
-    g_pre.argPtr[i] = g_this[g_side] + off;
+    presetState().argPtr[i] = g_this[g_side] + off;
 }
 void mutateAt(const char* sink, std::initializer_list<Patch> patches,
               int count = 1) {
-    g_pre.mutateSink = sink; g_pre.mutateCount = count;
-    g_pre.mutatePatches = patches;
+    presetState().mutateSink = sink; presetState().mutateCount = count;
+    presetState().mutatePatches = patches;
 }
 void reenterAt(const char* sink, int count = 1) {
-    g_pre.mutateSink = sink; g_pre.mutateCount = count;
-    g_pre.mutateReenter = true;
+    presetState().mutateSink = sink; presetState().mutateCount = count;
+    presetState().mutateReenter = true;
 }
 Patch MP(int base, uint32_t off, int kind, long long v) {
     return {base, off, kind, v, -2, 0};
@@ -762,23 +768,23 @@ void* ptrFromCode(int code, void* fallbackThis) {
     return g_obj[g_side][code];
 }
 long long nextRet(int id, long long def) {
-    auto it = g_pre.retSeq.find(id);
-    if (it == g_pre.retSeq.end() || it->second.empty()) return def;
+    auto it = presetState().retSeq.find(id);
+    if (it == presetState().retSeq.end() || it->second.empty()) return def;
     int idx = g_sinkCount[id] - 1;
     if (idx >= (int)it->second.size()) idx = (int)it->second.size() - 1;
     return it->second[idx];
 }
 void* nextPtr(int id, int def, void* fallbackThis) {
-    auto it = g_pre.ptrSeq.find(id);
-    if (it == g_pre.ptrSeq.end() || it->second.empty())
+    auto it = presetState().ptrSeq.find(id);
+    if (it == presetState().ptrSeq.end() || it->second.empty())
         return ptrFromCode(def, fallbackThis);
     int idx = g_sinkCount[id] - 1;
     if (idx >= (int)it->second.size()) idx = (int)it->second.size() - 1;
     return ptrFromCode(it->second[idx], fallbackThis);
 }
 float nextFloat(int id, float def) {
-    auto it = g_pre.floatSeq.find(id);
-    if (it == g_pre.floatSeq.end() || it->second.empty()) return def;
+    auto it = presetState().floatSeq.find(id);
+    if (it == presetState().floatSeq.end() || it->second.empty()) return def;
     int idx = g_sinkCount[id] - 1;
     if (idx >= (int)it->second.size()) idx = (int)it->second.size() - 1;
     return it->second[idx];
@@ -791,17 +797,17 @@ int sinkId(const char* name) {
     return -1;
 }
 void maybeMutate(const std::string& sinkName, int count) {
-    if (g_pre.mutated || g_pre.mutateSink != sinkName ||
-        count != g_pre.mutateCount)
+    if (presetState().mutated || presetState().mutateSink != sinkName ||
+        count != presetState().mutateCount)
         return;
-    g_pre.mutated = true;
+    presetState().mutated = true;
     bool saved = g_inRecorder;
     g_inRecorder = true;
-    out(std::string(g_pre.mutateReenter ? "reentransi(" : "mutasi(") +
+    out(std::string(presetState().mutateReenter ? "reentransi(" : "mutasi(") +
         sinkName + ")");
     g_inRecorder = saved;
-    for (auto& p : g_pre.mutatePatches) applyPatch(p);
-    if (g_pre.mutateReenter && g_depth == 0) {
+    for (auto& p : presetState().mutatePatches) applyPatch(p);
+    if (presetState().mutateReenter && g_depth == 0) {
         ++g_depth;
         invokeClaim();
         --g_depth;
@@ -902,17 +908,17 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
         int n = (int)(intptr_t)a.x[0];
         uint32_t* outIds = (uint32_t*)a.x[1];
         for (int i = 0; i < n; ++i)
-            outIds[i] = (uint32_t)(g_pre.alIdBase + (count - 1) * 10 + i);
+            outIds[i] = (uint32_t)(presetState().alIdBase + (count - 1) * 10 + i);
         if (n > 0) extra = ",id0=" + num(outIds[0]);
         break;
     }
     case A_ALGETSRC: {
         int v = 0;
-        if (!g_pre.processedSeq.empty()) {
+        if (!presetState().processedSeq.empty()) {
             int idx = count - 1;
-            if (idx >= (int)g_pre.processedSeq.size())
-                idx = (int)g_pre.processedSeq.size() - 1;
-            v = g_pre.processedSeq[idx];
+            if (idx >= (int)presetState().processedSeq.size())
+                idx = (int)presetState().processedSeq.size() - 1;
+            v = presetState().processedSeq[idx];
         }
         *(int32_t*)a.x[2] = v;
         extra = ",nilai=" + num(v);
@@ -920,11 +926,11 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     }
     case A_ALUNQUEUE: {
         uint32_t v = 0;
-        if (!g_pre.unqueueSeq.empty()) {
+        if (!presetState().unqueueSeq.empty()) {
             int idx = count - 1;
-            if (idx >= (int)g_pre.unqueueSeq.size())
-                idx = (int)g_pre.unqueueSeq.size() - 1;
-            v = g_pre.unqueueSeq[idx];
+            if (idx >= (int)presetState().unqueueSeq.size())
+                idx = (int)presetState().unqueueSeq.size() - 1;
+            v = presetState().unqueueSeq[idx];
         }
         *(uint32_t*)a.x[2] = v;
         extra = ",bufferId=" + num(v);
@@ -946,8 +952,8 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     case A_EXP2F: retFloat = std::exp2(a.f[0]); break;
     case A_STAT: {
         int key = (int)(uint32_t)(intptr_t)a.x[0];
-        auto it = g_pre.statMap.find(key);
-        retFloat = it == g_pre.statMap.end() ? g_pre.statDefault
+        auto it = presetState().statMap.find(key);
+        retFloat = it == presetState().statMap.end() ? presetState().statDefault
                                             : it->second;
         break;
     }
@@ -973,10 +979,10 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
         //    CEntity** found, bools...
         int16_t* numPtr = (int16_t*)a.x[2];
         void** found = (void**)a.x[4];
-        int n = g_pre.findObjCount;
+        int n = presetState().findObjCount;
         if (n > 16) n = 16;
         for (int i = 0; i < n; ++i)
-            found[i] = g_obj[g_side][(g_pre.findObjBase + i) % kNumObj];
+            found[i] = g_obj[g_side][(presetState().findObjBase + i) % kNumObj];
         *numPtr = (int16_t)n;
         extra = ",num=" + num(n);
         break;
@@ -985,21 +991,21 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
         // x: start*, end*, colPoint*, CEntity** hit, bools
         if (a.x[2]) fillPattern((unsigned char*)a.x[2], 0x30, 77);
         if (a.x[3])
-            *(void**)a.x[3] = g_pre.losHit ? (void*)g_obj[g_side][5]
+            *(void**)a.x[3] = presetState().losHit ? (void*)g_obj[g_side][5]
                                            : nullptr;
-        retInt = g_pre.losHit ? 1 : 0;
+        retInt = presetState().losHit ? 1 : 0;
         break;
     }
     case A_VERTLINE: {
         // x: pos*, dist f, colPoint*, CEntity** hit, bools, poly*
         if (a.x[1]) {
             float* col = (float*)a.x[1];
-            col[0] = 1.0f; col[1] = 2.0f; col[2] = g_pre.vertGround;
+            col[0] = 1.0f; col[1] = 2.0f; col[2] = presetState().vertGround;
         }
         if (a.x[2])
-            *(void**)a.x[2] = g_pre.vertHit ? (void*)g_obj[g_side][5]
+            *(void**)a.x[2] = presetState().vertHit ? (void*)g_obj[g_side][5]
                                             : nullptr;
-        retInt = g_pre.vertHit ? 1 : 0;
+        retInt = presetState().vertHit ? 1 : 0;
         break;
     }
     case A_CALCSCREEN: {
@@ -1024,7 +1030,7 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
         break;
     case A_MISSIONNAME: {
         static char buf[64];
-        std::strncpy(buf, g_pre.mission.c_str(), sizeof buf - 1);
+        std::strncpy(buf, presetState().mission.c_str(), sizeof buf - 1);
         buf[sizeof buf - 1] = 0;
         retPtr = buf;
         extra = ",nama=" + strTag(buf);
@@ -1065,18 +1071,18 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     else if (sd.ret == 2) line += "=" + ptrTag(retPtr);
     else if (sd.ret == 3) line += "=f" + hex32(fbits(retFloat));
     else if (sd.ret == 4)
-        line += "=vec(" + hex32(fbits(g_pre.coors[0])) + "," +
-                hex32(fbits(g_pre.coors[1])) + "," +
-                hex32(fbits(g_pre.coors[2])) + ")";
+        line += "=vec(" + hex32(fbits(presetState().coors[0])) + "," +
+                hex32(fbits(presetState().coors[1])) + "," +
+                hex32(fbits(presetState().coors[2])) + ")";
     g_inRecorder = true;
     out(line);
     g_inRecorder = false;
     maybeMutate(sd.name, count);
     if (floatRet) {
-        floatRet[0] = sd.ret == 4 ? g_pre.coors[0] : retFloat;
+        floatRet[0] = sd.ret == 4 ? presetState().coors[0] : retFloat;
         if (sd.ret == 4) {
-            floatRet[1] = g_pre.coors[1];
-            floatRet[2] = g_pre.coors[2];
+            floatRet[1] = presetState().coors[1];
+            floatRet[2] = presetState().coors[2];
         }
     }
     if (sd.ret == 2) return retPtr;
@@ -1171,18 +1177,18 @@ void* virtStub(void* a0, void* a1, void* a2, void* a3, void* a4,
     (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7;
     (void)f2; (void)f3; (void)f4; (void)f5; (void)f6; (void)f7;
     if (!recActive()) return nullptr;
-    ++g_pre.virtCount;
-    int idx = g_pre.virtCount - 1;
+    ++presetState().virtCount;
+    int idx = presetState().virtCount - 1;
     long long ri = 0;
     int pi = -1;
-    if (!g_pre.virtRet.empty())
-        ri = g_pre.virtRet[idx < (int)g_pre.virtRet.size()
+    if (!presetState().virtRet.empty())
+        ri = presetState().virtRet[idx < (int)presetState().virtRet.size()
                                ? idx
-                               : (int)g_pre.virtRet.size() - 1];
-    if (!g_pre.virtPtr.empty())
-        pi = g_pre.virtPtr[idx < (int)g_pre.virtPtr.size()
+                               : (int)presetState().virtRet.size() - 1];
+    if (!presetState().virtPtr.empty())
+        pi = presetState().virtPtr[idx < (int)presetState().virtPtr.size()
                                ? idx
-                               : (int)g_pre.virtPtr.size() - 1];
+                               : (int)presetState().virtPtr.size() - 1];
     void* rp = pi == -2 ? a0 : ptrFromCode(pi, a0);
     std::string line = "virt" + num(SLOT) + "(" + ptrTag(a0) + "," +
                        ptrTag(a1) + ",f" + hex32(fbits(f0)) + ",f" +
@@ -1193,7 +1199,7 @@ void* virtStub(void* a0, void* a1, void* a2, void* a3, void* a4,
     g_inRecorder = false;
     maybeMutate("virt" + num(SLOT), 1);
     // Return gabungan: ptr bila preset ptr, else int.
-    if (!g_pre.virtPtr.empty()) return rp;
+    if (!presetState().virtPtr.empty()) return rp;
     return (void*)(intptr_t)ri;
 }
 template <int... Is>
@@ -1236,6 +1242,13 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
              off += sizeof(Elf64_Rela)) {
             const auto* rel =
                 reinterpret_cast<const Elf64_Rela*>(ranges[r] + off);
+            // Hanya slot GOT asli; ABS64 .data.rel.ro (mis.
+            // RsGlobal+addend) bukan slot GOT. Pola
+            // test_batch4_world.cpp:1507.
+            unsigned type = ELF64_R_TYPE(rel->r_info);
+            if (type != R_AARCH64_JUMP_SLOT &&
+                type != R_AARCH64_GLOB_DAT)
+                continue;
             unsigned sym = ELF64_R_SYM(rel->r_info);
             if (!sym) continue;
             const auto* sy = reinterpret_cast<const Elf64_Sym*>(
@@ -1290,7 +1303,13 @@ struct Sides {
 
 struct ClaimDef { const char* mangled; uintptr_t addr; };
 std::vector<ClaimDef> g_extraClaims;
-std::map<std::string, void*> g_claimByName[2];
+// Meyers (batch34 cluster B): .init_array libdtrev dineuter,
+// jadi global std::map ter-nol tidak valid dan default member
+// Preset hilang; function-local static guard-init tetap jalan.
+auto& claimByName() {
+    static std::map<std::string, void*> m[2];
+    return m;
+}
 bool setup(dt::Ctx& c, Sides& sides, const ClaimDef& claim) {
     fillStubs(std::make_integer_sequence<int, kNumSinks>{});
     fillRealStubs(std::make_integer_sequence<int, kNumReal>{});
@@ -1402,8 +1421,8 @@ bool setup(dt::Ctx& c, Sides& sides, const ClaimDef& claim) {
         patchAll(kRealRun[i], nullptr, g_realStub[i], found);
     }
     c.check(ok, "batch2 GOT patch sink+real-run");
-    g_claimByName[0][claim.mangled] = g_claimFn[0];
-    g_claimByName[1][claim.mangled] = g_claimFn[1];
+    claimByName()[0][claim.mangled] = g_claimFn[0];
+    claimByName()[1][claim.mangled] = g_claimFn[1];
     for (const ClaimDef& e : g_extraClaims) {
         void* of = c.origFn(e.mangled);
         void* rf = c.revFn(e.mangled);
@@ -1412,8 +1431,8 @@ bool setup(dt::Ctx& c, Sides& sides, const ClaimDef& claim) {
         c.check(good, (std::string("batch2 klaim ekstra ") + e.mangled)
                           .c_str());
         if (!good) ok = false;
-        g_claimByName[0][e.mangled] = of;
-        g_claimByName[1][e.mangled] = rf;
+        claimByName()[0][e.mangled] = of;
+        claimByName()[1][e.mangled] = rf;
     }
     g_extraClaims.clear();
     return ok;
@@ -1447,11 +1466,11 @@ void invokeClaim() {
     g_inClaim = true;
     g_inRecorder = false;
     void* r = reinterpret_cast<ClaimFn>(g_claimFn[g_side])(
-        g_pre.argPtr[0], g_pre.argPtr[1], g_pre.argPtr[2],
-        g_pre.argPtr[3], g_pre.argPtr[4], g_pre.argPtr[5],
-        (void*)(intptr_t)g_pre.argI[6], (void*)(intptr_t)g_pre.argI[7],
-        g_pre.argF[0], g_pre.argF[1], g_pre.argF[2], g_pre.argF[3],
-        g_pre.argF[4], g_pre.argF[5], g_pre.argF[6], g_pre.argF[7]);
+        presetState().argPtr[0], presetState().argPtr[1], presetState().argPtr[2],
+        presetState().argPtr[3], presetState().argPtr[4], presetState().argPtr[5],
+        (void*)(intptr_t)presetState().argI[6], (void*)(intptr_t)presetState().argI[7],
+        presetState().argF[0], presetState().argF[1], presetState().argF[2], presetState().argF[3],
+        presetState().argF[4], presetState().argF[5], presetState().argF[6], presetState().argF[7]);
     g_inClaim = savedClaim;
     g_inRecorder = savedRec;
     g_inRecorder = true;
@@ -1465,7 +1484,7 @@ void script(dt::Ctx& c, const char* what, Fn&& fn) {
     for (int side = 0; side < 2; ++side) {
         g_side = side;
         g_out.clear();
-        g_pre = Preset{};
+        presetState() = Preset{};
         std::memset(g_sinkCount, 0, sizeof g_sinkCount);
         std::memset(g_realCount, 0, sizeof g_realCount);
         g_inClaim = false;
@@ -1509,8 +1528,8 @@ void script(dt::Ctx& c, const char* what, Fn&& fn) {
     c.check(true, what);
 }
 void claimTag(const char* mangled, uintptr_t addr) {
-    auto it = g_claimByName[g_side].find(mangled);
-    if (it != g_claimByName[g_side].end())
+    auto it = claimByName()[g_side].find(mangled);
+    if (it != claimByName()[g_side].end())
         g_claimFn[g_side] = it->second;
     out(std::string("klaim:") + mangled + "@" + hex32((uint32_t)addr));
 }
@@ -1653,8 +1672,8 @@ DT_TEST(batch2, b2_oalsource_d0, "_ZN9OALSourceD0Ev") {
     script(c, "oalsource d0 streaming", [](int) {
         claimTag("_ZN9OALSourceD0Ev", 0x33A354);
         seedOALSource();
-        g_pre.processedSeq = {1};
-        g_pre.unqueueSeq = {1001};
+        presetState().processedSeq = {1};
+        presetState().unqueueSeq = {1001};
         g_want = {"alSourcei", "OALBase7Release", "alDeleteSources",
                   "_ZdlPv"};
     });
@@ -1662,8 +1681,8 @@ DT_TEST(batch2, b2_oalsource_d0, "_ZN9OALSourceD0Ev") {
         claimTag("_ZN9OALSourceD0Ev", 0x33A354);
         seedOALSource();
         setV(-1, 0x10, 3, 2);
-        g_pre.processedSeq = {2, 0};
-        g_pre.unqueueSeq = {1002, 9999};
+        presetState().processedSeq = {2, 0};
+        presetState().unqueueSeq = {1002, 9999};
         mutateAt("alDeleteSources", {MP(-1, 0x38, 3, 0x1014)});
         g_want = {"mutasi(", "alSourceUnqueueBuffers"};
         g_absent = {"alSourcei"};
@@ -1693,7 +1712,7 @@ DT_TEST(batch2, b2_streaming_d0, "_ZN19CAEStreamingChannelD0Ev") {
         setP(-1, 0x38, 7);
         setP(-1, 0x40, 8);
         setVtable(7); setVtable(8);
-        g_pre.virtPtr = {-1};
+        presetState().virtPtr = {-1};
         argThis(0);
         g_want = {"RequestFade", "OALBase7Release", "virt",
                   "CAEAudioChannelD2"};
@@ -1768,14 +1787,14 @@ DT_TEST(batch2, b2_oal_queue_play, "_ZN9OALSource11QueueBufferEP9OALBuffer",
         claimTag("_ZN9OALSource11QueueBufferEP9OALBuffer", 0x33A65C);
         seedOALSource();
         setV(-1, 0x0C, 4, 0);
-        g_pre.processedSeq = {1};
-        g_pre.unqueueSeq = {1001};
+        presetState().processedSeq = {1};
+        presetState().unqueueSeq = {1001};
         g_want = {"alGenSources", "alSourceQueueBuffers", "malloc"};
     });
     script(c, "queue buffer mutasi", [](int) {
         claimTag("_ZN9OALSource11QueueBufferEP9OALBuffer", 0x33A65C);
         seedOALSource();
-        g_pre.processedSeq = {0};
+        presetState().processedSeq = {0};
         mutateAt("alSourceQueueBuffers", {MP(0, 0x08, 4, 9)});
         g_want = {"mutasi("};
     });
@@ -1784,8 +1803,8 @@ DT_TEST(batch2, b2_oal_queue_play, "_ZN9OALSource11QueueBufferEP9OALBuffer",
         claimTag("_ZN9OALSource4PlayEv", 0x33A750);
         seedOALSource();
         setV(-1, 0x10, 3, 2);
-        g_pre.processedSeq = {1};
-        g_pre.unqueueSeq = {1002};
+        presetState().processedSeq = {1};
+        presetState().unqueueSeq = {1002};
         g_want = {"alSourceQueueBuffers", "alSourcePlay"};
     });
     script(c, "play statis+reentransi", [](int) {
@@ -1811,7 +1830,7 @@ DT_TEST(batch2, b2_demand_bank, "_ZN21CAEVehicleAudioEntity14DemandBankSlotEs") 
         setV(GB("bankSlot"), 8, 1, 100);
         setV(GB("bankSlot"), 12, 1, 100);
         setV(-1, 0xF4, 1, slot);
-        g_pre.argI[1] = bank;
+        presetState().argI[1] = bank;
         argThis(0);
     };
     script(c, "demand slot cocok", [=](int) {
@@ -1889,8 +1908,8 @@ DT_TEST(batch2, b2_speech_conv,
                  0x477614);
         seedSlots(false);
         argThis(0);
-        g_pre.argPtr[1] = nullptr;
-        g_pre.argPtr[2] = nullptr;
+        presetState().argPtr[1] = nullptr;
+        presetState().argPtr[2] = nullptr;
         reenterAt("_ZN4CPed9GetPedTypeEv");
         g_want = {"reentransi("};
     });
@@ -1903,15 +1922,15 @@ DT_TEST(batch2, b2_speech_conv,
         setV(0, 0x18, 3, 0);
         setV(GB("timerMs"), 0, 4, 100000);
         setV(GB("lastMission"), 0, 4, 1000);
-        g_pre.mission = mission;
+        presetState().mission = mission;
         argThis(0);
     };
     script(c, "mood gang dressed", [=](int) {
         claimTag("_ZN23CAEPedSpeechAudioEntity16GetCurrentCJMoodEv",
                  0x4780D4);
         seedMood(0, "INTRO1");
-        g_pre.statMap = {{66, 1.0f}, {14, 0.0f}, {21, 0.0f}, {23, 0.0f}};
-        g_pre.retSeq[sinkId("_ZN8CPedStat16IsCJDressedInForGangSpeechEv")] =
+        presetState().statMap = {{66, 1.0f}, {14, 0.0f}, {21, 0.0f}, {23, 0.0f}};
+        presetState().retSeq[sinkId("_ZN8CPedStat16IsCJDressedInForGangSpeechEv")] =
             {1};
         g_want = {"GetStatValue", "ret="};
     });
@@ -1919,7 +1938,7 @@ DT_TEST(batch2, b2_speech_conv,
         claimTag("_ZN23CAEPedSpeechAudioEntity16GetCurrentCJMoodEv",
                  0x4780D4);
         seedMood(2, "SWEET1A");
-        g_pre.statMap = {{66, 0.0f}, {14, 1.0f}, {21, 1.0f}, {23, 1.0f}};
+        presetState().statMap = {{66, 0.0f}, {14, 1.0f}, {21, 1.0f}, {23, 1.0f}};
         mutateAt("_ZN8CStats12GetStatValueEi", {MP(0, 0x18, 3, 3)});
         g_want = {"mutasi("};
     });
@@ -1953,7 +1972,7 @@ DT_TEST(batch2, b2_radio_choose,
             setV(GB("djBanter"), i * 8 + 4, 3, i * 3 + 2);
         }
         argThis(0);
-        g_pre.argI[1] = station;
+        presetState().argI[1] = station;
     };
     script(c, "banter stasiun musik", [=](int) {
         claimTag("_ZN20CAERadioTrackManager19ChooseDJBanterIndexEa",
@@ -2047,7 +2066,7 @@ DT_TEST(batch2, b2_veh_term_wreck_init,
                  0x48928C);
         seedVehicleAudio();
         argThis(0);
-        g_pre.argPtr[1] = nullptr;
+        presetState().argPtr[1] = nullptr;
         mutateAt("_ZN21CAEVehicleAudioEntity9TerminateEv",
                  {MP(-1, 0xB9, 0, 1)});
         g_want = {"mutasi("};
@@ -2248,21 +2267,21 @@ DT_TEST(batch2, b2_prepare_stream,
         setVtable(1);
         setV(GB("livingCount"), 0, 4, 10);
         argThis(0); argObj(1, 1);
-        g_pre.argI[2] = kind;
-        g_pre.argI[3] = loop ? 1 : 0;
+        presetState().argI[2] = kind;
+        presetState().argI[3] = loop ? 1 : 0;
     };
     script(c, "prepare stream loop", [=](int) {
         claimTag("_ZN19CAEStreamingChannel13PrepareStreamEP19CAEStreamingDecoderab",
                  0x485C10);
         seed(0, true);
-        g_pre.virtRet = {44100};
+        presetState().virtRet = {44100};
         g_want = {"virt", "OALBufferC2", "QueueBuffer"};
     });
     script(c, "prepare stream sekali+mutasi", [=](int) {
         claimTag("_ZN19CAEStreamingChannel13PrepareStreamEP19CAEStreamingDecoderab",
                  0x485C10);
         seed(1, false);
-        g_pre.virtRet = {22050};
+        presetState().virtRet = {22050};
         mutateAt("_ZN9OALSource11QueueBufferEP9OALBuffer",
                  {MP(-1, 0x48, 3, 1)});
         g_want = {"mutasi("};
@@ -2271,7 +2290,7 @@ DT_TEST(batch2, b2_prepare_stream,
         claimTag("_ZN19CAEStreamingChannel13PrepareStreamEP19CAEStreamingDecoderab",
                  0x485C10);
         seed(0, false);
-        g_pre.argPtr[1] = nullptr;
+        presetState().argPtr[1] = nullptr;
         reenterAt("_ZN9OALSource11QueueBufferEP9OALBuffer");
         g_want = {"reentransi("};
     });
@@ -2317,15 +2336,15 @@ DT_TEST(batch2, b2_object_dtor_ctor, "_ZN7CObjectD0Ev", "_ZN7CObjectD1Ev",
     script(c, "object c1 init asli", [=](int) {
         claimTag("_ZN7CObjectC1Eib", 0x53BC64);
         seedObj(0);
-        g_pre.argI[1] = 100;
-        g_pre.argI[2] = 1;
+        presetState().argI[1] = 100;
+        presetState().argI[2] = 1;
         g_want = {"virt", "ret="};
     });
     script(c, "object c2 alias+mutasi", [=](int) {
         claimTag("_ZN7CObjectC2Eib", 0x53BC64);
         seedObj(0);
-        g_pre.argI[1] = 100;
-        g_pre.argI[2] = 0;
+        presetState().argI[1] = 100;
+        presetState().argI[2] = 0;
         mutateAt("_ZN7CObject4InitEv", {MP(-1, 0x1A0, 0, 2)});
         g_want = {"mutasi("};
     });
@@ -2409,7 +2428,7 @@ DT_TEST(batch2, b2_object_fire,
         setF(-1, 0x1B8, health);
         setVtable(0);
         argThis(0);
-        g_pre.argF[0] = 5.0f;
+        presetState().argF[0] = 5.0f;
         argObj(1, 0);
     };
     script(c, "fire damage", [=](int) {
@@ -2426,8 +2445,8 @@ DT_TEST(batch2, b2_object_fire,
     script(c, "fire damage nol+reentransi", [=](int) {
         claimTag("_ZN7CObject16ObjectFireDamageEfP7CEntity", 0x53EC34);
         seed(100.0f);
-        g_pre.argF[0] = 0.0f;
-        g_pre.argPtr[1] = nullptr;
+        presetState().argF[0] = 0.0f;
+        presetState().argPtr[1] = nullptr;
         reenterAt("_ZN7CObject12DoBurnEffectEv");
         g_want = {"reentransi("};
     });
@@ -2514,8 +2533,8 @@ DT_TEST(batch2, b2_water,
     script(c, "setup water fog+mutasi", [=](int) {
         claimTag("_ZN11CWaterLevel13SetUpWaterFogEiiii", 0x6BE600);
         seedWater();
-        g_pre.argI[0] = 0; g_pre.argI[1] = 0;
-        g_pre.argI[2] = 100; g_pre.argI[3] = 100;
+        presetState().argI[0] = 0; presetState().argI[1] = 0;
+        presetState().argI[2] = 100; presetState().argI[3] = 100;
         argObj(0, 0, 0x40);
         mutateAt("_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_",
                  {MP(GB("timerMs"), 0, 4, 100001)});
@@ -2561,10 +2580,10 @@ DT_TEST(batch2, b2_weapon_aim,
         setF(1, 0x08, 5.0f); setF(1, 0x0C, 0.0f); setF(1, 0x10, 1.0f);
         setV(GB("timerMs"), 0, 4, 100000);
         setF(GB("timeStep"), 0, 1.0f);
-        g_pre.findObjCount = 1;
-        g_pre.findObjBase = 1;
-        g_pre.coors[0] = 0.0f; g_pre.coors[1] = 0.0f;
-        g_pre.coors[2] = 1.0f;
+        presetState().findObjCount = 1;
+        presetState().findObjBase = 1;
+        presetState().coors[0] = 0.0f; presetState().coors[1] = 0.0f;
+        presetState().coors[2] = 1.0f;
     };
     script(c, "driveby auto aiming", [=](int) {
         claimTag("_ZN7CWeapon19DoDriveByAutoAimingEP7CEntityP8CVehicleP7CVectorS5_b",
@@ -2572,14 +2591,14 @@ DT_TEST(batch2, b2_weapon_aim,
         seedWeapon();
         argThis(0); argObj(1, 0); argObj(2, 1);
         argObj(3, 5, 0x00); argObj(4, 5, 0x10);
-        g_pre.argI[5] = 1;
+        presetState().argI[5] = 1;
         g_want = {"FindObjectsInRange", "ret="};
     });
     script(c, "driveby tanpa target+mutasi", [=](int) {
         claimTag("_ZN7CWeapon19DoDriveByAutoAimingEP7CEntityP8CVehicleP7CVectorS5_b",
                  0x704EEC);
         seedWeapon();
-        g_pre.findObjCount = 0;
+        presetState().findObjCount = 0;
         argThis(0); argObj(1, 0); argObj(2, 1);
         argObj(3, 5, 0x00); argObj(4, 5, 0x10);
         mutateAt("_ZN5CWorld18FindObjectsInRangeERK7CVectorfhiPsSiPP7CEntitybbbb",
@@ -2591,10 +2610,10 @@ DT_TEST(batch2, b2_weapon_aim,
                  0x7086D0);
         seedWeapon();
         argThis(0);
-        g_pre.argF[0] = 320.0f; g_pre.argF[1] = 240.0f;
-        g_pre.argF[2] = 50.0f;
-        g_pre.argF[3] = 0.0f; g_pre.argF[4] = 0.0f;
-        g_pre.argF[5] = 1.0f;
+        presetState().argF[0] = 320.0f; presetState().argF[1] = 240.0f;
+        presetState().argF[2] = 50.0f;
+        presetState().argF[3] = 0.0f; presetState().argF[4] = 0.0f;
+        presetState().argF[5] = 1.0f;
         argObj(1, 5, 0x00); argObj(2, 5, 0x10);
         g_want = {"CalcScreenCoors", "ret="};
     });
@@ -2632,8 +2651,8 @@ DT_TEST(batch2, b2_weapon_area,
         setF(3, 0x30, 0.0f); setF(3, 0x34, 0.0f); setF(3, 0x38, 1.0f);
         setF(1, 0x00, 1.0f); setF(1, 0x04, 0.0f); setF(1, 0x08, 1.0f);
         setV(GB("timerMs"), 0, 4, 100000);
-        g_pre.findObjCount = 1;
-        g_pre.findObjBase = 2;
+        presetState().findObjCount = 1;
+        presetState().findObjBase = 2;
         argThis(0); argObj(1, 0); argObj(2, 1);
         argObj(3, 5, 0x00); argObj(4, 5, 0x10);
     };
@@ -2647,7 +2666,7 @@ DT_TEST(batch2, b2_weapon_area,
         claimTag("_ZN7CWeapon14FireAreaEffectEP7CEntityP7CVectorS1_S3_",
                  0x703A2C);
         seed();
-        g_pre.findObjCount = 0;
+        presetState().findObjCount = 0;
         mutateAt("_ZN5CWorld18FindObjectsInRangeERK7CVectorfhiPsSiPP7CEntitybbbb",
                  {MP(-1, 0x08, 3, 0)});
         g_want = {"mutasi("};

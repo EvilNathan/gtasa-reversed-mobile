@@ -141,8 +141,17 @@ struct Preset {
 
 std::vector<std::string> g_log;
 std::vector<std::unique_ptr<FakeObj>> g_pool;
-std::map<std::string, std::unique_ptr<Method>> g_methods;
-Preset g_preset;
+// Meyers (batch34 cluster B): .init_array libdtrev dineuter,
+// jadi global std::map ter-nol tidak valid dan default member
+// Preset hilang; function-local static guard-init tetap jalan.
+auto& methods() {
+    static std::map<std::string, std::unique_ptr<Method>> m;
+    return m;
+}
+auto& presetState() {
+    static Preset p;
+    return p;
+}
 int g_nextId = 1;
 int g_thizSentinel = 0;
 int g_classSentinel = 0;
@@ -198,12 +207,12 @@ void* fvGetMethodID(void*, void* cls, const char* name, const char* sig) {
     g_log.push_back("GetMethodID " + refDesc(cls) + " " +
                     (name ? name : "(null)") + " " + (sig ? sig : "(null)"));
     std::string key = std::string(name ? name : "") + "|" + (sig ? sig : "");
-    auto it = g_methods.find(key);
-    if (it == g_methods.end()) {
+    auto it = methods().find(key);
+    if (it == methods().end()) {
         auto m = std::make_unique<Method>();
         m->name = name ? name : "";
         m->sig = sig ? sig : "";
-        it = g_methods.emplace(key, std::move(m)).first;
+        it = methods().emplace(key, std::move(m)).first;
     }
     return it->second.get();
 }
@@ -259,9 +268,9 @@ std::string logCall(const char* kind, void* thiz, void* mid, va_list ap) {
     s += " thiz=" + refDesc(thiz) + " mid=" +
          (m ? m->name + m->sig : std::string("null")) + " args=[";
     std::vector<char> params;
-    if (g_preset.shape == Shape::Vibrate1) {
+    if (presetState().shape == Shape::Vibrate1) {
         params = {'I'};
-    } else if (g_preset.shape != Shape::Zero && m) {
+    } else if (presetState().shape != Shape::Zero && m) {
         const std::string& sig = m->sig;
         size_t i = sig.find('('), j = sig.find(')');
         if (i != std::string::npos && j != std::string::npos) {
@@ -284,7 +293,7 @@ std::string logCall(const char* kind, void* thiz, void* mid, va_list ap) {
                 }
             }
         }
-        if (g_preset.shape == Shape::Rename2 && params.size() > 2)
+        if (presetState().shape == Shape::Rename2 && params.size() > 2)
             params.resize(2);
     }
     bool first = true;
@@ -315,17 +324,17 @@ void fvCallVoidMethodV(void*, void* thiz, void* mid, va_list ap) {
 }
 unsigned char fvCallBooleanMethodV(void*, void* thiz, void* mid, va_list ap) {
     std::string s = logCall("CallBoolean", thiz, mid, ap);
-    s += " ret=" + std::to_string(g_preset.retBool);
+    s += " ret=" + std::to_string(presetState().retBool);
     g_log.push_back(s);
-    return static_cast<unsigned char>(g_preset.retBool);
+    return static_cast<unsigned char>(presetState().retBool);
 }
 int fvCallIntMethodV(void*, void* thiz, void* mid, va_list ap) {
     std::string s = logCall("CallInt", thiz, mid, ap);
     Method* m = static_cast<Method*>(mid);
-    int v = g_preset.retInt;
+    int v = presetState().retInt;
     if (m) {
-        auto it = g_preset.intByMethod.find(m->name);
-        if (it != g_preset.intByMethod.end()) v = it->second;
+        auto it = presetState().intByMethod.find(m->name);
+        if (it != presetState().intByMethod.end()) v = it->second;
     }
     s += " ret=" + std::to_string(v);
     g_log.push_back(s);
@@ -334,19 +343,19 @@ int fvCallIntMethodV(void*, void* thiz, void* mid, va_list ap) {
 float fvCallFloatMethodV(void*, void* thiz, void* mid, va_list ap) {
     std::string s = logCall("CallFloat", thiz, mid, ap);
     uint32_t bits;
-    std::memcpy(&bits, &g_preset.retFloat, 4);
+    std::memcpy(&bits, &presetState().retFloat, 4);
     char buf[32];
     std::snprintf(buf, sizeof buf, " ret=f32:%08x", bits);
     g_log.push_back(s + buf);
-    return g_preset.retFloat;
+    return presetState().retFloat;
 }
 void* fvCallObjectMethodV(void*, void* thiz, void* mid, va_list ap) {
     std::string s = logCall("CallObject", thiz, mid, ap);
-    if (g_preset.retNull) {
+    if (presetState().retNull) {
         g_log.push_back(s + " ret=null");
         return nullptr;
     }
-    FakeObj* o = newObj(true, g_preset.retString);
+    FakeObj* o = newObj(true, presetState().retString);
     g_log.push_back(s + " ret=#" + std::to_string(o->id) + ":" +
                     esc(o->utf));
     return o;
@@ -470,7 +479,7 @@ struct Outcome {
 template <typename F>
 Outcome runSide(const Preset& preset, F&& f) {
     resetFake();
-    g_preset = preset;
+    presetState() = preset;
     std::string ret = f();
     return {g_log, ret};
 }

@@ -24,7 +24,14 @@
 // proyektil) sehingga seluruh badan teramati
 // persis di perekam GOT kedua DSO + global
 // di-seed in-place per sisi + fabrikasi
-// objek/info/pool/kamera. Isi seberang sink
+// objek/info/pool/kamera. Normalisasi batch34
+// cluster F: snap() tidak lagi mencetak 32 bit
+// bawah vptr sebagai type (obj+0 adalah vptr
+// entity / type CWeapon tergantung klaim), dan
+// tag() mengenali pointer DSO sisi itu lewat
+// dladdr (nama simbol, awalan rev_ dibuang)
+// sehingga vtable base hasil rantai D0 tidak
+// lagi "asing" dan tag-nya sama antar sisi. Isi seberang sink
 // tidak diklaim. Yang tetap ditolak per simbol
 // (tanpa alasan baru): CWeapon::InitialiseWeapons
 // 60/ShutdownWeapons 44/UpdateWeapons 28,
@@ -201,6 +208,7 @@ enum Global {
 };
 void* g_global[2][kNumGlobals] = {};
 void* g_vtable[2][8] = {}; // cutscene,bmx,quad,train,bike,auto,boat,-
+uintptr_t g_dsoBase[2] = {}; // base DSO orig/rev (tag dladdr)
 void* g_blockHit[2] = {};
 
 template <typename T> T& at(void* base, size_t off) {
@@ -291,6 +299,29 @@ std::string tag(const void* p) {
             return "VTBL" + num(i);
     if (p == g_blockHit[s]) return "BlockHit";
     if (p == g_fakeVt[s]) return "FAKEVT";
+    // Pointer ke dalam DSO sisi ini (vtable base rantai
+    // D0, fungsi, global): tag dari nama simbol dladdr,
+    // awalan rev_ dibuang agar sama antar sisi. Offset
+    // dibatasi <0x1000 dari awal simbol (vtable+0x10);
+    // di luar itu bukan identifikasi yang jujur.
+    if (g_dsoBase[s]) {
+        Dl_info info{};
+        if (dladdr(p, &info) && info.dli_fbase &&
+            reinterpret_cast<uintptr_t>(info.dli_fbase) ==
+                g_dsoBase[s] &&
+            info.dli_sname && info.dli_saddr) {
+            uintptr_t off = reinterpret_cast<uintptr_t>(p) -
+                            reinterpret_cast<uintptr_t>(
+                                info.dli_saddr);
+            if (off < 0x1000) {
+                const char* name = info.dli_sname;
+                if (std::strncmp(name, "rev_", 4) == 0)
+                    name += 4;
+                return std::string("DSO:") + name + "+" +
+                       num((long long)off);
+            }
+        }
+    }
     return "asing";
 }
 std::string vptrTag(const void* obj) {
@@ -388,7 +419,10 @@ void seedBase(int side) {
         fillPattern(g_tgt[side][i], sizeof g_tgt[side][i], 71 + i);
     ptrAt(g_obj[side], 0) = g_tgt[side][7]; // vptr sentinel
     ptrAt(g_obj[side], 0x18) = nullptr;     // m_pMat / fx weapon
-    i32At(g_obj[side], 0) = 0;
+    // obj+0 TIDAK dinolkan: untuk entity itu vptr
+    // sentinel di atas (menimpanya memotong 32 bit
+    // bawah vptr); klaim CWeapon menyetel type-nya
+    // sendiri sebelum runClaim.
     // D0 fx fields
     for (size_t o : {0x710, 0x818, 0x820, 0xBB0, 0xBB8})
         ptrAt(g_obj[side], o) = nullptr;
@@ -495,8 +529,18 @@ void setMsAp(int side, int i, void* p) {
 
 std::string snap() {
     int s = g_side;
-    std::string r = "vptr=" + vptrTag(g_obj[s]) +
-        ",type=" + num(i32At(g_obj[s], 0)) +
+    // obj+0: vptr untuk entity, m_eWeaponType untuk
+    // CWeapon (tanpa vtable). Cetak yang benar per
+    // klaim; jangan pernah cetak vptr mentah.
+    bool weapon = g_curClaim == kWeaponFx ||
+                  g_curClaim == kLaser ||
+                  g_curClaim == kGunshell;
+    std::string r =
+        "vptr=" +
+        (weapon ? std::string("-") : vptrTag(g_obj[s])) +
+        ",type=" +
+        num(weapon ? i32At(g_obj[s], 0)
+                   : (long long)u8At(g_obj[s], 0x5A)) +
         ",fx18=" + tag(ptrAt(g_obj[s], 0x18)) +
         ",fx710=" + tag(ptrAt(g_obj[s], 0x710)) +
         ",fx818=" + tag(ptrAt(g_obj[s], 0x818)) +
@@ -1109,6 +1153,8 @@ bool setup(dt::Ctx& c, Sides& s) {
     c.check(ok, "batch fn orig/rev 22 klaim");
     if (!ok) return false;
     uintptr_t base = dsoBase(g_claimFn[0][0]);
+    g_dsoBase[0] = base;
+    g_dsoBase[1] = dsoBase(g_claimFn[0][1]);
     ok = base != 0;
     for (int i = 0; i < kNumClaims; ++i)
         ok = ok && reinterpret_cast<uintptr_t>(g_claimFn[i][0]) ==

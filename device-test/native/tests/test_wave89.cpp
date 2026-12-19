@@ -219,6 +219,22 @@
 //   player dekat burst, jellyfish water snap + exit
 //   group, object bermatrix.
 //
+// Batch34 cluster D: TryToExitGroup BUKAN sink (slot
+// GOT absen di orig, direct-bl se-TU dari
+// WaterCreature_c::Update) -- kedua sisi menjalankan
+// aslinya atas daftar g_waterCreatureMan fabrikasi
+// (fixture sebesar manager asli 0x2438, list aktif
+// +0x2418 di-seed per skrip jellyfish; m_delete
+// teramati di dumpCreature). gaBulletInfo tidak
+// ter-ekspor + tanpa slot GOT di orig (adrp langsung
+// ke base+0xD28A08, TERAMATI disasm Update +
+// Initialise): sisi orig di-seed/dibaca by-address
+// dari alamat itu (disimpan+dipulihkan), sisi rev
+// tetap redirect GOT rev_gaBulletInfo ke fabrikasi.
+// Typo panjang diperbaiki: m_sfRainVolume 13->14,
+// aCachedMapReadResults 23->21 (nama benar TERAMATI
+// relokasi ELF kedua DSO).
+//
 // Kalau slot GOT sink/global wajib mana pun tidak ada di
 // salah satu DSO (panggilan langsung / nama slot di luar
 // kandidat), setup case terkait gagal eksplisit: klaim
@@ -376,7 +392,7 @@ struct Fixture {
     alignas(16) unsigned char rwFrame[0x80];
     alignas(16) unsigned char player[0x100];
     alignas(16) unsigned char infos[7 * 0x30];
-    alignas(16) unsigned char creatureMgr[0x40];
+    alignas(16) unsigned char creatureMgr[0x2438]; // manager asli
     alignas(16) unsigned char other[0x80];
 };
 Fixture g_fix[2];
@@ -1136,10 +1152,6 @@ void rec_WorldAdd(void* ent) {
 void rec_WorldRemove(void* ent) {
     out("CWorld::Remove(" + tagPtr(ent) + ")");
 }
-void rec_TryToExitGroup(void* self, void* creature) {
-    out("WaterCreatureManager_c::TryToExitGroup(" + tagPtr(self) +
-        "," + tagPtr(creature) + ")");
-}
 
 // ------------------------------------------------------------- seed
 void seedBase(int side) {
@@ -1251,6 +1263,8 @@ void dumpCreature() {
             ? reinterpret_cast<const float*>(F.objMat + 0x30)
             : reinterpret_cast<const float*>(F.obj + 0x08);
     out("state id=" + unum(c[0x18]) +
+        " delete=" + unum(c[0x19]) +
+        "/" + unum(F.leader[0x19]) +
         " burstMult=" + num(rd<int8_t>(c, 0x1A)) +
         " burstTime=" + unum(rd<uint16_t>(c, 0x1C)) +
         " burstLen=" + unum(rd<uint16_t>(c, 0x1E)) +
@@ -1336,10 +1350,30 @@ struct GotPatch {
         ok = false;
     }
 };
+// gaBulletInfo asli orig (base+0xD28A08): di-seed dari
+// fabrikasi sebelum Update orig, dibaca balik sesudahnya.
+unsigned char* g_origBullets = nullptr;
 struct Sides {
     std::vector<GotPatch> patches;
-    ~Sides() { for (auto& p : patches) p.restore(); }
+    unsigned char savedBullets[8 * 0x38] = {};
+    bool bulletsSaved = false;
+    ~Sides() {
+        for (auto& p : patches) p.restore();
+        if (bulletsSaved && g_origBullets)
+            std::memcpy(g_origBullets, savedBullets,
+                        sizeof savedBullets);
+        g_origBullets = nullptr;
+    }
 };
+void runBulletUpdate(void (*fn)(void), int side) {
+    if (side == 0 && g_origBullets)
+        std::memcpy(g_origBullets, g_fix[0].bullets,
+                    sizeof g_fix[0].bullets);
+    fn();
+    if (side == 0 && g_origBullets)
+        std::memcpy(g_fix[0].bullets, g_origBullets,
+                    sizeof g_fix[0].bullets);
+}
 
 constexpr uint32_t kM_cannon = 1u << 0;
 constexpr uint32_t kM_weather = 1u << 1;
@@ -1542,9 +1576,6 @@ const Sink kSinks[] = {
      reinterpret_cast<void*>(&rec_WorldAdd), kM_creature},
     {"_ZN6CWorld6RemoveEP7CEntity", nullptr,
      reinterpret_cast<void*>(&rec_WorldRemove), kM_creature},
-    {"_ZN22WaterCreatureManager_c14TryToExitGroupEP15WaterCreature_c",
-     nullptr, reinterpret_cast<void*>(&rec_TryToExitGroup),
-     kM_creature},
 };
 
 using CannonFn = void (*)(void*);
@@ -1586,6 +1617,22 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
                 f.creature[1]))
         return false;
     bool ok = true;
+    if (want & kM_bullet) {
+        Dl_info info{};
+        if (dladdr(reinterpret_cast<void*>(f.bullet[0]),
+                   &info) &&
+            info.dli_fbase) {
+            g_origBullets =
+                static_cast<unsigned char*>(info.dli_fbase) +
+                0xD28A08;
+            std::memcpy(s.savedBullets, g_origBullets,
+                        sizeof s.savedBullets);
+            s.bulletsSaved = true;
+        }
+        c.check(g_origBullets != nullptr,
+                "w89 gaBulletInfo orig by-address");
+        if (!g_origBullets) ok = false;
+    }
     auto patchSlots = [&](int side, const std::string& name,
                           void* value, bool& found) {
         void* anchor = reinterpret_cast<void*>(f.cannon[side]);
@@ -1623,6 +1670,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
             const char* alt;
             void* value;
             uint32_t mask;
+            bool revOnly = false; // orig by-address, tanpa GOT
         };
         Fixture& F = g_fix[side];
         const Global globals[] = {
@@ -1652,7 +1700,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
              kM_bullet | kM_amb},
             {"_ZN14CAEAudioEntity20m_pAudioEventVolumesE", nullptr,
              (void*)&F.volumesPtr, kM_weather},
-            {"_ZN21CAEWeatherAudioEntity13m_sfRainVolumeE", nullptr,
+            {"_ZN21CAEWeatherAudioEntity14m_sfRainVolumeE", nullptr,
              (void*)&F.rainVol, kM_weather},
             {"_ZN21CAEWeatherAudioEntity23m_snLastRainDropSoundIDE",
              nullptr, (void*)&F.lastDrop, kM_weather},
@@ -1670,7 +1718,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
              (void*)&F.numLights, kM_fog},
             {"_ZN12CPointLights15aCachedMapReadsE", nullptr,
              (void*)F.cacheReads, kM_fog},
-            {"_ZN12CPointLights23aCachedMapReadResultsE", nullptr,
+            {"_ZN12CPointLights21aCachedMapReadResultsE", nullptr,
              (void*)F.cacheResults, kM_fog},
             {"_ZN12CPointLights15NextCachedValueE", nullptr,
              (void*)&F.nextCached, kM_fog},
@@ -1679,7 +1727,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
             {"_Z20modelForceColorAlpha", "modelForceColorAlpha",
              (void*)&F.forceAlpha, kM_native},
             {"_Z12gaBulletInfo", "gaBulletInfo", (void*)F.bullets,
-             kM_bullet},
+             kM_bullet, true},
             {"_ZN6CWorld16bIncludeDeadPedsE", nullptr,
              (void*)&F.incDead, kM_bullet},
             {"_ZN6CWorld16bIncludeCarTyresE", nullptr,
@@ -1716,6 +1764,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
         };
         for (const Global& g : globals) {
             if (!(g.mask & want)) continue;
+            if (g.revOnly && side == 0) continue;
             bool found = false;
             if (side) {
                 patchSlots(side, std::string("rev_") + g.name,
@@ -2188,7 +2237,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                          Vec3{2.0f, 0.0f, 0.0f}, 10);
                setQ(qPedValid, {0});
                setQ(qLos, {0});
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CVehicle::BurstTyre[vtable45](HIT,13,1)",
@@ -2202,7 +2251,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                          Vec3{10.0f, 0.0f, 0.0f}, 25);
                setQ(qLos, {1});
                g_pre.colPiece = 13;
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CVehicle::InflictDamage(HIT,37,25.000000",
@@ -2218,7 +2267,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                setQ(qPedValid, {1});
                setQ(qLos, {1});
                g_pre.colPiece = 0;
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"Fx_c::AddBulletImpact(FX,"},
@@ -2233,7 +2282,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                setQ(qSphereVis, {1});
                g_pre.colPiece = 0;
                g_pre.colLighting = 0x21;
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CCamera::IsSphereVisible(CAMERA"},
@@ -2247,7 +2296,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                setQ(qLos, {1});
                setQ(qSphereVis, {0});
                g_pre.colPiece = 0;
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CWeapon::GenerateDamageEvent(HIT,OWNER,22,25,9,2)",
@@ -2270,7 +2319,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                setQ(qLocalDir, {258});
                setQ(qBlood, {1});
                g_pre.colPiece = 9;
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CAnimManager::BlendAnimation(CLUMP",
@@ -2289,7 +2338,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                setQ(qBlood, {1});
                setQ(qFirstAssoc, {1});
                setQ(qAssoc, {1});
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"playerDataC0=123"},
@@ -2306,7 +2355,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                setQ(qPedValid, {1});
                setQ(qLos, {1});
                setQ(qSphereVis, {0});
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CObject::ObjectDamage(HIT,302.000000",
@@ -2323,7 +2372,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                          Vec3{10.0f, 0.0f, 0.0f}, 25);
                setQ(qLos, {1});
                setQ(qSphereVis, {0});
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CObject::ObjectDamage(HIT,151.000000"},
@@ -2338,7 +2387,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                          Vec3{10.0f, 0.0f, 0.0f}, 25);
                setQ(qLos, {1});
                setQ(qSphereVis, {0});
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CEntity::SetIsStatic[vtable5](HIT,0)",
@@ -2358,7 +2407,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                          Vec3{10.0f, 0.0f, 0.0f}, 25);
                setQ(qLos, {1});
                setQ(qSphereVis, {0});
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CPhysical::ApplyMoveForce(HIT,(7.500000,0.000000,0.000000))"},
@@ -2374,7 +2423,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                          Vec3{10.0f, 0.0f, 0.0f}, 25);
                setQ(qLos, {1});
                setQ(qSphereVis, {0});
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CAudioEngine::ReportBulletHit(AUDIOENGINE,HIT,7",
@@ -2389,7 +2438,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                setQ(qLos, {1});
                setQ(qSphereVis, {0});
                g_pre.colNormal = Vec3{-1.0f, 0.0f, 0.0f};
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"b1[type=22,owner=null,exp=20000.000000,act=0"},
@@ -2404,7 +2453,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                          Vec3{1.0f, 0.0f, 0.0f}, 25);
                setQ(qLos, {1, 0});
                setQ(qSphereVis, {0});
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
     script(c, {"CheckForShootingVehicleOccupant(ent=HIT2"},
@@ -2418,7 +2467,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                setQ(qLos, {1});
                setQ(qSwapEnt, {1});
                setQ(qSphereVis, {0});
-               f.bullet[side]();
+               runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
 }
@@ -2672,7 +2721,7 @@ DT_TEST(wave89, w89_creature, "_ZN15WaterCreature_c6UpdateEf") {
     script(c, {"CVector::NormaliseAndMag((3.000000,4.000000,0.000000))",
                "speed=1.500000", "leader=LEADER",
                "CWorld::Remove(OBJ)", "CWorld::Add(OBJ)"},
-           {"TryToExitGroup"},
+           {"delete=1"},
            "w89 creature follower dekat", [&](int side) {
                Fixture& F = g_fix[side];
                setInfo(F, 0, 1.0f, 2.0f, 1.0f, 0.1f, 0.5f, 5.0f);
@@ -2734,11 +2783,23 @@ DT_TEST(wave89, w89_creature, "_ZN15WaterCreature_c6UpdateEf") {
            });
     script(c, {"CWaterLevel::GetWaterLevel(",
                "objPos=(100.000000,0.200000,8.800000)",
-               "WaterCreatureManager_c::TryToExitGroup(CREATUREMGR,CREATURE)"},
+               "delete=1/1"},
            {}, "w89 creature jellyfish exit", [&](int side) {
                Fixture& F = g_fix[side];
                setInfo(F, 3, 1.0f, 2.0f, 1.0f, 0.1f, 0.0f, 5.0f);
                setCreature(F, 3, 2.0f, 0.0f, 1);
+               // Grup asli untuk TryToExitGroup (bukan
+               // sink): creature (leaderless) + leader
+               // pengikutnya di list aktif manager
+               // +0x2418, keduanya jauh dari kamera
+               // origin -> m_delete=1 kedua sisi.
+               wr<void*>(F.creatureMgr, 0x2418, F.creature);
+               wr<void*>(F.creature, 0x08, F.leader);
+               wr<void*>(F.leader, 0x00, F.creature);
+               wr<void*>(F.leader, 0x08, nullptr);
+               wr<void*>(F.leader, 0x28, F.creature);
+               wr<Vec3>(F.leaderObj, 0x08,
+                        Vec3{100.0f, 0.0f, 0.0f});
                F.creature[0x1A] = 5;
                wr<uint16_t>(F.creature, 0x1C, 900);
                wr<uint16_t>(F.creature, 0x1E, 1000);

@@ -210,6 +210,7 @@
 #include <dlfcn.h>
 #include <elf.h>
 #include <string>
+#include <type_traits>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <vector>
@@ -217,8 +218,54 @@
 namespace wave49 {
 
 // ---------------------------------------------------- outcome + fake
+bool g_inClaim = false;
+bool g_inRecorder = false;
+// Guard perekam (fix cluster A crash-massal batch34): dipasang
+// SEBELUM string log dibangun dan dilepas sesudah lokal string
+// hancur, agar alokasi/dealokasi perekam sendiri passthrough ke
+// allocator asli, bukan arena/nullptr/rekursi delete. Adapter +
+// kode rev satu DSO: slot GOT allocator yang sama dipakai badan
+// rev dan std::string/vector adapter.
+struct RecGuard {
+    bool saved;
+    RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
+    ~RecGuard() { g_inRecorder = saved; }
+};
+// Implementasi asli allocator per DSO: nilai slot GOT lama saat
+// patch (GotPatch.old di setup), bukan dlsym RTLD_NEXT (urutan
+// interposisi tidak deterministik di sini). Passthrough memakai
+// old sisi rev bila ada: kode adapter hidup di DSO rev, jadi
+// pasangan alloc/delete adapter harus memakai allocator yang
+// sama walau g_side sedang menunjuk sisi orig; alokasi badan
+// orig hanya terjadi di dalam claim (log+arena preset).
+void* g_realOperatorNew[2] = {};
+void* realFn(void* perSide[2]) {
+    return perSide[1] ? perSide[1] : perSide[0];
+}
+void captureReal(const std::string& name, int side, void* old) {
+    if (!old) return;
+    struct Ent {
+        const char* plain;
+        const char* rev;
+        void** slot;
+    };
+    const Ent ents[] = {{"_Znwm", "rev__Znwm", g_realOperatorNew}};
+    for (const Ent& e : ents) {
+        // Nama polos menang atas rev_: slot polos DSO rev
+        // dipakai adapter sendiri.
+        if (name == e.plain)
+            e.slot[side] = old;
+        else if (name == e.rev && !e.slot[side])
+            e.slot[side] = old;
+    }
+}
 std::vector<std::string> g_out;
-void out(const std::string& s) { g_out.push_back(s); }
+void out(const std::string& s) {
+    bool saved = g_inRecorder;
+    g_inRecorder = true;
+    g_out.push_back(s);
+    g_inRecorder = saved;
+}
 std::string num(long long v) { return std::to_string(v); }
 std::string hexOff(long long v) {
     char buf[32];
@@ -446,6 +493,8 @@ struct Preset {
 };
 Preset g_pre;
 void resetRun() {
+    g_inClaim = false;
+    g_inRecorder = false;
     g_out.clear();
     g_pre = Preset{};
 }
@@ -453,20 +502,24 @@ void resetRun() {
 // ---------------------------------------------------------- perekam
 #define REC_VOID(fn, label)                                            \
     void fn(void* self) {                                              \
+        RecGuard recGuard;                                             \
         out(std::string(label) + "(" + tagPtr(self) + ")");            \
     }
 #define REC_THIS_I(fn, label)                                          \
     void fn(void* self, int32_t a) {                                   \
+        RecGuard recGuard;                                             \
         out(std::string(label) + "(" + tagPtr(self) + "," +            \
             num(a) + ")");                                             \
     }
 #define REC_THIS_F(fn, label)                                          \
     void fn(void* self, float a) {                                     \
+        RecGuard recGuard;                                             \
         out(std::string(label) + "(" + tagPtr(self) + "," +            \
             fbits(a) + ")");                                           \
     }
 #define REC_PRED(fn, label, queue, def)                                \
     int32_t fn(void* self) {                                           \
+        RecGuard recGuard;                                             \
         std::string mark;                                              \
         int32_t v = g_pre.queue.next(def, mark);                       \
         out(std::string(label) + "(" + tagPtr(self) + ")->" +          \
@@ -515,24 +568,27 @@ REC_PRED(recRadioStationId, "Radio::GetCurrentRadioStationID",
 REC_PRED(recHwTrackTime, "HW::GetTrackPlayTime", trackTime,
          12345)
 
-void recWeatherReset() { out("Weather::StaticReset()"); }
-void recPedSpeechService() { out("PedSpeech::Service()"); }
-void recPedSpeechReset() { out("PedSpeech::Reset()"); }
-void recPoliceService() { out("PoliceScanner::Service()"); }
-void recPoliceReset() { out("PoliceScanner::Reset()"); }
+void recWeatherReset() { RecGuard recGuard; out("Weather::StaticReset()"); }
+void recPedSpeechService() { RecGuard recGuard; out("PedSpeech::Service()"); }
+void recPedSpeechReset() { RecGuard recGuard; out("PedSpeech::Reset()"); }
+void recPoliceService() { RecGuard recGuard; out("PoliceScanner::Service()"); }
+void recPoliceReset() { RecGuard recGuard; out("PoliceScanner::Reset()"); }
 
 void recFrontendAdd(void* self, int32_t event, float a,
                     float b) {
+    RecGuard recGuard;
     out("Frontend::AddAudioEvent(" + tagPtr(self) + "," +
         num(event) + "," + fbits(a) + "," + fbits(b) + ")");
 }
 void recScriptMissionVec(void* self, int32_t event, Vec3* pos) {
+    RecGuard recGuard;
     out("Script::ReportMissionAudioEvent(" + tagPtr(self) +
         "," + num(event) + "," + tagPtr(pos) + "=" +
         vecLog(*pos) + ")");
 }
 void recScriptMissionPhys(void* self, int32_t event, void* phys,
                           float a, float b) {
+    RecGuard recGuard;
     out("Script::ReportMissionAudioEvent(" + tagPtr(self) +
         "," + num(event) + "," + tagPtr(phys) + "," + fbits(a) +
         "," + fbits(b) + ")");
@@ -541,6 +597,7 @@ void recCollisionReport(void* self, void* a, void* b,
                         int32_t surfA, int32_t surfB, Vec3* pos,
                         Vec3* normal, float vol, float factor,
                         int32_t x, int32_t y) {
+    RecGuard recGuard;
     out("Collision::ReportCollision(" + tagPtr(self) + "," +
         tagPtr(a) + "," + tagPtr(b) + "," + num(surfA) + "," +
         num(surfB) + "," + tagPtr(pos) + "=" + vecLog(*pos) +
@@ -552,34 +609,41 @@ void recCollisionReport(void* self, void* a, void* b,
 }
 void recCollisionGlass(void* self, int32_t event, Vec3* pos,
                        uint32_t a) {
+    RecGuard recGuard;
     out("Collision::ReportGlassCollisionEvent(" + tagPtr(self) +
         "," + num(event) + "," + tagPtr(pos) + "=" +
         vecLog(*pos) + "," + num(a) + ")");
 }
 void recCollisionWaterPhys(void* self, void* phys, float vol,
                            int32_t a) {
+    RecGuard recGuard;
     out("Collision::ReportWaterSplash(" + tagPtr(self) + "," +
         tagPtr(phys) + "," + fbits(vol) + "," + num(a) + ")");
 }
 void recCollisionWaterVec(void* self, Vec3 pos, float vol) {
+    RecGuard recGuard;
     out("Collision::ReportWaterSplash(" + tagPtr(self) + "," +
         vecLog(pos) + "," + fbits(vol) + ")");
 }
 void recGlobalWeaponAdd(void* self, int32_t event,
                         int32_t weapon, void* phys) {
+    RecGuard recGuard;
     out("GlobalWeapon::AddAudioEvent(" + tagPtr(self) + "," +
         num(event) + "," + num(weapon) + "," + tagPtr(phys) +
         ")");
 }
 void recDoorAdd(void* self, int32_t event, void* phys) {
+    RecGuard recGuard;
     out("Door::AddAudioEvent(" + tagPtr(self) + "," + num(event) +
         "," + tagPtr(phys) + ")");
 }
 void recHwChannelTimes(void* self, int32_t channel, void* times) {
+    RecGuard recGuard;
     out("HW::GetChannelPlayTimes(" + tagPtr(self) + "," +
         num(channel) + "," + tagPtr(times) + ")");
 }
 int32_t recHwBankLoaded(void* self, int32_t bank, int32_t slot) {
+    RecGuard recGuard;
     std::string mark;
     int32_t v = g_pre.bankLoaded.next(1, mark);
     out("HW::IsSoundBankLoaded(" + tagPtr(self) + "," + num(bank) +
@@ -587,6 +651,7 @@ int32_t recHwBankLoaded(void* self, int32_t bank, int32_t slot) {
     return v;
 }
 float recHwGetEffects(void* self) {
+    RecGuard recGuard;
     float v = 0.25f;
     std::string mark;
     if (!g_pre.effectsFader.empty()) {
@@ -601,26 +666,32 @@ float recHwGetEffects(void* self) {
 }
 void recRadioStartAA(void* self, int32_t station, int32_t a,
                      float b, int32_t c) {
+    RecGuard recGuard;
     out("Radio::StartRadio(" + tagPtr(self) + "," + num(station) +
         "," + num(a) + "," + fbits(b) + "," + num(c) + ")");
 }
 void recRadioStartSet(void* self, void* settings) {
+    RecGuard recGuard;
     out("Radio::StartRadio(" + tagPtr(self) + "," +
         tagPtr(settings) + ")");
 }
 void recRadioStop(void* self, void* settings, int32_t a) {
+    RecGuard recGuard;
     out("Radio::StopRadio(" + tagPtr(self) + "," +
         tagPtr(settings) + "," + num(a) + ")");
 }
 void recCutPreloadCut(void* self, int32_t track, int32_t a) {
+    RecGuard recGuard;
     out("Cutscene::PreloadCutsceneTrack(" + tagPtr(self) + "," +
         num(track) + "," + num(a) + ")");
 }
 void recCutPreloadBeat(void* self, int32_t track, int32_t a) {
+    RecGuard recGuard;
     out("Cutscene::PreloadBeatTrack(" + tagPtr(self) + "," +
         num(track) + "," + num(a) + ")");
 }
 void* recFindPlayer(int32_t idx) {
+    RecGuard recGuard;
     std::string mark;
     int32_t v = g_pre.player.next(0, mark);
     void* ret = v >= 0 ? (void*)g_fix[g_side].ped : nullptr;
@@ -628,6 +699,7 @@ void* recFindPlayer(int32_t idx) {
     return ret;
 }
 void* recStaticSettings() {
+    RecGuard recGuard;
     std::string mark;
     int32_t v = g_pre.settingsQ.next(1, mark);
     void* ret = v ? (void*)g_fix[g_side].settings : nullptr;
@@ -635,17 +707,28 @@ void* recStaticSettings() {
     return ret;
 }
 void recThreadSleep(int32_t ms) {
+    RecGuard recGuard;
     out("OS_ThreadSleep(" + num(ms) + ")");
 }
 uint32_t recTimeMs() {
+    RecGuard recGuard;
     out("OS_TimeMS()->" + num(g_pre.timeMs));
     return g_pre.timeMs;
 }
 void recPhysicalCtor(void* self) {
+    RecGuard recGuard;
     std::memset(self, 0x5A, 0x198);
     out("CPhysical::CPhysical(" + tagPtr(self) + ")");
 }
 void* recOperatorNew(size_t size) {
+    if (!g_inClaim || g_inRecorder) {
+        // Di luar claim / di dalam perekam: passthrough asli
+        // (alokasi adapter/perekam sendiri sesudah setup).
+        if (void* real = realFn(g_realOperatorNew))
+            return reinterpret_cast<void* (*)(size_t)>(real)(size);
+        return nullptr;  // setup gagal eksplisit, old belum ada
+    }
+    RecGuard recGuard;
     int idx = g_pre.allocIdx++;
     void* ret = idx < 2 ? (void*)g_fix[g_side].alloc[idx]
                         : nullptr;
@@ -999,6 +1082,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
             if (dup) continue;
             s.patches.emplace_back();
             if (!s.patches.back().apply(slot, value)) ok = false;
+            captureReal(name, side, s.patches.back().old);
         }
     };
     for (int side = 0; side < 2; ++side) {
@@ -1056,6 +1140,24 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
     return ok;
 }
 
+// Batas claim: hanya panggilan badan klaim yang g_inClaim=true.
+// Seeding preset + state adapter di script() berjalan di luar
+// claim, sehingga alokasi adapter passthrough allocator asli,
+// bukan arena preset/nullptr.
+template <typename Fn, typename... Args>
+auto claim(Fn fn, Args... args) -> decltype(fn(args...)) {
+    bool saved = g_inClaim;
+    g_inClaim = true;
+    if constexpr (std::is_void_v<decltype(fn(args...))>) {
+        fn(args...);
+        g_inClaim = saved;
+    } else {
+        auto ret = fn(args...);
+        g_inClaim = saved;
+        return ret;
+    }
+}
+
 // Jalankan skrip yang sama di kedua sisi, bandingkan log
 // gabungan persis + model substring wajib (anti no-op).
 template <typename F>
@@ -1107,7 +1209,7 @@ DT_TEST(wave49, w49_service, "_ZN12CAudioEngine7ServiceEv") {
     if (!setup(c, s, f)) return;
 
     auto run = [&](int side) {
-        f.service[side](engP(side));
+        claim(f.service[side], engP(side));
         out(stateLog(side));
     };
     script(c,
@@ -1191,7 +1293,7 @@ DT_TEST(wave49, w49_loading_tune,
     if (!setup(c, s, f)) return;
 
     auto run = [&](int side, float factor) {
-        f.tune[side](engP(side), factor);
+        claim(f.tune[side], engP(side), factor);
         out(stateLog(side));
     };
     script(c, {"HW::GetEffectsFader(HW)->0x3f000000",
@@ -1225,7 +1327,7 @@ DT_TEST(wave49, w49_init_post,
     if (!setup(c, s, f)) return;
 
     auto run = [&](int side) {
-        f.initPost[side](engP(side));
+        claim(f.initPost[side], engP(side));
         out(stateLog(side));
     };
     script(c,
@@ -1274,7 +1376,7 @@ DT_TEST(wave49, w49_reset, "_ZN12CAudioEngine5ResetEv") {
     if (!setup(c, s, f)) return;
 
     auto run = [&](int side) {
-        f.reset[side](engP(side));
+        claim(f.reset[side], engP(side));
         out(stateLog(side));
     };
     script(c,
@@ -1341,7 +1443,7 @@ DT_TEST(wave49, w49_stop_ambience,
     if (!setup(c, s, f)) return;
 
     auto run = [&](int side, int wait) {
-        f.stopAmb[side](engP(side), wait);
+        claim(f.stopAmb[side], engP(side), wait);
         out(stateLog(side));
     };
     script(c, {"Ambience::StopAmbienceTrack(AMBIENCE)"},
@@ -1384,7 +1486,7 @@ DT_TEST(wave49, w49_reset_sfx,
            "w49 reset-sfx", [&](int side) {
                wr<void*>(engP(side), kWeaponPtr,
                          g_fix[side].weapon);
-               f.resetSfx[side](engP(side));
+               claim(f.resetSfx[side], engP(side));
                out(stateLog(side));
            });
 }
@@ -1402,7 +1504,7 @@ DT_TEST(wave49, w49_report_collision,
             "VEC1=(0xc0800000,0x40b00000,0x40c00000),"
             "0x40200000,0xbfa00000,1,0)"},
            "w49 report-collision normal", [&](int side) {
-               f.reportCollision[side](
+               claim(f.reportCollision[side], 
                    engP(side), g_fix[side].ent[0],
                    g_fix[side].ent[1], 3, 7, &g_fix[side].vec[0],
                    &g_fix[side].vec[1], 2.5f, -1.25f, 1, 0);
@@ -1411,7 +1513,7 @@ DT_TEST(wave49, w49_report_collision,
     script(c, {"Collision::ReportCollision(ENG.COLLISION,null,"
                "E2,0,255,VEC1="},
            "w49 report-collision null", [&](int side) {
-               f.reportCollision[side](
+               claim(f.reportCollision[side], 
                    engP(side), nullptr, g_fix[side].ent[2], 0,
                    255, &g_fix[side].vec[1], nullptr, 0.0f, 1.0f,
                    0, 1);
@@ -1431,13 +1533,13 @@ DT_TEST(wave49, w49_report_glass,
             "(ENG.COLLISION,42,VEC0=(0x3f800000,0x40000000,"
             "0x40400000),0)"},
            "w49 report-glass", [&](int side) {
-               f.reportGlass[side](engP(side), 42,
+               claim(f.reportGlass[side], engP(side), 42,
                                    &g_fix[side].vec[0]);
                out(stateLog(side));
            });
     script(c, {"ReportGlassCollisionEvent(ENG.COLLISION,-5,VEC1="},
            "w49 report-glass negatif", [&](int side) {
-               f.reportGlass[side](engP(side), -5,
+               claim(f.reportGlass[side], engP(side), -5,
                                    &g_fix[side].vec[1]);
                out(stateLog(side));
            });
@@ -1454,13 +1556,13 @@ DT_TEST(wave49, w49_water_phys,
            {"Collision::ReportWaterSplash(ENG.COLLISION,PHYS,"
             "0x40200000,1)"},
            "w49 water-phys", [&](int side) {
-               f.waterPhys[side](engP(side), g_fix[side].phys,
+               claim(f.waterPhys[side], engP(side), g_fix[side].phys,
                                  2.5f, 1);
                out(stateLog(side));
            });
     script(c, {"ReportWaterSplash(ENG.COLLISION,null,0x0,0)"},
            "w49 water-phys null", [&](int side) {
-               f.waterPhys[side](engP(side), nullptr, 0.0f, 0);
+               claim(f.waterPhys[side], engP(side), nullptr, 0.0f, 0);
                out(stateLog(side));
            });
 }
@@ -1476,13 +1578,13 @@ DT_TEST(wave49, w49_water_vec,
            {"Collision::ReportWaterSplash(ENG.COLLISION,"
             "(0x3f800000,0x40000000,0x40400000),0x40500000)"},
            "w49 water-vec", [&](int side) {
-               f.waterVec[side](engP(side), g_fix[side].vec[0],
+               claim(f.waterVec[side], engP(side), g_fix[side].vec[0],
                                 3.25f);
                out(stateLog(side));
            });
     script(c, {"ReportWaterSplash(ENG.COLLISION,(0xc0800000,"},
            "w49 water-vec kedua", [&](int side) {
-               f.waterVec[side](engP(side), g_fix[side].vec[1],
+               claim(f.waterVec[side], engP(side), g_fix[side].vec[1],
                                 -1.25f);
                out(stateLog(side));
            });
@@ -1499,13 +1601,13 @@ DT_TEST(wave49, w49_report_weapon,
            "w49 report-weapon", [&](int side) {
                wr<void*>(engP(side), kWeaponPtr,
                          g_fix[side].weapon);
-               f.reportWeapon[side](engP(side), 17, 9,
+               claim(f.reportWeapon[side], engP(side), 17, 9,
                                     g_fix[side].phys);
                out(stateLog(side));
            });
     script(c, {"GlobalWeapon::AddAudioEvent(null,3,0,null)"},
            "w49 report-weapon ptr null quirk", [&](int side) {
-               f.reportWeapon[side](engP(side), 3, 0, nullptr);
+               claim(f.reportWeapon[side], engP(side), 3, 0, nullptr);
                out(stateLog(side));
            });
 }
@@ -1519,12 +1621,12 @@ DT_TEST(wave49, w49_report_door,
 
     script(c, {"Door::AddAudioEvent(ENG.DOOR,163,PHYS)"},
            "w49 report-door", [&](int side) {
-               f.reportDoor[side](engP(side), g_fix[side].phys);
+               claim(f.reportDoor[side], engP(side), g_fix[side].phys);
                out(stateLog(side));
            });
     script(c, {"Door::AddAudioEvent(ENG.DOOR,163,null)"},
            "w49 report-door null", [&](int side) {
-               f.reportDoor[side](engP(side), nullptr);
+               claim(f.reportDoor[side], engP(side), nullptr);
                out(stateLog(side));
            });
 }
@@ -1541,13 +1643,13 @@ DT_TEST(wave49, w49_start_radio_aa,
             "Radio::StartRadio(RADIO,5,-2,0x0,0)"},
            "w49 start-radio-aa jalan", [&](int side) {
                g_pre.cutStatus.set({0});
-               f.startRadioAA[side](engP(side), 5, -2);
+               claim(f.startRadioAA[side], engP(side), 5, -2);
                out(stateLog(side));
            });
     script(c, {"Cutscene::GetCutsceneTrackStatus(CUTSCENE)->3"},
            "w49 start-radio-aa gate", [&](int side) {
                g_pre.cutStatus.set({3});
-               f.startRadioAA[side](engP(side), 5, -2);
+               claim(f.startRadioAA[side], engP(side), 5, -2);
                out(stateLog(side));
            });
 }
@@ -1560,7 +1662,7 @@ DT_TEST(wave49, w49_start_radio_set,
     if (!setup(c, s, f)) return;
 
     auto run = [&](int side) {
-        f.startRadioSet[side](engP(side), g_fix[side].settings);
+        claim(f.startRadioSet[side], engP(side), g_fix[side].settings);
         out(stateLog(side));
     };
     script(c, {"Radio::StartRadio(RADIO,SETTINGS)"},
@@ -1590,7 +1692,7 @@ DT_TEST(wave49, w49_display_station,
 
     script(c, {"Radio::DisplayRadioStationName(RADIO)"},
            "w49 display-station", [&](int side) {
-               f.display[side](engP(side));
+               claim(f.display[side], engP(side));
                out(stateLog(side));
            });
 }
@@ -1603,7 +1705,7 @@ DT_TEST(wave49, w49_preload_cut,
     if (!setup(c, s, f)) return;
 
     auto run = [&](int side) {
-        f.preloadCut[side](engP(side), 123, 1);
+        claim(f.preloadCut[side], engP(side), 123, 1);
         out(stateLog(side));
     };
     script(c,
@@ -1657,7 +1759,7 @@ DT_TEST(wave49, w49_stop_cut,
     if (!setup(c, s, f)) return;
 
     auto run = [&](int side, int restart) {
-        f.stopCut[side](engP(side), restart);
+        claim(f.stopCut[side], engP(side), restart);
         out(stateLog(side));
     };
     script(c,
@@ -1724,7 +1826,7 @@ DT_TEST(wave49, w49_preload_beat,
     if (!setup(c, s, f)) return;
 
     auto run = [&](int side) {
-        f.preloadBeat[side](engP(side), -7);
+        claim(f.preloadBeat[side], engP(side), -7);
         out(stateLog(side));
     };
     script(c,
@@ -1774,13 +1876,13 @@ DT_TEST(wave49, w49_mission_vec,
            {"Script::ReportMissionAudioEvent(ENG.SCRIPT,1000,"
             "VEC0=(0x3f800000,0x40000000,0x40400000))"},
            "w49 mission-vec", [&](int side) {
-               f.missionVec[side](engP(side), 1000,
+               claim(f.missionVec[side], engP(side), 1000,
                                   &g_fix[side].vec[0]);
                out(stateLog(side));
            });
     script(c, {"ReportMissionAudioEvent(ENG.SCRIPT,65535,VEC1="},
            "w49 mission-vec max", [&](int side) {
-               f.missionVec[side](engP(side), 65535,
+               claim(f.missionVec[side], engP(side), 65535,
                                   &g_fix[side].vec[1]);
                out(stateLog(side));
            });
@@ -1797,13 +1899,13 @@ DT_TEST(wave49, w49_mission_object,
            {"Script::ReportMissionAudioEvent(ENG.SCRIPT,1001,"
             "E0,0x0,0x3f800000)"},
            "w49 mission-object", [&](int side) {
-               f.missionObject[side](engP(side), 1001,
+               claim(f.missionObject[side], engP(side), 1001,
                                      g_fix[side].ent[0]);
                out(stateLog(side));
            });
     script(c, {"ReportMissionAudioEvent(ENG.SCRIPT,0,null,0x0,"},
            "w49 mission-object null", [&](int side) {
-               f.missionObject[side](engP(side), 0, nullptr);
+               claim(f.missionObject[side], engP(side), 0, nullptr);
                out(stateLog(side));
            });
 }
@@ -1819,13 +1921,13 @@ DT_TEST(wave49, w49_mission_ped,
            {"Script::ReportMissionAudioEvent(ENG.SCRIPT,1002,"
             "PED,0x0,0x3f800000)"},
            "w49 mission-ped", [&](int side) {
-               f.missionPed[side](engP(side), 1002,
+               claim(f.missionPed[side], engP(side), 1002,
                                   g_fix[side].ped);
                out(stateLog(side));
            });
     script(c, {"ReportMissionAudioEvent(ENG.SCRIPT,7,null,0x0,"},
            "w49 mission-ped null", [&](int side) {
-               f.missionPed[side](engP(side), 7, nullptr);
+               claim(f.missionPed[side], engP(side), 7, nullptr);
                out(stateLog(side));
            });
 }
@@ -1841,13 +1943,13 @@ DT_TEST(wave49, w49_mission_vehicle,
            {"Script::ReportMissionAudioEvent(ENG.SCRIPT,1003,"
             "E1,0x0,0x3f800000)"},
            "w49 mission-vehicle", [&](int side) {
-               f.missionVehicle[side](engP(side), 1003,
+               claim(f.missionVehicle[side], engP(side), 1003,
                                       g_fix[side].ent[1]);
                out(stateLog(side));
            });
     script(c, {"ReportMissionAudioEvent(ENG.SCRIPT,8,null,0x0,"},
            "w49 mission-vehicle null", [&](int side) {
-               f.missionVehicle[side](engP(side), 8, nullptr);
+               claim(f.missionVehicle[side], engP(side), 8, nullptr);
                out(stateLog(side));
            });
 }
@@ -1863,7 +1965,7 @@ DT_TEST(wave49, w49_mission_phys,
            {"Script::ReportMissionAudioEvent(ENG.SCRIPT,1004,"
             "PHYS,0x40200000,0xbfa00000)"},
            "w49 mission-phys", [&](int side) {
-               f.missionPhys[side](engP(side), 1004,
+               claim(f.missionPhys[side], engP(side), 1004,
                                    g_fix[side].phys, 2.5f,
                                    -1.25f);
                out(stateLog(side));
@@ -1872,7 +1974,7 @@ DT_TEST(wave49, w49_mission_phys,
            {"ReportMissionAudioEvent(ENG.SCRIPT,9,null,0x0,"
             "0x3f800000)"},
            "w49 mission-phys null", [&](int side) {
-               f.missionPhys[side](engP(side), 9, nullptr, 0.0f,
+               claim(f.missionPhys[side], engP(side), 9, nullptr, 0.0f,
                                    1.0f);
                out(stateLog(side));
            });
@@ -1890,7 +1992,7 @@ DT_TEST(wave49, w49_start_loading,
             "0x3f800000)",
             "SoundMgr::Service(SOUNDMGR)"},
            "w49 start-loading", [&](int side) {
-               f.startLoading[side](engP(side));
+               claim(f.startLoading[side], engP(side));
                out(stateLog(side));
            });
 }

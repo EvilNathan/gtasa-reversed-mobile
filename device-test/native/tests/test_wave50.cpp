@@ -166,6 +166,7 @@
 #include <dlfcn.h>
 #include <elf.h>
 #include <string>
+#include <type_traits>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <vector>
@@ -173,8 +174,58 @@
 namespace wave50 {
 
 // ---------------------------------------------------- outcome + fake
+bool g_inClaim = false;
+bool g_inRecorder = false;
+// Guard perekam (fix cluster A crash-massal batch34): dipasang
+// SEBELUM string log dibangun dan dilepas sesudah lokal string
+// hancur, agar alokasi/dealokasi perekam sendiri passthrough ke
+// allocator asli, bukan arena/nullptr/rekursi delete. Adapter +
+// kode rev satu DSO: slot GOT allocator yang sama dipakai badan
+// rev dan std::string/vector adapter.
+struct RecGuard {
+    bool saved;
+    RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
+    ~RecGuard() { g_inRecorder = saved; }
+};
+// Implementasi asli allocator per DSO: nilai slot GOT lama saat
+// patch (GotPatch.old di setup), bukan dlsym RTLD_NEXT (urutan
+// interposisi tidak deterministik di sini). Passthrough memakai
+// old sisi rev bila ada: kode adapter hidup di DSO rev, jadi
+// pasangan alloc/delete adapter harus memakai allocator yang
+// sama walau g_side sedang menunjuk sisi orig; alokasi badan
+// orig hanya terjadi di dalam claim (log+arena preset).
+void* g_realOperatorDelete[2] = {};
+void* g_realOperatorDeleteArray[2] = {};
+void* g_realOperatorNewArray[2] = {};
+void* realFn(void* perSide[2]) {
+    return perSide[1] ? perSide[1] : perSide[0];
+}
+void captureReal(const std::string& name, int side, void* old) {
+    if (!old) return;
+    struct Ent {
+        const char* plain;
+        const char* rev;
+        void** slot;
+    };
+    const Ent ents[] = {{"_ZdlPv", "rev__ZdlPv", g_realOperatorDelete},
+        {"_ZdaPv", "rev__ZdaPv", g_realOperatorDeleteArray},
+        {"_Znam", "rev__Znam", g_realOperatorNewArray}};
+    for (const Ent& e : ents) {
+        // Nama polos menang atas rev_: slot polos DSO rev
+        // dipakai adapter sendiri.
+        if (name == e.plain)
+            e.slot[side] = old;
+        else if (name == e.rev && !e.slot[side])
+            e.slot[side] = old;
+    }
+}
 std::vector<std::string> g_out;
-void out(const std::string& s) { g_out.push_back(s); }
+void out(const std::string& s) {
+    bool saved = g_inRecorder;
+    g_inRecorder = true;
+    g_out.push_back(s);
+    g_inRecorder = saved;
+}
 std::string num(long long v) { return std::to_string(v); }
 std::string hexOff(long long v) {
     char buf[32];
@@ -472,6 +523,8 @@ struct Preset {
 };
 Preset g_pre;
 void resetRun() {
+    g_inClaim = false;
+    g_inRecorder = false;
     g_out.clear();
     g_pre = Preset{};
 }
@@ -479,10 +532,12 @@ void resetRun() {
 // ---------------------------------------------------------- perekam
 #define REC_VOID(fn, label)                                            \
     void fn(void* self) {                                              \
+        RecGuard recGuard;                                             \
         out(std::string(label) + "(" + tagPtr(self) + ")");            \
     }
 #define REC_PRED(fn, label, queue, def)                                \
     int32_t fn(void* self) {                                           \
+        RecGuard recGuard;                                             \
         std::string mark;                                              \
         int32_t v = g_pre.queue.next(def, mark);                       \
         out(std::string(label) + "(" + tagPtr(self) + ")->" +          \
@@ -514,47 +569,56 @@ REC_PRED(recSoundInit, "SoundMgr::Initialise", soundInit, 1)
 REC_PRED(recNumChannels, "HW::GetNumAvailableChannels",
          numChannels, 11)
 
-void recWeatherReset() { out("Weather::StaticReset()"); }
-void recPedSpeechReset() { out("PedSpeech::Reset()"); }
-void recPedSpeechInit() { out("PedSpeech::StaticInitialise()"); }
-void recLoadingPause() { out("LoadingScreen::Pause()"); }
-void recLoadingContinue() { out("LoadingScreen::Continue()"); }
+void recWeatherReset() { RecGuard recGuard; out("Weather::StaticReset()"); }
+void recPedSpeechReset() { RecGuard recGuard; out("PedSpeech::Reset()"); }
+void recPedSpeechInit() { RecGuard recGuard; out("PedSpeech::StaticInitialise()"); }
+void recLoadingPause() { RecGuard recGuard; out("LoadingScreen::Pause()"); }
+void recLoadingContinue() { RecGuard recGuard; out("LoadingScreen::Continue()"); }
 
 void recFrontendAdd(void* self, int32_t event, float a,
                     float b) {
+    RecGuard recGuard;
     out("Frontend::AddAudioEvent(" + tagPtr(self) + "," +
         num(event) + "," + fbits(a) + "," + fbits(b) + ")");
 }
 void recRadioStop(void* self, void* settings, int32_t a) {
+    RecGuard recGuard;
     out("Radio::StopRadio(" + tagPtr(self) + "," +
         tagPtr(settings) + "," + num(a) + ")");
 }
 void recRadioInit(void* self, int32_t handle) {
+    RecGuard recGuard;
     out("Radio::Initialise(" + tagPtr(self) + "," +
         num(handle) + ")");
 }
 void recAmbService(void* self, int32_t t) {
+    RecGuard recGuard;
     out("Ambience::Service(" + tagPtr(self) + "," + num(t) +
         ")");
 }
 int32_t recHwTrackTime(void* self) {
+    RecGuard recGuard;
     out("HW::GetTrackPlayTime(" + tagPtr(self) + ")->12345");
     return 12345;
 }
 void recHwLoadBank(void* self, int32_t bank, int32_t slot) {
+    RecGuard recGuard;
     out("HW::LoadSoundBank(" + tagPtr(self) + "," + num(bank) +
         "," + num(slot) + ")");
 }
 void recHwLoadSound(void* self, int32_t bank, int32_t id,
                     int32_t slot) {
+    RecGuard recGuard;
     out("HW::LoadSound(" + tagPtr(self) + "," + num(bank) +
         "," + num(id) + "," + num(slot) + ")");
 }
 void recHwSetEffects(void* self, float a) {
+    RecGuard recGuard;
     out("HW::SetEffectsFader(" + tagPtr(self) + "," +
         fbits(a) + ")");
 }
 int32_t recAllocChannels(void* self, int32_t n) {
+    RecGuard recGuard;
     std::string mark;
     int32_t v = g_pre.allocHandle.next(4, mark);
     out("HW::AllocateChannels(" + tagPtr(self) + "," + num(n) +
@@ -562,6 +626,7 @@ int32_t recAllocChannels(void* self, int32_t n) {
     return v;
 }
 uint64_t recOpenFile(const char* path, const char* mode) {
+    RecGuard recGuard;
     std::string mark;
     int32_t v = g_pre.openRet.next(1, mark);
     uint64_t h = v ? 0x1234 : 0;
@@ -570,6 +635,7 @@ uint64_t recOpenFile(const char* path, const char* mode) {
     return h;
 }
 int32_t recReadBytes(uint64_t file, char* buf, int32_t size) {
+    RecGuard recGuard;
     std::string mark;
     int32_t v = g_pre.readRet.next(size, mark);
     if (size > 0) {
@@ -581,9 +647,11 @@ int32_t recReadBytes(uint64_t file, char* buf, int32_t size) {
     return v;
 }
 void recCloseFile(uint64_t file) {
+    RecGuard recGuard;
     out("CFileMgr::CloseFile(" + num((long long)file) + ")");
 }
 int32_t recRandom(int32_t lo, int32_t hi) {
+    RecGuard recGuard;
     std::string mark;
     int32_t v = g_pre.randomQ.next(0, mark);
     out("GetRandomNumberInRange(" + num(lo) + "," + num(hi) +
@@ -591,13 +659,23 @@ int32_t recRandom(int32_t lo, int32_t hi) {
     return v;
 }
 uint32_t recTimeMs() {
+    RecGuard recGuard;
     out("OS_TimeMS()->" + num(g_pre.timeMs));
     return g_pre.timeMs;
 }
 void recThreadSleep(int32_t ms) {
+    RecGuard recGuard;
     out("OS_ThreadSleep(" + num(ms) + ")");
 }
 void* recOperatorNewArray(size_t size) {
+    if (!g_inClaim || g_inRecorder) {
+        // Di luar claim / di dalam perekam: passthrough asli
+        // (alokasi adapter/perekam sendiri sesudah setup).
+        if (void* real = realFn(g_realOperatorNewArray))
+            return reinterpret_cast<void* (*)(size_t)>(real)(size);
+        return nullptr;  // setup gagal eksplisit, old belum ada
+    }
+    RecGuard recGuard;
     int idx = g_pre.allocIdx++;
     void* ret = idx < 4 ? (void*)g_fix[g_side].alloc[idx]
                         : nullptr;
@@ -606,34 +684,56 @@ void* recOperatorNewArray(size_t size) {
     return ret;
 }
 void recOperatorDelete(void* p) {
+    if (!g_inClaim || g_inRecorder) {
+        // Passthrough asli: temporer string perekam/adapter
+        // dihancurkan di sini, bukan rekursi delete perekam.
+        if (void* real = realFn(g_realOperatorDelete))
+            reinterpret_cast<void (*)(void*)>(real)(p);
+        return;
+    }
+    RecGuard recGuard;
     out("operator delete(" + tagPtr(p) + ")");
+    // Di dalam claim: bocor, jangan free arena fabrikasi /
+    // pointer heap asli yang dialokasi di luar claim.
 }
 void recOperatorDeleteArray(void* p) {
+    if (!g_inClaim || g_inRecorder) {
+        if (void* real = realFn(g_realOperatorDeleteArray))
+            reinterpret_cast<void (*)(void*)>(real)(p);
+        return;
+    }
+    RecGuard recGuard;
     out("operator delete[](" + tagPtr(p) + ")");
 }
 void recDeletingDtor(void* self) {
+    RecGuard recGuard;
     out("PhysicalDeletingDtor(" + tagPtr(self) + ")");
 }
 // Perekam pemutasi (semantik dinyatakan di header file).
 void recSetModelIndexNoCreate(void* self, uint32_t model) {
+    RecGuard recGuard;
     wr<int16_t>(self, 0x32, (int16_t)model);
     out("CEntity::SetModelIndexNoCreate(" + tagPtr(self) +
         "," + num(model) + ")");
 }
 void recAttach(void* self, void* rw, int32_t a) {
+    RecGuard recGuard;
     wr<void*>(self, 0x20, rw);
     out("CEntity::AttachToRwObject(" + tagPtr(self) + "," +
         tagPtr(rw) + "," + num(a) + ")");
 }
 void recDetachMut(void* self) {
+    RecGuard recGuard;
     wr<void*>(self, 0x20, nullptr);
     out("CEntity::DetachFromRwObject(" + tagPtr(self) + ")");
 }
 void recIncludeEntity(int32_t ipl, void* entity) {
+    RecGuard recGuard;
     out("CIplStore::IncludeEntity(" + num(ipl) + "," +
         tagPtr(entity) + ")");
 }
 void* recObjectCreate(void* dummy) {
+    RecGuard recGuard;
     std::string mark;
     int32_t v = g_pre.createRet.next(1, mark);
     void* ret = v ? (void*)g_fix[g_side].created : nullptr;
@@ -643,15 +743,18 @@ void* recObjectCreate(void* dummy) {
 }
 void recCheckScript(void* self, void* entity, int32_t createdBy,
                     void* generator) {
+    RecGuard recGuard;
     out("ScriptsForBrains::CheckIfNewEntityNeedsScript(" +
         tagPtr(self) + "," + tagPtr(entity) + "," +
         num(createdBy) + "," + tagPtr(generator) + ")");
 }
 void recMatrixUpdate(void* self, void* matrix) {
+    RecGuard recGuard;
     out("CMatrix::UpdateRwMatrix(" + tagPtr(self) + "," +
         tagPtr(matrix) + ")");
 }
 void recSimpleUpdate(void* self, void* matrix) {
+    RecGuard recGuard;
     out("CSimpleTransform::UpdateRwMatrix(" + tagPtr(self) +
         "," + tagPtr(matrix) + ")");
 }
@@ -900,6 +1003,7 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
             if (dup) continue;
             s.patches.emplace_back();
             if (!s.patches.back().apply(slot, value)) ok = false;
+            captureReal(name, side, s.patches.back().old);
         }
     };
     for (int side = 0; side < 2; ++side) {
@@ -1003,6 +1107,24 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
     return ok;
 }
 
+// Batas claim: hanya panggilan badan klaim yang g_inClaim=true.
+// Seeding preset + state adapter di script() berjalan di luar
+// claim, sehingga alokasi adapter passthrough allocator asli,
+// bukan arena preset/nullptr.
+template <typename Fn, typename... Args>
+auto claim(Fn fn, Args... args) -> decltype(fn(args...)) {
+    bool saved = g_inClaim;
+    g_inClaim = true;
+    if constexpr (std::is_void_v<decltype(fn(args...))>) {
+        fn(args...);
+        g_inClaim = saved;
+    } else {
+        auto ret = fn(args...);
+        g_inClaim = saved;
+        return ret;
+    }
+}
+
 // Jalankan skrip yang sama di kedua sisi, bandingkan log
 // gabungan persis + model substring wajib (anti no-op).
 template <typename F>
@@ -1075,7 +1197,7 @@ DT_TEST(wave50, w50_set_post_loading,
     Fns f;
     if (!setup(c, s, f)) return;
     auto run = [&](int side, int32_t ms) {
-        f.setPost[side](ms);
+        claim(f.setPost[side], ms);
         out("state(isPost=" + num(g_fix[side].isPost) +
             ",timer=" + num(g_fix[side].postTimer) + ")");
     };
@@ -1098,7 +1220,7 @@ DT_TEST(wave50, w50_audio_shutdown,
     Fns f;
     if (!setup(c, s, f)) return;
     auto run = [&](int side) {
-        f.shutdown[side](engP(side));
+        claim(f.shutdown[side], engP(side));
         Fixture& F = g_fix[side];
         out("state(volumes=" + tagPtr(F.volumes) +
             ",weaponVptr=" + tagPtr(rd<void*>(F.weapon, 0)) +
@@ -1195,7 +1317,7 @@ DT_TEST(wave50, w50_audio_dtor, "_ZN12CAudioEngineD2Ev") {
             "sub1=VT_ENTITY+0x10,sub2=VT_ENTITY+0x10,"
             "frontend=VT_ENTITY+0x10)"},
            "w50 audio dtor", [&](int side) {
-               f.dtor[side](engP(side));
+               claim(f.dtor[side], engP(side));
                unsigned char* e = engP(side);
                out("vptr(door=" +
                    tagPtr(rd<void*>(e, kDoor)) +
@@ -1217,7 +1339,7 @@ DT_TEST(wave50, w50_audio_initialise,
     Fns f;
     if (!setup(c, s, f)) return;
     auto run = [&](int side) {
-        uint8_t ret = f.initialise[side](engP(side));
+        uint8_t ret = claim(f.initialise[side], engP(side));
         Fixture& F = g_fix[side];
         std::string slots;
         for (int i = 0; i < 20; ++i)
@@ -1315,7 +1437,7 @@ DT_TEST(wave50, w50_soundmgr_init,
     Fns f;
     if (!setup(c, s, f)) return;
     auto run = [&](int side) {
-        uint8_t ret = f.soundInit[side](g_fix[side].soundMgr);
+        uint8_t ret = claim(f.soundInit[side], g_fix[side].soundMgr);
         Fixture& F = g_fix[side];
         int inUse = 0, phys = 0;
         for (int i = 0; i < 300; ++i) {
@@ -1388,9 +1510,9 @@ void dummyCtorCase(dt::Ctx& c, bool c1) {
     auto run = [&](int side) {
         Fixture& F = g_fix[side];
         if (c1)
-            f.dummyC1[side](F.dummy, F.object);
+            claim(f.dummyC1[side], F.dummy, F.object);
         else
-            f.dummyC2[side](F.dummy, F.object);
+            claim(f.dummyC2[side], F.dummy, F.object);
         out("state(" + entityState("dummy", F.dummy) + "," +
             entityState("object", F.object) + ")");
     };
@@ -1438,7 +1560,7 @@ DT_TEST(wave50, w50_dummy_create,
         wr<uint64_t>(F.dummy, 0x28,
                      0xDEADBEEF00000081ull); // collision+visible
         wr<void*>(F.dummy, 0x50, F.lod);
-        void* ret = f.createObject[side](F.dummy);
+        void* ret = claim(f.createObject[side], F.dummy);
         out("state(ret=" + tagPtr(ret) + "," +
             entityState("dummy", F.dummy) + "," +
             entityState("created", F.created) + ")");
@@ -1470,7 +1592,7 @@ DT_TEST(wave50, w50_dummy_update,
     auto run = [&](int side) {
         Fixture& F = g_fix[side];
         wr<void*>(F.object, 0x50, F.lod);
-        f.update[side](F.dummy, F.object);
+        claim(f.update[side], F.dummy, F.object);
         out("state(" + entityState("dummy", F.dummy) + "," +
             entityState("object", F.object) + ")");
     };

@@ -1635,12 +1635,18 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
     }
     c.check(ok, what);
     if (!ok) return false;
+    // Nama global pertama yang gagal resolve/overlap/GOT, agar
+    // firstFail tidak generik (cluster B fail-massal batch34).
+    const char* badGlob = nullptr;
     for (int i = 0; i < nGlob; ++i) {
         g_glob[0][i] =
             reinterpret_cast<void*>(g_base[0] + gdesc[i].addr);
         if (gdesc[i].revName) {
             g_glob[1][i] = c.revNamedFn(gdesc[i].revName);
-            if (!g_glob[1][i]) ok = false;
+            if (!g_glob[1][i]) {
+                ok = false;
+                if (!badGlob) badGlob = gdesc[i].revName;
+            }
         } else {
             g_glob[1][i] = g_glob[0][i];
         }
@@ -1654,10 +1660,16 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
                     reinterpret_cast<uintptr_t>(g_glob[side][j]);
                 if (a == b && side == 1) continue;
                 if (a < b + gdesc[j].size &&
-                    b < a + gdesc[i].size)
+                    b < a + gdesc[i].size) {
                     ok = false;
+                    if (!badGlob) badGlob = gdesc[j].name;
+                }
             }
-    c.check(ok, what);
+    {
+        std::string msg = what;
+        if (!ok && badGlob) msg += std::string(" glob=") + badGlob;
+        c.check(ok, msg.c_str());
+    }
     if (!ok) return false;
     for (int i = 0; i < nGlob && ok; ++i) {
         if (gdesc[i].staticLocal) continue;
@@ -1687,8 +1699,13 @@ bool setup(dt::Ctx& c, Sides& s, SavedGlobals& saved,
             if (foundRev < 1) ok = false;
         }
         if (foundOrig < 1) ok = false;
+        if (!ok && !badGlob) badGlob = gdesc[i].name;
     }
-    c.check(ok, what);
+    {
+        std::string msg = what;
+        if (!ok && badGlob) msg += std::string(" glob=") + badGlob;
+        c.check(ok, msg.c_str());
+    }
     if (!ok) return false;
     saved.save();
     for (int i = 0; i < nSink; ++i) {
@@ -1832,6 +1849,18 @@ void logRetFloat(float v) { out("ret=" + fhex(v)); }
 void logRetVec(Vec v) { out("ret=" + vecTag(v)); }
 
 
+// Cluster B (fail-massal batch34): global plain Streaming.cpp
+// ter-ekspor sebagai rev_<plain>, bukan rev__ZL...; size-nya
+// ukuran tipe semantik (bool 1 / int32 4 / pointer 8, TERAMATI
+// ukuran simbol rev), bukan slot orig ber-padding — slot orig
+// akan overlap tetangga rev yang ter-packing rapat dan
+// memset/snap-nya menimpa global rev sebelah. Prinsip sama
+// diterapkan ke entri gd0-gd5 lain yang terbukti overlap di
+// dynsym libdtrev existing (gDisableCopsOnBikes,
+// ms_disableStreaming, ms_lastImageRead,
+// ms_streamingBufferSize, timeBeforeNextVehicleLoad,
+// ShadowsStoredToBeRendered, ms_directionArrows,
+// m_bDarknessFilter): size = ukuran simbol rev.
 static const GDesc gd0[] = {
     {"_ZN10CStreaming18ms_memoryAvailableE", 0x85ebd8, 0x4, "rev__ZN10CStreaming18ms_memoryAvailableE", false, 0x4},
     {"_ZN10CStreaming24desiredNumVehiclesLoadedE", 0x85ebdc, 0x4, "rev__ZN10CStreaming24desiredNumVehiclesLoadedE", false, 0x4},
@@ -1839,13 +1868,13 @@ static const GDesc gd0[] = {
     {"_ZZN10Interior_c17Shop_AddShelfInfoEiiiE13lastPlacement", 0x889cd4, 0x4, "rev__ZZN10Interior_c17Shop_AddShelfInfoEiiiE13lastPlacement", true, 0x4},
     {"_ZN14MobileSettings8settingsE", 0x8beb38, 0x5c8, "rev__ZN14MobileSettings8settingsE", false, 0x100},
     {"_ZN14CStreamingInfo13ms_pArrayBaseE", 0x8f2178, 0x8, "rev__ZN14CStreamingInfo13ms_pArrayBaseE", false, 0x8},
-    {"_ZN10CStreaming19ms_disableStreamingE", 0x8f2180, 0x4, "rev__ZN10CStreaming19ms_disableStreamingE", false, 0x4},
+    {"_ZN10CStreaming19ms_disableStreamingE", 0x8f2180, 0x1, "rev__ZN10CStreaming19ms_disableStreamingE", false, 0x1},
     {"_ZN10CStreaming16ms_aInfoForModelE", 0x8f2184, 0x807f0, "rev__ZN10CStreaming16ms_aInfoForModelE", false, 0x2000},
     {"_ZN10CStreaming15ms_imageOffsetsE", 0x972974, 0x18, "rev__ZN10CStreaming15ms_imageOffsetsE", false, 0x18},
     {"_ZN10CStreaming13ms_imageSizesE", 0x97298c, 0x18, "rev__ZN10CStreaming13ms_imageSizesE", false, 0x18},
     {"_ZN10CStreaming23ms_interiorImageOffsetsE", 0x9729a4, 0x8, "rev__ZN10CStreaming23ms_interiorImageOffsetsE", false, 0x8},
     {"_ZN10CStreaming12ms_imageSizeE", 0x9729ac, 0x4, "rev__ZN10CStreaming12ms_imageSizeE", false, 0x4},
-    {"_ZN10CStreaming16ms_lastImageReadE", 0x9729b0, 0x8, "rev__ZN10CStreaming16ms_lastImageReadE", false, 0x8},
+    {"_ZN10CStreaming16ms_lastImageReadE", 0x9729b0, 0x4, "rev__ZN10CStreaming16ms_lastImageReadE", false, 0x4},
     {"_ZN10CStreaming19ms_pStartLoadedListE", 0x9729b8, 0x8, "rev__ZN10CStreaming19ms_pStartLoadedListE", false, 0x8},
     {"_ZN10CStreaming17ms_pEndLoadedListE", 0x9729c0, 0x8, "rev__ZN10CStreaming17ms_pEndLoadedListE", false, 0x8},
     {"_ZN10CStreaming22ms_pStartRequestedListE", 0x9729c8, 0x8, "rev__ZN10CStreaming22ms_pStartRequestedListE", false, 0x8},
@@ -1869,7 +1898,7 @@ static const GDesc gd0[] = {
     {"_ZN10CStreaming15ms_channelErrorE", 0x972a98, 0x4, "rev__ZN10CStreaming15ms_channelErrorE", false, 0x4},
     {"_ZN10CStreaming17ms_bIsInitialisedE", 0x972a9c, 0x4, "rev__ZN10CStreaming17ms_bIsInitialisedE", false, 0x4},
     {"_ZN10CStreaming10ms_channelE", 0x972aa0, 0x130, "rev__ZN10CStreaming10ms_channelE", false, 0x130},
-    {"_ZN10CStreaming22ms_streamingBufferSizeE", 0x972bd0, 0x8, "rev__ZN10CStreaming22ms_streamingBufferSizeE", false, 0x8},
+    {"_ZN10CStreaming22ms_streamingBufferSizeE", 0x972bd0, 0x4, "rev__ZN10CStreaming22ms_streamingBufferSizeE", false, 0x4},
     {"_ZN10CStreaming19ms_pStreamingBufferE", 0x972bd8, 0x10, "rev__ZN10CStreaming19ms_pStreamingBufferE", false, 0x10},
     {"_ZN10CStreaming19ms_bLoadingBigModelE", 0x972be8, 0x4, "rev__ZN10CStreaming19ms_bLoadingBigModelE", false, 0x4},
     {"_ZN10CStreaming8ms_filesE", 0x972bec, 0x180, "rev__ZN10CStreaming8ms_filesE", false, 0x180},
@@ -1877,9 +1906,9 @@ static const GDesc gd0[] = {
     {"_ZN10CStreaming19ms_pExtraObjectsDirE", 0x972d70, 0x8, "rev__ZN10CStreaming19ms_pExtraObjectsDirE", false, 0x8},
     {"_ZN10CStreaming20ms_rwObjectInstancesE", 0x972d78, 0x68, "rev__ZN10CStreaming20ms_rwObjectInstancesE", false, 0x68},
     {"_ZL15gGta3ImageIndex", 0x972e24, 0x4, "rev__ZL15gGta3ImageIndex", true, 0x4},
-    {"_ZL20gGenerateCopsOnBikes", 0x972e28, 0x4, "rev__ZL20gGenerateCopsOnBikes", true, 0x4},
-    {"_ZL19gDisableCopsOnBikes", 0x972e2c, 0x4, "rev__ZL19gDisableCopsOnBikes", true, 0x4},
-    {"_ZL25gTimeBeforeChangeVehicles", 0x972e30, 0x8, "rev__ZL25gTimeBeforeChangeVehicles", true, 0x8},
+    {"_ZL20gGenerateCopsOnBikes", 0x972e28, 0x1, "rev_gGenerateCopsOnBikes", true, 0x1},
+    {"_ZL19gDisableCopsOnBikes", 0x972e2c, 0x1, "rev__ZL19gDisableCopsOnBikes", true, 0x1},
+    {"_ZL25gTimeBeforeChangeVehicles", 0x972e30, 0x4, "rev_gTimeBeforeChangeVehicles", true, 0x4},
     {"ThePaths", 0x9869c0, 0x4ca8, "rev_ThePaths", false, 0x100},
     {"_ZN11CTheScripts16ScriptsForBrainsE", 0x9f613c, 0x57c, "rev__ZN11CTheScripts16ScriptsForBrainsE", false, 0x40},
     {"_ZN10CModelInfo16ms_modelInfoPtrsE", 0xb666e0, 0x27100, "rev__ZN10CModelInfo16ms_modelInfoPtrsE", false, 0x100},
@@ -1976,13 +2005,13 @@ static const GDesc gd1[] = {
     {"_ZN14MobileSettings8settingsE", 0x8beb38, 0x5c8, "rev__ZN14MobileSettings8settingsE", false, 0x100},
     {"gCdImageNames", 0x8ea208, 0x800, "rev_gCdImageNames", false, 0x100},
     {"_ZN14CStreamingInfo13ms_pArrayBaseE", 0x8f2178, 0x8, "rev__ZN14CStreamingInfo13ms_pArrayBaseE", false, 0x8},
-    {"_ZN10CStreaming19ms_disableStreamingE", 0x8f2180, 0x4, "rev__ZN10CStreaming19ms_disableStreamingE", false, 0x4},
+    {"_ZN10CStreaming19ms_disableStreamingE", 0x8f2180, 0x1, "rev__ZN10CStreaming19ms_disableStreamingE", false, 0x1},
     {"_ZN10CStreaming16ms_aInfoForModelE", 0x8f2184, 0x807f0, "rev__ZN10CStreaming16ms_aInfoForModelE", false, 0x2000},
     {"_ZN10CStreaming15ms_imageOffsetsE", 0x972974, 0x18, "rev__ZN10CStreaming15ms_imageOffsetsE", false, 0x18},
     {"_ZN10CStreaming13ms_imageSizesE", 0x97298c, 0x18, "rev__ZN10CStreaming13ms_imageSizesE", false, 0x18},
     {"_ZN10CStreaming23ms_interiorImageOffsetsE", 0x9729a4, 0x8, "rev__ZN10CStreaming23ms_interiorImageOffsetsE", false, 0x8},
     {"_ZN10CStreaming12ms_imageSizeE", 0x9729ac, 0x4, "rev__ZN10CStreaming12ms_imageSizeE", false, 0x4},
-    {"_ZN10CStreaming16ms_lastImageReadE", 0x9729b0, 0x8, "rev__ZN10CStreaming16ms_lastImageReadE", false, 0x8},
+    {"_ZN10CStreaming16ms_lastImageReadE", 0x9729b0, 0x4, "rev__ZN10CStreaming16ms_lastImageReadE", false, 0x4},
     {"_ZN10CStreaming19ms_pStartLoadedListE", 0x9729b8, 0x8, "rev__ZN10CStreaming19ms_pStartLoadedListE", false, 0x8},
     {"_ZN10CStreaming17ms_pEndLoadedListE", 0x9729c0, 0x8, "rev__ZN10CStreaming17ms_pEndLoadedListE", false, 0x8},
     {"_ZN10CStreaming22ms_pStartRequestedListE", 0x9729c8, 0x8, "rev__ZN10CStreaming22ms_pStartRequestedListE", false, 0x8},
@@ -2006,7 +2035,7 @@ static const GDesc gd1[] = {
     {"_ZN10CStreaming15ms_channelErrorE", 0x972a98, 0x4, "rev__ZN10CStreaming15ms_channelErrorE", false, 0x4},
     {"_ZN10CStreaming17ms_bIsInitialisedE", 0x972a9c, 0x4, "rev__ZN10CStreaming17ms_bIsInitialisedE", false, 0x4},
     {"_ZN10CStreaming10ms_channelE", 0x972aa0, 0x130, "rev__ZN10CStreaming10ms_channelE", false, 0x130},
-    {"_ZN10CStreaming22ms_streamingBufferSizeE", 0x972bd0, 0x8, "rev__ZN10CStreaming22ms_streamingBufferSizeE", false, 0x8},
+    {"_ZN10CStreaming22ms_streamingBufferSizeE", 0x972bd0, 0x4, "rev__ZN10CStreaming22ms_streamingBufferSizeE", false, 0x4},
     {"_ZN10CStreaming19ms_pStreamingBufferE", 0x972bd8, 0x10, "rev__ZN10CStreaming19ms_pStreamingBufferE", false, 0x10},
     {"_ZN10CStreaming19ms_bLoadingBigModelE", 0x972be8, 0x4, "rev__ZN10CStreaming19ms_bLoadingBigModelE", false, 0x4},
     {"_ZN10CStreaming8ms_filesE", 0x972bec, 0x180, "rev__ZN10CStreaming8ms_filesE", false, 0x180},
@@ -2015,25 +2044,25 @@ static const GDesc gd1[] = {
     {"_ZN10CStreaming20ms_rwObjectInstancesE", 0x972d78, 0x68, "rev__ZN10CStreaming20ms_rwObjectInstancesE", false, 0x68},
     {"bLoadingScene", 0x972de0, 0x1, "rev_bLoadingScene", false, 0x1},
     {"_ZL15gGta3ImageIndex", 0x972e24, 0x4, "rev__ZL15gGta3ImageIndex", true, 0x4},
-    {"_ZL20gGenerateCopsOnBikes", 0x972e28, 0x4, "rev__ZL20gGenerateCopsOnBikes", true, 0x4},
-    {"_ZL19gDisableCopsOnBikes", 0x972e2c, 0x4, "rev__ZL19gDisableCopsOnBikes", true, 0x4},
-    {"_ZL25gTimeBeforeChangeVehicles", 0x972e30, 0x8, "rev__ZL25gTimeBeforeChangeVehicles", true, 0x8},
+    {"_ZL20gGenerateCopsOnBikes", 0x972e28, 0x1, "rev_gGenerateCopsOnBikes", true, 0x1},
+    {"_ZL19gDisableCopsOnBikes", 0x972e2c, 0x1, "rev__ZL19gDisableCopsOnBikes", true, 0x1},
+    {"_ZL25gTimeBeforeChangeVehicles", 0x972e30, 0x4, "rev_gTimeBeforeChangeVehicles", true, 0x4},
     {"_ZZN10CStreaming6UpdateEvE8lastTime", 0x972e38, 0x8, "rev__ZZN10CStreaming6UpdateEvE8lastTime", true, 0x8},
-    {"_ZL16gStreamingStream", 0x972e40, 0x40, "rev__ZL16gStreamingStream", true, 0x40},
+    {"_ZL16gStreamingStream", 0x972e40, 0x8, "rev_gStreamingStream", true, 0x8},
     {"_ZL16gbForceLayerRead", 0x972e80, 0x4, "rev__ZL16gbForceLayerRead", true, 0x4},
     {"_ZZN10CStreaming19LoadRequestedModelsEvE14currentChannel", 0x972e84, 0x4, "rev__ZZN10CStreaming19LoadRequestedModelsEvE14currentChannel", true, 0x4},
     {"sorted", 0x972e88, 0x8, "rev_sorted", false, 0x8},
     {"numberOfEntries", 0x972e90, 0x4, "rev_numberOfEntries", false, 0x4},
     {"hasSortError", 0x972e94, 0x1, "rev_hasSortError", false, 0x1},
     {"_ZZN10CStreaming22LoadAllRequestedModelsEbE14bInsideLoadAll", 0x972e96, 0x2, "rev__ZZN10CStreaming22LoadAllRequestedModelsEbE9inLoadAll", true, 0x2},
-    {"_ZL18pCurrentRenderLink", 0x972e98, 0x8, "rev__ZL18pCurrentRenderLink", true, 0x8},
+    {"_ZL18pCurrentRenderLink", 0x972e98, 0x8, "rev_pCurrentRenderLink", true, 0x8},
     {"_ZZN10CStreaming24GetDefaultCabDriverModelEvE10lastCabbie", 0x972ea0, 0x4, "rev__ZZN10CStreaming24GetDefaultCabDriverModelEvE10lastCabbie", true, 0x4},
     {"timeBeforeNextLoad", 0x972ea4, 0x4, "rev_timeBeforeNextLoad", false, 0x4},
     {"timeBeforeNextGangLoad", 0x972ea8, 0x4, "rev_timeBeforeNextGangLoad", false, 0x4},
     {"CurrentGangMemberToLoad", 0x972eac, 0x4, "rev_CurrentGangMemberToLoad", false, 0x4},
     {"_ZZN10CStreaming15StreamOneNewCarEvE14LastLoadedTaxi", 0x972eb0, 0x4, "rev__ZZN10CStreaming15StreamOneNewCarEvE13lastHarvester", true, 0x4},
     {"_ZZN10CStreaming28StreamVehiclesAndPeds_AlwaysERK7CVectorE14LoadCarPopType", 0x972eb4, 0x4, "rev__ZZN10CStreaming28StreamVehiclesAndPeds_AlwaysERK7CVectorE12lastZoneType", true, 0x4},
-    {"_ZZN10CStreaming21StreamVehiclesAndPedsEvE18timeBeforeNextLoad", 0x972eb8, 0x8, "rev__ZZN10CStreaming21StreamVehiclesAndPedsEvE25timeBeforeNextVehicleLoad", true, 0x8},
+    {"_ZZN10CStreaming21StreamVehiclesAndPedsEvE18timeBeforeNextLoad", 0x972eb8, 0x4, "rev__ZZN10CStreaming21StreamVehiclesAndPedsEvE25timeBeforeNextVehicleLoad", true, 0x4},
     {"_ZN6CCheat15m_aCheatsActiveE", 0x9768e0, 0x6f, "rev__ZN6CCheat15m_aCheatsActiveE", false, 0x100},
     {"ThePaths", 0x9869c0, 0x4ca8, "rev_ThePaths", false, 0x100},
     {"bDontBuildPaths", 0x98b668, 0x8, "rev_bDontBuildPaths", false, 0x8},
@@ -2236,16 +2265,16 @@ static const GDesc gd2[] = {
     {"_ZL20numEntityIndexArrays", 0x8be3d0, 0x8, "rev__ZN12_GLOBAL__N_120numEntityIndexArraysE", true, 0x8},
     {"_ZL21ppEntityArrayToUpdate", 0x8be3d8, 0x8, "rev__ZN12_GLOBAL__N_121ppEntityArrayToUpdateE", true, 0x8},
     {"_ZL18ppEntityIndexArray", 0x8be3e0, 0x140, "rev__ZN12_GLOBAL__N_118ppEntityIndexArrayE", true, 0x140},
-    {"_ZL14entityAreaCode", 0x8be520, 0x8, "rev__ZN12_GLOBAL__N_114entityAreaCodeE", true, 0x8},
+    {"_ZL14entityAreaCode", 0x8be520, 0x4, "rev__ZN12_GLOBAL__N_117entityAreaCodeIplE", true, 0x4},
     {"_ZN14MobileSettings8settingsE", 0x8beb38, 0x5c8, "rev__ZN14MobileSettings8settingsE", false, 0x100},
     {"_ZN14CStreamingInfo13ms_pArrayBaseE", 0x8f2178, 0x8, "rev__ZN14CStreamingInfo13ms_pArrayBaseE", false, 0x8},
-    {"_ZN10CStreaming19ms_disableStreamingE", 0x8f2180, 0x4, "rev__ZN10CStreaming19ms_disableStreamingE", false, 0x4},
+    {"_ZN10CStreaming19ms_disableStreamingE", 0x8f2180, 0x1, "rev__ZN10CStreaming19ms_disableStreamingE", false, 0x1},
     {"_ZN10CStreaming16ms_aInfoForModelE", 0x8f2184, 0x807f0, "rev__ZN10CStreaming16ms_aInfoForModelE", false, 0x2000},
     {"_ZN10CStreaming15ms_imageOffsetsE", 0x972974, 0x18, "rev__ZN10CStreaming15ms_imageOffsetsE", false, 0x18},
     {"_ZN10CStreaming13ms_imageSizesE", 0x97298c, 0x18, "rev__ZN10CStreaming13ms_imageSizesE", false, 0x18},
     {"_ZN10CStreaming23ms_interiorImageOffsetsE", 0x9729a4, 0x8, "rev__ZN10CStreaming23ms_interiorImageOffsetsE", false, 0x8},
     {"_ZN10CStreaming12ms_imageSizeE", 0x9729ac, 0x4, "rev__ZN10CStreaming12ms_imageSizeE", false, 0x4},
-    {"_ZN10CStreaming16ms_lastImageReadE", 0x9729b0, 0x8, "rev__ZN10CStreaming16ms_lastImageReadE", false, 0x8},
+    {"_ZN10CStreaming16ms_lastImageReadE", 0x9729b0, 0x4, "rev__ZN10CStreaming16ms_lastImageReadE", false, 0x4},
     {"_ZN10CStreaming19ms_pStartLoadedListE", 0x9729b8, 0x8, "rev__ZN10CStreaming19ms_pStartLoadedListE", false, 0x8},
     {"_ZN10CStreaming17ms_pEndLoadedListE", 0x9729c0, 0x8, "rev__ZN10CStreaming17ms_pEndLoadedListE", false, 0x8},
     {"_ZN10CStreaming22ms_pStartRequestedListE", 0x9729c8, 0x8, "rev__ZN10CStreaming22ms_pStartRequestedListE", false, 0x8},
@@ -2269,7 +2298,7 @@ static const GDesc gd2[] = {
     {"_ZN10CStreaming15ms_channelErrorE", 0x972a98, 0x4, "rev__ZN10CStreaming15ms_channelErrorE", false, 0x4},
     {"_ZN10CStreaming17ms_bIsInitialisedE", 0x972a9c, 0x4, "rev__ZN10CStreaming17ms_bIsInitialisedE", false, 0x4},
     {"_ZN10CStreaming10ms_channelE", 0x972aa0, 0x130, "rev__ZN10CStreaming10ms_channelE", false, 0x130},
-    {"_ZN10CStreaming22ms_streamingBufferSizeE", 0x972bd0, 0x8, "rev__ZN10CStreaming22ms_streamingBufferSizeE", false, 0x8},
+    {"_ZN10CStreaming22ms_streamingBufferSizeE", 0x972bd0, 0x4, "rev__ZN10CStreaming22ms_streamingBufferSizeE", false, 0x4},
     {"_ZN10CStreaming19ms_pStreamingBufferE", 0x972bd8, 0x10, "rev__ZN10CStreaming19ms_pStreamingBufferE", false, 0x10},
     {"_ZN10CStreaming19ms_bLoadingBigModelE", 0x972be8, 0x4, "rev__ZN10CStreaming19ms_bLoadingBigModelE", false, 0x4},
     {"_ZN10CStreaming8ms_filesE", 0x972bec, 0x180, "rev__ZN10CStreaming8ms_filesE", false, 0x180},
@@ -2277,9 +2306,9 @@ static const GDesc gd2[] = {
     {"_ZN10CStreaming19ms_pExtraObjectsDirE", 0x972d70, 0x8, "rev__ZN10CStreaming19ms_pExtraObjectsDirE", false, 0x8},
     {"_ZN10CStreaming20ms_rwObjectInstancesE", 0x972d78, 0x68, "rev__ZN10CStreaming20ms_rwObjectInstancesE", false, 0x68},
     {"_ZL15gGta3ImageIndex", 0x972e24, 0x4, "rev__ZL15gGta3ImageIndex", true, 0x4},
-    {"_ZL20gGenerateCopsOnBikes", 0x972e28, 0x4, "rev__ZL20gGenerateCopsOnBikes", true, 0x4},
-    {"_ZL19gDisableCopsOnBikes", 0x972e2c, 0x4, "rev__ZL19gDisableCopsOnBikes", true, 0x4},
-    {"_ZL25gTimeBeforeChangeVehicles", 0x972e30, 0x8, "rev__ZL25gTimeBeforeChangeVehicles", true, 0x8},
+    {"_ZL20gGenerateCopsOnBikes", 0x972e28, 0x1, "rev_gGenerateCopsOnBikes", true, 0x1},
+    {"_ZL19gDisableCopsOnBikes", 0x972e2c, 0x1, "rev__ZL19gDisableCopsOnBikes", true, 0x1},
+    {"_ZL25gTimeBeforeChangeVehicles", 0x972e30, 0x4, "rev_gTimeBeforeChangeVehicles", true, 0x4},
     {"_ZN11CTheScripts14MissionCleanUpE", 0x9f5c70, 0x25c, "rev__ZN11CTheScripts14MissionCleanUpE", false, 0x100},
     {"_ZN10CModelInfo16ms_modelInfoPtrsE", 0xb666e0, 0x27100, "rev__ZN10CModelInfo16ms_modelInfoPtrsE", false, 0x100},
     {"TheCamera", 0xbba8d0, 0xdb0, "rev_TheCamera", false, 0x400},
@@ -2329,7 +2358,7 @@ static const char* const sinks2[] = {
 static const GDesc gd3[] = {
     {"_ZN25CCustomBuildingDNPipeline17m_fDNBalanceParamE", 0x85ebbc, 0x4, "rev__ZN25CCustomBuildingDNPipeline17m_fDNBalanceParamE", false, 0x4},
     {"_ZN14MobileSettings8settingsE", 0x8beb38, 0x5c8, "rev__ZN14MobileSettings8settingsE", false, 0x100},
-    {"_ZL16COLMISSIONMARKER", 0x8eabc8, 0x4, "rev__ZL23COLMISSIONMARKER_SHADOWS", true, 0x4},
+    {"_ZL16COLMISSIONMARKER", 0x8eabc8, 0x4, "rev__ZL24COLMISSIONMARKER_SHADOWS", true, 0x4},
     {"_ZN10CModelInfo16ms_modelInfoPtrsE", 0xb666e0, 0x27100, "rev__ZN10CModelInfo16ms_modelInfoPtrsE", false, 0x100},
     {"_ZN12CCutsceneMgr10ms_runningE", 0xba8925, 0x1, "rev__ZN12CCutsceneMgr10ms_runningE", false, 0x1},
     {"TheCamera", 0xbba8d0, 0xdb0, "rev_TheCamera", false, 0x400},
@@ -2360,7 +2389,7 @@ static const GDesc gd3[] = {
     {"gpHandManTex", 0xceb208, 0x8, "rev_gpHandManTex", false, 0x8},
     {"gpCrackedGlassTex", 0xceb210, 0x8, "rev_gpCrackedGlassTex", false, 0x8},
     {"gpPostShadowTex", 0xceb218, 0x8, "rev_gpPostShadowTex", false, 0x8},
-    {"_ZN8CShadows25ShadowsStoredToBeRenderedE", 0xceb220, 0x8, "rev__ZN8CShadows25ShadowsStoredToBeRenderedE", false, 0x8},
+    {"_ZN8CShadows25ShadowsStoredToBeRenderedE", 0xceb220, 0x2, "rev__ZN8CShadows25ShadowsStoredToBeRenderedE", false, 0x2},
     {"_ZN8CShadows15asShadowsStoredE", 0xceb228, 0xc00, "rev__ZN8CShadows15asShadowsStoredE", false, 0x400},
     {"_ZN8CShadows12aPolyBunchesE", 0xcebe28, 0x9d80, "rev__ZN8CShadows12aPolyBunchesE", false, 0x400},
     {"_ZN8CShadows14aStaticShadowsE", 0xcf5ba8, 0xf00, "rev__ZN8CShadows14aStaticShadowsE", false, 0x400},
@@ -2444,7 +2473,7 @@ static const GDesc gd4[] = {
     {"gpFinishFlagTex", 0xcfe420, 0x8, "rev_gpFinishFlagTex", false, 0x8},
     {"_ZN10C3dMarkers16ms_user3dMarkersE", 0xcfe428, 0x8c, "rev__ZN10C3dMarkers16ms_user3dMarkersE", false, 0x8c},
     {"_ZN10C3dMarkers19m_user3dMarkerColorE", 0xcfe4b4, 0x4, "rev__ZN10C3dMarkers19m_user3dMarkerColorE", false, 0x4},
-    {"_ZN10C3dMarkers18ms_directionArrowsE", 0xcfe4b8, 0xf8, "rev__ZN10C3dMarkers18ms_directionArrowsE", false, 0xf8},
+    {"_ZN10C3dMarkers18ms_directionArrowsE", 0xcfe4b8, 0xf0, "rev__ZN10C3dMarkers18ms_directionArrowsE", false, 0xf0},
     {"_ZL15StreakIndexList", 0xcfe5b0, 0x18, "rev__ZL15StreakIndexList", true, 0x18},
 };
 static const CalleeDesc cal4[] = {
@@ -2578,7 +2607,7 @@ static const GDesc gd5[] = {
     {"_ZN7CClouds5ms_vcE", 0xcc4d28, 0x16b0, "rev__ZN7CClouds5ms_vcE", false, 0x400},
     {"_ZN7CClouds5ms_mfE", 0xcc63d8, 0x600, "rev__ZN7CClouds5ms_mfE", false, 0x400},
     {"_ZZN7CClouds22RenderBottomFromHeightEvE9WindShift", 0xcc69d8, 0x4, "rev__ZL9WindShift", true, 0x4},
-    {"_ZZN7CClouds22VolumetricCloudsRenderEvE22gfVolumetricCloudFader", 0xcc69f0, 0x4, "rev__ZL24gfVolumetricCloudFader", true, 0x4},
+    {"_ZZN7CClouds22VolumetricCloudsRenderEvE22gfVolumetricCloudFader", 0xcc69f0, 0x4, "rev__ZL22gfVolumetricCloudFader", true, 0x4},
     {"gpCoronaTexture", 0xcc6a18, 0x50, "rev_gpCoronaTexture", false, 0x50},
     {"_ZN8CCoronas10SunScreenXE", 0xcc6a68, 0x4, "rev__ZN8CCoronas10SunScreenXE", false, 0x4},
     {"_ZN8CCoronas10SunScreenYE", 0xcc6a6c, 0x4, "rev__ZN8CCoronas10SunScreenYE", false, 0x4},
@@ -2597,7 +2626,7 @@ static const GDesc gd5[] = {
     {"_ZN12CPostEffects17m_bInfraredVisionE", 0xcea6b4, 0x1, "rev__ZN12CPostEffects17m_bInfraredVisionE", false, 0x1},
     {"_ZN12CPostEffects13m_bHeatHazeFXE", 0xcea6bd, 0x1, "rev__ZN12CPostEffects13m_bHeatHazeFXE", false, 0x1},
     {"_ZN12CPostEffects16m_HeatHazeFXTypeE", 0xcea6c0, 0x4, "rev__ZN12CPostEffects16m_HeatHazeFXTypeE", false, 0x4},
-    {"_ZN12CPostEffects17m_bDarknessFilterE", 0xcea6d8, 0x4, "rev__ZN12CPostEffects17m_bDarknessFilterE", false, 0x4},
+    {"_ZN12CPostEffects17m_bDarknessFilterE", 0xcea6d8, 0x1, "rev__ZN12CPostEffects17m_bDarknessFilterE", false, 0x1},
     {"_ZN12CPostEffects7m_bCCTVE", 0xcea6e0, 0x1, "rev__ZN12CPostEffects7m_bCCTVE", false, 0x1},
     {"_ZN12CPostEffects6m_bFogE", 0xcea6e5, 0x1, "rev__ZN12CPostEffects6m_bFogE", false, 0x1},
     {"_ZN12CPostEffects12m_bRadiosityE", 0xcea6ec, 0x4, "rev__ZN12CPostEffects12m_bRadiosityE", false, 0x4},
@@ -2614,7 +2643,7 @@ static const GDesc gd5[] = {
     {"_ZN10CSpecialFX15bSnapShotActiveE", 0xcfe388, 0x4, "rev__ZN10CSpecialFX15bSnapShotActiveE", false, 0x4},
     {"_ZN10C3dMarkers16ms_user3dMarkersE", 0xcfe428, 0x8c, "rev__ZN10C3dMarkers16ms_user3dMarkersE", false, 0x8c},
     {"_ZN10C3dMarkers19m_user3dMarkerColorE", 0xcfe4b4, 0x4, "rev__ZN10C3dMarkers19m_user3dMarkerColorE", false, 0x4},
-    {"_ZN10C3dMarkers18ms_directionArrowsE", 0xcfe4b8, 0xf8, "rev__ZN10C3dMarkers18ms_directionArrowsE", false, 0xf8},
+    {"_ZN10C3dMarkers18ms_directionArrowsE", 0xcfe4b8, 0xf0, "rev__ZN10C3dMarkers18ms_directionArrowsE", false, 0xf0},
     {"_ZN8CMirrors7pBufferE", 0xcfe640, 0x8, "rev__ZN8CMirrors7pBufferE", false, 0x8},
     {"_ZN8CMirrors8pZBufferE", 0xcfe648, 0x8, "rev__ZN8CMirrors8pZBufferE", false, 0x8},
     {"_ZN8CMirrors10reflBufferE", 0xcfe650, 0x10, "rev__ZN8CMirrors10reflBufferE", false, 0x10},

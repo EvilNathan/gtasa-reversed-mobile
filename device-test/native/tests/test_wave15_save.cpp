@@ -224,8 +224,14 @@ const GlobDef kGlobs[] = {
     {"Pads", 0x2B0, 0, true},
     {"_ZN6CTimer22m_snTimeInMillisecondsE", 4, 3, true},
     {"_ZN6CTimer12ms_fTimeStepE", 4, 2, true},
-    {"_ZN6CWorld7PlayersE", 0x400, 0, true},
-    {"_ZN6CWorld13PlayerInFocusE", 4, 0, true},
+    // Sizes are the dynsym OBJECT sizes in BOTH DSOs
+    // (batch34 crash-massal.md cluster E, re-verified offline
+    // readelf 2026-12-19): Players 944 (was 0x400),
+    // PlayerInFocus 1 (was 4), ScriptParams 128 (was 0x200).
+    // Oversized install/restore/seed memcpy/memset corrupted
+    // neighbouring globals.
+    {"_ZN6CWorld7PlayersE", 944, 0, true},
+    {"_ZN6CWorld13PlayerInFocusE", 1, 0, true},
     // CTheScripts tables (sizes from TheScripts.h).
     {"_ZN11CTheScripts12ScriptsArrayE", 96 * 0x130, 0, true},
     {"_ZN11CTheScripts14pActiveScriptsE", 8, 0, true},
@@ -304,7 +310,7 @@ const GlobDef kGlobs[] = {
     {"_ZN17CEntryExitManager15mp_poolEntryExitsE", 8, 116, true},
     {"_ZN9CIplStore8ms_pPoolE", 8, 117, true},
     {"_Z8ThePaths", 0x4CA8, 118, true},
-    {"_Z12ScriptParams", 0x200, 118, true},
+    {"_Z12ScriptParams", 128, 118, true},
     {"_ZN11CReferences10pEmptyListE", 8, 119, true},
     {"_ZN10CModelInfo16ms_modelInfoPtrsE", 8, 120, true},
     // _w only (seed >= 200): fence/mission flags and the
@@ -348,6 +354,20 @@ struct Guards {
     unsigned char globSavedO[0x40000];
     unsigned char globSavedR[0x40000];
     alignas(16) unsigned char decisionBuf[2][0xF200];
+    // Seed gating (batch34 crash-massal.md cluster E): seed
+    // >=100 globals are variant-only, seed >=200 are _w-only.
+    // install/restore must honour the same gating as
+    // seedGlobals/snapshotGlobals -- base mode must not touch
+    // ThePaths/ScriptParams/pools at all (they only became
+    // resolvable with the loader plain-name fallback, and
+    // copying them in/out every base case corrupted
+    // neighbours). Requires g_mode/g_variant set before
+    // installGlobals (runCase does).
+    static bool globActive(int seed) {
+        if (seed >= 200) return g_mode >= 2;
+        if (seed >= 100) return g_variant;
+        return true;
+    }
     void installGlobals(dt::Ctx& c) {
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             GlobSlot& g = globs[i];
@@ -356,8 +376,11 @@ struct Guards {
             if (!g.po) g.po = g.pr;
             if (!g.pr) g.pr = g.po;
             if (!kGlobs[i].snap) continue;
+            // Offset assigned for every snap global regardless
+            // of gating, so snapshotGlobals offsets stay stable.
             g.off = globBytes;
             globBytes += (kGlobs[i].size + 7) & ~7;
+            if (!globActive(kGlobs[i].seed)) continue;
             if (g.po) std::memcpy(globSavedO + g.off, g.po, kGlobs[i].size);
             if (g.pr) std::memcpy(globSavedR + g.off, g.pr, kGlobs[i].size);
             if (kGlobs[i].seed == 120 && g.po) {
@@ -370,7 +393,7 @@ struct Guards {
     void* savedModelPtrs[17] = {};
     void restoreGlobals() {
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
-            if (kGlobs[i].seed == 120 && globs[i].po) {
+            if (kGlobs[i].seed == 120 && globActive(120) && globs[i].po) {
                 void** arr = reinterpret_cast<void**>(globs[i].po);
                 for (int j = 0; j < 16; ++j) arr[j] = savedModelPtrs[j];
                 arr[400] = savedModelPtrs[16];
@@ -378,6 +401,7 @@ struct Guards {
         }
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             if (!kGlobs[i].snap) continue;
+            if (!globActive(kGlobs[i].seed)) continue;
             if (globs[i].po)
                 std::memcpy(globs[i].po, globSavedO + globs[i].off,
                             kGlobs[i].size);
@@ -576,8 +600,7 @@ struct Guards {
         std::memset(s.globSnap, 0, sizeof s.globSnap);
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             if (!kGlobs[i].snap) continue;
-            if (kGlobs[i].seed >= 100 && !g_variant) continue;
-            if (kGlobs[i].seed >= 200 && g_mode < 2) continue;
+            if (!globActive(kGlobs[i].seed)) continue;
             unsigned char* p = origSide ? globs[i].po : globs[i].pr;
             if (p && kGlobs[i].seed != 120)
                 std::memcpy(s.globSnap + globs[i].off, p, kGlobs[i].size);
@@ -1295,6 +1318,11 @@ void runCase(dt::Ctx& c, int first, int count,
              int mode = 0) {
     static Guards g;
     fillGenericVtable();
+    // Mode must be set before installGlobals: its seed gating
+    // (globActive) reads g_mode/g_variant. runEntry re-sets the
+    // same values per entry.
+    g_mode = mode;
+    g_variant = mode >= 1;
     g.installGlobals(c);
     for (int i = 0; i < count; ++i)
         runEntry(c, kEntries[first + i], g, mode);

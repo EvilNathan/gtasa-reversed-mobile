@@ -357,8 +357,40 @@ const GlobalInfo kGlobals[kNumGlobals] = {
 };
 
 // ---------------------------------------------------- outcome + fake
+bool g_inClaim = false;
+bool g_inRecorder = false;
+// Guard perekam (fix cluster A crash-massal batch34): dipasang
+// SEBELUM string log dibangun dan dilepas sesudah lokal string
+// hancur, agar alokasi/dealokasi perekam sendiri passthrough ke
+// allocator asli, bukan rekursi operator delete/free perekam.
+// Dideklarasikan sebelum lokal lain di perekam.
+struct RecGuard {
+    bool saved;
+    RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
+    ~RecGuard() { g_inRecorder = saved; }
+};
+// Implementasi asli allocator/libc per DSO: nilai slot GOT lama
+// saat patch (GotPatch.old di setup), bukan dlsym RTLD_NEXT.
+// Passthrough memakai old sisi rev bila ada: kode adapter hidup
+// di DSO rev, jadi pasangan alloc/delete adapter harus memakai
+// allocator yang sama walau g_side sedang menunjuk sisi orig;
+// free/delete badan orig hanya terjadi di dalam claim
+// (log+bocor, jangan free FREEBUF/HID fabrikasi).
+void* g_realFree[2] = {};
+void* g_realOpDelete[2] = {};
+void* g_realStrncmp[2] = {};
+void* g_realStrtok[2] = {};
+void* g_realStrcasecmp[2] = {};
+void* realFn(void* perSide[2]) {
+    return perSide[1] ? perSide[1] : perSide[0];
+}
 std::vector<std::string> g_out;
-void out(const std::string& s) { g_out.push_back(s); }
+void out(const std::string& s) {
+    bool saved = g_inRecorder;
+    g_inRecorder = true;
+    g_out.push_back(s);
+    g_inRecorder = saved;
+}
 std::string num(long long v) { return std::to_string(v); }
 std::string hex32(uint32_t v) {
     char buf[16];
@@ -419,8 +451,6 @@ void* g_global[2][kNumGlobals] = {};
 int g_side = 0;
 int g_curClaim = 0;
 void* g_claimFn[2] = {};
-bool g_inClaim = false;
-bool g_inRecorder = false;
 int64_t g_arg0 = 0, g_arg1 = 0;
 const char* g_argStr = nullptr;
 std::string g_retTag;
@@ -817,9 +847,10 @@ void invokeClaim() {
 void doMutate(int mode) {
     g_pre.mutated = true;
     int s = g_side;
-    g_inRecorder = true;
-    out("mutasi(mode=" + num(mode) + ")");
-    g_inRecorder = false;
+    {
+        RecGuard recGuard;
+        out("mutasi(mode=" + num(mode) + ")");
+    }
     switch (mode) {
     case 1:  // FindPlayerPed: field ped yang dibaca sesudahnya
         at<int32_t>(g_ped[s][0], 0x54C) = 0x32;
@@ -998,6 +1029,11 @@ bool recActive() { return g_inClaim && !g_inRecorder; }
 // Dipanggil perekam sesudah log, sebelum return:
 // mutasi + reentransi sekali per skrip.
 void afterSink(int sink) {
+    // Lepas guard perekam selama mutasi/reentransi agar sink
+    // klaim bersarang tetap terekam; pulihkan sesudahnya agar
+    // lokal string perekam pemanggil hancur di bawah guard.
+    bool savedRec = g_inRecorder;
+    g_inRecorder = false;
     if (!g_pre.mutated && g_pre.mutateMode) {
         int want = mutateSinkForMode(g_pre.mutateMode);
         bool match = want == sink ||
@@ -1010,28 +1046,35 @@ void afterSink(int sink) {
     if (!g_pre.reentered && g_pre.reenterSink == sink &&
         g_count[sink] == g_pre.reenterAt) {
         g_pre.reentered = true;
-        g_inRecorder = true;
-        out("reentransi-masuk");
-        g_inRecorder = false;
+        {
+            RecGuard recGuard;
+            out("reentransi-masuk");
+        }
         int savedHid = g_pre.hidIdx;
         if (g_curClaim <= kHidKeyboardPc) g_pre.hidIdx = 1;
         invokeClaim();
         g_pre.hidIdx = savedHid;
-        g_inRecorder = true;
-        out("reentransi-selesai");
-        g_inRecorder = false;
+        {
+            RecGuard recGuard;
+            out("reentransi-selesai");
+        }
     }
+    g_inRecorder = savedRec;
 }
 void logSink(int sink, const std::string& args) {
     ++g_count[sink];
-    g_inRecorder = true;
+    // Argumen args dibangun pemanggil di bawah RecGuard-nya;
+    // di sini guard hanya dipasang untuk out() dan dipulihkan
+    // (bukan dimatikan) agar temporer args pemanggil hancur
+    // sesudah logSink kembali tetap di bawah guard.
+    RecGuard recGuard;
     out(std::string(kSinkNames[sink]) + "[sink](" + args + ")");
-    g_inRecorder = false;
 }
 
 // ---------------------------------------------------------- perekam
 void* rec_FindPed(int32_t who) {
     if (!recActive()) return g_ped[g_side][0];
+    RecGuard recGuard;
     void* ret = who == 1
                     ? (g_pre.findPed1Null
                            ? nullptr
@@ -1044,6 +1087,7 @@ void* rec_FindPed(int32_t who) {
 void rec_GiveWeapon(void* self, int32_t weapon, uint32_t ammo,
                     int32_t flag) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSGiveWeapon, "this=" + ptrTag(self) +
                               ",weapon=" + num(weapon) +
                               ",ammo=" + num(ammo) +
@@ -1052,6 +1096,7 @@ void rec_GiveWeapon(void* self, int32_t weapon, uint32_t ammo,
 }
 void rec_GiveDelayed(void* self, int32_t weapon, uint32_t ammo) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSGiveDelayed, "this=" + ptrTag(self) +
                                ",weapon=" + num(weapon) +
                                ",ammo=" + num(ammo));
@@ -1059,12 +1104,14 @@ void rec_GiveDelayed(void* self, int32_t weapon, uint32_t ammo) {
 }
 void rec_SetCurrent(void* self, int32_t weapon) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSSetCurrent, "this=" + ptrTag(self) +
                               ",weapon=" + num(weapon));
     afterSink(kSSetCurrent);
 }
 void rec_CheatWanted(void* self, int32_t level) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSCheatWanted, "this=" + ptrTag(self) +
                                ",level=" + num(level) +
                                ",active73=" +
@@ -1073,6 +1120,7 @@ void rec_CheatWanted(void* self, int32_t level) {
 }
 void rec_ClearTarget(void* self) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSClearTarget, "this=" + ptrTag(self));
     afterSink(kSClearTarget);
 }
@@ -1084,6 +1132,7 @@ std::string streamSnap(int32_t model) {
 }
 void rec_RequestModel(int32_t model, int32_t flags) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSRequestModel, "model=" + num(model) +
                                 ",flags=" + num(flags) + "," +
                                 streamSnap(model) +
@@ -1092,23 +1141,27 @@ void rec_RequestModel(int32_t model, int32_t flags) {
 }
 void rec_LoadAll(int32_t flag) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSLoadAll, "flag=" + num(flag) + "," +
                            streamSnap(g_pre.watchModel));
     afterSink(kSLoadAll);
 }
 void rec_SetDeletable(int32_t model) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSSetDeletable, "model=" + num(model) + "," +
                                 streamSnap(model));
     afterSink(kSSetDeletable);
 }
 void rec_SetTxdDeletable(int32_t model) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSSetTxdDeletable, "model=" + num(model));
     afterSink(kSSetTxdDeletable);
 }
 void rec_SetStat(int32_t stat, float value) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSSetStat, "stat=" + num(stat) +
                            ",value=" + hex32(fbits(value)) +
                            ",pedModel=" +
@@ -1117,12 +1170,14 @@ void rec_SetStat(int32_t stat, float value) {
 }
 void rec_Rebuild(void* ped, int32_t flag) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSRebuild, "ped=" + ptrTag(ped) +
                            ",flag=" + num(flag));
     afterSink(kSRebuild);
 }
 int32_t rec_GetInputType() {
     if (!recActive()) return 0;
+    RecGuard recGuard;
     int idx = g_count[kSGetInputType] > 3
                   ? 3
                   : g_count[kSGetInputType];
@@ -1133,16 +1188,19 @@ int32_t rec_GetInputType() {
 }
 void rec_EndPause() {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSEndPause, scrollSnap());
     afterSink(kSEndPause);
 }
 void rec_StartPause() {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSStartPause, scrollSnap());
     afterSink(kSStartPause);
 }
 void rec_GiveGoodies(uint32_t mi, int32_t a) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSGiveGoodies, "mi=" + num(mi) + ",a=" + num(a) +
                                ",active79=" +
                                num(gbase(g_side, kGCheats)[79]));
@@ -1150,6 +1208,7 @@ void rec_GiveGoodies(uint32_t mi, int32_t a) {
 }
 void rec_DeleteWidget(int32_t id) {
     if (!recActive()) return;
+    RecGuard recGuard;
     void** widgets =
         reinterpret_cast<void**>(gbase(g_side, kGWidgets));
     logSink(kSDeleteWidget,
@@ -1161,6 +1220,7 @@ void rec_DeleteWidget(int32_t id) {
 void rec_CreateList(const char* const* list, int32_t count,
                     int32_t id, int32_t a, int32_t b, int32_t c) {
     if (!recActive()) return;
+    RecGuard recGuard;
     std::string items;
     for (int32_t i = 0; i < count && i < 256; ++i) {
         if (i) items += "|";
@@ -1175,6 +1235,7 @@ void rec_CreateList(const char* const* list, int32_t count,
 }
 int32_t rec_GetSelected(void* self, char* buffer) {
     if (!recActive()) return 0;
+    RecGuard recGuard;
     int32_t ret = g_pre.selectedRet;
     if (buffer && g_pre.selectedText) {
         size_t n = std::strlen(g_pre.selectedText);
@@ -1196,6 +1257,7 @@ int stackDepthOf(void** stack, int depth, const void* p) {
 void rec_CalcCtor(void* self, const void* entity, float damage,
                   int32_t weapon, int32_t piece, int32_t flag) {
     if (!recActive()) return;
+    RecGuard recGuard;
     if (g_calcDepth < 8) g_calcStack[g_calcDepth++] = self;
     fillPattern(reinterpret_cast<unsigned char*>(self), 0x28, 91);
     logSink(kSCalcCtor, "this=CALC" + num(g_calcDepth - 1) +
@@ -1208,6 +1270,7 @@ void rec_CalcCtor(void* self, const void* entity, float damage,
 }
 void rec_CalcDtor(void* self) {
     if (!recActive()) return;
+    RecGuard recGuard;
     int d = stackDepthOf(g_calcStack, g_calcDepth, self);
     logSink(kSCalcDtor, "this=CALC" + num(d) + ",hash=" +
                             hashBytes(reinterpret_cast<unsigned char*>(
@@ -1219,6 +1282,7 @@ void rec_CalcDtor(void* self) {
 void rec_Compute(void* self, void* ped, void* response,
                  int32_t flag) {
     if (!recActive()) return;
+    RecGuard recGuard;
     int d = stackDepthOf(g_calcStack, g_calcDepth, self);
     long long delta = -999;
     if (g_eventDepth > 0)
@@ -1237,6 +1301,7 @@ void rec_EventCtor(void* self, void* entity, uint32_t time,
                    int32_t weapon, int32_t piece, int32_t a,
                    int32_t b, int32_t c) {
     if (!recActive()) return;
+    RecGuard recGuard;
     if (g_eventDepth < 8) g_eventStack[g_eventDepth++] = self;
     fillPattern(reinterpret_cast<unsigned char*>(self), 0x50, 93);
     at<unsigned char>(self, 0x4A) = 0;
@@ -1251,6 +1316,7 @@ void rec_EventCtor(void* self, void* entity, uint32_t time,
 }
 void rec_EventDtor(void* self) {
     if (!recActive()) return;
+    RecGuard recGuard;
     int d = stackDepthOf(g_eventStack, g_eventDepth, self);
     logSink(kSEventDtor, "this=EVENT" + num(d) + ",byte4a=" +
                              num(at<unsigned char>(self, 0x4A)) +
@@ -1263,6 +1329,7 @@ void rec_EventDtor(void* self) {
 }
 int32_t rec_AffectsPed(const void* self, void* ped) {
     if (!recActive()) return 0;
+    RecGuard recGuard;
     int d = stackDepthOf(g_eventStack, g_eventDepth, self);
     int32_t ret = g_pre.affectsRet ? 1 : 0;
     logSink(kSAffectsPed, "this=EVENT" + num(d) +
@@ -1273,6 +1340,7 @@ int32_t rec_AffectsPed(const void* self, void* ped) {
 }
 void rec_EventAdd(void* self, void* event, int32_t flag) {
     if (!recActive()) return;
+    RecGuard recGuard;
     int d = stackDepthOf(g_eventStack, g_eventDepth, event);
     logSink(kSEventAdd, "this=" + ptrTag(self) +
                             ",event=EVENT" + num(d) +
@@ -1290,6 +1358,7 @@ void rec_EventAdd(void* self, void* event, int32_t flag) {
 }
 void* rec_VehNew(uint64_t size) {
     if (!recActive()) return g_veh[g_side][0];
+    RecGuard recGuard;
     int idx = g_count[kSVehNew] > 3 ? 3 : g_count[kSVehNew];
     int tag = g_pre.vehNewRet[idx];
     void* ret = tag < 0 ? nullptr : (void*)g_veh[g_side][tag & 1];
@@ -1317,6 +1386,7 @@ void seedCtorVehicle(void* self, int32_t model) {
 template <int SinkId>
 void rec_Ctor(void* self, int32_t model, int32_t createdBy) {
     if (!recActive()) return;
+    RecGuard recGuard;
     seedCtorVehicle(self, model);
     logSink(SinkId, "this=" + ptrTag(self) +
                         ",model=" + num(model) +
@@ -1326,6 +1396,7 @@ void rec_Ctor(void* self, int32_t model, int32_t createdBy) {
 void rec_CtorAuto(void* self, int32_t model, int32_t createdBy,
                   int32_t extra) {
     if (!recActive()) return;
+    RecGuard recGuard;
     seedCtorVehicle(self, model);
     logSink(kSCtorAuto, "this=" + ptrTag(self) +
                             ",model=" + num(model) +
@@ -1335,6 +1406,7 @@ void rec_CtorAuto(void* self, int32_t model, int32_t createdBy,
 }
 void rec_SetRotate(void* self, float x, float y, float z) {
     if (!recActive()) return;
+    RecGuard recGuard;
     at<float>(self, 0x30) = g_pre.rotatePos[0];
     at<float>(self, 0x34) = g_pre.rotatePos[1];
     at<float>(self, 0x38) = g_pre.rotatePos[2];
@@ -1346,6 +1418,7 @@ void rec_SetRotate(void* self, float x, float y, float z) {
 }
 void rec_WorldAdd(void* entity) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSWorldAdd, "entity=" + ptrTag(entity) +
                             ",type734=" +
                             num(atC<int32_t>(entity, 0x734)));
@@ -1353,6 +1426,7 @@ void rec_WorldAdd(void* entity) {
 }
 void rec_ClearSpace(const float* pos, void* entity) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSClearSpace, "pos=" + hex32(fbits(pos[0])) + "/" +
                               hex32(fbits(pos[1])) + "/" +
                               hex32(fbits(pos[2])) +
@@ -1361,16 +1435,19 @@ void rec_ClearSpace(const float* pos, void* entity) {
 }
 void rec_PlaceBike(void* self) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSPlaceBike, "this=" + ptrTag(self));
     afterSink(kSPlaceBike);
 }
 void rec_PlaceAuto(void* self) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSPlaceAuto, "this=" + ptrTag(self));
     afterSink(kSPlaceAuto);
 }
 int32_t rec_HasCollision(const float* pos, int32_t area) {
     if (!recActive()) return 0;
+    RecGuard recGuard;
     int idx = g_count[kSHasCollision] > 3
                   ? 3
                   : g_count[kSHasCollision];
@@ -1387,6 +1464,7 @@ int32_t rec_HasCollision(const float* pos, int32_t area) {
 }
 void rec_SetWheel(void* self, int32_t wheel, uint32_t status) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSSetWheel, "this=" + ptrTag(self) +
                             ",wheel=" + num(wheel) +
                             ",status=" + num(status));
@@ -1394,6 +1472,7 @@ void rec_SetWheel(void* self, int32_t wheel, uint32_t status) {
 }
 char* rec_LoadLine(uint64_t file) {
     if (!recActive()) return nullptr;
+    RecGuard recGuard;
     int idx = g_count[kSLoadLine];
     char* ret = idx < g_pre.numLines && idx < 10
                     ? reinterpret_cast<char*>(g_line[g_side][idx])
@@ -1405,6 +1484,15 @@ char* rec_LoadLine(uint64_t file) {
     return ret;
 }
 int32_t rec_Strncmp(const char* a, const char* b, uint64_t n) {
+    if (!recActive()) {
+        // Di luar claim / di dalam perekam: passthrough asli.
+        if (void* real = realFn(g_realStrncmp))
+            return reinterpret_cast<int32_t (*)(const char*,
+                                                const char*,
+                                                uint64_t)>(real)(
+                a, b, n);
+    }
+    RecGuard recGuard;
     int32_t ret = 0;
     for (uint64_t i = 0; i < n; ++i) {
         unsigned char ca = a ? (unsigned char)a[i] : 0;
@@ -1415,7 +1503,6 @@ int32_t rec_Strncmp(const char* a, const char* b, uint64_t n) {
         }
         if (!ca) break;
     }
-    if (!recActive()) return ret;
     logSink(kSStrncmp, "a=" + ptrTag(a) + strTag(a, 32) +
                            ",b=" + strTag(b, 32) +
                            ",n=" + num((long long)n) +
@@ -1424,6 +1511,14 @@ int32_t rec_Strncmp(const char* a, const char* b, uint64_t n) {
     return ret;
 }
 char* rec_Strtok(char* str, const char* delim) {
+    if (!recActive()) {
+        // Passthrough asli: saved-ptr libc sendiri, bukan
+        // saved-ptr perekam klaim.
+        if (void* real = realFn(g_realStrtok))
+            return reinterpret_cast<char* (*)(char*, const char*)>(
+                real)(str, delim);
+    }
+    RecGuard recGuard;
     // Semantik strtok libc persis, saved-ptr perekam.
     char* p = str ? str : g_strtokSave;
     char* ret = nullptr;
@@ -1447,7 +1542,6 @@ char* rec_Strtok(char* str, const char* delim) {
             g_strtokSave = p;
         }
     }
-    if (!recActive()) return ret;
     logSink(kSStrtok, "str=" + ptrTag(str) +
                           ",delim=" + strTag(delim, 16) +
                           ",ret=" + ptrTag(ret) + strTag(ret, 32));
@@ -1455,6 +1549,13 @@ char* rec_Strtok(char* str, const char* delim) {
     return ret;
 }
 int32_t rec_Strcasecmp(const char* a, const char* b) {
+    if (!recActive()) {
+        if (void* real = realFn(g_realStrcasecmp))
+            return reinterpret_cast<int32_t (*)(const char*,
+                                                const char*)>(real)(
+                a, b);
+    }
+    RecGuard recGuard;
     int32_t ret = 0;
     for (size_t i = 0;; ++i) {
         unsigned char ca = a ? (unsigned char)a[i] : 0;
@@ -1467,7 +1568,6 @@ int32_t rec_Strcasecmp(const char* a, const char* b) {
         }
         if (!ca) break;
     }
-    if (!recActive()) return ret;
     logSink(kSStrcasecmp, "a=" + strTag(a, 32) +
                               ",b=" + ptrTag(b) + strTag(b, 32) +
                               ",ret=" + num(ret));
@@ -1476,18 +1576,32 @@ int32_t rec_Strcasecmp(const char* a, const char* b) {
 }
 void rec_SpriteDtor(void* self) {
     if (!recActive()) return;
+    RecGuard recGuard;
     logSink(kSSpriteDtor, "this=" + ptrTag(self) +
                               ",texture=" +
                               ptrTag(atC<void*>(self, 0)));
     afterSink(kSSpriteDtor);
 }
 void rec_Free(void* p) {
-    if (!recActive()) return;  // bocor disengaja di fork case
+    if (!recActive()) {
+        // Di luar claim / di dalam perekam: passthrough asli
+        // (dealokasi adapter sendiri); di dalam claim log lalu
+        // bocor, jangan free FREEBUF fabrikasi.
+        if (void* real = realFn(g_realFree))
+            reinterpret_cast<void (*)(void*)>(real)(p);
+        return;
+    }
+    RecGuard recGuard;
     logSink(kSFree, "ptr=" + ptrTag(p));
     afterSink(kSFree);
 }
 void rec_OpDelete(void* p) {
-    if (!recActive()) return;
+    if (!recActive()) {
+        if (void* real = realFn(g_realOpDelete))
+            reinterpret_cast<void (*)(void*)>(real)(p);
+        return;
+    }
+    RecGuard recGuard;
     logSink(kSOpDelete, "ptr=" + ptrTag(p));
     afterSink(kSOpDelete);
 }
@@ -1777,6 +1891,27 @@ bool setup(dt::Ctx& c, Sides& sides, int claim,
                     sides.patches.emplace_back();
                     if (!sides.patches.back().apply(slot, si.recorder))
                         ok = false;
+                    // Simpan implementasi asli per DSO untuk
+                    // passthrough allocator/libc. Nama polos
+                    // menang atas rev_: slot polos DSO rev
+                    // dipakai adapter sendiri.
+                    {
+                        void** realSlot = nullptr;
+                        if (!std::strcmp(si.name, "free"))
+                            realSlot = g_realFree;
+                        else if (!std::strcmp(si.name, "_ZdlPv"))
+                            realSlot = g_realOpDelete;
+                        else if (!std::strcmp(si.name, "strncmp"))
+                            realSlot = g_realStrncmp;
+                        else if (!std::strcmp(si.name, "strtok"))
+                            realSlot = g_realStrtok;
+                        else if (!std::strcmp(si.name, "strcasecmp"))
+                            realSlot = g_realStrcasecmp;
+                        if (realSlot && sides.patches.back().old &&
+                            (n == si.name || !realSlot[side]))
+                            realSlot[side] =
+                                sides.patches.back().old;
+                    }
                 }
             }
         }
