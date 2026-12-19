@@ -30,11 +30,8 @@
 // m_vecStart / m_vecSaved here, which the original ctor leaves
 // untouched (harmless for gHCM, BSS-zeroed anyway).
 //
-// Integration conflict (do not edit that file from here; dedupe
-// when integrating): Cam.cpp defines `uint8 gHCM[0x9C]
-// asm("gHCM")` and reaches it by raw offset. Remove that
-// definition (HeliCamSettings.cpp owns the typed one) and
-// rewrite those accesses via this header.
+// Cam.cpp no longer defines a byte-array copy (batch33
+// dedupe); this header's typed definition is the only one.
 class CHeliCamSettings {
 public:
     CVector m_vecEnd;        // 0x00 interp. end (INFERENSI)

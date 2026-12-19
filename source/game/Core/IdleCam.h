@@ -19,14 +19,11 @@
 // leaves lastFrameProcessed and pCam untouched (TERAMATI).
 // gIdleCam @ 0xBBB698 (BSS).
 //
-// Integration conflicts (do not edit those files from here;
-// dedupe when integrating):
-// - Cam.cpp defines `uint8 gIdleCam[0xA8] asm("gIdleCam")` and
-//   CCam::Init writes its fields by raw offset (the inlined
-//   Reset(true)). Remove that definition (IdleCam.cpp owns the
-//   typed one) and rewrite those writes via this header.
-// - Camera.cpp does not declare CIdleCam at all yet; callers of
-//   gIdleCam there (if added) should include this header.
+// Cam.cpp reaches gIdleCam by raw offset via an extern byte
+// array (batch33 dedupe; CCam::Init writes the inlined
+// Reset(true) fields). Camera.cpp does not declare CIdleCam
+// yet; callers of gIdleCam there (if added) should include
+// this header.
 class CIdleCam {
 public:
     CEntity* pTarget;                          // 0x00

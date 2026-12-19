@@ -29,12 +29,10 @@ double base_time;
 int numItems;
 ANDBillingItem* items;
 ANDMutex* billingMutex;
-ANDMutex* fileMutex;
-ANDMutex* gameServiceMutex;
 ANDMutex* AndroidEGLContext;
-pthread_key_t ANDThreadStorageKey;
-bool ANDThread_Initted;
-jobject s_event_globalThiz;
+// fileMutex/gameServiceMutex/ANDThreadStorageKey/
+// ANDThread_Initted/s_event_globalThiz: extern only (header);
+// sole definitions in L01/L39 (batch33 dedupe).
 jmethodID s_initEGL;
 jmethodID s_makeCurrent;
 jmethodID s_unMakeCurrent;

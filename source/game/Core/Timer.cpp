@@ -31,7 +31,8 @@ bool CTimer::m_CodePause = false;
 uint8 CTimer::bSlowMotionActive = 0;
 uint8 CTimer::bSkipProcessThisFrame = 0;
 
-uint8 CSpecialFX::bSnapShotActive = 0;
+// CSpecialFX::bSnapShotActive storage: Renderer/SpecialFX.cpp
+// (bool, DWARF); declared via the Timer.h placeholder.
 TimerDefinition timerDef;
 
 // File-local originals (LOCAL symbols in symtab).

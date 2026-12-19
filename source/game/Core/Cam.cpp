@@ -103,11 +103,11 @@ CVector DWCineyCamLastUp asm("DWCineyCamLastUp");
 CVector DWCineyCamLastRight asm("DWCineyCamLastRight");
 float DWCineyCamLastFov asm("DWCineyCamLastFov");
 float DWCineyCamLastNearClip asm("DWCineyCamLastNearClip");
-// gIdleCam: 0xA8-byte idle-camera state (layout BELUM TERBUKTI,
-// fields reached by offset; initialised by CCam::Init).
-uint8 gIdleCam[0xA8] asm("gIdleCam");                 // 0xBBB698
-// gHCM: 0x9C-byte hand-cam (?) state, offset access only.
-uint8 gHCM[0x9C] asm("gHCM");                         // 0xBBBA98
+// gIdleCam: 0xA8-byte CIdleCam; typed definition + ctor
+// Init() in IdleCam.cpp, fields reached by offset here.
+extern uint8 gIdleCam[] asm("gIdleCam");              // 0xBBB698
+// gHCM: typed definition + ctor SetDefault() in
+// HeliCamSettings.cpp; not referenced from this TU.
 // gCrossHair: 0x58 bytes, offset access only. Weak: real definition is
 // CWeaponEffects gCrossHair[2] in Weapons/WeaponEffects.cpp (same 0x58).
 __attribute__((weak)) uint8 gCrossHair[0x58] asm("gCrossHair"); // 0xD2B070

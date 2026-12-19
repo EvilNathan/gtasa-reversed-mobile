@@ -994,8 +994,6 @@ alignas(16) unsigned char revstor_124_ZOOM_TWO_DISTANCE[20] asm("ZOOM_TWO_DISTAN
     0,0,128,63,51,51,179,63,102,102,38,63,51,51,243,63,
     20,174,207,64,
 };
-// _ZN11CAutomobile16m_sAllTaxiLightsE 0xca1e18 B 1 B (adapter)
-alignas(16) unsigned char revstor_126__ZN11CAutomobile16m_sAllTaxiLightsE[1] asm("_ZN11CAutomobile16m_sAllTaxiLightsE");
 // _ZN13CWidgetButton14m_StaticSpriteE 0x8d8e90 B 8 B (source-only)
 alignas(16) unsigned char revstor_127__ZN13CWidgetButton14m_StaticSpriteE[8] asm("_ZN13CWidgetButton14m_StaticSpriteE");
 // _ZN17BoneNodeManager_c12ms_boneInfosE 0x88c5f8 D 1280 B (source-only)
@@ -6667,8 +6665,6 @@ alignas(16) unsigned char revstor_277_gpCloudTex[16] asm("gpCloudTex");
 alignas(16) unsigned char revstor_278_gpMoonMask[8] asm("gpMoonMask");
 // gpSeaBedTex 0xcbd070 B 8 B (source-only)
 alignas(16) unsigned char revstor_279_gpSeaBedTex[8] asm("gpSeaBedTex");
-// gpShadowCarTex 0xceb1c0 B 8 B (adapter)
-alignas(16) unsigned char revstor_280_gpShadowCarTex[8] asm("gpShadowCarTex");
 // gpWaterTex 0xcbd068 B 8 B (source-only)
 alignas(16) unsigned char revstor_281_gpWaterTex[8] asm("gpWaterTex");
 // gpWaterWakeTex 0xcbd078 B 8 B (source-only)
@@ -6747,8 +6743,6 @@ alignas(16) unsigned char revstor_312_pWaterfall[24] asm("pWaterfall");
 alignas(16) unsigned char revstor_316_printingCredits[1] asm("printingCredits");
 // pumpHack 0xbc2878 B 1 B (adapter)
 alignas(16) unsigned char revstor_317_pumpHack[1] asm("pumpHack");
-// renderQueue 0x89a238 B 8 B (adapter)
-alignas(16) unsigned char revstor_318_renderQueue[8] asm("renderQueue");
 // rightStickPos 0xd3d684 B 16 B (source-only)
 alignas(16) unsigned char revstor_319_rightStickPos[16] asm("rightStickPos");
 // rippedLegsTex 0x889ec8 D 8 B (source-only)

@@ -153,7 +153,8 @@ extern _jobject* s_event_globalThiz;      // 0x8B60C0
 extern int windowSize[2];                 // 0x85DC54
 extern bool AND_AppInitialized;           // 0x8B4E81
 
-// ---- globals defined by this TU (addresses TERAMATI) -------
+// ---- globals (defined here or extern from L39/L40/L41;
+// addresses TERAMATI) --------------------------------------
 // jmethodID cache filled by AND_MovieInit, in lookup order.
 extern _jmethodID* s_PlayMovie;             // 0x8BD578
 extern _jmethodID* s_PlayMovieInFile;       // 0x8BD580
@@ -203,8 +204,8 @@ extern _jmethodID* s_VibratePhone;          // 0x8BD6D8
 extern _jmethodID* s_VibratePhoneEffect;    // 0x8BD6E0
 
 extern char staticAppId[256];        // 0x8BD6E8
-extern char staticBuildinfo[3][256]; // 0x8BD7E8
-extern char staticDeviceID[256];     // 0x8BDAE8
+extern char staticBuildinfo[3][256]; // 0x8BD7E8, defined in L41
+extern char staticDeviceID[256];     // 0x8BDAE8, defined in L41
 
 // ---- the 50 functions of chunk L46 -------------------------
 // Return/parameter types DWARF TERAMATI unless noted.

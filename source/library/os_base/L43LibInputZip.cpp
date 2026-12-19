@@ -13,8 +13,8 @@
 
 // --- Globals defined in this chunk's TUs (raw zeroed storage for
 // the ButtonContainers: ctor/global-init outside chunk, see header).
-alignas(ButtonContainer<3>) unsigned char pointers_storage
-    [sizeof(ButtonContainer<3>) * 4] asm("pointers");
+// pointers: extern only (header); sole definition in
+// L42AndMisc.cpp (batch33 dedupe).
 alignas(ButtonContainer<100>) unsigned char keys_storage
     [sizeof(ButtonContainer<100>)] asm("keys");
 alignas(ButtonContainer<16>) unsigned char gamepads_storage

@@ -40,6 +40,31 @@ _jobject* s_event_globalThiz = &g_thiz;
 int windowSize[2] = {1280, 720};
 bool AND_AppInitialized = false;
 
+// Defined by L39/L40/L41 in the full library (batch33
+// dedupe); this standalone test compiles L46 alone.
+_jmethodID* s_PlayMovieInWindow = nullptr;
+_jmethodID* s_StopMovie = nullptr;
+_jmethodID* s_MovieIsSkippable = nullptr;
+_jmethodID* s_IsMoviePlaying = nullptr;
+_jmethodID* s_DeleteFile = nullptr;
+_jmethodID* s_FileRename = nullptr;
+_jmethodID* s_GetDeviceType = nullptr;
+_jmethodID* s_GetDeviceInfo = nullptr;
+_jmethodID* s_GetAndroidBuildinfo = nullptr;
+_jmethodID* s_GetDeviceID = nullptr;
+_jmethodID* s_IsAppInstalled = nullptr;
+_jmethodID* s_OpenLink = nullptr;
+_jmethodID* s_MovieSetText = nullptr;
+_jmethodID* s_MovieDisplayText = nullptr;
+_jmethodID* s_MovieTextScale = nullptr;
+_jmethodID* s_MovieClearText = nullptr;
+_jmethodID* s_ScreenSetWakeLock = nullptr;
+_jmethodID* s_IsNetworkAvailable = nullptr;
+_jmethodID* s_IsWifiAvailable = nullptr;
+_jmethodID* s_IsTV = nullptr;
+char staticBuildinfo[3][256] = {};  // defined in L41 (batch33)
+char staticDeviceID[256] = {};      // defined in L41 (batch33)
+
 static int g_envFetches = 0;
 static std::string g_findClassName;
 static std::vector<std::pair<std::string, std::string>> g_lookups;

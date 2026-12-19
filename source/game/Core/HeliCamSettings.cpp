@@ -6,8 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 
-// Typed definition (0xBBBA98). Cam.cpp still carries the old
-// uint8[0x9C] definition; dedupe at integration (see header).
+// Typed definition (0xBBBA98), sole definition (batch33).
 CHeliCamSettings gHCM asm("gHCM");
 
 // 0x4C09FC. Five libc rand() calls (PLT 0x229460, GOT slot

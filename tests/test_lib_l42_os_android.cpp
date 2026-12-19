@@ -19,6 +19,9 @@
 
 #include "../source/library/os_android/L42AndMisc.h"
 
+// Defined by L40 in the full library (batch33 dedupe).
+double base_time = 0.0;
+
 namespace {
 int g_failures = 0;
 void Check(bool ok, const char* expr, int line) {

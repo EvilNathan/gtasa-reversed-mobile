@@ -28,6 +28,8 @@
 // --- Stubs -------------------------------------------------------
 double base_time = 0.0;
 int32 windowSize[2] = {1000, 1000};
+alignas(ButtonContainer<3>) unsigned char pointers_storage
+    [sizeof(ButtonContainer<3>) * 4] asm("pointers");
 alignas(8) unsigned char streams_storage[16] asm("streams");
 alignas(8) unsigned char mapping_pairs_storage[16]
     asm("_ZN4CHID14m_MappingPairsE");

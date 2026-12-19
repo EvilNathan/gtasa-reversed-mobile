@@ -1,5 +1,18 @@
 // Tes host L41_os_android: stub JNI table + hook perekam (tanpa Android SDK).
 #include "../source/library/os_android/L41AndSystemInput.h"
+
+// Defined by L40 in the full library (batch33 dedupe);
+// this standalone test compiles L41 alone.
+float accelerometerValues[3] = {};
+void* billingMutex = nullptr;
+jmethodID s_GetDeviceType = nullptr, s_addSku = nullptr,
+    s_initBilling = nullptr, s_requestPurchase = nullptr,
+    s_localizedPrice = nullptr, s_setBillingKey = nullptr;
+float lastGamepadAxis[4][6] = {};
+int windowSize[2] = {1024, 600};
+char priceBuffer[128] = {};
+L41BillingItem* items = nullptr;
+int numItems = 0;
 #include <cassert>
 #include <cstdio>
 #include <cstring>

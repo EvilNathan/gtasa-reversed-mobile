@@ -16,8 +16,9 @@
 //   conflict with game stand-ins (AEMP3BankLoader.h ZIPFile,
 //   HUD/MobileMenu.h MobileMenu/OSArray, HID.h MappingPair/OSArray,
 //   HIDKeyboard.h KeyPair). Layouts below are DWARF-true.
-// - Globals pointers/keys/gamepads are defined as zeroed raw storage
-//   in the .cpp (asm-labelled): their original constructors/global
+// - Globals keys/gamepads are defined as zeroed raw storage
+//   in the .cpp (asm-labelled); pointers is extern from L42
+//   (batch33 dedupe): their original constructors/global
 //   init are outside this chunk (BELUM TERBUKTI default delay/state),
 //   so no ButtonContainer ctor/dtor symbols beyond the assignment
 //   are emitted. base_time/windowSize/gMobileMenu/streams/

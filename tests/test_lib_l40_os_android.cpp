@@ -1,6 +1,15 @@
 // Host test for L40_os_android. Stubs for JNI + other TUs.
 #include "../source/library/os_android/L40AndMainService.h"
 
+// Defined by L39/L01 in the full library (batch33 dedupe);
+// this standalone test compiles L40 alone, so it provides
+// the storage itself.
+ANDMutex* fileMutex = nullptr;
+ANDMutex* gameServiceMutex = nullptr;
+pthread_key_t ANDThreadStorageKey = 0;
+bool ANDThread_Initted = false;
+jobject s_event_globalThiz = nullptr;  // defined in L39 (batch33)
+
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>

@@ -18,6 +18,13 @@ static int failures = 0;
 
 static bool Near(float a, float b) { return std::fabs(a - b) < 1e-6f; }
 
+// Storage defined by Renderer/SpecialFX.cpp in the full library
+// (batch33 dedupe removed the Timer.cpp copy). This test does
+// not pull SpecialFX.cpp.o -- the weak stub in
+// collision_stubs.cpp would otherwise satisfy the reference
+// with a function in .text -- so it provides the byte itself.
+uint8 CSpecialFX::bSnapShotActive = 0;
+
 static double g_fakeSeconds = 100.0;
 double OS_TimeAccurate() { return g_fakeSeconds; }
 

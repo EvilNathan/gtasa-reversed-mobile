@@ -20,7 +20,6 @@ extern "C" int __android_log_print(int prio, const char* tag,
                                    const char* fmt, ...);
 
 // Global asli (alamat di header). Nilai awal BSS = 0/nullptr TERAMATI.
-double base_time = 0.0;
 int userSelectedLanguage = 0;
 int deviceRegion = 0;
 AND_TouchPoint Points[2]{};

@@ -8,23 +8,20 @@
 
 int lastGamepadType[4] = {-1, 0, 0, 0};
 int lastGamepadMask[4] = {};
-float lastGamepadAxis[4][6] = {};
-float accelerometerValues[3] = {};
 int NVtoKK[255] = {};
 unsigned char KKDown[100] = {};
 unsigned char KKtoChar[100] = {};
 unsigned char KKtoShiftedChar[100] = {};
 int currentLoops = 0;
-int windowSize[2] = {1024, 600};
 int deviceChip = 19;
 int deviceForm = 1;
 int definedDevice = 27;
 char staticBuildinfo[3][256] = {};
 char staticDeviceID[256] = {};
-char priceBuffer[128] = {};
-L41BillingItem* items = nullptr;
-int numItems = 0;
-void* billingMutex = nullptr;
+// items/numItems/priceBuffer/lastGamepadAxis/windowSize/
+// accelerometerValues/billingMutex: extern only (header).
+// Sole definitions in L40AndMainService.cpp (batch33 dedupe;
+// sizes/inits were identical, L40 won the archive order).
 _jobject* L41_s_event_globalThiz = nullptr;
 int L41_KeyboardWasVisible = 0;
 unsigned char L41_appDenied = 0; // _ZL9appDenied (definisi kuat;
@@ -37,11 +34,8 @@ jmethodID s_getGamepadType = nullptr, s_getGamepadButtons = nullptr,
     s_StopMovie = nullptr, s_IsMoviePlaying = nullptr,
     s_MovieSetText = nullptr, s_MovieClearText = nullptr,
     s_MovieDisplayText = nullptr, s_MovieTextScale = nullptr,
-    s_GetDeviceType = nullptr, s_GetAndroidBuildinfo = nullptr,
-    s_GetDeviceInfo = nullptr, s_GetDeviceID = nullptr, s_IsTV = nullptr,
-    s_addSku = nullptr, s_initBilling = nullptr,
-    s_requestPurchase = nullptr, s_localizedPrice = nullptr,
-    s_setBillingKey = nullptr;
+    s_GetAndroidBuildinfo = nullptr,
+    s_GetDeviceInfo = nullptr, s_GetDeviceID = nullptr, s_IsTV = nullptr;
 
 L41HostHooks& L41Host() { static L41HostHooks h; return h; }
 

@@ -40,8 +40,9 @@ double OS_TimeAccurate();
 uint64 GetOSWPerformanceTime();
 
 // External game global touched by CTimer::Update/UpdateVariables
-// (minimum-time-step gate). Declared + defined here until CSpecialFX
-// is reversed; original at libGTASA+0xCFE388.
+// (minimum-time-step gate). Declared here (placeholder class);
+// storage is the bool in Renderer/SpecialFX.cpp (batch33
+// dedupe). Original at libGTASA+0xCFE388.
 class CSpecialFX {
 public:
     static uint8 bSnapShotActive;  // libGTASA+0xCFE388

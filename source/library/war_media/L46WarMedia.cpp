@@ -11,30 +11,14 @@
 // ---- globals defined by this TU ----------------------------
 _jmethodID* s_PlayMovie = nullptr;
 _jmethodID* s_PlayMovieInFile = nullptr;
-_jmethodID* s_PlayMovieInWindow = nullptr;
-_jmethodID* s_StopMovie = nullptr;
-_jmethodID* s_MovieIsSkippable = nullptr;
-_jmethodID* s_IsMoviePlaying = nullptr;
-_jmethodID* s_DeleteFile = nullptr;
-_jmethodID* s_FileRename = nullptr;
 _jmethodID* s_GetDeviceLocale = nullptr;
-_jmethodID* s_GetDeviceType = nullptr;
-_jmethodID* s_GetDeviceInfo = nullptr;
-_jmethodID* s_GetAndroidBuildinfo = nullptr;
-_jmethodID* s_GetDeviceID = nullptr;
 _jmethodID* s_FileGetArchiveName = nullptr;
-_jmethodID* s_IsAppInstalled = nullptr;
-_jmethodID* s_OpenLink = nullptr;
 _jmethodID* s_LoadAllGamesFromCloud = nullptr;
 _jmethodID* s_LoadGameFromCloud = nullptr;
 _jmethodID* s_SaveGameToCloud = nullptr;
 _jmethodID* s_IsCloudAvailable = nullptr;
 _jmethodID* s_NewCloudSaveAvailable = nullptr;
 _jmethodID* s_MovieKeepAspectRatio = nullptr;
-_jmethodID* s_MovieSetText = nullptr;
-_jmethodID* s_MovieDisplayText = nullptr;
-_jmethodID* s_MovieTextScale = nullptr;
-_jmethodID* s_MovieClearText = nullptr;
 _jmethodID* s_GetSpecialBuildType = nullptr;
 _jmethodID* s_SendStatEvent = nullptr;
 _jmethodID* s_SendStatEventParam = nullptr;
@@ -44,21 +28,17 @@ _jmethodID* s_getLowThreshhold = nullptr;
 _jmethodID* s_getAvailableMemory = nullptr;
 _jmethodID* s_getScreenWidthInches = nullptr;
 _jmethodID* s_GetAppId = nullptr;
-_jmethodID* s_ScreenSetWakeLock = nullptr;
 _jmethodID* s_ServiceAppCommand = nullptr;
 _jmethodID* s_ServiceAppCommandValue = nullptr;
 _jmethodID* s_ServiceAppCommandInt = nullptr;
-_jmethodID* s_IsNetworkAvailable = nullptr;
-_jmethodID* s_IsWifiAvailable = nullptr;
-_jmethodID* s_IsTV = nullptr;
 _jmethodID* s_CreateTextBox = nullptr;
 _jmethodID* s_ConvertToBitmap = nullptr;
 _jmethodID* s_VibratePhone = nullptr;
 _jmethodID* s_VibratePhoneEffect = nullptr;
 
 char staticAppId[256] = {};
-char staticBuildinfo[3][256] = {};
-char staticDeviceID[256] = {};
+// staticBuildinfo/staticDeviceID: extern only (header);
+// sole definitions in L41AndSystemInput.cpp (batch33 dedupe).
 
 // 0x31B6A0 _Z22AND_FileGetArchiveName13OSFileArchive
 // Returns a malloc'd copy of the Java path starting at the

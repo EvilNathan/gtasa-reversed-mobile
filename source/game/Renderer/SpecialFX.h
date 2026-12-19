@@ -47,13 +47,13 @@
 // Integration conflicts (do not edit those files from here;
 // dedupe when integrating):
 // - Core/Timer.h defines a placeholder CSpecialFX with
-//   uint8 bSnapShotActive (DWARF: bool) and defines the
-//   storage; Renderer/PostEffects.cpp, Renderer/Weather.cpp,
-//   Control/MissionCleanup.cpp and tests reach the statics
-//   via asm labels with bool/uint8/int32 spellings. Same
-//   symbols, so this links, but those declarations must be
-//   replaced by this header and Timer.cpp's definition
-//   removed.
+//   uint8 bSnapShotActive (DWARF: bool); storage is defined
+//   here only (Timer.cpp copy removed, batch33).
+//   Renderer/PostEffects.cpp, Renderer/Weather.cpp and tests
+//   reach the statics via asm labels with bool/uint8
+//   spellings. Same symbols, so this links, but those
+//   declarations should eventually be replaced by this
+//   header.
 // - Core/Game.cpp reaches Init/Shutdown/Update via EXT asm
 //   aliases; replace with this header.
 // - CRGBA/CRect/CSprite2d are reused from Renderer/Sprite2d.h

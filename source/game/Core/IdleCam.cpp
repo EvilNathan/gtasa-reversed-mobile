@@ -79,8 +79,8 @@ namespace {
 CPad* GetPad() { return currentPad ? currentPad : CPad::GetPad(0); }
 } // namespace
 
-// Typed definition (0xBBB698). Cam.cpp still carries the old
-// uint8[0xA8] definition; dedupe at integration (see header).
+// Typed definition (0xBBB698), sole definition (batch33);
+// Cam.cpp reaches it by raw offset via an extern byte array.
 CIdleCam gIdleCam asm("gIdleCam");
 
 // 0x4B1880. Leaves lastFrameProcessed and pCam untouched
