@@ -1903,16 +1903,13 @@ bool IsPointInsideRadar(CVector2D const& point) {
            point.y <= 1.0f;
 }
 
-void GetTextureCorners(int32 x, int32 y, CVector2D* out) {
-    float left = static_cast<float>(x * 500 - 3000);
-    float right = static_cast<float>(x * 500 - 2500);
-    float bottom = static_cast<float>((11 - y) * 500 - 3000);
-    float top = static_cast<float>((11 - y) * 500 - 2500);
-    out[0] = CVector2D(left, bottom);
-    out[1] = CVector2D(right, bottom);
-    out[2] = CVector2D(right, top);
-    out[3] = CVector2D(left, top);
-}
+// GetTextureCorners (0x5284CC): sole definition in
+// Core/MiscFree4.cpp (ledger attribution, batch30 dedupe).
+// The copy that used to be here computed x * 500 - 3000 in
+// signed int32 (overflow UB); the original mul/sub w-regs at
+// 0x5284D4-0x5284F4 wrap 32-bit then scvtf, which the
+// MiscFree4 unsigned spelling reproduces bit-exactly.
+// Declaration stays in Radar.h for the caller below.
 
 int32 LineRadarBoxCollision(CVector2D& out, CVector2D const& a,
                             CVector2D const& b) {

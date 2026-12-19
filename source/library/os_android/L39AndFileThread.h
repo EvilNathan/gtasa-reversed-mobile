@@ -110,7 +110,7 @@ VALIDATE_OFFSET(ANDMutex, attr, 0x28);
 // ---- globals (defined in the .cpp; names TERAMATI from relocations) ----
 extern void* fileMutex;                 // ANDMutex* for async file list
 extern char* BasePath;                  // strdup'd path offset, may be null
-extern char StorageRootBuffer[];        // user storage root (size BELUM TERBUKTI)
+extern char StorageRootBuffer[512];     // user storage root; defined in L30NvMisc.cpp (symtab 512 B at 0x8B46A8)
 extern int MaxAsyncReadMultiply;
 extern pthread_key_t ANDThreadStorageKey;
 extern bool ANDThread_Initted;

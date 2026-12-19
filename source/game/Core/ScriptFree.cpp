@@ -81,62 +81,14 @@ void CorrectAspect(float& x, float& y, float& sizeX, float& sizeY) {
     y = y * (static_cast<float>(RsGlobal.maximumHeight) / 448.0f);
 }
 
-// 0x409DD8. Constants TERAMATI from .rodata: pi/2 1.5707964f
-// (0x710A20), 2pi 6.2831855f (0x710AF4), -2pi (0x710AF0, the
-// subtract loop adds it). fmadd instructions are spelled fmaf
-// so rounding matches the original.
-bool IsVecIn2dAngledArea(CVector& vec, float x1, float y1,
-                         float x2, float y2, float depth) {
-    float angle =
-        CGeneral::GetRadianAngleBetweenPoints(x1, y1, x2, y2) +
-        1.5707964f;
-    while (angle < 0.0f)
-        angle += 6.2831855f;
-    while (angle > 6.2831855f)
-        angle -= 6.2831855f;
-    const float sinOff = std::sin(angle) * depth;
-    const float cosOff = std::cos(angle) * depth;
-
-    float dx = x2 - x1;
-    float dy = y2 - y1;
-    const float lenSq = std::fmaf(dx, dx, dy * dy);
-    const float len = std::sqrt(lenSq);
-    const float vx = vec.x - x1;
-    const float vy = vec.y - y1;
-    if (lenSq > 0.0f) {
-        const float inv = 1.0f / len;
-        dx *= inv;
-        dy *= inv;
-    } else {
-        dx = 1.0f; // dy left as-is (quirk, TERAMATI)
-    }
-    const float t1 = std::fmaf(vx, dx, vy * dy);
-
-    bool inside = false;
-    // Original skips on t1 < 0 or t1 > len, so a NaN t1 enters
-    // the second test (quirk kept by spelling it this way).
-    if (!(t1 < 0.0f || t1 > len)) {
-        float ex = sinOff;
-        float ey = -cosOff;
-        const float eLenSq = std::fmaf(ex, ex, ey * ey);
-        const float eLen = std::sqrt(eLenSq);
-        if (eLenSq > 0.0f) {
-            const float inv = 1.0f / eLen;
-            ex *= inv;
-            ey *= inv;
-        } else {
-            ex = 1.0f; // ey left as-is (quirk, TERAMATI)
-        }
-        const float t2 = std::fmaf(vx, ex, vy * ey);
-        inside = t2 >= 0.0f && t2 <= eLen;
-    }
-
-    if (CTheScripts::DbgFlag)
-        CTheScripts::DrawDebugAngledSquare(
-            x1, y1, x2, y2, x2 + sinOff, y2 - cosOff, x1 + sinOff,
-            y1 - cosOff);
-    return inside;
-}
+// 0x409DD8 IsVecIn2dAngledArea: sole definition lives in
+// Script12Free.cpp (ledger attribution, batch30 dedupe). The
+// copy that used to be here spelled t2 as fmaf(vx, ex, vy*ey),
+// but the original fmadd at 0x409F0C-0x409F10 is
+// fmaf(vy, ey, vx*ex); its t1 spelling fmaf(vx, dx, vy*dy)
+// (fmadd 0x409EB4-0x409EB8) was the correct one and was folded
+// into the Script12Free body. Declaration stays in ScriptFree.h
+// for IsVecIn3dAngledArea below.
 
 // 0x409F74: inclusive z-range gate, then the 2d test.
 bool IsVecIn3dAngledArea(CVector& vec, float x1, float y1,

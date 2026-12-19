@@ -2959,6 +2959,13 @@ int8 CRunningScript::ProcessCommands2400To2499(int32 commandId) {
 }
 
 // 0x409DD8, script12.cpp:6126. See Script12Free.h.
+// Sole definition (batch30 dedupe): the ScriptFree.cpp copy was
+// removed. fmadd operand order TERAMATI in the original disasm:
+// t1 = fmadd(vx, dx, vy*dy) at 0x409EB4-0x409EB8 (fmul vy*dy,
+// then fmadd vx*dx + that), but t2 = fmadd(vy, ey, vx*ex) at
+// 0x409F0C-0x409F10 (fmul vx*ex, then fmadd vy*ey + that) --
+// the two projections round differently, neither old copy had
+// both spellings right.
 bool IsVecIn2dAngledArea(CVector& vec, float x1, float y1, float x2,
                          float y2, float depth) {
     float angle = CGeneral::GetRadianAngleBetweenPoints(x1, y1, x2,
@@ -2985,7 +2992,7 @@ bool IsVecIn2dAngledArea(CVector& vec, float x1, float y1, float x2,
     } else {
         dx = 1.0f; // dy left unchanged (quirk kept)
     }
-    const float t1 = std::fmaf(vy, dy, vx * dx);
+    const float t1 = std::fmaf(vx, dx, vy * dy); // fmadd order, see above
     if (!(t1 < 0.0f || t1 > len)) {
         float ex = sinOff;
         float ey = -cosOff;

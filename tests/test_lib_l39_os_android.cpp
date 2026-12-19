@@ -15,6 +15,11 @@
 
 #include "library/os_android/L39AndFileThread.h"
 
+// StorageRootBuffer is defined by L30NvMisc.cpp in the full
+// library (char[512], symtab size TERAMATI); this standalone
+// test compiles L39 alone, so it provides the storage itself.
+char StorageRootBuffer[512] = {};
+
 namespace {
 int g_failures = 0;
 void Check(bool ok, const char* expr, int line) {

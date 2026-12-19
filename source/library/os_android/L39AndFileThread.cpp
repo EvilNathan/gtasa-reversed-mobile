@@ -15,7 +15,10 @@
 
 void* fileMutex = nullptr;
 char* BasePath = nullptr;
-char StorageRootBuffer[1024] = {};  // size BELUM TERBUKTI
+// StorageRootBuffer: extern only (declared in the header).
+// Sole definition is L30NvMisc.cpp char[512] -- symtab size
+// 512 at 0x8B46A8 TERAMATI (batch30 dedupe; this TU used to
+// define a divergent char[1024]).
 int MaxAsyncReadMultiply = 0;
 pthread_key_t ANDThreadStorageKey = 0;
 bool ANDThread_Initted = false;

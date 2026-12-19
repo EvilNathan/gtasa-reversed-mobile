@@ -6,10 +6,10 @@
 // FrontEnd/Radar.cpp not yet reversed (ledger
 // source_file_dwarf='FrontEnd/Radar.cpp', status != reversed,
 // scope=game; the CRadar methods and the same-TU helpers
-// ClipRadarTileCoords / IsPointInsideRadar / GetTextureCorners /
-// LineRadarBoxCollision already live in Radar.cpp —
-// GetTextureCorners at 0x5284CC is implemented there, its ledger
-// row is still 'unmapped' at writing, coordinator to override).
+// ClipRadarTileCoords / IsPointInsideRadar /
+// LineRadarBoxCollision already live in Radar.cpp;
+// GetTextureCorners at 0x5284CC lives in Core/MiscFree4.cpp
+// since the batch30 dedupe, ledger verified).
 // Reimplemented in RadarFree.cpp from the arm64 disassembly of
 // the locked target (libGTASA.so SHA-256
 // 12527bfdb63889c02d24366629e808cb446d354a2b380348bd661da4edc6af11,

@@ -1,6 +1,11 @@
 // Host tests for the Control/script*.cpp free functions
-// (ScriptFree, reversed, not device-verified). Weak out-of-line
-// stubs first for already-reversed external symbols, strong
+// (ScriptFree, reversed, not device-verified). Strong out-of-line
+// stubs for external symbols (weak until the batch30 dedupe:
+// IsVecIn2dAngledArea's sole definition moved to Script12Free.cpp,
+// and pulling that TU from the archive also pulls the real
+// GetRadian/DrawDebug/CSprite2d-dtor/... members, which override
+// weak stubs; strong stubs in this object win under
+// --allow-multiple-definition, as in test_script12_free.cpp),
 // inert stubs for the not-yet-reversed ones (OS_ScreenGetWidth/
 // Height, ledger unmapped at writing). No libc/libm/std::/new/
 // delete/vtable/typeinfo stubs: sinf/cosf/sqrtf are the real
@@ -85,19 +90,18 @@ int32 stubScreenHeight() {
     return ctlHeights[ctlHeightIdx++];
 }
 
-// ---- weak stubs: reversed externals ----
+// ---- strong stubs: reversed externals (see header) ----
 static std::vector<int> dtorOrder;
-__attribute__((weak)) void stubSpriteDtor(void* self)
+void stubSpriteDtor(void* self)
     asm("_ZN9CSprite2dD1Ev");
-__attribute__((weak)) void stubSpriteDtor(void* self) {
+void stubSpriteDtor(void* self) {
     dtorOrder.push_back(static_cast<int>(
         (static_cast<char*>(self) - g_scriptSprites) / 8));
 }
-__attribute__((weak)) float stubGetRadian(float x1, float y1,
+float stubGetRadian(float x1, float y1,
                                           float x2, float y2)
     asm("_ZN8CGeneral27GetRadianAngleBetweenPointsEffff");
-__attribute__((weak)) float stubGetRadian(float x1, float y1,
-                                          float x2, float y2) {
+float stubGetRadian(float x1, float y1, float x2, float y2) {
     Log("GetRadian");
     CHECK_F(x1, 0.0f);
     CHECK_F(y2, 0.0f);
@@ -105,46 +109,45 @@ __attribute__((weak)) float stubGetRadian(float x1, float y1,
     (void)x2;
     return ctlAngle;
 }
-__attribute__((weak)) void stubDrawDebug(float a, float b, float c,
+void stubDrawDebug(float a, float b, float c,
                                          float d, float e, float f,
                                          float g, float h)
     asm("_ZN11CTheScripts21DrawDebugAngledSquareEffffffff");
-__attribute__((weak)) void stubDrawDebug(float a, float b, float c,
-                                         float d, float e, float f,
-                                         float g, float h) {
+void stubDrawDebug(float a, float b, float c, float d, float e,
+                   float f, float g, float h) {
     Log("DrawDebug");
     ctlDrawArgs[0] = a; ctlDrawArgs[1] = b; ctlDrawArgs[2] = c;
     ctlDrawArgs[3] = d; ctlDrawArgs[4] = e; ctlDrawArgs[5] = f;
     ctlDrawArgs[6] = g; ctlDrawArgs[7] = h;
 }
-__attribute__((weak)) void stubSuspend()
+void stubSuspend()
     asm("_ZN6CTimer7SuspendEv");
-__attribute__((weak)) void stubSuspend() { Log("Suspend"); }
-__attribute__((weak)) void stubResume()
+void stubSuspend() { Log("Suspend"); }
+void stubResume()
     asm("_ZN6CTimer6ResumeEv");
-__attribute__((weak)) void stubResume() { Log("Resume"); }
-__attribute__((weak)) void stubChangeDir(const char* dir)
+void stubResume() { Log("Resume"); }
+void stubChangeDir(const char* dir)
     asm("_ZN8CFileMgr9ChangeDirEPKc");
-__attribute__((weak)) void stubChangeDir(const char* dir) {
+void stubChangeDir(const char* dir) {
     Log(std::string("ChangeDir:") + dir);
 }
-__attribute__((weak)) void stubSetDir(const char* dir)
+void stubSetDir(const char* dir)
     asm("_ZN8CFileMgr6SetDirEPKc");
-__attribute__((weak)) void stubSetDir(const char* dir) {
+void stubSetDir(const char* dir) {
     Log(std::string("SetDir:") + dir);
 }
-__attribute__((weak)) unsigned long long stubOpenFile(
+unsigned long long stubOpenFile(
     const char* name, const char* mode)
     asm("_ZN8CFileMgr8OpenFileEPKcS1_");
-__attribute__((weak)) unsigned long long stubOpenFile(
+unsigned long long stubOpenFile(
     const char* name, const char* mode) {
     Log(std::string("OpenFile:") + name + "," + mode);
     return 42;
 }
-__attribute__((weak)) bool stubSeek(unsigned long long file,
+bool stubSeek(unsigned long long file,
                                     int32 offset, int32 whence)
     asm("_ZN8CFileMgr4SeekEyii");
-__attribute__((weak)) bool stubSeek(unsigned long long file,
+bool stubSeek(unsigned long long file,
                                     int32 offset, int32 whence) {
     Log("Seek");
     CHECK(file == 42);
@@ -152,10 +155,10 @@ __attribute__((weak)) bool stubSeek(unsigned long long file,
     ctlSeekOffset = offset;
     return true;
 }
-__attribute__((weak)) int32 stubReadBytes(unsigned long long file,
+int32 stubReadBytes(unsigned long long file,
                                           char* buf, int32 size)
     asm("_ZN8CFileMgr9ReadBytesEyPci");
-__attribute__((weak)) int32 stubReadBytes(unsigned long long file,
+int32 stubReadBytes(unsigned long long file,
                                           char* buf, int32 size) {
     Log("ReadBytes");
     CHECK(file == 42);
@@ -163,26 +166,26 @@ __attribute__((weak)) int32 stubReadBytes(unsigned long long file,
     ctlReadSize = size;
     return size;
 }
-__attribute__((weak)) int32 stubCloseFile(unsigned long long file)
+int32 stubCloseFile(unsigned long long file)
     asm("_ZN8CFileMgr9CloseFileEy");
-__attribute__((weak)) int32 stubCloseFile(unsigned long long file) {
+int32 stubCloseFile(unsigned long long file) {
     Log("CloseFile");
     CHECK(file == 42);
     return 0;
 }
-__attribute__((weak)) void stubWipe()
+void stubWipe()
     asm("_ZN11CTheScripts39WipeLocalVariableMemoryForMissionScriptEv");
-__attribute__((weak)) void stubWipe() { Log("Wipe"); }
-__attribute__((weak)) void* stubStartNewScript(uint8* ip)
+void stubWipe() { Log("Wipe"); }
+void* stubStartNewScript(uint8* ip)
     asm("_ZN11CTheScripts14StartNewScriptEPh");
-__attribute__((weak)) void* stubStartNewScript(uint8* ip) {
+void* stubStartNewScript(uint8* ip) {
     Log("StartNewScript");
     ctlStartArg = ip;
     return fakeScript;
 }
-__attribute__((weak)) void stubClearSkip(bool arg)
+void stubClearSkip(bool arg)
     asm("_ZN10CGameLogic9ClearSkipEb");
-__attribute__((weak)) void stubClearSkip(bool arg) {
+void stubClearSkip(bool arg) {
     Log(arg ? "ClearSkip:1" : "ClearSkip:0");
 }
 

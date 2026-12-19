@@ -740,10 +740,12 @@ alignas(16) unsigned char revstor_58_LIGHT_AI_SCALE_RANGE[4] asm("LIGHT_AI_SCALE
 alignas(16) unsigned char revstor_59_LIGHT_AI_SCALE_RANGE2[4] asm("LIGHT_AI_SCALE_RANGE2") = {
     0,0,72,66,
 };
-// MI_ESCALATORSTEP 0x886290 D 2 B (adapter)
-alignas(16) unsigned char revstor_62_MI_ESCALATORSTEP[2] asm("MI_ESCALATORSTEP") = {
-    255,255,
-};
+// MI_ESCALATORSTEP 0x886290: no revstor definition here
+// (batch30 dedupe) -- Escalator.cpp defines it (uint16 =
+// 0xFFFF, .data bytes ff ff TERAMATI), as the exclusion
+// comment above the MI_* block already stated; the overlay
+// copy that used to sit here contradicted it. The extern
+// declaration near the top of this file binds to Escalator's.
 // MarketingControllerEnabled 0xd3dc38 B 1 B (source-only)
 alignas(16) unsigned char revstor_63_MarketingControllerEnabled[1] asm("MarketingControllerEnabled");
 // PHYSICAL_CARCAR_FRICTION_MULT 0x886344 D 4 B (source-only)
