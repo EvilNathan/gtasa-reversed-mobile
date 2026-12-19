@@ -19,9 +19,10 @@
 // and are NOT reversed here. The four remaining unmapped free
 // functions of the script*.cpp family (CorrectAspect in
 // script10.cpp, IsVecIn{2,3}dAngledArea in script12.cpp,
-// LoadMissionScript in script6.cpp) are included so the family
-// has no free function left unmapped; each is labelled with its
-// own original file below.
+// LoadMissionScript in script6.cpp) are declared below; since
+// the batch32 dedupe their sole definitions live in the ledger-
+// attributed files (Script10Free.cpp / Script12Free.cpp /
+// Script6Free.cpp), not in ScriptFree.cpp.
 //
 // _GLOBAL__sub_I_script.cpp (0x233690, size 288) is not defined
 // here: it is the compiler-generated static initializer for

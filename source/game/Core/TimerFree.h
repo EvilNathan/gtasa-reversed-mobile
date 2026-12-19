@@ -21,16 +21,10 @@
 // timerFunction +0x0, cyclesPerMillisecond +0x8, pinned by
 // VALIDATE_SIZE/VALIDATE_OFFSET there).
 //
-// Integration note (do not edit that file from here):
-// Timer.cpp already carries a definition of
-// GetOSWPerformanceTime (it installs it into
-// timerDef.timerFunction in CTimer::Initialise), identical
-// in behaviour to the one below. The coordinator must drop
-// one of the two definitions when integrating, or the link
-// sees a duplicate _Z21GetOSWPerformanceTimev. The ledger
-// row was still unmapped, so the standalone body is given
-// here to close the 3/3.
-
+// Integration note: Timer.cpp used to carry a byte-identical
+// definition of GetOSWPerformanceTime; batch32 dedupe dropped
+// it, so the definition below (ledger attribution) is the
+// only _Z21GetOSWPerformanceTimev in the tree.
 // 0x50432C, size 36, decl Timer.cpp:132, return uint64
 // (DWARF). (uint64)(OS_TimeAccurate() * 1000000.0): the
 // constant is the double 1e6 at .rodata 0x736D20 and the

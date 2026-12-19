@@ -20,8 +20,8 @@ uint64 DToU64(double v) {
 
 } // namespace
 
-// 0x50432C. Duplicate of the definition in Timer.cpp — the
-// coordinator drops one at integration (see TimerFree.h).
+// 0x50432C. Sole definition (batch32 dedupe dropped the
+// byte-identical copy in Timer.cpp; ledger attribution here).
 uint64 GetOSWPerformanceTime() {
     return DToU64(OS_TimeAccurate() * 1000000.0);
 }

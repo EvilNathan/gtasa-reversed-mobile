@@ -80,10 +80,11 @@ void ApplyTimeStep(float scaledMs, bool paused) {
 
 }  // namespace
 
-// 0x50432C.
-uint64 GetOSWPerformanceTime() {
-    return DToU64(OS_TimeAccurate() * 1000000.0);
-}
+// 0x50432C GetOSWPerformanceTime: sole definition lives in
+// TimerFree.cpp (ledger attribution, batch32 dedupe; the copy
+// that used to be here was byte-identical, same DToU64 helper
+// shape). Declaration in Timer.h; Initialise below installs
+// its address into timerDef.timerFunction.
 
 // 0x50436C. Quirk: ms_fTimeStepNonClipped is NOT reset here.
 void CTimer::Initialise() {
