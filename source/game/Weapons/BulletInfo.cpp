@@ -51,9 +51,10 @@ EXT(int32, ext_PedGetLocalDirection,
 EXT(void, ext_ReportCrime,
     "_ZN6CCrime11ReportCrimeE10eCrimeTypeP7CEntityP4CPed",
     (int32, CEntity*, CEntity*));
+// Member CVehicle: (this, damager, weapon, intensity, coords).
 EXT(void, ext_VehicleInflictDamage,
     "_ZN8CVehicle13InflictDamageEP7CEntity11eWeaponTypef7CVector",
-    (CEntity*, eWeaponType, float, CVector));
+    (CEntity*, CEntity*, eWeaponType, float, CVector));
 EXT(void, ext_ObjectDamage,
     "_ZN7CObject12ObjectDamageEfP7CVectorS1_P7CEntity11eWeaponType",
     (CEntity*, float, CVector*, CVector*, CEntity*, eWeaponType));
@@ -230,7 +231,8 @@ void CBulletInfo::Update() {
                                           colPoint.m_vecNormal);
                     } else {
                         ext_VehicleInflictDamage(
-                            entity, bullet.m_eBulletType,
+                            entity, bullet.m_pEntBulletOwner,
+                            bullet.m_eBulletType,
                             static_cast<float>(bullet.m_nBulletDamage),
                             colPoint.m_vecPosition);
                         if (bullet.m_eBulletType ==

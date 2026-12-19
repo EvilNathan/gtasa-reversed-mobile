@@ -263,38 +263,42 @@ unsigned char g_vtx[256];
 uint16_t g_idx[16];
 uint16_t g_heapBuf[8];
 
+// sent() hanya untuk pemakaian runtime; sentinel namespace
+// HARUS reinterpret_cast langsung (constant initialization),
+// karena .init_array libdtrev di-neuter (batch35 lapis2 wave45:
+// sentinel via sent() non-constexpr tetap null dua sisi).
 void* sent(uintptr_t v) { return reinterpret_cast<void*>(v); }
-void* const kPipeTrans = sent(0x51000);
-void* const kPipeTri = sent(0x51010);
-void* const kPipeFan = sent(0x51020);
-void* const kPipeStrip = sent(0x51030);
-void* const kPipeLine = sent(0x51040);
-void* const kPipePoly = sent(0x51050);
-void* const kPipePoint = sent(0x51060);
-void* const kPlatTrans = sent(0x51100);
-void* const kPlatTri = sent(0x51110);
-void* const kPlatFan = sent(0x51120);
-void* const kPlatStrip = sent(0x51130);
-void* const kPlatLine = sent(0x51140);
-void* const kPlatPoly = sent(0x51150);
-void* const kPlatPoint = sent(0x51160);
-void* const kNewPlatTrans = sent(0x51200);
-void* const kNewPlatTri = sent(0x51210);
-void* const kNewPlatFan = sent(0x51220);
-void* const kNewPlatStrip = sent(0x51230);
-void* const kNewPlatLine = sent(0x51240);
-void* const kNewPlatPoly = sent(0x51250);
-void* const kNewPlatPoint = sent(0x51260);
-void* const kStashPipe = sent(0x51300);
-void* const kExecRet = sent(0x51400);
-void* const kHeap = sent(0x51500);
-void* const kLtm = sent(0x51600);
-void* const kCam = sent(0x51610);
-void* const kDev = sent(0x51620);
-void* const kMesh = sent(0x51630);
-void* const kRenderState = sent(0x51640);
-void* const kInstance = sent(0x51700);
-void* const kGlobalsSentinel = sent(0x51800);
+void* const kPipeTrans = reinterpret_cast<void*>(uintptr_t(0x51000));
+void* const kPipeTri = reinterpret_cast<void*>(uintptr_t(0x51010));
+void* const kPipeFan = reinterpret_cast<void*>(uintptr_t(0x51020));
+void* const kPipeStrip = reinterpret_cast<void*>(uintptr_t(0x51030));
+void* const kPipeLine = reinterpret_cast<void*>(uintptr_t(0x51040));
+void* const kPipePoly = reinterpret_cast<void*>(uintptr_t(0x51050));
+void* const kPipePoint = reinterpret_cast<void*>(uintptr_t(0x51060));
+void* const kPlatTrans = reinterpret_cast<void*>(uintptr_t(0x51100));
+void* const kPlatTri = reinterpret_cast<void*>(uintptr_t(0x51110));
+void* const kPlatFan = reinterpret_cast<void*>(uintptr_t(0x51120));
+void* const kPlatStrip = reinterpret_cast<void*>(uintptr_t(0x51130));
+void* const kPlatLine = reinterpret_cast<void*>(uintptr_t(0x51140));
+void* const kPlatPoly = reinterpret_cast<void*>(uintptr_t(0x51150));
+void* const kPlatPoint = reinterpret_cast<void*>(uintptr_t(0x51160));
+void* const kNewPlatTrans = reinterpret_cast<void*>(uintptr_t(0x51200));
+void* const kNewPlatTri = reinterpret_cast<void*>(uintptr_t(0x51210));
+void* const kNewPlatFan = reinterpret_cast<void*>(uintptr_t(0x51220));
+void* const kNewPlatStrip = reinterpret_cast<void*>(uintptr_t(0x51230));
+void* const kNewPlatLine = reinterpret_cast<void*>(uintptr_t(0x51240));
+void* const kNewPlatPoly = reinterpret_cast<void*>(uintptr_t(0x51250));
+void* const kNewPlatPoint = reinterpret_cast<void*>(uintptr_t(0x51260));
+void* const kStashPipe = reinterpret_cast<void*>(uintptr_t(0x51300));
+void* const kExecRet = reinterpret_cast<void*>(uintptr_t(0x51400));
+void* const kHeap = reinterpret_cast<void*>(uintptr_t(0x51500));
+void* const kLtm = reinterpret_cast<void*>(uintptr_t(0x51600));
+void* const kCam = reinterpret_cast<void*>(uintptr_t(0x51610));
+void* const kDev = reinterpret_cast<void*>(uintptr_t(0x51620));
+void* const kMesh = reinterpret_cast<void*>(uintptr_t(0x51630));
+void* const kRenderState = reinterpret_cast<void*>(uintptr_t(0x51640));
+void* const kInstance = reinterpret_cast<void*>(uintptr_t(0x51700));
+void* const kGlobalsSentinel = reinterpret_cast<void*>(uintptr_t(0x51800));
 
 Globals* g_curGlobals = nullptr;
 unsigned char* g_engBase = nullptr;

@@ -5600,27 +5600,19 @@ struct Fix {
             const uint8_t* b = (const uint8_t*)p;
             x.insert(x.end(), b, b + n);
         };
-        // arena entities head 0x100 each + mi + linkstore + entlist
-        for (int i = 0; i < kEntN; ++i) append(g_ent[i], 0x100);
-        for (int i = 0; i < kMiN; ++i) append(g_mi[i], 0x90);
-        append(g_linkStore, sizeof g_linkStore);
-        append(g_poolStoreBuf, sizeof g_poolStoreBuf);
-        append(g_entList, 0x200); // raw (occluder fold)
-        // entList as entity indices
-        for (int i = 0; i < 64; ++i) {
-            void* p = get<void*>(g_entList, i * 8);
-            int64_t idx = -1;
-            for (int e = 0; e < kEntN; ++e)
-                if (p == g_ent[e]) idx = e;
-            append(&idx, 8);
-        }
-        for (auto& p : pgs) {
-            uint8_t* base = p.g.side(side);
-            if (!base) continue;
-            size_t start = x.size();
-            append(base, p.n);
-            // normalize pointer lanes in this chunk
-            for (size_t i = start; i + 8 <= x.size(); i += 8) {
+        // Normalize pointer lanes in x[start..end): shared
+        // arena ranges + per-side global ranges mapped from
+        // each side's own base to the same id (batch35
+        // lapis2 wave23). g_poolHdr[p][side]/g_iplPoolHdr
+        // [side] MUST map per side: mapping the whole array
+        // from one shared base left a 0x20 byte artefact
+        // (orig offset 0 vs rev offset 0x20) in every pool
+        // pointer. Arena (linkStore/entList/ent/mi) gets
+        // the same normalization as pg chunks: link pointers
+        // into ms_aSectors orig vs rev otherwise differ in
+        // raw low bytes.
+        auto normalize = [&](size_t start, size_t end) {
+            for (size_t i = start; i + 8 <= end; i += 8) {
                 uint64_t v = get<uint64_t>(x.data(), i);
                 uint64_t nv = v;
                 auto range = [&](const void* b, size_t n,
@@ -5647,10 +5639,36 @@ struct Fix {
                       256 * 0x18, 0x900000);
                 range(pg("_ZN6CWorld17ms_aRepeatSectorsE").r,
                       256 * 0x18, 0x900000);
-                range(g_poolHdr, sizeof g_poolHdr, 0xA00000);
-                range(g_iplPoolHdr, sizeof g_iplPoolHdr, 0xB00000);
+                for (int p = 0; p < 3; ++p)
+                    for (int sd = 0; sd < 2; ++sd)
+                        range(g_poolHdr[p][sd], 0x20,
+                              0xA00000 + p * 0x20);
+                for (int sd = 0; sd < 2; ++sd)
+                    range(g_iplPoolHdr[sd], 0x20, 0xB00000);
                 if (nv != v) put<uint64_t>(x.data(), i, nv);
             }
+        };
+        // arena entities head 0x100 each + mi + linkstore + entlist
+        for (int i = 0; i < kEntN; ++i) append(g_ent[i], 0x100);
+        for (int i = 0; i < kMiN; ++i) append(g_mi[i], 0x90);
+        append(g_linkStore, sizeof g_linkStore);
+        append(g_poolStoreBuf, sizeof g_poolStoreBuf);
+        append(g_entList, 0x200); // occluder fold, normalized
+        normalize(0, x.size());
+        // entList as entity indices
+        for (int i = 0; i < 64; ++i) {
+            void* p = get<void*>(g_entList, i * 8);
+            int64_t idx = -1;
+            for (int e = 0; e < kEntN; ++e)
+                if (p == g_ent[e]) idx = e;
+            append(&idx, 8);
+        }
+        for (auto& p : pgs) {
+            uint8_t* base = p.g.side(side);
+            if (!base) continue;
+            size_t start = x.size();
+            append(base, p.n);
+            normalize(start, x.size());
         }
         append(g_iplDefs[side], sizeof g_iplDefs[side]);
         append(g_iplFlags[side], 256);

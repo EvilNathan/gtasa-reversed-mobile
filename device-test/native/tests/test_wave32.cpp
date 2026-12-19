@@ -431,7 +431,15 @@ bool setup(dt::Ctx& c, Sides& s) {
     FakeVmEnv& fv = FakeVmEnv::instance();
     oThreadInit(&fv.vmPtr);
     rThreadInit(&fv.vmPtr);
-    s.thiz[0] = c.orig<void**>("s_event_globalThiz");
+    // s_event_globalThiz orig static 0x8B60C0, tidak diekspor
+    // plain (batch35 lapis2 wave32): by-address dari anchor
+    // TheCamera (dynsym 0xBBA8D0; c.origAt loader hanya
+    // menerima alamat ledger fungsi, bukan data -- preseden
+    // wave23). Rev plain rev_s_event_globalThiz ada.
+    unsigned char* anchor = c.orig<unsigned char*>("TheCamera");
+    s.thiz[0] = anchor ? reinterpret_cast<void**>(
+                             anchor - 0xBBA8D0 + 0x8B60C0)
+                       : nullptr;
     s.thiz[1] = c.rev<void**>("s_event_globalThiz");
     s.window[0] = c.orig<int*>("windowSize");
     s.window[1] = c.rev<int*>("windowSize");
@@ -441,11 +449,26 @@ bool setup(dt::Ctx& c, Sides& s) {
     s.buildinfo[1] = c.rev<char*>("staticBuildinfo");
     s.deviceId[0] = c.orig<char*>("staticDeviceID");
     s.deviceId[1] = c.rev<char*>("staticDeviceID");
-    if (!s.thiz[0] || !s.thiz[1] || !s.window[0] || !s.window[1] ||
-        !s.appId[0] || !s.appId[1] || !s.buildinfo[0] || !s.buildinfo[1] ||
-        !s.deviceId[0] || !s.deviceId[1]) {
-        c.check(false, "w32 global war_media tidak ter-resolve");
-        return false;
+    const struct {
+        const char* name;
+        const void* ptr;
+    } globals[] = {
+        {"w32 orig s_event_globalThiz@0x8B60C0", s.thiz[0]},
+        {"w32 rev s_event_globalThiz", s.thiz[1]},
+        {"w32 orig windowSize", s.window[0]},
+        {"w32 rev windowSize", s.window[1]},
+        {"w32 orig staticAppId", s.appId[0]},
+        {"w32 rev staticAppId", s.appId[1]},
+        {"w32 orig staticBuildinfo", s.buildinfo[0]},
+        {"w32 rev staticBuildinfo", s.buildinfo[1]},
+        {"w32 orig staticDeviceID", s.deviceId[0]},
+        {"w32 rev staticDeviceID", s.deviceId[1]},
+    };
+    for (const auto& g : globals) {
+        if (!g.ptr) {
+            c.check(false, g.name);
+            return false;
+        }
     }
     for (int side = 0; side < 2; ++side) {
         *s.thiz[side] = &g_thizSentinel;

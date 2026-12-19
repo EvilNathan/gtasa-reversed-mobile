@@ -961,11 +961,17 @@ void recFindObjects(const Vec3* pos, float radius,
     for (size_t i = 0; i < g_findEnts.size(); ++i)
         entities[i] = entP(g_side, g_findEnts[i]);
     *count = (int16_t)g_findCount;
+    // dist2D + 5 flag adalah bool di tanda tangan asli:
+    // compiler hanya menjamin byte rendah, bit atas register
+    // sampah (batch34 w48_visible: rev flags berisi sampah
+    // vs orig 10000). Mask &0xFF agar log membandingkan
+    // nilai bool, bukan sampah register.
     std::string t = "CWorld::FindObjectsInRange(" +
                     vecLog(*pos) + "," + fbits(radius) + "," +
-                    num(dist2D) + ",max=" + num(maxCount) +
-                    ",flags=" + num(b0) + num(b1) + num(b2) +
-                    num(b3) + num(b4) + ")->count=" +
+                    num(dist2D & 0xFF) + ",max=" + num(maxCount) +
+                    ",flags=" + num(b0 & 0xFF) + num(b1 & 0xFF) +
+                    num(b2 & 0xFF) + num(b3 & 0xFF) +
+                    num(b4 & 0xFF) + ")->count=" +
                     num(g_findCount) + "[";
     for (size_t i = 0; i < g_findEnts.size(); ++i) {
         if (i) t += ",";

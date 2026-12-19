@@ -77,24 +77,25 @@
 // sisi) + LIB_GameServiceSetConflictHandler(handler
 // adapter) kedua sisi; AND_OnAchievementsLoaded +
 // getter + LeaderboardQueryFinished sebagai seed/probe
-// (sudah verified). Storage s_warGameService/class/ctor
-// dan 31 slot methodID s_* TIDAK terdefinisi di source
-// reversed (grep L01/L02: hanya extern), jadi kode rev
-// mengikat global ORIG yang sama lewat DT_NEEDED
-// libGTASA (dynsym terverifikasi llvm-nm) -- slot di-seed
-// sekali dengan sentinel bernama slotnya, dan
-// s_warGameService di-reset ke nilai awal preset sebelum
-// tiap sisi agar EnsureInitialized kedua sisi sama-sama
-// teramati. achievements/achievementCount/queries/
-// gameServiceMutex terdefinisi dua sisi (L01) dan
-// di-seed/dibaca per sisi.
-// Asimetri yang dinyatakan: s_event_globalThiz orig
-// adalah _ZL lokal (bukan dynsym, tak bisa di-seed);
-// sisi rev di-seed nullptr meniru keadaan harness segar
-// (fork-per-case, NVEventJNIInit tidak pernah jalan).
-// Bila orig ternyata non-null, argumen NewObject tercatat
-// BADREF vs null dan case ensure/forward-null-start gagal
-// eksplisit -- bukan pass diam-diam.
+// (sudah verified). KOREKSI batch35 lapis2: storage rev
+// TERPISAH (rev_s_warGameService/class/ctor + rev_s_* 31
+// slot methodID via revstor_* asm label L02), bukan
+// bersama orig. Adapter men-seed per sisi (orig plain +
+// rev plain lewat c.rev) dengan sentinel bernama
+// slotnya, dan service sisi yang berjalan di-reset ke
+// nilai awal preset sebelum tiap sisi agar
+// EnsureInitialized kedua sisi sama-sama teramati; probe
+// membaca storage sisi terkait. achievements/
+// achievementCount/queries/gameServiceMutex juga per
+// sisi (L01).
+// s_event_globalThiz: orig static 0x8B60C0 by-address via
+// anchor TheCamera (c.origAt loader hanya alamat ledger
+// fungsi), rev plain; keduanya di-seed nullptr (keadaan
+// harness segar, NVEventJNIInit tidak pernah jalan).
+// Probe leaderboard memasker queryId copy: orig
+// membiarkannya tak terinisialisasi (sampah heap), rev
+// menyetel 0 -- field uninit tidak dibandingkan dan
+// =0 rev tidak dihapus demi meniru uninit.
 //
 // Dikecualikan jujur (11, tetap reversed, alasan sama
 // dengan penolakan NativeNotifyNetworkChange wave32:
@@ -612,7 +613,7 @@ struct LeaderboardCopy {
     char** names;
 };
 struct Sides {
-    void** service = nullptr; // bersama orig/rev (header)
+    void** service[2] = {}; // storage per sisi (header)
     void** achievements[2] = {};
     int* achCount[2] = {};
     QueryArray* queries[2] = {};
@@ -667,16 +668,24 @@ bool setup(dt::Ctx& c, Sides& s) {
     rGsInit();
     oSetHandler(&conflictHandler);
     rSetHandler(&conflictHandler);
-    // Storage bersama: seed sekali lewat dynsym orig.
-    s.service = c.orig<void**>("s_warGameService");
-    void** cls = c.orig<void**>("s_warGameService_class");
-    void** ctor = c.orig<void**>("s_warGameService_ctor");
-    if (!s.service || !cls || !ctor) {
-        c.check(false, "w34 s_warGameService tidak ter-resolve");
-        return false;
+    // Storage per sisi: orig plain, rev plain (rev_s_*).
+    for (int side = 0; side < 2; ++side) {
+        auto sym = [&](const char* name) {
+            return side ? c.rev<void**>(name)
+                        : c.orig<void**>(name);
+        };
+        s.service[side] = sym("s_warGameService");
+        void** cls = sym("s_warGameService_class");
+        void** ctor = sym("s_warGameService_ctor");
+        if (!s.service[side] || !cls || !ctor) {
+            c.check(false,
+                    side ? "w34 rev s_warGameService/class/ctor"
+                         : "w34 orig s_warGameService/class/ctor");
+            return false;
+        }
+        *cls = &g_classSentinel;
+        *ctor = methodSentinel("s_warGameService_ctor");
     }
-    *cls = &g_classSentinel;
-    *ctor = methodSentinel("s_warGameService_ctor");
     static const char* kSlots[] = {
         "s_showSignInUI",   "s_signOut",
         "s_showAchievementList", "s_getConnectionStatus",
@@ -695,20 +704,35 @@ bool setup(dt::Ctx& c, Sides& s) {
         "s_sendData",       "s_leaveRoom",
         "s_updateMuliplayer", "s_setPopupView",
     };
-    for (const char* name : kSlots) {
-        void** slot = c.orig<void**>(name);
-        if (!slot) {
-            c.check(false, name);
-            return false;
+    for (int side = 0; side < 2; ++side) {
+        for (const char* name : kSlots) {
+            void** slot = side ? c.rev<void**>(name)
+                               : c.orig<void**>(name);
+            if (!slot) {
+                c.check(false,
+                        (std::string(side ? "w34 rev " : "w34 orig ") +
+                         name)
+                            .c_str());
+                return false;
+            }
+            *slot = methodSentinel(name);
         }
-        *slot = methodSentinel(name);
     }
-    // s_event_globalThiz rev = nullptr (asimetri di header).
+    // s_event_globalThiz per sisi = nullptr: orig static
+    // 0x8B60C0 by-address via anchor TheCamera (dynsym
+    // 0xBBA8D0), rev plain.
+    unsigned char* anchor = c.orig<unsigned char*>("TheCamera");
+    void** origThiz =
+        anchor ? reinterpret_cast<void**>(anchor - 0xBBA8D0 +
+                                          0x8B60C0)
+               : nullptr;
     void** revThiz = c.rev<void**>("s_event_globalThiz");
-    if (!revThiz) {
-        c.check(false, "w34 rev s_event_globalThiz tidak ada");
+    if (!origThiz || !revThiz) {
+        c.check(false, origThiz ? "w34 rev s_event_globalThiz"
+                                : "w34 orig s_event_globalThiz@0x8B60C0");
         return false;
     }
+    *origThiz = nullptr;
     *revThiz = nullptr;
     s.achievements[0] = c.orig<void**>("achievements");
     s.achievements[1] = c.rev<void**>("achievements");
@@ -747,7 +771,7 @@ template <typename F>
 Outcome runSide(Sides& s, int side, const Preset& preset, F&& f) {
     resetFake();
     presetState() = preset;
-    *s.service = preset.startNull
+    *s.service[side] = preset.startNull
                      ? nullptr
                      : static_cast<void*>(&g_serviceSentinel);
     std::string ret = f(side);
@@ -818,7 +842,7 @@ DT_TEST(wave34, w34_gs_ensure,
     PAIR("_Z32WarGameService_EnsureInitializedv", fn[0], fn[1]);
     auto call = [&](int side) {
         fn[side]();
-        return "service=" + refDesc(*s.service);
+        return "service=" + refDesc(*s.service[side]);
     };
     Preset p;
     p.startNull = true;
@@ -909,7 +933,7 @@ DT_TEST(wave34, w34_gs_void_noargs,
     compare2(c, s, pn, "ShowSignInUI service null",
              [&](int side) {
                  pairs[0].fn[0][side]();
-                 return "service=" + refDesc(*s.service);
+                 return "service=" + refDesc(*s.service[side]);
              });
 }
 
@@ -1455,8 +1479,9 @@ DT_TEST(wave34, w34_gs_notify_leaderboard,
         std::string r = " finished=" + std::string(hit ? "1" : "0");
         if (hit && out) {
             auto* copy = static_cast<LeaderboardCopy*>(out);
-            r += " qid=" + std::to_string(copy->queryId) +
-                 " count=" + std::to_string(copy->count);
+            // qid dimasker: uninit di orig, 0 di rev (header).
+            r += " qid=MASKED count=" +
+                 std::to_string(copy->count);
             for (int i = 0; i < copy->count; ++i) {
                 uint32_t bits;
                 float f = copy->scores[i];

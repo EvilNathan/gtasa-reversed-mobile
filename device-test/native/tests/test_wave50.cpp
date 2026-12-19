@@ -16,7 +16,7 @@
 // proposals/saveloadetc/04-entity-cobject-a.md (jalur
 // CDummyObject menyentuh pool/modelInfo/RW/script).
 // Alasan-alasan itu gugur dengan perekam GOT pola
-// wave37-49: 51 sink diganti perekam preset/queue lewat
+// wave37-49: 45 sink diganti perekam preset/queue lewat
 // slot GOT di kedua DSO (slot rev "rev_<mangled>",
 // fallback nama polos, keduanya dipatch bila dua-duanya
 // ada; semua slot bernama sama dipatch), dan 30 global
@@ -33,10 +33,10 @@
 // Panggilan self (StopAmbienceTrack dari Shutdown,
 // SetEffectsFaderScalingFactor dari Initialise) TIDAK
 // dipatch: badan aslinya jalan di kedua sisi di atas sink
-// perekam yang sama. CAESoundManager::Initialise adalah
-// sink perekam di dalam Initialise (cabang gagalnya
-// preset) dan diklaim terpisah oleh case-nya sendiri yang
-// memanggilnya literal. powf/log10f di Initialise TIDAK
+// perekam yang sama. CAESoundManager::Initialise jalan
+// asli di dalam Initialise (direct-bl, lihat koreksi
+// batch35 di bawah) dan diklaim terpisah oleh case-nya
+// sendiri yang memanggilnya literal. powf/log10f TIDAK
 // dipatch: libm yang sama jalan di kedua sisi dan tabel
 // m_sfLogLookup dibandingkan hash persisnya. Semantik
 // perekam yang memutasi dinyatakan eksplisit: AttachToRw
@@ -120,11 +120,12 @@
 //   weapon tanpa physical; volumes null/non-null;
 //   urutan reset penuh + Terminate + delete/delete[].
 // - D2: urutan vptr-reset 7 sub-entitas (tag vtable
-//   fabrikasi) + CAESound/TwinLoop dtor perekam persis.
+//   fabrikasi) + CAESound/TwinLoop dtor asli dua sisi.
 // - Initialise: hardware gagal; tabel kanal bebas=0
-//   (handle -1), entri [2,0] (handle 2), scan melewati
-//   0x1D (handle -1); SoundManager gagal; OpenFile
-//   gagal; ReadBytes pendek; sukses penuh tune 0/2
+//   (handle -1, SoundManager gagal), entri [2,0]
+//   (handle 2), scan melewati 0x1D (handle -1,
+//   SoundManager gagal); SoundManager gagal kanal<11;
+//   OpenFile gagal; ReadBytes pendek; sukses tune 2
 //   (bank/sound, fader, tabel log hash, statik
 //   kendaraan/scanner, slot script/collision hash
 //   engine, manager cutscene/ambience hash).
@@ -148,9 +149,40 @@
 // diturunkan ke bukti state-akhir saja dan simbol tetap
 // reversed.
 //
+// KOREKSI batch35 lapis2 wave50: 6 sink direct-bl orig
+// (CAESound::~CAESound, CAETwinLoopSoundEntity::~...,
+// CAERadioTrackManager::Initialise,
+// CAESoundManager::Initialise,
+// CAEPedSpeechAudioEntity::StaticInitialise,
+// CAEAudioHardware::AllocateChannels) TIDAK punya slot
+// GOT orig, jadi recorder asimetris (orig callee asli,
+// rev recorder) ditolak. Dipilih opsi jujur (a):
+// keenamnya dikeluarkan dari recorder di KEDUA sisi dan
+// callee asli jalan dua sisi di atas fixture yang
+// di-seed untuknya: m_pPhysicalEntity CAESound null
+// (weapon + sub-entitas engine), TwinLoop inUse=1 +
+// pointer sound null, radio fixture ukuran penuh 0x370
+// + CStats::GetFullFavoriteRadioStationList perekam
+// (sink GOT baru) + antrean random untuk station,
+// SoundManager disteer lewat GetNumAvailableChannels
+// perekam + tabel kanal HW fabrikasi (AllocateChannels
+// asli first-fit), PedSpeech statik asli (random
+// 3000..7000 perekam; Reset-nya juga dikeluarkan dari
+// recorder karena StaticInitialise/Shutdown memanggilnya
+// direct-bl -- kalau tidak, orig Reset asli vs rev
+// recorder lagi). Konsekuensi teramati: skrip kanal
+// bebas 0 / scan lewat 0x1D kini SoundManager gagal
+// (AllocateChannels asli -1) sehingga Initialise ret=0,
+// bukan sukses recorder lama. 5 typo panjang nama data
+// diperbaiki (CAEAudioUtility 14->15,
+// s_pVehicleAudioSettingsForRadio 32->31,
+// s_pPlayerAttachedForRadio 24->25, s_bScannerDisabled
+// 17->18, s_nScannerPlaybackState 21->23) dan
+// findGotSlots menyaring R_AARCH64_JUMP_SLOT/GLOB_DAT.
+//
 // BELUM TERBUKTI: belum di-build/dijalankan di perangkat
 // (tugas worker: tulis saja, jangan build/run/commit);
-// keberadaan slot GOT ke-45 sink + 30 global di kedua
+// keberadaan slot GOT 45 sink + 30 global di kedua
 // DSO, nama slot rev-nya, dan apakah operator
 // new[]/delete/delete[]/vtable terikat lewat GOT bernama
 // belum terverifikasi tanpa run. Integrator: regen
@@ -277,7 +309,7 @@ struct Fixture {
     alignas(16) unsigned char geng[kEngSize];
     alignas(16) unsigned char hw[0x100];
     alignas(16) unsigned char soundMgr[kSoundMgrSize];
-    alignas(16) unsigned char radio[0x100];
+    alignas(16) unsigned char radio[0x370]; // ukuran penuh
     alignas(16) unsigned char cut[0x100];
     alignas(16) unsigned char amb[0x100];
     alignas(16) unsigned char weapon[0xC8];
@@ -316,6 +348,7 @@ struct Fixture {
     void* scannerControlling = nullptr;
     void* scannerSlots = nullptr;
     float scannerVolume = 0.0f;
+    int32_t listenTimes[14] = {};
     uint8_t isPost = 0;
     int32_t postTimer = 0;
     uint32_t timerMs = 0;
@@ -423,7 +456,7 @@ void seedBase(int side) {
         wr<void*>(e, kWeaponPtr, nullptr);
     }
     std::memset(F.hw, 0x5A, sizeof F.hw);
-    wr<uint16_t>(F.hw, 0x48, 3); // free channels
+    wr<uint16_t>(F.hw, 0x48, 20); // available channels
     for (int i = 0; i < 16; ++i)
         wr<uint16_t>(F.hw, 0x4C + i * 2, 0);
     wr<uint16_t>(F.hw, 0x4C, 2); // first entry used, next free
@@ -490,6 +523,22 @@ void seedBase(int side) {
     F.scannerControlling = F.settings;
     F.scannerSlots = F.settings;
     F.scannerVolume = 3.25f;
+    for (int i = 0; i < 14; ++i) F.listenTimes[i] = i * 100 + 7;
+    // Callee asli direct-bl (header): CAESound
+    // m_pPhysicalEntity (+0x10) null di weapon (+0x10) dan
+    // sub-entitas engine; TwinLoop inUse=1, sound ptr null.
+    wr<void*>(F.weapon, 0x20, nullptr);
+    for (unsigned char* e : {F.eng, F.geng}) {
+        for (size_t off : {0x2ec0, 0x2d60, 0x5b8, 0x520, 0x480,
+                           0x310, 0xc8})
+            wr<void*>(e, off + 0x10, nullptr);
+        for (size_t off : {0x238, 0x170}) {
+            wr<void*>(e, off + 0x20, nullptr); // ScratchSound
+            wr<uint16_t>(e, off + 0xA0, 1);   // m_bCurrentlyInUse
+            wr<void*>(e, off + 0xB8, nullptr);
+            wr<void*>(e, off + 0xC0, nullptr);
+        }
+    }
     F.isPost = 0;
     F.postTimer = -111;
     F.timerMs = 777000;
@@ -515,9 +564,8 @@ struct Queue {
     }
 };
 struct Preset {
-    Queue radioOn, ambActive, cutActive, hwInit, soundInit,
-        openRet, readRet, randomQ, numChannels, allocHandle,
-        createRet;
+    Queue radioOn, ambActive, cutActive, hwInit, openRet,
+        readRet, randomQ, numChannels, createRet;
     int allocIdx = 0;
     uint32_t timeMs = 424242;
 };
@@ -556,8 +604,6 @@ REC_VOID(recHwService, "HW::Service")
 REC_VOID(recCutStop, "Cutscene::StopCutsceneTrack")
 REC_VOID(recAmbStop, "Ambience::StopAmbienceTrack")
 REC_VOID(recPedlessInit, "Pedless::Initialise")
-REC_VOID(recSoundDtor, "CAESound::~CAESound")
-REC_VOID(recTwinLoopDtor, "TwinLoop::~TwinLoop")
 REC_VOID(recDummyBaseCtor, "CDummy::CDummy")
 REC_PRED(recRadioIsOn, "Radio::IsRadioOn", radioOn, 0)
 REC_PRED(recAmbIsActive, "Ambience::IsAmbienceTrackActive",
@@ -565,13 +611,15 @@ REC_PRED(recAmbIsActive, "Ambience::IsAmbienceTrackActive",
 REC_PRED(recCutIsActive, "Cutscene::IsCutsceneTrackActive",
          cutActive, 0)
 REC_PRED(recHwInit, "HW::Initialise", hwInit, 1)
-REC_PRED(recSoundInit, "SoundMgr::Initialise", soundInit, 1)
 REC_PRED(recNumChannels, "HW::GetNumAvailableChannels",
          numChannels, 11)
 
 void recWeatherReset() { RecGuard recGuard; out("Weather::StaticReset()"); }
-void recPedSpeechReset() { RecGuard recGuard; out("PedSpeech::Reset()"); }
-void recPedSpeechInit() { RecGuard recGuard; out("PedSpeech::StaticInitialise()"); }
+int32_t* recFavoriteList() {
+    RecGuard recGuard;
+    out("CStats::GetFullFavoriteRadioStationList()->LISTEN");
+    return g_fix[g_side].listenTimes;
+}
 void recLoadingPause() { RecGuard recGuard; out("LoadingScreen::Pause()"); }
 void recLoadingContinue() { RecGuard recGuard; out("LoadingScreen::Continue()"); }
 
@@ -585,11 +633,6 @@ void recRadioStop(void* self, void* settings, int32_t a) {
     RecGuard recGuard;
     out("Radio::StopRadio(" + tagPtr(self) + "," +
         tagPtr(settings) + "," + num(a) + ")");
-}
-void recRadioInit(void* self, int32_t handle) {
-    RecGuard recGuard;
-    out("Radio::Initialise(" + tagPtr(self) + "," +
-        num(handle) + ")");
 }
 void recAmbService(void* self, int32_t t) {
     RecGuard recGuard;
@@ -616,14 +659,6 @@ void recHwSetEffects(void* self, float a) {
     RecGuard recGuard;
     out("HW::SetEffectsFader(" + tagPtr(self) + "," +
         fbits(a) + ")");
-}
-int32_t recAllocChannels(void* self, int32_t n) {
-    RecGuard recGuard;
-    std::string mark;
-    int32_t v = g_pre.allocHandle.next(4, mark);
-    out("HW::AllocateChannels(" + tagPtr(self) + "," + num(n) +
-        ")->" + num(v) + mark);
-    return v;
 }
 uint64_t recOpenFile(const char* path, const char* mode) {
     RecGuard recGuard;
@@ -797,7 +832,10 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
             const auto* rel = reinterpret_cast<const Elf64_Rela*>(
                 ranges[r] + off);
             unsigned sym = ELF64_R_SYM(rel->r_info);
-            if (!sym) continue;
+            unsigned type = ELF64_R_TYPE(rel->r_info);
+            if (!sym || (type != R_AARCH64_JUMP_SLOT &&
+                         type != R_AARCH64_GLOB_DAT))
+                continue;
             const auto* s = reinterpret_cast<const Elf64_Sym*>(
                 symtab + sym * sizeof(Elf64_Sym));
             const char* symName =
@@ -858,7 +896,7 @@ struct Fns {
     UpdateFn update[2];
 };
 
-// Patch ke-45 slot sink + 26 slot data global kedua DSO;
+// Patch 45 slot sink + 30 slot data global kedua DSO;
 // anchor = Shutdown per sisi (setup, klaimnya di case
 // w50_audio_shutdown).
 bool setup(dt::Ctx& c, Sides& s, Fns& f) {
@@ -914,8 +952,6 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
          reinterpret_cast<void*>(&recScriptReset)},
         {"_ZN21CAEWeatherAudioEntity11StaticResetEv",
          reinterpret_cast<void*>(&recWeatherReset)},
-        {"_ZN23CAEPedSpeechAudioEntity5ResetEv",
-         reinterpret_cast<void*>(&recPedSpeechReset)},
         {"_ZN15CAESoundManager5ResetEv",
          reinterpret_cast<void*>(&recSoundReset)},
         {"_ZN15CAESoundManager9TerminateEv",
@@ -926,10 +962,6 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
          reinterpret_cast<void*>(&recHwService)},
         {"_ZN16CAEAudioHardware16GetTrackPlayTimeEv",
          reinterpret_cast<void*>(&recHwTrackTime)},
-        {"_ZN8CAESoundD2Ev",
-         reinterpret_cast<void*>(&recSoundDtor)},
-        {"_ZN22CAETwinLoopSoundEntityD2Ev",
-         reinterpret_cast<void*>(&recTwinLoopDtor)},
         {"_ZdlPv", reinterpret_cast<void*>(&recOperatorDelete)},
         {"_ZdaPv",
          reinterpret_cast<void*>(&recOperatorDeleteArray)},
@@ -944,10 +976,6 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
          reinterpret_cast<void*>(&recLoadingContinue)},
         {"_ZN16CAEAudioHardware10InitialiseEv",
          reinterpret_cast<void*>(&recHwInit)},
-        {"_ZN20CAERadioTrackManager10InitialiseEi",
-         reinterpret_cast<void*>(&recRadioInit)},
-        {"_ZN15CAESoundManager10InitialiseEv",
-         reinterpret_cast<void*>(&recSoundInit)},
         {"_ZN8CFileMgr8OpenFileEPKcS1_",
          reinterpret_cast<void*>(&recOpenFile)},
         {"_ZN8CFileMgr9ReadBytesEyPci",
@@ -963,14 +991,12 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
         {"_ZN16CAEAudioHardware28SetEffectsFaderScaling"
          "FactorEf",
          reinterpret_cast<void*>(&recHwSetEffects)},
-        {"_ZN23CAEPedSpeechAudioEntity16StaticInitialiseEv",
-         reinterpret_cast<void*>(&recPedSpeechInit)},
         {"_ZN27CAEPedlessSpeechAudioEntity10InitialiseEv",
          reinterpret_cast<void*>(&recPedlessInit)},
         {"_ZN16CAEAudioHardware23GetNumAvailableChannelsEv",
          reinterpret_cast<void*>(&recNumChannels)},
-        {"_ZN16CAEAudioHardware16AllocateChannelsEt",
-         reinterpret_cast<void*>(&recAllocChannels)},
+        {"_ZN6CStats31GetFullFavoriteRadioStationListEv",
+         reinterpret_cast<void*>(&recFavoriteList)},
         {"_ZN6CDummyC2Ev",
          reinterpret_cast<void*>(&recDummyBaseCtor)},
         {"_ZN7CEntity21SetModelIndexNoCreateEj",
@@ -1040,14 +1066,14 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
          {&g_fix[0].postTimer, &g_fix[1].postTimer}},
         {"_ZN14CAEAudioEntity20m_pAudioEventVolumesE",
          {&g_fix[0].volumes, &g_fix[1].volumes}},
-        {"_ZN14CAEAudioUtility13m_sfLogLookupE",
+        {"_ZN15CAEAudioUtility13m_sfLogLookupE",
          {g_fix[0].sfLog, g_fix[1].sfLog}},
         {"_ZN21CAEVehicleAudioEntity18s_DummyEngineSlotsE",
          {g_fix[0].dummySlots, g_fix[1].dummySlots}},
-        {"_ZN21CAEVehicleAudioEntity32s_pVehicleAudioSettings"
+        {"_ZN21CAEVehicleAudioEntity31s_pVehicleAudioSettings"
          "ForRadioE",
          {&g_fix[0].vehSettings, &g_fix[1].vehSettings}},
-        {"_ZN21CAEVehicleAudioEntity24s_pPlayerAttached"
+        {"_ZN21CAEVehicleAudioEntity25s_pPlayerAttached"
          "ForRadioE",
          {&g_fix[0].playerAttached, &g_fix[1].playerAttached}},
         {"_ZN21CAEVehicleAudioEntity15s_pPlayerDriverE",
@@ -1059,10 +1085,10 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f) {
         {"_ZN27CAEPoliceScannerAudioEntity28s_NextNewScanner"
          "DialogueTimeE",
          {&g_fix[0].scannerTime, &g_fix[1].scannerTime}},
-        {"_ZN27CAEPoliceScannerAudioEntity17s_bScanner"
+        {"_ZN27CAEPoliceScannerAudioEntity18s_bScanner"
          "DisabledE",
          {&g_fix[0].scannerDisabled, &g_fix[1].scannerDisabled}},
-        {"_ZN27CAEPoliceScannerAudioEntity21s_nScanner"
+        {"_ZN27CAEPoliceScannerAudioEntity23s_nScanner"
          "PlaybackStateE",
          {&g_fix[0].scannerState, &g_fix[1].scannerState}},
         {"_ZN27CAEPoliceScannerAudioEntity16s_pPSControllingE",
@@ -1224,7 +1250,9 @@ DT_TEST(wave50, w50_audio_shutdown,
         Fixture& F = g_fix[side];
         out("state(volumes=" + tagPtr(F.volumes) +
             ",weaponVptr=" + tagPtr(rd<void*>(F.weapon, 0)) +
-            "," + engHash(side) + ")");
+            ",weaponSoundPhys=" +
+            tagPtr(rd<void*>(F.weapon, 0x20)) + "," +
+            engHash(side) + ")");
     };
     auto seedWeapon = [&](int side, bool withPhys) {
         Fixture& F = g_fix[side];
@@ -1244,10 +1272,13 @@ DT_TEST(wave50, w50_audio_shutdown,
             "0x3f800000)",
             "Frontend::AddAudioEvent(ENG.FRONTEND,35,0x0,"
             "0x3f800000)",
-            "Weather::StaticReset()", "PedSpeech::Reset()",
+            "Weather::StaticReset()",
+            // PedSpeech::Reset + CAESound dtor asli dua sisi:
+            // random 3000..7000 perekam, phys tetap null.
+            "GetRandomNumberInRange(3000,7000)->0",
             "PhysicalDeletingDtor(PHYS)",
-            "CAESound::~CAESound(WEAPON+0x10)",
             "operator delete(WEAPON)",
+            "weaponSoundPhys=null",
             "SoundMgr::Terminate(SOUNDMGR)",
             "HW::Terminate(HW)",
             "operator delete[](ALLOC0)",
@@ -1303,15 +1334,10 @@ DT_TEST(wave50, w50_audio_dtor, "_ZN12CAudioEngineD2Ev") {
     Fns f;
     if (!setup(c, s, f)) return;
     script(c,
-           {"CAESound::~CAESound(ENG+0x2ec0)",
-            "CAESound::~CAESound(ENG+0x2d60)",
-            "CAESound::~CAESound(ENG+0x5b8)",
-            "CAESound::~CAESound(ENG+0x520)",
-            "CAESound::~CAESound(ENG+0x480)",
-            "CAESound::~CAESound(ENG+0x310)",
-            "TwinLoop::~TwinLoop(ENG+0x238)",
-            "TwinLoop::~TwinLoop(ENG+0x170)",
-            "CAESound::~CAESound(ENG+0xc8)",
+           {// Dtor CAESound/TwinLoop asli dua sisi: TwinLoop
+            // inUse 1->0, semua m_pPhysicalEntity tetap null.
+            "dtorState(twin238InUse=0,twin170InUse=0,"
+            "soundPhys=null,null,null,null,null,null,null)",
             "vptr(door=VT_ENTITY+0x10,pedless=VT_ENTITY+0x10,"
             "collision=VT_ENTITY+0x10,script=VT_SCRIPT+0x10,"
             "sub1=VT_ENTITY+0x10,sub2=VT_ENTITY+0x10,"
@@ -1319,6 +1345,16 @@ DT_TEST(wave50, w50_audio_dtor, "_ZN12CAudioEngineD2Ev") {
            "w50 audio dtor", [&](int side) {
                claim(f.dtor[side], engP(side));
                unsigned char* e = engP(side);
+               std::string phys;
+               for (size_t off : {0x2ec0, 0x2d60, 0x5b8, 0x520,
+                                  0x480, 0x310, 0xc8})
+                   phys +=
+                       "," + tagPtr(rd<void*>(e, off + 0x10));
+               out("dtorState(twin238InUse=" +
+                   num(rd<uint16_t>(e, 0x238 + 0xA0)) +
+                   ",twin170InUse=" +
+                   num(rd<uint16_t>(e, 0x170 + 0xA0)) +
+                   ",soundPhys=" + phys.substr(1) + ")");
                out("vptr(door=" +
                    tagPtr(rd<void*>(e, kDoor)) +
                    ",pedless=" + tagPtr(rd<void*>(e, kPedless)) +
@@ -1360,7 +1396,11 @@ DT_TEST(wave50, w50_audio_initialise,
             ",sf3=" + fbits(F.sfLog[3]) +
             ",cutHash=" + hashBytes(F.cut, sizeof F.cut) +
             ",ambHash=" + hashBytes(F.amb, sizeof F.amb) +
-            ",hwHash=" + hashBytes(F.hw, sizeof F.hw) + "," +
+            ",hwHash=" + hashBytes(F.hw, sizeof F.hw) +
+            ",radioHash=" + hashBytes(F.radio, sizeof F.radio) +
+            ",soundAlloc=" + num(rd<uint16_t>(F.soundMgr, 0)) +
+            ",soundHandle=" + num(rd<int16_t>(F.soundMgr, 2)) +
+            ",hwAvail=" + num(rd<uint16_t>(F.hw, 0x48)) + "," +
             engHash(side) + ")");
     };
     script(c,
@@ -1371,15 +1411,17 @@ DT_TEST(wave50, w50_audio_initialise,
                run(side);
            });
     script(c,
-           {"Radio::Initialise(RADIO,2)",
-            "SoundMgr::Initialise(SOUNDMGR)->0", "state(ret=0"},
+           {"CStats::GetFullFavoriteRadioStationList()->LISTEN",
+            "GetRandomNumberInRange(1,13)->0",
+            "HW::GetNumAvailableChannels(HW)->10",
+            "state(ret=0,handle=2"},
            "w50 initialise soundmgr gagal handle2",
            [&](int side) {
-               g_pre.soundInit.set({0});
+               g_pre.numChannels.set({10});
                run(side);
            });
     script(c,
-           {"operator new[](45401)->ALLOC0",
+           {"operator new[](45401)->ALLOC3",
             "CFileMgr::OpenFile(AUDIO\\CONFIG\\EVENTVOL.DAT,r)"
             "->0",
             "state(ret=0"},
@@ -1388,7 +1430,7 @@ DT_TEST(wave50, w50_audio_initialise,
                run(side);
            });
     script(c,
-           {"CFileMgr::ReadBytes(4660,ALLOC0,45401)->100",
+           {"CFileMgr::ReadBytes(4660,ALLOC3,45401)->100",
             "CFileMgr::CloseFile(4660)", "state(ret=0"},
            "w50 initialise read pendek", [&](int side) {
                g_pre.readRet.set({100});
@@ -1398,34 +1440,47 @@ DT_TEST(wave50, w50_audio_initialise,
            {"HW::LoadSoundBank(HW,60,1)",
             "HW::LoadSoundBank(HW,59,0)",
             "HW::LoadSoundBank(HW,28,42)",
+            "GetRandomNumberInRange(1,13)->7",
             "GetRandomNumberInRange(0,3)->2",
             "HW::LoadSound(HW,82,4,2)",
             "HW::LoadSound(HW,82,5,5)",
             "HW::SetEffectsFader(HW,0x0)",
-            "PedSpeech::StaticInitialise()",
+            // StaticInitialise asli: Reset 360 + loop 360
+            // random, antrean habis sesudah station+tune.
+            "GetRandomNumberInRange(3000,7000)->0:EMPTY",
             "Pedless::Initialise(ENG.PEDLESS)",
             "LoadingScreen::Continue()",
-            "state(ret=1,handle=2,tune=2,volumes=ALLOC0,"
-            "veh=null,nextDummy=0,heli=0,scannerTime=0"},
+            "state(ret=1,handle=2,tune=2,volumes=ALLOC3,"
+            "veh=null,nextDummy=0,heli=0,scannerTime=0",
+            "soundAlloc=11,soundHandle=3,hwAvail=8"},
            "w50 initialise sukses tune2", [&](int side) {
-               g_pre.randomQ.set({2});
+               g_pre.randomQ.set({7, 2});
                run(side);
            });
     script(c,
-           {"Radio::Initialise(RADIO,-1)", "state(ret=1,handle=-1,tune=0"},
-           "w50 initialise sukses kanal bebas0", [&](int side) {
+           {"GetRandomNumberInRange(1,13)->7",
+            "HW::GetNumAvailableChannels(HW)->11",
+            // AllocateChannels asli: available 0 -> -1,
+            // SoundManager gagal, Initialise ret=0.
+            "state(ret=0,handle=-1"},
+           "w50 initialise kanal bebas0 soundmgr gagal",
+           [&](int side) {
                wr<uint16_t>(g_fix[side].hw, 0x48, 0);
-               g_pre.randomQ.set({0});
+               g_pre.randomQ.set({7});
                run(side);
            });
     script(c,
-           {"Radio::Initialise(RADIO,-1)", "state(ret=1,handle=-1"},
+           {"GetRandomNumberInRange(1,13)->7",
+            "HW::GetNumAvailableChannels(HW)->11",
+            // AllocateChannels asli ikut melompat ke index
+            // 30 > 29 -> -1, SoundManager gagal.
+            "state(ret=0,handle=-1"},
            "w50 initialise scan kanal lewat 0x1d",
            [&](int side) {
                // Entri pertama 0x1E: index melompat melewati
                // 0x1D tanpa menemukan slot bebas.
                wr<uint16_t>(g_fix[side].hw, 0x4C, 0x1E);
-               g_pre.randomQ.set({1});
+               g_pre.randomQ.set({7});
                run(side);
            });
 }
@@ -1464,7 +1519,9 @@ DT_TEST(wave50, w50_soundmgr_init,
             ",paused=" + num(F.soundMgr[0x9AD4]) +
             ",manual=" + num(F.soundMgr[0x9AD5]) +
             ",unpaused=" +
-            num(rd<uint32_t>(F.soundMgr, 0x9AD8)) + ")");
+            num(rd<uint32_t>(F.soundMgr, 0x9AD8)) +
+            ",hwAvail=" + num(rd<uint16_t>(F.hw, 0x48)) +
+            ",hwList2=" + num(rd<uint16_t>(F.hw, 0x50)) + ")");
     };
     script(c,
            {"HW::GetNumAvailableChannels(HW)->10",
@@ -1474,29 +1531,36 @@ DT_TEST(wave50, w50_soundmgr_init,
                run(side);
            });
     script(c,
-           {"HW::AllocateChannels(HW,11)->-1", "state(ret=0,allocated=11,handle=-1"},
+           {"HW::GetNumAvailableChannels(HW)->11",
+            // AllocateChannels asli: available 10 < 11 -> -1.
+            "state(ret=0,allocated=11,handle=-1",
+            "hwAvail=10"},
            "w50 soundmgr allocate gagal", [&](int side) {
                g_pre.numChannels.set({11});
-               g_pre.allocHandle.set({-1});
+               wr<uint16_t>(g_fix[side].hw, 0x48, 10);
                run(side);
            });
     script(c,
            {"operator new[](30)->ALLOC0",
             "operator new[](22)->ALLOC1",
             "operator new[](22)->ALLOC2",
-            "state(ret=1,allocated=11,handle=4,"
+            // AllocateChannels asli first-fit: list[0]=2,
+            // slot bebas index 2 -> handle 2, avail 20-11=9.
+            "state(ret=1,allocated=11,handle=2,"
             "physList=ALLOC0+0x8,chanPos=ALLOC1,prio=ALLOC2,"
             "inUse=0,phys=0,negRefs=11,time=777000,paused=0,"
-            "manual=0,unpaused=0)"},
+            "manual=0,unpaused=0,hwAvail=9,hwList2=11)"},
            "w50 soundmgr sukses 11", [&](int side) {
                g_pre.numChannels.set({11});
                run(side);
            });
     script(c,
-           {"HW::AllocateChannels(HW,300)->4",
-            "state(ret=1,allocated=300,handle=4"},
+           {"HW::GetNumAvailableChannels(HW)->350",
+            "state(ret=1,allocated=300,handle=2",
+            "hwAvail=100"},
            "w50 soundmgr cap 300", [&](int side) {
                g_pre.numChannels.set({350});
+               wr<uint16_t>(g_fix[side].hw, 0x48, 400);
                run(side);
            });
 }

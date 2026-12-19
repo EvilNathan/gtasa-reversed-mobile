@@ -114,6 +114,7 @@
 
 #include <cstdlib>
 #include <initializer_list>
+#include <string>
 
 namespace {
 
@@ -1329,7 +1330,136 @@ void runCase(dt::Ctx& c, int first, int count,
     g.restoreGlobals();
 }
 
+// ---- Diag batch35 (proposals/batch35/save-wave31.md §1) ----
+// Tanpa klaim: _w crash 59/59 termasuk 7 simbol yang pass
+// base+_v, jadi pemicu khusus mode 2 di fixture dicurigai
+// (seed>=200/sentinel/workBuf/poison/selfBuf memset), titik
+// persis BELUM TERBUKTI. Tiga case membelah: (a) install+
+// seed+snapshot+restore mode 2 tanpa panggil badan, (b)
+// COnscreenTimer::Save orig-saja, (c) rev-saja -- prep self
+// persis runEntry iter 0 untuk entri itu. (a) crash =
+// fixture mode 2; hanya satu sisi crash = badan/global
+// sisi itu. Jangan tambah seeding _w sebelum hasil ini.
+// Prep self runEntry untuk COnscreenTimer (non-entity:
+// memset 0x1000 sesudah entity-head variant).
+void diagPrepSelfW(Guards& g, bool origSide) {
+    Side& s = origSide ? g.o : g.r;
+    put<void*>(s.selfBuf, 0, static_cast<void*>(g_genericVtable));
+    put<void*>(s.selfBuf, 0x18, s.auxBuf + 0xB00);
+    put<int16_t>(s.selfBuf, 0x32, 400);
+    s.selfBuf[0x5A] = 2;
+    put<float>(s.selfBuf, 0x08, 10.0f);
+    put<float>(s.selfBuf, 0x0C, 20.0f);
+    put<float>(s.selfBuf, 0x10, 30.0f);
+    std::memset(s.selfBuf, 0, 0x1000);
+}
+void runDiagWInstall(dt::Ctx& c) {
+    static Guards g;
+    fillGenericVtable();
+    g_mode = 2;
+    g_variant = true;
+    g.installGlobals(c);
+    c.check(true, "diag_w checkpoint sesudah installGlobals");
+    for (int side = 0; side < 2; ++side) {
+        const bool origSide = side == 0;
+        g.resetSide(origSide, 0); // seedGlobals + workBuf heap
+        diagPrepSelfW(g, origSide);
+        std::srand(1234);
+        poisonStackHeap();
+        g.snapshotGlobals(origSide);
+        c.check(true, origSide
+                          ? "diag_w checkpoint seed+snapshot orig"
+                          : "diag_w checkpoint seed+snapshot rev");
+    }
+    g.restoreGlobals();
+    c.check(true, "diag_w checkpoint sesudah restoreGlobals");
+}
+void runDiagWOnscreen(dt::Ctx& c, bool origSide) {
+    static Guards g;
+    fillGenericVtable();
+    g_mode = 2;
+    g_variant = true;
+    g.installGlobals(c);
+    g.resetSide(origSide, 0);
+    diagPrepSelfW(g, origSide);
+    const char* sym = "_ZN14COnscreenTimer4SaveEv";
+    void* fn = origSide ? c.origFn(sym) : c.revFn(sym);
+    if (!fn) {
+        c.check(false, sym);
+        g.restoreGlobals();
+        return;
+    }
+    std::srand(1234);
+    poisonStackHeap();
+    c.check(true, origSide ? "diag_w checkpoint sebelum Save orig"
+                           : "diag_w checkpoint sebelum Save rev");
+    Side& s = origSide ? g.o : g.r;
+    reinterpret_cast<FnI>(fn)(
+        s.selfBuf, nullptr, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, nullptr, nullptr, 0.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    c.check(true, origSide ? "diag_w checkpoint sesudah Save orig"
+                           : "diag_w checkpoint sesudah Save rev");
+    g.snapshotGlobals(origSide);
+    g.restoreGlobals();
+}
+// Resolve-check eksplisit kGlobs seed>=100 (pool/ThePaths/
+// sentinel _w): installGlobals meng-alias po/pr bila satu
+// sisi tak ter-resolve, jadi pool absen dynsym (mis.
+// CPools::ms_pObjectPool dkk, TERAMATI triase batch35)
+// ter-seed diam-diam ke storage sisi lain. Case ini resolve
+// langsung tanpa alias dan gagal eksplisit per global;
+// ringkasan pertama agar firstFail memuat daftarnya.
+void runDiagKGlobsResolve(dt::Ctx& c) {
+    g_mode = 2;
+    g_variant = true;
+    std::string missing;
+    int total = 0;
+    for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+        if (kGlobs[i].seed < 100) continue;
+        ++total;
+        void* po = c.origFn(kGlobs[i].sym);
+        void* pr = c.revFn(kGlobs[i].sym);
+        if (!po || !pr) {
+            if (!missing.empty()) missing += ",";
+            missing += kGlobs[i].sym;
+            missing += !po && !pr ? ":both-null"
+                       : !po      ? ":orig-null"
+                                  : ":rev-null";
+        }
+    }
+    const std::string summary =
+        "diag kGlobs seed>=100 tak ter-resolve: " +
+        (missing.empty() ? std::string("-") : missing);
+    c.check(missing.empty(), summary.c_str());
+    for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+        if (kGlobs[i].seed < 100) continue;
+        void* po = c.origFn(kGlobs[i].sym);
+        void* pr = c.revFn(kGlobs[i].sym);
+        c.check(po && pr, kGlobs[i].sym);
+    }
+    c.check(total > 0, "diag kGlobs seed>=100 total");
+}
+
 } // namespace
+
+// Diag batch35 tanpa klaim (lihat helper di atas).
+DT_TEST(save_wave15, save_w15_diag_w_install) {
+    runDiagWInstall(c);
+}
+
+DT_TEST(save_wave15, save_w15_diag_w_onscreen_orig) {
+    runDiagWOnscreen(c, true);
+}
+
+DT_TEST(save_wave15, save_w15_diag_w_onscreen_rev) {
+    runDiagWOnscreen(c, false);
+}
+
+DT_TEST(save_wave15, save_w15_diag_kglobs_resolve) {
+    runDiagKGlobsResolve(c);
+}
 
 // Triage split: save_w15_0 was crash/fail as a group; one
 // entry per case so a crash blocks only itself.

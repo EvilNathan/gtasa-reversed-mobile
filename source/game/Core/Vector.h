@@ -17,8 +17,9 @@ public:
     float y = 0.0f;
     float z = 0.0f;
 
-    CVector() = default;
-    CVector(float x_, float y_, float z_) : x(x_), y(y_), z(z_) {}
+    constexpr CVector() = default;
+    constexpr CVector(float x_, float y_, float z_)
+        : x(x_), y(y_), z(z_) {}
 
     // Original semantics, including the zero-length quirk: when the
     // squared magnitude is <= 0, x is set to 1.0f and y/z are left

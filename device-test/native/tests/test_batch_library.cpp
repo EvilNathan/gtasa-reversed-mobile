@@ -175,9 +175,85 @@ size_t g_heapCur[2] = {0, 0};
 int g_side = 0;
 bool g_inClaim = false;
 bool g_inRecorder = false;
+// Guard perekam (pola cluster A batch34): dipasang SEBELUM
+// string log dibangun dan dilepas sesudah lokal string
+// hancur (dideklarasikan pertama di perekam), agar
+// alokasi/dealokasi perekam sendiri passthrough ke
+// allocator asli, bukan arena/nullptr/rekursi.
+struct RecGuard {
+    bool saved;
+    RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
+    ~RecGuard() { g_inRecorder = saved; }
+};
+// Implementasi asli allocator/libc per DSO: nilai slot GOT
+// lama saat patch (GotPatch.old di patchSink), bukan dlsym
+// RTLD_NEXT. Passthrough memakai old sisi rev bila ada:
+// kode adapter hidup di DSO rev, jadi pasangan alloc/free
+// adapter harus memakai allocator yang sama walau g_side
+// sedang menunjuk sisi orig; alokasi badan klaim hanya
+// terjadi di dalam claim (arena preset + log).
+void* g_realMalloc[2] = {};
+void* g_realFree[2] = {};
+void* g_realMemcpy[2] = {};
+void* g_realMemset[2] = {};
+void* g_realStrncpy[2] = {};
+void* g_realSnprintf[2] = {};
+void* g_realVsnprintf[2] = {};
+void* g_realPthreadCreate[2] = {};
+void* g_realPthreadJoin[2] = {};
+void* g_realAttrInit[2] = {};
+void* g_realAttrSetstacksize[2] = {};
+void* g_realAttrDestroy[2] = {};
+void* g_realMutexUnlock[2] = {};
+void* g_realGetspecific[2] = {};
+void* realFn(void* perSide[2]) {
+    return perSide[1] ? perSide[1] : perSide[0];
+}
+void captureReal(const std::string& name, int side, void* old) {
+    if (!old) return;
+    struct Ent {
+        const char* plain;
+        const char* rev;
+        void** slot;
+    };
+    const Ent ents[] = {
+        {"malloc", "rev_malloc", g_realMalloc},
+        {"free", "rev_free", g_realFree},
+        {"memcpy", "rev_memcpy", g_realMemcpy},
+        {"memset", "rev_memset", g_realMemset},
+        {"strncpy", "rev_strncpy", g_realStrncpy},
+        {"snprintf", "rev_snprintf", g_realSnprintf},
+        {"vsnprintf", "rev_vsnprintf", g_realVsnprintf},
+        {"pthread_create", "rev_pthread_create",
+         g_realPthreadCreate},
+        {"pthread_join", "rev_pthread_join", g_realPthreadJoin},
+        {"pthread_attr_init", "rev_pthread_attr_init",
+         g_realAttrInit},
+        {"pthread_attr_setstacksize",
+         "rev_pthread_attr_setstacksize",
+         g_realAttrSetstacksize},
+        {"pthread_attr_destroy", "rev_pthread_attr_destroy",
+         g_realAttrDestroy},
+        {"pthread_mutex_unlock", "rev_pthread_mutex_unlock",
+         g_realMutexUnlock},
+        {"pthread_getspecific", "rev_pthread_getspecific",
+         g_realGetspecific},
+    };
+    for (const Ent& e : ents) {
+        // Nama polos menang atas rev_: slot polos DSO rev
+        // dipakai adapter sendiri.
+        if (name == e.plain)
+            e.slot[side] = old;
+        else if (name == e.rev && !e.slot[side])
+            e.slot[side] = old;
+    }
+}
 uintptr_t g_origBase = 0;
 std::vector<std::string> g_out;
-void out(const std::string& s) { g_out.push_back(s); }
+void out(const std::string& s) {
+    RecGuard recGuard;
+    g_out.push_back(s);
+}
 std::string num(long long v) { return std::to_string(v); }
 std::string hex32(uint32_t v) {
     char b[16];
@@ -551,6 +627,9 @@ bool patchSink(dt::Ctx& c, Sides& s, void* fnOrig, void* fnRev,
                     s.patches.emplace_back();
                     if (!s.patches.back().apply(slot, value))
                         ok = false;
+                    // Simpan implementasi asli per DSO untuk
+                    // passthrough di luar claim (cluster A).
+                    captureReal(n, side, s.patches.back().old);
                 }
             }
         }
@@ -628,60 +707,110 @@ template <typename T> T atc(const void* base, size_t off) {
 }
 
 // ---------------------------------------------------------- perekam GOT
+// Passthrough cluster A (batch35 save-wave31.md §5):
+// di luar claim (!recActive: seeding/script adapter atau
+// perekam sendiri) panggil implementasi asli dari slot
+// GOT lama; arena/preset/log/counter hanya di dalam
+// claim. Sebelumnya alokasi adapter sesudah patch
+// menerima arena heapAlloc/null dan free tidak pernah
+// membebaskan.
 void* rec_malloc(size_t n) {
+    if (!recActive()) {
+        if (void* real = realFn(g_realMalloc))
+            return reinterpret_cast<void* (*)(size_t)>(real)(n);
+        return nullptr; // setup gagal eksplisit, old belum ada
+    }
     int idx = g_cnt.malloc_++;
     void* r = (idx == g_pre.mallocNullAt) ? nullptr : heapAlloc(n);
-    if (recActive()) {
-        g_inRecorder = true;
+    {
+        RecGuard recGuard;
         out("malloc(n=" + num((long long)n) + ")=" + ptrTag(r));
-        g_inRecorder = false;
     }
     tryMutate({900, 901});
     return r;
 }
 void rec_free(void* p) {
+    if (!recActive()) {
+        // Pointer arena/heap fabrikasi klaim jangan di-free
+        // asli (bocor seperti sebelumnya); sisanya dealokasi
+        // adapter sendiri passthrough.
+        const unsigned char* q =
+            static_cast<const unsigned char*>(p);
+        for (int s = 0; s < 2; ++s)
+            if ((q >= g_arena[s] && q < g_arena[s] + kArenaSize) ||
+                (q >= g_heap[s] && q < g_heap[s] + kHeapSize))
+                return;
+        if (void* real = realFn(g_realFree))
+            reinterpret_cast<void (*)(void*)>(real)(p);
+        return;
+    }
     ++g_cnt.free_;
-    if (recActive()) {
-        g_inRecorder = true;
+    {
+        RecGuard recGuard;
         out("free(" + ptrTag(p) + ")");
-        g_inRecorder = false;
     }
     tryMutate({910, 911, 912});
 }
 void* rec_memcpy(void* dst, const void* src, size_t n) {
+    if (!recActive()) {
+        if (void* real = realFn(g_realMemcpy))
+            return reinterpret_cast<void* (*)(void*, const void*,
+                                               size_t)>(real)(
+                dst, src, n);
+        auto* d = static_cast<unsigned char*>(dst);
+        const auto* s = static_cast<const unsigned char*>(src);
+        for (size_t i = 0; i < n; ++i) d[i] = s[i];
+        return dst;
+    }
     ++g_cnt.memcpy_;
-    if (recActive()) {
-        g_inRecorder = true;
+    {
+        RecGuard recGuard;
         out("memcpy(dst=" + ptrTag(dst) + ",src=" + ptrTag(src) +
             ",n=" + num((long long)n) + ",srcHash=" +
             hashBytes(static_cast<const unsigned char*>(src), n) +
             ")");
-        g_inRecorder = false;
+        std::memcpy(dst, src, n);
     }
-    std::memcpy(dst, src, n);
     tryMutate({920});
     return dst;
 }
 void* rec_memset(void* dst, int v, size_t n) {
+    if (!recActive()) {
+        if (void* real = realFn(g_realMemset))
+            return reinterpret_cast<void* (*)(void*, int, size_t)>(
+                real)(dst, v, n);
+        auto* d = static_cast<unsigned char*>(dst);
+        for (size_t i = 0; i < n; ++i) d[i] = (unsigned char)v;
+        return dst;
+    }
     ++g_cnt.memset_;
-    if (recActive()) {
-        g_inRecorder = true;
+    {
+        RecGuard recGuard;
         out("memset(dst=" + ptrTag(dst) + ",v=" + num(v) +
             ",n=" + num((long long)n) + ")");
-        g_inRecorder = false;
+        std::memset(dst, v, n);
     }
-    std::memset(dst, v, n);
     tryMutate({921});
     return dst;
 }
 char* rec_strncpy(char* dst, const char* src, size_t n) {
-    if (recActive()) {
-        g_inRecorder = true;
+    if (!recActive()) {
+        if (void* real = realFn(g_realStrncpy))
+            return reinterpret_cast<char* (*)(char*, const char*,
+                                              size_t)>(real)(
+                dst, src, n);
+        size_t i = 0;
+        for (; i < n && src[i]; ++i) dst[i] = src[i];
+        for (; i < n; ++i) dst[i] = '\0';
+        return dst;
+    }
+    char* r;
+    {
+        RecGuard recGuard;
         out("strncpy(dst=" + ptrTag(dst) + ",src=" + strTag(src) +
             ",n=" + num((long long)n) + ")");
-        g_inRecorder = false;
+        r = std::strncpy(dst, src, n);
     }
-    char* r = std::strncpy(dst, src, n);
     tryMutate({922});
     return r;
 }
@@ -711,16 +840,23 @@ int rec_sched_yield() {
 }
 int rec_pthread_create(void* thread, const void* attr,
                        void* (*start)(void*), void* arg) {
+    if (!recActive()) {
+        if (void* real = realFn(g_realPthreadCreate))
+            return reinterpret_cast<int (*)(void*, const void*,
+                                            void* (*)(void*),
+                                            void*)>(real)(
+                thread, attr, start, arg);
+        return 0;
+    }
     int idx = g_cnt.create++;
     int r = g_pre.pthreadCreateRet[idx < 4 ? idx : 3];
-    if (recActive()) {
-        g_inRecorder = true;
+    {
+        RecGuard recGuard;
         out("pthread_create(thread=" + ptrTag(thread) +
             ",attr=" + ptrTag(attr) +
             (attr ? ",attrHash=" + hashNorm(attr, 56) : "") +
             ",start=" + ptrTag(reinterpret_cast<void*>(start)) +
             ",arg=" + ptrTag(arg) + ")=" + num(r));
-        g_inRecorder = false;
     }
     if (r == 0 && thread)
         *static_cast<uint64_t*>(thread) = 0xABC000 + idx;
@@ -728,56 +864,78 @@ int rec_pthread_create(void* thread, const void* attr,
     return r;
 }
 int rec_pthread_join(uint64_t thread, void** retval) {
+    if (!recActive()) {
+        if (void* real = realFn(g_realPthreadJoin))
+            return reinterpret_cast<int (*)(uint64_t, void**)>(
+                real)(thread, retval);
+        return 0;
+    }
     ++g_cnt.join;
     int r = g_pre.pthreadJoinRet;
-    if (recActive()) {
-        g_inRecorder = true;
+    {
+        RecGuard recGuard;
         out("pthread_join(thread=" + hex32((uint32_t)thread) +
             ",retval=" + ptrTag(retval) + ")=" + num(r));
-        g_inRecorder = false;
     }
     tryMutate({960, 961});
     return r;
 }
 int rec_attr_init(void* attr) {
+    if (!recActive()) {
+        if (void* real = realFn(g_realAttrInit))
+            return reinterpret_cast<int (*)(void*)>(real)(attr);
+        return 0;
+    }
     int r = g_pre.attrInitRet;
-    if (recActive()) {
-        g_inRecorder = true;
+    {
+        RecGuard recGuard;
         out("pthread_attr_init(attr=" + ptrTag(attr) + ")=" +
             num(r));
-        g_inRecorder = false;
+        if (attr) std::memset(attr, 0x5A, 56);
     }
-    if (attr) std::memset(attr, 0x5A, 56);
     tryMutate({970});
     return r;
 }
 int rec_attr_setstacksize(void* attr, size_t n) {
+    if (!recActive()) {
+        if (void* real = realFn(g_realAttrSetstacksize))
+            return reinterpret_cast<int (*)(void*, size_t)>(real)(
+                attr, n);
+        return 0;
+    }
     int r = g_pre.attrSetRet;
-    if (recActive()) {
-        g_inRecorder = true;
+    {
+        RecGuard recGuard;
         out("pthread_attr_setstacksize(attr=" + ptrTag(attr) +
             ",n=" + num((long long)n) + ")=" + num(r));
-        g_inRecorder = false;
     }
     tryMutate({971});
     return r;
 }
 int rec_attr_destroy(void* attr) {
-    if (recActive()) {
-        g_inRecorder = true;
+    if (!recActive()) {
+        if (void* real = realFn(g_realAttrDestroy))
+            return reinterpret_cast<int (*)(void*)>(real)(attr);
+        return 0;
+    }
+    {
+        RecGuard recGuard;
         out("pthread_attr_destroy(attr=" + ptrTag(attr) +
             ",attrHash=" + hashNorm(attr, 56) + ")=0");
-        g_inRecorder = false;
     }
     tryMutate({972});
     return 0;
 }
 int rec_mutex_unlock(void* m) {
+    if (!recActive()) {
+        if (void* real = realFn(g_realMutexUnlock))
+            return reinterpret_cast<int (*)(void*)>(real)(m);
+        return 0;
+    }
     int r = g_pre.mutexUnlockRet;
-    if (recActive()) {
-        g_inRecorder = true;
+    {
+        RecGuard recGuard;
         out("pthread_mutex_unlock(" + ptrTag(m) + ")=" + num(r));
-        g_inRecorder = false;
     }
     tryMutate({980, 981});
     return r;
@@ -795,12 +953,17 @@ void rec_assert2(const char* file, int line, const char* func,
     tryMutate({982});
 }
 void* rec_getspecific(unsigned key) {
+    if (!recActive()) {
+        if (void* real = realFn(g_realGetspecific))
+            return reinterpret_cast<void* (*)(unsigned)>(real)(
+                key);
+        return nullptr;
+    }
     void* r = g_pre.getspecificRet;
-    if (recActive()) {
-        g_inRecorder = true;
+    {
+        RecGuard recGuard;
         out("pthread_getspecific(key=" + num(key) + ")=" +
             ptrTag(r));
-        g_inRecorder = false;
     }
     tryMutate({983, 984});
     return r;
@@ -808,29 +971,53 @@ void* rec_getspecific(unsigned key) {
 int rec_snprintf(char* dst, size_t n, const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    int real = std::vsnprintf(dst, n, fmt, ap);
-    va_end(ap);
-    int r = g_pre.snprintfRet == -999 ? real : g_pre.snprintfRet;
-    if (recActive()) {
-        g_inRecorder = true;
+    if (!recActive()) {
+        // Teruskan ke vsnprintf asli (variadic tidak bisa
+        // diteruskan apa adanya).
+        int r;
+        if (void* real = realFn(g_realVsnprintf))
+            r = reinterpret_cast<int (*)(char*, size_t,
+                                         const char*, va_list)>(
+                real)(dst, n, fmt, ap);
+        else
+            r = std::vsnprintf(dst, n, fmt, ap);
+        va_end(ap);
+        return r;
+    }
+    int r;
+    {
+        // Guard sebelum format: std::vsnprintf adapter bisa
+        // masuk rec_vsnprintf lewat GOT yang sama; di dalam
+        // guard ia passthrough, bukan log/preset ganda.
+        RecGuard recGuard;
+        int real = std::vsnprintf(dst, n, fmt, ap);
+        r = g_pre.snprintfRet == -999 ? real : g_pre.snprintfRet;
         out("snprintf(dst=" + ptrTag(dst) +
             ",n=" + num((long long)n) + ",fmt=" + strTag(fmt) +
             ",isi=" + strTag(dst) + ")=" + num(r));
-        g_inRecorder = false;
     }
+    va_end(ap);
     tryMutate({990, 991});
     return r;
 }
 int rec_vsnprintf(char* dst, size_t n, const char* fmt,
                   va_list ap) {
-    int real = std::vsnprintf(dst, n, fmt, ap);
-    int r = g_pre.vsnprintfRet == -999 ? real : g_pre.vsnprintfRet;
-    if (recActive()) {
-        g_inRecorder = true;
+    if (!recActive()) {
+        if (void* real = realFn(g_realVsnprintf))
+            return reinterpret_cast<int (*)(char*, size_t,
+                                            const char*,
+                                            va_list)>(real)(
+                dst, n, fmt, ap);
+        return std::vsnprintf(dst, n, fmt, ap);
+    }
+    int r;
+    {
+        RecGuard recGuard;
+        int real = std::vsnprintf(dst, n, fmt, ap);
+        r = g_pre.vsnprintfRet == -999 ? real : g_pre.vsnprintfRet;
         out("vsnprintf(dst=" + ptrTag(dst) +
             ",n=" + num((long long)n) + ",fmt=" + strTag(fmt) +
             ",isi=" + strTag(dst) + ")=" + num(r));
-        g_inRecorder = false;
     }
     tryMutate({992});
     return r;

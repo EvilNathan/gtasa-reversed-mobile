@@ -100,10 +100,11 @@
 //   (L39/L40/L41/L42/L46): adapter men-seed semua salinan
 //   yang ter-resolve (plain + mangled) dengan sentinel/
 //   nilai yang sama seperti storage plain orig
-//   (s_event_globalThiz plain dynsym TERAMATI wave32;
-//   INFERENSI TU-TU ini memakai salinan plain yang sama
-//   -- bila ternyata _ZL, thiz tercatat null vs sentinel
-//   dan case gagal eksplisit, bukan pass diam-diam).
+//   (KOREKSI batch35 lapis2: s_event_globalThiz orig
+//   static 0x8B60C0 dan empat slot EGL orig static
+//   0x8B79B0..0x8B79C8, semuanya di-seed by-address via
+//   anchor TheCamera; rev plain rev_s_*; seedGlobal rev
+//   plain, bukan mangled).
 // - OS_FileRename: sig Java (String,String,I)Z tapi int
 //   ketiga tidak pernah dilewatkan (quirk, preseden
 //   AND_FileRename wave32); recorder tidak membaca slot
@@ -701,11 +702,22 @@ struct Sides {
     bool ok = false;
 };
 
+// Slot orig static tak ter-ekspor (batch35 lapis2 wave36:
+// empat slot EGL) diambil by-address dari anchor TheCamera
+// (dynsym 0xBBA8D0; c.origAt loader hanya alamat ledger
+// fungsi, bukan data -- preseden wave23).
+void** origAtData(dt::Ctx& c, unsigned addr) {
+    unsigned char* anchor = c.orig<unsigned char*>("TheCamera");
+    return anchor ? reinterpret_cast<void**>(anchor - 0xBBA8D0 +
+                                             addr)
+                  : nullptr;
+}
 bool seedSlot(dt::Ctx& c, const char* origName,
               const char* revMangled, const char* method,
-              const char* sig) {
+              const char* sig, unsigned origAddr = 0) {
     void* sentinel = methodSentinel(method, sig);
-    void** o = c.orig<void**>(origName);
+    void** o = origAddr ? origAtData(c, origAddr)
+                        : c.orig<void**>(origName);
     if (!o) {
         c.check(false, origName);
         return false;
@@ -730,13 +742,16 @@ bool seedSlot(dt::Ctx& c, const char* origName,
     }
     return true;
 }
-// Global per sisi: orig plain wajib, rev mangled wajib,
-// rev plain opsional ikut di-seed bila ada.
+// Global per sisi: orig plain wajib; rev plain (storage
+// rev_s_*/rev_<plain>, batch35 lapis2 wave36) didahulukan,
+// rev mangled kandidat cadangan. ELF libdtrev: global di
+// bawah hanya punya salinan plain, bukan mangled.
 template <typename T>
 bool seedGlobal(dt::Ctx& c, const char* plain,
                 const char* revMangled, T*& o, T*& r) {
     o = c.orig<T*>(plain);
-    r = c.rev<T*>(revMangled);
+    r = c.rev<T*>(plain);
+    if (!r) r = c.rev<T*>(revMangled);
     if (!o || !r) {
         c.check(false, plain);
         return false;
@@ -763,6 +778,7 @@ bool setup(dt::Ctx& c, Sides& s) {
         const char* revMangled;
         const char* method;
         const char* sig;
+        unsigned origAddr = 0; // orig static by-address
     };
     static const Slot kSlots[] = {
         {"s_getGamepadType", "_Z16s_getGamepadType",
@@ -796,22 +812,24 @@ bool setup(dt::Ctx& c, Sides& s) {
         {"s_FileGetArchiveName", "_Z20s_FileGetArchiveName",
          "FileGetArchiveName", "(I)Ljava/lang/String;"},
         {"s_initEGL", "_Z9s_initEGL", "InitEGLAndGLES2",
-         "(I)Z"},
+         "(I)Z", 0x8B79B0},
         {"s_makeCurrent", "_Z13s_makeCurrent", "makeCurrent",
-         "()Z"},
+         "()Z", 0x8B79B8},
         {"s_unMakeCurrent", "_Z15s_unMakeCurrent",
-         "unMakeCurrent", "()Z"},
-        {"s_swap", "_Z6s_swap", "swapBuffers", "()Z"},
+         "unMakeCurrent", "()Z", 0x8B79C0},
+        {"s_swap", "_Z6s_swap", "swapBuffers", "()Z",
+         0x8B79C8},
         {"s_ScreenSetWakeLock", "_Z19s_ScreenSetWakeLock",
          "ScreenSetWakeLock", "(Z)V"},
     };
     for (const Slot& slot : kSlots)
         if (!seedSlot(c, slot.orig, slot.revMangled,
-                      slot.method, slot.sig))
+                      slot.method, slot.sig, slot.origAddr))
             return false;
 
-    // thiz: orig plain + semua salinan rev yang ada.
-    void** oThiz = c.orig<void**>("s_event_globalThiz");
+    // thiz: orig static 0x8B60C0 by-address + semua salinan
+    // rev yang ada.
+    void** oThiz = origAtData(c, 0x8B60C0);
     if (!oThiz) {
         c.check(false, "w36 orig s_event_globalThiz");
         return false;

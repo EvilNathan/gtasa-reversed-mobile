@@ -326,18 +326,22 @@ alignas(16) unsigned char g_params[16];
 alignas(16) MemFuncs g_memArg;
 alignas(16) unsigned char g_freeList[0x38];
 
+// sent() hanya untuk pemakaian runtime; sentinel namespace
+// HARUS reinterpret_cast langsung (constant initialization),
+// karena .init_array libdtrev di-neuter (batch35 lapis2 wave45:
+// sentinel via sent() non-constexpr tetap null dua sisi).
 void* sent(uintptr_t v) { return reinterpret_cast<void*>(v); }
-void* const kCam = sent(0x61000);
-void* const kWorld = sent(0x61010);
-void* const kMetrics = sent(0x61020);
-void* const kMutex = sent(0x61030);
-void* const kDgCam = sent(0x61040);
-void* const kDgMem = sent(0x61050);
-void* const kEntry = sent(0x61060);
-void* const kRealloc = sent(0x61070);
-void* const kCalloc = sent(0x61080);
-void* const kAllocSent = sent(0x61090);
-void* const kFreeSent = sent(0x610A0);
+void* const kCam = reinterpret_cast<void*>(uintptr_t(0x61000));
+void* const kWorld = reinterpret_cast<void*>(uintptr_t(0x61010));
+void* const kMetrics = reinterpret_cast<void*>(uintptr_t(0x61020));
+void* const kMutex = reinterpret_cast<void*>(uintptr_t(0x61030));
+void* const kDgCam = reinterpret_cast<void*>(uintptr_t(0x61040));
+void* const kDgMem = reinterpret_cast<void*>(uintptr_t(0x61050));
+void* const kEntry = reinterpret_cast<void*>(uintptr_t(0x61060));
+void* const kRealloc = reinterpret_cast<void*>(uintptr_t(0x61070));
+void* const kCalloc = reinterpret_cast<void*>(uintptr_t(0x61080));
+void* const kAllocSent = reinterpret_cast<void*>(uintptr_t(0x61090));
+void* const kFreeSent = reinterpret_cast<void*>(uintptr_t(0x610A0));
 
 // Alamat pair untuk normalisasi nama ctor/dtor + AllocReal.
 struct NamedAddr {

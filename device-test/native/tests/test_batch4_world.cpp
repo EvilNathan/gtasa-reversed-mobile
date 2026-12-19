@@ -1871,8 +1871,8 @@ static const GDesc gd0[] = {
     {"_ZN10CStreaming19ms_disableStreamingE", 0x8f2180, 0x1, "rev__ZN10CStreaming19ms_disableStreamingE", false, 0x1},
     {"_ZN10CStreaming16ms_aInfoForModelE", 0x8f2184, 0x807f0, "rev__ZN10CStreaming16ms_aInfoForModelE", false, 0x2000},
     {"_ZN10CStreaming15ms_imageOffsetsE", 0x972974, 0x18, "rev__ZN10CStreaming15ms_imageOffsetsE", false, 0x18},
-    {"_ZN10CStreaming13ms_imageSizesE", 0x97298c, 0x18, "rev__ZN10CStreaming13ms_imageSizesE", false, 0x18},
-    {"_ZN10CStreaming23ms_interiorImageOffsetsE", 0x9729a4, 0x8, "rev__ZN10CStreaming23ms_interiorImageOffsetsE", false, 0x8},
+    {"_ZN10CStreaming13ms_imageSizesE", 0x97298c, 0x18, "rev__ZN10CStreaming13ms_imageSizesE", true, 0x18},
+    {"_ZN10CStreaming23ms_interiorImageOffsetsE", 0x9729a4, 0x8, "rev__ZN10CStreaming23ms_interiorImageOffsetsE", true, 0x8},
     {"_ZN10CStreaming12ms_imageSizeE", 0x9729ac, 0x4, "rev__ZN10CStreaming12ms_imageSizeE", false, 0x4},
     {"_ZN10CStreaming16ms_lastImageReadE", 0x9729b0, 0x4, "rev__ZN10CStreaming16ms_lastImageReadE", false, 0x4},
     {"_ZN10CStreaming19ms_pStartLoadedListE", 0x9729b8, 0x8, "rev__ZN10CStreaming19ms_pStartLoadedListE", false, 0x8},
@@ -2008,8 +2008,8 @@ static const GDesc gd1[] = {
     {"_ZN10CStreaming19ms_disableStreamingE", 0x8f2180, 0x1, "rev__ZN10CStreaming19ms_disableStreamingE", false, 0x1},
     {"_ZN10CStreaming16ms_aInfoForModelE", 0x8f2184, 0x807f0, "rev__ZN10CStreaming16ms_aInfoForModelE", false, 0x2000},
     {"_ZN10CStreaming15ms_imageOffsetsE", 0x972974, 0x18, "rev__ZN10CStreaming15ms_imageOffsetsE", false, 0x18},
-    {"_ZN10CStreaming13ms_imageSizesE", 0x97298c, 0x18, "rev__ZN10CStreaming13ms_imageSizesE", false, 0x18},
-    {"_ZN10CStreaming23ms_interiorImageOffsetsE", 0x9729a4, 0x8, "rev__ZN10CStreaming23ms_interiorImageOffsetsE", false, 0x8},
+    {"_ZN10CStreaming13ms_imageSizesE", 0x97298c, 0x18, "rev__ZN10CStreaming13ms_imageSizesE", true, 0x18},
+    {"_ZN10CStreaming23ms_interiorImageOffsetsE", 0x9729a4, 0x8, "rev__ZN10CStreaming23ms_interiorImageOffsetsE", true, 0x8},
     {"_ZN10CStreaming12ms_imageSizeE", 0x9729ac, 0x4, "rev__ZN10CStreaming12ms_imageSizeE", false, 0x4},
     {"_ZN10CStreaming16ms_lastImageReadE", 0x9729b0, 0x4, "rev__ZN10CStreaming16ms_lastImageReadE", false, 0x4},
     {"_ZN10CStreaming19ms_pStartLoadedListE", 0x9729b8, 0x8, "rev__ZN10CStreaming19ms_pStartLoadedListE", false, 0x8},
@@ -2258,11 +2258,11 @@ static const GDesc gd2[] = {
     {"_ZN10CStreaming24desiredNumVehiclesLoadedE", 0x85ebdc, 0x4, "rev__ZN10CStreaming24desiredNumVehiclesLoadedE", false, 0x4},
     {"_ZL29bLoadVehiclesWhenLoadingScene", 0x85ebe0, 0x4, "rev__ZL29bLoadVehiclesWhenLoadingScene", true, 0x4},
     {"_ZN9CIplStore8ms_pPoolE", 0x8be3a8, 0x8, "rev__ZN9CIplStore8ms_pPoolE", false, 0x8},
-    {"_ZN9CIplStore8m_onlyBBE", 0x8be3b0, 0x8, "rev__ZN9CIplStore8m_onlyBBE", false, 0x8},
+    {"_ZN9CIplStore8m_onlyBBE", 0x8be3b0, 0x8, "rev__ZN9CIplStore8m_onlyBBE", true, 0x8},
     {"_ZN9CIplStore12ms_pQuadTreeE", 0x8be3b8, 0x8, "rev__ZN9CIplStore12ms_pQuadTreeE", false, 0x8},
     {"_ZL8gIplPosn", 0x8be3c0, 0xc, "rev__ZN12_GLOBAL__N_18gIplPosnE", true, 0xc},
     {"_ZL13gCheckIplPosn", 0x8be3cc, 0x4, "rev__ZN12_GLOBAL__N_113gCheckIplPosnE", true, 0x4},
-    {"_ZL20numEntityIndexArrays", 0x8be3d0, 0x8, "rev__ZN12_GLOBAL__N_120numEntityIndexArraysE", true, 0x8},
+    {"_ZL20numEntityIndexArrays", 0x8be3d0, 0x4, "rev__ZN12_GLOBAL__N_120numEntityIndexArraysE", true, 0x4},
     {"_ZL21ppEntityArrayToUpdate", 0x8be3d8, 0x8, "rev__ZN12_GLOBAL__N_121ppEntityArrayToUpdateE", true, 0x8},
     {"_ZL18ppEntityIndexArray", 0x8be3e0, 0x140, "rev__ZN12_GLOBAL__N_118ppEntityIndexArrayE", true, 0x140},
     {"_ZL14entityAreaCode", 0x8be520, 0x4, "rev__ZN12_GLOBAL__N_117entityAreaCodeIplE", true, 0x4},
@@ -2271,8 +2271,8 @@ static const GDesc gd2[] = {
     {"_ZN10CStreaming19ms_disableStreamingE", 0x8f2180, 0x1, "rev__ZN10CStreaming19ms_disableStreamingE", false, 0x1},
     {"_ZN10CStreaming16ms_aInfoForModelE", 0x8f2184, 0x807f0, "rev__ZN10CStreaming16ms_aInfoForModelE", false, 0x2000},
     {"_ZN10CStreaming15ms_imageOffsetsE", 0x972974, 0x18, "rev__ZN10CStreaming15ms_imageOffsetsE", false, 0x18},
-    {"_ZN10CStreaming13ms_imageSizesE", 0x97298c, 0x18, "rev__ZN10CStreaming13ms_imageSizesE", false, 0x18},
-    {"_ZN10CStreaming23ms_interiorImageOffsetsE", 0x9729a4, 0x8, "rev__ZN10CStreaming23ms_interiorImageOffsetsE", false, 0x8},
+    {"_ZN10CStreaming13ms_imageSizesE", 0x97298c, 0x18, "rev__ZN10CStreaming13ms_imageSizesE", true, 0x18},
+    {"_ZN10CStreaming23ms_interiorImageOffsetsE", 0x9729a4, 0x8, "rev__ZN10CStreaming23ms_interiorImageOffsetsE", true, 0x8},
     {"_ZN10CStreaming12ms_imageSizeE", 0x9729ac, 0x4, "rev__ZN10CStreaming12ms_imageSizeE", false, 0x4},
     {"_ZN10CStreaming16ms_lastImageReadE", 0x9729b0, 0x4, "rev__ZN10CStreaming16ms_lastImageReadE", false, 0x4},
     {"_ZN10CStreaming19ms_pStartLoadedListE", 0x9729b8, 0x8, "rev__ZN10CStreaming19ms_pStartLoadedListE", false, 0x8},
@@ -2595,13 +2595,13 @@ static const GDesc gd5[] = {
     {"gpMoonMask", 0xcc4ce8, 0x8, "rev_gpMoonMask", false, 0x8},
     {"_ZN7CClouds13CloudRotationE", 0xcc4cf0, 0x4, "rev__ZN7CClouds13CloudRotationE", false, 0x4},
     {"_ZN7CClouds18IndividualRotationE", 0xcc4cf4, 0x4, "rev__ZN7CClouds18IndividualRotationE", false, 0x4},
-    {"_ZN7CClouds12ms_colourTopE", 0xcc4cf8, 0x4, "rev__ZN7CClouds12ms_colourTopE", false, 0x4},
-    {"_ZN7CClouds15ms_colourBottomE", 0xcc4cfc, 0x4, "rev__ZN7CClouds15ms_colourBottomE", false, 0x4},
-    {"_ZN7CClouds11ms_horizonZE", 0xcc4d00, 0x4, "rev__ZN7CClouds11ms_horizonZE", false, 0x4},
+    {"_ZN7CClouds12ms_colourTopE", 0xcc4cf8, 0x4, "rev__ZN7CClouds12ms_colourTopE", true, 0x4},
+    {"_ZN7CClouds15ms_colourBottomE", 0xcc4cfc, 0x4, "rev__ZN7CClouds15ms_colourBottomE", true, 0x4},
+    {"_ZN7CClouds11ms_horizonZE", 0xcc4d00, 0x4, "rev__ZN7CClouds11ms_horizonZE", true, 0x4},
     {"_ZN7CClouds13ms_cameraRollE", 0xcc4d04, 0x4, "rev__ZN7CClouds13ms_cameraRollE", false, 0x4},
-    {"_ZN7CClouds14ms_HorizonTiltE", 0xcc4d08, 0x4, "rev__ZN7CClouds14ms_HorizonTiltE", false, 0x4},
-    {"_ZN7CClouds17m_fFrothIntensityE", 0xcc4d0c, 0x4, "rev__ZN7CClouds17m_fFrothIntensityE", false, 0x4},
-    {"_ZN7CClouds12m_FrothCoorsE", 0xcc4d10, 0xc, "rev__ZN7CClouds12m_FrothCoorsE", false, 0xc},
+    {"_ZN7CClouds14ms_HorizonTiltE", 0xcc4d08, 0x4, "rev__ZN7CClouds14ms_HorizonTiltE", true, 0x4},
+    {"_ZN7CClouds17m_fFrothIntensityE", 0xcc4d0c, 0x4, "rev__ZN7CClouds17m_fFrothIntensityE", true, 0x4},
+    {"_ZN7CClouds12m_FrothCoorsE", 0xcc4d10, 0xc, "rev__ZN7CClouds12m_FrothCoorsE", true, 0xc},
     {"_ZN7CClouds25m_VolumetricCloudsUsedNumE", 0xcc4d1c, 0x4, "rev__ZN7CClouds25m_VolumetricCloudsUsedNumE", false, 0x4},
     {"_ZN7CClouds29m_fVolumetricCloudMaxDistanceE", 0xcc4d20, 0x8, "rev__ZN7CClouds29m_fVolumetricCloudMaxDistanceE", false, 0x8},
     {"_ZN7CClouds5ms_vcE", 0xcc4d28, 0x16b0, "rev__ZN7CClouds5ms_vcE", false, 0x400},
@@ -3049,7 +3049,27 @@ void seedGroupB4(int group,int variant){
     g_invokeCallback=true;
 }
 
-struct CaseDef { const char* mangled; uintptr_t addr; int kind; int group; const char* wantSink; const char* mutSink; };
+struct CaseDef { const char* mangled; uintptr_t addr; int kind; int group; const char* wantSink; const char* mutSink;
+    // Steer seed per-case agar want/mutSink benar-benar
+    // tercapai di jalur nyata (batch35 lapis-2), bukan want
+    // mustahil: 1 scanCode=0xFFFF (nextScanCode ->
+    // ClearScanCodes), 2 settings quality=1 (hindari
+    // DoShadowThisFrame early-return high-quality sebelum
+    // FindPlayerVehicle), 3 veh+0x734=9 (gerbang
+    // FindPlayerVehicle di StoreCarLightShadow).
+    int seedTweak = 0; };
+void seedTweakB4(int tweak) {
+    if (tweak == 1) {
+        int sc = globIdx("_ZN6CWorld19ms_nCurrentScanCodeE");
+        if (sc >= 0)
+            *reinterpret_cast<uint16_t*>(glob(g_side, sc)) =
+                0xFFFF;
+    } else if (tweak == 2) {
+        gI32("_ZN14MobileSettings8settingsE", 0xD8, 1);
+    } else if (tweak == 3) {
+        fabI32(g_side, 1, 0x734, 9);
+    }
+}
 int g_kind=0; int g_variant=0; int g_group=0;
 void invokeKind() {
     void* fn = g_claimFn[g_side];
@@ -3140,10 +3160,10 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
     if(!setup(c,s,saved,def.mangled,def.addr,nullptr,0,callees,nCallee,gd,nGlob,sinks,nSink,callbacks,nCb,what.c_str())) return;
     g_kind=def.kind; g_group=def.group; g_invokeFn=[] { invokeKind(); };
     std::string base=std::string("b4 ")+def.mangled;
-    script(c,{std::string(def.wantSink)+"[sink]","state "},{"asing"},(base+" dasar").c_str(),[&](int){g_variant=0;seedGroupB4(def.group,0);invokeClaim();dumpState();});
-    script(c,{"state "},{"asing"},(base+" varian").c_str(),[&](int){g_variant=1;seedGroupB4(def.group,1);invokeClaim();dumpState();});
-    script(c,{"mutasi(mode=1)","state "},{"asing"},(base+" reentransi").c_str(),[&](int){g_variant=0;seedGroupB4(def.group,0);setMutate(def.mutSink,1,1,[](int){invokeClaim();});invokeClaim();dumpState();});
-    script(c,{"mutasi(mode=2)","state "},{"asing"},(base+" mutasi").c_str(),[&](int){g_variant=0;seedGroupB4(def.group,0);setMutate(def.mutSink,1,2,[](int){fabU8(g_side,2,2,20);fabVec(g_side,1,8,{11.0f,21.0f,31.0f});if(g_nGlob>0)glob(g_side,0)[0]^=1;});invokeClaim();dumpState();});
+    script(c,{std::string(def.wantSink)+"[sink]","state "},{"asing"},(base+" dasar").c_str(),[&](int){g_variant=0;seedGroupB4(def.group,0);seedTweakB4(def.seedTweak);invokeClaim();dumpState();});
+    script(c,{"state "},{"asing"},(base+" varian").c_str(),[&](int){g_variant=1;seedGroupB4(def.group,1);seedTweakB4(def.seedTweak);invokeClaim();dumpState();});
+    script(c,{"mutasi(mode=1)","state "},{"asing"},(base+" reentransi").c_str(),[&](int){g_variant=0;seedGroupB4(def.group,0);seedTweakB4(def.seedTweak);setMutate(def.mutSink,1,1,[](int){invokeClaim();});invokeClaim();dumpState();});
+    script(c,{"mutasi(mode=2)","state "},{"asing"},(base+" mutasi").c_str(),[&](int){g_variant=0;seedGroupB4(def.group,0);seedTweakB4(def.seedTweak);setMutate(def.mutSink,1,2,[](int){fabU8(g_side,2,2,20);fabVec(g_side,1,8,{11.0f,21.0f,31.0f});if(g_nGlob>0)glob(g_side,0)[0]^=1;});invokeClaim();dumpState();});
 }
 } // namespace batch4world
 
@@ -3245,16 +3265,16 @@ DT_TEST(batch4world, b4_ciplstore_loadallremainingipls, "_ZN9CIplStore20LoadAllR
     batch4world::runCase(c, {"_ZN9CIplStore20LoadAllRemainingIplsEv", 0x33d0dc, 31, 2, "isCacheLoading", "isCacheLoading"});
 }
 DT_TEST(batch4world, b4_cshadows_storestaticshadow, "_ZN8CShadows17StoreStaticShadowEyhP9RwTextureP7CVectorffffshhhfffbf") {
-    batch4world::runCase(c, {"_ZN8CShadows17StoreStaticShadowEyhP9RwTextureP7CVectorffffshhhfffbf", 0x6dd6a4, 32, 3, "ClearScanCodes", "ClearScanCodes"});
+    batch4world::runCase(c, {"_ZN8CShadows17StoreStaticShadowEyhP9RwTextureP7CVectorffffshhhfffbf", 0x6dd6a4, 32, 3, "ClearScanCodes", "ClearScanCodes", 1});
 }
 DT_TEST(batch4world, b4_cshadows_generatepolysforstaticshadow, "_ZN8CShadows28GeneratePolysForStaticShadowEs") {
-    batch4world::runCase(c, {"_ZN8CShadows28GeneratePolysForStaticShadowEs", 0x6dd99c, 33, 3, "ClearScanCodes", "ClearScanCodes"});
+    batch4world::runCase(c, {"_ZN8CShadows28GeneratePolysForStaticShadowEs", 0x6dd99c, 33, 3, "ClearScanCodes", "ClearScanCodes", 1});
 }
 DT_TEST(batch4world, b4_cshadows_storeshadowforvehicle, "_ZN8CShadows21StoreShadowForVehicleEP8CVehicle12VEH_SHD_TYPE") {
-    batch4world::runCase(c, {"_ZN8CShadows21StoreShadowForVehicleEP8CVehicle12VEH_SHD_TYPE", 0x6dde2c, 34, 3, "FindPlayerVehicle", "FindPlayerVehicle"});
+    batch4world::runCase(c, {"_ZN8CShadows21StoreShadowForVehicleEP8CVehicle12VEH_SHD_TYPE", 0x6dde2c, 34, 3, "FindPlayerVehicle", "FindPlayerVehicle", 2});
 }
 DT_TEST(batch4world, b4_cshadows_storecarlightshadow, "_ZN8CShadows19StoreCarLightShadowEP8CVehicleiP9RwTextureP7CVectorffffhhhf") {
-    batch4world::runCase(c, {"_ZN8CShadows19StoreCarLightShadowEP8CVehicleiP9RwTextureP7CVectorffffhhhf", 0x6de444, 35, 3, "FindPlayerVehicle", "FindPlayerVehicle"});
+    batch4world::runCase(c, {"_ZN8CShadows19StoreCarLightShadowEP8CVehicleiP9RwTextureP7CVectorffffhhhf", 0x6de444, 35, 3, "FindPlayerVehicle", "FindPlayerVehicle", 3});
 }
 DT_TEST(batch4world, b4_cshadows_storeshadowforpole, "_ZN8CShadows18StoreShadowForPoleEP7CEntityfffffj") {
     batch4world::runCase(c, {"_ZN8CShadows18StoreShadowForPoleEP7CEntityfffffj", 0x6dec0c, 36, 3, "AllocateMatrix", "AllocateMatrix"});

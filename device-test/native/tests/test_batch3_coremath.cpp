@@ -484,7 +484,7 @@ Global g_globals[] = {
     {"_ZN9CRenderer24ms_bRenderOutsideTunnelsE", 0xBD3E10, 1, false},
     {"_ZN9CRenderer24ms_nNoOfVisibleSuperLodsE", 0xBCF8F0, 4, false},
     {"_ZN9CRenderer25ms_nNoOfInVisibleEntitiesE", 0xBCF8EC, 4, false},
-    {"_ZN9CRenderer28ScanSectorList_RequestModelsEii", 0x4F6BE0, 724, true},
+    {"_ZN9CRenderer28ScanSectorList_RequestModelsEii", 0x4F6BE0, 444, true},  // dynsym orig 444 < rev 976
     {"_ZTV15CEventAttractor", 0x82DA30, 160, true},
     {"_ZTV17CAnimatedBuilding", 0x824F68, 200, true},
     {"_ZTV21CHIDJoystickAndroidTV", 0x825268, 192, true},
@@ -2264,6 +2264,14 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
              off += sizeof(Elf64_Rela)) {
             const auto* rel = reinterpret_cast<const Elf64_Rela*>(
                 ranges[r] + off);
+            // Hanya slot GOT asli; ABS64 .data.rel.ro (mis.
+            // RsGlobal+addend, entri vtable) bukan slot GOT
+            // dan tidak di-patch/validasi (cluster C
+            // crash-lapis2; pola audioweap/batch4_world).
+            unsigned type = ELF64_R_TYPE(rel->r_info);
+            if (type != R_AARCH64_JUMP_SLOT &&
+                type != R_AARCH64_GLOB_DAT)
+                continue;
             unsigned sym = ELF64_R_SYM(rel->r_info);
             if (!sym) continue;
             const auto* s = reinterpret_cast<const Elf64_Sym*>(
@@ -2316,12 +2324,19 @@ struct GlobalRestore {
     bool active = false;
     ~GlobalRestore() {
         if (!active) return;
-        for (auto& g : g_globals)
+        // keep = RO (.text/.rodata/vtable RELRO) atau tabel
+        // konstan: tidak di-seed/dimutasi, jadi tidak ada
+        // yang dipulihkan; restore memcpy ke halaman RO =
+        // SIGSEGV teardown (cluster B crash-lapis2).
+        // Skip, jangan mprotect halaman RO/.text.
+        for (auto& g : g_globals) {
+            if (g.keep) continue;
             for (int s = 0; s < 2; ++s)
                 if (g.storage[s] && !g.saved[s].empty() &&
                     (s == 0 || !g.shared))
                     std::memcpy(g.storage[s], g.saved[s].data(),
                                 g.size);
+        }
     }
 };
 
@@ -2383,12 +2398,18 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
     }
     c.check(ok, (std::string(what) + " global kedua DSO").c_str());
     if (!ok) return false;
-    for (auto& g : g_globals)
+    // Save hanya non-keep (lihat GlobalRestore): membaca
+    // keep RO memang aman, tetapi ukurannya tidak boleh
+    // dipercaya untuk restore dan tidak ada mutasi yang
+    // perlu dipulihkan.
+    for (auto& g : g_globals) {
+        if (g.keep) continue;
         for (int s = 0; s < 2; ++s) {
             g.saved[s].assign(g.size, 0);
             if (s == 0 || !g.shared)
                 std::memcpy(g.saved[s].data(), g.storage[s], g.size);
         }
+    }
     grestore.active = true;
     for (int s = 0; s < kNumSinks; ++s) {
         bool excluded = false;

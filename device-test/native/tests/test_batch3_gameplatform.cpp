@@ -226,6 +226,11 @@ struct GlobDef {
     u32 origAddr;
     u32 size;
     bool got;  // slot GOT harus menunjuk storage sisi itu
+    // rev tidak punya simbol ini (guard static trivial yang
+    // teroptimasi / komponen mati SRA): sisi rev nullptr,
+    // hanya orig di-seed/save-restore. Asimetri dinyatakan,
+    // bukan ditutupi (batch35 lapis-2).
+    bool revOptional = false;
 };
 
 struct Preset {
@@ -781,7 +786,7 @@ const GlobDef kGlobs[] = {
     {"SequenceElements", "rev__ZL16SequenceElements", 0x976878, 0x4, false},
     {"SequenceRandomOffset", "rev__ZL20SequenceRandomOffset", 0x97687C, 0x4, false},
     {"bSequenceOtherWay", "rev__ZL17bSequenceOtherWay", 0x976880, 0x1, false},
-    {"apCarsToKeep", "rev__ZL13apCarsToKeep", 0x976860, 0x10, false},
+    {"apCarsToKeep", "rev__ZL12apCarsToKeep", 0x976860, 0x10, false},
     {"gFireManager", "rev_gFireManager", 0xBC12D8, 0xD28, true},
     {"gString", "rev_gString", 0xBC0CE8, 0x160, true},
     {"cdSemaphore", "rev_cdSemaphore", 0x8EAA08, 0x8, true},
@@ -845,21 +850,35 @@ const GlobDef kGlobs[] = {
     {"PresetViews", "rev__ZL11PresetViews", 0xC9B388, 0x8, false},
     {"NumPresetViews", "rev__ZL14NumPresetViews", 0xC9B380, 0x4, false},
     {"CurrentPresetView", "rev__ZL17CurrentPresetView", 0x88CD2C, 0x4, false},
-    {"gChannelRequestQ", "rev__ZL16gChannelRequestQ", 0x8EAA20, 0x18, false},
+    // gChannelRequestQ rev terbelah SRA (batch35): seed/
+    // snapshot per potongan, pemetaan field terbukti disasm
+    // rev CdStreamInitThread/Thread/Read: .0=pMem(8B),
+    // .1=first, .2=last, .3=size. Orig kontigu Queue 0x18
+    // (pMem+0, first+8, last+0xC, size+0x10; pad+0x14 mati).
+    {"gChannelRequestQ.pMem", "rev__ZL16gChannelRequestQ.0", 0x8EAA20, 0x8, false},
+    {"gChannelRequestQ.first", "rev__ZL16gChannelRequestQ.1", 0x8EAA28, 0x4, false},
+    {"gChannelRequestQ.last", "rev__ZL16gChannelRequestQ.2", 0x8EAA2C, 0x4, false},
+    {"gChannelRequestQ.size", "rev__ZL16gChannelRequestQ.3", 0x8EAA30, 0x4, false},
     {"gImgHandleArray", "rev__ZL15gImgHandleArray", 0x8EAA40, 0x100, false},
     {"gNumChannels", "rev__ZL12gNumChannels", 0x8EAA10, 0x4, false},
     {"gpReadInfo", "rev__ZL10gpReadInfo", 0x8EAA18, 0x8, false},
     {"cdThread", "rev__ZL8cdThread", 0x8EAA38, 0x8, false},
     {"StoredNearestNode", "rev__ZZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE17StoredNearestNode", 0x976884, 0x4, false},
-    {"guardStoredNearestNode", "rev__ZGVZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE17StoredNearestNode", 0x976888, 0x8, false},
+    {"guardStoredNearestNode", "rev__ZGVZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE17StoredNearestNode", 0x976888, 0x8, false, true},
     {"StoredSecondNearestNode", "rev__ZZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE23StoredSecondNearestNode", 0x976890, 0x4, false},
-    {"guardStoredSecondNearestNode", "rev__ZGVZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE23StoredSecondNearestNode", 0x976898, 0x8, false},
+    {"guardStoredSecondNearestNode", "rev__ZGVZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE23StoredSecondNearestNode", 0x976898, 0x8, false, true},
     {"StoredNearestNodeIncl", "rev__ZZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE38StoredNearestNode_IncludingSwitchedOff", 0x9768A0, 0x4, false},
-    {"guardStoredNearestNodeIncl", "rev__ZGVZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE38StoredNearestNode_IncludingSwitchedOff", 0x9768A8, 0x8, false},
+    {"guardStoredNearestNodeIncl", "rev__ZGVZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE38StoredNearestNode_IncludingSwitchedOff", 0x9768A8, 0x8, false, true},
     {"StoredSecondNearestNodeIncl", "rev__ZZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE44StoredSecondNearestNode_IncludingSwitchedOff", 0x9768B0, 0x4, false},
-    {"guardStoredSecondNearestNodeIncl", "rev__ZGVZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE44StoredSecondNearestNode_IncludingSwitchedOff", 0x9768B8, 0x8, false},
-    {"UpdateCoors", "rev__ZZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE11UpdateCoors", 0x9768C0, 0xC, false},
-    {"guardUpdateCoors", "rev__ZGVZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE11UpdateCoors", 0x9768D0, 0x8, false},
+    {"guardStoredSecondNearestNodeIncl", "rev__ZGVZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE44StoredSecondNearestNode_IncludingSwitchedOff", 0x9768B8, 0x8, false, true},
+    // UpdateCoors rev terbelah SRA (batch35): terbukti
+    // disasm rev GenerateCarCreationCoors2 .0=x, .1=y
+    // (dx/dy + store Center.x/y); z tidak pernah dibaca/
+    // ditulis rev, jadi .z orig-only revOptional.
+    {"UpdateCoors.x", "rev__ZZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE11UpdateCoors.0", 0x9768C0, 0x4, false},
+    {"UpdateCoors.y", "rev__ZZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE11UpdateCoors.1", 0x9768C4, 0x4, false},
+    {"UpdateCoors.z", "rev__ZZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE11UpdateCoors", 0x9768C8, 0x4, false, true},
+    {"guardUpdateCoors", "rev__ZGVZN8CCarCtrl25GenerateCarCreationCoors2E7CVectorfffbffPS0_P12CNodeAddressS3_PfbbE11UpdateCoors", 0x9768D0, 0x8, false, true},
 };
 constexpr int kGlobCount =
     static_cast<int>(sizeof(kGlobs) / sizeof(kGlobs[0]));
@@ -1572,15 +1591,19 @@ bool setupCase(Case& c, const char* mangled, u32 origAddr,
         void* orig = reinterpret_cast<void*>(c.base[0] +
                                              g.origAddr);
         void* rev = c.ctx.revNamed<void*>(g.revName);
-        if (!rev) {
-            c.ctx.check(false, "rev global tidak resolve");
+        if (!rev && !g.revOptional) {
+            c.ctx.check(
+                false,
+                (std::string("rev global tidak resolve: ") +
+                 g.key + " (" + g.revName + ")")
+                    .c_str());
             std::fprintf(stderr, "global hilang: %s (%s)\n",
                          g.key, g.revName);
             return false;
         }
         c.globs[0].push_back({&g, orig});
         c.globs[1].push_back({&g, rev});
-        if (g.got) {
+        if (g.got && rev) {
             // Slot GOT orig menunjuk orig storage; slot rev_
             // di libdtrev menunjuk rev storage.
             for (void** slot : findGotSlots(c.base[0], g.key)) {
@@ -1663,17 +1686,19 @@ struct GlobSave {
         for (int s = 0; s < 2; ++s)
             for (auto& kv : c.globs[s]) {
                 std::vector<char> buf(kv.first->size);
-                std::memcpy(buf.data(), kv.second,
-                            kv.first->size);
+                if (kv.second)  // revOptional: rev nullptr
+                    std::memcpy(buf.data(), kv.second,
+                                kv.first->size);
                 data[s].push_back(std::move(buf));
             }
     }
     void restore(Case& c) {
         for (int s = 0; s < 2; ++s)
             for (size_t i = 0; i < c.globs[s].size(); ++i)
-                std::memcpy(c.globs[s][i].second,
-                            data[s][i].data(),
-                            c.globs[s][i].first->size);
+                if (c.globs[s][i].second)
+                    std::memcpy(c.globs[s][i].second,
+                                data[s][i].data(),
+                                c.globs[s][i].first->size);
     }
 };
 
@@ -1982,8 +2007,12 @@ void seedCarCtrl(Case& c, Script&) {
          {"guardStoredNearestNode", "guardStoredSecondNearestNode",
           "guardStoredNearestNodeIncl",
           "guardStoredSecondNearestNodeIncl", "guardUpdateCoors"})
-        at<u8>(c.glob(g), 0) = 1;
-    seedVec(c.glob("UpdateCoors"), 0, 0, 0, 0);
+        if (void* gp = c.glob(g))  // guard rev tidak ada
+            at<u8>(gp, 0) = 1;
+    at<float>(c.glob("UpdateCoors.x"), 0) = 0;
+    at<float>(c.glob("UpdateCoors.y"), 0) = 0;
+    if (void* zp = c.glob("UpdateCoors.z"))  // orig saja
+        at<float>(zp, 0) = 0;
     at<u32>(c.glob("lastUpdateTime"), 0) = 0;
     // template ctor
     void* t = c.fabAt(43);
@@ -2526,12 +2555,12 @@ void seedCd3(Case& c, Script&) {
               "img" + std::to_string(i));
     }
     at<void*>(c.glob("gpReadInfo"), 0) = info;
-    void* q = c.glob("gChannelRequestQ");
     std::memset(c.fabAt(63), 0, 0x40);
-    at<void*>(q, 0) = c.fabAt(63);
-    at<i32>(q, 8) = 0;
-    at<i32>(q, 0xC) = 0;
-    at<i32>(q, 0x10) = 4;
+    at<void*>(c.glob("gChannelRequestQ.pMem"), 0) =
+        c.fabAt(63);
+    at<i32>(c.glob("gChannelRequestQ.first"), 0) = 0;
+    at<i32>(c.glob("gChannelRequestQ.last"), 0) = 0;
+    at<i32>(c.glob("gChannelRequestQ.size"), 0) = 4;
     at<void*>(c.glob("cdSemaphore"), 0) = c.fabAt(64);
     at<void*>(c.glob("cdThread"), 0) = c.fabAt(65);
     void** handles =
@@ -2558,9 +2587,9 @@ void snapCd3(Case& c, Script&) {
         snapPtr(c, (pre + "Img").c_str(), p, 0x28);
         snapPtr(c, (pre + "Buf").c_str(), p, 8);
     }
-    void* q = c.glob("gChannelRequestQ");
-    snapI32(c, "qFirst", q, 8);
-    snapI32(c, "qLast", q, 0xC);
+    snapI32(c, "qFirst", c.glob("gChannelRequestQ.first"),
+            0);
+    snapI32(c, "qLast", c.glob("gChannelRequestQ.last"), 0);
     snapBytes(c, "qMem", c.fabAt(63), 0, 16);
     snapI32(c, "lastPosn", c.glob("lastPosnRead"), 0);
     void** handles =

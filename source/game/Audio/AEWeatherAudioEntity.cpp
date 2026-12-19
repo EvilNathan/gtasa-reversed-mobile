@@ -61,8 +61,10 @@ CAETwinLoopSoundEntity CAEWeatherAudioEntity::m_sRainSoundR; // 0xBB6510
 namespace {
 // Stereo pair used by every looping weather sound (TERAMATI
 // constants; left is -0.906 in the original).
-const CVector kLeftPos(-0.906f, 0.423f, 0.0f);
-const CVector kRightPos(0.906f, 0.423f, 0.0f);
+// constexpr: constant-initialized, tidak bergantung dynamic
+// init (init_array di-neuter di device-test; batch35 wave89).
+constexpr CVector kLeftPos(-0.906f, 0.423f, 0.0f);
+constexpr CVector kRightPos(0.906f, 0.423f, 0.0f);
 } // namespace
 
 // 0x559508.

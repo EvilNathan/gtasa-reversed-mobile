@@ -134,6 +134,17 @@ extern int32 gRadioDJBanterTN[12][2] asm("gRadioDJBanterTN"); // 0x8825F0
 extern int32 gRadioDJBanterWR[12][2] asm("gRadioDJBanterWR"); // 0x882650
 extern int32 gRadioDJBanterWF[12][2] asm("gRadioDJBanterWF"); // 0x882710
 extern int32 gRadioIdents[12][2] asm("gRadioIdents"); // 0x882770
+// KEPUTUSAN layout station-12 (batch35, TERAMATI): tabel ini
+// berdimensi [12]; station 12 membaca di luar dimensi dan orig
+// bergantung adjacency .data (0x8827D0 tepat diikuti
+// gRadioMusicTracks 0x882800, Intros 0x882DD0, Outros 0x883970,
+// gnTalkRadioShowLengthsMs 0x884510) sehingga [12] = 59. Layout
+// rev (revstor_* di InitOverlay.cpp) TIDAK menjamin adjacency
+// itu ([12] membaca bit float gRadiusScalarForLengthToVehicle).
+// Divergensi ini TIDAK ditutupi adapter/source di batch ini;
+// perbaikan layout (satu struct kontigu meniru adjacency orig +
+// alias simbol) ditunda ke batch khusus. Case concat station-12
+// tetap divergensi layout yang diketahui sampai saat itu.
 extern int32 gRadioNumMusicTracksPerStation[12]
     asm("gRadioNumMusicTracksPerStation"); // 0x8827D0
 extern int32 gRadioMusicTracks[12][31] asm("gRadioMusicTracks"); // 0x882800
@@ -495,12 +506,17 @@ void CAERadioTrackManager::UpdateRadioVolumes() { // 0x47D280
             volume = -16.0f;
         } else {
             volume = -4.0f;
-            float effects =
-                AEAudioHardware.GetEffectsMasterScalingFactor();
-            float music =
-                AEAudioHardware.GetMusicMasterScalingFactor();
+            // Short-circuit TERAMATI disasm orig 0x47D308-328:
+            // GetEffects, fcmp/b.le lewati GetMusic; GetMusic,
+            // fcmp/b.le langsung IsAmbienceRadioActive. Jalur
+            // duck memanggil ulang keduanya (0x47D348/354);
+            // release-step hanya tercapai bila keduanya > 0
+            // dan tidak duck (0x47D4F8).
             bool duck = false;
-            if (effects > 0.0f && music > 0.0f) {
+            if (AEAudioHardware.GetEffectsMasterScalingFactor() >
+                    0.0f &&
+                AEAudioHardware.GetMusicMasterScalingFactor() >
+                    0.0f) {
                 if (CAEPedSpeechAudioEntity::s_bForceAudible) {
                     duck = true;
                 } else {
@@ -528,22 +544,29 @@ void CAERadioTrackManager::UpdateRadioVolumes() { // 0x47D280
                         }
                     }
                 }
-            }
-            if (duck) {
-                float ducking =
-                    20.0f * std::log10(effects / music) - 9.0f;
-                if (ducking > 0.0f)
-                    ducking = 0.0f;
-                m_fDialogueRadioDuckingVolume = ducking;
-                m_fDialogueRadioDuckingReleaseStep = ducking / -50.0f;
-                volume = ducking - 4.0f;
-            } else if (m_fDialogueRadioDuckingVolume < 0.0f) {
-                float ducking = m_fDialogueRadioDuckingVolume +
-                                m_fDialogueRadioDuckingReleaseStep;
-                if (ducking > 0.0f)
-                    ducking = 0.0f;
-                m_fDialogueRadioDuckingVolume = ducking;
-                volume = ducking - 4.0f;
+                if (duck) {
+                    const float effects =
+                        AEAudioHardware
+                            .GetEffectsMasterScalingFactor();
+                    const float music =
+                        AEAudioHardware
+                            .GetMusicMasterScalingFactor();
+                    float ducking =
+                        20.0f * std::log10(effects / music) - 9.0f;
+                    if (ducking > 0.0f)
+                        ducking = 0.0f;
+                    m_fDialogueRadioDuckingVolume = ducking;
+                    m_fDialogueRadioDuckingReleaseStep =
+                        ducking / -50.0f;
+                    volume = ducking - 4.0f;
+                } else if (m_fDialogueRadioDuckingVolume < 0.0f) {
+                    float ducking = m_fDialogueRadioDuckingVolume +
+                                    m_fDialogueRadioDuckingReleaseStep;
+                    if (ducking > 0.0f)
+                        ducking = 0.0f;
+                    m_fDialogueRadioDuckingVolume = ducking;
+                    volume = ducking - 4.0f;
+                }
             }
         }
         if (AudioEngine.IsAmbienceRadioActive())

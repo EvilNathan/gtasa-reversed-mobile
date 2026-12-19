@@ -322,6 +322,8 @@ struct GlobalInfo {
     const char* revName;   // nama lengkap di libdtrev
     size_t size;           // ukuran storage yang disimpan
     bool got;              // ada slot GOT bernama name
+    bool keep = false;     // RO (vtable RELRO): jangan
+                           // save/restore (cluster B)
 };
 const GlobalInfo kGlobals[kNumGlobals] = {
     {"_ZN6CCheat15m_aCheatsActiveE", 0x9768E0,
@@ -351,9 +353,9 @@ const GlobalInfo kGlobals[kNumGlobals] = {
     {"nWeaponSlot", 0x85F828,
      "rev__ZN12_GLOBAL__N_111nWeaponSlotE", 4, false},
     {"_ZTV12CHIDJoystick", 0x8250E8,
-     "rev__ZTV12CHIDJoystick", 192, true},
+     "rev__ZTV12CHIDJoystick", 192, true, true},
     {"_ZTV12CHIDKeyboard", 0x825870,
-     "rev__ZTV12CHIDKeyboard", 200, true},
+     "rev__ZTV12CHIDKeyboard", 200, true, true},
 };
 
 // ---------------------------------------------------- outcome + fake
@@ -1642,6 +1644,14 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
              off += sizeof(Elf64_Rela)) {
             const auto* rel =
                 reinterpret_cast<const Elf64_Rela*>(ranges[r] + off);
+            // Hanya slot GOT asli; ABS64 .data.rel.ro (mis.
+            // RsGlobal+addend, entri vtable) bukan slot GOT
+            // dan tidak di-patch/validasi (cluster C
+            // crash-lapis2; pola audioweap/batch4_world).
+            unsigned type = ELF64_R_TYPE(rel->r_info);
+            if (type != R_AARCH64_JUMP_SLOT &&
+                type != R_AARCH64_GLOB_DAT)
+                continue;
             unsigned sym = ELF64_R_SYM(rel->r_info);
             if (!sym) continue;
             const auto* s = reinterpret_cast<const Elf64_Sym*>(
@@ -1692,9 +1702,15 @@ struct Sides {
 };
 struct SavedGlobals {
     std::vector<unsigned char> data[2][kNumGlobals];
+    // keep = vtable RO di RELRO kedua DSO: tidak pernah
+    // di-seed/dimutasi, jadi tidak ada yang dipulihkan;
+    // restore memcpy ke halaman RO = SIGSEGV teardown
+    // (cluster B crash-lapis2). Skip save+restore,
+    // jangan mprotect halaman vtable.
     void save() {
         for (int side = 0; side < 2; ++side)
             for (int i = 0; i < kNumGlobals; ++i) {
+                if (kGlobals[i].keep) continue;
                 data[side][i].assign(gbase(side, i),
                                      gbase(side, i) +
                                          kGlobals[i].size);
@@ -1703,7 +1719,7 @@ struct SavedGlobals {
     void restore() {
         for (int side = 0; side < 2; ++side)
             for (int i = 0; i < kNumGlobals; ++i)
-                if (!data[side][i].empty())
+                if (!kGlobals[i].keep && !data[side][i].empty())
                     std::memcpy(gbase(side, i), data[side][i].data(),
                                 kGlobals[i].size);
     }

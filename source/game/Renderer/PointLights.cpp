@@ -463,9 +463,13 @@ void CPointLights::RenderFogEffect() {
                     const int32 tableIndex = (hash >> 3) & 7;
                     const float sizeFactor =
                         kSizeFactors[tableIndex];
+                    // Konstanta directional TERAMATI rodata orig
+                    // 0x7647E0 = 0.0007666015625 (ldr d6 di
+                    // 0x6D64B8, mask 0x1FFF di 0x6D64C4); grid
+                    // point memakai 0x7647D8 = 0.000191650390625.
                     const float angle = static_cast<float>(
                         static_cast<double>(ext_timeMs & 0x1FFFu) *
-                        0.000191650390625);
+                        0.0007666015625);
                     CSprite::RenderBufferedOneXLUSprite_Rotate_Aspect(
                         screen.x, screen.y, screen.z,
                         sizeFactor * w, sizeFactor * h,

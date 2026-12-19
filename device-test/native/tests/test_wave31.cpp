@@ -783,6 +783,59 @@ void expectSystem(dt::Ctx& c, const unsigned char* o,
     }
 }
 
+// ---- Diag batch35 (proposals/batch35/save-wave31.md §2) ----
+// Tanpa klaim: 7 case Load crash signal 11, probe+ReadLine
+// pass. Empat case membelah seed/open vs oracle/close vs
+// badan Load per sisi. CATATAN urutan: case klaim Load di
+// bawah memanggil g_seed.seed() SEBELUM openPair/
+// ensureFixture, padahal seed() men-deref man/fx yang baru
+// diisi g_seed.init() di dalam ensureFixture (fork segar
+// per case: man/fx masih nullptr) -- kandidat akar crash
+// dari source, BELUM TERBUKTI sampai run. Diag di sini
+// sengaja ensureFixture DULU baru seed() (urutan wave21),
+// jadi diag lolos + case klaim tetap crash = urutan itu
+// terlokalisasi; diag ikut crash = titiknya sesudah seed.
+// sideMask: bit0 orig, bit1 rev.
+void diagInterpLoad(dt::Ctx& c, int attribs, int keys,
+                    int sideMask) {
+    using LoadFn = void (*)(void*, unsigned long long);
+    LoadFn o, r;
+    if (!c.pair("_ZN19FxInterpInfoFloat_c4LoadEy", o, r)) return;
+    if (!ensureFixture(c)) return;
+    g_seed.seed();
+    unsigned long long h[2];
+    if (!openPair(c, interpContent(attribs, keys, 1), h)) return;
+    alignas(8) unsigned char ob[0x20], rb[0x20];
+    void* keysO[16] = {};
+    void* keysR[16] = {};
+    std::memset(ob, 0xA5, sizeof ob);
+    std::memset(rb, 0xA5, sizeof rb);
+    std::memset(ob, 0, 8);
+    std::memset(rb, 0, 8); // vptr
+    ob[0x0A] = rb[0x0A] = (u8)attribs;
+    putAt<void*>(ob, 0x10, nullptr); // m_times preset
+    putAt<void*>(rb, 0x10, nullptr);
+    putAt<void*>(ob, 0x18, keysO);
+    putAt<void*>(rb, 0x18, keysR);
+    if (sideMask & 1) {
+        c.check(true, "w31 diag checkpoint sebelum Load orig");
+        o(ob, h[0]);
+        c.check(true, "w31 diag checkpoint sesudah Load orig");
+    }
+    if (sideMask & 2) {
+        c.check(true, "w31 diag checkpoint sebelum Load rev");
+        r(rb, h[1]);
+        c.check(true, "w31 diag checkpoint sesudah Load rev");
+    }
+    closeHandle(c, h[0]);
+    closeHandle(c, h[1]);
+    if (sideMask == 3) {
+        expectInterp(c, ob, rb, attribs, 4, keysO, keysR,
+                     "w31 diag interp");
+        expectPool(c, "w31 diag interp pool");
+    }
+}
+
 } // namespace
 
 // ---- PROBE (tanpa klaim): jalur file fixture ----------------------
@@ -791,6 +844,35 @@ void expectSystem(dt::Ctx& c, const unsigned char* o,
 // sama (bukan pass diam-diam).
 DT_TEST(wave31, w31_fx_probe_file) {
     c.check(ensureFixture(c), "w31 fx probe file fixture");
+}
+
+// ---- Diag Load batch35 (tanpa klaim, lihat diagInterpLoad) --
+// (a) seed+openPair+close saja, konten sama dengan (c)/(d).
+DT_TEST(wave31, w31_diag_seed_open_close) {
+    if (!ensureFixture(c)) return;
+    g_seed.seed();
+    c.check(true, "w31 diag checkpoint sesudah seed");
+    unsigned long long h[2];
+    if (!openPair(c, interpContent(1, 1, 1), h)) return;
+    closeHandle(c, h[0]);
+    closeHandle(c, h[1]);
+    c.check(true, "w31 diag checkpoint sesudah closePair");
+}
+
+// (b) interp attribs=0 kedua sisi (loop badan tidak jalan):
+// crash di sini = oracle/close, bukan parsing/GetMem.
+DT_TEST(wave31, w31_diag_interp0_both) {
+    diagInterpLoad(c, 0, 1, 3);
+}
+
+// (c)/(d) interp attribs=1 keys=1 satu sisi: membelah
+// badan Load (ReadLine+sscanf+GetMem pool) orig vs rev.
+DT_TEST(wave31, w31_diag_interp1_orig) {
+    diagInterpLoad(c, 1, 1, 1);
+}
+
+DT_TEST(wave31, w31_diag_interp1_rev) {
+    diagInterpLoad(c, 1, 1, 2);
 }
 
 // ---- ReadLine + CloseFile ------------------------------------------
@@ -846,6 +928,7 @@ DT_TEST(wave31, w31_fx_interp_load,
         if (!c.pair(s.sym, o, r)) return;
         for (int attribs : {0, 1, 3, 9}) {
             for (int keys : {1, 3}) {
+                if (!ensureFixture(c)) return;
                 g_seed.seed();
                 unsigned long long h[2];
                 if (!openPair(c, interpContent(attribs, keys, 1), h))
@@ -924,6 +1007,7 @@ void runInfoLoad(dt::Ctx& c, int lo, int hi) {
             if (std::strstr(kInfo[i].sym, "FxInfoSize") &&
                 version <= 104)
                 attribs = 2;
+            if (!ensureFixture(c)) return;
             g_seed.seed();
             unsigned long long h[2];
             if (!openPair(c, interpContent(attribs, 3, i & 1), h))
@@ -1016,6 +1100,7 @@ DT_TEST(wave31, w31_fx_prim_emitter_infomgr_load,
         std::string content =
             primContent(v.version, v.identity, v.kinds);
         if (v.emitter) content += "lodStart 10.5\nlodEnd 20.25\n";
+        if (!ensureFixture(c)) return;
         g_seed.seed();
         unsigned long long h[2];
         if (!openPair(c, content, h)) return;
@@ -1053,6 +1138,7 @@ DT_TEST(wave31, w31_fx_prim_emitter_infomgr_load,
         {{2, 1, 0}, 108}, {{1}, 0},
     };
     for (const MgrVariant& v : kMgr) {
+        if (!ensureFixture(c)) return;
         g_seed.seed();
         unsigned long long h[2];
         if (!openPair(c, infoMgrContent(v.kinds, v.version), h))
@@ -1094,6 +1180,7 @@ DT_TEST(wave31, w31_fx_systembp_load,
         {100, {{false, {0}}, {true, {}}}, 0.0f},
     };
     for (const Variant& v : kVariants) {
+        if (!ensureFixture(c)) return;
         g_seed.seed();
         unsigned long long h[2];
         if (!openPair(c, sysContent(v.version, v.prims,
@@ -1121,6 +1208,7 @@ DT_TEST(wave31, w31_fx_systembp_load,
         {109, {{false, {0, 2}}}, 2.5f},
     };
     for (const Variant& v : kMgrVariants) {
+        if (!ensureFixture(c)) return;
         g_seed.seed();
         unsigned long long h[2];
         std::string content = std::to_string(v.version) + "\n" +

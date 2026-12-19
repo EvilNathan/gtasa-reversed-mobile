@@ -556,11 +556,15 @@ uint8_t rec_ProcessLineOfSight(const Vec3& start, const Vec3& end,
         wr<uint8_t>(colPoint, 0x25, g_pre.colLighting);
         *entity = F.hitEnt;
     }
-    // Miss TIDAK membersihkan entity (model quirk stale).
+    // Miss TIDAK membersihkan entity (model quirk stale), tapi
+    // ent miss tidak dilog: orig membiarkannya uninit di stack
+    // (BADPTR) sedangkan rev menginisialisasi nullptr; itu
+    // bukan perilaku yang sah dibandingkan (batch35 wave89).
     out("CWorld::ProcessLineOfSight(" + vnum3(start) + "," +
         vnum3(end) + "," + unum(b0) + unum(b1) + unum(b2) +
         unum(b3) + unum(b4) + unum(b5) + unum(b6) + unum(b7) +
-        ")->" + num(hit) + ",ent=" + tagPtr(*entity) + mark);
+        ")->" + num(hit) + ",ent=" +
+        (hit ? tagPtr(*entity) : std::string("miss")) + mark);
     return (uint8_t)hit;
 }
 void rec_Normalise(Vec3* v) {
@@ -903,10 +907,11 @@ void rec_AddTyreBurst(void* self, Vec3* pos, Vec3* normal) {
     out("Fx_c::AddTyreBurst(" + tagPtr(self) + "," +
         vnum3(*pos) + "," + vnum3(*normal) + ")");
 }
-void rec_VehicleDamage(void* self, int32_t type, float damage,
-                       Vec3 pos) {
-    out("CVehicle::InflictDamage(" + tagPtr(self) + "," + num(type) +
-        "," + fnum(damage) + "," + vnum3(pos) + ")");
+void rec_VehicleDamage(void* self, void* damager, int32_t type,
+                       float damage, Vec3 pos) {
+    out("CVehicle::InflictDamage(" + tagPtr(self) + "," +
+        tagPtr(damager) + "," + num(type) + "," + fnum(damage) +
+        "," + vnum3(pos) + ")");
 }
 void rec_StartFireEnt(void* self, void* ent, void* owner, float a,
                       uint8_t b, uint32_t c, int8_t d) {
@@ -2129,7 +2134,7 @@ DT_TEST(wave89, w89_native_read,
                void* ret = f.native[side](F.streamObj, F.geometry);
                dumpNative(ret);
            });
-    script(c, {"state ret=null"}, {"emu_ArraysVertex("},
+    script(c, {"state ret=imm0"}, {"emu_ArraysVertex("},
            "w89 native read nol", [&](int side) {
                Fixture& F = g_fix[side];
                seedGeom(F, 0x1000000u, 3, 1);
@@ -2137,7 +2142,7 @@ DT_TEST(wave89, w89_native_read,
                void* ret = f.native[side](F.streamObj, F.geometry);
                dumpNative(ret);
            });
-    script(c, {"malloc(0)", "state ret=null"},
+    script(c, {"malloc(0)", "state ret=imm0"},
            {"emu_ArraysStore"},
            "w89 native numVertices nol", [&](int side) {
                Fixture& F = g_fix[side];
@@ -2153,9 +2158,10 @@ DT_TEST(wave89, w89_bmp_span, "_ZL15BMPImageSetSpanP7RwImageiPhii") {
     Sides sides;
     Fns f;
     if (!setup(c, sides, f, kM_bmp)) return;
-    script(c, {"span img=4 src=1 ret=nonzero",
-               "span img=32 src=24 ret=nonzero",
-               "_rwerror(0x80000008)", "span img=8 src=24 ret=zero"},
+    script(c, {"span img=4 src=1 bRGB=0 ret=nonzero",
+               "span img=32 src=24 bRGB=1 ret=nonzero",
+               "_rwerror(0x80000008)",
+               "span img=8 src=24 bRGB=0 ret=zero"},
            {}, "w89 bmp span semua konversi", [&](int side) {
                Fixture& F = g_fix[side];
                for (int i = 0; i < 256; ++i) {
@@ -2254,7 +2260,7 @@ DT_TEST(wave89, w89_bullet_upd, "_ZN11CBulletInfo6UpdateEv") {
                runBulletUpdate(f.bullet[side], side);
                dumpBullets();
            });
-    script(c, {"CVehicle::InflictDamage(HIT,37,25.000000",
+    script(c, {"CVehicle::InflictDamage(HIT,OWNER,37,25.000000",
                "CFireManager::StartFire(FIREMGR,HIT,OWNER"},
            {"AddBulletImpact"},
            "w89 bullet flamethrower vehicle", [&](int side) {
@@ -2605,7 +2611,7 @@ DT_TEST(wave89, w89_ambience,
                f.amb[side](F.ambMgr);
                dumpAmbience();
            });
-    script(c, {"reqTrack=174", "freq=0.750000"}, {},
+    script(c, {"reqTrack=174", "freq=0.062500"}, {},
            "w89 ambience underwater start", [&](int side) {
                Fixture& F = g_fix[side];
                setMgr(F, 8, -1, -1, -1, -100.0f, 1.0f);

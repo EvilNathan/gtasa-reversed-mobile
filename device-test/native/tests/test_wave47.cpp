@@ -312,18 +312,22 @@ static_assert(sizeof(MouseState) == 0x14);
 alignas(16) Queue g_queue[2];
 alignas(16) unsigned char g_qbuf[2][0x1000];
 
+// sent() hanya untuk pemakaian runtime; sentinel namespace
+// HARUS reinterpret_cast langsung (constant initialization),
+// karena .init_array libdtrev di-neuter (batch35 lapis2 wave45:
+// sentinel via sent() non-constexpr tetap null dua sisi).
 void* sent(uintptr_t v) { return reinterpret_cast<void*>(v); }
-void* const kCamArg = sent(0x71000);
-void* const kCamScene = sent(0x71010);
-void* const kWorld = sent(0x71020);
-void* const kMutex = sent(0x71030);
-void* const kThread = sent(0x71040);
-void* const kThreadNew = sent(0x71050);
-void* const kArgv = sent(0x71060);
-void* const kAppName = sent(0x71070);
-void* const kRsPs = sent(0x71080);
-void* const kEnterSent = sent(0x71090);
-void* const kParam = sent(0x710A0);
+void* const kCamArg = reinterpret_cast<void*>(uintptr_t(0x71000));
+void* const kCamScene = reinterpret_cast<void*>(uintptr_t(0x71010));
+void* const kWorld = reinterpret_cast<void*>(uintptr_t(0x71020));
+void* const kMutex = reinterpret_cast<void*>(uintptr_t(0x71030));
+void* const kThread = reinterpret_cast<void*>(uintptr_t(0x71040));
+void* const kThreadNew = reinterpret_cast<void*>(uintptr_t(0x71050));
+void* const kArgv = reinterpret_cast<void*>(uintptr_t(0x71060));
+void* const kAppName = reinterpret_cast<void*>(uintptr_t(0x71070));
+void* const kRsPs = reinterpret_cast<void*>(uintptr_t(0x71080));
+void* const kEnterSent = reinterpret_cast<void*>(uintptr_t(0x71090));
+void* const kParam = reinterpret_cast<void*>(uintptr_t(0x710A0));
 
 int g_side = 0;
 void* g_enterGameFn[2] = {};
