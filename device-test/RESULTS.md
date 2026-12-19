@@ -321,3 +321,15 @@ quaternion Get-euler/aliasing, collision residuals, clock snapshot
 exactness, radar/messages/clothes/group new-adapter failures.
 Evidence levels unchanged: A/B direct pass = `verified`; everything
 else stays `reversed` with the reason recorded here per wave.
+
+## 2026-12-19 run B0 + B1 parsial (ADB pulih lalu mati lagi)
+
+APK rebuild HEAD c3d931c (cases=16184 symbols=26454, signer 4027eaca),
+install sukses SM-A5560. Grup tuntas ter-pull: batch25 diag 3 case
+(2 pass/1 fail), structural 1 case fail (failures=79, naik dari 73),
+ai_small pass, oracle w58_hide_damaged pass, w134_plain crash,
+emuimm 9 case (5 pass/4 fail), gl2 11 case (7 pass/4 fail).
+Apply multi-file veto: raised=74, verified 12.636 -> 12.710 (69,59%),
+refused=0. ADB offline lagi sesudah gl2 (tunnel hidup, CONNECT
+ditolak); sisa B1 (libalc, library, rwstuff, worldaudio) + B2-B22
+belum jalan. Hasil mentah ~/workspace/gtasa-results/2026-12-19-c3d931c/.
