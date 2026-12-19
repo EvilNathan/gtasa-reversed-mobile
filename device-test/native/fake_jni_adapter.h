@@ -39,10 +39,14 @@ enum SeedFlag : uint32_t {
     // Menyemainya butuh nama KARANGAN + keputusan kebijakan
     // terpisah, bukan adapter ini.
     kContractUnknown = 1u << 0,
-    // Definisi anon-namespace ganda di rev (s_vm L28+L30): tiap TU
-    // punya storage lokal sendiri dan nama rev_ tidak diekspor
+    // Definisi anon-namespace ganda di rev: tiap TU punya
+    // storage lokal sendiri dan nama rev_ tidak diekspor
     // (globalize build_apk hanya untuk definisi tunggal), jadi
-    // tidak bisa disemai by-name. Seed menolak.
+    // tidak bisa disemai by-name. Seed menolak. (s_vm L28+L30
+    // dulu satu-satunya kasus; disatukan batch27 ke storage
+    // tunggal _ZL4s_vm milik L30, kini seedable — flag ini
+    // tidak lagi dipakai baris mana pun, dipertahankan agar
+    // nilai flag lain tidak bergeser.)
     kRevAnonDup = 1u << 1,
     // Definisi global ganda di rev (nama sama, beberapa TU):
     // --allow-multiple-definition melebur jadi satu storage dan
@@ -93,8 +97,8 @@ inline const Entry kInventory[] = {
     {"L28", "s_unMakeCurrent", kMethod, "com/nvidia/devtech/NvEventQueueActivity", "unMakeCurrent", "()Z", "globalThiz", 0x8b79c0, "rev__ZN12_GLOBAL__N_115s_unMakeCurrentE", kOrigShared},
     {"L28", "s_swap", kMethod, "com/nvidia/devtech/NvEventQueueActivity", "swapBuffers", "()Z", "globalThiz", 0x8b79c8, "rev__ZN12_GLOBAL__N_16s_swapE", kOrigShared},
     {"L28", "s_finish", kMethod, "com/nvidia/devtech/NvEventQueueActivity", "finish", "()V", "globalThiz", 0x8b81f8, "rev__ZN12_GLOBAL__N_18s_finishE", kSeedNone},
-    {"L28", "s_vm", kVm, nullptr, nullptr, nullptr, "-", 0x8bd520, "rev__ZN12_GLOBAL__N_14s_vmE", kRevAnonDup|kOrigShared},
-    {"L30", "s_vm", kVm, nullptr, nullptr, nullptr, "-", 0x8bd520, "rev__ZN12_GLOBAL__N_14s_vmE", kRevAnonDup|kOrigShared},
+    {"L28", "s_vm", kVm, nullptr, nullptr, nullptr, "-", 0x8bd520, "rev__ZL4s_vm", kRevMerged|kOrigShared},
+    {"L30", "s_vm", kVm, nullptr, nullptr, nullptr, "-", 0x8bd520, "rev__ZL4s_vm", kRevMerged|kOrigShared},
     {"L30", "s_hasMid", kMethod, "com/nvidia/devtech/NvUtil", "hasAppLocalValue", "(Ljava/lang/String;)Z", "nvUtil", 0x8bd530, "rev__ZN12_GLOBAL__N_18s_hasMidE", kSeedNone},
     {"L30", "s_getMid", kMethod, "com/nvidia/devtech/NvUtil", "getAppLocalValue", "(Ljava/lang/String;)Ljava/lang/String;", "nvUtil", 0x8bd538, "rev__ZN12_GLOBAL__N_18s_getMidE", kSeedNone},
     {"L30", "s_setMid", kMethod, "com/nvidia/devtech/NvUtil", "setAppLocalValue", "(Ljava/lang/String;Ljava/lang/String;)V", "nvUtil", 0x8bd540, "rev__ZN12_GLOBAL__N_18s_setMidE", kSeedNone},

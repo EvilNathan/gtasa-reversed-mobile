@@ -1,0 +1,83 @@
+# Suppression sanitizer quirk-asli — clang ignorelist (batch27).
+# Dokumentasi + bukti per entri: device-test/proposals/batch27/
+# sanitizer-suppressions.md. Klasifikasi known-issue untuk runner GCC:
+# sanitizer-known-issues.tsv di folder yang sama.
+#
+# CARA PAKAI (clang saja):
+#   clang++ -O1 -g -fsanitize=address,undefined -fno-sanitize=vptr \
+#     -fsanitize-ignorelist=device-test/tools/sanitizer-ignorelist.txt ...
+# Pola fun: dicocokkan ke nama fungsi IR (mangled untuk C++), jadi
+# pola memakai substring ber-wildcard. Entri aktif di bawah hanya yang
+# vonisnya quirk-asli terbukti (disassembly/dokumentasi asli).
+#
+# GCC 13 (compiler host proyek): file ini TIDAK dibaca GCC, dan file
+# suppression runtime UBSan juga tidak efektif di libubsan GCC 13
+# (teruji batch22, terkonfirmasi ulang probe batch27). Di GCC jalur
+# suppression adalah flag compile + ASAN_OPTIONS (profil di dokumen
+# batch27) dan klasifikasi known-issues.tsv — bukan file ini.
+# Runtime clang untuk repo ini BELUM TERBUKTI: clang host VM tidak
+# punya runtime sanitizer (link gagal), yang teruji hanya sintaks
+# compile-only. Verifikasi pola ini pada build clang pertama.
+#
+# JANGAN tambah entri tanpa bukti setia-asli (disassembly/DWARF).
+# Kandidat belum diaudit (batch25 asan-full.md §3b sisa: rp_uv_anim,
+# lib_l35_openal, lib_l41, handy, vehicle_recording, xbox_tex,
+# script10_free) dan artefak harness/shadow SENGAJA tidak ada di sini.
+
+# --- test_anim_manager: heap-buffer-overflow READ AnimBlendHierarchy
+# .cpp:36 (SeqFlags). Quirk asli: Shutdown/dtor asli (0x462380/
+# 0x462228) hanya cek m_pSequences != nullptr lalu baca flags seq[0],
+# tanpa cek numSequences; test memuat animasi 0 sequence. Bukti
+# batch26 asan-candidates.md §1. SeqFlags/RemoveSequences anonymous
+# namespace dan bisa ter-inline di clang; bila pola ini tidak
+# membungkam, fallback-nya fun:*CAnimBlendHierarchy*Shutdown*
+# (lebih lebar — hanya bila terbukti perlu).
+fun:*SeqFlags*
+fun:*RemoveSequences*
+
+# --- test_dxt_texture_swizzler: heap-buffer-overflow WRITE
+# DXTTextureSwizzler.cpp:591 (AssignBlockToPixels). Quirk asli:
+# stride temp CreateUncompressed tidak dibulatkan ke kelipatan 4
+# (0x2440CC/0x2447F4), dimensi >4 bukan kelipatan 4 (test 6x2)
+# menulis melewati temp. Bukti batch26 asan-candidates.md §2.
+# OrBlockToPixels pola aritmetika sama tapi BELUM teramati terpicu;
+# jangan aktifkan sebelum ada log-nya:
+# fun:*OrBlockToPixels*
+fun:*AssignBlockToPixels*
+
+# --- test_ik_chain: member call on null BoneNode_c, IKChain.cpp:322.
+# IKChain_c::ClampLimits meneruskan FindNode()==nullptr ke shadow
+# BoneNode_c yang tidak men-deref; FindNode null = perilaku asli
+# terdokumentasi. Batch22 §3, batch25 ub-formal.md (tidak diubah),
+# batch26 recover: tepat 1 situs di test ini. Pola sengaja
+# berprefix IKChain_c agar tidak ikut membungkam
+# BoneNode_c::ClampLimitsCurrent/Default.
+# GetLimits (:331) / SetLimits (:336) pola sama tapi BELUM terpicu;
+# aktifkan hanya bila log sanitizer menunjukkannya:
+# fun:*IKChain_c*GetLimits*
+# fun:*IKChain_c*SetLimits*
+fun:*IKChain_c*ClampLimits*
+
+# --- LATEN, tidak aktif: EmuLighting OOB-read asli. emu_glMaterialf
+# meneruskan &param (1 float) ke emu_glMaterialfv; SetVec4 membaca
+# params[1..3] (EmuLighting.cpp:51, probe batch22 §4). Suite saat
+# ini hanya memanggil pname skalar sehingga tidak terpicu
+# (test_emu_lighting lulus batch25). Aktifkan hanya bersama test
+# yang memang menguji jalur *f pname vektor:
+# fun:*SetVec4*
+# fun:*emu_glMaterialf*
+# fun:*emu_glLightf*
+
+# --- Kelas idiom repo TIDAK diwakili pola fun: di sini:
+# misalignment Field<uint64>/fake-object (164 test error-pertama
+# batch25, 170 test/1.016 situs recover batch26), vptr fake-object,
+# ODR alias, leak global setia-asli. Itu suppression level flag
+# (-fno-sanitize=vptr wajib; -fno-sanitize=alignment hanya profil
+# idiom; ASAN_OPTIONS=detect_leaks=0:detect_odr_violation=0),
+# lihat dokumen batch27. Pola src:* akan membungkam seluruh source
+# dan dilarang.
+#
+# --- Entri batch22 yang SENGAJA dibuang (sudah tidak berlaku):
+# alignment:*Field* Script9Free dan null:*mpg123_copy_string* —
+# keduanya diperbaiki batch25 (ZeroField64, guard fill) dan bersih
+# 0 event di recover batch26 (test_script9_free, test_lib_l25_mpg123).

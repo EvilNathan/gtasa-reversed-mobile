@@ -163,8 +163,9 @@ static uint32 g_filler = 0;
 static int32 g_fillerFlags = -1;
 static std::vector<png_color> g_setPlte;
 static std::vector<uint8> g_setTrans;
-static std::string g_pngErrorMsg;
-static bool g_pngErrorNull = false;
+struct PngError {
+    std::string message;
+};
 
 static png_struct_def* MakePng(const char* ver, void* mallocFn,
                                void* freeFn) {
@@ -334,11 +335,9 @@ void png_set_gray_to_rgb(png_struct_def*) {
     Log("grayToRgb");
     ++g_grayToRgbCount;
 }
-void png_error(png_struct_def*, const char* msg) {
+[[noreturn]] void png_error(png_struct_def*, const char* msg) {
     Log("pngError");
-    g_pngErrorNull = msg == nullptr;
-    if (msg)
-        g_pngErrorMsg = msg;
+    throw PngError{msg ? msg : ""};
 }
 } // extern "C"
 
@@ -513,6 +512,32 @@ int main() {
     Reset(); g_mallocFailSize = 3 * 8;
     CHECK(RtPNGImageRead("x.png") == nullptr);
     CHECK(g_destroyCount == 1 && g_freePixelsCount == 1);
+
+    // PNGWrite/PNGRead with null io_ptr: png_error(nullptr msg)
+    // never returns (longjmp in the original; stub throws).
+    Reset();
+    img.depth = 32; img.stride = 16;
+    CHECK(RtPNGImageWrite(&img, "x.png") == &img);
+    RwFn writeFn = g_rwFn;
+    Reset();
+    read = RtPNGImageRead("x.png");
+    CHECK(read != nullptr);
+    RwFn readFn = g_rwFn;
+    RwImageDestroy(read);
+    png_struct_def nullIo{};
+    nullIo.io_ptr = nullptr;
+    uint8 byte = 0;
+    for (RwFn fn : {writeFn, readFn}) {
+        bool threw = false;
+        try {
+            fn(&nullIo, &byte, 1);
+        } catch (const PngError& e) {
+            threw = true;
+            CHECK(e.message.empty()); // nullptr message quirk
+        }
+        CHECK(threw);
+    }
+    CHECK(g_log.find("pngError;pngError") != std::string::npos);
 
     if (failures == 0)
         std::printf("test_rt_png: all checks passed\n");

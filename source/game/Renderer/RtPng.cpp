@@ -91,8 +91,10 @@ void png_set_expand_gray_1_2_4_to_8(png_struct_def* png_ptr); // 0x29A074
 void png_set_filler(png_struct_def* png_ptr, uint32 filler,
                     int32 flags); // 0x2A4F34
 void png_set_gray_to_rgb(png_struct_def* png_ptr); // 0x29A114
-void png_error(png_struct_def* png_ptr,
-               const char* error_message); // 0x290434
+// TERAMATI: png_error never returns (longjmp; definition
+// L18PngRead.cpp, same 0x290434 as libpng declarations).
+[[noreturn]] void png_error(png_struct_def* png_ptr,
+                            const char* error_message); // 0x290434
 }
 
 // Engine memoryFuncs slots (TERAMATI offsets, same pattern as

@@ -6,14 +6,16 @@
 // Gerbang perangkat untuk infra batch21/batch26
 // (proposals/batch26/fake-jni-adapter.md):
 //  1. fakejni_diag_inventory — tabel 172 baris konsisten,
-//     136 seedable, dan tiap nama rev_ seedable benar-benar
+//     138 seedable (s_vm ikut sejak penyatuan batch27), dan
+//     tiap nama rev_ seedable benar-benar
 //     ter-resolve di libdtrev yang ter-build (bukan hanya di
 //     nm build 18 Des); base orig dari dladdr cocok alamat
 //     ledger AND_IsMoviePlaying.
 //  2. fakejni_diag_seed_call — seeding receiver+methodID
 //     semua salinan globalThiz/s_IsMoviePlaying, env lewat
-//     NVThreadInit(fakeVm) per sisi (s_vm anon ganda tidak
-//     disemai by-name; lihat dokumen), AND_IsMoviePlaying
+//     NVThreadInit(fakeVm) per sisi (jalur ini tetap sah;
+//     s_vm kini juga bisa disemai by-name rev__ZL4s_vm
+//     sesudah penyatuan batch27), AND_IsMoviePlaying
 //     kedua sisi di 2 skenario script (int:7, int:0):
 //     return + Dump fake identik, flags 0, slot pulih.
 //     Plus AND_MovieInit(env) + jniWarService(env,clazz):
@@ -97,9 +99,9 @@ DT_TEST(batch26, fakejni_diag_inventory) {
                 std::strcmp(kInventory[i].global,
                             kInventory[j].global) == 0)
                 ++dupPair;
-    c.expectEq(seedable, 136L, "seedable 136");
+    c.expectEq(seedable, 138L, "seedable 138");
     c.expectEq(unknown, 34L, "kontrak tak diketahui 34 (L02)");
-    c.expectEq(anonDup, 2L, "anon ganda 2 (s_vm L28+L30)");
+    c.expectEq(anonDup, 0L, "anon ganda 0 (s_vm disatukan batch27)");
     c.expectEq(dupPair, 0L, "tanpa duplikat (TU,global)");
 
     uintptr_t base = OrigBase(c);
@@ -245,11 +247,13 @@ DT_TEST(batch26, fakejni_diag_onload) {
     if (!Pair(c, "JNI_OnLoad", onLoad[0], onLoad[1])) return;
 
     // Slot yang ditulis JNI_OnLoad dan bisa di-save/restore:
-    // globalVM + 5 methodID activity (semua salinan L28/L40).
-    // s_vm L28 anon ganda tidak di-restore (child keluar
-    // sesudah case; nilainya fake Vm, bukan ART).
+    // globalVM + s_vm (storage tunggal 0x8BD520, seedable
+    // by-name sejak penyatuan batch27; dua baris L28+L30
+    // mendedup ke satu slot rev) + 5 methodID activity
+    // (semua salinan L28/L40).
     std::vector<const Entry*> entries;
     Append(entries, ByTu("InitOverlay"));
+    Append(entries, ByOrigAddr(0x8BD520u));  // s_vm
     for (uint32_t addr :
          {0x8B79B0u, 0x8B79B8u, 0x8B79C0u, 0x8B79C8u, 0x8B81F8u})
         Append(entries, ByOrigAddr(addr));

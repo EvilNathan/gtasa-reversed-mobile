@@ -21,6 +21,9 @@ static int g_failures = 0;
 #define CHECK_F(a, b) CHECK(std::fabs((a) - (b)) < 1e-5f)
 
 // ---- Stub global eksternal ----
+// s_vm storage tunggal asli _ZL4s_vm milik L30 (batch27);
+// di tes L28 saja, stub definisinya di sini.
+_JavaVM *s_vm asm("_ZL4s_vm") = nullptr;
 _JavaVM *globalVM = nullptr;
 bool DoInitGraphics = false;
 bool capsLockOn = false;
@@ -265,6 +268,7 @@ int main() {
     _JavaVM vm{&invoke};
     CHECK(JNI_OnLoad(&vm, nullptr) == 0x00010004);
     CHECK(GetJavaVM() == &vm);
+    CHECK(s_vm == &vm);  // storage bersama L30, bukan salinan L28
     CHECK(g_registerTotal == 13);
     Java_com_nvidia_devtech_NvEventQueueActivity_jniNvAPKInit(&env, &g_thizObj,
                                                                &g_rawObj);

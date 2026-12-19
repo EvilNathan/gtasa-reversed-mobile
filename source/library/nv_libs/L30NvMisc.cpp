@@ -10,9 +10,18 @@
 char StorageRootBuffer[512];
 char StorageBaseRootBuffer[512];
 
+// nv_thread s_vm: .bss 0x8BD520, SATU storage asli (TERAMATI
+// ab39a4ce: symtab tunggal _ZL4s_vm 8B; hanya 4 akses di seluruh
+// lib, semua ke alamat itu — JNI_OnLoad L28 str, NVThreadInit
+// str, NVThreadGetCurrentJNIEnv ldr, NVThreadSpawnProc ldr).
+// Definisi tunggal di sini dengan asm label asli agar L28
+// mengacu storage yang sama (bukan salinan anon-namespace
+// sendiri) dan adapter device-test bisa menyemai
+// rev__ZL4s_vm by-name (batch27 svm-storage).
+JavaVM* s_vm asm("_ZL4s_vm") = nullptr;
+
 namespace {
-// nv_thread globals: .bss 0x8BD520 (vm), 0x8BD528 (key)
-JavaVM* s_vm = nullptr;
+// nv_thread key: .bss 0x8BD528
 pthread_key_t s_envKey = 0;
 // nv_util globals: 0x8BD530..0x8BD550
 jmethodID s_hasMid = nullptr;

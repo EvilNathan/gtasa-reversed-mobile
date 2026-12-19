@@ -7,6 +7,13 @@
 #include <csignal>
 #include <ctime>
 
+// s_vm BUKAN milik TU ini: storage tunggal asli _ZL4s_vm
+// (0x8BD520) didefinisikan L30; JNI_OnLoad di bawah menulisnya
+// langsung, persis str orig 0x327F70. Salinan anon-namespace
+// lama membuat NVThreadGetCurrentJNIEnv (L30) tidak melihat
+// vm dari JNI_OnLoad (batch27 svm-storage).
+extern _JavaVM *s_vm asm("_ZL4s_vm");
+
 namespace {
 
 // Global statik TU asli (nama dari nm/DWARF).
@@ -34,7 +41,6 @@ struct AndroidSigaction {
 };
 static_assert(sizeof(AndroidSigaction) == 32, "");
 AndroidSigaction old_sa[32];
-_JavaVM *s_vm;
 bool s_supportPauseResume = true;  // nilai awal .data = 1 (TERAMATI)
 bool s_alreadyFinishing;
 pthread_t s_mainThread;

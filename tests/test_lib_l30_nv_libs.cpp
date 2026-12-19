@@ -10,6 +10,10 @@
 
 #include "library/nv_libs/L30NvMisc.h"
 
+// Storage tunggal asli s_vm (batch27): definisi di L30,
+// L28 JNI_OnLoad menulis storage yang sama.
+extern JavaVM* s_vm asm("_ZL4s_vm");
+
 namespace {
 int g_failures = 0;
 void Check(bool ok, const char* expr, int line) {
@@ -337,6 +341,7 @@ int main() {
     g_vmTable.slots[4] = (void*)&FakeAttach;
     g_vmTable.slots[5] = (void*)&FakeDetach;
     NVThreadInit(&g_vm);
+    CHECK(s_vm == &g_vm);
     CHECK(NVThreadGetCurrentJNIEnv() == &g_env);
     CHECK(g_attachCalls == 1);
     CHECK(LogContains("AttachCurrentThread: 0,"));
