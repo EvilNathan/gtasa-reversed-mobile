@@ -43,14 +43,18 @@ tidak di PATH: pakai `C:\Android\android-sdk\platform-tools\adb.exe`.
       → connect `100.103.107.67:42321` → device `SM-A5560` online
 - [x] Bukti kesetaraan layout `ab39` vs `12527` via symtab (butir atas)
 - [x] Tasklist ini + `device-test/taskfile-ab.txt` (grup yang dijalankan)
-- [ ] Portabilitas build Windows: override `TC`/`DT_TC` di
+- [x] Portabilitas build Windows: override `TC`/`DT_TC` di
       `build_apk.sh` + `gen_stubs.py`/`gen_aliases.py`/`neuter_init.py`,
-      shim `zip`, keystore — build APK dengan lib `12527`
+      shim `zip`/`d8`/`apksigner`, keystore lokal baru — APK 58M
+      sukses, `cases=16296`, lib `12527bfd…` (commit `286ba95`;
+      HEAD juga memuat batch37 `a61c600` dari harness paralel)
 - [ ] Tes host hijau di mesin ini (`build-host/test_foundation`)
-- [ ] Install APK; smoke `structural` (bandingkan failures vs 79
-      terakhir) + `ai_small`
-- [ ] Regresi inti B22 (18 grup/775 case) — validasi transisi hash;
-      catat selisih vs hasil `ab39` apa adanya di RESULTS.md
+- [x] Install APK; smoke `structural` failures=**79** (identik
+      `ab39`) + `ai_small` 1/1 pass
+- [x] Regresi inti B22 (18 grup/777 case): pass=755 fail=16
+      crash=6 timeout=0; apply veto dry-run raised=0 refused=0,
+      veto-candidates=96 already-verified — transisi hash
+      tervalidasi structural+regresi (detail di RESULTS.md)
 - [ ] Rerun prioritas batch36 (dari RESULTS.md sesi sebelumnya):
       batch2–5 library/world/gameplatform, batch4/batch_audio,
       emuimm (kasus `append_w19_*`), libalc, wave47, w22*/wave24/

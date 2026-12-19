@@ -415,3 +415,35 @@ batch3 png+jpeg, batch2 trio, save_wave15 normal,
 batchworld/batch2world/batch3world/batch_audio, wave22/24/
 28/34/36, batch3/4_coremath+gameplatform, wave47,
 oswrapper_file_tmpfile, hud/animation subset fail.
+
+## 2026-12-19 sesi Windows: ADB wireless langsung, transisi hash ab39->12527
+
+Perangkat SM-A5560 via wireless debugging langsung
+`100.103.107.67:42321` (pairing `:36723` kode 771358; bukan tunnel
+sesi Linux). APK dibangun di Windows (Git Bash + NDK windows,
+`cases=16296 symbols=26460`, 58M, signer debug baru `7953dd5d…`
+karena keystore lokal baru — bukan `4027eaca` sesi Linux), lib
+terbundel sha256 `12527bfd…` = target terkunci `docs/TARGET.md`
+(ledger lama ter-generate dari `ab39a4ce…`; lihat TASKLIST.md).
+
+- Symtab TERAMATI identik: 18.265 baris (alamat/ukuran/mangled)
+  sama 100% antara ledger `ab39` dan binary `12527` lokal.
+- Smoke: `structural` failures=**79** — persis sama dengan run
+  `ab39` terakhir (origFound 18220, revFound 18192, both 18186;
+  missing = 46 gdtor + 27 fragmen `e843419@` + 6 jpeg duplikat).
+  `ai_small` 1/1 pass (2130 checks).
+- Regresi inti B22 (18 grup, 777 case): pass=755 fail=16
+  crash=6 timeout=0, checks 812.925. Terlemah: hud2 (5/9,
+  5416 failed checks), scripting (9/12), hud3 (59/64), world2
+  (124 pass/1 fail/6 crash). Apply veto dry-run gabungan 19 file:
+  passing 3903 simbol, **raised=0, refused=0**, verified_total
+  tetap **14.098**, veto-candidates=96 (semuanya simbol
+  already-verified tak diturunkan — world2 glass/shadows crash,
+  pipes grass_plant_pure fail).
+- Label bukti: kesetaraan layout `12527` vs `ab39` TERAMATI di
+  symtab + structural + regresi inti sehat; kesamaan byte opcode
+  per fungsi tetap BELUM TERBUKTI tanpa binary `ab39` di mesin
+  ini. Verified lama dipertahankan sebagai bukti lawan `ab39`
+  dengan catatan transisi ini; kenaikan baru hanya dari A/B pass
+  lawan `12527` (chunk batch36 berikutnya).
+- Hasil mentah: `Downloads/dt-results-2026-12-19/` (di luar repo).
