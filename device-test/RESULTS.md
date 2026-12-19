@@ -333,3 +333,19 @@ Apply multi-file veto: raised=74, verified 12.636 -> 12.710 (69,59%),
 refused=0. ADB offline lagi sesudah gl2 (tunnel hidup, CONNECT
 ditolak); sisa B1 (libalc, library, rwstuff, worldaudio) + B2-B22
 belum jalan. Hasil mentah ~/workspace/gtasa-results/2026-12-19-c3d931c/.
+
+## 2026-12-19 run penuh B1-B22 (ADB pulih 11:22 WIB)
+
+APK rebuild HEAD 58cd5be (cases=16184 symbols=26454, signer
+4027eaca), install sukses SM-A5560. Rerun: batch25 3/3 pass
+(fallback nama polos terbukti), emuimm 5/9, gl2 7/11, w134_plain
+crash, plat15_34 3 pass/2 crash, structural failures=79.
+B1 sisa-B9c tuntas kecuali libalc (macet alc1_append_device_lists,
+partial 4 case) dan wave47 (macet w47_app_tick, partial 9 case).
+Apply veto: raised=1023, verified 12.710 -> 13.733.
+B21+B10-B14: raised=298 -> 14.031. B15-B20 raksasa
+(animation/ped12/ped13/tasks11/vehicle14/hud15): raised=8 ->
+14.039. B22 inti 18 grup regresi: raised=0, tanpa regresi
+verified. Verified akhir 14.039/18.265 (76,86%); game 12.605,
+library 1.434. Vetoed total tahap ini 195 klaim pass-vs-fail.
+Hasil mentah ~/workspace/gtasa-results/2026-12-19-58cd5be/.
