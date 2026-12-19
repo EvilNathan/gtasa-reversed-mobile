@@ -61,18 +61,25 @@ tidak di PATH: pakai `C:\Android\android-sdk\platform-tools\adb.exe`.
       juga fail/crash di gerbang itu (proposals/batch35/
       crash-lapis2.md akar A/B/C) — crash batch-group HEAD bukan
       efek hash; transisi `12527` aman, triase lanjut dari akar itu
-- [ ] Rerun prioritas batch36 (dari RESULTS.md sesi sebelumnya):
+- [x] Rerun prioritas batch36 (dari RESULTS.md sesi sebelumnya):
       batch2–5 library/world/gameplatform, batch4/batch_audio,
       emuimm (kasus `append_w19_*`), libalc, wave47, w22*/wave24/
       wave28, batch_platform/batch_coremath (diag), vehicle_wave14
-      — batch2–5+audioweap+emuimm SELESAI (hasil di RESULTS.md
-      sub2; libalc partial hang dikenal), sisa wave47..vehicle
-      berjalan detached
-- [ ] Apply per grup (`apply_verified.py`, veto multi-file),
+      — chunk TUNTAS 41 grup (hasil RESULTS.md sub2+sub3; libalc
+      partial hang dikenal 0 pass, sisanya DONE per grup)
+- [x] Apply per grup (`apply_verified.py`, veto multi-file),
       regen ledger + PROGRESS + SVG, update RESULTS.md + README
-- [ ] COMMIT + PUSH checkpoint (EvilNathan) — lalu LANJUT, tidak berhenti
+      — raised=247, verified **14.345 (78,54%)**, vetoed=55,
+      refused=0; ledger kini target `12527bfd…`
+- [x] COMMIT + PUSH checkpoint (EvilNathan) — lalu LANJUT, tidak berhenti
 - [ ] Triase cluster fail/crash tersisa per kelompok: fix
       adapter/fixture/rev dari disassembly, rerun, apply ulang
+      — antrean: coremath/platform crash lapis-3 di patch sink/
+      script (diag batch_coremath/batch_platform ikut crash),
+      batch2 audioweap timeout 22 (sink strcmp?), batch3 timeout
+      47, vehicle_wave14 crash 643 (setup varian per-simbol),
+      batch4world/batch3world crash setup, hud2 fail checks
+      besar, scripting fail 733 checks
 - [ ] Lanjutan katalog penuh mengikuti `device-test/RUN-PLAN-BATCH.md`
       §6 (B1–B20, B21) + B22 raksasa opsional; grup dijalankan dari
       `device-test/taskfile-ab.txt`, hasil per grup di luar repo

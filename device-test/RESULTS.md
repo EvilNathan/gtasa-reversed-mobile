@@ -474,3 +474,27 @@ efek ganti hash. Transisi `ab39`->`12527` aman; triase batch-group
 lanjut dari akar A/B/C dokumen itu, bukan dari nol.** Apply veto
 chunk ini menyusul sesudah chunk tuntas (pass batch4_small/
 batch5_small/emuimm/batch_audio/batch2world dihitung di sana).
+
+## 2026-12-19 sesi Windows sub3: apply chunk + regen ledger 12527
+
+Chunk batch36/37 rerun tuntas (41 grup; `libalc` partial hang
+dikenal, 0 pass). Grup sehat baru: wave15al 88/89, wave34 14/14,
+wave47 12/14, save_wave15 222 pass/298 crash (532 case),
+vehicle_wave14 276 pass/67 fail/643 crash (992 case),
+batch_platform 16/32, batch_coremath tetap 0/7 crash checks=0
+(lapis berikutnya sesudah filter reloc akar C — titik crash di
+patch sink/script, case diag di grup itu ikut crash).
+Apply veto gabungan 59 file: passing 5142 simbol, **raised=247,
+vetoed=55, refused=0**, verified_total **14.345/18.265
+(78,54%)** — game 12.797, library 1.548. Regen ledger dengan lib
+`12527bfd…`: header `docs/PROGRESS.md` kini target `12527bfd…`
+(selaras TARGET.md). Diff ledger terverifikasi per kolom: alamat/
+ukuran/mangled/demangled/class/scope identik; berubah hanya
+status+notes 247 baris raised, `source_file_dwarf` 3725 baris
+(DWARF `12527` menyimpan path `Code/AndNSight/../<Dir>/…` vs
+`ab39` `AndNSight/C:/…/Code/<Dir>/…` — kode identik, string path
+beda), dan `subsystem` 591 baris (klasifikasi path-priority
+generator yang memang dimaksudkan kini aktif oleh path bersih;
+sebelumnya prefix `AndNSight/C:/` membuatnya jatuh ke name-rules/
+Game/Other). Patch generator: normalisasi separator `samptest_ref`
+di Windows (diff kolom itu kini 0).
