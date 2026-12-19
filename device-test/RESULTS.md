@@ -447,3 +447,30 @@ terbundel sha256 `12527bfd…` = target terkunci `docs/TARGET.md`
   dengan catatan transisi ini; kenaikan baru hanya dari A/B pass
   lawan `12527` (chunk batch36 berikutnya).
 - Hasil mentah: `Downloads/dt-results-2026-12-19/` (di luar repo).
+
+## 2026-12-19 sesi Windows sub2: diskriminator hash + chunk batch36/37
+
+Chunk rerun batch36/37 dengan APK HEAD + lib `12527`: batch2/3/4/5
+sebagian besar crash/timeout di setup (batch2_gameplatform 0/68
+crash, batch2_coremath 0/9 crash, batch3 0/53 dengan 47 timeout,
+batch4world 0/66, semua grup `*_coremath` 0 pass crash checks=0);
+yang sehat: batch4_small 4/4, batch5_small 15/16, emuimm 9/10,
+batch_audio 11/37, batch2world 6/40. `libalc` macet di
+`alc1_append_device_lists` sesudah 4 case (partial ter-pull,
+koordinator dihentikan bersih); sisa grup wave47..vehicle_wave14
+dilanjutkan detached.
+
+Diskriminator (APK tree `58cd5be` + lib `12527`): batch2_gameplatform
+68/68 fail `GOT orig global tidak cocok` checks=1. Host: 66/66
+global `got=true` punya `st_value` di `12527` == `origAddr` tabel
+adapter; `12527` BIND_NOW, reloc GLOB_DAT cocok. Menurut
+`proposals/batch35/crash-lapis2.md` (TERAMATI di `ab39`): grup ini
+pada `ab39` pun fail di gerbang GOT-adjacent (checks=4) lalu crash
+di lapis berikutnya sesudah batch34 membuka gerbang — akar A
+(strcmp self-hijack audioweap), B (restore global RO), C (validasi
+global tanpa filter reloc coremath). **Kesimpulan: crash/timeout
+batch-group di HEAD adalah frontier triage lama yang sama, bukan
+efek ganti hash. Transisi `ab39`->`12527` aman; triase batch-group
+lanjut dari akar A/B/C dokumen itu, bukan dari nol.** Apply veto
+chunk ini menyusul sesudah chunk tuntas (pass batch4_small/
+batch5_small/emuimm/batch_audio/batch2world dihitung di sana).

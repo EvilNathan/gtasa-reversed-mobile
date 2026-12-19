@@ -55,10 +55,19 @@ tidak di PATH: pakai `C:\Android\android-sdk\platform-tools\adb.exe`.
       crash=6 timeout=0; apply veto dry-run raised=0 refused=0,
       veto-candidates=96 already-verified — transisi hash
       tervalidasi structural+regresi (detail di RESULTS.md)
+- [x] Diskriminator hash: APK tree `58cd5be` + lib `12527` →
+      batch2_gameplatform 68/68 fail gerbang GOT (host: 66/66
+      `st_value` cocok, BIND_NOW cocok). Di `ab39` grup yang sama
+      juga fail/crash di gerbang itu (proposals/batch35/
+      crash-lapis2.md akar A/B/C) — crash batch-group HEAD bukan
+      efek hash; transisi `12527` aman, triase lanjut dari akar itu
 - [ ] Rerun prioritas batch36 (dari RESULTS.md sesi sebelumnya):
       batch2–5 library/world/gameplatform, batch4/batch_audio,
       emuimm (kasus `append_w19_*`), libalc, wave47, w22*/wave24/
       wave28, batch_platform/batch_coremath (diag), vehicle_wave14
+      — batch2–5+audioweap+emuimm SELESAI (hasil di RESULTS.md
+      sub2; libalc partial hang dikenal), sisa wave47..vehicle
+      berjalan detached
 - [ ] Apply per grup (`apply_verified.py`, veto multi-file),
       regen ledger + PROGRESS + SVG, update RESULTS.md + README
 - [ ] COMMIT + PUSH checkpoint (EvilNathan) — lalu LANJUT, tidak berhenti
