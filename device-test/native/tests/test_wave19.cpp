@@ -814,8 +814,11 @@ DT_TEST(emuimm, append_w19_a,
     c.expectEq((int64_t)oLog.size(), (int64_t)rLog.size(), "append log size");
     c.check(oOff == rOff, "imm getter offsets");
     c.check(oType == rType, "GLTypeToRQ");
-    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i)
-        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), "imm snapshot");
+    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i) {
+        char lbl[64];
+        std::snprintf(lbl, sizeof lbl, "imm snapshot #%zu", i);
+        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), lbl);
+    }
 }
 
 DT_TEST(emuimm, append_w19_b,
@@ -837,8 +840,11 @@ DT_TEST(emuimm, append_w19_b,
     c.expectEq((int64_t)oLog.size(), (int64_t)rLog.size(), "append log size");
     c.check(oOff == rOff, "imm getter offsets");
     c.check(oType == rType, "GLTypeToRQ");
-    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i)
-        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), "imm snapshot");
+    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i) {
+        char lbl[64];
+        std::snprintf(lbl, sizeof lbl, "imm snapshot #%zu", i);
+        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), lbl);
+    }
 }
 
 DT_TEST(emuimm, append_w19_c,
@@ -857,8 +863,11 @@ DT_TEST(emuimm, append_w19_c,
     c.expectEq((int64_t)oLog.size(), (int64_t)rLog.size(), "append log size");
     c.check(oOff == rOff, "imm getter offsets");
     c.check(oType == rType, "GLTypeToRQ");
-    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i)
-        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), "imm snapshot");
+    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i) {
+        char lbl[64];
+        std::snprintf(lbl, sizeof lbl, "imm snapshot #%zu", i);
+        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), lbl);
+    }
 }
 
 DT_TEST(emuimm, append_w19_d,
@@ -875,8 +884,11 @@ DT_TEST(emuimm, append_w19_d,
     c.expectEq((int64_t)oLog.size(), (int64_t)rLog.size(), "append log size");
     c.check(oOff == rOff, "imm getter offsets");
     c.check(oType == rType, "GLTypeToRQ");
-    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i)
-        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), "imm snapshot");
+    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i) {
+        char lbl[64];
+        std::snprintf(lbl, sizeof lbl, "imm snapshot #%zu", i);
+        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), lbl);
+    }
 }
 
 DT_TEST(emuimm, append_w19_e,
@@ -898,8 +910,11 @@ DT_TEST(emuimm, append_w19_e,
     c.expectEq((int64_t)oLog.size(), (int64_t)rLog.size(), "append log size");
     c.check(oOff == rOff, "imm getter offsets");
     c.check(oType == rType, "GLTypeToRQ");
-    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i)
-        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), "imm snapshot");
+    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i) {
+        char lbl[64];
+        std::snprintf(lbl, sizeof lbl, "imm snapshot #%zu", i);
+        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), lbl);
+    }
 }
 
 DT_TEST(emuimm, append_w19_f,
@@ -913,8 +928,11 @@ DT_TEST(emuimm, append_w19_f,
     c.expectEq((int64_t)oLog.size(), (int64_t)rLog.size(), "append log size");
     c.check(oOff == rOff, "imm getter offsets");
     c.check(oType == rType, "GLTypeToRQ");
-    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i)
-        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), "imm snapshot");
+    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i) {
+        char lbl[64];
+        std::snprintf(lbl, sizeof lbl, "imm snapshot #%zu", i);
+        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap), lbl);
+    }
 }
 
 DT_TEST(emuimm, queue_imm,
@@ -1061,15 +1079,29 @@ void cmpOut(dt::Ctx& c, const Out& a, const Out& b, const char* what) {
         if (ok && a.vals != b.vals) ++c.nearMisses;
     }
     if (ok) { c.check(true, what); return; }
-    char buf[256];
+    // First-diff per lane (2026-12-19: gl2 lighting fail
+    // printed only sizes + vals[0], hiding whether rets or
+    // bytes diverged).
+    size_t ri = 0;
+    while (ri < a.rets.size() && ri < b.rets.size() &&
+           a.rets[ri] == b.rets[ri]) ++ri;
+    size_t bi = 0;
+    while (bi < a.bytes.size() && bi < b.bytes.size() &&
+           a.bytes[bi] == b.bytes[bi]) ++bi;
+    char buf[384];
     std::snprintf(buf, sizeof buf,
-                  "%s rets %zu/%zu vals %zu/%zu (diff@%zu %.9g/%.9g) "
-                  "bytes %zu/%zu",
-                  what, a.rets.size(), b.rets.size(), a.vals.size(),
-                  b.vals.size(), vi,
+                  "%s rets %zu/%zu (diff@%zu %lld/%lld) "
+                  "vals %zu/%zu (diff@%zu %.9g/%.9g) "
+                  "bytes %zu/%zu (diff@%zu %02x/%02x)",
+                  what, a.rets.size(), b.rets.size(), ri,
+                  ri < a.rets.size() ? (long long)a.rets[ri] : 0LL,
+                  ri < b.rets.size() ? (long long)b.rets[ri] : 0LL,
+                  a.vals.size(), b.vals.size(), vi,
                   vi < a.vals.size() ? (double)a.vals[vi] : 0,
                   vi < b.vals.size() ? (double)b.vals[vi] : 0,
-                  a.bytes.size(), b.bytes.size());
+                  a.bytes.size(), b.bytes.size(), bi,
+                  bi < a.bytes.size() ? a.bytes[bi] : 0,
+                  bi < b.bytes.size() ? b.bytes[bi] : 0);
     c.check(false, buf);
 }
 

@@ -25,8 +25,35 @@ void* g_orig = nullptr; // libGTASA.so handle
 void* g_rev = nullptr;  // libdtrev.so handle
 uintptr_t g_origBase = 0;
 
+// Plain-name fallback (TERAMATI 2026-12-19, batch25
+// timerand_diag_telemetry fail "global firstStartTime"):
+// many globals are plain (extern "C"/asm label) in BOTH
+// DSOs (firstStartTime, DailyUse, TheCamera, ...), but
+// adapters name them by their would-be C++ mangling
+// _Z<len><name>. Exact dlsym fails on both sides. When the
+// name is exactly _Z<len><name> (no parameter suffix) and
+// the exact symbol is absent, try the plain name (orig)
+// / rev_<plain> (rev). Exact match always wins; a plain
+// symbol that does not exist still fails closed.
+const char* PlainOfMangled(const char* mangled, char* buf,
+                           size_t bufSize) {
+    if (mangled[0] != '_' || mangled[1] != 'Z') return nullptr;
+    const char* p = mangled + 2;
+    if (*p < '0' || *p > '9') return nullptr;
+    long len = 0;
+    while (*p >= '0' && *p <= '9') len = len * 10 + (*p++ - '0');
+    if (len <= 0 || (long)std::strlen(p) != len ||
+        (size_t)len + 1 > bufSize)
+        return nullptr;
+    std::memcpy(buf, p, (size_t)len + 1);
+    return buf;
+}
+
 void* OrigSym(const char* mangled) {
     if (void* p = dlsym(g_orig, mangled)) return p;
+    char plain[128];
+    if (PlainOfMangled(mangled, plain, sizeof plain))
+        if (void* p = dlsym(g_orig, plain)) return p;
     // TU-static (_ZL...) and other locals are absent from .dynsym but
     // present in .symtab at exactly the ledger address (verified
     // offline 2026-12-18: all 440 _ZL ledger rows match symtab, first
@@ -58,7 +85,13 @@ void* OrigSymAt(unsigned addr) {
 }
 void* RevSym(const char* mangled) {
     std::string name = std::string("rev_") + mangled;
-    return dlsym(g_rev, name.c_str());
+    if (void* p = dlsym(g_rev, name.c_str())) return p;
+    char plain[128];
+    if (PlainOfMangled(mangled, plain, sizeof plain)) {
+        std::string plainName = std::string("rev_") + plain;
+        return dlsym(g_rev, plainName.c_str());
+    }
+    return nullptr;
 }
 // Reversed function by full exported name ("rev_..." as in libdtrev.so
 // dynsym). For duplicate-name rows whose rev body lives under a
