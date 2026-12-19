@@ -530,7 +530,7 @@ CVehicle::~CVehicle() {
     }
     CustomCarPlate_TextureDestroy();
     int32 rope = CRopes::FindRope(
-        reinterpret_cast<uint64>(this) + 1);
+        reinterpret_cast<uint64>(this) + 0x1D);
     if (rope >= 0)
         At<CRope>(CRopes::aRopes, rope * 0x340).Remove();
     if (!m_nPhysicalFlags.bRenderScorched && m_nHealth < 250.0f)
@@ -2080,9 +2080,12 @@ bool CVehicle::CanDoorsBeDamaged() const {
 
 // 0x6A8CF0
 bool CVehicle::CanPedEnterCar() const {
+    // Disasm 0x6A8CF0 (batch36): |upZ|<=0.1 (rebah) dan
+    // tipe!=9 -> false langsung; selain itu cek kecepatan
+    // turn+move <=0.04. Bukan return true langsung.
     float upZ = At<float>(m_pMat, 0x28);
-    if (m_baseVehicleType == 9 || upZ > 0.1f || upZ < -0.1f)
-        return true;
+    if (upZ >= -0.1f && upZ <= 0.1f && m_baseVehicleType != 9)
+        return false;
     return Dot(m_vecTurnSpeed, m_vecTurnSpeed) <= 0.04f &&
            Dot(m_vecMoveSpeed, m_vecMoveSpeed) <= 0.04f;
 }
@@ -2552,10 +2555,12 @@ void CVehicle::InitWinch(int32 type) {
 }
 
 // 0x6B1454 / 0x6B147C / 0x6B14B4 / 0x6B14E0 / 0x6B150C
-// Rope id is (uint64)this + 1 (TERAMATI in dtor).
+// Rope id is (uint64)this + 0x1D (TERAMATI disasm
+// dtor/UpdateWinch/Get/SetRopeHeight, batch36;
+// RemoveWinch memakai +0xD4F8, quirk di bawah).
 static CRope& RopeOf(CVehicle* v) {
     int32 idx = CRopes::FindRope(
-        reinterpret_cast<uint64>(v) + 1);
+        reinterpret_cast<uint64>(v) + 0x1D);
     return reinterpret_cast<CRope*>(
         reinterpret_cast<char*>(CRopes::aRopes) + idx * 0x340)[0];
 }
@@ -2570,13 +2575,13 @@ void CVehicle::PickUpEntityWithWinch(CEntity* entity) {
     RopePickUp(&RopeOf(this), entity);
 }
 CPhysical* CVehicle::QueryPickedUpEntityWithWinch() {
-    return At<CPhysical*>(&RopeOf(this), 0x2F0);
+    return At<CPhysical*>(&RopeOf(this), 0x328);
 }
 float CVehicle::GetRopeHeightForHeli() {
-    return At<float>(&RopeOf(this), 0x2E8);
+    return At<float>(&RopeOf(this), 0x330);
 }
 void CVehicle::SetRopeHeightForHeli(float height) {
-    At<float>(&RopeOf(this), 0x2E8) = height;
+    At<float>(&RopeOf(this), 0x330) = height;
 }
 
 // 0x6B132C
@@ -2587,19 +2592,21 @@ void CVehicle::UpdateWinch() {
     float pointZ = baseLen;
     uint32 segCount = 0;
     int32 idx = CRopes::FindRope(
-        reinterpret_cast<uint64>(this) + 1);
+        reinterpret_cast<uint64>(this) + 0x1D);
     if (idx >= 0) {
         CRope* rope = reinterpret_cast<CRope*>(
             reinterpret_cast<char*>(CRopes::aRopes) + idx * 0x340);
-        float height = At<float>(rope, 0x2E8);
+        // Disasm 0x6B1388 (batch36): height+0x330,
+        // pointZ = base + f310*trunc(height) - height*f30C.
+        float height = At<float>(rope, 0x330);
         segCount = static_cast<uint32>(height * 32.0f);
-        pointZ = At<float>(rope, 0x2EC) * height -
-                 static_cast<float>(segCount) *
-                     At<float>(rope, 0x2F4) +
-                 baseLen;
+        pointZ = baseLen + At<float>(rope, 0x310) *
+                               static_cast<float>(
+                                   static_cast<int32>(height)) -
+                 height * At<float>(rope, 0x30C);
     }
     CVector pos = *m_pMat * CVector(0.0f, 0.0f, pointZ);
-    CRopesRegisterRope(reinterpret_cast<uint64>(this) + 1,
+    CRopesRegisterRope(reinterpret_cast<uint64>(this) + 0x1D,
                        WinchType, pos, false,
                        static_cast<uint8>(segCount), true, this,
                        20000);
@@ -2608,7 +2615,7 @@ void CVehicle::UpdateWinch() {
 // 0x6B1404
 void CVehicle::RemoveWinch() {
     int32 idx = CRopes::FindRope(
-        reinterpret_cast<uint64>(this) + 1);
+        reinterpret_cast<uint64>(this) + 0xD4F8); // quirk disasm 0x6B1414
     if (idx >= 0)
         reinterpret_cast<CRope*>(
             reinterpret_cast<char*>(CRopes::aRopes) + idx * 0x340)
@@ -3448,7 +3455,10 @@ uint32 CVehicle::GetPlaneGunsRateOfFire() {
 
 // 0x6B3634
 CVector CVehicle::GetPlaneGunsPosition(int32 gunId) {
-    CVector dummy = At<CVector>(VehicleModelInfoOf(this), 0x6D8);
+    // Disasm 0x6B3644/0x6B3830 (batch36): dummy =
+    // *(mi+0x90) + 0x9C (structure m_positions[13]).
+    CVector dummy = At<CVector>(
+        At<void*>(VehicleModelInfoOf(this), 0x90), 0x9C);
     if (dummy.x != 0.0f || dummy.y != 0.0f || dummy.z != 0.0f)
         return dummy;
     switch (m_nModelIndex) {
@@ -3484,7 +3494,10 @@ uint32 CVehicle::GetPlaneOrdnanceRateOfFire(eOrdnanceType type) {
 
 // 0x6B3820
 CVector CVehicle::GetPlaneOrdnancePosition(eOrdnanceType type) {
-    CVector dummy = At<CVector>(VehicleModelInfoOf(this), 0x6D8);
+    // Disasm 0x6B3644/0x6B3830 (batch36): dummy =
+    // *(mi+0x90) + 0x9C (structure m_positions[13]).
+    CVector dummy = At<CVector>(
+        At<void*>(VehicleModelInfoOf(this), 0x90), 0x9C);
     if (dummy.x != 0.0f || dummy.y != 0.0f || dummy.z != 0.0f)
         return dummy;
     switch (m_nModelIndex) {

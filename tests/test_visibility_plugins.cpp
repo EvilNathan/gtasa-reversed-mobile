@@ -490,22 +490,22 @@ int main() {
     CHECK_FLOAT(VP::GetDotProductWithCameraVector(&matrix, &vehicle, 0),
                 0.0f);
     CHECK_FLOAT(
-        VP::GetDotProductWithCameraVector(&matrix, &vehicle, 0x04), 1.0f);
+        VP::GetDotProductWithCameraVector(&matrix, &vehicle, 0x04), -1.0f);
     CHECK_FLOAT(
-        VP::GetDotProductWithCameraVector(&matrix, &vehicle, 0x08), -1.0f);
+        VP::GetDotProductWithCameraVector(&matrix, &vehicle, 0x08), 1.0f);
     matrix.pos = {0, 2, 0};
     CHECK_FLOAT(
-        VP::GetDotProductWithCameraVector(&matrix, &vehicle, 0x10), -2.0f);
+        VP::GetDotProductWithCameraVector(&matrix, &vehicle, 0x10), 2.0f);
     matrix.pos = {1, 0, 2};
     CHECK_FLOAT(VP::GetDotProductWithCameraVector(&matrix, &vehicle,
                                                   0x8004),
-                6.0f);
-    // 0x100: s4 = x*up.x + y*up.y - z*up.z; up=(0,0,1), vec=(0,0,3)
+                4.0f); // dot -1 dinegasi + 2.5*atDot(2)
+    // 0x100: s4 = x*up.x + y*up.y - z*up.z; up=(0,0,1)
     vehicle.up = {0, 0, 1};
-    matrix.pos = {-1, 0, 3}; // right dot -1, s4 -3, sum -4
+    matrix.pos = {-1, 0, 3}; // right dot -1 dinegasi jadi 1, s4 -3
     CHECK_FLOAT(VP::GetDotProductWithCameraVector(&matrix, &vehicle,
                                                   0x104),
-                -4.0f);
+                1.0f);
     vehicle.up = {0, 1, 0};
 
     // CalculateFadingAtomicAlpha.
@@ -569,7 +569,7 @@ int main() {
     VP::RenderVehicleHiDetailAlphaCB(atomic.get());
     CHECK(g_renderCount == 0);
     CHECK(VP::m_alphaList.m_firstLink.m_pNext->item.pObj == atomic.get());
-    CHECK_FLOAT(VP::m_alphaList.m_firstLink.m_pNext->item.dist, 101.0f);
+    CHECK_FLOAT(VP::m_alphaList.m_firstLink.m_pNext->item.dist, 99.0f);
     VP::InitAlphaAtomicList();
     // Boat alpha: flag 0x40 inserts, without renders.
     VP::SetAtomicId(atomic.get(), 0x40);
@@ -667,7 +667,7 @@ int main() {
     renderEntity.flags() = uint64(1) << 15;
     At<float>(modelInfo.bytes, 0x38) = 100.0f;
     g_clumpAtomics = {atomic.get()};
-    atomic.bytes[0] = 4; // type bit2 set for RenderAtomicWithAlphaCB
+    atomic.bytes[2] = 4; // flags+2 bit2 gate RenderAtomicWithAlphaCB (0x6FA144)
     ResetCounters();
     g_setupLighting = g_removeLighting = 0;
     VP::RenderEntity(renderEntity.get(), 100.0f);
@@ -676,7 +676,7 @@ int main() {
     CHECK(g_renderCount == 1);
     CHECK(g_modulate.size() == 1);
     CHECK(!(renderEntity.flags() & (uint64(1) << 13)));
-    atomic.bytes[0] = 1;
+    atomic.bytes[2] = 0;
     // No RwObject: nothing happens.
     At<void*>(renderEntity.bytes, 0x20) = nullptr;
     ResetCounters();

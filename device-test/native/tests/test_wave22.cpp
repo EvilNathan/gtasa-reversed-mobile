@@ -2246,9 +2246,24 @@ DT_TEST(w22pipe, w22_pipe_node_ops,
                                            : -2;
         };
         void* pipe = create();
-        lock(pipe);
+        o.retPtr(pipe);
+        if (!pipe) { env.close(); return o; }
+        o.ret(lock(pipe) == pipe);
         uint32_t idx = 999;
-        addFrag(pipe, &idx, defA.ptr(), defB.ptr(), nullptr);
+        void* frag = addFrag(pipe, &idx, defA.ptr(), defB.ptr(),
+                             nullptr);
+        o.ret(nodeIndex(pipe, frag));
+        o.ret((int32_t)idx);
+        o.ret((int32_t)at<uint32_t>(pipe, 4)); // numNodes
+        if (!frag || at<uint32_t>(pipe, 4) < 2 ||
+            !nodeAt(pipe, 0) || !nodeAt(pipe, 1)) {
+            // Batch36 guard: a failed create/lock/fragment
+            // used to deref nodeAt() blindly and crash the
+            // whole case with no firstFail. Record + stop.
+            destroy(pipe);
+            env.close();
+            return o;
+        }
         void* nodeA = nodeAt(pipe, 0);
         void* nodeB = nodeAt(pipe, 1);
         // FindOutputByName/Index: pointer into outputs array.
@@ -6355,6 +6370,31 @@ struct VisEnv {
         if (!list) return;
         unsigned char* store = at<unsigned char*>(list, 0xA0);
         if (!store) return;
+        // Batch36: used links must leave the free list.
+        // The old build only rewired the used list, so
+        // Clear() inserted link0 at a free head whose next
+        // was link0 itself (self-loop) and every later
+        // clear/insert walked a corrupted free list.
+        // Collect free links not in the used set first
+        // (guarded), relink them after the used build.
+        unsigned char* freeHead = list + 0x50;
+        unsigned char* freeLast = list + 0x78;
+        unsigned char* kept[512];
+        int keptN = 0;
+        {
+            unsigned char* link =
+                at<unsigned char*>(freeHead, 0x20);
+            int guard = 0;
+            while (link && link != freeLast && guard++ < 512) {
+                bool used = false;
+                for (int i = 0; i < n; ++i)
+                    if (link == store + i * 0x28) used = true;
+                unsigned char* next =
+                    at<unsigned char*>(link, 0x20);
+                if (!used && keptN < 512) kept[keptN++] = link;
+                link = next;
+            }
+        }
         for (int i = 0; i < n; ++i) {
             unsigned char* link = store + i * 0x28;
             poke<void*>(link, 0, objs[i]);
@@ -6373,6 +6413,19 @@ struct VisEnv {
         poke<void*>(list + 0x28, 0x18,
                     n ? (void*)(store + (n - 1) * 0x28)
                       : (void*)list);
+        for (int i = 0; i < keptN; ++i) {
+            poke<void*>(kept[i], 0x18,
+                        i == 0 ? (void*)freeHead
+                               : (void*)kept[i - 1]);
+            poke<void*>(kept[i], 0x20,
+                        i == keptN - 1 ? (void*)freeLast
+                                       : (void*)kept[i + 1]);
+        }
+        poke<void*>(freeHead, 0x20,
+                    keptN ? (void*)kept[0] : (void*)freeLast);
+        poke<void*>(freeLast, 0x18,
+                    keptN ? (void*)kept[keptN - 1]
+                          : (void*)freeHead);
     }
 };
 
@@ -6730,15 +6783,19 @@ DT_TEST(w22vis, w22_vis_render_basic,
         outRender();
         withAlpha(fx.atomic, 255);
         outRender();
-        // WithAlphaCB: RwObjectType & 4 gate.
+        // WithAlphaCB: RwObject.flags (+0x02) & 4 gate
+        // (TERAMATI 0x6FA144; batch36 -- the old fixture
+        // poked type byte +0, which only the buggy rev
+        // read, giving alpha 64/255 rev vs 1 orig).
         int32_t alpha = 64;
         fx.atomic[0] = 1;
+        fx.atomic[2] = 0;
         o.ret(withAlphaCb(fx.atomic, &alpha) == fx.atomic);
         outRender();
-        fx.atomic[0] = 5;
+        fx.atomic[2] = 4;
         o.ret(withAlphaCb(fx.atomic, &alpha) == fx.atomic);
         outRender();
-        fx.atomic[0] = 1;
+        fx.atomic[2] = 0;
         // Fading setup/reset: modelInfo flags+0x2C bit2 ->
         // render state 11 = 2 / 6.
         alignas(8) unsigned char modelInfo[0x80] = {};
@@ -6752,9 +6809,9 @@ DT_TEST(w22vis, w22_vis_render_basic,
         poke<uint32_t>(modelInfo, 0x2C, 4);
         fadingAtomic(modelInfo, fx.atomic, 32);
         outRender();
-        // FadingClump: two atomics type&4 in clump list.
-        fx.atomic[0] = 5;
-        fx2.atomic[0] = 5;
+        // FadingClump: two atomics flags&4 in clump list.
+        fx.atomic[2] = 4;
+        fx2.atomic[2] = 4;
         poke<void*>(fx.clump, 0x10, fx.atomic + 0x60);
         poke<void*>(fx.clump, 0x18, fx2.atomic + 0x60);
         poke<void*>(fx.atomic, 0x60, fx2.atomic + 0x60);
@@ -6763,8 +6820,8 @@ DT_TEST(w22vis, w22_vis_render_basic,
         poke<void*>(fx2.atomic, 0x68, fx.atomic + 0x60);
         fadingClump(modelInfo, fx.clump, 200);
         outRender();
-        fx.atomic[0] = 1;
-        fx2.atomic[0] = 1;
+        fx.atomic[2] = 0;
+        fx2.atomic[2] = 0;
         // FadingClumpCB / Ped: clump alpha modulation.
         for (int32_t clumpAlpha : {0xFF, 128, 0}) {
             fx.setClumpAlpha(clumpAlpha);
@@ -6975,12 +7032,11 @@ DT_TEST(w22vis, w22_vis_render_vehicle,
     cmpOut(c, oo, orr, "w22_vis_render_vehicle");
 }
 
-DT_TEST(w22vis, w22_vis_render_lists,
-        "_ZN18CVisibilityPlugins18RenderAlphaAtomicsEv",
-        "_ZN18CVisibilityPlugins22RenderBoatAlphaAtomicsEv",
-        "_ZN18CVisibilityPlugins20RenderFadingEntitiesEv",
-        "_ZN18CVisibilityPlugins30RenderFadingUnderwaterEntitiesEv",
-        "_ZN18CVisibilityPlugins27RenderReallyDrawLastObjectsEv") {
+// Batch36 split per-entry: the combined case timed out
+// with no checkpoint, so each render-list entry is its
+// own case (same 5 symbols, claimed once each) and a
+// hang/crash in one no longer masks the other four.
+void runVisLists(dt::Ctx& c, int mode, const char* what) {
     Eng e;
     if (!openEngine(c, e)) return;
     auto run = [&](const Side& s) {
@@ -7017,25 +7073,33 @@ DT_TEST(w22vis, w22_vis_render_lists,
             }
             g_log.clear();
         };
-        env.buildList("_ZN18CVisibilityPlugins11m_alphaListE",
-                      objPtrs, dists, 3);
-        renderAlpha();
-        outRender();
-        env.clearLists();
-        env.buildList(
-            "_ZN18CVisibilityPlugins21m_alphaBoatAtomicListE",
-            objPtrs, dists, 2);
-        renderBoat();
-        outRender();
-        env.clearLists();
-        env.buildList(
-            "_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE",
-            objPtrs, dists, 3);
-        renderUnderwater();
-        outRender();
-        env.clearLists();
+        if (mode == 0) {
+            env.buildList(
+                "_ZN18CVisibilityPlugins11m_alphaListE",
+                objPtrs, dists, 3);
+            renderAlpha();
+            outRender();
+            env.clearLists();
+        }
+        if (mode == 1) {
+            env.buildList(
+                "_ZN18CVisibilityPlugins21m_alphaBoatAtomicListE",
+                objPtrs, dists, 2);
+            renderBoat();
+            outRender();
+            env.clearLists();
+        }
+        if (mode == 2) {
+            env.buildList(
+                "_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE",
+                objPtrs, dists, 3);
+            renderUnderwater();
+            outRender();
+            env.clearLists();
+        }
         // ReallyDrawLast: render states + ambient/directional
         // + list. Seed pAmbient/pDirect lights.
+        if (mode == 3) {
         void** pAmbient = s.data<void*>("pAmbient");
         void** pDirect = s.data<void*>("pDirect");
         float* ambientFrame = s.data<float>(
@@ -7065,8 +7129,10 @@ DT_TEST(w22vis, w22_vis_render_lists,
             *pDirect = savedDirect;
             std::memcpy(ambientFrame, savedColour, 16);
         }
+        }
         // FadingEntities: quality 3 double-pass with skip
         // toggles, other quality single pass; boat inline.
+        if (mode == 4) {
         unsigned char* mobileSettings = s.data<unsigned char>(
             "_ZN14MobileSettings8settingsE");
         uint8_t* skipBlend = s.data<uint8_t>("skipBlendRender");
@@ -7097,11 +7163,32 @@ DT_TEST(w22vis, w22_vis_render_lists,
             *skipBlend = savedBlend;
             *skipNonblend = savedNonblend;
         }
+        }
         env.restore();
         return o;
     };
     Out oo = run(e.o), orr = run(e.r);
-    cmpOut(c, oo, orr, "w22_vis_render_lists");
+    cmpOut(c, oo, orr, what);
+}
+DT_TEST(w22vis, w22_vis_render_lists_alpha,
+        "_ZN18CVisibilityPlugins18RenderAlphaAtomicsEv") {
+    runVisLists(c, 0, "w22_vis_render_lists_alpha");
+}
+DT_TEST(w22vis, w22_vis_render_lists_boat,
+        "_ZN18CVisibilityPlugins22RenderBoatAlphaAtomicsEv") {
+    runVisLists(c, 1, "w22_vis_render_lists_boat");
+}
+DT_TEST(w22vis, w22_vis_render_lists_underwater,
+        "_ZN18CVisibilityPlugins30RenderFadingUnderwaterEntitiesEv") {
+    runVisLists(c, 2, "w22_vis_render_lists_underwater");
+}
+DT_TEST(w22vis, w22_vis_render_lists_really,
+        "_ZN18CVisibilityPlugins27RenderReallyDrawLastObjectsEv") {
+    runVisLists(c, 3, "w22_vis_render_lists_really");
+}
+DT_TEST(w22vis, w22_vis_render_lists_fading,
+        "_ZN18CVisibilityPlugins20RenderFadingEntitiesEv") {
+    runVisLists(c, 4, "w22_vis_render_lists_fading");
 }
 
 } // namespace wave22_vis

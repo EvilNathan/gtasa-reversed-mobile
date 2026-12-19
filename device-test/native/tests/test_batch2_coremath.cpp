@@ -1700,6 +1700,15 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
         for (const char* e : exclude)
             if (std::strcmp(g_sinks[s].mangled, e) == 0)
                 excluded = true;
+        // batch36: CDecisionMakerC2 tidak punya slot GOT
+        // rev (direct/inline di libdtrev; TERAMATI reloc
+        // audit) sehingga found[1]=0 memblokir semua case
+        // sesudah fix RO batch35. Exclude simetris: kedua
+        // sisi menjalankan badan ctor asli, bukan perekam
+        // satu sisi. Tidak ada want script untuk sink ini.
+        if (std::strcmp(g_sinks[s].mangled,
+                        "_ZN14CDecisionMakerC2Ev") == 0)
+            excluded = true;
         if (excluded) continue;
         int found[2] = {0, 0};
         for (int side = 0; side < 2; ++side) {
@@ -3095,4 +3104,23 @@ DT_TEST(batch2_coremath, batch2_coremath_fallen,
          {}},
     };
     runScripts(c, claims, 3, scripts, "fallen");
+}
+
+// Diag batch36 (0 klaim): setupCase misc penuh +
+// destruktor GlobalRestore/PatchSet, tanpa script.
+// Lulus = crash lama di script; crash = setup/teardown.
+DT_TEST(batch2_coremath, batch2_coremath_diag_setup) {
+    static Claim claims[] = {
+        {"_ZN6CRope6RenderEv", 0x4F93B8},
+        {"_ZN6CRopes6RenderEv", 0x4F92F0},
+        {"_Z22CreateCarColourTexturehhh", 0x5585FC},
+        {"_Z6DoFadev", 0x4D7E98},
+    };
+    PatchSet patches;
+    GlobalRestore grestore;
+    c.check(true, "b2cm diag checkpoint sebelum setupCase");
+    if (!setupCase(c, claims, 4, patches, grestore, {},
+                   "diag"))
+        return;
+    c.check(true, "b2cm diag checkpoint sesudah setupCase");
 }

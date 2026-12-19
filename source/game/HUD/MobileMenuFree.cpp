@@ -390,10 +390,15 @@ CVector2D ScreenToMenu(const CVector2D& pos) {
 }
 
 bool VectorInBox(CVector2D pos, CVector2D min, CVector2D max) {
-    // Branch order TERAMATI (NaN bounds pass the first three).
-    if (pos.y < min.y || pos.x < min.x || pos.x > max.x)
+    // batch36 TERAMATI disasm orig 0x3531CC: tiga fcmp
+    // pertama b.lt (NaN -> false), terakhir cset le
+    // (NaN max.y -> true). Bentuk C++ polos terkompilasi
+    // b.mi/cset ls di rev: NaN lolos tiga pertama dan
+    // gagal di terakhir, kebalikan orig. Tulis eksplisit.
+    if (!(pos.y >= min.y) || !(pos.x >= min.x) ||
+        !(pos.x <= max.x))
         return false;
-    return pos.y <= max.y;
+    return pos.y <= max.y || std::isnan(max.y);
 }
 
 RwTexture* GetTexture(const char* name) {

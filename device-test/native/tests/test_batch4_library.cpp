@@ -178,9 +178,73 @@ size_t g_heapCur[2] = {0, 0};
 int g_side = 0;
 bool g_inClaim = false;
 bool g_inRecorder = false;
+
+// Passthrough cluster A (batch36, pola batch35
+// test_batch_library.cpp): sink libc di-patch di kedua DSO,
+// termasuk slot libdtrev yang dipakai adapter sendiri.
+// Di luar claim (!recActive) recorder kritis meneruskan ke
+// implementasi asli dari slot GOT lama (GotPatch.old,
+// BIND_NOW); arena/preset/log/counter hanya di dalam claim.
+// RecGuard di awal tiap recorder: string log dibangun di
+// bawah guard agar alokasi adapter passthrough, bukan
+// arena/rekursi rec_malloc. tryMutate melepas guard selama
+// hook agar claim bersarang tetap terekam.
+struct RecGuard {
+    bool saved;
+    RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
+    ~RecGuard() { g_inRecorder = saved; }
+};
+struct RealEnt {
+    const char* name;
+    void* perSide[2];
+};
+RealEnt g_realEnts[256] = {};
+int g_realCount = 0;
+bool nameEq(const char* a, const char* b) {
+    // Manual: strcmp sendiri bisa sedang ter-patch.
+    while (*a && *a == *b) { ++a; ++b; }
+    return *a == *b;
+}
+void captureReal(const char* name, int side, void* old) {
+    // name = literal call-site patchSink (umur program);
+    // nama rev_ temporer tidak pernah disimpan.
+    if (!old) return;
+    for (int i = 0; i < g_realCount; ++i)
+        if (nameEq(g_realEnts[i].name, name)) {
+            g_realEnts[i].perSide[side] = old;
+            return;
+        }
+    if (g_realCount < 256) {
+        g_realEnts[g_realCount] = {name, {nullptr, nullptr}};
+        g_realEnts[g_realCount].perSide[side] = old;
+        ++g_realCount;
+    }
+}
+void* realFor(const char* name) {
+    // Old sisi rev menang: kode adapter hidup di DSO rev,
+    // pasangan alloc/free adapter harus satu allocator.
+    for (int i = 0; i < g_realCount; ++i)
+        if (nameEq(g_realEnts[i].name, name))
+            return g_realEnts[i].perSide[1]
+                       ? g_realEnts[i].perSide[1]
+                       : g_realEnts[i].perSide[0];
+    return nullptr;
+}
+bool isFabPtr(const void* p) {
+    const unsigned char* q =
+        static_cast<const unsigned char*>(p);
+    for (int s = 0; s < 2; ++s)
+        if ((q >= g_arena[s] && q < g_arena[s] + kArenaSize) ||
+            (q >= g_heap[s] && q < g_heap[s] + kHeapSize))
+            return true;
+    return false;
+}
 uintptr_t g_origBase = 0;
 std::vector<std::string> g_out;
-void out(const std::string& s) { g_out.push_back(s); }
+void out(const std::string& s) {
+    RecGuard recGuard;
+    g_out.push_back(s);
+}
 std::string num(long long v) { return std::to_string(v); }
 std::string hex32(uint32_t v) {
     char b[16];
@@ -390,8 +454,9 @@ void tryMutate(std::initializer_list<int> modes) {
             g_inRecorder = true;
             out("mutasi(mode=" + num(m) +
                 ",inClaim=" + num(g_inClaim ? 1 : 0) + ")");
-            g_inRecorder = saved;
+            g_inRecorder = false;
             if (g_mutateHook) g_mutateHook(m);
+            g_inRecorder = saved;
             return;
         }
     }
@@ -411,10 +476,13 @@ void callClaimVoid(const std::function<void()>& fn) {
 }
 bool recActive() { return g_inClaim && !g_inRecorder; }
 void recOut(const std::string& s) {
-    if (!recActive()) return;
+    // Guard recorder membuat recActive() false saat
+    // log dibangun; gerbang log adalah g_inClaim.
+    if (!g_inClaim) return;
+    bool saved = g_inRecorder;
     g_inRecorder = true;
     out(s);
-    g_inRecorder = false;
+    g_inRecorder = saved;
 }
 
 template <typename Fn>
@@ -501,6 +569,13 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
              off += sizeof(Elf64_Rela)) {
             const auto* rel = reinterpret_cast<const Elf64_Rela*>(
                 ranges[r] + off);
+            // Hanya slot GOT asli; ABS64 .data.rel.ro
+            // (entri vtable/tabel fn-ptr + addend) bukan
+            // slot GOT dan tidak di-patch (batch35).
+            unsigned relType = ELF64_R_TYPE(rel->r_info);
+            if (relType != R_AARCH64_JUMP_SLOT &&
+                relType != R_AARCH64_GLOB_DAT)
+                continue;
             unsigned sym = ELF64_R_SYM(rel->r_info);
             if (!sym) continue;
             const auto* s = reinterpret_cast<const Elf64_Sym*>(
@@ -560,7 +635,8 @@ bool patchSink(dt::Ctx& c, Sides& s, void* fnOrig, void* fnRev,
         for (int side = 0; side < 2; ++side) {
             const std::string names[2] = {
                 name, std::string("rev_") + name};
-            for (const auto& n : names) {
+            for (int ni = 0; ni < 2; ++ni) {
+                const std::string& n = names[ni];
                 for (void** slot :
                      findGotSlots(fns[side], n.c_str())) {
                     ++found[side];
@@ -571,6 +647,9 @@ bool patchSink(dt::Ctx& c, Sides& s, void* fnOrig, void* fnRev,
                     s.patches.emplace_back();
                     if (!s.patches.back().apply(slot, value))
                         ok = false;
+                    else if (ni == 0)
+                        captureReal(name, side,
+                                    s.patches.back().old);
                 }
             }
         }
@@ -651,6 +730,18 @@ bool resolveGlobal(dt::Ctx& c, uintptr_t origAddr,
 
 // ---------------------------------------------------------- perekam GOT
 void* rec_malloc(size_t n) {
+    if (!recActive()) {
+        // _Znwm/_Znam juga bisa dipasang ke
+        // rec_malloc; operator new asli jadi
+        // fallback allocator adapter.
+        void* real = realFor("malloc");
+        if (!real) real = realFor("_Znwm");
+        if (!real) real = realFor("_Znam");
+        if (real)
+            return reinterpret_cast<
+                decltype(&rec_malloc)>(real)(n);
+    }
+    RecGuard recGuard;
     int idx = g_cnt.malloc_++;
     void* r = (idx == g_pre.mallocNullAt) ? nullptr : heapAlloc(n);
     recOut("malloc(n=" + num((long long)n) + ")=" + ptrTag(r));
@@ -658,6 +749,11 @@ void* rec_malloc(size_t n) {
     return r;
 }
 void* rec_calloc(size_t a, size_t b) {
+    if (!recActive())
+        if (void* real = realFor("calloc"))
+            return reinterpret_cast<
+                decltype(&rec_calloc)>(real)(a, b);
+    RecGuard recGuard;
     int idx = g_cnt.calloc_++;
     void* r = (idx == g_pre.callocNullAt) ? nullptr : heapAlloc(a * b);
     if (r) std::memset(r, 0, a * b);
@@ -667,11 +763,30 @@ void* rec_calloc(size_t a, size_t b) {
     return r;
 }
 void rec_free(void* p) {
+    if (!recActive()) {
+        // Pointer fabrikasi klaim jangan
+        // di-free asli (bocor seperti lama).
+        if (!isFabPtr(p)) {
+            void* real = realFor("free");
+            if (!real) real = realFor("_ZdlPv");
+            if (!real) real = realFor("_ZdaPv");
+            if (real)
+                reinterpret_cast<decltype(&rec_free)>(
+                    real)(p);
+        }
+        return;
+    }
+    RecGuard recGuard;
     ++g_cnt.free_;
     recOut("free(" + ptrTag(p) + ")");
     tryMutate({910, 911, 912});
 }
 void* rec_memcpy(void* dst, const void* src, size_t n) {
+    if (!recActive())
+        if (void* real = realFor("memcpy"))
+            return reinterpret_cast<
+                decltype(&rec_memcpy)>(real)(dst, src, n);
+    RecGuard recGuard;
     recOut("memcpy(dst=" + ptrTag(dst) + ",src=" + ptrTag(src) +
            ",n=" + num((long long)n) + ",srcHash=" +
            hashBytes(static_cast<const unsigned char*>(src), n) +
@@ -681,6 +796,11 @@ void* rec_memcpy(void* dst, const void* src, size_t n) {
     return dst;
 }
 int rec_android_log(int prio, const char* tag, const char* fmt, ...) {
+    // Variadic: di luar claim ditelan
+    // (adapter tidak memakai sink ini;
+    // diag adapter hilang, dinyatakan).
+    if (!recActive()) return 0;
+    RecGuard recGuard;
     char buf[512];
     va_list ap;
     va_start(ap, fmt);
@@ -707,6 +827,11 @@ int rec_android_log(int prio, const char* tag, const char* fmt, ...) {
     return 0;
 }
 int rec_pthread_once(void* once, void (*fn)()) {
+    if (!recActive())
+        if (void* real = realFor("pthread_once"))
+            return reinterpret_cast<
+                decltype(&rec_pthread_once)>(real)(once, fn);
+    RecGuard recGuard;
     int r = g_pre.pthreadOnceRet;
     recOut("pthread_once(once=" + ptrTag(once) +
            ",fn=" + ptrTag(reinterpret_cast<void*>(fn)) +
@@ -716,6 +841,11 @@ int rec_pthread_once(void* once, void (*fn)()) {
 }
 int rec_pthread_create(void* thread, const void* attr,
                        void* (*start)(void*), void* arg) {
+    if (!recActive())
+        if (void* real = realFor("pthread_create"))
+            return reinterpret_cast<
+                decltype(&rec_pthread_create)>(real)(thread, attr, start, arg);
+    RecGuard recGuard;
     int r = g_pre.pthreadCreateRet;
     std::string argDump = "NULL";
     if (arg) {
@@ -736,6 +866,11 @@ int rec_pthread_create(void* thread, const void* attr,
     return r;
 }
 int rec_mutex_init(void* m, const void* attr) {
+    if (!recActive())
+        if (void* real = realFor("pthread_mutex_init"))
+            return reinterpret_cast<
+                decltype(&rec_mutex_init)>(real)(m, attr);
+    RecGuard recGuard;
     int r = g_pre.mutexRet;
     recOut("pthread_mutex_init(" + ptrTag(m) + "," + ptrTag(attr) +
            ")=" + num(r));
@@ -743,6 +878,11 @@ int rec_mutex_init(void* m, const void* attr) {
     return r;
 }
 int rec_cond_init(void* cond, const void* attr) {
+    if (!recActive())
+        if (void* real = realFor("pthread_cond_init"))
+            return reinterpret_cast<
+                decltype(&rec_cond_init)>(real)(cond, attr);
+    RecGuard recGuard;
     int r = g_pre.condRet;
     recOut("pthread_cond_init(" + ptrTag(cond) + "," +
            ptrTag(attr) + ")=" + num(r));
@@ -750,6 +890,11 @@ int rec_cond_init(void* cond, const void* attr) {
     return r;
 }
 int rec_pthread_key_create(unsigned* key, void (*dtor)(void*)) {
+    if (!recActive())
+        if (void* real = realFor("pthread_key_create"))
+            return reinterpret_cast<
+                decltype(&rec_pthread_key_create)>(real)(key, dtor);
+    RecGuard recGuard;
     if (key) *key = 0xB2;
     recOut("pthread_key_create(key=" + ptrTag(key) +
            ",dtor=" + ptrTag(reinterpret_cast<void*>(dtor)) +
@@ -758,23 +903,39 @@ int rec_pthread_key_create(unsigned* key, void (*dtor)(void*)) {
     return 0;
 }
 void* rec_pthread_getspecific(unsigned key) {
+    if (!recActive())
+        if (void* real = realFor("pthread_getspecific"))
+            return reinterpret_cast<
+                decltype(&rec_pthread_getspecific)>(real)(key);
+    RecGuard recGuard;
     void* r = g_pre.specific;
     recOut("pthread_getspecific(key=" + num(key) + ")=" + ptrTag(r));
     tryMutate({947});
     return r;
 }
 int rec_pthread_setspecific(unsigned key, const void* v) {
+    if (!recActive())
+        if (void* real = realFor("pthread_setspecific"))
+            return reinterpret_cast<
+                decltype(&rec_pthread_setspecific)>(real)(key, v);
+    RecGuard recGuard;
     recOut("pthread_setspecific(key=" + num(key) +
            ",v=" + ptrTag(v) + ")=0");
     tryMutate({948});
     return 0;
 }
 int rec_raise(int sig) {
+    RecGuard recGuard;
     recOut("raise(" + num(sig) + ")=0");
     tryMutate({950});
     return 0;
 }
 int rec_rand() {
+    if (!recActive())
+        if (void* real = realFor("rand"))
+            return reinterpret_cast<
+                decltype(&rec_rand)>(real)();
+    RecGuard recGuard;
     // Urutan deterministik sama kedua sisi.
     int r = (int)((g_pre.randSeq * 1103515245u + 12345u) &
                   0x7fffffffu);
@@ -784,6 +945,11 @@ int rec_rand() {
     return r;
 }
 int rec_cxa_atexit(void (*fn)(void*), void* arg, void* dso) {
+    if (!recActive())
+        if (void* real = realFor("__cxa_atexit"))
+            return reinterpret_cast<
+                decltype(&rec_cxa_atexit)>(real)(fn, arg, dso);
+    RecGuard recGuard;
     recOut("__cxa_atexit(fn=" +
            ptrTag(reinterpret_cast<void*>(fn)) +
            ",arg=" + ptrTag(arg) + ",dso=" + ptrTag(dso) +
@@ -792,6 +958,7 @@ int rec_cxa_atexit(void (*fn)(void*), void* arg, void* dso) {
     return 0;
 }
 void rec_ctor_sink(void* self) {
+    RecGuard recGuard;
     recOut("ctorSink(self=" + ptrTag(self) +
            ") [internal tidak dijalankan]");
     tryMutate({962});
@@ -799,8 +966,11 @@ void rec_ctor_sink(void* self) {
 
 // ---------------------------------------------------------- JNI perekam
 Fab* g_jniFab = nullptr;
-void* jniTag() { return g_jniFab ? g_jniFab->zeroObj(16) : nullptr; }
+void* jniTag() {
+    RecGuard recGuard;
+    return g_jniFab ? g_jniFab->zeroObj(16) : nullptr; }
 void* jniFindClass(void* env, const char* name) {
+    RecGuard recGuard;
     void* r = g_pre.cbRet[6] ? nullptr : jniTag();
     recOut("JNI.FindClass(env=" + ptrTag(env) +
            ",name=" + strTag(name) + ")=" + ptrTag(r));
@@ -808,10 +978,12 @@ void* jniFindClass(void* env, const char* name) {
     return r;
 }
 void jniExceptionClear(void* env) {
+    RecGuard recGuard;
     recOut("JNI.ExceptionClear(env=" + ptrTag(env) + ")");
     tryMutate({1233});
 }
 void* jniNewGlobalRef(void* env, void* obj) {
+    RecGuard recGuard;
     void* r = g_pre.jniGlobalRefNull ? nullptr : jniTag();
     recOut("JNI.NewGlobalRef(env=" + ptrTag(env) +
            ",obj=" + ptrTag(obj) + ")=" + ptrTag(r));
@@ -819,17 +991,20 @@ void* jniNewGlobalRef(void* env, void* obj) {
     return r;
 }
 void jniDeleteGlobalRef(void* env, void* obj) {
+    RecGuard recGuard;
     recOut("JNI.DeleteGlobalRef(env=" + ptrTag(env) +
            ",obj=" + ptrTag(obj) + ")");
     tryMutate({1236});
 }
 void jniDeleteLocalRef(void* env, void* obj) {
+    RecGuard recGuard;
     recOut("JNI.DeleteLocalRef(env=" + ptrTag(env) +
            ",obj=" + ptrTag(obj) + ")");
     tryMutate({1237});
 }
 void* jniGetMethodID(void* env, void* cls, const char* name,
                      const char* sig) {
+    RecGuard recGuard;
     void* r = (g_pre.jniSupportNull && name &&
                std::strcmp(name, "getSupportPauseResume") == 0)
                   ? nullptr
@@ -842,6 +1017,7 @@ void* jniGetMethodID(void* env, void* cls, const char* name,
 }
 void* jniGetStaticMethodID(void* env, void* cls, const char* name,
                            const char* sig) {
+    RecGuard recGuard;
     void* r = jniTag();
     recOut("JNI.GetStaticMethodID(env=" + ptrTag(env) +
            ",cls=" + ptrTag(cls) + ",name=" + strTag(name) +
@@ -851,6 +1027,7 @@ void* jniGetStaticMethodID(void* env, void* cls, const char* name,
 }
 void* jniGetFieldID(void* env, void* cls, const char* name,
                     const char* sig) {
+    RecGuard recGuard;
     void* r = jniTag();
     recOut("JNI.GetFieldID(env=" + ptrTag(env) +
            ",cls=" + ptrTag(cls) + ",name=" + strTag(name) +
@@ -860,6 +1037,7 @@ void* jniGetFieldID(void* env, void* cls, const char* name,
 }
 void* jniGetStaticFieldID(void* env, void* cls, const char* name,
                           const char* sig) {
+    RecGuard recGuard;
     int idx = g_cnt.fieldId++;
     void* r = idx == g_pre.jniFieldNullAt ? nullptr : jniTag();
     recOut("JNI.GetStaticFieldID(env=" + ptrTag(env) +
@@ -869,6 +1047,7 @@ void* jniGetStaticFieldID(void* env, void* cls, const char* name,
     return r;
 }
 int jniGetStaticIntField(void* env, void* cls, void* fid) {
+    RecGuard recGuard;
     // Kode tombol deterministik; tiap ke-17 di luar 255 agar
     // cabang skip MapKey terlatih.
     int code = g_pre.jniFieldCode++;
@@ -881,6 +1060,7 @@ int jniGetStaticIntField(void* env, void* cls, void* fid) {
 }
 int jniRegisterNatives(void* env, void* cls, const void* methods,
                        int n) {
+    RecGuard recGuard;
     std::string s = "JNI.RegisterNatives(env=" + ptrTag(env) +
                     ",cls=" + ptrTag(cls) + ",n=" + num(n) + ")[";
     const unsigned char* m =
@@ -897,6 +1077,7 @@ int jniRegisterNatives(void* env, void* cls, const void* methods,
 }
 unsigned char jniCallBooleanMethodV(void* env, void* obj, void* mid,
                                     void* args) {
+    RecGuard recGuard;
     (void)args;
     int r = g_pre.jniBoolRet;
     recOut("JNI.CallBooleanMethodV(env=" + ptrTag(env) +
@@ -907,6 +1088,7 @@ unsigned char jniCallBooleanMethodV(void* env, void* obj, void* mid,
 }
 void* jniCallObjectMethodV(void* env, void* obj, void* mid,
                            void* args) {
+    RecGuard recGuard;
     (void)args;
     void* r = jniTag();
     recOut("JNI.CallObjectMethodV(env=" + ptrTag(env) +
@@ -916,6 +1098,7 @@ void* jniCallObjectMethodV(void* env, void* obj, void* mid,
     return r;
 }
 int jniCallIntMethodV(void* env, void* obj, void* mid, void* args) {
+    RecGuard recGuard;
     (void)args;
     int r = g_pre.cbRet[8];
     recOut("JNI.CallIntMethodV(env=" + ptrTag(env) +
@@ -926,6 +1109,7 @@ int jniCallIntMethodV(void* env, void* obj, void* mid, void* args) {
 }
 void jniCallVoidMethodV(void* env, void* obj, void* mid,
                         void* args) {
+    RecGuard recGuard;
     (void)args;
     recOut("JNI.CallVoidMethodV(env=" + ptrTag(env) +
            ",obj=" + ptrTag(obj) + ",mid=" + ptrTag(mid) + ")");
@@ -933,6 +1117,7 @@ void jniCallVoidMethodV(void* env, void* obj, void* mid,
 }
 void* jniCallStaticObjectMethodV(void* env, void* cls, void* mid,
                                  void* args) {
+    RecGuard recGuard;
     (void)args;
     void* r = jniTag();
     recOut("JNI.CallStaticObjectMethodV(env=" + ptrTag(env) +
@@ -942,6 +1127,7 @@ void* jniCallStaticObjectMethodV(void* env, void* cls, void* mid,
     return r;
 }
 void* jniNewStringUTF(void* env, const char* s) {
+    RecGuard recGuard;
     void* r = jniTag();
     recOut("JNI.NewStringUTF(env=" + ptrTag(env) +
            ",s=" + strTag(s) + ")=" + ptrTag(r));
@@ -950,6 +1136,7 @@ void* jniNewStringUTF(void* env, const char* s) {
 }
 const char* jniGetStringUTFChars(void* env, void* str,
                                  unsigned char* isCopy) {
+    RecGuard recGuard;
     const char* r = "/fab/storage";
     recOut("JNI.GetStringUTFChars(env=" + ptrTag(env) +
            ",str=" + ptrTag(str) + ",isCopy=" + ptrTag(isCopy) +
@@ -959,6 +1146,7 @@ const char* jniGetStringUTFChars(void* env, void* str,
 }
 void jniReleaseStringUTFChars(void* env, void* str,
                               const char* chars) {
+    RecGuard recGuard;
     recOut("JNI.ReleaseStringUTFChars(env=" + ptrTag(env) +
            ",str=" + ptrTag(str) + ",chars=" + strTag(chars) +
            ")");
@@ -1496,6 +1684,7 @@ int g_openCaptureRc = 0;
 bool g_openCaptureSetsName = true;
 Fab* g_alcFab = nullptr;
 int rec_openCapture(void* dev, const char* name) {
+    RecGuard recGuard;
     unsigned char* d = (unsigned char*)dev;
     int r = g_openCaptureRc;
     recOut("OpenCapture(dev=" + ptrTag(dev) +
@@ -1733,16 +1922,16 @@ void case_batch4_nv(dt::Ctx& c) {
         GlobalSlot slot{};
     };
     std::vector<G> globals = {
-        {0x8B60C0, "rev__ZL18s_event_globalThiz", 8, "globalThiz"},
-        {0x8B60C8, "rev__ZL8s_getOri", 8, "s_getOri"},
-        {0x8B60D0, "rev__ZL10s_loadFile", 8, "s_loadFile"},
-        {0x8B60D8, "rev__ZL14s_event_dataId", 8, "dataId"},
-        {0x8B60E0, "rev__ZL16s_event_lengthId", 8, "lengthId"},
-        {0x8B60E8, "rev__ZL13s_loadTexture", 8, "s_loadTexture"},
-        {0x8B60F0, "rev__ZL11s_texDataId", 8, "texDataId"},
-        {0x8B60F8, "rev__ZL9s_widthId", 8, "widthId"},
-        {0x8B6100, "rev__ZL10s_heightId", 8, "heightId"},
-        {0x8B6108, "rev__ZL12s_eventQueue", 0xa8 + 256 * 0x18,
+        {0x8B60C0, "rev__ZN12_GLOBAL__N_118s_event_globalThizE", 8, "globalThiz"},
+        {0x8B60C8, "rev__ZN12_GLOBAL__N_18s_getOriE", 8, "s_getOri"},
+        {0x8B60D0, "rev__ZN12_GLOBAL__N_110s_loadFileE", 8, "s_loadFile"},
+        {0x8B60D8, "rev__ZN12_GLOBAL__N_114s_event_dataIdE", 8, "dataId"},
+        {0x8B60E0, "rev__ZN12_GLOBAL__N_116s_event_lengthIdE", 8, "lengthId"},
+        {0x8B60E8, "rev__ZN12_GLOBAL__N_113s_loadTextureE", 8, "s_loadTexture"},
+        {0x8B60F0, "rev__ZN12_GLOBAL__N_111s_texDataIdE", 8, "texDataId"},
+        {0x8B60F8, "rev__ZN12_GLOBAL__N_19s_widthIdE", 8, "widthId"},
+        {0x8B6100, "rev__ZN12_GLOBAL__N_110s_heightIdE", 8, "heightId"},
+        {0x8B6108, "rev__ZN12_GLOBAL__N_112s_eventQueueE", 0xa8 + 256 * 0x18,
          "s_eventQueue"},
         {0x8BD558, "rev_s_getGamepadType", 8, "getGamepadType"},
         {0x8BD560, "rev_s_getGamepadButtons", 8,
@@ -1760,14 +1949,14 @@ void case_batch4_nv(dt::Ctx& c) {
         {0x8BDDC8, "rev_s_warAddLineFeeds", 8, "s_warAddLineFeeds"},
         {0x8BDDA0, "rev_s_warHttp", 8, "s_warHttp"},
         {0x8B4EAC, "rev_DoInitGraphics", 1, "DoInitGraphics"},
-        {0x85DC84, "rev__ZL20s_supportPauseResume", 1,
+        {0x85DC84, "rev__ZN12_GLOBAL__N_120s_supportPauseResumeE", 1,
          "s_supportPauseResume"},
-        {0x8BDDD8, "rev__ZL18s_alreadyFinishing", 1,
+        {0x8BDDD8, "rev__ZN12_GLOBAL__N_118s_alreadyFinishingE", 1,
          "s_alreadyFinishing"},
-        {0x8BDDE0, "rev__ZL12s_mainThread", 8, "s_mainThread"},
-        {0x8BDDE8, "rev__ZL12s_keyMapping", 256 * 4, "s_keyMapping"},
+        {0x8BDDE0, "rev__ZN12_GLOBAL__N_112s_mainThreadE", 8, "s_mainThread"},
+        {0x8BDDE8, "rev__ZN12_GLOBAL__N_112s_keyMappingE", 256 * 4, "s_keyMapping"},
         {0x8BD520, "rev__ZL4s_vm", 8, "s_vm"},
-        {0x8BD528, "rev__ZL8s_envKey", 4, "s_envKey"},
+        {0x8BD528, "rev__ZN12_GLOBAL__N_18s_envKeyE", 4, "s_envKey"},
     };
     for (auto& g : globals)
         ok &= resolveGlobal(c, g.addr, {g.rev}, g.size, g.name,

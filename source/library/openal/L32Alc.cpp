@@ -67,10 +67,15 @@ void UIntMapDeinit(UIntMap *map) {
 }
 
 void AppendList(ALCchar **list, ALCsizei *size, const ALCchar *name) {
-    // TERAMATI: realloc(list, size+len+1), memcpy di offset size, size += len+1;
-    // list awal NULL/size 0 -> hasil "name\0" (terminator ganda ditambah caller probe)
+    // TERAMATI orig AppendAllDevicesList 0x2f9834 (batch36):
+    // realloc(list, size+strlen+2), memcpy strlen+1 di offset
+    // size, size += strlen+1, lalu byte terminator kosong
+    // ditulis di list[size] (tidak dihitung di size) sehingga
+    // daftar selalu berakhir string kosong. Rev lama tidak
+    // menulis terminator itu: expectDevList A/B membaca
+    // melewati alokasi dan case libalc macet.
     size_t len = strlen(name) + 1;
-    ALCchar *tmp = (ALCchar *)realloc(*list, *size + len);
+    ALCchar *tmp = (ALCchar *)realloc(*list, *size + len + 1);
     if (!tmp) {
         if (LogLevel >= 1) al_print("(EE)", "AppendList", "Realloc failed to add %s!\n", name);
         return;
@@ -78,6 +83,7 @@ void AppendList(ALCchar **list, ALCsizei *size, const ALCchar *name) {
     memcpy(tmp + *size, name, len);
     *list = tmp;
     *size += (ALCsizei)len;
+    tmp[*size] = '\0';
 }
 
 // MOB config (g_mob_configGlobals): entry stride 16 {key,value}; key 8=auxsends,

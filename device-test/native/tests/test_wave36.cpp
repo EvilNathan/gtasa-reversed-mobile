@@ -892,7 +892,11 @@ bool setup(dt::Ctx& c, Sides& s) {
                     "_Z19ANDThreadStorageKey", s.threadKey[0],
                     s.threadKey[1]))
         return false;
-    s.kbVisibleRev = c.rev<int*>("_Z22L41_KeyboardWasVisible");
+    // batch36: storage rev plain rev_L41_KeyboardWasVisible,
+    // salinan mangled hilang di libdtrev.
+    s.kbVisibleRev = c.rev<int*>("L41_KeyboardWasVisible");
+    if (!s.kbVisibleRev)
+        s.kbVisibleRev = c.rev<int*>("_Z22L41_KeyboardWasVisible");
     s.gamepadsOrig = c.orig<char*>("gamepads");
     if (!s.kbVisibleRev || !s.gamepadsOrig) {
         c.check(false, "w36 kbVisible/gamepads tidak ada");

@@ -2008,7 +2008,8 @@ DT_TEST(wave24, w24_skin,
         o.retPtr(geomWrite(gws0, 0, geom, 0, 0));
         outStream(o, s, gws0);
         // Legacy geometry read: header numBones=3 (maxWeights 0),
-        // indices, weights, per-bone skip12 + matrix.
+        // indices, weights, per-bone skip4 + matrix (TERAMATI
+        // 0x25DBA8; atomic legacy skips 12, batch36).
         std::vector<uint8_t> gin;
         auto push32 = [&](int32_t v) {
             const uint8_t* b = (const uint8_t*)&v;
@@ -2019,7 +2020,7 @@ DT_TEST(wave24, w24_skin,
         gin.insert(gin.end(), (const uint8_t*)weights,
                    (const uint8_t*)weights + sizeof weights);
         for (int i = 0; i < 3; ++i) {
-            gin.insert(gin.end(), 12, 0x77);
+            gin.insert(gin.end(), 4, 0x77);
             gin.insert(gin.end(), (const uint8_t*)&invMats[i],
                        (const uint8_t*)&invMats[i] + 0x40);
         }
@@ -2590,6 +2591,22 @@ DT_TEST(wave24, w24_clump,
 // ================= WorldObj (24, mesh/native excluded) ============
 namespace wave24_worldobj {
 using namespace wave24_frame;
+// Batch36: identity old-callback. Objects created after
+// world attach may already carry the world extension, so
+// calling init again captured World*Sync/BeginUpdate
+// itself as oldSync/oldBeginUpdate and the first sync
+// recursed until stack overflow (orig 0x2C8778 calls
+// ext+0x28 first). Seeding sync/begin/end to this stub
+// before init makes the captured old callback safe in
+// both the already-inited and not-yet-inited cases.
+void* oldCallbackStub(void* p) { return p; }
+void seedOldCallbacks(void* obj, bool camera) {
+    poke<void*>(obj, 0x20, (void*)&oldCallbackStub);
+    if (camera) {
+        poke<void*>(obj, 0x30, (void*)&oldCallbackStub);
+        poke<void*>(obj, 0x38, (void*)&oldCallbackStub);
+    }
+}
 DT_TEST(wave24, w24_worldobj,
         "_ZL16WorldObjectClosePvii", "_ZL18WorldInitCameraExtPvii",
         "_ZL20WorldDeInitCameraExtPvii", "_ZL18WorldCopyCameraExtPvPKvii",
@@ -2673,6 +2690,9 @@ DT_TEST(wave24, w24_worldobj,
         // Extension init/deinit/copy on real objects. Objects
         // created after world attach already carry extensions;
         // calling init again re-seeds deterministically.
+        seedOldCallbacks(cam, true);
+        seedOldCallbacks(atomic, false);
+        seedOldCallbacks(light, false);
         o.ret(initCam(cam, 0, 0) == cam);
         o.ret(initAtom(atomic, 0, 0) == atomic);
         o.ret(initClump(clump, 0, 0) == clump);
@@ -2715,15 +2735,18 @@ DT_TEST(wave24, w24_worldobj,
         void* light2 = s.fn<void* (*)(int32_t)>(
             "_Z13RpLightCreatei")(2);
         if (cam2) {
+            seedOldCallbacks(cam2, true);
             initCam(cam2, 0, 0);
             poke<void*>(cam2, 8, frame);
             o.ret(copyCam(cam2, cam, 0, 0) == cam2);
         }
         if (atomic2) {
+            seedOldCallbacks(atomic2, false);
             initAtom(atomic2, 0, 0);
             o.ret(copyAtom(atomic2, atomic, 0, 0) == atomic2);
         }
         if (light2) {
+            seedOldCallbacks(light2, false);
             initLight(light2, 0, 0);
             poke<void*>(light2, 8, frame);
             o.ret(copyLight(light2, light, 0, 0) == light2);

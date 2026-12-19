@@ -651,6 +651,7 @@ size_t g_restartIdx = 0;
 int32_t g_serviceRet = 0;
 std::vector<int32_t> g_threadRunningQueue;
 size_t g_threadRunningIdx = 0;
+int g_threadRunningCalls = 0; // cap anti-macet batch36
 void* g_launchRet = nullptr;
 int32_t g_pointerX = 0, g_pointerY = 0;
 int g_quitAfterDoGame = 0; // 0 = tidak pernah
@@ -674,6 +675,7 @@ void resetRun() {
     g_serviceRet = 0;
     g_threadRunningQueue.clear();
     g_threadRunningIdx = 0;
+    g_threadRunningCalls = 0;
     g_launchRet = kThreadNew;
     g_pointerX = 0;
     g_pointerY = 0;
@@ -861,6 +863,16 @@ void recSetRendererDefaults() {
     out("MobileSettings::SetRendererDefaults()");
 }
 bool recThreadIsRunning(void* thread) {
+    // Cap anti-macet (batch36): busy-wait OS_ApplicationTick
+    // `while (!IsRunning) Sleep(1000)` tidak pernah keluar
+    // bila antrean preset habis (fallback 0) -- case
+    // w47_app_tick macet di run parsial. Sesudah 16 panggilan
+    // kembalikan true agar loop keluar dan log cap menjadi
+    // bukti fail, bukan hang tanpa record.
+    if (++g_threadRunningCalls > 16) {
+        out("OS_ThreadIsRunning(CAP)->true");
+        return true;
+    }
     int32_t ret =
         popQueue(g_threadRunningQueue, g_threadRunningIdx, 0);
     out("OS_ThreadIsRunning(" + tagPtr(thread) + ")->" +
@@ -1696,7 +1708,7 @@ DT_TEST(wave47, w47_app_tick, "_Z18OS_ApplicationTickf") {
             "OS_ThreadIsRunning(THREAD_NEW)->true", "ret=1",
             "mainThread=THREAD_NEW", "sinks=8"},
            "w47 OS_ApplicationTick launch", [&](int side) {
-               g_threadRunningQueue = {0, 0, 1};
+               g_threadRunningQueue = {0, 1}; // false,Sleep,true (model di atas)
                int before = (int)g_out.size();
                bool ret = f.appTick[side](0.0f);
                out("ret=" + num(ret ? 1 : 0));

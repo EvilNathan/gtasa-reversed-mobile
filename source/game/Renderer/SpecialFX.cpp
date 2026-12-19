@@ -190,9 +190,16 @@ VALIDATE_SIZE(StreakVertex, 0x24);
 VALIDATE_OFFSET(StreakVertex, u, 0x1C);
 VALIDATE_OFFSET(StreakVertex, v, 0x20);
 
-StreakVertex StreakVertices[4];   // 0xCFE38C
-
 } // namespace
+
+// 0xCFE38C. batch36: static di luar anon-namespace agar
+// simbolnya _ZL14StreakVertices, satu storage dengan yang
+// dibaca SpecialFxFree.cpp (extern asm label itu, TERAMATI
+// symtab). Sebelumnya definisi anon-namespace membuat
+// storage kedua: Init menulis salinannya sendiri, Render
+// membaca storage _ZL14 yang tidak pernah di-Init.
+// used: sama seperti StreakIndexList di bawah.
+static StreakVertex StreakVertices[4] __attribute__((used));
 
 // 0xCFE5B0. static di luar anon-namespace agar simbolnya
 // _ZL15StreakIndexList: satu storage yang sama dengan yang

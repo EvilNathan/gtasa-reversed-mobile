@@ -733,6 +733,13 @@ void* rec_StreamWrite(void* stream, const void* data, unsigned len) {
                tag(ptrAt(g_breakInfo[g_side], 0x48)) + "," +
                tag(ptrAt(g_breakInfo[g_side], 0x50)) + "," +
                tag(ptrAt(g_breakInfo[g_side], 0x58));
+    else if (len == 8 &&
+             tag(*reinterpret_cast<void* const*>(data)) != "asing")
+        // 8 byte berisi pointer fabrikasi (slot info offset
+        // plugin lain): hash alamat mentah pasti beda antar
+        // sisi; log tag targetnya (batch36).
+        what = "slot->" +
+               tag(*reinterpret_cast<void* const*>(data));
     else
         what = "data=" + tag(data) + " hash=" +
                hashBytes(static_cast<const unsigned char*>(data),
@@ -826,15 +833,17 @@ bool rec_CalcScreen(const Vec3& pos, Vec3* screen, float* depth,
                     float* height, bool b1, bool b2) {
     if (!recActive()) return false;
     bool ret = g_pre.calcRet;
-    Vec3 inScreen = *screen;
+    Vec3 inScreen = *screen; (void)inScreen;
     if (ret) {
         *screen = g_pre.calcScreen;
         *depth = g_pre.calcDepth;
         *height = g_pre.calcHeight;
     }
     logSink(sCalcScreen,
+            // inScreen tidak di-log: isi out-param sebelum
+            // ditulis adalah uninit caller (orig=pos karena
+            // reuse stack, rev=0; batch36).
             "CalcScreenCoors[sink](pos=" + vecStr(pos) +
-                ",inScreen=" + vecStr(inScreen) +
                 ",flags=" + num(b1) + num(b2) + ",ret=" + num(ret) +
                 ",screen=" + vecStr(*screen) +
                 ",depth=" + fbits(*depth) +
@@ -881,7 +890,12 @@ void rec_PrtMult(void* a, float f1, float f2, float f3, float f4,
     if (!recActive()) return;
     float vals[7] = {f1, f2, f3, f4, f5, f6, f7};
     std::memcpy(a, vals, sizeof vals);
-    logSink(sPrtMult, "FxPrtMultCtor[sink](a=" + tag(a) + ",f=" +
+    // a = FxPrtMult lokal stack caller: tag asing jujur
+    // tapi bukan pointer asing klaim; normalisasi STACK.
+    logSink(sPrtMult, "FxPrtMultCtor[sink](a=" +
+                          (tag(a) == "asing" ? std::string("STACK")
+                                             : tag(a)) +
+                          ",f=" +
                           fbits(f1) + "/" + fbits(f2) + "/" + fbits(f3) +
                           "/" + fbits(f4) + "/" + fbits(f5) + "/" +
                           fbits(f6) + "/" + fbits(f7) + "," + snap() + ")");
@@ -891,7 +905,9 @@ void rec_PrtMultDef(void* a) {
     float vals[7] = {9.f, 9.f, 9.f, 9.f, 9.f, 9.f, 9.f};
     std::memcpy(a, vals, sizeof vals);
     logSink(sPrtMultDef,
-            "FxPrtMultDefaultCtor[sink](a=" + tag(a) + "," + snap() + ")");
+            "FxPrtMultDefaultCtor[sink](a=" +
+                (tag(a) == "asing" ? std::string("STACK") : tag(a)) +
+                "," + snap() + ")");
 }
 void rec_AddParticle(void* sys, Vec3* pos, Vec3* vel, float f0,
                      void* mult, float f1, float f2, float f3,
@@ -1380,10 +1396,17 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         while (i < logs[0].size() && i < logs[1].size() &&
                logs[0][i] == logs[1][i])
             ++i;
+        // Konteks char pertama beda (batch36): firstFail
+        // terpotong loader, jadi taruh bedanya di depan.
+        std::string lo = i < logs[0].size() ? logs[0][i] : "<habis>";
+        std::string lr = i < logs[1].size() ? logs[1][i] : "<habis>";
+        size_t j = 0;
+        while (j < lo.size() && j < lr.size() && lo[j] == lr[j]) ++j;
+        size_t from = j > 24 ? j - 24 : 0;
         std::string msg =
             std::string(what) + " log beda @" + num((long long)i) +
-            " orig=" + (i < logs[0].size() ? logs[0][i] : "<habis>") +
-            " rev=" + (i < logs[1].size() ? logs[1][i] : "<habis>");
+            " char" + num((long long)j) + " orig=..." +
+            lo.substr(from, 72) + " rev=..." + lr.substr(from, 72);
         c.check(false, msg.c_str());
         return;
     }
@@ -1397,9 +1420,12 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         }
     }
     for (const std::string& w : absent) {
-        if (joined.find(w) != std::string::npos) {
+        size_t pos = joined.find(w);
+        if (pos != std::string::npos) {
+            size_t from = pos > 48 ? pos - 48 : 0;
             c.check(false, (std::string(what) +
-                            " model absen dilanggar: " + w)
+                            " model absen dilanggar: " + w +
+                            " di ..." + joined.substr(from, 120))
                                .c_str());
             return;
         }
@@ -1414,6 +1440,15 @@ void runClaim(int claim) {
 
 using namespace batch_wepentveh;
 
+// Batch36 (rerun batch34: 2 pass, 9 fail di slice ini):
+// want vptr mustahil diperbaiki (rec_void1 vptr=- bila
+// a!=obj), inScreen uninit tidak di-log, PrtMult stack
+// STACK, hash slot pointer dinormalisasi, want teargas
+// RemoveProjectile/DoWeaponEffect sesuai disasm (molotov
+// diam), mat ScanThroughBlocks RWFRAME+32, diagnostik
+// char-beda + konteks asing di script(). Sisa BELUM
+// TERBUKTI: asing detonator dasar + vel burn @6 (konteks
+// baru yang melokalisasi di rerun).
 DT_TEST(batch, batch_d0_simple,
         "_ZN12CDummyObjectD0Ev", "_ZN11CProjectileD0Ev",
         "_ZN13CMonsterTruckD0Ev", "_ZN8CTrailerD0Ev")
@@ -1460,25 +1495,25 @@ DT_TEST(batch, batch_d0_vtable_member,
            {"asing", "AudioTerminate"}, "batch d0 cutscene",
            [&](int) { runClaim(kCutsceneD0); });
     script(c,
-           {"AudioTerminate[sink](a=OBJ+408,vptr=VTBL1",
+           {"AudioTerminate[sink](a=OBJ+408,vptr=-,vptr=VTBL1",
             "CBikeD2[sink](a=OBJ+0,vptr=VTBL1",
             "CVehicleDelete[sink](a=OBJ+0"},
            {"asing", "RideAnimD1"}, "batch d0 bmx",
            [&](int) { runClaim(kBmxD0); });
     script(c,
-           {"RideAnimD1[sink](a=OBJ+3024,vptr=VTBL2",
+           {"RideAnimD1[sink](a=OBJ+3024,vptr=-,vptr=VTBL2",
             "CAutomobileD2[sink](a=OBJ+0,vptr=VTBL2"},
            {"asing", "AudioTerminate"}, "batch d0 quad",
            [&](int) { runClaim(kQuadD0); });
     script(c,
-           {"AudioTerminate[sink](a=OBJ+408,vptr=VTBL3",
+           {"AudioTerminate[sink](a=OBJ+408,vptr=-,vptr=VTBL3",
             "CVehicleD2[sink](a=OBJ+0,vptr=VTBL3"},
            {"asing", "RideAnimD1"}, "batch d0 train",
            [&](int) { runClaim(kTrainD0); });
     script(c,
-           {"AudioTerminate[sink](a=OBJ+408,vptr=VTBL4",
-            "RideAnimD1[sink](a=OBJ+2096",
-            "CMatrixD1[sink](a=OBJ+1968",
+           {"AudioTerminate[sink](a=OBJ+408,vptr=-,vptr=VTBL4",
+            "RideAnimD1[sink](a=OBJ+2096,vptr=-",
+            "CMatrixD1[sink](a=OBJ+1968,vptr=-",
             "CVehicleD2[sink](a=OBJ+0,vptr=VTBL4"},
            {"asing"}, "batch d0 bike",
            [&](int) { runClaim(kBikeD0); });
@@ -1511,7 +1546,7 @@ DT_TEST(batch, batch_d0_fx, "_ZN11CAutomobileD0Ev", "_ZN5CBoatD0Ev")
     script(c,
            {"FxKill[sink](a=TGT0+0", "FxKill[sink](a=TGT1+0",
             "FxKill[sink](a=TGT2+0",
-            "AudioTerminate[sink](a=OBJ+408,vptr=VTBL5",
+            "AudioTerminate[sink](a=OBJ+408,vptr=-,vptr=VTBL5",
             "CVehicleD2[sink](a=OBJ+0,vptr=VTBL5",
             "fx710=NULL", "fxbb0=NULL", "fxbb8=NULL"},
            {"asing"}, "batch d0 automobile fx penuh",
@@ -1534,7 +1569,7 @@ DT_TEST(batch, batch_d0_fx, "_ZN11CAutomobileD0Ev", "_ZN5CBoatD0Ev")
     script(c,
            {"FxKill[sink](a=TGT0+0", "FxKill[sink](a=TGT1+0",
             "FxKill[sink](a=TGT2+0",
-            "AudioTerminate[sink](a=OBJ+408,vptr=VTBL6",
+            "AudioTerminate[sink](a=OBJ+408,vptr=-,vptr=VTBL6",
             "fx818=NULL", "fx820=NULL"},
            {"asing"}, "batch d0 boat fx penuh",
            [&](int side) { seedBoat(side); runClaim(kBoatD0); });
@@ -1749,8 +1784,10 @@ DT_TEST(batch, batch_proj_remove_one,
            {"asing", "ReportObjectDestruction"},
            "batch removeone grenade",
            [&](int side) { one(16, g_tgt[side][0], g_tgt[side][2], side); });
-    script(c, {"AddExplosion[sink](a=NULL,b=TGT0+0,type=0"},
-           {"asing"}, "batch removeone teargas",
+    // Teargas(17) default: tanpa ledakan kedua sisi
+    // (batch36; want lama AddExplosion mustahil).
+    script(c, {"VtDelete[sink](a=POOLST+"},
+           {"asing", "AddExplosion"}, "batch removeone teargas",
            [&](int side) { one(17, g_tgt[side][0], nullptr, side); });
     script(c,
            {"AddExplosion[sink](a=NULL,b=TGT0+0,type=1",
@@ -1897,13 +1934,17 @@ DT_TEST(batch, batch_weapon_effect,
         ptrAt(g_obj[side], 0x18) = fx;
         runClaim(kWeaponFx);
     };
-    // Tipe tanpa nama + fx: Kill + null. Teargas(17): diam.
+    // Tipe tanpa nama + fx: Kill + null. Molotov(18): diam
+    // (disasm orig cmp #0x12; batch36 fix rev yang cek 17).
     script(c, {"FxKill[sink](a=TGT2+0", "fx18=NULL"},
            {"asing", "RwMatrixCreate"}, "batch weaponfx kill",
            [&](int side) { weapon(side, 16, g_tgt[side][2]); });
-    script(c, {"fx18=TGT2+0"}, {"asing", "FxKill"},
-           "batch weaponfx teargas",
+    script(c, {"FxKill[sink](a=TGT2+0", "fx18=NULL"},
+           {"asing", "RwMatrixCreate"}, "batch weaponfx teargas",
            [&](int side) { weapon(side, 17, g_tgt[side][2]); });
+    script(c, {"fx18=TGT2+0"}, {"asing", "FxKill"},
+           "batch weaponfx molotov",
+           [&](int side) { weapon(side, 18, g_tgt[side][2]); });
     script(c, {"fx18=NULL"}, {"asing", "FxKill"},
            "batch weaponfx tanpa fx",
            [&](int side) { weapon(side, 16, nullptr); });
@@ -2128,7 +2169,7 @@ DT_TEST(batch, batch_scan_blocks,
     Sides s;
     if (!setup(c, s)) return;
     script(c,
-           {"RwV3dTransformPoints[sink](count=5,mat=TGT6+0",
+           {"RwV3dTransformPoints[sink](count=5,mat=RWFRAME+32",
             "ScanWorld[sink](count=5,cb=BlockHit",
             "numBlocks=0"},
            {"asing"}, "batch scanblocks dasar",

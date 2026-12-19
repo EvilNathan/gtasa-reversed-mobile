@@ -2198,10 +2198,10 @@ DT_TEST(batch2, b2_veh_term_wreck_init,
                  0x48928C);
         seedVehicleAudio();
         setV(1, 0x32, 1, 411);
-        setV(GB("vehSettings"), 411 * 0x24, 1, 0);
-        setV(GB("vehSettings"), 411 * 0x24 + 2, 1, 10);
-        setV(GB("vehSettings"), 411 * 0x24 + 4, 1, 11);
-        setV(GB("vehSettings"), 411 * 0x24 + 0x1B, 0, 1);
+        // vehSettings .rodata (0x74C928) tidak boleh ditulis
+        // dan indeksnya model-400=11, bukan 411 (batch36:
+        // tulisan lama ke 411*0x24 = crash RO + di luar
+        // tabel 231 entri). Entri asli 11 kedua sisi sama.
         argThis(0); argObj(1, 1);
         g_want = {"ret="};
     });

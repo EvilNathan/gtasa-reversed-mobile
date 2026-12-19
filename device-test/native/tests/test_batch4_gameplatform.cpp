@@ -192,6 +192,14 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
              off += sizeof(Elf64_Rela)) {
             const auto* rel =
                 reinterpret_cast<const Elf64_Rela*>(ranges[r] + off);
+            // Hanya slot GOT asli; ABS64 entri vtable
+            // (mis. CTaskComplexD2) bukan slot GOT dan
+            // tidak di-patch/validasi (cluster C
+            // crash-lapis2 batch35).
+            unsigned type = ELF64_R_TYPE(rel->r_info);
+            if (type != R_AARCH64_JUMP_SLOT &&
+                type != R_AARCH64_GLOB_DAT)
+                continue;
             unsigned sym = ELF64_R_SYM(rel->r_info);
             if (!sym) continue;
             const auto* s = reinterpret_cast<const Elf64_Sym*>(
@@ -523,9 +531,12 @@ DT_TEST(batch4_gameplatform, batch4_gdtor_l03,
             ",matrix=" + num(countMap()["CMatrixD1"]) +
             ",term=" + num(countMap()["Terminate"]));
         // vptr akhir: garages elem0/49 + water sub0 = audio.
-        const void* v0 = atc<const void*>(globs[1].storage[side], 0);
-        const void* v49 =
-            atc<const void*>(globs[1].storage[side], 49 * 0xF4);
+        // Audio subobject garage di elem+0x54 (disasm
+        // orig gdtor 0x2333EC; batch36).
+        const void* v0 =
+            atc<const void*>(globs[1].storage[side], 0x54);
+        const void* v49 = atc<const void*>(
+            globs[1].storage[side], 49 * 0xF4 + 0x54);
         const void* vw =
             atc<const void*>(globs[3].storage[side], 0x330);
         out("state vptr garage0=" + ptrTag(v0) +
@@ -534,9 +545,9 @@ DT_TEST(batch4_gameplatform, batch4_gdtor_l03,
     script(c,
            {"CColModelD1[sink](ms_colModelCutObj+1064)",
             "CColModelD1[sink](ms_colModelCutObj+0)",
-            "CAESoundD1[sink](aGarages+11972,vptr="
+            "CAESoundD1[sink](aGarages+12056,vptr="
             "vtableCAEAudioEntity+16)",
-            "CAESoundD1[sink](aGarages+16,vptr="
+            "CAESoundD1[sink](aGarages+100,vptr="
             "vtableCAEAudioEntity+16)",
             "CMatrixD1[sink](aGlassPanes+5280)",
             "CMatrixD1[sink](aGlassPanes+0)",
@@ -562,7 +573,7 @@ DT_TEST(batch4_gameplatform, batch4_gdtor_l03,
     // ulang vptr garage48 sebelum CAESoundD1#2.
     script(c,
            {"mutasi(CAESoundD1#1)",
-            "CAESoundD1[sink](aGarages+11728,vptr="
+            "CAESoundD1[sink](aGarages+11812,vptr="
             "vtableCAEAudioEntity+16)",
             "state mutasi byte=90"},
            {"asing"}, "b4 gdtor_l03 mutasi-vptr",
@@ -572,7 +583,8 @@ DT_TEST(batch4_gameplatform, batch4_gdtor_l03,
                    auto* g = static_cast<unsigned char*>(
                        globs[1].storage[side]);
                    void* marker = nullptr;
-                   std::memcpy(g + 48 * 0xF4, &marker, sizeof(marker));
+                   std::memcpy(g + 48 * 0xF4 + 0x54, &marker,
+                               sizeof(marker));
                    static_cast<unsigned char*>(
                        globs[2].storage[side])[8] = 0x5A;
                });
@@ -615,7 +627,7 @@ DT_TEST(batch4_gameplatform, batch4_gdtor_l05,
     using Fn = void (*)();
     Fn o[4] = {}, r[4] = {};
     if (!c.pairAt<Fn>(0x236ED8,
-                      "rev__ZN13gtasa_lib_l0525GlobalArrayDtor_"
+                      "rev__ZN13gtasa_lib_l0524GlobalArrayDtor_"
                       "PedGroupEv",
                       o[0], r[0]))
         return;

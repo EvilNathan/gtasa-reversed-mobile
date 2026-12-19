@@ -1280,9 +1280,11 @@ void CWaterLevel::ScanThroughBlocks() {
         CVector(-farPlane * viewWindowX, -farPlane * viewWindowY, farPlane),
         CVector(0.0f, 0.0f, 0.0f),
     };
+    // Orig add x3, frame, #0x20 (disasm 0x6BB554): matriks
+    // modelling inline di frame+0x20, BUKAN deref pointer
+    // di sana (batch36).
     const void* matrix =
-        *reinterpret_cast<void**>(*reinterpret_cast<char**>(rwCamera + 8) +
-                                  0x20);
+        *reinterpret_cast<char**>(rwCamera + 8) + 0x20;
     RwV3dTransformPoints(points, points, 5, matrix);
     CVector2D scanPoints[5];
     for (int32 i = 0; i < 5; i++) {

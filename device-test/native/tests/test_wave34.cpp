@@ -1541,4 +1541,50 @@ DT_TEST(wave34, w34_gs_notify_leaderboard,
              });
 }
 
+// Diag batch36 (0 klaim): setup saja + Ensure orig/rev
+// terpisah, membelah fail void_noargs/numeric/
+// multiplayer sesudah fix storage per sisi batch35.
+DT_TEST(wave34, w34_diag_setup) {
+    Sides s;
+    c.check(true, "w34 diag checkpoint sebelum setup");
+    if (!setup(c, s)) return;
+    c.check(true, "w34 diag checkpoint sesudah setup");
+}
+DT_TEST(wave34, w34_diag_ensure_orig) {
+    Sides s;
+    if (!setup(c, s)) return;
+    using VoidFn = void (*)();
+    VoidFn fn[2];
+    PAIR("_Z32WarGameService_EnsureInitializedv", fn[0], fn[1]);
+    Preset p;
+    p.startNull = true;
+    Outcome o = runSide(s, 0, p, [&](int side) {
+        c.check(true, "w34 diag checkpoint sebelum ensure orig");
+        fn[side]();
+        c.check(true, "w34 diag checkpoint sesudah ensure orig");
+        return std::string("service=") +
+               refDesc(*s.service[side]);
+    });
+    c.check(o.ret != "service=null",
+            "w34 diag ensure orig service terisi");
+}
+DT_TEST(wave34, w34_diag_ensure_rev) {
+    Sides s;
+    if (!setup(c, s)) return;
+    using VoidFn = void (*)();
+    VoidFn fn[2];
+    PAIR("_Z32WarGameService_EnsureInitializedv", fn[0], fn[1]);
+    Preset p;
+    p.startNull = true;
+    Outcome o = runSide(s, 1, p, [&](int side) {
+        c.check(true, "w34 diag checkpoint sebelum ensure rev");
+        fn[side]();
+        c.check(true, "w34 diag checkpoint sesudah ensure rev");
+        return std::string("service=") +
+               refDesc(*s.service[side]);
+    });
+    c.check(o.ret != "service=null",
+            "w34 diag ensure rev service terisi");
+}
+
 } // namespace wave34

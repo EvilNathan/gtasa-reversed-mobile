@@ -1792,15 +1792,14 @@ DT_TEST(saveload, workbuffer_fence,
         "_Z22LoadSomeStaticSettingsv") {
     WorkSide wo, wr;
     if (!resolveWork(c, wo, wr)) return;
-    int32_t* totalLoad = nullptr; // original global, both sides
-    {
-        int32_t* dummy = nullptr;
-        // rev has no own TotalLoadSize; resolve original only.
-        totalLoad = c.orig<int32_t*>("TotalLoadSize");
-        (void)dummy;
-        c.check(totalLoad != nullptr, "TotalLoadSize resolve");
-        if (!totalLoad) return;
-    }
+    // Tiap DSO punya TotalLoadSize sendiri (orig 0xC885D4,
+    // rev rev_TotalLoadSize; TERAMATI nm batch36 -- asumsi
+    // lama "rev tidak punya" salah, delta rev selalu 0).
+    int32_t* totalLoadO = c.orig<int32_t*>("TotalLoadSize");
+    int32_t* totalLoadR = c.rev<int32_t*>("TotalLoadSize");
+    c.check(totalLoadO != nullptr && totalLoadR != nullptr,
+            "TotalLoadSize resolve");
+    if (!totalLoadO || !totalLoadR) return;
     using SaveFn = bool (*)(void*, int);
     SaveFn oSave, rSave, oLoad, rLoad;
     using SaveBufFn = bool (*)(bool);
@@ -1851,12 +1850,12 @@ DT_TEST(saveload, workbuffer_fence,
     for (int sz : {64, 1, 0, -5, 512}) {
         resetSides(16, 4096, false);
         Bytes outO = pat(512, 97), outR = pat(512, 97);
-        *totalLoad = 1000;
+        *totalLoadO = 1000;
         bool ro = oLoad(outO.data(), sz);
-        int32_t deltaO = *totalLoad - 1000;
-        *totalLoad = 1000;
+        int32_t deltaO = *totalLoadO - 1000;
+        *totalLoadR = 1000;
         bool rr = rLoad(outR.data(), sz);
-        int32_t deltaR = *totalLoad - 1000;
+        int32_t deltaR = *totalLoadR - 1000;
         c.expectEq<int>(ro ? 1 : 0, rr ? 1 : 0, "_LoadData ret");
         c.expectEq<int32_t>(deltaO, deltaR, "_LoadData TotalLoadSize");
         cmp(c, outO, outR, "_LoadData out");
@@ -1865,12 +1864,12 @@ DT_TEST(saveload, workbuffer_fence,
     resetSides(16, 4096, true);
     {
         Bytes outO = pat(512, 97), outR = pat(512, 97);
-        *totalLoad = 1000;
+        *totalLoadO = 1000;
         bool ro = oLoad(outO.data(), 64);
-        int32_t deltaO = *totalLoad - 1000;
-        *totalLoad = 1000;
+        int32_t deltaO = *totalLoadO - 1000;
+        *totalLoadR = 1000;
         bool rr = rLoad(outR.data(), 64);
-        int32_t deltaR = *totalLoad - 1000;
+        int32_t deltaR = *totalLoadR - 1000;
         c.check(!ro && !rr, "_LoadData failed ret");
         c.expectEq<int32_t>(deltaO, deltaR,
                             "_LoadData failed TotalLoadSize quirk");
@@ -1978,9 +1977,9 @@ DT_TEST(saveload, workbuffer_fence,
     *emergR = 0;
     *wo.pos = 0;
     *wr.pos = 0;
-    *totalLoad = 0;
+    *totalLoadO = 0;
     oLoadStatic();
-    *totalLoad = 0;
+    *totalLoadR = 0;
     rLoadStatic();
     c.expectF32(*carO, *carR, "LoadSomeStaticSettings car density");
     c.expectF32(*pedO, *pedR, "LoadSomeStaticSettings ped density");
@@ -2709,17 +2708,22 @@ DT_TEST(camera, ctor_accessors_setters,
     oObbePed(o.data());
     rObbePed(r.data());
     both("ProcessObbeCinemaCameraPed");
-    // DontProcessObbeCinemaCamera writes the ORIGINAL global both
-    // sides (rev extern); seed/compare around each call.
-    uint8_t* obbeFlag = c.orig<uint8_t*>("bDidWeProcessAnyCinemaCam");
-    c.check(obbeFlag != nullptr, "bDidWeProcessAnyCinemaCam resolve");
-    if (obbeFlag) {
-        *obbeFlag = 1;
+    // DontProcessObbeCinemaCamera clears bDidWeProcessAnyCinemaCam;
+    // each DSO has its OWN storage (orig 0xBBA8C5, rev
+    // rev_bDidWeProcessAnyCinemaCam; TERAMATI nm batch36 --
+    // asumsi lama "rev menulis global orig" salah dan membuat
+    // case fail orig=0 rev=1). Seed/compare per sisi.
+    uint8_t* obbeO = c.orig<uint8_t*>("bDidWeProcessAnyCinemaCam");
+    uint8_t* obbeR = c.rev<uint8_t*>("bDidWeProcessAnyCinemaCam");
+    c.check(obbeO != nullptr && obbeR != nullptr,
+            "bDidWeProcessAnyCinemaCam resolve");
+    if (obbeO && obbeR) {
+        *obbeO = 1;
         oDontObbe(o.data());
-        int afterO = *obbeFlag;
-        *obbeFlag = 1;
+        *obbeR = 1;
         rDontObbe(r.data());
-        c.expectEq<int>(afterO, *obbeFlag, "DontProcessObbeCinemaCamera");
+        c.expectEq<int>(*obbeO, *obbeR, "DontProcessObbeCinemaCamera");
+        c.expectEq<int>(*obbeO, 0, "DontProcessObbeCinemaCamera clears");
     }
     // Cutscene flyby: active cam mode 17 (MODE_FLYBY) vs other cam.
     for (int active = 0; active < 2; ++active) {

@@ -398,14 +398,16 @@ void GlobalArrayDtor_TempColModels() {
 }
 
 // __cxx_global_array_dtor 0x2333EC (garages.cpp): loop
-// aGarages[49..0], stride 0xF4; per element store
-// CAEAudioEntity vtable+0x10 at element+0, then
-// CAESound::~CAESound(element+0x10) (TERAMATI).
+// aGarages[49..0], stride 0xF4; audio subobject at
+// element+0x54: store CAEAudioEntity vtable+0x10 at
+// element+0x54, then CAESound::~CAESound(element+0x64)
+// (TERAMATI disasm: arg awal base+0x2F18, vptr di
+// arg-0x10; batch36, cocok Init garage +0x54).
 void GlobalArrayDtor_Garages() {
     for (int i = 49; i >= 0; --i) {
         unsigned char* elem = _ZN8CGarages8aGaragesE + i * 0xF4;
-        PutVptr(elem, 0, _ZTV14CAEAudioEntity);
-        _ZN8CAESoundD1Ev(elem + 0x10);
+        PutVptr(elem, 0x54, _ZTV14CAEAudioEntity);
+        _ZN8CAESoundD1Ev(elem + 0x64);
     }
 }
 

@@ -9607,58 +9607,68 @@ DT_TEST(hud_wave15, hudui01_shared_global_writers,
     if (!c.pair("_Z18Menu_IsPlayingGameb", oPlay, rPlay)) return;
     if (!c.pair("_Z7SetVertiffffRK5CRGBA", oVert, rVert)) return;
 
-    // Shared globals: probe + save/restore around the whole case.
+    // batch36: global ini TIDAK shared. Rev punya storage
+    // sendiri (rev_UseCloudSaves dll, TERAMATI ELF); seed
+    // orig saja membuat IsCloudSlot beda 106/152 check.
+    // Seed + snapshot per sisi.
     auto* useCloud = static_cast<uint8_t*>(c.origFn("UseCloudSaves"));
+    auto* useCloudR = static_cast<uint8_t*>(c.revFn("UseCloudSaves"));
     auto* allowReplay = static_cast<int32_t*>(c.origFn("AllowMissionReplay"));
+    auto* allowReplayR = static_cast<int32_t*>(c.revFn("AllowMissionReplay"));
     auto* gameState = static_cast<uint32_t*>(c.origFn("gGameState"));
+    auto* gameStateR = static_cast<uint32_t*>(c.revFn("gGameState"));
     auto* verts = static_cast<unsigned char*>(c.origFn("maVertices"));
-    if (!useCloud || !allowReplay || !gameState || !verts) {
+    auto* vertsR = static_cast<unsigned char*>(c.revFn("maVertices"));
+    if (!useCloud || !useCloudR || !allowReplay || !allowReplayR ||
+        !gameState || !gameStateR || !verts || !vertsR) {
         c.check(false, "shared global resolve");
         return;
     }
-    const uint8_t savedCloud = *useCloud;
-    const int32_t savedReplay = *allowReplay;
-    const uint32_t savedState = *gameState;
-    static unsigned char savedVerts[8 * 0x1C];
+    const uint8_t savedCloud = *useCloud, savedCloudR = *useCloudR;
+    const int32_t savedReplay = *allowReplay,
+                  savedReplayR = *allowReplayR;
+    const uint32_t savedState = *gameState, savedStateR = *gameStateR;
+    static unsigned char savedVerts[8 * 0x1C], savedVertsR[8 * 0x1C];
     std::memcpy(savedVerts, verts, sizeof savedVerts);
+    std::memcpy(savedVertsR, vertsR, sizeof savedVertsR);
 
     for (uint8_t on : {uint8_t(0), uint8_t(1), uint8_t(2)}) {
-        *useCloud = on;
+        *useCloud = on; *useCloudR = on;
         for (int slot = -2; slot <= 10; ++slot)
             c.expectEq<int>(oCloud(slot), rCloud(slot), "IsCloudSlot");
     }
     for (int32_t sentinel : {6, -3, 0}) {
         *allowReplay = sentinel; oDont(nullptr);
         int32_t afterOrig = *allowReplay;
-        *allowReplay = sentinel; rDont(nullptr);
-        c.expectEq<int32_t>(afterOrig, *allowReplay,
+        *allowReplayR = sentinel; rDont(nullptr);
+        c.expectEq<int32_t>(afterOrig, *allowReplayR,
                             "Menu_DontRetryMission");
     }
     for (uint32_t st : {0u, 8u, 9u, 10u, 0xFFFFFFFFu}) {
-        *gameState = st;
+        *gameState = st; *gameStateR = st;
         for (bool arg : {false, true})
             c.expectEq<int>(oPlay(arg), rPlay(arg), "Menu_IsPlayingGame");
     }
-    // SetVert writes the shared maVertices: snapshot pattern.
+    // SetVert menulis maVertices per sisi: pola sama,
+    // snapshot orig vs rev.
     for (int iter = 0; iter < 100; ++iter) {
         int idx = c.irand(0, 7);
         float x = c.frand(-2000, 2000), y = c.frand(-2000, 2000);
         float s = c.frand(-2, 2), t = c.frand(-2, 2);
         RGBA col{(uint8_t)c.irand(0, 255), (uint8_t)c.irand(0, 255),
                  (uint8_t)c.irand(0, 255), (uint8_t)c.irand(0, 255)};
-        static unsigned char snap[8 * 0x1C];
-        fillPattern(verts, sizeof snap, 0xABCDEFu);
+        fillPattern(verts, 8 * 0x1C, 0xABCDEFu);
+        fillPattern(vertsR, 8 * 0x1C, 0xABCDEFu);
         oVert(idx, x, y, s, t, col);
-        std::memcpy(snap, verts, sizeof snap);
-        fillPattern(verts, sizeof snap, 0xABCDEFu);
         rVert(idx, x, y, s, t, col);
-        expectExact(c, snap, verts, sizeof snap, "SetVert shared verts");
+        expectExact(c, verts, vertsR, 8 * 0x1C, "SetVert verts");
     }
 
-    *useCloud = savedCloud;
-    *allowReplay = savedReplay;
-    *gameState = savedState;
+    *useCloud = savedCloud; *useCloudR = savedCloudR;
+    *allowReplay = savedReplay; *allowReplayR = savedReplayR;
+    *gameState = savedState; *gameStateR = savedStateR;
     std::memcpy(verts, savedVerts, sizeof savedVerts);
+    std::memcpy(vertsR, savedVertsR, sizeof savedVertsR);
 }
 
 // ---- per-side state: pause, clear slots, telemetry arrays ----------

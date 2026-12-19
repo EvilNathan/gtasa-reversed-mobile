@@ -4739,3 +4739,22 @@ DT_TEST(batch5_coremath, batch5_coremath_frontend,
         {}}};
     runScripts(c, claims, 1, s2, "frontend");
 }
+
+// Diag batch36 (0 klaim): setupCase entity (subset sink
+// yang sama) + destruktor, tanpa script.
+DT_TEST(batch5_coremath, batch5_coremath_diag_setup) {
+    static Claim claims[] = {
+        {"_ZN7CEntity13SetModelIndexEj", 0x4CA790},
+        {"_ZN7CEntity13UpdateRpHAnimEv", 0x4CBB00},
+        {"_ZN7CEntity23PreRenderForGlassWindowEv", 0x4CCBF0},
+        {"_ZN7CEntity3AddEv", 0x4CD574},
+    };
+    static const int sinkIds[] = {86, 608, 609, 610, 611};
+    PatchSet patches;
+    GlobalRestore grestore;
+    c.check(true, "b5cm diag checkpoint sebelum setupCase");
+    if (!setupCase(c, claims, 4, patches, grestore, sinkIds,
+                   5, "diag"))
+        return;
+    c.check(true, "b5cm diag checkpoint sesudah setupCase");
+}

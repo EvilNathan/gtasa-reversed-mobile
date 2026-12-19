@@ -558,7 +558,7 @@ int main() {
                                         {0.5f, 0.5f, 0, 0}};
     Put(&legacy, legacyWeights, sizeof(legacyWeights));
     for (int i = 0; i < 3; i++) {
-        unsigned char pad[12] = {};
+        unsigned char pad[4] = {}; // legacy geometry skip=4 (0x25DBA8)
         Put(&legacy, pad, sizeof(pad));
         unsigned char matrix[0x40];
         std::memset(matrix, 0x40 + i, sizeof(matrix));

@@ -683,8 +683,15 @@ DT_TEST(wave28, w28_lights,
             void* le = lightCreate(1);
             o.retPtr(la); o.retPtr(ld); o.retPtr(le);
             if (la && ld && le) {
-                poke<void*>(ld, 8, frameCreate());
-                poke<void*>(le, 8, frameCreate());
+                // Batch36: link frames properly. Poking
+                // frame+8 left lFrame (+0x10) zeroed, and
+                // RpLightDestroy -> _rwObjectHasFrameRelease-
+                // Frame (0x275D40) stores through lFrame
+                // prev/next = null deref in LightsDestroy.
+                auto setFrame = s.fn<void* (*)(void*, void*)>(
+                    "_Z25_rwObjectHasFrameSetFramePvP7RwFrame");
+                setFrame(ld, frameCreate());
+                setFrame(le, frameCreate());
                 addLight(world, la);
                 addLight(world, ld);
                 addLight(world, le);
@@ -903,6 +910,25 @@ DT_TEST(wave28, w28_worldpipe,
         o.ret(ptrIndex(slot(0x60), table, 2));
         for (int off : {0x50, 0x58, 0x60, 0x80, 0x88, 0x90})
             poke<void*>(g, off, nullptr);
+        // Batch36: record + seed the Rx heap. createSector
+        // returned orig=1/rev=0 (rets@28); pipeline create/
+        // lock/add-fragment/unlock all need _rxHeapGlobal,
+        // whose state differed per side with no checkpoint.
+        {
+            void** heapSlot = s.data<void*>("_rxHeapGlobal");
+            o.retPtr(heapSlot ? *heapSlot : nullptr);
+            if (heapSlot && !*heapSlot) {
+                *heapSlot = s.fn<void* (*)(uint32_t)>(
+                    "_Z12RxHeapCreatej")(0x10000);
+                o.retPtr(*heapSlot);
+            } else {
+                o.ret(-1);
+            }
+            if (heapSlot && *heapSlot)
+                o.ret(at<int32_t>(*heapSlot, 0x28)); // dirty
+            else
+                o.ret(-1);
+        }
         // Platform create/destroy per family.
         o.ret(createMat()); snapSlots();
         destroyMat(); snapSlots();

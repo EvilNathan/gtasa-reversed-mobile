@@ -935,6 +935,37 @@ DT_TEST(emuimm, append_w19_f,
     }
 }
 
+// Batch36: Short3 pad 0x7FFF count4 (orig disasm TexCoord3sv
+// 0x24b138 strh 0x7fff di +6; rev lama count3 tanpa pad ->
+// append_w19_c/d/e/f fail snapshot #43). Case fokus agar
+// regresi pad terisolasi dari script append panjang.
+DT_TEST(emuimm, append_short3_pad,
+        "_Z17emu_glTexCoord3svPKs", "_Z14emu_glVertex3ssss",
+        "_Z15emu_glNormal3svPKs", "_Z14emu_glColor3svPKs") {
+    std::vector<ImmSnap> oLog, rLog;
+    for (int side = 0; side < 2; ++side) {
+        Side s{&c, side != 0};
+        std::vector<ImmSnap>& log = side ? rLog : oLog;
+        seedImm(s, true);
+        s.fn<void (*)(uint32_t)>("_Z11emu_glBeginj")(4);
+        const int16_t sv[3] = {-32768, 32767, 1234};
+        s.fn<void (*)(const int16_t*)>("_Z17emu_glTexCoord3svPKs")(sv);
+        log.push_back(snapImm(s));
+        s.fn<void (*)(int16_t, int16_t, int16_t)>(
+            "_Z14emu_glVertex3ssss")(-1, 2, -3);
+        log.push_back(snapImm(s));
+        s.fn<void (*)(const int16_t*)>("_Z15emu_glNormal3svPKs")(sv);
+        log.push_back(snapImm(s));
+        s.fn<void (*)(const int16_t*)>("_Z14emu_glColor3svPKs")(sv);
+        log.push_back(snapImm(s));
+    }
+    c.expectEq((int64_t)oLog.size(), (int64_t)rLog.size(),
+               "short3 pad log size");
+    for (size_t i = 0; i < oLog.size() && i < rLog.size(); ++i)
+        expectExact(c, &oLog[i], &rLog[i], sizeof(ImmSnap),
+                    "short3 pad snapshot");
+}
+
 DT_TEST(emuimm, queue_imm,
         "_Z15QueueImmCPUDatav") {
     QueueSnap o = runQueueImm({&c, false});
@@ -1917,10 +1948,18 @@ void expectStr(dt::Ctx& c, const char* o, const char* r, const char* what) {
 // Daftar specifier OpenAL: string dipisah '\0', diakhiri string kosong.
 void expectDevList(dt::Ctx& c, const char* o, const char* r, const char* what) {
     if (!o || !r) { c.check(o == r, what); return; }
+    // Bound scan: daftar tanpa terminator ganda (bug rev
+    // AppendList lama) dulu membuat scan ini membaca tanpa
+    // batas dan case macet; sekarang gagal eksplisit.
+    const size_t kMax = 65536;
     size_t n = 0;
-    while (o[n] || o[n + 1]) ++n;
+    while (n < kMax && (o[n] || o[n + 1])) ++n;
     size_t m = 0;
-    while (r[m] || r[m + 1]) ++m;
+    while (m < kMax && (r[m] || r[m + 1])) ++m;
+    if (n >= kMax || m >= kMax) {
+        c.check(false, what);
+        return;
+    }
     c.expectEq((long long)n, (long long)m, what);
     if (n == m) c.expectMem(o, r, n + 2, what);
 }
@@ -2396,6 +2435,29 @@ DT_TEST(libalc, alc1_append_device_lists,
     oSlProbe(0); rSlProbe(0); // kedua: menambah lagi
     expectDevList(c, oStr(nullptr, 0x1013), rStr(nullptr, 0x1013),
                   "device list after opensl_probe(0) twice");
+}
+
+// Batch36: AppendList orig menulis byte terminator kosong di
+// list[size] (disasm 0x2f9834 strb wzr); rev lama tidak ->
+// daftar tidak berakhir string kosong dan expectDevList
+// membaca melewati alokasi (alc1_append_device_lists macet).
+// Case fokus: append dua nama unik, daftar harus berakhir
+// "...DtTermB\\0\\0" dalam scan terbatas.
+DT_TEST(libalc, alc1_append_terminator,
+        "AppendAllDevicesList", "AppendCaptureDeviceList") {
+    using AppendFn = void (*)(const char*);
+    AppendFn oAppAll, rAppAll, oAppCap, rAppCap;
+    AlcGetStringFn oStr, rStr;
+    if (!c.pair("AppendAllDevicesList", oAppAll, rAppAll)) return;
+    if (!c.pair("AppendCaptureDeviceList", oAppCap, rAppCap)) return;
+    if (!c.pair("alcGetString", oStr, rStr)) return;
+    oAppAll("DtTermA"); rAppAll("DtTermA");
+    oAppAll("DtTermB"); rAppAll("DtTermB");
+    oAppCap("DtTermC"); rAppCap("DtTermC");
+    expectDevList(c, oStr(nullptr, 0x1013), rStr(nullptr, 0x1013),
+                  "ALC_ALL_DEVICES_SPECIFIER terminator");
+    expectDevList(c, oStr(nullptr, 0x310), rStr(nullptr, 0x310),
+                  "ALC_CAPTURE_DEVICE_SPECIFIER terminator");
 }
 
 // DIPERKIRAKAN GAGAL di rev: alc_null_probe rev menambah ke global

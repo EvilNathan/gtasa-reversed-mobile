@@ -1529,13 +1529,19 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
     return snap;
 }
 
+// batch36: label menyebut buffer. Diff _v massal
+// "@140 orig=f0 rev=b4" (273 case) tidak terlokalisasi
+// karena semua buffer berlabel simbol yang sama.
 void expectVec(dt::Ctx& c, const std::vector<uint8_t>& a,
-               const std::vector<uint8_t>& b, const char* what) {
+               const std::vector<uint8_t>& b, const char* what,
+               const char* buf) {
+    std::string label = std::string(what) + " [" + buf + "]";
     if (a.size() != b.size()) {
-        c.check(false, what);
+        c.check(false, label.c_str());
         return;
     }
-    if (!a.empty()) c.expectMem(a.data(), b.data(), a.size(), what);
+    if (!a.empty())
+        c.expectMem(a.data(), b.data(), a.size(), label.c_str());
 }
 void runEntry(dt::Ctx& c, const Entry& e, bool enriched = false) {
     initVtable();
@@ -1553,17 +1559,17 @@ void runEntry(dt::Ctx& c, const Entry& e, bool enriched = false) {
             c.expectEq<long>(so.retClass, sr.retClass, e.sym);
         c.expectEq<int>(so.cbCount, sr.cbCount, e.sym);
         c.expectEq<uint32_t>(so.streamPos, sr.streamPos, e.sym);
-        expectVec(c, so.self, sr.self, e.sym);
-        expectVec(c, so.aux, sr.aux, e.sym);
-        expectVec(c, so.clump, sr.clump, e.sym);
-        expectVec(c, so.frame, sr.frame, e.sym);
-        expectVec(c, so.entity, sr.entity, e.sym);
-        expectVec(c, so.heap, sr.heap, e.sym);
-        expectVec(c, so.groups, sr.groups, e.sym);
-        expectVec(c, so.globals, sr.globals, e.sym);
-        expectVec(c, so.matrixStore, sr.matrixStore, e.sym);
-        expectVec(c, so.str, sr.str, e.sym);
-        expectVec(c, so.str2, sr.str2, e.sym);
+        expectVec(c, so.self, sr.self, e.sym, "self");
+        expectVec(c, so.aux, sr.aux, e.sym, "aux");
+        expectVec(c, so.clump, sr.clump, e.sym, "clump");
+        expectVec(c, so.frame, sr.frame, e.sym, "frame");
+        expectVec(c, so.entity, sr.entity, e.sym, "entity");
+        expectVec(c, so.heap, sr.heap, e.sym, "heap");
+        expectVec(c, so.groups, sr.groups, e.sym, "groups");
+        expectVec(c, so.globals, sr.globals, e.sym, "globals");
+        expectVec(c, so.matrixStore, sr.matrixStore, e.sym, "matrixStore");
+        expectVec(c, so.str, sr.str, e.sym, "str");
+        expectVec(c, so.str2, sr.str2, e.sym, "str2");
         c.expectMem(so.out, sr.out, sizeof so.out, e.sym);
         c.expectMem(so.fout, sr.fout, sizeof so.fout, e.sym);
         for (int j = 0; j < 4; ++j)

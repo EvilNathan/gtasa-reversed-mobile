@@ -2629,7 +2629,9 @@ void CWeapon::DoWeaponEffect(CVector pos, CVector dir) {
     else if (m_eWeaponType == WEAPONTYPE_FLAMETHROWER)
         name = "flamethrower";
     if (!name) {
-        if (m_eWeaponType != WEAPONTYPE_TEARGAS && m_pWeaponFxSys) {
+        // Orig cmp #0x12 (disasm 0x706E9C): molotov yang
+        // diam, bukan teargas (batch36).
+        if (m_eWeaponType != WEAPONTYPE_MOLOTOV && m_pWeaponFxSys) {
             ext_FxKill(m_pWeaponFxSys);
             m_pWeaponFxSys = nullptr;
         }

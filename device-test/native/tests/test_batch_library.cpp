@@ -554,6 +554,12 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
              off += sizeof(Elf64_Rela)) {
             const auto* rel = reinterpret_cast<const Elf64_Rela*>(
                 ranges[r] + off);
+            // Hanya slot GOT asli; ABS64 .data.rel.ro bukan
+            // slot GOT dan tidak di-patch (batch35/36).
+            unsigned relType = ELF64_R_TYPE(rel->r_info);
+            if (relType != R_AARCH64_JUMP_SLOT &&
+                relType != R_AARCH64_GLOB_DAT)
+                continue;
             unsigned sym = ELF64_R_SYM(rel->r_info);
             if (!sym) continue;
             const auto* s = reinterpret_cast<const Elf64_Sym*>(
@@ -1042,6 +1048,8 @@ int rec_fflush(void* f) {
 }
 int rec_android_log(int prio, const char* tag, const char* fmt,
                     ...) {
+    // Guard sebelum args string dibangun (batch36).
+    RecGuard recGuard;
     ++g_cnt.log;
     va_list ap;
     va_start(ap, fmt);
@@ -1064,6 +1072,7 @@ int rec_android_log(int prio, const char* tag, const char* fmt,
             ")");
         g_inRecorder = false;
     }
+    g_inRecorder = recGuard.saved;
     tryMutate({996, 997});
     return 0;
 }
@@ -1441,6 +1450,26 @@ struct JpegFab {
             for (int r = 0; r < 32; ++r)
                 at<void*>(rowPtrs[ci], r * 8) =
                     rowData[ci] + r * 64;
+        }
+        // Struct asli ter-nol dari jpeg_Create*; blok
+        // fabrikasi di-nol-kan agar field tak ter-seed
+        // bukan pola arena (pointer sampah -> crash
+        // leaf/main/comp, batch36). rowData/outData tetap
+        // pola untuk hash baris.
+        {
+            unsigned char* blocks[] = {
+                cinfo, err, mem, progress, src, comp, master,
+                mainc, coef, post, inputctl, marker, entropy,
+                idct, upsample, cconvert, cquantize};
+            size_t sizes[] = {600, 168, 104, 32, 56, 4 * 96, 48,
+                              88, 136, 48, 48, 264, 64, 56, 120,
+                              64, 64};
+            for (size_t i = 0; i < sizeof(blocks) / sizeof(*blocks);
+                 ++i)
+                std::memset(blocks[i], 0, sizes[i]);
+            for (int i = 0; i < 4; ++i)
+                std::memset(qtbl[i], 0, 132);
+            std::memset(stream, 0, 512);
         }
         outPtrs = fab.bytes(32 * 8);
         outData = fab.bytes(32 * 64);
@@ -2376,9 +2405,10 @@ DT_TEST(batch, batch_jpeg_marker,
                          "cb emit_message", "msg=116"}
                    : std::vector<std::string>{
                          "call next_marker"},
-               mode == 0 ? std::vector<std::string>{
-                               "emit_message"}
-                         : std::vector<std::string>{},
+               // Mode 0: log A/B sama tetapi emit_message
+               // muncul kedua sisi (run 58cd5be); model
+               // absent lama salah, bukan divergensi rev.
+               std::vector<std::string>{},
                "next_marker", [&, mode, nc](int side) {
                    JpegFab f(side);
                    f.seedDecomp();
@@ -4384,10 +4414,10 @@ DT_TEST(batch, batch_mpg123, "INT123_init_layer12",
                         {"rev__ZN12_GLOBAL__N_18grp_9tabE"},
                         3072 * 4, "grp_9tab", grp9, guard);
     ok &= resolveGlobal(c, 0x8B3638,
-                        {"rev__ZN12_GLOBAL__N_18n_slen2E"},
+                        {"rev__ZN12_GLOBAL__N_17n_slen2E"},
                         512 * 4, "n_slen2", nSlen, guard);
     ok &= resolveGlobal(c, 0x8B3238,
-                        {"rev__ZN12_GLOBAL__N_18i_slen2E"},
+                        {"rev__ZN12_GLOBAL__N_17i_slen2E"},
                         256 * 4, "i_slen2", iSlen, guard);
     if (!ok) return;
     void* fnInit[2] = {oInit, rInit};

@@ -3188,6 +3188,25 @@ void runCase(dt::Ctx& c, int claim, const char* literal) {
     runClaim(c, claim);
     saved.restore();
 }
+// Diag batch36 (0 klaim): setup + save/restore + seedAll
+// kedua sisi, tanpa invoke klaim. Lulus = crash lama di
+// badan klaim; crash = setup/seed/teardown.
+void runDiagSetup(dt::Ctx& c) {
+    Sides sides;
+    if (!setup(c, sides, kHidAmazon,
+               "_ZN18CHIDJoystickAmazonD0Ev"))
+        return;
+    c.check(true, "bp diag checkpoint sesudah setup");
+    SavedGlobals saved;
+    saved.save();
+    for (int side = 0; side < 2; ++side) {
+        g_side = side;
+        seedAll(side);
+    }
+    c.check(true, "bp diag checkpoint sesudah seedAll");
+    saved.restore();
+    c.check(true, "bp diag checkpoint sesudah restore");
+}
 
 }  // namespace batch_platform
 
@@ -3315,4 +3334,8 @@ DT_TEST(batch_platform, bp_carctrl_get_new_vehicle, "_ZN8CCarCtrl32GetNewVehicle
 DT_TEST(batch_platform, bp_carctrl_switch_ghost, "_ZN8CCarCtrl28SwitchBetweenPhysicsAndGhostEP8CVehicle") {
     batch_platform::runCase(c, batch_platform::kSwitchGhost,
                             "_ZN8CCarCtrl28SwitchBetweenPhysicsAndGhostEP8CVehicle");
+}
+
+DT_TEST(batch_platform, bp_diag_setup) {
+    batch_platform::runDiagSetup(c);
 }

@@ -363,3 +363,25 @@ verified 14.039 -> 14.098 (77,19%). libalc macet lagi
 wave47 belum rerun. Sisa cluster lapis berikutnya: batch_platform/
 coremath crash, gameplatform fail, batch2/3 crash naik.
 Hasil mentah ~/workspace/gtasa-results/2026-12-19-batch34/.
+
+## 2026-12-19 batch36 lapis3 fixture+rev fixes (host, rerun menunggu ADB)
+
+ADB 127.0.0.1:15022 offline sepanjang batch (tunnel hidup, adbd
+mati); verified tetap 14.098/18.265 (77,19%), tidak ada klaim naik
+dari kerja host. 6 worker slice disjoint (proposals/batch36/):
+RW/render, library, platform/coremath, audio/vehicle/ped,
+events/etc, world/HUD/structural. Fix rev terbukti disasm:
+VisibilityPlugins gate flags+2 + tanda dot, RpSkin legacy skip 4,
+EmuImm Short3 pad 0x7FFF, OpenAL AppendList terminator, L03 garage
+audio +0x54/+0x64, Weapon molotov, WaterLevel frame matrix,
+Vehicle CanPedEnterCar/rope/plane dummy, StreakVertices storage,
+VectorInBox NaN. Fixture: passthrough recorder library +
+batch4_audioweap/batch_audio, RO keep gameplatform, nama
+sink/global/SRA, split w22 lists, diag setup 0-klaim, seed per-sisi
+camera/saveload/HUD. Koreksi: simbol tanpa case = 66 (bukan 79);
+structural 79 = 46 dtor duplikat + 27 fragmen @ + 6 jpeg
+(multi-alamat, bukan regresi). cases=16208 symbols=26460,
+ctest 1313/1313, APK build OK signer 4027eaca. Rerun prioritas
+sesudah ADB pulih: batch2-5 library/world/gameplatform,
+batch4/batch_audio, append_w19, libalc, wave47, w22/w24/w28,
+batch_platform/coremath diag, vehicle_wave14.

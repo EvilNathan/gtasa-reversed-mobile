@@ -306,9 +306,12 @@ Global g_globals[kNumGlobals] = {
     {"_ZN17CEntryExitManager17mp_poolEntryExitsE", nullptr,
      0x981F80, 8},
     {"ThePaths", nullptr, 0x9869C0, 19624},
-    {"_ZN12CAnimManager26ms_numAnimAssocDefinitionsE",
-     "_ZN12CAnimManager27ms_numAnimAssocDefinitionsE", 0xBA8918,
-     4},
+    // batch36: alias 27... salah panjang; storage rev
+    // rev__ZN12CAnimManager26... ada di dynsym libdtrev,
+    // alias lama membuat shared=true lalu validasi
+    // rev_ slot gagal.
+    {"_ZN12CAnimManager26ms_numAnimAssocDefinitionsE", nullptr,
+     0xBA8918, 4},
     {"_ZN14CTempColModels15ms_colModelBBoxE", nullptr, 0x9760C8,
      56},
     {"_ZN14CTempColModels15ms_colModelPed1E", nullptr, 0x976560,
@@ -937,6 +940,13 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
              off += sizeof(Elf64_Rela)) {
             const auto* rel = reinterpret_cast<const Elf64_Rela*>(
                 ranges[r] + off);
+            // Hanya slot GOT asli (cluster C crash-lapis2
+            // batch35; file ini belum dapat filter+RO
+            // restore batch35).
+            unsigned type = ELF64_R_TYPE(rel->r_info);
+            if (type != R_AARCH64_JUMP_SLOT &&
+                type != R_AARCH64_GLOB_DAT)
+                continue;
             unsigned sym = ELF64_R_SYM(rel->r_info);
             if (!sym) continue;
             const auto* s = reinterpret_cast<const Elf64_Sym*>(
@@ -2448,4 +2458,34 @@ DT_TEST(batch_coremath, batch_coremath_misc,
                       [&] { fn(fab(0), fab(1), 0, 0, 1); });
               });
     restoreGlobals();
+}
+
+// Diag batch36 (0 klaim): setupCase misc penuh (validasi
+// global + patch 86 sink) + restoreGlobals + destruktor
+// PatchSet, tanpa script/invoke. Lulus = crash lama di
+// script/teardown sesudah setup; crash = setup sendiri.
+DT_TEST(batch_coremath, batch_coremath_diag_setup) {
+    using namespace batch_coremath;
+    Claim claims[] = {
+        {"_ZN11CFileLoader16LoadCarGeneratorEP17CFileCarGeneratori",
+         0x4D25F0},
+        {"_ZN9CRenderer21AddEntityToRenderListEP7CEntityf",
+         0x4F63DC},
+        {"_ZN7CEntity21FindTriggerPointCoorsEi", 0x4CE134},
+        {"_ZN7CEntity17GetRandom2dEffectEih", 0x4CEDF8},
+        {"_ZN9CPhysical36PlacePhysicalRelativeToOtherPhysicalEPS_"
+         "S0_7CVector",
+         0x4E9D08},
+    };
+    PatchSet patches;
+    c.check(true, "bcm diag checkpoint sebelum setupCase");
+    if (!setupCase(c, claims, 5, patches, "bcm_diag")) {
+        restoreGlobals();
+        return;
+    }
+    c.check(true, "bcm diag checkpoint sesudah setupCase");
+    resetScript();
+    c.check(true, "bcm diag checkpoint sesudah resetScript");
+    restoreGlobals();
+    c.check(true, "bcm diag checkpoint sesudah restoreGlobals");
 }

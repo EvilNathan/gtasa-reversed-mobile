@@ -409,6 +409,7 @@ const SinkDesc kSinks[] = {
     {"sscanf", "sscanf", 0x0, 8, 0, 0, Ret::I, Handler::sscanf_}, // 120
     {"strcmp", "strcmp", 0x0, 2, 0, 0, Ret::I, Handler::strcmp_}, // 121
     {"strncpy", "strncpy", 0x0, 3, 0, 0, Ret::I, Handler::strncpy_}, // 122
+    {"_ZN4CPed29GetEntityThatThisPedIsHoldingEv", "GetEntityHeld", 0x59ed54, 1, 0, 0, Ret::I, Handler::ptr}, // 123 batch36
 };
 constexpr int kNumSinks = (int)(sizeof(kSinks) / sizeof(kSinks[0]));
 int sinkIdx(const char* shortName) {
@@ -1727,13 +1728,12 @@ void runGlassUpdate(dt::Ctx& c, const char* mangled) {
 // direkam, counter di-nol-kan badan klaim.
 void runRenderStuff(dt::Ctx& c, const char* mangled) {
     static const GDesc gd[] = {
-        {"TempVertexBuffer", 0xCFE6F8, 0x20000, nullptr,
+        {"TempVertexBuffer", 0xCFE6F8, 0x20000, "rev_TempVertexBuffer",
          false, 0x200},
-        {"TempBufferRenderIndexList", 0xD1E6F8, 0x2000,
-         nullptr, false, 0x100},
-        {"TempBufferIndicesStored", 0xD206F8, 4, nullptr,
+        {"TempBufferRenderIndexList", 0xD1E6F8, 0x2000, "rev_TempBufferRenderIndexList", false, 0x100},
+        {"TempBufferIndicesStored", 0xD206F8, 4, "rev_TempBufferIndicesStored",
          false, 0},
-        {"TempBufferVerticesStored", 0xD206FC, 4, nullptr,
+        {"TempBufferVerticesStored", 0xD206FC, 4, "rev_TempBufferVerticesStored",
          false, 0}};
     static const char* sinks[] = {
         "RwIm3DTransform", "RwIm3DRenderIndexedPrimitive",
@@ -2127,7 +2127,7 @@ void runFurnitureInit(dt::Ctx& c, const char* mangled) {
         {"_ZN18FurnitureManager_c10GetGroupIdEPc", 0x562214},
         {"_ZN18FurnitureManager_c13GetSubGroupIdEPc",
          0x5622D0},
-        {"_ZN18FurnitureSubGroup_c12AddFurnitureEtshhh",
+        {"_ZN19FurnitureSubGroup_c12AddFurnitureEtshhh",
          0x5627E4}};
     static const GDesc gd[] = {
         {"g_furnitureMan", 0xC24888, 16624,
@@ -2237,7 +2237,7 @@ void runCloudsInit(dt::Ctx& c, const char* mangled) {
     static const CalleeDesc callees[] = {
         {"_ZN7CClouds20VolumetricCloudsInitEv", 0x6C2808}};
     static const GDesc gd[] = {
-        {"gpCloudTex", 0xCC4CD8, 16, nullptr, false, 0},
+        {"gpCloudTex", 0xCC4CD8, 16, "rev_gpCloudTex", false, 0},
         {"gpMoonMask", 0xCC4CE8, 8, "rev_gpMoonMask",
          false, 0},
         {"_ZN7CClouds13CloudRotationE", 0xCC4CF0, 4,
@@ -2326,7 +2326,7 @@ void runPlaneTrails(dt::Ctx& c, const char* mangled) {
          false, 0},
         {"_ZN6CTimer22m_snTimeInMillisecondsE", 0xBDC558, 4,
          "rev__ZN6CTimer22m_snTimeInMillisecondsE", false, 0},
-        {"TempVertexBuffer", 0xCFE6F8, 0x20000, nullptr,
+        {"TempVertexBuffer", 0xCFE6F8, 0x20000, "rev_TempVertexBuffer",
          false, 0x200},
         {"TrailIndices", 0x88E7E8, 64, "rev_TrailIndices",
          false, 0}};
@@ -2594,7 +2594,7 @@ void runSpecialFXInit(dt::Ctx& c, const char* mangled) {
         {"_ZN12CCheckpoints13NumActiveCPtsE", 0xCFD970, 4,
          "rev__ZN12CCheckpoints13NumActiveCPtsE", false, 0},
         {"_ZN9CLightFxs15m_aLightFxArrayE", 0xCFD974, 1028,
-         "rev__ZN9CLightFxs15m_aLightFxArrayE", false,
+         "rev__ZN9CLightFxs15m_aLightFxArrayE", true,
          0x100},
         {"_ZN10CSpecialFX9bVideoCamE", 0xCFE380, 1,
          "rev__ZN10CSpecialFX9bVideoCamE", false, 0},
@@ -2611,9 +2611,9 @@ void runSpecialFXInit(dt::Ctx& c, const char* mangled) {
         {"_ZN8CMirrors11MirrorFlagsE", 0xCFE674, 4,
          "rev__ZN8CMirrors11MirrorFlagsE", false, 0},
         {"_ZL14StreakVertices", 0xCFE38C, 144,
-         "rev__ZN12_GLOBAL__N_114StreakVerticesE", true, 0},
+         "rev__ZL14StreakVertices", true, 0},
         {"_ZL15StreakIndexList", 0xCFE5B0, 24,
-         "rev__ZN12_GLOBAL__N_115StreakIndexListE", true,
+         "rev__ZL15StreakIndexList", true,
          0}};
     static const char* sinks[] = {
         "RpClumpCreate", "RwTextureRead", "RpClumpAddAtomic",
@@ -2921,7 +2921,7 @@ void runAddMarker(dt::Ctx& c, const char* mangled) {
     static const char* sinks[] = {
         "RpAtomicClone", "RwFrameCreate", "RpAtomicSetFrame",
         "RpClumpForAllAtomics", "SetAtomicRenderCallback",
-        "MatrixAttach", "MatrixSetUnity"};
+        "CMatrixAttach", "CMatrixSetUnity"};
     static const char* cbs[] = {"_Z14MarkerAtomicCBP8RpAtomicPv"};
     Sides s;
     SavedGlobals saved;
@@ -3219,7 +3219,7 @@ void runAddPickups(dt::Ctx& c, const char* mangled) {
          "rev_g_interiorMan", false, 0x40}};
     static const char* sinks[] = {
         "RwV3dTransformPoints", "GenerateNewOne",
-        "GenerateNewOneWeapon", "rand"};
+        "GenerateNewOneWeaponType", "rand"};
     Sides s;
     SavedGlobals saved;
     if (!setup(c, s, saved, mangled, 0x52C2CC, nullptr, 0,
@@ -3249,7 +3249,7 @@ void runAddPickups(dt::Ctx& c, const char* mangled) {
            });
     script(c,
            {"GenerateNewOne[sink](", "state GenerateNewOne=1 "},
-           {"asing", "GenerateNewOneWeapon[sink]"},
+           {"asing", "GenerateNewOneWeaponType[sink]"},
            "b2 addpickups uang", [&](int side) {
                seed(side);
                // rand urutan: x,y,roll uang,amount.
@@ -3261,8 +3261,8 @@ void runAddPickups(dt::Ctx& c, const char* mangled) {
                dumpState();
            });
     script(c,
-           {"GenerateNewOneWeapon[sink](",
-            "state GenerateNewOneWeapon=1 "},
+           {"GenerateNewOneWeaponType[sink](",
+            "state GenerateNewOneWeaponType=1 "},
            {"asing"}, "b2 addpickups senjata",
            [&](int side) {
                seed(side);
@@ -3579,13 +3579,13 @@ void runMovingFogUpdate(dt::Ctx& c, const char* mangled) {
 // speed/sin/cos direkam.
 void runFog(dt::Ctx& c, const char* mangled) {
     static const CalleeDesc callees[] = {
-        {"_ZN12CPostEffects31ImmediateModeRenderStates"
+        {"_ZN12CPostEffects32ImmediateModeRenderStates"
          "ReStoreEv",
          0x6D6FC0},
-        {"_ZN12CPostEffects29ImmediateModeRenderStates"
+        {"_ZN12CPostEffects30ImmediateModeRenderStates"
          "StoreEv",
          0x6D6EA8},
-        {"_ZN12CPostEffects27ImmediateModeRenderStates"
+        {"_ZN12CPostEffects28ImmediateModeRenderStates"
          "SetEv",
          0x6D6F3C}};
     static const GDesc gd[] = {
@@ -3598,11 +3598,11 @@ void runFog(dt::Ctx& c, const char* mangled) {
          "rev__ZN6CTimer12ms_fTimeStepE", false, 0},
         {"_ZN7CClouds5ms_vcE", 0xCC4D28, 5808,
          "rev__ZN7CClouds5ms_vcE", false, 0x100},
-        {"gfFogRadius", 0xCEB030, 4, "rev_gfFogRadius",
-         false, 0},
-        {"gfFogAngle", 0xCEB034, 4, "rev_gfFogAngle", false,
-         0},
-        {"TempVertexBuffer", 0xCFE6F8, 0x20000, nullptr,
+        {"gfFogRadius", 0xCEB030, 4,
+         "rev__ZN12_GLOBAL__N_111gfFogRadiusE", true, 0},
+        {"gfFogAngle", 0xCEB034, 4,
+         "rev__ZN12_GLOBAL__N_110gfFogAngleE", true, 0},
+        {"TempVertexBuffer", 0xCFE6F8, 0x20000, "rev_TempVertexBuffer",
          false, 0x200}};
     static const char* sinks[] = {
         "FindPlayerSpeed", "RwRenderStateGet",
@@ -3681,7 +3681,7 @@ void runGeneratePanes(dt::Ctx& c, const char* mangled) {
          "rev__ZN6CTimer22m_snTimeInMillisecondsE", false, 0}};
     static const char* sinks[] = {
         "CrossProduct", "FindGroundZFor3DCoord",
-        "VectorNormalise", "rand"};
+        "CVectorNormalise", "rand"};
     Sides s;
     SavedGlobals saved;
     if (!setup(c, s, saved, mangled, 0x6D0FB0, nullptr, 0,
@@ -3801,7 +3801,7 @@ void runStoreRTShadow(dt::Ctx& c, const char* mangled) {
     static const char* sinks[] = {
         "FindPlayerPed", "GetShadowRwTexture",
         "SetLightProperties", "GetBonePosition",
-        "IsSphereVisible", "VectorNormalise", "atan2f"};
+        "IsSphereVisible", "CVectorNormalise", "atan2f"};
     Sides s;
     SavedGlobals saved;
     if (!setup(c, s, saved, mangled, 0x6DE7E0, nullptr, 0,
@@ -4029,10 +4029,10 @@ void runMarkerRender(dt::Ctx& c, const char* mangled) {
     static const char* sinks[] = {
         "CrossProduct", "RwRenderStateSet",
         "RwFrameUpdateObjects", "SetBrightMarkerColours",
-        "EnableAlphaModulate", "DisableAlphaModulate",
-        "ResetAmbientColours", "MatrixAttach",
-        "MatrixSetUnity", "MatrixDtor", "MatrixAssign",
-        "VectorNormalise", "MatrixUpdateRW", "MatrixMul"};
+        "emu_EnableAlphaModulate", "emu_DisableAlphaModulate",
+        "ReSetAmbientColours", "CMatrixAttach",
+        "CMatrixSetUnity", "CMatrixDtor", "CMatrixAssign",
+        "CVectorNormalise", "CMatrixUpdateRW", "MatrixMulMatrix"};
     Sides s;
     SavedGlobals saved;
     if (!setup(c, s, saved, mangled, 0x6E74A4, nullptr, 0,
@@ -4078,7 +4078,7 @@ void runMarkerRender(dt::Ctx& c, const char* mangled) {
                dumpState();
            });
     script(c,
-           {"EnableAlphaModulate[sink](", "state "}, {"asing"},
+           {"emu_EnableAlphaModulate[sink](", "state "}, {"asing"},
            "b2 markerrender type0", [&](int side) {
                type = 0;
                seed(side);
@@ -4126,7 +4126,7 @@ void runMarkerRender(dt::Ctx& c, const char* mangled) {
 // (verified) jalan asli; sink popcycle/carctrl.
 void runStreamOneNewCar(dt::Ctx& c, const char* mangled) {
     static const CalleeDesc callees[] = {
-        {"_ZN10CStreaming22IsCarModelNeededInCurrentZoneEi",
+        {"_ZN10CStreaming29IsCarModelNeededInCurrentZoneEi",
          0x39AAA0},
         {"_ZN10CStreaming12RequestModelEii", 0x3949E0}};
     static const GDesc gd[] = {
@@ -4142,15 +4142,15 @@ void runStreamOneNewCar(dt::Ctx& c, const char* mangled) {
         {"_ZN10CStreaming22ms_numPriorityRequestsE", 0x972A88,
          4, "rev__ZN10CStreaming22ms_numPriorityRequestsE",
          false, 0},
-        {"_ZZN10CStreaming15StreamOneNewCarEvE14LastLoadedTaxi",
+        {"_ZZN10CStreaming15StreamOneNewCarEvE13lastHarvester",
          0x972EB0, 4,
-         "rev__ZZN10CStreaming15StreamOneNewCarEvE14LastLoadedTaxi",
+         "rev__ZZN10CStreaming15StreamOneNewCarEvE13lastHarvester",
          true, 0},
         {"_ZN11CPopulation13m_LoadedBoatsE", 0xC91D6A, 46,
          "rev__ZN11CPopulation13m_LoadedBoatsE", false, 0}};
     static const char* sinks[] = {
-        "LoadSpecificDriverModels", "CountMembers",
-        "ChooseCarModelToLoad", "PickRandomGroupOtherPeds",
+        "LoadSpecificDriverModelsForCar", "CountMembers",
+        "ChooseCarModelToLoad", "PickARandomGroupOfOtherPeds",
         "rand"};
     Sides s;
     SavedGlobals saved;
@@ -4169,7 +4169,7 @@ void runStreamOneNewCar(dt::Ctx& c, const char* mangled) {
         glob(side, 3)[420 * 0x14 + 0x10] = 2;
         glob(side, 3)[438 * 0x14 + 0x10] = 2;
         setPreInt("ChooseCarModelToLoad", 0, 500);
-        setPreInt("PickRandomGroupOtherPeds", 0, 7);
+        setPreInt("PickARandomGroupOfOtherPeds", 0, 7);
     };
     script(c, {"state "}, {"ChooseCarModelToLoad[sink]",
                           "asing"},
@@ -4181,7 +4181,7 @@ void runStreamOneNewCar(dt::Ctx& c, const char* mangled) {
            });
     script(c,
            {"ChooseCarModelToLoad[sink](x0=4,",
-            "LoadSpecificDriverModels[sink](x0=500,",
+            "LoadSpecificDriverModelsForCar[sink](x0=500,",
             "state ChooseCarModelToLoad=1 "},
            {"asing"}, "b2 streamonenewcar cheat group",
            [&](int side) {
@@ -4202,9 +4202,9 @@ void runStreamOneNewCar(dt::Ctx& c, const char* mangled) {
                dumpState();
            });
     script(c,
-           {"PickRandomGroupOtherPeds[sink](",
+           {"PickARandomGroupOfOtherPeds[sink](",
             "ChooseCarModelToLoad[sink](x0=7,",
-            "state PickRandomGroupOtherPeds=1 "},
+            "state PickARandomGroupOfOtherPeds=1 "},
            {"asing"}, "b2 streamonenewcar harvester loaded",
            [&](int side) {
                seed(side);
@@ -4248,8 +4248,8 @@ void runStreamOneNewCar(dt::Ctx& c, const char* mangled) {
 // RenderShatteredPolys (terklaim) jalan asli.
 void runPaneRender(dt::Ctx& c, const char* mangled) {
     static const CalleeDesc callees[] = {
-        {"_ZN6CGlass19RenderShatteredPolysEv", 0x6D0D84},
-        {"_ZN6CGlass17RenderHiLightPolysEv", 0x6D0CE0}};
+        {"_ZN6CGlass20RenderShatteredPolysEv", 0x6D0D84},
+        {"_ZN6CGlass18RenderHiLightPolysEv", 0x6D0CE0}};
     static const GDesc gd[] = {
         {"CentersWithTriangle", 0xCE31A0, 40,
          "rev_CentersWithTriangle", false, 0},
@@ -4261,10 +4261,9 @@ void runPaneRender(dt::Ctx& c, const char* mangled) {
          "rev_TempBufferVerticesStoredHiLight", false, 0},
         {"TempBufferVerticesStoredShattered", 0xCE31D4, 4,
          "rev_TempBufferVerticesStoredShattered", false, 0},
-        {"TempVertexBuffer", 0xCFE6F8, 0x20000, nullptr,
+        {"TempVertexBuffer", 0xCFE6F8, 0x20000, "rev_TempVertexBuffer",
          false, 0x400},
-        {"TempBufferRenderIndexList", 0xD1E6F8, 0x2000,
-         nullptr, false, 0x100},
+        {"TempBufferRenderIndexList", 0xD1E6F8, 0x2000, "rev_TempBufferRenderIndexList", false, 0x100},
         {"TheCamera", 0xBBA8D0, 0xA00, "rev_TheCamera",
          false, 0},
         {"_ZN6CTimer22m_snTimeInMillisecondsE", 0xBDC558, 4,
@@ -4276,7 +4275,7 @@ void runPaneRender(dt::Ctx& c, const char* mangled) {
     static const char* sinks[] = {
         "RwIm3DTransform", "RwRenderStateSet",
         "RwIm3DRenderIndexedPrimitive", "RwIm3DEnd",
-        "VectorNormalise", "MatrixMulVector"};
+        "CVectorNormalise", "MatrixMulVector"};
     Sides s;
     SavedGlobals saved;
     if (!setup(c, s, saved, mangled, 0x6D06F0, nullptr, 0,
@@ -4353,7 +4352,7 @@ void runPaneRender(dt::Ctx& c, const char* mangled) {
     script(c, {"mutasi(mode=2)"}, {"asing"},
            "b2 panerender mutasi shattered", [&](int side) {
                seed(side);
-               setMutate("VectorNormalise", 1, 2, [](int) {
+               setMutate("CVectorNormalise", 1, 2, [](int) {
                    fab(g_side, 1)[0x76] = 1;
                    globI32(g_side, 4, 0, 0x400);
                    globI32(g_side, 2, 0, 0x800);
@@ -4366,13 +4365,12 @@ void runPaneRender(dt::Ctx& c, const char* mangled) {
 // BrightLights Render: daun PLT.
 void runBrightLights(dt::Ctx& c, const char* mangled) {
     static const GDesc gd[] = {
-        {"TempBufferIndicesStored", 0xD206F8, 4, nullptr,
+        {"TempBufferIndicesStored", 0xD206F8, 4, "rev_TempBufferIndicesStored",
          false, 0},
-        {"TempBufferRenderIndexList", 0xD1E6F8, 0x2000,
-         nullptr, false, 0x100},
-        {"TempBufferVerticesStored", 0xD206FC, 4, nullptr,
+        {"TempBufferRenderIndexList", 0xD1E6F8, 0x2000, "rev_TempBufferRenderIndexList", false, 0x100},
+        {"TempBufferVerticesStored", 0xD206FC, 4, "rev_TempBufferVerticesStored",
          false, 0},
-        {"TempVertexBuffer", 0xCFE6F8, 0x20000, nullptr,
+        {"TempVertexBuffer", 0xCFE6F8, 0x20000, "rev_TempVertexBuffer",
          false, 0x400},
         {"TrafficLightsSide", 0x88ED00, 24,
          "rev_TrafficLightsSide", false, 0},
@@ -4686,13 +4684,12 @@ void runRenderMirrorBuffer(dt::Ctx& c, const char* mangled) {
         {"Scene", 0xC9B370, 16, "rev_Scene", false, 0},
         {"Screens8Track", 0x88ED48, 96, "rev_Screens8Track",
          false, 0},
-        {"TempBufferIndicesStored", 0xD206F8, 4, nullptr,
+        {"TempBufferIndicesStored", 0xD206F8, 4, "rev_TempBufferIndicesStored",
          false, 0},
-        {"TempBufferRenderIndexList", 0xD1E6F8, 0x2000,
-         nullptr, false, 0x100},
-        {"TempBufferVerticesStored", 0xD206FC, 4, nullptr,
+        {"TempBufferRenderIndexList", 0xD1E6F8, 0x2000, "rev_TempBufferRenderIndexList", false, 0x100},
+        {"TempBufferVerticesStored", 0xD206FC, 4, "rev_TempBufferVerticesStored",
          false, 0},
-        {"TempVertexBuffer", 0xCFE6F8, 0x20000, nullptr,
+        {"TempVertexBuffer", 0xCFE6F8, 0x20000, "rev_TempVertexBuffer",
          false, 0x400},
         {"TheCamera", 0xBBA8D0, 0x200, "rev_TheCamera",
          false, 0},
@@ -4704,9 +4701,9 @@ void runRenderMirrorBuffer(dt::Ctx& c, const char* mangled) {
          "rev__ZN8CMirrors7pBufferE", false, 0},
         {"bFudgeNow", 0xCFE67A, 1, "rev_bFudgeNow", false, 0},
         {"_ZL12MirrorVertex", 0xCFE688, 144,
-         "rev__ZN12_GLOBAL__N_112MirrorVertexE", true, 0},
+         "rev__ZL12MirrorVertex", true, 0},
         {"_ZL11MirrorIndex", 0x88EDA8, 12,
-         "rev__ZN12_GLOBAL__N_111MirrorIndexE", true, 0}};
+         "rev__ZL11MirrorIndex", true, 0}};
     static const char* sinks[] = {
         "DefinedState", "RwIm3DTransform", "RwRenderStateSet",
         "RwIm2DGetNearScreenZ", "RwIm3DRenderIndexedPrimitive",
@@ -4810,7 +4807,7 @@ void runUnfurnish(dt::Ctx& c, const char* mangled) {
         {"g_furnitureMan", 0xC24888, 0x40F0,
          "rev_g_furnitureMan", false, 0x100}};
     static const char* sinks[] = {
-        "FindPlayerPed", "GetEntityHeld", "WorldRemove",
+        "FindPlayerPed", "GetEntityHeld", "CWorldRemove",
         "ListRemoveItem", "ListAddItem"};
     Sides s;
     SavedGlobals saved;
@@ -4841,8 +4838,8 @@ void runUnfurnish(dt::Ctx& c, const char* mangled) {
                dumpState();
            });
     script(c,
-           {"WorldRemove[sink](x0=F6+0x0,",
-            "state WorldRemove=2 ListRemoveItem=2 "
+           {"CWorldRemove[sink](x0=F6+0x0,",
+            "state CWorldRemove=2 ListRemoveItem=2 "
             "ListAddItem=2 "},
            {"asing"}, "b2 unfurnish dua item", [&](int side) {
                seed(side);
@@ -4854,7 +4851,7 @@ void runUnfurnish(dt::Ctx& c, const char* mangled) {
                invokeClaim();
                dumpState();
            });
-    script(c, {"state WorldRemove=0 "}, {"asing"},
+    script(c, {"state CWorldRemove=0 "}, {"asing"},
            "b2 unfurnish item dipegang player",
            [&](int side) {
                seed(side);
@@ -4967,7 +4964,7 @@ void runInteriorExit(dt::Ctx& c, const char* mangled) {
         {"g_furnitureMan", 0xC24888, 0x40F0,
          "rev_g_furnitureMan", false, 0x100}};
     static const char* sinks[] = {
-        "FindPlayerPed", "GetEntityHeld", "WorldRemove",
+        "FindPlayerPed", "GetEntityHeld", "CWorldRemove",
         "ListRemoveItem", "ListAddItem",
         "RemovePickUpsInArea"};
     Sides s;
@@ -4994,7 +4991,7 @@ void runInteriorExit(dt::Ctx& c, const char* mangled) {
                invokeClaim();
                dumpState();
            });
-    script(c, {"WorldRemove[sink](", "state "}, {"asing"},
+    script(c, {"CWorldRemove[sink](", "state "}, {"asing"},
            "b2 interiorexit satu item", [&](int side) {
                seed(side);
                fabPtr(side, 1, 0x78, 4);
@@ -5036,8 +5033,8 @@ void runUpdateOfficePeds(dt::Ctx& c, const char* mangled) {
     static const char* sinks[] = {
         "AllocateMatrix", "FindMIPedSlotForInterior",
         "AddPed", "PopulationRemovePed", "SetTask",
-        "SetPedDecisionMakerType", "TaskInteriorBeInOfficeCtor",
-        "IsPointerValid", "SetCharCreatedBy", "TaskOperatorNew",
+        "SetPedDecisionMakerType", "CTaskInteriorBeInOfficeCtor",
+        "IsPointerValid", "SetCharCreatedBy", "CTaskOpNew",
         "GetIsTimeInRange", "UpdateMatrix", "MatrixMulVector",
         "rand"};
     Sides s;
@@ -5113,8 +5110,8 @@ void runUpdateOfficePeds(dt::Ctx& c, const char* mangled) {
                setPreTag("AddPed", 1, 11);
                fabPtr(side, 10, 0x538, 12);
                fabPtr(side, 11, 0x538, 12);
-               setPreTag("TaskOperatorNew", 0, 13);
-               setPreTag("TaskOperatorNew", 1, 13);
+               setPreTag("CTaskOpNew", 0, 13);
+               setPreTag("CTaskOpNew", 1, 13);
                invokeClaim();
                dumpState();
            });
@@ -5164,8 +5161,8 @@ void runUpdatePeds(dt::Ctx& c, const char* mangled) {
     static const char* sinks[] = {
         "AllocateMatrix", "FindMIPedSlotForInterior",
         "AddPed", "PopulationRemovePed", "SetTask",
-        "SetPedDecisionMakerType", "TaskInteriorBeInOfficeCtor",
-        "IsPointerValid", "SetCharCreatedBy", "TaskOperatorNew",
+        "SetPedDecisionMakerType", "CTaskInteriorBeInOfficeCtor",
+        "IsPointerValid", "SetCharCreatedBy", "CTaskOpNew",
         "GetIsTimeInRange", "UpdateMatrix", "MatrixMulVector",
         "rand"};
     Sides s;
@@ -5249,9 +5246,9 @@ void runUpdatePeds(dt::Ctx& c, const char* mangled) {
 void runGlassRender(dt::Ctx& c, const char* mangled) {
     static const CalleeDesc callees[] = {
         {"_ZN17CFallingGlassPane6RenderEv", 0x6D06F0},
-        {"_ZN6CGlass17RenderHiLightPolysEv", 0x6D0CE0},
-        {"_ZN6CGlass19RenderShatteredPolysEv", 0x6D0D84},
-        {"_ZN6CGlass20RenderReflectionPolysEv", 0x6D0E28}};
+        {"_ZN6CGlass18RenderHiLightPolysEv", 0x6D0CE0},
+        {"_ZN6CGlass20RenderShatteredPolysEv", 0x6D0D84},
+        {"_ZN6CGlass21RenderReflectionPolysEv", 0x6D0E44}};
     static const GDesc gd[] = {
         {"_ZN6CGlass11aGlassPanesE", 0xCE1C88, 5400,
          "rev__ZN6CGlass11aGlassPanesE", false, 0x300},
@@ -5269,10 +5266,9 @@ void runGlassRender(dt::Ctx& c, const char* mangled) {
          "rev_TempBufferIndicesStoredReflection", false, 0},
         {"TempBufferVerticesStoredReflection", 0xCE31DC, 4,
          "rev_TempBufferVerticesStoredReflection", false, 0},
-        {"TempVertexBuffer", 0xCFE6F8, 0x20000, nullptr,
+        {"TempVertexBuffer", 0xCFE6F8, 0x20000, "rev_TempVertexBuffer",
          false, 0x400},
-        {"TempBufferRenderIndexList", 0xD1E6F8, 0x2000,
-         nullptr, false, 0x100},
+        {"TempBufferRenderIndexList", 0xD1E6F8, 0x2000, "rev_TempBufferRenderIndexList", false, 0x100},
         {"TheCamera", 0xBBA8D0, 0xA00, "rev_TheCamera",
          false, 0},
         {"_ZN6CTimer22m_snTimeInMillisecondsE", 0xBDC558, 4,
@@ -5288,7 +5284,7 @@ void runGlassRender(dt::Ctx& c, const char* mangled) {
     static const char* sinks[] = {
         "RwIm3DTransform", "RwRenderStateSet",
         "RwIm3DRenderIndexedPrimitive", "RwIm3DEnd",
-        "VectorNormalise", "MatrixMulVector"};
+        "CVectorNormalise", "MatrixMulVector"};
     Sides s;
     SavedGlobals saved;
     if (!setup(c, s, saved, mangled, 0x6D05A0, nullptr, 0,

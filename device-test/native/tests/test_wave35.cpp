@@ -792,13 +792,12 @@ bool seedSlot(dt::Ctx& c, const char* origName,
         }
         *r = sentinel;
     }
+    // batch36: salinan mangled rev hilang di libdtrev
+    // sekarang (storage plain rev_s_* saja, TERAMATI
+    // dynsym+reloc); mangled opsional, seed bila ada.
     if (revMangled) {
         void** r = c.rev<void**>(revMangled);
-        if (!r) {
-            c.check(false, revMangled);
-            return false;
-        }
-        *r = sentinel;
+        if (r) *r = sentinel;
     }
     return true;
 }
@@ -900,9 +899,11 @@ bool setup(dt::Ctx& c, Sides& s) {
 
     // thiz rev = nullptr (asimetri di header); ketiga
     // storage rev (plain L40/L46, L41, L42).
+    // batch36: thiz rev plain L41_/L42_ (rev_L41_...),
+    // bukan mangled _Z22... (hilang di libdtrev).
     const char* kRevThiz[] = {"s_event_globalThiz",
-                              "_Z22L41_s_event_globalThiz",
-                              "_Z22L42_s_event_globalThiz"};
+                              "L41_s_event_globalThiz",
+                              "L42_s_event_globalThiz"};
     for (const char* name : kRevThiz) {
         void** t = c.rev<void**>(name);
         if (!t) {
@@ -913,14 +914,22 @@ bool setup(dt::Ctx& c, Sides& s) {
     }
 
     // Global state kedua sisi.
+    // batch36: storage rev plain saja (rev_windowSize,
+    // rev_currentLoops, rev_priceBuffer; salinan mangled
+    // hilang). window[2]/priceMangled opsional: jatuh ke
+    // plain rev yang sama agar seed/probe tetap jalan.
     s.window[0] = c.orig<int*>("windowSize");
     s.window[1] = c.rev<int*>("windowSize");
     s.window[2] = c.rev<int*>("_Z10windowSize");
+    if (!s.window[2]) s.window[2] = s.window[1];
     s.currentLoops[0] = c.orig<int*>("currentLoops");
-    s.currentLoops[1] = c.rev<int*>("_Z12currentLoops");
+    s.currentLoops[1] = c.rev<int*>("currentLoops");
+    if (!s.currentLoops[1])
+        s.currentLoops[1] = c.rev<int*>("_Z12currentLoops");
     s.pricePlain[0] = c.orig<char*>("priceBuffer");
     s.pricePlain[1] = c.rev<char*>("priceBuffer");
     s.priceMangled = c.rev<char*>("_Z11priceBuffer");
+    if (!s.priceMangled) s.priceMangled = s.pricePlain[1];
     s.itemsPtr[0] = c.orig<void**>("items");
     s.itemsPtr[1] = c.rev<void**>("items");
     s.numItemsPtr[0] = c.orig<int*>("numItems");
@@ -949,13 +958,13 @@ bool setup(dt::Ctx& c, Sides& s) {
     void** oMutex = c.orig<void**>("billingMutex");
     void** rMutex = c.rev<void**>("billingMutex");
     void** rMutexMangled = c.rev<void**>("_Z12billingMutex");
-    if (!oMutex || !rMutex || !rMutexMangled) {
+    if (!oMutex || !rMutex) {
         c.check(false, "w35 billingMutex tidak ter-resolve");
         return false;
     }
     *oMutex = mutexBuf;
     *rMutex = mutexBuf;
-    *rMutexMangled = mutexBuf;
+    if (rMutexMangled) *rMutexMangled = mutexBuf;
 
     // Storage ZIP orig crafted; hook rev tabel yang sama.
     void* findFn = c.origFn("_ZN7ZIPFile4FindEPKc");
@@ -1710,6 +1719,56 @@ DT_TEST(wave35, w35_warbilling_forward,
                                       : " ptr=other");
                  });
     }
+}
+
+// Diag batch36 (0 klaim): belah billing_submit_update
+// crash signal 11 per sisi. Setup saja, submit orig
+// saja, submit rev saja (checkpoint sebelum/sesudah).
+DT_TEST(wave35, w35_diag_billing_setup) {
+    Sides s;
+    c.check(true, "w35 diag checkpoint sebelum setup");
+    if (!setup(c, s)) return;
+    c.check(true, "w35 diag checkpoint sesudah setup");
+}
+DT_TEST(wave35, w35_diag_billing_submit_orig) {
+    Sides s;
+    if (!setup(c, s)) return;
+    using SubmitFn = void (*)(PurchaseID*, int);
+    SubmitFn submit[2];
+    PAIR("_Z27OS_BillingSubmitPurchaseIDsP20OS_Billing"
+         "PurchaseIDi",
+         submit[0], submit[1]);
+    static PurchaseID ids3[3] = {{"sku_a"}, {"sku_b"},
+                                 {"sku_c"}};
+    Preset p;
+    p.retBool = 1;
+    Outcome o = runSide(s, 0, p, [&](int side) {
+        c.check(true, "w35 diag checkpoint sebelum submit orig");
+        submit[side](ids3, 3);
+        c.check(true, "w35 diag checkpoint sesudah submit orig");
+        return itemsProbe(s, side);
+    });
+    c.check(!o.ret.empty(), "w35 diag submit orig selesai");
+}
+DT_TEST(wave35, w35_diag_billing_submit_rev) {
+    Sides s;
+    if (!setup(c, s)) return;
+    using SubmitFn = void (*)(PurchaseID*, int);
+    SubmitFn submit[2];
+    PAIR("_Z27OS_BillingSubmitPurchaseIDsP20OS_Billing"
+         "PurchaseIDi",
+         submit[0], submit[1]);
+    static PurchaseID ids3[3] = {{"sku_a"}, {"sku_b"},
+                                 {"sku_c"}};
+    Preset p;
+    p.retBool = 1;
+    Outcome o = runSide(s, 1, p, [&](int side) {
+        c.check(true, "w35 diag checkpoint sebelum submit rev");
+        submit[side](ids3, 3);
+        c.check(true, "w35 diag checkpoint sesudah submit rev");
+        return itemsProbe(s, side);
+    });
+    c.check(!o.ret.empty(), "w35 diag submit rev selesai");
 }
 
 } // namespace wave35

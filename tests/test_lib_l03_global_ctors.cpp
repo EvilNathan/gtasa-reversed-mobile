@@ -193,10 +193,10 @@ int main() {
     GlobalArrayDtor_Garages();
     CHECK(g_dtorLog.size() == 100u); // 2 log lines per call
     CHECK(g_dtorLog.front() ==
-          "CAESoundD1G@" + std::to_string(49 * 0xF4 + 0x10));
-    std::memcpy(&vptr, _ZN8CGarages8aGaragesE, sizeof(vptr));
+          "CAESoundD1G@" + std::to_string(49 * 0xF4 + 0x64));
+    std::memcpy(&vptr, _ZN8CGarages8aGaragesE + 0x54, sizeof(vptr));
     CHECK(vptr == _ZTV14CAEAudioEntity + 0x10);
-    std::memcpy(&vptr, _ZN8CGarages8aGaragesE + 49 * 0xF4, sizeof(vptr));
+    std::memcpy(&vptr, _ZN8CGarages8aGaragesE + 49 * 0xF4 + 0x54, sizeof(vptr));
     CHECK(vptr == _ZTV14CAEAudioEntity + 0x10);
     g_dtorLog.clear();
     GlobalArrayDtor_Glass();

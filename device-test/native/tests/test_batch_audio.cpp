@@ -159,6 +159,15 @@
 // perangkat. Hash terkunci 12527bfd di
 // docs/TARGET.md BELUM TERBUKTI untuk rincian
 // ini; bukti disasm memakai ab39a4ce.
+// Batch36: passthrough libc/allocator di luar claim+di
+// perekam (malloc/free/_Znwm/_ZdlPv/_ZdaPv/strlen/strcat/
+// powf dari GotPatch.old), snprintf stub variadic vsnprintf
+// nyata, RecGuard sinkCore/virtCore, nameEq, filter tipe
+// reloc findGotSlots. Sebelumnya hex32/strTag adapter kena
+// stub snprintf/strlen/strcat dan alokasi string/map masuk
+// arena klaim untuk klaim yang me-list sink itu. Timeout
+// service/thread (8) dan crash (12) BELUM TERBUKTI akarnya;
+// rerun perangkat yang memutuskan (ADB offline).
 #include "../framework.h"
 
 #include <cmath>
@@ -196,6 +205,49 @@ void* g_claimFn[2] = {nullptr, nullptr};
 uintptr_t g_base[2] = {0, 0};
 bool g_inClaim = false;
 bool g_inRecorder = false;
+// Batch36 (pola batch35 crash-lapis2 cluster A): selama
+// perekam bekerja, panggilan libc/allocator adapter sendiri
+// passthrough ke implementasi asli (passthroughLibc); klaim
+// yang masuk lewat invokeClaim mematikan flag ini lagi.
+struct RecGuard {
+    bool saved;
+    RecGuard() : saved(g_inRecorder) { g_inRecorder = true; }
+    ~RecGuard() { g_inRecorder = saved; }
+};
+// Compare byte sendiri, bukan std::strcmp/strlen/strcat:
+// slot libc itu ter-patch ke stub sink, jadi adapter tidak
+// boleh bergantung padanya (pertahanan berlapis). volatile
+// mencegah compiler mengubah loop kembali jadi panggilan libc.
+int strCmpOwn(const char* a, const char* b) {
+    const volatile unsigned char* x =
+        (const volatile unsigned char*)a;
+    const volatile unsigned char* y =
+        (const volatile unsigned char*)b;
+    for (;;) {
+        unsigned char ca = *x++;
+        unsigned char cb = *y++;
+        if (ca != cb) return ca < cb ? -1 : 1;
+        if (!ca) return 0;
+    }
+}
+bool nameEq(const char* a, const char* b) {
+    return strCmpOwn(a, b) == 0;
+}
+size_t strLenOwn(const char* a) {
+    const volatile unsigned char* x =
+        (const volatile unsigned char*)a;
+    size_t n = 0;
+    while (x[n]) ++n;
+    return n;
+}
+char* strCatOwn(char* dst, const char* src) {
+    char* d = dst + strLenOwn(dst);
+    const volatile unsigned char* s =
+        (const volatile unsigned char*)src;
+    while ((*d++ = (char)*s++)) {
+    }
+    return dst;
+}
 int g_depth = 0;
 std::vector<std::string> g_out;
 std::vector<std::string> g_want;
@@ -304,7 +356,7 @@ const GlobalDef kGlobals[] = {
 constexpr int kNumGlobals = (int)(sizeof(kGlobals) / sizeof(kGlobals[0]));
 int globalIndex(const char* key) {
     for (int i = 0; i < kNumGlobals; ++i)
-        if (std::strcmp(kGlobals[i].key, key) == 0) return i;
+        if (nameEq(kGlobals[i].key, key)) return i;
     return -1;
 }
 struct GlobalState {
@@ -443,10 +495,11 @@ const SinkDef kSinks[] = {
 constexpr int kNumSinks = (int)(sizeof(kSinks) / sizeof(kSinks[0]));
 int sinkIndex(const char* name) {
     for (int i = 0; i < kNumSinks; ++i)
-        if (std::strcmp(kSinks[i].name, name) == 0) return i;
+        if (nameEq(kSinks[i].name, name)) return i;
     return -1;
 }
 int g_sinkCount[kNumSinks] = {};
+void* g_realSink[kNumSinks][2] = {};
 
 // ------------------------------------------------------------ preset
 struct Patch {
@@ -744,6 +797,55 @@ std::string logArgs(const SinkDef& sd, const Args& a) {
     }
     return s;
 }
+// Passthrough semantik libc/allocator asli di luar claim dan
+// di dalam perekam (batch36, pola batch35 cluster A): slot
+// GOT libc kedua DSO ter-patch ke stub per klaim, jadi
+// panggilan adapter sendiri (string/map/log hex32, powf)
+// wajib sampai ke implementasi asli (GotPatch.old, sisi rev
+// didahulukan), bukan preset/defPtr/arena. Di dalam claim
+// tetap log + preset/arena; free/delete klaim tetap bocor.
+// snprintf lewat stub variadic khusus (vsnprintf nyata).
+bool passthroughLibc(int id, const Args& a, float* floatRet,
+                     void** ret) {
+    const char* n = kSinks[id].name;
+    void* real = g_realSink[id][1] ? g_realSink[id][1]
+                                   : g_realSink[id][0];
+    *ret = nullptr;
+    if (nameEq(n, "malloc") || nameEq(n, "_Znwm")) {
+        size_t size = (size_t)(uintptr_t)a.x[0];
+        *ret = real ? reinterpret_cast<void* (*)(size_t)>(real)(size)
+                    : arenaAlloc(size);
+        return true;
+    }
+    if (nameEq(n, "free") || nameEq(n, "_ZdlPv") ||
+        nameEq(n, "_ZdaPv")) {
+        if (real)
+            reinterpret_cast<void (*)(void*)>(real)(a.x[0]);
+        return true;
+    }
+    if (nameEq(n, "strlen")) {
+        *ret = (void*)(uintptr_t)(real
+            ? reinterpret_cast<size_t (*)(const char*)>(real)(
+                  (const char*)a.x[0])
+            : strLenOwn((const char*)a.x[0]));
+        return true;
+    }
+    if (nameEq(n, "strcat")) {
+        *ret = real ? reinterpret_cast<char* (*)(char*, const char*)>(
+                          real)((char*)a.x[0], (const char*)a.x[1])
+                    : strCatOwn((char*)a.x[0], (const char*)a.x[1]);
+        return true;
+    }
+    if (nameEq(n, "powf")) {
+        float v = real ? reinterpret_cast<float (*)(float, float)>(
+                             real)(a.f[0], a.f[1])
+                       : (float)std::pow((double)a.f[0],
+                                         (double)a.f[1]);
+        if (floatRet) *floatRet = v;
+        return true;
+    }
+    return false;
+}
 void* sinkCore(int id, const Args& a, float* floatRet) {
     const SinkDef& sd = kSinks[id];
     // Aksi senyap / nyata tanpa log.
@@ -769,11 +871,15 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
         }
         return nullptr;
     }
-    if (!recActive()) {
-        if (sd.action == A_MALLOC) return arenaAlloc((size_t)(uintptr_t)a.x[0]);
+    if (!g_inClaim || g_inRecorder) {
+        void* r = nullptr;
+        if (passthroughLibc(id, a, floatRet, &r)) return r;
+        if (sd.action == A_MALLOC)
+            return arenaAlloc((size_t)(uintptr_t)a.x[0]);
         if (floatRet) *floatRet = 0.0f;
         return ptrFromCode(sd.defPtr, a.x[0]);
     }
+    RecGuard recGuard;
     ++g_sinkCount[id];
     int count = g_sinkCount[id];
     void* retPtr = nullptr;
@@ -790,11 +896,10 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     case A_FREE:
         break;
     case A_STRLEN:
-        retInt = (long long)std::strlen((const char*)a.x[0]);
+        retInt = (long long)strLenOwn((const char*)a.x[0]);
         break;
     case A_STRCAT:
-        std::strcat((char*)a.x[0], (const char*)a.x[1]);
-        retPtr = a.x[0];
+        retPtr = strCatOwn((char*)a.x[0], (const char*)a.x[1]);
         extra = ",hasil=" + strTag((const char*)a.x[0]);
         break;
     case A_SNPRINTF: {
@@ -990,11 +1095,8 @@ void* sinkCore(int id, const Args& a, float* floatRet) {
     std::string retStr = sd.ret == 2 ? ptrTag(retPtr)
                          : sd.ret == 3 ? "f" + hex32(fbits(retFloat))
                          : sd.ret == 1 ? num(retInt) : "void";
-    bool saved = g_inRecorder;
-    g_inRecorder = true;
     out(std::string(sd.name) + "[sink](" + logArgs(sd, a) + extra +
         ",ret=" + retStr + ",state=" + snap() + ")");
-    g_inRecorder = saved;
     maybeMutate(sd.name, count);
     if (floatRet) *floatRet = retFloat;
     if (sd.ret == 2) return retPtr;
@@ -1020,9 +1122,30 @@ float sinkStubF(void* x0, void* x1, void* x2, void* x3, void* x4,
     sinkCore(ID, a, &r);
     return r;
 }
+
+// Stub variadic snprintf: vsnprintf nyata selalu (adapter
+// hex32/strTag di luar claim tidak boleh kena preset),
+// log+mutasi hanya di dalam claim. Format log sama pola
+// sink lain agar want/absent "snprintf" tetap berlaku.
+int snprintfStub(char* dst, size_t cap, const char* fmt, ...) {
+    int id = sinkIndex("snprintf");
+    va_list ap; va_start(ap, fmt);
+    int n = std::vsnprintf(dst, cap, fmt, ap);
+    va_end(ap);
+    if (!recActive()) return n;
+    RecGuard recGuard;
+    ++g_sinkCount[id]; int count = g_sinkCount[id];
+    out(std::string("snprintf[sink](fmt=") + strTag(fmt) +
+        ",hasil=" + strTag(dst) + ",ret=" + num(n) +
+        ",state=" + snap() + ")");
+    maybeMutate("snprintf", count);
+    return n;
+}
 void* sinkRecorderPtr(int id) {
     // Tabel stub per id: diisi makro di bawah.
     extern void* kSinkStubs[];
+    if (nameEq(kSinks[id].name, "snprintf"))
+        return (void*)&snprintfStub;
     return kSinkStubs[id];
 }
 #define SINK_STUB(n) \
@@ -1060,6 +1183,7 @@ void* kSinkStubs[] = {
 // ------------------------------------------------------------ virtual
 void* virtCore(int slot, const Args& a) {
     if (!recActive()) return nullptr;
+    RecGuard recGuard;
     ++g_pre.virtCount;
     int count = g_pre.virtCount;
     long long retInt = 0;
@@ -1088,11 +1212,8 @@ void* virtCore(int slot, const Args& a) {
     else if (slot == 26)
         args += "," + num((long long)(int32_t)(intptr_t)a.x[1]) + "," +
                 ptrTag(a.x[2]);
-    bool saved = g_inRecorder;
-    g_inRecorder = true;
     out("VIRT" + num(slot) + "[sink](" + args + ",ret=" +
         (ptrRet ? ptrTag(retPtr) : num(retInt)) + ",state=" + snap() + ")");
-    g_inRecorder = saved;
     maybeMutate("VIRT" + num(slot), count);
     return ptrRet ? retPtr : (void*)(intptr_t)retInt;
 }
@@ -1274,11 +1395,15 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
                 reinterpret_cast<const Elf64_Rela*>(ranges[r] + off);
             unsigned sym = ELF64_R_SYM(rel->r_info);
             if (!sym) continue;
+            unsigned rtype = ELF64_R_TYPE(rel->r_info);
+            if (rtype != R_AARCH64_JUMP_SLOT &&
+                rtype != R_AARCH64_GLOB_DAT)
+                continue;
             const auto* s = reinterpret_cast<const Elf64_Sym*>(
                 symtab + sym * sizeof(Elf64_Sym));
             const char* symName =
                 reinterpret_cast<const char*>(strtab + s->st_name);
-            if (std::strcmp(symName, name) == 0)
+            if (nameEq(symName, name))
                 slots.push_back(
                     reinterpret_cast<void**>(norm(rel->r_offset)));
         }
@@ -1321,6 +1446,7 @@ struct Sides {
 
 bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
     initFakeVtable();
+    std::memset(g_realSink, 0, sizeof g_realSink);
     const ClaimDef& claim = kClaims[claimId];
     g_claimId = claimId;
     g_claimFn[0] = c.origFn(claim.mangled);
@@ -1400,6 +1526,9 @@ bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
                 sides.patches.emplace_back();
                 if (!sides.patches.back().apply(slot, sinkRecorderPtr(id)))
                     ok = false;
+                else if (sides.patches.back().old &&
+                         !g_realSink[id][0])
+                    g_realSink[id][0] = sides.patches.back().old;
             }
             for (const std::string& n :
                  {alias, std::string("rev_") + alias}) {
@@ -1412,6 +1541,9 @@ bool setupClaim(dt::Ctx& c, Sides& sides, int claimId) {
                     sides.patches.emplace_back();
                     if (!sides.patches.back().apply(slot, sinkRecorderPtr(id)))
                         ok = false;
+                    else if (sides.patches.back().old &&
+                             !g_realSink[id][1])
+                        g_realSink[id][1] = sides.patches.back().old;
                 }
             }
         }

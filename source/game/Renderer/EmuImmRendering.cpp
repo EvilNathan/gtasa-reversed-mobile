@@ -430,12 +430,14 @@ void emu_glTexCoord3fv(const float* v) {
     Push(Imm.texCoord, 3, VAF_Float, vals, 3);
 }
 void emu_glTexCoord3s(int16 v0, int16 v1, int16 v2) {
-    const int16 vals[3] = {v0, v1, v2};
-    Push(Imm.texCoord, 3, VAF_Short, vals, 3);
+    // Short3 pads a 4th 0x7FFF component, count 4 (TERAMATI
+    // orig disasm + device append_w19_c/e diff batch36).
+    const int16 vals[4] = {v0, v1, v2, (int16)0x7FFF};
+    Push(Imm.texCoord, 4, VAF_Short, vals, 4);
 }
 void emu_glTexCoord3sv(const int16* v) {
-    const int16 vals[3] = {v[0], v[1], v[2]};
-    Push(Imm.texCoord, 3, VAF_Short, vals, 3);
+    const int16 vals[4] = {v[0], v[1], v[2], (int16)0x7FFF};
+    Push(Imm.texCoord, 4, VAF_Short, vals, 4);
 }
 void emu_glTexCoord4d(double v0, double v1, double v2, double v3) {
     const float vals[4] = {(float)v0, (float)v1, (float)v2, (float)v3};
@@ -502,12 +504,14 @@ void emu_glVertex3fv(const float* v) {
     Push(Imm.vertex, 3, VAF_Float, vals, 3);
 }
 void emu_glVertex3s(int16 v0, int16 v1, int16 v2) {
-    const int16 vals[3] = {v0, v1, v2};
-    Push(Imm.vertex, 3, VAF_Short, vals, 3);
+    // Short3 pads a 4th 0x7FFF component, count 4 (TERAMATI
+    // orig disasm + device append_w19_c/e diff batch36).
+    const int16 vals[4] = {v0, v1, v2, (int16)0x7FFF};
+    Push(Imm.vertex, 4, VAF_Short, vals, 4);
 }
 void emu_glVertex3sv(const int16* v) {
-    const int16 vals[3] = {v[0], v[1], v[2]};
-    Push(Imm.vertex, 3, VAF_Short, vals, 3);
+    const int16 vals[4] = {v[0], v[1], v[2], (int16)0x7FFF};
+    Push(Imm.vertex, 4, VAF_Short, vals, 4);
 }
 void emu_glVertex4d(double v0, double v1, double v2, double v3) {
     const float vals[4] = {(float)v0, (float)v1, (float)v2, (float)v3};
@@ -558,12 +562,14 @@ void emu_glNormal3fv(const float* v) {
     Push(Imm.normal, 3, VAF_Float, vals, 3);
 }
 void emu_glNormal3s(int16 v0, int16 v1, int16 v2) {
-    const int16 vals[3] = {v0, v1, v2};
-    Push(Imm.normal, 3, VAF_Short, vals, 3);
+    // Short3 pads a 4th 0x7FFF component, count 4 (TERAMATI
+    // orig disasm + device append_w19_c/e diff batch36).
+    const int16 vals[4] = {v0, v1, v2, (int16)0x7FFF};
+    Push(Imm.normal, 4, VAF_Short, vals, 4);
 }
 void emu_glNormal3sv(const int16* v) {
-    const int16 vals[3] = {v[0], v[1], v[2]};
-    Push(Imm.normal, 3, VAF_Short, vals, 3);
+    const int16 vals[4] = {v[0], v[1], v[2], (int16)0x7FFF};
+    Push(Imm.normal, 4, VAF_Short, vals, 4);
 }
 
 RQVertexAttributeFormat GLTypeToRQ(GLenum type) {

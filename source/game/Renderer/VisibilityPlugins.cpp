@@ -692,7 +692,10 @@ float CVisibilityPlugins::GetDotProductWithCameraVector(
         dot = vec.x * vehicleMatrix->right.x +
               vec.y * vehicleMatrix->right.y +
               vec.z * vehicleMatrix->right.z;
-    if (!(flags & 0x24))
+    // TERAMATI 0x6FA304: tst flags,0x24; fcsel eq keeps dot,
+    // so negation happens when a 0x24 bit IS set (batch36;
+    // vehicle insertDist sign -10 vs +10 in w22 fail).
+    if (flags & 0x24)
         dot = -dot;
     if (flags & 0x8000) {
         float scale = (flags & 0x300) == 0 ? 2.5f : 0.25f;
@@ -895,7 +898,11 @@ void CVisibilityPlugins::RenderEntity(void* object, float dist) {
 
 RpAtomic* CVisibilityPlugins::RenderAtomicWithAlphaCB(RpAtomic* atomic,
                                                       void* data) {
-    if (RwObjectType(atomic) & 0x4) {
+    // Gate is RwObject.flags byte +0x02 bit2, not type +0x00
+    // (TERAMATI 0x6FA144 ldrb [x19,#2] / tbz #2; batch36).
+    if (*reinterpret_cast<const uint8*>(
+            reinterpret_cast<const char*>(atomic) + 0x2) &
+        0x4) {
         int32 alpha = *static_cast<int32*>(data);
         emu_EnableAlphaModulate(alpha / 255.0f);
         AtomicDefaultRenderCallBack(atomic);

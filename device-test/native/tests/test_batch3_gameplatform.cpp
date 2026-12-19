@@ -231,6 +231,13 @@ struct GlobDef {
     // hanya orig di-seed/save-restore. Asimetri dinyatakan,
     // bukan ditutupi (batch35 lapis-2).
     bool revOptional = false;
+    // RO kedua DSO (.rodata/vtable RELRO): tidak
+    // di-seed/dimutasi, save/restore memcpy ke halaman
+    // RO = SIGSEGV (cluster B crash-lapis2; batch36:
+    // ms_fMinAvoidSpeed + _ZTV25CEventAcquaintancePedHate
+    // lolos audit dynsym, belum pernah terjangkau karena
+    // setup berhenti di resolusi global).
+    bool keep = false;
 };
 
 struct Preset {
@@ -801,7 +808,7 @@ const GlobDef kGlobs[] = {
     {"_ZN17CVehicleRecording15bPlaybackPausedE", "rev__ZN17CVehicleRecording15bPlaybackPausedE", 0x997700, 0x10, true},
     {"_ZN17CVehicleRecording15pPlaybackBufferE", "rev__ZN17CVehicleRecording15pPlaybackBufferE", 0x997560, 0x80, true},
     {"_ZN17CVehicleRecording18PlaybackBufferSizeE", "rev__ZN17CVehicleRecording18PlaybackBufferSizeE", 0x997620, 0x40, true},
-    {"_ZN33CVehiclePotentialCollisionScanner17ms_fMinAvoidSpeedE", "rev__ZN33CVehiclePotentialCollisionScanner17ms_fMinAvoidSpeedE", 0x75D75C, 0x4, true},
+    {"_ZN33CVehiclePotentialCollisionScanner17ms_fMinAvoidSpeedE", "rev__ZN33CVehiclePotentialCollisionScanner17ms_fMinAvoidSpeedE", 0x75D75C, 0x4, true, false, true},  // keep RO
     {"_ZN5CGame8currAreaE", "rev__ZN5CGame8currAreaE", 0xBC2418, 0x4, true},
     {"_ZN6CPools15ms_pVehiclePoolE", "rev__ZN6CPools15ms_pVehiclePoolE", 0xBC3BC0, 0x8, true},
     {"_ZN6CTimer12ms_fTimeStepE", "rev__ZN6CTimer12ms_fTimeStepE", 0xBDC580, 0x4, true},
@@ -839,7 +846,7 @@ const GlobDef kGlobs[] = {
     {"_ZN9CShopping7ms_keysE", "rev__ZN9CShopping7ms_keysE", 0xA03F68, 0x8C0, true},
     {"_ZN9CShopping9ms_pricesE", "rev__ZN9CShopping9ms_pricesE", 0xA022A8, 0x1C20, true},
     {"_ZN9CTheZones11m_CurrLevelE", "rev__ZN9CTheZones11m_CurrLevelE", 0xC1DE24, 0x4, true},
-    {"_ZTV25CEventAcquaintancePedHate", "rev__ZTV25CEventAcquaintancePedHate", 0x82B758, 0xA0, true},
+    {"_ZTV25CEventAcquaintancePedHate", "rev__ZTV25CEventAcquaintancePedHate", 0x82B758, 0xA0, true, false, true},  // keep RO
     {"_ZN6CWorld11ms_aSectorsE", "rev__ZN6CWorld11ms_aSectorsE", 0xBDCB20, 0x38400, true},
     {"_ZN12CCutsceneMgr10ms_runningE", "rev__ZN12CCutsceneMgr10ms_runningE", 0xBA8925, 0x1, true},
     {"_ZN24CInformFriendsEventQueue22ms_informFriendsEventsE", "rev__ZN24CInformFriendsEventQueue22ms_informFriendsEventsE", 0xA064A0, 0xC0, true},
@@ -1686,7 +1693,7 @@ struct GlobSave {
         for (int s = 0; s < 2; ++s)
             for (auto& kv : c.globs[s]) {
                 std::vector<char> buf(kv.first->size);
-                if (kv.second)  // revOptional: rev nullptr
+                if (kv.second && !kv.first->keep)
                     std::memcpy(buf.data(), kv.second,
                                 kv.first->size);
                 data[s].push_back(std::move(buf));
@@ -1695,7 +1702,8 @@ struct GlobSave {
     void restore(Case& c) {
         for (int s = 0; s < 2; ++s)
             for (size_t i = 0; i < c.globs[s].size(); ++i)
-                if (c.globs[s][i].second)
+                if (c.globs[s][i].second &&
+                    !c.globs[s][i].first->keep)
                     std::memcpy(c.globs[s][i].second,
                                 data[s][i].data(),
                                 c.globs[s][i].first->size);

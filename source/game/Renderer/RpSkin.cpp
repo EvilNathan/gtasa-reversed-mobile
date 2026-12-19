@@ -534,7 +534,10 @@ static RwStream* SkinGeometryRead(RwStream* stream,
             return nullptr;
     } else {
         for (uint32 i = 0; i < skin->boneData.numBones; i++) {
-            if (!RwStreamSkip(stream, 12))
+            // Skip 4, not 12 (TERAMATI 0x25DBA8 w1=4; the
+            // atomic legacy reader at 0x25D734 skips 12 --
+            // asymmetry is the original quirk, batch36).
+            if (!RwStreamSkip(stream, 4))
                 return nullptr;
             if (!RwStreamReadReal(
                     stream,

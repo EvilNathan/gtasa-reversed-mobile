@@ -2146,13 +2146,16 @@ void invokeKind() {
     }
 }
 
+// batch36: SetTilesStatus/GetTileStatus/GetNumEmptyTiles
+// TIDAK direkam: rev memanggilnya direct-bl se-TU (tanpa
+// GOT rev, TERAMATI ELF), orig lewat PLT/GOT. Recorder
+// satu sisi asimetris; badan asli jalan kedua sisi dan
+// efek tile dibandingkan lewat dump fab/global.
 const char* const kInteriorSinks[] = {
     "GetFurniture", "GetRandomId", "PlaceObjectSink",
     "PlaceFurnitureSink", "PlaceOnWallSink",
-    "PlaceInCornerSink", "SetTilesStatus",
-    "SetCornerTiles", "AddGotoPt", "AddInteriorInfo",
-    "GetTileStatus", "GetNumEmptyTiles", "FindEmptyTiles",
-    "rand", "memset"};
+    "PlaceInCornerSink", "SetCornerTiles", "AddGotoPt",
+    "AddInteriorInfo", "FindEmptyTiles", "rand", "memset"};
 const char* const kPlaceSinks[] = {
     "GetFurniture", "ListGetNumItems", "ListRemoveHead",
     "ListAddItem", "ListRemoveItem2", "CMatrixCtor",
@@ -2162,13 +2165,15 @@ const char* const kPlaceSinks[] = {
     "CObjectNew", "CObjectCtor", "SetMatrix", "CWorldAdd",
     "CWorldRemove", "HasStealDataSetup",
     "FindStealableObjectId", "rand"};
+// batch36: Interior_c::Exit/GetRandomTile/GetTileCentre
+// sama: direct-bl rev tanpa GOT, badan asli kedua sisi.
 const char* const kGroupSinks[] = {
-    "InteriorExitSink", "ReturnInteriorToPool",
+    "ReturnInteriorToPool",
     "IsPointerValid", "PedIsAlive", "PopulationRemovePed",
     "PathRemoveInterior", "GetAnimationBlockIndex",
     "RemoveAnimBlockRef", "StreamPedsForInterior",
     "LoadAllRequestedModels", "FindMIPedSlotForInterior",
-    "GetRandomTile", "GetTileCentre", "AddPed",
+    "AddPed",
     "SetCharCreatedBy", "SetPedDecisionMakerType",
     "CTaskOpNew", "TaskBeInHouseCtor", "TaskBeInShopCtor",
     "TaskShopKeeperCtor", "SetTask", "PickGang",
@@ -2247,13 +2252,19 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
         {"_ZN10Interior_c21Office_PlaceEdgeDesksEiiiii", 0x535504},
         {"_ZN10Interior_c23Office_PlaceEdgeFillersEiiiii", 0x5358A8},
         {"_ZN10Interior_c17Shop_AddShelfInfoEiii", 0x536BD0},
-        {"_ZN10Interior_c22Shop_GetRandomUnitTypeEv", 0x536B60}};
+        {"_ZN10Interior_c22Shop_GetRandomUnitTypeEv", 0x536B60},
+        {"_ZN10Interior_c14SetTilesStatusEiiiiih", 0x52D724},
+        {"_ZN10Interior_c13GetTileStatusEii", 0x52CDB0},
+        {"_ZN10Interior_c16GetNumEmptyTilesEiiii", 0x52E570}};
     static const CalleeDesc calPlace[] = {
         {"_ZN10Interior_c14PlaceFurnitureEP11Furniture_ciifiiPiS2_h", 0x52CFDC}};
     static const CalleeDesc calGroup[] = {
         {"_ZN15InteriorGroup_c17GetRandomInteriorEv", 0x530BC0},
         {"_ZN15InteriorGroup_c9RemovePedEP4CPed", 0x531968},
-        {"_ZN15InteriorGroup_c14ArePathsLoadedEv", 0x5313DC}};
+        {"_ZN15InteriorGroup_c14ArePathsLoadedEv", 0x5313DC},
+        {"_ZN10Interior_c4ExitEv", 0x52C5A8},
+        {"_ZN10Interior_c13GetRandomTileEiPiS0_", 0x52E760},
+        {"_ZN10Interior_c13GetTileCentreEffP5RwV3d", 0x52CD4C}};
     static const CalleeDesc calGlass[] = {
         {"_ZN6CGlass22GeneratePanesForWindowEj7CVectorS0_S0_S0_S0_fbbib", 0x6D0FB0},
         {"_ZN6CGlass25WindowRespondsToCollisionEP7CEntityf7CVectorS2_b", 0x6D14F4}};
@@ -2263,9 +2274,9 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
     const GDesc* gd = gdInterior;
     int nGlob = 5;
     const CalleeDesc* callees = calInterior;
-    int nCallee = 16;
+    int nCallee = 19;
     const char* const* sinks = kInteriorSinks;
-    int nSink = 15;
+    int nSink = 12;
     int group = 0; // 0 interior, 1 place, 2 group, 3 glass, 4 stream
     if (def.kind >= kPlaceFurn && def.kind <= kInCorner) {
         group = 1;
@@ -2278,9 +2289,9 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
         gd = gdGroup;
         nGlob = 6;
         callees = calGroup;
-        nCallee = 3;
+        nCallee = 6;
         sinks = kGroupSinks;
-        nSink = 36;
+        nSink = 33;
     } else if (def.kind >= kGlassCollision && def.kind <= kGlassBreak) {
         group = 3;
         gd = gdGlass;
@@ -2393,7 +2404,7 @@ DT_TEST(batch3world, b3_shop_counter, "_ZN10Interior_c17Shop_PlaceCounterEh") {
     batch3world::runCase(c, {"_ZN10Interior_c17Shop_PlaceCounterEh", 0x53698C, batch3world::kCounter, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_shop_fixed_units, "_ZN10Interior_c20Shop_PlaceFixedUnitsEv") {
-    batch3world::runCase(c, {"_ZN10Interior_c20Shop_PlaceFixedUnitsEv", 0x535D40, batch3world::kFixed, "SetTilesStatus", "SetTilesStatus"});
+    batch3world::runCase(c, {"_ZN10Interior_c20Shop_PlaceFixedUnitsEv", 0x535D40, batch3world::kFixed, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_office_desk, "_ZN10Interior_c16Office_PlaceDeskEiiiihi") {
     batch3world::runCase(c, {"_ZN10Interior_c16Office_PlaceDeskEiiiihi", 0x5356C4, batch3world::kDesk, "GetFurniture", "GetFurniture"});
@@ -2402,28 +2413,28 @@ DT_TEST(batch3world, b3_shop_3piece, "_ZN10Interior_c20Shop_Place3PieceUnitEiiii
     batch3world::runCase(c, {"_ZN10Interior_c20Shop_Place3PieceUnitEiiiii", 0x536668, batch3world::k3Piece, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_office_edge_fillers, "_ZN10Interior_c23Office_PlaceEdgeFillersEiiiii") {
-    batch3world::runCase(c, {"_ZN10Interior_c23Office_PlaceEdgeFillersEiiiii", 0x5358A8, batch3world::kEdgeFillers, "GetNumEmptyTiles", "GetNumEmptyTiles"});
+    batch3world::runCase(c, {"_ZN10Interior_c23Office_PlaceEdgeFillersEiiiii", 0x5358A8, batch3world::kEdgeFillers, "rand", "rand"});
 }
 DT_TEST(batch3world, b3_office_edge_desks, "_ZN10Interior_c21Office_PlaceEdgeDesksEiiiii") {
     batch3world::runCase(c, {"_ZN10Interior_c21Office_PlaceEdgeDesksEiiiii", 0x535504, batch3world::kEdgeDesks, "rand", "rand"});
 }
 DT_TEST(batch3world, b3_shop_edge_units, "_ZN10Interior_c19Shop_PlaceEdgeUnitsEiiii") {
-    batch3world::runCase(c, {"_ZN10Interior_c19Shop_PlaceEdgeUnitsEiiii", 0x53688C, batch3world::kEdgeUnits, "GetNumEmptyTiles", "GetNumEmptyTiles"});
+    batch3world::runCase(c, {"_ZN10Interior_c19Shop_PlaceEdgeUnitsEiiii", 0x53688C, batch3world::kEdgeUnits, "rand", "rand"});
 }
 DT_TEST(batch3world, b3_office_desk_quad, "_ZN10Interior_c20Office_PlaceDeskQuadEiiii") {
-    batch3world::runCase(c, {"_ZN10Interior_c20Office_PlaceDeskQuadEiiii", 0x535B20, batch3world::kDeskQuad, "SetTilesStatus", "GetFurniture"});
+    batch3world::runCase(c, {"_ZN10Interior_c20Office_PlaceDeskQuadEiiii", 0x535B20, batch3world::kDeskQuad, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_office_furnish_center, "_ZN10Interior_c20Office_FurnishCenterEv") {
     batch3world::runCase(c, {"_ZN10Interior_c20Office_FurnishCenterEv", 0x535404, batch3world::kFurnishCenter, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_shop_furnish_edges, "_ZN10Interior_c17Shop_FurnishEdgesEv") {
-    batch3world::runCase(c, {"_ZN10Interior_c17Shop_FurnishEdgesEv", 0x535E2C, batch3world::kShopEdges, "SetTilesStatus", "SetTilesStatus"});
+    batch3world::runCase(c, {"_ZN10Interior_c17Shop_FurnishEdgesEv", 0x535E2C, batch3world::kShopEdges, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_office_furnish_edges, "_ZN10Interior_c19Office_FurnishEdgesEv") {
-    batch3world::runCase(c, {"_ZN10Interior_c19Office_FurnishEdgesEv", 0x5350D0, batch3world::kOfficeEdges, "SetTilesStatus", "SetTilesStatus"});
+    batch3world::runCase(c, {"_ZN10Interior_c19Office_FurnishEdgesEv", 0x5350D0, batch3world::kOfficeEdges, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_furnish_office, "_ZN10Interior_c13FurnishOfficeEv") {
-    batch3world::runCase(c, {"_ZN10Interior_c13FurnishOfficeEv", 0x534EEC, batch3world::kFurnishOffice, "SetTilesStatus", "SetTilesStatus"});
+    batch3world::runCase(c, {"_ZN10Interior_c13FurnishOfficeEv", 0x534EEC, batch3world::kFurnishOffice, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_place_furniture, "_ZN10Interior_c14PlaceFurnitureEP11Furniture_ciifiiPiS2_h") {
     batch3world::runCase(c, {"_ZN10Interior_c14PlaceFurnitureEP11Furniture_ciifiiPiS2_h", 0x52CFDC, batch3world::kPlaceFurn, "ListGetNumItems", "ListGetNumItems"});
@@ -2441,16 +2452,16 @@ DT_TEST(batch3world, b3_kitchen_edges, "_ZN10Interior_c20Kitchen_FurnishEdgesEv"
     batch3world::runCase(c, {"_ZN10Interior_c20Kitchen_FurnishEdgesEv", 0x532014, batch3world::kKitchenEdges, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_furnish_kitchen, "_ZN10Interior_c14FurnishKitchenEv") {
-    batch3world::runCase(c, {"_ZN10Interior_c14FurnishKitchenEv", 0x531DE0, batch3world::kFurnishKitchen, "SetTilesStatus", "SetTilesStatus"});
+    batch3world::runCase(c, {"_ZN10Interior_c14FurnishKitchenEv", 0x531DE0, batch3world::kFurnishKitchen, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_furnish_bedroom, "_ZN10Interior_c14FurnishBedroomEv") {
     batch3world::runCase(c, {"_ZN10Interior_c14FurnishBedroomEv", 0x52ECCC, batch3world::kFurnishBedroom, "GetRandomId", "GetRandomId"});
 }
 DT_TEST(batch3world, b3_furnish_lounge, "_ZN10Interior_c13FurnishLoungeEv") {
-    batch3world::runCase(c, {"_ZN10Interior_c13FurnishLoungeEv", 0x53288C, batch3world::kFurnishLounge, "SetTilesStatus", "SetTilesStatus"});
+    batch3world::runCase(c, {"_ZN10Interior_c13FurnishLoungeEv", 0x53288C, batch3world::kFurnishLounge, "GetFurniture", "GetFurniture"});
 }
 DT_TEST(batch3world, b3_group_exit, "_ZN15InteriorGroup_c4ExitEv") {
-    batch3world::runCase(c, {"_ZN15InteriorGroup_c4ExitEv", 0x52F82C, batch3world::kGroupExit, "InteriorExitSink", "InteriorExitSink"});
+    batch3world::runCase(c, {"_ZN15InteriorGroup_c4ExitEv", 0x52F82C, batch3world::kGroupExit, "ReturnInteriorToPool", "ReturnInteriorToPool"});
 }
 DT_TEST(batch3world, b3_setup_shop_peds, "_ZN15InteriorGroup_c13SetupShopPedsEv") {
     batch3world::runCase(c, {"_ZN15InteriorGroup_c13SetupShopPedsEv", 0x531764, batch3world::kSetupShop, "StreamPedsForInterior", "StreamPedsForInterior"});
