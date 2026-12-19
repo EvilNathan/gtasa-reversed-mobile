@@ -4,7 +4,7 @@ Whole-archive reversed code has thousands of global constructors that
 assume a running game (first crash: FxManager_c ctor); the differential
 tests call functions explicitly and seed state themselves, so global
 constructors must not run. Usage: neuter_init.py <libdtrev.so>"""
-import struct, subprocess, sys, pathlib
+import os, struct, subprocess, sys, pathlib
 
 path = pathlib.Path(sys.argv[1])
 data = bytearray(path.read_bytes())
@@ -34,8 +34,13 @@ for i in range(sz // 16):
     if tag == 0:
         break
 
-TC = pathlib.Path.home() / "Android/Sdk/ndk/26.2.11394342/toolchains/llvm/prebuilt/linux-x86_64/bin"
-nm = subprocess.run([str(TC / "llvm-nm"), "-D", str(path)],
+TC = pathlib.Path(os.environ.get("DT_TC") or pathlib.Path.home() / "Android/Sdk/ndk/26.2.11394342/toolchains/llvm/prebuilt/linux-x86_64/bin")
+
+def _tool(name):
+    p = TC / (name + ".exe")
+    return str(p if p.exists() else TC / name)
+
+nm = subprocess.run([_tool("llvm-nm"), "-D", str(path)],
                     capture_output=True, text=True).stdout
 noop = None
 for line in nm.splitlines():

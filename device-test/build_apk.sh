@@ -10,7 +10,8 @@ BUILD="$PWD/build"
 mkdir -p "$BUILD/lib/arm64-v8a" "$BUILD/classes" "$BUILD/dex"
 
 NDK="${NDK:-$HOME/Android/Sdk/ndk/26.2.11394342}"
-TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+TC="${TC:-$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin}"
+export DT_TC="${DT_TC:-$TC}"
 CXX="$TC/aarch64-linux-android26-clang++"
 BT="${BUILD_TOOLS:-$HOME/Android/Sdk/build-tools/35.0.0}"
 PLATFORM="${PLATFORM:-$HOME/Android/Sdk/platforms/android-35/android.jar}"
@@ -128,7 +129,7 @@ python3 tools/gen_stubs.py "$BUILD/lib/arm64-v8a/libdtrev.so" \
     "$BUILD/lib/arm64-v8a/libGTASA.so" "$BUILD/stubs.S" \
     "$BUILD/lib/arm64-v8a/libGTASA.so" "$BUILD/lib/arm64-v8a/libSCAnd.so" \
     "$BUILD/lib/arm64-v8a/libOpenAL64.so" \
-    "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+    "$TC/../sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
 python3 tools/gen_aliases.py "$BUILD/defined.txt" "$ROOT/ledger/functions-arm64.csv" \
     "$BUILD/aliases.S" "$ROOT/build-android/libgtarev.a"
 "$CXX" "${DTREV_LINK[@]}" -o "$BUILD/lib/arm64-v8a/libdtrev.so" \
@@ -144,7 +145,7 @@ python3 tools/gl_recorder_gen.py --check-rev "$BUILD/gl-undef-rev.txt"
 "$CXX" -O2 -std=c++17 -fPIC -shared -o "$BUILD/lib/arm64-v8a/libdtloader.so" \
     native/loader.cpp -llog -ldl
 
-cp -f "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
+cp -f "$TC/../sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
     "$BUILD/lib/arm64-v8a/libc++_shared.so"
 
 # 6. Java -> dex

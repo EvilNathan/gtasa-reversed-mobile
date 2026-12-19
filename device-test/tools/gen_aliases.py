@@ -3,14 +3,18 @@
 chunks that used a namespace (e.g. gtasa::lib::zlib1135::crc32) or a
 slightly different name, matched by demangled signature vs the ledger.
 Usage: gen_aliases.py <defined.txt> <ledger.csv> <out.S>"""
-import csv, subprocess, sys, pathlib
+import csv, os, subprocess, sys, pathlib
 from collections import defaultdict
 
-TC = pathlib.Path.home() / "Android/Sdk/ndk/26.2.11394342/toolchains/llvm/prebuilt/linux-x86_64/bin"
+TC = pathlib.Path(os.environ.get("DT_TC") or pathlib.Path.home() / "Android/Sdk/ndk/26.2.11394342/toolchains/llvm/prebuilt/linux-x86_64/bin")
+
+def _tool(name):
+    p = TC / (name + ".exe")
+    return str(p if p.exists() else TC / name)
 defined = [l.strip() for l in open(sys.argv[1]) if l.strip()]
 rows = list(csv.DictReader(open(sys.argv[2])))
 
-demangled = subprocess.run([str(TC / "llvm-cxxfilt")], input="\n".join(defined),
+demangled = subprocess.run([_tool("llvm-cxxfilt")], input="\n".join(defined),
                            capture_output=True, text=True).stdout.splitlines()
 by_demangled = defaultdict(list)
 for sym, dem in zip(defined, demangled):
@@ -23,7 +27,7 @@ for sym, dem in zip(defined, demangled):
 defined_set = set(defined)
 types = {}
 if len(sys.argv) > 4:
-    for l in subprocess.run([str(TC / "llvm-nm"), "--defined-only", sys.argv[4]],
+    for l in subprocess.run([_tool("llvm-nm"), "--defined-only", sys.argv[4]],
                             capture_output=True, text=True).stdout.splitlines():
         p = l.split()
         if len(p) == 3:

@@ -1,0 +1,69 @@
+# TASKLIST — A/B testing never-stop (sesi Windows, ADB wireless)
+
+Mandat: Farhan 2026-12-19 — auth ADB, lanjutkan progress testing A/B
+sampai selesai, harness never stop; checkpoint = commit + push,
+sesudah itu lanjut lagi tanpa berhenti. Aturan main tetap
+`docs/HARNESS.md` fase verified + `device-test/RUN-PLAN.md` §2–§3
+(foreground check sebelum tiap batch; cache `/sdcard/GTASA` read-only).
+
+Status awal sesi: HEAD `032e613` (batch36), verified
+**14.098/18.265 (77,19%)**, tree bersih. Perangkat SM-A5560
+Android 15, ADB wireless langsung `100.103.107.67:42321`
+(pairing `100.103.107.67:36723` kode 771358 sesi ini) — bukan tunnel
+`127.0.0.1:15022` sesi Linux sebelumnya. Di mesin Windows ini `adb`
+tidak di PATH: pakai `C:\Android\android-sdk\platform-tools\adb.exe`.
+
+## Keputusan hash target: `ab39a4ce…` → `12527bfd…` (TERAMATI)
+
+- `docs/TARGET.md` + `AGENTS.md` mengunci **`12527bfd…`** sejak awal;
+  ledger sejak Wave AY ter-generate dari `ab39a4ce…` (drift tercatat
+  di `docs/PROGRESS.md` header + `docs/HARNESS.md`). Ganti ke
+  `12527bfd…` = kembali ke target terkunci resmi; `TARGET.md` tidak
+  diubah.
+- TERAMATI (sesi ini, `llvm-nm -S` binary lokal
+  `Downloads/samptest/.../arm64-v8a/libGTASA.so` vs
+  `ledger/functions-arm64.csv`): **18.265 baris identik 100%** —
+  set mangled sama, dan multiset `(alamat, ukuran)` per nama sama
+  (0 nama beda, 0 alamat beda). Artinya semua alamat/GOT/layout
+  hardcode adapter A/B dari `ab39` tetap berlaku di `12527`.
+- BELUM TERBUKTI: kesamaan byte opcode per fungsi (symtab identik
+  ≠ bukti byte identik). Penutupnya: rerun regresi inti B22
+  (18 grup, 775 case) pakai APK build `12527` dan bandingkan
+  pass/fail/crash dengan hasil `ab39` di `device-test/RESULTS.md`.
+  Verified lama (14.098) dipertahankan sebagai bukti lawan `ab39`
+  dengan catatan transisi ini; kenaikan baru hanya dari A/B pass
+  lawan `12527`.
+- Manfaat praktis: lib `12527` ada di mesin ini; lib `ab39` hanya
+  ada di VM Linux lama (`~/workspace/samptest/...`), tidak di mesin
+  ini. Tanpa ganti hash, build APK di mesin ini tidak mungkin.
+
+## Checklist
+
+- [x] Auth ADB wireless: pair `100.103.107.67:36723` (kode 771358)
+      → connect `100.103.107.67:42321` → device `SM-A5560` online
+- [x] Bukti kesetaraan layout `ab39` vs `12527` via symtab (butir atas)
+- [x] Tasklist ini + `device-test/taskfile-ab.txt` (grup yang dijalankan)
+- [ ] Portabilitas build Windows: override `TC`/`DT_TC` di
+      `build_apk.sh` + `gen_stubs.py`/`gen_aliases.py`/`neuter_init.py`,
+      shim `zip`, keystore — build APK dengan lib `12527`
+- [ ] Tes host hijau di mesin ini (`build-host/test_foundation`)
+- [ ] Install APK; smoke `structural` (bandingkan failures vs 79
+      terakhir) + `ai_small`
+- [ ] Regresi inti B22 (18 grup/775 case) — validasi transisi hash;
+      catat selisih vs hasil `ab39` apa adanya di RESULTS.md
+- [ ] Rerun prioritas batch36 (dari RESULTS.md sesi sebelumnya):
+      batch2–5 library/world/gameplatform, batch4/batch_audio,
+      emuimm (kasus `append_w19_*`), libalc, wave47, w22*/wave24/
+      wave28, batch_platform/batch_coremath (diag), vehicle_wave14
+- [ ] Apply per grup (`apply_verified.py`, veto multi-file),
+      regen ledger + PROGRESS + SVG, update RESULTS.md + README
+- [ ] COMMIT + PUSH checkpoint (EvilNathan) — lalu LANJUT, tidak berhenti
+- [ ] Triase cluster fail/crash tersisa per kelompok: fix
+      adapter/fixture/rev dari disassembly, rerun, apply ulang
+- [ ] Lanjutan katalog penuh mengikuti `device-test/RUN-PLAN-BATCH.md`
+      §6 (B1–B20, B21) + B22 raksasa opsional; grup dijalankan dari
+      `device-test/taskfile-ab.txt`, hasil per grup di luar repo
+      (`dt-results-<tanggal>/`), pull tiap grup (jangan timpa)
+- [ ] Selesai = semua grup di taskfile + RUN-PLAN-BATCH tuntas DONE,
+      sisa unverified terinventaris per fungsi dengan alasan
+      (79 structural, 37 belum terklaim, crash-blocked, dst.)
