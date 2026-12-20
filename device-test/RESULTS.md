@@ -415,3 +415,21 @@ batch3 png+jpeg, batch2 trio, save_wave15 normal,
 batchworld/batch2world/batch3world/batch_audio, wave22/24/
 28/34/36, batch3/4_coremath+gameplatform, wave47,
 oswrapper_file_tmpfile, hud/animation subset fail.
+
+## 2026-12-21 rerun batch35-37 prioritas (harness dibuka lagi)
+
+APK rebuild HEAD a61c600 (cases=16296 symbols=26460, signer
+4027eaca; install perlu uninstall dulu, signature lama beda),
+SM-A5560 ADB 15022. 22 grup tuntas + libalc partial (macet lagi
+alc1_append_device_lists sesudah 4 case, partial disimpan).
+wave47 tuntas 12/14 pass (sebelumnya macet w47_app_tick),
+wave15al 88/89, emuimm 9/10, gl2 7/11, wave34 14/14,
+save_wave15 221 pass/13 fail/298 crash. batch2/batch3
+timeout-heavy (22/29 dan 47/53 timeout 10s/case, 0 pass) —
+cluster fixture hang berikutnya. batch_coremath 0/7 crash semua.
+Apply veto 23 file: raised=209, verified 14.098 -> 14.307/18.265
+(78,33%); game 12.771, library 1.536. Vetoed 15.
+Hasil mentah ~/workspace/gtasa-results/2026-12-21-a61c600/.
+Worker opencode (muse-ember-1.1-free) timeout 900s tanpa output/
+file — jalur bridge belum terbukti; analisis batch38 dari
+subagent biasa (library/renderware/save-platform/world-hud).
