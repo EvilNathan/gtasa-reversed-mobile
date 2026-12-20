@@ -19,8 +19,6 @@ int L37AlLogLevel = 0;
 bool L37DisableEax = false;
 float L37EffectGain = 1.0f;
 const char* L37HrtfPathList = nullptr;
-char* L37PlaybackDeviceList = nullptr;
-std::size_t L37PlaybackDeviceListLen = 0;
 L37AndroidCallbacks L37AndroidCb = {nullptr, nullptr, nullptr};
 
 namespace {
@@ -239,18 +237,21 @@ extern "C" int alc_null_init(L37BackendFuncs* backend) {
 extern "C" void alc_null_deinit() {}
 extern "C" void alc_null_probe(int type) {
     if (type != 0) return; // playback only
-    // AppendList(&list,"No Output") inlined (TERAMATI).
+    // AppendList(&alcAllDevicesList,"No Output") inlined
+    // (TERAMATI orig 0x313a4c: realloc list 0x8b40c0 sebesar
+    // size 0x8b40c8 + 11, size += 10, terminator kosong;
+    // gate log = LogLevel global, bukan L37AlLogLevel).
     char* list = static_cast<char*>(std::realloc(
-        L37PlaybackDeviceList, L37PlaybackDeviceListLen + 11));
+        alcAllDevicesList, alcAllDevicesListSize + 11));
     if (!list) {
-        if (L37AlLogLevel)
+        if (LogLevel)
             al_print("(EE)", "AppendList", "Realloc failed to add %s!\n", "No Output");
         return;
     }
-    std::memcpy(list + L37PlaybackDeviceListLen, "No Output", 10);
-    L37PlaybackDeviceListLen += 10;
-    list[L37PlaybackDeviceListLen] = '\0';
-    L37PlaybackDeviceList = list;
+    std::memcpy(list + alcAllDevicesListSize, "No Output", 10);
+    alcAllDevicesListSize += 10;
+    list[alcAllDevicesListSize] = '\0';
+    alcAllDevicesList = list;
 }
 extern "C" int null_open_playback(L37AlcDevice* device, const char* name) {
     if (name && std::strcmp(name, "No Output") != 0) return 0xa004;

@@ -518,3 +518,19 @@ Hasil mentah ~/workspace/gtasa-results/2026-12-21-a61c600/.
 Worker opencode (muse-ember-1.1-free) timeout 900s tanpa output/
 file — jalur bridge belum terbukti; analisis batch38 dari
 subagent biasa (library/renderware/save-platform/world-hud).
+
+## 2026-12-21 batch39 fix + rerun (harness dibuka lagi)
+
+Fix 4 slice: audioweap memcpy-sink PLT tail-branch loop (akar
+timeout batch2/3), save DbgFlag RO + nama pool, libalc lebar
+alc*ListSize 8 byte + enum Channel + null_probe global asli,
+batch_platform model/recorder + Cheat VehicleCheat cbz.
+ctest 1313/1313. Rerun SM-A5560: libalc tuntas 6/13 pass
+(hang hilang), batch2 0 pass/18 fail/11 crash timeout 0,
+batch3 0/30/22 timeout 1, batch_platform 30/32,
+batch_coremath masih 0/7 crash (marker tahap terpasang),
+save_wave15 278 pass/24 fail/229 crash, wave15al 88/89.
+Apply veto: raised=56, verified 14.345 -> 14.401/18.265
+(78,85%). Hasil ~/workspace/gtasa-results/2026-12-21-batch39/.
+Opencode muse-ember-1.1-free 2x timeout (900s+600s, instruksi
+subagent sendiri) tanpa output/file — bridge belum terbukti.

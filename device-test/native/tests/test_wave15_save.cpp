@@ -299,21 +299,21 @@ const GlobDef kGlobs[] = {
     // cases never wipe live pools/ThePaths.
     {"_ZN6CPools25ms_pPtrNodeSingleLinkPoolE", 8, 100, true},
     {"_ZN6CPools25ms_pPtrNodeDoubleLinkPoolE", 8, 101, true},
-    {"_ZN6CPools20ms_pEntryInfoNodePoolE", 8, 102, true},
+    {"_ZN6CPools21ms_pEntryInfoNodePoolE", 8, 102, true},
     {"_ZN6CPools11ms_pPedPoolE", 8, 103, true},
     {"_ZN6CPools15ms_pVehiclePoolE", 8, 104, true},
     {"_ZN6CPools16ms_pBuildingPoolE", 8, 105, true},
-    {"_ZN6CPools12ms_pObjectPoolE", 8, 106, true},
-    {"_ZN6CPools11ms_pDummyPoolE", 8, 107, true},
-    {"_ZN6CPools14ms_pColModelPoolE", 8, 108, true},
-    {"_ZN6CPools10ms_pTaskPoolE", 8, 109, true},
-    {"_ZN6CPools11ms_pEventPoolE", 8, 110, true},
-    {"_ZN6CPools16ms_pPointRoutePoolE", 8, 111, true},
-    {"_ZN6CPools17ms_pPatrolRoutePoolE", 8, 112, true},
-    {"_ZN6CPools15ms_pNodeRoutePoolE", 8, 113, true},
-    {"_ZN6CPools19ms_pTaskAllocatorPoolE", 8, 114, true},
-    {"_ZN6CPools21ms_pPedIntelligencePoolE", 8, 115, true},
-    {"_ZN17CEntryExitManager15mp_poolEntryExitsE", 8, 116, true},
+    {"_ZN6CPools14ms_pObjectPoolE", 8, 106, true},
+    {"_ZN6CPools13ms_pDummyPoolE", 8, 107, true},
+    {"_ZN6CPools16ms_pColModelPoolE", 8, 108, true},
+    {"_ZN6CPools12ms_pTaskPoolE", 8, 109, true},
+    {"_ZN6CPools13ms_pEventPoolE", 8, 110, true},
+    {"_ZN6CPools18ms_pPointRoutePoolE", 8, 111, true},
+    {"_ZN6CPools19ms_pPatrolRoutePoolE", 8, 112, true},
+    {"_ZN6CPools17ms_pNodeRoutePoolE", 8, 113, true},
+    {"_ZN6CPools21ms_pTaskAllocatorPoolE", 8, 114, true},
+    {"_ZN6CPools23ms_pPedIntelligencePoolE", 8, 115, true},
+    {"_ZN17CEntryExitManager17mp_poolEntryExitsE", 8, 116, true},
     {"_ZN9CIplStore8ms_pPoolE", 8, 117, true},
     {"_Z8ThePaths", 0x4CA8, 118, true},
     {"_Z12ScriptParams", 128, 118, true},
@@ -329,7 +329,15 @@ const GlobDef kGlobs[] = {
     {"IsMissionLoad", 1, 200, true},
     {"DoingCheckpointLoad", 1, 200, true},
     {"SaveGameStateType", 4, 200, true},
-    {"_ZN11CTheScripts7DbgFlagE", 1, 200, true},
+    // Batch39: seed 205 = RO di orig. DbgFlag orig ada di
+    // segmen R E libGTASA.so (0x7414f0, .rodata, nilai 0;
+    // TERAMATI readelf+byte file), rev RW. memset seed /
+    // memcpy restore ke orig = SIGSEGV: akar _w crash
+    // 59/59 + diag_w_install/onscreen crash rerun
+    // 2026-12-21 (diag install crash tanpa panggil badan).
+    // Seed/restore orig dilewati, rev di-nol-kan (= nilai
+    // RO orig), snapshot-compare tetap jalan.
+    {"_ZN11CTheScripts7DbgFlagE", 1, 205, true},
     {"_ZN19CDecisionMakerTypes11m_bIsActiveE", 20, 200, true},
     {"_ZN19CDecisionMakerTypes20ScriptReferenceIndexE", 40, 200, true},
     {"_ZN19CDecisionMakerTypes7m_typesE", 20, 200, true},
@@ -348,7 +356,16 @@ const GlobDef kGlobs[] = {
     {"_ZN14CTaskSequences12ms_bIsOpenedE", 64, 200, true},
     {"_ZN14CTaskSequences15ms_taskSequenceE", 64 * 0x70, 200, true},
     {"_ZN14CTaskSequences18ms_iActiveSequenceE", 4, 204, true},
-    {"_ZN22CPedScriptedTaskRecord15ms_scriptedTasksE", 5120, 200, true},
+    {"_ZN22CPedScriptedTaskRecord16ms_scriptedTasksE", 5120, 200, true},
+    // Batch38 §4a / batch39: state direktori CFileMgr
+    // disamakan kedua sisi (PopulateSlotInfo fail @95424:
+    // orig tak mencapai CheckDataNotCorrupt, rev mencapai;
+    // ukuran TERAMATI dynsym kedua DSO 128/128/4).
+    // Ditaruh di akhir agar offset globSnap entri lama
+    // tidak bergeser.
+    {"_ZN8CFileMgr10ms_dirNameE", 128, 0, true},
+    {"_ZN8CFileMgr14ms_rootDirNameE", 128, 0, true},
+    {"_ZN8CFileMgr12fileDataAreaE", 4, 0, true},
 };
 
 struct Guards {
@@ -389,26 +406,43 @@ struct Guards {
             if (!globActive(kGlobs[i].seed)) continue;
             if (g.po) std::memcpy(globSavedO + g.off, g.po, kGlobs[i].size);
             if (g.pr) std::memcpy(globSavedR + g.off, g.pr, kGlobs[i].size);
-            if (kGlobs[i].seed == 120 && g.po) {
-                void** arr = reinterpret_cast<void**>(g.po);
-                for (int j = 0; j < 16; ++j) savedModelPtrs[j] = arr[j];
-                savedModelPtrs[16] = arr[400];
+            if (kGlobs[i].seed == 120) {
+                // Batch38 §2b: simpan per sisi; dulu hanya
+                // orig, array rev tertinggal menunjuk aux
+                // sesudah case variant.
+                for (int side = 0; side < 2; ++side) {
+                    unsigned char* gp = side ? g.pr : g.po;
+                    if (!gp) continue;
+                    void** arr = reinterpret_cast<void**>(gp);
+                    for (int j = 0; j < 16; ++j)
+                        savedModelPtrs[side][j] = arr[j];
+                    savedModelPtrs[side][16] = arr[400];
+                }
             }
         }
     }
-    void* savedModelPtrs[17] = {};
+    void* savedModelPtrs[2][17] = {};
     void restoreGlobals() {
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
-            if (kGlobs[i].seed == 120 && globActive(120) && globs[i].po) {
-                void** arr = reinterpret_cast<void**>(globs[i].po);
-                for (int j = 0; j < 16; ++j) arr[j] = savedModelPtrs[j];
-                arr[400] = savedModelPtrs[16];
+            if (kGlobs[i].seed == 120 && globActive(120)) {
+                for (int side = 0; side < 2; ++side) {
+                    unsigned char* gp =
+                        side ? globs[i].pr : globs[i].po;
+                    if (!gp) continue;
+                    if (side && gp == globs[i].po) continue;
+                    void** arr = reinterpret_cast<void**>(gp);
+                    for (int j = 0; j < 16; ++j)
+                        arr[j] = savedModelPtrs[side][j];
+                    arr[400] = savedModelPtrs[side][16];
+                }
             }
         }
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             if (!kGlobs[i].snap) continue;
             if (!globActive(kGlobs[i].seed)) continue;
-            if (globs[i].po)
+            // Seed 205: orig RO (DbgFlag), restore tulis =
+            // SIGSEGV yang sama dengan seed; lewati sisi orig.
+            if (globs[i].po && kGlobs[i].seed != 205)
                 std::memcpy(globs[i].po, globSavedO + globs[i].off,
                             kGlobs[i].size);
             if (globs[i].pr && globs[i].pr != globs[i].po)
@@ -493,7 +527,10 @@ struct Guards {
             if (!p) continue;
             if (kGlobs[i].seed >= 200) {
                 if (g_mode < 2) continue;
-                std::memset(p, 0, kGlobs[i].size);
+                // Seed 205: orig RO (DbgFlag), jangan tulis;
+                // rev di-nol-kan menyamai nilai RO orig (0).
+                if (!(kGlobs[i].seed == 205 && origSide))
+                    std::memset(p, 0, kGlobs[i].size);
                 if (kGlobs[i].seed == 201) {
                     unsigned char* db = decisionBuf[origSide ? 0 : 1];
                     std::memset(db, 0, 0xF200);
@@ -1450,8 +1487,9 @@ void runDiagKGlobsResolve(dt::Ctx& c) {
     g_variant = true;
     std::string missing;
     int total = 0;
+    // Batch38 §1c: semua kGlobs, bukan hanya seed>=100 --
+    // nama seed<100 yang salah juga diam-diam tak ter-seed.
     for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
-        if (kGlobs[i].seed < 100) continue;
         ++total;
         void* po = c.origFn(kGlobs[i].sym);
         void* pr = c.revFn(kGlobs[i].sym);
@@ -1464,16 +1502,15 @@ void runDiagKGlobsResolve(dt::Ctx& c) {
         }
     }
     const std::string summary =
-        "diag kGlobs seed>=100 tak ter-resolve: " +
+        "diag kGlobs tak ter-resolve: " +
         (missing.empty() ? std::string("-") : missing);
     c.check(missing.empty(), summary.c_str());
     for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
-        if (kGlobs[i].seed < 100) continue;
         void* po = c.origFn(kGlobs[i].sym);
         void* pr = c.revFn(kGlobs[i].sym);
         c.check(po && pr, kGlobs[i].sym);
     }
-    c.check(total > 0, "diag kGlobs seed>=100 total");
+    c.check(total > 0, "diag kGlobs total");
 }
 
 // Batch37 diag split per simbol (proposals/batch37/

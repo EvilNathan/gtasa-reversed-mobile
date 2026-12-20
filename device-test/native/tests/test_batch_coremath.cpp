@@ -236,6 +236,8 @@
 #include <initializer_list>
 #include <string>
 #include <sys/mman.h>
+#include <unordered_map>
+#include <android/log.h>
 #include <unistd.h>
 #include <utility>
 #include <vector>
@@ -350,6 +352,7 @@ void saveGlobals() {
         size_t n = g.size;
         if (n > 1024 && &g != &g_globals[kMsLine]) n = 1024;
         for (int side = 0; side < 2; ++side) {
+            if (!g.storage[side]) { g.saved[side].clear(); continue; }
             g.saved[side].assign(
                 static_cast<unsigned char*>(g.storage[side]),
                 static_cast<unsigned char*>(g.storage[side]) + n);
@@ -358,6 +361,7 @@ void saveGlobals() {
     // Entri modelInfo jauh di luar 1024 byte pertama.
     for (int idx : kModelEntries)
         for (int side = 0; side < 2; ++side) {
+            if (!g_globals[kModelInfoPtrs].storage[side]) continue;
             void* p = static_cast<unsigned char*>(
                           g_globals[kModelInfoPtrs].storage[side]) +
                       idx * 8;
@@ -369,11 +373,12 @@ void restoreGlobals() {
     g_globalsSaved = false;
     for (auto& g : g_globals)
         for (int side = 0; side < 2; ++side)
-            if (!g.saved[side].empty())
+            if (g.storage[side] && !g.saved[side].empty())
                 std::memcpy(g.storage[side], g.saved[side].data(),
                             g.saved[side].size());
     for (int idx : kModelEntries)
         for (int side = 0; side < 2; ++side) {
+            if (!g_globals[kModelInfoPtrs].storage[side]) continue;
             void* p = static_cast<unsigned char*>(
                           g_globals[kModelInfoPtrs].storage[side]) +
                       idx * 8;
@@ -648,7 +653,8 @@ extern "C" void batch_coremath_handler(int sinkId, void* capPtr) {
     // berurutan; V (CVector HFA) 3 register float.
     int xi = 0, fi = 0, si = 0;
     auto nextInt = [&]() -> int64_t {
-        return xi < 8 ? cap.x[xi++] : cap.stack[si++];
+        if (xi < 8) return cap.x[xi++];
+        return si < 8 ? cap.stack[si++] : 0;
     };
     auto nextFloat = [&]() -> uint32_t {
         uint64_t bits;
@@ -656,7 +662,7 @@ extern "C" void batch_coremath_handler(int sinkId, void* capPtr) {
             double dv = cap.d[fi++];
             std::memcpy(&bits, &dv, 8);
         } else {
-            bits = (uint64_t)cap.stack[si++];
+            bits = si < 8 ? (uint64_t)cap.stack[si++] : 0;
         }
         return (uint32_t)bits;
     };
@@ -718,7 +724,7 @@ extern "C" void batch_coremath_handler(int sinkId, void* capPtr) {
     case kRetVoid: break;
     case kRetInt: cap.retX = preset; break;
     case kRetPtr:
-        cap.retX = preset < 0
+        cap.retX = preset < 0 || preset >= kFabCount
                        ? 0
                        : (int64_t)(uintptr_t)fab((int)preset);
         break;
@@ -903,15 +909,33 @@ void seedVptr(void* obj) {
 }
 
 // ------------------------------------------------------------ GOT patch
-std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
-    std::vector<void**> slots;
+// Indeks GOT per DSO dibangun sekali (satu pass reloc),
+// bukan scan ulang per nama: setupCase lama memanggil
+// findGotSlots +-322x, tiap kali dladdr + scan 20rb
+// (orig) / 108rb (rev) reloc + strcmp nama mangled --
+// +-23jt iterasi reloc + jutaan strcmp/alokasi string
+// per case, dan diag setup crash signal 11 sebelum
+// checkpoint mana pun terlaporkan (rerun 2026-12-21,
+// 7/7 crash). Semantik slot persis sama (filter
+// JUMP_SLOT/GLOB_DAT cluster C tetap), hanya lookup
+// yang di-cache per base DSO. Marker tahap logcat di
+// setupCase/diag melokalisasi crash sisa di rerun
+// berikutnya (checkpoint c.check hilang saat crash).
+using GotIndex =
+    std::unordered_map<std::string, std::vector<void**>>;
+const GotIndex& gotIndex(void* fnPtr) {
+    static std::unordered_map<uintptr_t, GotIndex> cache;
+    static const GotIndex empty;
     Dl_info info{};
     if (!fnPtr || !dladdr(fnPtr, &info) || !info.dli_fbase)
-        return slots;
+        return empty;
     uintptr_t base = reinterpret_cast<uintptr_t>(info.dli_fbase);
+    auto it = cache.find(base);
+    if (it != cache.end()) return it->second;
+    GotIndex& index = cache[base];
     const auto* eh = reinterpret_cast<const Elf64_Ehdr*>(base);
     if (std::memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0)
-        return slots;
+        return index;
     const Elf64_Dyn* dyn = nullptr;
     for (int i = 0; i < eh->e_phnum; ++i) {
         const auto* ph = reinterpret_cast<const Elf64_Phdr*>(
@@ -920,7 +944,7 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
             dyn = reinterpret_cast<const Elf64_Dyn*>(
                 base + ph->p_vaddr);
     }
-    if (!dyn) return slots;
+    if (!dyn) return index;
     uintptr_t ranges[2] = {0, 0};
     size_t sizes[2] = {0, 0};
     uintptr_t symtab = 0, strtab = 0;
@@ -933,32 +957,34 @@ std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
         if (d->d_tag == DT_SYMTAB) symtab = norm(d->d_un.d_ptr);
         if (d->d_tag == DT_STRTAB) strtab = norm(d->d_un.d_ptr);
     }
-    if (!symtab || !strtab) return slots;
+    if (!symtab || !strtab) return index;
     for (int r = 0; r < 2; ++r) {
         if (!ranges[r]) continue;
         for (size_t off = 0; off + sizeof(Elf64_Rela) <= sizes[r];
              off += sizeof(Elf64_Rela)) {
             const auto* rel = reinterpret_cast<const Elf64_Rela*>(
                 ranges[r] + off);
-            // Hanya slot GOT asli (cluster C crash-lapis2
-            // batch35; file ini belum dapat filter+RO
-            // restore batch35).
             unsigned type = ELF64_R_TYPE(rel->r_info);
             if (type != R_AARCH64_JUMP_SLOT &&
                 type != R_AARCH64_GLOB_DAT)
                 continue;
             unsigned sym = ELF64_R_SYM(rel->r_info);
             if (!sym) continue;
-            const auto* s = reinterpret_cast<const Elf64_Sym*>(
+            const auto* sy = reinterpret_cast<const Elf64_Sym*>(
                 symtab + sym * sizeof(Elf64_Sym));
             const char* symName =
-                reinterpret_cast<const char*>(strtab + s->st_name);
-            if (std::strcmp(symName, name) == 0)
-                slots.push_back(
-                    reinterpret_cast<void**>(norm(rel->r_offset)));
+                reinterpret_cast<const char*>(strtab + sy->st_name);
+            index[symName].push_back(
+                reinterpret_cast<void**>(norm(rel->r_offset)));
         }
     }
-    return slots;
+    return index;
+}
+std::vector<void**> findGotSlots(void* fnPtr, const char* name) {
+    const GotIndex& index = gotIndex(fnPtr);
+    auto it = index.find(name);
+    return it == index.end() ? std::vector<void**>{}
+                             : it->second;
 }
 uintptr_t dsoBase(void* fnPtr) {
     Dl_info info{};
@@ -975,8 +1001,13 @@ struct GotPatch {
         if (!slot || ps <= 0) return false;
         uintptr_t page =
             reinterpret_cast<uintptr_t>(slot) & ~(uintptr_t)(ps - 1);
-        if (mprotect(reinterpret_cast<void*>(page),
-                     (size_t)ps + sizeof(void*),
+        // Hanya halaman yang memuat slot (dulu ps+8 selalu
+        // menyentuh halaman berikutnya: mprotect gagal
+        // bila halaman itu tak terpetakan).
+        size_t len = (size_t)(reinterpret_cast<uintptr_t>(slot) -
+                              page) +
+                     sizeof(void*);
+        if (mprotect(reinterpret_cast<void*>(page), len,
                      PROT_READ | PROT_WRITE) != 0)
             return false;
         old = *slot;
@@ -1006,6 +1037,8 @@ struct Claim {
 // resolve+validasi global, patch 86 sink kedua DSO.
 bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
                PatchSet& patches, const char* what) {
+    __android_log_print(ANDROID_LOG_INFO, "gtarevtest",
+                        "bcm stage setup %s claims", what);
     initVtables();
     for (int i = 0; i < nClaims; ++i) {
         claims[i].fn[0] = c.origFn(claims[i].mangled);
@@ -1062,7 +1095,11 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
     }
     c.check(ok, (std::string(what) + " global kedua DSO").c_str());
     if (!ok) return false;
+    __android_log_print(ANDROID_LOG_INFO, "gtarevtest",
+                        "bcm stage setup %s saveGlobals", what);
     saveGlobals();
+    __android_log_print(ANDROID_LOG_INFO, "gtarevtest",
+                        "bcm stage setup %s patch", what);
     // Patch sink: orig slot polos/alias >=1, rev slot
     // polos/rev_/alias >=1 (selain itu badan rev inline/
     // direct dan preset tidak berlaku: gagal eksplisit).
@@ -1101,6 +1138,9 @@ bool setupCase(dt::Ctx& c, Claim* claims, int nClaims,
         }
     }
     c.check(ok, (std::string(what) + " GOT patch").c_str());
+    __android_log_print(ANDROID_LOG_INFO, "gtarevtest",
+                        "bcm stage setup %s done ok=%d patches=%zu",
+                        what, (int)ok, patches.patches.size());
     return ok;
 }
 
@@ -2484,8 +2524,13 @@ DT_TEST(batch_coremath, batch_coremath_diag_setup) {
         return;
     }
     c.check(true, "bcm diag checkpoint sesudah setupCase");
+    g_side = 0;
+    __android_log_print(ANDROID_LOG_INFO, "gtarevtest",
+                        "bcm stage diag resetScript");
     resetScript();
     c.check(true, "bcm diag checkpoint sesudah resetScript");
+    __android_log_print(ANDROID_LOG_INFO, "gtarevtest",
+                        "bcm stage diag restoreGlobals");
     restoreGlobals();
     c.check(true, "bcm diag checkpoint sesudah restoreGlobals");
 }

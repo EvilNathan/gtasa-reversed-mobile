@@ -73,8 +73,9 @@ extern int L37AlLogLevel;                 // al_print gate (0=EE, >=3=II)
 extern bool L37DisableEax;                // byte checked in ReverbUpdate
 extern float L37EffectGain;               // global gain multiplied in ReverbUpdate
 extern const char* L37HrtfPathList;       // config value: comma list, %r = rate
-extern char* L37PlaybackDeviceList;       // AppendList target of alc_null_probe
-extern std::size_t L37PlaybackDeviceListLen;
+extern "C" char* alcAllDevicesList;        // AppendList target alc_null_probe (orig 0x8b40c0)
+extern "C" std::size_t alcAllDevicesListSize; // orig 0x8b40c8, 8 byte
+extern "C" int LogLevel;                  // gate al_print orig alc_null_probe
 struct L37AndroidCallbacks {
     void (*suspend)();
     void (*resume)();

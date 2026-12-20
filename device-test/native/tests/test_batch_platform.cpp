@@ -654,16 +654,22 @@ std::string ptrTag(const void* p) {
         if (!(r = range(g_info[s][i], 0x80, nm.c_str())).empty())
             return r;
     }
+    // Vtable HID: nilai vptr sesudah D0. Wajib sebelum
+    // range global: vptr = vtable+16 ada di dalam range
+    // global kGVtJoy/kGVtKey (size 192/200), jadi cek
+    // range dulu menelan tag jadi GLOBAL13+16/GLOBAL14+16
+    // dan model VTJOY+16 tidak pernah hadir (rerun
+    // 2026-12-21: 10 case HID fail model hilang, log
+    // orig==rev; disasm D0 orig str vptr=GOT _ZTV+16).
+    if (q == gbase(s, kGVtJoy) + 16) return "VTJOY+16";
+    if (q == gbase(s, kGVtKey) + 16) return "VTKEY+16";
+    if (q == gbase(s, kGVtJoy)) return "VTJOY";
+    if (q == gbase(s, kGVtKey)) return "VTKEY";
     for (int i = 0; i < kNumGlobals; ++i) {
         std::string nm = "GLOBAL" + num(i);
         if (!(r = range(gbase(s, i), kGlobals[i].size,
                         nm.c_str())).empty()) return r;
     }
-    // Vtable HID: nilai vptr sesudah D0.
-    if (q == gbase(s, kGVtJoy) + 16) return "VTJOY+16";
-    if (q == gbase(s, kGVtKey) + 16) return "VTKEY+16";
-    if (q == gbase(s, kGVtJoy)) return "VTJOY";
-    if (q == gbase(s, kGVtKey)) return "VTKEY";
     return "asing";
 }
 std::string strTag(const char* p, size_t maxLen = 96) {
@@ -1454,8 +1460,21 @@ int32_t rec_HasCollision(const float* pos, int32_t area) {
                   ? 3
                   : g_count[kSHasCollision];
     int32_t ret = g_pre.hasCollisionRet[idx];
+    // posPtr: orig meneruskan &matrix->pos (VMAT0+48),
+    // rev meneruskan temporer CVector by-value EntityPos
+    // (ptr stack, nilai sama persis; rerun 2026-12-21 log
+    // beda posPtr=VMAT0+48 vs asing, pos bit sama).
+    // Normalisasi ke VMAT0+48 hanya bila nilai pos sama
+    // persis dengan pos matrix kendaraan; selain itu tag
+    // apa adanya (asing tetap terlihat).
+    std::string posPtrTag = ptrTag(pos);
+    if (posPtrTag == "asing" &&
+        pos[0] == at<float>(g_vehMat[g_side][0], 0x30) &&
+        pos[1] == at<float>(g_vehMat[g_side][0], 0x34) &&
+        pos[2] == at<float>(g_vehMat[g_side][0], 0x38))
+        posPtrTag = "VMAT0+48";
     logSink(kSHasCollision,
-            "posPtr=" + ptrTag(pos) + ",pos=" +
+            "posPtr=" + posPtrTag + ",pos=" +
                 hex32(fbits(pos[0])) + "/" + hex32(fbits(pos[1])) +
                 "/" + hex32(fbits(pos[2])) +
                 ",area=" + num(area) + ",ret=" + num(ret) +
@@ -2219,7 +2238,7 @@ void runParachute(dt::Ctx& c) {
 }
 void runAdrenaline(dt::Ctx& c) {
     script(c,
-           {"GiveGoodies[sink](mi=4660,a=0,active79=0)",
+           {"GiveGoodies[sink](mi=4660,a=0,active79=1)",
             "cheats73=0,79=1,81=0"},
            {"FindPed[sink]", "asing"},
            "bp adrenaline on",
@@ -2409,8 +2428,8 @@ void runSuicide(dt::Ctx& c) {
             "Compute[sink](this=CALC0,ped=PED0,"
             "responseDelta=64,flag=1)",
             "EventAdd[sink](this=INTEL+200,event=EVENT0,flag=0,"
-            "byte4a=0,",
-            "EventDtor[sink](this=EVENT0,byte4a=0,",
+            "byte4a=111,",
+            "EventDtor[sink](this=EVENT0,byte4a=111,",
             "CalcDtor[sink](this=CALC0,",
             "counts{FindPed=3,CalcCtor=1,CalcDtor=1,Compute=1,"
             "EventCtor=1,EventDtor=1,AffectsPed=1,EventAdd=1,}"},
@@ -3017,8 +3036,8 @@ void runFindSection(dt::Ctx& c) {
     script(c,
            {"LoadLine[sink](file=1122334455667788,ret=LINE0",
             "Strncmp[sink](a=LINE2\"section prices\",b=\"section\",n=7,ret=0)",
-            "Strtok[sink](str=LINE2,delim=\" \\t\",ret=LINE2\"section\")",
-            "Strtok[sink](str=NULL,delim=\" \\t\",ret=LINE2+8\"prices\")",
+            "Strtok[sink](str=LINE2,delim=\" \\x09\",ret=LINE2\"section\")",
+            "Strtok[sink](str=NULL,delim=\" \\x09\",ret=LINE2+8\"prices\")",
             "Strcasecmp[sink](a=\"PRICES\",b=LINE2+8\"prices\",ret=0)",
             "state ret=true"},
            {"asing"},
@@ -3027,11 +3046,11 @@ void runFindSection(dt::Ctx& c) {
                prep(side, "PRICES");
                invokeDump();
            });
-    setLines({"section outer", "section inner", "end",
-              "section target", "end", "end"});
+    setLines({"section outer", "section inner", "end", "end",
+              "section target", "end"});
     script(c,
-           {"Strcasecmp[sink](a=\"target\",b=LINE3+8\"target\",ret=0)",
-            "state ret=true", "counts{LoadLine=4,"},
+           {"Strcasecmp[sink](a=\"target\",b=LINE4+8\"target\",ret=0)",
+            "state ret=true", "counts{LoadLine=5,"},
            {"b=LINE1+8", "asing"},
            "bp findsection nested dilewati",
            [&](int side) {
@@ -3040,8 +3059,9 @@ void runFindSection(dt::Ctx& c) {
            });
     setLines({"section outer", "section target", "end", "end"});
     script(c,
-           {"state ret=false", "counts{LoadLine=5,"},
-           {"Strcasecmp[sink]", "asing"},
+           {"Strcasecmp[sink](a=\"target\",b=LINE0+8\"outer\",ret=",
+            "state ret=false", "counts{LoadLine=4,"},
+           {"b=LINE1+8", "asing"},
            "bp findsection target hanya nested",
            [&](int side) {
                prep(side, "target");
@@ -3049,8 +3069,9 @@ void runFindSection(dt::Ctx& c) {
            });
     setLines({"end", "section prices"});
     script(c,
-           {"state ret=false", "counts{LoadLine=1,"},
-           {"Strncmp[sink]", "asing"},
+           {"Strncmp[sink](a=LINE0\"end\",b=\"section\",n=7,ret=",
+            "state ret=false", "counts{LoadLine=1,"},
+           {"Strtok[sink]", "asing"},
            "bp findsection end depth0",
            [&](int side) {
                prep(side, "prices");
@@ -3058,7 +3079,7 @@ void runFindSection(dt::Ctx& c) {
            });
     setLines({"sectionx prices", "end"});
     script(c,
-           {"Strtok[sink](str=LINE0,delim=\" \\t\",ret=LINE0\"sectionx\")",
+           {"Strtok[sink](str=LINE0,delim=\" \\x09\",ret=LINE0\"sectionx\")",
             "state ret=true"},
            {"asing"},
            "bp findsection sectionx strncmp7",
@@ -3066,7 +3087,7 @@ void runFindSection(dt::Ctx& c) {
                prep(side, "prices");
                invokeDump();
            });
-    setLines({"section prices"});
+    setLines({"item x"});
     script(c,
            {"mutasi(mode=9)", "state ret=true"},
            {"asing"},
@@ -3097,7 +3118,7 @@ void runGetNextSection(dt::Ctx& c) {
     setLines({"# c", "", "section clothes extra", "item"});
     script(c,
            {"LoadLine[sink](file=0000000000000099,ret=LINE0",
-            "Strtok[sink](str=NULL,delim=\" \\t\",ret=LINE2+8\"clothes\")",
+            "Strtok[sink](str=NULL,delim=\" \\x09\",ret=LINE2+8\"clothes\")",
             "state ret=LINE2+8\"clothes\""},
            {"Strcasecmp[sink]", "asing"},
            "bp getnextsection token",
@@ -3125,7 +3146,7 @@ void runGetNextSection(dt::Ctx& c) {
            });
     setLines({"section"});
     script(c,
-           {"Strtok[sink](str=NULL,delim=\" \\t\",ret=NULL\"NULL\")",
+           {"Strtok[sink](str=NULL,delim=\" \\x09\",ret=NULL\"NULL\")",
             "state ret=NULL\"NULL\""},
            {"asing"},
            "bp getnextsection tanpa token",

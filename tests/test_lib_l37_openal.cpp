@@ -49,6 +49,7 @@ int64_t ALCdevice_GetLatencyDefault(L37AlcDevice*) { return 0; }
 int null_reset_playback(L37AlcDevice*) { return 0; }
 int loopback_reset_playback(L37AlcDevice*) { return 0; }
 }
+extern "C" { char* alcAllDevicesList = nullptr; std::size_t alcAllDevicesListSize = 0; int LogLevel = 0; }
 const uint8_t L37DefaultAzCount[19] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
 const uint16_t L37DefaultEvOffset[19] = {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18};
 const int16_t L37DefaultCoeffs[19 * 32] = {0};
@@ -148,8 +149,8 @@ int main() {
         alc_null_deinit();
         alc_null_probe(1); // capture: no-op
         alc_null_probe(0);
-        assert(L37PlaybackDeviceListLen == 10);
-        assert(std::strcmp(L37PlaybackDeviceList, "No Output") == 0);
+        assert(alcAllDevicesListSize == 10);
+        assert(std::strcmp(alcAllDevicesList, "No Output") == 0);
         L37AlcDevice* d = makeDevice(48000);
         assert(null_open_playback(d, "Other") == 0xa004);
         assert(null_open_playback(d, nullptr) == 0);

@@ -66,7 +66,7 @@ enum DevFmtType : int {
 enum DeviceType : int { Playback = 0, Capture = 1, Loopback = 2 }; // INFERENSI urutan, TERAMATI nilai 1=capture,2=loopback
 enum Channel : int {
     FrontLeft = 0, FrontRight, FrontCenter, LFE, BackLeft, BackRight,
-    SideLeft, SideRight, BackCenter
+    BackCenter, SideLeft, SideRight // TERAMATI batch39 disasm WFX 0x2f9bf0: X51Side str [0x114]=4,5 (SL=7,SR=8), X71 o[6]=-1; rev lama SL=6,SR=7,BC=8 -> fail @24 orig=ff rev=06
 };
 
 struct ALCdevice_struct;
@@ -323,7 +323,7 @@ extern pthread_key_t LocalContext;
 extern pthread_mutex_t ListLock;
 extern volatile ALCenum LastNullDeviceError;
 extern ALCchar *alcAllDevicesList, *alcCaptureDeviceList;
-extern ALCsizei alcAllDevicesListSize, alcCaptureDeviceListSize;
+extern std::size_t alcAllDevicesListSize, alcCaptureDeviceListSize; // orig 8 byte (0x8b40c8/0x8b40d8); ALCsizei 4 byte = akar hang alc1_append_device_lists (opensl_probe baca 8 byte)
 extern ALCchar *alcDefaultAllDevicesSpecifier, *alcCaptureDefaultDeviceSpecifier;
 extern pthread_once_t alc_config_once;
 }

@@ -1384,6 +1384,17 @@ CVehicle* CCheat::VehicleCheat(int32 model) {
         case 11: vehicle = new (CVehicle::operator new(0xC38)) CTrailer(model, 1); break;
         default: vehicle = new (CVehicle::operator new(0xBC8)) CAutomobile(model, 1, 1); break;
     }
+    // Orig (disasm 0x3C3A60): ctor dipanggil tanpa syarat
+    // lalu cbnz vehicle -> return nullptr bila operator
+    // new gagal. Tanpa barrier, clang meng-elide cek ini
+    // (placement-new dianggap non-null) dan badan rev
+    // deref vehicle+0x32 -> crash operator-new null
+    // (rerun 2026-12-21 bp_cheat_vehicle signal 11;
+    // disasm rev lama ldrsh [x20,#0x32] tanpa cbz).
+    // Barrier mempertahankan cek + panggilan ctor persis
+    // orig. Byte 0x800 bike/bmx tetap sebelum cek,
+    // persis orig (quirk: null bike/bmx crash dua sisi).
+    __asm__ volatile("" : "+r"(vehicle));
     if (!vehicle)
         return nullptr;
     // Spawn in front of the player: pos + (col radius + 2) *

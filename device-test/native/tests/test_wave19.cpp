@@ -2432,7 +2432,14 @@ DT_TEST(libalc, alc1_refcount_lock,
         oCtxInc(xO); rCtxInc(xR);
         c.expectEq(atc<u32>(xO, 0), atc<u32>(xR, 0), "ALCcontext_IncRef");
         oSusp(xO); rSusp(xR); oProc(xO); rProc(xR); // bare ret
+        // Batch39: +0x08 = pointer Listener heap berbeda per
+        // sisi (orig e0 rev a0 @8) — bukan divergensi (orig
+        // alcSuspend/ProcessContext 0x2fa4a4/0x2fa4a8 bare ret).
+        // Normalkan ke sentinel sama sebelum banding memori.
+        at<void*>(xO, 0x08) = at<void*>(xR, 0x08) =
+            reinterpret_cast<void*>(uintptr_t(0x1234));
         c.expectMem(xO, xR, 0x60, "alcSuspend/ProcessContext no-op");
+        at<void*>(xO, 0x08) = lisO; at<void*>(xR, 0x08) = lisR;
         oCtxDec(xO); rCtxDec(xR);
         c.expectEq(atc<u32>(xO, 0), atc<u32>(xR, 0), "ALCcontext_DecRef");
         oRel(xO); rRel(xR); // DecRef terakhir: ctx free, device ref -1
@@ -2526,8 +2533,8 @@ DT_TEST(libalc, alc1_append_terminator,
                   "ALC_CAPTURE_DEVICE_SPECIFIER terminator");
 }
 
-// DIPERKIRAKAN GAGAL di rev: alc_null_probe rev menambah ke global
-// karangan L37PlaybackDeviceList, bukan alcAllDevicesList.
+// Batch39: alc_null_probe rev kini menambah ke alcAllDevicesList
+// asli (orig 0x313a4c), bukan global karangan L37PlaybackDeviceList.
 DT_TEST(libalc, alc1_null_probe_list,
         "alc_null_probe") {
     using ProbeFn = void (*)(i32);

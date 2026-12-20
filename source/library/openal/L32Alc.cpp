@@ -20,8 +20,8 @@ pthread_mutex_t ListLock = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
 volatile ALCenum LastNullDeviceError = ALC_NO_ERROR;
 ALCchar *alcAllDevicesList = nullptr;
 ALCchar *alcCaptureDeviceList = nullptr;
-ALCsizei alcAllDevicesListSize = 0;
-ALCsizei alcCaptureDeviceListSize = 0;
+std::size_t alcAllDevicesListSize = 0; // 8 byte TERAMATI orig 0x8b40c8
+std::size_t alcCaptureDeviceListSize = 0; // 8 byte TERAMATI orig 0x8b40d8
 ALCchar *alcDefaultAllDevicesSpecifier = nullptr;
 ALCchar *alcCaptureDefaultDeviceSpecifier = nullptr;
 pthread_once_t alc_config_once = PTHREAD_ONCE_INIT;
@@ -66,7 +66,7 @@ void UIntMapDeinit(UIntMap *map) {
     __sync_lock_release(&map->lock);
 }
 
-void AppendList(ALCchar **list, ALCsizei *size, const ALCchar *name) {
+void AppendList(ALCchar **list, std::size_t *size, const ALCchar *name) {
     // TERAMATI orig AppendAllDevicesList 0x2f9834 (batch36):
     // realloc(list, size+strlen+2), memcpy strlen+1 di offset
     // size, size += strlen+1, lalu byte terminator kosong
@@ -75,6 +75,7 @@ void AppendList(ALCchar **list, ALCsizei *size, const ALCchar *name) {
     // menulis terminator itu: expectDevList A/B membaca
     // melewati alokasi dan case libalc macet.
     size_t len = strlen(name) + 1;
+    if (len == 1) return; // orig AppendAll 0x2f9854 cbz strlen -> no-op nama kosong
     ALCchar *tmp = (ALCchar *)realloc(*list, *size + len + 1);
     if (!tmp) {
         if (LogLevel >= 1) al_print("(EE)", "AppendList", "Realloc failed to add %s!\n", name);
@@ -82,7 +83,7 @@ void AppendList(ALCchar **list, ALCsizei *size, const ALCchar *name) {
     }
     memcpy(tmp + *size, name, len);
     *list = tmp;
-    *size += (ALCsizei)len;
+    *size += len;
     tmp[*size] = '\0';
 }
 
@@ -454,7 +455,7 @@ void SetDefaultWFXChannelOrder(ALCdevice *device) {
     case DevFmtQuad: o[FrontLeft] = 0; o[FrontRight] = 1; o[BackLeft] = 2; o[BackRight] = 3; break;
     case DevFmtX51: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[BackLeft] = 4; o[BackRight] = 5; break;
     case DevFmtX51Side: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[SideLeft] = 4; o[SideRight] = 5; break;
-    case DevFmtX61: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[SideLeft] = 4; o[SideRight] = 5; o[BackCenter] = 6; break;
+    case DevFmtX61: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[BackCenter] = 4; o[SideLeft] = 5; o[SideRight] = 6; break; // orig str [0x110]=4,5 + [0x118]=6
     case DevFmtX71: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[BackLeft] = 4; o[BackRight] = 5; o[SideLeft] = 6; o[SideRight] = 7; break;
     default: break; // Rear/unknown: tidak diubah
     }
@@ -469,7 +470,7 @@ void SetDefaultChannelOrder(ALCdevice *device) {
     case DevFmtQuad: o[FrontLeft] = 0; o[FrontRight] = 1; o[BackLeft] = 2; o[BackRight] = 3; break;
     case DevFmtX51: o[FrontLeft] = 0; o[FrontRight] = 1; o[FrontCenter] = 4; o[LFE] = 5; o[BackLeft] = 2; o[BackRight] = 3; break;
     case DevFmtX51Side: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[SideLeft] = 4; o[SideRight] = 5; break;
-    case DevFmtX61: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[SideLeft] = 4; o[SideRight] = 5; o[BackCenter] = 6; break;
+    case DevFmtX61: o[0] = 0; o[1] = 1; o[2] = 2; o[3] = 3; o[BackCenter] = 4; o[SideLeft] = 5; o[SideRight] = 6; break; // orig str [0x110]=4,5 + [0x118]=6
     case DevFmtX71: o[FrontLeft] = 0; o[FrontRight] = 1; o[FrontCenter] = 4; o[LFE] = 5; o[BackLeft] = 2; o[BackRight] = 3; o[SideLeft] = 6; o[SideRight] = 7; break;
     default: break;
     }
