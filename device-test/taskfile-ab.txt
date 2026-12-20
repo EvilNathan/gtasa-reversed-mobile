@@ -1,0 +1,75 @@
+# taskfile-ab — grup A/B yang dijalankan sesi Windows never-stop
+# Satu grup per baris. Runner: force-stop, am start --es filter <grup>,
+# poll progress.txt sampai DONE, pull results.jsonl per grup ke
+# dt-results-<tanggal>/<grup>.jsonl (pola device-test/RUN-PLAN.md §5).
+# Urutan: smoke -> regresi inti B22 (validasi transisi hash) ->
+# rerun prioritas batch36 -> katalog penuh RUN-PLAN-BATCH.
+
+# smoke (pipa end-to-end + banding structural failures vs 79)
+structural
+ai_small
+
+# regresi inti B22 — 18 grup / 775 case (RUN-PLAN-BATCH §6 B22 inti)
+lib2
+rw2
+camera
+world2
+core2
+hud3
+ped3
+fx_wave5
+scripting
+vehicle
+hud2
+audio2
+tasks_wave6
+saveload
+rwcore
+lib
+pipes
+world
+
+# rerun prioritas batch36: batch2-5 library/world/gameplatform
+batch2
+batch2world
+batch2_gameplatform
+batch2_coremath
+batch2_small
+batch3
+batch3world
+batch3_gameplatform
+batch3_coremath
+batch3_small
+batch4
+batch4world
+batch4_gameplatform
+batch4_coremath
+batch4_small
+batch5
+batch5world
+batch5_coremath
+batch5_small
+
+# rerun prioritas batch36: audio/emuimm/libalc/wave47
+batch_audio
+emuimm
+libalc
+wave47
+
+# rerun prioritas batch36: w22/wave24/wave28
+w22core
+w22pipe
+w22pipes
+w22rq
+w22skin
+w22texdb
+w22vis
+wave24
+wave28
+
+# rerun prioritas batch36: diag platform/coremath
+batch_platform
+batch_coremath
+
+# rerun prioritas batch36: grup raksasa vehicle (paling akhir)
+vehicle_wave14

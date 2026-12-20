@@ -154,7 +154,7 @@ def scan_samptest(root):
             if not fn.endswith((".cpp", ".h")):
                 continue
             path = os.path.join(dirpath, fn)
-            rel = os.path.relpath(path, root)
+            rel = os.path.relpath(path, root).replace("\\", "/")
             try:
                 text = open(path, encoding="utf-8", errors="ignore").read()
             except OSError:

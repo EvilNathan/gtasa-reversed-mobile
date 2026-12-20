@@ -416,6 +416,91 @@ batchworld/batch2world/batch3world/batch_audio, wave22/24/
 28/34/36, batch3/4_coremath+gameplatform, wave47,
 oswrapper_file_tmpfile, hud/animation subset fail.
 
+## 2026-12-19 sesi Windows: ADB wireless langsung, transisi hash ab39->12527
+
+Perangkat SM-A5560 via wireless debugging langsung
+`100.103.107.67:42321` (pairing `:36723` kode 771358; bukan tunnel
+sesi Linux). APK dibangun di Windows (Git Bash + NDK windows,
+`cases=16296 symbols=26460`, 58M, signer debug baru `7953dd5d…`
+karena keystore lokal baru — bukan `4027eaca` sesi Linux), lib
+terbundel sha256 `12527bfd…` = target terkunci `docs/TARGET.md`
+(ledger lama ter-generate dari `ab39a4ce…`; lihat TASKLIST.md).
+
+- Symtab TERAMATI identik: 18.265 baris (alamat/ukuran/mangled)
+  sama 100% antara ledger `ab39` dan binary `12527` lokal.
+- Smoke: `structural` failures=**79** — persis sama dengan run
+  `ab39` terakhir (origFound 18220, revFound 18192, both 18186;
+  missing = 46 gdtor + 27 fragmen `e843419@` + 6 jpeg duplikat).
+  `ai_small` 1/1 pass (2130 checks).
+- Regresi inti B22 (18 grup, 777 case): pass=755 fail=16
+  crash=6 timeout=0, checks 812.925. Terlemah: hud2 (5/9,
+  5416 failed checks), scripting (9/12), hud3 (59/64), world2
+  (124 pass/1 fail/6 crash). Apply veto dry-run gabungan 19 file:
+  passing 3903 simbol, **raised=0, refused=0**, verified_total
+  tetap **14.098**, veto-candidates=96 (semuanya simbol
+  already-verified tak diturunkan — world2 glass/shadows crash,
+  pipes grass_plant_pure fail).
+- Label bukti: kesetaraan layout `12527` vs `ab39` TERAMATI di
+  symtab + structural + regresi inti sehat; kesamaan byte opcode
+  per fungsi tetap BELUM TERBUKTI tanpa binary `ab39` di mesin
+  ini. Verified lama dipertahankan sebagai bukti lawan `ab39`
+  dengan catatan transisi ini; kenaikan baru hanya dari A/B pass
+  lawan `12527` (chunk batch36 berikutnya).
+- Hasil mentah: `Downloads/dt-results-2026-12-19/` (di luar repo).
+
+## 2026-12-19 sesi Windows sub2: diskriminator hash + chunk batch36/37
+
+Chunk rerun batch36/37 dengan APK HEAD + lib `12527`: batch2/3/4/5
+sebagian besar crash/timeout di setup (batch2_gameplatform 0/68
+crash, batch2_coremath 0/9 crash, batch3 0/53 dengan 47 timeout,
+batch4world 0/66, semua grup `*_coremath` 0 pass crash checks=0);
+yang sehat: batch4_small 4/4, batch5_small 15/16, emuimm 9/10,
+batch_audio 11/37, batch2world 6/40. `libalc` macet di
+`alc1_append_device_lists` sesudah 4 case (partial ter-pull,
+koordinator dihentikan bersih); sisa grup wave47..vehicle_wave14
+dilanjutkan detached.
+
+Diskriminator (APK tree `58cd5be` + lib `12527`): batch2_gameplatform
+68/68 fail `GOT orig global tidak cocok` checks=1. Host: 66/66
+global `got=true` punya `st_value` di `12527` == `origAddr` tabel
+adapter; `12527` BIND_NOW, reloc GLOB_DAT cocok. Menurut
+`proposals/batch35/crash-lapis2.md` (TERAMATI di `ab39`): grup ini
+pada `ab39` pun fail di gerbang GOT-adjacent (checks=4) lalu crash
+di lapis berikutnya sesudah batch34 membuka gerbang — akar A
+(strcmp self-hijack audioweap), B (restore global RO), C (validasi
+global tanpa filter reloc coremath). **Kesimpulan: crash/timeout
+batch-group di HEAD adalah frontier triage lama yang sama, bukan
+efek ganti hash. Transisi `ab39`->`12527` aman; triase batch-group
+lanjut dari akar A/B/C dokumen itu, bukan dari nol.** Apply veto
+chunk ini menyusul sesudah chunk tuntas (pass batch4_small/
+batch5_small/emuimm/batch_audio/batch2world dihitung di sana).
+
+## 2026-12-19 sesi Windows sub3: apply chunk + regen ledger 12527
+
+Chunk batch36/37 rerun tuntas (41 grup; `libalc` partial hang
+dikenal, 0 pass). Grup sehat baru: wave15al 88/89, wave34 14/14,
+wave47 12/14, save_wave15 222 pass/298 crash (532 case),
+vehicle_wave14 276 pass/67 fail/643 crash (992 case),
+batch_platform 16/32, batch_coremath tetap 0/7 crash checks=0
+(lapis berikutnya sesudah filter reloc akar C — titik crash di
+patch sink/script, case diag di grup itu ikut crash).
+Apply veto gabungan 59 file: passing 5142 simbol, **raised=247,
+vetoed=55, refused=0**, verified_total **14.345/18.265
+(78,54%)** — game 12.797, library 1.548. Regen ledger dengan lib
+`12527bfd…`: header `docs/PROGRESS.md` kini target `12527bfd…`
+(selaras TARGET.md). Diff ledger terverifikasi per kolom: alamat/
+ukuran/mangled/demangled/class/scope identik; berubah hanya
+status+notes 247 baris raised, `source_file_dwarf` 3725 baris
+(DWARF `12527` menyimpan path `Code/AndNSight/../<Dir>/…` vs
+`ab39` `AndNSight/C:/…/Code/<Dir>/…` — kode identik, string path
+beda), dan `subsystem` 591 baris (klasifikasi path-priority
+generator yang memang dimaksudkan kini aktif oleh path bersih;
+sebelumnya prefix `AndNSight/C:/` membuatnya jatuh ke name-rules/
+Game/Other). Patch generator: normalisasi separator `samptest_ref`
+di Windows (diff kolom itu kini 0).
+28/34/36, batch3/4_coremath+gameplatform, wave47,
+oswrapper_file_tmpfile, hud/animation subset fail.
+
 ## 2026-12-21 rerun batch35-37 prioritas (harness dibuka lagi)
 
 APK rebuild HEAD a61c600 (cases=16296 symbols=26460, signer

@@ -5,13 +5,17 @@ from the original library's symtab: OBJECT -> zeroed .comm of that size,
 FUNC -> bare `ret` stub. Reversed code touching these gets inert state;
 fork-per-case isolation records any resulting crash honestly.
 Usage: gen_stubs.py <dtrev.so> <gtasa.so> <out.S> <provided.so>..."""
-import subprocess, sys, pathlib
+import os, subprocess, sys, pathlib
 
-TC = pathlib.Path.home() / "Android/Sdk/ndk/26.2.11394342/toolchains/llvm/prebuilt/linux-x86_64/bin"
-SYSROOT = pathlib.Path.home() / "Android/Sdk/ndk/26.2.11394342/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/26"
+TC = pathlib.Path(os.environ.get("DT_TC") or pathlib.Path.home() / "Android/Sdk/ndk/26.2.11394342/toolchains/llvm/prebuilt/linux-x86_64/bin")
+SYSROOT = pathlib.Path(os.environ.get("DT_SYSROOT") or pathlib.Path.home() / "Android/Sdk/ndk/26.2.11394342/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/26")
+
+def _tool(name):
+    p = TC / (name + ".exe")
+    return str(p if p.exists() else TC / name)
 
 def nm(args, path):
-    out = subprocess.run([str(TC / "llvm-nm")] + args + [str(path)],
+    out = subprocess.run([_tool("llvm-nm")] + args + [str(path)],
                          capture_output=True, text=True).stdout
     return out.splitlines()
 

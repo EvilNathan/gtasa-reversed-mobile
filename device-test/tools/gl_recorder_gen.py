@@ -363,13 +363,13 @@ def render_header():
 
 
 def emit_cpp(path):
-    open(path, "w").write(render_header())
+    open(path, "w", encoding="utf-8", newline="\n").write(render_header())
     print(f"emit {path}: {len(E)} GOT + {len(DYNAMIC)} dinamis")
 
 
 def check_header(path):
     try:
-        cur = open(path).read()
+        cur = open(path, encoding="utf-8").read()
     except OSError as e:
         print(f"check-header {path}: TIDAK BISA DIBACA ({e})",
               file=sys.stderr)
