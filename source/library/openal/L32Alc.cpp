@@ -1368,7 +1368,12 @@ ALCdevice *alcOpenDevice(const ALCchar *deviceName) {
         SetNullError(err);
         return nullptr;
     }
-    if (!dev->DeviceName) dev->DeviceName = strdup("OpenAL Soft");
+    // Batch58: TANPA strdup nama default sesudah OpenPlayback
+    // sukses. TERAMATI disasm alcOpenDevice 0x2fd864-0x2fd8b0:
+    // cbz w20 -> langsung cek DefaultEffect, tidak ada cek
+    // DeviceName/strdup; batch57 alcOpenDevice 3 (backend tak
+    // mengisi nama) orig langsung open dev=1 vs rev
+    // strdup("OpenAL Soft"). Nama null dibiarkan null.
     // Default slot hanya bila DefaultEffect.type != 0 (TERAMATI
     // 0x2fd8b4 cbz -> LinkDevice). Slot embedded sesudah ALCdevice;
     // InitEffectSlot ter-inline asli 0x2fd8d8-0x2fd938, lalu

@@ -1,8 +1,12 @@
 // Host tests for CTaskSimpleSlideToCoord
 // (source/game/Task/TaskSimpleSlideToCoord.cpp). Recording
-// fakes for every external; stubs for already-reversed
-// symbols are weak (attribute in front of the definition),
-// base/not-yet-reversed ones are strong and live only here.
+// fakes for every external. The recording fakes are STRONG:
+// the real CTask::operator new / RunNamedAnim TUs are now
+// pulled into gtarev transitively, and weak fakes lost to
+// them (operator new dereferenced the null task pool). The
+// test object is first in link order, so with
+// --allow-multiple-definition these strong fakes win over
+// the library definitions and keep this TU isolated.
 // No libc/libm/std:: stubs and no stub for this class's own
 // vtable/typeinfo; the base CTaskSimpleAnim vtable and
 // CTaskSimpleRunNamedAnim typeinfo storage is provided like
@@ -148,31 +152,31 @@ int32 standStillTimeStorage
     asm("_ZN21CTaskSimpleStandStill18ms_iStandStillTimeE");
 } // extern "C"
 
-// --- weak stubs (already reversed) ------------------------------
+// --- strong recording fakes (see header) ------------------------------
 extern "C" {
-__attribute__((weak)) void* StubTaskNew(std::size_t size)
+void* StubTaskNew(std::size_t size)
     asm("_ZN5CTasknwEm");
-__attribute__((weak)) void* StubTaskNew(std::size_t size) {
+void* StubTaskNew(std::size_t size) {
     g_allocSizes.push_back(size);
     void* p = std::malloc(size);
     std::memset(p, 0xAB, size); // poison: untouched bytes visible
     return p;
 }
-__attribute__((weak)) void StubTaskDelete(void* p)
+void StubTaskDelete(void* p)
     asm("_ZN5CTaskdlEPv");
-__attribute__((weak)) void StubTaskDelete(void* p) {
+void StubTaskDelete(void* p) {
     ++g_deleteCalls;
     std::free(p);
 }
-__attribute__((weak)) void StubStopTimer(void*, const void*)
+void StubStopTimer(void*, const void*)
     asm("_ZN5CTask9StopTimerEPK6CEvent");
-__attribute__((weak)) void StubStopTimer(void*, const void*) {}
-__attribute__((weak)) void StubRunNamedCtor(
+void StubStopTimer(void*, const void*) {}
+void StubRunNamedCtor(
     void* self, const char* animName, const char* animGroupName,
     int32 flags, float blendDelta, int32 time, bool dontInterrupt,
     bool runInSequence, bool offsetAtEnd, bool holdLastFrame)
     asm("_ZN23CTaskSimpleRunNamedAnimC2EPKcS1_ifibbbb");
-__attribute__((weak)) void StubRunNamedCtor(
+void StubRunNamedCtor(
     void* self, const char* animName, const char* animGroupName,
     int32 flags, float blendDelta, int32 time, bool dontInterrupt,
     bool runInSequence, bool offsetAtEnd, bool holdLastFrame) {
@@ -204,32 +208,32 @@ __attribute__((weak)) void StubRunNamedCtor(
     Put<CVector>(self, 0x60, CVector(0.0f, 0.0f, 0.0f));
     Put<int32>(self, 0x6C, flags);
 }
-__attribute__((weak)) bool StubRunNamedProcess(void*, void*)
+bool StubRunNamedProcess(void*, void*)
     asm("_ZN23CTaskSimpleRunNamedAnim10ProcessPedEP4CPed");
-__attribute__((weak)) bool StubRunNamedProcess(void*, void*) {
+bool StubRunNamedProcess(void*, void*) {
     ++g_runNamedProcessCalls;
     return g_animFinished;
 }
-__attribute__((weak)) void StubRunNamedSerialize(void*)
+void StubRunNamedSerialize(void*)
     asm("_ZN23CTaskSimpleRunNamedAnim9SerializeEv");
-__attribute__((weak)) void StubRunNamedSerialize(void*) {}
-__attribute__((weak)) void StubSetFinishCallback(void* assoc,
+void StubRunNamedSerialize(void*) {}
+void StubSetFinishCallback(void* assoc,
                                                  void* callback,
                                                  void* data)
     asm("_ZN21CAnimBlendAssociation17SetFinishCallbackEPFvPS_PvES1_");
-__attribute__((weak)) void StubSetFinishCallback(void* assoc,
+void StubSetFinishCallback(void* assoc,
                                                  void* callback,
                                                  void* data) {
     g_finishCalls.push_back({assoc, callback, data});
 }
-__attribute__((weak)) bool StubIsPlayer(const void*)
+bool StubIsPlayer(const void*)
     asm("_ZNK4CPed8IsPlayerEv");
-__attribute__((weak)) bool StubIsPlayer(const void*) {
+bool StubIsPlayer(const void*) {
     return g_isPlayer;
 }
-__attribute__((weak)) float StubLimitRadianAngle(float angle)
+float StubLimitRadianAngle(float angle)
     asm("_ZN8CGeneral16LimitRadianAngleEf");
-__attribute__((weak)) float StubLimitRadianAngle(float angle) {
+float StubLimitRadianAngle(float angle) {
     ++g_limitCalls;
     return angle;
 }

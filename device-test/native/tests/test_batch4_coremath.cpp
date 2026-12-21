@@ -1631,7 +1631,10 @@ Sink g_sinks[] = {
     {"_ZN9CColStore18RemoveAllCollisionEv", "CColStore::RemoveAllCollision", "", 'I', "", "", ""},
     {"_ZN9CColStore20LoadAllBoundingBoxesEv", "CColStore::LoadAllBoundingBoxes", "", 'P', "", "", ""},
     {"_ZN9CColStore24BoundingBoxesPostProcessEv", "CColStore::BoundingBoxesPostProcess", "", 'I', "", "", ""},
-    {"_ZN9CGangWars14GangWarGoingOnEv", "CGangWars::GangWarGoingOn", "p", 'I', "", "", ""},
+    // batch58: GangWarGoingOn statis tanpa argumen; spec
+    // "p" lama mencatat sampah register x0 (batch57
+    // firerope logdiff@14 orig F19 vs rev F22).
+    {"_ZN9CGangWars14GangWarGoingOnEv", "CGangWars::GangWarGoingOn", "", 'I', "", "", ""},
     {"_ZN9CIplStore10AddIplSlotEPKc", "CIplStore::AddIplSlot", "s", 'I', "", "", ""},
     {"_ZN9CIplStore11FindIplSlotEPKc", "CIplStore::FindIplSlot", "s", 'I', "", "", ""},
     {"_ZN9CIplStore16SetupRelatedIplsEPKciPP7CEntity", "CIplStore::SetupRelatedIpls", "pip", 'I', "", "", ""},
@@ -4315,6 +4318,18 @@ void gptr(const char* name, size_t off, int fabIdx,
     gw<void*>(name, off,
               fabIdx < 0 ? nullptr : (void*)(fab(fabIdx) + fabOff));
 }
+// batch58: pola batch3 -- pointer ke storage global lain
+// (atau dirinya) per sisi, untuk sentinel list inline.
+void gptrToGlobal(const char* dst, size_t off, const char* src,
+                  size_t soff) {
+    int d = globalId(dst), s = globalId(src);
+    if (d < 0 || s < 0) return;
+    for (int side = 0; side < 2; ++side)
+        if (side == 0 || !g_globals[d].shared)
+            at<void*>(g_globals[d].storage[side], off) =
+                static_cast<unsigned char*>(g_globals[s].storage[side]) +
+                soff;
+}
 void seedGlobalsDefault() {
     for (auto& g : g_globals) {
         if (g.keep) continue;
@@ -4773,8 +4788,20 @@ void commonSeed() {
     gw<float>("_ZN9CRenderer20ms_vecCameraPositionE", 8, 10.0f);
     std::memset(fab(18), 0, 0x100);
     setPtr(18, 0, -1); setPtr(18, 8, 18); setPtr(18, 0x10, 18);
-    gptr("_ZN18CVisibilityPlugins17m_alphaEntityListE", 0, 18);
-    gptr("_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE", 0, 18);
+    // batch58: alpha list objek inline 168B, bukan pointer
+    // fab18: PreRender/RenderList jalan link=list+0x20,
+    // sentinel=list+0x28 (disasm CRenderer::PreRender
+    // 0x4F4E5C). Seed lama link null -> crash/asing
+    // render. Sentinel kosong per sisi:
+    gptrToGlobal("_ZN18CVisibilityPlugins17m_alphaEntityListE",
+                 0x20,
+                 "_ZN18CVisibilityPlugins17m_alphaEntityListE",
+                 0x28);
+    gptrToGlobal(
+        "_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE",
+        0x20,
+        "_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE",
+        0x28);
     poolSeed("_ZN6CPools11ms_pPedPoolE", 11, 12, 13, 0);
     poolSeed("_ZN6CPools15ms_pVehiclePoolE", 11, 12, 13, 0);
     poolSeed("_ZN6CPools14ms_pObjectPoolE", 11, 12, 13, 0);

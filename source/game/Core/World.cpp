@@ -1423,11 +1423,14 @@ void CWorld::TriggerExplosionSectorList(CPtrList& list,
         if (!e->m_nFlags.bUsesCollision || e->m_nFlags.bIsStatic ||
             e->m_nFlags.bIsStaticWaitingForCollision)
             return;
-        const float invDist = 1.0f / std::max(dist, 0.01f);
+        // batch58: fmaxnm/fminnm orig (0x50B3A4/0x50B3C0/
+        // 0x50B3D4), bukan std::max/min: NaN dibuang ke
+        // operand lain, std::max/min mempertahankannya.
+        const float invDist = 1.0f / std::fmax(dist, 0.01f);
         CVector dir(delta.x * invDist, delta.y * invDist,
-                    std::max(delta.z * invDist, 0.0f));
+                    std::fmax(delta.z * invDist, 0.0f));
         const float ratio =
-            std::min(2.0f * (radius - dist) / radius, 1.0f);
+            std::fmin(2.0f * (radius - dist) / radius, 1.0f);
         factor = ratio;
         const float mass = Field<float>(e, 0xB0); // m_fMass
         float forceMag = ratio * scale * (mass / 1400.0f);
@@ -1444,17 +1447,29 @@ void CWorld::TriggerExplosionSectorList(CPtrList& list,
             const CVector moveSpeed = Field<CVector>(e, 0x68);
             const float dot = moveSpeed.x * dir.x + moveSpeed.y * dir.y +
                               moveSpeed.z * dir.z;
-            if (dir.z * dot > forceMag * 4.0f)
-                forceMag = std::max(forceMag - dir.z * dot, 0.0f);
-            physical->ApplyMoveForce(CVector(dir.x * forceMag,
-                                             dir.y * forceMag,
-                                             dir.z * forceMag));
+            // batch58 TERAMATI disasm orig 0x50B510-0x50B52C:
+            // yang dibandingkan/dikurangkan mass*dot,
+            // bukan dir.z*dot rev lama.
+            if (mass * dot > forceMag * 4.0f)
+                forceMag = std::fmax(forceMag - mass * dot, 0.0f);
+            const CVector moveForce(dir.x * forceMag,
+                                    dir.y * forceMag,
+                                    dir.z * forceMag);
+            physical->ApplyMoveForce(moveForce);
             const float turnMass = Field<float>(e, 0xB4);
-            const float turnRatio = std::min(turnMass / mass, scale);
+            // batch58 TERAMATI disasm orig 0x50B558-0x50B59C:
+            // turnForce = moveForce *
+            // fminnm(turnMass/mass, scale) (slot stack dir
+            // ditimpa moveForce sebelum dibaca lagi), bukan
+            // dir*turnRatio rev lama. Batch57 explosion
+            // mass=0: orig force (0,0,0), rev NaN
+            // (dir.z 0.2 * std::min(0/0,1)=NaN).
+            const float turnRatio = std::fmin(turnMass / mass, scale);
             const float sphereRadius = BoundRadius(e);
             physical->ApplyTurnForce(
-                CVector(dir.x * turnRatio, dir.y * turnRatio,
-                        dir.z * turnRatio),
+                CVector(moveForce.x * turnRatio,
+                        moveForce.y * turnRatio,
+                        moveForce.z * turnRatio),
                 CVector(0.0f, 0.0f, sphereRadius * 0.5f));
             reinterpret_cast<CObject*>(e)->ObjectDamage(
                 ratio * 300.0f, nullptr, nullptr, entityB,

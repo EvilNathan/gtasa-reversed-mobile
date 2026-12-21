@@ -445,8 +445,8 @@ int main() {
     assert(Fight::GetHitLevel("LL") == 5);
     assert(Fight::GetHitLevel("GL") == 6);
     assert(Fight::GetHitLevel("XX") == 7);
-    assert(Fight::GetHitSound(1) == 0x3E);
-    assert(Fight::GetHitSound(2) == 0x3D);
+    assert(Fight::GetHitSound(1) == 0x3D);
+    assert(Fight::GetHitSound(2) == 0x3E);
     assert(Fight::GetHitSound(8) == 0x44);
     assert(Fight::GetHitSound(99) == 0x3E);
     char knife[] = "KNIFE";

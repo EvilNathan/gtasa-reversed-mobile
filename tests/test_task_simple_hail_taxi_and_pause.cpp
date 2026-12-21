@@ -1,9 +1,11 @@
 // Host tests for CTaskSimpleHailTaxiAndPause
 // (source/game/Task/TaskSimpleHailTaxiAndPause.cpp). Recording fakes
-// for every external; stubs for already-reversed symbols
-// are weak (attribute in front of the out-of-line
-// definition), base / not-yet-reversed ones with weak
-// inert stubs in tests/collision_stubs.cpp are strong. No
+// for every external.
+// Recording stubs are strong: the real reversed base
+// bodies get pulled into gtarev via base vtable/typeinfo
+// references and would override weak fakes; the suite
+// links --allow-multiple-definition, test object first,
+// so the fakes win. No
 // libc/libm/std:: or global new/delete stubs (malloc/free
 // are the real ones) and no stub for this class's own
 // vtable/typeinfo (only the base CTaskSimpleRunTimedAnim/CTaskSimpleAnim
@@ -98,19 +100,19 @@ char taskSimpleAnimVtable[128] asm("_ZTV15CTaskSimpleAnim");
 uint8 useDataFenceStorage asm("UseDataFence");
 } // extern "C"
 
-// --- weak stubs (already reversed) ------------------------------
+// --- strong stubs (already reversed) ----------------------------
 extern "C" {
 // CTaskSimpleRunTimedAnim long ctor: records the constants
 // and emulates the real ctor's field writes (poisoned flag
 // bits 3..7 and pad bytes survive, timer zeroed, task type
 // truncated to uint16).
-__attribute__((weak)) void StubRunTimedAnimCtor(
+void StubRunTimedAnimCtor(
     void* self, int32 group, int32 anim, float blend,
     float blendOut, int32 duration, int32 type, const char* name,
     bool hold)
     asm("_ZN23CTaskSimpleRunTimedAnimC2E12AssocGroupId"
         "11AnimationIdffiiPKcb");
-__attribute__((weak)) void StubRunTimedAnimCtor(
+void StubRunTimedAnimCtor(
     void* self, int32 group, int32 anim, float blend,
     float blendOut, int32 duration, int32 type, const char* name,
     bool hold) {
@@ -132,66 +134,65 @@ __attribute__((weak)) void StubRunTimedAnimCtor(
     Put<uint8>(self, 0x39, 0); // timer stopped
     Put<uint16>(self, 0x3C, static_cast<uint16>(type));
 }
-__attribute__((weak)) int32 StubGetTaskType(const void* self)
+int32 StubGetTaskType(const void* self)
     asm("_ZNK23CTaskSimpleRunTimedAnim11GetTaskTypeEv");
-__attribute__((weak)) int32 StubGetTaskType(const void* self) {
+int32 StubGetTaskType(const void* self) {
     return Get<uint16>(self, 0x3C);
 }
-__attribute__((weak)) bool StubProcessPed(void*, void*)
+bool StubProcessPed(void*, void*)
     asm("_ZN23CTaskSimpleRunTimedAnim10ProcessPedEP4CPed");
-__attribute__((weak)) bool StubProcessPed(void*, void*) {
+bool StubProcessPed(void*, void*) {
     ++g_processCalls;
     return true;
 }
-__attribute__((weak)) bool StubMakeAbortable(void*, void*, int32,
+bool StubMakeAbortable(void*, void*, int32,
                                              const void*)
     asm("_ZN15CTaskSimpleAnim13MakeAbortableEP4CPediPK6CEvent");
-__attribute__((weak)) bool StubMakeAbortable(void*, void*, int32,
+bool StubMakeAbortable(void*, void*, int32,
                                              const void*) {
     ++g_abortCalls;
     return true;
 }
-__attribute__((weak)) void StubSave(void* data, int32 size)
+void StubSave(void* data, int32 size)
     asm("_ZN19CGenericGameStorage21_SaveDataToWorkBufferEPvi");
-__attribute__((weak)) void StubSave(void* data, int32 size) {
+void StubSave(void* data, int32 size) {
     const char* p = static_cast<const char*>(data);
     g_save.insert(g_save.end(), p, p + size);
 }
 } // extern "C"
 
-// --- weak stubs (reversed) + strong (unmapped, weak inert
-// in tests/collision_stubs.cpp: DefaultAnimCB/AddDataFence/
-// ClassSerializeError) --------------------------------------
+// --- strong stubs (reversed + unmapped DefaultAnimCB/
+// AddDataFence/ClassSerializeError) ---------------------------
 extern "C" {
-__attribute__((weak)) void* StubTaskNew(std::size_t size) asm("_ZN5CTasknwEm");
-__attribute__((weak)) void* StubTaskNew(std::size_t size) {
+void* StubTaskNew(std::size_t size) asm("_ZN5CTasknwEm");
+void* StubTaskNew(std::size_t size) {
     g_allocSizes.push_back(size);
     void* p = std::malloc(size);
     std::memset(p, 0xAB, size); // poison: untouched bytes visible
     return p;
 }
-__attribute__((weak)) void StubTaskDelete(void* p) asm("_ZN5CTaskdlEPv");
-__attribute__((weak)) void StubTaskDelete(void* p) {
+void StubTaskDelete(void* p) asm("_ZN5CTaskdlEPv");
+void StubTaskDelete(void* p) {
     ++g_deleteCalls;
     std::free(p);
 }
-__attribute__((weak)) void StubTaskSimpleCtor(void* self) asm("_ZN11CTaskSimpleC2Ev");
-__attribute__((weak)) void StubTaskSimpleCtor(void* self) { Put<void*>(self, 0x8, nullptr); }
-__attribute__((weak)) void StubTaskSimpleDtor(void*) asm("_ZN11CTaskSimpleD2Ev");
-__attribute__((weak)) void StubTaskSimpleDtor(void*) {}
-__attribute__((weak)) void* StubGetSubTask(const void*) asm("_ZNK11CTaskSimple10GetSubTaskEv");
-__attribute__((weak)) void* StubGetSubTask(const void*) { return nullptr; }
-__attribute__((weak)) bool StubIsSimple(const void*) asm("_ZNK11CTaskSimple12IsSimpleTaskEv");
-__attribute__((weak)) bool StubIsSimple(const void*) { return true; }
-__attribute__((weak)) bool StubSetPedPosition(void*, void*)
+void StubTaskSimpleCtor(void* self) asm("_ZN11CTaskSimpleC2Ev");
+void StubTaskSimpleCtor(void* self) { Put<void*>(self, 0x8, nullptr); }
+void StubTaskSimpleDtor(void*) asm("_ZN11CTaskSimpleD2Ev");
+void StubTaskSimpleDtor(void*) {}
+void* StubGetSubTask(const void*) asm("_ZNK11CTaskSimple10GetSubTaskEv");
+void* StubGetSubTask(const void*) { return nullptr; }
+bool StubIsSimple(const void*) asm("_ZNK11CTaskSimple12IsSimpleTaskEv");
+bool StubIsSimple(const void*) { return true; }
+bool StubSetPedPosition(void*, void*)
     asm("_ZN11CTaskSimple14SetPedPositionEP4CPed");
-__attribute__((weak)) bool StubSetPedPosition(void*, void*) { return false; }
-__attribute__((weak)) void StubStopTimer(void*, const void*)
+bool StubSetPedPosition(void*, void*) { return false; }
+void StubStopTimer(void*, const void*)
     asm("_ZN5CTask9StopTimerEPK6CEvent");
-__attribute__((weak)) void StubStopTimer(void*, const void*) {}
-__attribute__((weak)) void StubSetFinishCallback(void* assoc, void* callback, void* data)
+void StubStopTimer(void*, const void*) {}
+void StubSetFinishCallback(void* assoc, void* callback, void* data)
     asm("_ZN21CAnimBlendAssociation17SetFinishCallbackEPFvPS_PvES1_");
-__attribute__((weak)) void StubSetFinishCallback(void* assoc, void* callback, void* data) {
+void StubSetFinishCallback(void* assoc, void* callback, void* data) {
     g_finishCalls.push_back({assoc, callback, data});
 }
 void StubDefaultAnimCB(void*, void*)

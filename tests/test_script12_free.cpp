@@ -60,6 +60,7 @@ static void* ctlOutEffect;
 static void* ctlOutEntity;
 static void* ctlEffectInUse;
 static void* ctlEventSeen;
+static char ctlEventCopy[0x40];
 static int32 ctlGiveHandle, ctlGiveType;
 static void* ctlGiveTask;
 static bool ctlPedDead;
@@ -418,6 +419,9 @@ void* stubEventGroupAdd(void*, char& event, bool)
 void* stubEventGroupAdd(void*, char& event, bool) {
     Log("EventGroupAdd");
     ctlEventSeen = &event;
+    // The event lives on the caller stack; snapshot it
+    // before Run returns and the stack is reused.
+    std::memcpy(ctlEventCopy, &event, sizeof(ctlEventCopy));
     return nullptr;
 }
 void stubEventAttractorCtor(void* self, void*, void*, uint8)
@@ -1149,8 +1153,8 @@ int main() {
     CHECK(LogHas("EventGroupAdd"));
     CHECK(LogHas("SetEffectInUse"));
     CHECK(ctlEventSeen &&
-          *reinterpret_cast<int16*>(
-              static_cast<char*>(ctlEventSeen) + 0x0E) == 0xE9);
+          *reinterpret_cast<int16*>(ctlEventCopy + 0x0E) ==
+              0xE9);
     ResetWorld();
     ctlOutEffect = nullptr;
     Run(2208, {-1, FB(5), 0, FB(0), FB(0), FB(0)}, {"TEST"});

@@ -336,7 +336,8 @@ int main() {
     hud->SaveToDisk();
     CHECK(fileWrites.find(";User defined touch control") == 0);
     CHECK(fileWrites.find(
-              "PositionAndScale 200, 200, SCALE_MEDIUM; POS0\n") !=
+              // Orig format has a space before ';' (batch46).
+              "PositionAndScale 200, 200, SCALE_MEDIUM ; POS0\n") !=
           std::string::npos);
     CHECK(loadFromFileCount > 0);
 

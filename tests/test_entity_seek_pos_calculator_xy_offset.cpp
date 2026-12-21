@@ -22,6 +22,11 @@
 
 #define CHECK(x) assert(x)
 
+// Address of the override, for the fake vtable in main().
+extern "C" char g_xyComputeSymbol[] asm(
+    "_ZNK32CEntitySeekPosCalculatorXYOffset20"
+    "ComputeEntitySeekPosERK4CPedRK7CEntityR7CVector");
+
 namespace {
 
 int g_clearCalls = 0;
@@ -144,8 +149,18 @@ int main() {
     }
 
     // Virtual dispatch through the base reaches the override
-    // (single vtable slot), not the base no-op.
+    // (single vtable slot), not the base no-op. The weak BSS
+    // vtable stub in collision_stubs.cpp wins over the real
+    // vtable at host link time (zero-filled, so the ctor
+    // vptr points at null slots), so install a fake vtable
+    // whose single slot is the override before dispatching.
     {
+        // A pointer-to-member of a virtual function encodes
+        // the vtable offset, not the code address, so take
+        // the override address from its mangled symbol.
+        static void* fakeVtable[3] = {nullptr, nullptr,
+                                      g_xyComputeSymbol};
+        *reinterpret_cast<void**>(&calc) = fakeVtable + 2;
         calc.m_vOffset = CVector(1.0f, 1.0f, 1.0f);
         const CEntitySeekPosCalculator& baseRef = calc;
         CVector out(0.0f, 0.0f, 0.0f);

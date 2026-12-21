@@ -587,6 +587,12 @@ void fill_window(DeflateState* s) {
     }
     if (strm->avail_in == 0) { sync_compat(s); return; }
     unsigned n = std::min(more, strm->avail_in);
+    // Batch58: n==0 (more==0, avail_in>0) orig melewati
+    // adler+memcpy sama sekali. TERAMATI disasm fill_window
+    // 0x2affa4 cbz w21 -> 0x2b0010 + batch57 fill_window 0
+    // log @3 orig langsung snap totalIn=436 vs rev
+    // memcpy(n=0) terlog recorder.
+    if (n == 0) { sync_compat(s); return; }
     if (s->noheader == 0) {
         strm->adler = ::adler32(strm->adler, strm->next_in, n);
     }

@@ -127,22 +127,22 @@ uint8 useDataFence asm("UseDataFence") = 0;
 int32 timerMs asm("_ZN6CTimer22m_snTimeInMillisecondsE") = 0;
 } // extern "C"
 
-// --- weak stubs (already reversed) ------------------------------
+// --- strong recording fakes (see header) ------------------------------
 extern "C" {
-__attribute__((weak)) uint8 StubIsAlive(const void*)
+uint8 StubIsAlive(const void*)
     asm("_ZNK4CPed7IsAliveEv");
-__attribute__((weak)) uint8 StubIsAlive(const void*) {
+uint8 StubIsAlive(const void*) {
     return g_isAlive;
 }
-__attribute__((weak)) uint8 StubIsPlayer(const void*)
+uint8 StubIsPlayer(const void*)
     asm("_ZNK4CPed8IsPlayerEv");
-__attribute__((weak)) uint8 StubIsPlayer(const void*) {
+uint8 StubIsPlayer(const void*) {
     return g_isPlayer;
 }
-__attribute__((weak)) void* StubGetAssociation(void* clump,
+void* StubGetAssociation(void* clump,
                                                uint32 animId)
     asm("_Z30RpAnimBlendClumpGetAssociationP7RpClumpj");
-__attribute__((weak)) void* StubGetAssociation(void* clump,
+void* StubGetAssociation(void* clump,
                                                uint32 animId) {
     g_assocCalls.emplace_back(clump, animId);
     if (animId == 12 && g_hasAssoc12)
@@ -151,9 +151,9 @@ __attribute__((weak)) void* StubGetAssociation(void* clump,
         return reinterpret_cast<void*>(0xA160);
     return nullptr;
 }
-__attribute__((weak)) void StubSave(void* data, int32 size)
+void StubSave(void* data, int32 size)
     asm("_ZN19CGenericGameStorage21_SaveDataToWorkBufferEPvi");
-__attribute__((weak)) void StubSave(void* data, int32 size) {
+void StubSave(void* data, int32 size) {
     const char* p = static_cast<const char*>(data);
     g_save.insert(g_save.end(), p, p + size);
 }
@@ -214,7 +214,19 @@ void StubSerializeError(int32 expected, int32 actual) {
 }
 } // extern "C"
 
+extern "C" {
+// Anchor: only the real TaskComplexFacial TU defines this,
+// so referencing it pulls that TU from gtarev (see header).
+int32 FacialGetTaskTypeAnchor(const void*)
+    asm("_ZNK18CTaskComplexFacial11GetTaskTypeEv");
+} // extern "C"
+
 int main() {
+    // Volatile store: a plain != nullptr check is optimized
+    // away and would not pull the real TU.
+    static int32 (*volatile anchor)(const void*) =
+        &FacialGetTaskTypeAnchor;
+    assert(anchor != nullptr);
     // Ctor: requests -1, talking/stopAll 0, request times
     // poisoned (untouched), chews roll from rand().
     ResetFakes();

@@ -2855,20 +2855,25 @@ void CVehicle::AddUpgrade(int32 modelIndex, int32 upgradeIndex) {
 int32 CVehicle::AddVehicleUpgrade(int32 upgrade) {
     CBaseModelInfo* mi = CModelInfo::ms_modelInfoPtrs[upgrade];
     int32 result = -1;
-    int32 modId = At<int8>(mi, 0x23);
+    // Orig 0x6AFF84: modId is bits 10..14 of the uint16 at
+    // mi+0x2C, usesVehDummy is bit 8 (not int8 +0x23/byte +0x24).
+    const uint16 miFlags = At<uint16>(mi, 0x2C);
+    int32 modId = (miFlags >> 10) & 0x1F;
     if (!SetVehicleUpgradeFlags(upgrade, modId, result)) {
         int16 other = CVehicleModelInfo::ms_linkedUpgrades
                           .FindOtherUpgrade(
                               static_cast<int16>(upgrade));
-        if (At<uint8>(mi, 0x24)) { // uses veh dummy
+        if (miFlags & 0x100) { // uses veh dummy
             result = GetReplacementUpgrade(modId);
             AddReplacementUpgrade(upgrade, modId);
             if (modId == 2) { // spoiler (INFERENSI)
+                // Orig 0x6B0078: wheelScale = mi+0x70, wheel
+                // nodes 5/4/7 (not 13/12/14).
                 m_wheelScale =
-                    At<float>(VehicleModelInfoOf(this), 0x670);
-                AddReplacementUpgrade(upgrade, 13);
-                AddReplacementUpgrade(upgrade, 12);
-                AddReplacementUpgrade(upgrade, 14);
+                    At<float>(VehicleModelInfoOf(this), 0x70);
+                AddReplacementUpgrade(upgrade, 5);
+                AddReplacementUpgrade(upgrade, 4);
+                AddReplacementUpgrade(upgrade, 7);
                 if (m_baseVehicleType == 0) {
                     if (upgrade == MI_OFFROAD_WHEEL)
                         At<uint32>(pHandling, 0xD0) |= 0x80000;
@@ -2883,8 +2888,9 @@ int32 CVehicle::AddVehicleUpgrade(int32 upgrade) {
         if (other != -1) {
             CBaseModelInfo* miOther =
                 CModelInfo::ms_modelInfoPtrs[other];
-            int32 otherMod = At<int8>(miOther, 0x23);
-            if (At<uint8>(miOther, 0x24))
+            const uint16 otherFlags = At<uint16>(miOther, 0x2C);
+            int32 otherMod = (otherFlags >> 10) & 0x1F;
+            if (otherFlags & 0x100)
                 AddReplacementUpgrade(other, otherMod);
             else
                 AddUpgrade(other, otherMod);
@@ -2905,19 +2911,22 @@ int32 CVehicle::AddVehicleUpgrade(int32 upgrade) {
 // 0x6B0718
 void CVehicle::RemoveVehicleUpgrade(int32 upgrade) {
     CBaseModelInfo* mi = CModelInfo::ms_modelInfoPtrs[upgrade];
-    int32 modId = At<int8>(mi, 0x23);
+    // Orig 0x6B0748: same mi+0x2C bitfield as AddVehicleUpgrade.
+    const uint16 miFlags = At<uint16>(mi, 0x2C);
+    int32 modId = (miFlags >> 10) & 0x1F;
     if (ClearVehicleUpgradeFlags(upgrade, modId))
         return;
     int16 other = CVehicleModelInfo::ms_linkedUpgrades
                       .FindOtherUpgrade(
                           static_cast<int16>(upgrade));
-    if (At<uint8>(mi, 0x24)) {
+    if (miFlags & 0x100) {
         RemoveReplacementUpgrade(modId);
         if (modId == 2) {
             m_wheelScale = 1.0f;
-            RemoveReplacementUpgrade(13);
-            RemoveReplacementUpgrade(12);
-            RemoveReplacementUpgrade(14);
+            // Orig 0x6B07FC: wheel nodes 5/4/7.
+            RemoveReplacementUpgrade(5);
+            RemoveReplacementUpgrade(4);
+            RemoveReplacementUpgrade(7);
         }
     } else {
         RemoveUpgrade(modId);
@@ -2925,8 +2934,9 @@ void CVehicle::RemoveVehicleUpgrade(int32 upgrade) {
     if (other != -1) {
         CBaseModelInfo* miOther =
             CModelInfo::ms_modelInfoPtrs[other];
-        int32 otherMod = At<int8>(miOther, 0x23);
-        if (At<uint8>(miOther, 0x24))
+        const uint16 otherFlags = At<uint16>(miOther, 0x2C);
+        int32 otherMod = (otherFlags >> 10) & 0x1F;
+        if (otherFlags & 0x100)
             RemoveReplacementUpgrade(otherMod);
         else
             RemoveUpgrade(otherMod);
@@ -3055,7 +3065,8 @@ void CVehicle::SetTransmissionRotation(RwFrame* component,
     mat.UpdateRW();
 }
 
-// 0x6ADB28
+// 0x6ADB28. Static in orig (x0=atomic, w1=alpha); rev was
+// non-static, so the A/B entry passed the vehicle as atomic.
 void CVehicle::SetComponentAtomicAlpha(RpAtomic* atomic,
                                        int32 alpha) {
     void* geometry = At<void*>(atomic, 0x30);

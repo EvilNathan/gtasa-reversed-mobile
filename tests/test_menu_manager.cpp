@@ -419,7 +419,6 @@ CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_) {
     b = b_;
     a = a_;
 }
-CRGBA::~CRGBA() {}
 CSprite2d::CSprite2d() : m_pTexture(nullptr) {}
 CSprite2d::~CSprite2d() {}
 void CSprite2d::Delete() { cntDeleteSprite++; }

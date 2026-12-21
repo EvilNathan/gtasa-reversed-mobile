@@ -179,7 +179,9 @@ int main() {
     mh->do_layer = do_layer_stub;
     assert(INT123_decode_update(mh) == 0);
     assert(mh->new_format == 1 && mh->down_sample == 0);
-    assert(mh->outblock == 1152 * 2 * 2 && mh->single == 3);
+    // Batch48: output stereo -> single=-1 (SINGLE_STEREO),
+    // bukan 3 (SINGLE_MIX, hanya output mono).
+    assert(mh->outblock == 1152 * 2 * 2 && mh->single == -1);
     long num = -1; unsigned char *audio = nullptr; std::size_t bytes = 0;
     mh->to_decode = 1;
     assert(mpg123_framebyframe_decode(mh, &num, &audio, &bytes) == 0);

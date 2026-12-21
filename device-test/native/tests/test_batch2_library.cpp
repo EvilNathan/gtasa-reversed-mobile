@@ -3788,20 +3788,25 @@ void case_batch2_dsp(dt::Ctx& c) {
             gGain.v<float>(side) = 1.5f;
             callClaimVoid(
                 [&] { revFn[side](state, dev, props); });
+            // Batch58: dump dipecah per kelompok; satu baris
+            // lama terpotong di firstFail sebelum sisi rev
+            // terbaca (batch57 verb @20 decay orig saja).
             out("reverb process=" + ptrTag(atc<void*>(state, 0x18)) +
                 " lp=" + floatDump(
                     reinterpret_cast<float*>(state + 0x2c), 1) +
                 " phase=" + num(atc<unsigned>(state, 0x48)) +
                 " period=" + num(atc<unsigned>(state, 0x4c)) +
                 " refl=" + num(atc<int>(state, 0x70)) +
-                " late=" + num(atc<int>(state, 0x74)) +
-                " early=" + floatDump(
+                " late=" + num(atc<int>(state, 0x74)));
+            out("reverb early=" + floatDump(
                     reinterpret_cast<float*>(state + 0x78), 5) +
                 " earlyGains=" + floatDump(
-                    reinterpret_cast<float*>(state + 0xe0), 9) +
-                " decay=" + floatDump(
-                    reinterpret_cast<float*>(state + 0x128), 16) +
-                " lateGains=" + floatDump(
+                    reinterpret_cast<float*>(state + 0xe0), 9));
+            out("reverb decay=" + floatDump(
+                    reinterpret_cast<float*>(state + 0x128), 8) +
+                " decay2=" + floatDump(
+                    reinterpret_cast<float*>(state + 0x148), 8));
+            out("reverb lateGains=" + floatDump(
                     reinterpret_cast<float*>(state + 0x218), 9) +
                 " echo=" + floatDump(
                     reinterpret_cast<float*>(state + 0x240), 20) +

@@ -321,7 +321,7 @@ void png_handle_unknown(png_structp, png_infop, png_uint_32, int); // 0x2a1274
 void png_handle_sPLT(png_structp, png_infop, png_uint_32); // 0x29f634
 void png_combine_row(png_const_structp, png_bytep, int); // 0x2a154c
 void png_do_read_interlace(png_row_info*, png_bytep, int); // 0x2a1bc4
-void png_read_filter_row(png_structp, png_row_info*, png_bytep, png_const_bytep); // 0x2a1f78
+void png_read_filter_row(png_structp, png_row_info*, png_bytep, png_const_bytep, int); // 0x2a1f78, arg5=filter (w4)
 void png_read_IDAT_data(png_structp, png_bytep, png_size_t); // 0x2a1ff8
 void png_read_finish_IDAT(png_structp);                 // 0x2a2250
 void png_read_finish_row(png_structp);                  // 0x2a22d8

@@ -867,7 +867,8 @@ public:
     void ApplyBoatWaterResistance(tBoatHandlingData* handling,
                                   float a);      // 0x6AD450
     void DoBoatSplashes(float speed);            // 0x6AD608
-    void SetComponentAtomicAlpha(RpAtomic* atomic, int32 alpha); // 0x6ADB28
+    // Orig 0x6ADB28 is static: x0=atomic, w1=alpha (no this).
+    static void SetComponentAtomicAlpha(RpAtomic* atomic, int32 alpha);
     void UpdateClumpAlpha();                     // 0x6ADB48
     void DoSunGlare();                           // 0x6ADBA4
     void UpdatePassengerList();                  // 0x6AE0AC

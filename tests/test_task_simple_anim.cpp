@@ -1,8 +1,11 @@
 // Host tests for CTaskSimpleAnim
 // (source/game/Task/TaskSimpleAnim.cpp). Recording fakes for
-// every external; stubs for already-reversed symbols are
-// weak (attribute in front of the definition), base/not-yet-
-// reversed ones are strong and live only here. No libc/libm/
+// every external.
+// Recording stubs are strong: the real reversed base
+// bodies get pulled into gtarev via base vtable/typeinfo
+// references and would override weak fakes; the suite
+// links --allow-multiple-definition, test object first,
+// so the fakes win. No libc/libm/
 // std:: or global new/delete stubs, and no stub for this
 // class's own vtable/typeinfo; the base class CTaskSimple
 // typeinfo storage is provided like the other task tests.
@@ -129,72 +132,72 @@ extern "C" {
 char taskSimpleTypeInfo[32] asm("_ZTI11CTaskSimple");
 } // extern "C"
 
-// --- weak stubs (already reversed) ------------------------------
+// --- strong stubs (already reversed) ----------------------------
 extern "C" {
-__attribute__((weak)) void* StubBlendAnimation(void* clump,
+void* StubBlendAnimation(void* clump,
                                                int32 group,
                                                int32 anim,
                                                float blend)
     asm("_ZN12CAnimManager14BlendAnimationEP7RpClump"
         "12AssocGroupId11AnimationIdf");
-__attribute__((weak)) void* StubBlendAnimation(void* clump,
+void* StubBlendAnimation(void* clump,
                                                int32 group,
                                                int32 anim,
                                                float blend) {
     g_blends.push_back({clump, group, anim, blend});
     return g_anim.b;
 }
-__attribute__((weak)) void StubSetFinishCallback(void* assoc,
+void StubSetFinishCallback(void* assoc,
                                                  void* callback,
                                                  void* data)
     asm("_ZN21CAnimBlendAssociation17SetFinishCallbackE"
         "PFvPS_PvES1_");
-__attribute__((weak)) void StubSetFinishCallback(void* assoc,
+void StubSetFinishCallback(void* assoc,
                                                  void* callback,
                                                  void* data) {
     g_finishCalls.push_back({assoc, callback, data});
 }
-__attribute__((weak)) void* StubTaskNew(std::size_t size)
+void* StubTaskNew(std::size_t size)
     asm("_ZN5CTasknwEm");
-__attribute__((weak)) void* StubTaskNew(std::size_t size) {
+void* StubTaskNew(std::size_t size) {
     g_taskAllocSizes.push_back(size);
     void* p = std::malloc(size);
     std::memset(p, 0xAB, size); // poison: untouched bytes visible
     return p;
 }
-__attribute__((weak)) void StubTaskDelete(void* p)
+void StubTaskDelete(void* p)
     asm("_ZN5CTaskdlEPv");
-__attribute__((weak)) void StubTaskDelete(void* p) {
+void StubTaskDelete(void* p) {
     g_taskDeletes.push_back(p);
     std::free(p);
 }
-__attribute__((weak)) void StubTaskSimpleCtor(void* self)
+void StubTaskSimpleCtor(void* self)
     asm("_ZN11CTaskSimpleC2Ev");
-__attribute__((weak)) void StubTaskSimpleCtor(void* self) {
+void StubTaskSimpleCtor(void* self) {
     Put<void*>(self, 0x8, nullptr);
 }
-__attribute__((weak)) void StubTaskSimpleDtor(void*)
+void StubTaskSimpleDtor(void*)
     asm("_ZN11CTaskSimpleD2Ev");
-__attribute__((weak)) void StubTaskSimpleDtor(void*) {}
-__attribute__((weak)) void* StubGetSubTask(const void*)
+void StubTaskSimpleDtor(void*) {}
+void* StubGetSubTask(const void*)
     asm("_ZNK11CTaskSimple10GetSubTaskEv");
-__attribute__((weak)) void* StubGetSubTask(const void*) {
+void* StubGetSubTask(const void*) {
     return nullptr;
 }
-__attribute__((weak)) bool StubIsSimple(const void*)
+bool StubIsSimple(const void*)
     asm("_ZNK11CTaskSimple12IsSimpleTaskEv");
-__attribute__((weak)) bool StubIsSimple(const void*) { return true; }
-__attribute__((weak)) bool StubSetPedPosition(void*, void*)
+bool StubIsSimple(const void*) { return true; }
+bool StubSetPedPosition(void*, void*)
     asm("_ZN11CTaskSimple14SetPedPositionEP4CPed");
-__attribute__((weak)) bool StubSetPedPosition(void*, void*) {
+bool StubSetPedPosition(void*, void*) {
     return false;
 }
-__attribute__((weak)) void StubStopTimer(void*, const void*)
+void StubStopTimer(void*, const void*)
     asm("_ZN5CTask9StopTimerEPK6CEvent");
-__attribute__((weak)) void StubStopTimer(void*, const void*) {}
-__attribute__((weak)) void StubSerialize(void*)
+void StubStopTimer(void*, const void*) {}
+void StubSerialize(void*)
     asm("_ZN5CTask9SerializeEv");
-__attribute__((weak)) void StubSerialize(void*) {}
+void StubSerialize(void*) {}
 } // extern "C"
 
 // --- strong stubs (base / not yet reversed) ---------------------

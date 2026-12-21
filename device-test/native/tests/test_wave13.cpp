@@ -1,3 +1,102 @@
+// Batch58 ped frontier (HEAD 6a89b52): batch57
+// ped_wave13 482 pass / 11 crash / 0 timeout (493
+// case); verified 15566/18265. Mode 15 (_d) is a
+// superset of mode 14 for the 11 remaining _c
+// crashes (16, 17, 21, 22, 52, 53, 271, 272, 301,
+// 312, 325); passing _b cases, _w344 mode 11 and
+// passing _u mode 10 stay put. Roots TERAMATI by
+// local qemu-aarch64 manual-loader reproduction of
+// the exact DT_TEST cases against the batch57
+// build libs (control _w344 passes there; crash
+// PCs/stacks resolved per side), iterated until
+// 9/11 pass there and ProcessControl x2 complete
+// with only the aux diff explained by (3):
+// (1) ctor x6: RwMatrixMultiply branches through
+// *(engine + matrixModule.globalsOffset + 0x10);
+// only vectorModule's offset (orig+0x89A970) was
+// seeded mode 10, the matrix one (orig+0x89A870)
+// stayed 0, so multFn read eng+0x10 = 0, blr 0.
+// Mode 15 seeds matrixModule offset 0x340 with a
+// real matrix-multiply fake at eng+0x350. Cop
+// ctor downstream: weapon types 28/31 had
+// modelId 0 (mode 14 seeded only 0/3/22), so
+// AddWeaponModel(0) aliased the fixture ped clump
+// as the weapon clump and RemoveWeaponModel
+// RemoveRef'd a pattern lane; mode 15 sets every
+// aWeaponInfo model/model2 -1. Frame visibility
+// slot (+0xF0) now holds the model fixture and
+// the frame dirty link (+0x10/+0x18) is
+// self-linked (GetClumpModelInfo / frame destroy).
+// (2) ProcessControl x2: PlayFootSteps derefs
+// GetFirstAssociation(clump)+0x44 unchecked;
+// IsInitialized needs clumpData+0x10 numBones
+// (fixture 0), so mode 15 sets 19. ManageTasks
+// then called recording-task vtable slot 9 as
+// ProcessPed; the shared fake slot is
+// fakeSetSubTask, which wrote the ped into the
+// subtask lane. Mode 15 plants a task vtable
+// copy with slot 9 = fakeGeneric (returns false).
+// (3) Real source bug (Ped.cpp SetMoveAnim):
+// orig 0x596CD4 compares (pedState & ~1) with
+// 0x36 = PED_DIE; rev compared PED_DEAD (55),
+// unreachable after masking bit 0, so with
+// pedState 55 orig returns early and rev changed
+// association m_fBlendDelta (aux diff @4790).
+// Fixed to PED_DIE. Qemu still shows the diff
+// because libdtrev there is the batch57 build;
+// BELUM TERBUKTI until integrator rebuild + A/B.
+// (4) PreInstanceClump: RpClumpDestroy frees
+// atomic repEntry (+0x28), which the old fixture
+// left as atomic+0x20; mode 15 sets repEntry
+// null, lFrame self-linked, sync identity, for
+// the fixture and cutscene fat/ripped atomics.
+// (5) ConstructTextures: registered/loaded list
+// data (aux+0x12C0/0x1240) and "player" string
+// (aux+0x12E0) alias the mode-10 association
+// fixture (aux+0x1280) and are memset away in
+// enrich, so GetDatabase/Register/GetTexture
+// scanned a null db. Mode 15 moves list data +
+// name to objBuf tail (0x11400/0x11440/0x11480).
+// (6) RebuildCutscenePlayer: CdStream state was
+// null (gpReadInfo orig+0x8EAA18, queue,
+// gNumChannels, cdSemaphore); mode 15 seeds 2
+// channels + queue + semaphores/mutexes via each
+// side's OS layer, and GOT-patches
+// OS_SemaphorePost (both plain and rev_ PLT
+// names) so posting cdSemaphore completes the
+// channels instantly instead of CdStreamSync
+// blocking with no worker thread. Downstream:
+// txd pool seed wrote pool fields into the
+// ms_pTxdPool pointer slot (pool aliased the
+// TxdDef); mode 15 seeds a real pool object
+// (objBuf+0x11680, storage aux+0x11A0, flags
+// objBuf+0x11600). textureModule globalsOffset
+// (orig+0x89A760) seeded 0x380 with
+// RwTextureGlobals at eng+0x380 (unseeded, dict
+// create clobbered eng+0). gCdImageNames seeded
+// "texdb\\player.img" (ConvertBufferToObject
+// strchr(name,'\\')+1 unchecked). Orig
+// RequestGeometry leaves posn/size uninitialised
+// on a FindItem miss (disasm 0x541B50; rev zeroes
+// them), so the empty PLAYER.IMG directory made
+// RequestFile take stack residue as cdPosn/
+// cdSize; mode 15 writes real directory entries
+// for torso/head/hands/legs/feet.dff (posn 0,
+// size 1), shares the streaming buffer with
+// channel 1, and seeds chunk headers (clump
+// 0x10 + struct 1 with bad version) so
+// RpClumpStreamRead returns null and
+// ConvertBufferToObject takes its clean fail
+// path. Engine uppercase dispatch eng+0x230
+// seeded (orig single-deref, rev double-deref
+// via eng[0] table objBuf+0x8000+0x230).
+// gPlayerImageDir/directoryBuffer orig TU
+// statics (0xC3EC50/0xC3F170) seeded/snapshotted
+// directly mode 15 (po aliased rev storage).
+// Freelist ring enlarged 256 -> 1024 blocks.
+// cases.inc regen by integrator. No verified
+// claim; qemu is local evidence only.
+//
 // Batch57 ped frontier (HEAD 6863ee5): batch56
 // ped_wave13 482 pass / 9 crash / 2 timeout (493
 // case); verified 15546/18265. Mode 14 (_c) is a
@@ -927,9 +1026,14 @@ void* fakeFreeListAlloc(void*) {
     // addresses on both sides in the same order. Block
     // 0x400 covers the clump plugin lane at +0x300.
     if (g_freelistRing) {
-        alignas(16) static unsigned char ring[256][0x400];
+        // Batch58: 1024 blocks; the cutscene force-
+        // construct path keeps >256 freelist objects
+        // live (dict + copied textures/rasters +
+        // geometry), so the 256 ring wrapped and
+        // memset the live tex dictionary.
+        alignas(16) static unsigned char ring[1024][0x400];
         unsigned char* block =
-            ring[g_freelistRingNext++ & 255];
+            ring[g_freelistRingNext++ & 1023];
         std::memset(block, 0, 0x400);
         return block;
     }
@@ -950,6 +1054,12 @@ void fakeKeyFrameApply(void* matrix, const void*) {
 // (slots +0x248/+0x250): mode 5 filled them with
 // fakeRasterOk, whose return 1 became a wild pointer for
 // _rpBuildMeshCreate/RpGeometryUnlock downstream.
+// Batch58 mode 15: engine string-uppercase dispatch
+// (eng+0x230, GetModelCDName in ConvertBufferToObject).
+void fakeUppercase(char* s) {
+    for (; s && *s; ++s)
+        if (*s >= 'a' && *s <= 'z') *s = *s - 'a' + 'A';
+}
 void* fakeEngineMalloc(size_t n) { return std::calloc(1, n); }
 void fakeEngineFree(void* p) { std::free(p); }
 
@@ -1073,7 +1183,7 @@ bool patchGot(void* fnInDso, const char* name, void* value) {
     }
     return patched;
 }
-void rewriteSandboxFiles() {
+void rewriteSandboxFiles(int mode = 0) {
     if (!ensureSandbox()) return;
     static const char* const kEmpty[] = {
         "DATA\\PED.DAT", "DATA/PED.DAT",
@@ -1092,11 +1202,44 @@ void rewriteSandboxFiles() {
     static const char* const kImg[] = {
         "TEXDB\\PLAYER.IMG", "TEXDB/PLAYER.IMG",
     };
-    const unsigned char hdr[8] = {}; // version 0, count 0
+    // Batch58 mode 15: orig RequestGeometry leaves
+    // posn/size uninitialised on a FindItem miss
+    // (disasm 0x541B50: stack slots at x29-4/sp+8
+    // never zeroed; rev zeroes them), so the empty
+    // directory made RequestFile take stack residue
+    // (-1/-1 in qemu) as cdPosn/cdSize and the
+    // streaming convert parsed a 0xFFFFF800-byte
+    // zero buffer. Give the directory real entries
+    // for the five default DFF names (posn 0,
+    // size 1 sector) so the request is
+    // deterministic on both sides.
+    static const char* const kDff[5] = {
+        "torso.dff", "head.dff", "hands.dff",
+        "legs.dff", "feet.dff",
+    };
     for (const char* f : kImg) {
         std::snprintf(path, sizeof path, "%s/%s", g_sandbox, f);
         if (std::FILE* fh = std::fopen(path, "wb")) {
-            std::fwrite(hdr, 1, sizeof hdr, fh);
+            if (mode >= 15) {
+                const unsigned char ident[4] = {'V', 'E', 'R', '2'};
+                const int32_t count = 5;
+                std::fwrite(ident, 1, 4, fh);
+                std::fwrite(&count, 4, 1, fh);
+                for (const char* name : kDff) {
+                    unsigned char entry[0x20] = {};
+                    const uint32_t posn = 0;
+                    const uint16_t size = 1;
+                    std::memcpy(entry, &posn, 4);
+                    std::memcpy(entry + 4, &size, 2);
+                    std::memcpy(entry + 6, &size, 2);
+                    std::memcpy(entry + 8, name,
+                                std::strlen(name) + 1);
+                    std::fwrite(entry, 1, sizeof entry, fh);
+                }
+            } else {
+                const unsigned char hdr[8] = {};
+                std::fwrite(hdr, 1, sizeof hdr, fh);
+            }
             std::fclose(fh);
         }
     }
@@ -1153,6 +1296,38 @@ void fakeMultVector(Vec3* out, const Vec3* in,
 void fakeMultVectors(Vec3* out, const Vec3* in, int n,
                      const unsigned char* m) {
     for (int i = 0; i < n; ++i) fakeMultVec(out + i, in + i, m, false);
+}
+// RwMatrixMultiply dispatch target (MatrixGlobals
+// multFn at engine+matrixModule.globalsOffset+0x10):
+// dst = src1 * src2, RwMatrixTag lanes right/up/at/
+// pos at 0x00/0x10/0x20/0x30 (formula TERAMATI from
+// rev RwMatrix.cpp MatrixMultiply).
+void fakeMatrixMultiply(unsigned char* dst,
+                        const unsigned char* a,
+                        const unsigned char* b) {
+    float r[3][3], pos[3];
+    for (int i = 0; i < 3; ++i) {
+        const float ax = get<float>(a, i * 0x10);
+        const float ay = get<float>(a, i * 0x10 + 4);
+        const float az = get<float>(a, i * 0x10 + 8);
+        for (int j = 0; j < 3; ++j)
+            r[i][j] = ay * get<float>(b, 0x10 + j * 4) +
+                      ax * get<float>(b, j * 4) +
+                      az * get<float>(b, 0x20 + j * 4);
+    }
+    const float px = get<float>(a, 0x30);
+    const float py = get<float>(a, 0x34);
+    const float pz = get<float>(a, 0x38);
+    for (int j = 0; j < 3; ++j)
+        pos[j] = py * get<float>(b, 0x10 + j * 4) +
+                 px * get<float>(b, j * 4) +
+                 pz * get<float>(b, 0x20 + j * 4) +
+                 get<float>(b, 0x30 + j * 4);
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            put<float>(dst, i * 0x10 + j * 4, r[i][j]);
+    for (int j = 0; j < 3; ++j)
+        put<float>(dst, 0x30 + j * 4, pos[j]);
 }
 char g_texNames[16][160];
 uint32_t g_texHash[16];
@@ -1454,6 +1629,42 @@ const GlobDef kGlobs[] = {
     {"_ZN18CVisibilityPlugins19ms_framePluginOffsetE",
      0x4, 90},
 };
+
+// Batch58 mode 15: CdStream has no worker thread in
+// the harness, so a queued CdStreamRead would leave
+// channel size != 0 forever and CdStreamSync would
+// block on the channel semaphore (qemu futex wait
+// TERAMATI). GOT-patch OS_SemaphorePost in both
+// DSOs: posting the cd semaphore completes every
+// channel of that side instantly (size/loading/
+// error cleared, queue drained), then forwards to
+// the real post. Other semaphores forward only.
+void* g_cdMainSem[2] = {nullptr, nullptr};
+unsigned char* g_cdChans[2] = {nullptr, nullptr};
+int* g_cdQFirst[2] = {nullptr, nullptr};
+int* g_cdQLast[2] = {nullptr, nullptr};
+void (*g_cdRealPost[2])(void*) = {nullptr, nullptr};
+void fakeCdSemaphorePost(void* sem) {
+    for (int side = 0; side < 2; ++side) {
+        if (!sem || sem != g_cdMainSem[side]) continue;
+        if (g_cdChans[side])
+            for (int j = 0; j < 2; ++j) {
+                unsigned char* ch =
+                    g_cdChans[side] + j * 0x30;
+                put<int>(ch, 0x04, 0); // size
+                ch[0x12] = 0;          // loading
+                put<int>(ch, 0x14, 0); // error
+            }
+        if (g_cdQFirst[side]) *g_cdQFirst[side] = 0;
+        if (g_cdQLast[side]) *g_cdQLast[side] = 0;
+        if (g_cdRealPost[side]) g_cdRealPost[side](sem);
+        return;
+    }
+    // Unknown semaphore: forward through whichever
+    // real post is installed (same OS layer shape).
+    if (g_cdRealPost[0]) g_cdRealPost[0](sem);
+    else if (g_cdRealPost[1]) g_cdRealPost[1](sem);
+}
 
 struct Guards {
     Side o, r;
@@ -1787,6 +1998,159 @@ struct Guards {
             e[0x10] = 1; // STREAMING_STATUS_LOADED
         }
     }
+    // Batch58 mode 15: matrixModule globalsOffset
+    // (orig+0x89A870; vectorModule at +0x89A970 was
+    // seeded mode 10, matrix never was) and the
+    // CdStream channel/queue state (gpReadInfo
+    // orig+0x8EAA18, gNumChannels +0x8EAA10,
+    // gChannelRequestQ +0x8EAA20, cdSemaphore
+    // +0x8EAA08; rev statics split .0-.3 for the
+    // queue). Semaphores/mutexes are created once
+    // per side through that side's own OS layer.
+    bool mode15Installed = false;
+    int32_t* matOff[2] = {nullptr, nullptr};
+    int32_t* texOff[2] = {nullptr, nullptr};
+    unsigned char* cdImageNames[2] = {nullptr, nullptr};
+    struct CdPtrs {
+        void** gpReadInfo = nullptr;
+        int* numChannels = nullptr;
+        void** qMem = nullptr;
+        int* qFirst = nullptr;
+        int* qLast = nullptr;
+        int* qSize = nullptr;
+        void** cdSem = nullptr;
+        void* sem[2] = {nullptr, nullptr};
+        void* mutex[2] = {nullptr, nullptr};
+        void* mainSem = nullptr;
+    } cd[2];
+    void installMode15(dt::Ctx& c) {
+        installMode11(c);
+        if (mode15Installed) return;
+        mode15Installed = true;
+        if (origBase)
+            matOff[0] = reinterpret_cast<int32_t*>(
+                origBase + 0x89A870);
+        matOff[1] = c.rev<int32_t*>("_ZL12matrixModule.0");
+        if (!matOff[1])
+            matOff[1] = c.rev<int32_t*>("_ZL12matrixModule");
+        if (origBase)
+            texOff[0] = reinterpret_cast<int32_t*>(
+                origBase + 0x89A760);
+        texOff[1] = c.rev<int32_t*>("_ZL13textureModule.0");
+        if (!texOff[1])
+            texOff[1] = c.rev<int32_t*>("_ZL13textureModule");
+        if (origBase)
+            cdImageNames[0] = reinterpret_cast<
+                unsigned char*>(origBase + 0x8EA208);
+        cdImageNames[1] =
+            c.rev<unsigned char*>("gCdImageNames");
+        using SemFn = void* (*)();
+        using MutexFn = void* (*)(const char*);
+        for (int side = 0; side < 2; ++side) {
+            CdPtrs& d = cd[side];
+            if (side == 0 && origBase) {
+                d.gpReadInfo = reinterpret_cast<void**>(
+                    origBase + 0x8EAA18);
+                d.numChannels = reinterpret_cast<int*>(
+                    origBase + 0x8EAA10);
+                unsigned char* q = reinterpret_cast<
+                    unsigned char*>(origBase + 0x8EAA20);
+                d.qMem = reinterpret_cast<void**>(q);
+                d.qFirst = reinterpret_cast<int*>(q + 8);
+                d.qLast = reinterpret_cast<int*>(q + 0xC);
+                d.qSize = reinterpret_cast<int*>(q + 0x10);
+                d.cdSem = reinterpret_cast<void**>(
+                    origBase + 0x8EAA08);
+            } else if (side == 1) {
+                d.gpReadInfo =
+                    c.rev<void**>("_ZL10gpReadInfo");
+                d.numChannels =
+                    c.rev<int*>("_ZL12gNumChannels");
+                d.qMem = c.rev<void**>(
+                    "_ZL16gChannelRequestQ.0");
+                d.qFirst = c.rev<int*>(
+                    "_ZL16gChannelRequestQ.1");
+                d.qLast = c.rev<int*>(
+                    "_ZL16gChannelRequestQ.2");
+                d.qSize = c.rev<int*>(
+                    "_ZL16gChannelRequestQ.3");
+                d.cdSem = c.rev<void**>("cdSemaphore");
+            }
+            SemFn semFn = reinterpret_cast<SemFn>(
+                side == 0
+                    ? c.origFn("_Z18OS_SemaphoreCreatev")
+                    : c.revFn("_Z18OS_SemaphoreCreatev"));
+            MutexFn mutexFn = reinterpret_cast<MutexFn>(
+                side == 0
+                    ? c.origFn("_Z14OS_MutexCreatePKc")
+                    : c.revFn("_Z14OS_MutexCreatePKc"));
+            if (semFn) {
+                d.mainSem = semFn();
+                d.sem[0] = semFn();
+                d.sem[1] = semFn();
+            }
+            if (mutexFn) {
+                d.mutex[0] = mutexFn(nullptr);
+                d.mutex[1] = mutexFn(nullptr);
+            }
+            using PostFn = void (*)(void*);
+            PostFn postFn = reinterpret_cast<PostFn>(
+                side == 0
+                    ? c.origFn("_Z16OS_SemaphorePostPv")
+                    : c.revFn("_Z16OS_SemaphorePostPv"));
+            g_cdRealPost[side] = postFn;
+            g_cdMainSem[side] = d.mainSem;
+            g_cdQFirst[side] = d.qFirst;
+            g_cdQLast[side] = d.qLast;
+            if (postFn) {
+                patchGot(reinterpret_cast<void*>(postFn),
+                         "_Z16OS_SemaphorePostPv",
+                         reinterpret_cast<void*>(
+                             &fakeCdSemaphorePost));
+                // Rev PLT relocations carry the rev_
+                // prefix; without this the rev
+                // CdStreamRead post never completes
+                // the channels and CdStreamSync
+                // blocks forever (qemu futex wait).
+                patchGot(reinterpret_cast<void*>(postFn),
+                         "rev__Z16OS_SemaphorePostPv",
+                         reinterpret_cast<void*>(
+                             &fakeCdSemaphorePost));
+            }
+        }
+    }
+    void seedMode15Side(int side) {
+        seedMode14Side(side);
+        if (matOff[side]) *matOff[side] = 0x340;
+        if (texOff[side]) *texOff[side] = 0x380;
+        // Cd image names: ConvertBufferToObject
+        // strcpy's gCdImageNames[imageId], strips the
+        // extension and passes strchr(name,'\\')+1
+        // to SetCurrentTxd with no null check; the
+        // empty BSS name made that pointer 1.
+        if (cdImageNames[side])
+            for (int j = 0; j < 32; ++j)
+                std::memcpy(cdImageNames[side] + j * 64,
+                            "texdb\\player.img", 17);
+        Side& s = side == 0 ? o : r;
+        CdPtrs& d = cd[side];
+        unsigned char* chans = s.objBuf + 0x11500;
+        g_cdChans[side] = chans;
+        std::memset(chans, 0, 2 * 0x30);
+        for (int j = 0; j < 2; ++j) {
+            put<void*>(chans + j * 0x30, 0x18, d.sem[j]);
+            put<void*>(chans + j * 0x30, 0x20, d.mutex[j]);
+        }
+        if (d.gpReadInfo) *d.gpReadInfo = chans;
+        if (d.numChannels) *d.numChannels = 2;
+        unsigned char* qmem = s.objBuf + 0x11580;
+        std::memset(qmem, 0, 3 * 4);
+        if (d.qMem) *d.qMem = qmem;
+        if (d.qFirst) *d.qFirst = 0;
+        if (d.qLast) *d.qLast = 0;
+        if (d.qSize) *d.qSize = 3;
+        if (d.cdSem) *d.cdSem = d.mainSem;
+    }
     void installGlobals(dt::Ctx& c) {
         octVtO = c.origFn("_ZTV11COctTreeBase");
         octVtR = c.revFn("_ZTV11COctTreeBase");
@@ -1964,11 +2328,23 @@ struct Guards {
                 if (kGlobs[i].seed == 74 ||
                     kGlobs[i].seed == 78) {
                     if (!p) continue;
-                    unsigned char* data = kGlobs[i].seed == 74
-                        ? s.auxBuf + 0x12C0
-                        : s.auxBuf + 0x1240;
+                    // Batch58 mode 15: list data + name
+                    // move out of the association
+                    // fixture alias (aux+0x1280).
+                    unsigned char* data =
+                        curMode >= 15
+                            ? s.objBuf +
+                                  (kGlobs[i].seed == 74
+                                       ? 0x11400
+                                       : 0x11440)
+                            : kGlobs[i].seed == 74
+                                  ? s.auxBuf + 0x12C0
+                                  : s.auxBuf + 0x1240;
                     std::memset(data, 0, 0x40);
                     std::memcpy(s.auxBuf + 0x12E0, "player", 7);
+                    if (curMode >= 15)
+                        std::memcpy(s.objBuf + 0x11480,
+                                    "player", 7);
                     put<void*>(data, 0, s.objBuf + 0xA000);
                     put<int>(p, 0, 8);  // capacity
                     put<int>(p, 4, 1);  // count
@@ -2081,7 +2457,30 @@ struct Guards {
                     continue;
                 }
                 if (kGlobs[i].seed == 64) { // txd pool
-                    if (p) put<void*>(p, 0, s.auxBuf + 0x1190);
+                    if (p && curMode >= 15) {
+                        // Real pool shape: storage is the
+                        // TxdDef array (slot 0 = the
+                        // fixture txdDef at aux+0x11A0,
+                        // stride 0x40), flags array
+                        // non-null (SetCurrentTxd reads
+                        // flags[txdId] sign; it was null
+                        // and faulted in ConvertBuffer-
+                        // ToObject on the cutscene path).
+                        std::memset(s.objBuf + 0x11600, 0,
+                                    0x100);
+                        unsigned char* pool =
+                            s.objBuf + 0x11680;
+                        std::memset(pool, 0, 0x20);
+                        put<void*>(pool, 0,
+                                   s.auxBuf + 0x11A0);
+                        put<void*>(pool, 8,
+                                   s.objBuf + 0x11600);
+                        put<int>(pool, 0x10, 16); // size
+                        put<int>(pool, 0x14, 1);  // freeIndex
+                        put<void*>(p, 0, pool);
+                    } else if (p) {
+                        put<void*>(p, 0, s.auxBuf + 0x1190);
+                    }
                     continue;
                 }
                 if (kGlobs[i].seed >= 65 &&
@@ -2106,6 +2505,29 @@ struct Guards {
                             put<int>(w, 0x10, -1); // modelId2
                             put<int>(w, 0x14, kSlot[j]);
                         }
+                        if (curMode >= 15) {
+                            // Cop ctor iterations also
+                            // give MP5/AK-class weapons
+                            // (types 28/31); their model
+                            // lanes were 0, so AddWeapon-
+                            // Model(0) aliased the ped
+                            // clump as the weapon clump
+                            // and RemoveWeaponModel
+                            // RemoveRef'd a pattern lane
+                            // through GetClumpModelInfo.
+                            // No weapon model exists in
+                            // the fixture: every entry
+                            // gets model/model2 -1.
+                            for (int j = 0;
+                                 j * 0x70 + 0x70 <=
+                                 kGlobs[i].size;
+                                 ++j) {
+                                unsigned char* w =
+                                    p + j * 0x70;
+                                put<int>(w, 0x0C, -1);
+                                put<int>(w, 0x10, -1);
+                            }
+                        }
                     }
                     continue;
                 }
@@ -2125,6 +2547,37 @@ struct Guards {
                         std::memset(g_streamBuffer, 0,
                                     sizeof g_streamBuffer);
                         put<void*>(p, 0, g_streamBuffer);
+                        if (curMode >= 15) {
+                            // Both channels share the
+                            // buffer (fake CdStream
+                            // completion is sequential;
+                            // channel 1 takes the first
+                            // request and its buffer was
+                            // null). Chunk headers: a
+                            // clump chunk (0x10) whose
+                            // struct chunk (1) carries a
+                            // bad version, so
+                            // RpClumpStreamRead returns
+                            // null and LoadClumpFile /
+                            // ConvertBufferToObject take
+                            // their clean fail path
+                            // (RemoveModel + re-request,
+                            // bounded by LoadAll
+                            // attempts) instead of
+                            // FindChunk walking a zero
+                            // buffer past its end.
+                            uint32_t* w =
+                                reinterpret_cast<uint32_t*>(
+                                    g_streamBuffer);
+                            w[0] = 0x10;     // clump
+                            w[1] = 12;       // length
+                            w[2] = 0x34000;  // version
+                            w[3] = 1;        // struct
+                            w[4] = 0;        // length
+                            w[5] = 0;        // bad version
+                            put<void*>(p, 8, g_streamBuffer);
+                            continue;
+                        }
                     } else {
                         put<void*>(p, 0, s.auxBuf + 0x2000);
                     }
@@ -2309,6 +2762,33 @@ struct Guards {
                 }
                 if (!std::strcmp(sym, "_ZL13gOctTreePool"))
                     continue; // InitPool-seeded; not snapshotted
+                if (curMode >= 15 && origSide && origBase &&
+                    (!std::strcmp(sym,
+                                  "_ZL15gPlayerImageDir") ||
+                     !std::strcmp(sym,
+                                  "_ZL15directoryBuffer"))) {
+                    // Batch58: orig TU statics (symtab
+                    // 0xC3EC50 / 0xC3F170) do not resolve
+                    // by name; po aliased rev storage, so
+                    // orig LoadCdDirectory wrote its own
+                    // directory while seed/snapshot read
+                    // the rev one (glob diff @gPlayer-
+                    // ImageDir once both sides complete).
+                    unsigned char* t =
+                        reinterpret_cast<unsigned char*>(
+                            origBase +
+                            (!std::strcmp(
+                                 sym, "_ZL15gPlayerImageDir")
+                                 ? 0xC3EC50
+                                 : 0xC3F170));
+                    std::memset(t, 0,
+                                !std::strcmp(
+                                    sym,
+                                    "_ZL15gPlayerImageDir")
+                                    ? 0x18
+                                    : 0x44C0);
+                    continue;
+                }
                 if (!std::strcmp(sym, "_ZL15directoryBuffer")) {
                     // Batch46 TERAMATI: kGlobs size 0x4520
                     // overruns the real symbol (0x44c0 in
@@ -2515,13 +2995,26 @@ struct Guards {
                 if (origSide && origBase &&
                     (!std::strcmp(sym, "_ZL8gOctTree") ||
                      !std::strcmp(sym, "_ZL12octReducible") ||
-                     !std::strcmp(sym, "_ZL9octNumber"))) {
+                     !std::strcmp(sym, "_ZL9octNumber") ||
+                     (curMode >= 15 &&
+                      (!std::strcmp(sym,
+                                    "_ZL15gPlayerImageDir") ||
+                       !std::strcmp(
+                           sym, "_ZL15directoryBuffer"))))) {
                     const uintptr_t off =
                         !std::strcmp(sym, "_ZL8gOctTree")
                             ? 0xC3EC18
                             : !std::strcmp(sym, "_ZL12octReducible")
                                   ? 0xC43660
-                                  : 0xC43658;
+                                  : !std::strcmp(sym,
+                                                 "_ZL9octNumber")
+                                        ? 0xC43658
+                                        : !std::strcmp(
+                                              sym,
+                                              "_ZL15gPlayer"
+                                              "ImageDir")
+                                              ? 0xC3EC50
+                                              : 0xC3F170;
                     p = reinterpret_cast<unsigned char*>(origBase +
                                                         off);
                 }
@@ -4268,6 +4761,91 @@ void enrichSide(Side& s, int iter, int mode = 1,
                               0x3000);
         }
     }
+    if (mode >= 15) {
+        // Batch58 mode 15 (variant _d): see header.
+        // MatrixGlobals at eng+0x340: freeList null,
+        // optimizations 0, multFn eng+0x350.
+        unsigned char* eng = s.engBuf;
+        put<void*>(eng, 0x340, nullptr);
+        put<int>(eng, 0x348, 0);
+        put<void*>(eng, 0x350,
+                   reinterpret_cast<void*>(
+                       &fakeMatrixMultiply));
+        // RwTextureGlobals at eng+0x380 (textureModule
+        // globalsOffset was likewise unseeded, so
+        // RwTexDictionaryCreate inserted its instance
+        // link into eng+0 and clobbered the render-
+        // state gate): instance list self-linked,
+        // free lists null (fake alloc ignores them),
+        // current dict null, find callback zero.
+        std::memset(eng + 0x380, 0, 0x60);
+        put<void*>(eng, 0x380, eng + 0x380);
+        put<void*>(eng, 0x388, eng + 0x380);
+        put<void*>(eng, 0x3B0,
+                   reinterpret_cast<void*>(&fakeGeneric));
+        // Engine string-uppercase dispatch slot
+        // (+0x230): GetModelCDName branches through
+        // it in ConvertBufferToObject; it was zero.
+        put<void*>(eng, 0x230,
+                   reinterpret_cast<void*>(&fakeUppercase));
+        // Rev GetModelCDName double-derefs the engine
+        // (At<Fn>(*RwEngineInstance, 0x230)); eng[0]
+        // is the mode-10 table at objBuf+0x8000, so
+        // seed the same slot there too. Orig reads
+        // eng+0x230 directly (single deref).
+        put<void*>(s.objBuf + 0x8000, 0x230,
+                   reinterpret_cast<void*>(&fakeUppercase));
+        // ClumpData numBones: IsInitialized gate for
+        // GetFirstAssociation (PlayFootSteps).
+        put<int>(aux + 0x1C80, 0x10, 19);
+        // Atomic repEntry/lFrame/sync real lanes.
+        auto fixAtomic = [](unsigned char* a) {
+            put<void*>(a, 0x10, a + 0x10); // lFrame next
+            put<void*>(a, 0x18, a + 0x10); // lFrame prev
+            put<void*>(a, 0x20,
+                       reinterpret_cast<void*>(
+                           &fakeIdentity)); // sync
+            put<void*>(a, 0x28, nullptr);  // repEntry
+        };
+        fixAtomic(aux + 0x1900);
+        if (std::strstr(sym, "RebuildCutscenePlayer")) {
+            for (int j = 0; j < 2; ++j)
+                fixAtomic(s.objBuf + 0xE000 + j * 0x200);
+        }
+        // Texture DB name in the relocated lane.
+        put<void*>(s.objBuf + 0xA000, 8,
+                   s.objBuf + 0x11480);
+        // Frame visibility slot (+0xF0) holds the
+        // clump model info (GetClumpModelInfo reads
+        // *FrameInfo; RemoveWeaponModel RemoveRefs
+        // it) and the dirty-list link (+0x10/+0x18)
+        // is self-linked so frame destroy can unlink
+        // it (privateFlags dirty bits are set in the
+        // fixture pattern).
+        auto fixFrame15 = [&](unsigned char* f) {
+            put<void*>(f, 0x10, f + 0x10);
+            put<void*>(f, 0x18, f + 0x10);
+            put<void*>(f, 0xF0, aux + 0x3C80);
+        };
+        fixFrame15(aux + 0x1800);
+        if (std::strstr(sym, "RebuildCutscenePlayer")) {
+            for (int j = 0; j < 2; ++j)
+                fixFrame15(s.objBuf + 0xE400 + j * 0x200);
+        }
+        if (std::strstr(sym, "14ProcessControl")) {
+            // Recording task ProcessPed slot (9) must
+            // return false; the shared fake slot is
+            // fakeSetSubTask, which wrote the ped into
+            // the subtask lane and ManageTasks then
+            // walked into the ped vtable.
+            static void* taskVt[16];
+            for (int j = 0; j < 16; ++j)
+                taskVt[j] = g_fakeVtable[j];
+            taskVt[9] =
+                reinterpret_cast<void*>(&fakeGeneric);
+            put<void*>(s.subBuf, 0, taskVt);
+        }
+    }
     (void)iter;
 }
 
@@ -4644,7 +5222,8 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
     void* rvt = e.vtable[0] ? c.revFn(e.vtable) : nullptr;
     g.curMode = mode;
     g.curSym = e.sym;
-    if (mode >= 11) g.installMode11(c);
+    if (mode >= 15) g.installMode15(c);
+    else if (mode >= 11) g.installMode11(c);
     else if (mode >= 10) g.installMode10(c);
     else if (mode >= 9) g.installMode9(c);
     static const int kSmall[4] = {0, 1, 2, 1};
@@ -4935,9 +5514,10 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 // + sandbox files per side/iter (hud45).
                 if (g.fileInitFn[side]) g.fileInitFn[side]();
                 if (g.fontInitFn[side]) g.fontInitFn[side]();
-                rewriteSandboxFiles();
+                rewriteSandboxFiles(mode);
             }
-            if (mode >= 14) g.seedMode14Side(side);
+            if (mode >= 15) g.seedMode15Side(side);
+            else if (mode >= 14) g.seedMode14Side(side);
             else if (mode >= 13) g.seedMode13Side(side);
             else if (mode >= 11) g.seedMode11Side(side);
             else if (mode >= 10) g.seedMode10Side(side);
@@ -7561,15 +8141,15 @@ DT_TEST(ped_wave13, ped_w13_q15, "_ZN17CAttractorScanner30GetNearestPedNotUsingA
     if (!g.install(c)) return;
     runEntry(c, kEntries[15], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_c16, "_ZN12CCivilianPedC1E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_d16, "_ZN12CCivilianPedC1E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[16], g, 14);
+    runEntry(c, kEntries[16], g, 15);
 }
-DT_TEST(ped_wave13, ped_w13_c17, "_ZN12CCivilianPedC2E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_d17, "_ZN12CCivilianPedC2E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[17], g, 14);
+    runEntry(c, kEntries[17], g, 15);
 }
 DT_TEST(ped_wave13, ped_w13_b18, "_ZN12CCivilianPedD1Ev") {
     Guards g;
@@ -7581,15 +8161,15 @@ DT_TEST(ped_wave13, ped_w13_b19, "_ZN12CCivilianPedD2Ev") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[19], g, 13);
 }
-DT_TEST(ped_wave13, ped_w13_c21, "_ZN7CCopPedC1E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_d21, "_ZN7CCopPedC1E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[21], g, 14);
+    runEntry(c, kEntries[21], g, 15);
 }
-DT_TEST(ped_wave13, ped_w13_c22, "_ZN7CCopPedC2E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_d22, "_ZN7CCopPedC2E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[22], g, 14);
+    runEntry(c, kEntries[22], g, 15);
 }
 DT_TEST(ped_wave13, ped_w13_b26, "_ZN7CCopPedD1Ev") {
     Guards g;
@@ -7631,15 +8211,15 @@ DT_TEST(ped_wave13, ped_w13_q48, "_ZN29CDecisionMakerTypesFileLoader19UnloadDeci
     if (!g.install(c)) return;
     runEntry(c, kEntries[48], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_c52, "_ZN13CEmergencyPedC1Ejj") {
+DT_TEST(ped_wave13, ped_w13_d52, "_ZN13CEmergencyPedC1Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[52], g, 14);
+    runEntry(c, kEntries[52], g, 15);
 }
-DT_TEST(ped_wave13, ped_w13_c53, "_ZN13CEmergencyPedC2Ejj") {
+DT_TEST(ped_wave13, ped_w13_d53, "_ZN13CEmergencyPedC2Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[53], g, 14);
+    runEntry(c, kEntries[53], g, 15);
 }
 DT_TEST(ped_wave13, ped_w13_z80, "_ZN8COctTreenwEm") {
     Guards g;
@@ -7811,15 +8391,15 @@ DT_TEST(ped_wave13, ped_w13_q269, "_ZN12CCivilianPed14ProcessControlEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[269], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_c271, "_ZN7CCopPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_d271, "_ZN7CCopPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[271], g, 14);
+    runEntry(c, kEntries[271], g, 15);
 }
-DT_TEST(ped_wave13, ped_w13_c272, "_ZN13CEmergencyPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_d272, "_ZN13CEmergencyPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[272], g, 14);
+    runEntry(c, kEntries[272], g, 15);
 }
 DT_TEST(ped_wave13, ped_w13_r283, "_ZN9CPedGroup7ProcessEv") {
     Guards g;
@@ -7866,10 +8446,10 @@ DT_TEST(ped_wave13, ped_w13_z300, "_ZL16InstanceAtomicCBP8RpAtomicPv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[300], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_c301, "_Z16PreInstanceClumpP7RpClump") {
+DT_TEST(ped_wave13, ped_w13_d301, "_Z16PreInstanceClumpP7RpClump") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[301], g, 14);
+    runEntry(c, kEntries[301], g, 15);
 }
 DT_TEST(ped_wave13, ped_w13_z303, "_ZL16RemoveTexturesCBP9RwTexturePv") {
     Guards g;
@@ -7896,10 +8476,10 @@ DT_TEST(ped_wave13, ped_w13_t311, "_ZN8CClothes15LoadClothesFileEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[311], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_c312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
+DT_TEST(ped_wave13, ped_w13_d312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[312], g, 14);
+    runEntry(c, kEntries[312], g, 15);
 }
 DT_TEST(ped_wave13, ped_w13_b313, "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb") {
     Guards g;
@@ -7951,10 +8531,10 @@ DT_TEST(ped_wave13, ped_w13_q324, "_ZN15CClothesBuilder22ConstructGeometryArrayE
     if (!g.install(c)) return;
     runEntry(c, kEntries[324], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_c325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
+DT_TEST(ped_wave13, ped_w13_d325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[325], g, 14);
+    runEntry(c, kEntries[325], g, 15);
 }
 DT_TEST(ped_wave13, ped_w13_r326, "_ZN15CClothesBuilder12CopyGeometryEP7RpClumpPKcS3_") {
     Guards g;

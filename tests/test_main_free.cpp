@@ -91,7 +91,6 @@ static int32 lastFadeDir;
 __attribute__((weak)) CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_,
                                    uint8 a_)
     : r(r_), g(g_), b(b_), a(a_) {}
-__attribute__((weak)) CRGBA::~CRGBA() {}
 
 WSTUB(void CFont::InitPerFrame(), "CFont::InitPerFrame")
 WSTUB(void CFont::RenderFontBuffer(), "CFont::RenderFontBuffer")

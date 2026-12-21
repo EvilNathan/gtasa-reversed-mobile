@@ -456,7 +456,8 @@ int main() {
     nv_set_attrib_by_index(2, 4, 0x1406, 0, 16, &dummy);
     CHECK(g_gl.size() == 2 && g_gl[0].a == 2 && g_gl[1].a == 2);
 
-    // DDS 2D uncompressed with mips: dims quirk (4,2)->(3,2)
+    // DDS 2D uncompressed with mips: level1 plain >>1 (4,2)->(2,1)
+    // (TERAMATI log batch40 trio tex mips, bukan (dim>>1)+1)
     static NVHHDDSImage img{};
     img.width = 4;
     img.height = 2;
@@ -484,7 +485,7 @@ int main() {
     CHECK(uploads.size() == 2);
     CHECK(uploads[0].a == 0x0DE1 && uploads[0].b == 0 &&
           uploads[0].c == 4 && uploads[0].d == 2);
-    CHECK(uploads[1].b == 1 && uploads[1].c == 3 && uploads[1].d == 2);
+    CHECK(uploads[1].b == 1 && uploads[1].c == 2 && uploads[1].d == 1);
     CHECK(params.size() == 4);
     // TERAMATI disasm orig 0x32BD94: paramTarget 2D stays 2D,
     // non-2D becomes GL_TEXTURE_CUBE_MAP (batch37 correction)

@@ -175,9 +175,12 @@ int main() {
         setFields(1.0f, 180.0f); // point at exactly 180
         SetLightToTypeIndex(lp, 7);
         CHECK(g_assignedLights[1][7] == lp);
-        setFields(1.0f, NAN); // NaN cutoff -> point
+        setFields(1.0f, NAN); // NaN cutoff -> spot
+        // (cutoff >= 180 is false for NaN; device A/B
+        // gl2_light_getters 2026-12-21, MiscEmuFree.cpp)
         SetLightToTypeIndex(lp, 1);
-        CHECK(g_assignedLights[1][1] == lp);
+        CHECK(g_assignedLights[2][1] == lp);
+        CHECK(g_assignedLights[1][1] == nullptr);
         setFields(NAN, 10.0f); // NaN w -> not directional
         SetLightToTypeIndex(lp, 2);
         CHECK(g_assignedLights[2][2] == lp);

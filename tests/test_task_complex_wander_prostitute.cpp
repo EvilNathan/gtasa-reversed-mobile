@@ -1,9 +1,13 @@
 // Host tests for CTaskComplexWanderProstitute
 // (source/game/Task/TaskComplexWanderProstitute.cpp). Recording
-// fakes for every external; stubs for already-reversed symbols
-// are weak (attribute in front of the out-of-line definition),
-// the rest are strong and live only here (they override the
-// weak inert stubs in collision_stubs.cpp). No libc/libm/std::
+// fakes for every external. The recording fakes are STRONG:
+// the real Wander/WanderStandard TUs are now pulled into
+// gtarev transitively, and weak fakes would lose to them
+// (ctor/LookFor* counters never fired). The test object is
+// first in link order, so with --allow-multiple-definition
+// these strong fakes win over the library definitions and
+// keep this TU isolated; the remaining strong fakes override
+// the weak inert stubs in collision_stubs.cpp. No libc/libm/std::
 // or vtable/typeinfo stubs for this class (base typeinfo is
 // weak); rand/srand are the real libc ones, reseeded to pin the
 // random threshold. Reversed != verified: these tests pin the
@@ -145,14 +149,14 @@ __attribute__((weak)) extern const float maxSolicitSpeedSqr
     4.0f;
 } // extern "C"
 
-// --- weak stubs (already reversed) ------------------------------
+// --- strong recording fakes (see header) ------------------------------
 extern "C" {
-__attribute__((weak)) void StubWanderCtor(void* self,
+void StubWanderCtor(void* self,
                                           int32 moveState,
                                           uint8 dir, bool sensibly,
                                           float radius)
     asm("_ZN18CTaskComplexWanderC2Eihbf");
-__attribute__((weak)) void StubWanderCtor(void* self,
+void StubWanderCtor(void* self,
                                           int32 moveState,
                                           uint8 dir, bool sensibly,
                                           float radius) {
@@ -169,26 +173,26 @@ __attribute__((weak)) void StubWanderCtor(void* self,
                    (Get<uint8>(self, 0x30) & 0xF0) |
                    (sensibly ? 1 : 0)));
 }
-__attribute__((weak)) void StubWanderDtor(void*)
+void StubWanderDtor(void*)
     asm("_ZN18CTaskComplexWanderD2Ev");
-__attribute__((weak)) void StubWanderDtor(void*) {
+void StubWanderDtor(void*) {
     ++g_wanderDtorCalls;
 }
-__attribute__((weak)) void StubStandardDtor(void*)
+void StubStandardDtor(void*)
     asm("_ZN26CTaskComplexWanderStandardD2Ev");
-__attribute__((weak)) void StubStandardDtor(void*) {
+void StubStandardDtor(void*) {
     ++g_standardDtorCalls;
 }
-__attribute__((weak)) int32 StubWanderTaskType(const void*)
+int32 StubWanderTaskType(const void*)
     asm("_ZNK18CTaskComplexWander11GetTaskTypeEv");
-__attribute__((weak)) int32 StubWanderTaskType(const void*) {
+int32 StubWanderTaskType(const void*) {
     return 912;
 }
-__attribute__((weak)) void* StubCreateSubTask(void*,
+void* StubCreateSubTask(void*,
                                               const void* ped,
                                               int32 type)
     asm("_ZN18CTaskComplexWander13CreateSubTaskEPK4CPedi");
-__attribute__((weak)) void* StubCreateSubTask(void*,
+void* StubCreateSubTask(void*,
                                               const void* ped,
                                               int32 type) {
     ++g_createSubCalls;
@@ -196,27 +200,27 @@ __attribute__((weak)) void* StubCreateSubTask(void*,
     g_createSubType = type;
     return g_subSentinel;
 }
-__attribute__((weak)) void* StubWanderNext(void*, void*)
+void* StubWanderNext(void*, void*)
     asm("_ZN18CTaskComplexWander17CreateNextSubTaskEP4CPed");
-__attribute__((weak)) void* StubWanderNext(void*, void*) {
+void* StubWanderNext(void*, void*) {
     return g_subSentinel;
 }
-__attribute__((weak)) void* StubWanderControl(void*, void*)
+void* StubWanderControl(void*, void*)
     asm("_ZN18CTaskComplexWander14ControlSubTaskEP4CPed");
-__attribute__((weak)) void* StubWanderControl(void*, void*) {
+void* StubWanderControl(void*, void*) {
     return g_subSentinel;
 }
-__attribute__((weak)) void StubUpdateDir(void*, const void*)
+void StubUpdateDir(void*, const void*)
     asm("_ZN18CTaskComplexWander9UpdateDirEPK4CPed");
-__attribute__((weak)) void StubUpdateDir(void*, const void*) {
+void StubUpdateDir(void*, const void*) {
     ++g_updateDirCalls;
 }
-__attribute__((weak)) void StubUpdatePath(void*, const void*,
+void StubUpdatePath(void*, const void*,
                                          uint8 dir, void* last,
                                          void* next,
                                          uint8& dirOut)
     asm("_ZN18CTaskComplexWander15UpdatePathNodesEPK4CPedhR12CNodeAddressS4_Rh");
-__attribute__((weak)) void StubUpdatePath(void*, const void*,
+void StubUpdatePath(void*, const void*,
                                          uint8 dir, void* last,
                                          void* next,
                                          uint8& dirOut) {
@@ -227,28 +231,28 @@ __attribute__((weak)) void StubUpdatePath(void*, const void*,
     g_updatePathDirOut = &dirOut;
     dirOut = 3;
 }
-__attribute__((weak)) bool StubLookGang(void*, void*)
+bool StubLookGang(void*, void*)
     asm("_ZN26CTaskComplexWanderStandard18LookForGangMembersEP4CPed");
-__attribute__((weak)) bool StubLookGang(void*, void*) {
+bool StubLookGang(void*, void*) {
     ++g_gangCalls;
     return g_gang;
 }
-__attribute__((weak)) bool StubLookChat(void*, void*)
+bool StubLookChat(void*, void*)
     asm("_ZN26CTaskComplexWanderStandard19LookForChatPartnersEP4CPed");
-__attribute__((weak)) bool StubLookChat(void*, void*) {
+bool StubLookChat(void*, void*) {
     ++g_chatCalls;
     return g_chat;
 }
-__attribute__((weak)) bool StubLookSexy(void*, void*)
+bool StubLookSexy(void*, void*)
     asm("_ZN26CTaskComplexWanderStandard15LookForSexyCarsEP4CPed");
-__attribute__((weak)) bool StubLookSexy(void*, void*) {
+bool StubLookSexy(void*, void*) {
     ++g_sexyCalls;
     return g_sexy;
 }
-__attribute__((weak)) bool StubIsTaskValid(void* ped,
+bool StubIsTaskValid(void* ped,
                                           void* punter)
     asm("_ZN29CTaskComplexProstituteSolicit11IsTaskValidEP4CPedS1_");
-__attribute__((weak)) bool StubIsTaskValid(void* ped,
+bool StubIsTaskValid(void* ped,
                                           void* punter) {
     ++g_isValidCalls;
     g_isValidPed = ped;

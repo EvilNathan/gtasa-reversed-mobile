@@ -478,10 +478,18 @@ int main() {
         reinterpret_cast<CPed*>(g_ped));
     CHECK(stolen == reinterpret_cast<CObject*>(obj2));
 
-    // EvaluateCarPosition score.
+    // EvaluateCarPosition score. Bigger score wins (batch47
+    // disasm 0x4F02D8: score >= best; the caller seeds
+    // bestScore = 0), so a best above the score is kept.
     At<CVector>(g_vehMatrix, 0x30) = CVector(10, 0, 0);
     float best = 10.0f;
     CVehicle* bestVeh = nullptr;
+    info->EvaluateCarPosition(reinterpret_cast<CEntity*>(g_vehicle),
+                              reinterpret_cast<CPed*>(g_ped), 5.0f,
+                              &best, &bestVeh);
+    CHECK_F(best, 10.0f);
+    CHECK(bestVeh == nullptr);
+    best = 0.0f;
     info->EvaluateCarPosition(reinterpret_cast<CEntity*>(g_vehicle),
                               reinterpret_cast<CPed*>(g_ped), 5.0f,
                               &best, &bestVeh);
@@ -500,7 +508,7 @@ int main() {
     CPtrNode carNode{g_vehicle, nullptr};
     CPtrList carList;
     carList.m_pHead = &carNode;
-    best = 100.0f;
+    best = 0.0f; // caller seeds bestScore = 0 (bigger wins)
     bestVeh = nullptr;
     info->FindClosestCarSectorList(carList,
                                    reinterpret_cast<CPed*>(g_ped),

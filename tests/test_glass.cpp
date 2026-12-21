@@ -422,7 +422,10 @@ int main() {
         reinterpret_cast<CEntity*>(g_entity), 400.0f,
         CVector(0, 0, 0), CVector(10, 0, 0), false);
     CHECK(fieldAt<uint32>(g_entity, 0x1A4) == 0x30);
-    CHECK((fieldAt<uint64>(g_entity, 0x28) & 0x82) == 0);
+    // Orig mask ~0x81 (batch53): bits 0 (bUsesCollision)
+    // and 7 (bIsVisible) cleared, bit 1 survives the
+    // 0x83 seed.
+    CHECK(fieldAt<uint64>(g_entity, 0x28) == 0x02);
     CHECK(g_audioCalls == 1 && g_lastAudioEvent == 126);
     CHECK(activePanes() == 15); // 1 up x 3 right x 5
     clearPanes();

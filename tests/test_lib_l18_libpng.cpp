@@ -166,7 +166,7 @@ void png_do_read_interlace(png_row_info*, png_bytep, int) {
     g_calls.push_back("do_interlace");
 }
 void png_read_filter_row(png_structp, png_row_info*, png_bytep,
-                         png_const_bytep) {
+                         png_const_bytep, int) {
     g_calls.push_back("filter_row");
 }
 void png_read_IDAT_data(png_structp, png_bytep buf, png_size_t n) {

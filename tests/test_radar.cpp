@@ -30,14 +30,26 @@ void RwTextureDestroy(RwTexture*) {}
 void RwRenderStateSet(int32, void*)
     asm("_Z16RwRenderStateSet13RwRenderStatePv");
 void RwRenderStateSet(int32, void*) {}
-extern "C" {
+// RwIm2D* are C++-mangled in the target (Radar.cpp declares
+// them with asm labels); extern "C" stubs never bound, so the
+// real RwImmediate impl ran and dereferenced a null
+// RwEngineInstance in DrawRadarMask. Stub the mangled names.
+void RwIm2DRenderIndexedPrimitive_BUGFIX(int32, void*, int32, uint16*,
+                                        int32)
+    asm("_Z35RwIm2DRenderIndexedPrimitive_BUGFIX15RwPrimitiveType"
+        "P14RwOpenGLVertexiPti");
 void RwIm2DRenderIndexedPrimitive_BUGFIX(int32, void*, int32, uint16*,
                                         int32) {}
+void RwIm2DRenderPrimitive_BUGFIX(int32, void*, int32)
+    asm("_Z28RwIm2DRenderPrimitive_BUGFIX15RwPrimitiveType"
+        "P14RwOpenGLVertexi");
 void RwIm2DRenderPrimitive_BUGFIX(int32, void*, int32) {}
+float RwIm2DGetFarScreenZ() asm("_Z19RwIm2DGetFarScreenZv");
 float RwIm2DGetFarScreenZ() { return 1.0f; }
-}
-void* maVertices;
-uint16 fanIndices[64];
+// maVertices is a plain 0x70-byte vertex buffer (Radar.cpp:
+// RwOpenGLVertex[4]), not a pointer; fanIndices is defined
+// (initialised) by Radar.cpp itself, so don't shadow it.
+unsigned char maVertices[0x70];
 
 class CTxdStore {
 public:

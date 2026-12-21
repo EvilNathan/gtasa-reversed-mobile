@@ -1782,7 +1782,10 @@ void CPed::SortPeds(CPed** peds, int32 lo, int32 hi) {
 
 // 0x596CB4
 void CPed::SetMoveAnim() {
-    if ((m_nPedState & ~1) == PED_DEAD)
+    // (state & ~1) == PED_DIE (0x36) TERAMATI orig
+    // SetMoveAnim 0x596CD4 cmp #0x36; PED_DEAD=55 can
+    // never match after masking bit 0.
+    if ((m_nPedState & ~1) == PED_DIE)
         return;
     if (m_nPedFlags.bIsDucking)
         return;

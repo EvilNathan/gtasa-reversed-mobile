@@ -243,15 +243,18 @@ int main() {
         fr->mode = 3;
         fr->wordpointer = bw.bytes.data();
         fr->bitindex = 0;
+        fr->jsbound = 7;  // sentinel
         synth_mono_calls = 0;
         int total = INT123_do_layer1(fr);
         CHECK(synth_mono_calls == 12);
         CHECK(total == 24);
-        CHECK(fr->jsbound == 32);
+        // Batch46: jsbound layer1 lokal, tidak disimpan ke handle.
+        CHECK(fr->jsbound == 7);
         CHECK(last_fraction0[0] == 0.0);
     }
     // layer1 mono, balloc[0]=1, scale=0, sample bits '10' each round:
-    // value = (-2 + 2 + 1) * muls[1][0] = 1 * (-2/3 * 2) = -4/3.
+    // value = (-2 + 2 + 1) * muls[ba+1][0] = muls[2][0] = 4/3
+    // (batch54: muls[ba+1], bukan muls[ba]).
     {
         BitWriter bw;
         bw.put(1, 4);
@@ -263,7 +266,7 @@ int main() {
         synth_mono_calls = 0;
         INT123_do_layer1(fr);
         CHECK(synth_mono_calls == 12);
-        CHECK_NEAR(last_fraction0[0], -4.0 / 3.0);
+        CHECK_NEAR(last_fraction0[0], 4.0 / 3.0);
         CHECK(last_fraction0[1] == 0.0);
     }
     // layer2 stereo, silent stream (table 1 via sf=0, bitrate 10)

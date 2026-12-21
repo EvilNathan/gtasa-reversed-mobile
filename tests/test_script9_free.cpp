@@ -529,6 +529,10 @@ extern "C" { alignas(16) char stub_data_45[64] asm("g_fxMan"); }
 extern "C" { alignas(16) char stub_data_46[64] asm("g_ikChainMan"); }
 extern "C" { alignas(16) char stub_data_47[64] asm("gbLARiots"); }
 // ---- generated weak inert stubs (return 0) ----
+// The data storage above leaves the assembler in .bss;
+// without .text these labels land in non-executable
+// memory and calling any of them segfaults.
+asm(".text");
 asm(".weak _Z22FireOneInstantHitRoundP7CVectorS0_i\n_Z22FireOneInstantHitRoundP7CVectorS0_i: xor %eax,%eax; pxor %xmm0,%xmm0; ret");
 asm(".weak _ZN10CPedGroups12GetPedsGroupEPK4CPed\n_ZN10CPedGroups12GetPedsGroupEPK4CPed: xor %eax,%eax; pxor %xmm0,%xmm0; ret");
 asm(".weak _ZN10CPlayerPed15RemovePlayerPedEi\n_ZN10CPlayerPed15RemovePlayerPedEi: xor %eax,%eax; pxor %xmm0,%xmm0; ret");

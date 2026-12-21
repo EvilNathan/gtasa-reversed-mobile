@@ -539,11 +539,15 @@ int main() {
         CHECK_NEAR(trailer->m_fLineLength[0], 0.9f);
         CHECK_NEAR(lines[4].m_vecStart.y, 2.0f);
         CHECK_NEAR(lines[5].m_vecStart.x, 1.0f); // -boxMin.x
-        CHECK_NEAR(lines[4].m_vecEnd.x, 1.0f);
-        // ratio = 2/(3*0.5+2)=0.5714, springFactor=0.8571,
-        // height = -0.3 - 0.5*0.8571 + 0.4 = -0.3286
-        CHECK_NEAR(trailer->m_fHeightAboveRoad, -0.3285714f);
-        CHECK_NEAR(trailer->m_fRearHeightAboveRoad, -0.3285714f);
+        // Both support legs negate box x (batch54): line 4
+        // is at -boxMax.x, end included.
+        CHECK_NEAR(lines[4].m_vecEnd.x, -1.0f);
+        // ratio = 2/(3*0.5+2)=0.5714, springFactor=0.8571.
+        // Orig fnmsub (batch53): height = wheelScale*0.5 +
+        // suspLen*springFactor - lineStart.z
+        // = 0.4 + 0.5*0.8571 - (-0.3) = 1.1286.
+        CHECK_NEAR(trailer->m_fHeightAboveRoad, 1.1285714f);
+        CHECK_NEAR(trailer->m_fRearHeightAboveRoad, 1.1285714f);
         CHECK_NEAR(trailer->m_aWheelSuspensionHeights[3], -0.7285714f);
         std::free(lines);
         colData->m_pLineArray =

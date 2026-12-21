@@ -720,8 +720,15 @@ void png_read_row(png_structp png_ptr, png_bytep row, png_bytep display_row) {
     png_byte filter = png_ptr->row_buf[0];
     if (filter != 0) {
         if (filter > 4) png_error(png_ptr, "bad adaptive filter value");
+        // Batch58: argumen kelima filter WAJIB diteruskan.
+        // Deklarasi lama 4-arg menempel ke definisi extern "C"
+        // 5-arg L14 (simbol sama), jadi filter terbaca sampah
+        // register. TERAMATI disasm png_read_filter_row
+        // 0x2a1f78 sub w8,w4,#1 + batch57 png colormapped 0
+        // (filter Sub/Up dari byte filter fixture) buffer
+        // hash beda, colormap/processing/rowStep sama.
         png_read_filter_row(png_ptr, &row_info, png_ptr->row_buf + 1,
-                            png_ptr->prev_row + 1);
+                            png_ptr->prev_row + 1, filter);
     }
     std::memcpy(png_ptr->prev_row, png_ptr->row_buf, row_info.rowbytes + 1);
 

@@ -124,8 +124,10 @@ void png_set_invert_mono(png_structp) { Log("invert_mono"); }
 void png_set_shift(png_structp, const uint8*) { Log("shift"); }
 void png_set_packing(png_structp) { Log("packing"); }
 void png_set_swap_alpha(png_structp) { Log("swap_alpha"); }
-void png_set_filler(png_structp, uint32, int after) {
-    Log(after ? "filler_after" : "filler_before");
+void png_set_filler(png_structp, uint32, int flags) {
+    // Batch55: arg 1 = filler after (bit 0x80 set di L19
+    // set_filler_common flags==1), arg lain (2) = before.
+    Log(flags == 1 ? "filler_after" : "filler_before");
 }
 void png_set_bgr(png_structp) { Log("bgr"); }
 void png_set_swap(png_structp) { Log("swap"); }
@@ -367,7 +369,8 @@ int main() {
                                    0x200 | 0x8 | 0x400,
                   nullptr);
     assert(Logged("invert_mono") && Logged("shift") && Logged("packing"));
-    assert(Logged("swap_alpha") && Logged("filler_before") && Logged("bgr"));
+    // transforms 0x800 -> png_set_filler arg 1 = after (batch55)
+    assert(Logged("swap_alpha") && Logged("filler_after") && Logged("bgr"));
     assert(Logged("swap") && Logged("packswap") && Logged("invert_alpha"));
     assert(Logged("IEND"));
 

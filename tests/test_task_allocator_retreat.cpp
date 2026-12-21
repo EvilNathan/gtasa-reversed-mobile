@@ -2,9 +2,12 @@
 // (source/game/Task/TaskAllocatorRetreat.cpp). The only
 // externals are the inherited CTaskAllocator bodies and its
 // pool operator delete, already reversed in
-// TaskAllocator.cpp, so their recording stubs here are weak
-// (attribute in front, out-of-line) and yield to the real
-// definitions when linked into gtarev. No
+// TaskAllocator.cpp.
+// Recording stubs are strong: the real reversed base
+// bodies get pulled into gtarev via base vtable/typeinfo
+// references and would override weak fakes; the suite
+// links --allow-multiple-definition, test object first,
+// so the fakes win. No
 // libc/libm/std::/global new/delete/vtable/typeinfo stubs,
 // and no vptr asserts (built -fno-rtti like the locked
 // target). Reversed != verified: these tests pin the
@@ -43,35 +46,35 @@ void Reset() {
 using Self = CTaskAllocatorRetreat;
 } // namespace
 
-// --- weak stubs (already reversed in TaskAllocator.cpp) -----
+// --- strong stubs (already reversed in TaskAllocator.cpp) ---
 // They mirror the base bodies' observable results (ProcessGroup
 // returns nullptr, Abort does nothing) so dispatch through the
 // inherited slots can be pinned without the pool fixture.
 extern "C" {
-__attribute__((weak)) void StubBaseDtor(void* self)
+void StubBaseDtor(void* self)
     asm("_ZN14CTaskAllocatorD2Ev");
-__attribute__((weak)) void StubBaseDtor(void*) {
+void StubBaseDtor(void*) {
     ++g_baseDtorCalls;
 }
-__attribute__((weak)) void* StubProcessGroup(void* self, void* intel)
+void* StubProcessGroup(void* self, void* intel)
     asm("_ZN14CTaskAllocator12ProcessGroupEP21CPedGroupIntelligence");
-__attribute__((weak)) void* StubProcessGroup(void*, void* intel) {
+void* StubProcessGroup(void*, void* intel) {
     ++g_processGroupCalls;
     g_processGroupIntel = intel;
     return nullptr; // base body returns nullptr, not this
 }
-__attribute__((weak)) bool StubIsFinished(void* self, void* intel)
+bool StubIsFinished(void* self, void* intel)
     asm("_ZN14CTaskAllocator10IsFinishedEP21CPedGroupIntelligence");
-__attribute__((weak)) bool StubIsFinished(void*, void*) {
+bool StubIsFinished(void*, void*) {
     ++g_isFinishedCalls;
     return g_isFinishedResult;
 }
-__attribute__((weak)) void StubAbort(void* self)
+void StubAbort(void* self)
     asm("_ZN14CTaskAllocator5AbortEv");
-__attribute__((weak)) void StubAbort(void*) { ++g_abortCalls; }
-__attribute__((weak)) void StubOperatorDelete(void* ptr)
+void StubAbort(void*) { ++g_abortCalls; }
+void StubOperatorDelete(void* ptr)
     asm("_ZN14CTaskAllocatordlEPv");
-__attribute__((weak)) void StubOperatorDelete(void* ptr) {
+void StubOperatorDelete(void* ptr) {
     ++g_operatorDeleteCalls;
     g_operatorDeletePtr = ptr;
 }

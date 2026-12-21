@@ -1,10 +1,11 @@
 // Host tests for CTaskSimpleFinishBrain
 // (source/game/Task/TaskSimpleFinishBrain.cpp). Recording
-// fakes for every external; stubs for already-reversed
-// symbols are weak (attribute in front of the out-of-line
-// definition), the not-yet-reversed AddDataFence /
-// ClassSerializeError / UseDataFence (weak inert stubs in
-// collision_stubs.cpp) are strong so the fakes win. No
+// fakes for every external.
+// Recording stubs are strong: the real reversed base
+// bodies get pulled into gtarev via base vtable/typeinfo
+// references and would override weak fakes; the suite
+// links --allow-multiple-definition, test object first,
+// so the fakes win. No
 // libc/libm/std:: or global new/delete stubs (malloc/free
 // are the real ones) and no vtable/typeinfo stubs: compile
 // standalone with -fno-rtti so no base typeinfo is needed
@@ -87,77 +88,76 @@ struct Probe : Task {
 };
 } // namespace
 
-// --- weak stubs (already reversed) ------------------------------
-__attribute__((weak)) void* StubTaskNew(std::size_t size)
+// --- strong stubs (already reversed) ----------------------------
+void* StubTaskNew(std::size_t size)
     asm("_ZN5CTasknwEm");
-__attribute__((weak)) void* StubTaskNew(std::size_t size) {
+void* StubTaskNew(std::size_t size) {
     g_allocSizes.push_back(size);
     void* p = std::malloc(size);
     std::memset(p, 0xAB, size); // poison: untouched bytes visible
     return p;
 }
-__attribute__((weak)) void StubTaskDelete(void* p)
+void StubTaskDelete(void* p)
     asm("_ZN5CTaskdlEPv");
-__attribute__((weak)) void StubTaskDelete(void* p) {
+void StubTaskDelete(void* p) {
     ++g_deleteCalls;
     std::free(p);
 }
-__attribute__((weak)) void StubSimpleCtor(void* self)
+void StubSimpleCtor(void* self)
     asm("_ZN11CTaskSimpleC2Ev");
-__attribute__((weak)) void StubSimpleCtor(void* self) {
+void StubSimpleCtor(void* self) {
     ++g_simpleCtorCalls;
     Put<void*>(self, 0x8, nullptr); // m_pParent
 }
-__attribute__((weak)) void StubNoneDtor(void*)
+void StubNoneDtor(void*)
     asm("_ZN15CTaskSimpleNoneD2Ev");
-__attribute__((weak)) void StubNoneDtor(void*) {
+void StubNoneDtor(void*) {
     ++g_noneDtorCalls;
 }
-__attribute__((weak)) void* StubGetSubTask(const void*)
+void* StubGetSubTask(const void*)
     asm("_ZNK11CTaskSimple10GetSubTaskEv");
-__attribute__((weak)) void* StubGetSubTask(const void*) {
+void* StubGetSubTask(const void*) {
     return nullptr;
 }
-__attribute__((weak)) bool StubIsSimpleTask(const void*)
+bool StubIsSimpleTask(const void*)
     asm("_ZNK11CTaskSimple12IsSimpleTaskEv");
-__attribute__((weak)) bool StubIsSimpleTask(const void*) {
+bool StubIsSimpleTask(const void*) {
     return true;
 }
-__attribute__((weak)) bool StubSetPedPosition(void*, void*)
+bool StubSetPedPosition(void*, void*)
     asm("_ZN11CTaskSimple14SetPedPositionEP4CPed");
-__attribute__((weak)) bool StubSetPedPosition(void*, void*) {
+bool StubSetPedPosition(void*, void*) {
     return false;
 }
-__attribute__((weak)) void StubStopTimer(void*, const void*)
+void StubStopTimer(void*, const void*)
     asm("_ZN5CTask9StopTimerEPK6CEvent");
-__attribute__((weak)) void StubStopTimer(void*, const void*) {
+void StubStopTimer(void*, const void*) {
     ++g_stopTimerCalls;
 }
-__attribute__((weak)) bool StubMakeAbortable(void*, void*, int32,
+bool StubMakeAbortable(void*, void*, int32,
                                              const void*)
     asm("_ZN15CTaskSimpleNone13MakeAbortableEP4CPediPK6CEvent");
-__attribute__((weak)) bool StubMakeAbortable(void*, void*, int32,
+bool StubMakeAbortable(void*, void*, int32,
                                              const void*) {
     ++g_makeAbortableCalls;
     return true;
 }
-__attribute__((weak)) bool StubProcessPed(void*, void*)
+bool StubProcessPed(void*, void*)
     asm("_ZN15CTaskSimpleNone10ProcessPedEP4CPed");
-__attribute__((weak)) bool StubProcessPed(void*, void*) {
+bool StubProcessPed(void*, void*) {
     ++g_processPedCalls;
     return true;
 }
-__attribute__((weak)) void StubSaveData(void* data, int32 size)
+void StubSaveData(void* data, int32 size)
     asm("_ZN19CGenericGameStorage21_SaveDataToWorkBufferEPvi");
-__attribute__((weak)) void StubSaveData(void* data, int32 size) {
+void StubSaveData(void* data, int32 size) {
     ++g_saveCalls;
     g_order += 'S';
     g_savedSize = size;
     std::memcpy(&g_savedValue, data, sizeof(g_savedValue));
 }
 
-// --- strong stubs (not yet reversed, weak inert in
-// collision_stubs.cpp) ------------------------------------------
+// --- strong stubs (not yet reversed) ----------------------------
 void StubAddDataFence() asm("_Z12AddDataFencev");
 void StubAddDataFence() {
     ++g_fenceCalls;

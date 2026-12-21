@@ -405,14 +405,15 @@ int main() {
     CHECK(RpMTEffectStreamWrite(e1, kStream) == nullptr);
     g.headerFail = false;
 
-    // Write to file; open failure returns effect (quirk)
+    // Write to file; open failure returns nullptr
+    // (orig 0x259750 cbz -> epilogue, x0=0)
     std::memset(&g, 0, sizeof(g));
     g.openResult = kStream;
     CHECK(RpMTEffectWrite(e1) == e1);
     CHECK(std::strcmp(g.openName, "alpha") == 0);
     CHECK(g.openAccess == rwSTREAMWRITE && g.closeCalls == 1);
     g.openResult = nullptr;
-    CHECK(RpMTEffectWrite(e1) == e1);
+    CHECK(RpMTEffectWrite(e1) == nullptr);
 
     // DictStreamRead: 1 effect
     Reset();

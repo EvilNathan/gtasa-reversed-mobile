@@ -321,8 +321,10 @@ int main() {
     CHECK(std::strcmp(modelInfoBuffer + 0xC, "testobj") == 0);
     ResetModelInfo();
     CHECK(CFileLoader::LoadObject("101 a b 2 10.0 20.0 3") == 101);
+    // batch48 A/B: m_lodDistance takes the first LOD distance.
     CHECK(*reinterpret_cast<float*>(modelInfoBuffer + 0x38) ==
-          20.0f);
+          10.0f);
+    CHECK(lastFlags == 3);
     CHECK(CFileLoader::LoadObject("garbage") == -1);
     ResetModelInfo();
     CHECK(CFileLoader::LoadTimeObject("102 t txd 60.0 1 6 18") ==
@@ -354,12 +356,13 @@ int main() {
     CHECK(*reinterpret_cast<int16*>(txdPoolObjects + 3 * 0x40 +
                                     0xA) == 5);
 
-    // ---- LoadPickup table + mask + y/z swap ----
+    // ---- LoadPickup table + mask + straight x/y/z order ----
+    // (batch40 A/B: the old y/z swap was wrong, cf. LoadGarage)
     lastPickupModel = -1;
     CFileLoader::LoadPickup("4 1.0 2.0 3.0");
     CHECK(lastPickupModel == 331);
-    CHECK(lastPickupPos[0] == 1.0f && lastPickupPos[1] == 3.0f &&
-          lastPickupPos[2] == 2.0f);
+    CHECK(lastPickupPos[0] == 1.0f && lastPickupPos[1] == 2.0f &&
+          lastPickupPos[2] == 3.0f);
     lastPickupModel = -1;
     CFileLoader::LoadPickup("7 0 0 0"); // mask bit clear
     CHECK(lastPickupModel == -1);

@@ -647,10 +647,21 @@ Global g_globals[] = {
     {"_ZTV37CTaskSimpleCarWaitForDoorNotToBeInUse", 0x837030, 104, true},
     {"_ZTV5CBike", 0x83BE30, 560, true},
     {"_ZTV8CTrailer", 0x83CDF8, 592, true},
-    {"_ZZN7CCamera21CalculateGroundHeightEjE13fGroundHeight", 0xBBB930, 4, false, "_ZZN7CCamera21CalculateGroundHeightEjE12groundHeight"},
-    {"_ZZN7CCamera21CalculateGroundHeightEjE16fGroundHeightTop", 0xBBB938, 4, false, "_ZZN7CCamera21CalculateGroundHeightEjE15groundHeightTop"},
-    {"_ZZN7CCamera21CalculateGroundHeightEjE17fGroundHeightBase", 0xBBB934, 4, false, "_ZZN7CCamera21CalculateGroundHeightEjE16groundHeightBase"},
-    {"_ZZN7CCamera21CalculateGroundHeightEjE19fLastPosnCalcuation", 0xBBB93C, 12, false},
+    // batch58: revName wajib prefix rev_ (RevSymNamed
+    // menolak selain itu -> shared, seed/snapshot rev
+    // tidak pernah menyentuh statics rev; batch57
+    // playercam statefields Top/Base hash beda ret sama).
+    // lastPos rev terpecah tiga float .0/.1/.2 (nm
+    // libgtarev.a): petakan per komponen ke
+    // fLastPosnCalcuation+0/+4/+8 agar seed nol +
+    // snapshot ikut kedua sisi (sebelumnya nilai rev
+    // bocor antar skrip).
+    {"_ZZN7CCamera21CalculateGroundHeightEjE13fGroundHeight", 0xBBB930, 4, false, "rev__ZZN7CCamera21CalculateGroundHeightEjE12groundHeight"},
+    {"_ZZN7CCamera21CalculateGroundHeightEjE16fGroundHeightTop", 0xBBB938, 4, false, "rev__ZZN7CCamera21CalculateGroundHeightEjE15groundHeightTop"},
+    {"_ZZN7CCamera21CalculateGroundHeightEjE17fGroundHeightBase", 0xBBB934, 4, false, "rev__ZZN7CCamera21CalculateGroundHeightEjE16groundHeightBase"},
+    {"_ZZN7CCamera21CalculateGroundHeightEjE19fLastPosnCalcuation", 0xBBB93C, 4, false, "rev__ZZN7CCamera21CalculateGroundHeightEjE7lastPos.0"},
+    {"_ZZN7CCamera21CalculateGroundHeightEjE19fLastPosnCalcuation+4", 0xBBB940, 4, false, "rev__ZZN7CCamera21CalculateGroundHeightEjE7lastPos.1"},
+    {"_ZZN7CCamera21CalculateGroundHeightEjE19fLastPosnCalcuation+8", 0xBBB944, 4, false, "rev__ZZN7CCamera21CalculateGroundHeightEjE7lastPos.2"},
     {"_ZZN9CRenderer9ScanWorldEvE13oldCameraPosn", 0xBD3E14, 12, false},
     {"_ZZN9CRenderer9ScanWorldEvE13oldCameraView", 0xBD3E28, 12, false},
     {"bDontBuildPaths", 0x98B668, 1, false},
@@ -3353,8 +3364,21 @@ void rendererSeed() {
     // commonSeed hanya mengisi layout +0/+8/+0x10,
     // link null -> crash kedua sisi sesudah
     // VIRT@144 PreRender (batch56 renderer render).
-    setPtr(18, 0x20, 18, 0x28);
-    setPtr(18, 0x28, 18, 0x28);
+    // batch58: list adalah objek inline 168B di global,
+    // bukan pointer ke fab18: seed fab18 batch57 tidak
+    // terbaca PreRender (batch57 tetap crash kedua sisi
+    // sesudah VIRT@144). Sentinel harus menunjuk storage
+    // global itu sendiri per sisi (pola wave18:
+    // first.m_pNext=&last di list+0x20/+0x28).
+    gptrToGlobal("_ZN18CVisibilityPlugins17m_alphaEntityListE",
+                 0x20,
+                 "_ZN18CVisibilityPlugins17m_alphaEntityListE",
+                 0x28);
+    gptrToGlobal(
+        "_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE",
+        0x20,
+        "_ZN18CVisibilityPlugins27m_alphaUnderwaterEntityListE",
+        0x28);
     gptr("_ZN9CRenderer21ms_aVisibleEntityPtrsE", 0, 1);
     gptr("_ZN9CRenderer18ms_aVisibleLodPtrsE", 0, 1);
     gptr("_ZN9CRenderer23ms_aInVisibleEntityPtrsE", 0, 2);
@@ -3795,6 +3819,14 @@ DT_TEST(batch3_coremath, batch3_coremath_firerope,
     if (!setupCase(c, claims, 7, patches, grestore, {}, "firerope")) return;
     auto seed = [] {
         commonSeed(); allVirt(1); physSeed(1, 4, 0, 100.0f);
+        // batch58: nol-kan seluruh gFireManager (3368B =
+        // 60 fire x 0x38 + ekor) sebelum seed fire pertama:
+        // sisa 59 fire snapshot global tak ter-seed bisa
+        // aktif dengan entity/lokasi sampah -> crash kedua
+        // sisi sesudah Play di fire berikutnya (batch57
+        // extinguish sig11 orig / sig6 rev).
+        for (size_t off = 0; off + 8 <= 3368; off += 8)
+            gw<uint64_t>("gFireManager", off, 0);
         gw<uint8_t>("gFireManager", 0, 1);
         gw<float>("gFireManager", 4, 0.0f); gw<float>("gFireManager", 8, 0.0f);
         gw<float>("gFireManager", 12, 0.0f); gptr("gFireManager", 0x10, 1);
@@ -3837,7 +3869,10 @@ DT_TEST(batch3_coremath, batch3_coremath_firerope,
              // kecil tak mengubah bagian int -> tak ada
              // KillFx/CreateFireFx/Play yang crash kedua
              // sisi sesudah Play (batch56 sig11/sig6).
-             gw<float>("gFireManager", 0x24, 10.0f); },
+             // batch58: 10.0 persis integer justru berubah
+             // int oleh damage 1/50*0.5=0.01 (10 -> 9.99);
+             // 10.5 -> 10.49 int tetap 10.
+             gw<float>("gFireManager", 0x24, 10.5f); },
          [](const std::vector<void*>& f) {
              Vec3 pos{0, 0, 0}; void* mgr = globalPtr("gFireManager");
              callClaimVoid("CFireManager::ExtinguishPointWithWater", f[2], [&](void* fn){ reinterpret_cast<void (*)(void*, Vec3, float, float)>(fn)(mgr, pos, 5.0f, 1.0f); });
@@ -3987,8 +4022,24 @@ DT_TEST(batch3_coremath, batch3_coremath_loaders,
         {"loaders setupcommon+objectdata+cddirectory+mutasi",
          [seed] {
              seed();
-             g_lines = {"col\n", "car\n", "end\n", nullptr, "link\n", "mods\n", "wheel\n", "end\n", nullptr,
-                        "modela 1 2 3 4 5 6 7 8 9 10 11 12\n", nullptr};
+             // batch58: section well-formed. Baris lama
+             // ("col","car","end" / "link","mods","wheel",
+             // "end") malformed: LoadVehicleColours state
+             // col membaca "car" sebagai baris warna lalu
+             // scan '#' tak terbatas ke sampah stack
+             // (quirk orig 0x557F90), konsumsi baris
+             // berikutnya bergeser beda per sisi (batch57
+             // logdiff@71 orig GetModelInfo("link") vs rev
+             // FindFxSystemBP sampah). Format asli
+             // CARCOLS/CARMODS: tiap section ditutup end,
+             // baris warna membawa '#'.
+             g_lines = {"col\n", "1 2 3 # red\n", "end\n",
+                        "car\n", "modela 1 2\n", "end\n", nullptr,
+                        "link\n", "modela modelb\n", "end\n",
+                        "mods\n", "modela modelb\n", "end\n",
+                        "wheel\n", "0 modela\n", "end\n", nullptr,
+                        "modela 1 2 3 4 5 6 7 8 9 10 11 12\n",
+                        nullptr};
              g_hookLabel = "CFileMgr::OpenFile";
              g_hook = [] { at<uint8_t>(fab(20), 0x40) = 0x55; };
          },

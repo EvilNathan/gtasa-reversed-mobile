@@ -2990,8 +2990,15 @@ bool CPhysical::ProcessShiftSectorList(int32 x, int32 y) {
                     CWorld::ms_nCurrentScanCode ||
                 !otherEntity->m_nFlags.bUsesCollision)
                 continue;
-            if ((eligible ? 1 : 0) ^
-                (m_nFlags.bHasHitWall ? 0 : 1))
+            // batch58 TERAMATI disasm orig 0x4E5060-0x4E5074:
+            // lanjut bila eligible OR !bHasHitWall
+            // (orr w8,eligible,!hitWall; cmp #1). Rev lama
+            // XNOR: hanya lanjut non-eligible+hitWall,
+            // sehingga batch57 ProcessShift other tipe2
+            // dilewati rev (orig VIRT@128
+            // SpecialEntityPreCollisionStuff + scanCode
+            // F2=7, rev tidak keduanya).
+            if (!eligible && m_nFlags.bHasHitWall)
                 continue;
             if (!otherEntity->GetIsTouching(centre, radius))
                 continue;
@@ -3770,9 +3777,16 @@ void CPhysical::DettachEntityFromEntity(float x, float y, float z,
         m_vecMoveSpeed =
             static_cast<CPhysical*>(attach)->m_vecMoveSpeed +
             impulseVec;
-        if (turn)
-            ApplyTurnForce(impulseVec, impulseVec * 0.5f);
     }
+    // batch58 TERAMATI disasm orig 0x4EAFE0: ApplyTurnForce
+    // hanya digerbang `turn` (yang sudah dibersihkan di
+    // jalur infinite-mass-fixed di atas), bukan
+    // bInfiniteMass/tipe attach. Rev lama menaruhnya di
+    // dalam blok moveSpeed: batch57 dettach attach tipe1
+    // orig memanggil ApplyTurnForce (log Multiply3x3 dari
+    // dalamnya + moveSpeed.z berubah), rev tidak.
+    if (turn)
+        ApplyTurnForce(impulseVec, impulseVec * 0.5f);
     m_pAttachToEntity = nullptr;
     m_vecAttachPosnOffset = CVector();
     m_AttachQuat.imag = CVector();

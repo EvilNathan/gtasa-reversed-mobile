@@ -2868,8 +2868,13 @@ void case_batch3_mpg123(dt::Ctx& c) {
                             oh += num((short)(buf[i * 2] |
                                               (buf[i * 2 + 1] << 8))) +
                                   ",";
+                    // Batch58: pecah synthdiag + bo akhir di
+                    // baris yang sama; batch57 decwin/bufs
+                    // identik, out0 negasi persis, boPre cocok
+                    // tapi nilainya tak terbaca di firstFail.
                     out("synthdiag decwin=" + dh + " bufs=" + bh +
-                        " out0=" + oh);
+                        " bo=" + num(atc<int>(mh, 0x485c)));
+                    out("synthdiag out0=" + oh);
                 }
                 out("synth decwinmax=" +
                     num((long long)(dw * 1000)) +

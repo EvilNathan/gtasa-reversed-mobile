@@ -628,9 +628,13 @@ void Menu_MapUpdate(float deltaTime) {
             if (width / height > 1.8f)
                 margin = 5.0f;
             const float amount = SECTION_SCALE * margin;
+            // Top test is against map_limit_top (225/0),
+            // not 224 (disasm 0x3698cc: s3 = [sp,0x2c] =
+            // (float)w25; batch57 _an orig requested
+            // radar25/37/49..., rev started at radar52).
             if (static_cast<double>(320.0f - amount) - offset >=
                     static_cast<double>(x0) ||
-                y0 <= 224.0f - amount ||
+                y0 <= static_cast<float>(map_limit_top) - amount ||
                 offset + static_cast<double>(
                              static_cast<float>(map_limit_right) +
                              amount) <= static_cast<double>(x1) ||

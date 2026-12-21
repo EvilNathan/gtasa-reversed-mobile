@@ -5585,46 +5585,115 @@ void CAutomobile::UpdateWheelMatrix(int32 node, int32 flags) {
     RwFrame* frame = m_aCarNodes[node];
     if (!frame)
         return;
-    // Node->wheel is the inverse of GetWheelPosn's
-    // wheelIds {5,7,2,4} (batch55 TERAMATI: PreRender
-    // node2 tz orig = heights[2] -- af 0.4 seeded,
-    // ag 3.14 smoothed -- rev wrote heights[0]
-    // 0.3/3.2; e66 could not discriminate, its lane
-    // zeroes all heights).
+    // Orig 0x679E74 jump table (batch57 TERAMATI): node
+    // 5/6/7/2/3/4 -> wheel 0/1/1/2/3/3, side sign
+    // -1/-1/-1/+1/+1/+1, rear = wheel 1/3. Rev had no
+    // sign/pi lane and read rear scale from +0x5A0
+    // (pDriver) instead of the model-info scales.
     int32 wheel = node == 5   ? 0
-                  : node == 7 ? 1
+                  : node == 6 || node == 7 ? 1
                   : node == 2 ? 2
-                  : node == 4 ? 3
+                  : node == 3 || node == 4 ? 3
                               : -1;
+    if (wheel < 0)
+        return;
+    const bool rear = wheel == 1 || wheel == 3;
+    const float sign = wheel < 2 ? -1.0f : 1.0f;
     CMatrix matrix(&frame->modelling, false);
-    // Orig 0x679E00 saves modelling tx/ty before the
-    // scale/rotate (SetScale zeroes pos) and restores
-    // them after, writing suspension height to tz
-    // (0x67A2E4..0x67A30C); rev clobbered tx to 0 and
-    // wrote height to ty (batch52 aux @7696).
     const float savedTx = matrix.tx;
     const float savedTy = matrix.ty;
-    float scale = m_wheelScale;
-    if (wheel >= 0 && (wheel == 1 || wheel == 3))
-        scale = At<float>(this, 0x59C + 4);
-    matrix.SetScale(scale, scale, scale);
-    float steer = (flags & 1) ? m_fSteerAngle : At<float>(this, 0x604);
-    if (wheel >= 0) {
-        uint32 status = Damage.GetWheelStatus(wheel);
-        float pitch = m_aWheelPitchAngles[wheel];
-        if (status == 1)
-            pitch += std::sin(pitch) * 0.6f;
-        matrix.Rotate(pitch, 0.0f, steer);
-        matrix.tx = savedTx;
-        matrix.ty = savedTy;
-        matrix.tz = m_aWheelSuspensionHeights[wheel];
-        // Orig 0x67A234 compares wheel status == 1 only;
-        // no status-2 zero-scale (batch52 TERAMATI: seeded
-        // status 2 zeroed modelling xx vs orig).
+    // Steer lane (0x679ED4..0x67A004): front reads
+    // m_fSteerAngle (negated on hFlags bit 5), rear reads
+    // +0x604 on bit 6 / negated front steer on bit 5 /
+    // zero otherwise. Zero steer (or flags bit 1) becomes
+    // pi on the left side, 0 on the right; nonzero steer
+    // is scaled 0.6 in the outward direction and pi is
+    // added on the left.
+    float steer;
+    if (!rear)
+        steer = (hFlagsLocal & 0x20) ? -m_fSteerAngle
+                                     : m_fSteerAngle;
+    else if (hFlagsLocal & 0x20)
+        steer = -m_fSteerAngle;
+    else if (hFlagsLocal & 0x40)
+        steer = At<float>(this, 0x604);
+    else
+        steer = 0.0f;
+    float steerZ;
+    if ((flags & 2) || steer == 0.0f) {
+        steerZ = sign < 0.0f ? 3.1415927f : 0.0f;
+    } else {
+        const bool outward =
+            rear ? (sign < 0.0f ? steer > 0.0f : steer < 0.0f)
+                 : (sign < 0.0f ? steer < 0.0f : steer > 0.0f);
+        if (outward)
+            steer *= 0.6f;
+        steerZ = sign < 0.0f ? steer + 3.1415927f : steer;
     }
+    if (m_nModelIndex == 513 && node == 5)
+        steerZ = 0.0f;
+    // Scale lane (0x67A018..0x67A200): SetScale(factor *
+    // scaleY, scaleY, scaleY). Normal wheels use the
+    // model-info front/rear scales (+0x70/+0x74); a
+    // custom wheel (mi+0x78 == -1) uses m_wheelScale
+    // (rear ratio miRear/miFront) and factor
+    // miFront/(m_wheelScale*0.7). hFlags nibble
+    // (front bits 8..11, rear bits 12..15) scales the
+    // factor 0.65/0.8/1.1, or 1.25 when the top bit is
+    // clear; vehicleType 1..3 resets factor to 1;
+    // model 571 triples it. Tank model 532 node 3/6
+    // steer/height lane BELUM TERBUKTI (not modelled).
+    void* mi = ModelInfo(this);
+    const float miFront = At<float>(mi, 0x70);
+    const float miRear = At<float>(mi, 0x74);
+    float scaleY;
+    float factor;
+    if (At<int16>(mi, 0x78) == -1) {
+        scaleY = rear ? m_wheelScale * (miRear / miFront)
+                      : m_wheelScale;
+        factor = miFront / (m_wheelScale * 0.7f);
+    } else {
+        scaleY = rear ? miRear : miFront;
+        factor = 1.0f;
+    }
+    if (m_vehicleType >= 1 && m_vehicleType <= 3) {
+        factor = 1.0f;
+    } else {
+        const uint32 nibble =
+            rear ? (hFlagsLocal >> 12) & 0xF
+                 : (hFlagsLocal >> 8) & 0xF;
+        if (nibble & 1)
+            factor *= 0.65f;
+        else if (nibble & 2)
+            factor *= 0.8f;
+        else if (nibble & 4)
+            factor *= 1.1f;
+        else if (!(nibble & 8))
+            factor *= 1.25f;
+    }
+    if (m_nModelIndex == 571)
+        factor *= 3.0f;
+    matrix.SetScale(scaleY * factor, scaleY, scaleY);
+    // Pitch lane (0x67A204..0x67A274): pitch is signed
+    // by side; burst status 1 adds sin(pitch)*0.3 to
+    // the z rotation (not to pitch). VehicleType 3
+    // rotates z only. Camber/height-diff tail after
+    // the rotate BELUM TERBUKTI (tx/ty/tz lane kept).
+    if (m_vehicleType == 3) {
+        matrix.Rotate(0.0f, 0.0f, steerZ);
+    } else {
+        const float pitch = sign * m_aWheelPitchAngles[wheel];
+        float z = steerZ;
+        if (Damage.GetWheelStatus(wheel) == 1)
+            z += std::sin(pitch) * 0.3f;
+        matrix.Rotate(pitch, 0.0f, z);
+    }
+    matrix.tx = savedTx;
+    matrix.ty = savedTy;
+    matrix.tz = m_aWheelSuspensionHeights[wheel];
     matrix.UpdateRW();
     // Wheel spray particles (mobile tail).
-    if (wheel >= 0 && m_aWheelRatios[wheel] < 1.0f &&
+    if (m_aWheelRatios[wheel] < 1.0f &&
         (CTimer::m_FrameCounter & 1) == 0) {
         uint32 surface =
             m_aWheelColPoints[wheel].m_dataB.m_nSurfaceType;
@@ -5643,45 +5712,49 @@ void CAutomobile::UpdateWheelMatrix(int32 node, int32 flags) {
     }
 }
 
-// 0x67C21C
+// 0x67C21C. Batch57 TERAMATI orig structure: render
+// state 30 (not 9), DontUseSmallerRemovalRange =
+// time+3000, cheat 34 renders wheel nodes 4/7/2/5
+// (+3/6 when present) instead of CVehicle::Render,
+// tank model 432 track loop (BELUM TERBUKTI, not
+// modelled), then headlight beams gated on model
+// -2/432/441, flag +0x56C bit 7, appearance 3 and
+// light bits +0x720. Rev previously rendered misc
+// nodes 19..24, a tow-wire lane and appearance 5.
 void CAutomobile::Render() {
-    void* oldState = nullptr;
-    RwRenderStateGet(9, &oldState);
-    RwRenderStateSet(9, reinterpret_cast<void*>(1));
-    auto renderNode = [this](int32 node) {
-        RwFrame* frame = m_aCarNodes[node];
-        if (!frame)
-            return;
-        void* object = GetFirstObject(frame);
-        if (object)
-            At<void (*)(void*)>(object, 0x40)(object);
-    };
-    renderNode(20);
-    renderNode(21);
-    renderNode(22);
-    renderNode(23);
-    renderNode(24);
-    renderNode(19);
-    CVehicle::Render();
-    // Tow wire / misc translation tail.
-    if (m_aCarNodes[20] &&
-        (m_nModelIndex == 531 || m_nModelIndex == 525)) {
-        CVector offset(0.0f, 0.0f, -1.0f);
-        RwMatrixTranslate(&m_aCarNodes[20]->modelling,
-                          reinterpret_cast<RwV3d*>(&offset), 1);
-        RwFrameUpdateObjects(m_aCarNodes[20]);
-        renderNode(20);
-        offset.z = 1.0f;
-        RwMatrixTranslate(&m_aCarNodes[20]->modelling,
-                          reinterpret_cast<RwV3d*>(&offset), 1);
-        RwFrameUpdateObjects(m_aCarNodes[20]);
+    int32 savedState = 1;
+    RwRenderStateGet(30, &savedState);
+    RwRenderStateSet(30, reinterpret_cast<void*>(1));
+    DontUseSmallerRemovalRange =
+        CTimer::m_snTimeInMilliseconds + 3000;
+    if (CCheat::m_aCheatsActive[34]) {
+        const int32 nodes[6] = {4, 7, 2, 5, 3, 6};
+        for (int32 i = 0; i < 6; ++i) {
+            RwFrame* frame = m_aCarNodes[nodes[i]];
+            if (!frame)
+                continue;
+            void* object = GetFirstObject(frame);
+            if (object)
+                At<void (*)(void*)>(object, 0x70)(object);
+        }
+    } else {
+        CVehicle::Render();
     }
-    RwRenderStateSet(9, oldState);
-    if (GetVehicleAppearance() == 5) {
-        CMatrix matrix = GetMatrix();
+    RwRenderStateSet(30,
+                     reinterpret_cast<void*>(
+                         static_cast<intptr_t>(savedState)));
+    if (m_nModelIndex == -2 || m_nModelIndex == 432 ||
+        m_nModelIndex == 441)
+        return;
+    if (At<uint8>(this, 0x56C) & 0x80)
+        return;
+    if (GetVehicleAppearance() == APR_HELI)
+        return;
+    CMatrix& matrix = GetMatrix();
+    if (At<uint8>(this, 0x720) & 1)
         DoHeadLightBeam(0, matrix, 1);
-        DoHeadLightBeam(1, matrix, 1);
-    }
+    if (At<uint8>(this, 0x720) & 2)
+        DoHeadLightBeam(0, matrix, 0);
 }
 
 // 0x67459C

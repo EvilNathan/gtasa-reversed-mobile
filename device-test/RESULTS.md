@@ -879,3 +879,26 @@ disanitasi). Apply veto 12 file: raised=20, verified
 Vetoed 26. Hasil ~/workspace/gtasa-results/2026-12-21-batch57/.
 Frontier batch58: hud crash 911, vehicle crash 275/fail 68,
 ped crash 11, coremath/world sisa, library 443.
+
+## 2026-12-21 batch58 fix + rerun
+
+5 worker slice paralel (hud, vehicle, ped, coremath/world, library)
++ opencode muse-ember-1.1-free timeout 120s tanpa output (tidak
+memblokir) + 10 worker pemetaan batch59-next paralel (proposals/
+batch59-next/). Fix: hud mode-20 _ao 16 + pensiun veto 336 +
+Map limit/TouchInterface/KeyboardControls noinline (1176/1827,
+crash 587 fail 64), vehicle mode-15 _aj 20 + pensiun 65 +
+UpdateWheelMatrix/Render/upgrade/alpha disasm (478/764, crash 238
+fail 45 timeout 3), ped mode-15 _d 11 + SetMoveAnim PED_DIE
+(487/493, crash 0 fail 6), coremath Dettach/ProcessShift/Trigger
++ fixture (batch2 8/9, batch3 4/8, batch4 1/9, world 39/39),
+library zlib/alc/png/jpeg/dsp disasm (batch2 10/29, batch3 11/53,
+batch4 21/34). APK cases=15232 signer 4027eaca, install
+terverifikasi lastUpdateTime 2026-12-22 01:40:00, rerun SM-A5560
+12 grup (hud jsonl disanitasi utf-8). Apply veto 12 file:
+raised=44, verified 15.566 -> 15.610/18.265 (85,46%); game
+13.945, library 1.665. Vetoed 12.
+Hasil ~/workspace/gtasa-results/2026-12-21-batch58/.
+Frontier batch59: hud crash 587, vehicle crash 238/fail 45,
+ped fail 6, coremath/world sisa, library 443, pemetaan
+batch59-next 10 slice.

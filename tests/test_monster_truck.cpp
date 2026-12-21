@@ -515,8 +515,12 @@ int main() {
         CHECK(Near(truck->m_aWheelSuspensionHeights[i], 0.8f));
     }
     CHECK(Near(truck->m_fWheelRadius, 1.0f));
-    CHECK(Near(truck->m_fHeightAboveRoad, 1.8f));
-    CHECK(Near(truck->m_fRearHeightAboveRoad, 1.8f));
+    // Orig fnmsub (batch53): height = radius +
+    // (suspLen-lineLen)*springFactor - suspLen; springFactor
+    // is 0 here, so 1.0 + 0 - 0.8 = 0.2 (not the old flipped
+    // 1.8). Wheel heights above stay 0.8 = radius - height.
+    CHECK(Near(truck->m_fHeightAboveRoad, 0.2f));
+    CHECK(Near(truck->m_fRearHeightAboveRoad, 0.2f));
     CHECK(rec.mallocCount == 1);
     CHECK(rec.mallocSize == 4 * sizeof(CColDisk));
     CHECK(rec.freeCount == 0);
@@ -535,7 +539,8 @@ int main() {
         CHECK(disk.m_data.m_nPieceType == pieces[i]);
         CHECK(disk.m_data.m_lighting == 255);
     }
-    CHECK(Near(colModel->m_boxBound.m_vecMin.z, 0.8f));
+    // boxMin.z lowered to height - radius = 0.2 - 1.0.
+    CHECK(Near(colModel->m_boxBound.m_vecMin.z, -0.8f));
     CHECK(Near(colModel->m_sphereBound.m_fRadius,
                std::sqrt(6.0f)));
 

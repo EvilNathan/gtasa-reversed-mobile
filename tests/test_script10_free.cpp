@@ -858,6 +858,10 @@ extern "C" { alignas(16) char stub_data_545543[128] asm("_ZTV32CEntitySeekPosCal
 extern "C" { alignas(16) char stub_data_329127[64] asm("gFireManager"); }
 extern "C" { alignas(16) char stub_data_292841[64] asm("g_breakMan"); }
 // ---- generated weak inert stubs (return 0) ----
+// The data storage above leaves the assembler in .bss;
+// without .text these labels land in non-executable
+// memory and calling any of them segfaults.
+asm(".text");
 asm(".globl _Z20RpAnimBlendClumpInitP7RpClump\n_Z20RpAnimBlendClumpInitP7RpClump: xor %eax,%eax; pxor %xmm0,%xmm0; ret");
 asm(".globl _ZN10CPlayerPed14SetWantedLevelEi\n_ZN10CPlayerPed14SetWantedLevelEi: xor %eax,%eax; pxor %xmm0,%xmm0; ret");
 asm(".globl _ZN10CStreaming15DisableCopBikesEb\n_ZN10CStreaming15DisableCopBikesEb: xor %eax,%eax; pxor %xmm0,%xmm0; ret");

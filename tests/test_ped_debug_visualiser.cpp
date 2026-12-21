@@ -195,16 +195,20 @@ extern "C" __attribute__((weak)) void stub_SetEdge(int8 v) {
     std::snprintf(buf, sizeof(buf), "edge%d;", v);
     LogFont(buf);
 }
-extern "C" __attribute__((weak)) void stub_SetColor(uint32 v)
+// CRGBA has a user-declared ctor, so it is passed by
+// invisible reference (batch54): the stub receives a
+// pointer to the colour bytes, not the word by value.
+extern "C" __attribute__((weak)) void stub_SetColor(const void* v)
     asm("_ZN5CFont8SetColorE5CRGBA");
-extern "C" __attribute__((weak)) void stub_SetColor(uint32 v) {
-    fontColour = v;
+extern "C" __attribute__((weak)) void stub_SetColor(const void* v) {
+    fontColour = *static_cast<const uint32*>(v);
     LogFont("color;");
 }
-extern "C" __attribute__((weak)) void stub_SetDropColor(uint32 v)
-    asm("_ZN5CFont12SetDropColorE5CRGBA");
-extern "C" __attribute__((weak)) void stub_SetDropColor(uint32 v) {
-    fontDropColour = v;
+extern "C" __attribute__((weak)) void stub_SetDropColor(
+    const void* v) asm("_ZN5CFont12SetDropColorE5CRGBA");
+extern "C" __attribute__((weak)) void stub_SetDropColor(
+    const void* v) {
+    fontDropColour = *static_cast<const uint32*>(v);
     LogFont("drop;");
 }
 extern "C" __attribute__((weak)) bool stub_CalcScreenCoors(

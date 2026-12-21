@@ -94,10 +94,12 @@ void RwErrorSet(RwError* error) {
     CHECK(error->errorCode == g_lastErrorCode);
 }
 
-RwBool _rxChaseDependencies(RxPipeline* pipeline) {
+// Returns an _rwerror code: 0 on success (orig Unlock
+// 0x278B8C cbnz -> error path; see P2Define.cpp).
+uint32 _rxChaseDependencies(RxPipeline* pipeline) {
     Log("chase");
     (void)pipeline;
-    return g_chaseResult ? 1 : 0;
+    return g_chaseResult ? 0 : 1;
 }
 
 // ---- fake engine block -------------------------------------------

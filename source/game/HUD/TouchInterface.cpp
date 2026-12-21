@@ -351,11 +351,14 @@ void CTouchInterface::LoadFromFile(char const* name,
     else
         touchext::CFileMgr_SetDirMyDocuments();
     uint64 file = touchext::CFileMgr_OpenFile(name, "rb");
-    if (!file) {
-        // Quirk (TERAMATI): only the non-default path resets the
-        // directory when the open fails.
-        if (!isDefault)
-            touchext::CFileMgr_SetDir("");
+    if (!file && !isDefault) {
+        // Quirk (TERAMATI, disasm 0x36c2e4: cbnz file ->
+        // proceed; tbnz isDefault -> proceed): only the
+        // non-default path resets the directory and
+        // returns when the open fails. The default path
+        // falls through to LoadLine(0)/SetDir("")/
+        // CloseFile(0) (batch57 _an orig log).
+        touchext::CFileMgr_SetDir("");
         return;
     }
     char* line;

@@ -1,9 +1,11 @@
 // Host tests for CTaskSimpleChat
 // (source/game/Task/TaskSimpleChat.cpp). Recording fakes
-// for every external; stubs for already-reversed symbols
-// are weak (attribute in front of the out-of-line
-// definition), base / not-yet-reversed ones with weak
-// inert stubs in tests/collision_stubs.cpp are strong. No
+// for every external.
+// Recording stubs are strong: the real reversed base
+// bodies get pulled into gtarev via base vtable/typeinfo
+// references and would override weak fakes; the suite
+// links --allow-multiple-definition, test object first,
+// so the fakes win. No
 // libc/libm/std:: or global new/delete stubs (malloc/free
 // and sprintf are the real ones) and no stub for this
 // class's own vtable/typeinfo (only the base
@@ -106,19 +108,19 @@ int32 currentSaveFenceCountStorage asm("currentSaveFenceCount");
 uint16 dataFenceStorage asm("DataFence");
 } // extern "C"
 
-// --- weak stubs (already reversed) ------------------------------
+// --- strong stubs (already reversed) ----------------------------
 extern "C" {
 // CTaskSimpleRunTimedAnim long ctor: records the constants
 // and emulates the real ctor's field writes (poisoned flag
 // bits 3..7 and pad bytes survive, timer zeroed, task type
 // truncated to uint16).
-__attribute__((weak)) void StubRunTimedAnimCtor(
+void StubRunTimedAnimCtor(
     void* self, int32 group, int32 anim, float blend,
     float blendOut, int32 duration, int32 type, const char* name,
     bool hold)
     asm("_ZN23CTaskSimpleRunTimedAnimC2E12AssocGroupId"
         "11AnimationIdffiiPKcb");
-__attribute__((weak)) void StubRunTimedAnimCtor(
+void StubRunTimedAnimCtor(
     void* self, int32 group, int32 anim, float blend,
     float blendOut, int32 duration, int32 type, const char* name,
     bool hold) {
@@ -140,29 +142,29 @@ __attribute__((weak)) void StubRunTimedAnimCtor(
     Put<uint8>(self, 0x39, 0); // timer stopped
     Put<uint16>(self, 0x3C, static_cast<uint16>(type));
 }
-__attribute__((weak)) int32 StubGetTaskType(const void* self)
+int32 StubGetTaskType(const void* self)
     asm("_ZNK23CTaskSimpleRunTimedAnim11GetTaskTypeEv");
-__attribute__((weak)) int32 StubGetTaskType(const void* self) {
+int32 StubGetTaskType(const void* self) {
     ++g_getTypeCalls;
     return Get<uint16>(self, 0x3C);
 }
-__attribute__((weak)) bool StubProcessPed(void*, void*)
+bool StubProcessPed(void*, void*)
     asm("_ZN23CTaskSimpleRunTimedAnim10ProcessPedEP4CPed");
-__attribute__((weak)) bool StubProcessPed(void*, void*) {
+bool StubProcessPed(void*, void*) {
     ++g_processCalls;
     return true;
 }
-__attribute__((weak)) bool StubMakeAbortable(void*, void*, int32,
+bool StubMakeAbortable(void*, void*, int32,
                                              const void*)
     asm("_ZN15CTaskSimpleAnim13MakeAbortableEP4CPediPK6CEvent");
-__attribute__((weak)) bool StubMakeAbortable(void*, void*, int32,
+bool StubMakeAbortable(void*, void*, int32,
                                              const void*) {
     ++g_abortCalls;
     return true;
 }
-__attribute__((weak)) void StubSave(void* data, int32 size)
+void StubSave(void* data, int32 size)
     asm("_ZN19CGenericGameStorage21_SaveDataToWorkBufferEPvi");
-__attribute__((weak)) void StubSave(void* data, int32 size) {
+void StubSave(void* data, int32 size) {
     if (size == 2)
         g_saved.push_back({size, *static_cast<uint16*>(data)});
     else {

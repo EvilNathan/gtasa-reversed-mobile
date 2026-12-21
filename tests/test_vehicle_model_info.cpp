@@ -217,7 +217,6 @@ RpGeometry* RpGeometryForAllMaterials(
             break;
     return geometry;
 }
-extern "C" {
 int32 RpMatFXMaterialGetEffects(RpMaterial* material) {
     return reinterpret_cast<FakeMaterial*>(material)->effects;
 }
@@ -237,7 +236,6 @@ RpMaterial* RpMatFXMaterialSetEnvMapCoefficient(RpMaterial* material,
                                                 float coeff) {
     g_envMapCoeff = coeff;
     return material;
-}
 }
 RpAtomic* GetFirstObject(RwFrame* frame) {
     auto& list = g_frameObjects[frame];

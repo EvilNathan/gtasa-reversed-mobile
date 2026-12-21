@@ -297,8 +297,11 @@ int main() {
     CHECK(OS_FileOpen(OSFDA_Game, &handle, ".\\tex\\a.txd", OSFAT_Read) ==
           0);
     CHECK(g_nvCalls == 1);
-    CHECK(g_nvLastBase == "(null)");
-    CHECK(g_nvLastName == "tex\\a.txd");  // ".\" stripped, rest untouched
+    // Batch52: nama relatif Game/Read TIDAK memanggil
+    // NvFOpen(nullptr,...) dulu; langsung BasePath +
+    // path+prefixLen (".\" stripped, backslash -> '/').
+    CHECK(g_nvLastBase == "base/");
+    CHECK(g_nvLastName == "tex/a.txd");
     CHECK(OS_FileFromApk(&handle));
     CHECK(OS_FileSize(handle) == 11);
     memset(buf, 0, sizeof(buf));
@@ -309,7 +312,7 @@ int main() {
     CHECK(OS_FileRead(handle, buf, 100) == 2);  // clamped + EOF
     CHECK(OS_FileClose(handle) == 0);
 
-    // Sub-handle quirk: subOffset becomes offset-1 on a fresh handle.
+    // Sub-handle: subOffset awal 0 (batch53), jadi = offset.
     std::string bigPath = g_root + "/big.bin";
     std::string big(100, 'a');
     for (int i = 0; i < 100; ++i)
@@ -324,13 +327,13 @@ int main() {
     OS_FileSubHandle(handle, 10, 5);
     auto* sub = static_cast<AndroidFile*>(handle);
     CHECK(sub->subSize == 5);
-    CHECK(sub->subOffset == 9);  // TERAMATI quirk
+    CHECK(sub->subOffset == 10);  // batch53: awal 0 + offset 10
     CHECK(OS_FileSize(handle) == 5);
     CHECK(OS_FileSetPosition(handle, 0) == 0);
     CHECK(OS_FileGetPosition(handle) == 0);
     memset(buf, 0, sizeof(buf));
     CHECK(OS_FileRead(handle, buf, 10) == 2);  // clamped to subSize
-    CHECK(memcmp(buf, big.data() + 9, 5) == 0);
+    CHECK(memcmp(buf, big.data() + 10, 5) == 0);
     CHECK(OS_FileClose(handle) == 0);
 
     // Async read: list membership, partial UpdateRead, FileUpdate.
@@ -358,13 +361,15 @@ int main() {
     // ZIP fallback when NvFOpen fails for the outer name.
     g_nvMode = NV_FILE;
     g_nvFilePath = bigPath;
-    g_nvFailCount = 2;  // both outer attempts fail, archive succeeds
+    // Batch52: nama relatif hanya 1 panggilan NvFOpen outer;
+    // gagalkan itu saja, pembukaan archive lalu sukses.
+    g_nvFailCount = 1;
     g_zipIndex = 0;
     g_zipEntries[0] = {20, 8, {}};
     CHECK(OS_FileOpen(OSFDA_Game, &handle, "inside.bin", OSFAT_Read) == 0);
     sub = static_cast<AndroidFile*>(handle);
     CHECK(sub->subSize == 8);
-    CHECK(sub->subOffset == 19);  // 20 - 1 quirk again
+    CHECK(sub->subOffset == 20);  // batch53: awal 0 + entry offset 20
     CHECK(OS_FileSize(handle) == 8);
     CHECK(OS_FileClose(handle) == 0);
     g_zipIndex = -1;

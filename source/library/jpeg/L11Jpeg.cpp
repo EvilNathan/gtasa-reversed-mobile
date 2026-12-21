@@ -445,14 +445,21 @@ void IdctPass(const float in[8], float out[8]) {
     const float b = e0 - e2;
     const float c = o0 + o2;
     const float d = o2 - o0;
-    const float f = e3 * 1.414213538f - e2; // fnmsub
+    // Batch58: tanda f/j/l dibalik dari model lama.
+    // TERAMATI disasm jpeg_idct_float 0x571f90 fnmsub
+    // f=e2-e3*c, 0x571fb8 fnmsub j=z5-o3*1.082392216,
+    // 0x571fc8 fnmsub l=k-d*c (row pass 0x5720ac/0x5720f8
+    // sama). Model lama f/j/l = negasi ketiganya, menukar
+    // g/h dan m; batch57 raster0 scanbytes beda 1-2
+    // sistematis per kanal, rc/buf sama.
+    const float f = e2 - e3 * 1.414213538f; // fnmsub
     const float g = e1 + f;
     const float h = e1 - f;
     const float z5 = (o1 + o3) * 1.847759008f;
     const float i = o1 * -2.613126040f + z5;
-    const float j = o3 * 1.082392216f - z5; // fnmsub
+    const float j = z5 - o3 * 1.082392216f; // fnmsub
     const float k = i - c;
-    const float l = d * 1.414213538f - k; // fnmsub
+    const float l = k - d * 1.414213538f; // fnmsub
     const float m = j + l;
     out[0] = a + c;
     out[7] = a - c;

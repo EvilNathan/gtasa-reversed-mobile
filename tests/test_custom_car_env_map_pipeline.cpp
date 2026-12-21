@@ -39,9 +39,12 @@ static int enableAlphaCount, disableAlphaCount, setRenderStateCount,
     lightsCount, glDisableCount, glColorCount;
 static float lastAlpha;
 static int32 registerResult = 0, registerStreamResult = 0;
-static uint32 pluginIds[8];
+// RegisterPlugin is called repeatedly below (5x: 3 plugin ids +
+// 2 stream ids each), so these logs must hold every call;
+// [8] overflowed into pluginIdCount and segfaulted.
+static uint32 pluginIds[64];
 static int pluginIdCount, streamIdCount;
-static uint32 streamIds[8];
+static uint32 streamIds[64];
 static unsigned char streamData[256];
 static std::size_t streamPos;
 static unsigned char writeData[256];

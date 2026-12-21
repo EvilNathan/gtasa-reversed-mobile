@@ -169,7 +169,6 @@ public:
 };
 CRGBA::CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_) 
     : r(r_), g(g_), b(b_), a(a_) {}
-CRGBA::~CRGBA() {}
 __attribute__((weak)) void StubSpriteDraw(CSprite2d*,
                                           const CRect&,
                                           const CRGBA&, float,

@@ -1058,7 +1058,12 @@ extern "C" void ReverbUpdate(L37ReverbState* s, L37AlcDevice* device,
         float limit = 1.0f / (decayTime * ::log10f(F(props, 0x2c)) / -3.0f * 343.3f);
         decayRatio = std::fmin(std::fmax(limit, 0.1f), decayRatio);
     }
-    F(s, 0x128) = rate * diffusion * F(props, 0x24);
+    // Batch58: faktor gain props+0xc, bukan diffusion.
+    // TERAMATI disasm ReverbUpdate 0x3046a8 ldp s11,s0,
+    // [props,#8] (s11=diffusion, s0=gain), 0x3046c0
+    // fmul s0,s0,[props,#0x24], 0x3046c8 fmul s0,rate,s0
+    // -> [s,#0x128]. Diffusion s11 dipakai 0x130/echo.
+    F(s, 0x128) = rate * F(props, 0x0c) * F(props, 0x24);
     // Batch56: 0x12c bukan sqrt(1-cosDiff^2). TERAMATI
     // disasm 0x3046cc-0x304720 + batch55 dsp verb log @7
     // powf(0.001, y=3d7f6fd2=0.0623625): powf(0.001,

@@ -389,8 +389,14 @@ void KeyboardControlsScreen::WhitelistAdd(HIDMapping a,
 }
 
 // 0x361498. Without a keyboard instance (or an unknown tag)
-// the string for key 100 is returned instead.
-GxtChar* KeyboardControlsScreen::GetMappingFromTag(const char* tag) {
+// the string for key 100 is returned instead. noinline:
+// orig Render calls both this and IsConflictedControl via
+// PLT (0x361060/0x360fec); rev inlined them into Render,
+// so the mode-19 GOT fakes never saw the rev calls
+// (batch57 _an: rev TextGet(KEY_UNK), orig
+// GetMappingFromTag(FEH_BRI)).
+__attribute__((noinline)) GxtChar*
+KeyboardControlsScreen::GetMappingFromTag(const char* tag) {
     if (void* instance = KeyboardInstance()) {
         for (uint32 i = 0; i < m_MappingStructs.numEntries; i++) {
             const MappingStruct& entry = m_MappingStructs.dataPtr[i];
@@ -403,7 +409,8 @@ GxtChar* KeyboardControlsScreen::GetMappingFromTag(const char* tag) {
 }
 
 // 0x361398. Items and mapping structs are indexed in parallel.
-bool KeyboardControlsScreen::IsConflictedControl(const char* tag) {
+__attribute__((noinline)) bool
+KeyboardControlsScreen::IsConflictedControl(const char* tag) {
     for (uint32 i = 0; i < items.numEntries; i++) {
         if (strcasecmp(items.dataPtr[i]->tag, tag) != 0)
             continue;

@@ -239,8 +239,15 @@ int main() {
     assert(cap->Flags & 0x80000000u);
     alcGetIntegerv(cap, ALC_CAPTURE_SAMPLES, 1, vals); assert(vals[0] == 4);
     memset(buf, 0, sizeof(buf));
-    alcCaptureSamples(cap, buf, 16); // dibatasi AvailableSamples=4
-    assert((unsigned char)buf[0] == 0x5a && buf[4] == 0);
+    // Batch42 (disasm 0x2FF574): avail<samples -> ALC_INVALID_VALUE
+    // tanpa CaptureSamples, BUKAN clamp ke AvailableSamples=4.
+    alcCaptureSamples(cap, buf, 16);
+    assert(buf[0] == 0 && buf[4] == 0);
+    assert(alcGetError(cap) == ALC_INVALID_VALUE);
+    alcCaptureSamples(cap, buf, 4); // pas avail: sukses
+    assert((unsigned char)buf[0] == 0x5a && (unsigned char)buf[3] == 0x5a &&
+           buf[4] == 0);
+    assert(alcGetError(cap) == ALC_NO_ERROR);
     alcCaptureStop(cap);
     assert(!(cap->Flags & 0x80000000u));
     assert(alcCaptureCloseDevice(cap) == ALC_TRUE);

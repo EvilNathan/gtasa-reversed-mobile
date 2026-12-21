@@ -318,31 +318,34 @@ int main() {
         CFire_CreateFxSysForStrength(&fire, nullptr, nullptr);
         CHECK(g_lastFxName == "fire");
     }
-    // ProcessFire strength growth quirk: discarded unless the
-    // integer part changes in one frame; capped at 3.
+    // ProcessFire strength growth quirk (batch57 disasm
+    // correction): the grown value is written only when the
+    // integer part stays the same; crossing an integer in one
+    // frame keeps the old strength. Capped at 3.
     {
         ResetStubs();
         CFire fire = MakeFire();
         fire.m_Strength = 1.5f;
         stub_timeStep = 10.0f; // +0.02, same integer part
         CFire_ProcessFire(&fire);
-        // Growth discarded (still 1.5), then the burn-down
-        // step below takes it to 0.5 and recreates fx.
-        CHECK(fire.m_Strength == 0.5f);
+        // Growth kept (1.52), then the burn-down step below
+        // takes it to 0.52 and recreates fx.
+        CHECK(std::fabs(fire.m_Strength - 0.52f) < 0.001f);
         CHECK(g_createFx == 1);
         ResetStubs();
         fire = MakeFire();
         fire.m_Strength = 1.99f;
         fire.m_nFlags = 0x17; // script: point light, no burn-down
-        stub_timeStep = 10.0f; // 1.99 + 0.02 crosses to 2.01
+        stub_timeStep = 10.0f; // 1.99 + 0.02 would cross to 2.01
         CFire_ProcessFire(&fire);
-        CHECK(std::fabs(fire.m_Strength - 2.01f) < 0.001f);
+        CHECK(std::fabs(fire.m_Strength - 1.99f) < 0.001f);
         CHECK(g_addLight == 1);
     }
     // Burn-down: strength 2.5 -> 1.5, +7 s, fx recreated;
     // SetConstTime ran first with min(frac, remain/3500).
     {
         ResetStubs();
+        stub_timeStep = 0.0f; // isolate burn-down from growth
         CFire fire = MakeFire();
         fire.m_Strength = 2.5f;
         fire.m_fxSysPtr = static_cast<FxSystem_c*>(g_fakeFx);
@@ -357,12 +360,14 @@ int main() {
     // Within removal distance: point light instead.
     {
         ResetStubs();
+        stub_timeStep = 0.0f; // growth would push 1.0 past 1
         CFire fire = MakeFire();
         fire.m_nTimeToBurn = 90000;
         fire.m_fxSysPtr = static_cast<FxSystem_c*>(g_fakeFx);
         CFire_ProcessFire(&fire);
         CHECK(!fire.m_bActive && g_addLight == 0);
         ResetStubs();
+        stub_timeStep = 0.0f;
         fire = MakeFire();
         fire.m_nTimeToBurn = 90000;
         float* cam = reinterpret_cast<float*>(&stub_TheCamera[0x08]);
@@ -561,6 +566,7 @@ int main() {
         }
         CHECK(seed >= 0);
         ResetStubs();
+        stub_timeStep = 0.0f; // isolate merge from growth
         CFire& other = Manager().m_Fires[index];
         other.m_nFlags = 0x01;
         other.m_Strength = 1.0f;

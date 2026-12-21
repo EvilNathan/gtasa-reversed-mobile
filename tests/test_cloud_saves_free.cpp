@@ -111,7 +111,7 @@ int32 OS_ServiceAppCommand(const char* cmd, const char* arg) {
 }
 void SetupDataDownload() { cntSetupDownload++; }
 void* AND_GetJNIFunc() { return stubJniFunc; }
-void SetJNEEnvFunc(void* (*func)(void*)) {
+void SetJNEEnvFunc(void* (*func)()) {
     lastJneFunc = reinterpret_cast<void*>(func);
 }
 int32 OS_GetDeviceInfo(int32 index) {
