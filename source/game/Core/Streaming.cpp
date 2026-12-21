@@ -500,8 +500,12 @@ void CStreamingInfo::AddToList(CStreamingInfo* head) { // 0x391130
 }
 
 void CStreamingInfo::RemoveFromList() { // 0x391184
-    GetNext()->m_prevIndex = m_prevIndex;
-    GetPrev()->m_nextIndex = m_nextIndex;
+    // batch51 TERAMATI disasm: aritmetika array langsung
+    // tanpa cek -1 (prev=-1 menulis base-0x14, quirk
+    // orig); GetPrev()/GetNext() null-deref di rev lama
+    // crash DeleteBehindCamera batch50.
+    ms_pArrayBase[m_nextIndex].m_prevIndex = m_prevIndex;
+    ms_pArrayBase[m_prevIndex].m_nextIndex = m_nextIndex;
     m_nextIndex = -1;
     m_prevIndex = -1;
 }

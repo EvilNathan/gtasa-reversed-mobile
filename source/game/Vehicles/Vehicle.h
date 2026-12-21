@@ -277,6 +277,7 @@ VALIDATE_SIZE(CAEVehicleAudioEntity, 0x310);
 // addresses set empty, mission/temp-action cleared there).
 class CAutoPilot {
 public:
+    CAutoPilot() {} // union TargetCoors below deletes implicit default
     CNodeAddress OldNode;     // 0x00
     CNodeAddress NewNode;     // 0x04
     CNodeAddress VeryOldNode; // 0x08
@@ -340,7 +341,9 @@ public:
     int16 ConstrainAreaMinY;  // 0x56
     int16 ConstrainAreaMaxY;  // 0x58
     // 0x5A..0x5B padding
-    CVector TargetCoors;      // 0x5C
+    union { CVector TargetCoors; }; // 0x5C, not default-init:
+    // orig ctor leaves it untouched (batch51); CVector NSDMI
+    // zeroing was the ctor diff @0x522.
     CNodeAddress aPathNodeList[8]; // 0x68
     int16 NumPathNodes;       // 0x88
     // 0x8A..0x8F padding

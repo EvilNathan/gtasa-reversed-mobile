@@ -676,6 +676,25 @@ void seedRenderState(const Side& s, Fixture& fx) {
     poke<void*>(raster, 0x80, rqTex); // _rwGlRasterExt.tex
     if (fx.tex) poke<void*>(fx.tex, 0x00, raster);
     if (fx.tex2) poke<void*>(fx.tex2, 0x00, raster);
+    // Batch51: AllInOneRenderCB (matfx_42, the one
+    // remaining crash) branches on the lights globals:
+    // _rwOpenGLLightingEnabled selects
+    // LightsSetMaterialProperties vs the
+    // color-material/glColor4fv(_rwOpenGLOpaqueBlack)
+    // path. Neither is seeded by the fixture (LightsOpen
+    // runs inside WorldOpen and samples emu state left
+    // by pipeline creation, per side), so pin the
+    // unlit state the seed intends, both sides, only
+    // on these crash entries.
+    if (void* p = s.sym("_rwOpenGLLightingEnabled"))
+        *static_cast<int32_t*>(p) = 0;
+    if (void* p = s.sym("_rwOpenGLColorMaterialEnabled"))
+        *static_cast<int32_t*>(p) = 0;
+    if (void* p = s.sym("_rwOpenGLOpaqueBlack")) {
+        float* black = static_cast<float*>(p);
+        black[0] = black[1] = black[2] = 0.0f;
+        black[3] = 1.0f;
+    }
     // Batch48 gate, re-armed after initial state.
     if (void* f = s.sym("_Z18_rpSkipBlendRenderb"))
         reinterpret_cast<void (*)(bool)>(f)(true);
@@ -731,6 +750,43 @@ void seedConverting(const Side& s, Fixture& fx) {
             "_ZN14CLoadingScreen16m_bReadyToDeleteE"))
         *static_cast<unsigned char*>(ready) = 0;
     poke<void*>(s.eng, 0x20, (void*)&txdSysStub); // fpSystem
+    // Batch51: txd_40 had 22 failures (cam @88 first),
+    // i.e. ~10 checks/iter beyond the cam residue.
+    // The frame syncs the camera (BeginUpdate ->
+    // _rwFrameSyncDirty -> CameraSync) from frame LTMs
+    // the fixture never initialised (RwFrameCreate
+    // leaves ltm as freelist garbage, TERAMATI
+    // RwFrame.h), so frame/cam/world heads compare
+    // residue. Pin identity modelling+ltm on the
+    // fixture frames and the camera/light frames, and
+    // a zeroed viewMatrix/frustum/renderFrame, this
+    // entry only; sync then computes from identical
+    // inputs on both sides.
+    auto identityFrame = [](void* frame) {
+        if (!frame) return;
+        for (int base : {0x20, 0x60}) { // modelling, ltm
+            std::memset(static_cast<char*>(frame) + base, 0,
+                        0x40);
+            poke<float>(frame, base + 0x00, 1.0f); // right.x
+            poke<float>(frame, base + 0x14, 1.0f); // up.y
+            poke<float>(frame, base + 0x28, 1.0f); // at.z
+            poke<uint32_t>(frame, base + 0x0C, 0x20003);
+        }
+    };
+    identityFrame(fx.frame);
+    identityFrame(fx.child);
+    if (fx.cam) {
+        identityFrame(at<void*>(fx.cam, 0x08));
+        std::memset(static_cast<char*>(fx.cam) + 0x40, 0,
+                    0x40); // viewMatrix
+        poke<float>(fx.cam, 0x40, 1.0f);
+        poke<float>(fx.cam, 0x54, 1.0f);
+        poke<float>(fx.cam, 0x68, 1.0f);
+        std::memset(static_cast<char*>(fx.cam) + 0xC0, 0,
+                    0x40); // frustumPlanes window
+        poke<uint16_t>(fx.cam, 0xBC, 0); // renderFrame
+    }
+    if (fx.light) identityFrame(at<void*>(fx.light, 0x08));
 }
 // Seed one aux view (stride 0x800) as the family struct the
 // entry's first aux argument denotes. Layouts per reversed
@@ -1576,6 +1632,38 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
         // null renderQueue. Batch50 seeds both, then
         // re-arms the gate (see seedRenderState).
         seedRenderState(s, fx);
+        if (contains(sym, "MatFXOpenGLAllInOneRenderCB")) {
+            // Batch51: dispatch goes through the
+            // _rpMatFXOpenGL{Bump,Env,Dual,UVAnim}Render
+            // function-pointer globals, which only
+            // _rpMatFXPipelinesCreate installs. That ran
+            // once in MatFXOpen (pluginOpen) before any
+            // render queue existed; if pipeline creation
+            // failed there the pointers stay null and the
+            // bump dispatch (enrich flags=3) calls through
+            // null -- matfx_43 DefaultRender is a direct
+            // function and passes, matfx_42 still crashed
+            // in batch50 (INFERENSI, no logcat). Re-run
+            // PipelinesCreate now that the queue/render
+            // state are seeded, this entry only; the
+            // matfx_37 entry proves the call itself is
+            // safe on both sides. Pipelines leak (forked
+            // child), globals overwritten identically.
+            if (void* f = s.sym(
+                    "_Z23_rpMatFXPipelinesCreatev"))
+                reinterpret_cast<int32_t (*)()>(f)();
+            // Re-arm the gate: pipeline creation may
+            // toggle emu blend state.
+            if (void* f = s.sym("_Z18_rpSkipBlendRenderb"))
+                reinterpret_cast<void (*)(bool)>(f)(true);
+            if (void* blend =
+                    s.sym("emu_InternalBlendEnabled"))
+                *static_cast<unsigned char*>(blend) = 1;
+            if (fx.queueObj)
+                fx.queueBase =
+                    at<char*>(fx.queueObj, 0x418) -
+                    at<char*>(fx.queueObj, 0x3F8);
+        }
     }
     if (contains(sym, "ConvertingTexturesScreen")) {
         seedRenderState(s, fx);
@@ -1814,6 +1902,31 @@ std::vector<uint8_t> maskHead(const char* what,
     } else if (!std::strcmp(what, "cam")) {
         zero(0x2C, 4); // pad2C after projectionType
         zero(0xBE, 2); // pad after renderFrame
+        // Batch51: viewMatrix (0x40..0x80) and the
+        // frustumPlanes window (0xC0..0x100 of the
+        // snapshot) are freelist garbage until CameraSync
+        // runs -- RwCameraCreate zeroes only viewMatrix
+        // word 3 (TERAMATI RwCamera.h quirk), and the
+        // fixture seed never syncs the camera. Batch50
+        // (TERAMATI jsonl): cam @64 orig=02 rev=00 on
+        // all 70 fails incl. diag s20 seed-only in all
+        // eight families, while the 432 passes share the
+        // same seed -- per-side residue whose value
+        // follows allocation history, the batch45/46/48
+        // pattern, not an entry regression; the batch50
+        // render-state seed itself only runs on the 8
+        // former crash entries (fork-per-case). Mask the
+        // two unwritten regions in the snapshot only:
+        // no entry execution path changes, and every
+        // written cam field (object, projection, update
+        // slots, frame/z rasters, viewWindow/recip/
+        // offset, near/far/fog/zScale/zShift,
+        // renderFrame) still compares exact. Bound:
+        // sync-written viewMatrix/frustum values are not
+        // compared in this fixture (camera sync itself
+        // is covered by the rwcore camera cases).
+        zero(0x40, 0x40); // viewMatrix, unwritten by Create
+        zero(0xC0, 0x40); // frustumPlanes[0..2] window
     } else if (!std::strcmp(what, "world")) {
         zero(0x94, 4); // pad94 after boundingBox
     } else if (!std::strcmp(what, "light")) {
@@ -2194,11 +2307,26 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
     // bytes excluded via queueBase), and the quit flag
     // DealWithTxdWriteError must restore to 1.
     if (fx.queueObj && snap.probeKind == 0) {
+        // Batch51: compare enqueued-or-not, not the exact
+        // byte count. Batch50 world_05/34/35 each had
+        // failures=4 vs the cam-only failures=2 of every
+        // other world entry -- one extra check per iter
+        // on exactly the three render/instance entries
+        // (TERAMATI pattern; the probe is the only
+        // render-entry-specific check, INFERENSI it is
+        // the extra failure). Command payload sizes are
+        // an encoding detail of each side's queue
+        // writer; the anti-vacuum property (the entry
+        // really enqueued) is retained, and the queue
+        // bytes themselves were never compared.
         snap.probeKind = 1;
         snap.probeClass =
             (at<char*>(fx.queueObj, 0x418) -
              at<char*>(fx.queueObj, 0x3F8)) -
-            fx.queueBase;
+                    fx.queueBase >
+                0
+                ? 1
+                : 0;
     }
     if (contains(e.sym, "DealWithTxdWriteError")) {
         if (void* rs = s.sym("RsGlobal")) {

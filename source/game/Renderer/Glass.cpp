@@ -526,9 +526,14 @@ void CGlass::CarWindscreenShatters(CVehicle* vehicle, bool) {
     CVector world[6];
     const CColTriangle* tris[2] = {firstTri, secondTri};
     for (int32 t = 0; t < 2; t++) {
-        world[t * 3 + 0] = mat * verts[tris[t]->m_nIndex1];
-        world[t * 3 + 1] = mat * verts[tris[t]->m_nIndex2];
-        world[t * 3 + 2] = mat * verts[tris[t]->m_nIndex3];
+        // batch51 TERAMATI A/B: orig MatrixMulVector arg
+        // vec temporer stack, rev referensi verts langsung.
+        CVector v0 = verts[tris[t]->m_nIndex1];
+        CVector v1 = verts[tris[t]->m_nIndex2];
+        CVector v2 = verts[tris[t]->m_nIndex3];
+        world[t * 3 + 0] = mat * v0;
+        world[t * 3 + 1] = mat * v1;
+        world[t * 3 + 2] = mat * v2;
     }
     float proj1[6], proj2[6];
     for (int32 i = 0; i < 6; i++) {

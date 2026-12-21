@@ -987,7 +987,12 @@ void runHandler(int sink, RecArgs& a) {
     }
     case Handler::onwall: {
         void* p = retPtr(sink);
-        if (p) {
+        // batch51: tulis out selalu. FurnishBedroom orig
+        // membaca dir/along stack tak terinit sesudah
+        // PlaceOnWall null (disasm 0x52ED74, A/B varian
+        // wall=124/asing); handler null-tanpa-tulis =
+        // UB fixture, bukan perilaku klaim.
+        if (true) {
             int vals[6] = {(int)a.x[5] == -1 ? 1 : (int)a.x[5],
                            (int)a.x[6] == -1 ? 2 : (int)a.x[6],
                            1, 1, 2, 1};
@@ -1736,6 +1741,44 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
                 ++shown;
             }
             msg += fd + "]";
+            // batch51 globdiff: lane global beda +
+            // offset kata pertama (triage hash glass
+            // aGlassPanes yang fabdiff tak namai).
+            std::string gd = " globdiff[";
+            int gshown = 0;
+            for (int gi = 0; gi < g_nGlob && gshown < 4; ++gi) {
+                size_t sn = g_gdesc[gi].snapSize
+                                ? g_gdesc[gi].snapSize
+                                : g_gdesc[gi].size;
+                g_side = 0;
+                uint64_t h0 = hashNorm(glob(0, gi), sn);
+                g_side = 1;
+                uint64_t h1 = hashNorm(glob(1, gi), sn);
+                if (h0 == h1) continue;
+                if (gshown) gd += ";";
+                gd += "G" + num(gi);
+                int words = 0;
+                for (size_t off = 0;
+                     off + 8 <= sn && words < 4; off += 8) {
+                    uint64_t w0, w1;
+                    std::memcpy(&w0, glob(0, gi) + off, 8);
+                    std::memcpy(&w1, glob(1, gi) + off, 8);
+                    g_side = 0;
+                    bool p0 = ptrTag((const void*)w0).rfind("asing", 0) != 0 && w0 >= 0x10000;
+                    g_side = 1;
+                    bool p1 = ptrTag((const void*)w1).rfind("asing", 0) != 0 && w1 >= 0x10000;
+                    if (w0 == w1 || (p0 && p1)) continue;
+                    char buf[64];
+                    std::snprintf(buf, sizeof buf,
+                                  "+0x%zx:%016llx/%016llx", off,
+                                  (unsigned long long)w0,
+                                  (unsigned long long)w1);
+                    gd += buf;
+                    ++words;
+                }
+                ++gshown;
+            }
+            msg += gd + "]";
         }
         c.check(false, msg.c_str());
         return;
@@ -1848,7 +1891,7 @@ void seedPresets() {
         setPreInt("GetAnimationBlockIndex", i, 2);
         setPreInt("PickGang", i, 0);
         setPreInt("ChooseGangOccupation", i, 5);
-        setPreInt("AddNodeToNewInterior", i, 0x00020003);
+        setPreInt("AddNodeToNewInterior", i, 0x00002003); // batch51: <0x10000 agar ret node tak ditag asing
         setPreInt("FindNearestExteriorNode", i, 0xFFFF);
         setPreInt("CdStreamOpen", i, 111 + i * 111);
         setPreBool("FindEmptyTiles", i, 1);
@@ -2604,6 +2647,10 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
                 // mustahil, A/B batch49).
                 *reinterpret_cast<int16_t*>(fab(side, 9) +
                                             0x60 + 0x32) = 20001;
+                // batch51: seedStream hanya mengisi
+                // modelInfoPtrs[0..19999]; model 20001
+                // null -> crash kedua sisi sesudah Virt9.
+                globPtr(side, 4, 20001 * 8, 13);
             }
             if (def.kind == kDeleteBehind) {
                 // batch50: info model7 nextIndex -1 ->

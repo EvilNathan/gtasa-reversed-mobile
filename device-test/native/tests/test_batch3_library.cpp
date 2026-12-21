@@ -2159,7 +2159,12 @@ void case_batch3_png(dt::Ctx& c) {
             freeFn[side](x.image);
         };
     };
-    for (int k = 0; k < 9; ++k)
+    // Batch51: kind7/8 (varian lokalisasi batch50) jalan
+    // duluan agar firstFail menunjukkan skala malloc
+    // orig-nya (direct1 w4 malloc50 = panjang IDAT
+    // persis; kind7 w8 IDAT86, kind8 gray IDAT26).
+    // Urutan skrip saja, jumlah check sama.
+    for (int k : {7, 8, 0, 1, 2, 3, 4, 5, 6})
         script(c, {"direct kind=" + num(k)}, {},
                "png direct " + num(k), directScript(k));
 

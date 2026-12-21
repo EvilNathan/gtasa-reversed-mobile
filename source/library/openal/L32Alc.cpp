@@ -1589,7 +1589,14 @@ void alcRenderSamplesSOFT(ALCdevice *device, ALCvoid *buffer, ALCsizei samples) 
 void alc_initconfig() {
     // LogLevel/LogFile dari env (TERAMATI ALSOFT_LOGLEVEL/LOGFILE)
     const char *env = getenv("ALSOFT_LOGLEVEL");
-    if (env) LogLevel = (int)strtol(env, nullptr, 0);
+    // Batch51 INFERENSI kuat dari batch50 alc f14:
+    // mutasi fixture LogLevel 1^0x10=17 selama getenv
+    // pertama, orig langsung "Supported backends" @4
+    // tanpa log GetConfigValue/FillCPUCaps (>=3),
+    // rev log GetConfigValue cpu-extensions @4.
+    // Orig LogLevel kembali default 1 bila env absen
+    // (assignment sesudah getenv), bukan nilai lama.
+    LogLevel = env ? (int)strtol(env, nullptr, 0) : 1;
     env = getenv("ALSOFT_LOGFILE");
     if (env) {
         FILE *f = fopen(env, "w");
@@ -1659,7 +1666,11 @@ void alc_initconfig() {
                     al_print("(II)", "alc_initconfig", "Added \"%s\" for capture\n", (*b)->name);
             }
         }
-        if (LogLevel >= 3 && PlaybackBackend)
+        // Batch51: Supported backends tercetak orig pada
+        // LogLevel default 1 (batch50 @4), sedangkan
+        // Added playback/capture tidak -- ambang >=1
+        // di sini, >=3 untuk Added di atas.
+        if (LogLevel >= 1 && PlaybackBackend)
             al_print("(II)", "alc_initconfig", "Supported backends: %s\n",
                      PlaybackBackend->name);
     }

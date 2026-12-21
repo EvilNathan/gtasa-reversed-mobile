@@ -679,12 +679,14 @@ void CAutomobile::SetupSuspensionLines() {
         float wheelScale = (i == 0 || i == 2)
                                ? modelInfo->m_wheelScale
                                : modelInfo->m_wheelScaleRear;
+        // Orig fmadd wheelScale*-0.5 + (lower-upper), then
+        // + start (0x66EF94); association matters (batch51).
         line.m_vecEnd = CVector(
             wheelPos.x, wheelPos.y,
             line.m_vecStart.z +
-                (pHandling->fSuspensionLowerLimit -
-                 pHandling->fSuspensionUpperLimit) +
-                wheelScale * -0.5f);
+                std::fma(wheelScale, -0.5f,
+                         pHandling->fSuspensionLowerLimit -
+                             pHandling->fSuspensionUpperLimit));
         m_fSuspensionLength[i] = pHandling->fSuspensionUpperLimit -
                                  pHandling->fSuspensionLowerLimit;
         m_fLineLength[i] = line.m_vecStart.z - line.m_vecEnd.z;
@@ -695,14 +697,15 @@ void CAutomobile::SetupSuspensionLines() {
 
     float springFactor =
         1.0f - 1.0f / (pHandling->fSuspensionForce * 4.0f);
-    m_fHeightAboveRoad =
-        colData->m_pLineArray[0].m_vecStart.z -
-        m_fSuspensionLength[0] * springFactor +
-        modelInfo->m_wheelScale * 0.5f;
-    m_fRearHeightAboveRoad =
-        colData->m_pLineArray[3].m_vecStart.z -
-        m_fSuspensionLength[3] * springFactor +
-        modelInfo->m_wheelScaleRear * 0.5f;
+    // Orig fnmsub + fmadd (0x66F034/0x66F038, batch51).
+    m_fHeightAboveRoad = std::fma(
+        modelInfo->m_wheelScale, 0.5f,
+        std::fma(-m_fSuspensionLength[0], springFactor,
+                 colData->m_pLineArray[0].m_vecStart.z));
+    m_fRearHeightAboveRoad = std::fma(
+        modelInfo->m_wheelScaleRear, 0.5f,
+        std::fma(-m_fSuspensionLength[3], springFactor,
+                 colData->m_pLineArray[3].m_vecStart.z));
     // Front height used for all four (quirk).
     m_aWheelSuspensionHeights[0] =
         m_fHeightAboveRoad - modelInfo->m_wheelScale * 0.5f;

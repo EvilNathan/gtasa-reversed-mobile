@@ -1295,7 +1295,13 @@ struct ZFab {
 ZFab makeZFab(Fab& fab, const unsigned char* input, size_t inLen,
               int level, int strategy = 0, int noheader = 0) {
     ZFab z;
-    z.s = (unsigned char*)fab.zeroObj(0x1720);
+    // Batch51: nolkan melewati 0x1720 orig. Field compat
+    // rev (compat_strm_active dll) hidup sesudahnya;
+    // arena pola fabrikasi terbaca sebagai true ->
+    // flush_pending rev skip memcpy pending->out
+    // (batch50 zlib_deflate f9: orig memcpy n=9005 @4,
+    // rev langsung deflate r=3).
+    z.s = (unsigned char*)fab.zeroObj(0x1800);
     z.strm = (unsigned char*)fab.zeroObj(0x70);
     z.pending = fab.bytes(70000, true);
     z.window = fab.bytes(70000, true);
@@ -2320,14 +2326,19 @@ void case_batch4_globalctor(dt::Ctx& c) {
                     // Batch50: chunk SEBELUM hash utuh agar
                     // firstFail menunjuk rentang beda (batch49
                     // firstFail hash TheCamera, chunk sesudahnya
-                    // tak terbaca).
+                    // tak terbaca). Batch51: chunk 64B --
+                    // batch50 chunk256 TheCamera sama di
+                    // 0..511, beda mulai 512 (Cams[0]+136;
+                    // Cams di +0x178, CCam 0x228), perlu
+                    // lokalisasi lebih halus. Ctor CCam di
+                    // source game, di luar scope library.
                     if (g.size > 512) {
                         std::string chunks =
                             std::string(g.name) + " chunks=";
                         for (size_t off = 0; off < g.size;
-                             off += 256) {
-                            size_t n = g.size - off > 256
-                                           ? 256
+                             off += 64) {
+                            size_t n = g.size - off > 64
+                                           ? 64
                                            : g.size - off;
                             chunks += hashNorm(
                                 (unsigned char*)g.slot.p[side] +

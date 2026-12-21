@@ -125,9 +125,9 @@ void CTrailer::SetupSuspensionLines() {
         line.m_vecEnd = CVector(
             wheelPos.x, wheelPos.y,
             line.m_vecStart.z +
-                (pHandling->fSuspensionLowerLimit -
-                 pHandling->fSuspensionUpperLimit) +
-                modelInfo->m_wheelScale * -0.5f);
+                std::fma(modelInfo->m_wheelScale, -0.5f,
+                         pHandling->fSuspensionLowerLimit -
+                             pHandling->fSuspensionUpperLimit));
         m_fSuspensionLength[i] = pHandling->fSuspensionUpperLimit -
                                  pHandling->fSuspensionLowerLimit;
         m_fLineLength[i] = line.m_vecStart.z - line.m_vecEnd.z;

@@ -371,9 +371,9 @@ void CBike::SetupSuspensionLines() {
         line.m_vecEnd = CVector(
             line.m_vecStart.x, line.m_vecStart.y,
             line.m_vecStart.z +
-                (pHandling->fSuspensionLowerLimit -
-                 pHandling->fSuspensionUpperLimit) +
-                wheelScale * -0.5f);
+                std::fma(wheelScale, -0.5f,
+                         pHandling->fSuspensionLowerLimit -
+                             pHandling->fSuspensionUpperLimit));
         m_fSuspensionLength[i] = pHandling->fSuspensionUpperLimit -
                                  pHandling->fSuspensionLowerLimit;
         m_fLineLength[i] = line.m_vecStart.z - line.m_vecEnd.z;
@@ -389,10 +389,10 @@ void CBike::SetupSuspensionLines() {
 
     float springFactor =
         1.0f - 1.0f / (pHandling->fSuspensionForce * 4.0f);
-    m_fHeightAboveRoad =
-        lines[0].m_vecStart.z -
-        m_fSuspensionLength[0] * springFactor +
-        modelInfo->m_wheelScale * 0.5f;
+    m_fHeightAboveRoad = std::fma(
+        modelInfo->m_wheelScale, 0.5f,
+        std::fma(-m_fSuspensionLength[0], springFactor,
+                 lines[0].m_vecStart.z));
     m_aWheelSuspensionHeights[0] =
         m_fHeightAboveRoad - modelInfo->m_wheelScale * 0.5f;
     m_aWheelSuspensionHeights[1] =

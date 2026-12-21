@@ -738,3 +738,24 @@ Apply veto 12 file: raised=74, verified 15.271 -> 15.345/18.265
 Hasil ~/workspace/gtasa-results/2026-12-21-batch50/.
 Frontier batch51: hud crash 1416, vehicle crash 512, ped crash 40,
 wave15 fail 70 regresi seed, coremath/world sisa, library 455.
+
+## 2026-12-21 batch51 fix + rerun
+
+6 worker slice paralel (hud, vehicle, ped, wave15, coremath/world,
+library). Fix: hud mode-13 _ah 76 + akar sig6 slot fpRenderStateSet
+tertulis TxdStoreFindCB + stub ~CRGBA/Radar (931/2364, crash 1406),
+vehicle mode-8 _ac 75 + pensiun veto 138 + DoHead/TailLightEffect
+gate + ctor AutoPilot/TargetCoors + fma suspension (377/893),
+ped mode-8 _s 41 sandbox loader/pool/IK (454/493), wave15 mask
+viewMatrix/frustum + matfx_42 pipelines (501/503, regresi pulih),
+coremath/world Interior csinc/Kitchen/place + Glass + Streaming
+RemoveFromList + wave23 List.ents overflow (batch3world 24/39,
+wave23 10/10), library alc LogLevel + nvos asset-open + zlib
+zeroObj (batch2 10/29). Build pertama gagal CAutoPilot union
+default ctor, difix integrator; VM restart di tengah build,
+ADB dipulihkan tunnel 15022. APK cases=15898 signer 4027eaca.
+Rerun SM-A5560 12 grup. Apply veto 12 file: raised=50, verified
+15.345 -> 15.395/18.265 (84,29%); game 13.735, library 1.660.
+Vetoed 19. Hasil ~/workspace/gtasa-results/2026-12-21-batch51/.
+Frontier batch52: hud crash 1406, vehicle crash 399/fail 117,
+ped crash 38, wave15 fail+crash 2, coremath/world sisa, library 448.

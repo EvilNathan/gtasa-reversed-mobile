@@ -52,7 +52,9 @@ public:
 
     CRGBA(); // external (inlined in the original)
     CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_); // external 0x6C5998
-    ~CRGBA();                                      // external (inlined)
+    ~CRGBA() {} // inlined empty in the original (no symbol;
+    // external decl made rev call the gen_stubs BSS stub
+    // _ZN5CRGBAD1Ev = execute BSS, batch51 hud.md)
 };
 VALIDATE_SIZE(CRGBA, 0x4);
 VALIDATE_OFFSET(CRGBA, r, 0x0);

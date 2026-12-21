@@ -281,14 +281,16 @@ CAEVehicleAudioEntity::~CAEVehicleAudioEntity() {
 // feeds only that test. m_storedCollisionLighting = 0x48 x4.
 CVehicle::CVehicle(uint8 createdBy) {
     // CAutoPilot inline init (0x6A50D0..0x6A51A4).
-    AutoPilot.OldNode.SetEmpty();
-    AutoPilot.NewNode.SetEmpty();
-    AutoPilot.VeryOldNode.SetEmpty();
+    // Orig strh 0xFFFF at Region only (0x4C0/4C4/4C8,
+    // aPathNodeList 0x528..); Index untouched (batch51).
+    AutoPilot.OldNode.Region = 0xFFFF;
+    AutoPilot.NewNode.Region = 0xFFFF;
+    AutoPilot.VeryOldNode.Region = 0xFFFF;
     AutoPilot.OldLink.SetEmpty();
     AutoPilot.NewLink.SetEmpty();
     AutoPilot.VeryOldLink.SetEmpty();
     for (int32 i = 0; i < 8; ++i)
-        AutoPilot.aPathNodeList[i].SetEmpty();
+        AutoPilot.aPathNodeList[i].Region = 0xFFFF;
     AutoPilot.NumPathNodes = 0;
     AutoPilot.pTargetEntity = nullptr;
     AutoPilot.pObstructingEntity = nullptr;
@@ -4146,13 +4148,24 @@ CEntity* CVehicle::ScanAndMarkTargetForHeatSeekingMissile(
 }
 
 // lights (0x6B4368..0x6B50A4, gate level)
-bool CVehicle::DoHeadLightEffect(int32, CMatrix&, uint8,
+bool CVehicle::DoHeadLightEffect(int32 side, CMatrix&, uint8,
                                  uint8 disabled) {
-    if (disabled || ms_forceVehicleLightsOff)
+    // Orig 0x6B4368 (batch51 TERAMATI): dummy at
+    // structure+(side*2)*0xC zero && side==1 -> false;
+    // MobileSettings::settings[4]==0 -> false; otherwise
+    // corona tail, return !disabled. It does NOT set
+    // m_bLightOn* -- DoVehicleLights stores the return
+    // into the bit (0x6B53A8 bfxil).
+    void* model = CModelInfo::ms_modelInfoPtrs[m_nModelIndex];
+    void* structure = At<void*>(model, 0x90);
+    const CVector& dummy =
+        At<CVector>(structure, (side << 1) * 0xC);
+    if (side == 1 && dummy.x == 0.0f && dummy.y == 0.0f &&
+        dummy.z == 0.0f)
         return false;
-    m_bLightOnFR = true;
-    m_bLightOnFL = true;
-    return true;
+    if (MobileSettings::settings[4] == 0)
+        return false;
+    return !disabled;
 }
 void CVehicle::DoHeadLightBeam(int32, CMatrix&, uint8) {}
 void CVehicle::DoHeadLightReflectionSingle(CMatrix&, uint8) {}
@@ -4197,21 +4210,31 @@ void CVehicle::DoHeadLightReflection(CMatrix&, uint32 flags,
     else
         DoHeadLightReflectionSingle(*m_pMat, 0);
 }
-bool CVehicle::DoTailLightEffect(int32, CMatrix&, uint8,
+bool CVehicle::DoTailLightEffect(int32 side, CMatrix&, uint8,
                                  uint8 disabled, uint32, uint8) {
-    if (disabled || ms_forceVehicleLightsOff)
+    // Orig 0x6B4DB8 (batch51 TERAMATI): settings[4]==0
+    // -> false first; dummy structure+((side<<1)|1)*0xC
+    // zero && side==1 -> false; return !disabled (and
+    // corona-brightness factor, tail BELUM TERBUKTI).
+    // No m_bLightOn* store here either.
+    if (MobileSettings::settings[4] == 0)
         return false;
-    m_bLightOnRR = true;
-    m_bLightOnRL = true;
-    return true;
+    void* model = CModelInfo::ms_modelInfoPtrs[m_nModelIndex];
+    void* structure = At<void*>(model, 0x90);
+    const CVector& dummy =
+        At<CVector>(structure, ((side << 1) | 1) * 0xC);
+    if (side == 1 && dummy.x == 0.0f && dummy.y == 0.0f &&
+        dummy.z == 0.0f)
+        return false;
+    return !disabled;
 }
 void CVehicle::DoVehicleLights(CMatrix& matrix, uint32 flags) {
     if (!GetVehicleLightsStatus() && !m_nVehicleFlags.bSirenOrAlarm)
         return;
-    DoHeadLightEffect(0, matrix, 1, 0);
-    DoHeadLightEffect(0, matrix, 0, 0);
-    DoTailLightEffect(0, matrix, 1, 0, flags, 0);
-    DoTailLightEffect(0, matrix, 0, 0, flags, 0);
+    m_bLightOnFR = DoHeadLightEffect(0, matrix, 1, 0);
+    m_bLightOnFL = DoHeadLightEffect(0, matrix, 0, 0);
+    m_bLightOnRR = DoTailLightEffect(0, matrix, 1, 0, flags, 0);
+    m_bLightOnRL = DoTailLightEffect(0, matrix, 0, 0, flags, 0);
     DoHeadLightReflection(matrix, flags, 0, 0);
 }
 

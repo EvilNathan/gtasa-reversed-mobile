@@ -3014,7 +3014,11 @@ DT_TEST(batch2_coremath, batch2_coremath_world,
                                reinterpret_cast<AreaFn>(fn)(
                                    -10, -10, 10, 10);
                            });
-             // direct call claim rantai: list fabrikasi 12
+             // direct call claim rantai: list fabrikasi
+             // 13 -> node 12 -> ped 2. batch51: lama
+             // list=fab12 (node) membuat head=fab2 dan
+             // entitas=VT (GetPedsGroup VT+0 orig).
+             setPtr(13, 0, 12);
              at<uint16_t>(fab(2), 0x48) = 0;
              callClaimVoid(
                  "CWorld::CallOffChaseForAreaSectorListPeds", f[3],
@@ -3022,7 +3026,7 @@ DT_TEST(batch2_coremath, batch2_coremath_world,
                      reinterpret_cast<void (*)(void*, float, float,
                                                 float, float, float,
                                                 float, float, float)>(
-                         fn)((void*)fab(12), -20, -20, 20, 20, -10,
+                         fn)((void*)fab(13), -20, -20, 20, 20, -10,
                              -10, 10, 10);
                  });
              return std::string("ok");
@@ -3447,7 +3451,7 @@ DT_TEST(batch2_coremath, batch2_coremath_misc,
                                          f[1], (void*)fab(2));
              return num(a) + "," + num(b) + "," + num(d);
          },
-         {"WorldReplaceScorched"},
+         {"WorldReplaceNormalLightsWithScorched"},
          {"GenerateLightsAffectingObject"}},
         {"misc ropes shutdown+render",
          [ropeSeed] {
@@ -3595,9 +3599,11 @@ DT_TEST(batch2_coremath, batch2_coremath_fallen,
              }
              at<uint8_t>(fab(0) + 2 * 0xC68, 0x610) = 1;
              // Teleport kendaraan: byte610==2 + bit
-             // 0x20 di +0x67 (World.cpp RemoveFallenCars).
+             // 0x20 di +0x67 CLEAR (batch50 disasm
+             // 0x50CC28; seed lama set bit -> VIRT@120
+             // teleport tak pernah terpanggil).
              at<uint8_t>(fab(0) + 1 * 0xC68, 0x610) = 2;
-             at<uint8_t>(fab(0) + 1 * 0xC68, 0x67) = 0x20;
+             at<uint8_t>(fab(0) + 1 * 0xC68, 0x67) = 0;
              pNull("FindPlayerVehicle");
              pInt("CPathFind::FindNodeClosestToCoors", {5 << 16});
              gptr("ThePaths", 0x1008, 6);

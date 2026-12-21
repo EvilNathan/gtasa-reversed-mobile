@@ -912,7 +912,10 @@ CEntity* Interior_c::PlaceFurniture(Furniture_c* furniture, int32 x,
         rotMat.ty += ty + 0.5f;
         rotMat.tz += tz;
     }
-    CMatrix finalMat = (interiorMat * rotMat) * jitter;
+    // batch51 TERAMATI A/B: orig CMatrixAssign sesudah
+    // MatrixMulMatrix, rev copy-init langsung dtor.
+    CMatrix finalMat;
+    finalMat = (interiorMat * rotMat) * jitter;
     ListItem_c* item = FurnitureFreeList().RemoveHead();
     if (!item) {
         *outWidth = 0;
@@ -1078,7 +1081,8 @@ CEntity* Interior_c::PlaceObject(uint8 stealable, Furniture_c* furniture,
     rotMat.tx += lx;
     rotMat.ty += ly;
     rotMat.tz += lz;
-    CMatrix finalMat = interiorMat * rotMat;
+    CMatrix finalMat;
+    finalMat = interiorMat * rotMat;
     ListItem_c* item = FurnitureFreeList().RemoveHead();
     if (!item) {
         return nullptr;
@@ -1679,7 +1683,10 @@ void Interior_c::Kitchen_FurnishEdges() {
     }
     Furniture_c* topUnit =
         g_furnitureMan.GetFurniture(4, 10, -1, m_box->m_status);
-    if (leftCorner && (std::rand() & 1)) {
+    // batch51 TERAMATI disasm 0x532554: rand tanpa
+    // syarat sebelum cek leftCorner (cbz sesudah rand).
+    int32 topRoll = std::rand();
+    if (leftCorner && (topRoll & 1)) {
         PlaceObject(1, topUnit, 0.5f,
                     static_cast<float>(m_box->m_depth) - 0.5f, 1.05f,
                     45.0f);
@@ -2365,10 +2372,11 @@ int32 Interior_c::Shop_PlaceEdgeUnits(int32 unitType, int32 x, int32 y,
     if (empty < 2) {
         return 1;
     }
-    // batch50 TERAMATI disasm 0x5368E4: rand selalu
-    // dipanggil (juga empty==3); length: empty-(roll+2)
-    // negatif -> empty, ==1 -> roll, lain -> roll+3
-    // (csinc 0x536938).
+    // batch51 TERAMATI disasm 0x536938 csinc
+    // w24,w9,w8,ne = diff!=1 ? w9 : w8+1, w9=roll+2:
+    // diff==1 -> roll+1, lain -> roll+2 (batch50 salah
+    // baca csinc sebagai +1 di kedua cabang; A/B
+    // batch50 orig length roll+2 di dua case).
     int32 roll = RandScaled(3.0f);
     int32 length;
     if (empty == 3) {
@@ -2376,9 +2384,9 @@ int32 Interior_c::Shop_PlaceEdgeUnits(int32 unitType, int32 x, int32 y,
     } else if (empty - (roll + 2) < 0) {
         length = empty;
     } else if (empty - (roll + 2) == 1) {
-        length = roll;
+        length = roll + 1;
     } else {
-        length = roll + 3;
+        length = roll + 2;
     }
     if (unitType == -1) {
         unitType = 9;

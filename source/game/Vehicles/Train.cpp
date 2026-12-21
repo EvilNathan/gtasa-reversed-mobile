@@ -298,7 +298,7 @@ CTrain::CTrain(int32 modelIndex, uint8 createdBy)
     At<uint8>(this, 0x5A) =
         static_cast<uint8>((At<uint8>(this, 0x5A) & 7) | 0x30);
     At<uint64>(this, 0x28) |= 0x80000000ull; // bTunnelTransition
-    At<uint8>(this, 0x4F8) = 0;
+    AutoPilot.ActualSpeed = 0.0f; // orig str wzr [x19,#0x4f8]
     AutoPilot.CruiseSpeed = 0;
     uint32& physFlags = At<uint32>(this, 0x64);
     physFlags = (physFlags & ~0xCu) | 4; // bInfiniteMass

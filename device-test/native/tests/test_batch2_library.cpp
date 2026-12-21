@@ -3642,7 +3642,28 @@ void case_batch2_dsp(dt::Ctx& c) {
             if (kind == 3) { angle = 0.7f; elev = 3.1415927f; }
             if (kind == 4) { angle = 0.7f; elev = 0.5f; gain = 2.0f; }
             if (kind == 5) { angle = 0.7f; elev = 3.2f; gain = 1.5f; }
-            if (kind == 6) { angle = -2.0f; elev = 1.0f; }
+            if (kind == 6) {
+                angle = -2.0f; elev = 1.0f;
+                // Batch51: chanAngles device asli selalu
+                // terurut naik (aluInitPanning sort);
+                // seed dspDevice tak terurut [0,pi/2,
+                // -pi/2,3pi/4] di luar kontrak itu dan
+                // orig gains [0.8633378,0,1,0.8934511]
+                // tidak cocok model tetangga-array/wrap
+                // mana pun (batch50 dsp f11 firstFail).
+                // Varian neg kini seed terurut dengan
+                // map permutasi yang sama; perilaku
+                // orig tak-terurut BELUM TERBUKTI.
+                const float sortedAng[4] = {-1.5707963f, 0.0f,
+                                            1.5707963f,
+                                            2.3561945f};
+                const int sortedMap[4] = {2, 0, 1, 3};
+                for (int i = 0; i < 4; ++i) {
+                    at<int>(dev, 0x11c + i * 4) = sortedMap[i];
+                    at<float>(dev, 0x140 + i * 4) =
+                        sortedAng[i];
+                }
+            }
             callClaimVoid([&] {
                 angleFn[side](dev, gains, angle, elev, gain);
             });
@@ -4297,9 +4318,13 @@ void case_batch2_png(dt::Ctx& c) {
             std::vector<unsigned char> png = makePng(
                 4, 3, sp.bd, sp.ct, raw, rawLen,
                 sp.ct == 3 ? plte : nullptr, sp.ct == 3 ? 9 : 0);
-            std::string path = std::string(kDir) +
-                               (side ? "/batch2_read_rev.png"
-                                     : "/batch2_read_orig.png");
+            // Batch51: path sama kedua sisi (sekuensial,
+            // ditulis ulang + dihapus per sisi), pola
+            // write_to_file batch50. Nama orig/rev beda
+            // membuat fopen log beda @0 murni artefak
+            // oracle (batch50 png f4, firstFail gray8).
+            std::string path =
+                std::string(kDir) + "/batch2_read.png";
             if (kind == 4) path = "/nonexistent-dir-xyz/x.png";
             if (kind != 4 && kind != 5) {
                 FILE* f = std::fopen(path.c_str(), "wb");

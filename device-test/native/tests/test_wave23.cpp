@@ -5008,7 +5008,12 @@ struct Cfg {
     EntSpec ent[kEntN];
     int nEnt = 4;
     // sector lists: kind, sectorIdx, entIdx list (-1 end)
-    struct List { int kind; int idx; int ents[6]; };
+    // batch51: ents[7] — daftar 6 entitas menulis
+    // terminator -1 ke ents[6]; ukuran lama 6 menimpa
+    // kind list berikut dan seedLists membaca
+    // kind/idx sebagai entitas (g_ent[204] -> fault
+    // 0x40 instance_delete).
+    struct List { int kind; int idx; int ents[7]; };
     List lists[12] = {{-1, 0, {-1}}};
     int nLists = 0;
     void addList(int kind, int idx, std::initializer_list<int> es) {

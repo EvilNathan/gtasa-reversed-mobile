@@ -41,8 +41,8 @@ class CPtrList;
 
 class CNodeAddress {
 public:
-    uint16 Region = 0xFFFF; // 0x00
-    uint16 Index = 0xFFFF;  // 0x02
+    uint16 Region; // 0x00 (no NSDMI: orig ctor writes Region only,
+    uint16 Index;  // 0x02  Index untouched, batch51 TERAMATI)
 
     CNodeAddress() = default;
     CNodeAddress(uint16 region, uint16 index)

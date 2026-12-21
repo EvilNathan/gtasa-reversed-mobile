@@ -24,7 +24,9 @@ class CRGBA {
 public:
     uint8 r, g, b, a;
     CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_); // 0x6C5998
-    ~CRGBA();
+    ~CRGBA() {} // inlined empty in the original (no symbol;
+    // external decl made rev call the gen_stubs BSS stub
+    // _ZN5CRGBAD1Ev = execute BSS, batch51 hud.md)
 };
 class CCheat {
 public:

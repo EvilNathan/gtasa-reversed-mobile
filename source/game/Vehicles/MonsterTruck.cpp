@@ -123,11 +123,10 @@ void CMonsterTruck::SetupSuspensionLines() {
 
     float springFactor =
         1.0f + 1.0f / (pHandling->fSuspensionForce * -4.0f);
-    float height =
-        m_fWheelRadius +
-        (m_fSuspensionLength[0] -
-         (m_fSuspensionLength[0] - m_fLineLength[0]) *
-             springFactor);
+    float height = std::fma(
+        -(m_fSuspensionLength[0] - m_fLineLength[0]),
+        springFactor,
+        m_fWheelRadius + m_fSuspensionLength[0]);
     m_fHeightAboveRoad = height;
     m_fRearHeightAboveRoad = height;
     for (int32 i = 0; i < 4; ++i) {

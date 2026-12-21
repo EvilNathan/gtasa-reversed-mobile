@@ -26,16 +26,25 @@ void RwTextureDestroy(RwTexture* texture)
     asm("_Z16RwTextureDestroyP9RwTexture");
 void RwRenderStateSet(int32 state, void* value)
     asm("_Z16RwRenderStateSet13RwRenderStatePv");
-extern "C" {
+// RwIm2D* are C++-mangled in the target (ledger), not plain
+// C symbols: extern "C" here made rev call the gen_stubs
+// BSS stubs (execute BSS, batch51 hud.md).
 void RwIm2DRenderIndexedPrimitive_BUGFIX(int32 type, void* vertices,
                                         int32 numVertices,
-                                        uint16* indices, int32 numIndices);
+                                        uint16* indices, int32 numIndices)
+    asm("_Z35RwIm2DRenderIndexedPrimitive_BUGFIX15RwPrimitiveType"
+        "P14RwOpenGLVertexiPti");
 void RwIm2DRenderPrimitive_BUGFIX(int32 type, void* vertices,
-                                 int32 numVertices);
-float RwIm2DGetFarScreenZ();
-}
-extern void* maVertices;        // RwOpenGLVertex* (plain global)
-extern uint16 fanIndices[];     // 0x889CA2
+                                 int32 numVertices)
+    asm("_Z28RwIm2DRenderPrimitive_BUGFIX15RwPrimitiveType"
+        "P14RwOpenGLVertexi");
+float RwIm2DGetFarScreenZ() asm("_Z19RwIm2DGetFarScreenZv");
+extern unsigned char maVertices[]; // RwOpenGLVertex[4] plain
+                                   // global array, 0x70 bytes
+// fanIndices 0x889CA2 (.data, local in the original):
+// triangle-fan index pattern, values read from the target.
+uint16 fanIndices[] = {0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5,
+                       0, 5, 6, 0, 6, 7, 0, 7, 8, 0, 8, 9};
 
 class CTxdStore {
 public:
