@@ -6580,3 +6580,75 @@ DT_TEST(rw2, world,
     c.expectMem(oo.rets.data(), orr.rets.data(), oo.rets.size() * 4,
                 "world rets");
 }
+
+// ---- Batch60 diag (zero claims): RQShader::BuildSource crash split ----
+// Batch59 rqtexdb shader_source_bindings_build_source crashed
+// signal 6 over the full sweep (caps memset 0/1 x {0, ~0, every
+// single bit, 300 random}), so neither the caps state nor the
+// flag bit that aborts is readable from the result. These staged
+// variants replay disjoint subsets of that exact sweep (same
+// caps seeding: RQCaps memset capsTrial, RQMaxBones=64), one
+// forked case per stage, with a flushed stderr breadcrumb before
+// every flag so the last b60crumb line names the aborting input
+// even when the case dies. Zero claims: the claimed case stays
+// in test_wave18.cpp; do not add the symbol here (veto).
+namespace b60_buildsrc_diag {
+void run(dt::Ctx& c, int stage) {
+    using BuildSrcFn = bool (*)(uint32_t, const char**, const char**);
+    BuildSrcFn oBS = nullptr, rBS = nullptr;
+    if (!c.pair("_ZN8RQShader11BuildSourceEjPPKcS2_", oBS, rBS))
+        return;
+    uint8_t* oCaps = c.orig<uint8_t*>("RQCaps");
+    uint8_t* rCaps = c.rev<uint8_t*>("RQCaps");
+    int32_t* oBones = c.orig<int32_t*>("RQMaxBones");
+    int32_t* rBones = c.rev<int32_t*>("RQMaxBones");
+    if (!oCaps || !rCaps || !oBones || !rBones) {
+        c.check(false, "b60 buildsrc RQCaps/RQMaxBones missing");
+        return;
+    }
+    uint8_t savedCaps[2][16];
+    std::memcpy(savedCaps[0], oCaps, 16);
+    std::memcpy(savedCaps[1], rCaps, 16);
+    const int32_t savedBones[2] = {*oBones, *rBones};
+    const int capsTrial = stage == 3 ? 1 : 0;
+    std::memset(oCaps, capsTrial, 16);
+    std::memset(rCaps, capsTrial, 16);
+    *oBones = *rBones = 64;
+    std::vector<uint32_t> flagSets;
+    if (stage == 0) {
+        flagSets = {0u};
+    } else if (stage == 1 || stage == 3) {
+        for (int i = 0; i < 16; ++i) flagSets.push_back(1u << i);
+    } else if (stage == 2) {
+        for (int i = 16; i < 32; ++i) flagSets.push_back(1u << i);
+    } else { // stage 4: dense combos only
+        flagSets = {0xFFFFFFFFu, 0xFFFFu, 0x8B3Cu, 0x0420u};
+    }
+    for (uint32_t flags : flagSets) {
+        std::fprintf(stderr, "b60crumb buildsrc stage=%d caps=%d "
+                             "flags=0x%08x\n",
+                     stage, capsTrial, flags);
+        std::fflush(stderr);
+        const char *op = nullptr, *ov = nullptr;
+        const char *rp = nullptr, *rv = nullptr;
+        const bool ra = oBS(flags, &op, &ov);
+        const bool rb = rBS(flags, &rp, &rv);
+        char what[96];
+        std::snprintf(what, sizeof what,
+                      "b60 buildsrc caps=%d flags=0x%08x", capsTrial,
+                      flags);
+        c.check(ra == rb, what);
+        c.check(op && rp && std::strcmp(op, rp) == 0, what);
+        c.check(ov && rv && std::strcmp(ov, rv) == 0, what);
+    }
+    std::memcpy(oCaps, savedCaps[0], 16);
+    std::memcpy(rCaps, savedCaps[1], 16);
+    *oBones = savedBones[0];
+    *rBones = savedBones[1];
+}
+} // namespace b60_buildsrc_diag
+DT_TEST(rqtexdb, b60_buildsrc_s0) { b60_buildsrc_diag::run(c, 0); }
+DT_TEST(rqtexdb, b60_buildsrc_s1) { b60_buildsrc_diag::run(c, 1); }
+DT_TEST(rqtexdb, b60_buildsrc_s2) { b60_buildsrc_diag::run(c, 2); }
+DT_TEST(rqtexdb, b60_buildsrc_s3) { b60_buildsrc_diag::run(c, 3); }
+DT_TEST(rqtexdb, b60_buildsrc_s4) { b60_buildsrc_diag::run(c, 4); }

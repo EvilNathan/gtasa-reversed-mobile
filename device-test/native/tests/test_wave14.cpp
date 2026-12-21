@@ -1,3 +1,54 @@
+// Batch60 (HEAD f99ea01, verified 15660; batch59 run:
+// vehicle_wave14 479 pass / 47 fail / 237 crash /
+// 4 timeout of 767; 404 entries + veh_w14_5: 386
+// all-pass, 0 pass-but-vetoed, 18 never-pass). Mode
+// 16 (_ak) TERAMATI: 1 pass (SetComponentAtomicAlpha
+// e296, pointer-restore root proven), 4 fail
+// (PreRender auto/monster/quad/trailer), 13 crash,
+// 1 timeout (CreateMissionTrain e380). No veto to
+// retire. Mode-17 variant (_al, runEntry mode 17;
+// seedVariant17 on top of _ak) for exactly the 18
+// never-pass symbols (767+18=785). Roots TERAMATI
+// (orig disasm ab39a4ce): (a) PreRender aux @8322
+// node5 modelling xx orig 1.25 rev 1.0 at hFlags
+// nibble 8: UpdateWheelMatrix 0x67A114..0x67A168
+// nibble 0 leaves factor, lowest set bit scales
+// 0.65/0.8/1.1/1.25; rev 1.25 gate was inverted.
+// Fixed in Automobile.cpp. (b) Monster aux @7930
+// node3 modelling tz orig height[3] rev retained
+// 3.0: Automobile::PreRender 0x67B4D8 calls
+// UpdateWheelMatrix nodes 2/5/4/7 flags tank(432)
+// 7 else 0, then nodes 3/6 whenever present; rev
+// passed flags 1/0/1/0 and tank-only 3/6. Fixed.
+// (c) dmgDraw 0x67110C debris gate speedSq > 0.0625
+// (rev inverted), brightness +0x188 (rev +0x60),
+// smoke system g_fx+0x40, mult tail 0.1,
+// AddParticle(-1,1.2,force,0). Fixed. (d) Render
+// crash: RwRenderStateGet 0x27D6B8 derefs
+// [RwEngineInstance] device +0x38; fixture engine
+// block had device null. _al sets device = engine
+// block + render-state fns fakeGeneric (same lane
+// SearchLight RwIm3DTransform 0x275D8C reads).
+// (e) Upgrade crash: spare atomic frame parented
+// to node 0 (seedVariant8) but absent from node
+// 0's child list, so RwFrameAddChild 0x26FE48
+// unlink walk derefs null at the chain end; _al
+// spare parent null. INFERENSI _al gates: dmgDraw
+// camera sphere-map radius lane (centre far,
+// IsSphereVisible 0x3C0430 map branch, no frustum
+// transform), rider vehicle-arg forward speed 0.1
+// (no quat lane; mode16 seeded self, arg is slot
+// 1) + player-data null (no stat lookup) + zero
+// ride-data arg lane, bike PreRender counts/engine
+// off + pitch restored (mode14 zero pitch was the
+// _ai crash step), skip-station engine flag/pos
+// on slot 1 + station coors zero, mission-train
+// gbModelViewer (ProcessControl early return).
+// Live FX/world/streaming/anim/heap/RW-pipeline
+// tails BELUM TERBUKTI. No mode<17 seeding or
+// argument changes. cases.inc regen by integrator.
+// See proposals/batch60/vehicle.md.
+//
 // Batch59 (HEAD 65497dc, verified 15610; batch58 run:
 // vehicle_wave14 478 pass / 45 fail / 238 crash /
 // 3 timeout of 764; 405 entries: 385 all-pass, 2
@@ -4291,6 +4342,101 @@ struct Guards {
             put<float>(s.matBuf, 0x34, 0.0f);
         }
     }
+    // Mode-17 (_al) fixture for the batch59 never-pass
+    // entries, on top of seedVariant16. See header.
+    void seedVariant17(bool origSide, Side& s, const char* sym,
+                       int classKind, int iter) {
+        (void)iter;
+        auto has = [&](const char* sub) {
+            return std::strstr(sym, sub) != nullptr;
+        };
+        unsigned char* self = s.veh.slot(0);
+        // RW device lane: [RwEngineInstance] is the
+        // device block; render-state set/get fns at
+        // +0x30/+0x38 (orig 0x27D668/0x27D6B8). The
+        // fixture engine block doubles as the device
+        // (matrix mult +0x10 / alloc +0x268 lanes stay).
+        {
+            unsigned char* eng = g_engineBuf[origSide ? 0 : 1];
+            put<void*>(eng, 0, eng);
+            put<void*>(eng, 0x30,
+                       reinterpret_cast<void*>(&fakeGeneric));
+            put<void*>(eng, 0x38,
+                       reinterpret_cast<void*>(&fakeGeneric));
+        }
+        if (has("AddUpgrade") || has("AddVehicleUpgrade") ||
+            has("AddReplacementUpgrade") ||
+            has("CreateReplacementAtomic") ||
+            has("CreateUpgradeAtomic")) {
+            // Spare frames unparented: RwFrameAddChild
+            // unlink walk (seedVariant8 parent node 0
+            // was not in node 0's child list).
+            for (int j = 0; j < 2; ++j) {
+                unsigned char* fr =
+                    s.entBuf + 0xB00 + j * 0x280 + 0x140;
+                put<void*>(fr, 0x08, nullptr); // parent
+                put<void*>(fr, 0xB8, nullptr); // next
+                put<void*>(fr, 0xC0, fr);      // root
+            }
+        }
+        if (has("dmgDrawCarCollidingParticles")) {
+            // Sphere-map lane: map radius 1, bound
+            // centre far away, mirror off.
+            if (unsigned char* cam =
+                    globPtr(origSide, "TheCamera")) {
+                cam[0x968] = 0;
+                put<float>(cam, 0x96C, 1.0f);
+            }
+        }
+        if (has("ProcessRiderAnims")) {
+            // Vehicle argument is slot 1: forward speed
+            // 0.1 (sit lane off, quat lane off), turn
+            // speed zero. Ped player-data null (skill
+            // lane, no stat lookup). Ride-data argument
+            // is auxBuf: zero its 0x1C lane (anim group
+            // / lean angles), full-anim angle 1.
+            unsigned char* veh = s.veh.slot(1);
+            put<float>(veh, 0x68, 0.0f);
+            put<float>(veh, 0x6C, 0.1f);
+            put<float>(veh, 0x70, 0.0f);
+            for (int j = 0; j < 3; ++j)
+                put<float>(veh, 0x74 + j * 4, 0.0f);
+            put<void*>(s.ped.slot(0), 0x540, nullptr);
+            std::memset(s.auxBuf, 0, 0x1C);
+            put<float>(s.auxBuf, 0x1400 + 0x18, 1.0f);
+        }
+        if (has("PreRender") && classKind == 2) {
+            // Counts/engine/lights off, pitch restored
+            // to the seeded lane (mode14 zero pitch
+            // was the _ai crash step; _ah only failed).
+            self[0x568] = 0;
+            self[0x720] = 0;
+            for (int j = 0; j < 4; ++j)
+                put<float>(self, 0x920 + j * 4, 0.0f);
+            put<float>(self, 0x940, 0.1f);
+            put<float>(self, 0x944, 0.15f);
+            put<float>(self, 0x948, 1.0f);
+            put<float>(self, 0x94C, 1.05f);
+        }
+        if (has("SkipToNextAllowedStation")) {
+            // Train argument is slot 1: engine flag,
+            // position/speed zero; station coors zero.
+            unsigned char* veh = s.veh.slot(1);
+            put<uint16_t>(veh, 0x770, 0x8); // bEngine
+            put<float>(veh, 0x760, 0.0f);
+            put<float>(veh, 0x75C, 0.0f);
+            if (unsigned char* p = globPtr(
+                    origSide, "_ZN6CTrain13aStationCoorsE"))
+                std::memset(p, 0, 0x48);
+        }
+        if (has("CreateMissionTrain")) {
+            // ProcessControl early-return lane; the
+            // creation/link/out-pointer body still runs.
+            if (unsigned char* p =
+                    globPtr(origSide, "gbModelViewer"))
+                p[0] = 1;
+        }
+    }
     void resetSide(bool origSide, int iter, int classKind,
                    int mode = 0) {
         Side& s = origSide ? o : r;
@@ -4690,6 +4836,9 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                                 iter);
             if (mode >= 16)
                 g.seedVariant16(origSide, s, e.sym, e.classKind,
+                                iter);
+            if (mode >= 17)
+                g.seedVariant17(origSide, s, e.sym, e.classKind,
                                 iter);
             void* vt = origSide ? ovt : rvt;
             put<void*>(s.veh.slot(0), 0,
@@ -10431,4 +10580,94 @@ DT_TEST(vehicle_wave14, veh_w14_e380_ak, "_ZN6CTrain18CreateMissionTrainE7CVecto
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[380], g, 16);
+}
+DT_TEST(vehicle_wave14, veh_w14_e68_al, "_ZN11CAutomobile28dmgDrawCarCollidingParticlesERK7CVectorf11eWeaponType") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[68], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e87_al, "_ZN5CBike17ProcessRiderAnimsEP4CPedP8CVehicleP13CRideAnimDataP17tBikeHandlingDatas") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[87], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e127_al, "_ZN5CHeli15SearchLightConeEi7CVectorS0_ffhhPS0_S1_S1_bffff") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[127], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e209_al, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[209], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e219_al, "_ZN8CVehicle21AddReplacementUpgradeEii") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[219], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e221_al, "_ZN8CVehicle10AddUpgradeEii") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[221], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e222_al, "_ZN8CVehicle17AddVehicleUpgradeEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[222], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e241_al, "_ZN8CVehicle23CreateReplacementAtomicEP14CBaseModelInfoP7RwFrameibb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[241], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e242_al, "_ZN8CVehicle19CreateUpgradeAtomicEP14CBaseModelInfoPK15UpgradePosnDescP7RwFrameb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[242], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e327_al, "_ZN11CAutomobile9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[327], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e333_al, "_ZN11CAutomobile6RenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[333], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e336_al, "_ZN5CBike9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[336], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e341_al, "_ZN5CBike6RenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[341], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e354_al, "_ZN5CHeli12GenerateHeliEP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e362_al, "_ZN13CMonsterTruck9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[362], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e373_al, "_ZN9CQuadBike9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[373], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e377_al, "_ZN8CTrailer9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[377], g, 17);
+}
+DT_TEST(vehicle_wave14, veh_w14_e380_al, "_ZN6CTrain18CreateMissionTrainE7CVectorbjPPS_S2_iib") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 17);
 }

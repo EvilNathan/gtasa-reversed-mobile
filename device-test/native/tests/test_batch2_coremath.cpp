@@ -2398,6 +2398,22 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
             if (joined.find("asing") != std::string::npos)
                 ok = false;
             reasons += " asing";
+            // batch60: sertakan baris log pertama yang
+            // memuat asing (orig dulu, lalu rev) agar
+            // sink/arg asing teridentifikasi dari
+            // firstFail (batch59 renderer/loaders/render
+            // hanya "asing" tanpa konteks).
+            for (int side = 0; side < 2; ++side) {
+                bool found = false;
+                for (auto& l : logs[side])
+                    if (l.find("asing") != std::string::npos) {
+                        reasons += side ? " asing-rev:" : " asing-orig:";
+                        reasons += l.substr(0, 100);
+                        found = true;
+                        break;
+                    }
+                if (found) break;
+            }
         }
         if (!ok) {
             std::string detail = std::string(what) + " " +

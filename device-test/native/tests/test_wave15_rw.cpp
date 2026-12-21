@@ -5108,3 +5108,79 @@ DT_TEST(wave15, rw15diag_world_s21) {
 DT_TEST(wave15, rw15diag_handy_s22) {
     runDiagCase(c, kEntries_handy, kHandy, 22);
 }
+
+// ---- Batch60 diag (zero claims): GetDotProductWithCameraVector ----
+// Batch59 rwstuff_vis plugin_accessors_dot_camera failed 95/214
+// (first orig=-70.7254333 rev=-38.6119385) over random matrices +
+// random flags, so no single flag branch is readable from the
+// result; the duplicate aggregate plugin_accessors_w19_c failed
+// the same way (185/217, same first value). This variant seeds
+// axis-aligned vehicle bases where right/up/at dots are exact
+// small integers, then walks every flag branch the reversed body
+// names (0x0C right, 0x30 up, 0x24 negate, 0x8000 at-term,
+// 0x100/0x200/0x300 s4 term) singly and in the combinations the
+// original sweep used, labelling each check with variant+flags
+// so firstFail names the diverging branch. Zero claims: the
+// claimed case stays in test_wave18.cpp (see proposal batch60
+// for retiring the w19_c duplicate instead of claiming here).
+namespace b60_dot_diag {
+struct V3 { float x, y, z; };
+struct Mat { // RwMatrixTag 0x40
+    V3 right; uint32_t flags;
+    V3 up;    uint32_t pad1;
+    V3 at;    uint32_t pad2;
+    V3 pos;   uint32_t pad3;
+};
+static_assert(sizeof(Mat) == 0x40, "b60 dot layout");
+void run(dt::Ctx& c) {
+    using DotFn = float (*)(Mat*, Mat*, uint32_t);
+    DotFn oFn = nullptr, rFn = nullptr;
+    if (!c.pair("_ZN18CVisibilityPlugins29GetDotProductWith"
+                "CameraVectorEP11RwMatrixTagS1_j", oFn, rFn))
+        return;
+    V3** oCam = c.orig<V3**>(
+        "_ZN18CVisibilityPlugins14ms_pCameraPosnE");
+    V3** rCam = c.rev<V3**>(
+        "_ZN18CVisibilityPlugins14ms_pCameraPosnE");
+    if (!oCam || !rCam) {
+        c.check(false, "b60 dot ms_pCameraPosn missing");
+        return;
+    }
+    V3 camPos = {3.0f, -2.0f, 5.0f}; // same seed as wave18 case
+    V3* saved[2] = {*oCam, *rCam};
+    *oCam = &camPos;
+    *rCam = &camPos;
+    // vec = pos - camPos. Variant 0: vec=(1,2,3), identity basis.
+    // Variant 1: vec=(-4,0.5,2), permuted/sign-flipped basis so a
+    // right/up/at lane swap cannot hide behind equal components.
+    Mat atom[2] = {}, veh[2] = {};
+    atom[0].pos = {4.0f, 0.0f, 8.0f};
+    veh[0].right = {1.0f, 0.0f, 0.0f};
+    veh[0].up = {0.0f, 1.0f, 0.0f};
+    veh[0].at = {0.0f, 0.0f, 1.0f};
+    atom[1].pos = {-1.0f, -1.5f, 7.0f};
+    veh[1].right = {0.0f, 0.0f, -1.0f};
+    veh[1].up = {1.0f, 0.0f, 0.0f};
+    veh[1].at = {0.0f, 1.0f, 0.0f};
+    const uint32_t flagSets[] = {
+        0, 0x04, 0x08, 0x0C, 0x10, 0x20, 0x24, 0x30,
+        0x100, 0x200, 0x300, 0x8000, 0x8001, 0x0420,
+        0x8B3C, 0xFFFF, 0x30 | 0x8000, 0x0C | 0x300,
+        0x30 | 0x100, 0x30 | 0x200, 0x24 | 0x8000,
+    };
+    for (int v = 0; v < 2; ++v) {
+        for (uint32_t fl : flagSets) {
+            const float a = oFn(&atom[v], &veh[v], fl);
+            const float b = rFn(&atom[v], &veh[v], fl);
+            char what[96];
+            std::snprintf(what, sizeof what,
+                          "b60 dot v=%d flags=0x%04x orig=%g rev=%g",
+                          v, fl, (double)a, (double)b);
+            c.check(a == b, what);
+        }
+    }
+    *oCam = saved[0];
+    *rCam = saved[1];
+}
+} // namespace b60_dot_diag
+DT_TEST(rwstuff_vis, b60_dot_basis) { b60_dot_diag::run(c); }

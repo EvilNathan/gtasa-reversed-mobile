@@ -1037,6 +1037,29 @@ void seedGlobals(const Side& s, Fixture& fx, const Entry& e) {
         }
         poke<void*>(p, 0, nodes);
     }
+    // Fake RW lights for SetupLighting/ActivateDirectional
+    // in BOTH lanes (was enrich-only: cutscene_46 base
+    // crashed on null pAmbient/pDirect, _v passed).
+    for (const char* nm : {"pAmbient", "pDirect"}) {
+        if (auto* q = globalPtr(s, nullptr, nm)) {
+            unsigned char* fake = fx.aux + kAuxScratch + 0x700 +
+                                  (nm[1] == 'A' ? 0 : 0x80);
+            std::memset(fake, 0, 0x80);
+            poke<void*>(fake, 0, g_vtable);
+            poke<void*>(q, 0, fake);
+        }
+    }
+    if (contains(e.sym, "ParseHeap")) {
+        // Probe (BELUM TERBUKTI): ParseHeap writes heap.txt
+        // via CFileMgr; zeroed ms_dirName made OpenFile
+        // fail and Write(null) crash the non-empty lane
+        // (heap_12 base; _v empty range passed). Point it
+        // at a device-writable dir; if still crash, retire
+        // base to the empty-range lane next batch.
+        if (auto* q = globalPtr(s, "CFileMgr", "ms_dirName"))
+            std::strcpy(reinterpret_cast<char*>(q),
+                        "/data/local/tmp/");
+    }
     seedEngine(s, fx);
 }
 
@@ -1157,7 +1180,12 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
     aux[kAuxFrameData + 0x20] = 1;
     poke<int32_t>(aux, kAuxUpdateData, 1); // include partial
     // Self-side manager pools / heap bins.
-    if (e.seed == 14) { // IK manager: 1 active + pooled chains
+    // batch60: ctors get a zeroed self (seedFixture); enrich
+    // must not pre-populate it or the ctor diff compares
+    // leftover pool bytes (ikmanager_5_v/6_v, bonenode_4_v/5_v
+    // fail @96, base passed).
+    bool isCtorE = contains(e.sym, "C1Ev") || contains(e.sym, "C2Ev");
+    if (e.seed == 14 && !isCtorE) { // IK manager: 1 active + pooled
         unsigned char* self = fx.self;
         seedIKChain(fx, self);
         unsigned char* active[] = {self};
@@ -1165,21 +1193,41 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
         unsigned char* pool[] = {self + 0x78, self + 0xF0,
                                  self + 0x168};
         seedListC(self + 0xF18, pool, 3, 0x78);
-    } else if (e.seed == 16) { // bone manager pool
+        if (contains(e.sym, "16IKChainManager_c4ExitEv") ||
+            contains(e.sym, "16IKChainManager_c5ResetEv")) {
+            // Exit/Reset call chain->Exit() on the active
+            // chain, which delete[]s m_ppBoneNodes: heap
+            // array, not aux interior (sig6 _v, TERAMATI).
+            void** arr = static_cast<void**>(
+                std::malloc(2 * sizeof(void*)));
+            arr[0] = aux + kAuxBoneNodes;
+            arr[1] = aux + kAuxBoneNodes + 0xC0;
+            poke<void*>(self, 0x20, arr);
+        }
+    } else if (e.seed == 16 && !isCtorE) { // bone manager pool
         unsigned char* self = fx.self;
         for (int i = 0; i < 4; ++i)
             seedBoneNode(self + i * 0xC0, i + 1, aux + kAuxInterp);
         unsigned char* pool[] = {self, self + 0xC0, self + 0x180,
                                  self + 0x240};
         seedListC(self + 0x6000, pool, 4, 0xC0);
-    } else if (e.seed == 9) { // heap common-size bin
+    } else if (e.seed == 9) { // heap common-size bins
+        // batch60: ALL 64 bins must be wired. Seeding only
+        // bin 1 left 63 zeroed bins; GetSizeOfHoles /
+        // IntegrityCheck / Malloc walk every bin and deref
+        // the null m_startBlock.m_pNextFreeBlock (TERAMATI
+        // root of heap_1_v/7_v/8_v crash, base passed).
+        // AppendFreeBlocks also files freed blocks into
+        // CommonIndex(size) bins (Move* _v crash).
         unsigned char* bins = fx.self + 0x100;
-        unsigned char* bin = bins + 0x60; // size class 1
-        poke<void*>(bin, 0x18, bin + 0x28);
-        poke<void*>(bin, 0x20, bin);
-        poke<void*>(bin + 0x28, 0x18, bin + 0x28);
-        poke<void*>(bin + 0x28, 0x20, bin);
-        poke<int32_t>(bin, 0x50, 0x40);
+        for (int i = 0; i < 64; ++i) {
+            unsigned char* bin = bins + i * 0x60;
+            poke<void*>(bin, 0x18, bin + 0x28);
+            poke<void*>(bin, 0x20, bin);
+            poke<void*>(bin + 0x28, 0x18, bin + 0x28);
+            poke<void*>(bin + 0x28, 0x20, bin);
+            poke<int32_t>(bin, 0x50, (i + 1) * 0x10);
+        }
         poke<void*>(fx.self, 0x60, bins);
     } else if (e.seed == 10) { // common size with a binned block
         unsigned char* fb = aux + kAuxFreeBlock;
@@ -1216,7 +1264,10 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
         poke<int32_t>(q, 0, 1);
     // Anim cache free list with a real store (4 links).
     if (auto* cache = globalPtr(s, "CAnimManager", "ms_animCache")) {
-        unsigned char* store = aux + kAuxScratch + 0x600;
+        // Heap store: CAnimManager::Shutdown delete[]s it;
+        // aux interior aborted (manager_61_v sig6).
+        unsigned char* store = static_cast<unsigned char*>(
+            std::malloc(4 * 0x18));
         for (int i = 0; i < 4; ++i) {
             unsigned char* link = store + i * 0x18;
             poke<void*>(link, 0x00, nullptr);
@@ -1261,14 +1312,6 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
         // intelligence e+0x600, task mgr +8, secondary[5] +0x50
         poke<void*>(fx.entity, 0x600 + 8 + 0x50, mgr);
     }
-    if (contains(e.sym, "9IKChain_c4ExitEv")) {
-        // Exit delete[]s m_ppBoneNodes: give it a heap array
-        // (fixture interior free crashed both sides).
-        void** arr = static_cast<void**>(std::malloc(2 * sizeof(void*)));
-        arr[0] = aux + kAuxBoneNodes;
-        arr[1] = aux + kAuxBoneNodes + 0xC0;
-        poke<void*>(fx.self, 0x20, arr);
-    }
     if (contains(e.sym, "ParseHeap")) {
         // Empty heap range: ParseHeap still opens heap.txt and
         // Stop/Update timers, but emits no block chars (the
@@ -1285,6 +1328,7 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
         contains(e.sym, "LoadEverythingBecause") ||
         contains(e.sym, "RemoveEverythingBecause") ||
         contains(e.sym, "CreateCutsceneObject") ||
+        contains(e.sym, "SetupCutsceneToStart") ||
         contains(e.sym, "AttachObjectToBone")) {
         if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_numCutsceneObjs"))
             poke<int32_t>(q, 0, 0);
@@ -1294,19 +1338,6 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
             poke<int32_t>(q, 0, 0);
         if (auto* q = globalPtr(s, "CCutsceneMgr", "ms_pCutsceneObjects"))
             poke<void*>(q, 0, nullptr);
-    }
-    if (contains(e.sym, "SetupLighting")) {
-        // Fake RW lights for ActivateDirectional (null
-        // pAmbient/pDirect crashed the lighting path).
-        for (const char* nm : {"pAmbient", "pDirect"}) {
-            if (auto* q = globalPtr(s, nullptr, nm)) {
-                unsigned char* fake = aux + kAuxScratch + 0x700 +
-                                      (nm[1] == 'A' ? 0 : 0x80);
-                std::memset(fake, 0, 0x80);
-                poke<void*>(fake, 0, g_vtable);
-                poke<void*>(q, 0, fake);
-            }
-        }
     }
 }
 
@@ -1395,6 +1426,59 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                 "_ZN7CKeyGen15GetUppercaseKeyEPKc"))
             poke<uint32_t>(fx.aux, kAuxHierarchy, f("test"));
     }
+    // batch60 heap-move fragmentation lane: A alloc 0x40 @0,
+    // B free hole 0x80 @0x58, C alloc 0x40 @0xF0, D free
+    // remainder @0x148, end sentinel @0x1FE8. The old layout
+    // (one huge free block) made WhereShouldMemoryMove's
+    // candidate the huge block itself and MoveHeapBlock's
+    // base free-arg an aux chain node whose NextBlock landed
+    // in the identity-matrix view (AppendFreeBlocks then
+    // RemoveHeapFreeBlock'd matrix bytes: crash both lanes).
+    if (contains(e.sym, "WhereShouldMemoryMove") ||
+        contains(e.sym, "MoveHeapBlock") ||
+        contains(e.sym, "11CMemoryHeap10MoveMemory")) {
+        unsigned char* h = fx.heap;
+        std::memset(h, 0, 0x2000);
+        auto blk = [&](int off, size_t sz, int alloc, int prev) {
+            poke<size_t>(h, off, sz);
+            h[off + 8] = (uint8_t)alloc;
+            poke<int16_t>(h, off + 0x0A, 1);
+            poke<void*>(h, off + 0x10,
+                        prev >= 0 ? (void*)(h + prev) : nullptr);
+        };
+        blk(0x000, 0x40, 1, -1);      // A
+        blk(0x058, 0x80, 0, 0x000);   // B hole
+        blk(0x0F0, 0x40, 1, 0x058);   // C
+        blk(0x148, 0x1E88, 0, 0x0F0); // D
+        blk(0x1FE8, 0, 1, 0x148);     // end
+        poke<int16_t>(h, 0x1FE8 + 0x0A, -1);
+        for (int i = 0; i < 0x40; ++i) h[0x18 + i] = (uint8_t)(i + 1);
+        unsigned char* start = fx.self + 0x10;
+        unsigned char* end = fx.self + 0x38;
+        poke<void*>(start, 0x18, h + 0x58);
+        poke<void*>(start, 0x20, start);
+        poke<void*>(h, 0x58 + 0x18, h + 0x148);
+        poke<void*>(h, 0x58 + 0x20, start);
+        poke<void*>(h, 0x148 + 0x18, end);
+        poke<void*>(h, 0x148 + 0x20, h + 0x58);
+        poke<void*>(end, 0x18, end);
+        poke<void*>(end, 0x20, h + 0x148);
+        poke<int32_t>(end, 0x00, 0x7FFFFFFF);
+        poke<void*>(fx.self, 0x00, h);
+        poke<void*>(fx.self, 0x08, h + 0x1FE8);
+        // *ptr2 inside the moving block (was fx.str: offset
+        // arithmetic then memcpy'd a wild size, heap_11).
+        fx.ptrLane[0] = h + 0x18;
+    }
+    if (contains(e.sym, "9IKChain_c4ExitEv")) {
+        // Exit delete[]s m_ppBoneNodes in BOTH lanes (was
+        // enrich-only: ikchain_20 base sig6, _v passed).
+        void** arr = static_cast<void**>(
+            std::malloc(2 * sizeof(void*)));
+        arr[0] = fx.aux + kAuxBoneNodes;
+        arr[1] = fx.aux + kAuxBoneNodes + 0xC0;
+        poke<void*>(fx.self, 0x20, arr);
+    }
     void* xa[12] = {};
     float sa[12] = {};
     int xi = 0, si = 0;
@@ -1422,7 +1506,16 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
             unsigned char* chain = fx.aux + kAuxScratch + 0x500;
             std::memset(chain, 0, 0x78);
             seedIKChain(fx, chain);
-            if (enriched && contains(e.sym, "RemoveIKChain")) {
+            if (contains(e.sym, "RemoveIKChain") && !enriched) {
+                // Base lane: chain->Exit() delete[]s the bone
+                // array (sig6 when aux interior, TERAMATI).
+                void** arr = static_cast<void**>(
+                    std::malloc(2 * sizeof(void*)));
+                arr[0] = fx.aux + kAuxBoneNodes;
+                arr[1] = fx.aux + kAuxBoneNodes + 0xC0;
+                poke<void*>(chain, 0x20, arr);
+                xa[xi++] = chain;
+            } else if (enriched && contains(e.sym, "RemoveIKChain")) {
                 // Remove the chain actually in the active list
                 // (self, seeded by enrich) with a heap bone
                 // array for its Exit delete[].
@@ -1452,7 +1545,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
             // r19 MoveHeapBlock: free block must be the heap's
             // own b1, not the aux chain node (Remove/Free then
             // operated outside the heap).
-            xa[xi++] = (enriched && contains(e.sym, "MoveHeapBlock"))
+            xa[xi++] = contains(e.sym, "MoveHeapBlock")
                            ? (void*)(fx.heap + 0x58)
                            : (void*)(fx.aux + kAuxFreeBlock);
             break;
@@ -1849,7 +1942,7 @@ const Entry kEntries_heap[] = {
     {"_ZN11CMemoryHeap6MallocEm", "TY", 0, 9}, // CMemoryHeap::Malloc(unsigned long)
     {"_ZN11CMemoryHeap13MoveHeapBlockEP17HeapFreeBlockDescP13HeapBlockDesc", "Txw", 0, 9}, // CMemoryHeap::MoveHeapBlock(HeapFreeBlockDesc*, HeapBlockDesc*)
     {"_ZN11CMemoryHeap10MoveMemoryEPv", "Tp", 0, 9}, // CMemoryHeap::MoveMemory(void*)
-    {"_ZN11CMemoryHeap10MoveMemoryEPvPS0_i", "TpPI", 0, 9}, // CMemoryHeap::MoveMemory(void*, void**, int)
+    {"_ZN11CMemoryHeap10MoveMemoryEPvPS0_i", "TpPY", 0, 9}, // CMemoryHeap::MoveMemory(void*, void**, int)
     {"_ZNK11CMemoryHeap9ParseHeapEv", "T", 2, 9}, // CMemoryHeap::ParseHeap() const
     {"_ZN11CMemoryHeap7ReallocEPvm", "TpY", 0, 9}, // CMemoryHeap::Realloc(void*, unsigned long)
     {"_ZN11CMemoryHeap12RegisterFreeEP17HeapFreeBlockDesc", "Tx", 2, 9}, // CMemoryHeap::RegisterFree(HeapFreeBlockDesc*)

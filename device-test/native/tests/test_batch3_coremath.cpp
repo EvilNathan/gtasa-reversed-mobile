@@ -855,7 +855,7 @@ Sink g_sinks[] = {
     {"_ZN18CVisibilityPlugins26InsertEntityIntoSortedListEP7CEntityf", "CVisibilityPlugins::InsertEntityIntoSortedList", "pf", 'I', "", "", ""},
     {"_ZN18CVisibilityPlugins30InsertEntityIntoUnderwaterListEP7CEntityf", "CVisibilityPlugins::InsertEntityIntoUnderwaterList", "pf", 'I', "", "", ""},
     {"_ZN21CAnimBlendAssociation14SetCurrentTimeEf", "CAnimBlendAssociation::SetCurrentTime", "pf", 'I', "", "", ""},
-    {"_ZN21CModelInfoAccelerator8GetEntryEPP14CBaseModelInfoPiPc", "CModelInfoAccelerator::GetEntry", "ppqs", 'I', "getentry", "", ""},
+    {"_ZN21CModelInfoAccelerator8GetEntryEPP14CBaseModelInfoPiPc", "CModelInfoAccelerator::GetEntry", "ppps", 'I', "getentry", "", ""},
     {"_ZN22CDamageAtomicModelInfo16SetDamagedAtomicEP8RpAtomic", "CDamageAtomicModelInfo::SetDamagedAtomic", "pp", 'I', "", "", ""},
     {"_ZN23CCustomBuildingRenderer22IsCBPCPipelineAttachedEP8RpAtomic", "CCustomBuildingRenderer::IsCBPCPipelineAttached", "p", 'I', "", "", ""},
     {"_ZN28CPedDamageResponseCalculator21ComputeDamageResponseEP4CPedR18CPedDamageResponseb", "CPedDamageResponseCalculator::ComputeDamageResponse", "pppo", 'I', "", "", ""},
@@ -1686,13 +1686,20 @@ extern "C" void b3cm_handler(int id, Capture* capPtr) {
         preset.fab = g_modelPresetFab;
         preset.fabOff = 0;
     } else if (sem == "getentry") {
-        if (argsX[0]) *(void**)(uintptr_t)argsX[0] = fab(g_modelPresetFab);
-        if (argsX[1]) *(int32_t*)(uintptr_t)argsX[1] = g_modelPresetId;
+        // batch60: indeks arg salah sejak awal -- spec
+        // "ppps" = this,&info,&model,name, jadi fab ke
+        // argsX[1] dan id ke argsX[2]. Lama menulis fab
+        // ke *this (gModelInfoAccelerator) dan 400 ke
+        // modelInfo, model tak terisi (batch59 loaders
+        // logdiff GetEntry orig 127 vs rev -1 + state
+        // ms_aInfoForModel beda).
+        if (argsX[1]) *(void**)(uintptr_t)argsX[1] = fab(g_modelPresetFab);
+        if (argsX[2]) *(int32_t*)(uintptr_t)argsX[2] = g_modelPresetId;
     } else if (sem == "colmodels" || sem == "spherebox") {
         int cpIdx = sem == "colmodels" ? 4 : 2;
         float* cp = (float*)argPtr(cpIdx);
         if (cp) {
-            std::memset(cp, 0, 0x40);
+            std::memset(cp, 0, 0x2C); // batch60: CColPoint 0x2C, 0x40 overflow stack caller
             cp[0] = 1.0f; cp[1] = 2.0f; cp[2] = 3.0f;
             cp[4] = -1.0f; cp[10] = 0.5f;
             ((unsigned char*)cp)[0x20] = 1;
@@ -1704,7 +1711,7 @@ extern "C" void b3cm_handler(int id, Capture* capPtr) {
     } else if (sem == "vertline") {
         float* cp = (float*)argPtr(2);
         if (cp) {
-            std::memset(cp, 0, 0x40);
+            std::memset(cp, 0, 0x2C); // batch60: CColPoint 0x2C, 0x40 overflow stack caller
             cp[0] = 1.0f; cp[1] = 2.0f; cp[2] = 3.0f;
             cp[6] = 1.0f; cp[10] = 0.5f;
             ((unsigned char*)cp)[0x20] = 1;
@@ -3130,6 +3137,22 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
             if (joined.find("asing") != std::string::npos)
                 ok = false;
             reasons += " asing";
+            // batch60: sertakan baris log pertama yang
+            // memuat asing (orig dulu, lalu rev) agar
+            // sink/arg asing teridentifikasi dari
+            // firstFail (batch59 renderer/loaders/render
+            // hanya "asing" tanpa konteks).
+            for (int side = 0; side < 2; ++side) {
+                bool found = false;
+                for (auto& l : logs[side])
+                    if (l.find("asing") != std::string::npos) {
+                        reasons += side ? " asing-rev:" : " asing-orig:";
+                        reasons += l.substr(0, 100);
+                        found = true;
+                        break;
+                    }
+                if (found) break;
+            }
         }
         if (!ok) {
             std::string detail = std::string(what) + " " +

@@ -8,8 +8,13 @@
 //   WITHOUT FlowScreen::Update. OnBack on the non-pause menu
 //   sets the same field (that is also all OnExit does).
 // - AddAllItems: pause menu gets Resume/Settings/Stats/
-//   [Briefs if PreviousBriefs[0].pMessage]/Start; the title
-//   menu gets [Resume if HasCPSave()]/Start/Settings/Quit.
+//   [Briefs if PreviousBriefs[0].pMessage]/Start/Quit; the
+//   title menu gets [Resume if HasCPSave()]/Start/Settings/
+//   Quit. Quit is unconditional after the branch (disasm
+//   0x358480 pause Start jumps to the shared Quit add at
+//   0x358624; batch59 InitForPause _ap orig log ends
+//   GetTexture(menu_mainplay);GetTexture(menu_mainquit),
+//   rev lacked Quit).
 // - OnStartGame shows the StartGameScreen when playing a
 //   resumable game OR when any of the first 9-GameToSKip save
 //   slots is empty; otherwise it starts a new game directly.
@@ -145,8 +150,8 @@ void MainMenuScreen::AddAllItems() {
             AddItem("menu_mainresume", "FEP_RES", &OnResume);
         AddItem("menu_mainplay", "FEP_STG", &OnStartGame);
         AddItem("menu_mainsettings", "FEP_OPT", &OnSettings);
-        AddItem("menu_mainquit", "FEP_QUI", &OnExit);
     }
+    AddItem("menu_mainquit", "FEP_QUI", &OnExit);
 }
 
 // 0x35872C

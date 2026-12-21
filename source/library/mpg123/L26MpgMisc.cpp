@@ -634,10 +634,15 @@ extern "C" int INT123_do_layer1(Mpg123Handle* fr) {
     // tetap: bits adalah jumlah bit sample.
     double (*fraction)[32] = fr->layer1_fraction;
     int single = fr->single;
-    // Batch46: jsbound lokal, tidak disimpan ke handle
-    // (batch45 mh-pre orig jsbound=0 sesudah decode
-    // layer1, rev 32; layer2 tetap fr->jsbound).
+    // Batch60: jsbound DISIMPAN ke handle. TERAMATI
+    // disasm INT123_do_layer1 0x2d47a4-0x2d47c0:
+    // x11=fr+0x9414, str w8,[x11] (w8=mode_ext*4+4
+    // bila mode==1, selain itu 32). Batch46 lokal
+    // salah baca: mh-pre orig 0 itu handle baru
+    // (dinolkan batch47 L23), bukan sesudah layer1.
+    // Batch59 do_layer1 mh orig jsbound=32 rev 0.
     const int jsbound = (fr->mode == 1) ? (fr->mode_ext << 2) + 4 : 32;
+    fr->jsbound = jsbound;
     // TERAMATI: single==3 with stereo==1 collapses to single==0.
     if (single == 3 && fr->stereo == 1) single = 0;
 

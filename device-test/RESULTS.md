@@ -932,3 +932,31 @@ Hasil ~/workspace/gtasa-results/2026-12-22-batch59/.
 Frontier batch60: hud crash 495, vehicle crash 237/fail 47,
 platform15 crash 142, save_wave15 crash 152/fail 35,
 audio15 crash 117, animation crash 79, library 438.
+
+## 2026-12-22 batch60 fix + rerun
+
+10 worker slice paralel (hud, vehicle, platform, save, audio,
+animation, library, coremath, renderware, dorman) + opencode
+muse-ember-1.1-free timeout 120s tanpa output (tidak memblokir).
+Fix: hud mode-22 _aq + pensiun veto 34 + MainMenuScreen Quit
+(1182/1670, crash 472 fail 16), vehicle mode-17 _al + Automobile
+wheel/PreRender/dmgDraw disasm (505/785, crash 247 fail 29),
+platform pensiun veto 94 + mode-3 _x 21 (311/378, crash 62),
+save pensiun veto + mode-3 _x (319/396, crash 52 fail 25),
+audio pensiun veto 61 + mode-2 _w 32 (298/301, crash 3),
+animation heap 64-bin + lane fragmentasi (565/636, crash 67),
+library dsp ReverbUpdate + mpg123 jsbound (batch2 10/29,
+batch3 11/53, batch4 22/34), coremath getentry/CheckPeds/
+CColPoint 0x2C (batch2 8/9, batch3 6/8, batch4 2/9),
+renderware diag 0-klaim (6/51, rwstuff 42/45, rqtexdb 27/39),
+dorman core15 pensiun veto 19 (318/318 tuntas), wave55 5/8,
+wave30 diag (6/15). Ped 493/493, wave15 503/503 tetap tuntas.
+APK cases=14826 signer 4027eaca, install terverifikasi
+lastUpdateTime 2026-12-22 03:58:55, rerun SM-A5560 29 grup
+(hud jsonl disanitasi utf-8; tunnel ADB restart di tengah,
+grup sisa dilanjut). Apply veto 29 file: raised=113, verified
+15.660 -> 15.773/18.265 (86,35%); game 14.101, library 1.672.
+Vetoed 19. Hasil ~/workspace/gtasa-results/2026-12-22-batch60/.
+Frontier batch61: hud crash 472, vehicle crash 247/fail 29,
+animation crash 67, platform crash 62, save crash 52,
+renderware fail 30/crash 15, library 436.

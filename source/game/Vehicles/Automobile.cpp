@@ -2195,17 +2195,23 @@ void CAutomobile::dmgDrawCarCollidingParticles(
     if (numSmokes < 1)
         numSmokes = 1;
     for (uint32 i = 0; i < numSmokes; ++i) {
-        FxPrtMult_c mult(0.4f, 0.4f, 0.4f, 0.6f, 0.4f, 1.0f, 1.0f);
+        // Orig 0x671008/0x6710BC (batch59 disasm): mult
+        // tail 0.1 (not 1.0), smoke system at g_fx+0x40
+        // (not +0x10), AddParticle(-1, 1.2, force, 0).
+        FxPrtMult_c mult(0.4f, 0.4f, 0.4f, 0.6f, 0.4f, 1.0f, 0.1f);
         CVector vel(0.0f, 0.0f, 0.0f);
-        At<FxSystem_c*>(&g_fx, 0x10)
+        At<FxSystem_c*>(&g_fx, 0x40)
             ->AddParticle(reinterpret_cast<RwV3d*>(&fxPos),
                           reinterpret_cast<RwV3d*>(&vel), 0.0f,
-                          &mult, 1.0f, 1.0f, 1.0f, 1);
+                          &mult, -1.0f, 1.2f, force, 0);
     }
-    if (speed * speed <= 0.0625f) {
+    // Orig 0x67110C: debris only above 0.0625 (rev had
+    // the gate inverted); brightness is
+    // m_lightingFromCollision +0x188 (not +0x60).
+    if (speed * speed > 0.0625f) {
         RwRGBA colour =
             CVehicleModelInfo::ms_vehicleColourTable[m_colour1];
-        float brightness = At<float>(this, 0x60);
+        float brightness = At<float>(this, 0x188);
         colour.red = static_cast<uint8>(colour.red * brightness);
         colour.green = static_cast<uint8>(colour.green * brightness);
         colour.blue = static_cast<uint8>(colour.blue * brightness);
@@ -5639,8 +5645,12 @@ void CAutomobile::UpdateWheelMatrix(int32 node, int32 flags) {
     // (rear ratio miRear/miFront) and factor
     // miFront/(m_wheelScale*0.7). hFlags nibble
     // (front bits 8..11, rear bits 12..15) scales the
-    // factor 0.65/0.8/1.1, or 1.25 when the top bit is
-    // clear; vehicleType 1..3 resets factor to 1;
+    // factor 0.65/0.8/1.1/1.25 by its lowest set bit
+    // (orig 0x67A114..0x67A168: nibble 0 leaves the
+    // factor, top bit alone gives 1.25; rev had the
+    // 1.25 gate inverted, batch59 PreRender aux
+    // node5 xx orig 1.25 rev 1.0 at nibble 8);
+    // vehicleType 1..3 resets factor to 1;
     // model 571 triples it. Tank model 532 node 3/6
     // steer/height lane BELUM TERBUKTI (not modelled).
     void* mi = ModelInfo(this);
@@ -5668,7 +5678,7 @@ void CAutomobile::UpdateWheelMatrix(int32 node, int32 flags) {
             factor *= 0.8f;
         else if (nibble & 4)
             factor *= 1.1f;
-        else if (!(nibble & 8))
+        else if (nibble & 8)
             factor *= 1.25f;
     }
     if (m_nModelIndex == 571)
@@ -6482,14 +6492,23 @@ void CAutomobile::PreRender() {
     if (this != FindPlayerVehicle(-1, false) ||
         !CameraLookingForwardFirstPerson())
         CShadows::StoreShadowForVehicle(this, static_cast<VEH_SHD_TYPE>(0));
-    // Wheels.
-    UpdateWheelMatrix(2, 1);
-    UpdateWheelMatrix(4, 0);
-    UpdateWheelMatrix(5, 1);
-    UpdateWheelMatrix(7, 0);
-    if (m_nModelIndex == 432) {
-        UpdateWheelMatrix(3, 0);
-        UpdateWheelMatrix(6, 0);
+    // Wheels. Orig 0x67B4D8..0x67B554 (batch59
+    // disasm): nodes 2/5/4/7 with flags 7 on the tank
+    // (model 432), 0 otherwise (rev passed 1/0/1/0,
+    // wrongly gating the asin-camber lane), then
+    // nodes 3/6 whenever present (rev only on the
+    // tank; batch59 monster aux node3 tz orig
+    // height[3] rev retained seeded 3.0).
+    {
+        const int32 wheelFlags = m_nModelIndex == 432 ? 7 : 0;
+        UpdateWheelMatrix(2, wheelFlags);
+        UpdateWheelMatrix(5, wheelFlags);
+        UpdateWheelMatrix(4, wheelFlags);
+        UpdateWheelMatrix(7, wheelFlags);
+        if (m_aCarNodes[3])
+            UpdateWheelMatrix(3, wheelFlags);
+        if (m_aCarNodes[6])
+            UpdateWheelMatrix(6, wheelFlags);
     }
     // Doors.
     ProcessSwingingDoor(16, BONNET);

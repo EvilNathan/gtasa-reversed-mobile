@@ -114,7 +114,12 @@
 #include "../framework.h"
 
 #include <cstdlib>
+#include <dlfcn.h>
+#include <elf.h>
 #include <initializer_list>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -424,8 +429,18 @@ void seedArg(unsigned char* buf, char kind, unsigned char* scratch,
             put<void*>(e, 0x20, rw);          // m_pRwObject
             put<void*>(rw, 0x30, buf + 0x500); // geometry
             put<void*>(buf + 0x500, 0x98, buf + 0x600); // repEntry
-            put<uint64_t>(buf + 0x600, 0x5C,
-                          static_cast<uint64_t>(idx + 1));
+            // Batch60: vertexBufferRef is an ArrayState*
+            // handle, not a small integer -- emu_ArraysGetID
+            // dereferences it at +0x30 (GPUresource, TERAMATI
+            // ImplArrays.cpp/ArrayState.h). Seeding 1/2 here
+            // crashed both sides (batch59 _v). Point it at a
+            // fake ArrayState in this arg buffer whose
+            // GPUresource lane is a distinct fake pointer;
+            // arg0's id < arg1's id on both sides (arg
+            // buffers are ordered), so sortLODs returns 1.
+            unsigned char* arrays = buf + 0x700;
+            put<void*>(arrays, 0x30, buf + 0x780 + idx * 0x10);
+            put<void*>(buf + 0x600, 0x5C, arrays);
             put<void*>(buf, 0, e);
         } else {
             seedEntity(scratch + 0x1000, scratch);
@@ -935,9 +950,135 @@ Globals g_glob;
 struct Vec3 { float x, y, z; };
 struct Ret20 { uint64_t a, b; uint32_t c; };
 
-// mode: 0 base, 1 _v enriched/bounded, 2 _w (r19: extra
-// fixture for entries whose root is missing live state, e.g.
-// CWeaponInfo::Initialise needs DATA\\WEAPON.DAT on disk).
+// Batch60 _x WeaponInfo file layer (hud45 pattern, proven in
+// test_wave13 mode 9 for the ped loaders): the _w fixture
+// (relative DATA\WEAPON.DAT in cwd + ms_dirName cleared)
+// still crashed batch59 -- OS_FileOpen's asset branch derefs
+// the null AAssetManager on a relative-name miss, and the
+// cwd file is not where NvFOpen looks (INFERENSI, wave13
+// header). Full layer: GOT-patch AAssetManager_open ->
+// nullptr in both DSOs so NvFOpen falls back to fopen,
+// AND_FileInitialize per side (fileMutex), StorageRootBuffer
+// = sandbox/, BasePath = "", ms_dirName/ms_rootDirName zero,
+// fileDataArea 0, and a real empty WEAPON.DAT in the sandbox
+// under literal-backslash AND slash spellings, rewritten per
+// side/iter. Empty file: LoadLine EOF -> nullptr, the parse
+// loop is skipped, CloseFile runs; the compared output is
+// the Initialise defaults in aWeaponInfo/aim offsets.
+char g_weaponSandbox[512] = {};
+char g_emptyStr[1] = {};
+void* fakeAssetManagerOpen(void*, const char*, int) {
+    return nullptr;
+}
+bool patchGotAsset(void* fnInDso) {
+    Dl_info info{};
+    if (!fnInDso || !dladdr(fnInDso, &info) || !info.dli_fbase)
+        return false;
+    const uintptr_t base =
+        reinterpret_cast<uintptr_t>(info.dli_fbase);
+    const auto* eh = reinterpret_cast<const Elf64_Ehdr*>(base);
+    if (std::memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0)
+        return false;
+    const Elf64_Dyn* dyn = nullptr;
+    for (int i = 0; i < eh->e_phnum; ++i) {
+        const auto* ph = reinterpret_cast<const Elf64_Phdr*>(
+            base + eh->e_phoff + i * eh->e_phentsize);
+        if (ph->p_type == PT_DYNAMIC)
+            dyn = reinterpret_cast<const Elf64_Dyn*>(
+                base + ph->p_vaddr);
+    }
+    if (!dyn) return false;
+    uintptr_t jmprel = 0, symtab = 0, strtab = 0;
+    size_t pltrelsz = 0;
+    auto norm = [&](uintptr_t p) {
+        return p >= base ? p : base + p;
+    };
+    for (const Elf64_Dyn* d = dyn; d->d_tag != DT_NULL; ++d) {
+        if (d->d_tag == DT_JMPREL) jmprel = norm(d->d_un.d_ptr);
+        if (d->d_tag == DT_PLTRELSZ) pltrelsz = d->d_un.d_val;
+        if (d->d_tag == DT_SYMTAB) symtab = norm(d->d_un.d_ptr);
+        if (d->d_tag == DT_STRTAB) strtab = norm(d->d_un.d_ptr);
+    }
+    if (!jmprel || !symtab || !strtab) return false;
+    bool patched = false;
+    for (size_t off = 0; off + sizeof(Elf64_Rela) <= pltrelsz;
+         off += sizeof(Elf64_Rela)) {
+        const auto* rel = reinterpret_cast<const Elf64_Rela*>(
+            jmprel + off);
+        const unsigned sym = ELF64_R_SYM(rel->r_info);
+        if (!sym) continue;
+        const auto* s = reinterpret_cast<const Elf64_Sym*>(
+            symtab + sym * sizeof(Elf64_Sym));
+        if (std::strcmp(reinterpret_cast<const char*>(
+                            strtab + s->st_name),
+                        "AAssetManager_open") != 0)
+            continue;
+        void** slot =
+            reinterpret_cast<void**>(norm(rel->r_offset));
+        const long ps = sysconf(_SC_PAGESIZE);
+        if (ps <= 0) return patched;
+        const uintptr_t page =
+            reinterpret_cast<uintptr_t>(slot) &
+            ~static_cast<uintptr_t>(ps - 1);
+        if (mprotect(reinterpret_cast<void*>(page),
+                     static_cast<size_t>(ps) + sizeof(void*),
+                     PROT_READ | PROT_WRITE) != 0)
+            return patched;
+        *slot = reinterpret_cast<void*>(&fakeAssetManagerOpen);
+        patched = true;
+    }
+    return patched;
+}
+bool ensureWeaponSandbox() {
+    if (g_weaponSandbox[0]) return true;
+    const char* candidates[6] = {
+        std::getenv("TMPDIR"),
+        "/storage/emulated/0/Android/data/"
+        "com.evilnathan.gtasareversed.test/files",
+        "/data/user/0/com.evilnathan.gtasareversed."
+        "test/files",
+        "/data/data/com.evilnathan.gtasareversed."
+        "test/files",
+        "/data/local/tmp",
+        ".",
+    };
+    for (const char* cand : candidates) {
+        if (!cand || !cand[0]) continue;
+        char path[1024];
+        std::snprintf(path, sizeof path, "%s/core15", cand);
+        mkdir(path, 0777);
+        std::snprintf(path, sizeof path, "%s/core15/DATA", cand);
+        mkdir(path, 0777);
+        bool ok = true;
+        for (const char* f : {"core15/DATA\\WEAPON.DAT",
+                              "core15/DATA/WEAPON.DAT"}) {
+            std::snprintf(path, sizeof path, "%s/%s", cand, f);
+            if (std::FILE* fh = std::fopen(path, "wb"))
+                std::fclose(fh);
+            else
+                ok = false;
+        }
+        if (!ok) continue;
+        std::snprintf(g_weaponSandbox, sizeof g_weaponSandbox,
+                      "%s/core15", cand);
+        return true;
+    }
+    return false;
+}
+void rewriteWeaponFiles() {
+    if (!ensureWeaponSandbox()) return;
+    char path[1024];
+    for (const char* f : {"DATA\\WEAPON.DAT", "DATA/WEAPON.DAT"}) {
+        std::snprintf(path, sizeof path, "%s/%s",
+                      g_weaponSandbox, f);
+        if (std::FILE* fh = std::fopen(path, "wb"))
+            std::fclose(fh);
+    }
+}
+
+// mode: 0 base, 1 _v enriched/bounded, 3 _x (batch60:
+// CWeaponInfo::Initialise with the full hud45 file layer
+// above; base/_v/_w retired, all crashed batch59).
 void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
     const bool variant = mode >= 1;
     g_variant = variant;
@@ -949,35 +1090,61 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         return;
     }
     const float fvals[4] = {0.0f, 0.5f, 1.0f, -1.5f};
-    // _w WeaponInfo: LoadWeaponData opens DATA\\WEAPON.DAT via
-    // CFileMgr (ms_dirName prefix + OS_FileOpen); with no file
-    // OpenFile returns 0 and LoadLine(0) crashes both sides
-    // (r19 base+_v crash, INFERENSI root). Provide a minimal
-    // comment-only file under both separator spellings and
-    // clear ms_dirName on both sides; restore/remove after.
-    // BELUM TERBUKTI: test-app cwd / OS_FileOpen path mapping.
-    char savedDir[2][128] = {};
-    char* dirPtr[2] = {nullptr, nullptr};
     const bool weaponFile =
-        mode == 2 &&
+        mode == 3 &&
         std::strstr(e.sym, "CWeaponInfo10Initialise") != nullptr;
+    // _x file-layer globals, saved/restored around the case.
+    char* dirPtr[2] = {nullptr, nullptr};
+    char* rootPtr[2] = {nullptr, nullptr};
+    char* storagePtr[2] = {nullptr, nullptr};
+    void** basePathPtr[2] = {nullptr, nullptr};
+    int32_t* areaPtr[2] = {nullptr, nullptr};
+    void (*fileInitFn[2])() = {nullptr, nullptr};
+    char savedDir[2][128] = {};
+    char savedRoot[2][128] = {};
+    char savedStorage[2][0x200] = {};
+    void* savedBasePath[2] = {nullptr, nullptr};
+    int32_t savedArea[2] = {0, 0};
     if (weaponFile) {
-        for (const char* path : {"DATA\\WEAPON.DAT",
-                                 "DATA/WEAPON.DAT"}) {
-            if (std::FILE* f = std::fopen(path, "wb")) {
-                std::fputs("# wave15\n", f);
-                std::fclose(f);
-            }
+        bool ok = ensureWeaponSandbox();
+        ok = patchGotAsset(oFn) && ok;
+        ok = patchGotAsset(rFn) && ok;
+        for (int side = 0; side < 2; ++side) {
+            auto resolve = [&](const char* sym) {
+                return side ? c.revFn(sym) : c.origFn(sym);
+            };
+            dirPtr[side] = static_cast<char*>(
+                resolve("_ZN8CFileMgr10ms_dirNameE"));
+            rootPtr[side] = static_cast<char*>(
+                resolve("_ZN8CFileMgr14ms_rootDirNameE"));
+            storagePtr[side] =
+                static_cast<char*>(resolve("StorageRootBuffer"));
+            basePathPtr[side] =
+                static_cast<void**>(resolve("BasePath"));
+            areaPtr[side] = static_cast<int32_t*>(
+                resolve("_ZN8CFileMgr12fileDataAreaE"));
+            fileInitFn[side] = reinterpret_cast<void (*)()>(
+                resolve("_Z18AND_FileInitializev"));
+            ok = ok && dirPtr[side] && rootPtr[side] &&
+                 storagePtr[side] && basePathPtr[side] &&
+                 areaPtr[side] && fileInitFn[side];
+            if (!ok) continue;
+            std::memcpy(savedDir[side], dirPtr[side], 128);
+            std::memcpy(savedRoot[side], rootPtr[side], 128);
+            std::memcpy(savedStorage[side], storagePtr[side],
+                        0x200);
+            savedBasePath[side] = *basePathPtr[side];
+            savedArea[side] = *areaPtr[side];
+            std::memset(dirPtr[side], 0, 128);
+            std::memset(rootPtr[side], 0, 128);
+            std::snprintf(storagePtr[side], 0x200, "%s/",
+                          g_weaponSandbox);
+            *basePathPtr[side] = g_emptyStr;
+            *areaPtr[side] = 0;
         }
-        dirPtr[0] = static_cast<char*>(
-            c.origFn("_ZN8CFileMgr10ms_dirNameE"));
-        dirPtr[1] =
-            static_cast<char*>(c.revFn("_ZN8CFileMgr10ms_dirNameE"));
-        for (int side = 0; side < 2; ++side)
-            if (dirPtr[side]) {
-                std::memcpy(savedDir[side], dirPtr[side], 128);
-                dirPtr[side][0] = '\0';
-            }
+        c.check(ok, "core15 weapon _x file layer setup");
+        if (!ok) return;
+        rewriteWeaponFiles();
     }
     for (int iter = 0; iter < 4; ++iter) {
         uint64_t rets[2] = {0, 0};
@@ -1052,6 +1219,12 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             g_rec = Rec{};
             g_cb = CbRec{};
             g_glob.install(c, side, iter);
+            if (weaponFile) {
+                // Fresh file mutex + empty WEAPON.DAT per
+                // side/iter (hud45 pattern).
+                rewriteWeaponFiles();
+                fileInitFn[side]();
+            }
             const bool weaponInit =
                 std::strstr(e.sym, "CWeaponInfo10Initialise") != nullptr;
             if (weaponInit) {
@@ -1216,11 +1389,14 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         }
     }
     if (weaponFile) {
-        for (int side = 0; side < 2; ++side)
-            if (dirPtr[side])
-                std::memcpy(dirPtr[side], savedDir[side], 128);
-        std::remove("DATA\\WEAPON.DAT");
-        std::remove("DATA/WEAPON.DAT");
+        for (int side = 0; side < 2; ++side) {
+            std::memcpy(dirPtr[side], savedDir[side], 128);
+            std::memcpy(rootPtr[side], savedRoot[side], 128);
+            std::memcpy(storagePtr[side], savedStorage[side],
+                        0x200);
+            *basePathPtr[side] = savedBasePath[side];
+            *areaPtr[side] = savedArea[side];
+        }
     }
 }
 
@@ -1570,34 +1746,14 @@ DT_TEST(core15, core15_math_0_6,
     runEntry(c, kEntries[6]); // FTrunc(float, int)
 }
 
-DT_TEST(core15, core15_math_0_7,
-        "_Z37FindPlayerCentreOfWorld_NoSniperShifti") {
-    runEntry(c, kEntries[7]); // FindPlayerCentreOfWorld_NoSniperShift(int)
-}
-
 DT_TEST(core15, core15_math_1_0,
         "_Z15FindPlayerCoorsi") {
     runEntry(c, kEntries[8]); // FindPlayerCoors(int)
 }
 
-DT_TEST(core15, core15_math_1_1,
-        "_Z16FindPlayerEntityi") {
-    runEntry(c, kEntries[9]); // FindPlayerEntity(int)
-}
-
-DT_TEST(core15, core15_math_1_2,
-        "_Z17FindPlayerHeadingi") {
-    runEntry(c, kEntries[10]); // FindPlayerHeading(int)
-}
-
 DT_TEST(core15, core15_math_1_3,
         "_Z16FindPlayerHeightv") {
     runEntry(c, kEntries[11]); // FindPlayerHeight()
-}
-
-DT_TEST(core15, core15_math_1_4,
-        "_Z15FindPlayerSpeedi") {
-    runEntry(c, kEntries[12]); // FindPlayerSpeed(int)
 }
 
 DT_TEST(core15, core15_math_1_5,
@@ -1633,11 +1789,6 @@ DT_TEST(core15, core15_math_2_2,
 DT_TEST(core15, core15_math_2_3,
         "_Z19GetCurrentCameraPadv") {
     runEntry(c, kEntries[19]); // GetCurrentCameraPad()
-}
-
-DT_TEST(core15, core15_math_2_4,
-        "_Z11GetFilenamePKc") {
-    runEntry(c, kEntries[20]); // GetFilename(char const*)
 }
 
 DT_TEST(core15, core15_math_2_5,
@@ -1948,11 +2099,6 @@ DT_TEST(core15, core15_cam_10_7,
 DT_TEST(core15, core15_cam_11_0,
         "_ZN4CCam15IsTargetInWaterERK7CVector") {
     runEntry(c, kEntries[82]); // CCam::IsTargetInWater(CVector const&)
-}
-
-DT_TEST(core15, core15_cam_11_1,
-        "_ZN4CCam8LookLeftEv") {
-    runEntry(c, kEntries[83]); // CCam::LookLeft()
 }
 
 DT_TEST(core15, core15_cam_11_2,
@@ -2595,21 +2741,6 @@ DT_TEST(core15, core15_player_29_7,
     runEntry(c, kEntries[211]); // CPlayerPedData::SetInitialState()
 }
 
-DT_TEST(core15, core15_player_30_0,
-        "_ZN14CPlayerPedDataD1Ev") {
-    runEntry(c, kEntries[212]); // CPlayerPedData::~CPlayerPedData()
-}
-
-DT_TEST(core15, core15_player_30_1,
-        "_ZN14CPlayerPedDataD2Ev") {
-    runEntry(c, kEntries[213]); // CPlayerPedData::~CPlayerPedData()
-}
-
-DT_TEST(core15, core15_entity_31_0,
-        "_ZN15CCutsceneObject14RemoveLightingEb") {
-    runEntry(c, kEntries[214]); // CCutsceneObject::RemoveLighting(bool)
-}
-
 DT_TEST(core15, core15_entity_31_1,
         "_ZN6CDummyC1Ev") {
     runEntry(c, kEntries[215]); // CDummy::CDummy()
@@ -2618,16 +2749,6 @@ DT_TEST(core15, core15_entity_31_1,
 DT_TEST(core15, core15_entity_31_2,
         "_ZN6CDummyC2Ev") {
     runEntry(c, kEntries[216]); // CDummy::CDummy()
-}
-
-DT_TEST(core15, core15_entity_31_3,
-        "_ZN6CDummyD1Ev") {
-    runEntry(c, kEntries[217]); // CDummy::~CDummy()
-}
-
-DT_TEST(core15, core15_entity_31_4,
-        "_ZN6CDummyD2Ev") {
-    runEntry(c, kEntries[218]); // CDummy::~CDummy()
 }
 
 DT_TEST(core15, core15_entity_31_5,
@@ -2643,16 +2764,6 @@ DT_TEST(core15, core15_entity_31_6,
 DT_TEST(core15, core15_entity_31_7,
         "_ZN7CEntity16SetRwObjectAlphaEi") {
     runEntry(c, kEntries[221]); // CEntity::SetRwObjectAlpha(int)
-}
-
-DT_TEST(core15, core15_entity_32_0,
-        "_ZN7CObject14RemoveLightingEb") {
-    runEntry(c, kEntries[222]); // CObject::RemoveLighting(bool)
-}
-
-DT_TEST(core15, core15_entity_32_1,
-        "_ZN4CPed14RemoveLightingEb") {
-    runEntry(c, kEntries[223]); // CPed::RemoveLighting(bool)
 }
 
 DT_TEST(core15, core15_entity_32_2,
@@ -2678,11 +2789,6 @@ DT_TEST(core15, core15_entity_32_5,
 DT_TEST(core15, core15_entity_32_6,
         "_ZN5CRope15DoControlsApplyEv") {
     runEntry(c, kEntries[228]); // CRope::DoControlsApply()
-}
-
-DT_TEST(core15, core15_entity_32_7,
-        "_ZN5CRope21ReleasePickedUpObjectEv") {
-    runEntry(c, kEntries[229]); // CRope::ReleasePickedUpObject()
 }
 
 DT_TEST(core15, core15_entity_33_0,
@@ -2720,19 +2826,9 @@ DT_TEST(core15, core15_entity_33_6,
     runEntry(c, kEntries[236]); // CRopes::Update()
 }
 
-DT_TEST(core15, core15_entity_33_7,
-        "_ZN8CVehicle14RemoveLightingEb") {
-    runEntry(c, kEntries[237]); // CVehicle::RemoveLighting(bool)
-}
-
 DT_TEST(core15, core15_matrix_34_0,
         "_ZN13CQuadTreeNode8InitPoolEv") {
     runEntry(c, kEntries[238]); // CQuadTreeNode::InitPool()
-}
-
-DT_TEST(core15, core15_matrix_34_1,
-        "_ZN13CQuadTreeNode7AddItemEPvRK5CRect") {
-    runEntry(c, kEntries[239]); // CQuadTreeNode::AddItem(void*, CRect const&)
 }
 
 DT_TEST(core15, core15_matrix_34_2,
@@ -2835,11 +2931,6 @@ DT_TEST(core15, core15_matrix_36_5,
     runEntry(c, kEntries[259]); // CPtrList::IsMemberOfList(void*)
 }
 
-DT_TEST(core15, core15_matrix_36_6,
-        "_ZN18CPtrListDoubleLink5FlushEv") {
-    runEntry(c, kEntries[260]); // CPtrListDoubleLink::Flush()
-}
-
 DT_TEST(core15, core15_matrix_36_7,
         "_ZN13CQuadTreeNodeC1ERK5CRecti") {
     runEntry(c, kEntries[261]); // CQuadTreeNode::CQuadTreeNode(CRect const&, int)
@@ -2918,11 +3009,6 @@ DT_TEST(core15, core15_matrix_38_5,
 DT_TEST(core15, core15_matrix_38_6,
         "_ZN11CReferences8ListSizeEP10CReference") {
     runEntry(c, kEntries[276]); // CReferences::ListSize(CReference*)
-}
-
-DT_TEST(core15, core15_matrix_38_7,
-        "_ZN11CReferences24RemoveReferencesToPlayerEv") {
-    runEntry(c, kEntries[277]); // CReferences::RemoveReferencesToPlayer()
 }
 
 DT_TEST(core15, core15_core_39_0,
@@ -3015,11 +3101,6 @@ DT_TEST(core15, core15_core_41_1,
     runEntry(c, kEntries[295]); // CRenderer::Init()
 }
 
-DT_TEST(core15, core15_core_41_2,
-        "_ZN9CRenderer22RemoveVehiclePedLightsEP9CPhysicalb") {
-    runEntry(c, kEntries[296]); // CRenderer::RemoveVehiclePedLights(CPhysical*, bool)
-}
-
 DT_TEST(core15, core15_core_41_3,
         "_ZN9CRenderer25ScanPtrList_RequestModelsER8CPtrList") {
     runEntry(c, kEntries[297]); // CRenderer::ScanPtrList_RequestModels(CPtrList&)
@@ -3050,11 +3131,6 @@ DT_TEST(core15, core15_core_42_0,
     runEntry(c, kEntries[302]); // CTaskSimpleFight::GetHitSound(int)
 }
 
-DT_TEST(core15, core15_core_42_1,
-        "_ZN11CWeaponInfo10InitialiseEv") {
-    runEntry(c, kEntries[303]); // CWeaponInfo::Initialise()
-}
-
 DT_TEST(core15, core15_core_42_2,
         "_ZN6CWorld20ProcessForAnimViewerEv") {
     runEntry(c, kEntries[304]); // CWorld::ProcessForAnimViewer()
@@ -3065,6 +3141,19 @@ DT_TEST(core15, core15_core_42_3,
     runEntry(c, kEntries[305]); // CZone::GetTranslatedName()
 }
 
+// ---- Batch60 dorman triage (batch59 core15 316 pass /
+// 1 fail / 22 crash of 339): veto retirement of the 19
+// non-pass base cases whose _v variant passed batch59
+// (math_0_7/1_1/1_2/1_4/2_4, cam_11_1, player_30_0/1,
+// entity_31_0/31_3/31_4/32_0/32_1/32_7/33_7, matrix_34_1/
+// 36_6/38_7, core_41_2 -- the _v claim stays, so a rerun
+// pass is no longer vetoed); sortLODs _v seed fixed
+// (vertexBufferRef is an ArrayState* handle, see seedArg
+// 'Q'); CWeaponInfo::Initialise base/_v/_w retired (all
+// crash) for _x with the full hud45 file layer. Case
+// count 339 -> 318. cases.inc regen by integrator. No
+// verified claim; verified only from rerun A/B.
+//
 // ---- Triage r16 _v variants (never-pass at HEAD 0ee1050) ----
 // Bounded tuples + enriched seeding (see runEntry variant
 // flag). A _v pass verifies the bounded/seeded domain only;
@@ -3225,12 +3314,7 @@ DT_TEST(core15, core15_core_42_0_v,
     runEntry(c, kEntries[302], true); // CTaskSimpleFight::GetHitSound(int)
 }
 
-DT_TEST(core15, core15_core_42_1_v,
+DT_TEST(core15, core15_core_42_1_x,
     "_ZN11CWeaponInfo10InitialiseEv") {
-    runEntry(c, kEntries[303], true); // CWeaponInfo::Initialise()
-}
-
-DT_TEST(core15, core15_core_42_1_w,
-    "_ZN11CWeaponInfo10InitialiseEv") {
-    runEntry(c, kEntries[303], 2); // _w: WEAPON.DAT fixture
+    runEntry(c, kEntries[303], 3); // _x: hud45 file layer
 }

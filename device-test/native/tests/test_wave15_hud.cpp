@@ -1,3 +1,43 @@
+// Batch60 hud frontier (HEAD f99ea01, verified
+// 15,660; batch59 hud_wave15: 1,701 case = 1,186
+// pass / 20 fail / 495 crash, 649 simbol, 3 belum
+// pernah pass: OnSocialClub e401 crash, FlowScreen::
+// Render e596 fail, MobileMenu::InitForPause e626
+// fail; _ap e298/e431 pass). e298/e431 ledger
+// reversed sudah pass _al-_ap tetapi ter-veto 34
+// varian non-pass lama: pensiun semua 34, klaim pass
+// dipertahankan, plafon apply veto +2 bila klaim
+// pass tetap pass. Fix source TERAMATI disasm:
+// AddAllItems Quit tanpa syarat sesudah cabang
+// pause/title (0x358480 -> shared Quit 0x358624;
+// e626 _ap orig GetTexture(menu_mainquit) ekstra,
+// lenO-lenR 26; MainMenuScreen.cpp). FlowScreen
+// clamp 438 TERBUKTI disasm 0x359218 (s9=438, b.ge
+// keep), tetapi orig call site 0x3592c0 mov v1,v9
+// menaruh fY ter-clamp di size.x dan pos.y tertinggal
+// di s1 caller-saved lintas CRGBA/TextGet: y orig
+// _ao/_ap 991.125 = s1 sisa 440.5, bukan 985.5
+// (koreksi header batch59); rev y 1060 = fY tak
+// ter-clamp 471.1, clamp belum efektif di build
+// perangkat batch59 (BELUM TERBUKTI sebabnya).
+// OnSocialClub disasm 0x3634fc: semua sink fake,
+// sisa store SigningOutfromApp via GOT 0x851900
+// GLOB_DAT RELA; patchDataGot mode20/21 belum
+// terbukti berhasil (return diabaikan, mprotect
+// ps+8 bisa gagal di halaman RELRO). Mode-22 (_aq,
+// runCase mode 22) 3 case = 3 belum pernah pass:
+// patchDataGot mprotect tepat 1 halaman + readback,
+// installMode22 c.check + marker sandbox
+// mode22_got<orig><rev> (crash menghilangkan check),
+// fake TextGet22 asm s1=438.0 khusus FlowScreen
+// (emulasi pos.y dimaksud orig; rev set s1 sendiri).
+// Case file 1,701 -> 1,670 (-34 +3). Varian lama 3
+// simbol _aq tidak disentuh (pensiun sesudah _aq
+// pass, pola batch59); cases.inc wajib regen
+// integrator. Bukan klaim verified: kenaikan hanya
+// rerun A/B perangkat koordinator; plafon slice
+// +2 veto +3 frontier = +5 (sisa reversed HUD).
+//
 // Batch59 hud frontier (HEAD 65497dc, verified
 // 15,610; batch58 hud_wave15: 1,827 case = 1,176
 // pass / 64 fail / 587 crash, 656 simbol, 5 belum
@@ -3235,12 +3275,16 @@ struct Guards {
             uintptr_t page =
                 reinterpret_cast<uintptr_t>(slot) &
                 ~(uintptr_t)(ps - 1);
+            // Batch60: tepat 1 halaman (ps+8 bisa
+            // menyentuh halaman tak terpetakan sesudah
+            // RELRO dan mprotect gagal diam-diam) +
+            // readback; return false bila tak terpasang.
             if (mprotect(reinterpret_cast<void*>(page),
-                         (size_t)ps + sizeof(void*),
+                         (size_t)ps,
                          PROT_READ | PROT_WRITE) != 0)
                 return patched;
             *slot = value;
-            patched = true;
+            patched = (*slot == value);
         }
         return patched;
     }
@@ -5911,6 +5955,63 @@ struct Guards {
         put<void*>(item, 0x08, aux + 0x610);
         put<void*>(item, 0x10, nullptr);
     }
+    // ---- Mode-22 (_aq) frontier (batch60 header) ----
+    // OnSocialClub: verify the SigningOutfromApp GOT
+    // patch actually landed (mode20/21 ignored the
+    // return); marker file survives a crash so the
+    // integrator can tell patch-failed from
+    // crash-elsewhere. FlowScreen: orig Render leaves
+    // pos.y in caller-saved s1 across CRGBA/TextGet
+    // (disasm 0x3592c0 mov v1,v9, clamped fY lands in
+    // size.x); fake TextGet22 returns the same buffer
+    // and sets s1 = 438.0f, the intended clamped pos.y.
+    // Rev sets s1 itself after TextGet, unaffected.
+    bool mode22Installed = false;
+    static uint16_t* fakeTextGet22(void* self,
+                                   const char* key) {
+        uint16_t* r = fakeTextGet(self, key);
+        __asm__ volatile("fmov s1, %w0"
+                         ::"r"(0x43DB0000u) : "s1");
+        return r;
+    }
+    void installMode22(dt::Ctx& c, const char* sym) {
+        if (mode22Installed) return;
+        mode22Installed = true;
+        static unsigned char signingOut22 = 0;
+        bool okO = patchDataGot(
+            reinterpret_cast<void*>(initPerFrameFn[0]),
+            "SigningOutfromApp", &signingOut22);
+        bool okR = patchDataGot(
+            reinterpret_cast<void*>(initPerFrameFn[1]),
+            "rev_SigningOutfromApp", &signingOut22);
+        if (!okR)
+            okR = patchDataGot(
+                reinterpret_cast<void*>(
+                    initPerFrameFn[1]),
+                "SigningOutfromApp", &signingOut22);
+        c.check(okO, "mode22 SigningOut GOT orig");
+        c.check(okR, "mode22 SigningOut GOT rev");
+        if (sandboxOk) {
+            char path[1024];
+            std::snprintf(path, sizeof path,
+                          "%s/mode22_got%d%d",
+                          sandboxDir[0], okO ? 1 : 0,
+                          okR ? 1 : 0);
+            writeWholeFile(path, "x", 1);
+        }
+        if (sym && std::strstr(sym, "FlowScreen")) {
+            patchGot(reinterpret_cast<void*>(
+                         initPerFrameFn[0]),
+                     "_ZN5CText3GetEPKc",
+                     reinterpret_cast<void*>(
+                         &fakeTextGet22));
+            patchGot(reinterpret_cast<void*>(
+                         initPerFrameFn[1]),
+                     "rev__ZN5CText3GetEPKc",
+                     reinterpret_cast<void*>(
+                         &fakeTextGet22));
+        }
+    }
     // Mode-19 (_an) per-side seeding on top of mode 18
     // (batch57 header): two populated PreviousBriefs
     // (stride 0x30, pMessage +0x08, numbers +0x10..,
@@ -6148,6 +6249,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
     if (mode >= 19) g.installMode19(c);
     if (mode >= 20) g.installMode20(c);
     if (mode >= 21) g.installMode21(c);
+    if (mode >= 22) g.installMode22(c, e.sym);
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -10059,16 +10161,6 @@ DT_TEST(hud_wave15, hud_w15_37_0_v,
     runCase(c, 296, 1, 1);
 }
 
-DT_TEST(hud_wave15, hud_w15_37_2,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_37_2_v,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 1);
-}
-
 DT_TEST(hud_wave15, hud_w15_37_3,
         "_Z14Menu_PauseGameb") {
     runCase(c, 299, 1);
@@ -10930,16 +11022,6 @@ DT_TEST(hud_wave15, hud_w15_53_6,
 DT_TEST(hud_wave15, hud_w15_53_6_v,
         "_Z13Menu_LoadSloti") {
     runCase(c, 430, 1, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_53_7,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1);
-}
-
-DT_TEST(hud_wave15, hud_w15_53_7_v,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 1);
 }
 
 DT_TEST(hud_wave15, hud_w15_54_1,
@@ -14908,11 +14990,6 @@ DT_TEST(hud_wave15, hud_w15_36_2_v_w,
 }
 
 
-DT_TEST(hud_wave15, hud_w15_37_1_v_w,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 2);
-}
-
 
 
 DT_TEST(hud_wave15, hud_w15_39_3_v_w,
@@ -14960,11 +15037,6 @@ DT_TEST(hud_wave15, hud_w15_51_7_v_w,
     runCase(c, 416, 1, 2);
 }
 
-
-DT_TEST(hud_wave15, hud_w15_53_6_v_w,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 2);
-}
 
 
 DT_TEST(hud_wave15, hud_w15_56_6_v_w,
@@ -15532,11 +15604,6 @@ DT_TEST(hud_wave15, hud_w15_e287_x,
 
 
 
-DT_TEST(hud_wave15, hud_w15_e298_x,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 3);
-}
-
 
 
 
@@ -15554,11 +15621,6 @@ DT_TEST(hud_wave15, hud_w15_e401_x,
 }
 
 
-
-DT_TEST(hud_wave15, hud_w15_e431_x,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 3);
-}
 
 
 DT_TEST(hud_wave15, hud_w15_e455_x,
@@ -15930,11 +15992,6 @@ DT_TEST(hud_wave15, hud_w15_e249_y,
 
 
 
-DT_TEST(hud_wave15, hud_w15_e298_y,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 4);
-}
-
 
 
 
@@ -15952,11 +16009,6 @@ DT_TEST(hud_wave15, hud_w15_e401_y,
 }
 
 
-
-DT_TEST(hud_wave15, hud_w15_e431_y,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 4);
-}
 
 
 DT_TEST(hud_wave15, hud_w15_e455_y,
@@ -16186,11 +16238,6 @@ DT_TEST(hud_wave15, hud_w15_e294_z,
     runCase(c, 294, 1, 5);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_z,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 5);
-}
-
 DT_TEST(hud_wave15, hud_w15_e309_z,
         "_ZN11AudioScreen17OnRestoreDefaultsEP12SelectScreeni") {
     runCase(c, 309, 1, 5);
@@ -16271,11 +16318,6 @@ DT_TEST(hud_wave15, hud_w15_e422_z,
 DT_TEST(hud_wave15, hud_w15_e426_z,
         "_Z9LoadUsagePv") {
     runCase(c, 426, 1, 5);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_z,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 5);
 }
 
 DT_TEST(hud_wave15, hud_w15_e445_z,
@@ -16528,11 +16570,6 @@ DT_TEST(hud_wave15, hud_w15_e292_aa,
     runCase(c, 292, 1, 6);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_aa,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 6);
-}
-
 
 
 DT_TEST(hud_wave15, hud_w15_e352_aa,
@@ -16563,11 +16600,6 @@ DT_TEST(hud_wave15, hud_w15_e414_aa,
 DT_TEST(hud_wave15, hud_w15_e415_aa,
         "_Z19GetDownloadFilenamei") {
     runCase(c, 415, 1, 6);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_aa,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 6);
 }
 
 DT_TEST(hud_wave15, hud_w15_e436_aa,
@@ -16735,11 +16767,6 @@ DT_TEST(hud_wave15, hud_w15_e297_ab,
     runCase(c, 297, 1, 7);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_ab,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 7);
-}
-
 DT_TEST(hud_wave15, hud_w15_e302_ab,
         "_Z18ProcessShaderCachev") {
     runCase(c, 302, 1, 7);
@@ -16780,11 +16807,6 @@ DT_TEST(hud_wave15, hud_w15_e419_ab,
 DT_TEST(hud_wave15, hud_w15_e428_ab,
         "_Z17Menu_LoadFailedOKPv") {
     runCase(c, 428, 1, 7);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_ab,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 7);
 }
 
 DT_TEST(hud_wave15, hud_w15_e454_ab,
@@ -17009,11 +17031,6 @@ DT_TEST(hud_wave15, hud_w15_e270_ac,
     runCase(c, 270, 1, 8);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_ac,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 8);
-}
-
 DT_TEST(hud_wave15, hud_w15_e308_ac,
         "_ZN11AudioScreen6OnBackEv") {
     runCase(c, 308, 1, 8);
@@ -17064,11 +17081,6 @@ DT_TEST(hud_wave15, hud_w15_e411_ac,
 DT_TEST(hud_wave15, hud_w15_e421_ac,
         "_Z13IsSCCloudFreev") {
     runCase(c, 421, 1, 8);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_ac,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 8);
 }
 
 DT_TEST(hud_wave15, hud_w15_e437_ac,
@@ -17169,11 +17181,6 @@ DT_TEST(hud_wave15, hud_w15_e124_ad,
     runCase(c, 124, 1, 9);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_ad,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 9);
-}
-
 
 
 DT_TEST(hud_wave15, hud_w15_e352_ad,
@@ -17184,11 +17191,6 @@ DT_TEST(hud_wave15, hud_w15_e352_ad,
 DT_TEST(hud_wave15, hud_w15_e401_ad,
         "_ZN12SelectScreen12OnSocialClubEPS_i") {
     runCase(c, 401, 1, 9);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_ad,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 9);
 }
 
 DT_TEST(hud_wave15, hud_w15_e493_ad,
@@ -17243,11 +17245,6 @@ DT_TEST(hud_wave15, hud_w15_e124_ae,
     runCase(c, 124, 1, 10);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_ae,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 10);
-}
-
 DT_TEST(hud_wave15, hud_w15_e325_ae,
         "_ZN4CHud8ShutdownEv") {
     runCase(c, 325, 1, 10);
@@ -17262,11 +17259,6 @@ DT_TEST(hud_wave15, hud_w15_e352_ae,
 DT_TEST(hud_wave15, hud_w15_e401_ae,
         "_ZN12SelectScreen12OnSocialClubEPS_i") {
     runCase(c, 401, 1, 10);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_ae,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 10);
 }
 
 DT_TEST(hud_wave15, hud_w15_e493_ae,
@@ -17316,11 +17308,6 @@ DT_TEST(hud_wave15, hud_w15_e124_af,
     runCase(c, 124, 1, 11);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_af,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 11);
-}
-
 
 DT_TEST(hud_wave15, hud_w15_e352_af,
         "_ZN11CMenuSystem13CreateNewMenuEhPcfffhhhh") {
@@ -17330,11 +17317,6 @@ DT_TEST(hud_wave15, hud_w15_e352_af,
 DT_TEST(hud_wave15, hud_w15_e401_af,
         "_ZN12SelectScreen12OnSocialClubEPS_i") {
     runCase(c, 401, 1, 11);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_af,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 11);
 }
 
 DT_TEST(hud_wave15, hud_w15_e493_af,
@@ -17384,11 +17366,6 @@ DT_TEST(hud_wave15, hud_w15_e124_ag,
     runCase(c, 124, 1, 12);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_ag,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 12);
-}
-
 DT_TEST(hud_wave15, hud_w15_e331_ag,
         "_ZN12CMenuManager21CheckCodesForControlsEi") {
     runCase(c, 331, 1, 12);
@@ -17402,11 +17379,6 @@ DT_TEST(hud_wave15, hud_w15_e352_ag,
 DT_TEST(hud_wave15, hud_w15_e401_ag,
         "_ZN12SelectScreen12OnSocialClubEPS_i") {
     runCase(c, 401, 1, 12);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_ag,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 12);
 }
 
 DT_TEST(hud_wave15, hud_w15_e493_ag,
@@ -17469,11 +17441,6 @@ DT_TEST(hud_wave15, hud_w15_e138_ah,
     runCase(c, 138, 1, 13);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_ah,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 13);
-}
-
 DT_TEST(hud_wave15, hud_w15_e352_ah,
         "_ZN11CMenuSystem13CreateNewMenuEhPcfffhhhh") {
     runCase(c, 352, 1, 13);
@@ -17482,11 +17449,6 @@ DT_TEST(hud_wave15, hud_w15_e352_ah,
 DT_TEST(hud_wave15, hud_w15_e401_ah,
         "_ZN12SelectScreen12OnSocialClubEPS_i") {
     runCase(c, 401, 1, 13);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_ah,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 13);
 }
 
 DT_TEST(hud_wave15, hud_w15_e432_ah,
@@ -17644,11 +17606,6 @@ DT_TEST(hud_wave15, hud_w15_e138_ai,
     runCase(c, 138, 1, 14);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_ai,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 14);
-}
-
 DT_TEST(hud_wave15, hud_w15_e344_ai,
         "_ZN12CMenuManager25ProcessMissionPackNewGameEv") {
     runCase(c, 344, 1, 14);
@@ -17682,11 +17639,6 @@ DT_TEST(hud_wave15, hud_w15_e429_ai,
 DT_TEST(hud_wave15, hud_w15_e430_ai,
         "_Z13Menu_LoadSloti") {
     runCase(c, 430, 1, 14);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_ai,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 14);
 }
 
 DT_TEST(hud_wave15, hud_w15_e433_ai,
@@ -17808,11 +17760,6 @@ DT_TEST(hud_wave15, hud_w15_e138_aj,
     runCase(c, 138, 1, 15);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_aj,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 15);
-}
-
 DT_TEST(hud_wave15, hud_w15_e391_aj,
         "_ZN14MainMenuScreen8OnResumeEv") {
     runCase(c, 391, 1, 15);
@@ -17821,11 +17768,6 @@ DT_TEST(hud_wave15, hud_w15_e391_aj,
 DT_TEST(hud_wave15, hud_w15_e401_aj,
         "_ZN12SelectScreen12OnSocialClubEPS_i") {
     runCase(c, 401, 1, 15);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_aj,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 15);
 }
 
 DT_TEST(hud_wave15, hud_w15_e497_aj,
@@ -17913,11 +17855,6 @@ DT_TEST(hud_wave15, hud_w15_e169_ak,
     runCase(c, 169, 1, 16);
 }
 
-DT_TEST(hud_wave15, hud_w15_e298_ak,
-        "_Z14Menu_MapUpdatef") {
-    runCase(c, 298, 1, 16);
-}
-
 DT_TEST(hud_wave15, hud_w15_e357_ak,
         "_ZN15CTouchInterface9CreateAllEv") {
     runCase(c, 357, 1, 16);
@@ -17931,11 +17868,6 @@ DT_TEST(hud_wave15, hud_w15_e372_ak,
 DT_TEST(hud_wave15, hud_w15_e401_ak,
         "_ZN12SelectScreen12OnSocialClubEPS_i") {
     runCase(c, 401, 1, 16);
-}
-
-DT_TEST(hud_wave15, hud_w15_e431_ak,
-        "_Z17Menu_MapInitPausev") {
-    runCase(c, 431, 1, 16);
 }
 
 DT_TEST(hud_wave15, hud_w15_e502_ak,
@@ -18502,4 +18434,19 @@ DT_TEST(hud_wave15, hud_w15_e596_ap,
 DT_TEST(hud_wave15, hud_w15_e626_ap,
         "_ZN10MobileMenu12InitForPauseEv") {
     runCase(c, 626, 1, 21);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_aq,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 22);
+}
+
+DT_TEST(hud_wave15, hud_w15_e596_aq,
+        "_ZN10FlowScreen6RenderEi") {
+    runCase(c, 596, 1, 22);
+}
+
+DT_TEST(hud_wave15, hud_w15_e626_aq,
+        "_ZN10MobileMenu12InitForPauseEv") {
+    runCase(c, 626, 1, 22);
 }

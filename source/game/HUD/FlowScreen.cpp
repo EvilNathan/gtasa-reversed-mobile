@@ -158,12 +158,16 @@ float ScreenToMenuX(float screenX) {
 }
 
 // GetTitleSafeFontTop inline (993-997), recomputed identically
-// when below 438 (TERAMATI), clamped to 438 above it
-// (batch58 _ao TERAMATI: fake GetHeight 20 at h=1080 gives
-// fY 471.1 and rev PrintString y 1060.0, orig y 985.5 =
-// 438 * 1080 / 480 exactly, log lenR-lenO = 2 = the two
-// 7-digit y values; INFERENSI clamp, disasm BELUM
-// TERBUKTI -- rerun _ap membedakan).
+// when below 438, clamped to 438 above it (disasm Render
+// 0x359218: s9 = 438.0 constant, fcmp fY,s9, b.ge keeps
+// s9=438, below recomputes fY into s9). Batch59 _ao/_ap
+// PrintString y orig 991.125 / rev 1060.0: orig call site
+// 0x3592c0 mov v1,v9 puts clamped fY in size.x and leaves
+// pos.y in caller-saved s1 across CRGBA/TextGet calls
+// (register quirk, TERAMATI disasm), so orig y is leftover
+// s1, not 438*1080/480=985.5; rev y 1060 = unclamped
+// 471.1*2.25, clamp not effective in that device build
+// (BELUM TERBUKTI sebabnya; mode-22 _aq membedakan).
 float TitleSafeFontTop() {
     float h = ScreenHeight();
     CFontSetScale(h * 1.35f / 480.0f);

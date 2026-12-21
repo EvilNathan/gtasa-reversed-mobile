@@ -1062,7 +1062,13 @@ extern "C" void ReverbUpdate(L37ReverbState* s, L37AlcDevice* device,
 #else
     __asm__ volatile("" : "+m"(diffAngle) : "m"(cosDiff));
 #endif
-    F(s, 0x134) = ::sinf(diffAngle) / 1.7320507764816284f / rate;
+    // Batch60: pembagi terakhir cosDiff, bukan rate.
+    // TERAMATI disasm 0x30463c mov v10,v0 sesudah cosf
+    // (s10=cosDiff, rate di [sp,#0x1c]), 0x304650/54
+    // fdiv s0,s0,sqrt3; fdiv s0,s0,s10 -> [s,#0x134].
+    // Batch59 decay[3] orig tan/sqrt3=0,642 (sum cocok),
+    // rev sin/sqrt3/rate ~0.
+    F(s, 0x134) = ::sinf(diffAngle) / 1.7320507764816284f / cosDiff;
     float decayTime = F(props, 0x14);
     float decayRatio = F(props, 0x18);
     if (atc<uint8_t>(props, 0x34) && F(props, 0x2c) < 1.0f) {
@@ -1072,16 +1078,19 @@ extern "C" void ReverbUpdate(L37ReverbState* s, L37AlcDevice* device,
     // Batch58: faktor gain props+0xc, bukan diffusion.
     // TERAMATI disasm ReverbUpdate 0x3046a8 ldp s11,s0,
     // [props,#8] (s11=diffusion, s0=gain), 0x3046c0
-    // fmul s0,s0,[props,#0x24], 0x3046c8 fmul s0,rate,s0
-    // -> [s,#0x128]. Diffusion s11 dipakai 0x130/echo.
-    F(s, 0x128) = rate * F(props, 0x0c) * F(props, 0x24);
+    // fmul s0,s0,[props,#0x24], 0x3046c8 fmul s0,s10,s0
+    // -> [s,#0x128]. Batch60: s10=cosDiff (0x30463c),
+    // bukan rate (rate di [sp,#0x1c], dibaca 0x304758).
+    // Batch59 decay[0] orig 0,1204435 =
+    // cos(0,8*pi/3)*0,6*0,3; rev rate*0,18=7938.
+    F(s, 0x128) = cosDiff * (F(props, 0x0c) * F(props, 0x24));
     // Batch56: 0x12c bukan sqrt(1-cosDiff^2). TERAMATI
     // disasm 0x3046cc-0x304720 + batch55 dsp verb log @7
     // powf(0.001, y=3d7f6fd2=0.0623625): powf(0.001,
     // densityScale*0.041575/decayTime) (konstanta rodata
     // 0x7338b8), lalu sqrt(1-hasil^2) -> 0x12c. cosDiff
-    // hanya dipanggil (log), hasilnya tak dipakai di sini.
-    (void)cosDiff;
+    // hanya dipanggil (log) untuk 0x12c; cosDiff dipakai
+    // di 0x128/0x134/0x198 (batch60).
     float latePow = ::powf(0.001f,
                            densityScale * 0.041575f / decayTime);
     F(s, 0x12c) = std::sqrt(1.0f - latePow * latePow);
@@ -1093,7 +1102,10 @@ extern "C" void ReverbUpdate(L37ReverbState* s, L37AlcDevice* device,
         float lineLen = densityScale * lateSecs[k];
         I(s, 0x1e8 + k * 4) = static_cast<int32_t>(lineLen * rate);
         float decayGain = ::powf(0.001f, lineLen / decayTime);
-        F(s, 0x198 + k * 4) = rate * decayGain;
+        // Batch60: cosDiff*decayGain, bukan rate*.
+        // TERAMATI 0x3047fc fmul s0,s10,s11 (s10=cosDiff,
+        // s11=powf decayGain 0x304778) -> [x26,#0x198].
+        F(s, 0x198 + k * 4) = cosDiff * decayGain;
         float coeff = 0.0f;
         if (decayRatio < 4.0f) {
             float ratioGain = ::powf(0.001f, lineLen / (decayRatio * decayTime));

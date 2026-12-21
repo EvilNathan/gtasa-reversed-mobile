@@ -156,6 +156,22 @@
 // terkait gagal eksplisit: klaim tidak diturunkan ke
 // bukti state-akhir saja dan simbol tetap reversed.
 //
+// Batch60 dorman triage (batch59 wave55 2 pass / 6 fail):
+// (1) transition/shake/mirror failed only on the missing
+// orig GOT slot for the three self-call sinks -- entry-hook
+// fallback added (see EntryHook). (2) sound_distances: all
+// 6 failures were the entIn lane (orig uninitialised local,
+// BADPTR vs rev null) -- entIn no longer compared, labelled
+// in the recorder. (3) draw_borders: bottom rect arg order
+// in rev source is swapped vs orig (orig CRect(0,height-bar,
+// width,height), rev CRect(0,height,width,height-bar),
+// TERAMATI batch59 log @2: orig (0,525,800,600) vs rev
+// (0,600,800,525)) -- adapter expectation corrected to the
+// orig order; the case stays fail until the integrator
+// fixes source/game/Core/Camera.cpp DrawBordersForWideScreen
+// (outside this worker's edit scope), it is NOT masked here.
+// No verified claim; verified only from rerun A/B.
+//
 // BELUM TERBUKTI: belum di-build/dijalankan di
 // perangkat (tugas worker: tulis saja, jangan
 // build/run/commit); keberadaan slot GOT ke-16 sink
@@ -390,8 +406,13 @@ bool rec_ProcessVerticalLine(const Vec3* pos, float endZ, void* col,
                              bool d, bool e, bool f, void* stored) {
     std::string mark;
     int ret = g_pre.verticalRet.next(0, mark);
+    // Batch60: entIn is NOT compared -- orig passes an
+    // uninitialised entity local (batch59 log entIn=BADPTR
+    // vs rev entIn=null, 6 failures, all this lane), so its
+    // value is indeterminate by construction. The recorder
+    // still overwrites *entity with the preset below.
     out("ProcessVerticalLine(pos=" + vecStr(*pos) +
-        ",endZ=" + fbits(endZ) + ",entIn=" + tagPtr(*entity) +
+        ",endZ=" + fbits(endZ) + ",entIn=*" +
         ",bools=" + num(a) + num(b) + num(c) + num(d) + num(e) +
         num(f) + ",stored=" + tagPtr(stored) + ")->" + num(ret) +
         mark);
@@ -610,9 +631,62 @@ struct GotPatch {
         ok = false;
     }
 };
+// Batch60: three self-call sinks (StartTransition,
+// ProcessShake(float), CopyCameraMatrixToRWCam) have no GOT
+// slot in the ORIG DSO -- same-TU direct calls (batch59:
+// "w55 slot GOT orig ..." was the only failure in the
+// transition/shake/mirror cases; the rev slots exist).
+// Fallback for exactly those: entry-hook the orig sink with
+// an absolute branch to the recorder (ldr x16,#8; br x16;
+// .quad recorder), preserving LR and the argument registers,
+// restored when Sides dies. The recorder fully replaces the
+// sink, so no trampoline/original bytes are ever executed.
+// If mprotect is refused the setup check fails explicitly,
+// same as the missing-slot failure before.
+struct EntryHook {
+    void* fn = nullptr;
+    unsigned char saved[16] = {};
+    bool ok = false;
+    bool writeBytes(const unsigned char* bytes) {
+        long ps = sysconf(_SC_PAGESIZE);
+        if (!fn || ps <= 0) return false;
+        uintptr_t page =
+            reinterpret_cast<uintptr_t>(fn) & ~(uintptr_t)(ps - 1);
+        size_t len = (size_t)ps + 16;
+        if (mprotect(reinterpret_cast<void*>(page), len,
+                     PROT_READ | PROT_WRITE) != 0)
+            return false;
+        std::memcpy(fn, bytes, 16);
+        __builtin___clear_cache(static_cast<char*>(fn),
+                                static_cast<char*>(fn) + 16);
+        return mprotect(reinterpret_cast<void*>(page), len,
+                        PROT_READ | PROT_EXEC) == 0;
+    }
+    bool apply(void* target, void* value) {
+        fn = target;
+        if (!fn) return false;
+        std::memcpy(saved, fn, 16);
+        unsigned char bytes[16];
+        uint32_t ldr = 0x58000050u; // ldr x16, #8
+        uint32_t br = 0xD61F0200u;  // br x16
+        std::memcpy(bytes, &ldr, 4);
+        std::memcpy(bytes + 4, &br, 4);
+        std::memcpy(bytes + 8, &value, 8);
+        ok = writeBytes(bytes);
+        return ok;
+    }
+    void restore() {
+        if (ok) writeBytes(saved);
+        ok = false;
+    }
+};
 struct Sides {
     std::vector<GotPatch> patches;
-    ~Sides() { for (auto& p : patches) p.restore(); }
+    std::vector<EntryHook> hooks;
+    ~Sides() {
+        for (auto& h : hooks) h.restore();
+        for (auto& p : patches) p.restore();
+    }
 };
 
 constexpr uint32_t kM_trans = 1u << 0;
@@ -694,6 +768,19 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
             bool found = false;
             if (side) patchSlots(side, std::string("rev_") + sink.mangled, sink.fn, found);
             patchSlots(side, sink.mangled, sink.fn, found);
+            if (!found && side == 0 &&
+                (!std::strcmp(sink.mangled,
+                              "_ZN7CCamera15StartTransitionEs") ||
+                 !std::strcmp(sink.mangled,
+                              "_ZN7CCamera12ProcessShakeEf") ||
+                 !std::strcmp(
+                     sink.mangled,
+                     "_ZN7CCamera23CopyCameraMatrixToRWCamEb"))) {
+                // Batch60 entry-hook fallback (see EntryHook).
+                s.hooks.emplace_back();
+                found = s.hooks.back().apply(
+                    c.origFn(sink.mangled), sink.fn);
+            }
             c.check(found, (std::string("w55 slot GOT ") +
                             (side ? "rev " : "orig ") + sink.mangled).c_str());
             if (!found) ok = false;
@@ -902,8 +989,8 @@ DT_TEST(wave55, w55_draw_borders, "_ZN7CCamera24DrawBordersForWideScreenEv") {
                    vecStr({0.0f, 75.0f, 800.0f}) + "," +
                    fbits(0.0f) + ",colour=0,0,0,255)",
                "DrawRect(rect=" +
-                   vecStr({0.0f, 600.0f, 800.0f}) + "," +
-                   fbits(525.0f) + ",colour=0,0,0,255)",
+                   vecStr({0.0f, 525.0f, 800.0f}) + "," +
+                   fbits(600.0f) + ",colour=0,0,0,255)",
                "alpha=80"},
            {}, "w55 borders blur 0 bar positif", [&](int side) {
                wr<int32_t>(g_fix[side].cam, kBlurType, 0);
@@ -1072,7 +1159,7 @@ DT_TEST(wave55, w55_sound_distances, "_ZN7CCamera20UpdateSoundDistancesEv") {
     script(c, {"ProcessVerticalLine(pos=" +
                    vecStr({10.0f, 20.5f, 30.0f}) +
                    ",endZ=" + fbits(50.0f) +
-                   ",entIn=null,bools=100010,stored=null)->1",
+                   ",entIn=*,bools=100010,stored=null)->1",
                "asRead=" + fbits(12.5f), "old=" + fbits(12.0f)},
            {}, "w55 sound vertikal hit dist setengah",
            [&](int side) {

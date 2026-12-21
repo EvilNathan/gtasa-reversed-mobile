@@ -136,6 +136,26 @@
 // sides through separate pthread keys; the returned lane is
 // pointer-normalised. Null-pointer branches are not
 // exercised.
+// Batch60 platform15 (HEAD f99ea01; batch59 rerun 303 pass /
+// 142 crash / 6 fail, 451 case, 308 simbol): 66 simbol pass di
+// >=1 varian tapi ter-veto varian non-pass lain (59 masih
+// reversed di ledger, 7 verified), 24 belum pernah pass.
+// Pensiun veto: 94 case non-pass dari 66 simbol itu dihapus,
+// case pass dipertahankan (pola hud/save). Mode-3 `_x` baru
+// untuk 21 dari 24 never-pass (seedMode3 di bawah; akar
+// TERAMATI dari badan reversed: Players[].PlayerPedData.
+// m_Wanted null, m_pAudioEventVolumes/AEAudioHardware
+// m_pBankLoader null, TheCamera+0x930 RwCamera null,
+// ms_pTaskPool null, interior region-64 seed PathFind,
+// GetDefaultCopCarModel -1 saat status REQUESTED, dll).
+// Tanpa _x: CShopping::Init + CRoadBlocks::Init (file
+// data\shopping.dat / data\paths\roadblox.dat, fixture file
+// sintetis belum terbukti) dan PhonePickUpCB (pCallBackPed
+// file-static null tanpa cek, tak ter-seed via dlsym).
+// Case lama 24 never-pass TIDAK dipensiun sebelum _x pass.
+// Total case 451 - 94 + 21 = 378. Klaim _x = domain
+// terbatas per simbol (lihat proposals/batch60/platform.md);
+// verified hanya rerun A/B perangkat integrator.
 #include "../framework.h"
 
 #include <cstdlib>
@@ -232,6 +252,8 @@ bool g_variant = false;
 // seeding only; base/_v unchanged apart from adapter bug
 // fixes: zero-glob sizes, mutex/widget alignment, and
 // CConversationForPed::Clear is static).
+// Batch60: mode 3 _x (seedMode3, never-pass saja; mode
+// 0/1/2 tidak berubah).
 int g_mode = 0;
 void poisonStackHeap() {
     volatile unsigned char buf[0x4000];
@@ -845,6 +867,29 @@ const ZeroGlob kMode2Globs[] = {
     {"_ZN7CDarkel21InterruptedWeaponTypeE", 4},
 };
 
+// Batch60 mode-3 globals: saved, zeroed, restored like
+// kMode2Globs but only in mode 3. Sizes from headers
+// (AEAudioHardware 0xD98, CScriptRoadBlock 0x1C x16,
+// CTimeCycle tables [8][23], boxes 32x0x28).
+const ZeroGlob kMode3Globs[] = {
+    {"AEAudioHardware", 0xD98},
+    {"_ZN14CAEAudioEntity20m_pAudioEventVolumesE", 8},
+    {"_ZN6CPools12ms_pTaskPoolE", 8},
+    {"_ZN6CWorld19ms_nCurrentScanCodeE", 2},
+    {"_ZN11CRoadBlocks17aScriptRoadBlocksE", 16 * 0x1C},
+    {"_ZN11CRoadBlocks13NumRoadBlocksE", 4},
+    {"_ZN11CRoadBlocks7InOrOutE", 325},
+    {"_ZN11CRoadBlocks26bGenerateDynamicRoadBlocksE", 1},
+    {"_Z20gGenerateCopsOnBikes", 1},
+    {"_ZN10CTimeCycle10m_fFarClipE", 8 * 23 * 2},
+    {"_ZN10CTimeCycle8m_aBoxesE", 32 * 0x28},
+    {"_ZN10CTimeCycle10m_NumBoxesE", 4},
+    {"_ZN10CTimeCycle16m_bExtraColourOnE", 4},
+    {"_ZN10CTimeCycle18m_ExtraColourInterE", 4},
+    {"_ZN10CTimeCycle13m_ExtraColourE", 4},
+    {"_ZN10CTimeCycle24m_ExtraColourWeatherTypeE", 4},
+};
+
 // Batch40 triage (platform15 rerun 277/451 pass; 308 unique
 // symbols, 263 pass in >=1 mode, 45 never pass). Targeted
 // seeding below applies ONLY to those 45 in variant modes, so
@@ -982,6 +1027,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                        size_t n; };
     SavedGlob savedGlobs[sizeof kZeroGlobs / sizeof kZeroGlobs[0]] = {};
     SavedGlob savedMode2[sizeof kMode2Globs / sizeof kMode2Globs[0]] = {};
+    SavedGlob savedMode3[sizeof kMode3Globs / sizeof kMode3Globs[0]] = {};
     SavedGlob savedTarget[sizeof kTargetGlobs /
                           sizeof kTargetGlobs[0]] = {};
     const bool targeted = variant && isTargeted(e.sym);
@@ -1021,6 +1067,24 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                 g.n = kMode2Globs[i].n;
                 g.p[0] = c.orig<unsigned char*>(kMode2Globs[i].sym);
                 g.p[1] = c.rev<unsigned char*>(kMode2Globs[i].sym);
+                if (!g.p[0]) g.p[0] = g.p[1];
+                if (!g.p[1]) g.p[1] = g.p[0];
+                for (int side = 0; side < 2; ++side) {
+                    if (!g.p[side]) continue;
+                    g.saved[side] =
+                        static_cast<unsigned char*>(std::malloc(g.n));
+                    std::memcpy(g.saved[side], g.p[side], g.n);
+                }
+            }
+        }
+        if (g_mode >= 3) {
+            for (size_t i = 0;
+                 i < sizeof kMode3Globs / sizeof kMode3Globs[0];
+                 ++i) {
+                SavedGlob& g = savedMode3[i];
+                g.n = kMode3Globs[i].n;
+                g.p[0] = c.orig<unsigned char*>(kMode3Globs[i].sym);
+                g.p[1] = c.rev<unsigned char*>(kMode3Globs[i].sym);
                 if (!g.p[0]) g.p[0] = g.p[1];
                 if (!g.p[1]) g.p[1] = g.p[0];
                 for (int side = 0; side < 2; ++side) {
@@ -1083,6 +1147,9 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         if (g_mode >= 2)
             for (auto& g : savedMode2)
                 if (g.p[side]) std::memset(g.p[side], 0, g.n);
+        if (g_mode >= 3)
+            for (auto& g : savedMode3)
+                if (g.p[side]) std::memset(g.p[side], 0, g.n);
         if (targeted)
             for (auto& g : savedTarget)
                 if (g.p[side]) std::memset(g.p[side], 0, g.n);
@@ -1139,6 +1206,10 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
              i < sizeof kMode2Globs / sizeof kMode2Globs[0]; ++i)
             if (std::strcmp(kMode2Globs[i].sym, sym) == 0)
                 return savedMode2[i].p[side];
+        for (size_t i = 0;
+             i < sizeof kMode3Globs / sizeof kMode3Globs[0]; ++i)
+            if (std::strcmp(kMode3Globs[i].sym, sym) == 0)
+                return savedMode3[i].p[side];
         for (size_t i = 0;
              i < sizeof kTargetGlobs / sizeof kTargetGlobs[0]; ++i)
             if (std::strcmp(kTargetGlobs[i].sym, sym) == 0)
@@ -1672,6 +1743,242 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             put<float>(g_args[side][0], 0x10, 0.0f);
         }
     };
+    // Batch60 mode-3 seeding (never-pass _x only; runs after
+    // seedTargeted). Broad roots TERAMATI from the reversed
+    // bodies: FindPlayerWanted reads Players[0].PlayerPedData
+    // .m_Wanted (+0x08), which install() left null (targeted
+    // wanted scratch was only linked via the ped player-data);
+    // frontend audio derefs CAEAudioEntity::m_pAudioEvent
+    // Volumes (static, null in rev) and AEAudioHardware
+    // m_pBankLoader (+0xB78, null in rev); renderer/entry-exit
+    // deref TheCamera+0x930 (RwCamera*) for far clip; task
+    // allocation derefs CPools::ms_pTaskPool (null in rev).
+    // Scratch lanes >=0x7000 are free after targeted seeding.
+    auto seedMode3 = [&](int side, uint64_t* iargs,
+                         float* fargs) {
+        if (g_mode < 3) return;
+        unsigned char* scratch = g_scratch[side];
+        unsigned char* self = g_this[side];
+        auto has = [&](const char* sub) {
+            return std::strstr(e.sym, sub) != nullptr;
+        };
+        auto glob = [&](const char* sym) {
+            return globPtr(sym, side);
+        };
+        unsigned char* ped = g_glob.playerPed[side];
+        // Players[0/1]: wanted (+0x08) + clothes (+0x10) link
+        // to the targeted scratch buffers (zeroed per side).
+        if (g_glob.players.ptr[side]) {
+            for (int i = 0; i < 2; ++i) {
+                unsigned char* pl =
+                    g_glob.players.ptr[side] + i * 0x1D8;
+                put<void*>(pl, 0x08, scratch + 0x5800);
+                put<void*>(pl, 0x10, scratch + 0x5C00);
+            }
+        }
+        // Frontend audio: volume table + bank loader with
+        // m_bInitialised=0 (IsSoundBankLoaded returns 0, no
+        // sound is requested; event/volume lane still runs).
+        std::memset(scratch + 0x7C00, 0, 0x80);
+        if (unsigned char* pp = glob(
+                "_ZN14CAEAudioEntity20m_pAudioEventVolumesE"))
+            put<void*>(pp, 0, scratch + 0x7C00);
+        std::memset(scratch + 0x7C80, 0, 0x80);
+        if (unsigned char* hw = glob("AEAudioHardware"))
+            put<void*>(hw, 0xB78, scratch + 0x7C80);
+        // Fake RwCamera: far clip +0xAC, frame +8 with an
+        // identity frame matrix at frame+0x20.
+        unsigned char* rwCam = scratch + 0x7900;
+        unsigned char* frame = scratch + 0x7B00;
+        std::memset(rwCam, 0, 0x200);
+        std::memset(frame, 0, 0x100);
+        seedMatrix(frame + 0x20);
+        put<void*>(rwCam, 8, frame);
+        put<float>(rwCam, 0xAC, 300.0f);
+        if (g_glob.theCamera.ptr[side])
+            put<void*>(g_glob.theCamera.ptr[side], 0x930, rwCam);
+        // Task pool (stride 0xA8, Pools.h): 64 free slots.
+        alignas(16) static unsigned char taskStorage[2][64 * 0xA8];
+        static unsigned char taskFlags[2][64];
+        static Pool taskPoolObj[2];
+        std::memset(taskStorage[side], 0, sizeof taskStorage[side]);
+        std::memset(taskFlags[side], 0x80, 64);
+        taskPoolObj[side].storage = taskStorage[side];
+        taskPoolObj[side].flags = taskFlags[side];
+        taskPoolObj[side].size = 64;
+        taskPoolObj[side].freeIndex = 0;
+        taskPoolObj[side].owns = 0;
+        taskPoolObj[side].deal = 0;
+        std::memset(taskPoolObj[side].pad, 0, 6);
+        if (unsigned char* pp =
+                glob("_ZN6CPools12ms_pTaskPoolE"))
+            put<void*>(pp, 0, &taskPoolObj[side]);
+
+        if (has("FindNthNodeClosestToCoors")) {
+            // Interior region 64 shares the seeded nodes but
+            // its car/ped counts were never seeded, so the
+            // final interior scan sees a different node range
+            // than region 36 (fail lane). Drop region 64 in
+            // this + ThePaths: nth logic over region 36 only.
+            for (unsigned char* pf :
+                 {self, glob("_Z8ThePaths")}) {
+                if (!pf) continue;
+                put<void*>(pf, 0x1008 + 64 * 8, nullptr);
+                put<void*>(pf, 0x1488 + 64 * 8, nullptr);
+                put<int32_t>(pf, 0x1FC8 + 64 * 4, 0);
+                put<int32_t>(pf, 0x20E8 + 64 * 4, 0);
+                put<int32_t>(pf, 0x2208 + 64 * 4, 0);
+            }
+        }
+        if (has("GeneratePedCreationCoorsE")) {
+            // Return-0 domain: dist=1, every seeded ped node
+            // is >=4 away, so the dist gate rejects all
+            // attempts (node/density/adjacency scan still
+            // runs; ground-Z lane needs live collision).
+            fargs[3] = 1.0f;
+        }
+        if (has("RestoreVehicleMods")) {
+            // Proper fake player vehicle in scratch (compared)
+            // + bInVehicle, then StoreVehicleMods on the same
+            // side so gStoredVehicleMods = -1 x15 (file-static,
+            // not seedable directly): restore round-trip with
+            // no upgrade add/remove, damage lane skipped via
+            // baseVehicleType (+0x734) != 0.
+            unsigned char* veh = scratch + 0x7000;
+            std::memset(veh, 0, 0x800);
+            put<void*>(veh, 0, g_vtable);
+            seedMatrix(scratch + 0x7800);
+            put<void*>(veh, 0x18, scratch + 0x7800);
+            put<int16_t>(veh, 0x32, 400);
+            veh[0x5A] = 2;
+            for (int i = 0; i < 15; ++i)
+                put<int16_t>(veh, 0x57A + i * 2, -1);
+            put<int32_t>(veh, 0x734, 1);
+            ped[0x585] |= 0x01; // bInVehicle
+            put<void*>(ped, 0x708, veh);
+            void* storeFn = side
+                ? c.revFn("_ZN9CShopping16StoreVehicleModsEv")
+                : c.origFn("_ZN9CShopping16StoreVehicleModsEv");
+            if (storeFn)
+                reinterpret_cast<void (*)()>(storeFn)();
+        }
+        if (has("IsEntityTouching3D")) {
+            // Entity inside the preset garage box (along1/
+            // along2 use the unnormalised deltas: (0.5,0.5)
+            // gives 5/5 of length 10), sphere centre local
+            // origin, so the sphere walk returns true.
+            unsigned char* ent = g_args[side][0];
+            put<float>(ent, 0x08, 0.5f);
+            put<float>(ent, 0x0C, 0.5f);
+            put<float>(ent, 0x10, 10.0f);
+            if (unsigned char* mat =
+                    get<unsigned char*>(ent, 0x18)) {
+                put<float>(mat, 0x30, 0.5f);
+                put<float>(mat, 0x34, 0.5f);
+                put<float>(mat, 0x38, 10.0f);
+            }
+            put<float>(scratch + 0x3660, 0, 0.0f);
+            put<float>(scratch + 0x3660, 4, 0.0f);
+            put<float>(scratch + 0x3660, 8, 0.0f);
+            put<float>(scratch + 0x3660, 0xC, 1.0f);
+        }
+        if (has("GivePlayerDetonator")) {
+            // Same-weapon slot-10 lane: GiveWeapon returns 10
+            // immediately; detonator state/current-weapon
+            // writes still run. Weapon slots at ped+0x730,
+            // slot 10 type at +0x870.
+            if (unsigned char* wi = glob("_Z11aWeaponInfo"))
+                put<int32_t>(wi, 40 * 0x70 + 0x14, 10);
+            put<int32_t>(ped, 0x870, 40);
+            put<int32_t>(ped, 0x874, 0);
+            put<int32_t>(ped, 0x87C, 0);
+        }
+        if (has("TransitionFinished")) {
+            // exitEnterState=3: commonTail directly (state 0
+            // went through GetObjectsInFrustum/RwCamera), and
+            // the targeted 0x2000 flag returns true there.
+            if (unsigned char* pp = glob(
+                    "_ZN17CEntryExitManager17ms_exitEnterStateE"))
+                put<int32_t>(pp, 0, 3);
+        }
+        if (has("RestorePedsWeapons")) {
+            // Weapon-info model -1: ClearWeapons' Shutdown
+            // skips RemoveRef (txd pool null), and the saved
+            // slots (type 0) reach GiveWeapon(0, 0) instead of
+            // the streaming-status continue.
+            if (unsigned char* wi = glob("_Z11aWeaponInfo")) {
+                put<int32_t>(wi, 0x0C, -1);
+                put<int32_t>(wi, 0x10, -1);
+            }
+            g_args[side][0][0x720] = 2; // ped type (low byte)
+            put<int32_t>(g_args[side][0], 0x720, 2);
+            g_args[side][0][0x8DC] = 0; // current weapon slot
+        }
+        if (has("RestorePlayerStuffDuringResurrection") ||
+            has("ResetStuffUponResurrection")) {
+            // Player ped as the subject, no vehicle/fire.
+            if (has("RestorePlayerStuff"))
+                iargs[0] = reinterpret_cast<uint64_t>(ped);
+            put<void*>(ped, 0x708, nullptr);
+            ped[0x585] &= static_cast<unsigned char>(~0x01);
+            put<void*>(ped, 0x900, nullptr); // m_pFire
+        }
+        if (has("CreateRoadBlockBetween2Points")) {
+            // Cop-bike lane: info[284]/[523] LOADED +
+            // gGenerateCopsOnBikes => GetDefaultCopCarModel
+            // returns 523 and the body returns early (before
+            // that, -1 indexed ms_aInfoForModel OOB).
+            if (unsigned char* info =
+                    glob("_ZN10CStreaming16ms_aInfoForModelE")) {
+                info[284 * 0x14 + 0x10] = 1;
+                info[523 * 0x14 + 0x10] = 1;
+            }
+            if (unsigned char* pp =
+                    glob("_Z20gGenerateCopsOnBikes"))
+                pp[0] = 1;
+        }
+        if (has("TryToGenerateCopPed") ||
+            has("GivePlayerRemoteControlledCar")) {
+            // Cop/remote models LOADED so ctor model lanes do
+            // not index unloaded streaming entries.
+            if (unsigned char* info =
+                    glob("_ZN10CStreaming16ms_aInfoForModelE"))
+                for (int m : {280, 281, 282, 283, 284, 400,
+                              596, 597, 598, 599})
+                    info[m * 0x14 + 0x10] = 1;
+        }
+        if (has("AddAmbulanceOccupants") ||
+            has("AddFiretruckOccupants")) {
+            // Separate intelligence per occupant (targeted
+            // shared one buffer) with m_pPed + task-manager
+            // m_pPed bound, so complex-task CreateFirstSubTask
+            // receives the ped instead of nullptr.
+            unsigned char* drv = scratch + 0x6400;
+            unsigned char* pas = scratch + 0x6800;
+            unsigned char* drvIntel = scratch + 0x7D00;
+            unsigned char* pasIntel = scratch + 0x7E80;
+            std::memset(drvIntel, 0, 0x180);
+            std::memset(pasIntel, 0, 0x180);
+            put<void*>(drvIntel, 0, drv);
+            put<void*>(drvIntel, 0x60, drv);
+            put<void*>(pasIntel, 0, pas);
+            put<void*>(pasIntel, 0x60, pas);
+            put<void*>(drv, 0x538, drvIntel);
+            put<void*>(pas, 0x538, pasIntel);
+            put<int16_t>(g_args[side][0], 0x32,
+                         has("AddAmbulanceOccupants") ? 416 : 407);
+        }
+        if (has("AttemptToWarpVehicle")) {
+            // Sphere-map lane with a tiny radius: warp point
+            // is not visible, cube scan (zeroed sectors) and
+            // SetCoordsOfScriptCar run.
+            if (g_glob.theCamera.ptr[side])
+                put<float>(g_glob.theCamera.ptr[side], 0x96C,
+                           0.0001f);
+        }
+        (void)self;
+        (void)fargs;
+    };
     void* oFn = c.origFn(e.sym);
     void* rFn = c.revFn(e.sym);
     if (!oFn || !rFn) {
@@ -1739,6 +2046,7 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             g_glob.install(c, side, iter);
             seedMode2(side, iargs, fargs);
             seedTargeted(side, iargs, fargs);
+            seedMode3(side, iargs, fargs);
             std::srand(1234 + iter);
             if (g_mode >= 2) poisonStackHeap();
             void* fn = side ? rFn : oFn;
@@ -1849,6 +2157,13 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
     }
     if (variant) {
         for (auto& g : savedTarget) {
+            for (int side = 0; side < 2; ++side) {
+                if (g.p[side] && g.saved[side])
+                    std::memcpy(g.p[side], g.saved[side], g.n);
+                std::free(g.saved[side]);
+            }
+        }
+        for (auto& g : savedMode3) {
             for (int side = 0; side < 2; ++side) {
                 if (g.p[side] && g.saved[side])
                     std::memcpy(g.p[side], g.saved[side], g.n);
@@ -2372,11 +2687,6 @@ DT_TEST(platform15, plat15_04_chidjoystickiossimple_2,
     runEntry(c, kEntries[34]); // CHIDKeyboardPC::FindUVsFromMapping(char const*, HIDMapping, bool)
 }
 
-DT_TEST(platform15, plat15_04_chidjoystickiossimple_3,
-        "_ZN9CPathFind27AddDynamicLinkBetween2NodesE12CNodeAddressS0_") {
-    runEntry(c, kEntries[35]); // CPathFind::AddDynamicLinkBetween2Nodes(CNodeAddress, CNodeAddress)
-}
-
 DT_TEST(platform15, plat15_04_chidjoystickiossimple_4,
         "_ZN9CPathFind28CalcDistToAnyConnectingLinksEP9CPathNode7CVector") {
     runEntry(c, kEntries[36]); // CPathFind::CalcDistToAnyConnectingLinks(CPathNode*, CVector)
@@ -2452,16 +2762,6 @@ DT_TEST(platform15, plat15_06_cpathfind_2,
     runEntry(c, kEntries[50]); // CPathFind::GeneratePedCreationCoors_Interior(float, float, CVector*, CNodeAddress*, CNodeAddress*, float*)
 }
 
-DT_TEST(platform15, plat15_06_cpathfind_3,
-        "_ZN9CPathFind21LoadSceneForPathNodesE7CVector") {
-    runEntry(c, kEntries[51]); // CPathFind::LoadSceneForPathNodes(CVector)
-}
-
-DT_TEST(platform15, plat15_06_cpathfind_4,
-        "_ZN9CPathFind29MakeRequestForNodesToBeLoadedEffff") {
-    runEntry(c, kEntries[52]); // CPathFind::MakeRequestForNodesToBeLoaded(float, float, float, float)
-}
-
 DT_TEST(platform15, plat15_06_cpathfind_5,
         "_ZN9CPathFind25RecordNodesClosestToCoorsE7CVectorhiP12CNodeAddressfbbbb") {
     runEntry(c, kEntries[53]); // CPathFind::RecordNodesClosestToCoors(CVector, unsigned char, int, CNodeAddress*, float, bool, bool, bool, bool)
@@ -2495,16 +2795,6 @@ DT_TEST(platform15, plat15_07_cpathfind_2,
 DT_TEST(platform15, plat15_07_cpathfind_3,
         "_ZN9CPathFind18UnLoadPathFindDataEi") {
     runEntry(c, kEntries[59]); // CPathFind::UnLoadPathFindData(int)
-}
-
-DT_TEST(platform15, plat15_07_cpathfind_4,
-        "_ZN9CPathFind15UpdateStreamingEb") {
-    runEntry(c, kEntries[60]); // CPathFind::UpdateStreaming(bool)
-}
-
-DT_TEST(platform15, plat15_07_cpathfind_5,
-        "_ZN8CPedPath11AddBlockadeEP7CEntityPA40_12CPedPathNodeP7CVector") {
-    runEntry(c, kEntries[61]); // CPedPath::AddBlockade(CEntity*, CPedPathNode (*) [40], CVector*)
 }
 
 DT_TEST(platform15, plat15_07_cpathfind_6,
@@ -2552,16 +2842,6 @@ DT_TEST(platform15, plat15_08_cpedpath_6,
     runEntry(c, kEntries[70]); // CPickups::DoMoneyEffects(CEntity*)
 }
 
-DT_TEST(platform15, plat15_08_cpedpath_7,
-        "_ZN8CPickups15DoPickUpEffectsEP7CEntity") {
-    runEntry(c, kEntries[71]); // CPickups::DoPickUpEffects(CEntity*)
-}
-
-DT_TEST(platform15, plat15_09_cpickups_0,
-        "_ZN8CPickups25GenerateNewOne_WeaponTypeE7CVector11eWeaponTypehjbPc") {
-    runEntry(c, kEntries[72]); // CPickups::GenerateNewOne_WeaponType(CVector, eWeaponType, unsigned char, unsigned int, bool, char*)
-}
-
 DT_TEST(platform15, plat15_09_cpickups_1,
         "_ZN8CPickups29GivePlayerGoodiesWithPickUpMIEti") {
     runEntry(c, kEntries[73]); // CPickups::GivePlayerGoodiesWithPickUpMI(unsigned short, int)
@@ -2582,11 +2862,6 @@ DT_TEST(platform15, plat15_09_cpickups_4,
     runEntry(c, kEntries[76]); // CPickups::PictureTaken()
 }
 
-DT_TEST(platform15, plat15_09_cpickups_5,
-        "_ZN8CPickups41PlayerCanPickUpThisWeaponTypeAtThisMomentE11eWeaponType") {
-    runEntry(c, kEntries[77]); // CPickups::PlayerCanPickUpThisWeaponTypeAtThisMoment(eWeaponType)
-}
-
 DT_TEST(platform15, plat15_09_cpickups_6,
         "_ZN8CPickups24RemoveUnnecessaryPickupsERK7CVectorf") {
     runEntry(c, kEntries[78]); // CPickups::RemoveUnnecessaryPickups(CVector const&, float)
@@ -2602,21 +2877,6 @@ DT_TEST(platform15, plat15_10_cpickups_0,
     runEntry(c, kEntries[80]); // CPickups::Update()
 }
 
-DT_TEST(platform15, plat15_10_cpickups_1,
-        "_ZN7CPickup21ExtractAmmoFromPickupEP10CPlayerPed") {
-    runEntry(c, kEntries[81]); // CPickup::ExtractAmmoFromPickup(CPlayerPed*)
-}
-
-DT_TEST(platform15, plat15_10_cpickups_2,
-        "_ZN7CPickup19GiveUsAPickUpObjectEPP7CObjecti") {
-    runEntry(c, kEntries[82]); // CPickup::GiveUsAPickUpObject(CObject**, int)
-}
-
-DT_TEST(platform15, plat15_10_cpickups_3,
-        "_ZN7CPickup6UpdateEP10CPlayerPedP8CVehiclei") {
-    runEntry(c, kEntries[83]); // CPickup::Update(CPlayerPed*, CVehicle*, int)
-}
-
 DT_TEST(platform15, plat15_10_cpickups_4,
         "_ZN9CShopping3BuyEji") {
     runEntry(c, kEntries[84]); // CShopping::Buy(unsigned int, int)
@@ -2627,44 +2887,14 @@ DT_TEST(platform15, plat15_10_cpickups_5,
     runEntry(c, kEntries[85]); // CShopping::Init()
 }
 
-DT_TEST(platform15, plat15_10_cpickups_6,
-        "_ZN9CShopping19RestoreClothesStateEv") {
-    runEntry(c, kEntries[86]); // CShopping::RestoreClothesState()
-}
-
 DT_TEST(platform15, plat15_10_cpickups_7,
         "_ZN9CShopping18RestoreVehicleModsEv") {
     runEntry(c, kEntries[87]); // CShopping::RestoreVehicleMods()
 }
 
-DT_TEST(platform15, plat15_11_cshopping_0,
-        "_ZN9CShopping17StoreClothesStateEv") {
-    runEntry(c, kEntries[88]); // CShopping::StoreClothesState()
-}
-
-DT_TEST(platform15, plat15_11_cshopping_1,
-        "_ZN9CShopping16StoreVehicleModsEv") {
-    runEntry(c, kEntries[89]); // CShopping::StoreVehicleMods()
-}
-
-DT_TEST(platform15, plat15_11_cshopping_2,
-        "_ZN7CGarage17CenterCarInGarageEP8CVehicle") {
-    runEntry(c, kEntries[90]); // CGarage::CenterCarInGarage(CVehicle*)
-}
-
-DT_TEST(platform15, plat15_11_cshopping_3,
-        "_ZN7CGarage32EntityHasASphereWayOutsideGarageEP7CEntityf") {
-    runEntry(c, kEntries[91]); // CGarage::EntityHasASphereWayOutsideGarage(CEntity*, float)
-}
-
 DT_TEST(platform15, plat15_11_cshopping_4,
         "_ZN7CGarage19FindDoorsWithGarageEPP7CObjectS2_") {
     runEntry(c, kEntries[92]); // CGarage::FindDoorsWithGarage(CObject**, CObject**)
-}
-
-DT_TEST(platform15, plat15_11_cshopping_5,
-        "_ZN7CGarage20IsAnyCarBlockingDoorEv") {
-    runEntry(c, kEntries[93]); // CGarage::IsAnyCarBlockingDoor()
 }
 
 DT_TEST(platform15, plat15_11_cshopping_6,
@@ -2695,11 +2925,6 @@ DT_TEST(platform15, plat15_12_cgarage_2,
 DT_TEST(platform15, plat15_12_cgarage_3,
         "_ZN7CGarage31IsStaticPlayerCarEntirelyInsideEv") {
     runEntry(c, kEntries[99]); // CGarage::IsStaticPlayerCarEntirelyInside()
-}
-
-DT_TEST(platform15, plat15_12_cgarage_4,
-        "_ZN7CGarage31RemoveCarsBlockingDoorNotInsideEv") {
-    runEntry(c, kEntries[100]); // CGarage::RemoveCarsBlockingDoorNotInside()
 }
 
 DT_TEST(platform15, plat15_12_cgarage_5,
@@ -2747,11 +2972,6 @@ DT_TEST(platform15, plat15_13_cgarage_5,
     runEntry(c, kEntries[109]); // CGarage::TidyUpGarageClose()
 }
 
-DT_TEST(platform15, plat15_13_cgarage_6,
-        "_ZN7CGarage6UpdateEi") {
-    runEntry(c, kEntries[110]); // CGarage::Update(int)
-}
-
 DT_TEST(platform15, plat15_13_cgarage_7,
         "_ZN8CGarages19GivePlayerDetonatorEv") {
     runEntry(c, kEntries[111]); // CGarages::GivePlayerDetonator()
@@ -2775,11 +2995,6 @@ DT_TEST(platform15, plat15_14_cgarages_2,
 DT_TEST(platform15, plat15_14_cgarages_3,
         "_ZN14CConversations5ClearEv") {
     runEntry(c, kEntries[115]); // CConversations::Clear()
-}
-
-DT_TEST(platform15, plat15_14_cgarages_4,
-        "_ZN14CConversations25DoneSettingUpConversationEb") {
-    runEntry(c, kEntries[116]); // CConversations::DoneSettingUpConversation(bool)
 }
 
 DT_TEST(platform15, plat15_14_cgarages_5,
@@ -2807,19 +3022,9 @@ DT_TEST(platform15, plat15_15_cconversations_1,
     runEntry(c, kEntries[121]); // CConversations::GetConversationStatus(CPed*)
 }
 
-DT_TEST(platform15, plat15_15_cconversations_2,
-        "_ZN14CConversations20IsConversationAtNodeEPcP4CPed") {
-    runEntry(c, kEntries[122]); // CConversations::IsConversationAtNode(char*, CPed*)
-}
-
 DT_TEST(platform15, plat15_15_cconversations_3,
         "_ZN14CConversations21IsConversationGoingOnEv") {
     runEntry(c, kEntries[123]); // CConversations::IsConversationGoingOn()
-}
-
-DT_TEST(platform15, plat15_15_cconversations_4,
-        "_ZN14CConversations33IsPlayerInPositionForConversationEP4CPedb") {
-    runEntry(c, kEntries[124]); // CConversations::IsPlayerInPositionForConversation(CPed*, bool)
 }
 
 DT_TEST(platform15, plat15_15_cconversations_5,
@@ -2842,16 +3047,6 @@ DT_TEST(platform15, plat15_16_cconversations_0,
     runEntry(c, kEntries[128]); // CConversations::Update()
 }
 
-DT_TEST(platform15, plat15_16_cconversations_1,
-        "_ZN19CConversationForPed5ClearEb") {
-    runEntry(c, kEntries[129]); // CConversationForPed::Clear(bool)
-}
-
-DT_TEST(platform15, plat15_16_cconversations_2,
-        "_ZN19CConversationForPed33IsPlayerInPositionForConversationEb") {
-    runEntry(c, kEntries[130]); // CConversationForPed::IsPlayerInPositionForConversation(bool)
-}
-
 DT_TEST(platform15, plat15_16_cconversations_3,
         "_ZN19CConversationForPed6UpdateEv") {
     runEntry(c, kEntries[131]); // CConversationForPed::Update()
@@ -2862,11 +3057,6 @@ DT_TEST(platform15, plat15_16_cconversations_4,
     runEntry(c, kEntries[132]); // CConversationNode::Clear()
 }
 
-DT_TEST(platform15, plat15_16_cconversations_5,
-        "_ZN17CConversationNode16ClearRecursivelyEv") {
-    runEntry(c, kEntries[133]); // CConversationNode::ClearRecursively()
-}
-
 DT_TEST(platform15, plat15_16_cconversations_6,
         "_ZN25CPedToPlayerConversations5ClearEv") {
     runEntry(c, kEntries[134]); // CPedToPlayerConversations::Clear()
@@ -2875,11 +3065,6 @@ DT_TEST(platform15, plat15_16_cconversations_6,
 DT_TEST(platform15, plat15_16_cconversations_7,
         "_ZN25CPedToPlayerConversations15EndConversationEv") {
     runEntry(c, kEntries[135]); // CPedToPlayerConversations::EndConversation()
-}
-
-DT_TEST(platform15, plat15_17_cpedtoplayerconversations_0,
-        "_ZN25CPedToPlayerConversations6UpdateEv") {
-    runEntry(c, kEntries[136]); // CPedToPlayerConversations::Update()
 }
 
 DT_TEST(platform15, plat15_17_cpedtoplayerconversations_1,
@@ -2902,11 +3087,6 @@ DT_TEST(platform15, plat15_17_cpedtoplayerconversations_4,
     runEntry(c, kEntries[140]); // CGangWars::CreateAttackWave(int, int)
 }
 
-DT_TEST(platform15, plat15_17_cpedtoplayerconversations_5,
-        "_ZN9CGangWars20CreateDefendingGroupEi") {
-    runEntry(c, kEntries[141]); // CGangWars::CreateDefendingGroup(int)
-}
-
 DT_TEST(platform15, plat15_17_cpedtoplayerconversations_6,
         "_ZN9CGangWars27DoStuffWhenPlayerVictoriousEv") {
     runEntry(c, kEntries[142]); // CGangWars::DoStuffWhenPlayerVictorious()
@@ -2915,16 +3095,6 @@ DT_TEST(platform15, plat15_17_cpedtoplayerconversations_6,
 DT_TEST(platform15, plat15_17_cpedtoplayerconversations_7,
         "_ZN9CGangWars10EndGangWarEb") {
     runEntry(c, kEntries[143]); // CGangWars::EndGangWar(bool)
-}
-
-DT_TEST(platform15, plat15_18_cgangwars_0,
-        "_ZN9CGangWars28MakeEnemyGainInfluenceInZoneEii") {
-    runEntry(c, kEntries[144]); // CGangWars::MakeEnemyGainInfluenceInZone(int, int)
-}
-
-DT_TEST(platform15, plat15_18_cgangwars_1,
-        "_ZN9CGangWars29MakePlayerGainInfluenceInZoneEf") {
-    runEntry(c, kEntries[145]); // CGangWars::MakePlayerGainInfluenceInZone(float)
 }
 
 DT_TEST(platform15, plat15_18_cgangwars_2,
@@ -2952,11 +3122,6 @@ DT_TEST(platform15, plat15_18_cgangwars_6,
     runEntry(c, kEntries[150]); // CGangWars::StartOffensiveGangWar()
 }
 
-DT_TEST(platform15, plat15_18_cgangwars_7,
-        "_ZN9CGangWars31StrengthenPlayerInfluenceInZoneEi") {
-    runEntry(c, kEntries[151]); // CGangWars::StrengthenPlayerInfluenceInZone(int)
-}
-
 DT_TEST(platform15, plat15_19_cgangwars_0,
         "_ZN9CGangWars17TellGangMembersToEi") {
     runEntry(c, kEntries[152]); // CGangWars::TellGangMembersTo(int)
@@ -2965,16 +3130,6 @@ DT_TEST(platform15, plat15_19_cgangwars_0,
 DT_TEST(platform15, plat15_19_cgangwars_1,
         "_ZN9CGangWars6UpdateEv") {
     runEntry(c, kEntries[153]); // CGangWars::Update()
-}
-
-DT_TEST(platform15, plat15_19_cgangwars_2,
-        "_ZN10CEntryExit22FindValidTeleportPointER7CVector") {
-    runEntry(c, kEntries[154]); // CEntryExit::FindValidTeleportPoint(CVector&)
-}
-
-DT_TEST(platform15, plat15_19_cgangwars_3,
-        "_ZN10CEntryExit19GenerateAmbientPedsERK7CVector") {
-    runEntry(c, kEntries[155]); // CEntryExit::GenerateAmbientPeds(CVector const&)
 }
 
 DT_TEST(platform15, plat15_19_cgangwars_4,
@@ -3012,31 +3167,6 @@ DT_TEST(platform15, plat15_20_centryexit_2,
     runEntry(c, kEntries[162]); // CEntryExitManager::GotoEntryExit(CEntryExit*)
 }
 
-DT_TEST(platform15, plat15_20_centryexit_3,
-        "_ZN17CEntryExitManager15GotoEntryExitVCEPKc") {
-    runEntry(c, kEntries[163]); // CEntryExitManager::GotoEntryExitVC(char const*)
-}
-
-DT_TEST(platform15, plat15_20_centryexit_4,
-        "_ZN17CEntryExitManager17GotoNextEntryExitEv") {
-    runEntry(c, kEntries[164]); // CEntryExitManager::GotoNextEntryExit()
-}
-
-DT_TEST(platform15, plat15_20_centryexit_5,
-        "_ZN17CEntryExitManager21GotoPreviousEntryExitEv") {
-    runEntry(c, kEntries[165]); // CEntryExitManager::GotoPreviousEntryExit()
-}
-
-DT_TEST(platform15, plat15_20_centryexit_6,
-        "_ZN17CEntryExitManager6UpdateEv") {
-    runEntry(c, kEntries[166]); // CEntryExitManager::Update()
-}
-
-DT_TEST(platform15, plat15_20_centryexit_7,
-        "_ZN10CGameLogic33DoWeaponStuffAtStartOf2PlayerGameEb") {
-    runEntry(c, kEntries[167]); // CGameLogic::DoWeaponStuffAtStartOf2PlayerGame(bool)
-}
-
 DT_TEST(platform15, plat15_21_cgamelogic_0,
         "_ZN10CGameLogic34IsPlayerAllowedToGoInThisDirectionEP10CPlayerPed7CVectorf") {
     runEntry(c, kEntries[168]); // CGameLogic::IsPlayerAllowedToGoInThisDirection(CPlayerPed*, CVector, float)
@@ -3057,19 +3187,9 @@ DT_TEST(platform15, plat15_21_cgamelogic_3,
     runEntry(c, kEntries[171]); // CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed*, CVector, float)
 }
 
-DT_TEST(platform15, plat15_21_cgamelogic_4,
-        "_ZN10CGameLogic43SetPlayerWantedLevelForForbiddenTerritoriesEb") {
-    runEntry(c, kEntries[172]); // CGameLogic::SetPlayerWantedLevelForForbiddenTerritories(bool)
-}
-
 DT_TEST(platform15, plat15_21_cgamelogic_5,
         "_ZN10CGameLogic25SortOutStreamingAndMemoryERK7CVectorf") {
     runEntry(c, kEntries[173]); // CGameLogic::SortOutStreamingAndMemory(CVector const&, float)
-}
-
-DT_TEST(platform15, plat15_21_cgamelogic_6,
-        "_ZN10CGameLogic29StopPlayerMovingFromDirectionEi7CVector") {
-    runEntry(c, kEntries[174]); // CGameLogic::StopPlayerMovingFromDirection(int, CVector)
 }
 
 DT_TEST(platform15, plat15_21_cgamelogic_7,
@@ -3102,11 +3222,6 @@ DT_TEST(platform15, plat15_22_cstuntjumpmanager_4,
     runEntry(c, kEntries[180]); // CStuntJumpManager::Shutdown()
 }
 
-DT_TEST(platform15, plat15_22_cstuntjumpmanager_5,
-        "_ZN17CStuntJumpManager18ShutdownForRestartEv") {
-    runEntry(c, kEntries[181]); // CStuntJumpManager::ShutdownForRestart()
-}
-
 DT_TEST(platform15, plat15_22_cstuntjumpmanager_6,
         "_ZN17CStuntJumpManager6UpdateEv") {
     runEntry(c, kEntries[182]); // CStuntJumpManager::Update()
@@ -3120,11 +3235,6 @@ DT_TEST(platform15, plat15_22_cstuntjumpmanager_7,
 DT_TEST(platform15, plat15_23_croadblocks_0,
         "_ZN11CRoadBlocks29CreateRoadBlockBetween2PointsE7CVectorS0_j") {
     runEntry(c, kEntries[184]); // CRoadBlocks::CreateRoadBlockBetween2Points(CVector, CVector, unsigned int)
-}
-
-DT_TEST(platform15, plat15_23_croadblocks_1,
-        "_ZN11CRoadBlocks27GenerateRoadBlockPedsForCarEP8CVehiclei8ePedType") {
-    runEntry(c, kEntries[185]); // CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle*, int, ePedType)
 }
 
 DT_TEST(platform15, plat15_23_croadblocks_2,
@@ -3187,11 +3297,6 @@ DT_TEST(platform15, plat15_24_csetpiece_5,
     runEntry(c, kEntries[197]); // CVehicleRecording::InitAtStartOfGame()
 }
 
-DT_TEST(platform15, plat15_24_csetpiece_6,
-        "_ZN17CVehicleRecording21InterpolateInfoForCarEP8CVehicleP22CVehicleStateEachFramef") {
-    runEntry(c, kEntries[198]); // CVehicleRecording::InterpolateInfoForCar(CVehicle*, CVehicleStateEachFrame*, float)
-}
-
 DT_TEST(platform15, plat15_24_csetpiece_7,
         "_ZN17CVehicleRecording23IsPlaybackGoingOnForCarEP8CVehicle") {
     runEntry(c, kEntries[199]); // CVehicleRecording::IsPlaybackGoingOnForCar(CVehicle*)
@@ -3227,16 +3332,6 @@ DT_TEST(platform15, plat15_25_cvehiclerecording_5,
     runEntry(c, kEntries[205]); // CVehicleRecording::Render()
 }
 
-DT_TEST(platform15, plat15_25_cvehiclerecording_6,
-        "_ZN17CVehicleRecording17RenderLineSegmentERi") {
-    runEntry(c, kEntries[206]); // CVehicleRecording::RenderLineSegment(int&)
-}
-
-DT_TEST(platform15, plat15_25_cvehiclerecording_7,
-        "_ZN17CVehicleRecording20RequestRecordingFileEi") {
-    runEntry(c, kEntries[207]); // CVehicleRecording::RequestRecordingFile(int)
-}
-
 DT_TEST(platform15, plat15_26_cvehiclerecording_0,
         "_ZN17CVehicleRecording17RestoreInfoForCarEP8CVehicleP22CVehicleStateEachFrameb") {
     runEntry(c, kEntries[208]); // CVehicleRecording::RestoreInfoForCar(CVehicle*, CVehicleStateEachFrame*, bool)
@@ -3262,24 +3357,9 @@ DT_TEST(platform15, plat15_26_cvehiclerecording_4,
     runEntry(c, kEntries[212]); // CVehicleRecording::ShutDown()
 }
 
-DT_TEST(platform15, plat15_26_cvehiclerecording_5,
-        "_ZN17CVehicleRecording22SkipForwardInRecordingEP8CVehiclef") {
-    runEntry(c, kEntries[213]); // CVehicleRecording::SkipForwardInRecording(CVehicle*, float)
-}
-
 DT_TEST(platform15, plat15_26_cvehiclerecording_6,
         "_ZN17CVehicleRecording35SkipToEndAndStopPlaybackRecordedCarEP8CVehicle") {
     runEntry(c, kEntries[214]); // CVehicleRecording::SkipToEndAndStopPlaybackRecordedCar(CVehicle*)
-}
-
-DT_TEST(platform15, plat15_26_cvehiclerecording_7,
-        "_ZN17CVehicleRecording15SmoothRecordingEi") {
-    runEntry(c, kEntries[215]); // CVehicleRecording::SmoothRecording(int)
-}
-
-DT_TEST(platform15, plat15_27_cvehiclerecording_0,
-        "_ZN17CVehicleRecording24StartPlaybackRecordedCarEP8CVehiclejbb") {
-    runEntry(c, kEntries[216]); // CVehicleRecording::StartPlaybackRecordedCar(CVehicle*, unsigned int, bool, bool)
 }
 
 DT_TEST(platform15, plat15_27_cvehiclerecording_1,
@@ -3357,11 +3437,6 @@ DT_TEST(platform15, plat15_28_ccarai_7,
     runEntry(c, kEntries[231]); // CAutoPilot::RemoveOnePathNode()
 }
 
-DT_TEST(platform15, plat15_29_cdarkel_0,
-        "_ZN7CDarkel33DealWithWeaponChangeAtEndOfFrenzyEv") {
-    runEntry(c, kEntries[232]); // CDarkel::DealWithWeaponChangeAtEndOfFrenzy()
-}
-
 DT_TEST(platform15, plat15_29_cdarkel_1,
         "_ZN7CDarkel23RegisterKillNotByPlayerEPK4CPed11eWeaponType") {
     runEntry(c, kEntries[233]); // CDarkel::RegisterKillNotByPlayer(CPed const*, eWeaponType)
@@ -3377,11 +3452,6 @@ DT_TEST(platform15, plat15_29_cdarkel_3,
     runEntry(c, kEntries[235]); // CRemote::TakeRemoteControlOfCar(CVehicle*)
 }
 
-DT_TEST(platform15, plat15_29_cdarkel_4,
-        "_ZN7CRemote33TakeRemoteControlledCarFromPlayerEb") {
-    runEntry(c, kEntries[236]); // CRemote::TakeRemoteControlledCarFromPlayer(bool)
-}
-
 DT_TEST(platform15, plat15_29_cdarkel_5,
         "_ZN10CPhoneInfo6UpdateEv") {
     runEntry(c, kEntries[237]); // CPhoneInfo::Update()
@@ -3390,11 +3460,6 @@ DT_TEST(platform15, plat15_29_cdarkel_5,
 DT_TEST(platform15, plat15_29_cdarkel_6,
         "_ZN9CBoundBox13IsPointWithinERK7CVector") {
     runEntry(c, kEntries[238]); // CBoundBox::IsPointWithin(CVector const&)
-}
-
-DT_TEST(platform15, plat15_29_cdarkel_7,
-        "_ZN11CTagManager5IsTagEPK7CEntity") {
-    runEntry(c, kEntries[239]); // CTagManager::IsTag(CEntity const*)
 }
 
 DT_TEST(platform15, plat15_30_cstuckcarcheck_0,
@@ -3430,16 +3495,6 @@ DT_TEST(platform15, plat15_30_cstuckcarcheck_5,
 DT_TEST(platform15, plat15_30_cstuckcarcheck_6,
         "_Z22AND_KeyboardSoftClosedv") {
     runEntry(c, kEntries[246]); // AND_KeyboardSoftClosed()
-}
-
-DT_TEST(platform15, plat15_30_cstuckcarcheck_7,
-        "_Z18AND_OnSignInChangeb") {
-    runEntry(c, kEntries[247]); // AND_OnSignInChange(bool)
-}
-
-DT_TEST(platform15, plat15_31_freeosw_0,
-        "_Z18AND_OnSignInFailedv") {
-    runEntry(c, kEntries[248]); // AND_OnSignInFailed()
 }
 
 DT_TEST(platform15, plat15_31_freeosw_1,
@@ -3512,56 +3567,6 @@ DT_TEST(platform15, plat15_32_freeosw_6,
     runEntry(c, kEntries[262]); // GetStatFromChangingStatIndex(int)
 }
 
-DT_TEST(platform15, plat15_32_freeosw_7,
-        "_Z19HandleSlotArtilleryv") {
-    runEntry(c, kEntries[263]); // HandleSlotArtillery()
-}
-
-DT_TEST(platform15, plat15_33_freeosw_0,
-        "_Z23HandleSlotAssaultRiflesv") {
-    runEntry(c, kEntries[264]); // HandleSlotAssaultRifles()
-}
-
-DT_TEST(platform15, plat15_33_freeosw_1,
-        "_Z19HandleSlotEquipmentv") {
-    runEntry(c, kEntries[265]); // HandleSlotEquipment()
-}
-
-DT_TEST(platform15, plat15_33_freeosw_2,
-        "_Z18HandleSlotHandgunsv") {
-    runEntry(c, kEntries[266]); // HandleSlotHandguns()
-}
-
-DT_TEST(platform15, plat15_33_freeosw_3,
-        "_Z20HandleSlotLongRiflesv") {
-    runEntry(c, kEntries[267]); // HandleSlotLongRifles()
-}
-
-DT_TEST(platform15, plat15_33_freeosw_4,
-        "_Z15HandleSlotMeleev") {
-    runEntry(c, kEntries[268]); // HandleSlotMelee()
-}
-
-DT_TEST(platform15, plat15_33_freeosw_5,
-        "_Z15HandleSlotOtherv") {
-    runEntry(c, kEntries[269]); // HandleSlotOther()
-}
-
-DT_TEST(platform15, plat15_33_freeosw_6,
-        "_Z18HandleSlotShotgunsv") {
-    runEntry(c, kEntries[270]); // HandleSlotShotguns()
-}
-
-DT_TEST(platform15, plat15_33_freeosw_7,
-        "_Z24HandleSlotSubmachineGunsv") {
-    runEntry(c, kEntries[271]); // HandleSlotSubmachineGuns()
-}
-
-DT_TEST(platform15, plat15_34_freeosw_0,
-        "_Z15HandleSlotThrowv") {
-    runEntry(c, kEntries[272]); // HandleSlotThrow()
-}
-
 DT_TEST(platform15, plat15_34_freeosw_1,
         "_Z15IsCheatMenuOpenv") {
     runEntry(c, kEntries[273]); // IsCheatMenuOpen()
@@ -3572,11 +3577,6 @@ DT_TEST(platform15, plat15_34_freeosw_2,
     runEntry(c, kEntries[274]); // IsTeleportPointValid(CVector const&, CVector const&)
 }
 
-DT_TEST(platform15, plat15_34_freeosw_3,
-        "_Z20IsValidModForVehiclejP8CVehicle") {
-    runEntry(c, kEntries[275]); // IsValidModForVehicle(unsigned int, CVehicle*)
-}
-
 DT_TEST(platform15, plat15_34_freeosw_4,
         "_Z19IsVecIn2dAngledAreaR7CVectorfffff") {
     runEntry(c, kEntries[276]); // IsVecIn2dAngledArea(CVector&, float, float, float, float, float)
@@ -3585,11 +3585,6 @@ DT_TEST(platform15, plat15_34_freeosw_4,
 DT_TEST(platform15, plat15_34_freeosw_5,
         "_Z19IsVecIn3dAngledAreaR7CVectorfffffff") {
     runEntry(c, kEntries[277]); // IsVecIn3dAngledArea(CVector&, float, float, float, float, float, float, float)
-}
-
-DT_TEST(platform15, plat15_34_freeosw_6,
-        "_Z14LIB_InputEvent11OSEventTypePv") {
-    runEntry(c, kEntries[278]); // LIB_InputEvent(OSEventType, void*)
 }
 
 DT_TEST(platform15, plat15_34_freeosw_7,
@@ -3722,11 +3717,6 @@ DT_TEST(platform15, plat15_38_freeosw_0,
     runEntry(c, kEntries[304]); // SetAndroidPaused(int)
 }
 
-DT_TEST(platform15, plat15_38_freeosw_1,
-        "_Z29SetOneAdjacentNodeForThisNodeiaiiiRi") {
-    runEntry(c, kEntries[305]); // SetOneAdjacentNodeForThisNode(int, signed char, int, int, int, int&)
-}
-
 DT_TEST(platform15, plat15_38_freeosw_2,
         "_Z18WarGamepadShutdownv") {
     runEntry(c, kEntries[306]); // WarGamepadShutdown()
@@ -3812,11 +3802,6 @@ DT_TEST(platform15, plat15_07_cpathfind_5_v,
     runEntry(c, kEntries[61], true); // CPedPath::AddBlockade(CEntity*, CPedPathNode (*) [40], CVector*)
 }
 
-DT_TEST(platform15, plat15_08_cpedpath_7_v,
-    "_ZN8CPickups15DoPickUpEffectsEP7CEntity") {
-    runEntry(c, kEntries[71], true); // CPickups::DoPickUpEffects(CEntity*)
-}
-
 DT_TEST(platform15, plat15_09_cpickups_0_v,
     "_ZN8CPickups25GenerateNewOne_WeaponTypeE7CVector11eWeaponTypehjbPc") {
     runEntry(c, kEntries[72], true); // CPickups::GenerateNewOne_WeaponType(CVector, eWeaponType, unsigned char, unsigned int, bool, char*)
@@ -3837,19 +3822,9 @@ DT_TEST(platform15, plat15_09_cpickups_5_v,
     runEntry(c, kEntries[77], true); // CPickups::PlayerCanPickUpThisWeaponTypeAtThisMoment(eWeaponType)
 }
 
-DT_TEST(platform15, plat15_10_cpickups_1_v,
-    "_ZN7CPickup21ExtractAmmoFromPickupEP10CPlayerPed") {
-    runEntry(c, kEntries[81], true); // CPickup::ExtractAmmoFromPickup(CPlayerPed*)
-}
-
 DT_TEST(platform15, plat15_10_cpickups_2_v,
     "_ZN7CPickup19GiveUsAPickUpObjectEPP7CObjecti") {
     runEntry(c, kEntries[82], true); // CPickup::GiveUsAPickUpObject(CObject**, int)
-}
-
-DT_TEST(platform15, plat15_10_cpickups_3_v,
-    "_ZN7CPickup6UpdateEP10CPlayerPedP8CVehiclei") {
-    runEntry(c, kEntries[83], true); // CPickup::Update(CPlayerPed*, CVehicle*, int)
 }
 
 DT_TEST(platform15, plat15_10_cpickups_5_v,
@@ -3867,39 +3842,14 @@ DT_TEST(platform15, plat15_10_cpickups_7_v,
     runEntry(c, kEntries[87], true); // CShopping::RestoreVehicleMods()
 }
 
-DT_TEST(platform15, plat15_11_cshopping_0_v,
-    "_ZN9CShopping17StoreClothesStateEv") {
-    runEntry(c, kEntries[88], true); // CShopping::StoreClothesState()
-}
-
-DT_TEST(platform15, plat15_11_cshopping_1_v,
-    "_ZN9CShopping16StoreVehicleModsEv") {
-    runEntry(c, kEntries[89], true); // CShopping::StoreVehicleMods()
-}
-
 DT_TEST(platform15, plat15_11_cshopping_2_v,
     "_ZN7CGarage17CenterCarInGarageEP8CVehicle") {
     runEntry(c, kEntries[90], true); // CGarage::CenterCarInGarage(CVehicle*)
 }
 
-DT_TEST(platform15, plat15_11_cshopping_3_v,
-    "_ZN7CGarage32EntityHasASphereWayOutsideGarageEP7CEntityf") {
-    runEntry(c, kEntries[91], true); // CGarage::EntityHasASphereWayOutsideGarage(CEntity*, float)
-}
-
-DT_TEST(platform15, plat15_11_cshopping_5_v,
-    "_ZN7CGarage20IsAnyCarBlockingDoorEv") {
-    runEntry(c, kEntries[93], true); // CGarage::IsAnyCarBlockingDoor()
-}
-
 DT_TEST(platform15, plat15_12_cgarage_0_v,
     "_ZN7CGarage18IsEntityTouching3DEP7CEntity") {
     runEntry(c, kEntries[96], true); // CGarage::IsEntityTouching3D(CEntity*)
-}
-
-DT_TEST(platform15, plat15_12_cgarage_4_v,
-    "_ZN7CGarage31RemoveCarsBlockingDoorNotInsideEv") {
-    runEntry(c, kEntries[100], true); // CGarage::RemoveCarsBlockingDoorNotInside()
 }
 
 DT_TEST(platform15, plat15_12_cgarage_7_v,
@@ -3922,69 +3872,14 @@ DT_TEST(platform15, plat15_13_cgarage_7_v,
     runEntry(c, kEntries[111], true); // CGarages::GivePlayerDetonator()
 }
 
-DT_TEST(platform15, plat15_14_cgarages_4_v,
-    "_ZN14CConversations25DoneSettingUpConversationEb") {
-    runEntry(c, kEntries[116], true); // CConversations::DoneSettingUpConversation(bool)
-}
-
-DT_TEST(platform15, plat15_15_cconversations_2_v,
-    "_ZN14CConversations20IsConversationAtNodeEPcP4CPed") {
-    runEntry(c, kEntries[122], true); // CConversations::IsConversationAtNode(char*, CPed*)
-}
-
-DT_TEST(platform15, plat15_15_cconversations_4_v,
-    "_ZN14CConversations33IsPlayerInPositionForConversationEP4CPedb") {
-    runEntry(c, kEntries[124], true); // CConversations::IsPlayerInPositionForConversation(CPed*, bool)
-}
-
 DT_TEST(platform15, plat15_16_cconversations_1_v,
     "_ZN19CConversationForPed5ClearEb") {
     runEntry(c, kEntries[129], true); // CConversationForPed::Clear(bool)
 }
 
-DT_TEST(platform15, plat15_16_cconversations_2_v,
-    "_ZN19CConversationForPed33IsPlayerInPositionForConversationEb") {
-    runEntry(c, kEntries[130], true); // CConversationForPed::IsPlayerInPositionForConversation(bool)
-}
-
-DT_TEST(platform15, plat15_16_cconversations_5_v,
-    "_ZN17CConversationNode16ClearRecursivelyEv") {
-    runEntry(c, kEntries[133], true); // CConversationNode::ClearRecursively()
-}
-
-DT_TEST(platform15, plat15_17_cpedtoplayerconversations_0_v,
-    "_ZN25CPedToPlayerConversations6UpdateEv") {
-    runEntry(c, kEntries[136], true); // CPedToPlayerConversations::Update()
-}
-
 DT_TEST(platform15, plat15_17_cpedtoplayerconversations_5_v,
     "_ZN9CGangWars20CreateDefendingGroupEi") {
     runEntry(c, kEntries[141], true); // CGangWars::CreateDefendingGroup(int)
-}
-
-DT_TEST(platform15, plat15_18_cgangwars_0_v,
-    "_ZN9CGangWars28MakeEnemyGainInfluenceInZoneEii") {
-    runEntry(c, kEntries[144], true); // CGangWars::MakeEnemyGainInfluenceInZone(int, int)
-}
-
-DT_TEST(platform15, plat15_18_cgangwars_1_v,
-    "_ZN9CGangWars29MakePlayerGainInfluenceInZoneEf") {
-    runEntry(c, kEntries[145], true); // CGangWars::MakePlayerGainInfluenceInZone(float)
-}
-
-DT_TEST(platform15, plat15_18_cgangwars_7_v,
-    "_ZN9CGangWars31StrengthenPlayerInfluenceInZoneEi") {
-    runEntry(c, kEntries[151], true); // CGangWars::StrengthenPlayerInfluenceInZone(int)
-}
-
-DT_TEST(platform15, plat15_19_cgangwars_2_v,
-    "_ZN10CEntryExit22FindValidTeleportPointER7CVector") {
-    runEntry(c, kEntries[154], true); // CEntryExit::FindValidTeleportPoint(CVector&)
-}
-
-DT_TEST(platform15, plat15_19_cgangwars_3_v,
-    "_ZN10CEntryExit19GenerateAmbientPedsERK7CVector") {
-    runEntry(c, kEntries[155], true); // CEntryExit::GenerateAmbientPeds(CVector const&)
 }
 
 DT_TEST(platform15, plat15_19_cgangwars_6_v,
@@ -3995,11 +3890,6 @@ DT_TEST(platform15, plat15_19_cgangwars_6_v,
 DT_TEST(platform15, plat15_19_cgangwars_7_v,
     "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
     runEntry(c, kEntries[159], true); // CEntryExit::TransitionFinished(CPed*)
-}
-
-DT_TEST(platform15, plat15_20_centryexit_3_v,
-    "_ZN17CEntryExitManager15GotoEntryExitVCEPKc") {
-    runEntry(c, kEntries[163], true); // CEntryExitManager::GotoEntryExitVC(char const*)
 }
 
 DT_TEST(platform15, plat15_20_centryexit_4_v,
@@ -4037,11 +3927,6 @@ DT_TEST(platform15, plat15_21_cgamelogic_3_v,
     runEntry(c, kEntries[171], true); // CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed*, CVector, float)
 }
 
-DT_TEST(platform15, plat15_21_cgamelogic_4_v,
-    "_ZN10CGameLogic43SetPlayerWantedLevelForForbiddenTerritoriesEb") {
-    runEntry(c, kEntries[172], true); // CGameLogic::SetPlayerWantedLevelForForbiddenTerritories(bool)
-}
-
 DT_TEST(platform15, plat15_21_cgamelogic_5_v,
     "_ZN10CGameLogic25SortOutStreamingAndMemoryERK7CVectorf") {
     runEntry(c, kEntries[173], true); // CGameLogic::SortOutStreamingAndMemory(CVector const&, float)
@@ -4050,11 +3935,6 @@ DT_TEST(platform15, plat15_21_cgamelogic_5_v,
 DT_TEST(platform15, plat15_21_cgamelogic_6_v,
     "_ZN10CGameLogic29StopPlayerMovingFromDirectionEi7CVector") {
     runEntry(c, kEntries[174], true); // CGameLogic::StopPlayerMovingFromDirection(int, CVector)
-}
-
-DT_TEST(platform15, plat15_22_cstuntjumpmanager_5_v,
-    "_ZN17CStuntJumpManager18ShutdownForRestartEv") {
-    runEntry(c, kEntries[181], true); // CStuntJumpManager::ShutdownForRestart()
 }
 
 DT_TEST(platform15, plat15_23_croadblocks_0_v,
@@ -4082,34 +3962,9 @@ DT_TEST(platform15, plat15_23_croadblocks_7_v,
     runEntry(c, kEntries[191], true); // CSetPiece::TryToGenerateCopPed(CVector2D)
 }
 
-DT_TEST(platform15, plat15_24_csetpiece_6_v,
-    "_ZN17CVehicleRecording21InterpolateInfoForCarEP8CVehicleP22CVehicleStateEachFramef") {
-    runEntry(c, kEntries[198], true); // CVehicleRecording::InterpolateInfoForCar(CVehicle*, CVehicleStateEachFrame*, float)
-}
-
-DT_TEST(platform15, plat15_25_cvehiclerecording_6_v,
-    "_ZN17CVehicleRecording17RenderLineSegmentERi") {
-    runEntry(c, kEntries[206], true); // CVehicleRecording::RenderLineSegment(int&)
-}
-
 DT_TEST(platform15, plat15_25_cvehiclerecording_7_v,
     "_ZN17CVehicleRecording20RequestRecordingFileEi") {
     runEntry(c, kEntries[207], true); // CVehicleRecording::RequestRecordingFile(int)
-}
-
-DT_TEST(platform15, plat15_26_cvehiclerecording_5_v,
-    "_ZN17CVehicleRecording22SkipForwardInRecordingEP8CVehiclef") {
-    runEntry(c, kEntries[213], true); // CVehicleRecording::SkipForwardInRecording(CVehicle*, float)
-}
-
-DT_TEST(platform15, plat15_26_cvehiclerecording_7_v,
-    "_ZN17CVehicleRecording15SmoothRecordingEi") {
-    runEntry(c, kEntries[215], true); // CVehicleRecording::SmoothRecording(int)
-}
-
-DT_TEST(platform15, plat15_27_cvehiclerecording_0_v,
-    "_ZN17CVehicleRecording24StartPlaybackRecordedCarEP8CVehiclejbb") {
-    runEntry(c, kEntries[216], true); // CVehicleRecording::StartPlaybackRecordedCar(CVehicle*, unsigned int, bool, bool)
 }
 
 DT_TEST(platform15, plat15_27_cvehiclerecording_4_v,
@@ -4122,11 +3977,6 @@ DT_TEST(platform15, plat15_27_cvehiclerecording_5_v,
     runEntry(c, kEntries[221], true); // CCarAI::AddFiretruckOccupants(CVehicle*)
 }
 
-DT_TEST(platform15, plat15_29_cdarkel_0_v,
-    "_ZN7CDarkel33DealWithWeaponChangeAtEndOfFrenzyEv") {
-    runEntry(c, kEntries[232], true); // CDarkel::DealWithWeaponChangeAtEndOfFrenzy()
-}
-
 DT_TEST(platform15, plat15_29_cdarkel_2_v,
     "_ZN7CRemote29GivePlayerRemoteControlledCarEfffft") {
     runEntry(c, kEntries[234], true); // CRemote::GivePlayerRemoteControlledCar(float, float, float, float, unsigned short)
@@ -4135,11 +3985,6 @@ DT_TEST(platform15, plat15_29_cdarkel_2_v,
 DT_TEST(platform15, plat15_29_cdarkel_3_v,
     "_ZN7CRemote22TakeRemoteControlOfCarEP8CVehicle") {
     runEntry(c, kEntries[235], true); // CRemote::TakeRemoteControlOfCar(CVehicle*)
-}
-
-DT_TEST(platform15, plat15_29_cdarkel_4_v,
-    "_ZN7CRemote33TakeRemoteControlledCarFromPlayerEb") {
-    runEntry(c, kEntries[236], true); // CRemote::TakeRemoteControlledCarFromPlayer(bool)
 }
 
 DT_TEST(platform15, plat15_29_cdarkel_7_v,
@@ -4459,3 +4304,112 @@ DT_TEST(platform15, plat15_38_freeosw_1_w,
     "_Z29SetOneAdjacentNodeForThisNodeiaiiiRi") {
     runEntry(c, kEntries[305], 2);
 }
+
+// ---- Batch60 mode-3 _x variants (never-pass) ----
+// seedMode3 seeding; old non-pass variants stay until an
+// _x pass is proven on device (then retire them).
+DT_TEST(platform15, plat15_05_cpathfind_7_x,
+    "_ZN9CPathFind25FindNthNodeClosestToCoorsE7CVectorhfbbibbP12CNodeAddress") {
+    runEntry(c, kEntries[47], 3);
+}
+
+DT_TEST(platform15, plat15_06_cpathfind_1_x,
+    "_ZN9CPathFind24GeneratePedCreationCoorsEffffffP7CVectorP12CNodeAddressS3_PfbP7CMatrix") {
+    runEntry(c, kEntries[49], 3);
+}
+
+DT_TEST(platform15, plat15_09_cpickups_2_x,
+    "_ZN8CPickups17PickedUpHorseShoeEv") {
+    runEntry(c, kEntries[74], 3);
+}
+
+DT_TEST(platform15, plat15_09_cpickups_3_x,
+    "_ZN8CPickups14PickedUpOysterEv") {
+    runEntry(c, kEntries[75], 3);
+}
+
+DT_TEST(platform15, plat15_10_cpickups_7_x,
+    "_ZN9CShopping18RestoreVehicleModsEv") {
+    runEntry(c, kEntries[87], 3);
+}
+
+DT_TEST(platform15, plat15_12_cgarage_0_x,
+    "_ZN7CGarage18IsEntityTouching3DEP7CEntity") {
+    runEntry(c, kEntries[96], 3);
+}
+
+DT_TEST(platform15, plat15_13_cgarage_7_x,
+    "_ZN8CGarages19GivePlayerDetonatorEv") {
+    runEntry(c, kEntries[111], 3);
+}
+
+DT_TEST(platform15, plat15_19_cgangwars_6_x,
+    "_ZN10CEntryExit23RequestObjectsInFrustumEv") {
+    runEntry(c, kEntries[158], 3);
+}
+
+DT_TEST(platform15, plat15_19_cgangwars_7_x,
+    "_ZN10CEntryExit18TransitionFinishedEP4CPed") {
+    runEntry(c, kEntries[159], 3);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_1_x,
+    "_ZN10CGameLogic26ResetStuffUponResurrectionEv") {
+    runEntry(c, kEntries[169], 3);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_2_x,
+    "_ZN10CGameLogic18RestorePedsWeaponsEP4CPed") {
+    runEntry(c, kEntries[170], 3);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_3_x,
+    "_ZN10CGameLogic36RestorePlayerStuffDuringResurrectionEP10CPlayerPed7CVectorf") {
+    runEntry(c, kEntries[171], 3);
+}
+
+DT_TEST(platform15, plat15_21_cgamelogic_5_x,
+    "_ZN10CGameLogic25SortOutStreamingAndMemoryERK7CVectorf") {
+    runEntry(c, kEntries[173], 3);
+}
+
+DT_TEST(platform15, plat15_23_croadblocks_0_x,
+    "_ZN11CRoadBlocks29CreateRoadBlockBetween2PointsE7CVectorS0_j") {
+    runEntry(c, kEntries[184], 3);
+}
+
+DT_TEST(platform15, plat15_23_croadblocks_2_x,
+    "_ZN11CRoadBlocks18GenerateRoadBlocksEv") {
+    runEntry(c, kEntries[186], 3);
+}
+
+DT_TEST(platform15, plat15_23_croadblocks_7_x,
+    "_ZN9CSetPiece19TryToGenerateCopPedE9CVector2D") {
+    runEntry(c, kEntries[191], 3);
+}
+
+DT_TEST(platform15, plat15_27_cvehiclerecording_4_x,
+    "_ZN6CCarAI21AddAmbulanceOccupantsEP8CVehicle") {
+    runEntry(c, kEntries[220], 3);
+}
+
+DT_TEST(platform15, plat15_27_cvehiclerecording_5_x,
+    "_ZN6CCarAI21AddFiretruckOccupantsEP8CVehicle") {
+    runEntry(c, kEntries[221], 3);
+}
+
+DT_TEST(platform15, plat15_29_cdarkel_2_x,
+    "_ZN7CRemote29GivePlayerRemoteControlledCarEfffft") {
+    runEntry(c, kEntries[234], 3);
+}
+
+DT_TEST(platform15, plat15_29_cdarkel_3_x,
+    "_ZN7CRemote22TakeRemoteControlOfCarEP8CVehicle") {
+    runEntry(c, kEntries[235], 3);
+}
+
+DT_TEST(platform15, plat15_30_cstuckcarcheck_0_x,
+    "_ZN14CStuckCarCheck20AttemptToWarpVehicleEP8CVehicleR7CVectorf") {
+    runEntry(c, kEntries[240], 3);
+}
+

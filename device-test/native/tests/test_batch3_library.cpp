@@ -2424,6 +2424,22 @@ void case_batch3_png(dt::Ctx& c) {
                     hex32(atc<unsigned>(x.pngPtr, 0x168)) +
                     " mode=" +
                     hex32(atc<unsigned>(x.pngPtr, 0x164)));
+                // Batch60: png-pre batch59 cocok, divergensi
+                // tetap orig free(asing) vs rev malloc(n=8)
+                // @12. Tag pointer kandidat free di
+                // start_row/keep-unknown: read_buffer
+                // 0x490, row_buf 0x260, prev_row 0x258,
+                // unknown_chunk.data 0x470, zowner 0x170.
+                out("png-pre2 readBufTag=" +
+                    ptrTag(atc<void*>(x.pngPtr, 0x490)) +
+                    " rowBuf=" +
+                    ptrTag(atc<void*>(x.pngPtr, 0x260)) +
+                    " prevRow=" +
+                    ptrTag(atc<void*>(x.pngPtr, 0x258)) +
+                    " unkData=" +
+                    ptrTag(atc<void*>(x.pngPtr, 0x470)) +
+                    " zowner=" +
+                    hex32(atc<unsigned>(x.pngPtr, 0x170)));
             }
             g_pre.mutateMode = 901;
             g_mutateHook = [&](int) {
@@ -3391,6 +3407,25 @@ void case_batch3_alc(dt::Ctx& c) {
         return [&, kind](int side) {
             Fab fab{side};
             seedCommon(side);
+            // Batch60: seed state backend deterministik.
+            // hrtfScript dulu tak seedBackend, jadi snap
+            // playback/capture membaca sisa skrip open
+            // sebelumnya: orig nama "" (pointer fabrikasi
+            // basi), rev NULL (batch59 GetHrtf 0 @3, 5
+            // failure = 5 kind hrtf). GetHrtf tak membaca
+            // backend; nolkan kedua sisi seperti
+            // seedBackend pra-initconfig.
+            if (side == 0) {
+                std::memset((unsigned char*)g_origBase +
+                                0x8B3FA0,
+                            0, 0x90);
+                std::memset((unsigned char*)g_origBase +
+                                0x8B4030,
+                            0, 0x90);
+            } else {
+                playbackPtr.v<void*>(1) = nullptr;
+                capturePtr.v<void*>(1) = nullptr;
+            }
             unsigned char* dev =
                 (unsigned char*)fab.zeroObj(0x16220);
             at<unsigned>(dev, 0x34) =

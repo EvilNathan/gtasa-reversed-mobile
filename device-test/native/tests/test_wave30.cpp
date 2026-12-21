@@ -322,11 +322,19 @@ template <typename F> bool RunGuarded(Side& s, F&& fn) {
     return false;
 }
 void CmpLog(dt::Ctx& c, const Side& a, const Side& b, const char* what) {
-    c.check(a.log.size() == b.log.size(), what);
+    // Batch60: firstFail must carry the first differing log
+    // lane (batch59 jctrans fail gave only the rev name).
+    char buf[512];
+    std::snprintf(buf, sizeof buf, "%s logsize orig=%zu rev=%zu",
+                  what, a.log.size(), b.log.size());
+    c.check(a.log.size() == b.log.size(), buf);
     size_t n = a.log.size() < b.log.size() ? a.log.size() : b.log.size();
     for (size_t i = 0; i < n; ++i)
         if (a.log[i] != b.log[i]) {
-            c.check(false, what);
+            std::snprintf(buf, sizeof buf,
+                          "%s logdiff @%zu orig=%lld rev=%lld",
+                          what, i, a.log[i], b.log[i]);
+            c.check(false, buf);
             return;
         }
     if (a.log.size() == b.log.size()) c.check(true, what);
@@ -479,7 +487,7 @@ void StartPassCoefCase(dt::Ctx& c, unsigned addr, const char* revName,
 
 // compress_output kedua varian.
 void CompressOutputCase(dt::Ctx& c, unsigned addr, const char* revName,
-                        bool trans) {
+                        bool trans, int onlyScen = -1) {
     using Fn = u8 (*)(void*, void*);
     Fn o = nullptr, r = nullptr;
     if (!c.pairAt(addr, revName, o, r)) return;
@@ -498,7 +506,14 @@ void CompressOutputCase(dt::Ctx& c, unsigned addr, const char* revName,
         // single-comp, bukan terakhir
         {1, 2, 1, 0, 3, -1, {1, 0}, {1, 0}, {2, 0}, {1, 0}, {3, 0}},
     };
-    for (const Scen& sc : kScen) {
+    for (int scenIdx = 0; scenIdx < 4; ++scenIdx) {
+        if (onlyScen >= 0 && scenIdx != onlyScen) continue;
+        const Scen& sc = kScen[scenIdx];
+        // Batch60 per-scenario label: batch59 firstFail did
+        // not say which scenario crashed/failed.
+        char label[256];
+        std::snprintf(label, sizeof label, "%s scen%d", revName,
+                      scenIdx);
         Side so, sr;
         Side* sides[2] = {&so, &sr};
         Fn fns[2] = {o, r};
@@ -546,13 +561,13 @@ void CompressOutputCase(dt::Ctx& c, unsigned addr, const char* revName,
             errored[side] = RunGuarded(
                 s, [&](void* ci) { ret[side] = fns[side](ci, nullptr); });
         }
-        c.expectEq(errored[0] ? 1 : 0, errored[1] ? 1 : 0, revName);
-        c.expectEq(ret[0], ret[1], revName);
-        CmpLog(c, so, sr, revName);
+        c.expectEq(errored[0] ? 1 : 0, errored[1] ? 1 : 0, label);
+        c.expectEq(ret[0], ret[1], label);
+        CmpLog(c, so, sr, label);
         static const int kCoefOffs[] = {0x10, 0x14, 0x18, 0x1c};
-        CmpFields(c, so.coef, sr.coef, kCoefOffs, 4, revName);
+        CmpFields(c, so.coef, sr.coef, kCoefOffs, 4, label);
         if (trans) // dummy DC replication + AC poison utuh
-            c.expectMem(so.dummy, sr.dummy, sizeof so.dummy, revName);
+            c.expectMem(so.dummy, sr.dummy, sizeof so.dummy, label);
     }
 }
 
@@ -592,6 +607,60 @@ DT_TEST(wave30, w30_jpeg_jctrans_compress_output,
         c, 0x56AE54,
         "rev__ZN12_GLOBAL__N_115compress_outputEP20jpeg_compress_structPPPh",
         true);
+}
+// Batch60 diag split (no claim): batch59 jccoefct
+// compress_output crashed and jctrans compress_output
+// failed 6/36, with no scenario identified. One diag case
+// per scenario isolates the crash/fail on rerun; the two
+// claiming cases above stay as the only claims for these
+// address-qualified rows.
+DT_TEST(wave30, w30_diag_jcc_co0) {
+    w30::CompressOutputCase(
+        c, 0x5638E0,
+        "rev__ZL15compress_outputP20jpeg_compress_structPPPh",
+        false, 0);
+}
+DT_TEST(wave30, w30_diag_jcc_co1) {
+    w30::CompressOutputCase(
+        c, 0x5638E0,
+        "rev__ZL15compress_outputP20jpeg_compress_structPPPh",
+        false, 1);
+}
+DT_TEST(wave30, w30_diag_jcc_co2) {
+    w30::CompressOutputCase(
+        c, 0x5638E0,
+        "rev__ZL15compress_outputP20jpeg_compress_structPPPh",
+        false, 2);
+}
+DT_TEST(wave30, w30_diag_jcc_co3) {
+    w30::CompressOutputCase(
+        c, 0x5638E0,
+        "rev__ZL15compress_outputP20jpeg_compress_structPPPh",
+        false, 3);
+}
+DT_TEST(wave30, w30_diag_jctrans_co0) {
+    w30::CompressOutputCase(
+        c, 0x56AE54,
+        "rev__ZN12_GLOBAL__N_115compress_outputEP20jpeg_compress_structPPPh",
+        true, 0);
+}
+DT_TEST(wave30, w30_diag_jctrans_co1) {
+    w30::CompressOutputCase(
+        c, 0x56AE54,
+        "rev__ZN12_GLOBAL__N_115compress_outputEP20jpeg_compress_structPPPh",
+        true, 1);
+}
+DT_TEST(wave30, w30_diag_jctrans_co2) {
+    w30::CompressOutputCase(
+        c, 0x56AE54,
+        "rev__ZN12_GLOBAL__N_115compress_outputEP20jpeg_compress_structPPPh",
+        true, 2);
+}
+DT_TEST(wave30, w30_diag_jctrans_co3) {
+    w30::CompressOutputCase(
+        c, 0x56AE54,
+        "rev__ZN12_GLOBAL__N_115compress_outputEP20jpeg_compress_structPPPh",
+        true, 3);
 }
 DT_TEST(wave30, w30_jpeg_jdcoefct_start_input,
         "_ZL16start_input_passP22jpeg_decompress_struct@0x56BFAC") {

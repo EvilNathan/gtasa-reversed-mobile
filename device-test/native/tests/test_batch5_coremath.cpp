@@ -1169,7 +1169,10 @@ Sink g_sinks[] = {
     {"_Z9OS_TimeMSv", "OS_TimeMS", "", 'I', "", "", ""},
     {"_ZN10CColSphere3SetEfRK7CVectorhhh", "CColSphere::Set", "pfVyyy", 'I', "", "", ""},
     {"_ZN10CCollision30CameraConeCastVsWorldCollisionEP10CColSphereS1_Pff", "CCollision::CameraConeCastVsWorldCollision", "ppprf", 'I', "", "", ""},
-    {"_ZN10CCollision9CheckPedsEP7CVectorS1_Pf", "CCollision::CheckPeds", "pVVr", 'I', "", "", ""},
+    // batch60: spec "pVr" (statis 3 arg: source,front,&dist);
+    // "pVVr" lama membaca &dist sebagai CVector sampah
+    // (batch59 camera logdiff ImproveNearClip).
+    {"_ZN10CCollision9CheckPedsEP7CVectorS1_Pf", "CCollision::CheckPeds", "pVr", 'I', "", "", ""},
     {"_ZN10CCullZones11AddCullZoneERK7CVectorffffffts", "CCullZones::AddCullZone", "pffffffth", 'I', "", "", ""},
     {"_ZN10CCullZones17PoliceAbandonCarsEv", "CCullZones::PoliceAbandonCars", "", 'I', "", "", ""},
     {"_ZN10CCullZones18CamStairsForPlayerEv", "CCullZones::CamStairsForPlayer", "", 'I', "", "", ""},
@@ -1351,7 +1354,7 @@ Sink g_sinks[] = {
     {"_ZN20CTaskComplexLeaveCarC1EP8CVehicleiibb", "CTaskComplexLeaveCar::CTaskComplexLeaveCar", "ppiioo", 'I', "", "", ""},
     {"_ZN21CModelInfoAccelerator3EndEPc", "CModelInfoAccelerator::End", "s", 'I', "", "", ""},
     {"_ZN21CModelInfoAccelerator5BeginEPc", "CModelInfoAccelerator::Begin", "s", 'I', "", "", ""},
-    {"_ZN21CModelInfoAccelerator8GetEntryEPP14CBaseModelInfoPiPc", "CModelInfoAccelerator::GetEntry", "ppqs", 'I', "getentry", "", ""},
+    {"_ZN21CModelInfoAccelerator8GetEntryEPP14CBaseModelInfoPiPc", "CModelInfoAccelerator::GetEntry", "ppps", 'I', "getentry", "", ""},
     {"_ZN21CWidgetButtonEnterCar22SetEnterCarVehicleTypeEiibRK7CVectori", "CWidgetButtonEnterCar::SetEnterCarVehicleType", "piiopi", 'I', "", "", ""},
     {"_ZN22CInformGroupEventQueue7ProcessEv", "CInformGroupEventQueue::Process", "p", 'I', "", "", ""},
     {"_ZN22CPedScriptedTaskRecord7ProcessEv", "CPedScriptedTaskRecord::Process", "p", 'I', "", "", ""},
@@ -2372,13 +2375,20 @@ extern "C" void b5cm_handler(int id, Capture* capPtr) {
         preset.fab = g_modelPresetFab;
         preset.fabOff = 0;
     } else if (sem == "getentry") {
-        if (argsX[0]) *(void**)(uintptr_t)argsX[0] = fab(g_modelPresetFab);
-        if (argsX[1]) *(int32_t*)(uintptr_t)argsX[1] = g_modelPresetId;
+        // batch60: indeks arg salah sejak awal -- spec
+        // "ppps" = this,&info,&model,name, jadi fab ke
+        // argsX[1] dan id ke argsX[2]. Lama menulis fab
+        // ke *this (gModelInfoAccelerator) dan 400 ke
+        // modelInfo, model tak terisi (batch59 loaders
+        // logdiff GetEntry orig 127 vs rev -1 + state
+        // ms_aInfoForModel beda).
+        if (argsX[1]) *(void**)(uintptr_t)argsX[1] = fab(g_modelPresetFab);
+        if (argsX[2]) *(int32_t*)(uintptr_t)argsX[2] = g_modelPresetId;
     } else if (sem == "colmodels" || sem == "spherebox") {
         int cpIdx = sem == "colmodels" ? 4 : 2;
         float* cp = (float*)argPtr(cpIdx);
         if (cp) {
-            std::memset(cp, 0, 0x40);
+            std::memset(cp, 0, 0x2C); // batch60: CColPoint 0x2C, 0x40 overflow stack caller
             cp[0] = 1.0f; cp[1] = 2.0f; cp[2] = 3.0f;
             cp[4] = -1.0f; cp[10] = 0.5f;
             ((unsigned char*)cp)[0x20] = 1;
@@ -2390,7 +2400,7 @@ extern "C" void b5cm_handler(int id, Capture* capPtr) {
     } else if (sem == "vertline") {
         float* cp = (float*)argPtr(2);
         if (cp) {
-            std::memset(cp, 0, 0x40);
+            std::memset(cp, 0, 0x2C); // batch60: CColPoint 0x2C, 0x40 overflow stack caller
             cp[0] = 1.0f; cp[1] = 2.0f; cp[2] = 3.0f;
             cp[6] = 1.0f; cp[10] = 0.5f;
             ((unsigned char*)cp)[0x20] = 1;
@@ -4500,6 +4510,22 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
             if (joined.find("asing") != std::string::npos)
                 ok = false;
             reasons += " asing";
+            // batch60: sertakan baris log pertama yang
+            // memuat asing (orig dulu, lalu rev) agar
+            // sink/arg asing teridentifikasi dari
+            // firstFail (batch59 renderer/loaders/render
+            // hanya "asing" tanpa konteks).
+            for (int side = 0; side < 2; ++side) {
+                bool found = false;
+                for (auto& l : logs[side])
+                    if (l.find("asing") != std::string::npos) {
+                        reasons += side ? " asing-rev:" : " asing-orig:";
+                        reasons += l.substr(0, 100);
+                        found = true;
+                        break;
+                    }
+                if (found) break;
+            }
         }
         if (!ok) {
             std::string detail = std::string(what) + " " +
