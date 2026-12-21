@@ -822,3 +822,21 @@ raised=19, verified 15.452 -> 15.471/18.265 (84,70%); game
 Hasil ~/workspace/gtasa-results/2026-12-21-batch54/.
 Frontier batch55: hud crash 1443, vehicle crash 388/fail 189,
 ped crash 20, coremath/world sisa, library 443.
+
+## 2026-12-21 batch55 fix + rerun
+
+5 worker slice paralel (hud, vehicle, ped, coremath/world, library)
++ opencode muse-ember-1.1-free timeout 120s tanpa output (tidak
+memblokir). Fix: hud mode-17 _al 54 (1002/2524, crash 1458),
+vehicle mode-12 _ag 38 + pensiun veto 180 + Trailer/Boat/Flying/
+Bike/Automobile source (448/860, crash 298 fail 114), ped mode-12
+_a 20 (473/493, crash 20), coremath Capture.sret/loadline/oracle
+(batch2_coremath 7/9), library alc strcasecmp + sincosf barrier +
+png filler-bit + zlib matches + jpeg suspend (batch3 11/53).
+APK cases=16025 signer 4027eaca, install terverifikasi
+lastUpdateTime 22:12:34, rerun SM-A5560 12 grup. Apply veto 12
+file: raised=27, verified 15.471 -> 15.498/18.265 (84,85%);
+game 13.833, library 1.665. Vetoed 37.
+Hasil ~/workspace/gtasa-results/2026-12-21-batch55/.
+Frontier batch56: hud crash 1458, vehicle crash 298/fail 114,
+ped crash 20, coremath/world sisa, library 443.

@@ -1252,10 +1252,14 @@ ALCdevice *alcOpenDevice(const ALCchar *deviceName) {
     // strcasecmp("Fab Device","OpenAL Soft")=-9, rev
     // langsung malloc device. Nama kosong/"OpenAL Soft"/
     // "openal-soft" -> null untuk OpenPlayback.
+    // Batch55: cek kedua juga strcasecmp (TERAMATI
+    // batch54 alcOpenDevice1 log @2 orig
+    // strcasecmp("Fab Device","openal-soft")=-9 vs rev
+    // malloc; strcmp lama tak terlog recorder).
     if (deviceName &&
         (deviceName[0] == '\0' ||
          strcasecmp(deviceName, "OpenAL Soft") == 0 ||
-         strcmp(deviceName, "openal-soft") == 0))
+         strcasecmp(deviceName, "openal-soft") == 0))
         deviceName = nullptr;
     ALCdevice *dev = AllocDevice(Playback, PlaybackBackend->funcs, true);
     if (!dev) { SetNullError(ALC_OUT_OF_MEMORY); return nullptr; }

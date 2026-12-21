@@ -571,9 +571,11 @@ void png_write_png(png_structp png_ptr, png_infop info_ptr, int transforms,
                 png_app_error(
                     png_ptr,
                     "PNG_TRANSFORM_STRIP_FILLER: BEFORE+AFTER not supported");
-            png_set_filler(png_ptr, 0, 1);
+            // Batch55: arg 2 = filler before (bit 0x80
+            // clear), 1 = after (bit set); pola L18/L19.
+            png_set_filler(png_ptr, 0, 2);
         } else {
-            png_set_filler(png_ptr, 0, 0);
+            png_set_filler(png_ptr, 0, 1);
         }
     }
     if ((transforms & 0x0080) != 0)

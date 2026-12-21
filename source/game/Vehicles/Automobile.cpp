@@ -6305,6 +6305,40 @@ void CAutomobile::PreRender() {
     CVehicle::PreRender();
     if (!m_pRwObject)
         return;
+    // Suspension-height smoothing, same shape as
+    // CHeli/CPlane::PreRender (batch54 aux @7704:
+    // node2 tz orig low byte 0xcd = target
+    // wheelPos.z+upperLimit 3.2, rev retained the
+    // seeded height 0.3 -- rev lacked this block).
+    // Gate flag as in Heli/Plane; whether orig gates
+    // on it is BELUM TERBUKTI (batch54 af flag byte
+    // was 0 yet orig moved tz).
+    if (m_nVehicleFlags.bVehicleColProcessed) {
+        DoBurstAndSoftGroundRatios();
+        CVehicleModelInfo* modelInfo = ModelInfo(this);
+        for (int32 i = 0; i < 4; ++i) {
+            float suspension = m_fSuspensionLength[i];
+            float line = m_fLineLength[i];
+            float ratio =
+                (m_aWheelRatios[i] - (1.0f - suspension / line)) /
+                (suspension / line);
+            CVector wheelPos;
+            modelInfo->GetWheelPosn(i, wheelPos, true);
+            float height =
+                wheelPos.z + pHandling->fSuspensionUpperLimit;
+            if (ratio > 0.0f)
+                height -= ratio * suspension;
+            if (height > m_aWheelSuspensionHeights[i]) {
+                m_aWheelSuspensionHeights[i] = height;
+            } else if (!(m_nPhysicalFlags.bUsingSpecialColModel &&
+                         (hFlagsLocal & 0x20000))) {
+                m_aWheelSuspensionHeights[i] +=
+                    (height - m_aWheelSuspensionHeights[i]) * 0.75f;
+            } else {
+                m_aWheelSuspensionHeights[i] = height;
+            }
+        }
+    }
     // Wheel particles.
     for (int32 i = 0; i < 4; ++i) {
         if (m_aWheelCounts[i] <= 0.0f)

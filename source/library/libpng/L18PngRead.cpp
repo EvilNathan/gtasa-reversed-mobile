@@ -1278,12 +1278,15 @@ int png_image_read_direct(png_voidp arg) {
                 compose = 2;
             }
         } else {
-            // Batch49: flags filler 1=PNG_FILLER_BEFORE hanya
-            // bila AFIRST (0x20); model lama terbalik sehingga
-            // RGB->RGBA menulis A,R,G,B (batch48 direct1 buffer
-            // hash beda, rowStep sama).
+            // Batch55: arg filler 1 = after (bit flags 0x80
+            // set, terverifikasi set_filler lib2), 2 =
+            // before/AFIRST (bit clear). Batch49 arg bool
+            // terbalik + row at_start terbalik saling
+            // mengompensasi piksel; batch54 direct7
+            // snapshot flags orig 007050ca vs rev 0070504a
+            // membuktikan bit orig set untuk filler-after.
             png_set_add_alpha(png_ptr, (format & 4) != 0 ? 0xffff : 0xff,
-                              (format & 0x20) != 0);
+                              (format & 0x20) != 0 ? 2 : 1);
             if ((format & 0x20) == 0) change &= ~0x60u;
         }
         change &= ~1u;
@@ -1336,17 +1339,15 @@ int png_image_read_direct(png_voidp arg) {
             png_error(png_ptr,
                       "png_read_image: invalid transformations");
     } else if ((png_ptr->transformations & 0x1000000u) != 0) {
-        // Batch54: flags 0x80 = filler at_start (set_filler
-        // flags==1/PNG_FILLER_BEFORE, row transform
-        // at_start=flags&0x80 di L19), jadi AFIRST hanya
-        // bila bit itu SET. Kondisi lama terbalik: RGB->
-        // RGBA filler-after selalu "invalid
-        // transformations" di rev (batch53 png direct7
-        // orig malloc(86) IDAT vs rev free cleanup;
-        // sim host rev error yang sama).
-        if ((png_ptr->flags & 0x80u) != 0)
+        // Batch55: bit 0x80 = filler AFTER, jadi AFIRST
+        // hanya bila bit CLEAR (kembali ke kondisi
+        // pra-batch54, kini konsisten dengan arg
+        // add_alpha + row at_start yang juga dibalik;
+        // batch54 kondisi set hanya benar karena arg
+        // lama terbalik).
+        if ((png_ptr->flags & 0x80u) == 0)
             actual |= 0x20;
-        if (compose == 2 && (png_ptr->flags & 0x80u) != 0)
+        if (compose == 2 && (png_ptr->flags & 0x80u) == 0)
             png_error(png_ptr,
                       "png_read_image: invalid transformations");
     }

@@ -3880,8 +3880,9 @@ void CVehicle::FlyingControl(eFlightModel model, float skid,
     switch (model) {
     case FLIGHTMODEL_DODO: {
         float airSpeed = std::sqrt(Dot(vel, vel));
-        if (airSpeed <= 0.0f)
-            return;
+        // No airSpeed==0 early return (batch54 self
+        // @106: orig propagates the 0/0 fractions into
+        // the move/turn speeds, NaN lane; rev returned).
         float scale = fwdSpeed * fwdSpeed * Dot(vel, vel);
         float sideFrac = -Dot(vel, right) / airSpeed;
         float upFrac = -Dot(vel, up) / airSpeed;
@@ -4006,7 +4007,8 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boat,
                                   float& lastImmersion, bool,
                                   bool) {
     if (!(At<uint8>(this, 0x65) & 1)) {
-        lastImmersion = 0.0f;
+        // Batch54 aux @602: orig retains the seeded
+        // lastImmersion when not in water; rev zeroed it.
         return;
     }
     float immersion = std::max(0.0f, lastImmersion);

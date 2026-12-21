@@ -2831,6 +2831,37 @@ void case_batch3_mpg123(dt::Ctx& c) {
                         (fraction
                              ? doubleDump(fraction + fi * 16, 16)
                              : std::string("-")));
+                // Batch55 diagnostik: fraction+decwinmax+bo
+                // cocok batch54 tapi sat 183 vs 230. Hash
+                // decwin penuh + riwayat buf0/buf1 kedua
+                // kanal + 32 sample output pertama
+                // membedakan tabel decwin vs riwayat dct64
+                // vs sum synth.
+                {
+                    std::string dh = decwin
+                        ? hashBytes((const unsigned char*)decwin,
+                                    544 * 8)
+                        : std::string("-");
+                    std::string bh;
+                    for (int ch = 0; ch < 2; ++ch)
+                        for (int b = 0; b < 2; ++b) {
+                            const unsigned char* bp =
+                                atc<const unsigned char*>(
+                                    mh, 0x4830 + ch * 16 + b * 8);
+                            bh += bp ? hashBytes(bp, 256 * 8)
+                                     : std::string("-");
+                            bh += ";";
+                        }
+                    std::string oh;
+                    if (buf)
+                        for (int i = 0; i < 32 && i * 2 + 1 < fill;
+                             ++i)
+                            oh += num((short)(buf[i * 2] |
+                                              (buf[i * 2 + 1] << 8))) +
+                                  ",";
+                    out("synthdiag decwin=" + dh + " bufs=" + bh +
+                        " out0=" + oh);
+                }
                 out("synth decwinmax=" +
                     num((long long)(dw * 1000)) +
                     " maxoutburst=" +
@@ -3885,13 +3916,11 @@ int jpegFillInput(void* cinfo) {
     // dan hasil kedua sisi bisa dibandingkan, bukan
     // timeout tanpa firstFail. Fill sah per skrip << 32
     // (stream sekali + EOI sesekali).
-    if (g_jpegFillCount >= 32) {
-        // Batch54: cap batch53 return FALSE tidak
-        // menyembuhkan timeout -- pemanggil yang
-        // mengabaikan suspend mengulang fill tanpa log
-        // baru. Raise agar crash-guard mengubah timeout
-        // jadi fail bernama skrip+sisi+log cap ini.
-        recOut("src.fill_input_buffer cap=32");
+    if (g_jpegFillCount >= 40) {
+        // Backstop: pemanggil mengabaikan suspend FALSE
+        // berulang. Raise agar crash-guard mengubah
+        // timeout jadi fail bernama skrip+sisi+log cap.
+        recOut("src.fill_input_buffer cap=40");
         ++g_jpegFillCount;
         std::raise(SIGSEGV);
         return 0;
@@ -3899,21 +3928,29 @@ int jpegFillInput(void* cinfo) {
     unsigned char* src = at<unsigned char*>((unsigned char*)cinfo,
                                             0x28);
     int r = 0;
-    if (g_jpegFillCount == 0 && g_jpegStream) {
+    if (g_jpegFillCount == 0 && g_jpegStream &&
+        g_jpegStreamLen > 0) {
         at<const unsigned char*>(src, 0) = g_jpegStream;
         at<size_t>(src, 8) = g_jpegStreamLen;
         r = 1;
-    } else {
-        // Batch50: kontrak jpeg_source_mgr fill_input_buffer
-        // tidak boleh return FALSE kecuali suspend; source
-        // mgr standar menyisipkan marker EOI. Return 0 lama
-        // membuat decoder memanggil fill berulang tanpa
-        // kemajuan -> timeout 10s case_batch3_jpeg
-        // (batch48+49, skrip terpotong/kosong).
+    } else if (g_jpegFillCount <= 1) {
+        // Batch55: EOI hanya SEKALI, dan fill tidak pernah
+        // menyediakan buffer 0 byte. Sim host rev
+        // batch55: raster kind3 (len 0) fill 0 byte ->
+        // INPUT_BYTE underflow bytes_in_buffer, decoder
+        // membaca memori sesudah copy tanpa memanggil
+        // fill lagi (hang tanpa cap kena, timeout
+        // batch54); kind2 (terpotong 100) EOI berulang
+        // dikonsumsi sebagai data DQT -> fill loop.
+        // Sesudah EOI sekali, fill berikut return FALSE
+        // (suspend sah): InputByte gagal, read_markers/
+        // decode_mcu return 0, pemanggil berhenti.
         static const unsigned char kEoi[2] = {0xff, 0xd9};
         at<const unsigned char*>(src, 0) = kEoi;
         at<size_t>(src, 8) = 2;
         r = 1;
+    } else {
+        r = 0; // suspend: stream habis sesudah EOI
     }
     ++g_jpegFillCount;
     recOut("src.fill_input_buffer(cinfo=" + ptrTag(cinfo) +
@@ -4074,7 +4111,13 @@ void case_batch3_jpeg(dt::Ctx& c) {
             fillPattern(g_rasterBuf, 512 * 8 * 4, 7);
             size_t len = sizeof kJpeg16x8;
             if (kind == 2) len = 100; // terpotong: header gagal
-            if (kind == 3) len = 0;
+            // Batch55: kind3 len 0 -> fill 0 byte underflow
+            // INPUT_BYTE (hang) atau EOI -> JERR_NO_SOI
+            // error_exit exit(1) kedua sisi (tak
+            // terbanding). len 4 = SOI+APP0 tanpa length:
+            // header suspend sesudah EOI+FALSE, rc 0
+            // (sim host rev).
+            if (kind == 3) len = 4;
             unsigned char* src = makeSrc(fab, kJpeg16x8, len);
             g_pre.mutateMode = 1273;
             g_mutateHook = [&](int) {

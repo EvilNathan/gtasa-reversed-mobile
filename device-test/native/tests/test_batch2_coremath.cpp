@@ -909,6 +909,12 @@ struct Capture {
     uint64_t stack[8];
     uint64_t retX;
     double retD[3];
+    uint64_t padX30; // x30 tersimpan trampolin @224
+    // batch55: sret WAJIB @232 (str x8 trampolin);
+    // tanpa pad ini sret @224 membaca x30 (alamat
+    // kembali) dan handler mulmatmat menulis hasil
+    // ke alamat kembali -> crash sig11 kedua sisi
+    // sesudah operator= pertama (batch54 dettach).
     uint64_t sret; // x8, offset 232 di frame trampolin
 };
 float capFloat(Capture& cap, int sidx, int& stackIdx) {
@@ -1142,7 +1148,23 @@ extern "C" void b2cm_handler(int id, Capture* capPtr) {
         const char* l =
             g_lineIdx < g_lines.size() ? g_lines[g_lineIdx] : nullptr;
         ++g_lineIdx;
-        preset.str = l;
+        // batch55: LoadLine asli mengembalikan buffer
+        // statis ms_line yang BISA ditulis caller
+        // (strtok di LoadPathSplines, memcpy line+5 di
+        // LoadLevel). Preset lama mengembalikan pointer
+        // literal g_lines di .rodata -> strtok menulis
+        // separator = crash sig11 kedua sisi sesudah
+        // LoadLine "0 0 0 1" (batch54 playercam).
+        // Salin ke buffer writable perekam (ditimpa
+        // tiap panggilan, seperti ms_line).
+        static char lineBuf[1024];
+        if (l) {
+            std::strncpy(lineBuf, l, sizeof(lineBuf) - 1);
+            lineBuf[sizeof(lineBuf) - 1] = '\0';
+            preset.str = lineBuf;
+        } else {
+            preset.str = nullptr;
+        }
     } else if (sem == "readline") {
         // batch49: preset g_lines yang sama, tetapi
         // ditulis ke buffer ms_line badan LoadLine
@@ -1225,6 +1247,10 @@ extern "C" void b2cm_handler(int id, Capture* capPtr) {
             r[13] = a[1] * b[12] + a[5] * b[13] + a[9] * b[14] + a[13];
             r[14] = a[2] * b[12] + a[6] * b[13] + a[10] * b[14] + a[14];
             std::memcpy(o, r, 0x40);
+            // batch55: ekor CMatrix 0x40..0x50 =
+            // m_pRwMat null + m_owner 0 (operator*
+            // asli), bukan sampah stack temp.
+            std::memset(o + 16, 0, 0x10);
             line += ",sret=" + matTag(o);
         }
     } else if (sem == "normalise") {
@@ -2591,21 +2617,27 @@ DT_TEST(batch2_coremath, batch2_coremath_d0,
              // F7+0x18 orig 0 rev &gDummyMatrix dan
              // VIRT@72 hilang di rev.
              at<void*>(fab(7), 0x18) = nullptr;
-             // batch54: D0 CPlaceable orig tidak me-reset
-             // vptr (badan ter-inline, pola dummy-store),
-             // rev me-reset ke vtable CPlaceable rev;
-             // CEntity D0 orig lalu dispatch virtual
-             // DeleteRwObject lewat vtable fabrikasi
-             // (VIRT@72), rev devirtualisasi. Seed ulang
-             // vptr fabrikasi: dispatch simetris kedua
-             // sisi, want VIRT@72 terpenuhi orig+rev.
+             // batch54: seed ulang vptr fabrikasi sesudah
+             // D0 CPlaceable (orig tidak me-reset vptr,
+             // rev me-reset) agar state vptr simetris.
+             // batch55 TERAMATI A/B batch53+54: log+state
+             // +ret kedua sisi IDENTIK dan satu-satunya
+             // failure want-missing VIRT@72 -- want hanya
+             // dicek di log ORIG (runScripts joined =
+             // logs[0]), jadi orig pun tidak dispatch
+             // virtual DeleteRwObject lewat vtable
+             // fabrikasi (m_pRwObject null + devirtualisasi
+             // destruktor kedua sisi). Want mustahil itu
+             // dicabut; klaim CEntity D0 tetap dipanggil
+             // literal dan dibandingkan log/state/ret.
              seedVptr(fab(7));
              void* r2 = callClaim<D0Fn>("CEntity::~CEntity", f[1],
                                         (void*)fab(7));
              return ptrTag(r0) + "," + ptrTag(r1) + "," + ptrTag(r2);
          },
          {"CALL CPhysical::~CPhysical",
-          "CALL CPlaceable::~CPlaceable", "VIRT@72[sink](F7"},
+          "CALL CPlaceable::~CPlaceable",
+          "CALL CEntity::~CEntity"},
          {"ReturnRealTimeShadow"}},
     };
     runScripts(c, claims, 5, scripts, "d0");

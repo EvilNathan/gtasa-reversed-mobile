@@ -2225,7 +2225,15 @@ void png_do_read_transformations(Png* png, RowInfo* info) {
         int sample_bytes = info->bit_depth / 8;
         int src_stride = channels * sample_bytes;
         int dst_stride = src_stride + sample_bytes;
-        bool at_start = (png->flags & 0x80) != 0;
+        // Batch55: bit 0x80 = filler AFTER (at_start bila
+        // bit clear), pola TERAMATI write transformations
+        // L20 at_start = 1 & ~(flags>>7). Model lama
+        // terbalik tapi terkompensasi arg add_alpha
+        // terbalik di L18: piksel sama, snapshot flags
+        // beda (batch54 direct7 orig flags=007050ca rev
+        // 0070504a). set_filler flags==1 -> bit set
+        // terverifikasi lib2, tidak diubah.
+        bool at_start = (png->flags & 0x80) == 0;
         for (uint32_t i = info->width; i-- > 0;) {
             uint8_t* src = data + i * src_stride;
             uint8_t* dst = data + i * dst_stride;

@@ -350,6 +350,24 @@ BlockState deflate_stored(DeflateState* s, int flush) {
     return last ? BlockState::finish_done : BlockState::block_done;
 }
 
+// Batch55: tally inline deflate_fast/slow TIDAK menaikkan
+// matches. TERAMATI batch54 deflate2 (slow, noflush) snap
+// matches orig=0 rev=36, field lain sama persis;
+// _tr_tally langsung (trees kind2/3) orig menaikkan
+// matches, jadi bedanya di jalur deflate, bukan _tr_tally.
+// matches tidak dibaca siapa pun di rev.
+int tally_inline(DeflateState* s, unsigned dist, unsigned lc) {
+    s->dist_buf[s->last_lit] = static_cast<std::uint16_t>(dist);
+    s->l_buf[s->last_lit++] = static_cast<unsigned char>(lc);
+    if (dist == 0) {
+        s->dyn_ltree[lc].freq++;
+    } else {
+        s->dyn_ltree[length_code_of(lc) + kEndBlock + 1].freq++;
+        s->dyn_dtree[dist_code_of(dist)].freq++;
+    }
+    return (s->last_lit == s->lit_bufsize - 1) ? 1 : 0;
+}
+
 BlockState deflate_fast(DeflateState* s, int flush) {
     ensure_strm(s);
     ensure_buffers(s);
@@ -383,7 +401,7 @@ BlockState deflate_fast(DeflateState* s, int flush) {
                 if (match_length == kMinMatch) match_length = kMinMatch - 1;
             }
             if (match_length >= kMinMatch) {
-                bflush = _tr_tally(s, dist,
+                bflush = tally_inline(s, dist,
                                    match_length - kMinMatch) != 0;
                 s->lookahead -= match_length;
                 if (match_length <= s->max_lazy_match &&
@@ -403,12 +421,12 @@ BlockState deflate_fast(DeflateState* s, int flush) {
                     }
                 }
             } else {
-                bflush = _tr_tally(s, 0, s->window[s->strstart]) != 0;
+                bflush = tally_inline(s, 0, s->window[s->strstart]) != 0;
                 s->lookahead--;
                 s->strstart++;
             }
         } else {
-            bflush = _tr_tally(s, 0, s->window[s->strstart]) != 0;
+            bflush = tally_inline(s, 0, s->window[s->strstart]) != 0;
             s->lookahead--;
             s->strstart++;
         }
@@ -476,7 +494,7 @@ BlockState deflate_slow(DeflateState* s, int flush) {
         if (s->prev_length >= kMinMatch &&
             s->match_length <= s->prev_length) {
             unsigned max_insert = s->strstart + s->lookahead - kMinMatch;
-            bflush = _tr_tally(s, s->strstart - 1 - s->prev_match,
+            bflush = tally_inline(s, s->strstart - 1 - s->prev_match,
                                s->prev_length - kMinMatch) != 0;
             s->lookahead -= s->prev_length - 1;
             s->prev_length -= 2;
@@ -502,7 +520,7 @@ BlockState deflate_slow(DeflateState* s, int flush) {
                 }
             }
         } else if (s->match_available) {
-            bflush = _tr_tally(
+            bflush = tally_inline(
                          s, 0, s->window[s->strstart - 1]) != 0;
             s->lookahead--;
             s->strstart++;
@@ -526,7 +544,7 @@ BlockState deflate_slow(DeflateState* s, int flush) {
         }
     }
     if (s->match_available) {
-        _tr_tally(s, 0, s->window[s->strstart - 1]);
+        tally_inline(s, 0, s->window[s->strstart - 1]);
     }
     int last = (flush == Z_FINISH) ? 1 : 0;
     _tr_flush_block(s,

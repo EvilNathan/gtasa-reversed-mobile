@@ -1031,6 +1031,19 @@ extern "C" void ReverbUpdate(L37ReverbState* s, L37AlcDevice* device,
             static_cast<int32_t>(densityScale * lateTaps[k] * rate);
     float diffAngle = diffusion * 1.0471975803375244f; // pi/3
     float cosDiff = ::cosf(diffAngle);
+    // Batch55: barrier agar compiler tidak menggabung
+    // cosf+sinf(diffAngle) jadi sincosf (tak terpatch
+    // recorder GOT). TERAMATI batch54 ReverbUpdate verb
+    // log @5 orig cosf(x=3f567750) vs rev powf allpass:
+    // prefix cosf(lp)+4 powf early cocok, cos/sin
+    // diffusion rev hilang dari log = sincosf.
+#if defined(__aarch64__)
+    __asm__ volatile("" : "+w"(diffAngle));
+#elif defined(__x86_64__)
+    __asm__ volatile("" : "+x"(diffAngle));
+#else
+    __asm__ volatile("" : "+m"(diffAngle));
+#endif
     F(s, 0x134) = ::sinf(diffAngle) / 1.7320507764816284f / rate;
     float decayTime = F(props, 0x14);
     float decayRatio = F(props, 0x18);

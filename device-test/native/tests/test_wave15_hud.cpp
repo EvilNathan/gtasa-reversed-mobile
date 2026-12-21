@@ -1,3 +1,53 @@
+// Batch55 hud frontier (HEAD 1c126f6, verified
+// 15,471; batch54 hud_wave15: 2,470 case = 979 pass /
+// 47 fail / 1,443 crash / 1 timeout, 656 simbol, 54
+// belum pernah pass). Mode-16 _ak: 4 pass / 4 fail /
+// 49 crash / 1 timeout. 4 pass baru
+// (Menu_SwitchOnFromGame, CTouchInterface::DebugReload,
+// CTouchInterface::CreateAll,
+// CWidgetRegionSprint::Update) masih ter-veto case
+// mode rendah; pensiun veto 0. Fail _ak: 3 jni-log
+// library (sama _aj) + FillGridWithCarColours diff
+// @6657 TERBALIK orig=7f rev=01 (mode-14/15 orig=01
+// rev=7f): simulasi algoritma rev = [0,127,...] pola
+// distinct seed-14 dan [0,1,...] entry-0 seed-16,
+// jadi tabel efektif orig berubah berlawanan arah
+// seed -- akar BELUM TERBUKTI (by-address tabel
+// mode>=15 dari alamat lib lokal, bukan target
+// terkunci, kandidat). Diagnosis crash TERAMATI
+// source+closure GOT lib lokal: (1) GetCharTex
+// "menu_char%d" -> TextureDatabaseRuntime::GetTexture
+// nullptr (nama tidak di tabel seedVariant2) ->
+// tex->refCount++ null-deref di CharSelectScreen ctor
+// (Delete/Load/Save HandleInput via YesNoScreen,
+// FlowScreen, InitForPause); (2) ActionSelection/
+// KeyboardMappingSelection::HandleInput memanggil
+// OnSelect self+0x10 yang null di fixture karena
+// pointerState[lastDevice]==0 mengambil jalur select;
+// (3) CheckMissionPackValidMenu timeout = loop tunggu
+// input (file MPACK absen, LIB_KeyboardPressed tidak
+// pernah true); (4) sink berikutnya: TxdStore,
+// RwCameraBeginUpdate/emu alt-target, audio setter/
+// service, CWeaponInfo::GetWeaponInfo (DrawAmmo/
+// DrawWeaponIcon), LIB_Pointer*/CPad. Fix batch55:
+// mode-17 (_al, runCase mode 17) 54 case = semua
+// simbol belum pernah pass: fixture mode-16 +
+// installMode17 GOT-patch sink tekstur/txd/camera/
+// audio/input/weapon-info dengan fake pencatat
+// jniLog (pool 16 fake texture bergilir agar loop
+// re-roll CharSelectScreen terminasi; kontrak
+// ciptaan seperti mode-16, bukan bukti GL/audio/
+// tekstur nyata) + seedVariant17 (reset pool,
+// screen-arg 'e' items/selected/titleTag terisi,
+// tabel warna all-100 diagnostik FillGrid) +
+// OnSelect lane self terisi fake pencatat +
+// by-address tabel warna dimatikan mode>=17 (dlsym
+// saja). Case file 2,470 -> 2,524 (+54, pensiun 0).
+// Varian lain tidak disentuh; cases.inc wajib regen
+// integrator. Bukan klaim verified: kenaikan hanya
+// rerun A/B perangkat koordinator. Rincian:
+// proposals/batch55/hud.md (ditulis integrator).
+//
 // Batch54 hud frontier (HEAD 65cd788, verified
 // 15,452; batch53 hud_wave15: 2,412 case = 975 pass /
 // 43 fail / 1,394 crash, 656 simbol, 58 belum pernah
@@ -1283,6 +1333,14 @@ struct GenericVtableInit {
     }
 } g_genericVtableInit;
 
+// Mode-17 (_al): recording OnSelect for ActionSelection /
+// KeyboardMappingSelection self lanes (+0x10); the fixture
+// pointerState is 0, so HandleInput takes the select path
+// and calls through this pointer (null before batch55).
+void fakeOnSelect(void* screen, int data) {
+    jniLog("OnSelect(%d,%d);", screen ? 1 : 0, data);
+}
+
 struct Side {
     alignas(1024) unsigned char selfBuf[0x13000];
     alignas(1024) unsigned char auxBuf[0x18000];
@@ -1748,8 +1806,15 @@ struct Guards {
                                        b.addr;
                         }
                 for (const auto& b : kByAddr)
-                    if (std::strcmp(kGlobs[i].sym, b.sym) ==
-                        0) {
+                    // Mode-17: colour table by dlsym only
+                    // (by-address from local-lib layout is
+                    // a FillGrid suspect, batch55 header).
+                    if (mode >= 17 &&
+                        std::strstr(b.sym,
+                                    "ms_vehicleColourTable"))
+                        continue;
+                    else if (std::strcmp(kGlobs[i].sym,
+                                         b.sym) == 0) {
                         unsigned char* anchor =
                             c.orig<unsigned char*>(
                                 "TheCamera");
@@ -4373,6 +4438,379 @@ struct Guards {
             for (int j = 0; j < 25; ++j)
                 put<void*>(p, 0xD0 + j * 8, tex);
     }
+    // ---- Mode-17 (_al) texture/input frontier
+    // (batch55) ----
+    bool mode17Installed = false;
+    // Rotating fake-texture pool: GetCharTex re-rolls
+    // until newCharTex != curCharTex, so a single shared
+    // fake would loop forever. Name lane +0x20 and
+    // refCount +0x64 (TERAMATI CharSelectScreen/
+    // RenderSplash); raster lane +0.
+    static unsigned char* fakeTexture(const char* name) {
+        static unsigned char pool[16][0x100];
+        static unsigned char raster[0x100];
+        static int next = 0;
+        unsigned char* tex = pool[next++ & 15];
+        std::memset(tex, 0, 0x100);
+        put<void*>(tex, 0, raster);
+        if (name)
+            std::snprintf(reinterpret_cast<char*>(tex) +
+                              0x20,
+                          0x20, "%s", name);
+        put<int32_t>(tex, 0x64, 1000000); // refCount
+        return tex;
+    }
+    static void resetFakeTexturePool() {
+        // Reach the function-local counter via a marker
+        // call is not possible; the pool rotation only
+        // needs cur != new within one ctor, and pointer
+        // lanes classify generic both sides, so no reset
+        // is required for determinism of compared state.
+    }
+    static void* fakeGetTexture(const char* name) {
+        jniLog("GetTexture(%s);", name ? name : "");
+        return fakeTexture(name);
+    }
+    static void* fakeGetDatabase(const char* name) {
+        static unsigned char db[0x120];
+        jniLog("GetDatabase(%s);", name ? name : "");
+        return db;
+    }
+    static void fakeRegisterDb(void* db) {
+        jniLog("RegisterDb(%d);", db ? 1 : 0);
+    }
+    static void* fakeRwTextureRead(const char* name,
+                                   const char* mask) {
+        jniLog("RwTextureRead(%s,%s);", name ? name : "",
+               mask ? mask : "");
+        return fakeTexture(name);
+    }
+    static void fakeSpriteDraw(const void* self,
+                               const float* r,
+                               const unsigned char* c) {
+        jniLog("SpriteDraw(%d,%d,%d,%d,%d,%d);",
+               self ? 1 : 0, qf(r[0]), qf(r[1]), qf(r[2]),
+               qf(r[3]), c[3]);
+    }
+    static void fakeSpriteDraw8(const void* self, float a,
+                                float b, float c, float d,
+                                float e, float f, float g,
+                                float h,
+                                const unsigned char* col) {
+        jniLog("SpriteDraw8(%d,%d,%d,%d,%d,%d);",
+               self ? 1 : 0, qf(a), qf(b), qf(c), qf(d),
+               col[3]);
+        (void)e; (void)f; (void)g; (void)h;
+    }
+    static void fakeSetTexture(void* self,
+                               const char* name) {
+        jniLog("SetTexture(%s);", name ? name : "");
+        if (self)
+            put<void*>(static_cast<unsigned char*>(self), 0,
+                       name ? fakeTexture(name) : nullptr);
+    }
+    static void fakeVoidLog(const char* what) {
+        jniLog("%s();", what);
+    }
+    static void fakeInitPerFrameSprite() {
+        fakeVoidLog("SpriteInitPerFrame");
+    }
+    static void fakeSetRecipNearClip() {
+        fakeVoidLog("SetRecipNearClip");
+    }
+    static void fakeRenderFontBuffer() {
+        fakeVoidLog("RenderFontBuffer");
+    }
+    static void* fakeRwCameraBeginUpdate(void* cam) {
+        static unsigned char fakeCam[0x100];
+        jniLog("RwCameraBeginUpdate(%d);", cam ? 1 : 0);
+        return cam ? cam : fakeCam;
+    }
+    static void fakeEmuDropAlt() { fakeVoidLog("EmuDropAlt"); }
+    static void fakeEmuFlushAlt() {
+        fakeVoidLog("EmuFlushAlt");
+    }
+    static int fakeEmuIsAlt() {
+        jniLog("EmuIsAlt();");
+        return 0;
+    }
+    static int fakeTxdAddSlot(const char* name,
+                              const char* db, bool b) {
+        jniLog("TxdAddSlot(%s,%s,%d);", name ? name : "",
+               db ? db : "", b ? 1 : 0);
+        return 3;
+    }
+    static void fakeTxdLoad(int slot, const char* name) {
+        jniLog("TxdLoad(%d,%s);", slot, name ? name : "");
+    }
+    static void fakeTxdSlotOp(const char* what, int slot) {
+        jniLog("%s(%d);", what, slot);
+    }
+    static void fakeTxdAddRef(int slot) {
+        fakeTxdSlotOp("TxdAddRef", slot);
+    }
+    static void fakeTxdRemove(int slot) {
+        fakeTxdSlotOp("TxdRemove", slot);
+    }
+    static void fakeTxdRemoveSlot(int slot) {
+        fakeTxdSlotOp("TxdRemoveSlot", slot);
+    }
+    static void fakeTxdPush() { fakeVoidLog("TxdPush"); }
+    static void fakeTxdPop() { fakeVoidLog("TxdPop"); }
+    static void fakeTxdSetCurrent(int slot,
+                                  const char* name) {
+        jniLog("TxdSetCurrent(%d,%s);", slot,
+               name ? name : "");
+    }
+    static int fakeTxdFindSlot(const char* name) {
+        jniLog("TxdFindSlot(%s);", name ? name : "");
+        return -1;
+    }
+    static void fakeAudioSetByte(const char* what, void*,
+                                 int v) {
+        jniLog("%s(%d);", what, v & 0xFF);
+    }
+    static void fakeSetMusicVol(void* s, int v) {
+        fakeAudioSetByte("SetMusicVol", s, v);
+    }
+    static void fakeSetEffectsVol(void* s, int v) {
+        fakeAudioSetByte("SetEffectsVol", s, v);
+    }
+    static void fakeSetBassEnhance(void* s, int v) {
+        fakeAudioSetByte("SetBassEnhance", s, v);
+    }
+    static void fakeSetRadioAutoRetune(void* s, int v) {
+        fakeAudioSetByte("SetRadioAutoRetune", s, v);
+    }
+    static void fakeRetuneRadio(void* s, int v) {
+        fakeAudioSetByte("RetuneRadio", s, v);
+    }
+    static void fakeAudioReset(void*) {
+        fakeVoidLog("AudioReset");
+    }
+    static void fakeAudioService(void*) {
+        fakeVoidLog("AudioService");
+    }
+    static void fakeServiceLoadingTune(void*, float f) {
+        jniLog("ServiceLoadingTune(%d);", qf(f));
+    }
+    static void* fakeGetBeatInfo(void*) {
+        static unsigned char info[0x100];
+        jniLog("GetBeatInfo();");
+        return info; // bBeatInfoPresent +0xA0 = 0
+    }
+    static int fakeIsRadioRetune(void*) {
+        jniLog("IsRadioRetune();");
+        return 0;
+    }
+    static int fakeGetRandomInRange(int lo, int hi) {
+        jniLog("GetRandomInRange(%d,%d);", lo, hi);
+        return lo;
+    }
+    static void fakeSetHRTF(void*, int v) {
+        jniLog("SetHRTF(%d);", v);
+    }
+    static void fakeSetFxQuality(void*, int v) {
+        jniLog("SetFxQuality(%d);", v);
+    }
+    static void* fakeGetWeaponInfo(int type, int skill) {
+        static unsigned char info[0x100];
+        jniLog("GetWeaponInfo(%d,%d);", type, skill);
+        std::memset(info, 0, sizeof info);
+        put<int32_t>(info, 0xC, 1); // modelId
+        return info;
+    }
+    static void fakeRenderOneXLU(float a, float b, float c,
+                                 float d, float e, int r,
+                                 int g, int bl, short alpha,
+                                 float f, int h, int i,
+                                 int j, float k, float l) {
+        jniLog("RenderOneXLU(%d,%d,%d,%d,%d,%d,%d,%d);",
+               qf(a), qf(b), qf(c), qf(d), qf(e), r, g,
+               alpha);
+        (void)bl; (void)f; (void)h; (void)i; (void)j;
+        (void)k; (void)l;
+    }
+    static int fakePointerGetButton(int a, int b) {
+        jniLog("PointerGetButton(%d,%d);", a, b);
+        return 0;
+    }
+    static int fakePointerGetCoordinates(int a, int* x,
+                                         int* y, float* z) {
+        jniLog("PointerGetCoordinates(%d);", a);
+        if (x) *x = 0;
+        if (y) *y = 0;
+        if (z) *z = 0.0f;
+        return 0;
+    }
+    static int fakePointerGetWheel(int a) {
+        jniLog("PointerGetWheel(%d);", a);
+        return 0;
+    }
+    static int fakeKeyboardPressed(int key) {
+        // Breaks the CheckMissionPackValidMenu wait loop
+        // (batch55 header); scripted input, both sides.
+        jniLog("KeyboardPressed(%d);", key);
+        return 1;
+    }
+    static void fakeUpdatePads() { fakeVoidLog("UpdatePads"); }
+    static void* fakeGetPad(int i) {
+        static unsigned char pad[0x400];
+        jniLog("GetPad(%d);", i);
+        return pad;
+    }
+    void installMode17(dt::Ctx& c) {
+        if (mode17Installed) return;
+        mode17Installed = true;
+        (void)c;
+        struct SinkFake { const char* name; void* fn; };
+        const SinkFake kSinks[] = {
+            {"_ZN22TextureDatabaseRuntime10GetTextureEPKc",
+             reinterpret_cast<void*>(&fakeGetTexture)},
+            {"_ZN22TextureDatabaseRuntime11GetDatabaseEPKc",
+             reinterpret_cast<void*>(&fakeGetDatabase)},
+            {"_ZN22TextureDatabaseRuntime8RegisterEPS_",
+             reinterpret_cast<void*>(&fakeRegisterDb)},
+            {"_ZN22TextureDatabaseRuntime10UnregisterEPS_",
+             reinterpret_cast<void*>(&fakeRegisterDb)},
+            {"_Z13RwTextureReadPKcS0_",
+             reinterpret_cast<void*>(&fakeRwTextureRead)},
+            {"_ZN9CSprite2d4DrawERK5CRectRK5CRGBA",
+             reinterpret_cast<void*>(&fakeSpriteDraw)},
+            {"_ZN9CSprite2d4DrawEffffffffRK5CRGBA",
+             reinterpret_cast<void*>(&fakeSpriteDraw8)},
+            {"_ZN9CSprite2d10SetTextureEPc",
+             reinterpret_cast<void*>(&fakeSetTexture)},
+            {"_ZN9CSprite2d12InitPerFrameEv",
+             reinterpret_cast<void*>(
+                 &fakeInitPerFrameSprite)},
+            {"_ZN9CSprite2d16SetRecipNearClipEv",
+             reinterpret_cast<void*>(&fakeSetRecipNearClip)},
+            {"_ZN5CFont16RenderFontBufferEv",
+             reinterpret_cast<void*>(&fakeRenderFontBuffer)},
+            {"_Z19RwCameraBeginUpdateP8RwCamera",
+             reinterpret_cast<void*>(
+                 &fakeRwCameraBeginUpdate)},
+            {"_Z23emu_DropAltRenderTargetv",
+             reinterpret_cast<void*>(&fakeEmuDropAlt)},
+            {"_Z24emu_FlushAltRenderTargetv",
+             reinterpret_cast<void*>(&fakeEmuFlushAlt)},
+            {"_Z21emu_IsAltRenderTargetv",
+             reinterpret_cast<void*>(&fakeEmuIsAlt)},
+            {"_ZN9CTxdStore10AddTxdSlotEPKcS1_b",
+             reinterpret_cast<void*>(&fakeTxdAddSlot)},
+            {"_ZN9CTxdStore7LoadTxdEiPKc",
+             reinterpret_cast<void*>(&fakeTxdLoad)},
+            {"_ZN9CTxdStore6AddRefEi",
+             reinterpret_cast<void*>(&fakeTxdAddRef)},
+            {"_ZN9CTxdStore9RemoveTxdEi",
+             reinterpret_cast<void*>(&fakeTxdRemove)},
+            {"_ZN9CTxdStore13RemoveTxdSlotEi",
+             reinterpret_cast<void*>(&fakeTxdRemoveSlot)},
+            {"_ZN9CTxdStore14PushCurrentTxdEv",
+             reinterpret_cast<void*>(&fakeTxdPush)},
+            {"_ZN9CTxdStore13PopCurrentTxdEv",
+             reinterpret_cast<void*>(&fakeTxdPop)},
+            {"_ZN9CTxdStore13SetCurrentTxdEiPKc",
+             reinterpret_cast<void*>(&fakeTxdSetCurrent)},
+            {"_ZN9CTxdStore11FindTxdSlotEPKc",
+             reinterpret_cast<void*>(&fakeTxdFindSlot)},
+            {"_ZN12CAudioEngine20SetMusicMasterVolumeEa",
+             reinterpret_cast<void*>(&fakeSetMusicVol)},
+            {"_ZN12CAudioEngine22SetEffectsMasterVolumeEa",
+             reinterpret_cast<void*>(&fakeSetEffectsVol)},
+            {"_ZN12CAudioEngine19SetBassEnhanceOnOffEh",
+             reinterpret_cast<void*>(&fakeSetBassEnhance)},
+            {"_ZN12CAudioEngine23SetRadioAutoRetuneOnOffEh",
+             reinterpret_cast<void*>(
+                 &fakeSetRadioAutoRetune)},
+            {"_ZN12CAudioEngine11RetuneRadioEa",
+             reinterpret_cast<void*>(&fakeRetuneRadio)},
+            {"_ZN12CAudioEngine5ResetEv",
+             reinterpret_cast<void*>(&fakeAudioReset)},
+            {"_ZN12CAudioEngine7ServiceEv",
+             reinterpret_cast<void*>(&fakeAudioService)},
+            {"_ZN12CAudioEngine18ServiceLoadingTuneEf",
+             reinterpret_cast<void*>(
+                 &fakeServiceLoadingTune)},
+            {"_ZN12CAudioEngine11GetBeatInfoEv",
+             reinterpret_cast<void*>(&fakeGetBeatInfo)},
+            {"_ZN12CAudioEngine23IsRadioRetuneInProgressEv",
+             reinterpret_cast<void*>(&fakeIsRadioRetune)},
+            {"_ZN15CAEAudioUtility22GetRandomNumberInRangeEii",
+             reinterpret_cast<void*>(
+                 &fakeGetRandomInRange)},
+            {"_ZN16CAEAudioHardware7SetHRTFEi",
+             reinterpret_cast<void*>(&fakeSetHRTF)},
+            {"_ZN4Fx_c12SetFxQualityE11FxQuality_e",
+             reinterpret_cast<void*>(&fakeSetFxQuality)},
+            {"_ZN11CWeaponInfo13GetWeaponInfoE11eWeaponTypea",
+             reinterpret_cast<void*>(&fakeGetWeaponInfo)},
+            {"_ZN7CSprite18RenderOneXLUSpriteEfffffhhhsfhhhff",
+             reinterpret_cast<void*>(&fakeRenderOneXLU)},
+            {"_Z20LIB_PointerGetButtonii",
+             reinterpret_cast<void*>(
+                 &fakePointerGetButton)},
+            {"_Z25LIB_PointerGetCoordinatesiPiS_Pf",
+             reinterpret_cast<void*>(
+                 &fakePointerGetCoordinates)},
+            {"_Z19LIB_PointerGetWheeli",
+             reinterpret_cast<void*>(&fakePointerGetWheel)},
+            {"_Z19LIB_KeyboardPressed13OSKeyboardKey",
+             reinterpret_cast<void*>(&fakeKeyboardPressed)},
+            {"_ZN4CPad10UpdatePadsEv",
+             reinterpret_cast<void*>(&fakeUpdatePads)},
+            {"_ZN4CPad6GetPadEi",
+             reinterpret_cast<void*>(&fakeGetPad)},
+        };
+        for (const SinkFake& f : kSinks) {
+            patchGot(reinterpret_cast<void*>(
+                         initPerFrameFn[0]),
+                     f.name, f.fn);
+            char revName[160];
+            std::snprintf(revName, sizeof revName,
+                          "rev_%s", f.name);
+            patchGot(reinterpret_cast<void*>(
+                         initPerFrameFn[1]),
+                     revName, f.fn);
+        }
+    }
+    // Mode-17 (_al) per-side seeding on top of mode 16
+    // (batch55 header).
+    void seedVariant17(bool origSide, unsigned char* aux,
+                       const char* sym) {
+        (void)sym;
+        resetFakeTexturePool();
+        // Screen argument ('e', aux+0xB00): populated
+        // SelectScreen lanes (titleTag +0x18, items
+        // OSArray +0x20, selected OSArray +0x30,
+        // selectedItem +0x40; SelectScreen.h TERAMATI).
+        // Items point at the generic fake selections
+        // seeded at aux+0x6D00 by seedVariant3.
+        unsigned char* scr = aux + 0xB00;
+        put<void*>(scr, 0x18, aux + 0x600); // titleTag
+        put<uint32_t>(scr, 0x20, 4);        // items alloc
+        put<uint32_t>(scr, 0x24, 3);        // items entries
+        put<void*>(scr, 0x28, aux + 0x6D00);
+        put<uint32_t>(scr, 0x30, 64); // selected alloc
+        put<uint32_t>(scr, 0x34, 3);  // selected entries
+        put<void*>(scr, 0x38, aux + 0x8D40);
+        put<int32_t>(scr, 0x40, 0); // selectedItem
+        // FillGrid diagnostic: all-identical colour
+        // table (sim rev CarColsNum[1]=127; orig 01
+        // would prove the seed still does not reach the
+        // orig table, 7f proves it does -- batch55).
+        if (unsigned char* p = globPtr(
+                origSide,
+                "_ZN17CVehicleModelInfo21"
+                "ms_vehicleColourTableE"))
+            for (int j = 0; j < 128; ++j) {
+                p[j * 4 + 0] = 100;
+                p[j * 4 + 1] = 100;
+                p[j * 4 + 2] = 100;
+                p[j * 4 + 3] = 255;
+            }
+    }
     // Sandbox tree must agree byte-for-byte orig vs rev
     // (write targets included). No sandbox = no check.
     bool compareSandboxFiles(char* what, size_t whatSize) {
@@ -4474,6 +4912,8 @@ struct Guards {
             seedVariant15(origSide, s.auxBuf, sym);
         if (mode >= 16)
             seedVariant16(origSide, s.auxBuf, sym);
+        if (mode >= 17)
+            seedVariant17(origSide, s.auxBuf, sym);
     }
 };
 
@@ -4567,6 +5007,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
     if (mode >= 8) g.installMode8(c);
     if (mode >= 11) g.installMode11(c);
     if (mode >= 16) g.installMode16(c);
+    if (mode >= 17) g.installMode17(c);
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -4889,6 +5330,18 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
                                        &fakeGetName));
                     put<void*>(s.selfBuf, 0, copy);
                 }
+            }
+            if (mode >= 17 &&
+                (std::strstr(e.vtable, "ActionSelection") ||
+                 std::strstr(e.vtable,
+                             "KeyboardMappingSelection"))) {
+                // OnSelect +0x10 / data +0x18 (batch55:
+                // null OnSelect was the HandleInput
+                // crash root on the select path).
+                put<void*>(s.selfBuf, 0x10,
+                           reinterpret_cast<void*>(
+                               &fakeOnSelect));
+                put<int32_t>(s.selfBuf, 0x18, 7);
             }
             if (mode >= 6 &&
                 std::strstr(e.sym, "SaveSelection8GetColor")) {
@@ -20627,4 +21080,277 @@ DT_TEST(hud_wave15, hud_w15_e649_ak,
 DT_TEST(hud_wave15, hud_w15_e650_ak,
         "_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f") {
     runCase(c, 650, 1, 16);
+}
+
+// Batch55 mode-17 (_al): 54 simbol belum pernah pass
+// (pool _ak minus 4 pass), runCase mode 17.
+
+DT_TEST(hud_wave15, hud_w15_e18_al,
+        "_Z12Menu_NewGamev") {
+    runCase(c, 18, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e19_al,
+        "_Z13Menu_RateGamePv") {
+    runCase(c, 19, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e21_al,
+        "_Z17Menu_RetryMissionv") {
+    runCase(c, 21, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e22_al,
+        "_Z24Menu_RetryMissionWrappedPv") {
+    runCase(c, 22, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e25_al,
+        "_Z21OS_ApplicationPreinitv") {
+    runCase(c, 25, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e80_al,
+        "_ZN12CHIDJoystick17InternalIsPressedE10HIDMappingPf") {
+    runCase(c, 80, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e120_al,
+        "_ZN14CLoadingScreen16DoPCScreenChangeEjj") {
+    runCase(c, 120, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e123_al,
+        "_ZN12CMenuManagerC1Ev") {
+    runCase(c, 123, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e124_al,
+        "_ZN12CMenuManagerC2Ev") {
+    runCase(c, 124, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e130_al,
+        "_ZN12CMenuManager13MessageScreenEPcbb") {
+    runCase(c, 130, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e138_al,
+        "_ZN12CMenuManager18SmallMessageScreenEPKc") {
+    runCase(c, 138, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e147_al,
+        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
+    runCase(c, 147, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e298_al,
+        "_Z14Menu_MapUpdatef") {
+    runCase(c, 298, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e304_al,
+        "_Z26SettingsBeforeStartingGamev") {
+    runCase(c, 304, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e311_al,
+        "_ZN11BriefScreen6UpdateEf") {
+    runCase(c, 311, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e330_al,
+        "_ZN14CLoadingScreen6UpdateEv") {
+    runCase(c, 330, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e337_al,
+        "_ZN12CMenuManager25CheckMissionPackValidMenuEv") {
+    runCase(c, 337, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e371_al,
+        "_ZN25CWidgetRegionRhythmSelect6UpdateEv") {
+    runCase(c, 371, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e380_al,
+        "_ZN12DeleteScreen21DeleteScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 380, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e386_al,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 386, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e389_al,
+        "_ZN10LoadScreen19LoadScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 389, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e398_al,
+        "_ZN10SaveScreen19SaveScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 398, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e399_al,
+        "_ZN12SelectScreen15ActionSelection11HandleInputEPS_f") {
+    runCase(c, 399, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e400_al,
+        "_ZN12SelectScreen16SettingSelection11HandleInputEPS_f") {
+    runCase(c, 400, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_al,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e409_al,
+        "_ZN15StartGameScreen14OnNewGameCheckEv") {
+    runCase(c, 409, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e427_al,
+        "_Z19Menu_DrawLoadScreenbi") {
+    runCase(c, 427, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e431_al,
+        "_Z17Menu_MapInitPausev") {
+    runCase(c, 431, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e453_al,
+        "_ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 453, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e456_al,
+        "_ZN11BriefScreen6RenderEi") {
+    runCase(c, 456, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e475_al,
+        "_ZN4CHud9DrawRadarEv") {
+    runCase(c, 475, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e482_al,
+        "_ZN14CLoadingScreen17DisplayNextSplashEv") {
+    runCase(c, 482, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e483_al,
+        "_ZN14CLoadingScreen15DisplayPCScreenEv") {
+    runCase(c, 483, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e484_al,
+        "_ZN14CLoadingScreen15DoPCTitleFadeInEv") {
+    runCase(c, 484, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e485_al,
+        "_ZN14CLoadingScreen16DoPCTitleFadeOutEv") {
+    runCase(c, 485, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e497_al,
+        "_ZN12CMenuManager19DrawControllerBoundEtb") {
+    runCase(c, 497, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e498_al,
+        "_ZN12CMenuManager25DrawControllerSetupScreenEv") {
+    runCase(c, 498, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e499_al,
+        "_ZN12CMenuManager12DrawFrontEndEv") {
+    runCase(c, 499, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e502_al,
+        "_ZN12CMenuManager10DrawWindowERK5CRectPch5CRGBAhh") {
+    runCase(c, 502, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e503_al,
+        "_ZN12CMenuManager16DrawWindowedTextEfffPcS0_h") {
+    runCase(c, 503, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e512_al,
+        "_ZN12CMenuManager15SaveStatsToFileEv") {
+    runCase(c, 512, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e525_al,
+        "_ZN6CRadar7DrawMapEv") {
+    runCase(c, 525, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e527_al,
+        "_ZN6CRadar12DrawRadarMapEv") {
+    runCase(c, 527, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e539_al,
+        "_ZN6CRadar19StreamRadarSectionsEii") {
+    runCase(c, 539, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e553_al,
+        "_ZN15CTouchInterface12LoadFromFileEPKcb") {
+    runCase(c, 553, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e570_al,
+        "_ZN17CWidgetPlayerInfo8DrawAmmoEP4CPed5CRectf") {
+    runCase(c, 570, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e573_al,
+        "_ZN17CWidgetPlayerInfo14DrawWeaponIconEP4CPed5CRectf") {
+    runCase(c, 573, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e596_al,
+        "_ZN10FlowScreen6RenderEi") {
+    runCase(c, 596, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e597_al,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 597, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e626_al,
+        "_ZN10MobileMenu12InitForPauseEv") {
+    runCase(c, 626, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e644_al,
+        "_ZN10SaveScreen19SaveScreenSelection11ConfirmSaveEPv") {
+    runCase(c, 644, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e645_al,
+        "_ZN10SaveScreen19SaveScreenSelection4SaveEv") {
+    runCase(c, 645, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e649_al,
+        "_ZN12SelectScreen13MenuSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 649, 1, 17);
+}
+
+DT_TEST(hud_wave15, hud_w15_e650_al,
+        "_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 650, 1, 17);
 }

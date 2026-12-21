@@ -168,8 +168,12 @@ void CTrailer::SetupSuspensionLines() {
     const CVector& boxMax = colModel->m_boxBound.m_vecMax;
     CColLine& support0 = colData->m_pLineArray[4];
     CColLine& support1 = colData->m_pLineArray[5];
-    support0.m_vecStart = boxMax;
-    support0.m_vecEnd = CVector(boxMax.x, boxMax.y, boxMin.z);
+    // Both support legs negate their box x (batch54
+    // trailer ctor/suspension aux @13059: line 4
+    // start.x orig=-1.0 rev=+1.0 in the symmetric
+    // fixture; rev had both legs at +x).
+    support0.m_vecStart = CVector(-boxMax.x, boxMax.y, boxMax.z);
+    support0.m_vecEnd = CVector(-boxMax.x, boxMax.y, boxMin.z);
     // -boxMin.x, not boxMin.x (TERAMATI asymmetry).
     support1.m_vecStart = CVector(-boxMin.x, boxMax.y, boxMax.z);
     support1.m_vecEnd = CVector(-boxMin.x, boxMax.y, boxMin.z);

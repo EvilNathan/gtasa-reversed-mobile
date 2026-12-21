@@ -1125,7 +1125,11 @@ Sink g_sinks[] = {
     {"_Z13RwMatrixScaleP11RwMatrixTagPK5RwV3d15RwOpCombineType", "RwMatrixScale", "mpi", 'P', "", "", ""},
     {"_Z13RwStreamCloseP8RwStreamPv", "RwStreamClose", "pp", 'P', "", "", ""},
     {"_Z13RwTextureReadPKcS0_", "RwTextureRead", "sp", 'P', "", "", ""},
-    {"_Z14AsciiToGxtCharPKcPt", "AsciiToGxtChar", "pq", 'I', "", "", ""},
+    // batch55: arg2 out-buffer GXT uint16* -- "pq" lama
+    // membaca isi out tak terinisialisasi (batch54
+    // render logdiff AsciiToGxtChar(stack,-1232775312)
+    // vs (stack,1920298860)); "pp" ptr-tag saja.
+    {"_Z14AsciiToGxtCharPKcPt", "AsciiToGxtChar", "pp", 'I', "", "", ""},
     {"_Z14OS_PointerLockb", "OS_PointerLock", "o", 'P', "", "", ""},
     {"_Z14OS_ThreadSleepi", "OS_ThreadSleep", "i", 'P', "", "", ""},
     {"_Z14RpClumpDestroyP7RpClump", "RpClumpDestroy", "p", 'P', "", "", ""},
@@ -1695,7 +1699,13 @@ Sink g_sinks[] = {
     {"_ZNK4CPed7IsAliveEv", "CPed::IsAlive", "p", 'I', "", "", ""},
     {"_ZNK4CPed8IsPlayerEv", "CPed::IsPlayer", "p", 'I', "", "", ""},
     {"_ZNK7CEntity13GetIsTouchingERK7CVectorf", "CEntity::GetIsTouching", "pVf", 'I', "", "", ""},
-    {"_ZNK7CEntity14GetBoundCentreER7CVector", "CEntity::GetBoundCentre", "pV", 'I', "boundcentre", "", ""},
+    // batch55: arg2 out-param CVector& -- spec "pV" lama
+    // membaca isi out SEBELUM sem boundcentre menulis
+    // (1,2,3): sampah stack kedua sisi beda -> logdiff
+    // palsu (batch54 physical orig vec 7eed9d40,...).
+    // "pp" = ptr-tag stack, nilai out dibandingkan
+    // lewat perilaku hilir/state.
+    {"_ZNK7CEntity14GetBoundCentreER7CVector", "CEntity::GetBoundCentre", "pp", 'I', "boundcentre", "", ""},
     {"_ZNK7CEntity14GetBoundCentreEv", "CEntity::GetBoundCentre#2", "p", 'P', "", "", ""},
     {"_ZNK7CMatrix14UpdateRwMatrixEP11RwMatrixTag", "CMatrix::UpdateRwMatrix", "pm", 'I', "matcopy2", "", ""},
     {"_ZNK7CWeapon11IsTypeMeleeEv", "CWeapon::IsTypeMelee", "p", 'I', "", "", ""},
@@ -1942,6 +1952,12 @@ struct Capture {
     uint64_t stack[8];
     uint64_t retX;
     double retD[3];
+    uint64_t padX30; // x30 tersimpan trampolin @224
+    // batch55: sret WAJIB @232 (str x8 trampolin);
+    // tanpa pad ini sret @224 membaca x30 (alamat
+    // kembali) dan handler mulmatmat menulis hasil
+    // ke alamat kembali -> crash sig11 kedua sisi
+    // sesudah operator= pertama (batch54 dettach).
     uint64_t sret; // x8, offset 232 di frame trampolin
 };
 float capFloat(Capture& cap, int sidx, int& stackIdx) {
@@ -2201,7 +2217,23 @@ extern "C" void b4cm_handler(int id, Capture* capPtr) {
         const char* l =
             g_lineIdx < g_lines.size() ? g_lines[g_lineIdx] : nullptr;
         ++g_lineIdx;
-        preset.str = l;
+        // batch55: LoadLine asli mengembalikan buffer
+        // statis ms_line yang BISA ditulis caller
+        // (strtok di LoadPathSplines, memcpy line+5 di
+        // LoadLevel). Preset lama mengembalikan pointer
+        // literal g_lines di .rodata -> strtok menulis
+        // separator = crash sig11 kedua sisi sesudah
+        // LoadLine "0 0 0 1" (batch54 playercam).
+        // Salin ke buffer writable perekam (ditimpa
+        // tiap panggilan, seperti ms_line).
+        static char lineBuf[1024];
+        if (l) {
+            std::strncpy(lineBuf, l, sizeof(lineBuf) - 1);
+            lineBuf[sizeof(lineBuf) - 1] = '\0';
+            preset.str = lineBuf;
+        } else {
+            preset.str = nullptr;
+        }
     } else if (sem == "alloc") {
         size_t sz = (size_t)argsX[0];
         size_t off = (g_allocOff + 15) & ~size_t(15);
@@ -2261,6 +2293,10 @@ extern "C" void b4cm_handler(int id, Capture* capPtr) {
             r[13] = a[1] * b[12] + a[5] * b[13] + a[9] * b[14] + a[13];
             r[14] = a[2] * b[12] + a[6] * b[13] + a[10] * b[14] + a[14];
             std::memcpy(o, r, 0x40);
+            // batch55: ekor CMatrix 0x40..0x50 =
+            // m_pRwMat null + m_owner 0 (operator*
+            // asli), bukan sampah stack temp.
+            std::memset(o + 16, 0, 0x10);
             line += ",sret=" + matTag(o);
         }
     } else if (sem == "normalise") {
@@ -4804,10 +4840,20 @@ DT_TEST(batch4_coremath, batch4_coremath_cam,
         {"_ZN4CCam19ProcessArrestCamOneEv", 0x4AB160},
         {"_ZN4CCam13Process_FlyByERK7CVectorfff", 0x54E18C},
     };
-    static const int sinkIds[] = {3,4,5,7,14,19,40,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,338,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,580,581,582,583,584,585,586,587,589,592,593,594,597,598,600,602,607};
+    // batch55: sink 14 FindPlayerPed + 589 CPed::IsPlayer
+    // TIDAK dipatch (badan asli kedua sisi). TERAMATI
+    // batch54 cam logdiff@3 orig FindPlayerPed(F15) vs
+    // rev GetTaskClimb(null): rev meng-CSE/inline
+    // FindPlayerPed(-1) berulang di CCam::Process,
+    // orig PLT tiap panggilan; camdw logdiff@1 orig
+    // IsPlayer(F15,ret=0 preset) vs rev tanpa log
+    // (inline, m_nPedType fab15=0 -> true) lalu cabang
+    // + titik crash beda. Badan asli membaca Players
+    // fab19->pPed fab15 / pedType yang sama kedua sisi.
+    static const int sinkIds[] = {3,4,5,7,19,40,44,64,70,77,86,88,92,93,94,99,106,123,132,153,169,170,171,195,215,216,223,231,238,239,241,245,271,280,281,282,289,297,301,303,306,308,309,310,311,313,315,316,319,320,321,323,324,326,327,328,329,333,335,336,338,340,343,346,347,348,349,355,383,406,407,409,410,411,413,439,441,442,444,445,453,456,465,468,469,470,492,505,508,531,573,575,578,579,580,581,582,583,584,585,586,587,592,593,594,597,598,600,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 14, patches, grestore,
-                   sinkIds, 112, "cam")) return;
+                   sinkIds, 110, "cam")) return;
     std::vector<Script> scripts0 = {{"cam utama", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
@@ -4905,10 +4951,12 @@ DT_TEST(batch4_coremath, batch4_coremath_camdw,
         {"_ZN4CCam9LookRightEb", 0x4AFBF0},
         {"_ZN4CCam18RotCamIfInFrontCarERK7CVectorf", 0x4B42F8},
     };
-    static const int sinkIds[] = {5,7,14,40,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,338,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,580,581,582,583,585,586,587,589,592,593,594,598,600,602,607};
+    // batch55: sink 14 FindPlayerPed + 589 IsPlayer
+    // tidak dipatch, alasan sama seperti case cam.
+    static const int sinkIds[] = {5,7,40,77,92,93,94,99,106,123,169,171,195,239,241,245,271,280,281,282,297,303,306,308,311,313,315,316,319,321,323,324,326,327,328,336,338,343,346,347,349,383,406,407,409,411,413,439,441,442,456,465,469,470,492,508,573,578,579,580,581,582,583,585,586,587,592,593,594,598,600,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
-                   sinkIds, 75, "camdw")) return;
+                   sinkIds, 73, "camdw")) return;
     std::vector<Script> scripts0 = {{"camdw utama", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
@@ -5291,6 +5339,13 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 10, patches, grestore,
                    sinkIds, 137, "loaders")) return;
+    // batch55: Load2dEffect menerima BARIS 2dfx, bukan
+    // nama file (FileLoader.cpp sscanf "%d %f %f %f %d"):
+    // arg filename lama membuat id/type tak
+    // terinisialisasi -> ms_modelInfoPtrs[id] null/
+    // asing -> Add2dEffect(null,asing) crash kedua
+    // sisi (batch54 loaders utama). Baris type1
+    // particle, id 400/401 = modelSeed fab5.
     std::vector<Script> scripts0 = {{"loaders utama", [] { commonSeed(); },
          [](const std::vector<void*>& f) {
              Vec3 tgt{1.0f, 2.0f, 3.0f}; Vec3 outVec{0,0,0}; (void)tgt;
@@ -5299,7 +5354,7 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
              callClaimVoid("CFileLoader::LoadLevel", f[0], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
              callClaimVoid("CFileLoader::LoadObjectTypes", f[1], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
              callClaimVoid("CFileLoader::LoadScene", f[2], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
-             callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
+             callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("400 1.0 2.0 3.0 1 particle"); });
              callClaimVoid("CStreaming::Init2", f[4], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
              callClaimVoid("CTempColModels::Initialise", f[5], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
              callClaimVoid("CTimeCycle::Initialise", f[6], [&](void* fn){ reinterpret_cast<void (*)(bool)>(fn)(true); });
@@ -5317,7 +5372,7 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
              callClaimVoid("CFileLoader::LoadLevel", f[0], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("DATA/TEST2.DAT"); });
              callClaimVoid("CFileLoader::LoadObjectTypes", f[1], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("DATA/TEST2.DAT"); });
              callClaimVoid("CFileLoader::LoadScene", f[2], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("DATA/TEST2.DAT"); });
-             callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("DATA/TEST2.DAT"); });
+             callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("401 -1.0 0.5 2.0 1 smoke"); });
              callClaimVoid("CStreaming::Init2", f[4], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
              callClaimVoid("CTempColModels::Initialise", f[5], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
              callClaimVoid("CTimeCycle::Initialise", f[6], [&](void* fn){ reinterpret_cast<void (*)(bool)>(fn)(false); });
@@ -5335,7 +5390,7 @@ DT_TEST(batch4_coremath, batch4_coremath_loaders,
              callClaimVoid("CFileLoader::LoadLevel", f[0], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
              callClaimVoid("CFileLoader::LoadObjectTypes", f[1], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
              callClaimVoid("CFileLoader::LoadScene", f[2], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
-             callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("data/test.dat"); });
+             callClaimVoid("CFileLoader::Load2dEffect", f[3], [&](void* fn){ reinterpret_cast<void (*)(const char*)>(fn)("400 1.0 2.0 3.0 1 particle"); });
              callClaimVoid("CStreaming::Init2", f[4], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
              callClaimVoid("CTempColModels::Initialise", f[5], [&](void* fn){ reinterpret_cast<void (*)()>(fn)(); });
              callClaimVoid("CTimeCycle::Initialise", f[6], [&](void* fn){ reinterpret_cast<void (*)(bool)>(fn)(true); });

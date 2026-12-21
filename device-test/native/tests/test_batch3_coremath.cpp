@@ -953,7 +953,13 @@ Sink g_sinks[] = {
     {"_ZNK19CPedGroupMembership10IsFollowerEPK4CPed", "CPedGroupMembership::IsFollower", "pp", 'I', "", "", ""},
     {"_ZNK4CPed8IsPlayerEv", "CPed::IsPlayer", "p", 'I', "", "", ""},
     {"_ZNK7CEntity13GetIsTouchingERK7CVectorf", "CEntity::GetIsTouching", "pVf", 'I', "", "", ""},
-    {"_ZNK7CEntity14GetBoundCentreER7CVector", "CEntity::GetBoundCentre", "pV", 'I', "boundcentre", "", ""},
+    // batch55: arg2 out-param CVector& -- spec "pV" lama
+    // membaca isi out SEBELUM sem boundcentre menulis
+    // (1,2,3): sampah stack kedua sisi beda -> logdiff
+    // palsu (batch54 physical orig vec 7eed9d40,...).
+    // "pp" = ptr-tag stack, nilai out dibandingkan
+    // lewat perilaku hilir/state.
+    {"_ZNK7CEntity14GetBoundCentreER7CVector", "CEntity::GetBoundCentre", "pp", 'I', "boundcentre", "", ""},
     {"_ZNK7CMatrix14UpdateRwMatrixEP11RwMatrixTag", "CMatrix::UpdateRwMatrix", "pm", 'I', "matcopy2", "", ""},
     {"_ZNK7CMatrix8UpdateRWEv", "CMatrix::UpdateRW", "p", 'I', "", "", ""},
     {"_ZNK8CVehicle12CanBeDeletedEv", "CVehicle::CanBeDeleted", "p", 'I', "", "", ""},
@@ -1189,6 +1195,12 @@ struct Capture {
     uint64_t stack[8];
     uint64_t retX;
     double retD[3];
+    uint64_t padX30; // x30 tersimpan trampolin @224
+    // batch55: sret WAJIB @232 (str x8 trampolin);
+    // tanpa pad ini sret @224 membaca x30 (alamat
+    // kembali) dan handler mulmatmat menulis hasil
+    // ke alamat kembali -> crash sig11 kedua sisi
+    // sesudah operator= pertama (batch54 dettach).
     uint64_t sret; // x8, offset 232 di frame trampolin
 };
 float capFloat(Capture& cap, int sidx, int& stackIdx) {
@@ -1448,7 +1460,23 @@ extern "C" void b3cm_handler(int id, Capture* capPtr) {
         const char* l =
             g_lineIdx < g_lines.size() ? g_lines[g_lineIdx] : nullptr;
         ++g_lineIdx;
-        preset.str = l;
+        // batch55: LoadLine asli mengembalikan buffer
+        // statis ms_line yang BISA ditulis caller
+        // (strtok di LoadPathSplines, memcpy line+5 di
+        // LoadLevel). Preset lama mengembalikan pointer
+        // literal g_lines di .rodata -> strtok menulis
+        // separator = crash sig11 kedua sisi sesudah
+        // LoadLine "0 0 0 1" (batch54 playercam).
+        // Salin ke buffer writable perekam (ditimpa
+        // tiap panggilan, seperti ms_line).
+        static char lineBuf[1024];
+        if (l) {
+            std::strncpy(lineBuf, l, sizeof(lineBuf) - 1);
+            lineBuf[sizeof(lineBuf) - 1] = '\0';
+            preset.str = lineBuf;
+        } else {
+            preset.str = nullptr;
+        }
     } else if (sem == "alloc") {
         size_t sz = (size_t)argsX[0];
         size_t off = (g_allocOff + 15) & ~size_t(15);
@@ -1508,6 +1536,10 @@ extern "C" void b3cm_handler(int id, Capture* capPtr) {
             r[13] = a[1] * b[12] + a[5] * b[13] + a[9] * b[14] + a[13];
             r[14] = a[2] * b[12] + a[6] * b[13] + a[10] * b[14] + a[14];
             std::memcpy(o, r, 0x40);
+            // batch55: ekor CMatrix 0x40..0x50 =
+            // m_pRwMat null + m_owner 0 (operator*
+            // asli), bukan sampah stack temp.
+            std::memset(o + 16, 0, 0x10);
             line += ",sret=" + matTag(o);
         }
     } else if (sem == "normalise") {
@@ -3618,9 +3650,20 @@ DT_TEST(batch3_coremath, batch3_coremath_physical,
         {"_ZN9CPhysical18ApplySoftCollisionEPS_R9CColPointRfS3_", 0x4E7A5C},
     };
     PatchSet patches; GlobalRestore grestore;
+    // batch55: GetBoundCentre(CVector&) di-exclude --
+    // TERAMATI batch54 logdiff@8 orig sink itu (centre
+    // preset perekam 1,2,3) vs rev operator*(mat,vec)
+    // centre asli 0,0,0: orig RemoveAndAdd/GetBoundRect
+    // memanggil overload out lewat PLT, rev meng-inline
+    // GetBoundRect + overload tanpa argumen. Badan asli
+    // kedua sisi (exclude simetris) menghitung centre
+    // yang sama lewat operator* sink di seberangnya;
+    // GetBoundCentre sendiri tidak diklaim di case ini.
     if (!setupCase(c, claims, 6, patches, grestore,
                    {"_ZN9CPhysical10ApplyForceE7CVectorS0_b",
-                    "_ZN9CPhysical8GetSpeedE7CVector"}, "physical")) return;
+                    "_ZN9CPhysical8GetSpeedE7CVector",
+                    "_ZNK7CEntity14GetBoundCentreER7CVector"},
+                   "physical")) return;
     auto seed = [] {
         commonSeed(); allVirt(1);
         physSeed(1, 4, 0, 100.0f);

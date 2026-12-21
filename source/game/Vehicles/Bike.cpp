@@ -2012,7 +2012,6 @@ void CBike::PreRender() {
         }
     }
 
-    float rearForkX = 0.0f;
     if (m_aBikeNodes[BIKE_FORKS_REAR]) {
         float angle = -std::asin(
             (m_aWheelSuspensionHeights[1] -
@@ -2026,7 +2025,6 @@ void CBike::PreRender() {
         matrix.ty += savedPos.y;
         matrix.tz += savedPos.z;
         matrix.UpdateRW();
-        rearForkX = matrix.tx;
     }
 
     // Front wheel + mudguard (node dereferenced unchecked).
@@ -2037,14 +2035,17 @@ void CBike::PreRender() {
                    colData->m_pLineArray[1].m_vecEnd.x) *
                       0.5f;
         float z = m_aWheelSuspensionHeights[0] - m_fForkZOffset;
+        // Front tx is the front node's own tx, not the
+        // rear fork's (batch54 aux @8144: orig retained
+        // seeded 10.4, rev wrote rear-fork 10.3).
+        matrix.Attach(&m_aBikeNodes[BIKE_WHEEL_FRONT]->modelling,
+                      false);
         CVector wheelPos(
-            rearForkX,
+            matrix.tx,
             y - (m_aWheelSuspensionHeights[0] -
                  m_aWheelOrigHeights[0]) *
                     m_fSteerAngleTan,
             z);
-        matrix.Attach(&m_aBikeNodes[BIKE_WHEEL_FRONT]->modelling,
-                      false);
         if (m_nWheelStatus[0] == 1) {
             matrix.SetRotate(m_aWheelPitchAngles[0], 0.0f,
                              std::sin(m_aWheelPitchAngles[0]) *
