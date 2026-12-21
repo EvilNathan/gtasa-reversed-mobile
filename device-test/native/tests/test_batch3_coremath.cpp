@@ -3508,7 +3508,16 @@ DT_TEST(batch3_coremath, batch3_coremath_renderer,
          {"CALL CRenderer::SetupMapEntityVisibility", "CALL CRenderer::SetupEntityVisibility",
           "CALL CRenderer::SetupBigBuildingVisibility"}, {}},
         {"renderer scan+construct+request",
-         [] { rendererSeed(); g_scanCoords = {{60, 60}, {15, 15}}; },
+         [] { rendererSeed(); g_scanCoords = {{60, 60}, {15, 15}};
+              // batch62: batch61 crash kedua sisi sesudah
+              // VIRT@16(F5,ret=1) di ScanSectorList --
+              // AsAtomicModelInfoPtr (slot2) hasil 1
+              // di-deref Renderer.cpp:1158
+              // At<uint16>(atomic,0x2C). Preset fab5,
+              // pola loaders batch48. Hanya skrip ini
+              // (render/visibility sudah lulus).
+              virtPreset(2, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}});
+              virtPreset(3, {Preset{0, 5, 0, nullptr, 0, {0, 0, 0}}}); },
          [](const std::vector<void*>& f) {
              using V = void (*)(); using VII = void (*)(int, int);
              callClaimVoid("CRenderer::ScanSectorList", f[7], [](void* fn){ reinterpret_cast<VII>(fn)(60, 60); });

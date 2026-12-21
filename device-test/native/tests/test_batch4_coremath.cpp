@@ -1144,7 +1144,7 @@ Sink g_sinks[] = {
     {"_Z16RpWorldAddCameraP7RpWorldP8RwCamera", "RpWorldAddCamera", "pp", 'P', "", "", ""},
     {"_Z16RtAnimInitializev", "RtAnimInitialize", "", 'I', "", "", ""},
     {"_Z16RwRenderStateGet13RwRenderStatePv", "RwRenderStateGet", "ip", 'P', "", "", ""},
-    {"_Z16RwRenderStateSet13RwRenderStatePv", "RwRenderStateSet", "pp", 'I', "", "", ""},
+    {"_Z16RwRenderStateSet13RwRenderStatePv", "RwRenderStateSet", "iu", 'I', "", "", ""}, // batch62: state enum + nilai void* (fogColour 0xFFxxxxxx asing sbg p)
     {"_Z16SaveGameForPause10eSaveTypesPc", "SaveGameForPause", "is", 'I', "", "", ""},
     {"_Z16TransformVectorsP5RwV3diRK7CMatrixPKS_", "TransformVectors#m", "pimV", 'I', "transformvectorsm", "", ""},
     {"_Z17FindPlayerVehicleib", "FindPlayerVehicle", "io", 'P', "", "", ""},
@@ -1640,7 +1640,7 @@ Sink g_sinks[] = {
     {"_ZN9CGangWars14GangWarGoingOnEv", "CGangWars::GangWarGoingOn", "", 'I', "", "", ""},
     {"_ZN9CIplStore10AddIplSlotEPKc", "CIplStore::AddIplSlot", "s", 'I', "", "", ""},
     {"_ZN9CIplStore11FindIplSlotEPKc", "CIplStore::FindIplSlot", "s", 'I', "", "", ""},
-    {"_ZN9CIplStore16SetupRelatedIplsEPKciPP7CEntity", "CIplStore::SetupRelatedIpls", "pip", 'I', "", "", ""},
+    {"_ZN9CIplStore16SetupRelatedIplsEPKciPP7CEntity", "CIplStore::SetupRelatedIpls", "sib", 'I', "", "", ""}, // batch62: nama string + array out &gpLoadedBuildings[n] (global DSO, asing sbg p)
     {"_ZN9CIplStore17RemoveRelatedIplsEi", "CIplStore::RemoveRelatedIpls", "i", 'I', "", "", ""},
     {"_ZN9CIplStore20LoadAllRemainingIplsEv", "CIplStore::LoadAllRemainingIpls", "", 'P', "", "", ""},
     {"_ZN9CIplStore22GetIplEntityIndexArrayEi", "CIplStore::GetIplEntityIndexArray", "i", 'P', "", "", ""},
@@ -2203,6 +2203,17 @@ extern "C" void b4cm_handler(int id, Capture* capPtr) {
             uint64_t v = capX(cap, xidx++, stackIdx);
             argsX[ai] = v;
             line += num((long long)v);
+            break;
+        }
+        case 'u': { // batch62: nilai void* RwRenderStateSet:
+            // int32/enum/warna fog (<=32-bit) dibandingkan
+            // sebagai nilai, pointer asli (tekstur fab)
+            // sebagai ptrTag.
+            uint64_t v = capX(cap, xidx++, stackIdx);
+            argsX[ai] = v;
+            line += v <= 0xFFFFFFFFull
+                        ? num((long long)v)
+                        : ptrTag((const void*)(uintptr_t)v);
             break;
         }
         case '2': {
@@ -5727,10 +5738,16 @@ DT_TEST(batch4_coremath, batch4_coremath_camera,
         {"_ZN7CCamera23CopyCameraMatrixToRWCamEb", 0x4BCA24},
         {"_ZN7CCamera20TryToStartNewCamModeEi", 0x4BD64C},
     };
-    static const int sinkIds[] = {3,4,5,7,14,19,26,27,28,30,39,40,44,63,64,66,70,75,77,80,86,88,89,92,93,94,97,98,99,101,106,123,127,132,153,169,170,171,178,182,183,195,215,216,223,228,231,238,239,241,245,271,280,281,282,289,295,296,297,299,301,303,306,307,308,309,310,311,313,315,316,318,319,320,321,323,324,326,327,328,329,332,333,334,335,336,337,338,339,340,342,343,346,347,348,349,350,355,357,383,406,407,408,409,410,411,413,439,440,441,442,444,445,449,451,453,456,458,459,465,468,469,470,489,490,492,505,508,510,531,573,575,576,578,579,580,581,582,583,584,585,586,587,588,589,592,593,594,597,598,599,600,602,607};
+    // batch62: sink 338 CPad::GetPad tidak dipatch
+    // (pola batch56 cam): batch61 camera #3 logdiff@7
+    // orig GetPad(0,F14) vs rev IsCoop -- rev
+    // meng-inline GetPad (array Pads), orig PLT.
+    // Badan asli &Pads[0], global Pads ter-seed nol
+    // kedua sisi.
+    static const int sinkIds[] = {3,4,5,7,14,19,26,27,28,30,39,40,44,63,64,66,70,75,77,80,86,88,89,92,93,94,97,98,99,101,106,123,127,132,153,169,170,171,178,182,183,195,215,216,223,228,231,238,239,241,245,271,280,281,282,289,295,296,297,299,301,303,306,307,308,309,310,311,313,315,316,318,319,320,321,323,324,326,327,328,329,332,333,334,335,336,337,339,340,342,343,346,347,348,349,350,355,357,383,406,407,408,409,410,411,413,439,440,441,442,444,445,449,451,453,456,458,459,465,468,469,470,489,490,492,505,508,510,531,573,575,576,578,579,580,581,582,583,584,585,586,587,588,589,592,593,594,597,598,599,600,602,607};
     PatchSet patches; GlobalRestore grestore;
     if (!setupCase(c, claims, 13, patches, grestore,
-                   sinkIds, 154, "camera")) return;
+                   sinkIds, 153, "camera")) return;
     // batch56: script mega dipecah per klaim (crash/logdiff
     // satu klaim tak lagi menutupi klaim lain; seed sama,
     // want hanya CALL klaim itu, absent sama.

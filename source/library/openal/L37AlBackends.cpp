@@ -15,7 +15,12 @@ static_assert(offsetof(L37Hrtf, next) == 0x30, "Hrtf next");
 static_assert(sizeof(L37Bs2b) == 0x68, "bs2b size");
 static_assert(offsetof(L37Bs2b, gain) == 0x30, "bs2b gain");
 
-int L37AlLogLevel = 0;
+// Batch62: gate log orig satu global LogLevel
+// 0x85d958 (TERAMATI GetHrtf 0x302804 GOT 0x851e60
+// -> LogLevel, cbz 0x302810). LogLevel terpisah
+// tak pernah di-seed alc_initconfig/fixture, jadi
+// GetHrtf kind2/3 rev tak log Incompatible format
+// (batch61 alc 53c/2f). Semua gate kini LogLevel.
 bool L37DisableEax = false;
 float L37EffectGain = 1.0f;
 const char* L37HrtfPathList = nullptr;
@@ -1951,7 +1956,7 @@ extern "C" void alc_null_probe(int type) {
     // AppendList(&alcAllDevicesList,"No Output") inlined
     // (TERAMATI orig 0x313a4c: realloc list 0x8b40c0 sebesar
     // size 0x8b40c8 + 11, size += 10, terminator kosong;
-    // gate log = LogLevel global, bukan L37AlLogLevel).
+    // gate log = LogLevel global).
     char* list = static_cast<char*>(std::realloc(
         alcAllDevicesList, alcAllDevicesListSize + 11));
     if (!list) {
@@ -2212,11 +2217,11 @@ bool validEvCount(uint32_t ev) { return ev - 5u < 124u; }
 // LoadHrtf00/01 inlined into GetHrtf in the binary; split here for clarity
 // (shortcut, same validation order/messages).
 L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
-    if (L37AlLogLevel >= 3)
+    if (LogLevel >= 3)
         al_print("(II)", "LoadHrtf", "Loading %s...\n", path);
     FILE* f = std::fopen(path, "rb");
     if (!f) {
-        if (L37AlLogLevel) al_print("(EE)", "LoadHrtf", "Could not open %s\n", path);
+        if (LogLevel) al_print("(EE)", "LoadHrtf", "Could not open %s\n", path);
         return nullptr;
     }
     char magic[8];
@@ -2226,14 +2231,14 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
     int16_t* coeffs = nullptr;
     uint8_t* delays = nullptr;
     auto fail = [&](const char* func) {
-        if (L37AlLogLevel) al_print("(EE)", func, "Failed to load %s\n", path);
+        if (LogLevel) al_print("(EE)", func, "Failed to load %s\n", path);
         std::free(azCount); std::free(evOffset);
         std::free(coeffs); std::free(delays);
         std::fclose(f);
         return nullptr;
     };
     if (std::fread(magic, 1, 8, f) != 8) {
-        if (L37AlLogLevel)
+        if (LogLevel)
             al_print("(EE)", "LoadHrtf", "Failed to read header from %s\n", path);
         std::fclose(f);
         return nullptr;
@@ -2242,20 +2247,20 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
     if (std::memcmp(magic, "MinPHR00", 8) == 0) v1 = false;
     else if (std::memcmp(magic, "MinPHR01", 8) == 0) v1 = true;
     else {
-        if (L37AlLogLevel)
+        if (LogLevel)
             al_print("(EE)", "LoadHrtf", "Invalid header in %s: \"%.8s\"\n", path, magic);
         std::fclose(f);
         return nullptr;
     }
     const char* func = v1 ? "LoadHrtf01" : "LoadHrtf00";
-    if (L37AlLogLevel >= 3)
+    if (LogLevel >= 3)
         al_print("(II)", "LoadHrtf", v1 ? "Detected data set format v1\n"
                                         : "Detected data set format v0\n");
     uint32_t rate = readU32LE(f);
     uint32_t irSize, evCount, irCount = 0;
     bool bad = false;
     if (rate != deviceRate) {
-        if (L37AlLogLevel)
+        if (LogLevel)
             al_print("(EE)", func, "HRIR rate does not match device rate: rate=%d (%d)\n",
                      static_cast<int>(rate), static_cast<int>(deviceRate));
         bad = true;
@@ -2269,13 +2274,13 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
         evCount = static_cast<uint8_t>(std::fgetc(f));
     }
     if (!validIrSize(irSize)) {
-        if (L37AlLogLevel)
+        if (LogLevel)
             al_print("(EE)", func, "Unsupported HRIR size: irSize=%d (%d to %d by %d)\n",
                      static_cast<int>(irSize), 8, 128, 8);
         bad = true;
     }
     if (!validEvCount(evCount)) {
-        if (L37AlLogLevel)
+        if (LogLevel)
             al_print("(EE)", func, "Unsupported elevation count: evCount=%d (%d to %d)\n",
                      static_cast<int>(evCount), 5, 128);
         return fail(func);
@@ -2284,7 +2289,7 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
     azCount = static_cast<uint8_t*>(std::malloc(evCount));
     evOffset = static_cast<uint16_t*>(std::malloc(evCount * 2));
     if (!azCount || !evOffset) {
-        if (L37AlLogLevel) al_print("(EE)", func, "Out of memory.\n");
+        if (LogLevel) al_print("(EE)", func, "Out of memory.\n");
         return fail(func);
     }
     if (!v1) {
@@ -2292,7 +2297,7 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
         for (uint32_t i = 0; i + 1 < evCount; ++i) {
             evOffset[i + 1] = readU16LE(f);
             if (evOffset[i + 1] <= evOffset[i]) {
-                if (L37AlLogLevel)
+                if (LogLevel)
                     al_print("(EE)", func, "Invalid evOffset: evOffset[%d]=%d (last=%d)\n",
                              static_cast<int>(i + 1), evOffset[i + 1], evOffset[i]);
                 bad = true;
@@ -2300,7 +2305,7 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
             uint32_t az = static_cast<uint16_t>(evOffset[i + 1] - evOffset[i]);
             azCount[i] = static_cast<uint8_t>(az);
             if (az - 1u >= 128u) {
-                if (L37AlLogLevel)
+                if (LogLevel)
                     al_print("(EE)", func, "Unsupported azimuth count: azCount[%d]=%d (%d to %d)\n",
                              static_cast<int>(i), static_cast<int>(az), 1, 128);
                 bad = true;
@@ -2308,7 +2313,7 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
         }
         uint32_t last = evCount - 1;
         if (irCount <= evOffset[last]) {
-            if (L37AlLogLevel)
+            if (LogLevel)
                 al_print("(EE)", func, "Invalid evOffset: evOffset[%d]=%d (irCount=%d)\n",
                          static_cast<int>(last), evOffset[last],
                          static_cast<int>(irCount));
@@ -2322,7 +2327,7 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
             uint32_t az = static_cast<uint8_t>(std::fgetc(f));
             azCount[i] = static_cast<uint8_t>(az);
             if (az - 1u >= 128u) {
-                if (L37AlLogLevel)
+                if (LogLevel)
                     al_print("(EE)", func, "Unsupported azimuth count: azCount[%d]=%d (%d to %d)\n",
                              static_cast<int>(i), static_cast<int>(az), 1, 128);
                 bad = true;
@@ -2341,7 +2346,7 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
     coeffs = static_cast<int16_t*>(std::malloc(irCount * irSize * 2));
     delays = static_cast<uint8_t*>(std::malloc(irCount));
     if (!coeffs || !delays) {
-        if (L37AlLogLevel) al_print("(EE)", func, "Out of memory.\n");
+        if (LogLevel) al_print("(EE)", func, "Out of memory.\n");
         return fail(func);
     }
     for (uint32_t i = 0; i < irCount * irSize; ++i)
@@ -2350,20 +2355,20 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
         uint32_t d = static_cast<uint8_t>(std::fgetc(f));
         delays[i] = static_cast<uint8_t>(d);
         if (d >= 64u) {
-            if (L37AlLogLevel)
+            if (LogLevel)
                 al_print("(EE)", func, "Invalid delays[%d]: %d (%d)\n",
                          static_cast<int>(i), static_cast<int>(d), 63);
             bad = true;
         }
     }
     if (std::feof(f)) {
-        if (L37AlLogLevel) al_print("(EE)", func, "Premature end of data\n");
+        if (LogLevel) al_print("(EE)", func, "Premature end of data\n");
         return fail(func);
     }
     if (bad) return fail(func);
     result = static_cast<L37Hrtf*>(std::malloc(sizeof(L37Hrtf)));
     if (!result) {
-        if (L37AlLogLevel) al_print("(EE)", func, "Out of memory.\n");
+        if (LogLevel) al_print("(EE)", func, "Out of memory.\n");
         return fail(func);
     }
     result->sampleRate = rate;
@@ -2376,7 +2381,7 @@ L37Hrtf* loadHrtfFile(const char* path, uint32_t deviceRate) {
     result->next = gHrtfList;
     gHrtfList = result;
     std::fclose(f);
-    if (L37AlLogLevel >= 3)
+    if (LogLevel >= 3)
         al_print("(II)", "LoadHrtf", "Loaded HRTF support for format: %s %uhz\n",
                  "Stereo", rate);
     return result;
@@ -2417,7 +2422,7 @@ extern "C" const L37Hrtf* GetHrtf(L37AlcDevice* device) {
                         if (n + 1 < sizeof(path)) path[n++] = '%';
                         p += 2;
                     } else if (*p == '%') {
-                        if (L37AlLogLevel)
+                        if (LogLevel)
                             al_print("(EE)", "LoadHrtf", "Invalid marker '%%%c'\n", p[1]);
                         ++p; // shortcut: original resync differs in edge cases
                     } else {
@@ -2444,7 +2449,7 @@ extern "C" const L37Hrtf* GetHrtf(L37AlcDevice* device) {
             return &def;
         }
     }
-    if (L37AlLogLevel)
+    if (LogLevel)
         al_print("(EE)", "GetHrtf", "Incompatible format: %s %uhz\n",
                  channelName(format), rate);
     return nullptr;
@@ -2470,7 +2475,8 @@ extern "C" void ReverbDestroy(L37ReverbState* s) {
 }
 namespace {
 float lpStep(float x, float coeff, float& state) {
-    float y = x + coeff * (state - x);
+    // fmadd orig (LateReverb 0x3169d4, echo 0x31678c).
+    float y = std::fmaf(coeff, state - x, x);
     state = y;
     return y;
 }
@@ -2612,6 +2618,12 @@ extern "C" void EAXVerbProcess(L37ReverbState* s, uint32_t samples, const float*
         for (int k = 0; k < 4; ++k)
             tempEarly[i * 4 + k] = early[k] * F(s, 0x78);
         float lateIn[4];
+        // Batch62: s11 orig = raw late line read sebelum
+        // *0x12c (0x3166a4 ldr s11 line68, 0x3166b0
+        // s0=s11*0x12c -> lateIn[0]); echo v di 0x316780
+        // fmadd s0,s11,[0x240],echo memakai s11 mentah,
+        // bukan lateIn[0] rev lama (beda faktor 0x12c).
+        float rawLate = lineRead(s, 0x60, 0x68, offset, U(s, 0x74));
         lateInput(s, offset, lateIn);
         LateReverb(s, lateIn, tempLate + i * 4);
         // Echo (TERAMATI).
@@ -2619,7 +2631,7 @@ extern "C" void EAXVerbProcess(L37ReverbState* s, uint32_t samples, const float*
         float echoIn = F(s, 0x284) * echo;
         for (int k = 0; k < 4; ++k)
             tempLate[i * 4 + k] = echoIn + F(s, 0x288) * tempLate[i * 4 + k];
-        float v = echo + F(s, 0x240) * lateIn[0];
+        float v = std::fmaf(rawLate, F(s, 0x240), echo); // fmadd 0x316780
         v = lpStep(v, F(s, 0x27c), F(s, 0x280));
         float r = lineRead(s, 0x258, 0x260, offset, U(s, 0x278));
         float scaled = v * F(s, 0x26c);
@@ -2669,7 +2681,7 @@ extern "C" void ReverbDeviceUpdate(L37ReverbState* s, L37AlcDevice* device) {
     }
     float* base = FP(s, 0x20);
     if (total != U(s, 0x28)) {
-        if (L37AlLogLevel >= 3)
+        if (LogLevel >= 3)
             al_print("(II)", "AllocLines",
                      "New reverb buffer length: %u samples (%f sec)\n",
                      total, static_cast<double>(total / rate));

@@ -2332,9 +2332,22 @@ void case_batch4_globalctor(dt::Ctx& c) {
     auto ctorScript = [&](int kind) {
         return [&, kind](int side) {
             // Poison dua seed: kind genap/ganjil pola beda.
-            for (auto& g : globals)
-                fillPattern((unsigned char*)g.slot.p[side], g.size,
-                            kind % 2 ? 41 : 7);
+            // Batch62 pensiun veto TheCamera poison:
+            // floats@608 orig pola poison, rev 0 (batch61
+            // globalctor 34c/4f) = field CCam tak disentuh
+            // ctor orig, dinolkan ctor CCam rev (source
+            // game). Di startup nyata TheCamera .bss nol
+            // sebelum _GLOBAL__sub_I, jadi beda itu tak
+            // teramati; seed TheCamera nol seperti .bss,
+            // global lain tetap poison. Field yang diisi
+            // ctor tetap dibandingkan penuh.
+            for (auto& g : globals) {
+                if (std::strcmp(g.name, "TheCamera") == 0)
+                    std::memset(g.slot.p[side], 0, g.size);
+                else
+                    fillPattern((unsigned char*)g.slot.p[side],
+                                g.size, kind % 2 ? 41 : 7);
+            }
             findG("gCurCamColVars")->v<unsigned char>(side) =
                 (unsigned char)(kind * 7 % 28);
             g_pre.mutateMode = kind < 4 ? 960 : 961;

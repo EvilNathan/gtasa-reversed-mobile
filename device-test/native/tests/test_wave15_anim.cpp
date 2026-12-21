@@ -1357,7 +1357,10 @@ void enrich(const Side& s, Fixture& fx, const Entry& e) {
         unsigned char* pool[] = {self + 0x78, self + 0xF0,
                                  self + 0x168};
         seedListC(self + 0xF18, pool, 3, 0x78);
-        if (contains(e.sym, "16IKChainManager_c6UpdateEv")) {
+        // batch62: was "6UpdateEv", which never matches the
+        // float-arg symbol "6UpdateEf" -- slot 7 was never
+        // applied and _v kept crashing (TERAMATI fixture bug).
+        if (contains(e.sym, "16IKChainManager_c6UpdateEf")) {
             // _v Update crashed: slot-0 chain Update ->
             // hierarchy from skin clump (null). Retire _v
             // to a slot no Update pass matches (0..3);
@@ -1704,9 +1707,83 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
         poke<int32_t>(pool, 0x10, 16);          // m_nSize
         poke<int32_t>(pool, 0x14, 0);           // firstFree
         std::memset(fx.aux + 0x16C0, 0, 16);
+        // batch62: CreateCutsceneObject allocates from the
+        // pool; byteMap 0 = used, so operator new scanned
+        // all 16 slots, returned nullptr and the ctor ran
+        // on nullptr (TERAMATI Object.cpp operator new:
+        // free slots have byteMap < 0). Dtor lane keeps 0
+        // (it passes; poolIndex(this)=0).
+        if (contains(e.sym, "CreateCutsceneObject"))
+            std::memset(fx.aux + 0x16C0, 0x80, 16);
         if (auto* q = globalPtr(s, "CPools", "ms_pObjectPool"))
             poke<void*>(q, 0, pool);
         poke<int16_t>(fx.self, 0x1AE, -1); // parent model
+    }
+    // batch62 LookAt: with no existing task it creates one
+    // (CTaskSimpleIKLookAt ctor + AddIKChainTask on the fake
+    // manager) and crashed both lanes. Seed an existing
+    // slot-0 task whose priority byte (+0x6D, TERAMATI in
+    // IKChainManager.cpp) beats the priority arg, so LookAt
+    // takes the existing-task early-return lane. Task array
+    // at manager+0x10 (TaskSimpleIKManager.h TERAMATI).
+    if (contains(e.sym, "16IKChainManager_c6LookAt")) {
+        unsigned char* task = fx.entity + 0x880;
+        std::memset(task, 0, 0x70);
+        poke<void*>(task, 0x00, g_vtable);
+        task[0x6D] = 100; // existing priority
+        poke<void*>(fx.entity + 0x800, 0x10, task);
+    }
+    // batch62 skin clump: SetupBones / IKChain Update /
+    // AttachObjectToBone deref the HAnim hierarchy from
+    // the skin clump unchecked; the fixture clump had no
+    // atomic, so it was null (TERAMATI source). Fabricate
+    // one atomic carrying the aux hierarchy view (nodeIDs
+    // 1/2, matrix array = aux identity matrices) and seed
+    // the bone-node pool in BOTH lanes (base pool was
+    // empty: GetBoneNode nullptr -> Init crash).
+    if (contains(e.sym, "SetupBones") ||
+        contains(e.sym, "9IKChain_c6UpdateEf") ||
+        contains(e.sym, "AttachObjectToBone")) {
+        unsigned char* hier = fx.aux + kAuxRwHier;
+        unsigned char* nodes = fx.aux + kAuxScratch + 0x100;
+        std::memset(nodes, 0, 2 * 0x18);
+        poke<int32_t>(nodes, 0x00, 1);        // nodeID
+        poke<int32_t>(nodes, 0x04, 0);        // nodeIndex
+        poke<void*>(nodes, 0x10, fx.frame);   // pFrame
+        poke<int32_t>(nodes, 0x18, 2);
+        poke<int32_t>(nodes, 0x1C, 1);
+        poke<void*>(nodes, 0x28, fx.frame);
+        poke<int32_t>(hier, 0x04, 2);         // numNodes
+        poke<void*>(hier, 0x08, fx.aux + kAuxMat);
+        poke<void*>(hier, 0x18, nodes);
+        identityMat(fx.aux + kAuxMat + 0x40);
+        if (auto f = s.fnOpt<int32_t (*)()>("RpSkinPluginAttach"))
+            f();
+        void* atomic = nullptr;
+        if (auto f = s.fnOpt<void* (*)()>("_Z14RpAtomicCreatev"))
+            atomic = f();
+        if (atomic) {
+            if (auto f = s.fnOpt<void* (*)(void*, void*)>(
+                    "_Z16RpClumpAddAtomicP7RpClumpP8RpAtomic"))
+                f(fx.clump, atomic);
+            if (auto f = s.fnOpt<void* (*)(void*, void*)>(
+                    "RpSkinAtomicSetHAnimHierarchy"))
+                f(atomic, hier);
+        }
+        if (auto* q = globalPtr(s, nullptr, "g_boneNodeMan")) {
+            for (int i = 0; i < 4; ++i)
+                seedBoneNode(q + i * 0xC0, i + 1,
+                             fx.aux + kAuxInterp);
+            unsigned char* pool[] = {q, q + 0xC0, q + 0x180,
+                                     q + 0x240};
+            seedListC(q + 0x6000, pool, 4, 0xC0);
+        }
+        // IKChain Update: m_updateTarget=1 drove
+        // MoveBonesToTarget into CPed_GetBonePosition on
+        // the fake ped; the no-retarget lane still runs
+        // CalcWldMat + bone blend.
+        if (contains(e.sym, "9IKChain_c6UpdateEf"))
+            fx.self[0x70] = 0;
     }
     void* xa[12] = {};
     float sa[12] = {};
@@ -1799,6 +1876,7 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, int iter,
                 static_cast<uintptr_t>(iter));
             break;
         case 'B': xa[xi++] = reinterpret_cast<void*>(1); break;
+        case '2': xa[xi++] = reinterpret_cast<void*>(2); break;
         case 'Y': xa[xi++] = reinterpret_cast<void*>(0x40); break;
         case 'Z': xa[xi++] = reinterpret_cast<void*>(0x2000); break;
         case 'W': xa[xi++] = reinterpret_cast<void*>(32); break;
@@ -2214,7 +2292,11 @@ const Entry kEntries_ikchain[] = {
     {"_ZN9IKChain_c9SetLimitsEiiff", "TBIFF", 2, 13}, // IKChain_c::SetLimits(int, int, float, float)
     {"_ZN9IKChain_c16SetOffsetBoneTagEi", "TB", 2, 13}, // IKChain_c::SetOffsetBoneTag(int)
     {"_ZN9IKChain_c12SetOffsetPosE5RwV3d", "TV", 2, 13}, // IKChain_c::SetOffsetPos(RwV3d)
-    {"_ZN9IKChain_c10SetupBonesEi5RwV3diP18AnimBlendFrameData", "TBVBd", 2, 13}, // IKChain_c::SetupBones(int, RwV3d, int, AnimBlendFrameData*)
+    // batch62: effector 2 (Spine) -> pivot 1 (Pelvis): one
+    // node, walk stops at the parent. Was effector=iter:
+    // iter0 tag 0 walks past the root (parent -1 != pivot)
+    // into GetBoneNode/frameData[-1] (TERAMATI source).
+    {"_ZN9IKChain_c10SetupBonesEi5RwV3diP18AnimBlendFrameData", "T2VBd", 2, 13}, // IKChain_c::SetupBones(int, RwV3d, int, AnimBlendFrameData*)
     {"_ZN9IKChain_c12UpdateEntityEP7CEntity", "TE", 2, 13}, // IKChain_c::UpdateEntity(CEntity*)
     {"_ZN9IKChain_c12UpdateOffsetEi5RwV3d", "TBV", 2, 13}, // IKChain_c::UpdateOffset(int, RwV3d)
     {"_ZN9IKChain_c12UpdateTargetEh", "TI", 2, 13}, // IKChain_c::UpdateTarget(unsigned char)
@@ -2610,9 +2692,16 @@ DT_TEST(animation_wave15, anim_w15_manager_55, "_ZN12CAnimManager21CreateAnimAss
 DT_TEST(animation_wave15, anim_w15_manager_55_v, "_ZN12CAnimManager21CreateAnimAssocGroupsEv") {
     runEntry(c, kEntries_manager[55], true);
 }
+// batch62 pensiun veto: base lane crash, _v pass (batch61
+// 636 case). Root BELUM TERBUKTI -- Initialise's callees
+// (ReadAnimAssociationDefinitions manager_60, RegisterAnimBlock
+// manager_41, cache Init overwrites its state) all pass or
+// are lane-independent; the enriched lane carries the claim.
+#if 0 // retired base lane, see above
 DT_TEST(animation_wave15, anim_w15_manager_56, "_ZN12CAnimManager10InitialiseEv") {
     runEntry(c, kEntries_manager[56]);
 }
+#endif
 DT_TEST(animation_wave15, anim_w15_manager_56_v, "_ZN12CAnimManager10InitialiseEv") {
     runEntry(c, kEntries_manager[56], true);
 }

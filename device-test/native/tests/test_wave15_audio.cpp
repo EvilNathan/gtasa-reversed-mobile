@@ -145,6 +145,7 @@
 
 #include <cstdlib>
 #include <initializer_list>
+#include <pthread.h>
 
 namespace {
 
@@ -190,12 +191,43 @@ const char* g_curSym = "";
 void* (*g_mutexCreate)(const char*) = nullptr;
 void* (*g_semCreate)() = nullptr;
 void (*g_mutexObtain)(void*) = nullptr;
-void* (*g_threadLaunch)(uint32_t (*)(void*), void*, uint32_t,
-                        const char*, int32_t, int32_t) = nullptr;
-// Batch61: loader thread that finishes immediately, for
-// ~CAEMP3BankLoader (OS_ThreadClose dereferences its
-// handle, unlike the null-safe OS_ThreadWait).
-uint32_t trivialThread(void*) { return 0; }
+// Batch62: fabricated ANDThreadHandle for
+// ~CAEMP3BankLoader, replacing the batch61 real
+// OS_ThreadLaunch seed (still crash batch61; the cited
+// wave23 WaitForExit precedent is itself recorded crash
+// 2026-12-19 and its symbols stay reversed). Orig
+// OS_ThreadLaunch spawns NVThreadSpawnProc, which for a
+// non-empty name dereferences the JNIEnv from
+// pthread_getspecific without a null check (TERAMATI
+// disasm 0x332040: ldr x8,[x22] after getspecific) --
+// not valid in the forked harness child (INFERENSI root
+// of the batch61 crash). The dtor only needs
+// OS_ThreadWait (pthread_join of tid at +0x28) and
+// OS_ThreadClose (pthread_attr_destroy of attr at
+// +0x30, free handle; layout TERAMATI
+// L39AndFileThread.h ANDThreadHandle, malloc 0x70), so
+// fabricate exactly that: own plain pthread that
+// finishes at once, attr initialised in place, data
+// null (neither Wait nor Close touches it).
+void* trivialPthread(void*) { return nullptr; }
+void* makeLoaderThreadHandle() {
+    auto* h = static_cast<unsigned char*>(std::malloc(0x70));
+    if (!h) return nullptr;
+    std::memset(h, 0, 0x70);
+    std::strcpy(reinterpret_cast<char*>(h), "dtloader");
+    pthread_attr_init(
+        reinterpret_cast<pthread_attr_t*>(h + 0x30));
+    pthread_t tid{};
+    if (pthread_create(&tid, nullptr, &trivialPthread,
+                       nullptr) != 0) {
+        pthread_attr_destroy(
+            reinterpret_cast<pthread_attr_t*>(h + 0x30));
+        std::free(h);
+        return nullptr;
+    }
+    std::memcpy(h + 0x28, &tid, sizeof tid);
+    return h;
+}
 bool symHas(const char* sub) {
     return std::strstr(g_curSym, sub) != nullptr;
 }
@@ -858,10 +890,6 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         c.orig<void* (*)(const char*)>("_Z14OS_MutexCreatePKc");
     g_semCreate = c.orig<void* (*)()>("_Z18OS_SemaphoreCreatev");
     g_mutexObtain = c.orig<void (*)(void*)>("_Z14OS_MutexObtainPv");
-    g_threadLaunch = c.orig<void* (*)(uint32_t (*)(void*), void*,
-                                      uint32_t, const char*, int32_t,
-                                      int32_t)>(
-        "_Z15OS_ThreadLaunchPFjPvES_jPKci16OSThreadPriority");
     // r19 variant global seeding: reference pool, model-info
     // table, bank-loader handles (orig live vs rev null).
     void** pEmptyO = c.orig<void**>("_ZN11CReferences10pEmptyListE");
@@ -911,8 +939,18 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                             base + kLoaderAddr[i]);
             }
         }
+        // killLoaderThread (index 4) is a bool: save/write
+        // 1 byte only. The old void* write zeroed 7 bytes
+        // past it (orig padding before lastZIP, but rev
+        // BSS neighbours are linker-ordered).
         for (int i = 0; i < 5; ++i)
-            if (loaderO[i]) savedLoader[i] = *loaderO[i];
+            if (loaderO[i])
+                savedLoader[i] =
+                    i == 4 ? reinterpret_cast<void*>(
+                                 static_cast<uintptr_t>(
+                                     *reinterpret_cast<uint8_t*>(
+                                         loaderO[i])))
+                           : *loaderO[i];
     }
     // Batch60 mode-2 statics: event-volume table pointer,
     // police-scanner state, vehicle-radio statics. Orig
@@ -966,6 +1004,13 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
         if (modelPtrsR && modelPtrsR != modelPtrsO)
             modelPtrsR[400] = g_arena + 0xB000;
         for (int i = 0; i < 5; ++i) {
+            if (i == 4) { // killLoaderThread bool, 1 byte
+                if (loaderO[i])
+                    *reinterpret_cast<uint8_t*>(loaderO[i]) = 0;
+                if (loaderR[i] && loaderR[i] != loaderO[i])
+                    *reinterpret_cast<uint8_t*>(loaderR[i]) = 0;
+                continue;
+            }
             if (loaderO[i]) *loaderO[i] = nullptr;
             if (loaderR[i] && loaderR[i] != loaderO[i])
                 *loaderR[i] = nullptr;
@@ -983,38 +1028,42 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
                                 kScannerStatics[i].size);
             }
             if (symHas("16CAEMP3BankLoaderD")) {
-                // ~CAEMP3BankLoader posts/waits/deletes the
-                // loader semaphore+mutex unconditionally;
-                // fresh real handles per side (this seed
-                // runs before each side, so the orig call
-                // deleting its set does not affect rev).
-                // Batch61: loaderThread must also be real:
-                // OS_ThreadWait(nullptr) is null-safe but
-                // OS_ThreadClose(nullptr) dereferences the
-                // handle (pthread_attr_destroy(&h->attr),
-                // TERAMATI L39AndFileThread) -- the batch60
-                // crash. Launch a trivial thread that
-                // finishes at once (wave23 WaitForExit
-                // precedent); dtor joins + closes it.
+                // ~CAEMP3BankLoader posts/waits/closes/
+                // deletes loaderSemaphore+loaderThread+
+                // loaderMutex unconditionally (orig disasm
+                // 0x337A40 TERAMATI, same order as rev
+                // source). Batch62: separate fresh handle
+                // set per side (orig set in orig globals,
+                // rev set in rev globals) instead of one
+                // shared set reseeded between sides, so no
+                // handle is ever closed/deleted twice even
+                // if a side's globals alias. Thread handle
+                // is fabricated (makeLoaderThreadHandle:
+                // real OS_ThreadLaunch spawns the JNI
+                // NVThreadSpawnProc, batch61 crash);
+                // semaphore+mutex stay orig-created real
+                // handles. This seed runs before each
+                // side, so the set seeded for the other
+                // side on the first call is leaked unused
+                // (finished pthread unjoined + sem/mutex
+                // blocks, bounded: 3 tuples, forked child).
                 // soundInfoFile stays 0: CFileMgr::CloseFile
                 // -> OS_FileClose null-checks (TERAMATI).
-                void* thr = g_threadLaunch
-                                ? g_threadLaunch(&trivialThread,
-                                                 nullptr, 0,
-                                                 "dtloader", 0, 0)
-                                : nullptr;
-                void* sem = g_semCreate ? g_semCreate() : nullptr;
-                void* mtx =
-                    g_mutexCreate ? g_mutexCreate("dtloader") : nullptr;
-                if (loaderO[0]) *loaderO[0] = thr;
-                if (loaderR[0] && loaderR[0] != loaderO[0])
-                    *loaderR[0] = thr;
-                if (loaderO[1]) *loaderO[1] = sem;
-                if (loaderR[1] && loaderR[1] != loaderO[1])
-                    *loaderR[1] = sem;
-                if (loaderO[2]) *loaderO[2] = mtx;
-                if (loaderR[2] && loaderR[2] != loaderO[2])
-                    *loaderR[2] = mtx;
+                void* setO[3] = {
+                    makeLoaderThreadHandle(),
+                    g_semCreate ? g_semCreate() : nullptr,
+                    g_mutexCreate ? g_mutexCreate("dtloader")
+                                  : nullptr};
+                void* setR[3] = {
+                    makeLoaderThreadHandle(),
+                    g_semCreate ? g_semCreate() : nullptr,
+                    g_mutexCreate ? g_mutexCreate("dtloader")
+                                  : nullptr};
+                for (int i = 0; i < 3; ++i) {
+                    if (loaderO[i]) *loaderO[i] = setO[i];
+                    if (loaderR[i] && loaderR[i] != loaderO[i])
+                        *loaderR[i] = setR[i];
+                }
             }
         }
     };
@@ -1180,8 +1229,16 @@ void runEntry(dt::Ctx& c, const Entry& e, int mode = 0) {
             for (int i = 0; i < 16; ++i) modelPtrsO[i] = savedModel[i];
             modelPtrsO[400] = savedModel[16];
         }
-        for (int i = 0; i < 5; ++i)
-            if (loaderO[i]) *loaderO[i] = savedLoader[i];
+        for (int i = 0; i < 5; ++i) {
+            if (!loaderO[i]) continue;
+            if (i == 4) // killLoaderThread bool, 1 byte
+                *reinterpret_cast<uint8_t*>(loaderO[i]) =
+                    static_cast<uint8_t>(
+                        reinterpret_cast<uintptr_t>(
+                            savedLoader[i]));
+            else
+                *loaderO[i] = savedLoader[i];
+        }
     }
     if (timerMs) *timerMs = savedMs;
     if (timerStep) *timerStep = savedStep;

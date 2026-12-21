@@ -1,3 +1,37 @@
+// Batch62 hud frontier (HEAD 67acde9, verified
+// 15,821; batch61 hud_wave15: 1,655 case = 1,184
+// pass / 17 fail / 454 crash, 656 simbol; _ar:
+// e596 fail BEDA -- failures 8->4, jni-log cocok
+// (mode-23 GetHeight120 bekerja, wilayah clamp
+// terhindari), sisa diff memori @68=0x44 briefsEnd
+// orig aa rev 54; e401 crash signal 11 tetap,
+// marker mode23_sinks* tidak dilaporkan integrator;
+// e626 _al-_aq pass, veto sudah pensiun batch61,
+// tidak ada veto baru dipensiunkan). Akar e596
+// TERAMATI+disasm lib lokal: Render 0x359388
+// stp s1,s0,[x19,#64] menulis statsStart/briefsEnd
+// dari dua register beda (fdiv keduanya /s1, fadd
+// keduanya +s9); byte orig aa = 746.6666f =
+// 320+240*(1920/1080) float32, rev 54 = -106.6667f
+// = 320-240*(w/h) (statsStart cocok, diff mulai
+// tepat @0x44). Fix source FlowScreen.cpp:
+// statsStart=320-240*(w/h), briefsEnd=320+240*(w/h)
+// (bentuk lama statsStart==briefsEnd salah).
+// Mode-24 (_as, runCase mode 24) 2 case e401+e596:
+// e596 rerun mode-23 + fix briefsEnd (pass
+// diharapkan); e401 sink di-re-patch ke fake marker
+// (log sama persis) yang menulis file sandbox
+// mode24_sink<idx>_<count> tiap panggilan +
+// seedVariant24 marker mode24_pre<o|r><iter> sebelum
+// tiap sisi/iter -- crash meninggalkan bukti sisi,
+// iter, dan sink terakhir tercapai (patch terpasang
+// atau tidak terbaca dari ada/tidaknya marker sink).
+// Case 1,655 -> 1,657 (+2, tanpa pensiun: varian
+// lama e401/e596 tetap veto sampai _as pass).
+// Plafon klaim +2 frontier; bukan klaim verified,
+// kenaikan hanya rerun A/B perangkat + pensiun veto
+// batch berikut. Rincian: proposals/batch62/hud.md.
+//
 // Batch61 hud frontier (HEAD cef0446, verified
 // 15,773; batch60 hud_wave15: 1,670 case = 1,182
 // pass / 16 fail / 472 crash, 656 simbol; _aq:
@@ -6135,6 +6169,105 @@ struct Guards {
             }
         }
     }
+    // ---- Mode-24 (_as) frontier (batch62 header) ----
+    // OnSocialClub _ar still crashed and the mode23
+    // marker was not reported, so mode-24 re-patches
+    // the four sinks to marker fakes (identical log
+    // lines) that drop a sandbox file per call:
+    // mode24_sink<idx>_<count>. Together with the
+    // seedVariant24 pre-side marker, a crash shows
+    // side, iter, and the last sink reached; no sink
+    // marker at all means the first patch never
+    // landed (or the crash precedes the body).
+    static inline char markerDir24[512] = {};
+    static inline int sinkCount24[4] = {0, 0, 0, 0};
+    static void markSink24(int idx) {
+        if (!markerDir24[0]) return;
+        char path[1024];
+        std::snprintf(path, sizeof path,
+                      "%s/mode24_sink%d_%d", markerDir24,
+                      idx, ++sinkCount24[idx]);
+        writeWholeFile(path, "x", 1);
+    }
+    static void fakeAddMenuStat24(int stat, int value) {
+        markSink24(0);
+        jniLog("AddMenuStat(%d,%d);", stat, value);
+    }
+    static void fakeSetAndroidPaused24(int v) {
+        markSink24(1);
+        jniLog("SetAndroidPaused(%d);", v);
+    }
+    static int fakeIsSCCloud24() {
+        markSink24(2);
+        jniLog("IsSCCloudAvailable();");
+        return 0;
+    }
+    static void fakeEnterSocialClub24() {
+        markSink24(3);
+        fakeVoidLog("EnterSocialCLub");
+    }
+    bool mode24Installed = false;
+    void installMode24(dt::Ctx& c, const char* sym) {
+        if (mode24Installed) return;
+        mode24Installed = true;
+        if (!sym || !std::strstr(sym, "OnSocialClub"))
+            return;
+        if (sandboxOk)
+            std::snprintf(markerDir24, sizeof markerDir24,
+                          "%s", sandboxDir[0]);
+        auto patchBoth = [&](const char* name, void* fn) {
+            bool okO = patchGot(
+                reinterpret_cast<void*>(initPerFrameFn[0]),
+                name, fn);
+            char revName[192];
+            std::snprintf(revName, sizeof revName,
+                          "rev_%s", name);
+            bool okR = patchGot(
+                reinterpret_cast<void*>(initPerFrameFn[1]),
+                revName, fn);
+            return (okO ? 1 : 0) | (okR ? 2 : 0);
+        };
+        int bits = 0;
+        bits |= patchBoth(
+            "_Z11AddMenuStat8MenuStati",
+            reinterpret_cast<void*>(
+                &fakeAddMenuStat24)) << 0;
+        bits |= patchBoth(
+            "_Z16SetAndroidPausedi",
+            reinterpret_cast<void*>(
+                &fakeSetAndroidPaused24)) << 2;
+        bits |= patchBoth(
+            "_Z18IsSCCloudAvailablev",
+            reinterpret_cast<void*>(
+                &fakeIsSCCloud24)) << 4;
+        bits |= patchBoth(
+            "_Z15EnterSocialCLubv",
+            reinterpret_cast<void*>(
+                &fakeEnterSocialClub24)) << 6;
+        c.check(bits == 0xFF, "mode24 sinks GOT");
+        if (sandboxOk) {
+            char path[1024];
+            std::snprintf(path, sizeof path,
+                          "%s/mode24_sinks%02x",
+                          sandboxDir[0], bits);
+            writeWholeFile(path, "x", 1);
+        }
+    }
+    // Mode-24 per-side marker: written in resetSide
+    // right before the call, so the newest
+    // mode24_pre<o|r><iter> names the crashing side.
+    void seedVariant24(bool origSide, unsigned char* aux,
+                       const char* sym, int iter) {
+        (void)aux;
+        if (!sandboxOk || !sym ||
+            !std::strstr(sym, "OnSocialClub"))
+            return;
+        char path[1024];
+        std::snprintf(path, sizeof path,
+                      "%s/mode24_pre%c%d", sandboxDir[0],
+                      origSide ? 'o' : 'r', iter);
+        writeWholeFile(path, "x", 1);
+    }
     // Mode-19 (_an) per-side seeding on top of mode 18
     // (batch57 header): two populated PreviousBriefs
     // (stride 0x30, pMessage +0x08, numbers +0x10..,
@@ -6274,6 +6407,8 @@ struct Guards {
             seedVariant19(origSide, s.auxBuf, sym);
         if (mode >= 21)
             seedVariant21(origSide, s.auxBuf, sym);
+        if (mode >= 24)
+            seedVariant24(origSide, s.auxBuf, sym, iter);
     }
 };
 
@@ -6374,6 +6509,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
     if (mode >= 21) g.installMode21(c);
     if (mode >= 22) g.installMode22(c, e.sym);
     if (mode >= 23) g.installMode23(c, e.sym);
+    if (mode >= 24) g.installMode24(c, e.sym);
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -18498,4 +18634,14 @@ DT_TEST(hud_wave15, hud_w15_e401_ar,
 DT_TEST(hud_wave15, hud_w15_e596_ar,
         "_ZN10FlowScreen6RenderEi") {
     runCase(c, 596, 1, 23);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_as,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 24);
+}
+
+DT_TEST(hud_wave15, hud_w15_e596_as,
+        "_ZN10FlowScreen6RenderEi") {
+    runCase(c, 596, 1, 24);
 }

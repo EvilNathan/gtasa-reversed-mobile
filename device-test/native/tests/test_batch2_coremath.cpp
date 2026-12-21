@@ -3895,3 +3895,35 @@ DT_TEST(batch2_coremath, batch2_coremath_diag_setup) {
         return;
     c.check(true, "b2cm diag checkpoint sesudah setupCase");
 }
+
+// Diag batch62 (0 klaim): setupCase init persis (klaim +
+// exclude sama) + destruktor, tanpa script. Batch61
+// batch2_coremath_init crash sig11 utuh tanpa nama
+// skrip meski guard per skrip + teardown terpasang;
+// lulus = crash di script yang lolos guard, crash =
+// setup/teardown/destruktor.
+DT_TEST(batch2_coremath, batch2_coremath_diag_init_setup) {
+    static Claim claims[] = {
+        {"_ZN14SurfaceInfos_c4InitEv", 0x4FFD78},
+        {"_ZN9CPedStats10InitialiseEv", 0x55D410},
+        {"_ZN12CUserDisplay7ProcessEv", 0x504CB8},
+        {"_ZN4CHud10InitialiseEv", 0x55C1C8},
+    };
+    PatchSet patches;
+    GlobalRestore grestore;
+    c.check(true, "b2cm diag init checkpoint sebelum setupCase");
+    if (!setupCase(
+            c, claims, 4, patches, grestore,
+            {"_ZN14SurfaceInfos_c18LoadAdhesiveLimitsEv",
+             "_ZN14SurfaceInfos_c16LoadSurfaceInfosEv",
+             "_ZN14SurfaceInfos_c21LoadSurfaceAudioInfosEv",
+             "_ZN9CPedStats12LoadPedStatsEv",
+             "_ZN9CPedStats25LoadDefaultDecisionMakerEv",
+             "_ZN10CPlaceName7ProcessEv",
+             "_ZN4CHud12ReInitialiseEv"},
+            "diag-init"))
+        return;
+    c.check(true, "b2cm diag init checkpoint sesudah setupCase");
+    resetScript();
+    c.check(true, "b2cm diag init checkpoint sesudah resetScript");
+}

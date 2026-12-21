@@ -7134,9 +7134,12 @@ DT_TEST(rwstuff_vis, plugin_accessors_w19_b,
         "_ZN18CVisibilityPlugins19GetFrameHierarchyIdEP7RwFrame", "_ZN18CVisibilityPlugins17GetClumpModelInfoEP7RpClump",
         "_ZN18CVisibilityPlugins13GetClumpAlphaEP7RpClump", "_ZN18CVisibilityPlugins13SetClumpAlphaEP7RpClumpi") { pluginAccessorsSeg(c, 1); }
 
+// batch62 pensiun veto: agregat duplikat, klaim individual wave18 + fix dot batch62
+#if 0
 DT_TEST(rwstuff_vis, plugin_accessors_w19_c,
         "_ZN18CVisibilityPlugins23SetAtomicRenderCallbackEP8RpAtomicPFS1_S1_E", "_Z10SetAlphaCBP10RpMaterialPv",
         "_ZN18CVisibilityPlugins29GetDotProductWithCameraVectorEP11RwMatrixTagS1_j", "_ZN18CVisibilityPlugins28GetDistanceSquaredFromCameraEP5RwV3d") { pluginAccessorsSeg(c, 2); }
+#endif
 
 // ---- alpha lists: initialise, sorted insert, clear, order ---------
 // CLinkList<AlphaObjectInfo> layout (VisibilityPlugins.h):

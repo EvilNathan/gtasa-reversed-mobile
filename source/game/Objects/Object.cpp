@@ -298,7 +298,7 @@ void CObject::Init() {
     m_colour1 = 0;
     m_colour2 = 0; // m_colour3/m_colour4 untouched (quirk)
     m_fHealth = 1000.0f;
-    m_fOriginalAngle = -10000.0f; // batch61: ctor cutscene A/B diff byte-1
+    m_fOriginalAngle = -1001.0f; // batch62: A/B bytes 00 40 7A C4
     m_nParentModelIndex = -1;
     m_Garage = -1;
     LastDamagedWeaponType = -1;

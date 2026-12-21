@@ -2433,11 +2433,39 @@ void case_batch3_png(dt::Ctx& c) {
                 png = makePng(4, 3, 8, 2, raw.data(), raw.size());
                 processing = 9;
             }
-            Ctx3 x = begin(fab, side, png, 8, entries);
+            // Batch62 varian aliran nyata: colormapped
+            // hanya dipanggil png_image_finish_read
+            // sesudah png_image_read_colormap sukses
+            // (processing/entries/screen_gamma/alpha-mode
+            // + colorspace gamma diisi colormap). Seed
+            // fabrikasi lama (processing+screen_gamma
+            // saja, fmt=8, background null) di luar
+            // kontrak itu: batch61 caller-chain orig
+            // free(asing) via png_safe_execute+0x64 <
+            // png_image_free+0x38 < png_safe_execute+0x88
+            // = colormapped orig error -> png_image_free,
+            // rev lanjut malloc row_buf n=8. Kini setup
+            // colormap (klaim case ini, diungkap) dengan
+            // fmt yang menghasilkan processing kind:
+            // palette8->0, GA8->1, GA9->2, RGB10->3,
+            // RGBA11->4; background terisi. Kind5 bad
+            // tetap fabrikasi processing=9.
+            unsigned fmt = kind == 2   ? 9
+                           : kind == 3 ? 10
+                           : kind == 4 ? 11
+                                       : 8;
+            Ctx3 x = begin(fab, side, png, fmt, entries);
             at<int>(x.display, 0x10) = 4; // stride 1 byte/piksel
-            at<int>(x.display, 0x48) = processing;
-            if (x.pngPtr && processing >= 1 && processing <= 4)
-                at<int>(x.pngPtr, 0x2dc) = 219232; // screen_gamma
+            at<void*>(x.display, 0x20) = x.background;
+            if (kind <= 4) {
+                int crc = safeFn[side](x.image, cmapFn[side],
+                                       x.display);
+                out("colormapped setup colormap rc=" + num(crc) +
+                    " processing=" +
+                    num(atc<int>(x.display, 0x48)));
+            } else {
+                at<int>(x.display, 0x48) = processing;
+            }
             // Batch59 diagnostik pra-klaim (pola direct
             // batch52/53): batch58 colormapped 1 log @11
             // orig free(asing) vs rev malloc(n=8). Sim host
@@ -4147,6 +4175,12 @@ void jpegTermSource(void* cinfo) {
     recOut("src.term_source(cinfo=" + ptrTag(cinfo) + ")");
 }
 const unsigned char kJpeg16x8[] = {255,216,255,224,0,16,74,70,73,70,0,1,1,0,0,1,0,1,0,0,255,219,0,67,0,3,2,2,3,2,2,3,3,3,3,4,3,3,4,5,8,5,5,4,4,5,10,7,7,6,8,12,10,12,12,11,10,11,11,13,14,18,16,13,14,17,14,11,11,16,22,16,17,19,20,21,21,21,12,15,23,24,22,20,24,18,20,21,20,255,219,0,67,1,3,4,4,5,4,5,9,5,5,9,20,13,11,13,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,255,192,0,17,8,0,8,0,16,3,1,34,0,2,17,1,3,17,1,255,196,0,31,0,0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,2,3,4,5,6,7,8,9,10,11,255,196,0,181,16,0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,125,1,2,3,0,4,17,5,18,33,49,65,6,19,81,97,7,34,113,20,50,129,145,161,8,35,66,177,193,21,82,209,240,36,51,98,114,130,9,10,22,23,24,25,26,37,38,39,40,41,42,52,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,225,226,227,228,229,230,231,232,233,234,241,242,243,244,245,246,247,248,249,250,255,196,0,31,1,0,3,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,1,2,3,4,5,6,7,8,9,10,11,255,196,0,181,17,0,2,1,2,4,4,3,4,7,5,4,4,0,1,2,119,0,1,2,3,17,4,5,33,49,6,18,65,81,7,97,113,19,34,50,129,8,20,66,145,161,177,193,9,35,51,82,240,21,98,114,209,10,22,36,52,225,37,241,23,24,25,26,38,39,40,41,42,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,130,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,226,227,228,229,230,231,232,233,234,242,243,244,245,246,247,248,249,250,255,218,0,12,3,1,0,2,17,3,17,0,63,0,242,223,9,254,202,159,115,253,15,255,0,29,175,102,240,159,236,169,247,63,208,255,0,241,218,40,175,27,57,226,124,207,95,222,31,35,225,183,24,231,30,231,239,123,127,91,159,255,217};
+// Batch62 varian isolasi jpeg: grayscale 16x8 q90
+// (PIL, gradien x*16+y*8). Tanpa fancy upsample
+// h2v2/YCC chroma; raster kind1 membedakan akar
+// IDCT float vs upsample/YCC (batch61 raster0
+// scanbytes beda 1-2, akar BELUM TERBUKTI).
+const unsigned char kJpegGray16x8[] = {255,216,255,224,0,16,74,70,73,70,0,1,1,0,0,1,0,1,0,0,255,219,0,67,0,3,2,2,3,2,2,3,3,3,3,4,3,3,4,5,8,5,5,4,4,5,10,7,7,6,8,12,10,12,12,11,10,11,11,13,14,18,16,13,14,17,14,11,11,16,22,16,17,19,20,21,21,21,12,15,23,24,22,20,24,18,20,21,20,255,192,0,11,8,0,8,0,16,1,1,17,0,255,196,0,31,0,0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,2,3,4,5,6,7,8,9,10,11,255,196,0,181,16,0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,125,1,2,3,0,4,17,5,18,33,49,65,6,19,81,97,7,34,113,20,50,129,145,161,8,35,66,177,193,21,82,209,240,36,51,98,114,130,9,10,22,23,24,25,26,37,38,39,40,41,42,52,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,225,226,227,228,229,230,231,232,233,234,241,242,243,244,245,246,247,248,249,250,255,218,0,8,1,1,0,0,63,0,240,175,217,183,225,183,252,122,254,235,211,181,125,171,241,99,226,31,252,51,23,236,225,172,120,170,204,249,94,36,188,219,164,104,63,38,113,127,50,182,201,57,141,211,247,72,146,207,182,65,181,252,157,132,130,226,191,255,217};
 
 void case_batch3_jpeg(dt::Ctx& c) {
     void *oRaster, *rRaster, *oMcu, *rMcu;
@@ -4253,10 +4287,13 @@ void case_batch3_jpeg(dt::Ctx& c) {
             pDst.v<void*>(side) = nullptr;
             unsigned char* raster =
                 (unsigned char*)fab.zeroObj(0x40);
-            raster[0x2e] = kind == 1 ? 0x05 : 0x02; // format byte
+            raster[0x2e] = 0x02; // format byte
             g_rasterBuf = fab.bytes(512 * 8 * 4);
             fillPattern(g_rasterBuf, 512 * 8 * 4, 7);
-            size_t len = sizeof kJpeg16x8;
+            const unsigned char* jpeg =
+                kind == 1 ? kJpegGray16x8 : kJpeg16x8;
+            size_t len = kind == 1 ? sizeof kJpegGray16x8
+                                   : sizeof kJpeg16x8;
             if (kind == 2) len = 100; // terpotong: header gagal
             // Batch55: kind3 len 0 -> fill 0 byte underflow
             // INPUT_BYTE (hang) atau EOI -> JERR_NO_SOI
@@ -4265,7 +4302,7 @@ void case_batch3_jpeg(dt::Ctx& c) {
             // header suspend sesudah EOI+FALSE, rc 0
             // (sim host rev).
             if (kind == 3) len = 4;
-            unsigned char* src = makeSrc(fab, kJpeg16x8, len);
+            unsigned char* src = makeSrc(fab, jpeg, len);
             g_pre.mutateMode = 1273;
             g_mutateHook = [&](int) {
                 raster[0x2e] ^= 0x01;

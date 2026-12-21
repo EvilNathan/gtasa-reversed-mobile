@@ -377,8 +377,14 @@ RwCamera* NewTileRendererCB(RwCamera* camera, int32, int32 type,
         float gradTop = horZ + 4.0f;
         if (gradTop > width)
             gradTop = width;
+        // batch62 (lane batch61 render #3): orig rect
+        // bottom +0 saat height=0, rev -0 dari -height
+        // float; negasi int dulu baru konversi.
         CRect rect(0.0f, gradTop, width,
-                   type == 1 ? -height : 0.0f);
+                   type == 1
+                       ? static_cast<float>(
+                             -RsGlobal.maximumHeight)
+                       : 0.0f);
         CSprite2d::DrawRect(rect, bottom, bottom, top, top);
         // Both globals become the bottom colour (rgb only; the
         // alpha bytes keep their previous values, TERAMATI).

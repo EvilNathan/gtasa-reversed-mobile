@@ -988,3 +988,34 @@ Hasil ~/workspace/gtasa-results/2026-12-22-batch61/.
 Frontier batch62: hud crash 454, vehicle crash 174/fail 7,
 animation crash 44, platform crash 50, save fail 47/crash 16,
 renderware fail 30/crash 15, library 429.
+
+## 2026-12-22 batch62 fix + rerun
+
+10 worker slice paralel (hud, vehicle, platform, save, animation,
+renderware, library, coremath, audio, dorman) + opencode
+muse-ember-1.1-free timeout 120s tanpa output (tidak memblokir).
+Fix: hud mode-24 _as + FlowScreen statsStart/briefsEnd disasm
+(1194/1657, crash 447), vehicle renderQueue pointer-level +
+mode-19 _an + pensiun veto 95 (520/613, crash 87 fail 2),
+platform mode-5 _z + pensiun veto 17 (316/361, crash 45 fail 0),
+save mode-5 _z + TheScripts::Init field slot (341/358, crash 13
+fail 4), animation sentinel -1001 + skin atomic fabrikasi
+(599/636, crash 34 fail 3), renderware dot fnmadd fix +
+pensiun plugin_accessors_w19_c (rwstuff_vis 58/59; renderware
+4/51, rqtexdb 38/39 crash 1 regresi dicatat), library alc
+LogLevel tunggal + dsp rawLate fmaf + png aliran nyata
+(batch3 13/53, batch4 23/34, batch5 dorman 2/10), coremath
+wave55 mirror + wave30 jpeg compress_output hoist (wave30
+15/15 tuntas, batch4_coremath 3/9), audio handle thread
+fabrikasi (300/301, crash 1), dorman b62 split 29 case +
+pensiun 3 case crash wave25 (events 54/78 crash 23, models
+21/25). Ped 493/493, wave15 503/503 tetap tuntas.
+APK cases=14630 signer 4027eaca, install terverifikasi
+lastUpdateTime 2026-12-22 05:43:46, rerun SM-A5560 31 grup
+(hud jsonl disanitasi utf-8). Apply veto 31 file: raised=43,
+verified 15.821 -> 15.864/18.265 (86,86%); game 14.174,
+library 1.690. Vetoed 15.
+Hasil ~/workspace/gtasa-results/2026-12-22-batch62/.
+Frontier batch63: hud crash 447, vehicle crash 87, platform
+crash 45, animation crash 34, events crash 23, save crash 13,
+renderware fail 32/crash 15, library 418.

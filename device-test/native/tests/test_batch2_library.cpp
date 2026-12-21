@@ -3758,8 +3758,15 @@ void case_batch2_dsp(dt::Ctx& c) {
             float* gainsPtr = fab.obj<float>(9);
             for (int i = 0; i < 9; ++i) gainsPtr[i] = 9.0f;
             at<void*>(state, 0x298) = gainsPtr;
+            // Batch62: kind6 pan-norm adalah varian EAX
+            // (pan 0x40=2,0), type wajib 0x8000. Lama
+            // type=1 -> VerbProcess kedua sisi, log sama
+            // tapi model EAXVerbProcess hilang (batch61
+            // dsp 39c/4f firstFail eax-pan-norm).
             at<unsigned>(props, 0) =
-                kind == 1 || kind == 2 ? 0x8000u : kind == 3 ? 7u : 1u;
+                kind == 1 || kind == 2 || kind == 6
+                    ? 0x8000u
+                    : kind == 3 ? 7u : 1u;
             at<float>(props, 4) = 0.5f;   // density
             at<float>(props, 8) = 0.8f;   // diffusion
             at<float>(props, 0xc) = 0.6f;

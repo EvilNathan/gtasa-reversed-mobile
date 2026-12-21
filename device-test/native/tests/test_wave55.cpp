@@ -768,7 +768,11 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
             bool found = false;
             if (side) patchSlots(side, std::string("rev_") + sink.mangled, sink.fn, found);
             patchSlots(side, sink.mangled, sink.fn, found);
-            if (!found && side == 0 &&
+            // batch62: batch61 orig entry-hook lulus, kini
+            // slot GOT rev CalculateFrustumPlanes yang
+            // hilang (self-call satu TU di rev juga).
+            // Fallback entry-hook simetris kedua sisi.
+            if (!found &&
                 (!std::strcmp(sink.mangled,
                               "_ZN7CCamera15StartTransitionEs") ||
                  !std::strcmp(sink.mangled,
@@ -785,7 +789,11 @@ bool setup(dt::Ctx& c, Sides& s, Fns& f, uint32_t want) {
                 // Batch60 entry-hook fallback (see EntryHook).
                 s.hooks.emplace_back();
                 found = s.hooks.back().apply(
-                    c.origFn(sink.mangled), sink.fn);
+                    side ? c.revNamed<void*>(
+                               (std::string("rev_") +
+                                sink.mangled).c_str())
+                         : c.origFn(sink.mangled),
+                    sink.fn);
             }
             c.check(found, (std::string("w55 slot GOT ") +
                             (side ? "rev " : "orig ") + sink.mangled).c_str());

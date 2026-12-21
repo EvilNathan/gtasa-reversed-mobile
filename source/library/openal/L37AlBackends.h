@@ -69,7 +69,6 @@ int loopback_reset_playback(L37AlcDevice* device);
 }
 
 // Globals that were file-scope in the original (config/log/android hooks).
-extern int L37AlLogLevel;                 // al_print gate (0=EE, >=3=II)
 extern bool L37DisableEax;                // byte checked in ReverbUpdate
 extern float L37EffectGain;               // global gain multiplied in ReverbUpdate
 extern const char* L37HrtfPathList;       // config value: comma list, %r = rate

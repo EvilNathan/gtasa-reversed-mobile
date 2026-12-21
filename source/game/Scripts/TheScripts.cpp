@@ -714,6 +714,29 @@ void CTheScripts::Init() { // 0x3F2AB0
     pIdleScripts = nullptr;
     for (int32 i = 0; i < 96; ++i) {
         CRunningScript* s = &ScriptsArray[i];
+        // CRunningScript::Init per slot (batch62: orig Init
+        // meninggalkan ScriptName "noname" di ScriptsArray[0]
+        // sesudah tabel di-nol-kan fixture, rev nol -- fail
+        // glob@27272 orig=6e rev=00 batch61; field Init lain
+        // ScriptBrainType=-1/DeatharrestCheckEnabled=1 dari
+        // RunningScript.cpp Init TERAMATI).
+        uint8* raw = static_cast<uint8*>(static_cast<void*>(s));
+        std::memcpy(raw + 0x10, "noname", 7); // byte 7 untouched
+        std::memset(raw + 0x18, 0, 0x52);
+        std::memset(raw + 0x6C, 0, 0xA8); // Locals[42]
+        At<uint8>(s, 0x114) = 0; // bActive
+        At<uint8>(s, 0x115) = 0; // CmpFlag
+        At<uint8>(s, 0x116) = 0; // IsThisAMissionScript
+        At<uint8>(s, 0x117) = 0; // bIsThisAStreamedScript
+        At<uint8>(s, 0x118) = 0; // bIsThisAMiniGameScript
+        At<uint8>(s, 0x119) = 0xFF; // ScriptBrainType = -1
+        At<int32>(s, 0x11C) = 0; // ActivateTime
+        At<uint16>(s, 0x120) = 0; // AndOrState
+        At<uint8>(s, 0x122) = 0; // NotForLatestExpression
+        At<uint8>(s, 0x123) = 1; // DeatharrestCheckEnabled
+        At<uint8>(s, 0x124) = 0; // DoneDeatharrest
+        At<int32>(s, 0x128) = 0; // EndOfScriptedCutscenePC
+        At<uint8>(s, 0x12C) = 0; // ThisMustBeTheOnlyMissionRunning
         At<CRunningScript*>(s, 0x00) = pIdleScripts;
         At<CRunningScript*>(s, 0x08) = nullptr;
         if (pIdleScripts)

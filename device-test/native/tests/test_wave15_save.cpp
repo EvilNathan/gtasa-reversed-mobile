@@ -156,9 +156,11 @@ void fillGenericVtable() {
 // Triage r16 _v variant: bounded tuples + enriched seeding.
 bool g_variant = false;
 // Triage r19 save/platform: mode 0 base, 1 _v, 2 _w,
-// 3 _x (batch60), 4 _y (batch61: superset _x + sink/seed
-// lanjutan frontier batch60; lihat installGotFakesX
-// extraY + blok g_mode>=4 runEntry).
+// 3 _x (batch60), 4 _y (batch61), 5 _z (batch62: frontier
+// _y 13 simbol; sink nyata dua sisi e69, seed JNI orig
+// cloud, mask padding PostEffects/semua record Radar,
+// seed mi type0 e62, tabel (-1,0) e192; lihat blok
+// g_mode>=5 runEntry + installGotFakesX extraZ).
 // _w adds only source-observed seeding (pool slot 0
 // occupied, sentinel tables, heap work-buffer, fence /
 // mission flags zero, player-data wanted/clothes,
@@ -176,6 +178,10 @@ int g_diagSide = -1;
 // (runPlayerPedY m_nField1A0 untouched). -1 = mati.
 int g_workMaskOff = -1;
 int g_workMaskLen = 0;
+// Batch62 diagz probe: -1 mati; 0 label keadaan sesudah
+// panggilan satu sisi, 1 e217 ms_bFailed=1, 2 e192 tabel
+// (0,0), 3 e192 arg slot pool 0/1, 4 e62 mi type 9.
+int g_probe = -1;
 void poisonStackHeap() {
     volatile unsigned char buf[0x4000];
     std::memset(const_cast<unsigned char*>(buf), 0xA5, sizeof buf);
@@ -289,6 +295,44 @@ void* fakeJniEnvX() {
     }
     return g_fakeJniEnv;
 }
+// Batch62 _z e69: task sederhana sejati (vtable slot 4
+// IsSimpleTask=1, TaskManager.cpp TERAMATI slot order).
+// Generic vtable return 0 membuat SetTask orig menghapus
+// task fixture (delete slot leaf non-simple) -> crash
+// orig-saja batch61 (INFERENSI kuat dari source).
+void* g_simpleTaskVtable[128];
+void* simpleTaskVtable() {
+    fillGenericVtable();
+    if (!g_simpleTaskVtable[0]) {
+        for (auto& s : g_simpleTaskVtable)
+            s = reinterpret_cast<void*>(&fakeGeneric);
+        g_simpleTaskVtable[4] =
+            reinterpret_cast<void*>(&fakeOneX);
+    }
+    return g_simpleTaskVtable;
+}
+// Batch62 _z cloud: JavaVM palsu untuk orig. GOT fake
+// hanya menjangkau rev (panggilan internal orig direct);
+// orig NVThreadGetCurrentJNIEnv membaca s_vm orig, null
+// -> env null -> deref (akar cloud x5 crash orig-saja
+// batch61, TERAMATI diag_y + source L30/L02).
+// AttachCurrentThread = slot 4 JNIInvokeInterface.
+int fakeAttachX(void*, void** env, void*) {
+    *env = fakeJniEnvX();
+    return 0;
+}
+void* g_fakeVmVtable[8];
+void* g_fakeVm[1];
+void* fakeJavaVmX() {
+    if (!g_fakeVmVtable[4]) {
+        for (auto& s : g_fakeVmVtable)
+            s = reinterpret_cast<void*>(&fakeZeroX);
+        g_fakeVmVtable[4] =
+            reinterpret_cast<void*>(&fakeAttachX);
+        g_fakeVm[0] = g_fakeVmVtable;
+    }
+    return g_fakeVm;
+}
 void** findGotSlotX(void* fnPtr, const char* name) {
     Dl_info info{};
     if (!fnPtr || !dladdr(fnPtr, &info) || !info.dli_fbase)
@@ -353,7 +397,8 @@ struct GotPatchX {
 };
 std::vector<GotPatchX> g_gotPatchesX;
 void installGotFakesX(dt::Ctx& c, const char* anchorSym,
-                      bool extraY = false) {
+                      bool extraY = false,
+                      bool extraZ = false) {
     struct Sink { const char* mangled; void* fn; };
     const Sink sinks[] = {
         {"_ZN8CFileMgr8OpenFileEPKcS1_",
@@ -626,6 +671,14 @@ void installGotFakesX(dt::Ctx& c, const char* anchorSym,
         for (int li = 0; li < 2; ++li)
         for (size_t si2 = 0; si2 < counts[li]; ++si2) {
             const Sink& sink = lists[li][si2];
+            // Batch62 _z e69: SetTask/Clear/GetRecord nyata
+            // dua sisi (fake hanya rev membuat state tm
+            // beda + orig delete task fixture).
+            if (extraZ &&
+                (std::strstr(sink.mangled, "CTaskManager") ||
+                 std::strstr(sink.mangled,
+                             "GetRecordAssociatedWithEvent")))
+                continue;
             void** slot = nullptr;
             if (side) {
                 std::string revName =
@@ -1619,6 +1672,59 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                                s.auxBuf + 0x1200);
                 }
             }
+            if (g_mode >= 5) {
+                auto hasZ = [&](const char* sub) {
+                    return std::strstr(e.sym, sub) != nullptr;
+                };
+                if (hasZ("ComputeScriptCommandResponse")) {
+                    put<void*>(s.auxBuf + 0x1200, 0,
+                               simpleTaskVtable());
+                }
+                if (hasZ("CreateCarForScript")) {
+                    // mi fake _w type int16@0x6C=1 ->
+                    // GetNewVehicle orig new CMonsterTruck
+                    // (crash orig-saja). _z type 0 =
+                    // CAutomobile; probe 4 = type 9 CBike.
+                    put<int32_t>(s.auxBuf + 0x8C00, 0x6C,
+                                 g_probe == 4 ? 9 : 0);
+                }
+                if (hasZ("AddToListOfConnectedLodObjects")) {
+                    // _y tabel (-1,-1) arg slot1/2: orig tak
+                    // menulis. _z handleB=0 (sentinel _w);
+                    // probe 2 tabel (0,0).
+                    for (size_t i = 0;
+                         i < sizeof kGlobs / sizeof kGlobs[0];
+                         ++i) {
+                        if (std::strcmp(
+                                kGlobs[i].sym,
+                                "_ZN11CTheScripts24ScriptConnectLodsObjectsE") != 0)
+                            continue;
+                        unsigned char* gp =
+                            origSide ? g.globs[i].po
+                                     : g.globs[i].pr;
+                        if (gp)
+                            for (int j = 0; j < 10; ++j) {
+                                put<int32_t>(gp, j * 8,
+                                             g_probe == 2 ? 0 : -1);
+                                put<int32_t>(gp, j * 8 + 4, 0);
+                            }
+                    }
+                }
+                if (hasZ("CTheScripts4Save") && g_probe == 1) {
+                    for (size_t i = 0;
+                         i < sizeof kGlobs / sizeof kGlobs[0];
+                         ++i) {
+                        if (std::strcmp(
+                                kGlobs[i].sym,
+                                "_ZN19CGenericGameStorage10ms_bFailedE") != 0)
+                            continue;
+                        unsigned char* gp =
+                            origSide ? g.globs[i].po
+                                     : g.globs[i].pr;
+                        if (gp) gp[0] = 1;
+                    }
+                }
+            }
             if (e.preset == 1) {
                 // CRunningScript: Base +0x18, PC +0x20 ->
                 // empty bytecode; bActive +0x114 stays 0.
@@ -1724,6 +1830,10 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                             "AddToListOfConnectedLodObjects")) {
                 xa[0] = s.auxBuf + 0xA00 + 0x220;
                 xa[1] = s.auxBuf + 0xA00 + 0x440;
+                if (g_probe == 3) {
+                    xa[0] = s.auxBuf + 0xA00;
+                    xa[1] = s.auxBuf + 0xA00 + 0x220;
+                }
             }
             std::srand(1234 + iter);
             if (g_mode >= 2) poisonStackHeap();
@@ -1761,6 +1871,82 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 if (origSide) retO = v; else retR = v;
             }
             g.snapshotGlobals(origSide);
+            if (g_probe >= 0 && g_diagSide >= 0 && iter == 0) {
+                // Label probe diagz (check sengaja gagal:
+                // firstFail memuat keadaan teramati).
+                char buf[512];
+                const unsigned char* gs = s.globSnap;
+                auto g32 = [&](int off) {
+                    int32_t v;
+                    std::memcpy(&v, gs + off, 4);
+                    return v;
+                };
+                auto gptr = [&](int off) {
+                    void* v;
+                    std::memcpy(&v, gs + off, 8);
+                    return v;
+                };
+                if (std::strstr(e.sym, "AddToListOfConnected")) {
+                    std::snprintf(
+                        buf, sizeof buf,
+                        "probe e192 side=%d t0=%d,%d t1=%d,%d "
+                        "poolCls=%ld",
+                        side, g32(91568), g32(91572),
+                        g32(91576), g32(91580),
+                        ptrClass(g, origSide, gptr(102608)));
+                } else if (std::strstr(e.sym, "CTheScripts4Init") ||
+                           std::strstr(e.sym, "CTheScripts4Load")) {
+                    int noname = 0;
+                    for (int j = 0; j < 96; ++j)
+                        if (std::memcmp(gs + 27256 + j * 0x130 +
+                                            0x10,
+                                        "noname", 6) == 0)
+                            ++noname;
+                    std::snprintf(
+                        buf, sizeof buf,
+                        "probe e202 side=%d actCls=%ld idleCls=%ld "
+                        "name0=%.6s act0=%d name95=%.6s act95=%d "
+                        "noname=%d brain0=%d death0=%d",
+                        side,
+                        ptrClass(g, origSide, gptr(56440)),
+                        ptrClass(g, origSide, gptr(56448)),
+                        gs + 27256 + 0x10, gs[27256 + 0x114],
+                        gs + 27256 + 95 * 0x130 + 0x10,
+                        gs[27256 + 95 * 0x130 + 0x114], noname,
+                        (int)(int8_t)gs[27256 + 0x119],
+                        gs[27256 + 0x123]);
+                } else if (std::strstr(e.sym, "CTheScripts4Save")) {
+                    std::snprintf(
+                        buf, sizeof buf,
+                        "probe e217 side=%d probe=%d workPos=%d "
+                        "bFailed=%d",
+                        side, g_probe, g32(102504), gs[102544]);
+                } else if (std::strstr(e.sym, "CreateCarForScript")) {
+                    std::snprintf(
+                        buf, sizeof buf,
+                        "probe e62 side=%d probe=%d retCls=%ld "
+                        "vehFlag0=%d miType=%d",
+                        side, g_probe,
+                        ptrClass(g, origSide, retO ? retO : retR),
+                        s.auxBuf[0x8800 + 4 * 0x10],
+                        (int)(int16_t)(s.auxBuf[0x8C00 + 0x6C] |
+                                       (s.auxBuf[0x8C00 + 0x6D] << 8)));
+                } else if (std::strstr(
+                               e.sym,
+                               "ComputeScriptCommandResponse")) {
+                    void* tmSlot = nullptr;
+                    std::memcpy(&tmSlot, s.auxBuf + 0xC08, 8);
+                    std::snprintf(
+                        buf, sizeof buf,
+                        "probe e69 side=%d tm0Cls=%ld", side,
+                        ptrClass(g, origSide, tmSlot));
+                } else {
+                    std::snprintf(buf, sizeof buf,
+                                  "probe side=%d survive sym=%s",
+                                  side, e.sym);
+                }
+                c.check(false, buf);
+            }
         }
         if (g_diagSide >= 0) continue;
         if (!(e.flags & 16)) {
@@ -2154,10 +2340,48 @@ void runCase(dt::Ctx& c, int first, int count,
     g_mode = mode;
     g_variant = mode >= 1;
     if (mode >= 3)
-        installGotFakesX(c, kEntries[first].sym, mode >= 4);
+        installGotFakesX(c, kEntries[first].sym, mode >= 4,
+                         mode >= 5);
     g.installGlobals(c);
+    // Batch62 _z cloud seed: s_vm + s_warGameService kedua
+    // sisi (nama plain TERAMATI L30 asm label / L02 revstor).
+    void *savedVmO = nullptr, *savedVmR = nullptr;
+    void *savedWarO = nullptr, *savedWarR = nullptr;
+    void** vmO = nullptr;
+    void** vmR = nullptr;
+    void** warO = nullptr;
+    void** warR = nullptr;
+    if (mode >= 5) {
+        // Orig _ZL4s_vm/s_warGameService lokal (tak di
+        // dynsym): alamat .bss TERAMATI L30/L02 header.
+        vmO = c.origAtFn ? c.origAt<void**>(0x8BD520)
+                         : reinterpret_cast<void**>(
+                               c.origFn("_ZL4s_vm"));
+        vmR = reinterpret_cast<void**>(c.revFn("_ZL4s_vm"));
+        warO = c.origAtFn ? c.origAt<void**>(0x8BDC90)
+                          : reinterpret_cast<void**>(
+                                c.origFn("s_warGameService"));
+        warR = reinterpret_cast<void**>(
+            c.revFn("s_warGameService"));
+        if (vmO) { savedVmO = *vmO; *vmO = fakeJavaVmX(); }
+        if (vmR) { savedVmR = *vmR; *vmR = fakeJavaVmX(); }
+        if (warO) {
+            savedWarO = *warO;
+            *warO = &g_fakeFileHandle;
+        }
+        if (warR) {
+            savedWarR = *warR;
+            *warR = &g_fakeFileHandle;
+        }
+    }
     for (int i = 0; i < count; ++i)
         runEntry(c, kEntries[first + i], g, mode);
+    if (mode >= 5) {
+        if (vmO) *vmO = savedVmO;
+        if (vmR) *vmR = savedVmR;
+        if (warO) *warO = savedWarO;
+        if (warR) *warR = savedWarR;
+    }
     g.restoreGlobals();
     if (mode >= 3) restoreGotFakesX();
 }
@@ -2518,6 +2742,165 @@ void runRadarY(dt::Ctx& c) {
     g.restoreGlobals();
     restoreGotFakesX();
 }
+void runPostEffectsZ(dt::Ctx& c) {
+    static Guards g;
+    fillGenericVtable();
+    g_mode = 5;
+    g_variant = true;
+    installGotFakesX(c, "_ZN12CPostEffects4SaveEv", true, true);
+    g.installGlobals(c);
+    void* loadO = c.origFn("_ZN12CPostEffects4LoadEv");
+    void* loadR = c.revFn("_ZN12CPostEffects4LoadEv");
+    void* saveO = c.origFn("_ZN12CPostEffects4SaveEv");
+    void* saveR = c.revFn("_ZN12CPostEffects4SaveEv");
+    if (!loadO || !loadR || !saveO || !saveR) {
+        c.check(false, "_ZN12CPostEffects4SaveEv");
+        g.restoreGlobals();
+        restoreGotFakesX();
+        return;
+    }
+    for (int iter = 0; iter < 2; ++iter) {
+        for (int side = 0; side < 2; ++side) {
+            const bool origSide = side == 0;
+            Side& sd = origSide ? g.o : g.r;
+            g.resetSide(origSide, iter);
+            put<int32_t>(sd.workBuf, 0, 0x15C);
+            for (int i = 0; i < 0x15C; ++i)
+                sd.workBuf[4 + i] = static_cast<unsigned char>(
+                    (i * 7 + iter * 31 + 1) & 0xFF);
+            std::srand(1234 + iter);
+            poisonStackHeap();
+            reinterpret_cast<FnI>(origSide ? loadO : loadR)(
+                sd.selfBuf, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+            for (size_t i = 0;
+                 i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
+                if (std::strcmp(kGlobs[i].sym,
+                                "_ZN19CGenericGameStorage16ms_WorkBufferPosE") != 0)
+                    continue;
+                unsigned char* gp =
+                    origSide ? g.globs[i].po : g.globs[i].pr;
+                if (gp) put<int32_t>(gp, 0, 0);
+            }
+            std::memset(sd.workBuf, 0, 0x2000);
+            std::srand(1234 + iter);
+            poisonStackHeap();
+            reinterpret_cast<FnI>(origSide ? saveO : saveR)(
+                sd.selfBuf, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+            g.snapshotGlobals(origSide);
+        }
+        static unsigned char wo[0x20000], wr[0x20000];
+        std::memcpy(wo, g.o.workBuf, 0x20000);
+        std::memcpy(wr, g.r.workBuf, 0x20000);
+        // Batch62: semua padding struct (header TERAMATI
+        // celah bool->int32) + m_extraMultiplier tak
+        // disentuh CopyValues = byte stack; work=4+buf.
+        // Diff batch61 @61 = buf+0x39 padding smokey.
+        for (int off : {8, 0x2B, 0x39, 0x45, 0x4E, 0x89,
+                        0xA6, 0xAE, 0xC5, 0xEB, 0x111, 0x119,
+                        0x129, 0x145, 0x152}) {
+            int len = (off == 8) ? 4 : (off == 0x2B || off == 0xEB) ? 1
+                      : (off == 0x4E || off == 0xA6 || off == 0xAE ||
+                         off == 0x152) ? 2 : 3;
+            std::memset(wo + 4 + off, 0, len);
+            std::memset(wr + 4 + off, 0, len);
+        }
+        expectNorm(c, g, wo, wr, 0x20000,
+                   "_ZN12CPostEffects4SaveEv:work");
+        expectNorm(c, g, g.o.globSnap, g.r.globSnap,
+                   static_cast<size_t>(g.globBytes),
+                   "_ZN12CPostEffects4SaveEv:glob");
+    }
+    g.restoreGlobals();
+    restoreGotFakesX();
+}
+void runRadarZ(dt::Ctx& c) {
+    static Guards g;
+    fillGenericVtable();
+    g_mode = 5;
+    g_variant = true;
+    installGotFakesX(c, "_ZN6CRadar4SaveEv", true, true);
+    g.installGlobals(c);
+    void* loadO = c.origFn("_ZN6CRadar4LoadEv");
+    void* loadR = c.revFn("_ZN6CRadar4LoadEv");
+    void* saveO = c.origFn("_ZN6CRadar4SaveEv");
+    void* saveR = c.revFn("_ZN6CRadar4SaveEv");
+    if (!loadO || !loadR || !saveO || !saveR) {
+        c.check(false, "_ZN6CRadar4SaveEv");
+        g.restoreGlobals();
+        restoreGotFakesX();
+        return;
+    }
+    auto setGlob32 = [&](bool origSide, const char* sym,
+                         int32_t v) {
+        for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0];
+             ++i) {
+            if (std::strcmp(kGlobs[i].sym, sym) != 0) continue;
+            unsigned char* gp =
+                origSide ? g.globs[i].po : g.globs[i].pr;
+            if (gp) put<int32_t>(gp, 0, v);
+        }
+    };
+    for (int iter = 0; iter < 2; ++iter) {
+        for (int side = 0; side < 2; ++side) {
+            const bool origSide = side == 0;
+            Side& sd = origSide ? g.o : g.r;
+            g.resetSide(origSide, iter);
+            setGlob32(origSide,
+                      "_ZN19CGenericGameStorage26m_currentSlotVersionNumberE",
+                      4);
+            for (int i = 0; i < 250 * 0x28; ++i)
+                sd.workBuf[i] = static_cast<unsigned char>(
+                    (i * 5 + iter * 17 + 3) & 0xFF);
+            for (int r2 = 0; r2 < 250; ++r2)
+                put<int32_t>(sd.workBuf, r2 * 0x28 + 0x20, 0);
+            std::srand(1234 + iter);
+            poisonStackHeap();
+            reinterpret_cast<FnI>(origSide ? loadO : loadR)(
+                sd.selfBuf, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+            setGlob32(origSide,
+                      "_ZN19CGenericGameStorage16ms_WorkBufferPosE",
+                      0);
+            std::memset(sd.workBuf, 0, 0x4000);
+            std::srand(1234 + iter);
+            poisonStackHeap();
+            reinterpret_cast<FnI>(origSide ? saveO : saveR)(
+                sd.selfBuf, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr,
+                nullptr, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+            g.snapshotGlobals(origSide);
+        }
+        static unsigned char wo[0x20000], wr[0x20000];
+        std::memcpy(wo, g.o.workBuf, 0x20000);
+        std::memcpy(wr, g.r.workBuf, 0x20000);
+        // Batch62: quirk bit14-15 per record, bukan hanya
+        // record pertama (diff batch61 @78 = record 1).
+        for (int r2 = 0; r2 < 250; ++r2) {
+            wo[r2 * 0x28 + 0x26] &= 0x3F;
+            wr[r2 * 0x28 + 0x26] &= 0x3F;
+        }
+        expectNorm(c, g, wo, wr, 0x20000,
+                   "_ZN6CRadar4SaveEv:work");
+        expectNorm(c, g, g.o.globSnap, g.r.globSnap,
+                   static_cast<size_t>(g.globBytes),
+                   "_ZN6CRadar4SaveEv:glob");
+    }
+    g.restoreGlobals();
+    restoreGotFakesX();
+}
 // PlayerPed: work@420 = struct+0x1A0 m_nField1A0
 // untouched (header TERAMATI) = byte stack; mask 4 byte.
 void runPlayerPedY(dt::Ctx& c) {
@@ -2530,6 +2913,14 @@ void runPlayerPedY(dt::Ctx& c) {
 void runCaseDiagY(dt::Ctx& c, int entryIdx, int side) {
     g_diagSide = side;
     runCase(c, entryIdx, 1, 4);
+    g_diagSide = -1;
+}
+void runCaseDiagZ(dt::Ctx& c, int entryIdx, int side,
+                  int probe = 0) {
+    g_diagSide = side;
+    g_probe = probe;
+    runCase(c, entryIdx, 1, 5);
+    g_probe = -1;
     g_diagSide = -1;
 }
 
@@ -4334,14 +4725,20 @@ DT_TEST(save_wave15, save_w15_y_e41,
     runCase(c, 41, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_y_e62,
+// ---- Batch62 mode _z (rerun batch61: 336 pass/47 fail/
+// 16 crash, 399 case; 292 simbol pass-only, 13 frontier
+// sole-variant: crash orig-saja e62/e69/e217/cloud x5,
+// fail e127/e129/e192/e202/e203; diag_y 42 survive +
+// 8 crash orig). _y pass dipertahankan, frontier _y ->
+// _z, diag_y dipensiunkan -> diagz probe 9 case.
+DT_TEST(save_wave15, save_w15_z_e62,
     "_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh") {
-    runCase(c, 62, 1, 4);
+    runCase(c, 62, 1, 5);
 }
 
-DT_TEST(save_wave15, save_w15_y_e69,
+DT_TEST(save_wave15, save_w15_z_e69,
     "_ZN13CEventHandler28ComputeScriptCommandResponseEP6CEventP5CTaskS3_") {
-    runCase(c, 69, 1, 4);
+    runCase(c, 69, 1, 5);
 }
 
 DT_TEST(save_wave15, save_w15_y_e82,
@@ -4364,29 +4761,29 @@ DT_TEST(save_wave15, save_w15_y_e109,
     runCase(c, 109, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_y_e127,
+DT_TEST(save_wave15, save_w15_z_e127,
     "_ZN12CPostEffects4SaveEv") {
-    runPostEffectsY(c);
+    runPostEffectsZ(c);
 }
 
-DT_TEST(save_wave15, save_w15_y_e129,
+DT_TEST(save_wave15, save_w15_z_e129,
     "_ZN6CRadar4SaveEv") {
-    runRadarY(c);
+    runRadarZ(c);
 }
 
-DT_TEST(save_wave15, save_w15_y_e192,
+DT_TEST(save_wave15, save_w15_z_e192,
     "_ZN11CTheScripts30AddToListOfConnectedLodObjectsEP7CObjectS1_") {
-    runCase(c, 192, 1, 4);
+    runCase(c, 192, 1, 5);
 }
 
-DT_TEST(save_wave15, save_w15_y_e202,
+DT_TEST(save_wave15, save_w15_z_e202,
     "_ZN11CTheScripts4InitEv") {
-    runCase(c, 202, 1, 4);
+    runCase(c, 202, 1, 5);
 }
 
-DT_TEST(save_wave15, save_w15_y_e203,
+DT_TEST(save_wave15, save_w15_z_e203,
     "_ZN11CTheScripts4LoadEv") {
-    runCase(c, 203, 1, 4);
+    runCase(c, 203, 1, 5);
 }
 
 DT_TEST(save_wave15, save_w15_y_e215,
@@ -4394,34 +4791,34 @@ DT_TEST(save_wave15, save_w15_y_e215,
     runCase(c, 215, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_y_e217,
+DT_TEST(save_wave15, save_w15_z_e217,
     "_ZN11CTheScripts4SaveEv") {
-    runCase(c, 217, 1, 4);
+    runCase(c, 217, 1, 5);
 }
 
-DT_TEST(save_wave15, save_w15_y_e232,
+DT_TEST(save_wave15, save_w15_z_e232,
     "_Z27LIB_GameServiceSaveSnapshotPKcS0_PKhii") {
-    runCase(c, 232, 1, 4);
+    runCase(c, 232, 1, 5);
 }
 
-DT_TEST(save_wave15, save_w15_y_e233,
+DT_TEST(save_wave15, save_w15_z_e233,
     "_Z26LIB_GameServiceSaveToCloudPKhm") {
-    runCase(c, 233, 1, 4);
+    runCase(c, 233, 1, 5);
 }
 
-DT_TEST(save_wave15, save_w15_y_e239,
+DT_TEST(save_wave15, save_w15_z_e239,
     "_Z29WarGameService_SaveScreenshotPKhi") {
-    runCase(c, 239, 1, 4);
+    runCase(c, 239, 1, 5);
 }
 
-DT_TEST(save_wave15, save_w15_y_e240,
+DT_TEST(save_wave15, save_w15_z_e240,
     "_Z27WarGameService_SaveSnapshotPKcS0_PKhii") {
-    runCase(c, 240, 1, 4);
+    runCase(c, 240, 1, 5);
 }
 
-DT_TEST(save_wave15, save_w15_y_e241,
+DT_TEST(save_wave15, save_w15_z_e241,
     "_Z26WarGameService_SaveToCloudPKhi") {
-    runCase(c, 241, 1, 4);
+    runCase(c, 241, 1, 5);
 }
 
 DT_TEST(save_wave15, save_w15_y_e245,
@@ -4479,202 +4876,32 @@ DT_TEST(save_wave15, save_w15_y_e167,
     runCase(c, 167, 1, 4);
 }
 
-DT_TEST(save_wave15, save_w15_diagy_e41_o) {
-    runCaseDiagY(c, 41, 0);
+// Batch62 diagz tanpa klaim: probe keadaan (label
+// firstFail) untuk frontier yang _z-nya masih taruhan.
+DT_TEST(save_wave15, save_w15_diagz_e62_o_type9) {
+    runCaseDiagZ(c, 62, 0, 4);
 }
-
-DT_TEST(save_wave15, save_w15_diagy_e41_r) {
-    runCaseDiagY(c, 41, 1);
+DT_TEST(save_wave15, save_w15_diagz_e69_o) {
+    runCaseDiagZ(c, 69, 0);
 }
-
-DT_TEST(save_wave15, save_w15_diagy_e62_o) {
-    runCaseDiagY(c, 62, 0);
+DT_TEST(save_wave15, save_w15_diagz_e192_o_t00) {
+    runCaseDiagZ(c, 192, 0, 2);
 }
-
-DT_TEST(save_wave15, save_w15_diagy_e62_r) {
-    runCaseDiagY(c, 62, 1);
+DT_TEST(save_wave15, save_w15_diagz_e192_o_args01) {
+    runCaseDiagZ(c, 192, 0, 3);
 }
-
-DT_TEST(save_wave15, save_w15_diagy_e69_o) {
-    runCaseDiagY(c, 69, 0);
+DT_TEST(save_wave15, save_w15_diagz_e192_r) {
+    runCaseDiagZ(c, 192, 1);
 }
-
-DT_TEST(save_wave15, save_w15_diagy_e69_r) {
-    runCaseDiagY(c, 69, 1);
+DT_TEST(save_wave15, save_w15_diagz_e202_o) {
+    runCaseDiagZ(c, 202, 0);
 }
-
-DT_TEST(save_wave15, save_w15_diagy_e82_o) {
-    runCaseDiagY(c, 82, 0);
+DT_TEST(save_wave15, save_w15_diagz_e217_o) {
+    runCaseDiagZ(c, 217, 0);
 }
-
-DT_TEST(save_wave15, save_w15_diagy_e82_r) {
-    runCaseDiagY(c, 82, 1);
+DT_TEST(save_wave15, save_w15_diagz_e217_o_bfailed) {
+    runCaseDiagZ(c, 217, 0, 1);
 }
-
-DT_TEST(save_wave15, save_w15_diagy_e90_o) {
-    runCaseDiagY(c, 90, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e90_r) {
-    runCaseDiagY(c, 90, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e109_o) {
-    runCaseDiagY(c, 109, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e109_r) {
-    runCaseDiagY(c, 109, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e202_o) {
-    runCaseDiagY(c, 202, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e202_r) {
-    runCaseDiagY(c, 202, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e203_o) {
-    runCaseDiagY(c, 203, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e203_r) {
-    runCaseDiagY(c, 203, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e215_o) {
-    runCaseDiagY(c, 215, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e215_r) {
-    runCaseDiagY(c, 215, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e217_o) {
-    runCaseDiagY(c, 217, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e217_r) {
-    runCaseDiagY(c, 217, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e232_o) {
-    runCaseDiagY(c, 232, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e232_r) {
-    runCaseDiagY(c, 232, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e233_o) {
-    runCaseDiagY(c, 233, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e233_r) {
-    runCaseDiagY(c, 233, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e239_o) {
-    runCaseDiagY(c, 239, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e239_r) {
-    runCaseDiagY(c, 239, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e240_o) {
-    runCaseDiagY(c, 240, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e240_r) {
-    runCaseDiagY(c, 240, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e241_o) {
-    runCaseDiagY(c, 241, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e241_r) {
-    runCaseDiagY(c, 241, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e245_o) {
-    runCaseDiagY(c, 245, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e245_r) {
-    runCaseDiagY(c, 245, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e291_o) {
-    runCaseDiagY(c, 291, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e291_r) {
-    runCaseDiagY(c, 291, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e160_o) {
-    runCaseDiagY(c, 160, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e160_r) {
-    runCaseDiagY(c, 160, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e161_o) {
-    runCaseDiagY(c, 161, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e161_r) {
-    runCaseDiagY(c, 161, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e162_o) {
-    runCaseDiagY(c, 162, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e162_r) {
-    runCaseDiagY(c, 162, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e163_o) {
-    runCaseDiagY(c, 163, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e163_r) {
-    runCaseDiagY(c, 163, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e164_o) {
-    runCaseDiagY(c, 164, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e164_r) {
-    runCaseDiagY(c, 164, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e165_o) {
-    runCaseDiagY(c, 165, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e165_r) {
-    runCaseDiagY(c, 165, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e166_o) {
-    runCaseDiagY(c, 166, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e166_r) {
-    runCaseDiagY(c, 166, 1);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e167_o) {
-    runCaseDiagY(c, 167, 0);
-}
-
-DT_TEST(save_wave15, save_w15_diagy_e167_r) {
-    runCaseDiagY(c, 167, 1);
+DT_TEST(save_wave15, save_w15_diagz_e240_o) {
+    runCaseDiagZ(c, 240, 0);
 }

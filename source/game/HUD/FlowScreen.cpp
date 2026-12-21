@@ -23,8 +23,14 @@
 // - The item quad's second feathered quad has
 //   coords[1].y = leftY + 1.7 + upperDir.y * 1.7 * -700
 //   (circleCenter.y where the x term uses * 2), as observed.
-// - The map quad sets statsStart == briefsEnd (both the left
-//   edge), its colour alpha byte is (uint8)(opacity * screen
+// - The map quad sets statsStart = 320 - 240 * (w / h) and
+//   briefsEnd = 320 + 240 * (w / h) (left/right edges;
+//   batch62 koreksi: disasm lib lokal 0x359388 stp s1,s0,
+//   [x19,#64] dua register beda, dan byte briefsEnd orig
+//   _ar 0xaa = 746.6666f persis 320+240*(1920/1080),
+//   statsStart 0x54 = -106.6667f; bentuk lama
+//   statsStart == briefsEnd salah), its colour alpha byte
+//   is (uint8)(opacity * screen
 //   width), and maVertices[1].t is left stale. It is filled
 //   directly instead of via DrawQuad to keep all three.
 // - DrawFeatheredQuad divides alpha by 3 in place, draws a
@@ -655,7 +661,8 @@ void FlowScreen::Render(int stackPos) {
         opacity = 1.0f - mapModeOpacity;
         float w = ScreenWidth();
         float h = ScreenHeight();
-        statsStart = briefsEnd = -240.0f * w / h + 320.0f;
+        statsStart = 320.0f - 240.0f * (w / h);
+        briefsEnd = 320.0f + 240.0f * (w / h);
         CRGBA cols[4] = {CRGBA(0, 0, 0, 128), CRGBA(0, 0, 0, 128),
                          CRGBA(0, 0, 0, 0), CRGBA(0, 0, 0, 0)};
         uint8 alpha = static_cast<uint8>(static_cast<int32>(

@@ -1198,16 +1198,20 @@ static boolean compress_first_pass(jpeg_compress_struct* cinfo,
 static boolean compress_output(jpeg_compress_struct* cinfo,
                                JSAMPIMAGE) { // 0x5638E0
     auto* coef = reinterpret_cast<my_c_coef_controller*>(cinfo->coef);
+    // batch62 (lane A/B batch61 wave30 jccoefct scen2,
+    // rowsPer=2): log orig 20 vs rev 24, selisih tepat
+    // satu access_virt_barray (4 lane log); akses buffer
+    // di-hoist keluar loop vert, pola varian trans L10.
+    JBLOCKARRAY buffer[MAX_COMPS_IN_SCAN];
+    for (int ci = 0; ci < cinfo->comps_in_scan; ++ci) {
+        jpeg_component_info* comp = cinfo->cur_comp_info[ci];
+        buffer[ci] = (*cinfo->mem->access_virt_barray)(
+            reinterpret_cast<j_common_ptr>(cinfo),
+            coef->whole_image[comp->component_index],
+            coef->iMCU_row_num * comp->v_samp_factor,
+            static_cast<JDIMENSION>(comp->v_samp_factor), FALSE);
+    }
     while (coef->MCU_vert_offset < coef->MCU_rows_per_iMCU_row) {
-        JBLOCKARRAY buffer[MAX_COMPS_IN_SCAN];
-        for (int ci = 0; ci < cinfo->comps_in_scan; ++ci) {
-            jpeg_component_info* comp = cinfo->cur_comp_info[ci];
-            buffer[ci] = (*cinfo->mem->access_virt_barray)(
-                reinterpret_cast<j_common_ptr>(cinfo),
-                coef->whole_image[comp->component_index],
-                coef->iMCU_row_num * comp->v_samp_factor,
-                static_cast<JDIMENSION>(comp->v_samp_factor), FALSE);
-        }
         for (JDIMENSION mcu_col = coef->mcu_ctr;
              mcu_col <= cinfo->MCUs_per_row - 1; ++mcu_col) {
             int blkn = 0;

@@ -706,10 +706,14 @@ float CVisibilityPlugins::GetDotProductWithCameraVector(
     if (flags & 0x300) {
         float s4;
         if (flags & 0x100)
-            // z term subtracted (quirk kept).
-            s4 = vec.x * vehicleMatrix->up.x +
-                 vec.y * vehicleMatrix->up.y -
-                 vec.z * vehicleMatrix->up.z;
+            // TERAMATI 0x6FA378: fnmadd s4,s2,s6,s1 is
+            // -(vec.z*up.z) - (vec.x*up.x + vec.y*up.y), i.e.
+            // the WHOLE up dot negated, not z subtracted from
+            // it (batch61 diag b61_dot_*: 8/42 failures, all
+            // bit8 combos, orig = rev with s4 negated exactly).
+            s4 = -(vec.z * vehicleMatrix->up.z) -
+                 (vec.x * vehicleMatrix->up.x +
+                  vec.y * vehicleMatrix->up.y);
         else
             s4 = vec.x * vehicleMatrix->up.x +
                  vec.y * vehicleMatrix->up.y +
