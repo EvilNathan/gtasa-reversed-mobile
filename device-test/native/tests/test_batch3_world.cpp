@@ -121,7 +121,10 @@ void* g_vt[32] = {};
 std::string ptrTag(const void* p) {
     if (!p) return "NULL";
     uintptr_t v = reinterpret_cast<uintptr_t>(p);
-    if (v < 0x10000 || (int64_t)v > -0x10000) // batch48: -4 bukan asing
+    // batch49: batch48 (int64_t)v > -0x10000 benar untuk
+    // SEMUA pointer normal -> ptrTag selalu desimal mentah,
+    // batch3world 0/39. Negatif kecil saja yang int.
+    if (v < 0x10000 || v >= (uintptr_t)-0x10000)
         return num((long long)(int64_t)v);
     const unsigned char* q =
         reinterpret_cast<const unsigned char*>(p);
@@ -488,6 +491,12 @@ const SinkDesc kSinks[] = {
     {"_ZN9CPopCycle30IsPedAppropriateForCurrentZoneEi", "IsPedAppropriate", 0x5cb0b4, 1, 0, 0, Ret::I, Handler::bool_},
     {"_ZN7CEntity9IsVisibleEv", "EntityIsVisible", 0x4cd2b0, 1, 0, 0, Ret::I, Handler::bool_},
     {"strcpy", "strcpySink", 0x0, 2, 0, 0, Ret::I, Handler::strcpy_},
+    // batch49: AddInteriorInfo rev ter-inline di
+    // Lounge_AddTV (orig PLT sink) -> badan asli kedua
+    // sisi, transform direkam simetris. Tanpa ini rev
+    // masuk dispatch vtable RwV3dTransformPoints rev
+    // (global engine null) -> crash lounge_tv/lounge.
+    {"_Z21RwV3dTransformVectorsP5RwV3dPKS_iPK11RwMatrixTag", "RwV3dTransformVectors", 0x2823dc, 4, 0, 0, Ret::I, Handler::xformpts},
 };
 constexpr int kNumSinks = (int)(sizeof(kSinks) / sizeof(kSinks[0]));
 int sinkIdx(const char* shortName) {
@@ -1243,7 +1252,7 @@ void* recorderFor(int sink) {
         REC_CASE(163) REC_CASE(164) REC_CASE(165) REC_CASE(166) REC_CASE(167) REC_CASE(168) REC_CASE(169) REC_CASE(170)
         REC_CASE(171) REC_CASE(172) REC_CASE(173) REC_CASE(174) REC_CASE(175) REC_CASE(176) REC_CASE(177) REC_CASE(178)
         REC_CASE(179) REC_CASE(180) REC_CASE(181) REC_CASE(182) REC_CASE(183) REC_CASE(184) REC_CASE(185) REC_CASE(186)
-        REC_CASE(187)
+        REC_CASE(187) REC_CASE(188)
 #undef REC_CASE
     }
     return nullptr;
@@ -2028,7 +2037,11 @@ void seedGlass(int side, int variant) {
     globI32(side, 2, 0, 100000);
     seedGlassEntity(side, 1);
     // Pool objek: fab3 pool, entri fab4 stride 0x220,
-    // byteMap fab6.
+    // byteMap fab6. batch49: byteMap harus nol penuh;
+    // sisa vptr seedAll di byte 2..7 ter-hash beda
+    // antar sisi (truncated-vptr jatuh di range fab
+    // sisi rev, VT di sisi orig).
+    std::memset(fab(side, 6), 0, kFabSize);
     globPtr(side, 6, 0, 3);
     fabPtr(side, 3, 0, 4);
     fabPtr(side, 3, 8, 6);
@@ -2130,6 +2143,12 @@ void seedStream(int side, int variant) {
     // colData/colSphere seedModelInfo; model int16
     // entri+0x32 menimpa byte pointer fab14 di
     // fab11+0x30 -> hash f11 beda semua case stream.
+    // batch49: byteMap nol penuh (akar hash f8
+    // fed97d71 vs 02e864e7; brute-force host: rev
+    // ter-normalisasi fab10+848 = truncated vptr
+    // seedAll yang byte rendahnya ditimpa byteMap,
+    // jatuh di range fab sisi rev saja).
+    std::memset(fab(side, 8), 0, kFabSize);
     globPtr(side, 12, 0, 10);
     fabPtr(side, 10, 0, 9);
     fabPtr(side, 10, 8, 8);
@@ -2340,11 +2359,16 @@ void invokeKind() {
 // GOT rev, TERAMATI ELF), orig lewat PLT/GOT. Recorder
 // satu sisi asimetris; badan asli jalan kedua sisi dan
 // efek tile dibandingkan lewat dump fab/global.
+// batch49: AddInteriorInfo sama (rev ter-inline di
+// Lounge_AddTV, TERAMATI disasm rev; orig PLT) -> cabut
+// sink, badan asli kedua sisi, RwV3dTransformPoints/
+// Vectors direkam simetris di seberangnya.
 const char* const kInteriorSinks[] = {
     "GetFurniture", "GetRandomId", "PlaceObjectSink",
     "PlaceFurnitureSink", "PlaceOnWallSink",
     "PlaceInCornerSink", "SetCornerTiles", "AddGotoPt",
-    "AddInteriorInfo", "FindEmptyTiles", "rand", "memset"};
+    "RwV3dTransformPoints", "RwV3dTransformVectors",
+    "FindEmptyTiles", "rand", "memset"};
 const char* const kPlaceSinks[] = {
     "GetFurniture", "ListGetNumItems", "ListRemoveHead",
     "ListAddItem", "ListRemoveItem2", "CMatrixCtor",
@@ -2371,7 +2395,8 @@ const char* const kGroupSinks[] = {
     "AreNodesLoaded", "StartNewInterior",
     "AddNodeToNewInterior", "AddInteriorLink",
     "FindNearestExteriorNode", "AddLinkToExternalNode",
-    "RemoveInteriorLinks", "CompleteNewInterior", "rand"};
+    "RemoveInteriorLinks", "CompleteNewInterior", "rand",
+    "RwV3dTransformPoints", "RwV3dTransformVectors"};
 const char* const kGlassSinks[] = {
     "ReportGlassCollision", "IsGlassSurface",
     "CalculateTrianglePlanes", "TestSphereTriangle",
@@ -2531,6 +2556,14 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
                     setPreBool("HasStealDataSetup", i, 0);
         } else if (group == 2) {
             seedGroup(side, variant);
+            if (def.kind == kSetupShop) {
+                // batch49: GetRandomTile(3) loop sampai tile
+                // status 3; seed tiles nol = timeout 10 dtk
+                // batch48. Interior A fab2/B fab4 tiles
+                // +0x90[30][30] status goto semua.
+                for (int in : {2, 4})
+                    std::memset(fab(side, in) + 0x90, 3, 30 * 30);
+            }
             if (def.kind == kSetupHouse && variant) {
                 globPtr(side, 4, 0, 19);
                 for (int i = 0; i < 8; ++i) {

@@ -92,7 +92,7 @@
 // rev teralamat jelas), jadi tidak diklaim.
 //
 // Pola oracle (sama untuk 36 simbol): perekam GOT
-// kedua DSO untuk 145 sink PLT di closure klaim+
+// kedua DSO untuk 147 sink PLT di closure klaim+
 // callee (slot nama polos + rev_; semua slot bernama
 // dipatch dan dipulihkan sesudah case kecuali
 // callee direct/callback di atas yang sengaja tidak
@@ -111,7 +111,7 @@
 // Fabrikasi 16 buffer 0x8000 di-seed pola
 // deterministik + field skrip; vtable fabrikasi
 // mencatat slot virtual + argumen per spec skrip.
-// Global closure (67 + gpRelatedModelInfoIndex/
+// Global closure (68 + gpRelatedModelInfoIndex/
 // gStreamingFlags/gpEntityList statis TU) di-seed
 // in-place: storage orig base+alamat dynsym dan
 // storage rev rev_<nama> bila ada (selain itu
@@ -128,8 +128,13 @@
 // tidak dipatch dan tidak boleh terpicu. Isi seberang
 // sink tidak diklaim. Semantik tulis perekam
 // dinyatakan eksplisit (emulasi deterministik agar
-// log hilir bermakna, bukan klaim sink): LoadLine
-// mengembalikan baris preset skrip; operator
+// log hilir bermakna, bukan klaim sink): ReadLine
+// menulis baris preset skrip ke buffer LoadLine
+// (badan LoadLine asli jalan kedua sisi; batch49
+// rev ReloadPaths meng-inline LoadLine sedangkan
+// orig PLT, jadi LoadLine tidak dipatch simetris
+// dan ReadLine/CheckForPump direkam di seberangnya);
+// operator
 // new/new[]/Malloc bump-alloc fabrikasi;
 // AllocateMatrix memasang fabrikasi matrix ke
 // this+0x18; UpdateMatrix menulis identitas+
@@ -514,6 +519,7 @@ Global g_globals[] = {
     {"g_realTimeShadowMan", 0xCEB040, 368, false},
     {"gaTempSphereColPoints", 0xC188D8, 1408, false},
     {"numMatrices", 0xBC3AD0, 4, false},
+    {"_ZN11CFileLoader7ms_lineE", 0xBC0FC4, 512, false},
     {"_ZL23gpRelatedModelInfoIndex", 0xBC11C4, 4, false},
     {"_ZL15gStreamingFlags", 0xBD3E40, 4, false},
     {"_ZL12gpEntityList", 0xBD3E48, 8, false},
@@ -677,6 +683,11 @@ Sink g_sinks[] = {
     {"_ZmlRK7CMatrixS1_", "operator*", "mm", 'M', "mulmatmat"},
     {"_Znam", "_Znam", "i", 'P', "alloc"},
     {"_Znwm", "_Znwm", "i", 'P', "alloc"},
+    // batch49: seberang LoadLine asli kedua sisi
+    // (lihat komentar header). Indeks 145/146.
+    {"_Z12CheckForPumpv", "CheckForPump", "", 'I', ""},
+    {"_ZN8CFileMgr8ReadLineEyPci", "CFileMgr::ReadLine",
+     "ipi", 'I', "readline"},
 };
 constexpr int kNumSinks = sizeof(g_sinks) / sizeof(g_sinks[0]);
 int sinkId(const char* label) {
@@ -1128,6 +1139,29 @@ extern "C" void b2cm_handler(int id, Capture* capPtr) {
             g_lineIdx < g_lines.size() ? g_lines[g_lineIdx] : nullptr;
         ++g_lineIdx;
         preset.str = l;
+    } else if (sem == "readline") {
+        // batch49: preset g_lines yang sama, tetapi
+        // ditulis ke buffer ms_line badan LoadLine
+        // asli. Return bool: baris kosong tetap true,
+        // nullptr (EOF skrip) false.
+        char* buf = static_cast<char*>(argPtr(1));
+        int32_t capn = static_cast<int32_t>(argsX[2]);
+        const char* l =
+            g_lineIdx < g_lines.size() ? g_lines[g_lineIdx]
+                                       : nullptr;
+        ++g_lineIdx;
+        preset.i = l ? 1 : 0;
+        if (buf && capn > 0) {
+            if (l) {
+                size_t n = std::strlen(l);
+                if (n >= static_cast<size_t>(capn))
+                    n = static_cast<size_t>(capn) - 1;
+                std::memcpy(buf, l, n);
+                buf[n] = 0;
+            } else {
+                buf[0] = 0;
+            }
+        }
     } else if (sem == "alloc") {
         size_t sz = (size_t)argsX[0];
         size_t off = (g_allocOff + 15) & ~size_t(15);
@@ -1514,6 +1548,8 @@ B2_REC(141);
 B2_REC(142);
 B2_REC(143);
 B2_REC(144);
+B2_REC(145);
+B2_REC(146);
 void* g_recFn[kNumSinks] = {
     (void*)&b2cm_rec_0,
     (void*)&b2cm_rec_1,
@@ -1660,6 +1696,8 @@ void* g_recFn[kNumSinks] = {
     (void*)&b2cm_rec_142,
     (void*)&b2cm_rec_143,
     (void*)&b2cm_rec_144,
+    (void*)&b2cm_rec_145,
+    (void*)&b2cm_rec_146,
 };
 
 // ------------------------------------------------------------ virtual
@@ -1961,6 +1999,17 @@ bool setupCaseInner(dt::Ctx& c, Claim* claims, int nClaims,
                         "_ZN7CEntity17ResolveReferencesEv") == 0 ||
             std::strcmp(g_sinks[s].mangled,
                         "_ZN9CColModelD1Ev") == 0)
+            excluded = true;
+        // batch49 (A/B batch48 fileloader): rev
+        // ReloadPaths meng-inline LoadLine se-TU
+        // (TERAMATI disasm rev: langsung ReadLine
+        // handle preset 88 -> crash), orig ReloadPaths
+        // PLT LoadLine -> sink preset. Exclude simetris:
+        // badan LoadLine asli jalan kedua sisi dan
+        // ReadLine/CheckForPump direkam di seberangnya
+        // (pola batch4 loaders batch48).
+        if (std::strcmp(g_sinks[s].mangled,
+                        "_ZN11CFileLoader8LoadLineEy") == 0)
             excluded = true;
         if (excluded) continue;
         int found[2] = {0, 0};
@@ -2552,7 +2601,13 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
              "_ZN14SurfaceInfos_c21LoadSurfaceAudioInfosEv",
              "_ZN9CPedStats12LoadPedStatsEv",
              "_ZN9CPedStats25LoadDefaultDecisionMakerEv",
-             "_ZN10CPlaceName7ProcessEv"},
+             "_ZN10CPlaceName7ProcessEv",
+             // batch49: ReInitialise ter-inline di rev
+             // CHud::Initialise (TERAMATI disasm rev
+             // 0xFA75A4 ukuran 0x334, tanpa call),
+             // orig PLT sink. Exclude simetris: badan
+             // asli kedua sisi.
+             "_ZN4CHud12ReInitialiseEv"},
             "init"))
         return;
     using VoidFn = void (*)(void*);
@@ -2609,7 +2664,9 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
              gptr("_ZN10CModelInfo16ms_modelInfoPtrsE", 400 * 8, 3);
              pFab("CText::Get", {{4, 0}});
              std::strcpy(reinterpret_cast<char*>(fab(4)), "Admiral");
-             gptr("_ZN12CUserDisplay9PlaceNameE", 0x20, 5);
+             // PlaceName pNavZone +0 (PlaceName.h);
+             // +0x20 lama menulis ke OnscnTimer.
+             gptr("_ZN12CUserDisplay9PlaceNameE", 0, 5);
              at<uint32_t>(fab(5), 0) = 0;
              pFab("CTheZones::FindSmallestZoneForPosition", {{5, 0}});
              pFab("CZone::GetTranslatedName", {{6, 0}});
@@ -2631,15 +2688,14 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
              return std::string("ok");
          },
          {"CALL CUserDisplay::Process", "SetVehicleName",
-          "CALL CHud::Initialise", "AddTxdSlot", "SetTexture",
-          "ReInitialise"},
+          "CALL CHud::Initialise", "AddTxdSlot", "SetTexture"},
          {}},
         {"init userdisplay on foot",
          [] {
              entitySeed(1, 3, 7, 0x81, 10, 20, 5, 9);
              at<uint8_t>(fab(1), 0x585) = 0;
              gptr("_ZN6CWorld7PlayersE", 0, 1);
-             gptr("_ZN12CUserDisplay9PlaceNameE", 0x20, -1);
+             gptr("_ZN12CUserDisplay9PlaceNameE", 0, -1);
              pNull("CTheZones::FindSmallestZoneForPosition");
              g_posRelWrite = true;
              g_posRelVec[0] = 10; g_posRelVec[1] = 20;
@@ -2652,8 +2708,12 @@ DT_TEST(batch2_coremath, batch2_coremath_init,
                            });
              return std::string("ok");
          },
-         {"CALL CUserDisplay::Process", "SetZoneName"},
-         {"SetVehicleName"}},
+         // CCurrentVehicle::Process selalu tail-call
+         // SetVehicleName (null saat jalan kaki),
+         // jadi bukan absent.
+         {"CALL CUserDisplay::Process", "SetZoneName",
+          "SetVehicleName"},
+         {}},
     };
     runScripts(c, claims, 4, scripts, "init");
 }
@@ -2987,7 +3047,9 @@ DT_TEST(batch2_coremath, batch2_coremath_renderer,
     std::vector<Script> scripts = {
         {"renderer lod lists+request models",
          [] {
-             entitySeed(1, 1, 400, 0x81, 0, 0, 0, 9);
+             // Bit 15: AddEntityToRenderList orig
+             // 0x4F640C tbnz #15 -> InsertEntityIntoSortedList.
+             entitySeed(1, 1, 400, 0x8081, 0, 0, 0, 9);
              entitySeed(2, 1, 401, 0x01, 0, 0, 0);
              entitySeed(3, 1, 402, 0x81, 0, 0, 0);
              at<uint8_t>(fab(3), 0x58) = 1;
@@ -2998,13 +3060,29 @@ DT_TEST(batch2_coremath, batch2_coremath_renderer,
              gptr("_ZN10CModelInfo16ms_modelInfoPtrsE", 400 * 8, 5);
              gptr("_ZN10CModelInfo16ms_modelInfoPtrsE", 401 * 8, 5);
              gptr("_ZN10CModelInfo16ms_modelInfoPtrsE", 402 * 8, 5);
-             // EntityInfo array di PC_Scratch: {entity, dist}
-             gptr("PC_Scratch", 0, 10);
-             setPtr(10, 0, 1);
-             at<float>(fab(10), 8) = 10.0f;
-             setPtr(10, 16, 2);
-             at<float>(fab(10), 24) = 20.0f;
-             gptr("_ZN9CRenderer17ms_pLodRenderListE", 0, 10, 32);
+             // batch49: base daftar LOD orig/rev =
+             // PC_Scratch+0x60 (TERAMATI disasm orig
+             // 0x4F481C add x8,x19,#0x60), end =
+             // ms_pLodRenderList. Seed lama menaruh
+             // entri di fab10 + end fab10+32: loop
+             // base..end menyeberang memori -> crash
+             // kedua sisi sebelum sink.
+             gw<void*>("PC_Scratch", 0x60, (void*)fab(1));
+             gw<float>("PC_Scratch", 0x68, 10.0f);
+             gw<void*>("PC_Scratch", 0x70, (void*)fab(2));
+             gw<float>("PC_Scratch", 0x78, 20.0f);
+             {
+                 int scratch = globalId("PC_Scratch");
+                 int lod = globalId(
+                     "_ZN9CRenderer17ms_pLodRenderListE");
+                 for (int s = 0; s < 2; ++s)
+                     if (s == 0 || !g_globals[lod].shared)
+                         at<void*>(g_globals[lod].storage[s],
+                                   0) =
+                             static_cast<unsigned char*>(
+                                 g_globals[scratch].storage[s]) +
+                             0x80;
+             }
              gw<int32_t>("_ZN9CRenderer19ms_nNoOfVisibleLodsE", 0, 0);
              gw<int32_t>("_ZN9CRenderer23ms_nNoOfVisibleEntitiesE", 0,
                          0);
@@ -3280,6 +3358,12 @@ DT_TEST(batch2_coremath, batch2_coremath_misc,
              setPtr(1, 0x20, 4);
              modelSeed(3, 0, 255, 100, 5);
              gptr("_ZN10CModelInfo16ms_modelInfoPtrsE", 7 * 8, 3);
+             // batch49: CPedModelInfo m_pHitColModel
+             // +0x60 (CameraFree.cpp PedModelInfoView),
+             // bukan m_pColModel +0x30 modelSeed.
+             // Seed lama: hit-col null -> crash kedua
+             // sisi sesudah AnimatePedColModel sink.
+             setPtr(3, 0x60, 5);
              std::memset(fab(5), 0, 0x100);
              setPtr(5, 0x30, 6);
              std::memset(fab(6), 0, 0x100);
@@ -3289,10 +3373,12 @@ DT_TEST(batch2_coremath, batch2_coremath_misc,
                  float* s = reinterpret_cast<float*>(fab(7) + i * 16);
                  s[0] = (float)i; s[1] = 0; s[2] = 0; s[3] = 0.5f;
              }
-             gptr("Scene", 0, 10);
-             setPtr(10, 0, 11); // world
-             setPtr(10, 8, 12); // camera
-             at<float>(fab(12), 0x60) = 0.3f; // near plane guess
+             // Scene {world +0, camera +8} (Osw.h
+             // GlobalScene); seed lama Scene=fab10
+             // membuat Scene.camera nol.
+             gptr("Scene", 0, 11);
+             gptr("Scene", 8, 12);
+             at<float>(fab(12), 0xA8) = 0.3f; // RwCamera nearPlane
              gw<uint8_t>("TheCamera", 0x5F, 0);
              // ActiveCam Front/Source di TheCamera+0x178
              gw<float>("TheCamera", 0x178 + 0x168, 1.0f);
@@ -3328,8 +3414,8 @@ DT_TEST(batch2_coremath, batch2_coremath_misc,
              at<uint32_t>(fab(2), 0x64) = 1u << 29;
              entitySeed(8, 2, 401, 0x81, 0, 0, 0, 9);
              at<uint32_t>(fab(8), 0x64) = 1u << 29;
-             gptr("Scene", 0, 10);
-             setPtr(10, 0, 11);
+             gptr("Scene", 0, 11);
+             gptr("Scene", 8, 12);
          },
          [](const std::vector<void*>& f) {
              using LightFn = bool (*)(void*);
@@ -3440,7 +3526,10 @@ DT_TEST(batch2_coremath, batch2_coremath_fallen,
     std::vector<Script> scripts = {
         {"fallen peds remove+teleport",
          [] {
-             poolSeed("_ZN6CPools9ms_pPedPoolE", 14, 0, 13, 3);
+             // batch49: nama global asli 11ms_pPedPool;
+             // 9... lama globalId=-1, pool tetap null,
+             // crash kedua sisi sebelum sink.
+             poolSeed("_ZN6CPools11ms_pPedPoolE", 14, 0, 13, 3);
              // slot 2: fallen, remove; slot1: fallen teleport;
              // slot0: normal
              for (int i = 0; i < 3; ++i) {
@@ -3453,7 +3542,10 @@ DT_TEST(batch2_coremath, batch2_coremath_fallen,
              at<uint32_t>(fab(0) + 2 * 0x9C8, 0x548) = 1;
              at<uint32_t>(fab(0) + 1 * 0x9C8, 0x548) = 0;
              pNull("FindPlayerPed");
-             pInt("CPathFind::FindNodeClosestToCoors", {5});
+             // Node id: low16 area, high16 indeks
+             // (World.cpp PathNodePos); preset 5 lama
+             // = area5 (areas[5] null), bukan indeks5.
+             pInt("CPathFind::FindNodeClosestToCoors", {5 << 16});
              gptr("ThePaths", 0x1008, 6);
              float* entry = reinterpret_cast<float*>(fab(6) + 5 * 0x28);
              int16_t* xyz = reinterpret_cast<int16_t*>(
@@ -3474,7 +3566,7 @@ DT_TEST(batch2_coremath, batch2_coremath_fallen,
          {}},
         {"fallen cars delete+teleport",
          [] {
-             poolSeed("_ZN6CPools13ms_pVehiclePoolE", 14, 0, 13, 3);
+             poolSeed("_ZN6CPools15ms_pVehiclePoolE", 14, 0, 13, 3);
              for (int i = 0; i < 3; ++i) {
                  unsigned char* e = fab(0) + i * 0xC68;
                  std::memset(e, 0, 0xC68);
@@ -3483,10 +3575,12 @@ DT_TEST(batch2_coremath, batch2_coremath_fallen,
                  at<uint8_t>(e, 0x5A) = 2;
              }
              at<uint8_t>(fab(0) + 2 * 0xC68, 0x610) = 1;
-             at<uint8_t>(fab(0) + 1 * 0xC68, 0x610) = 0;
+             // Teleport kendaraan: byte610==2 + bit
+             // 0x20 di +0x67 (World.cpp RemoveFallenCars).
+             at<uint8_t>(fab(0) + 1 * 0xC68, 0x610) = 2;
              at<uint8_t>(fab(0) + 1 * 0xC68, 0x67) = 0x20;
              pNull("FindPlayerVehicle");
-             pInt("CPathFind::FindNodeClosestToCoors", {5});
+             pInt("CPathFind::FindNodeClosestToCoors", {5 << 16});
              gptr("ThePaths", 0x1008, 6);
              int16_t* xyz = reinterpret_cast<int16_t*>(
                  fab(6) + 5 * 0x28 + 0x10);

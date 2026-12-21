@@ -955,52 +955,39 @@ extern "C" void ComputeAngleGains(const L38Device *device, float angle,
         gains[chanMap[0]] = sqrtf(t) * ingain;
         return;
     }
-    // hwidth > 0: if |angle|+hwidth > pi, rotate channel angles by
-    // -angle (wrapped, re-sorted); otherwise angles are left as-is and
-    // the spread interval is centred on 0 (TERAMATI quirk).
-    if (fabsf(angle) + hwidth > kPi) {
-        for (int i = 0; i < numChan; ++i) {
-            float a = chanAngles[i] - angle;
-            while (a < -kPi) a += kTwoPi;
-            while (a >= kPi) a -= kTwoPi;
-            chanAngles[i] = a;
-        }
-        // insertion sort by angle keeping map paired (orig rotates array)
-        for (int i = 1; i < numChan; ++i) {
-            float a = chanAngles[i]; int m = chanMap[i]; int j = i - 1;
-            while (j >= 0 && chanAngles[j] > a) {
-                chanAngles[j + 1] = chanAngles[j];
-                chanMap[j + 1] = chanMap[j]; --j;
-            }
-            chanAngles[j + 1] = a; chanMap[j + 1] = m;
-        }
+    // hwidth > 0 (batch49, dari log batch48 elev-gain:
+    // angle=0.7 hwidth=0.5 gain=2, chanAngles tak terurut
+    // [0,pi/2,-pi/2,3pi/4] -> orig gains 1.868343/1.748078/
+    // 1.482986/1.680 persis formula di bawah): rotate SEMUA
+    // sudut relatif -angle (wrap ke [-pi,pi)), TANPA sort --
+    // tetangga adalah tetangga array apa adanya. Model lama
+    // (rotate hanya bila |angle|+hwidth>pi + sort + blend
+    // dua sisi + t=(hwidth-prev)/(a-prev)) memberi rev
+    // 2/1.651291/1.705/1.375029, beda dari orig.
+    for (int i = 0; i < numChan; ++i) {
+        float a = chanAngles[i] - angle;
+        if (a < -kPi) a += kTwoPi;
+        else if (a >= kPi) a -= kTwoPi;
+        chanAngles[i] = a;
     }
-    // Per-channel factor: 1 inside [-hwidth, hwidth], linear
-    // falloff toward neighbours outside (observed blend formula).
-    float factor[kMaxChannels] = {};
-    auto blend = [](float f, float t) { return f + (1.0f - f) * (1.0f - t); };
     for (int i = 0; i < numChan; ++i) {
         float a = chanAngles[i];
-        int ch = chanMap[i];
-        if (a >= -hwidth && a <= hwidth) { factor[ch] = 1.0f; continue; }
-        if (a < -hwidth) {
+        float factor = 0.0f;
+        if (a >= -hwidth && a <= hwidth) {
+            factor = 1.0f;
+        } else if (a < -hwidth) {
             float next = (i + 1 < numChan) ? chanAngles[i + 1]
                                            : chanAngles[0] + kTwoPi;
             if (next > -hwidth)
-                factor[ch] = blend(factor[ch],
-                                   (-hwidth - a) / (next - a));
-        }
-        if (a > hwidth) {
+                factor = 1.0f - (-hwidth - a) / (next - a);
+        } else {
             float prev = (i > 0) ? chanAngles[i - 1]
                                  : chanAngles[numChan - 1] - kTwoPi;
             if (prev < hwidth)
-                factor[ch] = blend(factor[ch],
-                                   (hwidth - prev) / (a - prev));
+                factor = 1.0f - (a - hwidth) / (a - prev);
         }
+        gains[chanMap[i]] = sqrtf(factor) * ingain;
     }
-    for (int i = 0; i < numChan; ++i)
-        gains[device->chanMap[i]] =
-            sqrtf(factor[device->chanMap[i]]) * ingain;
 }
 
 extern "C" void aluInitPanning(L38Device *device) {

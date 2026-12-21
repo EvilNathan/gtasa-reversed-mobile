@@ -5081,12 +5081,19 @@ struct Cfg {
 
 // batch48: crash guard per sisi (instance_delete/
 // occluder sig11 batch47 tanpa nama tahap).
+// batch49: fault address ikut label (instance loaded
+// orig crash belum berakar; alamat fault membedakan
+// deref null/garbage/pool).
 sigjmp_buf g_crashJmp;
 volatile int g_crashSig = 0;
 volatile int g_crashArmed = 0;
-void crashHandler(int sig) {
+volatile uintptr_t g_crashFault = 0;
+void crashHandler(int sig, siginfo_t* info, void*) {
     if (g_crashArmed) {
         g_crashSig = sig;
+        g_crashFault =
+            reinterpret_cast<uintptr_t>(info ? info->si_addr
+                                             : nullptr);
         siglongjmp(g_crashJmp, 1);
     }
     std::signal(sig, SIG_DFL);
@@ -5096,11 +5103,15 @@ void crashInstall() {
     static bool done = false;
     if (done) return;
     done = true;
-    std::signal(SIGSEGV, crashHandler);
-    std::signal(SIGABRT, crashHandler);
-    std::signal(SIGBUS, crashHandler);
-    std::signal(SIGFPE, crashHandler);
-    std::signal(SIGILL, crashHandler);
+    struct sigaction sa {};
+    sa.sa_sigaction = crashHandler;
+    sa.sa_flags = SA_SIGINFO;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGSEGV, &sa, nullptr);
+    sigaction(SIGABRT, &sa, nullptr);
+    sigaction(SIGBUS, &sa, nullptr);
+    sigaction(SIGFPE, &sa, nullptr);
+    sigaction(SIGILL, &sa, nullptr);
 }
 
 struct Fix {
@@ -5806,8 +5817,9 @@ struct Fix {
             ra = -1000 - g_crashSig;
             char lbl[128];
             std::snprintf(lbl, sizeof lbl,
-                          "%s crash side0 sig%d", what,
-                          (int)g_crashSig);
+                          "%s crash side0 sig%d fault=%llx", what,
+                          (int)g_crashSig,
+                          (unsigned long long)g_crashFault);
             c->expectEq(0, 1, lbl);
         }
         int64_t ca = 0, cb = 0;
@@ -5823,8 +5835,9 @@ struct Fix {
             rb = -1000 - g_crashSig;
             char lbl[128];
             std::snprintf(lbl, sizeof lbl,
-                          "%s crash side1 sig%d", what,
-                          (int)g_crashSig);
+                          "%s crash side1 sig%d fault=%llx", what,
+                          (int)g_crashSig,
+                          (unsigned long long)g_crashFault);
             c->expectEq(0, 1, lbl);
         }
         auto xb = capture(1, cb);
@@ -6611,14 +6624,21 @@ DT_TEST(wave23, w23_wa01_occluder,
             using Fn = void* (*)(void*, void*);
             Fn fn = s.fn<Fn>("_Z12RemoveRefsCBP8RpAtomicPv");
             // atomic plugin lane: int16 modelInfoIndex at
-            // atomic + ms_atomicPluginOffset (orig value; the
-            // GetModelInfo helper is asm-labelled to orig)
-            Side so{&c, false};
-            int32_t* off = reinterpret_cast<int32_t*>(so.sym(
-                "_ZN18CVisibilityPlugins21ms_atomicPluginOffsetE"));
-            int32_t lane = off ? *off : 0;
-            if (lane < 0 || lane > 0x90) lane = 0;
-            put<int16_t>(g_atomic, lane, 400);
+            // atomic + ms_atomicPluginOffset.
+            // batch49 TERAMATI: nilai awal orig -1 (plugin
+            // belum register di proses test; .data
+            // 0x88F624=-1) -> GetModelInfo orig baca
+            // atomic-1, indeks sampah, crash side0.
+            // Seed offset valid 0x40 kedua DSO seperti
+            // sesudah registrasi plugin di game.
+            for (int sd = 0; sd < 2; ++sd) {
+                Side ss{&c, sd != 0};
+                if (int32_t* off = reinterpret_cast<int32_t*>(
+                        ss.sym("_ZN18CVisibilityPlugins21"
+                               "ms_atomicPluginOffsetE")))
+                    *off = 0x40;
+            }
+            put<int16_t>(g_atomic, 0x40, 400);
             void* r = fn ? fn(g_atomic, nullptr) : nullptr;
             return (int64_t)(r == g_atomic ? 1 : 0);
         });

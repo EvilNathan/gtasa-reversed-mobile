@@ -2892,7 +2892,12 @@ void CWorld::CallOffChaseForAreaSectorListPeds(
         void* targetA = taskA ? Field<void*>(taskA, 0x20) : nullptr;
         void* taskB = taskManager->FindActiveTaskByType(1003);
         void* targetB = taskB ? Field<void*>(taskB, 0x20) : nullptr;
-        const bool chasingPed = targetA == playerPed;
+        // batch49 TERAMATI disasm 0x511AC8: FindPlayerPed
+        // dipanggil ulang untuk targetA (panggilan ke-3
+        // per ped), bukan cache playerPed di atas.
+        const bool chasingPed =
+            targetA ==
+            reinterpret_cast<void*>(FindPlayerPed(-1));
         const bool chasingVehicle =
             targetB &&
             targetB == reinterpret_cast<void*>(

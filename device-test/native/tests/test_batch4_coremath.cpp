@@ -4667,7 +4667,10 @@ void commonSeed() {
     modelSeed(5, 0x100, 255, 100.0f, 6);
     for (int m = 0; m < 20000; ++m)
         gptr("_ZN10CModelInfo16ms_modelInfoPtrsE", (size_t)m * 8, 5);
+    // Scene {world +0, camera +8}; camera null lama
+    // crash di pemakai Scene.camera (pola batch3).
     gptr("Scene", 0, 4);
+    gptr("Scene", 8, 4);
     at<float>(fab(4), 0xAC) = 300.0f;
     setPtr(4, 8, 4);
     camSeed(0, 4);

@@ -1476,18 +1476,30 @@ std::vector<uint8_t> headBytes(const void* p, size_t n) {
 // this does not mask storing the wrong object.
 bool knownTag(const Fixture& fx, uintptr_t v, long& tag) {
     struct Buf { const void* base; size_t size; long tag; };
+    // Batch49: object windows are the DWARF struct sizes,
+    // not a blanket 0x100. Freelist entries are struct +
+    // plugin extension (dict entry 0x38 TERAMATI), so a
+    // 0x100 window swallows neighbouring heap allocations
+    // and mis-tags them as fixture interior on whichever
+    // side the allocation landed inside the window:
+    // txd_06 GetTxdParent return (the enrich parent dict)
+    // tagged dict2+0x38 orig vs dict+0xB8 rev, uvanim_14
+    // RpUVAnimCreate return tagged geom+0xE0 orig vs heap
+    // class rev. Lanes into a fixture object's plugin
+    // extension past the struct size now fall to the heap
+    // class on both sides (null-vs-pointer stays exact).
     const Buf bufs[] = {
-        {fx.aux, 0x4000, 0x10000}, {fx.mat, 0x100, 0x20000},
-        {fx.atomic, 0x100, 0x30000}, {fx.geom, 0x100, 0x40000},
-        {fx.clump, 0x100, 0x50000}, {fx.frame, 0x100, 0x60000},
-        {fx.child, 0x100, 0x70000}, {fx.tex, 0x100, 0x80000},
-        {fx.dict, 0x100, 0x90000}, {fx.cam, 0x100, 0xA0000},
-        {fx.light, 0x100, 0xB0000}, {fx.world, 0x100, 0xC0000},
-        {fx.sector, 0x100, 0x110000},
+        {fx.aux, 0x4000, 0x10000}, {fx.mat, 0x28, 0x20000},
+        {fx.atomic, 0xA8, 0x30000}, {fx.geom, 0xA8, 0x40000},
+        {fx.clump, 0x60, 0x50000}, {fx.frame, 0xC8, 0x60000},
+        {fx.child, 0xC8, 0x70000}, {fx.tex, 0x68, 0x80000},
+        {fx.dict, 0x30, 0x90000}, {fx.cam, 0x100, 0xA0000},
+        {fx.light, 0x80, 0xB0000}, {fx.world, 0xA8, 0xC0000},
+        {fx.sector, 0xE8, 0x110000},
         {fx.stream, 0x100, 0xD0000}, {fx.str, sizeof fx.str, 0xE0000},
         {fx.mat4, sizeof fx.mat4, 0xF0000},
-        {fx.mat2, 0x100, 0x120000}, {fx.tex2, 0x100, 0x130000},
-        {fx.dict2, 0x100, 0x140000},
+        {fx.mat2, 0x28, 0x120000}, {fx.tex2, 0x68, 0x130000},
+        {fx.dict2, 0x30, 0x140000},
         {fx.mat4b, sizeof fx.mat4b, 0x150000},
         {fx.str2, sizeof fx.str2, 0x160000},
         {fx.vec, sizeof fx.vec, 0x170000},
@@ -1602,6 +1614,28 @@ std::vector<uint8_t> maskHead(const char* what,
         zero(0x63, 5); // pad[5] after isMainLight
     } else if (!std::strcmp(what, "sector")) {
         zero(0xE6, 2); // pad after numPolygons
+    } else if (!std::strcmp(what, "frame")) {
+        // Batch49: RwMatrixTag pad1/pad2/pad3 of modelling
+        // (0x20) and ltm (0x60). RwFrameCreate/_rwFrameInit
+        // identity stores never write them (TERAMATI
+        // disasm 0x26F968/0x26F9E0: stores cover right/up/
+        // at/pos/flags only), and the reversed
+        // MatrixSetIdentity leaves them too, so they hold
+        // per-side freelist residue. Batch48 regression
+        // (469 -> 252 pass): the residue in modelling pad3
+        // (frame+0x5C) landed in the heapLike high-word
+        // range on the orig side only, so normBytes
+        // collapsed the pos.z+pad3 lane to the heap tag
+        // 0xB003 while the rev lane compared raw --
+        // frame @88 orig=03 rev=00 on ~240 cases across
+        // six families (matfx/uvanim allocation history
+        // kept the residue out of range), and @60
+        // orig=f2 on skin PrepareAtomicMatrix (pad1).
+        // Same documented-pad masking as batch45/46;
+        // every written matrix word still compares exact.
+        for (size_t off : {0x3Cu, 0x4Cu, 0x5Cu, 0x7Cu,
+                           0x8Cu, 0x9Cu})
+            zero(off, 4);
     }
     return b;
 }

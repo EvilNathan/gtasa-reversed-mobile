@@ -44,6 +44,12 @@ L41HostHooks& L41Host() { static L41HostHooks h; return h; }
 _JNIEnv* NVThreadGetCurrentJNIEnv();
 struct _NvSysCaps { unsigned char bytes[0x32c]; };
 void nvGetSystemCapabilities(_NvSysCaps* caps, bool queryGL);
+// Batch49: callee event asli (global, mangling
+// _Z14LIB_InputEvent11OSEventTypePv /
+// _Z19OS_ApplicationEvent11OSEventTypePv).
+enum OSEventType : int;
+void LIB_InputEvent(OSEventType type, void* param);
+void OS_ApplicationEvent(OSEventType type, void* param);
 
 namespace {
 _JNIEnv* Env() {
@@ -52,8 +58,20 @@ _JNIEnv* Env() {
     return L41Host().currentEnv ? L41Host().currentEnv()
                                 : NVThreadGetCurrentJNIEnv();
 }
-void LibEvent(int t, void* p) { if (L41Host().libInputEvent) L41Host().libInputEvent(t, p); }
-void AppEvent(int t, void* p) { if (L41Host().osApplicationEvent) L41Host().osApplicationEvent(t, p); }
+// Batch49: tanpa hook host, teruskan ke callee asli
+// direct-bl (LIB_InputEvent 0x31CF84 / OS_ApplicationEvent
+// 0x70AFEC). Shortcut lama menelan event di device:
+// ProcessEvents orig AND_KeyboardEvent->LIB_InputEvent->
+// pendingChanges.Add malloc(128), rev tidak ada apa-apa
+// (batch48 case_batch3_nvos f15, log pertama beda).
+void LibEvent(int t, void* p) {
+    if (L41Host().libInputEvent) L41Host().libInputEvent(t, p);
+    else LIB_InputEvent(static_cast<OSEventType>(t), p);
+}
+void AppEvent(int t, void* p) {
+    if (L41Host().osApplicationEvent) L41Host().osApplicationEvent(t, p);
+    else OS_ApplicationEvent(static_cast<OSEventType>(t), p);
+}
 int CallInt(jmethodID m, L41CallArgs a = {}) {
     return L41Host().callInt ? L41Host().callInt(Env(), L41_s_event_globalThiz, m, a) : 0;
 }

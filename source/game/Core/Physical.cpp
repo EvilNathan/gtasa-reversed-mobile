@@ -1428,8 +1428,11 @@ bool CPhysical::ApplySoftCollision(CEntity* entity,
         impulse = CTimer::ms_fTimeStep * effMass *
                   colPoint.m_fDepth * SOFTCOL_DEPTH_MULT * 0.008f;
         if (vn < 0.0f) {
-            impulse = effMass * vn * SOFTCOL_CARLINE_SPEED_MULT -
-                      impulse;
+            // batch49 TERAMATI disasm 0x4E7924 fmsub:
+            // impulse = depth - eff*vn*mult (positif),
+            // rev lama terbalik tanda.
+            impulse = impulse -
+                      effMass * vn * SOFTCOL_CARLINE_SPEED_MULT;
             CVector right(m_pMat->xx, m_pMat->yx, m_pMat->zx);
             normal -= right * (Dot(normal, right) * 0.9f);
         }
@@ -1446,7 +1449,9 @@ bool CPhysical::ApplySoftCollision(CEntity* entity,
         impulse = 0.0f;
         return false;
     }
-    impulse = effMass * speedMult * vn - impulse;
+    // batch49 TERAMATI disasm 0x4E79D0 fmsub:
+    // impulse = depth - eff*speedMult*vn.
+    impulse = impulse - effMass * speedMult * vn;
     if (impulse == 0.0f)
         return false;
     ApplyForce(normal * impulse, rel, true);

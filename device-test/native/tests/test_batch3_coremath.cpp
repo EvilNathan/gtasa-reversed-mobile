@@ -3203,7 +3203,11 @@ void commonSeed() {
     at<uint8_t>(fab(5), 0x27) = 0;
     for (int m = 400; m <= 402; ++m)
         gptr("_ZN10CModelInfo16ms_modelInfoPtrsE", (size_t)m * 8, 5);
+    // Scene {world +0, camera +8}; seed lama hanya
+    // world=fab4, camera null -> RenderEverythingBarRoads
+    // crash sesudah RwCameraEndUpdate(null).
     gptr("Scene", 0, 4);
+    gptr("Scene", 8, 4);
     at<float>(fab(4), 0xAC) = 300.0f;
     setPtr(4, 8, 4);
     gw<float>("TheCamera", 0x08, 0.0f);
@@ -3495,6 +3499,10 @@ DT_TEST(batch3_coremath, batch3_coremath_entity,
                    {"_ZN7CEntity22ProcessLightsForEntityEv"}, "entity")) return;
     auto seed = [] {
         commonSeed(); allVirt(1);
+        // Slot 11 (+0x58) CreateInstance harus pointer:
+        // allVirt(1) membuat m_pRwObject=1 lalu crash
+        // RwObjectMatrix (JSONL last=VIRT@88 ret=1).
+        virtPreset(11, {Preset{0, 4, 0, nullptr, 0, {0, 0, 0}}});
         at<uint8_t>(fab(5), 0x27) = 1;
         std::memset(fab(14), 0, 0x200);
         fab(14)[0] = 1; fab(14)[4] = 1; fab(14)[8] = 1; fab(14)[12] = 1;

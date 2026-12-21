@@ -92,7 +92,7 @@ static ALCboolean fakeReset(ALCdevice *dev) { resetCalls++; return null_reset_pl
 static void fakeStart(ALCdevice *) { startPlaybackCalls++; }
 static void fakeStartCapture(ALCdevice *) {}
 static void fakeStopCapture(ALCdevice *) {}
-static void fakeCaptureSamples(ALCdevice *, ALCvoid *buf, ALCuint n) { memset(buf, 0x5a, n); }
+static ALCenum fakeCaptureSamples(ALCdevice *, ALCvoid *buf, ALCuint n) { memset(buf, 0x5a, n); return 0; }
 static ALCuint fakeAvail(ALCdevice *) { return captureAvail; }
 static void fakeStop(ALCdevice *) {}
 // Urutan BackendFuncs DWARF: Open/Close/Reset/Start/StopPlayback,

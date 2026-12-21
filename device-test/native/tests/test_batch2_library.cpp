@@ -3547,9 +3547,12 @@ void case_batch2_mpg123(dt::Ctx& c) {
                 " toDecode=" + num(atc<int>(mh, 0xb4a0)) +
                 " fill=" + num((long long)atc<size_t>(mh, 0xb468)) +
                 " bsnum=" + num(atc<int>(mh, 0xb438)) +
-                " bsbufOff=" +
-                num((long long)((unsigned char*)atc<void*>(mh, 0xb428) -
-                                (mh + 0x9524))) +
+                // Batch49: bsbuf menunjuk heap recorder, mh
+                // arena -- selisih mentah beda 0x100000 antar
+                // sisi dari layout arena/heap saja (batch48
+                // do_the_seek at-target satu-satunya beda).
+                // ptrTag menormalisasi heap H+off.
+                " bsbuf=" + ptrTag(atc<void*>(mh, 0xb428)) +
                 " rawHash=" + hashBytes(raw, 256) +
                 " bsspaceHash=" + hashBytes(mh + 0x9524, 0x1f00));
             mpgSnap(mh);
@@ -4112,15 +4115,40 @@ void case_batch2_png(dt::Ctx& c) {
             at<int>(ctrl, 0x20) = sp.convert;
             at<void*>(ctrl, 0x40) = memory;
             at<size_t>(ctrl, 0x48) = 65536;
+            // Batch49: kind ganjil memanggil write_main
+            // langsung, tapi write_main tidak memasang write
+            // fn (itu kerja write_memory) -- png_ptr write_fn
+            // null -> abort sig6 KEDUA sisi sebelum log apa
+            // pun (batch48 png f11, pertama rgb8). Pasang
+            // capture callback seperti bitsScript; ringkasan
+            // dari capture, bukan memory/output_bytes.
+            bool useMain = (kind % 2) != 0;
+            if (useMain) {
+                unsigned char* opaque =
+                    atc<unsigned char*>(image, 0);
+                void* pngPtr = opaque ? atc<void*>(opaque, 0)
+                                      : nullptr;
+                g_pngCapture.clear();
+                using SetWrite = void (*)(void*, void*, void*,
+                                          void*);
+                ((SetWrite)(side ? rSetWrite : oSetWrite))(
+                    pngPtr, nullptr, (void*)pngWriteCb,
+                    (void*)pngFlushCb);
+            }
             int r = callClaim([&] {
                 return safeFn[side](
-                    image, kind % 2 ? mainFn[side] : memFn[side],
+                    image, useMain ? mainFn[side] : memFn[side],
                     ctrl);
             });
-            size_t outBytes = atc<size_t>(ctrl, 0x50);
+            size_t outBytes = useMain
+                                  ? g_pngCapture.size()
+                                  : atc<size_t>(ctrl, 0x50);
+            const unsigned char* outData =
+                useMain ? g_pngCapture.data() : memory;
             out("write init=" + num(initRc) + " rc=" + num(r) +
                 " outBytes>0=" + num(outBytes > 0 ? 1 : 0) + " " +
-                pngSummary(memory, outBytes, side, uncomp[side]));
+                pngSummary(outData, outBytes, side,
+                           uncomp[side]));
             imageSnap(image);
             freeFn[side](image);
         };

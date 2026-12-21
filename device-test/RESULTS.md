@@ -699,3 +699,21 @@ Hasil ~/workspace/gtasa-results/2026-12-21-batch48/.
 Frontier batch49: wave15 regresi fail 243 (akar stub/seed batch48),
 hud crash 1274, vehicle crash 538, ped crash 63, coremath/world
 fail sisa, library 472.
+
+## 2026-12-21 batch49 fix + rerun
+
+6 worker slice paralel (wave15, hud, vehicle, ped, coremath/world,
+library). Fix: wave15 mask pad matriks frame + knownTag window DWARF
+(regresi batch48 pass 252->495/503, fail 243->0, crash 8), hud mode-11
+_af 77 case, vehicle mode-6 _aa 65 case + layout upgrade/audio this,
+ped mode-6 _q 64 case + snapshot glob mode-6 (integrator), coremath/
+world fixture+source, library openal/png/nv/nvos. APK cases=15875
+signer 4027eaca. Rerun SM-A5560 12 grup: wave15 495/503, hud 868/2223
+crash 1337, vehicle 336/994 crash 583, ped 390/510 crash 47,
+batch3world 16/39, wave23 8/10, library batch2 8/29 batch3 9/53
+batch4 19/34. Apply veto 12 file: raised=41, verified
+15.230 -> 15.271/18.265 (83,61%); game 13.629, library 1.642.
+Vetoed 24. Host ctest fresh build 1285/1313 (28 fail lama, bukan
+hijau). Hasil ~/workspace/gtasa-results/2026-12-21-batch49/.
+Frontier batch50: hud crash 1337, vehicle crash 583, ped fail/crash
+120, wave15 crash 8, coremath/world sisa, library 466.

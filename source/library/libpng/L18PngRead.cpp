@@ -1278,8 +1278,12 @@ int png_image_read_direct(png_voidp arg) {
                 compose = 2;
             }
         } else {
+            // Batch49: flags filler 1=PNG_FILLER_BEFORE hanya
+            // bila AFIRST (0x20); model lama terbalik sehingga
+            // RGB->RGBA menulis A,R,G,B (batch48 direct1 buffer
+            // hash beda, rowStep sama).
             png_set_add_alpha(png_ptr, (format & 4) != 0 ? 0xffff : 0xff,
-                              (format & 0x20) == 0);
+                              (format & 0x20) != 0);
             if ((format & 0x20) == 0) change &= ~0x60u;
         }
         change &= ~1u;

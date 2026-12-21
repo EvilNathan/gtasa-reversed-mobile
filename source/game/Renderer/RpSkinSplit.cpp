@@ -43,7 +43,19 @@ extern "C" RwBool _rpSkinSplitDataDestroy(RpSkin* skin) {
     if (skin->skinSplitData.matrixRemapIndices)
         EngineFn<FreeFn>(0x250)(
             skin->skinSplitData.matrixRemapIndices);
-    skin->skinSplitData = SkinSplitData{};
+    // Quirk (TERAMATI 0x25B8A8): the original zeroes
+    // boneLimit/numMeshes/numRLE and the three pointers
+    // but never writes pad0C (skin+0x44); a whole-struct
+    // assignment zeroed it and diverged from the original
+    // whenever the pad held a seeded/residue value
+    // (batch48 skin_28/39 aux @71 orig=3f rev=00, the
+    // fixture float pattern 0.5f at +0x44).
+    skin->skinSplitData.boneLimit = 0;
+    skin->skinSplitData.numMeshes = 0;
+    skin->skinSplitData.numRLE = 0;
+    skin->skinSplitData.matrixRemapIndices = nullptr;
+    skin->skinSplitData.meshRLECount = nullptr;
+    skin->skinSplitData.meshRLE = nullptr;
     return 1;
 }
 

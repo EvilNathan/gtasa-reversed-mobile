@@ -1242,13 +1242,29 @@ int rec_fclose(void* f) {
     tryMutate({1311});
     return r;
 }
+int rec_fputs(const char* str, void* f) {
+    if (!recActive())
+        if (void* real = realFor("fputs"))
+            return reinterpret_cast<
+                decltype(&rec_fputs)>(real)(str, f);
+    RecGuard recGuard;
+    // Batch49: al_print menulis ke LogFile; kind LOGFILE
+    // fopen recorder memberi FILE fabrikasi -- fputs asli
+    // ke pointer itu abort. Rekam teksnya, jangan tulis.
+    recOut("fputs(" + strTag(str) + ",file=" + ptrTag(f) + ")");
+    tryMutate({1315});
+    return 0;
+}
 int rec_fflush(void* f) {
     if (!recActive())
         if (void* real = realFor("fflush"))
             return reinterpret_cast<
                 decltype(&rec_fflush)>(real)(f);
     RecGuard recGuard;
-    int r = std::fflush(static_cast<FILE*>(f));
+    // Batch49: FILE fabrikasi (fopen recorder) jangan
+    // di-fflush asli -- abort. stderr/FILE asli tetap.
+    int r = isFabPtr(f) ? 0
+                        : std::fflush(static_cast<FILE*>(f));
     recOut("fflush()=" + num(r));
     tryMutate({1312});
     return r;
@@ -2618,7 +2634,10 @@ void case_batch3_mpg123(dt::Ctx& c) {
             };
             int r = callClaim(
                 [&] { return doLayer[layer - 1][side](mh); });
-            out("do layer=" + num(layer) + " rc=" + num(r));
+            // Batch49: diagnostik synth SEBELUM baris rc agar
+            // firstFail menunjukkannya (batch48 rc beda
+            // 183 vs 314 adalah log pertama yang beda,
+            // diagnostik sesudahnya tak terbaca).
             // Batch48 diagnostik clip: batch47 do_layer1
             // orig rc=183 rev rc=0. Akar rev yang sudah
             // difix: single terbalik (synth_mono fraction[3])
@@ -2657,6 +2676,7 @@ void case_batch3_mpg123(dt::Ctx& c) {
                     " fill=" + num(fill) +
                     " outmax=" + num(omx));
             }
+            out("do layer=" + num(layer) + " rc=" + num(r));
             handleSnap(mh, "mh");
             // buffer output: data ptr +0x? buffer struct di handle;
             // snapshot hybrid/ssave area terkuantisasi
@@ -2811,6 +2831,11 @@ void case_batch3_alc(dt::Ctx& c) {
     patch({"raise"}, (void*)rec_raise, false, false, "got raise");
     patch({"__android_log_print"}, (void*)rec_android_log, false,
           false, "got android_log");
+    // Batch49: al_print fputs/fflush(LogFile) sink.
+    patch({"fputs"}, (void*)rec_fputs, false, false,
+          "got fputs");
+    patch({"fflush"}, (void*)rec_fflush, false, false,
+          "got fflush");
     if (!ok) return;
 
     GlobalGuard guard;
@@ -2917,7 +2942,11 @@ void case_batch3_alc(dt::Ctx& c) {
 
     auto seedCommon = [&](int side) {
         logLevel.v<int>(side) = 1;
-        logFile.v<void*>(side) = nullptr;
+        // Batch49: LogFile sesudah alc_init adalah stderr,
+        // bukan null. Seed null + mutasi logLevel ^0x10
+        // (>=3) -> al_print fputs(NULL) abort sig6 kedua
+        // sisi sesudah getenv LOGFILE (batch48 alc f14).
+        logFile.v<void*>(side) = (void*)stderr;
         cpuCaps.v<unsigned>(side) = 0;
         defResampler.v<int>(side) = 1;
         reverbBoost.v<float>(side) = 1.0f;
@@ -3279,10 +3308,15 @@ void case_batch3_nvos(dt::Ctx& c) {
         ok &= patchSink(c, sides, oProc, rProc, names, v, ro, rr,
                         what);
     };
-    patch({"_Z17AND_KeyboardEventbiib"}, (void*)rec_keyboardEvent,
-          false, false, "got AND_KeyboardEvent");
-    patch({"_Z14AND_TouchEventiiii"}, (void*)rec_touchEvent, false,
-          false, "got AND_TouchEvent");
+    // Batch49: AND_KeyboardEvent/AND_TouchEvent TIDAK lagi
+    // di-GOT-rekam. Orig memanggilnya direct-bl (badan jalan:
+    // keyboard -> LIB_InputEvent -> pendingChanges.Add
+    // malloc(128) adalah log pertama orig batch48), rev
+    // kena recorder -- asimetri akar f15. Badan verified
+    // kedua sisi jalan asli sekarang (rev LibEvent kini
+    // meneruskan ke LIB_InputEvent, L41); efek teramati
+    // lewat malloc/OS_ApplicationEvent/snapshot. Setup
+    // AND_KeyboardInitialize + reset container di bawah.
     patch({"_Z19OS_ApplicationEvent11OSEventTypePv"},
           (void*)rec_appEvent, false, false, "got OS_ApplicationEvent");
     // batch43: NvFOpen/FindFromStorage/load_file internal:
@@ -3377,7 +3411,22 @@ void case_batch3_nvos(dt::Ctx& c) {
                         8, "firstAsyncFile", firstAsync, guard);
     ok &= resolveGlobal(c, 0x8B4698, {"rev_fileMutex"}, 8,
                         "fileMutex", fileMutex, guard);
+    // Batch49: container input yang disentuh badan
+    // keyboard/touch/LIB_InputEvent; di-nolkan per skrip
+    // agar kapasitas pendingChanges deterministik.
+    GlobalSlot keysG, pointersG, pointsG;
+    ok &= resolveGlobal(c, 0x8B5208, {"rev_keys"}, 2152, "keys",
+                        keysG, guard);
+    ok &= resolveGlobal(c, 0x8B5028, {"rev_pointers"}, 480,
+                        "pointers", pointersG, guard);
+    ok &= resolveGlobal(c, 0x8B4EBC, {"rev_Points"}, 56,
+                        "Points", pointsG, guard);
+    void *oKbInit, *rKbInit;
+    ok &= setupFn(c, "_Z22AND_KeyboardInitializev", oKbInit,
+                  rKbInit);
     if (!ok) return;
+    using VoidFn2 = void (*)();
+    VoidFn2 kbInit[2] = {(VoidFn2)oKbInit, (VoidFn2)rKbInit};
 
     // ProcessEvents: seed queue langsung.
     // NVEvent 0x18: type0, data+4. Queue: nextInsert0 head4
@@ -3389,6 +3438,10 @@ void case_batch3_nvos(dt::Ctx& c) {
             g_osFab = &fab;
             unsigned char* q = (unsigned char*)queue.p[side];
             std::memset(q, 0, 0x18A8);
+            std::memset(keysG.p[side], 0, 2152);
+            std::memset(pointersG.p[side], 0, 480);
+            std::memset(pointsG.p[side], 0, 56);
+            kbInit[side](); // setup, diungkap
             paused.v<int>(side) = kind == 4 ? 1 : 0;
             wasPaused.v<int>(side) = 0;
             multiplayer.v<int>(side) = kind == 5 ? 1 : 0;
@@ -3454,6 +3507,9 @@ void case_batch3_nvos(dt::Ctx& c) {
                 out("mutasi wasPaused");
             };
             bool r = callClaim([&] { return proc[side](true); });
+            // Batch49: mutasi eksplisit antar klaim (sink
+            // keyboard recorder sudah tidak ada).
+            tryMutate({1260});
             float acc[3];
             std::memcpy(acc, accel.p[side], 12);
             out("proc kind=" + num(kind) + " r=" + num(r) +
@@ -3888,7 +3944,7 @@ void case_batch3_android(dt::Ctx& c) {
     GlobalGuard guard;
     GlobalSlot javaVM, jniEnvG, cAudioTrack, mAudioTrack,
         mGetMin, mPlay, mPause, mStop, mRelease, mWrite,
-        playing, paused, logLevel;
+        playing, paused, logLevel, logFile;
     ok &= resolveGlobal(c, 0x8B4620, {"rev_javaVM"}, 8, "javaVM",
                         javaVM, guard);
     ok &= resolveGlobal(c, 0x8B4628, {"rev_env"}, 8, "env",
@@ -3915,6 +3971,11 @@ void case_batch3_android(dt::Ctx& c) {
                         "IsAndroidPaused", paused, guard);
     ok &= resolveGlobal(c, 0x85D958, {"rev_LogLevel"}, 4,
                         "LogLevel", logLevel, guard);
+    // Batch49: LogFile stderr (alc_init); rev storage nol
+    // membuat al_print FindClass-null fputs(NULL) abort
+    // sig6 sisi rev saja (batch48 android f5).
+    ok &= resolveGlobal(c, 0xD3DE70, {"rev_LogFile"}, 8,
+                        "LogFile", logFile, guard);
     if (!ok) return;
 
     auto seedJni = [&](Fab& fab, int side, bool classReady) {
@@ -3943,6 +4004,7 @@ void case_batch3_android(dt::Ctx& c) {
         playing.v<unsigned char>(side) = 0;
         paused.v<int>(side) = 0;
         logLevel.v<int>(side) = 1;
+        logFile.v<void*>(side) = (void*)stderr;
         return env;
     };
     auto makeDevice = [&](Fab& fab, unsigned chans,

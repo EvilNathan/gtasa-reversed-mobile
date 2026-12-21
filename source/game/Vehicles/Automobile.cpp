@@ -3357,7 +3357,7 @@ void CAutomobile::ProcessSwingingDoor(int32 node, eDoors doorIndex) {
     if (door.Process(this, m_vecOldMoveSpeed, m_vecOldTurnSpeed,
                      impactPoint)) {
         Damage.SetDoorStatus(doorIndex, 0);
-        AudioAddEvent(this, 0x4E + doorIndex, 0.0f);
+        AudioAddEvent(&m_VehicleAudioEntity, 0x4E + doorIndex, 0.0f);
     }
     // Update frame matrix from door angle.
     float angle = door.m_fAngle;
@@ -3377,7 +3377,7 @@ void CAutomobile::ProcessSwingingDoor(int32 node, eDoors doorIndex) {
                 mat.zy * m_vecMoveSpeed.z >
             0.4f) {
         CPhysical* flying = SpawnFlyingComponent(16, 2);
-        AudioAddEventEntity(this, 0x5D, flying);
+        AudioAddEventEntity(&m_VehicleAudioEntity, 0x5D, flying);
         SetComponentVisibility(m_aCarNodes[16], 0);
         Damage.SetDoorStatus(BONNET, 4);
         if (flying) {
@@ -3429,7 +3429,7 @@ void CAutomobile::ProcessHarvester() {
                 if (inFront(ped->GetPosition())) {
                     At<uint8>(ped, 0x66) |= 0x80;
                     m_HarvesterTimer = 20;
-                    AudioAddEvent(this, 0x6B, 0.0f);
+                    AudioAddEvent(&m_VehicleAudioEntity, 0x6B, 0.0f);
                 }
             }
         } else {
@@ -3886,13 +3886,13 @@ void CAutomobile::HydraulicControl() {
             m_nSuspensionHydraulics < 61 && fPrevSpeed < 0.01f) {
             --m_nSuspensionHydraulics;
             if (m_nSuspensionHydraulics == 1)
-                AudioAddEvent(this, 0x62, 0.0f);
+                AudioAddEvent(&m_VehicleAudioEntity, 0x62, 0.0f);
         }
     } else if (m_nSuspensionHydraulics) {
         ++m_nSuspensionHydraulics;
     } else {
         m_nSuspensionHydraulics = 20;
-        AudioAddEvent(this, 0x61, 0.0f);
+        AudioAddEvent(&m_VehicleAudioEntity, 0x61, 0.0f);
         setPrevRatio = true;
     }
     bool triggered = false;
@@ -3925,7 +3925,7 @@ void CAutomobile::HydraulicControl() {
                     compressed < 1.0f ? compressed : 1.0f;
             }
         }
-        AudioAddEvent(this, extend ? 0x60 : 0x5F, 0.0f);
+        AudioAddEvent(&m_VehicleAudioEntity, extend ? 0x60 : 0x5F, 0.0f);
         triggered = true;
     }
     if (!triggered) {
@@ -4026,11 +4026,11 @@ void CAutomobile::HydraulicControl() {
             if (f < 0.4f || f > 0.6f)
                 setPrevRatio = true;
             if (f < 0.5f - CTimer::ms_fTimeStep * 0.05f)
-                AudioAddEvent(this, 0x5F, 0.0f);
+                AudioAddEvent(&m_VehicleAudioEntity, 0x5F, 0.0f);
             else if (f > CTimer::ms_fTimeStep * 0.05f + 0.5f)
-                AudioAddEvent(this, 0x60, 0.0f);
+                AudioAddEvent(&m_VehicleAudioEntity, 0x60, 0.0f);
             else if (f > CTimer::ms_fTimeStep * 0.025f + 0.5f)
-                AudioAddEvent(this, 0x5F, 0.0f);
+                AudioAddEvent(&m_VehicleAudioEntity, 0x5F, 0.0f);
         }
     }
     if (setPrevRatio || triggered) {
@@ -4963,7 +4963,7 @@ void CAutomobile::VehicleDamage(float damageIntensity,
                         ReactToVehicleDamage(pDriver);
                         if (other != FindPlayerVehicle(-1, false) ||
                             other->VehicleCreatedBy == 2) {
-                            int32 audioType = AudioGetVehicleType(this);
+                            int32 audioType = AudioGetVehicleType(&m_VehicleAudioEntity);
                             pDriver->Say(
                                 static_cast<uint16>(
                                     audioType == 1   ? 0x2A
@@ -5016,7 +5016,7 @@ void CAutomobile::VehicleDamage(float damageIntensity,
                 Damage.GetLightStatus(static_cast<eLights>(i)))
                 lightChanged = true;
         if (lightChanged)
-            AudioAddEvent(this, 0x5C, 0.0f);
+            AudioAddEvent(&m_VehicleAudioEntity, 0x5C, 0.0f);
     }
 engineStatus:
     if (m_nHealth >= 250.0f) {
@@ -5665,7 +5665,10 @@ void CAutomobile::ProcessControl() {
     m_nAutomobileFlags.bIsBoggedDownInSand = false;
     At<uint8>(this, 0x56B) &= ~0x80;
     At<uint8>(this, 0x56D) &= ~0x40;
-    AudioService(this);
+    // Batch49 TERAMATI orig 0x674600: add x0, x19, #0x198
+    // -- audio entity is embedded, not the vehicle this
+    // (12 Audio*(this) sites in this file fixed likewise).
+    AudioService(&m_VehicleAudioEntity);
     bool explodeImmediately = false;
     if (m_vehicleType == 4 || m_vehicleType == 3) {
         int32 mission = AutoPilot.Mission;

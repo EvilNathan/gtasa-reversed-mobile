@@ -1849,24 +1849,34 @@ void Interior_c::FurnishLounge() {
 }
 
 void Interior_c::Lounge_AddTV(int32 corner, int32, int32, int32) {
-    float x = 0.5f, y = 0.5f;
+    // batch49 TERAMATI disasm 0x5333E4: sesudah TV ada
+    // penempatan kedua di tile sebelahnya sepanjang
+    // dinding, subGroup 7/9 menurut rand()&1 (PLT rand
+    // 0x229460, tbnz bit0). Rev lama hilang seluruhnya.
+    float x = 0.5f, y = 0.5f, x2 = 0.5f, y2 = 0.5f;
     switch (corner) {
     case 0:
         y = static_cast<float>(m_box->m_depth) - 0.5f;
+        x2 = 1.5f;
+        y2 = y;
         AddInteriorInfo(0, 1.0f, static_cast<float>(m_box->m_depth) - 2.0f,
                         -1, nullptr);
         break;
     case 1:
+        y2 = 1.5f;
         AddInteriorInfo(0, 1.0f, 1.0f, -1, nullptr);
         break;
     case 2:
         x = static_cast<float>(m_box->m_width) - 0.5f;
+        x2 = x - 1.0f;
         AddInteriorInfo(0, static_cast<float>(m_box->m_width) - 2.0f,
                         1.0f, -1, nullptr);
         break;
     case 3:
         x = static_cast<float>(m_box->m_width) - 0.5f;
         y = static_cast<float>(m_box->m_depth) - 0.5f;
+        x2 = x;
+        y2 = y - 1.0f;
         AddInteriorInfo(0, static_cast<float>(m_box->m_width) - 2.0f,
                         static_cast<float>(m_box->m_depth) - 2.0f, -1,
                         nullptr);
@@ -1877,6 +1887,10 @@ void Interior_c::Lounge_AddTV(int32 corner, int32, int32, int32) {
     Furniture_c* furn =
         g_furnitureMan.GetFurniture(2, 3, -1, m_box->m_status);
     PlaceObject(1, furn, x, y, 0.5f,
+                static_cast<float>(corner & 3) * 90.0f + 45.0f);
+    Furniture_c* furn2 = g_furnitureMan.GetFurniture(
+        2, (std::rand() & 1) ? 7 : 9, -1, m_box->m_status);
+    PlaceObject(1, furn2, x2, y2, 0.5f,
                 static_cast<float>(corner & 3) * 90.0f + 45.0f);
 }
 

@@ -402,17 +402,32 @@ extern "C" jint JNI_OnLoad(_JavaVM *vm, void *) {
     s_unMakeCurrent =
         env->functions->GetMethodID(env, cls, "unMakeCurrent", "()Z");
 
-    // Aslinya: malloc(0x20), sa_sigaction di +8, sigemptyset mask di +0x10,
-    // sa_flags=4 (SA_SIGINFO), lalu sigaction untuk 4,6,7,8,11,16,13
-    // menyimpan handler lama ke old_sa[sig] (TERAMATI). Shortcut host:
-    // struct sigaction glibc beda layout, jadi pakai struct host dan
-    // salin handler lama ke old_sa agar tidak overflow.
+    // Aslinya: malloc(0x20), sa_flags=4 (SA_SIGINFO) di +0,
+    // sa_sigaction di +8, sigemptyset mask di +0x10, lalu
+    // sigaction untuk 4,6,7,8,11,16,13 menyimpan handler lama
+    // ke old_sa[sig] (TERAMATI; batch48 case_batch2_nv satu-
+    // satunya failure: orig malloc(n=32) sebelum sigemptyset,
+    // rev sigemptyset langsung dari struct stack). Buffer
+    // tidak di-free orig (tidak ada free di log), bocor sama.
+    // Host glibc: layout sigaction beda (mask 128 byte), jadi
+    // jalur host tetap struct host; jalur Android persis orig.
+    const int signals[] = {4, 6, 7, 8, 11, 16, 13};
+#ifdef __ANDROID__
+    AndroidSigaction *sa = static_cast<AndroidSigaction *>(
+        std::malloc(sizeof(AndroidSigaction)));
+    std::memset(sa, 0, sizeof(*sa));
+    sa->sa_flags = 4; // SA_SIGINFO bionic
+    sa->handler = &android_sigaction;
+    sigemptyset(reinterpret_cast<sigset_t *>(sa->rest));
+    for (int sig : signals)
+        sigaction(sig, reinterpret_cast<struct sigaction *>(sa),
+                  reinterpret_cast<struct sigaction *>(&old_sa[sig]));
+#else
     struct sigaction sa {};
     sa.sa_sigaction = reinterpret_cast<void (*)(int, siginfo_t *, void *)>(
         &android_sigaction);
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = SA_SIGINFO;
-    const int signals[] = {4, 6, 7, 8, 11, 16, 13};
     for (int sig : signals) {
         struct sigaction old {};
         sigaction(sig, &sa, &old);
@@ -420,6 +435,7 @@ extern "C" jint JNI_OnLoad(_JavaVM *vm, void *) {
             reinterpret_cast<void (*)(int, siginfo *, void *)>(
                 old.sa_sigaction);
     }
+#endif
     return version;
 }
 

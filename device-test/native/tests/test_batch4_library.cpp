@@ -1267,7 +1267,11 @@ void* makeJniEnv(Fab& fab) {
     table[150] = (void*)jniGetStaticIntField;    // 0x4b0
     table[167] = (void*)jniNewStringUTF;         // 0x538
     table[169] = (void*)jniGetStringUTFChars;    // 0x548
-    table[171] = (void*)jniReleaseStringUTFChars; // 0x558
+    // Batch49: ReleaseStringUTFChars indeks 170 (0x550),
+    // bukan 171 (GetArrayLength). Slot 170 null membuat
+    // NvUtilGetStringValue call null sig11 kedua sisi
+    // sesudah GetStringUTFChars (batch48 nv f7).
+    table[170] = (void*)jniReleaseStringUTFChars; // 0x550
     table[215] = (void*)jniRegisterNatives;      // 0x6b8
     void** env = fab.obj<void*>(1);
     env[0] = table;
@@ -1304,11 +1308,12 @@ ZFab makeZFab(Fab& fab, const unsigned char* input, size_t inLen,
     z.outb = fab.bytes(70000, true);
     unsigned char* s = z.s;
     at<void*>(s, 0x00) = z.strm;
+    at<int>(s, 0x08) = 42;                   // status INIT_STATE
     at<void*>(s, 0x10) = z.pending;          // pending_buf
     at<unsigned long>(s, 0x18) = 70000;      // pending_buf_size
     at<void*>(s, 0x20) = z.pending;          // pending_out
     at<int>(s, 0x28) = 0;                    // pending
-    at<unsigned char>(s, 0x2c) = (unsigned char)noheader;
+    at<int>(s, 0x2c) = noheader;             // wrap/noheader int
     at<unsigned char>(s, 0x30) = 2;          // data_type unknown
     at<unsigned char>(s, 0x31) = 8;          // method
     at<int>(s, 0x34) = -2;                   // last_flush
@@ -1691,6 +1696,9 @@ void case_batch4_zlib_deflate(dt::Ctx& c) {
                 at<unsigned>(s, 0x68) ^= 0x10; // ins_h
                 out("mutasi ins_h");
             };
+            // Batch49: log pra-klaim agar crash terlokalisasi
+            // (batch48 deflate0 orig sig11 tanpa log apa pun).
+            out(zSnap(z, "pre"));
             ZDeflate fn = kind == 0   ? defStored[side]
                           : kind == 1 || kind == 3 || kind == 5
                               ? defFast[side]
@@ -1912,7 +1920,10 @@ void case_batch4_alc(dt::Ctx& c) {
             Fab fab{side};
             g_alcFab = &fab;
             logLevel.v<int>(side) = kind == 8 ? 3 : 0;
-            logFile.v<void*>(side) = nullptr;
+            // Batch49: LogFile stderr pasca alc_init; null +
+            // logLevel3 kind8 -> al_print fputs(NULL) abort
+            // sig6 kedua sisi (batch48 alc f1).
+            logFile.v<void*>(side) = (void*)stderr;
             deviceList.v<void*>(side) = nullptr;
             lastNullErr.v<int>(side) = 0;
             trapErr.v<unsigned char>(side) = 0;
@@ -2302,6 +2313,27 @@ void case_batch4_globalctor(dt::Ctx& c) {
                 } else {
                     out(std::string(g.name) + " hash=" +
                         hashNorm(g.slot.p[side], g.size));
+                    // Batch49: hash per chunk 256B untuk objek
+                    // besar agar beda TheCamera (batch48
+                    // globalctor f4, hash utuh beda sesudah
+                    // normalisasi pointer DSO) terlokalisasi
+                    // ke rentang field ctor.
+                    if (g.size > 512) {
+                        std::string chunks =
+                            std::string(g.name) + " chunks=";
+                        for (size_t off = 0; off < g.size;
+                             off += 256) {
+                            size_t n = g.size - off > 256
+                                           ? 256
+                                           : g.size - off;
+                            chunks += hashNorm(
+                                (unsigned char*)g.slot.p[side] +
+                                    off,
+                                n);
+                            chunks += ",";
+                        }
+                        out(chunks);
+                    }
                 }
             }
         };

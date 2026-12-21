@@ -2325,7 +2325,7 @@ static void SetupUpgradeAtomicRendering(RpAtomic* atomic,
                                         bool setAlpha) {
     RpMaterial* hasAlpha = nullptr;
     RpGeometryForAllMaterials(
-        At<RpGeometry*>(atomic, 0x18),
+        At<RpGeometry*>(atomic, 0x30),
         reinterpret_cast<MaterialCB>(
             &CVehicleModelInfo::HasAlphaMaterialCB),
         &hasAlpha);
@@ -2334,7 +2334,7 @@ static void SetupUpgradeAtomicRendering(RpAtomic* atomic,
             atomic,
             &RenderVehicleHiDetailAlphaCB);
         if (setAlpha)
-            VisibilitySetAtomicFlag(atomic, 0x400);
+            VisibilitySetAtomicFlag(atomic, 0x40);
     } else {
         CVisibilityPlugins::SetAtomicRenderCallback(
             atomic, &RenderVehicleHiDetailCB);
@@ -2650,15 +2650,27 @@ RwObject* SetVehicleAtomicVisibilityCB(RwObject* object,
                                        void* data);
 extern bool g_createDamagedVersion
     asm("_ZN22CDamageAtomicModelInfo23m_bCreateDamagedVersionE");
-RwFrame* RpAtomicGetFrame(RpAtomic* atomic);
-void* RwFrameGetMatrix(RwFrame* frame);
+// Batch49 TERAMATI (orig disasm CreateUpgradeAtomic
+// 0x6B0F7C / SetComponentRotation 0x6AC308): both RW
+// getters are inlined macros in the original --
+// RpAtomicGetFrame is atomic+0x08 (object.parent),
+// RwFrameGetMatrix is frame+0x20 (modelling). Declaring
+// them extern made the reversed build call BSS stub
+// slots (no such symbols in either lib), crashing every
+// upgrade/component entry on the rev side.
+inline RwFrame* RpAtomicGetFrame(RpAtomic* atomic) {
+    return At<RwFrame*>(atomic, 0x08);
+}
+inline void* RwFrameGetMatrix(RwFrame* frame) {
+    return static_cast<char*>(static_cast<void*>(frame)) + 0x20;
+}
 RwMatrixTag* RwMatrixUpdate(RwMatrixTag* matrix); // 0x27E218
-class CCustomCarPlateMgr2 {
-public:
-    static void SetupClumpAfterVehicleUpgrade(RpClump* clump,
-                                              void* material,
-                                              int8 type);
-};
+// Real symbol is CCustomCarPlateMgr (18 chars) with an
+// RpMaterial*/uint8 tail; the old CCustomCarPlateMgr2
+// declaration likewise resolved to a BSS stub.
+void SetupClumpAfterVehicleUpgrade(RpClump* clump,
+                                   void* material, uint8 type)
+    asm("_ZN18CCustomCarPlateMgr29SetupClumpAfterVehicleUpgradeEP7RpClumpP10RpMaterialh");
 
 // 0x6B0F7C
 RpAtomic* CVehicle::CreateUpgradeAtomic(
@@ -2671,16 +2683,18 @@ RpAtomic* CVehicle::CreateUpgradeAtomic(
         modelInfo->CreateInstance());
     RwFrame* frame = RpAtomicGetFrame(atomic);
     void* matrix = RwFrameGetMatrix(frame);
-    At<CQuaternion>(posn, 0).Get(
+    // UpgradePosnDesc (DWARF, VehicleModelInfo.h): posn
+    // +0x00, quat +0x0C, parentCompId +0x1C, size 0x20.
+    At<CQuaternion>(posn, 0x0C).Get(
         reinterpret_cast<RwMatrixTag*>(matrix));
-    At<CVector>(matrix, 0x30) = At<CVector>(posn, 0x10);
+    At<CVector>(matrix, 0x30) = At<CVector>(posn, 0);
     RwMatrixUpdate(reinterpret_cast<RwMatrixTag*>(matrix));
     RpClumpAddAtomic(ClumpOf(this), atomic);
     RwFrameAddChild(parent, frame);
     modelInfo->AddRef();
     VisibilitySetAtomicId(atomic, damaged ? 2 : 1);
-    VisibilitySetAtomicFlag(atomic, 0x100);
-    VisibilitySetAtomicFlag(atomic, 0x200);
+    VisibilitySetAtomicFlag(atomic, 0x800);
+    VisibilitySetAtomicFlag(atomic, 0x400);
     SetupUpgradeAtomicRendering(atomic, true);
     g_createDamagedVersion = false;
     return atomic;
@@ -2701,7 +2715,7 @@ RpAtomic* CVehicle::CreateReplacementAtomic(
         void* matrix = RwFrameGetMatrix(frame);
         for (int32 i = 0; i < 16; ++i)
             At<float>(matrix, i * 4) = (i % 5 == 0) ? 1.0f : 0.0f;
-        At<uint32>(matrix, 0x40) |= 0x20003;
+        At<uint32>(matrix, 0x0C) |= 0x20003; // matrix flags
         RwMatrixUpdate(reinterpret_cast<RwMatrixTag*>(matrix));
         CVisibilityPlugins::SetFrameHierarchyId(frame, 0ULL);
         RwFrameAddChild(parent, frame);
@@ -2716,7 +2730,13 @@ RpAtomic* CVehicle::CreateReplacementAtomic(
     return atomic;
 }
 
-// 0x6B0390
+// 0x6B0390. Batch49 TERAMATI orig disasm: the main
+// atomic goes through CreateReplacementAtomic (not an
+// inline duplicate), exhaust node is 19 gated on
+// handling byte +0xCD bit 5, plate setup runs for
+// nodes 12/13, and the damaged second atomic is gated
+// on AsDamageAtomicModelInfoPtr() (vtable slot 3),
+// not a model-type byte.
 void CVehicle::AddReplacementUpgrade(int32 upgrade, int32 nodeId) {
     RwFrame* frame =
         CClumpModelInfo::GetFrameFromId(ClumpOf(this), nodeId);
@@ -2726,19 +2746,9 @@ void CVehicle::AddReplacementUpgrade(int32 upgrade, int32 nodeId) {
         frame, static_cast<FrameCB>(&RemoveObjectsCB),
         &flags);
     CBaseModelInfo* mi = CModelInfo::ms_modelInfoPtrs[upgrade];
-    RpAtomic* atomic =
-        reinterpret_cast<RpAtomic*>(mi->CreateInstance());
-    mi->AddRef();
-    RwFrame* atomicFrame = RpAtomicGetFrame(atomic);
-    RpClumpAddAtomic(ClumpOf(this), atomic);
-    RpAtomicSetFrame(atomic, frame);
-    RwFrameDestroy(atomicFrame);
-    VisibilitySetAtomicId(atomic, flags & ~0x3);
-    VisibilitySetAtomicFlag(atomic, 1);
-    SetupUpgradeAtomicRendering(atomic, false);
-    g_createDamagedVersion = false;
-    if (nodeId == 18) { // exhaust (INFERENSI)
-        if (At<uint8>(pHandling, 0xC8)) {
+    CreateReplacementAtomic(mi, frame, flags, false, false);
+    if (nodeId == 19) { // exhaust
+        if (At<uint8>(pHandling, 0xCD) & 0x20) {
             RpAtomic* repl = CreateReplacementAtomic(
                 mi, frame, flags, false, true);
             void* matrix = RwFrameGetMatrix(
@@ -2747,13 +2757,13 @@ void CVehicle::AddReplacementUpgrade(int32 upgrade, int32 nodeId) {
                 At<float>(RwFrameGetMatrix(frame), 0x30) * -2.0f;
             RwMatrixUpdate(reinterpret_cast<RwMatrixTag*>(matrix));
         }
-    } else if (nodeId == 16 || nodeId == 17) { // bumpers
-        CCustomCarPlateMgr2::SetupClumpAfterVehicleUpgrade(
+    } else if (nodeId == 12 || nodeId == 13) { // bumpers
+        SetupClumpAfterVehicleUpgrade(
             ClumpOf(this),
             At<void*>(VehicleModelInfoOf(this), 0x50),
-            At<int8>(VehicleModelInfoOf(this), 0x61));
+            At<uint8>(VehicleModelInfoOf(this), 0x61));
     }
-    if (At<uint8>(mi, 0x22) == 6) { // damage atomic model info
+    if (mi->AsDamageAtomicModelInfoPtr()) {
         CreateReplacementAtomic(mi, frame, flags, true, false);
         if (frame) {
             RwFrameForAllObjects(
@@ -2770,34 +2780,47 @@ void CVehicle::AddReplacementUpgrade(int32 upgrade, int32 nodeId) {
     }
 }
 
-// 0x6B05A4
+// 0x6B05A4. Batch49 TERAMATI orig disasm: descriptors
+// live in the vehicle structure (mi+0x90) at +0xB4,
+// stride 0x20, parentCompId int32 at +0x1C -- not the
+// PC mi+0x560/0x1C/int16 layout. Damaged-descriptor
+// switch (jump table 0x76254C): 0->3, 1->4, 2->5,
+// 6->7, 12->13; other indices reuse the same desc for
+// the damaged atomic, and a dam desc whose
+// parentCompId is -1 also falls back to the same desc.
 void CVehicle::AddUpgrade(int32 modelIndex, int32 upgradeIndex) {
     CVehicleModelInfo* miThis = VehicleModelInfoOf(this);
+    unsigned char* structure = At<unsigned char*>(miThis, 0x90);
+    auto descAt = [&](int32 idx) {
+        return reinterpret_cast<
+            const CVehicleModelInfo::UpgradePosnDesc*>(
+            structure + 0xB4 + idx * 0x20);
+    };
     const CVehicleModelInfo::UpgradePosnDesc* posn =
-        &At<CVehicleModelInfo::UpgradePosnDesc>(miThis, 0x560 + upgradeIndex * 0x1C);
+        descAt(upgradeIndex);
     CBaseModelInfo* miUpgrade =
         CModelInfo::ms_modelInfoPtrs[modelIndex];
     RwFrame* parent = CClumpModelInfo::GetFrameFromId(
-        ClumpOf(this), At<int16>(posn, 0x1A));
+        ClumpOf(this), posn->parentCompId);
     RpClumpForAllAtomics(
         ClumpOf(this), &RemoveUpgradeCB,
         reinterpret_cast<void*>(
             static_cast<intptr_t>(upgradeIndex)));
     CreateUpgradeAtomic(miUpgrade, reinterpret_cast<const UpgradePosnDesc*>(posn), parent, false);
-    if (At<int16>(posn, 0x1A) != 1) {
+    if (posn->parentCompId != 1) {
         int32 damIndex = -1;
         switch (upgradeIndex) {
-        case 0: damIndex = 12; break;
-        case 1: damIndex = 13; break;
-        case 2: damIndex = 14; break;
-        case 3: damIndex = 15; break;
-        case 4: damIndex = 16; break;
+        case 0: damIndex = 3; break;
+        case 1: damIndex = 4; break;
+        case 2: damIndex = 5; break;
+        case 6: damIndex = 7; break;
+        case 12: damIndex = 13; break;
         default: break;
         }
         if (damIndex >= 0) {
-            const CVehicleModelInfo::UpgradePosnDesc* damPosn = &At<CVehicleModelInfo::UpgradePosnDesc>(
-                miThis, 0x560 + damIndex * 0x1C);
-            if (At<int16>(damPosn, 0x1A) != -1)
+            const CVehicleModelInfo::UpgradePosnDesc* damPosn =
+                descAt(damIndex);
+            if (damPosn->parentCompId != -1)
                 posn = damPosn;
         }
         CreateUpgradeAtomic(miUpgrade, reinterpret_cast<const UpgradePosnDesc*>(posn), parent, true);
@@ -2813,9 +2836,9 @@ void CVehicle::AddUpgrade(int32 modelIndex, int32 upgradeIndex) {
                     &SetVehicleAtomicVisibilityCB),
                 reinterpret_cast<void*>(1));
         }
-        CCustomCarPlateMgr2::SetupClumpAfterVehicleUpgrade(
+        SetupClumpAfterVehicleUpgrade(
             ClumpOf(this), At<void*>(miThis, 0x50),
-            At<int8>(miThis, 0x61));
+            At<uint8>(miThis, 0x61));
     }
 }
 
@@ -3014,8 +3037,8 @@ void CVehicle::SetTransmissionRotation(RwFrame* component,
 // 0x6ADB28
 void CVehicle::SetComponentAtomicAlpha(RpAtomic* atomic,
                                        int32 alpha) {
-    void* geometry = At<void*>(atomic, 0x18);
-    At<uint32>(geometry, 0x18) |= 0x40;
+    void* geometry = At<void*>(atomic, 0x30);
+    At<uint32>(geometry, 0x10) |= 0x40;
     RpGeometryForAllMaterials(
         reinterpret_cast<RpGeometry*>(geometry), &SetCompAlphaCB,
         reinterpret_cast<void*>(static_cast<intptr_t>(alpha)));
