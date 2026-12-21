@@ -1,3 +1,54 @@
+// Batch54 ped frontier (HEAD 65cd788): batch53 ped_wave13
+// 472 pass / 20 crash / 1 timeout (493 case); mode 10
+// gained IK x4, BlendGeometry x2,
+// ConstructGeometryAndSkinArrays, RequestGeometry.
+// Roots TERAMATI (jsonl + source + local-lib disasm;
+// local lib sha256 ab39a4ce..., not locked target):
+// (1) RebuildPlayer cluster + ped ctor/SetModelIndex:
+// CreateRwObject -> CStreaming::AddEntity reads
+// ms_rwObjectInstances (never seeded, BSS zero):
+// GetFirstFreeLink returns null (m_firstFreeLink.
+// m_pNext 0 != &m_lastFreeLink), the evict loop then
+// derefs m_lastLink.m_pPrev == null. Mode 11 (_w)
+// seeds the Init2 shape (sentinels + 8 free store
+// links in objBuf tail), pCurrentRenderLink null
+// (orig TU static base+0x972E98, rev _ZL18...),
+// ms_listMovingEntityPtrs null and the repeat-sector
+// ped-list heads around the fixture position zeroed
+// (stale heap nodes from earlier cases/iters), and
+// ms_numAnimBlocks 0 (RequestMotionGroupAnims then
+// SetModelIsDeletable(25574); that streaming entry
+// is Init-seeded too). Dress/SetModelIndex/AddAnim-
+// ation downstream stay discriminator BELUM TERBUKTI
+// beyond the AddEntity root. (2) ConstructTextures
+// (+ cutscene materials): dict arg clump+0x300 had a
+// zero texturesInDict list head at +0x10;
+// RwTexDictionaryAddTexture derefs [dict+0x10]+8
+// (disasm 0x274120). Mode 11 seeds the empty
+// self-linked list for those two cases only.
+// (3) RebuildCutscenePlayer timeout + CloneAtomic:
+// fakeFreeListAlloc returned ONE static block for
+// every allocation, so frame/atomic/clump/texture
+// creates in CreateSkinnedClump all aliased one
+// address (RwFrameAddChild self-loop shape). Mode
+// 11 uses a 256-block ring of distinct 0x400 blocks,
+// counter reset per side/iter so both sides see the
+// same addresses in the same order; modes <=10 keep
+// the single block. Stream write/destroy/read
+// (PreInstanceClump), plugin-registry copy
+// (CloneAtomic), ctor/dtor/ProcessControl downstream
+// (audio, intelligence, physics, clump destroy) stay
+// discriminator BELUM TERBUKTI. (4) SetRenderStates
+// was a real rev bug, fixed in source/game/Peds/
+// PedDebugVisualiser.cpp: CRGBA is passed by
+// invisible reference (orig SetRenderStates passes
+// sp+8/sp, SetColor/SetDropColor read [x0], disasm
+// 0x5A5C98/0x6CF0F0), rev declared uint32 by value
+// and passed the colour word as a pointer.
+// Veto retirement: 21 non-pass _u -> _w mode 11, the
+// 8 passing _u stay mode 10, total stays 493.
+// cases.inc regen by integrator. No verified claim.
+//
 // Batch53 ped frontier (HEAD 5dafaf5): batch52 ped_wave13
 // 464 pass / 28 crash / 1 timeout (493 case); mode 9
 // gained the 10 loader/CreateSkinnedClump cases. Roots
@@ -732,6 +783,8 @@ int fakeRasterCreate(void*, unsigned char* raster, int flags) {
     put<void*>(raster, 0x10, g_fakePixels); // palette
     return 1;
 }
+bool g_freelistRing = false;
+int g_freelistRingNext = 0;
 void* fakeFreeListAlloc(void*) {
     // One static block, re-zeroed per alloc: both sides
     // see the same address, so fixture lanes holding the
@@ -740,6 +793,20 @@ void* fakeFreeListAlloc(void*) {
     // The mode-4 bodies never need two live allocs with
     // distinct contents (CopyTexture's raster is dead
     // once its texture exists).
+    // Batch54 mode 11: bodies that keep several freelist
+    // objects live at once (CreateSkinnedClump frame/
+    // atomic/clump, CloneAtomic) aliased that one block
+    // and self-looped; a ring of distinct blocks with
+    // the counter reset per side/iter keeps the same
+    // addresses on both sides in the same order. Block
+    // 0x400 covers the clump plugin lane at +0x300.
+    if (g_freelistRing) {
+        alignas(16) static unsigned char ring[256][0x400];
+        unsigned char* block =
+            ring[g_freelistRingNext++ & 255];
+        std::memset(block, 0, 0x400);
+        return block;
+    }
     alignas(16) static unsigned char block[0x200];
     std::memset(block, 0, sizeof block);
     return block;
@@ -1231,6 +1298,11 @@ const GlobDef kGlobs[] = {
     {"_ZN5CFont18UsingEFIGSLanguageE", 0x1, 80},
     {"_ZN5CFont7NewLineE", 0x1, 80},
     {"_ZN5CFont9PS2SymbolE", 0x1, 80},
+    // Batch54 mode 11 only: streaming rw-object link
+    // list, world moving list, anim block count.
+    {"_ZN10CStreaming20ms_rwObjectInstancesE", 0x68, 81},
+    {"_ZN6CWorld23ms_listMovingEntityPtrsE", 0x8, 83},
+    {"_ZN12CAnimManager16ms_numAnimBlocksE", 0x4, 84},
 };
 
 struct Guards {
@@ -1491,6 +1563,50 @@ struct Guards {
                     put<int>(st.channel + ch * 0x98, i * 4, -1);
         }
     }
+    // Batch54 mode 11: repeat-sector ped heads +
+    // pCurrentRenderLink (TU statics, see header).
+    bool mode11Installed = false;
+    unsigned char* repeatSectors[2] = {nullptr, nullptr};
+    void** curRenderLink[2] = {nullptr, nullptr};
+    void* curRenderSaved[2] = {nullptr, nullptr};
+    void installMode11(dt::Ctx& c) {
+        installMode10(c);
+        if (mode11Installed) return;
+        mode11Installed = true;
+        repeatSectors[0] = c.orig<unsigned char*>(
+            "_ZN6CWorld17ms_aRepeatSectorsE");
+        repeatSectors[1] = c.rev<unsigned char*>(
+            "_ZN6CWorld17ms_aRepeatSectorsE");
+        if (origBase)
+            curRenderLink[0] = reinterpret_cast<void**>(
+                origBase + 0x972E98);
+        curRenderLink[1] =
+            c.rev<void**>("_ZL18pCurrentRenderLink");
+        for (int i = 0; i < 2; ++i)
+            if (curRenderLink[i])
+                curRenderSaved[i] = *curRenderLink[i];
+    }
+    void seedMode11Side(int side) {
+        seedMode10Side(side);
+        StreamPtrs& st = stream[side];
+        if (st.info) { // SetModelIsDeletable(25574)
+            unsigned char* e = st.info + 25574 * 0x14;
+            std::memset(e, 0, 0x14);
+            put<int16_t>(e, 0, -1);
+            put<int16_t>(e, 2, -1);
+            put<int16_t>(e, 4, -1);
+        }
+        if (curRenderLink[side])
+            *curRenderLink[side] = nullptr;
+        if (repeatSectors[side]) {
+            // Ped-list heads (list 1 at +8) of the repeat
+            // sectors covering the fixture positions
+            // (sector 59..60 on both axes).
+            for (int idx : {0x3B, 0x3C, 0xBB, 0xBC})
+                put<void*>(repeatSectors[side],
+                           idx * 0x18 + 8, nullptr);
+        }
+    }
     void installGlobals(dt::Ctx& c) {
         octVtO = c.origFn("_ZTV11COctTreeBase");
         octVtR = c.revFn("_ZTV11COctTreeBase");
@@ -1554,6 +1670,36 @@ struct Guards {
                 continue; // batch52: mode-9-only glob
             if (kGlobs[i].seed >= 75 && curMode < 10)
                 continue; // batch53: mode-10-only glob
+            if (kGlobs[i].seed >= 81 && curMode < 11)
+                continue; // batch54: mode-11-only glob
+            if (curMode >= 11 && kGlobs[i].seed >= 81) {
+                // Batch54 mode 11 (variant _w): see header.
+                if (!p) continue;
+                if (kGlobs[i].seed == 81) {
+                    // ms_rwObjectInstances Init2 shape:
+                    // sentinels + 8 free store links.
+                    std::memset(p, 0, 0x68);
+                    unsigned char* store = s.objBuf + 0xF000;
+                    std::memset(store, 0, 8 * 0x18);
+                    put<void*>(p, 0x10, p + 0x18); // first.next
+                    put<void*>(p, 0x20, p);        // last.prev
+                    put<void*>(p, 0x40, store);    // freeFirst.next
+                    put<void*>(p, 0x50, store + 7 * 0x18);
+                    put<void*>(p, 0x60, store);    // m_pStore
+                    for (int j = 0; j < 8; ++j) {
+                        unsigned char* link = store + j * 0x18;
+                        put<void*>(link, 8,
+                                   j == 0 ? static_cast<void*>(p + 0x30)
+                                          : static_cast<void*>(link - 0x18));
+                        put<void*>(link, 0x10,
+                                   j == 7 ? static_cast<void*>(p + 0x48)
+                                          : static_cast<void*>(link + 0x18));
+                    }
+                } else {
+                    std::memset(p, 0, kGlobs[i].size);
+                }
+                continue;
+            }
             if (curMode >= 10) {
                 // Batch53 mode 10 (variant _u): see header.
                 if (kGlobs[i].seed == 74 ||
@@ -2730,6 +2876,9 @@ struct Guards {
         std::srand(4242 + iter);
     }
     ~Guards() {
+        for (int i = 0; i < 2; ++i)
+            if (curRenderLink[i])
+                *curRenderLink[i] = curRenderSaved[i];
         for (int i = 0; i < 2; ++i) {
             if (vecOff[i]) *vecOff[i] = vecOffSaved[i];
             StreamPtrs& st = stream[i];
@@ -3544,6 +3693,18 @@ void enrichSide(Side& s, int iter, int mode = 1,
             put<void*>(s.clumpBuf, 0x18, prev + 0x60);
         }
     }
+    if (mode >= 11) {
+        // Batch54 mode 11 (variant _w): see header.
+        // Empty self-linked texturesInDict list in the
+        // dict view at clump+0x300 (ConstructTextures
+        // arg / cutscene txd-pool dict).
+        if (std::strstr(sym, "ConstructTextures") ||
+            std::strstr(sym, "RebuildCutscenePlayer")) {
+            unsigned char* dict = s.clumpBuf + 0x300;
+            put<void*>(dict, 0x10, dict + 0x10);
+            put<void*>(dict, 0x18, dict + 0x10);
+        }
+    }
     (void)iter;
 }
 
@@ -3920,7 +4081,8 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
     void* rvt = e.vtable[0] ? c.revFn(e.vtable) : nullptr;
     g.curMode = mode;
     g.curSym = e.sym;
-    if (mode >= 10) g.installMode10(c);
+    if (mode >= 11) g.installMode11(c);
+    else if (mode >= 10) g.installMode10(c);
     else if (mode >= 9) g.installMode9(c);
     static const int kSmall[4] = {0, 1, 2, 1};
     for (int iter = 0; iter < 4; ++iter) {
@@ -4212,7 +4374,10 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 if (g.fontInitFn[side]) g.fontInitFn[side]();
                 rewriteSandboxFiles();
             }
-            if (mode >= 10) g.seedMode10Side(side);
+            if (mode >= 11) g.seedMode11Side(side);
+            else if (mode >= 10) g.seedMode10Side(side);
+            g_freelistRing = mode >= 11;
+            g_freelistRingNext = 0;
             g_rec.reset();
             void* fn = origSide ? fnO : fnR;
             const int retKind = (e.flags >> 2) & 3;
@@ -6816,60 +6981,60 @@ DT_TEST(ped_wave13, ped_w13_z7, "_Z32RecurseFrameChildrenVisibilityCBP7RwFramePv
     if (!g.install(c)) return;
     runEntry(c, kEntries[7], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_u9, "_Z10SetFatStatf") {
+DT_TEST(ped_wave13, ped_w13_w9, "_Z10SetFatStatf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[9], g, 10);
+    runEntry(c, kEntries[9], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u10, "_Z13SetMuscleStatf") {
+DT_TEST(ped_wave13, ped_w13_w10, "_Z13SetMuscleStatf") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[10], g, 10);
+    runEntry(c, kEntries[10], g, 11);
 }
 DT_TEST(ped_wave13, ped_w13_q15, "_ZN17CAttractorScanner30GetNearestPedNotUsingAttractorERK9C2dEffect") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[15], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_u16, "_ZN12CCivilianPedC1E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_w16, "_ZN12CCivilianPedC1E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[16], g, 10);
+    runEntry(c, kEntries[16], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u17, "_ZN12CCivilianPedC2E8ePedTypej") {
+DT_TEST(ped_wave13, ped_w13_w17, "_ZN12CCivilianPedC2E8ePedTypej") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[17], g, 10);
+    runEntry(c, kEntries[17], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u18, "_ZN12CCivilianPedD1Ev") {
+DT_TEST(ped_wave13, ped_w13_w18, "_ZN12CCivilianPedD1Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[18], g, 10);
+    runEntry(c, kEntries[18], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u19, "_ZN12CCivilianPedD2Ev") {
+DT_TEST(ped_wave13, ped_w13_w19, "_ZN12CCivilianPedD2Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[19], g, 10);
+    runEntry(c, kEntries[19], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u21, "_ZN7CCopPedC1E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_w21, "_ZN7CCopPedC1E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[21], g, 10);
+    runEntry(c, kEntries[21], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u22, "_ZN7CCopPedC2E8eCopType") {
+DT_TEST(ped_wave13, ped_w13_w22, "_ZN7CCopPedC2E8eCopType") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[22], g, 10);
+    runEntry(c, kEntries[22], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u26, "_ZN7CCopPedD1Ev") {
+DT_TEST(ped_wave13, ped_w13_w26, "_ZN7CCopPedD1Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[26], g, 10);
+    runEntry(c, kEntries[26], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u27, "_ZN7CCopPedD2Ev") {
+DT_TEST(ped_wave13, ped_w13_w27, "_ZN7CCopPedD2Ev") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[27], g, 10);
+    runEntry(c, kEntries[27], g, 11);
 }
 DT_TEST(ped_wave13, ped_w13_t39, "_ZN19CDecisionMakerTypes16LoadEventIndicesEv") {
     Guards g;
@@ -6901,15 +7066,15 @@ DT_TEST(ped_wave13, ped_w13_q48, "_ZN29CDecisionMakerTypesFileLoader19UnloadDeci
     if (!g.install(c)) return;
     runEntry(c, kEntries[48], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_u52, "_ZN13CEmergencyPedC1Ejj") {
+DT_TEST(ped_wave13, ped_w13_w52, "_ZN13CEmergencyPedC1Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[52], g, 10);
+    runEntry(c, kEntries[52], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u53, "_ZN13CEmergencyPedC2Ejj") {
+DT_TEST(ped_wave13, ped_w13_w53, "_ZN13CEmergencyPedC2Ejj") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[53], g, 10);
+    runEntry(c, kEntries[53], g, 11);
 }
 DT_TEST(ped_wave13, ped_w13_z80, "_ZN8COctTreenwEm") {
     Guards g;
@@ -7041,10 +7206,10 @@ DT_TEST(ped_wave13, ped_w13_r232, "_ZN8CPedType8ShutdownEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[232], g, 7);
 }
-DT_TEST(ped_wave13, ped_w13_u244, "_Z10TryClothesPKcS0_S0_") {
+DT_TEST(ped_wave13, ped_w13_w244, "_Z10TryClothesPKcS0_S0_") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[244], g, 10);
+    runEntry(c, kEntries[244], g, 11);
 }
 DT_TEST(ped_wave13, ped_w13_r246, "_ZN13CPedAttractor16BroadcastArrivalEP4CPed") {
     Guards g;
@@ -7081,15 +7246,15 @@ DT_TEST(ped_wave13, ped_w13_q269, "_ZN12CCivilianPed14ProcessControlEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[269], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_u271, "_ZN7CCopPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_w271, "_ZN7CCopPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[271], g, 10);
+    runEntry(c, kEntries[271], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u272, "_ZN13CEmergencyPed14ProcessControlEv") {
+DT_TEST(ped_wave13, ped_w13_w272, "_ZN13CEmergencyPed14ProcessControlEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[272], g, 10);
+    runEntry(c, kEntries[272], g, 11);
 }
 DT_TEST(ped_wave13, ped_w13_r283, "_ZN9CPedGroup7ProcessEv") {
     Guards g;
@@ -7121,10 +7286,10 @@ DT_TEST(ped_wave13, ped_w13_q289, "_ZN10CPedGroups7ProcessEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[289], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_u297, "_Z20CloneAtomicToFrameCBP8RwObjectPv") {
+DT_TEST(ped_wave13, ped_w13_w297, "_Z20CloneAtomicToFrameCBP8RwObjectPv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[297], g, 10);
+    runEntry(c, kEntries[297], g, 11);
 }
 DT_TEST(ped_wave13, ped_w13_r298, "_Z20FindAtomicFromNameCBP8RpAtomicPv") {
     Guards g;
@@ -7136,10 +7301,10 @@ DT_TEST(ped_wave13, ped_w13_z300, "_ZL16InstanceAtomicCBP8RpAtomicPv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[300], g, 5);
 }
-DT_TEST(ped_wave13, ped_w13_u301, "_Z16PreInstanceClumpP7RpClump") {
+DT_TEST(ped_wave13, ped_w13_w301, "_Z16PreInstanceClumpP7RpClump") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[301], g, 10);
+    runEntry(c, kEntries[301], g, 11);
 }
 DT_TEST(ped_wave13, ped_w13_z303, "_ZL16RemoveTexturesCBP9RwTexturePv") {
     Guards g;
@@ -7166,15 +7331,15 @@ DT_TEST(ped_wave13, ped_w13_t311, "_ZN8CClothes15LoadClothesFileEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[311], g, 9);
 }
-DT_TEST(ped_wave13, ped_w13_u312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
+DT_TEST(ped_wave13, ped_w13_w312, "_ZN8CClothes21RebuildCutscenePlayerEP10CPlayerPedi") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[312], g, 10);
+    runEntry(c, kEntries[312], g, 11);
 }
-DT_TEST(ped_wave13, ped_w13_u313, "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb") {
+DT_TEST(ped_wave13, ped_w13_w313, "_ZN8CClothes13RebuildPlayerEP10CPlayerPedb") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[313], g, 10);
+    runEntry(c, kEntries[313], g, 11);
 }
 DT_TEST(ped_wave13, ped_w13_s314, "_ZN8CClothes21RebuildPlayerIfNeededEP10CPlayerPed") {
     Guards g;
@@ -7221,10 +7386,10 @@ DT_TEST(ped_wave13, ped_w13_q324, "_ZN15CClothesBuilder22ConstructGeometryArrayE
     if (!g.install(c)) return;
     runEntry(c, kEntries[324], g, 6);
 }
-DT_TEST(ped_wave13, ped_w13_u325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
+DT_TEST(ped_wave13, ped_w13_w325, "_ZN15CClothesBuilder17ConstructTexturesEP15RwTexDictionaryPjfff") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[325], g, 10);
+    runEntry(c, kEntries[325], g, 11);
 }
 DT_TEST(ped_wave13, ped_w13_r326, "_ZN15CClothesBuilder12CopyGeometryEP7RpClumpPKcS3_") {
     Guards g;
@@ -7301,10 +7466,10 @@ DT_TEST(ped_wave13, ped_w13_r343, "_ZN15CClothesBuilder14StoreBoneArrayEP7RpClum
     if (!g.install(c)) return;
     runEntry(c, kEntries[343], g, 7);
 }
-DT_TEST(ped_wave13, ped_w13_u344, "_ZN19CPedDebugVisualiser15SetRenderStatesEv") {
+DT_TEST(ped_wave13, ped_w13_w344, "_ZN19CPedDebugVisualiser15SetRenderStatesEv") {
     Guards g;
     if (!g.install(c)) return;
-    runEntry(c, kEntries[344], g, 10);
+    runEntry(c, kEntries[344], g, 11);
 }
 DT_TEST(ped_wave13, ped_w13_z346, "_ZNK19CPedDebugVisualiser24VisualiseBoundingVolumesER4CPed") {
     Guards g;

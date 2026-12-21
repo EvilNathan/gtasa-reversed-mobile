@@ -1,3 +1,60 @@
+// Batch54 hud frontier (HEAD 65cd788, verified
+// 15,452; batch53 hud_wave15: 2,412 case = 975 pass /
+// 43 fail / 1,394 crash, 656 simbol, 58 belum pernah
+// pass). Mode-15 _aj: 3 pass / 4 fail / 54 crash.
+// 3 pass baru (Menu_SwitchOffToGame, MainMenuScreen::
+// OnResume, MobileMenu::Exit) masih ter-veto case mode
+// rendah; pensiun veto 0 (akar per simbol belum
+// terbukti terpisah: seed-27/by-address/mangling
+// berubah bersamaan). Fail _aj: Menu_RateGame +
+// OS_ApplicationPreinit + CHIDJoystick::
+// InternalIsPressed = jni-log definisi library
+// (OS_ServiceRateApp/OS_GetDeviceInfo, bukan source
+// HUD; triase slice library) dan FillGridWithCar-
+// Colours diff @6657 orig=01 rev=7f (sama _ai;
+// by-address tabel tidak mengubah hasil, jadi
+// INFERENSI batch53 "tabel orig tidak ter-seed"
+// TIDAK terbukti; disasm ulang FillGrid menemukan
+// beda nyata rev: syarat luar kanal-b -- orig
+// used++ bila other.b-15>=col.b selama syarat r/g
+// lolos (ccmp/csinc 0x5215e4-0x5215f8), rev tidak
+// mengubah used; fix source MenuSystem.cpp +
+// perilaku colour overflow literal w24=sxtb(colour+1)).
+// Diagnosis 54 crash TERAMATI closure GOT lib lokal:
+// global langsung badan crash hampir semua sudah di
+// kGlobs (sisa vtable/func-ptr + WaitingForScreen-
+// RecordingResponse + m_pszWidgetPositionNames);
+// callee langsung teratas keluarga render/font/audio
+// (CRGBA ctor 17, CText::Get 9, CHID::Implements 9,
+// CSprite2d::DrawRect 7, CFont::SetScale 7,
+// ReportFrontendAudioEvent 7, PrintString 6,
+// RwRenderStateSet 6, DefinedState2d 4) dan depth-1
+// RwRenderStateSet 18 / RwIm2DRenderPrimitive 10 /
+// RwTextureDestroy 11 -- sink render/audio yang
+// butuh state GL/engine/bank hidup yang fixture
+// tidak punya. Fix batch54: mode-16 (_ak, runCase
+// mode 16) 58 case = semua simbol belum pernah pass:
+// fixture mode-15 + seed 28 kGlobs (global depth-1
+// belum di-reset: ms_pTxdPool, bGangWarsActive,
+// bShowUpdateStats, CDraw FOV/aspect, IsJapanese,
+// IntroTextLines count, CHud timer, usingSexCheat,
+// bDisplayHud, WaitingForScreenRecordingResponse
+// by-address orig, m_pszWidgetPositionNames +
+// AmazonDownloadFilenames window) + seedVariant16
+// (nilai init .data, tabel warna entry-0 saja,
+// nama widget/amazon terisi, ped pemain + weapon/
+// intelligence/playerData, stack MobileMenu 2 heap
+// screen, lane tekstur FrontEndMenuManager) +
+// installMode16 GOT-patch sink render/audio di
+// kedua DSO dengan fake pencatat argumen ke jniLog
+// (kontrak ciptaan seperti fake JNI/cloud mode-6/8:
+// ekuivalensi urutan+argumen panggilan sink, bukan
+// bukti GL/audio nyata). Case file 2,412 -> 2,470
+// (+58, pensiun 0). Varian lain tidak disentuh;
+// cases.inc wajib regen integrator. Bukan klaim
+// verified: kenaikan hanya rerun A/B perangkat
+// koordinator. Rincian: proposals/batch54/hud.md.
+//
 // Batch53 hud frontier (HEAD 5dafaf5, verified
 // 15,433; batch52 hud_wave15: 2,351 case = 972 pass /
 // 30 fail / 1,349 crash, 656 simbol, 61 belum pernah
@@ -1584,6 +1641,40 @@ const GlobDef kGlobs[] = {
      nullptr, 1, 27, false},
     {"_ZN17CEntryExitManager21ms_numVisibleEntitiesE",
      nullptr, 4, 27, false},
+    // Mode-16 only (seed 28, seed-only): depth-1
+    // globals of the _aj crash closure never reset in
+    // modes 0..15 (batch54 hud.md). Windows where the
+    // real array exceeds the snapshot budget (full
+    // fill in seedVariant16, AESoundManager precedent).
+    {"_ZN9CTxdStore11ms_pTxdPoolE", nullptr, 8, 28,
+     false},
+    {"_ZN9CGangWars15bGangWarsActiveE", nullptr, 1, 28,
+     false},
+    {"_ZN6CStats16bShowUpdateStatsE", nullptr, 1, 28,
+     false},
+    {"_ZN5CDraw7ms_fFOVE", nullptr, 4, 28, false},
+    {"_ZN5CDraw15ms_fAspectRatioE", nullptr, 4, 28,
+     false},
+    {"IsJapanese", nullptr, 1, 28, false},
+    {"_ZN11CTheScripts31"
+     "NumberOfIntroTextLinesThisFrameE", nullptr, 2, 28,
+     false},
+    {"_ZN4CHud16m_LastBreathTimeE", nullptr, 4, 28,
+     false},
+    {"_ZN4CHud23m_DisplayScoreFadeTimerE", nullptr, 4,
+     28, false},
+    {"_ZN4CHud15m_ZoneFadeTimerE", nullptr, 4, 28,
+     false},
+    {"_ZN6CStats21usingSexCheatE", nullptr, 1, 28,
+     false},
+    {"_ZN11CTheScripts11bDisplayHudE", nullptr, 1, 28,
+     false},
+    {"_ZZN12SelectScreen16SettingSelection11HandleInput"
+     "EPS_fE33WaitingForScreenRecordingResponse",
+     nullptr, 1, 28, false},
+    {"_ZN15CTouchInterface24m_pszWidgetPositionNamesE",
+     nullptr, 8, 28, false},
+    {"AmazonDownloadFilenames", nullptr, 8, 28, false},
 };
 
 struct Guards {
@@ -1633,6 +1724,29 @@ struct Guards {
                     {"_ZZ20Menu_SwitchOffToGamevE"
                      "12bInitWidgets", 0x8BEAF6},
                 };
+                // Mode-16: SettingSelection TU static
+                // (direct GOT ref of its HandleInput
+                // crash body; orig by-address, rev by
+                // name -- rev static mangling differs
+                // only if the TU layout differs).
+                static const struct {
+                    const char* sym; uintptr_t addr;
+                } kByAddr16[] = {
+                    {"_ZZN12SelectScreen16SettingSelection"
+                     "11HandleInputEPS_fE33WaitingForScreen"
+                     "RecordingResponse", 0x8BE8F0},
+                };
+                if (mode >= 16)
+                    for (const auto& b : kByAddr16)
+                        if (std::strcmp(kGlobs[i].sym,
+                                        b.sym) == 0) {
+                            unsigned char* anchor =
+                                c.orig<unsigned char*>(
+                                    "TheCamera");
+                            if (anchor)
+                                g.po = anchor - 0xBBA8D0 +
+                                       b.addr;
+                        }
                 for (const auto& b : kByAddr)
                     if (std::strcmp(kGlobs[i].sym, b.sym) ==
                         0) {
@@ -1681,6 +1795,7 @@ struct Guards {
             if (kGlobs[i].seed == 25 && mode < 12) continue;
             if (kGlobs[i].seed == 26 && mode < 14) continue;
             if (kGlobs[i].seed == 27 && mode < 15) continue;
+            if (kGlobs[i].seed == 28 && mode < 16) continue;
             std::memset(p, 0, kGlobs[i].size);
             switch (kGlobs[i].seed) {
             case 1:
@@ -3971,6 +4086,293 @@ struct Guards {
                 "12bInitWidgets"))
             p[0] = 1;
     }
+    // ---- Mode-16 (_ak) sink frontier (batch54) ----
+    bool mode16Installed = false;
+    // Recording sink fakes (GOT-patched in both DSOs,
+    // mode>=16 only): render/audio callees whose real
+    // bodies need live GL/engine/bank state the
+    // fixture does not have (closure counts in the
+    // file header). Args are logged compactly to the
+    // compared jniLog (floats quantised x1000, pointer
+    // lanes classified null/non-null only), so the
+    // A/B still discriminates call sequence + args.
+    // Equivalence against this invented sink contract,
+    // not proof of real GL/audio (fake JNI/cloud
+    // precedent, batch44/46).
+    static int qf(float v) {
+        return static_cast<int>(v * 1000.0f);
+    }
+    static int fakeRwRenderStateSet(int state, void* v) {
+        jniLog("RwRenderStateSet(%d,%d);", state,
+               v ? 1 : 0);
+        return 1;
+    }
+    static void fakeDrawRect(const float* r,
+                             const unsigned char* c) {
+        jniLog("DrawRect(%d,%d,%d,%d,%d,%d,%d,%d);",
+               qf(r[0]), qf(r[1]), qf(r[2]), qf(r[3]),
+               c[0], c[1], c[2], c[3]);
+    }
+    static void fakeDrawRect4(const float* r,
+                              const unsigned char* a,
+                              const unsigned char* b,
+                              const unsigned char* c,
+                              const unsigned char* d) {
+        jniLog("DrawRect4(%d,%d,%d,%d,%d,%d,%d,%d);",
+               qf(r[0]), qf(r[1]), qf(r[2]), qf(r[3]),
+               a[3], b[3], c[3], d[3]);
+    }
+    static void fakeDrawRectXLU(const float* r,
+                                const unsigned char* a,
+                                const unsigned char* b,
+                                const unsigned char* c,
+                                const unsigned char* d) {
+        jniLog("DrawRectXLU(%d,%d,%d,%d,%d,%d,%d,%d);",
+               qf(r[0]), qf(r[1]), qf(r[2]), qf(r[3]),
+               a[3], b[3], c[3], d[3]);
+    }
+    static void fakePrintString(float x, float y,
+                                const uint16_t* s) {
+        char buf[48];
+        int n = 0;
+        if (s)
+            for (; n < 47 && s[n]; ++n)
+                buf[n] = s[n] < 128
+                             ? static_cast<char>(s[n])
+                             : '?';
+        buf[n] = 0;
+        jniLog("PrintString(%d,%d,%s);", qf(x), qf(y),
+               buf);
+    }
+    static void fakeReportFrontend(void*, int event,
+                                   float a, float b) {
+        jniLog("ReportFrontend(%d,%d,%d);", event, qf(a),
+               qf(b));
+    }
+    static void fakeDefinedState2d() {
+        jniLog("DefinedState2d();");
+    }
+    static void fakeDoRWStart(short a, short b, short c,
+                              short d, short e, short f,
+                              short g) {
+        jniLog("DoRWStart(%d,%d,%d,%d,%d,%d,%d);", a, b,
+               c, d, e, f, g);
+    }
+    static void fakeDoRWEnd(bool b) {
+        jniLog("DoRWEnd(%d);", b ? 1 : 0);
+    }
+    static int fakeIm2DPrimitive(int type, void* verts,
+                                 int count) {
+        jniLog("Im2DPrimitive(%d,%d,%d);", type,
+               verts ? 1 : 0, count);
+        return 1;
+    }
+    static int fakeRwTextureDestroy(void* tex) {
+        jniLog("RwTextureDestroy(%d);", tex ? 1 : 0);
+        return 1;
+    }
+    static void* fakeRwCameraEndUpdate(void* cam) {
+        jniLog("RwCameraEndUpdate(%d);", cam ? 1 : 0);
+        return cam;
+    }
+    static void fakeRsCameraShowRaster(void* cam) {
+        jniLog("RsCameraShowRaster(%d);", cam ? 1 : 0);
+    }
+    void installMode16(dt::Ctx& c) {
+        if (mode16Installed) return;
+        mode16Installed = true;
+        (void)c;
+        struct SinkFake { const char* name; void* fn; };
+        const SinkFake kSinks[] = {
+            {"_Z16RwRenderStateSet13RwRenderStatePv",
+             reinterpret_cast<void*>(
+                 &fakeRwRenderStateSet)},
+            {"_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBA",
+             reinterpret_cast<void*>(&fakeDrawRect)},
+            {"_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBA"
+             "S5_S5_S5_",
+             reinterpret_cast<void*>(&fakeDrawRect4)},
+            {"_ZN9CSprite2d11DrawRectXLUERK5CRectRK5CRGBA"
+             "S5_S5_S5_",
+             reinterpret_cast<void*>(&fakeDrawRectXLU)},
+            {"_ZN5CFont11PrintStringEffPt",
+             reinterpret_cast<void*>(&fakePrintString)},
+            {"_ZN12CAudioEngine24ReportFrontendAudioEvent"
+             "Eiff",
+             reinterpret_cast<void*>(
+                 &fakeReportFrontend)},
+            {"_Z14DefinedState2dv",
+             reinterpret_cast<void*>(
+                 &fakeDefinedState2d)},
+            {"_Z21DoRWStuffStartOfFramesssssss",
+             reinterpret_cast<void*>(&fakeDoRWStart)},
+            {"_Z19DoRWStuffEndOfFrameb",
+             reinterpret_cast<void*>(&fakeDoRWEnd)},
+            {"_Z28RwIm2DRenderPrimitive_BUGFIX15"
+             "RwPrimitiveTypeP14RwOpenGLVertexi",
+             reinterpret_cast<void*>(
+                 &fakeIm2DPrimitive)},
+            {"_Z16RwTextureDestroyP9RwTexture",
+             reinterpret_cast<void*>(
+                 &fakeRwTextureDestroy)},
+            {"_Z17RwCameraEndUpdateP8RwCamera",
+             reinterpret_cast<void*>(
+                 &fakeRwCameraEndUpdate)},
+            {"_Z18RsCameraShowRasterP8RwCamera",
+             reinterpret_cast<void*>(
+                 &fakeRsCameraShowRaster)},
+        };
+        for (const SinkFake& f : kSinks) {
+            patchGot(reinterpret_cast<void*>(
+                         initPerFrameFn[0]),
+                     f.name, f.fn);
+            // libdtrev JMPREL names carry the rev_
+            // prefix (TERAMATI reloc libdtrev build).
+            char revName[160];
+            std::snprintf(revName, sizeof revName,
+                          "rev_%s", f.name);
+            patchGot(reinterpret_cast<void*>(
+                         initPerFrameFn[1]),
+                     revName, f.fn);
+        }
+    }
+    // Mode-16 (_ak) per-side seeding on top of mode 15
+    // (batch54 hud.md): seedGlobals zeroed the seed-28
+    // windows; here .data init values, full-array
+    // fills beyond the windows, the player ped lane
+    // and the MobileMenu screen stack.
+    void seedVariant16(bool origSide, unsigned char* aux,
+                       const char* sym) {
+        (void)sym;
+        unsigned char* tex = aux + 0x2000;
+        // .data init values (TERAMATI source/dynsym):
+        // bShowUpdateStats=1, FOV/aspect sane (zero
+        // aspect divides in DrawRadar/MapUpdate),
+        // bDisplayHud on.
+        if (unsigned char* p = globPtr(
+                origSide, "_ZN6CStats16bShowUpdateStatsE"))
+            p[0] = 1;
+        if (unsigned char* p =
+                globPtr(origSide, "_ZN5CDraw7ms_fFOVE"))
+            put<float>(p, 0, 70.0f);
+        if (unsigned char* p = globPtr(
+                origSide, "_ZN5CDraw15ms_fAspectRatioE"))
+            put<float>(p, 0, 1.7777778f);
+        if (unsigned char* p = globPtr(
+                origSide, "_ZN11CTheScripts11bDisplayHudE"))
+            p[0] = 1;
+        // Vehicle colour table: entry 0 only, rest zero
+        // (mode-14 pattern gave orig CarColsNum[1]=01
+        // vs rev 7f; entry-0-only simulates to
+        // [0,1,1,...] on the rev algorithm -- whether
+        // the orig table seeding reaches at all is
+        // BELUM TERBUKTI, batch54 hud.md).
+        if (unsigned char* p = globPtr(
+                origSide,
+                "_ZN17CVehicleModelInfo21"
+                "ms_vehicleColourTableE")) {
+            std::memset(p, 0, 128 * 4);
+            p[0] = 0; p[1] = 40; p[2] = 80; p[3] = 255;
+        }
+        // Widget position names: full array (138
+        // pointers, claim window is 8 bytes) to the
+        // aux "test" string, so CreateAll/LoadFromFile
+        // name compares are deterministic.
+        if (unsigned char* p = globPtr(
+                origSide,
+                "_ZN15CTouchInterface24"
+                "m_pszWidgetPositionNamesE"))
+            for (int j = 0; j < 138; ++j)
+                put<void*>(p, j * 8, aux + 0x600);
+        // Amazon download table: full 12 entries
+        // (stride 0x18, claim window 8 bytes) with
+        // the rev .data names/sizes (MobileMenuFree
+        // TERAMATI), none downloaded.
+        if (unsigned char* p = globPtr(
+                origSide, "AmazonDownloadFilenames")) {
+            static const char* const kNames[12] = {
+                "And1.obb", "And1a.obb", "And1b.obb",
+                "And1c.obb", "And1d.obb", "And2.obb",
+                "And3.obb", "And4.obb", "And5.obb",
+                "And6.obb", "And7.obb", "And8.obb"};
+            for (int j = 0; j < 12; ++j) {
+                unsigned char* e = p + j * 0x18;
+                put<const char*>(e, 0, kNames[j]);
+                static const uint32_t kSizes[12] = {
+                    76764085u, 99239783u, 75994179u,
+                    358311889u, 139343365u, 431986390u,
+                    282472530u, 12910728u, 91029904u,
+                    283521186u, 305115115u, 490539079u};
+                put<uint32_t>(e, 8, kSizes[j]);
+                e[0x0C] = 0; // isDownloaded
+                put<int32_t>(e, 0x10, 0);
+            }
+        }
+        // Txd pool object (zeroed: no slots in use).
+        if (unsigned char* p = globPtr(
+                origSide, "_ZN9CTxdStore11ms_pTxdPoolE")) {
+            unsigned char* pool =
+                static_cast<unsigned char*>(
+                    std::malloc(0x100));
+            std::memset(pool, 0, 0x100);
+            put<void*>(p, 0, pool);
+        }
+        // Player ped lane: Players[0].pPed to a heap
+        // ped with a populated weapon slot (type 22,
+        // clip 12, total 60; slot index int8 +0x8DC,
+        // slots +0x730 stride 0x20 TERAMATI
+        // WidgetPlayerInfo), intelligence +0x538 and
+        // playerData +0x540 (energy +0x24) generic
+        // objects, so FindPlayerPed/DrawAmmo/
+        // RegionSprint derefs are deterministic.
+        {
+            unsigned char* ped =
+                static_cast<unsigned char*>(
+                    std::malloc(0x1000));
+            std::memset(ped, 0, 0x1000);
+            put<void*>(ped, 0, g_genericVtable);
+            put<int32_t>(ped, 0x730, 22);  // weapon type
+            put<int32_t>(ped, 0x738, 12);  // ammo in clip
+            put<int32_t>(ped, 0x73C, 60);  // ammo total
+            unsigned char* intel =
+                static_cast<unsigned char*>(
+                    std::malloc(0x400));
+            std::memset(intel, 0, 0x400);
+            put<void*>(intel, 0, g_genericVtable);
+            put<void*>(ped, 0x538, intel);
+            unsigned char* pdata =
+                static_cast<unsigned char*>(
+                    std::malloc(0x400));
+            std::memset(pdata, 0, 0x400);
+            put<float>(pdata, 0x24, 100.0f); // energy
+            put<void*>(ped, 0x540, pdata);
+            if (unsigned char* p = globPtr(
+                    origSide, "_ZN6CWorld7PlayersE"))
+                put<void*>(p, 0, ped);
+        }
+        // MobileMenu screen stack: two heap screens
+        // for every body (mode 5 seeded this only for
+        // Update/ProcessPending/Exit/UpdateDownload;
+        // InitForPause/HandleInput/Render bodies read
+        // the top screen too).
+        if (unsigned char* p =
+                globPtr(origSide, "gMobileMenu")) {
+            unsigned char* bottom = heapScreen(aux);
+            unsigned char* top = heapScreen(aux);
+            put<uint32_t>(p, 0x20, 4); // numAlloced
+            put<uint32_t>(p, 0x24, 2); // numEntries
+            put<void*>(p, 0x28, aux + 0x1800);
+            put<void*>(aux, 0x1800, bottom);
+            put<void*>(aux, 0x1808, top);
+            put<void*>(p, 0x30, nullptr); // pending
+        }
+        // FrontEndMenuManager texture lanes (mode 4
+        // seeded the self mirror only).
+        if (unsigned char* p = globPtr(
+                origSide, "FrontEndMenuManager"))
+            for (int j = 0; j < 25; ++j)
+                put<void*>(p, 0xD0 + j * 8, tex);
+    }
     // Sandbox tree must agree byte-for-byte orig vs rev
     // (write targets included). No sandbox = no check.
     bool compareSandboxFiles(char* what, size_t whatSize) {
@@ -4070,6 +4472,8 @@ struct Guards {
             seedVariant14(origSide, s.auxBuf, sym);
         if (mode >= 15)
             seedVariant15(origSide, s.auxBuf, sym);
+        if (mode >= 16)
+            seedVariant16(origSide, s.auxBuf, sym);
     }
 };
 
@@ -4162,6 +4566,7 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
     if (mode >= 7) g.installMode7(c);
     if (mode >= 8) g.installMode8(c);
     if (mode >= 11) g.installMode11(c);
+    if (mode >= 16) g.installMode16(c);
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -19932,4 +20337,294 @@ DT_TEST(hud_wave15, hud_w15_e649_aj,
 DT_TEST(hud_wave15, hud_w15_e650_aj,
         "_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f") {
     runCase(c, 650, 1, 15);
+}
+
+DT_TEST(hud_wave15, hud_w15_e18_ak,
+        "_Z12Menu_NewGamev") {
+    runCase(c, 18, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e19_ak,
+        "_Z13Menu_RateGamePv") {
+    runCase(c, 19, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e21_ak,
+        "_Z17Menu_RetryMissionv") {
+    runCase(c, 21, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e22_ak,
+        "_Z24Menu_RetryMissionWrappedPv") {
+    runCase(c, 22, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e24_ak,
+        "_Z21Menu_SwitchOnFromGamev") {
+    runCase(c, 24, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e25_ak,
+        "_Z21OS_ApplicationPreinitv") {
+    runCase(c, 25, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e80_ak,
+        "_ZN12CHIDJoystick17InternalIsPressedE10HIDMappingPf") {
+    runCase(c, 80, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e120_ak,
+        "_ZN14CLoadingScreen16DoPCScreenChangeEjj") {
+    runCase(c, 120, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e123_ak,
+        "_ZN12CMenuManagerC1Ev") {
+    runCase(c, 123, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e124_ak,
+        "_ZN12CMenuManagerC2Ev") {
+    runCase(c, 124, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e130_ak,
+        "_ZN12CMenuManager13MessageScreenEPcbb") {
+    runCase(c, 130, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e138_ak,
+        "_ZN12CMenuManager18SmallMessageScreenEPKc") {
+    runCase(c, 138, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e147_ak,
+        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
+    runCase(c, 147, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e169_ak,
+        "_ZN15CTouchInterface11DebugReloadEv") {
+    runCase(c, 169, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e298_ak,
+        "_Z14Menu_MapUpdatef") {
+    runCase(c, 298, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e304_ak,
+        "_Z26SettingsBeforeStartingGamev") {
+    runCase(c, 304, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e311_ak,
+        "_ZN11BriefScreen6UpdateEf") {
+    runCase(c, 311, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e330_ak,
+        "_ZN14CLoadingScreen6UpdateEv") {
+    runCase(c, 330, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e337_ak,
+        "_ZN12CMenuManager25CheckMissionPackValidMenuEv") {
+    runCase(c, 337, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e357_ak,
+        "_ZN15CTouchInterface9CreateAllEv") {
+    runCase(c, 357, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e371_ak,
+        "_ZN25CWidgetRegionRhythmSelect6UpdateEv") {
+    runCase(c, 371, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e372_ak,
+        "_ZN19CWidgetRegionSprint6UpdateEv") {
+    runCase(c, 372, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e380_ak,
+        "_ZN12DeleteScreen21DeleteScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 380, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e386_ak,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 386, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e389_ak,
+        "_ZN10LoadScreen19LoadScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 389, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e398_ak,
+        "_ZN10SaveScreen19SaveScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 398, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e399_ak,
+        "_ZN12SelectScreen15ActionSelection11HandleInputEPS_f") {
+    runCase(c, 399, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e400_ak,
+        "_ZN12SelectScreen16SettingSelection11HandleInputEPS_f") {
+    runCase(c, 400, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_ak,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e409_ak,
+        "_ZN15StartGameScreen14OnNewGameCheckEv") {
+    runCase(c, 409, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e427_ak,
+        "_Z19Menu_DrawLoadScreenbi") {
+    runCase(c, 427, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e431_ak,
+        "_Z17Menu_MapInitPausev") {
+    runCase(c, 431, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e453_ak,
+        "_ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 453, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e456_ak,
+        "_ZN11BriefScreen6RenderEi") {
+    runCase(c, 456, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e475_ak,
+        "_ZN4CHud9DrawRadarEv") {
+    runCase(c, 475, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e482_ak,
+        "_ZN14CLoadingScreen17DisplayNextSplashEv") {
+    runCase(c, 482, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e483_ak,
+        "_ZN14CLoadingScreen15DisplayPCScreenEv") {
+    runCase(c, 483, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e484_ak,
+        "_ZN14CLoadingScreen15DoPCTitleFadeInEv") {
+    runCase(c, 484, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e485_ak,
+        "_ZN14CLoadingScreen16DoPCTitleFadeOutEv") {
+    runCase(c, 485, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e497_ak,
+        "_ZN12CMenuManager19DrawControllerBoundEtb") {
+    runCase(c, 497, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e498_ak,
+        "_ZN12CMenuManager25DrawControllerSetupScreenEv") {
+    runCase(c, 498, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e499_ak,
+        "_ZN12CMenuManager12DrawFrontEndEv") {
+    runCase(c, 499, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e502_ak,
+        "_ZN12CMenuManager10DrawWindowERK5CRectPch5CRGBAhh") {
+    runCase(c, 502, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e503_ak,
+        "_ZN12CMenuManager16DrawWindowedTextEfffPcS0_h") {
+    runCase(c, 503, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e512_ak,
+        "_ZN12CMenuManager15SaveStatsToFileEv") {
+    runCase(c, 512, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e525_ak,
+        "_ZN6CRadar7DrawMapEv") {
+    runCase(c, 525, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e527_ak,
+        "_ZN6CRadar12DrawRadarMapEv") {
+    runCase(c, 527, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e539_ak,
+        "_ZN6CRadar19StreamRadarSectionsEii") {
+    runCase(c, 539, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e553_ak,
+        "_ZN15CTouchInterface12LoadFromFileEPKcb") {
+    runCase(c, 553, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e570_ak,
+        "_ZN17CWidgetPlayerInfo8DrawAmmoEP4CPed5CRectf") {
+    runCase(c, 570, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e573_ak,
+        "_ZN17CWidgetPlayerInfo14DrawWeaponIconEP4CPed5CRectf") {
+    runCase(c, 573, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e596_ak,
+        "_ZN10FlowScreen6RenderEi") {
+    runCase(c, 596, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e597_ak,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 597, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e626_ak,
+        "_ZN10MobileMenu12InitForPauseEv") {
+    runCase(c, 626, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e644_ak,
+        "_ZN10SaveScreen19SaveScreenSelection11ConfirmSaveEPv") {
+    runCase(c, 644, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e645_ak,
+        "_ZN10SaveScreen19SaveScreenSelection4SaveEv") {
+    runCase(c, 645, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e649_ak,
+        "_ZN12SelectScreen13MenuSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 649, 1, 16);
+}
+
+DT_TEST(hud_wave15, hud_w15_e650_ak,
+        "_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 650, 1, 16);
 }

@@ -123,16 +123,19 @@ void CMonsterTruck::SetupSuspensionLines() {
 
     float springFactor =
         1.0f + 1.0f / (pHandling->fSuspensionForce * -4.0f);
-    float height = std::fma(
-        -(m_fSuspensionLength[0] - m_fLineLength[0]),
-        springFactor,
-        m_fWheelRadius + m_fSuspensionLength[0]);
+    // Orig fnmsub 0x697F68 is (suspLen-lineLen)*spring
+    // - suspLen, then fadd wheelRadius; wheel heights
+    // fnmsub 0x697F80.. wheelScale*0.5 - height. Rev
+    // had both signs flipped (batch53 suspension diff).
+    float height = m_fWheelRadius + std::fma(
+        m_fSuspensionLength[0] - m_fLineLength[0],
+        springFactor, -m_fSuspensionLength[0]);
     m_fHeightAboveRoad = height;
     m_fRearHeightAboveRoad = height;
     for (int32 i = 0; i < 4; ++i) {
         m_aWheelRatios[i] = 1.0f;
-        m_aWheelSuspensionHeights[i] =
-            height - modelInfo->m_wheelScale * 0.5f;
+        m_aWheelSuspensionHeights[i] = std::fma(
+            modelInfo->m_wheelScale, 0.5f, -height);
     }
 
     if (!(height - m_fWheelRadius >=

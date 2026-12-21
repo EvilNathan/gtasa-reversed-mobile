@@ -78,7 +78,16 @@ public:
 
     CRGBA();                                       // external (inlined)
     CRGBA(uint8 r_, uint8 g_, uint8 b_, uint8 a_); // external 0x6C5998
-    ~CRGBA();                                      // external (inlined)
+    // batch54: dtor terdefinisi inline kosong (pola
+    // Font.h). Deklarasi external lama membuat rev
+    // DisplayFPS memanggil _ZN5CRGBAD1Ev yang di
+    // libdtrev hanya simbol BSS undefined (TERAMATI
+    // nm type b + bl langsung ke alamat BSS) ->
+    // crash sig11 rev sesudah SetBackgroundColor
+    // (A/B batch53 batch4 render, orig lanjut
+    // SetScale). User-provided tetap: ABI by-value
+    // invisible-reference tidak berubah.
+    ~CRGBA() {}
 };
 VALIDATE_SIZE(CRGBA, 0x4);
 VALIDATE_OFFSET(CRGBA, r, 0x0);

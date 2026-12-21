@@ -624,6 +624,14 @@ extern "C" void INT123_synth_1to1_8bit_wrap_m2s(double* band,
 // ================= layer1.c =================
 
 extern "C" int INT123_do_layer1(Mpg123Handle* fr) {
+    // Batch54: muls[ba+1], bukan muls[ba]. kScale[m] di
+    // init_layer12_table = 2/(2^m-1) untuk m>=2, yaitu
+    // faktor requantisasi sample ba=m-1 bit alokasi
+    // (sample ba+1 bit); baris 1/2 = -/+2/3 grouped
+    // layer2. TERAMATI batch53 fraction0 head orig
+    // -1.079932,-1.714286 vs rev -2.519842,-4 (rasio
+    // 3/7 = kScale[3]/kScale[2]). Layer2 muls[bits]
+    // tetap: bits adalah jumlah bit sample.
     double (*fraction)[32] = fr->layer1_fraction;
     int single = fr->single;
     // Batch46: jsbound lokal, tidak disimpan ke handle
@@ -674,7 +682,7 @@ extern "C" int INT123_do_layer1(Mpg123Handle* fr) {
                         int sample = int(getbits(fr, ba + 1));
                         fraction[ch][i] =
                             double((-(1 << ba)) + sample + 1) *
-                            fr->muls[ba][scale[i][ch]];
+                            fr->muls[ba + 1][scale[i][ch]];
                     } else {
                         fraction[ch][i] = 0.0;
                     }
@@ -685,8 +693,8 @@ extern "C" int INT123_do_layer1(Mpg123Handle* fr) {
                 if (ba) {
                     int sample = int(getbits(fr, ba + 1));
                     double value = double((-(1 << ba)) + sample + 1);
-                    fraction[0][i] = value * fr->muls[ba][scale[i][0]];
-                    fraction[1][i] = value * fr->muls[ba][scale[i][1]];
+                    fraction[0][i] = value * fr->muls[ba + 1][scale[i][0]];
+                    fraction[1][i] = value * fr->muls[ba + 1][scale[i][1]];
                 } else {
                     fraction[0][i] = 0.0;
                     fraction[1][i] = 0.0;
@@ -698,7 +706,7 @@ extern "C" int INT123_do_layer1(Mpg123Handle* fr) {
                 if (ba) {
                     int sample = int(getbits(fr, ba + 1));
                     fraction[0][i] = double((-(1 << ba)) + sample + 1) *
-                                     fr->muls[ba][scale[i][0]];
+                                     fr->muls[ba + 1][scale[i][0]];
                 } else {
                     fraction[0][i] = 0.0;
                 }

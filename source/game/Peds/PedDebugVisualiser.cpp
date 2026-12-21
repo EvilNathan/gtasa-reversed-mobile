@@ -44,9 +44,16 @@ void Font_SetOrientation(uint8 orientation)
 void Font_SetProportional(uint8 on) asm("_ZN5CFont15SetProportionalEh");
 void Font_SetScale(float scale) asm("_ZN5CFont8SetScaleEf");
 void Font_SetEdge(int8 amount) asm("_ZN5CFont7SetEdgeEa");
-// CRGBA is 4 bytes, passed by value in a register (TERAMATI).
-void Font_SetColor(uint32 colour) asm("_ZN5CFont8SetColorE5CRGBA");
-void Font_SetDropColor(uint32 colour) asm("_ZN5CFont12SetDropColorE5CRGBA");
+// CRGBA has a user-declared ctor, so it is passed by
+// invisible reference: orig SetRenderStates passes the
+// stack address (sp+8/sp, disasm 0x5A5CA0/0x5A5CC8) and
+// SetColor/SetDropColor read the bytes through [x0]
+// (0x6CF0F4). Declaring uint32 by value passed the colour
+// word as a pointer and crashed (batch54 ped frontier).
+void Font_SetColor(const void* colour)
+    asm("_ZN5CFont8SetColorE5CRGBA");
+void Font_SetDropColor(const void* colour)
+    asm("_ZN5CFont12SetDropColorE5CRGBA");
 void RGBA_Ctor(void* self, uint8 r, uint8 g, uint8 b, uint8 a)
     asm("_ZN5CRGBAC1Ehhhh");
 bool Sprite_CalcScreenCoors(const CVector& pos, CVector* screen,
@@ -227,11 +234,11 @@ void CPedDebugVisualiser::SetRenderStates() {
     Font_SetProportional(1);
     uint32 colour;
     RGBA_Ctor(&colour, 255, 255, 0, 200);
-    Font_SetColor(colour);
+    Font_SetColor(&colour);
     Font_SetEdge(1);
     uint32 dropColour;
     RGBA_Ctor(&dropColour, 0, 0, 0, 255);
-    Font_SetDropColor(dropColour);
+    Font_SetDropColor(&dropColour);
 }
 
 void CPedDebugVisualiser::VisualiseText(const CPed& ped) const {

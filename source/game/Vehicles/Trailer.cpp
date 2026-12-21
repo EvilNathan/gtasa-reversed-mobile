@@ -182,11 +182,13 @@ void CTrailer::SetupSuspensionLines() {
                    supportY);
     float springFactor =
         1.0f + ratio / (pHandling->fSuspensionForce * -4.0f);
-    // Orig fnmsub + fmadd 0x69EA78 (batch52).
+    // Orig fnmsub + fmadd 0x69EA78: fnmsub is
+    // suspLen*spring - lineStart.z (Rn*Rm-Ra); rev
+    // sign was flipped (batch53 suspension diff).
     m_fHeightAboveRoad = std::fma(
         modelInfo->m_wheelScale, 0.5f,
-        std::fma(-m_fSuspensionLength[0], springFactor,
-                 colData->m_pLineArray[0].m_vecStart.z));
+        std::fma(m_fSuspensionLength[0], springFactor,
+                 -colData->m_pLineArray[0].m_vecStart.z));
     m_fRearHeightAboveRoad = m_fHeightAboveRoad;
 
     float endFactor = 1.0f + (1.0f - ratio) /
@@ -196,9 +198,12 @@ void CTrailer::SetupSuspensionLines() {
         (support0.m_vecStart.z + m_fHeightAboveRoad) / endFactor;
     support1.m_vecEnd.z = support0.m_vecEnd.z;
 
-    // Front height used for all four (same quirk as automobile).
+    // Front height used for all four (same quirk as
+    // automobile); orig fnmsub 0x69EACC.. is
+    // wheelScale*0.5 - height.
     for (float& height : m_aWheelSuspensionHeights)
-        height = m_fHeightAboveRoad - modelInfo->m_wheelScale * 0.5f;
+        height = std::fma(modelInfo->m_wheelScale, 0.5f,
+                          -m_fHeightAboveRoad);
 }
 
 // 0x69EB18. Support extension retracts while towed, extends

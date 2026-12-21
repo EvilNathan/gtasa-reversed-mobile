@@ -387,16 +387,22 @@ void CBike::SetupSuspensionLines() {
         m_fForkZOffset = matrix.pos.z;
     }
 
+    // Orig 0x681B58..0x681BA8: spring is
+    // 1 + 1/(force*-4), height fnmsub is
+    // suspLen*spring - lineStart.z (Rn*Rm-Ra), wheel
+    // heights fnmsub wheelScale*0.5 - height. Rev had
+    // both signs flipped (batch53 suspension diff).
     float springFactor =
-        1.0f - 1.0f / (pHandling->fSuspensionForce * 4.0f);
+        1.0f + 1.0f / (pHandling->fSuspensionForce * -4.0f);
     m_fHeightAboveRoad = std::fma(
         modelInfo->m_wheelScale, 0.5f,
-        std::fma(-m_fSuspensionLength[0], springFactor,
-                 lines[0].m_vecStart.z));
-    m_aWheelSuspensionHeights[0] =
-        m_fHeightAboveRoad - modelInfo->m_wheelScale * 0.5f;
-    m_aWheelSuspensionHeights[1] =
-        m_fHeightAboveRoad - modelInfo->m_wheelScaleRear * 0.5f;
+        std::fma(m_fSuspensionLength[0], springFactor,
+                 -lines[0].m_vecStart.z));
+    m_aWheelSuspensionHeights[0] = std::fma(
+        modelInfo->m_wheelScale, 0.5f, -m_fHeightAboveRoad);
+    m_aWheelSuspensionHeights[1] = std::fma(
+        modelInfo->m_wheelScaleRear, 0.5f,
+        -m_fHeightAboveRoad);
 
     if (lines[0].m_vecEnd.z < colModel->m_boxBound.m_vecMin.z)
         colModel->m_boxBound.m_vecMin.z = lines[0].m_vecEnd.z;

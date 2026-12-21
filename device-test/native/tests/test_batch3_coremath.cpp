@@ -1097,6 +1097,10 @@ std::string ptrTag(const void* ptr) {
         return "VT+" +
                num((long long)(a -
                                reinterpret_cast<uintptr_t>(g_vtbl)));
+    for (int i = 0; i < 3; ++i)
+        for (int s = 0; s < 2; ++s)
+            if (ptr == g_callbackFn[i][s] && ptr)
+                return std::string("CB:") + kCallbackNames[i];
     for (int i = 0; i < kNumGlobals; ++i)
         for (int s = 0; s < 2; ++s) {
             uintptr_t b =
@@ -1105,10 +1109,6 @@ std::string ptrTag(const void* ptr) {
                 return std::string("G:") + g_globals[i].name + "+" +
                        num((long long)(a - b));
         }
-    for (int i = 0; i < 3; ++i)
-        for (int s = 0; s < 2; ++s)
-            if (ptr == g_callbackFn[i][s] && ptr)
-                return std::string("CB:") + kCallbackNames[i];
     // batch44: temp stack badan klaim (dtor this
     // CColModel/CMatrix, ref CVector/CRect) alamatnya
     // beda antar sisi; label saja (pola batch*_world).
@@ -3476,15 +3476,27 @@ DT_TEST(batch3_coremath, batch3_coremath_world,
          },
          {"CALL CWorld::RemoveEntityInsteadOfProcessingIt", "CALL CWorld::ClearForRestart",
           "CALL CWorld::RemoveStaticObjects", "CALL CWorld::ProcessAttachedEntities"}, {}},
-        {"world shutdown+clear area", seed,
+        // batch54: dipisah seed segar per klaim (saran
+        // batch53). A/B batch53 skrip gabungan: ekor
+        // log beda urutan orig GetPedsGroup(F15) vs
+        // rev CanBeDeleted(F12) sesudah ShutDown
+        // mengubah state pool/sektor yang dibaca
+        // ClearExciting; pisah membuktikan carryover
+        // vs beda source per klaim.
+        {"world shutdown", seed,
          [](const std::vector<void*>& f) {
              using V = void (*)();
              callClaimVoid("CWorld::ShutDown", f[4], [](void* fn){ reinterpret_cast<V>(fn)(); });
+             return std::string("ok");
+         },
+         {"CALL CWorld::ShutDown"}, {}},
+        {"world clear area", seed,
+         [](const std::vector<void*>& f) {
              Vec3 pos{0, 0, 0};
              callClaimVoid("CWorld::ClearExcitingStuffFromArea", f[5], [&](void* fn){ reinterpret_cast<void (*)(const Vec3&, float, unsigned char)>(fn)(pos, 50.0f, 1); });
              return std::string("ok");
          },
-         {"CALL CWorld::ShutDown", "CALL CWorld::ClearExcitingStuffFromArea"}, {}},
+         {"CALL CWorld::ClearExcitingStuffFromArea"}, {}},
         {"world explosion+mutasi",
          [seed] { seed(); g_hookLabel = "CObject::TryToExplode";
                   g_hook = [] { at<uint8_t>(fab(2), 0x100) = 0x33; }; },

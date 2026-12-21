@@ -1753,7 +1753,15 @@ void case_batch4_zlib_deflate(dt::Ctx& c) {
                 int r = callClaim([&] { return fn(s, 4); });
                 out("deflate r=" + num(r));
             }
-            zSnapOut(z, "deflate");
+            // Batch54: snap final sesudah flush finish
+            // mask state mati dyn tree/heap/depth (analisis
+            // batch48 snap flush trees). Batch53 deflate1:
+            // pending/out/bi/eob/heapLen/lmax/dmax/blmax/
+            // bl/blCount sama, hanya dynL/dynD beda --
+            // separuh len/dad daun basi + node internal
+            // yang ditimpa build_tree berikut. Snap
+            // part/noflush di atas tetap tanpa mask.
+            zSnapOut(z, "deflate", true);
             out("deflate kind=" + num(kind));
         };
     };
@@ -2349,6 +2357,34 @@ void case_batch4_globalctor(dt::Ctx& c) {
                     // Cams di +0x178, CCam 0x228), perlu
                     // lokalisasi lebih halus. Ctor CCam di
                     // source game, di luar scope library.
+                    if (std::strcmp(g.name, "TheCamera") == 0) {
+                        // Batch54: dump float Cams[0]+232..
+                        // (offset 608..767) sebelum chunk.
+                        // Batch53 chunks@512 chunk0-2 sama,
+                        // chunk3 (608..639) beda, rev
+                        // chunk4-6 hash identik (nol),
+                        // orig semua beda. Nilai float
+                        // menunjukkan field CCam yang diisi
+                        // ctor orig tapi nol di rev (ctor
+                        // CCam source game, luar scope).
+                        for (int seg = 0; seg < 4; ++seg) {
+                            std::string line =
+                                "TheCamera floats@" +
+                                num(608 + seg * 40) + "=";
+                            const float* fp =
+                                reinterpret_cast<float*>(
+                                    (unsigned char*)
+                                        g.slot.p[side] +
+                                    608 + seg * 40);
+                            for (int i = 0; i < 10; ++i) {
+                                char b[32];
+                                std::snprintf(b, sizeof b,
+                                              "%.9g,", (double)fp[i]);
+                                line += b;
+                            }
+                            out(line);
+                        }
+                    }
                     if (g.size > 512) {
                         // Batch53: segmen 256B, chunk 32B.
                         // Batch52 TheCamera chunks@512 beda

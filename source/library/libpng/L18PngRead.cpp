@@ -1336,9 +1336,17 @@ int png_image_read_direct(png_voidp arg) {
             png_error(png_ptr,
                       "png_read_image: invalid transformations");
     } else if ((png_ptr->transformations & 0x1000000u) != 0) {
-        if ((png_ptr->flags & 0x80u) == 0)
+        // Batch54: flags 0x80 = filler at_start (set_filler
+        // flags==1/PNG_FILLER_BEFORE, row transform
+        // at_start=flags&0x80 di L19), jadi AFIRST hanya
+        // bila bit itu SET. Kondisi lama terbalik: RGB->
+        // RGBA filler-after selalu "invalid
+        // transformations" di rev (batch53 png direct7
+        // orig malloc(86) IDAT vs rev free cleanup;
+        // sim host rev error yang sama).
+        if ((png_ptr->flags & 0x80u) != 0)
             actual |= 0x20;
-        if (compose == 2 && (png_ptr->flags & 0x80u) == 0)
+        if (compose == 2 && (png_ptr->flags & 0x80u) != 0)
             png_error(png_ptr,
                       "png_read_image: invalid transformations");
     }

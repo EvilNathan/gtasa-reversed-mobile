@@ -345,19 +345,24 @@ void CMenuSystem::FillGridWithCarColours(uint8 menu) // 0x5214DC
     while (numColours < 64) {
         const CRGBA& table = VehicleColourTable[colour & 0xFF];
         CRGBA col(table.r, table.g, table.b, 255);
-        // quirk (TERAMATI): the scan includes the not-yet-filled
-        // colours[numColours] slot (black), and `used` is reset by
-        // a close colour but incremented by a colour that is at
-        // least 15 brighter in some channel (and not darker by 15
-        // in any). Net effect as written; whether the original
-        // source intended this is BELUM TERBUKTI.
+        // quirk (TERAMATI disasm 0x5215A0-0x521654): the scan
+        // includes the not-yet-filled colours[numColours] slot
+        // (black). The outer gate checks only r/g
+        // (other.r-15 < col.r && other.g-15 < col.g, b.ge skips);
+        // inside, the ccmp chain resets `used` only when
+        // other.b-15 < col.b and other+15 exceeds col in every
+        // channel, otherwise `used` increments -- including when
+        // other.b-15 >= col.b. Whether the original source
+        // intended this is BELUM TERBUKTI.
         int32 used = 0;
         for (int32 j = 0;; j++) {
             if (numColours != 0) {
                 const CRGBA& other = colours[j];
-                if (other.r - 15 < col.r && other.g - 15 < col.g &&
-                    other.b - 15 < col.b) {
-                    if (other.r + 15 > col.r && other.g + 15 > col.g &&
+                if (other.r - 15 < col.r &&
+                    other.g - 15 < col.g) {
+                    if (other.b - 15 < col.b &&
+                        other.r + 15 > col.r &&
+                        other.g + 15 > col.g &&
                         other.b + 15 > col.b)
                         used = 0;
                     else
@@ -367,11 +372,21 @@ void CMenuSystem::FillGridWithCarColours(uint8 menu) // 0x5214DC
             if (((j + 1) & 0xFF) > numColours)
                 break;
         }
-        if (used == 0 || int8(colour + 1) < 0) {
+        if (used == 0) {
             colours[numColours] = col;
-            MenuNumber[menu]->CarColsNum[numColours] = uint8(colour);
+            MenuNumber[menu]->CarColsNum[numColours] =
+                uint8(colour);
             numColours++;
             colour = 0; // quirk: rescan from the start
+        } else if (int8(colour + 1) < 0) {
+            // Overflow accept (TERAMATI): colour becomes
+            // int8(colour+1) (negative), so the next scan
+            // indexes the table at colour & 0xFF >= 128.
+            colours[numColours] = col;
+            MenuNumber[menu]->CarColsNum[numColours] =
+                uint8(colour);
+            numColours++;
+            colour = int8(colour + 1);
         } else {
             colour++;
         }

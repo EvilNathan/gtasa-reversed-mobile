@@ -1849,6 +1849,13 @@ std::string ptrTag(const void* ptr) {
     uintptr_t a = reinterpret_cast<uintptr_t>(ptr);
     if (!a) return "null";
     if (a < 0x10000) return "int" + num((long long)a);
+    // batch54: callback ScanWorld terdaftar juga
+    // sebagai global keep; tanpa cek ini tag-nya G:...
+    // (pola batch2/3), want CB: mustahil terpenuhi.
+    for (int i = 0; i < 3; ++i)
+        for (int s = 0; s < 2; ++s)
+            if (ptr == g_callbackFn[i][s] && ptr)
+                return std::string("CB:") + kCallbackNames[i];
     int lo = 0, hi = (int)g_ptrRanges.size() - 1, best = -1;
     while (lo <= hi) { int mid = (lo + hi) / 2;
         if (g_ptrRanges[mid].lo <= a) { best = mid; lo = mid + 1; } else hi = mid - 1; }

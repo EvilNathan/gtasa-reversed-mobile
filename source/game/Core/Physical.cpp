@@ -372,7 +372,11 @@ void CPhysical::RemoveAndAdd() {
                 current->m_ppListHead = head;
                 current->m_pSector = sector;
             } else if (head) {
-                CEntryInfoNode* fresh = new CEntryInfoNode;
+                // batch54 TERAMATI disasm orig 0x4E09F4/
+                // 0x4E0A20: CPtrNodeDoubleLink dialokasi
+                // + dilink dulu, CEntryInfoNode sesudah
+                // (A/B batch53 logdiff alloc pertama
+                // orig PtrNode(24) vs rev EntryInfo(40)).
                 CPtrNodeDoubleLink* node =
                     new CPtrNodeDoubleLink;
                 node->item = this;
@@ -381,6 +385,7 @@ void CPhysical::RemoveAndAdd() {
                 if (*head)
                     (*head)->m_pPrevious = node;
                 *head = node;
+                CEntryInfoNode* fresh = new CEntryInfoNode;
                 fresh->m_ppListHead = head;
                 fresh->m_pPtrNode = node;
                 fresh->m_pSector = sector;
@@ -3734,7 +3739,13 @@ void CPhysical::DettachEntityFromEntity(float x, float y, float z,
     tmp.RotateZ(y);
     tmp.RotateX(x);
     CMatrix& attachMat = EnsureMatrix(attach);
-    CMatrix mat = attachMat * tmp;
+    // batch54 TERAMATI disasm orig 0x4EAEB0/0x4EAEC0/
+    // 0x4EAECC: mat = attachMat; mat = mat * tmp
+    // (operator= sebelum operator*), bukan copy-init
+    // (A/B batch53 logdiff@4 orig operator=, rev -).
+    CMatrix mat;
+    mat = attachMat;
+    mat = mat * tmp;
     CVector up(mat.xy, mat.yy, mat.zy);
     CWorld::Remove(this);
     SetIsStatic(false);

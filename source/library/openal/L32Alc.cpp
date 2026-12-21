@@ -1246,6 +1246,17 @@ ALCdevice *alcOpenDevice(const ALCchar *deviceName) {
         SetNullError(ALC_INVALID_DEVICE);
         return nullptr;
     }
+    // Batch54: normalisasi nama sebelum alokasi, pola
+    // alcCaptureOpenDevice. TERAMATI batch53
+    // alcOpenDevice1 ("Fab Device"): log pertama orig
+    // strcasecmp("Fab Device","OpenAL Soft")=-9, rev
+    // langsung malloc device. Nama kosong/"OpenAL Soft"/
+    // "openal-soft" -> null untuk OpenPlayback.
+    if (deviceName &&
+        (deviceName[0] == '\0' ||
+         strcasecmp(deviceName, "OpenAL Soft") == 0 ||
+         strcmp(deviceName, "openal-soft") == 0))
+        deviceName = nullptr;
     ALCdevice *dev = AllocDevice(Playback, PlaybackBackend->funcs, true);
     if (!dev) { SetNullError(ALC_OUT_OF_MEMORY); return nullptr; }
     InitDeviceDefaults(dev);

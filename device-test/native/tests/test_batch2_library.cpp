@@ -1411,15 +1411,36 @@ float mathRec(const char* name, float x, float r) {
     tryMutate({960, 961, 962});
     return r;
 }
-float rec_cosf(float x) { return mathRec("cosf", x, std::cos(x)); }
-float rec_sinf(float x) { return mathRec("sinf", x, std::sin(x)); }
+// Batch54: hasil math lewat realFor (slot GOT lama),
+// BUKAN std::cos/pow/... Adapter hidup di DSO rev yang
+// sama, jadi std::cos(float) memanggil GOT cosf yang
+// sudah di-patch ke rec_cosf sendiri -> rekursi tak
+// berujung, crash sig11 kedua sisi sebelum log pertama
+// (batch53 dsp ReverbUpdate verb; host rev aman).
+float mathReal1(const char* name, float x) {
+    if (void* real = realFor(name))
+        return reinterpret_cast<float (*)(float)>(real)(x);
+    return 0.0f;
+}
+float mathReal2(const char* name, float x, float y) {
+    if (void* real = realFor(name))
+        return reinterpret_cast<float (*)(float, float)>(
+            real)(x, y);
+    return 0.0f;
+}
+float rec_cosf(float x) {
+    return mathRec("cosf", x, mathReal1("cosf", x));
+}
+float rec_sinf(float x) {
+    return mathRec("sinf", x, mathReal1("sinf", x));
+}
 float rec_log10f(float x) {
     RecGuard recGuard;
-    return mathRec("log10f", x, std::log10(x));
+    return mathRec("log10f", x, mathReal1("log10f", x));
 }
 float rec_powf(float x, float y) {
     RecGuard recGuard;
-    float r = std::pow(x, y);
+    float r = mathReal2("powf", x, y);
     ++g_cnt.math;
     uint32_t xb, yb, rb;
     std::memcpy(&xb, &x, 4);
@@ -1432,7 +1453,7 @@ float rec_powf(float x, float y) {
 }
 float rec_atan2f(float y, float x) {
     RecGuard recGuard;
-    float r = std::atan2(y, x);
+    float r = mathReal2("atan2f", y, x);
     ++g_cnt.math;
     uint32_t yb, xb, rb;
     std::memcpy(&yb, &y, 4);
@@ -1443,7 +1464,9 @@ float rec_atan2f(float y, float x) {
     tryMutate({964});
     return r;
 }
-float rec_sqrtf(float x) { return mathRec("sqrtf", x, std::sqrt(x)); }
+float rec_sqrtf(float x) {
+    return mathRec("sqrtf", x, mathReal1("sqrtf", x));
+}
 // GL
 unsigned rec_glGetError() {
     RecGuard recGuard;
@@ -3787,7 +3810,7 @@ void case_batch2_dsp(dt::Ctx& c) {
     };
     script(c, {"reverb process=fn:VerbProcess"}, {},
            "ReverbUpdate verb", revScript(0));
-    script(c, {"reverb process=fn:EAXVerbProcess", "math.atan2f"}, {},
+    script(c, {"reverb process=fn:EAXVerbProcess", "atan2f(y="}, {},
            "ReverbUpdate eax", revScript(1));
     script(c, {"reverb process=fn:VerbProcess"}, {},
            "ReverbUpdate eax-disabled", revScript(2));
@@ -3795,7 +3818,7 @@ void case_batch2_dsp(dt::Ctx& c) {
            "ReverbUpdate other-type", revScript(3));
     script(c, {"reverb process=fn:VerbProcess"}, {},
            "ReverbUpdate decay-ratio-big", revScript(4));
-    script(c, {"math.log10f"}, {}, "ReverbUpdate air-limit",
+    script(c, {"log10f(x="}, {}, "ReverbUpdate air-limit",
            revScript(5));
     script(c, {"reverb process=fn:EAXVerbProcess"}, {},
            "ReverbUpdate eax-pan-norm", revScript(6));
@@ -3875,9 +3898,9 @@ void case_batch2_dsp(dt::Ctx& c) {
                     reinterpret_cast<float*>(state + 0x58), 1));
         };
     };
-    script(c, {"eax out=", "offset=500"}, {"math.cosf"},
+    script(c, {"eax out=", "offset=500"}, {"cosf(x="},
            "EAXVerbProcess zero", eaxScript(0));
-    script(c, {"math.cosf", "offset=501"}, {},
+    script(c, {"cosf(x=", "offset=501"}, {},
            "EAXVerbProcess one", eaxScript(1));
     script(c, {"offset=564"}, {}, "EAXVerbProcess 64",
            eaxScript(2));

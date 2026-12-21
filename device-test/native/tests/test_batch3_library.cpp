@@ -1217,6 +1217,12 @@ int rec_open(const char* path, int flags, ...) {
     return r;
 }
 
+// Batch54: FILE fabrikasi fopen recorder: posisi +
+// isi deterministik untuk ftell/fseek/fread load_file
+// (badan asli kedua sisi, lihat case_batch3_nvos).
+long g_fabFilePos = 0;
+const char kFabFileBody[] =
+    "void main() { gl_FragColor = vec4(1.0); }";
 void* rec_fopen(const char* path, const char* mode) {
     if (!recActive())
         if (void* real = realFor("fopen"))
@@ -1227,6 +1233,7 @@ void* rec_fopen(const char* path, const char* mode) {
     // gagal; sesudah itu FILE fabrikasi arena heap.
     int idx = g_cnt.cb++;
     void* r = idx < g_pre.cbRetL[0] ? nullptr : heapAlloc(64);
+    if (r) g_fabFilePos = 0;
     recOut("fopen(path=" + strTag(path) + ",mode=" + strTag(mode) +
            ")=" + ptrTag(r));
     tryMutate({1310});
@@ -1238,9 +1245,74 @@ int rec_fclose(void* f) {
             return reinterpret_cast<
                 decltype(&rec_fclose)>(real)(f);
     RecGuard recGuard;
-    int r = f ? std::fclose(static_cast<FILE*>(f)) : -1;
+    // Batch54: FILE fabrikasi jangan di-fclose asli
+    // (pola fflush batch49); load_file menutupnya.
+    int r = !f ? -1
+               : isFabPtr(f)
+                     ? 0
+                     : std::fclose(static_cast<FILE*>(f));
     recOut("fclose()=" + num(r));
     tryMutate({1311});
+    return r;
+}
+long rec_ftell(void* f) {
+    if (!recActive())
+        if (void* real = realFor("ftell"))
+            return reinterpret_cast<decltype(&rec_ftell)>(
+                real)(f);
+    RecGuard recGuard;
+    long r = isFabPtr(f) ? g_fabFilePos : std::ftell((FILE*)f);
+    recOut("ftell()=" + num(r));
+    tryMutate({1316});
+    return r;
+}
+int rec_fseek(void* f, long off, int whence) {
+    if (!recActive())
+        if (void* real = realFor("fseek"))
+            return reinterpret_cast<decltype(&rec_fseek)>(
+                real)(f, off, whence);
+    RecGuard recGuard;
+    int r = 0;
+    if (isFabPtr(f)) {
+        long len = (long)std::strlen(kFabFileBody);
+        g_fabFilePos = whence == SEEK_END
+                           ? len + off
+                           : whence == SEEK_CUR
+                                 ? g_fabFilePos + off
+                                 : off;
+    } else {
+        r = std::fseek((FILE*)f, off, whence);
+    }
+    recOut("fseek(off=" + num(off) +
+           ",whence=" + num(whence) + ")=" + num(r));
+    tryMutate({1317});
+    return r;
+}
+size_t rec_fread(void* buf, size_t sz, size_t n, void* f) {
+    if (!recActive())
+        if (void* real = realFor("fread"))
+            return reinterpret_cast<decltype(&rec_fread)>(
+                real)(buf, sz, n, f);
+    RecGuard recGuard;
+    size_t r = 0;
+    if (isFabPtr(f)) {
+        long len = (long)std::strlen(kFabFileBody);
+        size_t want = sz * n;
+        size_t avail = g_fabFilePos < len
+                           ? (size_t)(len - g_fabFilePos)
+                           : 0;
+        size_t got = want < avail ? want : avail;
+        if (got && buf)
+            std::memcpy(buf, kFabFileBody + g_fabFilePos, got);
+        g_fabFilePos += (long)got;
+        r = sz ? got / sz : 0;
+    } else {
+        r = std::fread(buf, sz, n, (FILE*)f);
+    }
+    recOut("fread(sz=" + num((long long)sz) +
+           ",n=" + num((long long)n) + ")=" +
+           num((long long)r));
+    tryMutate({1318});
     return r;
 }
 int rec_fputs(const char* str, void* f) {
@@ -1276,7 +1348,9 @@ int rec_ferror(void* f) {
             return reinterpret_cast<
                 decltype(&rec_ferror)>(real)(f);
     RecGuard recGuard;
-    int r = f ? std::ferror(static_cast<FILE*>(f)) : 0;
+    int r = f && !isFabPtr(f)
+                ? std::ferror(static_cast<FILE*>(f))
+                : 0;
     recOut("ferror()=" + num(r));
     tryMutate({1313});
     return r;
@@ -1346,15 +1420,36 @@ float mathRec(const char* name, float x, float r) {
     tryMutate({960, 961, 962});
     return r;
 }
-float rec_cosf(float x) { return mathRec("cosf", x, std::cos(x)); }
-float rec_sinf(float x) { return mathRec("sinf", x, std::sin(x)); }
+// Batch54: hasil math lewat realFor (slot GOT lama),
+// BUKAN std::cos/pow/... Adapter hidup di DSO rev yang
+// sama, jadi std::cos(float) memanggil GOT cosf yang
+// sudah di-patch ke rec_cosf sendiri -> rekursi tak
+// berujung, crash sig11 kedua sisi sebelum log pertama
+// (batch53 dsp ReverbUpdate verb; host rev aman).
+float mathReal1(const char* name, float x) {
+    if (void* real = realFor(name))
+        return reinterpret_cast<float (*)(float)>(real)(x);
+    return 0.0f;
+}
+float mathReal2(const char* name, float x, float y) {
+    if (void* real = realFor(name))
+        return reinterpret_cast<float (*)(float, float)>(
+            real)(x, y);
+    return 0.0f;
+}
+float rec_cosf(float x) {
+    return mathRec("cosf", x, mathReal1("cosf", x));
+}
+float rec_sinf(float x) {
+    return mathRec("sinf", x, mathReal1("sinf", x));
+}
 float rec_log10f(float x) {
     RecGuard recGuard;
-    return mathRec("log10f", x, std::log10(x));
+    return mathRec("log10f", x, mathReal1("log10f", x));
 }
 float rec_powf(float x, float y) {
     RecGuard recGuard;
-    float r = std::pow(x, y);
+    float r = mathReal2("powf", x, y);
     ++g_cnt.math;
     uint32_t xb, yb, rb;
     std::memcpy(&xb, &x, 4);
@@ -1367,7 +1462,7 @@ float rec_powf(float x, float y) {
 }
 float rec_atan2f(float y, float x) {
     RecGuard recGuard;
-    float r = std::atan2(y, x);
+    float r = mathReal2("atan2f", y, x);
     ++g_cnt.math;
     uint32_t yb, xb, rb;
     std::memcpy(&yb, &y, 4);
@@ -1378,7 +1473,9 @@ float rec_atan2f(float y, float x) {
     tryMutate({964});
     return r;
 }
-float rec_sqrtf(float x) { return mathRec("sqrtf", x, std::sqrt(x)); }
+float rec_sqrtf(float x) {
+    return mathRec("sqrtf", x, mathReal1("sqrtf", x));
+}
 // GL
 unsigned rec_glGetError() {
     RecGuard recGuard;
@@ -3333,15 +3430,6 @@ int rec_fileSetPosition(void* handle, int pos) {
     tryMutate({1265});
     return 0;
 }
-char* rec_loadFile(const char* name) {
-    RecGuard recGuard;
-    const char* body = "void main() { gl_FragColor = vec4(1.0); }";
-    char* r = (char*)heapAlloc(std::strlen(body) + 1);
-    if (r) std::strcpy(r, body);
-    recOut("load_file(name=" + strTag(name) + ")=" + ptrTag(r));
-    tryMutate({1266});
-    return r;
-}
 void rec_deleteArray(void* p) {
     if (!recActive()) {
         // Pointer fabrikasi klaim jangan
@@ -3405,14 +3493,30 @@ void case_batch3_nvos(dt::Ctx& c) {
     // malloc/free direkam kedua sisi, AAssetManager_open
     // direkam (assetNull) agar s_manager null tidak crash
     // di libandroid, storageFiles di-nolkan per skrip agar
-    // FindFromStorage deterministik miss. load_file tetap
-    // recorder rev saja (asimetri prog, BELUM TERBUKTI).
+    // FindFromStorage deterministik miss.
+    // Batch54: load_file TIDAK lagi recorder rev saja
+    // (pola NvFOpen batch50). Batch53 nv_load_program0
+    // crash orig sig11 sesudah fopen("/storage/shader/
+    // fab.vert")=H+16: badan load_file orig asli
+    // ftell(FILE fabrikasi fopen recorder), rev kena
+    // recorder load_file. Badan kedua sisi jalan asli
+    // sekarang; ftell/fseek/fread/fclose direkam
+    // fabrikasi-aman, operator new[] ke rec_malloc agar
+    // buffer shader heap-tag deterministik.
     patch({"AAssetManager_open"}, (void*)rec_AAssetManager_open,
           false, false, "got AAssetManager_open");
     patch({"_Z18OS_FileSetPositionPvi"}, (void*)rec_fileSetPosition,
           false, false, "got OS_FileSetPosition");
-    patch({"_Z9load_filePKc"}, (void*)rec_loadFile, false, true,
-          "got load_file");
+    patch({"ftell"}, (void*)rec_ftell, false, false,
+          "got ftell");
+    patch({"fseek"}, (void*)rec_fseek, false, false,
+          "got fseek");
+    patch({"fread"}, (void*)rec_fread, false, false,
+          "got fread");
+    patch({"fclose"}, (void*)rec_fclose, false, false,
+          "got fclose");
+    patch({"_Znam", "_Znwm"}, (void*)rec_malloc, false, false,
+          "got operator new[]");
     patch({"malloc"}, (void*)rec_malloc, false, false,
           "got malloc");
     patch({"free"}, (void*)rec_free, false, false, "got free");
@@ -3690,6 +3794,17 @@ void case_batch3_nvos(dt::Ctx& c) {
         return [&, kind](int side) {
             Fab fab{side};
             g_osFab = &fab;
+            // Batch54: seed eksplisit state file yang
+            // dibaca NvFOpen di dalam load_file (sebelumnya
+            // sisa skrip OS_FileOpen: storageRoot
+            // "/storage" terbukti dari path fopen orig).
+            std::memset(storageRoot.p[side], 0, 0x200);
+            std::strcpy((char*)storageRoot.p[side], "/storage");
+            basePath.v<void*>(side) = nullptr;
+            sManager.v<void*>(side) = nullptr;
+            std::memset(storageFiles.p[side], 0, 16);
+            g_pre.assetNull = 1;
+            g_fabFilePos = 0;
             g_pre.cbRet[3] = 14; // shader info len
             g_pre.cbRet[4] = 14; // program info len
             const char* file = kind == 1 ? nullptr : "shader/fab";
@@ -3698,7 +3813,10 @@ void case_batch3_nvos(dt::Ctx& c) {
                           : "attribute vec4 pos; void main(){}";
             if (kind == 3) { file = nullptr; vert = nullptr; }
             if (kind == 4) g_pre.cbRet[1] = 1; // glGetString null
-            g_pre.mutateMode = 1266;
+            // Batch54: mutasi lewat fread load_file
+            // pertama (1318), bukan recorder load_file
+            // lama (1266, sudah dilepas).
+            g_pre.mutateMode = 1318;
             g_mutateHook = [&](int) {
                 g_pre.cbRet[3] = 0;
                 out("mutasi infoLen");
@@ -3730,8 +3848,17 @@ int rec_rasterUnlock(void* raster) {
     tryMutate({1271});
     return 1;
 }
+int g_jpegPixelCount = 0;
 unsigned rec_rgbaToPixel(const unsigned char* rgba, int format) {
     RecGuard recGuard;
+    // Batch54: cap konversi pixel (sah 512x8=4096 per
+    // skrip raster). Loop scanline tanpa kemajuan
+    // (output_scanline tak naik) jadi crash terlokalisasi,
+    // bukan timeout tanpa firstFail.
+    if (++g_jpegPixelCount > 8192) {
+        recOut("RwRGBAToPixel cap=8192");
+        std::raise(SIGSEGV);
+    }
     unsigned r = ((unsigned)rgba[3] << 24) |
                  ((unsigned)rgba[0] << 16) |
                  ((unsigned)rgba[1] << 8) | rgba[2];
@@ -3759,9 +3886,14 @@ int jpegFillInput(void* cinfo) {
     // timeout tanpa firstFail. Fill sah per skrip << 32
     // (stream sekali + EOI sesekali).
     if (g_jpegFillCount >= 32) {
-        if (g_jpegFillCount == 32)
-            recOut("src.fill_input_buffer cap=32");
+        // Batch54: cap batch53 return FALSE tidak
+        // menyembuhkan timeout -- pemanggil yang
+        // mengabaikan suspend mengulang fill tanpa log
+        // baru. Raise agar crash-guard mengubah timeout
+        // jadi fail bernama skrip+sisi+log cap ini.
+        recOut("src.fill_input_buffer cap=32");
         ++g_jpegFillCount;
+        std::raise(SIGSEGV);
         return 0;
     }
     unsigned char* src = at<unsigned char*>((unsigned char*)cinfo,
@@ -3789,8 +3921,13 @@ int jpegFillInput(void* cinfo) {
     tryMutate({1273});
     return r;
 }
+int g_jpegSkipCount = 0;
 void jpegSkipInput(void* cinfo, long n) {
     RecGuard recGuard;
+    if (++g_jpegSkipCount > 1000) {
+        recOut("src.skip_input_data cap=1000");
+        std::raise(SIGSEGV);
+    }
     unsigned char* src = at<unsigned char*>((unsigned char*)cinfo,
                                             0x28);
     const unsigned char* p = atc<const unsigned char*>(src, 0);
@@ -3809,8 +3946,13 @@ void jpegSkipInput(void* cinfo, long n) {
            ",n=" + num(n) + ")");
     tryMutate({1274});
 }
+int g_jpegResyncCount = 0;
 int jpegResync(void* cinfo, int desired) {
     RecGuard recGuard;
+    if (++g_jpegResyncCount > 1000) {
+        recOut("src.resync_to_restart cap=1000");
+        std::raise(SIGSEGV);
+    }
     recOut("src.resync_to_restart(cinfo=" + ptrTag(cinfo) +
            ",desired=" + num(desired) + ")=1");
     tryMutate({1275});
@@ -3899,6 +4041,9 @@ void case_batch3_jpeg(dt::Ctx& c) {
         g_jpegStream = copy;
         g_jpegStreamLen = len;
         g_jpegFillCount = 0;
+        g_jpegPixelCount = 0;
+        g_jpegSkipCount = 0;
+        g_jpegResyncCount = 0;
         at<const unsigned char*>(src, 0) = copy;
         // Buffer awal kosong: fill_input_buffer menyediakan
         // stream sekali (model source mgr yang benar). Preset

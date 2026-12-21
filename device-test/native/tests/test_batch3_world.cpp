@@ -2452,10 +2452,18 @@ void invokeKind() {
 // Lounge_AddTV, TERAMATI disasm rev; orig PLT) -> cabut
 // sink, badan asli kedua sisi, RwV3dTransformPoints/
 // Vectors direkam simetris di seberangnya.
+// batch54: SetCornerTiles/AddGotoPt dicabut dari
+// kInteriorSinks (pola batch36/49): rev FurnishLounge
+// meng-inline/direct-bl keduanya (A/B batch53 log rev
+// langsung GetRandomId, tile rev tertulis 2), orig
+// PLT sink stub no-op (tile orig 0, log SetCornerTiles
+// ekstra) -> asimetri oracle, satu-satunya fail
+// batch3world 38/39. Badan asli jalan kedua sisi;
+// efek tile/gotoPts dibandingkan lewat dump fab.
 const char* const kInteriorSinks[] = {
     "GetFurniture", "GetRandomId", "PlaceObjectSink",
     "PlaceFurnitureSink", "PlaceOnWallSink",
-    "PlaceInCornerSink", "SetCornerTiles", "AddGotoPt",
+    "PlaceInCornerSink",
     "RwV3dTransformPoints", "RwV3dTransformVectors",
     "FindEmptyTiles", "rand"};
     // batch50: memset dicabut dari kInteriorSinks:
@@ -2571,7 +2579,9 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
         {"_ZN10Interior_c22Shop_GetRandomUnitTypeEv", 0x536B60},
         {"_ZN10Interior_c14SetTilesStatusEiiiiih", 0x52D724},
         {"_ZN10Interior_c13GetTileStatusEii", 0x52CDB0},
-        {"_ZN10Interior_c16GetNumEmptyTilesEiiii", 0x52E570}};
+        {"_ZN10Interior_c16GetNumEmptyTilesEiiii", 0x52E570},
+        {"_ZN10Interior_c14SetCornerTilesEiiih", 0x52DFD8},
+        {"_ZN10Interior_c9AddGotoPtEiiff", 0x52E9B0}};
     static const CalleeDesc calPlace[] = {
         {"_ZN10Interior_c14PlaceFurnitureEP11Furniture_ciifiiPiS2_h", 0x52CFDC}};
     static const CalleeDesc calGroup[] = {

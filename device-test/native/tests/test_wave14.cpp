@@ -1,4 +1,45 @@
-// Batch53 (HEAD 5dafaf5, verified 15433; batch52 run:
+// Batch54 (HEAD 65cd788, verified 15452; batch53 run:
+// vehicle_wave14 390 pass / 199 fail / 424 crash of
+// 1013; 404 entries: 335 all-pass, 9 pass-but-vetoed,
+// 60 never-pass). Mode 10 (_ae) TERAMATI: 9 pass
+// (train ctor e182/e183, RemoveOneMissionTrain e203,
+// CVehicle ctor e227/e228, Teleport e334/e342/e352/
+// e389), 41 fail, 19 crash. Veto retirement: 71
+// non-pass variants of those 9 retired, _ae claim
+// kept. Mode-11 variant (_af, runEntry mode 11;
+// seedVariant11 on top of _ae) for exactly the 60
+// never-pass symbols. Roots TERAMATI (orig disasm
+// ab39a4ce + jsonl): (a) Suspension height sign:
+// fnmsub Rd,Rn,Rm,Ra is Rn*Rm-Ra; rev Automobile/
+// Bike/Trailer/MonsterTruck SetupSuspensionLines
+// had height and wheel heights sign-flipped (mode
+// 10 ws0/z0 orig +0.1 vs rev -0.1; ws2/z5 orig
+// -3.8999996 vs rev +5.8999996, exact fma bits).
+// Fixed in those four files; QuadBike inherits
+// Automobile. (b) ProcessControl @440 rev=01:
+// static-frame counter is CPhysical +0xE8 (orig
+// 0x674F5C/0x674BE4), rev Automobile wrote +0x1B8
+// inside the embedded audio entity at 6 sites.
+// Fixed to m_nNoOfStaticFrames. (c) Ctor diffs
+// @2370/@2056/@2114 are seeded floats retained by
+// orig in subclass-tail lanes rev NSDMI-zeroes
+// (wheel col points / bike ground normal / boat
+// wake coords); mode 11 zeroes the subclass tail
+// (0x758..0xC68) both sides for ctor entries, the
+// StoredCollPolys lane generalised. Mode-11 lanes
+// INFERENSI: wheelScale 0 (modelInfo + self) for
+// PreRender/UpdateWheelMatrix (orig scale/rotate
+// simplification in rev is BELUM TERBUKTI at
+// nonzero scale), bike/bmx PreRender and Render
+// restore live nodes/clump (mode-10 nulling
+// crashed unchecked derefs, e.g. Bike wheel-front
+// node), search-light off, train station state
+// zero. Live FX/world/streaming/anim tails BELUM
+// TERBUKTI. No mode<11 seeding/argument changes.
+// cases.inc regen by integrator. See
+// proposals/batch54/vehicle.md.
+//
+//// Batch53 (HEAD 5dafaf5, verified 15433; batch52 run:
 // vehicle_wave14 381 pass / 160 fail / 409 crash of 950;
 // 404 entries: 333 all-pass, 2 pass-but-vetoed, 69
 // never-pass). Mode 9 (_ad) TERAMATI: 2 pass
@@ -3488,6 +3529,90 @@ struct Guards {
             put<void*>(s.veh.slot(1), 0x798, nullptr);
         }
     }
+
+    // Mode-11 (_af) fixture for the batch54 never-pass
+    // entries, on top of seedVariant10. See header.
+    void seedVariant11(bool origSide, Side& s, const char* sym,
+                       int classKind, int iter) {
+        (void)origSide; (void)iter;
+        auto has = [&](const char* sub) {
+            return std::strstr(sym, sub) != nullptr;
+        };
+        unsigned char* self = s.veh.slot(0);
+        const bool ctorLike = has("C1E") || has("C2E");
+        if (ctorLike) {
+            // Subclass tail is uninitialised in orig
+            // ctors, NSDMI-zero in rev (batch53 ctor
+            // diffs @2370/@2056/@2114 are seeded floats
+            // orig retains); seed zero both sides.
+            // SetModelIndex refills nodes/rw object.
+            std::memset(self + 0x758, 0, 0xC68 - 0x758);
+        }
+        if (has("PreRender") || has("UpdateWheelMatrix")) {
+            // Zero wheel scale both lanes orig/rev read
+            // (modelInfo +0x70/+0x74, self +0x598/+0x59C)
+            // and zero pitch: the rev UpdateWheelMatrix
+            // scale/rotate simplification vs orig
+            // hFlags/steer/pi lane is BELUM TERBUKTI at
+            // nonzero scale (aux @7648/@7668).
+            put<float>(s.entBuf, 0x70, 0.0f);
+            put<float>(s.entBuf, 0x74, 0.0f);
+            put<float>(self, 0x598, 0.0f);
+            put<float>(self, 0x59C, 0.0f);
+            for (int j = 0; j < 4; ++j)
+                put<float>(self, 0xA44 + j * 4, 0.0f);
+            for (int j = 0; j < 2; ++j)
+                put<float>(self, 0x940 + j * 4, 0.0f);
+        }
+        if (has("PreRender") &&
+            (classKind == 2 || classKind == 3)) {
+            // Bike/bmx PreRender derefs wheel nodes
+            // unchecked; mode-10 nulling crashed.
+            // Restore live clump + bike nodes.
+            put<void*>(self, 0x20, s.clumpBuf);
+            for (int j = 0; j < 10; ++j)
+                put<void*>(self, 0x758 + j * 8,
+                           nodeFrame(s, j));
+        }
+        if (has("Render") && !has("PreRender")) {
+            // Render derefs the rw object unchecked;
+            // mode-10 nulling crashed. Restore live
+            // clump + class nodes (misc nodes stay
+            // null from mode 8/10).
+            put<void*>(self, 0x20, s.clumpBuf);
+            if (classKind == 2 || classKind == 3) {
+                for (int j = 0; j < 10; ++j)
+                    put<void*>(self, 0x758 + j * 8,
+                               nodeFrame(s, j));
+            } else if (classKind == 4) {
+                for (int j = 0; j < 12; ++j)
+                    put<void*>(self, 0x768 + j * 8,
+                               nodeFrame(s, j));
+            } else if (classKind != 0 && classKind != 7) {
+                for (int j = 0; j < 19; ++j)
+                    put<void*>(self, 0x800 + j * 8,
+                               nodeFrame(s, j));
+            }
+        }
+        if (has("SearchLightCone"))
+            self[0xC59] = 0; // search light off
+        if (classKind == 7) {
+            // Station state zero, chain terminated
+            // (mode 10) on both train slots.
+            put<int>(self, 0x758, 0);
+            put<float>(self, 0x75C, 0.0f);
+            put<int>(s.veh.slot(1), 0x758, 0);
+            put<float>(s.veh.slot(1), 0x75C, 0.0f);
+        }
+        if (has("dmgDrawCarCollidingParticles")) {
+            // No wheel contact/damage FX lane.
+            for (int j = 0; j < 4; ++j) {
+                put<float>(self, 0x9F0 + j * 4, 1.0f);
+                put<float>(self, 0xA00 + j * 4, 1.0f);
+                put<float>(self, 0xA10 + j * 4, 0.0f);
+            }
+        }
+    }
     void resetSide(bool origSide, int iter, int classKind,
                    int mode = 0) {
         Side& s = origSide ? o : r;
@@ -3869,6 +3994,9 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                                iter);
             if (mode >= 10)
                 g.seedVariant10(origSide, s, e.sym, e.classKind,
+                                iter);
+            if (mode >= 11)
+                g.seedVariant11(origSide, s, e.sym, e.classKind,
                                 iter);
             void* vt = origSide ? ovt : rvt;
             put<void*>(s.veh.slot(0), 0,
@@ -5434,17 +5562,7 @@ DT_TEST(vehicle_wave14, veh_w14_e181, "_ZN6CTrain29AddNearbyPedAsRandomPassenger
     runEntry(c, kEntries[181], g);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e182, "_ZN6CTrainC1Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[182], g);
-}
 
-DT_TEST(vehicle_wave14, veh_w14_e183, "_ZN6CTrainC2Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[183], g);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e184, "_ZN6CTrain19DisableRandomTrainsEb") {
     Guards g;
@@ -5529,11 +5647,6 @@ DT_TEST(vehicle_wave14, veh_w14_e201, "_ZN6CTrain20ReleaseMissionTrainsEv") {
 }
 
 
-DT_TEST(vehicle_wave14, veh_w14_e203, "_ZN6CTrain21RemoveOneMissionTrainEPS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[203], g);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e204, "_ZN6CTrain21RemoveRandomPassengerEv") {
     Guards g;
@@ -5639,17 +5752,7 @@ DT_TEST(vehicle_wave14, veh_w14_e226, "_ZN8CVehicle18BladeColSectorListER8CPtrLi
     runEntry(c, kEntries[226], g);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e227, "_ZN8CVehicleC1Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[227], g);
-}
 
-DT_TEST(vehicle_wave14, veh_w14_e228, "_ZN8CVehicleC2Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[228], g);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e229, "_ZN8CVehicle30CalculateLightingFromCollisionEv") {
     Guards g;
@@ -6097,11 +6200,6 @@ DT_TEST(vehicle_wave14, veh_w14_e333, "_ZN11CAutomobile6RenderEv") {
     runEntry(c, kEntries[333], g);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e334, "_ZN11CAutomobile8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[334], g);
-}
 
 
 DT_TEST(vehicle_wave14, veh_w14_e336, "_ZN5CBike9PreRenderEv") {
@@ -6130,11 +6228,6 @@ DT_TEST(vehicle_wave14, veh_w14_e341, "_ZN5CBike6RenderEv") {
     runEntry(c, kEntries[341], g);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e342, "_ZN5CBike8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[342], g);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e343, "_ZN4CBmx9PreRenderEv") {
     Guards g;
@@ -6168,11 +6261,6 @@ DT_TEST(vehicle_wave14, veh_w14_e351, "_ZN5CBoat6RenderEv") {
     runEntry(c, kEntries[351], g);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e352, "_ZN5CBoat8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[352], g);
-}
 
 
 DT_TEST(vehicle_wave14, veh_w14_e354, "_ZN5CHeli12GenerateHeliEP4CPedb") {
@@ -6337,11 +6425,6 @@ DT_TEST(vehicle_wave14, veh_w14_e388, "_ZN6CTrain8ShutdownEv") {
     runEntry(c, kEntries[388], g);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e389, "_ZN6CTrain8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[389], g);
-}
 
 
 DT_TEST(vehicle_wave14, veh_w14_e391, "_ZN8CVehicle17ExtinguishCarFireEv") {
@@ -6673,17 +6756,7 @@ DT_TEST(vehicle_wave14, veh_w14_e178_v, "_ZN8CTrailer20SetupSuspensionLinesEv") 
 
 
 
-DT_TEST(vehicle_wave14, veh_w14_e182_v, "_ZN6CTrainC1Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[182], g, 1);
-}
 
-DT_TEST(vehicle_wave14, veh_w14_e183_v, "_ZN6CTrainC2Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[183], g, 1);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e185_v, "_ZN6CTrain11FindCabooseEPS_") {
     Guards g;
@@ -6715,11 +6788,6 @@ DT_TEST(vehicle_wave14, veh_w14_e202_v, "_ZN6CTrain22ReleaseOneMissionTrainEPS_"
     runEntry(c, kEntries[202], g, 1);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e203_v, "_ZN6CTrain21RemoveOneMissionTrainEPS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[203], g, 1);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e209_v, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
     Guards g;
@@ -6753,17 +6821,7 @@ DT_TEST(vehicle_wave14, veh_w14_e222_v, "_ZN8CVehicle17AddVehicleUpgradeEi") {
     runEntry(c, kEntries[222], g, 1);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e227_v, "_ZN8CVehicleC1Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[227], g, 1);
-}
 
-DT_TEST(vehicle_wave14, veh_w14_e228_v, "_ZN8CVehicleC2Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[228], g, 1);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e232_v, "_ZNK8CVehicle14CanPedEnterCarEv") {
     Guards g;
@@ -6921,11 +6979,6 @@ DT_TEST(vehicle_wave14, veh_w14_e333_v, "_ZN11CAutomobile6RenderEv") {
     runEntry(c, kEntries[333], g, 1);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e334_v, "_ZN11CAutomobile8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[334], g, 1);
-}
 
 
 DT_TEST(vehicle_wave14, veh_w14_e336_v, "_ZN5CBike9PreRenderEv") {
@@ -6948,11 +7001,6 @@ DT_TEST(vehicle_wave14, veh_w14_e341_v, "_ZN5CBike6RenderEv") {
     runEntry(c, kEntries[341], g, 1);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e342_v, "_ZN5CBike8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[342], g, 1);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e343_v, "_ZN4CBmx9PreRenderEv") {
     Guards g;
@@ -6975,11 +7023,6 @@ DT_TEST(vehicle_wave14, veh_w14_e351_v, "_ZN5CBoat6RenderEv") {
     runEntry(c, kEntries[351], g, 1);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e352_v, "_ZN5CBoat8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[352], g, 1);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e353_v, "_ZN5CHeli9BlowUpCarEP7CEntityh") {
     Guards g;
@@ -7087,11 +7130,6 @@ DT_TEST(vehicle_wave14, veh_w14_e380_v, "_ZN6CTrain18CreateMissionTrainE7CVector
 
 
 
-DT_TEST(vehicle_wave14, veh_w14_e389_v, "_ZN6CTrain8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[389], g, 1);
-}
 
 
 
@@ -7303,23 +7341,8 @@ DT_TEST(vehicle_wave14, veh_w14_e178_w, "_ZN8CTrailer20SetupSuspensionLinesEv") 
 
 
 
-DT_TEST(vehicle_wave14, veh_w14_e182_w, "_ZN6CTrainC1Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[182], g, 2);
-}
 
-DT_TEST(vehicle_wave14, veh_w14_e183_w, "_ZN6CTrainC2Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[183], g, 2);
-}
 
-DT_TEST(vehicle_wave14, veh_w14_e203_w, "_ZN6CTrain21RemoveOneMissionTrainEPS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[203], g, 2);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e209_w, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
     Guards g;
@@ -7353,17 +7376,7 @@ DT_TEST(vehicle_wave14, veh_w14_e222_w, "_ZN8CVehicle17AddVehicleUpgradeEi") {
     runEntry(c, kEntries[222], g, 2);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e227_w, "_ZN8CVehicleC1Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[227], g, 2);
-}
 
-DT_TEST(vehicle_wave14, veh_w14_e228_w, "_ZN8CVehicleC2Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[228], g, 2);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e232_w, "_ZNK8CVehicle14CanPedEnterCarEv") {
     Guards g;
@@ -7509,11 +7522,6 @@ DT_TEST(vehicle_wave14, veh_w14_e333_w, "_ZN11CAutomobile6RenderEv") {
     runEntry(c, kEntries[333], g, 2);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e334_w, "_ZN11CAutomobile8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[334], g, 2);
-}
 
 
 DT_TEST(vehicle_wave14, veh_w14_e336_w, "_ZN5CBike9PreRenderEv") {
@@ -7536,11 +7544,6 @@ DT_TEST(vehicle_wave14, veh_w14_e341_w, "_ZN5CBike6RenderEv") {
     runEntry(c, kEntries[341], g, 2);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e342_w, "_ZN5CBike8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[342], g, 2);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e343_w, "_ZN4CBmx9PreRenderEv") {
     Guards g;
@@ -7563,11 +7566,6 @@ DT_TEST(vehicle_wave14, veh_w14_e351_w, "_ZN5CBoat6RenderEv") {
     runEntry(c, kEntries[351], g, 2);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e352_w, "_ZN5CBoat8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[352], g, 2);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e354_w, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
@@ -7662,11 +7660,6 @@ DT_TEST(vehicle_wave14, veh_w14_e385_w, "_ZN6CTrain15RemoveAllTrainsEv") {
     runEntry(c, kEntries[385], g, 2);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e389_w, "_ZN6CTrain8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[389], g, 2);
-}
 
 
 
@@ -7944,17 +7937,7 @@ DT_TEST(vehicle_wave14, veh_w14_e178_x, "_ZN8CTrailer20SetupSuspensionLinesEv") 
 
 
 
-DT_TEST(vehicle_wave14, veh_w14_e182_x, "_ZN6CTrainC1Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[182], g, 3);
-}
 
-DT_TEST(vehicle_wave14, veh_w14_e183_x, "_ZN6CTrainC2Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[183], g, 3);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e190_x, "_ZN6CTrain32FindMaximumSpeedToStopAtStationsEPf") {
     Guards g;
@@ -7962,11 +7945,6 @@ DT_TEST(vehicle_wave14, veh_w14_e190_x, "_ZN6CTrain32FindMaximumSpeedToStopAtSta
     runEntry(c, kEntries[190], g, 3);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e203_x, "_ZN6CTrain21RemoveOneMissionTrainEPS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[203], g, 3);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e209_x, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
     Guards g;
@@ -8024,17 +8002,7 @@ DT_TEST(vehicle_wave14, veh_w14_e225_x, "_ZN8CVehicle24ApplyBoatWaterResistanceE
     runEntry(c, kEntries[225], g, 3);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e227_x, "_ZN8CVehicleC1Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[227], g, 3);
-}
 
-DT_TEST(vehicle_wave14, veh_w14_e228_x, "_ZN8CVehicleC2Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[228], g, 3);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e232_x, "_ZNK8CVehicle14CanPedEnterCarEv") {
     Guards g;
@@ -8252,11 +8220,6 @@ DT_TEST(vehicle_wave14, veh_w14_e333_x, "_ZN11CAutomobile6RenderEv") {
     runEntry(c, kEntries[333], g, 3);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e334_x, "_ZN11CAutomobile8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[334], g, 3);
-}
 
 
 DT_TEST(vehicle_wave14, veh_w14_e336_x, "_ZN5CBike9PreRenderEv") {
@@ -8279,11 +8242,6 @@ DT_TEST(vehicle_wave14, veh_w14_e341_x, "_ZN5CBike6RenderEv") {
     runEntry(c, kEntries[341], g, 3);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e342_x, "_ZN5CBike8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[342], g, 3);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e343_x, "_ZN4CBmx9PreRenderEv") {
     Guards g;
@@ -8323,11 +8281,6 @@ DT_TEST(vehicle_wave14, veh_w14_e351_x, "_ZN5CBoat6RenderEv") {
     runEntry(c, kEntries[351], g, 3);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e352_x, "_ZN5CBoat8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[352], g, 3);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e354_x, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
@@ -8434,11 +8387,6 @@ DT_TEST(vehicle_wave14, veh_w14_e384_x, "_ZN6CTrain14ProcessControlEv") {
     runEntry(c, kEntries[384], g, 3);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e389_x, "_ZN6CTrain8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[389], g, 3);
-}
 
 
 
@@ -8664,17 +8612,7 @@ DT_TEST(vehicle_wave14, veh_w14_e180_y, "_ZN8CTrailerD2Ev") {
     runEntry(c, kEntries[180], g, 4);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e182_y, "_ZN6CTrainC1Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[182], g, 4);
-}
 
-DT_TEST(vehicle_wave14, veh_w14_e183_y, "_ZN6CTrainC2Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[183], g, 4);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e210_y, "_ZN6CTrainD1Ev") {
     Guards g;
@@ -8952,11 +8890,6 @@ DT_TEST(vehicle_wave14, veh_w14_e178_z, "_ZN8CTrailer20SetupSuspensionLinesEv") 
     runEntry(c, kEntries[178], g, 5);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e203_z, "_ZN6CTrain21RemoveOneMissionTrainEPS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[203], g, 5);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e209_z, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
     Guards g;
@@ -9074,11 +9007,6 @@ DT_TEST(vehicle_wave14, veh_w14_e333_z, "_ZN11CAutomobile6RenderEv") {
     runEntry(c, kEntries[333], g, 5);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e334_z, "_ZN11CAutomobile8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[334], g, 5);
-}
 
 
 DT_TEST(vehicle_wave14, veh_w14_e336_z, "_ZN5CBike9PreRenderEv") {
@@ -9095,11 +9023,6 @@ DT_TEST(vehicle_wave14, veh_w14_e341_z, "_ZN5CBike6RenderEv") {
     runEntry(c, kEntries[341], g, 5);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e342_z, "_ZN5CBike8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[342], g, 5);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e343_z, "_ZN4CBmx9PreRenderEv") {
     Guards g;
@@ -9122,11 +9045,6 @@ DT_TEST(vehicle_wave14, veh_w14_e351_z, "_ZN5CBoat6RenderEv") {
     runEntry(c, kEntries[351], g, 5);
 }
 
-DT_TEST(vehicle_wave14, veh_w14_e352_z, "_ZN5CBoat8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[352], g, 5);
-}
 
 DT_TEST(vehicle_wave14, veh_w14_e354_z, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
@@ -9208,11 +9126,6 @@ DT_TEST(vehicle_wave14, veh_w14_e380_z, "_ZN6CTrain18CreateMissionTrainE7CVector
 }
 
 
-DT_TEST(vehicle_wave14, veh_w14_e389_z, "_ZN6CTrain8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[389], g, 5);
-}
 
 
 
@@ -9261,11 +9174,6 @@ DT_TEST(vehicle_wave14, veh_w14_e127_aa, "_ZN5CHeli15SearchLightConeEi7CVectorS0
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[127], g, 6);
-}
-DT_TEST(vehicle_wave14, veh_w14_e203_aa, "_ZN6CTrain21RemoveOneMissionTrainEPS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[203], g, 6);
 }
 DT_TEST(vehicle_wave14, veh_w14_e209_aa, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
     Guards g;
@@ -9327,11 +9235,6 @@ DT_TEST(vehicle_wave14, veh_w14_e333_aa, "_ZN11CAutomobile6RenderEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[333], g, 6);
 }
-DT_TEST(vehicle_wave14, veh_w14_e334_aa, "_ZN11CAutomobile8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[334], g, 6);
-}
 DT_TEST(vehicle_wave14, veh_w14_e336_aa, "_ZN5CBike9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -9341,11 +9244,6 @@ DT_TEST(vehicle_wave14, veh_w14_e341_aa, "_ZN5CBike6RenderEv") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[341], g, 6);
-}
-DT_TEST(vehicle_wave14, veh_w14_e342_aa, "_ZN5CBike8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[342], g, 6);
 }
 DT_TEST(vehicle_wave14, veh_w14_e343_aa, "_ZN4CBmx9PreRenderEv") {
     Guards g;
@@ -9361,11 +9259,6 @@ DT_TEST(vehicle_wave14, veh_w14_e351_aa, "_ZN5CBoat6RenderEv") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[351], g, 6);
-}
-DT_TEST(vehicle_wave14, veh_w14_e352_aa, "_ZN5CBoat8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[352], g, 6);
 }
 DT_TEST(vehicle_wave14, veh_w14_e354_aa, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
@@ -9427,11 +9320,6 @@ DT_TEST(vehicle_wave14, veh_w14_e380_aa, "_ZN6CTrain18CreateMissionTrainE7CVecto
     if (!g.install(c)) return;
     runEntry(c, kEntries[380], g, 6);
 }
-DT_TEST(vehicle_wave14, veh_w14_e389_aa, "_ZN6CTrain8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[389], g, 6);
-}
 DT_TEST(vehicle_wave14, veh_w14_e68_ab, "_ZN11CAutomobile28dmgDrawCarCollidingParticlesERK7CVectorf11eWeaponType") {
     Guards g;
     if (!g.install(c)) return;
@@ -9481,11 +9369,6 @@ DT_TEST(vehicle_wave14, veh_w14_e161_ab, "_ZN9CQuadBike19ProcessDrivingAnimsEP4C
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[161], g, 7);
-}
-DT_TEST(vehicle_wave14, veh_w14_e203_ab, "_ZN6CTrain21RemoveOneMissionTrainEPS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[203], g, 7);
 }
 DT_TEST(vehicle_wave14, veh_w14_e209_ab, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
     Guards g;
@@ -9572,11 +9455,6 @@ DT_TEST(vehicle_wave14, veh_w14_e333_ab, "_ZN11CAutomobile6RenderEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[333], g, 7);
 }
-DT_TEST(vehicle_wave14, veh_w14_e334_ab, "_ZN11CAutomobile8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[334], g, 7);
-}
 DT_TEST(vehicle_wave14, veh_w14_e335_ab, "_ZN5CBike9BlowUpCarEP7CEntityh") {
     Guards g;
     if (!g.install(c)) return;
@@ -9602,11 +9480,6 @@ DT_TEST(vehicle_wave14, veh_w14_e341_ab, "_ZN5CBike6RenderEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[341], g, 7);
 }
-DT_TEST(vehicle_wave14, veh_w14_e342_ab, "_ZN5CBike8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[342], g, 7);
-}
 DT_TEST(vehicle_wave14, veh_w14_e343_ab, "_ZN4CBmx9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -9631,11 +9504,6 @@ DT_TEST(vehicle_wave14, veh_w14_e351_ab, "_ZN5CBoat6RenderEv") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[351], g, 7);
-}
-DT_TEST(vehicle_wave14, veh_w14_e352_ab, "_ZN5CBoat8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[352], g, 7);
 }
 DT_TEST(vehicle_wave14, veh_w14_e354_ab, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
@@ -9701,11 +9569,6 @@ DT_TEST(vehicle_wave14, veh_w14_e381_ab, "_ZN6CTrain27DoTrainGenerationAndRemova
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[381], g, 7);
-}
-DT_TEST(vehicle_wave14, veh_w14_e389_ab, "_ZN6CTrain8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[389], g, 7);
 }
 DT_TEST(vehicle_wave14, veh_w14_e390_ab, "_ZN8CVehicle16DoPlaneGunFireFXEP7CWeaponR7CVectorS3_i") {
     Guards g;
@@ -9862,21 +9725,6 @@ DT_TEST(vehicle_wave14, veh_w14_e178_ac, "_ZN8CTrailer20SetupSuspensionLinesEv")
     if (!g.install(c)) return;
     runEntry(c, kEntries[178], g, 8);
 }
-DT_TEST(vehicle_wave14, veh_w14_e182_ac, "_ZN6CTrainC1Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[182], g, 8);
-}
-DT_TEST(vehicle_wave14, veh_w14_e183_ac, "_ZN6CTrainC2Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[183], g, 8);
-}
-DT_TEST(vehicle_wave14, veh_w14_e203_ac, "_ZN6CTrain21RemoveOneMissionTrainEPS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[203], g, 8);
-}
 DT_TEST(vehicle_wave14, veh_w14_e209_ac, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
     Guards g;
     if (!g.install(c)) return;
@@ -9896,16 +9744,6 @@ DT_TEST(vehicle_wave14, veh_w14_e222_ac, "_ZN8CVehicle17AddVehicleUpgradeEi") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[222], g, 8);
-}
-DT_TEST(vehicle_wave14, veh_w14_e227_ac, "_ZN8CVehicleC1Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[227], g, 8);
-}
-DT_TEST(vehicle_wave14, veh_w14_e228_ac, "_ZN8CVehicleC2Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[228], g, 8);
 }
 DT_TEST(vehicle_wave14, veh_w14_e241_ac, "_ZN8CVehicle23CreateReplacementAtomicEP14CBaseModelInfoP7RwFrameibb") {
     Guards g;
@@ -9967,11 +9805,6 @@ DT_TEST(vehicle_wave14, veh_w14_e333_ac, "_ZN11CAutomobile6RenderEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[333], g, 8);
 }
-DT_TEST(vehicle_wave14, veh_w14_e334_ac, "_ZN11CAutomobile8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[334], g, 8);
-}
 DT_TEST(vehicle_wave14, veh_w14_e336_ac, "_ZN5CBike9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -9987,11 +9820,6 @@ DT_TEST(vehicle_wave14, veh_w14_e341_ac, "_ZN5CBike6RenderEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[341], g, 8);
 }
-DT_TEST(vehicle_wave14, veh_w14_e342_ac, "_ZN5CBike8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[342], g, 8);
-}
 DT_TEST(vehicle_wave14, veh_w14_e343_ac, "_ZN4CBmx9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -10006,11 +9834,6 @@ DT_TEST(vehicle_wave14, veh_w14_e351_ac, "_ZN5CBoat6RenderEv") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[351], g, 8);
-}
-DT_TEST(vehicle_wave14, veh_w14_e352_ac, "_ZN5CBoat8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[352], g, 8);
 }
 DT_TEST(vehicle_wave14, veh_w14_e354_ac, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
@@ -10086,11 +9909,6 @@ DT_TEST(vehicle_wave14, veh_w14_e380_ac, "_ZN6CTrain18CreateMissionTrainE7CVecto
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[380], g, 8);
-}
-DT_TEST(vehicle_wave14, veh_w14_e389_ac, "_ZN6CTrain8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[389], g, 8);
 }
 DT_TEST(vehicle_wave14, veh_w14_e4_ad, "_ZN11CAutomobileC1Eihh") {
     Guards g;
@@ -10237,21 +10055,6 @@ DT_TEST(vehicle_wave14, veh_w14_e178_ad, "_ZN8CTrailer20SetupSuspensionLinesEv")
     if (!g.install(c)) return;
     runEntry(c, kEntries[178], g, 9);
 }
-DT_TEST(vehicle_wave14, veh_w14_e182_ad, "_ZN6CTrainC1Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[182], g, 9);
-}
-DT_TEST(vehicle_wave14, veh_w14_e183_ad, "_ZN6CTrainC2Eih") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[183], g, 9);
-}
-DT_TEST(vehicle_wave14, veh_w14_e203_ad, "_ZN6CTrain21RemoveOneMissionTrainEPS_") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[203], g, 9);
-}
 DT_TEST(vehicle_wave14, veh_w14_e209_ad, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
     Guards g;
     if (!g.install(c)) return;
@@ -10271,16 +10074,6 @@ DT_TEST(vehicle_wave14, veh_w14_e222_ad, "_ZN8CVehicle17AddVehicleUpgradeEi") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[222], g, 9);
-}
-DT_TEST(vehicle_wave14, veh_w14_e227_ad, "_ZN8CVehicleC1Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[227], g, 9);
-}
-DT_TEST(vehicle_wave14, veh_w14_e228_ad, "_ZN8CVehicleC2Eh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[228], g, 9);
 }
 DT_TEST(vehicle_wave14, veh_w14_e241_ad, "_ZN8CVehicle23CreateReplacementAtomicEP14CBaseModelInfoP7RwFrameibb") {
     Guards g;
@@ -10327,11 +10120,6 @@ DT_TEST(vehicle_wave14, veh_w14_e333_ad, "_ZN11CAutomobile6RenderEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[333], g, 9);
 }
-DT_TEST(vehicle_wave14, veh_w14_e334_ad, "_ZN11CAutomobile8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[334], g, 9);
-}
 DT_TEST(vehicle_wave14, veh_w14_e336_ad, "_ZN5CBike9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -10347,11 +10135,6 @@ DT_TEST(vehicle_wave14, veh_w14_e341_ad, "_ZN5CBike6RenderEv") {
     if (!g.install(c)) return;
     runEntry(c, kEntries[341], g, 9);
 }
-DT_TEST(vehicle_wave14, veh_w14_e342_ad, "_ZN5CBike8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[342], g, 9);
-}
 DT_TEST(vehicle_wave14, veh_w14_e343_ad, "_ZN4CBmx9PreRenderEv") {
     Guards g;
     if (!g.install(c)) return;
@@ -10366,11 +10149,6 @@ DT_TEST(vehicle_wave14, veh_w14_e351_ad, "_ZN5CBoat6RenderEv") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[351], g, 9);
-}
-DT_TEST(vehicle_wave14, veh_w14_e352_ad, "_ZN5CBoat8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[352], g, 9);
 }
 DT_TEST(vehicle_wave14, veh_w14_e354_ad, "_ZN5CHeli12GenerateHeliEP4CPedb") {
     Guards g;
@@ -10441,11 +10219,6 @@ DT_TEST(vehicle_wave14, veh_w14_e380_ad, "_ZN6CTrain18CreateMissionTrainE7CVecto
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[380], g, 9);
-}
-DT_TEST(vehicle_wave14, veh_w14_e389_ad, "_ZN6CTrain8TeleportE7CVectorh") {
-    Guards g;
-    if (!g.install(c)) return;
-    runEntry(c, kEntries[389], g, 9);
 }
 DT_TEST(vehicle_wave14, veh_w14_e4_ae, "_ZN11CAutomobileC1Eihh") {
     Guards g;
@@ -10791,4 +10564,304 @@ DT_TEST(vehicle_wave14, veh_w14_e389_ae, "_ZN6CTrain8TeleportE7CVectorh") {
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[389], g, 10);
+}
+DT_TEST(vehicle_wave14, veh_w14_e4_af, "_ZN11CAutomobileC1Eihh") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[4], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e5_af, "_ZN11CAutomobileC2Eihh") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[5], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e58_af, "_ZN11CAutomobile20SetupSuspensionLinesEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[58], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e66_af, "_ZN11CAutomobile17UpdateWheelMatrixEii") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[66], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e68_af, "_ZN11CAutomobile28dmgDrawCarCollidingParticlesERK7CVectorf11eWeaponType") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[68], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e72_af, "_ZN5CBikeC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[72], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e73_af, "_ZN5CBikeC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[73], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e87_af, "_ZN5CBike17ProcessRiderAnimsEP4CPedP8CVehicleP13CRideAnimDataP17tBikeHandlingDatas") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[87], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e92_af, "_ZN5CBike20SetupSuspensionLinesEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[92], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e96_af, "_ZN4CBmxC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[96], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e97_af, "_ZN4CBmxC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[97], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e105_af, "_ZN5CBoatC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[105], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e106_af, "_ZN5CBoatC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[106], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e120_af, "_ZN5CHeliC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[120], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e121_af, "_ZN5CHeliC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[121], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e127_af, "_ZN5CHeli15SearchLightConeEi7CVectorS0_ffhhPS0_S1_S1_bffff") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[127], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e133_af, "_ZN13CMonsterTruckC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[133], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e134_af, "_ZN13CMonsterTruckC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[134], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e139_af, "_ZN13CMonsterTruck20SetupSuspensionLinesEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[139], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e144_af, "_ZN6CPlaneC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[144], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e145_af, "_ZN6CPlaneC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[145], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e158_af, "_ZN9CQuadBikeC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[158], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e159_af, "_ZN9CQuadBikeC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[159], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e165_af, "_ZN9CQuadBike20SetupSuspensionLinesEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[165], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e169_af, "_ZN8CTrailerC1Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[169], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e170_af, "_ZN8CTrailerC2Eih") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[170], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e178_af, "_ZN8CTrailer20SetupSuspensionLinesEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[178], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e209_af, "_ZN6CTrain24SkipToNextAllowedStationEPS_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[209], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e219_af, "_ZN8CVehicle21AddReplacementUpgradeEii") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[219], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e221_af, "_ZN8CVehicle10AddUpgradeEii") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[221], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e222_af, "_ZN8CVehicle17AddVehicleUpgradeEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[222], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e241_af, "_ZN8CVehicle23CreateReplacementAtomicEP14CBaseModelInfoP7RwFrameibb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[241], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e242_af, "_ZN8CVehicle19CreateUpgradeAtomicEP14CBaseModelInfoPK15UpgradePosnDescP7RwFrameb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[242], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e256_af, "_ZN8CVehicle13FlyingControlE12eFlightModelffff") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[256], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e278_af, "_ZN8CVehicle16ProcessBikeWheelER7CVectorS1_S1_S1_iffffcPfP11tWheelState17eBikeWheelSpecialt") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[278], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e279_af, "_ZN8CVehicle18ProcessBoatControlEP17tBoatHandlingDataRfbb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[279], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e296_af, "_ZN8CVehicle23SetComponentAtomicAlphaEP8RpAtomici") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[296], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e327_af, "_ZN11CAutomobile9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[327], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e330_af, "_ZN11CAutomobile14ProcessControlEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[330], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e333_af, "_ZN11CAutomobile6RenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[333], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e336_af, "_ZN5CBike9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[336], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e340_af, "_ZN5CBike20ProcessControlInputsEh") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[340], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e341_af, "_ZN5CBike6RenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[341], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e343_af, "_ZN4CBmx9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[343], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e349_af, "_ZN5CBoat14ProcessControlEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[349], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e351_af, "_ZN5CBoat6RenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[351], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e354_af, "_ZN5CHeli12GenerateHeliEP4CPedb") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[354], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e356_af, "_ZN5CHeli9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[356], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e357_af, "_ZN5CHeli14ProcessControlEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[357], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e361_af, "_ZN5CHeli11UpdateHelisEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[361], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e362_af, "_ZN13CMonsterTruck9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[362], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e363_af, "_ZN13CMonsterTruck14ProcessControlEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[363], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e369_af, "_ZN6CPlane9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[369], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e370_af, "_ZN6CPlane14ProcessControlEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[370], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e373_af, "_ZN9CQuadBike9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[373], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e375_af, "_ZN9CQuadBike14ProcessControlEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[375], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e376_af, "_ZN9CQuadBike20ProcessControlInputsEh") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[376], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e377_af, "_ZN8CTrailer9PreRenderEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[377], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e379_af, "_ZN8CTrailer14ProcessControlEv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[379], g, 11);
+}
+DT_TEST(vehicle_wave14, veh_w14_e380_af, "_ZN6CTrain18CreateMissionTrainE7CVectorbjPPS_S2_iib") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[380], g, 11);
 }

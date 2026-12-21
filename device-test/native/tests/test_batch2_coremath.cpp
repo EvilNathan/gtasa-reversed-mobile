@@ -817,6 +817,10 @@ std::string ptrTag(const void* ptr) {
         return "VT+" +
                num((long long)(a -
                                reinterpret_cast<uintptr_t>(g_vtbl)));
+    for (int i = 0; i < 2; ++i)
+        for (int s = 0; s < 2; ++s)
+            if (ptr == g_callbackFn[i][s] && ptr)
+                return std::string("CB:") + kCallbackNames[i];
     for (int i = 0; i < kNumGlobals; ++i)
         for (int s = 0; s < 2; ++s) {
             uintptr_t b =
@@ -825,10 +829,6 @@ std::string ptrTag(const void* ptr) {
                 return std::string("G:") + g_globals[i].name + "+" +
                        num((long long)(a - b));
         }
-    for (int i = 0; i < 2; ++i)
-        for (int s = 0; s < 2; ++s)
-            if (ptr == g_callbackFn[i][s] && ptr)
-                return std::string("CB:") + kCallbackNames[i];
     // batch44: temp stack badan klaim (dtor this
     // CColModel/CMatrix, ref CVector/CRect) alamatnya
     // beda antar sisi; label saja (pola batch*_world).
@@ -2591,6 +2591,15 @@ DT_TEST(batch2_coremath, batch2_coremath_d0,
              // F7+0x18 orig 0 rev &gDummyMatrix dan
              // VIRT@72 hilang di rev.
              at<void*>(fab(7), 0x18) = nullptr;
+             // batch54: D0 CPlaceable orig tidak me-reset
+             // vptr (badan ter-inline, pola dummy-store),
+             // rev me-reset ke vtable CPlaceable rev;
+             // CEntity D0 orig lalu dispatch virtual
+             // DeleteRwObject lewat vtable fabrikasi
+             // (VIRT@72), rev devirtualisasi. Seed ulang
+             // vptr fabrikasi: dispatch simetris kedua
+             // sisi, want VIRT@72 terpenuhi orig+rev.
+             seedVptr(fab(7));
              void* r2 = callClaim<D0Fn>("CEntity::~CEntity", f[1],
                                         (void*)fab(7));
              return ptrTag(r0) + "," + ptrTag(r1) + "," + ptrTag(r2);

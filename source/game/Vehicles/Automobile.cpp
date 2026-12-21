@@ -697,24 +697,32 @@ void CAutomobile::SetupSuspensionLines() {
 
     float springFactor =
         1.0f - 1.0f / (pHandling->fSuspensionForce * 4.0f);
-    // Orig fnmsub + fmadd (0x66F034/0x66F038, batch51).
+    // Orig fnmsub + fmadd (0x66F034/0x66F038): fnmsub
+    // Rd,Rn,Rm,Ra is Rn*Rm-Ra, not Ra-Rn*Rm (batch53
+    // mode-10 height sign proved the rev form flipped:
+    // ws0/z0 orig +0.1 vs rev -0.1, ws2/z5 orig
+    // -3.8999996 vs rev +5.8999996). Same for the
+    // wheel heights fnmsub at 0x66F070..0x66F098:
+    // wheelScale*0.5 - height.
     m_fHeightAboveRoad = std::fma(
         modelInfo->m_wheelScale, 0.5f,
-        std::fma(-m_fSuspensionLength[0], springFactor,
-                 colData->m_pLineArray[0].m_vecStart.z));
+        std::fma(m_fSuspensionLength[0], springFactor,
+                 -colData->m_pLineArray[0].m_vecStart.z));
     m_fRearHeightAboveRoad = std::fma(
         modelInfo->m_wheelScaleRear, 0.5f,
-        std::fma(-m_fSuspensionLength[3], springFactor,
-                 colData->m_pLineArray[3].m_vecStart.z));
+        std::fma(m_fSuspensionLength[3], springFactor,
+                 -colData->m_pLineArray[3].m_vecStart.z));
     // Front height used for all four (quirk).
-    m_aWheelSuspensionHeights[0] =
-        m_fHeightAboveRoad - modelInfo->m_wheelScale * 0.5f;
-    m_aWheelSuspensionHeights[1] =
-        m_fHeightAboveRoad - modelInfo->m_wheelScaleRear * 0.5f;
-    m_aWheelSuspensionHeights[2] =
-        m_fHeightAboveRoad - modelInfo->m_wheelScale * 0.5f;
-    m_aWheelSuspensionHeights[3] =
-        m_fHeightAboveRoad - modelInfo->m_wheelScaleRear * 0.5f;
+    m_aWheelSuspensionHeights[0] = std::fma(
+        modelInfo->m_wheelScale, 0.5f, -m_fHeightAboveRoad);
+    m_aWheelSuspensionHeights[1] = std::fma(
+        modelInfo->m_wheelScaleRear, 0.5f,
+        -m_fHeightAboveRoad);
+    m_aWheelSuspensionHeights[2] = std::fma(
+        modelInfo->m_wheelScale, 0.5f, -m_fHeightAboveRoad);
+    m_aWheelSuspensionHeights[3] = std::fma(
+        modelInfo->m_wheelScaleRear, 0.5f,
+        -m_fHeightAboveRoad);
 
     if (colData->m_pLineArray[0].m_vecEnd.z <
         colModel->m_boxBound.m_vecMin.z)
@@ -1932,7 +1940,7 @@ bool CAutomobile::BurstTyre(uint8 component, bool physicalEffect) {
                                mat.yx * force * m_fTurnMass,
                                mat.zx * force * m_fTurnMass),
                        CVector(mat.xy, mat.yy, mat.zy));
-        At<uint8>(this, 0x1B8) = 0; // fake physics (INFERENSI)
+        m_nNoOfStaticFrames = 0; // orig +0xE8
     }
     return true;
 }
@@ -5778,10 +5786,14 @@ void CAutomobile::ProcessControl() {
             if (dx * dx + dy * dy + dz * dz < 2500.0f)
                 resetSpeed = false;
         }
+        // Static-frame counter is CPhysical +0xE8
+        // (orig ldrb/strb [x19,#0xE8] 0x674F5C/0x674BE4);
+        // rev wrote +0x1B8, inside the embedded audio
+        // entity (batch53 ProcessControl @440 rev=01).
         if (!resetSpeed && !idle) {
-            At<uint8>(this, 0x1B8) = 0;
+            m_nNoOfStaticFrames = 0;
         } else {
-            uint8& fake = At<uint8>(this, 0x1B8);
+            uint8& fake = m_nNoOfStaticFrames;
             ++fake;
             if (fake > 10 || idle) {
                 if (!idle || fake > 10)
@@ -5803,7 +5815,7 @@ void CAutomobile::ProcessControl() {
             m_nModelIndex == 539 ||
             (CCheat::m_aCheatsActive[56] && shallowWater)) {
             skipPhysics = false;
-            At<uint8>(this, 0x1B8) = 0;
+            m_nNoOfStaticFrames = 0;
         }
     }
     for (CPhysical* ground : m_aGroundPhysicalPtrs) {
@@ -5818,7 +5830,7 @@ void CAutomobile::ProcessControl() {
     }
     if (At<uint8>(this, 0x56D) & 0x40) {
         skipPhysics = false;
-        At<uint8>(this, 0x1B8) = 0;
+        m_nNoOfStaticFrames = 0;
     }
     VehicleDamage(0.0f, 11, nullptr, nullptr, nullptr,
                   static_cast<eWeaponType>(49));
@@ -6264,7 +6276,7 @@ void CAutomobile::ProcessControl() {
             if (towingStill && touchedPrev) {
                 if (m_nModelIndex == 539 ||
                     CCheat::m_aCheatsActive[56])
-                    At<uint8>(this, 0x1B8) = 0;
+                    m_nNoOfStaticFrames = 0;
                 else {
                     m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
                     m_vecTurnSpeed.z = 0.0f;
