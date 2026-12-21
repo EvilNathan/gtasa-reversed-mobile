@@ -313,7 +313,7 @@ enum class Handler {
     strcmp_, sprintf_, sscanf_, sin_, cos_, atan2_, log_,
     ldexp_, stackfail, placefurn, onwall, incorner,
     findempty, randomtile, tilecentre, matctor,
-    mattranslate, strcpy_, multiply3x3, memcpy_, strchr_, strrchr_, strcasecmp_, strncasecmp_, strncmp_, malloc_, fopen_, guardacq, hashkey, finditem, loadline2, getipldef, forallmatching, tellgangs, getzoneinfo, chunkheader, trianglepoint, colsphere, matcopy, rwmatinvert, rwmatscale, rwmattranslate, normalisemag, ostime, waterlevel, processlos, transformpoint, loadlinefile, createfx
+    mattranslate, strcpy_, multiply3x3, memcpy_, strchr_, strrchr_, strcasecmp_, strncasecmp_, strncmp_, malloc_, fopen_, guardacq, hashkey, finditem, loadline2, getipldef, forallmatching, tellgangs, getzoneinfo, chunkheader, trianglepoint, colsphere, matcopy, rwmatinvert, rwmatscale, rwmattranslate, normalisemag, ostime, waterlevel, processlos, transformpoint, loadlinefile, createfx, strlen_
 };
 struct SinkDesc {
     const char* name;
@@ -676,7 +676,7 @@ const SinkDesc kSinks[] = {
     {"memcpy", "memcpy", 0x0, 0, 0, 0, Ret::I, Handler::memcpy_},
     {"strcasecmp", "strcasecmp", 0x0, 0, 0, 0, Ret::I, Handler::strcasecmp_},
     {"strchr", "strchr", 0x0, 0, 0, 0, Ret::I, Handler::strchr_},
-    {"strlen", "strlen", 0x0, 0, 0, 0, Ret::I, Handler::int_},
+    {"strlen", "strlen", 0x0, 1, 0, 0, Ret::I, Handler::strlen_},
     {"strncasecmp", "strncasecmp", 0x0, 0, 0, 0, Ret::I, Handler::strncasecmp_},
     {"strncmp", "strncmp", 0x0, 0, 0, 0, Ret::I, Handler::strncmp_},
     {"strrchr", "strrchr", 0x0, 0, 0, 0, Ret::I, Handler::strrchr_},
@@ -1012,22 +1012,39 @@ void runHandler(int sink, RecArgs& a) {
             *reinterpret_cast<void**>(a.x[2]) = retPtr(sink);
         a.retI = g_pre.retBool[sink][ci] ? 1 : 0;
         break;
-    case Handler::memset_:
-        if (a.x[0])
-            std::memset((void*)a.x[0], (int)a.x[1],
-                        (size_t)a.x[2]);
+    case Handler::memset_: {
+        // Loop manual: slot GOT memset sedang ter-patch ke
+        // recorder ini; std::memset di sini rekursi tak
+        // berujung (akar crash grup memset batch44).
+        unsigned char* d = (unsigned char*)a.x[0];
+        if (d)
+            for (size_t i = 0; i < (size_t)a.x[2]; ++i)
+                d[i] = (unsigned char)a.x[1];
         a.retI = a.x[0];
-        break;
-    case Handler::strncpy_:
-        if (a.x[0] && a.x[1])
-            std::strncpy((char*)a.x[0], (const char*)a.x[1],
-                         (size_t)a.x[2]);
+        break; }
+    case Handler::strncpy_: {
+        char* d = (char*)a.x[0];
+        const char* s = (const char*)a.x[1];
+        if (d && s) {
+            size_t i = 0;
+            for (; i < (size_t)a.x[2] && s[i]; ++i) d[i] = s[i];
+            for (; i < (size_t)a.x[2]; ++i) d[i] = 0;
+        }
         a.retI = a.x[0];
-        break;
-    case Handler::strcmp_:
-        a.retI = (uint64_t)(int64_t)std::strcmp(
-            (const char*)a.x[0], (const char*)a.x[1]);
-        break;
+        break; }
+    case Handler::strcmp_: {
+        const unsigned char* s =
+            (const unsigned char*)a.x[0];
+        const unsigned char* t =
+            (const unsigned char*)a.x[1];
+        int r = 0;
+        if (s && t) {
+            size_t i = 0;
+            while (s[i] && s[i] == t[i]) ++i;
+            r = (int)s[i] - (int)t[i];
+        }
+        a.retI = (uint64_t)(int64_t)r;
+        break; }
     case Handler::sprintf_: {
         // Subset format %s/%d/%f/%% nyata; argumen
         // sesudah format di x2.. (variadic AAPCS).
@@ -1061,7 +1078,10 @@ void runHandler(int sink, RecArgs& a) {
             }
             res += buf;
         }
-        if (dst) std::strcpy(dst, res.c_str());
+        if (dst) {
+            size_t i = 0;
+            while ((dst[i] = res.c_str()[i]) != 0) ++i;
+        }
         a.retI = res.size();
         break;
     }
@@ -1087,7 +1107,7 @@ void runHandler(int sink, RecArgs& a) {
                 while (p[n] && p[n] != ' ' && p[n] != '\t' &&
                        p[n] != '\n')
                     ++n;
-                std::memcpy(dst, p, (size_t)n);
+                for (int i = 0; i < n; ++i) dst[i] = p[i];
                 dst[n] = 0;
                 p += n;
                 ++matched;
@@ -1198,11 +1218,15 @@ void runHandler(int sink, RecArgs& a) {
             f[0] = argF(a, 0); f[1] = argF(a, 1); f[2] = argF(a, 2);
         }
         break;
-    case Handler::strcpy_:
-        if (a.x[0] && a.x[1])
-            std::strcpy((char*)a.x[0], (const char*)a.x[1]);
+    case Handler::strcpy_: {
+        char* d = (char*)a.x[0];
+        const char* s = (const char*)a.x[1];
+        if (d && s) {
+            size_t i = 0;
+            while ((d[i] = s[i]) != 0) ++i;
+        }
         a.retI = a.x[0];
-        break;
+        break; }
     case Handler::multiply3x3: {
         const float* m = reinterpret_cast<const float*>(a.x[0]);
         Vec v = *asVec(a.x[1]);
@@ -1212,20 +1236,89 @@ void runHandler(int sink, RecArgs& a) {
         break;
     }
 
-    case Handler::memcpy_:
-        if (a.x[0] && a.x[1] && a.x[2] < 0x100000)
-            std::memmove((void*)a.x[0], (const void*)a.x[1], (size_t)a.x[2]);
-        a.retI = a.x[0]; break;
-    case Handler::strchr_:
-        a.retI = (uint64_t)(a.x[0] ? std::strchr((const char*)a.x[0], (int)a.x[1]) : nullptr); break;
-    case Handler::strrchr_:
-        a.retI = (uint64_t)(a.x[0] ? std::strrchr((const char*)a.x[0], (int)a.x[1]) : nullptr); break;
-    case Handler::strcasecmp_:
-        a.retI = (uint64_t)(int64_t)strcasecmp((const char*)a.x[0], (const char*)a.x[1]); break;
-    case Handler::strncasecmp_:
-        a.retI = (uint64_t)(int64_t)strncasecmp((const char*)a.x[0], (const char*)a.x[1], (size_t)a.x[2]); break;
-    case Handler::strncmp_:
-        a.retI = (uint64_t)(int64_t)std::strncmp((const char*)a.x[0], (const char*)a.x[1], (size_t)a.x[2]); break;
+    case Handler::memcpy_: {
+        unsigned char* d = (unsigned char*)a.x[0];
+        const unsigned char* s =
+            (const unsigned char*)a.x[1];
+        if (d && s && a.x[2] < 0x100000) {
+            if (d < s)
+                for (size_t i = 0; i < (size_t)a.x[2]; ++i)
+                    d[i] = s[i];
+            else
+                for (size_t i = (size_t)a.x[2]; i-- > 0;)
+                    d[i] = s[i];
+        }
+        a.retI = a.x[0]; break; }
+    case Handler::strchr_: {
+        const char* s = (const char*)a.x[0];
+        const char* r = nullptr;
+        if (s) {
+            size_t i = 0;
+            while (true) {
+                if (s[i] == (char)a.x[1]) { r = s + i; break; }
+                if (!s[i]) break;
+                ++i;
+            }
+        }
+        a.retI = (uint64_t)r; break; }
+    case Handler::strrchr_: {
+        const char* s = (const char*)a.x[0];
+        const char* r = nullptr;
+        if (s)
+            for (size_t i = 0;; ++i) {
+                if (s[i] == (char)a.x[1]) r = s + i;
+                if (!s[i]) break;
+            }
+        a.retI = (uint64_t)r; break; }
+    case Handler::strcasecmp_: {
+        const unsigned char* s =
+            (const unsigned char*)a.x[0];
+        const unsigned char* t =
+            (const unsigned char*)a.x[1];
+        auto low = [](unsigned char c) {
+            return (c >= 'A' && c <= 'Z')
+                       ? (unsigned char)(c + 32) : c;
+        };
+        int r = 0;
+        if (s && t) {
+            size_t i = 0;
+            while (s[i] && low(s[i]) == low(t[i])) ++i;
+            r = (int)low(s[i]) - (int)low(t[i]);
+        }
+        a.retI = (uint64_t)(int64_t)r; break; }
+    case Handler::strncasecmp_: {
+        const unsigned char* s =
+            (const unsigned char*)a.x[0];
+        const unsigned char* t =
+            (const unsigned char*)a.x[1];
+        auto low = [](unsigned char c) {
+            return (c >= 'A' && c <= 'Z')
+                       ? (unsigned char)(c + 32) : c;
+        };
+        int r = 0;
+        if (s && t)
+            for (size_t i = 0; i < (size_t)a.x[2]; ++i) {
+                r = (int)low(s[i]) - (int)low(t[i]);
+                if (r || !s[i]) break;
+            }
+        a.retI = (uint64_t)(int64_t)r; break; }
+    case Handler::strncmp_: {
+        const unsigned char* s =
+            (const unsigned char*)a.x[0];
+        const unsigned char* t =
+            (const unsigned char*)a.x[1];
+        int r = 0;
+        if (s && t)
+            for (size_t i = 0; i < (size_t)a.x[2]; ++i) {
+                r = (int)s[i] - (int)t[i];
+                if (r || !s[i]) break;
+            }
+        a.retI = (uint64_t)(int64_t)r; break; }
+    case Handler::strlen_: {
+        const char* s = (const char*)a.x[0];
+        size_t n = 0;
+        if (s) while (s[n]) ++n;
+        a.retI = n; break; }
     case Handler::malloc_:
         a.retI = reinterpret_cast<uint64_t>(retPtr(sink)); break;
     case Handler::fopen_:
@@ -2214,14 +2307,14 @@ void seedInfoB4(int model,int status,int flags,int cdSize,int next,int prev){
     *reinterpret_cast<uint32_t*>(info+8)=100;*reinterpret_cast<uint32_t*>(info+0xC)=(uint32_t)cdSize;info[0x10]=(uint8_t)status;
 }
 void seedStreamGlobals(int variant){
-    gI32("_ZN10CStreaming18ms_memoryAvailableE",0,25600000); gI32("_ZN10CStreaming23desiredNumVehiclesLoadedE",0,12);
+    gI32("_ZN10CStreaming18ms_memoryAvailableE",0,25600000); gI32("_ZN10CStreaming24desiredNumVehiclesLoadedE",0,12);
     gU8("_ZL29bLoadVehiclesWhenLoadingScene",0,1);
     int info=globIdx("_ZN10CStreaming16ms_aInfoForModelE");
     if(info>=0){gRawPtr("_ZN14CStreamingInfo13ms_pArrayBaseE",0,glob(g_side,info));
       gRawPtr("_ZN10CStreaming19ms_pStartLoadedListE",0,glob(g_side,info));
       gRawPtr("_ZN10CStreaming17ms_pEndLoadedListE",0,glob(g_side,info)+0x14);
-      gRawPtr("_ZN10CStreaming21ms_pStartRequestedListE",0,glob(g_side,info)+2*0x14);
-      gRawPtr("_ZN10CStreaming19ms_pEndRequestedListE",0,glob(g_side,info)+3*0x14);}
+      gRawPtr("_ZN10CStreaming22ms_pStartRequestedListE",0,glob(g_side,info)+2*0x14);
+      gRawPtr("_ZN10CStreaming20ms_pEndRequestedListE",0,glob(g_side,info)+3*0x14);}
     seedInfoB4(0,1,2,3,7,-1); seedInfoB4(1,1,2,3,-1,0); seedInfoB4(2,2,2,3,7,3); seedInfoB4(3,0,0,0,-1,2);
     const int models[]={7,123,290,400,1000,20001,25001,25256,25512,25576,26231};
     for(int m:models)seedInfoB4(m,1,2,3,-1,-1);
@@ -2229,10 +2322,10 @@ void seedStreamGlobals(int variant){
     if(variant)seedInfoB4(7,2,18,3,1,0);
     gI32("_ZN10CStreaming21ms_numModelsRequestedE",0,1); gI32("_ZN10CStreaming13ms_memoryUsedE",0,100000);
     gI32("_ZN10CStreaming16ms_numPedsLoadedE",0,3); gI32("_ZN10CStreaming22ms_numPriorityRequestsE",0,1);
-    gI32("_ZN10CStreaming14ms_channelErrorE",0,-1); gI32("_ZN10CStreaming16ms_bIsInitialisedE",0,1);
+    gI32("_ZN10CStreaming15ms_channelErrorE",0,-1); gI32("_ZN10CStreaming17ms_bIsInitialisedE",0,1);
     int ch=globIdx("_ZN10CStreaming10ms_channelE");
     if(ch>=0)for(int c=0;c<2;++c){unsigned char* p=glob(g_side,ch)+c*0x98;for(int i=0;i<16;++i)*reinterpret_cast<int32_t*>(p+i*4)=-1;*reinterpret_cast<int32_t*>(p)=7;*reinterpret_cast<int32_t*>(p+0x80)=variant?1:0;*reinterpret_cast<int32_t*>(p+0x84)=-600;*reinterpret_cast<int32_t*>(p+0x8C)=3;}
-    gI32("_ZN10CStreaming22ms_streamingBufferSizeE",0,16); gPtr("_ZN10CStreaming18ms_pStreamingBufferE",0,19); gPtr("_ZN10CStreaming18ms_pStreamingBufferE",8,20);
+    gI32("_ZN10CStreaming22ms_streamingBufferSizeE",0,16); gPtr("_ZN10CStreaming19ms_pStreamingBufferE",0,19); gPtr("_ZN10CStreaming19ms_pStreamingBufferE",8,20);
     int files=globIdx("_ZN10CStreaming8ms_filesE");
     if(files>=0){std::strcpy((char*)glob(g_side,files),"TEXDB\\GTA3.IMG");*reinterpret_cast<int32_t*>(glob(g_side,files)+0x2C)=111;}
     gI32("_ZL15gGta3ImageIndex",0,0); gPtr("_ZN9CPopCycle15m_pCurrZoneInfoE",0,19);
@@ -2269,7 +2362,7 @@ void seedIplB4(int variant){
     def(2,"gen_int1_stream",-100,100,100,-100,variant?1:0,1);
     def(3,"lae2",-100,100,100,-100,1,0);
     std::memcpy(fab(g_side,9),fab(g_side,23)+0x34,0x34);
-    gPtr("_ZN9CIplStore8ms_pPoolE",0,10); gPtr("_ZN9CIplStore11ms_pQuadTreeE",0,21);
+    gPtr("_ZN9CIplStore8ms_pPoolE",0,10); gPtr("_ZN9CIplStore12ms_pQuadTreeE",0,21);
     seedInfoB4(25256,0,2,3,-1,-1); seedInfoB4(25257,0,2,3,-1,-1);
 }
 // ---------------------------------------------------------- batch5

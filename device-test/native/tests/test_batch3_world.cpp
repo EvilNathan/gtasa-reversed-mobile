@@ -805,22 +805,39 @@ void runHandler(int sink, RecArgs& a) {
             *reinterpret_cast<void**>(a.x[2]) = retPtr(sink);
         a.retI = g_pre.retBool[sink][ci] ? 1 : 0;
         break;
-    case Handler::memset_:
-        if (a.x[0])
-            std::memset((void*)a.x[0], (int)a.x[1],
-                        (size_t)a.x[2]);
+    case Handler::memset_: {
+        // Loop manual: slot GOT memset sedang ter-patch ke
+        // recorder ini; std::memset di sini rekursi tak
+        // berujung (akar crash grup memset batch44).
+        unsigned char* d = (unsigned char*)a.x[0];
+        if (d)
+            for (size_t i = 0; i < (size_t)a.x[2]; ++i)
+                d[i] = (unsigned char)a.x[1];
         a.retI = a.x[0];
-        break;
-    case Handler::strncpy_:
-        if (a.x[0] && a.x[1])
-            std::strncpy((char*)a.x[0], (const char*)a.x[1],
-                         (size_t)a.x[2]);
+        break; }
+    case Handler::strncpy_: {
+        char* d = (char*)a.x[0];
+        const char* s = (const char*)a.x[1];
+        if (d && s) {
+            size_t i = 0;
+            for (; i < (size_t)a.x[2] && s[i]; ++i) d[i] = s[i];
+            for (; i < (size_t)a.x[2]; ++i) d[i] = 0;
+        }
         a.retI = a.x[0];
-        break;
-    case Handler::strcmp_:
-        a.retI = (uint64_t)(int64_t)std::strcmp(
-            (const char*)a.x[0], (const char*)a.x[1]);
-        break;
+        break; }
+    case Handler::strcmp_: {
+        const unsigned char* s =
+            (const unsigned char*)a.x[0];
+        const unsigned char* t =
+            (const unsigned char*)a.x[1];
+        int r = 0;
+        if (s && t) {
+            size_t i = 0;
+            while (s[i] && s[i] == t[i]) ++i;
+            r = (int)s[i] - (int)t[i];
+        }
+        a.retI = (uint64_t)(int64_t)r;
+        break; }
     case Handler::sprintf_: {
         // Subset format %s/%d/%f/%% nyata; argumen
         // sesudah format di x2.. (variadic AAPCS).
@@ -854,7 +871,10 @@ void runHandler(int sink, RecArgs& a) {
             }
             res += buf;
         }
-        if (dst) std::strcpy(dst, res.c_str());
+        if (dst) {
+            size_t i = 0;
+            while ((dst[i] = res.c_str()[i]) != 0) ++i;
+        }
         a.retI = res.size();
         break;
     }
@@ -877,7 +897,7 @@ void runHandler(int sink, RecArgs& a) {
                 while (p[n] && p[n] != ' ' && p[n] != '\t' &&
                        p[n] != '\n')
                     ++n;
-                std::memcpy(dst, p, (size_t)n);
+                for (int i = 0; i < n; ++i) dst[i] = p[i];
                 dst[n] = 0;
                 p += n;
                 ++matched;
@@ -988,11 +1008,15 @@ void runHandler(int sink, RecArgs& a) {
             f[0] = argF(a, 0); f[1] = argF(a, 1); f[2] = argF(a, 2);
         }
         break;
-    case Handler::strcpy_:
-        if (a.x[0] && a.x[1])
-            std::strcpy((char*)a.x[0], (const char*)a.x[1]);
+    case Handler::strcpy_: {
+        char* d = (char*)a.x[0];
+        const char* s = (const char*)a.x[1];
+        if (d && s) {
+            size_t i = 0;
+            while ((d[i] = s[i]) != 0) ++i;
+        }
         a.retI = a.x[0];
-        break;
+        break; }
     case Handler::multiply3x3: {
         const float* m = reinterpret_cast<const float*>(a.x[0]);
         Vec v = *asVec(a.x[1]);
@@ -1092,7 +1116,7 @@ uint64_t recInt(REC_PARAMS) {
         Handler h = kSinks[I].handler;
         if (h == Handler::memset_ || h == Handler::strncpy_ ||
             h == Handler::strcmp_ || h == Handler::sprintf_ ||
-            h == Handler::sscanf_) {
+            h == Handler::sscanf_ || h == Handler::strcpy_) {
             runHandler(I, a);
             return a.retI;
         }

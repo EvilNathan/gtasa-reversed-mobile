@@ -607,3 +607,27 @@ library 1.619. Vetoed 28. batch2/3/4_coremath jsonl ditolak apply
 (record fail detail kosong dari crash-guard; pass-nya 1/grup belum
 ter-apply, perbaiki format record batch45). Hasil
 ~/workspace/gtasa-results/2026-12-21-batch44/.
+
+## 2026-12-21 batch45 fix + rerun
+
+6 worker slice paralel (vehicle, hud, ped, world, coremath,
+wave15-audio) + opencode muse-ember-1.1-free timeout 240s tanpa
+output (bridge tetap belum terbukti). Fix: vehicle mode-4 tiga akar
+hilir (urutan null m_pRwObject, m_pAudioEventVolumes, fake
+RwEngineInstance), hud mode-7 _ab 133 case font/file sandbox,
+ped mode-4 _y 18 case palette/clothes RW, world rekursi memset
+recorder + nama seed mangling + PostEffects ms_imf, coremath spec
+arg kecil y/o/z/h/t + LoadOcclusionVolume, wave15 mask pad
+RwObject + RwMeshOp tristrip + AEVehicleAudioEntity static.
+APK cases=16143 signer 4027eaca. Rerun SM-A5560 20 grup:
+vehicle_wave14 305 pass (282), hud_wave15 834 (809), ped_wave13
+388, batch5_coremath 10/12, wave23 7/10, wave15 348 (380, fail
+naik dari mask/heapLike lebih ketat — veto membesar).
+batch2_coremath.jsonl masih ditolak apply (fail detail kosong
+batch2_coremath_init; akar crash di luar jendela armed belum
+tertutup penuh). Apply veto 19 file: raised=31, verified
+14.952 -> 14.983/18.265 (82,03%); game 13.364, library 1.619.
+Vetoed 80. Hasil ~/workspace/gtasa-results/2026-12-21-batch45/.
+Frontier batch46: wave15 fail baru mask/heapLike + veto 80,
+batch2_coremath_init detail, hud _ab crash sisa, vehicle _y sisa
+crash, world Interior/streaming crash sisa, coremath seed crash.

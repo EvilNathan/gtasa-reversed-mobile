@@ -76,8 +76,14 @@ struct RpMeshopStatic {
 VALIDATE_SIZE(RpMeshopStatic, 0x28);
 VALIDATE_OFFSET(RpMeshopStatic, meshTristripMethod, 0x18);
 
-// Original static, zero-initialised in .data (TERAMATI).
-RpMeshopStatic MeshopStatic;
+// Original static: meshTristripMethod initialised to
+// RpBuildMeshGenerateDefaultTriStrip by an ABS64
+// relocation at MeshopStatic+0x18 (TERAMATI .rela.dyn
+// 0x85BF58 -> 0x2C03B8; batch44 rw15_world_02 orig
+// ptrLane=foreign rev=null). The .data bytes alone read
+// zero -- the relocation is the initializer.
+RpMeshopStatic MeshopStatic = {
+    {}, RpBuildMeshGenerateDefaultTriStrip, nullptr};
 
 // Original static inside _rpTriStripTunnelCost, initial 1
 // (TERAMATI .data).

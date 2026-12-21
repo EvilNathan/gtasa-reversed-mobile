@@ -2524,9 +2524,12 @@ void CFileLoader::LoadOcclusionVolume(const char* line,
                 &f[8], &flags);
     float centreZ = f[5] * 0.5f + f[2];
     std::size_t len = std::strlen(filename);
-    bool interior = filename[len - 3] == 'i' &&
-                    filename[len - 2] == 'n' &&
-                    filename[len - 1] == 't';
+    // A/B batch44 + disasm 0x5569E4-0x556A40: cek "int"
+    // di len-7..len-5 (pola *_int.ipl), bukan ekor nama.
+    // Input test "data_int": orig interior=0, rev lama 1.
+    bool interior = filename[len - 7] == 'i' &&
+                    filename[len - 6] == 'n' &&
+                    filename[len - 5] == 't';
     COcclusion_AddOne(f[0], f[1], centreZ, f[3], f[4], f[5], f[6],
                       f[7], f[8], static_cast<uint32>(flags),
                       interior);

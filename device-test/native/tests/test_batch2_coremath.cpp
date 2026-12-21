@@ -287,6 +287,20 @@ void crashHandler(int sig) {
         g_crashSig = sig;
         siglongjmp(g_crashJmp, sig);
     }
+    // batch45: crash di luar armed (snapState/komparasi/
+    // teardown sesudah invoke) JANGAN _exit(128+sig):
+    // loader melihat exit normal tanpa payload -> record
+    // fail detail {} -> apply_verified menolak SELURUH
+    // jsonl (batch44 batch2_coremath_init; pass diag ikut
+    // tak ter-apply). Pulihkan default + unblock +
+    // re-raise: loader emit crash {"crash":"signal N"}
+    // yang diterima apply, summary crash ikut cocok.
+    signal(sig, SIG_DFL);
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, sig);
+    sigprocmask(SIG_UNBLOCK, &set, nullptr);
+    raise(sig);
     _exit(128 + sig);
 }
 const int kCrashSigs[5] = {SIGSEGV, SIGBUS, SIGABRT, SIGILL,
@@ -482,7 +496,7 @@ Sink g_sinks[] = {
     {"_Z16GetFrameNodeNameP7RwFrame", "GetFrameNodeName", "p", 'S', ""},
     {"_Z16RpAtomicSetFrameP8RpAtomicP7RwFrame", "RpAtomicSetFrame", "pp", 'P', ""},
     {"_Z16RwRenderStateSet13RwRenderStatePv", "RwRenderStateSet", "ip", 'I', ""},
-    {"_Z17FindPlayerVehicleib", "FindPlayerVehicle", "ii", 'P', ""},
+    {"_Z17FindPlayerVehicleib", "FindPlayerVehicle", "io", 'P', ""},
     {"_Z19ActivateDirectionalv", "ActivateDirectional", "", 'I', ""},
     {"_Z19RpClumpRemoveAtomicP7RpClumpP8RpAtomic", "RpClumpRemoveAtomic", "pp", 'P', ""},
     {"_Z20RwRasterSetFromImageP8RwRasterP7RwImage", "RwRasterSetFromImage", "pp", 'P', ""},
@@ -492,7 +506,7 @@ Sink g_sinks[] = {
     {"_Z36SetLightColoursForPedsCarsAndObjectsf", "SetLightColoursForPedsCarsAndObjects", "f", 'I', ""},
     {"_Z36WorldReplaceNormalLightsWithScorchedP7RpWorldf", "WorldReplaceNormalLightsWithScorched", "pf", 'I', ""},
     {"_Z9RwIm3DEndv", "RwIm3DEnd", "", 'I', ""},
-    {"_ZN10CCollision16ProcessColModelsERK7CMatrixR9CColModelS2_S4_P9CColPointS6_Pfb", "CCollision::ProcessColModels", "mpmpppri", 'I', ""},
+    {"_ZN10CCollision16ProcessColModelsERK7CMatrixR9CColModelS2_S4_P9CColPointS6_Pfb", "CCollision::ProcessColModels", "mpmpppro", 'I', ""},
     {"_ZN10CMemoryMgr4FreeEPv", "CMemoryMgr::Free", "p", 'I', ""},
     {"_ZN10CMemoryMgr6MallocEm", "CMemoryMgr::Malloc", "i", 'P', "alloc"},
     {"_ZN10CModelInfo12AddTimeModelEi", "CModelInfo::AddTimeModel", "i", 'P', ""},
@@ -504,15 +518,15 @@ Sink g_sinks[] = {
     {"_ZN10CStreaming12RequestModelEii", "CStreaming::RequestModel", "ii", 'I', ""},
     {"_ZN10CStreaming14GetModelCDNameEi", "CStreaming::GetModelCDName", "i", 'S', ""},
     {"_ZN10CWorldScan9ScanWorldEP5RwV2diPFviiE", "CWorldScan::ScanWorld", "pic", 'I', "scanworld"},
-    {"_ZN11CEventGroup3AddER6CEventb", "CEventGroup::Add", "ppi", 'I', ""},
+    {"_ZN11CEventGroup3AddER6CEventb", "CEventGroup::Add", "ppo", 'I', ""},
     {"_ZN11CFileLoader8LoadLineEy", "CFileLoader::LoadLine", "i", 'S', "loadline"},
     {"_ZN11CPopulation9RemovePedEP4CPed", "CPopulation::RemovePed", "p", 'I', ""},
     {"_ZN11CTagManager5IsTagEPK7CEntity", "CTagManager::IsTag", "p", 'I', ""},
     {"_ZN11CTagManager8GetAlphaEP7CEntity", "CTagManager::GetAlpha", "p", 'I', ""},
-    {"_ZN11CTagManager8SetAlphaEP7CEntityh", "CTagManager::SetAlpha", "pi", 'I', ""},
-    {"_ZN12CAudioEngine15ReportCollisionEP7CEntityS1_hhR7CVectorPS2_ffhh", "CAudioEngine::ReportCollision", "pppiiVVffii", 'I', ""},
+    {"_ZN11CTagManager8SetAlphaEP7CEntityh", "CTagManager::SetAlpha", "py", 'I', ""},
+    {"_ZN12CAudioEngine15ReportCollisionEP7CEntityS1_hhR7CVectorPS2_ffhh", "CAudioEngine::ReportCollision", "pppyyVpffyy", 'I', ""},
     {"_ZN12CFireManager18GetNumFiresInRangeEP7CVectorf", "CFireManager::GetNumFiresInRange", "pVf", 'I', ""},
-    {"_ZN12CFireManager9StartFireE7CVectorfhP7CEntityjah", "CFireManager::StartFire", "pvfipiii", 'P', ""},
+    {"_ZN12CFireManager9StartFireE7CVectorfhP7CEntityjah", "CFireManager::StartFire", "pvfypizy", 'P', ""},
     {"_ZN12CPointLights29GenerateLightsAffectingObjectEPK7CVectorPfP7CEntity", "CPointLights::GenerateLightsAffectingObject", "Vrp", 'F', "genlights"},
     {"_ZN12CPostEffects16IsVisionFXActiveEv", "CPostEffects::IsVisionFXActive", "", 'I', ""},
     {"_ZN12CPostEffects20NightVisionSetLightsEv", "CPostEffects::NightVisionSetLights", "", 'I', ""},
@@ -537,29 +551,29 @@ Sink g_sinks[] = {
     {"_ZN18CVisibilityPlugins26InsertEntityIntoSortedListEP7CEntityf", "CVisibilityPlugins::InsertEntityIntoSortedList", "pf", 'I', ""},
     {"_ZN19CDecisionMakerTypes16LoadEventIndicesEv", "CDecisionMakerTypes::LoadEventIndices", "p", 'I', ""},
     {"_ZN19CDecisionMakerTypesC2Ev", "CDecisionMakerTypes::CDecisionMakerTypes", "p", 'A', ""},
-    {"_ZN19CEventScriptCommandC1EiP5CTaskb", "CEventScriptCommand::CEventScriptCommand", "pipi", 'A', ""},
+    {"_ZN19CEventScriptCommandC1EiP5CTaskb", "CEventScriptCommand::CEventScriptCommand", "pipo", 'A', ""},
     {"_ZN19CEventScriptCommandD1Ev", "CEventScriptCommand::~CEventScriptCommand", "p", 'I', ""},
-    {"_ZN21CTaskSimpleStandStillC1Eibbf", "CTaskSimpleStandStill::CTaskSimpleStandStill", "piiif", 'A', ""},
+    {"_ZN21CTaskSimpleStandStillC1Eibbf", "CTaskSimpleStandStill::CTaskSimpleStandStill", "pioof", 'A', ""},
     {"_ZN22CDamageAtomicModelInfo16SetDamagedAtomicEP8RpAtomic", "CDamageAtomicModelInfo::SetDamagedAtomic", "pp", 'I', ""},
     {"_ZN22CRealTimeShadowManager20ReturnRealTimeShadowEP15CRealTimeShadow", "CRealTimeShadowManager::ReturnRealTimeShadow", "pp", 'I', ""},
     {"_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKcR14CDecisionMaker", "CDecisionMakerTypesFileLoader::LoadDecisionMaker", "sp", 'I', ""},
-    {"_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKchhi", "CDecisionMakerTypesFileLoader::LoadDecisionMaker", "siii", 'I', ""},
+    {"_ZN29CDecisionMakerTypesFileLoader17LoadDecisionMakerEPKchhi", "CDecisionMakerTypesFileLoader::LoadDecisionMaker", "syyi", 'I', ""},
     {"_ZN29CDecisionMakerTypesFileLoader19UnloadDecisionMakerEi", "CDecisionMakerTypesFileLoader::UnloadDecisionMaker", "i", 'I', ""},
-    {"_ZN4CHud11SetZoneNameEPth", "CHud::SetZoneName", "pi", 'I', ""},
+    {"_ZN4CHud11SetZoneNameEPth", "CHud::SetZoneName", "py", 'I', ""},
     {"_ZN4CHud12ReInitialiseEv", "CHud::ReInitialise", "", 'I', ""},
     {"_ZN4CHud14SetVehicleNameEPt", "CHud::SetVehicleName", "p", 'I', ""},
     {"_ZN5CTasknwEm", "CTask::operator new", "i", 'P', "alloc"},
     {"_ZN5CText3GetEPKc", "CText::Get", "ps", 'P', ""},
     {"_ZN5CZone17GetTranslatedNameEv", "CZone::GetTranslatedName", "p", 'P', ""},
-    {"_ZN6CClock16GetIsTimeInRangeEhh", "CClock::GetIsTimeInRange", "ii", 'I', ""},
+    {"_ZN6CClock16GetIsTimeInRangeEhh", "CClock::GetIsTimeInRange", "yy", 'I', ""},
     {"_ZN6CWorld14ClearScanCodesEv", "CWorld::ClearScanCodes", "", 'I', ""},
     {"_ZN6CWorld3AddEP7CEntity", "CWorld::Add", "p", 'I', ""},
     {"_ZN6CWorld6RemoveEP7CEntity", "CWorld::Remove", "p", 'I', ""},
     {"_ZN7CCamera11ProcessFadeEv", "CCamera::ProcessFade", "p", 'I', ""},
-    {"_ZN7CCamera13SetFadeColourEhhh", "CCamera::SetFadeColour", "piii", 'I', ""},
+    {"_ZN7CCamera13SetFadeColourEhhh", "CCamera::SetFadeColour", "pyyy", 'I', ""},
     {"_ZN7CCamera15IsSphereVisibleERK7CVectorf", "CCamera::IsSphereVisible", "pVf", 'I', ""},
     {"_ZN7CCamera16ProcessMusicFadeEv", "CCamera::ProcessMusicFade", "p", 'I', ""},
-    {"_ZN7CCamera4FadeEfs", "CCamera::Fade", "pfi", 'I', ""},
+    {"_ZN7CCamera4FadeEfs", "CCamera::Fade", "pfh", 'I', ""},
     {"_ZN7CEntity11GetColModelEv", "CEntity::GetColModel", "p", 'P', ""},
     {"_ZN7CEntity17ResolveReferencesEv", "CEntity::ResolveReferences", "p", 'I', ""},
     {"_ZN7CEntity3AddEv", "CEntity::Add", "p", 'I', ""},
@@ -584,18 +598,18 @@ Sink g_sinks[] = {
     {"_ZN9CColModelD1Ev", "CColModel::~CColModel", "p", 'I', ""},
     {"_ZN9CDecision10SetDefaultEv", "CDecision::SetDefault", "p", 'I', ""},
     {"_ZN9CDecision4FromERKS_", "CDecision::From", "pp", 'I', ""},
-    {"_ZN9CPathFind16StoreNodeInfoCarEssaasssfaabbhbbhh", "CPathFind::StoreNodeInfoCar", "piiiiiiifiiiiiiii", 'I', ""},
-    {"_ZN9CPathFind16StoreNodeInfoPedEssaasssfbhbh", "CPathFind::StoreNodeInfoPed", "piiiiiiifiiii", 'I', ""},
-    {"_ZN9CPathFind22FindNodeClosestToCoorsE7CVectorhfbbbbb", "CPathFind::FindNodeClosestToCoors", "pvifiiiii", 'I', ""},
+    {"_ZN9CPathFind16StoreNodeInfoCarEssaasssfaabbhbbhh", "CPathFind::StoreNodeInfoCar", "phhzzhhhfzzooyooyy", 'I', ""},
+    {"_ZN9CPathFind16StoreNodeInfoPedEssaasssfbhbh", "CPathFind::StoreNodeInfoPed", "phhzzhhhfoyoy", 'I', ""},
+    {"_ZN9CPathFind22FindNodeClosestToCoorsE7CVectorhfbbbbb", "CPathFind::FindNodeClosestToCoors", "pvyfooooo", 'I', ""},
     {"_ZN9CPathFind23AllocatePathFindInfoMemEv", "CPathFind::AllocatePathFindInfoMem", "p", 'I', ""},
-    {"_ZN9CPathFind24StoreDetachedNodeInfoCarEiaiffffaabbhbbhbh", "CPathFind::StoreDetachedNodeInfoCar", "piiiffffiiiiiiiiii", 'I', ""},
-    {"_ZN9CPathFind24StoreDetachedNodeInfoPedEiaiffffbbbhbhb", "CPathFind::StoreDetachedNodeInfoPed", "piiiffffiiiiiii", 'I', ""},
+    {"_ZN9CPathFind24StoreDetachedNodeInfoCarEiaiffffaabbhbbhbh", "CPathFind::StoreDetachedNodeInfoCar", "piziffffzzooyooyoy", 'I', ""},
+    {"_ZN9CPathFind24StoreDetachedNodeInfoPedEiaiffffbbbhbhb", "CPathFind::StoreDetachedNodeInfoPed", "piziffffoooyoyo", 'I', ""},
     {"_ZN9CPhysical20RemoveFromMovingListEv", "CPhysical::RemoveFromMovingList", "p", 'I', ""},
     {"_ZN9CSprite2d10SetTextureEPcS0_", "CSprite2d::SetTexture", "pss", 'I', ""},
     {"_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBA", "CSprite2d::DrawRect", "RC", 'I', ""},
-    {"_ZN9CTheZones27FindSmallestZoneForPositionEPK7CVectorh", "CTheZones::FindSmallestZoneForPosition", "Vi", 'P', ""},
+    {"_ZN9CTheZones27FindSmallestZoneForPositionEPK7CVectorh", "CTheZones::FindSmallestZoneForPosition", "Vy", 'P', ""},
     {"_ZN9CTimeInfo18FindOtherTimeModelEPKc", "CTimeInfo::FindOtherTimeModel", "ps", 'P', ""},
-    {"_ZN9CTxdStore10AddTxdSlotEPKcS1_b", "CTxdStore::AddTxdSlot", "ssi", 'I', ""},
+    {"_ZN9CTxdStore10AddTxdSlotEPKcS1_b", "CTxdStore::AddTxdSlot", "sso", 'I', ""},
     {"_ZN9CTxdStore13PopCurrentTxdEv", "CTxdStore::PopCurrentTxd", "", 'I', ""},
     {"_ZN9CTxdStore13SetCurrentTxdEiPKc", "CTxdStore::SetCurrentTxd", "is", 'I', ""},
     {"_ZN9CTxdStore14PushCurrentTxdEv", "CTxdStore::PushCurrentTxd", "", 'I', ""},
@@ -607,7 +621,7 @@ Sink g_sinks[] = {
     {"_ZNK4CPed7IsAliveEv", "CPed::IsAlive", "p", 'I', ""},
     {"_ZNK4CPed8IsPlayerEv", "CPed::IsPlayer", "p", 'I', ""},
     {"_ZNK7CEntity14GetBoundCentreEv", "CEntity::GetBoundCentre", "p", 'V', ""},
-    {"_ZNK9CPhysical18GetLightingFromColEb", "CPhysical::GetLightingFromCol", "pi", 'F', ""},
+    {"_ZNK9CPhysical18GetLightingFromColEb", "CPhysical::GetLightingFromCol", "po", 'F', ""},
     {"_ZdlPv", "_ZdlPv", "p", 'I', ""},
     {"_ZmlRK7CMatrixRK7CVector", "operator*", "mV", 'V', "mulmatvec"},
     {"_ZmlRK7CMatrixS1_", "operator*", "mm", 'M', "mulmatmat"},
@@ -952,6 +966,38 @@ extern "C" void b2cm_handler(int id, Capture* capPtr) {
             uint64_t v = capX(cap, xidx++, stackIdx);
             argsX[ai] = v;
             line += num((int32_t)v);
+            break;
+        }
+        // batch45: arg kecil (uint8/int8/bool/int16/
+        // uint16 dari mangling h/a/c/b/s/t) dibandingkan
+        // selebar tipenya. Spec 'i' lama membaca int32
+        // penuh: byte atas register/stack sampah (caller
+        // tak wajib membersihkan, AAPCS) -> logdiff palsu
+        // (batch44 ReportCollision rev 862136320 vs orig
+        // 0, ProcessColModels bool sampah dua sisi).
+        case 'y':   // uint8
+        case 'o': { // bool
+            uint64_t v = capX(cap, xidx++, stackIdx) & 0xFF;
+            argsX[ai] = v;
+            line += num((long long)v);
+            break;
+        }
+        case 'z': { // int8
+            uint64_t v = capX(cap, xidx++, stackIdx);
+            argsX[ai] = (uint64_t)(int64_t)(int8_t)v;
+            line += num((long long)(int8_t)v);
+            break;
+        }
+        case 'h': { // int16
+            uint64_t v = capX(cap, xidx++, stackIdx);
+            argsX[ai] = (uint64_t)(int64_t)(int16_t)v;
+            line += num((long long)(int16_t)v);
+            break;
+        }
+        case 't': { // uint16
+            uint64_t v = capX(cap, xidx++, stackIdx) & 0xFFFF;
+            argsX[ai] = v;
+            line += num((long long)v);
             break;
         }
         case 's': {
@@ -2073,9 +2119,14 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                 g_curFns = fns;
                 g_out.clear();
                 rets[side] = script.invoke(fns);
-                g_crashArmed = 0;
+                // batch45: tetap armed melewati snapState:
+                // crash di snap (state rusak oleh klaim)
+                // jadi fail bernama script+sisi, bukan
+                // exit tanpa payload (detail {} batch44).
+                crashStage("snapState");
                 logs[side] = g_out;
                 states[side] = snapState();
+                g_crashArmed = 0;
             } else {
                 // batch44: crash terlokalisasi, tetap fail.
                 g_crashArmed = 0;
@@ -2098,6 +2149,16 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
             if (joined.find(w) == std::string::npos) {
                 ok = false;
                 reasons += " want-missing:" + w.substr(0, 80);
+                // batch45: sertakan baris log orig berlabel
+                // sama (sebelum '[') bila ada, supaya
+                // want-format salah (mis. F1 vs F1+0)
+                // beda dari sink tak terpanggil sama sekali.
+                std::string label = w.substr(0, w.find('['));
+                for (auto& l : logs[0])
+                    if (l.rfind(label, 0) == 0) {
+                        reasons += " actual:" + l.substr(0, 80);
+                        break;
+                    }
             }
         for (auto& a : script.absent)
             if (joined.find(a) != std::string::npos) {

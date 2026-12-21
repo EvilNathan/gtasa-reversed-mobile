@@ -324,10 +324,11 @@ void CPostEffects::ImmediateModeFilterStuffInitialize() {
     auto& tri = ms_imf.triangle;
     tri[0].x = 0; tri[0].y = 0; tri[0].s = 0; tri[0].t = 0;
     tri[1].x = 2.0f * ms_imf.sizeDrawBufferX; tri[1].y = 0;
-    // quirk TERAMATI: 64-bit store of packed colour 0xFF00C800 at
-    // tri[1].s => s = NaN (bits 0xFF00C800), t = 0
-    uint32 nanBits = 0xFF00C800u;
-    std::memcpy(&tri[1].s, &nanBits, 4);
+    // TERAMATI batch45 disasm 0x6D6AA0: 64-bit store
+    // 0x40000000 at tri[1].s => s = 2.0f, t = 0. (Packed
+    // colour 0xFF00C800 stores are at quad[i] colour
+    // +0x9C/+0xB8/+0xD4/+0xF0, not here.)
+    tri[1].s = 2.0f;
     tri[1].t = 0.0f;
     tri[2].x = 0; tri[2].y = 2.0f * ms_imf.sizeDrawBufferY;
     tri[2].s = 0; tri[2].t = 2.0f;

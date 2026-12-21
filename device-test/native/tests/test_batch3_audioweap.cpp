@@ -364,7 +364,7 @@ const GlobalDef kGlobals[] = {
     {"controlList", "_ZN6CWorld29ms_listObjectsWithControlCodeE", 0xC18348, 8, 0},
     {"wakeBoats", "_ZN5CBoat26apFrameWakeGeneratingBoatsE", 0xCA26E0, 32, 0},
     {"ambulances", "_ZN8CCarCtrl19NumAmbulancesOnDutyE", 0x976834, 4, 0},
-    {"fireTrucks", "_ZN8CCarCtrl16NumFireTrucksOnDutyE", 0x976838, 4, 0},
+    {"fireTrucks", "_ZN8CCarCtrl19NumFireTrucksOnDutyE", 0x976838, 4, 0},
     {"miGrassPlant", "MI_GRASSPLANT", 0x8862D4, 2, 1},
     {"miGrassHouse", "MI_GRASSHOUSE", 0x8862D0, 2, 1},
     {"miSamSite", "MI_SAMSITE", 0x8862AC, 2, 1},
@@ -2072,9 +2072,19 @@ void* virtStub(void* a0, void* a1, void* a2, void* a3, void* a4,
                                ? idx
                                : (int)presetState().virtPtr.size() - 1];
     void* rp = pi == -2 ? a0 : ptrFromCode(pi, a0);
+    // Batch45: f0/f1 are only real arguments for some
+    // virtual signatures; for the rest they hold caller
+    // register residue (batch44 virt5: orig f0=0x41/0x51
+    // small-int bits, rev f0=0x6b6e6973 "sink" residue).
+    // Normalise residue patterns to 0; plausible float
+    // arguments compare exact as before.
+    auto virtF = [](float f) {
+        uint32_t b = fbits(f);
+        return (b < 0x10000u || b == 0x6b6e6973u) ? 0u : b;
+    };
     std::string line = "virt" + num(SLOT) + "(" + ptrTag(a0) + "," +
-                       ptrTag(a1) + ",f" + hex32(fbits(f0)) + ",f" +
-                       hex32(fbits(f1)) + ")=" + num(ri) + "/" +
+                       ptrTag(a1) + ",f" + hex32(virtF(f0)) + ",f" +
+                       hex32(virtF(f1)) + ")=" + num(ri) + "/" +
                        ptrTag(rp);
     out(line);
     maybeMutate(("virt" + num(SLOT)).c_str(), 1);

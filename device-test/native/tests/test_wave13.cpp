@@ -1,3 +1,33 @@
+// Batch45 ped clothes/RW frontier (HEAD 3d981ae): mode-4
+// variant _y for 18 clothes/RW entries (palette oct-tree 6
+// + COctTree::operator new, BlendTextures x3,
+// PlaceTextureOnTopOfTexture, PutOnClothes, CopyTexture,
+// RemoveTexturesCB, InstanceAtomicCB, RecurseFrameChildren
+// Visibility/ToCloneCB, DestroySkinArrays,
+// BuildBoneIndexConversionTable). Roots TERAMATI (batch43
+// jsonl + source + disasm, proposals/batch45/ped.md): the
+// TU-static palette globals (_ZL8gOctTree 0xC3EC18,
+// _ZL13gOctTreePool 0xC43638, _ZL9octNumber 0xC43658,
+// _ZL12octReducible 0xC43660 in the original symtab) do
+// not resolve by name on the original side, so the seed
+// aliased the reversed storage and the original bodies ran
+// on unseeded internal state (leaf=false, pool storage
+// null) and crashed; seed27 also named a nonexistent
+// vtable (_ZTV11COctTreeBase for _ZTV12COctTreeBase), so
+// the reversed tree carried the generic vtable. Mode 4
+// seeds the real original statics at dladdr base + symtab
+// offset and the reversed storage with the real
+// COctTreeBase vtable, installs a fake RwEngineInstance
+// dispatch block (raster lock/unlock/create/destroy,
+// freelist alloc/free stubs; RwRasterLock et al. dispatch
+// through engine+0xF8/0x100/0x138/0x140 and crash on the
+// null engine), seeds the frame object-list/render-
+// callback lanes, gives DestroySkinArrays heap arguments
+// (delete[] on fixture buffers crashed) and a hierarchy
+// view + gBoneIndices rows for the bone table. Base/_v
+// behaviour is untouched. cases.inc regen by integrator
+// before rerun (18 _y cases). No verified claim.
+//
 // Batch43 veto retirement (HEAD 78365c3): 72 generic cases
 // (base mode-1 + _v mode-2, crash/timeout in run
 // 2026-12-19-58cd5be) deleted for 36 symbols whose mode-3
@@ -118,6 +148,7 @@
 #include "../framework.h"
 
 #include <cstdlib>
+#include <dlfcn.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <initializer_list>
@@ -271,6 +302,49 @@ void* g_genericVtable[128] = {
     reinterpret_cast<void*>(&fakeGeneric), reinterpret_cast<void*>(&fakeGeneric),
 };
 
+// Batch45 mode-4 fake RwEngineInstance dispatch stubs.
+// Signatures TERAMATI from RwRaster.cpp EngineFn offsets:
+// lock 0xF8 / unlock 0x100 / raster-create 0xA0 /
+// raster-destroy 0xA8 / lock-palette 0x138 /
+// unlock-palette 0x140 are RwBool (*)(void* out,
+// RwRaster* raster, int32 arg); freelist alloc 0x268 /
+// free 0x270. Lock returns the raster cpPixels lane
+// (+0x08), lock-palette the palette lane (+0x10).
+int fakeRasterLock(void* out, unsigned char* raster, int) {
+    *static_cast<void**>(out) = get<void*>(raster, 0x08);
+    return 1;
+}
+int fakeRasterLockPalette(void* out, unsigned char* raster,
+                          int) {
+    *static_cast<void**>(out) = get<void*>(raster, 0x10);
+    return 1;
+}
+int fakeRasterOk(void*, unsigned char*, int) { return 1; }
+unsigned char g_fakePixels[0x1000];
+int fakeRasterCreate(void*, unsigned char* raster, int flags) {
+    const int w = get<int>(raster, 0x18);
+    const int depth = get<int>(raster, 0x20);
+    put<int>(raster, 0x24, w * ((depth + 7) / 8)); // stride
+    raster[0x2C] = static_cast<unsigned char>(flags & 0xFF);
+    put<void*>(raster, 0x08, g_fakePixels); // cpPixels
+    put<void*>(raster, 0x10, g_fakePixels); // palette
+    return 1;
+}
+void* fakeFreeListAlloc(void*) {
+    // One static block, re-zeroed per alloc: both sides
+    // see the same address, so fixture lanes holding the
+    // result compare equal instead of heap-pointee diffs
+    // (parent/engine pointers inside a cloned frame).
+    // The mode-4 bodies never need two live allocs with
+    // distinct contents (CopyTexture's raster is dead
+    // once its texture exists).
+    alignas(16) static unsigned char block[0x200];
+    std::memset(block, 0, sizeof block);
+    return block;
+}
+void fakeFreeListFree(void*, void*) {}
+int fakeRenderCb(void*) { return 1; }
+
 // Fake CPool (storage +0x00, flags +0x08, size +0x10,
 // freeIndex +0x14), same layout as test_wave6/7/8.cpp.
 struct Pool {
@@ -365,6 +439,7 @@ struct Side {
     struct RefNode { void* next; void* ref; };
     RefNode nodes[64];
     unsigned char workBuf[0x1000];
+    alignas(1024) unsigned char engBuf[0x400]; // batch45 fake engine
 };
 
 struct GlobDef { const char* sym; int size; int seed; };
@@ -488,6 +563,7 @@ const GlobDef kGlobs[] = {
     {"_ZN6CPedIK7YaxisIKE", 0xC, 49},
     {"_ZN6CPedIK7ZaxisIKE", 0xC, 50},
     {"_ZN6CPedIK20ms_fPedNominalRadiusE", 0x4, 51},
+    {"gBoneIndices", 0x500, 55}, // batch45: bone rows (mode 4)
 };
 
 struct Guards {
@@ -534,9 +610,34 @@ struct Guards {
     unsigned char globSavedR[0x14000];
     void* octVtO = nullptr;
     void* octVtR = nullptr;
+    // Batch45 mode 4: real COctTreeBase vtable (seed27's
+    // _ZTV11 name never resolves; left as-is so base/_v
+    // seeding is unchanged), original TU-static palette
+    // globals at dladdr base + symtab offset, fake engine.
+    void* octVt2O = nullptr;
+    void* octVt2R = nullptr;
+    uintptr_t origBase = 0;
+    void** engSlotO = nullptr;
+    void** engSlotR = nullptr;
+    void* engSavedO = nullptr;
+    void* engSavedR = nullptr;
+    int curMode = 0;
+    const char* curSym = "";
     void installGlobals(dt::Ctx& c) {
         octVtO = c.origFn("_ZTV11COctTreeBase");
         octVtR = c.revFn("_ZTV11COctTreeBase");
+        octVt2O = c.origFn("_ZTV12COctTreeBase");
+        octVt2R = c.revFn("_ZTV12COctTreeBase");
+        engSlotO = c.orig<void**>("RwEngineInstance");
+        engSlotR = c.rev<void**>("RwEngineInstance");
+        if (engSlotO) engSavedO = *engSlotO;
+        if (engSlotR) engSavedR = *engSlotR;
+        void* anchor =
+            c.origFn("_ZN15CClothesBuilder9AddColourEP6RwRGBA");
+        Dl_info info{};
+        if (anchor && dladdr(anchor, &info) && info.dli_fbase)
+            origBase =
+                reinterpret_cast<uintptr_t>(info.dli_fbase);
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             GlobSlot& g = globs[i];
             g.po = c.orig<unsigned char*>(kGlobs[i].sym);
@@ -552,6 +653,56 @@ struct Guards {
     void seedGlobals(bool origSide, int iter, Side& s) {
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             unsigned char* p = origSide ? globs[i].po : globs[i].pr;
+            if (curMode >= 4) {
+                // Batch45: original TU statics do not resolve
+                // by name (po aliased the reversed storage);
+                // seed the real storage at base + symtab
+                // offset. The pool is seeded by calling each
+                // side's COctTree::InitPool in runEntry (the
+                // reversed pool symbol is split, unresolvable).
+                const char* sym = kGlobs[i].sym;
+                if (!std::strcmp(sym, "_ZL8gOctTree")) {
+                    unsigned char* t = origSide
+                        ? (origBase ? reinterpret_cast<unsigned char*>(
+                                          origBase + 0xC3EC18)
+                                    : nullptr)
+                        : globs[i].pr;
+                    if (!t) continue;
+                    std::memset(t, 0, 0x38);
+                    void* vt = origSide ? octVt2O : octVt2R;
+                    put<void*>(t, 0,
+                               vt ? static_cast<unsigned char*>(vt) +
+                                        0x10
+                                  : static_cast<void*>(
+                                        g_genericVtable));
+                    put<int>(t, 8, 1); // cc
+                    t[0xC] = 1;        // leaf
+                    for (int j = 0; j < 8; ++j)
+                        put<int16_t>(t, 0xE + j * 2, -1);
+                    put<int>(t, 0x20, 128);
+                    put<int>(t, 0x24, 64);
+                    put<int>(t, 0x28, 32);
+                    put<int>(t, 0x2C, 256); // noOfColsLeft
+                    continue;
+                }
+                if (!std::strcmp(sym, "_ZL13gOctTreePool"))
+                    continue; // InitPool-seeded; not snapshotted
+                if (!std::strcmp(sym, "_ZL12octReducible") ||
+                    !std::strcmp(sym, "_ZL9octNumber")) {
+                    unsigned char* t = origSide
+                        ? (origBase ? reinterpret_cast<unsigned char*>(
+                                          origBase +
+                                          (!std::strcmp(
+                                               sym,
+                                               "_ZL12octReducible")
+                                               ? 0xC43660
+                                               : 0xC43658))
+                                    : nullptr)
+                        : globs[i].pr;
+                    if (t) std::memset(t, 0, kGlobs[i].size);
+                    continue;
+                }
+            }
             if (!p) continue;
             std::memset(p, 0, kGlobs[i].size);
             switch (kGlobs[i].seed) {
@@ -674,6 +825,17 @@ struct Guards {
             case 52: put<float>(p, 0, 0.3f); break;
             case 53: put<float>(p, 0, 30.0f); break;
             case 54: put<float>(p, 0, 50.0f); break;
+            case 55: // gBoneIndices rows (batch45 mode 4 only)
+                if (curMode >= 4) {
+                    put<int16_t>(p, 0, 5);
+                    put<int16_t>(p, 2, 7);
+                    put<int16_t>(p, 4, -1);
+                    put<int16_t>(p, 0x80, 6);
+                    put<int16_t>(p, 0x82, -1);
+                    put<int16_t>(p, 0x100, 9);
+                    put<int16_t>(p, 0x102, -1);
+                }
+                break;
             default: break;
             }
         }
@@ -683,6 +845,28 @@ struct Guards {
         std::memset(snap, 0, sizeof o.globSnap);
         for (size_t i = 0; i < sizeof kGlobs / sizeof kGlobs[0]; ++i) {
             unsigned char* p = origSide ? globs[i].po : globs[i].pr;
+            if (curMode >= 4) {
+                // Batch45: read the real original statics;
+                // the pool snapshot is excluded (reversed
+                // pool storage is unresolvable; its effects
+                // land in aux flags / return / gOctTree).
+                const char* sym = kGlobs[i].sym;
+                if (!std::strcmp(sym, "_ZL13gOctTreePool"))
+                    continue;
+                if (origSide && origBase &&
+                    (!std::strcmp(sym, "_ZL8gOctTree") ||
+                     !std::strcmp(sym, "_ZL12octReducible") ||
+                     !std::strcmp(sym, "_ZL9octNumber"))) {
+                    const uintptr_t off =
+                        !std::strcmp(sym, "_ZL8gOctTree")
+                            ? 0xC3EC18
+                            : !std::strcmp(sym, "_ZL12octReducible")
+                                  ? 0xC43660
+                                  : 0xC43658;
+                    p = reinterpret_cast<unsigned char*>(origBase +
+                                                        off);
+                }
+            }
             if (p) std::memcpy(snap + globs[i].off, p, kGlobs[i].size);
         }
     }
@@ -1305,6 +1489,8 @@ struct Guards {
         std::srand(4242 + iter);
     }
     ~Guards() {
+        if (engSlotO) *engSlotO = engSavedO;
+        if (engSlotR) *engSlotR = engSavedR;
         restoreGlobals();
         o.task.restore(); r.task.restore();
         o.alloc.restore(); r.alloc.restore();
@@ -1345,7 +1531,8 @@ struct Guards {
 // in the base fixture (same clusters as wave 11). Aux
 // enrich region is aux+0x1400.. (base seeds end at 0x1100).
 void enrichSide(Side& s, int iter, int mode = 1,
-                int selfKind = 0, int win = 0) {
+                int selfKind = 0, int win = 0,
+                const char* sym = "") {
     unsigned char* aux = s.auxBuf;
     unsigned char* handling = aux + 0x1400;
     std::memset(handling, 0, 0x100);
@@ -1526,6 +1713,54 @@ void enrichSide(Side& s, int iter, int mode = 1,
             for (int j = 1; j < 16; ++j)
                 put<void*>(s.objBuf, 0x10 + j * 8, nullptr);
             put<void*>(s.objBuf, 0x90, s.entBuf);
+        }
+    }
+    if (mode >= 4) {
+        // Batch45 mode 4 (variant _y): fake RwEngineInstance
+        // dispatch block (installed by runEntry), frame
+        // object-list / render-callback lanes on the clump
+        // buffer, parent-frame root for the clone recurse,
+        // and a hierarchy view for the bone table.
+        unsigned char* eng = s.engBuf;
+        std::memset(eng, 0, sizeof s.engBuf);
+        put<void*>(eng, 0xA0,
+                   reinterpret_cast<void*>(&fakeRasterCreate));
+        put<void*>(eng, 0xA8,
+                   reinterpret_cast<void*>(&fakeRasterOk));
+        put<void*>(eng, 0xF8,
+                   reinterpret_cast<void*>(&fakeRasterLock));
+        put<void*>(eng, 0x100,
+                   reinterpret_cast<void*>(&fakeRasterOk));
+        put<void*>(eng, 0x138, reinterpret_cast<void*>(
+                                   &fakeRasterLockPalette));
+        put<void*>(eng, 0x140,
+                   reinterpret_cast<void*>(&fakeRasterOk));
+        put<void*>(eng, 0x168, eng + 0x168); // dirtyFrameList
+        put<void*>(eng, 0x170, eng + 0x168);
+        put<void*>(eng, 0x268,
+                   reinterpret_cast<void*>(&fakeFreeListAlloc));
+        put<void*>(eng, 0x270,
+                   reinterpret_cast<void*>(&fakeFreeListFree));
+        unsigned char* cl = s.clumpBuf;
+        put<void*>(cl, 0x70,
+                   reinterpret_cast<void*>(&fakeRenderCb));
+        put<void*>(cl, 0xA0, cl + 0xA0); // frame object list
+        put<void*>(cl, 0xA8, cl + 0xA0);
+        put<void*>(cl, 0xB0, nullptr); // frame child
+        unsigned char* vd = aux + 0x3400; // void* data / frame
+        vd[3] |= 3; // privateFlags: already dirty (no link)
+        put<void*>(vd, 0xC0, vd); // hierarchy root = itself
+        if (!std::strcmp(sym,
+                         "_ZN15CClothesBuilder29BuildBoneIndex"
+                         "ConversionTableEPhP16RpHAnimHierarchyi")) {
+            // Hierarchy view over clumpBuf: numNodes +0x04,
+            // pNodeInfo +0x18 (stride 0x18, nodeID first).
+            put<int>(cl, 0x04, 4);
+            unsigned char* nodes = aux + 0x3F00;
+            std::memset(nodes, 0, 4 * 0x18);
+            for (int j = 0; j < 4; ++j)
+                put<int>(nodes, j * 0x18, 5 + j);
+            put<void*>(cl, 0x18, nodes);
         }
     }
     (void)iter;
@@ -1813,6 +2048,8 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
     void* ovt = e.vtable[0] ? c.origFn(e.vtable) : nullptr;
     void* rvt = e.vtable[0] ? c.revFn(e.vtable) : nullptr;
+    g.curMode = mode;
+    g.curSym = e.sym;
     static const int kSmall[4] = {0, 1, 2, 1};
     for (int iter = 0; iter < 4; ++iter) {
         void* retO = nullptr;
@@ -1825,7 +2062,24 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
             Side& s = origSide ? g.o : g.r;
             g.resetSide(origSide, iter, e.selfKind);
             if (mode >= 1)
-                enrichSide(s, iter, mode, e.selfKind, e.win);
+                enrichSide(s, iter, mode, e.selfKind, e.win,
+                           e.sym);
+            if (mode >= 4) {
+                // Batch45: install the fake engine and seed
+                // the oct-tree pool through each side's own
+                // InitPool (16 slots over aux+0x3800, flags
+                // at aux+0x3B00) as unclaimed setup.
+                void** engSlot =
+                    origSide ? g.engSlotO : g.engSlotR;
+                if (engSlot) *engSlot = s.engBuf;
+                using InitPoolFn = void (*)(void*, int);
+                void* ip = origSide
+                    ? c.origFn("_ZN8COctTree8InitPoolEPvi")
+                    : c.revFn("_ZN8COctTree8InitPoolEPvi");
+                if (ip)
+                    reinterpret_cast<InitPoolFn>(ip)(
+                        s.auxBuf + 0x3800, 0x310);
+            }
             if (mode >= 3) {
                 // Model-info stand-in seeded by enrichSide.
                 void** mi = origSide ? g.modelO : g.modelR;
@@ -1903,6 +2157,16 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                     break;
                 default: xa[xi++] = s.auxBuf; break;
                 }
+            }
+            if (mode >= 4 &&
+                !std::strcmp(e.sym,
+                             "_ZN15CClothesBuilder17DestroySkin"
+                             "ArraysEP15RwMatrixWeightsPj")) {
+                // Batch45: delete[] needs heap arguments;
+                // the generic kinds handed it fixture
+                // buffers and both sides crashed in free.
+                xa[0] = std::calloc(1, 0x100);
+                xa[1] = std::calloc(1, 0x100);
             }
             g_rec.reset();
             void* fn = origSide ? fnO : fnR;
@@ -5557,4 +5821,97 @@ DT_TEST(ped_wave13, ped_w13_x257, "_ZN20CPedAttractorManager24RegisterPedWithAtt
     Guards g;
     if (!g.install(c)) return;
     runEntry(c, kEntries[257], g, 3);
+}
+
+// Batch45 mode-4 variant _y: ped clothes/RW frontier
+// (see header note; proposals/batch45/ped.md).
+DT_TEST(ped_wave13, ped_w13_0_6_y, "_Z29RecurseFrameChildrenToCloneCBP7RwFramePv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[6], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_0_7_y, "_Z32RecurseFrameChildrenVisibilityCBP7RwFramePv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[7], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_10_0_y, "_ZN8COctTreenwEm") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[80], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_37_4_y, "_ZL16InstanceAtomicCBP8RpAtomicPv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[300], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_37_7_y, "_ZL16RemoveTexturesCBP9RwTexturePv") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[303], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_39_4_y, "_ZN15CClothesBuilder9AddColourEP6RwRGBA") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[316], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_39_7_y, "_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_S1_fffi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[319], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_40_0_y, "_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_S1_fffiS1_") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[320], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_40_1_y, "_ZN15CClothesBuilder13BlendTexturesEP9RwTextureS1_ffi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[321], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_40_2_y, "_ZN15CClothesBuilder29BuildBoneIndexConversionTableEPhP16RpHAnimHierarchyi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[322], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_40_7_y, "_ZN15CClothesBuilder11CopyTextureEP9RwTexture") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[327], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_41_1_y, "_ZN15CClothesBuilder17DestroySkinArraysEP15RwMatrixWeightsPj") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[329], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_41_2_y, "_ZN15CClothesBuilder11FillPaletteEP6RwRGBA") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[330], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_41_3_y, "_ZN15CClothesBuilder17FindNearestColourEP6RwRGBA") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[331], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_41_5_y, "_ZN15CClothesBuilder18InitPaletteOctTreeEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[333], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_41_7_y, "_ZN15CClothesBuilder26PlaceTextureOnTopOfTextureEP9RwTextureS1_b") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[335], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_42_1_y, "_ZN15CClothesBuilder12PutOnClothesEP9RwTextureS1_b") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[337], g, 4);
+}
+DT_TEST(ped_wave13, ped_w13_42_2_y, "_ZN15CClothesBuilder20ReducePaletteOctTreeEi") {
+    Guards g;
+    if (!g.install(c)) return;
+    runEntry(c, kEntries[338], g, 4);
 }

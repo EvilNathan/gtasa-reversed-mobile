@@ -1259,13 +1259,36 @@ bool knownTag(const Fixture& fx, uintptr_t v, long& tag) {
     }
     return false;
 }
+// Batch45: heap objects from freelist/plugin extension sit
+// at +4 (TERAMATI skin/uvanim returns 0x7e...c4 mod 8 = 4
+// both sides, raw addresses compared). A >4GB 4-aligned
+// lane is a heap pointer, not a scalar: float-pair lanes
+// exceed the 2^47 ceiling, int-pair lanes stay under 4GB.
+bool heapLike(uint64_t v) {
+    v = untag(v);
+    return (v & 3) == 0 && v > 0x100000000ULL &&
+           v < 0x800000000000ULL;
+}
 long ptrClass(const Fixture& fx, const void* p) {
     if (!p) return 0;
     uintptr_t v = untag((uintptr_t)p);
     long tag = 0;
     if (knownTag(fx, v, tag)) return tag;
-    if (ptrLike(v)) return 0xB003; // heap / function lane
+    if (ptrLike(v) || heapLike(v)) return 0xB003;
     return (long)v;                // small int / enum / bool
+}
+// Batch45: RwObject pad04 (bytes 4-7) is never written by
+// the original creators (TERAMATI disasm: RpWorldCreate
+// str w7,[world], RwTexDictionaryCreate str w6,[dict] --
+// 4-byte type word only), so it holds per-side heap
+// residue: world @4 orig=65 rev=00 x~40, dict @7 rev=41,
+// dict2 @6 rev=68, geom @4 orig=65/37 in batch44, all
+// failures=1. Mask the pad in object heads whose layout
+// is RwObject/sector-type at +0; material/texture heads
+// start with a pointer lane and are not masked.
+std::vector<uint8_t> maskPad04(std::vector<uint8_t> b) {
+    if (b.size() >= 8) std::memset(b.data() + 4, 0, 4);
+    return b;
 }
 // Compare two buffers with pointer lanes masked when both
 // sides are pointer-like (heap, vtable, self-links); null vs
@@ -1306,7 +1329,7 @@ std::vector<uint8_t> normBytes(const Fixture& fx,
         // lanes keep the aligned ptrLike guard so scalar /
         // float-pair lanes stay exact.
         long known = 0;
-        if (knownTag(fx, x, known) || ptrLike(x)) {
+        if (knownTag(fx, x, known) || ptrLike(x) || heapLike(x)) {
             uint64_t tag = (uint64_t)ptrClass(fx, (const void*)x);
             std::memcpy(b.data() + off, &tag, 8);
         }
@@ -1338,7 +1361,7 @@ void appendHeap(std::vector<uint8_t>& dst, const Fixture& fx,
         // even when the created object sits unaligned.
         long known = 0;
         uintptr_t uv = untag(x);
-        if (!ptrLike(x) && !knownTag(fx, x, known) &&
+        if (!ptrLike(x) && !heapLike(x) && !knownTag(fx, x, known) &&
             !(uv >= lo && uv < lo + n))
             continue;
         uintptr_t v = untag(x);
@@ -1376,6 +1399,20 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
     Fixture fx;
     seedFixture(s, fx, fam, e.sym,
                 contains(e.sym, "PluginAttach"));
+    // Batch45: re-seed the intended current camera/world +
+    // device render-state slots after family enrich.
+    // DefinedState/2d batch44: orig log 16/14 stub calls,
+    // rev 0 -- rev RwRenderStateSet took its curCamera-null
+    // error path (or the fpRenderStateSet slot was
+    // clobbered) although seedFixture set both; enrich
+    // runs after the common seed and is the only writer
+    // between (INFERENSI; s19 now checks both slots).
+    if (!contains(e.sym, "PluginAttach")) {
+        poke<void*>(s.eng, 0x00, fx.cam);
+        poke<void*>(s.eng, 0x08, fx.world);
+        poke<void*>(s.eng, 0x30, (void*)stubFor(30));
+        poke<void*>(s.eng, 0x38, (void*)stubFor(31));
+    }
     static const int kSmall[4] = {0, 1, 2, 1};
     void* xa[12] = {};
     float sa[12] = {};
@@ -1672,19 +1709,19 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
     }
     snap.aux = normBytes(fx, headBytes(fx.aux, 0x2000));
     snap.mat = normBytes(fx, headBytes(fx.mat, 0x60));
-    snap.atomic = normBytes(fx, headBytes(fx.atomic, 0xB0));
-    snap.geom = normBytes(fx, headBytes(fx.geom, 0xA8));
-    snap.clump = normBytes(fx, headBytes(fx.clump, 0x48));
-    snap.frame = normBytes(fx, headBytes(fx.frame, 0xC0));
+    snap.atomic = maskPad04(normBytes(fx, headBytes(fx.atomic, 0xB0)));
+    snap.geom = maskPad04(normBytes(fx, headBytes(fx.geom, 0xA8)));
+    snap.clump = maskPad04(normBytes(fx, headBytes(fx.clump, 0x48)));
+    snap.frame = maskPad04(normBytes(fx, headBytes(fx.frame, 0xC0)));
     snap.tex = normBytes(fx, headBytes(fx.tex, 0x80));
-    snap.dict = normBytes(fx, headBytes(fx.dict, 0x20));
-    snap.cam = normBytes(fx, headBytes(fx.cam, 0x100));
-    snap.light = normBytes(fx, headBytes(fx.light, 0x80));
-    snap.world = normBytes(fx, headBytes(fx.world, 0xA8)); // RpWorld size; was 0x100 (heap overread)
-    snap.sector = normBytes(fx, headBytes(fx.sector, 0xE8));
+    snap.dict = maskPad04(normBytes(fx, headBytes(fx.dict, 0x20)));
+    snap.cam = maskPad04(normBytes(fx, headBytes(fx.cam, 0x100)));
+    snap.light = maskPad04(normBytes(fx, headBytes(fx.light, 0x80)));
+    snap.world = maskPad04(normBytes(fx, headBytes(fx.world, 0xA8))); // RpWorld size; was 0x100 (heap overread)
+    snap.sector = maskPad04(normBytes(fx, headBytes(fx.sector, 0xE8)));
     snap.mat2 = normBytes(fx, headBytes(fx.mat2, 0x60));
     snap.tex2 = normBytes(fx, headBytes(fx.tex2, 0x80));
-    snap.dict2 = normBytes(fx, headBytes(fx.dict2, 0x20));
+    snap.dict2 = maskPad04(normBytes(fx, headBytes(fx.dict2, 0x20)));
     std::memcpy(snap.mat4, fx.mat4, sizeof snap.mat4);
     std::memcpy(snap.mat4b, fx.mat4b, sizeof snap.mat4b);
     std::memcpy(snap.vec, fx.vec, sizeof snap.vec);
@@ -2073,6 +2110,70 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
     }
     crumb(e.o, "diag-stage0-done");
     if (stage == 0) { c.check(true, "diag"); return; }
+    if (stage == 21) {
+        // Batch45 diag s21: pipeline-create chain step by
+        // step, no entry, zero claims. s19 (batch44) shows
+        // rev WorldOpen returns null and both platform
+        // pipeline slots stay null in all eight families,
+        // while orig succeeds; which step of
+        // _rwRenderPipelineOpen -> RxPipelineCreate/Lock/
+        // AddFragment/Unlock -> lightsOpen ->
+        // createAtomic/createSector fails rev-side is
+        // BELUM TERBUKTI. Each step is a labelled check
+        // per side; a null step skips its dependents on
+        // that side only (recorded, not a crash).
+        for (Side* sp : {&e.o, &e.r}) {
+            Side& s = *sp;
+            const char* side = s.rev ? "rev" : "orig";
+            char name[64];
+            auto chk = [&](const char* step, bool ok) {
+                std::snprintf(name, sizeof name,
+                              "diag-pipe-%s-%s", step, side);
+                c.check(ok, name);
+                return ok;
+            };
+            void* pipeOpen = openModule(
+                s, "_Z21_rwRenderPipelineOpenPvii", kOffPipe,
+                0x98);
+            chk("renderpipeopen", pipeOpen != nullptr);
+            chk("freelist",
+                at<void*>(s.eng, kOffPipe) != nullptr);
+            void* pipe = s.fn<void* (*)()>(
+                "_Z16RxPipelineCreatev")();
+            if (!chk("create", pipe != nullptr)) continue;
+            void* locked = s.fn<void* (*)(void*)>(
+                "_Z14RxPipelineLockP10RxPipeline")(pipe);
+            if (!chk("lock", locked != nullptr)) continue;
+            void* nodeDef = s.fn<void* (*)()>(
+                "_Z39RxNodeDefinitionGetOpenGLAtomicAllInOnev")();
+            chk("nodedef-atomic", nodeDef != nullptr);
+            void* frag = s.fn<void* (*)(void*, void*, void*,
+                                        void*)>(
+                "_Z23RxLockedPipeAddFragmentP10RxPipelinePjP16RxNodeDefinitionz")(
+                locked, nullptr, nodeDef, nullptr);
+            chk("addfragment", frag != nullptr);
+            void* unlocked = s.fn<void* (*)(void*)>(
+                "_Z18RxLockedPipeUnlockP10RxPipeline")(frag);
+            chk("unlock", unlocked != nullptr);
+            chk("lightsopen",
+                s.fn<int32_t (*)()>(
+                    "_Z19_rwOpenGLLightsOpenv")() != 0);
+            chk("create-atomic",
+                s.fn<int32_t (*)()>(
+                    "_Z32_rpCreatePlatformAtomicPipelinesv")() !=
+                    0);
+            chk("create-sector",
+                s.fn<int32_t (*)()>(
+                    "_Z37_rpCreatePlatformWorldSectorPipelinesv")() !=
+                    0);
+            void* worldOpen = nullptr;
+            if (auto open =
+                    s.fnOpt<OpenFn>("_ZL9WorldOpenPvii"))
+                worldOpen = open(s.eng, kOffWorld, 0x18);
+            chk("worldopen", worldOpen != nullptr);
+        }
+        return;
+    }
     pluginOpen(e.o, fam, false);
     pluginOpen(e.r, fam, false);
     crumb(e.o, "diag-stage1-done");
@@ -2114,6 +2215,11 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
             c.check(at<void*>(sp->eng, kOffPipe + 0x58) !=
                         nullptr,
                     name);
+            // Batch45: DefinedState rev log=0 localisation.
+            std::snprintf(name, sizeof name,
+                          "diag-pipe-freelist-%s", side);
+            c.check(at<void*>(sp->eng, kOffPipe) != nullptr,
+                    name);
         }
         return;
     }
@@ -2140,8 +2246,17 @@ void runDiagCase(dt::Ctx& c, const Entry* entries, Fam fam,
             char name[64];
             std::snprintf(name, sizeof name, "diag-seed:%s",
                           what);
-            expectNorm(c, normBytes(fxo, headBytes(a, n)),
-                       normBytes(fxr, headBytes(b, n)), name);
+            // Batch45: same RwObject pad04 mask as snap.
+            const bool pad = std::strcmp(what, "mat") &&
+                             std::strcmp(what, "mat2") &&
+                             std::strcmp(what, "tex") &&
+                             std::strcmp(what, "tex2") &&
+                             std::strcmp(what, "aux");
+            auto norm = [&](Fixture& fx, void* p) {
+                auto v = normBytes(fx, headBytes(p, n));
+                return pad ? maskPad04(v) : v;
+            };
+            expectNorm(c, norm(fxo, a), norm(fxr, b), name);
         };
         cmp("aux", fxo.aux, fxr.aux, 0x2000);
         cmp("mat", fxo.mat, fxr.mat, 0x60);
@@ -4069,4 +4184,11 @@ DT_TEST(wave15, rw15diag_txd_s20) {
 }
 DT_TEST(wave15, rw15diag_world_s20) {
     runDiagCase(c, kEntries_world, kWorld, 20);
+}
+// Batch45 diag s21: pipeline chain steps, zero claims.
+DT_TEST(wave15, rw15diag_matfx_s21) {
+    runDiagCase(c, kEntries_matfx, kMatFx, 21);
+}
+DT_TEST(wave15, rw15diag_world_s21) {
+    runDiagCase(c, kEntries_world, kWorld, 21);
 }

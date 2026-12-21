@@ -232,6 +232,20 @@ void crashHandler(int sig) {
         g_crashSig = sig;
         siglongjmp(g_crashJmp, sig);
     }
+    // batch45: crash di luar armed (snapState/komparasi/
+    // teardown sesudah invoke) JANGAN _exit(128+sig):
+    // loader melihat exit normal tanpa payload -> record
+    // fail detail {} -> apply_verified menolak SELURUH
+    // jsonl (batch44 batch2_coremath_init; pass diag ikut
+    // tak ter-apply). Pulihkan default + unblock +
+    // re-raise: loader emit crash {"crash":"signal N"}
+    // yang diterima apply, summary crash ikut cocok.
+    signal(sig, SIG_DFL);
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, sig);
+    sigprocmask(SIG_UNBLOCK, &set, nullptr);
+    raise(sig);
     _exit(128 + sig);
 }
 const int kCrashSigs[5] = {SIGSEGV, SIGBUS, SIGABRT, SIGILL,
@@ -1023,7 +1037,7 @@ Sink g_sinks[] = {
     {"_Z12Initialise3DPv", "Initialise3D", "p", 'I', "", "", ""},
     {"_Z12RsInitializev", "RsInitialize", "", 'I', "", "", ""},
     {"_Z12RwStreamOpen12RwStreamType18RwStreamAccessTypePKv", "RwStreamOpen", "iip", 'P', "", "", ""},
-    {"_Z12emu_GammaSeth", "emu_GammaSet", "i", 'I', "", "", ""},
+    {"_Z12emu_GammaSeth", "emu_GammaSet", "y", 'I', "", "", ""},
     {"_Z13CamShakeNoPosP7CCameraf", "CamShakeNoPos", "pf", 'I', "", "", ""},
     {"_Z13FindPlayerPedi", "FindPlayerPed", "i", 'P', "", "", ""},
     {"_Z13LoadingScreenPKcS0_S0_", "LoadingScreen", "ppp", 'P', "", "", ""},
@@ -1034,7 +1048,7 @@ Sink g_sinks[] = {
     {"_Z13RwStreamCloseP8RwStreamPv", "RwStreamClose", "pp", 'P', "", "", ""},
     {"_Z13RwTextureReadPKcS0_", "RwTextureRead", "sp", 'P', "", "", ""},
     {"_Z14AsciiToGxtCharPKcPt", "AsciiToGxtChar", "pq", 'I', "", "", ""},
-    {"_Z14OS_PointerLockb", "OS_PointerLock", "i", 'P', "", "", ""},
+    {"_Z14OS_PointerLockb", "OS_PointerLock", "o", 'P', "", "", ""},
     {"_Z14OS_ThreadSleepi", "OS_ThreadSleep", "i", 'P', "", "", ""},
     {"_Z14RpClumpDestroyP7RpClump", "RpClumpDestroy", "p", 'P', "", "", ""},
     {"_Z14RwMatrixUpdateP11RwMatrixTag", "RwMatrixUpdate", "m", 'P', "", "", ""},
@@ -1051,7 +1065,7 @@ Sink g_sinks[] = {
     {"_Z16RwRenderStateSet13RwRenderStatePv", "RwRenderStateSet", "pp", 'I', "", "", ""},
     {"_Z16SaveGameForPause10eSaveTypesPc", "SaveGameForPause", "is", 'I', "", "", ""},
     {"_Z16TransformVectorsP5RwV3diRK7CMatrixPKS_", "TransformVectors#m", "VimV", 'I', "transformvectorsm", "", ""},
-    {"_Z17FindPlayerVehicleib", "FindPlayerVehicle", "ii", 'P', "", "", ""},
+    {"_Z17FindPlayerVehicleib", "FindPlayerVehicle", "io", 'P', "", "", ""},
     {"_Z17Menu_SaveSettingsv", "Menu_SaveSettings", "", 'I', "", "", ""},
     {"_Z17OS_ScreenGetWidthv", "OS_ScreenGetWidth", "", 'P', "", "", ""},
     {"_Z17RpClumpStreamReadP8RwStream", "RpClumpStreamRead", "p", 'P', "", "", ""},
@@ -1103,15 +1117,15 @@ Sink g_sinks[] = {
     {"_Z6InvertRK7CMatrix", "Invert", "p", 'I', "", "", ""},
     {"_Z6InvertRK7CMatrixRS_", "Invert#2", "mm", 'I', "invert", "", ""},
     {"_Z9OS_TimeMSv", "OS_TimeMS", "", 'I', "", "", ""},
-    {"_ZN10CColSphere3SetEfRK7CVectorhhh", "CColSphere::Set", "pfViii", 'I', "", "", ""},
+    {"_ZN10CColSphere3SetEfRK7CVectorhhh", "CColSphere::Set", "pfVyyy", 'I', "", "", ""},
     {"_ZN10CCollision30CameraConeCastVsWorldCollisionEP10CColSphereS1_Pff", "CCollision::CameraConeCastVsWorldCollision", "ppprf", 'I', "", "", ""},
     {"_ZN10CCollision9CheckPedsEP7CVectorS1_Pf", "CCollision::CheckPeds", "pVVr", 'I', "", "", ""},
-    {"_ZN10CCullZones11AddCullZoneERK7CVectorffffffts", "CCullZones::AddCullZone", "pffffffii", 'I', "", "", ""},
+    {"_ZN10CCullZones11AddCullZoneERK7CVectorffffffts", "CCullZones::AddCullZone", "pffffffth", 'I', "", "", ""},
     {"_ZN10CCullZones17PoliceAbandonCarsEv", "CCullZones::PoliceAbandonCars", "", 'I', "", "", ""},
     {"_ZN10CCullZones18CamStairsForPlayerEv", "CCullZones::CamStairsForPlayer", "", 'I', "", "", ""},
     {"_ZN10CCullZones19CamCloseInForPlayerEv", "CCullZones::CamCloseInForPlayer", "", 'I', "", "", ""},
     {"_ZN10CCullZones21Cam1stPersonForPlayerEv", "CCullZones::Cam1stPersonForPlayer", "", 'I', "", "", ""},
-    {"_ZN10CCullZones22AddMirrorAttributeZoneERK7CVectorfffffftffff", "CCullZones::AddMirrorAttributeZone", "pffffffiffff", 'I', "", "", ""},
+    {"_ZN10CCullZones22AddMirrorAttributeZoneERK7CVectorfffffftffff", "CCullZones::AddMirrorAttributeZone", "pfffffftffff", 'I', "", "", ""},
     {"_ZN10CCullZones36FindZoneWithStairsAttributeForPlayerEv", "CCullZones::FindZoneWithStairsAttributeForPlayer", "", 'P', "", "", ""},
     {"_ZN10CCullZones8NoPoliceEv", "CCullZones::NoPolice", "", 'I', "", "", ""},
     {"_ZN10CDirectory7AddItemERKNS_13DirectoryInfoE", "CDirectory::AddItem", "pp", 'P', "", "", ""},
@@ -1132,7 +1146,7 @@ Sink g_sinks[] = {
     {"_ZN10CModelInfo16Get2dEffectStoreEv", "CModelInfo::Get2dEffectStore", "", 'P', "", "", ""},
     {"_ZN10CModelInfo18GetModelInfoUInt16EPKcPt", "CModelInfo::GetModelInfoUInt16", "pq", 'P', "", "", ""},
     {"_ZN10CModelInfo20AddDamageAtomicModelEi", "CModelInfo::AddDamageAtomicModel", "i", 'I', "", "", ""},
-    {"_ZN10COcclusion6AddOneEfffffffffjb", "COcclusion::AddOne", "pfffffffffii", 'I', "", "", ""},
+    {"_ZN10COcclusion6AddOneEfffffffffjb", "COcclusion::AddOne", "pfffffffffio", 'I', "", "", ""},
     {"_ZN10CPedGroups7ProcessEv", "CPedGroups::Process", "p", 'I', "", "", ""},
     {"_ZN10CPlaceable14AllocateMatrixEv", "CPlaceable::AllocateMatrix", "p", 'I', "allocmat", "", ""},
     {"_ZN10CPlayerPed14SetWantedLevelEi", "CPlayerPed::SetWantedLevel", "pi", 'I', "", "", ""},
@@ -1140,33 +1154,33 @@ Sink g_sinks[] = {
     {"_ZN10CPlayerPed16GetPadFromPlayerEv", "CPlayerPed::GetPadFromPlayer", "p", 'P', "", "", ""},
     {"_ZN10CPlayerPed17ClearWeaponTargetEv", "CPlayerPed::ClearWeaponTarget", "p", 'I', "", "", ""},
     {"_ZN10CPlayerPed17DoStuffToGoOnFireEv", "CPlayerPed::DoStuffToGoOnFire", "p", 'I', "", "", ""},
-    {"_ZN10CPlayerPed17HandleTapToTargetEffb", "CPlayerPed::HandleTapToTarget", "pffi", 'I', "", "", ""},
+    {"_ZN10CPlayerPed17HandleTapToTargetEffb", "CPlayerPed::HandleTapToTarget", "pffo", 'I', "", "", ""},
     {"_ZN10CPlayerPed19ControlButtonSprintE11eSprintType", "CPlayerPed::ControlButtonSprint", "pi", 'I', "", "", ""},
     {"_ZN10CPlayerPed22DisplayTargettingDebugEv", "CPlayerPed::DisplayTargettingDebug", "p", 'I', "", "", ""},
-    {"_ZN10CPlayerPed26FindNextWeaponLockOnTargetEP7CEntityb", "CPlayerPed::FindNextWeaponLockOnTarget", "ppi", 'P', "", "", ""},
+    {"_ZN10CPlayerPed26FindNextWeaponLockOnTargetEP7CEntityb", "CPlayerPed::FindNextWeaponLockOnTarget", "ppo", 'P', "", "", ""},
     {"_ZN10CSkidmarks6RenderEv", "CSkidmarks::Render", "p", 'I', "", "", ""},
     {"_ZN10CSpecialFX11Render2DFXsEv", "CSpecialFX::Render2DFXs", "", 'I', "", "", ""},
     {"_ZN10CSpecialFX6RenderEv", "CSpecialFX::Render", "p", 'I', "", "", ""},
     {"_ZN10CStreaming12RenderEntityEP5CLinkIP7CEntityE", "CStreaming::RenderEntity", "p", 'I', "", "", ""},
     {"_ZN10CStreaming12RequestModelEii", "CStreaming::RequestModel", "ii", 'I', "", "", ""},
-    {"_ZN10CStreaming14AddImageToListEPKcb", "CStreaming::AddImageToList", "pi", 'I', "", "", ""},
+    {"_ZN10CStreaming14AddImageToListEPKcb", "CStreaming::AddImageToList", "po", 'I', "", "", ""},
     {"_ZN10CStreaming14GetModelCDNameEi", "CStreaming::GetModelCDName", "i", 'P', "", "", ""},
     {"_ZN10CStreaming19SetModelIsDeletableEi", "CStreaming::SetModelIsDeletable", "i", 'I', "", "", ""},
-    {"_ZN10CStreaming22LoadAllRequestedModelsEb", "CStreaming::LoadAllRequestedModels", "i", 'P', "", "", ""},
-    {"_ZN10CTimeCycle6AddOneER4CBoxsifff", "CTimeCycle::AddOne", "ppiifff", 'I', "", "", ""},
+    {"_ZN10CStreaming22LoadAllRequestedModelsEb", "CStreaming::LoadAllRequestedModels", "o", 'P', "", "", ""},
+    {"_ZN10CTimeCycle6AddOneER4CBoxsifff", "CTimeCycle::AddOne", "pphifff", 'I', "", "", ""},
     {"_ZN10FxSystem_c11PlayAndKillEv", "FxSystem_c::PlayAndKill", "p", 'I', "", "", ""},
-    {"_ZN10FxSystem_c12SetConstTimeEhf", "FxSystem_c::SetConstTime", "pif", 'I', "", "", ""},
+    {"_ZN10FxSystem_c12SetConstTimeEhf", "FxSystem_c::SetConstTime", "pyf", 'I', "", "", ""},
     {"_ZN10FxSystem_c12SetOffsetPosEP5RwV3d", "FxSystem_c::SetOffsetPos", "pV", 'I', "", "", ""},
     {"_ZN10FxSystem_c4KillEv", "FxSystem_c::Kill", "p", 'I', "", "", ""},
     {"_ZN10FxSystem_c4PlayEv", "FxSystem_c::Play", "p", 'I', "", "", ""},
     {"_ZN10MobileMenu12InitForPauseEv", "MobileMenu::InitForPause", "p", 'I', "", "", ""},
     {"_ZN10MobileMenu6RenderEv", "MobileMenu::Render", "p", 'I', "", "", ""},
     {"_ZN10MobileMenu6UpdateEv", "MobileMenu::Update", "p", 'I', "", "", ""},
-    {"_ZN11CAudioZones16RegisterAudioBoxEPcibffffff", "CAudioZones::RegisterAudioBox", "siiffffff", 'I', "", "", ""},
-    {"_ZN11CAudioZones19RegisterAudioSphereEPcibffff", "CAudioZones::RegisterAudioSphere", "siiffff", 'I', "", "", ""},
+    {"_ZN11CAudioZones16RegisterAudioBoxEPcibffffff", "CAudioZones::RegisterAudioBox", "sioffffff", 'I', "", "", ""},
+    {"_ZN11CAudioZones19RegisterAudioSphereEPcibffff", "CAudioZones::RegisterAudioSphere", "sioffff", 'I', "", "", ""},
     {"_ZN11CAutomobile18SetHeliOrientationEf", "CAutomobile::SetHeliOrientation", "pf", 'I', "", "", ""},
-    {"_ZN11CEventGroup3AddER6CEventb", "CEventGroup::Add", "ppi", 'I', "", "", ""},
-    {"_ZN11CEventGroup5FlushEb", "CEventGroup::Flush", "pi", 'I', "", "", ""},
+    {"_ZN11CEventGroup3AddER6CEventb", "CEventGroup::Add", "ppo", 'I', "", "", ""},
+    {"_ZN11CEventGroup5FlushEb", "CEventGroup::Flush", "po", 'I', "", "", ""},
     {"_ZN11CFileLoader16LoadCarGeneratorEP17CFileCarGeneratori", "CFileLoader::LoadCarGenerator", "pi", 'P', "", "", ""},
     {"_ZN11CFileLoader18LoadCollisionModelEPhR9CColModelPKc", "CFileLoader::LoadCollisionModel", "qpp", 'P', "", "", ""},
     {"_ZN11CFileLoader18LoadObjectInstanceEPKc", "CFileLoader::LoadObjectInstance", "p", 'P', "", "", ""},
@@ -1180,19 +1194,19 @@ Sink g_sinks[] = {
     {"_ZN11CTheScripts18IsPlayerOnAMissionEv", "CTheScripts::IsPlayerOnAMission", "", 'I', "", "", ""},
     {"_ZN11CTheScripts21RenderAllSearchLightsEv", "CTheScripts::RenderAllSearchLights", "", 'I', "", "", ""},
     {"_ZN11CWaterLevel11RenderWaterEv", "CWaterLevel::RenderWater", "", 'I', "", "", ""},
-    {"_ZN11CWaterLevel13GetWaterLevelEfffPfbP7CVector", "CWaterLevel::GetWaterLevel", "fffriV", 'I', "", "", ""},
+    {"_ZN11CWaterLevel13GetWaterLevelEfffPfbP7CVector", "CWaterLevel::GetWaterLevel", "fffroV", 'I', "", "", ""},
     {"_ZN11CWaterLevel20GetWaterLevelNoWavesEfffPfS0_S0_", "CWaterLevel::GetWaterLevelNoWaves", "fffrpp", 'I', "waterlevel", "", ""},
-    {"_ZN11CWeaponInfo13GetWeaponInfoE11eWeaponTypea", "CWeaponInfo::GetWeaponInfo", "pii", 'P', "", "", ""},
+    {"_ZN11CWeaponInfo13GetWeaponInfoE11eWeaponTypea", "CWeaponInfo::GetWeaponInfo", "piz", 'P', "", "", ""},
     {"_ZN11CWeaponInfo14FindWeaponTypeEPKc", "CWeaponInfo::FindWeaponType", "pp", 'P', "", "", ""},
-    {"_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh", "FxManager_c::CreateFxSystem", "psVmi", 'P', "", "", ""},
+    {"_ZN11FxManager_c14CreateFxSystemEPcP5RwV3dP11RwMatrixTagh", "FxManager_c::CreateFxSystem", "psVmy", 'P', "", "", ""},
     {"_ZN11FxManager_c14FindFxSystemBPEPc", "FxManager_c::FindFxSystemBP", "ps", 'P', "", "", ""},
     {"_ZN12CAnimManager16GetAnimGroupNameE12AssocGroupId", "CAnimManager::GetAnimGroupName", "pi", 'P', "", "", ""},
     {"_ZN12CAnimManager17RegisterAnimBlockEPKc", "CAnimManager::RegisterAnimBlock", "s", 'I', "", "", ""},
-    {"_ZN12CAudioEngine15ReportCollisionEP7CEntityS1_hhR7CVectorPS2_ffhh", "CAudioEngine::ReportCollision", "ppppiiVpffii", 'I', "", "", ""},
+    {"_ZN12CAudioEngine15ReportCollisionEP7CEntityS1_hhR7CVectorPS2_ffhh", "CAudioEngine::ReportCollision", "pppyyVpffyy", 'I', "", "", ""},
     {"_ZN12CAudioEngine19IsLoadingTuneActiveEv", "CAudioEngine::IsLoadingTuneActive", "p", 'I', "", "", ""},
     {"_ZN12CAudioEngine23DisplayRadioStationNameEv", "CAudioEngine::DisplayRadioStationName", "p", 'I', "", "", ""},
-    {"_ZN12CAudioEngine23ReportMissionAudioEventEtP7CObject", "CAudioEngine::ReportMissionAudioEvent", "pip", 'I', "", "", ""},
-    {"_ZN12CAudioEngine23ReportMissionAudioEventEtP9CPhysicalff", "CAudioEngine::ReportMissionAudioEvent#2", "pipff", 'I', "", "", ""},
+    {"_ZN12CAudioEngine23ReportMissionAudioEventEtP7CObject", "CAudioEngine::ReportMissionAudioEvent", "ptp", 'I', "", "", ""},
+    {"_ZN12CAudioEngine23ReportMissionAudioEventEtP9CPhysicalff", "CAudioEngine::ReportMissionAudioEvent#2", "ptpff", 'I', "", "", ""},
     {"_ZN12CAudioEngine26SetMusicFaderScalingFactorEf", "CAudioEngine::SetMusicFaderScalingFactor", "pf", 'I', "", "", ""},
     {"_ZN12CAudioEngine28SetEffectsFaderScalingFactorEf", "CAudioEngine::SetEffectsFaderScalingFactor", "pf", 'I', "", "", ""},
     {"_ZN12CAudioEngine7ServiceEv", "CAudioEngine::Service", "p", 'I', "", "", ""},
@@ -1200,18 +1214,18 @@ Sink g_sinks[] = {
     {"_ZN12CLoadMonitor10StartTimerE9ELoadType", "CLoadMonitor::StartTimer", "i", 'I', "", "", ""},
     {"_ZN12CLoadMonitor8EndTimerE9ELoadType", "CLoadMonitor::EndTimer", "i", 'I', "", "", ""},
     {"_ZN12CPointLights15RenderFogEffectEv", "CPointLights::RenderFogEffect", "", 'I', "", "", ""},
-    {"_ZN12CPointLights8AddLightEh7CVectorS0_ffffhbP7CEntity", "CPointLights::AddLight", "ivvffffiip", 'I', "", "", ""},
+    {"_ZN12CPointLights8AddLightEh7CVectorS0_ffffhbP7CEntity", "CPointLights::AddLight", "yvvffffyop", 'I', "", "", ""},
     {"_ZN12CPostEffects12MobileRenderEv", "CPostEffects::MobileRender", "", 'I', "", "", ""},
-    {"_ZN12CTaskManager7SetTaskEP5CTaskib", "CTaskManager::SetTask", "ppii", 'I', "", "", ""},
+    {"_ZN12CTaskManager7SetTaskEP5CTaskib", "CTaskManager::SetTask", "ppio", 'I', "", "", ""},
     {"_ZN13CCarEnterExit17GetNearestCarDoorERK4CPedRK8CVehicleR7CVectorRi", "CCarEnterExit::GetNearestCarDoor", "ppVq", 'I', "nearestdoor", "", ""},
     {"_ZN13CMovingThings19Render_BeforeCloudsEv", "CMovingThings::Render_BeforeClouds", "", 'I', "", "", ""},
     {"_ZN13CMovingThings6RenderEv", "CMovingThings::Render", "", 'I', "", "", ""},
     {"_ZN13CPedModelInfo30AnimatePedColModelSkinnedWorldEP7RpClump", "CPedModelInfo::AnimatePedColModelSkinnedWorld", "pp", 'I', "", "", ""},
     {"_ZN13CWaterCannons6RenderEv", "CWaterCannons::Render", "p", 'I', "", "", ""},
-    {"_ZN14BreakManager_c6RenderEh", "BreakManager_c::Render", "pi", 'I', "", "", ""},
+    {"_ZN14BreakManager_c6RenderEh", "BreakManager_c::Render", "py", 'I', "", "", ""},
     {"_ZN14CBaseModelInfo11Add2dEffectEP9C2dEffect", "CBaseModelInfo::Add2dEffect", "pp", 'I', "", "", ""},
     {"_ZN14CBaseModelInfo11Get2dEffectEi", "CBaseModelInfo::Get2dEffect", "pi", 'P', "", "", ""},
-    {"_ZN14CBaseModelInfo11SetColModelEP9CColModelb", "CBaseModelInfo::SetColModel", "ppi", 'I', "", "", ""},
+    {"_ZN14CBaseModelInfo11SetColModelEP9CColModelb", "CBaseModelInfo::SetColModel", "ppo", 'I', "", "", ""},
     {"_ZN14CBaseModelInfo16SetTexDictionaryEPKcS1_", "CBaseModelInfo::SetTexDictionary", "ppp", 'I', "", "", ""},
     {"_ZN14CBaseModelInfo20DeleteCollisionModelEv", "CBaseModelInfo::DeleteCollisionModel", "p", 'I', "", "", ""},
     {"_ZN14CCarFXRenderer15PreRenderUpdateEv", "CCarFXRenderer::PreRenderUpdate", "p", 'I', "", "", ""},
@@ -1226,7 +1240,7 @@ Sink g_sinks[] = {
     {"_ZN14CStreamingInfo16GetCdPosnAndSizeERjS0_", "CStreamingInfo::GetCdPosnAndSize", "pqp", 'I', "", "", ""},
     {"_ZN14CStreamingInfo16SetCdPosnAndSizeEjj", "CStreamingInfo::SetCdPosnAndSize", "pll", 'I', "", "", ""},
     {"_ZN14CStreamingInfo4InitEv", "CStreamingInfo::Init", "p", 'I', "", "", ""},
-    {"_ZN14CWeaponEffects10MarkTargetEi7CVectorhhhhfh", "CWeaponEffects::MarkTarget", "iviiiifi", 'I', "", "", ""},
+    {"_ZN14CWeaponEffects10MarkTargetEi7CVectorhhhhfh", "CWeaponEffects::MarkTarget", "ivyyyyfy", 'I', "", "", ""},
     {"_ZN14CWeaponEffects25ClearCrossHairImmediatelyEi", "CWeaponEffects::ClearCrossHairImmediately", "i", 'I', "", "", ""},
     {"_ZN14CWeaponEffects6RenderEv", "CWeaponEffects::Render", "", 'I', "", "", ""},
     {"_ZN14MobileSettings14GetMaxResWidthEv", "MobileSettings::GetMaxResWidth", "", 'I', "", "", ""},
@@ -1238,25 +1252,25 @@ Sink g_sinks[] = {
     {"_ZN15CProjectileInfo20RemoveAllProjectilesEv", "CProjectileInfo::RemoveAllProjectiles", "", 'I', "", "", ""},
     {"_ZN15CTouchInterface10IsHeldDownENS_9WidgetIDsEi", "CTouchInterface::IsHeldDown", "pii", 'I', "", "", ""},
     {"_ZN15CTouchInterface10IsReleasedENS_9WidgetIDsEP9CVector2Di", "CTouchInterface::IsReleased", "pipi", 'I', "", "", ""},
-    {"_ZN15CTouchInterface14IsDoubleTappedENS_9WidgetIDsEbi", "CTouchInterface::IsDoubleTapped", "piii", 'I', "", "", ""},
+    {"_ZN15CTouchInterface14IsDoubleTappedENS_9WidgetIDsEbi", "CTouchInterface::IsDoubleTapped", "pioi", 'I', "", "", ""},
     {"_ZN15CTouchInterface14IsPinchZoomingENS_9WidgetIDsEP9CVector2Di", "CTouchInterface::IsPinchZooming", "pipi", 'I', "", "", ""},
     {"_ZN15CTouchInterface6UpdateEv", "CTouchInterface::Update", "p", 'I', "", "", ""},
-    {"_ZN15CTouchInterface7DrawAllEb", "CTouchInterface::DrawAll", "i", 'I', "", "", ""},
+    {"_ZN15CTouchInterface7DrawAllEb", "CTouchInterface::DrawAll", "o", 'I', "", "", ""},
     {"_ZN15CTouchInterface9IsTouchedENS_9WidgetIDsEP9CVector2Di", "CTouchInterface::IsTouched", "pipi", 'I', "", "", ""},
     {"_ZN16CAtomicModelInfo24SetupVehicleUpgradeFlagsEPKc", "CAtomicModelInfo::SetupVehicleUpgradeFlags", "ps", 'I', "", "", ""},
     {"_ZN16CCollisionPlugin12PluginAttachEv", "CCollisionPlugin::PluginAttach", "p", 'I', "", "", ""},
-    {"_ZN16CPedIntelligence10ClearTasksEbb", "CPedIntelligence::ClearTasks", "pii", 'I', "", "", ""},
+    {"_ZN16CPedIntelligence10ClearTasksEbb", "CPedIntelligence::ClearTasks", "poo", 'I', "", "", ""},
     {"_ZN16CPedIntelligence19ProcessAfterProcColEv", "CPedIntelligence::ProcessAfterProcCol", "p", 'I', "", "", ""},
     {"_ZN16CStreamedScripts10InitialiseEv", "CStreamedScripts::Initialise", "p", 'I', "", "", ""},
     {"_ZN16CStreamedScripts14RegisterScriptEPKc", "CStreamedScripts::RegisterScript", "ps", 'I', "", "", ""},
     {"_ZN16CTaskSimpleClimb18GetCameraTargetPosEP4CPedR7CVector", "CTaskSimpleClimb::GetCameraTargetPos", "ppV", 'P', "", "", ""},
     {"_ZN16CTaskSimpleClimb22GetCameraStickModifierEP4CPedRfS2_S2_S2_", "CTaskSimpleClimb::GetCameraStickModifier", "pprrrr", 'P', "", "", ""},
     {"_ZN16CTaskSimpleFight12GetComboTypeEPc", "CTaskSimpleFight::GetComboType", "ps", 'P', "", "", ""},
-    {"_ZN16IKChainManager_c6LookAtEPcP4CPedP7CEntityiiP5RwV3dhfiih", "IKChainManager_c::LookAt", "psppiiVifiii", 'I', "", "", ""},
+    {"_ZN16IKChainManager_c6LookAtEPcP4CPedP7CEntityiiP5RwV3dhfiih", "IKChainManager_c::LookAt", "psppiiVyfiiy", 'I', "", "", ""},
     {"_ZN16IKChainManager_c6UpdateEf", "IKChainManager_c::Update", "pf", 'I', "", "", ""},
     {"_ZN16cHandlingDataMgr13FindExactWordEPcS0_ii", "cHandlingDataMgr::FindExactWord", "pssii", 'P', "", "", ""},
     {"_ZN16cHandlingDataMgr13GetHandlingIdEPKc", "cHandlingDataMgr::GetHandlingId", "pp", 'P', "", "", ""},
-    {"_ZN16cHandlingDataMgr14GetBoatPointerEh", "cHandlingDataMgr::GetBoatPointer", "pi", 'P', "", "", ""},
+    {"_ZN16cHandlingDataMgr14GetBoatPointerEh", "cHandlingDataMgr::GetBoatPointer", "py", 'P', "", "", ""},
     {"_ZN16cHandlingDataMgr22ConvertDataToGameUnitsEP13tHandlingData", "cHandlingDataMgr::ConvertDataToGameUnits", "pp", 'I', "", "", ""},
     {"_ZN16cHandlingDataMgr26ConvertBikeDataToGameUnitsEP17tBikeHandlingData", "cHandlingDataMgr::ConvertBikeDataToGameUnits", "pp", 'I', "", "", ""},
     {"_ZN17CEntryExitManager6AddOneEfffffffffffiiiiiiPKc", "CEntryExitManager::AddOne", "fffffffffffiiiiiis", 'P', "", "", ""},
@@ -1264,7 +1278,7 @@ Sink g_sinks[] = {
     {"_ZN17CEventGlobalGroup16AddEventsToGroupEP9CPedGroup", "CEventGlobalGroup::AddEventsToGroup", "pp", 'I', "", "", ""},
     {"_ZN17CStuntJumpManager6AddOneERK9CBoundBoxS2_RK7CVectori", "CStuntJumpManager::AddOne", "pppi", 'I', "", "", ""},
     {"_ZN17CVehicleModelInfo15AddWheelUpgradeEii", "CVehicleModelInfo::AddWheelUpgrade", "ii", 'I', "", "", ""},
-    {"_ZN17CVehicleModelInfo18CLinkedUpgradeList14AddUpgradeLinkEss", "CVehicleModelInfo::CLinkedUpgradeList::AddUpgradeLink", "pii", 'I', "", "", ""},
+    {"_ZN17CVehicleModelInfo18CLinkedUpgradeList14AddUpgradeLinkEss", "CVehicleModelInfo::CLinkedUpgradeList::AddUpgradeLink", "phh", 'I', "", "", ""},
     {"_ZN17CVehicleModelInfo19LoadEnvironmentMapsEv", "CVehicleModelInfo::LoadEnvironmentMaps", "", 'I', "", "", ""},
     {"_ZN17CVehicleModelInfo8AddRemapEPKc", "CVehicleModelInfo::AddRemap", "ps", 'I', "", "", ""},
     {"_ZN17CVehicleRecording21RegisterRecordingFileEPKc", "CVehicleRecording::RegisterRecordingFile", "s", 'I', "", "", ""},
@@ -1279,23 +1293,23 @@ Sink g_sinks[] = {
     {"_ZN18CVisibilityPlugins19SetRenderWareCameraEP8RwCamera", "CVisibilityPlugins::SetRenderWareCamera", "p", 'I', "", "", ""},
     {"_ZN18CVisibilityPlugins21RenderWeaponPedsForPCEv", "CVisibilityPlugins::RenderWeaponPedsForPC", "", 'I', "", "", ""},
     {"_ZN18CVisibilityPlugins27RenderReallyDrawLastObjectsEv", "CVisibilityPlugins::RenderReallyDrawLastObjects", "", 'I', "", "", ""},
-    {"_ZN19CEventScriptCommandC1EiP5CTaskb", "CEventScriptCommand::CEventScriptCommand", "pipi", 'I', "", "", ""},
+    {"_ZN19CEventScriptCommandC1EiP5CTaskb", "CEventScriptCommand::CEventScriptCommand", "pipo", 'I', "", "", ""},
     {"_ZN19CEventScriptCommandD1Ev", "CEventScriptCommand::~CEventScriptCommand", "p", 'I', "", "", ""},
     {"_ZN20CPedGeometryAnalyser21LiesInsideBoundingBoxERK4CPedRK7CVectorR7CEntity", "CPedGeometryAnalyser::LiesInsideBoundingBox", "pppp", 'I', "", "", ""},
     {"_ZN20CTaskComplexEnterCar22GetCameraStickModifierEP4CPedfRfS2_S2_S2_", "CTaskComplexEnterCar::GetCameraStickModifier", "ppfrrrr", 'P', "", "", ""},
-    {"_ZN20CTaskComplexLeaveCarC1EP8CVehicleiibb", "CTaskComplexLeaveCar::CTaskComplexLeaveCar", "ppiiii", 'I', "", "", ""},
+    {"_ZN20CTaskComplexLeaveCarC1EP8CVehicleiibb", "CTaskComplexLeaveCar::CTaskComplexLeaveCar", "ppiioo", 'I', "", "", ""},
     {"_ZN21CModelInfoAccelerator3EndEPc", "CModelInfoAccelerator::End", "s", 'I', "", "", ""},
     {"_ZN21CModelInfoAccelerator5BeginEPc", "CModelInfoAccelerator::Begin", "s", 'I', "", "", ""},
     {"_ZN21CModelInfoAccelerator8GetEntryEPP14CBaseModelInfoPiPc", "CModelInfoAccelerator::GetEntry", "ppqs", 'I', "getentry", "", ""},
-    {"_ZN21CWidgetButtonEnterCar22SetEnterCarVehicleTypeEiibRK7CVectori", "CWidgetButtonEnterCar::SetEnterCarVehicleType", "piiipi", 'I', "", "", ""},
+    {"_ZN21CWidgetButtonEnterCar22SetEnterCarVehicleTypeEiibRK7CVectori", "CWidgetButtonEnterCar::SetEnterCarVehicleType", "piiopi", 'I', "", "", ""},
     {"_ZN22CInformGroupEventQueue7ProcessEv", "CInformGroupEventQueue::Process", "p", 'I', "", "", ""},
     {"_ZN22CPedScriptedTaskRecord7ProcessEv", "CPedScriptedTaskRecord::Process", "p", 'I', "", "", ""},
     {"_ZN22CRealTimeShadowManager6UpdateEv", "CRealTimeShadowManager::Update", "p", 'I', "", "", ""},
     {"_ZN22CTaskSimpleGangDriveBy7FireGunEP4CPed", "CTaskSimpleGangDriveBy::FireGun", "pp", 'I', "", "", ""},
-    {"_ZN22CTaskSimpleGangDriveByC1EP7CEntityPK7CVectorfaab", "CTaskSimpleGangDriveBy::CTaskSimpleGangDriveBy", "pppfiii", 'I', "", "", ""},
+    {"_ZN22CTaskSimpleGangDriveByC1EP7CEntityPK7CVectorfaab", "CTaskSimpleGangDriveBy::CTaskSimpleGangDriveBy", "pppfzzo", 'I', "", "", ""},
     {"_ZN22CTaskSimpleGangDriveByD1Ev", "CTaskSimpleGangDriveBy::~CTaskSimpleGangDriveBy", "p", 'I', "", "", ""},
     {"_ZN23CAEPedSpeechAudioEntity15GetAudioPedTypeEPc", "CAEPedSpeechAudioEntity::GetAudioPedType", "ps", 'P', "", "", ""},
-    {"_ZN23CAEPedSpeechAudioEntity8GetVoiceEPcs", "CAEPedSpeechAudioEntity::GetVoice", "psi", 'P', "", "", ""},
+    {"_ZN23CAEPedSpeechAudioEntity8GetVoiceEPcs", "CAEPedSpeechAudioEntity::GetVoice", "psh", 'P', "", "", ""},
     {"_ZN23CCustomBuildingRenderer12PluginAttachEv", "CCustomBuildingRenderer::PluginAttach", "p", 'I', "", "", ""},
     {"_ZN24CControllerConfigManager18AffectPadFromMouseEv", "CControllerConfigManager::AffectPadFromMouse", "p", 'I', "", "", ""},
     {"_ZN24CControllerConfigManager21AffectPadFromKeyBoardEv", "CControllerConfigManager::AffectPadFromKeyBoard", "p", 'I', "", "", ""},
@@ -1304,7 +1318,7 @@ Sink g_sinks[] = {
     {"_ZN24CInformFriendsEventQueue7ProcessEv", "CInformFriendsEventQueue::Process", "p", 'I', "", "", ""},
     {"_ZN26CTaskComplexGoPickUpEntityC1EP7CEntity12AssocGroupId", "CTaskComplexGoPickUpEntity::CTaskComplexGoPickUpEntity", "ppi", 'I', "", "", ""},
     {"_ZN28CTaskComplexEnterCarAsDriverC1EP8CVehicle", "CTaskComplexEnterCarAsDriver::CTaskComplexEnterCarAsDriver", "pp", 'I', "", "", ""},
-    {"_ZN31CTaskComplexEnterCarAsPassengerC1EP8CVehicleib", "CTaskComplexEnterCarAsPassenger::CTaskComplexEnterCarAsPassenger", "ppii", 'I', "", "", ""},
+    {"_ZN31CTaskComplexEnterCarAsPassengerC1EP8CVehicleib", "CTaskComplexEnterCarAsPassenger::CTaskComplexEnterCarAsPassenger", "ppio", 'I', "", "", ""},
     {"_ZN4CBox3SetERK7CVectorS2_", "CBox::Set", "ppp", 'I', "", "", ""},
     {"_ZN4CHID10ImplementsE10HIDMapping", "CHID::Implements", "pi", 'I', "", "", ""},
     {"_ZN4CHID10IsReleasedE10HIDMapping", "CHID::IsReleased", "pi", 'I', "", "", ""},
@@ -1314,18 +1328,18 @@ Sink g_sinks[] = {
     {"_ZN4CHID19CheckForInputChangeEv", "CHID::CheckForInputChange", "", 'I', "", "", ""},
     {"_ZN4CHID9IsPressedE10HIDMappingPf", "CHID::IsPressed", "pir", 'I', "", "", ""},
     {"_ZN4CHud13DrawAfterFadeEv", "CHud::DrawAfterFade", "", 'I', "", "", ""},
-    {"_ZN4CHud14SetHelpMessageEPKcPtbbbj", "CHud::SetHelpMessage", "pqiiii", 'I', "", "", ""},
+    {"_ZN4CHud14SetHelpMessageEPKcPtbbbj", "CHud::SetHelpMessage", "pqoooi", 'I', "", "", ""},
     {"_ZN4CHud4DrawEv", "CHud::Draw", "", 'I', "", "", ""},
-    {"_ZN4CPad10StartShakeEshj", "CPad::StartShake", "piii", 'I', "", "", ""},
-    {"_ZN4CPad11GetLookLeftEb", "CPad::GetLookLeft", "pi", 'P', "", "", ""},
+    {"_ZN4CPad10StartShakeEshj", "CPad::StartShake", "phyi", 'I', "", "", ""},
+    {"_ZN4CPad11GetLookLeftEb", "CPad::GetLookLeft", "po", 'P', "", "", ""},
     {"_ZN4CPad12CinemaCameraEv", "CPad::CinemaCamera", "p", 'I', "", "", ""},
-    {"_ZN4CPad12GetLookRightEb", "CPad::GetLookRight", "pi", 'P', "", "", ""},
+    {"_ZN4CPad12GetLookRightEb", "CPad::GetLookRight", "po", 'P', "", "", ""},
     {"_ZN4CPad12SniperZoomInEv", "CPad::SniperZoomIn", "p", 'I', "", "", ""},
     {"_ZN4CPad13SniperZoomOutEv", "CPad::SniperZoomOut", "p", 'I', "", "", ""},
-    {"_ZN4CPad14GetCarGunFiredEbb", "CPad::GetCarGunFired", "pii", 'P', "", "", ""},
+    {"_ZN4CPad14GetCarGunFiredEbb", "CPad::GetCarGunFired", "poo", 'P', "", "", ""},
     {"_ZN4CPad14GetExitVehicleEv", "CPad::GetExitVehicle", "p", 'P', "", "", ""},
     {"_ZN4CPad15AimWeaponUpDownEP4CPedPb", "CPad::AimWeaponUpDown", "ppq", 'I', "", "", ""},
-    {"_ZN4CPad15GetCarGunUpDownEbP11CAutomobilefb", "CPad::GetCarGunUpDown", "pipfi", 'P', "", "", ""},
+    {"_ZN4CPad15GetCarGunUpDownEbP11CAutomobilefb", "CPad::GetCarGunUpDown", "popfo", 'P', "", "", ""},
     {"_ZN4CPad15GetJetpackHoverEv", "CPad::GetJetpackHover", "p", 'P', "", "", ""},
     {"_ZN4CPad15GetLeftAnalogueEP9CVector2D", "CPad::GetLeftAnalogue", "pp", 'P', "", "", ""},
     {"_ZN4CPad15StopPadsShakingEv", "CPad::StopPadsShaking", "p", 'I', "", "", ""},
@@ -1336,7 +1350,7 @@ Sink g_sinks[] = {
     {"_ZN4CPad17GetSteeringUpDownEv", "CPad::GetSteeringUpDown", "p", 'P', "", "", ""},
     {"_ZN4CPad17IsFlyingRCVehicleEv", "CPad::IsFlyingRCVehicle", "p", 'I', "", "", ""},
     {"_ZN4CPad18AimWeaponLeftRightEP4CPedPb", "CPad::AimWeaponLeftRight", "ppq", 'I', "", "", ""},
-    {"_ZN4CPad19ExitVehicleJustDownEbP8CVehiclebRK7CVector", "CPad::ExitVehicleJustDown", "pipip", 'I', "", "", ""},
+    {"_ZN4CPad19ExitVehicleJustDownEbP8CVehiclebRK7CVector", "CPad::ExitVehicleJustDown", "popop", 'I', "", "", ""},
     {"_ZN4CPad19GetLookBehindForCarEv", "CPad::GetLookBehindForCar", "p", 'P', "", "", ""},
     {"_ZN4CPad19GetLookBehindForPedEv", "CPad::GetLookBehindForPed", "p", 'P', "", "", ""},
     {"_ZN4CPad19GetPedWalkLeftRightEv", "CPad::GetPedWalkLeftRight", "p", 'P', "", "", ""},
@@ -1350,41 +1364,41 @@ Sink g_sinks[] = {
     {"_ZN4CPad26GetForceCameraBehindPlayerEv", "CPad::GetForceCameraBehindPlayer", "p", 'P', "", "", ""},
     {"_ZN4CPad27CycleCameraModeDownJustDownEv", "CPad::CycleCameraModeDownJustDown", "p", 'I', "", "", ""},
     {"_ZN4CPad6GetPadEi", "CPad::GetPad", "i", 'P', "", "", ""},
-    {"_ZN4CPad9GetTargetEb", "CPad::GetTarget", "pi", 'P', "", "", ""},
-    {"_ZN4CPad9GetWeaponEP4CPedb", "CPad::GetWeapon", "ppi", 'P', "", "", ""},
-    {"_ZN4CPed10GiveWeaponE11eWeaponTypejb", "CPed::GiveWeapon", "piii", 'I', "", "", ""},
+    {"_ZN4CPad9GetTargetEb", "CPad::GetTarget", "po", 'P', "", "", ""},
+    {"_ZN4CPad9GetWeaponEP4CPedb", "CPad::GetWeapon", "ppo", 'P', "", "", ""},
+    {"_ZN4CPed10GiveWeaponE11eWeaponTypejb", "CPed::GiveWeapon", "piio", 'I', "", "", ""},
     {"_ZN4CPed11SetPedStateE9ePedState", "CPed::SetPedState", "pi", 'I', "", "", ""},
     {"_ZN4CPed14GetWeaponSkillEv", "CPed::GetWeaponSkill", "p", 'P', "", "", ""},
     {"_ZN4CPed14IsPedInControlEv", "CPed::IsPedInControl", "p", 'I', "", "", ""},
-    {"_ZN4CPed14KillPedWithCarEP8CVehiclefb", "CPed::KillPedWithCar", "ppfi", 'I', "", "", ""},
-    {"_ZN4CPed15GetBonePositionER5RwV3djb", "CPed::GetBonePosition", "pVii", 'P', "", "", ""},
+    {"_ZN4CPed14KillPedWithCarEP8CVehiclefb", "CPed::KillPedWithCar", "ppfo", 'I', "", "", ""},
+    {"_ZN4CPed15GetBonePositionER5RwV3djb", "CPed::GetBonePosition", "pVio", 'P', "", "", ""},
     {"_ZN4CPed16SetCurrentWeaponE11eWeaponType", "CPed::SetCurrentWeapon", "pi", 'I', "", "", ""},
     {"_ZN4CPed19PositionAttachedPedEv", "CPed::PositionAttachedPed", "p", 'I', "", "", ""},
     {"_ZN4CPed19SetPedPositionInCarEv", "CPed::SetPedPositionInCar", "p", 'I', "", "", ""},
     {"_ZN4CPed25CanWeRunAndFireWithWeaponEv", "CPed::CanWeRunAndFireWithWeapon", "p", 'I', "", "", ""},
-    {"_ZN4CPed3SayEtjfhhh", "CPed::Say", "piifiii", 'I', "", "", ""},
+    {"_ZN4CPed3SayEtjfhhh", "CPed::Say", "ptifyyy", 'I', "", "", ""},
     {"_ZN4Fx_c19TriggerWaterHydrantER7CVector", "Fx_c::TriggerWaterHydrant", "pV", 'I', "", "", ""},
-    {"_ZN4Fx_c6RenderEP8RwCamerah", "Fx_c::Render", "pi", 'I', "", "", ""},
-    {"_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff", "Fx_c::AddSparks", "ppVVfiviff", 'I', "", "", ""},
+    {"_ZN4Fx_c6RenderEP8RwCamerah", "Fx_c::Render", "py", 'I', "", "", ""},
+    {"_ZN4Fx_c9AddSparksER7CVectorS1_fiS0_hff", "Fx_c::AddSparks", "pVVfivyff", 'I', "", "", ""},
     {"_ZN5CBike19CalculateLeanMatrixEv", "CBike::CalculateLeanMatrix", "p", 'I', "", "", ""},
     {"_ZN5CDraw20CalculateAspectRatioEv", "CDraw::CalculateAspectRatio", "", 'I', "", "", ""},
-    {"_ZN5CDraw6SetFOVEfb", "CDraw::SetFOV", "fi", 'I', "", "", ""},
-    {"_ZN5CFont10SetJustifyEh", "CFont::SetJustify", "pi", 'I', "", "", ""},
+    {"_ZN5CDraw6SetFOVEfb", "CDraw::SetFOV", "fo", 'I', "", "", ""},
+    {"_ZN5CFont10SetJustifyEh", "CFont::SetJustify", "py", 'I', "", "", ""},
     {"_ZN5CFont11PrintStringEffPt", "CFont::PrintString", "pffq", 'I', "", "", ""},
     {"_ZN5CFont12InitPerFrameEv", "CFont::InitPerFrame", "p", 'I', "", "", ""},
     {"_ZN5CFont12SetAlphaFadeEf", "CFont::SetAlphaFade", "pf", 'I', "", "", ""},
     {"_ZN5CFont12SetDropColorE5CRGBA", "CFont::SetDropColor", "pi", 'I', "", "", ""},
-    {"_ZN5CFont12SetFontStyleEh", "CFont::SetFontStyle", "pi", 'I', "", "", ""},
-    {"_ZN5CFont13SetBackgroundEhh", "CFont::SetBackground", "pii", 'I', "", "", ""},
-    {"_ZN5CFont14SetOrientationEh", "CFont::SetOrientation", "pi", 'I', "", "", ""},
-    {"_ZN5CFont15SetProportionalEh", "CFont::SetProportional", "pi", 'I', "", "", ""},
+    {"_ZN5CFont12SetFontStyleEh", "CFont::SetFontStyle", "py", 'I', "", "", ""},
+    {"_ZN5CFont13SetBackgroundEhh", "CFont::SetBackground", "pyy", 'I', "", "", ""},
+    {"_ZN5CFont14SetOrientationEh", "CFont::SetOrientation", "py", 'I', "", "", ""},
+    {"_ZN5CFont15SetProportionalEh", "CFont::SetProportional", "py", 'I', "", "", ""},
     {"_ZN5CFont16RenderFontBufferEv", "CFont::RenderFontBuffer", "", 'I', "", "", ""},
     {"_ZN5CFont18SetBackgroundColorE5CRGBA", "CFont::SetBackgroundColor", "pi", 'I', "", "", ""},
-    {"_ZN5CFont7SetEdgeEa", "CFont::SetEdge", "pi", 'I', "", "", ""},
+    {"_ZN5CFont7SetEdgeEa", "CFont::SetEdge", "pz", 'I', "", "", ""},
     {"_ZN5CFont8SetColorE5CRGBA", "CFont::SetColor", "pi", 'I', "", "", ""},
     {"_ZN5CFont8SetScaleEf", "CFont::SetScale", "pf", 'I', "", "", ""},
     {"_ZN5CFont8SetWrapxEf", "CFont::SetWrapx", "pf", 'I', "", "", ""},
-    {"_ZN5CFont9GetHeightEb", "CFont::GetHeight", "pi", 'I', "", "", ""},
+    {"_ZN5CFont9GetHeightEb", "CFont::GetHeight", "po", 'I', "", "", ""},
     {"_ZN5CGame13FinalShutdownEv", "CGame::FinalShutdown", "", 'I', "", "", ""},
     {"_ZN5CGame18ShutdownRenderWareEv", "CGame::ShutdownRenderWare", "", 'I', "", "", ""},
     {"_ZN5CGame22InitialiseOnceBeforeRWEv", "CGame::InitialiseOnceBeforeRW", "", 'I', "", "", ""},
@@ -1392,39 +1406,39 @@ Sink g_sinks[] = {
     {"_ZN5CHeli19Pre_SearchLightConeEv", "CHeli::Pre_SearchLightCone", "p", 'I', "", "", ""},
     {"_ZN5CHeli20Post_SearchLightConeEv", "CHeli::Post_SearchLightCone", "p", 'I', "", "", ""},
     {"_ZN5CHeli25RenderAllHeliSearchLightsEv", "CHeli::RenderAllHeliSearchLights", "p", 'I', "", "", ""},
-    {"_ZN5CRGBAC1Ehhhh", "CRGBA::CRGBA", "piiii", 'I', "", "", ""},
+    {"_ZN5CRGBAC1Ehhhh", "CRGBA::CRGBA", "pyyyy", 'I', "", "", ""},
     {"_ZN5CTasknwEm", "CTask::operator new", "pl", 'I', "", "", ""},
     {"_ZN5CText3GetEPKc", "CText::Get", "pp", 'P', "", "", ""},
     {"_ZN6CBirds6RenderEv", "CBirds::Render", "p", 'I', "", "", ""},
     {"_ZN6CCrime11ReportCrimeE10eCrimeTypeP7CEntityP4CPed", "CCrime::ReportCrime", "ppp", 'I', "", "", ""},
     {"_ZN6CDebug22DebugDisplayTextBufferEv", "CDebug::DebugDisplayTextBuffer", "p", 'I', "", "", ""},
-    {"_ZN6CGlass25WindowRespondsToCollisionEP7CEntityf7CVectorS2_b", "CGlass::WindowRespondsToCollision", "pfvvi", 'I', "", "", ""},
+    {"_ZN6CGlass25WindowRespondsToCollisionEP7CEntityf7CVectorS2_b", "CGlass::WindowRespondsToCollision", "pfvvo", 'I', "", "", ""},
     {"_ZN6CGlass29WindowRespondsToSoftCollisionEP7CEntityf", "CGlass::WindowRespondsToSoftCollision", "pf", 'I', "", "", ""},
     {"_ZN6CGlass6RenderEv", "CGlass::Render", "", 'I', "", "", ""},
     {"_ZN6CRopes6RenderEv", "CRopes::Render", "p", 'I', "", "", ""},
-    {"_ZN6CStats12GetStatValueEt", "CStats::GetStatValue", "i", 'F', "", "", ""},
-    {"_ZN6CStats13DecrementStatEtf", "CStats::DecrementStat", "if", 'I', "", "", ""},
-    {"_ZN6CStats13IncrementStatEtf", "CStats::IncrementStat", "if", 'I', "", "", ""},
-    {"_ZN6CStats16SetNewRecordStatEtf", "CStats::SetNewRecordStat", "if", 'I', "", "", ""},
+    {"_ZN6CStats12GetStatValueEt", "CStats::GetStatValue", "t", 'F', "", "", ""},
+    {"_ZN6CStats13DecrementStatEtf", "CStats::DecrementStat", "tf", 'I', "", "", ""},
+    {"_ZN6CStats13IncrementStatEtf", "CStats::IncrementStat", "tf", 'I', "", "", ""},
+    {"_ZN6CStats16SetNewRecordStatEtf", "CStats::SetNewRecordStat", "tf", 'I', "", "", ""},
     {"_ZN6CStats21UpdateStatsWhenFlyingEP8CVehicle", "CStats::UpdateStatsWhenFlying", "p", 'I', "", "", ""},
     {"_ZN6CStats22UpdateStatsWhenDrivingEP8CVehicle", "CStats::UpdateStatsWhenDriving", "p", 'I', "", "", ""},
     {"_ZN6CStats23GetFatAndMuscleModifierE17eStatModAbilities", "CStats::GetFatAndMuscleModifier", "i", 'F', "", "", ""},
     {"_ZN6CStats26UpdateStatsWhenOnMotorBikeEP5CBike", "CStats::UpdateStatsWhenOnMotorBike", "p", 'I', "", "", ""},
-    {"_ZN6CStats30DisplayScriptStatUpdateMessageEhjf", "CStats::DisplayScriptStatUpdateMessage", "iif", 'I', "", "", ""},
+    {"_ZN6CStats30DisplayScriptStatUpdateMessageEhjf", "CStats::DisplayScriptStatUpdateMessage", "yif", 'I', "", "", ""},
     {"_ZN6CTimer12EndUserPauseEv", "CTimer::EndUserPause", "", 'I', "", "", ""},
     {"_ZN6CTimer14StartUserPauseEv", "CTimer::StartUserPause", "", 'I', "", "", ""},
     {"_ZN6CTimer4StopEv", "CTimer::Stop", "", 'I', "", "", ""},
     {"_ZN6CTimer6UpdateEv", "CTimer::Update", "", 'I', "", "", ""},
     {"_ZN6CTrain10InitTrainsEv", "CTrain::InitTrains", "p", 'I', "", "", ""},
     {"_ZN6CWorld14ClearScanCodesEv", "CWorld::ClearScanCodes", "", 'I', "", "", ""},
-    {"_ZN6CWorld18FindObjectsInRangeERK7CVectorfbPssPP7CEntitybbbbb", "CWorld::FindObjectsInRange", "pfiqipiiiii", 'P', "", "", ""},
-    {"_ZN6CWorld18ProcessLineOfSightERK7CVectorS2_R9CColPointRP7CEntitybbbbbbbb", "CWorld::ProcessLineOfSight", "ppppiiiiiiii", 'I', "", "", ""},
+    {"_ZN6CWorld18FindObjectsInRangeERK7CVectorfbPssPP7CEntitybbbbb", "CWorld::FindObjectsInRange", "pfoqhpooooo", 'P', "", "", ""},
+    {"_ZN6CWorld18ProcessLineOfSightERK7CVectorS2_R9CColPointRP7CEntitybbbbbbbb", "CWorld::ProcessLineOfSight", "ppppoooooooo", 'I', "", "", ""},
     {"_ZN6CWorld19FindRoofZFor3DCoordEfffPb", "CWorld::FindRoofZFor3DCoord", "fffq", 'P', "", "", ""},
-    {"_ZN6CWorld19ProcessVerticalLineERK7CVectorfR9CColPointRP7CEntitybbbbbbP15CStoredCollPoly", "CWorld::ProcessVerticalLine", "Vfppiiiiiip", 'I', "vertline", "", ""},
+    {"_ZN6CWorld19ProcessVerticalLineERK7CVectorfR9CColPointRP7CEntitybbbbbbP15CStoredCollPoly", "CWorld::ProcessVerticalLine", "Vfppoooooop", 'I', "vertline", "", ""},
     {"_ZN6CWorld21FindGroundZFor3DCoordEfffPbPP7CEntity", "CWorld::FindGroundZFor3DCoord", "fffqp", 'P', "", "", ""},
-    {"_ZN6CWorld21GetIsLineOfSightClearERK7CVectorS2_bbbbbbb", "CWorld::GetIsLineOfSightClear", "ppiiiiiii", 'I', "", "", ""},
-    {"_ZN6CWorld22SetAllCarsCanBeDamagedEb", "CWorld::SetAllCarsCanBeDamaged", "i", 'I', "", "", ""},
-    {"_ZN6CWorld22TestSphereAgainstWorldE7CVectorfP7CEntitybbbbbb", "CWorld::TestSphereAgainstWorld", "vfpiiiiii", 'I', "", "", ""},
+    {"_ZN6CWorld21GetIsLineOfSightClearERK7CVectorS2_bbbbbbb", "CWorld::GetIsLineOfSightClear", "ppooooooo", 'I', "", "", ""},
+    {"_ZN6CWorld22SetAllCarsCanBeDamagedEb", "CWorld::SetAllCarsCanBeDamaged", "o", 'I', "", "", ""},
+    {"_ZN6CWorld22TestSphereAgainstWorldE7CVectorfP7CEntitybbbbbb", "CWorld::TestSphereAgainstWorld", "vfpoooooo", 'I', "", "", ""},
     {"_ZN6CWorld25ProcessPedsAfterPreRenderEv", "CWorld::ProcessPedsAfterPreRender", "", 'I', "", "", ""},
     {"_ZN6CWorld27ExtinguishAllCarFiresInAreaE7CVectorf", "CWorld::ExtinguishAllCarFiresInArea", "vf", 'I', "", "", ""},
     {"_ZN6CWorld32StopAllLawEnforcersInTheirTracksEv", "CWorld::StopAllLawEnforcersInTheirTracks", "", 'I', "", "", ""},
@@ -1433,7 +1447,7 @@ Sink g_sinks[] = {
     {"_ZN7CBridge27ThisIsABridgeObjectMovingUpEj", "CBridge::ThisIsABridgeObjectMovingUp", "pi", 'I', "", "", ""},
     {"_ZN7CCamera10FindCamFOVEv", "CCamera::FindCamFOV", "p", 'P', "", "", ""},
     {"_ZN7CCamera11ProcessFadeEv", "CCamera::ProcessFade", "p", 'I', "", "", ""},
-    {"_ZN7CCamera13SetFadeColourEhhh", "CCamera::SetFadeColour", "piii", 'I', "", "", ""},
+    {"_ZN7CCamera13SetFadeColourEhhh", "CCamera::SetFadeColour", "pyyy", 'I', "", "", ""},
     {"_ZN7CCamera16ProcessMusicFadeEv", "CCamera::ProcessMusicFade", "p", 'I', "", "", ""},
     {"_ZN7CCamera16RenderMotionBlurEv", "CCamera::RenderMotionBlur", "p", 'I', "", "", ""},
     {"_ZN7CCamera17IsTargetingActiveEP10CPlayerPed", "CCamera::IsTargetingActive", "pp", 'I', "", "", ""},
@@ -1441,9 +1455,9 @@ Sink g_sinks[] = {
     {"_ZN7CCamera18SetMotionBlurAlphaEi", "CCamera::SetMotionBlurAlpha", "pi", 'I', "", "", ""},
     {"_ZN7CCamera19GetScreenFadeStatusEv", "CCamera::GetScreenFadeStatus", "p", 'P', "", "", ""},
     {"_ZN7CCamera21CalculateGroundHeightEj", "CCamera::CalculateGroundHeight", "pl", 'F', "", "", ""},
-    {"_ZN7CCamera22SetNewPlayerWeaponModeEsss", "CCamera::SetNewPlayerWeaponMode", "piii", 'I', "", "", ""},
+    {"_ZN7CCamera22SetNewPlayerWeaponModeEsss", "CCamera::SetNewPlayerWeaponMode", "phhh", 'I', "", "", ""},
     {"_ZN7CCamera24DrawBordersForWideScreenEv", "CCamera::DrawBordersForWideScreen", "p", 'I', "", "", ""},
-    {"_ZN7CCamera4FadeEfs", "CCamera::Fade", "pfi", 'I', "", "", ""},
+    {"_ZN7CCamera4FadeEfs", "CCamera::Fade", "pfh", 'I', "", "", ""},
     {"_ZN7CClouds14RenderSkyPolysEv", "CClouds::RenderSkyPolys", "", 'I', "", "", ""},
     {"_ZN7CClouds22RenderBottomFromHeightEv", "CClouds::RenderBottomFromHeight", "", 'I', "", "", ""},
     {"_ZN7CClouds6RenderEv", "CClouds::Render", "", 'I', "", "", ""},
@@ -1471,20 +1485,20 @@ Sink g_sinks[] = {
     {"_ZN7CMatrixC1ERKS_", "CMatrix::CMatrix", "pp", 'I', "", "", ""},
     {"_ZN7CMatrixD1Ev", "CMatrix::~CMatrix", "p", 'I', "", "", ""},
     {"_ZN7CMatrixaSERKS_", "CMatrix::operator=", "pp", 'I', "", "", ""},
-    {"_ZN7CObject12ObjectDamageEfP7CVectorS1_P7CEntity11eWeaponType", "CObject::ObjectDamage", "ppfVvpp", 'I', "", "", ""},
+    {"_ZN7CObject12ObjectDamageEfP7CVectorS1_P7CEntity11eWeaponType", "CObject::ObjectDamage", "pfVvpi", 'I', "", "", ""},
     {"_ZN7CObject16ObjectFireDamageEfP7CEntity", "CObject::ObjectFireDamage", "pfp", 'I', "", "", ""},
     {"_ZN7CObject19ProcessControlLogicEv", "CObject::ProcessControlLogic", "p", 'I', "", "", ""},
     {"_ZN7CSphere3SetEfRK7CVector", "CSphere::Set", "pfp", 'I', "", "", ""},
     {"_ZN7CSprite16CalcHorizonCoorsEv", "CSprite::CalcHorizonCoors", "p", 'I', "", "", ""},
     {"_ZN7CVector9NormaliseEv", "CVector::Normalise", "V", 'F', "normalise", "", ""},
     {"_ZN7CWanted21SetMaximumWantedLevelEi", "CWanted::SetMaximumWantedLevel", "pi", 'I', "", "", ""},
-    {"_ZN7CWeapon14FireInstantHitEP7CEntityP7CVectorS3_S1_S3_S3_bb", "CWeapon::FireInstantHit", "ppVVpVVii", 'I', "", "", ""},
-    {"_ZN7CWeapon31PickTargetForHeatSeekingMissileE7CVectorS0_fP7CEntitybS2_", "CWeapon::PickTargetForHeatSeekingMissile", "pvvfpip", 'I', "", "", ""},
+    {"_ZN7CWeapon14FireInstantHitEP7CEntityP7CVectorS3_S1_S3_S3_bb", "CWeapon::FireInstantHit", "ppVVpVVoo", 'I', "", "", ""},
+    {"_ZN7CWeapon31PickTargetForHeatSeekingMissileE7CVectorS0_fP7CEntitybS2_", "CWeapon::PickTargetForHeatSeekingMissile", "pvvfpop", 'I', "", "", ""},
     {"_ZN7CWeapon38FindNearestTargetEntityWithScreenCoorsEfff7CVectorPfS1_", "CWeapon::FindNearestTargetEntityWithScreenCoors", "pfffvrr", 'P', "", "", ""},
     {"_ZN7CWeapon6UpdateEP4CPed", "CWeapon::Update", "pp", 'I', "", "", ""},
     {"_ZN7CWeaponC1E11eWeaponTypei", "CWeapon::CWeapon", "pii", 'I', "", "", ""},
     {"_ZN7CWidget10GetEnabledEv", "CWidget::GetEnabled", "p", 'P', "", "", ""},
-    {"_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh", "CCarCtrl::CreateCarForScript", "ivi", 'P', "", "", ""},
+    {"_ZN8CCarCtrl18CreateCarForScriptEi7CVectorh", "CCarCtrl::CreateCarForScript", "ivy", 'P', "", "", ""},
     {"_ZN8CCarCtrl19FindGhostRoadHeightEP8CVehicle", "CCarCtrl::FindGhostRoadHeight", "p", 'P', "", "", ""},
     {"_ZN8CCarCtrl26SwitchVehicleToRealPhysicsEP8CVehicle", "CCarCtrl::SwitchVehicleToRealPhysics", "p", 'I', "", "", ""},
     {"_ZN8CColLine3SetERK7CVectorS2_", "CColLine::Set", "ppp", 'I', "", "", ""},
@@ -1502,21 +1516,21 @@ Sink g_sinks[] = {
     {"_ZN8CGarages13PrintMessagesEv", "CGarages::PrintMessages", "", 'I', "", "", ""},
     {"_ZN8CGarages21CameraShouldBeOutsideEv", "CGarages::CameraShouldBeOutside", "", 'I', "", "", ""},
     {"_ZN8CGarages26IsPointInAGarageCameraZoneE7CVector", "CGarages::IsPointInAGarageCameraZone", "v", 'I', "", "", ""},
-    {"_ZN8CGarages6AddOneEffffffffhjPcj", "CGarages::AddOne", "ffffffffiisi", 'I', "", "", ""},
+    {"_ZN8CGarages6AddOneEffffffffhjPcj", "CGarages::AddOne", "ffffffffyisi", 'I', "", "", ""},
     {"_ZN8CGeneral11GetATanOfXYEff", "CGeneral::GetATanOfXY", "ff", 'F', "atanxy", "", ""},
     {"_ZN8CMirrors16BeforeMainRenderEv", "CMirrors::BeforeMainRender", "", 'I', "", "", ""},
-    {"_ZN8CMirrors16RenderReflBufferEb", "CMirrors::RenderReflBuffer", "i", 'I', "", "", ""},
+    {"_ZN8CMirrors16RenderReflBufferEb", "CMirrors::RenderReflBuffer", "o", 'I', "", "", ""},
     {"_ZN8CMirrors17RenderReflectionsEv", "CMirrors::RenderReflections", "", 'I', "", "", ""},
-    {"_ZN8CMirrors18RenderMirrorBufferEb", "CMirrors::RenderMirrorBuffer", "i", 'I', "", "", ""},
+    {"_ZN8CMirrors18RenderMirrorBufferEb", "CMirrors::RenderMirrorBuffer", "o", 'I', "", "", ""},
     {"_ZN8CPedType11FindPedTypeEPc", "CPedType::FindPedType", "ps", 'P', "", "", ""},
-    {"_ZN8CPickups14GenerateNewOneE7CVectorjhjjbPc", "CPickups::GenerateNewOne", "viiiiis", 'I', "", "", ""},
+    {"_ZN8CPickups14GenerateNewOneE7CVectorjhjjbPc", "CPickups::GenerateNewOne", "viyiios", 'I', "", "", ""},
     {"_ZN8CPickups15CreateSomeMoneyE7CVectori", "CPickups::CreateSomeMoney", "vi", 'I', "", "", ""},
     {"_ZN8CPickups16RenderPickUpTextEv", "CPickups::RenderPickUpText", "", 'I', "", "", ""},
-    {"_ZN8CShadows17StoreStaticShadowEyhP9RwTextureP7CVectorffffshhhfffbf", "CShadows::StoreStaticShadow", "lipVffffiiiifffif", 'I', "", "", ""},
-    {"_ZN8CShadows19RenderStaticShadowsEb", "CShadows::RenderStaticShadows", "i", 'I', "", "", ""},
-    {"_ZN8CShadows19RenderStoredShadowsEb", "CShadows::RenderStoredShadows", "i", 'I', "", "", ""},
+    {"_ZN8CShadows17StoreStaticShadowEyhP9RwTextureP7CVectorffffshhhfffbf", "CShadows::StoreStaticShadow", "lypVffffhyyyfffof", 'I', "", "", ""},
+    {"_ZN8CShadows19RenderStaticShadowsEb", "CShadows::RenderStaticShadows", "o", 'I', "", "", ""},
+    {"_ZN8CShadows19RenderStoredShadowsEb", "CShadows::RenderStoredShadows", "o", 'I', "", "", ""},
     {"_ZN8CShadows19UpdateStaticShadowsEv", "CShadows::UpdateStaticShadows", "", 'I', "", "", ""},
-    {"_ZN8CShadows23StoreShadowToBeRenderedEhP9RwTextureP7CVectorffffshhhfbfP15CRealTimeShadowb", "CShadows::StoreShadowToBeRendered", "ipVffffiiiififpi", 'I', "", "", ""},
+    {"_ZN8CShadows23StoreShadowToBeRenderedEhP9RwTextureP7CVectorffffshhhfbfP15CRealTimeShadowb", "CShadows::StoreShadowToBeRendered", "ypVffffhyyyfofpo", 'I', "", "", ""},
     {"_ZN8CVehicle13InflictDamageEP7CEntity11eWeaponTypef7CVector", "CVehicle::InflictDamage", "pppfv", 'I', "", "", ""},
     {"_ZN8CVehicle20FindTyreNearestPointEff", "CVehicle::FindTyreNearestPoint", "pff", 'P', "", "", ""},
     {"_ZN8CVehicle25CanUseCameraHeightSettingEv", "CVehicle::CanUseCameraHeightSetting", "p", 'I', "", "", ""},
@@ -1526,7 +1540,7 @@ Sink g_sinks[] = {
     {"_ZN9CColAccel12addIPLEntityEPP7CEntityii", "CColAccel::addIPLEntity", "pii", 'I', "", "", ""},
     {"_ZN9CColAccel14isCacheLoadingEv", "CColAccel::isCacheLoading", "", 'I', "", "", ""},
     {"_ZN9CColAccel15cacheIPLSectionEPP7CEntityi", "CColAccel::cacheIPLSection", "pi", 'I', "", "", ""},
-    {"_ZN9CColModel12AllocateDataEiiiiib", "CColModel::AllocateData", "piiiiii", 'P', "", "", ""},
+    {"_ZN9CColModel12AllocateDataEiiiiib", "CColModel::AllocateData", "piiiiio", 'P', "", "", ""},
     {"_ZN9CColModelC1Ev", "CColModel::CColModel", "p", 'I', "", "", ""},
     {"_ZN9CColModelnwEm", "CColModel::operator new", "pl", 'I', "", "", ""},
     {"_ZN9CColStore10AddColSlotEPKc", "CColStore::AddColSlot", "s", 'I', "", "", ""},
@@ -1542,16 +1556,16 @@ Sink g_sinks[] = {
     {"_ZN9CIplStore20LoadAllRemainingIplsEv", "CIplStore::LoadAllRemainingIpls", "", 'P', "", "", ""},
     {"_ZN9CIplStore22GetIplEntityIndexArrayEi", "CIplStore::GetIplEntityIndexArray", "i", 'P', "", "", ""},
     {"_ZN9CIplStore25GetNewIplEntityIndexArrayEi", "CIplStore::GetNewIplEntityIndexArray", "i", 'P', "", "", ""},
-    {"_ZN9CMessages13AddBigMessageEPtjt", "CMessages::AddBigMessage", "qii", 'I', "", "", ""},
+    {"_ZN9CMessages13AddBigMessageEPtjt", "CMessages::AddBigMessage", "qit", 'I', "", "", ""},
     {"_ZN9CMessages23AddToPreviousBriefArrayEPKcPtiiiiiiS2_", "CMessages::AddToPreviousBriefArray", "pqiiiiiiq", 'I', "", "", ""},
-    {"_ZN9CMessages7DisplayEh", "CMessages::Display", "i", 'I', "", "", ""},
+    {"_ZN9CMessages7DisplayEh", "CMessages::Display", "y", 'I', "", "", ""},
     {"_ZN9CMessages7ProcessEv", "CMessages::Process", "", 'I', "", "", ""},
     {"_ZN9CPathFind15CalcRoadDensityEff", "CPathFind::CalcRoadDensity", "ff", 'I', "", "", ""},
-    {"_ZN9CPathFind16StoreNodeInfoCarEssaasssfaabbhbbhh", "CPathFind::StoreNodeInfoCar", "iiiiiiifiiiiiiiii", 'I', "", "", ""},
-    {"_ZN9CPathFind16StoreNodeInfoPedEssaasssfbhbh", "CPathFind::StoreNodeInfoPed", "iiiiiiifiiii", 'I', "", "", ""},
-    {"_ZN9CPathFind22FindNodeClosestToCoorsE7CVectorhfbbbbb", "CPathFind::FindNodeClosestToCoors", "vifiiiii", 'P', "", "", ""},
-    {"_ZN9CPathFind24StoreDetachedNodeInfoCarEiaiffffaabbhbbhbh", "CPathFind::StoreDetachedNodeInfoCar", "iiiffffiiiiiiiiii", 'I', "", "", ""},
-    {"_ZN9CPathFind24StoreDetachedNodeInfoPedEiaiffffbbbhbhb", "CPathFind::StoreDetachedNodeInfoPed", "iiiffffiiiiiii", 'I', "", "", ""},
+    {"_ZN9CPathFind16StoreNodeInfoCarEssaasssfaabbhbbhh", "CPathFind::StoreNodeInfoCar", "phhzzhhhfzzooyooyy", 'I', "", "", ""},
+    {"_ZN9CPathFind16StoreNodeInfoPedEssaasssfbhbh", "CPathFind::StoreNodeInfoPed", "phhzzhhhfoyoy", 'I', "", "", ""},
+    {"_ZN9CPathFind22FindNodeClosestToCoorsE7CVectorhfbbbbb", "CPathFind::FindNodeClosestToCoors", "vyfooooo", 'P', "", "", ""},
+    {"_ZN9CPathFind24StoreDetachedNodeInfoCarEiaiffffaabbhbbhbh", "CPathFind::StoreDetachedNodeInfoCar", "piziffffzzooyooyoy", 'I', "", "", ""},
+    {"_ZN9CPathFind24StoreDetachedNodeInfoPedEiaiffffbbbhbhb", "CPathFind::StoreDetachedNodeInfoPed", "piziffffoooyoyo", 'I', "", "", ""},
     {"_ZN9CPedStats14GetPedStatTypeEPc", "CPedStats::GetPedStatType", "ps", 'P', "", "", ""},
     {"_ZN9CPhysical14ApplyMoveSpeedEv", "CPhysical::ApplyMoveSpeed", "p", 'I', "", "", ""},
     {"_ZN9CPhysical14ApplyTurnSpeedEv", "CPhysical::ApplyTurnSpeed", "p", 'I', "", "", ""},
@@ -1575,7 +1589,7 @@ Sink g_sinks[] = {
     {"_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBAS5_S5_S5_", "CSprite2d::DrawRect#2", "RCCCC", 'I', "", "", ""},
     {"_ZN9CTheZones10CreateZoneEPc9eZoneTypeffffff10eLevelNameS0_", "CTheZones::CreateZone", "siffffffis", 'P', "", "", ""},
     {"_ZN9CTimeInfo18FindOtherTimeModelEPKc", "CTimeInfo::FindOtherTimeModel", "pp", 'P', "", "", ""},
-    {"_ZN9CTxdStore10AddTxdSlotEPKcS1_b", "CTxdStore::AddTxdSlot", "ssi", 'I', "", "", ""},
+    {"_ZN9CTxdStore10AddTxdSlotEPKcS1_b", "CTxdStore::AddTxdSlot", "sso", 'I', "", "", ""},
     {"_ZN9CTxdStore11FindTxdSlotEPKc", "CTxdStore::FindTxdSlot", "s", 'I', "", "", ""},
     {"_ZN9CTxdStore12PluginAttachEv", "CTxdStore::PluginAttach", "", 'I', "", "", ""},
     {"_ZN9CTxdStore13PopCurrentTxdEv", "CTxdStore::PopCurrentTxd", "", 'I', "", "", ""},
@@ -1583,35 +1597,35 @@ Sink g_sinks[] = {
     {"_ZN9CTxdStore14PushCurrentTxdEv", "CTxdStore::PushCurrentTxd", "", 'I', "", "", ""},
     {"_ZN9CTxdStore6AddRefEi", "CTxdStore::AddRef", "i", 'I', "", "", ""},
     {"_ZN9CTxdStore7LoadTxdEiPKc", "CTxdStore::LoadTxd", "is", 'I', "", "", ""},
-    {"_ZNK10CPlayerPed30DrawTriangleForMouseRecruitPedEv", "CPlayerPed::DrawTriangleForMouseRecruitPed", "pi", 'I', "", "", ""},
-    {"_ZNK12CTaskManager13GetActiveTaskEv", "CTaskManager::GetActiveTask", "pi", 'P', "", "", ""},
+    {"_ZNK10CPlayerPed30DrawTriangleForMouseRecruitPedEv", "CPlayerPed::DrawTriangleForMouseRecruitPed", "p", 'I', "", "", ""},
+    {"_ZNK12CTaskManager13GetActiveTaskEv", "CTaskManager::GetActiveTask", "p", 'P', "", "", ""},
     {"_ZNK12CTaskManager16GetTaskSecondaryEi", "CTaskManager::GetTaskSecondary", "pi", 'P', "", "", ""},
     {"_ZNK12CTaskManager20FindActiveTaskByTypeEi", "CTaskManager::FindActiveTaskByType", "pi", 'P', "", "", ""},
-    {"_ZNK12CTaskManager21GetSimplestActiveTaskEv", "CTaskManager::GetSimplestActiveTask", "pi", 'P', "", "", ""},
+    {"_ZNK12CTaskManager21GetSimplestActiveTaskEv", "CTaskManager::GetSimplestActiveTask", "p", 'P', "", "", ""},
     {"_ZNK14CDamageManager15GetEngineStatusEv", "CDamageManager::GetEngineStatus", "p", 'I', "", "", ""},
-    {"_ZNK16CPedIntelligence11GetTaskDuckEb", "CPedIntelligence::GetTaskDuck", "pi", 'P', "", "", ""},
-    {"_ZNK16CPedIntelligence11GetTaskHoldEb", "CPedIntelligence::GetTaskHold", "pi", 'P', "", "", ""},
-    {"_ZNK16CPedIntelligence11GetTaskSwimEv", "CPedIntelligence::GetTaskSwim", "pi", 'P', "", "", ""},
-    {"_ZNK16CPedIntelligence12GetTaskClimbEv", "CPedIntelligence::GetTaskClimb", "pi", 'P', "", "", ""},
-    {"_ZNK16CPedIntelligence13GetTaskUseGunEv", "CPedIntelligence::GetTaskUseGun", "pi", 'P', "", "", ""},
-    {"_ZNK16CPedIntelligence14GetTaskJetPackEv", "CPedIntelligence::GetTaskJetPack", "pi", 'P', "", "", ""},
-    {"_ZNK16CPedIntelligence15GetTaskFightingEv", "CPedIntelligence::GetTaskFighting", "pi", 'P', "", "", ""},
-    {"_ZNK16CPedIntelligence17GetUsingParachuteEv", "CPedIntelligence::GetUsingParachute", "pi", 'P', "", "", ""},
+    {"_ZNK16CPedIntelligence11GetTaskDuckEb", "CPedIntelligence::GetTaskDuck", "po", 'P', "", "", ""},
+    {"_ZNK16CPedIntelligence11GetTaskHoldEb", "CPedIntelligence::GetTaskHold", "po", 'P', "", "", ""},
+    {"_ZNK16CPedIntelligence11GetTaskSwimEv", "CPedIntelligence::GetTaskSwim", "p", 'P', "", "", ""},
+    {"_ZNK16CPedIntelligence12GetTaskClimbEv", "CPedIntelligence::GetTaskClimb", "p", 'P', "", "", ""},
+    {"_ZNK16CPedIntelligence13GetTaskUseGunEv", "CPedIntelligence::GetTaskUseGun", "p", 'P', "", "", ""},
+    {"_ZNK16CPedIntelligence14GetTaskJetPackEv", "CPedIntelligence::GetTaskJetPack", "p", 'P', "", "", ""},
+    {"_ZNK16CPedIntelligence15GetTaskFightingEv", "CPedIntelligence::GetTaskFighting", "p", 'P', "", "", ""},
+    {"_ZNK16CPedIntelligence17GetUsingParachuteEv", "CPedIntelligence::GetUsingParachute", "p", 'P', "", "", ""},
     {"_ZNK16CSimpleTransform12UpdateMatrixEP7CMatrix", "CSimpleTransform::UpdateMatrix", "pm", 'I', "updatemat", "", ""},
     {"_ZNK16CSimpleTransform14UpdateRwMatrixEP11RwMatrixTag", "CSimpleTransform::UpdateRwMatrix", "pm", 'I', "updatemat2", "", ""},
-    {"_ZNK4CPed7IsAliveEv", "CPed::IsAlive", "pi", 'I', "", "", ""},
+    {"_ZNK4CPed7IsAliveEv", "CPed::IsAlive", "p", 'I', "", "", ""},
     {"_ZNK4CPed8IsPlayerEv", "CPed::IsPlayer", "p", 'I', "", "", ""},
     {"_ZNK7CEntity13GetIsTouchingERK7CVectorf", "CEntity::GetIsTouching", "pVf", 'I', "", "", ""},
     {"_ZNK7CEntity14GetBoundCentreER7CVector", "CEntity::GetBoundCentre", "pV", 'I', "boundcentre", "", ""},
-    {"_ZNK7CEntity14GetBoundCentreEv", "CEntity::GetBoundCentre#2", "pi", 'P', "", "", ""},
+    {"_ZNK7CEntity14GetBoundCentreEv", "CEntity::GetBoundCentre#2", "p", 'P', "", "", ""},
     {"_ZNK7CMatrix14UpdateRwMatrixEP11RwMatrixTag", "CMatrix::UpdateRwMatrix", "pm", 'I', "matcopy2", "", ""},
-    {"_ZNK7CWeapon11IsTypeMeleeEv", "CWeapon::IsTypeMelee", "pi", 'I', "", "", ""},
-    {"_ZNK8CVehicle11CanBeDrivenEv", "CVehicle::CanBeDriven", "pi", 'I', "", "", ""},
-    {"_ZNK8CVehicle11IsPassengerEPK4CPed", "CVehicle::IsPassenger", "pi", 'I', "", "", ""},
-    {"_ZNK8CVehicle12IsUpsideDownEv", "CVehicle::IsUpsideDown", "pi", 'I', "", "", ""},
+    {"_ZNK7CWeapon11IsTypeMeleeEv", "CWeapon::IsTypeMelee", "p", 'I', "", "", ""},
+    {"_ZNK8CVehicle11CanBeDrivenEv", "CVehicle::CanBeDriven", "p", 'I', "", "", ""},
+    {"_ZNK8CVehicle11IsPassengerEPK4CPed", "CVehicle::IsPassenger", "pp", 'I', "", "", ""},
+    {"_ZNK8CVehicle12IsUpsideDownEv", "CVehicle::IsUpsideDown", "p", 'I', "", "", ""},
     {"_ZNK8CVehicle13CanPedLeanOutEP4CPed", "CVehicle::CanPedLeanOut", "pi", 'I', "", "", ""},
     {"_ZNK8CVehicle15CanPedOpenLocksEPK4CPed", "CVehicle::CanPedOpenLocks", "pi", 'I', "", "", ""},
-    {"_ZNK8CVehicle20GetVehicleAppearanceEv", "CVehicle::GetVehicleAppearance", "pi", 'P', "", "", ""},
+    {"_ZNK8CVehicle20GetVehicleAppearanceEv", "CVehicle::GetVehicleAppearance", "p", 'P', "", "", ""},
     {"_ZNK8CVehicle8IsDriverEPK4CPed", "CVehicle::IsDriver", "pi", 'I', "", "", ""},
     {"_ZmlRK7CMatrixRK7CVector", "operator*", "mV", 'V', "mulmatvec", "", ""},
     {"_Znam", "operator new[]", "l", 'P', "alloc", "", ""},
@@ -1997,6 +2011,38 @@ extern "C" void b5cm_handler(int id, Capture* capPtr) {
             uint64_t v = capX(cap, xidx++, stackIdx);
             argsX[ai] = v;
             line += num((int32_t)v);
+            break;
+        }
+        // batch45: arg kecil (uint8/int8/bool/int16/
+        // uint16 dari mangling h/a/c/b/s/t) dibandingkan
+        // selebar tipenya. Spec 'i' lama membaca int32
+        // penuh: byte atas register/stack sampah (caller
+        // tak wajib membersihkan, AAPCS) -> logdiff palsu
+        // (batch44 ReportCollision rev 862136320 vs orig
+        // 0, ProcessColModels bool sampah dua sisi).
+        case 'y':   // uint8
+        case 'o': { // bool
+            uint64_t v = capX(cap, xidx++, stackIdx) & 0xFF;
+            argsX[ai] = v;
+            line += num((long long)v);
+            break;
+        }
+        case 'z': { // int8
+            uint64_t v = capX(cap, xidx++, stackIdx);
+            argsX[ai] = (uint64_t)(int64_t)(int8_t)v;
+            line += num((long long)(int8_t)v);
+            break;
+        }
+        case 'h': { // int16
+            uint64_t v = capX(cap, xidx++, stackIdx);
+            argsX[ai] = (uint64_t)(int64_t)(int16_t)v;
+            line += num((long long)(int16_t)v);
+            break;
+        }
+        case 't': { // uint16
+            uint64_t v = capX(cap, xidx++, stackIdx) & 0xFFFF;
+            argsX[ai] = v;
+            line += num((long long)v);
             break;
         }
         case 's': {
@@ -3769,6 +3815,17 @@ int64_t virtStub(int64_t x0, int64_t x1, int64_t x2, float s0,
             line += vecTag(v);
         } else if (c == 's')
             line += strTag((const char*)(uintptr_t)xs[xi++]);
+        else if (c == 'R') {
+            // batch45: CRect* (CEntity::Add slot3): dulu
+            // tak dirender sama sekali -> want rect(
+            // selalu missing walau Add jalan (batch44).
+            const float* r =
+                (const float*)(uintptr_t)xs[xi++];
+            line += r ? "rect(" + fbits(r[0]) + "," +
+                            fbits(r[1]) + "," + fbits(r[2]) +
+                            "," + fbits(r[3]) + ")"
+                      : "null";
+        }
     }
     int64_t ret = preset.fab >= 0
                       ? (int64_t)(uintptr_t)(fab(preset.fab) +
@@ -4254,9 +4311,14 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
                 g_curFns = fns;
                 g_out.clear();
                 rets[side] = script.invoke(fns);
-                g_crashArmed = 0;
+                // batch45: tetap armed melewati snapState:
+                // crash di snap (state rusak oleh klaim)
+                // jadi fail bernama script+sisi, bukan
+                // exit tanpa payload (detail {} batch44).
+                crashStage("snapState");
                 logs[side] = g_out;
                 states[side] = snapState();
+                g_crashArmed = 0;
             } else {
                 // batch44: crash terlokalisasi, tetap fail.
                 g_crashArmed = 0;
@@ -4279,6 +4341,16 @@ void runScripts(dt::Ctx& c, Claim* claims, int nClaims,
             if (joined.find(w) == std::string::npos) {
                 ok = false;
                 reasons += " want-missing:" + w.substr(0, 80);
+                // batch45: sertakan baris log orig berlabel
+                // sama (sebelum '[') bila ada, supaya
+                // want-format salah (mis. F1 vs F1+0)
+                // beda dari sink tak terpanggil sama sekali.
+                std::string label = w.substr(0, w.find('['));
+                for (auto& l : logs[0])
+                    if (l.rfind(label, 0) == 0) {
+                        reasons += " actual:" + l.substr(0, 80);
+                        break;
+                    }
             }
         for (auto& a : script.absent)
             if (joined.find(a) != std::string::npos) {
@@ -4561,12 +4633,12 @@ DT_TEST(batch5_coremath, batch5_coremath_entity,
               pFab("RpSkinGeometryGetSkin", {{7, 0}});
               pFab("_Z29GetAnimHierarchyFromSkinClumpP7RpClump", {{8, 0}}); },
         [=](const std::vector<void*>& f) { return invoke(f, 401); },
-        {"CALL CEntity::SetModelIndex", "VIRT@56[sink](F1,401",
+        {"CALL CEntity::SetModelIndex", "VIRT@56[sink](F1+0,401",
          "VIRT@64[sink](F1", "GetFirstAtomic[sink](F4",
          "RpSkinGeometryGetSkin[sink](F6",
          "RpHAnimHierarchyUpdateMatrices[sink](F8",
          "CGlass::AskForObjectToBeRenderedInGlass[sink](F1",
-         "VIRT@80[sink](F1", "VIRT@24[sink](F1,rect("},
+         "VIRT@80[sink](F1", "VIRT@24[sink](F1+0,rect("},
         {}}};
     runScripts(c, claims, 4, s0, "entity");
     std::vector<Script> s1 = {{"entity varian kaca+atomic null",
@@ -4574,8 +4646,8 @@ DT_TEST(batch5_coremath, batch5_coremath_entity,
               modelSeed(5, 0x2800, 255, 100.0f, 6);
               pNull("_Z14GetFirstAtomicP7RpClump"); },
         [=](const std::vector<void*>& f) { return invoke(f, 402); },
-        {"VIRT@56[sink](F1,402", "GetFirstAtomic[sink](F4,ret=null)",
-         "VIRT@24[sink](F1,rect("},
+        {"VIRT@56[sink](F1+0,402", "GetFirstAtomic[sink](F4+0,ret=null)",
+         "VIRT@24[sink](F1+0,rect("},
         {"CGlass::AskForObjectToBeRenderedInGlass[sink]",
          "RpHAnimHierarchyUpdateMatrices[sink]",
          "RpSkinGeometryGetSkin[sink]"}}};
@@ -4594,7 +4666,7 @@ DT_TEST(batch5_coremath, batch5_coremath_entity,
                                     [](void* fn){ reinterpret_cast<void (*)(void*, unsigned)>(fn)((void*)fab(2), 403u); }); }; },
         [=](const std::vector<void*>& f) { return invoke(f, 401); },
         {"CALL CEntity::SetModelIndex", "mutasi/reentransi@GetFirstAtomic",
-         "VIRT@56[sink](F2,403", "VIRT@24[sink](F1,rect("},
+         "VIRT@56[sink](F2+0,403", "VIRT@24[sink](F1+0,rect("},
         {}}};
     runScripts(c, claims, 4, s2, "entity");
 }
@@ -4645,17 +4717,17 @@ DT_TEST(batch5_coremath, batch5_coremath_fileplugin,
         [=] { commonSeed(); seedPlugins(nullptr);
               pInt("_Z12OS_FileClosePv", {0}); },
         [=](const std::vector<void*>& f) { return invoke(f, 3, 4); },
-        {"CALL CFileMgr::CloseFile", "OS_FileClose[sink](F3,ret=0)",
+        {"CALL CFileMgr::CloseFile", "OS_FileClose[sink](F3+0,ret=0)",
          "CALL PluginAttach", "PipelinePluginAttach[sink](",
-         "RwTexDictionaryForAllTextures[sink](F4,cb:MoveTexturesCB,F3"},
+         "RwTexDictionaryForAllTextures[sink](F4+0,cb:MoveTexturesCB,F3+0"},
         {}}};
     runScripts(c, claims, 3, s0, "fileplugin");
     std::vector<Script> s1 = {{"fileplugin varian gagal txd",
         [=] { commonSeed(); seedPlugins("_ZN9CTxdStore12PluginAttachEv");
               pInt("_Z12OS_FileClosePv", {5}); },
         [=](const std::vector<void*>& f) { return invoke(f, 4, 3); },
-        {"OS_FileClose[sink](F3,ret=5)",
-         "RwTexDictionaryForAllTextures[sink](F3,cb:MoveTexturesCB,F4"},
+        {"OS_FileClose[sink](F3+0,ret=5)",
+         "RwTexDictionaryForAllTextures[sink](F3+0,cb:MoveTexturesCB,F4+0"},
         {"PipelinePluginAttach[sink]", "RpMatFXPluginAttach[sink]"}}};
     runScripts(c, claims, 3, s1, "fileplugin");
     std::vector<Script> s2 = {{"fileplugin mutasi+reentransi",
@@ -4914,7 +4986,7 @@ DT_TEST(batch5_coremath, batch5_coremath_frontend,
         [=](const std::vector<void*>& f) { return invoke(f); },
         {"CALL FrontendIdle", "CPad::UpdatePads[sink](",
          "MobileMenu::Update[sink](", "OS_ThreadSleep[sink](16000",
-         "CAudioEngine::Service[sink](", "CameraSize[sink](F4,null",
+         "CAudioEngine::Service[sink](", "CameraSize[sink](F4+0,null",
          "RwCameraClear[sink](F4", "DefinedState[sink](",
          "MobileMenu::Render[sink](", "SecuromStateDisplay[sink](",
          "CHud::DrawAfterFade[sink](", "CFont::RenderFontBuffer[sink](",

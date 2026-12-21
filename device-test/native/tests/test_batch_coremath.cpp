@@ -288,6 +288,20 @@ void crashHandler(int sig) {
         g_crashSig = sig;
         siglongjmp(g_crashJmp, sig);
     }
+    // batch45: crash di luar armed (snapState/komparasi/
+    // teardown sesudah invoke) JANGAN _exit(128+sig):
+    // loader melihat exit normal tanpa payload -> record
+    // fail detail {} -> apply_verified menolak SELURUH
+    // jsonl (batch44 batch2_coremath_init; pass diag ikut
+    // tak ter-apply). Pulihkan default + unblock +
+    // re-raise: loader emit crash {"crash":"signal N"}
+    // yang diterima apply, summary crash ikut cocok.
+    signal(sig, SIG_DFL);
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, sig);
+    sigprocmask(SIG_UNBLOCK, &set, nullptr);
+    raise(sig);
     _exit(128 + sig);
 }
 const int kCrashSigs[5] = {SIGSEGV, SIGBUS, SIGABRT, SIGILL,
@@ -1416,6 +1430,63 @@ std::string snapState() {
     s += "])";
     return s;
 }
+// batch45: hash fab beda saja tak bisa ditriase
+// (batch44 modeldef/stream/world/misc semua
+// statefields[fab0=hash vs hash]). Bandingkan kata
+// 8-byte ternormalisasi sama seperti hashNorm
+// (pointer FAB/vtable/global/callback per sisi jadi
+// kode tag) dan sebut offset+nilai dua sisi.
+uint64_t normWord(int side, uint64_t w) {
+    const unsigned char* q =
+        reinterpret_cast<const unsigned char*>((uintptr_t)w);
+    for (int i = 0; i < kFabCount; ++i) {
+        const unsigned char* base = g_fab[side][i];
+        if (q >= base && q < base + kFabSize)
+            return 0xFAB1000000000000ull | ((uint64_t)i << 32) |
+                   (uint64_t)(q - base);
+    }
+    const unsigned char* vt =
+        reinterpret_cast<const unsigned char*>(g_vtbl[side]);
+    if (q >= vt && q < vt + 32 * 8)
+        return 0xFAB2000000000000ull | (uint64_t)(q - vt);
+    for (int i = 0; i < kNumGlobals; ++i) {
+        const unsigned char* base = static_cast<
+            const unsigned char*>(g_globals[i].storage[side]);
+        if (base && q >= base && q < base + g_globals[i].size)
+            return 0xFAB3000000000000ull | ((uint64_t)i << 32) |
+                   (uint64_t)(q - base);
+    }
+    for (int i = 0; i < 3; ++i)
+        if ((const void*)q == g_callbackFn[i][side])
+            return 0xFAB4000000000000ull | (uint64_t)i;
+    return w;
+}
+std::string fabDiff() {
+    std::string r = " fabdiff[";
+    int shown = 0, total = 0;
+    for (int i = 0; i < kFabCount; ++i)
+        for (size_t off = 0; off + 8 <= kFabSize; off += 8) {
+            uint64_t a, b;
+            std::memcpy(&a, g_fab[0][i] + off, 8);
+            std::memcpy(&b, g_fab[1][i] + off, 8);
+            a = normWord(0, a);
+            b = normWord(1, b);
+            if (a == b) continue;
+            ++total;
+            if (shown < 6) {
+                if (shown) r += ";";
+                char buf[96];
+                std::snprintf(buf, sizeof buf,
+                              "fab%d+0x%zx:%016llx/%016llx", i,
+                              off, (unsigned long long)a,
+                              (unsigned long long)b);
+                r += buf;
+                ++shown;
+            }
+        }
+    if (total > shown) r += ";+" + num(total - shown);
+    return r + "]";
+}
 template <typename SetupFn, typename CallFn>
 void runScript(dt::Ctx& c, const char* what,
                std::initializer_list<const char*> want,
@@ -1438,8 +1509,11 @@ void runScript(dt::Ctx& c, const char* what,
             g_inClaim = true;
             callFn(side);
             g_inClaim = saved;
-            g_crashArmed = 0;
+            // batch45: tetap armed melewati snapState
+            // (crash snap = fail bernama, bukan detail {}).
+            crashStage("snapState");
             out(snapState());
+            g_crashArmed = 0;
         } else {
             g_crashArmed = 0;
             g_inClaim = false;
@@ -1473,7 +1547,8 @@ void runScript(dt::Ctx& c, const char* what,
             c.check(false,
                     (std::string(what) + " log beda @" +
                      num((long long)i) +
-                     stateFieldDiff(logs[0][i], logs[1][i]))
+                     stateFieldDiff(logs[0][i], logs[1][i]) +
+                     fabDiff())
                         .c_str());
             return;
         }
@@ -1645,6 +1720,15 @@ DT_TEST(batch_coremath, batch_coremath_ipl,
                                                 const char*)>(
                           claims[6].fn[side])(
                           "1 2 3 4 5 6 7 8 9 78", "data_ext");
+                  });
+                  // batch45: pola *_int.ipl -> interior=1
+                  // (disasm cek len-7..len-5).
+                  invokeVoid([&] {
+                      reinterpret_cast<void (*)(const char*,
+                                                const char*)>(
+                          claims[6].fn[side])(
+                          "1 2 3 4 5 6 7 8 9 79",
+                          "data_int.ipl");
                   });
               });
     runScript(c, "bcm_ipl_timecycle",

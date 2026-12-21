@@ -3754,7 +3754,7 @@ struct Fix {
         mgr[1] = r.sym("AESoundManager");
         ok = hw[0] && hw[1] && mgr[0] && mgr[1];
         if (!ok) ctx.check(false, "wa06 audio globals");
-        gpair(ctx, o, r, "_ZN13CAEAudioEntity20m_pAudioEventVolumesE",
+        gpair(ctx, o, r, "_ZN14CAEAudioEntity20m_pAudioEventVolumesE",
               8, volumes);
         gpair(ctx, o, r, "_ZN6CTimer22m_snTimeInMillisecondsE", 4,
               timer);
@@ -4932,6 +4932,14 @@ alignas(16) uint8_t g_poolHdr[3][2][0x20];
 alignas(16) uint8_t g_poolFlags[3][64];
 alignas(16) uint8_t g_iplPoolHdr[2][0x20];
 alignas(16) uint8_t g_treeBuf[2][0x40];
+// batch45: pool quadtree + ptrnode untuk AddItem seedIpl;
+// tanpa ini operator new deref pool null (crash wa01_ipl).
+alignas(16) uint8_t g_qtPoolHdr[2][0x20];
+alignas(16) uint8_t g_qtPoolStore[2][64 * 0x40];
+alignas(16) uint8_t g_qtPoolFlags[2][64];
+alignas(16) uint8_t g_pnPoolHdr[2][0x20];
+alignas(16) uint8_t g_pnPoolStore[2][256 * 0x10];
+alignas(16) uint8_t g_pnPoolFlags[2][256];
 alignas(16) uint8_t g_iplDefs[2][256 * 0x34];
 alignas(16) int8_t g_iplFlags[2][256];
 alignas(16) uint8_t g_zoneInfo[0x40];
@@ -5579,6 +5587,26 @@ struct Fix {
         CtorFn ctor = s.fn<CtorFn>("_ZN13CQuadTreeNodeC1ERK5CRecti");
         AddFn add = s.fn<AddFn>(
             "_ZN13CQuadTreeNode7AddItemEPvRK5CRect");
+        // Seed pool quadtree/ptrnode per sisi (reset tiap
+        // seed agar alokasi deterministik dua sisi).
+        auto seedPool = [&](uint8_t* hdr, uint8_t* store,
+                            uint8_t* flags, int n,
+                            const char* global) {
+            std::memset(hdr, 0, 0x20);
+            std::memset(flags, 0x80, (size_t)n);
+            put<void*>(hdr, 0x00, store);
+            put<void*>(hdr, 0x08, flags);
+            put<int32_t>(hdr, 0x10, n);
+            put<int32_t>(hdr, 0x14, -1);
+            if (uint8_t* g = s.sym(global))
+                put<void*>(g, 0, hdr);
+        };
+        seedPool(g_qtPoolHdr[side], g_qtPoolStore[side],
+                 g_qtPoolFlags[side], 64,
+                 "_ZN13CQuadTreeNode20ms_pQuadTreeNodePoolE");
+        seedPool(g_pnPoolHdr[side], g_pnPoolStore[side],
+                 g_pnPoolFlags[side], 256,
+                 "_ZN6CPools25ms_pPtrNodeSingleLinkPoolE");
         std::memset(g_treeBuf[side], 0, 0x40);
         float rect[4] = {-3000.f, 3000.f, 3000.f, -3000.f};
         if (ctor) ctor(g_treeBuf[side], rect, 3);
@@ -6109,7 +6137,17 @@ DT_TEST(wave23, w23_wa01_render_links,
                 Side s{&c, side != 0};
                 using Fn = void* (*)(void*);
                 Fn fn = s.fn<Fn>("_ZN10CStreaming9AddEntityEP7CEntity");
-                return fn ? linkIdx(fn(g_ent[e]), side) : -9;
+                if (!fn) return (int64_t)-9;
+                void* r = fn(g_ent[e]);
+                // batch45 diag: encode firstFree.m_pNext idx
+                // (state diff @inst+0x40 orig=00 rev=18).
+                uint8_t* inst = f.pg(
+                    "_ZN10CStreaming20ms_rwObjectInstancesE")
+                                    .side(side);
+                void* ffNext =
+                    *reinterpret_cast<void**>(inst + 0x40);
+                return linkIdx(r, side) * 1000 +
+                       (linkIdx(ffNext, side) + 10);
             });
         f.trial(cfg, "start+render+remove", [&](int side) {
             Side s{&c, side != 0};

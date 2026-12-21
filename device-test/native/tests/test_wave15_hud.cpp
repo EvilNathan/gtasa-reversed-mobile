@@ -1,3 +1,58 @@
+// Batch45 hud font/file frontier (HEAD 3d981ae, verified
+// 14,952; batch44 hud_wave15: 2,312 case = 809 pass /
+// 15 fail / 1,488 crash; 656 simbol, 523 pernah pass,
+// 133 belum pernah pass; mode-6 _aa membuka 25 simbol,
+// 3 fail _aa: Menu_RateGame + InternalIsPressed
+// jni-log, MobileMenu::Update diff @16). Call-graph
+// disasm lib asli (bl+b luar badan, PLT ter-resolve,
+// closure depth-3) atas 133 itu: font-union
+// (PrintString/RenderFontBuffer) 39, file-union
+// (OS_FileOpen/CFileMgr::OpenFile) 34, gabungan 69.
+// Akar font TERAMATI: fontBuffer/pFontBufferPosn
+// (lokal 0xCE1778/0xCE1B78), CFont::Size[2],
+// GxtErrorString, GLOBAL_FONT_SCALE, HudColour dan
+// counter CSprite2d nextBufferVertex/Index tidak
+// pernah di-reset/disemai fixture mode 0..6 -- buffer
+// font+sprite menumpuk antar iterasi/sisi sampai flush
+// RenderFontBuffer/RenderVertexBuffer di tengah badan,
+// Size/GxtErrorString kosong (PrintString teks kosong,
+// lebar glyph 0), Details AlphaFade=0/Proportional=0.
+// Akar file TERAMATI disasm NvFOpen 0x31BBE4:
+// AAssetManager_open(s_manager=0x8B60B0, ...) di
+// 0x31BD04 tanpa cek null; s_manager hanya diisi
+// NvAPKInit (JNI asset manager) yang tidak pernah
+// dipanggil harness, jadi setiap OS_FileOpen read yang
+// miss fopen pertama crash di AAssetManager_open
+// (nullptr) -- bukan bukti badan rev salah. Storage-
+// RootBuffer/BasePath/fileMutex/ms_dirName juga tidak
+// pernah disemai (root kosong = path "/" tak writable).
+// Fix mode-7 (_ab, runCase mode 7) untuk 133 simbol
+// belum-pass: fixture mode-6 + (a) reset font per sisi
+// lewat CFont::InitPerFrame kedua sisi (fontBuffer +
+// sprite buffer + RenderState.Style=-1) lalu Details
+// penuh ala Initialise, Size[2] lebar deterministik,
+// GxtErrorString="TEST" (CText::Get miss mengembalikan
+// teks nyata, PrintString benar-benar menggambar),
+// GLOBAL_FONT_SCALE=1, HudColour terisi, counter
+// sprite nol (kGlobs seed 20, mode>=7 saja); (b) GOT-
+// patch AAssetManager_open -> nullptr di kedua DSO
+// (pola batch23; read-miss jadi gagal bersih, fopen
+// fallback NvFOpen jalan); (c) sandbox file per sisi
+// (direktori writable pertama dari kandidat, Storage-
+// RootBuffer=<dir>/, BasePath="", AND_FileInitialize
+// kedua sisi untuk fileMutex, ms_dirName/root/area
+// nol) + file fabrikasi valid ditulis ulang tiap
+// sisi/iterasi (FONTS.DAT, GXT TKEY/TDAT minimal,
+// cfg touch/keyboard/adjustable, ShopUVs.dat, .set,
+// varian nama literal-backslash DAN slash karena
+// NvFOpen pertama memakai nama apa adanya) dan isi
+// pohon file dibandingkan persis orig vs rev tiap
+// iterasi (keluarga thread download dikecualikan,
+// pola jni-log). Varian lama tidak disentuh; cases.inc
+// wajib regen integrator. Bukan klaim verified:
+// kenaikan hanya dari rerun A/B perangkat koordinator.
+// Rincian: proposals/batch45/hud.md.
+//
 // Batch44 hud-crash triage (HEAD fada80a, verified
 // 14,679; batch43 hud_wave15: 2,154 case = 784 pass /
 // 12 fail / 1,358 crash; 656 simbol, 498 pernah pass,
@@ -390,6 +445,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
+
+#include <dlfcn.h>
+#include <elf.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -932,6 +993,34 @@ const GlobDef kGlobs[] = {
     {"needsAmazonDownload", nullptr, 1, 19, false},
     {"sizeDownloadedMB", nullptr, 4, 19, false},
     {"CurrentDownloadingError", nullptr, 4, 19, false},
+    // Mode-7 only (seed 20, seed-only): font/sprite/text
+    // state + file-layer globals, reset per side (batch45
+    // hud.md). Sizes TERAMATI dynsym lib asli.
+    {"_ZN5CFont4SizeE", nullptr, 420, 20, false},
+    {"_ZN5CFont7NewLineE", nullptr, 1, 20, false},
+    {"_ZN5CFont9PS2SymbolE", nullptr, 1, 20, false},
+    {"GxtErrorString", "_Z14GxtErrorString", 50, 20, false},
+    {"GLOBAL_FONT_SCALE", "_Z17GLOBAL_FONT_SCALE", 4, 20,
+     false},
+    {"HudColour", "_Z9HudColour", 64, 20, false},
+    {"_ZN9CSprite2d16nextBufferVertexE", nullptr, 4, 20,
+     false},
+    {"_ZN9CSprite2d15nextBufferIndexE", nullptr, 4, 20,
+     false},
+    {"_ZN9CSprite2d13RecipNearClipE", nullptr, 4, 20, false},
+    {"_ZN9CSprite2d11NearScreenZE", nullptr, 4, 20, false},
+    {"_ZN8CFileMgr10ms_dirNameE", nullptr, 128, 20, false},
+    {"_ZN8CFileMgr14ms_rootDirNameE", nullptr, 128, 20,
+     false},
+    {"_ZN8CFileMgr12fileDataAreaE", nullptr, 4, 20, false},
+    {"StorageRootBuffer", "_Z17StorageRootBuffer", 512, 20,
+     false},
+    {"BasePath", "_Z8BasePath", 8, 20, false},
+    {"fileMutex", "_Z9fileMutex", 8, 20, false},
+    {"gamepads", "_Z8gamepads", 1568, 20, false},
+    {"keys", "_Z4keys", 2152, 20, false},
+    {"_ZN11AndroidFile14firstAsyncFileE", nullptr, 8, 20,
+     false},
 };
 
 struct Guards {
@@ -985,6 +1074,7 @@ struct Guards {
             if (kGlobs[i].seed == 17 && mode < 4) continue;
             if (kGlobs[i].seed == 18 && mode < 5) continue;
             if (kGlobs[i].seed == 19 && mode < 6) continue;
+            if (kGlobs[i].seed == 20 && mode < 7) continue;
             std::memset(p, 0, kGlobs[i].size);
             switch (kGlobs[i].seed) {
             case 1:
@@ -2016,6 +2106,460 @@ struct Guards {
                     globPtr(origSide, "UseCloudSaves"))
                 p[0] = (iter == 1) ? 0 : 1;
     }
+    // ---- Mode-7 (_ab) font/file frontier (batch45) ----
+    bool mode7Installed = false;
+    bool sandboxOk = false;
+    char sandboxDir[2][512] = {};
+    void (*initPerFrameFn[2])() = {nullptr, nullptr};
+    void (*fileInitFn[2])() = {nullptr, nullptr};
+    // AAssetManager_open(s_manager=nullptr, ...) crash root
+    // (disasm NvFOpen 0x31BD04, no null check; s_manager
+    // only set by NvAPKInit, never called in harness).
+    // Returning nullptr makes NvFOpen fall back to fopen,
+    // which the sandbox below satisfies for known files
+    // and fails cleanly for unknown ones.
+    static void* fakeAssetManagerOpen(void*, const char*,
+                                      int) {
+        return nullptr;
+    }
+    // Minimal GOT patch (batch23 pattern, JMPREL only).
+    static bool patchGot(void* fnInDso, const char* name,
+                         void* value) {
+        Dl_info info{};
+        if (!fnInDso || !dladdr(fnInDso, &info) ||
+            !info.dli_fbase)
+            return false;
+        uintptr_t base =
+            reinterpret_cast<uintptr_t>(info.dli_fbase);
+        const auto* eh =
+            reinterpret_cast<const Elf64_Ehdr*>(base);
+        if (std::memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0)
+            return false;
+        const Elf64_Dyn* dyn = nullptr;
+        for (int i = 0; i < eh->e_phnum; ++i) {
+            const auto* ph =
+                reinterpret_cast<const Elf64_Phdr*>(
+                    base + eh->e_phoff +
+                    i * eh->e_phentsize);
+            if (ph->p_type == PT_DYNAMIC)
+                dyn = reinterpret_cast<const Elf64_Dyn*>(
+                    base + ph->p_vaddr);
+        }
+        if (!dyn) return false;
+        uintptr_t jmprel = 0, symtab = 0, strtab = 0;
+        size_t pltrelsz = 0;
+        auto norm = [&](uintptr_t p) {
+            return p >= base ? p : base + p;
+        };
+        for (const Elf64_Dyn* d = dyn; d->d_tag != DT_NULL;
+             ++d) {
+            if (d->d_tag == DT_JMPREL)
+                jmprel = norm(d->d_un.d_ptr);
+            if (d->d_tag == DT_PLTRELSZ)
+                pltrelsz = d->d_un.d_val;
+            if (d->d_tag == DT_SYMTAB)
+                symtab = norm(d->d_un.d_ptr);
+            if (d->d_tag == DT_STRTAB)
+                strtab = norm(d->d_un.d_ptr);
+        }
+        if (!jmprel || !symtab || !strtab) return false;
+        bool patched = false;
+        for (size_t off = 0;
+             off + sizeof(Elf64_Rela) <= pltrelsz;
+             off += sizeof(Elf64_Rela)) {
+            const auto* rel =
+                reinterpret_cast<const Elf64_Rela*>(jmprel +
+                                                    off);
+            unsigned sym = ELF64_R_SYM(rel->r_info);
+            if (!sym) continue;
+            const auto* s =
+                reinterpret_cast<const Elf64_Sym*>(
+                    symtab + sym * sizeof(Elf64_Sym));
+            const char* symName =
+                reinterpret_cast<const char*>(strtab +
+                                              s->st_name);
+            if (std::strcmp(symName, name) != 0) continue;
+            void** slot = reinterpret_cast<void**>(
+                norm(rel->r_offset));
+            long ps = sysconf(_SC_PAGESIZE);
+            if (ps <= 0) return patched;
+            uintptr_t page =
+                reinterpret_cast<uintptr_t>(slot) &
+                ~(uintptr_t)(ps - 1);
+            if (mprotect(reinterpret_cast<void*>(page),
+                         (size_t)ps + sizeof(void*),
+                         PROT_READ | PROT_WRITE) != 0)
+                return patched;
+            *slot = value;
+            patched = true;
+        }
+        return patched;
+    }
+    static bool writeWholeFile(const char* path,
+                               const void* data, size_t n) {
+        std::FILE* f = std::fopen(path, "wb");
+        if (!f) return false;
+        bool ok = n == 0 || std::fwrite(data, 1, n, f) == n;
+        std::fclose(f);
+        return ok;
+    }
+    static bool readWholeFile(const char* path,
+                              unsigned char* buf, size_t cap,
+                              size_t& n) {
+        std::FILE* f = std::fopen(path, "rb");
+        if (!f) return false;
+        n = std::fread(buf, 1, cap, f);
+        std::fclose(f);
+        return true;
+    }
+    // Fabricated sandbox files. kind: 0 FONTS.DAT,
+    // 1 GXT, 2 KeyboardMappings.cfg, 3 touch cfg,
+    // 4 ShopUVs.dat, 5 .set binary, 6 small text.
+    // Literal-backslash and slash variants both: the
+    // first NvFOpen in OS_FileOpen uses the name as-is
+    // (backslashes from CFileMgr::ms_dirName), the
+    // user-area fallback uses the slash-converted path.
+    struct FabFile { const char* rel; int kind; };
+    static const FabFile* fabFiles(int& count) {
+        static const FabFile kFab[] = {
+            {"DATA\\FONTS.DAT", 0}, {"DATA/FONTS.DAT", 0},
+            {"TEXT\\AMERICAN.GXT", 1},
+            {"TEXT/AMERICAN.GXT", 1},
+            {"TEXT\\FRENCH.GXT", 1}, {"TEXT/FRENCH.GXT", 1},
+            {"TEXT\\GERMAN.GXT", 1}, {"TEXT/GERMAN.GXT", 1},
+            {"TEXT\\ITALIAN.GXT", 1},
+            {"TEXT/ITALIAN.GXT", 1},
+            {"TEXT\\SPANISH.GXT", 1},
+            {"TEXT/SPANISH.GXT", 1},
+            {"TEXT\\RUSSIAN.GXT", 1},
+            {"TEXT/RUSSIAN.GXT", 1},
+            {"TEXT\\JAPANESE.GXT", 1},
+            {"TEXT/JAPANESE.GXT", 1},
+            {"data\\KeyboardMappings.cfg", 2},
+            {"data/KeyboardMappings.cfg", 2},
+            {"KeyboardMappings.cfg", 2},
+            {"data\\TouchDefaultTablet4x3.cfg", 3},
+            {"data/TouchDefaultTablet4x3.cfg", 3},
+            {"data\\TouchDefaultTabletWidescreen.cfg", 3},
+            {"data/TouchDefaultTabletWidescreen.cfg", 3},
+            {"data\\TouchDefaultPhone3x2.cfg", 3},
+            {"data/TouchDefaultPhone3x2.cfg", 3},
+            {"data\\TouchDefaultPhoneWidescreen.cfg", 3},
+            {"data/TouchDefaultPhoneWidescreen.cfg", 3},
+            {"data\\360Default1280x720.cfg", 3},
+            {"data/360Default1280x720.cfg", 3},
+            {"data\\360Default960x720.cfg", 3},
+            {"data/360Default960x720.cfg", 3},
+            {"Adjustable.cfg", 3},
+            {"data\\ShopUVs.dat", 4},
+            {"data/ShopUVs.dat", 4},
+            {"ShopUVs.dat", 4},
+            {"gta_sa.set", 5},
+            {"gtacloudsave.set", 5},
+            {"scache_small.txt", 6},
+            {"scache_small_low.txt", 6},
+        };
+        count = static_cast<int>(sizeof kFab / sizeof kFab[0]);
+        return kFab;
+    }
+    void seedSandboxFiles(const char* dir) {
+        static const char* const kSub[] = {
+            "DATA", "TEXT", "MODELS", "data", "Textures",
+            "Textures/Fonts",
+        };
+        char path[1024];
+        for (const char* sub : kSub) {
+            std::snprintf(path, sizeof path, "%s/%s", dir,
+                          sub);
+            mkdir(path, 0777);
+        }
+        // FONTS.DAT: [PROP] is 26 lines x 8 values = 0xD0
+        // widths per font (LoadFontValues loop bound).
+        static char fontsDat[16384];
+        int fl = 0;
+        fl += std::snprintf(fontsDat + fl,
+                            sizeof fontsDat - fl,
+                            "[TOTAL_FONTS]\n2\n");
+        for (int font = 0; font < 2; ++font) {
+            fl += std::snprintf(fontsDat + fl,
+                                sizeof fontsDat - fl,
+                                "[FONT_ID]\n%d\n[PROP]\n",
+                                font);
+            for (int line = 0; line < 26; ++line) {
+                for (int j = 0; j < 8; ++j) {
+                    int v = 12 + ((line * 8 + j) * 7 +
+                                  font * 3) % 17;
+                    fl += std::snprintf(
+                        fontsDat + fl, sizeof fontsDat - fl,
+                        "%d%c", v, j == 7 ? '\n' : ' ');
+                }
+            }
+            fl += std::snprintf(fontsDat + fl,
+                                sizeof fontsDat - fl,
+                                "[UNPROP]\n16\n"
+                                "[REPLACEMENT_SPACE_CHAR]\n"
+                                "8\n");
+        }
+        // Minimal GXT: 4 version bytes, TKEY (1 entry,
+        // offset 0), TDAT "TEST". CText::Load returns
+        // after TDAT once keys were seen.
+        unsigned char gxt[64] = {};
+        int gl = 0;
+        gl += 4; // version bytes, ignored by Load
+        std::memcpy(gxt + gl, "TKEY", 4); gl += 4;
+        put<uint32_t>(gxt, gl, 8); gl += 4;
+        put<uint32_t>(gxt, gl, 0); gl += 4; // data offset
+        put<uint32_t>(gxt, gl, 0); gl += 4; // hash
+        std::memcpy(gxt + gl, "TDAT", 4); gl += 4;
+        put<uint32_t>(gxt, gl, 10); gl += 4;
+        const uint16_t kTest[5] = {'T', 'E', 'S', 'T', 0};
+        std::memcpy(gxt + gl, kTest, sizeof kTest);
+        gl += sizeof kTest;
+        static const char kTouchCfg[] =
+            "PositionAndScale 100, 200, SCALE_MEDIUM; "
+            "WIDGET_POSITION_RADAR\n"
+            "PositionAndScale 300, 400, SCALE_SMALL; "
+            "WIDGET_POSITION_PAUSE\n";
+        static const char kKeyboardCfg[] =
+            "; Key, Mapping, Negate\n"
+            ";-----------------------------------\n";
+        static const char kShopUvs[] =
+            "test test 0 0 1 1 255 255 255 255 TRUE\n";
+        static unsigned char setBin[4096];
+        for (int i = 0; i < 4096; ++i)
+            setBin[i] = static_cast<unsigned char>(i * 31 +
+                                                   7);
+        put<int32_t>(setBin, 0, 37);
+        static const char kSmallTxt[] = "test\n";
+        const void* data[7] = {fontsDat, gxt, kKeyboardCfg,
+                               kTouchCfg, kShopUvs, setBin,
+                               kSmallTxt};
+        size_t sizes[7] = {
+            static_cast<size_t>(fl),
+            static_cast<size_t>(gl),
+            sizeof kKeyboardCfg - 1,
+            sizeof kTouchCfg - 1,
+            sizeof kShopUvs - 1,
+            sizeof setBin,
+            sizeof kSmallTxt - 1,
+        };
+        int count = 0;
+        const FabFile* fab = fabFiles(count);
+        for (int i = 0; i < count; ++i) {
+            std::snprintf(path, sizeof path, "%s/%s", dir,
+                          fab[i].rel);
+            writeWholeFile(path, data[fab[i].kind],
+                           sizes[fab[i].kind]);
+        }
+    }
+    void installMode7(dt::Ctx& c) {
+        if (mode7Installed) return;
+        mode7Installed = true;
+        using VoidFn = void (*)();
+        initPerFrameFn[0] = c.orig<VoidFn>(
+            "_ZN5CFont12InitPerFrameEv");
+        initPerFrameFn[1] = c.rev<VoidFn>(
+            "_ZN5CFont12InitPerFrameEv");
+        fileInitFn[0] =
+            c.orig<VoidFn>("_Z18AND_FileInitializev");
+        fileInitFn[1] =
+            c.rev<VoidFn>("_Z18AND_FileInitializev");
+        // GOT-patch AAssetManager_open in both DSOs
+        // (fork child per case; no restore needed).
+        patchGot(reinterpret_cast<void*>(initPerFrameFn[0]),
+                 "AAssetManager_open",
+                 reinterpret_cast<void*>(
+                     &fakeAssetManagerOpen));
+        patchGot(reinterpret_cast<void*>(initPerFrameFn[1]),
+                 "AAssetManager_open",
+                 reinterpret_cast<void*>(
+                     &fakeAssetManagerOpen));
+        // Sandbox: first writable candidate wins. The
+        // external-files dir is where the loader writes
+        // results.jsonl (MainActivity getExternalFilesDir).
+        const char* tmpdir = std::getenv("TMPDIR");
+        const char* candidates[6] = {
+            tmpdir,
+            "/storage/emulated/0/Android/data/"
+            "com.evilnathan.gtasareversed.test/files",
+            "/data/user/0/com.evilnathan.gtasareversed."
+            "test/files",
+            "/data/data/com.evilnathan.gtasareversed."
+            "test/files",
+            "/data/local/tmp",
+            ".",
+        };
+        for (const char* cand : candidates) {
+            if (!cand || !cand[0]) continue;
+            char probe[1024];
+            std::snprintf(probe, sizeof probe,
+                          "%s/hud45probe", cand);
+            mkdir(probe, 0777);
+            char probeFile[1088];
+            std::snprintf(probeFile, sizeof probeFile,
+                          "%s/probe.txt", probe);
+            if (!writeWholeFile(probeFile, "x", 1))
+                continue;
+            std::snprintf(sandboxDir[0],
+                          sizeof sandboxDir[0],
+                          "%s/hud45_o", cand);
+            std::snprintf(sandboxDir[1],
+                          sizeof sandboxDir[1],
+                          "%s/hud45_r", cand);
+            mkdir(sandboxDir[0], 0777);
+            mkdir(sandboxDir[1], 0777);
+            sandboxOk = true;
+            break;
+        }
+    }
+    // Mode-7 (_ab) per-side seeding on top of mode 6:
+    // font buffer/state reset + file sandbox (batch45).
+    void seedVariant7(bool origSide, unsigned char* aux,
+                      const char* sym) {
+        (void)sym;
+        const int side = origSide ? 0 : 1;
+        // Reset fontBuffer/pFontBufferPosn + sprite
+        // buffer + RenderState.Style=-1 on this side.
+        if (initPerFrameFn[side]) initPerFrameFn[side]();
+        unsigned char* tex = aux + 0x2000;
+        if (unsigned char* p =
+                globPtr(origSide, "_ZN5CFont7DetailsE")) {
+            p[0] = p[1] = p[2] = p[3] = 255; // Color
+            put<float>(p, 0x04, 0.54f);      // ScaleX
+            put<float>(p, 0x08, 1.0f);       // ScaleY
+            put<float>(p, 0x0C, 0.0f);       // Slope
+            put<float>(p, 0x10, 1920.0f);    // SlopeRefX
+            put<float>(p, 0x14, 0.0f);       // SlopeRefY
+            p[0x18] = 0; // Justify
+            p[0x19] = 0; // Centre
+            p[0x1A] = 0; // RightJustify
+            p[0x1B] = 0; // Background
+            p[0x1C] = 0; // BackgroundOutline
+            p[0x1D] = 1; // Proportional
+            p[0x1E] = 0; // Shadow
+            put<float>(p, 0x20, 255.0f); // AlphaFade
+            p[0x24] = p[0x25] = p[0x26] = p[0x27] = 128;
+            put<float>(p, 0x28, 1920.0f); // WrapEnd
+            put<float>(p, 0x2C, 1920.0f); // Centrex
+            put<float>(p, 0x30, 0.0f); // RightJustifyWrap
+            p[0x34] = 0;               // Style
+            p[0x35] = 0;               // ExtraFont
+            p[0x36] = 0;               // DropAmount
+            p[0x37] = p[0x38] = p[0x39] = 0;
+            p[0x3A] = 255; // DropColor alpha (unaligned)
+            p[0x3B] = 0;   // EdgeAmount
+            p[0x3C] = 0;   // EdgeSpace
+        }
+        if (unsigned char* p = globPtr(
+                origSide, "_ZN5CFont11RenderStateE")) {
+            put<float>(p, 0x04, 0.0f);  // x
+            put<float>(p, 0x08, 0.0f);  // y
+            put<float>(p, 0x0C, 0.54f); // ScaleX
+            put<float>(p, 0x10, 1.0f);  // ScaleY
+            p[0x14] = p[0x15] = p[0x16] = p[0x17] = 255;
+            put<float>(p, 0x18, 0.0f); // PixelsToAdd
+            put<float>(p, 0x1C, 0.0f); // Slope
+            p[0x28] = 0;               // Shadow
+            p[0x29] = 0;               // ExtraFont
+            p[0x2A] = 1;               // Proportional
+            put<int16_t>(p, 0x2C, -1); // Style (InitPerFrame)
+            p[0x2E] = 0;               // EdgeAmount
+        }
+        if (unsigned char* p =
+                globPtr(origSide, "_ZN5CFont4SizeE")) {
+            for (int font = 0; font < 2; ++font) {
+                for (int i = 0; i <= 0xD0; ++i)
+                    p[font * 0xD2 + i] =
+                        static_cast<unsigned char>(
+                            12 + (i * 7 + font * 3) % 17);
+                p[font * 0xD2 + 0xD1] = 16;
+            }
+        }
+        if (unsigned char* p =
+                globPtr(origSide, "GxtErrorString")) {
+            const uint16_t kTest[5] = {'T', 'E', 'S', 'T',
+                                       0};
+            std::memcpy(p, kTest, sizeof kTest);
+        }
+        if (unsigned char* p =
+                globPtr(origSide, "GLOBAL_FONT_SCALE"))
+            put<float>(p, 0, 1.0f);
+        if (unsigned char* p =
+                globPtr(origSide, "HudColour")) {
+            for (int i = 0; i < 16; ++i) {
+                p[i * 4 + 0] =
+                    static_cast<unsigned char>(255 - i * 8);
+                p[i * 4 + 1] =
+                    static_cast<unsigned char>(64 + i * 8);
+                p[i * 4 + 2] =
+                    static_cast<unsigned char>(32 + i * 4);
+                p[i * 4 + 3] = 255;
+            }
+        }
+        if (unsigned char* p = globPtr(
+                origSide, "_ZN9CSprite2d11NearScreenZE"))
+            put<float>(p, 0, 0.5f);
+        if (unsigned char* p = globPtr(
+                origSide, "_ZN9CSprite2d13RecipNearClipE"))
+            put<float>(p, 0, 2.0f);
+        if (unsigned char* p =
+                globPtr(origSide, "_ZN5CFont6SpriteE"))
+            for (int j = 0; j < 3; ++j)
+                put<void*>(p, j * 8, tex);
+        if (unsigned char* p =
+                globPtr(origSide, "_ZN5CFont9PS2SpriteE"))
+            for (int j = 0; j < 15; ++j)
+                put<void*>(p, j * 8, tex);
+        // File layer: fresh mutex (seedGlobals zeroed the
+        // pointer), sandbox root, empty BasePath.
+        if (fileInitFn[side]) fileInitFn[side]();
+        if (unsigned char* p =
+                globPtr(origSide, "StorageRootBuffer")) {
+            if (sandboxOk)
+                std::snprintf(reinterpret_cast<char*>(p),
+                              512, "%s/", sandboxDir[side]);
+            else
+                p[0] = 0;
+        }
+        if (unsigned char* p =
+                globPtr(origSide, "BasePath")) {
+            char* empty = static_cast<char*>(
+                std::malloc(1));
+            empty[0] = 0;
+            put<void*>(p, 0, static_cast<void*>(empty));
+        }
+        if (sandboxOk) seedSandboxFiles(sandboxDir[side]);
+    }
+    // Sandbox tree must agree byte-for-byte orig vs rev
+    // (write targets included). No sandbox = no check.
+    bool compareSandboxFiles(char* what, size_t whatSize) {
+        if (!sandboxOk) return true;
+        static unsigned char bufO[65536], bufR[65536];
+        int count = 0;
+        const FabFile* fab = fabFiles(count);
+        char path[1024];
+        for (int i = 0; i < count; ++i) {
+            size_t nO = 0, nR = 0;
+            std::snprintf(path, sizeof path, "%s/%s",
+                          sandboxDir[0], fab[i].rel);
+            bool hasO =
+                readWholeFile(path, bufO, sizeof bufO, nO);
+            std::snprintf(path, sizeof path, "%s/%s",
+                          sandboxDir[1], fab[i].rel);
+            bool hasR =
+                readWholeFile(path, bufR, sizeof bufR, nR);
+            if (hasO != hasR || nO != nR ||
+                (nO && std::memcmp(bufO, bufR, nO) != 0)) {
+                std::snprintf(what, whatSize,
+                              "sandbox file %s orig=%zu "
+                              "rev=%zu",
+                              fab[i].rel, hasO ? nO : 0,
+                              hasR ? nR : 0);
+                return false;
+            }
+        }
+        return true;
+    }
     void resetSide(bool origSide, int iter, int mode,
                    const char* sym = nullptr) {
         Side& s = origSide ? o : r;
@@ -2067,6 +2611,8 @@ struct Guards {
         if (mode >= 5) seedVariant5(origSide, s.auxBuf, sym);
         if (mode >= 6)
             seedVariant6(origSide, s.auxBuf, sym, iter);
+        if (mode >= 7)
+            seedVariant7(origSide, s.auxBuf, sym);
     }
 };
 
@@ -2156,6 +2702,7 @@ using FnQ = Rect4 (*)(void*, void*, void*, void*, void*, void*,
 
 void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
     if (mode >= 6) g.installFakeJni(c);
+    if (mode >= 7) g.installMode7(c);
     void* fnO = c.origFn(e.sym);
     void* fnR = c.revFn(e.sym);
     if (!fnO || !fnR) { c.check(false, e.sym); return; }
@@ -2708,6 +3255,22 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
                               "rev=[%.200s]",
                               e.sym, g_jniLog[0], g_jniLog[1]);
                 c.check(false, what);
+            } else {
+                c.check(true, e.sym);
+            }
+        }
+        if (mode >= 7 &&
+            !std::strstr(e.sym, "DownloadThread") &&
+            !std::strstr(e.sym, "StartDownload") &&
+            !std::strstr(e.sym, "ProcessDataDownload")) {
+            char what[600];
+            bool same = g.compareSandboxFiles(what,
+                                              sizeof what);
+            if (!same) {
+                char msg[700];
+                std::snprintf(msg, sizeof msg, "%s %s",
+                              e.sym, what);
+                c.check(false, msg);
             } else {
                 c.check(true, e.sym);
             }
@@ -17503,4 +18066,674 @@ DT_TEST(hud_wave15, hud_w15_e651_aa,
 DT_TEST(hud_wave15, hud_w15_e655_aa,
         "_ZN11YesNoScreen6RenderEi") {
     runCase(c, 655, 1, 6);
+}
+
+// Batch45 mode-7 (_ab): 133 simbol belum pernah pass
+// sesudah batch44 (font/file frontier, lihat header
+// + proposals/batch45/hud.md). cases.inc wajib
+// regen integrator.
+
+DT_TEST(hud_wave15, hud_w15_e0_ab,
+        "_Z14AddAmazonFilesb") {
+    runCase(c, 0, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e18_ab,
+        "_Z12Menu_NewGamev") {
+    runCase(c, 18, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e19_ab,
+        "_Z13Menu_RateGamePv") {
+    runCase(c, 19, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e21_ab,
+        "_Z17Menu_RetryMissionv") {
+    runCase(c, 21, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e22_ab,
+        "_Z24Menu_RetryMissionWrappedPv") {
+    runCase(c, 22, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e23_ab,
+        "_Z20Menu_SwitchOffToGamev") {
+    runCase(c, 23, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e24_ab,
+        "_Z21Menu_SwitchOnFromGamev") {
+    runCase(c, 24, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e25_ab,
+        "_Z21OS_ApplicationPreinitv") {
+    runCase(c, 25, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e27_ab,
+        "_Z14PlaceRedMarkerb") {
+    runCase(c, 27, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e55_ab,
+        "_ZN14CAdjustableHUDD1Ev") {
+    runCase(c, 55, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e56_ab,
+        "_ZN14CAdjustableHUDD2Ev") {
+    runCase(c, 56, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e80_ab,
+        "_ZN12CHIDJoystick17InternalIsPressedE10HIDMappingPf") {
+    runCase(c, 80, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e120_ab,
+        "_ZN14CLoadingScreen16DoPCScreenChangeEjj") {
+    runCase(c, 120, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e123_ab,
+        "_ZN12CMenuManagerC1Ev") {
+    runCase(c, 123, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e124_ab,
+        "_ZN12CMenuManagerC2Ev") {
+    runCase(c, 124, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e130_ab,
+        "_ZN12CMenuManager13MessageScreenEPcbb") {
+    runCase(c, 130, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e132_ab,
+        "_ZN12CMenuManager21PrintRadioStationListEv") {
+    runCase(c, 132, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e138_ab,
+        "_ZN12CMenuManager18SmallMessageScreenEPKc") {
+    runCase(c, 138, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e141_ab,
+        "_ZN12CMenuManager17SwapTexturesRoundEh") {
+    runCase(c, 141, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e147_ab,
+        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
+    runCase(c, 147, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e169_ab,
+        "_ZN15CTouchInterface11DebugReloadEv") {
+    runCase(c, 169, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e270_ab,
+        "_ZN22KeyboardControlsScreen8RemapKeyE13OSKeyboardKey12MouseButtons") {
+    runCase(c, 270, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e281_ab,
+        "_ZN14MainMenuScreen11AddAllItemsEv") {
+    runCase(c, 281, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e297_ab,
+        "_Z15Menu_DeleteSloti") {
+    runCase(c, 297, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e298_ab,
+        "_Z14Menu_MapUpdatef") {
+    runCase(c, 298, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e302_ab,
+        "_Z18ProcessShaderCachev") {
+    runCase(c, 302, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e304_ab,
+        "_Z26SettingsBeforeStartingGamev") {
+    runCase(c, 304, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e308_ab,
+        "_ZN11AudioScreen6OnBackEv") {
+    runCase(c, 308, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e310_ab,
+        "_ZN11AudioScreen6UpdateEf") {
+    runCase(c, 310, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e311_ab,
+        "_ZN11BriefScreen6UpdateEf") {
+    runCase(c, 311, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e314_ab,
+        "_ZN14CAdjustableHUD15RestoreDefaultsEv") {
+    runCase(c, 314, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e325_ab,
+        "_ZN4CHud8ShutdownEv") {
+    runCase(c, 325, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e328_ab,
+        "_ZN14CLoadingScreen8ShutdownEb") {
+    runCase(c, 328, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e330_ab,
+        "_ZN14CLoadingScreen6UpdateEv") {
+    runCase(c, 330, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e331_ab,
+        "_ZN12CMenuManager21CheckCodesForControlsEi") {
+    runCase(c, 331, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e337_ab,
+        "_ZN12CMenuManager25CheckMissionPackValidMenuEv") {
+    runCase(c, 337, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e352_ab,
+        "_ZN11CMenuSystem13CreateNewMenuEhPcfffhhhh") {
+    runCase(c, 352, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e357_ab,
+        "_ZN15CTouchInterface9CreateAllEv") {
+    runCase(c, 357, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e371_ab,
+        "_ZN25CWidgetRegionRhythmSelect6UpdateEv") {
+    runCase(c, 371, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e372_ab,
+        "_ZN19CWidgetRegionSprint6UpdateEv") {
+    runCase(c, 372, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e376_ab,
+        "_ZN16CharSelectScreen6UpdateEf") {
+    runCase(c, 376, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e379_ab,
+        "_ZN12DeleteScreen21DeleteScreenSelection13ConfirmDeleteEPv") {
+    runCase(c, 379, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e380_ab,
+        "_ZN12DeleteScreen21DeleteScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 380, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e386_ab,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 386, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e388_ab,
+        "_ZN22KeyboardControlsScreen6UpdateEf") {
+    runCase(c, 388, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e389_ab,
+        "_ZN10LoadScreen19LoadScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 389, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e391_ab,
+        "_ZN14MainMenuScreen8OnResumeEv") {
+    runCase(c, 391, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e397_ab,
+        "_ZN10MobileMenu6UpdateEv") {
+    runCase(c, 397, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e398_ab,
+        "_ZN10SaveScreen19SaveScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 398, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e399_ab,
+        "_ZN12SelectScreen15ActionSelection11HandleInputEPS_f") {
+    runCase(c, 399, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e400_ab,
+        "_ZN12SelectScreen16SettingSelection11HandleInputEPS_f") {
+    runCase(c, 400, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_ab,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e409_ab,
+        "_ZN15StartGameScreen14OnNewGameCheckEv") {
+    runCase(c, 409, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e411_ab,
+        "_Z15AddSCCloudWatchv") {
+    runCase(c, 411, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e419_ab,
+        "_Z16IsFileDownloadedi") {
+    runCase(c, 419, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e421_ab,
+        "_Z13IsSCCloudFreev") {
+    runCase(c, 421, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e427_ab,
+        "_Z19Menu_DrawLoadScreenbi") {
+    runCase(c, 427, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e428_ab,
+        "_Z17Menu_LoadFailedOKPv") {
+    runCase(c, 428, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e431_ab,
+        "_Z17Menu_MapInitPausev") {
+    runCase(c, 431, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e432_ab,
+        "_Z14Menu_MapRenderv") {
+    runCase(c, 432, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e437_ab,
+        "_Z23NewSCCloudSaveAvailablei") {
+    runCase(c, 437, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e438_ab,
+        "_Z13PlayBackSoundv") {
+    runCase(c, 438, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e439_ab,
+        "_Z14PlayErrorSoundv") {
+    runCase(c, 439, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e440_ab,
+        "_Z12PlayNavSoundv") {
+    runCase(c, 440, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e441_ab,
+        "_Z15PlaySelectSoundv") {
+    runCase(c, 441, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e442_ab,
+        "_Z19ProcessDataDownloadv") {
+    runCase(c, 442, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e444_ab,
+        "_Z17SaveGameToSCCloudiPKci") {
+    runCase(c, 444, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e453_ab,
+        "_ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 453, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e454_ab,
+        "_ZN11AudioScreen6RenderEi") {
+    runCase(c, 454, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e456_ab,
+        "_ZN11BriefScreen6RenderEi") {
+    runCase(c, 456, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e458_ab,
+        "_ZN14CAdjustableHUD10SaveToDiskEv") {
+    runCase(c, 458, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e463_ab,
+        "_ZN12CHIDKeyboard20LoadMappingsFromDiskEb") {
+    runCase(c, 463, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e465_ab,
+        "_ZN12CHIDKeyboard18SaveMappingsToDiskEv") {
+    runCase(c, 465, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e475_ab,
+        "_ZN4CHud9DrawRadarEv") {
+    runCase(c, 475, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e482_ab,
+        "_ZN14CLoadingScreen17DisplayNextSplashEv") {
+    runCase(c, 482, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e483_ab,
+        "_ZN14CLoadingScreen15DisplayPCScreenEv") {
+    runCase(c, 483, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e484_ab,
+        "_ZN14CLoadingScreen15DoPCTitleFadeInEv") {
+    runCase(c, 484, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e485_ab,
+        "_ZN14CLoadingScreen16DoPCTitleFadeOutEv") {
+    runCase(c, 485, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e487_ab,
+        "_ZN14CLoadingScreen12LoadSplashesEhh") {
+    runCase(c, 487, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e490_ab,
+        "_ZN14CLoadingScreen12RenderSplashEv") {
+    runCase(c, 490, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e493_ab,
+        "_ZN12CMenuManager17DisplayHelperTextEPc") {
+    runCase(c, 493, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e494_ab,
+        "_ZN12CMenuManager13DisplaySliderEffffffi") {
+    runCase(c, 494, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e496_ab,
+        "_ZN12CMenuManager28DrawContollerScreenExtraTextEi") {
+    runCase(c, 496, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e497_ab,
+        "_ZN12CMenuManager19DrawControllerBoundEtb") {
+    runCase(c, 497, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e498_ab,
+        "_ZN12CMenuManager25DrawControllerSetupScreenEv") {
+    runCase(c, 498, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e499_ab,
+        "_ZN12CMenuManager12DrawFrontEndEv") {
+    runCase(c, 499, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e500_ab,
+        "_ZN12CMenuManager18DrawQuitGameScreenEv") {
+    runCase(c, 500, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e501_ab,
+        "_ZN12CMenuManager17DrawStandardMenusEh") {
+    runCase(c, 501, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e502_ab,
+        "_ZN12CMenuManager10DrawWindowERK5CRectPch5CRGBAhh") {
+    runCase(c, 502, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e503_ab,
+        "_ZN12CMenuManager16DrawWindowedTextEfffPcS0_h") {
+    runCase(c, 503, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e506_ab,
+        "_ZN12CMenuManager15LoadAllTexturesEv") {
+    runCase(c, 506, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e512_ab,
+        "_ZN12CMenuManager15SaveStatsToFileEv") {
+    runCase(c, 512, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e515_ab,
+        "_ZN11CMenuSystem7DisplayEhh") {
+    runCase(c, 515, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e516_ab,
+        "_ZN11CMenuSystem15DisplayGridMenuEhh") {
+    runCase(c, 516, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e517_ab,
+        "_ZN11CMenuSystem19DisplayStandardMenuEhh") {
+    runCase(c, 517, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e520_ab,
+        "_ZN6CRadar15DrawAreaOnRadarERK5CRectRK5CRGBAb") {
+    runCase(c, 520, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e525_ab,
+        "_ZN6CRadar7DrawMapEv") {
+    runCase(c, 525, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e527_ab,
+        "_ZN6CRadar12DrawRadarMapEv") {
+    runCase(c, 527, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e528_ab,
+        "_ZN6CRadar13DrawRadarMaskEv") {
+    runCase(c, 528, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e535_ab,
+        "_ZN6CRadar12LoadTexturesEv") {
+    runCase(c, 535, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e539_ab,
+        "_ZN6CRadar19StreamRadarSectionsEii") {
+    runCase(c, 539, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e540_ab,
+        "_ZN5CText4LoadEh") {
+    runCase(c, 540, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e552_ab,
+        "_ZN15CTouchInterface21LoadDefaultConfigFileEv") {
+    runCase(c, 552, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e553_ab,
+        "_ZN15CTouchInterface12LoadFromFileEPKcb") {
+    runCase(c, 553, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e555_ab,
+        "_ZN15CTouchInterface17LoadTouchControlsEv") {
+    runCase(c, 555, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e567_ab,
+        "_ZN15CWidgetListShop12LoadFromFileEv") {
+    runCase(c, 567, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e572_ab,
+        "_ZN17CWidgetPlayerInfo10DrawWantedEv") {
+    runCase(c, 572, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e574_ab,
+        "_ZN17CWidgetPlayerInfo14RenderArmorBarEif") {
+    runCase(c, 574, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e575_ab,
+        "_ZN17CWidgetPlayerInfo15RenderBreathBarEif") {
+    runCase(c, 575, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e576_ab,
+        "_ZN17CWidgetPlayerInfo15RenderHealthBarEif") {
+    runCase(c, 576, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e578_ab,
+        "_ZN13CWidgetRacing13RenderRowTextEPKc5CRectS1_f") {
+    runCase(c, 578, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e585_ab,
+        "_ZN12CWidgetWager13RenderRowTextEPtS0_5CRectif") {
+    runCase(c, 585, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e587_ab,
+        "_ZN16CharSelectScreen6RenderEi") {
+    runCase(c, 587, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e588_ab,
+        "_ZN15CloudWaitScreen6RenderEi") {
+    runCase(c, 588, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e589_ab,
+        "_ZN18ConfirmationScreen6RenderEi") {
+    runCase(c, 589, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e593_ab,
+        "_ZN14DownloadScreen6RenderEi") {
+    runCase(c, 593, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e596_ab,
+        "_ZN10FlowScreen6RenderEi") {
+    runCase(c, 596, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e597_ab,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 597, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e598_ab,
+        "_ZN22KeyboardControlsScreen6RenderEi") {
+    runCase(c, 598, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e603_ab,
+        "_ZN14MainMenuScreen9HasCPSaveEv") {
+    runCase(c, 603, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e623_ab,
+        "_ZN10MobileMenu4ExitEv") {
+    runCase(c, 623, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e626_ab,
+        "_ZN10MobileMenu12InitForPauseEv") {
+    runCase(c, 626, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e629_ab,
+        "_ZN10MobileMenu16InitForSignedOutEv") {
+    runCase(c, 629, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e630_ab,
+        "_ZN10MobileMenu12InitForTitleEv") {
+    runCase(c, 630, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e634_ab,
+        "_ZN10MobileMenu15PrepareToRenderEv") {
+    runCase(c, 634, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e639_ab,
+        "_ZN10MobileMenu14UpdateDownloadEib") {
+    runCase(c, 639, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e644_ab,
+        "_ZN10SaveScreen19SaveScreenSelection11ConfirmSaveEPv") {
+    runCase(c, 644, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e645_ab,
+        "_ZN10SaveScreen19SaveScreenSelection4SaveEv") {
+    runCase(c, 645, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e648_ab,
+        "_ZN16SaveSelectScreen6RenderEi") {
+    runCase(c, 648, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e649_ab,
+        "_ZN12SelectScreen13MenuSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 649, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e650_ab,
+        "_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 650, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e651_ab,
+        "_ZN12SelectScreen6RenderEi") {
+    runCase(c, 651, 1, 7);
+}
+
+DT_TEST(hud_wave15, hud_w15_e655_ab,
+        "_ZN11YesNoScreen6RenderEi") {
+    runCase(c, 655, 1, 7);
 }

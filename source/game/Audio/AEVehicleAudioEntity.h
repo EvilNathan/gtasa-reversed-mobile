@@ -389,10 +389,18 @@ public:
     void ProcessEngineDamage(cVehicleParams &);
     void UpdateGenericVehicleSound(int16, int16, int16, int16, float, float, float);
     void ProcessMovingParts(cVehicleParams &);
-    int16 RequestBankSlot(int16);
-    void StoppedUsingBankSlot(int16);
-    uint8 DoesBankSlotContainThisBank(int16, int16);
-    int16 DemandBankSlot(int16);
+    // All four are static in the original (TERAMATI
+    // disasm: bank/slot arrives in w0, no this --
+    // RequestBankSlot 0x488C94 mov w19,w0; DemandBankSlot
+    // 0x489154; StoppedUsingBankSlot 0x4890E0;
+    // DoesBankSlotContainThisBank 0x48911C). Declaring
+    // them as members shifted every argument by one
+    // register at rev call sites (batch44
+    // ba_vehicle_request_bank orig bank=low32(this)).
+    static int16 RequestBankSlot(int16);
+    static void StoppedUsingBankSlot(int16);
+    static uint8 DoesBankSlotContainThisBank(int16, int16);
+    static int16 DemandBankSlot(int16);
 
     static CPlayerPed* s_pPlayerDriver;            // 0xBB6428
     static CPlayerPed* s_pPlayerAttachedForRadio;  // 0xBB6430

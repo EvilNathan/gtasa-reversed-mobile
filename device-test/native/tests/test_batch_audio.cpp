@@ -329,13 +329,13 @@ const GlobalDef kGlobals[] = {
     {"stat9", "_ZN20CAERadioTrackManager21m_nStatsPassedFarlie3E", 0xBABA0C, 1, 0},
     {"stat10", "_ZN20CAERadioTrackManager20m_nStatsPassedLAFin2E", 0xBABA0D, 1, 0},
     {"stat11", "_ZN20CAERadioTrackManager22m_nStatsPassedMansion2E", 0xBABA0E, 1, 0},
-    {"stat12", "_ZN20CAERadioTrackManager21m_nStatsPassedRyder2E", 0xBABA0F, 1, 0},
+    {"stat12", "_ZN20CAERadioTrackManager20m_nStatsPassedRyder2E", 0xBABA0F, 1, 0},
     {"stat13", "_ZN20CAERadioTrackManager19m_nStatsPassedRiot1E", 0xBABA10, 1, 0},
-    {"stat14", "_ZN20CAERadioTrackManager20m_nStatsPassedSCrash1E", 0xBABA11, 1, 0},
-    {"stat15", "_ZN20CAERadioTrackManager21m_nStatsPassedStrap4E", 0xBABA12, 1, 0},
+    {"stat14", "_ZN20CAERadioTrackManager21m_nStatsPassedSCrash1E", 0xBABA11, 1, 0},
+    {"stat15", "_ZN20CAERadioTrackManager20m_nStatsPassedStrap4E", 0xBABA12, 1, 0},
     {"stat16", "_ZN20CAERadioTrackManager20m_nStatsPassedSweet2E", 0xBABA13, 1, 0},
-    {"stat17", "_ZN20CAERadioTrackManager21m_nStatsPassedTruth2E", 0xBABA14, 1, 0},
-    {"stat18", "_ZN20CAERadioTrackManager22m_nStatsPassedVCrash2E", 0xBABA15, 1, 0},
+    {"stat17", "_ZN20CAERadioTrackManager20m_nStatsPassedTruth2E", 0xBABA14, 1, 0},
+    {"stat18", "_ZN20CAERadioTrackManager21m_nStatsPassedVCrash2E", 0xBABA15, 1, 0},
     {"stat19", "_ZN20CAERadioTrackManager23m_nStatsStartedBadlandsE", 0xBABA16, 1, 0},
     {"stat20", "_ZN20CAERadioTrackManager19m_nStatsStartedCat2E", 0xBABA17, 1, 0},
     {"stat21", "_ZN20CAERadioTrackManager21m_nStatsStartedCrash1E", 0xBABA18, 1, 0},
@@ -1790,9 +1790,10 @@ void* invokeRaw() {
                                  I[4] != 0, I[5] != 0);
         return nullptr;
     }
-    case 34: { // RequestBankSlot(int16)
-        using Fn = int (*)(void*, int16_t);
-        return (void*)(intptr_t)reinterpret_cast<Fn>(fn)(th, (int16_t)I[0]);
+    case 34: { // RequestBankSlot(int16) -- static in the
+        // original (bank in w0, no this; batch45 disasm).
+        using Fn = int (*)(int16_t);
+        return (void*)(intptr_t)reinterpret_cast<Fn>(fn)((int16_t)I[0]);
     }
     case 36: { // ProcessRainOnVehicle(cVehicleParams&)
         using Fn = void (*)(void*, void*);

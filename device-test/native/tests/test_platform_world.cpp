@@ -9060,7 +9060,7 @@ void run_streaming_statics(dt::Ctx& c, int part, int onlySide = -1) {
                     accel.r[0x1E] = 1;
                 }
                 G dirName, dataArea;
-                if (gpairOpt(c, "_ZN8CFileMgr9ms_dirNameE", 128,
+                if (gpairOpt(c, "_ZN8CFileMgr10ms_dirNameE", 128,
                              dirName))
                     gzero(dirName);
                 if (gpairOpt(c, "_ZN8CFileMgr12fileDataAreaE", 4,

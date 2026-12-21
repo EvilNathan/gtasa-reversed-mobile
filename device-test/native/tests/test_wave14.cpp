@@ -1,3 +1,28 @@
+// Batch45 (HEAD 3d981ae, batch44 run: vehicle_wave14
+// 282 pass / 49 fail / 599 crash; the 43 mode-4 _y
+// ctor/dtor cases still crash). Downstream roots TERAMATI
+// from source + orig disasm: (a) runEntry's targeted
+// trigger nulled m_pRwObject AFTER seedVariant4 armed the
+// empty-clump lane, so the 22 dtors + DeleteRwObject
+// still called RpClumpForAllAtomics(nullptr) -- mode>=4
+// dtor/DeleteRwObject now keeps the armed lane (ctor
+// still nulls it, CreateRwObject fills it); (b) every
+// subclass ctor reaches CAEVehicleAudioEntity::Initialise
+// (orig 0x48928C), which derefs
+// CAEAudioEntity::m_pAudioEventVolumes[0x4D] with no null
+// check; that global is BSS-null in the test process and
+// was never seeded -- seed 27 (mode>=4) points it at a
+// zeroed aux lane; (c) RwEngineInstance is likewise
+// BSS-null, but RwMatrixCreate/Destroy (orig
+// 0x27F260/0x27F220, plane GetWheelPosn) and
+// RwMatrixTransform combine!=0 (orig 0x27EDE0, bike/
+// trailer/bmx suspension + plane wheel posn) deref it
+// for the free-list alloc/free fns (+0x268/+0x270) and
+// the matrix-module mult fn (globalsOffset 0 in both
+// libs, mult fn at +0x10) -- seed 28 (mode>=4) installs
+// a fake engine block with fixture alloc/free/mult.
+// See proposals/batch45/vehicle.md.
+//
 // Batch44 triage (HEAD fada80a, batch43 run: 887 cases,
 // 282 pass / 49 fail / 556 crash; 146 reversed never-pass):
 // largest proven crash root is the ctor/dtor family
@@ -346,6 +371,57 @@ struct GenericVtableInit {
     }
 } g_genericVtableInit;
 
+// Batch45 mode-4 fake RwEngineInstance (seed 28): one
+// engine block per side (sides run sequentially, but the
+// glob snapshot compares the pointer lane, so each side
+// keeps its own block with identical contents).
+// RwMatrixCreate calls *(engine+0x268) with
+// *(engine+globalsOffset) as the free-list argument
+// (globalsOffset is 0 in both libs: orig matrixModule
+// BSS, rev static), RwMatrixDestroy calls
+// *(engine+0x270) with (freeList, matrix), and
+// RwMatrixTransform combine!=0 calls the mult fn at
+// engine+globalsOffset+0x10. The fixture alloc returns
+// one shared matrix buffer (Create/Destroy pairs are
+// strictly nested inside a call) and free is a no-op;
+// the mult fn is the RenderWare MatrixMultiply formula
+// (rev RwMatrix.cpp) with pad lanes zeroed so the
+// transform temp copy is deterministic.
+alignas(16) unsigned char g_engineBuf[2][0x300];
+alignas(16) unsigned char g_fakeMatrix[0x40];
+void* fakeMatrixAlloc(void*) { return g_fakeMatrix; }
+void fakeMatrixFree(void*, void*) {}
+void fakeMatrixMult(unsigned char* dst,
+                    const unsigned char* s1,
+                    const unsigned char* s2) {
+    auto f = [](const unsigned char* p, size_t off) {
+        return get<float>(p, off);
+    };
+    // right/up/at rows at +0x00/+0x10/+0x20, pos +0x30;
+    // each row is (x, y, z, pad/flags).
+    float r[3][3];
+    for (int row = 0; row < 3; ++row)
+        for (int col = 0; col < 3; ++col)
+            r[row][col] =
+                f(s1, row * 0x10 + 4) * f(s2, 0x10 + col * 4) +
+                f(s1, row * 0x10) * f(s2, col * 4) +
+                f(s1, row * 0x10 + 8) * f(s2, 0x20 + col * 4);
+    float pos[3];
+    for (int col = 0; col < 3; ++col)
+        pos[col] = f(s1, 0x34) * f(s2, 0x10 + col * 4) +
+                   f(s1, 0x30) * f(s2, col * 4) +
+                   f(s1, 0x38) * f(s2, 0x20 + col * 4) +
+                   f(s2, 0x30 + col * 4);
+    for (int row = 0; row < 3; ++row) {
+        for (int col = 0; col < 3; ++col)
+            put<float>(dst, row * 0x10 + col * 4, r[row][col]);
+        put<float>(dst, row * 0x10 + 0xC, 0.0f);
+    }
+    for (int col = 0; col < 3; ++col)
+        put<float>(dst, 0x30 + col * 4, pos[col]);
+    put<float>(dst, 0x3C, 0.0f);
+}
+
 // Fake CPool (storage +0x00, flags +0x08, size +0x10,
 // freeIndex +0x14), same layout as test_wave13.cpp.
 struct Pool {
@@ -585,6 +661,13 @@ const GlobDef kGlobs[] = {
     {"_ZN9CTxdStore11ms_pTxdPoolE", 0x8, 25},
     {"_ZN25CCustomBuildingDNPipeline30ms_extraVertColourPluginOffsetE",
      0x4, 26},
+    // Mode-4 (_y) only, seeds 27/28 (batch45): audio
+    // event-volumes table (Initialise derefs [0x4D]
+    // unchecked; BSS-null in the test process) + fake
+    // RwEngineInstance (RwMatrixCreate/Destroy/Transform
+    // deref it unchecked; also BSS-null). See header.
+    {"_ZN14CAEAudioEntity20m_pAudioEventVolumesE", 0x8, 27},
+    {"RwEngineInstance", 0x8, 28},
 };
 
 // Per classKind (0 CVehicle, 1 CAutomobile, 2 CBike, 3 CBmx,
@@ -723,7 +806,7 @@ struct Guards {
             if (kGlobs[i].seed == 22 && mode < 1) continue;
             if (kGlobs[i].seed == 23 && mode < 2) continue;
             if (kGlobs[i].seed == 24 && mode < 3) continue;
-            if ((kGlobs[i].seed == 25 || kGlobs[i].seed == 26) &&
+            if (kGlobs[i].seed >= 25 && kGlobs[i].seed <= 28 &&
                 mode < 4)
                 continue;
             std::memset(p, 0, kGlobs[i].size);
@@ -899,6 +982,31 @@ struct Guards {
                 break;
             }
             case 26: put<int>(p, 0, 0xA8); break;
+            case 27: { // audio event volumes over aux+0x3E00
+                unsigned char* vol = s.auxBuf + 0x3E00;
+                std::memset(vol, 0, 0x100);
+                put<void*>(p, 0, vol);
+                break;
+            }
+            case 28: { // fake RwEngineInstance block
+                unsigned char* eng =
+                    g_engineBuf[origSide ? 0 : 1];
+                std::memset(eng, 0, 0x300);
+                // Matrix-module globals at engine+0
+                // (globalsOffset 0 both libs): mult fn
+                // +0x10; free-list alloc/free +0x268/+0x270.
+                put<void*>(eng, 0x10,
+                           reinterpret_cast<void*>(
+                               &fakeMatrixMult));
+                put<void*>(eng, 0x268,
+                           reinterpret_cast<void*>(
+                               &fakeMatrixAlloc));
+                put<void*>(eng, 0x270,
+                           reinterpret_cast<void*>(
+                               &fakeMatrixFree));
+                put<void*>(p, 0, eng);
+                break;
+            }
             default: break;
             }
         }
@@ -910,7 +1018,7 @@ struct Guards {
             if (kGlobs[i].seed == 22 && mode < 1) continue;
             if (kGlobs[i].seed == 23 && mode < 2) continue;
             if (kGlobs[i].seed == 24 && mode < 3) continue;
-            if ((kGlobs[i].seed == 25 || kGlobs[i].seed == 26) &&
+            if (kGlobs[i].seed >= 25 && kGlobs[i].seed <= 28 &&
                 mode < 4)
                 continue;
             unsigned char* p = origSide ? globs[i].po : globs[i].pr;
@@ -2538,10 +2646,20 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g,
                 // null mat+rw so no fixture link/clump is
                 // freed/destroyed (empty-state lane, honest
                 // scope: live clump destroy not proven).
+                // Batch45: mode>=4 dtor/DeleteRwObject must
+                // NOT null m_pRwObject here -- this trigger
+                // runs after seedVariant4 armed the
+                // empty-clump lane, and nulling it restored
+                // the RpClumpForAllAtomics(nullptr) crash
+                // the lane exists to avoid (batch44 _y
+                // dtors still crashed for exactly this).
+                // Ctor still nulls it (CreateRwObject fills
+                // it); mode<4 behaviour is unchanged.
                 if ((e.flags & 2) || has("D1Ev") || has("D2Ev") ||
                     has("DeleteRwObject")) {
                     put<void*>(self, 0x18, nullptr);
-                    put<void*>(self, 0x20, nullptr);
+                    if (mode < 4 || (e.flags & 2))
+                        put<void*>(self, 0x20, nullptr);
                 }
                 if (mode < 3 && has("CustomCarPlate")) {
                     put<void*>(s.entBuf, 0x50, s.clumpBuf + 0x100);
