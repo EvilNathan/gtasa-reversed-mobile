@@ -306,6 +306,31 @@ int32_t sysStub(int32_t req, void* out, void* in, int32_t numIn) {
     g_log.push_back({100 + req, (intptr_t)out, (intptr_t)in, numIn, 0});
     return 0; // fpSystem always fails: fallback paths both sides
 }
+// Batch50 (txd_40 ConvertingTexturesScreen only): CameraSize
+// reads RwVideoMode through fpSystem requests 10 (current
+// mode index) and 6 (mode info); sysStub fails both and
+// leaves the stack mode uninitialised, so rect/RsGlobal/
+// viewWindow would compare stack residue. Model the device
+// contract deterministically: current mode 0, mode
+// 640x448x32 flags=0 (flags&1 clear -> CameraSize keeps the
+// seeded frameBuffer size). Same log shape as sysStub.
+int32_t txdSysStub(int32_t req, void* out, void* in,
+                   int32_t numIn) {
+    g_log.push_back({100 + req, (intptr_t)out, (intptr_t)in, numIn, 0});
+    if (req == 10 && out) {
+        *static_cast<int32_t*>(out) = 0;
+        return 1;
+    }
+    if (req == 6 && out) {
+        int32_t* mode = static_cast<int32_t*>(out);
+        mode[0] = 640; // width
+        mode[1] = 448; // height
+        mode[2] = 32;  // depth
+        mode[3] = 0;   // flags
+        return 1;
+    }
+    return 0;
+}
 int32_t fexistStub(const char*) { return 0; }
 int32_t rasterCreateStub(void* a, void* b, void* c, void* d) {
     g_log.push_back({4, (intptr_t)a, (intptr_t)b, (intptr_t)c,
@@ -559,6 +584,13 @@ struct Fixture {
     // globals normalise by offset like every other known
     // buffer (see normBytes).
     unsigned char* eng = nullptr;
+    // Batch50: fabricated producer RenderQueue installed
+    // for the render/txd-screen entries (seedRenderState);
+    // queueBase is the committed stream length after
+    // seeding, so the snapshot probe compares only the
+    // bytes the entry itself enqueued.
+    unsigned char* queueObj = nullptr;
+    long queueBase = 0;
 };
 
 bool contains(const char* hay, const char* needle) {
@@ -567,6 +599,138 @@ bool contains(const char* hay, const char* needle) {
 void selfLink(unsigned char* base, int off) {
     poke<void*>(base, off, base + off);
     poke<void*>(base, off + 8, base + off);
+}
+
+// ---- Batch50: render-state / platform seed for the last
+// 8 crashes (matfx_42/43, world_05/34/35, txd_26/40/42).
+// Roots (proposal batch50): the fixture never initialised
+// the OpenGL render state, so RenderState.texRaster was a
+// null array and the first SetTextureRaster dereferenced
+// texRaster[0]; renderQueue was likewise null for every
+// QueueCommand (blend/zwrite/buffer-create). Seed only the
+// affected entries: fabricated producer queue (wave18
+// pattern: multiThread=1 so commit never Processes,
+// useMutex=0, queueEnd far so Flush never fires),
+// dgGGlobals.memFuncs, the real
+// _rwOpenGLSetInitialRenderState, an aux raster whose
+// RasterExt (offset 0x80) holds a real RQTexture
+// (hasMips=0, so the TEXTUREFILTER path returns after the
+// hasMips read), then the batch48 skip-blend gate last
+// (SetInitialRenderState queues rqEnableBlend=0 but does
+// not clear emu_InternalBlendEnabled; the gate byte is
+// still re-armed here so DrawStored stays gated).
+struct MemFuncs {
+    void* rwmalloc;
+    void* rwfree;
+    void* rwrealloc;
+    void* rwcalloc;
+};
+MemFuncs g_memFuncs{(void*)&std::malloc, (void*)&std::free,
+                    (void*)&std::realloc, (void*)&std::calloc};
+
+void seedRenderState(const Side& s, Fixture& fx) {
+    crumb(s, "seed-render-state");
+    if (void** slot =
+            static_cast<void**>(s.sym("renderQueue"))) {
+        unsigned char* q = static_cast<unsigned char*>(
+            std::calloc(1, 0x430)); // RenderQueue size
+        char* buf = static_cast<char*>(std::malloc(0x10000));
+        std::memset(buf, 0xA5, 0x10000);
+        q[0x3E8] = 1; // multiThread
+        q[0x3E9] = 0; // useMutex
+        poke<char*>(q, 0x3F8, buf);            // queueStart
+        poke<char*>(q, 0x400, buf + 0x10000);  // queueEnd
+        poke<char*>(q, 0x408, buf);            // renderPointer
+        poke<char*>(q, 0x418, buf);            // mainPointer
+        poke<char*>(q, 0x420, buf);            // mainWorkPointer
+        poke<int32_t>(q, 0x428, -1); // curQueueingCommand
+        *slot = q;
+        fx.queueObj = q;
+    }
+    if (void* dg = s.sym("dgGGlobals")) {
+        poke<void*>(dg, 0x00, fx.cam);       // curCamera
+        poke<void*>(dg, 0x08, &g_memFuncs);  // memFuncs
+    }
+    if (void* f = s.sym("_Z30_rwOpenGLSetInitialRenderStatev"))
+        reinterpret_cast<void (*)()>(f)();
+    // Aux raster (outside the 0x2000 aux snapshot) with a
+    // live extension: fx.raster is only 0x48 bytes, so
+    // RasterExt(raster) at any nonzero offset read fixture
+    // neighbours. cFormat=5 (8888, has alpha) keeps
+    // _rwGLHandleBlend on the lastTextureHadAlpha=1 path.
+    unsigned char* raster = fx.aux + 0x3000;
+    std::memset(raster, 0, 0x100);
+    poke<int32_t>(raster, 0x18, 4);   // width
+    poke<int32_t>(raster, 0x1C, 4);   // height
+    poke<int32_t>(raster, 0x20, 32);  // depth
+    poke<int32_t>(raster, 0x24, 16);  // stride
+    raster[0x2C] = 5;                 // cType
+    raster[0x2E] = 5;                 // cFormat 8888
+    if (void* off = s.sym("RasterExtOffset"))
+        *static_cast<int32_t*>(off) = 0x80;
+    void* rqTex = nullptr;
+    if (void* f = s.sym("_ZN9RQTexture6CreateE15RQTextureFormatjjb"))
+        rqTex = reinterpret_cast<void* (*)(int32_t, uint32_t,
+                                           uint32_t, bool)>(f)(
+            0, 4, 4, false); // TF_RGBA_8888, hasMips=0
+    poke<void*>(raster, 0x80, rqTex); // _rwGlRasterExt.tex
+    if (fx.tex) poke<void*>(fx.tex, 0x00, raster);
+    if (fx.tex2) poke<void*>(fx.tex2, 0x00, raster);
+    // Batch48 gate, re-armed after initial state.
+    if (void* f = s.sym("_Z18_rpSkipBlendRenderb"))
+        reinterpret_cast<void (*)(bool)>(f)(true);
+    if (void* blend = s.sym("emu_InternalBlendEnabled"))
+        *static_cast<unsigned char*>(blend) = 1;
+    if (fx.queueObj)
+        fx.queueBase =
+            at<char*>(fx.queueObj, 0x418) -
+            at<char*>(fx.queueObj, 0x3F8);
+}
+
+// Batch50 txd_40: ConvertingTexturesScreen drives a full
+// frame (DoRWStuffStartOfFrame -> RenderSplash -> DrawRect
+// -> CFont -> DoRWStuffEndOfFrame) against Scene/RsGlobal/
+// splash statics the fixture never seeded; Scene.camera
+// was null, so RwCameraBeginUpdate dereferenced
+// camera->beginUpdate. Seed the platform state the frame
+// reads: Scene world/camera, 640x448 frame/z aux rasters,
+// RsGlobal size, splash slot 1 holding the fixture
+// texture (LoadSplashes never runs), deterministic
+// fpSystem video mode. Draws land in the recording stubs
+// (fpRenderStateSet/fpIm2DRenderPrimitive/device slots).
+void seedConverting(const Side& s, Fixture& fx) {
+    crumb(s, "seed-converting");
+    if (void* scene = s.sym("Scene")) {
+        poke<void*>(scene, 0x00, fx.world);
+        poke<void*>(scene, 0x08, fx.cam);
+    }
+    for (int i = 0; i < 2; ++i) {
+        unsigned char* raster = fx.aux + 0x3800 + i * 0x100;
+        std::memset(raster, 0, 0x100);
+        poke<int32_t>(raster, 0x18, 640);   // width
+        poke<int32_t>(raster, 0x1C, 448);   // height
+        poke<int32_t>(raster, 0x20, 32);    // depth
+        poke<int32_t>(raster, 0x24, 2560);  // stride
+        raster[0x2C] = 5;                   // cType
+        raster[0x2E] = 5;                   // cFormat
+        if (fx.cam)
+            poke<void*>(fx.cam, i ? 0x88 : 0x80, raster);
+    }
+    if (void* rs = s.sym("RsGlobal")) {
+        poke<int32_t>(rs, 0x08, 640); // maximumWidth
+        poke<int32_t>(rs, 0x0C, 448); // maximumHeight
+        poke<int32_t>(rs, 0x14, 0);   // quit
+    }
+    if (void* curr = s.sym(
+            "_ZN14CLoadingScreen21m_currDisplayedSplashE"))
+        *static_cast<int32_t*>(curr) = 1;
+    if (void* splashes = s.sym(
+            "_ZN14CLoadingScreen11m_aSplashesE"))
+        poke<void*>(splashes, 0x08, fx.tex); // [1].mpTexture
+    if (void* ready = s.sym(
+            "_ZN14CLoadingScreen16m_bReadyToDeleteE"))
+        *static_cast<unsigned char*>(ready) = 0;
+    poke<void*>(s.eng, 0x20, (void*)&txdSysStub); // fpSystem
 }
 // Seed one aux view (stride 0x800) as the family struct the
 // entry's first aux argument denotes. Layouts per reversed
@@ -1406,18 +1570,60 @@ void seedFixture(const Side& s, Fixture& fx, Fam fam,
         contains(sym, "RpAtomicInstance") ||
         contains(sym, "AtomicDefaultRenderCallBack") ||
         contains(sym, "RpClumpRender")) {
-        // DrawStored dereferences the emu array handle;
-        // there is no GL device in this fixture. The
-        // engine's own skip-blend gate
-        // (skipBlendRender && emu_InternalBlendEnabled)
-        // makes DrawStored return before the draw, so
-        // instance/render-state/material dispatch still
-        // runs on both sides. Fork-per-case contains the
-        // global mutation.
-        if (void* f = s.sym("_Z18_rpSkipBlendRenderb"))
-            reinterpret_cast<void (*)(bool)>(f)(true);
-        if (void* blend = s.sym("emu_InternalBlendEnabled"))
-            *static_cast<unsigned char*>(blend) = 1;
+        // Batch48 gate alone was not enough (batch49: all
+        // five still crashed): the crash is before
+        // DrawStored, in the uninitialised render state /
+        // null renderQueue. Batch50 seeds both, then
+        // re-arms the gate (see seedRenderState).
+        seedRenderState(s, fx);
+    }
+    if (contains(sym, "ConvertingTexturesScreen")) {
+        seedRenderState(s, fx);
+        seedConverting(s, fx);
+    }
+    if (contains(sym, "DealWithTxdWriteError")) {
+        // Batch50: with quit=0 the body loops
+        // ConvertingTexturesScreen + CPad::UpdatePads
+        // until escape/quit; neither pad nor platform
+        // state exists here. Seed the quit path: body
+        // clears quit, LoadingScreen(nullptr..) is a
+        // no-op while m_bActive=0, quit is restored to 1.
+        // The converting/pad loop itself is covered by
+        // txd_40; this entry A/B-tests the quit branch
+        // and the probe reads quit back (must end 1).
+        if (void* rs = s.sym("RsGlobal"))
+            poke<int32_t>(rs, 0x14, 1); // quit
+    }
+    if (contains(sym, "ReadVideoCardCapsFile")) {
+        // Batch50: OpenFile("DATA\\CAPS.DAT") reaches
+        // NvFOpen's asset branch (!ReadApkAsZip && a4 &&
+        // !a3) and calls AAssetManager_open(s_manager=
+        // nullptr, ...) -- no JNI/platform init in this
+        // fixture. Setting ReadApkAsZip skips the asset
+        // branch; fopen of the missing file fails,
+        // ZIPFile::FindFromStorage misses on the empty
+        // storage list, OpenFile returns 0 and the four
+        // outs stay 0xFFFFFFFF (snapshot-compared).
+        // Rev: anonymous-namespace global by name. Orig:
+        // function-local static at ledger-era address
+        // 0x8B8280 (TERAMATI symtab/source), reached from
+        // the entry's own ledger address 0x6F84E4 with a
+        // page-alignment sanity check; fail closed (no
+        // write) if the base does not check out.
+        if (s.rev) {
+            if (void* p = s.sym(
+                    "_ZN12_GLOBAL__N_112ReadApkAsZipE"))
+                *static_cast<unsigned char*>(p) = 1;
+        } else if (void* fn = s.sym(
+                       "_Z21ReadVideoCardCapsFileRjS_S_S_")) {
+            uintptr_t base =
+                reinterpret_cast<uintptr_t>(fn) - 0x6F84E4u;
+            if ((base & 0xFFFu) == 0)
+                *reinterpret_cast<unsigned char*>(
+                    base + 0x8B8280u) = 1;
+            else
+                s.c->check(false, "ReadApkAsZip base");
+        }
     }
     fx.stream = nullptr;
     fx.streamWrite = false;
@@ -1983,6 +2189,23 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
                                     ? getRefs(findTest)
                                     : -999);
     }
+    // Batch50 anti-vacuum probes: bytes the entry itself
+    // enqueued on the fabricated producer queue (seed
+    // bytes excluded via queueBase), and the quit flag
+    // DealWithTxdWriteError must restore to 1.
+    if (fx.queueObj && snap.probeKind == 0) {
+        snap.probeKind = 1;
+        snap.probeClass =
+            (at<char*>(fx.queueObj, 0x418) -
+             at<char*>(fx.queueObj, 0x3F8)) -
+            fx.queueBase;
+    }
+    if (contains(e.sym, "DealWithTxdWriteError")) {
+        if (void* rs = s.sym("RsGlobal")) {
+            snap.probeKind = 1;
+            snap.probeClass = at<int32_t>(rs, 0x14); // quit
+        }
+    }
     // Batch25 (2-subset): snapshot the created heap object
     // for the fully-written/memset-zeroed create subset.
     // Sizes/layouts from the reversed headers (see proposal);
@@ -2126,7 +2349,12 @@ Snap runOne(dt::Ctx& c, const Side& s, const Entry& e, Fam fam,
         // (17847/39394/3120). Zero non-argument registers;
         // every semantic argument still compares exact.
         long cArg = le.id == 30 || le.id == 31 ? 0 : norm(le.c);
-        long dArg = le.id < 32 ? 0 : norm(le.d);
+        // Batch50: slot 32 (fpIm2DRenderPrimitive, eng+0x50)
+        // is likewise 3-arg (primType, vertices, count);
+        // ConvertingTexturesScreen's DrawRect calls exposed
+        // the same d-register residue. Semantic a/b/c stay
+        // exact.
+        long dArg = le.id <= 32 ? 0 : norm(le.d);
         snap.log.push_back(
             {le.id, norm(le.a), norm(le.b), cArg, dArg});
     }
@@ -2831,7 +3059,7 @@ const Entry kEntries_matfx[] = {
     {"_Z25_rpMatFXStreamSizeTexturePK9RwTexture", "T", 0}, // _rpMatFXStreamSizeTexture(RwTexture const*)
     {"_Z26_rpMatFXStreamWriteTextureP8RwStreamPK9RwTexture", "ST", 0}, // _rpMatFXStreamWriteTexture(RwStream*, RwTexture const*)
     {"_Z30_rpMatFXOpenGLAllInOneRenderCBP10RwResEntryPvhj", "aaII", 2}, // _rpMatFXOpenGLAllInOneRenderCB(RwResEntry*, void*, unsigned char, unsigned int)
-    {"_Z27_rpMatFXOpenGLDefaultRenderP24RxOpenGLMeshInstanceDataP9RwTexturej", "aTI", 2}, // _rpMatFXOpenGLDefaultRender(RxOpenGLMeshInstanceData*, RwTexture*, unsigned int)
+    {"_Z27_rpMatFXOpenGLDefaultRenderP24RxOpenGLMeshInstanceDataP9RwTexturej", "aT4", 2}, // _rpMatFXOpenGLDefaultRender(RxOpenGLMeshInstanceData*, RwTexture*, unsigned int) -- batch50: flags=4 (textured) so SetBaseRaster really sets the raster; rotating I never set 0x84
     {"_Z24_rpMatFXPipelinesDestroyv", "", 0}, // _rpMatFXPipelinesDestroy()
     {"_Z28_rpMatFXSetupDualRenderStateP13MatFXDualData13RwRenderState", "aI", 0}, // _rpMatFXSetupDualRenderState(MatFXDualData*, RwRenderState)
 };

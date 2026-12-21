@@ -2876,7 +2876,9 @@ bool DeleteRwObjectsInSectorListImpl(CPtrList& list, int32 memoryTarget,
         int32 model = entity->m_nModelIndex;
         if (CStreaming::ms_aInfoForModel[model].m_nextIndex == -1)
             continue;
-        if (!frustum && FindPlayerPed(-1) &&
+        // batch50 TERAMATI disasm 0x398F10: FindPlayerPed
+        // sekali, deref +0x6F8 tanpa cek null.
+        if (!frustum &&
             At<void*>(FindPlayerPed(-1), 0x6F8) == entity)
             continue;
         entity->DeleteRwObject();

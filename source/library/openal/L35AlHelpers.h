@@ -165,12 +165,15 @@ void ModulatorProcess(ALeffectState*, ALsizei, const ALfloat*, ALfloat*);
 void ApplyOffset(ALsource* source);
 void SetSourceState(ALsource* source, ALCcontext* context, ALenum state);
 
-// Global teramati (definisi di .cpp; nama dari simbol .so).
-extern ALboolean TrapALError;
-extern ALint LogLevel;
-extern void* LogFile;      // FILE*
-extern ALuint CPUCapFlags;
-extern ALint RTPrioLevel;
+// Global teramati. Batch50: asm label ke simbol plain agar
+// satu storage dengan L32 revstor/L34 (definisi weak di
+// .cpp); deklarasi namespace tanpa label membuat split
+// storage al_print vs alc_init.
+extern ALboolean TrapALError asm("TrapALError");
+extern ALint LogLevel asm("LogLevel");
+extern void* LogFile asm("LogFile"); // FILE*
+extern ALuint CPUCapFlags asm("CPUCapFlags");
+extern ALint RTPrioLevel asm("RTPrioLevel");
 extern "C" RWLock ThunkLock;   // 0x8b4600, defined in L38
 extern "C" ALuint ThunkArraySize; // +0x14 dari ThunkLock (TERAMATI)
 extern "C" std::atomic<ALuint>* ThunkArray; // +0x18 (TERAMATI)

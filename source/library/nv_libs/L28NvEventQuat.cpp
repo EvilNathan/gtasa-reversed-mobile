@@ -415,10 +415,16 @@ extern "C" jint JNI_OnLoad(_JavaVM *vm, void *) {
 #ifdef __ANDROID__
     AndroidSigaction *sa = static_cast<AndroidSigaction *>(
         std::malloc(sizeof(AndroidSigaction)));
-    std::memset(sa, 0, sizeof(*sa));
+    // Batch50: JANGAN memset(sa,0,32) -- compiler mengubah
+    // malloc+memset-nol jadi calloc (tak direkam GOT malloc),
+    // sehingga log rev batch49 mulai sigemptyset padahal orig
+    // malloc(n=32) (satu-satunya failure case_batch2_nv).
+    // Isi field eksplisit: flags/pad/handler/mask.
     sa->sa_flags = 4; // SA_SIGINFO bionic
+    sa->pad = 0;
     sa->handler = &android_sigaction;
     sigemptyset(reinterpret_cast<sigset_t *>(sa->rest));
+    reinterpret_cast<unsigned long long *>(sa->rest)[1] = 0;
     for (int sig : signals)
         sigaction(sig, reinterpret_cast<struct sigaction *>(sa),
                   reinterpret_cast<struct sigaction *>(&old_sa[sig]));

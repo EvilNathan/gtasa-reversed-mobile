@@ -356,7 +356,11 @@ void CGlass::GeneratePanesForWindow(uint32 type, CVector pos,
                 m.xz = segUp.x;
                 m.yz = segUp.y;
                 m.zz = segUp.z;
-                CVector upCol = CrossProduct(segRight, segUp);
+                // batch50 TERAMATI A/B: orig CrossProduct
+                // (&paneMat.xx,&paneMat.xz), bukan lokal.
+                CVector upCol = CrossProduct(
+                    reinterpret_cast<const CVector&>(m.xx),
+                    reinterpret_cast<const CVector&>(m.xz));
                 upCol.Normalise();
                 m.xy = upCol.x;
                 m.yy = upCol.y;
@@ -508,11 +512,14 @@ void CGlass::CarWindscreenShatters(CVehicle* vehicle, bool) {
 
     CMatrix& mat = *entity->m_pMat; // unchecked, as in the original
     CVector worldNormal = Multiply3x3(mat, normal);
-    CVector axis1 = CrossProduct(CVector(mat.xx, mat.yx, mat.zx),
-                                 worldNormal);
+    // batch50 TERAMATI A/B: orig argumen kolom matriks
+    // langsung (&mat.xx / &mat.xz), bukan temporer.
+    CVector axis1 = CrossProduct(
+        reinterpret_cast<const CVector&>(mat.xx), worldNormal);
     axis1.Normalise();
-    CVector axis2 = CrossProduct(worldNormal,
-                                 CVector(mat.xz, mat.yz, mat.zz));
+    CVector axis2 = CrossProduct(
+        worldNormal,
+        reinterpret_cast<const CVector&>(mat.xz));
     axis2.Normalise();
 
     const CVector* verts = colData->m_pTriCompressedVectorArray;

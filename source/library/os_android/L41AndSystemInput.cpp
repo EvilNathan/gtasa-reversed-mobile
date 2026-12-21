@@ -87,8 +87,18 @@ void* CallObj(jmethodID m, L41CallArgs a = {}) {
 void CallVoid(jmethodID m, L41CallArgs a = {}) {
     if (L41Host().callVoid) L41Host().callVoid(Env(), L41_s_event_globalThiz, m, a);
 }
+extern "C" __attribute__((weak)) int __android_log_print(
+    int prio, const char* tag, const char* fmt, ...);
 void Log(int prio, const char* tag, const char* fmt, const char* arg = nullptr) {
+    // Batch50: tanpa hook host jangan telan log (pola sama
+    // LibEvent/AppEvent batch49). Orig WarBillingInit log
+    // "JNI Init (Billing)" sebelum FindClass WarBilling;
+    // rev batch49 langsung FindClass (case_batch4_nv f7,
+    // log beda @171) karena hook kosong. Weak agar tes host
+    // tanpa liblog tetap link (hook diisi di sana).
     if (L41Host().logPrint) L41Host().logPrint(prio, tag, fmt, arg);
+    else if (&__android_log_print)
+        __android_log_print(prio, tag, fmt, arg);
 }
 // Akses slot JNI asli; slot kosong = shortcut host no-op/0.
 template <typename F> F JniFn(_JNIEnv* env, int slot) {

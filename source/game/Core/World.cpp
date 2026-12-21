@@ -1892,8 +1892,11 @@ void CWorld::RemoveFallenCars() {
         if (Pos(e).z >= -100.0f)
             return;
         const uint8 byte610 = Field<uint8>(e, 0x610);
+        // batch50 TERAMATI disasm 0x50CC28 tbz: teleport
+        // bila byte610==2 dan flag 0x20 CLEAR; rev lama
+        // terbalik.
         bool teleport = byte610 == 2 &&
-                        (Field<uint8>(e, 0x67) & 0x20);
+                        !(Field<uint8>(e, 0x67) & 0x20);
         if (!teleport) {
             if (reinterpret_cast<CEntity*>(FindPlayerVehicle(-1, false)) ==
                 e) {
@@ -2878,9 +2881,12 @@ void CWorld::CallOffChaseForAreaSectorListPeds(
             leader = reinterpret_cast<CPedGroupMembership*>(
                          static_cast<char*>(group) + 0x10)
                          ->GetLeader();
-        auto* playerPed = reinterpret_cast<CEntity*>(FindPlayerPed(-1));
-        if (e == playerPed ||
-            reinterpret_cast<CEntity*>(leader) == playerPed)
+        // batch50 TERAMATI disasm 0x511B48/0x511B58:
+        // FindPlayerPed dipanggil terpisah untuk e dan
+        // leader (bukan cache).
+        if (e == reinterpret_cast<CEntity*>(FindPlayerPed(-1)) ||
+            reinterpret_cast<CEntity*>(leader) ==
+                reinterpret_cast<CEntity*>(FindPlayerPed(-1)))
             return;
         const CVector pos = Pos(e);
         if (pos.x <= extMinX || pos.x >= extMaxX || pos.y <= extMinY ||
@@ -2898,8 +2904,10 @@ void CWorld::CallOffChaseForAreaSectorListPeds(
         const bool chasingPed =
             targetA ==
             reinterpret_cast<void*>(FindPlayerPed(-1));
+        // batch50 TERAMATI disasm 0x511BF0: chasingPed
+        // -> FindPlayerVehicle tidak dipanggil.
         const bool chasingVehicle =
-            targetB &&
+            !chasingPed && targetB &&
             targetB == reinterpret_cast<void*>(
                            FindPlayerVehicle(-1, false));
         if (!chasingPed && !chasingVehicle)

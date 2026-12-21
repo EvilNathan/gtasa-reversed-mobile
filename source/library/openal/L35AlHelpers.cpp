@@ -23,11 +23,21 @@ extern "C" int __android_log_print(int prio, const char* tag, const char* fmt, .
 
 namespace gtasa::lib::openal {
 
-ALboolean TrapALError = 0;
-ALint LogLevel = 0;
-void* LogFile = nullptr;
-ALuint CPUCapFlags = 0;
-ALint RTPrioLevel = 0;
+// Batch50: storage tunggal dengan chunk lain. Definisi
+// namespace lama terpisah dari simbol plain LogFile/LogLevel/
+// CPUCapFlags (revstor L32) + TrapALError (L34 extern "C"):
+// alc_init/alc_initconfig (L32) menulis plain, al_print (sini)
+// membaca namespace yang selalu nullptr -> fputs(NULL) sig6 /
+// log file=NULL (batch49 alc batch3 f14, android f5,
+// alcCapture batch4 f1). asm label mengikat ke simbol plain
+// yang sama; weak agar definisi kuat revstor/L34 menang di
+// link penuh, dan tes host L35-saja tetap punya storage.
+// LogLevel awal 1 = .data orig (revstor L32 juga 1).
+__attribute__((weak)) ALboolean TrapALError asm("TrapALError") = 0;
+__attribute__((weak)) ALint LogLevel asm("LogLevel") = 1;
+__attribute__((weak)) void* LogFile asm("LogFile") = nullptr;
+__attribute__((weak)) ALuint CPUCapFlags asm("CPUCapFlags") = 0;
+__attribute__((weak)) ALint RTPrioLevel asm("RTPrioLevel") = 0;
 // ThunkLock/ThunkArraySize/ThunkArray: single extern "C"
 // definition in L38 (see header); defining namespace copies here
 // split the thunk state per chunk.

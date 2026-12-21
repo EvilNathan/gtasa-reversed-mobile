@@ -4181,6 +4181,9 @@ bool setupCaseInner(dt::Ctx& c, Claim* claims, int nClaims,
             void* trap;
         };
         const ExitSlot exitSlots[] = {
+            // batch50: abort() badan klaim -> trap
+            // bernama (pola batch2 init sig6).
+            {"abort", reinterpret_cast<void*>(exitTrap)},
             {"exit", reinterpret_cast<void*>(exitTrap)},
             {"_exit", reinterpret_cast<void*>(_exitTrap)},
             {"quick_exit",

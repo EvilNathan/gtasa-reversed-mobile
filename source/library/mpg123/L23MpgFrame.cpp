@@ -496,11 +496,13 @@ extern "C" void INT123_do_rva(L23MpgHandle* fr) {
     if (peak * really > 1.0) really = 1.0 / peak; // debug omitted
     if (really != Fv<double>(fr, 0x94d8) || Fv<int32_t>(fr, 0xb6cc) != 0) {
         F<double>(fr, 0x94d8) = really;
-        // Batch48 INFERENSI: maxoutburst ikut disimpan --
-        // make_decode_tables membaca maxoutburst (>=0) sebagai
-        // skala decwin; tanpa ini gain RVA/volume tidak pernah
-        // masuk decwin dan skala tetap outscale mentah.
-        F<double>(fr, 0x94d0) = really;
+        // Batch50 TERAMATI batch49 do_layer1: orig
+        // maxoutburst=-1000 lastscale=1000, rev +1000/+1000
+        // (decwinmax/outmax/fill sama persis). Jadi inferensi
+        // batch48 salah: maxoutburst TIDAK ikut disimpan di
+        // sini; tandanya tetap negatif (= pakai p_outscale di
+        // make_decode_tables, skala sama karena outscale=1).
+        // maxoutburst>=0 hanya dari jalur volume/RVA lain.
         using After = void (*)(L23MpgHandle*);
         if (auto fn = Fv<After>(fr, 0x9408)) fn(fr);
     }

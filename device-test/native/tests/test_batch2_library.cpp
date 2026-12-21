@@ -3627,7 +3627,12 @@ void case_batch2_dsp(dt::Ctx& c) {
     auto angleScript = [&](int kind) {
         return [&, kind](int side) {
             Fab fab{side};
-            int numChan = kind == 0 ? 1 : kind == 5 ? 0 : 4;
+            // Batch50 pensiun veto zero-chan: numChan=0
+            // hwidth=-0.5 orig crash sig11 sebelum log
+            // (batch49 dsp f12, firstFail), rev guard return
+            // -- input di luar kontrak aluInitPanning (numChan
+            // selalu >=1). Diganti varian 2-chan hwidth>pi.
+            int numChan = kind == 0 ? 1 : kind == 5 ? 2 : 4;
             unsigned char* dev = dspDevice(fab, numChan);
             float gains[9];
             for (int i = 0; i < 9; ++i) gains[i] = 9.0f;
@@ -3636,7 +3641,7 @@ void case_batch2_dsp(dt::Ctx& c) {
             if (kind == 2) angle = 3.0f;
             if (kind == 3) { angle = 0.7f; elev = 3.1415927f; }
             if (kind == 4) { angle = 0.7f; elev = 0.5f; gain = 2.0f; }
-            if (kind == 5) elev = -0.5f;
+            if (kind == 5) { angle = 0.7f; elev = 3.2f; gain = 1.5f; }
             if (kind == 6) { angle = -2.0f; elev = 1.0f; }
             callClaimVoid([&] {
                 angleFn[side](dev, gains, angle, elev, gain);
@@ -3654,7 +3659,7 @@ void case_batch2_dsp(dt::Ctx& c) {
            angleScript(3));
     script(c, {"angleGains"}, {}, "ComputeAngleGains elev-gain",
            angleScript(4));
-    script(c, {"angleGains"}, {}, "ComputeAngleGains zero-chan",
+    script(c, {"angleGains"}, {}, "ComputeAngleGains hwidth-pi",
            angleScript(5));
     script(c, {"angleGains"}, {}, "ComputeAngleGains neg",
            angleScript(6));
@@ -4225,9 +4230,12 @@ void case_batch2_png(dt::Ctx& c) {
             if (kind == 2) at<unsigned>(image, 8) = 99;
             unsigned char* pixels = fab.bytes(512);
             fillPattern(pixels, 512, 3);
-            std::string path = std::string(kDir) +
-                               (side ? "/batch2_png_rev.png"
-                                     : "/batch2_png_orig.png");
+            // Batch50: path SAMA kedua sisi (skrip jalan
+            // sekuensial, file dibaca+dihapus sesudahnya).
+            // Nama orig/rev beda membuat fopen log beda @0
+            // murni artefak oracle (batch49 png f5).
+            std::string path =
+                std::string(kDir) + "/batch2_png.png";
             if (kind == 1) path = "/nonexistent-dir-xyz/x.png";
             int r = callClaim([&] {
                 return fileFn[side](

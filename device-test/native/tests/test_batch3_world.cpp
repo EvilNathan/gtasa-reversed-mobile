@@ -126,6 +126,13 @@ std::string ptrTag(const void* p) {
     // batch3world 0/39. Negatif kecil saja yang int.
     if (v < 0x10000 || v >= (uintptr_t)-0x10000)
         return num((long long)(int64_t)v);
+    // batch50 TERAMATI A/B: int32 negatif kecil di
+    // w-register zero-extended (0xFFFFFFFC=-4) lolos
+    // cek di atas -> asingfffffffc (shop_counter,
+    // furnish_bedroom).
+    if ((v >> 32) == 0 && (int32_t)v < 0 &&
+        (int32_t)v >= -0x10000)
+        return num((long long)(int32_t)v);
     const unsigned char* q =
         reinterpret_cast<const unsigned char*>(p);
     for (int i = 0; i < kNumFab; ++i) {
@@ -780,7 +787,14 @@ void runHandler(int sink, RecArgs& a) {
     }
     case Handler::matmat: {
         // sret di x8; hasil kali blok 0x40 fabrikasi.
-        if (a.x8 && a.x[0] && a.x[1]) {
+        // batch50: x8 ditangkap sesudah prolog recorder,
+        // bisa sampah dekat stack (crash rev PlaceObject
+        // sesudah CMatrixRotateZ, A/B batch49). Tulis
+        // hanya bila x8 di jendela frame pemanggil.
+        char marker = 0;
+        uintptr_t sp = reinterpret_cast<uintptr_t>(&marker);
+        bool sretOk = a.x8 < sp && a.x8 + 0x10000 > sp;
+        if (sretOk && a.x[0] && a.x[1]) {
             const float* A =
                 reinterpret_cast<const float*>(a.x[0]);
             const float* B =
@@ -1094,8 +1108,9 @@ void recCore(int sink, RecArgs& a) {
     else if (sd.ret == Ret::E)
         line += ",ret=" + vecTag(a.retE);
     else if (sd.ret == Ret::M)
-        line += ",sret=" +
-                ptrTag(reinterpret_cast<const void*>(a.x8));
+        // batch50: sret x8 artefak capture (orig NULL,
+        // rev stack pada panggilan sama) -> label tetap.
+        line += ",sret=sret";
     bool savedRec = g_inRecorder;
     g_inRecorder = true;
     out(line + "," + snap() + ")");
@@ -1637,10 +1652,13 @@ void script(dt::Ctx& c, const std::vector<std::string>& want,
         g_mutated = false;
         g_mutFn = nullptr;
         g_invokeCallback = false;
-        seedAll(side);
         crashInstall();
         if (sigsetjmp(g_crashJmp, 1) == 0) {
             g_crashArmed = 1;
+            // batch50: seedAll di dalam guard; crash
+            // seed/restore sesudah crash klaim sebelumnya
+            // lolos guard (furnish_lounge crash utuh).
+            seedAll(side);
             fn(side);
             g_crashArmed = 0;
         } else {
@@ -2368,7 +2386,11 @@ const char* const kInteriorSinks[] = {
     "PlaceFurnitureSink", "PlaceOnWallSink",
     "PlaceInCornerSink", "SetCornerTiles", "AddGotoPt",
     "RwV3dTransformPoints", "RwV3dTransformVectors",
-    "FindEmptyTiles", "rand", "memset"};
+    "FindEmptyTiles", "rand"};
+    // batch50: memset dicabut dari kInteriorSinks:
+    // orig Kitchen_FurnishEdges memset@plt 128 untuk
+    // array spots, rev compiler zero-store inline;
+    // artefak libc, isi array dibandingkan via state.
 const char* const kPlaceSinks[] = {
     "GetFurniture", "ListGetNumItems", "ListRemoveHead",
     "ListAddItem", "ListRemoveItem2", "CMatrixCtor",
@@ -2575,6 +2597,20 @@ void runCase(dt::Ctx& c, const CaseDef& def) {
             seedGlass(side, variant);
         } else {
             seedStream(side, variant);
+            if (def.kind == kRemoveBig) {
+                // batch50: entri pool model 20001 (rentang
+                // TXD) agar RemoveModel memanggil
+                // RemoveTxd; model 7 tidak pernah (want
+                // mustahil, A/B batch49).
+                *reinterpret_cast<int16_t*>(fab(side, 9) +
+                                            0x60 + 0x32) = 20001;
+            }
+            if (def.kind == kDeleteBehind) {
+                // batch50: info model7 nextIndex -1 ->
+                // kedua sisi skip sebelum FindPlayerPed
+                // (want mustahil). Beri next valid.
+                seedInfo(side, 7, 1, 2, 3, 123, -1);
+            }
         }
     };
     std::string base = std::string("b3 ") + def.mangled;

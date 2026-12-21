@@ -516,6 +516,10 @@ Global g_globals[] = {
     {"gCurCamColVars", 0x8858BC, 1, false},
     {"gFireManager", 0xBC12D8, 3368, false},
     {"gMatrixList", 0xBC3858, 632, false},
+    // batch50: gDummyMatrix terdaftar agar m_pMat
+    // sesudah ~CPlaceable ter-tag nama global kedua
+    // sisi (sebelumnya asing+alamat beda, d0 fail).
+    {"gDummyMatrix", 0xBC3808, 0x50, false},
     {"g_realTimeShadowMan", 0xCEB040, 368, false},
     {"gaTempSphereColPoints", 0xC188D8, 1408, false},
     {"numMatrices", 0xBC3AD0, 4, false},
@@ -2061,6 +2065,9 @@ bool setupCaseInner(dt::Ctx& c, Claim* claims, int nClaims,
             void* trap;
         };
         const ExitSlot exitSlots[] = {
+            // batch50: abort() badan klaim (init sig6
+            // utuh) sama seperti exit: trap bernama.
+            {"abort", reinterpret_cast<void*>(exitTrap)},
             {"exit", reinterpret_cast<void*>(exitTrap)},
             {"_exit", reinterpret_cast<void*>(_exitTrap)},
             {"quick_exit",
@@ -2799,23 +2806,30 @@ DT_TEST(batch2_coremath, batch2_coremath_fileloader,
         {"fileloader reloadpaths ped+car+boat",
          [] {
              pInt("CFileMgr::OpenFile", {88});
-             g_lines = {
-                 "# paths",
-                 "path",
-                 "0 3 pedpath",
-                 "1 2 1 100.0 200.0 10.0 0.5 0 0 0 5 1.0 1",
-                 "0 1 0 110.0 210.0 10.0 0.5 0 0 0 0 1.0 0",
-                 "end",
-                 "path",
-                 "1 4 carpath",
-                 "1 2 1 100.0 200.0 10.0 0.5 3 4 5 7 2.0 1",
-                 "end",
-                 "path",
-                 "2 5 boatpath",
-                 "1 2 1 100.0 200.0 10.0 0.5 3 4 5 7 2.0 1",
-                 "end",
-                 nullptr,
-             };
+             // batch50 TERAMATI disasm ReloadPaths
+             // 0x556344: pathNode hanya reset sesudah
+             // 12 node, bukan di end/path. Seksi <12
+             // node membuat header berikutnya terparse
+             // sebagai node (f3 tak terinisialisasi,
+             // StoreNodeInfoCar tak pernah). Pad 12.
+             g_lines = {"# paths", "path", "0 3 pedpath"};
+             for (int i = 0; i < 12; ++i)
+                 g_lines.push_back(
+                     "1 2 1 100.0 200.0 10.0 0.5 0 0 0 5 1.0 1");
+             g_lines.push_back("end");
+             g_lines.push_back("path");
+             g_lines.push_back("1 4 carpath");
+             for (int i = 0; i < 12; ++i)
+                 g_lines.push_back(
+                     "1 2 1 100.0 200.0 10.0 0.5 3 4 5 7 2.0 1");
+             g_lines.push_back("end");
+             g_lines.push_back("path");
+             g_lines.push_back("2 5 boatpath");
+             for (int i = 0; i < 12; ++i)
+                 g_lines.push_back(
+                     "1 2 1 100.0 200.0 10.0 0.5 3 4 5 7 2.0 1");
+             g_lines.push_back("end");
+             g_lines.push_back(nullptr);
          },
          [](const std::vector<void*>& f) {
              callClaimVoid("CFileLoader::ReloadPaths", f[2],
@@ -3150,7 +3164,7 @@ DT_TEST(batch2_coremath, batch2_coremath_renderer,
           "VIRT@152[sink](F1", "SetupVehicleVariables",
           "RenderAlphaAtomics",
           "CALL CRenderer::RenderFirstPersonVehicle",
-          "RwRenderStateSet[sink](int30"},
+          "RwRenderStateSet[sink](30,"},
          {}},
         {"renderer render one building+frustum",
          [] {
@@ -3187,7 +3201,7 @@ DT_TEST(batch2_coremath, batch2_coremath_renderer,
                     ptrTag(*reinterpret_cast<void**>(fab(13)));
          },
          {"CALL CRenderer::RenderOneNonRoad",
-          "RwRenderStateSet[sink](int20",
+          "RwRenderStateSet[sink](20,",
           "CALL CRenderer::GetObjectsInFrustum", "ScanWorld",
           "CB:ListModels"},
          {"SetupVehicleVariables"}},
@@ -3385,6 +3399,11 @@ DT_TEST(batch2_coremath, batch2_coremath_misc,
              gw<float>("TheCamera", 0x178 + 0x174, -5.0f);
              entitySeed(2, 4, 400, (1u << 28) | 0x81, 0, 0, 0, 9);
              at<uint32_t>(fab(2), 0x64) = 0;
+             // batch50 TERAMATI disasm 0x4F59F4:
+             // bLightObject byte+0x2B bit4; tanpa ini
+             // CObject::SetupLighting return false
+             // sebelum GenerateLights.
+             at<uint8_t>(fab(2), 0x2B) |= 0x10;
              entitySeed(8, 2, 401, 0x81, 0, 0, 0, 9);
              at<uint32_t>(fab(8), 0x64) = 0;
              g_genLightWrite = 0.7f;
@@ -3405,7 +3424,7 @@ DT_TEST(batch2_coremath, batch2_coremath_misc,
          },
          {"CALL GetNearestDistanceOfPedSphereToCameraNearClip",
           "AnimatePedColModelSkinnedWorld",
-          "CALL CObject::SetupLighting", "GenerateLightsForObject",
+          "CALL CObject::SetupLighting", "GenerateLightsAffectingObject",
           "CALL CVehicle::SetupLighting", "SetLightColours"},
          {}},
         {"misc setup lighting scorched+no light",
@@ -3429,7 +3448,7 @@ DT_TEST(batch2_coremath, batch2_coremath_misc,
              return num(a) + "," + num(b) + "," + num(d);
          },
          {"WorldReplaceScorched"},
-         {"GenerateLightsForObject"}},
+         {"GenerateLightsAffectingObject"}},
         {"misc ropes shutdown+render",
          [ropeSeed] {
              ropeSeed(0, 1);

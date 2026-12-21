@@ -1485,8 +1485,13 @@ extern IKChainManager_c g_ikChainMan;
 class CEventVehicleDamage {
 public:
     char pad[0x38];
+    // Batch50: only the C2 ctor exists in either lib
+    // (nm); the plain declaration emitted a C1 call into
+    // a BSS stub (InflictDamage crash lane).
     CEventVehicleDamage(CVehicle* vehicle, CEntity* damager,
-                        eWeaponType weapon);
+                        eWeaponType weapon)
+        asm("_ZN19CEventVehicleDamageC2EP8CVehicleP7CEntity"
+            "11eWeaponType");
     ~CEventVehicleDamage();
 };
 
@@ -2990,22 +2995,34 @@ void CVehicle::SetComponentRotation(RwFrame* component,
     mat.Attach(reinterpret_cast<RwMatrixTag*>(
                    RwFrameGetMatrix(component)),
                false);
+    // Batch50 TERAMATI orig 0x6AC308: translation is saved,
+    // zeroed before Rotate* (or by SetRotate*), then added
+    // back -- the component position is preserved, not
+    // rotated. The old body rotated the position too
+    // (batch49 e297 aux diff at the frame pos lane).
+    const float savedX = mat.tx, savedY = mat.ty,
+                savedZ = mat.tz;
+    if (!setRotate)
+        mat.tx = mat.ty = mat.tz = 0.0f;
     switch (axis) {
     case 0:
-        if (setRotate) mat.SetRotateXOnly(angle);
+        if (setRotate) mat.SetRotateX(angle);
         else mat.RotateX(angle);
         break;
     case 1:
-        if (setRotate) mat.SetRotateYOnly(angle);
+        if (setRotate) mat.SetRotateY(angle);
         else mat.RotateY(angle);
         break;
     case 2:
-        if (setRotate) mat.SetRotateZOnly(angle);
+        if (setRotate) mat.SetRotateZ(angle);
         else mat.RotateZ(angle);
         break;
     default:
         break;
     }
+    mat.tx += savedX;
+    mat.ty += savedY;
+    mat.tz += savedZ;
     mat.UpdateRW();
 }
 
@@ -3393,7 +3410,10 @@ class CWeapon {
 public:
     char pad[0x40];
     CWeapon(eWeaponType type, int32 ammo); // 0x7009C0
-    ~CWeapon();
+    // Batch50: no CWeapon dtor symbol in the original
+    // (trivial/inlined); the undefined declaration made
+    // FirePlaneGuns call a BSS stub at scope exit.
+    ~CWeapon() {}
     bool FireInstantHit(CEntity* owner, CVector* origin,
                         CVector* muzzle, CEntity* target,
                         CVector* targetPos, CVector* altPos,

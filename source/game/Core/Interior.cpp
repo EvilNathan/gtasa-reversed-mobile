@@ -2111,11 +2111,15 @@ int32 Interior_c::Office_PlaceDesk(int32 x, int32 y, int32 dir, int32,
     if (dir == 2) {
         chairX = x + 1; chairY = y; markX = x; markY = y;
     } else if (dir == 0) {
-        chairX = x + 1; chairY = y + 1; markX = x + 1; markY = y + 1;
+        // batch50 TERAMATI disasm 0x535794: chair (x,y+1),
+        // mark (x+1,y+1); rev lama chairX=x+1.
+        chairX = x; chairY = y + 1; markX = x + 1; markY = y + 1;
     } else if (dir == 3) {
         chairX = x + 1; chairY = y + 1; markX = x + 1; markY = y;
     } else if (dir == 1) {
-        chairX = x; chairY = y + 1; markX = x; markY = y + 1;
+        // batch50 TERAMATI disasm 0x5357A4: chair (x,y),
+        // mark (x,y+1); rev lama chairY=y+1.
+        chairX = x; chairY = y; markX = x; markY = y + 1;
     } else {
         chairX = x; chairY = y; markX = x; markY = y;
     }
@@ -2281,20 +2285,30 @@ void Interior_c::Shop_AddShelfInfo(int32 x, int32 y, int32 dir) {
 void Interior_c::Shop_FurnishEdges() {
     int32 width1 = m_box->m_width - 1;
     int32 depth2 = m_box->m_depth - 2;
-    if (m_box->m_width > 2) {
+    // batch50 TERAMATI disasm 0x535E60/0x535EF0/0x535F6C:
+    // GetRandomUnitType (rand) dipanggil tanpa syarat
+    // sebelum cek width/depth tiap dinding.
+    {
         int32 type = Shop_GetRandomUnitType();
-        for (int32 x = 1; x < width1;) {
-            x += Shop_PlaceEdgeUnits(type, x, m_box->m_depth - 1, 0);
+        if (m_box->m_width > 2) {
+            for (int32 x = 1; x < width1;) {
+                x += Shop_PlaceEdgeUnits(type, x,
+                                         m_box->m_depth - 1, 0);
+            }
         }
     }
-    if (m_box->m_depth > 2) {
+    {
         int32 type = Shop_GetRandomUnitType();
-        for (int32 y = 1; y <= depth2;) {
-            y += Shop_PlaceEdgeUnits(type, 0, y, 1);
+        if (m_box->m_depth > 2) {
+            for (int32 y = 1; y <= depth2;) {
+                y += Shop_PlaceEdgeUnits(type, 0, y, 1);
+            }
         }
         type = Shop_GetRandomUnitType();
-        for (int32 y = 1; y <= depth2;) {
-            y += Shop_PlaceEdgeUnits(type, width1, y, 3);
+        if (m_box->m_depth > 2) {
+            for (int32 y = 1; y <= depth2;) {
+                y += Shop_PlaceEdgeUnits(type, width1, y, 3);
+            }
         }
     }
     if (m_box->m_width > 2) {
@@ -2304,8 +2318,9 @@ void Interior_c::Shop_FurnishEdges() {
                 Shop_AddShelfInfo(x, depth2, 2);
             }
             if (GetTileStatus(x, 1) == 0) {
+                // batch50 TERAMATI disasm 0x5360A0: tanpa
+                // return, loop lanjut.
                 SetTilesStatus(x, 1, 1, 1, 2, 0);
-                return;
             }
         }
     }
@@ -2324,17 +2339,23 @@ void Interior_c::Shop_FurnishEdges() {
     if (m_box->m_width > 4) {
         for (int32 x = 2; x < m_box->m_width - 2; x++) {
             if (GetTileStatus(x, 2) == 0) {
+                // batch50 TERAMATI disasm 0x536224: tanpa
+                // return, loop lanjut.
                 SetTilesStatus(x, 2, 1, 1, 2, 0);
-                return;
             }
             SetTilesStatus(x, m_box->m_depth - 3, 1, 1, 3, 0);
         }
     }
-    if (m_box->m_depth < 7) {
-        SetTilesStatus(3, 3, m_box->m_width - 6, 1, 3, 0);
-    } else {
-        SetTilesStatus(2, 3, 1, 1, 3, 0);
+    // batch50 TERAMATI disasm 0x536274: depth>=7 loop
+    // y=3..depth-4 SetTilesStatus(2,y)/(width-1,y),
+    // lalu selalu SetTilesStatus(3,3,width-6,1,3,0).
+    if (m_box->m_depth >= 7) {
+        for (int32 y = 3; y < m_box->m_depth - 3; y++) {
+            SetTilesStatus(2, y, 1, 1, 3, 0);
+            SetTilesStatus(m_box->m_width - 1, y, 1, 1, 3, 0);
+        }
     }
+    SetTilesStatus(3, 3, m_box->m_width - 6, 1, 3, 0);
 }
 
 int32 Interior_c::Shop_PlaceEdgeUnits(int32 unitType, int32 x, int32 y,
@@ -2344,15 +2365,20 @@ int32 Interior_c::Shop_PlaceEdgeUnits(int32 unitType, int32 x, int32 y,
     if (empty < 2) {
         return 1;
     }
+    // batch50 TERAMATI disasm 0x5368E4: rand selalu
+    // dipanggil (juga empty==3); length: empty-(roll+2)
+    // negatif -> empty, ==1 -> roll, lain -> roll+3
+    // (csinc 0x536938).
+    int32 roll = RandScaled(3.0f);
     int32 length;
     if (empty == 3) {
         length = 3;
+    } else if (empty - (roll + 2) < 0) {
+        length = empty;
+    } else if (empty - (roll + 2) == 1) {
+        length = roll;
     } else {
-        int32 roll = RandScaled(3.0f);
-        length = roll + 2;
-        if (empty - length == 1) {
-            length = roll + 1;
-        }
+        length = roll + 3;
     }
     if (unitType == -1) {
         unitType = 9;
@@ -2772,9 +2798,14 @@ uint8 InteriorGroup_c::ArePathsLoaded() {
     for (int32 i = 0; i < 8; i++) {
         // batch48 disasm 0x531434: array corner orig
         // bit1=y, bit2=x (rev lama terbalik).
-        CVector corner(At<float>(colModel, (i & 2) ? 0x0C : 0x00),
-                       At<float>(colModel, (i & 1) ? 0x10 : 0x04),
-                       At<float>(colModel, (i & 4) ? 0x14 : 0x08));
+        // batch50 TERAMATI disasm 0x531434: tabel corner
+        // x=bit1, z=bit2, y=bit0^bit1 (Gray); rev lama
+        // y=bit0 -> corner2 y min, orig max.
+        CVector corner(
+            At<float>(colModel, (i & 2) ? 0x0C : 0x00),
+            At<float>(colModel,
+                      ((i & 1) ^ ((i >> 1) & 1)) ? 0x10 : 0x04),
+            At<float>(colModel, (i & 4) ? 0x14 : 0x08));
         CVector world = *EntityMatrix(m_pEntity) * corner;
         if (world.x < minX) minX = world.x;
         if (world.x > maxX) maxX = world.x;

@@ -2386,7 +2386,10 @@ void BlowUpCarImpl(CAutomobile* car, CEntity* damager,
                    bool dontShakeCam, bool dontSpawnStuff,
                    bool noExplosion, bool hideExplosionFx,
                    bool forCutScene, bool makeSound) {
-    if (!(At<uint8>(car, 0x56A) & 1)) // can be damaged
+    // Batch50 TERAMATI orig 0x67D3D8: tbz bit 5 at
+    // +0x56A (bCanBeDamaged, Vehicle.h flags byte 2);
+    // the old &1 gate never matched the seeded/real bit.
+    if (!(At<uint8>(car, 0x56A) & 0x20)) // can be damaged
         return;
     if (forCutScene) {
         if (car->m_vehicleType == 4 && car->GetStatus() != 0) {
@@ -4676,7 +4679,7 @@ extern bool BikeDamageKnockOffRider(CVehicle* v, float intensity,
     asm("_ZN5CBike19DamageKnockOffRiderEP8CVehicleftP7CEntityR7CVectorS5_");
 extern void EventVehicleDamageCtor(void* e, CVehicle* v, CEntity* damager,
                             int32 weapon)
-    asm("_ZN19CEventVehicleDamageC1EP8CVehicleP7CEntity11eWeaponType");
+    asm("_ZN19CEventVehicleDamageC2EP8CVehicleP7CEntity11eWeaponType");
 extern void EventVehicleDamageDtor(void* e)
     asm("_ZN19CEventVehicleDamageD1Ev");
 
@@ -4692,7 +4695,7 @@ void CAutomobile::VehicleDamage(float damageIntensity,
                                 CVector* collisionCoors,
                                 CVector* collisionDirection,
                                 eWeaponType weapon) {
-    if (!(At<uint8>(this, 0x56A) & 1))
+    if (!(At<uint8>(this, 0x56A) & 0x20)) // bCanBeDamaged bit 5 (batch50)
         return;
     float minIntensity = 25.0f;
     float collForceMult = 0.333f;

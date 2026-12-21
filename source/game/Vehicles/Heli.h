@@ -101,8 +101,12 @@ public:
 class CTaskComplexWander : public CTask {
 public:
     static float ms_fTargetRadius; // 0x760A48
+    // Batch50: only the C2 ctor exists in either lib
+    // (nm); the plain declaration emitted a C1 call into
+    // a BSS stub (SendDownSwat crash lane).
     CTaskComplexWander(int32 type, uint8 dir, bool a,
-                       float radius); // C2 0x636BE8
+                       float radius)
+        asm("_ZN18CTaskComplexWanderC2Eihbf"); // 0x636BE8
 };
 
 enum AssocGroupId : int32;

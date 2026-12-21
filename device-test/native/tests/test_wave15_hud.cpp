@@ -1,3 +1,50 @@
+// Batch50 hud frontier (HEAD 1e15657, verified
+// 15,271; batch49 hud_wave15: 2,223 case = 868 pass /
+// 18 fail / 1,337 crash; 656 simbol = 577 verified +
+// 79 reversed belum pernah pass). Mode-11 _af 0/77 pass:
+// 76 crash (44 signal 11 + 32 signal 6) + 1 fail
+// CheckCodesForControls (crash->fail, akar pControlEdit
+// batch49 terbukti sebagian). Signal-6 persis sama
+// 32 seperti _ae/_ad: hipotesis sem_wait null sebagai
+// akar tunggal signal-6 GUGUR (TERAMATI hitungan;
+// semaphore/GOT-patch tidak mengubah satu pun hasil
+// signal-6). Pensiun veto: 0 -- tidak ada simbol
+// reversed yang pass+non-pass (79 reversed semuanya
+// belum pernah pass; 189 simbol pass+crash lain sudah
+// verified, case crash-nya tidak memveto). Akar
+// mode-12 TERAMATI source: (1) heap widget fixture
+// mode-8 hanya 0x400, padahal CWidgetHelpText 0x20D8
+// (m_messages[10] di +0xCC) -- SettingsBeforeStarting-
+// Game ClearQueue widget 162 menulis jauh melewati
+// blok heap (heap corruption abort/segfault, keluarga
+// Menu_NewGame/Retry/Switch/Settings); heap screen
+// 0x100 juga sempit untuk turunan SelectScreen.
+// (2) stream render-queue mode-5 berakhir aux+0x10000
+// tepat di tabel entri tekstur; Flush multiThread
+// tidak me-rewind pointer (thread grafis tidak ada),
+// badan render berat menulis melewati queueEnd ke
+// tabel entri/aux (INFERENSI akar sebagian signal-6).
+// (3) CheckCodes fail: Menu_SaveSettings menulis
+// gta_sa.set dari global yang tidak pernah di-reset
+// (CCamera::m_fMouseAccelHorzntl, MousePointerState-
+// Helper+1, CVehicle mouse flags, g_fx quality +0xA4)
+// -- isi file beda antar sisi, ukuran sama 167.
+// (4) CStats StatTypesFloat/Int + CSprite2d::
+// maVertices tidak di-reset antar sisi/iterasi.
+// (5) self CMenuManager CurrentScreen=0 (mirror global
+// 34) -- badan this vs global melihat layar beda.
+// Fix mode-12 (_ag, runCase mode 12) 77 case untuk 77
+// simbol non-pass _af: fixture mode-11 + seed 25
+// kGlobs (global akar 3-4, seed-only) + heap widget
+// 0x2400/heap screen 0x400 + stream queue heap
+// 0x40000 + self CMenuManager Current/PreviousScreen
+// 34. Menu_RateGame + InternalIsPressed tetap
+// dikecualikan (fail jni-log akar library, bukan HUD).
+// Varian lain tidak disentuh; cases.inc wajib regen
+// integrator. Bukan klaim verified: kenaikan hanya
+// rerun A/B perangkat koordinator (maks 77 _ag).
+// Rincian: proposals/batch50/hud.md.
+//
 // Batch49 hud frontier (HEAD ae536c4, verified
 // 15,230; batch48 hud_wave15: 2,156 case = 865 pass /
 // 17 fail / 1,274 crash; 656 simbol, 80 belum pernah
@@ -1320,6 +1367,27 @@ const GlobDef kGlobs[] = {
      false},
     {"ControlsManager", "_Z15ControlsManager", 8, 24,
      false},
+    // Mode-12 only (seed 25, seed-only): Menu_Save-
+    // Settings file globals (CheckCodesForControls _af
+    // fail: gta_sa.set isi beda antar sisi), CStats
+    // arrays, CSprite2d vertex staging. Sizes TERAMATI
+    // source (Fx_c 0xA8, quality +0xA4; StatTypesFloat
+    // [82]/Int[223]; maVertices[8] x 0x20).
+    {"_ZN7CCamera20m_fMouseAccelHorzntlE", nullptr, 4,
+     25, false},
+    {"MousePointerStateHelper",
+     "_Z23MousePointerStateHelper", 2, 25, false},
+    {"_ZN8CVehicle22m_bEnableMouseSteeringE", nullptr,
+     1, 25, false},
+    {"_ZN8CVehicle20m_bEnableMouseFlyingE", nullptr, 1,
+     25, false},
+    {"g_fx", "_Z4g_fx", 0xA8, 25, false},
+    {"_ZN6CStats15StatTypesFloatE", nullptr, 82 * 4, 25,
+     false},
+    {"_ZN6CStats13StatTypesIntE", nullptr, 223 * 4, 25,
+     false},
+    {"_ZN9CSprite2d10maVerticesE", nullptr, 8 * 0x20,
+     25, false},
 };
 
 struct Guards {
@@ -1378,6 +1446,7 @@ struct Guards {
             if (kGlobs[i].seed == 22 && mode < 9) continue;
             if (kGlobs[i].seed == 23 && mode < 10) continue;
             if (kGlobs[i].seed == 24 && mode < 11) continue;
+            if (kGlobs[i].seed == 25 && mode < 12) continue;
             std::memset(p, 0, kGlobs[i].size);
             switch (kGlobs[i].seed) {
             case 1:
@@ -3420,6 +3489,102 @@ struct Guards {
             put<int32_t>(p, 0x1B28, 300); // DefaultsFade
         }
     }
+    // Mode-12 (_ag) per-side seeding on top of mode 11
+    // (batch50 hud.md).
+    void seedVariant12(bool origSide, unsigned char* aux,
+                       const char* sym) {
+        (void)sym;
+        unsigned char* tex = aux + 0x2000;
+        // Menu_SaveSettings globals at ctor/init values
+        // (seedGlobals zeroed them): mouse accel 0.0025
+        // (CMenuManager ctor), fx quality 2 (FxSetQuality
+        // (2) in ctor), stats init lanes (max health
+        // 569, stamina 100; Stats.cpp Initialise).
+        if (unsigned char* p = globPtr(
+                origSide,
+                "_ZN7CCamera20m_fMouseAccelHorzntlE"))
+            put<float>(p, 0, 0.0025f);
+        if (unsigned char* p = globPtr(origSide, "g_fx"))
+            put<int32_t>(p, 0xA4, 2); // m_fxQuality
+        if (unsigned char* p = globPtr(
+                origSide, "_ZN6CStats15StatTypesFloatE")) {
+            put<float>(p, 24 * 4, 569.0f);
+            put<float>(p, 22 * 4, 100.0f);
+        }
+        // Heap widgets at full CWidgetHelpText size:
+        // mode-8 blocks are 0x400, ClearQueue on widget
+        // 162 (SettingsBeforeStartingGame) writes
+        // m_messages[10] at +0xCC..0x20D8 -- heap
+        // corruption past the block. Copy the seeded
+        // 0x400 lanes into 0x2400 blocks (old blocks
+        // leak, fork-per-case).
+        if (unsigned char* p = globPtr(
+                origSide,
+                "_ZN15CTouchInterface10m_pWidgetsE")) {
+            for (int j = 0; j < 190; ++j) {
+                unsigned char* old = nullptr;
+                std::memcpy(&old, p + j * 8, 8);
+                unsigned char* w =
+                    static_cast<unsigned char*>(
+                        std::malloc(0x2400));
+                std::memset(w, 0, 0x2400);
+                if (old) std::memcpy(w, old, 0x400);
+                put<void*>(w, 0, g_genericVtable);
+                put<void*>(w, 0x10, tex);
+                put<void*>(p, j * 8, w);
+            }
+        }
+        // Heap screens on the gMobileMenu stack at
+        // 0x400 (mode-5 heapScreen is 0x100; Select-
+        // Screen derivatives + items lanes exceed it).
+        if (unsigned char* p =
+                globPtr(origSide, "gMobileMenu")) {
+            unsigned char** stack = nullptr;
+            std::memcpy(&stack, p + 0x28, 8);
+            uint32_t count = 0;
+            std::memcpy(&count, p + 0x24, 4);
+            if (stack && count <= 4) {
+                for (uint32_t j = 0; j < count; ++j) {
+                    unsigned char* old =
+                        reinterpret_cast<unsigned char*>(
+                            stack[j]);
+                    unsigned char* scr =
+                        static_cast<unsigned char*>(
+                            std::malloc(0x400));
+                    std::memset(scr, 0, 0x400);
+                    if (old) std::memcpy(scr, old, 0x100);
+                    put<void*>(scr, 0, g_genericVtable);
+                    stack[j] = scr;
+                    // pendingScreen aliasing stack[0]
+                    // (mode 3/4/5) follows the copy.
+                    unsigned char* pending = nullptr;
+                    std::memcpy(&pending, p + 0x30, 8);
+                    if (pending == old)
+                        put<void*>(p, 0x30, scr);
+                }
+            }
+        }
+        // Render-queue stream on a large heap buffer:
+        // mode-5 stream ends at aux+0x10000 (the texture
+        // entry table) and Flush multiThread never
+        // rewinds without the graphics thread, so heavy
+        // render bodies write past queueEnd into the
+        // entry table. 0x40000 heap stream, same queue
+        // object/handlers (aux+0xA000).
+        {
+            unsigned char* q = aux + 0xA000;
+            unsigned char* stream =
+                static_cast<unsigned char*>(
+                    std::malloc(0x40000));
+            std::memset(stream, 0, 0x40000);
+            put<void*>(q, 0x3F8, stream); // start
+            put<void*>(q, 0x400, stream + 0x40000); // end
+            put<void*>(q, 0x408, stream); // render
+            put<void*>(q, 0x418, stream); // main
+            put<void*>(q, 0x420, stream); // work
+            put<int32_t>(q, 0x428, -1);   // curCmd
+        }
+    }
     // Sandbox tree must agree byte-for-byte orig vs rev
     // (write targets included). No sandbox = no check.
     bool compareSandboxFiles(char* what, size_t whatSize) {
@@ -3511,6 +3676,8 @@ struct Guards {
             seedVariant10(origSide, s.auxBuf, sym);
         if (mode >= 11)
             seedVariant11(origSide, s.auxBuf, sym);
+        if (mode >= 12)
+            seedVariant12(origSide, s.auxBuf, sym);
     }
 };
 
@@ -3956,6 +4123,15 @@ void runEntry(dt::Ctx& c, const Entry& e, Guards& g, int mode) {
                            s.auxBuf + 0x17880);
                 s.selfBuf[0x35] = 1; // m_PrefsRadioStation
                 put<int32_t>(s.selfBuf, 0x1B28, 300);
+            }
+            if (mode >= 12 &&
+                std::strstr(e.vtable, "CMenuManager")) {
+                // Same screen as the FrontEndMenuManager
+                // mirror (seedVariant9): bodies reading
+                // this vs the global must agree.
+                s.selfBuf[0x199] = 34; // CurrentScreen
+                s.selfBuf[0x19A] = 34; // PreviousScreen
+                s.selfBuf[0x1B24] = 1; // MenuIsAbleToQuit
             }
             void* xa[16] = {};
             float sa[12] = {};
@@ -18401,4 +18577,391 @@ DT_TEST(hud_wave15, hud_w15_e649_af,
 DT_TEST(hud_wave15, hud_w15_e650_af,
         "_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f") {
     runCase(c, 650, 1, 11);
+}
+
+// Batch50 mode-12 (_ag): 77 simbol non-pass _af batch49.
+
+DT_TEST(hud_wave15, hud_w15_e18_ag,
+        "_Z12Menu_NewGamev") {
+    runCase(c, 18, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e21_ag,
+        "_Z17Menu_RetryMissionv") {
+    runCase(c, 21, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e22_ag,
+        "_Z24Menu_RetryMissionWrappedPv") {
+    runCase(c, 22, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e23_ag,
+        "_Z20Menu_SwitchOffToGamev") {
+    runCase(c, 23, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e24_ag,
+        "_Z21Menu_SwitchOnFromGamev") {
+    runCase(c, 24, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e25_ag,
+        "_Z21OS_ApplicationPreinitv") {
+    runCase(c, 25, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e120_ag,
+        "_ZN14CLoadingScreen16DoPCScreenChangeEjj") {
+    runCase(c, 120, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e123_ag,
+        "_ZN12CMenuManagerC1Ev") {
+    runCase(c, 123, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e124_ag,
+        "_ZN12CMenuManagerC2Ev") {
+    runCase(c, 124, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e130_ag,
+        "_ZN12CMenuManager13MessageScreenEPcbb") {
+    runCase(c, 130, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e132_ag,
+        "_ZN12CMenuManager21PrintRadioStationListEv") {
+    runCase(c, 132, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e138_ag,
+        "_ZN12CMenuManager18SmallMessageScreenEPKc") {
+    runCase(c, 138, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e147_ag,
+        "_ZN11CMenuSystem22FillGridWithCarColoursEh") {
+    runCase(c, 147, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e169_ag,
+        "_ZN15CTouchInterface11DebugReloadEv") {
+    runCase(c, 169, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e298_ag,
+        "_Z14Menu_MapUpdatef") {
+    runCase(c, 298, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e304_ag,
+        "_Z26SettingsBeforeStartingGamev") {
+    runCase(c, 304, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e311_ag,
+        "_ZN11BriefScreen6UpdateEf") {
+    runCase(c, 311, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e330_ag,
+        "_ZN14CLoadingScreen6UpdateEv") {
+    runCase(c, 330, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e331_ag,
+        "_ZN12CMenuManager21CheckCodesForControlsEi") {
+    runCase(c, 331, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e337_ag,
+        "_ZN12CMenuManager25CheckMissionPackValidMenuEv") {
+    runCase(c, 337, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e352_ag,
+        "_ZN11CMenuSystem13CreateNewMenuEhPcfffhhhh") {
+    runCase(c, 352, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e357_ag,
+        "_ZN15CTouchInterface9CreateAllEv") {
+    runCase(c, 357, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e371_ag,
+        "_ZN25CWidgetRegionRhythmSelect6UpdateEv") {
+    runCase(c, 371, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e372_ag,
+        "_ZN19CWidgetRegionSprint6UpdateEv") {
+    runCase(c, 372, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e380_ag,
+        "_ZN12DeleteScreen21DeleteScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 380, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e386_ag,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 386, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e389_ag,
+        "_ZN10LoadScreen19LoadScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 389, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e391_ag,
+        "_ZN14MainMenuScreen8OnResumeEv") {
+    runCase(c, 391, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e398_ag,
+        "_ZN10SaveScreen19SaveScreenSelection11HandleInputEP12SelectScreenf") {
+    runCase(c, 398, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e399_ag,
+        "_ZN12SelectScreen15ActionSelection11HandleInputEPS_f") {
+    runCase(c, 399, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e400_ag,
+        "_ZN12SelectScreen16SettingSelection11HandleInputEPS_f") {
+    runCase(c, 400, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e401_ag,
+        "_ZN12SelectScreen12OnSocialClubEPS_i") {
+    runCase(c, 401, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e409_ag,
+        "_ZN15StartGameScreen14OnNewGameCheckEv") {
+    runCase(c, 409, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e427_ag,
+        "_Z19Menu_DrawLoadScreenbi") {
+    runCase(c, 427, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e431_ag,
+        "_Z17Menu_MapInitPausev") {
+    runCase(c, 431, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e432_ag,
+        "_Z14Menu_MapRenderv") {
+    runCase(c, 432, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e453_ag,
+        "_ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 453, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e456_ag,
+        "_ZN11BriefScreen6RenderEi") {
+    runCase(c, 456, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e475_ag,
+        "_ZN4CHud9DrawRadarEv") {
+    runCase(c, 475, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e482_ag,
+        "_ZN14CLoadingScreen17DisplayNextSplashEv") {
+    runCase(c, 482, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e483_ag,
+        "_ZN14CLoadingScreen15DisplayPCScreenEv") {
+    runCase(c, 483, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e484_ag,
+        "_ZN14CLoadingScreen15DoPCTitleFadeInEv") {
+    runCase(c, 484, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e485_ag,
+        "_ZN14CLoadingScreen16DoPCTitleFadeOutEv") {
+    runCase(c, 485, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e490_ag,
+        "_ZN14CLoadingScreen12RenderSplashEv") {
+    runCase(c, 490, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e493_ag,
+        "_ZN12CMenuManager17DisplayHelperTextEPc") {
+    runCase(c, 493, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e494_ag,
+        "_ZN12CMenuManager13DisplaySliderEffffffi") {
+    runCase(c, 494, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e497_ag,
+        "_ZN12CMenuManager19DrawControllerBoundEtb") {
+    runCase(c, 497, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e498_ag,
+        "_ZN12CMenuManager25DrawControllerSetupScreenEv") {
+    runCase(c, 498, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e499_ag,
+        "_ZN12CMenuManager12DrawFrontEndEv") {
+    runCase(c, 499, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e500_ag,
+        "_ZN12CMenuManager18DrawQuitGameScreenEv") {
+    runCase(c, 500, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e501_ag,
+        "_ZN12CMenuManager17DrawStandardMenusEh") {
+    runCase(c, 501, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e502_ag,
+        "_ZN12CMenuManager10DrawWindowERK5CRectPch5CRGBAhh") {
+    runCase(c, 502, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e503_ag,
+        "_ZN12CMenuManager16DrawWindowedTextEfffPcS0_h") {
+    runCase(c, 503, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e512_ag,
+        "_ZN12CMenuManager15SaveStatsToFileEv") {
+    runCase(c, 512, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e515_ag,
+        "_ZN11CMenuSystem7DisplayEhh") {
+    runCase(c, 515, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e516_ag,
+        "_ZN11CMenuSystem15DisplayGridMenuEhh") {
+    runCase(c, 516, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e517_ag,
+        "_ZN11CMenuSystem19DisplayStandardMenuEhh") {
+    runCase(c, 517, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e520_ag,
+        "_ZN6CRadar15DrawAreaOnRadarERK5CRectRK5CRGBAb") {
+    runCase(c, 520, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e525_ag,
+        "_ZN6CRadar7DrawMapEv") {
+    runCase(c, 525, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e527_ag,
+        "_ZN6CRadar12DrawRadarMapEv") {
+    runCase(c, 527, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e528_ag,
+        "_ZN6CRadar13DrawRadarMaskEv") {
+    runCase(c, 528, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e535_ag,
+        "_ZN6CRadar12LoadTexturesEv") {
+    runCase(c, 535, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e539_ag,
+        "_ZN6CRadar19StreamRadarSectionsEii") {
+    runCase(c, 539, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e553_ag,
+        "_ZN15CTouchInterface12LoadFromFileEPKcb") {
+    runCase(c, 553, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e572_ag,
+        "_ZN17CWidgetPlayerInfo10DrawWantedEv") {
+    runCase(c, 572, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e573_ag,
+        "_ZN17CWidgetPlayerInfo14DrawWeaponIconEP4CPed5CRectf") {
+    runCase(c, 573, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e575_ag,
+        "_ZN17CWidgetPlayerInfo15RenderBreathBarEif") {
+    runCase(c, 575, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e576_ag,
+        "_ZN17CWidgetPlayerInfo15RenderHealthBarEif") {
+    runCase(c, 576, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e596_ag,
+        "_ZN10FlowScreen6RenderEi") {
+    runCase(c, 596, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e597_ag,
+        "_ZN22KeyboardControlsScreen24KeyboardMappingSelection6RenderEP12SelectScreen9CVector2DS3_f") {
+    runCase(c, 597, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e623_ag,
+        "_ZN10MobileMenu4ExitEv") {
+    runCase(c, 623, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e626_ag,
+        "_ZN10MobileMenu12InitForPauseEv") {
+    runCase(c, 626, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e634_ag,
+        "_ZN10MobileMenu15PrepareToRenderEv") {
+    runCase(c, 634, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e644_ag,
+        "_ZN10SaveScreen19SaveScreenSelection11ConfirmSaveEPv") {
+    runCase(c, 644, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e645_ag,
+        "_ZN10SaveScreen19SaveScreenSelection4SaveEv") {
+    runCase(c, 645, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e649_ag,
+        "_ZN12SelectScreen13MenuSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 649, 1, 12);
+}
+
+DT_TEST(hud_wave15, hud_w15_e650_ag,
+        "_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f") {
+    runCase(c, 650, 1, 12);
 }

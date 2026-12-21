@@ -717,3 +717,24 @@ Vetoed 24. Host ctest fresh build 1285/1313 (28 fail lama, bukan
 hijau). Hasil ~/workspace/gtasa-results/2026-12-21-batch49/.
 Frontier batch50: hud crash 1337, vehicle crash 583, ped fail/crash
 120, wave15 crash 8, coremath/world sisa, library 466.
+
+## 2026-12-21 batch50 fix + rerun
+
+6 worker slice paralel (hud, vehicle, ped, wave15, coremath/world,
+library) + opencode muse-ember-1.1-free timeout 240s tanpa output
+(bridge tetap belum terbukti, tidak memblokir). Fix: ped akar vd[3]
+merusak lane pointer + CPedType cookie 0x288 (mode>=4 0 pass ->
+452/493), vehicle mode-7 _ab 60 + pensiun veto 98 + gate
+bCanBeDamaged bit5 + SetComponentRotation posisi, hud mode-12 _ag
+77 (heap widget 0x2400, stream queue 0x40000; rerun 866/2300 crash
+1416, mode-12 belum membuka), wave15 seed render-state 8 crash
+(crash 8->1 tapi fail 0->70, regresi pass 495->432, veto menahan),
+coremath/world Interior/Glass/Streaming/World/Renderer disasm
+(batch3world 21/39, wave23 9/10), library split-storage alc +
+mpg123 maxoutburst + nv log (batch2 9/29, batch4 21/34).
+APK cases=15897 signer 4027eaca. Rerun SM-A5560 12 grup.
+Apply veto 12 file: raised=74, verified 15.271 -> 15.345/18.265
+(84,01%); game 13.692, library 1.653. Vetoed 24.
+Hasil ~/workspace/gtasa-results/2026-12-21-batch50/.
+Frontier batch51: hud crash 1416, vehicle crash 512, ped crash 40,
+wave15 fail 70 regresi seed, coremath/world sisa, library 455.

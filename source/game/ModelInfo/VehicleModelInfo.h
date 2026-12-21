@@ -85,16 +85,24 @@ RpMaterial* RpMaterialSetTexture(RpMaterial* material,
 RpGeometry* RpGeometryForAllMaterials(
     RpGeometry* geometry,
     RpMaterial* (*callback)(RpMaterial*, void*), void* data);
-// MatFX plugin (C symbols in the original):
-extern "C" {
-int32 RpMatFXMaterialGetEffects(RpMaterial* material);
+// MatFX plugin. Batch50 TERAMATI (nm both libs): these
+// are C++-mangled in the original, not C symbols; the
+// extern "C" declarations called BSS stubs from
+// SetEnvMapCoeffCB (every vehicle PreRender crash lane).
+int32 RpMatFXMaterialGetEffects(RpMaterial* material)
+    asm("_Z25RpMatFXMaterialGetEffectsPK10RpMaterial");
 RpMaterial* RpMatFXMaterialSetEffects(RpMaterial* material,
-                                     int32 effects);
+                                     int32 effects)
+    asm("_Z25RpMatFXMaterialSetEffectsP10RpMaterial"
+        "20RpMatFXMaterialFlags");
 RpMaterial* RpMatFXMaterialSetEnvMapFrame(RpMaterial* material,
-                                          RwFrame* frame);
+                                          RwFrame* frame)
+    asm("_Z29RpMatFXMaterialSetEnvMapFrameP10RpMaterial"
+        "P7RwFrame");
 RpMaterial* RpMatFXMaterialSetEnvMapCoefficient(RpMaterial* material,
-                                                float coeff);
-}
+                                                float coeff)
+    asm("_Z35RpMatFXMaterialSetEnvMapCoefficient"
+        "P10RpMaterialf");
 // Atomic/geometry helpers of the original (C++ mangled):
 RpAtomic* GetFirstObject(RwFrame* frame);  // 0x6F5108
 RpAtomic* GetSecondObject(RwFrame* frame);

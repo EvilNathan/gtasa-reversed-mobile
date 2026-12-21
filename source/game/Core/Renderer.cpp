@@ -750,7 +750,9 @@ void CRenderer::RenderEverythingBarRoads() {
     float* pos = reinterpret_cast<float*>(frame + 0x50);
     float* at = reinterpret_cast<float*>(frame + 0x40);
     for (int i = 0; i < 3; i++)
-        pos[i] = shift * at[i] - pos[i]; // fmsub
+        // batch50 TERAMATI A/B + fmsub: pos - shift*at
+        // (fmsub Ra-Rn*Rm), rev lama terbalik tanda.
+        pos[i] = pos[i] - shift * at[i];
     RwMatrixTag* frameMatrix =
         reinterpret_cast<RwMatrixTag*>(frame + 0x20);
     ext_RwMatrixUpdate(frameMatrix);

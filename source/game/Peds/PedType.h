@@ -86,6 +86,16 @@ class CAcquaintance {
 public:
     uint32 m_nAcquaintances[5]; // 0x00
 
+    // User-declared (inline, empty) dtor: TERAMATI from
+    // CPedType::Initialise/Shutdown -- operator new[] of
+    // 0x288 (8-byte cookie holding 32 + 32 * 0x14) and
+    // Shutdown freeing ptr-8 (disasm 0x5C0294/0x5C077C)
+    // only happen when the element type is nontrivially
+    // destructible. Without this, rev allocated 0x280
+    // with no cookie and Shutdown freed ptr (batch49
+    // ped_wave13 q232 sig6 against the cookie fixture).
+    ~CAcquaintance() {}
+
     // External, unmapped (see header note).
     void SetAcquaintances(int32, uint32);        // 0x5C0788
     uint32 GetAcquaintances(int32) const;        // 0x5C0940

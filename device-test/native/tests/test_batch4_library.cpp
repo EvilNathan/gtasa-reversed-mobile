@@ -1364,6 +1364,12 @@ ZFab makeZFab(Fab& fab, const unsigned char* input, size_t inLen,
     at<unsigned>(st, 0x20) = 70000;          // avail_out
     at<unsigned long>(st, 0x28) = 0;         // total_out
     at<unsigned long>(st, 0x60) = 1;         // adler
+    // Batch50: strm->state (+0x38) wajib menunjuk state.
+    // Orig read_buf/fill_window deref strm->state->noheader;
+    // seed null -> orig sig11 sebelum log apa pun di
+    // deflate 0 (batch48+49, pre-snap sama). Rev membaca
+    // state dari argumen langsung jadi tidak crash.
+    at<void*>(st, 0x38) = s;                 // state
     return z;
 }
 std::string zSnap(const ZFab& z, const char* tag,
@@ -2311,13 +2317,10 @@ void case_batch4_globalctor(dt::Ctx& c) {
                     out(std::string(g.name) + "=" +
                         num(g.slot.v<unsigned char>(side)));
                 } else {
-                    out(std::string(g.name) + " hash=" +
-                        hashNorm(g.slot.p[side], g.size));
-                    // Batch49: hash per chunk 256B untuk objek
-                    // besar agar beda TheCamera (batch48
-                    // globalctor f4, hash utuh beda sesudah
-                    // normalisasi pointer DSO) terlokalisasi
-                    // ke rentang field ctor.
+                    // Batch50: chunk SEBELUM hash utuh agar
+                    // firstFail menunjuk rentang beda (batch49
+                    // firstFail hash TheCamera, chunk sesudahnya
+                    // tak terbaca).
                     if (g.size > 512) {
                         std::string chunks =
                             std::string(g.name) + " chunks=";
@@ -2334,6 +2337,8 @@ void case_batch4_globalctor(dt::Ctx& c) {
                         }
                         out(chunks);
                     }
+                    out(std::string(g.name) + " hash=" +
+                        hashNorm(g.slot.p[side], g.size));
                 }
             }
         };

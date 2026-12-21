@@ -2126,10 +2126,21 @@ void case_batch3_png(dt::Ctx& c) {
                 auto raw = rawRows(4, 3, 3, 19);
                 png = makePng(4, 3, 8, 2, raw.data(), raw.size());
                 fmt = 1; stride = 8;
-            } else { // format tak didukung 0x40
+            } else if (kind == 6) { // format tak didukung 0x40
                 auto raw = rawRows(4, 3, 3, 23);
                 png = makePng(4, 3, 8, 2, raw.data(), raw.size());
                 fmt = 0x42; stride = 12;
+            } else if (kind == 7) {
+                // Batch50 varian lokalisasi malloc50 direct1
+                // (orig malloc(n=50) vs rev free @11): lebar 8
+                // RGB->RGBA, skala alokasi row buf terbaca.
+                auto raw = rawRows(8, 3, 3, 29);
+                png = makePng(8, 3, 8, 2, raw.data(), raw.size());
+                fmt = 3; stride = 32;
+            } else { // kind 8: gray -> RGBA add alpha+color
+                auto raw = rawRows(4, 3, 1, 31);
+                png = makePng(4, 3, 8, 0, raw.data(), raw.size());
+                fmt = 3; stride = 16;
             }
             Ctx3 x = begin(fab, side, png, fmt, 0);
             at<int>(x.display, 0x10) = stride;
@@ -2148,7 +2159,7 @@ void case_batch3_png(dt::Ctx& c) {
             freeFn[side](x.image);
         };
     };
-    for (int k = 0; k < 7; ++k)
+    for (int k = 0; k < 9; ++k)
         script(c, {"direct kind=" + num(k)}, {},
                "png direct " + num(k), directScript(k));
 
@@ -3319,16 +3330,19 @@ void case_batch3_nvos(dt::Ctx& c) {
     // AND_KeyboardInitialize + reset container di bawah.
     patch({"_Z19OS_ApplicationEvent11OSEventTypePv"},
           (void*)rec_appEvent, false, false, "got OS_ApplicationEvent");
-    // batch43: NvFOpen/FindFromStorage/load_file internal:
-    // orig direct-bl (tanpa slot GOT, TERAMATI relokasi
-    // ab39a4ce), rev punya slot. requireOrig=false;
-    // perekam hanya sisi rev, orig jalan asli -- asimetri
-    // ini akar divergensi skrip file/prog lapis berikut.
-    patch({"_Z7NvFOpenPKcS0_bb"}, (void*)rec_nvFOpen, false, true,
-          "got NvFOpen");
-    patch({"_ZN7ZIPFile15FindFromStorageEPKcPPS_"},
-          (void*)rec_findFromStorage, false, true,
-          "got FindFromStorage");
+    // Batch50: NvFOpen/FindFromStorage TIDAK lagi di-GOT-
+    // rekam (pola AND_KeyboardEvent batch49). Orig direct-bl
+    // badan asli, rev kena recorder -- asimetri akar
+    // OS_FileOpen 0 crash orig sig11 sesudah malloc(16)
+    // NvFOpen (batch49 nvos f12) vs rev fabrikasi type1.
+    // Badan verified kedua sisi jalan asli; fopen/mkdir/
+    // malloc/free direkam kedua sisi, AAssetManager_open
+    // direkam (assetNull) agar s_manager null tidak crash
+    // di libandroid, storageFiles di-nolkan per skrip agar
+    // FindFromStorage deterministik miss. load_file tetap
+    // recorder rev saja (asimetri prog, BELUM TERBUKTI).
+    patch({"AAssetManager_open"}, (void*)rec_AAssetManager_open,
+          false, false, "got AAssetManager_open");
     patch({"_Z18OS_FileSetPositionPvi"}, (void*)rec_fileSetPosition,
           false, false, "got OS_FileSetPosition");
     patch({"_Z9load_filePKc"}, (void*)rec_loadFile, false, true,
@@ -3411,6 +3425,13 @@ void case_batch3_nvos(dt::Ctx& c) {
                         8, "firstAsyncFile", firstAsync, guard);
     ok &= resolveGlobal(c, 0x8B4698, {"rev_fileMutex"}, 8,
                         "fileMutex", fileMutex, guard);
+    GlobalSlot storageFiles, sManager;
+    ok &= resolveGlobal(c, 0x8B5010,
+                        {"rev__ZN7ZIPFile12storageFilesE"}, 16,
+                        "storageFiles", storageFiles, guard);
+    ok &= resolveGlobal(c, 0x8B60B0,
+                        {"rev__ZN12_GLOBAL__N_19s_managerE"}, 8,
+                        "s_manager", sManager, guard);
     // Batch49: container input yang disentuh badan
     // keyboard/touch/LIB_InputEvent; di-nolkan per skrip
     // agar kapasitas pendingChanges deterministik.
@@ -3537,6 +3558,9 @@ void case_batch3_nvos(dt::Ctx& c) {
             std::strcpy((char*)storageRoot.p[side], "/storage");
             firstAsync.v<void*>(side) = nullptr;
             fileMutex.v<void*>(side) = fab.zeroObj(0x30);
+            std::memset(storageFiles.p[side], 0, 16);
+            sManager.v<void*>(side) = nullptr;
+            g_pre.assetNull = 1;
             g_nvFOpenMode = 0;
             g_zipMode = 0;
             int area = 0, access = 0; // Game, Read
@@ -3558,7 +3582,9 @@ void case_batch3_nvos(dt::Ctx& c) {
             } else { // access > 3
                 access = 9;
             }
-            g_pre.mutateMode = 1263;
+            // Batch50: mutasi lewat fopen recorder (1310),
+            // bukan NvFOpen recorder (1263, sudah dilepas).
+            g_pre.mutateMode = 1310;
             g_mutateHook = [&](int) {
                 firstAsync.v<void*>(side) = fab.zeroObj(8);
                 out("mutasi firstAsync");
@@ -3665,6 +3691,17 @@ int jpegFillInput(void* cinfo) {
     if (g_jpegFillCount == 0 && g_jpegStream) {
         at<const unsigned char*>(src, 0) = g_jpegStream;
         at<size_t>(src, 8) = g_jpegStreamLen;
+        r = 1;
+    } else {
+        // Batch50: kontrak jpeg_source_mgr fill_input_buffer
+        // tidak boleh return FALSE kecuali suspend; source
+        // mgr standar menyisipkan marker EOI. Return 0 lama
+        // membuat decoder memanggil fill berulang tanpa
+        // kemajuan -> timeout 10s case_batch3_jpeg
+        // (batch48+49, skrip terpotong/kosong).
+        static const unsigned char kEoi[2] = {0xff, 0xd9};
+        at<const unsigned char*>(src, 0) = kEoi;
+        at<size_t>(src, 8) = 2;
         r = 1;
     }
     ++g_jpegFillCount;

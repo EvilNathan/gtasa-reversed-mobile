@@ -5288,6 +5288,22 @@ struct Fix {
                base + 26315 * kInfoSz);
     }
     void seedArena(const Cfg& cfg) {
+        // batch50: reseat vtable palsu tiap seed.
+        // InstanceLoadedModels orig crash fault=0x40
+        // (slot CreateRwObject dari vtable null) di
+        // batch49 walau Fix ctor mengisi slot: case
+        // sebelumnya dalam proses yang sama dapat
+        // menimpa array bersama ini. Rev tidak crash
+        // karena panggilan virtualnya ter-devirtualize
+        // ke badan rev. INFERENSI dari fault+urutan.
+        for (auto& sl : g_entVtable)
+            sl = (void*)&fakeEntVirt;
+        for (auto& sl : g_miVtable) sl = nullptr;
+        g_miVtable[5] = (void*)&fakeType;
+        g_miVtable[6] = (void*)&fakeTime;
+        g_miVtable[9] = (void*)&fakeDeleteRw;
+        g_miVtable[11] = (void*)&fakeCreate;
+        g_miVtable[15] = (void*)&fakeAnim;
         std::memset(g_ent, 0, sizeof g_ent);
         std::memset(g_node, 0, sizeof g_node);
         std::memset(g_mi, 0, sizeof g_mi);
@@ -6638,6 +6654,26 @@ DT_TEST(wave23, w23_wa01_occluder,
                                "ms_atomicPluginOffsetE")))
                     *off = 0x40;
             }
+            // batch50 TERAMATI disasm CTxdStore::
+            // RemoveRef 0x6F91C4: ms_pTxdPool->
+            // m_pObjects[slot].refCount-- tanpa cek
+            // null (slot<<6, refCount+8). Fixture lama
+            // txdIndex=-1 + pool null -> orig fault=0;
+            // rev lolos karena RemoveRef ter-inline
+            // beda. Seed pool valid + txdIndex 0.
+            alignas(16) static uint8_t txdHdr[0x20];
+            alignas(16) static uint8_t txdObjs[4 * 0x40];
+            std::memset(txdHdr, 0, sizeof txdHdr);
+            std::memset(txdObjs, 0, sizeof txdObjs);
+            put<void*>(txdHdr, 0, txdObjs);
+            put<int16_t>(txdObjs, 0x08, 5); // refCount
+            for (int sd = 0; sd < 2; ++sd) {
+                Side ss{&c, sd != 0};
+                if (uint8_t* g = ss.sym(
+                        "_ZN9CTxdStore11ms_pTxdPoolE"))
+                    put<void*>(g, 0, txdHdr);
+            }
+            put<int16_t>(g_mi[0], 0x24, 0); // m_txdIndex
             put<int16_t>(g_atomic, 0x40, 400);
             void* r = fn ? fn(g_atomic, nullptr) : nullptr;
             return (int64_t)(r == g_atomic ? 1 : 0);
